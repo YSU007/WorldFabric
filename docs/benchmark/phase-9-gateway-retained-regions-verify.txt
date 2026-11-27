@@ -1,0 +1,774 @@
+Integrated 1b69240d27e25ef470f5601696c2b58061f1938d
+
+Go short race, vet, demos
+ok  	distributed_world_engine/cmd/bot	1.556s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	1.436s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	1.397s
+ok  	distributed_world_engine/engine/entity	1.758s
+ok  	distributed_world_engine/engine/foundation	1.491s
+ok  	distributed_world_engine/engine/ghost	2.296s
+ok  	distributed_world_engine/engine/interest	2.360s
+ok  	distributed_world_engine/engine/movement	1.905s
+ok  	distributed_world_engine/engine/partition	2.290s
+ok  	distributed_world_engine/engine/profile	2.263s
+ok  	distributed_world_engine/engine/simulation	2.070s
+ok  	distributed_world_engine/engine/spatial	2.361s
+ok  	distributed_world_engine/engine/world	1.639s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.441s
+ok  	distributed_world_engine/internal/authority	3.491s
+ok  	distributed_world_engine/internal/authoritykv	4.387s
+ok  	distributed_world_engine/internal/gateway	1.518s
+ok  	distributed_world_engine/internal/meshdir	1.546s
+ok  	distributed_world_engine/internal/meshnode	6.399s
+ok  	distributed_world_engine/internal/meshreplica	1.499s
+ok  	distributed_world_engine/internal/ops	1.444s
+ok  	distributed_world_engine/internal/profilemesh	1.765s
+ok  	distributed_world_engine/internal/telemetry	1.644s
+ok  	distributed_world_engine/internal/workload	1.784s
+ok  	distributed_world_engine/profiles/mmo	1.457s
+ok  	distributed_world_engine/profiles/slg	1.658s
+ok  	distributed_world_engine/protocol/mesh	1.442s
+ok  	distributed_world_engine/tests/chaos	1.823s
+ok  	distributed_world_engine/tests/distributed	1.294s
+ok  	distributed_world_engine/tests/integration	1.456s
+go run ./cmd/worldd
+{"tick":0,"simulation_time":"0s","aoi":{"reset":true,"changes":[{"kind":"enter","id":2,"version":1,"view":{"ID":2,"Kind":"landmark","Position":{"X":0,"Y":1},"Version":1,"Components":null}}]}}
+{"tick":1,"simulation_time":"1s","aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":2,"view":{"ID":1,"Kind":"rover","Position":{"X":-1,"Y":0},"Version":2,"Components":null}}]}}
+{"tick":2,"simulation_time":"2s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":3,"view":{"ID":1,"Kind":"rover","Position":{"X":1,"Y":0},"Version":3,"Components":null}}]}}
+{"tick":3,"simulation_time":"3s","aoi":{"reset":false,"changes":[{"kind":"leave","id":1,"version":3}]}}
+{"tick":4,"simulation_time":"4s","events":[1],"aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":6,"view":{"ID":1,"Kind":"rover","Position":{"X":0,"Y":0},"Version":6,"Components":null}}]}}
+{"tick":5,"simulation_time":"5s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":7,"view":{"ID":1,"Kind":"rover","Position":{"X":2,"Y":0},"Version":7,"Components":null}}]}}
+go run ./examples/mmo_world
+tick=0 player=2 x=-1.00 cell=west epoch=1 visible=2
+tick=1 player=2 x=-0.60 cell=west epoch=1 visible=2
+tick=2 player=2 x=-0.20 cell=west epoch=1 visible=2
+tick=3 player=2 x=0.20 cell=east epoch=2 visible=2
+tick=4 player=2 x=0.60 cell=east epoch=2 visible=2
+tick=5 player=2 x=1.00 cell=east epoch=2 visible=2
+go run ./examples/slg_world
+elapsed=0s troop=4 status=marching position=-4.0 committed=-4.0 cell=west epoch=1
+elapsed=500ms troop=4 status=marching position=-3.0 committed=-4.0 cell=west epoch=1
+elapsed=1s troop=4 status=marching position=-2.0 committed=-4.0 cell=west epoch=1
+elapsed=1.5s troop=4 status=marching position=-1.0 committed=-4.0 cell=west epoch=1
+elapsed=2s troop=4 status=marching position=0.0 committed=0.0 cell=east epoch=2
+elapsed=2.5s troop=4 status=marching position=1.0 committed=0.0 cell=east epoch=2
+elapsed=3s troop=4 status=marching position=2.0 committed=0.0 cell=east epoch=2
+elapsed=3.5s troop=4 status=marching position=3.0 committed=0.0 cell=east epoch=2
+elapsed=4s troop=4 status=arrived position=4.0 committed=4.0 cell=east epoch=2
+camera detailed=3 eastern-overview=2
+chunk=(-1,0) cities=1 resources=0 troops=0
+chunk=(0,0) cities=0 resources=1 troops=1
+
+Race-instrumented native Gateway and timer handoff
+=== RUN   TestMMOGatewayReplaysUnackedFrameAcrossWorkerHandoff
+    gateway_handoff_replication_test.go:120: authority epoch 1 to 2, reliable sequence 1 replayed and acknowledged, position stream 1 to 2 to 3, view version 1 to 8
+--- PASS: TestMMOGatewayReplaysUnackedFrameAcrossWorkerHandoff (7.10s)
+=== RUN   TestGatewayRecoversUnclaimedJoinAfterResponseLossAndRestart
+--- PASS: TestGatewayRecoversUnclaimedJoinAfterResponseLossAndRestart (9.06s)
+=== RUN   TestGatewayRecoversSessionAfterPrimaryKill
+    gateway_recovery_test.go:191: gateway_recovery input_ns=4117716334 view_ns=4103790709 view_gap_ns=4103794417 unavailable_inputs=162 incomplete_views=162 acknowledged_before=2 retained=2 replay_writes=0
+--- PASS: TestGatewayRecoversSessionAfterPrimaryKill (8.97s)
+=== RUN   TestGatewaySharesRetainedReplicaAcrossRealWorkers
+    gateway_regions_test.go:88: dwe_world_retained_regions 1
+    gateway_regions_test.go:88: dwe_world_retained_observer_refs 2
+    gateway_regions_test.go:88: dwe_world_retained_regions 1
+    gateway_regions_test.go:88: dwe_world_retained_observer_refs 1
+    gateway_regions_test.go:88: dwe_world_retained_regions 0
+    gateway_regions_test.go:88: dwe_world_retained_observer_refs 0
+    gateway_regions_test.go:105: east replica visible over the gateway; west retained regions/references moved from 1/2 to 1/1 to 0/0
+--- PASS: TestGatewaySharesRetainedReplicaAcrossRealWorkers (2.93s)
+=== RUN   TestMMOGatewaySessionSurvivesRealWorkerHandoff
+--- PASS: TestMMOGatewaySessionSurvivesRealWorkerHandoff (9.82s)
+=== RUN   TestSLGTimerHandoffSurvivesSourceKillBeforeCommitReply
+    slg_timer_handoff_test.go:111: native etcd committed timer fire-plan:slg.march:b08c998f057bfe48a722516e261602517e8fa57b3a998f86e1a10315330813d4-0 and migration 2898a149f1f83c57b7f5bbf854150674 at revision 15; source was killed while its Commit reply was withheld
+    slg_timer_handoff_test.go:151: recovered source and target; stored effect, journal revision, and empty timer queue remained unchanged
+--- PASS: TestSLGTimerHandoffSurvivesSourceKillBeforeCommitReply (4.48s)
+PASS
+ok  	distributed_world_engine/tests/distributed	44.135s
+
+Minimum Go version
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/bot	0.717s
+ok  	distributed_world_engine/cmd/worldctl	(cached)
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	(cached)
+ok  	distributed_world_engine/engine/entity	(cached)
+ok  	distributed_world_engine/engine/foundation	(cached)
+ok  	distributed_world_engine/engine/ghost	(cached)
+ok  	distributed_world_engine/engine/interest	(cached)
+ok  	distributed_world_engine/engine/movement	(cached)
+ok  	distributed_world_engine/engine/partition	(cached)
+ok  	distributed_world_engine/engine/profile	(cached)
+ok  	distributed_world_engine/engine/simulation	(cached)
+ok  	distributed_world_engine/engine/spatial	(cached)
+ok  	distributed_world_engine/engine/world	(cached)
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	0.487s
+ok  	distributed_world_engine/internal/authority	1.000s
+ok  	distributed_world_engine/internal/authoritykv	(cached)
+ok  	distributed_world_engine/internal/gateway	0.940s
+ok  	distributed_world_engine/internal/meshdir	1.287s
+ok  	distributed_world_engine/internal/meshnode	1.768s
+ok  	distributed_world_engine/internal/meshreplica	1.651s
+ok  	distributed_world_engine/internal/ops	(cached)
+ok  	distributed_world_engine/internal/profilemesh	1.502s
+ok  	distributed_world_engine/internal/telemetry	(cached)
+ok  	distributed_world_engine/internal/workload	1.435s
+ok  	distributed_world_engine/profiles/mmo	1.132s
+ok  	distributed_world_engine/profiles/slg	(cached)
+ok  	distributed_world_engine/protocol/mesh	1.032s
+ok  	distributed_world_engine/tests/chaos	1.244s
+ok  	distributed_world_engine/tests/distributed	0.983s
+ok  	distributed_world_engine/tests/integration	(cached)
+
+Isolated candidate package tests & repeated race regressions
+=== RUN   TestCacheConvergesAcrossTransportLossAndRestart
+--- PASS: TestCacheConvergesAcrossTransportLossAndRestart (0.00s)
+=== RUN   TestCacheRejectsCorruptAndOutOfOrderFramesAtomically
+--- PASS: TestCacheRejectsCorruptAndOutOfOrderFramesAtomically (0.00s)
+=== RUN   TestCacheScopesRegionsEvictsAndOwnsCopies
+--- PASS: TestCacheScopesRegionsEvictsAndOwnsCopies (0.00s)
+=== RUN   TestCacheCoalescesInFlightFetchAndAllowsWaiterCancellation
+--- PASS: TestCacheCoalescesInFlightFetchAndAllowsWaiterCancellation (0.00s)
+=== RUN   TestCandidateCacheKeepsRegionAndKindBaselinesSeparate
+--- PASS: TestCandidateCacheKeepsRegionAndKindBaselinesSeparate (0.00s)
+=== RUN   TestChunkCoverageCacheDoesNotReuseDifferentBits
+--- PASS: TestChunkCoverageCacheDoesNotReuseDifferentBits (0.00s)
+=== RUN   TestFeedPublishesRegionNetChanges
+--- PASS: TestFeedPublishesRegionNetChanges (0.00s)
+=== RUN   TestFeedResetsMissingHistoryAndGeneration
+--- PASS: TestFeedResetsMissingHistoryAndGeneration (0.00s)
+=== RUN   TestFeedRejectsEquivocationAndOwnsSnapshots
+--- PASS: TestFeedRejectsEquivocationAndOwnsSnapshots (0.00s)
+=== RUN   TestFeedConcurrentReadersSeeCompletePublications
+--- PASS: TestFeedConcurrentReadersSeeCompletePublications (0.00s)
+=== RUN   TestObservedCacheSharesCursorUntilLastReferenceLeaves
+--- PASS: TestObservedCacheSharesCursorUntilLastReferenceLeaves (0.00s)
+=== RUN   TestObservedCacheRejectsInFlightCompletionAfterRelease
+--- PASS: TestObservedCacheRejectsInFlightCompletionAfterRelease (0.00s)
+=== RUN   TestObservedCacheExpiryCapacityAndSourceInvalidation
+--- PASS: TestObservedCacheExpiryCapacityAndSourceInvalidation (0.00s)
+=== RUN   TestObservedCacheDiscardCanceledRefreshAndIdleGeneration
+--- PASS: TestObservedCacheDiscardCanceledRefreshAndIdleGeneration (0.00s)
+=== RUN   FuzzFeedAndCacheConverge
+=== RUN   FuzzFeedAndCacheConverge/seed#0
+=== RUN   FuzzFeedAndCacheConverge/seed#1
+--- PASS: FuzzFeedAndCacheConverge (0.00s)
+    --- PASS: FuzzFeedAndCacheConverge/seed#0 (0.00s)
+    --- PASS: FuzzFeedAndCacheConverge/seed#1 (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshreplica	0.414s
+=== RUN   TestCameraCoverageAcrossWorkersAndLegacyPeer
+--- PASS: TestCameraCoverageAcrossWorkersAndLegacyPeer (0.01s)
+=== RUN   TestDurableHandoffTickControlledCohort
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=1
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=1/scalar
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=1/batch
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=1/singleton-scalar
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=1/singleton-batch
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=8
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=8/scalar
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=8/batch
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=8/singleton-scalar
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=8/singleton-batch
+--- PASS: TestDurableHandoffTickControlledCohort (0.03s)
+    --- PASS: TestDurableHandoffTickControlledCohort/parallelism=1 (0.02s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=1/scalar (0.01s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=1/batch (0.00s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=1/singleton-scalar (0.00s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=1/singleton-batch (0.00s)
+    --- PASS: TestDurableHandoffTickControlledCohort/parallelism=8 (0.01s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=8/scalar (0.01s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=8/batch (0.00s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=8/singleton-scalar (0.00s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=8/singleton-batch (0.00s)
+=== RUN   TestBatchActivationPublishesWhileMotionHoldsWriteLock
+--- PASS: TestBatchActivationPublishesWhileMotionHoldsWriteLock (0.00s)
+=== RUN   TestDurableTickRebuildsScopeAfterCompactedContinuation
+=== RUN   TestDurableTickRebuildsScopeAfterCompactedContinuation/retry_succeeds
+=== RUN   TestDurableTickRebuildsScopeAfterCompactedContinuation/second_compaction_fails_closed
+--- PASS: TestDurableTickRebuildsScopeAfterCompactedContinuation (0.00s)
+    --- PASS: TestDurableTickRebuildsScopeAfterCompactedContinuation/retry_succeeds (0.00s)
+    --- PASS: TestDurableTickRebuildsScopeAfterCompactedContinuation/second_compaction_fails_closed (0.00s)
+=== RUN   TestDurableTickUnknownBatchResultDoesNotReplay
+--- PASS: TestDurableTickUnknownBatchResultDoesNotReplay (0.00s)
+=== RUN   TestDurableTickSplitsStaleRows
+--- PASS: TestDurableTickSplitsStaleRows (0.00s)
+=== RUN   TestDurableTickFiresTimersBeforeMotion
+--- PASS: TestDurableTickFiresTimersBeforeMotion (0.00s)
+=== RUN   TestDurableTickSubmitsOnlyBoundedTransactions
+--- PASS: TestDurableTickSubmitsOnlyBoundedTransactions (0.00s)
+=== RUN   TestDurableTickConfiguredMotionBatchSize
+=== RUN   TestDurableTickConfiguredMotionBatchSize/hot-cell
+=== RUN   TestDurableTickConfiguredMotionBatchSize/absolute-bound
+--- PASS: TestDurableTickConfiguredMotionBatchSize (0.00s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/hot-cell (0.00s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/absolute-bound (0.00s)
+=== RUN   TestDurableTickSplitsBatchesWithWorkIndexWrites
+--- PASS: TestDurableTickSplitsBatchesWithWorkIndexWrites (0.00s)
+=== RUN   TestDurableTickKeepsUnsplitRejections
+=== RUN   TestDurableTickKeepsUnsplitRejections/generic
+=== RUN   TestDurableTickKeepsUnsplitRejections/unknown
+=== RUN   TestDurableTickKeepsUnsplitRejections/one_row
+--- PASS: TestDurableTickKeepsUnsplitRejections (0.00s)
+    --- PASS: TestDurableTickKeepsUnsplitRejections/generic (0.00s)
+    --- PASS: TestDurableTickKeepsUnsplitRejections/unknown (0.00s)
+    --- PASS: TestDurableTickKeepsUnsplitRejections/one_row (0.00s)
+=== RUN   TestDurableTickSplitsNativeMotionTransactionLimit
+    durable_tick_test.go:333: set DWE_TEST_MOTION_LIMIT_ETCD to an isolated etcd started with --max-txn-ops=40
+--- SKIP: TestDurableTickSplitsNativeMotionTransactionLimit (0.00s)
+=== RUN   TestActivationWaitsForDestinationMotionBatch
+--- PASS: TestActivationWaitsForDestinationMotionBatch (0.02s)
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/legacy
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/scoped
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/unrevisioned
+--- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/legacy (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/scoped (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/unrevisioned (0.00s)
+=== RUN   TestDurableTickUsesMotionReadAsTopologyProof
+=== RUN   TestDurableTickUsesMotionReadAsTopologyProof/legacy
+=== RUN   TestDurableTickUsesMotionReadAsTopologyProof/scoped
+--- PASS: TestDurableTickUsesMotionReadAsTopologyProof (0.00s)
+    --- PASS: TestDurableTickUsesMotionReadAsTopologyProof/legacy (0.00s)
+    --- PASS: TestDurableTickUsesMotionReadAsTopologyProof/scoped (0.00s)
+=== RUN   TestDurableTickWithoutMotionWriterDoesNotAdvanceScope
+=== RUN   TestDurableTickWithoutMotionWriterDoesNotAdvanceScope/frozen
+=== RUN   TestDurableTickWithoutMotionWriterDoesNotAdvanceScope/member_replaced
+--- PASS: TestDurableTickWithoutMotionWriterDoesNotAdvanceScope (0.00s)
+    --- PASS: TestDurableTickWithoutMotionWriterDoesNotAdvanceScope/frozen (0.00s)
+    --- PASS: TestDurableTickWithoutMotionWriterDoesNotAdvanceScope/member_replaced (0.00s)
+=== RUN   TestDurableTickFusesStaticReadAndKeepsColdTopologyCheck
+--- PASS: TestDurableTickFusesStaticReadAndKeepsColdTopologyCheck (0.00s)
+=== RUN   TestDurableTickUsesOptInFusedWorkRead
+--- PASS: TestDurableTickUsesOptInFusedWorkRead (0.00s)
+=== RUN   TestDurableTickRechecksTopologyAfterOversizedFusedRead
+=== RUN   TestDurableTickRechecksTopologyAfterOversizedFusedRead/authority_read_exceeds_backend_response_size
+=== RUN   TestDurableTickRechecksTopologyAfterOversizedFusedRead/authority_store_rejected_request:_transaction_limit_exceeded
+--- PASS: TestDurableTickRechecksTopologyAfterOversizedFusedRead (0.00s)
+    --- PASS: TestDurableTickRechecksTopologyAfterOversizedFusedRead/authority_read_exceeds_backend_response_size (0.00s)
+    --- PASS: TestDurableTickRechecksTopologyAfterOversizedFusedRead/authority_store_rejected_request:_transaction_limit_exceeded (0.00s)
+=== RUN   TestDurableTickRejectsMotionWhenTopologyChangesAfterFusedRead
+--- PASS: TestDurableTickRejectsMotionWhenTopologyChangesAfterFusedRead (0.00s)
+=== RUN   TestDurableTickRejectsFreezeAndThawAfterSnapshot
+=== RUN   TestDurableTickRejectsFreezeAndThawAfterSnapshot/legacy
+=== RUN   TestDurableTickRejectsFreezeAndThawAfterSnapshot/scoped
+=== RUN   TestDurableTickRejectsFreezeAndThawAfterSnapshot/unrevisioned
+--- PASS: TestDurableTickRejectsFreezeAndThawAfterSnapshot (0.00s)
+    --- PASS: TestDurableTickRejectsFreezeAndThawAfterSnapshot/legacy (0.00s)
+    --- PASS: TestDurableTickRejectsFreezeAndThawAfterSnapshot/scoped (0.00s)
+    --- PASS: TestDurableTickRejectsFreezeAndThawAfterSnapshot/unrevisioned (0.00s)
+=== RUN   TestDurableTickAllowsNewerCanonicalReadWithinSnapshotTopology
+--- PASS: TestDurableTickAllowsNewerCanonicalReadWithinSnapshotTopology (0.00s)
+=== RUN   TestDurableTickRejectsDifferentMotionWriterTopology
+--- PASS: TestDurableTickRejectsDifferentMotionWriterTopology (0.00s)
+=== RUN   TestDurableTickRevalidatesWorkReadAfterSample
+=== RUN   TestDurableTickRevalidatesWorkReadAfterSample/motion_readback
+=== RUN   TestDurableTickRevalidatesWorkReadAfterSample/slow_timer
+--- PASS: TestDurableTickRevalidatesWorkReadAfterSample (0.00s)
+    --- PASS: TestDurableTickRevalidatesWorkReadAfterSample/motion_readback (0.00s)
+    --- PASS: TestDurableTickRevalidatesWorkReadAfterSample/slow_timer (0.00s)
+=== RUN   TestDurableWorkTickSampleReportsFailedCanonicalReadWithoutTopologyAttempt
+--- PASS: TestDurableWorkTickSampleReportsFailedCanonicalReadWithoutTopologyAttempt (0.00s)
+=== RUN   TestDurableTickJobConcurrency
+=== RUN   TestDurableTickJobConcurrency/0
+=== RUN   TestDurableTickJobConcurrency/1
+=== RUN   TestDurableTickJobConcurrency/8
+--- PASS: TestDurableTickJobConcurrency (0.00s)
+    --- PASS: TestDurableTickJobConcurrency/0 (0.00s)
+    --- PASS: TestDurableTickJobConcurrency/1 (0.00s)
+    --- PASS: TestDurableTickJobConcurrency/8 (0.00s)
+=== RUN   TestDurableTickSkipsFutureTimerUntilDue
+--- PASS: TestDurableTickSkipsFutureTimerUntilDue (0.00s)
+=== RUN   TestDurableTickJobSkipsEarlierEpochAfterReturn
+--- PASS: TestDurableTickJobSkipsEarlierEpochAfterReturn (0.00s)
+=== RUN   TestGuardedMMOVelocityRemainsAtomicWithOneConfiguredIngress
+--- PASS: TestGuardedMMOVelocityRemainsAtomicWithOneConfiguredIngress (0.00s)
+=== RUN   TestGuardedVelocityRelayPreservesCommandAfterLostPeerAck
+--- PASS: TestGuardedVelocityRelayPreservesCommandAfterLostPeerAck (0.00s)
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-route
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-method
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-entity
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/unclassified-404
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/migrating
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/stale-route
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/upstream-unsupported
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/redirect
+--- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-route (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-method (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-entity (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/unclassified-404 (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/migrating (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/stale-route (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/upstream-unsupported (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/redirect (0.00s)
+=== RUN   TestWorkerMetricsIdentityEscapesLabels
+--- PASS: TestWorkerMetricsIdentityEscapesLabels (0.00s)
+=== RUN   TestPeerFinalizeMotionBatchWitnessAndFallback
+=== RUN   TestPeerFinalizeMotionBatchWitnessAndFallback/one-peer-call
+=== RUN   TestPeerFinalizeMotionBatchWitnessAndFallback/legacy-404
+=== RUN   TestPeerFinalizeMotionBatchWitnessAndFallback/legacy-405
+=== RUN   TestPeerFinalizeMotionBatchWitnessAndFallback/early-ack
+=== RUN   TestPeerFinalizeMotionBatchWitnessAndFallback/application-404
+=== RUN   TestPeerFinalizeMotionBatchWitnessAndFallback/lost-durable-ack
+--- PASS: TestPeerFinalizeMotionBatchWitnessAndFallback (0.00s)
+    --- PASS: TestPeerFinalizeMotionBatchWitnessAndFallback/one-peer-call (0.00s)
+    --- PASS: TestPeerFinalizeMotionBatchWitnessAndFallback/legacy-404 (0.00s)
+    --- PASS: TestPeerFinalizeMotionBatchWitnessAndFallback/legacy-405 (0.00s)
+    --- PASS: TestPeerFinalizeMotionBatchWitnessAndFallback/early-ack (0.00s)
+    --- PASS: TestPeerFinalizeMotionBatchWitnessAndFallback/application-404 (0.00s)
+    --- PASS: TestPeerFinalizeMotionBatchWitnessAndFallback/lost-durable-ack (0.00s)
+=== RUN   TestPeerFinalizeMotionBatchRejectsUnauthenticatedOrUnboundedNotice
+--- PASS: TestPeerFinalizeMotionBatchRejectsUnauthenticatedOrUnboundedNotice (0.00s)
+=== RUN   TestTickProjectionUsesFinalizationWitness
+=== RUN   TestTickProjectionUsesFinalizationWitness/single_cohort
+=== RUN   TestTickProjectionUsesFinalizationWitness/parallel_cohorts
+=== RUN   TestTickProjectionUsesFinalizationWitness/unconfirmed_peer_reply
+=== RUN   TestTickProjectionUsesFinalizationWitness/scalar_job
+=== RUN   TestTickProjectionUsesFinalizationWitness/topology_changed_after_target_acknowledgement
+--- PASS: TestTickProjectionUsesFinalizationWitness (0.00s)
+    --- PASS: TestTickProjectionUsesFinalizationWitness/single_cohort (0.00s)
+    --- PASS: TestTickProjectionUsesFinalizationWitness/parallel_cohorts (0.00s)
+    --- PASS: TestTickProjectionUsesFinalizationWitness/unconfirmed_peer_reply (0.00s)
+    --- PASS: TestTickProjectionUsesFinalizationWitness/scalar_job (0.00s)
+    --- PASS: TestTickProjectionUsesFinalizationWitness/topology_changed_after_target_acknowledgement (0.00s)
+=== RUN   TestTickHandoffPreparationSeparatesStripeWaitAndStore
+--- PASS: TestTickHandoffPreparationSeparatesStripeWaitAndStore (0.01s)
+=== RUN   TestTickHandoffPrepareDoesNotWaitForUnrelatedVelocityStripe
+--- PASS: TestTickHandoffPrepareDoesNotWaitForUnrelatedVelocityStripe (0.00s)
+=== RUN   TestTickHandoffPreparationUsesOneReadAndOneCAS
+--- PASS: TestTickHandoffPreparationUsesOneReadAndOneCAS (0.00s)
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs/memory
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs/singleton
+--- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs (0.00s)
+    --- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs/memory (0.00s)
+    --- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs/singleton (0.00s)
+=== RUN   TestTickSingletonHandoffCanReconcileWithLegacyPeer
+--- PASS: TestTickSingletonHandoffCanReconcileWithLegacyPeer (0.00s)
+=== RUN   TestTickHandoffSingletonLeavesBusinessMovesOnScalarProtocol
+=== RUN   TestTickHandoffSingletonLeavesBusinessMovesOnScalarProtocol/due_timer
+=== RUN   TestTickHandoffSingletonLeavesBusinessMovesOnScalarProtocol/command
+--- PASS: TestTickHandoffSingletonLeavesBusinessMovesOnScalarProtocol (0.00s)
+    --- PASS: TestTickHandoffSingletonLeavesBusinessMovesOnScalarProtocol/due_timer (0.00s)
+    --- PASS: TestTickHandoffSingletonLeavesBusinessMovesOnScalarProtocol/command (0.00s)
+=== RUN   TestTickHandoffReconcilesACommittedMoveReplacedByItsReturn
+--- PASS: TestTickHandoffReconcilesACommittedMoveReplacedByItsReturn (0.00s)
+=== RUN   TestHandoffReadyAcknowledgementUsesCanonicalStage
+=== RUN   TestHandoffReadyAcknowledgementUsesCanonicalStage/ready
+=== RUN   TestHandoffReadyAcknowledgementUsesCanonicalStage/target_already_committed
+=== RUN   TestHandoffReadyAcknowledgementUsesCanonicalStage/ready_reply_lost
+=== RUN   TestHandoffReadyAcknowledgementUsesCanonicalStage/committing_reply_lost
+=== RUN   TestHandoffReadyAcknowledgementUsesCanonicalStage/early_ack
+--- PASS: TestHandoffReadyAcknowledgementUsesCanonicalStage (0.00s)
+    --- PASS: TestHandoffReadyAcknowledgementUsesCanonicalStage/ready (0.00s)
+    --- PASS: TestHandoffReadyAcknowledgementUsesCanonicalStage/target_already_committed (0.00s)
+    --- PASS: TestHandoffReadyAcknowledgementUsesCanonicalStage/ready_reply_lost (0.00s)
+    --- PASS: TestHandoffReadyAcknowledgementUsesCanonicalStage/committing_reply_lost (0.00s)
+    --- PASS: TestHandoffReadyAcknowledgementUsesCanonicalStage/early_ack (0.00s)
+=== RUN   TestRemoteObservationPagesLargeCoincidentCell
+    observation_pages_test.go:116: reassembled 8749428 public JSON bytes and 17512428 remote wire bytes in 59.249417ms
+--- PASS: TestRemoteObservationPagesLargeCoincidentCell (0.16s)
+=== RUN   TestObservationCursorCapacityExpiryAndCanceledCapture
+--- PASS: TestObservationCursorCapacityExpiryAndCanceledCapture (0.00s)
+=== RUN   TestObservationCaptureReservesConcurrentEncodingBudget
+--- PASS: TestObservationCaptureReservesConcurrentEncodingBudget (0.00s)
+=== RUN   TestObservedQueryClearsOldIncarnationAndRetainsNewScope
+--- PASS: TestObservedQueryClearsOldIncarnationAndRetainsNewScope (0.00s)
+=== RUN   TestObservedQueryDiscardsInFlightScopeOnSameVersionFreeze
+--- PASS: TestObservedQueryDiscardsInFlightScopeOnSameVersionFreeze (0.00s)
+=== RUN   TestDurablePlanAdmissionKeepsElapsedTimersExactlyOnce
+--- PASS: TestDurablePlanAdmissionKeepsElapsedTimersExactlyOnce (0.00s)
+=== RUN   TestInstallPrivateRevisionReusesPublishedView
+--- PASS: TestInstallPrivateRevisionReusesPublishedView (0.00s)
+=== RUN   TestInstallChangedPublicPreservesDetachedProjectionAndRevision
+--- PASS: TestInstallChangedPublicPreservesDetachedProjectionAndRevision (0.00s)
+=== RUN   TestStandbyWaitsForLayoutBeforeProjectingOrRouting
+--- PASS: TestStandbyWaitsForLayoutBeforeProjectingOrRouting (0.00s)
+=== RUN   TestStandbyDiscardsHorizonWhenLayoutChangesDuringRead
+=== RUN   TestStandbyDiscardsHorizonWhenLayoutChangesDuringRead/hydrate
+=== RUN   TestStandbyDiscardsHorizonWhenLayoutChangesDuringRead/tick
+--- PASS: TestStandbyDiscardsHorizonWhenLayoutChangesDuringRead (0.00s)
+    --- PASS: TestStandbyDiscardsHorizonWhenLayoutChangesDuringRead/hydrate (0.00s)
+    --- PASS: TestStandbyDiscardsHorizonWhenLayoutChangesDuringRead/tick (0.00s)
+=== RUN   TestStandbySettlesDueTimerOnceAfterPublication
+--- PASS: TestStandbySettlesDueTimerOnceAfterPublication (0.00s)
+=== RUN   TestDurableTickStageMetrics
+--- PASS: TestDurableTickStageMetrics (0.00s)
+=== RUN   TestMotionLockWaitRecordsBlockedTick
+--- PASS: TestMotionLockWaitRecordsBlockedTick (0.00s)
+=== RUN   TestMotionLockWaitRecordsProtectedCommandOnlyAfterStripe
+--- PASS: TestMotionLockWaitRecordsProtectedCommandOnlyAfterStripe (0.00s)
+=== RUN   TestTopologyAdmissionExcludesWholeQueryAndRetainsHealthyCell
+--- PASS: TestTopologyAdmissionExcludesWholeQueryAndRetainsHealthyCell (0.00s)
+=== RUN   TestTopologyAdmissionDiscardsRacingWorkAtSameVersion
+--- PASS: TestTopologyAdmissionDiscardsRacingWorkAtSameVersion (0.00s)
+=== RUN   TestTopologyAdmissionInvalidatesQueryThatRacedWithFreeze
+--- PASS: TestTopologyAdmissionInvalidatesQueryThatRacedWithFreeze (0.00s)
+=== RUN   TestTopologyControlRequiresAdmin
+=== RUN   TestTopologyControlRequiresAdmin/client_progress_denied
+=== RUN   TestTopologyControlRequiresAdmin/client_cancel_denied
+=== RUN   TestTopologyControlRequiresAdmin/admin_progress_requires_store
+=== RUN   TestTopologyControlRequiresAdmin/admin_cancel_requires_store
+=== RUN   TestTopologyControlRequiresAdmin/cancel_requires_change_ID
+=== RUN   TestTopologyControlRequiresAdmin/cancel_rejects_unknown_JSON_fields
+--- PASS: TestTopologyControlRequiresAdmin (0.00s)
+    --- PASS: TestTopologyControlRequiresAdmin/client_progress_denied (0.00s)
+    --- PASS: TestTopologyControlRequiresAdmin/client_cancel_denied (0.00s)
+    --- PASS: TestTopologyControlRequiresAdmin/admin_progress_requires_store (0.00s)
+    --- PASS: TestTopologyControlRequiresAdmin/admin_cancel_requires_store (0.00s)
+    --- PASS: TestTopologyControlRequiresAdmin/cancel_requires_change_ID (0.00s)
+    --- PASS: TestTopologyControlRequiresAdmin/cancel_rejects_unknown_JSON_fields (0.00s)
+=== RUN   TestTopologyControlProgressAndCancel
+--- PASS: TestTopologyControlProgressAndCancel (0.00s)
+=== RUN   TestTopologyControlResumesAfterAdminRequestEnds
+2026/11/28 05:20:40 INFO topology change recovered node=new-controller change_id=durable-split topology_version=2
+--- PASS: TestTopologyControlResumesAfterAdminRequestEnds (0.00s)
+=== RUN   TestDurableVelocityCommandObservesMotionBarrier
+--- PASS: TestDurableVelocityCommandObservesMotionBarrier (0.02s)
+=== RUN   TestDurableMMOVelocityInputAcrossOwner
+--- PASS: TestDurableMMOVelocityInputAcrossOwner (0.00s)
+=== RUN   TestDurableMMOVelocityInputUsesConfiguredAuthorityIngress
+=== RUN   TestDurableMMOVelocityInputUsesConfiguredAuthorityIngress/legacy
+=== RUN   TestDurableMMOVelocityInputUsesConfiguredAuthorityIngress/hint
+--- PASS: TestDurableMMOVelocityInputUsesConfiguredAuthorityIngress (0.00s)
+    --- PASS: TestDurableMMOVelocityInputUsesConfiguredAuthorityIngress/legacy (0.00s)
+    --- PASS: TestDurableMMOVelocityInputUsesConfiguredAuthorityIngress/hint (0.00s)
+=== RUN   TestDurableMMOVelocityInputFollowsAuthorityAfterHintBecomesStale
+--- PASS: TestDurableMMOVelocityInputFollowsAuthorityAfterHintBecomesStale (0.00s)
+=== RUN   TestGuardedMMOVelocityUsesOneWorkerCallAndDoesNotReplayUnknown
+--- PASS: TestGuardedMMOVelocityUsesOneWorkerCallAndDoesNotReplayUnknown (0.00s)
+=== RUN   TestGuardedMMOVelocityRefreshesAfterAuthorityMoves
+--- PASS: TestGuardedMMOVelocityRefreshesAfterAuthorityMoves (0.01s)
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/cold
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/stale
+--- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh (0.01s)
+    --- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/cold (0.00s)
+    --- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/stale (0.01s)
+=== RUN   TestDurableVelocityHintUsesOneReadAndPrioritizesReceipt
+--- PASS: TestDurableVelocityHintUsesOneReadAndPrioritizesReceipt (0.00s)
+=== RUN   TestDurableVelocityHintReplaysOrRedirectsAfterMigration
+--- PASS: TestDurableVelocityHintReplaysOrRedirectsAfterMigration (0.00s)
+=== RUN   TestDurableVelocityHintReplaysOrReturnsNotFoundAfterDeletion
+--- PASS: TestDurableVelocityHintReplaysOrReturnsNotFoundAfterDeletion (0.00s)
+=== RUN   TestDurableVelocityHintDoesNotRerouteUnknownResult
+--- PASS: TestDurableVelocityHintDoesNotRerouteUnknownResult (0.00s)
+=== RUN   TestDurableVelocityHintKeepsPublishedTopologyErrorPrecedence
+--- PASS: TestDurableVelocityHintKeepsPublishedTopologyErrorPrecedence (0.00s)
+=== RUN   TestWorkHorizonDiscardsStaleProjectionAndKeepsFutureWrites
+--- PASS: TestWorkHorizonDiscardsStaleProjectionAndKeepsFutureWrites (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	1.107s
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/old_ingress
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/bounded_capacity
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/large_result
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/peer_credentials
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/not_a_missing_route
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/stale_observation
+--- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/old_ingress (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/bounded_capacity (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/large_result (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/peer_credentials (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/not_a_missing_route (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/stale_observation (0.00s)
+=== RUN   TestOwnerHintIgnoresUnconfiguredURLAndPreservesLegacyRead
+=== RUN   TestOwnerHintIgnoresUnconfiguredURLAndPreservesLegacyRead/legacy
+=== RUN   TestOwnerHintIgnoresUnconfiguredURLAndPreservesLegacyRead/unconfigured
+--- PASS: TestOwnerHintIgnoresUnconfiguredURLAndPreservesLegacyRead (0.00s)
+    --- PASS: TestOwnerHintIgnoresUnconfiguredURLAndPreservesLegacyRead/legacy (0.00s)
+    --- PASS: TestOwnerHintIgnoresUnconfiguredURLAndPreservesLegacyRead/unconfigured (0.00s)
+=== RUN   TestOwnerHintPreservesCommandIDDuringEndpointFallback
+--- PASS: TestOwnerHintPreservesCommandIDDuringEndpointFallback (0.00s)
+=== RUN   TestOwnerHintExpiresAndBoundsCollisionStorage
+--- PASS: TestOwnerHintExpiresAndBoundsCollisionStorage (0.00s)
+=== RUN   TestGuardedVelocitySuppressesOldPeerProbeAndRequiresTrustedEndpoint
+--- PASS: TestGuardedVelocitySuppressesOldPeerProbeAndRequiresTrustedEndpoint (0.00s)
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/known_stale_retry_is_bounded
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/frozen_owner_can_resume_after_the_delay
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/legacy_after_confirmed_route_loss_is_unavailable
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/different_operation_with_the_same_ID_is_terminal
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_is_terminal
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_after_a_safe_retry_is_terminal
+--- PASS: TestGuardedVelocityBoundsKnownStaleRefresh (0.26s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/known_stale_retry_is_bounded (0.19s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/frozen_owner_can_resume_after_the_delay (0.04s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/legacy_after_confirmed_route_loss_is_unavailable (0.01s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/different_operation_with_the_same_ID_is_terminal (0.00s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_is_terminal (0.00s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_after_a_safe_retry_is_terminal (0.01s)
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/absent_legacy_hint
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/malformed_hint
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/different_entity
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/redirect
+--- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect (0.00s)
+    --- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/absent_legacy_hint (0.00s)
+    --- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/malformed_hint (0.00s)
+    --- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/different_entity (0.00s)
+    --- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/redirect (0.00s)
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/accepted
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/old-ingress
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/old-owner
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/ambiguous
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/entity-not-found
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/redirect
+--- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/accepted (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/old-ingress (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/old-owner (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/ambiguous (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/entity-not-found (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/redirect (0.00s)
+=== RUN   TestQueryPreservesOldWorkerOverflow
+--- PASS: TestQueryPreservesOldWorkerOverflow (0.00s)
+=== RUN   TestCandidateRuntimeSignalsLegacyWorkerAndPeer
+--- PASS: TestCandidateRuntimeSignalsLegacyWorkerAndPeer (0.00s)
+=== RUN   TestChunkCandidateRuntimeSignalsLegacyEntryWithPreciseCandidateSupport
+--- PASS: TestChunkCandidateRuntimeSignalsLegacyEntryWithPreciseCandidateSupport (0.00s)
+=== RUN   TestIdempotentCommandRefreshesStaleRoute
+--- PASS: TestIdempotentCommandRefreshesStaleRoute (0.01s)
+=== RUN   TestOperationConflictIsReturnedWithoutRoutingRetry
+--- PASS: TestOperationConflictIsReturnedWithoutRoutingRetry (0.00s)
+=== RUN   TestQueryFiltersPolygonFromMeshCandidates
+--- PASS: TestQueryFiltersPolygonFromMeshCandidates (0.00s)
+PASS
+ok  	distributed_world_engine/internal/profilemesh	1.213s
+=== RUN   TestSessionBindsActorAcrossRouteChange
+--- PASS: TestSessionBindsActorAcrossRouteChange (0.00s)
+=== RUN   TestObservationRetriesReliableFramesAndReplacesPositions
+--- PASS: TestObservationRetriesReliableFramesAndReplacesPositions (0.00s)
+=== RUN   TestPendingProjectionRevocationReplacesReset
+--- PASS: TestPendingProjectionRevocationReplacesReset (0.00s)
+=== RUN   TestGatewayLimitsAndSafeFailures
+--- PASS: TestGatewayLimitsAndSafeFailures (0.00s)
+=== RUN   TestGatewayRejectsConcurrentSessionWork
+--- PASS: TestGatewayRejectsConcurrentSessionWork (0.00s)
+=== RUN   TestObservedGatewayReleasesIdleSessionBeforeDespawnRetry
+--- PASS: TestObservedGatewayReleasesIdleSessionBeforeDespawnRetry (0.00s)
+=== RUN   TestPendingJoinSweepsUncertainClaimWithoutIdleExpiry
+--- PASS: TestPendingJoinSweepsUncertainClaimWithoutIdleExpiry (0.00s)
+=== RUN   TestIdleExpiryReclaimsJoinWithLostResponse
+--- PASS: TestIdleExpiryReclaimsJoinWithLostResponse (0.00s)
+=== RUN   TestExpiredTokenStaysClosedUntilFencedLeaveCanBeConfirmed
+--- PASS: TestExpiredTokenStaysClosedUntilFencedLeaveCanBeConfirmed (0.00s)
+=== RUN   TestIdleExpiryWaitsForActiveRequestAndUsesItsCompletionTime
+--- PASS: TestIdleExpiryWaitsForActiveRequestAndUsesItsCompletionTime (0.00s)
+=== RUN   TestDefaultSessionsRemainValidUntilExplicitLeave
+--- PASS: TestDefaultSessionsRemainValidUntilExplicitLeave (0.00s)
+=== RUN   TestIdleExpiryStopsWithGatewayContext
+--- PASS: TestIdleExpiryStopsWithGatewayContext (0.05s)
+PASS
+ok  	distributed_world_engine/internal/gateway	1.713s
+=== RUN   TestInterpolationClampsAndRejectsStaleFrames
+--- PASS: TestInterpolationClampsAndRejectsStaleFrames (0.00s)
+=== RUN   TestMMOAOIMaxEntitiesPicksNearestAuthorized
+--- PASS: TestMMOAOIMaxEntitiesPicksNearestAuthorized (0.00s)
+=== RUN   TestMMOAOIMaxEntitiesReservesAuthorizedObserver
+--- PASS: TestMMOAOIMaxEntitiesReservesAuthorizedObserver (0.00s)
+=== RUN   TestMMOAOIMaxEntitiesRespectsHysteresis
+--- PASS: TestMMOAOIMaxEntitiesRespectsHysteresis (0.00s)
+=== RUN   TestMMOAOIMaxEntitiesRejectsNegative
+--- PASS: TestMMOAOIMaxEntitiesRejectsNegative (0.00s)
+=== RUN   TestStrikeRetriesSameCommandAfterLostReply
+--- PASS: TestStrikeRetriesSameCommandAfterLostReply (0.00s)
+=== RUN   TestStrikeCannotOverwriteNewerTargetView
+--- PASS: TestStrikeCannotOverwriteNewerTargetView (0.00s)
+=== RUN   TestMMOActorContinuityAcrossCells
+--- PASS: TestMMOActorContinuityAcrossCells (0.00s)
+=== RUN   TestMMOVisibilityAndExitHysteresis
+--- PASS: TestMMOVisibilityAndExitHysteresis (0.00s)
+=== RUN   TestObservationFramePreservesPolicyAndOwnsOutput
+=== RUN   TestObservationFramePreservesPolicyAndOwnsOutput/0
+=== RUN   TestObservationFramePreservesPolicyAndOwnsOutput/1
+=== RUN   TestObservationFramePreservesPolicyAndOwnsOutput/16
+--- PASS: TestObservationFramePreservesPolicyAndOwnsOutput (0.00s)
+    --- PASS: TestObservationFramePreservesPolicyAndOwnsOutput/0 (0.00s)
+    --- PASS: TestObservationFramePreservesPolicyAndOwnsOutput/1 (0.00s)
+    --- PASS: TestObservationFramePreservesPolicyAndOwnsOutput/16 (0.00s)
+=== RUN   TestObservationFrameResolvesLivePlayerMissingDuringHandoff
+--- PASS: TestObservationFrameResolvesLivePlayerMissingDuringHandoff (0.00s)
+=== RUN   TestPendingJoinAdmitsPlayerOnlyAfterClaim
+--- PASS: TestPendingJoinAdmitsPlayerOnlyAfterClaim (0.00s)
+=== RUN   TestNPCPatrolIsDeterministicAndSkipsUnchangedVelocity
+--- PASS: TestNPCPatrolIsDeterministicAndSkipsUnchangedVelocity (0.00s)
+=== RUN   TestNPCSystemLaneDoesNotConsumeBusinessReceipts
+--- PASS: TestNPCSystemLaneDoesNotConsumeBusinessReceipts (0.00s)
+=== RUN   TestNPCSystemMutationChecksPrivateStateVersion
+--- PASS: TestNPCSystemMutationChecksPrivateStateVersion (0.00s)
+=== RUN   TestMMORunsAConfiguredFixedTickAndStopsOnCancellation
+--- PASS: TestMMORunsAConfiguredFixedTickAndStopsOnCancellation (0.01s)
+PASS
+ok  	distributed_world_engine/profiles/mmo	1.095s
+=== RUN   TestConfigBoundsDurableTickParallelism
+=== RUN   TestConfigBoundsDurableTickParallelism/-1
+=== RUN   TestConfigBoundsDurableTickParallelism/0
+=== RUN   TestConfigBoundsDurableTickParallelism/1
+=== RUN   TestConfigBoundsDurableTickParallelism/32
+=== RUN   TestConfigBoundsDurableTickParallelism/33
+--- PASS: TestConfigBoundsDurableTickParallelism (0.00s)
+    --- PASS: TestConfigBoundsDurableTickParallelism/-1 (0.00s)
+    --- PASS: TestConfigBoundsDurableTickParallelism/0 (0.00s)
+    --- PASS: TestConfigBoundsDurableTickParallelism/1 (0.00s)
+    --- PASS: TestConfigBoundsDurableTickParallelism/32 (0.00s)
+    --- PASS: TestConfigBoundsDurableTickParallelism/33 (0.00s)
+=== RUN   TestConfigBoundsDurableMotionBatchSize
+=== RUN   TestConfigBoundsDurableMotionBatchSize/-1
+=== RUN   TestConfigBoundsDurableMotionBatchSize/0
+=== RUN   TestConfigBoundsDurableMotionBatchSize/63
+=== RUN   TestConfigBoundsDurableMotionBatchSize/64
+=== RUN   TestConfigBoundsDurableMotionBatchSize/80
+=== RUN   TestConfigBoundsDurableMotionBatchSize/94
+=== RUN   TestConfigBoundsDurableMotionBatchSize/95
+--- PASS: TestConfigBoundsDurableMotionBatchSize (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/-1 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/0 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/63 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/64 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/80 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/94 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/95 (0.00s)
+=== RUN   TestTargetCommitRequiresDurableHandoffBatch
+--- PASS: TestTargetCommitRequiresDurableHandoffBatch (0.00s)
+=== RUN   TestFusedWorkTickReadRequiresRevisionedWorkIndex
+--- PASS: TestFusedWorkTickReadRequiresRevisionedWorkIndex (0.00s)
+=== RUN   TestBalanceFailoverRequiresAutomaticBalanceAndMemberLeases
+--- PASS: TestBalanceFailoverRequiresAutomaticBalanceAndMemberLeases (0.00s)
+=== RUN   TestHTTPClientReusesConcurrentConnections
+--- PASS: TestHTTPClientReusesConcurrentConnections (0.00s)
+=== RUN   TestReadObservationRejectsInconsistentReplicaPages
+=== RUN   TestReadObservationRejectsInconsistentReplicaPages/topology
+=== RUN   TestReadObservationRejectsInconsistentReplicaPages/generation
+=== RUN   TestReadObservationRejectsInconsistentReplicaPages/sequence
+=== RUN   TestReadObservationRejectsInconsistentReplicaPages/index
+=== RUN   TestReadObservationRejectsInconsistentReplicaPages/cursor
+--- PASS: TestReadObservationRejectsInconsistentReplicaPages (0.00s)
+    --- PASS: TestReadObservationRejectsInconsistentReplicaPages/topology (0.00s)
+    --- PASS: TestReadObservationRejectsInconsistentReplicaPages/generation (0.00s)
+    --- PASS: TestReadObservationRejectsInconsistentReplicaPages/sequence (0.00s)
+    --- PASS: TestReadObservationRejectsInconsistentReplicaPages/index (0.00s)
+    --- PASS: TestReadObservationRejectsInconsistentReplicaPages/cursor (0.00s)
+=== RUN   TestReadObservationCancellationReleasesServerState
+--- PASS: TestReadObservationCancellationReleasesServerState (0.00s)
+=== RUN   TestTopologyEffectiveGeometryVersion
+--- PASS: TestTopologyEffectiveGeometryVersion (0.00s)
+PASS
+ok  	distributed_world_engine/protocol/mesh	1.259s
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+=== RUN   TestCacheCoalescesInFlightFetchAndAllowsWaiterCancellation
+--- PASS: TestCacheCoalescesInFlightFetchAndAllowsWaiterCancellation (0.00s)
+=== RUN   TestObservedCacheSharesCursorUntilLastReferenceLeaves
+--- PASS: TestObservedCacheSharesCursorUntilLastReferenceLeaves (0.00s)
+=== RUN   TestObservedCacheRejectsInFlightCompletionAfterRelease
+--- PASS: TestObservedCacheRejectsInFlightCompletionAfterRelease (0.00s)
+=== RUN   TestObservedCacheExpiryCapacityAndSourceInvalidation
+--- PASS: TestObservedCacheExpiryCapacityAndSourceInvalidation (0.00s)
+=== RUN   TestObservedCacheDiscardCanceledRefreshAndIdleGeneration
+--- PASS: TestObservedCacheDiscardCanceledRefreshAndIdleGeneration (0.00s)
+=== RUN   TestCacheCoalescesInFlightFetchAndAllowsWaiterCancellation
+--- PASS: TestCacheCoalescesInFlightFetchAndAllowsWaiterCancellation (0.00s)
+=== RUN   TestObservedCacheSharesCursorUntilLastReferenceLeaves
+--- PASS: TestObservedCacheSharesCursorUntilLastReferenceLeaves (0.00s)
+=== RUN   TestObservedCacheRejectsInFlightCompletionAfterRelease
+--- PASS: TestObservedCacheRejectsInFlightCompletionAfterRelease (0.00s)
+=== RUN   TestObservedCacheExpiryCapacityAndSourceInvalidation
+--- PASS: TestObservedCacheExpiryCapacityAndSourceInvalidation (0.00s)
+=== RUN   TestObservedCacheDiscardCanceledRefreshAndIdleGeneration
+--- PASS: TestObservedCacheDiscardCanceledRefreshAndIdleGeneration (0.00s)
+=== RUN   TestCacheCoalescesInFlightFetchAndAllowsWaiterCancellation
+--- PASS: TestCacheCoalescesInFlightFetchAndAllowsWaiterCancellation (0.00s)
+=== RUN   TestObservedCacheSharesCursorUntilLastReferenceLeaves
+--- PASS: TestObservedCacheSharesCursorUntilLastReferenceLeaves (0.00s)
+=== RUN   TestObservedCacheRejectsInFlightCompletionAfterRelease
+--- PASS: TestObservedCacheRejectsInFlightCompletionAfterRelease (0.00s)
+=== RUN   TestObservedCacheExpiryCapacityAndSourceInvalidation
+--- PASS: TestObservedCacheExpiryCapacityAndSourceInvalidation (0.00s)
+=== RUN   TestObservedCacheDiscardCanceledRefreshAndIdleGeneration
+--- PASS: TestObservedCacheDiscardCanceledRefreshAndIdleGeneration (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshreplica	1.529s
+=== RUN   TestObservedQueryClearsOldIncarnationAndRetainsNewScope
+--- PASS: TestObservedQueryClearsOldIncarnationAndRetainsNewScope (0.01s)
+=== RUN   TestObservedQueryDiscardsInFlightScopeOnSameVersionFreeze
+--- PASS: TestObservedQueryDiscardsInFlightScopeOnSameVersionFreeze (0.01s)
+=== RUN   TestObservedQueryClearsOldIncarnationAndRetainsNewScope
+--- PASS: TestObservedQueryClearsOldIncarnationAndRetainsNewScope (0.01s)
+=== RUN   TestObservedQueryDiscardsInFlightScopeOnSameVersionFreeze
+--- PASS: TestObservedQueryDiscardsInFlightScopeOnSameVersionFreeze (0.01s)
+=== RUN   TestObservedQueryClearsOldIncarnationAndRetainsNewScope
+--- PASS: TestObservedQueryClearsOldIncarnationAndRetainsNewScope (0.01s)
+=== RUN   TestObservedQueryDiscardsInFlightScopeOnSameVersionFreeze
+--- PASS: TestObservedQueryDiscardsInFlightScopeOnSameVersionFreeze (0.01s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	3.094s
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/old_ingress
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/bounded_capacity
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/large_result
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/peer_credentials
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/not_a_missing_route
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/stale_observation
+--- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation (0.01s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/old_ingress (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/bounded_capacity (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/large_result (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/peer_credentials (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/not_a_missing_route (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/stale_observation (0.00s)
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/old_ingress
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/bounded_capacity
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/large_result
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/peer_credentials
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/not_a_missing_route
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/stale_observation
+--- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/old_ingress (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/bounded_capacity (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/large_result (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/peer_credentials (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/not_a_missing_route (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/stale_observation (0.00s)
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/old_ingress
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/bounded_capacity
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/large_result
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/peer_credentials
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/not_a_missing_route
+=== RUN   TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/stale_observation
+--- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/old_ingress (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/bounded_capacity (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/large_result (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/peer_credentials (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/not_a_missing_route (0.00s)
+    --- PASS: TestObservedQueryUsesAnonymousPathOnlyForExplicitDegradation/stale_observation (0.00s)
+PASS
+ok  	distributed_world_engine/internal/profilemesh	3.252s
+=== RUN   TestObservedGatewayReleasesIdleSessionBeforeDespawnRetry
+--- PASS: TestObservedGatewayReleasesIdleSessionBeforeDespawnRetry (0.00s)
+=== RUN   TestObservedGatewayReleasesIdleSessionBeforeDespawnRetry
+--- PASS: TestObservedGatewayReleasesIdleSessionBeforeDespawnRetry (0.00s)
+=== RUN   TestObservedGatewayReleasesIdleSessionBeforeDespawnRetry
+--- PASS: TestObservedGatewayReleasesIdleSessionBeforeDespawnRetry (0.00s)
+PASS
+ok  	distributed_world_engine/internal/gateway	3.637s
+
+Independent verification of measured native region/reference counts
+1/2
+1/1
+0/0

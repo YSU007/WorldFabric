@@ -977,3 +977,16 @@
 | Known Limitations | 进程间的区域查询目前使用缓存和 Pull。 |
 | Risks | 区域订阅启用时，移动需核对有界注册集合，区域重叠和覆盖量影响该配置的成本。 |
 | Next Phase | 本机独立 Worker 验证共享区域引用及其释放。 |
+
+### Phase 9 · Gateway 远端区域引用
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 同一入口 Worker 的多个 MMO 会话可共享远端精确区域游标，并处理移动、退出和过期。 |
+| Code Changes | Gateway 增加可选保留区域，会话携带内部观察序列。入口 Worker 分配有界引用及保留复制缓存。 |
+| Architecture Decisions | 共享按远端实例、拓扑和选择范围确定。复制提供方通过既有快照与差量接口服务。授权与客户端可见性各自校验。 |
+| Test Results | 单元和竞态覆盖取消、释放、失联清理、换代及兼容。真实 Gateway 和双 Worker 验证共享及逐级释放。 [验证证据](../benchmark/phase-9-gateway-retained-regions.md) |
+| Benchmark Results | 本轮以本机引用生命周期和可见性为验收依据。 |
+| Known Limitations | 按精确范围共享，合并范围限于同一请求 Worker。 |
+| Risks | 高度分散的视口、保留容量和独立时钟偏差会影响订阅命中。 |
+| Next Phase | 在 SLG 摄像机验证块级保留区域、全局轨迹候选及缩放投影。 |

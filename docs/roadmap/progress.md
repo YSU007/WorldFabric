@@ -1029,3 +1029,16 @@
 | Known Limitations | 共享范围按请求者 Worker 和精确选择确定。 |
 | Risks | 多机时钟差、单次帧大小和高频范围切换会影响租约命中率。 |
 | Next Phase | 核验独立物理故障域上的链路、容量和恢复窗口。 |
+
+### Phase 9 · 权威交接追踪
+
+| 项 | 结果 |
+|---|---|
+| Completed | 固定 Tick 发起的单实体和批量权威交接可跨 Worker 追踪。 |
+| Code Changes | Worker 产生 Tick、阶段、交接及批量对账 span。OTLP resource 标识运行实例。 |
+| Architecture Decisions | 沿用有界导出和认证后的 W3C 父上下文。使用固定操作名与错误状态。 |
+| Test Results | 单进程与真实双 Worker 验收通过，含子进程竞态检测及原生 Collector。 [执行证据](../benchmark/phase-9-worker-handoff-traces.md) |
+| Benchmark Results | 禁用入口有零分配断言。容量数据沿用上一轮正式样本。 |
+| Known Limitations | 后台拓扑与接管循环使用 HTTP 观测。请求频率和丢弃情况由 Prometheus 指标报告。 |
+| Risks | 高密度发压中的导出资源消耗需要按采集策略测量。 |
+| Next Phase | 目标物理故障域和设计负载下验收采集链、跨机迁移及恢复时间。 |

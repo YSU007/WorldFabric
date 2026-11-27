@@ -1,0 +1,392 @@
+Publication commit and tested development commit have identical cmd/worldd, internal/telemetry, internal/meshnode, and tests/distributed.
+
+$ go test -race ./cmd/worldd ./internal/meshnode ./internal/telemetry
+$ go vet ./cmd/worldd ./internal/meshnode ./internal/telemetry
+$ GOFLAGS=-race go test ./tests/distributed -run '^TestWorkerTickTraceAcrossNativeHandoff$' -count=2 -v
+go version go1.27.1 darwin/arm64
+72ffe777693e20e8832fb180d314c1d5de007222
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/internal/meshnode	7.016s
+ok  	distributed_world_engine/internal/telemetry	1.767s
+=== RUN   TestWorkerTickTraceAcrossNativeHandoff
+=== RUN   TestWorkerTickTraceAcrossNativeHandoff/scalar
+    worker_trace_test.go:103: verified exported Tick → entity_jobs → world.handoff → peer client → east /internal/v2/ready in trace 72916b59217941e2411e34fb839db434
+=== RUN   TestWorkerTickTraceAcrossNativeHandoff/batch
+    worker_trace_test.go:103: verified exported Tick → entity_jobs → world.handoff.batch → peer client → east /internal/v3/ready-batch in trace 4fe7c526efaad641d65c943f0a429656
+--- PASS: TestWorkerTickTraceAcrossNativeHandoff (5.26s)
+    --- PASS: TestWorkerTickTraceAcrossNativeHandoff/scalar (3.14s)
+    --- PASS: TestWorkerTickTraceAcrossNativeHandoff/batch (2.12s)
+=== RUN   TestWorkerTickTraceAcrossNativeHandoff
+=== RUN   TestWorkerTickTraceAcrossNativeHandoff/scalar
+    worker_trace_test.go:103: verified exported Tick → entity_jobs → world.handoff → peer client → east /internal/v2/ready in trace 5b69668e5d9791c6dc1921e8392f59ab
+=== RUN   TestWorkerTickTraceAcrossNativeHandoff/batch
+    worker_trace_test.go:103: verified exported Tick → entity_jobs → world.handoff.batch → peer client → east /internal/v3/ready-batch in trace a9f5e7ca069e6950050743052bdba3ad
+--- PASS: TestWorkerTickTraceAcrossNativeHandoff (4.37s)
+    --- PASS: TestWorkerTickTraceAcrossNativeHandoff/scalar (2.48s)
+    --- PASS: TestWorkerTickTraceAcrossNativeHandoff/batch (1.89s)
+PASS
+ok  	distributed_world_engine/tests/distributed	11.119s
+
+$ go test -short ./...
+$ go test -short -race ./...
+$ go vet ./...
+$ cross-compile worldd for Linux amd64 and arm64
+go version go1.27.1 darwin/arm64
+72ffe777693e20e8832fb180d314c1d5de007222
+ok  	distributed_world_engine/cmd/bot	0.529s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	0.829s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	1.183s
+ok  	distributed_world_engine/engine/entity	1.564s
+ok  	distributed_world_engine/engine/foundation	1.929s
+ok  	distributed_world_engine/engine/ghost	2.295s
+ok  	distributed_world_engine/engine/interest	2.664s
+ok  	distributed_world_engine/engine/movement	2.991s
+ok  	distributed_world_engine/engine/partition	3.154s
+ok  	distributed_world_engine/engine/profile	3.377s
+ok  	distributed_world_engine/engine/simulation	3.773s
+ok  	distributed_world_engine/engine/spatial	3.867s
+ok  	distributed_world_engine/engine/world	3.977s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	3.857s
+ok  	distributed_world_engine/internal/authority	3.809s
+ok  	distributed_world_engine/internal/authoritykv	6.556s
+ok  	distributed_world_engine/internal/gateway	3.981s
+ok  	distributed_world_engine/internal/meshdir	4.007s
+ok  	distributed_world_engine/internal/meshnode	4.079s
+ok  	distributed_world_engine/internal/meshreplica	3.862s
+ok  	distributed_world_engine/internal/ops	3.802s
+ok  	distributed_world_engine/internal/profilemesh	4.069s
+ok  	distributed_world_engine/internal/telemetry	3.720s
+ok  	distributed_world_engine/internal/workload	3.999s
+ok  	distributed_world_engine/profiles/mmo	3.741s
+ok  	distributed_world_engine/profiles/slg	3.345s
+ok  	distributed_world_engine/protocol/mesh	3.423s
+ok  	distributed_world_engine/tests/chaos	3.253s
+ok  	distributed_world_engine/tests/distributed	3.155s
+ok  	distributed_world_engine/tests/integration	3.503s
+ok  	distributed_world_engine/cmd/bot	1.566s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	1.847s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	2.173s
+ok  	distributed_world_engine/engine/entity	2.573s
+ok  	distributed_world_engine/engine/foundation	2.935s
+ok  	distributed_world_engine/engine/ghost	3.284s
+ok  	distributed_world_engine/engine/interest	3.636s
+ok  	distributed_world_engine/engine/movement	3.988s
+ok  	distributed_world_engine/engine/partition	4.370s
+ok  	distributed_world_engine/engine/profile	3.677s
+ok  	distributed_world_engine/engine/simulation	3.795s
+ok  	distributed_world_engine/engine/spatial	3.938s
+ok  	distributed_world_engine/engine/world	3.751s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	3.911s
+ok  	distributed_world_engine/internal/authority	5.705s
+ok  	distributed_world_engine/internal/authoritykv	6.271s
+ok  	distributed_world_engine/internal/gateway	3.837s
+ok  	distributed_world_engine/internal/meshdir	4.030s
+ok  	distributed_world_engine/internal/meshnode	8.893s
+ok  	distributed_world_engine/internal/meshreplica	3.663s
+ok  	distributed_world_engine/internal/ops	3.673s
+ok  	distributed_world_engine/internal/profilemesh	3.860s
+ok  	distributed_world_engine/internal/telemetry	3.504s
+ok  	distributed_world_engine/internal/workload	3.512s
+ok  	distributed_world_engine/profiles/mmo	2.509s
+ok  	distributed_world_engine/profiles/slg	2.487s
+ok  	distributed_world_engine/protocol/mesh	2.354s
+ok  	distributed_world_engine/tests/chaos	2.861s
+ok  	distributed_world_engine/tests/distributed	2.592s
+ok  	distributed_world_engine/tests/integration	2.448s
+/private/tmp/dwe-worker-trace-evidence/worldd-linux-amd64: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, Go BuildID=yb2IN1WMf7b4_pSOaj0M/WQq7DQoGcij-eiaaV6LP/O4bUc-cDK7h4rvsrgnpv/JnmOvL3Gj8dQwGLUuPS5, BuildID[sha1]=e926d4021d5023dc523063c1e2e285e494d08d70, with debug_info, not stripped
+/private/tmp/dwe-worker-trace-evidence/worldd-linux-arm64: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, Go BuildID=XgOvD07wjDM29HwaXfzZ/mzzlDsq5R6YLu25pT_jv/GHjNvM6fhE04a304_VNY/DHG_DRVFrQI6J3ZdB3ER, BuildID[sha1]=6e2d5502012f1c7bcd381077bd840ef52457b10d, with debug_info, not stripped
+
+$ otelcol --version and local independent Worker collector check
+otelcol version 0.166.0
+Spawned and applied velocity: west 1 {'entity': 1, 'node': 'west', 'cell': 'west', 'epoch': 1, 'incarnation': '2d572c7ceed514db22a25e2992aab81a', 'endpoint': 'http://127.0.0.1:60920'}
+Upstream spans [instance, name, kind]:
+ec6af9a3-47bc-434c-b982-82f0a0ab6e41 world.tick Internal
+ec6af9a3-47bc-434c-b982-82f0a0ab6e41 world.tick.entity_jobs Internal
+ec6af9a3-47bc-434c-b982-82f0a0ab6e41 world.handoff Internal
+ec6af9a3-47bc-434c-b982-82f0a0ab6e41 POST Client
+0428c31d-e4c0-474d-8232-b41b8ae54929 POST /internal/v2/ready Server
+Collector accepted exact parent chain for trace 03e7f4f17f5eafacc709fa1a40bdc1c8
+
+Collector debug records selected by exact trace ID
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #0
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 582659d72096ad6d
+    ID             : 7a969402aa1c7316
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #1
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 582659d72096ad6d
+    ID             : db2ce834ffbd1b7e
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #2
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : ea4b51a6687d7387
+    ID             : 582659d72096ad6d
+    Name           : world.tick.sample
+    Kind           : Internal
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #3
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : ea4b51a6687d7387
+    ID             : 04b3ca8228058d08
+    Name           : world.tick.motion_batch
+    Kind           : Internal
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #5
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : dfce372c462d9e9e
+    ID             : c563f7652f08844a
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #6
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : dfce372c462d9e9e
+    ID             : b1a1357bd03b6fec
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #7
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 0cbb2289cf657708
+    ID             : 4d3403c8529dbb50
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #8
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 0cbb2289cf657708
+    ID             : 9f6cc6b37adfbc68
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #9
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 0cbb2289cf657708
+    ID             : 46df10700641f6b7
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #10
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 0cbb2289cf657708
+    ID             : 8a7c2712cfd921c2
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #11
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 0cbb2289cf657708
+    ID             : ee780931d22beb96
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #12
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 0cbb2289cf657708
+    ID             : 55a143eaacfeef1a
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #13
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 0cbb2289cf657708
+    ID             : 572cd7fad13a770a
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #14
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 0cbb2289cf657708
+    ID             : 774d25ce23085d13
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #15
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 0cbb2289cf657708
+    ID             : 02c0202eea53c2f0
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #16
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 0cbb2289cf657708
+    ID             : ed8a8475ece2b923
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #17
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 0cbb2289cf657708
+    ID             : 72a22b582e335e86
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #18
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 0cbb2289cf657708
+    ID             : 2333994305aedf07
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #19
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 0cbb2289cf657708
+    ID             : 4554f1ee72cd1aaa
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #20
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 0cbb2289cf657708
+    ID             : cc5f82a803a37030
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #21
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : dfce372c462d9e9e
+    ID             : 0cbb2289cf657708
+    Name           : world.handoff
+    Kind           : Internal
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #22
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : ea4b51a6687d7387
+    ID             : dfce372c462d9e9e
+    Name           : world.tick.entity_jobs
+    Kind           : Internal
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #23
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 64e0cc84fcfbbc87
+    ID             : bbd6448f1c60cdc2
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #24
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : ea4b51a6687d7387
+    ID             : 64e0cc84fcfbbc87
+    Name           : world.tick.publish
+    Kind           : Internal
+
+service.instance.id = ec6af9a3-47bc-434c-b982-82f0a0ab6e41
+Span #25
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      :
+    ID             : ea4b51a6687d7387
+    Name           : world.tick
+    Kind           : Internal
+
+service.instance.id = 0428c31d-e4c0-474d-8232-b41b8ae54929
+Span #8
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : cafa8c2f5a351a04
+    ID             : de72b5c9ee7acb2a
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = 0428c31d-e4c0-474d-8232-b41b8ae54929
+Span #9
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : cafa8c2f5a351a04
+    ID             : 3b1db3af50f7e4ed
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = 0428c31d-e4c0-474d-8232-b41b8ae54929
+Span #10
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : cafa8c2f5a351a04
+    ID             : 028a0bfdd5d28e95
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = 0428c31d-e4c0-474d-8232-b41b8ae54929
+Span #11
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : cafa8c2f5a351a04
+    ID             : ff452df1849fa3e2
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = 0428c31d-e4c0-474d-8232-b41b8ae54929
+Span #12
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 02c0202eea53c2f0
+    ID             : cafa8c2f5a351a04
+    Name           : POST /internal/v2/ready
+    Kind           : Server
+
+service.instance.id = 0428c31d-e4c0-474d-8232-b41b8ae54929
+Span #13
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 6ad8017cc8c53450
+    ID             : 21c90fd74c00d77e
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = 0428c31d-e4c0-474d-8232-b41b8ae54929
+Span #14
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 6ad8017cc8c53450
+    ID             : 19b1f31818b7bb0f
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = 0428c31d-e4c0-474d-8232-b41b8ae54929
+Span #15
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : 6ad8017cc8c53450
+    ID             : 5e56976887b3779b
+    Name           : POST
+    Kind           : Client
+
+service.instance.id = 0428c31d-e4c0-474d-8232-b41b8ae54929
+Span #16
+    Trace ID       : 03e7f4f17f5eafacc709fa1a40bdc1c8
+    Parent ID      : cc5f82a803a37030
+    ID             : 6ad8017cc8c53450
+    Name           : POST /internal/v2/activate
+    Kind           : Server

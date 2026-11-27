@@ -33,7 +33,11 @@ HTTP 标签来自固定路由模式与状态，避免记录实体、用户、令
 
 ## OpenTelemetry 与剖析
 
-`-otlp-traces` 或 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 指向完整的 OTLP HTTP JSON 入口，例如 `http://127.0.0.1:4318/v1/traces`。开启后记录 HTTP 服务端 span 并向可信服务转发 W3C trace context。World 和 Coordinator 先校验服务凭据再接收上游 context。会话入口从本地建立 trace。Exporter 使用有界队列，导出失败和过量时递增丢弃计数。它只导出 HTTP trace 样本，业务日志和 Prometheus 指标使用各自协议。[OTLP 规范](https://opentelemetry.io/docs/specs/otlp/)
+`-otlp-traces` 或 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 指向完整的 OTLP HTTP JSON 入口，例如 `http://127.0.0.1:4318/v1/traces`。开启后记录 HTTP 服务端 span 并向可信服务转发 W3C trace context。World 和 Coordinator 先校验服务凭据再接收上游 context。会话入口从本地建立 trace。Exporter 使用有界队列，导出失败和过量时递增丢弃计数。它导出 HTTP trace 和 Worker 操作样本。业务日志和 Prometheus 指标使用各自协议。[OTLP 规范](https://opentelemetry.io/docs/specs/otlp/)
+
+固定 Tick 产生 `world.tick` 根 span。持久 Worker 在其下记录工作集取样、同 Cell 运动、实体任务和投影发布。运动触发单实体或成批权威移交时，源端操作 span、HTTP 客户端及目标 Worker 的认证 Ready 请求共享一条 trace。批量结果需要对账时，记录 `world.handoff.reconcile`。自动拓扑和接管轮询沿用原 HTTP 观测。
+
+同一 `service.name=worldd` 下，Collector 可用启动时生成的 `service.instance.id` 区分运行实例。Worker span 只携带固定操作名和状态码。未配置端点时 Worker span 不分配 context。可信上游的未采样决定在本地阶段和下游 HTTP 调用保留。 [本机进程证据](../benchmark/phase-9-worker-handoff-traces.md) · [OpenTelemetry 资源规范](https://opentelemetry.io/docs/specs/semconv/resource/service/)
 
 `-pprof` 在运维监听器上启用 Go 诊断路由。监听器在部署中由私有管理网络访问。可重复离线采集 CPU、Heap、Mutex、Block 和 Runtime Trace 见[性能剖析](../benchmark/profiling.md)。
 

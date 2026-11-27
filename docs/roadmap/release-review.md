@@ -20,7 +20,7 @@
 | 14. 持久任务和恢复 | Chunk、快照、命令日志、ID 高水位和计时器存在持久恢复程序。启用 V2 与热行证明的存储恢复到新三成员集群，切点回执与计时器通过实测。日志支持固定快照与有界归并，迁移终态可按原 MigrationID 查询。到期 SLG 定时器在跨区提交响应丢失及两端重启后保持一次结算。 [定时器移交证据](../benchmark/phase-9-typed-motion-and-timer-handoff.md#到期定时器触发权威移交) · [恢复协议](../architecture/persistence-recovery.md) · [恢复证据](../benchmark/phase-9-live-recovery-evidence.md#快照恢复) |
 | 15. 可验证故障恢复 | 真实 etcd 多数派故障、离线快照、配额拒写。在途运动移交丢弃 Commit 响应并失去多数派，恢复后核对原迁移、单次位移、计时器、旧 Fence 和业务回执。租约模式验证 Kill 后接管、旧实例拒写、少数派禁止接管、源租约丢失后的 Ready 移交，以及候选分批扫描中和发布前被杀后按同一 ChangeID 恢复，含同 NodeID 重启与其他同 Cell 候选接替。 |
 | 16. 两种 Profile 共用内核 | `make demo` 运行 World Kernel、MMO 和 SLG 示例。 |
-| 17. 自动测试、压测、故障注入 | 单元、集成、真实进程、竞态、模糊、故障测试与 pprof、Trace、场景工具可复现。 |
+| 17. 自动测试、压测、故障注入 | 单元、集成、真实进程、竞态、模糊、故障测试与 pprof、Trace、场景工具可复现。固定 Tick 与跨 Worker 移交有原生 OTLP 因果链验证。 [追踪证据](../benchmark/phase-9-worker-handoff-traces.md) |
 | 18. 多节点部署配置 | Compose 可启动多个 Worker 和三成员 etcd。提供多主机配置、TLS 运维步骤和远端验收入口。工具已通过回环烟测，指标采样绑定预检 Worker 实例，交换同主机运维端口会使预检失败。 [远端验收](../../deployments/ha/README.md#已部署多主机验收) · [指标身份验证](../benchmark/phase-9-live-recovery-evidence.md#远端验收的指标身份) |
 | 19. 许可与来源 | 独立 Go 实现，研究引用、第三方运行时依赖和发布许可边界已记录。 [来源与许可](../research/license-analysis.md) |
 | 20. 成熟度用实证约束 | 保留逐场景的分位数、原始测量、失败和容量条件。生产环境数据仍缺。 |

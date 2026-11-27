@@ -107,3 +107,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 MMO 权威行编码字节与原生试点](phase-9-mmo-record-encoding.md)
 
 [Phase 9 固定 Tick 纯运动直交原生与热点对照](phase-9-direct-handoff-results.md)
+
+[Phase 9 持久 Tick 与速度输入的分段计量](phase-9-tick-attribution-results.md)

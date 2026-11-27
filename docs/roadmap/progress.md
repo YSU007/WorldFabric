@@ -596,6 +596,6 @@
 | Benchmark Results | 12 实体每批的原生中位数由 30.874 降至 15.798 ms。5,000 实体热点的最慢 Worker 由 3.647 降至 2.964 Hz，均未过门槛。 [对照](../benchmark/phase-9-direct-handoff-results.md) · [编码试点](../benchmark/phase-9-mmo-record-encoding.md) |
 | Known Limitations | 三投票成员共享一台开发机。原生夹具固定 leader，热点两组分别选举 leader。 |
 | Risks | 慢 Tick 的索引与运动事务持续占用本地运动屏障。高负载越界时，附加的版本竞争和回退可能吞噬减少写入的收益。 |
-| Next Phase | 分解运动屏障的等待、索引读取及写入成本，并对命令合批与工作集收窄做受控测量。 |
+| Next Phase | 已分解运动屏障、工作索引与速度输入。最慢 Worker 的两段工作索引读取合计平均 56.474 ms，后续比较减少一致读量与速度命令排队的方式。 [分段计量](../benchmark/phase-9-tick-attribution-results.md) |
 
 完整门槛见[实施计划](implementation-plan.md)。

@@ -111,7 +111,7 @@ func (n *Node) planLocal(ctx context.Context, request mesh.RoutedPlan) error {
 			return entity.ErrNotFound
 		}
 		err = n.commitPlan(ctx, current, plan, key)
-		if !errors.Is(err, authority.ErrConflict) {
+		if !errors.Is(err, authority.ErrConflict) || errors.Is(err, authority.ErrOperationConflict) {
 			return err
 		}
 		// Migration forwarding can advance the KV revision without changing

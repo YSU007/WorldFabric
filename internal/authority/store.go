@@ -23,11 +23,12 @@ import (
 )
 
 var (
-	ErrNotFound = errors.New("entity authority not found")
-	ErrFenced   = errors.New("entity authority fenced")
-	ErrConflict = errors.New("authority revision or operation conflict")
-	ErrFrozen   = errors.New("entity is frozen for migration")
-	ErrNoMember = errors.New("member is not current")
+	ErrNotFound          = errors.New("entity authority not found")
+	ErrFenced            = errors.New("entity authority fenced")
+	ErrConflict          = errors.New("authority revision or operation conflict")
+	ErrOperationConflict = fmt.Errorf("%w: operation ID has a different payload", ErrConflict)
+	ErrFrozen            = errors.New("entity is frozen for migration")
+	ErrNoMember          = errors.New("member is not current")
 )
 
 type Timer struct {

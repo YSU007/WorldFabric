@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Run repeatable game workloads on independent loopback worker processes."""
+
+import argparse
+from contextlib import ExitStack, contextmanager
+import json
+from pathlib import Path
+import secrets
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+from urllib.error import URLError
+from urllib.request import urlopen
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def addresses(count):
+    with ExitStack() as stack:
+        listeners = [stack.enter_context(socket.socket()) for _ in range(count)]
+        for listener in listeners:
+            listener.bind(("127.0.0.1", 0))
+        return [f"127.0.0.1:{listener.getsockname()[1]}" for listener in listeners]
+
+
+@contextmanager
+def process(command, log_file):
+    with log_file.open("w") as log:
+        service = subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+        try:
+            yield service
+        finally:
+            if service.poll() is None:
+                service.terminate()
+                try:
+                    service.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    service.kill()
+                    service.wait()
+
+
+def wait_ready(checks):
+    deadline = time.monotonic() + 25
+    pending = list(checks)
+    while pending:
+        for service, address in pending[:]:
+            if service.poll() is not None:
+                raise RuntimeError(f"process exited before readiness ({address})")
+            try:
+                with urlopen(address, timeout=0.4) as response:
+                    if response.status == 200:
+                        pending.remove((service, address))
+            except (URLError, TimeoutError):
+                continue
+        if time.monotonic() >= deadline:
+            addresses_waiting = ", ".join(address for _, address in pending)
+            raise RuntimeError(f"readiness timeout: {addresses_waiting}")
+        if pending:
+            time.sleep(0.05)
+
+
+def mesh_config(count, scenario, args):
+    def point(x, y):
+        return {"X": x, "Y": y}
+
+    def bounds(left, right):
+        return {"Min": point(left, 0), "Max": point(right, args.world_size)}
+
+    assignments = [
+        {"node": f"node-{i}", "cell": f"cell-{i}",
+         "bounds": bounds(args.world_size * i / count, args.world_size * (i + 1) / count)}
+        for i in range(count)
+    ]
+    return {
+        "world": "capacity", "space": "overworld", "bounds": bounds(0, args.world_size),
+        "assignments": assignments, "chunk_size": args.chunk_size, "index_size": args.chunk_size,
+        "tick_interval": round(1_000_000_000 / args.tick_hz), "event_limit": 256,
+        "history_limit": 256, "cache_limit": 512, "cache_max_age": 150_000_000,
+        "simulation_mode": "event" if scenario == "slg" else "hybrid",
+        "secret": secrets.token_urlsafe(32), "client_token": secrets.token_urlsafe(32),
+    }
+
+
+def sample_metrics(dest, node_addresses, label):
+    for i, address in enumerate(node_addresses):
+        with urlopen("http://" + address + "/metrics", timeout=4) as response:
+            (dest / f"worker-{i}-{label}.prom").write_bytes(response.read(2 << 20))
+
+
+def run_case(args, scenario, workers, binaries):
+    name = f"{scenario}-{workers}"
+    dest = args.output / name
+    dest.mkdir(mode=0o700)
+    with tempfile.TemporaryDirectory(prefix="dwe-capacity-") as data_dir, ExitStack() as services:
+        client, peer, *worker_ports = addresses(2 + 2 * workers)
+        clients, diagnostics = worker_ports[:workers], worker_ports[workers:]
+        endpoint, peer_endpoint = "http://" + client, "http://" + peer
+        config = Path(data_dir) / "mesh.json"
+        settings = mesh_config(workers, scenario, args)
+        settings["store_endpoints"] = [endpoint]
+        config.write_text(json.dumps(settings))
+        config.chmod(0o600)
+        store = services.enter_context(process([
+            binaries["etcd"], "--name", "capacity", "--data-dir", str(Path(data_dir) / "etcd"),
+            "--listen-client-urls", endpoint, "--advertise-client-urls", endpoint,
+            "--listen-peer-urls", peer_endpoint, "--initial-advertise-peer-urls", peer_endpoint,
+            "--initial-cluster", "capacity=" + peer_endpoint, "--enable-grpc-gateway=true",
+        ], dest / "etcd.log"))
+        wait_ready([(store, endpoint + "/readyz")])
+        checks = []
+        for i, (address, ops) in enumerate(zip(clients, diagnostics)):
+            service = services.enter_context(process([
+                binaries["worldd"], "-mesh", str(config), "-node", f"node-{i}",
+                "-listen", address, "-advertise", "http://" + address, "-store", endpoint,
+                "-ops-listen", ops,
+            ], dest / f"worker-{i}.log"))
+            checks.append((service, "http://" + address + "/readyz"))
+        wait_ready(checks)
+        sample_metrics(dest, diagnostics, "before")
+        distribution = args.mmo_distribution if scenario == "mmo" else args.slg_distribution
+        bot = [
+            binaries["bot"], "-scenario", scenario, "-distribution", distribution,
+            "-entities", str(args.entities), "-observers", str(args.observers),
+            "-movers", str(args.movers), "-duration", args.duration, "-seed", str(args.seed),
+            "-mesh", str(config), "-worlds", ",".join("http://" + value for value in clients),
+        ]
+        with (dest / "report.json").open("w") as result, (dest / "bot.log").open("w") as log:
+            completed = subprocess.run(bot, cwd=ROOT, stdout=result, stderr=log, timeout=args.timeout)
+        sample_metrics(dest, diagnostics, "after")
+        if completed.returncode != 0:
+            raise RuntimeError(f"{name}: bot exited with status {completed.returncode}")
+        with (dest / "report.json").open() as result:
+            json.load(result)
+        print(f"{name}: {dest / 'report.json'}", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True, help="new directory for reports and logs")
+    parser.add_argument("--workers", type=int, choices=(1, 2, 4, 8), nargs="+", default=[1, 2, 4, 8])
+    parser.add_argument("--scenarios", choices=("mmo", "slg"), nargs="+", default=["mmo", "slg"])
+    parser.add_argument("--entities", type=int, default=64)
+    parser.add_argument("--observers", type=int, default=8)
+    parser.add_argument("--movers", type=int, default=8)
+    parser.add_argument("--duration", default="3s")
+    parser.add_argument("--world-size", type=int, default=4096)
+    parser.add_argument("--chunk-size", type=int, default=16)
+    parser.add_argument("--tick-hz", type=int, default=20)
+    parser.add_argument("--mmo-distribution", default="walk")
+    parser.add_argument("--slg-distribution", default="pan")
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--timeout", type=int, default=180, help="maximum seconds per bot process")
+    args = parser.parse_args()
+    if min(args.entities, args.observers, args.world_size, args.chunk_size, args.timeout) < 1 or not 1 <= args.tick_hz <= 1000:
+        parser.error("entities, observers, sizes and timeout must be positive and tick-hz must be 1–1000")
+    if args.movers < 0 or args.movers > args.entities:
+        parser.error("movers must be between zero and entities")
+    if args.world_size % (args.chunk_size * max(args.workers)):
+        parser.error("worker stripes must contain whole chunks")
+    if len(set(args.workers)) != len(args.workers) or len(set(args.scenarios)) != len(args.scenarios):
+        parser.error("repeat trials with separate output directories")
+    etcd = shutil.which("etcd")
+    if not etcd:
+        parser.error("etcd binary is required on PATH")
+    args.output = args.output.resolve()
+    args.output.mkdir(mode=0o700)
+    failures = []
+    with tempfile.TemporaryDirectory(prefix="dwe-capacity-bin-") as binary_dir:
+        binaries = {"etcd": etcd}
+        for command in ("worldd", "bot"):
+            path = str(Path(binary_dir) / command)
+            subprocess.run(["go", "build", "-trimpath", "-o", path, f"./cmd/{command}"], cwd=ROOT, check=True)
+            binaries[command] = path
+        for scenario in args.scenarios:
+            for count in args.workers:
+                try:
+                    run_case(args, scenario, count, binaries)
+                except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as err:
+                    failures.append(f"{scenario}-{count}: {err}")
+    if failures:
+        raise SystemExit("\n".join(failures))
+
+
+if __name__ == "__main__":
+    main()

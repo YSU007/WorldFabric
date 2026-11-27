@@ -3,9 +3,12 @@ package distributed_test
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"distributed_world_engine/engine/entity"
@@ -27,11 +30,31 @@ func TestMMOGatewaySessionSurvivesRealWorkerHandoff(t *testing.T) {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build gateway: %v\n%s", err, out)
 	}
-	address := authorityAddresses(t, 1)[0]
+	addresses := authorityAddresses(t, 2)
+	address, opsEndpoint := addresses[0], "http://"+addresses[1]
 	endpoint := "http://" + address
+	tracedRequests := make(chan string, 8)
+	collector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/traces" || r.Header.Get("Content-Type") != "application/json" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		payload, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		select {
+		case tracedRequests <- string(payload):
+		default:
+		}
+		_, _ = w.Write([]byte("{}"))
+	}))
+	t.Cleanup(collector.Close)
 	const credential = "mmo-test-join-credential"
 	process := startService(t, c.work, "gateway", binary, "-listen", address, "-mesh", c.configPath,
-		"-worlds", c.west+","+c.east, "-join-token", credential, "-npc=false")
+		"-worlds", c.west+","+c.east, "-join-token", credential, "-npc=false",
+		"-ops-listen", addresses[1], "-otlp-traces", collector.URL+"/v1/traces")
 	waitHealthy(t, c.ctx, "gateway", c.client, endpoint, process)
 
 	var session struct {
@@ -91,4 +114,40 @@ func TestMMOGatewaySessionSurvivesRealWorkerHandoff(t *testing.T) {
 		profile.InputRequest{ID: "still-bound"}, nil); err != nil {
 		t.Fatalf("existing session failed after old worker exit: %v", err)
 	}
+	waitFor(t, c.ctx, "gateway metrics and session gauge", func(ctx context.Context) error {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, opsEndpoint+"/metrics", nil)
+		if err != nil {
+			return err
+		}
+		response, err := c.client.Do(req)
+		if err != nil {
+			return err
+		}
+		defer response.Body.Close()
+		metrics, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+		if err != nil {
+			return err
+		}
+		text := string(metrics)
+		if response.StatusCode != http.StatusOK || !strings.Contains(text, "dwe_gateway_sessions 1") ||
+			!strings.Contains(text, "dwe_http_requests_total") || !strings.Contains(text, "/v1/join") ||
+			strings.Contains(text, credential) || strings.Contains(text, session.Token) {
+			return fmt.Errorf("missing or unsafe gateway metric output")
+		}
+		return nil
+	})
+	waitFor(t, c.ctx, "gateway OTLP trace delivered", func(context.Context) error {
+		select {
+		case payload := <-tracedRequests:
+			if strings.Contains(payload, credential) || strings.Contains(payload, session.Token) {
+				t.Fatal("credential appeared in exported trace")
+			}
+			if strings.Contains(payload, "traceId") && strings.Contains(payload, "gatewayd") &&
+				strings.Contains(payload, "/v1/join") {
+				return nil
+			}
+		default:
+		}
+		return fmt.Errorf("waiting for authenticated request span")
+	})
 }

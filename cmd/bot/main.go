@@ -1,0 +1,74 @@
+// Command bot benchmarks the MMO and SLG profiles on local or durable runtimes.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+
+	"distributed_world_engine/internal/workload"
+)
+
+func main() {
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	cancel()
+	os.Exit(code)
+}
+
+func run(ctx context.Context, args []string, out, errOut io.Writer) int {
+	flags := flag.NewFlagSet("bot", flag.ContinueOnError)
+	flags.SetOutput(errOut)
+	var config workload.Config
+	var worlds string
+	flags.StringVar(&config.Scenario, "scenario", "mmo", "profile: mmo or slg")
+	flags.StringVar(&config.Distribution, "distribution", "", "MMO: uniform, walk, cross, hotspot; SLG: pan, zoom, arrivals, war")
+	flags.IntVar(&config.Entities, "entities", 1000, "total entities, including movers and MMO players")
+	flags.IntVar(&config.Observers, "observers", 100, "MMO player observers or SLG cameras")
+	flags.BoolVar(&config.NPCPatrol, "npc-patrol", false, "enable patrol for background MMO NPCs")
+	flags.IntVar(&config.Movers, "movers", 50, "MMO input senders or SLG marching troops")
+	flags.IntVar(&config.Cells, "cells", 0, "local cells: 1, 2, 4 or 8 (default 1); mesh: assignment count")
+	flags.Float64Var(&config.Size, "size", 0, "square local side length (default MMO 256, SLG 4096)")
+	flags.Float64Var(&config.ChunkSize, "chunk-size", 0, "local chunk side length (default 16); mesh: from config")
+	flags.IntVar(&config.TickHz, "tick-hz", 0, "tick or polling frequency (default local 20; mesh: from config)")
+	flags.IntVar(&config.Samples, "samples", 0, "round count (default 20 when duration is omitted)")
+	flags.DurationVar(&config.Duration, "duration", 0, "wall time during which paced rounds can start, excluding setup")
+	flags.Int64Var(&config.Seed, "seed", 42, "workload random seed")
+	flags.StringVar(&config.MeshPath, "mesh", "", "durable mesh configuration file")
+	flags.StringVar(&worlds, "worlds", "", "comma-separated worldd base URLs")
+	if err := flags.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return 0
+		}
+		return 2
+	}
+	if flags.NArg() != 0 {
+		fmt.Fprintln(errOut, "bot expects flags only")
+		return 2
+	}
+	if worlds != "" {
+		config.Worlds = strings.Split(worlds, ",")
+	}
+	report, err := workload.Run(ctx, config)
+	if report.Scenario == "" {
+		fmt.Fprintln(errOut, err)
+		return 2
+	}
+	encoding := json.NewEncoder(out)
+	encoding.SetIndent("", "  ")
+	if writeErr := encoding.Encode(report); writeErr != nil {
+		fmt.Fprintln(errOut, writeErr)
+		return 1
+	}
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+	return 0
+}

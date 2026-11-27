@@ -36,17 +36,17 @@ func (n *Node) install(records ...authority.Record) error {
 		}
 		next := knownProjection{revision: record.Revision}
 		if n.owns(record) && !record.Deleted {
-			entityRecord, err := entity.Restore(record.State)
-			if err != nil {
-				return err
-			}
-			replica := ghost.Replica{Owner: n.member.Cell, Epoch: record.Authority.Epoch, View: entityRecord.View()}
-			// The previous immutable view is safe to reuse for non-public changes.
-			if previous.replica != nil && previous.replica.Epoch == replica.Epoch &&
-				previous.replica.View.Version == replica.View.Version {
+			// Authority reads already validated the snapshot. A matching
+			// epoch and public version need no component copies.
+			if previous.replica != nil && previous.replica.Epoch == record.Authority.Epoch &&
+				previous.replica.View.Version == record.State.ViewVersion {
 				next.replica = previous.replica
 			} else {
-				next.replica = &replica
+				entityRecord, err := entity.Restore(record.State)
+				if err != nil {
+					return err
+				}
+				next.replica = &ghost.Replica{Owner: n.member.Cell, Epoch: record.Authority.Epoch, View: entityRecord.View()}
 				changed = true
 			}
 		} else if previous.replica != nil {

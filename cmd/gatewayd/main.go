@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -19,7 +21,9 @@ import (
 	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/engine/world"
 	"distributed_world_engine/internal/gateway"
+	"distributed_world_engine/internal/ops"
 	"distributed_world_engine/internal/profilemesh"
+	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/profiles/mmo"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -41,14 +45,27 @@ func run(ctx context.Context, args []string) error {
 	worlds := flags.String("worlds", "", "comma-separated worldd entry URLs")
 	interval := flags.Duration("tick", 0, "MMO gameplay tick interval override")
 	maxSessions := flags.Int("max-sessions", 0, "bounded concurrent sessions")
+	maxVisible := flags.Int("max-visible", gateway.DefaultMaxEntities, "nearest authorized entities per session")
 	npc := flags.Bool("npc", false, "spawn an NPC at the world center")
+	var diagnostics ops.Config
+	diagnostics.Bind(flags)
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 || *joinToken == "" || (*configPath == "") != (*worlds == "") || *interval < 0 {
 		return errors.New("provide a join token and use -mesh with -worlds for durable mesh mode")
 	}
+	if *maxVisible == 0 {
+		*maxVisible = gateway.DefaultMaxEntities
+	}
+
+	capture, err := telemetry.New("gatewayd", diagnostics.TraceEndpoint)
+	if err != nil {
+		return err
+	}
+	defer ops.CloseOnExit(capture.Close)
 	gameConfig := mmo.DefaultConfig()
+	gameConfig.AOIMaxEntities = *maxVisible
 	if *interval > 0 {
 		gameConfig.TickInterval = *interval
 	}
@@ -62,7 +79,7 @@ func run(ctx context.Context, args []string) error {
 		if *interval == 0 {
 			gameConfig.TickInterval = config.TickInterval
 		}
-		runtime, err = profilemesh.New(config, strings.Split(*worlds, ","), nil)
+		runtime, err = profilemesh.New(config, strings.Split(*worlds, ","), capture.Client(mesh.NewHTTPClient()))
 		if err != nil {
 			return err
 		}
@@ -79,7 +96,7 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	session, err := gateway.New(game, gateway.Config{JoinToken: *joinToken, MaxSessions: *maxSessions})
+	session, err := gateway.New(game, gateway.Config{JoinToken: *joinToken, MaxSessions: *maxSessions, MaxEntities: *maxVisible})
 	if err != nil {
 		return err
 	}
@@ -95,8 +112,15 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	defer listener.Close()
+	processOps, err := ops.Open(diagnostics, capture.Metrics, func(w io.Writer) {
+		fmt.Fprintf(w, "# HELP dwe_gateway_sessions Number of admitted gateway sessions.\n# TYPE dwe_gateway_sessions gauge\ndwe_gateway_sessions %d\n", session.SessionCount())
+	})
+	if err != nil {
+		return err
+	}
+	defer ops.CloseOnExit(processOps.Close)
 	slog.Info("gateway ready", "address", listener.Addr().String())
-	return serve(ctx, game, session, listener)
+	return serve(ctx, game, capture.Wrap(session), listener)
 }
 
 func makeLocal(bounds foundation.Bounds, interval time.Duration) (*profile.Local, error) {

@@ -15,6 +15,8 @@ import (
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/meshnode"
+	"distributed_world_engine/internal/ops"
+	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -26,6 +28,8 @@ func run(args []string) error {
 	advertise := flags.String("advertise", "", "mesh URL reachable by peers")
 	storeURL := flags.String("store", "", "comma-separated etcd HTTP gateway URLs for durable authority")
 	directory := flags.String("directory", "http://127.0.0.1:8040", "directory URL")
+	var diagnostics ops.Config
+	diagnostics.Bind(flags)
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -54,12 +58,26 @@ func run(args []string) error {
 	if endpoint == "" {
 		endpoint = "http://" + listener.Addr().String()
 	}
-	node, err := meshnode.New(ctx, config, foundation.NodeID(*nodeID), endpoint, *directory, nil)
+	capture, err := telemetry.New("worldd", diagnostics.TraceEndpoint)
 	if err != nil {
 		return err
 	}
+	defer ops.CloseOnExit(capture.Close)
+	node, err := meshnode.New(ctx, config, foundation.NodeID(*nodeID), endpoint, *directory, capture.Client(mesh.NewHTTPClient()))
+	if err != nil {
+		return err
+	}
+	processOps, err := ops.Open(diagnostics, capture.Metrics, node.WriteMetrics)
+	if err != nil {
+		ops.CloseOnExit(node.Close)
+		return err
+	}
+	defer ops.CloseOnExit(processOps.Close)
+	handler := capture.WrapTrusted(node.Handler(), func(r *http.Request) bool {
+		return mesh.Authorized(r, config.Secret) || mesh.Authorized(r, config.ClientToken) || mesh.Authorized(r, config.AdminToken)
+	})
 	server := &http.Server{
-		Handler: node.Handler(), ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 5 * time.Second,
+		Handler: handler, ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 5 * time.Second,
 		WriteTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10,
 	}
 	ticks := make(chan error, 1)

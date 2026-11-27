@@ -1,0 +1,201 @@
+package workload
+
+import (
+	"context"
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/partition"
+	"distributed_world_engine/engine/simulation"
+	"distributed_world_engine/protocol/mesh"
+)
+
+func baseConfig() Config {
+	return Config{Scenario: "mmo", Entities: 40, Observers: 4, Movers: 5, Samples: 4, Seed: 42}
+}
+
+func TestConfigAndTileCoverage(t *testing.T) {
+	c := baseConfig()
+	for _, count := range []int{1, 2, 4, 8} {
+		c.Cells = count
+		p, err := c.prepare()
+		if err != nil || p.mode != simulation.FixedTick || p.tick != 50*time.Millisecond || p.Size != 256 {
+			t.Fatalf("defaults: %+v %v", p, err)
+		}
+		layout, err := partition.NewFixed(p.bounds, p.cells)
+		if err != nil || len(layout.Cells()) != count {
+			t.Fatalf("invalid layout: %v", err)
+		}
+		for _, cell := range layout.Cells() {
+			if id, ok := layout.Locate(center(cell.Bounds)); !ok || id != cell.ID {
+				t.Fatalf("center belongs to %s instead of %s", id, cell.ID)
+			}
+		}
+	}
+	c.Scenario = "slg"
+	p, err := c.prepare()
+	if err != nil || p.mode != simulation.EventDriven || p.Size != 4096 || p.Distribution != "pan" {
+		t.Fatalf("SLG defaults: %+v %v", p, err)
+	}
+	p, err = (Config{Scenario: "mmo", Entities: 1_000_000, Observers: 10_000, Movers: 10_000, Samples: 4, Cells: 8, TickHz: 30}).prepare()
+	if err != nil || p.rounds != 4 {
+		t.Fatalf("MMO target size: %+v %v", p, err)
+	}
+	p, err = (Config{Scenario: "slg", Entities: 110_000, Observers: 5_000, Movers: 10_000, Samples: 4, Cells: 8}).prepare()
+	if err != nil || p.rounds != 4 {
+		t.Fatalf("SLG target size: %+v %v", p, err)
+	}
+}
+
+func TestConfigRejectsInconsistentRequests(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		edit func(*Config)
+	}{
+		{"profile", func(c *Config) { c.Scenario = "other" }},
+		{"distribution", func(c *Config) { c.Distribution = "pan" }},
+		{"players", func(c *Config) { c.Observers = c.Entities + 1 }},
+		{"movers", func(c *Config) { c.Movers = c.Entities + 1 }},
+		{"local tile count", func(c *Config) { c.Cells = 3 }},
+		{"time modes", func(c *Config) { c.Duration = time.Second }},
+		{"non-finite geometry", func(c *Config) { c.Size = math.NaN() }},
+		{"mesh arguments", func(c *Config) { c.Worlds = []string{"http://127.0.0.1:8080"} }},
+		{"measurement cap", func(c *Config) { c.Observers, c.Movers, c.Entities, c.Samples = 10000, 10000, 10000, 10000 }},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			c := baseConfig()
+			test.edit(&c)
+			if _, err := c.prepare(); err == nil {
+				t.Fatal("invalid workload accepted")
+			}
+		})
+	}
+}
+
+func TestMeshConfigNormalizesIngressWithoutLosingInput(t *testing.T) {
+	bounds := foundation.Bounds{Min: foundation.Vec2{X: -8, Y: -8}, Max: foundation.Vec2{X: 8, Y: 8}}
+	meshConfig := mesh.Config{
+		World: "fixture", Space: "arena", Bounds: bounds, Assignments: []mesh.Assignment{
+			{Node: "one", Cell: "main", Bounds: bounds},
+		}, Secret: "fixture-secret", ClientToken: "fixture-client", ChunkSize: 4, IndexSize: 2,
+		TickInterval: 100 * time.Millisecond, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
+	}
+	path := filepath.Join(t.TempDir(), "mesh.json")
+	data, err := json.Marshal(meshConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	c := baseConfig()
+	c.MeshPath, c.Worlds = path, []string{" https://worker-a.internal/ ", "http://worker-b.internal"}
+	prepared, err := c.prepare()
+	if err != nil || prepared.tick != meshConfig.TickInterval || prepared.bounds != bounds ||
+		!slices.Equal(prepared.Worlds, []string{"https://worker-a.internal", "http://worker-b.internal"}) {
+		t.Fatalf("mesh config %+v: %v", prepared, err)
+	}
+	if c.Worlds[0] != " https://worker-a.internal/ " {
+		t.Fatal("normalization changed caller data")
+	}
+	c.Worlds[1] = "https://worker-a.internal"
+	if _, err := c.prepare(); err == nil {
+		t.Fatal("duplicate ingress is valid")
+	}
+	c.TickHz, c.Worlds[1] = 20, "https://worker-b.internal"
+	if _, err := c.prepare(); err == nil {
+		t.Fatal("tick mismatch is valid")
+	}
+}
+
+func TestMMOWorkloadCrossesAuthorityAndObserves(t *testing.T) {
+	c := baseConfig()
+	c.Distribution, c.Cells = "cross", 8
+	for attempt := range 2 {
+		r, err := Run(context.Background(), c)
+		if err != nil || r.RoundsCompleted != c.Samples || r.Spawned != c.Entities || r.WorldNodes != 1 || r.Cells != 8 || r.Paced {
+			t.Fatalf("attempt %d incomplete: %+v %v", attempt, r, err)
+		}
+		checkOperations(t, r, map[string]uint64{"input": 20, "observe": 16, "profile_tick": 4})
+		if r.MoverOwnershipTransitions == nil || *r.MoverOwnershipTransitions != 20 || r.VisibleItems == 0 {
+			t.Fatalf("crossing or observation inactive: %+v", r)
+		}
+		if r.MoverGhostReplicas == nil || *r.MoverGhostReplicas == 0 {
+			t.Fatalf("no automatic ghost replication observed: %+v", r)
+		}
+	}
+}
+
+func TestSLGWorkloadCompletesBatchAndExercisesBattleAndLOD(t *testing.T) {
+	c := baseConfig()
+	c.Scenario, c.Distribution, c.Cells = "slg", "arrivals", 2
+	r, err := Run(context.Background(), c)
+	if err != nil || r.Arrivals != 20 || r.MarchesPending != 0 {
+		t.Fatalf("batch arrival failed: %+v %v", r, err)
+	}
+	checkOperations(t, r, map[string]uint64{"march": 20, "arrival_poll": 20, "camera_lod0": 16, "event_advance": 4})
+	c.Distribution = "war"
+	r, err = Run(context.Background(), c)
+	if err != nil || r.VisibleItems == 0 {
+		t.Fatalf("war failed: %+v %v", r, err)
+	}
+	checkOperations(t, r, map[string]uint64{"battle": 8, "camera_lod0": 6, "camera_lod1": 5, "camera_lod2": 5})
+}
+
+func checkOperations(t *testing.T, r Report, counts map[string]uint64) {
+	t.Helper()
+	for name, count := range counts {
+		op, ok := r.Workload.Operations[name]
+		if !ok || op.Attempts != count || op.Errors != 0 ||
+			op.LatencyNS.P50 > op.LatencyNS.P95 || op.LatencyNS.P95 > op.LatencyNS.P99 ||
+			op.LatencyNS.P99 > op.LatencyNS.P999 || op.LatencyNS.P999 > op.LatencyNS.Max {
+			t.Fatalf("%s expected %d successful operations, outcome %+v", name, count, op)
+		}
+	}
+}
+
+func TestExactNearestRanks(t *testing.T) {
+	for _, length := range []int{1, 2, 9, 100, 101, 1000, 1001, 2003} {
+		values := make([]int64, length)
+		for i := range values {
+			values[i] = int64((i * 911) % 1009)
+		}
+		slices.Sort(values)
+		report := percentiles(values)
+		cases := []struct {
+			percent int
+			value   int64
+		}{{500, report.P50}, {950, report.P95}, {990, report.P99}, {999, report.P999}}
+		for _, c := range cases {
+			// Independent reference walks the empirical distribution from
+			// the first sample through the cumulative occurrence threshold.
+			for i, value := range values {
+				if (i+1)*1000 >= length*c.percent {
+					if c.value != value {
+						t.Fatalf("length=%d percentile=%d got=%d want=%d", length, c.percent, c.value, value)
+					}
+					break
+				}
+			}
+		}
+	}
+}
+
+func TestHorizontalSharedBoundary(t *testing.T) {
+	bounds := foundation.Bounds{Min: foundation.Vec2{X: -10, Y: -8}, Max: foundation.Vec2{X: 10, Y: 8}}
+	cells := []partition.Cell{
+		{ID: "north", Bounds: foundation.Bounds{Min: foundation.Vec2{X: -10, Y: 2}, Max: bounds.Max}},
+		{ID: "south", Bounds: foundation.Bounds{Min: bounds.Min, Max: foundation.Vec2{X: 10, Y: 2}}},
+	}
+	point, alongX, span := crossing(bounds, cells)
+	if point != (foundation.Vec2{Y: 2}) || alongX || span != 20 {
+		t.Fatalf("shared edge was not found: %v %v %v", point, alongX, span)
+	}
+}

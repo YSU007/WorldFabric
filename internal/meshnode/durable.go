@@ -90,26 +90,32 @@ func (n *Node) commandLocal(ctx context.Context, expected authority.Record, requ
 	}
 	n.writes.Lock()
 	defer n.writes.Unlock()
-	current, err := n.store.Get(ctx, request.Command.Target)
-	if err != nil {
-		return mesh.Authority{}, err
+	for range 3 {
+		current, err := n.store.Get(ctx, request.Command.Target)
+		if err != nil {
+			return mesh.Authority{}, err
+		}
+		replayed, err := n.store.LookupReceipt(ctx, current.Authority.Entity, *key)
+		if err != nil {
+			return mesh.Authority{}, err
+		}
+		if replayed {
+			return n.readAuthority(ctx, request.Command.Target)
+		}
+		if !n.owns(current) || current.Authority.Epoch != expected.Authority.Epoch || current.Fencing != expected.Fencing ||
+			current.Authority.Entity != expected.Authority.Entity || current.Deleted {
+			return mesh.Authority{}, ErrStaleAuthority
+		}
+		next, err := n.applyDurable(ctx, current, request.Command, current.Timers, key)
+		if errors.Is(err, authority.ErrConflict) && !errors.Is(err, authority.ErrOperationConflict) {
+			continue
+		}
+		if err != nil {
+			return mesh.Authority{}, err
+		}
+		return next.Authority, n.install(next)
 	}
-	replayed, err := n.store.LookupReceipt(ctx, current.Authority.Entity, *key)
-	if err != nil {
-		return mesh.Authority{}, err
-	}
-	if replayed {
-		return n.readAuthority(ctx, request.Command.Target)
-	}
-	if !n.owns(current) || current.Authority.Epoch != expected.Authority.Epoch || current.Fencing != expected.Fencing ||
-		current.Authority.Entity != expected.Authority.Entity || current.Deleted {
-		return mesh.Authority{}, ErrStaleAuthority
-	}
-	next, err := n.applyDurable(ctx, current, request.Command, current.Timers, key)
-	if err != nil {
-		return mesh.Authority{}, err
-	}
-	return next.Authority, n.install(next)
+	return mesh.Authority{}, authority.ErrConflict
 }
 
 func (n *Node) applyDurable(ctx context.Context, current authority.Record, command entity.Command,
@@ -144,7 +150,14 @@ func (n *Node) applyDurable(ctx context.Context, current authority.Record, comma
 			return authority.Record{}, world.ErrOutOfWorld
 		}
 		if cell != current.Authority.Cell {
-			return n.moveAuthority(ctx, top, current, cell, change)
+			start := time.Now()
+			result, err := n.moveAuthority(ctx, top, current, cell, change)
+			n.load.handoffs.Add(1)
+			n.load.handoffNanos.Add(int64(time.Since(start)))
+			if err != nil {
+				n.load.handoffFailures.Add(1)
+			}
+			return result, err
 		}
 	}
 	return n.store.Commit(ctx, n.identity(), current, change)

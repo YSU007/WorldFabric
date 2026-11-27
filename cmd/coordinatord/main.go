@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"distributed_world_engine/internal/meshdir"
+	"distributed_world_engine/internal/ops"
+	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -32,6 +34,8 @@ func run(ctx context.Context, args []string) error {
 	configPath := flags.String("config", "", "mesh configuration JSON file")
 	idFile := flags.String("id-file", "", "durable entity ID high-water mark (default: <config>.entity-sequence)")
 	listen := flags.String("listen", "127.0.0.1:8040", "directory HTTP listen address")
+	var diagnostics ops.Config
+	diagnostics.Bind(flags)
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -54,8 +58,20 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
+	defer listener.Close()
+	capture, err := telemetry.New("coordinatord", diagnostics.TraceEndpoint)
+	if err != nil {
+		return err
+	}
+	defer ops.CloseOnExit(capture.Close)
+	processOps, err := ops.Open(diagnostics, capture.Metrics, nil)
+	if err != nil {
+		return err
+	}
+	defer ops.CloseOnExit(processOps.Close)
+	handler := capture.WrapTrusted(directory, func(r *http.Request) bool { return mesh.Authorized(r, config.Secret) })
 	server := &http.Server{
-		Handler:           directory,
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,

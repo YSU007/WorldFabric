@@ -178,10 +178,12 @@ func (n *Node) Run(ctx context.Context) error {
 			started := time.Now()
 			n.load.tickLag.Store(int64(started.Sub(scheduled)))
 			err := n.tick(ctx)
+			n.load.ticks.Add(1)
 			n.load.tickLength.Store(int64(time.Since(started)))
 			if err == nil {
 				n.loaded.Store(true)
 			} else {
+				n.load.tickFailures.Add(1)
 				if n.store == nil || ctx.Err() != nil {
 					return err
 				}
@@ -330,5 +332,6 @@ func (n *Node) publish() error {
 	for i, view := range views {
 		replicas[i] = ghost.Replica{Owner: n.member.Cell, Epoch: 1, View: view}
 	}
+	n.load.localReal.Store(int64(len(views)))
 	return n.feed.Publish(replicas)
 }

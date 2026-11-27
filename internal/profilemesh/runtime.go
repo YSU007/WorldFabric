@@ -117,18 +117,36 @@ func (r *Runtime) Advance(ctx context.Context) error { return ctx.Err() }
 
 func (r *Runtime) call(ctx context.Context, path, token string, request, response any) error {
 	var failure error
-	for _, endpoint := range r.endpoints {
-		err := mesh.Call(ctx, r.client, endpoint, path, token, request, response)
-		if err == nil {
-			return nil
+	for _, delay := range [...]time.Duration{0, 10 * time.Millisecond, 25 * time.Millisecond, 50 * time.Millisecond} {
+		if delay > 0 {
+			timer := time.NewTimer(delay)
+			select {
+			case <-timer.C:
+			case <-ctx.Done():
+				timer.Stop()
+				return ctx.Err()
+			}
 		}
-		var status *mesh.HTTPError
-		if errors.As(err, &status) && status.Status < http.StatusInternalServerError {
-			return mapError(err)
+		retry := false
+		for _, endpoint := range r.endpoints {
+			err := mesh.Call(ctx, r.client, endpoint, path, token, request, response)
+			if err == nil {
+				return nil
+			}
+			var status *mesh.HTTPError
+			if errors.As(err, &status) && status.Status < http.StatusInternalServerError {
+				if status.Code != "stale_authority" && status.Code != "authority_migrating" {
+					return mapError(err)
+				}
+				retry = true
+			}
+			failure = err
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 		}
-		failure = err
-		if ctx.Err() != nil {
-			return ctx.Err()
+		if !retry {
+			break
 		}
 	}
 	return fmt.Errorf("%w: %w", ErrUnavailable, failure)

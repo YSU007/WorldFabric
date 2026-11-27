@@ -1,0 +1,5562 @@
+{
+  "hardware": "Apple M4",
+  "os": "macOS 26.5",
+  "store": "etcd 3.7.1",
+  "runs": {
+    "local_paced": {
+      "mmo-1": {
+        "bot": {
+          "scenario": "mmo",
+          "distribution": "cross",
+          "backend": "local",
+          "simulation_mode": "fixed",
+          "bounds": {
+            "Min": {
+              "X": -2048,
+              "Y": -2048
+            },
+            "Max": {
+              "X": 2048,
+              "Y": 2048
+            }
+          },
+          "chunk_size": 16,
+          "cells": 1,
+          "world_nodes": 1,
+          "entities_requested": 48,
+          "entities_spawned": 48,
+          "observers": 8,
+          "movers": 8,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 60,
+          "rounds_completed": 60,
+          "duration_requested_ns": 3000000000,
+          "paced": true,
+          "wall_started": "2026-11-27T05:33:17.147354Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 48,
+            "errors": 0,
+            "successful_per_second": 370059.13236552593,
+            "error_rate": 0,
+            "elapsed_ns": 129709,
+            "operations": {
+              "join_player": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 61676.522060920994,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 459,
+                  "p95": 25792,
+                  "p99": 25792,
+                  "p99_9": 25792,
+                  "max": 25792
+                }
+              },
+              "spawn_npc": {
+                "attempts": 40,
+                "errors": 0,
+                "successful_per_second": 308382.6103046049,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 500,
+                  "p95": 3333,
+                  "p99": 3750,
+                  "p99_9": 3750,
+                  "max": 3750
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 1020,
+            "errors": 0,
+            "successful_per_second": 345.4364451513107,
+            "error_rate": 0,
+            "elapsed_ns": 2952786292,
+            "operations": {
+              "input": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.55832713002854,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 2500,
+                  "p95": 24417,
+                  "p99": 49542,
+                  "p99_9": 96917,
+                  "max": 96917
+                }
+              },
+              "observe": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.55832713002854,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 4875,
+                  "p95": 15625,
+                  "p99": 33500,
+                  "p99_9": 414417,
+                  "max": 414417
+                }
+              },
+              "profile_tick": {
+                "attempts": 60,
+                "errors": 0,
+                "successful_per_second": 20.319790891253568,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 8500,
+                  "p95": 12666,
+                  "p99": 15042,
+                  "p99_9": 15042,
+                  "max": 15042
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 3257304,
+            "heap_in_use_bytes": 4300800,
+            "allocated_bytes": 3120328,
+            "allocations": 27587,
+            "gc_cycles": 1,
+            "gc_pause_ns": 130542,
+            "go_user_cpu_seconds": 0.014176375
+          },
+          "cadence_lag_ns": {
+            "p50": 2021417,
+            "p95": 2045958,
+            "p99": 2097583,
+            "p99_9": 2097583,
+            "max": 2097583
+          },
+          "visible_items": 3840,
+          "arrivals": 0,
+          "marches_pending": 0,
+          "mover_ownership_transitions": 0,
+          "mover_ghost_replicas_at_end": 0
+        }
+      },
+      "mmo-2": {
+        "bot": {
+          "scenario": "mmo",
+          "distribution": "cross",
+          "backend": "local",
+          "simulation_mode": "fixed",
+          "bounds": {
+            "Min": {
+              "X": -2048,
+              "Y": -2048
+            },
+            "Max": {
+              "X": 2048,
+              "Y": 2048
+            }
+          },
+          "chunk_size": 16,
+          "cells": 2,
+          "world_nodes": 1,
+          "entities_requested": 48,
+          "entities_spawned": 48,
+          "observers": 8,
+          "movers": 8,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 60,
+          "rounds_completed": 60,
+          "duration_requested_ns": 3000000000,
+          "paced": true,
+          "wall_started": "2026-11-27T05:33:23.073551Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 48,
+            "errors": 0,
+            "successful_per_second": 404493.2458054893,
+            "error_rate": 0,
+            "elapsed_ns": 118667,
+            "operations": {
+              "join_player": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 67415.54096758156,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 2000,
+                  "p95": 12708,
+                  "p99": 12708,
+                  "p99_9": 12708,
+                  "max": 12708
+                }
+              },
+              "spawn_npc": {
+                "attempts": 40,
+                "errors": 0,
+                "successful_per_second": 337077.7048379078,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 958,
+                  "p95": 3333,
+                  "p99": 4667,
+                  "p99_9": 4667,
+                  "max": 4667
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 1020,
+            "errors": 0,
+            "successful_per_second": 345.7229780983253,
+            "error_rate": 0,
+            "elapsed_ns": 2950339042,
+            "operations": {
+              "input": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.6931661639178,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 2416,
+                  "p95": 22708,
+                  "p99": 50500,
+                  "p99_9": 107416,
+                  "max": 107416
+                }
+              },
+              "observe": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.6931661639178,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 4834,
+                  "p95": 11250,
+                  "p99": 23500,
+                  "p99_9": 261334,
+                  "max": 261334
+                }
+              },
+              "profile_tick": {
+                "attempts": 60,
+                "errors": 0,
+                "successful_per_second": 20.336645770489724,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 23834,
+                  "p95": 32959,
+                  "p99": 37917,
+                  "p99_9": 37917,
+                  "max": 37917
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 919376,
+            "heap_in_use_bytes": 1728512,
+            "allocated_bytes": 3597336,
+            "allocations": 33605,
+            "gc_cycles": 1,
+            "gc_pause_ns": 95834,
+            "go_user_cpu_seconds": 0.011170047
+          },
+          "cadence_lag_ns": {
+            "p50": 1627083,
+            "p95": 2044125,
+            "p99": 2049042,
+            "p99_9": 2049042,
+            "max": 2049042
+          },
+          "visible_items": 3840,
+          "arrivals": 0,
+          "marches_pending": 0,
+          "mover_ownership_transitions": 480,
+          "mover_ghost_replicas_at_end": 8
+        }
+      },
+      "mmo-4": {
+        "bot": {
+          "scenario": "mmo",
+          "distribution": "cross",
+          "backend": "local",
+          "simulation_mode": "fixed",
+          "bounds": {
+            "Min": {
+              "X": -2048,
+              "Y": -2048
+            },
+            "Max": {
+              "X": 2048,
+              "Y": 2048
+            }
+          },
+          "chunk_size": 16,
+          "cells": 4,
+          "world_nodes": 1,
+          "entities_requested": 48,
+          "entities_spawned": 48,
+          "observers": 8,
+          "movers": 8,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 60,
+          "rounds_completed": 60,
+          "duration_requested_ns": 3000000000,
+          "paced": true,
+          "wall_started": "2026-11-27T05:33:28.997141Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 48,
+            "errors": 0,
+            "successful_per_second": 356986.14447526756,
+            "error_rate": 0,
+            "elapsed_ns": 134459,
+            "operations": {
+              "join_player": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 59497.69074587793,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1209,
+                  "p95": 10625,
+                  "p99": 10625,
+                  "p99_9": 10625,
+                  "max": 10625
+                }
+              },
+              "spawn_npc": {
+                "attempts": 40,
+                "errors": 0,
+                "successful_per_second": 297488.45372938964,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 791,
+                  "p95": 10000,
+                  "p99": 13500,
+                  "p99_9": 13500,
+                  "max": 13500
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 1020,
+            "errors": 0,
+            "successful_per_second": 345.68401988539597,
+            "error_rate": 0,
+            "elapsed_ns": 2950671542,
+            "operations": {
+              "input": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.67483288724515,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 2333,
+                  "p95": 25125,
+                  "p99": 44708,
+                  "p99_9": 163709,
+                  "max": 163709
+                }
+              },
+              "observe": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.67483288724515,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 4667,
+                  "p95": 10209,
+                  "p99": 20250,
+                  "p99_9": 236458,
+                  "max": 236458
+                }
+              },
+              "profile_tick": {
+                "attempts": 60,
+                "errors": 0,
+                "successful_per_second": 20.334354110905643,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 23833,
+                  "p95": 43833,
+                  "p99": 57333,
+                  "p99_9": 57333,
+                  "max": 57333
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 944872,
+            "heap_in_use_bytes": 1785856,
+            "allocated_bytes": 3597904,
+            "allocations": 33605,
+            "gc_cycles": 1,
+            "gc_pause_ns": 103041,
+            "go_user_cpu_seconds": 0.012117582
+          },
+          "cadence_lag_ns": {
+            "p50": 2024708,
+            "p95": 2045542,
+            "p99": 2070542,
+            "p99_9": 2070542,
+            "max": 2070542
+          },
+          "visible_items": 3840,
+          "arrivals": 0,
+          "marches_pending": 0,
+          "mover_ownership_transitions": 480,
+          "mover_ghost_replicas_at_end": 8
+        }
+      },
+      "mmo-8": {
+        "bot": {
+          "scenario": "mmo",
+          "distribution": "cross",
+          "backend": "local",
+          "simulation_mode": "fixed",
+          "bounds": {
+            "Min": {
+              "X": -2048,
+              "Y": -2048
+            },
+            "Max": {
+              "X": 2048,
+              "Y": 2048
+            }
+          },
+          "chunk_size": 16,
+          "cells": 8,
+          "world_nodes": 1,
+          "entities_requested": 48,
+          "entities_spawned": 48,
+          "observers": 8,
+          "movers": 8,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 60,
+          "rounds_completed": 60,
+          "duration_requested_ns": 3000000000,
+          "paced": true,
+          "wall_started": "2026-11-27T05:33:34.923901Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 48,
+            "errors": 0,
+            "successful_per_second": 685714.2857142858,
+            "error_rate": 0,
+            "elapsed_ns": 70000,
+            "operations": {
+              "join_player": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 114285.71428571429,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1041,
+                  "p95": 6459,
+                  "p99": 6459,
+                  "p99_9": 6459,
+                  "max": 6459
+                }
+              },
+              "spawn_npc": {
+                "attempts": 40,
+                "errors": 0,
+                "successful_per_second": 571428.5714285715,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 541,
+                  "p95": 2084,
+                  "p99": 3833,
+                  "p99_9": 3833,
+                  "max": 3833
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 1020,
+            "errors": 0,
+            "successful_per_second": 345.5047446703271,
+            "error_rate": 0,
+            "elapsed_ns": 2952202584,
+            "operations": {
+              "input": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.59046808015393,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 2333,
+                  "p95": 24167,
+                  "p99": 44667,
+                  "p99_9": 91500,
+                  "max": 91500
+                }
+              },
+              "observe": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.59046808015393,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 4417,
+                  "p95": 10708,
+                  "p99": 26000,
+                  "p99_9": 235708,
+                  "max": 235708
+                }
+              },
+              "profile_tick": {
+                "attempts": 60,
+                "errors": 0,
+                "successful_per_second": 20.32380851001924,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 23458,
+                  "p95": 43000,
+                  "p99": 45000,
+                  "p99_9": 45000,
+                  "max": 45000
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 947776,
+            "heap_in_use_bytes": 1761280,
+            "allocated_bytes": 3597728,
+            "allocations": 33602,
+            "gc_cycles": 1,
+            "gc_pause_ns": 106376,
+            "go_user_cpu_seconds": 0.01039203
+          },
+          "cadence_lag_ns": {
+            "p50": 1848709,
+            "p95": 2042750,
+            "p99": 2050959,
+            "p99_9": 2050959,
+            "max": 2050959
+          },
+          "visible_items": 3840,
+          "arrivals": 0,
+          "marches_pending": 0,
+          "mover_ownership_transitions": 480,
+          "mover_ghost_replicas_at_end": 8
+        }
+      },
+      "slg-1": {
+        "bot": {
+          "scenario": "slg",
+          "distribution": "pan",
+          "backend": "local",
+          "simulation_mode": "event",
+          "bounds": {
+            "Min": {
+              "X": -2048,
+              "Y": -2048
+            },
+            "Max": {
+              "X": 2048,
+              "Y": 2048
+            }
+          },
+          "chunk_size": 16,
+          "cells": 1,
+          "world_nodes": 1,
+          "entities_requested": 48,
+          "entities_spawned": 48,
+          "observers": 8,
+          "movers": 8,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 60,
+          "rounds_completed": 60,
+          "duration_requested_ns": 3000000000,
+          "paced": true,
+          "wall_started": "2026-11-27T05:33:20.111931Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 48,
+            "errors": 0,
+            "successful_per_second": 320177.1646977994,
+            "error_rate": 0,
+            "elapsed_ns": 149917,
+            "operations": {
+              "spawn_city": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 133407.15195741644,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 583,
+                  "p95": 3458,
+                  "p99": 4042,
+                  "p99_9": 4042,
+                  "max": 4042
+                }
+              },
+              "spawn_resource": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 133407.15195741644,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 459,
+                  "p95": 875,
+                  "p99": 1791,
+                  "p99_9": 1791,
+                  "max": 1791
+                }
+              },
+              "spawn_troop": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 53362.86078296657,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 959,
+                  "p95": 74584,
+                  "p99": 74584,
+                  "p99_9": 74584,
+                  "max": 74584
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 1087,
+            "errors": 0,
+            "successful_per_second": 368.2659962781832,
+            "error_rate": 0,
+            "elapsed_ns": 2951670833,
+            "operations": {
+              "arrival_poll": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.61975916607906,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 5208,
+                  "p95": 12333,
+                  "p99": 16750,
+                  "p99_9": 34667,
+                  "max": 34667
+                }
+              },
+              "camera_lod0": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.61975916607906,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 40667,
+                  "p95": 67000,
+                  "p99": 182584,
+                  "p99_9": 1036917,
+                  "max": 1036917
+                }
+              },
+              "event_advance": {
+                "attempts": 60,
+                "errors": 0,
+                "successful_per_second": 20.327469895759883,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 5042,
+                  "p95": 7417,
+                  "p99": 17584,
+                  "p99_9": 17584,
+                  "max": 17584
+                }
+              },
+              "march": {
+                "attempts": 67,
+                "errors": 0,
+                "successful_per_second": 22.699008050265203,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 62750,
+                  "p95": 100667,
+                  "p99": 453375,
+                  "p99_9": 453375,
+                  "max": 453375
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 850984,
+            "heap_in_use_bytes": 2138112,
+            "allocated_bytes": 15566928,
+            "allocations": 124596,
+            "gc_cycles": 5,
+            "gc_pause_ns": 411541,
+            "go_user_cpu_seconds": 0.036183186
+          },
+          "cadence_lag_ns": {
+            "p50": 2023875,
+            "p95": 2043708,
+            "p99": 2068542,
+            "p99_9": 2068542,
+            "max": 2068542
+          },
+          "visible_items": 1,
+          "arrivals": 60,
+          "marches_pending": 7,
+          "mover_ownership_transitions": 0,
+          "mover_ghost_replicas_at_end": 0
+        }
+      },
+      "slg-2": {
+        "bot": {
+          "scenario": "slg",
+          "distribution": "pan",
+          "backend": "local",
+          "simulation_mode": "event",
+          "bounds": {
+            "Min": {
+              "X": -2048,
+              "Y": -2048
+            },
+            "Max": {
+              "X": 2048,
+              "Y": 2048
+            }
+          },
+          "chunk_size": 16,
+          "cells": 2,
+          "world_nodes": 1,
+          "entities_requested": 48,
+          "entities_spawned": 48,
+          "observers": 8,
+          "movers": 8,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 60,
+          "rounds_completed": 60,
+          "duration_requested_ns": 3000000000,
+          "paced": true,
+          "wall_started": "2026-11-27T05:33:26.035598Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 48,
+            "errors": 0,
+            "successful_per_second": 322869.2312349075,
+            "error_rate": 0,
+            "elapsed_ns": 148667,
+            "operations": {
+              "spawn_city": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 134528.84634787813,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 541,
+                  "p95": 2667,
+                  "p99": 3167,
+                  "p99_9": 3167,
+                  "max": 3167
+                }
+              },
+              "spawn_resource": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 134528.84634787813,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 583,
+                  "p95": 2250,
+                  "p99": 4500,
+                  "p99_9": 4500,
+                  "max": 4500
+                }
+              },
+              "spawn_troop": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 53811.538539151254,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1083,
+                  "p95": 78792,
+                  "p99": 78792,
+                  "p99_9": 78792,
+                  "max": 78792
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 1087,
+            "errors": 0,
+            "successful_per_second": 368.1710328582025,
+            "error_rate": 0,
+            "elapsed_ns": 2952432166,
+            "operations": {
+              "arrival_poll": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.57782499718235,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 5292,
+                  "p95": 15875,
+                  "p99": 40000,
+                  "p99_9": 2815708,
+                  "max": 2815708
+                }
+              },
+              "camera_lod0": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.57782499718235,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 41416,
+                  "p95": 81292,
+                  "p99": 287042,
+                  "p99_9": 727500,
+                  "max": 727500
+                }
+              },
+              "event_advance": {
+                "attempts": 60,
+                "errors": 0,
+                "successful_per_second": 20.322228124647793,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 5708,
+                  "p95": 8959,
+                  "p99": 14000,
+                  "p99_9": 14000,
+                  "max": 14000
+                }
+              },
+              "march": {
+                "attempts": 67,
+                "errors": 0,
+                "successful_per_second": 22.693154739190035,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 64959,
+                  "p95": 125792,
+                  "p99": 287750,
+                  "p99_9": 287750,
+                  "max": 287750
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 1274840,
+            "heap_in_use_bytes": 2572288,
+            "allocated_bytes": 15596072,
+            "allocations": 125641,
+            "gc_cycles": 5,
+            "gc_pause_ns": 2815126,
+            "go_user_cpu_seconds": 0.063383637
+          },
+          "cadence_lag_ns": {
+            "p50": 1172750,
+            "p95": 2123166,
+            "p99": 3010500,
+            "p99_9": 3010500,
+            "max": 3010500
+          },
+          "visible_items": 1,
+          "arrivals": 60,
+          "marches_pending": 7,
+          "mover_ownership_transitions": 27,
+          "mover_ghost_replicas_at_end": 0
+        }
+      },
+      "slg-4": {
+        "bot": {
+          "scenario": "slg",
+          "distribution": "pan",
+          "backend": "local",
+          "simulation_mode": "event",
+          "bounds": {
+            "Min": {
+              "X": -2048,
+              "Y": -2048
+            },
+            "Max": {
+              "X": 2048,
+              "Y": 2048
+            }
+          },
+          "chunk_size": 16,
+          "cells": 4,
+          "world_nodes": 1,
+          "entities_requested": 48,
+          "entities_spawned": 48,
+          "observers": 8,
+          "movers": 8,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 60,
+          "rounds_completed": 60,
+          "duration_requested_ns": 3000000000,
+          "paced": true,
+          "wall_started": "2026-11-27T05:33:31.958585Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 48,
+            "errors": 0,
+            "successful_per_second": 205018.68659903898,
+            "error_rate": 0,
+            "elapsed_ns": 234125,
+            "operations": {
+              "spawn_city": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 85424.45274959957,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1084,
+                  "p95": 5542,
+                  "p99": 11958,
+                  "p99_9": 11958,
+                  "max": 11958
+                }
+              },
+              "spawn_resource": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 85424.45274959957,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1166,
+                  "p95": 1750,
+                  "p99": 2125,
+                  "p99_9": 2125,
+                  "max": 2125
+                }
+              },
+              "spawn_troop": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 34169.78109983983,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 2125,
+                  "p95": 115667,
+                  "p99": 115667,
+                  "p99_9": 115667,
+                  "max": 115667
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 1087,
+            "errors": 0,
+            "successful_per_second": 368.15654729537664,
+            "error_rate": 0,
+            "elapsed_ns": 2952548333,
+            "operations": {
+              "arrival_poll": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.57142842850118,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 5250,
+                  "p95": 12834,
+                  "p99": 27541,
+                  "p99_9": 71750,
+                  "max": 71750
+                }
+              },
+              "camera_lod0": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.57142842850118,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 42709,
+                  "p95": 70417,
+                  "p99": 191416,
+                  "p99_9": 6894083,
+                  "max": 6894083
+                }
+              },
+              "event_advance": {
+                "attempts": 60,
+                "errors": 0,
+                "successful_per_second": 20.321428553562647,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 6625,
+                  "p95": 12583,
+                  "p99": 16333,
+                  "p99_9": 16333,
+                  "max": 16333
+                }
+              },
+              "march": {
+                "attempts": 67,
+                "errors": 0,
+                "successful_per_second": 22.69226188481162,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 61042,
+                  "p95": 108833,
+                  "p99": 258250,
+                  "p99_9": 258250,
+                  "max": 258250
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 998472,
+            "heap_in_use_bytes": 2383872,
+            "allocated_bytes": 15632016,
+            "allocations": 126100,
+            "gc_cycles": 5,
+            "gc_pause_ns": 295334,
+            "go_user_cpu_seconds": 0.062478157
+          },
+          "cadence_lag_ns": {
+            "p50": 1577500,
+            "p95": 2044833,
+            "p99": 2152000,
+            "p99_9": 2152000,
+            "max": 2152000
+          },
+          "visible_items": 1,
+          "arrivals": 60,
+          "marches_pending": 7,
+          "mover_ownership_transitions": 49,
+          "mover_ghost_replicas_at_end": 0
+        }
+      },
+      "slg-8": {
+        "bot": {
+          "scenario": "slg",
+          "distribution": "pan",
+          "backend": "local",
+          "simulation_mode": "event",
+          "bounds": {
+            "Min": {
+              "X": -2048,
+              "Y": -2048
+            },
+            "Max": {
+              "X": 2048,
+              "Y": 2048
+            }
+          },
+          "chunk_size": 16,
+          "cells": 8,
+          "world_nodes": 1,
+          "entities_requested": 48,
+          "entities_spawned": 48,
+          "observers": 8,
+          "movers": 8,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 60,
+          "rounds_completed": 60,
+          "duration_requested_ns": 3000000000,
+          "paced": true,
+          "wall_started": "2026-11-27T05:33:37.883242Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 48,
+            "errors": 0,
+            "successful_per_second": 276325.78810417483,
+            "error_rate": 0,
+            "elapsed_ns": 173708,
+            "operations": {
+              "spawn_city": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 115135.74504340618,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 459,
+                  "p95": 958,
+                  "p99": 50042,
+                  "p99_9": 50042,
+                  "max": 50042
+                }
+              },
+              "spawn_resource": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 115135.74504340618,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 500,
+                  "p95": 2542,
+                  "p99": 4792,
+                  "p99_9": 4792,
+                  "max": 4792
+                }
+              },
+              "spawn_troop": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 46054.29801736247,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1000,
+                  "p95": 62250,
+                  "p99": 62250,
+                  "p99_9": 62250,
+                  "max": 62250
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 1087,
+            "errors": 0,
+            "successful_per_second": 368.15610563997285,
+            "error_rate": 0,
+            "elapsed_ns": 2952551875,
+            "operations": {
+              "arrival_poll": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.57123340127598,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 5250,
+                  "p95": 13000,
+                  "p99": 23917,
+                  "p99_9": 80000,
+                  "max": 80000
+                }
+              },
+              "camera_lod0": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.57123340127598,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 43166,
+                  "p95": 67667,
+                  "p99": 351583,
+                  "p99_9": 425583,
+                  "max": 425583
+                }
+              },
+              "event_advance": {
+                "attempts": 60,
+                "errors": 0,
+                "successful_per_second": 20.321404175159497,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 6667,
+                  "p95": 11125,
+                  "p99": 18625,
+                  "p99_9": 18625,
+                  "max": 18625
+                }
+              },
+              "march": {
+                "attempts": 67,
+                "errors": 0,
+                "successful_per_second": 22.692234662261438,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 61167,
+                  "p95": 102083,
+                  "p99": 133166,
+                  "p99_9": 133166,
+                  "max": 133166
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 950952,
+            "heap_in_use_bytes": 2228224,
+            "allocated_bytes": 15677672,
+            "allocations": 126599,
+            "gc_cycles": 5,
+            "gc_pause_ns": 323546,
+            "go_user_cpu_seconds": 0.035903307
+          },
+          "cadence_lag_ns": {
+            "p50": 2024542,
+            "p95": 2053667,
+            "p99": 2475333,
+            "p99_9": 2475333,
+            "max": 2475333
+          },
+          "visible_items": 1,
+          "arrivals": 60,
+          "marches_pending": 7,
+          "mover_ownership_transitions": 55,
+          "mover_ghost_replicas_at_end": 1
+        }
+      }
+    },
+    "mesh_paced": {
+      "mmo-1": {
+        "bot": {
+          "scenario": "mmo",
+          "distribution": "cross",
+          "backend": "mesh",
+          "simulation_mode": "hybrid",
+          "bounds": {
+            "Min": {
+              "X": 0,
+              "Y": 0
+            },
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            }
+          },
+          "chunk_size": 16,
+          "cells": 1,
+          "world_nodes": 1,
+          "ingress_endpoints": 1,
+          "entities_requested": 48,
+          "entities_spawned": 48,
+          "observers": 8,
+          "movers": 8,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 60,
+          "rounds_completed": 4,
+          "duration_requested_ns": 3000000000,
+          "paced": true,
+          "wall_started": "2026-11-27T05:35:29.572816Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 49,
+            "errors": 0,
+            "successful_per_second": 144.6885463584081,
+            "error_rate": 0,
+            "elapsed_ns": 338658458,
+            "operations": {
+              "discover": {
+                "attempts": 1,
+                "errors": 0,
+                "successful_per_second": 2.952827476702206,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1607042,
+                  "p95": 1607042,
+                  "p99": 1607042,
+                  "p99_9": 1607042,
+                  "max": 1607042
+                }
+              },
+              "join_player": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 23.622619813617646,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 6667250,
+                  "p95": 16500708,
+                  "p99": 16500708,
+                  "p99_9": 16500708,
+                  "max": 16500708
+                }
+              },
+              "spawn_npc": {
+                "attempts": 40,
+                "errors": 0,
+                "successful_per_second": 118.11309906808825,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 6137208,
+                  "p95": 8179958,
+                  "p99": 20682250,
+                  "p99_9": 20682250,
+                  "max": 20682250
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 68,
+            "errors": 0,
+            "successful_per_second": 21.384836963797113,
+            "error_rate": 0,
+            "elapsed_ns": 3179823167,
+            "operations": {
+              "input": {
+                "attempts": 32,
+                "errors": 0,
+                "successful_per_second": 10.0634526888457,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 107653042,
+                  "p95": 210261208,
+                  "p99": 259380917,
+                  "p99_9": 259380917,
+                  "max": 259380917
+                }
+              },
+              "observe": {
+                "attempts": 32,
+                "errors": 0,
+                "successful_per_second": 10.0634526888457,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1073666,
+                  "p95": 9109792,
+                  "p99": 14211500,
+                  "p99_9": 14211500,
+                  "max": 14211500
+                }
+              },
+              "profile_tick": {
+                "attempts": 4,
+                "errors": 0,
+                "successful_per_second": 1.2579315861057125,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1375,
+                  "p95": 3333,
+                  "p99": 3333,
+                  "p99_9": 3333,
+                  "max": 3333
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 738304,
+            "heap_in_use_bytes": 2424832,
+            "allocated_bytes": 1606920,
+            "allocations": 16001,
+            "gc_cycles": 1,
+            "gc_pause_ns": 55958,
+            "go_user_cpu_seconds": 0.048393161
+          },
+          "http": {
+            "requests": 128,
+            "request_payload_bytes": 9506,
+            "response_payload_bytes": 51162,
+            "payload_bytes_per_second": 19079.048366465344
+          },
+          "cadence_lag_ns": {
+            "p50": 105138042,
+            "p95": 2106144292,
+            "p99": 2106144292,
+            "p99_9": 2106144292,
+            "max": 2106144292
+          },
+          "visible_items": 256,
+          "arrivals": 0,
+          "marches_pending": 0
+        },
+        "workers": [
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 268416,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 268416,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000725292,
+              "dwe_world_latest_tick_lag_seconds": 0.000405708,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1692360,
+              "dwe_go_gc_cycles_total": 28,
+              "dwe_go_cpu_user_seconds_total": 0.410024753,
+              "dwe_go_heap_allocated_bytes_total": 47685952,
+              "dwe_go_gc_pause_seconds_total": 0.001994131,
+              "dwe_world_ticks_total": 76,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.0649035,
+              "dwe_world_latest_tick_lag_seconds": 0.037834417,
+              "dwe_world_real_entities": 48,
+              "dwe_world_active_entities": 8,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 8,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          }
+        ]
+      },
+      "mmo-2": {
+        "bot": {
+          "scenario": "mmo",
+          "distribution": "cross",
+          "backend": "mesh",
+          "simulation_mode": "hybrid",
+          "bounds": {
+            "Min": {
+              "X": 0,
+              "Y": 0
+            },
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            }
+          },
+          "chunk_size": 16,
+          "cells": 2,
+          "world_nodes": 2,
+          "ingress_endpoints": 2,
+          "entities_requested": 48,
+          "entities_spawned": 48,
+          "observers": 8,
+          "movers": 8,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 60,
+          "rounds_completed": 3,
+          "duration_requested_ns": 3000000000,
+          "paced": true,
+          "wall_started": "2026-11-27T05:35:33.762049Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 49,
+            "errors": 0,
+            "successful_per_second": 128.9297820594908,
+            "error_rate": 0,
+            "elapsed_ns": 380051833,
+            "operations": {
+              "discover": {
+                "attempts": 1,
+                "errors": 0,
+                "successful_per_second": 2.631220042030425,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 2312875,
+                  "p95": 2312875,
+                  "p99": 2312875,
+                  "p99_9": 2312875,
+                  "max": 2312875
+                }
+              },
+              "join_player": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 21.0497603362434,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 7954625,
+                  "p95": 10985875,
+                  "p99": 10985875,
+                  "p99_9": 10985875,
+                  "max": 10985875
+                }
+              },
+              "spawn_npc": {
+                "attempts": 40,
+                "errors": 0,
+                "successful_per_second": 105.24880168121699,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 7029375,
+                  "p95": 12116042,
+                  "p99": 21549875,
+                  "p99_9": 21549875,
+                  "max": 21549875
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 51,
+            "errors": 0,
+            "successful_per_second": 16.71964704825081,
+            "error_rate": 0,
+            "elapsed_ns": 3050303625,
+            "operations": {
+              "input": {
+                "attempts": 24,
+                "errors": 0,
+                "successful_per_second": 7.868069199176852,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 126778917,
+                  "p95": 261775625,
+                  "p99": 478796042,
+                  "p99_9": 478796042,
+                  "max": 478796042
+                }
+              },
+              "observe": {
+                "attempts": 24,
+                "errors": 0,
+                "successful_per_second": 7.868069199176852,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 4947625,
+                  "p95": 12248625,
+                  "p99": 14614334,
+                  "p99_9": 14614334,
+                  "max": 14614334
+                }
+              },
+              "profile_tick": {
+                "attempts": 3,
+                "errors": 0,
+                "successful_per_second": 0.9835086498971065,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1750,
+                  "p95": 2834,
+                  "p99": 2834,
+                  "p99_9": 2834,
+                  "max": 2834
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 2963168,
+            "heap_in_use_bytes": 4259840,
+            "allocated_bytes": 1238536,
+            "allocations": 12442,
+            "gc_cycles": 0,
+            "gc_pause_ns": 0,
+            "go_user_cpu_seconds": 0
+          },
+          "http": {
+            "requests": 100,
+            "request_payload_bytes": 7845,
+            "response_payload_bytes": 38901,
+            "payload_bytes_per_second": 15325.031782696713
+          },
+          "cadence_lag_ns": {
+            "p50": 663438708,
+            "p95": 1851392542,
+            "p99": 1851392542,
+            "p99_9": 1851392542,
+            "max": 1851392542
+          },
+          "visible_items": 192,
+          "arrivals": 0,
+          "marches_pending": 0
+        },
+        "workers": [
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 251312,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 251312,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000764458,
+              "dwe_world_latest_tick_lag_seconds": 0.001285667,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1218864,
+              "dwe_go_gc_cycles_total": 16,
+              "dwe_go_cpu_user_seconds_total": 0.230604223,
+              "dwe_go_heap_allocated_bytes_total": 28992936,
+              "dwe_go_gc_pause_seconds_total": 0.001275459,
+              "dwe_world_ticks_total": 59,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000593167,
+              "dwe_world_latest_tick_lag_seconds": 0.001040542,
+              "dwe_world_real_entities": 23,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 162,
+              "dwe_world_latest_aoi_pairs": 8,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 15,
+              "dwe_world_handoffs_total": 13,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 1.083078626
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 293280,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 293280,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000815833,
+              "dwe_world_latest_tick_lag_seconds": 0.001824,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1844576,
+              "dwe_go_gc_cycles_total": 22,
+              "dwe_go_cpu_user_seconds_total": 0.316651153,
+              "dwe_go_heap_allocated_bytes_total": 39379528,
+              "dwe_go_gc_pause_seconds_total": 0.001599045,
+              "dwe_world_ticks_total": 51,
+              "dwe_world_tick_failures_total": 3,
+              "dwe_world_latest_tick_seconds": 0.057637292,
+              "dwe_world_latest_tick_lag_seconds": 0.052119625,
+              "dwe_world_real_entities": 25,
+              "dwe_world_active_entities": 8,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 37957,
+              "dwe_world_cross_rpc_total": 4,
+              "dwe_world_handoffs_total": 5,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0.32064321
+            }
+          }
+        ]
+      },
+      "mmo-4": {
+        "bot": {
+          "scenario": "mmo",
+          "distribution": "cross",
+          "backend": "mesh",
+          "simulation_mode": "hybrid",
+          "bounds": {
+            "Min": {
+              "X": 0,
+              "Y": 0
+            },
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            }
+          },
+          "chunk_size": 16,
+          "cells": 4,
+          "world_nodes": 4,
+          "ingress_endpoints": 4,
+          "entities_requested": 48,
+          "entities_spawned": 48,
+          "observers": 8,
+          "movers": 8,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 60,
+          "rounds_completed": 5,
+          "duration_requested_ns": 3000000000,
+          "paced": true,
+          "wall_started": "2026-11-27T05:35:37.948861Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 49,
+            "errors": 0,
+            "successful_per_second": 176.8376648029144,
+            "error_rate": 0,
+            "elapsed_ns": 277090291,
+            "operations": {
+              "discover": {
+                "attempts": 1,
+                "errors": 0,
+                "successful_per_second": 3.6089319347533544,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 965459,
+                  "p95": 965459,
+                  "p99": 965459,
+                  "p99_9": 965459,
+                  "max": 965459
+                }
+              },
+              "join_player": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 28.871455478026835,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 5061375,
+                  "p95": 13287500,
+                  "p99": 13287500,
+                  "p99_9": 13287500,
+                  "max": 13287500
+                }
+              },
+              "spawn_npc": {
+                "attempts": 40,
+                "errors": 0,
+                "successful_per_second": 144.3572773901342,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 5085125,
+                  "p95": 6202417,
+                  "p99": 18915208,
+                  "p99_9": 18915208,
+                  "max": 18915208
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 85,
+            "errors": 0,
+            "successful_per_second": 27.04911462877775,
+            "error_rate": 0,
+            "elapsed_ns": 3142431875,
+            "operations": {
+              "input": {
+                "attempts": 40,
+                "errors": 0,
+                "successful_per_second": 12.728995119424823,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 42688000,
+                  "p95": 341978375,
+                  "p99": 365985167,
+                  "p99_9": 365985167,
+                  "max": 365985167
+                }
+              },
+              "observe": {
+                "attempts": 40,
+                "errors": 0,
+                "successful_per_second": 12.728995119424823,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 3969417,
+                  "p95": 12793416,
+                  "p99": 16335334,
+                  "p99_9": 16335334,
+                  "max": 16335334
+                }
+              },
+              "profile_tick": {
+                "attempts": 5,
+                "errors": 0,
+                "successful_per_second": 1.591124389928103,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1042,
+                  "p95": 1458,
+                  "p99": 1458,
+                  "p99_9": 1458,
+                  "max": 1458
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 1812336,
+            "heap_in_use_bytes": 3383296,
+            "allocated_bytes": 2164320,
+            "allocations": 20470,
+            "gc_cycles": 1,
+            "gc_pause_ns": 33917,
+            "go_user_cpu_seconds": 0.020347817
+          },
+          "http": {
+            "requests": 165,
+            "request_payload_bytes": 13020,
+            "response_payload_bytes": 66814,
+            "payload_bytes_per_second": 25405.164909104034
+          },
+          "cadence_lag_ns": {
+            "p50": 857599542,
+            "p95": 2540737417,
+            "p99": 2540737417,
+            "p99_9": 2540737417,
+            "max": 2540737417
+          },
+          "visible_items": 320,
+          "arrivals": 0,
+          "marches_pending": 0
+        },
+        "workers": [
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 292640,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 292640,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000272375,
+              "dwe_world_latest_tick_lag_seconds": 0.002029167,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1362992,
+              "dwe_go_gc_cycles_total": 26,
+              "dwe_go_cpu_user_seconds_total": 0.183791165,
+              "dwe_go_heap_allocated_bytes_total": 45112232,
+              "dwe_go_gc_pause_seconds_total": 0.001571125,
+              "dwe_world_ticks_total": 59,
+              "dwe_world_tick_failures_total": 2,
+              "dwe_world_latest_tick_seconds": 0.042013917,
+              "dwe_world_latest_tick_lag_seconds": 1.9334e-05,
+              "dwe_world_real_entities": 16,
+              "dwe_world_active_entities": 8,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 123,
+              "dwe_world_latest_aoi_pairs": 8,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 17,
+              "dwe_world_handoffs_total": 16,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0.942285249
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 317040,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 317040,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000292459,
+              "dwe_world_latest_tick_lag_seconds": 0.002028583,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1305760,
+              "dwe_go_gc_cycles_total": 24,
+              "dwe_go_cpu_user_seconds_total": 0.170188064,
+              "dwe_go_heap_allocated_bytes_total": 45683184,
+              "dwe_go_gc_pause_seconds_total": 0.001128627,
+              "dwe_world_ticks_total": 60,
+              "dwe_world_tick_failures_total": 3,
+              "dwe_world_latest_tick_seconds": 0.013836,
+              "dwe_world_latest_tick_lag_seconds": 1.6168e-05,
+              "dwe_world_real_entities": 15,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 35616,
+              "dwe_world_cross_rpc_total": 3,
+              "dwe_world_handoffs_total": 16,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0.84894429
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 268336,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 268336,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000256083,
+              "dwe_world_latest_tick_lag_seconds": 0.002020417,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1548512,
+              "dwe_go_gc_cycles_total": 6,
+              "dwe_go_cpu_user_seconds_total": 0.034949916,
+              "dwe_go_heap_allocated_bytes_total": 15436544,
+              "dwe_go_gc_pause_seconds_total": 0.00030954,
+              "dwe_world_ticks_total": 70,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.008850792,
+              "dwe_world_latest_tick_lag_seconds": 0.000864125,
+              "dwe_world_real_entities": 7,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 260496,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 260496,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000245541,
+              "dwe_world_latest_tick_lag_seconds": 0.000553292,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 740448,
+              "dwe_go_gc_cycles_total": 6,
+              "dwe_go_cpu_user_seconds_total": 0.03772398,
+              "dwe_go_heap_allocated_bytes_total": 15845504,
+              "dwe_go_gc_pause_seconds_total": 0.000377623,
+              "dwe_world_ticks_total": 70,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.002753292,
+              "dwe_world_latest_tick_lag_seconds": 0.000319291,
+              "dwe_world_real_entities": 10,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          }
+        ]
+      },
+      "mmo-8": {
+        "bot": {
+          "scenario": "mmo",
+          "distribution": "cross",
+          "backend": "mesh",
+          "simulation_mode": "hybrid",
+          "bounds": {
+            "Min": {
+              "X": 0,
+              "Y": 0
+            },
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            }
+          },
+          "chunk_size": 16,
+          "cells": 8,
+          "world_nodes": 8,
+          "ingress_endpoints": 8,
+          "entities_requested": 48,
+          "entities_spawned": 48,
+          "observers": 8,
+          "movers": 8,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 60,
+          "rounds_completed": 4,
+          "duration_requested_ns": 3000000000,
+          "paced": true,
+          "wall_started": "2026-11-27T05:35:42.01482Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 49,
+            "errors": 0,
+            "successful_per_second": 171.35101406299452,
+            "error_rate": 0,
+            "elapsed_ns": 285962708,
+            "operations": {
+              "discover": {
+                "attempts": 1,
+                "errors": 0,
+                "successful_per_second": 3.4969594706733576,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1140958,
+                  "p95": 1140958,
+                  "p99": 1140958,
+                  "p99_9": 1140958,
+                  "max": 1140958
+                }
+              },
+              "join_player": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 27.97567576538686,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 5145083,
+                  "p95": 12737375,
+                  "p99": 12737375,
+                  "p99_9": 12737375,
+                  "max": 12737375
+                }
+              },
+              "spawn_npc": {
+                "attempts": 40,
+                "errors": 0,
+                "successful_per_second": 139.87837882693432,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 5076167,
+                  "p95": 6254917,
+                  "p99": 19642541,
+                  "p99_9": 19642541,
+                  "max": 19642541
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 68,
+            "errors": 0,
+            "successful_per_second": 19.36036647269584,
+            "error_rate": 0,
+            "elapsed_ns": 3512330208,
+            "operations": {
+              "input": {
+                "attempts": 32,
+                "errors": 0,
+                "successful_per_second": 9.110760693033336,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 86362542,
+                  "p95": 304224125,
+                  "p99": 343995458,
+                  "p99_9": 343995458,
+                  "max": 343995458
+                }
+              },
+              "observe": {
+                "attempts": 32,
+                "errors": 0,
+                "successful_per_second": 9.110760693033336,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 4759000,
+                  "p95": 12122084,
+                  "p99": 15316125,
+                  "p99_9": 15316125,
+                  "max": 15316125
+                }
+              },
+              "profile_tick": {
+                "attempts": 4,
+                "errors": 0,
+                "successful_per_second": 1.138845086629167,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1000,
+                  "p95": 1667,
+                  "p99": 1667,
+                  "p99_9": 1667,
+                  "max": 1667
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 1554936,
+            "heap_in_use_bytes": 3096576,
+            "allocated_bytes": 1770304,
+            "allocations": 16162,
+            "gc_cycles": 1,
+            "gc_pause_ns": 35416,
+            "go_user_cpu_seconds": 0.022264718
+          },
+          "http": {
+            "requests": 129,
+            "request_payload_bytes": 9661,
+            "response_payload_bytes": 51677,
+            "payload_bytes_per_second": 17463.619980914962
+          },
+          "cadence_lag_ns": {
+            "p50": 317526416,
+            "p95": 2571490791,
+            "p99": 2571490791,
+            "p99_9": 2571490791,
+            "max": 2571490791
+          },
+          "visible_items": 256,
+          "arrivals": 0,
+          "marches_pending": 0
+        },
+        "workers": [
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 252304,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 252304,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000359458,
+              "dwe_world_latest_tick_lag_seconds": 0.001909625,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1186392,
+              "dwe_go_gc_cycles_total": 22,
+              "dwe_go_cpu_user_seconds_total": 0.208150342,
+              "dwe_go_heap_allocated_bytes_total": 40710840,
+              "dwe_go_gc_pause_seconds_total": 0.001427538,
+              "dwe_world_ticks_total": 60,
+              "dwe_world_tick_failures_total": 2,
+              "dwe_world_latest_tick_seconds": 0.025611666,
+              "dwe_world_latest_tick_lag_seconds": 0.000212709,
+              "dwe_world_real_entities": 6,
+              "dwe_world_active_entities": 2,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 166,
+              "dwe_world_latest_aoi_pairs": 8,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 17,
+              "dwe_world_handoffs_total": 16,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 1.199922666
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 227456,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 227456,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000380875,
+              "dwe_world_latest_tick_lag_seconds": 0.001356666,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1668224,
+              "dwe_go_gc_cycles_total": 24,
+              "dwe_go_cpu_user_seconds_total": 0.23982169,
+              "dwe_go_heap_allocated_bytes_total": 47163864,
+              "dwe_go_gc_pause_seconds_total": 0.001372375,
+              "dwe_world_ticks_total": 61,
+              "dwe_world_tick_failures_total": 3,
+              "dwe_world_latest_tick_seconds": 0.052224583,
+              "dwe_world_latest_tick_lag_seconds": 0.03695825,
+              "dwe_world_real_entities": 10,
+              "dwe_world_active_entities": 6,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 38582,
+              "dwe_world_cross_rpc_total": 1,
+              "dwe_world_handoffs_total": 10,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0.659754667
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 243392,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 243392,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000266333,
+              "dwe_world_latest_tick_lag_seconds": 0.00202075,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1191264,
+              "dwe_go_gc_cycles_total": 7,
+              "dwe_go_cpu_user_seconds_total": 0.052212225,
+              "dwe_go_heap_allocated_bytes_total": 17240272,
+              "dwe_go_gc_pause_seconds_total": 0.00067404,
+              "dwe_world_ticks_total": 78,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.001381417,
+              "dwe_world_latest_tick_lag_seconds": 0.002025124,
+              "dwe_world_real_entities": 8,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 268704,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 268704,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.00033275,
+              "dwe_world_latest_tick_lag_seconds": 0.001138333,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 686848,
+              "dwe_go_gc_cycles_total": 7,
+              "dwe_go_cpu_user_seconds_total": 0.061943968,
+              "dwe_go_heap_allocated_bytes_total": 17422904,
+              "dwe_go_gc_pause_seconds_total": 0.00122321,
+              "dwe_world_ticks_total": 78,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.001206084,
+              "dwe_world_latest_tick_lag_seconds": 0.001388875,
+              "dwe_world_real_entities": 7,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 219824,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 219824,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000316,
+              "dwe_world_latest_tick_lag_seconds": 0.001387333,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1462888,
+              "dwe_go_gc_cycles_total": 6,
+              "dwe_go_cpu_user_seconds_total": 0.05127559,
+              "dwe_go_heap_allocated_bytes_total": 16537128,
+              "dwe_go_gc_pause_seconds_total": 0.000458961,
+              "dwe_world_ticks_total": 78,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.001112542,
+              "dwe_world_latest_tick_lag_seconds": 0.00168475,
+              "dwe_world_real_entities": 2,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 243840,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 243840,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000430417,
+              "dwe_world_latest_tick_lag_seconds": 0.001309541,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 2348688,
+              "dwe_go_gc_cycles_total": 6,
+              "dwe_go_cpu_user_seconds_total": 0.05152497,
+              "dwe_go_heap_allocated_bytes_total": 16761160,
+              "dwe_go_gc_pause_seconds_total": 0.000464333,
+              "dwe_world_ticks_total": 78,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.001014791,
+              "dwe_world_latest_tick_lag_seconds": 0.001599,
+              "dwe_world_real_entities": 5,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 219824,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 219824,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000326,
+              "dwe_world_latest_tick_lag_seconds": 0.001739834,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 2187448,
+              "dwe_go_gc_cycles_total": 6,
+              "dwe_go_cpu_user_seconds_total": 0.055839889,
+              "dwe_go_heap_allocated_bytes_total": 16634424,
+              "dwe_go_gc_pause_seconds_total": 0.000659001,
+              "dwe_world_ticks_total": 78,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000873292,
+              "dwe_world_latest_tick_lag_seconds": 0.001932292,
+              "dwe_world_real_entities": 3,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 268576,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 268576,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000348792,
+              "dwe_world_latest_tick_lag_seconds": 0.000329124,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 2622312,
+              "dwe_go_gc_cycles_total": 6,
+              "dwe_go_cpu_user_seconds_total": 0.042140582,
+              "dwe_go_heap_allocated_bytes_total": 16741320,
+              "dwe_go_gc_pause_seconds_total": 0.000413667,
+              "dwe_world_ticks_total": 77,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000579167,
+              "dwe_world_latest_tick_lag_seconds": 0.001777333,
+              "dwe_world_real_entities": 7,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          }
+        ]
+      },
+      "slg-1": {
+        "bot": {
+          "scenario": "slg",
+          "distribution": "pan",
+          "backend": "mesh",
+          "simulation_mode": "event",
+          "bounds": {
+            "Min": {
+              "X": 0,
+              "Y": 0
+            },
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            }
+          },
+          "chunk_size": 16,
+          "cells": 1,
+          "world_nodes": 1,
+          "ingress_endpoints": 1,
+          "entities_requested": 48,
+          "entities_spawned": 48,
+          "observers": 8,
+          "movers": 8,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 60,
+          "rounds_completed": 60,
+          "duration_requested_ns": 3000000000,
+          "paced": true,
+          "wall_started": "2026-11-27T05:35:46.408126Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 49,
+            "errors": 0,
+            "successful_per_second": 179.72338143497595,
+            "error_rate": 0,
+            "elapsed_ns": 272641209,
+            "operations": {
+              "discover": {
+                "attempts": 1,
+                "errors": 0,
+                "successful_per_second": 3.6678241109178766,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 826791,
+                  "p95": 826791,
+                  "p99": 826791,
+                  "p99_9": 826791,
+                  "max": 826791
+                }
+              },
+              "spawn_city": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 73.35648221835754,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 5133958,
+                  "p95": 15061916,
+                  "p99": 18261042,
+                  "p99_9": 18261042,
+                  "max": 18261042
+                }
+              },
+              "spawn_resource": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 73.35648221835754,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 4885916,
+                  "p95": 5128000,
+                  "p99": 5293000,
+                  "p99_9": 5293000,
+                  "max": 5293000
+                }
+              },
+              "spawn_troop": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 29.342592887343013,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 5024666,
+                  "p95": 13056458,
+                  "p99": 13056458,
+                  "p99_9": 13056458,
+                  "max": 13056458
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 968,
+            "errors": 0,
+            "successful_per_second": 327.3597829378464,
+            "error_rate": 0,
+            "elapsed_ns": 2956991208,
+            "operations": {
+              "arrival_poll": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.32716509314696,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 251500,
+                  "p95": 727959,
+                  "p99": 1184291,
+                  "p99_9": 13032583,
+                  "max": 13032583
+                }
+              },
+              "camera_lod0": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 162.32716509314696,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 356750,
+                  "p95": 907541,
+                  "p99": 1214208,
+                  "p99_9": 1478208,
+                  "max": 1478208
+                }
+              },
+              "march": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 2.7054527515524494,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 6489167,
+                  "p95": 7648417,
+                  "p99": 7648417,
+                  "p99_9": 7648417,
+                  "max": 7648417
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 1870776,
+            "heap_in_use_bytes": 3276800,
+            "allocated_bytes": 60473504,
+            "allocations": 305269,
+            "gc_cycles": 26,
+            "gc_pause_ns": 1165206,
+            "go_user_cpu_seconds": 0.176886218
+          },
+          "http": {
+            "requests": 976,
+            "request_payload_bytes": 37649,
+            "response_payload_bytes": 6401035,
+            "payload_bytes_per_second": 2177444.418022091
+          },
+          "cadence_lag_ns": {
+            "p50": 2005250,
+            "p95": 2079708,
+            "p99": 8904500,
+            "p99_9": 8904500,
+            "max": 8904500
+          },
+          "visible_items": 0,
+          "arrivals": 0,
+          "marches_pending": 8
+        },
+        "workers": [
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 276720,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 276720,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 2,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000302125,
+              "dwe_world_latest_tick_lag_seconds": 0.002034499,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1778512,
+              "dwe_go_gc_cycles_total": 48,
+              "dwe_go_cpu_user_seconds_total": 0.269294797,
+              "dwe_go_heap_allocated_bytes_total": 84399088,
+              "dwe_go_gc_pause_seconds_total": 0.002268791,
+              "dwe_world_ticks_total": 66,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000646125,
+              "dwe_world_latest_tick_lag_seconds": 0.002017416,
+              "dwe_world_real_entities": 48,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 8,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 48,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          }
+        ]
+      },
+      "slg-2": {
+        "bot": {
+          "scenario": "slg",
+          "distribution": "pan",
+          "backend": "mesh",
+          "simulation_mode": "event",
+          "bounds": {
+            "Min": {
+              "X": 0,
+              "Y": 0
+            },
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            }
+          },
+          "chunk_size": 16,
+          "cells": 2,
+          "world_nodes": 2,
+          "ingress_endpoints": 2,
+          "entities_requested": 48,
+          "entities_spawned": 48,
+          "observers": 8,
+          "movers": 8,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 60,
+          "rounds_completed": 60,
+          "duration_requested_ns": 3000000000,
+          "paced": true,
+          "wall_started": "2026-11-27T05:35:50.037984Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 49,
+            "errors": 0,
+            "successful_per_second": 157.0971649973089,
+            "error_rate": 0,
+            "elapsed_ns": 311908875,
+            "operations": {
+              "discover": {
+                "attempts": 1,
+                "errors": 0,
+                "successful_per_second": 3.2060645917818147,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 993833,
+                  "p95": 993833,
+                  "p99": 993833,
+                  "p99_9": 993833,
+                  "max": 993833
+                }
+              },
+              "spawn_city": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 64.1212918356363,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 5642500,
+                  "p95": 7546166,
+                  "p99": 17489583,
+                  "p99_9": 17489583,
+                  "max": 17489583
+                }
+              },
+              "spawn_resource": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 64.1212918356363,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 6075333,
+                  "p95": 9346459,
+                  "p99": 13506875,
+                  "p99_9": 13506875,
+                  "max": 13506875
+                }
+              },
+              "spawn_troop": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 25.648516734254518,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 5810958,
+                  "p95": 12970291,
+                  "p99": 12970291,
+                  "p99_9": 12970291,
+                  "max": 12970291
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 968,
+            "errors": 0,
+            "successful_per_second": 326.24240115685257,
+            "error_rate": 0,
+            "elapsed_ns": 2967118917,
+            "operations": {
+              "arrival_poll": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 161.77309148273682,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 656958,
+                  "p95": 1883416,
+                  "p99": 2317834,
+                  "p99_9": 5909167,
+                  "max": 5909167
+                }
+              },
+              "camera_lod0": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 161.77309148273682,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 808625,
+                  "p95": 1500250,
+                  "p99": 2434792,
+                  "p99_9": 7243459,
+                  "max": 7243459
+                }
+              },
+              "march": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 2.696218191378947,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 6456333,
+                  "p95": 14167667,
+                  "p99": 14167667,
+                  "p99_9": 14167667,
+                  "max": 14167667
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 1896688,
+            "heap_in_use_bytes": 3227648,
+            "allocated_bytes": 59953368,
+            "allocations": 304906,
+            "gc_cycles": 25,
+            "gc_pause_ns": 1599003,
+            "go_user_cpu_seconds": 0.289484011
+          },
+          "http": {
+            "requests": 976,
+            "request_payload_bytes": 37657,
+            "response_payload_bytes": 6405355,
+            "payload_bytes_per_second": 2171470.7702091066
+          },
+          "cadence_lag_ns": {
+            "p50": 2036375,
+            "p95": 2091583,
+            "p99": 17284667,
+            "p99_9": 17284667,
+            "max": 17284667
+          },
+          "visible_items": 0,
+          "arrivals": 0,
+          "marches_pending": 8
+        },
+        "workers": [
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 243392,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 243392,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.00114925,
+              "dwe_world_latest_tick_lag_seconds": 0.000601875,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1340888,
+              "dwe_go_gc_cycles_total": 55,
+              "dwe_go_cpu_user_seconds_total": 0.42066737,
+              "dwe_go_heap_allocated_bytes_total": 83412424,
+              "dwe_go_gc_pause_seconds_total": 0.004559202,
+              "dwe_world_ticks_total": 68,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.002551125,
+              "dwe_world_latest_tick_lag_seconds": 0.002069375,
+              "dwe_world_real_entities": 25,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 4,
+              "dwe_world_cached_ghosts": 23,
+              "dwe_world_latest_aoi_pairs": 48,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 4,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 285088,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 285088,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000486125,
+              "dwe_world_latest_tick_lag_seconds": 0.002014624,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1704592,
+              "dwe_go_gc_cycles_total": 9,
+              "dwe_go_cpu_user_seconds_total": 0.073188101,
+              "dwe_go_heap_allocated_bytes_total": 19824496,
+              "dwe_go_gc_pause_seconds_total": 0.000691039,
+              "dwe_world_ticks_total": 68,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.002583458,
+              "dwe_world_latest_tick_lag_seconds": 0.002050875,
+              "dwe_world_real_entities": 23,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 4,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 9323,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          }
+        ]
+      },
+      "slg-4": {
+        "bot": {
+          "scenario": "slg",
+          "distribution": "pan",
+          "backend": "mesh",
+          "simulation_mode": "event",
+          "bounds": {
+            "Min": {
+              "X": 0,
+              "Y": 0
+            },
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            }
+          },
+          "chunk_size": 16,
+          "cells": 4,
+          "world_nodes": 4,
+          "ingress_endpoints": 4,
+          "entities_requested": 48,
+          "entities_spawned": 48,
+          "observers": 8,
+          "movers": 8,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 60,
+          "rounds_completed": 60,
+          "duration_requested_ns": 3000000000,
+          "paced": true,
+          "wall_started": "2026-11-27T05:35:54.487304Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 49,
+            "errors": 0,
+            "successful_per_second": 111.96930991595913,
+            "error_rate": 0,
+            "elapsed_ns": 437619916,
+            "operations": {
+              "discover": {
+                "attempts": 1,
+                "errors": 0,
+                "successful_per_second": 2.2850879574685536,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 3191417,
+                  "p95": 3191417,
+                  "p99": 3191417,
+                  "p99_9": 3191417,
+                  "max": 3191417
+                }
+              },
+              "spawn_city": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 45.70175914937107,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 8149125,
+                  "p95": 20119416,
+                  "p99": 26906500,
+                  "p99_9": 26906500,
+                  "max": 26906500
+                }
+              },
+              "spawn_resource": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 45.70175914937107,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 8611167,
+                  "p95": 10068541,
+                  "p99": 11148875,
+                  "p99_9": 11148875,
+                  "max": 11148875
+                }
+              },
+              "spawn_troop": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 18.28070365974843,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 7060208,
+                  "p95": 7974958,
+                  "p99": 7974958,
+                  "p99_9": 7974958,
+                  "max": 7974958
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 968,
+            "errors": 0,
+            "successful_per_second": 326.3297497617278,
+            "error_rate": 0,
+            "elapsed_ns": 2966324709,
+            "operations": {
+              "arrival_poll": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 161.81640484052616,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 740042,
+                  "p95": 1737958,
+                  "p99": 2030292,
+                  "p99_9": 2273042,
+                  "max": 2273042
+                }
+              },
+              "camera_lod0": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 161.81640484052616,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 895875,
+                  "p95": 1975917,
+                  "p99": 3465917,
+                  "p99_9": 9915833,
+                  "max": 9915833
+                }
+              },
+              "march": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 2.6969400806754362,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 10891792,
+                  "p95": 62153875,
+                  "p99": 62153875,
+                  "p99_9": 62153875,
+                  "max": 62153875
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 1981408,
+            "heap_in_use_bytes": 3448832,
+            "allocated_bytes": 60452160,
+            "allocations": 305120,
+            "gc_cycles": 25,
+            "gc_pause_ns": 2292669,
+            "go_user_cpu_seconds": 0.369649751
+          },
+          "http": {
+            "requests": 976,
+            "request_payload_bytes": 37657,
+            "response_payload_bytes": 6405355,
+            "payload_bytes_per_second": 2172052.1628841003
+          },
+          "cadence_lag_ns": {
+            "p50": 2064209,
+            "p95": 2116459,
+            "p99": 122908959,
+            "p99_9": 122908959,
+            "max": 122908959
+          },
+          "visible_items": 0,
+          "arrivals": 0,
+          "marches_pending": 8
+        },
+        "workers": [
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 252592,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 252592,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000810917,
+              "dwe_world_latest_tick_lag_seconds": 6.7375e-05,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1104272,
+              "dwe_go_gc_cycles_total": 59,
+              "dwe_go_cpu_user_seconds_total": 0.527219056,
+              "dwe_go_heap_allocated_bytes_total": 86017488,
+              "dwe_go_gc_pause_seconds_total": 0.005360374,
+              "dwe_world_ticks_total": 70,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.002821083,
+              "dwe_world_latest_tick_lag_seconds": 6.4541e-05,
+              "dwe_world_real_entities": 9,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 1,
+              "dwe_world_cached_ghosts": 39,
+              "dwe_world_latest_aoi_pairs": 48,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 7,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 260064,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 260064,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.00168825,
+              "dwe_world_latest_tick_lag_seconds": 0.001036875,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1043432,
+              "dwe_go_gc_cycles_total": 9,
+              "dwe_go_cpu_user_seconds_total": 0.118030054,
+              "dwe_go_heap_allocated_bytes_total": 19387104,
+              "dwe_go_gc_pause_seconds_total": 0.00119346,
+              "dwe_world_ticks_total": 70,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.001724458,
+              "dwe_world_latest_tick_lag_seconds": 0.00019425,
+              "dwe_world_real_entities": 16,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 3,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 7129,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 293104,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 293104,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000955542,
+              "dwe_world_latest_tick_lag_seconds": 0.001234125,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1873128,
+              "dwe_go_gc_cycles_total": 8,
+              "dwe_go_cpu_user_seconds_total": 0.089811874,
+              "dwe_go_heap_allocated_bytes_total": 18701616,
+              "dwe_go_gc_pause_seconds_total": 0.000622915,
+              "dwe_world_ticks_total": 70,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.001681708,
+              "dwe_world_latest_tick_lag_seconds": 0.000548334,
+              "dwe_world_real_entities": 11,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 3,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 6063,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 285312,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 285312,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.001022417,
+              "dwe_world_latest_tick_lag_seconds": 6.9042e-05,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1508536,
+              "dwe_go_gc_cycles_total": 8,
+              "dwe_go_cpu_user_seconds_total": 0.093393373,
+              "dwe_go_heap_allocated_bytes_total": 18428976,
+              "dwe_go_gc_pause_seconds_total": 0.000577042,
+              "dwe_world_ticks_total": 70,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.00207325,
+              "dwe_world_latest_tick_lag_seconds": 0.000422667,
+              "dwe_world_real_entities": 12,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 1,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 4989,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          }
+        ]
+      },
+      "slg-8": {
+        "bot": {
+          "scenario": "slg",
+          "distribution": "pan",
+          "backend": "mesh",
+          "simulation_mode": "event",
+          "bounds": {
+            "Min": {
+              "X": 0,
+              "Y": 0
+            },
+            "Max": {
+              "X": 4096,
+              "Y": 4096
+            }
+          },
+          "chunk_size": 16,
+          "cells": 8,
+          "world_nodes": 8,
+          "ingress_endpoints": 8,
+          "entities_requested": 48,
+          "entities_spawned": 48,
+          "observers": 8,
+          "movers": 8,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 60,
+          "rounds_completed": 60,
+          "duration_requested_ns": 3000000000,
+          "paced": true,
+          "wall_started": "2026-11-27T05:35:58.622417Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 49,
+            "errors": 0,
+            "successful_per_second": 113.42237044967447,
+            "error_rate": 0,
+            "elapsed_ns": 432013542,
+            "operations": {
+              "discover": {
+                "attempts": 1,
+                "errors": 0,
+                "successful_per_second": 2.3147422540749893,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 9980416,
+                  "p95": 9980416,
+                  "p99": 9980416,
+                  "p99_9": 9980416,
+                  "max": 9980416
+                }
+              },
+              "spawn_city": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 46.29484508149979,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 8131666,
+                  "p95": 20432792,
+                  "p99": 25074583,
+                  "p99_9": 25074583,
+                  "max": 25074583
+                }
+              },
+              "spawn_resource": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 46.29484508149979,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 8171958,
+                  "p95": 10480166,
+                  "p99": 10835125,
+                  "p99_9": 10835125,
+                  "max": 10835125
+                }
+              },
+              "spawn_troop": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 18.517938032599915,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 7049208,
+                  "p95": 8037125,
+                  "p99": 8037125,
+                  "p99_9": 8037125,
+                  "max": 8037125
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 968,
+            "errors": 0,
+            "successful_per_second": 325.72234025092007,
+            "error_rate": 0,
+            "elapsed_ns": 2971856334,
+            "operations": {
+              "arrival_poll": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 161.51521004177854,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 712833,
+                  "p95": 1996167,
+                  "p99": 2271459,
+                  "p99_9": 2747167,
+                  "max": 2747167
+                }
+              },
+              "camera_lod0": {
+                "attempts": 480,
+                "errors": 0,
+                "successful_per_second": 161.51521004177854,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 830500,
+                  "p95": 1751042,
+                  "p99": 6399417,
+                  "p99_9": 8528916,
+                  "max": 8528916
+                }
+              },
+              "march": {
+                "attempts": 8,
+                "errors": 0,
+                "successful_per_second": 2.691920167362976,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 7228791,
+                  "p95": 21864416,
+                  "p99": 21864416,
+                  "p99_9": 21864416,
+                  "max": 21864416
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 2857952,
+            "heap_in_use_bytes": 4153344,
+            "allocated_bytes": 60851352,
+            "allocations": 305468,
+            "gc_cycles": 26,
+            "gc_pause_ns": 2058417,
+            "go_user_cpu_seconds": 0.322916264
+          },
+          "http": {
+            "requests": 976,
+            "request_payload_bytes": 37653,
+            "response_payload_bytes": 6403195,
+            "payload_bytes_per_second": 2167281.0782649363
+          },
+          "cadence_lag_ns": {
+            "p50": 2070709,
+            "p95": 2105500,
+            "p99": 34742875,
+            "p99_9": 34742875,
+            "max": 34742875
+          },
+          "visible_items": 0,
+          "arrivals": 0,
+          "marches_pending": 8
+        },
+        "workers": [
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 244400,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 244400,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000944084,
+              "dwe_world_latest_tick_lag_seconds": 0.002055583,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1521280,
+              "dwe_go_gc_cycles_total": 53,
+              "dwe_go_cpu_user_seconds_total": 0.473829443,
+              "dwe_go_heap_allocated_bytes_total": 85867128,
+              "dwe_go_gc_pause_seconds_total": 0.004221241,
+              "dwe_world_ticks_total": 70,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.002088166,
+              "dwe_world_latest_tick_lag_seconds": 5.0751e-05,
+              "dwe_world_real_entities": 5,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 1,
+              "dwe_world_cached_ghosts": 43,
+              "dwe_world_latest_aoi_pairs": 48,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 7,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 235248,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 235248,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.001108625,
+              "dwe_world_latest_tick_lag_seconds": 0.001870792,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1990480,
+              "dwe_go_gc_cycles_total": 7,
+              "dwe_go_cpu_user_seconds_total": 0.074252243,
+              "dwe_go_heap_allocated_bytes_total": 17448864,
+              "dwe_go_gc_pause_seconds_total": 0.000677959,
+              "dwe_world_ticks_total": 70,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.0020285,
+              "dwe_world_latest_tick_lag_seconds": 9.6708e-05,
+              "dwe_world_real_entities": 4,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 2731,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 268528,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 268528,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000793542,
+              "dwe_world_latest_tick_lag_seconds": 0.002045208,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1360104,
+              "dwe_go_gc_cycles_total": 8,
+              "dwe_go_cpu_user_seconds_total": 0.095020332,
+              "dwe_go_heap_allocated_bytes_total": 18381000,
+              "dwe_go_gc_pause_seconds_total": 0.000993247,
+              "dwe_world_ticks_total": 70,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.001928417,
+              "dwe_world_latest_tick_lag_seconds": 0.001260624,
+              "dwe_world_real_entities": 9,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 2,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 5116,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 253040,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 253040,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000951166,
+              "dwe_world_latest_tick_lag_seconds": 0.002039542,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1173040,
+              "dwe_go_gc_cycles_total": 8,
+              "dwe_go_cpu_user_seconds_total": 0.081016946,
+              "dwe_go_heap_allocated_bytes_total": 18239816,
+              "dwe_go_gc_pause_seconds_total": 0.000647835,
+              "dwe_world_ticks_total": 70,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.002149792,
+              "dwe_world_latest_tick_lag_seconds": 5.8208e-05,
+              "dwe_world_real_entities": 7,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 1,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 4011,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 260944,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 260944,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.000949875,
+              "dwe_world_latest_tick_lag_seconds": 0.002042042,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1027048,
+              "dwe_go_gc_cycles_total": 8,
+              "dwe_go_cpu_user_seconds_total": 0.07813156,
+              "dwe_go_heap_allocated_bytes_total": 18145424,
+              "dwe_go_gc_pause_seconds_total": 0.000518083,
+              "dwe_world_ticks_total": 70,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.001087083,
+              "dwe_world_latest_tick_lag_seconds": 0.000221542,
+              "dwe_world_real_entities": 3,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 1,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 3166,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 236720,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 236720,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.001241209,
+              "dwe_world_latest_tick_lag_seconds": 0.002020083,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1219456,
+              "dwe_go_gc_cycles_total": 8,
+              "dwe_go_cpu_user_seconds_total": 0.093548011,
+              "dwe_go_heap_allocated_bytes_total": 18476992,
+              "dwe_go_gc_pause_seconds_total": 0.001122583,
+              "dwe_world_ticks_total": 70,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.001736709,
+              "dwe_world_latest_tick_lag_seconds": 0.001694666,
+              "dwe_world_real_entities": 8,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 2,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 4895,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 277168,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 277168,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.001134208,
+              "dwe_world_latest_tick_lag_seconds": 0.002045958,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 1829624,
+              "dwe_go_gc_cycles_total": 8,
+              "dwe_go_cpu_user_seconds_total": 0.083927994,
+              "dwe_go_heap_allocated_bytes_total": 18103656,
+              "dwe_go_gc_pause_seconds_total": 0.000819336,
+              "dwe_world_ticks_total": 70,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.002038541,
+              "dwe_world_latest_tick_lag_seconds": 0.001655167,
+              "dwe_world_real_entities": 4,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 1,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 3375,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          },
+          {
+            "before": {
+              "dwe_go_heap_objects_bytes": 237168,
+              "dwe_go_gc_cycles_total": 0,
+              "dwe_go_cpu_user_seconds_total": 0,
+              "dwe_go_heap_allocated_bytes_total": 237168,
+              "dwe_go_gc_pause_seconds_total": 0,
+              "dwe_world_ticks_total": 1,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.001210584,
+              "dwe_world_latest_tick_lag_seconds": 0.002070625,
+              "dwe_world_real_entities": 0,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 0,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            },
+            "after": {
+              "dwe_go_heap_objects_bytes": 888696,
+              "dwe_go_gc_cycles_total": 8,
+              "dwe_go_cpu_user_seconds_total": 0.095775785,
+              "dwe_go_heap_allocated_bytes_total": 18251400,
+              "dwe_go_gc_pause_seconds_total": 0.001006582,
+              "dwe_world_ticks_total": 70,
+              "dwe_world_tick_failures_total": 0,
+              "dwe_world_latest_tick_seconds": 0.001489417,
+              "dwe_world_latest_tick_lag_seconds": 0.001670375,
+              "dwe_world_real_entities": 8,
+              "dwe_world_active_entities": 0,
+              "dwe_world_pending_timers": 0,
+              "dwe_world_cached_ghosts": 0,
+              "dwe_world_latest_aoi_pairs": 0,
+              "dwe_world_replica_bytes_total": 3575,
+              "dwe_world_cross_rpc_total": 0,
+              "dwe_world_handoffs_total": 0,
+              "dwe_world_handoff_failures_total": 0,
+              "dwe_world_handoff_seconds_total": 0
+            }
+          }
+        ]
+      }
+    },
+    "local_logical": {
+      "mmo-1": {
+        "bot": {
+          "scenario": "mmo",
+          "distribution": "cross",
+          "backend": "local",
+          "simulation_mode": "fixed",
+          "bounds": {
+            "Min": {
+              "X": -128,
+              "Y": -128
+            },
+            "Max": {
+              "X": 128,
+              "Y": 128
+            }
+          },
+          "chunk_size": 16,
+          "cells": 1,
+          "world_nodes": 1,
+          "entities_requested": 1000,
+          "entities_spawned": 1000,
+          "observers": 100,
+          "movers": 100,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 20,
+          "rounds_completed": 20,
+          "paced": false,
+          "wall_started": "2026-11-27T05:27:12.777938Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "setup": {
+            "attempts": 1000,
+            "errors": 0,
+            "successful_per_second": 1267894.749521053,
+            "error_rate": 0,
+            "elapsed_ns": 788709,
+            "operations": {
+              "join_player": {
+                "attempts": 100,
+                "errors": 0,
+                "successful_per_second": 126789.47495210529,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 375,
+                  "p95": 1875,
+                  "p99": 3625,
+                  "p99_9": 13542,
+                  "max": 13542
+                }
+              },
+              "spawn_npc": {
+                "attempts": 900,
+                "errors": 0,
+                "successful_per_second": 1141105.2745689475,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 375,
+                  "p95": 1583,
+                  "p99": 2959,
+                  "p99_9": 40666,
+                  "max": 40666
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 4020,
+            "errors": 0,
+            "successful_per_second": 49453.28714461924,
+            "error_rate": 0,
+            "elapsed_ns": 81288833,
+            "operations": {
+              "input": {
+                "attempts": 2000,
+                "errors": 0,
+                "successful_per_second": 24603.625445084195,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 875,
+                  "p95": 1375,
+                  "p99": 5750,
+                  "p99_9": 39375,
+                  "max": 65542
+                }
+              },
+              "observe": {
+                "attempts": 2000,
+                "errors": 0,
+                "successful_per_second": 24603.625445084195,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 25791,
+                  "p95": 82333,
+                  "p99": 117042,
+                  "p99_9": 147041,
+                  "max": 3478125
+                }
+              },
+              "profile_tick": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 246.03625445084197,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 493166,
+                  "p95": 641708,
+                  "p99": 710667,
+                  "p99_9": 710667,
+                  "max": 710667
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 2716376,
+            "heap_in_use_bytes": 4415488,
+            "allocated_bytes": 143646256,
+            "allocations": 1132476,
+            "gc_cycles": 69,
+            "gc_pause_ns": 5490713,
+            "go_user_cpu_seconds": 0.146862444
+          },
+          "visible_items": 232672,
+          "arrivals": 0,
+          "marches_pending": 0,
+          "mover_ownership_transitions": 0,
+          "mover_ghost_replicas_at_end": 0
+        },
+        "setup_note": "background NPC patrol enabled"
+      },
+      "mmo-2": {
+        "bot": {
+          "scenario": "mmo",
+          "distribution": "cross",
+          "backend": "local",
+          "simulation_mode": "fixed",
+          "bounds": {
+            "Min": {
+              "X": -128,
+              "Y": -128
+            },
+            "Max": {
+              "X": 128,
+              "Y": 128
+            }
+          },
+          "chunk_size": 16,
+          "cells": 2,
+          "world_nodes": 1,
+          "entities_requested": 1000,
+          "entities_spawned": 1000,
+          "observers": 100,
+          "movers": 100,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 20,
+          "rounds_completed": 20,
+          "paced": false,
+          "wall_started": "2026-11-27T05:27:13.372831Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "setup": {
+            "attempts": 1000,
+            "errors": 0,
+            "successful_per_second": 501305.3992596722,
+            "error_rate": 0,
+            "elapsed_ns": 1994792,
+            "operations": {
+              "join_player": {
+                "attempts": 100,
+                "errors": 0,
+                "successful_per_second": 50130.53992596722,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1584,
+                  "p95": 7500,
+                  "p99": 18916,
+                  "p99_9": 67709,
+                  "max": 67709
+                }
+              },
+              "spawn_npc": {
+                "attempts": 900,
+                "errors": 0,
+                "successful_per_second": 451174.859333705,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 958,
+                  "p95": 3917,
+                  "p99": 9000,
+                  "p99_9": 34000,
+                  "max": 34000
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 4020,
+            "errors": 0,
+            "successful_per_second": 9496.929478511389,
+            "error_rate": 0,
+            "elapsed_ns": 423294709,
+            "operations": {
+              "input": {
+                "attempts": 2000,
+                "errors": 0,
+                "successful_per_second": 4724.84053657283,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 2041,
+                  "p95": 4667,
+                  "p99": 27333,
+                  "p99_9": 314667,
+                  "max": 730792
+                }
+              },
+              "observe": {
+                "attempts": 2000,
+                "errors": 0,
+                "successful_per_second": 4724.84053657283,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 58916,
+                  "p95": 257834,
+                  "p99": 1759958,
+                  "p99_9": 9533417,
+                  "max": 96242459
+                }
+              },
+              "profile_tick": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 47.2484053657283,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 2102458,
+                  "p95": 8415583,
+                  "p99": 8781667,
+                  "p99_9": 8781667,
+                  "max": 8781667
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 4047512,
+            "heap_in_use_bytes": 5521408,
+            "allocated_bytes": 148151144,
+            "allocations": 1198104,
+            "gc_cycles": 61,
+            "gc_pause_ns": 30944286,
+            "go_user_cpu_seconds": 1.096846756
+          },
+          "visible_items": 232672,
+          "arrivals": 0,
+          "marches_pending": 0,
+          "mover_ownership_transitions": 2000,
+          "mover_ghost_replicas_at_end": 100
+        },
+        "setup_note": "background NPC patrol enabled"
+      },
+      "mmo-4": {
+        "bot": {
+          "scenario": "mmo",
+          "distribution": "cross",
+          "backend": "local",
+          "simulation_mode": "fixed",
+          "bounds": {
+            "Min": {
+              "X": -128,
+              "Y": -128
+            },
+            "Max": {
+              "X": 128,
+              "Y": 128
+            }
+          },
+          "chunk_size": 16,
+          "cells": 4,
+          "world_nodes": 1,
+          "entities_requested": 1000,
+          "entities_spawned": 1000,
+          "observers": 100,
+          "movers": 100,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 20,
+          "rounds_completed": 20,
+          "paced": false,
+          "wall_started": "2026-11-27T05:27:15.217067Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "setup": {
+            "attempts": 1000,
+            "errors": 0,
+            "successful_per_second": 986719.7390323634,
+            "error_rate": 0,
+            "elapsed_ns": 1013459,
+            "operations": {
+              "join_player": {
+                "attempts": 100,
+                "errors": 0,
+                "successful_per_second": 98671.97390323634,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 791,
+                  "p95": 3000,
+                  "p99": 6500,
+                  "p99_9": 7583,
+                  "max": 7583
+                }
+              },
+              "spawn_npc": {
+                "attempts": 900,
+                "errors": 0,
+                "successful_per_second": 888047.7651291271,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 500,
+                  "p95": 2125,
+                  "p99": 5250,
+                  "p99_9": 19417,
+                  "max": 19417
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 4020,
+            "errors": 0,
+            "successful_per_second": 32466.953224949328,
+            "error_rate": 0,
+            "elapsed_ns": 123818209,
+            "operations": {
+              "input": {
+                "attempts": 2000,
+                "errors": 0,
+                "successful_per_second": 16152.713047238472,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1000,
+                  "p95": 3209,
+                  "p99": 17500,
+                  "p99_9": 69583,
+                  "max": 127125
+                }
+              },
+              "observe": {
+                "attempts": 2000,
+                "errors": 0,
+                "successful_per_second": 16152.713047238472,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 27375,
+                  "p95": 102250,
+                  "p99": 194333,
+                  "p99_9": 482917,
+                  "max": 4059834
+                }
+              },
+              "profile_tick": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 161.52713047238473,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 878917,
+                  "p95": 3993458,
+                  "p99": 5842625,
+                  "p99_9": 5842625,
+                  "max": 5842625
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 5106936,
+            "heap_in_use_bytes": 6823936,
+            "allocated_bytes": 144500848,
+            "allocations": 1190548,
+            "gc_cycles": 68,
+            "gc_pause_ns": 4466128,
+            "go_user_cpu_seconds": 0.250389422
+          },
+          "visible_items": 223231,
+          "arrivals": 0,
+          "marches_pending": 0,
+          "mover_ownership_transitions": 2000,
+          "mover_ghost_replicas_at_end": 100
+        },
+        "setup_note": "background NPC patrol enabled"
+      },
+      "mmo-8": {
+        "bot": {
+          "scenario": "mmo",
+          "distribution": "cross",
+          "backend": "local",
+          "simulation_mode": "fixed",
+          "bounds": {
+            "Min": {
+              "X": -128,
+              "Y": -128
+            },
+            "Max": {
+              "X": 128,
+              "Y": 128
+            }
+          },
+          "chunk_size": 16,
+          "cells": 8,
+          "world_nodes": 1,
+          "entities_requested": 1000,
+          "entities_spawned": 1000,
+          "observers": 100,
+          "movers": 100,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 20,
+          "rounds_completed": 20,
+          "paced": false,
+          "wall_started": "2026-11-27T05:27:15.758339Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "setup": {
+            "attempts": 1000,
+            "errors": 0,
+            "successful_per_second": 692121.5116210663,
+            "error_rate": 0,
+            "elapsed_ns": 1444833,
+            "operations": {
+              "join_player": {
+                "attempts": 100,
+                "errors": 0,
+                "successful_per_second": 69212.15116210663,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 750,
+                  "p95": 2625,
+                  "p99": 6959,
+                  "p99_9": 7417,
+                  "max": 7417
+                }
+              },
+              "spawn_npc": {
+                "attempts": 900,
+                "errors": 0,
+                "successful_per_second": 622909.3604589596,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 792,
+                  "p95": 2708,
+                  "p99": 7250,
+                  "p99_9": 98750,
+                  "max": 98750
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 4020,
+            "errors": 0,
+            "successful_per_second": 31236.99891045814,
+            "error_rate": 0,
+            "elapsed_ns": 128693541,
+            "operations": {
+              "input": {
+                "attempts": 2000,
+                "errors": 0,
+                "successful_per_second": 15540.79547783987,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 875,
+                  "p95": 1959,
+                  "p99": 6708,
+                  "p99_9": 31375,
+                  "max": 119916
+                }
+              },
+              "observe": {
+                "attempts": 2000,
+                "errors": 0,
+                "successful_per_second": 15540.79547783987,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 27750,
+                  "p95": 90000,
+                  "p99": 160125,
+                  "p99_9": 4283291,
+                  "max": 7247583
+                }
+              },
+              "profile_tick": {
+                "attempts": 20,
+                "errors": 0,
+                "successful_per_second": 155.4079547783987,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 871167,
+                  "p95": 7177333,
+                  "p99": 7242208,
+                  "p99_9": 7242208,
+                  "max": 7242208
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 5284872,
+            "heap_in_use_bytes": 6905856,
+            "allocated_bytes": 157142592,
+            "allocations": 1285493,
+            "gc_cycles": 61,
+            "gc_pause_ns": 18161412,
+            "go_user_cpu_seconds": 0.37312490600000003
+          },
+          "visible_items": 232398,
+          "arrivals": 0,
+          "marches_pending": 0,
+          "mover_ownership_transitions": 2000,
+          "mover_ghost_replicas_at_end": 100
+        },
+        "setup_note": "background NPC patrol enabled"
+      },
+      "slg-1": {
+        "bot": {
+          "scenario": "slg",
+          "distribution": "arrivals",
+          "backend": "local",
+          "simulation_mode": "event",
+          "bounds": {
+            "Min": {
+              "X": -2048,
+              "Y": -2048
+            },
+            "Max": {
+              "X": 2048,
+              "Y": 2048
+            }
+          },
+          "chunk_size": 16,
+          "cells": 1,
+          "world_nodes": 1,
+          "entities_requested": 1000,
+          "entities_spawned": 1000,
+          "observers": 100,
+          "movers": 50,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 12,
+          "rounds_completed": 12,
+          "paced": false,
+          "wall_started": "2026-11-27T05:27:12.866786Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "setup": {
+            "attempts": 1000,
+            "errors": 0,
+            "successful_per_second": 1312982.1106187426,
+            "error_rate": 0,
+            "elapsed_ns": 761625,
+            "operations": {
+              "spawn_city": {
+                "attempts": 475,
+                "errors": 0,
+                "successful_per_second": 623666.5025439028,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 375,
+                  "p95": 1417,
+                  "p99": 7750,
+                  "p99_9": 30167,
+                  "max": 30167
+                }
+              },
+              "spawn_resource": {
+                "attempts": 475,
+                "errors": 0,
+                "successful_per_second": 623666.5025439028,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 375,
+                  "p95": 1334,
+                  "p99": 1625,
+                  "p99_9": 14166,
+                  "max": 14166
+                }
+              },
+              "spawn_troop": {
+                "attempts": 50,
+                "errors": 0,
+                "successful_per_second": 65649.10553093714,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 667,
+                  "p95": 2333,
+                  "p99": 54042,
+                  "p99_9": 54042,
+                  "max": 54042
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 2412,
+            "errors": 0,
+            "successful_per_second": 4868.111987856555,
+            "error_rate": 0,
+            "elapsed_ns": 495469292,
+            "operations": {
+              "arrival_poll": {
+                "attempts": 600,
+                "errors": 0,
+                "successful_per_second": 1210.9731313076009,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1209,
+                  "p95": 2833,
+                  "p99": 4666,
+                  "p99_9": 54625,
+                  "max": 54625
+                }
+              },
+              "camera_lod0": {
+                "attempts": 1200,
+                "errors": 0,
+                "successful_per_second": 2421.9462626152017,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 273833,
+                  "p95": 772666,
+                  "p99": 1341708,
+                  "p99_9": 5829709,
+                  "max": 10645417
+                }
+              },
+              "event_advance": {
+                "attempts": 12,
+                "errors": 0,
+                "successful_per_second": 24.219462626152016,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 17458,
+                  "p95": 135417,
+                  "p99": 135417,
+                  "p99_9": 135417,
+                  "max": 135417
+                }
+              },
+              "march": {
+                "attempts": 600,
+                "errors": 0,
+                "successful_per_second": 1210.9731313076009,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 5583,
+                  "p95": 14709,
+                  "p99": 53750,
+                  "p99_9": 147000,
+                  "max": 147000
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 3229984,
+            "heap_in_use_bytes": 4677632,
+            "allocated_bytes": 631340528,
+            "allocations": 5089864,
+            "gc_cycles": 312,
+            "gc_pause_ns": 29979734,
+            "go_user_cpu_seconds": 0.946673492
+          },
+          "visible_items": 66,
+          "arrivals": 600,
+          "marches_pending": 0,
+          "mover_ownership_transitions": 0,
+          "mover_ghost_replicas_at_end": 0
+        }
+      },
+      "slg-2": {
+        "bot": {
+          "scenario": "slg",
+          "distribution": "arrivals",
+          "backend": "local",
+          "simulation_mode": "event",
+          "bounds": {
+            "Min": {
+              "X": -2048,
+              "Y": -2048
+            },
+            "Max": {
+              "X": 2048,
+              "Y": 2048
+            }
+          },
+          "chunk_size": 16,
+          "cells": 2,
+          "world_nodes": 1,
+          "entities_requested": 1000,
+          "entities_spawned": 1000,
+          "observers": 100,
+          "movers": 50,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 12,
+          "rounds_completed": 12,
+          "paced": false,
+          "wall_started": "2026-11-27T05:27:13.826375Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "setup": {
+            "attempts": 1000,
+            "errors": 0,
+            "successful_per_second": 507303.1359450652,
+            "error_rate": 0,
+            "elapsed_ns": 1971208,
+            "operations": {
+              "spawn_city": {
+                "attempts": 475,
+                "errors": 0,
+                "successful_per_second": 240968.98957390597,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 875,
+                  "p95": 3500,
+                  "p99": 14333,
+                  "p99_9": 27917,
+                  "max": 27917
+                }
+              },
+              "spawn_resource": {
+                "attempts": 475,
+                "errors": 0,
+                "successful_per_second": 240968.98957390597,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 875,
+                  "p95": 3375,
+                  "p99": 10375,
+                  "p99_9": 20833,
+                  "max": 20833
+                }
+              },
+              "spawn_troop": {
+                "attempts": 50,
+                "errors": 0,
+                "successful_per_second": 25365.156797253258,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1834,
+                  "p95": 6500,
+                  "p99": 107208,
+                  "p99_9": 107208,
+                  "max": 107208
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 2412,
+            "errors": 0,
+            "successful_per_second": 1748.1549744458266,
+            "error_rate": 0,
+            "elapsed_ns": 1379740375,
+            "operations": {
+              "arrival_poll": {
+                "attempts": 600,
+                "errors": 0,
+                "successful_per_second": 434.86442150393697,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1208,
+                  "p95": 3125,
+                  "p99": 5084,
+                  "p99_9": 9959,
+                  "max": 9959
+                }
+              },
+              "camera_lod0": {
+                "attempts": 1200,
+                "errors": 0,
+                "successful_per_second": 869.7288430078739,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 535625,
+                  "p95": 2860709,
+                  "p99": 12488333,
+                  "p99_9": 59361458,
+                  "max": 93940125
+                }
+              },
+              "event_advance": {
+                "attempts": 12,
+                "errors": 0,
+                "successful_per_second": 8.69728843007874,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 21916,
+                  "p95": 78709,
+                  "p99": 78709,
+                  "p99_9": 78709,
+                  "max": 78709
+                }
+              },
+              "march": {
+                "attempts": 600,
+                "errors": 0,
+                "successful_per_second": 434.86442150393697,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 6125,
+                  "p95": 27333,
+                  "p99": 89583,
+                  "p99_9": 934791,
+                  "max": 934791
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 3274592,
+            "heap_in_use_bytes": 4808704,
+            "allocated_bytes": 630880776,
+            "allocations": 5089185,
+            "gc_cycles": 288,
+            "gc_pause_ns": 273504839,
+            "go_user_cpu_seconds": 4.009397424
+          },
+          "visible_items": 66,
+          "arrivals": 600,
+          "marches_pending": 0,
+          "mover_ownership_transitions": 0,
+          "mover_ghost_replicas_at_end": 0
+        }
+      },
+      "slg-4": {
+        "bot": {
+          "scenario": "slg",
+          "distribution": "arrivals",
+          "backend": "local",
+          "simulation_mode": "event",
+          "bounds": {
+            "Min": {
+              "X": -2048,
+              "Y": -2048
+            },
+            "Max": {
+              "X": 2048,
+              "Y": 2048
+            }
+          },
+          "chunk_size": 16,
+          "cells": 4,
+          "world_nodes": 1,
+          "entities_requested": 1000,
+          "entities_spawned": 1000,
+          "observers": 100,
+          "movers": 50,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 12,
+          "rounds_completed": 12,
+          "paced": false,
+          "wall_started": "2026-11-27T05:27:15.348678Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "setup": {
+            "attempts": 1000,
+            "errors": 0,
+            "successful_per_second": 1139546.5971999061,
+            "error_rate": 0,
+            "elapsed_ns": 877542,
+            "operations": {
+              "spawn_city": {
+                "attempts": 475,
+                "errors": 0,
+                "successful_per_second": 541284.6336699554,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 417,
+                  "p95": 1708,
+                  "p99": 6333,
+                  "p99_9": 31000,
+                  "max": 31000
+                }
+              },
+              "spawn_resource": {
+                "attempts": 475,
+                "errors": 0,
+                "successful_per_second": 541284.6336699554,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 417,
+                  "p95": 1584,
+                  "p99": 4000,
+                  "p99_9": 5458,
+                  "max": 5458
+                }
+              },
+              "spawn_troop": {
+                "attempts": 50,
+                "errors": 0,
+                "successful_per_second": 56977.329859995305,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 791,
+                  "p95": 4125,
+                  "p99": 61917,
+                  "p99_9": 61917,
+                  "max": 61917
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 2412,
+            "errors": 0,
+            "successful_per_second": 6000.041045056901,
+            "error_rate": 0,
+            "elapsed_ns": 401997250,
+            "operations": {
+              "arrival_poll": {
+                "attempts": 600,
+                "errors": 0,
+                "successful_per_second": 1492.5475236459952,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1125,
+                  "p95": 1666,
+                  "p99": 2542,
+                  "p99_9": 93208,
+                  "max": 93208
+                }
+              },
+              "camera_lod0": {
+                "attempts": 1200,
+                "errors": 0,
+                "successful_per_second": 2985.0950472919903,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 229875,
+                  "p95": 586083,
+                  "p99": 933250,
+                  "p99_9": 6131500,
+                  "max": 12841875
+                }
+              },
+              "event_advance": {
+                "attempts": 12,
+                "errors": 0,
+                "successful_per_second": 29.850950472919905,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 18416,
+                  "p95": 35292,
+                  "p99": 35292,
+                  "p99_9": 35292,
+                  "max": 35292
+                }
+              },
+              "march": {
+                "attempts": 600,
+                "errors": 0,
+                "successful_per_second": 1492.5475236459952,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 5208,
+                  "p95": 16167,
+                  "p99": 38916,
+                  "p99_9": 448625,
+                  "max": 448625
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 2758032,
+            "heap_in_use_bytes": 4562944,
+            "allocated_bytes": 631706816,
+            "allocations": 5095522,
+            "gc_cycles": 318,
+            "gc_pause_ns": 11791758,
+            "go_user_cpu_seconds": 0.744948981
+          },
+          "visible_items": 66,
+          "arrivals": 600,
+          "marches_pending": 0,
+          "mover_ownership_transitions": 0,
+          "mover_ghost_replicas_at_end": 0
+        }
+      },
+      "slg-8": {
+        "bot": {
+          "scenario": "slg",
+          "distribution": "arrivals",
+          "backend": "local",
+          "simulation_mode": "event",
+          "bounds": {
+            "Min": {
+              "X": -2048,
+              "Y": -2048
+            },
+            "Max": {
+              "X": 2048,
+              "Y": 2048
+            }
+          },
+          "chunk_size": 16,
+          "cells": 8,
+          "world_nodes": 1,
+          "entities_requested": 1000,
+          "entities_spawned": 1000,
+          "observers": 100,
+          "movers": 50,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 12,
+          "rounds_completed": 12,
+          "paced": false,
+          "wall_started": "2026-11-27T05:27:15.895054Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 10,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "setup": {
+            "attempts": 1000,
+            "errors": 0,
+            "successful_per_second": 1117111.239703027,
+            "error_rate": 0,
+            "elapsed_ns": 895166,
+            "operations": {
+              "spawn_city": {
+                "attempts": 475,
+                "errors": 0,
+                "successful_per_second": 530627.838858938,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 458,
+                  "p95": 1709,
+                  "p99": 3875,
+                  "p99_9": 48750,
+                  "max": 48750
+                }
+              },
+              "spawn_resource": {
+                "attempts": 475,
+                "errors": 0,
+                "successful_per_second": 530627.838858938,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 458,
+                  "p95": 1750,
+                  "p99": 3250,
+                  "p99_9": 4250,
+                  "max": 4250
+                }
+              },
+              "spawn_troop": {
+                "attempts": 50,
+                "errors": 0,
+                "successful_per_second": 55855.56198515136,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 833,
+                  "p95": 3417,
+                  "p99": 54625,
+                  "p99_9": 54625,
+                  "max": 54625
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 2412,
+            "errors": 0,
+            "successful_per_second": 4609.165637351631,
+            "error_rate": 0,
+            "elapsed_ns": 523305125,
+            "operations": {
+              "arrival_poll": {
+                "attempts": 600,
+                "errors": 0,
+                "successful_per_second": 1146.5586162566246,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1167,
+                  "p95": 2584,
+                  "p99": 3208,
+                  "p99_9": 29541,
+                  "max": 29541
+                }
+              },
+              "camera_lod0": {
+                "attempts": 1200,
+                "errors": 0,
+                "successful_per_second": 2293.1172325132493,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 232791,
+                  "p95": 739208,
+                  "p99": 4546000,
+                  "p99_9": 10179125,
+                  "max": 13702666
+                }
+              },
+              "event_advance": {
+                "attempts": 12,
+                "errors": 0,
+                "successful_per_second": 22.93117232513249,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 22750,
+                  "p95": 59291,
+                  "p99": 59291,
+                  "p99_9": 59291,
+                  "max": 59291
+                }
+              },
+              "march": {
+                "attempts": 600,
+                "errors": 0,
+                "successful_per_second": 1146.5586162566246,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 5459,
+                  "p95": 22042,
+                  "p99": 60167,
+                  "p99_9": 3235000,
+                  "max": 3235000
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 3366272,
+            "heap_in_use_bytes": 5095424,
+            "allocated_bytes": 631696528,
+            "allocations": 5095611,
+            "gc_cycles": 319,
+            "gc_pause_ns": 67796493,
+            "go_user_cpu_seconds": 1.36058972
+          },
+          "visible_items": 66,
+          "arrivals": 600,
+          "marches_pending": 0,
+          "mover_ownership_transitions": 0,
+          "mover_ghost_replicas_at_end": 1
+        }
+      }
+    },
+    "extended": {
+      "mmo-patrol-10k": {
+        "bot": {
+          "scenario": "mmo",
+          "distribution": "walk",
+          "backend": "local",
+          "simulation_mode": "fixed",
+          "bounds": {
+            "Min": {
+              "X": -2048,
+              "Y": -2048
+            },
+            "Max": {
+              "X": 2048,
+              "Y": 2048
+            }
+          },
+          "chunk_size": 16,
+          "cells": 8,
+          "world_nodes": 1,
+          "entities_requested": 10000,
+          "entities_spawned": 10000,
+          "observers": 1000,
+          "movers": 1000,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 1200,
+          "rounds_completed": 1200,
+          "duration_requested_ns": 60000000000,
+          "paced": true,
+          "wall_started": "2026-11-27T05:30:02.207894Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 4,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 10000,
+            "errors": 0,
+            "successful_per_second": 489862.89962096856,
+            "error_rate": 0,
+            "elapsed_ns": 20413875,
+            "operations": {
+              "join_player": {
+                "attempts": 1000,
+                "errors": 0,
+                "successful_per_second": 48986.28996209685,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1375,
+                  "p95": 7666,
+                  "p99": 16792,
+                  "p99_9": 94500,
+                  "max": 97542
+                }
+              },
+              "spawn_npc": {
+                "attempts": 9000,
+                "errors": 0,
+                "successful_per_second": 440876.6096588717,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1042,
+                  "p95": 3542,
+                  "p99": 14541,
+                  "p99_9": 62666,
+                  "max": 354959
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 2401200,
+            "errors": 0,
+            "successful_per_second": 40044.55301200589,
+            "error_rate": 0,
+            "elapsed_ns": 59963211458,
+            "operations": {
+              "input": {
+                "attempts": 1200000,
+                "errors": 0,
+                "successful_per_second": 20012.270370817536,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1708,
+                  "p95": 2833,
+                  "p99": 4250,
+                  "p99_9": 69041,
+                  "max": 3269666
+                }
+              },
+              "observe": {
+                "attempts": 1200000,
+                "errors": 0,
+                "successful_per_second": 20012.270370817536,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 2292,
+                  "p95": 3958,
+                  "p99": 5333,
+                  "p99_9": 13625,
+                  "max": 222875
+                }
+              },
+              "profile_tick": {
+                "attempts": 1200,
+                "errors": 0,
+                "successful_per_second": 20.012270370817536,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 10611500,
+                  "p95": 13994000,
+                  "p99": 15919375,
+                  "p99_9": 23950667,
+                  "max": 25776625
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 361307808,
+            "heap_in_use_bytes": 371744768,
+            "allocated_bytes": 14871326984,
+            "allocations": 118512754,
+            "gc_cycles": 201,
+            "gc_pause_ns": 10136550,
+            "go_user_cpu_seconds": 18.879041288
+          },
+          "cadence_lag_ns": {
+            "p50": 2020917,
+            "p95": 2041208,
+            "p99": 2048792,
+            "p99_9": 2070042,
+            "max": 2085417
+          },
+          "visible_items": 2039839,
+          "arrivals": 0,
+          "marches_pending": 0,
+          "mover_ownership_transitions": 124,
+          "mover_ghost_replicas_at_end": 32
+        },
+        "note": "background NPC patrol enabled"
+      },
+      "mmo-hotspot-100k-partial": {
+        "bot": {
+          "scenario": "mmo",
+          "distribution": "hotspot",
+          "backend": "local",
+          "simulation_mode": "fixed",
+          "bounds": {
+            "Min": {
+              "X": -2048,
+              "Y": -2048
+            },
+            "Max": {
+              "X": 2048,
+              "Y": 2048
+            }
+          },
+          "chunk_size": 16,
+          "cells": 8,
+          "world_nodes": 1,
+          "entities_requested": 100000,
+          "entities_spawned": 100000,
+          "observers": 5000,
+          "movers": 5000,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 2,
+          "rounds_completed": 0,
+          "paced": false,
+          "wall_started": "2026-11-27T05:31:02.248935Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 4,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 100000,
+            "errors": 0,
+            "successful_per_second": 527092.9047365227,
+            "error_rate": 0,
+            "elapsed_ns": 189719875,
+            "operations": {
+              "join_player": {
+                "attempts": 5000,
+                "errors": 0,
+                "successful_per_second": 26354.645236826134,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1000,
+                  "p95": 2209,
+                  "p99": 13250,
+                  "p99_9": 49292,
+                  "max": 85209
+                }
+              },
+              "spawn_npc": {
+                "attempts": 95000,
+                "errors": 0,
+                "successful_per_second": 500738.25949969655,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1458,
+                  "p95": 2834,
+                  "p99": 10625,
+                  "p99_9": 37792,
+                  "max": 228250
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 7880,
+            "errors": 1,
+            "successful_per_second": 28.772983775817156,
+            "error_rate": 0.0001269035532994924,
+            "elapsed_ns": 273833261833,
+            "operations": {
+              "input": {
+                "attempts": 5000,
+                "errors": 0,
+                "successful_per_second": 18.25928656924556,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1042,
+                  "p95": 1375,
+                  "p99": 1667,
+                  "p99_9": 24125,
+                  "max": 39417
+                }
+              },
+              "observe": {
+                "attempts": 2879,
+                "errors": 1,
+                "successful_per_second": 10.510045349257744,
+                "error_rate": 0.0003473428273706148,
+                "latency_ns": {
+                  "p50": 100573917,
+                  "p95": 172470667,
+                  "p99": 231564125,
+                  "p99_9": 374329125,
+                  "max": 403271333
+                }
+              },
+              "profile_tick": {
+                "attempts": 1,
+                "errors": 0,
+                "successful_per_second": 0.003651857313849112,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 201167458,
+                  "p95": 201167458,
+                  "p99": 201167458,
+                  "p99_9": 201167458,
+                  "max": 201167458
+                }
+              }
+            },
+            "first_error": "context canceled"
+          },
+          "runtime": {
+            "heap_alloc_bytes": 7007642696,
+            "heap_in_use_bytes": 7054508032,
+            "allocated_bytes": 156779287576,
+            "allocations": 1154089559,
+            "gc_cycles": 7264,
+            "gc_pause_ns": 270105957,
+            "go_user_cpu_seconds": 360.871545616
+          },
+          "visible_items": 287800000,
+          "arrivals": 0,
+          "marches_pending": 0,
+          "mover_ownership_transitions": 115,
+          "mover_ghost_replicas_at_end": 5000
+        },
+        "note": "interrupted with SIGINT before one round finished"
+      },
+      "slg-arrivals-110k": {
+        "bot": {
+          "scenario": "slg",
+          "distribution": "arrivals",
+          "backend": "local",
+          "simulation_mode": "event",
+          "bounds": {
+            "Min": {
+              "X": -2048,
+              "Y": -2048
+            },
+            "Max": {
+              "X": 2048,
+              "Y": 2048
+            }
+          },
+          "chunk_size": 16,
+          "cells": 8,
+          "world_nodes": 1,
+          "entities_requested": 110000,
+          "entities_spawned": 110000,
+          "observers": 64,
+          "movers": 10000,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "rounds_requested": 1,
+          "rounds_completed": 1,
+          "paced": false,
+          "wall_started": "2026-11-27T05:33:17.416815Z",
+          "go_version": "go1.27.1",
+          "os": "darwin",
+          "architecture": "arm64",
+          "logical_cpus": 10,
+          "gomaxprocs": 4,
+          "git_commit": "c9e622cdf7c8a96b7d84187da63ce40571bb9568",
+          "git_modified": true,
+          "setup": {
+            "attempts": 110000,
+            "errors": 0,
+            "successful_per_second": 563320.0547700726,
+            "error_rate": 0,
+            "elapsed_ns": 195270875,
+            "operations": {
+              "spawn_city": {
+                "attempts": 50000,
+                "errors": 0,
+                "successful_per_second": 256054.570350033,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1167,
+                  "p95": 2958,
+                  "p99": 5708,
+                  "p99_9": 34875,
+                  "max": 185666
+                }
+              },
+              "spawn_resource": {
+                "attempts": 50000,
+                "errors": 0,
+                "successful_per_second": 256054.570350033,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1167,
+                  "p95": 2958,
+                  "p99": 5666,
+                  "p99_9": 37541,
+                  "max": 391500
+                }
+              },
+              "spawn_troop": {
+                "attempts": 10000,
+                "errors": 0,
+                "successful_per_second": 51210.9140700066,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1375,
+                  "p95": 4292,
+                  "p99": 13958,
+                  "p99_9": 63042,
+                  "max": 342333
+                }
+              }
+            }
+          },
+          "workload": {
+            "attempts": 20065,
+            "errors": 0,
+            "successful_per_second": 5376.962342538695,
+            "error_rate": 0,
+            "elapsed_ns": 3731660875,
+            "operations": {
+              "arrival_poll": {
+                "attempts": 10000,
+                "errors": 0,
+                "successful_per_second": 2679.7719125535486,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 1708,
+                  "p95": 3292,
+                  "p99": 5042,
+                  "p99_9": 20208,
+                  "max": 193209
+                }
+              },
+              "camera_lod0": {
+                "attempts": 64,
+                "errors": 0,
+                "successful_per_second": 17.150540240342714,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 55677792,
+                  "p95": 67087375,
+                  "p99": 70963500,
+                  "p99_9": 70963500,
+                  "max": 70963500
+                }
+              },
+              "event_advance": {
+                "attempts": 1,
+                "errors": 0,
+                "successful_per_second": 0.2679771912553549,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 13831542,
+                  "p95": 13831542,
+                  "p99": 13831542,
+                  "p99_9": 13831542,
+                  "max": 13831542
+                }
+              },
+              "march": {
+                "attempts": 10000,
+                "errors": 0,
+                "successful_per_second": 2679.7719125535486,
+                "error_rate": 0,
+                "latency_ns": {
+                  "p50": 6791,
+                  "p95": 14375,
+                  "p99": 36000,
+                  "p99_9": 157583,
+                  "max": 440125
+                }
+              }
+            }
+          },
+          "runtime": {
+            "heap_alloc_bytes": 163517304,
+            "heap_in_use_bytes": 192897024,
+            "allocated_bytes": 4042946016,
+            "allocations": 31939132,
+            "gc_cycles": 34,
+            "gc_pause_ns": 2042671,
+            "go_user_cpu_seconds": 3.9538418739999996
+          },
+          "visible_items": 319,
+          "arrivals": 10000,
+          "marches_pending": 0,
+          "mover_ownership_transitions": 1,
+          "mover_ghost_replicas_at_end": 401
+        },
+        "note": "one local arrival and camera round"
+      }
+    }
+  }
+}

@@ -160,7 +160,7 @@ func (s *Store) receipt(ctx context.Context, id foundation.EntityID, key Command
 			return authoritykv.Write{}, false, err
 		}
 		if entry.Digest != key.Digest {
-			return authoritykv.Write{}, false, ErrConflict
+			return authoritykv.Write{}, false, ErrOperationConflict
 		}
 	}
 	return authoritykv.Write{Key: name}, found, nil

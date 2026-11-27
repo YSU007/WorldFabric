@@ -23,6 +23,9 @@ const maxRequestBytes = 16 << 10
 
 // Config sets admission and per-session limits. Sessions are in memory and
 // release their slot when the player leaves.
+// DefaultMaxEntities is the default number of visible entities per session.
+const DefaultMaxEntities = 512
+
 type Config struct {
 	JoinToken     string
 	MaxSessions   int
@@ -50,7 +53,7 @@ func New(game profile.PlayerGame, config Config) (*Gateway, error) {
 		config.MaxSessions = 1024
 	}
 	if config.MaxEntities == 0 {
-		config.MaxEntities = 512
+		config.MaxEntities = DefaultMaxEntities
 	}
 	if config.MaxFrameBytes == 0 {
 		config.MaxFrameBytes = 256 << 10
@@ -70,6 +73,13 @@ func New(game profile.PlayerGame, config Config) (*Gateway, error) {
 	g.routes.HandleFunc("POST /v1/observe", g.withSession(g.observe))
 	g.routes.HandleFunc("POST /v1/leave", g.withSession(g.leave))
 	return g, nil
+}
+
+// SessionCount returns the number of admitted sessions, including active joins.
+func (g *Gateway) SessionCount() int {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	return len(g.sessions)
 }
 
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {

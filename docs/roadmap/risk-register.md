@@ -13,3 +13,5 @@
 | 项目发行许可未选定 | 源码独立实现，公开发行前由权利人选择许可 |
 
 快照切点之后丢失的确认记录由灾难恢复对账处理。常态 quorum 故障转移与离线快照切换分别测试。[Phase 8 观测](../benchmark/phase-8-results.md)
+
+高密度观察和持久 Tick 的实测瓶颈见 [Phase 9 结果](../benchmark/phase-9-results.md)。物理节点、生产故障域与协定容量的证据边界见[发布验收](release-review.md)。

@@ -1,0 +1,11 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkInstallPrivateOnly 	21729679	        21.94 ns/op	       0 B/op	       0 allocs/op
+BenchmarkInstallPrivateOnly 	22060005	        21.75 ns/op	       0 B/op	       0 allocs/op
+BenchmarkInstallPrivateOnly 	21956617	        21.91 ns/op	       0 B/op	       0 allocs/op
+BenchmarkInstallPrivateOnly 	22044133	        21.83 ns/op	       0 B/op	       0 allocs/op
+BenchmarkInstallPrivateOnly 	21945657	        21.85 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	3.554s

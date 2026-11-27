@@ -117,4 +117,17 @@
 | Risks | 目标环境的磁盘与网络故障域仍待实机演练。离线备份和恢复成本随数据量变化。 |
 | Next Phase | 可观测性、可重复负载与容量测试、剖析和生产验收清单。 |
 
+## Phase 9 · Optimization & Production Readiness
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 独立运维监听器、Prometheus 与 OTLP、可重复负载、基准、性能采集及故障注入。 |
+| Code Changes | cmd/bot、容量脚本、Go 运行时指标、公开复制投影复用、迁移期间按原 ID 重新定位、MMO 最近可见集合上限。 |
+| Architecture Decisions | 命令 ID 冲突与临时路由失效分别表达。发送预算独立于空间查询与授权。运维监听器与客户端监听器分离。 |
+| Test Results | 单元、真实进程、竞态、vet、fuzz、Go 1.23 兼容、示例与故障注入验收。三成员 HA 与 MMO Gateway 的组合容器部署启动并完成 Join。真实 Collector 接收 Gateway span，Prometheus 参考解析器读入服务指标。 |
+| Benchmark Results | [模式对比、回环 Worker、扩大规模和剖析结果](../benchmark/phase-9-results.md)。 |
+| Known Limitations | 同一主机上的 Worker 不代表独立物理故障域。持久 MMO 跨区负载未达到配置频率。密集 MMO 和全域 SLG 观察成本限制当前容量。 |
+| Risks | 需在目标拓扑验证峰值和持续发压、设备故障、跨机 TLS、故障窗口与应用端 SLA。 |
+| Next Phase | [发布验收](release-review.md)记录生产部署的环境门槛与待验证事项。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

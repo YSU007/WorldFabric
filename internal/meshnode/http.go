@@ -126,9 +126,13 @@ func writeResult(w http.ResponseWriter, value any, err error) {
 		mesh.WriteError(w, http.StatusNotFound, "entity_not_found", "entity unavailable")
 	case errors.Is(err, entity.ErrVersionConflict):
 		mesh.WriteError(w, http.StatusConflict, "version_conflict", err.Error())
+	case errors.Is(err, authority.ErrOperationConflict):
+		mesh.WriteError(w, http.StatusConflict, "operation_conflict", "operation ID conflicts with a previous request")
+	case errors.Is(err, authority.ErrFrozen):
+		mesh.WriteError(w, http.StatusConflict, "authority_migrating", "entity is completing an authority change")
 	case errors.Is(err, ErrStaleAuthority), errors.Is(err, meshdir.ErrConflict), errors.Is(err, ErrInactiveCell),
 		errors.Is(err, ErrTopologyChanging), errors.Is(err, authority.ErrFenced),
-		errors.Is(err, authority.ErrConflict), errors.Is(err, authority.ErrFrozen):
+		errors.Is(err, authority.ErrConflict):
 		mesh.WriteError(w, http.StatusConflict, "stale_authority", "authority no longer matches")
 	case errors.Is(err, world.ErrOutOfWorld), errors.Is(err, entity.ErrInvalid), errors.Is(err, interest.ErrRegion):
 		mesh.WriteError(w, http.StatusBadRequest, "invalid_input", err.Error())

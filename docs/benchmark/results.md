@@ -19,3 +19,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 ```
 
 [Phase 8 存储多数派与快照恢复观测](phase-8-results.md)
+
+[Phase 9 场景、压力和剖析结果](phase-9-results.md)

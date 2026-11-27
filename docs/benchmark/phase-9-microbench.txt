@@ -1,0 +1,83 @@
+go test -p=1 ./engine/... ./internal/meshnode ./internal/authority -cpu=1 -run='^$' -bench=. -benchmem -benchtime=300ms -count=3
+PASS
+ok  	distributed_world_engine/engine/balance	0.478s
+PASS
+ok  	distributed_world_engine/engine/entity	0.727s
+PASS
+ok  	distributed_world_engine/engine/foundation	1.233s
+PASS
+ok  	distributed_world_engine/engine/ghost	0.958s
+PASS
+ok  	distributed_world_engine/engine/interest	0.494s
+PASS
+ok  	distributed_world_engine/engine/movement	0.474s
+PASS
+ok  	distributed_world_engine/engine/partition	0.495s
+PASS
+ok  	distributed_world_engine/engine/profile	0.536s
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/engine/simulation
+cpu: Apple M4
+BenchmarkQueueScheduleAndPop 	   10000	     39423 ns/op	    8194 B/op	     256 allocs/op
+BenchmarkQueueScheduleAndPop 	    8415	     42284 ns/op	    8194 B/op	     256 allocs/op
+BenchmarkQueueScheduleAndPop 	    8346	     41062 ns/op	    8194 B/op	     256 allocs/op
+PASS
+ok  	distributed_world_engine/engine/simulation	2.171s
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/engine/spatial
+cpu: Apple M4
+BenchmarkGridQuery 	   30313	     13208 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGridQuery 	   28149	     11663 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGridQuery 	   26607	     11900 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	distributed_world_engine/engine/spatial	2.117s
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/engine/world
+cpu: Apple M4
+BenchmarkLocalCellHandoff       	  813058	       440.5 ns/op	     432 B/op	       6 allocs/op
+BenchmarkLocalCellHandoff       	  768525	       448.2 ns/op	     432 B/op	       6 allocs/op
+BenchmarkLocalCellHandoff       	  739884	       433.1 ns/op	     432 B/op	       6 allocs/op
+BenchmarkBoundaryGhostQuery     	   22827	     16036 ns/op	   13304 B/op	       9 allocs/op
+BenchmarkBoundaryGhostQuery     	   22650	     15733 ns/op	   13304 B/op	       9 allocs/op
+BenchmarkBoundaryGhostQuery     	   22900	     15944 ns/op	   13304 B/op	       9 allocs/op
+BenchmarkApplyTopologySplit1024 	    1464	    264712 ns/op	  414780 B/op	    1919 allocs/op
+BenchmarkApplyTopologySplit1024 	    1472	    261637 ns/op	  414868 B/op	    1919 allocs/op
+BenchmarkApplyTopologySplit1024 	    1462	    264188 ns/op	  414780 B/op	    1919 allocs/op
+BenchmarkEntityMove             	 9393110	        38.65 ns/op	       0 B/op	       0 allocs/op
+BenchmarkEntityMove             	10393734	        38.25 ns/op	       0 B/op	       0 allocs/op
+BenchmarkEntityMove             	 9129736	        40.58 ns/op	       0 B/op	       0 allocs/op
+BenchmarkStableAOI              	   10000	     31931 ns/op	   24568 B/op	      11 allocs/op
+BenchmarkStableAOI              	   10000	     31506 ns/op	   24568 B/op	      11 allocs/op
+BenchmarkStableAOI              	   10000	     35333 ns/op	   24568 B/op	      11 allocs/op
+BenchmarkTick1024Movers         	    3418	    112675 ns/op	    2060 B/op	      17 allocs/op
+BenchmarkTick1024Movers         	    3316	    110760 ns/op	    2045 B/op	      17 allocs/op
+BenchmarkTick1024Movers         	    3364	    107807 ns/op	    2047 B/op	      17 allocs/op
+PASS
+ok  	distributed_world_engine/engine/world	9.191s
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkMeshPhase3/cached_region         	  587853	       601.3 ns/op	     512 B/op	       9 allocs/op
+BenchmarkMeshPhase3/cached_region         	  676029	       605.7 ns/op	     512 B/op	       9 allocs/op
+BenchmarkMeshPhase3/cached_region         	  662174	       600.2 ns/op	     512 B/op	       9 allocs/op
+BenchmarkMeshPhase3/remote_move           	   10803	     31614 ns/op	   12003 B/op	     121 allocs/op
+BenchmarkMeshPhase3/remote_move           	   10000	     34157 ns/op	   12003 B/op	     121 allocs/op
+BenchmarkMeshPhase3/remote_move           	   10000	     44115 ns/op	   12003 B/op	     121 allocs/op
+BenchmarkInstallPrivateOnly               	13822296	        26.58 ns/op	       0 B/op	       0 allocs/op
+BenchmarkInstallPrivateOnly               	14732110	        25.09 ns/op	       0 B/op	       0 allocs/op
+BenchmarkInstallPrivateOnly               	14307358	        25.19 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	4.277s
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkFencedHandoff 	    4632	     87057 ns/op	   46807 B/op	     277 allocs/op
+BenchmarkFencedHandoff 	    4590	     82359 ns/op	   46811 B/op	     277 allocs/op
+BenchmarkFencedHandoff 	    4341	     93805 ns/op	   46825 B/op	     277 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	1.436s

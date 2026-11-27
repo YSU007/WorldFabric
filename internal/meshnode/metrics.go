@@ -1,0 +1,34 @@
+package meshnode
+
+import (
+	"fmt"
+	"io"
+	"time"
+)
+
+// WriteMetrics exports bounded diagnostic observations without reading etcd
+// or disturbing the rate sampler used by the load balancer.
+func (n *Node) WriteMetrics(out io.Writer) {
+	c := &n.load
+	real, pending, active := int(c.localReal.Load()), 0, 0
+	if cost := c.entities.Load(); cost != nil {
+		real, pending, active = cost.Real, cost.Pending, cost.Active
+	}
+	fmt.Fprintf(out, "# HELP dwe_world_ticks_total Number of worker tick attempts.\n# TYPE dwe_world_ticks_total counter\ndwe_world_ticks_total %d\n", c.ticks.Load())
+	fmt.Fprintf(out, "# HELP dwe_world_tick_failures_total Number of worker ticks returning a failure.\n# TYPE dwe_world_tick_failures_total counter\ndwe_world_tick_failures_total %d\n", c.tickFailures.Load())
+	fmt.Fprintf(out, "# HELP dwe_world_latest_tick_seconds Wall time of the latest worker tick in seconds.\n# TYPE dwe_world_latest_tick_seconds gauge\ndwe_world_latest_tick_seconds %g\n",
+		time.Duration(c.tickLength.Load()).Seconds())
+	fmt.Fprintf(out, "# HELP dwe_world_latest_tick_lag_seconds Scheduling lag of the latest tick in seconds.\n# TYPE dwe_world_latest_tick_lag_seconds gauge\ndwe_world_latest_tick_lag_seconds %g\n",
+		time.Duration(c.tickLag.Load()).Seconds())
+	fmt.Fprintf(out, "# HELP dwe_world_real_entities Number of entities owned by the worker.\n# TYPE dwe_world_real_entities gauge\ndwe_world_real_entities %d\n", real)
+	fmt.Fprintf(out, "# HELP dwe_world_active_entities Number of owned entities with nonzero velocity.\n# TYPE dwe_world_active_entities gauge\ndwe_world_active_entities %d\n", active)
+	fmt.Fprintf(out, "# HELP dwe_world_pending_timers Number of pending timers on locally owned entities.\n# TYPE dwe_world_pending_timers gauge\ndwe_world_pending_timers %d\n", pending)
+	fmt.Fprintf(out, "# HELP dwe_world_cached_ghosts Number of cached replica entries across server interest regions.\n# TYPE dwe_world_cached_ghosts gauge\ndwe_world_cached_ghosts %d\n", n.cache.ReplicaCount())
+	fmt.Fprintf(out, "# HELP dwe_world_latest_aoi_pairs Number of pairs observed in the latest AOI queries.\n# TYPE dwe_world_latest_aoi_pairs gauge\ndwe_world_latest_aoi_pairs %d\n", c.aoiPairs.Load())
+	fmt.Fprintf(out, "# HELP dwe_world_replica_bytes_total Encoded bytes sent in replica frames.\n# TYPE dwe_world_replica_bytes_total counter\ndwe_world_replica_bytes_total %d\n", c.wireBytes.Load())
+	fmt.Fprintf(out, "# HELP dwe_world_cross_rpc_total Number of cross-cell authority RPC attempts.\n# TYPE dwe_world_cross_rpc_total counter\ndwe_world_cross_rpc_total %d\n", c.crossCalls.Load())
+	fmt.Fprintf(out, "# HELP dwe_world_handoffs_total Number of source-initiated handoff attempts.\n# TYPE dwe_world_handoffs_total counter\ndwe_world_handoffs_total %d\n", c.handoffs.Load())
+	fmt.Fprintf(out, "# HELP dwe_world_handoff_failures_total Number of source-initiated handoff attempts returning errors.\n# TYPE dwe_world_handoff_failures_total counter\ndwe_world_handoff_failures_total %d\n", c.handoffFailures.Load())
+	fmt.Fprintf(out, "# HELP dwe_world_handoff_seconds_total Cumulative elapsed time of source-initiated handoff attempts in seconds.\n# TYPE dwe_world_handoff_seconds_total counter\ndwe_world_handoff_seconds_total %g\n",
+		time.Duration(c.handoffNanos.Load()).Seconds())
+}

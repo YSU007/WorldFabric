@@ -49,12 +49,15 @@ type Config struct {
 	Bounds        foundation.Bounds
 	AOIRadius     float64
 	AOIHysteresis float64
-	MaxSpeed      float64
-	NPCSpeed      float64
-	NPCRadius     float64
-	AttackRange   float64
-	AttackDamage  uint64
-	MaxHealth     uint64
+	// AOIMaxEntities caps an observation after range and visibility checks.
+	// Zero leaves the result unlimited.
+	AOIMaxEntities int
+	MaxSpeed       float64
+	NPCSpeed       float64
+	NPCRadius      float64
+	AttackRange    float64
+	AttackDamage   uint64
+	MaxHealth      uint64
 	// StrikeHistory bounds the retained operation ledger for one joined player.
 	StrikeHistory int
 	Visibility    Visibility
@@ -111,7 +114,7 @@ func (c Config) valid() bool {
 		return false
 	}
 	return c.TickInterval > 0 && validMeasure(c.AOIRadius) && c.AOIRadius > 0 &&
-		validMeasure(c.AOIHysteresis) && validMeasure(c.AOIRadius+c.AOIHysteresis) &&
+		validMeasure(c.AOIHysteresis) && validMeasure(c.AOIRadius+c.AOIHysteresis) && c.AOIMaxEntities >= 0 &&
 		validMeasure(c.MaxSpeed) && c.MaxSpeed > 0 && validMeasure(c.NPCSpeed) &&
 		validMeasure(c.NPCRadius) && validMeasure(c.AttackRange) && c.AttackRange > 0 &&
 		c.AttackDamage > 0 && c.MaxHealth > 0 && c.StrikeHistory > 0
@@ -141,6 +144,11 @@ func (g *Game) AddNPC(ctx context.Context, name string, pos foundation.Vec2) (fo
 	g.npcs[id] = patrol{origin: pos}
 	g.mu.Unlock()
 	return id, nil
+}
+
+// AddStaticNPC creates an NPC that participates in observation and combat.
+func (g *Game) AddStaticNPC(ctx context.Context, name string, pos foundation.Vec2) (foundation.EntityID, error) {
+	return g.spawn(ctx, KindNPC, name, pos)
 }
 
 func (g *Game) spawn(ctx context.Context, kind, name string, pos foundation.Vec2) (foundation.EntityID, error) {

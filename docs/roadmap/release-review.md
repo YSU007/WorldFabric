@@ -48,4 +48,6 @@
 
 - 权威速度前置条件减少热路径的 Worker 和存储调用。5,000 实体四 Worker MMO 对照最慢 Worker 为 15.618 Hz，工程门槛仍待通过。相同本机的 SLG 摄像机候选降低了快照耗时并通过 10,000 实体门槛。三原生投票成员的端点研究保留了原选路和一致性策略。 [MMO 与回执](../benchmark/phase-9-guarded-velocity-results.md) · [摄像机候选](../benchmark/phase-9-camera-candidates-results.md) · [端点对照](../benchmark/phase-9-etcd-routing-native-results.md)
 
+- 活 Worker 的本机专属存储连接断开时，备用 Worker 在租约过期后接管。原进程重连时拒绝旧 Epoch/Fence，断链命令按原 ID 只结算一次。三成员 MMO 当前合并版本的最慢节拍为 2.832 Hz，仍低于工程门槛。 [活 Worker 断链](../benchmark/phase-9-live-store-partition-results.md) · [三成员 MMO 复测](../benchmark/phase-9-guarded-velocity-results.md#三投票成员复测)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

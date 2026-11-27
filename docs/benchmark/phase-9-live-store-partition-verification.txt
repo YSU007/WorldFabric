@@ -1,0 +1,8 @@
+=== RUN   TestAutomaticStandbyFencesLiveWorkerAfterStoreLinkPartition
+    standby_network_partition_test.go:147: worker PID 14208 stayed healthy through store link partition; dropped requests=68, transactions=1, lease renewals=3
+--- PASS: TestAutomaticStandbyFencesLiveWorkerAfterStoreLinkPartition (8.53s)
+=== RUN   TestAutomaticStandbyFencesLiveWorkerAfterStoreLinkPartition
+    standby_network_partition_test.go:147: worker PID 14370 stayed healthy through store link partition; dropped requests=90, transactions=1, lease renewals=4
+--- PASS: TestAutomaticStandbyFencesLiveWorkerAfterStoreLinkPartition (7.25s)
+PASS
+ok  	distributed_world_engine/tests/distributed	17.652s

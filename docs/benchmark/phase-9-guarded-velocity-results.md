@@ -34,3 +34,9 @@ DWE_BENCH_ETCD=http://127.0.0.1:2379 GOMAXPROCS=2 \
 [负载窗口和首末采样](phase-9-guarded-velocity-windows.json)
 
 合并源码 `6ef7d02` 已通过全库测试、竞态检查和示例。 [合并验收](phase-9-profile-integration-verification.txt)
+
+## 三投票成员复测
+
+合并源码 `6ef7d02` 使用先前三成员 MMO 的场景复跑。原生状态确认三名投票成员和同一个 leader。最慢 Worker 2.832 Hz，20/1,200 个回合，10,280 次应用请求，零错误。原三成员参考样本为 3.278 Hz 和 21 个回合。Python 与 JavaScript 独立核对了正式窗口计数。两轮分别运行一次，均未达到门槛。单成员的改善没有在这次三成员样本中重现。
+
+[当前窗口](phase-9-guarded-quorum-window.json) · [之前的多数派样本](phase-9-quorum-capacity-results.md)

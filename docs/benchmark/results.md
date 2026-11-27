@@ -93,3 +93,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 SLG 摄像机候选与跨 Cell 轨迹验证](phase-9-camera-candidates-results.md)
 
 [Phase 9 三成员 etcd 端点轮转与固定端点对照](phase-9-etcd-routing-native-results.md)
+
+[Phase 9 活 Worker 存储断链、重连及旧权威拒写](phase-9-live-store-partition-results.md)

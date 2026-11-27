@@ -520,4 +520,17 @@
 | Risks | 根据单次端点对照误估热点下多阶段和存储争用。 |
 | Next Phase | 在有界的三成员夹具中对照完整行及聚合运动写入。 |
 
+## Phase 9 · 活 Worker 的存储分区
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 在原 Worker 进程保持活跃时切断其存储连接，备用节点接管后重连原进程。 |
+| Code Changes | 独立回环存储代理及真实进程故障用例。 |
+| Architecture Decisions | 使用原有租约和持久拓扑栅栏。故障注入只对测试 Worker 的专属路径生效。 |
+| Test Results | 两轮竞态测试确认真实连接中断、断链写入无回执、旧 Fence 拒写与同 ID 重试只应用一次。 |
+| Benchmark Results | 本项为故障正确性验收。同步完成三成员 5,000 实体 MMO 复测，最慢 Worker 2.832 Hz。 [故障](../benchmark/phase-9-live-store-partition-results.md) · [负载](../benchmark/phase-9-guarded-velocity-results.md#三投票成员复测) |
+| Known Limitations | 注入作用于本机客户端连接。 |
+| Risks | 独立故障域的延迟、链路丢包模式和业务恢复时间仍需测量。 |
+| Next Phase | 继续核对复制存储写放大和更高密度摄像机。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

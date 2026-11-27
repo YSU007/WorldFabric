@@ -1,0 +1,3 @@
+flat-locked ticks=4958 failures=0 applied_rows=0 batches=0 fallback_batches=0 fence_failures=0 skipped_rows=0 unknown_batches=0
+row-locked ticks=5474 failures=0 applied_rows=158233 batches=4395 fallback_batches=0 fence_failures=0 skipped_rows=0 unknown_batches=0
+row-concurrent ticks=4939 failures=1476 applied_rows=145973 batches=4311 fallback_batches=0 fence_failures=0 skipped_rows=2007 unknown_batches=0

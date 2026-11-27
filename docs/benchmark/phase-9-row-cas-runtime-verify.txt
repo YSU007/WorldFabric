@@ -1,0 +1,47 @@
+row runtime source=75aa98f45d8e40cf1e8f843ea3e387120332b6de
+ok  	distributed_world_engine/internal/authority	2.442s
+ok  	distributed_world_engine/internal/authoritykv	1.524s
+ok  	distributed_world_engine/internal/meshnode	1.987s
+ok  	distributed_world_engine/protocol/mesh	2.806s
+ok  	distributed_world_engine/cmd/bot	0.572s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	0.875s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	1.098s
+ok  	distributed_world_engine/engine/entity	1.487s
+ok  	distributed_world_engine/engine/foundation	1.452s
+ok  	distributed_world_engine/engine/ghost	1.433s
+ok  	distributed_world_engine/engine/interest	1.426s
+ok  	distributed_world_engine/engine/movement	1.434s
+ok  	distributed_world_engine/engine/partition	1.404s
+ok  	distributed_world_engine/engine/profile	1.416s
+ok  	distributed_world_engine/engine/simulation	1.366s
+ok  	distributed_world_engine/engine/spatial	1.362s
+ok  	distributed_world_engine/engine/world	1.366s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.316s
+ok  	distributed_world_engine/internal/authority	0.910s
+ok  	distributed_world_engine/internal/authoritykv	3.425s
+ok  	distributed_world_engine/internal/gateway	1.347s
+ok  	distributed_world_engine/internal/meshdir	1.600s
+ok  	distributed_world_engine/internal/meshnode	1.168s
+ok  	distributed_world_engine/internal/meshreplica	1.006s
+ok  	distributed_world_engine/internal/ops	0.865s
+ok  	distributed_world_engine/internal/profilemesh	0.987s
+ok  	distributed_world_engine/internal/telemetry	1.024s
+ok  	distributed_world_engine/internal/workload	1.102s
+ok  	distributed_world_engine/profiles/mmo	1.178s
+ok  	distributed_world_engine/profiles/slg	1.143s
+ok  	distributed_world_engine/protocol/mesh	1.398s
+ok  	distributed_world_engine/tests/chaos	1.537s
+ok  	distributed_world_engine/tests/distributed	1.207s
+ok  	distributed_world_engine/tests/integration	1.480s
+................................
+----------------------------------------------------------------------
+Ran 32 tests in 0.041s
+
+OK
+capacity.py: error: --concurrent-motion-input requires --durable-motion-row-cas
+mmo-2: /private/tmp/dwe-handoff-witness.uNmpfJ/row-runtime-smoke/mmo-2/report.json

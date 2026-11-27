@@ -1,0 +1,200 @@
+{
+  "scenario": "mmo",
+  "distribution": "cross-all",
+  "backend": "mesh",
+  "simulation_mode": "hybrid",
+  "bounds": {
+    "Min": {
+      "X": 0,
+      "Y": 0
+    },
+    "Max": {
+      "X": 4096,
+      "Y": 4096
+    }
+  },
+  "chunk_size": 16,
+  "cells": 2,
+  "world_nodes": 2,
+  "ingress_endpoints": 2,
+  "entities_requested": 120,
+  "entities_spawned": 120,
+  "observers": 24,
+  "movers": 32,
+  "batch_aoi": true,
+  "aoi_limit": 512,
+  "parallelism": 16,
+  "seed": 42,
+  "tick_interval_ns": 50000000,
+  "round_interval_ns": 2000000000,
+  "round_schedule": {
+    "started": 5,
+    "missed": 0,
+    "interrupted": 0,
+    "overran_slot": 0
+  },
+  "rounds_requested": 5,
+  "rounds_completed": 5,
+  "duration_requested_ns": 10000000000,
+  "paced": true,
+  "wall_started": "2026-11-27T19:31:45.693766Z",
+  "workload_started_unix_ns": 1795807907547704000,
+  "workload_ended_unix_ns": 1795807917547704000,
+  "go_version": "go1.27.1",
+  "os": "darwin",
+  "architecture": "arm64",
+  "logical_cpus": 10,
+  "gomaxprocs": 4,
+  "git_commit": "75aa98f45d8e40cf1e8f843ea3e387120332b6de",
+  "git_modified": false,
+  "setup": {
+    "attempts": 121,
+    "errors": 0,
+    "successful_per_second": 65.27164264045372,
+    "error_rate": 0,
+    "elapsed_ns": 1853791250,
+    "operations": {
+      "discover": {
+        "attempts": 1,
+        "errors": 0,
+        "successful_per_second": 0.5394350631442456,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 3845916,
+          "p95": 3845916,
+          "p99": 3845916,
+          "p99_9": 3845916,
+          "max": 3845916
+        }
+      },
+      "join_player": {
+        "attempts": 32,
+        "errors": 0,
+        "successful_per_second": 17.26192202061586,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 12111333,
+          "p95": 38343625,
+          "p99": 52998125,
+          "p99_9": 52998125,
+          "max": 52998125
+        }
+      },
+      "spawn_npc": {
+        "attempts": 88,
+        "errors": 0,
+        "successful_per_second": 47.47028555669361,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 13092166,
+          "p95": 25586125,
+          "p99": 31227166,
+          "p99_9": 31227166,
+          "max": 31227166
+        }
+      }
+    }
+  },
+  "workload": {
+    "attempts": 290,
+    "errors": 0,
+    "successful_per_second": 29,
+    "error_rate": 0,
+    "elapsed_ns": 10000000000,
+    "operations": {
+      "input": {
+        "attempts": 160,
+        "errors": 0,
+        "successful_per_second": 16,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 113952000,
+          "p95": 313304833,
+          "p99": 431002500,
+          "p99_9": 509193459,
+          "max": 509193459
+        }
+      },
+      "observation_frame": {
+        "attempts": 5,
+        "errors": 0,
+        "successful_per_second": 0.5,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 18056500,
+          "p95": 20136541,
+          "p99": 20136541,
+          "p99_9": 20136541,
+          "max": 20136541
+        }
+      },
+      "observe": {
+        "attempts": 120,
+        "errors": 0,
+        "successful_per_second": 12,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 39500,
+          "p95": 130625,
+          "p99": 355750,
+          "p99_9": 368834,
+          "max": 368834
+        }
+      },
+      "profile_tick": {
+        "attempts": 5,
+        "errors": 0,
+        "successful_per_second": 0.5,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 3792,
+          "p95": 4667,
+          "p99": 4667,
+          "p99_9": 4667,
+          "max": 4667
+        }
+      }
+    }
+  },
+  "runtime": {
+    "heap_alloc_bytes": 2571696,
+    "heap_in_use_bytes": 4079616,
+    "allocated_bytes": 7630176,
+    "allocations": 61204,
+    "gc_cycles": 3,
+    "gc_pause_ns": 623168,
+    "go_user_cpu_seconds": 0.145633223
+  },
+  "http": {
+    "requests": 343,
+    "request_payload_bytes": 43639,
+    "response_payload_bytes": 138235,
+    "payload_bytes_per_second": 18187.4
+  },
+  "cadence_lag_ns": {
+    "p50": 140291,
+    "p95": 2074000,
+    "p99": 2074000,
+    "p99_9": 2074000,
+    "max": 2074000
+  },
+  "visible_items": 3835,
+  "arrivals": 0,
+  "marches_pending": 0,
+  "mmo_phase_latency_ns": {
+    "input": {
+      "p50": 313373000,
+      "p95": 509899791,
+      "p99": 509899791,
+      "p99_9": 509899791,
+      "max": 509899791
+    },
+    "observe": {
+      "p50": 18395583,
+      "p95": 20615083,
+      "p99": 20615083,
+      "p99_9": 20615083,
+      "max": 20615083
+    }
+  }
+}

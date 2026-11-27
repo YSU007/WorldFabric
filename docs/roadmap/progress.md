@@ -885,3 +885,16 @@
 | Known Limitations | 18 Hz 工程目标及独立物理节点的故障与容量仍待验收。 |
 | Risks | 原生条件事务增加请求体。实时热行变动率、数据库读写排队及部署链路都影响收益。 |
 | Next Phase | 测量逐行写入的三组对照，测试长期回环发压与多数派健康。 |
+
+### Phase 9 · 逐行运动写入与并发速度
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 三组同二进制本机等量发压，分别观察逐行事务和并发输入。 |
+| Code Changes | 研究分支 `research/row-cas-runtime` 提供逐行运动写入、可选并发速度输入及计量。 |
+| Architecture Decisions | 保留共同权威围栏，跳过已变更行。后续 Tick 以新确认速度推进。 |
+| Test Results | 定向竞态、完整短测、vet、Python 和原生烟测通过。 |
+| Benchmark Results | 并发速度窗口最慢 Worker 为 5.779 Hz，输入 P99 803.398 ms，记录 2,007 个跳过行。 [三组结果](../benchmark/phase-9-row-cas-runtime-results.md) |
+| Known Limitations | 无冲突逐行写只完成单组对照。物理部署和容量门槛仍待验证。 |
+| Risks | 放开运动输入等待可能增加一致存储负担，降低完整 Tick 的成功频率。 |
+| Next Phase | 持续验证已交付配置的本机节拍和存储健康。 |

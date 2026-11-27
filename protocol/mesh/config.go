@@ -68,6 +68,7 @@ type Config struct {
 	MemberLeaseTTL         time.Duration      `json:"member_lease_ttl,omitempty"` // Nanoseconds, in whole seconds.
 	ScopedWorkIndex        bool               `json:"scoped_work_index,omitempty"`
 	RevisionedWorkIndex    bool               `json:"revisioned_work_index,omitempty"`
+	FusedWorkTickRead      bool               `json:"fused_work_tick_read,omitempty"`
 	DurableTickParallelism int                `json:"durable_tick_parallelism,omitempty"`
 	DurableHandoffBatch    bool               `json:"durable_handoff_batch,omitempty"`
 	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
@@ -110,6 +111,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.RevisionedWorkIndex && !c.ScopedWorkIndex {
 		return nil, errors.New("revisioned_work_index requires scoped_work_index")
+	}
+	if c.FusedWorkTickRead && !c.RevisionedWorkIndex {
+		return nil, errors.New("fused_work_tick_read requires revisioned_work_index")
 	}
 	if c.MemberLeaseTTL < 0 || c.MemberLeaseTTL%time.Second != 0 {
 		return nil, errors.New("membership lease TTL must be a positive whole number of seconds or zero")

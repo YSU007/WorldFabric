@@ -101,6 +101,22 @@ dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 2
         self.assertEqual(_worker_metrics(malformed)["durable_tick_stages"], {**expected, "entity_jobs": None})
         self.assertEqual(tick_counters(malformed), (20, 1))
 
+    def test_fused_work_read_duration_uses_the_formal_window(self):
+        body = b"""dwe_world_ticks_total 20
+dwe_world_tick_failures_total 1
+dwe_world_work_tick_sample_stage_duration_seconds_count{stage="fused_read"} 3
+dwe_world_work_tick_sample_stage_duration_seconds_sum{stage="fused_read"} 0.375
+"""
+        phases = _worker_metrics(body)["work_tick_sample"]
+        self.assertEqual(phases, waits(fused_read=(3, .375)))
+        rows = [
+            sample(SECOND, 20, 1, work_tick_sample=phases),
+            sample(9 * SECOND, 60, 1, work_tick_sample=waits(fused_read=(7, .875))),
+        ]
+        worker = summarize_worker_ticks(rows, WINDOW, ("node-0",))["workers"]["node-0"]
+        self.assertEqual(worker["work_tick_sample"]["fused_read"],
+                         {"status": "measured", "count": 4, "sum_seconds": .5, "mean_seconds": .125})
+
     def test_rates_cover_only_complete_scrapes_inside_workload(self):
         rows = [
             sample(-SECOND, 3, 1),

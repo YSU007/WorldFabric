@@ -39,7 +39,7 @@ _OPTIONAL_HISTOGRAMS = {
                        ("lock_wait", "authority_store", "publish")),
     "motion_lock_wait": ("dwe_world_motion_lock_wait_seconds", "path", ("tick", "command")),
     "work_tick_sample": ("dwe_world_work_tick_sample_stage_duration_seconds", "stage",
-                         ("marker_range", "canonical_read", "decode_merge")),
+                         ("marker_range", "canonical_read", "decode_merge", "fused_read")),
     "durable_tick_stages": ("dwe_world_durable_tick_stage_duration_seconds", "stage",
                             ("sample", "motion_batch", "entity_jobs", "publish")),
     "handoff_batch_stages": ("dwe_world_handoff_batch_stage_duration_seconds", "stage",

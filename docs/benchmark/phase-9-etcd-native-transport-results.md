@@ -23,3 +23,15 @@ DWE_BENCH_ETCD=http://127.0.0.1:2379 DWE_BENCH_ROLE=leader GOMAXPROCS=2 \
 ```
 
 启动独立三投票成员测试集群，启用 gRPC gateway，并使用该集群 leader 的实际回环端点替换示例地址。
+
+## 固定 follower 复测
+
+同一源码、同一夹具在新启动的三个本机投票成员上复测。JSON 与 gRPC 连接同一 follower，计时前后核对节点角色与任期。请求次数与 leader 对照相同。
+
+| 工作标记 / 运动行 | 工作取样 JSON → gRPC ms | 运动 CAS JSON → gRPC ms | 全步 JSON → gRPC ms |
+|---|---:|---:|---:|
+| 512 / 37 | 3.153 → 2.692 | 11.980 → 12.688 | 15.140 → 15.043 |
+| 1,250 / 64 | 4.985 → 3.456 | 14.878 → 14.075 | 19.872 → 17.541 |
+| 512 / 94 | 4.804 → 3.333 | 16.009 → 14.308 | 20.939 → 17.908 |
+
+三组取样中位数下降，最接近八 Worker 热点规模的 37 行组写入中位数上升，全步中位数接近。leader 与 follower 来自独立本机运行。中位数、协议载荷、请求次数与集群身份已用两种方式验证。复现时将命令中的端点和 `DWE_BENCH_ROLE` 一起换为 follower。 [原始 follower 测量](phase-9-etcd-native-transport-follower.txt) · [投票与任期](phase-9-etcd-native-transport-follower-members.json)

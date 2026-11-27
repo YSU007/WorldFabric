@@ -911,3 +911,16 @@
 | Known Limitations | 只测当前主机、默认保留配置和 1,000 实体。每 Worker 18 Hz 和独立故障域仍待验。 |
 | Risks | 后端写入历史、迁移结果和命令回执由实际工作负载持续产生，需结合保留策略验收。 |
 | Next Phase | 补齐自动均衡调度者在租约失效后的接管。以生产保留配置复测持久容量。 |
+
+### Phase 9 · 周期均衡调度者接管
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 周期均衡由带成员租约的角色执行，可在配置的首选 Worker 失联后继续发起新计划。 |
+| Code Changes | 增加显式配置 `balance_failover`、角色领取、原子及分批准入围栏和真实进程故障用例。 |
+| Architecture Decisions | 使用当前角色和持有者成员键的确切修订。已保留的拓扑计划按原 ChangeID 恢复，手工授权入口独立。 [ADR](../adr/0019-leased-balancer.md) |
+| Test Results | 真实三投票成员及进程退出场景开启竞态后通过三轮。全库普通及竞态、vet、示例、Go 1.23、Linux 双架构构建、移交模糊和 Python 回归通过。 [验收记录](../benchmark/phase-9-balancer-failover-results.md) |
+| Benchmark Results | 本阶段以故障及拓扑结果为验收依据。 |
+| Known Limitations | 需要同一 World/Space 的相关 Worker 支持显式配置。物理跨故障域的控制面恢复时间待验。 |
+| Risks | 当角色租约有效但负载 RPC 持续不可用时，周期评估会延后。 |
+| Next Phase | 完成带 MVCC 历史保留的本机持续发压对照。 |

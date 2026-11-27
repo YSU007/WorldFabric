@@ -139,6 +139,11 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		if err != nil {
 			return nil, err
 		}
+		if config.WorkMarkerDeltas {
+			if err := node.workIndex.EnablePrefixChanges(); err != nil {
+				return nil, err
+			}
+		}
 		if err := node.attach(ctx, kv); err != nil {
 			return nil, err
 		}

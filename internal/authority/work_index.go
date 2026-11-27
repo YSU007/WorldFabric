@@ -81,9 +81,10 @@ func (s *Store) workUpdates(dst []authoritykv.Write, before workRecipients, afte
 // deployment changing the index format must stop older writers before opening
 // the new schema and leave only compatible writers running.
 type WorkIndex struct {
-	store      *Store
-	revisioned bool
-	cached     atomic.Pointer[workCache]
+	store       *Store
+	revisioned  bool
+	cached      atomic.Pointer[workCache]
+	markerDelta *workMarkerDelta
 }
 
 // WorkSnapshot contains the exact candidate membership at Revision. A
@@ -117,7 +118,11 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			return paged.ListRevisionWithPageSize(ctx, prefix, 2048)
 		}
 	}
-	values, revision, err := readIndex(ctx, prefix)
+	old := w.cached.Load()
+	if old != nil && old.node != node {
+		old = nil
+	}
+	values, revision, err := w.readMarkers(ctx, prefix, old, readIndex)
 	if err != nil {
 		return WorkSnapshot{}, err
 	}
@@ -126,14 +131,14 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	if w.revisioned {
 		markers = make(map[foundation.EntityID]int64, len(values))
 	}
-	for _, value := range values {
-		raw, found := strings.CutPrefix(value.Key, prefix)
-		id, err := strconv.ParseUint(raw, 16, 64)
-		if !found || err != nil || id == 0 || raw != idPart(foundation.EntityID(id)) ||
-			value.Revision < 1 || value.Revision > revision || !bytes.Equal(value.Data, workIndexV1) {
+	for i, value := range values {
+		if w.markerDelta != nil && i > 0 && value.Key <= values[i-1].Key {
 			return WorkSnapshot{}, ErrWorkIndexSchema
 		}
-		entityID := foundation.EntityID(id)
+		entityID, valid := workMarkerID(prefix, value)
+		if !valid || value.Revision < 1 || value.Revision > revision {
+			return WorkSnapshot{}, ErrWorkIndexSchema
+		}
 		result.Indexed = append(result.Indexed, entityID)
 		if w.revisioned {
 			markers[entityID] = value.Revision
@@ -142,14 +147,21 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	slices.Sort(result.Indexed)
 	result.Records = make([]Record, len(result.Indexed))
 
-	var old, next *workCache
+	var next *workCache
 	changed, canFilter := backend.(authoritykv.ChangedStore)
 	if w.revisioned || canFilter {
-		old = w.cached.Load()
-		if old != nil && (old.node != node || old.revision > revision) {
+		if old != nil && old.revision > revision {
 			old = nil
 		}
 		next = &workCache{node: node, revision: revision}
+		if w.markerDelta != nil && len(values) <= maxWorkCacheRows {
+			// The backend and merge return detached values. Normalize the
+			// empty prefix so it also proves the initial candidate set.
+			next.markers = values
+			if next.markers == nil {
+				next.markers = []authoritykv.Value{}
+			}
+		}
 	}
 	exact := make([]int, 0, len(result.Indexed))
 	var retained []int
@@ -196,6 +208,13 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		w.publishCache(next)
 	}
 	return result, nil
+}
+
+func workMarkerID(prefix string, value authoritykv.Value) (foundation.EntityID, bool) {
+	raw, found := strings.CutPrefix(value.Key, prefix)
+	id, err := strconv.ParseUint(raw, 16, 64)
+	entityID := foundation.EntityID(id)
+	return entityID, found && err == nil && id != 0 && raw == idPart(entityID) && bytes.Equal(value.Data, workIndexV1)
 }
 
 type readWorkBatch func(context.Context, []string) ([]authoritykv.Value, error)

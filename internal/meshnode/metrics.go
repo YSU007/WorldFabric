@@ -21,6 +21,14 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		c.writeMotionLockWaitMetrics(out)
 	}
 	c.writeTickStageMetrics(out)
+	if n.config.WorkMarkerDeltas {
+		stats := n.workIndex.MarkerDeltaStats()
+		fmt.Fprintln(out, "# HELP dwe_world_work_marker_delta_total Number of incremental work index lookup outcomes.")
+		fmt.Fprintln(out, "# TYPE dwe_world_work_marker_delta_total counter")
+		fmt.Fprintf(out, "dwe_world_work_marker_delta_total{outcome=\"attempt\"} %d\n", stats.Attempts)
+		fmt.Fprintf(out, "dwe_world_work_marker_delta_total{outcome=\"proved\"} %d\n", stats.Proved)
+		fmt.Fprintf(out, "dwe_world_work_marker_delta_total{outcome=\"fallback\"} %d\n", stats.Fallback)
+	}
 	if n.config.DurableHandoffBatch {
 		c.writeHandoffBatchStageMetrics(out)
 	}

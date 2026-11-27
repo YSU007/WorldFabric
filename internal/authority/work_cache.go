@@ -6,6 +6,7 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authoritykv"
 )
 
 const (
@@ -21,6 +22,7 @@ type workCache struct {
 	revision int64
 	rows     map[foundation.EntityID]cachedWorkRow
 	bytes    int
+	markers  []authoritykv.Value // Complete, immutable, bytewise sorted index at revision if enabled.
 }
 
 type cachedWorkRow struct {

@@ -14,6 +14,8 @@ import (
 type loadCounters struct {
 	movementTick           cadenceCounters
 	eventPoll              cadenceCounters
+	hybridCoalesced        uint64
+	cadenceMu              sync.Mutex // logical lane counters and shared pass count are sampled together
 	tickStages             [tickStageCount]tickStageMetrics
 	motionLockWait         [motionLockPathCount]durationHistogram
 	motionBatches          motionBatchCounters
@@ -39,11 +41,43 @@ type loadCounters struct {
 	previous loadSample
 }
 
+type cadenceCounts struct {
+	attempts uint64
+	failures uint64
+}
+
 type cadenceCounters struct {
-	attempts atomic.Uint64
-	failures atomic.Uint64
-	length   atomic.Int64
-	lag      atomic.Int64
+	cadenceCounts
+	length atomic.Int64
+	lag    atomic.Int64
+}
+
+func (c *cadenceCounters) finish(elapsed time.Duration, err error) {
+	c.length.Store(int64(elapsed))
+	c.attempts++
+	if err != nil {
+		c.failures++
+	}
+}
+
+func (c *loadCounters) finishCadence(motion, events bool, elapsed time.Duration, err error) {
+	c.cadenceMu.Lock()
+	defer c.cadenceMu.Unlock()
+	if motion {
+		c.movementTick.finish(elapsed, err)
+	}
+	if events {
+		c.eventPoll.finish(elapsed, err)
+	}
+	if motion && events {
+		c.hybridCoalesced++
+	}
+}
+
+func (c *loadCounters) cadenceSnapshot() (motion, events cadenceCounts, coalesced uint64) {
+	c.cadenceMu.Lock()
+	defer c.cadenceMu.Unlock()
+	return c.movementTick.cadenceCounts, c.eventPoll.cadenceCounts, c.hybridCoalesced
 }
 
 type spatialCost struct {

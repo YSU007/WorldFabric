@@ -160,15 +160,19 @@ func TestNativeHybridMotionWaitsOnlyForItsOwnDueEvent(t *testing.T) {
 		if len(row.Timers) != 0 || row.State.Position.X <= blockedAt.X || string(row.State.Components["event-order"].Data) != "applied" {
 			return fmt.Errorf("waiting for event then motion: %+v", row)
 		}
+		polls, err := nativeMotionStat(ctx, c.client, ops, hybridEventPolls)
+		if err != nil || polls == 0 {
+			return fmt.Errorf("waiting for the finished pass to publish its event poll: count=%d error=%v", polls, err)
+		}
 		resumed = row
 		return nil
 	})
-	if resumed.Authority != pending.Authority || resumed.Fencing != pending.Fencing || cadenceCounter(t, c, ops, hybridEventPolls) == 0 {
-		t.Fatalf("same-Cell event polling changed authority or was not counted: %+v", resumed)
+	if resumed.Authority != pending.Authority || resumed.Fencing != pending.Fencing {
+		t.Fatalf("same-Cell event polling changed authority: %+v", resumed)
 	}
 	event := verifyCadenceEvent(t, c.ctx, store, pending, resumed)
 	if event.Revision >= resumed.Revision || event.ViewVersion >= resumed.State.ViewVersion {
-		t.Fatalf("durable event did not precede movement on a later Tick: event=%+v mover=%+v", event, resumed)
+		t.Fatalf("durable event did not precede movement: event=%+v mover=%+v", event, resumed)
 	}
 	t.Logf("independent mover advanced while its neighbor retained an overdue event after %d motion ticks and %d event polls; the neighbor resumed after event settlement",
 		ticks, polls)

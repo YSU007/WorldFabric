@@ -13,6 +13,7 @@ var workerMetricLabelEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `
 // or disturbing the rate sampler used by the load balancer.
 func (n *Node) WriteMetrics(out io.Writer) {
 	c := &n.load
+	motion, events, coalesced := c.cadenceSnapshot()
 	if n.chunkCache != nil {
 		n.chunkCache.writeMetrics(out)
 	}
@@ -31,13 +32,15 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	label := workerMetricLabelEscaper.Replace
 	fmt.Fprintf(out, "# HELP dwe_world_worker_info Identity of the Worker exporting the metrics.\n# TYPE dwe_world_worker_info gauge\ndwe_world_worker_info{world=\"%s\",space=\"%s\",node=\"%s\",cell=\"%s\",incarnation=\"%s\"} 1\n",
 		label(string(n.config.World)), label(string(n.config.Space)), label(string(n.member.Node)), label(string(n.member.Cell)), label(n.member.Incarnation))
-	fmt.Fprintf(out, "# HELP dwe_world_ticks_total Number of worker tick attempts.\n# TYPE dwe_world_ticks_total counter\ndwe_world_ticks_total %d\n", c.movementTick.attempts.Load())
-	fmt.Fprintf(out, "# HELP dwe_world_tick_failures_total Number of worker ticks returning a failure.\n# TYPE dwe_world_tick_failures_total counter\ndwe_world_tick_failures_total %d\n", c.movementTick.failures.Load())
+	fmt.Fprintf(out, "# HELP dwe_world_ticks_total Number of worker tick attempts.\n# TYPE dwe_world_ticks_total counter\ndwe_world_ticks_total %d\n", motion.attempts)
+	fmt.Fprintf(out, "# HELP dwe_world_tick_failures_total Number of worker ticks returning a failure.\n# TYPE dwe_world_tick_failures_total counter\ndwe_world_tick_failures_total %d\n", motion.failures)
 	if n.config.HybridEventInterval != 0 {
-		fmt.Fprintf(out, "# HELP dwe_world_event_polls_total Number of independent Hybrid event polls.\n# TYPE dwe_world_event_polls_total counter\ndwe_world_event_polls_total %d\n",
-			c.eventPoll.attempts.Load())
-		fmt.Fprintf(out, "# HELP dwe_world_event_poll_failures_total Number of independent event polls that failed.\n# TYPE dwe_world_event_poll_failures_total counter\ndwe_world_event_poll_failures_total %d\n",
-			c.eventPoll.failures.Load())
+		fmt.Fprintf(out, "# HELP dwe_world_hybrid_coalesced_passes_total Number of admitted Hybrid passes serving both deadlines.\n# TYPE dwe_world_hybrid_coalesced_passes_total counter\ndwe_world_hybrid_coalesced_passes_total %d\n",
+			coalesced)
+		fmt.Fprintf(out, "# HELP dwe_world_event_polls_total Number of admitted event lane attempts with independent Hybrid cadence.\n# TYPE dwe_world_event_polls_total counter\ndwe_world_event_polls_total %d\n",
+			events.attempts)
+		fmt.Fprintf(out, "# HELP dwe_world_event_poll_failures_total Number of failed event lane attempts with independent Hybrid cadence.\n# TYPE dwe_world_event_poll_failures_total counter\ndwe_world_event_poll_failures_total %d\n",
+			events.failures)
 		fmt.Fprintf(out, "# HELP dwe_world_latest_event_poll_seconds Wall time of the latest independent event poll in seconds.\n# TYPE dwe_world_latest_event_poll_seconds gauge\ndwe_world_latest_event_poll_seconds %g\n",
 			time.Duration(c.eventPoll.length.Load()).Seconds())
 		fmt.Fprintf(out, "# HELP dwe_world_latest_event_poll_lag_seconds Scheduling lag of the latest independent event poll in seconds.\n# TYPE dwe_world_latest_event_poll_lag_seconds gauge\ndwe_world_latest_event_poll_lag_seconds %g\n",

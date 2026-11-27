@@ -50,6 +50,15 @@ class WorkerTickEvidenceTests(unittest.TestCase):
         default = summarize_worker_ticks(rows, WINDOW, ["node-0"])
         self.assertNotIn("event_polls", default["workers"]["node-0"])
 
+    def test_coalesced_hybrid_counter_is_optional_and_preserves_precision(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        name = b"dwe_world_hybrid_coalesced_passes_total "
+        self.assertNotIn("hybrid_cadence", _worker_metrics(tick))
+        self.assertEqual(_worker_metrics(tick + name + b"9007199254740993\n")["hybrid_cadence"],
+                         {"coalesced_passes": 9007199254740993})
+        self.assertEqual(_worker_metrics(tick + name + b"0\n" + name + b"0\n")["hybrid_cadence"],
+                         {"coalesced_passes": None})
+
     def test_counter_parser_rejects_missing_repeated_and_invalid_values(self):
         valid = b"""# TYPE dwe_world_ticks_total counter
 dwe_world_ticks_total 9007199254740993

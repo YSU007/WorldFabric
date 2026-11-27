@@ -238,27 +238,44 @@ func (n *Node) Run(ctx context.Context) error {
 			start(n.runStandby)
 		}
 	}
-	t := time.NewTicker(n.config.TickInterval)
-	defer t.Stop()
-	movementPass := tickCombined
-	var eventTicks <-chan time.Time
+	var pulse <-chan time.Time
+	var hybridTimer *time.Timer
+	var cadence hybridCadence
 	if n.config.HybridEventInterval > 0 {
-		eventTicker := time.NewTicker(n.config.HybridEventInterval)
-		defer eventTicker.Stop()
-		eventTicks, movementPass = eventTicker.C, tickMotion
+		cadence = newHybridCadence(time.Now(), n.config.TickInterval, n.config.HybridEventInterval)
+		hybridTimer = time.NewTimer(time.Until(cadence.next()))
+		defer hybridTimer.Stop()
+		pulse = hybridTimer.C
+	} else {
+		ticker := time.NewTicker(n.config.TickInterval)
+		defer ticker.Stop()
+		pulse = ticker.C
 	}
 	var warned, sweptObservations time.Time
 	for {
 		var scheduled time.Time
-		pass := movementPass
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case scheduled = <-t.C:
-		case scheduled = <-eventTicks:
-			pass = tickEvents
+		case scheduled = <-pulse:
 		}
 		started := time.Now()
+		due := tickDeadlines{motion: scheduled}
+		pass := tickCombined
+		if hybridTimer != nil {
+			// Select all deadlines that have matured at dispatch. The timer
+			// token can predate dispatch if the Worker was still busy.
+			due = cadence.take(started)
+			hybridTimer.Reset(time.Until(cadence.next()))
+			switch {
+			case due.motion.IsZero() && due.events.IsZero():
+				continue
+			case due.motion.IsZero():
+				pass = tickEvents
+			case due.events.IsZero():
+				pass = tickMotion
+			}
+		}
 		supplier := n.supplierLeases.Load()
 		if (supplier != nil || n.observed.Load() != nil) && started.Sub(sweptObservations) >= time.Second {
 			n.sweepObservations()
@@ -267,12 +284,16 @@ func (n *Node) Run(ctx context.Context) error {
 			}
 			sweptObservations = started
 		}
-		metric := &n.load.movementTick
+		motion, events := !due.motion.IsZero(), !due.events.IsZero()
 		span := "world.tick"
-		if pass == tickEvents {
-			metric, span = &n.load.eventPoll, "world.event_poll"
+		if motion {
+			n.load.movementTick.lag.Store(int64(started.Sub(due.motion)))
+		} else {
+			span = "world.event_poll"
 		}
-		metric.lag.Store(int64(started.Sub(scheduled)))
+		if events {
+			n.load.eventPoll.lag.Store(int64(started.Sub(due.events)))
+		}
 		tickCtx, endTick := telemetry.StartWorkerSpan(ctx, span)
 		err := n.runTick(tickCtx, pass)
 		endTick(err)
@@ -280,13 +301,11 @@ func (n *Node) Run(ctx context.Context) error {
 			n.loaded.Store(false)
 			continue
 		}
-		metric.attempts.Add(1)
-		metric.length.Store(int64(time.Since(started)))
+		n.load.finishCadence(motion, events, time.Since(started), err)
 		if err == nil {
 			n.loaded.Store(true)
 			continue
 		}
-		metric.failures.Add(1)
 		if n.store == nil || ctx.Err() != nil {
 			return err
 		}

@@ -72,3 +72,64 @@ func TestInstallPrivateRevisionReusesPublishedView(t *testing.T) {
 		t.Fatalf("public update was not published safely: %+v", next.replicas)
 	}
 }
+
+// BenchmarkInstallSparsePublication models installing one Activate batch or
+// refreshing the indexed view after one Tick. Each cell starts with 1250
+// replicated records. A sample generation changes a fixed subset.
+func BenchmarkInstallSparsePublication(b *testing.B) {
+	for _, variant := range []struct {
+		name  string
+		width int
+		full  bool
+	}{
+		{"activate-12", 12, false},
+		{"tick-64", 64, true},
+	} {
+		b.Run(variant.name, func(b *testing.B) {
+			n, row := projectionFixture(b)
+			row.State.Components = map[string]entity.Component{
+				"appearance": {Data: bytes.Repeat([]byte{1}, 32), Public: true},
+				"server-ai":  {Data: bytes.Repeat([]byte{2}, 48)},
+			}
+			rows := make([]authority.Record, 1250)
+			ids := make([]foundation.EntityID, len(rows))
+			for i := range rows {
+				id := foundation.EntityID(i + 1)
+				ids[i] = id
+				rows[i] = row
+				rows[i].Authority.Entity = id
+				rows[i].State.ID = id
+			}
+			if err := n.install(rows...); err != nil {
+				b.Fatal(err)
+			}
+
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := range b.N {
+				horizon := int64(i + 2)
+				for j := range rows[:variant.width] {
+					rows[j].Revision = horizon
+					rows[j].State.ViewVersion++
+					rows[j].State.Version++
+					rows[j].State.Position.X = float64(horizon)
+				}
+				var err error
+				if variant.full {
+					err = n.installWork(authority.WorkSnapshot{Records: rows, Indexed: ids, Revision: horizon})
+				} else {
+					err = n.install(rows[:variant.width]...)
+				}
+				if err != nil {
+					b.Fatal(err)
+				}
+			}
+			b.StopTimer()
+			got := n.projection.Load().replicas
+			if len(got) != len(rows) || got[0].View.Position.X != float64(b.N+1) ||
+				got[variant.width].View.Position.X != 0 || got[len(got)-1].View.ID != ids[len(ids)-1] {
+				b.Fatal("publication did not retain the cell and apply each sparse update")
+			}
+		})
+	}
+}

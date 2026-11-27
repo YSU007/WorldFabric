@@ -2,6 +2,7 @@ package meshreplica
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"sync"
 	"testing"
@@ -172,4 +173,41 @@ func changeIDs(frame mesh.ReplicaFrame) []foundation.EntityID {
 		ids = append(ids, change.ID)
 	}
 	return ids
+}
+
+func TestFeedPatchMatchesFullPublicationAndRejectsPartialChange(t *testing.T) {
+	full, patch := NewFeed("same", 4), NewFeed("same", 4)
+	initial := []ghost.Replica{testReplica(1, 1, 2), testReplica(2, 1, 3), testReplica(3, 1, 6)}
+	publish(t, full, initial...)
+	publish(t, patch, initial...)
+	moved := testReplica(1, 2, 5)
+	added := testReplica(4, 1, 3)
+	added.View.Components = map[string][]byte{"skin": {7}}
+	publish(t, full, moved, initial[2], added)
+	err := patch.PublishChanges([]mesh.ReplicaChange{{ID: 1, Replica: &moved}, {ID: 2}, {ID: 4, Replica: &added}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	added.View.Components["skin"][0] = 8
+
+	first := testReplica(1, 3, 6)
+	stale := testReplica(4, 1, 9)
+	if err := patch.PublishChanges([]mesh.ReplicaChange{{ID: 1, Replica: &first}, {ID: 4, Replica: &stale}}); !errors.Is(err, ErrInvalidFeed) {
+		t.Fatalf("stale patch returned %v", err)
+	}
+	if err := patch.PublishChanges([]mesh.ReplicaChange{{ID: 2}, {ID: 1}}); !errors.Is(err, ErrInvalidFeed) {
+		t.Fatalf("unordered patch returned %v", err)
+	}
+	if err := patch.PublishChanges([]mesh.ReplicaChange{{ID: 1, Replica: &moved}, {ID: 2}}); err != nil {
+		t.Fatalf("unchanged patch returned %v", err)
+	}
+	for _, bounds := range []foundation.Bounds{lineRegion(0, 4), lineRegion(4, 8), lineRegion(0, 10)} {
+		for _, after := range []uint64{0, 1, 2} {
+			request := mesh.ReplicaRequest{Bounds: bounds, Generation: "same", After: after}
+			want, got := readFrame(t, full, request), readFrame(t, patch, request)
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("patch differs from full publication: got %+v, want %+v", got, want)
+			}
+		}
+	}
 }

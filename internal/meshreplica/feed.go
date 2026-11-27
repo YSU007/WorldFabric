@@ -108,6 +108,64 @@ func (f *Feed) Publish(views []ghost.Replica) error {
 	return nil
 }
 
+// PublishChanges applies a patch in ascending entity order. A nil replica
+// removes the entity. Unmentioned entities remain in the feed. An invalid
+// patch leaves the current views and the log intact.
+func (f *Feed) PublishChanges(changes []mesh.ReplicaChange) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.generation == "" {
+		return ErrInvalidFeed
+	}
+	revisions := make([]revision, 0, len(changes))
+	for i, change := range changes {
+		id := change.ID
+		if id == 0 || (i > 0 && changes[i-1].ID >= id) {
+			return fmt.Errorf("%w: patch order at entity %d", ErrInvalidFeed, id)
+		}
+		previous, exists := f.views[id]
+		entry := revision{id: id, before: previous.View.Position, hadBefore: exists}
+		if change.Replica == nil {
+			if !exists {
+				continue
+			}
+		} else {
+			incoming := *change.Replica
+			if incoming.View.ID != id || !incoming.Valid() {
+				return fmt.Errorf("%w: invalid entity %d", ErrInvalidFeed, id)
+			}
+			if exists {
+				advance, err := advances(previous, incoming)
+				if err != nil {
+					return fmt.Errorf("%w: entity %d: %w", ErrInvalidFeed, id, err)
+				}
+				if !advance {
+					continue
+				}
+			}
+			entry.after, entry.hasAfter = incoming.Clone(), true
+		}
+		revisions = append(revisions, entry)
+	}
+	if len(revisions) == 0 {
+		return nil
+	}
+	if f.sequence == math.MaxUint64 {
+		return fmt.Errorf("%w: sequence exhausted", ErrInvalidFeed)
+	}
+	for _, entry := range revisions {
+		if entry.hasAfter {
+			f.views[entry.id] = entry.after
+		} else {
+			delete(f.views, entry.id)
+		}
+	}
+	f.sequence++
+	f.remember(publication{sequence: f.sequence, changes: revisions})
+	return nil
+}
+
 func (f *Feed) Frame(req mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
 	if !req.Bounds.Valid() {
 		return mesh.ReplicaFrame{}, ErrInvalidRequest

@@ -1,0 +1,132 @@
+package meshnode
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"slices"
+	"time"
+
+	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
+)
+
+type leaseMembership struct {
+	kv       *authoritykv.Etcd
+	lease    authoritykv.Lease
+	interval time.Duration
+}
+
+func (n *Node) attach(ctx context.Context, kv *authoritykv.Etcd) error {
+	if n.config.MemberLeaseTTL == 0 {
+		return n.store.Attach(ctx, n.member)
+	}
+	lease, err := kv.GrantLease(ctx, int64(n.config.MemberLeaseTTL/time.Second))
+	if err != nil {
+		return err
+	}
+	if err := n.store.AttachLeased(ctx, n.member, lease.ID); err != nil {
+		return err
+	}
+	n.membership = &leaseMembership{
+		kv: kv, lease: lease, interval: time.Duration(lease.TTLSeconds) * time.Second / 3,
+	}
+	return nil
+}
+
+func (n *Node) runMembership(ctx context.Context) {
+	membership := n.membership
+	ticker := time.NewTicker(membership.interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			renew, cancel := context.WithTimeout(ctx, membership.interval)
+			err := membership.kv.KeepAlive(renew, membership.lease.ID)
+			cancel()
+			if errors.Is(err, authoritykv.ErrLeaseExpired) {
+				slog.Warn("membership lease expired", "node", n.member.Node)
+				return
+			}
+			if err != nil && ctx.Err() == nil {
+				slog.Debug("membership renewal deferred", "node", n.member.Node, "error", err)
+			}
+		}
+	}
+}
+
+func (n *Node) configuredStandby() bool {
+	for _, standby := range n.config.Standby {
+		if standby.Node == n.member.Node && standby.Cell == n.member.Cell {
+			return true
+		}
+	}
+	return false
+}
+
+func (n *Node) runStandby(ctx context.Context) {
+	ticker := time.NewTicker(n.membership.interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
+			err := n.promoteStandby(attempt)
+			cancel()
+			if err != nil && ctx.Err() == nil {
+				slog.Debug("standby promotion deferred", "node", n.member.Node, "error", err)
+			}
+		}
+	}
+}
+
+func (n *Node) promoteStandby(ctx context.Context) error {
+	top, err := n.currentTopology(ctx)
+	if err != nil {
+		return err
+	}
+	current, found := top.byCell[n.member.Cell]
+	if !found || current.Node == n.member.Node {
+		return nil
+	}
+	members, err := n.store.Members(ctx)
+	if err != nil {
+		return err
+	}
+	currentMember := false
+	for _, member := range members {
+		if member.Node == current.Node {
+			return nil
+		}
+		currentMember = currentMember || member == n.member
+	}
+	if !currentMember {
+		return nil
+	}
+
+	id, err := randomID()
+	if err != nil {
+		return err
+	}
+	assignment, _ := configuredAssignment(n.config, n.member.Node)
+	plan := mesh.TopologyPlan{
+		ID: id, ExpectedVersion: top.value.Version, Assignments: slices.Clone(top.value.Assignments),
+	}
+	for i, candidate := range plan.Assignments {
+		if candidate.Cell == current.Cell {
+			plan.Assignments[i].Node = n.member.Node
+			plan.Assignments[i].Zone = assignment.Zone
+			break
+		}
+	}
+	committed, err := n.store.ApplyFailover(ctx, plan, current.Node, n.identity())
+	if err == nil {
+		slog.Info("standby took ownership of missing member cell", "old_node", current.Node,
+			"node", n.member.Node, "cell", current.Cell, "topology_version", committed.Version)
+	}
+	return err
+}

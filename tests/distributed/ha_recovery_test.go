@@ -242,7 +242,7 @@ func (ha *haCluster) authorityStore() *authority.Store {
 	return store
 }
 
-func startHACluster(t *testing.T) *haCluster {
+func startHACluster(t *testing.T, configure ...func(*mesh.Config)) *haCluster {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("requires three local etcd members and external cluster tools")
@@ -268,6 +268,9 @@ func startHACluster(t *testing.T) *haCluster {
 		t.Fatal(err)
 	}
 	config.World = foundation.WorldID(strings.ToLower(t.Name()))
+	for _, change := range configure {
+		change(&config)
+	}
 	configPath := filepath.Join(work, "mesh.json")
 	configData, err := json.Marshal(config)
 	if err != nil {

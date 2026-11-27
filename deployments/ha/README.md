@@ -22,6 +22,8 @@ etcd 使用内部容器网络和各自的数据卷。Worker 配置全部客户�
 
 应用层验收使用基础持久权威部署的创建、跨 Cell 命令和查询示例。停止示例使用 `ha down`，保留三个成员卷。将现有单成员权威世界迁入新集群时，需要先离线备份并恢复到各新成员目录。 [持久权威部署](../authority/README.md) · [etcd 快照恢复](https://etcd.io/docs/v3.7/op-guide/recovery/)
 
+同 Cell Worker 的自动接管可通过 `member_lease_ttl` 配置启用。备用进程访问同一个 etcd 集群，只有在多数派确认原成员键缺失后才能提交同 Cell 替换。默认 Compose 使用普通持久成员。[备用配置与协议](../../docs/protocols/standby-failover.md)
+
 ## 在线备份
 
 在单机 Compose 中使用备份容器通过内部网络读取快照。先将 `CHECKPOINT_DIR` 设置为主机上专用、当前用户可写的绝对路径。容器以当前用户运行，并在此目录暂存快照及校验数据。

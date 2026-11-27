@@ -1,0 +1,18 @@
+=== RUN   TestFailoverChecksAbsentSourceAtCommit
+--- PASS: TestFailoverChecksAbsentSourceAtCommit (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.905s
+=== RUN   TestEtcdNativeKeepAliveDoesNotRewriteMembership
+--- PASS: TestEtcdNativeKeepAliveDoesNotRewriteMembership (3.17s)
+PASS
+ok  	distributed_world_engine/internal/authoritykv	4.649s
+=== RUN   TestAutomaticStandbyPromotesAfterWorkerKill
+    standby_failover_test.go:83: worker kill to observed committed standby authority: 3.982389917s
+--- PASS: TestAutomaticStandbyPromotesAfterWorkerKill (12.23s)
+=== RUN   TestAutomaticStandbyFencesTheOriginalPausedProcess
+--- PASS: TestAutomaticStandbyFencesTheOriginalPausedProcess (4.97s)
+=== RUN   TestAutomaticStandbyRequiresEtcdQuorum
+    standby_failover_test.go:203: standby observed a live process without readiness across 9.010961791s of lost quorum
+--- PASS: TestAutomaticStandbyRequiresEtcdQuorum (13.92s)
+PASS
+ok  	distributed_world_engine/tests/distributed	33.399s

@@ -164,13 +164,31 @@ func (s *Store) EnsureTopology(ctx context.Context, bounds foundation.Bounds, as
 }
 
 type topologyReceipt struct {
-	ExpectedVersion uint64        `json:"expected_version"`
-	Result          mesh.Topology `json:"result"`
+	ExpectedVersion uint64            `json:"expected_version"`
+	Result          mesh.Topology     `json:"result"`
+	FailedNode      foundation.NodeID `json:"failed_node,omitempty"`
 }
 
 // ApplyTopology installs a new full layout and all affected entity authorities
 // in one transaction. CAS conflicts leave the plan available for client retry.
 func (s *Store) ApplyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh.Topology, error) {
+	return s.applyTopology(ctx, plan, "", mesh.Identity{})
+}
+
+// ApplyFailover substitutes one same-cell worker. The old member must have
+// joined with a lease at least once and be absent at the topology commit.
+func (s *Store) ApplyFailover(ctx context.Context, plan mesh.TopologyPlan,
+	failed foundation.NodeID, replacement mesh.Identity,
+) (mesh.Topology, error) {
+	if !validName(string(failed)) || !validIdentity(replacement) || failed == replacement.Node {
+		return mesh.Topology{}, ErrConflict
+	}
+	return s.applyTopology(ctx, plan, failed, replacement)
+}
+
+func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan,
+	failed foundation.NodeID, replacement mesh.Identity,
+) (mesh.Topology, error) {
 	if !validName(plan.ID) || plan.ExpectedVersion == 0 || plan.ExpectedVersion == math.MaxUint64 ||
 		!topologyNamesValid(plan.Assignments) {
 		return mesh.Topology{}, ErrConflict
@@ -187,7 +205,7 @@ func (s *Store) ApplyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh
 	}
 	// Read the receipt after the layout. A concurrent duplicate may have
 	// committed just before our layout read, leaving a newer version.
-	if prior, found, err := s.replayTopology(ctx, plan); err != nil || found {
+	if prior, found, err := s.replayTopology(ctx, plan, failed); err != nil || found {
 		return prior, err
 	}
 	if live.revision == 0 {
@@ -213,18 +231,28 @@ func (s *Store) ApplyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh
 		return mesh.Topology{}, err
 	}
 	checks := []authoritykv.Check{s.topologyCheck(live), highWater, barrier, {Key: s.topologyReceiptKey(plan.ID)}}
-	members := make(map[foundation.CellID]mesh.Member, len(proposed.Assignments))
-	byCell := make(map[foundation.CellID]mesh.Assignment, len(proposed.Assignments))
-	for _, a := range proposed.Assignments {
-		member, revision, err := s.memberAt(ctx, a.Node)
+	if failed != "" {
+		guards, err := s.failoverChecks(ctx, live.Topology, proposed, failed, replacement.Node)
 		if err != nil {
 			return mesh.Topology{}, err
 		}
-		if revision == 0 || member.Cell != a.Cell {
+		checks = append(checks, guards...)
+	}
+	members := make(map[foundation.CellID]mesh.Member, len(proposed.Assignments))
+	byCell := make(map[foundation.CellID]mesh.Assignment, len(proposed.Assignments))
+	for _, a := range proposed.Assignments {
+		member, value, err := s.memberValue(ctx, a.Node)
+		if err != nil {
+			return mesh.Topology{}, err
+		}
+		if value.Revision == 0 || member.Cell != a.Cell {
 			return mesh.Topology{}, fmt.Errorf("%w: node %q is not attached to cell %q", ErrNoMember, a.Node, a.Cell)
 		}
+		if a.Node == replacement.Node && (memberIdentity(member) != replacement || value.LeaseID == 0) {
+			return mesh.Topology{}, ErrNoMember
+		}
 		members[a.Cell], byCell[a.Cell] = member, a
-		checks = append(checks, authoritykv.Check{Key: s.memberKey(a.Node), Revision: revision})
+		checks = append(checks, authoritykv.Check{Key: s.memberKey(a.Node), Revision: value.Revision})
 	}
 	oldByCell := make(map[foundation.CellID]mesh.Assignment, len(live.Assignments))
 	for _, a := range live.Assignments {
@@ -239,7 +267,7 @@ func (s *Store) ApplyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh
 	if err != nil {
 		return mesh.Topology{}, err
 	}
-	receipt, err := json.Marshal(topologyReceipt{ExpectedVersion: plan.ExpectedVersion, Result: proposed})
+	receipt, err := json.Marshal(topologyReceipt{ExpectedVersion: plan.ExpectedVersion, Result: proposed, FailedNode: failed})
 	if err != nil {
 		return mesh.Topology{}, err
 	}
@@ -295,7 +323,7 @@ func (s *Store) ApplyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh
 	if err != nil && !errors.Is(err, authoritykv.ErrResultUnknown) {
 		return mesh.Topology{}, err
 	}
-	prior, found, readErr := s.replayTopology(ctx, plan)
+	prior, found, readErr := s.replayTopology(ctx, plan, failed)
 	if found {
 		return prior, readErr
 	}
@@ -308,6 +336,44 @@ func (s *Store) ApplyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh
 	return mesh.Topology{}, ErrConflict
 }
 
+func (s *Store) failoverChecks(ctx context.Context, live, proposed mesh.Topology,
+	failed, replacement foundation.NodeID,
+) ([]authoritykv.Check, error) {
+	if len(live.Assignments) != len(proposed.Assignments) {
+		return nil, ErrConflict
+	}
+	var replaced bool
+	// Both layouts are stored and proposed in canonical Cell order.
+	for i, old := range live.Assignments {
+		next := proposed.Assignments[i]
+		if old.Node == failed {
+			if next.Node != replacement {
+				return nil, ErrConflict
+			}
+			old.Node, old.Zone = next.Node, next.Zone
+			replaced = true
+		}
+		if old != next {
+			return nil, ErrConflict
+		}
+	}
+	if !replaced {
+		return nil, ErrConflict
+	}
+	member, err := s.checkAt(ctx, s.memberKey(failed))
+	if err != nil {
+		return nil, err
+	}
+	established, err := s.checkAt(ctx, s.leasedMemberKey(failed))
+	if err != nil {
+		return nil, err
+	}
+	if member.Revision != 0 || established.Revision == 0 {
+		return nil, ErrConflict
+	}
+	return []authoritykv.Check{member, established}, nil
+}
+
 func (s *Store) checkAt(ctx context.Context, key string) (authoritykv.Check, error) {
 	row, found, err := s.kv.Get(ctx, key)
 	check := authoritykv.Check{Key: key}
@@ -317,7 +383,7 @@ func (s *Store) checkAt(ctx context.Context, key string) (authoritykv.Check, err
 	return check, err
 }
 
-func (s *Store) replayTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh.Topology, bool, error) {
+func (s *Store) replayTopology(ctx context.Context, plan mesh.TopologyPlan, failed foundation.NodeID) (mesh.Topology, bool, error) {
 	value, found, err := s.kv.Get(ctx, s.topologyReceiptKey(plan.ID))
 	if err != nil || !found {
 		return mesh.Topology{}, found, err
@@ -326,7 +392,7 @@ func (s *Store) replayTopology(ctx context.Context, plan mesh.TopologyPlan) (mes
 	if err := json.Unmarshal(value.Data, &receipt); err != nil {
 		return mesh.Topology{}, false, fmt.Errorf("decode topology change receipt: %w", err)
 	}
-	if receipt.ExpectedVersion != plan.ExpectedVersion || receipt.Result.ChangeID != plan.ID ||
+	if receipt.ExpectedVersion != plan.ExpectedVersion || receipt.Result.ChangeID != plan.ID || receipt.FailedNode != failed ||
 		!slices.Equal(receipt.Result.Assignments, plan.Assignments) {
 		return mesh.Topology{}, true, ErrConflict
 	}

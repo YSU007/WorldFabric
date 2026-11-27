@@ -46,6 +46,7 @@ type Node struct {
 	writes            sync.Mutex
 	load              loadCounters
 	store             *authority.Store
+	membership        *leaseMembership
 	projectionMu      sync.Mutex
 	known             map[foundation.EntityID]knownProjection
 	projection        atomic.Pointer[publishedProjection]
@@ -66,6 +67,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		return nil, world.ErrConfig
 	}
 	if len(config.StoreEndpoints) == 0 {
+		if config.MemberLeaseTTL != 0 {
+			return nil, ErrPersistentMode
+		}
 		active := false
 		for _, assignment := range config.Assignments {
 			active = active || assignment.Node == id
@@ -121,7 +125,7 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		if _, err := node.currentTopology(ctx); err != nil {
 			return nil, err
 		}
-		if err := node.store.Attach(ctx, member); err != nil {
+		if err := node.attach(ctx, kv); err != nil {
 			return nil, err
 		}
 		return node, nil
@@ -157,17 +161,27 @@ func (n *Node) Close(ctx context.Context) error {
 }
 
 func (n *Node) Run(ctx context.Context) error {
-	if n.store != nil && n.member.Node == n.config.BalanceLeader && n.config.BalanceInterval > 0 {
-		background, cancel := context.WithCancel(ctx)
-		done := make(chan struct{})
+	background, cancel := context.WithCancel(ctx)
+	var workers sync.WaitGroup
+	defer func() {
+		cancel()
+		workers.Wait()
+	}()
+	start := func(run func(context.Context)) {
+		workers.Add(1)
 		go func() {
-			defer close(done)
-			n.runBalance(background)
+			defer workers.Done()
+			run(background)
 		}()
-		defer func() {
-			cancel()
-			<-done
-		}()
+	}
+	if n.store != nil && n.member.Node == n.config.BalanceLeader && n.config.BalanceInterval > 0 {
+		start(n.runBalance)
+	}
+	if n.membership != nil {
+		start(n.runMembership)
+		if n.configuredStandby() {
+			start(n.runStandby)
+		}
 	}
 	t := time.NewTicker(n.config.TickInterval)
 	defer t.Stop()

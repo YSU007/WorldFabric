@@ -18,6 +18,7 @@ type Value struct {
 	Key      string
 	Data     []byte
 	Revision int64
+	LeaseID  int64
 }
 
 type Check struct {
@@ -26,9 +27,10 @@ type Check struct {
 }
 
 type Write struct {
-	Key    string
-	Data   []byte
-	Delete bool
+	Key     string
+	Data    []byte
+	Delete  bool
+	LeaseID int64 // Zero stores a permanent key. Supported by the etcd backend.
 }
 
 // Store operates on arbitrary binary keys represented by nonempty strings.
@@ -67,7 +69,7 @@ func validateTransaction(checks []Check, writes []Write) error {
 	}
 	written := make(map[string]struct{}, len(writes))
 	for _, write := range writes {
-		if write.Key == "" || (write.Delete && len(write.Data) != 0) {
+		if write.Key == "" || (write.Delete && (len(write.Data) != 0 || write.LeaseID != 0)) {
 			return fmt.Errorf("%w: invalid transaction write", ErrInvalid)
 		}
 		if _, exists := written[write.Key]; exists {

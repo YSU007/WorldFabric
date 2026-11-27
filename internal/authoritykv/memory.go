@@ -65,6 +65,11 @@ func (m *Memory) TransactRevision(ctx context.Context, checks []Check, writes []
 	if err := validateTransaction(checks, writes); err != nil {
 		return false, 0, err
 	}
+	for _, write := range writes {
+		if write.LeaseID != 0 {
+			return false, 0, ErrInvalid
+		}
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := ctx.Err(); err != nil {

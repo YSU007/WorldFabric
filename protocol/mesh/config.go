@@ -63,7 +63,8 @@ type Config struct {
 	BalanceInterval time.Duration      `json:"balance_interval,omitempty"`
 	BalancePolicy   *balance.Policy    `json:"balance_policy,omitempty"`
 	StoreEndpoints  []string           `json:"store_endpoints,omitempty"`
-	CacheMaxAge     time.Duration      `json:"cache_max_age"` // nanoseconds
+	MemberLeaseTTL  time.Duration      `json:"member_lease_ttl,omitempty"` // Nanoseconds, in whole seconds.
+	CacheMaxAge     time.Duration      `json:"cache_max_age"`              // nanoseconds
 }
 
 func LoadConfig(path string) (Config, error) {
@@ -96,6 +97,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 		c.TickInterval <= 0 || c.EventLimit <= 0 || c.HistoryLimit <= 0 ||
 		c.CacheLimit <= 0 || c.CacheMaxAge <= 0 {
 		return nil, errors.New("invalid mesh configuration")
+	}
+	if c.MemberLeaseTTL < 0 || c.MemberLeaseTTL%time.Second != 0 {
+		return nil, errors.New("membership lease TTL must be a positive whole number of seconds or zero")
 	}
 	for _, endpoint := range c.StoreEndpoints {
 		if !ValidEndpoint(endpoint) {

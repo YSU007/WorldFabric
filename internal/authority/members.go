@@ -15,6 +15,19 @@ import (
 // Attach installs a process incarnation. Once replaced or detached, the same
 // incarnation can never become current again in this namespace.
 func (s *Store) Attach(ctx context.Context, member mesh.Member) error {
+	return s.attach(ctx, member, 0)
+}
+
+// AttachLeased installs the member key on the etcd lease. A permanent
+// incarnation marker in the same transaction forbids reuse after expiry.
+func (s *Store) AttachLeased(ctx context.Context, member mesh.Member, leaseID int64) error {
+	if leaseID == 0 {
+		return authoritykv.ErrInvalid
+	}
+	return s.attach(ctx, member, leaseID)
+}
+
+func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64) error {
 	actor := memberIdentity(member)
 	if !validMember(member) {
 		return ErrNoMember
@@ -28,14 +41,17 @@ func (s *Store) Attach(ctx context.Context, member mesh.Member) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		old, rev, err := s.memberAt(ctx, actor.Node)
+		old, value, err := s.memberValue(ctx, actor.Node)
 		if err != nil {
 			return err
 		}
 		if old == member {
+			if value.LeaseID != leaseID {
+				return ErrFenced
+			}
 			return nil
 		}
-		if rev != 0 && (old.Cell != member.Cell || old.Incarnation == member.Incarnation) {
+		if value.Revision != 0 && (old.Cell != member.Cell || old.Incarnation == member.Incarnation) {
 			return ErrConflict
 		}
 		if _, found, err := s.kv.Get(ctx, retired); err != nil {
@@ -43,9 +59,13 @@ func (s *Store) Attach(ctx context.Context, member mesh.Member) error {
 		} else if found {
 			return ErrFenced
 		}
-		checks := []authoritykv.Check{{Key: key, Revision: rev}, {Key: retired, Revision: 0}}
-		writes := []authoritykv.Write{{Key: key, Data: data}}
-		if rev != 0 {
+		checks := []authoritykv.Check{{Key: key, Revision: value.Revision}, {Key: retired, Revision: 0}}
+		writes := []authoritykv.Write{{Key: key, Data: data, LeaseID: leaseID}}
+		if leaseID != 0 {
+			writes = append(writes, authoritykv.Write{Key: retired, Data: []byte{1}},
+				authoritykv.Write{Key: s.leasedMemberKey(actor.Node), Data: []byte(actor.Incarnation)})
+		}
+		if value.Revision != 0 {
 			writes = append(writes, authoritykv.Write{Key: s.retiredKey(memberIdentity(old)), Data: []byte{1}})
 		}
 		ok, err := s.kv.Transact(ctx, checks, writes)
@@ -121,15 +141,20 @@ func (s *Store) currentMember(ctx context.Context, actor mesh.Identity) (mesh.Me
 }
 
 func (s *Store) memberAt(ctx context.Context, node foundation.NodeID) (mesh.Member, int64, error) {
+	member, value, err := s.memberValue(ctx, node)
+	return member, value.Revision, err
+}
+
+func (s *Store) memberValue(ctx context.Context, node foundation.NodeID) (mesh.Member, authoritykv.Value, error) {
 	value, found, err := s.kv.Get(ctx, s.memberKey(node))
 	if err != nil || !found {
-		return mesh.Member{}, 0, err
+		return mesh.Member{}, authoritykv.Value{}, err
 	}
 	member, err := decodeMember(value)
 	if err == nil && member.Node != node {
 		err = fmt.Errorf("member key does not match member %q", member.Node)
 	}
-	return member, value.Revision, err
+	return member, value, err
 }
 
 func decodeMember(value authoritykv.Value) (mesh.Member, error) {
@@ -153,4 +178,8 @@ func (s *Store) memberKey(node foundation.NodeID) string {
 
 func (s *Store) retiredKey(actor mesh.Identity) string {
 	return s.prefix + "retired/" + part(string(actor.Node)) + "/" + part(actor.Incarnation)
+}
+
+func (s *Store) leasedMemberKey(node foundation.NodeID) string {
+	return s.prefix + "leased-members/" + part(string(node))
 }

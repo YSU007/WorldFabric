@@ -85,6 +85,7 @@ type wireValue struct {
 	Key      []byte `json:"key"`
 	Data     []byte `json:"value"`
 	Revision int64  `json:"mod_revision,string"`
+	LeaseID  int64  `json:"lease,string"`
 }
 
 type rangeResponse struct {
@@ -111,7 +112,7 @@ func (e *Etcd) Get(ctx context.Context, key string) (Value, bool, error) {
 	if string(value.Key) != key {
 		return Value{}, false, fmt.Errorf("%w: unexpected etcd key", ErrUnavailable)
 	}
-	return Value{Key: key, Data: value.Data, Revision: value.Revision}, true, nil
+	return Value{Key: key, Data: value.Data, Revision: value.Revision, LeaseID: value.LeaseID}, true, nil
 }
 
 func (e *Etcd) List(ctx context.Context, prefix string) ([]Value, error) {
@@ -139,7 +140,7 @@ func (e *Etcd) List(ctx context.Context, prefix string) ([]Value, error) {
 			if key <= previous || !strings.HasPrefix(key, prefix) || value.Revision > request.Revision {
 				return nil, fmt.Errorf("%w: invalid etcd prefix response", ErrUnavailable)
 			}
-			result = append(result, Value{Key: key, Data: value.Data, Revision: value.Revision})
+			result = append(result, Value{Key: key, Data: value.Data, Revision: value.Revision, LeaseID: value.LeaseID})
 			previous = key
 		}
 		if !page.More {
@@ -219,8 +220,9 @@ type wireCompare struct {
 }
 
 type putRequest struct {
-	Key  []byte `json:"key"`
-	Data []byte `json:"value,omitempty"`
+	Key     []byte `json:"key"`
+	Data    []byte `json:"value,omitempty"`
+	LeaseID int64  `json:"lease,string,omitempty"`
 }
 
 type wireOperation struct {
@@ -266,7 +268,7 @@ func (e *Etcd) TransactRevision(ctx context.Context, checks []Check, writes []Wr
 		if write.Delete {
 			request.Success = append(request.Success, wireOperation{Delete: &rangeRequest{Key: key}})
 		} else {
-			request.Success = append(request.Success, wireOperation{Put: &putRequest{Key: key, Data: write.Data}})
+			request.Success = append(request.Success, wireOperation{Put: &putRequest{Key: key, Data: write.Data, LeaseID: write.LeaseID}})
 		}
 	}
 	body, err := json.Marshal(request)
@@ -315,6 +317,12 @@ func (e *Etcd) endpoint(start uint64, offset int) string {
 }
 
 func (e *Etcd) post(ctx context.Context, endpoint, path string, data []byte) ([]byte, error) {
+	return e.postReading(ctx, endpoint, path, data, readFullResponse)
+}
+
+func (e *Etcd) postReading(ctx context.Context, endpoint, path string, data []byte,
+	read func(io.Reader) ([]byte, error),
+) ([]byte, error) {
 	var connected atomic.Bool
 	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
 		GotConn: func(httptrace.GotConnInfo) { connected.Store(true) },
@@ -354,7 +362,11 @@ func (e *Etcd) post(ctx context.Context, endpoint, path string, data []byte) ([]
 		}
 		return nil, failure
 	}
-	raw, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
+	return read(response.Body)
+}
+
+func readFullResponse(body io.Reader) ([]byte, error) {
+	raw, err := io.ReadAll(io.LimitReader(body, maxResponseBytes+1))
 	if err != nil {
 		return nil, err
 	}

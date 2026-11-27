@@ -152,14 +152,22 @@ func (g *Game) AddStaticNPC(ctx context.Context, name string, pos foundation.Vec
 }
 
 func (g *Game) spawn(ctx context.Context, kind, name string, pos foundation.Vec2) (foundation.EntityID, error) {
+	spec, err := g.spawnSpec(kind, name, pos)
+	if err != nil {
+		return 0, err
+	}
+	return g.runtime.Spawn(ctx, spec)
+}
+
+func (g *Game) spawnSpec(kind, name string, pos foundation.Vec2) (entity.Spec, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 64 || !utf8.ValidString(name) || !pos.Valid() ||
 		(g.config.Bounds != (foundation.Bounds{}) && !g.config.Bounds.Owns(pos)) {
-		return 0, ErrInput
+		return entity.Spec{}, ErrInput
 	}
-	return g.runtime.Spawn(ctx, entity.Spec{Kind: kind, Position: pos, Components: map[string]entity.Component{
+	return entity.Spec{Kind: kind, Position: pos, Components: map[string]entity.Component{
 		NameKey: {Public: true, Data: []byte(name)}, HealthKey: healthComponent(g.config.MaxHealth),
-	}})
+	}}, nil
 }
 
 func (g *Game) Input(ctx context.Context, id foundation.EntityID, request profile.InputRequest) error {

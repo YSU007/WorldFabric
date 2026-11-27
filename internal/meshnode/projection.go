@@ -74,6 +74,10 @@ func (n *Node) installAt(records []authority.Record, indexed []foundation.Entity
 			if previous.replica != nil && previous.replica.Epoch == record.Authority.Epoch &&
 				previous.replica.View.Version == record.State.ViewVersion {
 				next.replica = previous.replica
+				if horizon == 0 && len(records) == 1 {
+					n.known[id] = next
+					return nil
+				}
 			} else {
 				entityRecord, err := entity.Restore(record.State)
 				if err != nil {

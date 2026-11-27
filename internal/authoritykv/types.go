@@ -84,6 +84,16 @@ type ScopedStore interface {
 	GetMany(context.Context, []string) ([]Value, error)
 }
 
+// PrefixExactStore retrieves a complete bounded prefix and exact keys from one
+// linearizable revision. Prefix rows are sorted by key and absent exact keys are
+// omitted in request order. An empty prefix selects all keys. The range counts
+// as one operation toward MaxReadBatch. An incomplete range or a response above
+// the backend's response budget returns ErrReadLimit and no partial results.
+type PrefixExactStore interface {
+	ScopedStore
+	ListWithExact(ctx context.Context, prefix string, limit int, keys []string) (prefixRows []Value, exactRows []Value, revision int64, err error)
+}
+
 // PagedStore lets readers of compact prefixes request larger pages without
 // changing the store's default for payload-bearing prefixes. The entire read
 // still reflects one committed revision.

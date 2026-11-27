@@ -221,12 +221,55 @@ func TestDurableTickSubmitsOnlyBoundedTransactions(t *testing.T) {
 	}
 }
 
+func TestDurableTickConfiguredMotionBatchSize(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name           string
+		size, movers   int
+		writes, checks []int
+	}{
+		{"hot-cell", 80, 80, []int{80}, []int{82}},
+		{"absolute-bound", mesh.MaxDurableMotionBatchSize, mesh.MaxDurableMotionBatchSize + 1, []int{94, 1}, []int{96, 3}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			kv := &tickTransactionCounter{revisionedTickBackend: authoritykv.NewMemory()}
+			node := newTickFixtureWithWorkIndex(t, kv, true)
+			node.config.DurableMotionBatchSize = tc.size
+			initial := make([]authority.Record, tc.movers)
+			for i := range initial {
+				initial[i] = tickMover(t, node)
+			}
+			kv.checks, kv.writes = nil, nil
+			if err := node.tick(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(kv.writes, tc.writes) || !slices.Equal(kv.checks, tc.checks) {
+				t.Fatalf("batch checks %v and writes %v, want checks %v and writes %v", kv.checks, kv.writes, tc.checks, tc.writes)
+			}
+			for _, before := range initial {
+				id := before.Authority.Entity
+				committed := readTickMover(t, node, id)
+				if committed.Authority != before.Authority || committed.Fencing != before.Fencing ||
+					committed.State.Position.X != .001 || committed.State.Version != before.State.Version+1 ||
+					committed.State.ViewVersion != before.State.ViewVersion+1 || node.known[id].revision != committed.Revision {
+					t.Fatalf("expected one fenced motion step for entity %d: %+v", id, committed)
+				}
+			}
+			counts := &node.load.motionBatches
+			if counts.rows.Load() != uint64(tc.movers) || counts.acknowledged.Load() != uint64(len(tc.writes)) ||
+				counts.splits.Load() != 0 || counts.unknown.Load() != 0 {
+				t.Fatal("configured batch counters did not match canonical results")
+			}
+		})
+	}
+}
+
 func TestDurableTickSplitsBatchesWithWorkIndexWrites(t *testing.T) {
 	ctx := context.Background()
 	kv := &tickTransactionCounter{revisionedTickBackend: authoritykv.NewMemory()}
 	n := newTickFixtureWithWorkIndex(t, kv, true)
 	start := foundation.Vec2{X: n.config.Bounds.Max.X - .0005}
-	for range authority.MaxMotionBatch {
+	for range mesh.DefaultDurableMotionBatchSize {
 		if _, err := n.store.Create(ctx, n.identity(), entity.Spec{
 			Kind: "stop-at-edge", Position: start, Velocity: foundation.Vec2{X: 1},
 		}); err != nil {
@@ -242,7 +285,7 @@ func TestDurableTickSplitsBatchesWithWorkIndexWrites(t *testing.T) {
 	if !slices.Equal(kv.writes, []int{64, 64}) || !slices.Equal(kv.checks, []int{34, 34}) {
 		t.Fatalf("batch comparisons %v, writes %v", kv.checks, kv.writes)
 	}
-	for id := foundation.EntityID(1); id <= authority.MaxMotionBatch; id++ {
+	for id := foundation.EntityID(1); id <= mesh.DefaultDurableMotionBatchSize; id++ {
 		committed := readTickMover(t, n, id)
 		if committed.State.Position != start || committed.State.Velocity != (foundation.Vec2{}) ||
 			committed.State.Version != 2 || committed.State.ViewVersion != 1 || n.known[id].revision != committed.Revision {
@@ -257,14 +300,15 @@ func TestDurableTickKeepsUnsplitRejections(t *testing.T) {
 		rows int
 		err  error
 	}{
-		{"generic", authority.MaxMotionBatch, authoritykv.ErrRejected},
-		{"unknown", authority.MaxMotionBatch, errors.Join(authoritykv.ErrTransactionLimit, authoritykv.ErrResultUnknown)},
+		{"generic", mesh.DefaultDurableMotionBatchSize, authoritykv.ErrRejected},
+		{"unknown", 80, errors.Join(authoritykv.ErrTransactionLimit, authoritykv.ErrResultUnknown)},
 		{"one_row", 1, authoritykv.ErrTransactionLimit},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
 			kv := &tickTransactionCounter{revisionedTickBackend: authoritykv.NewMemory()}
 			n := newTickFixtureWithWorkIndex(t, kv, true)
+			n.config.DurableMotionBatchSize = max(mesh.DefaultDurableMotionBatchSize, tc.rows)
 			for range tc.rows {
 				tickMover(t, n)
 			}
@@ -292,34 +336,56 @@ func TestDurableTickSplitsNativeMotionTransactionLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	kv := &tickTransactionCounter{revisionedTickBackend: client}
-	// The deliberately lower backend limit also affects scoped index
-	// multi-key reads. Use the full scan to isolate motion write behavior.
-	n := newTickFixture(t, kv)
-	for range authority.MaxMotionBatch {
-		tickMover(t, n)
+	for _, tc := range []struct {
+		name           string
+		size, rows     int
+		writes, checks []int
+		rejections     []int
+	}{
+		{"default", 0, mesh.DefaultDurableMotionBatchSize, []int{64, 32, 32}, []int{66, 34, 34}, []int{0}},
+		{"larger", 80, 80, []int{80, 40, 20, 20, 40, 20, 20}, []int{82, 42, 22, 22, 42, 22, 22}, []int{0, 1, 4}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			kv := &tickTransactionCounter{revisionedTickBackend: client}
+			// The deliberately lower backend limit also affects scoped index
+			// multi-key reads. Use the full scan to isolate motion writes.
+			n := newTickFixture(t, kv)
+			n.config.DurableMotionBatchSize = tc.size
+			for range tc.rows {
+				tickMover(t, n)
+			}
+			kv.checks, kv.writes, kv.results = nil, nil, nil
+			if err := n.tick(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(kv.writes, tc.writes) || !slices.Equal(kv.checks, tc.checks) {
+				t.Fatalf("batch comparisons %v, writes %v, results %v", kv.checks, kv.writes, kv.results)
+			}
+			for i, err := range kv.results {
+				if slices.Contains(tc.rejections, i) {
+					if !errors.Is(err, authoritykv.ErrTransactionLimit) {
+						t.Fatalf("write attempt %d must return an explicit transaction limit: %v", i, err)
+					}
+				} else if err != nil {
+					t.Fatalf("write attempt %d must succeed: %v", i, err)
+				}
+			}
+			for id := foundation.EntityID(1); id <= foundation.EntityID(tc.rows); id++ {
+				current := readTickMover(t, n, id)
+				if current.State.Position.X != .001 || current.State.Version != 2 || n.known[id].revision != current.Revision {
+					t.Fatalf("expected one motion per entity after split, got %+v", current)
+				}
+			}
+			counts := &n.load.motionBatches
+			if counts.rows.Load() != uint64(tc.rows) || counts.acknowledged.Load() != uint64(len(tc.writes)-len(tc.rejections)) ||
+				counts.unknown.Load() != 0 || counts.splits.Load() != uint64(len(tc.rejections)) {
+				t.Fatal("native split counters do not match verified committed rows")
+			}
+			t.Logf("native etcd comparison and write lists %v and %v, explicit rejections %v", kv.checks, kv.writes, tc.rejections)
+		})
 	}
-	kv.checks, kv.writes, kv.results = nil, nil, nil
-	if err := n.tick(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(kv.writes, []int{64, 32, 32}) || !slices.Equal(kv.checks, []int{66, 34, 34}) ||
-		!errors.Is(kv.results[0], authoritykv.ErrTransactionLimit) || kv.results[1] != nil || kv.results[2] != nil {
-		t.Fatalf("batch comparisons %v, writes %v, results %v", kv.checks, kv.writes, kv.results)
-	}
-	for id := foundation.EntityID(1); id <= authority.MaxMotionBatch; id++ {
-		current := readTickMover(t, n, id)
-		if current.State.Position.X != .001 || current.State.Version != 2 || n.known[id].revision != current.Revision {
-			t.Fatalf("expected one motion per entity after split, got %+v", current)
-		}
-	}
-	if n.load.motionBatches.rows.Load() != authority.MaxMotionBatch || n.load.motionBatches.acknowledged.Load() != 2 ||
-		n.load.motionBatches.unknown.Load() != 0 || n.load.motionBatches.splits.Load() != 1 {
-		t.Fatal("native split counters do not match verified committed rows")
-	}
-	t.Logf("native etcd comparison and write lists %v and %v, full batch rejected: %v", kv.checks, kv.writes, kv.results[0])
 }
 
 func TestActivationWaitsForDestinationMotionBatch(t *testing.T) {

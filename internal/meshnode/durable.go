@@ -283,6 +283,7 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	var motionReadback bool
 	var pending [authority.MaxMotionBatch]authority.Record
 	var indices [authority.MaxMotionBatch]int
+	batchSize := n.config.MotionBatchSize()
 	var jobs []int
 	size := 0
 	flush := func() {
@@ -313,7 +314,7 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 		if writer != nil && writer.Accepts(record, now, n.config.TickInterval) {
 			pending[size], indices[size] = record, i
 			size++
-			if size == len(pending) {
+			if size == batchSize {
 				flush()
 			}
 			continue

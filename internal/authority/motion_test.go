@@ -213,6 +213,9 @@ func TestMotionAtWorldEdgeStopsWithoutPublicBump(t *testing.T) {
 }
 
 func TestMotionBatchRejectsCountAndSizeWithoutWriting(t *testing.T) {
+	if MaxMotionBatch != mesh.MaxDurableMotionBatchSize {
+		t.Fatalf("authority maximum %d disagrees with configuration maximum %d", MaxMotionBatch, mesh.MaxDurableMotionBatchSize)
+	}
 	ctx := context.Background()
 	store, source, _ := setupTopology(t, authoritykv.NewMemory())
 	for range 9 {

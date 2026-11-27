@@ -16,12 +16,14 @@ import (
 )
 
 const (
-	// MaxMotionBatch bounds the number of entities in a same-cell transaction.
-	MaxMotionBatch = 64
 	// etcd bounds the comparison and success lists independently. Keep space
 	// below the default limit for each list, including any work-index puts.
 	maxMotionOperationsPerList = 96
 	maxMotionBytes             = 768 << 10
+	motionFenceChecks          = 2
+
+	// MaxMotionBatch is the absolute entity limit after member and topology checks.
+	MaxMotionBatch = maxMotionOperationsPerList - motionFenceChecks
 )
 
 var (
@@ -196,7 +198,7 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 		return nil, false, ErrMotionLimit
 	}
 	s := w.store
-	checks := make([]authoritykv.Check, 2, len(records)+2)
+	checks := make([]authoritykv.Check, motionFenceChecks, len(records)+motionFenceChecks)
 	checks[0], checks[1] = w.memberCheck, w.topologyCheck
 	writes := make([]authoritykv.Write, 0, len(records))
 	results := make([]Record, 0, len(records))

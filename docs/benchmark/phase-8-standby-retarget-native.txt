@@ -1,0 +1,12 @@
+=== RUN   TestAutomaticStandbyRetargetsLargeCellAfterCandidateKill
+    standby_retarget_test.go:41: prepared before standby restart: 16/128
+    standby_retarget_test.go:74: first candidate kill to observed lease expiry: 3.327918833s, expiry to replacement publish attempt: 792.617958ms
+    standby_retarget_test.go:99: release final CAS gate to published layout: 48.369709ms
+--- PASS: TestAutomaticStandbyRetargetsLargeCellAfterCandidateKill (11.99s)
+=== RUN   TestAutomaticStandbyRetargetsLargeCellAfterCandidateKill
+    standby_retarget_test.go:41: prepared before standby restart: 16/128
+    standby_retarget_test.go:74: first candidate kill to observed lease expiry: 3.334767875s, expiry to replacement publish attempt: 785.944042ms
+    standby_retarget_test.go:99: release final CAS gate to published layout: 51.397375ms
+--- PASS: TestAutomaticStandbyRetargetsLargeCellAfterCandidateKill (10.97s)
+PASS
+ok  	distributed_world_engine/tests/distributed	24.443s

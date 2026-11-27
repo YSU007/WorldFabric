@@ -269,8 +269,21 @@
 | Architecture Decisions | 权威生效以布局发布 CAS 为准。几何版本与路由版本解耦，作用域工作索引先扫预备目标再扫旧主。 [ADR 0012](../adr/0012-staged-standby-failover.md) |
 | Test Results | 原生故障注入覆盖旧主重入、竞争拓扑、中途和发布前重启、最终事务丢回执。定向测试覆盖异区迁移、计时器只结算一次及临时权威隔离。 |
 | Benchmark Results | 回环样本中旧主停止至布局发布 3.172–3.175 秒。候选停止至续跑发布 1.201–1.209 秒。 [故障样本与原始输出](../benchmark/phase-8-staged-failover-results.md) |
-| Known Limitations | 单计划按 World/Space 串行。恢复要求同一候选 NodeID。常规 Split/Merge 仍受单事务预算影响。 |
+| Known Limitations | 单计划按 World/Space 串行。该版本的恢复要求同一候选 NodeID。常规 Split/Merge 仍受单事务预算影响。 |
 | Risks | 单行字节预算、跨机故障域、故障期间客户端可见暂停。热点容量护栏仍未通过。 |
 | Next Phase | 验证合法多候选之间的接管恢复，扩展大规模几何拓扑，继续热点负载验收。 |
+
+## Phase 8/9 · 同 Cell 其他备用节点接续
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 被指定的候选失联后，同 Cell 的另一个候选接续原计划。可单独提交超出引擎批次预算、且在后端实际限制内的实体。 |
+| Code Changes | 持久化历任候选和扫描进度。原生单实体事务继续共写权威、索引和游标。 |
+| Architecture Decisions | 继续使用同一 ChangeID。改派事务检查旧候选节点键缺失，原候选重入与接续由 CAS 仲裁。 |
+| Test Results | 真实 Worker 进程和原生 etcd 覆盖前候选暂停、租约过期、另一候选接续、前候选重入、计时器与回执保持。定向测试覆盖旧候选注册抢先、三种索引模式、单条超额记录及未知结果重试。 |
+| Benchmark Results | 保存真实进程时间与原生 etcd 单记录大小观测。 [接管原始证据](../benchmark/phase-8-staged-failover-results.md#不同-nodeid-接续) |
+| Known Limitations | 后端拒绝单条写入时保持待决。单计划按 World/Space 串行，常规 Split/Merge 仍使用单事务。 |
+| Risks | 热点节拍、跨物理故障域和生产 RPO/RTO 仍待验收。 |
+| Next Phase | 扩展大规模几何拓扑的事务边界，恢复持续热点压测。 |
 
 完整门槛见[实施计划](implementation-plan.md)。

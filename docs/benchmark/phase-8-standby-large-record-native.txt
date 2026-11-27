@@ -1,0 +1,12 @@
+3eec1054d48ec43656e0af87af2ed07995cebee9
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+etcd --name large-record --data-dir /private/tmp/dwe-native-large-record-9wwztzpm/data --listen-client-urls http://127.0.0.1:59662 --advertise-client-urls http://127.0.0.1:59662 --listen-peer-urls http://127.0.0.1:59663 --initial-advertise-peer-urls http://127.0.0.1:59663 --initial-cluster large-record=http://127.0.0.1:59663 --log-level error
+DWE_TEST_STANDBY_ETCD=http://127.0.0.1:59662 GOMAXPROCS=2 GOCACHE=/private/tmp/dwe-go-cache go test ./internal/authority -run '^TestNativeStandbyStagesLargeSingleRecord$' -count=1 -v
+=== RUN   TestNativeStandbyStagesLargeSingleRecord
+    standby_large_record_test.go:188: native etcd accepted a staged record with 1049312 raw bytes alongside its work entries and cursor
+--- PASS: TestNativeStandbyStagesLargeSingleRecord (0.18s)
+PASS
+ok  	distributed_world_engine/internal/authority	0.616s

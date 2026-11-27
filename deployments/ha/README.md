@@ -22,7 +22,7 @@ etcd 使用内部容器网络和各自的数据卷。Worker 配置全部客户�
 
 应用层验收使用基础持久权威部署的创建、跨 Cell 命令和查询示例。停止示例使用 `ha down`，保留三个成员卷。将现有单成员权威世界迁入新集群时，需要先离线备份并恢复到各新成员目录。 [持久权威部署](../authority/README.md) · [etcd 快照恢复](https://etcd.io/docs/v3.7/op-guide/recovery/)
 
-同 Cell Worker 的自动接管可通过 `member_lease_ttl` 配置启用。备用进程访问同一个 etcd 集群，在多数派确认原成员键缺失后分批准备存量实体，并原子发布同 Cell 替换。启用前需升级该 World/Space 的全部 Worker。计划中的候选进程故障时可用相同 NodeID 继续。默认 Compose 使用普通持久成员。 [备用配置与协议](../../docs/protocols/standby-failover.md)
+同 Cell Worker 的自动接管可通过 `member_lease_ttl` 配置启用。备用进程访问同一个 etcd 集群，在多数派确认原成员键缺失后分批准备存量实体，并原子发布同 Cell 替换。启用前需升级该 World/Space 的全部 Worker。候选进程故障时可用相同 NodeID 继续，也可由预先配置的同 Cell 候选在前任租约失效后接续。默认 Compose 使用普通持久成员。 [备用配置与协议](../../docs/protocols/standby-failover.md)
 
 ## 在线备份
 

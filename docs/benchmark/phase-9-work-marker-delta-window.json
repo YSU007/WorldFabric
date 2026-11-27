@@ -1,0 +1,3516 @@
+{
+  "marker-delta-control": {
+    "execution": [
+      "source=62bfde3f79868d3f374eb9931ff02bef0c0a1859",
+      "python3 tools/capacity.py --output /private/tmp/dwe-marker-delta.57BJOk/marker-delta-control --scenarios mmo --workers 4 --etcd-members 3 --entities 5000 --observers 256 --movers 256 --duration 60s --round-interval 5s --max-bot-start-lag-ms 250 --batch-aoi --revisioned-work-index --durable-tick-parallelism 8 --world-size 4096 --chunk-size 16 --tick-hz 20 --tick-sample-ms 250 --min-worker-tick-hz 18 --seed 42 --timeout 480 --mmo-distribution cross-all --parallelism 16 --aoi-limit 512 --durable-handoff-batch --durable-target-commit ",
+      "mmo-4: Worker Tick gate failed (node-0: 15.656 successful Tick Hz below 18, node-1: 7.300 successful Tick Hz below 18, node-2: 7.535 successful Tick Hz below 18, node-3: 7.936 successful Tick Hz below 18), see /private/tmp/dwe-marker-delta.57BJOk/marker-delta-control/mmo-4/worker-cadence.json"
+    ],
+    "report": {
+      "scenario": "mmo",
+      "distribution": "cross-all",
+      "backend": "mesh",
+      "simulation_mode": "hybrid",
+      "bounds": {
+        "Min": {
+          "X": 0,
+          "Y": 0
+        },
+        "Max": {
+          "X": 4096,
+          "Y": 4096
+        }
+      },
+      "chunk_size": 16,
+      "cells": 4,
+      "world_nodes": 4,
+      "ingress_endpoints": 4,
+      "entities_requested": 5000,
+      "entities_spawned": 5000,
+      "observers": 256,
+      "movers": 256,
+      "batch_aoi": true,
+      "aoi_limit": 512,
+      "parallelism": 16,
+      "seed": 42,
+      "tick_interval_ns": 50000000,
+      "round_interval_ns": 5000000000,
+      "round_schedule": {
+        "started": 12,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0
+      },
+      "rounds_requested": 12,
+      "rounds_completed": 12,
+      "duration_requested_ns": 60000000000,
+      "paced": true,
+      "wall_started": "2026-11-27T15:58:35.529929Z",
+      "workload_started_unix_ns": 1795795194595513000,
+      "workload_ended_unix_ns": 1795795254595513000,
+      "go_version": "go1.27.1",
+      "os": "darwin",
+      "architecture": "arm64",
+      "logical_cpus": 10,
+      "gomaxprocs": 4,
+      "git_commit": "62bfde3f79868d3f374eb9931ff02bef0c0a1859",
+      "git_modified": false,
+      "setup": {
+        "attempts": 5001,
+        "errors": 0,
+        "successful_per_second": 63.25132668977916,
+        "error_rate": 0,
+        "elapsed_ns": 79065535250,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": 0.012647735790797672,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 3983583,
+              "p95": 3983583,
+              "p99": 3983583,
+              "p99_9": 3983583,
+              "max": 3983583
+            }
+          },
+          "join_player": {
+            "attempts": 256,
+            "errors": 0,
+            "successful_per_second": 3.237820362444204,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 13342542,
+              "p95": 27940916,
+              "p99": 32911000,
+              "p99_9": 54898375,
+              "max": 54898375
+            }
+          },
+          "spawn_npc": {
+            "attempts": 4744,
+            "errors": 0,
+            "successful_per_second": 60.00085859154416,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 13217334,
+              "p95": 27911666,
+              "p99": 34066791,
+              "p99_9": 41048250,
+              "max": 65617500
+            }
+          }
+        }
+      },
+      "workload": {
+        "attempts": 6168,
+        "errors": 0,
+        "successful_per_second": 102.8,
+        "error_rate": 0,
+        "elapsed_ns": 60000000000,
+        "operations": {
+          "input": {
+            "attempts": 3072,
+            "errors": 0,
+            "successful_per_second": 51.2,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 166065625,
+              "p95": 290435375,
+              "p99": 345483041,
+              "p99_9": 403370917,
+              "max": 482649750
+            }
+          },
+          "observation_frame": {
+            "attempts": 12,
+            "errors": 0,
+            "successful_per_second": 0.2,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 111126667,
+              "p95": 191987292,
+              "p99": 191987292,
+              "p99_9": 191987292,
+              "max": 191987292
+            }
+          },
+          "observe": {
+            "attempts": 3072,
+            "errors": 0,
+            "successful_per_second": 51.2,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 51084,
+              "p95": 1501625,
+              "p99": 3565292,
+              "p99_9": 4611250,
+              "max": 4702167
+            }
+          },
+          "profile_tick": {
+            "attempts": 12,
+            "errors": 0,
+            "successful_per_second": 0.2,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 2500,
+              "p95": 4541,
+              "p99": 4541,
+              "p99_9": 4541,
+              "max": 4541
+            }
+          }
+        }
+      },
+      "runtime": {
+        "heap_alloc_bytes": 8879312,
+        "heap_in_use_bytes": 11649024,
+        "allocated_bytes": 403869488,
+        "allocations": 2135308,
+        "gc_cycles": 106,
+        "gc_pause_ns": 12440920,
+        "go_user_cpu_seconds": 2.279969769
+      },
+      "http": {
+        "requests": 6162,
+        "request_payload_bytes": 795927,
+        "response_payload_bytes": 10263608,
+        "payload_bytes_per_second": 184325.58333333334
+      },
+      "cadence_lag_ns": {
+        "p50": 1252166,
+        "p95": 2062208,
+        "p99": 2062208,
+        "p99_9": 2062208,
+        "max": 2062208
+      },
+      "visible_items": 256520,
+      "arrivals": 0,
+      "marches_pending": 0,
+      "mmo_phase_latency_ns": {
+        "input": {
+          "p50": 2769189416,
+          "p95": 3244970292,
+          "p99": 3244970292,
+          "p99_9": 3244970292,
+          "max": 3244970292
+        },
+        "observe": {
+          "p50": 116474000,
+          "p95": 196667333,
+          "p99": 196667333,
+          "p99_9": 196667333,
+          "max": 196667333
+        }
+      }
+    },
+    "worker_cadence": {
+      "workload_started_unix_ns": 1795795194595513000,
+      "workload_ended_unix_ns": 1795795254595513000,
+      "workload_ns": 60000000000,
+      "workers": {
+        "node-0": {
+          "samples": 236,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 59722691979,
+          "coverage": 0.99537819965,
+          "max_sample_gap_ns": 273202271,
+          "attempts": 935,
+          "failures": 0,
+          "successes": 935,
+          "attempt_hz": 15.655690810601262,
+          "success_hz": 15.655690810601262,
+          "motion_lock_wait": {
+            "tick": {
+              "status": "measured",
+              "count": 936,
+              "sum_seconds": 1.120669201,
+              "mean_seconds": 0.0011972961549145298
+            },
+            "command": {
+              "status": "measured",
+              "count": 126,
+              "sum_seconds": 4.671276958,
+              "mean_seconds": 0.037073626650793653
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "status": "measured",
+              "count": 935,
+              "sum_seconds": 41.69521124799999,
+              "mean_seconds": 0.044593808821390364
+            },
+            "motion_batch": {
+              "status": "measured",
+              "count": 935,
+              "sum_seconds": 3.556920029,
+              "mean_seconds": 0.0038041925443850267
+            },
+            "entity_jobs": {
+              "status": "measured",
+              "count": 935,
+              "sum_seconds": 4.3997477179999995,
+              "mean_seconds": 0.004705612532620321
+            },
+            "publish": {
+              "status": "measured",
+              "count": 935,
+              "sum_seconds": 0.889050933,
+              "mean_seconds": 0.0009508566128342247
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "status": "measured",
+              "count": 29,
+              "sum_seconds": 1.736574208,
+              "mean_seconds": 0.05988186924137931
+            },
+            "peer_ready": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "commit": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "peer_activate": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "peer_finalize": {
+              "status": "measured",
+              "count": 29,
+              "sum_seconds": 2.660050793,
+              "mean_seconds": 0.0917258894137931
+            },
+            "finalize_witness": {
+              "status": "measured",
+              "count": 29,
+              "sum_seconds": 0.717478962,
+              "mean_seconds": 0.024740653862068966
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "status": "measured",
+              "count": 29,
+              "sum_seconds": 4.8874e-05,
+              "mean_seconds": 1.6853103448275862e-06
+            },
+            "authority_store": {
+              "status": "measured",
+              "count": 29,
+              "sum_seconds": 1.736060794,
+              "mean_seconds": 0.05986416531034482
+            }
+          }
+        },
+        "node-1": {
+          "samples": 236,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 59723210437,
+          "coverage": 0.9953868406166667,
+          "max_sample_gap_ns": 274950875,
+          "attempts": 436,
+          "failures": 0,
+          "successes": 436,
+          "attempt_hz": 7.300344318561402,
+          "success_hz": 7.300344318561402,
+          "motion_lock_wait": {
+            "tick": {
+              "status": "measured",
+              "count": 436,
+              "sum_seconds": 10.460368084,
+              "mean_seconds": 0.023991669917431194
+            },
+            "command": {
+              "status": "measured",
+              "count": 1014,
+              "sum_seconds": 71.383693171,
+              "mean_seconds": 0.07039811949802761
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "status": "measured",
+              "count": 437,
+              "sum_seconds": 26.406771216000003,
+              "mean_seconds": 0.06042739408695653
+            },
+            "motion_batch": {
+              "status": "measured",
+              "count": 437,
+              "sum_seconds": 24.495470649,
+              "mean_seconds": 0.05605370857894737
+            },
+            "entity_jobs": {
+              "status": "measured",
+              "count": 436,
+              "sum_seconds": 7.448767283,
+              "mean_seconds": 0.017084328630733944
+            },
+            "publish": {
+              "status": "measured",
+              "count": 436,
+              "sum_seconds": 1.380901957,
+              "mean_seconds": 0.0031672063233944957
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "status": "measured",
+              "count": 47,
+              "sum_seconds": 2.876212834,
+              "mean_seconds": 0.06119601774468085
+            },
+            "peer_ready": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "commit": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "peer_activate": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "peer_finalize": {
+              "status": "measured",
+              "count": 42,
+              "sum_seconds": 3.371015248,
+              "mean_seconds": 0.08026226780952381
+            },
+            "finalize_witness": {
+              "status": "measured",
+              "count": 42,
+              "sum_seconds": 0.918795878,
+              "mean_seconds": 0.021876092333333333
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "status": "measured",
+              "count": 47,
+              "sum_seconds": 0.460181292,
+              "mean_seconds": 0.009791091319148936
+            },
+            "authority_store": {
+              "status": "measured",
+              "count": 47,
+              "sum_seconds": 2.415306084,
+              "mean_seconds": 0.05138949114893617
+            }
+          }
+        },
+        "node-2": {
+          "samples": 236,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 59723716563,
+          "coverage": 0.99539527605,
+          "max_sample_gap_ns": 276807917,
+          "attempts": 450,
+          "failures": 0,
+          "successes": 450,
+          "attempt_hz": 7.534695191403807,
+          "success_hz": 7.534695191403807,
+          "motion_lock_wait": {
+            "tick": {
+              "status": "measured",
+              "count": 450,
+              "sum_seconds": 12.027532046000001,
+              "mean_seconds": 0.026727848991111112
+            },
+            "command": {
+              "status": "measured",
+              "count": 991,
+              "sum_seconds": 77.921049199,
+              "mean_seconds": 0.07862870756710393
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "status": "measured",
+              "count": 451,
+              "sum_seconds": 28.832937875000002,
+              "mean_seconds": 0.06393112610864746
+            },
+            "motion_batch": {
+              "status": "measured",
+              "count": 451,
+              "sum_seconds": 24.73754634,
+              "mean_seconds": 0.05485043534368071
+            },
+            "entity_jobs": {
+              "status": "measured",
+              "count": 450,
+              "sum_seconds": 4.802662872,
+              "mean_seconds": 0.01067258416
+            },
+            "publish": {
+              "status": "measured",
+              "count": 450,
+              "sum_seconds": 1.3167277460000002,
+              "mean_seconds": 0.002926061657777778
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "status": "measured",
+              "count": 34,
+              "sum_seconds": 2.027633879,
+              "mean_seconds": 0.05963629055882353
+            },
+            "peer_ready": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "commit": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "peer_activate": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "peer_finalize": {
+              "status": "measured",
+              "count": 31,
+              "sum_seconds": 2.32292525,
+              "mean_seconds": 0.07493307258064516
+            },
+            "finalize_witness": {
+              "status": "measured",
+              "count": 31,
+              "sum_seconds": 0.674872079,
+              "mean_seconds": 0.02177006706451613
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "status": "measured",
+              "count": 34,
+              "sum_seconds": 0.248500667,
+              "mean_seconds": 0.007308843147058824
+            },
+            "authority_store": {
+              "status": "measured",
+              "count": 34,
+              "sum_seconds": 1.77864204,
+              "mean_seconds": 0.052313001176470586
+            }
+          }
+        },
+        "node-3": {
+          "samples": 236,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 59724202750,
+          "coverage": 0.9954033791666667,
+          "max_sample_gap_ns": 279494333,
+          "attempts": 474,
+          "failures": 0,
+          "successes": 474,
+          "attempt_hz": 7.936480993879822,
+          "success_hz": 7.936480993879822,
+          "motion_lock_wait": {
+            "tick": {
+              "status": "measured",
+              "count": 474,
+              "sum_seconds": 12.668599588000001,
+              "mean_seconds": 0.026727003350210974
+            },
+            "command": {
+              "status": "measured",
+              "count": 927,
+              "sum_seconds": 86.684222543,
+              "mean_seconds": 0.09351048818015104
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "status": "measured",
+              "count": 475,
+              "sum_seconds": 30.571565833999998,
+              "mean_seconds": 0.06436119122947367
+            },
+            "motion_batch": {
+              "status": "measured",
+              "count": 474,
+              "sum_seconds": 27.044428542,
+              "mean_seconds": 0.057055756417721516
+            },
+            "entity_jobs": {
+              "status": "measured",
+              "count": 474,
+              "sum_seconds": 1.309385576,
+              "mean_seconds": 0.002762416827004219
+            },
+            "publish": {
+              "status": "measured",
+              "count": 474,
+              "sum_seconds": 0.718488126,
+              "mean_seconds": 0.0015157977341772153
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "status": "measured",
+              "count": 6,
+              "sum_seconds": 0.324523874,
+              "mean_seconds": 0.05408731233333333
+            },
+            "peer_ready": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "commit": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "peer_activate": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "peer_finalize": {
+              "status": "measured",
+              "count": 4,
+              "sum_seconds": 0.145273291,
+              "mean_seconds": 0.03631832275
+            },
+            "finalize_witness": {
+              "status": "measured",
+              "count": 4,
+              "sum_seconds": 0.059600876,
+              "mean_seconds": 0.014900219
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "status": "measured",
+              "count": 6,
+              "sum_seconds": 0.145493208,
+              "mean_seconds": 0.024248868000000003
+            },
+            "authority_store": {
+              "status": "measured",
+              "count": 6,
+              "sum_seconds": 0.178941082,
+              "mean_seconds": 0.029823513666666666
+            }
+          }
+        }
+      },
+      "sample_interval_ms": 250,
+      "gate": {
+        "min_success_hz": 18.0,
+        "min_coverage": 0.8,
+        "failures": [
+          "node-0: 15.656 successful Tick Hz below 18",
+          "node-1: 7.300 successful Tick Hz below 18",
+          "node-2: 7.535 successful Tick Hz below 18",
+          "node-3: 7.936 successful Tick Hz below 18"
+        ]
+      }
+    },
+    "first_last_worker_samples": {
+      "node-0": [
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795795194635396000,
+          "started_monotonic_ns": 4352290546701833,
+          "attempts": 1593,
+          "failures": 0,
+          "motion_lock_wait": {
+            "tick": {
+              "count": 1593,
+              "sum_seconds": 0.000283784
+            },
+            "command": {
+              "count": 7,
+              "sum_seconds": 0.203227333
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "count": 1593,
+              "sum_seconds": 16.219551409
+            },
+            "motion_batch": {
+              "count": 1593,
+              "sum_seconds": 0.042070596
+            },
+            "entity_jobs": {
+              "count": 1593,
+              "sum_seconds": 0.000798307
+            },
+            "publish": {
+              "count": 1593,
+              "sum_seconds": 0.143685157
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_ready": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "commit": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_activate": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_finalize": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "finalize_witness": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "authority_store": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "ended_monotonic_ns": 4352290547574708,
+          "ended_unix_ns": 1795795194636270000
+        },
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795795254357771000,
+          "started_monotonic_ns": 4352350269106541,
+          "attempts": 2528,
+          "failures": 0,
+          "motion_lock_wait": {
+            "tick": {
+              "count": 2529,
+              "sum_seconds": 1.120952985
+            },
+            "command": {
+              "count": 133,
+              "sum_seconds": 4.874504291
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "count": 2528,
+              "sum_seconds": 57.914762657
+            },
+            "motion_batch": {
+              "count": 2528,
+              "sum_seconds": 3.598990625
+            },
+            "entity_jobs": {
+              "count": 2528,
+              "sum_seconds": 4.400546025
+            },
+            "publish": {
+              "count": 2528,
+              "sum_seconds": 1.03273609
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "count": 29,
+              "sum_seconds": 1.736574208
+            },
+            "peer_ready": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "commit": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_activate": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_finalize": {
+              "count": 29,
+              "sum_seconds": 2.660050793
+            },
+            "finalize_witness": {
+              "count": 29,
+              "sum_seconds": 0.717478962
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "count": 29,
+              "sum_seconds": 4.8874e-05
+            },
+            "authority_store": {
+              "count": 29,
+              "sum_seconds": 1.736060794
+            }
+          },
+          "ended_monotonic_ns": 4352350270553958,
+          "ended_unix_ns": 1795795254359222000
+        }
+      ],
+      "node-1": [
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795795194636297000,
+          "started_monotonic_ns": 4352290547602250,
+          "attempts": 1592,
+          "failures": 0,
+          "motion_lock_wait": {
+            "tick": {
+              "count": 1593,
+              "sum_seconds": 0.021833304
+            },
+            "command": {
+              "count": 5,
+              "sum_seconds": 3.74e-07
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "count": 1592,
+              "sum_seconds": 15.695183289
+            },
+            "motion_batch": {
+              "count": 1592,
+              "sum_seconds": 0.043853522
+            },
+            "entity_jobs": {
+              "count": 1592,
+              "sum_seconds": 0.000839775
+            },
+            "publish": {
+              "count": 1592,
+              "sum_seconds": 0.135165128
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_ready": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "commit": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_activate": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_finalize": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "finalize_witness": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "authority_store": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "ended_monotonic_ns": 4352290548235708,
+          "ended_unix_ns": 1795795194636931000
+        },
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795795254359272000,
+          "started_monotonic_ns": 4352350270606000,
+          "attempts": 2028,
+          "failures": 0,
+          "motion_lock_wait": {
+            "tick": {
+              "count": 2029,
+              "sum_seconds": 10.482201388
+            },
+            "command": {
+              "count": 1019,
+              "sum_seconds": 71.383693545
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "count": 2029,
+              "sum_seconds": 42.101954505
+            },
+            "motion_batch": {
+              "count": 2029,
+              "sum_seconds": 24.539324171
+            },
+            "entity_jobs": {
+              "count": 2028,
+              "sum_seconds": 7.449607058
+            },
+            "publish": {
+              "count": 2028,
+              "sum_seconds": 1.516067085
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "count": 47,
+              "sum_seconds": 2.876212834
+            },
+            "peer_ready": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "commit": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_activate": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_finalize": {
+              "count": 42,
+              "sum_seconds": 3.371015248
+            },
+            "finalize_witness": {
+              "count": 42,
+              "sum_seconds": 0.918795878
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "count": 47,
+              "sum_seconds": 0.460181292
+            },
+            "authority_store": {
+              "count": 47,
+              "sum_seconds": 2.415306084
+            }
+          },
+          "ended_monotonic_ns": 4352350271652833,
+          "ended_unix_ns": 1795795254360320000
+        }
+      ],
+      "node-2": [
+        {
+          "worker": "node-2",
+          "started_unix_ns": 1795795194636949000,
+          "started_monotonic_ns": 4352290548254583,
+          "attempts": 1592,
+          "failures": 0,
+          "motion_lock_wait": {
+            "tick": {
+              "count": 1593,
+              "sum_seconds": 0.007901632
+            },
+            "command": {
+              "count": 5,
+              "sum_seconds": 2.91e-07
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "count": 1592,
+              "sum_seconds": 15.841743114
+            },
+            "motion_batch": {
+              "count": 1592,
+              "sum_seconds": 0.046025067
+            },
+            "entity_jobs": {
+              "count": 1592,
+              "sum_seconds": 0.00066818
+            },
+            "publish": {
+              "count": 1592,
+              "sum_seconds": 0.134375424
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_ready": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "commit": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_activate": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_finalize": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "finalize_witness": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "authority_store": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "ended_monotonic_ns": 4352290548868458,
+          "ended_unix_ns": 1795795194637564000
+        },
+        {
+          "worker": "node-2",
+          "started_unix_ns": 1795795254360370000,
+          "started_monotonic_ns": 4352350271703125,
+          "attempts": 2042,
+          "failures": 0,
+          "motion_lock_wait": {
+            "tick": {
+              "count": 2043,
+              "sum_seconds": 12.035433678
+            },
+            "command": {
+              "count": 996,
+              "sum_seconds": 77.92104949
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "count": 2043,
+              "sum_seconds": 44.674680989
+            },
+            "motion_batch": {
+              "count": 2043,
+              "sum_seconds": 24.783571407
+            },
+            "entity_jobs": {
+              "count": 2042,
+              "sum_seconds": 4.803331052
+            },
+            "publish": {
+              "count": 2042,
+              "sum_seconds": 1.45110317
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "count": 34,
+              "sum_seconds": 2.027633879
+            },
+            "peer_ready": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "commit": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_activate": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_finalize": {
+              "count": 31,
+              "sum_seconds": 2.32292525
+            },
+            "finalize_witness": {
+              "count": 31,
+              "sum_seconds": 0.674872079
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "count": 34,
+              "sum_seconds": 0.248500667
+            },
+            "authority_store": {
+              "count": 34,
+              "sum_seconds": 1.77864204
+            }
+          },
+          "ended_monotonic_ns": 4352350272853041,
+          "ended_unix_ns": 1795795254361520000
+        }
+      ],
+      "node-3": [
+        {
+          "worker": "node-3",
+          "started_unix_ns": 1795795194637587000,
+          "started_monotonic_ns": 4352290548892083,
+          "attempts": 1592,
+          "failures": 0,
+          "motion_lock_wait": {
+            "tick": {
+              "count": 1593,
+              "sum_seconds": 0.000256616
+            },
+            "command": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "count": 1592,
+              "sum_seconds": 15.256585424
+            },
+            "motion_batch": {
+              "count": 1592,
+              "sum_seconds": 0.042469087
+            },
+            "entity_jobs": {
+              "count": 1592,
+              "sum_seconds": 0.000787724
+            },
+            "publish": {
+              "count": 1592,
+              "sum_seconds": 0.121571031
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_ready": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "commit": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_activate": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_finalize": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "finalize_witness": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "authority_store": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "ended_monotonic_ns": 4352290549580625,
+          "ended_unix_ns": 1795795194638276000
+        },
+        {
+          "worker": "node-3",
+          "started_unix_ns": 1795795254361555000,
+          "started_monotonic_ns": 4352350272888875,
+          "attempts": 2066,
+          "failures": 0,
+          "motion_lock_wait": {
+            "tick": {
+              "count": 2067,
+              "sum_seconds": 12.668856204
+            },
+            "command": {
+              "count": 927,
+              "sum_seconds": 86.684222543
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "count": 2067,
+              "sum_seconds": 45.828151258
+            },
+            "motion_batch": {
+              "count": 2066,
+              "sum_seconds": 27.086897629
+            },
+            "entity_jobs": {
+              "count": 2066,
+              "sum_seconds": 1.3101733
+            },
+            "publish": {
+              "count": 2066,
+              "sum_seconds": 0.840059157
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "count": 6,
+              "sum_seconds": 0.324523874
+            },
+            "peer_ready": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "commit": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_activate": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_finalize": {
+              "count": 4,
+              "sum_seconds": 0.145273291
+            },
+            "finalize_witness": {
+              "count": 4,
+              "sum_seconds": 0.059600876
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "count": 6,
+              "sum_seconds": 0.145493208
+            },
+            "authority_store": {
+              "count": 6,
+              "sum_seconds": 0.178941082
+            }
+          },
+          "ended_monotonic_ns": 4352350273989333,
+          "ended_unix_ns": 1795795254362657000
+        }
+      ]
+    },
+    "tick_and_handoff_stage_metrics": {
+      "node-0": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.001\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.005\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.01\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.025\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.05\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.1\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.25\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.5\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"1\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"5\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"+Inf\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"tick\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"tick\"}": "8.33e-07",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.001\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.005\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.01\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.025\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.05\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.1\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.25\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.5\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"1\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"5\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"+Inf\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"command\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"command\"}": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.010077291",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "5.292e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "2.792e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "4.625e-06",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"authority_store\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"authority_store\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "20",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "0.9687920849999998",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.001\"}": "2518",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.005\"}": "2518",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.01\"}": "2518",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.025\"}": "2519",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.05\"}": "2523",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.1\"}": "2532",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.25\"}": "2534",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.5\"}": "2534",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"1\"}": "2534",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"5\"}": "2534",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"+Inf\"}": "2534",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"tick\"}": "2534",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"tick\"}": "1.120954483",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.001\"}": "62",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.005\"}": "67",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.01\"}": "67",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.025\"}": "74",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.05\"}": "96",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.1\"}": "112",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.25\"}": "133",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.5\"}": "133",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"1\"}": "133",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"5\"}": "133",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"+Inf\"}": "133",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"command\"}": "133",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"command\"}": "4.874504291",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2533",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "58.056321489",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2533",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "3.728587168",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "2509",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2533",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "4.400554484",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2533",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.039867798",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "29",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "1.736574208",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "29",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_finalize\"}": "2.660050793",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "29",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"finalize_witness\"}": "0.717478962",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"stripe_wait\"}": "29",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"stripe_wait\"}": "4.8874e-05",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"authority_store\"}": "29",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"authority_store\"}": "1.736060794",
+          "dwe_world_handoffs_total": "133",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "29",
+          "dwe_world_handoff_batched_entities_total": "133",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      },
+      "node-1": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.001\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.005\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.01\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.025\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.05\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.1\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.25\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.5\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"1\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"5\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"+Inf\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"tick\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"tick\"}": "1.084e-06",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.001\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.005\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.01\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.025\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.05\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.1\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.25\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.5\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"1\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"5\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"+Inf\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"command\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"command\"}": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.00440125",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "2.958e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "9.17e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "2.75e-06",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"authority_store\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"authority_store\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "48",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "3.6223969570000003",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.001\"}": "1892",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.005\"}": "1893",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.01\"}": "1894",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.025\"}": "1900",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.05\"}": "1921",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.1\"}": "2002",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.25\"}": "2031",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.5\"}": "2031",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"1\"}": "2031",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"5\"}": "2031",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"+Inf\"}": "2031",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"tick\"}": "2031",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"tick\"}": "10.482201555",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.001\"}": "252",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.005\"}": "269",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.01\"}": "279",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.025\"}": "346",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.05\"}": "425",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.1\"}": "686",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.25\"}": "1017",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.5\"}": "1019",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"1\"}": "1019",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"5\"}": "1019",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"+Inf\"}": "1019",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"command\"}": "1019",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"command\"}": "71.383693545",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2031",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "42.146052297",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2030",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "24.598024213",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1999",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2030",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "7.609705224",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2030",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.521933711",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "49",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "2.951076792",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "44",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_finalize\"}": "3.45344654",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "44",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"finalize_witness\"}": "0.921586711",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"stripe_wait\"}": "49",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"stripe_wait\"}": "0.460183668",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"authority_store\"}": "49",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"authority_store\"}": "2.490148834",
+          "dwe_world_handoffs_total": "174",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "44",
+          "dwe_world_handoff_batched_entities_total": "174",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      },
+      "node-2": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.001\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.005\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.01\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.025\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.05\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.1\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.25\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.5\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"1\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"5\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"+Inf\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"tick\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"tick\"}": "5e-07",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.001\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.005\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.01\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.025\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.05\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.1\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.25\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.5\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"1\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"5\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"+Inf\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"command\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"command\"}": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.017397708",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "2.292e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "1.167e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "2.125e-06",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"authority_store\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"authority_store\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "30",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "2.6856698729999997",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.001\"}": "1896",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.005\"}": "1897",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.01\"}": "1898",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.025\"}": "1900",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.05\"}": "1921",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.1\"}": "2010",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.25\"}": "2045",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.5\"}": "2045",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"1\"}": "2045",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"5\"}": "2045",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"+Inf\"}": "2045",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"tick\"}": "2045",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"tick\"}": "12.035434052",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.001\"}": "192",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.005\"}": "200",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.01\"}": "219",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.025\"}": "269",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.05\"}": "353",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.1\"}": "615",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.25\"}": "993",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.5\"}": "996",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"1\"}": "996",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"5\"}": "996",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"+Inf\"}": "996",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"command\"}": "996",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"command\"}": "77.92104949",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2045",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "44.758226405",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2044",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "24.841065032",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "2026",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2044",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "4.956707552",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2044",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.456327837",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "36",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "2.071149003",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "33",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_finalize\"}": "2.416104833",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "33",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"finalize_witness\"}": "0.691540662",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"stripe_wait\"}": "36",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"stripe_wait\"}": "0.248502459",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"authority_store\"}": "36",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"authority_store\"}": "1.82213654",
+          "dwe_world_handoffs_total": "134",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "33",
+          "dwe_world_handoff_batched_entities_total": "134",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      },
+      "node-3": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.001\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.005\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.01\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.025\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.05\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.1\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.25\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.5\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"1\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"5\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"+Inf\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"tick\"}": "1",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"tick\"}": "4.58e-07",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.001\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.005\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.01\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.025\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.05\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.1\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.25\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.5\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"1\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"5\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"+Inf\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"command\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"command\"}": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.017955875",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "2.208e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "9.16e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.125e-06",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"authority_store\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"authority_store\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "14",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "1.4309050400000003",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.001\"}": "1918",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.005\"}": "1918",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.01\"}": "1918",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.025\"}": "1918",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.05\"}": "1934",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.1\"}": "2030",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.25\"}": "2069",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.5\"}": "2069",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"1\"}": "2069",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"5\"}": "2069",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"+Inf\"}": "2069",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"tick\"}": "2069",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"tick\"}": "12.66885633",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.001\"}": "71",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.005\"}": "85",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.01\"}": "100",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.025\"}": "161",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.05\"}": "221",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.1\"}": "500",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.25\"}": "921",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.5\"}": "927",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"1\"}": "927",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"5\"}": "927",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"+Inf\"}": "927",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"command\"}": "927",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"command\"}": "86.684222543",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2069",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "45.871228592",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2068",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "27.204648546",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "2065",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2068",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "1.449530383",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2068",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "0.854037615",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "8",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0.384215124",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "6",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_finalize\"}": "0.221119708",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "6",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"finalize_witness\"}": "0.063404751",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"stripe_wait\"}": "8",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"stripe_wait\"}": "0.145494917",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"authority_store\"}": "8",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"authority_store\"}": "0.238603498",
+          "dwe_world_handoffs_total": "12",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "6",
+          "dwe_world_handoff_batched_entities_total": "12",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      }
+    }
+  },
+  "marker-delta-candidate": {
+    "execution": [
+      "source=62bfde3f79868d3f374eb9931ff02bef0c0a1859",
+      "python3 tools/capacity.py --output /private/tmp/dwe-marker-delta.57BJOk/marker-delta-candidate --scenarios mmo --workers 4 --etcd-members 3 --entities 5000 --observers 256 --movers 256 --duration 60s --round-interval 5s --max-bot-start-lag-ms 250 --batch-aoi --revisioned-work-index --durable-tick-parallelism 8 --world-size 4096 --chunk-size 16 --tick-hz 20 --tick-sample-ms 250 --min-worker-tick-hz 18 --seed 42 --timeout 480 --mmo-distribution cross-all --parallelism 16 --aoi-limit 512 --durable-handoff-batch --durable-target-commit --work-marker-deltas ",
+      "mmo-4: Worker Tick gate failed (node-0: 16.737 successful Tick Hz below 18, node-1: 7.166 successful Tick Hz below 18, node-2: 7.400 successful Tick Hz below 18, node-3: 7.800 successful Tick Hz below 18), see /private/tmp/dwe-marker-delta.57BJOk/marker-delta-candidate/mmo-4/worker-cadence.json"
+    ],
+    "report": {
+      "scenario": "mmo",
+      "distribution": "cross-all",
+      "backend": "mesh",
+      "simulation_mode": "hybrid",
+      "bounds": {
+        "Min": {
+          "X": 0,
+          "Y": 0
+        },
+        "Max": {
+          "X": 4096,
+          "Y": 4096
+        }
+      },
+      "chunk_size": 16,
+      "cells": 4,
+      "world_nodes": 4,
+      "ingress_endpoints": 4,
+      "entities_requested": 5000,
+      "entities_spawned": 5000,
+      "observers": 256,
+      "movers": 256,
+      "batch_aoi": true,
+      "aoi_limit": 512,
+      "parallelism": 16,
+      "seed": 42,
+      "tick_interval_ns": 50000000,
+      "round_interval_ns": 5000000000,
+      "round_schedule": {
+        "started": 12,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0
+      },
+      "rounds_requested": 12,
+      "rounds_completed": 12,
+      "duration_requested_ns": 60000000000,
+      "paced": true,
+      "wall_started": "2026-11-27T16:01:01.586716Z",
+      "workload_started_unix_ns": 1795795340748081000,
+      "workload_ended_unix_ns": 1795795400748081000,
+      "go_version": "go1.27.1",
+      "os": "darwin",
+      "architecture": "arm64",
+      "logical_cpus": 10,
+      "gomaxprocs": 4,
+      "git_commit": "62bfde3f79868d3f374eb9931ff02bef0c0a1859",
+      "git_modified": false,
+      "setup": {
+        "attempts": 5001,
+        "errors": 0,
+        "successful_per_second": 63.17479786259001,
+        "error_rate": 0,
+        "elapsed_ns": 79161313834,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": 0.012632433085900821,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4183875,
+              "p95": 4183875,
+              "p99": 4183875,
+              "p99_9": 4183875,
+              "max": 4183875
+            }
+          },
+          "join_player": {
+            "attempts": 256,
+            "errors": 0,
+            "successful_per_second": 3.2339028699906103,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 13055667,
+              "p95": 30284083,
+              "p99": 38309417,
+              "p99_9": 53790500,
+              "max": 53790500
+            }
+          },
+          "spawn_npc": {
+            "attempts": 4744,
+            "errors": 0,
+            "successful_per_second": 59.9282625595135,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 13289083,
+              "p95": 28447292,
+              "p99": 36034458,
+              "p99_9": 54156166,
+              "max": 76726542
+            }
+          }
+        }
+      },
+      "workload": {
+        "attempts": 6168,
+        "errors": 0,
+        "successful_per_second": 102.8,
+        "error_rate": 0,
+        "elapsed_ns": 60000000000,
+        "operations": {
+          "input": {
+            "attempts": 3072,
+            "errors": 0,
+            "successful_per_second": 51.2,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 179881875,
+              "p95": 296482041,
+              "p99": 351045417,
+              "p99_9": 434072834,
+              "max": 463164416
+            }
+          },
+          "observation_frame": {
+            "attempts": 12,
+            "errors": 0,
+            "successful_per_second": 0.2,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 121311541,
+              "p95": 183551167,
+              "p99": 183551167,
+              "p99_9": 183551167,
+              "max": 183551167
+            }
+          },
+          "observe": {
+            "attempts": 3072,
+            "errors": 0,
+            "successful_per_second": 51.2,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 52416,
+              "p95": 1709583,
+              "p99": 3202542,
+              "p99_9": 4397333,
+              "max": 4919833
+            }
+          },
+          "profile_tick": {
+            "attempts": 12,
+            "errors": 0,
+            "successful_per_second": 0.2,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 3542,
+              "p95": 160042,
+              "p99": 160042,
+              "p99_9": 160042,
+              "max": 160042
+            }
+          }
+        }
+      },
+      "runtime": {
+        "heap_alloc_bytes": 9183272,
+        "heap_in_use_bytes": 11747328,
+        "allocated_bytes": 403726712,
+        "allocations": 2137530,
+        "gc_cycles": 101,
+        "gc_pause_ns": 9591463,
+        "go_user_cpu_seconds": 2.5947792409999995
+      },
+      "http": {
+        "requests": 6174,
+        "request_payload_bytes": 797459,
+        "response_payload_bytes": 10265367,
+        "payload_bytes_per_second": 184380.43333333332
+      },
+      "cadence_lag_ns": {
+        "p50": 602208,
+        "p95": 2087875,
+        "p99": 2087875,
+        "p99_9": 2087875,
+        "max": 2087875
+      },
+      "visible_items": 256546,
+      "arrivals": 0,
+      "marches_pending": 0,
+      "mmo_phase_latency_ns": {
+        "input": {
+          "p50": 3083848084,
+          "p95": 3233740084,
+          "p99": 3233740084,
+          "p99_9": 3233740084,
+          "max": 3233740084
+        },
+        "observe": {
+          "p50": 125983958,
+          "p95": 188814625,
+          "p99": 188814625,
+          "p99_9": 188814625,
+          "max": 188814625
+        }
+      }
+    },
+    "worker_cadence": {
+      "workload_started_unix_ns": 1795795340748081000,
+      "workload_ended_unix_ns": 1795795400748081000,
+      "workload_ns": 60000000000,
+      "workers": {
+        "node-0": {
+          "samples": 236,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 59867673583,
+          "coverage": 0.9977945597166666,
+          "max_sample_gap_ns": 261839104,
+          "attempts": 1002,
+          "failures": 0,
+          "successes": 1002,
+          "attempt_hz": 16.73691226051796,
+          "success_hz": 16.73691226051796,
+          "motion_lock_wait": {
+            "tick": {
+              "status": "measured",
+              "count": 1002,
+              "sum_seconds": 0.768579836,
+              "mean_seconds": 0.0007670457445109781
+            },
+            "command": {
+              "status": "measured",
+              "count": 105,
+              "sum_seconds": 2.5831089599999997,
+              "mean_seconds": 0.02460103771428571
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "status": "measured",
+              "count": 1002,
+              "sum_seconds": 43.573919348,
+              "mean_seconds": 0.04348694545708583
+            },
+            "motion_batch": {
+              "status": "measured",
+              "count": 1002,
+              "sum_seconds": 1.581081854,
+              "mean_seconds": 0.001577926001996008
+            },
+            "entity_jobs": {
+              "status": "measured",
+              "count": 1002,
+              "sum_seconds": 2.960402009,
+              "mean_seconds": 0.002954493022954092
+            },
+            "publish": {
+              "status": "measured",
+              "count": 1002,
+              "sum_seconds": 0.6953684649999999,
+              "mean_seconds": 0.000693980503992016
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "status": "measured",
+              "count": 19,
+              "sum_seconds": 1.03990254,
+              "mean_seconds": 0.054731712631578944
+            },
+            "peer_ready": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "commit": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "peer_activate": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "peer_finalize": {
+              "status": "measured",
+              "count": 19,
+              "sum_seconds": 2.202516792,
+              "mean_seconds": 0.11592193642105263
+            },
+            "finalize_witness": {
+              "status": "measured",
+              "count": 19,
+              "sum_seconds": 0.565220834,
+              "mean_seconds": 0.029748464947368422
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "status": "measured",
+              "count": 19,
+              "sum_seconds": 3.5834e-05,
+              "mean_seconds": 1.8860000000000002e-06
+            },
+            "authority_store": {
+              "status": "measured",
+              "count": 19,
+              "sum_seconds": 1.039469333,
+              "mean_seconds": 0.0547089122631579
+            }
+          }
+        },
+        "node-1": {
+          "samples": 236,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 59867936021,
+          "coverage": 0.9977989336833333,
+          "max_sample_gap_ns": 263196292,
+          "attempts": 429,
+          "failures": 0,
+          "successes": 429,
+          "attempt_hz": 7.165772340130763,
+          "success_hz": 7.165772340130763,
+          "motion_lock_wait": {
+            "tick": {
+              "status": "measured",
+              "count": 430,
+              "sum_seconds": 13.746748903999999,
+              "mean_seconds": 0.031969183497674414
+            },
+            "command": {
+              "status": "measured",
+              "count": 1019,
+              "sum_seconds": 86.20966357799999,
+              "mean_seconds": 0.08460222137193325
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "status": "measured",
+              "count": 430,
+              "sum_seconds": 27.450346783000004,
+              "mean_seconds": 0.06383801577441861
+            },
+            "motion_batch": {
+              "status": "measured",
+              "count": 429,
+              "sum_seconds": 26.211942051,
+              "mean_seconds": 0.06110009802097902
+            },
+            "entity_jobs": {
+              "status": "measured",
+              "count": 429,
+              "sum_seconds": 5.043006084,
+              "mean_seconds": 0.011755258937062937
+            },
+            "publish": {
+              "status": "measured",
+              "count": 429,
+              "sum_seconds": 1.164349619,
+              "mean_seconds": 0.002714101675990676
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "status": "measured",
+              "count": 27,
+              "sum_seconds": 1.681828294,
+              "mean_seconds": 0.06228993681481482
+            },
+            "peer_ready": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "commit": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "peer_activate": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "peer_finalize": {
+              "status": "measured",
+              "count": 25,
+              "sum_seconds": 2.203839792,
+              "mean_seconds": 0.08815359168
+            },
+            "finalize_witness": {
+              "status": "measured",
+              "count": 25,
+              "sum_seconds": 0.64870692,
+              "mean_seconds": 0.0259482768
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "status": "measured",
+              "count": 27,
+              "sum_seconds": 0.21894775,
+              "mean_seconds": 0.008109175925925926
+            },
+            "authority_store": {
+              "status": "measured",
+              "count": 27,
+              "sum_seconds": 1.462385582,
+              "mean_seconds": 0.054162428962962965
+            }
+          }
+        },
+        "node-2": {
+          "samples": 236,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 59868198479,
+          "coverage": 0.9978033079833334,
+          "max_sample_gap_ns": 263750770,
+          "attempts": 443,
+          "failures": 0,
+          "successes": 443,
+          "attempt_hz": 7.399587949107762,
+          "success_hz": 7.399587949107762,
+          "motion_lock_wait": {
+            "tick": {
+              "status": "measured",
+              "count": 444,
+              "sum_seconds": 14.390319661,
+              "mean_seconds": 0.03241062986711712
+            },
+            "command": {
+              "status": "measured",
+              "count": 1006,
+              "sum_seconds": 85.42031790099999,
+              "mean_seconds": 0.08491085278429422
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "status": "measured",
+              "count": 444,
+              "sum_seconds": 29.745761208,
+              "mean_seconds": 0.06699495767567568
+            },
+            "motion_batch": {
+              "status": "measured",
+              "count": 443,
+              "sum_seconds": 26.006125747000002,
+              "mean_seconds": 0.05870457279232506
+            },
+            "entity_jobs": {
+              "status": "measured",
+              "count": 443,
+              "sum_seconds": 3.036795594,
+              "mean_seconds": 0.006855069060948081
+            },
+            "publish": {
+              "status": "measured",
+              "count": 443,
+              "sum_seconds": 1.094271207,
+              "mean_seconds": 0.002470138164785553
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "status": "measured",
+              "count": 19,
+              "sum_seconds": 1.0957845,
+              "mean_seconds": 0.057672868421052625
+            },
+            "peer_ready": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "commit": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "peer_activate": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "peer_finalize": {
+              "status": "measured",
+              "count": 17,
+              "sum_seconds": 1.586414708,
+              "mean_seconds": 0.09331851223529411
+            },
+            "finalize_witness": {
+              "status": "measured",
+              "count": 17,
+              "sum_seconds": 0.483671417,
+              "mean_seconds": 0.02845125982352941
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "status": "measured",
+              "count": 19,
+              "sum_seconds": 0.174750082,
+              "mean_seconds": 0.009197372736842105
+            },
+            "authority_store": {
+              "status": "measured",
+              "count": 19,
+              "sum_seconds": 0.920636504,
+              "mean_seconds": 0.04845455284210526
+            }
+          }
+        },
+        "node-3": {
+          "samples": 236,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 59867975167,
+          "coverage": 0.9977995861166666,
+          "max_sample_gap_ns": 265515250,
+          "attempts": 467,
+          "failures": 0,
+          "successes": 467,
+          "attempt_hz": 7.800497656673988,
+          "success_hz": 7.800497656673988,
+          "motion_lock_wait": {
+            "tick": {
+              "status": "measured",
+              "count": 467,
+              "sum_seconds": 14.824785165000002,
+              "mean_seconds": 0.03174472198072806
+            },
+            "command": {
+              "status": "measured",
+              "count": 935,
+              "sum_seconds": 90.60432145,
+              "mean_seconds": 0.09690301759358289
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "status": "measured",
+              "count": 467,
+              "sum_seconds": 30.958231701000003,
+              "mean_seconds": 0.0662917167044968
+            },
+            "motion_batch": {
+              "status": "measured",
+              "count": 467,
+              "sum_seconds": 28.00086924,
+              "mean_seconds": 0.0599590347751606
+            },
+            "entity_jobs": {
+              "status": "measured",
+              "count": 467,
+              "sum_seconds": 0.000660655,
+              "mean_seconds": 1.414678800856531e-06
+            },
+            "publish": {
+              "status": "measured",
+              "count": 467,
+              "sum_seconds": 0.891320879,
+              "mean_seconds": 0.0019086100192719487
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "peer_ready": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "commit": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "peer_activate": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "peer_finalize": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "finalize_witness": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            },
+            "authority_store": {
+              "status": "measured",
+              "count": 0,
+              "sum_seconds": 0.0,
+              "mean_seconds": null
+            }
+          }
+        }
+      },
+      "sample_interval_ms": 250,
+      "gate": {
+        "min_success_hz": 18.0,
+        "min_coverage": 0.8,
+        "failures": [
+          "node-0: 16.737 successful Tick Hz below 18",
+          "node-1: 7.166 successful Tick Hz below 18",
+          "node-2: 7.400 successful Tick Hz below 18",
+          "node-3: 7.800 successful Tick Hz below 18"
+        ]
+      }
+    },
+    "first_last_worker_samples": {
+      "node-0": [
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795795340806912000,
+          "started_monotonic_ns": 4352436718287666,
+          "attempts": 1590,
+          "failures": 0,
+          "motion_lock_wait": {
+            "tick": {
+              "count": 1591,
+              "sum_seconds": 0.028903417
+            },
+            "command": {
+              "count": 6,
+              "sum_seconds": 4.58e-07
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "count": 1590,
+              "sum_seconds": 12.407488164
+            },
+            "motion_batch": {
+              "count": 1590,
+              "sum_seconds": 0.056290988
+            },
+            "entity_jobs": {
+              "count": 1590,
+              "sum_seconds": 0.000886543
+            },
+            "publish": {
+              "count": 1590,
+              "sum_seconds": 0.178294441
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_ready": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "commit": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_activate": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_finalize": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "finalize_witness": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "authority_store": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "ended_monotonic_ns": 4352436719438000,
+          "ended_unix_ns": 1795795340808064000
+        },
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795795400674603000,
+          "started_monotonic_ns": 4352496586006958,
+          "attempts": 2592,
+          "failures": 0,
+          "motion_lock_wait": {
+            "tick": {
+              "count": 2593,
+              "sum_seconds": 0.797483253
+            },
+            "command": {
+              "count": 111,
+              "sum_seconds": 2.583109418
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "count": 2592,
+              "sum_seconds": 55.981407512
+            },
+            "motion_batch": {
+              "count": 2592,
+              "sum_seconds": 1.637372842
+            },
+            "entity_jobs": {
+              "count": 2592,
+              "sum_seconds": 2.961288552
+            },
+            "publish": {
+              "count": 2592,
+              "sum_seconds": 0.873662906
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "count": 19,
+              "sum_seconds": 1.03990254
+            },
+            "peer_ready": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "commit": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_activate": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_finalize": {
+              "count": 19,
+              "sum_seconds": 2.202516792
+            },
+            "finalize_witness": {
+              "count": 19,
+              "sum_seconds": 0.565220834
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "count": 19,
+              "sum_seconds": 3.5834e-05
+            },
+            "authority_store": {
+              "count": 19,
+              "sum_seconds": 1.039469333
+            }
+          },
+          "ended_monotonic_ns": 4352496587065875,
+          "ended_unix_ns": 1795795400675664000
+        }
+      ],
+      "node-1": [
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795795340808108000,
+          "started_monotonic_ns": 4352436719481916,
+          "attempts": 1590,
+          "failures": 0,
+          "motion_lock_wait": {
+            "tick": {
+              "count": 1590,
+              "sum_seconds": 0.00022479
+            },
+            "command": {
+              "count": 5,
+              "sum_seconds": 2.91e-07
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "count": 1590,
+              "sum_seconds": 12.552082568
+            },
+            "motion_batch": {
+              "count": 1590,
+              "sum_seconds": 0.063897146
+            },
+            "entity_jobs": {
+              "count": 1590,
+              "sum_seconds": 0.000900719
+            },
+            "publish": {
+              "count": 1590,
+              "sum_seconds": 0.16748733
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_ready": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "commit": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_activate": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_finalize": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "finalize_witness": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "authority_store": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "ended_monotonic_ns": 4352436720345666,
+          "ended_unix_ns": 1795795340808972000
+        },
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795795400675705000,
+          "started_monotonic_ns": 4352496587107958,
+          "attempts": 2019,
+          "failures": 0,
+          "motion_lock_wait": {
+            "tick": {
+              "count": 2020,
+              "sum_seconds": 13.746973694
+            },
+            "command": {
+              "count": 1024,
+              "sum_seconds": 86.209663869
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "count": 2020,
+              "sum_seconds": 40.002429351
+            },
+            "motion_batch": {
+              "count": 2019,
+              "sum_seconds": 26.275839197
+            },
+            "entity_jobs": {
+              "count": 2019,
+              "sum_seconds": 5.043906803
+            },
+            "publish": {
+              "count": 2019,
+              "sum_seconds": 1.331836949
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "count": 27,
+              "sum_seconds": 1.681828294
+            },
+            "peer_ready": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "commit": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_activate": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_finalize": {
+              "count": 25,
+              "sum_seconds": 2.203839792
+            },
+            "finalize_witness": {
+              "count": 25,
+              "sum_seconds": 0.64870692
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "count": 27,
+              "sum_seconds": 0.21894775
+            },
+            "authority_store": {
+              "count": 27,
+              "sum_seconds": 1.462385582
+            }
+          },
+          "ended_monotonic_ns": 4352496588591666,
+          "ended_unix_ns": 1795795400677189000
+        }
+      ],
+      "node-2": [
+        {
+          "worker": "node-2",
+          "started_unix_ns": 1795795340809011000,
+          "started_monotonic_ns": 4352436720385708,
+          "attempts": 1590,
+          "failures": 0,
+          "motion_lock_wait": {
+            "tick": {
+              "count": 1590,
+              "sum_seconds": 0.000275501
+            },
+            "command": {
+              "count": 5,
+              "sum_seconds": 3.34e-07
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "count": 1590,
+              "sum_seconds": 12.489208455
+            },
+            "motion_batch": {
+              "count": 1590,
+              "sum_seconds": 0.06194386
+            },
+            "entity_jobs": {
+              "count": 1590,
+              "sum_seconds": 0.000876243
+            },
+            "publish": {
+              "count": 1590,
+              "sum_seconds": 0.170697787
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_ready": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "commit": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_activate": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_finalize": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "finalize_witness": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "authority_store": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "ended_monotonic_ns": 4352436721251666,
+          "ended_unix_ns": 1795795340809878000
+        },
+        {
+          "worker": "node-2",
+          "started_unix_ns": 1795795400677220000,
+          "started_monotonic_ns": 4352496588622500,
+          "attempts": 2033,
+          "failures": 0,
+          "motion_lock_wait": {
+            "tick": {
+              "count": 2034,
+              "sum_seconds": 14.390595162
+            },
+            "command": {
+              "count": 1011,
+              "sum_seconds": 85.420318235
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "count": 2034,
+              "sum_seconds": 42.234969663
+            },
+            "motion_batch": {
+              "count": 2033,
+              "sum_seconds": 26.068069607
+            },
+            "entity_jobs": {
+              "count": 2033,
+              "sum_seconds": 3.037671837
+            },
+            "publish": {
+              "count": 2033,
+              "sum_seconds": 1.264968994
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "count": 19,
+              "sum_seconds": 1.0957845
+            },
+            "peer_ready": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "commit": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_activate": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_finalize": {
+              "count": 17,
+              "sum_seconds": 1.586414708
+            },
+            "finalize_witness": {
+              "count": 17,
+              "sum_seconds": 0.483671417
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "count": 19,
+              "sum_seconds": 0.174750082
+            },
+            "authority_store": {
+              "count": 19,
+              "sum_seconds": 0.920636504
+            }
+          },
+          "ended_monotonic_ns": 4352496589411833,
+          "ended_unix_ns": 1795795400678010000
+        }
+      ],
+      "node-3": [
+        {
+          "worker": "node-3",
+          "started_unix_ns": 1795795340809913000,
+          "started_monotonic_ns": 4352436721287625,
+          "attempts": 1591,
+          "failures": 0,
+          "motion_lock_wait": {
+            "tick": {
+              "count": 1592,
+              "sum_seconds": 0.000299248
+            },
+            "command": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "count": 1591,
+              "sum_seconds": 10.6756725
+            },
+            "motion_batch": {
+              "count": 1591,
+              "sum_seconds": 0.045142131
+            },
+            "entity_jobs": {
+              "count": 1591,
+              "sum_seconds": 0.000740077
+            },
+            "publish": {
+              "count": 1591,
+              "sum_seconds": 0.148311193
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_ready": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "commit": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_activate": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_finalize": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "finalize_witness": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "authority_store": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "ended_monotonic_ns": 4352436722371958,
+          "ended_unix_ns": 1795795340810998000
+        },
+        {
+          "worker": "node-3",
+          "started_unix_ns": 1795795400678033000,
+          "started_monotonic_ns": 4352496589435750,
+          "attempts": 2058,
+          "failures": 0,
+          "motion_lock_wait": {
+            "tick": {
+              "count": 2059,
+              "sum_seconds": 14.825084413
+            },
+            "command": {
+              "count": 935,
+              "sum_seconds": 90.60432145
+            }
+          },
+          "durable_tick_stages": {
+            "sample": {
+              "count": 2058,
+              "sum_seconds": 41.633904201
+            },
+            "motion_batch": {
+              "count": 2058,
+              "sum_seconds": 28.046011371
+            },
+            "entity_jobs": {
+              "count": 2058,
+              "sum_seconds": 0.001400732
+            },
+            "publish": {
+              "count": 2058,
+              "sum_seconds": 1.039632072
+            }
+          },
+          "handoff_batch_stages": {
+            "prepare": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_ready": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "commit": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_activate": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "peer_finalize": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "finalize_witness": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "handoff_batch_prepare": {
+            "stripe_wait": {
+              "count": 0,
+              "sum_seconds": 0.0
+            },
+            "authority_store": {
+              "count": 0,
+              "sum_seconds": 0.0
+            }
+          },
+          "ended_monotonic_ns": 4352496590174166,
+          "ended_unix_ns": 1795795400678772000
+        }
+      ]
+    },
+    "tick_and_handoff_stage_metrics": {
+      "node-0": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.001\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.005\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.01\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.025\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.05\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.1\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.25\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.5\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"1\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"5\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"+Inf\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"tick\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"tick\"}": "4.58e-07",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.001\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.005\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.01\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.025\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.05\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.1\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.25\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.5\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"1\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"5\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"+Inf\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"command\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"command\"}": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.012388583",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "2.459e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "2.25e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.625e-06",
+          "dwe_world_work_marker_delta_total{outcome=\"attempt\"}": "1",
+          "dwe_world_work_marker_delta_total{outcome=\"proved\"}": "1",
+          "dwe_world_work_marker_delta_total{outcome=\"fallback\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"authority_store\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"authority_store\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "9",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "0.44608445500000005",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.001\"}": "2583",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.005\"}": "2584",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.01\"}": "2584",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.025\"}": "2586",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.05\"}": "2587",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.1\"}": "2593",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.25\"}": "2595",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.5\"}": "2595",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"1\"}": "2595",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"5\"}": "2595",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"+Inf\"}": "2595",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"tick\"}": "2595",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"tick\"}": "0.797483461",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.001\"}": "64",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.005\"}": "67",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.01\"}": "70",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.025\"}": "76",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.05\"}": "93",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.1\"}": "102",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.25\"}": "111",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.5\"}": "111",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"1\"}": "111",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"5\"}": "111",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"+Inf\"}": "111",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"command\"}": "111",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"command\"}": "2.583109418",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2594",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "56.064826929",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2594",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "1.672757133",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "2581",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2594",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "2.961290885",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2594",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "0.875832572",
+          "dwe_world_work_marker_delta_total{outcome=\"attempt\"}": "2594",
+          "dwe_world_work_marker_delta_total{outcome=\"proved\"}": "2579",
+          "dwe_world_work_marker_delta_total{outcome=\"fallback\"}": "15",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "19",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "1.03990254",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "19",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_finalize\"}": "2.202516792",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "19",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"finalize_witness\"}": "0.565220834",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"stripe_wait\"}": "19",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"stripe_wait\"}": "3.5834e-05",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"authority_store\"}": "19",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"authority_store\"}": "1.039469333",
+          "dwe_world_handoffs_total": "111",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "19",
+          "dwe_world_handoff_batched_entities_total": "111",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      },
+      "node-1": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.001\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.005\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.01\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.025\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.05\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.1\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.25\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.5\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"1\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"5\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"+Inf\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"tick\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"tick\"}": "3.33e-07",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.001\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.005\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.01\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.025\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.05\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.1\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.25\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.5\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"1\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"5\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"+Inf\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"command\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"command\"}": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.020588625",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "2.042e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "7.91e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.041e-06",
+          "dwe_world_work_marker_delta_total{outcome=\"attempt\"}": "1",
+          "dwe_world_work_marker_delta_total{outcome=\"proved\"}": "1",
+          "dwe_world_work_marker_delta_total{outcome=\"fallback\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"authority_store\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"authority_store\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "27",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "2.654286294",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.001\"}": "1862",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.005\"}": "1862",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.01\"}": "1862",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.025\"}": "1866",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.05\"}": "1878",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.1\"}": "1970",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.25\"}": "2021",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.5\"}": "2021",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"1\"}": "2021",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"5\"}": "2021",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"+Inf\"}": "2021",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"tick\"}": "2021",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"tick\"}": "13.746973819",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.001\"}": "192",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.005\"}": "202",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.01\"}": "210",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.025\"}": "241",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.05\"}": "308",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.1\"}": "602",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.25\"}": "1019",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.5\"}": "1024",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"1\"}": "1024",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"5\"}": "1024",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"+Inf\"}": "1024",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"command\"}": "1024",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"command\"}": "86.209663869",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2021",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "40.025756351",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2021",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "26.424986114",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "2003",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2020",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "5.043907844",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2020",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.332916574",
+          "dwe_world_work_marker_delta_total{outcome=\"attempt\"}": "2020",
+          "dwe_world_work_marker_delta_total{outcome=\"proved\"}": "1999",
+          "dwe_world_work_marker_delta_total{outcome=\"fallback\"}": "21",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "27",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "1.681828294",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "25",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_finalize\"}": "2.203839792",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "25",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"finalize_witness\"}": "0.64870692",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"stripe_wait\"}": "27",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"stripe_wait\"}": "0.21894775",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"authority_store\"}": "27",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"authority_store\"}": "1.462385582",
+          "dwe_world_handoffs_total": "130",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "25",
+          "dwe_world_handoff_batched_entities_total": "130",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      },
+      "node-2": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.001\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.005\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.01\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.025\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.05\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.1\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.25\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.5\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"1\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"5\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"+Inf\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"tick\"}": "2",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"tick\"}": "2.5e-07",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.001\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.005\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.01\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.025\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.05\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.1\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.25\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.5\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"1\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"5\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"+Inf\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"command\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"command\"}": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.020421167",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "2.126e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "8.75e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.249e-06",
+          "dwe_world_work_marker_delta_total{outcome=\"attempt\"}": "1",
+          "dwe_world_work_marker_delta_total{outcome=\"proved\"}": "1",
+          "dwe_world_work_marker_delta_total{outcome=\"fallback\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"authority_store\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"authority_store\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "16",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "1.7483859160000002",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.001\"}": "1868",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.005\"}": "1869",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.01\"}": "1869",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.025\"}": "1870",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.05\"}": "1891",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.1\"}": "1983",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.25\"}": "2034",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.5\"}": "2034",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"1\"}": "2034",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"5\"}": "2034",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"+Inf\"}": "2034",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"tick\"}": "2034",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"tick\"}": "14.390595162",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.001\"}": "124",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.005\"}": "131",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.01\"}": "151",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.025\"}": "192",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.05\"}": "288",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.1\"}": "651",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.25\"}": "1006",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.5\"}": "1011",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"1\"}": "1011",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"5\"}": "1011",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"+Inf\"}": "1011",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"command\"}": "1011",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"command\"}": "85.420318235",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2034",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "42.234969663",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2034",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "26.13231369",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "2022",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2034",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "3.141323878",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2033",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.264968994",
+          "dwe_world_work_marker_delta_total{outcome=\"attempt\"}": "2033",
+          "dwe_world_work_marker_delta_total{outcome=\"proved\"}": "2020",
+          "dwe_world_work_marker_delta_total{outcome=\"fallback\"}": "13",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "20",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "1.117338208",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "18",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_finalize\"}": "1.667519083",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "18",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"finalize_witness\"}": "0.4846575",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"stripe_wait\"}": "20",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"stripe_wait\"}": "0.174751374",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"authority_store\"}": "20",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"authority_store\"}": "0.942176879",
+          "dwe_world_handoffs_total": "106",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "18",
+          "dwe_world_handoff_batched_entities_total": "106",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      },
+      "node-3": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.001\"}": "3",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.005\"}": "3",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.01\"}": "3",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.025\"}": "3",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.05\"}": "3",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.1\"}": "3",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.25\"}": "3",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.5\"}": "3",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"1\"}": "3",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"5\"}": "3",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"+Inf\"}": "3",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"tick\"}": "3",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"tick\"}": "6.26e-07",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.001\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.005\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.01\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.025\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.05\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.1\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.25\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.5\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"1\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"5\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"+Inf\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"command\"}": "0",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"command\"}": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "3",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.006992834",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "3",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "2.75e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "3",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "3",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "1.291e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "3",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "2.208e-06",
+          "dwe_world_work_marker_delta_total{outcome=\"attempt\"}": "2",
+          "dwe_world_work_marker_delta_total{outcome=\"proved\"}": "2",
+          "dwe_world_work_marker_delta_total{outcome=\"fallback\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"authority_store\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"authority_store\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "10",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "1.2025471650000001",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.001\"}": "1896",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.005\"}": "1896",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.01\"}": "1896",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.025\"}": "1898",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.05\"}": "1908",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.1\"}": "2001",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.25\"}": "2061",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"0.5\"}": "2061",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"1\"}": "2061",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"5\"}": "2061",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"tick\",le=\"+Inf\"}": "2061",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"tick\"}": "2061",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"tick\"}": "14.825084664",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.001\"}": "37",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.005\"}": "51",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.01\"}": "62",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.025\"}": "94",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.05\"}": "187",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.1\"}": "502",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.25\"}": "931",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"0.5\"}": "935",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"1\"}": "935",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"5\"}": "935",
+          "dwe_world_motion_lock_wait_seconds_bucket{path=\"command\",le=\"+Inf\"}": "935",
+          "dwe_world_motion_lock_wait_seconds_count{path=\"command\"}": "935",
+          "dwe_world_motion_lock_wait_seconds_sum{path=\"command\"}": "90.60432145",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2060",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "41.678881784",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2060",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "28.167053663",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "2060",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2060",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "0.001402149",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2060",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.042167531",
+          "dwe_world_work_marker_delta_total{outcome=\"attempt\"}": "2060",
+          "dwe_world_work_marker_delta_total{outcome=\"proved\"}": "2060",
+          "dwe_world_work_marker_delta_total{outcome=\"fallback\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_finalize\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"finalize_witness\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"stripe_wait\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\"authority_store\"}": "0",
+          "dwe_world_handoff_batch_prepare_duration_seconds_sum{part=\"authority_store\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      }
+    }
+  }
+}

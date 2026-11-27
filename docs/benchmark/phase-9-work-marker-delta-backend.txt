@@ -1,0 +1,62 @@
+=== RUN   TestNativeEtcdPrefixChangesAtOneRevision
+--- PASS: TestNativeEtcdPrefixChangesAtOneRevision (0.76s)
+=== RUN   TestMemoryPrefixChangesSameSnapshotAndOrder
+--- PASS: TestMemoryPrefixChangesSameSnapshotAndOrder (0.00s)
+=== RUN   TestEtcdPrefixChangesUsesInclusiveWireFilterWithoutPagination
+--- PASS: TestEtcdPrefixChangesUsesInclusiveWireFilterWithoutPagination (0.00s)
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/stale_snapshot
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/negative_count
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/count_below_rows
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/limit_exceeded
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/more_with_short_page
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/more_with_no_remaining_count
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/duplicate_keys
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/out_of_order
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/outside_prefix
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/old_boundary_row
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/future_row
+--- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/stale_snapshot (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/negative_count (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/count_below_rows (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/limit_exceeded (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/more_with_short_page (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/more_with_no_remaining_count (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/duplicate_keys (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/out_of_order (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/outside_prefix (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/old_boundary_row (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/future_row (0.00s)
+=== RUN   TestNativeEtcdPrefixChangesAtOneRevision
+--- PASS: TestNativeEtcdPrefixChangesAtOneRevision (0.39s)
+=== RUN   TestMemoryPrefixChangesSameSnapshotAndOrder
+--- PASS: TestMemoryPrefixChangesSameSnapshotAndOrder (0.00s)
+=== RUN   TestEtcdPrefixChangesUsesInclusiveWireFilterWithoutPagination
+--- PASS: TestEtcdPrefixChangesUsesInclusiveWireFilterWithoutPagination (0.00s)
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/stale_snapshot
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/negative_count
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/count_below_rows
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/limit_exceeded
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/more_with_short_page
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/more_with_no_remaining_count
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/duplicate_keys
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/out_of_order
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/outside_prefix
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/old_boundary_row
+=== RUN   TestEtcdPrefixChangesRejectsInconsistentProofs/future_row
+--- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/stale_snapshot (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/negative_count (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/count_below_rows (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/limit_exceeded (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/more_with_short_page (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/more_with_no_remaining_count (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/duplicate_keys (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/out_of_order (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/outside_prefix (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/old_boundary_row (0.00s)
+    --- PASS: TestEtcdPrefixChangesRejectsInconsistentProofs/future_row (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authoritykv	2.877s

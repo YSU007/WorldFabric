@@ -1,0 +1,116 @@
+=== RUN   TestWorkDeltaBootstrapsThenProvesStableMembership
+--- PASS: TestWorkDeltaBootstrapsThenProvesStableMembership (0.00s)
+=== RUN   TestWorkDeltaRefreshesColdStateAndWakesMotion
+--- PASS: TestWorkDeltaRefreshesColdStateAndWakesMotion (0.00s)
+=== RUN   TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership
+=== RUN   TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership/deletion
+=== RUN   TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership/equal-count_replacement
+--- PASS: TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership (0.00s)
+    --- PASS: TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership/deletion (0.00s)
+    --- PASS: TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership/equal-count_replacement (0.00s)
+=== RUN   TestWorkDeltaFallsBackForIncompleteAndKnownLimits
+=== RUN   TestWorkDeltaFallsBackForIncompleteAndKnownLimits/incomplete
+=== RUN   TestWorkDeltaFallsBackForIncompleteAndKnownLimits/read_limit
+=== RUN   TestWorkDeltaFallsBackForIncompleteAndKnownLimits/transaction_limit
+--- PASS: TestWorkDeltaFallsBackForIncompleteAndKnownLimits (0.00s)
+    --- PASS: TestWorkDeltaFallsBackForIncompleteAndKnownLimits/incomplete (0.00s)
+    --- PASS: TestWorkDeltaFallsBackForIncompleteAndKnownLimits/read_limit (0.00s)
+    --- PASS: TestWorkDeltaFallsBackForIncompleteAndKnownLimits/transaction_limit (0.00s)
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/unavailable
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/malformed_count
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/future_row
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/duplicate_row
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/wrong_prefix
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/wrong_marker_payload
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/full_fallback_before_observed_horizon
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/canceled_after_read
+--- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof (0.01s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/unavailable (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/malformed_count (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/future_row (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/duplicate_row (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/wrong_prefix (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/wrong_marker_payload (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/full_fallback_before_observed_horizon (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/canceled_after_read (0.00s)
+=== RUN   TestWorkDeltaDoesNotReuseAnotherOwnersProof
+--- PASS: TestWorkDeltaDoesNotReuseAnotherOwnersProof (0.00s)
+=== RUN   TestWorkDeltaBootstrapsThenProvesStableMembership
+--- PASS: TestWorkDeltaBootstrapsThenProvesStableMembership (0.00s)
+=== RUN   TestWorkDeltaRefreshesColdStateAndWakesMotion
+--- PASS: TestWorkDeltaRefreshesColdStateAndWakesMotion (0.00s)
+=== RUN   TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership
+=== RUN   TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership/deletion
+=== RUN   TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership/equal-count_replacement
+--- PASS: TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership (0.00s)
+    --- PASS: TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership/deletion (0.00s)
+    --- PASS: TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership/equal-count_replacement (0.00s)
+=== RUN   TestWorkDeltaFallsBackForIncompleteAndKnownLimits
+=== RUN   TestWorkDeltaFallsBackForIncompleteAndKnownLimits/incomplete
+=== RUN   TestWorkDeltaFallsBackForIncompleteAndKnownLimits/read_limit
+=== RUN   TestWorkDeltaFallsBackForIncompleteAndKnownLimits/transaction_limit
+--- PASS: TestWorkDeltaFallsBackForIncompleteAndKnownLimits (0.00s)
+    --- PASS: TestWorkDeltaFallsBackForIncompleteAndKnownLimits/incomplete (0.00s)
+    --- PASS: TestWorkDeltaFallsBackForIncompleteAndKnownLimits/read_limit (0.00s)
+    --- PASS: TestWorkDeltaFallsBackForIncompleteAndKnownLimits/transaction_limit (0.00s)
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/unavailable
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/malformed_count
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/future_row
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/duplicate_row
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/wrong_prefix
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/wrong_marker_payload
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/full_fallback_before_observed_horizon
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/canceled_after_read
+--- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/unavailable (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/malformed_count (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/future_row (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/duplicate_row (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/wrong_prefix (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/wrong_marker_payload (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/full_fallback_before_observed_horizon (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/canceled_after_read (0.00s)
+=== RUN   TestWorkDeltaDoesNotReuseAnotherOwnersProof
+--- PASS: TestWorkDeltaDoesNotReuseAnotherOwnersProof (0.00s)
+=== RUN   TestWorkDeltaBootstrapsThenProvesStableMembership
+--- PASS: TestWorkDeltaBootstrapsThenProvesStableMembership (0.00s)
+=== RUN   TestWorkDeltaRefreshesColdStateAndWakesMotion
+--- PASS: TestWorkDeltaRefreshesColdStateAndWakesMotion (0.00s)
+=== RUN   TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership
+=== RUN   TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership/deletion
+=== RUN   TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership/equal-count_replacement
+--- PASS: TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership (0.00s)
+    --- PASS: TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership/deletion (0.00s)
+    --- PASS: TestWorkDeltaRemovalAndEqualCountReplacementUseCurrentMembership/equal-count_replacement (0.00s)
+=== RUN   TestWorkDeltaFallsBackForIncompleteAndKnownLimits
+=== RUN   TestWorkDeltaFallsBackForIncompleteAndKnownLimits/incomplete
+=== RUN   TestWorkDeltaFallsBackForIncompleteAndKnownLimits/read_limit
+=== RUN   TestWorkDeltaFallsBackForIncompleteAndKnownLimits/transaction_limit
+--- PASS: TestWorkDeltaFallsBackForIncompleteAndKnownLimits (0.00s)
+    --- PASS: TestWorkDeltaFallsBackForIncompleteAndKnownLimits/incomplete (0.00s)
+    --- PASS: TestWorkDeltaFallsBackForIncompleteAndKnownLimits/read_limit (0.00s)
+    --- PASS: TestWorkDeltaFallsBackForIncompleteAndKnownLimits/transaction_limit (0.00s)
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/unavailable
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/malformed_count
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/future_row
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/duplicate_row
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/wrong_prefix
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/wrong_marker_payload
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/full_fallback_before_observed_horizon
+=== RUN   TestWorkDeltaFailureCannotAdvanceMembershipProof/canceled_after_read
+--- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/unavailable (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/malformed_count (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/future_row (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/duplicate_row (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/wrong_prefix (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/wrong_marker_payload (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/full_fallback_before_observed_horizon (0.00s)
+    --- PASS: TestWorkDeltaFailureCannotAdvanceMembershipProof/canceled_after_read (0.00s)
+=== RUN   TestWorkDeltaDoesNotReuseAnotherOwnersProof
+--- PASS: TestWorkDeltaDoesNotReuseAnotherOwnersProof (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.516s

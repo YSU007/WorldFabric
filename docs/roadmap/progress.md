@@ -690,3 +690,16 @@
 | Known Limitations | 所有运行共享主机，物理跨机和长期容量待验。 |
 | Risks | 三投票成员的热点工作路径仍受存储读与提交成本约束。 |
 | Next Phase | 生产发布取决于持续容量、物理故障域和恢复目标验收。 |
+
+## Phase 9 · 工作索引增量证明
+
+| 项目 | 工程结果 |
+|---|---|
+| Completed | 验证稳定成员和等量换键的读取语义，完成原生微基准及等量跨区对照。 |
+| Code Changes | 隔离分支 `research/work-marker-delta` 包含后端变化读取、工作索引证明、诊断计数、选项和回归。 |
+| Architecture Decisions | 用同一线性一致 Range 的未过滤 Count 证明缓存成员，不能证明时全量取样。发布配置保持 V2 全量读取。 |
+| Test Results | 原生 etcd 与内存的后端竞态测试各重复两次，索引证明竞态测试重复三次。 |
+| Benchmark Results | 稳定成员的采样响应正文减少。等量跨区样本的最慢 Worker 由 7.300 降至 7.166 Hz，输入无应用错误。已用两种方式验证。 [测量与复现命令](../benchmark/phase-9-work-marker-delta-results.md) |
+| Known Limitations | 原生服务端仍扫描前缀，成员删除可能增加一次查询。生产节拍及物理多机验收仍待完成。 |
+| Risks | 轮询峰值仍与同 Cell 运动提交竞争，稳定成员的微基准无法代表跨区持续负载。 |
+| Next Phase | 验证有界并行运动事务，保持写入屏障、每个实体的围栏和未知提交处理。 |

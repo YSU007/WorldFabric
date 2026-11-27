@@ -1,0 +1,27 @@
+source= 62bfde3f79868d3f374eb9931ff02bef0c0a1859
+endpoints= http://127.0.0.1:49830,http://127.0.0.1:49831,http://127.0.0.1:49832 fixed_client_endpoint= http://127.0.0.1:49830 command= go test -p 1 ./internal/authority -run ^$ -bench ^BenchmarkNativeWorkMarkerChanges$ -benchmem -benchtime=8x -count=3 -v
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeWorkMarkerChanges
+BenchmarkNativeWorkMarkerChanges/stable-membership
+BenchmarkNativeWorkMarkerChanges/stable-membership/full
+BenchmarkNativeWorkMarkerChanges/stable-membership/full-2    	       8	   5381307 ns/op	         1.000 exact_http/op	         1.000 range_http/op	      9611 request_B/op	    452176 response_B/op	 4988530 B/op	   12536 allocs/op
+BenchmarkNativeWorkMarkerChanges/stable-membership/full-2    	       8	   5548302 ns/op	         1.000 exact_http/op	         1.000 range_http/op	      9611 request_B/op	    452400 response_B/op	 5009297 B/op	   12544 allocs/op
+BenchmarkNativeWorkMarkerChanges/stable-membership/full-2    	       8	   5021109 ns/op	         1.000 exact_http/op	         1.000 range_http/op	      9611 request_B/op	    452400 response_B/op	 4993013 B/op	   12539 allocs/op
+BenchmarkNativeWorkMarkerChanges/stable-membership/incremental
+BenchmarkNativeWorkMarkerChanges/stable-membership/incremental-2         	       8	   3298708 ns/op	         1.000 exact_http/op	         1.000 range_http/op	      9613 request_B/op	    181142 response_B/op	 3581682 B/op	    8732 allocs/op
+BenchmarkNativeWorkMarkerChanges/stable-membership/incremental-2         	       8	   4133354 ns/op	         1.000 exact_http/op	         1.000 range_http/op	      9613 request_B/op	    181142 response_B/op	 3572495 B/op	    8724 allocs/op
+BenchmarkNativeWorkMarkerChanges/stable-membership/incremental-2         	       8	   3132010 ns/op	         1.000 exact_http/op	         1.000 range_http/op	      9613 request_B/op	    181142 response_B/op	 3568821 B/op	    8727 allocs/op
+BenchmarkNativeWorkMarkerChanges/replace-one
+BenchmarkNativeWorkMarkerChanges/replace-one/full
+BenchmarkNativeWorkMarkerChanges/replace-one/full-2                      	       8	   8295266 ns/op	         1.000 exact_http/op	         1.000 range_http/op	      9760 request_B/op	    457759 response_B/op	 4962819 B/op	   12534 allocs/op
+BenchmarkNativeWorkMarkerChanges/replace-one/full-2                      	       8	   5662354 ns/op	         1.000 exact_http/op	         1.000 range_http/op	      9760 request_B/op	    457935 response_B/op	 4964566 B/op	   12534 allocs/op
+BenchmarkNativeWorkMarkerChanges/replace-one/full-2                      	       8	   6007771 ns/op	         1.000 exact_http/op	         1.000 range_http/op	      9760 request_B/op	    457935 response_B/op	 4986442 B/op	   12546 allocs/op
+BenchmarkNativeWorkMarkerChanges/replace-one/incremental
+BenchmarkNativeWorkMarkerChanges/replace-one/incremental-2               	       8	   6268042 ns/op	         1.000 exact_http/op	         2.000 range_http/op	     10081 request_B/op	    458294 response_B/op	 5139894 B/op	   12643 allocs/op
+BenchmarkNativeWorkMarkerChanges/replace-one/incremental-2               	       8	   6623052 ns/op	         1.000 exact_http/op	         2.000 range_http/op	     10081 request_B/op	    458294 response_B/op	 5156874 B/op	   12645 allocs/op
+BenchmarkNativeWorkMarkerChanges/replace-one/incremental-2               	       8	   9138016 ns/op	         1.000 exact_http/op	         2.000 range_http/op	     10081 request_B/op	    458294 response_B/op	 5157154 B/op	   12651 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	25.424s

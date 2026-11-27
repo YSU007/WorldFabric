@@ -63,4 +63,6 @@
 
 - 等量发压下，最新发布路径完成 3,072 次输入且未出现应用错误，本机最慢 Worker 为 7.561 Hz。18 Hz 目标和独立物理故障域仍待验收。 [完整发压和修复记录](../benchmark/phase-9-guarded-cohort-paced-results.md)
 
+- 工作索引增量读取能减少稳定成员样本的响应量。三投票成员、相同发压量的跨区样本中，最慢 Worker 从 7.300 降至 7.166 Hz。两组应用错误为零，已用两种方式验证。运行时继续使用 V2 全量范围读取，候选保留为隔离研究。 [索引协议和正式窗口](../benchmark/phase-9-work-marker-delta-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

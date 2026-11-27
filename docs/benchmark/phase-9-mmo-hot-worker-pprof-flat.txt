@@ -1,0 +1,252 @@
+File: worldd
+Type: cpu
+Time: 2026-11-27 18:53:45 CST
+Duration: 15.15s, Total samples = 3.01s (19.87%)
+Showing nodes accounting for 2.67s, 88.70% of 3.01s total
+Dropped 158 nodes (cum <= 0.02s)
+      flat  flat%   sum%        cum   cum%
+     0.62s 20.60% 20.60%      0.62s 20.60%  syscall.rawsyscalln
+     0.51s 16.94% 37.54%      0.51s 16.94%  runtime.pthread_cond_signal
+     0.18s  5.98% 43.52%      0.18s  5.98%  runtime.kevent
+     0.17s  5.65% 49.17%      0.17s  5.65%  runtime.madvise
+     0.12s  3.99% 53.16%      0.12s  3.99%  runtime.pthread_cond_wait
+     0.12s  3.99% 57.14%      0.12s  3.99%  runtime.usleep
+     0.10s  3.32% 60.47%      0.19s  6.31%  runtime.scanObjectsSmall
+     0.10s  3.32% 63.79%      0.12s  3.99%  runtime.tryDeferToSpanScan
+     0.08s  2.66% 66.45%      0.08s  2.66%  internal/runtime/maps.(*Iter).Next
+     0.06s  1.99% 68.44%      0.06s  1.99%  runtime.pthread_kill
+     0.05s  1.66% 70.10%      0.05s  1.66%  cmp.Compare[go.shape.uint64] (inline)
+     0.05s  1.66% 71.76%      0.06s  1.99%  internal/runtime/maps.(*Map).getWithoutKeySmallFastStr
+     0.04s  1.33% 73.09%      0.11s  3.65%  slices.partitionCmpFunc[go.shape.struct { Owner distributed_world_engine/engine/foundation.CellID; Epoch distributed_world_engine/engine/foundation.Epoch; View distributed_world_engine/engine/entity.View }]
+     0.03s     1% 74.09%      0.03s     1%  runtime.extractHeapBitsSmall
+     0.03s     1% 75.08%      0.04s  1.33%  runtime.mapaccess2_fast64
+     0.03s     1% 76.08%      0.03s     1%  runtime.memclrNoHeapPointers
+     0.03s     1% 77.08%      0.10s  3.32%  runtime.scanObject
+     0.03s     1% 78.07%      0.03s     1%  runtime.typePointers.next
+     0.02s  0.66% 78.74%      0.02s  0.66%  encoding/json/jsontext.(*decoderState).ReadToken
+     0.02s  0.66% 79.40%      0.05s  1.66%  encoding/json/jsontext.(*decoderState).consumeValue
+     0.02s  0.66% 80.07%      0.02s  0.66%  runtime.mallocgcSmallScanNoHeaderSC3
+     0.02s  0.66% 80.73%      0.02s  0.66%  runtime.memmove
+     0.02s  0.66% 81.40%      0.02s  0.66%  runtime.scanblock
+     0.02s  0.66% 82.06%      0.02s  0.66%  slices.insertionSortCmpFunc[go.shape.struct { Owner distributed_world_engine/engine/foundation.CellID; Epoch distributed_world_engine/engine/foundation.Epoch; View distributed_world_engine/engine/entity.View }] (inline)
+     0.01s  0.33% 82.39%      0.06s  1.99%  distributed_world_engine/internal/authority.(*Store).persistRecord
+     0.01s  0.33% 82.72%      0.06s  1.99%  distributed_world_engine/internal/meshnode.(*Node).installAt.func1
+     0.01s  0.33% 83.06%      0.02s  0.66%  encoding/json/jsontext.(*decoderState).ReadValue
+     0.01s  0.33% 83.39%      0.04s  1.33%  encoding/json/jsontext.(*decoderState).consumeObject
+     0.01s  0.33% 83.72%      0.03s     1%  encoding/json/v2.makeBytesArshaler.func2
+     0.01s  0.33% 84.05%      0.05s  1.66%  encoding/json/v2.makeStructArshaler.func2
+     0.01s  0.33% 84.39%      0.02s  0.66%  net/http.(*Transport).roundTrip
+     0.01s  0.33% 84.72%      0.02s  0.66%  runtime.(*unwinder).resolveInternal
+     0.01s  0.33% 85.05%      0.48s 15.95%  runtime.gcDrain
+     0.01s  0.33% 85.38%      0.02s  0.66%  runtime.mallocgcSmallScanHeader
+     0.01s  0.33% 85.71%      0.02s  0.66%  runtime.mallocgcSmallScanNoHeader
+     0.01s  0.33% 86.05%      0.09s  2.99%  runtime.mapIterStart
+     0.01s  0.33% 86.38%      0.02s  0.66%  runtime.mapassign
+     0.01s  0.33% 86.71%      0.02s  0.66%  runtime.pcvalue
+     0.01s  0.33% 87.04%      0.02s  0.66%  runtime.rand
+     0.01s  0.33% 87.38%      0.02s  0.66%  runtime.scanObjectSmall
+     0.01s  0.33% 87.71%      0.02s  0.66%  runtime.scanframeworker
+     0.01s  0.33% 88.04%      1.33s 44.19%  runtime.systemstack
+     0.01s  0.33% 88.37%      0.03s     1%  runtime.wbBufFlush1
+     0.01s  0.33% 88.70%      0.14s  4.65%  slices.pdqsortCmpFunc[go.shape.struct { Owner distributed_world_engine/engine/foundation.CellID; Epoch distributed_world_engine/engine/foundation.Epoch; View distributed_world_engine/engine/entity.View }]
+         0     0% 88.70%      0.43s 14.29%  _.goready.func1
+         0     0% 88.70%      0.10s  3.32%  bufio.(*Reader).Peek
+         0     0% 88.70%      0.03s     1%  bufio.(*Reader).Read
+         0     0% 88.70%      0.11s  3.65%  bufio.(*Reader).fill
+         0     0% 88.70%      0.43s 14.29%  bufio.(*Writer).Flush
+         0     0% 88.70%      0.05s  1.66%  bufio.(*Writer).ReadFrom
+         0     0% 88.70%      0.05s  1.66%  distributed_world_engine/engine/ghost.Replica.Valid
+         0     0% 88.70%      0.05s  1.66%  distributed_world_engine/internal/authority.(*MotionWriter).CommitWithReadback
+         0     0% 88.70%      0.04s  1.33%  distributed_world_engine/internal/authority.(*Store).AdvanceBatch
+         0     0% 88.70%      0.04s  1.33%  distributed_world_engine/internal/authority.(*Store).BeginTickHandoffBatch
+         0     0% 88.70%      0.10s  3.32%  distributed_world_engine/internal/authority.(*Store).CommitLocalVelocity (inline)
+         0     0% 88.70%      0.07s  2.33%  distributed_world_engine/internal/authority.(*Store).commitResolved
+         0     0% 88.70%      0.10s  3.32%  distributed_world_engine/internal/authority.(*Store).commitVelocity
+         0     0% 88.70%      0.02s  0.66%  distributed_world_engine/internal/authority.(*Store).observeHandoffBatch
+         0     0% 88.70%      0.03s     1%  distributed_world_engine/internal/authority.(*Store).readHandoffBatch
+         0     0% 88.70%      0.03s     1%  distributed_world_engine/internal/authority.(*Store).recordAt
+         0     0% 88.70%      0.03s     1%  distributed_world_engine/internal/authority.(*Store).writeHandoffBatch
+         0     0% 88.70%      0.06s  1.99%  distributed_world_engine/internal/authority.(*Store).writeRecordAtRevision (inline)
+         0     0% 88.70%      0.12s  3.99%  distributed_world_engine/internal/authority.(*WorkIndex).ListForTick
+         0     0% 88.70%      0.12s  3.99%  distributed_world_engine/internal/authority.(*WorkIndex).list
+         0     0% 88.70%      0.07s  2.33%  distributed_world_engine/internal/authority.(*WorkIndex).list.func1
+         0     0% 88.70%      0.06s  1.99%  distributed_world_engine/internal/authority.(*exactRead).load
+         0     0% 88.70%      0.02s  0.66%  distributed_world_engine/internal/authority.(*workCache).remember (inline)
+         0     0% 88.70%      0.02s  0.66%  distributed_world_engine/internal/authority.cachedWorkRow.clone (inline)
+         0     0% 88.70%      0.02s  0.66%  distributed_world_engine/internal/authority.copySnapshot
+         0     0% 88.70%      0.04s  1.33%  distributed_world_engine/internal/authority.decodeRecord
+         0     0% 88.70%      0.07s  2.33%  distributed_world_engine/internal/authoritykv.(*Etcd).GetMany
+         0     0% 88.70%      0.07s  2.33%  distributed_world_engine/internal/authoritykv.(*Etcd).ListRevisionWithPageSize
+         0     0% 88.70%      0.09s  2.99%  distributed_world_engine/internal/authoritykv.(*Etcd).TransactRevision
+         0     0% 88.70%      0.07s  2.33%  distributed_world_engine/internal/authoritykv.(*Etcd).getMany
+         0     0% 88.70%      0.09s  2.99%  distributed_world_engine/internal/authoritykv.(*Etcd).post (inline)
+         0     0% 88.70%      0.09s  2.99%  distributed_world_engine/internal/authoritykv.(*Etcd).postReading
+         0     0% 88.70%      0.07s  2.33%  distributed_world_engine/internal/authoritykv.(*Etcd).readRange
+         0     0% 88.70%      0.03s     1%  distributed_world_engine/internal/authoritykv.decodeExactRead
+         0     0% 88.70%      0.04s  1.33%  distributed_world_engine/internal/authoritykv.readFullResponse
+         0     0% 88.70%      0.35s 11.63%  distributed_world_engine/internal/meshnode.(*Node).Command
+         0     0% 88.70%      0.32s 10.63%  distributed_world_engine/internal/meshnode.(*Node).Run
+         0     0% 88.70%      0.06s  1.99%  distributed_world_engine/internal/meshnode.(*Node).acceptHandoffBatch
+         0     0% 88.70%      0.36s 11.96%  distributed_world_engine/internal/meshnode.(*Node).authorityHandlers.func1
+         0     0% 88.70%      0.04s  1.33%  distributed_world_engine/internal/meshnode.(*Node).authorityHandlers.func7
+         0     0% 88.70%      0.02s  0.66%  distributed_world_engine/internal/meshnode.(*Node).authorityHandlers.func8
+         0     0% 88.70%      0.04s  1.33%  distributed_world_engine/internal/meshnode.(*Node).beginTickHandoffBatch
+         0     0% 88.70%      0.35s 11.63%  distributed_world_engine/internal/meshnode.(*Node).commandVelocityLocal
+         0     0% 88.70%      0.32s 10.63%  distributed_world_engine/internal/meshnode.(*Node).durableTick
+         0     0% 88.70%      0.05s  1.66%  distributed_world_engine/internal/meshnode.(*Node).flushMotion
+         0     0% 88.70%      0.27s  8.97%  distributed_world_engine/internal/meshnode.(*Node).install (inline)
+         0     0% 88.70%      0.37s 12.29%  distributed_world_engine/internal/meshnode.(*Node).installAt
+         0     0% 88.70%      0.10s  3.32%  distributed_world_engine/internal/meshnode.(*Node).installWork (inline)
+         0     0% 88.70%      0.05s  1.66%  distributed_world_engine/internal/meshnode.(*Node).runTickHandoffBatch
+         0     0% 88.70%      0.04s  1.33%  distributed_world_engine/internal/meshnode.(*Node).runTickJobs
+         0     0% 88.70%      0.05s  1.66%  distributed_world_engine/internal/meshnode.(*Node).runTickJobs.func3
+         0     0% 88.70%      0.17s  5.65%  distributed_world_engine/internal/meshnode.(*Node).sampleAndMove
+         0     0% 88.70%      0.05s  1.66%  distributed_world_engine/internal/meshnode.(*Node).sampleAndMove.func1 (inline)
+         0     0% 88.70%      0.32s 10.63%  distributed_world_engine/internal/meshnode.(*Node).tick
+         0     0% 88.70%      0.23s  7.64%  distributed_world_engine/internal/meshreplica.(*Feed).Publish
+         0     0% 88.70%      0.10s  3.32%  distributed_world_engine/internal/meshreplica.advances
+         0     0% 88.70%      0.42s 13.95%  distributed_world_engine/internal/telemetry.(*Telemetry).WrapTrusted.func1
+         0     0% 88.70%      0.06s  1.99%  encoding/json.Marshal (inline)
+         0     0% 88.70%      0.13s  4.32%  encoding/json.Unmarshal (inline)
+         0     0% 88.70%      0.02s  0.66%  encoding/json/jsontext.(*Decoder).ReadToken
+         0     0% 88.70%      0.04s  1.33%  encoding/json/jsontext.(*decoderState).CheckNextValue
+         0     0% 88.70%      0.06s  1.99%  encoding/json/v2.Marshal
+         0     0% 88.70%      0.14s  4.65%  encoding/json/v2.Unmarshal
+         0     0% 88.70%      0.02s  0.66%  encoding/json/v2.makeMapArshaler.func2
+         0     0% 88.70%      0.03s     1%  encoding/json/v2.makePointerArshaler.func3
+         0     0% 88.70%      0.02s  0.66%  encoding/json/v2.makeSliceArshaler.func2
+         0     0% 88.70%      0.07s  2.33%  encoding/json/v2.makeSliceArshaler.func3
+         0     0% 88.70%      0.02s  0.66%  encoding/json/v2.makeStringArshaler.func1
+         0     0% 88.70%      0.09s  2.99%  encoding/json/v2.makeStructArshaler.func3
+         0     0% 88.70%      0.05s  1.66%  encoding/json/v2.marshalEncode
+         0     0% 88.70%      0.13s  4.32%  encoding/json/v2.unmarshalDecode
+         0     0% 88.70%      0.16s  5.32%  internal/poll.(*FD).Read
+         0     0% 88.70%      0.45s 14.95%  internal/poll.(*FD).Write
+         0     0% 88.70%      0.61s 20.27%  internal/poll.ignoringEINTRIO (inline)
+         0     0% 88.70%      0.02s  0.66%  internal/runtime/maps.(*Iter).Init
+         0     0% 88.70%      0.03s     1%  internal/runtime/maps.(*table).reset
+         0     0% 88.70%      0.03s     1%  internal/runtime/maps.NewMap
+         0     0% 88.70%      0.04s  1.33%  internal/runtime/maps.newGroups (inline)
+         0     0% 88.70%      0.03s     1%  internal/runtime/maps.newTable
+         0     0% 88.70%      0.04s  1.33%  internal/runtime/maps.newarray
+         0     0% 88.70%      0.02s  0.66%  internal/runtime/maps.rand
+         0     0% 88.70%      0.03s     1%  io.(*LimitedReader).Read
+         0     0% 88.70%      0.02s  0.66%  io.Copy (inline)
+         0     0% 88.70%      0.05s  1.66%  io.CopyBuffer
+         0     0% 88.70%      0.04s  1.33%  io.ReadAll
+         0     0% 88.70%      0.05s  1.66%  io.copyBuffer
+         0     0% 88.70%      0.32s 10.63%  main.run.func2
+         0     0% 88.70%      0.10s  3.32%  maps.EqualFunc[go.shape.map[string][]uint8,go.shape.map[string][]uint8,go.shape.string,go.shape.[]uint8,go.shape.[]uint8] (inline)
+         0     0% 88.70%      0.02s  0.66%  net.(*TCPConn).ReadFrom
+         0     0% 88.70%      0.02s  0.66%  net.(*TCPConn).readFrom
+         0     0% 88.70%      0.16s  5.32%  net.(*conn).Read
+         0     0% 88.70%      0.45s 14.95%  net.(*conn).Write
+         0     0% 88.70%      0.16s  5.32%  net.(*netFD).Read
+         0     0% 88.70%      0.45s 14.95%  net.(*netFD).Write
+         0     0% 88.70%      0.02s  0.66%  net.genericReadFrom
+         0     0% 88.70%      0.04s  1.33%  net/http.(*Client).Do (inline)
+         0     0% 88.70%      0.04s  1.33%  net/http.(*Client).do
+         0     0% 88.70%      0.03s     1%  net/http.(*Client).send
+         0     0% 88.70%      0.06s  1.99%  net/http.(*Request).write
+         0     0% 88.70%      0.43s 14.29%  net/http.(*ServeMux).ServeHTTP
+         0     0% 88.70%      0.02s  0.66%  net/http.(*Transport).RoundTrip
+         0     0% 88.70%      0.03s     1%  net/http.(*body).Read
+         0     0% 88.70%      0.03s     1%  net/http.(*body).readLocked
+         0     0% 88.70%      0.03s     1%  net/http.(*bodyEOFSignal).Read
+         0     0% 88.70%      0.03s     1%  net/http.(*cancelTimerBody).Read
+         0     0% 88.70%      0.66s 21.93%  net/http.(*conn).serve
+         0     0% 88.70%      0.02s  0.66%  net/http.(*connReader).Read
+         0     0% 88.70%      0.02s  0.66%  net/http.(*connReader).backgroundRead
+         0     0% 88.70%      0.12s  3.99%  net/http.(*persistConn).Read
+         0     0% 88.70%      0.11s  3.65%  net/http.(*persistConn).readLoop
+         0     0% 88.70%      0.24s  7.97%  net/http.(*persistConn).writeLoop
+         0     0% 88.70%      0.21s  6.98%  net/http.(*response).finishRequest
+         0     0% 88.70%      0.05s  1.66%  net/http.(*transferWriter).doBodyCopy
+         0     0% 88.70%      0.05s  1.66%  net/http.(*transferWriter).writeBody
+         0     0% 88.70%      0.43s 14.29%  net/http.HandlerFunc.ServeHTTP
+         0     0% 88.70%      0.22s  7.31%  net/http.checkConnErrorWriter.Write
+         0     0% 88.70%      0.02s  0.66%  net/http.persistConnWriter.ReadFrom
+         0     0% 88.70%      0.21s  6.98%  net/http.persistConnWriter.Write
+         0     0% 88.70%      0.03s     1%  net/http.send
+         0     0% 88.70%      0.43s 14.29%  net/http.serverHandler.ServeHTTP
+         0     0% 88.70%      0.03s     1%  net/http/internal.(*chunkedReader).Read
+         0     0% 88.70%      0.02s  0.66%  reflect.Value.Grow
+         0     0% 88.70%      0.02s  0.66%  reflect.Value.grow
+         0     0% 88.70%      0.02s  0.66%  reflect.growslice
+         0     0% 88.70%      0.03s     1%  runtime.(*gcControllerState).enlistWorker
+         0     0% 88.70%      0.02s  0.66%  runtime.(*mcache).nextFree
+         0     0% 88.70%      0.02s  0.66%  runtime.(*mcache).refill
+         0     0% 88.70%      0.02s  0.66%  runtime.(*mcentral).cacheSpan
+         0     0% 88.70%      0.17s  5.65%  runtime.(*mheap).alloc.func1
+         0     0% 88.70%      0.17s  5.65%  runtime.(*mheap).allocSpan
+         0     0% 88.70%      0.02s  0.66%  runtime.(*unwinder).init (inline)
+         0     0% 88.70%      0.02s  0.66%  runtime.(*unwinder).initAt
+         0     0% 88.70%      0.02s  0.66%  runtime.entersyscallWakeSysmon
+         0     0% 88.70%      0.26s  8.64%  runtime.findRunnable
+         0     0% 88.70%      0.06s  1.99%  runtime.forEachP.func1
+         0     0% 88.70%      0.06s  1.99%  runtime.forEachPInternal
+         0     0% 88.70%      0.43s 14.29%  runtime.gcBgMarkWorker
+         0     0% 88.70%      0.48s 15.95%  runtime.gcBgMarkWorker.func2
+         0     0% 88.70%      0.20s  6.64%  runtime.gcDrainMarkWorkerDedicated (inline)
+         0     0% 88.70%      0.28s  9.30%  runtime.gcDrainMarkWorkerIdle (inline)
+         0     0% 88.70%      0.02s  0.66%  runtime.gcMarkTermination.func3
+         0     0% 88.70%      0.07s  2.33%  runtime.gcStart.func4
+         0     0% 88.70%      0.05s  1.66%  runtime.gopreempt_m (inline)
+         0     0% 88.70%      0.05s  1.66%  runtime.goschedImpl
+         0     0% 88.70%      0.03s     1%  runtime.growslice
+         0     0% 88.70%      0.08s  2.66%  runtime.lock (inline)
+         0     0% 88.70%      0.08s  2.66%  runtime.lock2
+         0     0% 88.70%      0.08s  2.66%  runtime.lockWithRank (inline)
+         0     0% 88.70%      0.12s  3.99%  runtime.mPark (inline)
+         0     0% 88.70%      0.03s     1%  runtime.makemap
+         0     0% 88.70%      0.09s  2.99%  runtime.mallocgc
+         0     0% 88.70%      0.03s     1%  runtime.mallocgcLarge
+         0     0% 88.70%      0.02s  0.66%  runtime.mapIterNext
+         0     0% 88.70%      0.06s  1.99%  runtime.mapaccess2_faststr
+         0     0% 88.70%      0.09s  2.99%  runtime.markroot
+         0     0% 88.70%      0.07s  2.33%  runtime.markroot.func1
+         0     0% 88.70%      0.02s  0.66%  runtime.markrootBlock
+         0     0% 88.70%      0.27s  8.97%  runtime.mcall
+         0     0% 88.70%      0.03s     1%  runtime.memclrNoHeapPointersChunked
+         0     0% 88.70%      0.05s  1.66%  runtime.morestack
+         0     0% 88.70%      0.18s  5.98%  runtime.netpoll
+         0     0% 88.70%      0.04s  1.33%  runtime.newarray
+         0     0% 88.70%      0.03s     1%  runtime.newproc.func1
+         0     0% 88.70%      0.05s  1.66%  runtime.newstack
+         0     0% 88.70%      0.12s  3.99%  runtime.notesleep
+         0     0% 88.70%      0.49s 16.28%  runtime.notewakeup
+         0     0% 88.70%      0.08s  2.66%  runtime.osyield (inline)
+         0     0% 88.70%      0.27s  8.97%  runtime.park_m
+         0     0% 88.70%      0.03s     1%  runtime.pollWork
+         0     0% 88.70%      0.06s  1.99%  runtime.preemptM
+         0     0% 88.70%      0.04s  1.33%  runtime.preemptall
+         0     0% 88.70%      0.05s  1.66%  runtime.preemptone
+         0     0% 88.70%      0.43s 14.29%  runtime.ready
+         0     0% 88.70%      0.04s  1.33%  runtime.runqgrab
+         0     0% 88.70%      0.04s  1.33%  runtime.runqsteal
+         0     0% 88.70%      0.22s  7.31%  runtime.scanSpan
+         0     0% 88.70%      0.06s  1.99%  runtime.scanstack
+         0     0% 88.70%      0.27s  8.97%  runtime.schedule
+         0     0% 88.70%      0.13s  4.32%  runtime.semasleep
+         0     0% 88.70%      0.51s 16.94%  runtime.semawakeup
+         0     0% 88.70%      0.06s  1.99%  runtime.signalM (inline)
+         0     0% 88.70%      0.09s  2.99%  runtime.startTheWorldWithSema
+         0     0% 88.70%      0.47s 15.61%  runtime.startm
+         0     0% 88.70%      0.04s  1.33%  runtime.stealWork
+         0     0% 88.70%      0.12s  3.99%  runtime.stopm
+         0     0% 88.70%      0.16s  5.32%  runtime.sysUsed (inline)
+         0     0% 88.70%      0.16s  5.32%  runtime.sysUsedOS (inline)
+         0     0% 88.70%      0.02s  0.66%  runtime.unlock (inline)
+         0     0% 88.70%      0.02s  0.66%  runtime.unlock2
+         0     0% 88.70%      0.02s  0.66%  runtime.unlock2Wake
+         0     0% 88.70%      0.02s  0.66%  runtime.unlockWithRank (inline)
+         0     0% 88.70%      0.50s 16.61%  runtime.wakep
+         0     0% 88.70%      0.03s     1%  runtime.wbBufFlush
+         0     0% 88.70%      0.03s     1%  runtime.wbBufFlush.func1
+         0     0% 88.70%      0.14s  4.65%  slices.SortFunc[go.shape.[]distributed_world_engine/engine/ghost.Replica,go.shape.struct { Owner distributed_world_engine/engine/foundation.CellID; Epoch distributed_world_engine/engine/foundation.Epoch; View distributed_world_engine/engine/entity.View }] (inline)
+         0     0% 88.70%      0.16s  5.32%  syscall.Read (inline)
+         0     0% 88.70%      0.45s 14.95%  syscall.Write (inline)
+         0     0% 88.70%      0.16s  5.32%  syscall.read
+         0     0% 88.70%      0.62s 20.60%  syscall.syscall
+         0     0% 88.70%      0.62s 20.60%  syscall.syscalln
+         0     0% 88.70%      0.45s 14.95%  syscall.write

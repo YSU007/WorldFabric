@@ -17,3 +17,5 @@ GOMAXPROCS=4 python3 tools/capacity.py --output /tmp/dwe-worker-cpu \
   --profile-worker 0 --duration 12s
 go tool pprof -top /tmp/dwe-worker-cpu/mmo-1/worker-0-cpu.pprof
 ```
+
+四 Worker MMO 活跃节点的 CPU 样本与移交计量见[热点剖析](phase-9-mmo-hot-worker-profile.md)。

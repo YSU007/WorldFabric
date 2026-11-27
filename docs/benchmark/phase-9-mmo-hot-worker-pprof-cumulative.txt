@@ -1,0 +1,58 @@
+File: worldd
+Type: cpu
+Time: 2026-11-27 18:53:45 CST
+Duration: 15.15s, Total samples = 3.01s (19.87%)
+Showing nodes accounting for 1.43s, 47.51% of 3.01s total
+Dropped 158 nodes (cum <= 0.02s)
+Showing top 50 nodes out of 245
+      flat  flat%   sum%        cum   cum%
+     0.01s  0.33%  0.33%      1.33s 44.19%  runtime.systemstack
+         0     0%  0.33%      0.66s 21.93%  net/http.(*conn).serve
+     0.62s 20.60% 20.93%      0.62s 20.60%  syscall.rawsyscalln
+         0     0% 20.93%      0.62s 20.60%  syscall.syscall
+         0     0% 20.93%      0.62s 20.60%  syscall.syscalln
+         0     0% 20.93%      0.61s 20.27%  internal/poll.ignoringEINTRIO (inline)
+     0.51s 16.94% 37.87%      0.51s 16.94%  runtime.pthread_cond_signal
+         0     0% 37.87%      0.51s 16.94%  runtime.semawakeup
+         0     0% 37.87%      0.50s 16.61%  runtime.wakep
+         0     0% 37.87%      0.49s 16.28%  runtime.notewakeup
+         0     0% 37.87%      0.48s 15.95%  runtime.gcBgMarkWorker.func2
+     0.01s  0.33% 38.21%      0.48s 15.95%  runtime.gcDrain
+         0     0% 38.21%      0.47s 15.61%  runtime.startm
+         0     0% 38.21%      0.45s 14.95%  internal/poll.(*FD).Write
+         0     0% 38.21%      0.45s 14.95%  net.(*conn).Write
+         0     0% 38.21%      0.45s 14.95%  net.(*netFD).Write
+         0     0% 38.21%      0.45s 14.95%  syscall.Write (inline)
+         0     0% 38.21%      0.45s 14.95%  syscall.write
+         0     0% 38.21%      0.43s 14.29%  _.goready.func1
+         0     0% 38.21%      0.43s 14.29%  bufio.(*Writer).Flush
+         0     0% 38.21%      0.43s 14.29%  net/http.(*ServeMux).ServeHTTP
+         0     0% 38.21%      0.43s 14.29%  net/http.HandlerFunc.ServeHTTP
+         0     0% 38.21%      0.43s 14.29%  net/http.serverHandler.ServeHTTP
+         0     0% 38.21%      0.43s 14.29%  runtime.gcBgMarkWorker
+         0     0% 38.21%      0.43s 14.29%  runtime.ready
+         0     0% 38.21%      0.42s 13.95%  distributed_world_engine/internal/telemetry.(*Telemetry).WrapTrusted.func1
+         0     0% 38.21%      0.37s 12.29%  distributed_world_engine/internal/meshnode.(*Node).installAt
+         0     0% 38.21%      0.36s 11.96%  distributed_world_engine/internal/meshnode.(*Node).authorityHandlers.func1
+         0     0% 38.21%      0.35s 11.63%  distributed_world_engine/internal/meshnode.(*Node).Command
+         0     0% 38.21%      0.35s 11.63%  distributed_world_engine/internal/meshnode.(*Node).commandVelocityLocal
+         0     0% 38.21%      0.32s 10.63%  distributed_world_engine/internal/meshnode.(*Node).Run
+         0     0% 38.21%      0.32s 10.63%  distributed_world_engine/internal/meshnode.(*Node).durableTick
+         0     0% 38.21%      0.32s 10.63%  distributed_world_engine/internal/meshnode.(*Node).tick
+         0     0% 38.21%      0.32s 10.63%  main.run.func2
+         0     0% 38.21%      0.28s  9.30%  runtime.gcDrainMarkWorkerIdle (inline)
+         0     0% 38.21%      0.27s  8.97%  distributed_world_engine/internal/meshnode.(*Node).install (inline)
+         0     0% 38.21%      0.27s  8.97%  runtime.mcall
+         0     0% 38.21%      0.27s  8.97%  runtime.park_m
+         0     0% 38.21%      0.27s  8.97%  runtime.schedule
+         0     0% 38.21%      0.26s  8.64%  runtime.findRunnable
+         0     0% 38.21%      0.24s  7.97%  net/http.(*persistConn).writeLoop
+         0     0% 38.21%      0.23s  7.64%  distributed_world_engine/internal/meshreplica.(*Feed).Publish
+         0     0% 38.21%      0.22s  7.31%  net/http.checkConnErrorWriter.Write
+         0     0% 38.21%      0.22s  7.31%  runtime.scanSpan
+         0     0% 38.21%      0.21s  6.98%  net/http.(*response).finishRequest
+         0     0% 38.21%      0.21s  6.98%  net/http.persistConnWriter.Write
+         0     0% 38.21%      0.20s  6.64%  runtime.gcDrainMarkWorkerDedicated (inline)
+     0.10s  3.32% 41.53%      0.19s  6.31%  runtime.scanObjectsSmall
+     0.18s  5.98% 47.51%      0.18s  5.98%  runtime.kevent
+         0     0% 47.51%      0.18s  5.98%  runtime.netpoll

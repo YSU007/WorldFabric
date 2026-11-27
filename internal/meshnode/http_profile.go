@@ -115,8 +115,8 @@ func (n *Node) applySystemLocal(ctx context.Context, request mesh.RoutedSystemCo
 	if !n.routedAuthority(request.Authority, request.Fencing) {
 		return ErrStaleAuthority
 	}
-	n.writes.Lock()
-	defer n.writes.Unlock()
+	unlock := n.lockAuthorityWrite(command.Target, true)
+	defer unlock()
 	current, err := n.store.Get(ctx, command.Target)
 	if err != nil {
 		return err

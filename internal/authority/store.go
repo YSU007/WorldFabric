@@ -82,10 +82,14 @@ func New(kv authoritykv.Store, namespace string) (*Store, error) {
 
 // Get includes deleted records so callers can resolve ambiguous prior commits.
 func (s *Store) Get(ctx context.Context, id foundation.EntityID) (Record, error) {
+	return s.recordAt(ctx, s.kv.Get, id)
+}
+
+func (s *Store) recordAt(ctx context.Context, get readKey, id foundation.EntityID) (Record, error) {
 	if id == 0 {
 		return Record{}, ErrNotFound
 	}
-	value, found, err := s.kv.Get(ctx, s.recordKey(id))
+	value, found, err := get(ctx, s.recordKey(id))
 	if err != nil {
 		return Record{}, err
 	}
@@ -150,19 +154,39 @@ func decodeRecord(value authoritykv.Value) (Record, error) {
 }
 
 func (s *Store) writeRecord(ctx context.Context, r Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write) (Record, bool, error) {
+	return s.persistRecord(ctx, r, before, checks, writes, false)
+}
+
+func (s *Store) writeHandoffRecord(ctx context.Context, r Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write) (Record, bool, error) {
+	return s.persistRecord(ctx, r, before, checks, writes, true)
+}
+
+func (s *Store) persistRecord(ctx context.Context, r Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write, useWriteRevision bool) (Record, bool, error) {
 	data, err := json.Marshal(r)
 	if err != nil {
 		return Record{}, false, err
 	}
 	id := r.Authority.Entity
 	writes = s.workUpdates(writes, before, r)
-	writes = append(writes, authoritykv.Write{Key: s.recordKey(id), Data: data})
-	ok, err := s.kv.Transact(ctx, checks, writes)
-	if err != nil || !ok {
-		return Record{}, false, err
+	key := s.recordKey(id)
+	writes = append(writes, authoritykv.Write{Key: key, Data: data})
+	if backend, ok := s.kv.(authoritykv.RevisionStore); useWriteRevision && ok {
+		committed, revision, err := backend.TransactRevision(ctx, checks, writes)
+		if err != nil || !committed {
+			return Record{}, false, err
+		}
+		if revision > 0 {
+			// Decode the committed bytes to preserve copies and normalization.
+			stored, err := decodeRecord(authoritykv.Value{Key: key, Revision: revision, Data: data})
+			return stored, true, err
+		}
+	} else {
+		committed, err := s.kv.Transact(ctx, checks, writes)
+		if err != nil || !committed {
+			return Record{}, false, err
+		}
 	}
-	// The transaction API returns success rather than a write revision.
-	// Another committed transition may already be visible in the read.
+	// Legacy backends provide a linearizable readback of the committed row.
 	current, err := s.Get(ctx, id)
 	return current, true, err
 }

@@ -93,8 +93,8 @@ func (n *Node) planLocal(ctx context.Context, request mesh.RoutedPlan) error {
 	if err != nil {
 		return err
 	}
-	n.writes.Lock()
-	defer n.writes.Unlock()
+	unlock := n.lockAuthorityWrite(request.Plan.Command.Target, !plan.Command.Moves())
+	defer unlock()
 	for range 3 {
 		current, err := n.store.Get(ctx, plan.Command.Target)
 		if err != nil {

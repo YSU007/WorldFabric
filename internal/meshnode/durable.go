@@ -88,8 +88,8 @@ func (n *Node) commandLocal(ctx context.Context, expected authority.Record, requ
 	if err := request.Command.Validate(); err != nil {
 		return mesh.Authority{}, err
 	}
-	n.writes.Lock()
-	defer n.writes.Unlock()
+	unlock := n.lockAuthorityWrite(request.Command.Target, !request.Command.Moves())
+	defer unlock()
 	for range 3 {
 		current, err := n.store.Get(ctx, request.Command.Target)
 		if err != nil {
@@ -163,7 +163,31 @@ func (n *Node) applyDurable(ctx context.Context, current authority.Record, comma
 	return n.store.Commit(ctx, n.identity(), current, change)
 }
 
+type motionTick struct {
+	records []authority.Record
+	work    authority.WorkSnapshot
+	jobs    []int
+	now     time.Time
+}
+
 func (n *Node) durableTick(ctx context.Context) error {
+	sample, failures := n.sampleAndMove(ctx)
+	if sample == nil {
+		return failures
+	}
+	failures = errors.Join(failures, n.runTickJobs(ctx, sample.records, sample.jobs, sample.now))
+	n.collectCosts(sample.records)
+	if n.workIndex != nil {
+		return errors.Join(failures, n.installWork(sample.work))
+	}
+	return errors.Join(failures, n.install(sample.records...))
+}
+
+// Keep writes that only mutate the current cell off the read-to-CAS window.
+// A slow job, including an oversized batch fallback, never executes here.
+func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
+	n.motionMu.Lock()
+	defer n.motionMu.Unlock()
 	var records []authority.Record
 	var work authority.WorkSnapshot
 	var err error
@@ -177,7 +201,7 @@ func (n *Node) durableTick(ctx context.Context) error {
 		records, err = n.store.List(ctx)
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	now := time.Now()
 	var failures error
@@ -185,10 +209,11 @@ func (n *Node) durableTick(ctx context.Context) error {
 	var motionPrepared bool
 	var pending [authority.MaxMotionBatch]authority.Record
 	var indices [authority.MaxMotionBatch]int
+	var jobs []int
 	size := 0
 	flush := func() {
 		if size != 0 {
-			err := n.flushMotion(ctx, writer, records, pending[:size], indices[:size], now)
+			err := n.flushMotion(ctx, writer, records, pending[:size], indices[:size], now, &jobs)
 			if err != nil {
 				failures = errors.Join(failures, err)
 			}
@@ -197,22 +222,14 @@ func (n *Node) durableTick(ctx context.Context) error {
 	}
 	for i, record := range records {
 		if err := ctx.Err(); err != nil {
-			return errors.Join(failures, err)
+			return nil, errors.Join(failures, err)
 		}
 		if record.Deleted {
 			continue
 		}
 		if record.Authority.Node != n.member.Node {
-			// The durable ready record lets the target complete a handoff
-			// even if the source disappears before sending Commit.
-			if m := record.Migration; m != nil && m.Target == n.identity() &&
-				(m.Stage == authority.TargetReady || m.Stage == authority.Committing || m.Stage == authority.Recovering) {
-				flush()
-				if next, err := n.driveMigration(ctx, record); err == nil {
-					records[i] = next
-				} else {
-					failures = errors.Join(failures, err)
-				}
+			if n.canResumeIncoming(record) {
+				jobs = append(jobs, i)
 			}
 			continue
 		}
@@ -236,40 +253,17 @@ func (n *Node) durableTick(ctx context.Context) error {
 				continue
 			}
 		}
-		// Keep timers, handoffs and recovery in the existing order. Empty
-		// idle records need no flush between two independent movers.
 		if !n.owns(record) || len(record.Timers) != 0 || (integrate && record.State.Velocity != (foundation.Vec2{})) ||
 			(record.Migration != nil && unfinished(record.Migration.Stage)) {
-			flush()
+			jobs = append(jobs, i)
 		}
-		if !n.owns(record) {
-			record, err = n.store.Recover(ctx, n.identity(), record.Authority.Entity)
-			if err != nil {
-				failures = errors.Join(failures, err)
-				continue
-			}
-		}
-		if m := record.Migration; m != nil && unfinished(m.Stage) {
-			record, err = n.driveMigration(ctx, record)
-		} else {
-			record, err = n.tickEntity(ctx, record, now)
-		}
-		if err != nil {
-			failures = errors.Join(failures, err)
-			continue
-		}
-		records[i] = record
 	}
 	flush()
-	n.collectCosts(records)
-	if n.workIndex != nil {
-		return errors.Join(failures, n.installWork(work))
-	}
-	return errors.Join(failures, n.install(records...))
+	return &motionTick{records: records, work: work, jobs: jobs, now: now}, failures
 }
 
 func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, records, pending []authority.Record,
-	indices []int, now time.Time,
+	indices []int, now time.Time, jobs *[]int,
 ) error {
 	updated, err := writer.Commit(ctx, pending, now, n.config.TickInterval)
 	if err == nil {
@@ -286,20 +280,16 @@ func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, 
 	}
 	if len(pending) > 1 {
 		middle := len(pending) / 2
-		left := n.flushMotion(ctx, writer, records, pending[:middle], indices[:middle], now)
-		right := n.flushMotion(ctx, writer, records, pending[middle:], indices[middle:], now)
+		left := n.flushMotion(ctx, writer, records, pending[:middle], indices[:middle], now, jobs)
+		right := n.flushMotion(ctx, writer, records, pending[middle:], indices[middle:], now, jobs)
 		return errors.Join(left, right)
 	}
 	if !errors.Is(err, authority.ErrMotionLimit) {
 		return err
 	}
-	// The original single-record path can accept a payload larger than
-	// the batch's conservative byte budget.
-	next, err := n.tickEntity(ctx, pending[0], now)
-	if err == nil {
-		records[indices[0]] = next
-	}
-	return err
+	// Run the scalar fallback outside the current-cell write barrier.
+	*jobs = append(*jobs, indices[0])
+	return nil
 }
 
 func (n *Node) tickEntity(ctx context.Context, current authority.Record, now time.Time) (authority.Record, error) {

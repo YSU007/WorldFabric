@@ -110,6 +110,17 @@ func (n *Node) driveMigration(ctx context.Context, record authority.Record) (aut
 			return record, authority.ErrConflict
 		}
 		next, err := n.store.Advance(ctx, n.identity(), entityID, id, step)
+		if errors.Is(err, authority.ErrNoMember) && m.Target == n.identity() &&
+			(m.Stage == authority.TargetReady || m.Stage == authority.Committing) {
+			// Only the store can prove lease expiration. The recovery CAS
+			// must compare absence of the old source and the active target.
+			recovering, recoverErr := n.store.Advance(ctx, n.identity(), entityID, id, authority.Recovering)
+			if recoverErr == nil {
+				record = recovering
+				continue
+			}
+			err = errors.Join(err, recoverErr)
+		}
 		if err != nil {
 			after, readErr := n.store.Get(ctx, entityID)
 			if readErr != nil || after.Migration == nil || after.Migration.ID != id {
@@ -200,14 +211,12 @@ func (n *Node) acceptActivation(ctx context.Context, req mesh.MigrationNotice) e
 }
 
 func (n *Node) targetMember(ctx context.Context, node foundation.NodeID, incarnation string) (mesh.Member, error) {
-	members, err := n.store.Members(ctx)
+	member, err := n.store.Member(ctx, node)
 	if err != nil {
 		return mesh.Member{}, err
 	}
-	for _, member := range members {
-		if member.Node == node && (incarnation == "" || member.Incarnation == incarnation) {
-			return member, nil
-		}
+	if incarnation != "" && member.Incarnation != incarnation {
+		return mesh.Member{}, fmt.Errorf("%w: node %s", authority.ErrNoMember, node)
 	}
-	return mesh.Member{}, fmt.Errorf("%w: node %s", authority.ErrNoMember, node)
+	return member, nil
 }

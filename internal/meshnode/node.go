@@ -43,7 +43,10 @@ type Node struct {
 	feed              *meshreplica.Feed
 	cache             *meshreplica.Cache
 	pages             observationPages
-	writes            sync.Mutex
+	writes            sync.Mutex // ephemeral mutation and publication
+	tickMu            sync.Mutex
+	motionMu          sync.RWMutex
+	authorityWrites   [authorityWriteStripes]sync.Mutex
 	load              loadCounters
 	store             *authority.Store
 	membership        *leaseMembership
@@ -221,11 +224,13 @@ func (n *Node) Run(ctx context.Context) error {
 }
 
 func (n *Node) tick(ctx context.Context) error {
-	n.writes.Lock()
-	defer n.writes.Unlock()
 	if n.store != nil {
+		n.tickMu.Lock()
+		defer n.tickMu.Unlock()
 		return n.durableTick(ctx)
 	}
+	n.writes.Lock()
+	defer n.writes.Unlock()
 	if _, err := n.space.Step(ctx); err != nil {
 		return err
 	}
@@ -247,8 +252,6 @@ func (n *Node) Spawn(ctx context.Context, spec entity.Spec) (mesh.Authority, err
 	if !assignment.Bounds.Owns(spec.Position) {
 		return mesh.Authority{}, world.ErrOutOfWorld
 	}
-	n.writes.Lock()
-	defer n.writes.Unlock()
 	if n.store != nil {
 		record, err := n.store.Create(ctx, n.identity(), spec)
 		if err != nil && record.Authority.Entity != 0 && record.Fencing != "" {
@@ -264,6 +267,8 @@ func (n *Node) Spawn(ctx context.Context, spec entity.Spec) (mesh.Authority, err
 		}
 		return record.Authority, n.install(record)
 	}
+	n.writes.Lock()
+	defer n.writes.Unlock()
 	a, err := n.directory.Allocate(ctx, n.identity())
 	if err != nil {
 		return mesh.Authority{}, err

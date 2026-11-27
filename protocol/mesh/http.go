@@ -73,8 +73,19 @@ func WriteError(w http.ResponseWriter, status int, code, message string) {
 }
 
 func NewHTTPClient() *http.Client {
+	transport := http.DefaultTransport
+	if defaults, ok := transport.(*http.Transport); ok {
+		// Preserve the existing transport settings without mutating global
+		// defaults. Concurrent tick and command bursts reuse idle sockets.
+		pooled := defaults.Clone()
+		pooled.MaxIdleConns = 256
+		pooled.MaxIdleConnsPerHost = 32
+		pooled.MaxConnsPerHost = 64
+		transport = pooled
+	}
 	return &http.Client{
-		Timeout: 3 * time.Second,
+		Timeout:   3 * time.Second,
+		Transport: transport,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},

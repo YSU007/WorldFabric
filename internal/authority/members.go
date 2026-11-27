@@ -140,18 +140,34 @@ func (s *Store) CheckMember(ctx context.Context, actor mesh.Identity) error {
 	return err
 }
 
+// Member reads one current member with a linearizable lookup.
+func (s *Store) Member(ctx context.Context, node foundation.NodeID) (mesh.Member, error) {
+	if !validName(string(node)) {
+		return mesh.Member{}, ErrNoMember
+	}
+	member, revision, err := s.memberAt(ctx, node)
+	if err == nil && revision == 0 {
+		err = ErrNoMember
+	}
+	return member, err
+}
+
 func (s *Store) currentMember(ctx context.Context, actor mesh.Identity) (mesh.Member, authoritykv.Check, error) {
+	return s.readCurrentMember(ctx, s.kv.Get, actor)
+}
+
+func (s *Store) readCurrentMember(ctx context.Context, get readKey, actor mesh.Identity) (mesh.Member, authoritykv.Check, error) {
 	if !validIdentity(actor) {
 		return mesh.Member{}, authoritykv.Check{}, ErrNoMember
 	}
-	member, rev, err := s.memberAt(ctx, actor.Node)
+	member, value, err := s.readMemberValue(ctx, get, actor.Node)
 	if err != nil {
 		return mesh.Member{}, authoritykv.Check{}, err
 	}
-	if rev == 0 || memberIdentity(member) != actor {
+	if value.Revision == 0 || memberIdentity(member) != actor {
 		return mesh.Member{}, authoritykv.Check{}, ErrNoMember
 	}
-	return member, authoritykv.Check{Key: s.memberKey(actor.Node), Revision: rev}, nil
+	return member, authoritykv.Check{Key: s.memberKey(actor.Node), Revision: value.Revision}, nil
 }
 
 func (s *Store) memberAt(ctx context.Context, node foundation.NodeID) (mesh.Member, int64, error) {
@@ -160,7 +176,11 @@ func (s *Store) memberAt(ctx context.Context, node foundation.NodeID) (mesh.Memb
 }
 
 func (s *Store) memberValue(ctx context.Context, node foundation.NodeID) (mesh.Member, authoritykv.Value, error) {
-	value, found, err := s.kv.Get(ctx, s.memberKey(node))
+	return s.readMemberValue(ctx, s.kv.Get, node)
+}
+
+func (s *Store) readMemberValue(ctx context.Context, get readKey, node foundation.NodeID) (mesh.Member, authoritykv.Value, error) {
+	value, found, err := get(ctx, s.memberKey(node))
 	if err != nil || !found {
 		return mesh.Member{}, authoritykv.Value{}, err
 	}

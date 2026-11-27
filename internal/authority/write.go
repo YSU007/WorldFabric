@@ -80,7 +80,7 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 		if err != nil {
 			return Record{}, err
 		}
-		memberCheck, err := s.ownerCheck(ctx, actor, current, expected)
+		memberCheck, err := s.ownerCheck(ctx, s.kv.Get, actor, current, expected)
 		if err != nil {
 			return Record{}, err
 		}
@@ -146,12 +146,16 @@ func (s *Store) LookupReceipt(ctx context.Context, id foundation.EntityID, key C
 }
 
 func (s *Store) receipt(ctx context.Context, id foundation.EntityID, key CommandKey) (authoritykv.Write, bool, error) {
+	return s.readOperationReceipt(ctx, s.kv.Get, id, key)
+}
+
+func (s *Store) readOperationReceipt(ctx context.Context, get readKey, id foundation.EntityID, key CommandKey) (authoritykv.Write, bool, error) {
 	key, ok := canonicalKey(key)
 	if id == 0 || !ok {
 		return authoritykv.Write{}, false, ErrConflict
 	}
 	name := s.receiptKey(id, key.ID)
-	value, found, err := s.kv.Get(ctx, name)
+	value, found, err := get(ctx, name)
 	if err != nil {
 		return authoritykv.Write{}, false, err
 	}
@@ -179,12 +183,12 @@ func canonicalKey(key CommandKey) (CommandKey, bool) {
 	return key, true
 }
 
-func (s *Store) ownerCheck(ctx context.Context, actor mesh.Identity, current, expected Record) (authoritykv.Check, error) {
+func (s *Store) ownerCheck(ctx context.Context, get readKey, actor mesh.Identity, current, expected Record) (authoritykv.Check, error) {
 	if identity(current.Authority) != actor || current.Authority != expected.Authority ||
 		expected.Fencing != current.Fencing {
 		return authoritykv.Check{}, ErrFenced
 	}
-	member, memberCheck, err := s.currentMember(ctx, actor)
+	member, memberCheck, err := s.readCurrentMember(ctx, get, actor)
 	if err != nil {
 		return authoritykv.Check{}, asFenced(err)
 	}
@@ -194,8 +198,8 @@ func (s *Store) ownerCheck(ctx context.Context, actor mesh.Identity, current, ex
 	return memberCheck, nil
 }
 
-func (s *Store) writerCheck(ctx context.Context, actor mesh.Identity, current, expected Record) (authoritykv.Check, error) {
-	memberCheck, err := s.ownerCheck(ctx, actor, current, expected)
+func (s *Store) writerCheck(ctx context.Context, get readKey, actor mesh.Identity, current, expected Record) (authoritykv.Check, error) {
+	memberCheck, err := s.ownerCheck(ctx, get, actor, current, expected)
 	if err != nil {
 		return authoritykv.Check{}, err
 	}

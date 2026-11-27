@@ -62,8 +62,8 @@ func (n *Node) timerLocal(ctx context.Context, expected authority.Record, reques
 	if err != nil {
 		return err
 	}
-	n.writes.Lock()
-	defer n.writes.Unlock()
+	unlock := n.lockAuthorityWrite(request.Command.Target, true)
+	defer unlock()
 	current, err := n.store.Get(ctx, request.Command.Target)
 	if err != nil {
 		return err

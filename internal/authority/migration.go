@@ -64,16 +64,28 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 		}
 		request.Key = &key
 	}
+	if id == 0 {
+		return Record{}, ErrNotFound
+	}
 
+	migrationKey := s.migrationKey(id, request.ID)
+	keys := []string{s.recordKey(id), s.topologyKey(), s.memberKey(actor.Node), s.memberKey(request.Target.Node), migrationKey}
+	if request.Key != nil {
+		keys = append(keys, s.receiptKey(id, request.Key.ID))
+	}
 	for {
 		if err := ctx.Err(); err != nil {
 			return Record{}, err
 		}
-		current, err := s.Get(ctx, id)
+		reads := handoffRead{kv: s.kv}
+		if err := reads.load(ctx, keys...); err != nil {
+			return Record{}, err
+		}
+		current, err := s.recordAt(ctx, reads.get, id)
 		if err != nil {
 			return Record{}, err
 		}
-		topology, err := s.topologyAt(ctx)
+		topology, err := s.readTopology(ctx, reads.get)
 		if err != nil {
 			return Record{}, err
 		}
@@ -84,7 +96,7 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 			if old.Source != actor || expected.Fencing != old.SourceFencing {
 				return Record{}, ErrFenced
 			}
-			if _, _, err := s.currentMember(ctx, actor); err != nil {
+			if _, _, err := s.readCurrentMember(ctx, reads.get, actor); err != nil {
 				return Record{}, asFenced(err)
 			}
 			if !sameIntent(*old, request) {
@@ -92,7 +104,7 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 			}
 			return current, nil
 		}
-		sourceCheck, err := s.writerCheck(ctx, actor, current, expected)
+		sourceCheck, err := s.writerCheck(ctx, reads.get, actor, current, expected)
 		if err != nil {
 			return Record{}, err
 		}
@@ -112,15 +124,14 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 		if !validTimers(id, timers) {
 			return Record{}, ErrConflict
 		}
-		target, targetCheck, err := s.currentMember(ctx, request.Target)
+		target, targetCheck, err := s.readCurrentMember(ctx, reads.get, request.Target)
 		if err != nil {
 			return Record{}, err
 		}
 		if target.Cell != request.TargetCell {
 			return Record{}, ErrConflict
 		}
-		migrationKey := s.migrationKey(id, request.ID)
-		if _, found, err := s.kv.Get(ctx, migrationKey); err != nil {
+		if _, found, err := reads.get(ctx, migrationKey); err != nil {
 			return Record{}, err
 		} else if found {
 			return Record{}, ErrConflict
@@ -130,7 +141,7 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 			s.recordCheck(current), sourceCheck, targetCheck, {Key: migrationKey, Revision: 0}, s.topologyCheck(topology),
 		}
 		if request.Key != nil {
-			receipt, found, err := s.receipt(ctx, id, *request.Key)
+			receipt, found, err := s.readOperationReceipt(ctx, reads.get, id, *request.Key)
 			if err != nil {
 				return Record{}, err
 			}
@@ -152,7 +163,7 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 		before := workTargets(current)
 		current.Migration = &move
 		writes := []authoritykv.Write{{Key: migrationKey, Data: []byte{1}}, {Key: s.migrationBarrierKey(), Data: []byte{1}}}
-		r, ok, err := s.writeRecord(ctx, current, before, checks, writes)
+		r, ok, err := s.writeHandoffRecord(ctx, current, before, checks, writes)
 		if err != nil || ok {
 			return r, err
 		}
@@ -165,11 +176,18 @@ func (s *Store) Advance(ctx context.Context, actor mesh.Identity, id foundation.
 	if !validName(migrationID) || phase(next) == 0 {
 		return Record{}, ErrConflict
 	}
+	if id == 0 {
+		return Record{}, ErrNotFound
+	}
 	for {
 		if err := ctx.Err(); err != nil {
 			return Record{}, err
 		}
-		r, err := s.Get(ctx, id)
+		reads := handoffRead{kv: s.kv}
+		if err := reads.load(ctx, s.recordKey(id), s.topologyKey(), s.memberKey(actor.Node)); err != nil {
+			return Record{}, err
+		}
+		r, err := s.recordAt(ctx, reads.get, id)
 		if err != nil {
 			return Record{}, err
 		}
@@ -180,10 +198,10 @@ func (s *Store) Advance(ctx context.Context, actor mesh.Identity, id foundation.
 		if !mayAdvance(actor, *m, next) {
 			return Record{}, ErrFenced
 		}
-		if _, _, err := s.currentMember(ctx, actor); err != nil {
+		if _, _, err := s.readCurrentMember(ctx, reads.get, actor); err != nil {
 			return Record{}, asFenced(err)
 		}
-		topology, err := s.topologyAt(ctx)
+		topology, err := s.readTopology(ctx, reads.get)
 		if err != nil {
 			return Record{}, err
 		}
@@ -197,10 +215,13 @@ func (s *Store) Advance(ctx context.Context, actor mesh.Identity, id foundation.
 			return Record{}, ErrConflict
 		}
 
+		if err := s.loadAdvanceReads(ctx, &reads, id, *m, next); err != nil {
+			return Record{}, err
+		}
 		checks := []authoritykv.Check{s.recordCheck(r), s.topologyCheck(topology)}
 		var target mesh.Member
 		if next == Forwarding {
-			member, targetCheck, err := s.currentMember(ctx, m.Target)
+			member, targetCheck, err := s.readCurrentMember(ctx, reads.get, m.Target)
 			if err != nil {
 				return Record{}, asFenced(err)
 			}
@@ -209,26 +230,23 @@ func (s *Store) Advance(ctx context.Context, actor mesh.Identity, id foundation.
 			}
 			checks = append(checks, targetCheck)
 		} else {
-			source, sourceCheck, err := s.currentMember(ctx, m.Source)
+			sourceChecks, err := s.advanceSourceChecks(ctx, reads.get, r, *m, actor, next)
 			if err != nil {
-				return Record{}, asFenced(err)
+				return Record{}, err
 			}
-			if r.Authority != assign(id, m.SourceEpoch, source) || r.Fencing != m.SourceFencing {
-				return Record{}, ErrFenced
-			}
-			checks = append(checks, sourceCheck)
+			checks = append(checks, sourceChecks...)
 			switch {
 			case next == Aborted && phase(m.Stage) >= phase(TargetReady):
-				actual, revision, err := s.memberAt(ctx, m.Target.Node)
+				actual, value, err := s.readMemberValue(ctx, reads.get, m.Target.Node)
 				if err != nil {
 					return Record{}, err
 				}
 				if memberIdentity(actual) == m.Target {
 					return Record{}, ErrConflict
 				}
-				checks = append(checks, authoritykv.Check{Key: s.memberKey(m.Target.Node), Revision: revision})
+				checks = append(checks, authoritykv.Check{Key: s.memberKey(m.Target.Node), Revision: value.Revision})
 			case next == TargetReady || next == Committing || next == Recovering || next == Committed:
-				member, targetCheck, err := s.currentMember(ctx, m.Target)
+				member, targetCheck, err := s.readCurrentMember(ctx, reads.get, m.Target)
 				if err != nil {
 					return Record{}, asFenced(err)
 				}
@@ -253,7 +271,7 @@ func (s *Store) Advance(ctx context.Context, actor mesh.Identity, id foundation.
 			r.State = m.Destination
 			r.Timers = m.Timers
 			if m.Key != nil {
-				receipt, found, err := s.receipt(ctx, id, *m.Key)
+				receipt, found, err := s.readOperationReceipt(ctx, reads.get, id, *m.Key)
 				if err != nil {
 					return Record{}, err
 				}
@@ -269,7 +287,7 @@ func (s *Store) Advance(ctx context.Context, actor mesh.Identity, id foundation.
 			}
 		}
 		m.Stage = next
-		current, ok, err := s.writeRecord(ctx, r, before, checks, writes)
+		current, ok, err := s.writeHandoffRecord(ctx, r, before, checks, writes)
 		if err != nil || ok {
 			return current, err
 		}
@@ -283,11 +301,15 @@ func (s *Store) Recover(ctx context.Context, actor mesh.Identity, id foundation.
 		if err := ctx.Err(); err != nil {
 			return Record{}, err
 		}
-		member, memberCheck, err := s.currentMember(ctx, actor)
+		reads := handoffRead{kv: s.kv}
+		if err := reads.load(ctx, s.recordKey(id), s.topologyKey(), s.memberKey(actor.Node)); err != nil {
+			return Record{}, err
+		}
+		member, memberCheck, err := s.readCurrentMember(ctx, reads.get, actor)
 		if err != nil {
 			return Record{}, asFenced(err)
 		}
-		r, err := s.Get(ctx, id)
+		r, err := s.recordAt(ctx, reads.get, id)
 		if err != nil {
 			return Record{}, err
 		}
@@ -297,7 +319,7 @@ func (s *Store) Recover(ctx context.Context, actor mesh.Identity, id foundation.
 		if r.Authority.Node != member.Node || r.Authority.Cell != member.Cell {
 			return Record{}, ErrFenced
 		}
-		topology, err := s.topologyAt(ctx)
+		topology, err := s.readTopology(ctx, reads.get)
 		if err != nil {
 			return Record{}, err
 		}
@@ -321,11 +343,63 @@ func (s *Store) Recover(ctx context.Context, actor mesh.Identity, id foundation.
 			r.Migration.Stage = Aborted
 		}
 		checks := []authoritykv.Check{s.recordCheck(r), memberCheck, s.topologyCheck(topology)}
-		result, ok, err := s.writeRecord(ctx, r, before, checks, nil)
+		result, ok, err := s.writeHandoffRecord(ctx, r, before, checks, nil)
 		if err != nil || ok {
 			return result, err
 		}
 	}
+}
+
+func (s *Store) loadAdvanceReads(ctx context.Context, reads *handoffRead, id foundation.EntityID, m Migration, next Stage) error {
+	if next == Forwarding {
+		return nil // The actor is the target and its member was loaded already.
+	}
+	keys := []string{s.memberKey(m.Source.Node)}
+	if next == TargetReady || next == Committing || next == Recovering || next == Committed ||
+		(next == Aborted && phase(m.Stage) >= phase(TargetReady)) {
+		keys = append(keys, s.memberKey(m.Target.Node))
+	}
+	if next == Committed && m.Key != nil {
+		keys = append(keys, s.receiptKey(id, m.Key.ID))
+	}
+	return reads.load(ctx, keys...)
+}
+
+func (s *Store) advanceSourceChecks(ctx context.Context, get readKey, r Record, m Migration, actor mesh.Identity, next Stage) ([]authoritykv.Check, error) {
+	source, value, err := s.readMemberValue(ctx, get, m.Source.Node)
+	if err != nil {
+		return nil, asFenced(err)
+	}
+	memberCheck := authoritykv.Check{Key: s.memberKey(m.Source.Node), Revision: value.Revision}
+	if value.Revision != 0 {
+		if memberIdentity(source) != m.Source {
+			return nil, asFenced(ErrNoMember)
+		}
+		if r.Authority != assign(r.Authority.Entity, m.SourceEpoch, source) || r.Fencing != m.SourceFencing {
+			return nil, ErrFenced
+		}
+		return []authoritykv.Check{memberCheck}, nil
+	}
+	if actor != m.Target ||
+		!((next == Recovering && (m.Stage == TargetReady || m.Stage == Committing)) ||
+			(next == Committed && m.Stage == Recovering)) {
+		return nil, asFenced(ErrNoMember)
+	}
+	// The persisted Ready authorizes the old source fence. The absence of
+	// its leased key permits only the registered target to finish a recovery.
+	if !validIdentity(m.Source) || identity(r.Authority) != m.Source || r.Authority.Cell != m.SourceCell ||
+		r.Authority.Epoch != m.SourceEpoch || r.Fencing != m.SourceFencing {
+		return nil, ErrFenced
+	}
+	leaseKey := s.leasedMemberKey(m.Source.Node)
+	lease, found, err := get(ctx, leaseKey)
+	if err != nil {
+		return nil, err
+	}
+	if !found || lease.Revision <= 0 || string(lease.Data) != m.Source.Incarnation {
+		return nil, asFenced(ErrNoMember)
+	}
+	return []authoritykv.Check{memberCheck, {Key: leaseKey, Revision: lease.Revision}}, nil
 }
 
 func validTransition(from, next Stage) bool {

@@ -36,7 +36,11 @@ func (s *Store) topologyReceiptKey(id string) string {
 }
 
 func (s *Store) topologyAt(ctx context.Context) (topologySnapshot, error) {
-	row, exists, err := s.kv.Get(ctx, s.topologyKey())
+	return s.readTopology(ctx, s.kv.Get)
+}
+
+func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot, error) {
+	row, exists, err := get(ctx, s.topologyKey())
 	if err != nil || !exists {
 		return topologySnapshot{}, err
 	}

@@ -86,55 +86,41 @@ func (n *Node) holdHandoffStripes(ids []foundation.EntityID) func() {
 // beginTickHandoffBatch refreshes the sample while holding the entity stripes.
 // The stripes are released after durable preparation, before contacting peers.
 func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Record, task tickHandoffTask, now time.Time) (tickHandoffBatch, error) {
-	top, err := n.currentTopology(ctx)
-	if err != nil {
-		return tickHandoffBatch{}, err
+	top := n.topology.Load()
+	if top == nil {
+		return tickHandoffBatch{}, authority.ErrConflict
 	}
 	assignment, ok := top.byCell[task.cell]
 	if !ok || assignment.Node == n.member.Node {
 		return tickHandoffBatch{}, authority.ErrConflict
 	}
-	target, err := n.targetMember(ctx, assignment.Node, "")
-	if err != nil {
-		return tickHandoffBatch{}, err
-	}
-	batch := tickHandoffBatch{target: target, notice: mesh.MigrationBatchNotice{Source: n.identity()}}
-	targetActor := mesh.Identity{Node: target.Node, Incarnation: target.Incarnation}
+
 	ids := make([]foundation.EntityID, len(task.indices))
+	moves := make([]authority.HandoffRef, len(task.indices))
 	for i, index := range task.indices {
 		ids[i] = records[index].Authority.Entity
-	}
-	unlock := n.holdHandoffStripes(ids)
-	defer unlock()
-	current, err := n.store.ReadHandoffBatch(ctx, ids)
-	if err != nil {
-		return tickHandoffBatch{}, err
-	}
-	starts := make([]authority.HandoffBatchStart, 0, len(current))
-	for i, record := range current {
-		cell, command := n.batchDestination(record, top, now)
-		if cell != task.cell {
-			batch.skipped = append(batch.skipped, task.indices[i])
-			continue
-		}
-		destination := record.State
-		if err := destination.ApplyKinematics(command); err != nil {
-			return tickHandoffBatch{}, err
-		}
 		id, err := randomID()
 		if err != nil {
 			return tickHandoffBatch{}, err
 		}
-		move := authority.Migration{ID: id, Target: targetActor, TargetCell: cell,
-			GeometryVersion: top.value.Version, Destination: destination}
-		starts = append(starts, authority.HandoffBatchStart{Expected: record, Request: move})
-		batch.indices = append(batch.indices, task.indices[i])
-		batch.notice.Moves = append(batch.notice.Moves, mesh.MigrationNotice{Entity: record.Authority.Entity, MigrationID: id})
+		moves[i] = authority.HandoffRef{Entity: ids[i], ID: id}
 	}
-	if len(starts) < 2 {
-		return tickHandoffBatch{}, authority.ErrHandoffBatchLimit
+	unlock := n.holdHandoffStripes(ids)
+	prepared, err := n.store.BeginTickHandoffBatch(ctx, n.identity(), authority.TickHandoffBatch{
+		TargetNode: assignment.Node, TargetCell: task.cell, GeometryVersion: top.value.Version,
+		Cutoff: now, Step: n.config.TickInterval, Moves: moves,
+	})
+	unlock()
+	batch := tickHandoffBatch{target: prepared.Target, notice: mesh.MigrationBatchNotice{Source: n.identity()}}
+	for i, index := range task.indices {
+		position := len(batch.indices)
+		if position == len(prepared.Included) || prepared.Included[position] != i {
+			batch.skipped = append(batch.skipped, index)
+			continue
+		}
+		batch.indices = append(batch.indices, index)
+		batch.notice.Moves = append(batch.notice.Moves, mesh.MigrationNotice{Entity: moves[i].Entity, MigrationID: moves[i].ID})
 	}
-	_, err = n.store.BeginBatch(ctx, n.identity(), starts)
 	return batch, err
 }
 
@@ -142,11 +128,13 @@ func (n *Node) runTickHandoffBatch(ctx context.Context, records []authority.Reco
 	started := time.Now()
 	batch, err := n.beginTickHandoffBatch(ctx, records, task, now)
 	n.load.observeHandoffBatchStage(handoffBatchPrepare, started, err)
-	if ctx.Err() != nil && len(batch.indices) == 0 {
-		return ctx.Err()
-	}
-	if len(batch.indices) == 0 || errors.Is(err, authority.ErrHandoffBatchLimit) ||
-		errors.Is(err, authority.ErrConflict) || errors.Is(err, authority.ErrFenced) {
+	if len(batch.indices) == 0 {
+		if errors.Is(err, authoritykv.ErrResultUnknown) {
+			return err
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		return n.runScalarHandoffJobs(ctx, records, task.indices, now)
 	}
 	participants := uint64(len(batch.indices))
@@ -232,7 +220,8 @@ func (n *Node) reconcileHandoffBatch(ctx context.Context, records []authority.Re
 	var failures error
 	for i, record := range current {
 		index := batch.indices[i]
-		if record.Migration == nil || record.Migration.ID != batch.notice.Moves[i].MigrationID {
+		if record.Migration == nil || record.Migration.ID != batch.notice.Moves[i].MigrationID ||
+			record.Migration.Source != batch.notice.Source {
 			// The begin may have been applied and later superseded. Never
 			// treat an ambiguous transfer as a new tick movement.
 			records[index] = record

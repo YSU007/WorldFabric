@@ -71,10 +71,7 @@ func (s *Store) BeginBatch(ctx context.Context, actor mesh.Identity, entries []H
 		return nil, ErrConflict
 	}
 
-	checks := make([]authoritykv.Check, 0, 3+2*len(entries))
-	checks = append(checks, sourceCheck, targetCheck, s.topologyCheck(topology))
-	writes := make([]authoritykv.Write, 0, 1+3*len(entries))
-	writes = append(writes, authoritykv.Write{Key: s.migrationBarrierKey(), Data: []byte{1}})
+	plan := s.newBeginBatchPlan(len(entries), sourceCheck, targetCheck, topology)
 	records := make([]Record, len(entries))
 	changed := make([]int, 0, len(entries))
 	now := time.Now().UTC()
@@ -104,31 +101,11 @@ func (s *Store) BeginBatch(ctx context.Context, actor mesh.Identity, entries []H
 		if current.Revision != entry.Expected.Revision {
 			return nil, ErrConflict
 		}
-		timers, err := migrationTimers(current, request)
+		prepared, err := s.appendBatchPreparation(ctx, reads.get, &plan, current, actor, request, now)
 		if err != nil {
 			return nil, err
 		}
-		if !singleMotionStep(current.State, request.Destination) || !sameTimers(timers, current.Timers) {
-			return nil, ErrConflict
-		}
-		migrationKey := s.migrationKey(id, request.ID)
-		if _, found, err := reads.get(ctx, migrationKey); err != nil {
-			return nil, err
-		} else if found {
-			return nil, ErrConflict
-		}
-		before := workTargets(current)
-		move := preparingMigration(current, actor, request, timers, now)
-		current.Migration = &move
-		data, err := json.Marshal(current)
-		if err != nil {
-			return nil, err
-		}
-		checks = append(checks, s.recordCheck(current), authoritykv.Check{Key: migrationKey})
-		writes = s.workUpdates(writes, before, current)
-		writes = append(writes, authoritykv.Write{Key: migrationKey, Data: []byte{1}},
-			authoritykv.Write{Key: s.recordKey(id), Data: data})
-		records[i] = current
+		records[i] = prepared
 		changed = append(changed, i)
 	}
 	// A completed batch is idempotent. Never mix new writes with the replay
@@ -136,7 +113,52 @@ func (s *Store) BeginBatch(ctx context.Context, actor mesh.Identity, entries []H
 	if len(changed) != 0 && len(changed) != len(entries) {
 		return nil, ErrConflict
 	}
-	return s.writeHandoffBatch(ctx, checks, writes, records, changed)
+	return s.writeHandoffBatch(ctx, plan.checks, plan.writes, records, changed)
+}
+
+type beginBatchPlan struct {
+	checks []authoritykv.Check
+	writes []authoritykv.Write
+}
+
+func (s *Store) newBeginBatchPlan(count int, source, target authoritykv.Check, topology topologySnapshot) beginBatchPlan {
+	checks := make([]authoritykv.Check, 0, 3+2*count)
+	writes := make([]authoritykv.Write, 0, 1+3*count)
+	return beginBatchPlan{
+		checks: append(checks, source, target, s.topologyCheck(topology)),
+		writes: append(writes, authoritykv.Write{Key: s.migrationBarrierKey(), Data: []byte{1}}),
+	}
+}
+
+func (s *Store) appendBatchPreparation(ctx context.Context, get readKey, plan *beginBatchPlan, current Record,
+	actor mesh.Identity, request Migration, now time.Time,
+) (Record, error) {
+	timers, err := migrationTimers(current, request)
+	if err != nil {
+		return Record{}, err
+	}
+	if !singleMotionStep(current.State, request.Destination) || !sameTimers(timers, current.Timers) {
+		return Record{}, ErrConflict
+	}
+	id := current.Authority.Entity
+	migrationKey := s.migrationKey(id, request.ID)
+	if _, found, err := get(ctx, migrationKey); err != nil {
+		return Record{}, err
+	} else if found {
+		return Record{}, ErrConflict
+	}
+	before := workTargets(current)
+	move := preparingMigration(current, actor, request, timers, now)
+	current.Migration = &move
+	data, err := json.Marshal(current)
+	if err != nil {
+		return Record{}, err
+	}
+	plan.checks = append(plan.checks, s.recordCheck(current), authoritykv.Check{Key: migrationKey})
+	plan.writes = s.workUpdates(plan.writes, before, current)
+	plan.writes = append(plan.writes, authoritykv.Write{Key: migrationKey, Data: []byte{1}},
+		authoritykv.Write{Key: s.recordKey(id), Data: data})
+	return current, nil
 }
 
 func singleMotionStep(current, destination entity.Snapshot) bool {

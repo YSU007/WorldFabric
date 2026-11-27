@@ -223,6 +223,7 @@ type authorityCluster struct {
 	configPath   string
 	work         string
 	world        string
+	coordinator  string
 	directory    string
 	west         string
 	east         string
@@ -230,6 +231,7 @@ type authorityCluster struct {
 	storePeer    string
 	etcd         string
 	storeProcess *serviceProcess
+	dirProcess   *serviceProcess
 	westProcess  *serviceProcess
 	eastProcess  *serviceProcess
 	eastProxy    *readyProxy
@@ -282,13 +284,12 @@ func startAuthorityClusterWithWestStore(t *testing.T, westStoreEndpoint func(str
 	addresses := authorityAddresses(t, 5)
 	cluster := &authorityCluster{
 		t: t, ctx: ctx, client: mesh.NewHTTPClient(), config: config,
-		configPath: configPath, work: work, world: world, directory: "http://" + addresses[0],
+		configPath: configPath, work: work, world: world, coordinator: coordinator, directory: "http://" + addresses[0],
 		west: "http://" + addresses[1], east: "http://" + addresses[2], store: "http://" + addresses[3],
 		storePeer: "http://" + addresses[4], etcd: etcd,
 	}
 	cluster.storeProcess = cluster.startEtcd("etcd")
-	directory := startService(t, work, "coordinator", coordinator, "-config", configPath, "-listen", addresses[0])
-	waitHealthy(t, ctx, "coordinator", cluster.client, cluster.directory, directory)
+	cluster.dirProcess = cluster.startCoordinator("coordinator")
 	cluster.eastProxy = startReadyProxy(t, cluster.east)
 	westStore := cluster.store
 	if westStoreEndpoint != nil {
@@ -297,6 +298,18 @@ func startAuthorityClusterWithWestStore(t *testing.T, westStoreEndpoint func(str
 	cluster.westProcess = cluster.startWorkerAtStore("west", "west", westStore)
 	cluster.eastProcess = cluster.startWorker("east", "east")
 	return cluster
+}
+
+func (c *authorityCluster) startCoordinator(name string) *serviceProcess {
+	c.t.Helper()
+	address, err := url.Parse(c.directory)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	process := startService(c.t, c.work, name, c.coordinator, "-config", c.configPath, "-listen", address.Host,
+		"-id-file", filepath.Join(c.work, "coordinator-id"))
+	waitHealthy(c.t, c.ctx, name, c.client, c.directory, process)
+	return process
 }
 
 func authorityAddresses(t *testing.T, count int) []string {

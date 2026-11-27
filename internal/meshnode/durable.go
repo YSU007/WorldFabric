@@ -49,6 +49,12 @@ func (n *Node) Command(ctx context.Context, request mesh.CommandRequest) (mesh.A
 	if err != nil {
 		return mesh.Authority{}, err
 	}
+	if request.Command.Kind == entity.SetVelocity && n.hasLocalReplica(request.Command.Target) {
+		current, err := n.commandVelocityLocal(ctx, request.Command, *key, nil)
+		if !errors.Is(err, authority.ErrStaleRoute) || errors.Is(err, authoritykv.ErrResultUnknown) {
+			return current, err
+		}
+	}
 	current, replayed, err := n.store.ResolveCommand(ctx, request.Command.Target, *key)
 	if err != nil {
 		return mesh.Authority{}, err
@@ -79,21 +85,15 @@ func (n *Node) commandLocal(ctx context.Context, expected authority.Record, requ
 	if err := request.Command.Validate(); err != nil {
 		return mesh.Authority{}, err
 	}
-	unlock := n.lockAuthorityWrite(request.Command.Target, !request.Command.Moves())
-	defer unlock()
 	if request.Command.Kind == entity.SetVelocity {
-		next, replayed, err := n.store.CommitVelocity(ctx, n.identity(), expected, *key, request.Command)
+		current, err := n.commandVelocityLocal(ctx, request.Command, *key, &expected)
 		if errors.Is(err, authority.ErrStaleRoute) {
 			return mesh.Authority{}, ErrStaleAuthority
 		}
-		if err != nil {
-			return mesh.Authority{}, err
-		}
-		if replayed {
-			return next.Authority, nil
-		}
-		return next.Authority, n.install(next)
+		return current, err
 	}
+	unlock := n.lockAuthorityWrite(request.Command.Target, !request.Command.Moves())
+	defer unlock()
 	for range 3 {
 		current, replayed, err := n.store.ResolveCommand(ctx, request.Command.Target, *key)
 		if err != nil {
@@ -116,6 +116,26 @@ func (n *Node) commandLocal(ctx context.Context, expected authority.Record, requ
 		return next.Authority, n.install(next)
 	}
 	return mesh.Authority{}, authority.ErrConflict
+}
+
+func (n *Node) commandVelocityLocal(ctx context.Context, command entity.Command, key authority.CommandKey, expected *authority.Record) (mesh.Authority, error) {
+	unlock := n.lockAuthorityWrite(command.Target, true)
+	defer unlock()
+	var next authority.Record
+	var replayed bool
+	var err error
+	if expected == nil {
+		next, replayed, err = n.store.CommitLocalVelocity(ctx, n.identity(), n.member.Cell, key, command)
+	} else {
+		next, replayed, err = n.store.CommitVelocity(ctx, n.identity(), *expected, key, command)
+	}
+	if err != nil {
+		return mesh.Authority{}, err
+	}
+	if replayed {
+		return next.Authority, nil
+	}
+	return next.Authority, n.install(next)
 }
 
 func (n *Node) applyDurable(ctx context.Context, current authority.Record, command entity.Command,

@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -15,6 +16,19 @@ var ErrStaleRoute = errors.New("command routing authority is stale")
 // state read under the supplied route. A retry with the same receipt takes
 // precedence over route and version checks.
 func (s *Store) CommitVelocity(ctx context.Context, actor mesh.Identity, expected Record, key CommandKey, command entity.Command) (Record, bool, error) {
+	return s.commitVelocity(ctx, actor, expected.Authority.Cell, &expected, key, command)
+}
+
+// CommitLocalVelocity resolves and commits an ingress command for a local
+// candidate. The canonical record and member determine whether the caller
+// owns it. An existing receipt still takes precedence over route checks.
+func (s *Store) CommitLocalVelocity(ctx context.Context, actor mesh.Identity, cell foundation.CellID, key CommandKey, command entity.Command) (Record, bool, error) {
+	return s.commitVelocity(ctx, actor, cell, nil, key, command)
+}
+
+func (s *Store) commitVelocity(ctx context.Context, actor mesh.Identity, cell foundation.CellID, expected *Record,
+	key CommandKey, command entity.Command,
+) (Record, bool, error) {
 	if command.Kind != entity.SetVelocity || command.Validate() != nil {
 		return Record{}, false, entity.ErrInvalid
 	}
@@ -39,17 +53,23 @@ func (s *Store) CommitVelocity(ctx context.Context, actor mesh.Identity, expecte
 		if err != nil {
 			return current, replayed, err
 		}
-		if replayed {
+		// Local ingress combines routing and committing. Keep the same
+		// topology admission check that precedes a separately resolved route.
+		if replayed || expected == nil {
 			if err := s.checkActiveRecord(ctx, reads.get, current); err != nil {
 				return Record{}, false, err
 			}
+		}
+		if replayed {
 			return current, true, nil
 		}
-		// The route names an incarnation and cell. The endpoint provided by a
-		// peer is transport metadata. Membership checks use the canonical row.
-		if current.Deleted || identity(current.Authority) != actor || identity(expected.Authority) != actor ||
-			current.Authority.Cell != expected.Authority.Cell || id != expected.Authority.Entity ||
-			current.Authority.Epoch != expected.Authority.Epoch || current.Fencing != expected.Fencing {
+		if current.Deleted || identity(current.Authority) != actor || current.Authority.Cell != cell {
+			return Record{}, false, ErrStaleRoute
+		}
+		// Peer routes also carry an expected entity fence. The peer endpoint
+		// is transport metadata.
+		if expected != nil && (identity(expected.Authority) != actor || id != expected.Authority.Entity ||
+			current.Authority.Epoch != expected.Authority.Epoch || current.Fencing != expected.Fencing) {
 			return Record{}, false, ErrStaleRoute
 		}
 		state := current.State

@@ -19,6 +19,19 @@ type publishedProjection struct {
 	replicas []ghost.Replica
 }
 
+// hasLocalReplica is a routing hint from the last published projection.
+// The authoritative write path must still check ownership and membership.
+func (n *Node) hasLocalReplica(id foundation.EntityID) bool {
+	projected := n.projection.Load()
+	if projected == nil {
+		return false
+	}
+	_, found := slices.BinarySearchFunc(projected.replicas, id, func(replica ghost.Replica, target foundation.EntityID) int {
+		return cmp.Compare(replica.View.ID, target)
+	})
+	return found
+}
+
 func (n *Node) markProjectedTopology(revision int64) {
 	for previous := n.projectedTopology.Load(); revision > previous; previous = n.projectedTopology.Load() {
 		if n.projectedTopology.CompareAndSwap(previous, revision) {

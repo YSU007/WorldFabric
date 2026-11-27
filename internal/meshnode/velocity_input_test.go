@@ -22,6 +22,9 @@ func TestDurableVelocityCommandObservesMotionBarrier(t *testing.T) {
 	kv := &tickKV{Store: authoritykv.NewMemory()}
 	node := newTickFixture(t, kv)
 	start := tickMover(t, node)
+	if err := node.install(start); err != nil {
+		t.Fatal(err)
+	}
 
 	motionStarted, releaseMotion := make(chan struct{}), make(chan struct{})
 	defer closeUnlessClosed(releaseMotion)

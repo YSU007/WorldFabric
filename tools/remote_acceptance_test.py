@@ -3,18 +3,22 @@ import io
 import json
 from pathlib import Path
 import tempfile
+import subprocess
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from remote_acceptance import (
-    COUNTERS, Worker, WorkerIdentityError, accept, configured, main, scan_mesh, verify_addresses,
-    verify_metrics_identity,
+    COUNTERS, AcceptanceHTTPStatus, Worker, WorkerIdentityError, accept, configured, main,
+    request, requested_workload, scan_mesh, validate_report, verify_addresses, verify_metrics_identity,
 )
 
 
 HOST_ONE = "b97ab60e-cfa9-4f7a-a8ca-59edbded9813"
 HOST_TWO = "54965805-3b9a-4259-831f-f96cbae1ba59"
+SECOND = 10**9
+TICK = 50 * 10**6
 
 
 def worker(node, api, ops, host):
@@ -48,8 +52,19 @@ class RemoteAcceptanceTests(unittest.TestCase):
         self.mesh.write_text(json.dumps({
             "world": "test", "space": "test", "secret": "private-peer", "client_token": "private-client",
             "assignments": [{"node": "a", "cell": "west"}, {"node": "b", "cell": "east"}],
+            "tick_interval": TICK,
         }))
         self.mesh.chmod(0o600)
+
+    def options(self, output, **overrides):
+        return SimpleNamespace(**{
+            "local_smoke": False, "allow_plaintext": False, "output": output,
+            "scenario": "mmo", "distribution": "cross-all", "entities": 48,
+            "observers": 4, "movers": 3, "seed": 42, "batch_aoi": False, "parallelism": 1,
+            "samples": None, "duration": "1s", "round_interval": None, "max_bot_start_lag_ms": None,
+            "tick_sample_ms": 0, "min_worker_tick_hz": None, "bot": Path("bot"),
+            "mesh": self.mesh, "timeout": 5,
+        } | overrides)
 
     def write_workers(self, second_host=HOST_TWO):
         self.manifest.write_text(json.dumps({
@@ -128,8 +143,7 @@ class RemoteAcceptanceTests(unittest.TestCase):
         ):
             with self.subTest(case=case):
                 output = Path(self.tmp.name) / case
-                args = SimpleNamespace(local_smoke=True, allow_plaintext=False, output=output,
-                                       parallelism=1, tick_sample_ms=interval, min_worker_tick_hz=None)
+                args = self.options(output, local_smoke=True, tick_sample_ms=interval)
                 with (patch("remote_acceptance.scan_mesh", return_value=membership(workers)),
                       patch("remote_acceptance.request", return_value=metrics(fields, 180)),
                       patch("remote_acceptance.run_bot") as workload):
@@ -143,8 +157,7 @@ class RemoteAcceptanceTests(unittest.TestCase):
         self.write_workers()
         mesh, reference, workers = configured(self.mesh, self.manifest, local=False)
         output = Path(self.tmp.name) / "legacy"
-        args = SimpleNamespace(local_smoke=False, allow_plaintext=False, output=output,
-                               parallelism=1, tick_sample_ms=0, min_worker_tick_hz=None)
+        args = self.options(output)
         with (patch("remote_acceptance.verify_addresses", return_value={w.node: {} for w in workers}),
               patch("remote_acceptance.scan_mesh", return_value=membership(workers)),
               patch("remote_acceptance.request", side_effect=[metrics({}, count) for count in (0, 0, 5, 5)]),
@@ -162,8 +175,7 @@ class RemoteAcceptanceTests(unittest.TestCase):
         mesh, reference, workers = configured(self.mesh, self.manifest, local=False)
         output = Path(self.tmp.name).resolve() / "result"
         threshold = 18
-        args = SimpleNamespace(local_smoke=False, allow_plaintext=False, output=output,
-                               parallelism=1, tick_sample_ms=250, min_worker_tick_hz=threshold)
+        args = self.options(output, tick_sample_ms=250, min_worker_tick_hz=threshold)
         one_second = 1_000_000_000
         start = 50 * one_second
         report = {
@@ -226,8 +238,7 @@ class RemoteAcceptanceTests(unittest.TestCase):
         self.write_workers()
         mesh, reference, workers = configured(self.mesh, self.manifest, local=False)
         output = Path(self.tmp.name) / "cadence"
-        args = SimpleNamespace(local_smoke=False, allow_plaintext=False, output=output,
-                               parallelism=1, tick_sample_ms=250, min_worker_tick_hz=None)
+        args = self.options(output, tick_sample_ms=250)
         before = ({w.node: dict.fromkeys(COUNTERS, 0) for w in workers}, [w.node for w in workers])
         after = ({w.node: dict.fromkeys(COUNTERS, 180) for w in workers}, [w.node for w in workers])
 
@@ -253,6 +264,134 @@ class RemoteAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["status"], "failed")
         self.assertIn("a", result["worker_cadence"]["identity_errors"])
         self.assertEqual(result["witness"], {"entity": 23})
+
+    def report(self, expected, completed, elapsed_ns):
+        return {
+            **expected, "backend": "mesh", "world_nodes": 2, "ingress_endpoints": 2,
+            "rounds_completed": completed,
+            "workload_started_unix_ns": 50 * SECOND,
+            "workload_ended_unix_ns": 50 * SECOND + elapsed_ns,
+            "setup": {"errors": 0},
+            "workload": {
+                "errors": 0, "elapsed_ns": elapsed_ns,
+                "operations": {"input": {"attempts": expected["movers"] * completed},
+                               "observe": {"attempts": expected["observers"] * completed}},
+            },
+        }
+
+    def test_report_binds_requested_shape_and_real_operation_counts(self):
+        output = Path(self.tmp.name)
+        args = self.options(output, batch_aoi=True, parallelism=8)
+        expected = requested_workload(args, json.loads(self.mesh.read_text()))
+        path = output / "report.json"
+        good = self.report(expected, 20, 960 * 10**6)
+        path.write_text(json.dumps(good))
+        self.assertEqual(validate_report(expected, [None, None], output, 0), good)
+        for key, value in {
+            "backend": "local", "world_nodes": 1, "ingress_endpoints": 1, "scenario": "slg",
+            "distribution": "walk", "entities_requested": 47, "entities_spawned": 47,
+            "observers": 1, "movers": 1, "seed": 7, "batch_aoi": False, "parallelism": 1,
+            "duration_requested_ns": 333 * 10**6, "rounds_requested": 1, "tick_interval_ns": 2 * TICK,
+        }.items():
+            with self.subTest(key=key):
+                path.write_text(json.dumps({**good, key: value}))
+                with self.assertRaisesRegex(ValueError, key):
+                    validate_report(expected, [None, None], output, 0)
+        for operation in ("observe", "input"):
+            with self.subTest(operation=operation):
+                report = self.report(expected, 20, 960 * 10**6)
+                report["workload"]["operations"][operation]["attempts"] = 1
+                path.write_text(json.dumps(report))
+                with self.assertRaisesRegex(ValueError, operation + " attempts"):
+                    validate_report(expected, [None, None], output, 0)
+
+    def test_unpaced_timing_can_finish_last_round_early_or_overrun(self):
+        output = Path(self.tmp.name)
+        args = self.options(output)
+        expected = requested_workload(args, json.loads(self.mesh.read_text()))
+        path = output / "report.json"
+        for completed, elapsed in ((20, 960 * 10**6), (2, 1050 * 10**6)):
+            with self.subTest(completed=completed):
+                report = self.report(expected, completed, elapsed)
+                for key in ("batch_aoi", "round_interval_ns"):
+                    del report[key]  # Go omits zero-valued optional fields.
+                path.write_text(json.dumps(report))
+                self.assertEqual(validate_report(expected, [None, None], output, 0), report)
+        path.write_text(json.dumps(self.report(expected, 2, 333 * 10**6)))
+        with self.assertRaisesRegex(ValueError, "ended before"):
+            validate_report(expected, [None, None], output, 0)
+
+    def test_slg_binds_camera_offers_and_allows_state_driven_march_counts(self):
+        output = Path(self.tmp.name)
+        args = self.options(output, scenario="slg", distribution="zoom", samples=3)
+        expected = requested_workload(args, json.loads(self.mesh.read_text()))
+        report = self.report(expected, 3, 100 * 10**6)
+        report["workload"]["operations"] = {
+            "camera_lod0": {"attempts": 4}, "camera_lod1": {"attempts": 4},
+            "camera_lod2": {"attempts": 4}, "march": {"attempts": 3},
+        }
+        path = output / "report.json"
+        path.write_text(json.dumps(report))
+        self.assertEqual(validate_report(expected, [None, None], output, 0), report)
+        report["workload"]["operations"]["camera_lod2"]["attempts"] = 3
+        path.write_text(json.dumps(report))
+        with self.assertRaisesRegex(ValueError, "camera attempts"):
+            validate_report(expected, [None, None], output, 0)
+
+    def test_explicit_schedule_preserves_missed_rounds_and_raw_failure(self):
+        self.write_workers()
+        mesh, reference, workers = configured(self.mesh, self.manifest, local=False)
+        for status, gate_error in ((0, "Bot schedule gate failed"), (1, "bot exited with status 1"),
+                                   (None, "bot exceeded the run timeout")):
+            with self.subTest(status=status):
+                output = Path(self.tmp.name) / f"fixed-{status}"
+                args = self.options(output, duration="1.5s", round_interval="500ms", max_bot_start_lag_ms=200)
+                expected = requested_workload(args, mesh)
+                report = self.report(expected, 2, 1500 * 10**6)
+                report["round_schedule"] = {"started": 2, "missed": 1, "interrupted": 0, "overran_slot": 0}
+                report["cadence_lag_ns"] = {"max": 150 * 10**6}
+                raw = json.dumps(report).encode()
+
+                def bot(command, **kwargs):
+                    self.assertEqual(command[command.index("-duration") + 1], "1500000000ns")
+                    self.assertEqual(command[command.index("-round-interval") + 1], "500000000ns")
+                    if status is None:
+                        raise subprocess.TimeoutExpired(command, args.timeout, output=b"{", stderr=b"private-peer")
+                    return subprocess.CompletedProcess(command, status, stdout=raw, stderr=b"private-peer")
+
+                before = ({w.node: dict.fromkeys(COUNTERS, 0) for w in workers}, [])
+                after = ({w.node: dict.fromkeys(COUNTERS, 10) for w in workers}, [])
+                with (patch("remote_acceptance.verify_addresses", return_value={w.node: {} for w in workers}),
+                      patch("remote_acceptance.scan_mesh", return_value=membership(workers)),
+                      patch("remote_acceptance.sample_metrics", side_effect=[before, after]),
+                      patch("remote_acceptance.subprocess.run", side_effect=bot),
+                      patch("remote_acceptance.witness", return_value={"entity": 23}),
+                      self.assertRaisesRegex(ValueError, gate_error)):
+                    accept(args, mesh, reference, workers)
+                evidence = json.loads((output / "acceptance.json").read_text())
+                schedule = json.loads((output / "bot-schedule.json").read_text())
+                self.assertEqual(evidence["status"], "failed")
+                self.assertEqual(evidence["requested_workload"], expected)
+                self.assertEqual(evidence["bot_schedule"]["failures"], schedule["failures"])
+                self.assertEqual((output / "bot.log").read_bytes(), b"[REDACTED]")
+                self.assertEqual((output / "report.json").read_bytes(), b"{" if status is None else raw)
+                if status is not None:
+                    self.assertEqual(schedule["missed"], 1)
+                    self.assertEqual(schedule["input_attempts"], 6)
+                    self.assertEqual(schedule["expected_input_attempts"], 9)
+                else:
+                    self.assertIn("bot report unavailable or malformed", schedule["failures"])
+                if status == 0:
+                    self.assertEqual(evidence["witness"], {"entity": 23})
+
+    def test_request_exposes_http_status_without_error_body(self):
+        endpoint, path = "http://127.0.0.1:1", "/readyz"
+        response = HTTPError(endpoint + path, 503, "unavailable", {}, io.BytesIO(b"private-peer"))
+        with patch("remote_acceptance.OPENER.open", side_effect=response):
+            with self.assertRaises(AcceptanceHTTPStatus) as raised:
+                request(endpoint, path)
+        self.assertEqual(raised.exception.status, 503)
+        self.assertEqual(str(raised.exception), endpoint + path + " returned HTTP 503")
 
 
 if __name__ == "__main__":

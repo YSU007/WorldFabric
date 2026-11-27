@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 import capacity
+from workload_schedule import go_duration_ns
 
 
 SECOND = 1_000_000_000
@@ -28,6 +29,14 @@ REPORT = {
 
 
 class BotRoundScheduleTests(unittest.TestCase):
+    def test_go_duration_is_canonicalized_to_exact_nanoseconds(self):
+        self.assertEqual(go_duration_ns("1h2m3.004005006s"), 3_723_004_005_006)
+        self.assertEqual(go_duration_ns("+.010µs1ns1.5μs"), 1511)
+        self.assertEqual(go_duration_ns("9223372036854775807ns"), (1 << 63) - 1)
+        for invalid in ("0s", "-1s", "1", "1s/2", "1.ss", "9223372036854775808ns"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                go_duration_ns(invalid)
+
     def test_fixed_window_and_exact_start_lag_threshold(self):
         summary = capacity.summarize_bot_schedule(REPORT, None, 250)
         self.assertEqual(summary["failures"], [])

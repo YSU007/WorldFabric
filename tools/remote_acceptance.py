@@ -23,6 +23,7 @@ from uuid import UUID, uuid4
 from worker_cadence import (
     METRICS_RESPONSE_LIMIT, add_tick_arguments, collect_worker_ticks, validate_tick_arguments, write_worker_cadence,
 )
+from workload_schedule import go_duration_ns, summarize_bot_schedule
 
 
 HTTP_LIMIT = 8 << 20
@@ -50,6 +51,12 @@ OPENER = build_opener(ProxyHandler({}), NoRedirect())
 
 class WorkerIdentityError(ValueError):
     pass
+
+
+class AcceptanceHTTPStatus(ValueError):
+    def __init__(self, endpoint, path, status):
+        super().__init__(f"{endpoint}{path} returned HTTP {status}")
+        self.status = status
 
 
 @dataclass(frozen=True)
@@ -195,12 +202,12 @@ def request(endpoint, path, token=None, value=None, limit=HTTP_LIMIT, timeout=5)
     try:
         with OPENER.open(Request(endpoint + path, data=body, headers=headers), timeout=timeout) as response:
             if response.status != 200:
-                raise ValueError(f"{endpoint}{path} returned unexpected HTTP {response.status}")
+                raise AcceptanceHTTPStatus(endpoint, path, response.status)
             raw = response.read(limit + 1)
     except HTTPError as err:
         # Do not archive untrusted error bodies, which could echo credentials.
         err.close()
-        raise ValueError(f"{endpoint}{path} returned HTTP {err.code}") from None
+        raise AcceptanceHTTPStatus(endpoint, path, err.code) from None
     if len(raw) > limit:
         raise ValueError(f"{endpoint}{path} exceeded the response limit")
     return raw
@@ -359,9 +366,11 @@ def run_bot(args, workers, mesh, output):
         "-seed", str(args.seed),
     ]
     if args.samples is None:
-        command.extend(("-duration", args.duration or "3s"))
+        command.extend(("-duration", f"{go_duration_ns(args.duration or '3s')}ns"))
     else:
         command.extend(("-samples", str(args.samples)))
+    if args.round_interval is not None:
+        command.extend(("-round-interval", f"{go_duration_ns(args.round_interval)}ns"))
     if args.batch_aoi:
         command.append("-batch-aoi")
     if args.scenario == "mmo":
@@ -379,25 +388,124 @@ def run_bot(args, workers, mesh, output):
     return job.returncode
 
 
-def validate_report(args, workers, output, code):
+def requested_workload(args, mesh):
+    tick = mesh.get("tick_interval")
+    if type(tick) is not int or tick <= 0:
+        raise ValueError("mesh needs a positive integer tick_interval in nanoseconds")
+    duration = go_duration_ns(args.duration or "3s") if args.samples is None else 0
+    interval = go_duration_ns(args.round_interval) if args.round_interval is not None else 0
+    if interval > 3600 * 10**9:
+        raise ValueError("round-interval must be at most one hour")
+    slot = interval or tick
+    return {
+        "scenario": args.scenario,
+        "distribution": args.distribution,
+        "entities_requested": args.entities,
+        "entities_spawned": args.entities,
+        "observers": args.observers,
+        "movers": args.movers,
+        "seed": args.seed,
+        "batch_aoi": args.batch_aoi,
+        "parallelism": args.parallelism,
+        "tick_interval_ns": tick,
+        "duration_requested_ns": duration,
+        "round_interval_ns": interval,
+        "rounds_requested": args.samples if args.samples is not None else (duration + slot - 1) // slot,
+    }
+
+
+def report_attempts(operations, name):
+    row = operations.get(name, {})
+    attempts = row.get("attempts", 0) if isinstance(row, dict) else None
+    if type(attempts) is not int or attempts < 0:
+        raise ValueError(f"bot report has an invalid {name} attempt count")
+    return attempts
+
+
+def validate_report(expected, workers, output, code):
     if code != 0:
         raise ValueError(f"bot exited with status {code}")
     report = json.loads((output / "report.json").read_text())
-    work = report["workload"]
-    operation = "observe" if args.scenario == "mmo" else "camera_lod"
-    if (report["backend"] != "mesh" or report["scenario"] != args.scenario
-            or report["world_nodes"] != len(workers) or report["ingress_endpoints"] != len(workers)
-            or report["entities_spawned"] != args.entities or report["rounds_completed"] <= 0
-            or report.get("parallelism", 1) != args.parallelism
-            or (args.samples is not None and report["rounds_completed"] != args.samples)
-            or report["setup"]["errors"] != 0 or work["errors"] != 0
-            or not any(name.startswith(operation) and row["attempts"] > 0 for name, row in work["operations"].items())):
-        raise ValueError("bot report does not demonstrate the required mesh workload")
+    if not isinstance(report, dict):
+        raise ValueError("bot report must be a JSON object")
+    defaults = {"parallelism": 1, "batch_aoi": False, "round_interval_ns": 0, "duration_requested_ns": 0}
+    fields = {**expected, "backend": "mesh", "world_nodes": len(workers), "ingress_endpoints": len(workers)}
+    for field, wanted in fields.items():
+        observed = report.get(field, defaults.get(field))
+        if type(observed) is not type(wanted) or observed != wanted:
+            raise ValueError(f"bot report {field} does not match requested workload")
+
+    requested, completed = expected["rounds_requested"], report["rounds_completed"]
+    duration, interval = expected["duration_requested_ns"], expected["round_interval_ns"]
+    if type(completed) is not int or not 0 <= completed <= requested:
+        raise ValueError("bot report has an invalid completed-round count")
+    if not interval and (completed == 0 or (duration == 0 and completed != requested)):
+        raise ValueError("bot did not complete the requested minimum workload")
+    setup, work = report.get("setup"), report.get("workload")
+    if not isinstance(setup, dict) or not isinstance(work, dict):
+        raise ValueError("bot report must contain setup and workload measurements")
+    begin, end = (report.get(f"workload_{side}_unix_ns") for side in ("started", "ended"))
+    elapsed = work.get("elapsed_ns")
+    slot = interval or expected["tick_interval_ns"]
+    if (type(begin) is not int or type(end) is not int or type(elapsed) is not int
+            or begin <= 0 or elapsed <= 0 or end - begin != elapsed):
+        raise ValueError("bot report has an invalid workload window")
+    if not interval:
+        minimum_elapsed = duration if completed < requested else (requested - 1) * slot
+        if elapsed < minimum_elapsed:
+            raise ValueError("bot workload ended before its last scheduled round or duration")
+    if any(type(phase.get("errors")) is not int or phase["errors"] != 0 for phase in (setup, work)):
+        raise ValueError("bot report contains setup or workload errors")
+    operations = work.get("operations")
+    if not isinstance(operations, dict):
+        raise ValueError("bot report has invalid workload operation counts")
+
+    started = completed
+    if interval:
+        schedule = report.get("round_schedule")
+        started = schedule.get("started") if isinstance(schedule, dict) else None
+        if type(started) is not int or not completed <= started <= requested:
+            raise ValueError("bot report has an invalid started-round count")
+    if expected["scenario"] == "mmo":
+        exact_per_round = {"input": expected["movers"], "observe": expected["observers"]}
+        counts = {name: report_attempts(operations, name) for name in exact_per_round}
+    else:
+        exact_per_round = {"camera": expected["observers"]}
+        counts = {"camera": sum(report_attempts(operations, f"camera_lod{zoom}") for zoom in range(3))}
+        # The first completed round can launch each troop. Later rounds
+        # only launch troops whose previous march already arrived.
+        marches = report_attempts(operations, "march")
+        if not (expected["movers"] if completed else 0) <= marches <= expected["movers"] * started:
+            raise ValueError("bot report march attempts do not match the offered troops")
+    for name, per_round in exact_per_round.items():
+        if not completed * per_round <= counts[name] <= started * per_round:
+            raise ValueError(f"bot report {name} attempts do not match the offered rounds")
     return report
+
+
+def record_schedule(output, expected, args):
+    report_issue = None
+    try:
+        report = json.loads((output / "report.json").read_text())
+    except (OSError, ValueError):
+        report = None
+    if not isinstance(report, dict):
+        report = {}
+        report_issue = "bot report unavailable or malformed"
+    summary = summarize_bot_schedule(report, args.samples, args.max_bot_start_lag_ms)
+    for field in ("round_interval_ns", "duration_requested_ns"):
+        summary[f"expected_{field}"] = expected[field]
+        if summary[field] != expected[field]:
+            summary["failures"].append(f"{field} did not match the requested schedule")
+    if report_issue:
+        summary["failures"].append(report_issue)
+    save_json(output / "bot-schedule.json", summary)
+    return summary
 
 
 def accept(args, mesh, reference, workers):
     local = args.local_smoke
+    expected = requested_workload(args, mesh)
     ips = verify_addresses(workers, local, args.allow_plaintext)
     output = args.output.resolve()
     output.mkdir(mode=0o700)
@@ -408,6 +516,7 @@ def accept(args, mesh, reference, workers):
         "world": mesh["world"], "space": mesh["space"],
         "inventory_reference": reference,
         "parallelism": args.parallelism,
+        "requested_workload": expected,
         "workers": [{"node": w.node, "cell": w.cell, "endpoint": w.endpoint, "ops": w.ops,
                      "host_id": w.host_id, "resolved": ips[w.node]} for w in workers],
     }
@@ -435,14 +544,21 @@ def accept(args, mesh, reference, workers):
                 raise
             return raw
 
-        with ExitStack() as sampling:
-            if require_identity:
-                sampling.enter_context(collect_worker_ticks(
-                    output / "worker-ticks.jsonl", diagnostics, args.tick_sample_ms, fetch_metrics,
-                    lambda err: scrub(str(err).encode(), mesh).decode(),
-                ))
-            code = run_bot(args, workers, mesh, output)
-        report = validate_report(args, workers, output, code)
+        schedule_failures = []
+        try:
+            with ExitStack() as sampling:
+                if require_identity:
+                    sampling.enter_context(collect_worker_ticks(
+                        output / "worker-ticks.jsonl", diagnostics, args.tick_sample_ms, fetch_metrics,
+                        lambda err: scrub(str(err).encode(), mesh).decode(),
+                    ))
+                code = run_bot(args, workers, mesh, output)
+        finally:
+            if expected["round_interval_ns"]:
+                schedule = record_schedule(output, expected, args)
+                schedule_failures = schedule["failures"]
+                summary["bot_schedule"] = {"summary": "bot-schedule.json", "failures": schedule_failures}
+        report = validate_report(expected, workers, output, code)
         gate_failures = []
         cadence_incomplete = []
         if require_identity:
@@ -465,6 +581,8 @@ def accept(args, mesh, reference, workers):
         summary.update(counter_deltas=delta, rounds_completed=report["rounds_completed"])
         if identity_errors:
             raise WorkerIdentityError(f"Worker cadence identity check failed ({', '.join(identity_errors.values())})")
+        if schedule_failures:
+            raise ValueError(f"Bot schedule gate failed ({', '.join(schedule_failures)}), see {output / 'bot-schedule.json'}")
         if gate_failures:
             raise ValueError(f"Worker Tick gate failed ({', '.join(gate_failures)}), see {output / 'worker-cadence.json'}")
         if cadence_incomplete:
@@ -503,11 +621,17 @@ def main():
     schedule = parser.add_mutually_exclusive_group()
     schedule.add_argument("--duration")
     schedule.add_argument("--samples", type=int)
+    parser.add_argument("--round-interval", help="positive Go duration between offered rounds, independent of the Worker Tick")
+    parser.add_argument("--max-bot-start-lag-ms", type=int, help="maximum allowed start lag with --round-interval")
     parser.add_argument("--timeout", type=int, default=180)
     add_tick_arguments(parser)
     args = parser.parse_args()
     try:
         validate_tick_arguments(args)
+        if args.max_bot_start_lag_ms is not None and (
+            args.round_interval is None or not 0 <= args.max_bot_start_lag_ms <= 3_600_000
+        ):
+            raise ValueError("--max-bot-start-lag-ms requires --round-interval and must be between 0 and 3600000")
     except ValueError as err:
         parser.error(str(err))
     args.mesh = args.mesh.resolve()

@@ -964,3 +964,16 @@
 | Known Limitations | 本机容量样本低于 18 Hz 观测门槛。独立物理部署及生产故障恢复窗口待验证。 |
 | Risks | 进程统计需要读取当前任务启动的进程。受限环境在报告中单独记录缺失项。 |
 | Next Phase | 补齐 Ghost 多来源生命周期，并分离等量发压中的 Worker、Bot 和投票成员开销。 |
+
+### Phase 9 · 本地多来源 Ghost
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 进程内边界、区域、显式句柄和主动预测通过同一 Ghost 表维护镜像。 |
+| Code Changes | `Space` 增加有界兴趣来源、幂等释放、按移动版本提交预测以及模拟时间到期事件。 |
+| Architecture Decisions | 每实体和 Cell 维护一份公开投影。真实归属和可见性独立。路径框根据拓扑重新计算，Fixed Tick 和 Hybrid 沿原有边界过期。 |
+| Test Results | World、Ghost、集成、两个 Profile 及 Worker 竞态测试通过，示例和 Go 1.23 短测通过。 [运行证据](../benchmark/phase-9-local-ghost-interest.md) |
+| Benchmark Results | 采用状态不变量验收。 |
+| Known Limitations | 进程间的区域查询目前使用缓存和 Pull。 |
+| Risks | 区域订阅启用时，移动需核对有界注册集合，区域重叠和覆盖量影响该配置的成本。 |
+| Next Phase | 本机独立 Worker 验证共享区域引用及其释放。 |

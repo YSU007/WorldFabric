@@ -1,0 +1,242 @@
+=== RUN   TestTopologyEpochExhaustionDoesNotPublishPartialPlacement
+--- PASS: TestTopologyEpochExhaustionDoesNotPublishPartialPlacement (0.00s)
+=== RUN   TestChunkVersionAndIsolation
+--- PASS: TestChunkVersionAndIsolation (0.00s)
+=== RUN   TestPlanAtomicCapacityFailureAndGroupIsolation
+--- PASS: TestPlanAtomicCapacityFailureAndGroupIsolation (0.00s)
+=== RUN   TestPlanReplacementSurvivesCellAndTopologyMigration
+--- PASS: TestPlanReplacementSurvivesCellAndTopologyMigration (0.00s)
+=== RUN   TestPlanDespawnReleasesTimerCapacity
+--- PASS: TestPlanDespawnReleasesTimerCapacity (0.00s)
+=== RUN   TestSimulationEventAndHybridBoundaries
+=== RUN   TestSimulationEventAndHybridBoundaries/event
+=== RUN   TestSimulationEventAndHybridBoundaries/hybrid
+=== RUN   TestSimulationEventAndHybridBoundaries/fixed
+--- PASS: TestSimulationEventAndHybridBoundaries (0.00s)
+    --- PASS: TestSimulationEventAndHybridBoundaries/event (0.00s)
+    --- PASS: TestSimulationEventAndHybridBoundaries/hybrid (0.00s)
+    --- PASS: TestSimulationEventAndHybridBoundaries/fixed (0.00s)
+=== RUN   TestEventRunnerDoesNotAdvanceToFutureDeadline
+--- PASS: TestEventRunnerDoesNotAdvanceToFutureDeadline (0.10s)
+=== RUN   TestElapsedPlanRunsInDeadlineOrderWithoutRewinding
+--- PASS: TestElapsedPlanRunsInDeadlineOrderWithoutRewinding (0.00s)
+=== RUN   TestGhostLeasesShareOneProjectionAcrossOwnershipChanges
+--- PASS: TestGhostLeasesShareOneProjectionAcrossOwnershipChanges (0.00s)
+=== RUN   TestGhostPredictionReplacesAndExpiresOnLogicalBoundaries
+=== RUN   TestGhostPredictionReplacesAndExpiresOnLogicalBoundaries/event
+=== RUN   TestGhostPredictionReplacesAndExpiresOnLogicalBoundaries/hybrid
+=== RUN   TestGhostPredictionReplacesAndExpiresOnLogicalBoundaries/fixed
+--- PASS: TestGhostPredictionReplacesAndExpiresOnLogicalBoundaries (0.00s)
+    --- PASS: TestGhostPredictionReplacesAndExpiresOnLogicalBoundaries/event (0.00s)
+    --- PASS: TestGhostPredictionReplacesAndExpiresOnLogicalBoundaries/hybrid (0.00s)
+    --- PASS: TestGhostPredictionReplacesAndExpiresOnLogicalBoundaries/fixed (0.00s)
+=== RUN   TestGhostTopologyDropsRemovedTargetsAndRemapsPrediction
+--- PASS: TestGhostTopologyDropsRemovedTargetsAndRemapsPrediction (0.00s)
+=== RUN   TestGhostRegistrationHonorsCancellationAndDespawnFreesBudget
+--- PASS: TestGhostRegistrationHonorsCancellationAndDespawnFreesBudget (0.00s)
+=== RUN   TestPolygonObserverAcrossCells
+--- PASS: TestPolygonObserverAcrossCells (0.00s)
+=== RUN   TestTopologySplitBoundaryMoveAndMergePreserveLivePlacement
+--- PASS: TestTopologySplitBoundaryMoveAndMergePreserveLivePlacement (0.00s)
+=== RUN   TestTopologyChangeIDIsReplayableAndGeometryNoop
+--- PASS: TestTopologyChangeIDIsReplayableAndGeometryNoop (0.00s)
+=== RUN   TestConcurrentTopologyChangesKeepConsistentReaders
+--- PASS: TestConcurrentTopologyChangesKeepConsistentReaders (0.00s)
+=== RUN   TestTopologyConcurrentCellClaimIsUniqueAcrossWorld
+--- PASS: TestTopologyConcurrentCellClaimIsUniqueAcrossWorld (0.00s)
+=== RUN   TestWorldIdentityAndChunkAddressing
+--- PASS: TestWorldIdentityAndChunkAddressing (0.00s)
+=== RUN   TestWorldTickAOIAndEventReplay
+--- PASS: TestWorldTickAOIAndEventReplay (0.00s)
+=== RUN   TestRejectedWritesAndTimerInputs
+--- PASS: TestRejectedWritesAndTimerInputs (0.00s)
+=== RUN   TestTimerAtLastTick
+--- PASS: TestTimerAtLastTick (0.00s)
+=== RUN   TestConcurrentReadsAndWrites
+--- PASS: TestConcurrentReadsAndWrites (0.00s)
+=== RUN   TestRunnerCancelAndSingleOwner
+--- PASS: TestRunnerCancelAndSingleOwner (0.00s)
+PASS
+ok  	distributed_world_engine/engine/world	0.540s
+=== RUN   TestTableOrdersByAuthorityThenVersion
+--- PASS: TestTableOrdersByAuthorityThenVersion (0.00s)
+=== RUN   TestTableCopiesComponentMapsAndBytes
+--- PASS: TestTableCopiesComponentMapsAndBytes (0.00s)
+=== RUN   TestTableRejectsInvalidFrames
+=== RUN   TestTableRejectsInvalidFrames/owner
+=== RUN   TestTableRejectsInvalidFrames/epoch
+=== RUN   TestTableRejectsInvalidFrames/entity_ID
+=== RUN   TestTableRejectsInvalidFrames/view_version
+=== RUN   TestTableRejectsInvalidFrames/kind
+=== RUN   TestTableRejectsInvalidFrames/position
+=== RUN   TestTableRejectsInvalidFrames/component_key
+=== RUN   TestTableRejectsInvalidFrames/component_size
+--- PASS: TestTableRejectsInvalidFrames (0.00s)
+    --- PASS: TestTableRejectsInvalidFrames/owner (0.00s)
+    --- PASS: TestTableRejectsInvalidFrames/epoch (0.00s)
+    --- PASS: TestTableRejectsInvalidFrames/entity_ID (0.00s)
+    --- PASS: TestTableRejectsInvalidFrames/view_version (0.00s)
+    --- PASS: TestTableRejectsInvalidFrames/kind (0.00s)
+    --- PASS: TestTableRejectsInvalidFrames/position (0.00s)
+    --- PASS: TestTableRejectsInvalidFrames/component_key (0.00s)
+    --- PASS: TestTableRejectsInvalidFrames/component_size (0.00s)
+=== RUN   TestTablePreservesIndexOnCoordinateFailure
+--- PASS: TestTablePreservesIndexOnCoordinateFailure (0.00s)
+PASS
+ok  	distributed_world_engine/engine/ghost	0.563s
+=== RUN   TestGhostLifecycleAndClientContinuity
+--- PASS: TestGhostLifecycleAndClientContinuity (0.00s)
+=== RUN   TestCellAndGlobalQueriesAtExactBoundary
+--- PASS: TestCellAndGlobalQueriesAtExactBoundary (0.00s)
+=== RUN   TestConcurrentCrossingsConserveGlobalEntity
+--- PASS: TestConcurrentCrossingsConserveGlobalEntity (0.00s)
+PASS
+ok  	distributed_world_engine/tests/integration	0.971s
+ok  	distributed_world_engine/engine/world	2.727s
+ok  	distributed_world_engine/engine/ghost	2.753s
+ok  	distributed_world_engine/tests/integration	2.207s
+
+Integrated commit 1ac19f06608ef95bc300464a3cf3683432686900
+ok  	distributed_world_engine/engine/balance	1.235s
+ok  	distributed_world_engine/engine/entity	1.357s
+ok  	distributed_world_engine/engine/foundation	2.513s
+ok  	distributed_world_engine/engine/ghost	2.578s
+ok  	distributed_world_engine/engine/interest	1.202s
+ok  	distributed_world_engine/engine/movement	1.249s
+ok  	distributed_world_engine/engine/partition	1.220s
+ok  	distributed_world_engine/engine/profile	1.237s
+ok  	distributed_world_engine/engine/simulation	1.217s
+ok  	distributed_world_engine/engine/spatial	1.292s
+ok  	distributed_world_engine/engine/world	1.318s
+ok  	distributed_world_engine/profiles/mmo	1.210s
+ok  	distributed_world_engine/profiles/slg	1.363s
+ok  	distributed_world_engine/tests/integration	1.329s
+ok  	distributed_world_engine/internal/meshnode	6.069s
+go run ./cmd/worldd
+{"tick":0,"simulation_time":"0s","aoi":{"reset":true,"changes":[{"kind":"enter","id":2,"version":1,"view":{"ID":2,"Kind":"landmark","Position":{"X":0,"Y":1},"Version":1,"Components":null}}]}}
+{"tick":1,"simulation_time":"1s","aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":2,"view":{"ID":1,"Kind":"rover","Position":{"X":-1,"Y":0},"Version":2,"Components":null}}]}}
+{"tick":2,"simulation_time":"2s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":3,"view":{"ID":1,"Kind":"rover","Position":{"X":1,"Y":0},"Version":3,"Components":null}}]}}
+{"tick":3,"simulation_time":"3s","aoi":{"reset":false,"changes":[{"kind":"leave","id":1,"version":3}]}}
+{"tick":4,"simulation_time":"4s","events":[1],"aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":6,"view":{"ID":1,"Kind":"rover","Position":{"X":0,"Y":0},"Version":6,"Components":null}}]}}
+{"tick":5,"simulation_time":"5s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":7,"view":{"ID":1,"Kind":"rover","Position":{"X":2,"Y":0},"Version":7,"Components":null}}]}}
+go run ./examples/mmo_world
+tick=0 player=2 x=-1.00 cell=west epoch=1 visible=2
+tick=1 player=2 x=-0.60 cell=west epoch=1 visible=2
+tick=2 player=2 x=-0.20 cell=west epoch=1 visible=2
+tick=3 player=2 x=0.20 cell=east epoch=2 visible=2
+tick=4 player=2 x=0.60 cell=east epoch=2 visible=2
+tick=5 player=2 x=1.00 cell=east epoch=2 visible=2
+go run ./examples/slg_world
+elapsed=0s troop=4 status=marching position=-4.0 committed=-4.0 cell=west epoch=1
+elapsed=500ms troop=4 status=marching position=-3.0 committed=-4.0 cell=west epoch=1
+elapsed=1s troop=4 status=marching position=-2.0 committed=-4.0 cell=west epoch=1
+elapsed=1.5s troop=4 status=marching position=-1.0 committed=-4.0 cell=west epoch=1
+elapsed=2s troop=4 status=marching position=0.0 committed=0.0 cell=east epoch=2
+elapsed=2.5s troop=4 status=marching position=1.0 committed=0.0 cell=east epoch=2
+elapsed=3s troop=4 status=marching position=2.0 committed=0.0 cell=east epoch=2
+elapsed=3.5s troop=4 status=marching position=3.0 committed=0.0 cell=east epoch=2
+elapsed=4s troop=4 status=arrived position=4.0 committed=4.0 cell=east epoch=2
+camera detailed=3 eastern-overview=2
+chunk=(-1,0) cities=1 resources=0 troops=0
+chunk=(0,0) cities=0 resources=1 troops=1
+# internal/goarch
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# internal/unsafeheader
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# internal/byteorder
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# internal/coverage/rtcov
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# internal/cpu
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# internal/godebugs
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# internal/goexperiment
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# internal/goos
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# internal/profilerecord
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# internal/asan
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# internal/msan
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# math/bits
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# internal/trace/tracev2
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# internal/runtime/pprof/label
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# unicode/utf8
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# sync/atomic
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# cmp
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# unicode
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# encoding
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# crypto/internal/fips140/alias
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# crypto/internal/constanttime
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# crypto/internal/fips140deps/time
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# crypto/internal/boring/sig
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+# unicode/utf16
+compile: version "go1.27.1" does not match go tool version "go1.23.0"
+FAIL	distributed_world_engine/engine/balance [build failed]
+FAIL	distributed_world_engine/engine/entity [build failed]
+FAIL	distributed_world_engine/engine/foundation [build failed]
+FAIL	distributed_world_engine/engine/ghost [build failed]
+FAIL	distributed_world_engine/engine/interest [build failed]
+FAIL	distributed_world_engine/engine/movement [build failed]
+FAIL	distributed_world_engine/engine/partition [build failed]
+FAIL	distributed_world_engine/engine/profile [build failed]
+FAIL	distributed_world_engine/engine/simulation [build failed]
+FAIL	distributed_world_engine/engine/spatial [build failed]
+FAIL	distributed_world_engine/engine/world [build failed]
+FAIL	distributed_world_engine/profiles/mmo [build failed]
+FAIL	distributed_world_engine/profiles/slg [build failed]
+FAIL	distributed_world_engine/tests/integration [build failed]
+FAIL
+
+Go 1.23 retry with matched GOROOT and isolated build cache
+go version go1.23.0 darwin/arm64
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/bot	0.526s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	0.408s
+ok  	distributed_world_engine/engine/balance	0.473s
+ok  	distributed_world_engine/engine/entity	0.651s
+ok  	distributed_world_engine/engine/foundation	0.669s
+ok  	distributed_world_engine/engine/ghost	0.658s
+ok  	distributed_world_engine/engine/interest	0.644s
+ok  	distributed_world_engine/engine/movement	0.657s
+ok  	distributed_world_engine/engine/partition	0.666s
+ok  	distributed_world_engine/engine/profile	0.684s
+ok  	distributed_world_engine/engine/simulation	0.629s
+ok  	distributed_world_engine/engine/spatial	0.593s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/engine/world	0.584s
+ok  	distributed_world_engine/examples/slg_world	0.595s
+ok  	distributed_world_engine/internal/authority	1.085s
+ok  	distributed_world_engine/internal/authoritykv	4.129s
+ok  	distributed_world_engine/internal/gateway	0.498s
+ok  	distributed_world_engine/internal/meshdir	0.547s
+ok  	distributed_world_engine/internal/meshnode	0.987s
+ok  	distributed_world_engine/internal/meshreplica	0.440s
+ok  	distributed_world_engine/internal/ops	0.628s
+ok  	distributed_world_engine/internal/profilemesh	0.852s
+ok  	distributed_world_engine/internal/telemetry	0.601s
+ok  	distributed_world_engine/internal/workload	0.574s
+ok  	distributed_world_engine/profiles/mmo	0.687s
+ok  	distributed_world_engine/profiles/slg	0.501s
+ok  	distributed_world_engine/protocol/mesh	0.622s
+ok  	distributed_world_engine/tests/chaos	0.859s
+ok  	distributed_world_engine/tests/distributed	0.464s
+ok  	distributed_world_engine/tests/integration	0.654s

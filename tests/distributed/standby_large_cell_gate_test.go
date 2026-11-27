@@ -30,6 +30,13 @@ type etcdPutGate struct {
 
 func startEtcdPutGate(t *testing.T, upstream, keySuffix string, skip uint64, discardACK bool) *etcdPutGate {
 	t.Helper()
+	return startMatchingEtcdPutGate(t, upstream, func(key string) bool {
+		return strings.HasSuffix(key, keySuffix)
+	}, skip, discardACK)
+}
+
+func startMatchingEtcdPutGate(t *testing.T, upstream string, match func(string) bool, skip uint64, discardACK bool) *etcdPutGate {
+	t.Helper()
 	target, err := url.Parse(upstream)
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +71,7 @@ func startEtcdPutGate(t *testing.T, upstream, keySuffix string, skip uint64, dis
 			return
 		}
 		for _, operation := range txn.Success {
-			if !strings.HasSuffix(string(operation.Put.Key), keySuffix) {
+			if !match(string(operation.Put.Key)) {
 				continue
 			}
 			if matching.Add(1) <= skip {

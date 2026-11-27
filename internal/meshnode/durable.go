@@ -262,7 +262,12 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	var workTopology *authority.WorkTickTopology
 	var workStats authority.WorkTickSampleStats
 	if n.workIndex != nil {
-		work, workTopology, workStats, err = n.workIndex.ListForTick(ctx, n.identity(), integrate)
+		if n.config.FusedWorkTickRead {
+			work, workTopology, workStats, err = n.workIndex.ListForFusedTick(ctx, n.identity(), integrate)
+			n.load.workTickSample.observeFusion(workStats)
+		} else {
+			work, workTopology, workStats, err = n.workIndex.ListForTick(ctx, n.identity(), integrate)
+		}
 		records, revision = work.Records, work.Revision
 	} else {
 		records, revision, err = n.store.ListTickRevision(ctx, integrate)

@@ -215,6 +215,8 @@ def run_case(args, scenario, workers, binaries):
             settings["scoped_work_index"] = True
         if args.revisioned_work_index:
             settings["revisioned_work_index"] = True
+        if args.fused_work_tick_read:
+            settings["fused_work_tick_read"] = True
         if args.durable_tick_parallelism is not None:
             settings["durable_tick_parallelism"] = args.durable_tick_parallelism
         if args.durable_motion_batch_size is not None:
@@ -336,6 +338,8 @@ def main():
     parser.add_argument("--npc-patrol", action="store_true", help="enable patrol for background MMO NPCs")
     parser.add_argument("--scoped-work-index", action="store_true", help="read durable tick records by Worker ownership")
     parser.add_argument("--revisioned-work-index", action="store_true", help="enable revisioned cold record reuse in the temporary store")
+    parser.add_argument("--fused-work-tick-read", action="store_true",
+                        help="combine bounded work-index and authority reads (requires --revisioned-work-index)")
     parser.add_argument("--durable-tick-parallelism", type=int, choices=range(1, 33), metavar="1–32",
                         help="maximum concurrent slow jobs per durable Worker tick (engine default 4)")
     parser.add_argument("--durable-motion-batch-size", type=int, choices=range(64, 95), metavar="64–94",
@@ -357,6 +361,8 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--timeout", type=int, default=180, help="maximum seconds per bot process")
     args = parser.parse_args()
+    if args.fused_work_tick_read and not args.revisioned_work_index:
+        parser.error("--fused-work-tick-read requires --revisioned-work-index")
     if args.durable_target_commit and not args.durable_handoff_batch:
         parser.error("--durable-target-commit requires --durable-handoff-batch")
     if args.duration is None:

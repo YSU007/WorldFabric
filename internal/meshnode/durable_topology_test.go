@@ -232,6 +232,59 @@ func TestDurableTickFusesStaticReadAndKeepsColdTopologyCheck(t *testing.T) {
 	}
 }
 
+func TestDurableTickUsesOptInFusedWorkRead(t *testing.T) {
+	ctx := context.Background()
+	node, _ := newObservedTickFixture(t, "scoped")
+	mover := tickMover(t, node)
+	if _, err := node.store.Create(ctx, node.identity(), entity.Spec{Kind: "static"}); err != nil {
+		t.Fatal(err)
+	}
+	fused := &node.load.workTickSample
+	if err := node.tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if fused.fusionAttempted.Load() != 0 || fused.fusionUsed.Load() != 0 {
+		t.Fatal("the default tick attempted a mixed work read")
+	}
+
+	node.config.FusedWorkTickRead = true
+	if err := node.tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if fused.fusionAttempted.Load() != 0 {
+		t.Fatal("fusion attempted before collecting hot work hints")
+	}
+	if err := node.tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	current := readTickMover(t, node, mover.Authority.Entity)
+	if current.State.Position.X != .003 || node.known[current.Authority.Entity].revision != current.Revision {
+		t.Fatalf("expected one additional fenced motion step and its projection, got %+v", current)
+	}
+	var output strings.Builder
+	fused.writeMetrics(&output)
+	for _, want := range []string{
+		`dwe_world_work_tick_fusion_total{outcome="attempted"} 1`,
+		`dwe_world_work_tick_fusion_total{outcome="used"} 1`,
+		`dwe_world_work_tick_fusion_total{outcome="limited"} 0`,
+		`dwe_world_work_tick_fusion_total{outcome="miss"} 0`,
+		`dwe_world_work_tick_sample_stage_duration_seconds_count{stage="fused_read"} 1`,
+	} {
+		if !strings.Contains(output.String(), want+"\n") {
+			t.Errorf("missing metric %q", want)
+		}
+	}
+	unseen := tickMover(t, node)
+	if err := node.tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	next := readTickMover(t, node, unseen.Authority.Entity)
+	if next.State.Position.X != .001 || fused.fusionAttempted.Load() != 2 ||
+		fused.fusionUsed.Load() != 1 || fused.fusionMiss.Load() != 1 {
+		t.Fatalf("new mover did not fall back exactly once: %+v", next)
+	}
+}
+
 func TestDurableTickRechecksTopologyAfterOversizedFusedRead(t *testing.T) {
 	for _, limit := range []error{authoritykv.ErrReadLimit, authoritykv.ErrTransactionLimit} {
 		t.Run(limit.Error(), func(t *testing.T) {

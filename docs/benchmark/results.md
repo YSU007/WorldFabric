@@ -87,3 +87,9 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 10,000 实体 SLG 本机八 Worker](phase-9-slg-10000-loopback-results.md)
 
 [Phase 9 本机三成员 etcd 容量与多数派恢复](phase-9-quorum-capacity-results.md)
+
+[Phase 9 MMO 原子速度输入的原生与整机对照](phase-9-guarded-velocity-results.md)
+
+[Phase 9 SLG 摄像机候选与跨 Cell 轨迹验证](phase-9-camera-candidates-results.md)
+
+[Phase 9 三成员 etcd 端点轮转与固定端点对照](phase-9-etcd-routing-native-results.md)

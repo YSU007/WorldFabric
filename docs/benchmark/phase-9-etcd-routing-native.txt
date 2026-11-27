@@ -1,0 +1,30 @@
+source= d5f4fbb825bb059a37f0c7c96899bdcb21fe65dd
+endpoints= http://127.0.0.1:52499,http://127.0.0.1:52500,http://127.0.0.1:52501 command= go test -p 1 ./internal/authoritykv -run ^$ -bench ^BenchmarkNativeEtcdEndpointRouting$ -benchtime=60x -count=3 -v
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authoritykv
+cpu: Apple M4
+BenchmarkNativeEtcdEndpointRouting
+    etcd_routing_bench_test.go:309: round_robin cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[1 0 0] writes=[0 1 0] rounds=1
+    etcd_routing_bench_test.go:309: leader_only cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[0 1 0] writes=[0 1 0] rounds=1
+    etcd_routing_bench_test.go:309: follower_only cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[0 0 1] writes=[0 0 1] rounds=1
+    etcd_routing_bench_test.go:309: round_robin cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[20 20 20] writes=[20 20 20] rounds=60
+    etcd_routing_bench_test.go:309: leader_only cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[0 60 0] writes=[0 60 0] rounds=60
+    etcd_routing_bench_test.go:309: follower_only cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[0 0 60] writes=[0 0 60] rounds=60
+BenchmarkNativeEtcdEndpointRouting-2   	      60	  42187612 ns/op	         0 follower_only_leader_read/op	         0 follower_only_leader_write/op	      8904 follower_only_read_p95_us	      3439 follower_only_read_us/op	     22222 follower_only_write_p95_us	     11935 follower_only_write_us/op	         1.000 leader_only_leader_read/op	         1.000 leader_only_leader_write/op	      3740 leader_only_read_p95_us	      2331 leader_only_read_us/op	     19648 leader_only_write_p95_us	     10015 leader_only_write_us/op	         0.3333 round_robin_leader_read/op	         0.3333 round_robin_leader_write/op	      9174 round_robin_read_p95_us	      3160 round_robin_read_us/op	     19824 round_robin_write_p95_us	     11279 round_robin_write_us/op
+    etcd_routing_bench_test.go:309: round_robin cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[1 0 0] writes=[0 1 0] rounds=1
+    etcd_routing_bench_test.go:309: leader_only cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[0 1 0] writes=[0 1 0] rounds=1
+    etcd_routing_bench_test.go:309: follower_only cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[0 0 1] writes=[0 0 1] rounds=1
+    etcd_routing_bench_test.go:309: round_robin cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[20 20 20] writes=[20 20 20] rounds=60
+    etcd_routing_bench_test.go:309: leader_only cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[0 60 0] writes=[0 60 0] rounds=60
+    etcd_routing_bench_test.go:309: follower_only cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[0 0 60] writes=[0 0 60] rounds=60
+BenchmarkNativeEtcdEndpointRouting-2   	      60	  42898974 ns/op	         0 follower_only_leader_read/op	         0 follower_only_leader_write/op	      9517 follower_only_read_p95_us	      3165 follower_only_read_us/op	     18170 follower_only_write_p95_us	     11399 follower_only_write_us/op	         1.000 leader_only_leader_read/op	         1.000 leader_only_leader_write/op	      9009 leader_only_read_p95_us	      2802 leader_only_read_us/op	     19356 leader_only_write_p95_us	     10632 leader_only_write_us/op	         0.3333 round_robin_leader_read/op	         0.3333 round_robin_leader_write/op	      4479 round_robin_read_p95_us	      2766 round_robin_read_us/op	     25583 round_robin_write_p95_us	     12106 round_robin_write_us/op
+    etcd_routing_bench_test.go:309: round_robin cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[1 0 0] writes=[0 1 0] rounds=1
+    etcd_routing_bench_test.go:309: leader_only cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[0 1 0] writes=[0 1 0] rounds=1
+    etcd_routing_bench_test.go:309: follower_only cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[0 0 1] writes=[0 0 1] rounds=1
+    etcd_routing_bench_test.go:309: round_robin cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[20 20 20] writes=[20 20 20] rounds=60
+    etcd_routing_bench_test.go:309: leader_only cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[0 60 0] writes=[0 60 0] rounds=60
+    etcd_routing_bench_test.go:309: follower_only cluster=175d79a24b4db9b3 term=2 leader=d1cff756bb5e19e6 leader-index=1 pinned-follower-index=2 reads=[0 0 60] writes=[0 0 60] rounds=60
+BenchmarkNativeEtcdEndpointRouting-2   	      60	  41844891 ns/op	         0 follower_only_leader_read/op	         0 follower_only_leader_write/op	      8394 follower_only_read_p95_us	      3016 follower_only_read_us/op	     16804 follower_only_write_p95_us	     10536 follower_only_write_us/op	         1.000 leader_only_leader_read/op	         1.000 leader_only_leader_write/op	      3030 leader_only_read_p95_us	      2554 leader_only_read_us/op	     21971 leader_only_write_p95_us	     10662 leader_only_write_us/op	         0.3333 round_robin_leader_read/op	         0.3333 round_robin_leader_write/op	     12536 round_robin_read_p95_us	      3152 round_robin_read_us/op	     21461 round_robin_write_p95_us	     11893 round_robin_write_us/op
+PASS
+ok  	distributed_world_engine/internal/authoritykv	9.886s

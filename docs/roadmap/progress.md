@@ -494,4 +494,30 @@
 | Risks | MMO 热点的读写放大与存储往返已成为三成员下的主要负担。 |
 | Next Phase | 隔离端点轮转影响，继续减少权威输入和移交关键路径开销。 |
 
+## Phase 9 · MMO 权威输入与 SLG 相机候选
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 在同一权威读写中检查 MMO 输入条件。SLG 已知摄像机减少静态候选并保留跨 Cell 插值。 |
+| Code Changes | MMO 增加受信任的条件速度端点。SLG 增加有界候选查询及分页，批量工具使用已知相机请求。 |
+| Architecture Decisions | 条件速度继续使用既有业务回执与 CAS。摄像机以存储位置或全域部队类型筛取候选，再在同一时刻做插值、Fog 与 LOD。 [输入 ADR](../adr/0015-guarded-profile-input.md) · [SLG Profile](../architecture/slg-profile.md) |
+| Test Results | 定向竞态覆盖旧路由、结果未知与幂等，及三 Worker 的远距离在途部队、迁移、边界和超单帧分页。 |
+| Benchmark Results | 5,000 实体 MMO 四 Worker 最慢节拍从 15.052 到 15.618 Hz。10,000 实体 SLG 快照 P95 从 35.622 到 19.157 ms，并继续通过节拍门槛。 [MMO](../benchmark/phase-9-guarded-velocity-results.md) · [SLG](../benchmark/phase-9-camera-candidates-results.md) |
+| Known Limitations | 单成员回环各组一次。仍检测全部 Cell 的部队候选。候选选择过大时回退完整取样。 |
+| Risks | 多成员 MMO 持久事务成本和多相机候选体积。 |
+| Next Phase | 验证更紧凑的稳定 Chunk 覆盖与持久运动写入。 |
+
+## Phase 9 · 三投票成员的端点对照
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 同一原生集群交错运行轮转、固定 leader、固定 follower。 |
+| Code Changes | 端点对照基准保留在研究分支。 |
+| Architecture Decisions | 发布版保留轮转及线性一致读。固定端点只用于研究。 |
+| Test Results | 核对真实请求分布、投票成员、leader、读写修订与旧比较拒写。 |
+| Benchmark Results | 固定 leader 的读、写均值样本中位数为 2.554、10.632 ms，轮转为 3.152、11.893 ms。 [原生样本](../benchmark/phase-9-etcd-routing-native-results.md) |
+| Known Limitations | 同机低并发事务夹具。 |
+| Risks | 根据单次端点对照误估热点下多阶段和存储争用。 |
+| Next Phase | 在有界的三成员夹具中对照完整行及聚合运动写入。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

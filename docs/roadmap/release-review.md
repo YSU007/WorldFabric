@@ -29,7 +29,7 @@
 
 - 当前引擎主要使用二维布局。物理碰撞、导航、复杂 AI、多实体战斗事务及三维空间实现通过玩法和索引扩展。示例验证单目标权威结算。
 - 同一 Gateway 进程可在 Worker 换主后维持会话。启用空闲租期后可在实体当前权威完成自动清理。Gateway 的进程级高可用和外部身份恢复需要产品接入。
-- MMO 和 SLG 的批量观察可共享一次采集。SLG 摄像机仍需采集整个 Space 以覆盖轨迹中的部队。Mesh 可对大范围观察分批传输。全局候选规模、快照总预算和到期事件密度会约束持久部署。
+- MMO 和 SLG 的批量观察可共享一次采集。SLG 已知摄像机按视口和 Chunk 并集收窄静态候选，并采集全 Space 的部队候选供轨迹插值。选择过大或旧 Worker 时可回到完整取样。Mesh 可对大范围观察分批传输。全局候选规模、快照总预算和到期事件密度会约束持久部署。
 - Durable Worker 轮询记录执行到期事件和权威恢复。可启用作用域索引缩小每个 Worker 的读取范围，V1 每轮逐键确认冷记录。显式启用 V2 后可从线性一致工作索引快照复用有相同修订证明的冷行，升级需要停止旧写者。单实体后端载荷、完整候选布局及回执的单事务上限、历史回执长期保留均进入容量预算。 [读取范围及升级](../architecture/durable-worker-index.md)
 - 部署在独立故障域时，需要环境内验证 TLS、物理磁盘故障、跨机网络分区、长期负载、业务 RPO/RTO 与客户端体验。当前的回环与容器结果提供复现基线。热点容量门槛使用负载窗口内实际成功的 Worker Tick 频率，最新 1,000 实体集中跨区的 120 秒回环样本通过了该门槛，同参数的较短样本仍有未通过情况。 [最新热点节拍压测](../benchmark/phase-9-authority-routing-and-history-results.md#回环持续负载) 随后扩展为 5,000 实体、256 个运动实体和 256 个观察者。两 Worker 和四 Worker 的集中跨区 MMO 均有热点 Worker 低于 18 Hz。 [扩大工作集复测](../benchmark/phase-9-motion-journal-scale-results.md#5000-实体持续回环) 5,000 实体的四、八 Worker 多边界场景有更多节点实际参与移交，两组均未通过节拍门槛。 [多边界复测](../benchmark/phase-9-multi-edge-and-keyed-spawn-results.md#多边界-mmo)
 
@@ -45,5 +45,7 @@
 - 本机已用真实 etcd 和独立 Worker 验证 mTLS、HTTPS 跨 Cell 迁移、端点信任失效时的持久状态保护与恢复后的命令去重。多物理节点和生产证书策略仍待独立验收。 [TLS 验收](../benchmark/phase-9-local-tls-results.md)
 
 - 本机三成员 etcd 可驱动两个 Profile 的持续场景。10,000 实体 SLG 的八 Worker 样本通过 18 Hz 工程门槛。5,000 实体 MMO 的四 Worker 样本最慢为 3.278 Hz。真实 leader 失效、多数派恢复及过期事件复测通过。物理故障域仍待验收。 [三成员容量与恢复](../benchmark/phase-9-quorum-capacity-results.md)
+
+- 权威速度前置条件减少热路径的 Worker 和存储调用。5,000 实体四 Worker MMO 对照最慢 Worker 为 15.618 Hz，工程门槛仍待通过。相同本机的 SLG 摄像机候选降低了快照耗时并通过 10,000 实体门槛。三原生投票成员的端点研究保留了原选路和一致性策略。 [MMO 与回执](../benchmark/phase-9-guarded-velocity-results.md) · [摄像机候选](../benchmark/phase-9-camera-candidates-results.md) · [端点对照](../benchmark/phase-9-etcd-routing-native-results.md)
 
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

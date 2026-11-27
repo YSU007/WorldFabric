@@ -1,0 +1,6 @@
+ok  	distributed_world_engine/profiles/slg	1.624s
+ok  	distributed_world_engine/internal/meshnode	6.185s
+ok  	distributed_world_engine/internal/profilemesh	1.750s
+ok  	distributed_world_engine/internal/meshreplica	1.512s
+ok  	distributed_world_engine/internal/workload	1.571s
+ok  	distributed_world_engine/protocol/mesh	1.540s

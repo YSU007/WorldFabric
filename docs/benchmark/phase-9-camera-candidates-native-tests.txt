@@ -1,0 +1,8 @@
+=== RUN   TestSLGCameraCandidatesAcrossUncommittedCells
+    slg_camera_candidates_test.go:161: worker response rows 3 scoped / 12 full; JSON bytes 938 scoped / 2111 full
+--- PASS: TestSLGCameraCandidatesAcrossUncommittedCells (2.57s)
+=== RUN   TestSLGCameraCandidatesAcrossUncommittedCells
+    slg_camera_candidates_test.go:161: worker response rows 3 scoped / 12 full; JSON bytes 938 scoped / 2111 full
+--- PASS: TestSLGCameraCandidatesAcrossUncommittedCells (1.90s)
+PASS
+ok  	distributed_world_engine/tests/distributed	6.043s

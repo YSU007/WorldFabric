@@ -18,7 +18,7 @@ func FuzzHandoffHistory(f *testing.F) {
 	f.Add([]byte{0, 1, 1, 1, 1, 1, 5, 0, 1, 1, 1, 1, 1, 5})
 	f.Fuzz(func(t *testing.T, data []byte) {
 		ctx := context.Background()
-		kv := &testKV{Store: authoritykv.NewMemory()}
+		kv := &handoffKV{Memory: authoritykv.NewMemory()}
 		s, west, east := setup(t, kv)
 		current := createTestEntity(t, s, west)
 		id := current.Authority.Entity
@@ -61,15 +61,15 @@ func FuzzHandoffHistory(f *testing.F) {
 				if m := previous.Migration; m != nil {
 					next, caller := handoffNext(m)
 					if op&128 != 0 {
-						kv.arm(nil, func(ok bool, err error) (bool, error) {
+						kv.after = func(ok bool, revision int64, err error) (bool, int64, error) {
 							if err == nil && ok {
-								return false, authoritykv.ErrResultUnknown
+								return false, 0, authoritykv.ErrResultUnknown
 							}
-							return ok, err
-						})
+							return ok, revision, err
+						}
 					}
-					_, err = s.Advance(ctx, caller, id, m.ID, next)
-					kv.arm(nil, nil)
+					_, err = s.AdvanceFrom(ctx, caller, previous, next)
+					kv.after = nil
 				}
 			case 2:
 				if m := previous.Migration; m != nil {

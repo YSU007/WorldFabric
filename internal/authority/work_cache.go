@@ -21,6 +21,9 @@ type workCache struct {
 	revision int64
 	rows     map[foundation.EntityID]cachedWorkRow
 	bytes    int
+	trackHot bool
+	markers  int
+	hot      []foundation.EntityID
 }
 
 type cachedWorkRow struct {

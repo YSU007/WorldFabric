@@ -716,3 +716,16 @@
 | Known Limitations | 四 Worker 的 18 Hz 工程目标，以及独立物理故障域的容量、恢复目标和客户端暂停仍待验收。 |
 | Risks | 低运动节点的局部节拍变化及热节点的读锁等待仍需持续样本。 |
 | Next Phase | 验证热点输入与取样的竞争是否可在保持存储围栏的条件下降低，按实际完成的运动步数评估。 |
+
+## Phase 9 · 94 行容量下的输入合批
+
+| 项目 | 工程结果 |
+|---|---|
+| Completed | 在当前权威入口上实现有界输入合批，完成同一二进制的等量对照。 |
+| Code Changes | 原权威条件、单入口转发和有界重试接入候选队列。实现保存在 `research/sized-guarded-velocity`。 |
+| Architecture Decisions | 同批请求各有独立业务守卫和回执。派发前取消和未知提交分别处理。共享修订通过复合游标消费。 |
+| Test Results | 权威、Worker 和 Profile 的定向竞态覆盖丢确认、取消、队列限额、回退和真实 HTTP 入口。容量工具回归通过。 |
+| Benchmark Results | 两组均完成 3,072 次输入且应用错误为零。合批的最慢 Worker 从 12.215 到 11.643 Hz，输入 P99 从 489.928 到 569.464 ms。已用两种方式验证。 [完整实测](../benchmark/phase-9-sized-guarded-velocity-results.md) |
+| Known Limitations | 样本低于每 Worker 18 Hz。真实物理多机仍需验收。 |
+| Risks | 输入队列竞争、跨区任务活动和共享修订消费要求需在更长窗口校验。 |
+| Next Phase | 核对发布版在更多 Worker 的相同负载下的节拍及运动提交。 |

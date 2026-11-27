@@ -1,0 +1,366 @@
+=== RUN   TestGuardedVelocityBatchMatchesScalarBytes
+--- PASS: TestGuardedVelocityBatchMatchesScalarBytes (0.01s)
+=== RUN   TestGuardedVelocityBatchKeepsCommandPrecedence
+--- PASS: TestGuardedVelocityBatchKeepsCommandPrecedence (0.01s)
+=== RUN   TestGuardedVelocityBatchCompareFailureAppliesNothing
+=== RUN   TestGuardedVelocityBatchCompareFailureAppliesNothing/record
+=== RUN   TestGuardedVelocityBatchCompareFailureAppliesNothing/member
+=== RUN   TestGuardedVelocityBatchCompareFailureAppliesNothing/topology
+=== RUN   TestGuardedVelocityBatchCompareFailureAppliesNothing/receipt
+--- PASS: TestGuardedVelocityBatchCompareFailureAppliesNothing (0.01s)
+    --- PASS: TestGuardedVelocityBatchCompareFailureAppliesNothing/record (0.00s)
+    --- PASS: TestGuardedVelocityBatchCompareFailureAppliesNothing/member (0.00s)
+    --- PASS: TestGuardedVelocityBatchCompareFailureAppliesNothing/topology (0.00s)
+    --- PASS: TestGuardedVelocityBatchCompareFailureAppliesNothing/receipt (0.00s)
+=== RUN   TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation
+=== RUN   TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation/lost-ack
+=== RUN   TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation/missing-revision
+--- PASS: TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation (0.00s)
+    --- PASS: TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation/lost-ack (0.00s)
+    --- PASS: TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation/missing-revision (0.00s)
+=== RUN   TestGuardedVelocityBatchOldJournalCannotAdvanceThroughSharedRevision
+--- PASS: TestGuardedVelocityBatchOldJournalCannotAdvanceThroughSharedRevision (0.00s)
+=== RUN   TestGuardedVelocityBatchRejectsDuplicatesAndKnownLimits
+--- PASS: TestGuardedVelocityBatchRejectsDuplicatesAndKnownLimits (0.00s)
+=== RUN   TestGuardedVelocityBatchWriteBudgetLeavesCanonicalUnchanged
+--- PASS: TestGuardedVelocityBatchWriteBudgetLeavesCanonicalUnchanged (0.11s)
+=== RUN   TestCommitGuardedVelocitySharesDirectReceipt
+--- PASS: TestCommitGuardedVelocitySharesDirectReceipt (0.00s)
+=== RUN   TestGuardedVelocityBatchMatchesScalarBytes
+--- PASS: TestGuardedVelocityBatchMatchesScalarBytes (0.00s)
+=== RUN   TestGuardedVelocityBatchKeepsCommandPrecedence
+--- PASS: TestGuardedVelocityBatchKeepsCommandPrecedence (0.00s)
+=== RUN   TestGuardedVelocityBatchCompareFailureAppliesNothing
+=== RUN   TestGuardedVelocityBatchCompareFailureAppliesNothing/record
+=== RUN   TestGuardedVelocityBatchCompareFailureAppliesNothing/member
+=== RUN   TestGuardedVelocityBatchCompareFailureAppliesNothing/topology
+=== RUN   TestGuardedVelocityBatchCompareFailureAppliesNothing/receipt
+--- PASS: TestGuardedVelocityBatchCompareFailureAppliesNothing (0.00s)
+    --- PASS: TestGuardedVelocityBatchCompareFailureAppliesNothing/record (0.00s)
+    --- PASS: TestGuardedVelocityBatchCompareFailureAppliesNothing/member (0.00s)
+    --- PASS: TestGuardedVelocityBatchCompareFailureAppliesNothing/topology (0.00s)
+    --- PASS: TestGuardedVelocityBatchCompareFailureAppliesNothing/receipt (0.00s)
+=== RUN   TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation
+=== RUN   TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation/lost-ack
+=== RUN   TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation/missing-revision
+--- PASS: TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation (0.00s)
+    --- PASS: TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation/lost-ack (0.00s)
+    --- PASS: TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation/missing-revision (0.00s)
+=== RUN   TestGuardedVelocityBatchOldJournalCannotAdvanceThroughSharedRevision
+--- PASS: TestGuardedVelocityBatchOldJournalCannotAdvanceThroughSharedRevision (0.00s)
+=== RUN   TestGuardedVelocityBatchRejectsDuplicatesAndKnownLimits
+--- PASS: TestGuardedVelocityBatchRejectsDuplicatesAndKnownLimits (0.00s)
+=== RUN   TestGuardedVelocityBatchWriteBudgetLeavesCanonicalUnchanged
+--- PASS: TestGuardedVelocityBatchWriteBudgetLeavesCanonicalUnchanged (0.10s)
+=== RUN   TestCommitGuardedVelocitySharesDirectReceipt
+--- PASS: TestCommitGuardedVelocitySharesDirectReceipt (0.00s)
+=== RUN   TestGuardedVelocityBatchMatchesScalarBytes
+--- PASS: TestGuardedVelocityBatchMatchesScalarBytes (0.00s)
+=== RUN   TestGuardedVelocityBatchKeepsCommandPrecedence
+--- PASS: TestGuardedVelocityBatchKeepsCommandPrecedence (0.00s)
+=== RUN   TestGuardedVelocityBatchCompareFailureAppliesNothing
+=== RUN   TestGuardedVelocityBatchCompareFailureAppliesNothing/record
+=== RUN   TestGuardedVelocityBatchCompareFailureAppliesNothing/member
+=== RUN   TestGuardedVelocityBatchCompareFailureAppliesNothing/topology
+=== RUN   TestGuardedVelocityBatchCompareFailureAppliesNothing/receipt
+--- PASS: TestGuardedVelocityBatchCompareFailureAppliesNothing (0.00s)
+    --- PASS: TestGuardedVelocityBatchCompareFailureAppliesNothing/record (0.00s)
+    --- PASS: TestGuardedVelocityBatchCompareFailureAppliesNothing/member (0.00s)
+    --- PASS: TestGuardedVelocityBatchCompareFailureAppliesNothing/topology (0.00s)
+    --- PASS: TestGuardedVelocityBatchCompareFailureAppliesNothing/receipt (0.00s)
+=== RUN   TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation
+=== RUN   TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation/lost-ack
+=== RUN   TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation/missing-revision
+--- PASS: TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation (0.00s)
+    --- PASS: TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation/lost-ack (0.00s)
+    --- PASS: TestGuardedVelocityBatchUnknownRequiresReceiptReconciliation/missing-revision (0.00s)
+=== RUN   TestGuardedVelocityBatchOldJournalCannotAdvanceThroughSharedRevision
+--- PASS: TestGuardedVelocityBatchOldJournalCannotAdvanceThroughSharedRevision (0.00s)
+=== RUN   TestGuardedVelocityBatchRejectsDuplicatesAndKnownLimits
+--- PASS: TestGuardedVelocityBatchRejectsDuplicatesAndKnownLimits (0.00s)
+=== RUN   TestGuardedVelocityBatchWriteBudgetLeavesCanonicalUnchanged
+--- PASS: TestGuardedVelocityBatchWriteBudgetLeavesCanonicalUnchanged (0.10s)
+=== RUN   TestCommitGuardedVelocitySharesDirectReceipt
+--- PASS: TestCommitGuardedVelocitySharesDirectReceipt (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	2.129s
+=== RUN   TestGuardedMMOVelocityRemainsAtomicWithOneConfiguredIngress
+--- PASS: TestGuardedMMOVelocityRemainsAtomicWithOneConfiguredIngress (0.02s)
+=== RUN   TestGuardedVelocityQueuePreservesPerEntityOrderAcrossCohorts
+--- PASS: TestGuardedVelocityQueuePreservesPerEntityOrderAcrossCohorts (0.00s)
+=== RUN   TestGuardedVelocityCohortRetriesOnlyKnownNoWrite
+=== RUN   TestGuardedVelocityCohortRetriesOnlyKnownNoWrite/compare-conflict
+=== RUN   TestGuardedVelocityCohortRetriesOnlyKnownNoWrite/lost-ack
+--- PASS: TestGuardedVelocityCohortRetriesOnlyKnownNoWrite (0.00s)
+    --- PASS: TestGuardedVelocityCohortRetriesOnlyKnownNoWrite/compare-conflict (0.00s)
+    --- PASS: TestGuardedVelocityCohortRetriesOnlyKnownNoWrite/lost-ack (0.00s)
+=== RUN   TestGuardedVelocityRejectsFullQueueBeforeDispatch
+--- PASS: TestGuardedVelocityRejectsFullQueueBeforeDispatch (0.00s)
+=== RUN   TestGuardedVelocityCancelBeforeDispatchReleasesQueue
+--- PASS: TestGuardedVelocityCancelBeforeDispatchReleasesQueue (0.00s)
+=== RUN   TestGuardedVelocityCancelAfterDispatchReplaysOnlyReceipt
+--- PASS: TestGuardedVelocityCancelAfterDispatchReplaysOnlyReceipt (0.00s)
+=== RUN   TestGuardedVelocityHTTPUsesEnabledQueue
+=== RUN   TestGuardedVelocityHTTPUsesEnabledQueue/direct-owner
+=== RUN   TestGuardedVelocityHTTPUsesEnabledQueue/single-ingress-relay
+--- PASS: TestGuardedVelocityHTTPUsesEnabledQueue (0.02s)
+    --- PASS: TestGuardedVelocityHTTPUsesEnabledQueue/direct-owner (0.01s)
+    --- PASS: TestGuardedVelocityHTTPUsesEnabledQueue/single-ingress-relay (0.01s)
+=== RUN   TestGuardedVelocityRelayPreservesCommandAfterLostPeerAck
+--- PASS: TestGuardedVelocityRelayPreservesCommandAfterLostPeerAck (0.01s)
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-route
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-method
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-entity
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/unclassified-404
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/migrating
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/stale-route
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/upstream-unsupported
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/redirect
+--- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect (0.01s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-route (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-method (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-entity (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/unclassified-404 (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/migrating (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/stale-route (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/upstream-unsupported (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/redirect (0.00s)
+=== RUN   TestGuardedMMOVelocityUsesOneWorkerCallAndDoesNotReplayUnknown
+--- PASS: TestGuardedMMOVelocityUsesOneWorkerCallAndDoesNotReplayUnknown (0.01s)
+=== RUN   TestGuardedMMOVelocityRefreshesAfterAuthorityMoves
+--- PASS: TestGuardedMMOVelocityRefreshesAfterAuthorityMoves (0.02s)
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/cold
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/stale
+--- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh (0.03s)
+    --- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/cold (0.01s)
+    --- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/stale (0.02s)
+=== RUN   TestGuardedMMOVelocityRemainsAtomicWithOneConfiguredIngress
+--- PASS: TestGuardedMMOVelocityRemainsAtomicWithOneConfiguredIngress (0.01s)
+=== RUN   TestGuardedVelocityQueuePreservesPerEntityOrderAcrossCohorts
+--- PASS: TestGuardedVelocityQueuePreservesPerEntityOrderAcrossCohorts (0.00s)
+=== RUN   TestGuardedVelocityCohortRetriesOnlyKnownNoWrite
+=== RUN   TestGuardedVelocityCohortRetriesOnlyKnownNoWrite/compare-conflict
+=== RUN   TestGuardedVelocityCohortRetriesOnlyKnownNoWrite/lost-ack
+--- PASS: TestGuardedVelocityCohortRetriesOnlyKnownNoWrite (0.00s)
+    --- PASS: TestGuardedVelocityCohortRetriesOnlyKnownNoWrite/compare-conflict (0.00s)
+    --- PASS: TestGuardedVelocityCohortRetriesOnlyKnownNoWrite/lost-ack (0.00s)
+=== RUN   TestGuardedVelocityRejectsFullQueueBeforeDispatch
+--- PASS: TestGuardedVelocityRejectsFullQueueBeforeDispatch (0.00s)
+=== RUN   TestGuardedVelocityCancelBeforeDispatchReleasesQueue
+--- PASS: TestGuardedVelocityCancelBeforeDispatchReleasesQueue (0.00s)
+=== RUN   TestGuardedVelocityCancelAfterDispatchReplaysOnlyReceipt
+--- PASS: TestGuardedVelocityCancelAfterDispatchReplaysOnlyReceipt (0.00s)
+=== RUN   TestGuardedVelocityHTTPUsesEnabledQueue
+=== RUN   TestGuardedVelocityHTTPUsesEnabledQueue/direct-owner
+=== RUN   TestGuardedVelocityHTTPUsesEnabledQueue/single-ingress-relay
+--- PASS: TestGuardedVelocityHTTPUsesEnabledQueue (0.01s)
+    --- PASS: TestGuardedVelocityHTTPUsesEnabledQueue/direct-owner (0.01s)
+    --- PASS: TestGuardedVelocityHTTPUsesEnabledQueue/single-ingress-relay (0.01s)
+=== RUN   TestGuardedVelocityRelayPreservesCommandAfterLostPeerAck
+--- PASS: TestGuardedVelocityRelayPreservesCommandAfterLostPeerAck (0.01s)
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-route
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-method
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-entity
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/unclassified-404
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/migrating
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/stale-route
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/upstream-unsupported
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/redirect
+--- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect (0.01s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-route (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-method (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-entity (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/unclassified-404 (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/migrating (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/stale-route (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/upstream-unsupported (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/redirect (0.00s)
+=== RUN   TestGuardedMMOVelocityUsesOneWorkerCallAndDoesNotReplayUnknown
+--- PASS: TestGuardedMMOVelocityUsesOneWorkerCallAndDoesNotReplayUnknown (0.01s)
+=== RUN   TestGuardedMMOVelocityRefreshesAfterAuthorityMoves
+--- PASS: TestGuardedMMOVelocityRefreshesAfterAuthorityMoves (0.02s)
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/cold
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/stale
+--- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh (0.03s)
+    --- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/cold (0.01s)
+    --- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/stale (0.02s)
+=== RUN   TestGuardedMMOVelocityRemainsAtomicWithOneConfiguredIngress
+--- PASS: TestGuardedMMOVelocityRemainsAtomicWithOneConfiguredIngress (0.01s)
+=== RUN   TestGuardedVelocityQueuePreservesPerEntityOrderAcrossCohorts
+--- PASS: TestGuardedVelocityQueuePreservesPerEntityOrderAcrossCohorts (0.00s)
+=== RUN   TestGuardedVelocityCohortRetriesOnlyKnownNoWrite
+=== RUN   TestGuardedVelocityCohortRetriesOnlyKnownNoWrite/compare-conflict
+=== RUN   TestGuardedVelocityCohortRetriesOnlyKnownNoWrite/lost-ack
+--- PASS: TestGuardedVelocityCohortRetriesOnlyKnownNoWrite (0.00s)
+    --- PASS: TestGuardedVelocityCohortRetriesOnlyKnownNoWrite/compare-conflict (0.00s)
+    --- PASS: TestGuardedVelocityCohortRetriesOnlyKnownNoWrite/lost-ack (0.00s)
+=== RUN   TestGuardedVelocityRejectsFullQueueBeforeDispatch
+--- PASS: TestGuardedVelocityRejectsFullQueueBeforeDispatch (0.00s)
+=== RUN   TestGuardedVelocityCancelBeforeDispatchReleasesQueue
+--- PASS: TestGuardedVelocityCancelBeforeDispatchReleasesQueue (0.00s)
+=== RUN   TestGuardedVelocityCancelAfterDispatchReplaysOnlyReceipt
+--- PASS: TestGuardedVelocityCancelAfterDispatchReplaysOnlyReceipt (0.00s)
+=== RUN   TestGuardedVelocityHTTPUsesEnabledQueue
+=== RUN   TestGuardedVelocityHTTPUsesEnabledQueue/direct-owner
+=== RUN   TestGuardedVelocityHTTPUsesEnabledQueue/single-ingress-relay
+--- PASS: TestGuardedVelocityHTTPUsesEnabledQueue (0.02s)
+    --- PASS: TestGuardedVelocityHTTPUsesEnabledQueue/direct-owner (0.01s)
+    --- PASS: TestGuardedVelocityHTTPUsesEnabledQueue/single-ingress-relay (0.01s)
+=== RUN   TestGuardedVelocityRelayPreservesCommandAfterLostPeerAck
+--- PASS: TestGuardedVelocityRelayPreservesCommandAfterLostPeerAck (0.01s)
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-route
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-method
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-entity
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/unclassified-404
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/migrating
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/stale-route
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/upstream-unsupported
+=== RUN   TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/redirect
+--- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect (0.01s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-route (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-method (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/missing-entity (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/unclassified-404 (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/migrating (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/stale-route (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/upstream-unsupported (0.00s)
+    --- PASS: TestGuardedVelocityRelayLimitsUnsupportedAndDoesNotRedirect/redirect (0.00s)
+=== RUN   TestGuardedMMOVelocityUsesOneWorkerCallAndDoesNotReplayUnknown
+--- PASS: TestGuardedMMOVelocityUsesOneWorkerCallAndDoesNotReplayUnknown (0.01s)
+=== RUN   TestGuardedMMOVelocityRefreshesAfterAuthorityMoves
+--- PASS: TestGuardedMMOVelocityRefreshesAfterAuthorityMoves (0.02s)
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/cold
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/stale
+--- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh (0.03s)
+    --- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/cold (0.01s)
+    --- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/stale (0.02s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	1.875s
+=== RUN   TestGuardedVelocitySuppressesOldPeerProbeAndRequiresTrustedEndpoint
+--- PASS: TestGuardedVelocitySuppressesOldPeerProbeAndRequiresTrustedEndpoint (0.00s)
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/known_stale_retry_is_bounded
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/frozen_owner_can_resume_after_the_delay
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/legacy_after_confirmed_route_loss_is_unavailable
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/different_operation_with_the_same_ID_is_terminal
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_is_terminal
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_after_a_safe_retry_is_terminal
+--- PASS: TestGuardedVelocityBoundsKnownStaleRefresh (0.29s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/known_stale_retry_is_bounded (0.20s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/frozen_owner_can_resume_after_the_delay (0.05s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/legacy_after_confirmed_route_loss_is_unavailable (0.02s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/different_operation_with_the_same_ID_is_terminal (0.00s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_is_terminal (0.00s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_after_a_safe_retry_is_terminal (0.02s)
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/absent_legacy_hint
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/malformed_hint
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/different_entity
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/redirect
+--- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect (0.01s)
+    --- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/absent_legacy_hint (0.00s)
+    --- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/malformed_hint (0.00s)
+    --- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/different_entity (0.00s)
+    --- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/redirect (0.00s)
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/accepted
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/old-ingress
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/old-owner
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/ambiguous
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/entity-not-found
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/redirect
+--- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner (0.01s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/accepted (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/old-ingress (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/old-owner (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/ambiguous (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/entity-not-found (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/redirect (0.00s)
+=== RUN   TestGuardedVelocitySuppressesOldPeerProbeAndRequiresTrustedEndpoint
+--- PASS: TestGuardedVelocitySuppressesOldPeerProbeAndRequiresTrustedEndpoint (0.00s)
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/known_stale_retry_is_bounded
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/frozen_owner_can_resume_after_the_delay
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/legacy_after_confirmed_route_loss_is_unavailable
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/different_operation_with_the_same_ID_is_terminal
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_is_terminal
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_after_a_safe_retry_is_terminal
+--- PASS: TestGuardedVelocityBoundsKnownStaleRefresh (0.28s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/known_stale_retry_is_bounded (0.20s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/frozen_owner_can_resume_after_the_delay (0.04s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/legacy_after_confirmed_route_loss_is_unavailable (0.01s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/different_operation_with_the_same_ID_is_terminal (0.00s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_is_terminal (0.00s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_after_a_safe_retry_is_terminal (0.02s)
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/absent_legacy_hint
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/malformed_hint
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/different_entity
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/redirect
+--- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect (0.01s)
+    --- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/absent_legacy_hint (0.00s)
+    --- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/malformed_hint (0.00s)
+    --- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/different_entity (0.00s)
+    --- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/redirect (0.00s)
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/accepted
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/old-ingress
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/old-owner
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/ambiguous
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/entity-not-found
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/redirect
+--- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner (0.01s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/accepted (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/old-ingress (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/old-owner (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/ambiguous (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/entity-not-found (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/redirect (0.00s)
+=== RUN   TestGuardedVelocitySuppressesOldPeerProbeAndRequiresTrustedEndpoint
+--- PASS: TestGuardedVelocitySuppressesOldPeerProbeAndRequiresTrustedEndpoint (0.00s)
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/known_stale_retry_is_bounded
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/frozen_owner_can_resume_after_the_delay
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/legacy_after_confirmed_route_loss_is_unavailable
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/different_operation_with_the_same_ID_is_terminal
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_is_terminal
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_after_a_safe_retry_is_terminal
+--- PASS: TestGuardedVelocityBoundsKnownStaleRefresh (0.28s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/known_stale_retry_is_bounded (0.20s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/frozen_owner_can_resume_after_the_delay (0.04s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/legacy_after_confirmed_route_loss_is_unavailable (0.02s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/different_operation_with_the_same_ID_is_terminal (0.00s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_is_terminal (0.00s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_after_a_safe_retry_is_terminal (0.02s)
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/absent_legacy_hint
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/malformed_hint
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/different_entity
+=== RUN   TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/redirect
+--- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect (0.01s)
+    --- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/absent_legacy_hint (0.00s)
+    --- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/malformed_hint (0.00s)
+    --- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/different_entity (0.00s)
+    --- PASS: TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect/redirect (0.00s)
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/accepted
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/old-ingress
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/old-owner
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/ambiguous
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/entity-not-found
+=== RUN   TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/redirect
+--- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner (0.01s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/accepted (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/old-ingress (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/old-owner (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/ambiguous (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/entity-not-found (0.00s)
+    --- PASS: TestGuardedVelocityUsesConfiguredIngressForUnlistedOwner/redirect (0.00s)
+PASS
+ok  	distributed_world_engine/internal/profilemesh	2.434s

@@ -17,3 +17,5 @@
 源收到 Ready 确认后可以直接尝试持久化 Committing。事务仍验证当前记录已经达成 Ready、迁移 ID 和权威围栏。确认丢失、状态不明或事务失败时，源读取权威记录再决定重试或中止。
 
 Mesh 客户端复用同一 Worker 内的 HTTP Transport。每个远端连接池限制为 64 个连接、最多保留 32 个空闲连接，默认请求期限和写事务的未知结果处理保持在各自协议边界。压测包装器保留同一 Transport 以计量 HTTP 载荷。
+
+可显式设置 `durable_handoff_batch: true`，容量工具对应 `--durable-handoff-batch`。启用后，每个有界工作槽最多推进一组同路纯运动移交。未来计时器随状态转移，到期计时器和带幂等回执的命令走逐实体处理。权威批写设置事务条目数和载荷上限。采样、按版本分组和投影更新以原实体为单位。监控 `dwe_world_handoff_batches_total`、`dwe_world_handoff_batched_entities_total` 和 `dwe_world_handoff_batch_recoveries_total` 可对比组大小及回退次数。组内独立权威校验见 [ADR 0011](../adr/0011-batched-motion-handoff.md)。

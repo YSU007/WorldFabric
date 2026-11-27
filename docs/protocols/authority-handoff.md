@@ -34,3 +34,9 @@ stateDiagram-v2
 启用租约的源成员若在目标 Ready 持久化后失效，当前目标可经过 Recovering 继续提交。进入 Recovering 和最终 Commit 都检查原源记录上的 Epoch 与 Fence，比较源成员键缺席、原源 incarnation 的租约记录、当前目标成员和拓扑修订。源重新注册会使该比较失败，由已注册源与现有迁移记录重新仲裁。普通成员模式和 Ready 之前沿用原恢复路径。KV 读取失败时保持待决，直到一致读取确认成员或迁移状态。
 
 持久 Worker 持有已观察到的迁移记录时，可将该阶段涉及的精确键合并到一次线性一致读取。提示只用于选择读取键。迁移 ID、阶段、成员、拓扑、回执和租约缺席仍按权威记录验证，必要时补读真实迁移依赖的键。目标的 Forwarding 持久确认与同 Cell 的运动采样互斥，确认之后本地投影按修订号去重。 [决策与回归](../adr/0009-durable-motion-conflicts.md)
+
+## 按阶段合批的纯运动移交
+
+启用后，源可将同一 Tick、同一源与目标 Cell 的最多 12 次纯位置移交合为一组。组内实体拥有各自的 MigrationID、状态版本、Epoch 和 Fence。各阶段在事务中共享成员与拓扑修订比较，同时逐条比较权威 revision。Committed 仍是权威切换点。每条实体记录同时更新 Owner、Epoch、Fence、目标快照、计时器及相关工作索引。
+
+源发送 `/internal/v3/ready-batch` 和 `/internal/v3/activate-batch`，载荷包含源实例身份及 EntityID、MigrationID 对。接收端重新读取并验证权威记录。目标 Ready 的 RPC 响应丢失时，源可以尝试提交 Committing，CAS 以持久 Ready 为准。目标缺少批接口、事务或组内记录无法一同推进时，源按各实体原 MigrationID 读取并继续逐实体迁移。激活通知丢失后，工作索引和目标恢复仍可按持久所有权发布投影。

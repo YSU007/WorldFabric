@@ -1,0 +1,16 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeMotionHandoffGroup/scalar-4         	      10	 498291588 ns/op	        14.00 http/entity	  41524299 ns/entity	     21402 response_B/entity	 2971384 B/op	   25533 allocs/op
+BenchmarkNativeMotionHandoffGroup/scalar-4         	      10	 482064029 ns/op	        14.00 http/entity	  40172002 ns/entity	     21503 response_B/entity	 2954911 B/op	   25491 allocs/op
+BenchmarkNativeMotionHandoffGroup/scalar-4         	      10	 484025896 ns/op	        14.00 http/entity	  40335491 ns/entity	     21503 response_B/entity	 2957951 B/op	   25509 allocs/op
+BenchmarkNativeMotionHandoffGroup/scalar-4         	      10	 493901683 ns/op	        14.00 http/entity	  41158474 ns/entity	     21503 response_B/entity	 2965676 B/op	   25540 allocs/op
+BenchmarkNativeMotionHandoffGroup/scalar-4         	      10	 480178675 ns/op	        14.00 http/entity	  40014890 ns/entity	     21503 response_B/entity	 2962226 B/op	   25506 allocs/op
+BenchmarkNativeMotionHandoffGroup/batch-4          	      10	  51022667 ns/op	         1.167 http/entity	   4251889 ns/entity	     11249 response_B/entity	 2002016 B/op	    5980 allocs/op
+BenchmarkNativeMotionHandoffGroup/batch-4          	      10	  61271983 ns/op	         1.167 http/entity	   5105999 ns/entity	     11249 response_B/entity	 2018540 B/op	    6010 allocs/op
+BenchmarkNativeMotionHandoffGroup/batch-4          	      10	  55648171 ns/op	         1.167 http/entity	   4637348 ns/entity	     11247 response_B/entity	 2015224 B/op	    6016 allocs/op
+BenchmarkNativeMotionHandoffGroup/batch-4          	      10	  61869829 ns/op	         1.167 http/entity	   5155819 ns/entity	     11249 response_B/entity	 1983516 B/op	    5959 allocs/op
+BenchmarkNativeMotionHandoffGroup/batch-4          	      10	  46882567 ns/op	         1.167 http/entity	   3906881 ns/entity	     11248 response_B/entity	 2015444 B/op	    6019 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	32.782s

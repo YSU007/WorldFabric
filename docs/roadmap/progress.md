@@ -208,4 +208,17 @@
 | Risks | V2 依赖所有写者协同刷新标记，要求离线切换。高并行度在共享存储竞争中可能增加慢任务和交接延迟。 |
 | Next Phase | 降低共享边界的大批实体移交成本，继续以实际 Tick 和交接验收。 |
 
+## Phase 9 · 同路运动批量移交
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 在显式开关下，持久 Worker 将同路纯运动按权威阶段合批。目标激活和旧版 Ready 回退可运行。 |
+| Code Changes | 精确批读取、有界事务、批 Ready 和 Activate、原 MigrationID 恢复及批处理指标。同 Cell 运动复用已解析的权威记录。 |
+| Architecture Decisions | 每个实体持有独立状态版本、Epoch、Fence 和迁移 ID。批事务只共享成员和拓扑修订前提。 [ADR 0011](../adr/0011-batched-motion-handoff.md) |
+| Test Results | 权威层覆盖原子性、版本、过期成员、未知确认和重放。真实进程验证 Ready 丢 ACK 和旧目标回退，核对计时器和旧入口查询。`make verify`、`make demo` 及工具测试通过。 |
+| Benchmark Results | 原生 etcd 交接、同 Cell 提交、四 Worker 短负载和双 Worker 持续负载均有原始数据。 [报告](../benchmark/phase-9-cross-handoff-results.md) |
+| Known Limitations | 1,000 实体集中跨区样本仍低于所有 Worker 18 Hz 的门槛，合批默认关闭。独立物理节点、目标容量和生产 RPO/RTO 待实测。 |
+| Risks | 批量激活同步占用源 Tick，目标写屏障可能增加尾延迟。热点流量在实测 Worker 间分布不均。 |
+| Next Phase | 固定实际跨区次数进行 Worker 端到端对照，确认目标投影无需等待 Forwarding 后再评估减少源 Tick 等待的做法。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

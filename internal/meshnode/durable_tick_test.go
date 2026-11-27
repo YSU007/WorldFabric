@@ -217,7 +217,7 @@ func TestActivationWaitsForDestinationMotionBatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := authority.Migration{
-		ID: "transfer", GeometryVersion: next.Version, Target: n.identity(), TargetCell: n.member.Cell, Destination: state.Snapshot(),
+		ID: "transfer", GeometryVersion: next.EffectiveGeometryVersion(), Target: n.identity(), TargetCell: n.member.Cell, Destination: state.Snapshot(),
 	}
 	if _, err := n.store.Begin(ctx, source, start, request); err != nil {
 		t.Fatal(err)

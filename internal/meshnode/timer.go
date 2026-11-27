@@ -22,11 +22,7 @@ func (n *Node) Timer(ctx context.Context, request mesh.TimerRequest) error {
 	if err != nil {
 		return err
 	}
-	current, err := n.store.Get(ctx, request.Command.Target)
-	if err != nil {
-		return err
-	}
-	replayed, err := n.store.LookupReceipt(ctx, current.Authority.Entity, *key)
+	current, replayed, err := n.store.ResolveCommand(ctx, request.Command.Target, *key)
 	if err != nil || replayed {
 		return err
 	}
@@ -64,11 +60,7 @@ func (n *Node) timerLocal(ctx context.Context, expected authority.Record, reques
 	}
 	unlock := n.lockAuthorityWrite(request.Command.Target, true)
 	defer unlock()
-	current, err := n.store.Get(ctx, request.Command.Target)
-	if err != nil {
-		return err
-	}
-	replayed, err := n.store.LookupReceipt(ctx, current.Authority.Entity, *key)
+	current, replayed, err := n.store.ResolveCommand(ctx, request.Command.Target, *key)
 	if err != nil || replayed {
 		return err
 	}

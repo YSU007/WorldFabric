@@ -141,7 +141,7 @@ func (s *Store) observeHandoffBatch(ctx context.Context, actor, source, target m
 		if current.Deleted || m == nil || m.ID != entry.ID || m.Source != source || m.Target != target ||
 			m.Key != nil || m.Effect != nil || m.Stage == Recovering ||
 			phase(m.Stage) < phase(Preparing) || phase(m.Stage) > phase(Forwarding) ||
-			m.GeometryVersion != topology.Version || m.SourceEpoch == 0 || m.TargetEpoch == 0 ||
+			m.GeometryVersion != topology.EffectiveGeometryVersion() || m.SourceEpoch == 0 || m.TargetEpoch == 0 ||
 			m.TargetEpoch != m.SourceEpoch+1 || m.SourceFencing == "" || !validSnapshot(entry.Entity, m.Destination) {
 			return handoffBatchObservation{}, ErrConflict
 		}

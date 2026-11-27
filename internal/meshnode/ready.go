@@ -10,6 +10,18 @@ var errNotReady = errors.New("world worker has not loaded authority")
 // ready checks the live coordination path and the current worker incarnation.
 func (n *Node) ready(ctx context.Context) error {
 	if n.store != nil {
+		if n.configuredStandby() {
+			if err := n.store.CheckMember(ctx, n.identity()); err != nil {
+				return err
+			}
+			top, err := n.currentTopology(ctx)
+			if err != nil {
+				return err
+			}
+			// Idle standby readiness covers registration. Once assigned,
+			// load the published layout before declaring data-plane ready.
+			return n.hydrateTopology(ctx, top)
+		}
 		if !n.loaded.Load() {
 			return errNotReady
 		}

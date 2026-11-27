@@ -107,7 +107,7 @@ func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Re
 	}
 	unlock := n.holdHandoffStripes(ids)
 	prepared, err := n.store.BeginTickHandoffBatch(ctx, n.identity(), authority.TickHandoffBatch{
-		TargetNode: assignment.Node, TargetCell: task.cell, GeometryVersion: top.value.Version,
+		TargetNode: assignment.Node, TargetCell: task.cell, GeometryVersion: top.value.EffectiveGeometryVersion(),
 		Cutoff: now, Step: n.config.TickInterval, Moves: moves,
 	})
 	unlock()

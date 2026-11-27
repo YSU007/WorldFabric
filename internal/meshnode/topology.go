@@ -7,6 +7,7 @@ import (
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/partition"
+	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -111,8 +112,25 @@ func configuredAssignment(config mesh.Config, node foundation.NodeID) (mesh.Assi
 	return mesh.Assignment{}, false
 }
 
+func (n *Node) requireProjectionTopology(ctx context.Context, version uint64) error {
+	live, err := n.currentTopology(ctx)
+	if err != nil {
+		return err
+	}
+	if live.value.Version != version {
+		return ErrTopologyChanging
+	}
+	_, err = n.activeAssignment(live)
+	return err
+}
+
 func (n *Node) hydrateTopology(ctx context.Context, top *meshTopology) error {
 	if n.store == nil || n.projectedTopology.Load() >= top.value.Version {
+		return nil
+	}
+	if _, err := n.activeAssignment(top); err != nil {
+		// An idle standby may route a regional query to active peers. It
+		// must not consume its own work horizon before publication.
 		return nil
 	}
 	n.topologyHydration.Lock()
@@ -120,22 +138,27 @@ func (n *Node) hydrateTopology(ctx context.Context, top *meshTopology) error {
 	if n.projectedTopology.Load() >= top.value.Version {
 		return nil
 	}
+	var work authority.WorkSnapshot
+	var records []authority.Record
+	var err error
 	if n.workIndex != nil {
-		work, err := n.workIndex.List(ctx, n.member.Node, false)
-		if err != nil {
-			return err
-		}
-		if err := n.installWork(work); err != nil {
-			return err
-		}
+		work, err = n.workIndex.List(ctx, n.member.Node, false)
 	} else {
-		records, err := n.store.List(ctx)
-		if err != nil {
-			return err
-		}
-		if err := n.install(records...); err != nil {
-			return err
-		}
+		records, err = n.store.List(ctx)
+	}
+	if err != nil {
+		return err
+	}
+	if err := n.requireProjectionTopology(ctx, top.value.Version); err != nil {
+		return err
+	}
+	if n.workIndex != nil {
+		err = n.installWork(work)
+	} else {
+		err = n.install(records...)
+	}
+	if err != nil {
+		return err
 	}
 	n.projectedTopology.Store(top.value.Version)
 	return nil

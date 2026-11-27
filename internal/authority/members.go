@@ -57,6 +57,13 @@ func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64, l
 		if legacyScan && phase != 0 {
 			return ErrWorkIndexRequired
 		}
+		fence, err := s.checkAt(ctx, s.standbyFenceKey(actor.Node))
+		if err != nil {
+			return err
+		}
+		if fence.Revision != 0 {
+			return ErrFenced
+		}
 		old, value, err := s.memberValue(ctx, actor.Node)
 		if err != nil {
 			return err
@@ -75,7 +82,7 @@ func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64, l
 		} else if found {
 			return ErrFenced
 		}
-		checks := []authoritykv.Check{{Key: key, Revision: value.Revision}, {Key: retired}, schema}
+		checks := []authoritykv.Check{{Key: key, Revision: value.Revision}, {Key: retired}, schema, fence}
 		writes := []authoritykv.Write{{Key: key, Data: data, LeaseID: leaseID}}
 		if leaseID != 0 {
 			writes = append(writes, authoritykv.Write{Key: retired, Data: []byte{1}},

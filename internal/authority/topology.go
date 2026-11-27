@@ -48,7 +48,7 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 	if err := json.Unmarshal(row.Data, &live); err != nil {
 		return topologySnapshot{}, fmt.Errorf("decode topology record: %w", err)
 	}
-	if live.Version == 0 || row.Revision <= 0 || len(live.Assignments) == 0 || !live.Bounds.Valid() {
+	if live.Version == 0 || live.GeometryVersion > live.Version || row.Revision <= 0 || len(live.Assignments) == 0 || !live.Bounds.Valid() {
 		return topologySnapshot{}, errors.New("invalid stored topology")
 	}
 	return topologySnapshot{Topology: live, revision: row.Revision}, nil
@@ -80,9 +80,24 @@ func (live topologySnapshot) allows(node foundation.NodeID, cell foundation.Cell
 }
 
 func (live topologySnapshot) allowsMigration(record Record, migration Migration) bool {
-	return (live.revision == 0 || migration.GeometryVersion == live.Version) &&
+	return (live.revision == 0 || migration.GeometryVersion == live.EffectiveGeometryVersion()) &&
 		live.allows(record.Authority.Node, record.Authority.Cell, record.State.Position) &&
 		live.allows(migration.Target.Node, migration.TargetCell, migration.Destination.Position)
+}
+
+// migrationTargetReplaced detects an owner-only change for an existing
+// destination. It is a recovery hint; abort still compares both member fences.
+func (live topologySnapshot) migrationTargetReplaced(record Record, migration Migration) bool {
+	if migration.GeometryVersion != live.EffectiveGeometryVersion() ||
+		!live.allows(record.Authority.Node, record.Authority.Cell, record.State.Position) {
+		return false
+	}
+	for _, a := range live.Assignments {
+		if a.Cell == migration.TargetCell && a.Node != migration.Target.Node && a.Bounds.Owns(migration.Destination.Position) {
+			return true
+		}
+	}
+	return false
 }
 
 func canonicalTopology(t *mesh.Topology) {
@@ -104,7 +119,7 @@ func topologyNamesValid(assignments []mesh.Assignment) bool {
 // EnsureTopology installs the initial layout once. Existing layouts win on restart;
 // configured geometry can be stale, but its world bounds must still agree.
 func (s *Store) EnsureTopology(ctx context.Context, bounds foundation.Bounds, assignments []mesh.Assignment) (mesh.Topology, error) {
-	base := mesh.Topology{Version: 1, Bounds: bounds, Assignments: assignments, ChangedAt: time.Now().UTC()}
+	base := mesh.Topology{Version: 1, GeometryVersion: 1, Bounds: bounds, Assignments: assignments, ChangedAt: time.Now().UTC()}
 	canonicalTopology(&base)
 	if _, err := base.Layout(); err != nil {
 		return mesh.Topology{}, fmt.Errorf("%w: %w", ErrConflict, err)
@@ -176,23 +191,18 @@ type topologyReceipt struct {
 // ApplyTopology installs a new full layout and all affected entity authorities
 // in one transaction. CAS conflicts leave the plan available for client retry.
 func (s *Store) ApplyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh.Topology, error) {
-	return s.applyTopology(ctx, plan, "", mesh.Identity{})
+	return s.applyTopology(ctx, plan)
 }
 
-// ApplyFailover substitutes one same-cell worker. The old member must have
-// joined with a lease at least once and be absent at the topology commit.
+// ApplyFailover stages and publishes a same-cell replacement. An interrupted
+// attempt leaves its original plan resumable by the next target incarnation.
 func (s *Store) ApplyFailover(ctx context.Context, plan mesh.TopologyPlan,
 	failed foundation.NodeID, replacement mesh.Identity,
 ) (mesh.Topology, error) {
-	if !validName(string(failed)) || !validIdentity(replacement) || failed == replacement.Node {
-		return mesh.Topology{}, ErrConflict
-	}
-	return s.applyTopology(ctx, plan, failed, replacement)
+	return s.runStandbyRecovery(ctx, plan, failed, replacement)
 }
 
-func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan,
-	failed foundation.NodeID, replacement mesh.Identity,
-) (mesh.Topology, error) {
+func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh.Topology, error) {
 	if !validName(plan.ID) || plan.ExpectedVersion == 0 || plan.ExpectedVersion == math.MaxUint64 ||
 		!topologyNamesValid(plan.Assignments) {
 		return mesh.Topology{}, ErrConflict
@@ -209,7 +219,7 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan,
 	}
 	// Read the receipt after the layout. A concurrent duplicate may have
 	// committed just before our layout read, leaving a newer version.
-	if prior, found, err := s.replayTopology(ctx, plan, failed); err != nil || found {
+	if prior, found, err := s.replayTopology(ctx, plan, ""); err != nil || found {
 		return prior, err
 	}
 	if live.revision == 0 {
@@ -219,6 +229,7 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan,
 		return mesh.Topology{}, ErrConflict
 	}
 	proposed.Bounds = live.Bounds
+	proposed.GeometryVersion = proposed.Version
 	layout, err := proposed.Layout()
 	if err != nil {
 		return mesh.Topology{}, fmt.Errorf("%w: %w", ErrConflict, err)
@@ -234,14 +245,14 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan,
 	if err != nil {
 		return mesh.Topology{}, err
 	}
-	checks := []authoritykv.Check{s.topologyCheck(live), highWater, barrier, {Key: s.topologyReceiptKey(plan.ID)}}
-	if failed != "" {
-		guards, err := s.failoverChecks(ctx, live.Topology, proposed, failed, replacement.Node)
-		if err != nil {
-			return mesh.Topology{}, err
-		}
-		checks = append(checks, guards...)
+	reservation, err := s.checkAt(ctx, s.standbyRecoveryKey())
+	if err != nil {
+		return mesh.Topology{}, err
 	}
+	if reservation.Revision != 0 {
+		return mesh.Topology{}, ErrFrozen
+	}
+	checks := []authoritykv.Check{s.topologyCheck(live), highWater, barrier, {Key: s.topologyReceiptKey(plan.ID)}, reservation}
 	members := make(map[foundation.CellID]mesh.Member, len(proposed.Assignments))
 	byCell := make(map[foundation.CellID]mesh.Assignment, len(proposed.Assignments))
 	for _, a := range proposed.Assignments {
@@ -251,9 +262,6 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan,
 		}
 		if value.Revision == 0 || member.Cell != a.Cell {
 			return mesh.Topology{}, fmt.Errorf("%w: node %q is not attached to cell %q", ErrNoMember, a.Node, a.Cell)
-		}
-		if a.Node == replacement.Node && (memberIdentity(member) != replacement || value.LeaseID == 0) {
-			return mesh.Topology{}, ErrNoMember
 		}
 		members[a.Cell], byCell[a.Cell] = member, a
 		checks = append(checks, authoritykv.Check{Key: s.memberKey(a.Node), Revision: value.Revision})
@@ -271,7 +279,7 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan,
 	if err != nil {
 		return mesh.Topology{}, err
 	}
-	receipt, err := json.Marshal(topologyReceipt{ExpectedVersion: plan.ExpectedVersion, Result: proposed, FailedNode: failed})
+	receipt, err := json.Marshal(topologyReceipt{ExpectedVersion: plan.ExpectedVersion, Result: proposed})
 	if err != nil {
 		return mesh.Topology{}, err
 	}
@@ -280,6 +288,8 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan,
 		if r.Deleted {
 			continue
 		}
+		// An owner-only takeover preserves the geometry and does not need
+		// to freeze migrations whose authority is in another Cell.
 		if inProgress(r.Migration) {
 			return mesh.Topology{}, ErrFrozen
 		}
@@ -329,7 +339,7 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan,
 	if err != nil && !errors.Is(err, authoritykv.ErrResultUnknown) {
 		return mesh.Topology{}, err
 	}
-	prior, found, readErr := s.replayTopology(ctx, plan, failed)
+	prior, found, readErr := s.replayTopology(ctx, plan, "")
 	if found {
 		return prior, readErr
 	}
@@ -342,42 +352,29 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan,
 	return mesh.Topology{}, ErrConflict
 }
 
-func (s *Store) failoverChecks(ctx context.Context, live, proposed mesh.Topology,
-	failed, replacement foundation.NodeID,
-) ([]authoritykv.Check, error) {
+func standbyCell(live, proposed mesh.Topology, failed, replacement foundation.NodeID) (foundation.CellID, error) {
 	if len(live.Assignments) != len(proposed.Assignments) {
-		return nil, ErrConflict
+		return "", ErrConflict
 	}
-	var replaced bool
+	var cell foundation.CellID
 	// Both layouts are stored and proposed in canonical Cell order.
 	for i, old := range live.Assignments {
 		next := proposed.Assignments[i]
 		if old.Node == failed {
 			if next.Node != replacement {
-				return nil, ErrConflict
+				return "", ErrConflict
 			}
+			cell = old.Cell
 			old.Node, old.Zone = next.Node, next.Zone
-			replaced = true
 		}
 		if old != next {
-			return nil, ErrConflict
+			return "", ErrConflict
 		}
 	}
-	if !replaced {
-		return nil, ErrConflict
+	if cell == "" {
+		return "", ErrConflict
 	}
-	member, err := s.checkAt(ctx, s.memberKey(failed))
-	if err != nil {
-		return nil, err
-	}
-	established, err := s.checkAt(ctx, s.leasedMemberKey(failed))
-	if err != nil {
-		return nil, err
-	}
-	if member.Revision != 0 || established.Revision == 0 {
-		return nil, ErrConflict
-	}
-	return []authoritykv.Check{member, established}, nil
+	return cell, nil
 }
 
 func (s *Store) checkAt(ctx context.Context, key string) (authoritykv.Check, error) {

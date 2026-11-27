@@ -208,6 +208,10 @@ func (n *Node) Run(ctx context.Context) error {
 			started := time.Now()
 			n.load.tickLag.Store(int64(started.Sub(scheduled)))
 			err := n.tick(ctx)
+			if errors.Is(err, ErrInactiveCell) {
+				n.loaded.Store(false)
+				continue
+			}
 			n.load.ticks.Add(1)
 			n.load.tickLength.Store(int64(time.Since(started)))
 			if err == nil {

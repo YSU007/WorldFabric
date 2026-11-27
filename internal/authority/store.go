@@ -85,6 +85,42 @@ func (s *Store) Get(ctx context.Context, id foundation.EntityID) (Record, error)
 	return s.recordAt(ctx, s.kv.Get, id)
 }
 
+// GetActive reads a record for routing or a public entity view. Live records
+// prepared for a future layout are unavailable until that layout is published.
+func (s *Store) GetActive(ctx context.Context, id foundation.EntityID) (Record, error) {
+	if id == 0 {
+		return Record{}, ErrNotFound
+	}
+	reads := exactRead{kv: s.kv}
+	if err := reads.load(ctx, s.recordKey(id), s.topologyKey()); err != nil {
+		return Record{}, err
+	}
+	record, err := s.recordAt(ctx, reads.get, id)
+	if err != nil {
+		return Record{}, err
+	}
+	if err := s.checkActiveRecord(ctx, reads.get, record); err != nil {
+		return Record{}, err
+	}
+	return record, nil
+}
+
+func (s *Store) checkActiveRecord(ctx context.Context, get readKey, record Record) error {
+	// A durable receipt can still be replayed for a tombstone after the
+	// tombstone's former cell is retired.
+	if record.Deleted {
+		return nil
+	}
+	topology, err := s.readTopology(ctx, get)
+	if err != nil {
+		return err
+	}
+	if !topology.allows(record.Authority.Node, record.Authority.Cell, record.State.Position) {
+		return ErrFenced
+	}
+	return nil
+}
+
 func (s *Store) recordAt(ctx context.Context, get readKey, id foundation.EntityID) (Record, error) {
 	if id == 0 {
 		return Record{}, ErrNotFound

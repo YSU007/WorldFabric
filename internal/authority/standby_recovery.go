@@ -1,0 +1,484 @@
+package authority
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
+)
+
+const standbyPageSize = 16
+
+type standbyScan uint8
+
+const (
+	standbyScanLegacy standbyScan = iota
+	standbyScanTarget
+	standbyScanSource
+)
+
+// standbyRecovery retains the original change ID and the records already
+// checked for a specific target incarnation. The old layout stays published
+// until the complete scan has been committed.
+type standbyRecovery struct {
+	Plan              mesh.TopologyPlan `json:"plan"`
+	Failed            foundation.NodeID `json:"failed"`
+	Cell              foundation.CellID `json:"cell"`
+	SourceIncarnation string            `json:"source_incarnation"`
+	SourceLease       int64             `json:"source_lease_revision"`
+	Target            mesh.Identity     `json:"target"`
+	TopologyRevision  int64             `json:"topology_revision"`
+	Scan              standbyScan       `json:"scan,omitempty"`
+	After             string            `json:"after,omitempty"`
+	Scanned           bool              `json:"scanned,omitempty"`
+}
+
+func (s *Store) standbyRecoveryKey() string { return s.prefix + "standby-recovery" }
+
+func (s *Store) standbyFenceKey(node foundation.NodeID) string {
+	return s.prefix + "standby-fences/" + part(string(node))
+}
+
+func (s *Store) readStandbyRecovery(ctx context.Context) (standbyRecovery, int64, error) {
+	var recovery standbyRecovery
+	row, found, err := s.kv.Get(ctx, s.standbyRecoveryKey())
+	if err != nil || !found {
+		return recovery, 0, err
+	}
+	if err := json.Unmarshal(row.Data, &recovery); err != nil {
+		return recovery, 0, fmt.Errorf("decode standby recovery: %w", err)
+	}
+	if !validName(recovery.Plan.ID) || recovery.Plan.ExpectedVersion == 0 || !validName(string(recovery.Failed)) ||
+		!validName(string(recovery.Cell)) || !validName(recovery.SourceIncarnation) || !validIdentity(recovery.Target) ||
+		recovery.SourceLease < 1 || recovery.TopologyRevision < 1 || recovery.Scan > standbyScanSource ||
+		(recovery.After != "" && !strings.HasPrefix(recovery.After, s.standbyScanPrefix(recovery))) {
+		return standbyRecovery{}, 0, ErrConflict
+	}
+	return recovery, row.Revision, nil
+}
+
+func (s *Store) standbyRecoveryWrite(recovery standbyRecovery) (authoritykv.Write, error) {
+	raw, err := json.Marshal(recovery)
+	return authoritykv.Write{Key: s.standbyRecoveryKey(), Data: raw}, err
+}
+
+func (s *Store) runStandbyRecovery(ctx context.Context, plan mesh.TopologyPlan, failed foundation.NodeID, target mesh.Identity) (mesh.Topology, error) {
+	if !validName(plan.ID) || plan.ExpectedVersion == 0 || plan.ExpectedVersion == math.MaxUint64 ||
+		!topologyNamesValid(plan.Assignments) || !validName(string(failed)) || !validIdentity(target) || failed == target.Node {
+		return mesh.Topology{}, ErrConflict
+	}
+	ordered := mesh.Topology{Assignments: plan.Assignments}
+	canonicalTopology(&ordered)
+	plan.Assignments = ordered.Assignments
+	if prior, found, err := s.replayTopology(ctx, plan, failed); err != nil || found {
+		return prior, err
+	}
+	for {
+		if err := ctx.Err(); err != nil {
+			return mesh.Topology{}, err
+		}
+		recovery, revision, err := s.readStandbyRecovery(ctx)
+		if err != nil {
+			return mesh.Topology{}, err
+		}
+		if revision == 0 {
+			if err := s.prepareStandbyRecovery(ctx, plan, failed, target); err != nil {
+				if errors.Is(err, ErrConflict) || errors.Is(err, authoritykv.ErrResultUnknown) {
+					if prior, found, readErr := s.replayTopology(ctx, plan, failed); found {
+						return prior, readErr
+					}
+				}
+				return mesh.Topology{}, err
+			}
+			continue
+		}
+		if recovery.Failed != failed || recovery.Target.Node != target.Node || recovery.Plan.ExpectedVersion != plan.ExpectedVersion ||
+			!slices.Equal(recovery.Plan.Assignments, plan.Assignments) {
+			return mesh.Topology{}, ErrFrozen
+		}
+		// A restarted Worker can generate a new request ID. The persisted
+		// compatible operation supplies the only ID used for publication.
+		plan.ID = recovery.Plan.ID
+		live, member, checks, err := s.standbyStepState(ctx, recovery, revision, target)
+		if err != nil {
+			return mesh.Topology{}, err
+		}
+		switch {
+		case recovery.Target != target:
+			recovery.Target = target
+			recovery.After = ""
+			recovery.Scanned = false
+			if recovery.Scan != standbyScanLegacy {
+				recovery.Scan = standbyScanTarget
+			}
+			if err := s.writeStandbyProgress(ctx, checks, nil, recovery); err != nil {
+				return mesh.Topology{}, err
+			}
+		case recovery.Scanned:
+			return s.publishStandbyRecovery(ctx, live, recovery, checks)
+		default:
+			if err := s.scanStandbyPage(ctx, live, member, recovery, checks); err != nil {
+				return mesh.Topology{}, err
+			}
+		}
+	}
+}
+
+func standbyLayout(live topologySnapshot, plan mesh.TopologyPlan) mesh.Topology {
+	return mesh.Topology{
+		Version: plan.ExpectedVersion + 1, GeometryVersion: live.EffectiveGeometryVersion(),
+		Bounds: live.Bounds, Assignments: plan.Assignments, ChangeID: plan.ID,
+	}
+}
+
+func (s *Store) prepareStandbyRecovery(ctx context.Context, plan mesh.TopologyPlan, failed foundation.NodeID, target mesh.Identity) error {
+	live, err := s.topologyAt(ctx)
+	if err != nil {
+		return err
+	}
+	if live.revision == 0 || live.Version != plan.ExpectedVersion {
+		return ErrConflict
+	}
+	proposed := standbyLayout(live, plan)
+	if _, err := proposed.Layout(); err != nil {
+		return fmt.Errorf("%w: %w", ErrConflict, err)
+	}
+	cell, err := standbyCell(live.Topology, proposed, failed, target.Node)
+	if err != nil {
+		return err
+	}
+	sourceKey, leaseKey, targetKey := s.memberKey(failed), s.leasedMemberKey(failed), s.memberKey(target.Node)
+	reads := exactRead{kv: s.kv}
+	if err := reads.load(ctx, sourceKey, leaseKey, targetKey); err != nil {
+		return err
+	}
+	_, present, err := reads.get(ctx, sourceKey)
+	if err != nil {
+		return err
+	}
+	sourceLease, found, err := reads.get(ctx, leaseKey)
+	if err != nil {
+		return err
+	}
+	if present || !found || !validName(string(sourceLease.Data)) {
+		return ErrConflict
+	}
+	member, memberValue, err := s.standbyMember(ctx, reads.get, target)
+	if err != nil {
+		return err
+	}
+	if cell != member.Cell {
+		return ErrFenced
+	}
+	schema, phase, err := s.workSchema(ctx)
+	if err != nil {
+		return err
+	}
+	if phase == workSchemaRebuild {
+		return ErrWorkIndexUpgrade
+	}
+	recovery := standbyRecovery{Plan: plan, Failed: failed, Cell: cell,
+		SourceIncarnation: string(sourceLease.Data), SourceLease: sourceLease.Revision,
+		Target: target, TopologyRevision: live.revision}
+	if phase != 0 {
+		recovery.Scan = standbyScanTarget
+	}
+	progress, err := s.standbyRecoveryWrite(recovery)
+	if err != nil {
+		return err
+	}
+	fence := s.standbyFenceKey(failed)
+	checks := []authoritykv.Check{
+		s.topologyCheck(live), {Key: s.standbyRecoveryKey()}, {Key: fence}, {Key: s.topologyReceiptKey(plan.ID)},
+		{Key: sourceKey}, {Key: leaseKey, Revision: sourceLease.Revision}, {Key: targetKey, Revision: memberValue.Revision}, schema,
+	}
+	return s.commitStandby(ctx, checks, []authoritykv.Write{progress, {Key: fence, Data: []byte(plan.ID)}})
+}
+
+func (s *Store) standbyMember(ctx context.Context, get readKey, actor mesh.Identity) (mesh.Member, authoritykv.Value, error) {
+	member, value, err := s.readMemberValue(ctx, get, actor.Node)
+	if err == nil && (memberIdentity(member) != actor || value.LeaseID == 0) {
+		err = ErrNoMember
+	}
+	return member, value, err
+}
+
+func (s *Store) standbyStepState(ctx context.Context, recovery standbyRecovery, revision int64, target mesh.Identity) (
+	topologySnapshot, mesh.Member, []authoritykv.Check, error,
+) {
+	fenceKey, targetKey := s.standbyFenceKey(recovery.Failed), s.memberKey(target.Node)
+	reads := exactRead{kv: s.kv}
+	if err := reads.load(ctx, fenceKey, targetKey, s.topologyKey()); err != nil {
+		return topologySnapshot{}, mesh.Member{}, nil, err
+	}
+	live, err := s.readTopology(ctx, reads.get)
+	if err != nil {
+		return topologySnapshot{}, mesh.Member{}, nil, err
+	}
+	if live.revision != recovery.TopologyRevision || live.Version != recovery.Plan.ExpectedVersion {
+		return topologySnapshot{}, mesh.Member{}, nil, ErrConflict
+	}
+	member, value, err := s.standbyMember(ctx, reads.get, target)
+	if err != nil {
+		return topologySnapshot{}, mesh.Member{}, nil, err
+	}
+	if member.Cell != recovery.Cell {
+		return topologySnapshot{}, mesh.Member{}, nil, ErrFenced
+	}
+	fence, found, err := reads.get(ctx, fenceKey)
+	if err != nil {
+		return topologySnapshot{}, mesh.Member{}, nil, err
+	}
+	if !found || string(fence.Data) != recovery.Plan.ID {
+		return topologySnapshot{}, mesh.Member{}, nil, ErrFenced
+	}
+	checks := []authoritykv.Check{
+		{Key: s.standbyRecoveryKey(), Revision: revision},
+		s.topologyCheck(live),
+		{Key: fenceKey, Revision: fence.Revision},
+		{Key: s.memberKey(recovery.Failed)},
+		{Key: s.leasedMemberKey(recovery.Failed), Revision: recovery.SourceLease},
+		{Key: targetKey, Revision: value.Revision},
+	}
+	if recovery.Scan != standbyScanLegacy {
+		schema, phase, err := s.workSchema(ctx)
+		if err != nil {
+			return topologySnapshot{}, mesh.Member{}, nil, err
+		}
+		if phase != workSchemaV1 && phase != workSchemaV2 {
+			return topologySnapshot{}, mesh.Member{}, nil, ErrWorkIndexUpgrade
+		}
+		checks = append(checks, schema)
+	}
+	return live, member, checks, nil
+}
+
+func (s *Store) scanStandbyPage(ctx context.Context, live topologySnapshot, member mesh.Member, recovery standbyRecovery, base []authoritykv.Check) error {
+	rows, more, err := s.standbyPage(ctx, recovery)
+	if err != nil {
+		return err
+	}
+	for {
+		err = s.stageStandbyPage(ctx, live, member, recovery, base, rows, more)
+		if !errors.Is(err, ErrTopologyLimit) || len(rows) < 2 {
+			return err
+		}
+		rows, more = rows[:len(rows)/2], true
+	}
+}
+
+func (s *Store) standbyScanPrefix(recovery standbyRecovery) string {
+	switch recovery.Scan {
+	case standbyScanTarget:
+		return s.workPrefix(recovery.Target.Node)
+	case standbyScanSource:
+		return s.workPrefix(recovery.Failed)
+	default:
+		return s.prefix + "records/"
+	}
+}
+
+type standbyPageRow struct {
+	cursor string
+	value  authoritykv.Value
+}
+
+func (s *Store) standbyPage(ctx context.Context, recovery standbyRecovery) ([]standbyPageRow, bool, error) {
+	prefix := s.standbyScanPrefix(recovery)
+	values, more, err := authoritykv.ReadPage(ctx, s.kv, prefix, recovery.After, standbyPageSize)
+	if err != nil {
+		return nil, false, err
+	}
+	rows := make([]standbyPageRow, 0, len(values))
+	if recovery.Scan == standbyScanLegacy {
+		for _, value := range values {
+			rows = append(rows, standbyPageRow{cursor: value.Key, value: value})
+		}
+		return rows, more, nil
+	}
+	keys := make([]string, 0, len(values))
+	for _, value := range values {
+		raw, found := strings.CutPrefix(value.Key, prefix)
+		id, err := strconv.ParseUint(raw, 16, 64)
+		if !found || err != nil || id == 0 || raw != idPart(foundation.EntityID(id)) || !bytes.Equal(value.Data, workIndexV1) {
+			return nil, false, ErrWorkIndexSchema
+		}
+		keys = append(keys, s.recordKey(foundation.EntityID(id)))
+	}
+	reads := exactRead{kv: s.kv}
+	if err := reads.load(ctx, keys...); err != nil {
+		return nil, false, err
+	}
+	for i, key := range keys {
+		value, found, err := reads.get(ctx, key)
+		if err != nil {
+			return nil, false, err
+		}
+		if !found {
+			return nil, false, ErrWorkIndexSchema
+		}
+		rows = append(rows, standbyPageRow{cursor: values[i].Key, value: value})
+	}
+	return rows, more, nil
+}
+
+func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, member mesh.Member, recovery standbyRecovery,
+	base []authoritykv.Check, rows []standbyPageRow, more bool,
+) error {
+	checks := append([]authoritykv.Check(nil), base...)
+	var writes []authoritykv.Write
+	members := make(map[foundation.NodeID]standbyPeer)
+	for _, row := range rows {
+		value := row.value
+		r, err := decodeRecord(value)
+		if err != nil {
+			return err
+		}
+		if value.Key != s.recordKey(r.Authority.Entity) {
+			return ErrConflict
+		}
+		if r.Deleted || r.Authority.Cell != recovery.Cell {
+			continue
+		}
+		check, pending, err := s.stageStandbyRecord(ctx, live, member, recovery, &r, members)
+		if err != nil {
+			return err
+		}
+		if !pending {
+			continue
+		}
+		checks = append(checks, s.recordCheck(r))
+		if check.Key != "" && !slices.Contains(checks, check) {
+			checks = append(checks, check)
+		}
+		before := workTargets(r)
+		r.Authority = assign(r.Authority.Entity, r.Authority.Epoch+1, member)
+		r.Fencing, err = newFence()
+		if err != nil {
+			return err
+		}
+		if inProgress(r.Migration) {
+			r.Migration.Stage = Aborted
+		}
+		raw, err := json.Marshal(r)
+		if err != nil {
+			return err
+		}
+		writes = s.workUpdates(writes, before, r)
+		writes = append(writes, authoritykv.Write{Key: value.Key, Data: raw})
+	}
+	if len(rows) != 0 {
+		recovery.After = rows[len(rows)-1].cursor
+	}
+	if !more && recovery.Scan == standbyScanTarget {
+		// Scanning the previous target first prevents adding new records
+		// under an already advanced target cursor during reassignment.
+		recovery.Scan, recovery.After = standbyScanSource, ""
+	} else {
+		recovery.Scanned = !more
+	}
+	return s.writeStandbyProgress(ctx, checks, writes, recovery)
+}
+
+type standbyPeer struct {
+	member mesh.Member
+	value  authoritykv.Value
+}
+
+func (s *Store) stageStandbyRecord(ctx context.Context, live topologySnapshot, member mesh.Member, recovery standbyRecovery,
+	r *Record, members map[foundation.NodeID]standbyPeer,
+) (authoritykv.Check, bool, error) {
+	if !live.allows(recovery.Failed, recovery.Cell, r.State.Position) ||
+		(r.Authority.Node != recovery.Failed && r.Authority.Node != recovery.Target.Node) {
+		return authoritykv.Check{}, false, ErrConflict
+	}
+	if r.Authority == assign(r.Authority.Entity, r.Authority.Epoch, member) {
+		return authoritykv.Check{}, false, nil
+	}
+	if r.Authority.Epoch == math.MaxUint64 {
+		return authoritykv.Check{}, false, ErrConflict
+	}
+	m := r.Migration
+	if !inProgress(m) || phase(m.Stage) < phase(TargetReady) ||
+		m.Source.Incarnation != recovery.SourceIncarnation || m.Source != identity(r.Authority) ||
+		m.SourceEpoch != r.Authority.Epoch || m.SourceFencing != r.Fencing || !live.allowsMigration(*r, *m) {
+		return authoritykv.Check{}, true, nil
+	}
+	// A live Ready target may still earn its committed destination and
+	// receipt through normal source-loss recovery. Only an absent or
+	// replaced target can be abandoned at this stage.
+	peer, cached := members[m.Target.Node]
+	if !cached {
+		var err error
+		peer.member, peer.value, err = s.memberValue(ctx, m.Target.Node)
+		if err != nil {
+			return authoritykv.Check{}, false, err
+		}
+		members[m.Target.Node] = peer
+	}
+	if memberIdentity(peer.member) == m.Target && peer.member.Cell == m.TargetCell {
+		return authoritykv.Check{}, false, ErrFrozen
+	}
+	return authoritykv.Check{Key: s.memberKey(m.Target.Node), Revision: peer.value.Revision}, true, nil
+}
+
+func (s *Store) writeStandbyProgress(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write, recovery standbyRecovery) error {
+	progress, err := s.standbyRecoveryWrite(recovery)
+	if err != nil {
+		return err
+	}
+	return s.commitStandby(ctx, checks, append(writes, progress))
+}
+
+func (s *Store) publishStandbyRecovery(ctx context.Context, live topologySnapshot, recovery standbyRecovery, checks []authoritykv.Check) (mesh.Topology, error) {
+	proposed := standbyLayout(live, recovery.Plan)
+	proposed.ChangedAt = time.Now().UTC()
+	topology, err := s.topologyWrite(proposed)
+	if err != nil {
+		return mesh.Topology{}, err
+	}
+	receipt, err := json.Marshal(topologyReceipt{
+		ExpectedVersion: recovery.Plan.ExpectedVersion, Result: proposed, FailedNode: recovery.Failed,
+	})
+	if err != nil {
+		return mesh.Topology{}, err
+	}
+	receiptKey := s.topologyReceiptKey(recovery.Plan.ID)
+	checks = append(checks, authoritykv.Check{Key: receiptKey})
+	writes := []authoritykv.Write{
+		topology, {Key: receiptKey, Data: receipt},
+		{Key: s.standbyRecoveryKey(), Delete: true}, {Key: s.standbyFenceKey(recovery.Failed), Delete: true},
+	}
+	err = s.commitStandby(ctx, checks, writes)
+	if err == nil {
+		return proposed, nil
+	}
+	if errors.Is(err, ErrConflict) || errors.Is(err, authoritykv.ErrResultUnknown) {
+		prior, found, readErr := s.replayTopology(ctx, recovery.Plan, recovery.Failed)
+		if found {
+			return prior, readErr
+		}
+		if readErr != nil {
+			return mesh.Topology{}, errors.Join(err, readErr)
+		}
+	}
+	return mesh.Topology{}, err
+}
+
+func (s *Store) commitStandby(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) error {
+	ok, err := s.commitTopology(ctx, checks, writes)
+	if err == nil && !ok {
+		return ErrConflict
+	}
+	return err
+}

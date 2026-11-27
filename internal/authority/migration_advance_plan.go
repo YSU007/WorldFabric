@@ -21,7 +21,16 @@ func (s *Store) planAdvance(ctx context.Context, reads *exactRead, actor mesh.Id
 	topology topologySnapshot,
 ) (migrationAdvancePlan, error) {
 	id, m := r.Authority.Entity, r.Migration
-	if !topology.allowsMigration(r, *m) {
+	if next == Aborted {
+		// A vanished destination must not prevent the still-assigned
+		// source from recovering its own frozen row.
+		if !topology.allows(m.Source.Node, m.SourceCell, r.State.Position) {
+			return migrationAdvancePlan{}, ErrConflict
+		}
+	} else if !topology.allowsMigration(r, *m) {
+		if inProgress(m) && topology.migrationTargetReplaced(r, *m) {
+			return migrationAdvancePlan{}, asFenced(ErrNoMember)
+		}
 		return migrationAdvancePlan{}, ErrConflict
 	}
 	if m.Stage == next || (m.Stage != Aborted && next != Aborted && phase(next) < phase(m.Stage)) {

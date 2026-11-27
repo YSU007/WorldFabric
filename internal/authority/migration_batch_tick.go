@@ -92,7 +92,7 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 	if err != nil {
 		return result, err
 	}
-	if topology.revision == 0 || topology.Version != request.GeometryVersion {
+	if topology.revision == 0 || topology.EffectiveGeometryVersion() != request.GeometryVersion {
 		return result, ErrConflict
 	}
 	source, sourceCheck, err := s.readCurrentMember(ctx, reads.get, actor)
@@ -132,7 +132,7 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 		}
 		move := Migration{
 			ID: request.Moves[i].ID, Target: memberIdentity(target), TargetCell: target.Cell,
-			GeometryVersion: topology.Version, Destination: destination,
+			GeometryVersion: topology.EffectiveGeometryVersion(), Destination: destination,
 		}
 		prepared, err := s.appendBatchPreparation(ctx, reads.get, &plan, current, actor, move, startedAt)
 		if err != nil {

@@ -164,10 +164,11 @@ func (n *Node) applyDurable(ctx context.Context, current authority.Record, comma
 }
 
 type motionTick struct {
-	records []authority.Record
-	work    authority.WorkSnapshot
-	jobs    []int
-	now     time.Time
+	records         []authority.Record
+	work            authority.WorkSnapshot
+	jobs            []int
+	now             time.Time
+	topologyVersion uint64
 }
 
 func (n *Node) durableTick(ctx context.Context) error {
@@ -179,6 +180,12 @@ func (n *Node) durableTick(ctx context.Context) error {
 	jobFailures := n.runTickJobs(ctx, sample.records, sample.jobs, sample.now)
 	n.load.observeTickStage(tickStageEntityJobs, jobStart, jobFailures)
 	publishStart := time.Now()
+	if sample.topologyVersion != 0 {
+		if err := n.requireProjectionTopology(ctx, sample.topologyVersion); err != nil {
+			n.load.observeTickStage(tickStagePublish, publishStart, err)
+			return errors.Join(failures, jobFailures, err)
+		}
+	}
 	n.collectCosts(sample.records)
 	var publishErr error
 	if n.workIndex != nil {
@@ -199,6 +206,18 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	var records []authority.Record
 	var work authority.WorkSnapshot
 	var err error
+	var topologyVersion uint64
+	if n.configuredStandby() {
+		top, err := n.currentTopology(ctx)
+		if err != nil {
+			n.load.observeTickStage(tickStageSample, sampleStart, err)
+			return nil, err
+		}
+		if _, err := n.activeAssignment(top); err != nil {
+			return nil, err
+		}
+		topologyVersion = top.value.Version
+	}
 	integrate := n.config.SimulationMode != simulation.EventDriven
 	if n.workIndex != nil {
 		work, err = n.workIndex.List(ctx, n.member.Node, integrate)
@@ -207,6 +226,9 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 		records, err = n.store.ListTick(ctx)
 	} else {
 		records, err = n.store.List(ctx)
+	}
+	if err == nil && topologyVersion != 0 {
+		err = n.requireProjectionTopology(ctx, topologyVersion)
 	}
 	n.load.observeTickStage(tickStageSample, sampleStart, err)
 	if err != nil {
@@ -271,7 +293,7 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	}
 	flush()
 	n.load.observeTickStage(tickStageMotionBatch, now, failures)
-	return &motionTick{records: records, work: work, jobs: jobs, now: now}, failures
+	return &motionTick{records: records, work: work, jobs: jobs, now: now, topologyVersion: topologyVersion}, failures
 }
 
 func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, records, pending []authority.Record,

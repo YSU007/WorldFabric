@@ -64,7 +64,7 @@ func (n *Node) systemView(ctx context.Context, id foundation.EntityID) (mesh.Sys
 	if n.store == nil {
 		return mesh.SystemView{}, ErrPersistentMode
 	}
-	value, err := n.store.Get(ctx, id)
+	value, err := n.store.GetActive(ctx, id)
 	if err != nil {
 		return mesh.SystemView{}, err
 	}
@@ -85,7 +85,7 @@ func (n *Node) applySystem(ctx context.Context, command entity.Command) error {
 	if command.Kind != entity.SetVelocity || command.ExpectedVersion == 0 || command.Validate() != nil {
 		return entity.ErrInvalid
 	}
-	current, err := n.store.Get(ctx, command.Target)
+	current, err := n.store.GetActive(ctx, command.Target)
 	if err != nil {
 		return err
 	}
@@ -117,7 +117,7 @@ func (n *Node) applySystemLocal(ctx context.Context, request mesh.RoutedSystemCo
 	}
 	unlock := n.lockAuthorityWrite(command.Target, true)
 	defer unlock()
-	current, err := n.store.Get(ctx, command.Target)
+	current, err := n.store.GetActive(ctx, command.Target)
 	if err != nil {
 		return err
 	}

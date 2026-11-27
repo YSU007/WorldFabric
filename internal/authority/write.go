@@ -162,7 +162,7 @@ func (s *Store) commitResolved(ctx context.Context, get readKey, current Record,
 	return s.writeRecordAtRevision(ctx, current, before, checks, writes)
 }
 
-// ResolveCommand reads the current authority and the receipt for routing a
+// ResolveCommand reads the published authority and the receipt for routing a
 // command or replay. A later write must still check the current fences.
 func (s *Store) ResolveCommand(ctx context.Context, id foundation.EntityID, key CommandKey) (Record, bool, error) {
 	if id == 0 {
@@ -174,11 +174,17 @@ func (s *Store) ResolveCommand(ctx context.Context, id foundation.EntityID, key 
 	}
 	recordKey := s.recordKey(id)
 	reads := exactRead{kv: s.kv}
-	if err := reads.load(ctx, recordKey, s.receiptKey(id, key.ID)); err != nil {
+	if err := reads.load(ctx, recordKey, s.receiptKey(id, key.ID), s.topologyKey()); err != nil {
 		return Record{}, false, err
 	}
 	current, _, replayed, err := s.resolveCommandAt(ctx, &reads, id, key)
-	return current, replayed, err
+	if err != nil {
+		return current, replayed, err
+	}
+	if err := s.checkActiveRecord(ctx, reads.get, current); err != nil {
+		return Record{}, false, err
+	}
+	return current, replayed, nil
 }
 
 func (s *Store) resolveCommandAt(ctx context.Context, reads *exactRead, id foundation.EntityID, key CommandKey) (Record, authoritykv.Write, bool, error) {

@@ -36,8 +36,14 @@ func (s *Store) CommitVelocity(ctx context.Context, actor mesh.Identity, expecte
 			return Record{}, false, err
 		}
 		current, receipt, replayed, err := s.resolveCommandAt(ctx, &reads, id, key)
-		if err != nil || replayed {
+		if err != nil {
 			return current, replayed, err
+		}
+		if replayed {
+			if err := s.checkActiveRecord(ctx, reads.get, current); err != nil {
+				return Record{}, false, err
+			}
+			return current, true, nil
 		}
 		// The route names an incarnation and cell. The endpoint provided by a
 		// peer is transport metadata. Membership checks use the canonical row.

@@ -10,11 +10,21 @@ import (
 )
 
 type Topology struct {
-	Version     uint64            `json:"version"`
-	Bounds      foundation.Bounds `json:"bounds"`
-	Assignments []Assignment      `json:"assignments"`
-	ChangeID    string            `json:"change_id,omitempty"`
-	ChangedAt   time.Time         `json:"changed_at,omitempty"`
+	Version         uint64            `json:"version"`
+	GeometryVersion uint64            `json:"geometry_version,omitempty"`
+	Bounds          foundation.Bounds `json:"bounds"`
+	Assignments     []Assignment      `json:"assignments"`
+	ChangeID        string            `json:"change_id,omitempty"`
+	ChangedAt       time.Time         `json:"changed_at,omitempty"`
+}
+
+// EffectiveGeometryVersion returns the generation referenced by migrations.
+// Layouts saved before geometry and routing were separated use Version.
+func (t Topology) EffectiveGeometryVersion() uint64 {
+	if t.GeometryVersion == 0 {
+		return t.Version
+	}
+	return t.GeometryVersion
 }
 
 type TopologyPlan struct {

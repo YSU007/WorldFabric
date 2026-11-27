@@ -140,7 +140,7 @@ func startReadyHandoff(t *testing.T, ctx context.Context, n *Node, dst mesh.Memb
 	}
 	current, err := n.store.Begin(ctx, n.identity(), start, authority.Migration{
 		ID: "handoff", Target: mesh.Identity{Node: dst.Node, Incarnation: dst.Incarnation}, TargetCell: dst.Cell,
-		GeometryVersion: top.Version, Destination: entityRecord.Snapshot(),
+		GeometryVersion: top.EffectiveGeometryVersion(), Destination: entityRecord.Snapshot(),
 	})
 	if err != nil {
 		t.Fatal(err)

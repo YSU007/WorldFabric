@@ -2,7 +2,6 @@ package authority
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"testing"
 
@@ -10,7 +9,7 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
-func TestStandbyFailoverCurrentOperationCeiling(t *testing.T) {
+func TestStandbyFailoverBeyondOriginalOperationCeiling(t *testing.T) {
 	for _, count := range []int{21, 22, 128} {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
 			ctx := context.Background()
@@ -35,16 +34,18 @@ func TestStandbyFailoverCurrentOperationCeiling(t *testing.T) {
 			kv.leasedReplacement = s.memberKey(spare.Node)
 			plan := mesh.TopologyPlan{ID: "one-cell-promotion", ExpectedVersion: 1, Assignments: topologyAssignments(10, spare.Node)}
 			proposed, err := s.ApplyFailover(ctx, plan, source.Node, memberIdentity(spare))
-			if count == 21 {
-				if err != nil || proposed.Version != 2 {
-					t.Fatalf("operation inside current ceiling failed: %+v %v", proposed, err)
+			if err != nil || proposed.Version != 2 {
+				t.Fatalf("promotion failed: %+v %v", proposed, err)
+			}
+			assertTopologyVersion(t, s, 2)
+			rows, err := s.List(ctx)
+			if err != nil || len(rows) != count {
+				t.Fatalf("after failover: %d records, %v", len(rows), err)
+			}
+			for _, row := range rows {
+				if identity(row.Authority) != memberIdentity(spare) || row.Authority.Epoch != 2 || row.State.Position.X != 8 {
+					t.Fatalf("incomplete promotion: %+v", row)
 				}
-				assertTopologyVersion(t, s, 2)
-			} else {
-				if !errors.Is(err, ErrTopologyLimit) {
-					t.Fatalf("expected known operation ceiling: %v", err)
-				}
-				assertTopologyVersion(t, s, 1)
 			}
 			actual, readErr := s.Topology(ctx)
 			if readErr != nil {

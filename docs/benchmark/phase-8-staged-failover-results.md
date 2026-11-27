@@ -28,7 +28,7 @@ GOMAXPROCS=4 go test -race ./tests/distributed \
 
 ## 不同 NodeID 接续
 
-源码 `3eec1054d48ec43656e0af87af2ed07995cebee9`。使用相同的双 Cell、128 实体、Go 和 etcd 环境，并配置两台同 Cell 备用进程。定向竞态测试重复两轮。真实 etcd 确认第一候选成员键消失后，第二候选接续。两轮均在第 16 条预备记录写完后终止第一候选。第一候选重入成功注册为待机，已预备记录、计时器和回执由第二候选发布并保持可用。
+源码 `3eec1054d48ec43656e0af87af2ed07995cebee9`。使用相同的双 Cell、128 实体、Go 和 etcd 环境，并配置两个同 Cell 备用进程。定向竞态测试重复两轮。真实 etcd 确认第一候选成员键消失后，第二候选接续。两轮均在第 16 条预备记录写完后终止第一候选。第一候选重入成功注册为待机，已预备记录、计时器和回执由第二候选发布并保持可用。
 
 ```sh
 GOMAXPROCS=4 go test -race ./tests/distributed \
@@ -43,4 +43,4 @@ GOMAXPROCS=4 go test -race ./tests/distributed \
 
 在最后两个区间之间，测试挂起最终事务以重启第一候选并核对它没有接管。该挂起时间独立于两个观测区间。先后顺序、预备记录数和时间区间已用 Python 及独立文本提取核对。 [两轮原始输出](phase-8-standby-retarget-native.txt)
 
-单条大记录原生测试以默认 etcd 请求限制确认 1,049,312 字节的原始权威记录可和工作索引及游标一起提交。记录含 12 个各 64 KiB 的组件。原始字节数包括记录的 JSON 封装。超出后端实际请求能力时会保留计划和原进度。 **本测试使用独立原生 etcd，复现命令和写入结果均保存在原始记录。** [单记录原生输出](phase-8-standby-large-record-native.txt)
+单条大记录原生测试以默认 etcd 请求限制确认 1,049,312 字节的原始权威记录可和工作索引及游标一起提交。记录含 12 个各 64 KiB 的组件。原始字节数包括记录的 JSON 封装。超出后端实际请求能力时会保留计划和原进度。 [单记录原生输出](phase-8-standby-large-record-native.txt)

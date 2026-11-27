@@ -284,6 +284,6 @@
 | Benchmark Results | 保存真实进程时间与原生 etcd 单记录大小观测。 [接管原始证据](../benchmark/phase-8-staged-failover-results.md#不同-nodeid-接续) |
 | Known Limitations | 后端拒绝单条写入时保持待决。单计划按 World/Space 串行，常规 Split/Merge 仍使用单事务。 |
 | Risks | 热点节拍、跨物理故障域和生产 RPO/RTO 仍待验收。 |
-| Next Phase | 扩展大规模几何拓扑的事务边界，恢复持续热点压测。 |
+| Next Phase | 扩展大规模几何拓扑的事务边界，恢复持续热点压测。 [拟议 ADR 0013](../adr/0013-bounded-geometry-changes.md) |
 
 完整门槛见[实施计划](implementation-plan.md)。

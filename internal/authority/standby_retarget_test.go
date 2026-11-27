@@ -48,7 +48,7 @@ func TestStandbyReplacementRetainsChangeAndFindsPreparedRows(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			ctx := context.Background()
 			kv := &leasedStandbyTestKV{handoffKV: &handoffKV{Memory: authoritykv.NewMemory()}, keys: make(map[string]bool)}
-			s, source, _ := setupTopology(t, kv)
+			s, source, destination := setupTopology(t, kv)
 			if mode == "revisioned" {
 				// Seed the deployed revisioned schema. These fixtures register
 				// members before the test starts.
@@ -82,6 +82,11 @@ func TestStandbyReplacementRetainsChangeAndFindsPreparedRows(t *testing.T) {
 				t.Fatal(err)
 			}
 			records[0] = stored
+			pending := transfer(stored, destination, "failed-source-pending")
+			if _, err := s.Begin(ctx, source, stored, pending); err != nil {
+				t.Fatal(err)
+			}
+
 			if err := s.Detach(ctx, source); err != nil {
 				t.Fatal(err)
 			}
@@ -119,6 +124,14 @@ func TestStandbyReplacementRetainsChangeAndFindsPreparedRows(t *testing.T) {
 				row := storedRecord(t, s, prior.Authority.Entity)
 				if row.Authority.Node == first.Node {
 					prepared[prior.Authority] = true
+					if prior.Authority.Entity == stored.Authority.Entity {
+						ref := HandoffRef{Entity: prior.Authority.Entity, ID: pending.ID}
+						outcome := wantMigrationEvidence(t, s, ref, Aborted, "terminal_stamp")
+						if outcome.Revision != row.Revision {
+							t.Fatalf("staged takeover did not atomically abort the old migration: %+v, %+v", outcome, row)
+						}
+					}
+
 					if _, err := s.GetActive(ctx, row.Authority.Entity); !errors.Is(err, ErrFenced) {
 						t.Fatalf("unpublished authority active: %v", err)
 					}

@@ -115,5 +115,12 @@ func (s *Store) planAdvance(ctx context.Context, reads *exactRead, actor mesh.Id
 		}
 	}
 	m.Stage = next
+	if next == Committed || next == Aborted {
+		var err error
+		writes, err = s.addMigrationOutcome(writes, r)
+		if err != nil {
+			return migrationAdvancePlan{}, err
+		}
+	}
 	return migrationAdvancePlan{record: r, before: before, checks: checks, writes: writes}, nil
 }

@@ -233,6 +233,10 @@ func TestSourceRecoveryKeepsFrozenStateAndTimer(t *testing.T) {
 		len(recovered.Timers) != 1 || !recovered.Timers[0].At.Equal(r.Timers[0].At) {
 		t.Fatalf("source recovery = %+v, %v", recovered, err)
 	}
+	outcome := wantMigrationEvidence(t, s, HandoffRef{Entity: id, ID: request.ID}, Aborted, "terminal_stamp")
+	if outcome.Revision != recovered.Revision {
+		t.Fatalf("recovery did not persist the abort outcome with the replacement authority: %+v", outcome)
+	}
 	duplicate, err := s.Recover(ctx, memberIdentity(sourceRestart), id)
 	if err != nil || duplicate.Revision != recovered.Revision || duplicate.Fencing != recovered.Fencing {
 		t.Fatalf("duplicate recovery changed authority: %+v, %v", duplicate, err)

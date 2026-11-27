@@ -29,8 +29,9 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, output, diagnostics io.Writer) error {
-	if len(args) == 0 || (args[0] != "journal" && args[0] != "reserve-entity-ids") {
-		return errors.New("usage: worldctl (journal | reserve-entity-ids) -world WORLD -space SPACE -store URL[,URL]")
+	const usage = "usage: worldctl (journal | reserve-entity-ids | inspect-migration) -world WORLD -space SPACE -store URL[,URL]"
+	if len(args) == 0 {
+		return errors.New(usage)
 	}
 	subcommand := args[0]
 	flags := flag.NewFlagSet("worldctl "+subcommand, flag.ContinueOnError)
@@ -40,17 +41,25 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	endpoints := flags.String("store", "", "comma-separated authority endpoints")
 	timeout := flags.Duration("timeout", 30*time.Second, "operation deadline")
 	var after int64
-	var floor uint64
-	if subcommand == "journal" {
+	var floor, id uint64
+	var migrationID string
+	switch subcommand {
+	case "journal":
 		flags.Int64Var(&after, "after", 0, "last successfully consumed KV revision")
-	} else {
+	case "reserve-entity-ids":
 		flags.Uint64Var(&floor, "floor", 0, "greatest ID issued before disaster recovery")
+	case "inspect-migration":
+		flags.Uint64Var(&id, "entity", 0, "entity ID in decimal")
+		flags.StringVar(&migrationID, "migration", "", "exact migration ID")
+	default:
+		return errors.New(usage)
 	}
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 || *world == "" || *space == "" || after < 0 || *timeout <= 0 ||
-		(subcommand == "reserve-entity-ids" && floor == 0) {
+		(subcommand == "reserve-entity-ids" && floor == 0) ||
+		(subcommand == "inspect-migration" && (id == 0 || migrationID == "")) {
 		return errors.New("invalid worldctl arguments")
 	}
 	kv, err := authoritykv.NewEtcd(strings.Split(*endpoints, ","), nil)
@@ -64,7 +73,14 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	ctx, cancel := context.WithTimeout(ctx, *timeout)
 	defer cancel()
 	encoder := json.NewEncoder(output)
-	if subcommand == "reserve-entity-ids" {
+	switch subcommand {
+	case "inspect-migration":
+		status, err := store.InspectMigration(ctx, foundation.EntityID(id), migrationID)
+		if err != nil {
+			return err
+		}
+		return encoder.Encode(status)
+	case "reserve-entity-ids":
 		reserved, err := store.RaiseEntityIDFloor(ctx, foundation.EntityID(floor))
 		if err != nil {
 			return err

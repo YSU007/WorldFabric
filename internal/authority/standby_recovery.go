@@ -430,6 +430,10 @@ func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, mem
 		}
 		if inProgress(r.Migration) {
 			r.Migration.Stage = Aborted
+			writes, err = s.addMigrationOutcome(writes, r)
+			if err != nil {
+				return err
+			}
 		}
 		raw, err := json.Marshal(r)
 		if err != nil {

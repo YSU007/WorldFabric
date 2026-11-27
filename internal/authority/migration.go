@@ -131,7 +131,7 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 		move := preparingMigration(current, actor, request, timers, time.Now().UTC())
 		before := workTargets(current)
 		current.Migration = &move
-		writes := []authoritykv.Write{{Key: migrationKey, Data: []byte{1}}, {Key: s.migrationBarrierKey(), Data: []byte{1}}}
+		writes := []authoritykv.Write{{Key: migrationKey, Data: usedMigrationStamp}, {Key: s.migrationBarrierKey(), Data: []byte{1}}}
 		r, ok, err := s.writeRecordAtRevision(ctx, current, before, checks, writes)
 		if err != nil || ok {
 			return r, err
@@ -308,11 +308,16 @@ func (s *Store) Recover(ctx context.Context, actor mesh.Identity, id foundation.
 		before := workTargets(r)
 		r.Authority = assign(id, r.Authority.Epoch+1, member)
 		r.Fencing = fence
+		var writes []authoritykv.Write
 		if inProgress(r.Migration) {
 			r.Migration.Stage = Aborted
+			writes, err = s.addMigrationOutcome(writes, r)
+			if err != nil {
+				return Record{}, err
+			}
 		}
 		checks := []authoritykv.Check{s.recordCheck(r), memberCheck, s.topologyCheck(topology)}
-		result, ok, err := s.writeRecordAtRevision(ctx, r, before, checks, nil)
+		result, ok, err := s.writeRecordAtRevision(ctx, r, before, checks, writes)
 		if err != nil || ok {
 			return result, err
 		}

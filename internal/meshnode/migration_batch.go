@@ -214,9 +214,15 @@ func (n *Node) reconcileHandoffBatch(ctx context.Context, records []authority.Re
 		index := batch.indices[i]
 		if record.Migration == nil || record.Migration.ID != batch.notice.Moves[i].MigrationID ||
 			record.Migration.Source != batch.notice.Source {
-			// The begin may have been applied and later superseded. Never
-			// treat an ambiguous transfer as a new tick movement.
+			// A later migration can supersede the canonical row before
+			// reconciliation. Only an immutable outcome proves this
+			// motion committed. Either way, never replay the old step.
 			records[index] = record
+			status, err := n.store.InspectMigration(ctx, ids[i], batch.notice.Moves[i].MigrationID)
+			if err == nil && status.Evidence == authority.MigrationEvidenceTerminal &&
+				status.Metadata.Stage == authority.Committed && status.Metadata.Source == batch.notice.Source {
+				continue
+			}
 			n.load.handoffFailures.Add(1)
 			failures = errors.Join(failures, fmt.Errorf("unresolved handoff %d: %w", ids[i], authoritykv.ErrResultUnknown))
 			continue

@@ -1,0 +1,226 @@
+File: worldd
+Type: cpu
+Time: 2026-11-27 18:48:28 CST
+Duration: 5.12s, Total samples = 1.05s (20.50%)
+Showing nodes accounting for 1.05s, 100% of 1.05s total
+      flat  flat%   sum%        cum   cum%
+     0.35s 33.33% 33.33%      0.35s 33.33%  runtime.pthread_cond_signal
+     0.27s 25.71% 59.05%      0.27s 25.71%  syscall.rawsyscalln
+     0.14s 13.33% 72.38%      0.14s 13.33%  runtime.kevent
+     0.09s  8.57% 80.95%      0.09s  8.57%  runtime.pthread_cond_wait
+     0.03s  2.86% 83.81%      0.03s  2.86%  runtime.madvise
+     0.03s  2.86% 86.67%      0.03s  2.86%  runtime.pthread_kill
+     0.02s  1.90% 88.57%      0.02s  1.90%  runtime.memclrNoHeapPointers
+     0.02s  1.90% 90.48%      0.02s  1.90%  runtime.usleep
+     0.01s  0.95% 91.43%      0.01s  0.95%  encoding/json/jsontext.putBufferedDecoder (inline)
+     0.01s  0.95% 92.38%      0.01s  0.95%  internal/runtime/atomic.(*UnsafePointer).Load (inline)
+     0.01s  0.95% 93.33%      0.01s  0.95%  internal/runtime/maps.(*ctrlGroup).get (inline)
+     0.01s  0.95% 94.29%      0.01s  0.95%  runtime.(*mcache).releaseAll
+     0.01s  0.95% 95.24%      0.01s  0.95%  runtime.(*mspan).typePointersOfUnchecked
+     0.01s  0.95% 96.19%      0.02s  1.90%  runtime.mallocgcSmallScanNoHeader
+     0.01s  0.95% 97.14%      0.01s  0.95%  runtime.nanotime1
+     0.01s  0.95% 98.10%      0.02s  1.90%  runtime.scanObjectsSmall
+     0.01s  0.95% 99.05%      0.03s  2.86%  runtime.stealWork
+     0.01s  0.95%   100%      0.01s  0.95%  runtime.tryDeferToSpanScan
+         0     0%   100%      0.30s 28.57%  _.goready.func1
+         0     0%   100%      0.02s  1.90%  bufio.(*Reader).Peek
+         0     0%   100%      0.03s  2.86%  bufio.(*Reader).Read
+         0     0%   100%      0.02s  1.90%  bufio.(*Reader).fill
+         0     0%   100%      0.20s 19.05%  bufio.(*Writer).Flush
+         0     0%   100%      0.01s  0.95%  bufio.(*Writer).ReadFrom
+         0     0%   100%      0.01s  0.95%  bufio.(*Writer).Write
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/engine/entity.(*Record).View (inline)
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/engine/ghost.Replica.Valid
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/authority.(*MotionWriter).CommitWithReadback
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/authority.(*Store).CommitLocalVelocity (inline)
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/authority.(*Store).GetActive
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/authority.(*Store).commitResolved
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/authority.(*Store).commitVelocity
+         0     0%   100%      0.03s  2.86%  distributed_world_engine/internal/authority.(*Store).loadWorkRows
+         0     0%   100%      0.03s  2.86%  distributed_world_engine/internal/authority.(*Store).loadWorkRows-range1
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/authority.(*Store).persistRecord
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/authority.(*Store).writeRecordAtRevision (inline)
+         0     0%   100%      0.03s  2.86%  distributed_world_engine/internal/authority.(*WorkIndex).ListForTick
+         0     0%   100%      0.03s  2.86%  distributed_world_engine/internal/authority.(*WorkIndex).list
+         0     0%   100%      0.02s  1.90%  distributed_world_engine/internal/authority.(*WorkTickTopology).captureFinalBatch.func1
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/authority.(*exactRead).load
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/authority.decodeRecord
+         0     0%   100%      0.02s  1.90%  distributed_world_engine/internal/authority.readWorkRows
+         0     0%   100%      0.03s  2.86%  distributed_world_engine/internal/authoritykv.(*Etcd).GetMany
+         0     0%   100%      0.02s  1.90%  distributed_world_engine/internal/authoritykv.(*Etcd).TransactRevision
+         0     0%   100%      0.03s  2.86%  distributed_world_engine/internal/authoritykv.(*Etcd).getMany
+         0     0%   100%      0.03s  2.86%  distributed_world_engine/internal/authoritykv.(*Etcd).post (inline)
+         0     0%   100%      0.03s  2.86%  distributed_world_engine/internal/authoritykv.(*Etcd).postReading
+         0     0%   100%      0.02s  1.90%  distributed_world_engine/internal/authoritykv.readFullResponse
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/meshnode.(*Node).Command
+         0     0%   100%      0.06s  5.71%  distributed_world_engine/internal/meshnode.(*Node).Run
+         0     0%   100%      0.02s  1.90%  distributed_world_engine/internal/meshnode.(*Node).authorityHandlers.func1
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/meshnode.(*Node).commandVelocityLocal
+         0     0%   100%      0.06s  5.71%  distributed_world_engine/internal/meshnode.(*Node).durableTick
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/meshnode.(*Node).flushMotion
+         0     0%   100%      0.02s  1.90%  distributed_world_engine/internal/meshnode.(*Node).installAt
+         0     0%   100%      0.02s  1.90%  distributed_world_engine/internal/meshnode.(*Node).installWork (inline)
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/meshnode.(*Node).profileHandlers.func2
+         0     0%   100%      0.04s  3.81%  distributed_world_engine/internal/meshnode.(*Node).sampleAndMove
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/meshnode.(*Node).sampleAndMove.func1 (inline)
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/meshnode.(*Node).systemViewWithOwner
+         0     0%   100%      0.06s  5.71%  distributed_world_engine/internal/meshnode.(*Node).tick
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/meshnode.readRequest
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/meshreplica.(*Feed).Publish
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/ops.Open.func1
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/ops.Open.func2
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/telemetry.(*Telemetry).Metrics
+         0     0%   100%      0.03s  2.86%  distributed_world_engine/internal/telemetry.(*Telemetry).WrapTrusted.func1
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/internal/telemetry.writeHistogram
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/protocol/mesh.Decode
+         0     0%   100%      0.01s  0.95%  distributed_world_engine/protocol/mesh.decodeJSON
+         0     0%   100%      0.02s  1.90%  encoding/base64.(*Encoding).AppendEncode
+         0     0%   100%      0.01s  0.95%  encoding/json.(*Decoder).Decode
+         0     0%   100%      0.02s  1.90%  encoding/json.Marshal (inline)
+         0     0%   100%      0.01s  0.95%  encoding/json.Unmarshal (inline)
+         0     0%   100%      0.01s  0.95%  encoding/json/jsontext.(*Decoder).ReadValue (inline)
+         0     0%   100%      0.01s  0.95%  encoding/json/jsontext.(*decoderState).ReadValue
+         0     0%   100%      0.01s  0.95%  encoding/json/jsontext.(*decoderState).consumeWhitespace
+         0     0%   100%      0.01s  0.95%  encoding/json/jsontext.(*decoderState).fetch
+         0     0%   100%      0.02s  1.90%  encoding/json/jsontext.(*encoderState).AppendRaw
+         0     0%   100%      0.01s  0.95%  encoding/json/jsontext.export.PutBufferedDecoder
+         0     0%   100%      0.02s  1.90%  encoding/json/v2.Marshal
+         0     0%   100%      0.01s  0.95%  encoding/json/v2.Unmarshal
+         0     0%   100%      0.02s  1.90%  encoding/json/v2.makeBytesArshaler.func1
+         0     0%   100%      0.02s  1.90%  encoding/json/v2.makeBytesArshaler.func1.1
+         0     0%   100%      0.02s  1.90%  encoding/json/v2.makePointerArshaler.func2
+         0     0%   100%      0.02s  1.90%  encoding/json/v2.makeSliceArshaler.func2
+         0     0%   100%      0.02s  1.90%  encoding/json/v2.makeStructArshaler.func2
+         0     0%   100%      0.02s  1.90%  encoding/json/v2.marshalEncode
+         0     0%   100%      0.01s  0.95%  fmt.Fprintf
+         0     0%   100%      0.01s  0.95%  internal/poll.(*FD).Accept
+         0     0%   100%      0.05s  4.76%  internal/poll.(*FD).Read
+         0     0%   100%      0.01s  0.95%  internal/poll.(*FD).SetWriteDeadline (inline)
+         0     0%   100%      0.21s 20.00%  internal/poll.(*FD).Write
+         0     0%   100%      0.01s  0.95%  internal/poll.accept
+         0     0%   100%      0.26s 24.76%  internal/poll.ignoringEINTRIO (inline)
+         0     0%   100%      0.01s  0.95%  internal/poll.runtime_pollSetDeadline
+         0     0%   100%      0.01s  0.95%  internal/poll.setDeadlineImpl
+         0     0%   100%      0.01s  0.95%  internal/runtime/maps.(*Iter).Next
+         0     0%   100%      0.01s  0.95%  internal/runtime/maps.(*Map).growToSmall
+         0     0%   100%      0.01s  0.95%  internal/runtime/maps.newGroups (inline)
+         0     0%   100%      0.01s  0.95%  internal/runtime/maps.newarray
+         0     0%   100%      0.03s  2.86%  io.(*LimitedReader).Read
+         0     0%   100%      0.01s  0.95%  io.Copy (inline)
+         0     0%   100%      0.01s  0.95%  io.CopyBuffer
+         0     0%   100%      0.02s  1.90%  io.ReadAll
+         0     0%   100%      0.01s  0.95%  io.copyBuffer
+         0     0%   100%      0.06s  5.71%  main.run.func2
+         0     0%   100%      0.01s  0.95%  net.(*TCPConn).ReadFrom
+         0     0%   100%      0.01s  0.95%  net.(*TCPConn).readFrom
+         0     0%   100%      0.01s  0.95%  net.(*TCPListener).Accept
+         0     0%   100%      0.01s  0.95%  net.(*TCPListener).accept
+         0     0%   100%      0.05s  4.76%  net.(*conn).Read
+         0     0%   100%      0.01s  0.95%  net.(*conn).SetWriteDeadline
+         0     0%   100%      0.21s 20.00%  net.(*conn).Write
+         0     0%   100%      0.05s  4.76%  net.(*netFD).Read
+         0     0%   100%      0.01s  0.95%  net.(*netFD).SetWriteDeadline (inline)
+         0     0%   100%      0.21s 20.00%  net.(*netFD).Write
+         0     0%   100%      0.01s  0.95%  net.(*netFD).accept
+         0     0%   100%      0.01s  0.95%  net.genericReadFrom
+         0     0%   100%      0.01s  0.95%  net/http.(*Client).Do (inline)
+         0     0%   100%      0.01s  0.95%  net/http.(*Client).do
+         0     0%   100%      0.01s  0.95%  net/http.(*Client).send
+         0     0%   100%      0.01s  0.95%  net/http.(*Request).write
+         0     0%   100%      0.04s  3.81%  net/http.(*ServeMux).ServeHTTP
+         0     0%   100%      0.01s  0.95%  net/http.(*Server).Serve
+         0     0%   100%      0.03s  2.86%  net/http.(*body).Read
+         0     0%   100%      0.03s  2.86%  net/http.(*body).readLocked
+         0     0%   100%      0.02s  1.90%  net/http.(*bodyEOFSignal).Read
+         0     0%   100%      0.02s  1.90%  net/http.(*cancelTimerBody).Read
+         0     0%   100%      0.01s  0.95%  net/http.(*chunkWriter).Write
+         0     0%   100%      0.01s  0.95%  net/http.(*conn).readRequest
+         0     0%   100%      0.01s  0.95%  net/http.(*conn).readRequest.func1
+         0     0%   100%      0.20s 19.05%  net/http.(*conn).serve
+         0     0%   100%      0.02s  1.90%  net/http.(*connReader).Read
+         0     0%   100%      0.01s  0.95%  net/http.(*maxBytesReader).Read
+         0     0%   100%      0.03s  2.86%  net/http.(*persistConn).Read
+         0     0%   100%      0.01s  0.95%  net/http.(*persistConn).readLoop
+         0     0%   100%      0.06s  5.71%  net/http.(*persistConn).writeLoop
+         0     0%   100%      0.01s  0.95%  net/http.(*response).Write
+         0     0%   100%      0.14s 13.33%  net/http.(*response).finishRequest
+         0     0%   100%      0.01s  0.95%  net/http.(*response).write
+         0     0%   100%      0.01s  0.95%  net/http.(*transferWriter).doBodyCopy
+         0     0%   100%      0.01s  0.95%  net/http.(*transferWriter).writeBody
+         0     0%   100%      0.04s  3.81%  net/http.HandlerFunc.ServeHTTP
+         0     0%   100%      0.15s 14.29%  net/http.checkConnErrorWriter.Write
+         0     0%   100%      0.01s  0.95%  net/http.persistConnWriter.ReadFrom
+         0     0%   100%      0.05s  4.76%  net/http.persistConnWriter.Write
+         0     0%   100%      0.01s  0.95%  net/http.send
+         0     0%   100%      0.01s  0.95%  net/http.send.func1 (inline)
+         0     0%   100%      0.04s  3.81%  net/http.serverHandler.ServeHTTP
+         0     0%   100%      0.02s  1.90%  net/http/internal.(*chunkedReader).Read
+         0     0%   100%      0.01s  0.95%  runtime.(*gcControllerState).enlistWorker
+         0     0%   100%      0.01s  0.95%  runtime.(*mcache).prepareForSweep
+         0     0%   100%      0.03s  2.86%  runtime.(*mheap).alloc.func1
+         0     0%   100%      0.03s  2.86%  runtime.(*mheap).allocSpan
+         0     0%   100%      0.01s  0.95%  runtime.(*timer).modify
+         0     0%   100%      0.01s  0.95%  runtime.acquirep
+         0     0%   100%      0.01s  0.95%  runtime.acquirepNoTrace
+         0     0%   100%      0.01s  0.95%  runtime.casgstatus
+         0     0%   100%      0.02s  1.90%  runtime.entersyscallWakeSysmon
+         0     0%   100%      0.25s 23.81%  runtime.findRunnable
+         0     0%   100%      0.01s  0.95%  runtime.forEachP.func1
+         0     0%   100%      0.01s  0.95%  runtime.forEachPInternal
+         0     0%   100%      0.03s  2.86%  runtime.gcBgMarkWorker
+         0     0%   100%      0.08s  7.62%  runtime.gcBgMarkWorker.func2
+         0     0%   100%      0.08s  7.62%  runtime.gcDrain
+         0     0%   100%      0.04s  3.81%  runtime.gcDrainMarkWorkerDedicated (inline)
+         0     0%   100%      0.04s  3.81%  runtime.gcDrainMarkWorkerIdle (inline)
+         0     0%   100%      0.01s  0.95%  runtime.gcMarkTermination.func3
+         0     0%   100%      0.02s  1.90%  runtime.growslice
+         0     0%   100%      0.09s  8.57%  runtime.mPark (inline)
+         0     0%   100%      0.01s  0.95%  runtime.mProf_Malloc
+         0     0%   100%      0.02s  1.90%  runtime.mallocgc
+         0     0%   100%      0.01s  0.95%  runtime.mapIterStart
+         0     0%   100%      0.01s  0.95%  runtime.mapassign_faststr
+         0     0%   100%      0.02s  1.90%  runtime.markroot
+         0     0%   100%      0.02s  1.90%  runtime.markroot.func1
+         0     0%   100%      0.25s 23.81%  runtime.mcall
+         0     0%   100%      0.01s  0.95%  runtime.nanotime (inline)
+         0     0%   100%      0.14s 13.33%  runtime.netpoll
+         0     0%   100%      0.01s  0.95%  runtime.newarray
+         0     0%   100%      0.01s  0.95%  runtime.newobject
+         0     0%   100%      0.01s  0.95%  runtime.newproc.func1
+         0     0%   100%      0.09s  8.57%  runtime.notesleep
+         0     0%   100%      0.35s 33.33%  runtime.notewakeup
+         0     0%   100%      0.25s 23.81%  runtime.park_m
+         0     0%   100%      0.02s  1.90%  runtime.pollWork
+         0     0%   100%      0.03s  2.86%  runtime.preemptM
+         0     0%   100%      0.01s  0.95%  runtime.preemptall
+         0     0%   100%      0.01s  0.95%  runtime.preemptone
+         0     0%   100%      0.01s  0.95%  runtime.profilealloc
+         0     0%   100%      0.30s 28.57%  runtime.ready
+         0     0%   100%      0.02s  1.90%  runtime.runqgrab
+         0     0%   100%      0.02s  1.90%  runtime.runqsteal
+         0     0%   100%      0.01s  0.95%  runtime.scanObject
+         0     0%   100%      0.02s  1.90%  runtime.scanSpan
+         0     0%   100%      0.25s 23.81%  runtime.schedule
+         0     0%   100%      0.09s  8.57%  runtime.semasleep
+         0     0%   100%      0.35s 33.33%  runtime.semawakeup
+         0     0%   100%      0.03s  2.86%  runtime.signalM (inline)
+         0     0%   100%      0.01s  0.95%  runtime.startTheWorldWithSema
+         0     0%   100%      0.32s 30.48%  runtime.startm
+         0     0%   100%      0.01s  0.95%  runtime.stkbucket
+         0     0%   100%      0.10s  9.52%  runtime.stopm
+         0     0%   100%      0.02s  1.90%  runtime.suspendG
+         0     0%   100%      0.03s  2.86%  runtime.sysUsed (inline)
+         0     0%   100%      0.03s  2.86%  runtime.sysUsedOS (inline)
+         0     0%   100%      0.46s 43.81%  runtime.systemstack
+         0     0%   100%      0.01s  0.95%  runtime.wakeNetPoller
+         0     0%   100%      0.32s 30.48%  runtime.wakep
+         0     0%   100%      0.03s  2.86%  slices.Chunk[go.shape.[]int,go.shape.int].func1 (inline)
+         0     0%   100%      0.02s  1.90%  slices.Grow[go.shape.[]uint8,go.shape.uint8] (inline)
+         0     0%   100%      0.01s  0.95%  syscall.Accept
+         0     0%   100%      0.05s  4.76%  syscall.Read (inline)
+         0     0%   100%      0.21s 20.00%  syscall.Write (inline)
+         0     0%   100%      0.01s  0.95%  syscall.accept
+         0     0%   100%      0.05s  4.76%  syscall.read
+         0     0%   100%      0.27s 25.71%  syscall.syscall
+         0     0%   100%      0.27s 25.71%  syscall.syscalln
+         0     0%   100%      0.21s 20.00%  syscall.write

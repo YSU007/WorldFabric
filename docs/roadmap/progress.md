@@ -390,4 +390,17 @@
 | Risks | 当前结果共享一台主机和单成员存储。生产故障域与容量尚待验证。 |
 | Next Phase | 减少跨 Cell Prepare 重复读取权威负载，继续事务围栏及跨区性能验证。 |
 
+## Phase 9 · 回环 Worker CPU 剖析
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 容量工具可针对选定的本机 Worker 采集 CPU profile，并核对正式负载窗口。 |
+| Code Changes | Bot 可在完成建图后发出与报告一致的时间标记。仅选中进程开启回环 pprof。工具保存可用的 profile 或拒绝原因。 |
+| Architecture Decisions | 使用 HTTP 请求起止包围采集区间。以 bot 报告的实际负载起止验证产物。 |
+| Test Results | Go 定向竞态、20 个 Python 测试及两次真实回环通过。第二次刻意缩短负载并验证越窗拒绝。 |
+| Benchmark Results | 真实 12 秒样本成功解码 5 秒 CPU profile。窗口用 Python 与 JavaScript 独立复核。 [执行记录](../benchmark/phase-9-loopback-worker-cpu-results.md) |
+| Known Limitations | 采集期间增加诊断开销。容量和故障测试需使用独立运行。 |
+| Risks | 同机进程共享资源。CPU 采样无法量化外部存储的等待时间。 |
+| Next Phase | 从 MMO 活跃节点核对 CPU、持久移交阶段及 Worker 节拍。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

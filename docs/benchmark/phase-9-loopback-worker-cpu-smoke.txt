@@ -1,0 +1,22 @@
+## Workload CPU profile candidate f73f8b8c5cf2811bf0eb5c3ad2ed14500c4e0674
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+ok  	distributed_world_engine/cmd/bot	1.525s
+ok  	distributed_world_engine/internal/workload	1.543s
+....................
+----------------------------------------------------------------------
+Ran 20 tests in 0.031s
+
+OK
+
+## Complete in-window capture
+mmo-1: /private/tmp/dwe-replay-scale.uhqU25/profile-smoke-ok/mmo-1/report.json
+
+## Reject a capture extending past the workload
+mmo-1: Worker CPU profile unavailable (Worker CPU profile request is outside the bot workload window), see /private/tmp/dwe-replay-scale.uhqU25/profile-smoke-outside/mmo-1/worker-0-cpu-profile.json
+complete duration_ns= 5125229417 start_offset_ns= 13645000 end_margin_ns= 6887324250
+rejection= Worker CPU profile request is outside the bot workload window
+independently checked start/end margins 13645000n 6887324250n

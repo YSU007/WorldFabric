@@ -1,0 +1,53 @@
+{
+  "complete": {
+    "capture": {
+      "status": "captured",
+      "worker": 0,
+      "requested_seconds": 5,
+      "workload_started_unix_ns": 1795776508065466000,
+      "workload_ended_unix_ns": 1795776520091686250,
+      "marker_unix_ns": 1795776508065466000,
+      "request_started_unix_ns": 1795776508079111000,
+      "request_ended_unix_ns": 1795776513204362000,
+      "request_elapsed_ns": 5125229417,
+      "file": "worker-0-cpu.pprof",
+      "bytes": 10504
+    },
+    "report": {
+      "git_commit": "f73f8b8c5cf2811bf0eb5c3ad2ed14500c4e0674",
+      "git_modified": false,
+      "world_nodes": 1,
+      "entities_spawned": 64,
+      "observers": 16,
+      "movers": 16,
+      "workload_started_unix_ns": 1795776508065466000,
+      "workload_ended_unix_ns": 1795776520091686250,
+      "rounds_completed": 69
+    }
+  },
+  "outside": {
+    "capture": {
+      "status": "unavailable",
+      "worker": 0,
+      "requested_seconds": 1,
+      "workload_started_unix_ns": 1795776523285962000,
+      "workload_ended_unix_ns": 1795776523448858667,
+      "marker_unix_ns": 1795776523285962000,
+      "request_started_unix_ns": 1795776523288065000,
+      "request_ended_unix_ns": 1795776524306443000,
+      "request_elapsed_ns": 1018371916,
+      "issue": "Worker CPU profile request is outside the bot workload window"
+    },
+    "report": {
+      "git_commit": "f73f8b8c5cf2811bf0eb5c3ad2ed14500c4e0674",
+      "git_modified": false,
+      "world_nodes": 1,
+      "entities_spawned": 64,
+      "observers": 16,
+      "movers": 16,
+      "workload_started_unix_ns": 1795776523285962000,
+      "workload_ended_unix_ns": 1795776523448858667,
+      "rounds_completed": 1
+    }
+  }
+}

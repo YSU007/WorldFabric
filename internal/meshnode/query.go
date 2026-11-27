@@ -72,8 +72,8 @@ func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.Vi
 		replicas, err := n.cache.Pull(ctx, string(peer.Node)+"\x00"+string(peer.Cell)+"\x00"+peer.Incarnation+"\x00"+strconv.FormatUint(top.value.Version, 10), bounds,
 			func(ctx context.Context, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
 				request.TopologyVersion = top.value.Version
-				var frame mesh.ReplicaFrame
-				if err := mesh.Call(ctx, n.http, peer.Endpoint, "/internal/v1/replica", n.config.Secret, request, &frame); err != nil {
+				frame, err := n.remoteReplicaFrame(ctx, peer, request)
+				if err != nil {
 					return mesh.ReplicaFrame{}, err
 				}
 				if frame.Generation != peer.Incarnation {
@@ -100,6 +100,27 @@ func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.Vi
 	slices.SortFunc(results, func(a, b entity.View) int { return cmp.Compare(a.ID, b.ID) })
 	n.load.aoiPairs.Store(int64(len(results)))
 	return results, nil
+}
+
+func (n *Node) remoteReplicaFrame(ctx context.Context, peer mesh.Member, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
+	var frame mesh.ReplicaFrame
+	err := mesh.Call(ctx, n.http, peer.Endpoint, "/internal/v1/replica", n.config.Secret, request, &frame)
+	if !mesh.ResponseLimited(err) {
+		return frame, err
+	}
+	first := mesh.ReplicaPageRequest{ReplicaRequest: request}
+	page, pageErr := mesh.ReadObservation[mesh.ReplicaChange](ctx, n.http, peer.Endpoint, mesh.ReplicaPagePath, n.config.Secret, first)
+	if mesh.ObservationUnsupported(pageErr) {
+		return mesh.ReplicaFrame{}, err
+	}
+	if pageErr != nil {
+		return mesh.ReplicaFrame{}, pageErr
+	}
+	if page.Replica == nil || page.TopologyVersion != request.TopologyVersion {
+		return mesh.ReplicaFrame{}, ErrTopologyChanging
+	}
+	v := page.Replica
+	return mesh.ReplicaFrame{Generation: v.Generation, Base: v.Base, Sequence: v.Sequence, Reset: v.Reset, Changes: page.Items}, nil
 }
 
 func (n *Node) peers(ctx context.Context) (map[foundation.NodeID]mesh.Member, error) {

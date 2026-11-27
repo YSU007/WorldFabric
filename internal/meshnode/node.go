@@ -42,6 +42,7 @@ type Node struct {
 	public            interest.Region
 	feed              *meshreplica.Feed
 	cache             *meshreplica.Cache
+	pages             observationPages
 	writes            sync.Mutex
 	load              loadCounters
 	store             *authority.Store
@@ -148,6 +149,7 @@ func (n *Node) identity() mesh.Identity {
 }
 
 func (n *Node) Close(ctx context.Context) error {
+	n.pages.clear()
 	if n.store != nil {
 		return n.store.Detach(ctx, n.identity())
 	}

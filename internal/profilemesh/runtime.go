@@ -98,7 +98,30 @@ func (r *Runtime) Query(ctx context.Context, region interest.Region) ([]entity.V
 		return nil, interest.ErrRegion
 	}
 	var views []entity.View
-	if err := r.call(ctx, "/v1/query", r.clientKey, region.Bounds(), &views); err != nil {
+	bounds := region.Bounds()
+	err := r.eachEndpoint(ctx, func(endpoint string) error {
+		var complete []entity.View
+		err := mesh.Call(ctx, r.client, endpoint, "/v1/query", r.clientKey, bounds, &complete)
+		if mesh.ResponseLimited(err) {
+			page, pageErr := mesh.ReadObservation[entity.View](ctx, r.client, endpoint, mesh.QueryPagePath, r.clientKey,
+				mesh.QueryPageRequest{Bounds: bounds})
+			if mesh.ObservationUnsupported(pageErr) {
+				return err
+			}
+			if pageErr != nil {
+				return pageErr
+			}
+			if page.Replica != nil {
+				return mesh.ErrObservationLimits
+			}
+			complete, err = page.Items, nil
+		}
+		if err == nil {
+			views = complete
+		}
+		return err
+	})
+	if err != nil {
 		return nil, err
 	}
 	return slices.DeleteFunc(views, func(view entity.View) bool { return !region.Contains(view.Position) }), nil
@@ -116,6 +139,12 @@ func (r *Runtime) SubmitPlan(ctx context.Context, plan simulation.Plan) error {
 func (r *Runtime) Advance(ctx context.Context) error { return ctx.Err() }
 
 func (r *Runtime) call(ctx context.Context, path, token string, request, response any) error {
+	return r.eachEndpoint(ctx, func(endpoint string) error {
+		return mesh.Call(ctx, r.client, endpoint, path, token, request, response)
+	})
+}
+
+func (r *Runtime) eachEndpoint(ctx context.Context, invoke func(string) error) error {
 	var failure error
 	for _, delay := range [...]time.Duration{0, 10 * time.Millisecond, 25 * time.Millisecond, 50 * time.Millisecond} {
 		if delay > 0 {
@@ -129,13 +158,13 @@ func (r *Runtime) call(ctx context.Context, path, token string, request, respons
 		}
 		retry := false
 		for _, endpoint := range r.endpoints {
-			err := mesh.Call(ctx, r.client, endpoint, path, token, request, response)
+			err := invoke(endpoint)
 			if err == nil {
 				return nil
 			}
 			var status *mesh.HTTPError
 			if errors.As(err, &status) && status.Status < http.StatusInternalServerError {
-				if status.Code != "stale_authority" && status.Code != "authority_migrating" {
+				if status.Code != "stale_authority" && status.Code != "authority_migrating" && status.Code != "page_stale" {
 					return mapError(err)
 				}
 				retry = true

@@ -65,27 +65,7 @@ func (n *Node) Handler() http.Handler {
 		if !readRequest(w, r, n.config.Secret, &request) {
 			return
 		}
-		if !request.Bounds.Valid() {
-			writeResult(w, mesh.Empty{}, interest.ErrRegion)
-			return
-		}
-		top, err := n.currentTopology(r.Context())
-		if err != nil {
-			writeResult(w, mesh.Empty{}, err)
-			return
-		}
-		if request.TopologyVersion != 0 && request.TopologyVersion != top.value.Version {
-			writeResult(w, mesh.Empty{}, ErrTopologyChanging)
-			return
-		}
-		if _, err = n.activeAssignment(top); err == nil {
-			err = n.hydrateTopology(r.Context(), top)
-		}
-		if err != nil {
-			writeResult(w, mesh.Empty{}, err)
-			return
-		}
-		frame, err := n.feed.Frame(request)
+		frame, err := n.replicaFrame(r.Context(), request)
 		if err != nil {
 			writeResult(w, mesh.Empty{}, err)
 			return
@@ -97,7 +77,28 @@ func (n *Node) Handler() http.Handler {
 	n.profileHandlers(mux)
 	n.planHandlers(mux)
 	n.chunkHandlers(mux)
+	n.observationHandlers(mux)
 	return mux
+}
+
+func (n *Node) replicaFrame(ctx context.Context, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
+	if !request.Bounds.Valid() {
+		return mesh.ReplicaFrame{}, interest.ErrRegion
+	}
+	top, err := n.currentTopology(ctx)
+	if err != nil {
+		return mesh.ReplicaFrame{}, err
+	}
+	if request.TopologyVersion != 0 && request.TopologyVersion != top.value.Version {
+		return mesh.ReplicaFrame{}, ErrTopologyChanging
+	}
+	if _, err := n.activeAssignment(top); err != nil {
+		return mesh.ReplicaFrame{}, err
+	}
+	if err := n.hydrateTopology(ctx, top); err != nil {
+		return mesh.ReplicaFrame{}, err
+	}
+	return n.feed.Frame(request)
 }
 
 func readRequest(w http.ResponseWriter, r *http.Request, secret string, dest any) bool {

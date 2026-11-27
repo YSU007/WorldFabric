@@ -1,0 +1,29 @@
+=== RUN   TestRemoteObservationPagesLargeCoincidentCell
+    observation_pages_test.go:100: reassembled 8749428 public JSON bytes and 8756214 remote wire bytes in 57.719125ms
+--- PASS: TestRemoteObservationPagesLargeCoincidentCell (0.11s)
+=== RUN   TestObservationCursorCapacityExpiryAndCanceledCapture
+--- PASS: TestObservationCursorCapacityExpiryAndCanceledCapture (0.00s)
+=== RUN   TestObservationCaptureReservesConcurrentEncodingBudget
+--- PASS: TestObservationCaptureReservesConcurrentEncodingBudget (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	0.789s
+=== RUN   TestQueryPreservesOldWorkerOverflow
+--- PASS: TestQueryPreservesOldWorkerOverflow (0.00s)
+PASS
+ok  	distributed_world_engine/internal/profilemesh	0.846s
+=== RUN   TestReadObservationRejectsInconsistentReplicaPages
+=== RUN   TestReadObservationRejectsInconsistentReplicaPages/topology
+=== RUN   TestReadObservationRejectsInconsistentReplicaPages/generation
+=== RUN   TestReadObservationRejectsInconsistentReplicaPages/sequence
+=== RUN   TestReadObservationRejectsInconsistentReplicaPages/index
+=== RUN   TestReadObservationRejectsInconsistentReplicaPages/cursor
+--- PASS: TestReadObservationRejectsInconsistentReplicaPages (0.01s)
+    --- PASS: TestReadObservationRejectsInconsistentReplicaPages/topology (0.00s)
+    --- PASS: TestReadObservationRejectsInconsistentReplicaPages/generation (0.00s)
+    --- PASS: TestReadObservationRejectsInconsistentReplicaPages/sequence (0.00s)
+    --- PASS: TestReadObservationRejectsInconsistentReplicaPages/index (0.00s)
+    --- PASS: TestReadObservationRejectsInconsistentReplicaPages/cursor (0.00s)
+=== RUN   TestReadObservationCancellationReleasesServerState
+--- PASS: TestReadObservationCancellationReleasesServerState (0.00s)
+PASS
+ok  	distributed_world_engine/protocol/mesh	0.261s

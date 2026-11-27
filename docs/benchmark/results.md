@@ -23,3 +23,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 场景、压力和剖析结果](phase-9-results.md)
 
 [Phase 9 批量观测、热点扩大规模与移动提交复测](phase-9-batch-results.md)
+
+[Phase 9 大于单帧的回环观察协议样本](phase-9-pages-loopback.txt)

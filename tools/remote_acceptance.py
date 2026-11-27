@@ -1,0 +1,449 @@
+#!/usr/bin/env python3
+"""Validate an explicit test mesh and record cross-Worker acceptance evidence."""
+
+import argparse
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import ipaddress
+import json
+import math
+import os
+from pathlib import Path
+import re
+import socket
+import stat
+import subprocess
+import time
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from uuid import UUID, uuid4
+
+
+HTTP_LIMIT = 8 << 20
+COUNTERS = (
+    "dwe_world_ticks_total",
+    "dwe_world_replica_bytes_total",
+    "dwe_world_handoffs_total",
+    "dwe_world_handoff_failures_total",
+)
+NAME = re.compile(r"[A-Za-z0-9_.-]{1,96}\Z")
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+OPENER = build_opener(ProxyHandler({}), NoRedirect())
+
+
+@dataclass(frozen=True)
+class Worker:
+    node: str
+    cell: str
+    endpoint: str
+    ops: str
+    host_id: str
+
+
+def utcnow():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def base_url(value):
+    if not isinstance(value, str) or any(char.isspace() or char in ",?#" for char in value):
+        raise ValueError("invalid Worker base URL")
+    url = urlsplit(value)
+    port = url.port
+    if (url.scheme not in ("http", "https") or not url.hostname or url.username is not None
+            or url.password is not None or url.path not in ("", "/") or port == 0):
+        raise ValueError("Worker base URLs must be HTTP(S) origins without credentials")
+    host = url.hostname.lower()
+    if "%" in host:
+        raise ValueError("scoped or encoded Worker host addresses are unsupported")
+    try:
+        host = ipaddress.ip_address(host).compressed
+    except ValueError:
+        host = host.rstrip(".")
+        if not re.fullmatch(r"[a-z0-9.-]+", host):
+            raise ValueError("invalid Worker hostname") from None
+    authority = f"[{host}]" if ":" in host else host
+    if port is not None and port != (443 if url.scheme == "https" else 80):
+        authority += f":{port}"
+    return f"{url.scheme}://{authority}"
+
+
+def configured(mesh_path, manifest_path, local):
+    with mesh_path.open() as handle:
+        permissions = os.fstat(handle.fileno()).st_mode
+        if not stat.S_ISREG(permissions) or permissions & 0o077:
+            raise ValueError("mesh config must be a private regular file (for example mode 0600)")
+        mesh = json.load(handle)
+    with manifest_path.open() as handle:
+        manifest = json.load(handle)
+    if not all(isinstance(item, dict) for item in (mesh, manifest)):
+        raise ValueError("mesh and manifest must be JSON objects")
+    for key in ("world", "space", "secret", "client_token"):
+        if not isinstance(mesh.get(key), str) or not mesh[key]:
+            raise ValueError(f"mesh config needs {key}")
+    ref = manifest.get("inventory_reference")
+    if not isinstance(ref, str) or not 1 <= len(ref) <= 160 or not ref.isprintable() or not ref.strip():
+        raise ValueError("manifest needs an inventory_reference identifying the host evidence")
+    raw = manifest.get("workers")
+    assignments = mesh.get("assignments")
+    if not isinstance(raw, list) or not isinstance(assignments, list) or len(raw) < 2 or len(raw) != len(assignments):
+        raise ValueError("manifest must list every active Worker in a mesh with at least two Cells")
+    by_node = {}
+    cells = set()
+    for assignment in assignments:
+        if not isinstance(assignment, dict):
+            raise ValueError("mesh assignment must be a JSON object")
+        node, cell = assignment.get("node"), assignment.get("cell")
+        if (not isinstance(node, str) or not NAME.fullmatch(node)
+                or not isinstance(cell, str) or not NAME.fullmatch(cell)
+                or node in by_node or cell in cells):
+            raise ValueError("mesh config must use distinct Worker and Cell IDs")
+        by_node[node] = assignment
+        cells.add(cell)
+    workers = []
+    for item in raw:
+        if not isinstance(item, dict):
+            raise ValueError("manifest Worker must be a JSON object")
+        node = item.get("node")
+        if not isinstance(node, str) or node not in by_node:
+            raise ValueError("manifest names a Worker absent from the mesh configuration")
+        host_value = item.get("physical_host_id")
+        if not isinstance(host_value, str):
+            raise ValueError("manifest Worker needs a physical_host_id UUID")
+        host_id = UUID(host_value)
+        if host_id.int in (0, (1 << 128) - 1):
+            raise ValueError("placeholder UUIDs cannot identify a physical host")
+        workers.append(Worker(node, by_node[node]["cell"], base_url(item["endpoint"]),
+                              base_url(item["ops"]), str(host_id)))
+    for field in ("node", "endpoint", "ops"):
+        if len({getattr(worker, field) for worker in workers}) != len(workers):
+            raise ValueError(f"manifest repeats Worker {field}")
+    if not local and len({worker.host_id for worker in workers}) != len(workers):
+        raise ValueError("repeated physical host UUID cannot establish independent hosts")
+    return mesh, ref, workers
+
+
+def address(text):
+    parsed = ipaddress.ip_address(text)
+    if isinstance(parsed, ipaddress.IPv6Address) and parsed.ipv4_mapped is not None:
+        return parsed.ipv4_mapped
+    return parsed
+
+
+def endpoint_ips(url, local):
+    parts = urlsplit(url)
+    try:
+        literal = address(parts.hostname)
+    except ValueError:
+        if local:
+            raise ValueError("local smoke only accepts literal loopback addresses") from None
+        if parts.hostname.split(".")[-1] == "localhost":
+            raise ValueError("remote acceptance rejects localhost")
+        port = parts.port or (443 if parts.scheme == "https" else 80)
+        ips = {address(result[4][0]) for result in socket.getaddrinfo(parts.hostname, port, type=socket.SOCK_STREAM)}
+    else:
+        ips = {literal}
+    if not ips or any(ip.is_loopback != local or ip.is_unspecified or ip.is_multicast or ip.is_link_local for ip in ips):
+        raise ValueError("endpoints must be literal loopback for smoke or distinct non-loopback hosts for remote")
+    return ips
+
+
+def verify_addresses(workers, local, allow_plaintext):
+    used = set()
+    resolved = {}
+    for worker in workers:
+        for url in (worker.endpoint, worker.ops):
+            if not local and not allow_plaintext and not url.startswith("https://"):
+                raise ValueError("HTTPS is required unless --allow-plaintext is explicit")
+        worker_ips = endpoint_ips(worker.endpoint, local)
+        ops_ips = endpoint_ips(worker.ops, local)
+        if not local and (used & (worker_ips | ops_ips) or not worker_ips & ops_ips):
+            raise ValueError("Worker hosts share a resolved address or operations cannot be bound to the Worker")
+        used.update(worker_ips | ops_ips)
+        resolved[worker.node] = {"api": sorted(map(str, worker_ips)), "ops": sorted(map(str, ops_ips))}
+    return resolved
+
+
+def request(endpoint, path, token=None, value=None, limit=HTTP_LIMIT):
+    headers = {}
+    if token is not None:
+        headers["Authorization"] = "Bearer " + token
+    body = None
+    if value is not None:
+        body = json.dumps(value).encode()
+        headers["Content-Type"] = "application/json"
+    try:
+        with OPENER.open(Request(endpoint + path, data=body, headers=headers), timeout=5) as response:
+            if response.status != 200:
+                raise ValueError(f"{endpoint}{path} returned unexpected HTTP {response.status}")
+            raw = response.read(limit + 1)
+    except HTTPError as err:
+        # Do not archive untrusted error bodies, which could echo credentials.
+        err.close()
+        raise ValueError(f"{endpoint}{path} returned HTTP {err.code}") from None
+    if len(raw) > limit:
+        raise ValueError(f"{endpoint}{path} exceeded the response limit")
+    return raw
+
+
+def scan_mesh(mesh, workers):
+    expected = {item["node"]: (item["cell"], item["bounds"], item.get("zone", "")) for item in mesh["assignments"]}
+    previous = None
+    for worker in workers:
+        request(worker.endpoint, "/readyz", limit=4096)
+        local = json.loads(request(worker.endpoint, "/internal/v3/load", mesh["secret"], {}))
+        if local.get("Cell") != worker.cell:
+            raise ValueError(f"{worker.node}: direct endpoint serves the wrong Cell")
+        discovery = json.loads(request(worker.endpoint, "/internal/v3/discover", mesh["secret"], {}))
+        topology = discovery["topology"]
+        active = topology.get("assignments", [])
+        if (not isinstance(topology.get("version"), int) or topology["version"] < 1
+                or topology.get("bounds") != mesh["bounds"] or len(active) != len(workers)
+                or {item["node"]: (item["cell"], item["bounds"], item.get("zone", "")) for item in active} != expected):
+            raise ValueError(f"{worker.node}: live topology does not match the test configuration")
+        members = discovery.get("members", [])
+        # A fixed, isolated test world keeps the bot's discovered Spawn routes
+        # inside the addresses the operator explicitly listed.
+        if len(members) != len(workers):
+            raise ValueError("test mesh has extra or missing registered Workers")
+        members_by_node = {item["node"]: item for item in members}
+        for selected in workers:
+            member = members_by_node.get(selected.node, {})
+            if (member.get("cell") != selected.cell or base_url(member.get("endpoint")) != selected.endpoint
+                    or not isinstance(member.get("incarnation"), str) or not member["incarnation"]):
+                raise ValueError(f"{selected.node}: live membership does not match the direct endpoint")
+        snapshot = {
+            "topology_version": topology["version"],
+            "members": [{"node": selected.node, "cell": selected.cell, "endpoint": selected.endpoint,
+                         "incarnation": members_by_node[selected.node]["incarnation"]} for selected in workers],
+        }
+        if previous is not None and previous != snapshot:
+            raise ValueError("direct endpoints disagree on the current membership")
+        previous = snapshot
+    return previous
+
+
+def sample_metrics(workers, output, label):
+    samples = {}
+    for worker in workers:
+        text = request(worker.ops, "/metrics", limit=2 << 20).decode()
+        (output / f"{worker.node}-{label}.prom").write_text(text)
+        counts = {}
+        for line in text.splitlines():
+            name, _, value = line.partition(" ")
+            if name in COUNTERS:
+                if name in counts:
+                    raise ValueError(f"{worker.node}: repeated Worker metric {name}")
+                counts[name] = int(value)
+        if counts.keys() != set(COUNTERS) or any(value < 0 for value in counts.values()):
+            raise ValueError(f"{worker.node}: diagnostic endpoint is missing Worker counters")
+        samples[worker.node] = counts
+    return samples
+
+
+def cell_center(bounds):
+    point = {}
+    for axis in "XY":
+        low, high = bounds["Min"][axis], bounds["Max"][axis]
+        value = low + (high - low) / 2
+        if not math.isfinite(value) or not low <= value < high:
+            raise ValueError("cannot select an interior point for the handoff witness")
+        point[axis] = value
+    return point
+
+
+def witness(mesh, workers, output):
+    source, target = workers[:2]
+    assignments = {item["node"]: item["bounds"] for item in mesh["assignments"]}
+    start, finish = (cell_center(assignments[worker.node]) for worker in (source, target))
+    token = mesh["client_token"]
+    old = json.loads(request(source.endpoint, "/v1/spawn", token, {"Kind": "acceptance-witness", "Position": start}))
+    entity = old["entity"]
+    if not isinstance(entity, int) or entity <= 0 or old.get("node") != source.node or old.get("cell") != source.cell:
+        raise ValueError("witness spawn did not establish the expected source authority")
+    result = {"entity": entity, "source_node": source.node, "source_cell": source.cell, "source_epoch": old["epoch"]}
+    path = output / "witness.json"
+    save_json(path, result)
+    operation = {
+        "id": "acceptance-" + uuid4().hex,
+        "command": {"Target": entity, "Kind": 1, "Vector": finish},
+    }
+    started = time.monotonic_ns()
+    new = json.loads(request(source.endpoint, "/v2/command", token, operation))
+    elapsed = time.monotonic_ns() - started
+    if (new.get("entity") != entity or new.get("node") != target.node or new.get("cell") != target.cell
+            or new.get("epoch") != old["epoch"] + 1):
+        raise ValueError("handoff did not commit the expected target authority and newer Epoch")
+    result.update(target_node=target.node, target_cell=target.cell, target_epoch=new["epoch"],
+                  command_id=operation["id"], handoff_round_trip_ns=elapsed)
+    save_json(path, result)
+    deadline = time.monotonic() + 5
+    while True:
+        views = json.loads(request(source.endpoint, "/v1/query", token, {"Min": finish, "Max": finish}))
+        visible = [view for view in views or [] if view["ID"] == entity]
+        if len(visible) == 1 and visible[0]["Position"] == finish:
+            result["observed_from_source"] = finish
+            save_json(path, result)
+            return result
+        if time.monotonic() >= deadline:
+            raise ValueError("source ingress did not see the migrated entity at its target")
+        time.sleep(0.05)
+
+
+def save_json(path, value):
+    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n")
+
+
+def scrub(blob, mesh):
+    tokens = [mesh.get(key) for key in ("secret", "client_token", "admin_token")]
+    for token in sorted({value for value in tokens if value}, key=len, reverse=True):
+        blob = blob.replace(token.encode(), b"[REDACTED]")
+        blob = blob.replace(json.dumps(token)[1:-1].encode(), b"[REDACTED]")
+    return blob
+
+
+def run_bot(args, workers, mesh, output):
+    command = [
+        str(args.bot), "-mesh", str(args.mesh), "-worlds", ",".join(w.endpoint for w in workers),
+        "-scenario", args.scenario, "-distribution", args.distribution,
+        "-entities", str(args.entities), "-observers", str(args.observers), "-movers", str(args.movers),
+        "-seed", str(args.seed),
+    ]
+    if args.samples is None:
+        command.extend(("-duration", args.duration or "3s"))
+    else:
+        command.extend(("-samples", str(args.samples)))
+    if args.batch_aoi:
+        command.append("-batch-aoi")
+    if args.scenario == "mmo":
+        command.extend(("-parallelism", str(args.parallelism)))
+    env = {key: value for key, value in os.environ.items()
+           if key.lower() not in {"http_proxy", "https_proxy", "all_proxy", "no_proxy"}}
+    try:
+        job = subprocess.run(command, env=env, capture_output=True, timeout=args.timeout)
+    except subprocess.TimeoutExpired as err:
+        (output / "report.json").write_bytes(scrub(err.stdout or b"", mesh))
+        (output / "bot.log").write_bytes(scrub(err.stderr or b"", mesh))
+        raise ValueError("bot exceeded the run timeout") from None
+    (output / "report.json").write_bytes(scrub(job.stdout, mesh))
+    (output / "bot.log").write_bytes(scrub(job.stderr, mesh))
+    return job.returncode
+
+
+def validate_report(args, workers, output, code):
+    if code != 0:
+        raise ValueError(f"bot exited with status {code}")
+    report = json.loads((output / "report.json").read_text())
+    work = report["workload"]
+    operation = "observe" if args.scenario == "mmo" else "camera_lod"
+    if (report["backend"] != "mesh" or report["scenario"] != args.scenario
+            or report["world_nodes"] != len(workers) or report["ingress_endpoints"] != len(workers)
+            or report["entities_spawned"] != args.entities or report["rounds_completed"] <= 0
+            or report.get("parallelism", 1) != args.parallelism
+            or (args.samples is not None and report["rounds_completed"] != args.samples)
+            or report["setup"]["errors"] != 0 or work["errors"] != 0
+            or not any(name.startswith(operation) and row["attempts"] > 0 for name, row in work["operations"].items())):
+        raise ValueError("bot report does not demonstrate the required mesh workload")
+    return report
+
+
+def accept(args, mesh, reference, workers):
+    local = args.local_smoke
+    ips = verify_addresses(workers, local, args.allow_plaintext)
+    output = args.output.resolve()
+    output.mkdir(mode=0o700)
+    summary = {
+        "status": "started",
+        "started_at": utcnow(),
+        "mode": "loopback_smoke" if local else "operator_attested_hosts",
+        "world": mesh["world"], "space": mesh["space"],
+        "inventory_reference": reference,
+        "parallelism": args.parallelism,
+        "workers": [{"node": w.node, "cell": w.cell, "endpoint": w.endpoint, "ops": w.ops,
+                     "host_id": w.host_id, "resolved": ips[w.node]} for w in workers],
+    }
+    path = output / "acceptance.json"
+    save_json(path, summary)
+    try:
+        before = scan_mesh(mesh, workers)
+        summary["preflight"] = before
+        initial = sample_metrics(workers, output, "before")
+        code = run_bot(args, workers, mesh, output)
+        report = validate_report(args, workers, output, code)
+        summary["witness"] = witness(mesh, workers, output)
+        final = sample_metrics(workers, output, "after")
+        if scan_mesh(mesh, workers) != before:
+            raise ValueError("topology or Worker incarnation changed during the run")
+        delta = {node: {name: final[node][name] - counters[name] for name in COUNTERS}
+                 for node, counters in initial.items()}
+        if any(counters["dwe_world_ticks_total"] <= 0 or min(counters.values()) < 0 for counters in delta.values()):
+            raise ValueError("Worker metrics stopped advancing or counters reset during the run")
+        summary.update(status="passed", counter_deltas=delta, rounds_completed=report["rounds_completed"])
+    except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError) as err:
+        summary.update(status="failed", error=scrub(str(err).encode(), mesh).decode())
+        raise
+    finally:
+        summary["finished_at"] = utcnow()
+        save_json(path, summary)
+    print(path)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--mesh", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--execute-remote", action="store_true", help="allow network use and test-world writes")
+    mode.add_argument("--local-smoke", action="store_true", help="run only against literal loopback addresses")
+    parser.add_argument("--test-world", help="explicitly confirm the disposable world ID to write")
+    parser.add_argument("--output", type=Path, help="new private directory")
+    parser.add_argument("--bot", type=Path, help="built cmd/bot executable")
+    parser.add_argument("--allow-plaintext", action="store_true", help="allow HTTP on explicitly trusted private links")
+    parser.add_argument("--scenario", choices=("mmo", "slg"), default="mmo")
+    parser.add_argument("--distribution")
+    parser.add_argument("--entities", type=int, default=48)
+    parser.add_argument("--observers", type=int, default=8)
+    parser.add_argument("--movers", type=int, default=8)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--batch-aoi", action="store_true")
+    parser.add_argument("--parallelism", type=int, default=1,
+                        help="maximum concurrent MMO inputs or observations per phase (1–256)")
+    schedule = parser.add_mutually_exclusive_group()
+    schedule.add_argument("--duration")
+    schedule.add_argument("--samples", type=int)
+    parser.add_argument("--timeout", type=int, default=180)
+    args = parser.parse_args()
+    args.mesh = args.mesh.resolve()
+    if args.distribution is None:
+        args.distribution = "cross" if args.scenario == "mmo" else "pan"
+    mesh = {}
+    try:
+        mesh, reference, workers = configured(args.mesh, args.manifest, args.local_smoke)
+        if not args.execute_remote and not args.local_smoke:
+            print("Manifest syntax and distinct declared host identities validated offline.")
+            return
+        if args.test_world != mesh["world"] or args.output is None or args.bot is None:
+            raise ValueError("execution requires --test-world matching the config, --output and --bot")
+        args.bot = args.bot.resolve()
+        if not args.bot.is_file() or not os.access(args.bot, os.X_OK):
+            raise ValueError("--bot must identify an executable")
+        if not 1 <= args.parallelism <= 256 or (args.scenario != "mmo" and args.parallelism != 1):
+            raise ValueError("parallelism must be between 1 and 256, and values above 1 require MMO")
+        if (min(args.entities, args.observers, args.movers, args.timeout) < 1 or args.movers > args.entities
+                or (args.scenario == "mmo" and args.observers > args.entities)
+                or (args.samples is not None and args.samples < 1)):
+            raise ValueError("expected positive workload counts and timeout within the entity count")
+        os.umask(0o077)
+        accept(args, mesh, reference, workers)
+    except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError) as err:
+        parser.exit(1, "acceptance: " + scrub(str(err).encode(), mesh).decode() + "\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -79,3 +79,44 @@ tools/checkpoint.sh restore "$verified_snapshot" "$new_data_dir" \
 Worker 的 `-store` 支持使用系统信任根校验 HTTPS。需要客户端证书或其他 etcd 认证时，在 Worker 的私有网络或回环地址部署受控代理，由代理向私有 etcd 端点出示证书或服务身份。为 Mesh Peer 和 Gateway 客户端入口配置独立 TLS 代理或服务网格，并从部署配置注入凭据。内存目录模式由 Coordinator 负责成员注册和实体 ID 分配。持久模式由 etcd 保存权威拓扑和实体状态，默认 HA Compose 只启动持久模式用到的服务。Gateway 会话由 Gateway 进程持有。 [分层架构](../../docs/architecture/layered-architecture.md)
 
 正常多数派故障转移依赖 etcd 成员盘上的 `member/wal` 和 `member/snap`，保留副本存活的已提交事务。失去多数派时，端点无法形成新的线性化写入。离线快照恢复的 RPO 由最后成功且异地保存的快照 revision 与故障前的提交差决定。revision bump 仅用于客户端缓存一致性。RTO 依赖多数派选举，或重新备妥磁盘、恢复数据、启动成员、重启 Worker 和重建投影所需时间。通过本地实验可以验证恢复路径，实际多故障域的时间目标需使用目标环境演练和测量。 [etcd WAL 和持久文件](https://etcd.io/docs/v3.7/learning/persistent-storage-files/) · [持久化与恢复](../../docs/architecture/persistence-recovery.md)
+
+### 已部署多主机验收
+
+为验收创建独立测试 World 和 Space，使用专用 mesh 凭据和新的存储命名空间。验收会创建负载实体、提交命令并保留测试状态。现有负载工具会使用目录返回的 Worker 地址创建实体，因此各直连地址需要同时可供 Worker 和验收机访问。测试期间保持配置、活动拓扑及节点代数稳定，测试网只开放 manifest 列出的 Worker 和各自的受控运维入口。
+
+将资产系统或现场采集的物理主机 System UUID 与其直连 Worker 地址写入 manifest。保留可核对的资产记录引用。每台物理主机使用一个标识，容器 ID、进程 ID 和虚拟机的来宾 UUID 不能作为物理主机证据。工具核对 UUID 唯一性、端点解析地址及运行中的 Mesh 成员证据，独立硬件身份的证明来自运维记录。此路径要求每台主机有自己的直连地址，避免代理、负载均衡或转发把同一地址误当成多个 Worker。
+
+```json
+{
+  "inventory_reference": "internal-physical-inventory-record",
+  "workers": [
+    {
+      "node": "west",
+      "endpoint": "https://west.test.example",
+      "ops": "https://west.test.example:9443",
+      "physical_host_id": "9a607e08-82c4-48ca-962f-5c0add75e256"
+    },
+    {
+      "node": "east",
+      "endpoint": "https://east.test.example",
+      "ops": "https://east.test.example:9443",
+      "physical_host_id": "6801f0b4-6380-410f-8713-e8750838108c"
+    }
+  ]
+}
+```
+
+使用私有权限保存 mesh JSON，例如模式 `0600`。先离线检查输入。外部执行需要显式的 `--execute-remote` 及匹配配置的 `--test-world`。地址默认使用可信 CA 校验的 HTTPS。经过运维授权的私有网络可显式使用 `--allow-plaintext`。
+
+```sh
+tools/remote_acceptance.py --mesh /secure/mesh-test.json --manifest /secure/inventory.json
+
+go build -trimpath -o /tmp/dwe-acceptance-bot ./cmd/bot
+tools/remote_acceptance.py --mesh /secure/mesh-test.json --manifest /secure/inventory.json \
+  --execute-remote --test-world isolated-validation --bot /tmp/dwe-acceptance-bot \
+  --output /secure/mmo-run --scenario mmo --distribution cross --batch-aoi --parallelism 8 --duration 30s
+```
+
+MMO 默认串行发压，`--parallelism` 调整每个输入或观察阶段的并发度，实际配置写入报告。SLG 可使用 `--scenario slg --distribution zoom` 和新的输出目录与测试命名空间。结果目录包含每个 Worker 的 Prometheus 前后采样、bot 的操作报告、跨 Cell 移交见证和验收摘要。验收先核对每个入口的 Cell、拓扑、注册端点及 incarnation，再运行指定负载。见证记录同一实体的源节点、目标节点及 Epoch 递增，并从原入口查询迁移后的位置。结果目录不复制 mesh 配置。验收期间发生 Worker 更替或布局变更时，摘要标记失败。
+
+单机可用 `--local-smoke` 代替 `--execute-remote` 验证部署与工具，所有入口必须为字面回环地址。输出标记为 `loopback_smoke`。该记录仅支持回环功能验收。目标规模性能、独立物理故障域及生产 RPO、RTO 仍需在实际部署中采集。

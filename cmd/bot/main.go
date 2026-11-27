@@ -34,6 +34,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 	flags.BoolVar(&config.NPCPatrol, "npc-patrol", false, "enable patrol for background MMO NPCs")
 	flags.BoolVar(&config.BatchAOI, "batch-aoi", false, "reuse one world observation snapshot per round")
 	flags.IntVar(&config.AOILimit, "aoi-limit", 0, "nearest authorized entities per MMO observation; 0 means unlimited")
+	flags.IntVar(&config.Parallelism, "parallelism", 1, "maximum concurrent MMO inputs or observations per phase (1–256)")
 	flags.IntVar(&config.Movers, "movers", 50, "MMO input senders or SLG marching troops")
 	flags.IntVar(&config.Cells, "cells", 0, "local cells: 1, 2, 4 or 8 (default 1); mesh: assignment count")
 	flags.Float64Var(&config.Size, "size", 0, "square local side length (default MMO 256, SLG 4096)")
@@ -52,6 +53,10 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 	}
 	if flags.NArg() != 0 {
 		fmt.Fprintln(errOut, "bot expects flags only")
+		return 2
+	}
+	if config.Parallelism < 1 {
+		fmt.Fprintln(errOut, "parallelism must be positive")
 		return 2
 	}
 	if worlds != "" {

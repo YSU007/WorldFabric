@@ -136,6 +136,7 @@ def run_case(args, scenario, workers, binaries):
         if args.batch_aoi:
             bot.append("-batch-aoi")
         if scenario == "mmo":
+            bot.extend(("-parallelism", str(args.parallelism)))
             if args.aoi_limit > 0:
                 bot.extend(("-aoi-limit", str(args.aoi_limit)))
             if args.npc_patrol:
@@ -163,6 +164,7 @@ def main():
     schedule.add_argument("--samples", type=int, help="number of paced mesh rounds")
     parser.add_argument("--batch-aoi", action="store_true", help="share one AOI snapshot per round")
     parser.add_argument("--aoi-limit", type=int, default=0, help="maximum authorized entities per MMO observer")
+    parser.add_argument("--parallelism", type=int, default=1, help="maximum concurrent MMO inputs or observations per phase (1–256)")
     parser.add_argument("--npc-patrol", action="store_true", help="enable patrol for background MMO NPCs")
     parser.add_argument("--scoped-work-index", action="store_true", help="read durable tick records by Worker ownership")
     parser.add_argument("--world-size", type=int, default=4096)
@@ -179,8 +181,10 @@ def main():
         parser.error("samples must be positive")
     if args.aoi_limit < 0:
         parser.error("aoi-limit must be nonnegative")
-    if "mmo" not in args.scenarios and (args.aoi_limit > 0 or args.npc_patrol):
-        parser.error("aoi-limit and npc-patrol require an MMO scenario")
+    if not 1 <= args.parallelism <= 256:
+        parser.error("parallelism must be between 1 and 256")
+    if "mmo" not in args.scenarios and (args.aoi_limit > 0 or args.npc_patrol or args.parallelism > 1):
+        parser.error("aoi-limit, npc-patrol and parallelism above 1 require an MMO scenario")
     if min(args.entities, args.observers, args.world_size, args.chunk_size, args.timeout) < 1 or not 1 <= args.tick_hz <= 1000:
         parser.error("entities, observers, sizes and timeout must be positive and tick-hz must be 1–1000")
     if args.movers < 0 or args.movers > args.entities:

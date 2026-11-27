@@ -27,6 +27,8 @@ tools/capacity.py --output /tmp/dwe-run --workers 1 2 4 8 \
 
 持久 SLG 提交计划时，首个定时器截止时间必须仍在将来。默认批量到达场景包含 0.25 单位的短路线，在 32 单位/秒时仅有 7.8125 ms 的提交窗口。一次双 Worker 冒烟采样记录到一项计划返回 invalid profile request。摄像机分页性能可用平移场景隔离测量，短路径仍用于本地到达验收。
 
+MMO 的 `cmd/bot -parallelism N` 或 `tools/capacity.py --parallelism N` 为输入和观察阶段分别限制在途操作。默认值为 1。每回合保留输入、Step 和观察的顺序，按实体生成相同种子的意图。报告的 `mmo_phase_latency_ns` 衡量整个输入和观察阶段的墙钟时间，观察阶段含可选快照采集。`workload.operations.*.latency_ns` 仍记录单次已发出操作的调用延迟。对比服务容量时记录并行度和 Worker 指标，以区分发压端排队和服务端成本。
+
 进程内 Cell 数是分区规模。独立 Worker 数是运行单元数量。两者分开记录。bot 的 CPU、内存、堆分配和 GC 统计覆盖发压进程，进程内模式也包含引擎。分布式下另外采集 Worker 指标，入口统计只计算 HTTP 实际应用载荷字节。相同载荷比较需固定硬件、部署方式、世界尺寸、分布、种子和观测时间。初次启动和实体创建属于 setup，吞吐报告分开列出。会话网关、TLS、跨机 RTT、真实业务资源消耗需要目标系统的独立实验。
 
 [剖析命令](profiling.md) · [已观测结果](results.md)

@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"time"
 
-	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/engine/profile"
@@ -15,13 +14,17 @@ import (
 
 type mmoScenario struct {
 	*environment
-	game      *mmo.Game
-	players   []foundation.EntityID
-	observers []map[foundation.EntityID]struct{}
-	origin    foundation.Vec2
-	alongX    bool
-	edgeSpan  float64
-	velocity  float64
+	game         *mmo.Game
+	players      []foundation.EntityID
+	observers    []map[foundation.EntityID]struct{}
+	origin       foundation.Vec2
+	alongX       bool
+	edgeSpan     float64
+	velocity     float64
+	velocities   []foundation.Vec2
+	results      []mmoOperation
+	inputPhase   []int64
+	observePhase []int64
 }
 
 func newMMO(e *environment) (*mmoScenario, error) {
@@ -118,21 +121,22 @@ func (s *mmoScenario) seed(ctx context.Context) error {
 }
 
 func (s *mmoScenario) step(ctx context.Context, round int) {
-	requestID := intent("input", round)
-	for _, id := range s.moverIDs {
-		if ctx.Err() != nil {
-			return
-		}
-		input := profile.InputRequest{ID: requestID, Velocity: s.velocityAt(round)}
-		start := time.Now()
-		err := s.game.Input(ctx, id, input)
-		s.work.record("input", time.Since(start), err)
+	s.submitInputs(ctx, round)
+	if ctx.Err() != nil {
+		return
 	}
 	start := time.Now()
 	err := s.game.Step(ctx)
 	s.work.record("profile_tick", time.Since(start), err)
+	if len(s.observers) == 0 || ctx.Err() != nil {
+		return
+	}
+	observeStarted := time.Now()
+	defer func() {
+		s.observePhase = append(s.observePhase, int64(time.Since(observeStarted)))
+	}()
 	observe := s.game.Observe
-	if s.config.BatchAOI && len(s.observers) > 0 {
+	if s.config.BatchAOI {
 		frame, err := measure(&s.work, "observation_frame", func() (*mmo.ObservationFrame, error) {
 			return s.game.OpenObservationFrame(ctx)
 		})
@@ -141,15 +145,13 @@ func (s *mmoScenario) step(ctx context.Context, round int) {
 		}
 		observe = frame.Observe
 	}
-	for i, seen := range s.observers {
-		if ctx.Err() != nil {
-			return
-		}
-		views, err := measure(&s.work, "observe", func() ([]entity.View, error) {
-			return observe(ctx, s.players[i], seen)
-		})
+	s.runOperations(ctx, "observe", len(s.observers), func(i int) mmoOperation {
+		seen := s.observers[i]
+		start := time.Now()
+		views, err := observe(ctx, s.players[i], seen)
+		outcome := mmoOperation{elapsed: time.Since(start), err: err}
 		if err != nil {
-			continue
+			return outcome
 		}
 		if seen == nil {
 			seen = make(map[foundation.EntityID]struct{}, len(views))
@@ -160,8 +162,40 @@ func (s *mmoScenario) step(ctx context.Context, round int) {
 		for _, view := range views {
 			seen[view.ID] = struct{}{}
 		}
-		s.report.VisibleItems += uint64(len(views))
+		outcome.visible = len(views)
+		return outcome
+	})
+}
+
+func (s *mmoScenario) submitInputs(ctx context.Context, round int) {
+	if len(s.moverIDs) == 0 || ctx.Err() != nil {
+		return
 	}
+	start := time.Now()
+	preset := min(s.config.Parallelism, len(s.moverIDs)) > 1
+	if preset {
+		if s.velocities == nil {
+			s.velocities = make([]foundation.Vec2, len(s.moverIDs))
+		}
+		// Match the serial random stream in mover order before dispatch.
+		for i := range s.velocities {
+			s.velocities[i] = s.velocityAt(round)
+		}
+	}
+	requestID := intent("input", round)
+	s.runOperations(ctx, "input", len(s.moverIDs), func(i int) mmoOperation {
+		var velocity foundation.Vec2
+		if preset {
+			velocity = s.velocities[i]
+		} else {
+			velocity = s.velocityAt(round)
+		}
+		input := profile.InputRequest{ID: requestID, Velocity: velocity}
+		start := time.Now()
+		err := s.game.Input(ctx, s.moverIDs[i], input)
+		return mmoOperation{elapsed: time.Since(start), err: err}
+	})
+	s.inputPhase = append(s.inputPhase, int64(time.Since(start)))
 }
 
 func (s *mmoScenario) velocityAt(round int) foundation.Vec2 {

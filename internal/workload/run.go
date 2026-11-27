@@ -36,6 +36,7 @@ type Report struct {
 	NPCPatrol                 bool              `json:"npc_patrol,omitempty"`
 	BatchAOI                  bool              `json:"batch_aoi,omitempty"`
 	AOILimit                  int               `json:"aoi_limit,omitempty"`
+	Parallelism               int               `json:"parallelism"`
 	Seed                      int64             `json:"seed"`
 	TickIntervalNS            int64             `json:"tick_interval_ns"`
 	RoundsRequested           int               `json:"rounds_requested"`
@@ -60,6 +61,10 @@ type Report struct {
 	MarchesPending            int               `json:"marches_pending"`
 	MoverOwnershipTransitions *uint64           `json:"mover_ownership_transitions,omitempty"`
 	MoverGhostReplicas        *uint64           `json:"mover_ghost_replicas_at_end,omitempty"`
+
+	// MMOPhaseLatencyNS includes local dispatch and worker joins. Its observe
+	// phase also includes optional observation frame capture.
+	MMOPhaseLatencyNS map[string]Percentiles `json:"mmo_phase_latency_ns,omitempty"`
 }
 
 type environment struct {
@@ -91,7 +96,9 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 	report := Report{
 		Scenario: config.Scenario, Distribution: config.Distribution, Backend: "local",
 		SimulationMode: string(config.mode), Bounds: config.bounds, ChunkSize: config.ChunkSize, Cells: config.Cells, WorldNodes: 1,
-		Entities: config.Entities, Observers: config.Observers, Movers: config.Movers, NPCPatrol: config.NPCPatrol, BatchAOI: config.BatchAOI, AOILimit: config.AOILimit, Seed: config.Seed, TickIntervalNS: int64(config.tick),
+		Entities: config.Entities, Observers: config.Observers, Movers: config.Movers, NPCPatrol: config.NPCPatrol,
+		BatchAOI: config.BatchAOI, AOILimit: config.AOILimit, Parallelism: config.Parallelism,
+		Seed: config.Seed, TickIntervalNS: int64(config.tick),
 		RoundsRequested: config.rounds, DurationRequestedNS: int64(config.Duration), Paced: config.Duration > 0 || config.MeshPath != "",
 		WallStarted: time.Now().UTC(), GoVersion: goRuntime.Version(), OS: goRuntime.GOOS, Architecture: goRuntime.GOARCH,
 		LogicalCPUs: goRuntime.NumCPU(), MaxProcs: goRuntime.GOMAXPROCS(0), GitCommit: revision, GitModified: modified,
@@ -158,6 +165,9 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 		dist := percentiles(lag)
 		report.CadenceLagNS = &dist
 	}
+	if mmo, ok := target.(*mmoScenario); ok {
+		report.MMOPhaseLatencyNS = mmo.phaseLatency()
+	}
 	env.observeLocalOwners()
 	report.Setup = env.setup.finish(setupTime)
 	report.Workload = env.work.finish(elapsed)
@@ -197,7 +207,7 @@ func (e *environment) open(ctx context.Context) (scenario, error) {
 		}
 	} else {
 		client := mesh.NewHTTPClient()
-		e.network = &countedHTTP{transport: http.DefaultTransport}
+		e.network = &countedHTTP{transport: client.Transport}
 		client.Transport = e.network
 		discovery, err := measure(&e.setup, "discover", func() (mesh.Discovery, error) { return discover(ctx, p, client) })
 		if err != nil {

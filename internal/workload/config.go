@@ -18,6 +18,7 @@ const (
 	maxEntities     = 2_000_000
 	maxRounds       = 1_000_000
 	maxMeasurements = 32_000_000
+	maxParallelism  = 256
 )
 
 type Config struct {
@@ -29,6 +30,7 @@ type Config struct {
 	NPCPatrol    bool
 	BatchAOI     bool
 	AOILimit     int
+	Parallelism  int // Zero uses serial execution.
 	Cells        int
 	Size         float64
 	ChunkSize    float64
@@ -58,6 +60,12 @@ func (c Config) prepare() (runConfig, error) {
 	}
 	if p.AOILimit < 0 || (p.Scenario == "slg" && p.AOILimit != 0) {
 		return p, fmt.Errorf("aoi-limit must be nonnegative and is only supported for mmo")
+	}
+	if p.Parallelism == 0 {
+		p.Parallelism = 1
+	}
+	if p.Parallelism < 1 || p.Parallelism > maxParallelism || (p.Scenario == "slg" && p.Parallelism != 1) {
+		return p, fmt.Errorf("parallelism must be between 1 and %d and values above 1 require mmo", maxParallelism)
 	}
 	profiles := []string{"uniform", "walk", "cross", "hotspot"}
 	p.mode = simulation.FixedTick
@@ -118,6 +126,14 @@ func (c Config) prepare() (runConfig, error) {
 		p.Samples, p.rounds = 20, 20
 	}
 	perRound := int64(p.Movers) + int64(p.Observers) + 2 // cadence and advancement
+	if p.Scenario == "mmo" {
+		if p.Movers > 0 {
+			perRound++ // Wall duration of the input phase.
+		}
+		if p.Observers > 0 {
+			perRound++ // Wall duration of the observation phase.
+		}
+	}
 	if p.BatchAOI && p.Observers > 0 {
 		perRound++
 	}

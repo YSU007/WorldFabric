@@ -62,6 +62,9 @@ func TestConfigRejectsInconsistentRequests(t *testing.T) {
 		{"distribution", func(c *Config) { c.Distribution = "pan" }},
 		{"players", func(c *Config) { c.Observers = c.Entities + 1 }},
 		{"movers", func(c *Config) { c.Movers = c.Entities + 1 }},
+		{"parallelism negative", func(c *Config) { c.Parallelism = -1 }},
+		{"parallelism over limit", func(c *Config) { c.Parallelism = maxParallelism + 1 }},
+		{"SLG parallelism", func(c *Config) { c.Scenario, c.Parallelism = "slg", 2 }},
 		{"local tile count", func(c *Config) { c.Cells = 3 }},
 		{"time modes", func(c *Config) { c.Duration = time.Second }},
 		{"non-finite geometry", func(c *Config) { c.Size = math.NaN() }},
@@ -120,7 +123,7 @@ func TestMMOWorkloadCrossesAuthorityAndObserves(t *testing.T) {
 	c.Distribution, c.Cells = "cross", 8
 	for attempt := range 2 {
 		r, err := Run(context.Background(), c)
-		if err != nil || r.RoundsCompleted != c.Samples || r.Spawned != c.Entities || r.WorldNodes != 1 || r.Cells != 8 || r.Paced {
+		if err != nil || r.RoundsCompleted != c.Samples || r.Spawned != c.Entities || r.WorldNodes != 1 || r.Cells != 8 || r.Paced || r.Parallelism != 1 {
 			t.Fatalf("attempt %d incomplete: %+v %v", attempt, r, err)
 		}
 		checkOperations(t, r, map[string]uint64{"input": 20, "observe": 16, "profile_tick": 4})

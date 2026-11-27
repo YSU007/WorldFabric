@@ -83,3 +83,11 @@ DWE_BENCH_ETCD=http://127.0.0.1:2379 GOMAXPROCS=4 go test ./internal/authority -
 `tools/capacity.py --scoped-work-index` 将该配置应用到本次临时集群。比较全量和作用域模式时使用相同工作负载参数，并为每组使用独立输出目录。
 
 Etcd 测试使用原生进程验证精确多 Key 读取顺序、缺失 Key 和空前缀快照的修订号。使用独立的临时 etcd 运行基准。Go 定向测试还验证 61 条 canonical records 中只读所请求 Worker 的 1 条记录、迁移 READY 路径、源重启恢复、旧库回填和丢失回填应答、拓扑并发换主、定时器保留、运动 provenance，以及失序投影撤下。
+
+### 热行修订证明
+
+固定或混合 Tick 已启用融合读取时，可在所有相关 Worker 安装支持该配置的版本后设置 `"revision_hinted_work_tick_read": true`。每个 Worker 按实例身份只保留最近一批获得肯定提交修订的运动行，大小受运动批上限约束。零修订、读回和结果未知无法产生可复用的行，相关旧证明会丢弃。
+
+一次线性一致的融合事务读取当前工作标记、成员和拓扑。对于已有提交证明的精确键，事务同时比较修订并过滤已知修订。返回的空值配合实时键计数证明修订相等。变更后的键返回当前原值。缺键或较低修订进入同一事务的完整读取分支。只有当前工作范围所需的行能使用证明，预测覆盖不足时按现有工作读取重取。后端不支持、事务超限及冷启动沿用现有路径。
+
+查看 `dwe_world_work_tick_revision_hint_total` 的尝试、候选行、验证行和回退计数。运行时容量报告使用正式窗口内的差量。 [原生协议试验](../benchmark/phase-9-storage-proof-results.md) · [八 Worker 对照](../benchmark/phase-9-revision-hinted-runtime-results.md)

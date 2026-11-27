@@ -143,3 +143,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [固定移交序列、公开投影和八 Worker 等量发压](phase-9-handoff-projection-results.md)
 
 - [原生存储修订证明与逐行写入](phase-9-storage-proof-results.md)
+
+- [Worker 热行修订复用对照](phase-9-revision-hinted-runtime-results.md)

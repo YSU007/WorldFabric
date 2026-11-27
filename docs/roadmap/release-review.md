@@ -83,4 +83,6 @@
 
 - 目标侧移交的一致确认可供源端投影复用，受控移交每轮少一次线性一致读取。公开投影校验完整快照后直接复制公开组件。八 Worker 等量对照中，两轮最慢 Worker 分别从 8.962 到 10.102 Hz、从 9.362 到 10.057 Hz，均低于 18 Hz。数据已用两种方式验证。 [固定序列及正式窗口](../benchmark/phase-9-handoff-projection-results.md)
 
+- 固定和混合 Tick 可显式启用热行修订证明。八 Worker 的两个等量窗口中，最慢节点从 8.302 到 9.717 Hz、从 8.794 到 9.801 Hz。应用错误为零，18 Hz 目标仍待达到。数据已用两种方式验证。 [发压与配置](../benchmark/phase-9-revision-hinted-runtime-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

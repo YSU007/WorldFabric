@@ -872,3 +872,16 @@
 | Known Limitations | 证据来自适配器夹具。需验证真实 Worker 更新强度、冲突分布和整组节拍。 |
 | Risks | 逐行事务增加无冲突时的传输结构和内存分配。 |
 | Next Phase | 用可选运行时路径验证行复用命中率及等量发压。 |
+
+### Phase 9 · Worker 热行修订复用
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 将有界热行证明纳入 Worker 的显式配置，并在八 Worker 上完成同二进制等量正反序复测。 |
+| Code Changes | 引入按 Worker 实例约束的单批确认缓存、修订证明适配器、配置和每窗口计数。 |
+| Architecture Decisions | 以当前线性一致工作范围、拓扑和成员为准，只复用存储确认修订相等且当前需要的行。未知提交与读回不形成证明。 |
+| Test Results | 定向竞态覆盖迁移、成员换代、缺键回退和未知确认。两 Worker 原生烟测中 160 次输入无应用错误。 全库普通与竞态测试、vet、演示、Go 1.23 短测、Linux 双架构构建、移交模糊及 Python 工具回归通过。 [全库日志](../benchmark/phase-9-revision-hinted-runtime-verify.txt) |
+| Benchmark Results | 两对最慢 Worker 从 8.302 到 9.717 Hz、从 8.794 到 9.801 Hz，确认运动步数增加。 [运行时窗口](../benchmark/phase-9-revision-hinted-runtime-results.md) |
+| Known Limitations | 18 Hz 工程目标及独立物理节点的故障与容量仍待验收。 |
+| Risks | 原生条件事务增加请求体。实时热行变动率、数据库读写排队及部署链路都影响收益。 |
+| Next Phase | 测量逐行写入的三组对照，测试长期回环发压与多数派健康。 |

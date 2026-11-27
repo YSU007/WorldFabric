@@ -1,6 +1,6 @@
 # 原生权威存储的修订证明与逐行写入
 
-2026-11-28，Apple M4、macOS 26.5 arm64、Go 1.27.1、etcd 3.7.1。每项对照均连接本机三个原生投票成员中的同一 Leader。测量前后保持相同的成员、Leader 和任期。两项实现留在隔离分支。 [成员快照](phase-9-storage-proof-members.json)
+2026-11-28，Apple M4、macOS 26.5 arm64、Go 1.27.1、etcd 3.7.1。每项对照均连接本机三个原生投票成员中的同一 Leader。测量前后保持相同的成员、Leader 和任期。两项独立夹具保存在研究分支。 [成员快照](phase-9-storage-proof-members.json)
 
 ## 热行修订复用
 
@@ -13,7 +13,7 @@
 | 37 行相同 | 3.627 → 3.271 | 4,391 → 15,157 | 150,533.5 → 85,904.5 | 589,358 → 463,065 |
 | 一行有更新 | 4.865 → 4.857 | 4,391 → 15,157 | 150,533.5 → 87,651.5 | 589,196 → 467,876.5 |
 
-新增定向竞态测试通过。最初的假回包夹具产生显式空操作字段，导致严格解码失败，已修正夹具编码重测。此结果覆盖权威存储适配器。正在验证有界快照复用对真实 Worker 的影响。 [原生测量](phase-9-storage-revision-hints-bench.txt) · [竞态回归](phase-9-storage-revision-hints-race.txt)
+新增定向竞态测试通过。最初的假回包夹具产生显式空操作字段，导致严格解码失败，已修正夹具编码重测。此结果覆盖权威存储适配器。有界快照复用的 Worker 运行路径、真实发压与交付状态见[运行时对照](phase-9-revision-hinted-runtime-results.md)。 [原生测量](phase-9-storage-revision-hints-bench.txt) · [竞态回归](phase-9-storage-revision-hints-race.txt)
 
 ## 共同围栏下的逐行条件写入
 

@@ -1,0 +1,4 @@
+baseline-first ticks=4712 failures=0 attempted_reads=0 candidate_rows=0 fallback_reads=0 verified_rows=0
+treatment-first ticks=5287 failures=0 attempted_reads=4278 candidate_rows=152844 fallback_reads=0 verified_rows=146060
+treatment-reversed ticks=5316 failures=0 attempted_reads=4302 candidate_rows=153677 fallback_reads=0 verified_rows=147172
+baseline-reversed ticks=4828 failures=0 attempted_reads=0 candidate_rows=0 fallback_reads=0 verified_rows=0

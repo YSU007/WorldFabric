@@ -1,0 +1,224 @@
+=== RUN   TestGuardedMotionCommitsCompleteBatchAndIndividualReceipts
+--- PASS: TestGuardedMotionCommitsCompleteBatchAndIndividualReceipts (0.01s)
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/denied
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/bad-component
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/expected-version
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/stop
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/crossing
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/world-edge
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/due-timer
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/migration
+--- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures (0.02s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/denied (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/bad-component (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/expected-version (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/stop (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/crossing (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/world-edge (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/due-timer (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/migration (0.00s)
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically/guarded-row
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically/plain-row
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically/member
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically/topology
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically/receipt
+--- PASS: TestGuardedMotionFencesConcurrentWritesAtomically (0.01s)
+    --- PASS: TestGuardedMotionFencesConcurrentWritesAtomically/guarded-row (0.00s)
+    --- PASS: TestGuardedMotionFencesConcurrentWritesAtomically/plain-row (0.00s)
+    --- PASS: TestGuardedMotionFencesConcurrentWritesAtomically/member (0.00s)
+    --- PASS: TestGuardedMotionFencesConcurrentWritesAtomically/topology (0.00s)
+    --- PASS: TestGuardedMotionFencesConcurrentWritesAtomically/receipt (0.00s)
+=== RUN   TestGuardedMotionDuplicatesAndLostCommit
+--- PASS: TestGuardedMotionDuplicatesAndLostCommit (0.00s)
+=== RUN   TestGuardedMotionContradictoryAcknowledgmentsAreUnknown
+=== RUN   TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/no-write-revision
+=== RUN   TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/failed-with-write-revision
+=== RUN   TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/rejected-with-commit
+--- PASS: TestGuardedMotionContradictoryAcknowledgmentsAreUnknown (0.00s)
+    --- PASS: TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/no-write-revision (0.00s)
+    --- PASS: TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/failed-with-write-revision (0.00s)
+    --- PASS: TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/rejected-with-commit (0.00s)
+=== RUN   TestGuardedMotionPreservesCapacityAndRejectionErrors
+--- PASS: TestGuardedMotionPreservesCapacityAndRejectionErrors (0.10s)
+=== RUN   TestMotionBatchUsesImmutableInputAndKeepsTimersAndReceipts
+--- PASS: TestMotionBatchUsesImmutableInputAndKeepsTimersAndReceipts (0.00s)
+=== RUN   TestMotionBatchCannotForgeAuthorityOrCrossCell
+--- PASS: TestMotionBatchCannotForgeAuthorityOrCrossCell (0.00s)
+=== RUN   TestMotionWriterKeepsFenceWhenSampleTopologyChanges
+--- PASS: TestMotionWriterKeepsFenceWhenSampleTopologyChanges (0.00s)
+=== RUN   TestMotionBatchCompetingRecordAndSharedFencesAreAtomic
+=== RUN   TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/entity
+=== RUN   TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/member
+=== RUN   TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/topology
+--- PASS: TestMotionBatchCompetingRecordAndSharedFencesAreAtomic (0.00s)
+    --- PASS: TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/entity (0.00s)
+    --- PASS: TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/member (0.00s)
+    --- PASS: TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/topology (0.00s)
+=== RUN   TestMotionBatchRejectsCountAndSizeWithoutWriting
+--- PASS: TestMotionBatchRejectsCountAndSizeWithoutWriting (0.08s)
+=== RUN   TestMotionBatchRejectsFrozenRows
+--- PASS: TestMotionBatchRejectsFrozenRows (0.00s)
+=== RUN   TestCommitVelocityUsesOneReadAndKeepsNoOpReceipt
+--- PASS: TestCommitVelocityUsesOneReadAndKeepsNoOpReceipt (0.00s)
+=== RUN   TestCommitVelocityRetriesOnlyKnownCompareFailure
+--- PASS: TestCommitVelocityRetriesOnlyKnownCompareFailure (0.00s)
+=== RUN   TestCommitVelocityPreservesRouteVersionAndHandoffPrecedence
+--- PASS: TestCommitVelocityPreservesRouteVersionAndHandoffPrecedence (0.00s)
+=== RUN   TestCommitVelocityFencesMemberReplacementDuringCAS
+--- PASS: TestCommitVelocityFencesMemberReplacementDuringCAS (0.00s)
+=== RUN   TestCommitVelocityFencesTopologyAndRefreshesColdMarker
+--- PASS: TestCommitVelocityFencesTopologyAndRefreshesColdMarker (0.00s)
+=== RUN   TestCommitGuardedVelocitySharesDirectReceipt
+--- PASS: TestCommitGuardedVelocitySharesDirectReceipt (0.00s)
+=== RUN   TestGuardedMotionCommitsCompleteBatchAndIndividualReceipts
+--- PASS: TestGuardedMotionCommitsCompleteBatchAndIndividualReceipts (0.00s)
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/denied
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/bad-component
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/expected-version
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/stop
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/crossing
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/world-edge
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/due-timer
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/migration
+--- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures (0.01s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/denied (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/bad-component (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/expected-version (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/stop (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/crossing (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/world-edge (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/due-timer (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/migration (0.00s)
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically/guarded-row
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically/plain-row
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically/member
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically/topology
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically/receipt
+--- PASS: TestGuardedMotionFencesConcurrentWritesAtomically (0.00s)
+    --- PASS: TestGuardedMotionFencesConcurrentWritesAtomically/guarded-row (0.00s)
+    --- PASS: TestGuardedMotionFencesConcurrentWritesAtomically/plain-row (0.00s)
+    --- PASS: TestGuardedMotionFencesConcurrentWritesAtomically/member (0.00s)
+    --- PASS: TestGuardedMotionFencesConcurrentWritesAtomically/topology (0.00s)
+    --- PASS: TestGuardedMotionFencesConcurrentWritesAtomically/receipt (0.00s)
+=== RUN   TestGuardedMotionDuplicatesAndLostCommit
+--- PASS: TestGuardedMotionDuplicatesAndLostCommit (0.00s)
+=== RUN   TestGuardedMotionContradictoryAcknowledgmentsAreUnknown
+=== RUN   TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/no-write-revision
+=== RUN   TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/failed-with-write-revision
+=== RUN   TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/rejected-with-commit
+--- PASS: TestGuardedMotionContradictoryAcknowledgmentsAreUnknown (0.00s)
+    --- PASS: TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/no-write-revision (0.00s)
+    --- PASS: TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/failed-with-write-revision (0.00s)
+    --- PASS: TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/rejected-with-commit (0.00s)
+=== RUN   TestGuardedMotionPreservesCapacityAndRejectionErrors
+--- PASS: TestGuardedMotionPreservesCapacityAndRejectionErrors (0.10s)
+=== RUN   TestMotionBatchUsesImmutableInputAndKeepsTimersAndReceipts
+--- PASS: TestMotionBatchUsesImmutableInputAndKeepsTimersAndReceipts (0.00s)
+=== RUN   TestMotionBatchCannotForgeAuthorityOrCrossCell
+--- PASS: TestMotionBatchCannotForgeAuthorityOrCrossCell (0.00s)
+=== RUN   TestMotionWriterKeepsFenceWhenSampleTopologyChanges
+--- PASS: TestMotionWriterKeepsFenceWhenSampleTopologyChanges (0.00s)
+=== RUN   TestMotionBatchCompetingRecordAndSharedFencesAreAtomic
+=== RUN   TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/entity
+=== RUN   TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/member
+=== RUN   TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/topology
+--- PASS: TestMotionBatchCompetingRecordAndSharedFencesAreAtomic (0.00s)
+    --- PASS: TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/entity (0.00s)
+    --- PASS: TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/member (0.00s)
+    --- PASS: TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/topology (0.00s)
+=== RUN   TestMotionBatchRejectsCountAndSizeWithoutWriting
+--- PASS: TestMotionBatchRejectsCountAndSizeWithoutWriting (0.09s)
+=== RUN   TestMotionBatchRejectsFrozenRows
+--- PASS: TestMotionBatchRejectsFrozenRows (0.00s)
+=== RUN   TestCommitVelocityUsesOneReadAndKeepsNoOpReceipt
+--- PASS: TestCommitVelocityUsesOneReadAndKeepsNoOpReceipt (0.00s)
+=== RUN   TestCommitVelocityRetriesOnlyKnownCompareFailure
+--- PASS: TestCommitVelocityRetriesOnlyKnownCompareFailure (0.00s)
+=== RUN   TestCommitVelocityPreservesRouteVersionAndHandoffPrecedence
+--- PASS: TestCommitVelocityPreservesRouteVersionAndHandoffPrecedence (0.00s)
+=== RUN   TestCommitVelocityFencesMemberReplacementDuringCAS
+--- PASS: TestCommitVelocityFencesMemberReplacementDuringCAS (0.00s)
+=== RUN   TestCommitVelocityFencesTopologyAndRefreshesColdMarker
+--- PASS: TestCommitVelocityFencesTopologyAndRefreshesColdMarker (0.00s)
+=== RUN   TestCommitGuardedVelocitySharesDirectReceipt
+--- PASS: TestCommitGuardedVelocitySharesDirectReceipt (0.00s)
+=== RUN   TestGuardedMotionCommitsCompleteBatchAndIndividualReceipts
+--- PASS: TestGuardedMotionCommitsCompleteBatchAndIndividualReceipts (0.00s)
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/denied
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/bad-component
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/expected-version
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/stop
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/crossing
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/world-edge
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/due-timer
+=== RUN   TestGuardedMotionRejectsSemanticAndEligibilityFailures/migration
+--- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures (0.01s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/denied (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/bad-component (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/expected-version (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/stop (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/crossing (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/world-edge (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/due-timer (0.00s)
+    --- PASS: TestGuardedMotionRejectsSemanticAndEligibilityFailures/migration (0.00s)
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically/guarded-row
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically/plain-row
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically/member
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically/topology
+=== RUN   TestGuardedMotionFencesConcurrentWritesAtomically/receipt
+--- PASS: TestGuardedMotionFencesConcurrentWritesAtomically (0.00s)
+    --- PASS: TestGuardedMotionFencesConcurrentWritesAtomically/guarded-row (0.00s)
+    --- PASS: TestGuardedMotionFencesConcurrentWritesAtomically/plain-row (0.00s)
+    --- PASS: TestGuardedMotionFencesConcurrentWritesAtomically/member (0.00s)
+    --- PASS: TestGuardedMotionFencesConcurrentWritesAtomically/topology (0.00s)
+    --- PASS: TestGuardedMotionFencesConcurrentWritesAtomically/receipt (0.00s)
+=== RUN   TestGuardedMotionDuplicatesAndLostCommit
+--- PASS: TestGuardedMotionDuplicatesAndLostCommit (0.00s)
+=== RUN   TestGuardedMotionContradictoryAcknowledgmentsAreUnknown
+=== RUN   TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/no-write-revision
+=== RUN   TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/failed-with-write-revision
+=== RUN   TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/rejected-with-commit
+--- PASS: TestGuardedMotionContradictoryAcknowledgmentsAreUnknown (0.00s)
+    --- PASS: TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/no-write-revision (0.00s)
+    --- PASS: TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/failed-with-write-revision (0.00s)
+    --- PASS: TestGuardedMotionContradictoryAcknowledgmentsAreUnknown/rejected-with-commit (0.00s)
+=== RUN   TestGuardedMotionPreservesCapacityAndRejectionErrors
+--- PASS: TestGuardedMotionPreservesCapacityAndRejectionErrors (0.09s)
+=== RUN   TestMotionBatchUsesImmutableInputAndKeepsTimersAndReceipts
+--- PASS: TestMotionBatchUsesImmutableInputAndKeepsTimersAndReceipts (0.00s)
+=== RUN   TestMotionBatchCannotForgeAuthorityOrCrossCell
+--- PASS: TestMotionBatchCannotForgeAuthorityOrCrossCell (0.00s)
+=== RUN   TestMotionWriterKeepsFenceWhenSampleTopologyChanges
+--- PASS: TestMotionWriterKeepsFenceWhenSampleTopologyChanges (0.00s)
+=== RUN   TestMotionBatchCompetingRecordAndSharedFencesAreAtomic
+=== RUN   TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/entity
+=== RUN   TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/member
+=== RUN   TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/topology
+--- PASS: TestMotionBatchCompetingRecordAndSharedFencesAreAtomic (0.00s)
+    --- PASS: TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/entity (0.00s)
+    --- PASS: TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/member (0.00s)
+    --- PASS: TestMotionBatchCompetingRecordAndSharedFencesAreAtomic/topology (0.00s)
+=== RUN   TestMotionBatchRejectsCountAndSizeWithoutWriting
+--- PASS: TestMotionBatchRejectsCountAndSizeWithoutWriting (0.09s)
+=== RUN   TestMotionBatchRejectsFrozenRows
+--- PASS: TestMotionBatchRejectsFrozenRows (0.00s)
+=== RUN   TestCommitVelocityUsesOneReadAndKeepsNoOpReceipt
+--- PASS: TestCommitVelocityUsesOneReadAndKeepsNoOpReceipt (0.00s)
+=== RUN   TestCommitVelocityRetriesOnlyKnownCompareFailure
+--- PASS: TestCommitVelocityRetriesOnlyKnownCompareFailure (0.00s)
+=== RUN   TestCommitVelocityPreservesRouteVersionAndHandoffPrecedence
+--- PASS: TestCommitVelocityPreservesRouteVersionAndHandoffPrecedence (0.00s)
+=== RUN   TestCommitVelocityFencesMemberReplacementDuringCAS
+--- PASS: TestCommitVelocityFencesMemberReplacementDuringCAS (0.00s)
+=== RUN   TestCommitVelocityFencesTopologyAndRefreshesColdMarker
+--- PASS: TestCommitVelocityFencesTopologyAndRefreshesColdMarker (0.00s)
+=== RUN   TestCommitGuardedVelocitySharesDirectReceipt
+--- PASS: TestCommitGuardedVelocitySharesDirectReceipt (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	2.204s

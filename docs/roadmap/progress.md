@@ -820,3 +820,16 @@
 | Known Limitations | 本机八 Worker 整组低于 18 Hz。gRPC 对照采用单 Worker 串行事务。 |
 | Risks | 热点期间的命令与运动争用、共同存储的提交耗时和独立故障域容量仍待验收。 |
 | Next Phase | 验证守卫速度输入与同 Cell 运动共享事务时的独立回执、围栏和失败分类，再测实际节拍。 |
+
+## Phase 9 · 守卫输入共享运动事务的权威验证
+
+| 项目 | 工程结果 |
+|---|---|
+| Completed | 在权威层验证 guarded SetVelocity 的独立回执与一次同 Cell 运动共用原子提交。 |
+| Code Changes | 原型和原生丢确认测试保存在 `research/guarded-motion-native`。 |
+| Architecture Decisions | 守卫条件和命令回执按标量命令语义处理，再推进运动。共同围栏校验，结果未知通过原操作 ID 对账。 |
+| Test Results | 定向、短竞态、Go 1.23.0、vet 及三轮本机原生丢确认通过。 [测试与原始输出](../benchmark/phase-9-guarded-motion-results.md) |
+| Benchmark Results | 当前阶段验证正确性。Worker 热点容量待集成后复测。 |
+| Known Limitations | 权威原型仍有独立的精确证明读取。Worker 使用现有生产路径。 |
+| Risks | 融合证明、队首顺序、投影延迟和丢确认分类必须贯穿实际 HTTP 路径。 |
+| Next Phase | 复用融合请求的剩余预算读取回执，集成有界输入与已提交投影，再做等量对照。 |

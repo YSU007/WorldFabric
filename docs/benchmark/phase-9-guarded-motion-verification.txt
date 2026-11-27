@@ -1,0 +1,44 @@
+source=2df4f44552001e4f390073c6377a3575de15927e
+# go test -race -short ./...
+ok  	distributed_world_engine/cmd/bot	1.576s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	1.484s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	1.632s
+ok  	distributed_world_engine/engine/entity	1.994s
+ok  	distributed_world_engine/engine/foundation	1.577s
+ok  	distributed_world_engine/engine/ghost	1.551s
+ok  	distributed_world_engine/engine/interest	1.562s
+ok  	distributed_world_engine/engine/movement	1.584s
+ok  	distributed_world_engine/engine/partition	1.600s
+ok  	distributed_world_engine/engine/profile	1.564s
+ok  	distributed_world_engine/engine/simulation	1.419s
+ok  	distributed_world_engine/engine/spatial	1.428s
+ok  	distributed_world_engine/engine/world	1.546s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.655s
+ok  	distributed_world_engine/internal/authority	3.504s
+ok  	distributed_world_engine/internal/authoritykv	3.189s
+ok  	distributed_world_engine/internal/gateway	1.484s
+ok  	distributed_world_engine/internal/meshdir	1.713s
+ok  	distributed_world_engine/internal/meshnode	6.207s
+ok  	distributed_world_engine/internal/meshreplica	1.859s
+ok  	distributed_world_engine/internal/ops	2.266s
+ok  	distributed_world_engine/internal/profilemesh	2.701s
+ok  	distributed_world_engine/internal/telemetry	1.496s
+ok  	distributed_world_engine/internal/workload	1.604s
+ok  	distributed_world_engine/profiles/mmo	1.446s
+ok  	distributed_world_engine/profiles/slg	1.586s
+ok  	distributed_world_engine/protocol/mesh	1.459s
+ok  	distributed_world_engine/tests/chaos	1.815s
+ok  	distributed_world_engine/tests/distributed	1.903s
+ok  	distributed_world_engine/tests/integration	1.456s
+
+# go vet ./... exit=0
+
+# Go 1.23.0 short authority, authoritykv, meshnode
+ok  	distributed_world_engine/internal/authority	1.484s
+ok  	distributed_world_engine/internal/authoritykv	2.927s
+ok  	distributed_world_engine/internal/meshnode	1.414s

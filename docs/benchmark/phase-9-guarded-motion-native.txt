@@ -1,0 +1,15 @@
+http://127.0.0.1:62845 is healthy: successfully committed proposal: took = 7.368875ms
+http://127.0.0.1:62843 is healthy: successfully committed proposal: took = 17.151834ms
+http://127.0.0.1:62844 is healthy: successfully committed proposal: took = 12.766042ms
+local three-voter cluster; benchmark endpoint http://127.0.0.1:62843
+=== RUN   TestNativeGuardedMotionLostCommitReply
+    motion_guarded_native_test.go:155: dropped confirmed etcd answer at revision 6; two state rows and one independent receipt persisted
+--- PASS: TestNativeGuardedMotionLostCommitReply (0.13s)
+=== RUN   TestNativeGuardedMotionLostCommitReply
+    motion_guarded_native_test.go:155: dropped confirmed etcd answer at revision 11; two state rows and one independent receipt persisted
+--- PASS: TestNativeGuardedMotionLostCommitReply (0.09s)
+=== RUN   TestNativeGuardedMotionLostCommitReply
+    motion_guarded_native_test.go:155: dropped confirmed etcd answer at revision 16; two state rows and one independent receipt persisted
+--- PASS: TestNativeGuardedMotionLostCommitReply (0.07s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.802s

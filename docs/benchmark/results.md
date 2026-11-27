@@ -135,3 +135,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 etcd JSON 与原生 gRPC 的三投票成员对照](phase-9-etcd-native-transport-results.md)
 
 [Phase 9 融合读取内的工作标记增量证明及八 Worker 对照](phase-9-fused-marker-delta-results.md)
+
+[Phase 9 守卫输入与同 Cell 运动共享事务的原生故障证明](phase-9-guarded-motion-results.md)

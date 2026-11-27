@@ -1,6 +1,8 @@
 package world
 
 import (
+	"errors"
+
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/interest"
@@ -18,8 +20,11 @@ func (s *Space) NewObserver() *Observer {
 	return &Observer{space: s}
 }
 
-// NewCellObserver reads the cell's Reals and current boundary Ghosts.
+// NewCellObserver reads the cell's Reals and current boundary Ghosts. If that
+// cell is removed, the observer continues against the full Space.
 func (s *Space) NewCellObserver(cellID foundation.CellID) (*Observer, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	if s.cells[cellID] == nil {
 		return nil, ErrCell
 	}
@@ -47,6 +52,10 @@ func (o *Observer) observe(region interest.Region, visible interest.Visibility, 
 		views, err = o.space.Query(region)
 	} else {
 		views, err = o.space.QueryCell(o.cell, region)
+		if errors.Is(err, ErrCell) {
+			o.cell = ""
+			views, err = o.space.Query(region)
+		}
 	}
 	if err != nil {
 		return interest.Frame{}, err

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -41,14 +42,19 @@ type World struct {
 	id     foundation.WorldID
 	spaces map[foundation.SpaceID]*Space
 	nextID atomic.Uint64
+
+	topologyMu sync.Mutex
+	cellOwners map[foundation.CellID]foundation.SpaceID
 }
 
 func New(config Config) (*World, error) {
 	if config.ID == "" || len(config.Spaces) == 0 {
 		return nil, ErrConfig
 	}
-	w := &World{id: config.ID, spaces: make(map[foundation.SpaceID]*Space, len(config.Spaces))}
-	cells := make(map[foundation.CellID]struct{}, len(config.Spaces))
+	w := &World{
+		id: config.ID, spaces: make(map[foundation.SpaceID]*Space, len(config.Spaces)),
+		cellOwners: make(map[foundation.CellID]foundation.SpaceID),
+	}
 	for _, c := range config.Spaces {
 		if w.spaces[c.ID] != nil {
 			return nil, fmt.Errorf("%w: duplicate space %q", ErrConfig, c.ID)
@@ -57,11 +63,11 @@ func New(config Config) (*World, error) {
 		if err != nil {
 			return nil, fmt.Errorf("space %q: %w", c.ID, err)
 		}
-		for _, spec := range s.topology.Cells() {
-			if _, exists := cells[spec.ID]; exists {
-				return nil, fmt.Errorf("%w: duplicate cell %q", ErrConfig, spec.ID)
+		for id := range s.cells {
+			if _, exists := w.cellOwners[id]; exists {
+				return nil, fmt.Errorf("%w: duplicate cell %q", ErrConfig, id)
 			}
-			cells[spec.ID] = struct{}{}
+			w.cellOwners[id] = s.ID()
 		}
 		w.spaces[c.ID] = s
 	}

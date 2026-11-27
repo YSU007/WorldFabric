@@ -24,11 +24,11 @@ func unfinished(stage authority.Stage) bool {
 	}
 }
 
-func (n *Node) moveAuthority(ctx context.Context, current authority.Record, cell foundation.CellID, update authority.Update) (authority.Record, error) {
+func (n *Node) moveAuthority(ctx context.Context, top *meshTopology, current authority.Record, cell foundation.CellID, update authority.Update) (authority.Record, error) {
 	if existing := current.Migration; existing != nil && unfinished(existing.Stage) {
 		return authority.Record{}, authority.ErrFrozen
 	}
-	target, err := n.targetMember(ctx, n.byCell[cell], "")
+	target, err := n.targetMember(ctx, top.byCell[cell].Node, "")
 	if err != nil {
 		return authority.Record{}, err
 	}
@@ -38,7 +38,7 @@ func (n *Node) moveAuthority(ctx context.Context, current authority.Record, cell
 	}
 	request := authority.Migration{
 		ID: id, TargetCell: cell, Target: mesh.Identity{Node: target.Node, Incarnation: target.Incarnation},
-		Destination: update.State, Key: update.Key, Timers: update.Timers, GeometryVersion: geometryVersion,
+		Destination: update.State, Key: update.Key, Timers: update.Timers, GeometryVersion: top.value.Version,
 	}
 	frozen, err := n.store.Begin(ctx, n.identity(), current, request)
 	if errors.Is(err, authoritykv.ErrResultUnknown) {
@@ -148,10 +148,18 @@ func (n *Node) acceptReady(ctx context.Context, req mesh.MigrationNotice) error 
 	if err != nil {
 		return err
 	}
+	top, err := n.currentTopology(ctx)
+	if err != nil {
+		return err
+	}
+	local, err := n.activeAssignment(top)
+	if err != nil {
+		return err
+	}
 	m := record.Migration
 	if m == nil || m.ID != req.MigrationID || m.Target != n.identity() || m.TargetCell != n.member.Cell ||
-		m.GeometryVersion != geometryVersion || m.Destination.ID != req.Entity ||
-		!n.assignment.Bounds.Owns(m.Destination.Position) {
+		m.GeometryVersion != top.value.Version || m.Destination.ID != req.Entity ||
+		!local.Bounds.Owns(m.Destination.Position) {
 		return authority.ErrConflict
 	}
 	if _, err := entity.Restore(m.Destination); err != nil {

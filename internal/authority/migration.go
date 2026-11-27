@@ -69,6 +69,13 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 		if err != nil {
 			return Record{}, err
 		}
+		topology, err := s.topologyAt(ctx)
+		if err != nil {
+			return Record{}, err
+		}
+		if !topology.allowsMigration(current, request) {
+			return Record{}, ErrConflict
+		}
 		if old := current.Migration; old != nil && old.ID == request.ID {
 			if old.Source != actor || expected.Fencing != old.SourceFencing {
 				return Record{}, ErrFenced
@@ -115,7 +122,9 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 			return Record{}, ErrConflict
 		}
 
-		checks := []authoritykv.Check{s.recordCheck(current), sourceCheck, targetCheck, {Key: migrationKey, Revision: 0}}
+		checks := []authoritykv.Check{
+			s.recordCheck(current), sourceCheck, targetCheck, {Key: migrationKey, Revision: 0}, s.topologyCheck(topology),
+		}
 		if request.Key != nil {
 			receipt, found, err := s.receipt(ctx, id, *request.Key)
 			if err != nil {
@@ -137,7 +146,8 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 		move.TargetFencing = ""
 		move.Timers = timers
 		current.Migration = &move
-		r, ok, err := s.writeRecord(ctx, current, checks, []authoritykv.Write{{Key: migrationKey, Data: []byte{1}}})
+		writes := []authoritykv.Write{{Key: migrationKey, Data: []byte{1}}, {Key: s.migrationBarrierKey(), Data: []byte{1}}}
+		r, ok, err := s.writeRecord(ctx, current, checks, writes)
 		if err != nil || ok {
 			return r, err
 		}
@@ -168,6 +178,13 @@ func (s *Store) Advance(ctx context.Context, actor mesh.Identity, id foundation.
 		if _, _, err := s.currentMember(ctx, actor); err != nil {
 			return Record{}, asFenced(err)
 		}
+		topology, err := s.topologyAt(ctx)
+		if err != nil {
+			return Record{}, err
+		}
+		if !topology.allowsMigration(r, *m) {
+			return Record{}, ErrConflict
+		}
 		if m.Stage == next || (m.Stage != Aborted && next != Aborted && phase(next) < phase(m.Stage)) {
 			return r, nil
 		}
@@ -175,7 +192,7 @@ func (s *Store) Advance(ctx context.Context, actor mesh.Identity, id foundation.
 			return Record{}, ErrConflict
 		}
 
-		checks := []authoritykv.Check{s.recordCheck(r)}
+		checks := []authoritykv.Check{s.recordCheck(r), s.topologyCheck(topology)}
 		var target mesh.Member
 		if next == Forwarding {
 			member, targetCheck, err := s.currentMember(ctx, m.Target)
@@ -270,6 +287,13 @@ func (s *Store) Recover(ctx context.Context, actor mesh.Identity, id foundation.
 		if r.Authority.Node != member.Node || r.Authority.Cell != member.Cell {
 			return Record{}, ErrFenced
 		}
+		topology, err := s.topologyAt(ctx)
+		if err != nil {
+			return Record{}, err
+		}
+		if !topology.allows(member.Node, member.Cell, r.State.Position) {
+			return Record{}, ErrFenced
+		}
 		if identity(r.Authority) == actor {
 			return r, nil
 		}
@@ -285,7 +309,8 @@ func (s *Store) Recover(ctx context.Context, actor mesh.Identity, id foundation.
 		if inProgress(r.Migration) {
 			r.Migration.Stage = Aborted
 		}
-		result, ok, err := s.writeRecord(ctx, r, []authoritykv.Check{s.recordCheck(r), memberCheck}, nil)
+		checks := []authoritykv.Check{s.recordCheck(r), memberCheck, s.topologyCheck(topology)}
+		result, ok, err := s.writeRecord(ctx, r, checks, nil)
 		if err != nil || ok {
 			return result, err
 		}

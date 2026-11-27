@@ -1,0 +1,156 @@
+package balance_test
+
+import (
+	"errors"
+	"math"
+	"testing"
+	"time"
+
+	"distributed_world_engine/engine/balance"
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/partition"
+)
+
+func box(x0, y0, x1, y1 float64) foundation.Bounds {
+	return foundation.Bounds{Min: foundation.Vec2{X: x0, Y: y0}, Max: foundation.Vec2{X: x1, Y: y1}}
+}
+
+func fixed(t *testing.T, world foundation.Bounds, cells ...partition.Cell) *partition.Fixed {
+	t.Helper()
+	f, err := partition.NewFixed(world, cells)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+func sample(x, y, cost float64) balance.Sample {
+	return balance.Sample{Position: foundation.Vec2{X: x, Y: y}, Cost: cost}
+}
+
+func testPolicy() balance.Policy {
+	return balance.Policy{
+		MinSize: 2, MaxCells: 8, Cooldown: 5 * time.Second, High: 10, Low: 3, Hysteresis: 0.5,
+		Weights: balance.Weights{TickMS: 1, LagMS: 2, Migration: 0.5, Locality: 0.25, Zone: 2},
+	}
+}
+
+func TestPlanSplitUsesMeasuredLagHistogramAndLocality(t *testing.T) {
+	world := box(0, 0, 40, 24)
+	layout := fixed(t, world, partition.Cell{ID: "hot", Bounds: world})
+	loads := []balance.Load{
+		{Cell: "hot", Zone: "local", TickDuration: 7 * time.Millisecond, TickLag: 4 * time.Millisecond,
+			Histogram: []balance.Sample{sample(2, 8, 50), sample(4, 8, 50)}, MigrationCost: 1},
+		{Cell: "a-spare", Zone: "other"},
+		{Cell: "z-spare", Zone: "local"},
+	}
+	now := time.Unix(100, 0)
+	spare := []foundation.CellID{"z-spare", "a-spare"}
+	p := testPolicy()
+	proposal, ok, err := p.Plan(layout, loads, spare, now)
+	if err != nil || !ok || proposal.Kind != balance.Split || proposal.Cell != "hot" ||
+		proposal.Other != "z-spare" || proposal.Axis != partition.AxisX || !(2 < proposal.At && proposal.At <= 4) {
+		t.Fatalf("proposal = %+v, %v, %v", proposal, ok, err)
+	}
+	cells, err := partition.Split(layout, proposal.Cell, proposal.Other, proposal.Axis, proposal.At)
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated := fixed(t, world, cells...)
+	if id, _ := updated.Locate(foundation.Vec2{X: 4, Y: 8}); id != proposal.Other {
+		t.Fatalf("right histogram bin did not move to %q: %q", proposal.Other, id)
+	}
+
+	loads[0].MigrationCost = 1_000
+	if plan, ok, err := p.Plan(layout, loads, spare, now); ok || err != nil {
+		t.Fatalf("costly move accepted: %+v, %v, %v", plan, ok, err)
+	}
+}
+
+func TestPlanSplitGuards(t *testing.T) {
+	world := box(0, 0, 37, 24)
+	layout := fixed(t, world, partition.Cell{ID: "hot", Bounds: world})
+	idle := []foundation.CellID{"spare"}
+	now := time.Unix(100, 0)
+	for _, tc := range []struct {
+		name   string
+		mutate func(*balance.Policy, *balance.Load)
+	}{
+		{name: "cooldown", mutate: func(_ *balance.Policy, l *balance.Load) { l.LastChanged = now.Add(-time.Second) }},
+		{name: "minimum size", mutate: func(p *balance.Policy, _ *balance.Load) { p.MinSize = 80 }},
+		{name: "maximum cells", mutate: func(p *balance.Policy, _ *balance.Load) { p.MaxCells = 1 }},
+		{name: "indivisible hotspot", mutate: func(_ *balance.Policy, l *balance.Load) {
+			l.Histogram = []balance.Sample{sample(2, 2, 1), sample(2, 2, 2)}
+		}},
+		{name: "below pressure", mutate: func(_ *balance.Policy, l *balance.Load) { l.TickDuration = 2 * time.Millisecond }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := testPolicy()
+			load := balance.Load{Cell: "hot", TickDuration: 20 * time.Millisecond}
+			tc.mutate(&p, &load)
+			if plan, ok, err := p.Plan(layout, []balance.Load{load}, idle, now); ok || err != nil {
+				t.Fatalf("guard did not suppress proposal: %+v, %v, %v", plan, ok, err)
+			}
+		})
+	}
+
+	p := testPolicy()
+	p.MinSize, p.ChunkSize = 5, 5
+	loads := []balance.Load{{Cell: "hot", TickDuration: 20 * time.Millisecond}}
+	proposal, ok, err := p.Plan(layout, loads, idle, now)
+	if err != nil || !ok || proposal.Kind != balance.Split || proposal.Axis != partition.AxisX || math.Mod(proposal.At, p.ChunkSize) != 0 {
+		t.Fatalf("chunk aligned split = %+v, %v, %v", proposal, ok, err)
+	}
+}
+
+func TestPlanMergeChoosesLowerMigrationCostAndObservesHysteresis(t *testing.T) {
+	world := box(0, 0, 40, 20)
+	left := partition.Cell{ID: "large", Bounds: box(0, 0, 20, 20)}
+	right := partition.Cell{ID: "small", Bounds: box(20, 0, 40, 20)}
+	layout := fixed(t, world, left, right)
+	loads := []balance.Load{
+		{Cell: "small", Zone: "x", TickDuration: time.Millisecond, MigrationCost: 2,
+			NeighborTraffic: map[foundation.CellID]float64{"large": 2}},
+		{Cell: "large", Zone: "x", TickDuration: time.Millisecond, MigrationCost: 10,
+			NeighborTraffic: map[foundation.CellID]float64{"small": 2}},
+	}
+	p := testPolicy()
+	now := time.Unix(100, 0)
+	plan, ok, err := p.Plan(layout, loads, nil, now)
+	if err != nil || !ok || plan.Kind != balance.Merge || plan.Cell != "large" || plan.Other != "small" {
+		t.Fatalf("merge proposal = %+v, %v, %v", plan, ok, err)
+	}
+	if _, err := partition.Merge(layout, plan.Cell, plan.Other); err != nil {
+		t.Fatal(err)
+	}
+	p.High, p.Low, p.Hysteresis = 4, 3, 0.5
+	loads[0].TickDuration, loads[1].TickDuration = 2*time.Millisecond, 2*time.Millisecond
+	if plan, ok, err := p.Plan(layout, loads, nil, now); ok || err != nil {
+		t.Fatalf("merge risks an immediate split: %+v, %v, %v", plan, ok, err)
+	}
+}
+
+func TestPolicyRejectsMalformedMetrics(t *testing.T) {
+	world := box(0, 0, 40, 40)
+	layout := fixed(t, world, partition.Cell{ID: "parent", Bounds: world})
+	now := time.Unix(100, 0)
+	p := testPolicy()
+	for _, bad := range []balance.Load{
+		{Cell: "parent", TickDuration: -time.Millisecond},
+		{Cell: "parent", CPU: math.NaN()},
+		{Cell: "parent", MigrationCost: math.Inf(1)},
+		{Cell: "parent", Histogram: []balance.Sample{sample(42, 20, 2)}},
+		{Cell: "parent", NeighborTraffic: map[foundation.CellID]float64{"neighbor": -1}},
+	} {
+		if _, ok, err := p.Plan(layout, []balance.Load{bad}, nil, now); ok || !errors.Is(err, balance.ErrInvalid) {
+			t.Fatalf("invalid measurement accepted %+v, err %v", bad, err)
+		}
+	}
+	if _, ok, err := p.Plan(layout, nil, []foundation.CellID{"a", "a"}, now); ok || !errors.Is(err, balance.ErrInvalid) {
+		t.Fatalf("duplicate idle ID accepted: %v", err)
+	}
+	p.Hysteresis = p.High - p.Low
+	if err := p.Validate(); !errors.Is(err, balance.ErrInvalid) {
+		t.Fatalf("invalid hysteresis accepted: %v", err)
+	}
+}

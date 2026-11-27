@@ -13,10 +13,8 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
-	"distributed_world_engine/engine/ghost"
 	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/engine/simulation"
-	"distributed_world_engine/engine/spatial"
 )
 
 type Space struct {
@@ -24,16 +22,17 @@ type Space struct {
 	config SpaceConfig
 	chunks chunks
 
-	topology *partition.Fixed
-	cells    map[foundation.CellID]*cell
-	single   *cell
-	mu       sync.RWMutex
-	entities map[foundation.EntityID]*placement
-	moving   map[foundation.EntityID]*placement
-	events   *simulation.Queue[entity.Command]
-	now      foundation.SimTime
-	tick     foundation.TickID
-	running  atomic.Bool
+	mu              sync.RWMutex
+	topology        topologyRevision
+	topologyChanges map[string]topologyChange
+	cells           map[foundation.CellID]*cell
+	single          *cell
+	entities        map[foundation.EntityID]*placement
+	moving          map[foundation.EntityID]*placement
+	events          *simulation.Queue[entity.Command]
+	now             foundation.SimTime
+	tick            foundation.TickID
+	running         atomic.Bool
 }
 
 func newSpace(w *World, c SpaceConfig) (*Space, error) {
@@ -71,39 +70,28 @@ func newSpace(w *World, c SpaceConfig) (*Space, error) {
 	if err != nil {
 		return nil, errors.Join(ErrConfig, err)
 	}
+	cells, single, err := buildCells(topology.Cells(), c.IndexSize, c.GhostMargin)
+	if err != nil {
+		return nil, err
+	}
 	c.Cells = nil
-	s := &Space{
-		world: w, config: c, topology: topology, events: queue,
-		chunks:   chunks{lo: chunkMin, hi: chunkMax, records: make(map[foundation.GridCoord]Chunk)},
-		cells:    make(map[foundation.CellID]*cell, len(layout)),
+	return &Space{
+		world: w, config: c, events: queue,
+		topology:        topologyRevision{version: 1, layout: topology},
+		topologyChanges: make(map[string]topologyChange),
+		chunks:          chunks{lo: chunkMin, hi: chunkMax, records: make(map[foundation.GridCoord]Chunk)},
+		cells:           cells, single: single,
 		entities: make(map[foundation.EntityID]*placement),
 		moving:   make(map[foundation.EntityID]*placement),
-	}
-	for _, spec := range topology.Cells() {
-		index, err := spatial.NewGrid(c.IndexSize)
-		if err != nil {
-			return nil, err
-		}
-		worker := &cell{id: spec.ID, bounds: spec.Bounds, real: index}
-		if len(layout) > 1 && c.GhostMargin > 0 {
-			index, err := spatial.NewGrid(c.IndexSize)
-			if err != nil {
-				return nil, err
-			}
-			worker.ghosts = ghost.New(index)
-		}
-		s.cells[spec.ID] = worker
-		if len(layout) == 1 {
-			s.single = worker
-		}
-	}
-	return s, nil
+	}, nil
 }
 
 func (s *Space) ID() foundation.SpaceID { return s.config.ID }
 
 // Cell returns the sole cell ID when the Space has one cell.
 func (s *Space) Cell() foundation.CellID {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	if s.single != nil {
 		return s.single.id
 	}
@@ -130,7 +118,7 @@ func (s *Space) spawn(ctx context.Context, id foundation.EntityID, spec entity.S
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
-	cellID, err := s.Locate(spec.Position)
+	cellID, err := s.locateLocked(spec.Position)
 	if err != nil {
 		return 0, err
 	}

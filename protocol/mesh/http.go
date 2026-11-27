@@ -54,15 +54,16 @@ func decodeJSON(body io.Reader, dst any) error {
 	return nil
 }
 
-func WriteJSON(w http.ResponseWriter, status int, value any) {
+func WriteJSON(w http.ResponseWriter, status int, value any) int {
 	data, err := json.Marshal(value)
 	if err != nil || len(data) >= MaxBody {
 		WriteError(w, http.StatusServiceUnavailable, "response_limit", "mesh response exceeds encoding limits")
-		return
+		return 0
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_, _ = w.Write(data)
+	written, _ := w.Write(data)
+	return written
 }
 
 func WriteError(w http.ResponseWriter, status int, code, message string) {

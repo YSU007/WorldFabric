@@ -1,0 +1,9 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/engine/world
+cpu: Apple M4
+BenchmarkApplyTopologySplit1024 	    1480	    248607 ns/op	  414777 B/op	    1919 allocs/op
+BenchmarkApplyTopologySplit1024 	    1568	    250145 ns/op	  414679 B/op	    1919 allocs/op
+BenchmarkApplyTopologySplit1024 	    1549	    251339 ns/op	  414765 B/op	    1919 allocs/op
+PASS
+ok  	distributed_world_engine/engine/world	3.250s

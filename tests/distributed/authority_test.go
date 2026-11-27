@@ -2,6 +2,7 @@ package distributed_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -234,7 +235,7 @@ type authorityCluster struct {
 	eastProxy    *readyProxy
 }
 
-func startAuthorityCluster(t *testing.T) *authorityCluster {
+func startAuthorityCluster(t *testing.T, configure ...func(*mesh.Config)) *authorityCluster {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("starts mesh services and a standalone etcd")
@@ -260,6 +261,16 @@ func startAuthorityCluster(t *testing.T) *authorityCluster {
 	}
 	config, err := mesh.LoadConfig(configPath)
 	if err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range configure {
+		change(&config)
+	}
+	configData, err := json.Marshal(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(configPath, configData, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	coordinator, world := buildServices(t, ctx, root, work)

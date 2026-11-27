@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	"distributed_world_engine/engine/entity"
@@ -15,13 +16,22 @@ import (
 )
 
 func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.View, error) {
+	n.load.inflight.Add(1)
+	defer n.load.inflight.Add(-1)
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	region, err := interest.Rectangle(bounds)
 	if err != nil {
 		return nil, err
 	}
-	candidates := n.topology.Intersect(nil, bounds)
+	top, err := n.currentTopology(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := n.hydrateTopology(ctx, top); err != nil {
+		return nil, err
+	}
+	candidates := top.partition.Intersect(nil, bounds)
 	var members map[foundation.NodeID]mesh.Member
 	byID := make(map[foundation.EntityID]ghost.Replica)
 	merge := func(replica ghost.Replica) {
@@ -32,7 +42,8 @@ func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.Vi
 		}
 	}
 	for _, cell := range candidates {
-		if cell == n.member.Cell {
+		owner := top.byCell[cell].Node
+		if owner == n.member.Node {
 			if n.store != nil {
 				for _, replica := range n.localReplicas(bounds) {
 					merge(replica)
@@ -54,12 +65,13 @@ func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.Vi
 				return nil, err
 			}
 		}
-		peer, ok := members[n.byCell[cell]]
+		peer, ok := members[owner]
 		if !ok || peer.Cell != cell {
 			return nil, fmt.Errorf("%w: cell %s", ErrPeerUnavailable, cell)
 		}
-		replicas, err := n.cache.Pull(ctx, string(peer.Node)+"\x00"+string(peer.Cell)+"\x00"+peer.Incarnation, bounds,
+		replicas, err := n.cache.Pull(ctx, string(peer.Node)+"\x00"+string(peer.Cell)+"\x00"+peer.Incarnation+"\x00"+strconv.FormatUint(top.value.Version, 10), bounds,
 			func(ctx context.Context, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
+				request.TopologyVersion = top.value.Version
 				var frame mesh.ReplicaFrame
 				if err := mesh.Call(ctx, n.http, peer.Endpoint, "/internal/v1/replica", n.config.Secret, request, &frame); err != nil {
 					return mesh.ReplicaFrame{}, err
@@ -86,6 +98,7 @@ func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.Vi
 		results = append(results, replica.View)
 	}
 	slices.SortFunc(results, func(a, b entity.View) int { return cmp.Compare(a.ID, b.ID) })
+	n.load.aoiPairs.Store(int64(len(results)))
 	return results, nil
 }
 

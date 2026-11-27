@@ -1,0 +1,362 @@
+package authority
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+	"time"
+
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
+)
+
+// ErrTopologyLimit identifies a change that exceeds the bounded atomic transaction.
+var ErrTopologyLimit = errors.New("topology change exceeds atomic transaction limits")
+
+const (
+	maxTopologyOperations = 96
+	maxTopologyBytes      = 768 << 10
+)
+
+type topologySnapshot struct {
+	mesh.Topology
+	revision int64
+}
+
+func (s *Store) topologyKey() string         { return s.prefix + "topology" }
+func (s *Store) migrationBarrierKey() string { return s.prefix + "migration-barrier" }
+func (s *Store) nextIDKey() string           { return s.prefix + "next-id" }
+func (s *Store) topologyReceiptKey(id string) string {
+	return s.prefix + "topology-changes/" + part(id)
+}
+
+func (s *Store) topologyAt(ctx context.Context) (topologySnapshot, error) {
+	row, exists, err := s.kv.Get(ctx, s.topologyKey())
+	if err != nil || !exists {
+		return topologySnapshot{}, err
+	}
+	var live mesh.Topology
+	if err := json.Unmarshal(row.Data, &live); err != nil {
+		return topologySnapshot{}, fmt.Errorf("decode topology record: %w", err)
+	}
+	if live.Version == 0 || row.Revision <= 0 || len(live.Assignments) == 0 || !live.Bounds.Valid() {
+		return topologySnapshot{}, errors.New("invalid stored topology")
+	}
+	return topologySnapshot{Topology: live, revision: row.Revision}, nil
+}
+
+// Topology loads the committed layout from the authority backend.
+func (s *Store) Topology(ctx context.Context) (mesh.Topology, error) {
+	live, err := s.topologyAt(ctx)
+	if err == nil && live.revision == 0 {
+		err = ErrNotFound
+	}
+	return live.Topology, err
+}
+
+func (s *Store) topologyCheck(live topologySnapshot) authoritykv.Check {
+	return authoritykv.Check{Key: s.topologyKey(), Revision: live.revision}
+}
+
+func (live topologySnapshot) allows(node foundation.NodeID, cell foundation.CellID, position foundation.Vec2) bool {
+	if live.revision == 0 {
+		return true
+	}
+	for _, a := range live.Assignments {
+		if a.Cell == cell && a.Node == node {
+			return a.Bounds.Owns(position)
+		}
+	}
+	return false
+}
+
+func (live topologySnapshot) allowsMigration(record Record, migration Migration) bool {
+	return (live.revision == 0 || migration.GeometryVersion == live.Version) &&
+		live.allows(record.Authority.Node, record.Authority.Cell, record.State.Position) &&
+		live.allows(migration.Target.Node, migration.TargetCell, migration.Destination.Position)
+}
+
+func canonicalTopology(t *mesh.Topology) {
+	t.Assignments = slices.Clone(t.Assignments)
+	slices.SortFunc(t.Assignments, func(a, b mesh.Assignment) int {
+		return cmp.Compare(a.Cell, b.Cell)
+	})
+}
+
+func topologyNamesValid(assignments []mesh.Assignment) bool {
+	for _, a := range assignments {
+		if !validName(string(a.Node)) || !validName(string(a.Cell)) {
+			return false
+		}
+	}
+	return true
+}
+
+// EnsureTopology installs the initial layout once. Existing layouts win on restart;
+// configured geometry can be stale, but its world bounds must still agree.
+func (s *Store) EnsureTopology(ctx context.Context, bounds foundation.Bounds, assignments []mesh.Assignment) (mesh.Topology, error) {
+	base := mesh.Topology{Version: 1, Bounds: bounds, Assignments: assignments, ChangedAt: time.Now().UTC()}
+	canonicalTopology(&base)
+	if _, err := base.Layout(); err != nil {
+		return mesh.Topology{}, fmt.Errorf("%w: %w", ErrConflict, err)
+	}
+	if !topologyNamesValid(base.Assignments) {
+		return mesh.Topology{}, ErrConflict
+	}
+	write, err := s.topologyWrite(base)
+	if err != nil {
+		return mesh.Topology{}, err
+	}
+	// For migration of a pre-topology world, require every live record to
+	// match the initial assignment and compare the whole bootstrap snapshot.
+	bootstrap := topologySnapshot{Topology: base, revision: 1}
+	for {
+		if err := ctx.Err(); err != nil {
+			return mesh.Topology{}, err
+		}
+		live, err := s.topologyAt(ctx)
+		if err != nil {
+			return mesh.Topology{}, err
+		}
+		if live.revision != 0 {
+			if live.Bounds != bounds {
+				return mesh.Topology{}, ErrConflict
+			}
+			return live.Topology, nil
+		}
+		highWater, err := s.checkAt(ctx, s.nextIDKey())
+		if err != nil {
+			return mesh.Topology{}, err
+		}
+		records, err := s.List(ctx)
+		if err != nil {
+			return mesh.Topology{}, err
+		}
+		checks := []authoritykv.Check{s.topologyCheck(live), highWater}
+		for _, r := range records {
+			if r.Deleted {
+				continue
+			}
+			if !bootstrap.allows(r.Authority.Node, r.Authority.Cell, r.State.Position) ||
+				(inProgress(r.Migration) && !bootstrap.allowsMigration(r, *r.Migration)) {
+				return mesh.Topology{}, ErrConflict
+			}
+			checks = append(checks, s.recordCheck(r))
+		}
+		ok, err := s.commitTopology(ctx, checks, []authoritykv.Write{write})
+		if errors.Is(err, authoritykv.ErrResultUnknown) {
+			if current, readErr := s.Topology(ctx); readErr == nil && current.Bounds == bounds {
+				return current, nil
+			}
+		}
+		if err != nil {
+			return mesh.Topology{}, err
+		}
+		if ok {
+			return base, nil
+		}
+	}
+}
+
+type topologyReceipt struct {
+	ExpectedVersion uint64        `json:"expected_version"`
+	Result          mesh.Topology `json:"result"`
+}
+
+// ApplyTopology installs a new full layout and all affected entity authorities
+// in one transaction. CAS conflicts leave the plan available for client retry.
+func (s *Store) ApplyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh.Topology, error) {
+	if !validName(plan.ID) || plan.ExpectedVersion == 0 || plan.ExpectedVersion == math.MaxUint64 ||
+		!topologyNamesValid(plan.Assignments) {
+		return mesh.Topology{}, ErrConflict
+	}
+	proposed := mesh.Topology{
+		Version: plan.ExpectedVersion + 1, ChangeID: plan.ID,
+		Assignments: plan.Assignments,
+	}
+	canonicalTopology(&proposed)
+	plan.Assignments = proposed.Assignments
+	live, err := s.topologyAt(ctx)
+	if err != nil {
+		return mesh.Topology{}, err
+	}
+	// Read the receipt after the layout. A concurrent duplicate may have
+	// committed just before our layout read, leaving a newer version.
+	if prior, found, err := s.replayTopology(ctx, plan); err != nil || found {
+		return prior, err
+	}
+	if live.revision == 0 {
+		return mesh.Topology{}, ErrNotFound
+	}
+	if live.Version != plan.ExpectedVersion {
+		return mesh.Topology{}, ErrConflict
+	}
+	proposed.Bounds = live.Bounds
+	layout, err := proposed.Layout()
+	if err != nil {
+		return mesh.Topology{}, fmt.Errorf("%w: %w", ErrConflict, err)
+	}
+
+	highWater, err := s.checkAt(ctx, s.nextIDKey())
+	if err != nil {
+		return mesh.Topology{}, err
+	}
+	// Read the migration sentinel before taking the entity snapshot. A Begin
+	// from any cell after this read must invalidate the transaction.
+	barrier, err := s.checkAt(ctx, s.migrationBarrierKey())
+	if err != nil {
+		return mesh.Topology{}, err
+	}
+	checks := []authoritykv.Check{s.topologyCheck(live), highWater, barrier, {Key: s.topologyReceiptKey(plan.ID)}}
+	members := make(map[foundation.CellID]mesh.Member, len(proposed.Assignments))
+	byCell := make(map[foundation.CellID]mesh.Assignment, len(proposed.Assignments))
+	for _, a := range proposed.Assignments {
+		member, revision, err := s.memberAt(ctx, a.Node)
+		if err != nil {
+			return mesh.Topology{}, err
+		}
+		if revision == 0 || member.Cell != a.Cell {
+			return mesh.Topology{}, fmt.Errorf("%w: node %q is not attached to cell %q", ErrNoMember, a.Node, a.Cell)
+		}
+		members[a.Cell], byCell[a.Cell] = member, a
+		checks = append(checks, authoritykv.Check{Key: s.memberKey(a.Node), Revision: revision})
+	}
+	oldByCell := make(map[foundation.CellID]mesh.Assignment, len(live.Assignments))
+	for _, a := range live.Assignments {
+		oldByCell[a.Cell] = a
+	}
+	records, err := s.List(ctx)
+	if err != nil {
+		return mesh.Topology{}, err
+	}
+	proposed.ChangedAt = time.Now().UTC()
+	topWrite, err := s.topologyWrite(proposed)
+	if err != nil {
+		return mesh.Topology{}, err
+	}
+	receipt, err := json.Marshal(topologyReceipt{ExpectedVersion: plan.ExpectedVersion, Result: proposed})
+	if err != nil {
+		return mesh.Topology{}, err
+	}
+	writes := []authoritykv.Write{topWrite, {Key: s.topologyReceiptKey(plan.ID), Data: receipt}}
+	for _, r := range records {
+		if r.Deleted {
+			continue
+		}
+		if inProgress(r.Migration) {
+			return mesh.Topology{}, ErrFrozen
+		}
+		old, found := oldByCell[r.Authority.Cell]
+		if !found || old.Node != r.Authority.Node || !old.Bounds.Owns(r.State.Position) {
+			return mesh.Topology{}, ErrConflict
+		}
+		if old == byCell[old.Cell] {
+			continue
+		}
+		// Compare every entity from changed cells, including those whose
+		// position remains local in this snapshot. A concurrent Move can
+		// otherwise change whether it needs to move during the update.
+		checks = append(checks, s.recordCheck(r))
+		destination, found := layout.Locate(r.State.Position)
+		if !found {
+			return mesh.Topology{}, ErrConflict
+		}
+		member := members[destination]
+		if member.Node != r.Authority.Node || member.Cell != r.Authority.Cell {
+			if r.Authority.Epoch == math.MaxUint64 {
+				return mesh.Topology{}, ErrConflict
+			}
+			fencing, err := newFence()
+			if err != nil {
+				return mesh.Topology{}, err
+			}
+			r.Authority = assign(r.Authority.Entity, r.Authority.Epoch+1, member)
+			r.Fencing = fencing
+			data, err := json.Marshal(r)
+			if err != nil {
+				return mesh.Topology{}, err
+			}
+			writes = append(writes, authoritykv.Write{Key: s.recordKey(r.Authority.Entity), Data: data})
+		}
+		if len(checks)+len(writes) > maxTopologyOperations {
+			return mesh.Topology{}, ErrTopologyLimit
+		}
+	}
+
+	ok, err := s.commitTopology(ctx, checks, writes)
+	if ok && err == nil {
+		return proposed, nil
+	}
+	if err != nil && !errors.Is(err, authoritykv.ErrResultUnknown) {
+		return mesh.Topology{}, err
+	}
+	prior, found, readErr := s.replayTopology(ctx, plan)
+	if found {
+		return prior, readErr
+	}
+	if readErr != nil {
+		return mesh.Topology{}, errors.Join(err, readErr)
+	}
+	if err != nil {
+		return mesh.Topology{}, err
+	}
+	return mesh.Topology{}, ErrConflict
+}
+
+func (s *Store) checkAt(ctx context.Context, key string) (authoritykv.Check, error) {
+	row, found, err := s.kv.Get(ctx, key)
+	check := authoritykv.Check{Key: key}
+	if found {
+		check.Revision = row.Revision
+	}
+	return check, err
+}
+
+func (s *Store) replayTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh.Topology, bool, error) {
+	value, found, err := s.kv.Get(ctx, s.topologyReceiptKey(plan.ID))
+	if err != nil || !found {
+		return mesh.Topology{}, found, err
+	}
+	var receipt topologyReceipt
+	if err := json.Unmarshal(value.Data, &receipt); err != nil {
+		return mesh.Topology{}, false, fmt.Errorf("decode topology change receipt: %w", err)
+	}
+	if receipt.ExpectedVersion != plan.ExpectedVersion || receipt.Result.ChangeID != plan.ID ||
+		!slices.Equal(receipt.Result.Assignments, plan.Assignments) {
+		return mesh.Topology{}, true, ErrConflict
+	}
+	return receipt.Result, true, nil
+}
+
+func (s *Store) topologyWrite(t mesh.Topology) (authoritykv.Write, error) {
+	data, err := json.Marshal(t)
+	return authoritykv.Write{Key: s.topologyKey(), Data: data}, err
+}
+
+// The limits leave room for gateway encoding and for the ordinary etcd
+// defaults of 128 operations and a 1.5 MiB request.
+func (s *Store) commitTopology(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, error) {
+	if len(checks)+len(writes) > maxTopologyOperations {
+		return false, ErrTopologyLimit
+	}
+	remaining := maxTopologyBytes
+	for _, check := range checks {
+		remaining -= len(check.Key)
+		if remaining < 0 {
+			return false, ErrTopologyLimit
+		}
+	}
+	for _, write := range writes {
+		remaining -= len(write.Key)
+		if len(write.Data) > remaining {
+			return false, ErrTopologyLimit
+		}
+		remaining -= len(write.Data)
+	}
+	return s.kv.Transact(ctx, checks, writes)
+}

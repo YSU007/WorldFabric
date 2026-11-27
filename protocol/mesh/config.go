@@ -9,6 +9,7 @@ import (
 	"os"
 	"time"
 
+	"distributed_world_engine/engine/balance"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/partition"
 )
@@ -17,6 +18,7 @@ type Assignment struct {
 	Cell   foundation.CellID `json:"cell"`
 	Node   foundation.NodeID `json:"node"`
 	Bounds foundation.Bounds `json:"bounds"`
+	Zone   string            `json:"zone,omitempty"`
 }
 
 type Member struct {
@@ -41,20 +43,25 @@ type Authority struct {
 }
 
 type Config struct {
-	World          foundation.WorldID `json:"world"`
-	Space          foundation.SpaceID `json:"space"`
-	Bounds         foundation.Bounds  `json:"bounds"`
-	Assignments    []Assignment       `json:"assignments"`
-	Secret         string             `json:"secret"`
-	ClientToken    string             `json:"client_token"`
-	ChunkSize      float64            `json:"chunk_size"`
-	IndexSize      float64            `json:"index_size"`
-	TickInterval   time.Duration      `json:"tick_interval"` // nanoseconds
-	EventLimit     int                `json:"event_limit"`
-	HistoryLimit   int                `json:"history_limit"`
-	CacheLimit     int                `json:"cache_limit"`
-	StoreEndpoints []string           `json:"store_endpoints,omitempty"`
-	CacheMaxAge    time.Duration      `json:"cache_max_age"` // nanoseconds
+	World           foundation.WorldID `json:"world"`
+	Space           foundation.SpaceID `json:"space"`
+	Bounds          foundation.Bounds  `json:"bounds"`
+	Assignments     []Assignment       `json:"assignments"`
+	Secret          string             `json:"secret"`
+	ClientToken     string             `json:"client_token"`
+	ChunkSize       float64            `json:"chunk_size"`
+	IndexSize       float64            `json:"index_size"`
+	TickInterval    time.Duration      `json:"tick_interval"` // nanoseconds
+	EventLimit      int                `json:"event_limit"`
+	HistoryLimit    int                `json:"history_limit"`
+	CacheLimit      int                `json:"cache_limit"`
+	Standby         []Standby          `json:"standby,omitempty"`
+	AdminToken      string             `json:"admin_token,omitempty"`
+	BalanceLeader   foundation.NodeID  `json:"balance_leader,omitempty"`
+	BalanceInterval time.Duration      `json:"balance_interval,omitempty"`
+	BalancePolicy   *balance.Policy    `json:"balance_policy,omitempty"`
+	StoreEndpoints  []string           `json:"store_endpoints,omitempty"`
+	CacheMaxAge     time.Duration      `json:"cache_max_age"` // nanoseconds
 }
 
 func LoadConfig(path string) (Config, error) {
@@ -93,17 +100,35 @@ func (c Config) Layout() (*partition.Fixed, error) {
 			return nil, errors.New("invalid authority store endpoint")
 		}
 	}
-	nodes := make(map[foundation.NodeID]struct{}, len(c.Assignments))
-	cells := make([]partition.Cell, 0, len(c.Assignments))
-	for _, a := range c.Assignments {
-		if a.Node == "" {
-			return nil, errors.New("empty mesh node ID")
-		}
-		if _, exists := nodes[a.Node]; exists {
-			return nil, fmt.Errorf("repeated node assignment %q", a.Node)
-		}
-		nodes[a.Node] = struct{}{}
-		cells = append(cells, partition.Cell{ID: a.Cell, Bounds: a.Bounds})
+	if c.AdminToken != "" && (c.AdminToken == c.ClientToken || c.AdminToken == c.Secret) {
+		return nil, errors.New("mesh admin token must be distinct")
 	}
-	return partition.NewFixed(c.Bounds, cells)
+	if c.BalanceInterval < 0 || (c.BalanceLeader != "" && (c.BalanceInterval == 0 || c.AdminToken == "")) ||
+		(c.BalanceLeader == "" && c.BalanceInterval > 0) {
+		return nil, errors.New("automatic balance requires an interval, designated node and admin token")
+	}
+	nodes := make(map[foundation.NodeID]struct{}, len(c.Assignments)+len(c.Standby))
+	for _, a := range c.Assignments {
+		nodes[a.Node] = struct{}{}
+	}
+	for _, ready := range c.Standby {
+		if ready.Node == "" || ready.Cell == "" {
+			return nil, errors.New("invalid standby mesh node")
+		}
+		if _, exists := nodes[ready.Node]; exists {
+			return nil, fmt.Errorf("repeated mesh node %q", ready.Node)
+		}
+		nodes[ready.Node] = struct{}{}
+	}
+	if c.BalanceLeader != "" {
+		if _, found := nodes[c.BalanceLeader]; !found {
+			return nil, errors.New("balance leader must be configured as a mesh node")
+		}
+	}
+	if c.BalancePolicy != nil {
+		if err := c.BalancePolicy.Validate(); err != nil {
+			return nil, err
+		}
+	}
+	return (Topology{Version: 1, Bounds: c.Bounds, Assignments: c.Assignments}).Layout()
 }

@@ -17,7 +17,6 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/ghost"
 	"distributed_world_engine/engine/interest"
-	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/engine/world"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
@@ -32,22 +31,23 @@ var (
 )
 
 type Node struct {
-	config       mesh.Config
-	assignment   mesh.Assignment
-	member       mesh.Member
-	directory    *meshdir.Client
-	http         *http.Client
-	space        *world.Space
-	topology     *partition.Fixed
-	public       interest.Region
-	byCell       map[foundation.CellID]foundation.NodeID
-	feed         *meshreplica.Feed
-	cache        *meshreplica.Cache
-	writes       sync.Mutex
-	store        *authority.Store
-	projectionMu sync.Mutex
-	known        map[foundation.EntityID]knownProjection
-	projection   atomic.Pointer[publishedProjection]
+	config            mesh.Config
+	member            mesh.Member
+	directory         *meshdir.Client
+	http              *http.Client
+	space             *world.Space
+	topology          atomic.Pointer[meshTopology]
+	projectedTopology atomic.Uint64
+	topologyHydration sync.Mutex
+	public            interest.Region
+	feed              *meshreplica.Feed
+	cache             *meshreplica.Cache
+	writes            sync.Mutex
+	load              loadCounters
+	store             *authority.Store
+	projectionMu      sync.Mutex
+	known             map[foundation.EntityID]knownProjection
+	projection        atomic.Pointer[publishedProjection]
 
 	membersMu sync.Mutex
 	members   map[foundation.NodeID]mesh.Member
@@ -57,20 +57,21 @@ type Node struct {
 }
 
 func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint, directoryURL string, client *http.Client) (*Node, error) {
-	layout, err := config.Layout()
-	if err != nil {
+	if _, err := config.Layout(); err != nil {
 		return nil, err
 	}
-	var local mesh.Assignment
-	byCell := make(map[foundation.CellID]foundation.NodeID, len(config.Assignments))
-	for _, a := range config.Assignments {
-		byCell[a.Cell] = a.Node
-		if a.Node == id {
-			local = a
-		}
-	}
-	if local.Node == "" || !mesh.ValidEndpoint(endpoint) {
+	local, found := configuredAssignment(config, id)
+	if !found || !mesh.ValidEndpoint(endpoint) {
 		return nil, world.ErrConfig
+	}
+	if len(config.StoreEndpoints) == 0 {
+		active := false
+		for _, assignment := range config.Assignments {
+			active = active || assignment.Node == id
+		}
+		if !active {
+			return nil, ErrPersistentMode
+		}
 	}
 	if client == nil {
 		client = mesh.NewHTTPClient()
@@ -93,11 +94,16 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 	}
 	member := mesh.Member{Node: local.Node, Cell: local.Cell, Endpoint: endpoint, Incarnation: boot}
 	node := &Node{
-		config: config, assignment: local, member: member, http: client, space: space,
-		topology: layout, public: public, byCell: byCell, routes: make(map[foundation.EntityID]route),
+		config: config, member: member, http: client, space: space,
+		public: public, routes: make(map[foundation.EntityID]route),
 		feed:  meshreplica.NewFeed(member.Incarnation, config.HistoryLimit),
 		cache: meshreplica.NewCache(config.CacheLimit, config.CacheMaxAge),
 	}
+	initial, err := newTopology(mesh.Topology{Version: 1, Bounds: config.Bounds, Assignments: config.Assignments})
+	if err != nil {
+		return nil, err
+	}
+	node.topology.Store(initial)
 	if len(config.StoreEndpoints) > 0 {
 		kv, err := authoritykv.NewEtcd(config.StoreEndpoints, client)
 		if err != nil {
@@ -108,6 +114,12 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 			return nil, err
 		}
 		node.known = make(map[foundation.EntityID]knownProjection)
+		if _, err := node.store.EnsureTopology(ctx, config.Bounds, config.Assignments); err != nil {
+			return nil, err
+		}
+		if _, err := node.currentTopology(ctx); err != nil {
+			return nil, err
+		}
 		if err := node.store.Attach(ctx, member); err != nil {
 			return nil, err
 		}
@@ -143,6 +155,18 @@ func (n *Node) Close(ctx context.Context) error {
 }
 
 func (n *Node) Run(ctx context.Context) error {
+	if n.store != nil && n.member.Node == n.config.BalanceLeader && n.config.BalanceInterval > 0 {
+		background, cancel := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			n.runBalance(background)
+		}()
+		defer func() {
+			cancel()
+			<-done
+		}()
+	}
 	t := time.NewTicker(n.config.TickInterval)
 	defer t.Stop()
 	var warned time.Time
@@ -150,8 +174,12 @@ func (n *Node) Run(ctx context.Context) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-t.C:
-			if err := n.tick(ctx); err != nil {
+		case scheduled := <-t.C:
+			started := time.Now()
+			n.load.tickLag.Store(int64(started.Sub(scheduled)))
+			err := n.tick(ctx)
+			n.load.tickLength.Store(int64(time.Since(started)))
+			if err != nil {
 				if n.store == nil || ctx.Err() != nil {
 					return err
 				}
@@ -180,7 +208,15 @@ func (n *Node) Spawn(ctx context.Context, spec entity.Spec) (mesh.Authority, err
 	if err := spec.Validate(); err != nil {
 		return mesh.Authority{}, err
 	}
-	if !n.assignment.Bounds.Owns(spec.Position) {
+	top, err := n.currentTopology(ctx)
+	if err != nil {
+		return mesh.Authority{}, err
+	}
+	assignment, err := n.activeAssignment(top)
+	if err != nil {
+		return mesh.Authority{}, err
+	}
+	if !assignment.Bounds.Owns(spec.Position) {
 		return mesh.Authority{}, world.ErrOutOfWorld
 	}
 	n.writes.Lock()
@@ -238,6 +274,7 @@ func (n *Node) Apply(ctx context.Context, command entity.Command) error {
 	if a.Node == n.member.Node {
 		return n.applyLocal(ctx, req)
 	}
+	n.load.noteCross(a.Cell)
 	err = mesh.Call(ctx, n.http, a.Endpoint, "/internal/v1/apply", n.config.Secret, req, nil)
 	if err != nil {
 		n.forget(command.Target)

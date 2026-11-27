@@ -20,8 +20,6 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
-const geometryVersion = 1
-
 var (
 	ErrPersistentMode = errors.New("operation requires durable mesh authority")
 	ErrTimerCapacity  = errors.New("entity timer queue full")
@@ -69,6 +67,7 @@ func (n *Node) Command(ctx context.Context, request mesh.CommandRequest) (mesh.A
 	}
 	routed := mesh.RoutedCommandV2{Authority: current.Authority, Fencing: current.Fencing, Request: request}
 	var result mesh.Authority
+	n.load.noteCross(current.Authority.Cell)
 	if err := mesh.Call(ctx, n.http, current.Authority.Endpoint, "/internal/v2/command", n.config.Secret, routed, &result); err != nil {
 		return mesh.Authority{}, peerCommandError(err)
 	}
@@ -129,12 +128,16 @@ func (n *Node) applyDurable(ctx context.Context, current authority.Record, comma
 	}
 	change.State = record.Snapshot()
 	if command.Kind == entity.Move {
-		cell, found := n.topology.Locate(command.Vector)
+		top, err := n.currentTopology(ctx)
+		if err != nil {
+			return authority.Record{}, err
+		}
+		cell, found := top.partition.Locate(command.Vector)
 		if !found {
 			return authority.Record{}, world.ErrOutOfWorld
 		}
 		if cell != current.Authority.Cell {
-			return n.moveAuthority(ctx, current, cell, change)
+			return n.moveAuthority(ctx, top, current, cell, change)
 		}
 	}
 	return n.store.Commit(ctx, n.identity(), current, change)
@@ -182,6 +185,7 @@ func (n *Node) durableTick(ctx context.Context) error {
 		}
 		records[i] = record
 	}
+	n.collectCosts(records)
 	return errors.Join(failures, n.install(records...))
 }
 

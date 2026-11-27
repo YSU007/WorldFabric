@@ -23,7 +23,7 @@ func (s *Space) Query(region interest.Region) ([]entity.View, error) {
 		return s.appendReals(make([]entity.View, 0, len(ids)), ids, region), nil
 	}
 	var ids []foundation.EntityID
-	for _, id := range s.topology.Intersect(nil, region.Bounds()) {
+	for _, id := range s.topology.layout.Intersect(nil, region.Bounds()) {
 		ids = s.cells[id].real.Query(ids, region.Bounds())
 	}
 	slices.Sort(ids)

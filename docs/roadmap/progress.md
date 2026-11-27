@@ -65,4 +65,17 @@
 | Risks | 每次状态变更增加存储 RTT。轮询成本与 Region Cache 的容量需要按实测优化。 |
 | Next Phase | 拓扑版本、动态分区、拆分合并、节点 drain 和负载策略。 |
 
+## Phase 5 · Dynamic Partition
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 本地/持久拓扑 CAS、矩形切分/合并/边界调整、Chunk 对齐策略、备用节点启用和换主。 |
+| Code Changes | 新增版本化拓扑、负载策略、观测采样和管理 API。 |
+| Architecture Decisions | 精确覆盖、受影响权威状态与变更回执原子切换，区域复制带拓扑版本。 |
+| Test Results | 拆合 fuzz、竞争和上限测试通过。真实进程验证 split/drain/merge、视图无重叠遗漏、ChangeID 重放与实测负载自动拆分。 |
+| Benchmark Results | [Phase 5 本地拆分微基准](../benchmark/phase-5-results.md)。 |
+| Known Limitations | Durable 单次布局变更受事务容量约束，备用 Node/Cell 需预配置，负载统计为采样。 |
+| Risks | 全空间一致扫描和变更竞争限制高频热区重配置。自动策略需要按实际拓扑、成本和故障域调参。 |
+| Next Phase | MMO Profile、实时玩家/NPC、AOI、连接与模拟归属解耦。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

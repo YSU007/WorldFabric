@@ -8,6 +8,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/ghost"
+	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/engine/spatial"
 )
 
@@ -37,10 +38,16 @@ func (p *placement) authority() Authority {
 }
 
 func (s *Space) Locate(pos foundation.Vec2) (foundation.CellID, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.locateLocked(pos)
+}
+
+func (s *Space) locateLocked(pos foundation.Vec2) (foundation.CellID, error) {
 	if s.single != nil && s.single.bounds.Owns(pos) {
 		return s.single.id, nil
 	}
-	if id, found := s.topology.Locate(pos); found {
+	if id, found := s.topology.layout.Locate(pos); found {
 		return id, nil
 	}
 	return "", ErrOutOfWorld
@@ -68,7 +75,7 @@ func (s *Space) Ghost(cellID foundation.CellID, id foundation.EntityID) (ghost.R
 func (s *Space) moveLocked(p *placement, command entity.Command) error {
 	from, to := p.cell, p.cell
 	if !from.bounds.Owns(command.Vector) {
-		id, err := s.Locate(command.Vector)
+		id, err := s.locateLocked(command.Vector)
 		if err != nil {
 			return err
 		}
@@ -111,16 +118,7 @@ func (s *Space) refreshHauntsLocked(id foundation.EntityID, p *placement, previo
 	if p.cell.ghosts == nil {
 		return
 	}
-	pos, margin := p.record.Position(), s.config.GhostMargin
-	b := s.config.Bounds
-	targets := s.topology.Intersect(nil, foundation.Bounds{
-		Min: foundation.Vec2{X: max(b.Min.X, pos.X-margin), Y: max(b.Min.Y, pos.Y-margin)},
-		Max: foundation.Vec2{X: min(b.Max.X, pos.X+margin), Y: min(b.Max.Y, pos.Y+margin)},
-	})
-	i, found := slices.BinarySearch(targets, p.cell.id)
-	if found {
-		targets = slices.Delete(targets, i, i+1)
-	}
+	targets := s.hauntTargets(s.topology.layout, p)
 	for _, old := range p.haunts {
 		if _, keep := slices.BinarySearch(targets, old); !keep {
 			s.removeGhost(id, old, previous)
@@ -130,18 +128,64 @@ func (s *Space) refreshHauntsLocked(id foundation.EntityID, p *placement, previo
 	s.updateHauntsLocked(p)
 }
 
+func (s *Space) hauntTargets(layout *partition.Fixed, p *placement) []foundation.CellID {
+	if p.cell.ghosts == nil {
+		return nil
+	}
+	pos, margin := p.record.Position(), s.config.GhostMargin
+	b := s.config.Bounds
+	targets := layout.Intersect(nil, foundation.Bounds{
+		Min: foundation.Vec2{X: max(b.Min.X, pos.X-margin), Y: max(b.Min.Y, pos.Y-margin)},
+		Max: foundation.Vec2{X: min(b.Max.X, pos.X+margin), Y: min(b.Max.Y, pos.Y+margin)},
+	})
+	if i, found := slices.BinarySearch(targets, p.cell.id); found {
+		targets = slices.Delete(targets, i, i+1)
+	}
+	return targets
+}
+
 func (s *Space) updateHauntsLocked(p *placement) {
+	if err := updateHaunts(s.cells, p); err != nil {
+		// Live projections use validated Reals and Space-sized indexes.
+		// An error means the internal ownership/index invariant failed.
+		panic(err)
+	}
+}
+
+func updateHaunts(cells map[foundation.CellID]*cell, p *placement) error {
 	if len(p.haunts) == 0 {
-		return
+		return nil
 	}
 	replica := ghost.Replica{Owner: p.cell.id, Epoch: p.epoch, View: p.record.View()}
 	for _, target := range p.haunts {
-		if _, err := s.cells[target].ghosts.Upsert(replica); err != nil {
-			// Local projection only uses validated Reals and a Space-sized index.
-			// An error here means the internal ownership/index invariant failed.
-			panic(err)
+		if _, err := cells[target].ghosts.Upsert(replica); err != nil {
+			return err
 		}
 	}
+	return nil
+}
+
+func buildCells(specs []partition.Cell, indexSize, ghostMargin float64) (map[foundation.CellID]*cell, *cell, error) {
+	cells := make(map[foundation.CellID]*cell, len(specs))
+	var single *cell
+	for _, spec := range specs {
+		index, err := spatial.NewGrid(indexSize)
+		if err != nil {
+			return nil, nil, err
+		}
+		worker := &cell{id: spec.ID, bounds: spec.Bounds, real: index}
+		if len(specs) == 1 {
+			single = worker
+		} else if ghostMargin > 0 {
+			index, err := spatial.NewGrid(indexSize)
+			if err != nil {
+				return nil, nil, err
+			}
+			worker.ghosts = ghost.New(index)
+		}
+		cells[spec.ID] = worker
+	}
+	return cells, single, nil
 }
 
 func (s *Space) removeGhost(id foundation.EntityID, target foundation.CellID, source Authority) {

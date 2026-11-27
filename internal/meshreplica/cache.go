@@ -155,3 +155,16 @@ func (f *fetchResult) wait(ctx context.Context) ([]ghost.Replica, error) {
 		return f.view.copyReplicas(), nil
 	}
 }
+
+// ReplicaCount counts cached entries, including separate regional copies.
+func (c *Cache) ReplicaCount() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var matches int
+	for _, element := range c.entries {
+		if view := element.Value.(*cacheEntry).view; view != nil {
+			matches += len(view.views)
+		}
+	}
+	return matches
+}

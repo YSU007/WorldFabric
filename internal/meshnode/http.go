@@ -58,10 +58,31 @@ func (n *Node) Handler() http.Handler {
 			writeResult(w, mesh.Empty{}, interest.ErrRegion)
 			return
 		}
+		top, err := n.currentTopology(r.Context())
+		if err != nil {
+			writeResult(w, mesh.Empty{}, err)
+			return
+		}
+		if request.TopologyVersion != 0 && request.TopologyVersion != top.value.Version {
+			writeResult(w, mesh.Empty{}, ErrTopologyChanging)
+			return
+		}
+		if _, err = n.activeAssignment(top); err == nil {
+			err = n.hydrateTopology(r.Context(), top)
+		}
+		if err != nil {
+			writeResult(w, mesh.Empty{}, err)
+			return
+		}
 		frame, err := n.feed.Frame(request)
-		writeResult(w, frame, err)
+		if err != nil {
+			writeResult(w, mesh.Empty{}, err)
+			return
+		}
+		n.load.wireBytes.Add(uint64(mesh.WriteJSON(w, http.StatusOK, frame)))
 	})
 	n.authorityHandlers(mux)
+	n.topologyHandlers(mux)
 	return mux
 }
 
@@ -89,11 +110,14 @@ func writeResult(w http.ResponseWriter, value any, err error) {
 		mesh.WriteError(w, http.StatusServiceUnavailable, "unavailable", "required mesh authority or region unavailable")
 	case errors.Is(err, entity.ErrNotFound), errors.Is(err, meshdir.ErrNotFound), errors.Is(err, authority.ErrNotFound):
 		mesh.WriteError(w, http.StatusNotFound, "entity_not_found", "entity unavailable")
-	case errors.Is(err, ErrStaleAuthority), errors.Is(err, meshdir.ErrConflict), errors.Is(err, authority.ErrFenced),
+	case errors.Is(err, ErrStaleAuthority), errors.Is(err, meshdir.ErrConflict), errors.Is(err, ErrInactiveCell),
+		errors.Is(err, ErrTopologyChanging), errors.Is(err, authority.ErrFenced),
 		errors.Is(err, authority.ErrConflict), errors.Is(err, authority.ErrFrozen):
 		mesh.WriteError(w, http.StatusConflict, "stale_authority", "authority no longer matches")
 	case errors.Is(err, world.ErrOutOfWorld), errors.Is(err, entity.ErrInvalid), errors.Is(err, interest.ErrRegion):
 		mesh.WriteError(w, http.StatusBadRequest, "invalid_input", err.Error())
+	case errors.Is(err, authority.ErrTopologyLimit):
+		mesh.WriteError(w, http.StatusUnprocessableEntity, "topology_limit", err.Error())
 	case errors.Is(err, ErrTimerCapacity):
 		mesh.WriteError(w, http.StatusTooManyRequests, "timer_limit", err.Error())
 	case errors.Is(err, ErrPersistentMode):

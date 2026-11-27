@@ -21,7 +21,7 @@ func (s *Store) Create(ctx context.Context, actor mesh.Identity, spec entity.Spe
 	if err := spec.Validate(); err != nil {
 		return Record{}, err
 	}
-	key := s.prefix + "next-id"
+	key := s.nextIDKey()
 	for {
 		if err := ctx.Err(); err != nil {
 			return Record{}, err
@@ -29,6 +29,13 @@ func (s *Store) Create(ctx context.Context, actor mesh.Identity, spec entity.Spe
 		member, memberCheck, err := s.currentMember(ctx, actor)
 		if err != nil {
 			return Record{}, err
+		}
+		topology, err := s.topologyAt(ctx)
+		if err != nil {
+			return Record{}, err
+		}
+		if !topology.allows(member.Node, member.Cell, spec.Position) {
+			return Record{}, ErrFenced
 		}
 		value, found, err := s.kv.Get(ctx, key)
 		if err != nil {
@@ -56,7 +63,7 @@ func (s *Store) Create(ctx context.Context, actor mesh.Identity, spec entity.Spe
 			return Record{}, err
 		}
 		next := Record{Authority: assign(id, 1, member), Fencing: fencing, State: record.Snapshot()}
-		checks := []authoritykv.Check{memberCheck, {Key: key, Revision: revision}, s.recordCheck(next)}
+		checks := []authoritykv.Check{memberCheck, {Key: key, Revision: revision}, s.recordCheck(next), s.topologyCheck(topology)}
 		writes := []authoritykv.Write{{Key: key, Data: strconv.AppendUint(nil, uint64(id), 10)}}
 		r, ok, err := s.writeRecord(ctx, next, checks, writes)
 		if err != nil {
@@ -112,6 +119,14 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 			(change.Deleted && len(change.Timers) != 0) {
 			return Record{}, ErrConflict
 		}
+		topology, err := s.topologyAt(ctx)
+		if err != nil {
+			return Record{}, err
+		}
+		if !topology.allows(current.Authority.Node, current.Authority.Cell, change.State.Position) {
+			return Record{}, ErrFenced
+		}
+		checks = append(checks, s.topologyCheck(topology))
 		current.State = change.State
 		current.Timers = change.Timers
 		current.Deleted = change.Deleted

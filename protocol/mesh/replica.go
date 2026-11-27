@@ -7,9 +7,10 @@ import (
 )
 
 type ReplicaRequest struct {
-	Bounds     foundation.Bounds `json:"bounds"`
-	Generation string            `json:"generation"`
-	After      uint64            `json:"after"`
+	Bounds          foundation.Bounds `json:"bounds"`
+	Generation      string            `json:"generation"`
+	After           uint64            `json:"after"`
+	TopologyVersion uint64            `json:"topology_version,omitempty"`
 }
 
 type ReplicaFrame struct {

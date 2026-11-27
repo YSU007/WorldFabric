@@ -25,7 +25,7 @@ tools/capacity.py --output /tmp/dwe-run --workers 1 2 4 8 \
 
 通过 `cmd/bot -batch-aoi` 共享每轮的公开世界采集，报告分别计量建帧和观测。MMO 的 `-aoi-limit` 控制每人最多可见项，默认无限制。要比较算法，固定这个值并核对返回项和结算结果。容量脚本也接受 `--batch-aoi`、`--aoi-limit` 和 `--npc-patrol`。用 `--samples` 重现固定回合数的持久测试，回合仍按配置节拍发起。
 
-持久 SLG 提交计划时，首个定时器截止时间必须仍在将来。默认批量到达场景包含 0.25 单位的短路线，在 32 单位/秒时仅有 7.8125 ms 的提交窗口。一次双 Worker 冒烟采样记录到一项计划返回 invalid profile request。摄像机分页性能可用平移场景隔离测量，短路径仍用于本地到达验收。
+持久 SLG 计划在事务中保留每个定时器的绝对截止时刻。权威 Worker 在恢复或正常轮询时处理已到期任务。默认批量到达场景包含 0.25 单位的短路线，在 32 单位/秒下轨迹时间为 7.8125 ms。该数据用于验证高密度抵达。摄像机分页性能可用平移场景单独测量。
 
 MMO 的 `cmd/bot -parallelism N` 或 `tools/capacity.py --parallelism N` 为输入和观察阶段分别限制在途操作。默认值为 1。每回合保留输入、Step 和观察的顺序，按实体生成相同种子的意图。报告的 `mmo_phase_latency_ns` 衡量整个输入和观察阶段的墙钟时间，观察阶段含可选快照采集。`workload.operations.*.latency_ns` 仍记录单次已发出操作的调用延迟。对比服务容量时记录并行度和 Worker 指标，以区分发压端排队和服务端成本。
 

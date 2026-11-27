@@ -155,3 +155,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [etcd 历史保留的十分钟对照](phase-9-retention-soak-results.md)
 
 - [工作范围恢复与 Worker 取证](phase-9-live-recovery-evidence.md)
+
+- [到期跨区迁移、热行直接复用及每角色资源观测](phase-9-typed-motion-and-timer-handoff.md)。热行候选的整机节拍下降，保留在研究分支。两个本机 Profile 的逐进程和逐投票成员烟测产物已归档。

@@ -1,0 +1,94 @@
+baseline 43b0ec32e86c6b3e26c7626c2256e7cef1d487b2
+candidate f4cd406f2efa569c503a4e7b17e4221b328e508f
+ProductName:		macOS
+ProductVersion:		26.5
+BuildVersion:		25F71
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+
+a1
+http://127.0.0.1:63977 is healthy: successfully committed proposal: took = 6.796ms
+http://127.0.0.1:63976 is healthy: successfully committed proposal: took = 6.86975ms
+http://127.0.0.1:63975 is healthy: successfully committed proposal: took = 6.840416ms
+local three-voter cluster; benchmark endpoint http://127.0.0.1:63977
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeRevisionHintRows/stable37-2         	      80	   3391437 ns/op	    761541 decode_merge_ns/op	     20598 request_B/op	    142836 response_B/op	 2212983 B/op	    6550 allocs/op
+BenchmarkNativeRevisionHintRows/stable37-2         	      80	   3734413 ns/op	    821690 decode_merge_ns/op	     20612 request_B/op	    144098 response_B/op	 2211635 B/op	    6556 allocs/op
+BenchmarkNativeRevisionHintRows/stable37-2         	      80	   3284683 ns/op	    681796 decode_merge_ns/op	     20612 request_B/op	    144098 response_B/op	 2207977 B/op	    6555 allocs/op
+BenchmarkNativeRevisionHintRows/one-changed37-2    	      80	   4783822 ns/op	   1034216 decode_merge_ns/op	     20612 request_B/op	    146874 response_B/op	 2214209 B/op	    6550 allocs/op
+BenchmarkNativeRevisionHintRows/one-changed37-2    	      80	   5985308 ns/op	   1283764 decode_merge_ns/op	     20612 request_B/op	    146874 response_B/op	 2206689 B/op	    6549 allocs/op
+BenchmarkNativeRevisionHintRows/one-changed37-2    	      80	   4879419 ns/op	   1081412 decode_merge_ns/op	     20686 request_B/op	    148171 response_B/op	 2214464 B/op	    6549 allocs/op
+PASS
+
+b1
+http://127.0.0.1:64389 is healthy: successfully committed proposal: took = 5.965208ms
+http://127.0.0.1:64390 is healthy: successfully committed proposal: took = 5.91575ms
+http://127.0.0.1:64391 is healthy: successfully committed proposal: took = 7.403708ms
+local three-voter cluster; benchmark endpoint http://127.0.0.1:64389
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeRevisionHintRows/stable37-2         	      80	   3916081 ns/op	    614446 decode_merge_ns/op	     20598 request_B/op	    142837 response_B/op	 2152048 B/op	    6319 allocs/op
+BenchmarkNativeRevisionHintRows/stable37-2         	      80	   3365850 ns/op	    622958 decode_merge_ns/op	     20612 request_B/op	    144099 response_B/op	 2146508 B/op	    6325 allocs/op
+BenchmarkNativeRevisionHintRows/stable37-2         	      80	   3058322 ns/op	    566307 decode_merge_ns/op	     20612 request_B/op	    144099 response_B/op	 2145948 B/op	    6325 allocs/op
+BenchmarkNativeRevisionHintRows/one-changed37-2    	      80	   4883057 ns/op	    933031 decode_merge_ns/op	     20612 request_B/op	    146875 response_B/op	 2148706 B/op	    6331 allocs/op
+BenchmarkNativeRevisionHintRows/one-changed37-2    	      80	   4726154 ns/op	    842790 decode_merge_ns/op	     20612 request_B/op	    146875 response_B/op	 2150612 B/op	    6333 allocs/op
+BenchmarkNativeRevisionHintRows/one-changed37-2    	      80	   3226881 ns/op	    554135 decode_merge_ns/op	     20686 request_B/op	    148172 response_B/op	 2162586 B/op	    6334 allocs/op
+PASS
+
+b2
+http://127.0.0.1:64840 is healthy: successfully committed proposal: took = 3.703125ms
+http://127.0.0.1:64842 is healthy: successfully committed proposal: took = 3.600167ms
+http://127.0.0.1:64841 is healthy: successfully committed proposal: took = 3.582666ms
+local three-voter cluster; benchmark endpoint http://127.0.0.1:64842
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeRevisionHintRows/stable37-2         	      80	   3384415 ns/op	    550177 decode_merge_ns/op	     20598 request_B/op	    142837 response_B/op	 2151579 B/op	    6320 allocs/op
+BenchmarkNativeRevisionHintRows/stable37-2         	      80	   3524748 ns/op	    624607 decode_merge_ns/op	     20612 request_B/op	    144099 response_B/op	 2144504 B/op	    6325 allocs/op
+BenchmarkNativeRevisionHintRows/stable37-2         	      80	   3482435 ns/op	    638934 decode_merge_ns/op	     20612 request_B/op	    144099 response_B/op	 2145711 B/op	    6324 allocs/op
+BenchmarkNativeRevisionHintRows/one-changed37-2    	      80	   5187549 ns/op	    957697 decode_merge_ns/op	     20612 request_B/op	    146875 response_B/op	 2138569 B/op	    6330 allocs/op
+BenchmarkNativeRevisionHintRows/one-changed37-2    	      80	   5480445 ns/op	    996598 decode_merge_ns/op	     20612 request_B/op	    146875 response_B/op	 2144353 B/op	    6332 allocs/op
+BenchmarkNativeRevisionHintRows/one-changed37-2    	      80	   4973811 ns/op	    844606 decode_merge_ns/op	     20686 request_B/op	    148172 response_B/op	 2159924 B/op	    6333 allocs/op
+PASS
+
+a2
+http://127.0.0.1:65257 is healthy: successfully committed proposal: took = 2.929875ms
+http://127.0.0.1:65255 is healthy: successfully committed proposal: took = 3.193833ms
+http://127.0.0.1:65256 is healthy: successfully committed proposal: took = 3.03925ms
+local three-voter cluster; benchmark endpoint http://127.0.0.1:65257
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeRevisionHintRows/stable37-2         	      80	   3644808 ns/op	    829964 decode_merge_ns/op	     20598 request_B/op	    142838 response_B/op	 2207632 B/op	    6549 allocs/op
+BenchmarkNativeRevisionHintRows/stable37-2         	      80	   3577065 ns/op	    806615 decode_merge_ns/op	     20612 request_B/op	    144100 response_B/op	 2206083 B/op	    6556 allocs/op
+BenchmarkNativeRevisionHintRows/stable37-2         	      80	   3724926 ns/op	    846427 decode_merge_ns/op	     20612 request_B/op	    144100 response_B/op	 2205160 B/op	    6554 allocs/op
+BenchmarkNativeRevisionHintRows/one-changed37-2    	      80	   4614882 ns/op	   1026977 decode_merge_ns/op	     20612 request_B/op	    146876 response_B/op	 2211256 B/op	    6549 allocs/op
+BenchmarkNativeRevisionHintRows/one-changed37-2    	      80	   5715712 ns/op	   1257159 decode_merge_ns/op	     20612 request_B/op	    146876 response_B/op	 2208342 B/op	    6551 allocs/op
+BenchmarkNativeRevisionHintRows/one-changed37-2    	      80	   5071141 ns/op	   1131305 decode_merge_ns/op	     20686 request_B/op	    148173 response_B/op	 2222636 B/op	    6550 allocs/op
+PASS
+
+Independent Python statistics
+baseline
+stable37 3610936.5 814152.5 20612.0 144098.0 2207804.5 6554.5
+one-changed37 4975280.0 1106358.5 20612.0 146876.0 2212732.5 6549.5
+candidate
+stable37 3433425.0 618702.0 20612.0 144099.0 2146228.0 6324.5
+one-changed37 4928434.0 888818.5 20612.0 146875.0 2149659.0 6332.5
+
+Independent JavaScript rank calculation
+baseline
+stable37 3610936.5 814152.5 20612 144098 2207804.5 6554.5
+one-changed37 4975280 1106358.5 20612 146876 2212732.5 6549.5
+candidate
+stable37 3433425 618702 20612 144099 2146228 6324.5
+one-changed37 4928434 888818.5 20612 146875 2149659 6332.5

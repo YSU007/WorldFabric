@@ -62,3 +62,5 @@ go run ./cmd/worldctl inspect-migration -world production -space overworld \
 ```
 
 迁移标记与权威行同事务保存，在快照恢复时一起恢复。运行较早版本遗留的历史数据时，报告可以只确认 ID 用过。新终态继续沿用原标记的保留周期，目前该周期由命名空间数据保留策略决定，未自动清理。容量估算应考虑迁移历史与命令回执持续积累。 [终态证据](../protocols/authority-handoff.md#历史结果)
+
+Event-driven 的到期行军可由定时任务直接触发跨 Cell 权威切换。真实 etcd 在同一提交中持久化目标状态、移除已消费定时器并记录回执。进程重启通过权威目录和该回执判定已执行的效果。 [丢失提交响应后的恢复](../benchmark/phase-9-typed-motion-and-timer-handoff.md#到期定时器触发权威移交)

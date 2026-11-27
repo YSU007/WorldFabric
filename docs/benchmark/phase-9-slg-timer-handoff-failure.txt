@@ -1,0 +1,30 @@
+f0efabddcf6379eb2e49ba9df4cf52dbab023ee2
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+
+Native
+=== RUN   TestSLGTimerHandoffSurvivesSourceKillBeforeCommitReply
+    slg_timer_handoff_test.go:111: native etcd committed timer fire-plan:slg.march:9cef9126325860ad1443f0caf57854497b3a892c541537d9a3117928bf6f524b-0 and migration 4554244acfb1badd1024d235b69a8783 at revision 15; source was killed while its Commit reply was withheld
+    slg_timer_handoff_test.go:151: recovered source and target; stored effect, journal revision, and empty timer queue remained unchanged
+--- PASS: TestSLGTimerHandoffSurvivesSourceKillBeforeCommitReply (5.13s)
+PASS
+ok  	distributed_world_engine/tests/distributed	5.590s
+
+Race
+=== RUN   TestSLGTimerHandoffSurvivesSourceKillBeforeCommitReply
+    slg_timer_handoff_test.go:111: native etcd committed timer fire-plan:slg.march:678103805013365028f899f38c12f23acd7100dc35e983b3b3791de3b7bbd37c-0 and migration 64b162190cb175eb1d7f8c28a97f2b48 at revision 15; source was killed while its Commit reply was withheld
+    slg_timer_handoff_test.go:151: recovered source and target; stored effect, journal revision, and empty timer queue remained unchanged
+--- PASS: TestSLGTimerHandoffSurvivesSourceKillBeforeCommitReply (3.87s)
+=== RUN   TestSLGTimerHandoffSurvivesSourceKillBeforeCommitReply
+    slg_timer_handoff_test.go:111: native etcd committed timer fire-plan:slg.march:072fb061333054a048828c721acc72576c931f32398d39a1511849064210e18d-0 and migration d252b5ec3eb1f0b9ae1d58f5fe09a212 at revision 15; source was killed while its Commit reply was withheld
+    slg_timer_handoff_test.go:151: recovered source and target; stored effect, journal revision, and empty timer queue remained unchanged
+--- PASS: TestSLGTimerHandoffSurvivesSourceKillBeforeCommitReply (4.03s)
+=== RUN   TestSLGTimerHandoffSurvivesSourceKillBeforeCommitReply
+    slg_timer_handoff_test.go:111: native etcd committed timer fire-plan:slg.march:fd53c07f074ff5bd33e3ed4e851482e827b5f2eb6a61154baaeefd616a9107ec-0 and migration 7210c280fde316e15fecd11023796ff9 at revision 15; source was killed while its Commit reply was withheld
+    slg_timer_handoff_test.go:151: recovered source and target; stored effect, journal revision, and empty timer queue remained unchanged
+--- PASS: TestSLGTimerHandoffSurvivesSourceKillBeforeCommitReply (4.16s)
+PASS
+ok  	distributed_world_engine/tests/distributed	13.576s

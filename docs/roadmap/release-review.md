@@ -17,7 +17,7 @@
 | 11. SLG Event-driven | 轨迹、关键点、计划替换与到期后提交在共享内核上执行。 |
 | 12. Hybrid | 本地混合时钟与持久 Worker 的运动和事件路径有测试。 |
 | 13. Camera AOI 与 LOD | 矩形、圆形、多边形和 Chunk 区域已实现。SLG 用可配置层级投影与聚合，战争迷雾先于投影执行。 |
-| 14. 持久任务和恢复 | Chunk、快照、命令日志、ID 高水位和计时器存在持久恢复程序。启用 V2 与热行证明的存储恢复到新三成员集群，切点回执与计时器通过实测。日志支持固定快照与有界归并，迁移终态可按原 MigrationID 查询。 [恢复协议](../architecture/persistence-recovery.md) · [恢复证据](../benchmark/phase-9-live-recovery-evidence.md#快照恢复) |
+| 14. 持久任务和恢复 | Chunk、快照、命令日志、ID 高水位和计时器存在持久恢复程序。启用 V2 与热行证明的存储恢复到新三成员集群，切点回执与计时器通过实测。日志支持固定快照与有界归并，迁移终态可按原 MigrationID 查询。到期 SLG 定时器在跨区提交响应丢失及两端重启后保持一次结算。 [定时器移交证据](../benchmark/phase-9-typed-motion-and-timer-handoff.md#到期定时器触发权威移交) · [恢复协议](../architecture/persistence-recovery.md) · [恢复证据](../benchmark/phase-9-live-recovery-evidence.md#快照恢复) |
 | 15. 可验证故障恢复 | 真实 etcd 多数派故障、离线快照、配额拒写。在途运动移交丢弃 Commit 响应并失去多数派，恢复后核对原迁移、单次位移、计时器、旧 Fence 和业务回执。租约模式验证 Kill 后接管、旧实例拒写、少数派禁止接管、源租约丢失后的 Ready 移交，以及候选分批扫描中和发布前被杀后按同一 ChangeID 恢复，含同 NodeID 重启与其他同 Cell 候选接替。 |
 | 16. 两种 Profile 共用内核 | `make demo` 运行 World Kernel、MMO 和 SLG 示例。 |
 | 17. 自动测试、压测、故障注入 | 单元、集成、真实进程、竞态、模糊、故障测试与 pprof、Trace、场景工具可复现。 |
@@ -84,6 +84,8 @@
 - 目标侧移交的一致确认可供源端投影复用，受控移交每轮少一次线性一致读取。公开投影校验完整快照后直接复制公开组件。八 Worker 等量对照中，两轮最慢 Worker 分别从 8.962 到 10.102 Hz、从 9.362 到 10.057 Hz，均低于 18 Hz。数据已用两种方式验证。 [固定序列及正式窗口](../benchmark/phase-9-handoff-projection-results.md)
 
 - 固定和混合 Tick 可显式启用热行修订证明。八 Worker 的两个等量窗口中，最慢节点从 8.302 到 9.717 Hz、从 8.794 到 9.801 Hz。应用错误为零，18 Hz 目标仍待达到。数据已用两种方式验证。 [发压与配置](../benchmark/phase-9-revision-hinted-runtime-results.md)
+
+- 热行直接复用已验证记录的八 Worker 对照降低了解码耗时，两轮最慢 Worker 分别为 8.550 和 10.237 Hz，低于对应基线。数据已用两种方式验证。候选保留在研究分支。 [等量发压与测试](../benchmark/phase-9-typed-motion-and-timer-handoff.md#八-worker-等量发压)
 
 - 逐行运动写入的本机三组对照已覆盖并发速度命令。放开该命令的等待后，最慢 Worker 为 5.779 Hz、跳过 2,007 行，研究分支保留。 [三组对照](../benchmark/phase-9-row-cas-runtime-results.md)
 

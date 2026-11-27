@@ -950,3 +950,17 @@
 | Known Limitations | 验收仍限本机多进程，真实物理节点和跨故障域恢复目标待测。 |
 | Risks | 工作范围在重读中再次被压缩时，等待下一工作周期刷新。 |
 | Next Phase | 依据已授权的独立物理部署核验容量、故障域、RPO、RTO 与客户端暂停。 |
+
+
+### Phase 9 · 到期迁移与存储资源归因
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 验证 SLG 定时器在跨 Cell 提交响应丢失后的单次抵达。分别测量 Worker 热行直接复用及本机角色采样。 |
+| Code Changes | 新增原生迁移故障回归、可重复热行基准，以及可选的每角色并行度、投票成员和进程资源采样。 |
+| Architecture Decisions | 观察以发压窗口为边界，采样输出保留非完整状态。热行类型复用保留在研究分支，其整机节拍下降。 |
+| Test Results | 短测、定向竞态、原生快照恢复和定时器移交、vet、演示与 Python 工具测试通过。 [发布验证](../benchmark/phase-9-timer-resource-verify.txt) |
+| Benchmark Results | 本机两轮 5,000 实体对照中，候选解码与合并开销下降、最慢 Worker 节拍下降。进程采样用两个原生 Profile 烟测验证。数据已用两种方式验证。 [两类实测](../benchmark/phase-9-typed-motion-and-timer-handoff.md) |
+| Known Limitations | 本机容量样本低于 18 Hz 观测门槛。独立物理部署及生产故障恢复窗口待验证。 |
+| Risks | 进程统计需要读取当前任务启动的进程。受限环境在报告中单独记录缺失项。 |
+| Next Phase | 补齐 Ghost 多来源生命周期，并分离等量发压中的 Worker、Bot 和投票成员开销。 |

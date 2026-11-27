@@ -1,6 +1,7 @@
 package distributed_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -26,14 +27,26 @@ import (
 )
 
 func TestAtomicMotionTransferUnknownCommitSurvivesEtcdQuorumLoss(t *testing.T) {
-	testMotionQuorumLoss(t, false)
+	testMotionQuorumLoss(t, sourceMotionCommit)
 }
 
 func TestAtomicTargetFinalizedMotionSurvivesEtcdQuorumLoss(t *testing.T) {
-	testMotionQuorumLoss(t, true)
+	testMotionQuorumLoss(t, targetMotionCommit)
 }
 
-func testMotionQuorumLoss(t *testing.T, targetCommit bool) {
+func TestAtomicDirectMotionSurvivesEtcdQuorumLoss(t *testing.T) {
+	testMotionQuorumLoss(t, directMotionCommit)
+}
+
+type motionCommitMode uint8
+
+const (
+	sourceMotionCommit motionCommitMode = iota
+	targetMotionCommit
+	directMotionCommit
+)
+
+func testMotionQuorumLoss(t *testing.T, mode motionCommitMode) {
 	t.Helper()
 	const velocity, targetX = 10., 29.
 	ha := startHACluster(t, func(config *mesh.Config) {
@@ -41,17 +54,23 @@ func testMotionQuorumLoss(t *testing.T, targetCommit bool) {
 		config.ScopedWorkIndex = true
 		config.RevisionedWorkIndex = true
 		config.DurableHandoffBatch = true
-		config.DurableTargetCommit = targetCommit
+		config.DurableTargetCommit = mode != sourceMotionCommit
+		config.DurableDirectHandoff = mode == directMotionCommit
 	})
 	c := ha.authorityCluster
+	prefix := motionQuorumPrefix(c.config)
 	leader := ha.leader()
 	survivor := (leader + 1) % len(ha.members)
 	gate := startQuorumMotionCommitGate(t, ha.members[survivor].clientURL, c.config)
 	c.eastProcess.stop()
 	c.westProcess.stop()
-	c.eastProcess = startAtomicMotionWorker(c, "quorum-motion-east", "east", c.east, c.east, gate.endpoint)
+	c.eastProcess = startAtomicMotionWorker(c, "quorum-motion-east", "east", c.east, c.east, gate.eastEndpoint)
 	store := ha.authorityStore()
-	c.westProcess = startAtomicMotionWorker(c, "quorum-motion-west", "west", c.west, c.west, gate.endpoint)
+	c.westProcess = startAtomicMotionWorker(c, "quorum-motion-west", "west", c.west, c.west, gate.westEndpoint)
+	var directChecks map[string]int64
+	if mode == directMotionCommit {
+		directChecks = motionDirectQuorumChecks(t, ha, store, prefix)
+	}
 	before := spawnAtomicMotionCohort(c, store, velocity)
 
 	faultCtx, cancelFault := context.WithTimeout(c.ctx, 20*time.Second)
@@ -71,42 +90,64 @@ func testMotionQuorumLoss(t *testing.T, targetCommit bool) {
 	select {
 	case dropped := <-gate.unknown:
 		if !dropped {
-			t.Fatal("source's Commit request ended before the majority-loss ACK drop")
+			t.Fatal("worker's Commit request ended before the majority-loss ACK drop")
 		}
 	case <-faultCtx.Done():
 		t.Fatal("successful Commit confirmation was not discarded")
 	}
 	expectedValues := len(acknowledged.records)
-	if targetCommit {
+	if mode != sourceMotionCommit {
 		expectedValues = 0
-		if len(acknowledged.modRevisions) != 3+2*len(acknowledged.records) {
-			t.Fatalf("target Commit did not compare both members, topology, and each record and stamp: %v", acknowledged.modRevisions)
+	}
+	if mode == targetMotionCommit {
+		if len(acknowledged.compares.mods) != 3+2*len(acknowledged.records) {
+			t.Fatalf("target Commit did not compare both members, topology, and each record and stamp: %v", acknowledged.compares.mods)
 		}
 	}
 	if acknowledged.revision == 0 || len(acknowledged.records) != atomicMotionCohortSize ||
-		acknowledged.valueCompares != expectedValues {
+		acknowledged.compares.values != expectedValues {
 		t.Fatalf("invalid upstream Commit proof: revision=%d, records=%d, value compares=%d",
-			acknowledged.revision, len(acknowledged.records), acknowledged.valueCompares)
+			acknowledged.revision, len(acknowledged.records), acknowledged.compares.values)
+	}
+	if mode == directMotionCommit {
+		if acknowledged.worker != "east" {
+			t.Fatalf("direct ownership CAS was submitted by %s, want east", acknowledged.worker)
+		}
+		for key, revision := range directChecks {
+			if acknowledged.compares.mods[key] != revision {
+				t.Fatalf("direct Commit did not compare %q at revision %d: %v", key, revision, acknowledged.compares.mods)
+			}
+		}
+		if !bytes.Equal(acknowledged.compares.puts[prefix+"migration-barrier"], []byte{1}) {
+			t.Fatal("direct Commit did not advance the topology migration barrier in its ownership CAS")
+		}
 	}
 	var witnessRevision int64
-	namespace := authority.Namespace(c.config.World, c.config.Space)
-	prefix := "authority/" + base64.RawURLEncoding.EncodeToString([]byte(namespace)) + "/"
 	committed := make(map[foundation.EntityID]authority.Record, len(acknowledged.records))
 	for _, row := range acknowledged.records {
 		original, known := before[row.Authority.Entity]
 		move := row.Migration
 		witness, observed := gate.ready.Load(move.ID)
-		if targetCommit {
+		if mode == directMotionCommit {
+			if !known {
+				t.Fatalf("direct Commit contains unknown entity %d", row.Authority.Entity)
+			}
+			if _, prepared := gate.prepared.Load(move.ID); prepared || observed {
+				t.Fatalf("direct Commit persisted an earlier migration stage for %s", move.ID)
+			}
+			verifyDirectMotionComparisons(t, acknowledged, prefix, original, row)
+			witness, observed = original.Revision, true
+		}
+		if mode == targetMotionCommit {
 			if observed {
 				t.Fatalf("target finalization persisted a separate Ready for %s", move.ID)
 			}
 			witness, observed = gate.prepared.Load(move.ID)
 			revision, _ := witness.(int64)
-			entityKey := strconv.FormatUint(uint64(row.Authority.Entity), 16)
-			stampKey := entityKey + "/" + base64.RawURLEncoding.EncodeToString([]byte(move.ID))
+			entityKey, stampKey := motionCommitKeys(prefix, row)
 			if revision <= 0 || move.TickFinalizeMembers != len(acknowledged.records) ||
-				acknowledged.modRevisions[prefix+"records/"+entityKey] != revision ||
-				acknowledged.modRevisions[prefix+"migrations/"+stampKey] != revision {
+				acknowledged.compares.mods[entityKey] != revision ||
+				acknowledged.compares.mods[stampKey] != revision {
 				t.Fatalf("target Commit missed the confirmed Prepare revision for %d", row.Authority.Entity)
 			}
 		}
@@ -114,6 +155,7 @@ func testMotionQuorumLoss(t *testing.T, targetCommit bool) {
 		if !known || !observed || revision == 0 || revision >= acknowledged.revision ||
 			move.Stage != authority.Committed || move.SourceEpoch != original.Authority.Epoch ||
 			move.Source.Node != original.Authority.Node || move.Source.Incarnation != original.Authority.Incarnation ||
+			move.SourceCell != original.Authority.Cell ||
 			move.Target.Node != row.Authority.Node || move.Target.Incarnation != row.Authority.Incarnation ||
 			move.TargetCell != row.Authority.Cell || move.TargetEpoch != row.Authority.Epoch ||
 			row.Authority.Node != "east" || row.Authority.Epoch != original.Authority.Epoch+1 ||
@@ -121,12 +163,12 @@ func testMotionQuorumLoss(t *testing.T, targetCommit bool) {
 			row.State.Position != (foundation.Vec2{X: targetX, Y: original.State.Position.Y}) ||
 			row.State.Version != original.State.Version+1 || row.State.ViewVersion != original.State.ViewVersion+1 ||
 			!reflect.DeepEqual(row.State, move.Destination) || !reflect.DeepEqual(row.Timers, original.Timers) {
-			t.Fatalf("invalid Commit following the prior durable stage for entity %d: %+v", row.Authority.Entity, row)
+			t.Fatalf("invalid committed motion for entity %d: %+v", row.Authority.Entity, row)
 		}
 		if witnessRevision == 0 {
 			witnessRevision = revision
 		}
-		if witnessRevision != revision {
+		if mode != directMotionCommit && witnessRevision != revision {
 			t.Fatalf("Commit includes entities without the same prior stage revision: %d", row.Authority.Entity)
 		}
 		committed[row.Authority.Entity] = row
@@ -156,12 +198,68 @@ func testMotionQuorumLoss(t *testing.T, targetCommit bool) {
 	}
 	ha.awaitQuorum()
 	verifyAfterMotionQuorumRestore(t, ha, store, before, committed, acknowledged.revision, retry)
+	if mode == directMotionCommit {
+		t.Logf("direct Commit revision %d, original ingress usable %s after restarting voters",
+			acknowledged.revision, time.Since(restoring))
+		return
+	}
 	priorStage := "Ready"
-	if targetCommit {
+	if mode == targetMotionCommit {
 		priorStage = "Prepare"
 	}
 	t.Logf("%s revision %d, unknown Commit revision %d, original ingress usable %s after restarting voters",
 		priorStage, witnessRevision, acknowledged.revision, time.Since(restoring))
+}
+
+func motionQuorumPrefix(config mesh.Config) string {
+	namespace := authority.Namespace(config.World, config.Space)
+	return "authority/" + base64.RawURLEncoding.EncodeToString([]byte(namespace)) + "/"
+}
+
+func motionDirectQuorumChecks(t *testing.T, ha *haCluster, store *authority.Store, prefix string) map[string]int64 {
+	t.Helper()
+	topology, err := store.TopologyState(ha.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	backend, err := authoritykv.NewEtcd(strings.Split(ha.endpoints(), ","), ha.client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checks := map[string]int64{prefix + "topology": topology.Revision}
+	for _, node := range []string{"west", "east"} {
+		key := prefix + "members/" + base64.RawURLEncoding.EncodeToString([]byte(node))
+		value, found, err := backend.Get(ha.ctx, key)
+		if err != nil || !found || value.Revision <= 0 {
+			t.Fatalf("read %s's registered member revision: found=%t revision=%d err=%v", node, found, value.Revision, err)
+		}
+		checks[key] = value.Revision
+	}
+	return checks
+}
+
+func motionCommitKeys(prefix string, row authority.Record) (record, stamp string) {
+	id := strconv.FormatUint(uint64(row.Authority.Entity), 16)
+	return prefix + "records/" + id, prefix + "migrations/" + id + "/" +
+		base64.RawURLEncoding.EncodeToString([]byte(row.Migration.ID))
+}
+
+func verifyDirectMotionComparisons(t *testing.T, proof motionCommitProof, prefix string, before, after authority.Record) {
+	t.Helper()
+	entityKey, stampKey := motionCommitKeys(prefix, after)
+	if proof.compares.mods[entityKey] != before.Revision || before.Revision <= 0 || !proof.compares.absent[stampKey] {
+		t.Fatalf("direct Commit lacked original record revision or unused migration stamp for %d", after.Authority.Entity)
+	}
+	move := after.Migration
+	outcome := authority.MigrationStatusDetail{
+		Stage: authority.Committed, Source: move.Source, Target: move.Target,
+		SourceCell: move.SourceCell, TargetCell: move.TargetCell, SourceEpoch: move.SourceEpoch,
+		TargetEpoch: move.TargetEpoch, GeometryVersion: move.GeometryVersion, DestinationVersion: move.Destination.Version,
+	}
+	var written authority.MigrationStatusDetail
+	if err := json.Unmarshal(proof.compares.puts[stampKey], &written); err != nil || written != outcome {
+		t.Fatalf("direct Commit lacked the terminal outcome in its ownership CAS for %d: %+v, %v", after.Authority.Entity, written, err)
+	}
 }
 
 func verifyAfterMotionQuorumRestore(t *testing.T, ha *haCluster, store *authority.Store,
@@ -252,24 +350,25 @@ func verifyMotionQuorumLoss(t *testing.T, c *authorityCluster, survivor string) 
 }
 
 type motionCommitProof struct {
-	revision      int64
-	records       []authority.Record
-	valueCompares int
-	modRevisions  map[string]int64
+	revision int64
+	records  []authority.Record
+	compares motionTxnEvidence
+	worker   foundation.NodeID
 }
 
 type quorumMotionCommitGate struct {
-	endpoint  string
-	ready     sync.Map
-	prepared  sync.Map
-	committed chan motionCommitProof
-	unknown   chan bool
-	drop      func()
+	eastEndpoint string
+	westEndpoint string
+	ready        sync.Map
+	prepared     sync.Map
+	committed    chan motionCommitProof
+	unknown      chan bool
+	drop         func()
 }
 
-// startQuorumMotionCommitGate forwards the real Ready and Commit to a real
-// etcd voter. Only the Commit confirmation is discarded. It defers any
-// independent scalar Commit until the source's batch CAS is witnessed.
+// startQuorumMotionCommitGate witnesses durable migration stages at a real
+// etcd voter and discards a successful cohort Commit confirmation. It defers
+// unrelated scalar Commit attempts until the cohort CAS is witnessed.
 func startQuorumMotionCommitGate(t *testing.T, upstream string, config mesh.Config) *quorumMotionCommitGate {
 	t.Helper()
 	target, err := url.Parse(upstream)
@@ -289,9 +388,8 @@ func startQuorumMotionCommitGate(t *testing.T, upstream string, config mesh.Conf
 		blocked.Store(false)
 		releaseOnce.Do(func() { close(release) })
 	}
-	namespace := authority.Namespace(config.World, config.Space)
-	prefix := "authority/" + base64.RawURLEncoding.EncodeToString([]byte(namespace)) + "/records/"
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	prefix := motionQuorumPrefix(config) + "records/"
+	serve := func(worker foundation.NodeID, w http.ResponseWriter, r *http.Request) {
 		if !blocked.Load() || r.URL.Path != "/v3/kv/txn" {
 			reverse.ServeHTTP(w, r)
 			return
@@ -335,7 +433,7 @@ func startQuorumMotionCommitGate(t *testing.T, upstream string, config mesh.Conf
 				}
 			} else if witnessed.CompareAndSwap(false, true) {
 				gate.committed <- motionCommitProof{
-					revision: result.Header.Revision, records: records, valueCompares: compares.values, modRevisions: compares.mods,
+					revision: result.Header.Revision, records: records, compares: compares, worker: worker,
 				}
 				select {
 				case <-release:
@@ -350,30 +448,41 @@ func startQuorumMotionCommitGate(t *testing.T, upstream string, config mesh.Conf
 		maps.Copy(w.Header(), upstream.Header())
 		w.WriteHeader(upstream.Code)
 		_, _ = w.Write(upstream.Body.Bytes())
+	}
+	east := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serve("east", w, r)
 	}))
-	gate.endpoint = server.URL
+	west := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serve("west", w, r)
+	}))
+	gate.eastEndpoint, gate.westEndpoint = east.URL, west.URL
 	t.Cleanup(func() {
 		gate.drop()
-		server.Close()
+		east.Close()
+		west.Close()
 	})
 	return gate
 }
 
-type motionTxnComparisons struct {
+type motionTxnEvidence struct {
 	values int
 	mods   map[string]int64
+	absent map[string]bool
+	puts   map[string][]byte
 }
 
-func motionTxnRows(r *http.Request, prefix string) ([]authority.Record, motionTxnComparisons, error) {
+func motionTxnRows(r *http.Request, prefix string) ([]authority.Record, motionTxnEvidence, error) {
 	body, err := readMotionRelayBody(r, 2<<20)
 	if err != nil {
-		return nil, motionTxnComparisons{}, err
+		return nil, motionTxnEvidence{}, err
 	}
 	var txn struct {
 		Compare []struct {
 			Key         []byte
 			Target      string
+			Result      string
 			ModRevision int64 `json:"mod_revision,string"`
+			Version     string
 		}
 		Success []struct {
 			Put struct {
@@ -382,29 +491,46 @@ func motionTxnRows(r *http.Request, prefix string) ([]authority.Record, motionTx
 		}
 	}
 	if err := json.Unmarshal(body, &txn); err != nil {
-		return nil, motionTxnComparisons{}, err
+		return nil, motionTxnEvidence{}, err
 	}
 	var records []authority.Record
+	evidence := motionTxnEvidence{
+		mods: make(map[string]int64), absent: make(map[string]bool), puts: make(map[string][]byte),
+	}
 	for _, operation := range txn.Success {
-		if !strings.HasPrefix(string(operation.Put.Key), prefix) {
+		key := string(operation.Put.Key)
+		if key == "" {
+			continue
+		}
+		evidence.puts[key] = operation.Put.Value
+		if !strings.HasPrefix(key, prefix) {
 			continue
 		}
 		var row authority.Record
 		if err := json.Unmarshal(operation.Put.Value, &row); err != nil {
-			return nil, motionTxnComparisons{}, err
+			return nil, motionTxnEvidence{}, err
 		}
 		if row.Migration != nil {
 			records = append(records, row)
 		}
 	}
-	compares := motionTxnComparisons{mods: make(map[string]int64)}
 	for _, compare := range txn.Compare {
-		if compare.Target == "VALUE" && strings.HasPrefix(string(compare.Key), prefix) {
-			compares.values++
+		if compare.Result != "EQUAL" {
+			continue
 		}
-		if compare.Target == "MOD" {
-			compares.mods[string(compare.Key)] = compare.ModRevision
+		key := string(compare.Key)
+		switch compare.Target {
+		case "VALUE":
+			if strings.HasPrefix(key, prefix) {
+				evidence.values++
+			}
+		case "MOD":
+			evidence.mods[key] = compare.ModRevision
+		case "VERSION":
+			if compare.Version == "0" {
+				evidence.absent[key] = true
+			}
 		}
 	}
-	return records, compares, nil
+	return records, evidence, nil
 }

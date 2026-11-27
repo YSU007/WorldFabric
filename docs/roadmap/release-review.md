@@ -29,7 +29,7 @@
 
 - 当前引擎主要使用二维布局。物理碰撞、导航、复杂 AI、多实体战斗事务及三维空间实现通过玩法和索引扩展。示例验证单目标权威结算。
 - 同一 Gateway 进程可在 Worker 换主后维持会话。启用空闲租期后可在实体当前权威完成自动清理。Gateway 的进程级高可用和外部身份恢复需要产品接入。
-- MMO 和 SLG 的批量观察可共享一次采集。SLG 已知摄像机按视口及 Chunk 并集收窄静态候选，较多视口可用有界 Chunk 位图，并采集全 Space 的部队候选供轨迹插值。超出位图预算或旧 Worker 时可回到完整取样。Mesh 可对大范围观察分批传输。全局候选规模、快照总预算和到期事件密度会约束持久部署。
+- MMO 和 SLG 的批量观察可共享一次采集。SLG 已知摄像机按视口及 Chunk 并集收窄静态候选，较多视口默认完整采集，可显式启用有界 Chunk 位图，并采集全 Space 的部队候选供轨迹插值。超出位图预算或旧 Worker 时可回到完整取样。Mesh 可对大范围观察分批传输。全局候选规模、快照总预算和到期事件密度会约束持久部署。
 - Durable Worker 轮询记录执行到期事件和权威恢复。可启用作用域索引缩小每个 Worker 的读取范围，V1 每轮逐键确认冷记录。显式启用 V2 后可从线性一致工作索引快照复用有相同修订证明的冷行，升级需要停止旧写者。单实体后端载荷、完整候选布局及回执的单事务上限、历史回执长期保留均进入容量预算。 [读取范围及升级](../architecture/durable-worker-index.md)
 - 部署在独立故障域时，需要环境内验证 TLS、物理磁盘故障、跨机网络分区、长期负载、业务 RPO/RTO 与客户端体验。当前的回环与容器结果提供复现基线。热点容量门槛使用负载窗口内实际成功的 Worker Tick 频率，最新 1,000 实体集中跨区的 120 秒回环样本通过了该门槛，同参数的较短样本仍有未通过情况。 [最新热点节拍压测](../benchmark/phase-9-authority-routing-and-history-results.md#回环持续负载) 随后扩展为 5,000 实体、256 个运动实体和 256 个观察者。两 Worker 和四 Worker 的集中跨区 MMO 均有热点 Worker 低于 18 Hz。 [扩大工作集复测](../benchmark/phase-9-motion-journal-scale-results.md#5000-实体持续回环) 5,000 实体的四、八 Worker 多边界场景有更多节点实际参与移交，两组均未通过节拍门槛。 [多边界复测](../benchmark/phase-9-multi-edge-and-keyed-spawn-results.md#多边界-mmo)
 
@@ -50,7 +50,7 @@
 
 - 活 Worker 的本机专属存储连接断开时，备用 Worker 在租约过期后接管。原进程重连时拒绝旧 Epoch/Fence，断链命令按原 ID 只结算一次。三成员 MMO 当前合并版本的最慢节拍为 2.832 Hz，仍低于工程门槛。 [活 Worker 断链](../benchmark/phase-9-live-store-partition-results.md) · [三成员 MMO 复测](../benchmark/phase-9-guarded-velocity-results.md#三投票成员复测)
 
-- 单成员 etcd 的 10,000 实体、5,000 摄像机高密度 SLG 样本通过本机工程门槛，最慢 Worker 为 19.188 Hz。三成员的同摄像机密度仍待运行。 [摄像机窗口](../benchmark/phase-9-camera-chunk-coverage-results.md)
+- 本机 10,000 实体、5,000 摄像机的完整采集和 Chunk 位图样本通过节拍门槛。相同单成员场景中，完整采集 P95 为 32.931 ms，位图为 94.429 ms。大型摄像机选择默认使用完整采集，位图可按链路预算显式启用。三投票成员位图样本最慢 Worker 为 19.724 Hz。 [摄像机窗口](../benchmark/phase-9-camera-chunk-coverage-results.md)
 - 三投票成员下的紧凑运动页在 4 KiB 私有部分样本中将每步 PUT 值由 385,480 B 降至 4,624 B。运行时仍使用完整权威行，页合成及跨区恢复仍需工程验证。 [隔离写入对照](../benchmark/phase-9-compact-motion-page-native-results.md)
 
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

@@ -1,0 +1,35 @@
+## Verified source feff742fd3f4e1a94b7639c90070440c718dc19f
+go version go1.27.1 darwin/arm64
+
+## go test -p 1 -race ./cmd/bot ./internal/workload ./profiles/slg ./internal/meshnode ./internal/profilemesh
+20:59:55
+ok  	distributed_world_engine/cmd/bot	2.188s
+ok  	distributed_world_engine/internal/workload	1.583s
+ok  	distributed_world_engine/profiles/slg	1.649s
+ok  	distributed_world_engine/internal/meshnode	6.287s
+ok  	distributed_world_engine/internal/profilemesh	(cached)
+go test -p 1 -race ./cmd/bot ./internal/workload ./profiles/slg ./internal/meshnode ./internal/profilemesh exit=0
+
+## go test -p 1 -race ./tests/distributed -run ^TestSLGCameraCandidatesAcrossUncommittedCells$ -count=2 -v
+21:00:11
+=== RUN   TestSLGCameraCandidatesAcrossUncommittedCells
+    slg_camera_candidates_test.go:169: verified 261 cameras with Chunk coverage against the same complete frame
+    slg_camera_candidates_test.go:196: worker response rows 3 scoped / 12 full; JSON bytes 938 scoped / 2111 full
+--- PASS: TestSLGCameraCandidatesAcrossUncommittedCells (3.31s)
+=== RUN   TestSLGCameraCandidatesAcrossUncommittedCells
+    slg_camera_candidates_test.go:169: verified 261 cameras with Chunk coverage against the same complete frame
+    slg_camera_candidates_test.go:196: worker response rows 3 scoped / 12 full; JSON bytes 934 scoped / 2107 full
+--- PASS: TestSLGCameraCandidatesAcrossUncommittedCells (2.41s)
+PASS
+ok  	distributed_world_engine/tests/distributed	7.274s
+go test -p 1 -race ./tests/distributed -run ^TestSLGCameraCandidatesAcrossUncommittedCells$ -count=2 -v exit=0
+
+## python3 -m unittest discover -s tools -p *_test.py
+21:00:19
+.......................
+----------------------------------------------------------------------
+Ran 23 tests in 0.038s
+
+OK
+python3 -m unittest discover -s tools -p *_test.py exit=0
+camera policy focused exit=0

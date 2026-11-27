@@ -546,4 +546,17 @@
 | Risks | 密集摄像机可能覆盖大部分地图。运动页需要在命令与迁移共同的权威读写中保证原子合成。 |
 | Next Phase | 测量三成员的高密度 SLG，研究保留既有 Fence 的运动页接入边界。 |
 
+## Phase 9 · 大型摄像机默认采集策略
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 完成 5,000 摄像机的同规模完整采集对照，位图切换为 SLG 显式选项。 |
+| Code Changes | Profile 配置、bot 和容量工具开关。大选区默认完整采集。 |
+| Architecture Decisions | 精确小范围继续预选。以本机延迟结果为大型选择的默认依据，保留独立的链路预算选择。 |
+| Test Results | 小范围精确候选、大范围完整回退及显式 Chunk 覆盖均有回归。 |
+| Benchmark Results | 单成员完整采集 P95 为 32.931 ms，位图为 94.429 ms。三成员位图最慢 Worker 为 19.724 Hz。 [对照及原始窗口](../benchmark/phase-9-camera-chunk-coverage-results.md) |
+| Known Limitations | 固定工作负载的本机样本，暂未测量独立链路延迟和实际网络字节。 |
+| Risks | 不同相机密度与链路预算会改变最合适的策略。 |
+| Next Phase | 核对三投票成员默认大型采集，继续迁移热点成本和物理验收。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

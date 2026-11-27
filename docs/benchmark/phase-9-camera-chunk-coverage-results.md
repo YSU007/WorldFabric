@@ -18,7 +18,7 @@
 
 全部 Worker 通过节拍门槛。表中的采集延迟针对整个摄像机批次，投影次数包含共享快照后的本地计算。相应的行军命令与抵达轮询会产生独立的 HTTP 请求。建档耗时分别为 168.655 s 和 98.651 s，从正式窗口排除。成功 Tick、应用计数和候选查询计数已用两种方式验证。
 
-超过 256 个精确区域时用有界 Chunk 位图准备静态候选。在本场景中，覆盖全图的位图最多 65,536 bit，原始体积 8,192 B。Chunk 选择可包含边界附近的额外候选，每个摄像机最终仍使用原视口、战争迷雾和 LOD。部队轨迹可跨越权威所在 Cell，因此继续在整个 Space 查询部队候选。输入超出位图预算或旧 Worker 不支持时可回到完整采集。
+超过 256 个精确区域时，默认完整采集。启用 `slg.Config.CameraChunkCoverage` 后为大型摄像机选择使用有界 Chunk 位图。容量工具开关为 `--slg-chunk-coverage`，bot 直接运行时使用 `-slg-chunk-coverage`。较小的选择继续使用精确候选。在本场景中，覆盖全图的位图最多 65,536 bit，原始体积 8,192 B。Chunk 选择可包含边界附近的额外候选，每个摄像机最终仍使用原视口、战争迷雾和 LOD。部队轨迹可跨越权威所在 Cell，因此继续在整个 Space 查询部队候选。输入超出位图预算或旧 Worker 不支持时可回到完整采集。
 
 合并源码 `380c1a6f7fc86c1ae1661289ff2b29264ce63e14` 的真实三 Worker 定向竞态测试连续两次通过。261 个摄像机触发实际 Chunk 覆盖查询，逐项核对可见结果与同场景的完整快照。场景同时覆盖跨两个 Cell 的未提交轨迹位置、边界、改道、停军、权威迁移和战争迷雾。
 
@@ -36,12 +36,17 @@
 | HTTP 请求正文 B | 2,003,561 | 4,576,072 |
 | HTTP 响应正文 B | 1,174,526,110 | 354,191,710 |
 
-按完成回合归一化后，位图每回合约减少 39.990% HTTP 响应正文，增加请求正文并延长整批采集。归一化按发压端所有请求计量，含同期的行军命令及到达轮询。延迟和归一化已用两种方式验证。两组各为一次运行，主机和持久化开销存在波动。独立物理组网、更大实体和行军规模仍待验收。 [完整采集原始窗口](phase-9-camera-chunk-coverage-control.json)
+按完成回合归一化后，位图每回合约减少 39.990% HTTP 响应正文，增加请求正文并延长整批采集。归一化按发压端所有请求计量，含同期的行军命令及到达轮询。延迟和归一化已用两种方式验证。两组各为一次运行，主机和持久化开销存在波动。发布策略将完整采集设为默认，带宽预算较紧的部署可按实测显式开启 Chunk 位图。 [完整采集原始窗口](phase-9-camera-chunk-coverage-control.json)
+
+## 三投票成员位图样本
+
+实际 etcd 成员列表与端点状态确认 3 个投票成员。源码 `380c1a6` 运行与上表相同的 5,000 摄像机工作负载。完成 344 回合，候选端点成功响应 344 次，1,808,775 次应用操作零错误，112 个行军抵达。最慢 Worker 为 19.724 Hz，整批采集 P95 为 46.460 ms，HTTP 响应正文为 407,566,353 B。计数和频率已用两种方式验证。独立物理组网、更大实体和行军规模仍待验收。 [三成员原始窗口](phase-9-camera-chunk-coverage-quorum.json)
+
 
 ```sh
 GOMAXPROCS=4 python3 tools/capacity.py --output /tmp/dwe-camera-5000 \
   --scenarios slg --workers 8 --entities 10000 --observers 5000 --movers 256 \
-  --duration 60s --batch-aoi --revisioned-work-index --durable-tick-parallelism 8 \
+  --duration 60s --batch-aoi --slg-chunk-coverage --revisioned-work-index --durable-tick-parallelism 8 \
   --world-size 4096 --chunk-size 16 --tick-hz 20 --tick-sample-ms 250 \
   --min-worker-tick-hz 18 --seed 42 --timeout 480 --slg-distribution pan
 
@@ -52,3 +57,5 @@ go test -race -p 1 ./tests/distributed \
 [正式窗口](phase-9-camera-chunk-coverage-window.json) · [候选端点窗口](phase-9-camera-chunk-coverage-routes.json) · [原生定向测试](phase-9-camera-chunk-coverage-native-tests.txt)
 
 合并验收通过全库测试、竞态、Go vet、示例、Go 1.23 快速套件、复制模糊测试和 Linux arm64、amd64 编译。 [合并验收](phase-9-camera-chunk-coverage-verification.txt)
+
+默认及显式配置通过定向 Go 竞态与 Python 工具测试。 [采集策略定向验收](phase-9-camera-selection-policy-focused.txt)

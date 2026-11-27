@@ -27,6 +27,8 @@ tools/capacity.py --output /tmp/dwe-run --workers 1 2 4 8 \
 
 默认每个场景使用一个 etcd 成员。增加 `--etcd-members 3` 可在同一主机启动三名投票成员，各自保存数据并监听独立的回环端点。工具等待所有成员就绪，将全部客户端端点交给每个 Worker，并把配置写入场景目录的 `etcd-layout.json`。对照多数派开销时，保持 Worker 数、场景、种子和负载参数一致。可在运行中使用 `etcdctl member list` 和 `etcdctl endpoint status` 核对实际成员与 leader。回环成员共享主机资源和故障域。
 
+临时 etcd 集群可用 `--etcd-retention-seconds` 启用固定时长的周期 MVCC 压缩。选项写入 `etcd-layout.json`，对照时应记录保留窗口、最大后端文件、实际占用和配额。用同一应用输入序列比较多个压缩周期。 [etcd 维护文档](https://etcd.io/docs/v3.7/op-guide/maintenance/#history-compaction-v3-api-key-value-database)
+
 通过 `cmd/bot -batch-aoi` 共享每轮的公开世界采集，报告分别计量建帧和观测。MMO 的 `-aoi-limit` 控制每人最多可见项，默认无限制。要比较算法，固定这个值并核对返回项和结算结果。容量脚本也接受 `--batch-aoi`、`--aoi-limit` 和 `--npc-patrol`。用 `--samples` 重现固定回合数的持久测试，回合仍按配置节拍发起。
 
 用 `cmd/bot -round-interval 5s` 或 `tools/capacity.py --round-interval 5s` 设置独立发压间隔。Worker Tick 频率由 `--tick-hz` 设置。发压回合依次运行，按负载起点安排绝对开始时刻。与 `--duration` 一起使用时，计划包含起点和截止前的每个间隔。报告覆盖完整请求时窗，包括最后一轮后的空档。截止时取消仍在执行的操作，报告分别保留未发起、发起但未完成、超过各自时隙三类计数。

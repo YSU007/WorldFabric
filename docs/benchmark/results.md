@@ -151,3 +151,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [八 Worker 十分钟回环发压及存储健康](phase-9-loopback-soak-results.md)
 
 - [周期均衡调度者接管](phase-9-balancer-failover-results.md)
+
+- [etcd 历史保留的十分钟对照](phase-9-retention-soak-results.md)

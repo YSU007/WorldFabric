@@ -1,0 +1,12 @@
+http://127.0.0.1:62537 current
+http://127.0.0.1:62537 revision 2
+{"level":"warn","ts":"2026-11-28T04:20:59.377603+0800","logger":"etcd-client","caller":"v3/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x2c4475c82e00/127.0.0.1:62537","peer":"Peer{Addr: '127.0.0.1:62537', LocalAddr: '127.0.0.1:50944', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = OutOfRange desc = etcdserver: mvcc: required revision has been compacted"}
+Error: etcdserver: mvcc: required revision has been compacted
+http://127.0.0.1:62538 current
+http://127.0.0.1:62538 revision 2
+{"level":"warn","ts":"2026-11-28T04:20:59.442557+0800","logger":"etcd-client","caller":"v3/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x7c976f2d8e00/127.0.0.1:62538","peer":"Peer{Addr: '127.0.0.1:62538', LocalAddr: '127.0.0.1:50946', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = OutOfRange desc = etcdserver: mvcc: required revision has been compacted"}
+Error: etcdserver: mvcc: required revision has been compacted
+http://127.0.0.1:62539 current
+http://127.0.0.1:62539 revision 2
+{"level":"warn","ts":"2026-11-28T04:20:59.543469+0800","logger":"etcd-client","caller":"v3/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x4d13ade8ce00/127.0.0.1:62539","peer":"Peer{Addr: '127.0.0.1:62539', LocalAddr: '127.0.0.1:50948', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = OutOfRange desc = etcdserver: mvcc: required revision has been compacted"}
+Error: etcdserver: mvcc: required revision has been compacted

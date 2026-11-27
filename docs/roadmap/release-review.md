@@ -89,4 +89,6 @@
 
 - 热行配置的本机十分钟窗口完成 15,360 次输入，应用与 Tick 失败均为零。最慢 Worker 为 10.954 Hz。三个投票成员在探测中保持同一 Leader 和任期，默认保留配置的最大后端文件增长至 1,424,146,432 B。数据已用两种方式验证。 [十分钟发压与存储探测](../benchmark/phase-9-loopback-soak-results.md)
 
+- 使用相同 Go 运行时的两次本机十分钟发压各完成 15,360 次输入，应用和 Tick 失败为零。60 秒周期保留场景最后探测的最大后端文件及实际占用分别为 320,552,960 B 和 189,300,736 B，最慢 Worker 为 10.638 Hz。数据已用两种方式验证。 [存储保留对照](../benchmark/phase-9-retention-soak-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

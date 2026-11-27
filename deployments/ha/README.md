@@ -26,6 +26,10 @@ etcd 使用内部容器网络和各自的数据卷。Worker 配置全部客户�
 
 显式配置 `balance_failover` 可让周期负载均衡在指定 Worker 失联后由其他成员继续。配合 `balance_leader`、`balance_interval`、`member_lease_ttl` 和独立的管理员令牌，先在该 World/Space 的相关 Worker 使用支持此配置的版本。备用 Cell 的激活仍通过各自的接管协议。 [调度者和拓扑围栏](../../docs/architecture/load-balancing.md#调度者接管)
 
+## MVCC 历史与后端文件
+
+持久部署把 `dbSize`、`dbSizeInUse` 和 `dbSizeQuota` 纳入告警与负载验收。在各 etcd 成员的启动配置中设定统一的历史保留策略，再用容量工具的 `--etcd-retention-seconds` 复现周期模式。历史修订压缩会使早于压缩点的固定修订读取失效，保留窗口需覆盖支持的分页读取时长。当前命令回执和迁移终态的生命周期由业务保留策略管理，使用独立快照验证恢复。etcd 已分配的文件空间与可继续使用的内部空闲空间分别监控。 [etcd 维护文档](https://etcd.io/docs/v3.7/op-guide/maintenance/) · [默认保留下的本机实测](../../docs/benchmark/phase-9-loopback-soak-results.md)
+
 ## 在线备份
 
 在单机 Compose 中使用备份容器通过内部网络读取快照。先将 `CHECKPOINT_DIR` 设置为主机上专用、当前用户可写的绝对路径。容器以当前用户运行，并在此目录暂存快照及校验数据。

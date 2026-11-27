@@ -924,3 +924,16 @@
 | Known Limitations | 需要同一 World/Space 的相关 Worker 支持显式配置。物理跨故障域的控制面恢复时间待验。 |
 | Risks | 当角色租约有效但负载 RPC 持续不可用时，周期评估会延后。 |
 | Next Phase | 完成带 MVCC 历史保留的本机持续发压对照。 |
+
+### Phase 9 · 历史保留与持续存储占用
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 使用同一 Go 运行时完成固定发压的默认保留和周期保留对照。 |
+| Code Changes | 容量工具支持临时 etcd 的历史窗口参数，归档各成员配置、压缩日志和固定修订访问证据。 |
+| Architecture Decisions | 监控文件大小、实际使用及配额。业务回执与迁移结果使用应用保留策略，存储历史由 etcd 保留策略处理。 |
+| Test Results | Python 工具测试通过，三投票成员各自拒绝已压缩修订且当前可读。两次正式窗口均完成发压，应用和 Tick 失败为零。 |
+| Benchmark Results | 60 秒周期保留组结束时最大后端文件为 320,552,960 B，最大实际占用为 189,300,736 B，最慢 Worker 为 10.638 Hz。 [对照与原始数据](../benchmark/phase-9-retention-soak-results.md) |
+| Known Limitations | 每种配置一个本机窗口，目标节拍、生产保留时长及独立故障域待验。 |
+| Risks | 保留窗口影响固定修订读取和存储占用，生产容量取决于实测工作集与独立部署。 |
+| Next Phase | 在获准的独立物理环境验收容量、故障域、恢复目标和客户端中断。 |

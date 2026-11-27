@@ -212,3 +212,36 @@ func TestBeginTickHandoffBatchRetainsUnknownIntent(t *testing.T) {
 		}
 	}
 }
+
+func TestBeginTickHandoffBatchUsesMemberPresentAtRead(t *testing.T) {
+	ctx := context.Background()
+	kv := &handoffKV{Memory: authoritykv.NewMemory()}
+	s, source, oldTarget := setupTopology(t, kv)
+	starts := batchStarts(t, s, source, oldTarget, 2)
+	request := tickBatchRequest(oldTarget, starts)
+	restart := testMember(oldTarget.Node, "east", "new-boot")
+	if err := s.Attach(ctx, restart); err != nil {
+		t.Fatal(err)
+	}
+	kv.batchReads, kv.pointReads, kv.writes = 0, 0, 0
+	prepared, err := s.BeginTickHandoffBatch(ctx, source, request)
+	if err != nil || prepared.Target != restart || len(prepared.Included) != 2 {
+		t.Fatalf("prepare did not use the new target incarnation: %+v, %v", prepared, err)
+	}
+	assertReadCounts(t, kv, 1, 1)
+	newTarget := memberIdentity(restart)
+	for _, ref := range request.Moves {
+		row := storedRecord(t, s, ref.Entity)
+		if row.Migration == nil || row.Migration.Target != newTarget {
+			t.Fatalf("prepared intent points to the replaced target: %+v", row)
+		}
+	}
+	for _, stage := range []Stage{Frozen, Transferring} {
+		if _, err := s.AdvanceBatch(ctx, source, source, newTarget, request.Moves, stage); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if rows, err := s.AdvanceBatch(ctx, oldTarget, source, oldTarget, request.Moves, TargetReady); rows != nil || !errors.Is(err, ErrFenced) {
+		t.Fatalf("replaced target accepted the original intent: %+v, %v", rows, err)
+	}
+}

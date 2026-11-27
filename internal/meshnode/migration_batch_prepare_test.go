@@ -3,6 +3,7 @@ package meshnode
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -14,8 +15,13 @@ import (
 	"distributed_world_engine/internal/authoritykv"
 )
 
+type prepareTestBackend interface {
+	authoritykv.ScopedStore
+	authoritykv.RevisionStore
+}
+
 type prepareTestKV struct {
-	*authoritykv.Memory
+	prepareTestBackend
 	pointReads   atomic.Int32
 	exactReads   atomic.Int32
 	casAttempts  atomic.Int32
@@ -26,17 +32,17 @@ type prepareTestKV struct {
 
 func (k *prepareTestKV) Get(ctx context.Context, key string) (authoritykv.Value, bool, error) {
 	k.pointReads.Add(1)
-	return k.Memory.Get(ctx, key)
+	return k.prepareTestBackend.Get(ctx, key)
 }
 
 func (k *prepareTestKV) GetMany(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
 	k.exactReads.Add(1)
-	return k.Memory.GetMany(ctx, keys)
+	return k.prepareTestBackend.GetMany(ctx, keys)
 }
 
 func (k *prepareTestKV) TransactRevision(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, int64, error) {
 	k.casAttempts.Add(1)
-	ok, revision, err := k.Memory.TransactRevision(ctx, checks, writes)
+	ok, revision, err := k.prepareTestBackend.TransactRevision(ctx, checks, writes)
 	for _, write := range writes {
 		if !strings.HasSuffix(write.Key, "/migration-barrier") {
 			continue
@@ -62,7 +68,7 @@ func (k *prepareTestKV) TransactRevision(ctx context.Context, checks []authority
 func TestTickHandoffPreparationUsesOneReadAndOneCAS(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	kv := &prepareTestKV{Memory: authoritykv.NewMemory()}
+	kv := &prepareTestKV{prepareTestBackend: authoritykv.NewMemory()}
 	fixture := newControlledHandoff(t, ctx, kv, 1, true)
 	source, target := fixture.nodes[0], fixture.nodes[1]
 	indices := make([]int, len(fixture.before))
@@ -102,9 +108,25 @@ func TestTickHandoffPreparationUsesOneReadAndOneCAS(t *testing.T) {
 }
 
 func TestTickHandoffPreparationLostACKReconcilesOriginalIDs(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	t.Run("memory", func(t *testing.T) {
+		verifyLostPreparationACK(t, authoritykv.NewMemory())
+	})
+	if endpoint := os.Getenv("DWE_TEST_ETCD"); endpoint != "" {
+		t.Run("native", func(t *testing.T) {
+			backend, err := authoritykv.NewEtcd([]string{endpoint}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			verifyLostPreparationACK(t, backend)
+		})
+	}
+}
+
+func verifyLostPreparationACK(t *testing.T, backend prepareTestBackend) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	kv := &prepareTestKV{Memory: authoritykv.NewMemory()}
+	kv := &prepareTestKV{prepareTestBackend: backend}
 	fixture := newControlledHandoff(t, ctx, kv, 1, true)
 	source, target := fixture.nodes[0], fixture.nodes[1]
 	kv.loseAck.Store(true)

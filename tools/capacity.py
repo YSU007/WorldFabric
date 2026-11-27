@@ -105,17 +105,47 @@ def fetch_worker_metrics(address):
     return raw
 
 
+def start_etcd(services, binary, data_dir, dest, clients, peers):
+    endpoints = ["http://" + client for client in clients]
+    peer_endpoints = ["http://" + peer for peer in peers]
+    names = ["capacity"] if len(endpoints) == 1 else [f"capacity-{i}" for i in range(len(endpoints))]
+    initial_cluster = ",".join(f"{name}={peer}" for name, peer in zip(names, peer_endpoints, strict=True))
+    checks = []
+    for name, endpoint, peer in zip(names, endpoints, peer_endpoints, strict=True):
+        log_name = "etcd.log" if len(names) == 1 else f"etcd-{name}.log"
+        store = services.enter_context(process([
+            binary, "--name", name, "--data-dir", str(data_dir / name),
+            "--listen-client-urls", endpoint, "--advertise-client-urls", endpoint,
+            "--listen-peer-urls", peer, "--initial-advertise-peer-urls", peer,
+            "--initial-cluster", initial_cluster, "--initial-cluster-token", data_dir.name,
+            "--enable-grpc-gateway=true",
+        ], dest / log_name))
+        checks.append((store, endpoint + "/readyz"))
+    wait_ready(checks)
+    (dest / "etcd-layout.json").write_text(json.dumps(
+        {"configured_members": [{"name": name, "client": client, "peer": peer}
+                                for name, client, peer in zip(names, endpoints, peer_endpoints, strict=True)]},
+        indent=2,
+    ) + "\n")
+    return endpoints
+
+
 def run_case(args, scenario, workers, binaries):
     name = f"{scenario}-{workers}"
     dest = args.output / name
     dest.mkdir(mode=0o700)
     with tempfile.TemporaryDirectory(prefix="dwe-capacity-") as data_dir, ExitStack() as services:
-        client, peer, *worker_ports = addresses(2 + 2 * workers)
+        ports = addresses(2 * (args.etcd_members + workers))
+        store_clients = ports[:args.etcd_members]
+        store_peers = ports[args.etcd_members:2 * args.etcd_members]
+        worker_ports = ports[2 * args.etcd_members:]
         clients, diagnostics = worker_ports[:workers], worker_ports[workers:]
-        endpoint, peer_endpoint = "http://" + client, "http://" + peer
-        config = Path(data_dir) / "mesh.json"
+        data = Path(data_dir)
+        endpoints = start_etcd(services, binaries["etcd"], data, dest, store_clients, store_peers)
+        store_urls = ",".join(endpoints)
+        config = data / "mesh.json"
         settings = mesh_config(workers, scenario, args)
-        settings["store_endpoints"] = [endpoint]
+        settings["store_endpoints"] = endpoints
         if args.scoped_work_index or args.revisioned_work_index:
             settings["scoped_work_index"] = True
         if args.revisioned_work_index:
@@ -126,18 +156,11 @@ def run_case(args, scenario, workers, binaries):
             settings["durable_handoff_batch"] = True
         config.write_text(json.dumps(settings))
         config.chmod(0o600)
-        store = services.enter_context(process([
-            binaries["etcd"], "--name", "capacity", "--data-dir", str(Path(data_dir) / "etcd"),
-            "--listen-client-urls", endpoint, "--advertise-client-urls", endpoint,
-            "--listen-peer-urls", peer_endpoint, "--initial-advertise-peer-urls", peer_endpoint,
-            "--initial-cluster", "capacity=" + peer_endpoint, "--enable-grpc-gateway=true",
-        ], dest / "etcd.log"))
-        wait_ready([(store, endpoint + "/readyz")])
         checks = []
         for i, (address, ops) in enumerate(zip(clients, diagnostics)):
             command = [
                 binaries["worldd"], "-mesh", str(config), "-node", f"node-{i}",
-                "-listen", address, "-advertise", "http://" + address, "-store", endpoint,
+                "-listen", address, "-advertise", "http://" + address, "-store", store_urls,
                 "-ops-listen", ops,
             ]
             if i == args.profile_worker:
@@ -214,6 +237,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="new directory for reports and logs")
     parser.add_argument("--workers", type=int, choices=(1, 2, 4, 8), nargs="+", default=[1, 2, 4, 8])
+    parser.add_argument("--etcd-members", type=int, choices=(1, 3), default=1,
+                        help="number of local etcd voting members")
     parser.add_argument("--scenarios", choices=("mmo", "slg"), nargs="+", default=["mmo", "slg"])
     parser.add_argument("--entities", type=int, default=64)
     parser.add_argument("--observers", type=int, default=8)

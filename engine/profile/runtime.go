@@ -45,6 +45,12 @@ type CandidateRuntime interface {
 	QueryCandidates(ctx context.Context, regions []foundation.Bounds, globalKind string) ([]entity.View, error)
 }
 
+// ChunkCandidateRuntime optionally uses a bounded coarse coverage for large
+// batches. Implementations return the covered stored positions and globalKind.
+type ChunkCandidateRuntime interface {
+	QueryChunkCandidates(ctx context.Context, bounds foundation.Bounds, coverage *interest.ChunkCoverage, globalKind string) ([]entity.View, error)
+}
+
 // SystemRuntime gives a trusted controller the authoritative revision and
 // a conditional, receipt-free velocity update.
 type SystemRuntime interface {

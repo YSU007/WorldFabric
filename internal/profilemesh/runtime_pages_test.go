@@ -61,3 +61,40 @@ func TestCandidateRuntimeSignalsLegacyWorkerAndPeer(t *testing.T) {
 		}
 	}
 }
+
+func TestChunkCandidateRuntimeSignalsLegacyEntryWithPreciseCandidateSupport(t *testing.T) {
+	config := mesh.Config{ClientToken: "observations", Secret: "peer"}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST "+mesh.CandidateQueryPath, func(w http.ResponseWriter, r *http.Request) {
+		// An f88e380 entry exposes the endpoint and strictly decodes
+		// requests without the new chunk_coverage field.
+		var legacy struct {
+			mesh.PageCursor
+			Bounds     foundation.Bounds   `json:"bounds"`
+			Regions    []foundation.Bounds `json:"regions,omitempty"`
+			GlobalKind string              `json:"global_kind,omitempty"`
+		}
+		if err := mesh.Decode(w, r, &legacy); err != nil {
+			mesh.WriteError(w, http.StatusBadRequest, "invalid_request", "invalid mesh request")
+			return
+		}
+		mesh.WriteJSON(w, http.StatusOK, nil)
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	runtime, err := New(config, []string{server.URL}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	mask, err := interest.NewChunkCoverage(foundation.GridCoord{}, foundation.GridCoord{}, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runtime.QueryChunkCandidates(ctx, foundation.Bounds{}, mask, "troop"); !errors.Is(err, profile.ErrCandidateQueryUnsupported) {
+		t.Fatalf("legacy decoder did not trigger fallback for coverage: %v", err)
+	}
+	if _, err := runtime.QueryCandidates(ctx, []foundation.Bounds{{}}, "troop"); err != nil {
+		t.Fatalf("precise candidate request failed against prior version: %v", err)
+	}
+}

@@ -10,6 +10,7 @@ import (
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/ghost"
+	"distributed_world_engine/engine/interest"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -29,6 +30,24 @@ type regionKey struct {
 	bounds     foundation.Bounds
 	globalKind string
 	regions    string
+	coverage   chunkCoverageKey
+}
+
+type chunkCoverageKey struct {
+	origin        foundation.GridCoord
+	width, height uint32
+	size          float64
+	bits          string
+}
+
+func coverageKey(coverage *interest.ChunkCoverage) chunkCoverageKey {
+	if coverage == nil {
+		return chunkCoverageKey{}
+	}
+	return chunkCoverageKey{
+		origin: coverage.Origin, size: coverage.Size,
+		width: coverage.Width, height: coverage.Height, bits: string(coverage.Bits),
+	}
 }
 
 type cacheEntry struct {
@@ -61,7 +80,7 @@ func (c *Cache) Pull(ctx context.Context, key string, bounds foundation.Bounds,
 	return c.PullSelected(ctx, key, mesh.ReplicaRequest{Bounds: bounds}, fetch)
 }
 
-// PullSelected shares a feed cursor only when the bounds and global kind agree.
+// PullSelected shares a feed cursor only for the same candidate shape.
 func (c *Cache) PullSelected(ctx context.Context, key string, selection mesh.ReplicaRequest,
 	fetch func(context.Context, mesh.ReplicaRequest) (mesh.ReplicaFrame, error),
 ) ([]ghost.Replica, error) {
@@ -72,10 +91,12 @@ func (c *Cache) PullSelected(ctx context.Context, key string, selection mesh.Rep
 		return nil, err
 	}
 
+	region := regionKey{
+		source: key, bounds: selection.Bounds, globalKind: selection.GlobalKind,
+		regions: regionListKey(selection.Regions), coverage: coverageKey(selection.ChunkCoverage),
+	}
 	c.mu.Lock()
-	entry, err := c.lookup(regionKey{
-		source: key, bounds: selection.Bounds, globalKind: selection.GlobalKind, regions: regionListKey(selection.Regions),
-	})
+	entry, err := c.lookup(region)
 	if err != nil {
 		c.mu.Unlock()
 		return nil, err
@@ -89,7 +110,10 @@ func (c *Cache) PullSelected(ctx context.Context, key string, selection mesh.Rep
 		c.mu.Unlock()
 		return previous.copyReplicas(), nil
 	}
-	req := mesh.ReplicaRequest{Bounds: selection.Bounds, GlobalKind: selection.GlobalKind, Regions: selection.Regions}
+	req := mesh.ReplicaRequest{
+		Bounds: selection.Bounds, GlobalKind: selection.GlobalKind,
+		Regions: selection.Regions, ChunkCoverage: selection.ChunkCoverage,
+	}
 	if previous != nil && !entry.forceReset {
 		req.Generation, req.After = previous.generation, previous.sequence
 	}

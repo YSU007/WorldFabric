@@ -146,6 +146,24 @@ func (g *Game) cameraViews(ctx context.Context, selections []cameraSelection) ([
 					bounds.Max.X, bounds.Max.Y = max(bounds.Max.X, region.Max.X), max(bounds.Max.Y, region.Max.Y)
 				}
 			}
+		} else if runtime, ok := g.runtime.(profile.ChunkCandidateRuntime); ok {
+			envelope, coverage, troopCandidates, err := g.cameraChunkCoverage(ctx, selections)
+			if err != nil {
+				return nil, time.Time{}, err
+			}
+			if coverage != nil {
+				kind := ""
+				if troopCandidates {
+					kind = KindTroop
+				}
+				views, err := runtime.QueryChunkCandidates(ctx, envelope, coverage, kind)
+				if err == nil {
+					return uniqueCameraViews(views), g.config.Now().UTC(), nil
+				}
+				if !errors.Is(err, profile.ErrCandidateQueryUnsupported) {
+					return nil, time.Time{}, err
+				}
+			}
 		}
 	}
 
@@ -165,13 +183,9 @@ func (g *Game) cameraViews(ctx context.Context, selections []cameraSelection) ([
 // cameraRegions computes a conservative union for stored positions. The
 // final membership check still uses the exact grid and camera rules.
 func (g *Game) cameraRegions(selections []cameraSelection) ([]foundation.Bounds, bool, bool) {
-	world := g.config.Bounds
-	maxOwned := foundation.Vec2{
-		X: math.Nextafter(world.Max.X, world.Min.X), Y: math.Nextafter(world.Max.Y, world.Min.Y),
-	}
+	world := g.cameraWorldBounds()
 	lo, _ := foundation.LocateGrid(world.Min, g.config.ChunkSize)
-	hi, _ := foundation.LocateGrid(maxOwned, g.config.ChunkSize)
-	world.Max = maxOwned
+	hi, _ := foundation.LocateGrid(world.Max, g.config.ChunkSize)
 
 	var regions []foundation.Bounds
 	seen := make(map[foundation.Bounds]struct{})
@@ -209,19 +223,7 @@ func (g *Game) cameraRegions(selections []cameraSelection) ([]foundation.Bounds,
 			if coord.X < lo.X || coord.X > hi.X || coord.Y < lo.Y || coord.Y > hi.Y {
 				continue
 			}
-			size := g.config.ChunkSize
-			// Widen rounded chunk edges outward. Exact membership uses
-			// LocateGrid in the final projection, so this may overfetch.
-			chunk := foundation.Bounds{
-				Min: foundation.Vec2{
-					X: math.Nextafter(float64(coord.X)*size, math.Inf(-1)),
-					Y: math.Nextafter(float64(coord.Y)*size, math.Inf(-1)),
-				},
-				Max: foundation.Vec2{
-					X: math.Nextafter(float64(coord.X+1)*size, math.Inf(1)),
-					Y: math.Nextafter(float64(coord.Y+1)*size, math.Inf(1)),
-				},
-			}
+			chunk := chunkSpanBounds(coord, coord, g.config.ChunkSize)
 			if !add(intersectBounds(bounds, chunk)) {
 				return nil, troopCandidates, false
 			}
@@ -238,6 +240,28 @@ func (g *Game) cameraRegions(selections []cameraSelection) ([]foundation.Bounds,
 		return 0
 	})
 	return regions, troopCandidates, true
+}
+
+func (g *Game) cameraWorldBounds() foundation.Bounds {
+	world := g.config.Bounds
+	world.Max.X = math.Nextafter(world.Max.X, world.Min.X)
+	world.Max.Y = math.Nextafter(world.Max.Y, world.Min.Y)
+	return world
+}
+
+func chunkSpanBounds(lo, hi foundation.GridCoord, size float64) foundation.Bounds {
+	// Widen rounded chunk edges outward. Exact membership still uses
+	// LocateGrid in the final projection.
+	return foundation.Bounds{
+		Min: foundation.Vec2{
+			X: math.Nextafter(float64(lo.X)*size, math.Inf(-1)),
+			Y: math.Nextafter(float64(lo.Y)*size, math.Inf(-1)),
+		},
+		Max: foundation.Vec2{
+			X: math.Nextafter(float64(hi.X+1)*size, math.Inf(1)),
+			Y: math.Nextafter(float64(hi.Y+1)*size, math.Inf(1)),
+		},
+	}
 }
 
 func intersectBounds(a, b foundation.Bounds) foundation.Bounds {

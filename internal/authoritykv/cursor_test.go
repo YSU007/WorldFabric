@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os/exec"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -110,7 +111,7 @@ func TestNativeEtcdSnapshotPageReportsCompaction(t *testing.T) {
 	if err != nil || !page.More || len(page.Values) != 1 {
 		t.Fatalf("pin native snapshot = %+v, %v", page, err)
 	}
-	ok, later, err := client.TransactRevision(ctx, nil, []Write{{Key: "p/c"}})
+	ok, later, err := client.TransactRevision(ctx, nil, []Write{{Key: "p/b", Data: []byte("changed")}, {Key: "p/c"}})
 	if !ok || later <= page.Revision || err != nil {
 		t.Fatalf("advance native revision = %v, %d, %v", ok, later, err)
 	}
@@ -120,5 +121,10 @@ func TestNativeEtcdSnapshotPageReportsCompaction(t *testing.T) {
 	}
 	if _, err := client.ReadSnapshotPage(ctx, "p/", page.Values[0].Key, page.Revision, 1); !errors.Is(err, ErrSnapshotCompacted) {
 		t.Fatalf("compacted revision %d returned %v", page.Revision, err)
+	}
+	values, revision, err := client.GetManyFiltered(ctx, []string{"p/c", "p/a", "p/b", "p/optional"},
+		map[string]int64{"p/a": page.Revision, "p/b": page.Revision})
+	if err != nil || revision < later || !slices.Equal(keys(values), []string{"p/c", "p/b"}) || string(values[1].Data) != "changed" {
+		t.Fatalf("latest mixed read after compaction = %+v at %d, %v", values, revision, err)
 	}
 }

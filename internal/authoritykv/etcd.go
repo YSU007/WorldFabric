@@ -70,6 +70,7 @@ func NewEtcd(endpoints []string, client *http.Client) (*Etcd, error) {
 
 var _ RevisionStore = (*Etcd)(nil)
 var _ ChangedStore = (*Etcd)(nil)
+var _ FilteredStore = (*Etcd)(nil)
 var _ PagedStore = (*Etcd)(nil)
 
 type responseHeader struct {
@@ -331,7 +332,7 @@ func (e *Etcd) TransactRevision(ctx context.Context, checks []Check, writes []Wr
 // GetMany uses an unconditional, read-only transaction so the exact keys
 // share one etcd revision. Retrying this operation cannot repeat a write.
 func (e *Etcd) GetMany(ctx context.Context, keys []string) ([]Value, error) {
-	rows, _, err := e.getMany(ctx, keys, 0)
+	rows, _, err := e.getMany(ctx, keys, exactReadFilter{})
 	return rows, err
 }
 
@@ -339,23 +340,29 @@ func (e *Etcd) GetManyAfter(ctx context.Context, keys []string, after int64) ([]
 	if after < 1 {
 		return nil, 0, fmt.Errorf("%w: invalid changed read revision", ErrInvalid)
 	}
-	return e.getMany(ctx, keys, after)
+	return e.getMany(ctx, keys, exactReadFilter{uniform: after})
 }
 
-func (e *Etcd) getMany(ctx context.Context, keys []string, after int64) ([]Value, int64, error) {
-	if err := validateReadBatch(keys); err != nil {
+func (e *Etcd) GetManyFiltered(ctx context.Context, keys []string, after map[string]int64) ([]Value, int64, error) {
+	return e.getMany(ctx, keys, exactReadFilter{after: after})
+}
+
+func (e *Etcd) getMany(ctx context.Context, keys []string, filter exactReadFilter) ([]Value, int64, error) {
+	floor, err := filter.validate(keys)
+	if err != nil {
 		return nil, 0, err
 	}
-	request := txnRequest{Success: make([]wireOperation, len(keys))}
-	if after > 0 {
-		request.Compare = make([]wireCompare, len(keys))
+	comparisons := len(filter.after)
+	if filter.uniform > 0 {
+		comparisons = len(keys)
 	}
+	request := txnRequest{Compare: make([]wireCompare, 0, comparisons), Success: make([]wireOperation, len(keys))}
 	for i, key := range keys {
 		wireKey := []byte(key)
-		op := &rangeRequest{Key: wireKey, MinModRevision: after}
-		request.Success[i].Range = op
+		after, minimum := filter.revisions(key)
+		request.Success[i].Range = &rangeRequest{Key: wireKey, MinModRevision: minimum}
 		if after > 0 {
-			request.Compare[i] = wireCompare{Key: wireKey, Target: "VERSION", Result: "GREATER", Version: "0"}
+			request.Compare = append(request.Compare, wireCompare{Key: wireKey, Target: "VERSION", Result: "GREATER", Version: "0"})
 		}
 	}
 	body, err := json.Marshal(request)
@@ -370,7 +377,7 @@ func (e *Etcd) getMany(ctx context.Context, keys []string, after int64) ([]Value
 		}
 		raw, err := e.post(ctx, e.endpoint(start, i), txnPath, body)
 		if err == nil {
-			result, revision, err := decodeExactRead(raw, keys, after)
+			result, revision, err := decodeExactRead(raw, keys, filter, floor)
 			if err == nil || errors.Is(err, ErrReadMissing) {
 				return result, revision, err
 			}
@@ -388,7 +395,7 @@ func (e *Etcd) getMany(ctx context.Context, keys []string, after int64) ([]Value
 	return nil, 0, errors.Join(failures...)
 }
 
-func decodeExactRead(raw []byte, keys []string, after int64) ([]Value, int64, error) {
+func decodeExactRead(raw []byte, keys []string, filter exactReadFilter, floor int64) ([]Value, int64, error) {
 	var reply struct {
 		Header    responseHeader `json:"header"`
 		Succeeded bool           `json:"succeeded"`
@@ -400,10 +407,10 @@ func decodeExactRead(raw []byte, keys []string, after int64) ([]Value, int64, er
 		return nil, 0, err
 	}
 	revision := reply.Header.Revision
-	if revision <= 0 || revision < after {
+	if revision <= 0 || revision < floor {
 		return nil, 0, fmt.Errorf("%w: invalid exact read revision", ErrUnavailable)
 	}
-	if !reply.Succeeded && after > 0 && len(reply.Responses) == 0 {
+	if !reply.Succeeded && floor > 0 && len(reply.Responses) == 0 {
 		return nil, 0, ErrReadMissing
 	}
 	if !reply.Succeeded || len(reply.Responses) != len(keys) {
@@ -418,7 +425,8 @@ func decodeExactRead(raw []byte, keys []string, after int64) ([]Value, int64, er
 			continue
 		}
 		row := op.Range.Values[0]
-		if string(row.Key) != keys[i] || row.Revision <= 0 || row.Revision < after || row.Revision > revision {
+		after, minimum := filter.revisions(keys[i])
+		if string(row.Key) != keys[i] || row.Revision <= 0 || row.Revision < minimum || row.Revision > revision {
 			return nil, 0, fmt.Errorf("%w: invalid exact read row", ErrUnavailable)
 		}
 		if row.Revision > after {

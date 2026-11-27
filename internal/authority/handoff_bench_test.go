@@ -223,16 +223,24 @@ func benchmarkNativeMotionHandoffGroup(b *testing.B, grouped bool) {
 // tick sampling and peer phases. Each operation uses the same entity payload
 // with a fresh migration ID. The read and write counters cover only Prepare.
 func BenchmarkNativeTickHandoffPrepare(b *testing.B) {
+	benchmarkNativeTickHandoffReadModes(b, false)
+}
+
+func BenchmarkNativeTickHandoffPrepareHotStale(b *testing.B) {
+	benchmarkNativeTickHandoffReadModes(b, true)
+}
+
+func benchmarkNativeTickHandoffReadModes(b *testing.B, hotStale bool) {
 	for _, sample := range []bool{false, true} {
 		name := "full-read"
 		if sample {
 			name = "tick-sample"
 		}
-		b.Run(name, func(b *testing.B) { benchmarkNativeTickHandoffPrepare(b, sample) })
+		b.Run(name, func(b *testing.B) { benchmarkNativeTickHandoffPrepare(b, sample, hotStale) })
 	}
 }
 
-func benchmarkNativeTickHandoffPrepare(b *testing.B, sample bool) {
+func benchmarkNativeTickHandoffPrepare(b *testing.B, sample, hotStale bool) {
 	b.StopTimer()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -289,6 +297,14 @@ func benchmarkNativeTickHandoffPrepare(b *testing.B, sample bool) {
 		intent := "prepare-" + strconv.Itoa(i)
 		for j := range request.Moves {
 			request.Moves[j].ID = intent
+			if hotStale && j%4 == 0 {
+				record := records[j]
+				if _, err := store.Commit(ctx, source, record, Update{
+					State: moving(record.State, 3), Timers: record.Timers,
+				}); err != nil {
+					b.Fatalf("advance a hot source sample: %v", err)
+				}
+			}
 		}
 		*transport = countedScanHTTP{}
 		var prepared TickHandoffPreparation
@@ -309,10 +325,14 @@ func benchmarkNativeTickHandoffPrepare(b *testing.B, sample bool) {
 		total.bytes += transport.bytes
 		total.requestBytes += transport.requestBytes
 	}
-	for _, move := range request.Moves {
+	for i, move := range request.Moves {
+		x := float64(2)
+		if hotStale && i%4 == 0 {
+			x = 3
+		}
 		row, err := store.Get(ctx, move.Entity)
 		if err != nil || row.Migration == nil || row.Migration.ID != move.ID || row.Migration.Stage != Transferring ||
-			row.State.Position.X != 2 || row.Migration.Destination.Position.X != 12 ||
+			row.State.Position.X != x || row.Migration.Destination.Position.X != x+10 ||
 			!bytes.Equal(row.Migration.Destination.Components["private"].Data, private) ||
 			len(row.Timers) != 1 || !sameTimers(row.Timers, row.Migration.Timers) {
 			b.Fatalf("invalid prepared row %d: migration=%v err=%v", move.Entity, row.Migration != nil, err)

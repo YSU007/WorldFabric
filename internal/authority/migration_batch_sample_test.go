@@ -15,6 +15,8 @@ import (
 type sampledHandoffKV struct {
 	handoffKV
 	keysets [][]string
+	filters []map[string]int64
+	results [][]string
 }
 
 func newSampledHandoffKV() *sampledHandoffKV {
@@ -23,11 +25,31 @@ func newSampledHandoffKV() *sampledHandoffKV {
 
 func (k *sampledHandoffKV) GetMany(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
 	k.keysets = append(k.keysets, slices.Clone(keys))
-	return k.handoffKV.GetMany(ctx, keys)
+	k.filters = append(k.filters, nil)
+	values, err := k.handoffKV.GetMany(ctx, keys)
+	k.addResult(values)
+	return values, err
+}
+
+func (k *sampledHandoffKV) GetManyFiltered(ctx context.Context, keys []string, after map[string]int64) ([]authoritykv.Value, int64, error) {
+	k.keysets = append(k.keysets, slices.Clone(keys))
+	k.filters = append(k.filters, after)
+	k.batchReads++
+	values, revision, err := k.Memory.GetManyFiltered(ctx, keys, after)
+	k.addResult(values)
+	return values, revision, err
+}
+
+func (k *sampledHandoffKV) addResult(values []authoritykv.Value) {
+	keys := make([]string, 0, len(values))
+	for _, value := range values {
+		keys = append(keys, value.Key)
+	}
+	k.results = append(k.results, keys)
 }
 
 func (k *sampledHandoffKV) resetReads() {
-	k.keysets = nil
+	k.keysets, k.filters, k.results = nil, nil, nil
 	k.batchReads, k.pointReads, k.writes = 0, 0, 0
 }
 
@@ -46,15 +68,17 @@ func requireSampledRead(t *testing.T, s *Store, kv *sampledHandoffKV, request Ti
 		t.Fatalf("missing read %d in %v", ordinal, kv.keysets)
 	}
 	keys := kv.keysets[ordinal]
-	wantCount := 3 + len(request.Moves)
-	if wantFull {
-		wantCount += len(request.Moves)
-	}
-	if len(keys) != wantCount || !slices.Contains(keys, s.topologyKey()) || !slices.Contains(keys, s.memberKey(request.TargetNode)) {
+	if len(keys) != 3+2*len(request.Moves) || !slices.Contains(keys, s.topologyKey()) || !slices.Contains(keys, s.memberKey(request.TargetNode)) {
 		t.Fatalf("read %d keys %v", ordinal, keys)
 	}
+	filters := kv.filters[ordinal]
+	if (filters == nil) != wantFull || (!wantFull && len(filters) != len(request.Moves)) {
+		t.Fatalf("read %d wrong filters %v", ordinal, filters)
+	}
 	for _, move := range request.Moves {
-		if slices.Contains(keys, s.recordKey(move.Entity)) != wantFull || !slices.Contains(keys, s.migrationKey(move.Entity, move.ID)) {
+		record := s.recordKey(move.Entity)
+		if !slices.Contains(keys, record) || !slices.Contains(keys, s.migrationKey(move.Entity, move.ID)) ||
+			(!wantFull && filters[record] <= 0) {
 			t.Fatalf("unexpected canonical or stamp key in read %d: %v", ordinal, keys)
 		}
 	}
@@ -82,6 +106,12 @@ func TestSampledHandoffOmitsCanonicalValuesAndIgnoresOuterPayload(t *testing.T) 
 	}
 	assertReadCounts(t, &kv.handoffKV, 1, 1)
 	requireSampledRead(t, s, kv, request, 0, false)
+	for i, move := range request.Moves {
+		key := s.recordKey(move.Entity)
+		if kv.filters[0][key] != samples[i].Revision || slices.Contains(kv.results[0], key) {
+			t.Fatalf("unchanged canonical record was not filtered: %s, %v", key, kv.results[0])
+		}
+	}
 	row := storedRecord(t, s, request.Moves[0].Entity)
 	if row.Deleted || row.State.Position.X != 2 || row.Migration == nil ||
 		row.Migration.Destination.Position.X != 12 || row.State.Components["private"].Data[0] != 1 ||
@@ -129,11 +159,11 @@ func TestSampledHandoffInvalidProvenanceUsesFullRead(t *testing.T) {
 	}
 }
 
-func TestSampledHandoffStaleRowsRetryFromCanonicalWithSameIDs(t *testing.T) {
+func TestSampledHandoffReadsMixedStaleRowsBeforeSingleCAS(t *testing.T) {
 	ctx := context.Background()
 	kv := newSampledHandoffKV()
 	s, source, target := setupTopology(t, kv)
-	starts := batchStarts(t, s, source, target, 3)
+	starts := batchStarts(t, s, source, target, 4)
 	request := tickBatchRequest(target, starts)
 	samples := handoffTickSample(t, s)
 	newState := moving(starts[0].Expected.State, 3)
@@ -152,18 +182,23 @@ func TestSampledHandoffStaleRowsRetryFromCanonicalWithSameIDs(t *testing.T) {
 
 	kv.resetReads()
 	prepared, err := s.BeginTickHandoffBatchFromSample(ctx, source, request, samples)
-	if err != nil || !slices.Equal(prepared.Included, []int{0}) {
+	if err != nil || !slices.Equal(prepared.Included, []int{0, 3}) {
 		t.Fatalf("replanned cohort = %+v, %v", prepared, err)
 	}
-	assertReadCounts(t, &kv.handoffKV, 2, 2)
+	assertReadCounts(t, &kv.handoffKV, 1, 1)
 	requireSampledRead(t, s, kv, request, 0, false)
-	requireSampledRead(t, s, kv, request, 1, true)
+	for i, move := range request.Moves {
+		key := s.recordKey(move.Entity)
+		if slices.Contains(kv.results[0], key) != (i != 3) {
+			t.Fatalf("mixed read omitted changed or returned unchanged canonical row %s", key)
+		}
+	}
 	row := storedRecord(t, s, request.Moves[0].Entity)
 	if row.State.Position.X != 3 || row.Migration == nil || row.Migration.ID != request.Moves[0].ID ||
 		row.Migration.Destination.Position.X != 13 || row.Migration.Stage != Transferring {
 		t.Fatalf("replan changed ID or integrated from old state: %+v", row)
 	}
-	for i, move := range request.Moves[1:] {
+	for i, move := range request.Moves[1:3] {
 		unchanged := storedRecord(t, s, move.Entity)
 		_, stamp, err := kv.Memory.Get(ctx, s.migrationKey(move.Entity, move.ID))
 		if err != nil || stamp || unchanged.Migration != nil || unchanged.Deleted != (i == 1) {
@@ -212,9 +247,8 @@ func TestSampledHandoffPreservesJoinExpiryAndObservesConcurrentClaim(t *testing.
 	if err != nil || !slices.Equal(prepared.Included, []int{0, 1}) {
 		t.Fatalf("prepare after claim: %+v, %v", prepared, err)
 	}
-	assertReadCounts(t, &kv.handoffKV, 2, 2)
+	assertReadCounts(t, &kv.handoffKV, 1, 1)
 	requireSampledRead(t, s, kv, request, 0, false)
-	requireSampledRead(t, s, kv, request, 1, true)
 	row := storedRecord(t, s, grant.Entity)
 	if len(row.Timers) != 0 || row.Migration == nil || len(row.Migration.Timers) != 0 || row.Migration.ID != "move-join" {
 		t.Fatalf("stale sample restored a canceled timer: %+v", row)
@@ -232,7 +266,7 @@ func TestSampledHandoffDoesNotReplayUnknownCommit(t *testing.T) {
 		if !ok || revision <= 0 || err != nil {
 			t.Fatalf("prepare did not durably commit: applied=%t rev=%d err=%v", ok, revision, err)
 		}
-		return false, 0, authoritykv.ErrResultUnknown
+		return false, 0, errors.Join(authoritykv.ErrResultUnknown, authoritykv.ErrReadMissing)
 	}
 	initial, err := s.BeginTickHandoffBatchFromSample(ctx, source, request, samples)
 	if !errors.Is(err, authoritykv.ErrResultUnknown) || !slices.Equal(initial.Included, []int{0, 1}) {
@@ -368,4 +402,44 @@ func TestSampledHandoffRefreshesFrozenTopologyAdmissionOnCompareFailure(t *testi
 			t.Fatalf("unadmitted prepare changed canonical record: %+v", actual)
 		}
 	}
+}
+
+func TestSampledHandoffMissingCanonicalRetriesFullRead(t *testing.T) {
+	ctx := context.Background()
+	kv := newSampledHandoffKV()
+	s, source, target := setupTopology(t, kv)
+	request := tickBatchRequest(target, batchStarts(t, s, source, target, 2))
+	samples := handoffTickSample(t, s)
+	key := s.recordKey(request.Moves[0].Entity)
+	if ok, err := kv.Memory.Transact(ctx, nil, []authoritykv.Write{{Key: key, Delete: true}}); !ok || err != nil {
+		t.Fatalf("delete record before filtered read: %t, %v", ok, err)
+	}
+	kv.resetReads()
+	prepared, err := s.BeginTickHandoffBatchFromSample(ctx, source, request, samples)
+	if !errors.Is(err, ErrNotFound) || len(prepared.Included) != 0 {
+		t.Fatalf("filtered read inferred a missing record: %+v, %v", prepared, err)
+	}
+	assertReadCounts(t, &kv.handoffKV, 2, 0)
+	requireSampledRead(t, s, kv, request, 0, false)
+	requireSampledRead(t, s, kv, request, 1, true)
+}
+
+type rawHandoffBackend interface {
+	authoritykv.ScopedStore
+	authoritykv.RevisionStore
+}
+
+func TestSampledHandoffWithoutFilteredBackendUsesFullRead(t *testing.T) {
+	ctx := context.Background()
+	kv := newSampledHandoffKV()
+	s, source, target := setupTopology(t, struct{ rawHandoffBackend }{kv})
+	request := tickBatchRequest(target, batchStarts(t, s, source, target, 2))
+	samples := handoffTickSample(t, s)
+	kv.resetReads()
+	prepared, err := s.BeginTickHandoffBatchFromSample(ctx, source, request, samples)
+	if err != nil || !slices.Equal(prepared.Included, []int{0, 1}) {
+		t.Fatalf("full read on legacy backend: %+v, %v", prepared, err)
+	}
+	assertReadCounts(t, &kv.handoffKV, 1, 1)
+	requireSampledRead(t, s, kv, request, 0, true)
 }

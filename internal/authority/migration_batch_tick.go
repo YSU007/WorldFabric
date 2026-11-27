@@ -3,6 +3,7 @@ package authority
 import (
 	"context"
 	"errors"
+	"math"
 	"time"
 
 	"distributed_world_engine/engine/entity"
@@ -10,6 +11,8 @@ import (
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
+
+var errTickSampleMissing = errors.New("filtered tick sample key is missing")
 
 // TickHandoffBatch identifies a cohort sampled by a fixed-step worker. The
 // target and geometry are hints and must match the committed topology.
@@ -36,7 +39,7 @@ type TickHandoffPreparation struct {
 // durably and the authority CAS commits. A known failure returns no selected
 // moves. A potentially applied batch returns the original request indices.
 func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, request TickHandoffBatch) (TickHandoffPreparation, error) {
-	result, err := s.beginTickHandoffBatch(ctx, actor, request, nil)
+	result, err := s.beginTickHandoffBatch(ctx, actor, request, nil, nil)
 	if err == errHandoffBatchCompareFailed {
 		err = ErrConflict
 	}
@@ -46,17 +49,21 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 // BeginTickHandoffBatchFromSample uses canonical tick records in the same
 // order as request.Moves. Their exact stored revisions participate in the
 // same transaction as the members, topology and migration stamps. Missing
-// provenance or a confirmed compare failure uses the full-read path with the
-// original move IDs and cutoff.
+// provenance, a missing filtered key or a confirmed compare failure uses the
+// full-read path with the original move IDs and cutoff.
 func (s *Store) BeginTickHandoffBatchFromSample(ctx context.Context, actor mesh.Identity, request TickHandoffBatch,
 	samples []Record,
 ) (TickHandoffPreparation, error) {
+	backend, ok := s.kv.(authoritykv.FilteredStore)
+	if !ok {
+		return s.BeginTickHandoffBatch(ctx, actor, request)
+	}
 	captured := s.tickHandoffRecords(request.Moves, samples)
 	if captured == nil {
 		return s.BeginTickHandoffBatch(ctx, actor, request)
 	}
-	result, err := s.beginTickHandoffBatch(ctx, actor, request, captured)
-	if err == errHandoffBatchCompareFailed {
+	result, err := s.beginTickHandoffBatch(ctx, actor, request, captured, backend)
+	if err == errHandoffBatchCompareFailed || err == errTickSampleMissing {
 		return s.BeginTickHandoffBatch(ctx, actor, request)
 	}
 	return result, err
@@ -69,7 +76,7 @@ func (s *Store) tickHandoffRecords(moves []HandoffRef, samples []Record) []Recor
 	captured := make([]Record, len(moves))
 	for i, sample := range samples {
 		row, valid := s.motionBase(sample)
-		if !valid || row.Authority.Entity != moves[i].Entity {
+		if !valid || row.Authority.Entity != moves[i].Entity || row.Revision == math.MaxInt64 {
 			return nil
 		}
 		captured[i] = row
@@ -78,7 +85,7 @@ func (s *Store) tickHandoffRecords(moves []HandoffRef, samples []Record) []Recor
 }
 
 func (s *Store) beginTickHandoffBatch(ctx context.Context, actor mesh.Identity, request TickHandoffBatch,
-	captured []Record,
+	captured []Record, backend authoritykv.FilteredStore,
 ) (TickHandoffPreparation, error) {
 	var result TickHandoffPreparation
 	count := len(request.Moves)
@@ -93,11 +100,7 @@ func (s *Store) beginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 		request.Cutoff.IsZero() || request.Step <= 0 {
 		return result, ErrConflict
 	}
-	capacity := 3 + count
-	if captured == nil {
-		capacity += count
-	}
-	keys := make([]string, 0, capacity)
+	keys := make([]string, 0, 3+2*count)
 	keys = append(keys, s.topologyKey(), s.memberKey(actor.Node), s.memberKey(request.TargetNode))
 	seen := make(map[foundation.EntityID]struct{}, count)
 	for _, move := range request.Moves {
@@ -108,12 +111,9 @@ func (s *Store) beginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 			return result, ErrConflict
 		}
 		seen[move.Entity] = struct{}{}
-		if captured == nil {
-			keys = append(keys, s.recordKey(move.Entity))
-		}
-		keys = append(keys, s.migrationKey(move.Entity, move.ID))
+		keys = append(keys, s.recordKey(move.Entity), s.migrationKey(move.Entity, move.ID))
 	}
-	reads, err := s.readHandoffBatch(ctx, keys...)
+	reads, err := s.readTickHandoff(ctx, keys, captured, backend)
 	if err != nil {
 		return result, err
 	}
@@ -134,7 +134,8 @@ func (s *Store) beginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 		captured = make([]Record, count)
 	}
 	for i, move := range request.Moves {
-		if !useSample {
+		key := s.recordKey(move.Entity)
+		if !useSample || reads.values[key].Revision != 0 {
 			current, err := s.recordAt(ctx, reads.get, move.Entity)
 			if err != nil {
 				return result, err
@@ -216,6 +217,51 @@ func (s *Store) beginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 		return TickHandoffPreparation{}, err
 	}
 	return result, nil
+}
+
+// In the filtered path a missing canonical value means the key was present
+// with a revision no newer than the private sample. The CAS still checks its
+// exact revision. Controls and migration stamps always carry full values.
+func (s *Store) readTickHandoff(ctx context.Context, keys []string, captured []Record,
+	backend authoritykv.FilteredStore,
+) (*exactRead, error) {
+	if captured == nil {
+		return s.readHandoffBatch(ctx, keys...)
+	}
+	if _, ok := s.kv.(authoritykv.RevisionStore); !ok {
+		return nil, ErrHandoffBatchLimit
+	}
+	filters := make(map[string]int64, len(captured))
+	var floor int64
+	for _, row := range captured {
+		filters[s.recordKey(row.Authority.Entity)] = row.Revision
+		floor = max(floor, row.Revision)
+	}
+	values, revision, err := backend.GetManyFiltered(ctx, keys, filters)
+	if errors.Is(err, authoritykv.ErrReadMissing) {
+		return nil, errTickSampleMissing
+	}
+	if errors.Is(err, authoritykv.ErrReadLimit) {
+		return nil, ErrHandoffBatchLimit
+	}
+	if err != nil {
+		return nil, err
+	}
+	if revision < floor {
+		return nil, authoritykv.ErrUnavailable
+	}
+	reads := &exactRead{kv: s.kv, values: make(map[string]authoritykv.Value, len(keys))}
+	for _, key := range keys {
+		reads.values[key] = authoritykv.Value{}
+	}
+	for _, value := range values {
+		previous, requested := reads.values[value.Key]
+		if !requested || previous.Revision != 0 || value.Revision <= filters[value.Key] || value.Revision > revision {
+			return nil, authoritykv.ErrUnavailable
+		}
+		reads.values[value.Key] = value
+	}
+	return reads, nil
 }
 
 func tickHandoffReplay(count int) (TickHandoffPreparation, error) {

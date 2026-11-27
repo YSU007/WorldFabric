@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 )
 
 var (
@@ -84,6 +85,54 @@ type PagedStore interface {
 type ChangedStore interface {
 	ScopedStore
 	GetManyAfter(ctx context.Context, keys []string, after int64) ([]Value, int64, error)
+}
+
+// FilteredStore reads optional keys and changed values in one linearizable
+// snapshot. The keys in after must exist. Their values are returned only when
+// their modification revision exceeds the respective positive revision. A
+// missing filtered key invalidates the read. All other keys are read in full
+// when present. Present values are returned in the order of keys.
+type FilteredStore interface {
+	ScopedStore
+	GetManyFiltered(ctx context.Context, keys []string, after map[string]int64) ([]Value, int64, error)
+}
+
+// exactReadFilter shares the exact-read transport while retaining the older
+// uniform filter's inclusive wire comparison.
+type exactReadFilter struct {
+	uniform int64
+	after   map[string]int64
+}
+
+func (f exactReadFilter) validate(keys []string) (int64, error) {
+	if err := validateReadBatch(keys); err != nil {
+		return 0, err
+	}
+	floor := f.uniform
+	if len(f.after) == 0 {
+		return floor, nil
+	}
+	matched := 0
+	for _, key := range keys {
+		if revision, found := f.after[key]; found {
+			if revision < 1 || revision == math.MaxInt64 {
+				return 0, fmt.Errorf("%w: invalid exact read revision", ErrInvalid)
+			}
+			floor = max(floor, revision)
+			matched++
+		}
+	}
+	if matched != len(f.after) {
+		return 0, fmt.Errorf("%w: filter requires requested keys", ErrInvalid)
+	}
+	return floor, nil
+}
+
+func (f exactReadFilter) revisions(key string) (after, minimum int64) {
+	if after = f.after[key]; after != 0 {
+		return after, after + 1
+	}
+	return f.uniform, f.uniform
 }
 
 // MaxReadBatch bounds read-only transactions below the default etcd operation limit.

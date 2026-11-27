@@ -24,6 +24,7 @@ func NewMemory() *Memory {
 
 var _ RevisionStore = (*Memory)(nil)
 var _ ChangedStore = (*Memory)(nil)
+var _ FilteredStore = (*Memory)(nil)
 
 func (m *Memory) Get(ctx context.Context, key string) (Value, bool, error) {
 	if err := validateKey(key); err != nil {
@@ -64,7 +65,7 @@ func (m *Memory) ListRevision(ctx context.Context, prefix string) ([]Value, int6
 }
 
 func (m *Memory) GetMany(ctx context.Context, keys []string) ([]Value, error) {
-	rows, _, err := m.getMany(ctx, keys, 0)
+	rows, _, err := m.getMany(ctx, keys, exactReadFilter{})
 	return rows, err
 }
 
@@ -72,11 +73,16 @@ func (m *Memory) GetManyAfter(ctx context.Context, keys []string, after int64) (
 	if after < 1 {
 		return nil, 0, ErrInvalid
 	}
-	return m.getMany(ctx, keys, after)
+	return m.getMany(ctx, keys, exactReadFilter{uniform: after})
 }
 
-func (m *Memory) getMany(ctx context.Context, keys []string, after int64) ([]Value, int64, error) {
-	if err := validateReadBatch(keys); err != nil {
+func (m *Memory) GetManyFiltered(ctx context.Context, keys []string, after map[string]int64) ([]Value, int64, error) {
+	return m.getMany(ctx, keys, exactReadFilter{after: after})
+}
+
+func (m *Memory) getMany(ctx context.Context, keys []string, filter exactReadFilter) ([]Value, int64, error) {
+	floor, err := filter.validate(keys)
+	if err != nil {
 		return nil, 0, err
 	}
 	m.mu.RLock()
@@ -84,11 +90,12 @@ func (m *Memory) getMany(ctx context.Context, keys []string, after int64) ([]Val
 	if err := ctx.Err(); err != nil {
 		return nil, 0, err
 	}
-	if m.revision < after {
+	if m.revision < floor {
 		return nil, 0, ErrUnavailable
 	}
 	result := make([]Value, 0, len(keys))
 	for _, key := range keys {
+		after, _ := filter.revisions(key)
 		value, present := m.values[key]
 		if !present && after > 0 {
 			return nil, 0, ErrReadMissing

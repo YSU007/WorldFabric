@@ -3,6 +3,7 @@ package meshnode
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"distributed_world_engine/engine/entity"
@@ -31,32 +32,10 @@ func (n *Node) profileHandlers(mux *http.ServeMux) {
 		}
 	})
 	mux.HandleFunc("POST "+mesh.GuardedVelocityPath, func(w http.ResponseWriter, r *http.Request) {
-		var request mesh.GuardedVelocityRequest
-		if !readRequest(w, r, n.config.Secret, &request) {
-			return
-		}
-		if n.store == nil {
-			writeResult(w, mesh.Empty{}, ErrPersistentMode)
-			return
-		}
-		key, err := operationKey("command:", request.ID, request.Command)
-		if err != nil {
-			writeResult(w, mesh.Empty{}, err)
-			return
-		}
-		current, err := n.commandVelocityLocal(r.Context(), request.Command, *key, nil, &request.Condition)
-		switch {
-		case errors.Is(err, authoritykv.ErrResultUnknown):
-			writeResult(w, current, err)
-		case errors.Is(err, authority.ErrStaleRoute):
-			mesh.WriteError(w, http.StatusConflict, mesh.GuardedVelocityNotOwner, "guarded velocity must use the current authority")
-		case errors.Is(err, entity.ErrInvalidPublicUint):
-			mesh.WriteError(w, http.StatusConflict, mesh.InvalidPublicUintCode, err.Error())
-		case errors.Is(err, entity.ErrZeroPublicUint):
-			mesh.WriteError(w, http.StatusConflict, mesh.ZeroPublicUintCode, err.Error())
-		default:
-			writeResult(w, current, err)
-		}
+		n.handleGuardedVelocity(w, r, false)
+	})
+	mux.HandleFunc("POST "+mesh.RoutedGuardedVelocityPath, func(w http.ResponseWriter, r *http.Request) {
+		n.handleGuardedVelocity(w, r, true)
 	})
 	mux.HandleFunc("POST /internal/v3/system/view", func(w http.ResponseWriter, r *http.Request) {
 		var request mesh.EntityRequest
@@ -77,6 +56,97 @@ func (n *Node) profileHandlers(mux *http.ServeMux) {
 			writeResult(w, mesh.Empty{}, n.applySystemLocal(r.Context(), request))
 		}
 	})
+}
+
+func (n *Node) handleGuardedVelocity(w http.ResponseWriter, r *http.Request, routed bool) {
+	var request mesh.GuardedVelocityRequest
+	if !readRequest(w, r, n.config.Secret, &request) {
+		return
+	}
+	if n.store == nil {
+		writeResult(w, mesh.Empty{}, ErrPersistentMode)
+		return
+	}
+	key, err := operationKey("command:", request.ID, request.Command)
+	if err != nil {
+		writeResult(w, mesh.Empty{}, err)
+		return
+	}
+	var current mesh.Authority
+	if routed {
+		current, err = n.routeGuardedVelocity(r.Context(), request, *key)
+	} else {
+		current, err = n.commandVelocityLocal(r.Context(), request.Command, *key, nil, &request.Condition)
+	}
+	switch {
+	case errors.Is(err, authoritykv.ErrResultUnknown):
+		writeResult(w, current, err)
+	case errors.Is(err, authority.ErrStaleRoute):
+		mesh.WriteError(w, http.StatusConflict, mesh.GuardedVelocityNotOwner, "guarded velocity must use the current authority")
+	case errors.Is(err, entity.ErrInvalidPublicUint):
+		mesh.WriteError(w, http.StatusConflict, mesh.InvalidPublicUintCode, err.Error())
+	case errors.Is(err, entity.ErrZeroPublicUint):
+		mesh.WriteError(w, http.StatusConflict, mesh.ZeroPublicUintCode, err.Error())
+	default:
+		writeResult(w, current, err)
+	}
+}
+
+func (n *Node) routeGuardedVelocity(ctx context.Context, request mesh.GuardedVelocityRequest, key authority.CommandKey) (mesh.Authority, error) {
+	command := request.Command
+	if command.Kind != entity.SetVelocity || command.Validate() != nil || request.Condition.Validate() != nil {
+		return mesh.Authority{}, entity.ErrInvalid
+	}
+	current, err := n.store.GetActive(ctx, command.Target)
+	if err != nil {
+		return mesh.Authority{}, err
+	}
+	if current.Deleted {
+		return mesh.Authority{}, entity.ErrNotFound
+	}
+	if n.owns(current) {
+		return n.commandVelocityLocal(ctx, command, key, nil, &request.Condition)
+	}
+	n.load.noteCross(current.Authority.Cell)
+	// Send the guarded request once to the canonical owner's local-only path.
+	client := *n.http
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	var result mesh.Authority
+	err = mesh.Call(ctx, &client, current.Authority.Endpoint, mesh.GuardedVelocityPath, n.config.Secret, request, &result)
+	if err != nil {
+		return mesh.Authority{}, guardedVelocityPeerError(err)
+	}
+	if result.Entity != command.Target {
+		return mesh.Authority{}, ErrPeerUnavailable
+	}
+	return result, nil
+}
+
+func guardedVelocityPeerError(err error) error {
+	var status *mesh.HTTPError
+	if errors.As(err, &status) {
+		if status.MissingRoute() {
+			return &mesh.HTTPError{Status: http.StatusNotImplemented, Code: mesh.GuardedVelocityUnsupported,
+				Message: "owner does not serve the guarded velocity endpoint"}
+		}
+		switch status.Status {
+		case http.StatusConflict:
+			switch status.Code {
+			case mesh.GuardedVelocityNotOwner, "stale_authority", "authority_migrating", "operation_conflict",
+				"version_conflict", mesh.InvalidPublicUintCode, mesh.ZeroPublicUintCode:
+				return status
+			}
+		case http.StatusNotFound:
+			if status.Code == "entity_not_found" {
+				return status
+			}
+		case http.StatusBadRequest:
+			if status.Code == "invalid_input" || status.Code == "invalid_request" {
+				return status
+			}
+		}
+	}
+	return fmt.Errorf("%w: %w", ErrPeerUnavailable, err)
 }
 
 func (n *Node) discover(ctx context.Context) (mesh.Discovery, error) {

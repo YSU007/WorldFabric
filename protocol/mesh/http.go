@@ -17,14 +17,18 @@ import (
 const MaxBody = 8 << 20
 
 type HTTPError struct {
-	Status  int    `json:"-"`
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Status       int    `json:"-"`
+	Code         string `json:"code"`
+	Message      string `json:"message"`
+	missingRoute bool
 }
 
 func (e *HTTPError) Error() string {
 	return fmt.Sprintf("mesh HTTP %d %s: %s", e.Status, e.Code, e.Message)
 }
+
+// MissingRoute reports a standard ServeMux rejection on a trusted HTTP hop.
+func (e *HTTPError) MissingRoute() bool { return e.missingRoute }
 
 func ValidEndpoint(raw string) bool {
 	u, err := url.Parse(raw)
@@ -136,6 +140,7 @@ func callWithResponseHeader(ctx context.Context, client *http.Client, endpoint, 
 	if response.StatusCode/100 != 2 {
 		failure := &HTTPError{Status: response.StatusCode, Code: "http_error", Message: http.StatusText(response.StatusCode)}
 		_ = json.Unmarshal(raw, failure)
+		failure.missingRoute = standardMissingRoute(response, raw)
 		return 0, failure
 	}
 	if output != nil {
@@ -147,4 +152,18 @@ func callWithResponseHeader(ctx context.Context, client *http.Client, endpoint, 
 		*value = response.Header.Get(header)
 	}
 	return len(raw), nil
+}
+
+func standardMissingRoute(response *http.Response, body []byte) bool {
+	if response.Header.Get("Content-Type") != "text/plain; charset=utf-8" {
+		return false
+	}
+	switch response.StatusCode {
+	case http.StatusNotFound:
+		return bytes.Equal(body, []byte("404 page not found\n"))
+	case http.StatusMethodNotAllowed:
+		return response.Header.Get("Allow") != "" && bytes.Equal(body, []byte("Method Not Allowed\n"))
+	default:
+		return false
+	}
 }

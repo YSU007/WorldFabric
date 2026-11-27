@@ -9,12 +9,14 @@ import (
 )
 
 const (
-	ProfileEntityPath       = "/internal/v3/entity"
-	OwnerEndpointHintHeader = "X-DWE-Owner-Endpoint"
-	GuardedVelocityPath     = "/internal/v3/profile/guarded-velocity"
-	GuardedVelocityNotOwner = "guarded_velocity_not_owner"
-	InvalidPublicUintCode   = "invalid_public_uint"
-	ZeroPublicUintCode      = "zero_public_uint"
+	ProfileEntityPath          = "/internal/v3/entity"
+	OwnerEndpointHintHeader    = "X-DWE-Owner-Endpoint"
+	GuardedVelocityPath        = "/internal/v3/profile/guarded-velocity"
+	RoutedGuardedVelocityPath  = "/internal/v3/profile/guarded-velocity-routed"
+	GuardedVelocityNotOwner    = "guarded_velocity_not_owner"
+	GuardedVelocityUnsupported = "guarded_velocity_unsupported"
+	InvalidPublicUintCode      = "invalid_public_uint"
+	ZeroPublicUintCode         = "zero_public_uint"
 )
 
 type Discovery struct {

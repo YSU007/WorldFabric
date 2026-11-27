@@ -34,13 +34,35 @@ func (s *Store) readHandoffBatch(ctx context.Context, keys ...string) (*exactRea
 	return reads, nil
 }
 
+var errHandoffCompareFailed = errors.New("handoff batch comparison failed")
+
 func (s *Store) writeHandoffBatch(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write, records []Record, changed []int) ([]Record, error) {
+	result, err := s.writeHandoffBatchWithValues(ctx, checks, nil, writes, records, changed)
+	if err == errHandoffCompareFailed {
+		err = ErrConflict
+	}
+	return result, err
+}
+
+func (s *Store) writeHandoffBatchWithValues(ctx context.Context, checks []authoritykv.Check, values []authoritykv.ValueCheck,
+	writes []authoritykv.Write, records []Record, changed []int,
+) ([]Record, error) {
 	if len(changed) == 0 {
 		return records, nil
 	}
 	backend, ok := s.kv.(authoritykv.RevisionStore)
 	if !ok {
 		return nil, ErrHandoffBatchLimit
+	}
+	transact := backend.TransactRevision
+	if len(values) != 0 {
+		if valueBackend, ok := backend.(authoritykv.ValueRevisionStore); ok {
+			transact = func(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, int64, error) {
+				return valueBackend.TransactValueRevision(ctx, checks, values, writes)
+			}
+		} else {
+			return nil, ErrHandoffBatchLimit
+		}
 	}
 	// Members and topology share a fence across the batch. Every record
 	// revision must still participate in the same transaction.
@@ -63,7 +85,10 @@ func (s *Store) writeHandoffBatch(ctx context.Context, checks []authoritykv.Chec
 		total += len(write.Key) + len(write.Data)
 		payloads[write.Key] = write.Data
 	}
-	if len(distinct)+len(writes) > maxHandoffBatchOperations || total > maxHandoffBatchBytes {
+	for _, check := range values {
+		total += len(check.Key) + len(check.Data)
+	}
+	if len(distinct)+len(values)+len(writes) > maxHandoffBatchOperations || total > maxHandoffBatchBytes {
 		return nil, ErrHandoffBatchLimit
 	}
 	// Decode the exact durable payloads first so every acknowledged result
@@ -76,12 +101,12 @@ func (s *Store) writeHandoffBatch(ctx context.Context, checks []authoritykv.Chec
 		}
 		records[i] = record
 	}
-	applied, revision, err := backend.TransactRevision(ctx, distinct, writes)
+	applied, revision, err := transact(ctx, distinct, writes)
 	if err != nil {
 		return nil, err
 	}
 	if !applied {
-		return nil, ErrConflict
+		return nil, errHandoffCompareFailed
 	}
 	if revision <= 0 {
 		return nil, authoritykv.ErrResultUnknown

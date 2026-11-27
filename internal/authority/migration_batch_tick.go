@@ -28,6 +28,7 @@ type TickHandoffBatch struct {
 type TickHandoffPreparation struct {
 	Target   mesh.Member
 	Included []int
+	commit   *tickHandoffCommitProof
 }
 
 // BeginTickHandoffBatch calculates and freezes a pure motion batch from one
@@ -153,11 +154,18 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 	if len(result.Included) == 0 {
 		return TickHandoffPreparation{}, ErrHandoffBatchLimit
 	}
-	if _, err := s.writeHandoffBatch(ctx, plan.checks, plan.writes, records, changed); err != nil {
+	sealed, err := s.writeHandoffBatch(ctx, plan.checks, plan.writes, records, changed)
+	if err != nil {
 		if errors.Is(err, authoritykv.ErrResultUnknown) {
 			return result, err
 		}
 		return TickHandoffPreparation{}, err
+	}
+	if _, ok := s.kv.(authoritykv.ValueRevisionStore); ok {
+		result.commit = &tickHandoffCommitProof{
+			store: s, source: actor, target: memberIdentity(target), topology: topology,
+			sourceMember: reads.values[sourceCheck.Key], targetMember: targetValue, sealed: sealed,
+		}
 	}
 	return result, nil
 }

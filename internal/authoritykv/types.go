@@ -33,6 +33,13 @@ type Check struct {
 	Revision int64 // Zero requires an absent key.
 }
 
+// ValueCheck requires the exact nonempty value of an existing key.
+// The caller retains ownership of Data throughout the transaction.
+type ValueCheck struct {
+	Key  string
+	Data []byte
+}
+
 type Write struct {
 	Key     string
 	Data    []byte
@@ -59,6 +66,13 @@ type Store interface {
 type RevisionStore interface {
 	Store
 	TransactRevision(context.Context, []Check, []Write) (bool, int64, error)
+}
+
+// ValueRevisionStore adds exact value comparisons to the same atomic
+// transaction as revision comparisons. A failed comparison applies no writes.
+type ValueRevisionStore interface {
+	RevisionStore
+	TransactValueRevision(context.Context, []Check, []ValueCheck, []Write) (bool, int64, error)
 }
 
 // ScopedStore exposes the committed revision of a prefix snapshot and reads
@@ -128,6 +142,15 @@ func validateTransaction(checks []Check, writes []Write) error {
 			return fmt.Errorf("%w: repeated transaction write", ErrInvalid)
 		}
 		written[write.Key] = struct{}{}
+	}
+	return nil
+}
+
+func validateValueChecks(checks []ValueCheck) error {
+	for _, check := range checks {
+		if check.Key == "" || len(check.Data) == 0 {
+			return fmt.Errorf("%w: value comparison requires a key and nonempty bytes", ErrInvalid)
+		}
 	}
 	return nil
 }

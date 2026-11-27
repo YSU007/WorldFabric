@@ -65,8 +65,10 @@ func TestAtomicMotionTransferUnknownCommitSurvivesEtcdQuorumLoss(t *testing.T) {
 	case <-faultCtx.Done():
 		t.Fatal("successful Commit confirmation was not discarded")
 	}
-	if acknowledged.revision == 0 || len(acknowledged.records) != atomicMotionCohortSize {
-		t.Fatalf("invalid upstream Commit proof: revision=%d, records=%d", acknowledged.revision, len(acknowledged.records))
+	if acknowledged.revision == 0 || len(acknowledged.records) != atomicMotionCohortSize ||
+		acknowledged.valueCompares != len(acknowledged.records) {
+		t.Fatalf("invalid upstream Commit proof: revision=%d, records=%d, value compares=%d",
+			acknowledged.revision, len(acknowledged.records), acknowledged.valueCompares)
 	}
 	var readyRevision int64
 	committed := make(map[foundation.EntityID]authority.Record, len(acknowledged.records))
@@ -212,8 +214,9 @@ func verifyMotionQuorumLoss(t *testing.T, c *authorityCluster, survivor string) 
 }
 
 type motionCommitProof struct {
-	revision int64
-	records  []authority.Record
+	revision      int64
+	records       []authority.Record
+	valueCompares int
 }
 
 type quorumMotionCommitGate struct {
@@ -253,7 +256,7 @@ func startQuorumMotionCommitGate(t *testing.T, upstream string, config mesh.Conf
 			reverse.ServeHTTP(w, r)
 			return
 		}
-		records, err := motionTxnRows(r, prefix)
+		records, valueCompares, err := motionTxnRows(r, prefix)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -286,7 +289,7 @@ func startQuorumMotionCommitGate(t *testing.T, upstream string, config mesh.Conf
 					gate.ready.Store(row.Migration.ID, result.Header.Revision)
 				}
 			} else if witnessed.CompareAndSwap(false, true) {
-				gate.committed <- motionCommitProof{revision: result.Header.Revision, records: records}
+				gate.committed <- motionCommitProof{revision: result.Header.Revision, records: records, valueCompares: valueCompares}
 				select {
 				case <-release:
 					http.Error(w, "dropped successful Commit confirmation", http.StatusBadGateway)
@@ -309,12 +312,16 @@ func startQuorumMotionCommitGate(t *testing.T, upstream string, config mesh.Conf
 	return gate
 }
 
-func motionTxnRows(r *http.Request, prefix string) ([]authority.Record, error) {
+func motionTxnRows(r *http.Request, prefix string) ([]authority.Record, int, error) {
 	body, err := readMotionRelayBody(r, 2<<20)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	var txn struct {
+		Compare []struct {
+			Key    []byte
+			Target string
+		}
 		Success []struct {
 			Put struct {
 				Key, Value []byte
@@ -322,7 +329,7 @@ func motionTxnRows(r *http.Request, prefix string) ([]authority.Record, error) {
 		}
 	}
 	if err := json.Unmarshal(body, &txn); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	var records []authority.Record
 	for _, operation := range txn.Success {
@@ -331,11 +338,17 @@ func motionTxnRows(r *http.Request, prefix string) ([]authority.Record, error) {
 		}
 		var row authority.Record
 		if err := json.Unmarshal(operation.Put.Value, &row); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if row.Migration != nil {
 			records = append(records, row)
 		}
 	}
-	return records, nil
+	valueCompares := 0
+	for _, compare := range txn.Compare {
+		if compare.Target == "VALUE" && strings.HasPrefix(string(compare.Key), prefix) {
+			valueCompares++
+		}
+	}
+	return records, valueCompares, nil
 }

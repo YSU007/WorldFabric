@@ -22,7 +22,7 @@ func NewMemory() *Memory {
 	return &Memory{values: make(map[string]Value)}
 }
 
-var _ RevisionStore = (*Memory)(nil)
+var _ ValueRevisionStore = (*Memory)(nil)
 var _ ChangedStore = (*Memory)(nil)
 
 func (m *Memory) Get(ctx context.Context, key string) (Value, bool, error) {
@@ -107,6 +107,13 @@ func (m *Memory) Transact(ctx context.Context, checks []Check, writes []Write) (
 }
 
 func (m *Memory) TransactRevision(ctx context.Context, checks []Check, writes []Write) (bool, int64, error) {
+	return m.TransactValueRevision(ctx, checks, nil, writes)
+}
+
+func (m *Memory) TransactValueRevision(ctx context.Context, checks []Check, values []ValueCheck, writes []Write) (bool, int64, error) {
+	if err := validateValueChecks(values); err != nil {
+		return false, 0, err
+	}
 	if err := validateTransaction(checks, writes); err != nil {
 		return false, 0, err
 	}
@@ -122,6 +129,11 @@ func (m *Memory) TransactRevision(ctx context.Context, checks []Check, writes []
 	}
 	for _, check := range checks {
 		if m.values[check.Key].Revision != check.Revision {
+			return false, 0, nil
+		}
+	}
+	for _, check := range values {
+		if !bytes.Equal(m.values[check.Key].Data, check.Data) {
 			return false, 0, nil
 		}
 	}

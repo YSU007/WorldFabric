@@ -37,6 +37,7 @@ func TestEtcdNativePersistenceAndPagination(t *testing.T) {
 	}
 	exerciseStore(t, client)
 	exerciseScopedReads(t, ctx, client)
+	exerciseMixedComparisons(t, ctx, client)
 	exerciseEtcdConcurrency(t, ctx, clientURL, client)
 
 	var expected []string
@@ -134,6 +135,42 @@ func exerciseScopedReads(t *testing.T, ctx context.Context, client *Etcd) {
 	snapshot, got, err = client.ListRevision(ctx, "scoped/")
 	if err != nil || len(snapshot) != 0 || got < rev {
 		t.Fatalf("empty index still needs a revision: got=%d want >= %d err=%v", got, rev, err)
+	}
+}
+
+func exerciseMixedComparisons(t *testing.T, ctx context.Context, client *Etcd) {
+	t.Helper()
+	original := []byte{0, 255, 10, 123, 34}
+	rows := []Write{{Key: "mixed/control"}, {Key: "mixed/row", Data: original}}
+	ok, revision, err := client.TransactRevision(ctx, nil, rows)
+	if !ok || revision <= 0 || err != nil {
+		t.Fatalf("mixed comparison fixture: %t at %d, %v", ok, revision, err)
+	}
+	next := []Write{{Key: "mixed/row", Data: []byte("new")}}
+	for _, proposal := range []struct {
+		name      string
+		control   int64
+		row, data string
+	}{
+		{"different bytes", revision, "mixed/row", "wrong"},
+		{"missing row", revision, "mixed/missing", string(original)},
+		{"stale control", revision - 1, "mixed/row", string(original)},
+	} {
+		checks := []Check{{Key: "mixed/control", Revision: proposal.control}}
+		values := []ValueCheck{{Key: proposal.row, Data: []byte(proposal.data)}}
+		if ok, got, err := client.TransactValueRevision(ctx, checks, values, next); ok || got != 0 || err != nil {
+			t.Fatalf("%s accepted: %t at %d, %v", proposal.name, ok, got, err)
+		}
+	}
+	checks := []Check{{Key: "mixed/control", Revision: revision}}
+	values := []ValueCheck{{Key: "mixed/row", Data: original}}
+	ok, final, err := client.TransactValueRevision(ctx, checks, values, next)
+	if !ok || final <= revision || err != nil {
+		t.Fatalf("native exact compare = %t at %d, %v", ok, final, err)
+	}
+	row, found, err := client.Get(ctx, "mixed/row")
+	if !found || err != nil || row.Revision != final || string(row.Data) != "new" {
+		t.Fatalf("mixed compare result: %+v, %t, %v", row, found, err)
 	}
 }
 

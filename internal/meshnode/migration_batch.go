@@ -25,10 +25,11 @@ type tickHandoffTask struct {
 }
 
 type tickHandoffBatch struct {
-	target  mesh.Member
-	indices []int
-	skipped []int
-	notice  mesh.MigrationBatchNotice
+	prepared authority.TickHandoffPreparation
+	target   mesh.Member
+	indices  []int
+	skipped  []int
+	notice   mesh.MigrationBatchNotice
 }
 
 func (n *Node) batchDestination(r authority.Record, top *meshTopology, now time.Time) (foundation.CellID, entity.Command) {
@@ -116,7 +117,7 @@ func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Re
 	unlock()
 	n.load.handoffBatchPrepare[handoffPrepareStripeWait].observe(storeStart.Sub(stripeStart))
 	n.load.handoffBatchPrepare[handoffPrepareAuthorityStore].observe(storeTime)
-	batch := tickHandoffBatch{target: prepared.Target, notice: mesh.MigrationBatchNotice{Source: n.identity()}}
+	batch := tickHandoffBatch{prepared: prepared, target: prepared.Target, notice: mesh.MigrationBatchNotice{Source: n.identity()}}
 	for i, index := range task.indices {
 		position := len(batch.indices)
 		if position == len(prepared.Included) || prepared.Included[position] != i {
@@ -188,7 +189,7 @@ func (n *Node) executeHandoffBatch(ctx context.Context, records []authority.Reco
 	// Commit checks durable Ready and both members, even if the peer's
 	// response was delayed, lost, or acknowledged before writing Ready.
 	started = time.Now()
-	committed, err := n.store.AdvanceBatch(ctx, n.identity(), batch.notice.Source, target, refs, authority.Committed)
+	committed, err := n.store.CommitTickHandoffBatch(ctx, n.identity(), batch.notice.Source, target, refs, batch.prepared)
 	n.load.observeHandoffBatchStage(handoffBatchCommit, started, err)
 	if err != nil {
 		return errors.Join(readyErr, err)

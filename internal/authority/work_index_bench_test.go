@@ -19,10 +19,13 @@ import (
 
 type countedScanHTTP struct {
 	ranges, transactions int
-	bytes                int64
+	bytes, requestBytes  int64
 }
 
 func (t *countedScanHTTP) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.ContentLength > 0 {
+		t.requestBytes += req.ContentLength
+	}
 	switch req.URL.Path {
 	case "/v3/kv/range":
 		t.ranges++

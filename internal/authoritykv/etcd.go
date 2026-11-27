@@ -68,7 +68,7 @@ func NewEtcd(endpoints []string, client *http.Client) (*Etcd, error) {
 	return &Etcd{endpoints: normalized, client: &configured}, nil
 }
 
-var _ RevisionStore = (*Etcd)(nil)
+var _ ValueRevisionStore = (*Etcd)(nil)
 var _ ChangedStore = (*Etcd)(nil)
 var _ PagedStore = (*Etcd)(nil)
 
@@ -233,6 +233,7 @@ type wireCompare struct {
 	Result      string `json:"result"`
 	Version     string `json:"version,omitempty"`
 	ModRevision string `json:"mod_revision,omitempty"`
+	Value       []byte `json:"value,omitempty"`
 }
 
 type putRequest struct {
@@ -264,13 +265,20 @@ func (e *Etcd) Transact(ctx context.Context, checks []Check, writes []Write) (bo
 }
 
 func (e *Etcd) TransactRevision(ctx context.Context, checks []Check, writes []Write) (bool, int64, error) {
+	return e.TransactValueRevision(ctx, checks, nil, writes)
+}
+
+func (e *Etcd) TransactValueRevision(ctx context.Context, checks []Check, values []ValueCheck, writes []Write) (bool, int64, error) {
+	if err := validateValueChecks(values); err != nil {
+		return false, 0, err
+	}
 	if err := validateTransaction(checks, writes); err != nil {
 		return false, 0, err
 	}
 	if err := ctx.Err(); err != nil {
 		return false, 0, err
 	}
-	request := txnRequest{Compare: make([]wireCompare, 0, len(checks)), Success: make([]wireOperation, 0, len(writes))}
+	request := txnRequest{Compare: make([]wireCompare, 0, len(checks)+len(values)), Success: make([]wireOperation, 0, len(writes))}
 	for _, check := range checks {
 		compare := wireCompare{Key: []byte(check.Key), Result: "EQUAL", Target: "MOD"}
 		if check.Revision == 0 {
@@ -279,6 +287,9 @@ func (e *Etcd) TransactRevision(ctx context.Context, checks []Check, writes []Wr
 			compare.ModRevision = strconv.FormatInt(check.Revision, 10)
 		}
 		request.Compare = append(request.Compare, compare)
+	}
+	for _, check := range values {
+		request.Compare = append(request.Compare, wireCompare{Key: []byte(check.Key), Result: "EQUAL", Target: "VALUE", Value: check.Data})
 	}
 	for _, write := range writes {
 		key := []byte(write.Key)
@@ -317,7 +328,7 @@ func (e *Etcd) TransactRevision(ctx context.Context, checks []Check, writes []Wr
 		if reply.Succeeded {
 			expected = len(writes)
 		}
-		if reply.Header.Revision < 1 || len(reply.Responses) != expected || (len(checks) == 0 && !reply.Succeeded) {
+		if reply.Header.Revision < 1 || len(reply.Responses) != expected || (len(request.Compare) == 0 && !reply.Succeeded) {
 			return false, 0, fmt.Errorf("%w: invalid etcd transaction acknowledgement", ErrResultUnknown)
 		}
 		if !reply.Succeeded {

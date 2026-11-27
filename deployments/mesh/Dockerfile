@@ -5,6 +5,7 @@ COPY cmd ./cmd
 COPY engine ./engine
 COPY internal ./internal
 COPY protocol ./protocol
+COPY profiles ./profiles
 RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -buildvcs=false -o /out/ ./cmd/...
 
 FROM alpine:3.23.3@sha256:25109184c71bdad752c8312a8623239686a9a2071e8825f20acb8f2198c3f659

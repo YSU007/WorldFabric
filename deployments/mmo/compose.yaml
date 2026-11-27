@@ -1,0 +1,27 @@
+services:
+  gateway:
+    image: ${MESH_IMAGE:-dwe-mesh:local}
+    pull_policy: never
+    command: ["/usr/local/bin/gatewayd", "-listen", "0.0.0.0:8080", "-mesh", "/etc/dwe/mesh.json", "-worlds", "http://west:8080,http://east:8080"]
+    environment:
+      DWE_JOIN_TOKEN: ${DWE_JOIN_TOKEN:?Set DWE_JOIN_TOKEN}
+    volumes:
+      - "${MESH_CONFIG:-./config.json}:/etc/dwe/mesh.json:ro"
+    depends_on:
+      west:
+        condition: service_healthy
+      east:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${DWE_GATEWAY_PORT:-8090}:8080"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 1s
+      timeout: 2s
+      retries: 15
+    stop_grace_period: 10s

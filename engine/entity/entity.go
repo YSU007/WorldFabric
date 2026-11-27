@@ -12,9 +12,10 @@ import (
 const MaxComponentBytes = 64 << 10
 
 var (
-	ErrInvalid   = errors.New("invalid entity input")
-	ErrNotFound  = errors.New("entity not found")
-	ErrExhausted = errors.New("entity version exhausted")
+	ErrInvalid         = errors.New("invalid entity input")
+	ErrNotFound        = errors.New("entity not found")
+	ErrExhausted       = errors.New("entity version exhausted")
+	ErrVersionConflict = errors.New("entity version no longer matches")
 )
 
 type Component struct {
@@ -40,11 +41,13 @@ const (
 )
 
 type Command struct {
-	Target    foundation.EntityID
-	Kind      CommandKind
-	Vector    foundation.Vec2 // Position for Move, velocity for SetVelocity.
-	Key       string          // Component key for SetComponent or DeleteComponent.
-	Component Component       // Used by SetComponent.
+	Target              foundation.EntityID
+	Kind                CommandKind
+	Vector              foundation.Vec2    // Position for Move, velocity for SetVelocity.
+	Key                 string             // Component key for SetComponent or DeleteComponent.
+	Component           Component          // Used by SetComponent.
+	ExpectedVersion     foundation.Version `json:",omitempty"`
+	ExpectedViewVersion foundation.Version `json:",omitempty"`
 }
 
 func (c Command) Validate() error {
@@ -153,12 +156,24 @@ func (r *Record) View() View {
 	return out
 }
 
+// CheckVersion evaluates optional optimistic mutation preconditions.
+func (r *Record) CheckVersion(c Command) error {
+	if (c.ExpectedVersion != 0 && c.ExpectedVersion != r.state.Version) ||
+		(c.ExpectedViewVersion != 0 && c.ExpectedViewVersion != r.state.ViewVersion) {
+		return ErrVersionConflict
+	}
+	return nil
+}
+
 // Apply mutates record fields. The owning registry handles Despawn and indexes.
 func (r *Record) Apply(c Command) error {
 	if c.Target != r.state.ID || c.Kind == Despawn {
 		return ErrInvalid
 	}
 	if err := c.Validate(); err != nil {
+		return err
+	}
+	if err := r.CheckVersion(c); err != nil {
 		return err
 	}
 	s := &r.state

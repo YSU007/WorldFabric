@@ -1,10 +1,11 @@
 # Go Distributed World Engine
 
-当前可运行版本包含 Phase 5 的动态分区、跨进程迁移与持久权威。内核也可进程内运行。它提供独立 Space、固定矩形分区、跨 Cell 查询、本地 Real/Ghost、稳定 Chunk 寻址和版本化读写、组合实体、二维空间查询、圆形和矩形 AOI、公开视图差量、固定 Tick 及有界事件队列。
+当前可运行版本包含 MMO Profile、独立会话网关、动态分区、跨进程迁移与持久权威。内核也可进程内运行。它提供独立 Space、固定矩形分区、跨 Cell 查询、本地 Real/Ghost、稳定 Chunk 寻址和版本化读写、组合实体、二维空间查询、圆形和矩形 AOI、公开视图差量、固定 Tick 及有界事件队列。
 
 ```sh
 go run ./cmd/worldd
 go run ./examples/multi_cell
+go run ./examples/mmo_world
 make verify
 make fuzz
 make bench
@@ -23,5 +24,7 @@ Go 1.23 或更高版本。演示输出 JSON Lines，包含初始快照、实体�
 `Space.Query` 返回公开组件的拷贝，面向可信调用者。`Space.Snapshot` 含私有组件。客户端观察游标通过 `Pull` 或 `Resync` 接收可见性谓词，nil 表示拒绝；同一游标的调用与帧消费按顺序执行。`Spawn`、`Apply`、`Schedule` 和 `Step` 在取得写入锁后检查取消，已开始的操作执行至完成。单个事件失败通过 Tick 结果上报。`Run` 使用墙钟触发固定逻辑步进，回调耗时超过间隔时逻辑时钟落后。
 
 内存 mesh 由独立协调器和 Worker 运行。Durable mesh 使用 etcd 事务验证和切换权威，并移交实体、回执与定时器。[持久权威](docs/architecture/durable-mesh.md) · [持久部署](deployments/authority/README.md)。[多进程部署](deployments/mesh/README.md)。本地多 Cell 示例演示同一实体的权威迁移和双侧 AOI 连续性。[进程内多 Cell 契约](docs/architecture/local-multi-cell.md) · [动态拓扑与管理接口](docs/architecture/runtime-topology.md)。
+
+[MMO Profile](docs/architecture/mmo-profile.md) · [MMO 网关部署](deployments/mmo/README.md)。
 
 [架构](docs/architecture/overview.md) · [阶段进度](docs/roadmap/progress.md) · [许可与参考证据](docs/research/license-analysis.md) · [基准](docs/benchmark/results.md)

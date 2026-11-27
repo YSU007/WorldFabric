@@ -1,5 +1,25 @@
-# MMO Profile 设计
+# MMO Profile
 
-固定 Tick 读取输入、执行移动和 AI、验证战斗意图，再从已提交视图更新 AOI。实体中心圆形兴趣加入边界滞回。位置可丢弃流按距离和网络预算降频，客户端插值。Ghost 优先边界预测，运行时可采用 BSP 或 QuadTree。
+MMO 通过共享 `profile.Runtime` 驱动本地或持久 mesh。模拟流程包括固定 Tick、速度积分、NPC 巡逻、圆形 AOI 滞回、权限检查和远程战斗意图。默认 Tick 为 50ms，本地部署由 Profile 步进，mesh 由 Worker 执行权威移动。NPC 控制使用状态版本 CAS，无需为每次速度调整创建持久业务回执。
 
-Phase 6 验收要求玩家与 NPC 同图、持续 Tick 和位置增量、跨 Cell 移动不断开会话，跨区命令由权威结算。碰撞、AI 与战斗由外部玩法提供。
+## 会话与迁移
+
+`gatewayd` 持有会话和观察游标，Worker 持有权威实体。Gateway 使用稳定 EntityID 定位当前权威，跨 Cell 移交由 [fencing 协议](../protocols/authority-handoff.md)保护。旧节点退出后，已建立的会话可以通过其他 Worker 继续输入。独立网关重启会丢失本地会话和观察游标。
+
+| 请求 | 授权 | 用途 |
+|---|---|---|
+| `POST /v1/join` | Join bearer | 指定名字和出生位置，返回 EntityID 和单独会话 token |
+| `POST /v1/input` | 会话 bearer | 指定幂等意图 ID 和速度向量 |
+| `POST /v1/strike` | 会话 bearer | 指定幂等意图 ID 和目标 EntityID |
+| `POST /v1/observe` | 会话 bearer | 确认可靠帧、拉取新位置或要求重同步 |
+| `POST /v1/leave` | 会话 bearer | 移除实体、关闭会话 |
+
+Gateway 只用服务器绑定的实体处理输入。可见性规则检查每一个候选实体，随后只发布公开投影。近战示例先读攻击者和目标的权威视图，检查生命值和距离，再以目标公开版本 CAS 提交伤害。攻击者和目标分别读取，示例提供单目标幂等结算。跨多个权威的原子结算由玩法协调协议承载。
+
+## 复制
+
+- 使用 `ack` 确认可重放的可靠帧。发生断线、帧序列丢失或 ACL 撤回时以 `resync` 请求新基线。收到 `reset` 时清空本地观察集。
+- 位置以 `position_sequence` 编号，可跳过已过时的帧。实体版本随位置一起发送。可靠帧在未确认时重放，位置可以更新。每会话限制可跟踪实体数、帧字节数和在途请求数。
+- `mmo.Interpolator` 为单实体保留两个位置样本，支持按本地接收时间延迟插值。在离开视野、基线重置和传送时清空缓冲。
+
+本地运动示例运行 `go run ./examples/mmo_world`。[容器部署](../../deployments/mmo/README.md)提供持久 mesh 网关。默认仅启用示例的移动、巡逻和近战。碰撞、导航、复杂 AI、跨权威战斗事务和网关故障后的会话恢复需要相应实现与验收。

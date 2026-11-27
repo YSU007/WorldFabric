@@ -1,0 +1,171 @@
+// Command gatewayd serves independent MMO client sessions.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/partition"
+	"distributed_world_engine/engine/profile"
+	"distributed_world_engine/engine/world"
+	"distributed_world_engine/internal/gateway"
+	"distributed_world_engine/internal/profilemesh"
+	"distributed_world_engine/profiles/mmo"
+	"distributed_world_engine/protocol/mesh"
+)
+
+func main() {
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	if err := run(ctx, os.Args[1:]); err != nil && !errors.Is(err, flag.ErrHelp) {
+		slog.Error("gateway stopped", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, args []string) error {
+	flags := flag.NewFlagSet("gatewayd", flag.ContinueOnError)
+	listen := flags.String("listen", "127.0.0.1:8090", "session HTTP address")
+	joinToken := flags.String("join-token", os.Getenv("DWE_JOIN_TOKEN"), "session join credential")
+	configPath := flags.String("mesh", "", "durable mesh configuration, optional")
+	worlds := flags.String("worlds", "", "comma-separated worldd entry URLs")
+	interval := flags.Duration("tick", 0, "MMO gameplay tick interval override")
+	maxSessions := flags.Int("max-sessions", 0, "bounded concurrent sessions")
+	npc := flags.Bool("npc", false, "spawn an NPC at the world center")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if flags.NArg() != 0 || *joinToken == "" || (*configPath == "") != (*worlds == "") || *interval < 0 {
+		return errors.New("provide a join token and use -mesh with -worlds for durable mesh mode")
+	}
+	gameConfig := mmo.DefaultConfig()
+	if *interval > 0 {
+		gameConfig.TickInterval = *interval
+	}
+	var runtime profile.Runtime
+	if *configPath != "" {
+		config, err := mesh.LoadConfig(*configPath)
+		if err != nil {
+			return err
+		}
+		gameConfig.Bounds = config.Bounds
+		if *interval == 0 {
+			gameConfig.TickInterval = config.TickInterval
+		}
+		runtime, err = profilemesh.New(config, strings.Split(*worlds, ","), nil)
+		if err != nil {
+			return err
+		}
+	} else {
+		bounds := foundation.Bounds{Min: foundation.Vec2{X: -64, Y: -64}, Max: foundation.Vec2{X: 64, Y: 64}}
+		gameConfig.Bounds = bounds
+		local, err := makeLocal(bounds, gameConfig.TickInterval)
+		if err != nil {
+			return err
+		}
+		runtime = local
+	}
+	game, err := mmo.New(runtime, gameConfig)
+	if err != nil {
+		return err
+	}
+	session, err := gateway.New(game, gateway.Config{JoinToken: *joinToken, MaxSessions: *maxSessions})
+	if err != nil {
+		return err
+	}
+	if *npc {
+		b := gameConfig.Bounds
+		pos := foundation.Vec2{X: b.Min.X/2 + b.Max.X/2, Y: b.Min.Y/2 + b.Max.Y/2}
+		if _, err := game.AddNPC(ctx, "guard", pos); err != nil {
+			return err
+		}
+	}
+	listener, err := net.Listen("tcp", *listen)
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	slog.Info("gateway ready", "address", listener.Addr().String())
+	return serve(ctx, game, session, listener)
+}
+
+func makeLocal(bounds foundation.Bounds, interval time.Duration) (*profile.Local, error) {
+	kernel, err := world.New(world.Config{ID: "mmo", Spaces: []world.SpaceConfig{{
+		ID: "overworld", Bounds: bounds, ChunkSize: 8, IndexSize: 4,
+		TickInterval: interval, EventLimit: 1024, GhostMargin: 12,
+		Cells: []partition.Cell{
+			{ID: "west", Bounds: foundation.Bounds{Min: bounds.Min, Max: foundation.Vec2{Y: bounds.Max.Y}}},
+			{ID: "east", Bounds: foundation.Bounds{Min: foundation.Vec2{Y: bounds.Min.Y}, Max: bounds.Max}},
+		},
+	}}})
+	if err != nil {
+		return nil, err
+	}
+	space, _ := kernel.Space("overworld")
+	return profile.NewLocal(space, time.Now())
+}
+
+func serve(ctx context.Context, game *mmo.Game, handler http.Handler, listener net.Listener) error {
+	runtime, cancel := context.WithCancel(ctx)
+	defer cancel()
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 5 * time.Second,
+		WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
+	simulation, network := make(chan error, 1), make(chan error, 1)
+	go func() { simulation <- runSimulation(runtime, game) }()
+	go func() { network <- server.Serve(listener) }()
+	var err error
+	waitSimulation := true
+	select {
+	case <-ctx.Done():
+	case err = <-network:
+	case err = <-simulation:
+		waitSimulation = false
+	}
+	cancel()
+	stop, finish := context.WithTimeout(context.Background(), 5*time.Second)
+	defer finish()
+	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, http.ErrServerClosed) {
+		err = nil
+	}
+	if shutdownErr := server.Shutdown(stop); shutdownErr != nil {
+		err = errors.Join(err, shutdownErr, server.Close())
+	}
+	if waitSimulation {
+		select {
+		case simulationErr := <-simulation:
+			if simulationErr != nil && !errors.Is(simulationErr, context.Canceled) {
+				err = errors.Join(err, simulationErr)
+			}
+		case <-stop.Done():
+			err = errors.Join(err, stop.Err())
+		}
+	}
+	return err
+}
+
+func runSimulation(ctx context.Context, game *mmo.Game) error {
+	for {
+		err := game.Run(ctx)
+		if !errors.Is(err, profilemesh.ErrUnavailable) && !errors.Is(err, profile.ErrConflict) {
+			return err
+		}
+		slog.Warn("simulation temporarily unavailable", "error", err)
+		timer := time.NewTimer(250 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
+	}
+}

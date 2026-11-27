@@ -118,6 +118,9 @@ func (n *Node) applyDurable(ctx context.Context, current authority.Record, comma
 	if err != nil {
 		return authority.Record{}, err
 	}
+	if err := record.CheckVersion(command); err != nil {
+		return authority.Record{}, err
+	}
 	change := authority.Update{State: current.State, Timers: timers, Key: key}
 	if command.Kind == entity.Despawn {
 		change.Deleted, change.Timers = true, nil

@@ -1,0 +1,135 @@
+package meshnode
+
+import (
+	"context"
+	"net/http"
+
+	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/protocol/mesh"
+)
+
+func (n *Node) profileHandlers(mux *http.ServeMux) {
+	mux.HandleFunc("POST /internal/v3/discover", func(w http.ResponseWriter, r *http.Request) {
+		var request mesh.Empty
+		if readRequest(w, r, n.config.Secret, &request) {
+			value, err := n.discover(r.Context())
+			writeResult(w, value, err)
+		}
+	})
+	mux.HandleFunc("POST /internal/v3/entity", func(w http.ResponseWriter, r *http.Request) {
+		var request mesh.EntityRequest
+		if readRequest(w, r, n.config.Secret, &request) {
+			value, err := n.systemView(r.Context(), request.ID)
+			writeResult(w, value.View, err)
+		}
+	})
+	mux.HandleFunc("POST /internal/v3/system/view", func(w http.ResponseWriter, r *http.Request) {
+		var request mesh.EntityRequest
+		if readRequest(w, r, n.config.Secret, &request) {
+			view, err := n.systemView(r.Context(), request.ID)
+			writeResult(w, view, err)
+		}
+	})
+	mux.HandleFunc("POST /internal/v3/system/apply", func(w http.ResponseWriter, r *http.Request) {
+		var command entity.Command
+		if readRequest(w, r, n.config.Secret, &command) {
+			writeResult(w, mesh.Empty{}, n.applySystem(r.Context(), command))
+		}
+	})
+	mux.HandleFunc("POST /internal/v3/system/routed", func(w http.ResponseWriter, r *http.Request) {
+		var request mesh.RoutedSystemCommand
+		if readRequest(w, r, n.config.Secret, &request) {
+			writeResult(w, mesh.Empty{}, n.applySystemLocal(r.Context(), request))
+		}
+	})
+}
+
+func (n *Node) discover(ctx context.Context) (mesh.Discovery, error) {
+	if n.store == nil {
+		return mesh.Discovery{}, ErrPersistentMode
+	}
+	topology, err := n.Topology(ctx)
+	if err != nil {
+		return mesh.Discovery{}, err
+	}
+	members, err := n.store.Members(ctx)
+	if err != nil {
+		return mesh.Discovery{}, err
+	}
+	return mesh.Discovery{Topology: topology, Members: members}, nil
+}
+
+func (n *Node) systemView(ctx context.Context, id foundation.EntityID) (mesh.SystemView, error) {
+	if n.store == nil {
+		return mesh.SystemView{}, ErrPersistentMode
+	}
+	value, err := n.store.Get(ctx, id)
+	if err != nil {
+		return mesh.SystemView{}, err
+	}
+	if value.Deleted {
+		return mesh.SystemView{}, entity.ErrNotFound
+	}
+	record, err := entity.Restore(value.State)
+	if err != nil {
+		return mesh.SystemView{}, err
+	}
+	return mesh.SystemView{View: record.View(), Version: value.State.Version}, nil
+}
+
+func (n *Node) applySystem(ctx context.Context, command entity.Command) error {
+	if n.store == nil {
+		return ErrPersistentMode
+	}
+	if command.Kind != entity.SetVelocity || command.ExpectedVersion == 0 || command.Validate() != nil {
+		return entity.ErrInvalid
+	}
+	current, err := n.store.Get(ctx, command.Target)
+	if err != nil {
+		return err
+	}
+	if current.Deleted {
+		return entity.ErrNotFound
+	}
+	request := mesh.RoutedSystemCommand{Authority: current.Authority, Fencing: current.Fencing, Command: command}
+	if n.owns(current) {
+		return n.applySystemLocal(ctx, request)
+	}
+	n.load.noteCross(current.Authority.Cell)
+	if err := mesh.Call(ctx, n.http, current.Authority.Endpoint, "/internal/v3/system/routed", n.config.Secret, request, nil); err != nil {
+		return peerCommandError(err)
+	}
+	return nil
+}
+
+func (n *Node) applySystemLocal(ctx context.Context, request mesh.RoutedSystemCommand) error {
+	if n.store == nil {
+		return ErrPersistentMode
+	}
+	command := request.Command
+	if command.Kind != entity.SetVelocity || command.ExpectedVersion == 0 ||
+		command.Validate() != nil || command.Target != request.Authority.Entity {
+		return entity.ErrInvalid
+	}
+	if !n.routedAuthority(request.Authority, request.Fencing) {
+		return ErrStaleAuthority
+	}
+	n.writes.Lock()
+	defer n.writes.Unlock()
+	current, err := n.store.Get(ctx, command.Target)
+	if err != nil {
+		return err
+	}
+	if current.Deleted {
+		return entity.ErrNotFound
+	}
+	if !n.owns(current) || current.Authority.Epoch != request.Authority.Epoch || current.Fencing != request.Fencing {
+		return ErrStaleAuthority
+	}
+	next, err := n.applyDurable(ctx, current, command, current.Timers, nil)
+	if err != nil {
+		return err
+	}
+	return n.install(next)
+}

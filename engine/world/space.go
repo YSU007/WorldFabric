@@ -163,6 +163,9 @@ func (s *Space) applyLocked(command entity.Command) error {
 	if p == nil {
 		return entity.ErrNotFound
 	}
+	if err := p.record.CheckVersion(command); err != nil {
+		return err
+	}
 
 	switch command.Kind {
 	case entity.Despawn:

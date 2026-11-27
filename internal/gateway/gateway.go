@@ -1,0 +1,279 @@
+// Package gateway binds session credentials to player identities and projects
+// game observations onto reliable and replaceable streams.
+package gateway
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+
+	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/profile"
+	"distributed_world_engine/protocol/mesh"
+)
+
+const maxRequestBytes = 16 << 10
+
+// Config sets admission and per-session limits. Sessions are in memory and
+// release their slot when the player leaves.
+type Config struct {
+	JoinToken     string
+	MaxSessions   int
+	MaxEntities   int
+	MaxFrameBytes int
+}
+
+type Gateway struct {
+	game   profile.PlayerGame
+	config Config
+	routes *http.ServeMux
+
+	mu       sync.RWMutex
+	sessions map[[sha256.Size]byte]*session
+}
+
+type session struct {
+	entity foundation.EntityID
+	gate   chan struct{}
+	stream replicaStream
+}
+
+func New(game profile.PlayerGame, config Config) (*Gateway, error) {
+	if config.MaxSessions == 0 {
+		config.MaxSessions = 1024
+	}
+	if config.MaxEntities == 0 {
+		config.MaxEntities = 512
+	}
+	if config.MaxFrameBytes == 0 {
+		config.MaxFrameBytes = 256 << 10
+	}
+	if game == nil || config.JoinToken == "" || config.JoinToken != strings.TrimSpace(config.JoinToken) ||
+		config.MaxSessions < 1 || config.MaxEntities < 1 ||
+		config.MaxFrameBytes < 1 || config.MaxFrameBytes > mesh.MaxBody {
+		return nil, errors.New("invalid gateway configuration")
+	}
+	g := &Gateway{game: game, config: config, routes: http.NewServeMux(), sessions: make(map[[sha256.Size]byte]*session)}
+	g.routes.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		mesh.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+	g.routes.HandleFunc("POST /v1/join", g.join)
+	g.routes.HandleFunc("POST /v1/input", g.withSession(g.input))
+	g.routes.HandleFunc("POST /v1/strike", g.withSession(g.strike))
+	g.routes.HandleFunc("POST /v1/observe", g.withSession(g.observe))
+	g.routes.HandleFunc("POST /v1/leave", g.withSession(g.leave))
+	return g, nil
+}
+
+func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	g.routes.ServeHTTP(w, r)
+}
+
+type JoinResponse struct {
+	Token  string              `json:"token"`
+	Entity foundation.EntityID `json:"entity"`
+}
+
+func (g *Gateway) join(w http.ResponseWriter, r *http.Request) {
+	if !mesh.Authorized(r, g.config.JoinToken) {
+		unauthorized(w)
+		return
+	}
+	var request profile.JoinRequest
+	if !readRequest(w, r, &request) {
+		return
+	}
+	token, digest, player, err := g.reserveSession()
+	if err != nil {
+		writeGameError(w, err)
+		return
+	}
+	id, err := g.game.Join(r.Context(), request)
+	if err != nil || id == 0 {
+		g.removeSession(digest)
+		writeGameError(w, err)
+		return
+	}
+	g.mu.Lock()
+	player.entity = id
+	g.mu.Unlock()
+	mesh.WriteJSON(w, http.StatusOK, JoinResponse{Token: token, Entity: id})
+}
+
+func (g *Gateway) reserveSession() (string, [sha256.Size]byte, *session, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if len(g.sessions) >= g.config.MaxSessions {
+		return "", [sha256.Size]byte{}, nil, profile.ErrCapacity
+	}
+	for {
+		var entropy [sha256.Size]byte
+		if _, err := rand.Read(entropy[:]); err != nil {
+			return "", [sha256.Size]byte{}, nil, err
+		}
+		token := base64.RawURLEncoding.EncodeToString(entropy[:])
+		digest := sha256.Sum256([]byte(token))
+		if _, exists := g.sessions[digest]; exists {
+			continue
+		}
+		player := &session{gate: make(chan struct{}, 1)}
+		g.sessions[digest] = player
+		return token, digest, player, nil
+	}
+}
+
+type sessionHandler func(http.ResponseWriter, *http.Request, *session, [sha256.Size]byte)
+
+func (g *Gateway) withSession(handler sessionHandler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !bearer || len(token) != base64.RawURLEncoding.EncodedLen(sha256.Size) {
+			unauthorized(w)
+			return
+		}
+		digest := sha256.Sum256([]byte(token))
+		g.mu.RLock()
+		player := g.sessions[digest]
+		ready := player != nil && player.entity != 0
+		g.mu.RUnlock()
+		if !ready {
+			unauthorized(w)
+			return
+		}
+		select {
+		case player.gate <- struct{}{}:
+			defer func() { <-player.gate }()
+		default:
+			mesh.WriteError(w, http.StatusTooManyRequests, "session_busy", "session request already in progress")
+			return
+		}
+		// Leave may have removed this record before the gate was acquired.
+		g.mu.RLock()
+		active := g.sessions[digest] == player
+		g.mu.RUnlock()
+		if !active {
+			unauthorized(w)
+			return
+		}
+		handler(w, r, player, digest)
+	}
+}
+
+func (g *Gateway) input(w http.ResponseWriter, r *http.Request, player *session, _ [sha256.Size]byte) {
+	var request profile.InputRequest
+	if readRequest(w, r, &request) {
+		complete(w, g.game.Input(r.Context(), player.entity, request))
+	}
+}
+
+func (g *Gateway) strike(w http.ResponseWriter, r *http.Request, player *session, _ [sha256.Size]byte) {
+	var request profile.StrikeRequest
+	if readRequest(w, r, &request) {
+		complete(w, g.game.Strike(r.Context(), player.entity, request))
+	}
+}
+
+func (g *Gateway) leave(w http.ResponseWriter, r *http.Request, player *session, digest [sha256.Size]byte) {
+	if r.ContentLength != 0 && !readRequest(w, r, new(mesh.Empty)) {
+		return
+	}
+	err := g.game.Leave(r.Context(), player.entity)
+	if err == nil || errors.Is(err, entity.ErrNotFound) {
+		g.removeSession(digest)
+		complete(w, nil)
+		return
+	}
+	writeGameError(w, err)
+}
+
+func (g *Gateway) removeSession(digest [sha256.Size]byte) {
+	g.mu.Lock()
+	delete(g.sessions, digest)
+	g.mu.Unlock()
+}
+
+func unauthorized(w http.ResponseWriter) {
+	mesh.WriteError(w, http.StatusUnauthorized, "unauthorized", "missing or invalid authorization")
+}
+
+func readRequest[T any](w http.ResponseWriter, r *http.Request, target *T) bool {
+	if r.ContentLength > maxRequestBytes {
+		mesh.WriteError(w, http.StatusRequestEntityTooLarge, "request_limit", "request exceeds byte limit")
+		return false
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBytes)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	var value *T
+	err := decoder.Decode(&value)
+	var trailing any
+	if err == nil {
+		switch tail := decoder.Decode(&trailing); tail {
+		case nil:
+			err = errors.New("trailing request value")
+		case io.EOF:
+		default:
+			err = tail
+		}
+	}
+	var tooLarge *http.MaxBytesError
+	switch {
+	case errors.As(err, &tooLarge):
+		mesh.WriteError(w, http.StatusRequestEntityTooLarge, "request_limit", "request exceeds byte limit")
+	case err != nil || value == nil:
+		mesh.WriteError(w, http.StatusBadRequest, "invalid_request", "invalid request")
+	default:
+		*target = *value
+		return true
+	}
+	return false
+}
+
+func complete(w http.ResponseWriter, err error) {
+	if err != nil {
+		writeGameError(w, err)
+		return
+	}
+	mesh.WriteJSON(w, http.StatusOK, mesh.Empty{})
+}
+
+func writeGameError(w http.ResponseWriter, err error) {
+	var response *mesh.HTTPError
+	status := http.StatusServiceUnavailable
+	switch {
+	case errors.Is(err, profile.ErrInput), errors.Is(err, entity.ErrInvalid):
+		status = http.StatusBadRequest
+	case errors.Is(err, profile.ErrDenied):
+		status = http.StatusForbidden
+	case errors.Is(err, entity.ErrNotFound):
+		status = http.StatusNotFound
+	case errors.Is(err, profile.ErrConflict), errors.Is(err, entity.ErrVersionConflict):
+		status = http.StatusConflict
+	case errors.Is(err, profile.ErrCapacity):
+		status = http.StatusTooManyRequests
+	case errors.As(err, &response):
+		status = response.Status
+	}
+	switch status {
+	case http.StatusBadRequest:
+		mesh.WriteError(w, status, "invalid_action", "invalid player action")
+	case http.StatusForbidden:
+		mesh.WriteError(w, status, "denied", "player action is unavailable")
+	case http.StatusNotFound:
+		mesh.WriteError(w, status, "entity_missing", "entity is unavailable")
+	case http.StatusConflict:
+		mesh.WriteError(w, status, "conflict", "player action conflicts with current state")
+	case http.StatusTooManyRequests:
+		mesh.WriteError(w, status, "capacity", "gateway or game capacity reached")
+	default:
+		mesh.WriteError(w, http.StatusServiceUnavailable, "unavailable", "game is temporarily unavailable")
+	}
+}

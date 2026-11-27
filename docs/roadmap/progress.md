@@ -78,4 +78,17 @@
 | Risks | 全空间一致扫描和变更竞争限制高频热区重配置。自动策略需要按实际拓扑、成本和故障域调参。 |
 | Next Phase | MMO Profile、实时玩家/NPC、AOI、连接与模拟归属解耦。 |
 
+## Phase 6 · MMO Profile
+
+| 项目 | 结果 |
+|---|---|
+| Completed | MMO 固定 Tick 玩法示例、玩家/NPC、角色 AOI、跨区近战及独立会话网关。 |
+| Code Changes | 共享 Profile Runtime、MMO Profile、gatewayd、公开观察双流、位置插值、容器配置及多进程验收。 |
+| Architecture Decisions | Gateway 使用稳定 EntityID，可靠状态以 ACK 推进，可跳过旧位置帧。目标版本 CAS 校验伤害，NPC 速度 CAS 使用内部版本。 |
+| Test Results | `make verify` 通过。本地演示两次逐字节一致。真实 Worker 换主和旧节点退出后沿用会话。Compose 构建后所有服务健康并完成 Join。 |
+| Benchmark Results | 本阶段验收以行为验证为主，Profile 工作负载留在 Phase 9。 |
+| Known Limitations | 同一 Gateway 进程持有会话及观察基线。示例战斗以单目标结算。帧大小或实体预算达到上限返回背压。 |
+| Risks | 需要独立验证会话故障恢复、可靠流保留成本、客户端延迟和大规模跨区的 Tick 成本。 |
+| Next Phase | SLG 路径时间驱动、摄像机兴趣、授权与 LOD、持久路线工作流。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

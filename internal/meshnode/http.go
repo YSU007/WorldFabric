@@ -83,6 +83,7 @@ func (n *Node) Handler() http.Handler {
 	})
 	n.authorityHandlers(mux)
 	n.topologyHandlers(mux)
+	n.profileHandlers(mux)
 	return mux
 }
 
@@ -110,6 +111,8 @@ func writeResult(w http.ResponseWriter, value any, err error) {
 		mesh.WriteError(w, http.StatusServiceUnavailable, "unavailable", "required mesh authority or region unavailable")
 	case errors.Is(err, entity.ErrNotFound), errors.Is(err, meshdir.ErrNotFound), errors.Is(err, authority.ErrNotFound):
 		mesh.WriteError(w, http.StatusNotFound, "entity_not_found", "entity unavailable")
+	case errors.Is(err, entity.ErrVersionConflict):
+		mesh.WriteError(w, http.StatusConflict, "version_conflict", err.Error())
 	case errors.Is(err, ErrStaleAuthority), errors.Is(err, meshdir.ErrConflict), errors.Is(err, ErrInactiveCell),
 		errors.Is(err, ErrTopologyChanging), errors.Is(err, authority.ErrFenced),
 		errors.Is(err, authority.ErrConflict), errors.Is(err, authority.ErrFrozen):

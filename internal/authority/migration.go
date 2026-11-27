@@ -389,6 +389,8 @@ func sameIntent(a, b Migration) bool {
 	return b.Timers == nil || slices.EqualFunc(a.Timers, b.Timers, func(a, b Timer) bool {
 		x, y := a.Command, b.Command
 		return a.ID == b.ID && a.At.Equal(b.At) && x.Target == y.Target &&
-			x.Kind == y.Kind && x.Vector == y.Vector && x.Key == y.Key && equalComponent(x.Component, y.Component)
+			x.Kind == y.Kind && x.Vector == y.Vector && x.Key == y.Key &&
+			x.ExpectedVersion == y.ExpectedVersion && x.ExpectedViewVersion == y.ExpectedViewVersion &&
+			equalComponent(x.Component, y.Component)
 	})
 }

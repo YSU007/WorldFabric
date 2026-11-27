@@ -8,3 +8,6 @@
 !internal/**
 !protocol/
 !protocol/**
+
+!profiles/
+!profiles/**

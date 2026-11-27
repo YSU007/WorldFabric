@@ -1,0 +1,246 @@
+// Package mmo implements the fixed-tick MMO profile on a world runtime.
+package mmo
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+	"unicode/utf8"
+
+	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/profile"
+)
+
+const (
+	KindPlayer = "player"
+	KindNPC    = "npc"
+	NameKey    = "mmo.name"
+	HealthKey  = "mmo.health"
+)
+
+var (
+	ErrConfig          = errors.New("invalid MMO profile configuration")
+	ErrInput           = profile.ErrInput
+	ErrTarget          = fmt.Errorf("%w: target is unavailable for combat", profile.ErrDenied)
+	ErrOutOfReach      = fmt.Errorf("%w: target outside attack range", profile.ErrDenied)
+	ErrDefeated        = fmt.Errorf("%w: combatant has no health", profile.ErrDenied)
+	ErrRequestConflict = profile.ErrConflict
+	ErrStrikeCapacity  = profile.ErrCapacity
+	ErrRunning         = errors.New("MMO tick runner already active")
+	ErrTickExhausted   = errors.New("MMO tick counter exhausted")
+)
+
+// Visibility is a trusted read-only visibility and authorization predicate.
+type Visibility func(observer, target entity.View) bool
+
+type Config struct {
+	// TickInterval must match the simulation interval of a locally stepped runtime.
+	TickInterval time.Duration
+	// Bounds clips patrol targets. A zero bounds delegates the world limits to Runtime.
+	Bounds        foundation.Bounds
+	AOIRadius     float64
+	AOIHysteresis float64
+	MaxSpeed      float64
+	NPCSpeed      float64
+	NPCRadius     float64
+	AttackRange   float64
+	AttackDamage  uint64
+	MaxHealth     uint64
+	// StrikeHistory bounds the retained operation ledger for one joined player.
+	StrikeHistory int
+	Visibility    Visibility
+}
+
+func DefaultConfig() Config {
+	return Config{
+		TickInterval: 50 * time.Millisecond,
+		AOIRadius:    18, AOIHysteresis: 3,
+		MaxSpeed: 12, NPCSpeed: 3, NPCRadius: 6,
+		AttackRange: 4, AttackDamage: 10, MaxHealth: 100,
+		StrikeHistory: 4096, Visibility: defaultVisibility,
+	}
+}
+
+type Game struct {
+	runtime profile.Runtime
+	system  profile.SystemRuntime
+	config  Config
+
+	mu      sync.RWMutex
+	players map[foundation.EntityID]*player
+	npcs    map[foundation.EntityID]patrol
+
+	stepMu  sync.Mutex
+	tick    uint64
+	pending *tickPlan
+	running atomic.Bool
+}
+
+type player struct {
+	mu      sync.Mutex
+	left    bool
+	strikes map[string]strikeReceipt
+}
+
+var _ profile.PlayerGame = (*Game)(nil)
+
+func New(runtime profile.Runtime, conf Config) (*Game, error) {
+	if runtime == nil || !conf.valid() {
+		return nil, ErrConfig
+	}
+	if conf.Visibility == nil {
+		conf.Visibility = defaultVisibility
+	}
+	system, _ := runtime.(profile.SystemRuntime)
+	return &Game{runtime: runtime, system: system, config: conf, players: make(map[foundation.EntityID]*player),
+		npcs: make(map[foundation.EntityID]patrol)}, nil
+}
+
+func (c Config) valid() bool {
+	if c.Bounds != (foundation.Bounds{}) && (!c.Bounds.Valid() ||
+		c.Bounds.Min.X == c.Bounds.Max.X || c.Bounds.Min.Y == c.Bounds.Max.Y) {
+		return false
+	}
+	return c.TickInterval > 0 && validMeasure(c.AOIRadius) && c.AOIRadius > 0 &&
+		validMeasure(c.AOIHysteresis) && validMeasure(c.AOIRadius+c.AOIHysteresis) &&
+		validMeasure(c.MaxSpeed) && c.MaxSpeed > 0 && validMeasure(c.NPCSpeed) &&
+		validMeasure(c.NPCRadius) && validMeasure(c.AttackRange) && c.AttackRange > 0 &&
+		c.AttackDamage > 0 && c.MaxHealth > 0 && c.StrikeHistory > 0
+}
+
+func validMeasure(v float64) bool {
+	return v >= 0 && !math.IsInf(v, 0)
+}
+
+func (g *Game) Join(ctx context.Context, request profile.JoinRequest) (foundation.EntityID, error) {
+	id, err := g.spawn(ctx, KindPlayer, request.Name, request.Position)
+	if err != nil {
+		return 0, err
+	}
+	g.mu.Lock()
+	g.players[id] = &player{strikes: make(map[string]strikeReceipt)}
+	g.mu.Unlock()
+	return id, nil
+}
+
+func (g *Game) AddNPC(ctx context.Context, name string, pos foundation.Vec2) (foundation.EntityID, error) {
+	id, err := g.spawn(ctx, KindNPC, name, pos)
+	if err != nil {
+		return 0, err
+	}
+	g.mu.Lock()
+	g.npcs[id] = patrol{origin: pos}
+	g.mu.Unlock()
+	return id, nil
+}
+
+func (g *Game) spawn(ctx context.Context, kind, name string, pos foundation.Vec2) (foundation.EntityID, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || len(name) > 64 || !utf8.ValidString(name) || !pos.Valid() ||
+		(g.config.Bounds != (foundation.Bounds{}) && !g.config.Bounds.Owns(pos)) {
+		return 0, ErrInput
+	}
+	return g.runtime.Spawn(ctx, entity.Spec{Kind: kind, Position: pos, Components: map[string]entity.Component{
+		NameKey: {Public: true, Data: []byte(name)}, HealthKey: healthComponent(g.config.MaxHealth),
+	}})
+}
+
+func (g *Game) Input(ctx context.Context, id foundation.EntityID, request profile.InputRequest) error {
+	v := request.Velocity
+	if !validID(request.ID) || !v.Valid() || math.Hypot(v.X, v.Y) > g.config.MaxSpeed {
+		return ErrInput
+	}
+	p := g.player(id)
+	if p == nil {
+		return entity.ErrNotFound
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.left {
+		return entity.ErrNotFound
+	}
+	view, err := g.playerView(ctx, id)
+	if err != nil {
+		return err
+	}
+	hp, ok := health(view)
+	if !ok {
+		return ErrTarget
+	}
+	if hp == 0 && v != (foundation.Vec2{}) {
+		return ErrDefeated
+	}
+	return g.runtime.Apply(ctx, operationID("input", id, request.ID), entity.Command{
+		Target: id, Kind: entity.SetVelocity, Vector: v,
+	})
+}
+
+func (g *Game) Leave(ctx context.Context, id foundation.EntityID) error {
+	p := g.player(id)
+	if p == nil {
+		return nil
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.left {
+		return nil
+	}
+	if err := g.runtime.Apply(ctx, operationID("leave", id, ""), entity.Command{Target: id, Kind: entity.Despawn}); err != nil &&
+		!errors.Is(err, entity.ErrNotFound) {
+		return err
+	}
+	p.left = true
+	g.mu.Lock()
+	delete(g.players, id)
+	g.mu.Unlock()
+	return nil
+}
+
+func (g *Game) player(id foundation.EntityID) *player {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	return g.players[id]
+}
+
+func (g *Game) playerView(ctx context.Context, id foundation.EntityID) (entity.View, error) {
+	view, err := g.runtime.View(ctx, id)
+	if err != nil {
+		return entity.View{}, err
+	}
+	if view.ID != id || view.Kind != KindPlayer || view.Version == 0 || !view.Position.Valid() {
+		return entity.View{}, entity.ErrNotFound
+	}
+	return view, nil
+}
+
+func defaultVisibility(_ entity.View, target entity.View) bool {
+	return target.Kind == KindPlayer || target.Kind == KindNPC
+}
+
+func validID(id string) bool {
+	return id != "" && len(id) <= 96 && utf8.ValidString(id) && strings.TrimSpace(id) == id
+}
+
+func operationID(scope string, actor foundation.EntityID, id string) string {
+	operation := fmt.Sprintf("%s:%d:%s", scope, actor, id)
+	hash := sha256.Sum256([]byte(operation))
+	return "mmo:" + hex.EncodeToString(hash[:])
+}
+
+func healthComponent(hp uint64) entity.Component {
+	return entity.Component{Public: true, Data: strconv.AppendUint(nil, hp, 10)}
+}
+
+func health(view entity.View) (uint64, bool) {
+	hp, err := strconv.ParseUint(string(view.Components[HealthKey]), 10, 64)
+	return hp, err == nil
+}

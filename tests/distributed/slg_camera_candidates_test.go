@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
+	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/interest"
+	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
@@ -17,6 +20,21 @@ import (
 	"distributed_world_engine/profiles/slg"
 	"distributed_world_engine/protocol/mesh"
 )
+
+type observedChunkCameraRuntime struct {
+	*profilemesh.Runtime
+	successfulCoverageReads int
+}
+
+func (r *observedChunkCameraRuntime) QueryChunkCandidates(ctx context.Context, bounds foundation.Bounds,
+	coverage *interest.ChunkCoverage, globalKind string,
+) ([]entity.View, error) {
+	views, err := r.Runtime.QueryChunkCandidates(ctx, bounds, coverage, globalKind)
+	if err == nil {
+		r.successfulCoverageReads++
+	}
+	return views, err
+}
 
 func TestSLGCameraCandidatesAcrossUncommittedCells(t *testing.T) {
 	cluster := startAuthorityCluster(t, func(c *mesh.Config) {
@@ -46,7 +64,8 @@ func TestSLGCameraCandidatesAcrossUncommittedCells(t *testing.T) {
 	departure := time.Now().UTC().Add(time.Hour)
 	now := departure
 	config.Now = func() time.Time { return now }
-	game, err := slg.New(runtime, config)
+	observed := &observedChunkCameraRuntime{Runtime: runtime}
+	game, err := slg.New(observed, config)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,10 +139,11 @@ func TestSLGCameraCandidatesAcrossUncommittedCells(t *testing.T) {
 	}
 	// The troop is exactly on the east-screen point while the middle Cell
 	// separates the camera from the stored authority at the west anchor.
-	scenes := assertFrames([]slg.CameraRequest{
+	firstRequests := []slg.CameraRequest{
 		req(blue, 8), req(red, 8), req(blue, 28),
 		{Actor: blue, Camera: slg.Camera{Chunks: []foundation.GridCoord{{X: 1}}, Zoom: 2}},
-	})
+	}
+	scenes := assertFrames(firstRequests)
 	if got := scenes[0].Entities; len(got) != 2 || got[0].ID != troop || got[0].Position.X != 8 {
 		t.Fatalf("expected live troop and resource at exact boundary: %+v", scenes)
 	}
@@ -132,6 +152,20 @@ func TestSLGCameraCandidatesAcrossUncommittedCells(t *testing.T) {
 		!reflect.DeepEqual(scenes[3].Chunks, []slg.ChunkSummary{{Coord: foundation.GridCoord{X: 1}, Resources: 4, Troops: 1}}) {
 		t.Fatalf("fog, region union, or chunk membership mismatch: %+v", scenes)
 	}
+	largeSelection := slices.Clone(firstRequests)
+	n := profile.MaxCandidateRegions + 1
+	for i := range n {
+		x := config.Bounds.Min.X + (config.Bounds.Max.X-config.Bounds.Min.X)*float64(i+1)/float64(n+1)
+		point := foundation.Vec2{X: x, Y: config.Bounds.Min.Y}
+		largeSelection = append(largeSelection, slg.CameraRequest{
+			Actor: blue, Camera: slg.Camera{Bounds: foundation.Bounds{Min: point, Max: point}},
+		})
+	}
+	assertFrames(largeSelection)
+	if observed.successfulCoverageReads == 0 {
+		t.Fatal("large selection did not complete a Chunk coverage query against the real Workers")
+	}
+	t.Logf("verified %d cameras with Chunk coverage against the same complete frame", len(largeSelection))
 
 	regions := []foundation.Bounds{dot(8), dot(28)}
 	selected, err := runtime.QueryCandidates(cluster.ctx, regions, slg.KindTroop)

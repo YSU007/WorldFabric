@@ -57,4 +57,6 @@
 
 - 固定 Tick 的目标侧批移交可显式启用。Prepare 后少一次复制写，真实多数派故障验证了唯一终态和旧 Fence 拒写。三投票成员 5,000 实体 MMO 成对样本的最慢 Worker 为 3.050 与 3.741 Hz，两组低于 18 Hz 门槛。 [原生故障和回环对照](../benchmark/phase-9-target-finalize-results.md)
 
+- 纯运动直交的原生存储请求由六次降为四次。三投票成员热点对照的最慢 Worker 由 3.647 降至 2.964 Hz，保留为隔离研究。主分支修复同节点回迁后旧 Epoch 的慢 Tick 额外推进。 [试验及故障验证](../benchmark/phase-9-direct-handoff-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

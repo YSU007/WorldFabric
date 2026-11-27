@@ -21,3 +21,22 @@ go test -p 1 -race ./internal/authority -run '^TestMMOAuthorityRecordEncodingEst
 ```
 
 [原始探针结果](phase-9-mmo-record-encoding.txt)
+
+## 原生编码试点
+
+隔离分支 `research/mmo-record-encoding-native` 的 `1edd5bc994da66d8a61b34d67922eb028c6ac9de` 对比了 JSON 和带版本、限长及完整性校验的紧凑格式。从源 Prepare 到双方确认，每次计量六条 etcd HTTP 事务。三个本机 etcd 投票成员共享固定 leader 端点。每组为三次六批样本的中位数。
+
+| 路径与批大小 | JSON → 紧凑 ms/批 | 请求正文 B/批 | 响应正文 B/批 |
+|---|---:|---:|---:|
+| 传统，1 实体 | 30.674708 → 36.092694 | 12,921 → 9,683 | 12,522 → 10,086 |
+| 目标完成，1 实体 | 21.647410 → 22.584000 | 9,874 → 8,208 | 16,756 → 13,396 |
+| 传统，4 实体 | 29.576576 → 32.979341 | 41,417 → 28,489 | 30,233 → 20,520 |
+| 目标完成，4 实体 | 25.580625 → 24.284222 | 29,564 → 22,931 | 41,419 → 28,055 |
+
+所有组的 HTTP 正文减少，四实体目标完成组的延迟下降，其余组延迟上升。成员、事务次数、中位数和降幅已用 Python Decimal 与 JavaScript BigInt 两种方式验证。运行时保留 JSON。Raft 网络量、磁盘写入、长时 CPU 成本和完整 Worker 节拍未采样。 [原始采样](phase-9-mmo-record-encoding-native.txt) · [分阶段结果](phase-9-mmo-record-encoding-native.json)
+
+```sh
+DWE_BENCH_ETCD=http://127.0.0.1:12379 GOMAXPROCS=2 go test -p 1 \
+  ./internal/authority -run '^$' -bench '^BenchmarkNativeMMORecordEncoding$' \
+  -benchmem -benchtime=6x -count=3 -v
+```

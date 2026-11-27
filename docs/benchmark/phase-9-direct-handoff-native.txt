@@ -1,0 +1,42 @@
+26.5
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+source= eba45b4cb48c2010659f31238a677fbd78c84e9e
+endpoints= http://127.0.0.1:49983,http://127.0.0.1:49985,http://127.0.0.1:49986 fixed_client_endpoint= http://127.0.0.1:49983 command= go test -p 1 ./internal/authority -run ^$ -bench ^BenchmarkNativeDirectTickHandoff$ -benchmem -benchtime=8x -count=3 -v
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeDirectTickHandoff
+BenchmarkNativeDirectTickHandoff/entities_1
+BenchmarkNativeDirectTickHandoff/entities_1/target_commit
+BenchmarkNativeDirectTickHandoff/entities_1/target_commit-2         	       8	  21151219 ns/op	      9974 request_B/op	     15506 response_B/op	         6.000 txn_http/op	  146702 B/op	    1105 allocs/op
+BenchmarkNativeDirectTickHandoff/entities_1/target_commit-2         	       8	  19057276 ns/op	      9976 request_B/op	     15513 response_B/op	         6.000 txn_http/op	  143090 B/op	    1099 allocs/op
+BenchmarkNativeDirectTickHandoff/entities_1/target_commit-2         	       8	  22336537 ns/op	      9979 request_B/op	     15550 response_B/op	         6.000 txn_http/op	  143184 B/op	    1105 allocs/op
+BenchmarkNativeDirectTickHandoff/entities_1/direct_commit
+BenchmarkNativeDirectTickHandoff/entities_1/direct_commit-2         	       8	   9799203 ns/op	      5970 request_B/op	     11071 response_B/op	         4.000 txn_http/op	   93060 B/op	     725 allocs/op
+BenchmarkNativeDirectTickHandoff/entities_1/direct_commit-2         	       8	   8246427 ns/op	      5970 request_B/op	     11071 response_B/op	         4.000 txn_http/op	   93080 B/op	     725 allocs/op
+BenchmarkNativeDirectTickHandoff/entities_1/direct_commit-2         	       8	   9554990 ns/op	      5970 request_B/op	     11071 response_B/op	         4.000 txn_http/op	   93064 B/op	     725 allocs/op
+BenchmarkNativeDirectTickHandoff/entities_4
+BenchmarkNativeDirectTickHandoff/entities_4/target_commit
+BenchmarkNativeDirectTickHandoff/entities_4/target_commit-2         	       8	  22268906 ns/op	     30794 request_B/op	     41412 response_B/op	         6.000 txn_http/op	  446665 B/op	    1969 allocs/op
+BenchmarkNativeDirectTickHandoff/entities_4/target_commit-2         	       8	  22516047 ns/op	     30792 request_B/op	     41408 response_B/op	         6.000 txn_http/op	  446775 B/op	    1964 allocs/op
+BenchmarkNativeDirectTickHandoff/entities_4/target_commit-2         	       8	  22321229 ns/op	     30792 request_B/op	     41408 response_B/op	         6.000 txn_http/op	  446930 B/op	    1967 allocs/op
+BenchmarkNativeDirectTickHandoff/entities_4/direct_commit
+BenchmarkNativeDirectTickHandoff/entities_4/direct_commit-2         	       8	  13072432 ns/op	     17726 request_B/op	     28786 response_B/op	         4.000 txn_http/op	  279775 B/op	    1212 allocs/op
+BenchmarkNativeDirectTickHandoff/entities_4/direct_commit-2         	       8	  14307662 ns/op	     17726 request_B/op	     28786 response_B/op	         4.000 txn_http/op	  279444 B/op	    1215 allocs/op
+BenchmarkNativeDirectTickHandoff/entities_4/direct_commit-2         	       8	  13489234 ns/op	     17726 request_B/op	     28786 response_B/op	         4.000 txn_http/op	  279750 B/op	    1211 allocs/op
+BenchmarkNativeDirectTickHandoff/entities_12
+BenchmarkNativeDirectTickHandoff/entities_12/target_commit
+BenchmarkNativeDirectTickHandoff/entities_12/target_commit-2        	       8	  33111682 ns/op	     86292 request_B/op	    110337 response_B/op	         6.000 txn_http/op	 1269466 B/op	    4193 allocs/op
+BenchmarkNativeDirectTickHandoff/entities_12/target_commit-2        	       8	  30873588 ns/op	     86336 request_B/op	    110619 response_B/op	         6.000 txn_http/op	 1277113 B/op	    4198 allocs/op
+BenchmarkNativeDirectTickHandoff/entities_12/target_commit-2        	       8	  27573802 ns/op	     86336 request_B/op	    110619 response_B/op	         6.000 txn_http/op	 1278845 B/op	    4210 allocs/op
+BenchmarkNativeDirectTickHandoff/entities_12/direct_commit
+BenchmarkNativeDirectTickHandoff/entities_12/direct_commit-2        	       8	  11836438 ns/op	     49093 request_B/op	     76234 response_B/op	         4.000 txn_http/op	  702486 B/op	    2474 allocs/op
+BenchmarkNativeDirectTickHandoff/entities_12/direct_commit-2        	       8	  15797870 ns/op	     49093 request_B/op	     76234 response_B/op	         4.000 txn_http/op	  702520 B/op	    2479 allocs/op
+BenchmarkNativeDirectTickHandoff/entities_12/direct_commit-2        	       8	  16312505 ns/op	     49093 request_B/op	     76234 response_B/op	         4.000 txn_http/op	  701787 B/op	    2488 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	24.157s

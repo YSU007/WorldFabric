@@ -104,4 +104,6 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 
 [Phase 9 目标侧原子完成运动移交](phase-9-target-finalize-results.md)
 
-[Phase 9 MMO 权威行编码字节估计](phase-9-mmo-record-encoding.md)
+[Phase 9 MMO 权威行编码字节与原生试点](phase-9-mmo-record-encoding.md)
+
+[Phase 9 固定 Tick 纯运动直交原生与热点对照](phase-9-direct-handoff-results.md)

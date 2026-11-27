@@ -1,0 +1,237 @@
+{
+  "execution": {
+    "start_utc": "2026-11-27T14:09:51.051336+00:00",
+    "source": "1edd5bc994da66d8a61b34d67922eb028c6ac9de",
+    "endpoints": [
+      "http://127.0.0.1:51186",
+      "http://127.0.0.1:51187",
+      "http://127.0.0.1:51188"
+    ],
+    "leader": "http://127.0.0.1:51187",
+    "command": [
+      "go",
+      "test",
+      "-p",
+      "1",
+      "./internal/authority",
+      "-run",
+      "^$",
+      "-bench",
+      "^BenchmarkNativeMMORecordEncoding$",
+      "-benchmem",
+      "-benchtime=6x",
+      "-count=3",
+      "-v"
+    ],
+    "benchmark_start_utc": "2026-11-27T14:09:54.231721+00:00",
+    "benchmark_exit_code": 0,
+    "end_utc": "2026-11-27T14:10:18.508719+00:00",
+    "elapsed_wall_seconds": 27.457263374701142
+  },
+  "measurement": "etcd HTTP request and response JSON body bytes as observed by the benchmark transport; excludes framing, setup, and warmup",
+  "platform": {
+    "goos": "darwin",
+    "goarch": "arm64",
+    "pkg": "distributed_world_engine/internal/authority",
+    "cpu": "Apple M4"
+  },
+  "method": "median of three six-iteration samples per arm, reduced with Python Decimal and independently verified with JavaScript BigInt",
+  "samples_per_arm": 3,
+  "iterations_per_sample": 6,
+  "medians": {
+    "entities_1/classic/json": {
+      "ns/op": 30674708.0,
+      "activate_request_B/op": 633.0,
+      "activate_response_B/op": 3902.0,
+      "commit_request_B/op": 5073.0,
+      "commit_response_B/op": 309.3,
+      "entities/s": 32.6,
+      "prepare_request_B/op": 3950.0,
+      "prepare_response_B/op": 4236.0,
+      "ready_request_B/op": 3266.0,
+      "ready_response_B/op": 4075.0,
+      "request_B/op": 12921.0,
+      "response_B/op": 12522.0,
+      "txn_http/op": 6.0,
+      "B/op": 145657.0,
+      "allocs/op": 1145.0
+    },
+    "entities_1/classic/compact": {
+      "ns/op": 36092694.0,
+      "activate_request_B/op": 633.0,
+      "activate_response_B/op": 3067.0,
+      "commit_request_B/op": 3429.0,
+      "commit_response_B/op": 310.0,
+      "entities/s": 27.71,
+      "prepare_request_B/op": 3153.0,
+      "prepare_response_B/op": 3423.0,
+      "ready_request_B/op": 2467.0,
+      "ready_response_B/op": 3287.0,
+      "request_B/op": 9683.0,
+      "response_B/op": 10086.0,
+      "txn_http/op": 6.0,
+      "B/op": 140262.0,
+      "allocs/op": 1199.0
+    },
+    "entities_1/target_commit/json": {
+      "ns/op": 21647410.0,
+      "entities/s": 46.19,
+      "finalize_request_B/op": 4620.0,
+      "finalize_response_B/op": 4578.0,
+      "prepare_request_B/op": 3988.0,
+      "prepare_response_B/op": 4283.0,
+      "request_B/op": 9874.0,
+      "response_B/op": 16756.0,
+      "source_confirm_request_B/op": 633.0,
+      "source_confirm_response_B/op": 3948.0,
+      "target_confirm_request_B/op": 633.0,
+      "target_confirm_response_B/op": 3948.0,
+      "txn_http/op": 6.0,
+      "B/op": 147628.0,
+      "allocs/op": 1190.0
+    },
+    "entities_1/target_commit/compact": {
+      "ns/op": 22584000.0,
+      "entities/s": 44.28,
+      "finalize_request_B/op": 3765.0,
+      "finalize_response_B/op": 3765.0,
+      "prepare_request_B/op": 3177.0,
+      "prepare_response_B/op": 3449.0,
+      "request_B/op": 8208.0,
+      "response_B/op": 13396.0,
+      "source_confirm_request_B/op": 633.0,
+      "source_confirm_response_B/op": 3091.0,
+      "target_confirm_request_B/op": 633.0,
+      "target_confirm_response_B/op": 3091.0,
+      "txn_http/op": 6.0,
+      "B/op": 146970.0,
+      "allocs/op": 1242.0
+    },
+    "entities_4/classic/json": {
+      "ns/op": 29576576.0,
+      "activate_request_B/op": 1080.0,
+      "activate_response_B/op": 9469.0,
+      "commit_request_B/op": 18492.0,
+      "commit_response_B/op": 802.0,
+      "entities/s": 135.2,
+      "prepare_request_B/op": 12030.0,
+      "prepare_response_B/op": 10232.0,
+      "ready_request_B/op": 9816.0,
+      "ready_response_B/op": 9730.0,
+      "request_B/op": 41417.0,
+      "response_B/op": 30233.0,
+      "txn_http/op": 6.0,
+      "B/op": 494568.0,
+      "allocs/op": 2096.0
+    },
+    "entities_4/classic/compact": {
+      "ns/op": 32979341.0,
+      "activate_request_B/op": 1080.0,
+      "activate_response_B/op": 6132.0,
+      "commit_request_B/op": 11937.0,
+      "commit_response_B/op": 815.0,
+      "entities/s": 121.3,
+      "prepare_request_B/op": 8847.0,
+      "prepare_response_B/op": 6999.0,
+      "ready_request_B/op": 6625.0,
+      "ready_response_B/op": 6575.0,
+      "request_B/op": 28489.0,
+      "response_B/op": 20520.0,
+      "txn_http/op": 6.0,
+      "B/op": 420166.0,
+      "allocs/op": 2319.0
+    },
+    "entities_4/target_commit/json": {
+      "ns/op": 25580625.0,
+      "entities/s": 156.4,
+      "finalize_request_B/op": 15231.0,
+      "finalize_response_B/op": 11742.0,
+      "prepare_request_B/op": 12173.0,
+      "prepare_response_B/op": 10410.0,
+      "request_B/op": 29564.0,
+      "response_B/op": 41419.0,
+      "source_confirm_request_B/op": 1080.0,
+      "source_confirm_response_B/op": 9634.0,
+      "target_confirm_request_B/op": 1080.0,
+      "target_confirm_response_B/op": 9634.0,
+      "txn_http/op": 6.0,
+      "B/op": 453817.0,
+      "allocs/op": 2094.0
+    },
+    "entities_4/target_commit/compact": {
+      "ns/op": 24284222.0,
+      "entities/s": 164.7,
+      "finalize_request_B/op": 11828.0,
+      "finalize_response_B/op": 8507.0,
+      "prepare_request_B/op": 8943.0,
+      "prepare_response_B/op": 7092.0,
+      "request_B/op": 22931.0,
+      "response_B/op": 28055.0,
+      "source_confirm_request_B/op": 1080.0,
+      "source_confirm_response_B/op": 6229.0,
+      "target_confirm_request_B/op": 1080.0,
+      "target_confirm_response_B/op": 6229.0,
+      "txn_http/op": 6.0,
+      "B/op": 412902.0,
+      "allocs/op": 2318.0
+    }
+  },
+  "paired_changes": {
+    "entities_1/classic": {
+      "delta_decrease_percent": {
+        "ns/op": -17.66,
+        "entities/s": 15.0,
+        "request_B/op": 25.06,
+        "response_B/op": 19.45,
+        "B/op": 3.7,
+        "allocs/op": -4.72
+      },
+      "ms_per_cohort": {
+        "json": 30.674708,
+        "compact": 36.092694
+      }
+    },
+    "entities_1/target_commit": {
+      "delta_decrease_percent": {
+        "ns/op": -4.33,
+        "entities/s": 4.14,
+        "request_B/op": 16.87,
+        "response_B/op": 20.05,
+        "B/op": 0.45,
+        "allocs/op": -4.37
+      },
+      "ms_per_cohort": {
+        "json": 21.64741,
+        "compact": 22.584
+      }
+    },
+    "entities_4/classic": {
+      "delta_decrease_percent": {
+        "ns/op": -11.5,
+        "entities/s": 10.28,
+        "request_B/op": 31.21,
+        "response_B/op": 32.13,
+        "B/op": 15.04,
+        "allocs/op": -10.64
+      },
+      "ms_per_cohort": {
+        "json": 29.576576,
+        "compact": 32.979341
+      }
+    },
+    "entities_4/target_commit": {
+      "delta_decrease_percent": {
+        "ns/op": 5.07,
+        "entities/s": -5.31,
+        "request_B/op": 22.44,
+        "response_B/op": 32.27,
+        "B/op": 9.02,
+        "allocs/op": -10.7
+      },
+      "ms_per_cohort": {
+        "json": 25.580625,
+        "compact": 24.284222
+      }
+    }
+  }
+}

@@ -63,3 +63,5 @@ stateDiagram-v2
 显式启用 `durable_target_commit` 时，固定 Tick 的完整 Prepare 可以委托目标原子完成同批 Ready 和 Commit。Prepare 持久化批大小。源仅在确认完整批和 Prepare 修订后发送 `/internal/v4/finalize-motion-batch`，载荷为源实例、Prepare 修订及原实体和迁移 ID。目标在同一事务比较双方成员、拓扑、权威行及迁移标记的确切修订，再写入最终权威和两侧工作索引。终态与准备阶段之间无独立 Ready 写入。
 
 目标提交后读取当前权威、成员及未冻结拓扑，用实际行发布后应答。源收到成功应答后独立确认当前权威，再按存储修订剔除旧投影。重复和不确定结果按原 MigrationID 对账。部分准备、传统端点及业务迁移沿用现有恢复规则。 [决策和混合运行](../adr/0016-target-finalized-tick-handoff.md)
+
+慢 Tick 作业重读规范行时，若实体已经回到同一节点且权威 Epoch 已更新，只吸收该规范行，等待下一轮采样再推进运动。该检查也保留原采样为远端实体时的激活恢复行为。

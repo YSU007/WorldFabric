@@ -585,4 +585,17 @@
 | Risks | Prepare 存储与跨节点阶段仍超过固定 Tick 预算。真实物理故障域和高峰容量仍需验证。 |
 | Next Phase | 评估跨区权威行与 Prepare 写入量，继续按真实成功 Tick 和已结算移交双重衡量。 [编码字节估计](../benchmark/phase-9-mmo-record-encoding.md) |
 
+## Phase 9 · 直交对照及回迁 Epoch 修复
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 运行原生存储、热点全链路、失多数派和滚动兼容检验，修复旧 Tick 在回迁后推进的问题。 |
+| Code Changes | 主分支按 Epoch 拦住晚到的慢 Tick。V5 纯运动直交和紧凑权威行分别保存在隔离研究分支。 |
+| Architecture Decisions | 直交通过一次 CAS 比较源样本、权威成员、拓扑和未使用的迁移 ID，正式路径仍使用现有移交协议。 [决策记录](../adr/0017-direct-fixed-tick-handoff.md) |
+| Test Results | 真实三投票成员验证 CAS 之前及之后的多数派丢失。真实旧 Worker 完成回退。现有路径的 Epoch 回归先复现失败，再连续通过定向竞态。 |
+| Benchmark Results | 12 实体每批的原生中位数由 30.874 降至 15.798 ms。5,000 实体热点的最慢 Worker 由 3.647 降至 2.964 Hz，均未过门槛。 [对照](../benchmark/phase-9-direct-handoff-results.md) · [编码试点](../benchmark/phase-9-mmo-record-encoding.md) |
+| Known Limitations | 三投票成员共享一台开发机。原生夹具固定 leader，热点两组分别选举 leader。 |
+| Risks | 慢 Tick 的索引与运动事务持续占用本地运动屏障。高负载越界时，附加的版本竞争和回退可能吞噬减少写入的收益。 |
+| Next Phase | 分解运动屏障的等待、索引读取及写入成本，并对命令合批与工作集收窄做受控测量。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

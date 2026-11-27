@@ -1,0 +1,281 @@
+{
+  "source": {
+    "node-0": "3aeb8ff24d9609df81c520d1da369e670af95226",
+    "node-1": "5dbabd08852e401cd0c4658288847abf549369c8"
+  },
+  "settings": {
+    "workers": 2,
+    "entities": 1000,
+    "movers": 128,
+    "observers": 128,
+    "requested_duration": "15s"
+  },
+  "report": {
+    "scenario": "mmo",
+    "distribution": "cross-all",
+    "backend": "mesh",
+    "simulation_mode": "hybrid",
+    "bounds": {
+      "Min": {
+        "X": 0,
+        "Y": 0
+      },
+      "Max": {
+        "X": 4096,
+        "Y": 4096
+      }
+    },
+    "chunk_size": 16,
+    "cells": 2,
+    "world_nodes": 2,
+    "ingress_endpoints": 2,
+    "entities_requested": 1000,
+    "entities_spawned": 1000,
+    "observers": 128,
+    "movers": 128,
+    "batch_aoi": true,
+    "aoi_limit": 512,
+    "parallelism": 16,
+    "seed": 42,
+    "tick_interval_ns": 50000000,
+    "rounds_requested": 300,
+    "rounds_completed": 56,
+    "duration_requested_ns": 15000000000,
+    "paced": true,
+    "wall_started": "2026-11-27T14:19:34.737855Z",
+    "workload_started_unix_ns": 1795789183828409000,
+    "workload_ended_unix_ns": 1795789198990056084,
+    "go_version": "go1.27.1",
+    "os": "darwin",
+    "architecture": "arm64",
+    "logical_cpus": 10,
+    "gomaxprocs": 4,
+    "git_commit": "3aeb8ff24d9609df81c520d1da369e670af95226",
+    "git_modified": true,
+    "setup": {
+      "attempts": 1001,
+      "errors": 0,
+      "successful_per_second": 110.1163396311192,
+      "error_rate": 0,
+      "elapsed_ns": 9090385708,
+      "operations": {
+        "discover": {
+          "attempts": 1,
+          "errors": 0,
+          "successful_per_second": 0.11000633329782139,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 3523250,
+            "p95": 3523250,
+            "p99": 3523250,
+            "p99_9": 3523250,
+            "max": 3523250
+          }
+        },
+        "join_player": {
+          "attempts": 128,
+          "errors": 0,
+          "successful_per_second": 14.080810662121138,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 8387625,
+            "p95": 16481125,
+            "p99": 20853333,
+            "p99_9": 23333750,
+            "max": 23333750
+          }
+        },
+        "spawn_npc": {
+          "attempts": 872,
+          "errors": 0,
+          "successful_per_second": 95.92552263570025,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 8400666,
+            "p95": 17130208,
+            "p99": 19277125,
+            "p99_9": 62800042,
+            "max": 62800042
+          }
+        }
+      }
+    },
+    "workload": {
+      "attempts": 14448,
+      "errors": 0,
+      "successful_per_second": 952.9307680065243,
+      "error_rate": 0,
+      "elapsed_ns": 15161647084,
+      "operations": {
+        "input": {
+          "attempts": 7168,
+          "errors": 0,
+          "successful_per_second": 472.77185389470975,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 23060167,
+            "p95": 59269042,
+            "p99": 79895875,
+            "p99_9": 111130583,
+            "max": 198615625
+          }
+        },
+        "observation_frame": {
+          "attempts": 56,
+          "errors": 0,
+          "successful_per_second": 3.69353010855242,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 15035375,
+            "p95": 32964333,
+            "p99": 39708375,
+            "p99_9": 39708375,
+            "max": 39708375
+          }
+        },
+        "observe": {
+          "attempts": 7168,
+          "errors": 0,
+          "successful_per_second": 472.77185389470975,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 141459,
+            "p95": 3164583,
+            "p99": 5284417,
+            "p99_9": 6803125,
+            "max": 7757875
+          }
+        },
+        "profile_tick": {
+          "attempts": 56,
+          "errors": 0,
+          "successful_per_second": 3.69353010855242,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 3042,
+            "p95": 4500,
+            "p99": 4750,
+            "p99_9": 4750,
+            "max": 4750
+          }
+        }
+      }
+    },
+    "runtime": {
+      "heap_alloc_bytes": 7187912,
+      "heap_in_use_bytes": 9035776,
+      "allocated_bytes": 892949760,
+      "allocations": 5087713,
+      "gc_cycles": 304,
+      "gc_pause_ns": 33483340,
+      "go_user_cpu_seconds": 3.101959045
+    },
+    "http": {
+      "requests": 9174,
+      "request_payload_bytes": 1957178,
+      "response_payload_bytes": 9905528,
+      "payload_bytes_per_second": 782415.3889268829
+    },
+    "cadence_lag_ns": {
+      "p50": 5934929167,
+      "p95": 11688312834,
+      "p99": 12129342000,
+      "p99_9": 12129342000,
+      "max": 12129342000
+    },
+    "visible_items": 907442,
+    "arrivals": 0,
+    "marches_pending": 0,
+    "mmo_phase_latency_ns": {
+      "input": {
+        "p50": 245757042,
+        "p95": 337891458,
+        "p99": 351993333,
+        "p99_9": 351993333,
+        "max": 351993333
+      },
+      "observe": {
+        "p50": 20680125,
+        "p95": 41216916,
+        "p99": 45372583,
+        "p99_9": 45372583,
+        "max": 45372583
+      }
+    }
+  },
+  "workers": {
+    "node-0": {
+      "before": {
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "0",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "0",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_direct_handoff\"}": "0",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"direct_handoff_witness\"}": "0"
+      },
+      "after": {
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/activate\",status=\"2xx\"}": "9",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "10",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/command\",status=\"4xx\"}": "11",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/ready\",status=\"2xx\"}": "9",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v3/activate-batch\",status=\"2xx\"}": "5",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v3/discover\",status=\"2xx\"}": "1001",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v3/entity\",status=\"2xx\"}": "1017",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v3/profile/guarded-velocity\",status=\"2xx\"}": "4489",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v3/profile/guarded-velocity\",status=\"4xx\"}": "471",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v3/ready-batch\",status=\"2xx\"}": "5",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "77",
+        "dwe_http_requests_total{method=\"POST\",route=\"/v1/query\",status=\"2xx\"}": "56",
+        "dwe_http_requests_total{method=\"POST\",route=\"/v1/spawn\",status=\"2xx\"}": "577",
+        "dwe_http_requests_total{method=\"POST\",route=\"/v2/command\",status=\"2xx\"}": "571",
+        "dwe_http_requests_total{method=\"POST\",route=\"/v2/command\",status=\"4xx\"}": "26",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "93",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "5",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "5",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "5",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "71",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "71",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_direct_handoff\"}": "93",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"direct_handoff_witness\"}": "0"
+      }
+    },
+    "node-1": {
+      "before": {
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "0",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "0"
+      },
+      "after": {
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v1/replica\",status=\"2xx\"}": "56",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/activate\",status=\"2xx\"}": "4",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "35",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/command\",status=\"4xx\"}": "4",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/ready\",status=\"2xx\"}": "4",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v3/activate-batch\",status=\"2xx\"}": "5",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v3/profile/guarded-velocity\",status=\"2xx\"}": "1662",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v3/profile/guarded-velocity\",status=\"4xx\"}": "418",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v3/ready-batch\",status=\"2xx\"}": "5",
+        "dwe_http_requests_total{method=\"POST\",route=\"/internal/v4/finalize-motion-batch\",status=\"2xx\"}": "71",
+        "dwe_http_requests_total{method=\"POST\",route=\"/v1/spawn\",status=\"2xx\"}": "423",
+        "dwe_http_requests_total{method=\"POST\",route=\"/v2/command\",status=\"2xx\"}": "446",
+        "dwe_http_requests_total{method=\"POST\",route=\"/v2/command\",status=\"4xx\"}": "18",
+        "dwe_http_requests_total{method=\"POST\",route=\"unknown\",status=\"4xx\"}": "93",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "94",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "5",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "5",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "5",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_finalize\"}": "77",
+        "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"finalize_witness\"}": "77"
+      }
+    }
+  }
+}

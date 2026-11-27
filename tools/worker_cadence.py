@@ -328,6 +328,10 @@ def summarize_worker_ticks(rows, report, workers):
     }
     if "hybrid_event_interval_ns" in report:
         summary["hybrid_event_interval_ns"] = report["hybrid_event_interval_ns"]
+        for result in summary["workers"].values():
+            result.setdefault("event_polls", {
+                "status": "unavailable", "issue": result.get("issue", "missing_or_invalid_samples"),
+            })
     return summary
 
 

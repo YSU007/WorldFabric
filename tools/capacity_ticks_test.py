@@ -34,6 +34,22 @@ def waits(**paths):
 
 
 class WorkerTickEvidenceTests(unittest.TestCase):
+    def test_configured_event_poll_reports_a_missing_series(self):
+        report = {
+            "workload_started_unix_ns": START,
+            "workload_ended_unix_ns": START + 10 * SECOND,
+            "workload": {"elapsed_ns": 10 * SECOND},
+            "hybrid_event_interval_ns": 25_000_000,
+        }
+        rows = (sample(SECOND, 2, 0), sample(9 * SECOND, 162, 0))
+        summary = summarize_worker_ticks(rows, report, ["node-0"])
+        result = summary["workers"]["node-0"]
+        self.assertEqual(result["success_hz"], 20)
+        self.assertEqual(result["event_polls"], {"status": "unavailable", "issue": "missing_or_invalid_samples"})
+        self.assertEqual(check_worker_tick_gate(summary, 18)["failures"], [])
+        default = summarize_worker_ticks(rows, WINDOW, ["node-0"])
+        self.assertNotIn("event_polls", default["workers"]["node-0"])
+
     def test_counter_parser_rejects_missing_repeated_and_invalid_values(self):
         valid = b"""# TYPE dwe_world_ticks_total counter
 dwe_world_ticks_total 9007199254740993
@@ -274,7 +290,8 @@ dwe_world_work_tick_sample_stage_duration_seconds_sum{stage="fused_read"} 0.375
             "status": "measured", "attempts": 320, "failures": 8, "successes": 312,
             "attempt_hz": 40, "success_hz": 39,
         })
-        self.assertNotIn("event_polls", summary["workers"]["node-1"])
+        self.assertEqual(summary["workers"]["node-1"]["event_polls"],
+                         {"status": "unavailable", "issue": "missing_or_invalid_samples"})
         self.assertEqual(check_worker_tick_gate(summary, 20)["failures"], [])
 
     def test_invalid_optional_event_rates_do_not_fail_tick_gate(self):

@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	authorityWriteStripes         = 64
+	authorityWriteStripes         = 256
 	defaultDurableTickParallelism = 4
 )
 

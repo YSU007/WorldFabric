@@ -131,6 +131,55 @@ func TestTickHandoffPreparationSeparatesStripeWaitAndStore(t *testing.T) {
 	}
 }
 
+func TestTickHandoffPrepareDoesNotWaitForUnrelatedVelocityStripe(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	fixture := newControlledHandoffCohort(t, ctx, authoritykv.NewMemory(), 1, true, 1)
+	source, target := fixture.nodes[0], fixture.nodes[1]
+	first := fixture.ids[0]
+	// Sequential player IDs 1 and 193 belong to the same edge in a
+	// four-Worker cross-all run and previously shared a stripe.
+	const offset = 192
+	var crossing authority.Record
+	for range offset {
+		var err error
+		crossing, err = source.store.Create(ctx, source.identity(), entity.Spec{
+			Kind: "mover", Position: foundation.Vec2{X: -1}, Velocity: foundation.Vec2{X: 2},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if crossing.Authority.Entity != first+offset {
+		t.Fatalf("test requires sequential entity IDs: %d and %d", first, crossing.Authority.Entity)
+	}
+
+	// A velocity command holds both its own stripe and the motion read
+	// lock throughout its authority RMW. The other entity can prepare.
+	unlock := source.lockAuthorityWrite(first, true)
+	defer unlock()
+	done := make(chan error, 1)
+	go func() {
+		_, err := source.beginTickHandoffBatch(ctx, []authority.Record{crossing},
+			tickHandoffTask{cell: target.member.Cell, indices: []int{0}}, time.Now())
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal("unrelated velocity stripe blocked handoff preparation")
+	}
+	prepared, err := source.store.Get(ctx, crossing.Authority.Entity)
+	if err != nil || prepared.Migration == nil || prepared.Migration.Stage != authority.Transferring ||
+		prepared.Authority != crossing.Authority || prepared.State.Position != crossing.State.Position ||
+		prepared.Migration.Destination.Position.X != 1 {
+		t.Fatalf("unexpected durable prepare result: %+v %v", prepared, err)
+	}
+}
+
 func (k *prepareTestKV) Get(ctx context.Context, key string) (authoritykv.Value, bool, error) {
 	k.pointReads.Add(1)
 	return k.prepareTestBackend.Get(ctx, key)

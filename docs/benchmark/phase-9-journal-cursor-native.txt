@@ -1,0 +1,19 @@
+source= 64b583932f73488afa194cffef461203c56bd482
+endpoints= http://127.0.0.1:59635,http://127.0.0.1:59636,http://127.0.0.1:59637 fixed_client_endpoint= http://127.0.0.1:59635 command= go test -p 1 -race ./internal/authority -run ^TestNativeJournal -count=3 -v
+=== RUN   TestNativeJournalCursorResumesAcrossPagesAtOneRevision
+    journal_cursor_test.go:212: replayed all 70 receipt keys at one native revision after interruption at 35
+--- PASS: TestNativeJournalCursorResumesAcrossPagesAtOneRevision (0.05s)
+=== RUN   TestNativeJournalReadsStableSnapshotWhileNewReceiptCommits
+--- PASS: TestNativeJournalReadsStableSnapshotWhileNewReceiptCommits (0.04s)
+=== RUN   TestNativeJournalCursorResumesAcrossPagesAtOneRevision
+    journal_cursor_test.go:212: replayed all 70 receipt keys at one native revision after interruption at 35
+--- PASS: TestNativeJournalCursorResumesAcrossPagesAtOneRevision (0.05s)
+=== RUN   TestNativeJournalReadsStableSnapshotWhileNewReceiptCommits
+--- PASS: TestNativeJournalReadsStableSnapshotWhileNewReceiptCommits (0.08s)
+=== RUN   TestNativeJournalCursorResumesAcrossPagesAtOneRevision
+    journal_cursor_test.go:212: replayed all 70 receipt keys at one native revision after interruption at 35
+--- PASS: TestNativeJournalCursorResumesAcrossPagesAtOneRevision (0.05s)
+=== RUN   TestNativeJournalReadsStableSnapshotWhileNewReceiptCommits
+--- PASS: TestNativeJournalReadsStableSnapshotWhileNewReceiptCommits (0.06s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.612s

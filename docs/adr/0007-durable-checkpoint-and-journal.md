@@ -45,3 +45,11 @@
 继续使用 HTTP JSON 网关、现有回执键空间及现有消费者接口。增加提交顺序的独立索引需要写路径协议及历史迁移。使用 etcd 3.7 的流式范围读取需要 gRPC 入口，部署工具目前通过 HTTP 网关运行。固定快照分页限制客户端响应和归并文件句柄。未消费历史会占用临时磁盘，HTTP 范围计数还可能重复遍历键索引。 [etcd 3.7 RangeStream 协议](https://github.com/etcd-io/etcd/blob/v3.7.1/api/etcdserverpb/rpc.proto#L38-L44) · [etcd 3.7 范围计数](https://github.com/etcd-io/etcd/blob/v3.7.1/server/storage/mvcc/index.go#L101-L127)
 
 扫描阶段无法读取完整快照时保留初始游标。消费阶段返回最后成功交付的游标。回执历史大小、后端压缩窗口或管理节点临时磁盘成为限制时，复审日志索引、筛选与归档策略。 [恢复契约](../architecture/persistence-recovery.md#同步提交与应用日志) · [原生回放及容量观测](../benchmark/phase-9-motion-journal-scale-results.md)
+
+## 2026-11-27 · 同一提交修订内的消费者游标
+
+合批事务可以给多个有幂等 ID 的命令写入独立回执。已应用事务中每条回执的原有存储键保持稳定，提交 revision 对组内回执相同。整数游标无法表达一组中的部分交付进度。
+
+新增 `ReplayJournalFrom`，以 revision 及规范化存储键排序，游标携带 revision、实体 ID 和操作 ID。原 `ReplayJournal` 与默认 CLI 维持严格整数游标，读到共享 revision 时在整组前停住。两个接口共用原分页固定快照、私有段归并与错误边界。保留回执格式和原子提交边界，便于现有消费者先升级续读能力再启用合批写入。
+
+应用每条回执后保存该行游标，消费者失败后从最后确认的行续读。原生三投票成员测试验证共享 revision 的多个回执跨页归并、扫描期间的新写入及消费中断后的续读。命令行测试验证写出失败场景、特殊操作 ID 编码、旧模式拒绝共享 revision。 [使用方式](../architecture/persistence-recovery.md#同步提交与应用日志)

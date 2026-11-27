@@ -612,3 +612,16 @@
 | Next Phase | 验证覆盖缺失时的额外读取及速度输入存储写入排队。 |
 
 完整门槛见[实施计划](implementation-plan.md)。
+
+## Phase 9 · 同一提交修订的日志续读
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 单事务产生的独立回执可以跨页按稳定顺序续读。消费者可保留已经完成的部分进度。 |
+| Code Changes | `ReplayJournalFrom` 与 `worldctl journal -cursor-mode`，复用原日志分页、固定快照与磁盘归并。 |
+| Architecture Decisions | 沿用原存储键和回执格式，以 revision、实体 ID 和操作 ID 定位。现有整数游标模式保留。 [ADR 0007](../adr/0007-durable-checkpoint-and-journal.md#2026-11-27--同一提交修订内的消费者游标) |
+| Test Results | `make verify`、`make demo`、Go 1.23 短测、Linux 双架构构建、迁移模糊测试与 Python 工具测试均通过。共享修订跨页续读、固定快照并发写入、CLI 写入故障和严格模式兼容均通过。 [原生测试](../benchmark/phase-9-journal-cursor-native.txt) · [投票成员](../benchmark/phase-9-journal-cursor-members.json) · [CLI 测试](../benchmark/phase-9-journal-cursor-cli.txt) · [完整验证](../benchmark/phase-9-journal-cursor-verify.txt) |
+| Benchmark Results | 本批为日志正确性和兼容性交付。 |
+| Known Limitations | 归并仍需扫描整个回执键前缀，局部历史磁盘占用取决于游标和待消费记录。 |
+| Risks | 批量写入前需要让对应消费者保存复合游标。恢复到较早快照时需依据恢复切点对账。 |
+| Next Phase | 验证带围栏的速度命令合批、同批回执与结果未知的对账路径。 |

@@ -1,0 +1,180 @@
+source=64b583932f73488afa194cffef461203c56bd482
+go version go1.27.1 darwin/arm64
+
+# make verify
+22:55:51
+go test ./...
+ok  	distributed_world_engine/cmd/bot	0.467s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	0.868s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	1.118s
+ok  	distributed_world_engine/engine/entity	1.469s
+ok  	distributed_world_engine/engine/foundation	1.580s
+ok  	distributed_world_engine/engine/ghost	1.538s
+ok  	distributed_world_engine/engine/interest	1.447s
+ok  	distributed_world_engine/engine/movement	1.463s
+ok  	distributed_world_engine/engine/partition	1.436s
+ok  	distributed_world_engine/engine/profile	1.440s
+ok  	distributed_world_engine/engine/simulation	1.415s
+ok  	distributed_world_engine/engine/spatial	1.426s
+ok  	distributed_world_engine/engine/world	1.412s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.362s
+ok  	distributed_world_engine/internal/authority	0.984s
+ok  	distributed_world_engine/internal/authoritykv	5.877s
+ok  	distributed_world_engine/internal/gateway	1.387s
+ok  	distributed_world_engine/internal/meshdir	1.660s
+ok  	distributed_world_engine/internal/meshnode	1.214s
+ok  	distributed_world_engine/internal/meshreplica	1.052s
+ok  	distributed_world_engine/internal/ops	0.787s
+ok  	distributed_world_engine/internal/profilemesh	0.747s
+ok  	distributed_world_engine/internal/telemetry	1.066s
+ok  	distributed_world_engine/internal/workload	1.053s
+ok  	distributed_world_engine/profiles/mmo	1.050s
+ok  	distributed_world_engine/profiles/slg	1.041s
+ok  	distributed_world_engine/protocol/mesh	0.966s
+ok  	distributed_world_engine/tests/chaos	1.916s
+ok  	distributed_world_engine/tests/distributed	267.387s
+ok  	distributed_world_engine/tests/integration	1.087s
+go test -race ./...
+ok  	distributed_world_engine/cmd/bot	1.504s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	1.680s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	1.900s
+ok  	distributed_world_engine/engine/entity	2.280s
+ok  	distributed_world_engine/engine/foundation	1.450s
+ok  	distributed_world_engine/engine/ghost	1.639s
+ok  	distributed_world_engine/engine/interest	1.598s
+ok  	distributed_world_engine/engine/movement	1.639s
+ok  	distributed_world_engine/engine/partition	1.432s
+ok  	distributed_world_engine/engine/profile	1.537s
+ok  	distributed_world_engine/engine/simulation	1.508s
+ok  	distributed_world_engine/engine/spatial	1.495s
+ok  	distributed_world_engine/engine/world	1.542s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.536s
+ok  	distributed_world_engine/internal/authority	3.604s
+ok  	distributed_world_engine/internal/authoritykv	6.355s
+ok  	distributed_world_engine/internal/gateway	1.497s
+ok  	distributed_world_engine/internal/meshdir	1.710s
+ok  	distributed_world_engine/internal/meshnode	6.320s
+ok  	distributed_world_engine/internal/meshreplica	2.066s
+ok  	distributed_world_engine/internal/ops	2.297s
+ok  	distributed_world_engine/internal/profilemesh	1.488s
+ok  	distributed_world_engine/internal/telemetry	1.524s
+ok  	distributed_world_engine/internal/workload	1.493s
+ok  	distributed_world_engine/profiles/mmo	1.445s
+ok  	distributed_world_engine/profiles/slg	1.559s
+ok  	distributed_world_engine/protocol/mesh	1.459s
+ok  	distributed_world_engine/tests/chaos	2.165s
+ok  	distributed_world_engine/tests/distributed	267.957s
+ok  	distributed_world_engine/tests/integration	1.862s
+go vet ./...
+make verify exit=0
+
+# make demo
+23:05:17
+go run ./cmd/worldd
+{"tick":0,"simulation_time":"0s","aoi":{"reset":true,"changes":[{"kind":"enter","id":2,"version":1,"view":{"ID":2,"Kind":"landmark","Position":{"X":0,"Y":1},"Version":1,"Components":null}}]}}
+{"tick":1,"simulation_time":"1s","aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":2,"view":{"ID":1,"Kind":"rover","Position":{"X":-1,"Y":0},"Version":2,"Components":null}}]}}
+{"tick":2,"simulation_time":"2s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":3,"view":{"ID":1,"Kind":"rover","Position":{"X":1,"Y":0},"Version":3,"Components":null}}]}}
+{"tick":3,"simulation_time":"3s","aoi":{"reset":false,"changes":[{"kind":"leave","id":1,"version":3}]}}
+{"tick":4,"simulation_time":"4s","events":[1],"aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":6,"view":{"ID":1,"Kind":"rover","Position":{"X":0,"Y":0},"Version":6,"Components":null}}]}}
+{"tick":5,"simulation_time":"5s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":7,"view":{"ID":1,"Kind":"rover","Position":{"X":2,"Y":0},"Version":7,"Components":null}}]}}
+go run ./examples/mmo_world
+tick=0 player=2 x=-1.00 cell=west epoch=1 visible=2
+tick=1 player=2 x=-0.60 cell=west epoch=1 visible=2
+tick=2 player=2 x=-0.20 cell=west epoch=1 visible=2
+tick=3 player=2 x=0.20 cell=east epoch=2 visible=2
+tick=4 player=2 x=0.60 cell=east epoch=2 visible=2
+tick=5 player=2 x=1.00 cell=east epoch=2 visible=2
+go run ./examples/slg_world
+elapsed=0s troop=4 status=marching position=-4.0 committed=-4.0 cell=west epoch=1
+elapsed=500ms troop=4 status=marching position=-3.0 committed=-4.0 cell=west epoch=1
+elapsed=1s troop=4 status=marching position=-2.0 committed=-4.0 cell=west epoch=1
+elapsed=1.5s troop=4 status=marching position=-1.0 committed=-4.0 cell=west epoch=1
+elapsed=2s troop=4 status=marching position=0.0 committed=0.0 cell=east epoch=2
+elapsed=2.5s troop=4 status=marching position=1.0 committed=0.0 cell=east epoch=2
+elapsed=3s troop=4 status=marching position=2.0 committed=0.0 cell=east epoch=2
+elapsed=3.5s troop=4 status=marching position=3.0 committed=0.0 cell=east epoch=2
+elapsed=4s troop=4 status=arrived position=4.0 committed=4.0 cell=east epoch=2
+camera detailed=3 eastern-overview=2
+chunk=(-1,0) cities=1 resources=0 troops=0
+chunk=(0,0) cities=0 resources=1 troops=1
+make demo exit=0
+
+# env GOROOT=/private/tmp/dwe-go-modcache-min/golang.org/toolchain@v0.0.1-go1.23.0.darwin-arm64 GOTOOLCHAIN=local GOCACHE=/private/tmp/dwe-go-cache-min /private/tmp/dwe-go-modcache-min/golang.org/toolchain@v0.0.1-go1.23.0.darwin-arm64/bin/go test -short ./...
+23:05:19
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/cmd/bot	0.482s
+ok  	distributed_world_engine/cmd/worldctl	0.853s
+ok  	distributed_world_engine/engine/balance	1.021s
+ok  	distributed_world_engine/engine/entity	1.316s
+ok  	distributed_world_engine/engine/foundation	1.518s
+ok  	distributed_world_engine/engine/ghost	1.443s
+ok  	distributed_world_engine/engine/interest	1.433s
+ok  	distributed_world_engine/engine/movement	1.414s
+ok  	distributed_world_engine/engine/partition	1.417s
+ok  	distributed_world_engine/engine/profile	1.442s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/engine/simulation	1.444s
+ok  	distributed_world_engine/engine/spatial	1.421s
+ok  	distributed_world_engine/engine/world	1.418s
+ok  	distributed_world_engine/examples/slg_world	1.352s
+ok  	distributed_world_engine/internal/authority	0.996s
+ok  	distributed_world_engine/internal/authoritykv	3.388s
+ok  	distributed_world_engine/internal/gateway	1.365s
+ok  	distributed_world_engine/internal/meshdir	1.533s
+ok  	distributed_world_engine/internal/meshnode	1.288s
+ok  	distributed_world_engine/internal/meshreplica	0.994s
+ok  	distributed_world_engine/internal/ops	0.966s
+ok  	distributed_world_engine/internal/profilemesh	0.634s
+ok  	distributed_world_engine/internal/telemetry	0.934s
+ok  	distributed_world_engine/internal/workload	1.018s
+ok  	distributed_world_engine/profiles/mmo	1.233s
+ok  	distributed_world_engine/profiles/slg	1.473s
+ok  	distributed_world_engine/protocol/mesh	1.387s
+ok  	distributed_world_engine/tests/chaos	1.725s
+ok  	distributed_world_engine/tests/distributed	1.204s
+ok  	distributed_world_engine/tests/integration	1.504s
+env GOROOT=/private/tmp/dwe-go-modcache-min/golang.org/toolchain@v0.0.1-go1.23.0.darwin-arm64 GOTOOLCHAIN=local GOCACHE=/private/tmp/dwe-go-cache-min /private/tmp/dwe-go-modcache-min/golang.org/toolchain@v0.0.1-go1.23.0.darwin-arm64/bin/go test -short ./... exit=0
+
+# env GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ./cmd/...
+23:05:32
+env GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ./cmd/... exit=0
+
+# env GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ./cmd/...
+23:05:33
+env GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ./cmd/... exit=0
+
+# go test ./internal/authority -run ^$ -fuzz ^FuzzHandoffHistory$ -fuzztime=10s -parallel=2
+23:05:35
+fuzz: elapsed: 0s, gathering baseline coverage: 0/454 completed
+fuzz: elapsed: 1s, gathering baseline coverage: 454/454 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 4303 (1434/sec), new interesting: 1 (total: 455)
+fuzz: elapsed: 6s, execs: 7541 (1079/sec), new interesting: 2 (total: 456)
+fuzz: elapsed: 9s, execs: 8011 (157/sec), new interesting: 2 (total: 456)
+fuzz: elapsed: 11s, execs: 10232 (1106/sec), new interesting: 3 (total: 457)
+PASS
+ok  	distributed_world_engine/internal/authority	11.605s
+go test ./internal/authority -run ^$ -fuzz ^FuzzHandoffHistory$ -fuzztime=10s -parallel=2 exit=0
+
+# python3 -m unittest discover -s tools -p *_test.py
+23:05:49
+.......................
+----------------------------------------------------------------------
+Ran 23 tests in 0.039s
+
+OK
+python3 -m unittest discover -s tools -p *_test.py exit=0
+23:05:49
+main verification exit=0

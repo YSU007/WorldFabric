@@ -1,0 +1,1 @@
+ok  	distributed_world_engine/cmd/worldctl	1.512s

@@ -1,0 +1,229 @@
+{
+  "etcd-layout.json": {
+    "configured_members": [
+      {
+        "name": "capacity-0",
+        "client": "http://127.0.0.1:59635",
+        "peer": "http://127.0.0.1:59638"
+      },
+      {
+        "name": "capacity-1",
+        "client": "http://127.0.0.1:59636",
+        "peer": "http://127.0.0.1:59639"
+      },
+      {
+        "name": "capacity-2",
+        "client": "http://127.0.0.1:59637",
+        "peer": "http://127.0.0.1:59640"
+      }
+    ]
+  },
+  "members-before.json": {
+    "header": {
+      "cluster_id": 16167800091328544024,
+      "member_id": 9913032462133045818,
+      "raft_term": 2
+    },
+    "members": [
+      {
+        "ID": 9913032462133045818,
+        "name": "capacity-0",
+        "peerURLs": [
+          "http://127.0.0.1:59638"
+        ],
+        "clientURLs": [
+          "http://127.0.0.1:59635"
+        ]
+      },
+      {
+        "ID": 11573665004633628089,
+        "name": "capacity-2",
+        "peerURLs": [
+          "http://127.0.0.1:59640"
+        ],
+        "clientURLs": [
+          "http://127.0.0.1:59637"
+        ]
+      },
+      {
+        "ID": 13987073707522391296,
+        "name": "capacity-1",
+        "peerURLs": [
+          "http://127.0.0.1:59639"
+        ],
+        "clientURLs": [
+          "http://127.0.0.1:59636"
+        ]
+      }
+    ]
+  },
+  "members-after.json": {
+    "header": {
+      "cluster_id": 16167800091328544024,
+      "member_id": 13987073707522391296,
+      "raft_term": 2
+    },
+    "members": [
+      {
+        "ID": 9913032462133045818,
+        "name": "capacity-0",
+        "peerURLs": [
+          "http://127.0.0.1:59638"
+        ],
+        "clientURLs": [
+          "http://127.0.0.1:59635"
+        ]
+      },
+      {
+        "ID": 11573665004633628089,
+        "name": "capacity-2",
+        "peerURLs": [
+          "http://127.0.0.1:59640"
+        ],
+        "clientURLs": [
+          "http://127.0.0.1:59637"
+        ]
+      },
+      {
+        "ID": 13987073707522391296,
+        "name": "capacity-1",
+        "peerURLs": [
+          "http://127.0.0.1:59639"
+        ],
+        "clientURLs": [
+          "http://127.0.0.1:59636"
+        ]
+      }
+    ]
+  },
+  "status-before.json": [
+    {
+      "Endpoint": "http://127.0.0.1:59635",
+      "Status": {
+        "header": {
+          "cluster_id": 16167800091328544024,
+          "member_id": 9913032462133045818,
+          "revision": 1,
+          "raft_term": 2
+        },
+        "version": "3.7.1",
+        "dbSize": 98304,
+        "leader": 9913032462133045818,
+        "raftIndex": 8,
+        "raftTerm": 2,
+        "raftAppliedIndex": 8,
+        "dbSizeInUse": 98304,
+        "storageVersion": "3.7.0",
+        "dbSizeQuota": 2147483648,
+        "downgradeInfo": {}
+      }
+    },
+    {
+      "Endpoint": "http://127.0.0.1:59636",
+      "Status": {
+        "header": {
+          "cluster_id": 16167800091328544024,
+          "member_id": 13987073707522391296,
+          "revision": 1,
+          "raft_term": 2
+        },
+        "version": "3.7.1",
+        "dbSize": 98304,
+        "leader": 9913032462133045818,
+        "raftIndex": 8,
+        "raftTerm": 2,
+        "raftAppliedIndex": 8,
+        "dbSizeInUse": 98304,
+        "storageVersion": "3.7.0",
+        "dbSizeQuota": 2147483648,
+        "downgradeInfo": {}
+      }
+    },
+    {
+      "Endpoint": "http://127.0.0.1:59637",
+      "Status": {
+        "header": {
+          "cluster_id": 16167800091328544024,
+          "member_id": 11573665004633628089,
+          "revision": 1,
+          "raft_term": 2
+        },
+        "version": "3.7.1",
+        "dbSize": 98304,
+        "leader": 9913032462133045818,
+        "raftIndex": 8,
+        "raftTerm": 2,
+        "raftAppliedIndex": 8,
+        "dbSizeInUse": 98304,
+        "storageVersion": "3.7.0",
+        "dbSizeQuota": 2147483648,
+        "downgradeInfo": {}
+      }
+    }
+  ],
+  "status-after.json": [
+    {
+      "Endpoint": "http://127.0.0.1:59635",
+      "Status": {
+        "header": {
+          "cluster_id": 16167800091328544024,
+          "member_id": 9913032462133045818,
+          "revision": 16,
+          "raft_term": 2
+        },
+        "version": "3.7.1",
+        "dbSize": 212992,
+        "leader": 9913032462133045818,
+        "raftIndex": 23,
+        "raftTerm": 2,
+        "raftAppliedIndex": 23,
+        "dbSizeInUse": 212992,
+        "storageVersion": "3.7.0",
+        "dbSizeQuota": 2147483648,
+        "downgradeInfo": {}
+      }
+    },
+    {
+      "Endpoint": "http://127.0.0.1:59636",
+      "Status": {
+        "header": {
+          "cluster_id": 16167800091328544024,
+          "member_id": 13987073707522391296,
+          "revision": 16,
+          "raft_term": 2
+        },
+        "version": "3.7.1",
+        "dbSize": 212992,
+        "leader": 9913032462133045818,
+        "raftIndex": 23,
+        "raftTerm": 2,
+        "raftAppliedIndex": 23,
+        "dbSizeInUse": 212992,
+        "storageVersion": "3.7.0",
+        "dbSizeQuota": 2147483648,
+        "downgradeInfo": {}
+      }
+    },
+    {
+      "Endpoint": "http://127.0.0.1:59637",
+      "Status": {
+        "header": {
+          "cluster_id": 16167800091328544024,
+          "member_id": 11573665004633628089,
+          "revision": 16,
+          "raft_term": 2
+        },
+        "version": "3.7.1",
+        "dbSize": 212992,
+        "leader": 9913032462133045818,
+        "raftIndex": 23,
+        "raftTerm": 2,
+        "raftAppliedIndex": 23,
+        "dbSizeInUse": 212992,
+        "storageVersion": "3.7.0",
+        "dbSizeQuota": 2147483648,
+        "downgradeInfo": {}
+      }
+    }
+  ]
+}

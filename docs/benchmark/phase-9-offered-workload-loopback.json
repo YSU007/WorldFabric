@@ -1,0 +1,1378 @@
+{
+  "mmo-fixed": {
+    "acceptance": {
+      "bot_schedule": {
+        "failures": [],
+        "summary": "bot-schedule.json"
+      },
+      "counter_deltas": {
+        "east": {
+          "dwe_world_handoff_failures_total": 0,
+          "dwe_world_handoffs_total": 2,
+          "dwe_world_replica_bytes_total": 2700,
+          "dwe_world_ticks_total": 57
+        },
+        "west": {
+          "dwe_world_handoff_failures_total": 0,
+          "dwe_world_handoffs_total": 5,
+          "dwe_world_replica_bytes_total": 0,
+          "dwe_world_ticks_total": 56
+        }
+      },
+      "finished_at": "2026-11-27T22:27:30.187421+00:00",
+      "inventory_reference": "local process smoke",
+      "metrics_identity": {
+        "required": false,
+        "verified_after": [
+          "west",
+          "east"
+        ],
+        "verified_before": [
+          "west",
+          "east"
+        ]
+      },
+      "mode": "loopback_smoke",
+      "parallelism": 2,
+      "preflight": {
+        "members": [
+          {
+            "cell": "west",
+            "endpoint": "http://127.0.0.1:59807",
+            "incarnation": "1442c407a0acde998d70c7d124cc68ee",
+            "node": "west"
+          },
+          {
+            "cell": "east",
+            "endpoint": "http://127.0.0.1:59808",
+            "incarnation": "dec57837f6f4750600d0915264b20adc",
+            "node": "east"
+          }
+        ],
+        "topology_version": 1
+      },
+      "requested_workload": {
+        "batch_aoi": true,
+        "distribution": "cross-all",
+        "duration_requested_ns": 2100000000,
+        "entities_requested": 12,
+        "entities_spawned": 12,
+        "movers": 2,
+        "observers": 2,
+        "parallelism": 2,
+        "round_interval_ns": 600000000,
+        "rounds_requested": 4,
+        "scenario": "mmo",
+        "seed": 42,
+        "tick_interval_ns": 50000000
+      },
+      "rounds_completed": 4,
+      "space": "test",
+      "started_at": "2026-11-27T22:27:27.304136+00:00",
+      "status": "passed",
+      "witness": {
+        "command_id": "acceptance-02b3d9ca2edf4eb5807eee39bae6f749",
+        "entity": 13,
+        "handoff_round_trip_ns": 108453417,
+        "observed_from_source": {
+          "X": 16.0,
+          "Y": 0.0
+        },
+        "source_cell": "west",
+        "source_epoch": 1,
+        "source_node": "west",
+        "target_cell": "east",
+        "target_epoch": 2,
+        "target_node": "east"
+      },
+      "workers": [
+        {
+          "cell": "west",
+          "endpoint": "http://127.0.0.1:59807",
+          "host_id": "1205fa1b-3261-45ac-9940-9c1742ded9c5",
+          "node": "west",
+          "ops": "http://127.0.0.1:59809",
+          "resolved": {
+            "api": [
+              "127.0.0.1"
+            ],
+            "ops": [
+              "127.0.0.1"
+            ]
+          }
+        },
+        {
+          "cell": "east",
+          "endpoint": "http://127.0.0.1:59808",
+          "host_id": "484bc5b0-337a-463d-bdaf-b91f12e175d8",
+          "node": "east",
+          "ops": "http://127.0.0.1:59810",
+          "resolved": {
+            "api": [
+              "127.0.0.1"
+            ],
+            "ops": [
+              "127.0.0.1"
+            ]
+          }
+        }
+      ],
+      "world": "isolated-mmo-fixed"
+    },
+    "bot-schedule": {
+      "duration_requested_ns": 2100000000,
+      "expected_duration_requested_ns": 2100000000,
+      "expected_input_attempts": 8,
+      "expected_round_interval_ns": 600000000,
+      "failures": [],
+      "input_attempts": 8,
+      "interrupted": 0,
+      "max_allowed_start_lag_ms": 100,
+      "max_start_lag_ns": 330041,
+      "missed": 0,
+      "overran_slot": 0,
+      "round_interval_ns": 600000000,
+      "rounds_completed": 4,
+      "rounds_requested": 4,
+      "started": 4
+    },
+    "report": {
+      "architecture": "arm64",
+      "arrivals": 0,
+      "backend": "mesh",
+      "batch_aoi": true,
+      "bounds": {
+        "Max": {
+          "X": 32,
+          "Y": 32
+        },
+        "Min": {
+          "X": -32,
+          "Y": -32
+        }
+      },
+      "cadence_lag_ns": {
+        "max": 330041,
+        "p50": 167208,
+        "p95": 330041,
+        "p99": 330041,
+        "p99_9": 330041
+      },
+      "cells": 2,
+      "chunk_size": 8,
+      "distribution": "cross-all",
+      "duration_requested_ns": 2100000000,
+      "entities_requested": 12,
+      "entities_spawned": 12,
+      "git_commit": "a4e01b72597e32578696838e64016c33cf20bcd7",
+      "git_modified": true,
+      "go_version": "go1.27.1",
+      "gomaxprocs": 10,
+      "http": {
+        "payload_bytes_per_second": 6574.285714285714,
+        "request_payload_bytes": 3718,
+        "requests": 26,
+        "response_payload_bytes": 10088
+      },
+      "ingress_endpoints": 2,
+      "logical_cpus": 10,
+      "marches_pending": 0,
+      "mmo_phase_latency_ns": {
+        "input": {
+          "max": 46587459,
+          "p50": 31166375,
+          "p95": 46587459,
+          "p99": 46587459,
+          "p99_9": 46587459
+        },
+        "observe": {
+          "max": 5868791,
+          "p50": 5238250,
+          "p95": 5868791,
+          "p99": 5868791,
+          "p99_9": 5868791
+        }
+      },
+      "movers": 2,
+      "observers": 2,
+      "os": "darwin",
+      "paced": true,
+      "parallelism": 2,
+      "round_interval_ns": 600000000,
+      "round_schedule": {
+        "interrupted": 0,
+        "missed": 0,
+        "overran_slot": 0,
+        "started": 4
+      },
+      "rounds_completed": 4,
+      "rounds_requested": 4,
+      "runtime": {
+        "allocated_bytes": 544768,
+        "allocations": 3920,
+        "gc_cycles": 0,
+        "gc_pause_ns": 0,
+        "go_user_cpu_seconds": 0,
+        "heap_alloc_bytes": 1406040,
+        "heap_in_use_bytes": 2957312
+      },
+      "scenario": "mmo",
+      "seed": 42,
+      "setup": {
+        "attempts": 13,
+        "elapsed_ns": 115860667,
+        "error_rate": 0,
+        "errors": 0,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 3365875,
+              "p50": 3365875,
+              "p95": 3365875,
+              "p99": 3365875,
+              "p99_9": 3365875
+            },
+            "successful_per_second": 8.631056819308661
+          },
+          "join_player": {
+            "attempts": 2,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 11455833,
+              "p50": 9739209,
+              "p95": 11455833,
+              "p99": 11455833,
+              "p99_9": 11455833
+            },
+            "successful_per_second": 17.262113638617322
+          },
+          "spawn_npc": {
+            "attempts": 10,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 19221541,
+              "p50": 7922958,
+              "p95": 19221541,
+              "p99": 19221541,
+              "p99_9": 19221541
+            },
+            "successful_per_second": 86.31056819308661
+          }
+        },
+        "successful_per_second": 112.2037386510126
+      },
+      "simulation_mode": "fixed",
+      "tick_interval_ns": 50000000,
+      "visible_items": 38,
+      "wall_started": "2026-11-27T22:27:27.785086Z",
+      "workload": {
+        "attempts": 24,
+        "elapsed_ns": 2100000000,
+        "error_rate": 0,
+        "errors": 0,
+        "operations": {
+          "input": {
+            "attempts": 8,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 46568833,
+              "p50": 23829125,
+              "p95": 46568833,
+              "p99": 46568833,
+              "p99_9": 46568833
+            },
+            "successful_per_second": 3.8095238095238093
+          },
+          "observation_frame": {
+            "attempts": 4,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 5727084,
+              "p50": 5188000,
+              "p95": 5727084,
+              "p99": 5727084,
+              "p99_9": 5727084
+            },
+            "successful_per_second": 1.9047619047619047
+          },
+          "observe": {
+            "attempts": 8,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 116708,
+              "p50": 17167,
+              "p95": 116708,
+              "p99": 116708,
+              "p99_9": 116708
+            },
+            "successful_per_second": 3.8095238095238093
+          },
+          "profile_tick": {
+            "attempts": 4,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 4125,
+              "p50": 3583,
+              "p95": 4125,
+              "p99": 4125,
+              "p99_9": 4125
+            },
+            "successful_per_second": 1.9047619047619047
+          }
+        },
+        "successful_per_second": 11.428571428571429
+      },
+      "workload_ended_unix_ns": 1795818450001280000,
+      "workload_started_unix_ns": 1795818447901280000,
+      "world_nodes": 2
+    },
+    "witness": {
+      "command_id": "acceptance-02b3d9ca2edf4eb5807eee39bae6f749",
+      "entity": 13,
+      "handoff_round_trip_ns": 108453417,
+      "observed_from_source": {
+        "X": 16.0,
+        "Y": 0.0
+      },
+      "source_cell": "west",
+      "source_epoch": 1,
+      "source_node": "west",
+      "target_cell": "east",
+      "target_epoch": 2,
+      "target_node": "east"
+    }
+  },
+  "mmo-legacy": {
+    "acceptance": {
+      "counter_deltas": {
+        "east": {
+          "dwe_world_handoff_failures_total": 0,
+          "dwe_world_handoffs_total": 1,
+          "dwe_world_replica_bytes_total": 6841,
+          "dwe_world_ticks_total": 8
+        },
+        "west": {
+          "dwe_world_handoff_failures_total": 0,
+          "dwe_world_handoffs_total": 3,
+          "dwe_world_replica_bytes_total": 0,
+          "dwe_world_ticks_total": 7
+        }
+      },
+      "finished_at": "2026-11-27T22:27:33.469801+00:00",
+      "inventory_reference": "local process smoke",
+      "metrics_identity": {
+        "required": false,
+        "verified_after": [
+          "west",
+          "east"
+        ],
+        "verified_before": [
+          "west",
+          "east"
+        ]
+      },
+      "mode": "loopback_smoke",
+      "parallelism": 1,
+      "preflight": {
+        "members": [
+          {
+            "cell": "west",
+            "endpoint": "http://127.0.0.1:60087",
+            "incarnation": "097d2dc264dbf1bf11cdad30d06d77f2",
+            "node": "west"
+          },
+          {
+            "cell": "east",
+            "endpoint": "http://127.0.0.1:60088",
+            "incarnation": "02ab9add237e4b8771a131eb5138f769",
+            "node": "east"
+          }
+        ],
+        "topology_version": 1
+      },
+      "requested_workload": {
+        "batch_aoi": false,
+        "distribution": "cross",
+        "duration_requested_ns": 0,
+        "entities_requested": 12,
+        "entities_spawned": 12,
+        "movers": 2,
+        "observers": 2,
+        "parallelism": 1,
+        "round_interval_ns": 0,
+        "rounds_requested": 3,
+        "scenario": "mmo",
+        "seed": 42,
+        "tick_interval_ns": 50000000
+      },
+      "rounds_completed": 3,
+      "space": "test",
+      "started_at": "2026-11-27T22:27:33.049114+00:00",
+      "status": "passed",
+      "witness": {
+        "command_id": "acceptance-2c0cf18fb8c74912920986431f3937e8",
+        "entity": 13,
+        "handoff_round_trip_ns": 42031833,
+        "observed_from_source": {
+          "X": 16.0,
+          "Y": 0.0
+        },
+        "source_cell": "west",
+        "source_epoch": 1,
+        "source_node": "west",
+        "target_cell": "east",
+        "target_epoch": 2,
+        "target_node": "east"
+      },
+      "workers": [
+        {
+          "cell": "west",
+          "endpoint": "http://127.0.0.1:60087",
+          "host_id": "1205fa1b-3261-45ac-9940-9c1742ded9c5",
+          "node": "west",
+          "ops": "http://127.0.0.1:60089",
+          "resolved": {
+            "api": [
+              "127.0.0.1"
+            ],
+            "ops": [
+              "127.0.0.1"
+            ]
+          }
+        },
+        {
+          "cell": "east",
+          "endpoint": "http://127.0.0.1:60088",
+          "host_id": "484bc5b0-337a-463d-bdaf-b91f12e175d8",
+          "node": "east",
+          "ops": "http://127.0.0.1:60090",
+          "resolved": {
+            "api": [
+              "127.0.0.1"
+            ],
+            "ops": [
+              "127.0.0.1"
+            ]
+          }
+        }
+      ],
+      "world": "isolated-mmo-legacy"
+    },
+    "report": {
+      "architecture": "arm64",
+      "arrivals": 0,
+      "backend": "mesh",
+      "bounds": {
+        "Max": {
+          "X": 32,
+          "Y": 32
+        },
+        "Min": {
+          "X": -32,
+          "Y": -32
+        }
+      },
+      "cadence_lag_ns": {
+        "max": 62517791,
+        "p50": 2035416,
+        "p95": 62517791,
+        "p99": 62517791,
+        "p99_9": 62517791
+      },
+      "cells": 2,
+      "chunk_size": 8,
+      "distribution": "cross",
+      "entities_requested": 12,
+      "entities_spawned": 12,
+      "git_commit": "a4e01b72597e32578696838e64016c33cf20bcd7",
+      "git_modified": true,
+      "go_version": "go1.27.1",
+      "gomaxprocs": 10,
+      "http": {
+        "payload_bytes_per_second": 55969.371246534574,
+        "request_payload_bytes": 2809,
+        "requests": 26,
+        "response_payload_bytes": 9771
+      },
+      "ingress_endpoints": 2,
+      "logical_cpus": 10,
+      "marches_pending": 0,
+      "mmo_phase_latency_ns": {
+        "input": {
+          "max": 92740833,
+          "p50": 54903625,
+          "p95": 92740833,
+          "p99": 92740833,
+          "p99_9": 92740833
+        },
+        "observe": {
+          "max": 17735459,
+          "p50": 7337125,
+          "p95": 17735459,
+          "p99": 17735459,
+          "p99_9": 17735459
+        }
+      },
+      "movers": 2,
+      "observers": 2,
+      "os": "darwin",
+      "paced": true,
+      "parallelism": 1,
+      "rounds_completed": 3,
+      "rounds_requested": 3,
+      "runtime": {
+        "allocated_bytes": 392640,
+        "allocations": 3665,
+        "gc_cycles": 0,
+        "gc_pause_ns": 0,
+        "go_user_cpu_seconds": 0,
+        "heap_alloc_bytes": 1295784,
+        "heap_in_use_bytes": 2613248
+      },
+      "scenario": "mmo",
+      "seed": 42,
+      "setup": {
+        "attempts": 13,
+        "elapsed_ns": 77171667,
+        "error_rate": 0,
+        "errors": 0,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 854042,
+              "p50": 854042,
+              "p95": 854042,
+              "p99": 854042,
+              "p99_9": 854042
+            },
+            "successful_per_second": 12.958123607722507
+          },
+          "join_player": {
+            "attempts": 2,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 5946041,
+              "p50": 5253833,
+              "p95": 5946041,
+              "p99": 5946041,
+              "p99_9": 5946041
+            },
+            "successful_per_second": 25.916247215445015
+          },
+          "spawn_npc": {
+            "attempts": 10,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 14082958,
+              "p50": 5914958,
+              "p95": 14082958,
+              "p99": 14082958,
+              "p99_9": 14082958
+            },
+            "successful_per_second": 129.58123607722507
+          }
+        },
+        "successful_per_second": 168.4556069003926
+      },
+      "simulation_mode": "fixed",
+      "tick_interval_ns": 50000000,
+      "visible_items": 26,
+      "wall_started": "2026-11-27T22:27:33.0607Z",
+      "workload": {
+        "attempts": 15,
+        "elapsed_ns": 224765791,
+        "error_rate": 0,
+        "errors": 0,
+        "operations": {
+          "input": {
+            "attempts": 6,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 69946334,
+              "p50": 7166250,
+              "p95": 69946334,
+              "p99": 69946334,
+              "p99_9": 69946334
+            },
+            "successful_per_second": 26.694453694690576
+          },
+          "observe": {
+            "attempts": 6,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 10677959,
+              "p50": 3180375,
+              "p95": 10677959,
+              "p99": 10677959,
+              "p99_9": 10677959
+            },
+            "successful_per_second": 26.694453694690576
+          },
+          "profile_tick": {
+            "attempts": 3,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 3125,
+              "p50": 2125,
+              "p95": 3125,
+              "p99": 3125,
+              "p99_9": 3125
+            },
+            "successful_per_second": 13.347226847345288
+          }
+        },
+        "successful_per_second": 66.73613423672644
+      },
+      "workload_ended_unix_ns": 1795818453362727791,
+      "workload_started_unix_ns": 1795818453137962000,
+      "world_nodes": 2
+    },
+    "witness": {
+      "command_id": "acceptance-2c0cf18fb8c74912920986431f3937e8",
+      "entity": 13,
+      "handoff_round_trip_ns": 42031833,
+      "observed_from_source": {
+        "X": 16.0,
+        "Y": 0.0
+      },
+      "source_cell": "west",
+      "source_epoch": 1,
+      "source_node": "west",
+      "target_cell": "east",
+      "target_epoch": 2,
+      "target_node": "east"
+    }
+  },
+  "mmo-overrun": {
+    "acceptance": {
+      "bot_schedule": {
+        "failures": [
+          "3 of 3 rounds overran their assigned slots"
+        ],
+        "summary": "bot-schedule.json"
+      },
+      "counter_deltas": {
+        "east": {
+          "dwe_world_handoff_failures_total": 0,
+          "dwe_world_handoffs_total": 1,
+          "dwe_world_replica_bytes_total": 4293,
+          "dwe_world_ticks_total": 7
+        },
+        "west": {
+          "dwe_world_handoff_failures_total": 0,
+          "dwe_world_handoffs_total": 3,
+          "dwe_world_replica_bytes_total": 0,
+          "dwe_world_ticks_total": 6
+        }
+      },
+      "error": "Bot schedule gate failed (3 of 3 rounds overran their assigned slots), see /private/tmp/dwe-remote-shape-smoke.Mi3L9y/mmo-overrun/out/bot-schedule.json",
+      "finished_at": "2026-11-27T22:27:34.066726+00:00",
+      "inventory_reference": "local process smoke",
+      "metrics_identity": {
+        "required": false,
+        "verified_after": [
+          "west",
+          "east"
+        ],
+        "verified_before": [
+          "west",
+          "east"
+        ]
+      },
+      "mode": "loopback_smoke",
+      "parallelism": 1,
+      "preflight": {
+        "members": [
+          {
+            "cell": "west",
+            "endpoint": "http://127.0.0.1:60136",
+            "incarnation": "aefeb81b887701b4f91bd99b880fe453",
+            "node": "west"
+          },
+          {
+            "cell": "east",
+            "endpoint": "http://127.0.0.1:60137",
+            "incarnation": "084ba81a62ed1f0bf10a3ef1c53b3821",
+            "node": "east"
+          }
+        ],
+        "topology_version": 1
+      },
+      "requested_workload": {
+        "batch_aoi": false,
+        "distribution": "cross",
+        "duration_requested_ns": 0,
+        "entities_requested": 12,
+        "entities_spawned": 12,
+        "movers": 2,
+        "observers": 2,
+        "parallelism": 1,
+        "round_interval_ns": 1,
+        "rounds_requested": 3,
+        "scenario": "mmo",
+        "seed": 42,
+        "tick_interval_ns": 50000000
+      },
+      "rounds_completed": 3,
+      "space": "test",
+      "started_at": "2026-11-27T22:27:33.678143+00:00",
+      "status": "failed",
+      "witness": {
+        "command_id": "acceptance-bed8885eca5b4f2ab3943b873c8d1141",
+        "entity": 13,
+        "handoff_round_trip_ns": 35453209,
+        "observed_from_source": {
+          "X": 16.0,
+          "Y": 0.0
+        },
+        "source_cell": "west",
+        "source_epoch": 1,
+        "source_node": "west",
+        "target_cell": "east",
+        "target_epoch": 2,
+        "target_node": "east"
+      },
+      "workers": [
+        {
+          "cell": "west",
+          "endpoint": "http://127.0.0.1:60136",
+          "host_id": "1205fa1b-3261-45ac-9940-9c1742ded9c5",
+          "node": "west",
+          "ops": "http://127.0.0.1:60138",
+          "resolved": {
+            "api": [
+              "127.0.0.1"
+            ],
+            "ops": [
+              "127.0.0.1"
+            ]
+          }
+        },
+        {
+          "cell": "east",
+          "endpoint": "http://127.0.0.1:60137",
+          "host_id": "484bc5b0-337a-463d-bdaf-b91f12e175d8",
+          "node": "east",
+          "ops": "http://127.0.0.1:60139",
+          "resolved": {
+            "api": [
+              "127.0.0.1"
+            ],
+            "ops": [
+              "127.0.0.1"
+            ]
+          }
+        }
+      ],
+      "world": "isolated-mmo-overrun"
+    },
+    "bot-schedule": {
+      "duration_requested_ns": 0,
+      "expected_duration_requested_ns": 0,
+      "expected_input_attempts": 6,
+      "expected_round_interval_ns": 1,
+      "failures": [
+        "3 of 3 rounds overran their assigned slots"
+      ],
+      "input_attempts": 6,
+      "interrupted": 0,
+      "max_allowed_start_lag_ms": null,
+      "max_start_lag_ns": 141158873,
+      "missed": 0,
+      "overran_slot": 3,
+      "round_interval_ns": 1,
+      "rounds_completed": 3,
+      "rounds_requested": 3,
+      "started": 3
+    },
+    "report": {
+      "architecture": "arm64",
+      "arrivals": 0,
+      "backend": "mesh",
+      "bounds": {
+        "Max": {
+          "X": 32,
+          "Y": 32
+        },
+        "Min": {
+          "X": -32,
+          "Y": -32
+        }
+      },
+      "cadence_lag_ns": {
+        "max": 141158873,
+        "p50": 26948957,
+        "p95": 141158873,
+        "p99": 141158873,
+        "p99_9": 141158873
+      },
+      "cells": 2,
+      "chunk_size": 8,
+      "distribution": "cross",
+      "entities_requested": 12,
+      "entities_spawned": 12,
+      "git_commit": "a4e01b72597e32578696838e64016c33cf20bcd7",
+      "git_modified": true,
+      "go_version": "go1.27.1",
+      "gomaxprocs": 10,
+      "http": {
+        "payload_bytes_per_second": 80237.08952397229,
+        "request_payload_bytes": 2558,
+        "requests": 24,
+        "response_payload_bytes": 9649
+      },
+      "ingress_endpoints": 2,
+      "logical_cpus": 10,
+      "marches_pending": 0,
+      "mmo_phase_latency_ns": {
+        "input": {
+          "max": 111064083,
+          "p50": 9721250,
+          "p95": 111064083,
+          "p99": 111064083,
+          "p99_9": 111064083
+        },
+        "observe": {
+          "max": 17224208,
+          "p50": 3142000,
+          "p95": 17224208,
+          "p99": 17224208,
+          "p99_9": 17224208
+        }
+      },
+      "movers": 2,
+      "observers": 2,
+      "os": "darwin",
+      "paced": true,
+      "parallelism": 1,
+      "round_interval_ns": 1,
+      "round_schedule": {
+        "interrupted": 0,
+        "missed": 0,
+        "overran_slot": 3,
+        "started": 3
+      },
+      "rounds_completed": 3,
+      "rounds_requested": 3,
+      "runtime": {
+        "allocated_bytes": 319832,
+        "allocations": 3387,
+        "gc_cycles": 0,
+        "gc_pause_ns": 0,
+        "go_user_cpu_seconds": 0,
+        "heap_alloc_bytes": 1225200,
+        "heap_in_use_bytes": 2711552
+      },
+      "scenario": "mmo",
+      "seed": 42,
+      "setup": {
+        "attempts": 13,
+        "elapsed_ns": 125803625,
+        "error_rate": 0,
+        "errors": 0,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 926375,
+              "p50": 926375,
+              "p95": 926375,
+              "p99": 926375,
+              "p99_9": 926375
+            },
+            "successful_per_second": 7.948896544117866
+          },
+          "join_player": {
+            "attempts": 2,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 6102500,
+              "p50": 5124458,
+              "p95": 6102500,
+              "p99": 6102500,
+              "p99_9": 6102500
+            },
+            "successful_per_second": 15.897793088235732
+          },
+          "spawn_npc": {
+            "attempts": 10,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 24968250,
+              "p50": 6987458,
+              "p95": 24968250,
+              "p99": 24968250,
+              "p99_9": 24968250
+            },
+            "successful_per_second": 79.48896544117866
+          }
+        },
+        "successful_per_second": 103.33565507353227
+      },
+      "simulation_mode": "fixed",
+      "tick_interval_ns": 50000000,
+      "visible_items": 24,
+      "wall_started": "2026-11-27T22:27:33.690356Z",
+      "workload": {
+        "attempts": 15,
+        "elapsed_ns": 152136625,
+        "error_rate": 0,
+        "errors": 0,
+        "operations": {
+          "input": {
+            "attempts": 6,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 80305167,
+              "p50": 4895708,
+              "p95": 80305167,
+              "p99": 80305167,
+              "p99_9": 80305167
+            },
+            "successful_per_second": 39.43823520470498
+          },
+          "observe": {
+            "attempts": 6,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 12206125,
+              "p50": 1071125,
+              "p95": 12206125,
+              "p99": 12206125,
+              "p99_9": 12206125
+            },
+            "successful_per_second": 39.43823520470498
+          },
+          "profile_tick": {
+            "attempts": 3,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 1250,
+              "p50": 1208,
+              "p95": 1250,
+              "p99": 1250,
+              "p99_9": 1250
+            },
+            "successful_per_second": 19.71911760235249
+          }
+        },
+        "successful_per_second": 98.59558801176246
+      },
+      "workload_ended_unix_ns": 1795818453968399625,
+      "workload_started_unix_ns": 1795818453816263000,
+      "world_nodes": 2
+    },
+    "witness": {
+      "command_id": "acceptance-bed8885eca5b4f2ab3943b873c8d1141",
+      "entity": 13,
+      "handoff_round_trip_ns": 35453209,
+      "observed_from_source": {
+        "X": 16.0,
+        "Y": 0.0
+      },
+      "source_cell": "west",
+      "source_epoch": 1,
+      "source_node": "west",
+      "target_cell": "east",
+      "target_epoch": 2,
+      "target_node": "east"
+    }
+  },
+  "slg-fixed": {
+    "acceptance": {
+      "bot_schedule": {
+        "failures": [],
+        "summary": "bot-schedule.json"
+      },
+      "counter_deltas": {
+        "east": {
+          "dwe_world_handoff_failures_total": 0,
+          "dwe_world_handoffs_total": 0,
+          "dwe_world_replica_bytes_total": 6429,
+          "dwe_world_ticks_total": 45
+        },
+        "west": {
+          "dwe_world_handoff_failures_total": 0,
+          "dwe_world_handoffs_total": 2,
+          "dwe_world_replica_bytes_total": 0,
+          "dwe_world_ticks_total": 45
+        }
+      },
+      "finished_at": "2026-11-27T22:27:32.802122+00:00",
+      "inventory_reference": "local process smoke",
+      "metrics_identity": {
+        "required": false,
+        "verified_after": [
+          "west",
+          "east"
+        ],
+        "verified_before": [
+          "west",
+          "east"
+        ]
+      },
+      "mode": "loopback_smoke",
+      "parallelism": 1,
+      "preflight": {
+        "members": [
+          {
+            "cell": "west",
+            "endpoint": "http://127.0.0.1:59978",
+            "incarnation": "1176e3e6daabf153ff260f6083ab224c",
+            "node": "west"
+          },
+          {
+            "cell": "east",
+            "endpoint": "http://127.0.0.1:59979",
+            "incarnation": "4bfb5f1bb456f83c97d805e3168953d2",
+            "node": "east"
+          }
+        ],
+        "topology_version": 1
+      },
+      "requested_workload": {
+        "batch_aoi": true,
+        "distribution": "zoom",
+        "duration_requested_ns": 2100000000,
+        "entities_requested": 12,
+        "entities_spawned": 12,
+        "movers": 2,
+        "observers": 2,
+        "parallelism": 1,
+        "round_interval_ns": 600000000,
+        "rounds_requested": 4,
+        "scenario": "slg",
+        "seed": 42,
+        "tick_interval_ns": 50000000
+      },
+      "rounds_completed": 4,
+      "space": "test",
+      "started_at": "2026-11-27T22:27:30.507803+00:00",
+      "status": "passed",
+      "witness": {
+        "command_id": "acceptance-c84d802a0d2f4413bfa5b53c14fae504",
+        "entity": 13,
+        "handoff_round_trip_ns": 50042458,
+        "observed_from_source": {
+          "X": 16.0,
+          "Y": 0.0
+        },
+        "source_cell": "west",
+        "source_epoch": 1,
+        "source_node": "west",
+        "target_cell": "east",
+        "target_epoch": 2,
+        "target_node": "east"
+      },
+      "workers": [
+        {
+          "cell": "west",
+          "endpoint": "http://127.0.0.1:59978",
+          "host_id": "1205fa1b-3261-45ac-9940-9c1742ded9c5",
+          "node": "west",
+          "ops": "http://127.0.0.1:59980",
+          "resolved": {
+            "api": [
+              "127.0.0.1"
+            ],
+            "ops": [
+              "127.0.0.1"
+            ]
+          }
+        },
+        {
+          "cell": "east",
+          "endpoint": "http://127.0.0.1:59979",
+          "host_id": "484bc5b0-337a-463d-bdaf-b91f12e175d8",
+          "node": "east",
+          "ops": "http://127.0.0.1:59981",
+          "resolved": {
+            "api": [
+              "127.0.0.1"
+            ],
+            "ops": [
+              "127.0.0.1"
+            ]
+          }
+        }
+      ],
+      "world": "isolated-slg-fixed"
+    },
+    "bot-schedule": {
+      "duration_requested_ns": 2100000000,
+      "expected_duration_requested_ns": 2100000000,
+      "expected_round_interval_ns": 600000000,
+      "failures": [],
+      "interrupted": 0,
+      "max_allowed_start_lag_ms": 100,
+      "max_start_lag_ns": 2084125,
+      "missed": 0,
+      "overran_slot": 0,
+      "round_interval_ns": 600000000,
+      "rounds_completed": 4,
+      "rounds_requested": 4,
+      "started": 4
+    },
+    "report": {
+      "architecture": "arm64",
+      "arrivals": 2,
+      "backend": "mesh",
+      "batch_aoi": true,
+      "bounds": {
+        "Max": {
+          "X": 32,
+          "Y": 32
+        },
+        "Min": {
+          "X": -32,
+          "Y": -32
+        }
+      },
+      "cadence_lag_ns": {
+        "max": 2084125,
+        "p50": 2066167,
+        "p95": 2084125,
+        "p99": 2084125,
+        "p99_9": 2084125
+      },
+      "cells": 2,
+      "chunk_size": 8,
+      "distribution": "zoom",
+      "duration_requested_ns": 2100000000,
+      "entities_requested": 12,
+      "entities_spawned": 12,
+      "git_commit": "a4e01b72597e32578696838e64016c33cf20bcd7",
+      "git_modified": true,
+      "go_version": "go1.27.1",
+      "gomaxprocs": 10,
+      "http": {
+        "payload_bytes_per_second": 10320.95238095238,
+        "request_payload_bytes": 7171,
+        "requests": 20,
+        "response_payload_bytes": 14503
+      },
+      "ingress_endpoints": 2,
+      "logical_cpus": 10,
+      "marches_pending": 2,
+      "movers": 2,
+      "observers": 2,
+      "os": "darwin",
+      "paced": true,
+      "parallelism": 1,
+      "round_interval_ns": 600000000,
+      "round_schedule": {
+        "interrupted": 0,
+        "missed": 0,
+        "overran_slot": 0,
+        "started": 4
+      },
+      "rounds_completed": 4,
+      "rounds_requested": 4,
+      "runtime": {
+        "allocated_bytes": 351256,
+        "allocations": 3108,
+        "gc_cycles": 0,
+        "gc_pause_ns": 0,
+        "go_user_cpu_seconds": 0,
+        "heap_alloc_bytes": 1261552,
+        "heap_in_use_bytes": 2621440
+      },
+      "scenario": "slg",
+      "seed": 42,
+      "setup": {
+        "attempts": 13,
+        "elapsed_ns": 84171584,
+        "error_rate": 0,
+        "errors": 0,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 927959,
+              "p50": 927959,
+              "p95": 927959,
+              "p99": 927959,
+              "p99_9": 927959
+            },
+            "successful_per_second": 11.8804940156526
+          },
+          "spawn_city": {
+            "attempts": 5,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 7164625,
+              "p50": 6003458,
+              "p95": 7164625,
+              "p99": 7164625,
+              "p99_9": 7164625
+            },
+            "successful_per_second": 59.40247007826299
+          },
+          "spawn_resource": {
+            "attempts": 5,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 9793291,
+              "p50": 6557292,
+              "p95": 9793291,
+              "p99": 9793291,
+              "p99_9": 9793291
+            },
+            "successful_per_second": 59.40247007826299
+          },
+          "spawn_troop": {
+            "attempts": 2,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 9440375,
+              "p50": 6797250,
+              "p95": 9440375,
+              "p99": 9440375,
+              "p99_9": 9440375
+            },
+            "successful_per_second": 23.7609880313052
+          }
+        },
+        "successful_per_second": 154.4464222034838
+      },
+      "simulation_mode": "fixed",
+      "tick_interval_ns": 50000000,
+      "visible_items": 7,
+      "wall_started": "2026-11-27T22:27:30.519784Z",
+      "workload": {
+        "attempts": 24,
+        "elapsed_ns": 2100000000,
+        "error_rate": 0,
+        "errors": 0,
+        "operations": {
+          "arrival_poll": {
+            "attempts": 8,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 6074417,
+              "p50": 1412250,
+              "p95": 6074417,
+              "p99": 6074417,
+              "p99_9": 6074417
+            },
+            "successful_per_second": 3.8095238095238093
+          },
+          "camera_lod0": {
+            "attempts": 3,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 6667,
+              "p50": 5625,
+              "p95": 6667,
+              "p99": 6667,
+              "p99_9": 6667
+            },
+            "successful_per_second": 1.4285714285714286
+          },
+          "camera_lod1": {
+            "attempts": 3,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 6958,
+              "p50": 750,
+              "p95": 6958,
+              "p99": 6958,
+              "p99_9": 6958
+            },
+            "successful_per_second": 1.4285714285714286
+          },
+          "camera_lod2": {
+            "attempts": 2,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 9042,
+              "p50": 1042,
+              "p95": 9042,
+              "p99": 9042,
+              "p99_9": 9042
+            },
+            "successful_per_second": 0.9523809523809523
+          },
+          "camera_snapshot": {
+            "attempts": 4,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 6569250,
+              "p50": 3575666,
+              "p95": 6569250,
+              "p99": 6569250,
+              "p99_9": 6569250
+            },
+            "successful_per_second": 1.9047619047619047
+          },
+          "march": {
+            "attempts": 4,
+            "error_rate": 0,
+            "errors": 0,
+            "latency_ns": {
+              "max": 16607875,
+              "p50": 6892583,
+              "p95": 16607875,
+              "p99": 16607875,
+              "p99_9": 16607875
+            },
+            "successful_per_second": 1.9047619047619047
+          }
+        },
+        "successful_per_second": 11.428571428571429
+      },
+      "workload_ended_unix_ns": 1795818452704077000,
+      "workload_started_unix_ns": 1795818450604077000,
+      "world_nodes": 2
+    },
+    "witness": {
+      "command_id": "acceptance-c84d802a0d2f4413bfa5b53c14fae504",
+      "entity": 13,
+      "handoff_round_trip_ns": 50042458,
+      "observed_from_source": {
+        "X": 16.0,
+        "Y": 0.0
+      },
+      "source_cell": "west",
+      "source_epoch": 1,
+      "source_node": "west",
+      "target_cell": "east",
+      "target_epoch": 2,
+      "target_node": "east"
+    }
+  }
+}

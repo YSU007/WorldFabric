@@ -1042,3 +1042,29 @@
 | Known Limitations | 后台拓扑与接管循环使用 HTTP 观测。请求频率和丢弃情况由 Prometheus 指标报告。 |
 | Risks | 高密度发压中的导出资源消耗需要按采集策略测量。 |
 | Next Phase | 目标物理故障域和设计负载下验收采集链、跨机迁移及恢复时间。 |
+
+### Phase 5 · Chunk 对齐边界竞争
+
+| 项 | 结果 |
+|---|---|
+| Completed | 本机两 Worker 连续移动 Chunk 对齐边界。完整 Chunk 的计算归属按新边界发布。 |
+| Code Changes | 增加真实 Worker 和 etcd 的竞争提案验收。 |
+| Architecture Decisions | 保持 CellID、Chunk ID 与通过独立 CAS 管理的地图数据。拓扑和迁移权威同事务切换。 |
+| Test Results | 原生普通与子进程竞态验收通过。旧拓扑 CAS 和旧 Fence 被拒绝。 [验收细节](../benchmark/phase-5-native-chunk-boundary.md) |
+| Benchmark Results | 本轮记录正确性与时序。 |
+| Known Limitations | 进程运行在同一故障域。 |
+| Risks | 大规模边界调整需要使用分批路径及其冻结预算。 |
+| Next Phase | 在部署环境核对边界调整时的暂停、跨机复制和容量。 |
+
+### Phase 9 · 发压与故障恢复证据
+
+| 项 | 结果 |
+|---|---|
+| Completed | 远端工具核对实际发压量。操作员工具验证源 Worker 硬停后原 Gateway 会话及指定业务回执。 |
+| Code Changes | 复用容量发压排期，增加 Gateway 配置作用域检查、`worldctl inspect-operations` 和命令驱动演练。 |
+| Architecture Decisions | 用一次线性一致的定点读取比对回执。故障许可、客户端探测和恢复上界使用同一单调时钟。 |
+| Test Results | 正常及竞态原生演练、固定及未排期回环、故意超时隙失败回归。 [证据与计算](../benchmark/phase-9-operator-acceptance.md) |
+| Benchmark Results | 采集客户端恢复上界与有效位置帧间隔。场景规模和故障域见证据。 |
+| Known Limitations | 演练覆盖单 Actor、存活的 Gateway 和存储多数派。 |
+| Risks | 操作者执行和探测间隔包含在上界中。容量和物理故障域需单独验证。 |
+| Next Phase | 在授权的独立多主机环境执行固定供给量及故障验收。 |

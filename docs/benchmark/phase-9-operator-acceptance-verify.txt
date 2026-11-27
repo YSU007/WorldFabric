@@ -1,0 +1,891 @@
+$ go test ./tests/distributed -run '^(TestGatewayRecoveryAcceptanceRunner|TestNativeChunkAlignedBoundaryMovesFenceCompetingPlans)$' -count=1 -v
+=== RUN   TestNativeChunkAlignedBoundaryMovesFenceCompetingPlans
+    chunk_boundary_test.go:136: verified chunk-aligned cuts 0 → 8 → -8, with topology CAS revisions 17 → 19, competing CAS rejected and retried under the same ChangeID
+--- PASS: TestNativeChunkAlignedBoundaryMovesFenceCompetingPlans (1.84s)
+=== RUN   TestGatewayRecoveryAcceptanceRunner
+    gateway_recovery_acceptance_test.go:110: operator recovery evidence: {
+          "after": {
+            "cell": "west",
+            "deleted": false,
+            "entity": 1,
+            "epoch": 2,
+            "node": "spare-west",
+            "position": {
+              "X": -16,
+              "Y": 0
+            },
+            "receipts": [
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:22c31901cb2bec340801add832ace4d85a67f4d080a296c637569c17531f4292",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 7,
+                "version": 2,
+                "view_version": 1
+              },
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:8da3b145c51875ff3121c827178edb8b3d5dc7a0cb531537d9c367e906adbe99",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 8,
+                "version": 3,
+                "view_version": 1
+              },
+              {
+                "epoch": 2,
+                "found": true,
+                "id": "command:mmo:1704f694b54f8b92566ade012bb2e39e22f062c193f196636deaffd014805ff1",
+                "outcome": "applied",
+                "owner": "spare-west",
+                "revision": 13,
+                "version": 3,
+                "view_version": 1
+              }
+            ],
+            "record_revision": 13,
+            "velocity": {
+              "X": 0,
+              "Y": 0
+            },
+            "version": 3,
+            "view_version": 1
+          },
+          "after_replay": {
+            "cell": "west",
+            "deleted": false,
+            "entity": 1,
+            "epoch": 2,
+            "node": "spare-west",
+            "position": {
+              "X": -16,
+              "Y": 0
+            },
+            "receipts": [
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:22c31901cb2bec340801add832ace4d85a67f4d080a296c637569c17531f4292",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 7,
+                "version": 2,
+                "view_version": 1
+              },
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:8da3b145c51875ff3121c827178edb8b3d5dc7a0cb531537d9c367e906adbe99",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 8,
+                "version": 3,
+                "view_version": 1
+              },
+              {
+                "epoch": 2,
+                "found": true,
+                "id": "command:mmo:1704f694b54f8b92566ade012bb2e39e22f062c193f196636deaffd014805ff1",
+                "outcome": "applied",
+                "owner": "spare-west",
+                "revision": 13,
+                "version": 3,
+                "view_version": 1
+              }
+            ],
+            "record_revision": 13,
+            "velocity": {
+              "X": 0,
+              "Y": 0
+            },
+            "version": 3,
+            "view_version": 1
+          },
+          "allowed_client_recovery_ms": null,
+          "armed_source_rechecked": true,
+          "before": {
+            "cell": "west",
+            "deleted": false,
+            "entity": 1,
+            "epoch": 1,
+            "node": "west",
+            "position": {
+              "X": -16,
+              "Y": 0
+            },
+            "receipts": [
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:22c31901cb2bec340801add832ace4d85a67f4d080a296c637569c17531f4292",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 7,
+                "version": 2,
+                "view_version": 1
+              },
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:8da3b145c51875ff3121c827178edb8b3d5dc7a0cb531537d9c367e906adbe99",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 8,
+                "version": 3,
+                "view_version": 1
+              },
+              {
+                "found": false,
+                "id": "command:mmo:1704f694b54f8b92566ade012bb2e39e22f062c193f196636deaffd014805ff1"
+              }
+            ],
+            "record_revision": 8,
+            "velocity": {
+              "X": 0,
+              "Y": 0
+            },
+            "version": 3,
+            "view_version": 1
+          },
+          "cell": "west",
+          "client_stream": {
+            "ack": 1,
+            "position_sequence": 4
+          },
+          "endpoints": {
+            "gateway": "http://127.0.0.1:53668",
+            "source": "http://127.0.0.1:53472",
+            "successor": "http://127.0.0.1:53636"
+          },
+          "finished_at": "2026-11-27T22:31:55.137915+00:00",
+          "gateway_scope": {
+            "space": "overworld",
+            "world": "testgatewayrecoveryacceptancerunner"
+          },
+          "mode": "loopback_smoke",
+          "original_input_replay_unchanged": true,
+          "player": 1,
+          "receipt_evidence": {
+            "acknowledged_before": 2,
+            "changed": 0,
+            "lost": 0,
+            "retained": 2
+          },
+          "source": "west",
+          "source_before": {
+            "incarnation": "da5baa80859d495027b150f34976833f",
+            "topology_version": 1
+          },
+          "space": "overworld",
+          "started_at": "2026-11-27T22:31:50.847804+00:00",
+          "status": "passed",
+          "successor": "spare-west",
+          "successor_after": {
+            "incarnation": "77d2a9e576987e49c4d06316f00e15e2",
+            "topology_version": 2
+          },
+          "timeline": {
+            "fault_permit_ns": 4375807467781458,
+            "first_recovered_input_ns": 4375811040707500,
+            "first_recovered_view_ns": 4375810947798458,
+            "first_unavailable_input_ns": 4375807592251458,
+            "first_unavailable_view_ns": 4375807590635166,
+            "last_healthy_view_ns": 4375807471087666,
+            "operator_applied_observed_ns": 4375807581853833,
+            "source_probe_outcome": "transport_unavailable",
+            "source_unavailable_ns": 4375807582473041
+          },
+          "timings": {
+            "client_recovery_upper_bound_ns": 3572926042,
+            "fresh_input_from_permit_ns": 3572926042,
+            "fresh_view_from_permit_ns": 3480017000,
+            "observed_view_gap_ns": 3476710792
+          },
+          "world": "testgatewayrecoveryacceptancerunner"
+        }
+    gateway_recovery_acceptance_test.go:110: raw probes: {"phase": "initial_view", "start_ns": 4375807310847125, "end_ns": 4375807318898416, "outcome": "ok"}
+        {"phase": "view_before_permit", "start_ns": 4375807462116875, "end_ns": 4375807467686708, "outcome": "ok"}
+        {"phase": "view", "start_ns": 4375807468387666, "end_ns": 4375807471087666, "outcome": "ok"}
+        {"phase": "source_health", "start_ns": 4375807581860041, "end_ns": 4375807582473041, "outcome": "transport_unavailable"}
+        {"phase": "view", "start_ns": 4375807582610750, "end_ns": 4375807590635166, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375807590844791, "end_ns": 4375807592251458, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375807694194375, "end_ns": 4375807703751666, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375807704022875, "end_ns": 4375807705387500, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375807805607583, "end_ns": 4375807814817916, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375807815033958, "end_ns": 4375807816217291, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375807917244541, "end_ns": 4375807927662291, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375807927879958, "end_ns": 4375807929506041, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375808036535583, "end_ns": 4375808045784625, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375808045974083, "end_ns": 4375808047227375, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375808151792541, "end_ns": 4375808161427000, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375808161669125, "end_ns": 4375808163023583, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375808267488750, "end_ns": 4375808274314875, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375808274517791, "end_ns": 4375808275576208, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375808380843916, "end_ns": 4375808389406208, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375808389519416, "end_ns": 4375808390559666, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375808498226208, "end_ns": 4375808507751333, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375808507979583, "end_ns": 4375808509374125, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375808610003791, "end_ns": 4375808618769875, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375808619005000, "end_ns": 4375808620472708, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375808728098500, "end_ns": 4375808736814125, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375808737076500, "end_ns": 4375808738301333, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375808838520083, "end_ns": 4375808846884625, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375808847078208, "end_ns": 4375808848309458, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375808958331541, "end_ns": 4375808968573125, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375808968836416, "end_ns": 4375808970728875, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375809078158083, "end_ns": 4375809087965416, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375809088228625, "end_ns": 4375809089802875, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375809197073416, "end_ns": 4375809207080833, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375809207247541, "end_ns": 4375809208655125, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375809317446291, "end_ns": 4375809326673625, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375809326889708, "end_ns": 4375809328126083, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375809433112083, "end_ns": 4375809443851583, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375809444068083, "end_ns": 4375809445345625, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375809552717958, "end_ns": 4375809561544791, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375809561795875, "end_ns": 4375809563095833, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375809673112833, "end_ns": 4375809683498083, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375809683711583, "end_ns": 4375809684964125, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375809791613250, "end_ns": 4375809799209791, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375809799422083, "end_ns": 4375809800563125, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375809904459208, "end_ns": 4375809912772875, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375809916383416, "end_ns": 4375809917811416, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375810022746166, "end_ns": 4375810026591375, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375810026659666, "end_ns": 4375810027186625, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375810134564000, "end_ns": 4375810137092458, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375810137124791, "end_ns": 4375810137462750, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375810241271250, "end_ns": 4375810245094708, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375810245156083, "end_ns": 4375810245547041, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375810355590125, "end_ns": 4375810357786083, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375810357818291, "end_ns": 4375810358175291, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375810458557833, "end_ns": 4375810460902291, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375810463767958, "end_ns": 4375810464275625, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375810578015458, "end_ns": 4375810583866500, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375810584038250, "end_ns": 4375810585224958, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375810695338375, "end_ns": 4375810705328166, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375810705473000, "end_ns": 4375810706976041, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375810812966541, "end_ns": 4375810821251041, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375810821470666, "end_ns": 4375810822850083, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375810930786750, "end_ns": 4375810947798458, "outcome": "ok"}
+        {"phase": "fresh_input", "start_ns": 4375810948059583, "end_ns": 4375811040707500, "outcome": "ok"}
+--- PASS: TestGatewayRecoveryAcceptanceRunner (9.32s)
+PASS
+ok  	distributed_world_engine/tests/distributed	11.634s
+
+
+$ GOFLAGS=-race go test ./tests/distributed -run '^(TestGatewayRecoveryAcceptanceRunner|TestNativeChunkAlignedBoundaryMovesFenceCompetingPlans)$' -count=2 -v
+=== RUN   TestNativeChunkAlignedBoundaryMovesFenceCompetingPlans
+    chunk_boundary_test.go:136: verified chunk-aligned cuts 0 → 8 → -8, with topology CAS revisions 17 → 19, competing CAS rejected and retried under the same ChangeID
+--- PASS: TestNativeChunkAlignedBoundaryMovesFenceCompetingPlans (2.40s)
+=== RUN   TestGatewayRecoveryAcceptanceRunner
+    gateway_recovery_acceptance_test.go:110: operator recovery evidence: {
+          "after": {
+            "cell": "west",
+            "deleted": false,
+            "entity": 1,
+            "epoch": 2,
+            "node": "spare-west",
+            "position": {
+              "X": -16,
+              "Y": 0
+            },
+            "receipts": [
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:5f07d8b8452f830e5180cec6d66ff2a8f3e560790902b78c90cde29a0719f064",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 7,
+                "version": 2,
+                "view_version": 1
+              },
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:cbb94f09e4470ff62df1673a31296a1a0aff18ac3c2ac9440a7280868d6d2ed8",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 8,
+                "version": 3,
+                "view_version": 1
+              },
+              {
+                "epoch": 2,
+                "found": true,
+                "id": "command:mmo:20b1c83fafeab671d0b3cc79b8f28cf19ccac2a6e0f735f43015ea6bf46b31f9",
+                "outcome": "applied",
+                "owner": "spare-west",
+                "revision": 13,
+                "version": 3,
+                "view_version": 1
+              }
+            ],
+            "record_revision": 13,
+            "velocity": {
+              "X": 0,
+              "Y": 0
+            },
+            "version": 3,
+            "view_version": 1
+          },
+          "after_replay": {
+            "cell": "west",
+            "deleted": false,
+            "entity": 1,
+            "epoch": 2,
+            "node": "spare-west",
+            "position": {
+              "X": -16,
+              "Y": 0
+            },
+            "receipts": [
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:5f07d8b8452f830e5180cec6d66ff2a8f3e560790902b78c90cde29a0719f064",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 7,
+                "version": 2,
+                "view_version": 1
+              },
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:cbb94f09e4470ff62df1673a31296a1a0aff18ac3c2ac9440a7280868d6d2ed8",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 8,
+                "version": 3,
+                "view_version": 1
+              },
+              {
+                "epoch": 2,
+                "found": true,
+                "id": "command:mmo:20b1c83fafeab671d0b3cc79b8f28cf19ccac2a6e0f735f43015ea6bf46b31f9",
+                "outcome": "applied",
+                "owner": "spare-west",
+                "revision": 13,
+                "version": 3,
+                "view_version": 1
+              }
+            ],
+            "record_revision": 13,
+            "velocity": {
+              "X": 0,
+              "Y": 0
+            },
+            "version": 3,
+            "view_version": 1
+          },
+          "allowed_client_recovery_ms": null,
+          "armed_source_rechecked": true,
+          "before": {
+            "cell": "west",
+            "deleted": false,
+            "entity": 1,
+            "epoch": 1,
+            "node": "west",
+            "position": {
+              "X": -16,
+              "Y": 0
+            },
+            "receipts": [
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:5f07d8b8452f830e5180cec6d66ff2a8f3e560790902b78c90cde29a0719f064",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 7,
+                "version": 2,
+                "view_version": 1
+              },
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:cbb94f09e4470ff62df1673a31296a1a0aff18ac3c2ac9440a7280868d6d2ed8",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 8,
+                "version": 3,
+                "view_version": 1
+              },
+              {
+                "found": false,
+                "id": "command:mmo:20b1c83fafeab671d0b3cc79b8f28cf19ccac2a6e0f735f43015ea6bf46b31f9"
+              }
+            ],
+            "record_revision": 8,
+            "velocity": {
+              "X": 0,
+              "Y": 0
+            },
+            "version": 3,
+            "view_version": 1
+          },
+          "cell": "west",
+          "client_stream": {
+            "ack": 1,
+            "position_sequence": 4
+          },
+          "endpoints": {
+            "gateway": "http://127.0.0.1:54362",
+            "source": "http://127.0.0.1:54238",
+            "successor": "http://127.0.0.1:54353"
+          },
+          "finished_at": "2026-11-27T22:32:11.771426+00:00",
+          "gateway_scope": {
+            "space": "overworld",
+            "world": "testgatewayrecoveryacceptancerunner"
+          },
+          "mode": "loopback_smoke",
+          "original_input_replay_unchanged": true,
+          "player": 1,
+          "receipt_evidence": {
+            "acknowledged_before": 2,
+            "changed": 0,
+            "lost": 0,
+            "retained": 2
+          },
+          "source": "west",
+          "source_before": {
+            "incarnation": "6541b91c4995b7d5d72c9c1d097df809",
+            "topology_version": 1
+          },
+          "space": "overworld",
+          "started_at": "2026-11-27T22:32:04.624417+00:00",
+          "status": "passed",
+          "successor": "spare-west",
+          "successor_after": {
+            "incarnation": "83e4b0d131b497cc0a8f98c02043fabe",
+            "topology_version": 2
+          },
+          "timeline": {
+            "fault_permit_ns": 4375823290920916,
+            "first_recovered_input_ns": 4375825639234083,
+            "first_recovered_view_ns": 4375825620408666,
+            "first_unavailable_input_ns": 4375823419811625,
+            "first_unavailable_view_ns": 4375823418422208,
+            "last_healthy_view_ns": 4375823296527083,
+            "operator_applied_observed_ns": 4375823406060416,
+            "source_probe_outcome": "transport_unavailable",
+            "source_unavailable_ns": 4375823406680416
+          },
+          "timings": {
+            "client_recovery_upper_bound_ns": 2348313167,
+            "fresh_input_from_permit_ns": 2348313167,
+            "fresh_view_from_permit_ns": 2329487750,
+            "observed_view_gap_ns": 2323881583
+          },
+          "world": "testgatewayrecoveryacceptancerunner"
+        }
+    gateway_recovery_acceptance_test.go:110: raw probes: {"phase": "initial_view", "start_ns": 4375822110992541, "end_ns": 4375822128069666, "outcome": "ok"}
+        {"phase": "view_before_permit", "start_ns": 4375823280806666, "end_ns": 4375823290854875, "outcome": "ok"}
+        {"phase": "view", "start_ns": 4375823291368791, "end_ns": 4375823296527083, "outcome": "ok"}
+        {"phase": "source_health", "start_ns": 4375823406066666, "end_ns": 4375823406680416, "outcome": "transport_unavailable"}
+        {"phase": "view", "start_ns": 4375823406855000, "end_ns": 4375823418422208, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375823418501083, "end_ns": 4375823419811625, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375823529908708, "end_ns": 4375823545493000, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375823545707000, "end_ns": 4375823547605708, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375823655511291, "end_ns": 4375823670974416, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375823671186375, "end_ns": 4375823673219708, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375823775054500, "end_ns": 4375823789058875, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375823789268625, "end_ns": 4375823791135458, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375823893937416, "end_ns": 4375823909689000, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375823909918375, "end_ns": 4375823911840625, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375824016864041, "end_ns": 4375824032333708, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375824032559041, "end_ns": 4375824034792625, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375824137667583, "end_ns": 4375824149604375, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375824149807625, "end_ns": 4375824151479541, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375824257472708, "end_ns": 4375824272209166, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375824272414875, "end_ns": 4375824274226500, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375824381696041, "end_ns": 4375824396825916, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375824397038791, "end_ns": 4375824398910416, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375824505655166, "end_ns": 4375824522604625, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375824522825416, "end_ns": 4375824524802125, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375824630898666, "end_ns": 4375824648591791, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375824648823208, "end_ns": 4375824650858291, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375824758583666, "end_ns": 4375824773268458, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375824773507250, "end_ns": 4375824775388375, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375824883716791, "end_ns": 4375824898966875, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375824899190500, "end_ns": 4375824901151333, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375825004681583, "end_ns": 4375825014294750, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375825014383708, "end_ns": 4375825015774166, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375825125858125, "end_ns": 4375825136224958, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375825136327250, "end_ns": 4375825138134500, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375825238400708, "end_ns": 4375825250252916, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375825250354291, "end_ns": 4375825251703625, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375825353171875, "end_ns": 4375825362113958, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375825362242916, "end_ns": 4375825364539875, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375825469251125, "end_ns": 4375825478351583, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375825478570375, "end_ns": 4375825480927083, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375825587378291, "end_ns": 4375825620408666, "outcome": "ok"}
+        {"phase": "fresh_input", "start_ns": 4375825620475625, "end_ns": 4375825639234083, "outcome": "ok"}
+--- PASS: TestGatewayRecoveryAcceptanceRunner (12.01s)
+=== RUN   TestNativeChunkAlignedBoundaryMovesFenceCompetingPlans
+    chunk_boundary_test.go:136: verified chunk-aligned cuts 0 → 8 → -8, with topology CAS revisions 17 → 19, competing CAS rejected and retried under the same ChangeID
+--- PASS: TestNativeChunkAlignedBoundaryMovesFenceCompetingPlans (2.41s)
+=== RUN   TestGatewayRecoveryAcceptanceRunner
+    gateway_recovery_acceptance_test.go:110: operator recovery evidence: {
+          "after": {
+            "cell": "west",
+            "deleted": false,
+            "entity": 1,
+            "epoch": 2,
+            "node": "spare-west",
+            "position": {
+              "X": -16,
+              "Y": 0
+            },
+            "receipts": [
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:317cd9f917d182b90902e866e21157421125dd27847f703dcf46849dd0bb9736",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 7,
+                "version": 2,
+                "view_version": 1
+              },
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:2c797f335b5511e8bfcb13569a699a908cf9a291ada8ada134aff4c82cd71c73",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 8,
+                "version": 3,
+                "view_version": 1
+              },
+              {
+                "epoch": 2,
+                "found": true,
+                "id": "command:mmo:cb798e744d9e559a43cebc902f850b3395b16f3c58678120878984f7ac8856f2",
+                "outcome": "applied",
+                "owner": "spare-west",
+                "revision": 13,
+                "version": 3,
+                "view_version": 1
+              }
+            ],
+            "record_revision": 13,
+            "velocity": {
+              "X": 0,
+              "Y": 0
+            },
+            "version": 3,
+            "view_version": 1
+          },
+          "after_replay": {
+            "cell": "west",
+            "deleted": false,
+            "entity": 1,
+            "epoch": 2,
+            "node": "spare-west",
+            "position": {
+              "X": -16,
+              "Y": 0
+            },
+            "receipts": [
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:317cd9f917d182b90902e866e21157421125dd27847f703dcf46849dd0bb9736",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 7,
+                "version": 2,
+                "view_version": 1
+              },
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:2c797f335b5511e8bfcb13569a699a908cf9a291ada8ada134aff4c82cd71c73",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 8,
+                "version": 3,
+                "view_version": 1
+              },
+              {
+                "epoch": 2,
+                "found": true,
+                "id": "command:mmo:cb798e744d9e559a43cebc902f850b3395b16f3c58678120878984f7ac8856f2",
+                "outcome": "applied",
+                "owner": "spare-west",
+                "revision": 13,
+                "version": 3,
+                "view_version": 1
+              }
+            ],
+            "record_revision": 13,
+            "velocity": {
+              "X": 0,
+              "Y": 0
+            },
+            "version": 3,
+            "view_version": 1
+          },
+          "allowed_client_recovery_ms": null,
+          "armed_source_rechecked": true,
+          "before": {
+            "cell": "west",
+            "deleted": false,
+            "entity": 1,
+            "epoch": 1,
+            "node": "west",
+            "position": {
+              "X": -16,
+              "Y": 0
+            },
+            "receipts": [
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:317cd9f917d182b90902e866e21157421125dd27847f703dcf46849dd0bb9736",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 7,
+                "version": 2,
+                "view_version": 1
+              },
+              {
+                "epoch": 1,
+                "found": true,
+                "id": "command:mmo:2c797f335b5511e8bfcb13569a699a908cf9a291ada8ada134aff4c82cd71c73",
+                "outcome": "applied",
+                "owner": "west",
+                "revision": 8,
+                "version": 3,
+                "view_version": 1
+              },
+              {
+                "found": false,
+                "id": "command:mmo:cb798e744d9e559a43cebc902f850b3395b16f3c58678120878984f7ac8856f2"
+              }
+            ],
+            "record_revision": 8,
+            "velocity": {
+              "X": 0,
+              "Y": 0
+            },
+            "version": 3,
+            "view_version": 1
+          },
+          "cell": "west",
+          "client_stream": {
+            "ack": 1,
+            "position_sequence": 3
+          },
+          "endpoints": {
+            "gateway": "http://127.0.0.1:54938",
+            "source": "http://127.0.0.1:54810",
+            "successor": "http://127.0.0.1:54929"
+          },
+          "finished_at": "2026-11-27T22:32:27.760989+00:00",
+          "gateway_scope": {
+            "space": "overworld",
+            "world": "testgatewayrecoveryacceptancerunner"
+          },
+          "mode": "loopback_smoke",
+          "original_input_replay_unchanged": true,
+          "player": 1,
+          "receipt_evidence": {
+            "acknowledged_before": 2,
+            "changed": 0,
+            "lost": 0,
+            "retained": 2
+          },
+          "source": "west",
+          "source_before": {
+            "incarnation": "448ee8b97e512a5a564aa53f62a6ce65",
+            "topology_version": 1
+          },
+          "space": "overworld",
+          "started_at": "2026-11-27T22:32:19.302594+00:00",
+          "status": "passed",
+          "successor": "spare-west",
+          "successor_after": {
+            "incarnation": "57d6b6e0ce0afef8cad7edf4002dfe3b",
+            "topology_version": 2
+          },
+          "timeline": {
+            "fault_permit_ns": 4375837806545666,
+            "first_recovered_input_ns": 4375841623626958,
+            "first_recovered_view_ns": 4375841605607625,
+            "first_unavailable_input_ns": 4375837953324125,
+            "first_unavailable_view_ns": 4375837822418625,
+            "last_healthy_view_ns": 4375837806329416,
+            "operator_applied_observed_ns": 4375837933423958,
+            "source_probe_outcome": "transport_unavailable",
+            "source_unavailable_ns": 4375837934164166
+          },
+          "timings": {
+            "client_recovery_upper_bound_ns": 3817081292,
+            "fresh_input_from_permit_ns": 3817081292,
+            "fresh_view_from_permit_ns": 3799061959,
+            "observed_view_gap_ns": 3799278209
+          },
+          "world": "testgatewayrecoveryacceptancerunner"
+        }
+    gateway_recovery_acceptance_test.go:110: raw probes: {"phase": "initial_view", "start_ns": 4375836605022916, "end_ns": 4375836626406041, "outcome": "ok"}
+        {"phase": "view_before_permit", "start_ns": 4375837788099416, "end_ns": 4375837806329416, "outcome": "ok"}
+        {"phase": "view", "start_ns": 4375837807543291, "end_ns": 4375837822418625, "outcome": "http_503"}
+        {"phase": "source_health", "start_ns": 4375837933432541, "end_ns": 4375837934164166, "outcome": "transport_unavailable"}
+        {"phase": "view", "start_ns": 4375837934360000, "end_ns": 4375837951114416, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375837951332916, "end_ns": 4375837953324125, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375838061694916, "end_ns": 4375838074822708, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375838075052875, "end_ns": 4375838076983666, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375838180754708, "end_ns": 4375838199251000, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375838199478333, "end_ns": 4375838201697916, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375838311712916, "end_ns": 4375838325813291, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375838326027833, "end_ns": 4375838327988625, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375838434055208, "end_ns": 4375838438901083, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375838438944375, "end_ns": 4375838439591541, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375838539749458, "end_ns": 4375838544172000, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375838544219958, "end_ns": 4375838544783500, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375838654820333, "end_ns": 4375838659615791, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375838659668291, "end_ns": 4375838660264250, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375838761094625, "end_ns": 4375838764994333, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375838765029416, "end_ns": 4375838765694333, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375838869133375, "end_ns": 4375838873350833, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375838876390125, "end_ns": 4375838877170625, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375838990468916, "end_ns": 4375839001178375, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375839001245500, "end_ns": 4375839002675000, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375839112778541, "end_ns": 4375839125781625, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375839125982750, "end_ns": 4375839127978208, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375839233835458, "end_ns": 4375839250871791, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375839251091083, "end_ns": 4375839253133666, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375839355178000, "end_ns": 4375839371076583, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375839371255708, "end_ns": 4375839373189666, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375839482343333, "end_ns": 4375839486765333, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375839486801041, "end_ns": 4375839487503541, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375839597588666, "end_ns": 4375839601581541, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375839601626000, "end_ns": 4375839602196166, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375839705984000, "end_ns": 4375839712653916, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375839712714208, "end_ns": 4375839713785291, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375839823855166, "end_ns": 4375839832363333, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375839832469250, "end_ns": 4375839833777916, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375839942388541, "end_ns": 4375839947951375, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375839948003416, "end_ns": 4375839948753708, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375840048822958, "end_ns": 4375840053511000, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375840053583750, "end_ns": 4375840054377166, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375840154553500, "end_ns": 4375840160802000, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375840160870666, "end_ns": 4375840161748916, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375840265884583, "end_ns": 4375840270653166, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375840270687291, "end_ns": 4375840271490750, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375840376602958, "end_ns": 4375840381207291, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375840381264791, "end_ns": 4375840381904333, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375840487723875, "end_ns": 4375840492065416, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375840492100000, "end_ns": 4375840492752291, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375840594388833, "end_ns": 4375840598540750, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375840598669791, "end_ns": 4375840599276625, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375840706640250, "end_ns": 4375840712868416, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375840712909083, "end_ns": 4375840713847041, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375840823923291, "end_ns": 4375840836396166, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375840836601166, "end_ns": 4375840838542208, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375840938921375, "end_ns": 4375840957674291, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375840957864833, "end_ns": 4375840959966875, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375841067404666, "end_ns": 4375841083397958, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375841083615750, "end_ns": 4375841085929291, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375841195709708, "end_ns": 4375841210525750, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375841210720208, "end_ns": 4375841212858833, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375841320349916, "end_ns": 4375841332257416, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375841332491916, "end_ns": 4375841334337750, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375841442370416, "end_ns": 4375841454942458, "outcome": "http_503"}
+        {"phase": "fresh_input", "start_ns": 4375841455060541, "end_ns": 4375841456624833, "outcome": "http_503"}
+        {"phase": "view", "start_ns": 4375841564567666, "end_ns": 4375841605607625, "outcome": "ok"}
+        {"phase": "fresh_input", "start_ns": 4375841605670458, "end_ns": 4375841623626958, "outcome": "ok"}
+--- PASS: TestGatewayRecoveryAcceptanceRunner (13.62s)
+PASS
+ok  	distributed_world_engine/tests/distributed	31.937s
+
+
+$ go test -short ./... && go test -short -race ./... && go vet ./... && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools -p '*_test.py'
+go version go1.27.1 darwin/arm64
+ok  	distributed_world_engine/cmd/bot	0.584s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	0.904s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	1.287s
+ok  	distributed_world_engine/engine/entity	1.541s
+ok  	distributed_world_engine/engine/foundation	1.936s
+ok  	distributed_world_engine/engine/ghost	2.296s
+ok  	distributed_world_engine/engine/interest	2.702s
+ok  	distributed_world_engine/engine/movement	3.101s
+ok  	distributed_world_engine/engine/partition	3.481s
+ok  	distributed_world_engine/engine/profile	3.451s
+ok  	distributed_world_engine/engine/simulation	3.737s
+ok  	distributed_world_engine/engine/spatial	3.878s
+ok  	distributed_world_engine/engine/world	3.880s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	3.877s
+ok  	distributed_world_engine/internal/authority	3.828s
+ok  	distributed_world_engine/internal/authoritykv	5.942s
+ok  	distributed_world_engine/internal/gateway	3.919s
+ok  	distributed_world_engine/internal/meshdir	3.899s
+ok  	distributed_world_engine/internal/meshnode	3.797s
+ok  	distributed_world_engine/internal/meshreplica	3.767s
+ok  	distributed_world_engine/internal/ops	3.969s
+ok  	distributed_world_engine/internal/profilemesh	4.465s
+ok  	distributed_world_engine/internal/telemetry	4.080s
+ok  	distributed_world_engine/internal/workload	4.356s
+ok  	distributed_world_engine/profiles/mmo	4.097s
+ok  	distributed_world_engine/profiles/slg	3.737s
+ok  	distributed_world_engine/protocol/mesh	3.699s
+ok  	distributed_world_engine/tests/chaos	3.753s
+ok  	distributed_world_engine/tests/distributed	3.584s
+ok  	distributed_world_engine/tests/integration	3.589s
+ok  	distributed_world_engine/cmd/bot	1.578s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	1.896s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	2.265s
+ok  	distributed_world_engine/engine/entity	2.667s
+ok  	distributed_world_engine/engine/foundation	3.435s
+ok  	distributed_world_engine/engine/ghost	3.052s
+ok  	distributed_world_engine/engine/interest	3.850s
+ok  	distributed_world_engine/engine/movement	4.226s
+ok  	distributed_world_engine/engine/partition	4.023s
+ok  	distributed_world_engine/engine/profile	4.079s
+ok  	distributed_world_engine/engine/simulation	4.073s
+ok  	distributed_world_engine/engine/spatial	4.169s
+ok  	distributed_world_engine/engine/world	4.114s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	4.165s
+ok  	distributed_world_engine/internal/authority	6.023s
+ok  	distributed_world_engine/internal/authoritykv	7.850s
+ok  	distributed_world_engine/internal/gateway	4.302s
+ok  	distributed_world_engine/internal/meshdir	4.426s
+ok  	distributed_world_engine/internal/meshnode	9.179s
+ok  	distributed_world_engine/internal/meshreplica	3.955s
+ok  	distributed_world_engine/internal/ops	4.167s
+ok  	distributed_world_engine/internal/profilemesh	4.283s
+ok  	distributed_world_engine/internal/telemetry	4.000s
+ok  	distributed_world_engine/internal/workload	3.949s
+ok  	distributed_world_engine/profiles/mmo	2.914s
+ok  	distributed_world_engine/profiles/slg	3.116s
+ok  	distributed_world_engine/protocol/mesh	2.779s
+ok  	distributed_world_engine/tests/chaos	3.458s
+ok  	distributed_world_engine/tests/distributed	3.122s
+ok  	distributed_world_engine/tests/integration	2.801s
+..........................................................
+----------------------------------------------------------------------
+Ran 58 tests in 0.175s
+
+OK
+
+
+Independent Python recalculation from the raw client probes and exact receipt snapshots
+upper_bound_ns=3572926042 observed_view_gap_ns=3476710792 retained=2
+upper_bound_ns=2348313167 observed_view_gap_ns=2323881583 retained=2
+upper_bound_ns=3817081292 observed_view_gap_ns=3799278209 retained=2

@@ -1,0 +1,74 @@
+http://127.0.0.1:61812 is healthy: successfully committed proposal: took = 3.6745ms
+http://127.0.0.1:61811 is healthy: successfully committed proposal: took = 4.029167ms
+http://127.0.0.1:61813 is healthy: successfully committed proposal: took = 4.008167ms
+local three-voter cluster; benchmark endpoint http://127.0.0.1:61812
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/tools/etcd_transport_bench
+cpu: Apple M4
+BenchmarkEtcdTickTransport
+BenchmarkEtcdTickTransport/owner512-hot37
+BenchmarkEtcdTickTransport/owner512-hot37/json
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner512-hot37/json-2    	      12	  16116955 ns/op	  13043927 cas_ns/op	        39.00 cas_plan_compares/op	         0 cas_range_rpc/op	    106668 cas_request_payload_B/op	      1845 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	       512.0 markers/op	        37.00 moving_rows/op	   3063990 sample_ns/op	         0 sample_range_rpc/op	      5011 sample_request_payload_B/op	    203588 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 2895468 B/op	    6367 allocs/op
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner512-hot37/json-2    	      12	  15467806 ns/op	  12019674 cas_ns/op	        39.00 cas_plan_compares/op	         0 cas_range_rpc/op	    106668 cas_request_payload_B/op	      1845 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	       512.0 markers/op	        37.00 moving_rows/op	   3439320 sample_ns/op	         0 sample_range_rpc/op	      5011 sample_request_payload_B/op	    203588 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 2902032 B/op	    6369 allocs/op
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner512-hot37/json-2    	      12	  17644288 ns/op	  13066788 cas_ns/op	        39.00 cas_plan_compares/op	         0 cas_range_rpc/op	    106707 cas_request_payload_B/op	      1883 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	       512.0 markers/op	        37.00 moving_rows/op	   4568531 sample_ns/op	         0 sample_range_rpc/op	      5011 sample_request_payload_B/op	    204727 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 2903844 B/op	    6405 allocs/op
+BenchmarkEtcdTickTransport/owner512-hot37/grpc
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner512-hot37/grpc-2    	      12	  14277392 ns/op	  12616333 cas_ns/op	        39.00 cas_plan_compares/op	         0 cas_range_rpc/op	     77760 cas_request_payload_B/op	       362.0 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	       512.0 markers/op	        37.00 moving_rows/op	   1651514 sample_ns/op	         0 sample_range_rpc/op	      3085 sample_request_payload_B/op	    124862 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 2185826 B/op	    7836 allocs/op
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner512-hot37/grpc-2    	      12	  13569309 ns/op	  10888122 cas_ns/op	        39.00 cas_plan_compares/op	         0 cas_range_rpc/op	     77760 cas_request_payload_B/op	       362.0 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	       512.0 markers/op	        37.00 moving_rows/op	   2664361 sample_ns/op	         0 sample_range_rpc/op	      3085 sample_request_payload_B/op	    124861 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 2270104 B/op	    7836 allocs/op
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner512-hot37/grpc-2    	      12	  14673153 ns/op	  12583260 cas_ns/op	        39.00 cas_plan_compares/op	         0 cas_range_rpc/op	     77760 cas_request_payload_B/op	       362.0 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	       512.0 markers/op	        37.00 moving_rows/op	   2078667 sample_ns/op	         0 sample_range_rpc/op	      3085 sample_request_payload_B/op	    124862 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 2449827 B/op	    7842 allocs/op
+BenchmarkEtcdTickTransport/owner1250-hot64
+BenchmarkEtcdTickTransport/owner1250-hot64/json
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner1250-hot64/json-2   	      12	  17639840 ns/op	  12408521 cas_ns/op	        66.00 cas_plan_compares/op	         0 cas_range_rpc/op	    184197 cas_request_payload_B/op	      3152 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	      1250 markers/op	        64.00 moving_rows/op	   5221302 sample_ns/op	         0 sample_range_rpc/op	      8278 sample_request_payload_B/op	    423471 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 6159077 B/op	   14148 allocs/op
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner1250-hot64/json-2   	      12	  28197799 ns/op	  22792754 cas_ns/op	        66.00 cas_plan_compares/op	         0 cas_range_rpc/op	    184197 cas_request_payload_B/op	      3152 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	      1250 markers/op	        64.00 moving_rows/op	   5391854 sample_ns/op	         0 sample_range_rpc/op	      8278 sample_request_payload_B/op	    423475 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 6164556 B/op	   14151 allocs/op
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner1250-hot64/json-2   	      12	  21062535 ns/op	  16783236 cas_ns/op	        66.00 cas_plan_compares/op	         0 cas_range_rpc/op	    184197 cas_request_payload_B/op	      3152 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	      1250 markers/op	        64.00 moving_rows/op	   4272202 sample_ns/op	         0 sample_range_rpc/op	      8278 sample_request_payload_B/op	    423475 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 6162792 B/op	   14148 allocs/op
+BenchmarkEtcdTickTransport/owner1250-hot64/grpc
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner1250-hot64/grpc-2   	      12	  16577552 ns/op	  12600830 cas_ns/op	        66.00 cas_plan_compares/op	         0 cas_range_rpc/op	    134316 cas_request_payload_B/op	       605.0 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	      1250 markers/op	        64.00 moving_rows/op	   3965177 sample_ns/op	         0 sample_range_rpc/op	      5110 sample_request_payload_B/op	    250641 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 5007761 B/op	   16945 allocs/op
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner1250-hot64/grpc-2   	      12	  17288375 ns/op	  13784875 cas_ns/op	        66.00 cas_plan_compares/op	         0 cas_range_rpc/op	    134316 cas_request_payload_B/op	       605.0 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	      1250 markers/op	        64.00 moving_rows/op	   3493139 sample_ns/op	         0 sample_range_rpc/op	      5110 sample_request_payload_B/op	    250641 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 4745004 B/op	   16946 allocs/op
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner1250-hot64/grpc-2   	      12	  15773281 ns/op	  12471680 cas_ns/op	        66.00 cas_plan_compares/op	         0 cas_range_rpc/op	    134316 cas_request_payload_B/op	       605.0 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	      1250 markers/op	        64.00 moving_rows/op	   3291000 sample_ns/op	         0 sample_range_rpc/op	      5110 sample_request_payload_B/op	    250641 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 4748665 B/op	   16948 allocs/op
+BenchmarkEtcdTickTransport/owner512-hot94
+BenchmarkEtcdTickTransport/owner512-hot94/json
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner512-hot94/json-2    	      12	  27854049 ns/op	  24007306 cas_ns/op	        96.00 cas_plan_compares/op	         0 cas_range_rpc/op	    270304 cas_request_payload_B/op	      4562 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	       512.0 markers/op	        94.00 moving_rows/op	   3838729 sample_ns/op	         1.000 sample_range_rpc/op	     11911 sample_request_payload_B/op	    365892 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 4774239 B/op	    8488 allocs/op
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner512-hot94/json-2    	      12	  19976646 ns/op	  15432531 cas_ns/op	        96.00 cas_plan_compares/op	         0 cas_range_rpc/op	    270304 cas_request_payload_B/op	      4562 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	       512.0 markers/op	        94.00 moving_rows/op	   4534184 sample_ns/op	         1.000 sample_range_rpc/op	     11911 sample_request_payload_B/op	    365896 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 4757276 B/op	    8484 allocs/op
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner512-hot94/json-2    	      12	  21101042 ns/op	  15100889 cas_ns/op	        96.00 cas_plan_compares/op	         0 cas_range_rpc/op	    270304 cas_request_payload_B/op	      4562 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	       512.0 markers/op	        94.00 moving_rows/op	   5990653 sample_ns/op	         1.000 sample_range_rpc/op	     11911 sample_request_payload_B/op	    365896 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 4761020 B/op	    8476 allocs/op
+BenchmarkEtcdTickTransport/owner512-hot94/grpc
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner512-hot94/grpc-2    	      12	  16637066 ns/op	  14895285 cas_ns/op	        96.00 cas_plan_compares/op	         0 cas_range_rpc/op	    197158 cas_request_payload_B/op	       875.0 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	       512.0 markers/op	        94.00 moving_rows/op	   1734163 sample_ns/op	         1.000 sample_range_rpc/op	      7354 sample_request_payload_B/op	    240844 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 3446691 B/op	   11212 allocs/op
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner512-hot94/grpc-2    	      12	  17541594 ns/op	  14523708 cas_ns/op	        96.00 cas_plan_compares/op	         0 cas_range_rpc/op	    197158 cas_request_payload_B/op	       875.0 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	       512.0 markers/op	        94.00 moving_rows/op	   3006899 sample_ns/op	         1.000 sample_range_rpc/op	      7354 sample_request_payload_B/op	    240844 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 3181132 B/op	   11218 allocs/op
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+    benchmark_test.go:154: endpoint_role=leader member=077946519d7114df leader=077946519d7114df term=2 cluster_protocol=3.7.1
+BenchmarkEtcdTickTransport/owner512-hot94/grpc-2    	      12	  16422167 ns/op	  14380253 cas_ns/op	        96.00 cas_plan_compares/op	         0 cas_range_rpc/op	    197158 cas_request_payload_B/op	       875.0 cas_response_payload_B/op	         1.000 cas_txn_rpc/op	       512.0 markers/op	        94.00 moving_rows/op	   2033316 sample_ns/op	         1.000 sample_range_rpc/op	      7354 sample_request_payload_B/op	    240843 sample_response_payload_B/op	         1.000 sample_txn_rpc/op	 3271256 B/op	   11217 allocs/op
+PASS
+ok  	distributed_world_engine/tools/etcd_transport_bench	20.138s

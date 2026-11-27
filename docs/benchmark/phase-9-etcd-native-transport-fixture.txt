@@ -1,0 +1,18 @@
+=== RUN   TestFixtureUsesProductionReadAndFences
+=== RUN   TestFixtureUsesProductionReadAndFences/owner512-hot37
+=== RUN   TestFixtureUsesProductionReadAndFences/owner1250-hot64
+=== RUN   TestFixtureUsesProductionReadAndFences/owner512-hot94
+--- PASS: TestFixtureUsesProductionReadAndFences (0.03s)
+    --- PASS: TestFixtureUsesProductionReadAndFences/owner512-hot37 (0.01s)
+    --- PASS: TestFixtureUsesProductionReadAndFences/owner1250-hot64 (0.01s)
+    --- PASS: TestFixtureUsesProductionReadAndFences/owner512-hot94 (0.01s)
+=== RUN   TestFixtureUsesProductionReadAndFences
+=== RUN   TestFixtureUsesProductionReadAndFences/owner512-hot37
+=== RUN   TestFixtureUsesProductionReadAndFences/owner1250-hot64
+=== RUN   TestFixtureUsesProductionReadAndFences/owner512-hot94
+--- PASS: TestFixtureUsesProductionReadAndFences (0.03s)
+    --- PASS: TestFixtureUsesProductionReadAndFences/owner512-hot37 (0.01s)
+    --- PASS: TestFixtureUsesProductionReadAndFences/owner1250-hot64 (0.01s)
+    --- PASS: TestFixtureUsesProductionReadAndFences/owner512-hot94 (0.01s)
+PASS
+ok  	distributed_world_engine/tools/etcd_transport_bench	0.539s

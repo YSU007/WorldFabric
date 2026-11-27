@@ -75,4 +75,6 @@
 
 - 本机原生三成员的主 Worker 硬停验收覆盖了真实网关会话。七轮保留 14 条已确认输入回执，原会话恢复首条新输入的中位数为 3.414 秒，有效位置帧间隔的中位数为 3.401 秒。回执和区间已用两种方式验证。独立故障域和设计负载下的恢复验收仍待执行。 [网关恢复样本](../benchmark/phase-9-gateway-failover-results.md)
 
+- 原生 gRPC 在本机三投票成员的同 leader 对照中降低了工作取样耗时与消息体积。证据覆盖串行夹具，运行时继续使用 JSON Gateway。 [原生传输对照](../benchmark/phase-9-etcd-native-transport-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

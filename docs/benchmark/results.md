@@ -131,3 +131,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 发布版融合读取的八 Worker 持续窗口](phase-9-fused-release-scale8-results.md)
 
 [Phase 9 主 Worker 硬停后网关会话的恢复与回执对账](phase-9-gateway-failover-results.md)
+
+[Phase 9 etcd JSON 与原生 gRPC 的三投票成员对照](phase-9-etcd-native-transport-results.md)

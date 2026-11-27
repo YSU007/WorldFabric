@@ -476,7 +476,6 @@ type atomicMotionFault struct {
 
 func newAtomicMotionFixture(t *testing.T, velocity float64, fault atomicMotionFault) *atomicMotionFixture {
 	t.Helper()
-	const sourceX = -1.
 	c := startAuthorityCluster(t, func(config *mesh.Config) {
 		config.TickInterval = 3 * time.Second
 		config.MemberLeaseTTL = 3 * time.Second
@@ -505,6 +504,17 @@ func newAtomicMotionFixture(t *testing.T, velocity float64, fault atomicMotionFa
 	// Start the source tick clock immediately before creating the cohort.
 	c.westProcess.stop()
 	c.westProcess = startAtomicMotionWorker(c, "atomic-motion-west", "west", c.west, c.west, storeEndpoint)
+	before := spawnAtomicMotionCohort(c, store, velocity)
+	return &atomicMotionFixture{
+		cluster: c, store: store, backend: backend, namespace: namespace,
+		before: before, relay: relay, reached: reached, allow: allow,
+	}
+}
+
+func spawnAtomicMotionCohort(c *authorityCluster, store *authority.Store, velocity float64) map[foundation.EntityID]authority.Record {
+	t := c.t
+	t.Helper()
+	const sourceX = -1.
 	before := make(map[foundation.EntityID]authority.Record, atomicMotionCohortSize)
 	at := time.Now().UTC().Add(time.Hour)
 	for i := range atomicMotionCohortSize {
@@ -529,10 +539,7 @@ func newAtomicMotionFixture(t *testing.T, velocity float64, fault atomicMotionFa
 		}
 		before[created.Entity] = record
 	}
-	return &atomicMotionFixture{
-		cluster: c, store: store, backend: backend, namespace: namespace,
-		before: before, relay: relay, reached: reached, allow: allow,
-	}
+	return before
 }
 
 func startAtomicMotionWorker(c *authorityCluster, name, node, endpoint, advertise, storeEndpoint string) *serviceProcess {

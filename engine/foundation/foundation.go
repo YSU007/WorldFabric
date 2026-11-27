@@ -49,6 +49,13 @@ type GridCoord struct {
 	X, Y int64
 }
 
+const gridCoordLimit = 1 << 52
+
+// Valid reports whether the coordinate fits LocateGrid's supported range.
+func (c GridCoord) Valid() bool {
+	return c.X >= -gridCoordLimit && c.X <= gridCoordLimit && c.Y >= -gridCoordLimit && c.Y <= gridCoordLimit
+}
+
 func ValidGridSize(size float64) bool { return finite(size) && size > 0 }
 
 // LocateGrid resolves a point to a half-open grid bucket. Indices must fit in the
@@ -66,16 +73,15 @@ func LocateGrid(p Vec2, size float64) (GridCoord, error) {
 }
 
 func gridAxis(value, size float64) (int64, bool) {
-	const limit = 1 << 52
 	index := math.Floor(value / size)
-	if index < -limit || index > limit {
+	if index < -gridCoordLimit || index > gridCoordLimit {
 		return 0, false
 	}
 	// Division can round a coordinate immediately below a boundary up to it.
 	if math.FMA(-index, size, value) < 0 {
 		index--
 	}
-	return int64(index), index >= -limit
+	return int64(index), index >= -gridCoordLimit
 }
 
 func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }

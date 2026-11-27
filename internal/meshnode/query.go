@@ -123,7 +123,7 @@ func (n *Node) querySelected(ctx context.Context, selection mesh.ReplicaRequest)
 			})
 		if err != nil {
 			var status *mesh.HTTPError
-			if (selection.GlobalKind != "" || len(selection.Regions) > 0) && errors.As(err, &status) &&
+			if (selection.GlobalKind != "" || len(selection.Regions) > 0 || selection.ChunkCoverage != nil) && errors.As(err, &status) &&
 				status.Status == http.StatusBadRequest && status.Code == "invalid_request" {
 				// A legacy peer rejects the optional selector. The profile
 				// can repeat the original full observation in legacy mode.

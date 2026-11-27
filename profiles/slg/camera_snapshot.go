@@ -2,7 +2,6 @@ package slg
 
 import (
 	"context"
-	"math"
 	"time"
 
 	"distributed_world_engine/engine/foundation"
@@ -38,11 +37,8 @@ func (g *Game) cameraSnapshot(ctx context.Context, selections []cameraSelection)
 	}
 	// World ownership is half-open, while a camera rectangle is closed. Clip
 	// to the final representable interior point before resolving grid spans.
-	world := g.config.Bounds
-	world.Max.X = math.Nextafter(world.Max.X, world.Min.X)
-	world.Max.Y = math.Nextafter(world.Max.Y, world.Min.Y)
 	snapshot := &CameraSnapshot{
-		game: g, at: at, world: world,
+		game: g, at: at, world: g.cameraWorldBounds(),
 		buckets: make(map[foundation.GridCoord][]cameraEntity),
 	}
 	for i, view := range views {

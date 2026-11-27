@@ -12,6 +12,7 @@ import (
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/ghost"
+	"distributed_world_engine/engine/interest"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -313,4 +314,25 @@ func TestCandidateCacheKeepsRegionAndKindBaselinesSeparate(t *testing.T) {
 	publish(t, feed, testReplica(2, 2, 6), testReplica(3, 2, 1), testReplica(4, 1, 9))
 	assertIDs(selection, []foundation.EntityID{3, 4})
 	assertIDs(mesh.ReplicaRequest{Bounds: window}, []foundation.EntityID{2, 3, 4})
+}
+
+func TestChunkCoverageCacheDoesNotReuseDifferentBits(t *testing.T) {
+	ctx := context.Background()
+	feed := NewFeed("camera", 4)
+	publish(t, feed, testReplica(1, 1, -2), testReplica(2, 1, 2))
+	cache := NewCache(4, time.Minute)
+	for index, coord := range []foundation.GridCoord{{X: -1}, {}} {
+		mask, err := interest.NewChunkCoverage(foundation.GridCoord{X: -1}, foundation.GridCoord{}, 4)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := mask.Set(coord, coord); err != nil {
+			t.Fatal(err)
+		}
+		req := mesh.ReplicaRequest{Bounds: lineRegion(-4, 4), ChunkCoverage: mask}
+		views, err := cache.PullSelected(ctx, "same-source", req, localFetch(feed))
+		if err != nil || len(views) != 1 || views[0].View.ID != foundation.EntityID(index+1) {
+			t.Fatalf("cached result crossed mask scope: mask=%+v views=%+v err=%v", mask, views, err)
+		}
+	}
 }

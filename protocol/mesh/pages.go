@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/interest"
 )
 
 const (
@@ -36,13 +37,14 @@ type QueryPageRequest struct {
 // It uses the trusted profile credential because it includes unprojected views.
 type CandidatePageRequest struct {
 	PageCursor
-	Bounds     foundation.Bounds   `json:"bounds"`
-	Regions    []foundation.Bounds `json:"regions,omitempty"`
-	GlobalKind string              `json:"global_kind,omitempty"`
+	Bounds        foundation.Bounds       `json:"bounds"`
+	Regions       []foundation.Bounds     `json:"regions,omitempty"`
+	ChunkCoverage *interest.ChunkCoverage `json:"chunk_coverage,omitempty"`
+	GlobalKind    string                  `json:"global_kind,omitempty"`
 }
 
 func (r CandidatePageRequest) Selection() ReplicaRequest {
-	return ReplicaRequest{Bounds: r.Bounds, Regions: r.Regions, GlobalKind: r.GlobalKind}
+	return ReplicaRequest{Bounds: r.Bounds, Regions: r.Regions, ChunkCoverage: r.ChunkCoverage, GlobalKind: r.GlobalKind}
 }
 
 type ReplicaPageRequest struct {

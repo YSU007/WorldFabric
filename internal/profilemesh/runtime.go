@@ -28,7 +28,10 @@ type Runtime struct {
 	ownerHints *ownerHintCache
 }
 
-var _ profile.CandidateRuntime = (*Runtime)(nil)
+var (
+	_ profile.CandidateRuntime      = (*Runtime)(nil)
+	_ profile.ChunkCandidateRuntime = (*Runtime)(nil)
+)
 
 func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime, error) {
 	if config.Secret == "" || config.ClientToken == "" || len(endpoints) == 0 {
@@ -173,7 +176,21 @@ func (r *Runtime) QueryCandidates(ctx context.Context, regions []foundation.Boun
 		bounds.Min.X, bounds.Min.Y = min(bounds.Min.X, region.Min.X), min(bounds.Min.Y, region.Min.Y)
 		bounds.Max.X, bounds.Max.Y = max(bounds.Max.X, region.Max.X), max(bounds.Max.Y, region.Max.Y)
 	}
-	request := mesh.CandidatePageRequest{Bounds: bounds, Regions: regions, GlobalKind: globalKind}
+	return r.queryCandidates(ctx, mesh.CandidatePageRequest{Bounds: bounds, Regions: regions, GlobalKind: globalKind})
+}
+
+// QueryChunkCandidates reads a coarse stable-chunk coverage and a global kind.
+func (r *Runtime) QueryChunkCandidates(ctx context.Context, bounds foundation.Bounds,
+	coverage *interest.ChunkCoverage, globalKind string,
+) ([]entity.View, error) {
+	request := mesh.CandidatePageRequest{Bounds: bounds, ChunkCoverage: coverage, GlobalKind: globalKind}
+	if coverage == nil || !request.Selection().ValidSelection() {
+		return nil, interest.ErrRegion
+	}
+	return r.queryCandidates(ctx, request)
+}
+
+func (r *Runtime) queryCandidates(ctx context.Context, request mesh.CandidatePageRequest) ([]entity.View, error) {
 	var views []entity.View
 	err := r.eachEndpoint(ctx, 0, func(endpoint string) error {
 		var complete []entity.View
@@ -187,8 +204,10 @@ func (r *Runtime) QueryCandidates(ctx context.Context, regions []foundation.Boun
 		}
 		if err != nil {
 			var status *mesh.HTTPError
-			if mesh.ObservationUnsupported(err) || (errors.As(err, &status) && status.Code == mesh.CandidateUnsupported) {
-				// Keep compatibility scoped to the optional candidate endpoint.
+			isLegacy := errors.As(err, &status) && (status.Code == mesh.CandidateUnsupported ||
+				(request.ChunkCoverage != nil && status.Status == http.StatusBadRequest && status.Code == "invalid_request"))
+			if mesh.ObservationUnsupported(err) || isLegacy {
+				// Older candidate endpoints reject the new coverage field.
 				return &mesh.HTTPError{Status: http.StatusBadRequest, Code: mesh.CandidateUnsupported}
 			}
 			return err

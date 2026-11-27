@@ -161,7 +161,10 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 		}
 		return TickHandoffPreparation{}, err
 	}
-	if _, ok := s.kv.(authoritykv.ValueRevisionStore); ok {
+	// The target changes only the stage of the canonical record before the
+	// Commit. Reuse the Prepare sizes to avoid retaining an oversized proof.
+	readyBytes := plan.recordBytes + len(sealed)*(len(TargetReady)-len(Transferring))
+	if _, ok := s.kv.(authoritykv.ValueRevisionStore); ok && readyBytes <= maxReadyCompareBytes {
 		result.commit = &tickHandoffCommitProof{
 			store: s, source: actor, target: memberIdentity(target), topology: topology,
 			sourceMember: reads.values[sourceCheck.Key], targetMember: targetValue, sealed: sealed,

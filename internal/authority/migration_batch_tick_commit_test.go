@@ -172,11 +172,11 @@ func TestTickCommitLargeComparedPayloadDoesNotDispatchFastCAS(t *testing.T) {
 	ctx := context.Background()
 	kv := &commitValueKV{handoffKV: handoffKV{Memory: authoritykv.NewMemory()}}
 	s, source, target := setupTopology(t, kv)
-	starts := make([]HandoffBatchStart, 3)
+	starts := make([]HandoffBatchStart, MaxHandoffBatch)
 	for i := range starts {
 		row, err := s.Create(ctx, source, entity.Spec{
 			Kind: "large", Position: foundation.Vec2{X: 2}, Velocity: foundation.Vec2{X: 10},
-			Components: map[string]entity.Component{"private": {Data: bytes.Repeat([]byte("a"), entity.MaxComponentBytes)}},
+			Components: map[string]entity.Component{"private": {Data: bytes.Repeat([]byte("a"), 4<<10)}},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -185,7 +185,7 @@ func TestTickCommitLargeComparedPayloadDoesNotDispatchFastCAS(t *testing.T) {
 	}
 	request := tickBatchRequest(target, starts)
 	prepared, err := s.BeginTickHandoffBatch(ctx, source, request)
-	if err != nil || prepared.commit == nil || len(prepared.Included) != len(starts) {
+	if err != nil || prepared.commit != nil || len(prepared.Included) != len(starts) {
 		t.Fatalf("large prepare: %d rows, %v", len(prepared.Included), err)
 	}
 	if _, err := s.AdvanceBatch(ctx, target, source, target, request.Moves, TargetReady); err != nil {

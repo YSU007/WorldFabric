@@ -18,19 +18,22 @@ func BenchmarkNativeTickHandoffCommit(b *testing.B) {
 	for _, width := range []int{1, MaxHandoffBatch} {
 		for _, size := range []int{32, 4 << 10} {
 			for _, fast := range []bool{false, true} {
-				mode := "read-then-cas"
-				if fast {
-					mode = "value-cas"
+				mode, transactions := "read-then-cas", 2
+				switch {
+				case fast && width == MaxHandoffBatch && size == 4<<10:
+					mode = "budget-fallback"
+				case fast:
+					mode, transactions = "value-cas", 1
 				}
 				b.Run(fmt.Sprintf("width-%d/bytes-%d/%s", width, size, mode), func(b *testing.B) {
-					benchmarkNativeTickHandoffCommit(b, width, size, fast)
+					benchmarkNativeTickHandoffCommit(b, width, size, fast, transactions)
 				})
 			}
 		}
 	}
 }
 
-func benchmarkNativeTickHandoffCommit(b *testing.B, width, size int, fast bool) {
+func benchmarkNativeTickHandoffCommit(b *testing.B, width, size int, fast bool, wantTxns int) {
 	b.StopTimer()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -100,10 +103,6 @@ func benchmarkNativeTickHandoffCommit(b *testing.B, width, size int, fast bool) 
 			rows, err = s.AdvanceBatch(ctx, source, source, target, moves, Committed)
 		}
 		b.StopTimer()
-		wantTxns := 2
-		if fast {
-			wantTxns = 1
-		}
 		if err != nil || len(rows) != width || transport.ranges != 0 || transport.transactions != wantTxns {
 			b.Fatalf("commit: %d rows, %d Txn, %d Range, %v", len(rows), transport.transactions, transport.ranges, err)
 		}

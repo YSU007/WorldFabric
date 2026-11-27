@@ -9,6 +9,10 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
+// The exact READY payload joins the write request. Keep large cohorts on
+// the read-and-compare path to bound request volume.
+const maxReadyCompareBytes = 64 << 10
+
 // tickHandoffCommitProof retains only accepted Prepare rows and the controls
 // that participated in their CAS. The snapshots are detached from the caller.
 type tickHandoffCommitProof struct {
@@ -63,6 +67,7 @@ func (s *Store) commitSealedHandoff(ctx context.Context, proof *tickHandoffCommi
 	writes := make([]authoritykv.Write, 0, 3*count)
 	rows := make([]Record, 0, count)
 	changed := make([]int, 0, count)
+	readyBytes := 0
 	for i, sealed := range proof.sealed {
 		id := sealed.Authority.Entity
 		migration := *sealed.Migration
@@ -71,6 +76,10 @@ func (s *Store) commitSealedHandoff(ctx context.Context, proof *tickHandoffCommi
 		ready, err := json.Marshal(sealed)
 		if err != nil {
 			return nil, err
+		}
+		readyBytes += len(ready)
+		if readyBytes > maxReadyCompareBytes {
+			return nil, ErrHandoffBatchLimit
 		}
 		// The target's Ready transition changes only Stage on this row.
 		// The MOVE stamp was written with Prepare and is permanent. Compare

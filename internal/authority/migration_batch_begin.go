@@ -120,8 +120,9 @@ func (s *Store) BeginBatch(ctx context.Context, actor mesh.Identity, entries []H
 }
 
 type beginBatchPlan struct {
-	checks []authoritykv.Check
-	writes []authoritykv.Write
+	checks      []authoritykv.Check
+	writes      []authoritykv.Write
+	recordBytes int
 }
 
 func (s *Store) newBeginBatchPlan(count int, source, target authoritykv.Check, topology topologySnapshot) beginBatchPlan {
@@ -158,6 +159,7 @@ func (s *Store) appendBatchPreparation(ctx context.Context, get readKey, plan *b
 	if err != nil {
 		return Record{}, err
 	}
+	plan.recordBytes += len(data)
 	plan.checks = append(plan.checks, s.recordCheck(current), authoritykv.Check{Key: migrationKey})
 	plan.writes = s.workUpdates(plan.writes, before, current)
 	plan.writes = append(plan.writes, authoritykv.Write{Key: migrationKey, Data: usedMigrationStamp},

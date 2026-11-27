@@ -45,14 +45,18 @@ func newTopology(value mesh.Topology) (*meshTopology, error) {
 }
 
 func (n *Node) currentTopology(ctx context.Context) (*meshTopology, error) {
-	cached := n.topology.Load()
 	if n.store == nil {
-		return cached, nil
+		return n.topology.Load(), nil
 	}
 	state, err := n.store.TopologyState(ctx)
 	if err != nil {
 		return nil, err
 	}
+	return n.adoptTopology(state)
+}
+
+func (n *Node) adoptTopology(state authority.TopologyState) (*meshTopology, error) {
+	cached := n.topology.Load()
 	if cached != nil && cached.revision >= state.Revision {
 		return cached, nil
 	}

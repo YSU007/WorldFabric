@@ -120,6 +120,34 @@ func TestMotionBatchCannotForgeAuthorityOrCrossCell(t *testing.T) {
 	}
 }
 
+func TestMotionWriterKeepsFenceWhenSampleTopologyChanges(t *testing.T) {
+	ctx := context.Background()
+	store, source, _ := setupTopology(t, authoritykv.NewMemory())
+	local := createMover(t, store, source, 2)
+	createMover(t, store, source, 9.25)
+	rows, err := store.ListTick(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	top, writer, err := store.PrepareMotionWithTopology(ctx, source)
+	if err != nil || writer == nil || writer.TopologyRevision() != top.Revision {
+		t.Fatalf("motion writer and sample topology disagreed: %+v, %v", top, err)
+	}
+	for i := range top.Topology.Assignments {
+		top.Topology.Assignments[i].Bounds = top.Topology.Bounds
+	}
+	top.Topology.Bounds = foundation.Bounds{}
+	top.Revision++
+	now := time.Now()
+	if writer.Accepts(rows[1], now, time.Second) {
+		t.Fatal("mutable sample topology widened the writer's authority")
+	}
+	results, err := writer.Commit(ctx, rows[:1], now, time.Second)
+	if err != nil || len(results) != 1 || results[0].State.Position.X != local.State.Position.X+1 {
+		t.Fatalf("mutable sample topology changed the fenced motion: %+v, %v", results, err)
+	}
+}
+
 func TestMotionBatchCompetingRecordAndSharedFencesAreAtomic(t *testing.T) {
 	for _, kind := range []string{"entity", "member", "topology"} {
 		t.Run(kind, func(t *testing.T) {

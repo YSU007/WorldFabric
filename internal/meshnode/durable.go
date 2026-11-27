@@ -240,27 +240,19 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 		records, revision, err = n.store.ListTickRevision(ctx, integrate)
 	}
 	var top *meshTopology
+	var writer *authority.MotionWriter
+	// Both candidate selection and execution use this cutoff for due timers.
+	now := time.Now()
 	if err == nil {
-		top, err = n.currentTopology(ctx)
-	}
-	if err == nil {
-		// If the latest topology key did not change since the prefix
-		// snapshot, the sample and any later canonical reads share that
-		// topology. Public routing versions cannot detect a freeze and thaw.
-		if top.revision <= 0 || (revisioned && top.revision > revision) || (!revisioned && top.revision != before.revision) {
-			err = ErrTopologyChanging
-		} else {
-			_, err = n.activeAssignment(top)
-		}
+		withMotion := integrate && n.hasLocalMotion(records, now)
+		top, writer, err = n.sampledTopology(ctx, before, revision, revisioned, withMotion)
 	}
 	n.load.observeTickStage(tickStageSample, sampleStart, err)
 	if err != nil {
 		return nil, err
 	}
-	now := time.Now()
+	motionStart := time.Now()
 	var failures error
-	var writer *authority.MotionWriter
-	var motionPrepared bool
 	var motionReadback bool
 	var pending [authority.MaxMotionBatch]authority.Record
 	var indices [authority.MaxMotionBatch]int
@@ -279,7 +271,7 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	for i, record := range records {
 		if err := ctx.Err(); err != nil {
 			failures = errors.Join(failures, err)
-			n.load.observeTickStage(tickStageMotionBatch, now, failures)
+			n.load.observeTickStage(tickStageMotionBatch, motionStart, failures)
 			return nil, failures
 		}
 		if record.Deleted {
@@ -291,30 +283,13 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 			}
 			continue
 		}
-		if integrate && n.owns(record) && record.BeforeMotion(now) {
-			if !motionPrepared {
-				motionPrepared = true
-				writer, err = n.store.PrepareMotion(ctx, n.identity())
-				if errors.Is(err, authority.ErrFrozen) || (writer != nil && writer.TopologyRevision() != top.revision) {
-					err = errors.Join(ErrTopologyChanging, err)
-					n.load.observeTickStage(tickStageMotionBatch, now, err)
-					return nil, err
-				}
-				if err != nil {
-					failures = errors.Join(failures, err)
-				}
+		if writer != nil && writer.Accepts(record, now, n.config.TickInterval) {
+			pending[size], indices[size] = record, i
+			size++
+			if size == len(pending) {
+				flush()
 			}
-			if writer == nil {
-				continue
-			}
-			if writer.Accepts(record, now, n.config.TickInterval) {
-				pending[size], indices[size] = record, i
-				size++
-				if size == len(pending) {
-					flush()
-				}
-				continue
-			}
+			continue
 		}
 		if !n.owns(record) || record.HasDueTimer(now) || (integrate && record.State.Velocity != (foundation.Vec2{})) ||
 			(record.Migration != nil && unfinished(record.Migration.Stage)) {
@@ -322,10 +297,51 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 		}
 	}
 	flush()
-	n.load.observeTickStage(tickStageMotionBatch, now, failures)
+	n.load.observeTickStage(tickStageMotionBatch, motionStart, failures)
 	return &motionTick{
 		records: records, work: work, jobs: jobs, now: now, topologyRevision: top.revision, motionReadback: motionReadback,
 	}, failures
+}
+
+func (n *Node) hasLocalMotion(records []authority.Record, now time.Time) bool {
+	for i := range records {
+		record := &records[i]
+		if record.State.Velocity != (foundation.Vec2{}) && n.owns(*record) && record.BeforeMotion(now) {
+			return true
+		}
+	}
+	return false
+}
+
+func (n *Node) sampledTopology(ctx context.Context, before *meshTopology, revision int64, revisioned, withMotion bool) (
+	*meshTopology, *authority.MotionWriter, error,
+) {
+	var top *meshTopology
+	var writer *authority.MotionWriter
+	var err, motionErr error
+	if withMotion {
+		var state authority.TopologyState
+		state, writer, motionErr = n.store.PrepareMotionWithTopology(ctx, n.identity())
+		if state.Revision == 0 {
+			return nil, nil, motionErr
+		}
+		top, err = n.adoptTopology(state)
+	} else {
+		top, err = n.currentTopology(ctx)
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	// The prefix and all later canonical rows share the latest topology if
+	// its key did not change after the prefix. A freeze and thaw changes
+	// the key revision even when the public routing version stays stable.
+	if top.revision <= 0 || (revisioned && top.revision > revision) ||
+		(!revisioned && top.revision != before.revision) ||
+		(writer != nil && writer.TopologyRevision() != top.revision) {
+		return nil, nil, ErrTopologyChanging
+	}
+	_, err = n.activeAssignment(top)
+	return top, writer, errors.Join(err, motionErr)
 }
 
 func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, records, pending []authority.Record,

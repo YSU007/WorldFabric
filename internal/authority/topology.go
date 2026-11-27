@@ -105,11 +105,15 @@ func (s *Store) TopologyState(ctx context.Context) (TopologyState, error) {
 	if live.revision == 0 {
 		return TopologyState{}, ErrNotFound
 	}
+	return live.state(), nil
+}
+
+func (live topologySnapshot) state() TopologyState {
 	state := TopologyState{Topology: live.Topology, Revision: live.revision}
 	if live.admission != nil {
 		state.FrozenCells = live.admission.FrozenCells
 	}
-	return state, nil
+	return state
 }
 
 func (s *Store) topologyCheck(live topologySnapshot) authoritykv.Check {

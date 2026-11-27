@@ -75,41 +75,54 @@ func copyMotionTimers(timers []Timer) []Timer {
 // MotionWriter binds one member incarnation and topology revision for a tick.
 // Each mutation transaction also compares every resulting entity revision.
 type MotionWriter struct {
-	store       *Store
-	member      mesh.Member
-	memberCheck authoritykv.Check
-	topology    topologySnapshot
-	bounds      foundation.Bounds
+	store         *Store
+	member        mesh.Member
+	memberCheck   authoritykv.Check
+	topologyCheck authoritykv.Check
+	worldBounds   foundation.Bounds
+	bounds        foundation.Bounds
 }
 
 // TopologyRevision is the topology key revision fenced by every motion write.
-func (w *MotionWriter) TopologyRevision() int64 { return w.topology.revision }
+func (w *MotionWriter) TopologyRevision() int64 { return w.topologyCheck.Revision }
 
 func (s *Store) PrepareMotion(ctx context.Context, actor mesh.Identity) (*MotionWriter, error) {
+	_, writer, err := s.PrepareMotionWithTopology(ctx, actor)
+	return writer, err
+}
+
+// PrepareMotionWithTopology reads the member and layout for a motion batch.
+// The topology is returned whenever it was read, including a frozen or
+// inactive layout where no writer is admitted.
+func (s *Store) PrepareMotionWithTopology(ctx context.Context, actor mesh.Identity) (TopologyState, *MotionWriter, error) {
 	if !validIdentity(actor) {
-		return nil, asFenced(ErrNoMember)
+		return TopologyState{}, nil, asFenced(ErrNoMember)
 	}
 	reads := exactRead{kv: s.kv}
 	if err := reads.load(ctx, s.memberKey(actor.Node), s.topologyKey()); err != nil {
-		return nil, err
+		return TopologyState{}, nil, err
 	}
-	member, check, err := s.readCurrentMember(ctx, reads.get, actor)
-	if err != nil {
-		return nil, asFenced(err)
+	member, check, memberErr := s.readCurrentMember(ctx, reads.get, actor)
+	topology, topologyErr := s.readTopology(ctx, reads.get)
+	state := topology.state()
+	if memberErr != nil {
+		return state, nil, asFenced(memberErr)
 	}
-	topology, err := s.readTopology(ctx, reads.get)
-	if err != nil {
-		return nil, err
+	if topologyErr != nil {
+		return state, nil, topologyErr
 	}
 	if topology.frozen(member.Cell) {
-		return nil, ErrFrozen
+		return state, nil, ErrFrozen
 	}
 	for _, a := range topology.Assignments {
 		if a.Node == member.Node && a.Cell == member.Cell {
-			return &MotionWriter{store: s, member: member, memberCheck: check, topology: topology, bounds: a.Bounds}, nil
+			return state, &MotionWriter{
+				store: s, member: member, memberCheck: check, topologyCheck: s.topologyCheck(topology),
+				worldBounds: topology.Bounds, bounds: a.Bounds,
+			}, nil
 		}
 	}
-	return nil, ErrFenced
+	return state, nil, ErrFenced
 }
 
 // BeforeMotion requires a live moving entity with all timers in the future.
@@ -157,7 +170,7 @@ func (w *MotionWriter) accepts(r Record, now time.Time, step time.Duration) bool
 		r.Authority.Cell != w.member.Cell || !w.bounds.Owns(r.State.Position) {
 		return false
 	}
-	command := r.MotionCommand(w.topology.Bounds, step)
+	command := r.MotionCommand(w.worldBounds, step)
 	return command.Kind == entity.SetVelocity || w.bounds.Owns(command.Vector)
 }
 
@@ -177,9 +190,8 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 		return nil, false, ErrMotionLimit
 	}
 	s := w.store
-	topologyCheck := s.topologyCheck(w.topology)
 	checks := make([]authoritykv.Check, 2, len(records)+2)
-	checks[0], checks[1] = w.memberCheck, topologyCheck
+	checks[0], checks[1] = w.memberCheck, w.topologyCheck
 	writes := make([]authoritykv.Write, 0, len(records))
 	results := make([]Record, 0, len(records))
 	seen := make(map[foundation.EntityID]struct{}, len(records))
@@ -220,7 +232,7 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 		return nil, false, err
 	}
 	if !ok {
-		return nil, false, w.failedCompare(ctx, topologyCheck)
+		return nil, false, w.failedCompare(ctx)
 	}
 	if revision > 0 {
 		for i := range results {
@@ -251,7 +263,7 @@ func (w *MotionWriter) prepare(expected Record, now time.Time, step time.Duratio
 		base.key != w.store.recordKey(r.Authority.Entity) || !w.accepts(r, now, step) {
 		return Record{}, nil, ErrMotionRecord
 	}
-	if err := r.State.ApplyKinematics(r.MotionCommand(w.topology.Bounds, step)); err != nil {
+	if err := r.State.ApplyKinematics(r.MotionCommand(w.worldBounds, step)); err != nil {
 		return Record{}, nil, err
 	}
 	if len(r.State.Components) == 0 {
@@ -261,8 +273,8 @@ func (w *MotionWriter) prepare(expected Record, now time.Time, step time.Duratio
 	return r, encoded, err
 }
 
-func (w *MotionWriter) failedCompare(ctx context.Context, topologyCheck authoritykv.Check) error {
-	for _, fence := range [...]authoritykv.Check{w.memberCheck, topologyCheck} {
+func (w *MotionWriter) failedCompare(ctx context.Context) error {
+	for _, fence := range [...]authoritykv.Check{w.memberCheck, w.topologyCheck} {
 		live, err := w.store.checkAt(ctx, fence.Key)
 		if err != nil {
 			return err

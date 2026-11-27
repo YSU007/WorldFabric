@@ -17,6 +17,7 @@ type tickTopologyKV struct {
 	*authoritykv.Memory
 	topologyKey       string
 	topologyReads     int
+	exactMotionReads  int
 	snapshotReads     int
 	afterSnapshot     func(int64)
 	beforeExactMotion func()
@@ -45,8 +46,11 @@ func (kv *tickTopologyKV) ListRevision(ctx context.Context, prefix string) ([]au
 }
 
 func (kv *tickTopologyKV) GetMany(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
-	if kv.beforeExactMotion != nil && len(keys) == 2 && keys[1] == kv.topologyKey {
-		kv.beforeExactMotion()
+	if len(keys) == 2 && keys[1] == kv.topologyKey {
+		kv.exactMotionReads++
+		if kv.beforeExactMotion != nil {
+			kv.beforeExactMotion()
+		}
 	}
 	return kv.Memory.GetMany(ctx, keys)
 }
@@ -70,7 +74,7 @@ func TestDurableTickReadsTopologyOnceWithRevisionedSnapshot(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			ctx := context.Background()
 			node, kv := newObservedTickFixture(t, mode)
-			kv.topologyReads, kv.snapshotReads = 0, 0
+			kv.topologyReads, kv.exactMotionReads, kv.snapshotReads = 0, 0, 0
 			if err := node.tick(ctx); err != nil {
 				t.Fatal(err)
 			}
@@ -79,10 +83,78 @@ func TestDurableTickReadsTopologyOnceWithRevisionedSnapshot(t *testing.T) {
 				wantReads = 2
 			}
 			current := node.topology.Load()
-			if kv.topologyReads != wantReads || kv.snapshotReads != 1 || current.revision <= 0 ||
+			if kv.topologyReads != wantReads || kv.exactMotionReads != 0 || kv.snapshotReads != 1 || current.revision <= 0 ||
 				node.projectedTopology.Load() != current.revision {
-				t.Fatalf("empty tick took %d topology reads, %d snapshots, projected %d from %d",
-					kv.topologyReads, kv.snapshotReads, node.projectedTopology.Load(), current.revision)
+				t.Fatalf("empty tick took %d topology reads, %d exact reads, %d snapshots, projected %d from %d",
+					kv.topologyReads, kv.exactMotionReads, kv.snapshotReads, node.projectedTopology.Load(), current.revision)
+			}
+		})
+	}
+}
+
+func TestDurableTickUsesMotionReadAsTopologyProof(t *testing.T) {
+	for _, mode := range []string{"legacy", "scoped"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx := context.Background()
+			node, kv := newObservedTickFixture(t, mode)
+			mover := tickMover(t, node)
+			kv.topologyReads, kv.exactMotionReads, kv.snapshotReads = 0, 0, 0
+			if err := node.tick(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if kv.topologyReads != 0 || kv.exactMotionReads != 1 || kv.snapshotReads != 1 {
+				t.Fatalf("motion tick took %d topology reads, %d exact reads, %d snapshots",
+					kv.topologyReads, kv.exactMotionReads, kv.snapshotReads)
+			}
+			current := readTickMover(t, node, mover.Authority.Entity)
+			if current.State.Position.X != .001 || node.known[current.Authority.Entity].revision != current.Revision ||
+				node.projectedTopology.Load() != node.topology.Load().revision {
+				t.Fatalf("the exact read did not admit one projected motion step: %+v", current)
+			}
+		})
+	}
+}
+
+func TestDurableTickWithoutMotionWriterDoesNotAdvanceScope(t *testing.T) {
+	for _, reason := range []string{"frozen", "member_replaced"} {
+		t.Run(reason, func(t *testing.T) {
+			ctx := context.Background()
+			node, kv := newObservedTickFixture(t, "scoped")
+			mover := tickMover(t, node)
+			wantErr := authority.ErrFenced
+			if reason == "frozen" {
+				writeTopologyAdmission(t, ctx, kv, kv.prefix(), node.topology.Load().value, node.member.Cell)
+				wantErr = errFrozenCell
+			} else {
+				kv.beforeExactMotion = func() {
+					replacement := node.member
+					replacement.Incarnation = "motion-replacement"
+					if err := node.store.Attach(ctx, replacement); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			kv.topologyReads, kv.exactMotionReads, kv.snapshotReads = 0, 0, 0
+			if err := node.tick(ctx); !errors.Is(err, wantErr) {
+				t.Fatalf("missing writer returned %v, wanted %v", err, wantErr)
+			}
+			if kv.topologyReads != 0 || kv.exactMotionReads != 1 || kv.snapshotReads != 1 ||
+				node.scopeRevision != 0 || node.projectedTopology.Load() != 0 || len(node.known) != 0 {
+				t.Fatalf("missing writer issued %d topology reads, %d exact reads, %d snapshots, published horizon %d",
+					kv.topologyReads, kv.exactMotionReads, kv.snapshotReads, node.scopeRevision)
+			}
+			if current := readTickMover(t, node, mover.Authority.Entity); current.Revision != mover.Revision {
+				t.Fatalf("missing writer advanced motion: %+v", current)
+			}
+			if reason == "frozen" {
+				kv.topologyReads, kv.exactMotionReads, kv.snapshotReads = 0, 0, 0
+				if err := node.tick(ctx); !errors.Is(err, errFrozenCell) {
+					t.Fatalf("cached frozen assignment returned %v", err)
+				}
+				if kv.topologyReads != 1 || kv.exactMotionReads != 0 || kv.snapshotReads != 0 {
+					t.Fatalf("frozen tick took %d topology reads, %d exact reads, %d snapshots",
+						kv.topologyReads, kv.exactMotionReads, kv.snapshotReads)
+				}
 			}
 		})
 	}

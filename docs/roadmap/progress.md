@@ -625,3 +625,16 @@
 | Known Limitations | 归并仍需扫描整个回执键前缀，局部历史磁盘占用取决于游标和待消费记录。 |
 | Risks | 批量写入前需要让对应消费者保存复合游标。恢复到较早快照时需依据恢复切点对账。 |
 | Next Phase | 验证带围栏的速度命令合批、同批回执与结果未知的对账路径。 |
+
+## Phase 9 · 负载驱动的拓扑恢复
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 原调用取消且存储 Leader 停止后，存活多数派接续已分批写入的拆分。真实负载策略按任务压力和迁移成本选择合并。 |
+| Code Changes | 两项独立 Worker 验收，覆盖持久发布、原请求重试及合并方向。 |
+| Architecture Decisions | 保留同一 ChangeID、最终发布 CAS、动态冻结与已有权威围栏。 |
+| Test Results | 拆分多数派故障、原有分批拆分及任务压力合并通过重复竞态运行。 [原生进程证据](../benchmark/phase-9-measured-topology-results.md) |
+| Benchmark Results | 本批验收持久行为和策略生效，实测性能另有独立窗口。 |
+| Known Limitations | 节点和存储过程共享本机故障域。 |
+| Risks | 生产跨机选举用时和客户端暂停依赖实际网络、磁盘和负载。 |
+| Next Phase | 继续在本机验证热点吞吐，并记录独立故障域仍需的验收证据。 |

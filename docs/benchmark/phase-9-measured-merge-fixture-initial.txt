@@ -1,0 +1,46 @@
+3beec88fa9dee0f603a90071b8706d18976e2460
+=== RUN   TestMeasuredRebalanceMergesAfterPendingWorkSettles
+    measured_rebalance_merge_test.go:61: measured load for west with 3 reals and 0 timers: Post "http://127.0.0.1:52938/internal/v3/load": context deadline exceeded
+    mesh_test.go:309: east logs:
+        2026/11/27 23:11:15 INFO mesh worker ready node=east address=127.0.0.1:52939
+    mesh_test.go:309: west logs:
+        2026/11/27 23:11:15 INFO mesh worker ready node=west address=127.0.0.1:52938
+    mesh_test.go:309: coordinator logs:
+        2026/11/27 23:11:14 INFO coordinator listening address=127.0.0.1:52937
+    mesh_test.go:309: etcd logs:
+        {"level":"warn","ts":"2026-11-27T23:11:13.352649+0800","caller":"embed/config.go:956","msg":"Running http and grpc server on single port. This is not recommended for production."}
+        {"level":"warn","ts":"2026-11-27T23:11:13.352787+0800","caller":"embed/config.go:956","msg":"Running http and grpc server on single port. This is not recommended for production."}
+        {"level":"warn","ts":"2026-11-27T23:11:13.431956+0800","caller":"auth/store.go:1137","msg":"simple token is not cryptographically signed"}
+        {"level":"warn","ts":"2026-11-27T23:11:13.459555+0800","caller":"etcdserver/metrics.go:205","msg":"failed to get file descriptor usage","error":"cannot get FDUsage on darwin"}
+--- FAIL: TestMeasuredRebalanceMergesAfterPendingWorkSettles (14.98s)
+=== RUN   TestMeasuredRebalanceMergesAfterPendingWorkSettles
+    measured_rebalance_merge_test.go:61: measured load for west with 3 reals and 0 timers: Post "http://127.0.0.1:53652/internal/v3/load": context deadline exceeded
+    mesh_test.go:309: east logs:
+        2026/11/27 23:11:29 INFO mesh worker ready node=east address=127.0.0.1:53653
+    mesh_test.go:309: west logs:
+        2026/11/27 23:11:29 INFO mesh worker ready node=west address=127.0.0.1:53652
+    mesh_test.go:309: coordinator logs:
+        2026/11/27 23:11:29 INFO coordinator listening address=127.0.0.1:53651
+    mesh_test.go:309: etcd logs:
+        {"level":"warn","ts":"2026-11-27T23:11:28.043481+0800","caller":"embed/config.go:956","msg":"Running http and grpc server on single port. This is not recommended for production."}
+        {"level":"warn","ts":"2026-11-27T23:11:28.046556+0800","caller":"embed/config.go:956","msg":"Running http and grpc server on single port. This is not recommended for production."}
+        {"level":"warn","ts":"2026-11-27T23:11:28.143357+0800","caller":"auth/store.go:1137","msg":"simple token is not cryptographically signed"}
+        {"level":"warn","ts":"2026-11-27T23:11:28.191525+0800","caller":"etcdserver/metrics.go:205","msg":"failed to get file descriptor usage","error":"cannot get FDUsage on darwin"}
+--- FAIL: TestMeasuredRebalanceMergesAfterPendingWorkSettles (13.84s)
+=== RUN   TestMeasuredRebalanceMergesAfterPendingWorkSettles
+    measured_rebalance_merge_test.go:61: measured load for west with 3 reals and 0 timers: Post "http://127.0.0.1:54156/internal/v3/load": context deadline exceeded
+    mesh_test.go:309: east logs:
+        2026/11/27 23:11:42 INFO mesh worker ready node=east address=127.0.0.1:54157
+    mesh_test.go:309: west logs:
+        2026/11/27 23:11:42 INFO mesh worker ready node=west address=127.0.0.1:54156
+    mesh_test.go:309: coordinator logs:
+        2026/11/27 23:11:42 INFO coordinator listening address=127.0.0.1:54154
+    mesh_test.go:309: etcd logs:
+        {"level":"warn","ts":"2026-11-27T23:11:41.818928+0800","caller":"embed/config.go:956","msg":"Running http and grpc server on single port. This is not recommended for production."}
+        {"level":"warn","ts":"2026-11-27T23:11:41.819158+0800","caller":"embed/config.go:956","msg":"Running http and grpc server on single port. This is not recommended for production."}
+        {"level":"warn","ts":"2026-11-27T23:11:41.940353+0800","caller":"auth/store.go:1137","msg":"simple token is not cryptographically signed"}
+        {"level":"warn","ts":"2026-11-27T23:11:41.964418+0800","caller":"etcdserver/metrics.go:205","msg":"failed to get file descriptor usage","error":"cannot get FDUsage on darwin"}
+--- FAIL: TestMeasuredRebalanceMergesAfterPendingWorkSettles (13.35s)
+FAIL
+FAIL	distributed_world_engine/tests/distributed	42.901s
+FAIL

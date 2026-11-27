@@ -1,0 +1,9 @@
+d97cf9697a8c69de4cd3cbaa003be0e2af22111c
+=== RUN   TestMeasuredRebalanceMergesAfterPendingWorkSettles
+--- PASS: TestMeasuredRebalanceMergesAfterPendingWorkSettles (7.45s)
+=== RUN   TestMeasuredRebalanceMergesAfterPendingWorkSettles
+--- PASS: TestMeasuredRebalanceMergesAfterPendingWorkSettles (6.55s)
+=== RUN   TestMeasuredRebalanceMergesAfterPendingWorkSettles
+--- PASS: TestMeasuredRebalanceMergesAfterPendingWorkSettles (6.55s)
+PASS
+ok  	distributed_world_engine/tests/distributed	22.071s

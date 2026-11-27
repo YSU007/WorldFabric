@@ -1,0 +1,14 @@
+=== RUN   TestMeasuredRebalanceStagesOverAtomicLimit
+--- PASS: TestMeasuredRebalanceStagesOverAtomicLimit (4.86s)
+=== RUN   TestMeasuredStagedRebalanceSurvivesEtcdLeaderLoss
+    measured_staged_rebalance_test.go:141: staged change 0306e9f180feaee40b45fce1fbe9d6cd retained revision 170 and 72 processed rows after losing original-2
+    measured_staged_rebalance_test.go:193: the two remaining voters published the same change at revision 192
+--- PASS: TestMeasuredStagedRebalanceSurvivesEtcdLeaderLoss (8.36s)
+=== RUN   TestMeasuredRebalanceStagesOverAtomicLimit
+--- PASS: TestMeasuredRebalanceStagesOverAtomicLimit (3.89s)
+=== RUN   TestMeasuredStagedRebalanceSurvivesEtcdLeaderLoss
+    measured_staged_rebalance_test.go:141: staged change c3c34357b4f56fba1bfab9eb276f8ebe retained revision 170 and 72 processed rows after losing original-3
+    measured_staged_rebalance_test.go:193: the two remaining voters published the same change at revision 192
+--- PASS: TestMeasuredStagedRebalanceSurvivesEtcdLeaderLoss (8.42s)
+PASS
+ok  	distributed_world_engine/tests/distributed	27.006s

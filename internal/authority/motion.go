@@ -41,6 +41,9 @@ type MotionWriter struct {
 }
 
 func (s *Store) PrepareMotion(ctx context.Context, actor mesh.Identity) (*MotionWriter, error) {
+	if !validIdentity(actor) {
+		return nil, asFenced(ErrNoMember)
+	}
 	reads := exactRead{kv: s.kv}
 	if err := reads.load(ctx, s.memberKey(actor.Node), s.topologyKey()); err != nil {
 		return nil, err

@@ -186,7 +186,7 @@ func (s *Store) persistRecord(ctx context.Context, r Record, before workRecipien
 			return Record{}, false, err
 		}
 	}
-	// Legacy backends provide a linearizable readback of the committed row.
+	// Read back the committed row when the caller or backend does not use write revisions.
 	current, err := s.Get(ctx, id)
 	return current, true, err
 }

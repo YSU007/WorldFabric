@@ -80,7 +80,10 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 			return Record{}, ErrNotFound
 		}
 		reads := exactRead{kv: s.kv}
-		keys := []string{s.recordKey(id), s.memberKey(actor.Node), s.topologyKey()}
+		keys := []string{s.recordKey(id), s.topologyKey()}
+		if validIdentity(actor) {
+			keys = append(keys, s.memberKey(actor.Node))
+		}
 		if change.Key != nil {
 			if key, ok := canonicalKey(*change.Key); ok {
 				keys = append(keys, s.receiptKey(id, key.ID))

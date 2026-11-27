@@ -15,7 +15,10 @@ import (
 	"distributed_world_engine/engine/simulation"
 )
 
-const maxDurableTickParallelism = 32
+const (
+	maxDurableTickParallelism   = 32
+	maxDurableMotionParallelism = 4
+)
 
 type Assignment struct {
 	Cell   foundation.CellID `json:"cell"`
@@ -72,6 +75,8 @@ type Config struct {
 	DurableHandoffBatch    bool               `json:"durable_handoff_batch,omitempty"`
 	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
+
+	DurableMotionParallelism int `json:"durable_motion_parallelism,omitempty"` // Zero uses serial batches.
 }
 
 func LoadConfig(path string) (Config, error) {
@@ -116,6 +121,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.DurableTickParallelism < 0 || c.DurableTickParallelism > maxDurableTickParallelism {
 		return nil, fmt.Errorf("durable tick parallelism must be between 1 and %d or zero", maxDurableTickParallelism)
+	}
+	if c.DurableMotionParallelism < 0 || c.DurableMotionParallelism > maxDurableMotionParallelism {
+		return nil, fmt.Errorf("durable motion parallelism must be between 1 and %d or zero", maxDurableMotionParallelism)
 	}
 	for _, endpoint := range c.StoreEndpoints {
 		if !ValidEndpoint(endpoint) {

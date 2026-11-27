@@ -217,6 +217,8 @@ def run_case(args, scenario, workers, binaries):
             settings["revisioned_work_index"] = True
         if args.durable_tick_parallelism is not None:
             settings["durable_tick_parallelism"] = args.durable_tick_parallelism
+        if args.durable_motion_parallelism is not None:
+            settings["durable_motion_parallelism"] = args.durable_motion_parallelism
         if args.durable_handoff_batch:
             settings["durable_handoff_batch"] = True
         if args.durable_target_commit:
@@ -336,6 +338,8 @@ def main():
     parser.add_argument("--revisioned-work-index", action="store_true", help="enable revisioned cold record reuse in the temporary store")
     parser.add_argument("--durable-tick-parallelism", type=int, choices=range(1, 33), metavar="1–32",
                         help="maximum concurrent slow jobs per durable Worker tick (engine default 4)")
+    parser.add_argument("--durable-motion-parallelism", type=int, choices=range(1, 5), metavar="1–4",
+                        help="maximum concurrent disjoint durable motion batches per Worker tick (default serial)")
     parser.add_argument("--durable-handoff-batch", action="store_true",
                         help="batch pure fixed-tick handoffs in the durable Worker")
     parser.add_argument("--durable-target-commit", action="store_true",

@@ -43,6 +43,8 @@ MMO 的 `cmd/bot -parallelism N` 或 `tools/capacity.py --parallelism N` 为输�
 
 ### 测量 Worker Tick 节拍
 
+持久 Worker 默认串行提交同 Cell 运动批。容量对照可用 `--durable-motion-parallelism 1` 和 `--durable-motion-parallelism 2`，支持范围为 1 到 4。该参数只影响同一 Tick 内实体集合互不重叠的有界批次。当前波内提交全部返回后才释放运动锁，标量回退仍按原批次顺序进入慢任务。用各 Worker 的 `dwe_world_durable_motion_parallelism` 核验生效配置。
+
 回环容量测试可用 `--tick-sample-ms 250` 采集 Worker Tick。该参数默认关闭。脚本按 Worker 将计数及每次采集的时间区间写入 `worker-ticks.jsonl`，原有前后 Prometheus 样本继续作为全程诊断。bot 的 `workload_started_unix_ns` 和 `workload_ended_unix_ns` 限定负载阶段，排除建图、生成实体和日志收尾。脚本仅使用完整落入该区间的采样，以首末成功采样的单调时钟中点间距计算尝试和成功 Tick 的平均频率。采样覆盖率、采样间隔和失败次数见 `worker-cadence.json`。计数回退和无法测量的窗口会明确标记。
 
 Worker 暴露 `dwe_world_motion_lock_wait_seconds` 时，同一次抓取会保存 `tick` 和 `command` 路径的累计等待次数和秒数。`worker-cadence.json` 的 `motion_lock_wait` 对同一窗口的首尾值取差，给出等待样本数和算术均值 `mean_seconds`。Command 等待从取得实体 stripe 锁后开始。均值无法反映尾延迟，零样本时为 `null`。旧 Worker 缺少指标时省略该诊断，窗口内数据缺失或计数回退时标记不可用。Tick 验收继续只使用节拍和覆盖率相关数据。

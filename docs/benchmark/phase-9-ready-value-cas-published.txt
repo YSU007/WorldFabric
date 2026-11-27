@@ -1,0 +1,43 @@
+## Published commit 6ea53180164b41fd2bb66ec28e3c004e73d895f1
+published-ready-mmo-4 exit=1
+published-ready-mmo-8 exit=1
+
+## Linux build for arm64 and amd64
+/private/tmp/dwe-replay-scale.uhqU25/published-linux-arm64/worldd: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, Go BuildID=TWPpnEhic_6c9YY5TLyK/OfvbB-yINRARS3Zhd9s8/Ah0gh5K7nu72dSC__4tG/BASDstrngsO0PDJRn_9I, BuildID[sha1]=9d6365bdbbe082970099545d04788f456e35ec03, with debug_info, not stripped
+/private/tmp/dwe-replay-scale.uhqU25/published-linux-arm64/gatewayd: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, Go BuildID=iHu6lPHa5Amiw5GvK8I0/sMaORMSwxWqFzgeai5fS/MQ9S_HU4On31aZKIHDp_/WjxY9twcJ1iPVqrdYRe0, BuildID[sha1]=77b1bd2ef9c64af6f517d8dd0343316b334c9d69, with debug_info, not stripped
+/private/tmp/dwe-replay-scale.uhqU25/published-linux-arm64/worldctl: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, Go BuildID=t8PHMXk6ITKZT12UZhWj/AvhJzWV554oOprMJyJAr/199Qr1vWsYMs2zX-jQPZ/m6OrG5HYbyJOKFzvMbbu, BuildID[sha1]=1eab127a90ea080e84d3468d9c2f0c98743ec984, with debug_info, not stripped
+/private/tmp/dwe-replay-scale.uhqU25/published-linux-amd64/worldd: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, Go BuildID=v97sb-AVM1olUTJ-8hud/IiNmSaJngAf-OUXR-AFq/fzIfY_Npw7FamvitIAEM/q_dYVfOs1mCevJBYKlmH, BuildID[sha1]=32da2aa30ffa478622156cfa2ff9f44f3ade98a9, with debug_info, not stripped
+/private/tmp/dwe-replay-scale.uhqU25/published-linux-amd64/gatewayd: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, Go BuildID=PM37ebRbC8JwlpwRGONQ/tRX8i67o7PhxdS9SDQgS/yL2K0t4FRABHvLMz0xYU/G53qfwpkt43jrCQTTe4W, BuildID[sha1]=3d36d3404545427c0e7d9c299b87a71e87447774, with debug_info, not stripped
+/private/tmp/dwe-replay-scale.uhqU25/published-linux-amd64/worldctl: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, Go BuildID=SvW6a24waCvAi8OcsO27/uRUE-LozN0rGB736-Nr2/dDsymYCGAZWXuDbJ2FIM/FQC4NLiQ9fyVMhs1rvP5, BuildID[sha1]=0ccff251d2637955654a8b50162351fccb2ce376, with debug_info, not stripped
+
+## Published runtime verification finished
+../published-linux-arm64/worldd
+	build	GOARCH=arm64
+	build	GOOS=linux
+	build	vcs.revision=6ea53180164b41fd2bb66ec28e3c004e73d895f1
+	build	vcs.modified=false
+../published-linux-arm64/gatewayd
+	build	GOARCH=arm64
+	build	GOOS=linux
+	build	vcs.revision=6ea53180164b41fd2bb66ec28e3c004e73d895f1
+	build	vcs.modified=false
+../published-linux-arm64/worldctl
+	build	GOARCH=arm64
+	build	GOOS=linux
+	build	vcs.revision=6ea53180164b41fd2bb66ec28e3c004e73d895f1
+	build	vcs.modified=false
+../published-linux-amd64/worldd
+	build	GOARCH=amd64
+	build	GOOS=linux
+	build	vcs.revision=6ea53180164b41fd2bb66ec28e3c004e73d895f1
+	build	vcs.modified=false
+../published-linux-amd64/gatewayd
+	build	GOARCH=amd64
+	build	GOOS=linux
+	build	vcs.revision=6ea53180164b41fd2bb66ec28e3c004e73d895f1
+	build	vcs.modified=false
+../published-linux-amd64/worldctl
+	build	GOARCH=amd64
+	build	GOOS=linux
+	build	vcs.revision=6ea53180164b41fd2bb66ec28e3c004e73d895f1
+	build	vcs.modified=false

@@ -32,6 +32,18 @@ Apple M4、macOS arm64、Go 1.27.1、单成员 etcd 3.7.1。初版 `919fde3` 在
 
 一次已发布的四 Worker 本机对照将所有进程的 `GOMAXPROCS` 调为 2。配置保持同样负载，最低节拍 11.968 Hz，完成 87 / 1,200 回合，应用错误为零。这一次敏感性采样也低于门槛。存储请求、节拍和超时需要在独立物理故障域另行测量。
 
+
+## 发布版本复测
+
+在运行代码提交 `6ea5318` 上复测带 64 KiB 预算的版本。配置与上节的四、八 Worker 相同，工作树干净，两个正式窗口各采样一次。计数和均值由 Python 与 JavaScript 复核。两组应用错误和 Worker Tick 失败均为零。最慢 Worker 仍低于 18 Hz 门槛。 [窗口原始记录](phase-9-ready-value-cas-windows.json)
+
+| Worker 数 | 最低成功 Tick Hz | 完成 / 计划回合 | 应用操作 | 最慢 Worker 的 Commit 均值及次数 |
+|---:|---:|---:|---:|---:|
+| 4 | 15.133 | 86 / 1,200 | 44,204 | 8.649 ms，330 次 |
+| 8 | 16.032 | 82 / 1,200 | 42,148 | 9.032 ms，350 次 |
+
+同一提交的 `worldd`、`gatewayd` 与 `worldctl` 通过 Linux arm64、amd64 交叉构建。用 `file` 和 Go 构建信息独立核对产物架构，Go 构建信息还确认了来源提交。 [发布验证](phase-9-ready-value-cas-published.txt)
+
 ```sh
 DWE_BENCH_ETCD=http://127.0.0.1:2379 GOMAXPROCS=2 go test -p 1 ./internal/authority \
   -run '^$' -bench '^BenchmarkNativeTickHandoffCommit$' -benchmem -benchtime=20x -count=3

@@ -221,6 +221,10 @@ def run_case(args, scenario, workers, binaries):
             settings["durable_tick_parallelism"] = args.durable_tick_parallelism
         if args.durable_motion_batch_size is not None:
             settings["durable_motion_batch_size"] = args.durable_motion_batch_size
+        if args.durable_motion_row_cas:
+            settings["durable_motion_row_cas"] = True
+        if args.concurrent_motion_input:
+            settings["concurrent_motion_input"] = True
         if args.durable_handoff_batch:
             settings["durable_handoff_batch"] = True
         if args.durable_target_commit:
@@ -344,6 +348,10 @@ def main():
                         help="maximum concurrent slow jobs per durable Worker tick (engine default 4)")
     parser.add_argument("--durable-motion-batch-size", type=int, choices=range(64, 95), metavar="64–94",
                         help="maximum entities per same-cell durable motion batch (default 64)")
+    parser.add_argument("--durable-motion-row-cas", action="store_true",
+                        help="compare independent motion rows under the same member and topology fence")
+    parser.add_argument("--concurrent-motion-input", action="store_true",
+                        help="allow unversioned velocity commands during motion sampling (requires --durable-motion-row-cas)")
     parser.add_argument("--durable-handoff-batch", action="store_true",
                         help="batch pure fixed-tick handoffs in the durable Worker")
     parser.add_argument("--durable-target-commit", action="store_true",
@@ -363,6 +371,8 @@ def main():
     args = parser.parse_args()
     if args.fused_work_tick_read and not args.revisioned_work_index:
         parser.error("--fused-work-tick-read requires --revisioned-work-index")
+    if args.concurrent_motion_input and not args.durable_motion_row_cas:
+        parser.error("--concurrent-motion-input requires --durable-motion-row-cas")
     if args.durable_target_commit and not args.durable_handoff_batch:
         parser.error("--durable-target-commit requires --durable-handoff-batch")
     if args.duration is None:

@@ -121,7 +121,10 @@ func (n *Node) commandLocal(ctx context.Context, expected authority.Record, requ
 func (n *Node) commandVelocityLocal(ctx context.Context, command entity.Command, key authority.CommandKey,
 	expected *authority.Record, condition *entity.PublicUintCondition,
 ) (mesh.Authority, error) {
-	unlock := n.lockAuthorityWrite(command.Target, true)
+	concurrentMotion := n.config.ConcurrentMotionInput && n.config.DurableMotionRowCAS &&
+		n.config.SimulationMode != simulation.EventDriven && command.Kind == entity.SetVelocity &&
+		command.ExpectedVersion == 0 && command.ExpectedViewVersion == 0 && n.store.SupportsIndependentMotion()
+	unlock := n.lockAuthorityWrite(command.Target, !concurrentMotion)
 	defer unlock()
 	var next authority.Record
 	var replayed bool
@@ -246,8 +249,9 @@ func (n *Node) checkTickProjectionTopology(ctx context.Context, sampled, witness
 	return err
 }
 
-// Keep writes that only mutate the current cell off the read-to-CAS window.
-// A slow job, including an oversized batch fallback, never executes here.
+// Serialize ordinary local writes with the motion snapshot and commit.
+// The independent-motion policy admits unversioned velocity commands.
+// Slow jobs and oversized row fallbacks execute after releasing this lock.
 func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	sampleStart := time.Now()
 	n.motionMu.Lock()
@@ -313,15 +317,17 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	batchSize := n.config.MotionBatchSize()
 	var jobs []int
 	size := 0
-	flush := func() {
-		if size != 0 {
-			readback, err := n.flushMotion(ctx, writer, records, pending[:size], indices[:size], now, &jobs)
-			motionReadback = motionReadback || readback
-			if err != nil {
-				failures = errors.Join(failures, err)
-			}
-			size = 0
+	flush := func() bool {
+		if size == 0 {
+			return true
 		}
+		readback, err := n.flushMotion(ctx, writer, records, pending[:size], indices[:size], now, &jobs)
+		motionReadback = motionReadback || readback
+		if err != nil {
+			failures = errors.Join(failures, err)
+		}
+		size = 0
+		return !errors.Is(err, authority.ErrMotionFence)
 	}
 	for i, record := range records {
 		if err := ctx.Err(); err != nil {
@@ -341,8 +347,9 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 		if writer != nil && writer.Accepts(record, now, n.config.TickInterval) {
 			pending[size], indices[size] = record, i
 			size++
-			if size == batchSize {
-				flush()
+			if size == batchSize && !flush() {
+				n.load.observeTickStage(tickStageMotionBatch, motionStart, failures)
+				return nil, failures
 			}
 			continue
 		}
@@ -351,8 +358,11 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 			jobs = append(jobs, i)
 		}
 	}
-	flush()
+	accepted := flush()
 	n.load.observeTickStage(tickStageMotionBatch, motionStart, failures)
+	if !accepted {
+		return nil, failures
+	}
 	return &motionTick{
 		records: records, work: work, jobs: jobs, now: now, topologyRevision: top.revision, motionReadback: motionReadback,
 	}, failures
@@ -409,12 +419,35 @@ func (n *Node) sampledTopology(ctx context.Context, before *meshTopology, revisi
 func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, records, pending []authority.Record,
 	indices []int, now time.Time, jobs *[]int,
 ) (bool, error) {
-	updated, readback, err := writer.CommitWithReadback(ctx, pending, now, n.config.TickInterval)
+	var updated []authority.Record
+	var applied []bool
+	var readback, usedRowCAS bool
+	var err error
+	if n.config.DurableMotionRowCAS {
+		var result authority.IndependentMotionResult
+		result, err = writer.CommitIndependent(ctx, pending, now, n.config.TickInterval)
+		n.load.motionBatches.observeRowCAS(result, err)
+		updated, applied, readback, usedRowCAS = result.Records, result.Applied, result.Readback, result.UsedRowCAS
+	} else {
+		updated, readback, err = writer.CommitWithReadback(ctx, pending, now, n.config.TickInterval)
+	}
 	if err == nil {
-		n.load.motionBatches.acknowledged.Add(1)
-		n.load.motionBatches.rows.Add(uint64(len(updated)))
+		rows := len(updated)
 		for i, next := range updated {
+			if applied != nil && !applied[i] {
+				rows--
+				continue
+			}
 			records[indices[i]] = next
+		}
+		if rows != 0 {
+			n.load.motionBatches.acknowledged.Add(1)
+			n.load.motionBatches.rows.Add(uint64(rows))
+		}
+		if rows != len(updated) {
+			// A stale row may contain a velocity accepted after sampling.
+			// Leave its next integration to a new Tick.
+			return readback, authority.ErrConflict
 		}
 		return readback, nil
 	}
@@ -424,8 +457,8 @@ func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, 
 		n.load.motionBatches.unknown.Add(1)
 		return false, err
 	}
-	if !errors.Is(err, authority.ErrConflict) &&
-		!errors.Is(err, authority.ErrMotionLimit) && !errors.Is(err, authority.ErrMotionRecord) && !errors.Is(err, entity.ErrExhausted) {
+	if usedRowCAS || (!errors.Is(err, authority.ErrConflict) &&
+		!errors.Is(err, authority.ErrMotionLimit) && !errors.Is(err, authority.ErrMotionRecord) && !errors.Is(err, entity.ErrExhausted)) {
 		return false, err
 	}
 	if len(pending) > 1 {

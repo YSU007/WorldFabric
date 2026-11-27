@@ -78,6 +78,8 @@ type Config struct {
 	FusedWorkTickRead      bool               `json:"fused_work_tick_read,omitempty"`
 	DurableTickParallelism int                `json:"durable_tick_parallelism,omitempty"`
 	DurableMotionBatchSize int                `json:"durable_motion_batch_size,omitempty"`
+	DurableMotionRowCAS    bool               `json:"durable_motion_row_cas,omitempty"`
+	ConcurrentMotionInput  bool               `json:"concurrent_motion_input,omitempty"`
 	DurableHandoffBatch    bool               `json:"durable_handoff_batch,omitempty"`
 	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
@@ -127,6 +129,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.RevisionedWorkIndex && !c.ScopedWorkIndex {
 		return nil, errors.New("revisioned_work_index requires scoped_work_index")
+	}
+	if c.ConcurrentMotionInput && !c.DurableMotionRowCAS {
+		return nil, errors.New("concurrent_motion_input requires durable_motion_row_cas")
 	}
 	if c.FusedWorkTickRead && !c.RevisionedWorkIndex {
 		return nil, errors.New("fused_work_tick_read requires revisioned_work_index")

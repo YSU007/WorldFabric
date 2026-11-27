@@ -119,6 +119,35 @@ type motionBatchCounters struct {
 	rows         atomic.Uint64
 	splits       atomic.Uint64
 	unknown      atomic.Uint64
+
+	rowCASBatches, rowCASFallbacks atomic.Uint64
+	rowCASApplied, rowCASSkipped   atomic.Uint64
+	rowCASFence, rowCASUnknown     atomic.Uint64
+}
+
+func (m *motionBatchCounters) observeRowCAS(result authority.IndependentMotionResult, err error) {
+	if !result.UsedRowCAS {
+		m.rowCASFallbacks.Add(1)
+		return
+	}
+	m.rowCASBatches.Add(1)
+	if err != nil {
+		if errors.Is(err, authority.ErrMotionFence) {
+			m.rowCASFence.Add(1)
+		}
+		if errors.Is(err, authoritykv.ErrResultUnknown) {
+			m.rowCASUnknown.Add(1)
+		}
+		return
+	}
+	var applied uint64
+	for _, ok := range result.Applied {
+		if ok {
+			applied++
+		}
+	}
+	m.rowCASApplied.Add(applied)
+	m.rowCASSkipped.Add(uint64(len(result.Applied)) - applied)
 }
 
 func (m *motionBatchCounters) writeMetrics(out io.Writer) {
@@ -129,6 +158,15 @@ func (m *motionBatchCounters) writeMetrics(out io.Writer) {
 	write("dwe_world_motion_batch_rows_acknowledged_total", "Entity motion steps with acknowledged results from same-cell batches.", m.rows.Load())
 	write("dwe_world_motion_batch_splits_total", "Definitively unapplied motion batch calls split into smaller groups.", m.splits.Load())
 	write("dwe_world_motion_batch_unknown_total", "Motion batch calls reporting an unknown commit outcome.", m.unknown.Load())
+
+	const row = "dwe_world_motion_row_cas_total"
+	io.WriteString(out, "# HELP "+row+" Independent motion batch outcomes and acknowledged motion rows.\n# TYPE "+row+" counter\n")
+	fmt.Fprintf(out, "%s{kind=\"batches\"} %d\n", row, m.rowCASBatches.Load())
+	fmt.Fprintf(out, "%s{kind=\"fallback_batches\"} %d\n", row, m.rowCASFallbacks.Load())
+	fmt.Fprintf(out, "%s{kind=\"applied_rows\"} %d\n", row, m.rowCASApplied.Load())
+	fmt.Fprintf(out, "%s{kind=\"skipped_rows\"} %d\n", row, m.rowCASSkipped.Load())
+	fmt.Fprintf(out, "%s{kind=\"fence_failures\"} %d\n", row, m.rowCASFence.Load())
+	fmt.Fprintf(out, "%s{kind=\"unknown_batches\"} %d\n", row, m.rowCASUnknown.Load())
 }
 
 func (c *loadCounters) writeMotionLockWaitMetrics(out io.Writer) {

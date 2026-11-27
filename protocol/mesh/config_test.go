@@ -90,3 +90,21 @@ func TestFusedWorkTickReadRequiresRevisionedWorkIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestConcurrentMotionInputRequiresIndependentRows(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
+	config := Config{
+		World: "world", Space: "space", Bounds: bounds,
+		Assignments: []Assignment{{Cell: "cell", Node: "node", Bounds: bounds}},
+		Secret:      "peer", ClientToken: "client", ChunkSize: 16, IndexSize: 16,
+		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
+		ConcurrentMotionInput: true,
+	}
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("concurrent motion input was admitted without a row CAS policy")
+	}
+	config.DurableMotionRowCAS = true
+	if _, err := config.Layout(); err != nil {
+		t.Fatal(err)
+	}
+}

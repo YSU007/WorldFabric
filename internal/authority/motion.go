@@ -16,12 +16,12 @@ import (
 )
 
 const (
-	// MaxMotionBatch bounds the number of entities in a same-cell transaction.
-	MaxMotionBatch = 64
 	// etcd bounds the comparison and success lists independently. Keep space
 	// below the default limit for each list, including any work-index puts.
 	maxMotionOperationsPerList = 96
 	maxMotionBytes             = 768 << 10
+	// MaxMotionBatch leaves two comparison slots for the member and topology.
+	MaxMotionBatch = maxMotionOperationsPerList - 2
 )
 
 var (

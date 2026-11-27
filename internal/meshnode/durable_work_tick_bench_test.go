@@ -15,9 +15,20 @@ import (
 // BenchmarkDurableWorkTick measures fixed ticks with a warmed V2 work index.
 // Set DWE_BENCH_ETCD to measure native KV requests and Tick stage latency.
 func BenchmarkDurableWorkTick(b *testing.B) {
+	benchmarkDurableWorkTick(b, 128)
+}
+
+func BenchmarkDurableWorkTick85(b *testing.B) {
+	benchmarkDurableWorkTick(b, 85)
+}
+
+func BenchmarkDurableWorkTick86(b *testing.B) {
+	benchmarkDurableWorkTick(b, 86)
+}
+
+func benchmarkDurableWorkTick(b *testing.B, active int) {
 	const (
-		active    = 128
-		cold      = 872
+		entities  = 1000
 		warmTicks = 2
 		step      = 125 * time.Millisecond
 	)
@@ -28,8 +39,8 @@ func BenchmarkDurableWorkTick(b *testing.B) {
 	node := newTickFixtureWithWorkIndex(b, kv, true)
 	node.config.SimulationMode = simulation.FixedTick
 	node.config.TickInterval = step
-	initial := make([]authority.Record, 0, active+cold)
-	for i := range active + cold {
+	initial := make([]authority.Record, 0, entities)
+	for i := range entities {
 		spec := entity.Spec{
 			Kind: "unit", Position: foundation.Vec2{Y: float64(i)},
 			Components: map[string]entity.Component{

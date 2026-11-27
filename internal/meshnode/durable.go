@@ -383,6 +383,8 @@ func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, 
 ) (bool, error) {
 	updated, readback, err := writer.CommitWithReadback(ctx, pending, now, n.config.TickInterval)
 	if err == nil {
+		n.load.motionBatches.acknowledged.Add(1)
+		n.load.motionBatches.rows.Add(uint64(len(updated)))
 		for i, next := range updated {
 			records[indices[i]] = next
 		}
@@ -390,11 +392,16 @@ func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, 
 	}
 	// These failures establish that the transaction applied none of its
 	// writes. Isolate the offending row so unrelated movers can progress.
-	if errors.Is(err, authoritykv.ErrResultUnknown) || (!errors.Is(err, authority.ErrConflict) &&
-		!errors.Is(err, authority.ErrMotionLimit) && !errors.Is(err, authority.ErrMotionRecord) && !errors.Is(err, entity.ErrExhausted)) {
+	if errors.Is(err, authoritykv.ErrResultUnknown) {
+		n.load.motionBatches.unknown.Add(1)
+		return false, err
+	}
+	if !errors.Is(err, authority.ErrConflict) &&
+		!errors.Is(err, authority.ErrMotionLimit) && !errors.Is(err, authority.ErrMotionRecord) && !errors.Is(err, entity.ErrExhausted) {
 		return false, err
 	}
 	if len(pending) > 1 {
+		n.load.motionBatches.splits.Add(1)
 		middle := len(pending) / 2
 		leftReadback, left := n.flushMotion(ctx, writer, records, pending[:middle], indices[:middle], now, jobs)
 		rightReadback, right := n.flushMotion(ctx, writer, records, pending[middle:], indices[middle:], now, jobs)

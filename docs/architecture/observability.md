@@ -16,6 +16,7 @@ curl --fail http://127.0.0.1:9090/metrics
 | 实体、缓存副本与待处理计时器 | `dwe_world_real_entities`、`dwe_world_cached_ghosts`、`dwe_world_pending_timers` |
 | 最近一次处理耗时与调度滞后 | `dwe_world_latest_tick_seconds`、`dwe_world_latest_tick_lag_seconds` |
 | 持久 Tick 阶段耗时与失败原因 | `dwe_world_durable_tick_stage_duration_seconds`、`dwe_world_durable_tick_stage_failures_total` |
+| 同 Cell 批量运动回执与分批 | `dwe_world_motion_batch_acknowledged_total`、`dwe_world_motion_batch_rows_acknowledged_total`、`dwe_world_motion_batch_splits_total`、`dwe_world_motion_batch_unknown_total` |
 | Tick 批量移交阶段和 Prepare 分段耗时 | `dwe_world_handoff_batch_stage_duration_seconds`、`dwe_world_handoff_batch_prepare_duration_seconds` |
 | 持久运动锁等待 | `dwe_world_motion_lock_wait_seconds` |
 | 跨区调用、复制字节与迁移 | `dwe_world_cross_rpc_total`、`dwe_world_replica_bytes_total`、`dwe_world_handoffs_total` |
@@ -35,3 +36,5 @@ HTTP 标签来自固定路由模式与状态，避免记录实体、用户、令
 `-pprof` 在运维监听器上启用 Go 诊断路由。监听器在部署中由私有管理网络访问。可重复离线采集 CPU、Heap、Mutex、Block 和 Runtime Trace 见[性能剖析](../benchmark/profiling.md)。
 
 已使用独立 OpenTelemetry Collector 0.166.0 的本地 HTTP 接收器和 debug exporter 验证 Gateway span。Gateway 与 World 的 Prometheus 输出已通过 prometheus-client 0.22.1 的文本解析器。两者均为验收工具。
+
+同 Cell 运动指标记录已返回成功结果的批调用及实体步数，包含世界边界停止速度的步。未知结果单列计数，可能已由后端提交。分批计数只记录明确未生效而拆小的调用，含比较冲突和事务限额。跨 Cell 移交仍使用独立指标。容量工具在 `worker-ticks.jsonl` 的 `motion_batches` 字段同步保存这些计数，便于用同一个正式窗口核对 Tick 节拍与运动提交量。旧版本缺少该字段。

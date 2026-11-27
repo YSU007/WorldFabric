@@ -50,6 +50,13 @@ _OPTIONAL_SERIES = {
     for suffix, key, parse in (("count", "count", int), ("sum", "sum_seconds", float))
 }
 
+_MOTION_COUNTERS = {
+    "dwe_world_motion_batch_acknowledged_total": "acknowledged",
+    "dwe_world_motion_batch_rows_acknowledged_total": "rows_acknowledged",
+    "dwe_world_motion_batch_splits_total": "splits",
+    "dwe_world_motion_batch_unknown_total": "unknown",
+}
+
 
 def tick_counters(body):
     sample = _worker_metrics(body)
@@ -59,6 +66,7 @@ def tick_counters(body):
 def _worker_metrics(body):
     counters = {}
     histograms = {}
+    motion_batches = {}
     for line in body.decode().splitlines():
         fields = line.split(maxsplit=2)
         if not fields:
@@ -68,6 +76,17 @@ def _worker_metrics(body):
             if len(fields) != 2 or name in counters:
                 raise ValueError("invalid Worker Tick series")
             counters[name] = int(fields[1])
+        elif name in _MOTION_COUNTERS:
+            label = _MOTION_COUNTERS[name]
+            value = None
+            if len(fields) == 2 and label not in motion_batches:
+                try:
+                    number = int(fields[1])
+                    if 0 <= number <= _MAX_UINT64:
+                        value = number
+                except ValueError:
+                    pass
+            motion_batches[label] = value
         elif name in _OPTIONAL_SERIES:
             group, label, key, parse = _OPTIONAL_SERIES[name]
             values = histograms.setdefault(group, {}).setdefault(label, {})
@@ -83,6 +102,8 @@ def _worker_metrics(body):
     if len(counters) != 2 or not 0 <= counters[_FAILURES] <= counters[_ATTEMPTS]:
         raise ValueError("invalid Worker Tick counters")
     result = {"attempts": counters[_ATTEMPTS], "failures": counters[_FAILURES]}
+    if motion_batches:
+        result["motion_batches"] = motion_batches
     for group, histograms_by_label in histograms.items():
         result[group] = {
             label: values if len(values) == 2 and None not in values.values() else None

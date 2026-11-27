@@ -101,6 +101,24 @@ dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 2
         self.assertEqual(_worker_metrics(malformed)["durable_tick_stages"], {**expected, "entity_jobs": None})
         self.assertEqual(tick_counters(malformed), (20, 1))
 
+    def test_motion_batch_counters_are_optional_and_preserve_integers(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        rows = b"dwe_world_motion_batch_rows_acknowledged_total "
+        other = (
+            b"dwe_world_motion_batch_acknowledged_total 30\n"
+            b"dwe_world_motion_batch_splits_total 2\n"
+            b"dwe_world_motion_batch_unknown_total 1\n"
+        )
+        valid = tick + other + rows + b"9007199254740993\n"
+        self.assertEqual(_worker_metrics(valid)["motion_batches"], {
+            "acknowledged": 30, "rows_acknowledged": 9007199254740993, "splits": 2, "unknown": 1,
+        })
+        for malformed in (b"18446744073709551616\n", b"-1\n", b"1.5\n", b"0\n" + rows + b"0\n"):
+            with self.subTest(malformed=malformed):
+                report = _worker_metrics(tick + other + rows + malformed)
+                self.assertIsNone(report["motion_batches"]["rows_acknowledged"])
+                self.assertEqual(report["attempts"], 20)
+
     def test_rates_cover_only_complete_scrapes_inside_workload(self):
         rows = [
             sample(-SECOND, 3, 1),

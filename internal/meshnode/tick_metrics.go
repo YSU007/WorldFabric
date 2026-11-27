@@ -114,6 +114,23 @@ func (c *loadCounters) writeTickStageMetrics(out io.Writer) {
 	writeStageMetrics(out, durationMetric, failureMetric, "durable tick", tickStageNames[:], c.tickStages[:])
 }
 
+type motionBatchCounters struct {
+	acknowledged atomic.Uint64
+	rows         atomic.Uint64
+	splits       atomic.Uint64
+	unknown      atomic.Uint64
+}
+
+func (m *motionBatchCounters) writeMetrics(out io.Writer) {
+	write := func(name, description string, value uint64) {
+		fmt.Fprintf(out, "# HELP %[1]s %[2]s\n# TYPE %[1]s counter\n%[1]s %[3]d\n", name, description, value)
+	}
+	write("dwe_world_motion_batch_acknowledged_total", "Same-cell motion batch calls returning successful results.", m.acknowledged.Load())
+	write("dwe_world_motion_batch_rows_acknowledged_total", "Entity motion steps with acknowledged results from same-cell batches.", m.rows.Load())
+	write("dwe_world_motion_batch_splits_total", "Definitively unapplied motion batch calls split into smaller groups.", m.splits.Load())
+	write("dwe_world_motion_batch_unknown_total", "Motion batch calls reporting an unknown commit outcome.", m.unknown.Load())
+}
+
 func (c *loadCounters) writeMotionLockWaitMetrics(out io.Writer) {
 	const metric = "dwe_world_motion_lock_wait_seconds"
 	io.WriteString(out, "# HELP "+metric+" Wait to acquire the durable motion lock. Command wait starts after the entity stripe is acquired.\n# TYPE "+metric+" histogram\n")

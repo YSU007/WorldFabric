@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -76,8 +77,23 @@ func TestDurableTickUnknownBatchResultDoesNotReplay(t *testing.T) {
 			t.Fatalf("unconfirmed state published: %+v", stored)
 		}
 	}
+	if n.load.motionBatches.rows.Load() != 0 || n.load.motionBatches.unknown.Load() != 1 || n.load.motionBatches.splits.Load() != 0 {
+		t.Fatal("the unacknowledged batch must be counted as unknown only")
+	}
 	if err := n.tick(ctx); err != nil {
 		t.Fatal(err)
+	}
+	var metrics strings.Builder
+	n.load.motionBatches.writeMetrics(&metrics)
+	for _, series := range []string{
+		"dwe_world_motion_batch_acknowledged_total 1",
+		"dwe_world_motion_batch_rows_acknowledged_total 2",
+		"dwe_world_motion_batch_splits_total 0",
+		"dwe_world_motion_batch_unknown_total 1",
+	} {
+		if !strings.Contains(metrics.String(), "\n"+series+"\n") {
+			t.Fatalf("missing series %q", series)
+		}
 	}
 	for _, before := range []authority.Record{a, b} {
 		next := readTickMover(t, n, before.Authority.Entity)
@@ -114,6 +130,10 @@ func TestDurableTickSplitsStaleRows(t *testing.T) {
 	}
 	if current := readTickMover(t, n, b.Authority.Entity); current.State.Position.X != .001 || current.State.Version != 2 {
 		t.Fatalf("unaffected row did not progress: %+v", current)
+	}
+	if n.load.motionBatches.rows.Load() != 1 || n.load.motionBatches.acknowledged.Load() != 1 ||
+		n.load.motionBatches.unknown.Load() != 0 || n.load.motionBatches.splits.Load() != 1 {
+		t.Fatal("splitting a conflict must only acknowledge the successful singleton")
 	}
 }
 
@@ -294,6 +314,10 @@ func TestDurableTickSplitsNativeMotionTransactionLimit(t *testing.T) {
 		if current.State.Position.X != .001 || current.State.Version != 2 || n.known[id].revision != current.Revision {
 			t.Fatalf("expected one motion per entity after split, got %+v", current)
 		}
+	}
+	if n.load.motionBatches.rows.Load() != authority.MaxMotionBatch || n.load.motionBatches.acknowledged.Load() != 2 ||
+		n.load.motionBatches.unknown.Load() != 0 || n.load.motionBatches.splits.Load() != 1 {
+		t.Fatal("native split counters do not match verified committed rows")
 	}
 	t.Logf("native etcd comparison and write lists %v and %v, full batch rejected: %v", kv.checks, kv.writes, kv.results[0])
 }

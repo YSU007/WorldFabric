@@ -1,0 +1,33 @@
+Native separate checkout
+=== RUN   TestNativeQuadSplitAndMergeRecoverInterruptedPublication
+2026/11/28 06:03:39 http: proxy error: context canceled
+2026/11/28 06:03:39 http: proxy error: context canceled
+    quad_topology_test.go:175: cancelled split request behind publication after 96 destination rows; original ChangeID published four quadrants
+    quad_topology_test.go:209: discarded successful merge ACK; replay returned one Cell with all 128 entities and unchanged Chunk {0 0} version 2
+--- PASS: TestNativeQuadSplitAndMergeRecoverInterruptedPublication (4.04s)
+PASS
+ok  	distributed_world_engine/tests/distributed	4.565s
+=== RUN   TestNativeQuadSplitAndMergeRecoverInterruptedPublication
+    quad_topology_test.go:175: cancelled split request behind publication after 96 destination rows; original ChangeID published four quadrants
+    quad_topology_test.go:209: discarded successful merge ACK; replay returned one Cell with all 128 entities and unchanged Chunk {0 0} version 2
+--- PASS: TestNativeQuadSplitAndMergeRecoverInterruptedPublication (5.51s)
+PASS
+ok  	distributed_world_engine/tests/distributed	7.087s
+
+Integrated verification
+f47b6ece026cb97b7770bd6e05fd1dede989da08
+go version go1.27.1 darwin/arm64
+=== RUN   TestNativeQuadSplitAndMergeRecoverInterruptedPublication
+2026/11/28 06:04:30 http: proxy error: context canceled
+2026/11/28 06:04:30 http: proxy error: context canceled
+    quad_topology_test.go:175: cancelled split request behind publication after 96 destination rows; original ChangeID published four quadrants
+    quad_topology_test.go:209: discarded successful merge ACK; replay returned one Cell with all 128 entities and unchanged Chunk {0 0} version 2
+--- PASS: TestNativeQuadSplitAndMergeRecoverInterruptedPublication (5.67s)
+=== RUN   TestNativeQuadSplitAndMergeRecoverInterruptedPublication
+2026/11/28 06:04:35 http: proxy error: context canceled
+2026/11/28 06:04:35 http: proxy error: context canceled
+    quad_topology_test.go:175: cancelled split request behind publication after 96 destination rows; original ChangeID published four quadrants
+    quad_topology_test.go:209: discarded successful merge ACK; replay returned one Cell with all 128 entities and unchanged Chunk {0 0} version 2
+--- PASS: TestNativeQuadSplitAndMergeRecoverInterruptedPublication (4.90s)
+PASS
+ok  	distributed_world_engine/tests/distributed	12.130s

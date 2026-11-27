@@ -159,3 +159,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [到期跨区迁移、热行直接复用及每角色资源观测](phase-9-typed-motion-and-timer-handoff.md)。热行候选的整机节拍下降，保留在研究分支。两个本机 Profile 的逐进程和逐投票成员烟测产物已归档。
 
 - [本机投票成员并行度试验](phase-9-etcd-role-pilot.md)。降低 etcd 并行度的等量窗口减少平均 CPU 和输入 P99，最慢 Worker 节拍仍低于观测门槛。
+
+- [供应端租约与 SLG 等量窗口](phase-9-supplier-replica-leases.md)。真实 Gateway 核对共享及失联时到期回收，四 Worker SLG 对照记录摄像机快照与租约指标。

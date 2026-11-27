@@ -1,0 +1,238 @@
+Supplier isolated race, repeated
+=== RUN   TestSupplierLeaseTableReleaseAndCapacity
+--- PASS: TestSupplierLeaseTableReleaseAndCapacity (0.00s)
+=== RUN   TestSupplierLeaseTableRejectsLateAndCanceledPublication
+--- PASS: TestSupplierLeaseTableRejectsLateAndCanceledPublication (0.00s)
+=== RUN   TestSupplierLeaseWorkerAuthenticatesAndUsesFeedCursor
+--- PASS: TestSupplierLeaseWorkerAuthenticatesAndUsesFeedCursor (0.02s)
+=== RUN   TestSupplierLeaseOversizedReplyDoesNotPublish
+--- PASS: TestSupplierLeaseOversizedReplyDoesNotPublish (0.14s)
+=== RUN   TestSupplierLeaseDroppedReplyCanBeReleased
+--- PASS: TestSupplierLeaseDroppedReplyCanBeReleased (0.00s)
+=== RUN   TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges
+=== RUN   TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/same-version_freeze
+=== RUN   TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/requester_replacement
+=== RUN   TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/supplier_replacement
+=== RUN   TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/release_before_reply
+--- PASS: TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges (0.02s)
+    --- PASS: TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/same-version_freeze (0.00s)
+    --- PASS: TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/requester_replacement (0.00s)
+    --- PASS: TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/supplier_replacement (0.00s)
+    --- PASS: TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/release_before_reply (0.00s)
+=== RUN   TestSupplierLeaseTableReleaseAndCapacity
+--- PASS: TestSupplierLeaseTableReleaseAndCapacity (0.00s)
+=== RUN   TestSupplierLeaseTableRejectsLateAndCanceledPublication
+--- PASS: TestSupplierLeaseTableRejectsLateAndCanceledPublication (0.00s)
+=== RUN   TestSupplierLeaseWorkerAuthenticatesAndUsesFeedCursor
+--- PASS: TestSupplierLeaseWorkerAuthenticatesAndUsesFeedCursor (0.01s)
+=== RUN   TestSupplierLeaseOversizedReplyDoesNotPublish
+--- PASS: TestSupplierLeaseOversizedReplyDoesNotPublish (0.13s)
+=== RUN   TestSupplierLeaseDroppedReplyCanBeReleased
+--- PASS: TestSupplierLeaseDroppedReplyCanBeReleased (0.00s)
+=== RUN   TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges
+=== RUN   TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/same-version_freeze
+=== RUN   TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/requester_replacement
+=== RUN   TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/supplier_replacement
+=== RUN   TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/release_before_reply
+--- PASS: TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges (0.02s)
+    --- PASS: TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/same-version_freeze (0.00s)
+    --- PASS: TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/requester_replacement (0.00s)
+    --- PASS: TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/supplier_replacement (0.00s)
+    --- PASS: TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/release_before_reply (0.00s)
+=== RUN   TestSupplierLeaseTableReleaseAndCapacity
+--- PASS: TestSupplierLeaseTableReleaseAndCapacity (0.00s)
+=== RUN   TestSupplierLeaseTableRejectsLateAndCanceledPublication
+--- PASS: TestSupplierLeaseTableRejectsLateAndCanceledPublication (0.00s)
+=== RUN   TestSupplierLeaseWorkerAuthenticatesAndUsesFeedCursor
+--- PASS: TestSupplierLeaseWorkerAuthenticatesAndUsesFeedCursor (0.01s)
+=== RUN   TestSupplierLeaseOversizedReplyDoesNotPublish
+--- PASS: TestSupplierLeaseOversizedReplyDoesNotPublish (0.13s)
+=== RUN   TestSupplierLeaseDroppedReplyCanBeReleased
+--- PASS: TestSupplierLeaseDroppedReplyCanBeReleased (0.00s)
+=== RUN   TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges
+=== RUN   TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/same-version_freeze
+=== RUN   TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/requester_replacement
+=== RUN   TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/supplier_replacement
+=== RUN   TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/release_before_reply
+--- PASS: TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges (0.02s)
+    --- PASS: TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/same-version_freeze (0.00s)
+    --- PASS: TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/requester_replacement (0.00s)
+    --- PASS: TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/supplier_replacement (0.00s)
+    --- PASS: TestSupplierLeaseSecondProofRejectsTopologyAndMemberChanges/release_before_reply (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	2.021s
+
+Native isolated, source and requester lease witnesses
+5102463e7c4dbf44f113ae535ece0f085da5e6d9
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+=== RUN   TestSupplierReplicaLeasesFollowNativeGatewayObservers
+    supplier_replica_lease_test.go:114: requester regions/references 1/2, supplier active leases 1
+    supplier_replica_lease_test.go:117: requester regions/references 1/1, supplier active leases 1
+    supplier_replica_lease_test.go:127: requester regions/references 0/0, supplier active leases 0
+    supplier_replica_lease_test.go:134: requester regions/references 1/1, supplier active leases 1
+    supplier_replica_lease_test.go:158: supplier orphan expired 15.002286208s after polling began, without a release request
+--- PASS: TestSupplierReplicaLeasesFollowNativeGatewayObservers (18.24s)
+PASS
+ok  	distributed_world_engine/tests/distributed	18.672s
+=== RUN   TestSupplierReplicaLeasesFollowNativeGatewayObservers
+    supplier_replica_lease_test.go:114: requester regions/references 1/2, supplier active leases 1
+    supplier_replica_lease_test.go:117: requester regions/references 1/1, supplier active leases 1
+    supplier_replica_lease_test.go:127: requester regions/references 0/0, supplier active leases 0
+    supplier_replica_lease_test.go:134: requester regions/references 1/1, supplier active leases 1
+    supplier_replica_lease_test.go:158: supplier orphan expired 15.005589292s after polling began, without a release request
+--- PASS: TestSupplierReplicaLeasesFollowNativeGatewayObservers (18.48s)
+PASS
+ok  	distributed_world_engine/tests/distributed	19.942s
+
+Native with race-enabled children, demos, Linux builds and Python tools
+66bbf8cf9fa66569a2400deb26fb2cfb5eb129c6
+go version go1.27.1 darwin/arm64
+=== RUN   TestGatewaySharesRetainedReplicaAcrossRealWorkers
+    gateway_regions_test.go:88: dwe_world_retained_regions 1
+    gateway_regions_test.go:88: dwe_world_retained_observer_refs 2
+    gateway_regions_test.go:88: dwe_world_retained_regions 1
+    gateway_regions_test.go:88: dwe_world_retained_observer_refs 1
+    gateway_regions_test.go:88: dwe_world_retained_regions 0
+    gateway_regions_test.go:88: dwe_world_retained_observer_refs 0
+    gateway_regions_test.go:105: east replica visible over the gateway; west retained regions/references moved from 1/2 to 1/1 to 0/0
+--- PASS: TestGatewaySharesRetainedReplicaAcrossRealWorkers (8.91s)
+=== RUN   TestSLGCamerasRetainRemoteTrajectoryCandidates
+    slg_retained_camera_test.go:172: real Worker retained 3 rectangle requests and 1 bitmap requests; shared references 1/2 → 1/1 → 0/0
+--- PASS: TestSLGCamerasRetainRemoteTrajectoryCandidates (19.00s)
+=== RUN   TestSupplierReplicaLeasesFollowNativeGatewayObservers
+    supplier_replica_lease_test.go:114: requester regions/references 1/2, supplier active leases 1
+    supplier_replica_lease_test.go:117: requester regions/references 1/1, supplier active leases 1
+    supplier_replica_lease_test.go:127: requester regions/references 0/0, supplier active leases 0
+    supplier_replica_lease_test.go:134: requester regions/references 1/1, supplier active leases 1
+    supplier_replica_lease_test.go:158: supplier orphan expired 15.005399958s after polling began, without a release request
+--- PASS: TestSupplierReplicaLeasesFollowNativeGatewayObservers (18.18s)
+PASS
+ok  	distributed_world_engine/tests/distributed	48.585s
+test_store_processes_use_the_same_bootstrap_and_distinct_data (capacity_etcd_test.CapacityEtcdTests.test_store_processes_use_the_same_bootstrap_and_distinct_data) ... ok
+test_capture_waits_for_the_start_marker (capacity_profile_test.WorkerProfileTests.test_capture_waits_for_the_start_marker) ... ok
+test_ending_the_bot_without_a_marker_skips_the_request (capacity_profile_test.WorkerProfileTests.test_ending_the_bot_without_a_marker_skips_the_request) ... ok
+test_failure_preserves_metadata_without_profile (capacity_profile_test.WorkerProfileTests.test_failure_preserves_metadata_without_profile) ... ok
+test_fetch_uses_direct_loopback_and_checks_response_bounds (capacity_profile_test.WorkerProfileTests.test_fetch_uses_direct_loopback_and_checks_response_bounds) ... ok
+test_only_valid_contained_profiles_are_published (capacity_profile_test.WorkerProfileTests.test_only_valid_contained_profiles_are_published) ... ok
+test_capacity_cases_propagate_selected_limits_and_share_workload_marker (capacity_resources_test.CapacityResourceTests.test_capacity_cases_propagate_selected_limits_and_share_workload_marker) ... ok
+test_capture_waits_for_marker_and_has_a_fixed_memory_budget (capacity_resources_test.CapacityResourceTests.test_capture_waits_for_marker_and_has_a_fixed_memory_budget) ... ok
+test_etcd_probe_keeps_only_storage_and_process_series (capacity_resources_test.CapacityResourceTests.test_etcd_probe_keeps_only_storage_and_process_series) ... ok
+test_evidence_excludes_preparation_and_crossing_window_samples (capacity_resources_test.CapacityResourceTests.test_evidence_excludes_preparation_and_crossing_window_samples) ... ok
+test_failed_observations_are_evidence_but_no_success_is_unavailable (capacity_resources_test.CapacityResourceTests.test_failed_observations_are_evidence_but_no_success_is_unavailable) ... ok
+test_one_ps_sample_tracks_real_pid_lifetime_and_preserves_cpu_time (capacity_resources_test.CapacityResourceTests.test_one_ps_sample_tracks_real_pid_lifetime_and_preserves_cpu_time) ... ok
+test_only_explicit_overrides_create_a_role_environment (capacity_resources_test.CapacityResourceTests.test_only_explicit_overrides_create_a_role_environment) ... ok
+test_sample_arguments_are_opt_in_with_a_low_rate_floor (capacity_resources_test.CapacityResourceTests.test_sample_arguments_are_opt_in_with_a_low_rate_floor) ... ok
+test_storage_override_preserves_quorum_bootstrap_and_retention (capacity_resources_test.CapacityResourceTests.test_storage_override_preserves_quorum_bootstrap_and_retention) ... ok
+test_capacity_keeps_worker_and_bot_reports_when_pacing_fails (capacity_round_schedule_test.BotRoundScheduleTests.test_capacity_keeps_worker_and_bot_reports_when_pacing_fails) ... ok
+test_fixed_window_and_exact_start_lag_threshold (capacity_round_schedule_test.BotRoundScheduleTests.test_fixed_window_and_exact_start_lag_threshold) ... ok
+test_fractional_and_sample_windows (capacity_round_schedule_test.BotRoundScheduleTests.test_fractional_and_sample_windows) ... ok
+test_malformed_counters_cannot_pass (capacity_round_schedule_test.BotRoundScheduleTests.test_malformed_counters_cannot_pass) ... ok
+test_partial_and_overlapping_slots_have_exact_counts (capacity_round_schedule_test.BotRoundScheduleTests.test_partial_and_overlapping_slots_have_exact_counts) ... ok
+test_bitmap_flag_reaches_only_the_slg_bot (capacity_slg_policy_test.CapacitySLGPolicyTests.test_bitmap_flag_reaches_only_the_slg_bot) ... ok
+test_bitmap_flag_requires_an_slg_scenario (capacity_slg_policy_test.CapacitySLGPolicyTests.test_bitmap_flag_requires_an_slg_scenario) ... ok
+test_counter_parser_rejects_missing_repeated_and_invalid_values (capacity_ticks_test.WorkerTickEvidenceTests.test_counter_parser_rejects_missing_repeated_and_invalid_values) ... ok
+test_durable_tick_stage_parser_keeps_only_known_complete_pairs (capacity_ticks_test.WorkerTickEvidenceTests.test_durable_tick_stage_parser_keeps_only_known_complete_pairs) ... ok
+test_fused_work_read_duration_uses_the_formal_window (capacity_ticks_test.WorkerTickEvidenceTests.test_fused_work_read_duration_uses_the_formal_window) ... ok
+test_gate_checks_restarts_missing_data_errors_and_partial_coverage (capacity_ticks_test.WorkerTickEvidenceTests.test_gate_checks_restarts_missing_data_errors_and_partial_coverage) ... ok
+test_handoff_stages_and_prepare_parts_share_the_tick_window (capacity_ticks_test.WorkerTickEvidenceTests.test_handoff_stages_and_prepare_parts_share_the_tick_window) ... ok
+test_motion_batch_counters_are_optional_and_preserve_integers (capacity_ticks_test.WorkerTickEvidenceTests.test_motion_batch_counters_are_optional_and_preserve_integers) ... ok
+test_motion_lock_parser_is_optional_and_requires_both_counters (capacity_ticks_test.WorkerTickEvidenceTests.test_motion_lock_parser_is_optional_and_requires_both_counters) ... ok
+test_motion_means_use_same_window_and_keep_legacy_workers_compatible (capacity_ticks_test.WorkerTickEvidenceTests.test_motion_means_use_same_window_and_keep_legacy_workers_compatible) ... ok
+test_motion_wait_anomalies_do_not_change_tick_gate (capacity_ticks_test.WorkerTickEvidenceTests.test_motion_wait_anomalies_do_not_change_tick_gate) ... ok
+test_rates_cover_only_complete_scrapes_inside_workload (capacity_ticks_test.WorkerTickEvidenceTests.test_rates_cover_only_complete_scrapes_inside_workload) ... ok
+test_replica_lease_gauges_are_optional_and_preserve_zero (capacity_ticks_test.WorkerTickEvidenceTests.test_replica_lease_gauges_are_optional_and_preserve_zero) ... ok
+test_revision_hint_counters_are_bounded_and_optional (capacity_ticks_test.WorkerTickEvidenceTests.test_revision_hint_counters_are_bounded_and_optional) ... ok
+test_stage_means_and_issues_are_isolated_in_cadence_window (capacity_ticks_test.WorkerTickEvidenceTests.test_stage_means_and_issues_are_isolated_in_cadence_window) ... ok
+test_untrusted_motion_wait_windows_omit_means (capacity_ticks_test.WorkerTickEvidenceTests.test_untrusted_motion_wait_windows_omit_means) ... ok
+test_cadence_without_threshold_rejects_wrong_incarnation_during_workload (remote_acceptance_test.RemoteAcceptanceTests.test_cadence_without_threshold_rejects_wrong_incarnation_during_workload) ... ok
+test_default_validation_uses_no_network (remote_acceptance_test.RemoteAcceptanceTests.test_default_validation_uses_no_network) ... ok
+test_duplicate_hardware_id_normalized (remote_acceptance_test.RemoteAcceptanceTests.test_duplicate_hardware_id_normalized) ... ok
+test_legacy_metrics_without_cadence_are_explicitly_unverified (remote_acceptance_test.RemoteAcceptanceTests.test_legacy_metrics_without_cadence_are_explicitly_unverified) ... ok
+test_live_cell_mismatch_stops_preflight (remote_acceptance_test.RemoteAcceptanceTests.test_live_cell_mismatch_stops_preflight) ... ok
+test_remote_rejects_loopback_and_same_ip_aliases (remote_acceptance_test.RemoteAcceptanceTests.test_remote_rejects_loopback_and_same_ip_aliases) ... ok
+test_same_host_wrong_worker_or_missing_identity_stops_before_workload (remote_acceptance_test.RemoteAcceptanceTests.test_same_host_wrong_worker_or_missing_identity_stops_before_workload) ... ok
+test_tick_gate_failure_preserves_cross_cell_evidence (remote_acceptance_test.RemoteAcceptanceTests.test_tick_gate_failure_preserves_cross_cell_evidence) ... ok
+test_worker_identity_decodes_prometheus_and_rejects_invalid_labels (remote_acceptance_test.RemoteAcceptanceTests.test_worker_identity_decodes_prometheus_and_rejects_invalid_labels) ... ok
+test_rejects_restart_and_does_not_fill_missing_scrapes (worker_tick_round_phase_test.TickRoundPhaseTest.test_rejects_restart_and_does_not_fill_missing_scrapes) ... ok
+test_weights_cadence_by_elapsed_time_and_excludes_crossing_scrapes (worker_tick_round_phase_test.TickRoundPhaseTest.test_weights_cadence_by_elapsed_time_and_excludes_crossing_scrapes) ... ok
+
+----------------------------------------------------------------------
+Ran 47 tests in 0.055s
+
+OK
+go run ./cmd/worldd
+{"tick":0,"simulation_time":"0s","aoi":{"reset":true,"changes":[{"kind":"enter","id":2,"version":1,"view":{"ID":2,"Kind":"landmark","Position":{"X":0,"Y":1},"Version":1,"Components":null}}]}}
+{"tick":1,"simulation_time":"1s","aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":2,"view":{"ID":1,"Kind":"rover","Position":{"X":-1,"Y":0},"Version":2,"Components":null}}]}}
+{"tick":2,"simulation_time":"2s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":3,"view":{"ID":1,"Kind":"rover","Position":{"X":1,"Y":0},"Version":3,"Components":null}}]}}
+{"tick":3,"simulation_time":"3s","aoi":{"reset":false,"changes":[{"kind":"leave","id":1,"version":3}]}}
+{"tick":4,"simulation_time":"4s","events":[1],"aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":6,"view":{"ID":1,"Kind":"rover","Position":{"X":0,"Y":0},"Version":6,"Components":null}}]}}
+{"tick":5,"simulation_time":"5s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":7,"view":{"ID":1,"Kind":"rover","Position":{"X":2,"Y":0},"Version":7,"Components":null}}]}}
+go run ./examples/mmo_world
+tick=0 player=2 x=-1.00 cell=west epoch=1 visible=2
+tick=1 player=2 x=-0.60 cell=west epoch=1 visible=2
+tick=2 player=2 x=-0.20 cell=west epoch=1 visible=2
+tick=3 player=2 x=0.20 cell=east epoch=2 visible=2
+tick=4 player=2 x=0.60 cell=east epoch=2 visible=2
+tick=5 player=2 x=1.00 cell=east epoch=2 visible=2
+go run ./examples/slg_world
+elapsed=0s troop=4 status=marching position=-4.0 committed=-4.0 cell=west epoch=1
+elapsed=500ms troop=4 status=marching position=-3.0 committed=-4.0 cell=west epoch=1
+elapsed=1s troop=4 status=marching position=-2.0 committed=-4.0 cell=west epoch=1
+elapsed=1.5s troop=4 status=marching position=-1.0 committed=-4.0 cell=west epoch=1
+elapsed=2s troop=4 status=marching position=0.0 committed=0.0 cell=east epoch=2
+elapsed=2.5s troop=4 status=marching position=1.0 committed=0.0 cell=east epoch=2
+elapsed=3s troop=4 status=marching position=2.0 committed=0.0 cell=east epoch=2
+elapsed=3.5s troop=4 status=marching position=3.0 committed=0.0 cell=east epoch=2
+elapsed=4s troop=4 status=arrived position=4.0 committed=4.0 cell=east epoch=2
+camera detailed=3 eastern-overview=2
+chunk=(-1,0) cities=1 resources=0 troops=0
+chunk=(0,0) cities=0 resources=1 troops=1
+Linux amd64 and Linux arm64 builds passed
+
+Go 1.23 short
+go version go1.23.0 darwin/arm64
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/bot	1.120s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	0.990s
+ok  	distributed_world_engine/engine/balance	2.091s
+ok  	distributed_world_engine/engine/entity	2.119s
+ok  	distributed_world_engine/engine/foundation	1.716s
+ok  	distributed_world_engine/engine/ghost	1.668s
+ok  	distributed_world_engine/engine/interest	2.177s
+ok  	distributed_world_engine/engine/movement	2.197s
+ok  	distributed_world_engine/engine/partition	2.177s
+ok  	distributed_world_engine/engine/profile	2.177s
+ok  	distributed_world_engine/engine/simulation	2.170s
+ok  	distributed_world_engine/engine/spatial	2.156s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/engine/world	1.564s
+ok  	distributed_world_engine/examples/slg_world	1.808s
+ok  	distributed_world_engine/internal/authority	1.308s
+ok  	distributed_world_engine/internal/authoritykv	4.997s
+ok  	distributed_world_engine/internal/gateway	1.017s
+ok  	distributed_world_engine/internal/meshdir	0.893s
+ok  	distributed_world_engine/internal/meshnode	1.007s
+ok  	distributed_world_engine/internal/meshreplica	0.859s
+ok  	distributed_world_engine/internal/ops	0.809s
+ok  	distributed_world_engine/internal/profilemesh	1.450s
+ok  	distributed_world_engine/internal/telemetry	1.188s
+ok  	distributed_world_engine/internal/workload	1.450s
+ok  	distributed_world_engine/profiles/mmo	1.638s
+ok  	distributed_world_engine/profiles/slg	1.550s
+ok  	distributed_world_engine/protocol/mesh	1.645s
+ok  	distributed_world_engine/tests/chaos	1.901s
+ok  	distributed_world_engine/tests/distributed	1.138s
+ok  	distributed_world_engine/tests/integration	1.456s
+
+SLG capacity computations (rounds, operations, errors, cadence, requester peak, supplier peak, p50 p95 p99 ms)
+baseline 15 2961 0 19.982 3 0 5.632 16.415 16.415
+candidate 15 2961 0 19.946 3 1 6.000 7.910 7.910
+baseline 15 2961 0 19.982 3 0 5.632 16.415 16.415
+candidate 15 2961 0 19.946 3 1 6.000 7.910 7.910

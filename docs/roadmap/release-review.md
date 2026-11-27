@@ -7,11 +7,11 @@
 | 1. 一张地图跨物理节点 | 本机独立 Worker 的同世界查询、迁移与节点矩阵已经验证。远端验收工具可核验运维提供的主机清单和真实交接见证。独立物理部署待运行。 |
 | 2. Chunk 与 Cell 解耦 | 固定 Chunk、动态 Cell、拓扑改派和快照恢复均有集成测试。 |
 | 3. 独立可迁移权威 | 权威目录持有 Node、Cell、Epoch 和 Fence。真实 Worker 完成跨区、目标就绪及恢复提交。 |
-| 4. 自动 Real/Ghost 生命周期 | 进程内边界、显式句柄、区域订阅及路径预测共享 Ghost 生命周期。远端区域快照、版本化差量及区域缓存淘汰有程序化测试。 [本地来源与拓扑回归](../benchmark/phase-9-local-ghost-interest.md) |
+| 4. 自动 Real/Ghost 生命周期 | 进程内边界、显式句柄、区域订阅及路径预测共享 Ghost 生命周期。远端区域快照、版本化差量及区域缓存淘汰有程序化测试。原生进程测试验证供应端租约的共享、主动释放和失联回收。 [供应端验收](../benchmark/phase-9-supplier-replica-leases.md) [本地来源与拓扑回归](../benchmark/phase-9-local-ghost-interest.md) |
 | 5. 跨 Cell 与跨节点 AOI | 回环多 Worker 查询、迁移期间去重、丢包与重同步，以及大于单帧的分页通过测试。MMO Gateway 的回环用例验证两个会话共享同一远端区域及逐级释放。 [进程证据](../benchmark/phase-9-gateway-retained-regions.md) |
 | 6. 迁移期间客户端会话连续 | 真实 Worker 换主时，存活的 MMO Gateway 保持原会话和路由。可按空闲租期从目标权威回收实体与会话容量。 可恢复 Join 支持 Gateway 重启后找回未领取实体，未领取定时器随权威处理。 仅配置一个入口的网关在权威移交后仍通过当前所有者验证业务条件。 [恢复用例](../benchmark/phase-9-pending-join-and-stage-window-results.md#gateway-故障测试) · [守卫路由验收](../benchmark/phase-9-guarded-ingress-native.txt) · [未确认可靠帧跨区重传](../benchmark/phase-9-handoff-projection-results.md#gateway-帧重传) |
 | 7. 防止双权威写入 | 持久事务比较实体、成员和拓扑修订。迁移随机序列及真实进程故障测试覆盖旧实例、丢响应和重复结算。固定 Tick 合批覆盖源在 Ready 前后宕机，及目标在 Commit 后、激活前宕机。Ready 后在线目标接续原迁移。进程重启后旧权威仍被拒绝。 |
-| 8. 拆分、合并和重分配 | 小事务支持 Split、Merge、Reassign 和 Drain。真实 etcd 与独立 Worker 已验证 128 实体的分批 Split→Merge，以及同 NodeID 目标换代和不同 NodeID 改派。 [执行证据](../benchmark/phase-5-bounded-topology-results.md) |
+| 8. 拆分、合并和重分配 | 小事务支持 Split、Merge、Reassign 和 Drain。真实 etcd 与独立 Worker 已验证 128 实体的分批 Split→Merge，以及同 NodeID 目标换代和不同 NodeID 改派。四 Worker 验证四象限拆分、同 ChangeID 恢复和合回。 [四象限证据](../benchmark/phase-5-native-quad-results.md) [执行证据](../benchmark/phase-5-bounded-topology-results.md) |
 | 9. 按实际负载调度 | 真实 Worker 的待处理事件采样在实体数固定时触发超限 Split，按照持久分批发布。 随后真实 Worker 验证待处理事件消退后的合并，及三投票成员 Leader 故障后延续分批拆分。 启用租约调度角色时，备用 Worker 在首选 Worker 强制退出后以实时负载发起并完成新的拆分。 [负载与拆分证据](../benchmark/phase-5-bounded-topology-results.md#实际负载驱动的拆分) · [拆分故障与合并](../benchmark/phase-9-measured-topology-results.md) · [调度者接管](../benchmark/phase-9-balancer-failover-results.md) |
 | 10. MMO Fixed Tick | 玩家移动、巡逻、跨区授权和 Gateway 示例使用固定 Tick。 |
 | 11. SLG Event-driven | 轨迹、关键点、计划替换与到期后提交在共享内核上执行。 |

@@ -1003,3 +1003,29 @@
 | Known Limitations | 共享按同一入口上的精确候选请求合并。独立物理节点与生产故障域待验证。 |
 | Risks | 大区域超过保留预算时使用分页或全量候选，规模和尾延迟需结合实际用量验证。 |
 | Next Phase | 用独立物理部署验证共识、迁移、故障域、RPO、RTO 和客户端暂停窗口。 |
+
+### Phase 5 · 四象限原生验收
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 四 Worker 实测单 Cell 四拆与合回，保留 Chunk 和实体状态。 |
+| Code Changes | 增加原生分批过渡、取消拆分和丢失合并发布应答的回归。 |
+| Architecture Decisions | 四象限沿用半开边界和同一 ChangeID 发布。分别检查各源和全图投影。 |
+| Test Results | 普通与启用子进程竞态检查的测试通过。 [验收日志](../benchmark/phase-5-native-quad-results.md) |
+| Benchmark Results | 验收使用 128 个实体。96 条移交记录已用两种方式验证。 |
+| Known Limitations | 使用同一主机的四个独立进程。 |
+| Risks | 跨物理故障域的发布时间与中断窗口依赖目标环境。 |
+| Next Phase | 在授权的多主机部署中执行地理拓扑变更和恢复。 |
+
+### Phase 9 · 供应端复制租约
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 两个观察者共享一份真实供应端租约。覆盖主动释放、失联到期与旧来源拒绝。 |
+| Code Changes | 增加 Peer 租约路径、同修订成员及拓扑证明、有限租约表和请求端释放队列。 |
+| Architecture Decisions | 保留型观察共用现有复制序列。供应端按拓扑修订、成员代和精确选择条件绑定租约。 |
+| Test Results | 原生 Gateway 和 SLG、旧协议回退与定向竞态均通过。 [验证日志](../benchmark/phase-9-supplier-replica-leases.md) |
+| Benchmark Results | 本机 1,000 实体 SLG，两组均完成 2,961 次应用操作，应用错误为零。候选实际观测到活跃供应端租约。数据已用两种方式验证。 [完整数据](../benchmark/phase-9-supplier-replica-leases.md#slg-等量发压) |
+| Known Limitations | 共享范围按请求者 Worker 和精确选择确定。 |
+| Risks | 多机时钟差、单次帧大小和高频范围切换会影响租约命中率。 |
+| Next Phase | 核验独立物理故障域上的链路、容量和恢复窗口。 |

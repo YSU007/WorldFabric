@@ -15,3 +15,7 @@ Phase 2 已实现边界 Haunt、权威版本、公开镜像和进程内生命周
 每个实体与目标 Cell 最多安装一份 Ghost。当目标 Cell 成为 Real 所在地时，活跃来源保持有效，等实体离开后按当前来源恢复镜像。实体的版本、坐标和写权限由原有权威路径决定。远端仍通过区域快照及版本化差量工作，进程内租约的生命周期由 Space 托管。
 
 [实现与回归](../benchmark/phase-9-local-ghost-interest.md)
+
+## 跨 Worker 租约
+
+保留型观察按远端实例和布局共享复制游标，供应端使用同一范围的有限租约验证后续快照及差量请求。主动释放与到期共同清理租约。 [协议](../protocols/ghost-replication.md#供应端租约) · [真实进程验收](../benchmark/phase-9-supplier-replica-leases.md)

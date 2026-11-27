@@ -80,6 +80,8 @@ type Config struct {
 	DurableHandoffBatch    bool               `json:"durable_handoff_batch,omitempty"`
 	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
+
+	DurableGuardedVelocityBatch bool `json:"durable_guarded_velocity_batch,omitempty"`
 }
 
 func LoadConfig(path string) (Config, error) {

@@ -94,7 +94,9 @@ class BotRoundScheduleTests(unittest.TestCase):
             self.assertEqual(command[command.index("-round-interval") + 1], "5s")
             self.assertEqual(command[command.index("-duration") + 1], "60s")
             mesh_config = Path(command[command.index("-mesh") + 1])
-            self.assertEqual(json.loads(mesh_config.read_text())["durable_motion_batch_size"], 94)
+            settings = json.loads(mesh_config.read_text())
+            self.assertEqual(settings["durable_motion_batch_size"], 94)
+            self.assertIs(settings["durable_guarded_velocity_batch"], True)
             kwargs["stdout"].write(json.dumps(incomplete))
             return subprocess.CompletedProcess(command, 0)
 
@@ -109,7 +111,8 @@ class BotRoundScheduleTests(unittest.TestCase):
             output = Path(tmp) / "out"
             argv = ["capacity.py", "--output", str(output), "--scenarios", "mmo", "--workers", "1",
                     "--duration", "60s", "--round-interval", "5s", "--max-bot-start-lag-ms", "250",
-                    "--durable-motion-batch-size", "94", "--tick-sample-ms", "250", "--min-worker-tick-hz", "18"]
+                    "--durable-motion-batch-size", "94", "--durable-guarded-velocity-batch",
+                    "--tick-sample-ms", "250", "--min-worker-tick-hz", "18"]
             with (
                 patch.object(sys, "argv", argv),
                 patch.object(capacity.shutil, "which", return_value="etcd"),

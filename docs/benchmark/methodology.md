@@ -33,6 +33,8 @@ tools/capacity.py --output /tmp/dwe-run --workers 1 2 4 8 \
 
 容量脚本在显式间隔模式生成 `bot-schedule.json`，将在回合不完整、时隙超限或 MMO 实际输入数与计划不一致时判失败。`--max-bot-start-lag-ms` 可增加最大开始延迟限制。对照试验可用 `--duration 60s --round-interval 5s --max-bot-start-lag-ms 250`。该组合计划 12 回合，256 个 mover 应发起 3,072 次输入。对照时检查两组的调度门槛及 Worker 节拍报告。
 
+试验受条件约束的速度输入批次时，两组保持相同的 `--durable-motion-batch-size`，仅一组开启 `--durable-guarded-velocity-batch`。该开关在权威 Worker 合并不同实体的已校验请求，普通速度命令沿用原路径。比对前后 Prometheus 样本的 `dwe_world_guarded_velocity_cohort_items_total`、`dwe_world_guarded_velocity_cohorts_total`、单请求、回退及队列满计数。批处理可在同一个 KV 修订生成多份回执，日志读取用 `worldctl journal -cursor-mode` 保留修订内的续读位置。
+
 持久 SLG 计划在事务中保留每个定时器的绝对截止时刻。权威 Worker 在恢复或正常轮询时处理已到期任务。默认批量到达场景包含 0.25 单位的短路线，在 32 单位/秒下轨迹时间为 7.8125 ms。该数据用于验证高密度抵达。摄像机分页性能可用平移场景单独测量。
 
 MMO 的 `cmd/bot -parallelism N` 或 `tools/capacity.py --parallelism N` 为输入和观察阶段分别限制在途操作。默认值为 1。每回合保留输入、Step 和观察的顺序，按实体生成相同种子的意图。报告的 `mmo_phase_latency_ns` 衡量整个输入和观察阶段的墙钟时间，观察阶段含可选快照采集。`workload.operations.*.latency_ns` 仍记录单次已发出操作的调用延迟。对比服务容量时记录并行度和 Worker 指标，以区分发压端排队和服务端成本。

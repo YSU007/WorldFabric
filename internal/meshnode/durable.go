@@ -123,6 +123,13 @@ func (n *Node) commandVelocityLocal(ctx context.Context, command entity.Command,
 ) (mesh.Authority, error) {
 	unlock := n.lockAuthorityWrite(command.Target, true)
 	defer unlock()
+	return n.commitLocalVelocity(ctx, command, key, expected, condition)
+}
+
+// The caller holds the entity stripe and the motion read barrier.
+func (n *Node) commitLocalVelocity(ctx context.Context, command entity.Command, key authority.CommandKey,
+	expected *authority.Record, condition *entity.PublicUintCondition,
+) (mesh.Authority, error) {
 	var next authority.Record
 	var replayed bool
 	var err error

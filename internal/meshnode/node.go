@@ -51,6 +51,7 @@ type Node struct {
 	store             *authority.Store
 	membership        *leaseMembership
 	workIndex         *authority.WorkIndex
+	guardedVelocity   *guardedVelocityQueue
 	scopeRevision     int64 // protected by projectionMu
 	projectionMu      sync.Mutex
 	known             map[foundation.EntityID]knownProjection
@@ -72,7 +73,7 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		return nil, world.ErrConfig
 	}
 	if len(config.StoreEndpoints) == 0 {
-		if config.MemberLeaseTTL != 0 || config.ScopedWorkIndex || config.DurableHandoffBatch {
+		if config.MemberLeaseTTL != 0 || config.ScopedWorkIndex || config.DurableHandoffBatch || config.DurableGuardedVelocityBatch {
 			return nil, ErrPersistentMode
 		}
 		active := false
@@ -142,6 +143,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		if err := node.attach(ctx, kv); err != nil {
 			return nil, err
 		}
+		if config.DurableGuardedVelocityBatch {
+			node.guardedVelocity = newGuardedVelocityQueue()
+		}
 		return node, nil
 	}
 	node.directory, err = meshdir.NewClient(directoryURL, config.Secret, client)
@@ -190,6 +194,9 @@ func (n *Node) Run(ctx context.Context) error {
 	}
 	if n.store != nil {
 		start(n.runTopologyRecovery)
+	}
+	if n.guardedVelocity != nil {
+		start(n.runGuardedVelocity)
 	}
 	if n.store != nil && n.member.Node == n.config.BalanceLeader && n.config.BalanceInterval > 0 {
 		start(n.runBalance)

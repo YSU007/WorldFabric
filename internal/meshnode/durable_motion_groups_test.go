@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
 	"slices"
 	"strconv"
 	"sync/atomic"
@@ -17,7 +18,7 @@ import (
 )
 
 type motionGroupTestKV struct {
-	*authoritykv.Memory
+	revisionedTickBackend
 	submit func(context.Context, []authoritykv.Check, []authoritykv.Write) (bool, int64, error)
 }
 
@@ -25,13 +26,30 @@ func (kv *motionGroupTestKV) TransactRevision(ctx context.Context, checks []auth
 	if kv.submit != nil {
 		return kv.submit(ctx, checks, writes)
 	}
-	return kv.Memory.TransactRevision(ctx, checks, writes)
+	return kv.revisionedTickBackend.TransactRevision(ctx, checks, writes)
 }
 
 func TestDurableMotionGroupsOverlapAndIsolateUnknownResult(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	testMotionGroupsOverlapAndIsolateUnknownResult(t, authoritykv.NewMemory())
+}
+
+func TestDurableMotionGroupsNativeAppliedUnknown(t *testing.T) {
+	endpoint := os.Getenv("DWE_TEST_ETCD")
+	if endpoint == "" {
+		t.Skip("set DWE_TEST_ETCD to an isolated native etcd")
+	}
+	store, err := authoritykv.NewEtcd([]string{endpoint}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	testMotionGroupsOverlapAndIsolateUnknownResult(t, store)
+}
+
+func testMotionGroupsOverlapAndIsolateUnknownResult(t *testing.T, backend revisionedTickBackend) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	kv := &motionGroupTestKV{Memory: authoritykv.NewMemory()}
+	kv := &motionGroupTestKV{revisionedTickBackend: backend}
 	node := newTickFixtureWithWorkIndex(t, kv, true)
 	node.config.DurableMotionParallelism = 2
 	initial := make([]authority.Record, authority.MaxMotionBatch+1)
@@ -55,13 +73,13 @@ func TestDurableMotionGroupsOverlapAndIsolateUnknownResult(t *testing.T) {
 			case <-ctx.Done():
 				return false, 0, ctx.Err()
 			}
-			ok, _, err := kv.Memory.TransactRevision(ctx, checks, writes)
+			ok, _, err := kv.revisionedTickBackend.TransactRevision(ctx, checks, writes)
 			if !ok || err != nil {
 				return false, 0, errors.Join(authority.ErrConflict, err)
 			}
 			return false, 0, errors.Join(authoritykv.ErrResultUnknown, authoritykv.ErrTransactionLimit)
 		}
-		ok, rev, err := kv.Memory.TransactRevision(ctx, checks, writes)
+		ok, rev, err := kv.revisionedTickBackend.TransactRevision(ctx, checks, writes)
 		if len(writes) == 1 && ok && err == nil {
 			select {
 			case acknowledged <- struct{}{}:
@@ -95,6 +113,11 @@ func TestDurableMotionGroupsOverlapAndIsolateUnknownResult(t *testing.T) {
 	if got := attempts.Load(); got != 2 {
 		t.Fatalf("ambiguous group was replayed: %d write attempts", got)
 	}
+	observed := &node.load.motionBatches
+	if observed.parallelWaves.Load() != 1 || observed.acknowledged.Load() != 1 ||
+		observed.rows.Load() != 1 || observed.unknown.Load() != 1 || observed.splits.Load() != 0 {
+		t.Fatal("the overlapping sibling must be counted as acknowledged and the applied batch as unknown")
+	}
 	for i, row := range initial {
 		got := readTickMover(t, node, row.Authority.Entity)
 		published := node.known[row.Authority.Entity]
@@ -112,7 +135,7 @@ func TestDurableMotionGroupsJoinOnCancelAndBoundToWave(t *testing.T) {
 	defer cancel()
 	deadline, stop := context.WithTimeout(context.Background(), 3*time.Second)
 	defer stop()
-	kv := &motionGroupTestKV{Memory: authoritykv.NewMemory()}
+	kv := &motionGroupTestKV{revisionedTickBackend: authoritykv.NewMemory()}
 	node := newTickFixtureWithWorkIndex(t, kv, true)
 	node.config.DurableMotionParallelism = 2
 	for range 2*authority.MaxMotionBatch + 1 {

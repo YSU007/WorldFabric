@@ -8,6 +8,8 @@ import (
 	"distributed_world_engine/engine/world"
 )
 
+const maxChunkCacheBytes = 64 << 20
+
 const (
 	ChunkReadPath  = "/v1/chunk/read"
 	ChunkWritePath = "/v1/chunk/write"

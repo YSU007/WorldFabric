@@ -60,6 +60,7 @@ type Config struct {
 	Secret                 string             `json:"secret"`
 	ClientToken            string             `json:"client_token"`
 	ChunkSize              float64            `json:"chunk_size"`
+	ChunkCacheBytes        int                `json:"chunk_cache_bytes,omitempty"`
 	IndexSize              float64            `json:"index_size"`
 	SimulationMode         simulation.Mode    `json:"simulation_mode,omitempty"`
 	TickInterval           time.Duration      `json:"tick_interval"` // nanoseconds
@@ -121,7 +122,7 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	if (c.SimulationMode != "" && !c.SimulationMode.Valid()) || c.World == "" || c.Space == "" || c.Secret == "" || c.ClientToken == "" || c.Secret == c.ClientToken ||
 		!foundation.ValidGridSize(c.ChunkSize) || !foundation.ValidGridSize(c.IndexSize) ||
 		c.TickInterval <= 0 || c.EventLimit <= 0 || c.HistoryLimit <= 0 ||
-		c.CacheLimit <= 0 || c.CacheMaxAge <= 0 {
+		c.CacheLimit <= 0 || c.CacheMaxAge <= 0 || c.ChunkCacheBytes < 0 || c.ChunkCacheBytes > maxChunkCacheBytes {
 		return nil, errors.New("invalid mesh configuration")
 	}
 	if c.DurableTargetCommit && !c.DurableHandoffBatch {

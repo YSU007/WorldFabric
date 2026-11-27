@@ -112,13 +112,20 @@ func (s *Store) chunkLayoutRevision(ctx context.Context, key string, layout []by
 	if err != nil || !found {
 		return 0, err
 	}
-	if len(value.Data) != len(layout) || value.Revision <= 0 {
-		return 0, errors.New("invalid stored chunk grid")
-	}
-	if !bytes.Equal(value.Data, layout) {
-		return 0, world.ErrChunkScope
+	if err := validateStoredChunkLayout(value, layout); err != nil {
+		return 0, err
 	}
 	return value.Revision, nil
+}
+
+func validateStoredChunkLayout(value authoritykv.Value, layout []byte) error {
+	if len(value.Data) != len(layout) || value.Revision <= 0 {
+		return errors.New("invalid stored chunk grid")
+	}
+	if !bytes.Equal(value.Data, layout) {
+		return world.ErrChunkScope
+	}
+	return nil
 }
 
 // inspectChunk allows the first writer to initialize a grid concurrently with
@@ -141,16 +148,24 @@ func (s *Store) inspectChunk(ctx context.Context, id world.ChunkID, key, layoutK
 			return world.Chunk{}, 0, 0, errors.New("stored chunk has no grid metadata")
 		}
 	}
+	chunk, err := decodeStoredChunk(id, value)
+	if err != nil {
+		return world.Chunk{}, 0, 0, err
+	}
+	return chunk, value.Revision, layoutRevision, nil
+}
+
+func decodeStoredChunk(id world.ChunkID, value authoritykv.Value) (world.Chunk, error) {
 	if len(value.Data) < 8 || len(value.Data) > world.MaxChunkBytes+8 || value.Revision <= 0 {
-		return world.Chunk{}, 0, 0, errors.New("invalid stored chunk")
+		return world.Chunk{}, errors.New("invalid stored chunk")
 	}
 	version := foundation.Version(binary.BigEndian.Uint64(value.Data))
 	if version == 0 {
-		return world.Chunk{}, 0, 0, errors.New("invalid stored chunk version")
+		return world.Chunk{}, errors.New("invalid stored chunk version")
 	}
 	chunk := world.Chunk{ID: id, Version: version}
 	if len(value.Data) > 8 {
 		chunk.Data = value.Data[8:]
 	}
-	return chunk, value.Revision, layoutRevision, nil
+	return chunk, nil
 }

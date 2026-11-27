@@ -27,7 +27,7 @@ func (n *Node) readChunk(w http.ResponseWriter, r *http.Request) {
 		writeResult(w, mesh.Empty{}, ErrPersistentMode)
 		return
 	}
-	chunk, found, err := n.store.ReadChunk(r.Context(), n.config, request.ID)
+	chunk, found, err := n.chunkCache.read(r.Context(), n.store, n.config, request.ID)
 	if err != nil {
 		writeChunkError(w, err)
 		return

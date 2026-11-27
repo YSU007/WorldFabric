@@ -1,0 +1,117 @@
+package meshnode
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"sort"
+	"sync/atomic"
+	"time"
+
+	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/authoritykv"
+)
+
+type tickStage uint8
+
+const (
+	tickStageSample tickStage = iota
+	tickStageMotionBatch
+	tickStageEntityJobs
+	tickStagePublish
+	tickStageCount
+)
+
+var tickStageNames = [tickStageCount]string{
+	tickStageSample:      "sample",
+	tickStageMotionBatch: "motion_batch",
+	tickStageEntityJobs:  "entity_jobs",
+	tickStagePublish:     "publish",
+}
+
+var tickDurationBounds = [...]time.Duration{
+	time.Millisecond, 5 * time.Millisecond, 10 * time.Millisecond, 25 * time.Millisecond,
+	50 * time.Millisecond, 100 * time.Millisecond, 250 * time.Millisecond, 500 * time.Millisecond,
+	time.Second, 5 * time.Second,
+}
+
+var tickFailureCauses = [...]struct {
+	name string
+	err  error
+}{
+	{"conflict", authority.ErrConflict},
+	{"fenced", authority.ErrFenced},
+	{"frozen", authority.ErrFrozen},
+	{"member_unavailable", authority.ErrNoMember},
+	{"result_unknown", authoritykv.ErrResultUnknown},
+	{"store_unavailable", authoritykv.ErrUnavailable},
+	{"store_rejected", authoritykv.ErrRejected},
+	{"peer_unavailable", ErrPeerUnavailable},
+	{"motion_limit", authority.ErrMotionLimit},
+	{"motion_record", authority.ErrMotionRecord},
+	{"version_exhausted", entity.ErrExhausted},
+	{"deadline", context.DeadlineExceeded},
+	{"canceled", context.Canceled},
+	{"other", nil},
+}
+
+type tickStageMetrics struct {
+	// Store disjoint buckets and calculate cumulative counts on scrape. The
+	// last bucket includes observations above every finite bound.
+	buckets  [len(tickDurationBounds) + 1]atomic.Uint64
+	nanos    atomic.Uint64
+	failures [len(tickFailureCauses)]atomic.Uint64
+}
+
+func (c *loadCounters) observeTickStage(stage tickStage, started time.Time, err error) {
+	c.tickStages[stage].observe(time.Since(started), err)
+}
+
+func (m *tickStageMetrics) observe(duration time.Duration, err error) {
+	bucket := sort.Search(len(tickDurationBounds), func(i int) bool {
+		return duration <= tickDurationBounds[i]
+	})
+	m.nanos.Add(uint64(duration))
+	m.buckets[bucket].Add(1)
+	if err == nil {
+		return
+	}
+	classified := false
+	for i, cause := range tickFailureCauses[:len(tickFailureCauses)-1] {
+		if errors.Is(err, cause.err) {
+			m.failures[i].Add(1)
+			classified = true
+		}
+	}
+	if !classified {
+		m.failures[len(tickFailureCauses)-1].Add(1)
+	}
+}
+
+func (c *loadCounters) writeTickStageMetrics(out io.Writer) {
+	const (
+		durationMetric = "dwe_world_durable_tick_stage_duration_seconds"
+		failureMetric  = "dwe_world_durable_tick_stage_failures_total"
+	)
+	io.WriteString(out, "# HELP "+durationMetric+" Wall time of durable tick stage attempts.\n# TYPE "+durationMetric+" histogram\n")
+	for i, stage := range tickStageNames {
+		m := &c.tickStages[i]
+		var count uint64
+		for b, upper := range tickDurationBounds {
+			count += m.buckets[b].Load()
+			fmt.Fprintf(out, "%s_bucket{stage=%q,le=\"%g\"} %d\n", durationMetric, stage, upper.Seconds(), count)
+		}
+		count += m.buckets[len(tickDurationBounds)].Load()
+		fmt.Fprintf(out, "%s_bucket{stage=%q,le=\"+Inf\"} %d\n", durationMetric, stage, count)
+		fmt.Fprintf(out, "%s_count{stage=%q} %d\n", durationMetric, stage, count)
+		fmt.Fprintf(out, "%s_sum{stage=%q} %g\n", durationMetric, stage, float64(m.nanos.Load())/float64(time.Second))
+	}
+	io.WriteString(out, "# HELP "+failureMetric+" Durable tick stage attempts reporting a cause.\n# TYPE "+failureMetric+" counter\n")
+	for i, stage := range tickStageNames {
+		for k, cause := range tickFailureCauses {
+			fmt.Fprintf(out, "%s{stage=%q,cause=%q} %d\n", failureMetric, stage, cause.name, c.tickStages[i].failures[k].Load())
+		}
+	}
+}

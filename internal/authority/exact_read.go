@@ -9,14 +9,14 @@ import (
 
 type readKey func(context.Context, string) (authoritykv.Value, bool, error)
 
-// handoffRead retains exact-key snapshots only for the duration of one CAS
-// attempt. All state used to authorize a write is compared by revision.
-type handoffRead struct {
+// exactRead groups point reads within one operation or CAS attempt. A later
+// load may have a different snapshot. Writes still compare every affected key.
+type exactRead struct {
 	kv     authoritykv.Store
 	values map[string]authoritykv.Value
 }
 
-func (r *handoffRead) load(ctx context.Context, keys ...string) error {
+func (r *exactRead) load(ctx context.Context, keys ...string) error {
 	batcher, ok := r.kv.(authoritykv.ScopedStore)
 	if !ok || len(keys) == 0 {
 		return nil
@@ -50,7 +50,7 @@ func (r *handoffRead) load(ctx context.Context, keys ...string) error {
 	return nil
 }
 
-func (r *handoffRead) get(ctx context.Context, key string) (authoritykv.Value, bool, error) {
+func (r *exactRead) get(ctx context.Context, key string) (authoritykv.Value, bool, error) {
 	if value, loaded := r.values[key]; loaded {
 		return value, value.Key != "", nil
 	}

@@ -16,6 +16,7 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	}
 	fmt.Fprintf(out, "# HELP dwe_world_ticks_total Number of worker tick attempts.\n# TYPE dwe_world_ticks_total counter\ndwe_world_ticks_total %d\n", c.ticks.Load())
 	fmt.Fprintf(out, "# HELP dwe_world_tick_failures_total Number of worker ticks returning a failure.\n# TYPE dwe_world_tick_failures_total counter\ndwe_world_tick_failures_total %d\n", c.tickFailures.Load())
+	c.writeTickStageMetrics(out)
 	fmt.Fprintf(out, "# HELP dwe_world_latest_tick_seconds Wall time of the latest worker tick in seconds.\n# TYPE dwe_world_latest_tick_seconds gauge\ndwe_world_latest_tick_seconds %g\n",
 		time.Duration(c.tickLength.Load()).Seconds())
 	fmt.Fprintf(out, "# HELP dwe_world_latest_tick_lag_seconds Scheduling lag of the latest tick in seconds.\n# TYPE dwe_world_latest_tick_lag_seconds gauge\ndwe_world_latest_tick_lag_seconds %g\n",

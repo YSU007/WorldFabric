@@ -49,16 +49,12 @@ func (n *Node) Command(ctx context.Context, request mesh.CommandRequest) (mesh.A
 	if err != nil {
 		return mesh.Authority{}, err
 	}
-	current, err := n.store.Get(ctx, request.Command.Target)
-	if err != nil {
-		return mesh.Authority{}, err
-	}
-	replayed, err := n.store.LookupReceipt(ctx, current.Authority.Entity, *key)
+	current, replayed, err := n.store.ResolveCommand(ctx, request.Command.Target, *key)
 	if err != nil {
 		return mesh.Authority{}, err
 	}
 	if replayed {
-		return n.readAuthority(ctx, request.Command.Target)
+		return current.Authority, nil
 	}
 	if current.Deleted {
 		return mesh.Authority{}, entity.ErrNotFound
@@ -75,11 +71,6 @@ func (n *Node) Command(ctx context.Context, request mesh.CommandRequest) (mesh.A
 	return result, nil
 }
 
-func (n *Node) readAuthority(ctx context.Context, id foundation.EntityID) (mesh.Authority, error) {
-	current, err := n.store.Get(ctx, id)
-	return current.Authority, err
-}
-
 func (n *Node) commandLocal(ctx context.Context, expected authority.Record, request mesh.CommandRequest) (mesh.Authority, error) {
 	key, err := operationKey("command:", request.ID, request.Command)
 	if err != nil {
@@ -91,16 +82,12 @@ func (n *Node) commandLocal(ctx context.Context, expected authority.Record, requ
 	unlock := n.lockAuthorityWrite(request.Command.Target, !request.Command.Moves())
 	defer unlock()
 	for range 3 {
-		current, err := n.store.Get(ctx, request.Command.Target)
-		if err != nil {
-			return mesh.Authority{}, err
-		}
-		replayed, err := n.store.LookupReceipt(ctx, current.Authority.Entity, *key)
+		current, replayed, err := n.store.ResolveCommand(ctx, request.Command.Target, *key)
 		if err != nil {
 			return mesh.Authority{}, err
 		}
 		if replayed {
-			return n.readAuthority(ctx, request.Command.Target)
+			return current.Authority, nil
 		}
 		if !n.owns(current) || current.Authority.Epoch != expected.Authority.Epoch || current.Fencing != expected.Fencing ||
 			current.Authority.Entity != expected.Authority.Entity || current.Deleted {
@@ -175,17 +162,25 @@ func (n *Node) durableTick(ctx context.Context) error {
 	if sample == nil {
 		return failures
 	}
-	failures = errors.Join(failures, n.runTickJobs(ctx, sample.records, sample.jobs, sample.now))
+	jobStart := time.Now()
+	jobFailures := n.runTickJobs(ctx, sample.records, sample.jobs, sample.now)
+	n.load.observeTickStage(tickStageEntityJobs, jobStart, jobFailures)
+	publishStart := time.Now()
 	n.collectCosts(sample.records)
+	var publishErr error
 	if n.workIndex != nil {
-		return errors.Join(failures, n.installWork(sample.work))
+		publishErr = n.installWork(sample.work)
+	} else {
+		publishErr = n.install(sample.records...)
 	}
-	return errors.Join(failures, n.install(sample.records...))
+	n.load.observeTickStage(tickStagePublish, publishStart, publishErr)
+	return errors.Join(failures, jobFailures, publishErr)
 }
 
 // Keep writes that only mutate the current cell off the read-to-CAS window.
 // A slow job, including an oversized batch fallback, never executes here.
 func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
+	sampleStart := time.Now()
 	n.motionMu.Lock()
 	defer n.motionMu.Unlock()
 	var records []authority.Record
@@ -200,6 +195,7 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	} else {
 		records, err = n.store.List(ctx)
 	}
+	n.load.observeTickStage(tickStageSample, sampleStart, err)
 	if err != nil {
 		return nil, err
 	}
@@ -222,7 +218,9 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	}
 	for i, record := range records {
 		if err := ctx.Err(); err != nil {
-			return nil, errors.Join(failures, err)
+			failures = errors.Join(failures, err)
+			n.load.observeTickStage(tickStageMotionBatch, now, failures)
+			return nil, failures
 		}
 		if record.Deleted {
 			continue
@@ -259,6 +257,7 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 		}
 	}
 	flush()
+	n.load.observeTickStage(tickStageMotionBatch, now, failures)
 	return &motionTick{records: records, work: work, jobs: jobs, now: now}, failures
 }
 

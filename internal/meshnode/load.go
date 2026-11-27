@@ -14,6 +14,7 @@ import (
 type loadCounters struct {
 	ticks           atomic.Uint64
 	tickFailures    atomic.Uint64
+	tickStages      [tickStageCount]tickStageMetrics
 	localReal       atomic.Int64
 	handoffs        atomic.Uint64
 	handoffFailures atomic.Uint64

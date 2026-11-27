@@ -157,7 +157,7 @@ func (s *Store) writeRecord(ctx context.Context, r Record, before workRecipients
 	return s.persistRecord(ctx, r, before, checks, writes, false)
 }
 
-func (s *Store) writeHandoffRecord(ctx context.Context, r Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write) (Record, bool, error) {
+func (s *Store) writeRecordAtRevision(ctx context.Context, r Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write) (Record, bool, error) {
 	return s.persistRecord(ctx, r, before, checks, writes, true)
 }
 

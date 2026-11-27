@@ -76,11 +76,24 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 		if err := ctx.Err(); err != nil {
 			return Record{}, err
 		}
-		current, err := s.Get(ctx, id)
+		if id == 0 {
+			return Record{}, ErrNotFound
+		}
+		reads := exactRead{kv: s.kv}
+		keys := []string{s.recordKey(id), s.memberKey(actor.Node), s.topologyKey()}
+		if change.Key != nil {
+			if key, ok := canonicalKey(*change.Key); ok {
+				keys = append(keys, s.receiptKey(id, key.ID))
+			}
+		}
+		if err := reads.load(ctx, keys...); err != nil {
+			return Record{}, err
+		}
+		current, err := s.recordAt(ctx, reads.get, id)
 		if err != nil {
 			return Record{}, err
 		}
-		memberCheck, err := s.ownerCheck(ctx, s.kv.Get, actor, current, expected)
+		memberCheck, err := s.ownerCheck(ctx, reads.get, actor, current, expected)
 		if err != nil {
 			return Record{}, err
 		}
@@ -88,7 +101,7 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 		var receipt authoritykv.Write
 		if change.Key != nil {
 			var found bool
-			receipt, found, err = s.receipt(ctx, id, *change.Key)
+			receipt, found, err = s.readOperationReceipt(ctx, reads.get, id, *change.Key)
 			if err != nil {
 				return Record{}, err
 			}
@@ -110,7 +123,7 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 			(change.Deleted && len(change.Timers) != 0) {
 			return Record{}, ErrConflict
 		}
-		topology, err := s.topologyAt(ctx)
+		topology, err := s.readTopology(ctx, reads.get)
 		if err != nil {
 			return Record{}, err
 		}
@@ -131,11 +144,39 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 			}
 			writes = append(writes, receipt)
 		}
-		r, ok, err := s.writeRecord(ctx, current, before, checks, writes)
+		r, ok, err := s.writeRecordAtRevision(ctx, current, before, checks, writes)
 		if err != nil || ok {
 			return r, err
 		}
 	}
+}
+
+// ResolveCommand reads the current authority and the receipt for routing a
+// command or replay. A later write must still check the current fences.
+func (s *Store) ResolveCommand(ctx context.Context, id foundation.EntityID, key CommandKey) (Record, bool, error) {
+	if id == 0 {
+		return Record{}, false, ErrNotFound
+	}
+	key, valid := canonicalKey(key)
+	if !valid {
+		return Record{}, false, ErrConflict
+	}
+	recordKey := s.recordKey(id)
+	reads := exactRead{kv: s.kv}
+	if err := reads.load(ctx, recordKey, s.receiptKey(id, key.ID)); err != nil {
+		return Record{}, false, err
+	}
+	current, err := s.recordAt(ctx, reads.get, id)
+	if err != nil {
+		return Record{}, false, err
+	}
+	_, replayed, err := s.readOperationReceipt(ctx, reads.get, id, key)
+	if _, batched := reads.values[recordKey]; replayed && !batched {
+		// With sequential reads, the receipt may appear after the captured
+		// authority. Resolve the entity again after observing the receipt.
+		current, err = s.Get(ctx, id)
+	}
+	return current, replayed, err
 }
 
 // LookupReceipt checks a previously committed command. Using the same ID with

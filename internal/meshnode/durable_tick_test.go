@@ -11,6 +11,7 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
 )
 
 type tickKV struct {
@@ -178,5 +179,104 @@ func TestDurableTickSubmitsOnlyBoundedTransactions(t *testing.T) {
 		if committed.State.Position.X != .001 || committed.State.Version != 2 || n.known[id].revision != committed.Revision {
 			t.Fatalf("invalid committed or projected row %d: %+v", id, committed)
 		}
+	}
+}
+
+func TestActivationWaitsForDestinationMotionBatch(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	kv := &tickKV{Store: authoritykv.NewMemory()}
+	n := newTickFixture(t, kv)
+	src := mesh.Member{Node: "west", Cell: "west", Incarnation: "first", Endpoint: "http://localhost:8080"}
+	source := mesh.Identity{Node: src.Node, Incarnation: src.Incarnation}
+	if err := n.store.Attach(ctx, src); err != nil {
+		t.Fatal(err)
+	}
+	bounds := n.config.Bounds
+	next, err := n.store.ApplyTopology(ctx, mesh.TopologyPlan{
+		ID: "split", ExpectedVersion: 1, Assignments: []mesh.Assignment{
+			{Node: src.Node, Cell: src.Cell, Bounds: foundation.Bounds{Min: bounds.Min, Max: foundation.Vec2{Y: bounds.Max.Y}}},
+			{Node: n.member.Node, Cell: n.member.Cell, Bounds: foundation.Bounds{Min: foundation.Vec2{Y: bounds.Min.Y}, Max: bounds.Max}},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err := n.store.Create(ctx, source, entity.Spec{
+		Kind: "transfer", Position: foundation.Vec2{X: -1}, Velocity: foundation.Vec2{X: 1},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := start.Authority.Entity
+	state, err := entity.Restore(start.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := state.Apply(entity.Command{Target: id, Kind: entity.Move, Vector: foundation.Vec2{X: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	request := authority.Migration{
+		ID: "transfer", GeometryVersion: next.Version, Target: n.identity(), TargetCell: n.member.Cell, Destination: state.Snapshot(),
+	}
+	if _, err := n.store.Begin(ctx, source, start, request); err != nil {
+		t.Fatal(err)
+	}
+	for _, stage := range []authority.Stage{authority.Frozen, authority.Transferring, authority.TargetReady, authority.Committing, authority.Committed} {
+		who := source
+		if stage == authority.TargetReady {
+			who = n.identity()
+		}
+		if _, err := n.store.Advance(ctx, who, id, request.ID, stage); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	batchSent := make(chan struct{})
+	continueBatch := make(chan struct{})
+	defer closeUnlessClosed(continueBatch)
+	kv.hook = func(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, error) {
+		close(batchSent)
+		select {
+		case <-ctx.Done():
+			return false, ctx.Err()
+		case <-continueBatch:
+			return kv.Store.Transact(ctx, checks, writes)
+		}
+	}
+	ticked := make(chan error, 1)
+	go func() { ticked <- n.tick(ctx) }()
+	select {
+	case <-batchSent:
+	case <-ctx.Done():
+		t.Fatal("did not reach the destination motion transaction")
+	}
+	activated := make(chan error, 1)
+	go func() {
+		activated <- n.acceptActivation(ctx, mesh.MigrationNotice{Entity: id, MigrationID: request.ID})
+	}()
+	select {
+	case err := <-activated:
+		t.Fatalf("activation finished before the destination motion batch: %v", err)
+	case <-time.After(20 * time.Millisecond):
+	}
+	close(continueBatch)
+	if err := <-ticked; err != nil {
+		t.Fatalf("motion failed: %v", err)
+	}
+	if err := <-activated; err != nil {
+		t.Fatalf("activation failed: %v", err)
+	}
+	got := readTickMover(t, n, id)
+	if got.Migration.Stage != authority.Forwarding || got.State.Position.X != 1.001 || got.State.Version != 3 {
+		t.Fatalf("destination must execute one motion and retain Forwarding: %+v", got)
+	}
+}
+
+func closeUnlessClosed(signal chan struct{}) {
+	select {
+	case <-signal:
+	default:
+		close(signal)
 	}
 }

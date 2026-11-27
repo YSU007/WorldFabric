@@ -203,7 +203,12 @@ func (n *Node) acceptActivation(ctx context.Context, req mesh.MigrationNotice) e
 		record.Migration.Stage == authority.Aborted {
 		return authority.ErrConflict
 	}
+	// Forwarding updates a live destination row. Keep that write outside
+	// the local motion sample-to-CAS window. A peer can be holding a write
+	// stripe while sending activation, so this handler takes no stripe.
+	n.motionMu.RLock()
 	next, err := n.store.Advance(ctx, n.identity(), req.Entity, req.MigrationID, authority.Forwarding)
+	n.motionMu.RUnlock()
 	if err != nil {
 		return err
 	}

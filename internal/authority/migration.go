@@ -77,7 +77,7 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 		if err := ctx.Err(); err != nil {
 			return Record{}, err
 		}
-		reads := handoffRead{kv: s.kv}
+		reads := exactRead{kv: s.kv}
 		if err := reads.load(ctx, keys...); err != nil {
 			return Record{}, err
 		}
@@ -163,7 +163,7 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 		before := workTargets(current)
 		current.Migration = &move
 		writes := []authoritykv.Write{{Key: migrationKey, Data: []byte{1}}, {Key: s.migrationBarrierKey(), Data: []byte{1}}}
-		r, ok, err := s.writeHandoffRecord(ctx, current, before, checks, writes)
+		r, ok, err := s.writeRecordAtRevision(ctx, current, before, checks, writes)
 		if err != nil || ok {
 			return r, err
 		}
@@ -183,7 +183,7 @@ func (s *Store) Advance(ctx context.Context, actor mesh.Identity, id foundation.
 		if err := ctx.Err(); err != nil {
 			return Record{}, err
 		}
-		reads := handoffRead{kv: s.kv}
+		reads := exactRead{kv: s.kv}
 		if err := reads.load(ctx, s.recordKey(id), s.topologyKey(), s.memberKey(actor.Node)); err != nil {
 			return Record{}, err
 		}
@@ -287,7 +287,7 @@ func (s *Store) Advance(ctx context.Context, actor mesh.Identity, id foundation.
 			}
 		}
 		m.Stage = next
-		current, ok, err := s.writeHandoffRecord(ctx, r, before, checks, writes)
+		current, ok, err := s.writeRecordAtRevision(ctx, r, before, checks, writes)
 		if err != nil || ok {
 			return current, err
 		}
@@ -301,7 +301,7 @@ func (s *Store) Recover(ctx context.Context, actor mesh.Identity, id foundation.
 		if err := ctx.Err(); err != nil {
 			return Record{}, err
 		}
-		reads := handoffRead{kv: s.kv}
+		reads := exactRead{kv: s.kv}
 		if err := reads.load(ctx, s.recordKey(id), s.topologyKey(), s.memberKey(actor.Node)); err != nil {
 			return Record{}, err
 		}
@@ -343,14 +343,14 @@ func (s *Store) Recover(ctx context.Context, actor mesh.Identity, id foundation.
 			r.Migration.Stage = Aborted
 		}
 		checks := []authoritykv.Check{s.recordCheck(r), memberCheck, s.topologyCheck(topology)}
-		result, ok, err := s.writeHandoffRecord(ctx, r, before, checks, nil)
+		result, ok, err := s.writeRecordAtRevision(ctx, r, before, checks, nil)
 		if err != nil || ok {
 			return result, err
 		}
 	}
 }
 
-func (s *Store) loadAdvanceReads(ctx context.Context, reads *handoffRead, id foundation.EntityID, m Migration, next Stage) error {
+func (s *Store) loadAdvanceReads(ctx context.Context, reads *exactRead, id foundation.EntityID, m Migration, next Stage) error {
 	if next == Forwarding {
 		return nil // The actor is the target and its member was loaded already.
 	}

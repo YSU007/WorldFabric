@@ -34,7 +34,17 @@ func (s *Store) readHandoffBatch(ctx context.Context, keys ...string) (*exactRea
 	return reads, nil
 }
 
+var errHandoffBatchCompareFailed = errors.New("handoff batch compare failed")
+
 func (s *Store) writeHandoffBatch(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write, records []Record, changed []int) ([]Record, error) {
+	result, err := s.tryWriteHandoffBatch(ctx, checks, writes, records, changed)
+	if err == errHandoffBatchCompareFailed {
+		err = ErrConflict
+	}
+	return result, err
+}
+
+func (s *Store) tryWriteHandoffBatch(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write, records []Record, changed []int) ([]Record, error) {
 	if len(changed) == 0 {
 		return records, nil
 	}
@@ -81,7 +91,7 @@ func (s *Store) writeHandoffBatch(ctx context.Context, checks []authoritykv.Chec
 		return nil, err
 	}
 	if !applied {
-		return nil, ErrConflict
+		return nil, errHandoffBatchCompareFailed
 	}
 	if revision <= 0 {
 		return nil, authoritykv.ErrResultUnknown

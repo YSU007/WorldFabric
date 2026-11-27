@@ -83,7 +83,7 @@ func (n *Node) holdHandoffStripes(ids []foundation.EntityID) func() {
 	}
 }
 
-// beginTickHandoffBatch refreshes the sample while holding the entity stripes.
+// beginTickHandoffBatch compares the tick sample under the entity stripes.
 // The stripes are released after durable preparation, before contacting peers.
 func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Record, task tickHandoffTask, now time.Time) (tickHandoffBatch, error) {
 	top := n.topology.Load()
@@ -97,8 +97,10 @@ func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Re
 
 	ids := make([]foundation.EntityID, len(task.indices))
 	moves := make([]authority.HandoffRef, len(task.indices))
+	samples := make([]authority.Record, len(task.indices))
 	for i, index := range task.indices {
-		ids[i] = records[index].Authority.Entity
+		samples[i] = records[index]
+		ids[i] = samples[i].Authority.Entity
 		id, err := randomID()
 		if err != nil {
 			return tickHandoffBatch{}, err
@@ -108,10 +110,10 @@ func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Re
 	stripeStart := time.Now()
 	unlock := n.holdHandoffStripes(ids)
 	storeStart := time.Now()
-	prepared, err := n.store.BeginTickHandoffBatch(ctx, n.identity(), authority.TickHandoffBatch{
+	prepared, err := n.store.BeginTickHandoffBatchFromSample(ctx, n.identity(), authority.TickHandoffBatch{
 		TargetNode: assignment.Node, TargetCell: task.cell, GeometryVersion: top.value.EffectiveGeometryVersion(),
 		Cutoff: now, Step: n.config.TickInterval, Moves: moves,
-	})
+	}, samples)
 	storeTime := time.Since(storeStart)
 	unlock()
 	n.load.handoffBatchPrepare[handoffPrepareStripeWait].observe(storeStart.Sub(stripeStart))

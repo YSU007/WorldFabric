@@ -36,6 +36,50 @@ type TickHandoffPreparation struct {
 // durably and the authority CAS commits. A known failure returns no selected
 // moves. A potentially applied batch returns the original request indices.
 func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, request TickHandoffBatch) (TickHandoffPreparation, error) {
+	result, err := s.beginTickHandoffBatch(ctx, actor, request, nil)
+	if err == errHandoffBatchCompareFailed {
+		err = ErrConflict
+	}
+	return result, err
+}
+
+// BeginTickHandoffBatchFromSample uses canonical tick records in the same
+// order as request.Moves. Their exact stored revisions participate in the
+// same transaction as the members, topology and migration stamps. Missing
+// provenance or a confirmed compare failure uses the full-read path with the
+// original move IDs and cutoff.
+func (s *Store) BeginTickHandoffBatchFromSample(ctx context.Context, actor mesh.Identity, request TickHandoffBatch,
+	samples []Record,
+) (TickHandoffPreparation, error) {
+	captured := s.tickHandoffRecords(request.Moves, samples)
+	if captured == nil {
+		return s.BeginTickHandoffBatch(ctx, actor, request)
+	}
+	result, err := s.beginTickHandoffBatch(ctx, actor, request, captured)
+	if err == errHandoffBatchCompareFailed {
+		return s.BeginTickHandoffBatch(ctx, actor, request)
+	}
+	return result, err
+}
+
+func (s *Store) tickHandoffRecords(moves []HandoffRef, samples []Record) []Record {
+	if len(moves) == 0 || len(moves) > MaxHandoffBatch || len(samples) != len(moves) {
+		return nil
+	}
+	captured := make([]Record, len(moves))
+	for i, sample := range samples {
+		row, valid := s.motionBase(sample)
+		if !valid || row.Authority.Entity != moves[i].Entity {
+			return nil
+		}
+		captured[i] = row
+	}
+	return captured
+}
+
+func (s *Store) beginTickHandoffBatch(ctx context.Context, actor mesh.Identity, request TickHandoffBatch,
+	captured []Record,
+) (TickHandoffPreparation, error) {
 	var result TickHandoffPreparation
 	count := len(request.Moves)
 	if count == 0 || count > MaxHandoffBatch {
@@ -49,7 +93,11 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 		request.Cutoff.IsZero() || request.Step <= 0 {
 		return result, ErrConflict
 	}
-	keys := make([]string, 0, 3+2*count)
+	capacity := 3 + count
+	if captured == nil {
+		capacity += count
+	}
+	keys := make([]string, 0, capacity)
 	keys = append(keys, s.topologyKey(), s.memberKey(actor.Node), s.memberKey(request.TargetNode))
 	seen := make(map[foundation.EntityID]struct{}, count)
 	for _, move := range request.Moves {
@@ -60,7 +108,10 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 			return result, ErrConflict
 		}
 		seen[move.Entity] = struct{}{}
-		keys = append(keys, s.recordKey(move.Entity), s.migrationKey(move.Entity, move.ID))
+		if captured == nil {
+			keys = append(keys, s.recordKey(move.Entity))
+		}
+		keys = append(keys, s.migrationKey(move.Entity, move.ID))
 	}
 	reads, err := s.readHandoffBatch(ctx, keys...)
 	if err != nil {
@@ -78,16 +129,21 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 			return tickHandoffReplay(count)
 		}
 	}
-	captured := make([]Record, count)
+	useSample := captured != nil
+	if !useSample {
+		captured = make([]Record, count)
+	}
 	for i, move := range request.Moves {
-		current, err := s.recordAt(ctx, reads.get, move.Entity)
-		if err != nil {
-			return result, err
+		if !useSample {
+			current, err := s.recordAt(ctx, reads.get, move.Entity)
+			if err != nil {
+				return result, err
+			}
+			captured[i] = current
 		}
-		if current.Migration != nil && current.Migration.ID == move.ID {
+		if m := captured[i].Migration; m != nil && m.ID == move.ID {
 			return tickHandoffReplay(count)
 		}
-		captured[i] = current
 	}
 
 	topology, err := s.readTopology(ctx, reads.get)
@@ -153,7 +209,7 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 	if len(result.Included) == 0 {
 		return TickHandoffPreparation{}, ErrHandoffBatchLimit
 	}
-	if _, err := s.writeHandoffBatch(ctx, plan.checks, plan.writes, records, changed); err != nil {
+	if _, err := s.tryWriteHandoffBatch(ctx, plan.checks, plan.writes, records, changed); err != nil {
 		if errors.Is(err, authoritykv.ErrResultUnknown) {
 			return result, err
 		}

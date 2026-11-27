@@ -44,6 +44,22 @@ func (s *Store) captureMotion(record Record, key string) Record {
 	return record
 }
 
+// motionBase resolves an untouched record captured by this store. The outer
+// record describes the intended entity and revision. Its gameplay fields may
+// have been changed by the caller and are not used to derive writes.
+func (s *Store) motionBase(expected Record) (Record, bool) {
+	base := expected.tickBase
+	if base == nil || base.store != s {
+		return Record{}, false
+	}
+	r := base.record
+	if r.Revision <= 0 || r.Revision != expected.Revision || r.Authority != expected.Authority ||
+		r.Fencing != expected.Fencing || base.key != s.recordKey(r.Authority.Entity) {
+		return Record{}, false
+	}
+	return r, true
+}
+
 func copyMotionRecord(record Record) Record {
 	record.State = copySnapshot(record.State)
 	record.Timers = copyMotionTimers(record.Timers)
@@ -263,13 +279,8 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 }
 
 func (w *MotionWriter) prepare(expected Record, now time.Time, step time.Duration) (Record, []byte, error) {
-	if expected.tickBase == nil || expected.tickBase.store != w.store {
-		return Record{}, nil, ErrMotionRecord
-	}
-	base := expected.tickBase
-	r := base.record
-	if r.Revision != expected.Revision || r.Authority != expected.Authority || r.Fencing != expected.Fencing ||
-		base.key != w.store.recordKey(r.Authority.Entity) || !w.accepts(r, now, step) {
+	r, ok := w.store.motionBase(expected)
+	if !ok || !w.accepts(r, now, step) {
 		return Record{}, nil, ErrMotionRecord
 	}
 	if err := r.State.ApplyKinematics(r.MotionCommand(w.worldBounds, step)); err != nil {

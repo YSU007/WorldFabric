@@ -1,7 +1,9 @@
 package authority
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"os"
 	"strconv"
@@ -215,4 +217,108 @@ func benchmarkNativeMotionHandoffGroup(b *testing.B, grouped bool) {
 			b.Fatalf("unexpected final authority: %+v", row)
 		}
 	}
+}
+
+// BenchmarkNativeTickHandoffPrepare isolates the source prepare from both
+// tick sampling and peer phases. Each operation uses the same entity payload
+// with a fresh migration ID. The read and write counters cover only Prepare.
+func BenchmarkNativeTickHandoffPrepare(b *testing.B) {
+	for _, sample := range []bool{false, true} {
+		name := "full-read"
+		if sample {
+			name = "tick-sample"
+		}
+		b.Run(name, func(b *testing.B) { benchmarkNativeTickHandoffPrepare(b, sample) })
+	}
+}
+
+func benchmarkNativeTickHandoffPrepare(b *testing.B, sample bool) {
+	b.StopTimer()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	store, transport, members := nativeHandoffStore(ctx, b)
+	source, target := memberIdentity(members[0]), members[1]
+	const width = MaxHandoffBatch
+	request := TickHandoffBatch{
+		TargetNode: target.Node, TargetCell: target.Cell, GeometryVersion: 1,
+		Cutoff: time.Unix(10_000, 0).UTC(), Step: time.Second,
+		Moves: make([]HandoffRef, width),
+	}
+	// Rewrite the isolated fixture between iterations to restore exactly
+	// the same source record, without timing reverse handoffs or adding
+	// previous migration snapshots to the read payload.
+	reset := make([]authoritykv.Write, width)
+	private := bytes.Repeat([]byte{0xa5}, 4<<10)
+	for i := range request.Moves {
+		row, err := store.Create(ctx, source, entity.Spec{
+			Kind: "subject", Position: foundation.Vec2{X: 2}, Velocity: foundation.Vec2{X: 10},
+			Components: map[string]entity.Component{"private": {Data: private}},
+		})
+		if err != nil {
+			b.Fatal(err)
+		}
+		id := row.Authority.Entity
+		request.Moves[i].Entity = id
+		timer := Timer{ID: "future", At: request.Cutoff.Add(time.Minute), Command: entity.Command{
+			Target: id, Kind: entity.Move, Vector: foundation.Vec2{X: 4},
+		}}
+		row, err = store.Commit(ctx, source, row, Update{State: row.State, Timers: []Timer{timer}})
+		if err != nil {
+			b.Fatal(err)
+		}
+		data, err := json.Marshal(row)
+		if err != nil {
+			b.Fatal(err)
+		}
+		reset[i] = authoritykv.Write{Key: store.recordKey(id), Data: data}
+	}
+	var total countedScanHTTP
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := range b.N {
+		if i > 0 {
+			ok, err := store.kv.Transact(ctx, nil, reset)
+			if err != nil || !ok {
+				b.Fatalf("reset source fixture: %t, %v", ok, err)
+			}
+		}
+		records, _, err := store.ListTickRevision(ctx, true)
+		if err != nil || len(records) != width {
+			b.Fatalf("sample source fixture: %d records, %v", len(records), err)
+		}
+		intent := "prepare-" + strconv.Itoa(i)
+		for j := range request.Moves {
+			request.Moves[j].ID = intent
+		}
+		*transport = countedScanHTTP{}
+		var prepared TickHandoffPreparation
+		b.StartTimer()
+		if sample {
+			prepared, err = store.BeginTickHandoffBatchFromSample(ctx, source, request, records)
+		} else {
+			prepared, err = store.BeginTickHandoffBatch(ctx, source, request)
+		}
+		b.StopTimer()
+		if err != nil || len(prepared.Included) != width || prepared.Target != target {
+			b.Fatalf("prepare only: %d records, %v", len(prepared.Included), err)
+		}
+		if transport.ranges != 0 || transport.transactions != 2 {
+			b.Fatalf("expected one exact read and one CAS, ranges=%d txns=%d", transport.ranges, transport.transactions)
+		}
+		total.transactions += transport.transactions
+		total.bytes += transport.bytes
+		total.requestBytes += transport.requestBytes
+	}
+	for _, move := range request.Moves {
+		row, err := store.Get(ctx, move.Entity)
+		if err != nil || row.Migration == nil || row.Migration.ID != move.ID || row.Migration.Stage != Transferring ||
+			row.State.Position.X != 2 || row.Migration.Destination.Position.X != 12 ||
+			!bytes.Equal(row.Migration.Destination.Components["private"].Data, private) ||
+			len(row.Timers) != 1 || !sameTimers(row.Timers, row.Migration.Timers) {
+			b.Fatalf("invalid prepared row %d: migration=%v err=%v", move.Entity, row.Migration != nil, err)
+		}
+	}
+	b.ReportMetric(float64(total.transactions)/float64(b.N), "txn_http/op")
+	b.ReportMetric(float64(total.bytes)/float64(b.N), "response_B/op")
+	b.ReportMetric(float64(total.requestBytes)/float64(b.N), "request_B/op")
 }

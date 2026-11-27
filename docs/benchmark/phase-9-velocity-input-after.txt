@@ -1,0 +1,12 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableMMOVelocityInput/local-4         	      40	   8870917 ns/op	         4.000 kv_http/op	         2.000 worker_http/op	   87327 B/op	     856 allocs/op
+BenchmarkDurableMMOVelocityInput/local-4         	      40	   8866487 ns/op	         4.000 kv_http/op	         2.000 worker_http/op	   86866 B/op	     854 allocs/op
+BenchmarkDurableMMOVelocityInput/local-4         	      40	   8047038 ns/op	         4.000 kv_http/op	         2.000 worker_http/op	   87666 B/op	     864 allocs/op
+BenchmarkDurableMMOVelocityInput/remote-4        	      40	   6603815 ns/op	         4.000 kv_http/op	         3.000 worker_http/op	   99842 B/op	     985 allocs/op
+BenchmarkDurableMMOVelocityInput/remote-4        	      40	   9253525 ns/op	         4.000 kv_http/op	         3.000 worker_http/op	  101967 B/op	     985 allocs/op
+BenchmarkDurableMMOVelocityInput/remote-4        	      40	   9457138 ns/op	         4.000 kv_http/op	         3.000 worker_http/op	   99907 B/op	     985 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	5.996s

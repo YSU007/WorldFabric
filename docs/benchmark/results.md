@@ -41,3 +41,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 同 Cell 运动、原生合批移交与热点 Tick](phase-9-cross-handoff-results.md)
 
 [Phase 9 直接提交、目标只读激活和 Worker 复测](phase-9-readonly-activation-results.md)
+
+[Phase 9 权威速度输入、请求数与持续节点节拍](phase-9-velocity-input-results.md)

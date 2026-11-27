@@ -234,4 +234,17 @@
 | Risks | 同一区域的运动与客户端输入仍共享持久存储成本。批准备和阶段推进占据大部分失败样本的移交时间。 |
 | Next Phase | 合并权威端处理重复运动输入所需的读取，验证准备阶段能否在一次一致读取内创建带围栏的移交意图。 |
 
+## Phase 9 · 带回执的速度输入
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 权威 Worker 一次读取带回执速度命令所需记录，再用统一提交逻辑写入。 |
+| Code Changes | 共用命令回执解析与权威提交。速度更新复用实体运动版本逻辑和运动写屏障。 |
+| Architecture Decisions | 校验当前实体、成员、拓扑与回执。迁移或删除后的重复输入仍按原回执处理。相同速度写入回执时保留状态版本。 |
+| Test Results | 定向竞态覆盖原地重放、迁移和删除后的重放、成员或拓扑 CAS 竞争、运动锁、冷记录标记及提交结果未知。真实 HTTP 入口验证操作 ID 去重。`make verify` 和 `make demo` 通过。 |
+| Benchmark Results | 输入所需 etcd 请求从 5 次降至 4 次。本地输入的耗时中位数上升，跨节点入口的中位数下降。 [压测和原始记录](../benchmark/phase-9-velocity-input-results.md) |
+| Known Limitations | 短样本和持续样本仍有低于 18 Hz 的 Worker。 |
+| Risks | 热点位置变化影响实际跨区次数。单输入微基准仅覆盖固定入口和一次操作的服务路径。 |
+| Next Phase | 验证合并跨区准备读取后，热点移交和持续 Worker 节拍的变化。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

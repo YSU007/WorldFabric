@@ -32,6 +32,7 @@ func TestCameraCoverageAcrossWorkersAndLegacyPeer(t *testing.T) {
 		t.Fatal(err)
 	}
 	conf := slg.DefaultConfig()
+	conf.CameraChunkCoverage = true
 	conf.Bounds, conf.ChunkSize = meshConfig.Bounds, meshConfig.ChunkSize
 	departure := time.Unix(100, 0).UTC()
 	conf.Now = func() time.Time { return departure.Add(12 * time.Second) }

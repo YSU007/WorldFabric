@@ -41,6 +41,9 @@ type Config struct {
 	MeshPath     string
 	Worlds       []string
 
+	// SLGChunkCoverage enables coarse candidates for large SLG camera batches.
+	SLGChunkCoverage bool
+
 	// WorkloadStarted runs after setup and marks entry into the measured
 	// workload. A callback error aborts before the first round.
 	WorkloadStarted func(time.Time) error
@@ -61,6 +64,9 @@ func (c Config) prepare() (runConfig, error) {
 	p := runConfig{Config: c}
 	if p.Scenario != "mmo" && p.Scenario != "slg" {
 		return p, fmt.Errorf("scenario must be mmo or slg")
+	}
+	if p.SLGChunkCoverage && p.Scenario != "slg" {
+		return p, fmt.Errorf("slg-chunk-coverage requires the slg scenario")
 	}
 	if p.AOILimit < 0 || (p.Scenario == "slg" && p.AOILimit != 0) {
 		return p, fmt.Errorf("aoi-limit must be nonnegative and is only supported for mmo")

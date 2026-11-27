@@ -146,7 +146,7 @@ func (g *Game) cameraViews(ctx context.Context, selections []cameraSelection) ([
 					bounds.Max.X, bounds.Max.Y = max(bounds.Max.X, region.Max.X), max(bounds.Max.Y, region.Max.Y)
 				}
 			}
-		} else if runtime, ok := g.runtime.(profile.ChunkCandidateRuntime); ok {
+		} else if runtime, ok := g.runtime.(profile.ChunkCandidateRuntime); g.config.CameraChunkCoverage && ok {
 			envelope, coverage, troopCandidates, err := g.cameraChunkCoverage(ctx, selections)
 			if err != nil {
 				return nil, time.Time{}, err

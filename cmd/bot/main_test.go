@@ -67,6 +67,37 @@ func TestParallelismFlagAndMetrics(t *testing.T) {
 	}
 }
 
+func TestSLGChunkCoverageFlag(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		enabled bool
+		code    int
+	}{
+		{name: "default", args: []string{"-scenario", "slg"}},
+		{name: "opt in", args: []string{"-scenario", "slg", "-slg-chunk-coverage"}, enabled: true},
+		{name: "mmo rejected", args: []string{"-slg-chunk-coverage"}, code: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			args := append([]string{"-entities", "2", "-observers", "1", "-movers", "0", "-samples", "1", "-batch-aoi"}, tc.args...)
+			var stdout, stderr bytes.Buffer
+			if code := run(context.Background(), args, &stdout, &stderr); code != tc.code {
+				t.Fatalf("exit %d, want %d: %s", code, tc.code, stderr.String())
+			}
+			if tc.code != 0 {
+				if stdout.Len() != 0 || !strings.Contains(stderr.String(), "requires the slg scenario") {
+					t.Fatalf("invalid combination: stdout=%s stderr=%s", stdout.String(), stderr.String())
+				}
+				return
+			}
+			var report workload.Report
+			if err := json.Unmarshal(stdout.Bytes(), &report); err != nil || report.SLGChunkCoverage != tc.enabled {
+				t.Fatalf("reported coverage=%t, want %t: %v", report.SLGChunkCoverage, tc.enabled, err)
+			}
+		})
+	}
+}
+
 func TestWorkloadStartFileMatchesFormalWindow(t *testing.T) {
 	startFile := filepath.Join(t.TempDir(), "formal-workload")
 	args := []string{"-entities", "10", "-observers", "2", "-movers", "2", "-samples", "1",

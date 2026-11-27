@@ -34,6 +34,7 @@ func newSLG(e *environment) (*slgScenario, error) {
 	conf := slg.DefaultConfig()
 	conf.Bounds, conf.ChunkSize, conf.Now = e.config.bounds, e.config.ChunkSize, e.now
 	conf.ActionHistory = e.config.receiptLimit
+	conf.CameraChunkCoverage = e.config.SLGChunkCoverage
 	if e.config.Distribution == "war" {
 		// The fixture makes both alliances visible to exercise the battle path.
 		conf.Visibility = func(string, entity.View) bool { return true }

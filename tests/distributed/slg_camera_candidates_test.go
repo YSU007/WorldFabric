@@ -58,6 +58,7 @@ func TestSLGCameraCandidatesAcrossUncommittedCells(t *testing.T) {
 		t.Fatal(err)
 	}
 	config := slg.DefaultConfig()
+	config.CameraChunkCoverage = true
 	config.Bounds, config.ChunkSize = cluster.config.Bounds, cluster.config.ChunkSize
 	// Keep the real Worker's timed commands in the future throughout this
 	// deterministic observation. The profile clock advances independently.

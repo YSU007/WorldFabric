@@ -58,6 +58,10 @@ type Config struct {
 	ActionHistory int
 	BattleRange   float64
 	BattleDamage  uint64
+
+	// CameraChunkCoverage enables coarse Chunk candidates for large batches.
+	// The default uses a complete capture after the precise region budget.
+	CameraChunkCoverage bool
 }
 
 func DefaultConfig() Config {

@@ -2,7 +2,6 @@ package slg_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"math"
 	"reflect"
@@ -32,9 +31,18 @@ func (r *coverageRuntime) Query(ctx context.Context, region interest.Region) ([]
 	return r.PlanRuntime.Query(ctx, region)
 }
 
-func (r *coverageRuntime) QueryCandidates(context.Context, []foundation.Bounds, string) ([]entity.View, error) {
+func (r *coverageRuntime) QueryCandidates(ctx context.Context, regions []foundation.Bounds, kind string) ([]entity.View, error) {
 	r.exact++
-	return nil, errors.New("large camera fixture unexpectedly used precise candidate regions")
+	full, err := interest.Rectangle(r.world)
+	if err != nil {
+		return nil, err
+	}
+	views, err := r.PlanRuntime.Query(ctx, full)
+	return slices.DeleteFunc(views, func(view entity.View) bool {
+		return view.Kind != kind && !slices.ContainsFunc(regions, func(region foundation.Bounds) bool {
+			return region.Contains(view.Position)
+		})
+	}), err
 }
 
 func (r *coverageRuntime) QueryChunkCandidates(ctx context.Context, enclosing foundation.Bounds,
@@ -76,6 +84,9 @@ func TestLargeCameraCoveragePreservesExactScenes(t *testing.T) {
 	}
 	r := &coverageRuntime{PlanRuntime: local, world: conf.Bounds}
 	g := game(t, r, conf)
+	bitmapConfig := conf
+	bitmapConfig.CameraChunkCoverage = true
+	bitmap := game(t, r, bitmapConfig)
 	blueTroop := troop(t, g, "blue", -1024)
 	if err := g.March(ctx, "blue", slg.MarchRequest{
 		ID: "crossing-large-mask", Troop: blueTroop, Speed: 2,
@@ -122,24 +133,39 @@ func TestLargeCameraCoveragePreservesExactScenes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, legacy := range []bool{false, true} {
-				r.unsupported, r.mask, r.exact, r.broad = legacy, 0, 0, 0
-				scenes, err := g.CameraBatch(ctx, requests)
+			for _, precise := range []*slg.Game{g, bitmap} {
+				r.mask, r.exact, r.broad = 0, 0, 0
+				if _, err := precise.CameraBatch(ctx, requests[:16]); err != nil || r.mask != 0 || r.exact != 1 || r.broad != 0 {
+					t.Fatalf("small batch did not use the precise query: mask=%d exact=%d broad=%d, err=%v", r.mask, r.exact, r.broad, err)
+				}
+			}
+			for _, policy := range []struct {
+				name        string
+				game        *slg.Game
+				unsupported bool
+				mask, broad int
+			}{
+				{name: "default", game: g, broad: 1},
+				{name: "bitmap", game: bitmap, mask: 1},
+				{name: "mixed workers", game: bitmap, unsupported: true, mask: 1, broad: 1},
+			} {
+				r.unsupported, r.mask, r.exact, r.broad = policy.unsupported, 0, 0, 0
+				r.coverage = nil
+				scenes, err := policy.game.CameraBatch(ctx, requests)
 				if err != nil {
 					t.Fatal(err)
 				}
-				wantBroad := 0
-				if legacy {
-					wantBroad = 1
+				if r.mask != policy.mask || r.exact != 0 || r.broad != policy.broad {
+					t.Fatalf("%s query scope: mask=%d exact=%d broad=%d", policy.name, r.mask, r.exact, r.broad)
 				}
-				if r.mask != 1 || r.exact != 0 || r.broad != wantBroad || len(r.coverage.Bits) != 8192 ||
-					r.coverage.Contains(foundation.Vec2{X: 1024, Y: 1024}) || r.coverage.Contains(foundation.Vec2{X: -1024}) {
-					t.Fatalf("unexpected query scope: mask=%d exact=%d broad=%d", r.mask, r.exact, r.broad)
+				if policy.mask != 0 && (r.coverage == nil || len(r.coverage.Bits) != 8192 ||
+					r.coverage.Contains(foundation.Vec2{X: 1024, Y: 1024}) || r.coverage.Contains(foundation.Vec2{X: -1024})) {
+					t.Fatalf("%s did not construct the expected sparse coverage", policy.name)
 				}
 				for i, request := range requests {
 					want, err := baseline.Camera(ctx, request.Actor, request.Camera)
 					if err != nil || !reflect.DeepEqual(scenes[i], want) {
-						t.Fatalf("camera %d mismatch with full observation, legacy=%t: got=%+v want=%+v err=%v", i, legacy, scenes[i], want, err)
+						t.Fatalf("camera %d mismatch with full observation, policy=%s: got=%+v want=%+v err=%v", i, policy.name, scenes[i], want, err)
 					}
 				}
 				if got := scenes[2].Entities; len(got) != 2 || got[0].ID != blueTroop || got[0].Position.X != 512 ||
@@ -155,6 +181,7 @@ func TestCameraCoverageBudgetPreservesAdmittedCameraRequests(t *testing.T) {
 	ctx := context.Background()
 	f := fixture(t)
 	f.config.ChunkSize = 0.01
+	f.config.CameraChunkCoverage = true
 	r := &coverageRuntime{PlanRuntime: f.local, world: f.config.Bounds}
 	g := game(t, r, f.config)
 	dot := func(x, y float64) slg.CameraRequest {

@@ -14,7 +14,7 @@ SLG 以共享 Runtime 创建城池、资源点和部队。部队的位置可以�
 
 ## 约束
 
-部队候选仍需访问所有 Cell，包括闲置部队。需要部队的视口遇到旧 Worker 或 Runtime 时使用全域采集，超过 256 个不同包络时可以用稳定 Chunk 位图保守收窄静态查询。位图包络超过 262144 个 Chunk 或 Worker 缺少位图能力时仍使用全域采集。远端采集超出单帧时用[有界分页](../protocols/aoi-subscription.md)。增量空间轨迹索引仍待实现。计时器组使用有界列表，持久模式的到期执行精度取决于 Worker 的发现间隔、存储延迟和迁移可用性。独立玩法模块可以用权威命令提供战斗或建设，跨实体事务需要应用层协调。
+部队候选仍需访问所有 Cell，包括闲置部队。超过 256 个不同包络时默认使用全域采集。通过 `slg.Config.CameraChunkCoverage` 可为这类观测启用稳定 Chunk 位图，保守收窄静态候选。压测通过 `bot -slg-chunk-coverage` 或 `tools/capacity.py --slg-chunk-coverage` 启用同一策略，生成的报告用 `slg_chunk_coverage` 记录请求的配置。超过位图的 262144 个 Chunk 包络上限或遇到缺少相关能力的 Worker 时使用全域采集。远端采集超出单帧时用[有界分页](../protocols/aoi-subscription.md)。增量空间轨迹索引仍待实现。计时器组使用有界列表，持久模式的到期执行精度取决于 Worker 的发现间隔、存储延迟和迁移可用性。独立玩法模块可以用权威命令提供战斗或建设，跨实体事务需要应用层协调。
 
 ```sh
 go run ./examples/slg_world

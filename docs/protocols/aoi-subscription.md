@@ -18,4 +18,4 @@ Snapshot 携基线序列。可靠 Enter/Snapshot/Leave 与状态差量带单调�
 
 受 Peer 凭据保护的 `/internal/v3/query/candidates` 接收矩形外包络、有界的矩形并集和可选实体 Kind。Worker 返回储存位置命中并集或 Kind 匹配的公开候选。需要部队的采集从各权威 Cell 取候选，按现有拓扑修订和 Epoch 规则合并。复制缓存按拓扑、来源、矩形并集与 Kind 隔离，离开候选集时通过原有差量删除。直传超限时使用独立游标域 `/internal/v3/query/candidates/page`。旧入口和旧活跃 Peer 支持兼容回退。SLG 在对客户端投影前插值位置、检查准确视口与 Chunk、应用战争迷雾及 LOD。
 
-大批镜头可用互斥字段 `chunk_coverage` 替代矩形并集。覆盖包含稳定 GridCoord 原点、Chunk 大小、宽高和行间无填充的位图，最低有效位对应该字节的首个 Chunk。镜头闭区间的两个端点参与覆盖，世界最大边界仍按半开所有权裁剪。位图至多覆盖 262144 个 Chunk，占用最多 32 KiB。Worker 对静态位置使用相同的 `LocateGrid`，客户端继续执行精确视口和 Chunk、战争迷雾与 LOD。缓存标识包含位图几何和完整位序列。旧入口或 Peer 拒绝位图字段时，Profile 放弃这次候选读并按完整快照重试。
+SLG Profile 显式启用 Chunk 位图时，大批镜头可用互斥字段 `chunk_coverage` 替代矩形并集。覆盖包含稳定 GridCoord 原点、Chunk 大小、宽高和行间无填充的位图，最低有效位对应该字节的首个 Chunk。镜头闭区间的两个端点参与覆盖，世界最大边界仍按半开所有权裁剪。位图至多覆盖 262144 个 Chunk，占用最多 32 KiB。Worker 对静态位置使用相同的 `LocateGrid`，客户端继续执行精确视口和 Chunk、战争迷雾与 LOD。缓存标识包含位图几何和完整位序列。旧入口或 Peer 拒绝位图字段时，Profile 放弃这次候选读并按完整快照重试。

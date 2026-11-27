@@ -35,6 +35,7 @@ type Report struct {
 	Movers                    int               `json:"movers"`
 	NPCPatrol                 bool              `json:"npc_patrol,omitempty"`
 	BatchAOI                  bool              `json:"batch_aoi,omitempty"`
+	SLGChunkCoverage          bool              `json:"slg_chunk_coverage,omitempty"`
 	AOILimit                  int               `json:"aoi_limit,omitempty"`
 	Parallelism               int               `json:"parallelism"`
 	Seed                      int64             `json:"seed"`
@@ -99,7 +100,7 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 		Scenario: config.Scenario, Distribution: config.Distribution, Backend: "local",
 		SimulationMode: string(config.mode), Bounds: config.bounds, ChunkSize: config.ChunkSize, Cells: config.Cells, WorldNodes: 1,
 		Entities: config.Entities, Observers: config.Observers, Movers: config.Movers, NPCPatrol: config.NPCPatrol,
-		BatchAOI: config.BatchAOI, AOILimit: config.AOILimit, Parallelism: config.Parallelism,
+		BatchAOI: config.BatchAOI, SLGChunkCoverage: config.SLGChunkCoverage, AOILimit: config.AOILimit, Parallelism: config.Parallelism,
 		Seed: config.Seed, TickIntervalNS: int64(config.tick),
 		RoundsRequested: config.rounds, DurationRequestedNS: int64(config.Duration), Paced: config.Duration > 0 || config.MeshPath != "",
 		WallStarted: time.Now().UTC(), GoVersion: goRuntime.Version(), OS: goRuntime.GOOS, Architecture: goRuntime.GOARCH,

@@ -30,9 +30,21 @@ type journalReplayOptions struct {
 // commit revision. Every run initially holds at most one response page.
 func (s *Store) replayPagedJournal(ctx context.Context, pager authoritykv.SnapshotPager, prefix string, after int64,
 	visit func(JournalEntry) error, options journalReplayOptions,
-) (last int64, err error) {
+) (int64, error) {
+	last := after
+	err := s.consumePagedJournal(ctx, pager, prefix, journalReplayPosition{revision: after}, options, func(next nextJournalValue) error {
+		var err error
+		last, err = s.deliverJournal(ctx, prefix, after, next, visit)
+		return err
+	})
+	return last, err
+}
+
+func (s *Store) consumePagedJournal(ctx context.Context, pager authoritykv.SnapshotPager, prefix string,
+	position journalReplayPosition, options journalReplayOptions, consume func(nextJournalValue) error,
+) (err error) {
 	if options.pageSize < 1 || options.fanIn < 2 {
-		return after, ErrConflict
+		return ErrConflict
 	}
 	var dir, afterKey string
 	var snapshot int64
@@ -45,39 +57,40 @@ func (s *Store) replayPagedJournal(ctx context.Context, pager authoritykv.Snapsh
 
 	for {
 		if err := ctx.Err(); err != nil {
-			return after, err
+			return err
 		}
 		page, err := pager.ReadSnapshotPage(ctx, prefix, afterKey, snapshot, options.pageSize)
 		if err != nil {
-			return after, err
+			return err
 		}
 		if snapshot == 0 {
 			snapshot = page.Revision
 		}
 		if snapshot <= 0 || page.Revision != snapshot || len(page.Values) > options.pageSize ||
 			(len(page.Values) == 0 && (page.More || afterKey != "")) {
-			return after, errors.New("invalid journal snapshot page")
+			return errors.New("invalid journal snapshot page")
 		}
 		for _, row := range page.Values {
 			if row.Key <= afterKey || !strings.HasPrefix(row.Key, prefix) || row.Revision <= 0 || row.Revision > snapshot {
-				return after, errors.New("invalid journal snapshot row")
+				return errors.New("invalid journal snapshot row")
 			}
 			afterKey = row.Key
 		}
-		values := slices.DeleteFunc(page.Values, func(row authoritykv.Value) bool { return row.Revision <= after })
+		values := slices.DeleteFunc(page.Values, func(row authoritykv.Value) bool { return !position.includes(row) })
 		if !page.More && runCount == 0 {
-			return s.replayJournalValues(ctx, prefix, after, values, visit)
+			slices.SortFunc(values, journalOrder)
+			return consume(journalSliceReader(values))
 		}
 		if len(values) != 0 {
 			if dir == "" {
 				dir, err = os.MkdirTemp(options.tempRoot, "dwe-journal-")
 				if err != nil {
-					return after, err
+					return err
 				}
 			}
 			slices.SortFunc(values, journalOrder)
 			if err := writeJournalRun(ctx, journalRunPath(dir, 0, runCount), journalSliceReader(values)); err != nil {
-				return after, err
+				return err
 			}
 			runCount++
 		}
@@ -88,14 +101,14 @@ func (s *Store) replayPagedJournal(ctx context.Context, pager authoritykv.Snapsh
 
 	pass, runCount, err := compactJournalRuns(ctx, dir, runCount, options.fanIn)
 	if err != nil {
-		return after, err
+		return err
 	}
 	merge, err := openJournalMerge(dir, pass, 0, runCount)
 	if err != nil {
-		return after, err
+		return err
 	}
 	defer func() { err = errors.Join(err, merge.close()) }()
-	return s.deliverJournal(ctx, prefix, after, merge.next, visit)
+	return consume(merge.next)
 }
 
 func journalSliceReader(values []authoritykv.Value) nextJournalValue {

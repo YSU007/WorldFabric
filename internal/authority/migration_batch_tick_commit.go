@@ -2,7 +2,6 @@ package authority
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 
 	"distributed_world_engine/internal/authoritykv"
@@ -73,7 +72,7 @@ func (s *Store) commitSealedHandoff(ctx context.Context, proof *tickHandoffCommi
 		migration := *sealed.Migration
 		migration.Stage = TargetReady
 		sealed.Migration = &migration
-		ready, err := json.Marshal(sealed)
+		ready, err := s.encodeCompactEligibleRecord(sealed)
 		if err != nil {
 			return nil, err
 		}
@@ -98,7 +97,7 @@ func (s *Store) commitSealedHandoff(ctx context.Context, proof *tickHandoffCommi
 				checks = append(checks, check)
 			}
 		}
-		data, err := json.Marshal(plan.record)
+		data, err := s.encodeCompactEligibleRecord(plan.record)
 		if err != nil {
 			return nil, err
 		}

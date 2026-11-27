@@ -3,7 +3,6 @@ package authority
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"math"
 	"slices"
@@ -278,7 +277,7 @@ func (w *MotionWriter) prepare(expected Record, now time.Time, step time.Duratio
 	if len(r.State.Components) == 0 {
 		r.State.Components = nil
 	}
-	encoded, err := json.Marshal(r)
+	encoded, err := w.store.encodeCompactEligibleRecord(r)
 	return r, encoded, err
 }
 

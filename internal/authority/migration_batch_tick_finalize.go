@@ -67,7 +67,7 @@ func (s *Store) FinalizeTickHandoffBatch(ctx context.Context, target, source mes
 		if err != nil {
 			return err
 		}
-		data, err := json.Marshal(committed.record)
+		data, err := s.encodeCompactEligibleRecord(committed.record)
 		if err != nil {
 			return err
 		}

@@ -66,6 +66,9 @@ type Update struct {
 type Store struct {
 	kv     authoritykv.Store
 	prefix string
+
+	// compactRecords is only set by the isolated native encoding benchmark.
+	compactRecords bool
 }
 
 // Namespace is the stable, unambiguous world/space storage namespace.
@@ -210,8 +213,12 @@ func (s *Store) decodeList(values []authoritykv.Value, forTick bool) ([]Record, 
 }
 
 func decodeRecord(value authoritykv.Value) (Record, error) {
+	raw, err := decodeCompactRecordBytes(value.Data)
+	if err != nil {
+		return Record{}, fmt.Errorf("decode entity authority record: %w", err)
+	}
 	var r Record
-	if err := json.Unmarshal(value.Data, &r); err != nil {
+	if err := json.Unmarshal(raw, &r); err != nil {
 		return Record{}, fmt.Errorf("decode entity authority record: %w", err)
 	}
 	if r.Authority.Entity == 0 || r.Authority.Epoch == 0 || r.Fencing == "" ||

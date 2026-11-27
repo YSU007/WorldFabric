@@ -2,7 +2,6 @@ package authority
 
 import (
 	"context"
-	"encoding/json"
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
@@ -94,7 +93,7 @@ func (s *Store) advanceHandoffBatch(ctx context.Context, actor, source, target m
 			checks = append(checks, s.recordCheck(current))
 			continue
 		}
-		data, err := json.Marshal(plan.record)
+		data, err := s.encodeCompactEligibleRecord(plan.record)
 		if err != nil {
 			return nil, err
 		}

@@ -172,7 +172,8 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 		result.Revision = sealed[0].Revision
 	}
 	// The target changes only the stage of the canonical record before the
-	// Commit. Reuse the Prepare sizes to avoid retaining an oversized proof.
+	// Commit. Reuse the uncompressed Prepare sizes to avoid retaining an
+	// oversized proof. The compact output can only be smaller than JSON.
 	readyBytes := plan.recordBytes + len(sealed)*(len(TargetReady)-len(Transferring))
 	if _, ok := s.kv.(authoritykv.ValueRevisionStore); ok && readyBytes <= maxReadyCompareBytes {
 		result.commit = &tickHandoffCommitProof{

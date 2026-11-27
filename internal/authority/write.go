@@ -21,52 +21,77 @@ func (s *Store) Create(ctx context.Context, actor mesh.Identity, spec entity.Spe
 	if err := spec.Validate(); err != nil {
 		return Record{}, err
 	}
+	record, _, err := s.create(ctx, actor, spec, nil)
+	return record, err
+}
+
+func (s *Store) create(ctx context.Context, actor mesh.Identity, spec entity.Spec, operation *spawnOperation) (Record, bool, error) {
 	key := s.nextIDKey()
 	for {
 		if err := ctx.Err(); err != nil {
-			return Record{}, err
+			return Record{}, false, err
+		}
+		if operation != nil {
+			replay, found, err := s.replaySpawn(ctx, *operation)
+			if err != nil || found {
+				return replay, found, err
+			}
 		}
 		member, memberCheck, err := s.currentMember(ctx, actor)
 		if err != nil {
-			return Record{}, err
+			return Record{}, false, err
 		}
 		topology, err := s.topologyAt(ctx)
 		if err != nil {
-			return Record{}, err
+			return Record{}, false, err
 		}
 		if topology.frozen(member.Cell) {
-			return Record{}, ErrFrozen
+			return Record{}, false, ErrFrozen
 		}
 		if !topology.allows(member.Node, member.Cell, spec.Position) {
-			return Record{}, ErrFenced
+			return Record{}, false, ErrFenced
 		}
 		sequence, revision, err := s.readEntitySequence(ctx)
 		if err != nil {
-			return Record{}, err
+			return Record{}, false, err
 		}
 		if sequence == math.MaxUint64 {
-			return Record{}, entity.ErrExhausted
+			return Record{}, false, entity.ErrExhausted
 		}
 		id := foundation.EntityID(sequence + 1)
 		record, err := entity.NewRecord(id, spec)
 		if err != nil {
-			return Record{}, err
+			return Record{}, false, err
 		}
 		fencing, err := newFence()
 		if err != nil {
-			return Record{}, err
+			return Record{}, false, err
 		}
 		next := Record{Authority: assign(id, 1, member), Fencing: fencing, State: record.Snapshot()}
 		checks := []authoritykv.Check{memberCheck, {Key: key, Revision: revision}, s.recordCheck(next), s.topologyCheck(topology)}
 		writes := []authoritykv.Write{{Key: key, Data: strconv.AppendUint(nil, uint64(id), 10)}}
+		if operation != nil {
+			record, committed, err := s.writeSpawn(ctx, next, *operation, checks, writes)
+			if err != nil && (committed || errors.Is(err, authoritykv.ErrResultUnknown)) {
+				replay, found, lookupErr := s.replaySpawn(ctx, *operation)
+				if lookupErr == nil && found {
+					return replay, true, nil
+				}
+				return Record{}, false, errors.Join(err, lookupErr)
+			}
+			if err != nil || committed {
+				return record, false, err
+			}
+			continue
+		}
 		r, ok, err := s.writeRecord(ctx, next, workRecipients{}, checks, writes)
 		if err != nil {
 			// A caller seeing an unknown result can query the candidate ID and
 			// compare its fencing token before concluding that Create applied.
-			return next, err
+			return next, false, err
 		}
 		if ok {
-			return r, nil
+			return r, false, nil
 		}
 	}
 }

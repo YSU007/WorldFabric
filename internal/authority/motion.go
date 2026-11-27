@@ -194,8 +194,22 @@ func (w *MotionWriter) Commit(ctx context.Context, records []Record, now time.Ti
 // outside the transaction's topology fence. Such rows may reflect a newer
 // topology and need validation before projection.
 func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record, now time.Time, step time.Duration) ([]Record, bool, error) {
+	batch, err := w.planMotion(records, now, step)
+	if err != nil {
+		return nil, false, err
+	}
+	return w.commitMotionPlan(ctx, batch)
+}
+
+type motionPlan struct {
+	checks  []authoritykv.Check
+	writes  []authoritykv.Write
+	records []Record
+}
+
+func (w *MotionWriter) planMotion(records []Record, now time.Time, step time.Duration) (motionPlan, error) {
 	if len(records) == 0 || len(records) > MaxMotionBatch {
-		return nil, false, ErrMotionLimit
+		return motionPlan{}, ErrMotionLimit
 	}
 	s := w.store
 	checks := make([]authoritykv.Check, motionFenceChecks, len(records)+motionFenceChecks)
@@ -207,11 +221,11 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 	for _, expected := range records {
 		result, data, err := w.prepare(expected, now, step)
 		if err != nil {
-			return nil, false, err
+			return motionPlan{}, err
 		}
 		id := result.Authority.Entity
 		if _, exists := seen[id]; exists {
-			return nil, false, ErrMotionRecord
+			return motionPlan{}, ErrMotionRecord
 		}
 		seen[id] = struct{}{}
 		check := s.recordCheck(result)
@@ -224,20 +238,26 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 			writes = append(writes, authoritykv.Write{Key: key, Data: workIndexV1})
 		}
 		if len(checks) > maxMotionOperationsPerList || len(writes) > maxMotionOperationsPerList || encodedBytes > maxMotionBytes {
-			return nil, false, ErrMotionLimit
+			return motionPlan{}, ErrMotionLimit
 		}
 		results = append(results, result)
 	}
+	return motionPlan{checks: checks, writes: writes, records: results}, nil
+}
+
+func (w *MotionWriter) commitMotionPlan(ctx context.Context, batch motionPlan) ([]Record, bool, error) {
+	s := w.store
+	results := batch.records
 	var ok bool
 	var revision int64
 	var err error
 	if backend, exposesRevision := s.kv.(authoritykv.RevisionStore); exposesRevision {
-		ok, revision, err = backend.TransactRevision(ctx, checks, writes)
+		ok, revision, err = backend.TransactRevision(ctx, batch.checks, batch.writes)
 	} else {
-		ok, err = s.kv.Transact(ctx, checks, writes)
+		ok, err = s.kv.Transact(ctx, batch.checks, batch.writes)
 	}
 	if err != nil {
-		if len(records) > 1 && errors.Is(err, authoritykv.ErrTransactionLimit) && !errors.Is(err, authoritykv.ErrResultUnknown) {
+		if len(results) > 1 && errors.Is(err, authoritykv.ErrTransactionLimit) && !errors.Is(err, authoritykv.ErrResultUnknown) {
 			return nil, false, errors.Join(ErrMotionLimit, err)
 		}
 		return nil, false, err

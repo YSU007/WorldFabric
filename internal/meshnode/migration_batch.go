@@ -263,8 +263,7 @@ func (n *Node) acceptHandoffBatch(ctx context.Context, notice mesh.MigrationBatc
 	}
 	refs := batchRefs(notice.Moves)
 	if stage == authority.TargetReady {
-		_, err := n.store.AdvanceBatch(ctx, n.identity(), notice.Source, n.identity(), refs, stage)
-		return err
+		return n.store.MarkHandoffBatchReady(ctx, n.identity(), notice.Source, refs)
 	}
 	// Activation publishes an already committed snapshot. It never
 	// changes the authority row, so local motion need not yield its lock.

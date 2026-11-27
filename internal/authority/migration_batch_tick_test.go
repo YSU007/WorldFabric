@@ -90,7 +90,7 @@ func TestBeginTickHandoffBatchReadsAndPreparesOnce(t *testing.T) {
 		m := row.Migration
 		if !hasStamp || row.Revision != barrier.Revision || stamp.Revision != barrier.Revision ||
 			row.Authority != original.Authority || row.Fencing != original.Fencing || !reflect.DeepEqual(row.State, original.State) ||
-			m == nil || m.ID != ref.ID || m.Stage != Preparing || m.Source != source || m.Target != target ||
+			m == nil || m.ID != ref.ID || m.Stage != Transferring || m.Source != source || m.Target != target ||
 			m.GeometryVersion != request.GeometryVersion || m.TargetEpoch != original.Authority.Epoch+1 ||
 			m.Destination.Position.X != original.State.Position.X+original.State.Velocity.X ||
 			m.Destination.Version != original.State.Version+1 || m.Destination.ViewVersion != original.State.ViewVersion+1 ||
@@ -207,7 +207,7 @@ func TestBeginTickHandoffBatchRetainsUnknownIntent(t *testing.T) {
 	}
 	for _, ref := range reqWithoutFirst.Moves {
 		current := storedRecord(t, s, ref.Entity)
-		if current.Migration == nil || current.Migration.ID != ref.ID || current.Migration.Stage != Preparing {
+		if current.Migration == nil || current.Migration.ID != ref.ID || current.Migration.Stage != Transferring {
 			t.Fatalf("lost ACK changed original migration: %+v", current)
 		}
 	}
@@ -236,12 +236,66 @@ func TestBeginTickHandoffBatchUsesMemberPresentAtRead(t *testing.T) {
 			t.Fatalf("prepared intent points to the replaced target: %+v", row)
 		}
 	}
+	reads, writes := kv.batchReads, kv.writes
 	for _, stage := range []Stage{Frozen, Transferring} {
-		if _, err := s.AdvanceBatch(ctx, source, source, newTarget, request.Moves, stage); err != nil {
-			t.Fatal(err)
+		if rows, err := s.AdvanceBatch(ctx, source, source, newTarget, request.Moves, stage); err != nil ||
+			len(rows) != len(request.Moves) || rows[0].Migration.Stage != Transferring {
+			t.Fatalf("compatibility replay to %s: %+v %v", stage, rows, err)
 		}
+	}
+	if kv.batchReads != reads+2 || kv.writes != writes {
+		t.Fatalf("legacy phases rewrote the already sealed snapshot: reads=%d writes=%d", kv.batchReads-reads, kv.writes-writes)
 	}
 	if rows, err := s.AdvanceBatch(ctx, oldTarget, source, oldTarget, request.Moves, TargetReady); rows != nil || !errors.Is(err, ErrFenced) {
 		t.Fatalf("replaced target accepted the original intent: %+v, %v", rows, err)
+	}
+}
+
+func TestTickHandoffTransferRequiresReadyAndFencesLateReadyAfterAbort(t *testing.T) {
+	ctx := context.Background()
+	kv := &handoffKV{Memory: authoritykv.NewMemory()}
+	s, source, target := setupTopology(t, kv)
+	index := openWorkIndex(t, s)
+	starts := batchStarts(t, s, source, target, 2)
+	request := tickBatchRequest(target, starts)
+	prepared, err := s.BeginTickHandoffBatch(ctx, source, request)
+	if err != nil || len(prepared.Included) != len(starts) {
+		t.Fatalf("batch did not prepare: %+v %v", prepared, err)
+	}
+	for _, entry := range starts {
+		id := entry.Expected.Authority.Entity
+		row := storedRecord(t, s, id)
+		if _, err := s.Commit(ctx, source, row, Update{State: row.State, Timers: row.Timers}); !errors.Is(err, ErrFrozen) {
+			t.Fatalf("frozen source could mutate %d: %v", id, err)
+		}
+		if _, err := s.Commit(ctx, target, row, Update{State: row.State, Timers: row.Timers}); !errors.Is(err, ErrFenced) {
+			t.Fatalf("pending destination could mutate %d: %v", id, err)
+		}
+	}
+	targetRows, err := index.List(ctx, target.Node, false)
+	if err != nil || len(targetRows.Records) != 0 {
+		t.Fatalf("transfer before Ready registered target work: %+v %v", targetRows, err)
+	}
+	if _, err := s.AdvanceBatch(ctx, source, source, target, request.Moves, Committed); !errors.Is(err, ErrConflict) {
+		t.Fatalf("batch committed before Ready: %v", err)
+	}
+	first := request.Moves[0]
+	if _, err := s.Advance(ctx, source, first.Entity, first.ID, Aborted); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AdvanceBatch(ctx, target, source, target, request.Moves, TargetReady); !errors.Is(err, ErrConflict) {
+		t.Fatalf("late Ready revived aborted member: %v", err)
+	}
+	for i, ref := range request.Moves {
+		row := storedRecord(t, s, ref.Entity)
+		want := Transferring
+		if i == 0 {
+			want = Aborted
+		}
+		initial := starts[i].Expected
+		if row.Migration.Stage != want || row.Authority != initial.Authority || row.Fencing != initial.Fencing ||
+			!reflect.DeepEqual(row.State, initial.State) || !sameTimers(row.Timers, initial.Timers) {
+			t.Fatalf("failed Ready changed row %d: %+v", ref.Entity, row)
+		}
 	}
 }

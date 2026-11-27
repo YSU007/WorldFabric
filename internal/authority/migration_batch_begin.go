@@ -104,7 +104,7 @@ func (s *Store) BeginBatch(ctx context.Context, actor mesh.Identity, entries []H
 		if current.Revision != entry.Expected.Revision {
 			return nil, ErrConflict
 		}
-		prepared, err := s.appendBatchPreparation(ctx, reads.get, &plan, current, actor, request, now)
+		prepared, err := s.appendBatchPreparation(ctx, reads.get, &plan, current, actor, request, Preparing, now)
 		if err != nil {
 			return nil, err
 		}
@@ -134,7 +134,7 @@ func (s *Store) newBeginBatchPlan(count int, source, target authoritykv.Check, t
 }
 
 func (s *Store) appendBatchPreparation(ctx context.Context, get readKey, plan *beginBatchPlan, current Record,
-	actor mesh.Identity, request Migration, now time.Time,
+	actor mesh.Identity, request Migration, stage Stage, now time.Time,
 ) (Record, error) {
 	timers, err := migrationTimers(current, request)
 	if err != nil {
@@ -152,6 +152,7 @@ func (s *Store) appendBatchPreparation(ctx context.Context, get readKey, plan *b
 	}
 	before := workTargets(current)
 	move := preparingMigration(current, actor, request, timers, now)
+	move.Stage = stage
 	current.Migration = &move
 	data, err := json.Marshal(current)
 	if err != nil {

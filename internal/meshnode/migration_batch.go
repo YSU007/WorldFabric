@@ -175,16 +175,8 @@ func batchRefs(moves []mesh.MigrationNotice) []authority.HandoffRef {
 func (n *Node) executeHandoffBatch(ctx context.Context, records []authority.Record, batch tickHandoffBatch) error {
 	target := mesh.Identity{Node: batch.target.Node, Incarnation: batch.target.Incarnation}
 	refs := batchRefs(batch.notice.Moves)
+	// A confirmed fixed-Tick prepare already persisted Transferring.
 	started := time.Now()
-	for _, stage := range []authority.Stage{authority.Frozen, authority.Transferring} {
-		if _, err := n.store.AdvanceBatch(ctx, n.identity(), batch.notice.Source, target, refs, stage); err != nil {
-			n.load.observeHandoffBatchStage(handoffBatchFreeze, started, err)
-			return err
-		}
-	}
-	n.load.observeHandoffBatchStage(handoffBatchFreeze, started, nil)
-
-	started = time.Now()
 	readyErr := n.callHandoffBatch(ctx, batch, readyBatchPath)
 	n.load.observeHandoffBatchStage(handoffBatchReady, started, readyErr)
 

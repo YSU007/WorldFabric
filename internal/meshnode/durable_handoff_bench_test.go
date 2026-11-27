@@ -139,8 +139,12 @@ func TestBatchActivationPublishesWhileMotionHoldsWriteLock(t *testing.T) {
 		for j := range metric.buckets {
 			count += metric.buckets[j].Load()
 		}
-		if count != 1 {
-			t.Fatalf("stage %s recorded %d attempts, expected one", name, count)
+		want := uint64(1)
+		if handoffBatchStage(i) == handoffBatchFreeze {
+			want = 0
+		}
+		if count != want {
+			t.Fatalf("stage %s recorded %d attempts, expected %d", name, count, want)
 		}
 	}
 }

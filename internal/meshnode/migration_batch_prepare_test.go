@@ -101,8 +101,21 @@ func TestTickHandoffPreparationUsesOneReadAndOneCAS(t *testing.T) {
 		at := prepared.indices[i]
 		record, err := source.store.Get(ctx, notice.Entity)
 		if err != nil || notice.Entity != fixture.ids[at] || notice.MigrationID == "" || record.Migration == nil ||
-			record.Migration.ID != notice.MigrationID || record.Migration.Stage != authority.Preparing {
+			record.Migration.ID != notice.MigrationID || record.Migration.Stage != authority.Transferring {
 			t.Fatalf("notice %d diverged from its prepared entity: %+v, %+v, %v", i, notice, record, err)
+		}
+	}
+	before := kv.casAttempts.Load()
+	if err := source.executeHandoffBatch(ctx, fixture.before, prepared); err != nil {
+		t.Fatal(err)
+	}
+	// The only remaining writes are Ready and the authority commit.
+	if after := kv.casAttempts.Load() - before; after != 2 {
+		t.Fatalf("transfer after a confirmed preparation used %d writes, want Ready and Commit", after)
+	}
+	for _, index := range prepared.indices {
+		if !target.owns(fixture.before[index]) || fixture.before[index].Migration.Stage != authority.Committed {
+			t.Fatalf("target did not commit the expected authority: %+v", fixture.before[index])
 		}
 	}
 }
@@ -139,6 +152,9 @@ func verifyLostPreparationACK(t *testing.T, backend prepareTestBackend) {
 			len(kv.lostRows), kv.prepareCount.Load(), source.load.handoffBatchRecoveries.Load())
 	}
 	for _, prepared := range kv.lostRows {
+		if prepared.Migration == nil || prepared.Migration.Stage != authority.Transferring {
+			t.Fatalf("accepted CAS did not seal the intended transfer: %+v", prepared.Migration)
+		}
 		record, err := source.store.Get(ctx, prepared.Authority.Entity)
 		if err != nil || !target.owns(record) || record.Authority.Epoch != prepared.Authority.Epoch+1 ||
 			record.Fencing == prepared.Fencing || record.State.Position != (foundation.Vec2{X: 1, Y: prepared.State.Position.Y}) ||

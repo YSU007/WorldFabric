@@ -18,7 +18,7 @@ const (
 
 var handoffBatchStageNames = [handoffBatchStageCount]string{
 	handoffBatchPrepare:  "prepare",
-	handoffBatchFreeze:   "freeze_transfer",
+	handoffBatchFreeze:   "freeze_transfer", // Retained for dashboards of earlier workers.
 	handoffBatchReady:    "peer_ready",
 	handoffBatchCommit:   "commit",
 	handoffBatchActivate: "peer_activate",

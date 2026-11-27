@@ -30,8 +30,10 @@ type TickHandoffPreparation struct {
 	Included []int
 }
 
-// BeginTickHandoffBatch calculates and prepares a pure motion batch from one
-// linearizable read and one transaction. A known failure returns no selected
+// BeginTickHandoffBatch calculates and freezes a pure motion batch from one
+// linearizable read and one transaction. The persisted snapshot is ready for
+// transfer, but the source owns the record until the target acknowledges it
+// durably and the authority CAS commits. A known failure returns no selected
 // moves. A potentially applied batch returns the original request indices.
 func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, request TickHandoffBatch) (TickHandoffPreparation, error) {
 	var result TickHandoffPreparation
@@ -120,7 +122,8 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 	changed := make([]int, 0, count)
 	startedAt := time.Now().UTC()
 	for i, current := range captured {
-		if identity(current.Authority) != actor || current.Authority.Cell != source.Cell || !current.BeforeMotion(request.Cutoff) {
+		if current.Authority != assign(current.Authority.Entity, current.Authority.Epoch, source) ||
+			!current.BeforeMotion(request.Cutoff) {
 			continue
 		}
 		command := current.MotionCommand(topology.Bounds, request.Step)
@@ -137,7 +140,9 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 			ID: request.Moves[i].ID, Target: memberIdentity(target), TargetCell: target.Cell,
 			GeometryVersion: topology.EffectiveGeometryVersion(), Destination: destination,
 		}
-		prepared, err := s.appendBatchPreparation(ctx, reads.get, &plan, current, actor, move, startedAt)
+		// The same CAS freezes source writes and publishes the sealed
+		// snapshot. A target may record Ready only in a later fenced CAS.
+		prepared, err := s.appendBatchPreparation(ctx, reads.get, &plan, current, actor, move, Transferring, startedAt)
 		if err != nil {
 			return TickHandoffPreparation{}, err
 		}

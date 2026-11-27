@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -46,6 +47,7 @@ func run(ctx context.Context, args []string) error {
 	interval := flags.Duration("tick", 0, "MMO gameplay tick interval override")
 	maxSessions := flags.Int("max-sessions", 0, "bounded concurrent sessions")
 	idleTTL := flags.Duration("session-idle-ttl", 0, "expire idle player sessions (0 disables)")
+	reserveTTL := flags.Duration("join-reserve-ttl", 0, "expire unclaimed durable joins (0 disables)")
 	maxVisible := flags.Int("max-visible", gateway.DefaultMaxEntities, "nearest authorized entities per session")
 	npc := flags.Bool("npc", false, "spawn an NPC at the world center")
 	var diagnostics ops.Config
@@ -58,6 +60,13 @@ func run(ctx context.Context, args []string) error {
 	}
 	if *maxVisible == 0 {
 		*maxVisible = gateway.DefaultMaxEntities
+	}
+	recoverySecret, err := hex.DecodeString(os.Getenv("DWE_JOIN_RECOVERY_SECRET"))
+	if err != nil {
+		return errors.New("DWE_JOIN_RECOVERY_SECRET must contain a hexadecimal secret")
+	}
+	if (*reserveTTL != 0 || len(recoverySecret) != 0) && *configPath == "" {
+		return errors.New("durable join recovery requires mesh mode")
 	}
 
 	capture, err := telemetry.New("gatewayd", diagnostics.TraceEndpoint)
@@ -99,6 +108,7 @@ func run(ctx context.Context, args []string) error {
 	}
 	session, err := gateway.New(game, gateway.Config{
 		JoinToken: *joinToken, MaxSessions: *maxSessions, MaxEntities: *maxVisible, IdleTTL: *idleTTL,
+		JoinReserveTTL: *reserveTTL, JoinRecoverySecret: recoverySecret,
 	})
 	if err != nil {
 		return err

@@ -30,27 +30,31 @@ const DefaultMaxEntities = 512
 // Config sets in-memory session limits. IdleTTL zero disables idle expiry.
 // RunSessionExpiry performs cleanup when expiry is enabled.
 type Config struct {
-	JoinToken     string
-	MaxSessions   int
-	MaxEntities   int
-	MaxFrameBytes int
-	IdleTTL       time.Duration
+	JoinToken          string
+	MaxSessions        int
+	MaxEntities        int
+	MaxFrameBytes      int
+	IdleTTL            time.Duration
+	JoinReserveTTL     time.Duration
+	JoinRecoverySecret []byte
 }
 
 type Gateway struct {
-	game   profile.PlayerGame
-	config Config
-	routes *http.ServeMux
-	now    func() time.Time
+	game      profile.PlayerGame
+	config    Config
+	routes    *http.ServeMux
+	now       func() time.Time
+	admission *pendingAdmission
 
 	mu       sync.RWMutex
 	sessions map[[sha256.Size]byte]*session
 }
 
 type session struct {
-	entity foundation.EntityID
-	gate   chan struct{}
-	stream replicaStream
+	entity  foundation.EntityID
+	gate    chan struct{}
+	stream  replicaStream
+	pending *pendingSession
 
 	// Set lastActivity before publishing the entity, then hold the session gate
 	// for activity and retry updates. Expired tokens are rejected while cleanup
@@ -82,6 +86,9 @@ func New(game profile.PlayerGame, config Config) (*Gateway, error) {
 	g.routes.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		mesh.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
+	if err := g.configurePendingAdmission(); err != nil {
+		return nil, err
+	}
 	g.routes.HandleFunc("POST /v1/join", g.join)
 	g.routes.HandleFunc("POST /v1/input", g.withSession(g.input))
 	g.routes.HandleFunc("POST /v1/strike", g.withSession(g.strike))
@@ -161,6 +168,10 @@ func (g *Gateway) reserveSession() (string, [sha256.Size]byte, *session, error) 
 type sessionHandler func(http.ResponseWriter, *http.Request, *session, [sha256.Size]byte)
 
 func (g *Gateway) withSession(handler sessionHandler) http.HandlerFunc {
+	return g.sessionRoute(handler, false)
+}
+
+func (g *Gateway) sessionRoute(handler sessionHandler, acceptsPending bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !bearer || len(token) != base64.RawURLEncoding.EncodedLen(sha256.Size) {
@@ -188,12 +199,21 @@ func (g *Gateway) withSession(handler sessionHandler) http.HandlerFunc {
 			return
 		}
 		// A leave may have removed this record before the gate was acquired.
-		if !g.hasSession(digest, player) || (g.config.IdleTTL > 0 && g.markExpired(player)) {
+		if !g.hasSession(digest, player) {
+			unauthorized(w)
+			return
+		}
+		unclaimed := player.pending != nil && !player.pending.claimed
+		if unclaimed && !acceptsPending {
+			mesh.WriteError(w, http.StatusConflict, "join_claim_required", "claim the reserved player before sending actions")
+			return
+		}
+		if !unclaimed && g.config.IdleTTL > 0 && g.markExpired(player) {
 			unauthorized(w)
 			return
 		}
 		handler(w, r, player, digest)
-		if g.config.IdleTTL > 0 {
+		if !unclaimed && g.config.IdleTTL > 0 {
 			player.lastActivity = g.now()
 		}
 	}
@@ -293,6 +313,8 @@ func writeGameError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, profile.ErrInput), errors.Is(err, entity.ErrInvalid):
 		status = http.StatusBadRequest
+	case errors.Is(err, profile.ErrJoinExpired):
+		status = http.StatusGone
 	case errors.Is(err, profile.ErrDenied):
 		status = http.StatusForbidden
 	case errors.Is(err, entity.ErrNotFound):
@@ -309,6 +331,8 @@ func writeGameError(w http.ResponseWriter, err error) {
 		mesh.WriteError(w, status, "invalid_action", "invalid player action")
 	case http.StatusForbidden:
 		mesh.WriteError(w, status, "denied", "player action is unavailable")
+	case http.StatusGone:
+		mesh.WriteError(w, status, "join_expired", "player reservation expired")
 	case http.StatusNotFound:
 		mesh.WriteError(w, status, "entity_missing", "entity is unavailable")
 	case http.StatusConflict:

@@ -23,10 +23,14 @@ type KeyedSpawnRequest struct {
 }
 
 func (r KeyedSpawnRequest) Validate() error {
-	if len(r.ID) == 0 || len(r.ID) > 96 || !utf8.ValidString(r.ID) || strings.TrimSpace(r.ID) != r.ID {
+	if !validCreationID(r.ID) {
 		return entity.ErrInvalid
 	}
 	return r.Spec.Validate()
+}
+
+func validCreationID(id string) bool {
+	return len(id) != 0 && len(id) <= 96 && utf8.ValidString(id) && strings.TrimSpace(id) == id
 }
 
 // KeyedSpawnResult confirms the allocated ID. A lookup miss returns Entity

@@ -76,6 +76,7 @@ func (n *Node) Handler() http.Handler {
 	n.topologyHandlers(mux)
 	n.profileHandlers(mux)
 	n.keyedSpawnHandlers(mux)
+	n.pendingJoinHandlers(mux)
 	n.planHandlers(mux)
 	n.chunkHandlers(mux)
 	n.observationHandlers(mux)
@@ -133,6 +134,8 @@ func writeResult(w http.ResponseWriter, value any, err error) {
 	case errors.Is(err, ErrPeerUnavailable), errors.Is(err, meshdir.ErrUnavailable),
 		errors.Is(err, authority.ErrNoMember), errors.Is(err, authoritykv.ErrUnavailable), errors.Is(err, authoritykv.ErrResultUnknown):
 		mesh.WriteError(w, http.StatusServiceUnavailable, "unavailable", "required mesh authority or region unavailable")
+	case errors.Is(err, authority.ErrJoinExpired):
+		mesh.WriteError(w, http.StatusGone, mesh.JoinExpiredCode, "pending join expired")
 	case errors.Is(err, entity.ErrNotFound), errors.Is(err, meshdir.ErrNotFound), errors.Is(err, authority.ErrNotFound):
 		mesh.WriteError(w, http.StatusNotFound, "entity_not_found", "entity unavailable")
 	case errors.Is(err, entity.ErrVersionConflict):

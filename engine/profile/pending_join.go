@@ -35,6 +35,7 @@ type JoinGrant struct {
 type PendingJoinRuntime interface {
 	CreatePendingJoin(ctx context.Context, id string, spec entity.Spec, ttl time.Duration) (JoinGrant, error)
 	ClaimPendingJoin(ctx context.Context, id string, entity foundation.EntityID, claimant string) (JoinGrant, error)
+	LookupPendingJoin(ctx context.Context, id string) (JoinGrant, bool, error)
 }
 
 // PendingJoinGame prepares an entity without admitting a local player.
@@ -42,4 +43,5 @@ type PendingJoinRuntime interface {
 type PendingJoinGame interface {
 	CreatePendingJoin(ctx context.Context, id string, request JoinRequest, ttl time.Duration) (JoinGrant, error)
 	ClaimPendingJoin(ctx context.Context, id string, entity foundation.EntityID, claimant string) (JoinGrant, error)
+	LookupPendingJoin(ctx context.Context, id string) (JoinGrant, bool, error)
 }

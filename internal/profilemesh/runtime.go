@@ -231,6 +231,8 @@ func mapError(err error) error {
 		return fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	switch {
+	case status.Status == http.StatusGone && status.Code == mesh.JoinExpiredCode:
+		return profile.ErrJoinExpired
 	case status.Status == http.StatusNotFound:
 		return entity.ErrNotFound
 	case status.Code == "version_conflict":

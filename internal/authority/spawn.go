@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"time"
 	"unicode/utf8"
 
 	"distributed_world_engine/engine/entity"
@@ -24,13 +25,15 @@ type SpawnKey struct {
 }
 
 type spawnOperation struct {
-	key    string
-	digest string
+	key          string
+	digest       string
+	joinDeadline time.Time
 }
 
 type spawnReceipt struct {
 	Entity foundation.EntityID `json:"entity"`
 	Digest string              `json:"digest"`
+	Join   *joinReservation    `json:"join,omitempty"`
 }
 
 // CreateKeyed allocates an entity and stores the spawn receipt in one
@@ -57,8 +60,9 @@ func (s *Store) LookupSpawn(ctx context.Context, key SpawnKey, spec entity.Spec)
 }
 
 func (s *Store) prepareSpawn(key SpawnKey, spec entity.Spec) (spawnOperation, entity.Spec, error) {
-	if !validName(key.Scope) || !validName(key.ID) {
-		return spawnOperation{}, entity.Spec{}, ErrConflict
+	name, err := s.spawnKey(key)
+	if err != nil {
+		return spawnOperation{}, entity.Spec{}, err
 	}
 	if err := spec.Validate(); err != nil {
 		return spawnOperation{}, entity.Spec{}, err
@@ -92,7 +96,7 @@ func (s *Store) prepareSpawn(key SpawnKey, spec entity.Spec) (spawnOperation, en
 	}
 	sum := sha256.Sum256(append([]byte("spawn/v1\x00"), encoded...))
 	return spawnOperation{
-		key:    s.prefix + "spawns/v1/" + part(key.Scope) + "/" + part(key.ID),
+		key:    name,
 		digest: hex.EncodeToString(sum[:]),
 	}, spec, nil
 }
@@ -107,23 +111,39 @@ func canonicalSpawnVector(v foundation.Vec2) foundation.Vec2 {
 	return v
 }
 
+func (s *Store) spawnKey(key SpawnKey) (string, error) {
+	if !validName(key.Scope) || !validName(key.ID) {
+		return "", ErrConflict
+	}
+	return s.prefix + "spawns/v1/" + part(key.Scope) + "/" + part(key.ID), nil
+}
+
 func (s *Store) lookupSpawn(ctx context.Context, operation spawnOperation) (foundation.EntityID, bool, error) {
-	reply, found, err := s.kv.Get(ctx, operation.key)
-	if err != nil || !found {
+	receipt, revision, err := readSpawnReceipt(ctx, s.kv.Get, operation.key)
+	if err != nil || revision == 0 {
 		return 0, false, err
 	}
-	var receipt spawnReceipt
-	if err := json.Unmarshal(reply.Data, &receipt); err != nil {
-		return 0, false, err
-	}
-	digest, err := hex.DecodeString(receipt.Digest)
-	if reply.Revision <= 0 || receipt.Entity == 0 || len(digest) != sha256.Size || err != nil {
-		return 0, false, errors.New("invalid durable spawn receipt")
-	}
-	if receipt.Digest != operation.digest {
+	if receipt.Digest != operation.digest || (receipt.Join == nil) != operation.joinDeadline.IsZero() {
 		return 0, false, ErrOperationConflict
 	}
 	return receipt.Entity, true, nil
+}
+
+func readSpawnReceipt(ctx context.Context, get readKey, name string) (spawnReceipt, int64, error) {
+	reply, found, err := get(ctx, name)
+	if err != nil || !found {
+		return spawnReceipt{}, 0, err
+	}
+	var receipt spawnReceipt
+	if err := json.Unmarshal(reply.Data, &receipt); err != nil {
+		return spawnReceipt{}, 0, err
+	}
+	digest, err := hex.DecodeString(receipt.Digest)
+	if reply.Revision <= 0 || receipt.Entity == 0 || len(digest) != sha256.Size || err != nil ||
+		(receipt.Join != nil && !receipt.Join.valid()) {
+		return spawnReceipt{}, 0, errors.New("invalid durable spawn receipt")
+	}
+	return receipt, reply.Revision, nil
 }
 
 func (s *Store) replaySpawn(ctx context.Context, operation spawnOperation) (Record, bool, error) {
@@ -138,7 +158,12 @@ func (s *Store) replaySpawn(ctx context.Context, operation spawnOperation) (Reco
 func (s *Store) writeSpawn(ctx context.Context, next Record, operation spawnOperation, checks []authoritykv.Check,
 	writes []authoritykv.Write,
 ) (Record, bool, error) {
-	data, err := json.Marshal(spawnReceipt{Entity: next.Authority.Entity, Digest: operation.digest})
+	receipt := spawnReceipt{Entity: next.Authority.Entity, Digest: operation.digest}
+	if !operation.joinDeadline.IsZero() {
+		receipt.Join = &joinReservation{Deadline: operation.joinDeadline, State: JoinPending}
+		next.Timers = []Timer{joinExpiryTimer(next.Authority.Entity, receipt.Join.Deadline)}
+	}
+	data, err := json.Marshal(receipt)
 	if err != nil {
 		return Record{}, false, err
 	}

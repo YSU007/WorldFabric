@@ -20,10 +20,14 @@ type sessionCandidate struct {
 // RunSessionExpiry reclaims idle sessions until ctx is canceled. It returns
 // immediately when IdleTTL is disabled.
 func (g *Gateway) RunSessionExpiry(ctx context.Context) {
-	if g.config.IdleTTL == 0 {
+	ttl := g.config.IdleTTL
+	if reserve := g.config.JoinReserveTTL; reserve > 0 && (ttl == 0 || reserve < ttl) {
+		ttl = reserve
+	}
+	if ttl == 0 {
 		return
 	}
-	interval := max(50*time.Millisecond, min(g.config.IdleTTL/4, time.Second))
+	interval := max(50*time.Millisecond, min(ttl/4, time.Second))
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
@@ -50,7 +54,7 @@ func (g *Gateway) markExpired(player *session) bool {
 }
 
 func (g *Gateway) expireIdle(ctx context.Context) {
-	if g.config.IdleTTL == 0 {
+	if g.config.IdleTTL == 0 && g.admission == nil {
 		return
 	}
 	g.mu.RLock()
@@ -80,11 +84,18 @@ func (g *Gateway) expireSession(ctx context.Context, candidate sessionCandidate)
 	default:
 		return
 	}
-	if !g.hasSession(candidate.digest, player) || !g.markExpired(player) || g.now().Before(player.retryExpiryAt) {
+	if !g.hasSession(candidate.digest, player) || g.now().Before(player.retryExpiryAt) {
 		return
 	}
 	attempt, cancel := context.WithTimeout(ctx, sessionCleanupTimeout)
 	defer cancel()
+	if player.pending != nil && !player.pending.claimed {
+		g.discardExpiredPending(attempt, candidate)
+		return
+	}
+	if !player.expiring.Load() && (g.config.IdleTTL == 0 || !g.markExpired(player)) {
+		return
+	}
 	// Leave uses the profile's stable per-entity operation ID. Keep the token
 	// closed and its slot reserved until the backend confirms removal.
 	if err := g.leavePlayer(attempt, candidate.digest, player); err != nil {

@@ -174,7 +174,7 @@ func migrationTimers(current Record, request Migration) ([]Timer, error) {
 	if timers == nil {
 		timers = current.Timers
 	}
-	if !validTimers(current.Authority.Entity, timers) {
+	if !validTimers(current.Authority.Entity, timers) || !preservesJoinExpiry(current.Timers, timers) {
 		return nil, ErrConflict
 	}
 	return timers, nil
@@ -455,9 +455,11 @@ func sameIntent(a, b Migration) bool {
 }
 
 func sameTimers(a, b []Timer) bool {
-	return slices.EqualFunc(a, b, func(a, b Timer) bool {
-		return a.ID == b.ID && a.Group == b.Group && a.At.Equal(b.At) && equalCommand(a.Command, b.Command)
-	})
+	return slices.EqualFunc(a, b, sameTimer)
+}
+
+func sameTimer(a, b Timer) bool {
+	return a.ID == b.ID && a.Group == b.Group && a.At.Equal(b.At) && equalCommand(a.Command, b.Command)
 }
 
 func equalCommand(a, b entity.Command) bool {

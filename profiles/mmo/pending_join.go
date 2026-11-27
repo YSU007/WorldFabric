@@ -39,3 +39,11 @@ func (g *Game) ClaimPendingJoin(ctx context.Context, id string, entityID foundat
 	g.mu.Unlock()
 	return grant, nil
 }
+
+func (g *Game) LookupPendingJoin(ctx context.Context, id string) (profile.JoinGrant, bool, error) {
+	runtime, ok := g.runtime.(profile.PendingJoinRuntime)
+	if !ok {
+		return profile.JoinGrant{}, false, profile.ErrJoinUnavailable
+	}
+	return runtime.LookupPendingJoin(ctx, id)
+}

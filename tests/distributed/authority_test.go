@@ -414,6 +414,8 @@ type readyProxy struct {
 	batchDrops            atomic.Uint64
 	dropNextSpawn         atomic.Bool
 	spawnDrops            atomic.Uint64
+	dropNextJoinClaim     atomic.Bool
+	joinClaimDrops        atomic.Uint64
 	rejected              atomic.Uint64
 	dropped               atomic.Uint64
 }
@@ -436,10 +438,20 @@ func startReadyProxy(t *testing.T, upstream string) *readyProxy {
 	fault := &readyProxy{endpoint: "http://" + listener.Addr().String()}
 	reverse := httputil.NewSingleHostReverseProxy(target)
 	reverse.ModifyResponse = func(response *http.Response) error {
-		if response.Request.URL.Path == mesh.KeyedSpawnPath && response.StatusCode == http.StatusOK &&
-			fault.dropNextSpawn.CompareAndSwap(true, false) {
-			fault.spawnDrops.Add(1)
-			return errDroppedSpawn
+		path := response.Request.URL.Path
+		if response.StatusCode == http.StatusOK {
+			switch path {
+			case mesh.KeyedSpawnPath, mesh.PendingJoinCreatePath, "/v2/join":
+				if fault.dropNextSpawn.CompareAndSwap(true, false) {
+					fault.spawnDrops.Add(1)
+					return errDroppedSpawn
+				}
+			case mesh.PendingJoinClaimPath:
+				if fault.dropNextJoinClaim.CompareAndSwap(true, false) {
+					fault.joinClaimDrops.Add(1)
+					return errDroppedSpawn
+				}
+			}
 		}
 		if response.Request.URL.Path == batchReadyPath && response.StatusCode == http.StatusOK {
 			if fault.dropNextBatchReady.CompareAndSwap(true, false) {

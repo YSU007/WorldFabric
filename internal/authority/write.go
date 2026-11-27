@@ -162,7 +162,8 @@ func (s *Store) commitResolved(ctx context.Context, get readKey, current Record,
 	}
 	id := current.Authority.Entity
 	if !stateAdvances(current.State, change.State) || !validTimers(id, change.Timers) ||
-		(change.Deleted && len(change.Timers) != 0) {
+		(change.Deleted && len(change.Timers) != 0) ||
+		(!change.Deleted && !preservesJoinExpiry(current.Timers, change.Timers)) {
 		return Record{}, false, ErrConflict
 	}
 	topology, err := s.readTopology(ctx, get)
@@ -354,7 +355,8 @@ func validTimers(id foundation.EntityID, timers []Timer) bool {
 	seen := make(map[[2]string]struct{}, len(timers))
 	for _, timer := range timers {
 		if !validName(timer.ID) || len(timer.ID) > 96 ||
-			timer.At.IsZero() || timer.Command.Target != id || timer.Command.Validate() != nil {
+			timer.At.IsZero() || timer.Command.Target != id || timer.Command.Validate() != nil ||
+			(timer.Group == joinExpiryGroup && !sameTimer(timer, joinExpiryTimer(id, timer.At))) {
 			return false
 		}
 		key := [2]string{timer.Group, timer.ID}

@@ -30,6 +30,10 @@ func (r *pendingJoinRuntime) ClaimPendingJoin(_ context.Context, _ string, id fo
 	return r.grant, nil
 }
 
+func (r *pendingJoinRuntime) LookupPendingJoin(_ context.Context, _ string) (profile.JoinGrant, bool, error) {
+	return r.grant, r.grant.Entity != 0, nil
+}
+
 func TestPendingJoinAdmitsPlayerOnlyAfterClaim(t *testing.T) {
 	ctx := context.Background()
 	cfg := mmoConfig()

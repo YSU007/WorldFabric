@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/world"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/protocol/mesh"
@@ -43,19 +44,8 @@ func (n *Node) keyedSpawn(ctx context.Context, request mesh.KeyedSpawnRequest) (
 	if err != nil || prior.Replayed {
 		return prior, err
 	}
-	top, err := n.currentTopology(ctx)
-	if err != nil {
+	if err := n.requireSpawnAssignment(ctx, request.Spec.Position); err != nil {
 		return mesh.KeyedSpawnResult{}, err
-	}
-	if !top.value.Bounds.Owns(request.Spec.Position) {
-		return mesh.KeyedSpawnResult{}, world.ErrOutOfWorld
-	}
-	assignment, err := n.activeAssignment(top)
-	if err != nil {
-		return mesh.KeyedSpawnResult{}, err
-	}
-	if !assignment.Bounds.Owns(request.Spec.Position) {
-		return mesh.KeyedSpawnResult{}, ErrStaleAuthority
 	}
 	key := authority.SpawnKey{Scope: mesh.KeyedSpawnScope, ID: request.ID}
 	record, replayed, err := n.store.CreateKeyed(ctx, n.identity(), key, request.Spec)
@@ -68,4 +58,22 @@ func (n *Node) keyedSpawn(ctx context.Context, request mesh.KeyedSpawnRequest) (
 		}
 	}
 	return mesh.KeyedSpawnResult{Entity: record.Authority.Entity, Replayed: replayed}, nil
+}
+
+func (n *Node) requireSpawnAssignment(ctx context.Context, pos foundation.Vec2) error {
+	top, err := n.currentTopology(ctx)
+	if err != nil {
+		return err
+	}
+	if !top.value.Bounds.Owns(pos) {
+		return world.ErrOutOfWorld
+	}
+	assignment, err := n.activeAssignment(top)
+	if err != nil {
+		return err
+	}
+	if !assignment.Bounds.Owns(pos) {
+		return ErrStaleAuthority
+	}
+	return nil
 }

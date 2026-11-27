@@ -69,4 +69,6 @@
 
 - 94 行批容量配置的发布二进制在本机八 Worker 样本完成相同发压，应用错误为零，最慢 Worker 为 7.973 Hz。正式窗口仍低于 18 Hz。热节点取样均值高于此前本机四 Worker 样本。 [八 Worker 结果](../benchmark/phase-9-motion-size-scale8-results.md) · [守卫输入合批对照](../benchmark/phase-9-sized-guarded-velocity-results.md)
 
+- V2 工作索引提供显式融合读取。两次本机四 Worker 固定发压中，最慢节点从 9.982 到 11.760 Hz、从 11.889 到 12.288 Hz。输入 P99 两轮均下降。所有样本仍低于每 Worker 18 Hz，跨物理故障域验证待执行。 [融合样本](../benchmark/phase-9-fused-read-94-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

@@ -1,0 +1,5 @@
+ok  	distributed_world_engine/internal/authoritykv	1.750s
+ok  	distributed_world_engine/internal/authority	1.538s
+ok  	distributed_world_engine/internal/meshnode	1.620s
+ok  	distributed_world_engine/protocol/mesh	1.488s
+ok  	distributed_world_engine/internal/profilemesh	2.082s

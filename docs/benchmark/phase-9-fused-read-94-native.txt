@@ -1,0 +1,26 @@
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeFusedWorkTick
+BenchmarkNativeFusedWorkTick/stable64
+BenchmarkNativeFusedWorkTick/stable64/default
+BenchmarkNativeFusedWorkTick/stable64/default-2 	       8	   5521375 ns/op	         1.000 range_http/op	     10117 request_B/op	    457429 response_B/op	      1250 rows/op	         1.000 txn_http/op	 4990859 B/op	   12551 allocs/op
+BenchmarkNativeFusedWorkTick/stable64/fused
+BenchmarkNativeFusedWorkTick/stable64/fused-2   	       8	   5539052 ns/op	         0 range_http/op	     10114 request_B/op	    457492 response_B/op	      1250 rows/op	         1.000 txn_http/op	 4746445 B/op	   12641 allocs/op
+BenchmarkNativeFusedWorkTick/changed-hot-set64
+BenchmarkNativeFusedWorkTick/changed-hot-set64/default
+BenchmarkNativeFusedWorkTick/changed-hot-set64/default-2 	       8	   6281286 ns/op	         1.000 range_http/op	     10266 request_B/op	    460388 response_B/op	      1250 rows/op	         1.000 txn_http/op	 4971544 B/op	   12556 allocs/op
+BenchmarkNativeFusedWorkTick/changed-hot-set64/fused
+BenchmarkNativeFusedWorkTick/changed-hot-set64/fused-2   	       8	   8792979 ns/op	         0 range_http/op	     20054 request_B/op	    642512 response_B/op	      1250 rows/op	         2.000 txn_http/op	 5417128 B/op	   13209 allocs/op
+BenchmarkNativeFusedWorkTick/over-cap94
+BenchmarkNativeFusedWorkTick/over-cap94/default
+BenchmarkNativeFusedWorkTick/over-cap94/default-2        	       8	   7387927 ns/op	         1.000 range_http/op	     14587 request_B/op	    542458 response_B/op	      1250 rows/op	         1.000 txn_http/op	 5337938 B/op	   13002 allocs/op
+BenchmarkNativeFusedWorkTick/over-cap94/fused
+BenchmarkNativeFusedWorkTick/over-cap94/fused-2          	       8	   5975797 ns/op	         1.000 range_http/op	     14587 request_B/op	    542458 response_B/op	      1250 rows/op	         1.000 txn_http/op	 5319578 B/op	   13000 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	8.845s

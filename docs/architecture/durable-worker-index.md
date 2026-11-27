@@ -41,6 +41,10 @@ Worker 先做自身工作前缀的线性一致范围读取，保存空结果也�
 
 新版拒绝在仍有注册成员时启动升级。待重建 schema 标记阻止新版注册。旧版 scoped 进程若已通过旧 schema 检查，注册事务没有这条比较，因此需要先完成停机与禁止旧版重启。首个新版 Worker 写入待重建标记，按 canonical records 回填后发布版本 2，再注册成员。回填应答丢失时用相同配置重启并继续。完成后需要保持新版写者。回滚须参考恢复 runbook 并完整重启，单独关闭配置开关不会恢复旧 schema。 [快照恢复](../../deployments/ha/README.md#离线恢复)
 
+### 融合读取
+
+启用 V2 的固定或混合 Tick 可在 Mesh JSON 设置 `"fused_work_tick_read": true`。Worker 将范围、最多 93 个预测精确键、成员及拓扑放入一次线性一致读取。在同一快照中验证 marker 与当前必读键。预测未覆盖时重新读全部必需权威行，范围和事务超限时使用常规路径。运动事务继续核对同 Cell 权威及成员、拓扑的存储修订。观察 `dwe_world_work_tick_fusion_total` 和 `dwe_world_work_tick_sample_stage_duration_seconds` 记录采用、回退和阶段耗时。 [设计及误差边界](../adr/0018-fused-work-tick.md) · [容量对照](../benchmark/phase-9-fused-read-94-results.md)
+
 ## 回环存储读取基线
 
 在 Apple M4、darwin/arm64、Go 1.27.1 和原生 etcd 3.7.1 上测量一个活跃 owner 的读取。固定 128 条活跃和 4096 条冷记录，每条记录含 128 字节公开组件及 1024 字节私有组件。远程 owner 存在时，冷记录由其他 owner 分担。每项执行 5 次读取，独立运行 3 轮。下表为各轮平均耗时的中位数。 [原始基准输出](../benchmark/scoped-worker-scan-native.txt)

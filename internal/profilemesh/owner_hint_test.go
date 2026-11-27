@@ -182,12 +182,14 @@ func TestGuardedVelocityBoundsKnownStaleRefresh(t *testing.T) {
 		want   error
 		delays int32
 		legacy bool
+		freeze bool
 	}{
 		{name: "known stale retry is bounded", status: http.StatusConflict, code: "stale_authority", calls: 5, views: 4, want: ErrUnavailable},
 		{name: "frozen owner can resume after the delay", status: http.StatusConflict, code: "authority_migrating", calls: 3, views: 2, delays: 2},
 		{name: "legacy after confirmed route loss is unavailable", status: http.StatusConflict, code: mesh.GuardedVelocityNotOwner, calls: 1, views: 1, want: ErrUnavailable, legacy: true},
 		{name: "different operation with the same ID is terminal", status: http.StatusConflict, code: "operation_conflict", calls: 1, want: profile.ErrConflict},
 		{name: "uncertain write is terminal", status: http.StatusServiceUnavailable, code: mesh.GuardedVelocityNotOwner, calls: 1, want: ErrUnavailable},
+		{name: "uncertain write after a safe retry is terminal", status: http.StatusServiceUnavailable, code: "stale_authority", calls: 2, views: 1, want: ErrUnavailable, freeze: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			const id = 42
@@ -200,6 +202,10 @@ func TestGuardedVelocityBoundsKnownStaleRefresh(t *testing.T) {
 					if err := mesh.Decode(w, r, &request); err != nil || request.ID != "same-input" ||
 						request.Command.Target != id || request.Condition.Key != "number" {
 						t.Errorf("guard request changed on refresh: %+v, %v", request, err)
+					}
+					if tc.freeze && guards.Load() == 1 {
+						mesh.WriteError(w, http.StatusConflict, "authority_migrating", "frozen before the guarded write")
+						return
 					}
 					if tc.delays > 0 && guards.Load() > tc.delays {
 						mesh.WriteJSON(w, http.StatusOK, mesh.Authority{Entity: id, Endpoint: "http://" + r.Host})

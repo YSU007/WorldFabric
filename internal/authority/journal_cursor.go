@@ -72,7 +72,7 @@ func (s *Store) ReplayJournalFrom(ctx context.Context, after JournalCursor, visi
 		}
 	}
 	if pager, ok := s.kv.(authoritykv.SnapshotPager); ok {
-		err := s.consumePagedJournal(ctx, pager, prefix, position, journalReplayOptions{pageSize: 64, fanIn: 8}, consume)
+		err := consumePagedJournal(ctx, pager, prefix, position, journalReplayOptions{pageSize: 64, fanIn: 8}, consume)
 		return last, err
 	}
 	values, err := s.kv.List(ctx, prefix)

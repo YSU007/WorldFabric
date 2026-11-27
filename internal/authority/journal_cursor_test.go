@@ -1,10 +1,13 @@
 package authority
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
@@ -141,4 +144,70 @@ func TestJournalCursorRejectsInvalidPartialPositions(t *testing.T) {
 			t.Fatalf("invalid cursor accepted: %+v, %v", last, err)
 		}
 	}
+}
+
+func TestNativeJournalCursorResumesAcrossPagesAtOneRevision(t *testing.T) {
+	endpoint := os.Getenv("DWE_TEST_JOURNAL_ETCD")
+	if endpoint == "" {
+		t.Skip("DWE_TEST_JOURNAL_ETCD points at an isolated native etcd")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	kv, err := authoritykv.NewEtcd([]string{endpoint}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	namespace, err := newFence()
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := New(kv, "native-entry-cursor-"+namespace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const receipts = 70
+	key := commandKey("native-same-revision", "operation")
+	writes := make([]authoritykv.Write, 0, receipts)
+	for i := range receipts {
+		writes = append(writes, authoritykv.Write{
+			Key: store.receiptKey(foundation.EntityID(i+1), key.ID), Data: []byte(key.Digest),
+		})
+	}
+	applied, shared, err := kv.TransactRevision(ctx, nil, writes)
+	if err != nil || !applied {
+		t.Fatal(applied, err)
+	}
+	want := make([]foundation.EntityID, receipts)
+	for i := range want {
+		want[i] = foundation.EntityID(i + 1)
+	}
+	slices.SortFunc(want, func(a, b foundation.EntityID) int {
+		return cmp.Compare(store.receiptKey(a, key.ID), store.receiptKey(b, key.ID))
+	})
+
+	const split = 35
+	var delivered []foundation.EntityID
+	consume := func(entry JournalEntry) error {
+		if entry.Revision != shared || entry.ID != key.ID {
+			t.Fatalf("unexpected transaction identity at entity %d", entry.Entity)
+		}
+		delivered = append(delivered, entry.Entity)
+		return nil
+	}
+	interrupted := errors.New("stop while consuming the shared revision")
+	start := JournalCursor{Revision: shared - 1}
+	partial, err := store.ReplayJournalFrom(ctx, start, func(entry JournalEntry) error {
+		if len(delivered) == split {
+			return interrupted
+		}
+		return consume(entry)
+	})
+	if !errors.Is(err, interrupted) || partial != (JournalCursor{Revision: shared, Entity: want[split-1], ID: key.ID}) {
+		t.Fatalf("unexpected receipt checkpoint: %+v, %v", partial, err)
+	}
+	last, err := store.ReplayJournalFrom(ctx, partial, consume)
+	if err != nil || last != (JournalCursor{Revision: shared, Entity: want[receipts-1], ID: key.ID}) || !slices.Equal(delivered, want) {
+		t.Fatalf("replay lost or duplicated receipts at revision %d: cursor %+v, count %d, error %v", shared, last, len(delivered), err)
+	}
+	t.Logf("replayed all %d receipt keys at one native revision after interruption at %d", receipts, split)
 }

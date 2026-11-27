@@ -1,0 +1,51 @@
+round-1-full.txt
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authoritykv
+cpu: Apple M4
+BenchmarkNativeRevisionHintedExact/stable37/full-2         	      30	   3989633 ns/op	      4391 request_B/op	    148819 response_B/op	         1.000 txn_http/op	  589368 B/op	    1919 allocs/op
+BenchmarkNativeRevisionHintedExact/stable37/full-2         	      30	   4440021 ns/op	      4391 request_B/op	    148889 response_B/op	         1.000 txn_http/op	  589100 B/op	    1918 allocs/op
+BenchmarkNativeRevisionHintedExact/stable37/full-2         	      30	   3807731 ns/op	      4391 request_B/op	    149962 response_B/op	         1.000 txn_http/op	  589152 B/op	    1919 allocs/op
+BenchmarkNativeRevisionHintedExact/one-newer37/full-2      	      30	   6034022 ns/op	      4391 request_B/op	    149962 response_B/op	         1.000 txn_http/op	  589076 B/op	    1918 allocs/op
+BenchmarkNativeRevisionHintedExact/one-newer37/full-2      	      30	   5129706 ns/op	      4391 request_B/op	    149962 response_B/op	         1.000 txn_http/op	  589061 B/op	    1918 allocs/op
+BenchmarkNativeRevisionHintedExact/one-newer37/full-2      	      30	   4899817 ns/op	      4391 request_B/op	    149962 response_B/op	         1.000 txn_http/op	  590801 B/op	    1920 allocs/op
+PASS
+
+round-2-hinted.txt
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authoritykv
+cpu: Apple M4
+BenchmarkNativeRevisionHintedExact/stable37/hinted-2         	      30	   1971528 ns/op	     15120 request_B/op	     85370 response_B/op	         1.000 txn_http/op	  462921 B/op	    1903 allocs/op
+BenchmarkNativeRevisionHintedExact/stable37/hinted-2         	      30	   4013869 ns/op	     15120 request_B/op	     85370 response_B/op	         1.000 txn_http/op	  462807 B/op	    1902 allocs/op
+BenchmarkNativeRevisionHintedExact/stable37/hinted-2         	      30	   3645620 ns/op	     15120 request_B/op	     85370 response_B/op	         1.000 txn_http/op	  464930 B/op	    1903 allocs/op
+BenchmarkNativeRevisionHintedExact/one-newer37/hinted-2      	      30	   4906814 ns/op	     15120 request_B/op	     87116 response_B/op	         1.000 txn_http/op	  466522 B/op	    1907 allocs/op
+BenchmarkNativeRevisionHintedExact/one-newer37/hinted-2      	      30	   5403017 ns/op	     15120 request_B/op	     87116 response_B/op	         1.000 txn_http/op	  469397 B/op	    1907 allocs/op
+BenchmarkNativeRevisionHintedExact/one-newer37/hinted-2      	      30	   5321633 ns/op	     15120 request_B/op	     87116 response_B/op	         1.000 txn_http/op	  468446 B/op	    1907 allocs/op
+PASS
+
+round-3-hinted.txt
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authoritykv
+cpu: Apple M4
+BenchmarkNativeRevisionHintedExact/stable37/hinted-2         	      30	   4316539 ns/op	     15194 request_B/op	     86439 response_B/op	         1.000 txn_http/op	  463209 B/op	    1903 allocs/op
+BenchmarkNativeRevisionHintedExact/stable37/hinted-2         	      30	   2245901 ns/op	     15194 request_B/op	     86439 response_B/op	         1.000 txn_http/op	  462891 B/op	    1903 allocs/op
+BenchmarkNativeRevisionHintedExact/stable37/hinted-2         	      30	   2895635 ns/op	     15194 request_B/op	     86439 response_B/op	         1.000 txn_http/op	  464338 B/op	    1903 allocs/op
+BenchmarkNativeRevisionHintedExact/one-newer37/hinted-2      	      30	   4588062 ns/op	     15194 request_B/op	     88187 response_B/op	         1.000 txn_http/op	  468409 B/op	    1907 allocs/op
+BenchmarkNativeRevisionHintedExact/one-newer37/hinted-2      	      30	   4518962 ns/op	     15194 request_B/op	     88187 response_B/op	         1.000 txn_http/op	  466378 B/op	    1906 allocs/op
+BenchmarkNativeRevisionHintedExact/one-newer37/hinted-2      	      30	   4806325 ns/op	     15194 request_B/op	     88187 response_B/op	         1.000 txn_http/op	  467344 B/op	    1907 allocs/op
+PASS
+
+round-4-full.txt
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authoritykv
+cpu: Apple M4
+BenchmarkNativeRevisionHintedExact/stable37/full-2         	      30	   3196418 ns/op	      4391 request_B/op	    151105 response_B/op	         1.000 txn_http/op	  589886 B/op	    1919 allocs/op
+BenchmarkNativeRevisionHintedExact/stable37/full-2         	      30	   2870285 ns/op	      4391 request_B/op	    151105 response_B/op	         1.000 txn_http/op	  589348 B/op	    1919 allocs/op
+BenchmarkNativeRevisionHintedExact/stable37/full-2         	      30	   3445585 ns/op	      4391 request_B/op	    151105 response_B/op	         1.000 txn_http/op	  593761 B/op	    1922 allocs/op
+BenchmarkNativeRevisionHintedExact/one-newer37/full-2      	      30	   4830194 ns/op	      4391 request_B/op	    151105 response_B/op	         1.000 txn_http/op	  589076 B/op	    1919 allocs/op
+BenchmarkNativeRevisionHintedExact/one-newer37/full-2      	      30	   4533686 ns/op	      4391 request_B/op	    151105 response_B/op	         1.000 txn_http/op	  589316 B/op	    1918 allocs/op
+BenchmarkNativeRevisionHintedExact/one-newer37/full-2      	      30	   4653585 ns/op	      4391 request_B/op	    151105 response_B/op	         1.000 txn_http/op	  591613 B/op	    1920 allocs/op
+PASS

@@ -859,3 +859,16 @@
 | Known Limitations | 当前仅验证本机多进程和原生多数派。18 Hz 工程目标及独立物理故障域仍需验收。 |
 | Risks | 权威读写仍受热点负载和存储排队影响。真实客户端与物理网络的恢复区间需在部署环境检查。 |
 | Next Phase | 评估同一线性一致事务内的热行修订证明、共同围栏下的独立行比较及其对冲突和带宽的影响。 |
+
+### Phase 9 · 原生存储证明试验
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 验证热行修订证明与共同成员拓扑围栏下的逐行写入。 |
+| Code Changes | 适配器试验和固定夹具见 `research/revision-hinted-exact` 与 `research/etcd-motion-row-cas`。 |
+| Architecture Decisions | 热行复用由同一线性一致事务证明。逐行写共享一次复制提交，逐个校验实体修订。 |
+| Test Results | 严格解码、回退、丢确认、围栏及落库值的定向竞态回归通过。 |
+| Benchmark Results | 热行证明降低响应体。94 行固定单冲突组提交 93 行，后端请求从 31 降至 1。 [原生对照](../benchmark/phase-9-storage-proof-results.md) |
+| Known Limitations | 证据来自适配器夹具。需验证真实 Worker 更新强度、冲突分布和整组节拍。 |
+| Risks | 逐行事务增加无冲突时的传输结构和内存分配。 |
+| Next Phase | 用可选运行时路径验证行复用命中率及等量发压。 |

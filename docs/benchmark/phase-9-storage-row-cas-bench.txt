@@ -1,0 +1,34 @@
+http://127.0.0.1:62366 is healthy: successfully committed proposal: took = 7.342208ms
+http://127.0.0.1:62365 is healthy: successfully committed proposal: took = 5.842834ms
+http://127.0.0.1:62364 is healthy: successfully committed proposal: took = 7.566417ms
+local three-voter cluster; benchmark endpoint http://127.0.0.1:62366
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authoritykv
+cpu: Apple M4
+BenchmarkNativeRowCAS/rows37/fresh/flat-split-2         	      12	  13860340 ns/op	        37.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	  246834 B/op	     275 allocs/op
+BenchmarkNativeRowCAS/rows37/fresh/flat-split-2         	      12	  12682962 ns/op	        37.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	  185474 B/op	     270 allocs/op
+BenchmarkNativeRowCAS/rows37/fresh/flat-split-2         	      12	  11927319 ns/op	        37.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	  215859 B/op	     272 allocs/op
+BenchmarkNativeRowCAS/rows37/fresh/row-cas-2            	      12	  11906726 ns/op	        37.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	  303854 B/op	    1240 allocs/op
+BenchmarkNativeRowCAS/rows37/fresh/row-cas-2            	      12	  13744458 ns/op	        37.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	  242448 B/op	    1237 allocs/op
+BenchmarkNativeRowCAS/rows37/fresh/row-cas-2            	      12	  14549496 ns/op	        37.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	  242444 B/op	    1243 allocs/op
+BenchmarkNativeRowCAS/rows37/one-stale/flat-split-2     	      12	 126701913 ns/op	        36.00 motion_rows/op	        12.00 range_http/op	         5.000 splits/op	        11.00 txn_http/op	 1140989 B/op	    2975 allocs/op
+BenchmarkNativeRowCAS/rows37/one-stale/flat-split-2     	      12	 126657948 ns/op	        36.00 motion_rows/op	        12.00 range_http/op	         5.000 splits/op	        11.00 txn_http/op	 1117305 B/op	    2966 allocs/op
+BenchmarkNativeRowCAS/rows37/one-stale/flat-split-2     	      12	 126392406 ns/op	        36.00 motion_rows/op	        12.00 range_http/op	         5.000 splits/op	        11.00 txn_http/op	 1056376 B/op	    2971 allocs/op
+BenchmarkNativeRowCAS/rows37/one-stale/row-cas-2        	      12	  13203955 ns/op	        36.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	  274353 B/op	    1283 allocs/op
+BenchmarkNativeRowCAS/rows37/one-stale/row-cas-2        	      12	  12579028 ns/op	        36.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	  304576 B/op	    1282 allocs/op
+BenchmarkNativeRowCAS/rows37/one-stale/row-cas-2        	      12	  12576844 ns/op	        36.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	  274242 B/op	    1282 allocs/op
+BenchmarkNativeRowCAS/rows94/fresh/flat-split-2         	      12	  15635452 ns/op	        94.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	  686805 B/op	     611 allocs/op
+BenchmarkNativeRowCAS/rows94/fresh/flat-split-2         	      12	  13350142 ns/op	        94.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	  765593 B/op	     616 allocs/op
+BenchmarkNativeRowCAS/rows94/fresh/flat-split-2         	      12	  16701736 ns/op	        94.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	  765502 B/op	     614 allocs/op
+BenchmarkNativeRowCAS/rows94/fresh/row-cas-2            	      12	  12751555 ns/op	        94.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	 1291668 B/op	    3072 allocs/op
+BenchmarkNativeRowCAS/rows94/fresh/row-cas-2            	      12	  15671208 ns/op	        94.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	 1361688 B/op	    3073 allocs/op
+BenchmarkNativeRowCAS/rows94/fresh/row-cas-2            	      12	  14709264 ns/op	        94.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	 1266494 B/op	    3072 allocs/op
+BenchmarkNativeRowCAS/rows94/one-stale/flat-split-2     	      12	 180464681 ns/op	        93.00 motion_rows/op	        16.00 range_http/op	         7.000 splits/op	        15.00 txn_http/op	 2622537 B/op	    4629 allocs/op
+BenchmarkNativeRowCAS/rows94/one-stale/flat-split-2     	      12	 181411372 ns/op	        93.00 motion_rows/op	        16.00 range_http/op	         7.000 splits/op	        15.00 txn_http/op	 2707266 B/op	    4628 allocs/op
+BenchmarkNativeRowCAS/rows94/one-stale/flat-split-2     	      12	 184760646 ns/op	        93.00 motion_rows/op	        16.00 range_http/op	         7.000 splits/op	        15.00 txn_http/op	 2825356 B/op	    4638 allocs/op
+BenchmarkNativeRowCAS/rows94/one-stale/row-cas-2        	      12	  13983476 ns/op	        93.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	  969117 B/op	    3064 allocs/op
+BenchmarkNativeRowCAS/rows94/one-stale/row-cas-2        	      12	  16608222 ns/op	        93.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	  962566 B/op	    3062 allocs/op
+BenchmarkNativeRowCAS/rows94/one-stale/row-cas-2        	      12	  16365639 ns/op	        93.00 motion_rows/op	         0 range_http/op	         0 splits/op	         1.000 txn_http/op	 1147124 B/op	    3066 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authoritykv	20.470s

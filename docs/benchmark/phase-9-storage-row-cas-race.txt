@@ -1,0 +1,90 @@
+=== RUN   TestEtcdCompareAndPutRowsWireAndOutcomes
+=== RUN   TestEtcdCompareAndPutRowsWireAndOutcomes/mixed
+=== RUN   TestEtcdCompareAndPutRowsWireAndOutcomes/all_skipped
+=== RUN   TestEtcdCompareAndPutRowsWireAndOutcomes/outer_fence
+--- PASS: TestEtcdCompareAndPutRowsWireAndOutcomes (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsWireAndOutcomes/mixed (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsWireAndOutcomes/all_skipped (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsWireAndOutcomes/outer_fence (0.00s)
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/omitted_child
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/skipped_child_has_a_put
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/success_lost_its_put
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/child_lost_branch_and_operation
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/child_claims_skip_with_expected_revision
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/null_bool
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/null_child
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/null_put
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/wrong_oneof
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/duplicate_oneof
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/partial_body
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/outer_failure_has_a_child
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/impossible_committed_revision
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/generic_gateway_rejection
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/lost_response
+--- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/omitted_child (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/skipped_child_has_a_put (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/success_lost_its_put (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/child_lost_branch_and_operation (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/child_claims_skip_with_expected_revision (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/null_bool (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/null_child (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/null_put (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/wrong_oneof (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/duplicate_oneof (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/partial_body (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/outer_failure_has_a_child (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/impossible_committed_revision (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/generic_gateway_rejection (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/lost_response (0.00s)
+=== RUN   TestEtcdCompareAndPutRowsLimitsAndOverlaps
+--- PASS: TestEtcdCompareAndPutRowsLimitsAndOverlaps (0.00s)
+=== RUN   TestNativeEtcdCompareAndPutRows
+--- PASS: TestNativeEtcdCompareAndPutRows (0.66s)
+=== RUN   TestEtcdCompareAndPutRowsWireAndOutcomes
+=== RUN   TestEtcdCompareAndPutRowsWireAndOutcomes/mixed
+=== RUN   TestEtcdCompareAndPutRowsWireAndOutcomes/all_skipped
+=== RUN   TestEtcdCompareAndPutRowsWireAndOutcomes/outer_fence
+--- PASS: TestEtcdCompareAndPutRowsWireAndOutcomes (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsWireAndOutcomes/mixed (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsWireAndOutcomes/all_skipped (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsWireAndOutcomes/outer_fence (0.00s)
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/omitted_child
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/skipped_child_has_a_put
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/success_lost_its_put
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/child_lost_branch_and_operation
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/child_claims_skip_with_expected_revision
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/null_bool
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/null_child
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/null_put
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/wrong_oneof
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/duplicate_oneof
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/partial_body
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/outer_failure_has_a_child
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/impossible_committed_revision
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/generic_gateway_rejection
+=== RUN   TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/lost_response
+--- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/omitted_child (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/skipped_child_has_a_put (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/success_lost_its_put (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/child_lost_branch_and_operation (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/child_claims_skip_with_expected_revision (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/null_bool (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/null_child (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/null_put (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/wrong_oneof (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/duplicate_oneof (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/partial_body (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/outer_failure_has_a_child (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/impossible_committed_revision (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/generic_gateway_rejection (0.00s)
+    --- PASS: TestEtcdCompareAndPutRowsMalformedOrLostAckIsTerminal/lost_response (0.00s)
+=== RUN   TestEtcdCompareAndPutRowsLimitsAndOverlaps
+--- PASS: TestEtcdCompareAndPutRowsLimitsAndOverlaps (0.00s)
+=== RUN   TestNativeEtcdCompareAndPutRows
+--- PASS: TestNativeEtcdCompareAndPutRows (1.23s)
+PASS
+ok  	distributed_world_engine/internal/authoritykv	3.431s

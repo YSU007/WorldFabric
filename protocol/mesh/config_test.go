@@ -89,4 +89,14 @@ func TestFusedWorkTickReadRequiresRevisionedWorkIndex(t *testing.T) {
 	if _, err := config.Layout(); err != nil {
 		t.Fatal(err)
 	}
+
+	config.RevisionHintedWorkRead = true
+	config.FusedWorkTickRead = false
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("revision hints were admitted without fused work reads")
+	}
+	config.FusedWorkTickRead = true
+	if _, err := config.Layout(); err != nil {
+		t.Fatal(err)
+	}
 }

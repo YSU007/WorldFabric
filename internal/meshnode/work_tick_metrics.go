@@ -9,11 +9,13 @@ import (
 )
 
 type workTickSampleMetrics struct {
-	marker, canonical, local, fused             durationHistogram
-	markerRows, requests, requestedKeys, values atomic.Uint64
-	topologyProof, topologyStore                atomic.Uint64
-	fusionAttempted, fusionUsed                 atomic.Uint64
-	fusionLimited, fusionMiss                   atomic.Uint64
+	marker, canonical, local, fused              durationHistogram
+	markerRows, requests, requestedKeys, values  atomic.Uint64
+	topologyProof, topologyStore                 atomic.Uint64
+	fusionAttempted, fusionUsed                  atomic.Uint64
+	fusionLimited, fusionMiss                    atomic.Uint64
+	revisionHintAttempts, revisionHintFallbacks  atomic.Uint64
+	revisionHintCandidates, revisionHintVerified atomic.Uint64
 }
 
 func (m *workTickSampleMetrics) observeFusion(stats authority.WorkTickSampleStats) {
@@ -29,6 +31,14 @@ func (m *workTickSampleMetrics) observeFusion(stats authority.WorkTickSampleStat
 	}
 	if stats.FusionMiss {
 		m.fusionMiss.Add(1)
+	}
+	if stats.RevisionHintAttempted {
+		m.revisionHintAttempts.Add(1)
+		m.revisionHintCandidates.Add(uint64(stats.RevisionHintCandidates))
+		m.revisionHintVerified.Add(uint64(stats.RevisionHintVerified))
+	}
+	if stats.RevisionHintFallback {
+		m.revisionHintFallbacks.Add(1)
 	}
 }
 
@@ -55,6 +65,7 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 		items     = "dwe_world_work_tick_sample_items_total"
 		topology  = "dwe_world_work_tick_sample_topology_total"
 		fusion    = "dwe_world_work_tick_fusion_total"
+		hints     = "dwe_world_work_tick_revision_hint_total"
 	)
 	io.WriteString(out, "# HELP "+durations+" Store adapter and local processing time per revisioned work sample attempt. Canonical time sums the serial exact reads.\n# TYPE "+durations+" histogram\n")
 	writeDurationHistogram(out, durations, "stage", "marker_range", &m.marker)
@@ -78,4 +89,10 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 	fmt.Fprintf(out, "%s{outcome=\"used\"} %d\n", fusion, used)
 	fmt.Fprintf(out, "%s{outcome=\"limited\"} %d\n", fusion, limited)
 	fmt.Fprintf(out, "%s{outcome=\"miss\"} %d\n", fusion, miss)
+
+	io.WriteString(out, "# HELP "+hints+" Revision-hinted requests and exact rows reused in accepted fused work snapshots.\n# TYPE "+hints+" counter\n")
+	fmt.Fprintf(out, "%s{kind=\"attempted_reads\"} %d\n", hints, m.revisionHintAttempts.Load())
+	fmt.Fprintf(out, "%s{kind=\"fallback_reads\"} %d\n", hints, m.revisionHintFallbacks.Load())
+	fmt.Fprintf(out, "%s{kind=\"candidate_rows\"} %d\n", hints, m.revisionHintCandidates.Load())
+	fmt.Fprintf(out, "%s{kind=\"verified_rows\"} %d\n", hints, m.revisionHintVerified.Load())
 }

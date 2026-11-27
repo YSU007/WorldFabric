@@ -119,6 +119,17 @@ dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 2
                 self.assertIsNone(report["motion_batches"]["rows_acknowledged"])
                 self.assertEqual(report["attempts"], 20)
 
+    def test_revision_hint_counters_are_bounded_and_optional(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        self.assertNotIn("work_tick_revision_hints", _worker_metrics(tick))
+        verified = b'dwe_world_work_tick_revision_hint_total{kind="verified_rows"} '
+        fallback = b'dwe_world_work_tick_revision_hint_total{kind="fallback_reads"} '
+        metrics = _worker_metrics(tick + verified + b"9007199254740993\n" + fallback + b"-1\n")
+        self.assertEqual(metrics["work_tick_revision_hints"], {
+            "verified_rows": 9007199254740993, "fallback_reads": None,
+        })
+        self.assertEqual(metrics["attempts"], 20)
+
     def test_fused_work_read_duration_uses_the_formal_window(self):
         body = b"""dwe_world_ticks_total 20
 dwe_world_tick_failures_total 1

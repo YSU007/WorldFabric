@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"distributed_world_engine/internal/workload"
 )
@@ -22,6 +23,9 @@ func TestRunProducesJSONAndExitCodes(t *testing.T) {
 	var report workload.Report
 	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil || report.RoundsCompleted != 1 || report.Workload.Errors != 0 || report.Parallelism != 1 {
 		t.Fatalf("invalid JSON run: %+v %v", report, err)
+	}
+	if report.Paced || report.RoundIntervalNS != 0 || report.RoundSchedule != nil || report.CadenceLagNS != nil {
+		t.Fatalf("default local schedule was changed: %+v", report)
 	}
 	stdout.Reset()
 	if code := run(context.Background(), []string{"-scenario", "bad"}, &stdout, &stderr); code != 2 || stdout.Len() != 0 {
@@ -133,5 +137,35 @@ func TestWorkloadStartFileMatchesFormalWindow(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &aborted); err != nil || aborted.Spawned != 10 ||
 		aborted.RoundsCompleted != 0 || aborted.WorkloadEndedUnixNS != 0 {
 		t.Fatalf("signal failure ran the workload: %+v: %v", aborted, err)
+	}
+}
+
+func TestRoundIntervalFlagKeepsTheWholeDurationWindow(t *testing.T) {
+	const duration = 100 * time.Millisecond
+	args := []string{"-entities", "2", "-observers", "1", "-movers", "1", "-tick-hz", "20",
+		"-duration", duration.String(), "-round-interval", "1s"}
+	var stdout, stderr bytes.Buffer
+	wallStart := time.Now()
+	if code := run(context.Background(), args, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr.String())
+	}
+	var report workload.Report
+	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if !report.Paced || report.TickIntervalNS != int64(50*time.Millisecond) || report.RoundIntervalNS != int64(time.Second) ||
+		report.RoundsRequested != 1 || report.RoundsCompleted != 1 || report.RoundSchedule == nil ||
+		*report.RoundSchedule != (workload.RoundSchedule{Started: 1}) ||
+		report.Workload.ElapsedNS != int64(duration) || report.WorkloadEndedUnixNS-report.WorkloadStartedUnixNS != int64(duration) ||
+		time.Since(wallStart) < duration || report.CadenceLagNS == nil || report.Workload.Operations["input"].Attempts != 1 {
+		t.Fatalf("invalid fixed window: %+v", report)
+	}
+	for _, invalid := range []string{"nonsense", "-1ms", "0", "3601s"} {
+		stdout.Reset()
+		stderr.Reset()
+		if code := run(context.Background(), []string{"-round-interval", invalid}, &stdout, &stderr); code != 2 ||
+			stdout.Len() != 0 || !strings.Contains(stderr.String(), "round-interval") {
+			t.Errorf("invalid interval %q: exit %d out=%s err=%s", invalid, code, &stdout, &stderr)
+		}
 	}
 }

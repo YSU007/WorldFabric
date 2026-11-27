@@ -29,6 +29,10 @@ tools/capacity.py --output /tmp/dwe-run --workers 1 2 4 8 \
 
 通过 `cmd/bot -batch-aoi` 共享每轮的公开世界采集，报告分别计量建帧和观测。MMO 的 `-aoi-limit` 控制每人最多可见项，默认无限制。要比较算法，固定这个值并核对返回项和结算结果。容量脚本也接受 `--batch-aoi`、`--aoi-limit` 和 `--npc-patrol`。用 `--samples` 重现固定回合数的持久测试，回合仍按配置节拍发起。
 
+用 `cmd/bot -round-interval 5s` 或 `tools/capacity.py --round-interval 5s` 设置独立发压间隔。Worker Tick 频率由 `--tick-hz` 设置。发压回合依次运行，按负载起点安排绝对开始时刻。与 `--duration` 一起使用时，计划包含起点和截止前的每个间隔。报告覆盖完整请求时窗，包括最后一轮后的空档。截止时取消仍在执行的操作，报告分别保留未发起、发起但未完成、超过各自时隙三类计数。
+
+容量脚本在显式间隔模式生成 `bot-schedule.json`，将在回合不完整、时隙超限或 MMO 实际输入数与计划不一致时判失败。`--max-bot-start-lag-ms` 可增加最大开始延迟限制。对照试验可用 `--duration 60s --round-interval 5s --max-bot-start-lag-ms 250`。该组合计划 12 回合，256 个 mover 应发起 3,072 次输入。对照时检查两组的调度门槛及 Worker 节拍报告。
+
 持久 SLG 计划在事务中保留每个定时器的绝对截止时刻。权威 Worker 在恢复或正常轮询时处理已到期任务。默认批量到达场景包含 0.25 单位的短路线，在 32 单位/秒下轨迹时间为 7.8125 ms。该数据用于验证高密度抵达。摄像机分页性能可用平移场景单独测量。
 
 MMO 的 `cmd/bot -parallelism N` 或 `tools/capacity.py --parallelism N` 为输入和观察阶段分别限制在途操作。默认值为 1。每回合保留输入、Step 和观察的顺序，按实体生成相同种子的意图。报告的 `mmo_phase_latency_ns` 衡量整个输入和观察阶段的墙钟时间，观察阶段含可选快照采集。`workload.operations.*.latency_ns` 仍记录单次已发出操作的调用延迟。对比服务容量时记录并行度和 Worker 指标，以区分发压端排队和服务端成本。

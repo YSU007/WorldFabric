@@ -40,6 +40,8 @@ type Report struct {
 	Parallelism               int               `json:"parallelism"`
 	Seed                      int64             `json:"seed"`
 	TickIntervalNS            int64             `json:"tick_interval_ns"`
+	RoundIntervalNS           int64             `json:"round_interval_ns,omitempty"`
+	RoundSchedule             *RoundSchedule    `json:"round_schedule,omitempty"`
 	RoundsRequested           int               `json:"rounds_requested"`
 	RoundsCompleted           int               `json:"rounds_completed"`
 	DurationRequestedNS       int64             `json:"duration_requested_ns,omitempty"`
@@ -68,6 +70,17 @@ type Report struct {
 	// MMOPhaseLatencyNS includes local dispatch and worker joins. Its observe
 	// phase also includes optional observation frame capture.
 	MMOPhaseLatencyNS map[string]Percentiles `json:"mmo_phase_latency_ns,omitempty"`
+}
+
+// RoundSchedule accounts for each offered slot when independent pace is
+// enabled. A started but unfinished round is counted separately from its
+// unstarted successors. A round overruns its slot if it finishes after the
+// next planned start, even if no additional round is due inside the window.
+type RoundSchedule struct {
+	Started     int `json:"started"`
+	Missed      int `json:"missed"`
+	Interrupted int `json:"interrupted"`
+	OverranSlot int `json:"overran_slot"`
 }
 
 type environment struct {
@@ -106,6 +119,11 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 		WallStarted: time.Now().UTC(), GoVersion: goRuntime.Version(), OS: goRuntime.GOOS, Architecture: goRuntime.GOARCH,
 		LogicalCPUs: goRuntime.NumCPU(), MaxProcs: goRuntime.GOMAXPROCS(0), GitCommit: revision, GitModified: modified,
 	}
+	if config.RoundInterval > 0 {
+		report.Paced = true
+		report.RoundIntervalNS = int64(config.RoundInterval)
+		report.RoundSchedule = &RoundSchedule{Missed: config.rounds}
+	}
 	if config.MeshPath != "" {
 		report.Backend = "mesh"
 		report.WorldNodes = 0
@@ -143,28 +161,7 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 			return report, fmt.Errorf("signal workload start: %w", err)
 		}
 	}
-	var lag []int64
-	for round := range config.rounds {
-		if ctx.Err() != nil || (round > 0 && config.Duration > 0 && time.Since(start) >= config.Duration) {
-			break
-		}
-		if report.Paced {
-			planned := start.Add(config.tick * time.Duration(round))
-			if !waitUntil(ctx, planned) {
-				break
-			}
-			if round > 0 && config.Duration > 0 && time.Since(start) >= config.Duration {
-				break
-			}
-			lag = append(lag, int64(max(0, time.Since(planned))))
-		}
-		target.step(ctx, round)
-		if ctx.Err() != nil {
-			break
-		}
-		report.RoundsCompleted++
-	}
-	elapsed := time.Since(start)
+	lag, elapsed := runRounds(ctx, config, start, target.step, &report)
 	report.WorkloadEndedUnixNS = start.Add(elapsed).UnixNano()
 	after := snapshotRuntime()
 	report.Runtime = runtimeDelta(before, after)
@@ -187,6 +184,65 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 		return report, contextErr
 	}
 	return report, env.work.first
+}
+
+func runRounds(ctx context.Context, config runConfig, start time.Time, step func(context.Context, int), report *Report) ([]int64, time.Duration) {
+	roundCtx := ctx
+	schedule := report.RoundSchedule
+	var fixedEnd time.Time
+	if schedule != nil && config.Duration > 0 {
+		fixedEnd = start.Add(config.Duration)
+		var cancel context.CancelFunc
+		roundCtx, cancel = context.WithDeadline(ctx, fixedEnd)
+		defer cancel()
+	}
+	var lag []int64
+	for round := range config.rounds {
+		if roundCtx.Err() != nil || (round > 0 && config.Duration > 0 && time.Since(start) >= config.Duration) {
+			break
+		}
+		var planned time.Time
+		if report.Paced {
+			planned = start.Add(config.roundInterval * time.Duration(round))
+			if !waitUntil(roundCtx, planned) {
+				break
+			}
+			now := time.Now()
+			if (!fixedEnd.IsZero() && !now.Before(fixedEnd)) ||
+				(round > 0 && config.Duration > 0 && now.Sub(start) >= config.Duration) {
+				break
+			}
+			lag = append(lag, int64(max(0, now.Sub(planned))))
+		}
+		if schedule != nil {
+			schedule.Started++
+		}
+		step(roundCtx, round)
+		if schedule != nil {
+			finished := time.Now()
+			if finished.After(planned.Add(config.roundInterval)) {
+				schedule.OverranSlot++
+			}
+			if !fixedEnd.IsZero() && !finished.Before(fixedEnd) {
+				break
+			}
+		}
+		if roundCtx.Err() != nil {
+			break
+		}
+		report.RoundsCompleted++
+	}
+	if schedule != nil {
+		schedule.Missed = config.rounds - schedule.Started
+		schedule.Interrupted = schedule.Started - report.RoundsCompleted
+	}
+	if !fixedEnd.IsZero() {
+		// Keep early completion's idle tail inside the same measurement
+		// window. Bound any canceled operation's drain to the offered end.
+		waitUntil(ctx, fixedEnd)
+		return lag, min(time.Since(start), config.Duration)
+	}
+	return lag, time.Since(start)
 }
 
 func waitUntil(ctx context.Context, at time.Time) bool {

@@ -45,6 +45,17 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 	flags.IntVar(&config.TickHz, "tick-hz", 0, "tick or polling frequency (default local 20; mesh: from config)")
 	flags.IntVar(&config.Samples, "samples", 0, "round count (default 20 when duration is omitted)")
 	flags.DurationVar(&config.Duration, "duration", 0, "wall time during which paced rounds can start, excluding setup")
+	flags.Func("round-interval", "positive interval between offered rounds, independent of the simulation Tick", func(raw string) error {
+		interval, err := time.ParseDuration(raw)
+		if err != nil {
+			return err
+		}
+		if interval <= 0 {
+			return errors.New("round-interval must be positive")
+		}
+		config.RoundInterval = interval
+		return nil
+	})
 	flags.Int64Var(&config.Seed, "seed", 42, "workload random seed")
 	flags.StringVar(&config.MeshPath, "mesh", "", "durable mesh configuration file")
 	flags.StringVar(&worlds, "worlds", "", "comma-separated worldd base URLs")

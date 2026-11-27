@@ -22,24 +22,25 @@ const (
 )
 
 type Config struct {
-	Scenario     string
-	Distribution string
-	Entities     int
-	Observers    int
-	Movers       int
-	NPCPatrol    bool
-	BatchAOI     bool
-	AOILimit     int
-	Parallelism  int // Zero uses serial execution.
-	Cells        int
-	Size         float64
-	ChunkSize    float64
-	TickHz       int
-	Samples      int
-	Duration     time.Duration
-	Seed         int64
-	MeshPath     string
-	Worlds       []string
+	Scenario      string
+	Distribution  string
+	Entities      int
+	Observers     int
+	Movers        int
+	NPCPatrol     bool
+	BatchAOI      bool
+	AOILimit      int
+	Parallelism   int // Zero uses serial execution.
+	Cells         int
+	Size          float64
+	ChunkSize     float64
+	TickHz        int
+	Samples       int
+	Duration      time.Duration
+	RoundInterval time.Duration // Zero uses the existing Tick-based cadence.
+	Seed          int64
+	MeshPath      string
+	Worlds        []string
 
 	// SLGChunkCoverage enables coarse candidates for large SLG camera batches.
 	SLGChunkCoverage bool
@@ -51,13 +52,14 @@ type Config struct {
 
 type runConfig struct {
 	Config
-	bounds       foundation.Bounds
-	cells        []partition.Cell
-	mode         simulation.Mode
-	tick         time.Duration
-	rounds       int
-	receiptLimit int
-	mesh         mesh.Config
+	bounds        foundation.Bounds
+	cells         []partition.Cell
+	mode          simulation.Mode
+	tick          time.Duration
+	roundInterval time.Duration
+	rounds        int
+	receiptLimit  int
+	mesh          mesh.Config
 }
 
 func (c Config) prepare() (runConfig, error) {
@@ -121,14 +123,21 @@ func (c Config) prepare() (runConfig, error) {
 	if p.Duration < 0 || p.Samples < 0 || (p.Duration > 0 && p.Samples > 0) {
 		return p, fmt.Errorf("specify one positive samples or duration value")
 	}
+	if p.RoundInterval < 0 || p.RoundInterval > time.Hour {
+		return p, fmt.Errorf("round-interval must be positive and at most one hour when specified")
+	}
+	p.roundInterval = p.RoundInterval
+	if p.roundInterval == 0 {
+		p.roundInterval = p.tick
+	}
 	p.rounds = p.Samples
 	if p.Duration > 0 {
-		rounds := p.Duration / p.tick
-		if p.Duration%p.tick != 0 {
+		rounds := p.Duration / p.roundInterval
+		if p.Duration%p.roundInterval != 0 {
 			rounds++
 		}
 		if rounds > maxRounds {
-			return p, fmt.Errorf("duration exceeds %d rounds at the configured tick interval", maxRounds)
+			return p, fmt.Errorf("duration exceeds %d rounds at the configured round interval", maxRounds)
 		}
 		p.rounds = int(rounds)
 	}

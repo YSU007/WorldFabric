@@ -120,3 +120,9 @@ tools/remote_acceptance.py --mesh /secure/mesh-test.json --manifest /secure/inve
 MMO 默认串行发压，`--parallelism` 调整每个输入或观察阶段的并发度，实际配置写入报告。SLG 可使用 `--scenario slg --distribution zoom` 和新的输出目录与测试命名空间。结果目录包含每个 Worker 的 Prometheus 前后采样、bot 的操作报告、跨 Cell 移交见证和验收摘要。验收先核对每个入口的 Cell、拓扑、注册端点及 incarnation，再运行指定负载。见证记录同一实体的源节点、目标节点及 Epoch 递增，并从原入口查询迁移后的位置。结果目录不复制 mesh 配置。验收期间发生 Worker 更替或布局变更时，摘要标记失败。
 
 单机可用 `--local-smoke` 代替 `--execute-remote` 验证部署与工具，所有入口必须为字面回环地址。输出标记为 `loopback_smoke`。该记录仅支持回环功能验收。目标规模性能、独立物理故障域及生产 RPO、RTO 仍需在实际部署中采集。
+
+在仓库中核对离线与地址校验可以运行以下命令。
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools -p 'remote_acceptance_test.py' -v
+```

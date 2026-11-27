@@ -1,0 +1,4 @@
+/var/folders/rq/t1lvglhj5rn9vkz8f3xglzyw0000gn/T/dwe-remote-smoke-a5it259i
+mmo 8 node-0 node-1 {'node-0': {'dwe_world_handoff_failures_total': 0, 'dwe_world_handoffs_total': 12, 'dwe_world_replica_bytes_total': 0, 'dwe_world_ticks_total': 59}, 'node-1': {'dwe_world_handoff_failures_total': 0, 'dwe_world_handoffs_total': 10, 'dwe_world_replica_bytes_total': 4317, 'dwe_world_ticks_total': 59}}
+slg 8 node-0 node-1 {'node-0': {'dwe_world_handoff_failures_total': 0, 'dwe_world_handoffs_total': 1, 'dwe_world_replica_bytes_total': 0, 'dwe_world_ticks_total': 9}, 'node-1': {'dwe_world_handoff_failures_total': 0, 'dwe_world_handoffs_total': 0, 'dwe_world_replica_bytes_total': 2978, 'dwe_world_ticks_total': 10}}
+positive loopback runs, duplicate host IDs and off-host loopback rejection verified

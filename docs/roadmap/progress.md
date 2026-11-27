@@ -169,4 +169,17 @@
 | Risks | 升级执行索引回填前需要停旧版写者。默认 Compose 的故障域仍为单机，物理部署需要实证。 |
 | Next Phase | 验证物理主机上的持续容量、网络分区与故障恢复。 |
 
+## Phase 9 · 跨 Cell 移交与远端验收
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 源租约过期后的已 Ready 移交、实体间独立调度、并行发压、已部署环境的验收入口。 |
+| Code Changes | 同阶段批量 KV 读取、写入确认修订、实体锁槽、同 Cell CAS 屏障、连接池复用、运维清单与跨 Cell 见证。 |
+| Architecture Decisions | 保留全部迁移阶段与 Commit 线性化点。只有当前目标和可验证的原源租约缺席能走恢复。远端验收以运维提供的独立主机清单为证据。 |
+| Test Results | 真实 etcd 中暂停目标并杀源、等待源租约过期后恢复目标，检查权威、计时器和一次回执。测试也验证某实体的 Ready 阻塞时无关命令可提交、远端验收的默认离线条件和回环拒绝条件。 |
+| Benchmark Results | [权威往返、Worker 矩阵和负载结果](../benchmark/phase-9-handoff-results.md)。 |
+| Known Limitations | 当前发压条件下，1,000 实体跨区场景的实际节拍低于 20 Hz。物理机器、TLS、真实跨机故障与 RPO/RTO 需要目标环境。 |
+| Risks | 跨 Cell 热点集中时，权威事务、Tick 与业务输入继续争用 KV。已处于移交前期或源与目标同时失效的记录仍取决于拓扑和恢复协调。 |
+| Next Phase | 使用授权的独立 Worker 和 etcd 故障域运行远端与持续容量验收。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

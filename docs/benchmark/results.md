@@ -31,3 +31,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 持久 Worker 读取范围与多 Owner 微基准](scoped-worker-scan-native.txt)
 
 [Phase 9 最终回环 Worker 矩阵、本地持续负载和初次失败复测](phase-9-integrated-results.md)
+
+[Phase 9 持久移交、并行发压及扩大规模复测](phase-9-handoff-results.md)

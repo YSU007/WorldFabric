@@ -1,0 +1,8 @@
+=== RUN   TestReadyHandoffFinishesAfterSourceLeaseExpires
+    migration_lease_test.go:118: source failure to visible target 3.329180333s, resumed target to visible 36.123208ms
+--- PASS: TestReadyHandoffFinishesAfterSourceLeaseExpires (8.71s)
+=== RUN   TestBlockedHandoffAllowsUnrelatedCommand
+    migration_lease_test.go:188: independent authoritative command while Ready ACK held 10.962459ms
+--- PASS: TestBlockedHandoffAllowsUnrelatedCommand (1.70s)
+PASS
+ok  	distributed_world_engine/tests/distributed	12.769s

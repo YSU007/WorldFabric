@@ -27,6 +27,8 @@ type Config struct {
 	Observers    int
 	Movers       int
 	NPCPatrol    bool
+	BatchAOI     bool
+	AOILimit     int
 	Cells        int
 	Size         float64
 	ChunkSize    float64
@@ -53,6 +55,9 @@ func (c Config) prepare() (runConfig, error) {
 	p := runConfig{Config: c}
 	if p.Scenario != "mmo" && p.Scenario != "slg" {
 		return p, fmt.Errorf("scenario must be mmo or slg")
+	}
+	if p.AOILimit < 0 || (p.Scenario == "slg" && p.AOILimit != 0) {
+		return p, fmt.Errorf("aoi-limit must be nonnegative and is only supported for mmo")
 	}
 	profiles := []string{"uniform", "walk", "cross", "hotspot"}
 	p.mode = simulation.FixedTick
@@ -112,7 +117,10 @@ func (c Config) prepare() (runConfig, error) {
 	if p.rounds == 0 {
 		p.Samples, p.rounds = 20, 20
 	}
-	perRound := int64(p.Movers) + int64(p.Observers) + 2 // operation timings plus cadence and advancement
+	perRound := int64(p.Movers) + int64(p.Observers) + 2 // cadence and advancement
+	if p.BatchAOI && p.Observers > 0 {
+		perRound++
+	}
 	if p.Scenario == "slg" {
 		perRound += 2 * int64(p.Movers) // poll before/after advancing
 		if p.Distribution == "war" {

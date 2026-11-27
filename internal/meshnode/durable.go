@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -18,6 +17,7 @@ import (
 	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/engine/world"
 	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -164,13 +164,37 @@ func (n *Node) applyDurable(ctx context.Context, current authority.Record, comma
 }
 
 func (n *Node) durableTick(ctx context.Context) error {
-	records, err := n.store.List(ctx)
+	var records []authority.Record
+	var err error
+	integrate := n.config.SimulationMode != simulation.EventDriven
+	if integrate {
+		records, err = n.store.ListTick(ctx)
+	} else {
+		records, err = n.store.List(ctx)
+	}
 	if err != nil {
 		return err
 	}
 	now := time.Now()
 	var failures error
+	var writer *authority.MotionWriter
+	var motionPrepared bool
+	var pending [authority.MaxMotionBatch]authority.Record
+	var indices [authority.MaxMotionBatch]int
+	size := 0
+	flush := func() {
+		if size != 0 {
+			err := n.flushMotion(ctx, writer, records, pending[:size], indices[:size], now)
+			if err != nil {
+				failures = errors.Join(failures, err)
+			}
+			size = 0
+		}
+	}
 	for i, record := range records {
+		if err := ctx.Err(); err != nil {
+			return errors.Join(failures, err)
+		}
 		if record.Deleted {
 			continue
 		}
@@ -179,6 +203,7 @@ func (n *Node) durableTick(ctx context.Context) error {
 			// even if the source disappears before sending Commit.
 			if m := record.Migration; m != nil && m.Target == n.identity() &&
 				(m.Stage == authority.TargetReady || m.Stage == authority.Committing || m.Stage == authority.Recovering) {
+				flush()
 				if next, err := n.driveMigration(ctx, record); err == nil {
 					records[i] = next
 				} else {
@@ -186,6 +211,32 @@ func (n *Node) durableTick(ctx context.Context) error {
 				}
 			}
 			continue
+		}
+		if integrate && n.owns(record) && record.BeforeMotion(now) {
+			if !motionPrepared {
+				motionPrepared = true
+				writer, err = n.store.PrepareMotion(ctx, n.identity())
+				if err != nil {
+					failures = errors.Join(failures, err)
+				}
+			}
+			if writer == nil {
+				continue
+			}
+			if writer.Accepts(record, now, n.config.TickInterval) {
+				pending[size], indices[size] = record, i
+				size++
+				if size == len(pending) {
+					flush()
+				}
+				continue
+			}
+		}
+		// Keep timers, handoffs and recovery in the existing order. Empty
+		// idle records need no flush between two independent movers.
+		if !n.owns(record) || len(record.Timers) != 0 || (integrate && record.State.Velocity != (foundation.Vec2{})) ||
+			(record.Migration != nil && unfinished(record.Migration.Stage)) {
+			flush()
 		}
 		if !n.owns(record) {
 			record, err = n.store.Recover(ctx, n.identity(), record.Authority.Entity)
@@ -205,8 +256,43 @@ func (n *Node) durableTick(ctx context.Context) error {
 		}
 		records[i] = record
 	}
+	flush()
 	n.collectCosts(records)
 	return errors.Join(failures, n.install(records...))
+}
+
+func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, records, pending []authority.Record,
+	indices []int, now time.Time,
+) error {
+	updated, err := writer.Commit(ctx, pending, now, n.config.TickInterval)
+	if err == nil {
+		for i, next := range updated {
+			records[indices[i]] = next
+		}
+		return nil
+	}
+	// These failures establish that the transaction applied none of its
+	// writes. Isolate the offending row so unrelated movers can progress.
+	if errors.Is(err, authoritykv.ErrResultUnknown) || (!errors.Is(err, authority.ErrConflict) &&
+		!errors.Is(err, authority.ErrMotionLimit) && !errors.Is(err, authority.ErrMotionRecord) && !errors.Is(err, entity.ErrExhausted)) {
+		return err
+	}
+	if len(pending) > 1 {
+		middle := len(pending) / 2
+		left := n.flushMotion(ctx, writer, records, pending[:middle], indices[:middle], now)
+		right := n.flushMotion(ctx, writer, records, pending[middle:], indices[middle:], now)
+		return errors.Join(left, right)
+	}
+	if !errors.Is(err, authority.ErrMotionLimit) {
+		return err
+	}
+	// The original single-record path can accept a payload larger than
+	// the batch's conservative byte budget.
+	next, err := n.tickEntity(ctx, pending[0], now)
+	if err == nil {
+		records[indices[0]] = next
+	}
+	return err
 }
 
 func (n *Node) tickEntity(ctx context.Context, current authority.Record, now time.Time) (authority.Record, error) {
@@ -255,12 +341,7 @@ func (n *Node) tickEntity(ctx context.Context, current authority.Record, now tim
 	if !n.owns(current) || current.Deleted || n.config.SimulationMode == simulation.EventDriven || s.Velocity == (foundation.Vec2{}) {
 		return current, nil
 	}
-	dt := n.config.TickInterval.Seconds()
-	next := foundation.Vec2{X: math.FMA(s.Velocity.X, dt, s.Position.X), Y: math.FMA(s.Velocity.Y, dt, s.Position.Y)}
-	command := entity.Command{Target: current.Authority.Entity, Kind: entity.Move, Vector: next}
-	if !n.config.Bounds.Owns(next) {
-		command = entity.Command{Target: current.Authority.Entity, Kind: entity.SetVelocity}
-	}
+	command := current.MotionCommand(n.config.Bounds, n.config.TickInterval)
 	return n.applyDurable(ctx, current, command, current.Timers, nil)
 }
 

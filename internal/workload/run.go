@@ -34,6 +34,8 @@ type Report struct {
 	Observers                 int               `json:"observers"`
 	Movers                    int               `json:"movers"`
 	NPCPatrol                 bool              `json:"npc_patrol,omitempty"`
+	BatchAOI                  bool              `json:"batch_aoi,omitempty"`
+	AOILimit                  int               `json:"aoi_limit,omitempty"`
 	Seed                      int64             `json:"seed"`
 	TickIntervalNS            int64             `json:"tick_interval_ns"`
 	RoundsRequested           int               `json:"rounds_requested"`
@@ -89,7 +91,7 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 	report := Report{
 		Scenario: config.Scenario, Distribution: config.Distribution, Backend: "local",
 		SimulationMode: string(config.mode), Bounds: config.bounds, ChunkSize: config.ChunkSize, Cells: config.Cells, WorldNodes: 1,
-		Entities: config.Entities, Observers: config.Observers, Movers: config.Movers, NPCPatrol: config.NPCPatrol, Seed: config.Seed, TickIntervalNS: int64(config.tick),
+		Entities: config.Entities, Observers: config.Observers, Movers: config.Movers, NPCPatrol: config.NPCPatrol, BatchAOI: config.BatchAOI, AOILimit: config.AOILimit, Seed: config.Seed, TickIntervalNS: int64(config.tick),
 		RoundsRequested: config.rounds, DurationRequestedNS: int64(config.Duration), Paced: config.Duration > 0 || config.MeshPath != "",
 		WallStarted: time.Now().UTC(), GoVersion: goRuntime.Version(), OS: goRuntime.GOOS, Architecture: goRuntime.GOARCH,
 		LogicalCPUs: goRuntime.NumCPU(), MaxProcs: goRuntime.GOMAXPROCS(0), GitCommit: revision, GitModified: modified,

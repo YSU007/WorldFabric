@@ -12,7 +12,8 @@ import (
 )
 
 // Runtime provides profiles with commands and public views independently of
-// the placement of their authoritative entities.
+// the placement of their authoritative entities. View and Query return detached
+// public state that callers may retain. Query returns one view per matching ID.
 type Runtime interface {
 	Spawn(context.Context, entity.Spec) (foundation.EntityID, error)
 	Apply(context.Context, string, entity.Command) error

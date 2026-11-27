@@ -1,0 +1,206 @@
+package authority
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"math"
+	"time"
+
+	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
+)
+
+const (
+	// MaxMotionBatch bounds both entity comparisons and successful writes,
+	// leaving headroom for the two shared fences under default etcd limits.
+	MaxMotionBatch = 32
+	maxMotionBytes = 768 << 10
+)
+
+var (
+	ErrMotionLimit  = errors.New("motion batch exceeds atomic transaction limits")
+	ErrMotionRecord = errors.New("record cannot enter local motion batch")
+)
+
+type tickBase struct {
+	store *Store
+	value authoritykv.Value
+}
+
+// MotionWriter binds one member incarnation and topology revision for a tick.
+// Each mutation transaction also compares every resulting entity revision.
+type MotionWriter struct {
+	store       *Store
+	member      mesh.Member
+	memberCheck authoritykv.Check
+	topology    topologySnapshot
+	bounds      foundation.Bounds
+}
+
+func (s *Store) PrepareMotion(ctx context.Context, actor mesh.Identity) (*MotionWriter, error) {
+	member, check, err := s.currentMember(ctx, actor)
+	if err != nil {
+		return nil, asFenced(err)
+	}
+	topology, err := s.topologyAt(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range topology.Assignments {
+		if a.Node == member.Node && a.Cell == member.Cell {
+			return &MotionWriter{store: s, member: member, memberCheck: check, topology: topology, bounds: a.Bounds}, nil
+		}
+	}
+	return nil, ErrFenced
+}
+
+// BeforeMotion requires a live moving entity with all timers in the future.
+func (r Record) BeforeMotion(now time.Time) bool {
+	if r.Deleted || r.State.Velocity == (foundation.Vec2{}) ||
+		(r.Migration != nil && phase(r.Migration.Stage) < phase(Committed)) {
+		return false
+	}
+	for _, timer := range r.Timers {
+		if !timer.At.After(now) {
+			return false
+		}
+	}
+	return true
+}
+
+// MotionCommand integrates one fixed step. At the world edge it stops
+// velocity in place, retaining the existing public version.
+func (r Record) MotionCommand(bounds foundation.Bounds, step time.Duration) entity.Command {
+	dt := step.Seconds()
+	s := r.State
+	next := foundation.Vec2{X: math.FMA(s.Velocity.X, dt, s.Position.X), Y: math.FMA(s.Velocity.Y, dt, s.Position.Y)}
+	if !bounds.Owns(next) {
+		return entity.Command{Target: r.Authority.Entity, Kind: entity.SetVelocity}
+	}
+	return entity.Command{Target: r.Authority.Entity, Kind: entity.Move, Vector: next}
+}
+
+// Accepts classifies a candidate optimistically. Commit repeats every check
+// against the untouched storage snapshot before deriving a write.
+func (w *MotionWriter) Accepts(r Record, now time.Time, step time.Duration) bool {
+	if r.tickBase == nil || r.tickBase.store != w.store {
+		return false
+	}
+	return w.accepts(r, now, step)
+}
+
+func (w *MotionWriter) accepts(r Record, now time.Time, step time.Duration) bool {
+	if step <= 0 || !r.BeforeMotion(now) || identity(r.Authority) != memberIdentity(w.member) ||
+		r.Authority.Cell != w.member.Cell || !w.bounds.Owns(r.State.Position) {
+		return false
+	}
+	command := r.MotionCommand(w.topology.Bounds, step)
+	return command.Kind == entity.SetVelocity || w.bounds.Owns(command.Vector)
+}
+
+// Commit uses only canonical record data from ListTick. It applies one logical
+// motion per record and changes neither timers nor receipts. An unknown result
+// remains unknown and must not be retried as new motion in the same tick.
+func (w *MotionWriter) Commit(ctx context.Context, records []Record, now time.Time, step time.Duration) ([]Record, error) {
+	if len(records) == 0 || len(records) > MaxMotionBatch {
+		return nil, ErrMotionLimit
+	}
+	s := w.store
+	topologyCheck := s.topologyCheck(w.topology)
+	checks := make([]authoritykv.Check, 2, len(records)+2)
+	checks[0], checks[1] = w.memberCheck, topologyCheck
+	writes := make([]authoritykv.Write, 0, len(records))
+	results := make([]Record, 0, len(records))
+	seen := make(map[foundation.EntityID]struct{}, len(records))
+	encodedBytes := 0
+	for _, expected := range records {
+		result, data, err := w.prepare(expected, now, step)
+		if err != nil {
+			return nil, err
+		}
+		id := result.Authority.Entity
+		if _, exists := seen[id]; exists {
+			return nil, ErrMotionRecord
+		}
+		seen[id] = struct{}{}
+		check := s.recordCheck(result)
+		encodedBytes += len(data) + 2*len(check.Key)
+		if encodedBytes > maxMotionBytes {
+			return nil, ErrMotionLimit
+		}
+		checks = append(checks, check)
+		writes = append(writes, authoritykv.Write{Key: check.Key, Data: data})
+		results = append(results, result)
+	}
+	var ok bool
+	var revision int64
+	var err error
+	if backend, exposesRevision := s.kv.(authoritykv.RevisionStore); exposesRevision {
+		ok, revision, err = backend.TransactRevision(ctx, checks, writes)
+	} else {
+		ok, err = s.kv.Transact(ctx, checks, writes)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, w.failedCompare(ctx, topologyCheck)
+	}
+	if revision > 0 {
+		for i := range results {
+			results[i].Revision = revision
+		}
+		return results, nil
+	}
+	// A backend with no revision acknowledgement needs a linearizable read
+	// before any new projection can be published. Never synthesize a revision.
+	for i, result := range results {
+		latest, err := s.Get(ctx, result.Authority.Entity)
+		if err != nil {
+			return nil, err
+		}
+		results[i] = latest
+	}
+	return results, nil
+}
+
+func (w *MotionWriter) prepare(expected Record, now time.Time, step time.Duration) (Record, []byte, error) {
+	if expected.tickBase == nil || expected.tickBase.store != w.store {
+		return Record{}, nil, ErrMotionRecord
+	}
+	value := expected.tickBase.value
+	r, err := decodeRecord(value)
+	if err != nil {
+		return Record{}, nil, err
+	}
+	if r.Revision != expected.Revision || r.Authority != expected.Authority || r.Fencing != expected.Fencing ||
+		value.Key != w.store.recordKey(r.Authority.Entity) || !w.accepts(r, now, step) {
+		return Record{}, nil, ErrMotionRecord
+	}
+	state, err := entity.Restore(r.State)
+	if err != nil {
+		return Record{}, nil, err
+	}
+	if err := state.Apply(r.MotionCommand(w.topology.Bounds, step)); err != nil {
+		return Record{}, nil, err
+	}
+	r.State = state.Snapshot()
+	encoded, err := json.Marshal(r)
+	return r, encoded, err
+}
+
+func (w *MotionWriter) failedCompare(ctx context.Context, topologyCheck authoritykv.Check) error {
+	for _, fence := range [...]authoritykv.Check{w.memberCheck, topologyCheck} {
+		live, err := w.store.checkAt(ctx, fence.Key)
+		if err != nil {
+			return err
+		}
+		if live.Revision != fence.Revision {
+			return ErrFenced
+		}
+	}
+	return ErrConflict
+}

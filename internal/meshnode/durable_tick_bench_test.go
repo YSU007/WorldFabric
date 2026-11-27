@@ -1,0 +1,92 @@
+package meshnode
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"testing"
+	"time"
+
+	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/meshreplica"
+	"distributed_world_engine/protocol/mesh"
+)
+
+func BenchmarkDurableLocalTick(b *testing.B) {
+	for _, count := range []int{16, 128} {
+		b.Run(fmt.Sprintf("movers=%d", count), func(b *testing.B) {
+			var kv authoritykv.Store = authoritykv.NewMemory()
+			if endpoint := os.Getenv("DWE_BENCH_ETCD"); endpoint != "" {
+				client, err := authoritykv.NewEtcd([]string{endpoint}, nil)
+				if err != nil {
+					b.Fatal(err)
+				}
+				kv = client
+			}
+			ctx := context.Background()
+			n := newTickFixture(b, kv)
+			for i := range count {
+				spec := entity.Spec{
+					Kind: "unit", Position: foundation.Vec2{Y: float64(i)}, Velocity: foundation.Vec2{X: 1},
+					Components: map[string]entity.Component{
+						"public":  {Public: true, Data: []byte("local tick fixture")},
+						"private": {Data: []byte("private timer payload")},
+					},
+				}
+				if _, err := n.store.Create(ctx, n.identity(), spec); err != nil {
+					b.Fatal(err)
+				}
+			}
+			b.ReportAllocs()
+			b.ResetTimer()
+			for range b.N {
+				if err := n.tick(ctx); err != nil {
+					b.Fatal(err)
+				}
+			}
+			b.StopTimer()
+			current, err := n.store.Get(ctx, 1)
+			if err != nil || current.State.Version != foundation.Version(b.N)+1 || current.State.ViewVersion != current.State.Version {
+				b.Fatalf("unexpected motion state: %+v %v", current, err)
+			}
+		})
+	}
+}
+
+func newTickFixture(tb testing.TB, kv authoritykv.Store) *Node {
+	tb.Helper()
+	ctx := context.Background()
+	bounds := foundation.Bounds{
+		Min: foundation.Vec2{X: -1e6, Y: -1e6}, Max: foundation.Vec2{X: 1e6, Y: 1e6},
+	}
+	member := mesh.Member{Node: "motion", Cell: "motion", Incarnation: "motion-1", Endpoint: "http://localhost"}
+	owner := []mesh.Assignment{{Node: member.Node, Cell: member.Cell, Bounds: bounds}}
+	namespace, err := randomID()
+	if err != nil {
+		tb.Fatal(err)
+	}
+	store, err := authority.New(kv, "tick-fixture-"+namespace)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	if err := store.Attach(ctx, member); err != nil {
+		tb.Fatal(err)
+	}
+	topo, err := store.EnsureTopology(ctx, bounds, owner)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	top, err := newTopology(topo)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	node := &Node{
+		config: mesh.Config{Bounds: bounds, TickInterval: time.Millisecond}, member: member, store: store,
+		known: make(map[foundation.EntityID]knownProjection), feed: meshreplica.NewFeed(member.Incarnation, 64),
+	}
+	node.topology.Store(top)
+	return node
+}

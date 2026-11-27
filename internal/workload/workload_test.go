@@ -149,6 +149,35 @@ func TestSLGWorkloadCompletesBatchAndExercisesBattleAndLOD(t *testing.T) {
 	checkOperations(t, r, map[string]uint64{"battle": 8, "camera_lod0": 6, "camera_lod1": 5, "camera_lod2": 5})
 }
 
+func TestBatchAOIDeliversEquivalentWorkload(t *testing.T) {
+	for _, scenario := range []string{"mmo", "slg"} {
+		t.Run(scenario, func(t *testing.T) {
+			config := baseConfig()
+			config.Scenario, config.Cells = scenario, 4
+			capture := "camera_snapshot"
+			if scenario == "mmo" {
+				config.Distribution, config.AOILimit = "hotspot", 8
+				capture = "observation_frame"
+			}
+			direct, err := Run(context.Background(), config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			config.BatchAOI = true
+			batched, err := Run(context.Background(), config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkOperations(t, batched, map[string]uint64{capture: uint64(config.Samples)})
+			if !batched.BatchAOI || batched.AOILimit != config.AOILimit ||
+				batched.RoundsCompleted != direct.RoundsCompleted ||
+				batched.VisibleItems != direct.VisibleItems || batched.Arrivals != direct.Arrivals {
+				t.Fatalf("batch changed workload results: direct=%+v batch=%+v", direct, batched)
+			}
+		})
+	}
+}
+
 func checkOperations(t *testing.T, r Report, counts map[string]uint64) {
 	t.Helper()
 	for name, count := range counts {

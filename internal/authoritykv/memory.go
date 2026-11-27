@@ -22,7 +22,7 @@ func NewMemory() *Memory {
 	return &Memory{values: make(map[string]Value)}
 }
 
-var _ Store = (*Memory)(nil)
+var _ RevisionStore = (*Memory)(nil)
 
 func (m *Memory) Get(ctx context.Context, key string) (Value, bool, error) {
 	if err := validateKey(key); err != nil {
@@ -57,17 +57,22 @@ func (m *Memory) List(ctx context.Context, prefix string) ([]Value, error) {
 }
 
 func (m *Memory) Transact(ctx context.Context, checks []Check, writes []Write) (bool, error) {
+	ok, _, err := m.TransactRevision(ctx, checks, writes)
+	return ok, err
+}
+
+func (m *Memory) TransactRevision(ctx context.Context, checks []Check, writes []Write) (bool, int64, error) {
 	if err := validateTransaction(checks, writes); err != nil {
-		return false, err
+		return false, 0, err
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := ctx.Err(); err != nil {
-		return false, err
+		return false, 0, err
 	}
 	for _, check := range checks {
 		if m.values[check.Key].Revision != check.Revision {
-			return false, nil
+			return false, 0, nil
 		}
 	}
 	// An absent delete is a successful no-op and does not advance revisions.
@@ -79,10 +84,10 @@ func (m *Memory) Transact(ctx context.Context, checks []Check, writes []Write) (
 		}
 	}
 	if !changes {
-		return true, nil
+		return true, m.revision, nil
 	}
 	if m.revision == math.MaxInt64 {
-		return false, ErrUnavailable
+		return false, 0, ErrUnavailable
 	}
 	m.revision++
 	if m.values == nil {
@@ -95,5 +100,5 @@ func (m *Memory) Transact(ctx context.Context, checks []Check, writes []Write) (
 		}
 		m.values[write.Key] = Value{Key: write.Key, Data: bytes.Clone(write.Data), Revision: m.revision}
 	}
-	return true, nil
+	return true, m.revision, nil
 }

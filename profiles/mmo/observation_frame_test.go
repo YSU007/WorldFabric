@@ -1,0 +1,92 @@
+package mmo_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math/rand"
+	"reflect"
+	"testing"
+
+	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/profiles/mmo"
+)
+
+func TestObservationFramePreservesPolicyAndOwnsOutput(t *testing.T) {
+	for _, limit := range []int{0, 1, 16} {
+		t.Run(fmt.Sprint(limit), func(t *testing.T) {
+			ctx := context.Background()
+			cfg := mmoConfig()
+			cfg.AOIMaxEntities = limit
+			cfg.Visibility = func(observer, target entity.View) bool {
+				return string(target.Components["team"]) == string(observer.Components["team"])
+			}
+			_, local := localWorld(t, cfg.TickInterval)
+			game := createGame(t, local, cfg)
+			actors := []foundation.EntityID{
+				join(t, game, "west", foundation.Vec2{X: -2}),
+				join(t, game, "east", foundation.Vec2{X: 2}),
+			}
+			previous := make(map[foundation.EntityID]struct{})
+			rng := rand.New(rand.NewSource(213))
+			for i := range 250 {
+				id := addNPC(t, game, fmt.Sprintf("npc-%d", i), foundation.Vec2{
+					X: float64(rng.Intn(22) - 11), Y: float64(rng.Intn(16) - 8),
+				})
+				if i%3 == 0 {
+					previous[id] = struct{}{}
+				}
+				if i%5 == 0 {
+					cmd := entity.Command{Target: id, Kind: entity.SetComponent, Key: "team",
+						Component: entity.Component{Public: true, Data: []byte("hidden")}}
+					if err := local.Apply(ctx, fmt.Sprint(i), cmd); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			frame, err := game.OpenObservationFrame(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, actor := range actors {
+				want, err := game.Observe(ctx, actor, previous)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, err := frame.Observe(ctx, actor, previous)
+				if err != nil || !reflect.DeepEqual(got, want) {
+					t.Fatalf("frame observation does not match direct query for actor %d: %v", actor, err)
+				}
+				delete(got[0].Components, mmo.NameKey)
+				again, err := frame.Observe(ctx, actor, previous)
+				if err != nil || !reflect.DeepEqual(again, want) {
+					t.Fatalf("caller mutated the frame: %v", err)
+				}
+			}
+			moved := foundation.Vec2{X: -3}
+			if err := local.Apply(ctx, "move-frame-actor", entity.Command{Target: actors[0], Kind: entity.Move, Vector: moved}); err != nil {
+				t.Fatal(err)
+			}
+			old, err := frame.Observe(ctx, actors[0], nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			fresh, err := game.OpenObservationFrame(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			next, err := fresh.Observe(ctx, actors[0], nil)
+			if err != nil || len(old) == 0 || len(next) == 0 || old[0].ID != actors[0] || next[0].ID != actors[0] ||
+				old[0].Position == moved || next[0].Position != moved {
+				t.Fatalf("frame position failed to remain fixed: %v", err)
+			}
+			if err := game.Leave(ctx, actors[0]); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := frame.Observe(ctx, actors[0], nil); !errors.Is(err, entity.ErrNotFound) {
+				t.Fatalf("closed session can observe a frame: %v", err)
+			}
+		})
+	}
+}

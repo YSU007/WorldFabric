@@ -51,6 +51,7 @@ type Record struct {
 	Migration *Migration      `json:"migration,omitempty"`
 	Deleted   bool            `json:"deleted"`
 	Revision  int64           `json:"-"`
+	tickBase  *tickBase
 }
 
 type Update struct {
@@ -103,6 +104,16 @@ func (s *Store) Get(ctx context.Context, id foundation.EntityID) (Record, error)
 
 // List returns all records in entity ID order, including tombstones.
 func (s *Store) List(ctx context.Context) ([]Record, error) {
+	return s.list(ctx, false)
+}
+
+// ListTick supplies immutable provenance to the motion batch interface.
+// Mutating the returned Record or its nested state cannot alter the provenance.
+func (s *Store) ListTick(ctx context.Context) ([]Record, error) {
+	return s.list(ctx, true)
+}
+
+func (s *Store) list(ctx context.Context, forTick bool) ([]Record, error) {
 	values, err := s.kv.List(ctx, s.prefix+"records/")
 	if err != nil {
 		return nil, err
@@ -115,6 +126,9 @@ func (s *Store) List(ctx context.Context) ([]Record, error) {
 		}
 		if value.Key != s.recordKey(r.Authority.Entity) {
 			return nil, errors.New("entity authority key does not match its record")
+		}
+		if forTick && !r.Deleted && r.State.Velocity != (foundation.Vec2{}) {
+			r.tickBase = &tickBase{store: s, value: value}
 		}
 		out = append(out, r)
 	}

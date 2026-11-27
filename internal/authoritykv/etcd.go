@@ -67,7 +67,7 @@ func NewEtcd(endpoints []string, client *http.Client) (*Etcd, error) {
 	return &Etcd{endpoints: normalized, client: &configured}, nil
 }
 
-var _ Store = (*Etcd)(nil)
+var _ RevisionStore = (*Etcd)(nil)
 
 type responseHeader struct {
 	Revision int64 `json:"revision,string"`
@@ -240,11 +240,16 @@ type txnResponse struct {
 }
 
 func (e *Etcd) Transact(ctx context.Context, checks []Check, writes []Write) (bool, error) {
+	ok, _, err := e.TransactRevision(ctx, checks, writes)
+	return ok, err
+}
+
+func (e *Etcd) TransactRevision(ctx context.Context, checks []Check, writes []Write) (bool, int64, error) {
 	if err := validateTransaction(checks, writes); err != nil {
-		return false, err
+		return false, 0, err
 	}
 	if err := ctx.Err(); err != nil {
-		return false, err
+		return false, 0, err
 	}
 	request := txnRequest{Compare: make([]wireCompare, 0, len(checks)), Success: make([]wireOperation, 0, len(writes))}
 	for _, check := range checks {
@@ -266,39 +271,42 @@ func (e *Etcd) Transact(ctx context.Context, checks []Check, writes []Write) (bo
 	}
 	body, err := json.Marshal(request)
 	if err != nil {
-		return false, err
+		return false, 0, err
 	}
 	start := e.next.Add(1) - 1
 	var failures []error
 	for i := range e.endpoints {
 		if err := ctx.Err(); err != nil {
-			return false, err
+			return false, 0, err
 		}
 		raw, err := e.post(ctx, e.endpoint(start, i), txnPath, body)
 		if err != nil {
 			if errors.Is(err, ErrRejected) {
-				return false, err
+				return false, 0, err
 			}
 			if errors.Is(err, errUnreachable) {
 				failures = append(failures, err)
 				continue
 			}
-			return false, errors.Join(ErrResultUnknown, err)
+			return false, 0, errors.Join(ErrResultUnknown, err)
 		}
 		var reply txnResponse
 		if err := json.Unmarshal(raw, &reply); err != nil {
-			return false, errors.Join(ErrResultUnknown, err)
+			return false, 0, errors.Join(ErrResultUnknown, err)
 		}
 		expected := 0
 		if reply.Succeeded {
 			expected = len(writes)
 		}
 		if reply.Header.Revision < 1 || len(reply.Responses) != expected || (len(checks) == 0 && !reply.Succeeded) {
-			return false, fmt.Errorf("%w: invalid etcd transaction acknowledgement", ErrResultUnknown)
+			return false, 0, fmt.Errorf("%w: invalid etcd transaction acknowledgement", ErrResultUnknown)
 		}
-		return reply.Succeeded, nil
+		if !reply.Succeeded {
+			return false, 0, nil
+		}
+		return true, reply.Header.Revision, nil
 	}
-	return false, errors.Join(append([]error{ErrUnavailable}, failures...)...)
+	return false, 0, errors.Join(append([]error{ErrUnavailable}, failures...)...)
 }
 
 func (e *Etcd) endpoint(start uint64, offset int) string {

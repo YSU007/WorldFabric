@@ -37,6 +37,8 @@ var (
 	ErrZoom   = fmt.Errorf("%w: unknown map zoom", profile.ErrInput)
 )
 
+// Visibility is a trusted, read-only authorization predicate. A policy used
+// by concurrent camera calls must support concurrent reads.
 type Visibility func(viewer string, target entity.View) bool
 
 type LOD struct {

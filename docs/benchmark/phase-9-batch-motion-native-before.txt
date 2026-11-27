@@ -1,0 +1,12 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableLocalTick/movers=16-10         	       5	 169137808 ns/op	 1081313 B/op	   10367 allocs/op
+BenchmarkDurableLocalTick/movers=16-10         	       5	 140938033 ns/op	 1082859 B/op	   10410 allocs/op
+BenchmarkDurableLocalTick/movers=16-10         	       5	 134649325 ns/op	 1086465 B/op	   10399 allocs/op
+BenchmarkDurableLocalTick/movers=128-10        	       5	1180078625 ns/op	 8680160 B/op	   83024 allocs/op
+BenchmarkDurableLocalTick/movers=128-10        	       5	1100737600 ns/op	 8708806 B/op	   82966 allocs/op
+BenchmarkDurableLocalTick/movers=128-10        	       5	1222575067 ns/op	 8702038 B/op	   82989 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	31.329s

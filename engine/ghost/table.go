@@ -2,7 +2,6 @@
 package ghost
 
 import (
-	"bytes"
 	"errors"
 
 	"distributed_world_engine/engine/entity"
@@ -111,13 +110,6 @@ func (r Replica) Valid() bool {
 
 // Clone returns a replica with an independent copy of its components.
 func (r Replica) Clone() Replica {
-	if r.View.Components == nil {
-		return r
-	}
-	components := make(map[string][]byte, len(r.View.Components))
-	for key, value := range r.View.Components {
-		components[key] = bytes.Clone(value)
-	}
-	r.View.Components = components
+	r.View = r.View.Clone()
 	return r
 }

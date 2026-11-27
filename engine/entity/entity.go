@@ -86,6 +86,19 @@ type View struct {
 	Components map[string][]byte
 }
 
+// Clone detaches the public component payloads from the source view.
+func (v View) Clone() View {
+	if v.Components == nil {
+		return v
+	}
+	components := make(map[string][]byte, len(v.Components))
+	for key, value := range v.Components {
+		components[key] = bytes.Clone(value)
+	}
+	v.Components = components
+	return v
+}
+
 type Snapshot struct {
 	ID          foundation.EntityID
 	Version     foundation.Version

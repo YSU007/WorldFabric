@@ -130,4 +130,17 @@
 | Risks | 需在目标拓扑验证峰值和持续发压、设备故障、跨机 TLS、故障窗口与应用端 SLA。 |
 | Next Phase | [发布验收](release-review.md)记录生产部署的环境门槛与待验证事项。 |
 
+## Phase 9 · 批量执行复测
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 共享 MMO 空间帧、SLG 摄像机批量快照，以及持久 Worker 同 Cell 移动批处理。 |
+| Code Changes | 添加只读点索引、批量 Profile API、负载开关、原始样本和独立的帧构建计量。 |
+| Architecture Decisions | 观察者分别执行授权与 LOD。移动批次比较实体、成员与拓扑修订，未知事务结果留待一致读取确认。 |
+| Test Results | 空间查询与逐点参考比较，直接与批量观测比较，竞态、真实 etcd 事务修订和持久 Worker 集成。 |
+| Benchmark Results | [热点、回环 Worker 和 etcd 基准](../benchmark/phase-9-batch-results.md)。 |
+| Known Limitations | MMO 百万实体样本只完成一个限流的本地回合。跨区持久 MMO 仍落后于 20 Hz，远端世界快照仍受单帧上限限制。 |
+| Risks | 同批观察和写入成本随实体及输出规模增长。物理节点、容错时效和持续容量需要目标环境证据。 |
+| Next Phase | 缩小持久 Tick 读取范围，处理远端分段观察与备用接管。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

@@ -224,10 +224,14 @@ func (g *Game) playerView(ctx context.Context, id foundation.EntityID) (entity.V
 	if err != nil {
 		return entity.View{}, err
 	}
-	if view.ID != id || view.Kind != KindPlayer || view.Version == 0 || !view.Position.Valid() {
+	if !validPlayerView(view, id) {
 		return entity.View{}, entity.ErrNotFound
 	}
 	return view, nil
+}
+
+func validPlayerView(view entity.View, id foundation.EntityID) bool {
+	return view.ID == id && view.Kind == KindPlayer && view.Version != 0 && view.Position.Valid()
 }
 
 func defaultVisibility(_ entity.View, target entity.View) bool {

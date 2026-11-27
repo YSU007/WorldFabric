@@ -108,6 +108,16 @@ func (s *slgScenario) step(ctx context.Context, round int) {
 		s.work.record("event_advance", time.Since(start), err)
 	}
 	s.pollArrivals(ctx)
+	observe := s.game.Camera
+	if s.config.BatchAOI && s.config.Observers > 0 {
+		frame, err := measure(&s.work, "camera_snapshot", func() (*slg.CameraSnapshot, error) {
+			return s.game.CameraSnapshot(ctx)
+		})
+		if err != nil {
+			return
+		}
+		observe = frame.Camera
+	}
 	for i := range s.config.Observers {
 		if ctx.Err() != nil {
 			return
@@ -118,7 +128,7 @@ func (s *slgScenario) step(ctx context.Context, round int) {
 			actor = south
 		}
 		scene, err := measure(&s.work, "camera_lod"+strconv.Itoa(camera.Zoom), func() (slg.Scene, error) {
-			return s.game.Camera(ctx, actor, camera)
+			return observe(ctx, actor, camera)
 		})
 		if err == nil {
 			s.report.VisibleItems += uint64(len(scene.Entities) + len(scene.Chunks))

@@ -32,6 +32,8 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 	flags.IntVar(&config.Entities, "entities", 1000, "total entities, including movers and MMO players")
 	flags.IntVar(&config.Observers, "observers", 100, "MMO player observers or SLG cameras")
 	flags.BoolVar(&config.NPCPatrol, "npc-patrol", false, "enable patrol for background MMO NPCs")
+	flags.BoolVar(&config.BatchAOI, "batch-aoi", false, "reuse one world observation snapshot per round")
+	flags.IntVar(&config.AOILimit, "aoi-limit", 0, "nearest authorized entities per MMO observation; 0 means unlimited")
 	flags.IntVar(&config.Movers, "movers", 50, "MMO input senders or SLG marching troops")
 	flags.IntVar(&config.Cells, "cells", 0, "local cells: 1, 2, 4 or 8 (default 1); mesh: assignment count")
 	flags.Float64Var(&config.Size, "size", 0, "square local side length (default MMO 256, SLG 4096)")

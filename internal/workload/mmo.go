@@ -27,6 +27,7 @@ type mmoScenario struct {
 func newMMO(e *environment) (*mmoScenario, error) {
 	conf := mmo.DefaultConfig()
 	conf.Bounds, conf.TickInterval = e.config.bounds, e.config.tick
+	conf.AOIMaxEntities = e.config.AOILimit
 	game, err := mmo.New(e.runtime, conf)
 	if err != nil {
 		return nil, err
@@ -130,12 +131,22 @@ func (s *mmoScenario) step(ctx context.Context, round int) {
 	start := time.Now()
 	err := s.game.Step(ctx)
 	s.work.record("profile_tick", time.Since(start), err)
+	observe := s.game.Observe
+	if s.config.BatchAOI && len(s.observers) > 0 {
+		frame, err := measure(&s.work, "observation_frame", func() (*mmo.ObservationFrame, error) {
+			return s.game.OpenObservationFrame(ctx)
+		})
+		if err != nil {
+			return
+		}
+		observe = frame.Observe
+	}
 	for i, seen := range s.observers {
 		if ctx.Err() != nil {
 			return
 		}
 		views, err := measure(&s.work, "observe", func() ([]entity.View, error) {
-			return s.game.Observe(ctx, s.players[i], seen)
+			return observe(ctx, s.players[i], seen)
 		})
 		if err != nil {
 			continue

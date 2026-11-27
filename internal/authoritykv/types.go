@@ -44,6 +44,14 @@ type Store interface {
 	Transact(context.Context, []Check, []Write) (bool, error)
 }
 
+// RevisionStore reports the write revision from the successful atomic
+// acknowledgement. Every key written by that transaction has this revision.
+// A failed comparison or an error returns zero.
+type RevisionStore interface {
+	Store
+	TransactRevision(context.Context, []Check, []Write) (bool, int64, error)
+}
+
 func validateKey(key string) error {
 	if key == "" {
 		return fmt.Errorf("%w: empty key", ErrInvalid)

@@ -1,0 +1,12 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/profiles/slg
+cpu: Apple M4
+BenchmarkCameraObservation/individual-10         	       2	 118749958 ns/op	        96.00 cameras/op	216972284 B/op	 1743337 allocs/op
+BenchmarkCameraObservation/individual-10         	       2	 125420688 ns/op	        96.00 cameras/op	216955716 B/op	 1743210 allocs/op
+BenchmarkCameraObservation/individual-10         	       2	 144611188 ns/op	        96.00 cameras/op	216962568 B/op	 1743272 allocs/op
+BenchmarkCameraObservation/batch-10              	       2	   1552375 ns/op	        96.00 cameras/op	 3434296 B/op	   22552 allocs/op
+BenchmarkCameraObservation/batch-10              	       2	   1573312 ns/op	        96.00 cameras/op	 3434296 B/op	   22552 allocs/op
+BenchmarkCameraObservation/batch-10              	       2	   1584271 ns/op	        96.00 cameras/op	 3429200 B/op	   22513 allocs/op
+PASS
+ok  	distributed_world_engine/profiles/slg	1.631s

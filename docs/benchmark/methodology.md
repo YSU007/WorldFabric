@@ -23,6 +23,8 @@ tools/capacity.py --output /tmp/dwe-run --workers 1 2 4 8 \
 
 `tools/capacity.py` 使用 Python 标准库和本机 etcd 二进制，为每个场景建立临时 KV 和独立 Worker，采集各进程的前后 Prometheus 样本。报告目录必须是新目录。物理多主机部署可用 `cmd/bot -mesh path -worlds http://worker-a:8080,http://worker-b:8080 -duration 30s`。该模式会创建测试实体，使用专用世界。报告的 Worker 数来自启动时的拓扑与成员发现。跨主机运行时在独立发压机采集同一时间窗的进程指标。
 
+通过 `cmd/bot -batch-aoi` 共享每轮的公开世界采集，报告分别计量建帧和观测。MMO 的 `-aoi-limit` 控制每人最多可见项，默认无限制。要比较算法，固定这个值并核对返回项和结算结果。持久批量观测仍受运输层单帧大小约束。
+
 进程内 Cell 数是分区规模。独立 Worker 数是运行单元数量。两者分开记录。bot 的 CPU、内存、堆分配和 GC 统计覆盖发压进程，进程内模式也包含引擎。分布式下另外采集 Worker 指标，入口统计只计算 HTTP 实际应用载荷字节。相同载荷比较需固定硬件、部署方式、世界尺寸、分布、种子和观测时间。初次启动和实体创建属于 setup，吞吐报告分开列出。会话网关、TLS、跨机 RTT、真实业务资源消耗需要目标系统的独立实验。
 
 [剖析命令](profiling.md) · [已观测结果](results.md)

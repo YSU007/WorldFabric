@@ -53,6 +53,29 @@ func exerciseStore(t *testing.T, store Store) {
 		list[0].Revision <= a.Revision || string(list[0].Data) != "new" {
 		t.Fatalf("post-transaction list = %+v, %v", list, err)
 	}
+	if store, ok := store.(RevisionStore); ok {
+		exerciseWriteRevision(t, store)
+	}
+}
+
+func exerciseWriteRevision(t *testing.T, store RevisionStore) {
+	t.Helper()
+	ctx := context.Background()
+	checks := []Check{{Key: "revision/a"}, {Key: "revision/b"}}
+	writes := []Write{{Key: "revision/a", Data: []byte("a")}, {Key: "revision/b", Data: []byte("b")}}
+	applied, revision, err := store.TransactRevision(ctx, checks, writes)
+	if err != nil || !applied || revision <= 0 {
+		t.Fatalf("missing successful write revision: %v %d %v", applied, revision, err)
+	}
+	for _, write := range writes {
+		value, found, err := store.Get(ctx, write.Key)
+		if err != nil || !found || value.Revision != revision {
+			t.Fatalf("revision acknowledgement differs from %s: %+v %v", write.Key, value, err)
+		}
+	}
+	if applied, revision, err := store.TransactRevision(ctx, checks, writes); err != nil || applied || revision != 0 {
+		t.Fatalf("failed comparison reported a write revision: %v %d %v", applied, revision, err)
+	}
 }
 
 func TestMemoryStore(t *testing.T) {

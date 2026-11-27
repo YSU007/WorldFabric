@@ -182,4 +182,17 @@
 | Risks | 跨 Cell 热点集中时，权威事务、Tick 与业务输入继续争用 KV。已处于移交前期或源与目标同时失效的记录仍取决于拓扑和恢复协调。 |
 | Next Phase | 使用授权的独立 Worker 和 etcd 故障域运行远端与持续容量验收。 |
 
+## Phase 9 · 实测节拍与运动冲突
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 归因并修复目标 Forwarding 与同 Cell 运动 CAS 冲突。容量工具按正式负载窗口记录 Worker 节拍并可执行频率门槛。 |
+| Code Changes | 精确批量权威与回执读取、已确认提交修订号、迁移依赖键预读、条件读取与有界冷记录缓存、持久 Tick 阶段和原因指标。 |
+| Architecture Decisions | 保留实体、成员、拓扑、租约及回执 CAS。仅在权威存储确认缓存键存在且未更新时复用稳定载荷。 [运动与确认](../adr/0009-durable-motion-conflicts.md) · [冷记录缓存](../architecture/durable-worker-index.md) |
+| Test Results | 旧实现复现确认抢占，新实现通过注入测试。覆盖丢应答、过期迁移提示、冷记录变动、缺失权威键以及节拍门槛通过与失败。 |
+| Benchmark Results | [原生存储与 Worker 实际节拍](../benchmark/phase-9-motion-cadence.md)。 |
+| Known Limitations | 热点跨区组仍低于成功 Tick 频率门槛。冷记录缓存改善响应字节数，逐键确认仍占用扫描时间。 |
+| Risks | 同一边界的瞬时大批移交扩大持久事务与实体调度成本。回环数据不能作为物理节点容量证明。 |
+| Next Phase | 对热点实体交接与客户端输入拥塞继续做负载定位，运行独立物理节点及生产故障域验收。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

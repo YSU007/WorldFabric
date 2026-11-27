@@ -1,0 +1,9 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeCommandCommit-4   	      40	   8595700 ns/op	         6.000 http/op	         5.000 range_http/op	         1.000 txn_http/op	   62208 B/op	     678 allocs/op
+BenchmarkNativeCommandCommit-4   	      40	   8471582 ns/op	         6.000 http/op	         5.000 range_http/op	         1.000 txn_http/op	   61572 B/op	     676 allocs/op
+BenchmarkNativeCommandCommit-4   	      40	   8241998 ns/op	         6.000 http/op	         5.000 range_http/op	         1.000 txn_http/op	   61275 B/op	     678 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	1.712s

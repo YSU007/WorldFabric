@@ -1,0 +1,6 @@
+=== RUN   TestActivationWaitsForDestinationMotionBatch
+    durable_tick_test.go:260: activation finished before the destination motion batch: <nil>
+--- FAIL: TestActivationWaitsForDestinationMotionBatch (0.00s)
+FAIL
+FAIL	distributed_world_engine/internal/meshnode	0.524s
+FAIL

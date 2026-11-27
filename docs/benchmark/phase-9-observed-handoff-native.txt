@@ -1,0 +1,12 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeFencedHandoff-4     	      20	  50163033 ns/op	        17.00 http/op	         0 range_http/op	        17.00 txn_http/op	  326090 B/op	    2680 allocs/op
+BenchmarkNativeFencedHandoff-4     	      20	  51156794 ns/op	        17.00 http/op	         0 range_http/op	        17.00 txn_http/op	  326860 B/op	    2694 allocs/op
+BenchmarkNativeFencedHandoff-4     	      20	  51690512 ns/op	        17.00 http/op	         0 range_http/op	        17.00 txn_http/op	  322717 B/op	    2691 allocs/op
+BenchmarkNativeObservedHandoff-4   	      20	  52189794 ns/op	        14.00 http/op	         0 range_http/op	        14.00 txn_http/op	  302939 B/op	    2405 allocs/op
+BenchmarkNativeObservedHandoff-4   	      20	  48603696 ns/op	        14.00 http/op	         0 range_http/op	        14.00 txn_http/op	  309822 B/op	    2409 allocs/op
+BenchmarkNativeObservedHandoff-4   	      20	  46827248 ns/op	        14.00 http/op	         0 range_http/op	        14.00 txn_http/op	  300644 B/op	    2404 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	7.588s

@@ -1,0 +1,448 @@
+diff --git a/internal/meshnode/durable.go b/internal/meshnode/durable.go
+index 32c5654..de472d0 100644
+--- a/internal/meshnode/durable.go
++++ b/internal/meshnode/durable.go
+@@ -178 +178,5 @@ func (n *Node) durableTick(ctx context.Context) error {
+-	failures = errors.Join(failures, n.runTickJobs(ctx, sample.records, sample.jobs, sample.now))
++	started := time.Now()
++	jobErr := n.runTickJobs(ctx, sample.records, sample.jobs, sample.now)
++	n.load.observeTickStage(tickStageEntityJobs, started, jobErr)
++	failures = errors.Join(failures, jobErr)
++	started = time.Now()
+@@ -179,0 +184 @@ func (n *Node) durableTick(ctx context.Context) error {
++	var publishErr error
+@@ -181 +186,3 @@ func (n *Node) durableTick(ctx context.Context) error {
+-		return errors.Join(failures, n.installWork(sample.work))
++		publishErr = n.installWork(sample.work)
++	} else {
++		publishErr = n.install(sample.records...)
+@@ -183 +190,2 @@ func (n *Node) durableTick(ctx context.Context) error {
+-	return errors.Join(failures, n.install(sample.records...))
++	n.load.observeTickStage(tickStagePublish, started, publishErr)
++	return errors.Join(failures, publishErr)
+@@ -188,0 +197 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
++	started := time.Now()
+@@ -202,0 +212 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
++	n.load.observeTickStage(tickStageSample, started, err)
+@@ -205,0 +216 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
++	started = time.Now()
+@@ -225 +236,3 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
+-			return nil, errors.Join(failures, err)
++			failures = errors.Join(failures, err)
++			n.load.observeTickStage(tickStageMotionBatch, started, failures)
++			return nil, failures
+@@ -261,0 +275 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
++	n.load.observeTickStage(tickStageMotionBatch, started, failures)
+diff --git a/internal/meshnode/load.go b/internal/meshnode/load.go
+index a9ab200..54e5f88 100644
+--- a/internal/meshnode/load.go
++++ b/internal/meshnode/load.go
+@@ -16,0 +17 @@ type loadCounters struct {
++	tickStages      [tickStageCount]tickStageMetrics
+diff --git a/internal/meshnode/metrics.go b/internal/meshnode/metrics.go
+index ffb31a2..0b26f42 100644
+--- a/internal/meshnode/metrics.go
++++ b/internal/meshnode/metrics.go
+@@ -18,0 +19 @@ func (n *Node) WriteMetrics(out io.Writer) {
++	c.writeTickStageMetrics(out)
+diff --git a/internal/meshnode/tick_metrics.go b/internal/meshnode/tick_metrics.go
+new file mode 100644
+index 0000000..2a37574
+--- /dev/null
++++ b/internal/meshnode/tick_metrics.go
+@@ -0,0 +1,117 @@
++package meshnode
++
++import (
++	"context"
++	"errors"
++	"fmt"
++	"io"
++	"sort"
++	"sync/atomic"
++	"time"
++
++	"distributed_world_engine/engine/entity"
++	"distributed_world_engine/internal/authority"
++	"distributed_world_engine/internal/authoritykv"
++)
++
++type tickStage uint8
++
++const (
++	tickStageSample tickStage = iota
++	tickStageMotionBatch
++	tickStageEntityJobs
++	tickStagePublish
++	tickStageCount
++)
++
++var tickStageNames = [tickStageCount]string{
++	tickStageSample:      "sample",
++	tickStageMotionBatch: "motion_batch",
++	tickStageEntityJobs:  "entity_jobs",
++	tickStagePublish:     "publish",
++}
++
++var tickDurationBounds = [...]time.Duration{
++	time.Millisecond, 5 * time.Millisecond, 10 * time.Millisecond, 25 * time.Millisecond,
++	50 * time.Millisecond, 100 * time.Millisecond, 250 * time.Millisecond, 500 * time.Millisecond,
++	time.Second, 5 * time.Second,
++}
++
++var tickFailureCauses = [...]struct {
++	name string
++	err  error
++}{
++	{"conflict", authority.ErrConflict},
++	{"fenced", authority.ErrFenced},
++	{"frozen", authority.ErrFrozen},
++	{"member_unavailable", authority.ErrNoMember},
++	{"result_unknown", authoritykv.ErrResultUnknown},
++	{"store_unavailable", authoritykv.ErrUnavailable},
++	{"store_rejected", authoritykv.ErrRejected},
++	{"peer_unavailable", ErrPeerUnavailable},
++	{"motion_limit", authority.ErrMotionLimit},
++	{"motion_record", authority.ErrMotionRecord},
++	{"version_exhausted", entity.ErrExhausted},
++	{"deadline", context.DeadlineExceeded},
++	{"canceled", context.Canceled},
++	{"other", nil},
++}
++
++type tickStageMetrics struct {
++	// Store disjoint buckets and calculate cumulative counts on scrape. The
++	// last bucket includes observations above every finite bound.
++	buckets  [len(tickDurationBounds) + 1]atomic.Uint64
++	nanos    atomic.Uint64
++	failures [len(tickFailureCauses)]atomic.Uint64
++}
++
++func (c *loadCounters) observeTickStage(stage tickStage, started time.Time, err error) {
++	c.tickStages[stage].observe(time.Since(started), err)
++}
++
++func (m *tickStageMetrics) observe(duration time.Duration, err error) {
++	bucket := sort.Search(len(tickDurationBounds), func(i int) bool {
++		return duration <= tickDurationBounds[i]
++	})
++	m.nanos.Add(uint64(duration))
++	m.buckets[bucket].Add(1)
++	if err == nil {
++		return
++	}
++	classified := false
++	for i, cause := range tickFailureCauses[:len(tickFailureCauses)-1] {
++		if errors.Is(err, cause.err) {
++			m.failures[i].Add(1)
++			classified = true
++		}
++	}
++	if !classified {
++		m.failures[len(tickFailureCauses)-1].Add(1)
++	}
++}
++
++func (c *loadCounters) writeTickStageMetrics(out io.Writer) {
++	const (
++		durationMetric = "dwe_world_durable_tick_stage_duration_seconds"
++		failureMetric  = "dwe_world_durable_tick_stage_failures_total"
++	)
++	io.WriteString(out, "# HELP "+durationMetric+" Wall time of durable tick stage attempts.\n# TYPE "+durationMetric+" histogram\n")
++	for i, stage := range tickStageNames {
++		m := &c.tickStages[i]
++		var count uint64
++		for b, upper := range tickDurationBounds {
++			count += m.buckets[b].Load()
++			fmt.Fprintf(out, "%s_bucket{stage=%q,le=\"%g\"} %d\n", durationMetric, stage, upper.Seconds(), count)
++		}
++		count += m.buckets[len(tickDurationBounds)].Load()
++		fmt.Fprintf(out, "%s_bucket{stage=%q,le=\"+Inf\"} %d\n", durationMetric, stage, count)
++		fmt.Fprintf(out, "%s_count{stage=%q} %d\n", durationMetric, stage, count)
++		fmt.Fprintf(out, "%s_sum{stage=%q} %g\n", durationMetric, stage, float64(m.nanos.Load())/float64(time.Second))
++	}
++	io.WriteString(out, "# HELP "+failureMetric+" Durable tick stage attempts reporting a cause.\n# TYPE "+failureMetric+" counter\n")
++	for i, stage := range tickStageNames {
++		for k, cause := range tickFailureCauses {
++			fmt.Fprintf(out, "%s{stage=%q,cause=%q} %d\n", failureMetric, stage, cause.name, c.tickStages[i].failures[k].Load())
++		}
++	}
++}
+diff --git a/internal/meshnode/tick_metrics_test.go b/internal/meshnode/tick_metrics_test.go
+new file mode 100644
+index 0000000..1beb4b6
+--- /dev/null
++++ b/internal/meshnode/tick_metrics_test.go
+@@ -0,0 +1,56 @@
++package meshnode
++
++import (
++	"context"
++	"errors"
++	"fmt"
++	"strings"
++	"testing"
++	"time"
++
++	"distributed_world_engine/internal/authority"
++	"distributed_world_engine/internal/authoritykv"
++)
++
++func TestDurableTickStageMetrics(t *testing.T) {
++	const (
++		duration = "dwe_world_durable_tick_stage_duration_seconds"
++		failures = "dwe_world_durable_tick_stage_failures_total"
++	)
++	var counters loadCounters
++	batch := &counters.tickStages[tickStageMotionBatch]
++	batch.observe(4*time.Millisecond, nil)
++	batch.observe(10*time.Millisecond, errors.Join(
++		authority.ErrConflict,
++		fmt.Errorf("private-state: %w", authority.ErrConflict),
++		errors.Join(authoritykv.ErrResultUnknown, context.DeadlineExceeded),
++	))
++	batch.observe(6*time.Second, errors.New("private-failure"))
++	counters.observeTickStage(tickStageEntityJobs, time.Now(), ErrPeerUnavailable)
++
++	var output strings.Builder
++	counters.writeTickStageMetrics(&output)
++	for _, want := range []string{
++		duration + `_bucket{stage="motion_batch",le="0.005"} 1`,
++		duration + `_bucket{stage="motion_batch",le="0.01"} 2`,
++		duration + `_bucket{stage="motion_batch",le="5"} 2`,
++		duration + `_bucket{stage="motion_batch",le="+Inf"} 3`,
++		duration + `_count{stage="motion_batch"} 3`,
++		duration + `_sum{stage="motion_batch"} 6.014`,
++		duration + `_count{stage="entity_jobs"} 1`,
++		duration + `_count{stage="publish"} 0`,
++		failures + `{stage="motion_batch",cause="conflict"} 1`,
++		failures + `{stage="motion_batch",cause="result_unknown"} 1`,
++		failures + `{stage="motion_batch",cause="deadline"} 1`,
++		failures + `{stage="motion_batch",cause="other"} 1`,
++		failures + `{stage="entity_jobs",cause="peer_unavailable"} 1`,
++		failures + `{stage="publish",cause="conflict"} 0`,
++	} {
++		if !strings.Contains(output.String(), want+"\n") {
++			t.Errorf("missing metric %q", want)
++		}
++	}
++	if strings.Contains(output.String(), "private-") {
++		t.Fatal("metrics exposed underlying error text")
++	}
++}
+diff --git a/internal/workload/run.go b/internal/workload/run.go
+index 11c315a..8e14b3e 100644
+--- a/internal/workload/run.go
++++ b/internal/workload/run.go
+@@ -46,0 +47,2 @@ type Report struct {
++	WorkloadStartedUnixNS     int64             `json:"workload_started_unix_ns,omitempty"`
++	WorkloadEndedUnixNS       int64             `json:"workload_ended_unix_ns,omitempty"`
+@@ -134,0 +137 @@ func Run(ctx context.Context, requested Config) (Report, error) {
++	report.WorkloadStartedUnixNS = start.UnixNano()
+@@ -156,0 +160 @@ func Run(ctx context.Context, requested Config) (Report, error) {
++	report.WorkloadEndedUnixNS = start.Add(elapsed).UnixNano()
+diff --git a/internal/workload/workload_test.go b/internal/workload/workload_test.go
+index 369468b..86a0446 100644
+--- a/internal/workload/workload_test.go
++++ b/internal/workload/workload_test.go
+@@ -128,0 +129,3 @@ func TestMMOWorkloadCrossesAuthorityAndObserves(t *testing.T) {
++		if r.WorkloadStartedUnixNS < r.WallStarted.UnixNano() || r.WorkloadEndedUnixNS-r.WorkloadStartedUnixNS != r.Workload.ElapsedNS {
++			t.Fatalf("workload window and elapsed time disagree: %+v", r)
++		}
+diff --git a/tools/capacity.py b/tools/capacity.py
+index 165c3ef..c90a5da 100755
+--- a/tools/capacity.py
++++ b/tools/capacity.py
+@@ -3,0 +4,2 @@
++from __future__ import annotations
++
+@@ -5,0 +8 @@ from contextlib import ExitStack, contextmanager
++from dataclasses import dataclass
+@@ -6,0 +10 @@ import json
++import math
+@@ -12,0 +17 @@ import tempfile
++from threading import Event, Thread
+@@ -92,0 +98,141 @@ def sample_metrics(dest, node_addresses, label):
++_ATTEMPTS = "dwe_world_ticks_total"
++_FAILURES = "dwe_world_tick_failures_total"
++_MIN_GATE_COVERAGE = 0.8
++
++
++def tick_counters(body):
++    counters = {}
++    for line in body.decode().splitlines():
++        fields = line.split()
++        if fields and fields[0] in (_ATTEMPTS, _FAILURES):
++            if len(fields) != 2 or fields[0] in counters:
++                raise ValueError("invalid Worker Tick series")
++            counters[fields[0]] = int(fields[1])
++    if len(counters) != 2 or not 0 <= counters[_FAILURES] <= counters[_ATTEMPTS]:
++        raise ValueError("invalid Worker Tick counters")
++    return counters[_ATTEMPTS], counters[_FAILURES]
++
++
++def _sample(stream, addresses, interval, stop):
++    while not stop.is_set():
++        started = time.monotonic()
++        for worker, address in enumerate(addresses):
++            if stop.is_set():
++                return
++            row = {
++                "worker": f"node-{worker}",
++                "started_unix_ns": time.time_ns(),
++                "started_monotonic_ns": time.monotonic_ns(),
++            }
++            try:
++                with urlopen("http://" + address + "/metrics", timeout=1) as response:
++                    row["attempts"], row["failures"] = tick_counters(response.read(2 << 20))
++            except (OSError, ValueError) as err:
++                row["error"] = str(err)
++            row["ended_monotonic_ns"] = time.monotonic_ns()
++            row["ended_unix_ns"] = time.time_ns()
++            stream.write(json.dumps(row) + "\n")
++        stream.flush()
++        stop.wait(max(0, interval - (time.monotonic() - started)))
++
++
++@contextmanager
++def collect_worker_ticks(path, addresses, interval_ms):
++    stop = Event()
++    with path.open("w") as stream:
++        thread = Thread(target=_sample, args=(stream, addresses, interval_ms / 1000, stop))
++        thread.start()
++        try:
++            yield
++        finally:
++            stop.set()
++            thread.join()
++
++
++@dataclass
++class _WorkerWindow:
++    samples: int = 0
++    scrape_errors: int = 0
++    first: tuple | None = None
++    last: tuple | None = None
++    max_sample_gap_ns: int = 0
++    issue: str = ""
++
++    def add(self, row):
++        if "error" in row:
++            self.scrape_errors += 1
++            return
++        self.samples += 1
++        observed_at = (row["started_monotonic_ns"] + row["ended_monotonic_ns"]) // 2
++        sample = (observed_at, row["attempts"], row["failures"])
++        if self.first is None:
++            self.first = sample
++        else:
++            gap = observed_at - self.last[0]
++            if gap <= 0:
++                self.issue = "unordered_samples"
++            if sample[1] < self.last[1] or sample[2] < self.last[2]:
++                self.issue = "counter_reset"
++            self.max_sample_gap_ns = max(self.max_sample_gap_ns, gap)
++        self.last = sample
++
++    def report(self, duration):
++        result = {"samples": self.samples, "scrape_errors": self.scrape_errors}
++        issue = self.issue
++        if duration <= 0:
++            issue = "workload_window_unavailable"
++        elif self.samples < 2:
++            issue = "insufficient_samples"
++        if issue:
++            return {**result, "status": "unavailable", "issue": issue}
++        elapsed, attempts, failures = (end - start for start, end in zip(self.first, self.last))
++        if elapsed > duration:
++            return {**result, "status": "unavailable", "issue": "inconsistent_clock_window"}
++        if failures > attempts:
++            return {**result, "status": "unavailable", "issue": "inconsistent_counter_delta"}
++        successes = attempts - failures
++        return {
++            **result,
++            "status": "measured",
++            "covered_ns": elapsed,
++            "coverage": elapsed / duration,
++            "max_sample_gap_ns": self.max_sample_gap_ns,
++            "attempts": attempts,
++            "failures": failures,
++            "successes": successes,
++            "attempt_hz": attempts * 1_000_000_000 / elapsed,
++            "success_hz": successes * 1_000_000_000 / elapsed,
++        }
++
++
++def summarize_worker_ticks(rows, report, workers):
++    start, end = (report.get(name, 0) for name in ("workload_started_unix_ns", "workload_ended_unix_ns"))
++    duration = end - start if start > 0 else 0
++    elapsed = report.get("workload", {}).get("elapsed_ns")
++    if duration != elapsed:
++        duration = 0
++    windows = {f"node-{i}": _WorkerWindow() for i in range(workers)}
++    if duration > 0:
++        for row in rows:
++            if start <= row["started_unix_ns"] <= row["ended_unix_ns"] <= end:
++                windows[row["worker"]].add(row)
++    return {
++        "workload_started_unix_ns": start,
++        "workload_ended_unix_ns": end,
++        "workload_ns": duration,
++        "workers": {worker: window.report(duration) for worker, window in windows.items()},
++    }
++
++
++def check_worker_tick_gate(summary, min_hz):
++    failures = []
++    for worker, result in summary["workers"].items():
++        if result["status"] != "measured":
++            failures.append(f"{worker}: {result['issue']}")
++        elif result["coverage"] < _MIN_GATE_COVERAGE or result["scrape_errors"]:
++            failures.append(f"{worker}: coverage {result['coverage']:.1%}, {result['scrape_errors']} scrape errors")
++        elif result["success_hz"] < min_hz:
++            failures.append(f"{worker}: {result['success_hz']:.3f} successful Tick Hz below {min_hz:g}")
++    return {"min_success_hz": min_hz, "min_coverage": _MIN_GATE_COVERAGE, "failures": failures}
++
++
+@@ -144 +290,6 @@ def run_case(args, scenario, workers, binaries):
+-        with (dest / "report.json").open("w") as result, (dest / "bot.log").open("w") as log:
++        raw_ticks = dest / "worker-ticks.jsonl"
++        with ExitStack() as capture:
++            if args.tick_sample_ms:
++                capture.enter_context(collect_worker_ticks(raw_ticks, diagnostics, args.tick_sample_ms))
++            result = capture.enter_context((dest / "report.json").open("w"))
++            log = capture.enter_context((dest / "bot.log").open("w"))
+@@ -146,0 +298,16 @@ def run_case(args, scenario, workers, binaries):
++        gate_failures = []
++        try:
++            report = json.loads((dest / "report.json").read_text())
++        except ValueError:
++            if completed.returncode != 0:
++                raise RuntimeError(f"bot exited with status {completed.returncode}, see {dest / 'bot.log'}") from None
++            raise
++        if args.tick_sample_ms:
++            with raw_ticks.open() as samples:
++                summary = summarize_worker_ticks((json.loads(line) for line in samples), report, workers)
++            summary["sample_interval_ms"] = args.tick_sample_ms
++            if args.min_worker_tick_hz is not None:
++                gate = check_worker_tick_gate(summary, args.min_worker_tick_hz)
++                gate_failures = gate["failures"]
++                summary["gate"] = gate
++            (dest / "worker-cadence.json").write_text(json.dumps(summary, indent=2) + "\n")
+@@ -148,3 +315,3 @@ def run_case(args, scenario, workers, binaries):
+-            raise RuntimeError(f"{name}: bot exited with status {completed.returncode}")
+-        with (dest / "report.json").open() as result:
+-            json.load(result)
++            raise RuntimeError(f"bot exited with status {completed.returncode}, see {dest / 'bot.log'}")
++        if gate_failures:
++            raise RuntimeError(f"Worker Tick gate failed ({', '.join(gate_failures)}), see {dest / 'worker-cadence.json'}")
+@@ -172,0 +340,2 @@ def main():
++    parser.add_argument("--tick-sample-ms", type=int, default=0, help="Worker Tick counter scrape interval (100–60000 ms, 0 disables)")
++    parser.add_argument("--min-worker-tick-hz", type=float, help="minimum measured successful Tick Hz per Worker (requires sampling)")
+@@ -179,0 +349,6 @@ def main():
++    if args.tick_sample_ms != 0 and not 100 <= args.tick_sample_ms <= 60000:
++        parser.error("tick-sample-ms must be 0 or between 100 and 60000")
++    if args.min_worker_tick_hz is not None and (
++        not args.tick_sample_ms or not math.isfinite(args.min_worker_tick_hz) or args.min_worker_tick_hz <= 0
++    ):
++        parser.error("min-worker-tick-hz requires Tick sampling and a finite positive frequency")

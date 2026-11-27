@@ -186,7 +186,7 @@ func (g *Game) Input(ctx context.Context, id foundation.EntityID, request profil
 	}
 	op := operationID("input", id, request.ID)
 	command := entity.Command{Target: id, Kind: entity.SetVelocity, Vector: v}
-	if guarded, ok := g.runtime.(profile.GuardedVelocityRuntime); ok {
+	if guarded, ok := g.runtime.(profile.GuardedVelocityRuntime); ok && false {
 		admission := entity.PublicUintCondition{Kind: KindPlayer, Key: HealthKey, NonZero: v != (foundation.Vec2{})}
 		handled, err := guarded.ApplyGuardedVelocity(ctx, op, command, admission)
 		switch {

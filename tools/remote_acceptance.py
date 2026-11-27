@@ -33,6 +33,11 @@ COUNTERS = (
     "dwe_world_handoff_failures_total",
 )
 NAME = re.compile(r"[A-Za-z0-9_.-]{1,96}\Z")
+WORKER_IDENTITY_FIELDS = {"world", "space", "node", "cell", "incarnation"}
+WORKER_INFO_SERIES = re.compile(r"^dwe_world_worker_info(?:\{|[ \t]|$)")
+WORKER_INFO_SAMPLE = re.compile(r"dwe_world_worker_info\{(.*)\}[ \t]+1[ \t]*")
+WORKER_INFO_LABEL = re.compile(r'[ \t]*([a-z_][a-z_0-9]*)[ \t]*=[ \t]*"((?:[^"\\\n]|\\[n"\\])*)"[ \t]*(,|$)')
+PROMETHEUS_ESCAPES = {"n": "\n", '"': '"', "\\": "\\"}
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -41,6 +46,10 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 OPENER = build_opener(ProxyHandler({}), NoRedirect())
+
+
+class WorkerIdentityError(ValueError):
+    pass
 
 
 @dataclass(frozen=True)
@@ -234,10 +243,39 @@ def scan_mesh(mesh, workers):
     return previous
 
 
-def sample_metrics(workers, output, label):
+def verify_metrics_identity(text, expected, required):
+    lines = [line for line in text.split("\n") if WORKER_INFO_SERIES.match(line)]
+    node = expected["node"]
+    if not lines:
+        if required:
+            raise WorkerIdentityError(f"{node}: missing Worker identity metric")
+        return False
+    sample = WORKER_INFO_SAMPLE.fullmatch(lines[0]) if len(lines) == 1 else None
+    if sample is None:
+        raise WorkerIdentityError(f"{node}: invalid Worker identity metric")
+    labels = sample[1].strip(" \t")
+    fields = {}
+    offset = 0
+    while offset < len(labels):
+        label = WORKER_INFO_LABEL.match(labels, offset)
+        if label is None or label[1] in fields:
+            raise WorkerIdentityError(f"{node}: invalid Worker identity labels")
+        fields[label[1]] = re.sub(r"\\([n\"\\])", lambda match: PROMETHEUS_ESCAPES[match[1]], label[2])
+        offset = label.end()
+    if fields.keys() != WORKER_IDENTITY_FIELDS:
+        raise WorkerIdentityError(f"{node}: incomplete or unexpected Worker identity labels")
+    if fields != expected:
+        raise WorkerIdentityError(f"{node}: metrics identity does not match the registered Worker")
+    return True
+
+
+def sample_metrics(workers, output, label, identities, require_identity):
     samples = {}
+    verified = []
     for worker in workers:
         text = request(worker.ops, "/metrics", limit=METRICS_RESPONSE_LIMIT).decode()
+        if verify_metrics_identity(text, identities[worker.node], require_identity):
+            verified.append(worker.node)
         (output / f"{worker.node}-{label}.prom").write_text(text)
         counts = {}
         for line in text.splitlines():
@@ -249,7 +287,7 @@ def sample_metrics(workers, output, label):
         if counts.keys() != set(COUNTERS) or any(value < 0 for value in counts.values()):
             raise ValueError(f"{worker.node}: diagnostic endpoint is missing Worker counters")
         samples[worker.node] = counts
-    return samples
+    return samples, verified
 
 
 def cell_center(bounds):
@@ -378,26 +416,46 @@ def accept(args, mesh, reference, workers):
     try:
         before = scan_mesh(mesh, workers)
         summary["preflight"] = before
-        initial = sample_metrics(workers, output, "before")
+        identities = {member["node"]: {"world": mesh["world"], "space": mesh["space"],
+                                      "node": member["node"], "cell": member["cell"],
+                                      "incarnation": member["incarnation"]} for member in before["members"]}
+        require_identity = bool(args.tick_sample_ms)
+        identity_evidence = {"required": require_identity}
+        summary["metrics_identity"] = identity_evidence
+        initial, identity_evidence["verified_before"] = sample_metrics(workers, output, "before", identities, require_identity)
         diagnostics = {worker.node: worker.ops for worker in workers}
+        identity_errors = {}
+
+        def fetch_metrics(node):
+            raw = request(diagnostics[node], "/metrics", limit=METRICS_RESPONSE_LIMIT, timeout=1)
+            try:
+                verify_metrics_identity(raw.decode(), identities[node], True)
+            except WorkerIdentityError as err:
+                identity_errors.setdefault(node, str(err))
+                raise
+            return raw
+
         with ExitStack() as sampling:
-            if args.tick_sample_ms:
+            if require_identity:
                 sampling.enter_context(collect_worker_ticks(
-                    output / "worker-ticks.jsonl", diagnostics, args.tick_sample_ms,
-                    lambda node: request(diagnostics[node], "/metrics", limit=METRICS_RESPONSE_LIMIT, timeout=1),
+                    output / "worker-ticks.jsonl", diagnostics, args.tick_sample_ms, fetch_metrics,
                     lambda err: scrub(str(err).encode(), mesh).decode(),
                 ))
             code = run_bot(args, workers, mesh, output)
         report = validate_report(args, workers, output, code)
         gate_failures = []
-        if args.tick_sample_ms:
+        cadence_incomplete = []
+        if require_identity:
             cadence = write_worker_cadence(output, report, diagnostics, args.tick_sample_ms, args.min_worker_tick_hz)
             summary["worker_cadence"] = {"summary": "worker-cadence.json", "samples": "worker-ticks.jsonl"}
+            summary["worker_cadence"]["identity_errors"] = identity_errors
+            cadence_incomplete = [f"{node}: {result['issue']}" for node, result in cadence["workers"].items()
+                                  if result["status"] != "measured"]
             if "gate" in cadence:
                 summary["worker_cadence"]["gate"] = cadence["gate"]
                 gate_failures = cadence["gate"]["failures"]
         summary["witness"] = witness(mesh, workers, output)
-        final = sample_metrics(workers, output, "after")
+        final, identity_evidence["verified_after"] = sample_metrics(workers, output, "after", identities, require_identity)
         if scan_mesh(mesh, workers) != before:
             raise ValueError("topology or Worker incarnation changed during the run")
         delta = {node: {name: final[node][name] - counters[name] for name in COUNTERS}
@@ -405,8 +463,12 @@ def accept(args, mesh, reference, workers):
         if any(counters["dwe_world_ticks_total"] <= 0 or min(counters.values()) < 0 for counters in delta.values()):
             raise ValueError("Worker metrics stopped advancing or counters reset during the run")
         summary.update(counter_deltas=delta, rounds_completed=report["rounds_completed"])
+        if identity_errors:
+            raise WorkerIdentityError(f"Worker cadence identity check failed ({', '.join(identity_errors.values())})")
         if gate_failures:
             raise ValueError(f"Worker Tick gate failed ({', '.join(gate_failures)}), see {output / 'worker-cadence.json'}")
+        if cadence_incomplete:
+            raise ValueError(f"Worker cadence evidence unavailable ({', '.join(cadence_incomplete)})")
         summary["status"] = "passed"
     except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError) as err:
         summary.update(status="failed", error=scrub(str(err).encode(), mesh).decode())

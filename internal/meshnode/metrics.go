@@ -3,8 +3,11 @@ package meshnode
 import (
 	"fmt"
 	"io"
+	"strings"
 	"time"
 )
+
+var workerMetricLabelEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`)
 
 // WriteMetrics exports bounded diagnostic observations without reading etcd
 // or disturbing the rate sampler used by the load balancer.
@@ -14,6 +17,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	if cost := c.entities.Load(); cost != nil {
 		real, pending, active = cost.Real, cost.Pending, cost.Active
 	}
+	label := workerMetricLabelEscaper.Replace
+	fmt.Fprintf(out, "# HELP dwe_world_worker_info Identity of the Worker exporting the metrics.\n# TYPE dwe_world_worker_info gauge\ndwe_world_worker_info{world=\"%s\",space=\"%s\",node=\"%s\",cell=\"%s\",incarnation=\"%s\"} 1\n",
+		label(string(n.config.World)), label(string(n.config.Space)), label(string(n.member.Node)), label(string(n.member.Cell)), label(n.member.Incarnation))
 	fmt.Fprintf(out, "# HELP dwe_world_ticks_total Number of worker tick attempts.\n# TYPE dwe_world_ticks_total counter\ndwe_world_ticks_total %d\n", c.ticks.Load())
 	fmt.Fprintf(out, "# HELP dwe_world_tick_failures_total Number of worker ticks returning a failure.\n# TYPE dwe_world_tick_failures_total counter\ndwe_world_tick_failures_total %d\n", c.tickFailures.Load())
 	if n.store != nil {

@@ -148,7 +148,9 @@ func TestTopologyAdmissionDiscardsRacingWorkAtSameVersion(t *testing.T) {
 	node.config.Standby = nil
 	captured, resume := make(chan struct{}), make(chan struct{})
 	defer closeUnlessClosed(resume)
-	f.kv.afterRecords = func(ctx context.Context) {
+	// The work index has been sampled, but the canonical rows and
+	// topology fence are captured together by the next transaction.
+	f.kv.beforeRecords = func(ctx context.Context) {
 		close(captured)
 		select {
 		case <-resume:
@@ -170,7 +172,7 @@ func TestTopologyAdmissionDiscardsRacingWorkAtSameVersion(t *testing.T) {
 	if node.scopeRevision != 0 || node.projectedTopology.Load() != 0 || len(node.localReplicas(top.value.Bounds)) != 0 {
 		t.Fatal("work captured across the freeze advanced a published horizon")
 	}
-	f.kv.afterRecords = nil
+	f.kv.beforeRecords = nil
 	writeTopologyAdmission(t, ctx, f.kv, f.prefix, top.value)
 	views, err := node.Query(ctx, top.value.Bounds)
 	if err != nil || len(views) != 1 || views[0].ID != f.record.Authority.Entity ||

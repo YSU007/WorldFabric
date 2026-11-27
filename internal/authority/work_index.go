@@ -96,6 +96,10 @@ type WorkSnapshot struct {
 }
 
 func (w *WorkIndex) List(ctx context.Context, node foundation.NodeID, forMotion bool) (WorkSnapshot, error) {
+	return w.list(ctx, node, forMotion, nil)
+}
+
+func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion bool, tickTopology *WorkTickTopology) (WorkSnapshot, error) {
 	if !validName(string(node)) {
 		return WorkSnapshot{}, ErrNoMember
 	}
@@ -175,7 +179,12 @@ func (w *WorkIndex) List(ctx context.Context, node foundation.NodeID, forMotion 
 			return WorkSnapshot{}, err
 		}
 	}
-	if err := s.loadWorkRows(ctx, &result, exact, backend.GetMany, nil, next, markers, node, forMotion); err != nil {
+	readExact := backend.GetMany
+	if tickTopology != nil && len(exact) != 0 {
+		lastKey := s.recordKey(result.Indexed[exact[len(exact)-1]])
+		readExact = tickTopology.captureFinalBatch(readExact, lastKey)
+	}
+	if err := s.loadWorkRows(ctx, &result, exact, readExact, nil, next, markers, node, forMotion); err != nil {
 		return WorkSnapshot{}, err
 	}
 	if err := ctx.Err(); err != nil {

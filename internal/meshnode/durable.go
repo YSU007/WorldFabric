@@ -233,8 +233,9 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 		}
 	}
 	integrate := n.config.SimulationMode != simulation.EventDriven
+	var workTopology *authority.WorkTickTopology
 	if n.workIndex != nil {
-		work, err = n.workIndex.List(ctx, n.member.Node, integrate)
+		work, workTopology, err = n.workIndex.ListForTick(ctx, n.identity(), integrate)
 		records, revision = work.Records, work.Revision
 	} else {
 		records, revision, err = n.store.ListTickRevision(ctx, integrate)
@@ -245,7 +246,7 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	now := time.Now()
 	if err == nil {
 		withMotion := integrate && n.hasLocalMotion(records, now)
-		top, writer, err = n.sampledTopology(ctx, before, revision, revisioned, withMotion)
+		top, writer, err = n.sampledTopology(ctx, before, revision, revisioned, withMotion, workTopology)
 	}
 	n.load.observeTickStage(tickStageSample, sampleStart, err)
 	if err != nil {
@@ -313,19 +314,26 @@ func (n *Node) hasLocalMotion(records []authority.Record, now time.Time) bool {
 	return false
 }
 
-func (n *Node) sampledTopology(ctx context.Context, before *meshTopology, revision int64, revisioned, withMotion bool) (
+func (n *Node) sampledTopology(ctx context.Context, before *meshTopology, revision int64, revisioned, withMotion bool, workTopology *authority.WorkTickTopology) (
 	*meshTopology, *authority.MotionWriter, error,
 ) {
 	var top *meshTopology
 	var writer *authority.MotionWriter
 	var err, motionErr error
-	if withMotion {
+	if withMotion || workTopology != nil {
 		var state authority.TopologyState
-		state, writer, motionErr = n.store.PrepareMotionWithTopology(ctx, n.identity())
+		if workTopology != nil {
+			state, writer, motionErr = workTopology.Topology(ctx, withMotion)
+		} else {
+			state, writer, motionErr = n.store.PrepareMotionWithTopology(ctx, n.identity())
+		}
 		if state.Revision == 0 {
 			return nil, nil, motionErr
 		}
 		top, err = n.adoptTopology(state)
+		if err == nil && workTopology != nil && top.revision != state.Revision {
+			return nil, nil, ErrTopologyChanging
+		}
 	} else {
 		top, err = n.currentTopology(ctx)
 	}

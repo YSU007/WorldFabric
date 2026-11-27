@@ -1,0 +1,78 @@
+package authority
+
+import (
+	"context"
+	"errors"
+
+	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
+)
+
+// WorkTickTopology holds the topology and member observed in the final
+// canonical read of a revisioned work snapshot. A topology modification at or
+// before the index revision proves that all of those reads used the same layout.
+type WorkTickTopology struct {
+	store *Store
+	actor mesh.Identity
+	reads exactRead
+}
+
+// ListForTick can include the topology and member without a separate backend
+// read. A nil proof requires a current topology read after the work sample.
+func (w *WorkIndex) ListForTick(ctx context.Context, actor mesh.Identity, forMotion bool) (WorkSnapshot, *WorkTickTopology, error) {
+	if !w.revisioned {
+		snapshot, err := w.List(ctx, actor.Node, forMotion)
+		return snapshot, nil, err
+	}
+	tickTopology := &WorkTickTopology{store: w.store, actor: actor}
+	snapshot, err := w.list(ctx, actor.Node, forMotion, tickTopology)
+	if err != nil || tickTopology.reads.values == nil {
+		return snapshot, nil, err
+	}
+	return snapshot, tickTopology, nil
+}
+
+// Topology decodes the captured values without another backend read.
+func (p *WorkTickTopology) Topology(ctx context.Context, withMotion bool) (TopologyState, *MotionWriter, error) {
+	if withMotion {
+		return p.store.prepareMotionFromRead(ctx, p.actor, p.reads.get)
+	}
+	topology, err := p.store.readTopology(ctx, p.reads.get)
+	if err == nil && topology.revision == 0 {
+		err = ErrNotFound
+	}
+	return topology.state(), nil, err
+}
+
+func (p *WorkTickTopology) captureFinalBatch(read readWorkBatch, lastKey string) readWorkBatch {
+	memberKey := p.store.memberKey(p.actor.Node)
+	topologyKey := p.store.topologyKey()
+	oversized := false
+	return func(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
+		// The last key also identifies the final request after bisection.
+		if keys[len(keys)-1] != lastKey || oversized || len(keys)+2 > authoritykv.MaxReadBatch {
+			return read(ctx, keys)
+		}
+		request := make([]string, len(keys), len(keys)+2)
+		copy(request, keys)
+		request = append(request, memberKey, topologyKey)
+		rows, err := read(ctx, request)
+		if errors.Is(err, authoritykv.ErrReadLimit) || errors.Is(err, authoritykv.ErrTransactionLimit) {
+			// Use the existing canonical read and bisection path. The
+			// caller must read current fences after it finishes.
+			oversized = true
+			return read(ctx, keys)
+		}
+		if err != nil {
+			return nil, err
+		}
+		p.reads.values = map[string]authoritykv.Value{memberKey: {}, topologyKey: {}}
+		for _, key := range [...]string{topologyKey, memberKey} {
+			if len(rows) != 0 && rows[len(rows)-1].Key == key {
+				p.reads.values[key] = rows[len(rows)-1]
+				rows = rows[:len(rows)-1]
+			}
+		}
+		return rows, nil
+	}
+}

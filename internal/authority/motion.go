@@ -104,8 +104,12 @@ func (s *Store) PrepareMotionWithTopology(ctx context.Context, actor mesh.Identi
 	if err := reads.load(ctx, s.memberKey(actor.Node), s.topologyKey()); err != nil {
 		return TopologyState{}, nil, err
 	}
-	member, check, memberErr := s.readCurrentMember(ctx, reads.get, actor)
-	topology, topologyErr := s.readTopology(ctx, reads.get)
+	return s.prepareMotionFromRead(ctx, actor, reads.get)
+}
+
+func (s *Store) prepareMotionFromRead(ctx context.Context, actor mesh.Identity, get readKey) (TopologyState, *MotionWriter, error) {
+	member, check, memberErr := s.readCurrentMember(ctx, get, actor)
+	topology, topologyErr := s.readTopology(ctx, get)
 	state := topology.state()
 	if memberErr != nil {
 		return state, nil, asFenced(memberErr)

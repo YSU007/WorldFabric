@@ -20,12 +20,17 @@ import (
 
 type standbyProjectionKV struct {
 	*authoritykv.Memory
-	afterRecords func(context.Context)
+	beforeRecords func(context.Context)
+	afterRecords  func(context.Context)
 }
 
 func (kv *standbyProjectionKV) GetMany(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
+	records := len(keys) != 0 && strings.Contains(keys[0], "/records/")
+	if records && kv.beforeRecords != nil {
+		kv.beforeRecords(ctx)
+	}
 	rows, err := kv.Memory.GetMany(ctx, keys)
-	if kv.afterRecords != nil && len(keys) == 1 && strings.Contains(keys[0], "/records/") {
+	if records && kv.afterRecords != nil {
 		kv.afterRecords(ctx)
 	}
 	return rows, err

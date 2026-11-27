@@ -18,9 +18,13 @@ type tickTopologyKV struct {
 	topologyKey       string
 	topologyReads     int
 	exactMotionReads  int
+	canonicalReads    int
+	fusedReads        int
 	snapshotReads     int
 	afterSnapshot     func(int64)
 	beforeExactMotion func()
+	beforeCanonical   func(count int, fused bool) error
+	afterCanonical    func(fused bool)
 }
 
 func (kv *tickTopologyKV) Get(ctx context.Context, key string) (authoritykv.Value, bool, error) {
@@ -46,13 +50,34 @@ func (kv *tickTopologyKV) ListRevision(ctx context.Context, prefix string) ([]au
 }
 
 func (kv *tickTopologyKV) GetMany(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
-	if len(keys) == 2 && keys[1] == kv.topologyKey {
-		kv.exactMotionReads++
+	withTopology := len(keys) != 0 && keys[len(keys)-1] == kv.topologyKey
+	canonical := len(keys) != 0 && strings.HasPrefix(keys[0], kv.prefix()+"records/")
+	fused := withTopology && canonical
+	count := len(keys)
+	if withTopology {
+		if fused {
+			kv.fusedReads++
+			count -= 2
+		} else {
+			kv.exactMotionReads++
+		}
 		if kv.beforeExactMotion != nil {
 			kv.beforeExactMotion()
 		}
 	}
-	return kv.Memory.GetMany(ctx, keys)
+	if canonical {
+		kv.canonicalReads++
+		if kv.beforeCanonical != nil {
+			if err := kv.beforeCanonical(count, fused); err != nil {
+				return nil, err
+			}
+		}
+	}
+	values, err := kv.Memory.GetMany(ctx, keys)
+	if err == nil && canonical && kv.afterCanonical != nil {
+		kv.afterCanonical(fused)
+	}
+	return values, err
 }
 
 func (kv *tickTopologyKV) prefix() string {
@@ -98,13 +123,18 @@ func TestDurableTickUsesMotionReadAsTopologyProof(t *testing.T) {
 			ctx := context.Background()
 			node, kv := newObservedTickFixture(t, mode)
 			mover := tickMover(t, node)
-			kv.topologyReads, kv.exactMotionReads, kv.snapshotReads = 0, 0, 0
+			kv.topologyReads, kv.exactMotionReads, kv.snapshotReads, kv.canonicalReads, kv.fusedReads = 0, 0, 0, 0, 0
 			if err := node.tick(ctx); err != nil {
 				t.Fatal(err)
 			}
-			if kv.topologyReads != 0 || kv.exactMotionReads != 1 || kv.snapshotReads != 1 {
-				t.Fatalf("motion tick took %d topology reads, %d exact reads, %d snapshots",
-					kv.topologyReads, kv.exactMotionReads, kv.snapshotReads)
+			wantExact, wantCanonical, wantFused := 1, 0, 0
+			if mode == "scoped" {
+				wantExact, wantCanonical, wantFused = 0, 1, 1
+			}
+			if kv.topologyReads != 0 || kv.exactMotionReads != wantExact || kv.snapshotReads != 1 ||
+				kv.canonicalReads != wantCanonical || kv.fusedReads != wantFused {
+				t.Fatalf("motion tick took %d topology reads, %d exact metadata reads, %d snapshots, %d canonical batches and %d fused batches",
+					kv.topologyReads, kv.exactMotionReads, kv.snapshotReads, kv.canonicalReads, kv.fusedReads)
 			}
 			current := readTickMover(t, node, mover.Authority.Entity)
 			if current.State.Position.X != .001 || node.known[current.Authority.Entity].revision != current.Revision ||
@@ -134,14 +164,14 @@ func TestDurableTickWithoutMotionWriterDoesNotAdvanceScope(t *testing.T) {
 					}
 				}
 			}
-			kv.topologyReads, kv.exactMotionReads, kv.snapshotReads = 0, 0, 0
+			kv.topologyReads, kv.exactMotionReads, kv.snapshotReads, kv.fusedReads = 0, 0, 0, 0
 			if err := node.tick(ctx); !errors.Is(err, wantErr) {
 				t.Fatalf("missing writer returned %v, wanted %v", err, wantErr)
 			}
-			if kv.topologyReads != 0 || kv.exactMotionReads != 1 || kv.snapshotReads != 1 ||
+			if kv.topologyReads != 0 || kv.exactMotionReads != 0 || kv.fusedReads != 1 || kv.snapshotReads != 1 ||
 				node.scopeRevision != 0 || node.projectedTopology.Load() != 0 || len(node.known) != 0 {
-				t.Fatalf("missing writer issued %d topology reads, %d exact reads, %d snapshots, published horizon %d",
-					kv.topologyReads, kv.exactMotionReads, kv.snapshotReads, node.scopeRevision)
+				t.Fatalf("missing writer issued %d topology reads, %d exact reads, %d fused batches, %d snapshots, published horizon %d",
+					kv.topologyReads, kv.exactMotionReads, kv.fusedReads, kv.snapshotReads, node.scopeRevision)
 			}
 			if current := readTickMover(t, node, mover.Authority.Entity); current.Revision != mover.Revision {
 				t.Fatalf("missing writer advanced motion: %+v", current)
@@ -157,6 +187,100 @@ func TestDurableTickWithoutMotionWriterDoesNotAdvanceScope(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestDurableTickFusesStaticReadAndKeepsColdTopologyCheck(t *testing.T) {
+	ctx := context.Background()
+	node, kv := newObservedTickFixture(t, "scoped")
+	record, err := node.store.Create(ctx, node.identity(), entity.Spec{Kind: "static"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	kv.topologyReads, kv.exactMotionReads, kv.snapshotReads, kv.canonicalReads, kv.fusedReads = 0, 0, 0, 0, 0
+	if err := node.tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if kv.topologyReads != 0 || kv.exactMotionReads != 0 || kv.snapshotReads != 1 || kv.canonicalReads != 1 ||
+		kv.fusedReads != 1 || node.known[record.Authority.Entity].replica == nil {
+		t.Fatalf("static row did not use fused topology: current %d, exact %d, prefix %d, canonical %d, fused %d",
+			kv.topologyReads, kv.exactMotionReads, kv.snapshotReads, kv.canonicalReads, kv.fusedReads)
+	}
+	if err := node.tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if kv.topologyReads != 1 || kv.exactMotionReads != 0 || kv.snapshotReads != 2 || kv.canonicalReads != 1 || kv.fusedReads != 1 {
+		t.Fatalf("cold cache skipped the current topology check: current %d, exact %d, prefix %d, canonical %d, fused %d",
+			kv.topologyReads, kv.exactMotionReads, kv.snapshotReads, kv.canonicalReads, kv.fusedReads)
+	}
+}
+
+func TestDurableTickRechecksTopologyAfterOversizedFusedRead(t *testing.T) {
+	for _, limit := range []error{authoritykv.ErrReadLimit, authoritykv.ErrTransactionLimit} {
+		t.Run(limit.Error(), func(t *testing.T) {
+			checkDurableTickRechecksTopologyAfterOversizedFusedRead(t, limit)
+		})
+	}
+}
+
+func checkDurableTickRechecksTopologyAfterOversizedFusedRead(t *testing.T, limit error) {
+	t.Helper()
+	ctx := context.Background()
+	node, kv := newObservedTickFixture(t, "scoped")
+	first := tickMover(t, node)
+	second := tickMover(t, node)
+	layout := node.topology.Load().value
+	kv.topologyReads, kv.exactMotionReads, kv.snapshotReads, kv.canonicalReads, kv.fusedReads = 0, 0, 0, 0, 0
+	kv.beforeCanonical = func(count int, fused bool) error {
+		if fused {
+			return limit
+		}
+		if count == 2 {
+			return authoritykv.ErrReadLimit
+		}
+		return nil
+	}
+	successfulReads := 0
+	kv.afterCanonical = func(fused bool) {
+		if fused {
+			t.Fatal("oversized batch returned fences")
+		}
+		successfulReads++
+		if successfulReads == 2 {
+			writeTopologyAdmission(t, ctx, kv, kv.prefix(), layout, node.member.Cell)
+			writeTopologyAdmission(t, ctx, kv, kv.prefix(), layout)
+		}
+	}
+	if err := node.tick(ctx); !errors.Is(err, ErrTopologyChanging) {
+		t.Fatalf("fallback accepted a fence that expired during the canonical reads: %v", err)
+	}
+	if kv.topologyReads != 0 || kv.exactMotionReads != 1 || kv.snapshotReads != 1 || kv.canonicalReads != 4 ||
+		kv.fusedReads != 1 || successfulReads != 2 || node.scopeRevision != 0 || node.projectedTopology.Load() != 0 {
+		t.Fatalf("fallback did not bisect then read fresh fences: current %d, exact %d, prefix %d, canonical %d, fused %d, successful %d",
+			kv.topologyReads, kv.exactMotionReads, kv.snapshotReads, kv.canonicalReads, kv.fusedReads, successfulReads)
+	}
+	for _, before := range []authority.Record{first, second} {
+		if current := readTickMover(t, node, before.Authority.Entity); current.Revision != before.Revision {
+			t.Fatalf("rejected work advanced movement: %+v", current)
+		}
+	}
+}
+
+func TestDurableTickRejectsMotionWhenTopologyChangesAfterFusedRead(t *testing.T) {
+	ctx := context.Background()
+	node, kv := newObservedTickFixture(t, "scoped")
+	mover := tickMover(t, node)
+	layout := node.topology.Load().value
+	kv.afterCanonical = func(fused bool) {
+		if fused {
+			writeTopologyAdmission(t, ctx, kv, kv.prefix(), layout, node.member.Cell)
+		}
+	}
+	if err := node.tick(ctx); !errors.Is(err, authority.ErrFenced) {
+		t.Fatalf("motion CAS did not fence a change after sampling: %v", err)
+	}
+	if current := readTickMover(t, node, mover.Authority.Entity); current.Revision != mover.Revision {
+		t.Fatalf("stale captured topology allowed a motion write: %+v", current)
 	}
 }
 

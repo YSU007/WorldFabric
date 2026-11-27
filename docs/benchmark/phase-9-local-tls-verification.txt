@@ -1,0 +1,19 @@
+## Verified source 1279d253cf696f73ca7f1929a3994eadeb790796
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=2 go test -race -p 1 ./tests/distributed -run ^TestDurableWorldTLSDeployment$ -count=2 -v
+=== RUN   TestDurableWorldTLSDeployment
+2026/11/27 19:58:46 http: TLS handshake error from 127.0.0.1:59876: remote error: tls: bad certificate
+2026/11/27 19:58:46 http: TLS handshake error from 127.0.0.1:59877: remote error: tls: bad certificate
+    tls_deployment_test.go:169: verified client and Peer listener mTLS, two Worker HTTPS ingresses, fenced handoff, remote view, and retry after untrusted ingress
+--- PASS: TestDurableWorldTLSDeployment (2.07s)
+=== RUN   TestDurableWorldTLSDeployment
+2026/11/27 19:58:48 http: TLS handshake error from 127.0.0.1:59956: remote error: tls: bad certificate
+2026/11/27 19:58:48 http: TLS handshake error from 127.0.0.1:59957: remote error: tls: bad certificate
+    tls_deployment_test.go:169: verified client and Peer listener mTLS, two Worker HTTPS ingresses, fenced handoff, remote view, and retry after untrusted ingress
+--- PASS: TestDurableWorldTLSDeployment (2.06s)
+PASS
+ok  	distributed_world_engine/tests/distributed	5.616s

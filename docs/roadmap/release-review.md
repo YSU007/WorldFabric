@@ -42,4 +42,6 @@
 
 - 持久 Worker 的权威锁槽已扩大，保持 CAS 和运动屏障。真实进程测试覆盖批量移交丢回执、旧节点端点以及活跃 Gateway 会话。四 Worker 实测最慢节拍为 15.184 Hz。 [锁槽对照](../benchmark/phase-9-stripes-activation-ready-results.md)
 
+- 本机已用真实 etcd 和独立 Worker 验证 mTLS、HTTPS 跨 Cell 迁移、端点信任失效时的持久状态保护与恢复后的命令去重。多物理节点和生产证书策略仍待独立验收。 [TLS 验收](../benchmark/phase-9-local-tls-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

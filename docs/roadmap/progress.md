@@ -455,4 +455,17 @@
 | Risks | 目标 Ready 缩短单批耗时，同时增加节点消息。并行激活增加同一 Worker 的瞬时请求并发。 |
 | Next Phase | 核对目标环境的多故障域恢复与持续压力。 |
 
+## Phase 9 · 本机持久世界 TLS
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 原生 etcd 的双向 TLS、双 Worker HTTPS、跨 Cell 迁移与查询。 |
+| Code Changes | 新增真实进程验收及 HA 复现命令。 |
+| Architecture Decisions | 私有 CA 按测试创建，Worker 测试二进制通过 overlay 使用进程专用信任。 |
+| Test Results | 集成候选的 TLS 竞态用例连续两次通过，覆盖拒绝无证书、新目标 CA 失效、旧权威拒写及原命令一次结算。相关包 vet 与 Go 1.23 短测通过。 [产物](../benchmark/phase-9-local-tls-results.md) |
+| Benchmark Results | 本次为正确性验收。 |
+| Known Limitations | 单主机单 etcd 成员。 |
+| Risks | 生产证书、独立成员链路、网关 TLS、物理故障域与客户端可感知暂停需在部署环境观测。 |
+| Next Phase | 目标环境中的多成员复制和故障恢复验收。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

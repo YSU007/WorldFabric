@@ -48,3 +48,25 @@ type FinalizeMotionBatchNotice struct {
 	MigrationBatchNotice
 	PrepareRevision int64 `json:"prepare_revision"`
 }
+
+// DirectMotionMove identifies a source snapshot. No component state or timer
+// payload crosses the peer boundary.
+type DirectMotionMove struct {
+	MigrationNotice
+	Revision int64              `json:"revision"`
+	Epoch    foundation.Epoch   `json:"epoch"`
+	Version  foundation.Version `json:"version"`
+	Fence    string             `json:"fence"`
+}
+
+// DirectMotionBatchNotice authorizes one pure fixed step from exact source
+// snapshots. All members and snapshots must still match in durable storage.
+type DirectMotionBatchNotice struct {
+	Source           Identity           `json:"source"`
+	Target           Identity           `json:"target"`
+	TopologyRevision int64              `json:"topology_revision"`
+	GeometryVersion  uint64             `json:"geometry_version"`
+	Cutoff           time.Time          `json:"cutoff"`
+	Step             time.Duration      `json:"step"`
+	Moves            []DirectMotionMove `json:"moves"`
+}

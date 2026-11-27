@@ -26,10 +26,32 @@ func seedTickHandoffBatch(t testing.TB, s *Store, source, target mesh.Identity,
 	width, payloadBytes int, delegate bool,
 ) (TickHandoffBatch, TickHandoffPreparation) {
 	t.Helper()
+	starts := seedTickCohort(t, s, source, width, payloadBytes)
+	request := readyFixtureRequest(target, starts, delegate)
+	prepared, err := s.BeginTickHandoffBatch(context.Background(), source, request)
+	if err != nil || len(prepared.Included) != len(starts) || (prepared.Revision > 0) != delegate {
+		t.Fatalf("prepare the Ready fixture: included=%v, revision=%d, error=%v", prepared.Included, prepared.Revision, err)
+	}
+	return request, prepared
+}
+
+func readyFixtureRequest(target mesh.Identity, starts []HandoffBatchStart, delegate bool) TickHandoffBatch {
+	refs := make([]HandoffRef, len(starts))
+	for i, start := range starts {
+		refs[i] = HandoffRef{Entity: start.Expected.Authority.Entity, ID: start.Request.ID}
+	}
+	return TickHandoffBatch{
+		TargetNode: target.Node, TargetCell: "east", GeometryVersion: 1,
+		Cutoff: time.Unix(1_800_000_000, 0), Step: time.Second, Moves: refs, TargetCommit: delegate,
+	}
+}
+
+func seedTickCohort(t testing.TB, s *Store, source mesh.Identity, width, payloadBytes int) []HandoffBatchStart {
+	t.Helper()
 	ctx := context.Background()
-	refs := make([]HandoffRef, width)
+	starts := make([]HandoffBatchStart, width)
 	private := bytes.Repeat([]byte("x"), payloadBytes)
-	for i := range refs {
+	for i := range starts {
 		before, err := s.Create(ctx, source, entity.Spec{
 			Kind: "motion", Position: foundation.Vec2{X: 2}, Velocity: foundation.Vec2{X: 10},
 			Components: map[string]entity.Component{
@@ -42,20 +64,13 @@ func seedTickHandoffBatch(t testing.TB, s *Store, source, target mesh.Identity,
 		pending := Timer{ID: "keep", At: time.Unix(4102444800, 0).UTC(), Command: entity.Command{
 			Target: before.Authority.Entity, Kind: entity.Move, Vector: foundation.Vec2{X: 3},
 		}}
-		if _, err := s.Commit(ctx, source, before, Update{State: before.State, Timers: []Timer{pending}}); err != nil {
+		after, err := s.Commit(ctx, source, before, Update{State: before.State, Timers: []Timer{pending}})
+		if err != nil {
 			t.Fatal(err)
 		}
-		refs[i] = HandoffRef{Entity: before.Authority.Entity, ID: fmt.Sprintf("ready-%02d", i)}
+		starts[i] = HandoffBatchStart{Expected: after, Request: Migration{ID: fmt.Sprintf("ready-%02d", i)}}
 	}
-	request := TickHandoffBatch{
-		TargetNode: target.Node, TargetCell: "east", GeometryVersion: 1,
-		Cutoff: time.Unix(1_800_000_000, 0), Step: time.Second, Moves: refs, TargetCommit: delegate,
-	}
-	prepared, err := s.BeginTickHandoffBatch(ctx, source, request)
-	if err != nil || len(prepared.Included) != len(refs) || (prepared.Revision > 0) != delegate {
-		t.Fatalf("prepare the Ready fixture: included=%v, revision=%d, error=%v", prepared.Included, prepared.Revision, err)
-	}
-	return request, prepared
+	return starts
 }
 
 type readyWitnessKV struct {

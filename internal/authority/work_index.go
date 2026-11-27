@@ -112,7 +112,9 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	readIndex := backend.ListRevision
 	if paged, ok := backend.(authoritykv.PagedStore); ok && w.revisioned {
 		readIndex = func(ctx context.Context, prefix string) ([]authoritykv.Value, int64, error) {
-			return paged.ListRevisionWithPageSize(ctx, prefix, 1024)
+			// V2 reads compact markers. The backend pins the whole
+			// snapshot and can reduce the page size if a response is large.
+			return paged.ListRevisionWithPageSize(ctx, prefix, 2048)
 		}
 	}
 	values, revision, err := readIndex(ctx, prefix)

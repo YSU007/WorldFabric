@@ -12,6 +12,30 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
+type revisionedWorkPageKV struct {
+	*observedWorkKV
+	pageSizes []int
+}
+
+func (kv *revisionedWorkPageKV) ListRevisionWithPageSize(ctx context.Context, prefix string, size int) ([]authoritykv.Value, int64, error) {
+	kv.pageSizes = append(kv.pageSizes, size)
+	return kv.ListRevision(ctx, prefix)
+}
+
+func TestRevisionedWorkIndexUsesCompactMarkerPages(t *testing.T) {
+	kv := &revisionedWorkPageKV{observedWorkKV: &observedWorkKV{Memory: authoritykv.NewMemory()}}
+	s, west, _ := setupTopology(t, kv)
+	row := createAt(t, s, west, 2)
+	wantWork(t, &WorkIndex{store: s}, west.Node, row.Authority.Entity)
+	if len(kv.pageSizes) != 0 {
+		t.Fatalf("legacy work used compact page sizes %v", kv.pageSizes)
+	}
+	wantWork(t, &WorkIndex{store: s, revisioned: true}, west.Node, row.Authority.Entity)
+	if len(kv.pageSizes) != 1 || kv.pageSizes[0] != 2048 {
+		t.Fatalf("revisioned work requested page sizes %v", kv.pageSizes)
+	}
+}
+
 func TestRevisionedWorkIndexOfflineUpgradeResumes(t *testing.T) {
 	ctx := context.Background()
 	kv := &observedWorkKV{Memory: authoritykv.NewMemory()}

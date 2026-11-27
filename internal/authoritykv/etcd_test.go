@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -127,7 +129,7 @@ func TestEtcdListPinsFirstRevision(t *testing.T) {
 }
 
 func TestEtcdListWithLargerPagesPinsFirstRevision(t *testing.T) {
-	const pageSize = 1024
+	const pageSize = 2048
 	testEtcdListPages(t, pageSize, func(e *Etcd) ([]Value, error) {
 		values, revision, err := e.ListRevisionWithPageSize(context.Background(), "p/", pageSize)
 		if err == nil && revision != 2 {
@@ -135,6 +137,55 @@ func TestEtcdListWithLargerPagesPinsFirstRevision(t *testing.T) {
 		}
 		return values, err
 	})
+}
+
+type scriptedEtcdRange func(*http.Request) (*http.Response, error)
+
+func (f scriptedEtcdRange) RoundTrip(request *http.Request) (*http.Response, error) {
+	return f(request)
+}
+
+type rangeOverLimitBody struct{}
+
+func (rangeOverLimitBody) Read([]byte) (int, error) { return 0, errResponseLimit }
+func (rangeOverLimitBody) Close() error             { return nil }
+
+func TestEtcdListShrinksPageAtPinnedRevision(t *testing.T) {
+	calls := 0
+	transport := scriptedEtcdRange(func(request *http.Request) (*http.Response, error) {
+		const pageSize = 2048
+		var wire rangeRequest
+		if err := json.NewDecoder(request.Body).Decode(&wire); err != nil {
+			return nil, err
+		}
+		calls++
+		key, limit, revision := "p/", pageSize, int64(0)
+		var body io.ReadCloser
+		switch calls {
+		case 1:
+			body = io.NopCloser(strings.NewReader(`{"header":{"revision":"2"},"more":true,"kvs":[{"key":"cC9h","mod_revision":"2"}]}`))
+		case 2:
+			key, revision = "p/a\x00", 2
+			body = rangeOverLimitBody{}
+		case 3:
+			key, revision, limit = "p/a\x00", 2, pageSize/2
+			body = io.NopCloser(strings.NewReader(`{"header":{"revision":"3"},"kvs":[{"key":"cC9i","mod_revision":"2"}]}`))
+		default:
+			return nil, errors.New("unexpected extra page")
+		}
+		if string(wire.Key) != key || string(wire.End) != "p0" || wire.Revision != revision || wire.Limit != limit {
+			return nil, fmt.Errorf("page %d did not preserve cursor and revision: %+v", calls, wire)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: body}, nil
+	})
+	e, err := NewEtcd([]string{"http://127.0.0.1:1"}, &http.Client{Transport: transport})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, revision, err := e.ListRevisionWithPageSize(context.Background(), "p/", 2048)
+	if err != nil || calls != 3 || revision != 2 || len(rows) != 2 || rows[0].Key != "p/a" || rows[1].Key != "p/b" {
+		t.Fatalf("list read %d pages at revision %d with rows %+v, error %v", calls, revision, rows, err)
+	}
 }
 
 func testEtcdListPages(t *testing.T, pageSize int, list func(*Etcd) ([]Value, error)) {

@@ -8,9 +8,11 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
@@ -85,7 +87,10 @@ func TestPeerFinalizeMotionBatchWitnessAndFallback(t *testing.T) {
 			source.http = &client
 			kv.exactReads.Store(0)
 			kv.casAttempts.Store(0)
-			err = source.executeHandoffBatch(ctx, rows, prepared)
+			witnessed, err := source.executeHandoffBatch(ctx, rows, prepared)
+			if want := scenario.status == 0 && !scenario.drop; (witnessed > 0) != want {
+				t.Fatalf("topology witness=%d, expected valid witness=%t", witnessed, want)
+			}
 			if scenario.unknown {
 				if !errors.Is(err, authoritykv.ErrResultUnknown) || !slices.Equal(paths, []string{finalizeMotionBatchPath}) {
 					t.Fatalf("ambiguous V4 ran legacy batch or claimed success: paths=%v error=%v", paths, err)
@@ -137,5 +142,115 @@ func TestPeerFinalizeMotionBatchRejectsUnauthenticatedOrUnboundedNotice(t *testi
 		if !errors.As(err, &response) || response.Status != tc.want {
 			t.Fatalf("finalize response %v, want HTTP %d", err, tc.want)
 		}
+	}
+}
+
+type finalizeProjectionKV struct {
+	*authoritykv.Memory
+	afterPeer     atomic.Bool
+	topologyReads atomic.Int32
+}
+
+func (kv *finalizeProjectionKV) Get(ctx context.Context, key string) (authoritykv.Value, bool, error) {
+	if kv.afterPeer.Load() && strings.HasSuffix(key, "/topology") {
+		kv.topologyReads.Add(1)
+	}
+	return kv.Memory.Get(ctx, key)
+}
+
+func TestTickProjectionUsesFinalizationWitness(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		cohort      int
+		loseACK     bool
+		mixedJobs   bool
+		newTopology bool
+	}{
+		{name: "single cohort", cohort: handoffCohortWidth},
+		{name: "parallel cohorts", cohort: handoffCohortWidth + 1},
+		{name: "unconfirmed peer reply", cohort: 1, loseACK: true},
+		{name: "scalar job", cohort: 1, mixedJobs: true},
+		{name: "topology changed after target acknowledgement", cohort: 1, newTopology: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			kv := &finalizeProjectionKV{Memory: authoritykv.NewMemory()}
+			fixture := newControlledHandoffCohort(t, ctx, kv, 8, true, tc.cohort)
+			source, target := fixture.nodes[0], fixture.nodes[1]
+			source.config.DurableTargetCommit = true
+			if tc.mixedJobs {
+				// A settled event uses the scalar slow path in addition to
+				// the crossing cohort.
+				source.config.DurableTickParallelism = 1
+				row, err := source.store.Create(ctx, source.identity(), entity.Spec{Kind: "timer", Position: fixture.bounds[0].Min})
+				if err != nil {
+					t.Fatal(err)
+				}
+				timer := authority.Timer{
+					ID: "settled", At: time.Now().Add(-time.Second),
+					Command: entity.Command{Target: row.Authority.Entity, Kind: entity.Despawn},
+				}
+				if _, err := source.store.Commit(ctx, source.identity(), row, authority.Update{State: row.State, Timers: []authority.Timer{timer}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			client := *source.http
+			base := client.Transport
+			client.Transport = readyTransport(func(request *http.Request) (*http.Response, error) {
+				reply, err := base.RoundTrip(request)
+				if request.URL.Path != finalizeMotionBatchPath || err != nil || reply.StatusCode != http.StatusOK {
+					return reply, err
+				}
+				if tc.newTopology {
+					// Touch the stored topology to simulate a changed
+					// storage fence with identical public geometry.
+					topologyKey := fixture.prefix + "topology"
+					row, exists, err := kv.Get(ctx, topologyKey)
+					if err != nil || !exists {
+						_ = reply.Body.Close()
+						return nil, errors.Join(authority.ErrNotFound, err)
+					}
+					ok, _, err := kv.TransactRevision(ctx, []authoritykv.Check{{Key: topologyKey, Revision: row.Revision}},
+						[]authoritykv.Write{{Key: topologyKey, Data: row.Data}})
+					if err != nil || !ok {
+						_ = reply.Body.Close()
+						return nil, errors.Join(authority.ErrConflict, err)
+					}
+				}
+				kv.afterPeer.Store(true)
+				if tc.loseACK {
+					_ = reply.Body.Close()
+					return nil, io.ErrUnexpectedEOF
+				}
+				return reply, nil
+			})
+			source.http = &client
+			err := fixture.tick(ctx, 0)
+			if tc.newTopology {
+				if !errors.Is(err, ErrTopologyChanging) || kv.topologyReads.Load() == 0 {
+					t.Fatalf("new topology was not rechecked: %v", err)
+				}
+				if got := len(source.localReplicas(fixture.bounds[0])); got != tc.cohort {
+					t.Fatalf("source published a change from a different topology: %d views", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, needFresh := kv.topologyReads.Load(), tc.loseACK || tc.mixedJobs; (got > 0) != needFresh {
+				t.Fatalf("topology point reads after peer finalization=%d, expected fresh read=%t", got, needFresh)
+			}
+			if got := len(target.localReplicas(fixture.bounds[1])); got != tc.cohort {
+				t.Fatalf("target published %d of %d movers", got, tc.cohort)
+			}
+			if got := len(source.localReplicas(fixture.bounds[0])); got != 0 {
+				t.Fatalf("source still projects %d stale rows", got)
+			}
+			if !tc.loseACK && !tc.mixedJobs {
+				fixture.verifyAndReverse(t, ctx, 0)
+			}
+		})
 	}
 }

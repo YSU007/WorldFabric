@@ -256,7 +256,7 @@ func TestTickHandoffPreparationUsesOneReadAndOneCAS(t *testing.T) {
 		}
 	}
 	before := kv.casAttempts.Load()
-	if err := source.executeHandoffBatch(ctx, fixture.before, prepared); err != nil {
+	if _, err := source.executeHandoffBatch(ctx, fixture.before, prepared); err != nil {
 		t.Fatal(err)
 	}
 	// The only remaining writes are Ready and the authority commit.

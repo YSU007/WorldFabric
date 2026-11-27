@@ -73,7 +73,8 @@ func TestDurableTickJobConcurrency(t *testing.T) {
 			}
 			done := make(chan error, 1)
 			go func() {
-				done <- n.runTickJobs(ctx, records, jobs, time.Now())
+				_, err := n.runTickJobs(ctx, records, jobs, time.Now())
+				done <- err
 			}()
 			for range tc.expected {
 				select {

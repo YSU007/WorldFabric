@@ -132,32 +132,36 @@ func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Re
 	return batch, err
 }
 
-func (n *Node) runTickHandoffBatch(ctx context.Context, records []authority.Record, task tickHandoffTask, now time.Time) error {
+func (n *Node) runTickHandoffBatch(ctx context.Context, records []authority.Record, task tickHandoffTask, now time.Time) (int64, error) {
 	started := time.Now()
 	batch, err := n.beginTickHandoffBatch(ctx, records, task, now)
 	n.load.observeHandoffBatchStage(handoffBatchPrepare, started, err)
 	if len(batch.indices) == 0 {
 		if errors.Is(err, authoritykv.ErrResultUnknown) {
-			return err
+			return 0, err
 		}
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return 0, ctx.Err()
 		}
-		return n.runScalarHandoffJobs(ctx, records, task.indices, now)
+		return 0, n.runScalarHandoffJobs(ctx, records, task.indices, now)
 	}
 	participants := uint64(len(batch.indices))
 	n.load.handoffBatches.Add(1)
 	n.load.batchedHandoffs.Add(participants)
 	n.load.handoffs.Add(participants)
+	var witnessedTopology int64
 	if err == nil {
-		err = n.executeHandoffBatch(ctx, records, batch)
+		witnessedTopology, err = n.executeHandoffBatch(ctx, records, batch)
 	}
 	if err != nil {
 		n.load.handoffBatchRecoveries.Add(1)
 		err = n.reconcileHandoffBatch(ctx, records, batch, err)
 	}
 	n.load.handoffNanos.Add(int64(time.Since(started)) * int64(participants))
-	return errors.Join(err, n.runScalarHandoffJobs(ctx, records, batch.skipped, now))
+	if len(batch.skipped) != 0 {
+		return 0, errors.Join(err, n.runScalarHandoffJobs(ctx, records, batch.skipped, now))
+	}
+	return witnessedTopology, err
 }
 
 func (n *Node) runScalarHandoffJobs(ctx context.Context, records []authority.Record, indices []int, now time.Time) error {
@@ -180,7 +184,7 @@ func batchRefs(moves []mesh.MigrationNotice) []authority.HandoffRef {
 	return refs
 }
 
-func (n *Node) executeHandoffBatch(ctx context.Context, records []authority.Record, batch tickHandoffBatch) error {
+func (n *Node) executeHandoffBatch(ctx context.Context, records []authority.Record, batch tickHandoffBatch) (int64, error) {
 	target := mesh.Identity{Node: batch.target.Node, Incarnation: batch.target.Incarnation}
 	refs := batchRefs(batch.notice.Moves)
 	if n.config.DurableTargetCommit && batch.prepared.Revision > 0 {
@@ -191,18 +195,18 @@ func (n *Node) executeHandoffBatch(ctx context.Context, records []authority.Reco
 			// A peer response is only a hint. Retire source projections from
 			// the current fenced records, never from the response.
 			started = time.Now()
-			confirmed, err := n.store.ConfirmFinalizedTickHandoffBatch(ctx, target, batch.notice.Source, refs)
+			confirmed, topology, err := n.store.ConfirmFinalizedTickHandoffProjection(ctx, target, batch.notice.Source, refs)
 			n.load.observeHandoffBatchStage(handoffBatchFinalizeWitness, started, err)
 			if err != nil {
-				return errors.Join(authoritykv.ErrResultUnknown, err)
+				return 0, errors.Join(authoritykv.ErrResultUnknown, err)
 			}
 			for i, record := range confirmed {
 				records[batch.indices[i]] = record
 			}
-			return nil
+			return topology.Revision, nil
 		}
 		if !missingFinalizeMotionBatchEndpoint(peerErr) {
-			return errors.Join(authoritykv.ErrResultUnknown, peerErr)
+			return 0, errors.Join(authoritykv.ErrResultUnknown, peerErr)
 		}
 	}
 	// A confirmed fixed-Tick prepare already persisted Transferring.
@@ -216,7 +220,7 @@ func (n *Node) executeHandoffBatch(ctx context.Context, records []authority.Reco
 	committed, err := n.store.CommitTickHandoffBatch(ctx, n.identity(), batch.notice.Source, target, refs, batch.prepared)
 	n.load.observeHandoffBatchStage(handoffBatchCommit, started, err)
 	if err != nil {
-		return errors.Join(readyErr, err)
+		return 0, errors.Join(readyErr, err)
 	}
 	for i, record := range committed {
 		records[batch.indices[i]] = record
@@ -226,7 +230,7 @@ func (n *Node) executeHandoffBatch(ctx context.Context, records []authority.Reco
 	started = time.Now()
 	err = n.callHandoffBatch(ctx, batch, activateBatchPath)
 	n.load.observeHandoffBatchStage(handoffBatchActivate, started, err)
-	return nil
+	return 0, nil
 }
 
 func (n *Node) reconcileHandoffBatch(ctx context.Context, records []authority.Record, batch tickHandoffBatch, cause error) error {

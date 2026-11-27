@@ -29,19 +29,30 @@ func BenchmarkDurableHandoffTick(b *testing.B) {
 		b.Run(fmt.Sprintf("parallelism=%d", parallelism), func(b *testing.B) {
 			for _, variant := range controlledHandoffVariants {
 				b.Run(variant.name, func(b *testing.B) {
-					benchmarkDurableHandoffTick(b, parallelism, variant.batch, variant.cohort)
+					benchmarkDurableHandoffTick(b, parallelism, variant)
 				})
 			}
 		})
 	}
 }
 
-func benchmarkDurableHandoffTick(b *testing.B, parallelism int, batch bool, cohort int) {
+func BenchmarkDurableTargetHandoffTick(b *testing.B) {
+	for _, variant := range targetHandoffVariants {
+		b.Run(variant.name, func(b *testing.B) {
+			benchmarkDurableHandoffTick(b, 8, variant)
+		})
+	}
+}
+
+func benchmarkDurableHandoffTick(b *testing.B, parallelism int, variant handoffVariant) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	b.StopTimer()
 	kv, requests := controlledHandoffBackend(b)
-	fixture := newControlledHandoffCohort(b, ctx, kv, parallelism, batch, cohort)
+	fixture := newControlledHandoffCohort(b, ctx, kv, parallelism, variant.batch, variant.cohort)
+	for _, node := range fixture.nodes {
+		node.config.DurableTargetCommit = variant.targetCommit
+	}
 	const warmTicks = 2
 	for step := range warmTicks {
 		if err := fixture.tick(ctx, step); err != nil {
@@ -50,10 +61,19 @@ func benchmarkDurableHandoffTick(b *testing.B, parallelism int, batch bool, coho
 		fixture.verifyAndReverse(b, ctx, step)
 	}
 	var kvRequests, peerRequests uint64
+	var jobNanos, publishNanos, prepareNanos, finalizeNanos, witnessNanos uint64
 	b.ReportAllocs()
 	b.ResetTimer()
 	for step := warmTicks; step < b.N+warmTicks; step++ {
 		kvBaseline, peerBaseline := requests.Load(), fixture.peerRequests.Load()
+		load := &fixture.nodes[step%2].load
+		jobs := &load.tickStages[tickStageEntityJobs].nanos
+		publish := &load.tickStages[tickStagePublish].nanos
+		prepare := &load.handoffBatchStages[handoffBatchPrepare].nanos
+		finalize := &load.handoffBatchStages[handoffBatchTargetFinalize].nanos
+		witness := &load.handoffBatchStages[handoffBatchFinalizeWitness].nanos
+		jobsBaseline, publishBaseline := jobs.Load(), publish.Load()
+		prepareBaseline, finalizeBaseline, witnessBaseline := prepare.Load(), finalize.Load(), witness.Load()
 		b.StartTimer()
 		err := fixture.tick(ctx, step)
 		b.StopTimer()
@@ -62,20 +82,41 @@ func benchmarkDurableHandoffTick(b *testing.B, parallelism int, batch bool, coho
 		}
 		kvRequests += requests.Load() - kvBaseline
 		peerRequests += fixture.peerRequests.Load() - peerBaseline
+		jobNanos += jobs.Load() - jobsBaseline
+		publishNanos += publish.Load() - publishBaseline
+		prepareNanos += prepare.Load() - prepareBaseline
+		finalizeNanos += finalize.Load() - finalizeBaseline
+		witnessNanos += witness.Load() - witnessBaseline
 		fixture.verifyAndReverse(b, ctx, step)
 	}
 	b.ReportMetric(float64(peerRequests)/float64(b.N), "peer_http/op")
 	if _, native := kv.(*authoritykv.Etcd); native {
 		b.ReportMetric(float64(kvRequests)/float64(b.N), "kv_http/op")
 	}
-	b.ReportMetric(float64(cohort), "crossings/op")
+	b.ReportMetric(float64(variant.cohort), "crossings/op")
+	if variant.targetCommit {
+		b.ReportMetric(float64(jobNanos)/float64(b.N), "jobs_ns/op")
+		b.ReportMetric(float64(publishNanos)/float64(b.N), "publish_ns/op")
+		b.ReportMetric(float64(prepareNanos)/float64(b.N), "prepare_ns/op")
+		b.ReportMetric(float64(finalizeNanos)/float64(b.N), "target_finalize_ns/op")
+		b.ReportMetric(float64(witnessNanos)/float64(b.N), "witness_ns/op")
+	}
 }
 
-var controlledHandoffVariants = [...]struct {
-	name   string
-	batch  bool
-	cohort int
-}{
+type handoffVariant struct {
+	name         string
+	batch        bool
+	cohort       int
+	targetCommit bool
+}
+
+var targetHandoffVariants = [...]handoffVariant{
+	{name: "single", batch: true, cohort: 1, targetCommit: true},
+	{name: "full", batch: true, cohort: handoffCohortWidth, targetCommit: true},
+	{name: "fragmented", batch: true, cohort: handoffCohortWidth + 1, targetCommit: true},
+}
+
+var controlledHandoffVariants = [...]handoffVariant{
 	{name: "scalar", cohort: handoffCohortWidth},
 	{name: "batch", batch: true, cohort: handoffCohortWidth},
 	{name: "singleton-scalar", cohort: 1},
@@ -285,7 +326,7 @@ func newControlledHandoffCohort(tb testing.TB, ctx context.Context, kv authority
 	}
 	for i := range cohort {
 		row, err := store.Create(ctx, fixture.nodes[0].identity(), entity.Spec{
-			Kind: "mover", Position: foundation.Vec2{X: -1, Y: float64(i)}, Velocity: foundation.Vec2{X: 2},
+			Kind: "mover", Position: foundation.Vec2{X: -1, Y: float64(i % handoffCohortWidth)}, Velocity: foundation.Vec2{X: 2},
 			Components: map[string]entity.Component{
 				"public": {Public: true, Data: []byte("position fixture")},
 			},
@@ -317,7 +358,12 @@ func (f *controlledHandoff) verifyAndReverse(tb testing.TB, ctx context.Context,
 	if modeBatched {
 		durableStage = authority.Committed
 		peerPerTick = 2
-		expectedBatches = uint64(step/2 + 1)
+		groups := uint64((cohort + authority.MaxHandoffBatch - 1) / authority.MaxHandoffBatch)
+		expectedBatches = groups * uint64(step/2+1)
+		peerPerTick *= groups
+		if source.config.DurableTargetCommit {
+			peerPerTick = groups
+		}
 	}
 	if got := f.peerRequests.Load(); got != peerPerTick*uint64(step+1) {
 		tb.Fatalf("tick %d: peer requests total=%d", step, got)
@@ -330,9 +376,14 @@ func (f *controlledHandoff) verifyAndReverse(tb testing.TB, ctx context.Context,
 		tb.Fatalf("tick %d: batches=%d recoveries=%d failures=%d", step, got,
 			source.load.handoffBatchRecoveries.Load(), source.load.handoffFailures.Load())
 	}
-	records, err := source.store.ReadHandoffBatch(ctx, f.ids)
-	if err != nil {
-		tb.Fatal(err)
+	records := make([]authority.Record, 0, cohort)
+	for start := 0; start < cohort; start += authority.MaxHandoffBatch {
+		end := min(start+authority.MaxHandoffBatch, cohort)
+		batch, err := source.store.ReadHandoffBatch(ctx, f.ids[start:end])
+		if err != nil {
+			tb.Fatal(err)
+		}
+		records = append(records, batch...)
 	}
 	x := float64(1 - 2*(step%2))
 	region := foundation.Bounds{Min: foundation.Vec2{X: x}, Max: foundation.Vec2{X: x, Y: handoffCohortWidth}}

@@ -203,14 +203,14 @@ func (n *Node) durableTick(ctx context.Context) error {
 		return failures
 	}
 	jobStart := time.Now()
-	jobFailures := n.runTickJobs(ctx, sample.records, sample.jobs, sample.now)
+	witnessedTopology, jobFailures := n.runTickJobs(ctx, sample.records, sample.jobs, sample.now)
 	n.load.observeTickStage(tickStageEntityJobs, jobStart, jobFailures)
 	publishStart := time.Now()
 	// Slow jobs and motion readbacks can load fresh canonical rows after
 	// sampling. Revision-acknowledged motion results were built under the
 	// transaction's topology fence.
 	if len(sample.jobs) != 0 || sample.motionReadback {
-		if err := n.requireProjectionTopology(ctx, sample.topologyRevision); err != nil {
+		if err := n.checkTickProjectionTopology(ctx, sample.topologyRevision, witnessedTopology); err != nil {
 			n.load.observeTickStage(tickStagePublish, publishStart, err)
 			return errors.Join(failures, jobFailures, err)
 		}
@@ -227,6 +227,23 @@ func (n *Node) durableTick(ctx context.Context) error {
 	}
 	n.load.observeTickStage(tickStagePublish, publishStart, publishErr)
 	return errors.Join(failures, jobFailures, publishErr)
+}
+
+func (n *Node) checkTickProjectionTopology(ctx context.Context, sampled, witnessed int64) error {
+	if witnessed == 0 || sampled != witnessed {
+		return n.requireProjectionTopology(ctx, sampled)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// The witness covers the topology and canonical records in one read.
+	// A concurrent request may have since observed a newer topology.
+	live := n.topology.Load()
+	if live.revision != witnessed {
+		return ErrTopologyChanging
+	}
+	_, err := n.activeAssignment(live)
+	return err
 }
 
 // Keep writes that only mutate the current cell off the read-to-CAS window.

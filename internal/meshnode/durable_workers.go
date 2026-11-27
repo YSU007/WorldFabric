@@ -49,32 +49,36 @@ func (n *Node) durableTickParallelism() int {
 
 // runTickJobs bounds the concurrent slow path. Each job owns exactly one
 // input row and publishes after every job joins. Timer order is per entity.
-func (n *Node) runTickJobs(ctx context.Context, records []authority.Record, jobs []int, now time.Time) error {
+func (n *Node) runTickJobs(ctx context.Context, records []authority.Record, jobs []int, now time.Time) (int64, error) {
 	countJobs := len(jobs)
 	runSingle := func(i int) error {
 		next, err := n.runTickJob(ctx, records[i], now)
 		records[i] = next
 		return err
 	}
-	run := func(job int) error { return runSingle(jobs[job]) }
+	run := func(job int) (int64, error) { return 0, runSingle(jobs[job]) }
 	if n.config.DurableHandoffBatch && countJobs != 0 {
 		tasks := n.groupTickHandoffs(records, jobs, now)
 		countJobs = len(tasks)
-		run = func(job int) error {
+		run = func(job int) (int64, error) {
 			task := tasks[job]
 			if task.cell != "" {
 				return n.runTickHandoffBatch(ctx, records, task, now)
 			}
-			return runSingle(task.indices[0])
+			return 0, runSingle(task.indices[0])
 		}
 	}
 	if countJobs == 0 {
-		return nil
+		return 0, nil
 	}
 	if countJobs == 1 {
 		return run(0)
 	}
-	errs := make([]error, countJobs)
+	type outcome struct {
+		topologyRevision int64
+		err              error
+	}
+	outcomes := make([]outcome, countJobs)
 	count := min(n.durableTickParallelism(), countJobs)
 	var workers sync.WaitGroup
 	var next atomic.Int64
@@ -83,12 +87,25 @@ func (n *Node) runTickJobs(ctx context.Context, records []authority.Record, jobs
 		go func() {
 			defer workers.Done()
 			for job := int(next.Add(1) - 1); job < countJobs; job = int(next.Add(1) - 1) {
-				errs[job] = run(job)
+				outcomes[job].topologyRevision, outcomes[job].err = run(job)
 			}
 		}()
 	}
 	workers.Wait()
-	return errors.Join(errs...)
+	// Each nonzero witness followed every mutation of its own task. If
+	// all tasks witnessed the same topology, the last linearizable read
+	// followed every task's last mutation and saw that topology.
+	revision := outcomes[0].topologyRevision
+	var failures []error
+	for _, outcome := range outcomes {
+		if outcome.topologyRevision != revision {
+			revision = 0
+		}
+		if outcome.err != nil {
+			failures = append(failures, outcome.err)
+		}
+	}
+	return revision, errors.Join(failures...)
 }
 
 func (n *Node) runTickJob(ctx context.Context, captured authority.Record, now time.Time) (authority.Record, error) {

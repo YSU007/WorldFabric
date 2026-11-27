@@ -111,3 +111,7 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 持久 Tick 与速度输入的分段计量](phase-9-tick-attribution-results.md)
 
 [Phase 9 融合工作索引读取](phase-9-fused-work-tick-results.md)
+
+[Phase 9 工作索引增量证明与等量发压](phase-9-work-marker-delta-results.md)
+
+[Phase 9 同 Cell 运动并行提交与反序复测](phase-9-parallel-motion-results.md)

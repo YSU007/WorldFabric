@@ -238,10 +238,10 @@ func (n *Node) Run(ctx context.Context) error {
 			start(n.runStandby)
 		}
 	}
-	var pulse <-chan time.Time
+	var pulse, eventPulse <-chan time.Time
 	var hybridTimer *time.Timer
 	var cadence hybridCadence
-	if n.config.HybridEventInterval > 0 {
+	if n.config.HybridCoalesceDue {
 		cadence = newHybridCadence(time.Now(), n.config.TickInterval, n.config.HybridEventInterval)
 		hybridTimer = time.NewTimer(time.Until(cadence.next()))
 		defer hybridTimer.Stop()
@@ -250,31 +250,38 @@ func (n *Node) Run(ctx context.Context) error {
 		ticker := time.NewTicker(n.config.TickInterval)
 		defer ticker.Stop()
 		pulse = ticker.C
+		if n.config.HybridEventInterval > 0 {
+			eventTicker := time.NewTicker(n.config.HybridEventInterval)
+			defer eventTicker.Stop()
+			eventPulse = eventTicker.C
+		}
 	}
 	var warned, sweptObservations time.Time
 	for {
-		var scheduled time.Time
+		var due tickDeadlines
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case scheduled = <-pulse:
+		case due.motion = <-pulse:
+		case due.events = <-eventPulse:
 		}
 		started := time.Now()
-		due := tickDeadlines{motion: scheduled}
-		pass := tickCombined
 		if hybridTimer != nil {
 			// Select all deadlines that have matured at dispatch. The timer
 			// token can predate dispatch if the Worker was still busy.
 			due = cadence.take(started)
 			hybridTimer.Reset(time.Until(cadence.next()))
-			switch {
-			case due.motion.IsZero() && due.events.IsZero():
+			if due.motion.IsZero() && due.events.IsZero() {
 				continue
-			case due.motion.IsZero():
-				pass = tickEvents
-			case due.events.IsZero():
-				pass = tickMotion
 			}
+		}
+		motion, events := !due.motion.IsZero(), !due.events.IsZero()
+		pass := tickCombined
+		switch {
+		case !motion:
+			pass = tickEvents
+		case !events && n.config.HybridEventInterval > 0:
+			pass = tickMotion
 		}
 		supplier := n.supplierLeases.Load()
 		if (supplier != nil || n.observed.Load() != nil) && started.Sub(sweptObservations) >= time.Second {
@@ -284,7 +291,6 @@ func (n *Node) Run(ctx context.Context) error {
 			}
 			sweptObservations = started
 		}
-		motion, events := !due.motion.IsZero(), !due.events.IsZero()
 		span := "world.tick"
 		if motion {
 			n.load.movementTick.lag.Store(int64(started.Sub(due.motion)))

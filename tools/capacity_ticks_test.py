@@ -40,9 +40,11 @@ class WorkerTickEvidenceTests(unittest.TestCase):
             "workload_ended_unix_ns": START + 10 * SECOND,
             "workload": {"elapsed_ns": 10 * SECOND},
             "hybrid_event_interval_ns": 25_000_000,
+            "hybrid_coalesce_due": True,
         }
         rows = (sample(SECOND, 2, 0), sample(9 * SECOND, 162, 0))
         summary = summarize_worker_ticks(rows, report, ["node-0"])
+        self.assertTrue(summary["hybrid_coalesce_due"])
         result = summary["workers"]["node-0"]
         self.assertEqual(result["success_hz"], 20)
         self.assertEqual(result["event_polls"], {"status": "unavailable", "issue": "missing_or_invalid_samples"})

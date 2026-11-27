@@ -16,7 +16,9 @@ class CapacityHybridCadenceTests(unittest.TestCase):
         for scenario in ("mmo", "slg"):
             self.assertNotIn("hybrid_event_interval", capacity.mesh_config(2, scenario, args))
         args.hybrid_event_ms = 17
-        self.assertEqual(capacity.mesh_config(2, "mmo", args)["hybrid_event_interval"], 17_000_000)
+        mmo = capacity.mesh_config(2, "mmo", args)
+        self.assertEqual(mmo["hybrid_event_interval"], 17_000_000)
+        self.assertNotIn("hybrid_coalesce_due", mmo)
         self.assertNotIn("hybrid_event_interval", capacity.mesh_config(2, "slg", args))
 
     def test_ns_conversion_fits_go_duration(self):
@@ -47,7 +49,7 @@ class CapacityHybridCadenceTests(unittest.TestCase):
                 return capacity.subprocess.CompletedProcess(command, 0)
 
             args = ["capacity", "--output", str(output), "--workers", "1", "--scenarios", "mmo", "slg",
-                    "--hybrid-event-ms", "17"]
+                    "--hybrid-event-ms", "17", "--hybrid-coalesce-due"]
             with (patch("sys.argv", args), patch.object(capacity.shutil, "which", return_value="etcd"),
                   patch.object(capacity, "addresses", return_value=[f"127.0.0.1:{9100+i}" for i in range(4)]),
                   patch.object(capacity, "start_etcd", return_value=["http://127.0.0.1:9100"]),
@@ -58,9 +60,12 @@ class CapacityHybridCadenceTests(unittest.TestCase):
 
             self.assertEqual(settings["mmo-1"]["simulation_mode"], "hybrid")
             self.assertEqual(settings["mmo-1"]["hybrid_event_interval"], 17_000_000)
+            self.assertTrue(settings["mmo-1"]["hybrid_coalesce_due"])
             self.assertNotIn("hybrid_event_interval", settings["slg-1"])
+            self.assertNotIn("hybrid_coalesce_due", settings["slg-1"])
             self.assertEqual(json.loads((output / "mmo-1" / "report.json").read_text()),
-                             {"bot_result": "preserved", "hybrid_event_interval_ns": 17_000_000})
+                             {"bot_result": "preserved", "hybrid_event_interval_ns": 17_000_000,
+                              "hybrid_coalesce_due": True})
             self.assertEqual(json.loads((output / "slg-1" / "report.json").read_text()), {"bot_result": "preserved"})
 
     def test_cli_rejects_slg_only_and_out_of_bounds_before_launch(self):
@@ -79,3 +84,14 @@ class CapacityHybridCadenceTests(unittest.TestCase):
                 self.assertEqual(raised.exception.code, 2)
                 self.assertIn(diagnostic, stderr.getvalue())
                 self.assertFalse(output.exists())
+
+    def test_cli_requires_an_event_interval_for_coalescing(self):
+        with TemporaryDirectory() as tmp:
+            output = Path(tmp) / "out"
+            args = ["capacity", "--output", str(output), "--scenarios", "mmo", "--hybrid-coalesce-due"]
+            stderr = StringIO()
+            with patch("sys.argv", args), redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+                capacity.main()
+            self.assertEqual(raised.exception.code, 2)
+            self.assertIn("requires --hybrid-event-ms", stderr.getvalue())
+            self.assertFalse(output.exists())

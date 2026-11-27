@@ -34,9 +34,11 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		label(string(n.config.World)), label(string(n.config.Space)), label(string(n.member.Node)), label(string(n.member.Cell)), label(n.member.Incarnation))
 	fmt.Fprintf(out, "# HELP dwe_world_ticks_total Number of worker tick attempts.\n# TYPE dwe_world_ticks_total counter\ndwe_world_ticks_total %d\n", motion.attempts)
 	fmt.Fprintf(out, "# HELP dwe_world_tick_failures_total Number of worker ticks returning a failure.\n# TYPE dwe_world_tick_failures_total counter\ndwe_world_tick_failures_total %d\n", motion.failures)
-	if n.config.HybridEventInterval != 0 {
+	if n.config.HybridCoalesceDue {
 		fmt.Fprintf(out, "# HELP dwe_world_hybrid_coalesced_passes_total Number of admitted Hybrid passes serving both deadlines.\n# TYPE dwe_world_hybrid_coalesced_passes_total counter\ndwe_world_hybrid_coalesced_passes_total %d\n",
 			coalesced)
+	}
+	if n.config.HybridEventInterval != 0 {
 		fmt.Fprintf(out, "# HELP dwe_world_event_polls_total Number of admitted event lane attempts with independent Hybrid cadence.\n# TYPE dwe_world_event_polls_total counter\ndwe_world_event_polls_total %d\n",
 			events.attempts)
 		fmt.Fprintf(out, "# HELP dwe_world_event_poll_failures_total Number of failed event lane attempts with independent Hybrid cadence.\n# TYPE dwe_world_event_poll_failures_total counter\ndwe_world_event_poll_failures_total %d\n",

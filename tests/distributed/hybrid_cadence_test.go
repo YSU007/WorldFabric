@@ -160,9 +160,12 @@ func TestNativeHybridMotionWaitsOnlyForItsOwnDueEvent(t *testing.T) {
 		if len(row.Timers) != 0 || row.State.Position.X <= blockedAt.X || string(row.State.Components["event-order"].Data) != "applied" {
 			return fmt.Errorf("waiting for event then motion: %+v", row)
 		}
-		polls, err := nativeMotionStat(ctx, c.client, ops, hybridEventPolls)
-		if err != nil || polls == 0 {
-			return fmt.Errorf("waiting for the finished pass to publish its event poll: count=%d error=%v", polls, err)
+		counts, err := scrapeHybridCadences(ctx, c.client, ops)
+		if err != nil || counts.events == 0 {
+			return fmt.Errorf("waiting for the finished pass to publish its event poll: count=%d error=%v", counts.events, err)
+		}
+		if counts.reportsCombined {
+			t.Fatalf("independent cadence exposed a coalescing counter without enabling it: %+v", counts)
 		}
 		resumed = row
 		return nil
@@ -174,11 +177,11 @@ func TestNativeHybridMotionWaitsOnlyForItsOwnDueEvent(t *testing.T) {
 	if event.Revision >= resumed.Revision || event.ViewVersion >= resumed.State.ViewVersion {
 		t.Fatalf("durable event did not precede movement: event=%+v mover=%+v", event, resumed)
 	}
-	t.Logf("independent mover advanced while its neighbor retained an overdue event after %d motion ticks and %d event polls; the neighbor resumed after event settlement",
+	t.Logf("independent mover advanced while its neighbor retained an overdue event after %d motion ticks and %d event polls; the neighbor resumed after event settlement with no coalescing counter",
 		ticks, polls)
 }
 
-func startHybridCadenceCluster(t *testing.T, tick, events time.Duration) (*authorityCluster, string) {
+func startHybridCadenceCluster(t *testing.T, tick, events time.Duration, options ...func(*mesh.Config)) (*authorityCluster, string) {
 	t.Helper()
 	c := startAuthorityCluster(t, func(config *mesh.Config) {
 		config.SimulationMode = simulation.Hybrid
@@ -188,6 +191,9 @@ func startHybridCadenceCluster(t *testing.T, tick, events time.Duration) (*autho
 		config.RevisionedWorkIndex = true
 		config.FusedWorkTickRead = true
 		config.RevisionHintedWorkRead = true
+		for _, configure := range options {
+			configure(config)
+		}
 	})
 	ops := authorityAddresses(t, 1)[0]
 	c.westProcess.stop()

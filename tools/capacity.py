@@ -108,6 +108,8 @@ def mesh_config(count, scenario, args):
         interval = hybrid_event_interval_ns(getattr(args, "hybrid_event_ms", None))
         if interval is not None:
             config["hybrid_event_interval"] = interval
+            if getattr(args, "hybrid_coalesce_due", False):
+                config["hybrid_coalesce_due"] = True
     return config
 
 
@@ -281,6 +283,8 @@ def run_case(args, scenario, workers, binaries):
                 report = decoded
                 if "hybrid_event_interval" in settings:
                     report["hybrid_event_interval_ns"] = settings["hybrid_event_interval"]
+                    if settings.get("hybrid_coalesce_due"):
+                        report["hybrid_coalesce_due"] = True
                     (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
                 if completed.returncode != 0:
@@ -355,6 +359,8 @@ def main():
     parser.add_argument("--chunk-size", type=int, default=16)
     parser.add_argument("--tick-hz", type=int, default=20)
     parser.add_argument("--hybrid-event-ms", type=int, help="independent Hybrid event poll interval for MMO Workers (milliseconds)")
+    parser.add_argument("--hybrid-coalesce-due", action="store_true",
+                        help="share the authority sample for already due Hybrid deadlines (requires --hybrid-event-ms)")
     add_tick_arguments(parser)
     parser.add_argument("--profile-worker", type=int, help="zero-based local Worker to profile during the workload")
     parser.add_argument("--profile-seconds", type=int,
@@ -398,6 +404,8 @@ def main():
         parser.error("parallelism must be between 1 and 256")
     if "mmo" not in args.scenarios and (args.aoi_limit > 0 or args.npc_patrol or args.parallelism > 1):
         parser.error("aoi-limit, npc-patrol and parallelism above 1 require an MMO scenario")
+    if args.hybrid_coalesce_due and args.hybrid_event_ms is None:
+        parser.error("--hybrid-coalesce-due requires --hybrid-event-ms")
     if args.hybrid_event_ms is not None and "mmo" not in args.scenarios:
         parser.error("--hybrid-event-ms requires an MMO scenario")
     if "slg" not in args.scenarios and args.slg_chunk_coverage:

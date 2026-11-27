@@ -47,10 +47,21 @@ func TestConfigHybridEventInterval(t *testing.T) {
 		})
 	}
 
+	t.Run("coalescing requires an independent event interval", func(t *testing.T) {
+		checked := config
+		checked.SimulationMode, checked.HybridCoalesceDue = simulation.Hybrid, true
+		if _, err := checked.Layout(); err == nil {
+			t.Fatal("coalescing was admitted with the legacy cadence")
+		}
+	})
+
 	path := filepath.Join(t.TempDir(), "mesh.json")
-	for _, interval := range []time.Duration{0, 250 * time.Millisecond} {
+	for _, tc := range []struct {
+		interval time.Duration
+		coalesce bool
+	}{{0, false}, {250 * time.Millisecond, false}, {250 * time.Millisecond, true}} {
 		config.SimulationMode = simulation.Hybrid
-		config.HybridEventInterval = interval
+		config.HybridEventInterval, config.HybridCoalesceDue = tc.interval, tc.coalesce
 		data, err := json.Marshal(config)
 		if err != nil {
 			t.Fatal(err)
@@ -59,17 +70,21 @@ func TestConfigHybridEventInterval(t *testing.T) {
 		if err := json.Unmarshal(data, &wire); err != nil {
 			t.Fatal(err)
 		}
-		if raw, present := wire["hybrid_event_interval"]; present != (interval != 0) ||
-			(present && string(raw) != fmt.Sprint(interval.Nanoseconds())) {
-			t.Fatalf("wire interval=%s present=%t for %s", raw, present, interval)
+		if raw, present := wire["hybrid_event_interval"]; present != (tc.interval != 0) ||
+			(present && string(raw) != fmt.Sprint(tc.interval.Nanoseconds())) {
+			t.Fatalf("wire interval=%s present=%t for %s", raw, present, tc.interval)
+		}
+		if raw, present := wire["hybrid_coalesce_due"]; present != tc.coalesce || (present && string(raw) != "true") {
+			t.Fatalf("wire coalescing=%s present=%t, expected enabled=%t", raw, present, tc.coalesce)
 		}
 		if err := os.WriteFile(path, data, 0o600); err != nil {
 			t.Fatal(err)
 		}
 		loaded, err := LoadConfig(path)
-		if err != nil || loaded.HybridEventInterval != interval || len(loaded.StoreEndpoints) != 0 {
-			t.Fatalf("config without store endpoints: interval=%s endpoints=%v error=%v",
-				loaded.HybridEventInterval, loaded.StoreEndpoints, err)
+		if err != nil || loaded.HybridEventInterval != tc.interval ||
+			loaded.HybridCoalesceDue != tc.coalesce || len(loaded.StoreEndpoints) != 0 {
+			t.Fatalf("config without store endpoints: interval=%s coalescing=%t endpoints=%v error=%v",
+				loaded.HybridEventInterval, loaded.HybridCoalesceDue, loaded.StoreEndpoints, err)
 		}
 	}
 }

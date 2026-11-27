@@ -327,6 +327,8 @@ def summarize_worker_ticks(rows, report, workers):
         "workload_ns": duration,
         "workers": {worker: window.report(duration) for worker, window in windows.items()},
     }
+    if report.get("hybrid_coalesce_due"):
+        summary["hybrid_coalesce_due"] = True
     if "hybrid_event_interval_ns" in report:
         summary["hybrid_event_interval_ns"] = report["hybrid_event_interval_ns"]
         for result in summary["workers"].values():

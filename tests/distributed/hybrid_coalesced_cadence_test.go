@@ -15,13 +15,16 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/engine/simulation"
+	"distributed_world_engine/protocol/mesh"
 )
 
 const hybridCoalescedPasses = "dwe_world_hybrid_coalesced_passes_total"
 
 func TestNativeHybridAlignedCadencesShareOnePass(t *testing.T) {
 	const interval = 3 * time.Second
-	c, ops := startHybridCadenceCluster(t, interval, interval)
+	c, ops := startHybridCadenceCluster(t, interval, interval, func(config *mesh.Config) {
+		config.HybridCoalesceDue = true
+	})
 	runtime, action := hybridCadenceProfiles(t, c)
 	store := geometryAuthorityStore(c)
 	start := foundation.Vec2{X: -7, Y: -2}
@@ -59,7 +62,7 @@ func TestNativeHybridAlignedCadencesShareOnePass(t *testing.T) {
 		len(pending.Timers) != 1 || !pending.HasDueTimer(time.Now()) || localBefore.State.Position != localStart {
 		t.Fatalf("fixture did not prepare an overdue event and two active movers: event=%+v local=%+v", pending, localBefore)
 	}
-	if counts, err := scrapeCoalescedCadences(c.ctx, c.client, ops); err != nil || counts != (coalescedCadenceCounts{}) {
+	if counts, err := scrapeHybridCadences(c.ctx, c.client, ops); err != nil || counts != (hybridCadenceCounts{reportsCombined: true}) {
 		t.Fatalf("fixture was not ready before the first deadlines: %+v, %v", counts, err)
 	}
 
@@ -68,17 +71,17 @@ func TestNativeHybridAlignedCadencesShareOnePass(t *testing.T) {
 	// step. A velocity-first pass leaves the actor in west.
 	wanted := foundation.Vec2{X: 1, Y: -2}
 	moved := awaitHybridHandoff(t, c, store, pending, wanted)
-	var observed coalescedCadenceCounts
+	var observed hybridCadenceCounts
 	waitFor(t, c.ctx, "first aligned motion and event deadlines publish a single combined pass", func(ctx context.Context) error {
 		var err error
-		observed, err = scrapeCoalescedCadences(ctx, c.client, ops)
+		observed, err = scrapeHybridCadences(ctx, c.client, ops)
 		if err != nil {
 			return err
 		}
 		if observed.ticks > 1 || observed.events > 1 || observed.combined > 1 {
 			t.Fatalf("first handoff required more than one pass: %+v", observed)
 		}
-		if observed != (coalescedCadenceCounts{ticks: 1, events: 1, combined: 1}) {
+		if observed != (hybridCadenceCounts{ticks: 1, events: 1, combined: 1, reportsCombined: true}) {
 			return fmt.Errorf("waiting for committed pass counters: %+v", observed)
 		}
 		return nil
@@ -113,22 +116,23 @@ func TestNativeHybridAlignedCadencesShareOnePass(t *testing.T) {
 		observed.ticks, observed.events, observed.combined)
 }
 
-type coalescedCadenceCounts struct {
+type hybridCadenceCounts struct {
 	ticks, events, combined uint64
+	reportsCombined         bool
 }
 
-func scrapeCoalescedCadences(ctx context.Context, client *http.Client, endpoint string) (coalescedCadenceCounts, error) {
+func scrapeHybridCadences(ctx context.Context, client *http.Client, endpoint string) (hybridCadenceCounts, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"/metrics", nil)
 	if err != nil {
-		return coalescedCadenceCounts{}, err
+		return hybridCadenceCounts{}, err
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		return coalescedCadenceCounts{}, err
+		return hybridCadenceCounts{}, err
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return coalescedCadenceCounts{}, fmt.Errorf("metrics returned HTTP %d", response.StatusCode)
+		return hybridCadenceCounts{}, fmt.Errorf("metrics returned HTTP %d", response.StatusCode)
 	}
 	values := make(map[string]uint64, 3)
 	scan := bufio.NewScanner(io.LimitReader(response.Body, 1<<20))
@@ -140,22 +144,23 @@ func scrapeCoalescedCadences(ctx context.Context, client *http.Client, endpoint 
 		switch fields[0] {
 		case hybridMotionTicks, hybridEventPolls, hybridCoalescedPasses:
 			if _, duplicate := values[fields[0]]; duplicate || len(fields) != 2 {
-				return coalescedCadenceCounts{}, fmt.Errorf("invalid counter series %q", fields[0])
+				return hybridCadenceCounts{}, fmt.Errorf("invalid counter series %q", fields[0])
 			}
 			value, err := strconv.ParseUint(fields[1], 10, 64)
 			if err != nil {
-				return coalescedCadenceCounts{}, err
+				return hybridCadenceCounts{}, err
 			}
 			values[fields[0]] = value
 		}
 	}
 	if err := scan.Err(); err != nil {
-		return coalescedCadenceCounts{}, err
+		return hybridCadenceCounts{}, err
 	}
-	if len(values) != 3 {
-		return coalescedCadenceCounts{}, fmt.Errorf("incomplete cadence counters: %+v", values)
+	ticks, hasTicks := values[hybridMotionTicks]
+	events, hasEvents := values[hybridEventPolls]
+	if !hasTicks || !hasEvents {
+		return hybridCadenceCounts{}, fmt.Errorf("incomplete cadence counters: %+v", values)
 	}
-	return coalescedCadenceCounts{
-		ticks: values[hybridMotionTicks], events: values[hybridEventPolls], combined: values[hybridCoalescedPasses],
-	}, nil
+	combined, reportsCombined := values[hybridCoalescedPasses]
+	return hybridCadenceCounts{ticks: ticks, events: events, combined: combined, reportsCombined: reportsCombined}, nil
 }

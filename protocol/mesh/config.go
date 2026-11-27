@@ -65,6 +65,7 @@ type Config struct {
 	SimulationMode         simulation.Mode    `json:"simulation_mode,omitempty"`
 	TickInterval           time.Duration      `json:"tick_interval"`                   // nanoseconds
 	HybridEventInterval    time.Duration      `json:"hybrid_event_interval,omitempty"` // nanoseconds, zero uses the legacy cadence
+	HybridCoalesceDue      bool               `json:"hybrid_coalesce_due,omitempty"`   // Share one pass when both independent cadences are due.
 	EventLimit             int                `json:"event_limit"`
 	HistoryLimit           int                `json:"history_limit"`
 	CacheLimit             int                `json:"cache_limit"`
@@ -131,6 +132,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.HybridEventInterval < 0 || (c.HybridEventInterval > 0 && c.SimulationMode != simulation.Hybrid) {
 		return nil, errors.New("hybrid_event_interval must be positive and requires simulation_mode hybrid when set")
+	}
+	if c.HybridCoalesceDue && c.HybridEventInterval == 0 {
+		return nil, errors.New("hybrid_coalesce_due requires a positive hybrid_event_interval")
 	}
 	if c.DurableTargetCommit && !c.DurableHandoffBatch {
 		return nil, errors.New("durable_target_commit requires durable_handoff_batch")

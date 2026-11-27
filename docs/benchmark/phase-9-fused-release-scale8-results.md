@@ -20,3 +20,23 @@
 ## 复现
 
 切换至报告顶部的源码，沿用[四 Worker 的等量发压命令](phase-9-fused-read-94-results.md#复现)。使用独立输出目录，设定 `--workers 8 --duration 120s --timeout 540 --durable-motion-batch-size 94 --fused-work-tick-read`。
+
+## 发压轮内分段
+
+从同一窗口的原始 Worker 抓取中选取实际承担持续运动的 `node-1` 至 `node-7`。以每轮计划发起时间为起点，按秒分段，丢弃跨越段边界的抓取。同一 Worker 段内累计计数差，按单调时钟中点时长加权。下表汇总不同 Worker 的段内样本，整段发布门槛仍使用每个 Worker 的完整 120 秒窗口。
+
+| 相对轮起点 s | Worker 分段数 | 成功 Tick | 加权 Worker Hz | 运动锁等待均值 ms | 融合读取均值 ms | 运动批均值 ms |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0–1 | 168 | 694 | 5.594 | 77.565 | 34.522 | 41.248 |
+| 1–2 | 168 | 754 | 6.004 | 80.972 | 35.434 | 41.472 |
+| 2–3 | 168 | 902 | 7.243 | 58.896 | 31.318 | 40.613 |
+| 3–4 | 168 | 1,864 | 14.860 | 1.176 | 25.170 | 38.320 |
+| 4–5 | 168 | 1,897 | 15.030 | 0.000 | 23.951 | 37.684 |
+
+前三秒运动锁等待更长。末段锁等待接近零，加权 Worker 节拍仍低于 18 Hz，融合读取与运动写入均占用显著时长。阶段耗时和节拍使用各自指标的样本计数。按实际请求耗时和轮重叠情况，锁争用还需与后端和本机调度成本一起评估。分段结果已用两种方式验证。Python 累加相邻样本差，JavaScript 以各分段的首末采样重算。 [分段计量](phase-9-fused-release-scale8-rounds.json)
+
+```sh
+python3 tools/worker_tick_round_phase.py /tmp/dwe-mmo-window/mmo-8 \
+  --worker node-1 --worker node-2 --worker node-3 --worker node-4 \
+  --worker node-5 --worker node-6 --worker node-7
+```

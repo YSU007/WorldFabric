@@ -1,0 +1,47 @@
+[
+  {
+    "phase_start_ms": 0,
+    "worker_buckets": 168,
+    "successful_ticks": 694,
+    "weighted_worker_successful_hz": 5.594,
+    "motion_lock_wait_ms": 77.565,
+    "fused_read_ms": 34.522,
+    "motion_batch_ms": 41.248
+  },
+  {
+    "phase_start_ms": 1000,
+    "worker_buckets": 168,
+    "successful_ticks": 754,
+    "weighted_worker_successful_hz": 6.004,
+    "motion_lock_wait_ms": 80.972,
+    "fused_read_ms": 35.434,
+    "motion_batch_ms": 41.472
+  },
+  {
+    "phase_start_ms": 2000,
+    "worker_buckets": 168,
+    "successful_ticks": 902,
+    "weighted_worker_successful_hz": 7.243,
+    "motion_lock_wait_ms": 58.896,
+    "fused_read_ms": 31.318,
+    "motion_batch_ms": 40.613
+  },
+  {
+    "phase_start_ms": 3000,
+    "worker_buckets": 168,
+    "successful_ticks": 1864,
+    "weighted_worker_successful_hz": 14.86,
+    "motion_lock_wait_ms": 1.176,
+    "fused_read_ms": 25.17,
+    "motion_batch_ms": 38.32
+  },
+  {
+    "phase_start_ms": 4000,
+    "worker_buckets": 168,
+    "successful_ticks": 1897,
+    "weighted_worker_successful_hz": 15.03,
+    "motion_lock_wait_ms": 0.0,
+    "fused_read_ms": 23.951,
+    "motion_batch_ms": 37.684
+  }
+]

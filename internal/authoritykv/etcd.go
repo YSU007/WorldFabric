@@ -251,6 +251,7 @@ type wireOperation struct {
 type txnRequest struct {
 	Compare []wireCompare   `json:"compare,omitempty"`
 	Success []wireOperation `json:"success,omitempty"`
+	Failure []wireOperation `json:"failure,omitempty"`
 }
 
 type txnResponse struct {

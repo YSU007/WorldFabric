@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
-	"time"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/simulation"
@@ -38,11 +37,7 @@ func (n *Node) SubmitPlan(ctx context.Context, plan simulation.Plan) error {
 	if err != nil {
 		return err
 	}
-	current, err := n.store.Get(ctx, plan.Command.Target)
-	if err != nil {
-		return err
-	}
-	replayed, err := n.store.LookupReceipt(ctx, current.Authority.Entity, *key)
+	current, replayed, err := n.store.ResolveCommand(ctx, plan.Command.Target, *key)
 	if err != nil || replayed {
 		return err
 	}
@@ -96,11 +91,7 @@ func (n *Node) planLocal(ctx context.Context, request mesh.RoutedPlan) error {
 	unlock := n.lockAuthorityWrite(request.Plan.Command.Target, !plan.Command.Moves())
 	defer unlock()
 	for range 3 {
-		current, err := n.store.Get(ctx, plan.Command.Target)
-		if err != nil {
-			return err
-		}
-		replayed, err := n.store.LookupReceipt(ctx, current.Authority.Entity, *key)
+		current, replayed, err := n.store.ResolveCommand(ctx, plan.Command.Target, *key)
 		if err != nil || replayed {
 			return err
 		}
@@ -121,9 +112,8 @@ func (n *Node) planLocal(ctx context.Context, request mesh.RoutedPlan) error {
 }
 
 func (n *Node) commitPlan(ctx context.Context, current authority.Record, plan simulation.Plan, key *authority.CommandKey) error {
-	if len(plan.Timers) > 0 && !plan.Timers[0].At.After(time.Now()) {
-		return entity.ErrInvalid
-	}
+	// Keep the original absolute deadlines. Due timers are consumed in
+	// order by the authority after the initial patch and timers commit.
 	timers := make([]authority.Timer, 0, len(current.Timers)+len(plan.Timers))
 	for _, timer := range current.Timers {
 		if timer.Group != plan.Group {

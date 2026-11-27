@@ -78,8 +78,8 @@ func (s *Store) workUpdates(dst []authoritykv.Write, before workRecipients, afte
 }
 
 // WorkIndex is available once all canonical records have been indexed. A
-// deployment upgrading from a version without this index must stop legacy
-// writers before opening it. Such binaries cannot participate in new CASes.
+// deployment changing the index format must stop older writers before opening
+// the new schema and leave only compatible writers running.
 type WorkIndex struct {
 	store      *Store
 	revisioned bool

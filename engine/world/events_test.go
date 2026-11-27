@@ -234,3 +234,37 @@ func TestEventRunnerDoesNotAdvanceToFutureDeadline(t *testing.T) {
 		t.Fatalf("runner did not limit logical advance to wall time: %+v, %v", observed, err)
 	}
 }
+
+func TestElapsedPlanRunsInDeadlineOrderWithoutRewinding(t *testing.T) {
+	ctx := context.Background()
+	start := time.Unix(1000, 0)
+	space := planSpace(t, simulation.EventDriven, 4)
+	target := spawn(t, space, entity.Spec{Kind: "army", Position: foundation.Vec2{X: -2}})
+	if _, err := space.Schedule(ctx, foundation.SimTime(3*time.Second), patchAt(target, -2, "previous")); err != nil {
+		t.Fatal(err)
+	}
+	before, err := space.Step(ctx)
+	if err != nil || before.Time != foundation.SimTime(3*time.Second) {
+		t.Fatalf("advance fixture: %+v %v", before, err)
+	}
+	requirePlan(t, space, start, simulation.Plan{ID: "late", Group: "march", Command: patchAt(target, -2, "pending"),
+		Timers: []simulation.TimedCommand{
+			{At: start.Add(time.Second), Command: patchAt(target, 1, "first")},
+			{At: start.Add(2 * time.Second), Command: patchAt(target, 3, "arrived")},
+		},
+	})
+	assertEntityState(t, space, target, -2, "pending")
+	if _, err := space.Schedule(ctx, foundation.SimTime(time.Second), patchAt(target, -2, "invalid")); !errors.Is(err, simulation.ErrDeadline) {
+		t.Fatalf("standalone scheduling accepted an elapsed deadline: %v", err)
+	}
+	now, err := space.Step(ctx)
+	if err != nil || now.Time != before.Time || len(now.Events) != 2 {
+		t.Fatalf("elapsed events rewound the clock or were skipped: %+v %v", now, err)
+	}
+	for i, event := range now.Events {
+		if event.Err != nil || event.At != foundation.SimTime(time.Duration(i+1)*time.Second) {
+			t.Fatalf("deadline order not retained: %+v", now.Events)
+		}
+	}
+	assertEntityState(t, space, target, 3, "arrived")
+}

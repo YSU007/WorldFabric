@@ -37,7 +37,8 @@ type TimedCommand struct {
 }
 
 // Plan atomically applies Command and replaces Group's timers for the target
-// entity. An empty Timers slice clears the group's pending timers.
+// entity. An empty Timers slice clears the group's pending timers. Elapsed
+// deadlines remain due after the patch and group replacement commit.
 type Plan struct {
 	ID      string         `json:"id"`
 	Group   string         `json:"group"`

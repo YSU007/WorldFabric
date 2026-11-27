@@ -26,7 +26,7 @@ func (s *Space) Schedule(ctx context.Context, at foundation.SimTime, command ent
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
-	if err := s.checkDeadlineLocked(at); err != nil {
+	if err := s.checkDeadlineLocked(at, false); err != nil {
 		return 0, err
 	}
 	if err := command.Validate(); err != nil {
@@ -42,8 +42,9 @@ func (s *Space) Schedule(ctx context.Context, at foundation.SimTime, command ent
 }
 
 // ApplyPlan applies the initial patch and replaces the entity's named timer
-// group under one Space lock. start corresponds to logical time zero. Profile
-// runtimes handle Plan ID replay protection above this execution boundary.
+// group under one Space lock. start corresponds to logical time zero. Elapsed
+// deadlines are queued for the next simulation boundary in deadline order.
+// Profile runtimes handle Plan ID replay protection above this boundary.
 func (s *Space) ApplyPlan(ctx context.Context, start time.Time, plan simulation.Plan) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -74,7 +75,7 @@ func (s *Space) ApplyPlan(ctx context.Context, start time.Time, plan simulation.
 		if !start.Add(delta).Equal(timer.At) {
 			return fmt.Errorf("timer %d: %w", i, simulation.ErrDeadline)
 		}
-		if err := s.checkDeadlineLocked(at); err != nil {
+		if err := s.checkDeadlineLocked(at, true); err != nil {
 			return fmt.Errorf("timer %d: %w", i, err)
 		}
 		if timer.Command.Moves() && !s.config.Bounds.Owns(timer.Command.Vector) {
@@ -114,8 +115,8 @@ func cloneScheduled(command entity.Command) entity.Command {
 	return command
 }
 
-func (s *Space) checkDeadlineLocked(at foundation.SimTime) error {
-	if at <= s.now {
+func (s *Space) checkDeadlineLocked(at foundation.SimTime, allowOverdue bool) error {
+	if at <= 0 || (!allowOverdue && at <= s.now) {
 		return simulation.ErrDeadline
 	}
 	if s.config.Mode == simulation.FixedTick {

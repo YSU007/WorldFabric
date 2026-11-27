@@ -268,6 +268,10 @@ func (s *Space) stepThrough(ctx context.Context, limit foundation.SimTime) (Tick
 
 func (s *Space) nextBoundaryLocked() (foundation.SimTime, bool, error) {
 	event, pending := s.events.Next()
+	if pending {
+		// A plan may have reached this Space after its event deadline.
+		event = max(event, s.now)
+	}
 	if s.config.Mode == simulation.EventDriven {
 		return event, pending, nil
 	}

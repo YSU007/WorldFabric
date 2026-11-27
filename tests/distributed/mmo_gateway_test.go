@@ -19,8 +19,8 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
-func TestMMOGatewaySessionSurvivesRealWorkerHandoff(t *testing.T) {
-	c := startAuthorityCluster(t)
+func buildGateway(t *testing.T, c *authorityCluster) string {
+	t.Helper()
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -31,6 +31,12 @@ func TestMMOGatewaySessionSurvivesRealWorkerHandoff(t *testing.T) {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build gateway: %v\n%s", err, out)
 	}
+	return binary
+}
+
+func TestMMOGatewaySessionSurvivesRealWorkerHandoff(t *testing.T) {
+	c := startAuthorityCluster(t)
+	binary := buildGateway(t, c)
 	addresses := authorityAddresses(t, 2)
 	address, opsEndpoint := addresses[0], "http://"+addresses[1]
 	endpoint := "http://" + address

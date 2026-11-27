@@ -10,6 +10,7 @@ import (
 type WorldID string
 type SpaceID string
 type CellID string
+type NodeID string
 type EntityID uint64
 type Version uint64
 type Epoch uint64

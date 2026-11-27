@@ -39,4 +39,17 @@
 | Risks | 路由与相交查询目前按 Cell 数扫描。热点 Ghost 投影存在序列化和分配成本。 |
 | Next Phase | 多进程节点、路由目录、跨节点 AOI、共享远端区域缓存与断链重同步。 |
 
+## Phase 3 · Distributed Mesh
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 一世界双 Worker，目录路由、直接实体 RPC、跨节点 AOI、远端 Ghost 差量与重同步、共享区域缓存。 |
+| Code Changes | 新增 coordinatord、worldd mesh 模式、v1 协议、进程级验收和容器部署。 |
+| Architecture Decisions | 路由目录及数据面分离。源 incarnation 隔离历史。ID 高水位使用持久文件。 |
+| Test Results | 真实三进程跨区查询、命令、杀 Worker、重连、全量重启和 ID 不复用验证通过。普通测试、race、vet、复制 fuzz 与 Docker Compose 冷启动通过。 |
+| Benchmark Results | [Phase 3 回环微基准](../benchmark/phase-3-results.md)。 |
+| Known Limitations | 固定拓扑。每节点一个 Cell。快照和权威详情暂驻内存。区域查询按节点取样。 |
+| Risks | JSON 及区域缓存增加内存开销。节点失效需重连或等待 TTL。未测试物理跨机延迟。 |
+| Next Phase | 通过事务型权威和持久快照执行跨节点迁移、fencing、幂等与故障恢复。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

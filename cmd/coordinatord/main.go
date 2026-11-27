@@ -1,0 +1,82 @@
+// Command coordinatord runs the in-memory mesh membership and authority directory.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"distributed_world_engine/internal/meshdir"
+	"distributed_world_engine/protocol/mesh"
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, os.Args[1:]); err != nil && !errors.Is(err, flag.ErrHelp) {
+		slog.Error("coordinator stopped", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, args []string) error {
+	flags := flag.NewFlagSet("coordinatord", flag.ContinueOnError)
+	configPath := flags.String("config", "", "mesh configuration JSON file")
+	idFile := flags.String("id-file", "", "durable entity ID high-water mark (default: <config>.entity-sequence)")
+	listen := flags.String("listen", "127.0.0.1:8040", "directory HTTP listen address")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if *configPath == "" || flags.NArg() != 0 {
+		return errors.New("usage: coordinatord -config path [-listen address] [-id-file path]")
+	}
+	config, err := mesh.LoadConfig(*configPath)
+	if err != nil {
+		return fmt.Errorf("load mesh config: %w", err)
+	}
+	if *idFile == "" {
+		*idFile = *configPath + ".entity-sequence"
+	}
+	directory, err := meshdir.NewWithIDFile(config.Assignments, config.Secret, *idFile)
+	if err != nil {
+		return err
+	}
+	defer directory.Close()
+	listener, err := net.Listen("tcp", *listen)
+	if err != nil {
+		return fmt.Errorf("listen: %w", err)
+	}
+	server := &http.Server{
+		Handler:           directory,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       30 * time.Second,
+		MaxHeaderBytes:    16 << 10,
+	}
+	slog.Info("coordinator listening", "address", listener.Addr())
+	done := make(chan error, 1)
+	go func() { done <- server.Serve(listener) }()
+	select {
+	case err = <-done:
+	case <-ctx.Done():
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdown); err != nil {
+			return errors.Join(err, server.Close())
+		}
+		err = <-done
+	}
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
+}

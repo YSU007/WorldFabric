@@ -1,0 +1,12 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkMeshPhase3/cached_region         	  702070	       466.1 ns/op	     512 B/op	       9 allocs/op
+BenchmarkMeshPhase3/cached_region         	  775423	       467.3 ns/op	     512 B/op	       9 allocs/op
+BenchmarkMeshPhase3/cached_region         	  814417	       461.6 ns/op	     512 B/op	       9 allocs/op
+BenchmarkMeshPhase3/remote_move           	   10836	     32100 ns/op	   11963 B/op	     122 allocs/op
+BenchmarkMeshPhase3/remote_move           	   10000	     31814 ns/op	   11963 B/op	     122 allocs/op
+BenchmarkMeshPhase3/remote_move           	   10000	     31563 ns/op	   11963 B/op	     122 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	2.764s

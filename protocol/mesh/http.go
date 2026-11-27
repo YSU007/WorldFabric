@@ -1,0 +1,122 @@
+package mesh
+
+import (
+	"bytes"
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+const MaxBody = 8 << 20
+
+type HTTPError struct {
+	Status  int    `json:"-"`
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func (e *HTTPError) Error() string {
+	return fmt.Sprintf("mesh HTTP %d %s: %s", e.Status, e.Code, e.Message)
+}
+
+func ValidEndpoint(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" &&
+		u.User == nil && u.RawQuery == "" && u.Fragment == "" && !u.ForceQuery &&
+		(u.Path == "" || u.Path == "/") && u.RawPath == ""
+}
+
+func Authorized(r *http.Request, secret string) bool {
+	key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	return ok && secret != "" && subtle.ConstantTimeCompare([]byte(key), []byte(secret)) == 1
+}
+
+func Decode(w http.ResponseWriter, r *http.Request, dst any) error {
+	return decodeJSON(http.MaxBytesReader(w, r.Body, MaxBody), dst)
+}
+
+func decodeJSON(body io.Reader, dst any) error {
+	d := json.NewDecoder(body)
+	d.DisallowUnknownFields()
+	if err := d.Decode(dst); err != nil {
+		return err
+	}
+	if err := d.Decode(new(any)); err != io.EOF {
+		return errors.New("expected one JSON object")
+	}
+	return nil
+}
+
+func WriteJSON(w http.ResponseWriter, status int, value any) {
+	data, err := json.Marshal(value)
+	if err != nil || len(data) >= MaxBody {
+		WriteError(w, http.StatusServiceUnavailable, "response_limit", "mesh response exceeds encoding limits")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_, _ = w.Write(data)
+}
+
+func WriteError(w http.ResponseWriter, status int, code, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(HTTPError{Code: code, Message: message})
+}
+
+func NewHTTPClient() *http.Client {
+	return &http.Client{
+		Timeout: 3 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+}
+
+func Call(ctx context.Context, client *http.Client, endpoint, path, secret string, input, output any) error {
+	if !ValidEndpoint(endpoint) || !strings.HasPrefix(path, "/") {
+		return errors.New("invalid mesh endpoint")
+	}
+	data, err := json.Marshal(input)
+	if err != nil {
+		return err
+	}
+	if len(data) > MaxBody {
+		return errors.New("mesh request exceeds encoding limits")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(endpoint, "/")+path, bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+secret)
+	req.Header.Set("Content-Type", "application/json")
+
+	response, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(response.Body, MaxBody+1))
+	if err != nil {
+		return err
+	}
+	if len(raw) > MaxBody {
+		return errors.New("mesh response exceeds decoding limits")
+	}
+	if response.StatusCode/100 != 2 {
+		failure := &HTTPError{Status: response.StatusCode, Code: "http_error", Message: http.StatusText(response.StatusCode)}
+		_ = json.Unmarshal(raw, failure)
+		return failure
+	}
+	if output == nil {
+		return nil
+	}
+	return decodeJSON(bytes.NewReader(raw), output)
+}

@@ -4,6 +4,8 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"flag"
 	"io"
 	"log"
 	"os"
@@ -24,7 +26,7 @@ type status struct {
 }
 
 func main() {
-	if err := demo(context.Background(), os.Stdout); err != nil {
+	if err := run(os.Args[1:]); err != nil && !errors.Is(err, flag.ErrHelp) {
 		log.Fatal(err)
 	}
 }

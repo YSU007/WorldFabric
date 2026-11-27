@@ -111,6 +111,20 @@ func (s *Space) Cell() foundation.CellID {
 }
 
 func (s *Space) Spawn(ctx context.Context, spec entity.Spec) (foundation.EntityID, error) {
+	return s.spawn(ctx, 0, spec)
+}
+
+// SpawnAssigned installs a fresh entity using a trusted directory's allocated
+// ID. Assigned IDs arrive in strictly increasing order for this World.
+func (s *Space) SpawnAssigned(ctx context.Context, id foundation.EntityID, spec entity.Spec) error {
+	if id == 0 {
+		return ErrAssignedID
+	}
+	_, err := s.spawn(ctx, id, spec)
+	return err
+}
+
+func (s *Space) spawn(ctx context.Context, id foundation.EntityID, spec entity.Spec) (foundation.EntityID, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -120,7 +134,11 @@ func (s *Space) Spawn(ctx context.Context, spec entity.Spec) (foundation.EntityI
 	if err != nil {
 		return 0, err
 	}
-	id, err := s.world.allocateID()
+	if id == 0 {
+		id, err = s.world.allocateID()
+	} else {
+		err = s.world.acceptAssignedID(id)
+	}
 	if err != nil {
 		return 0, err
 	}

@@ -37,7 +37,7 @@ func New(index spatial.Index) *Table {
 // Upsert installs a complete public view. A higher epoch supersedes the
 // current baseline. Within an epoch only the owner's newer views can advance it.
 func (t *Table) Upsert(replica Replica) (bool, error) {
-	if !replica.valid() {
+	if !replica.Valid() {
 		return false, ErrInvalidReplica
 	}
 
@@ -64,7 +64,7 @@ func (t *Table) Upsert(replica Replica) (bool, error) {
 		return false, err
 	}
 
-	t.entries[id] = replica.clone()
+	t.entries[id] = replica.Clone()
 	return true, nil
 }
 
@@ -86,7 +86,7 @@ func (t *Table) Remove(id foundation.EntityID, owner foundation.CellID, epoch fo
 
 func (t *Table) Get(id foundation.EntityID) (Replica, bool) {
 	replica, exists := t.entries[id]
-	return replica.clone(), exists
+	return replica.Clone(), exists
 }
 
 // Query appends matching entity IDs in unspecified order.
@@ -94,7 +94,8 @@ func (t *Table) Query(dst []foundation.EntityID, bounds foundation.Bounds) []fou
 	return t.index.Query(dst, bounds)
 }
 
-func (r Replica) valid() bool {
+// Valid reports whether the public replica satisfies the wire constraints.
+func (r Replica) Valid() bool {
 	view := r.View
 	if r.Owner == "" || r.Epoch == 0 || view.ID == 0 || view.Version == 0 ||
 		view.Kind == "" || len(view.Kind) > 128 || !view.Position.Valid() {
@@ -108,7 +109,8 @@ func (r Replica) valid() bool {
 	return true
 }
 
-func (r Replica) clone() Replica {
+// Clone returns a replica with an independent copy of its components.
+func (r Replica) Clone() Replica {
 	if r.View.Components == nil {
 		return r
 	}

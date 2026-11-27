@@ -91,14 +91,24 @@ type Record struct {
 	state Snapshot
 }
 
-func NewRecord(id foundation.EntityID, spec Spec) (*Record, error) {
-	if id == 0 || spec.Kind == "" || len(spec.Kind) > 128 || !spec.Position.Valid() || !spec.Velocity.Valid() {
-		return nil, ErrInvalid
+func (spec Spec) Validate() error {
+	if spec.Kind == "" || len(spec.Kind) > 128 || !spec.Position.Valid() || !spec.Velocity.Valid() {
+		return ErrInvalid
 	}
 	for key, c := range spec.Components {
 		if !validComponent(key, c) {
-			return nil, ErrInvalid
+			return ErrInvalid
 		}
+	}
+	return nil
+}
+
+func NewRecord(id foundation.EntityID, spec Spec) (*Record, error) {
+	if id == 0 {
+		return nil, ErrInvalid
+	}
+	if err := spec.Validate(); err != nil {
+		return nil, err
 	}
 	spec.Components = cloneComponents(spec.Components)
 	return &Record{state: Snapshot{ID: id, Version: 1, ViewVersion: 1, Spec: spec}}, nil

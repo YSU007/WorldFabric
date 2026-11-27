@@ -1,0 +1,47 @@
+x-mesh-defaults: &mesh-defaults
+  image: ${MESH_IMAGE:-dwe-mesh:local}
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  volumes:
+    - "${MESH_CONFIG:-./config.json}:/etc/dwe/mesh.json:ro"
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+    interval: 1s
+    timeout: 2s
+    retries: 15
+  stop_grace_period: 10s
+
+services:
+  coordinator:
+    <<: *mesh-defaults
+    build:
+      context: ../..
+      dockerfile: deployments/mesh/Dockerfile
+    volumes:
+      - "${MESH_CONFIG:-./config.json}:/etc/dwe/mesh.json:ro"
+      - entity-ids:/var/lib/world-engine
+    command: ["/usr/local/bin/coordinatord", "-config", "/etc/dwe/mesh.json", "-listen", "0.0.0.0:8080", "-id-file", "/var/lib/world-engine/entities"]
+  west:
+    <<: *mesh-defaults
+    pull_policy: never
+    depends_on:
+      coordinator:
+        condition: service_healthy
+    command: ["/usr/local/bin/worldd", "-mesh", "/etc/dwe/mesh.json", "-node", "west", "-listen", "0.0.0.0:8080", "-advertise", "http://west:8080", "-directory", "http://coordinator:8080"]
+    ports:
+      - "127.0.0.1:${MESH_WEST_PORT:-8081}:8080"
+  east:
+    <<: *mesh-defaults
+    pull_policy: never
+    depends_on:
+      coordinator:
+        condition: service_healthy
+    command: ["/usr/local/bin/worldd", "-mesh", "/etc/dwe/mesh.json", "-node", "east", "-listen", "0.0.0.0:8080", "-advertise", "http://east:8080", "-directory", "http://coordinator:8080"]
+    ports:
+      - "127.0.0.1:${MESH_EAST_PORT:-8082}:8080"
+
+volumes:
+  entity-ids:

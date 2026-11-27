@@ -1,0 +1,97 @@
+package meshnode
+
+import (
+	"errors"
+	"net/http"
+
+	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/interest"
+	"distributed_world_engine/engine/world"
+	"distributed_world_engine/internal/meshdir"
+	"distributed_world_engine/protocol/mesh"
+)
+
+func (n *Node) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		mesh.WriteJSON(w, http.StatusOK, mesh.Empty{})
+	})
+	mux.HandleFunc("POST /v1/spawn", func(w http.ResponseWriter, r *http.Request) {
+		var spec entity.Spec
+		if !readRequest(w, r, n.config.ClientToken, &spec) {
+			return
+		}
+		a, err := n.Spawn(r.Context(), spec)
+		writeResult(w, a, err)
+	})
+	mux.HandleFunc("POST /v1/apply", func(w http.ResponseWriter, r *http.Request) {
+		var command entity.Command
+		if !readRequest(w, r, n.config.ClientToken, &command) {
+			return
+		}
+		writeResult(w, mesh.Empty{}, n.Apply(r.Context(), command))
+	})
+	mux.HandleFunc("POST /v1/query", func(w http.ResponseWriter, r *http.Request) {
+		var bounds foundation.Bounds
+		if !readRequest(w, r, n.config.ClientToken, &bounds) {
+			return
+		}
+		views, err := n.Query(r.Context(), bounds)
+		writeResult(w, views, err)
+	})
+	mux.HandleFunc("POST /internal/v1/apply", func(w http.ResponseWriter, r *http.Request) {
+		var request mesh.RoutedCommand
+		if !readRequest(w, r, n.config.Secret, &request) {
+			return
+		}
+		writeResult(w, mesh.Empty{}, n.applyLocal(r.Context(), request))
+	})
+	mux.HandleFunc("POST /internal/v1/replica", func(w http.ResponseWriter, r *http.Request) {
+		var request mesh.ReplicaRequest
+		if !readRequest(w, r, n.config.Secret, &request) {
+			return
+		}
+		if !request.Bounds.Valid() {
+			writeResult(w, mesh.Empty{}, interest.ErrRegion)
+			return
+		}
+		frame, err := n.feed.Frame(request)
+		writeResult(w, frame, err)
+	})
+	return mux
+}
+
+func readRequest(w http.ResponseWriter, r *http.Request, secret string, dest any) bool {
+	if !mesh.Authorized(r, secret) {
+		mesh.WriteError(w, http.StatusUnauthorized, "unauthorized", "missing or invalid authorization")
+		return false
+	}
+	if err := mesh.Decode(w, r, dest); err != nil {
+		mesh.WriteError(w, http.StatusBadRequest, "invalid_request", "invalid mesh request")
+		return false
+	}
+	return true
+}
+
+func writeResult(w http.ResponseWriter, value any, err error) {
+	if err == nil {
+		mesh.WriteJSON(w, http.StatusOK, value)
+		return
+	}
+	var forwarded *mesh.HTTPError
+	switch {
+	case errors.Is(err, ErrPeerUnavailable), errors.Is(err, meshdir.ErrUnavailable):
+		mesh.WriteError(w, http.StatusServiceUnavailable, "unavailable", "required mesh authority or region unavailable")
+	case errors.Is(err, entity.ErrNotFound), errors.Is(err, meshdir.ErrNotFound):
+		mesh.WriteError(w, http.StatusNotFound, "entity_not_found", "entity unavailable")
+	case errors.Is(err, ErrStaleAuthority), errors.Is(err, meshdir.ErrConflict):
+		mesh.WriteError(w, http.StatusConflict, "stale_authority", "authority no longer matches")
+	case errors.Is(err, world.ErrOutOfWorld), errors.Is(err, entity.ErrInvalid), errors.Is(err, interest.ErrRegion):
+		mesh.WriteError(w, http.StatusBadRequest, "invalid_input", err.Error())
+	case errors.As(err, &forwarded):
+		mesh.WriteError(w, forwarded.Status, forwarded.Code, forwarded.Message)
+	default:
+		mesh.WriteError(w, http.StatusServiceUnavailable, "mesh_failure", "mesh operation unavailable")
+	}
+}

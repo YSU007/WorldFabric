@@ -1,0 +1,10 @@
+*
+!go.mod
+!cmd/
+!cmd/**
+!engine/
+!engine/**
+!internal/
+!internal/**
+!protocol/
+!protocol/**

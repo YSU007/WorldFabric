@@ -17,6 +17,7 @@ var (
 	ErrOutOfWorld = errors.New("position outside space bounds")
 	ErrExhausted  = errors.New("world sequence exhausted")
 	ErrRunning    = errors.New("space tick runner already active")
+	ErrAssignedID = errors.New("assigned ID must advance the world ID high water mark")
 )
 
 type Config struct {
@@ -82,6 +83,18 @@ func (w *World) allocateID() (foundation.EntityID, error) {
 		}
 		if w.nextID.CompareAndSwap(last, last+1) {
 			return foundation.EntityID(last + 1), nil
+		}
+	}
+}
+
+func (w *World) acceptAssignedID(id foundation.EntityID) error {
+	for {
+		last := w.nextID.Load()
+		if uint64(id) <= last {
+			return ErrAssignedID
+		}
+		if w.nextID.CompareAndSwap(last, uint64(id)) {
+			return nil
 		}
 	}
 }

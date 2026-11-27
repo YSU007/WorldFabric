@@ -52,6 +52,8 @@
 
 当前端到端样本与原生单成员夹具分别验证容量表现和存储读取语义。单成员夹具通过稳定集合、变化集合与超界三组，并核对当前实体和围栏。 [本次原生夹具](phase-9-fused-read-94-native.txt)
 
+发布候选 `95d398794195cdc94e508d014aaaff066f028cba` 通过 `make verify` 和 `make demo`，以及 Go 1.23 短测、Linux arm64 与 amd64 命令构建、迁移历史模糊测试、Python 工具回归。 [全量回归](phase-9-fused-read-94-verify.txt)
+
 ## 复现
 
 切换至报告顶部的提交，沿用[批容量样本的压测命令](phase-9-motion-batch-size-results.md#复现)。两组分别设独立输出目录和 `--durable-motion-batch-size 94`，融合组再加 `--fused-work-tick-read`。用 `DWE_BENCH_ETCD` 指向独立原生实例，可执行 `go test ./internal/authority -run '^$' -bench '^BenchmarkNativeFusedWorkTick$' -benchtime=8x -benchmem -v` 检查后端的融合、回退和超界行为。

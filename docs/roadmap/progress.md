@@ -776,7 +776,7 @@
 | Completed | 在当前 V2 批容量上验证融合读取、后端回退和正反顺序等量负载。 |
 | Code Changes | Mesh 提供 `fused_work_tick_read` 显式配置，包含内存和 etcd 快照读取、覆盖证明及正式窗口指标。 |
 | Architecture Decisions | 同一修订核对范围、热实体与围栏证据。预测缺失执行精确读取，默认使用普通路径。 |
-| Test Results | 定向竞态、容量工具回归和原生 etcd 的融合、缺失、超界夹具通过。 |
+| Test Results | 原生夹具、定向竞态、全仓普通与竞态测试、vet、示例、Go 1.23 短测、Linux 构建、模糊和工具检查均通过。 [全量回归](../benchmark/phase-9-fused-read-94-verify.txt) |
 | Benchmark Results | 两次最慢 Worker 分别从 9.982 到 11.760 Hz、从 11.889 到 12.288 Hz，输入 P99 两轮均缩短。已用两种方式验证。 [实测](../benchmark/phase-9-fused-read-94-results.md) |
 | Known Limitations | 预测键和范围有界，热点同机容量与物理故障域的验收待完成。 |
 | Risks | 频繁成员变化可能降低融合覆盖率并重复读取精确键。 |

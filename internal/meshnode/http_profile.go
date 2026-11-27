@@ -161,6 +161,8 @@ func (n *Node) discover(ctx context.Context) (mesh.Discovery, error) {
 	if err != nil {
 		return mesh.Discovery{}, err
 	}
+	// Discovery is a routing contract shared with older read-only clients.
+	topology.MotionBarriers = nil
 	return mesh.Discovery{Topology: topology, Members: members}, nil
 }
 

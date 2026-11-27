@@ -28,6 +28,7 @@ func TestDurableMotionBarriersAcrossNativeWorkers(t *testing.T) {
 	const tick = 500 * time.Millisecond
 	c := startAuthorityCluster(t, func(config *mesh.Config) {
 		config.TickInterval = tick
+		config.AdminToken = "motion-test-admin"
 		config.ScopedWorkIndex = true
 		config.RevisionedWorkIndex = true
 		config.FusedWorkTickRead = true
@@ -38,6 +39,7 @@ func TestDurableMotionBarriersAcrossNativeWorkers(t *testing.T) {
 			{Min: foundation.Vec2{X: -1, Y: 7}, Max: foundation.Vec2{X: 1, Y: 9}},
 		}
 	})
+	checkBarrierDiscovery(t, c)
 	opsAddress := authorityAddresses(t, 1)[0]
 	c.westProcess.stop()
 	c.westProcess = c.startWorkerAtStore("west-motion-ops", "west", c.store, "-ops-listen", opsAddress)
@@ -176,6 +178,31 @@ func TestDurableMotionBarriersAcrossNativeWorkers(t *testing.T) {
 	}
 	checkBarrierProjections(t, c, teleported, timerArrival, parkedClear)
 	t.Log("barrier still stopped Tick motion after Worker restart; explicit local Move and durable cross-Cell timer teleported")
+}
+
+func checkBarrierDiscovery(t *testing.T, c *authorityCluster) {
+	t.Helper()
+	// The v3 routing shape predates motion_barriers. mesh.Call decodes strictly.
+	var route struct {
+		Topology struct {
+			Version         uint64            `json:"version"`
+			GeometryVersion uint64            `json:"geometry_version,omitempty"`
+			Bounds          foundation.Bounds `json:"bounds"`
+			Assignments     []mesh.Assignment `json:"assignments"`
+			ChangeID        string            `json:"change_id,omitempty"`
+			ChangedAt       time.Time         `json:"changed_at,omitempty"`
+		} `json:"topology"`
+		Members []mesh.Member `json:"members"`
+	}
+	err := mesh.Call(c.ctx, c.client, c.west, "/internal/v3/discover", c.config.Secret, mesh.Empty{}, &route)
+	if err != nil || len(route.Topology.Assignments) != len(c.config.Assignments) || len(route.Members) != len(c.config.Assignments) {
+		t.Fatalf("legacy routing discovery: %+v, %v", route, err)
+	}
+	admin, err := c.readTopology(c.ctx, c.west)
+	if err != nil || !reflect.DeepEqual(admin.MotionBarriers, c.config.MotionBarriers) {
+		t.Fatalf("administrative topology lost motion barriers: %+v, %v", admin, err)
+	}
+	t.Log("v3 routing kept its strict legacy shape; administrative topology exposes the motion barriers")
 }
 
 func nativeMotionStat(ctx context.Context, client *http.Client, endpoint, name string) (uint64, error) {

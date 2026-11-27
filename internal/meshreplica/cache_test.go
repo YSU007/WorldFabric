@@ -277,3 +277,40 @@ func constantFrame(frame mesh.ReplicaFrame) func(context.Context, mesh.ReplicaRe
 		return frame, nil
 	}
 }
+
+func TestCandidateCacheKeepsRegionAndKindBaselinesSeparate(t *testing.T) {
+	ctx := context.Background()
+	feed := NewFeed("camera", 4)
+	cache := NewCache(4, 0)
+	army := testReplica(1, 1, -8)
+	army.View.Kind = "troop"
+	publish(t, feed, army, testReplica(2, 1, 1), testReplica(3, 1, 4), testReplica(4, 1, 9))
+	window := lineRegion(0, 10)
+	regions := []foundation.Bounds{lineRegion(0, 2), lineRegion(8, 10)}
+	selection := mesh.ReplicaRequest{Bounds: window, Regions: regions, GlobalKind: "troop"}
+	assertIDs := func(req mesh.ReplicaRequest, expected []foundation.EntityID) {
+		t.Helper()
+		views, err := cache.PullSelected(ctx, "same-source", req, localFetch(feed))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []foundation.EntityID
+		for _, view := range views {
+			ids = append(ids, view.View.ID)
+		}
+		if !slices.Equal(ids, expected) {
+			t.Fatalf("selection %+v returned %v, want %v", req, ids, expected)
+		}
+	}
+	assertIDs(selection, []foundation.EntityID{1, 2, 4})
+	assertIDs(mesh.ReplicaRequest{Bounds: window}, []foundation.EntityID{2, 3, 4})
+	changedRegions := selection
+	changedRegions.Regions = []foundation.Bounds{lineRegion(0, 5), lineRegion(8, 10)}
+	assertIDs(changedRegions, []foundation.EntityID{1, 2, 3, 4})
+
+	// Deleting a globally selected entity outside the viewport must still
+	// emit a tombstone. A static entity entering the gap leaves this scope.
+	publish(t, feed, testReplica(2, 2, 6), testReplica(3, 2, 1), testReplica(4, 1, 9))
+	assertIDs(selection, []foundation.EntityID{3, 4})
+	assertIDs(mesh.ReplicaRequest{Bounds: window}, []foundation.EntityID{2, 3, 4})
+}

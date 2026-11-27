@@ -31,6 +31,7 @@ type observationScope uint8
 const (
 	queryObservation observationScope = iota
 	replicaObservation
+	candidateObservation
 )
 
 type observation struct {
@@ -217,12 +218,30 @@ func (n *Node) observationHandlers(mux *http.ServeMux) {
 			return encodeObservation(ctx, views, observation{scope: queryObservation, topology: version})
 		})
 	})
+	mux.HandleFunc("POST "+mesh.CandidatePagePath, func(w http.ResponseWriter, r *http.Request) {
+		var req mesh.CandidatePageRequest
+		if !readRequest(w, r, n.config.Secret, &req) {
+			return
+		}
+		selection := req.Selection()
+		if !selection.ValidSelection() || (req.Cursor != "" && !selection.Empty()) {
+			writePageError(w, errBadPage)
+			return
+		}
+		n.serveObservation(w, r, candidateObservation, req.PageCursor, func(ctx context.Context, version uint64) (observation, error) {
+			views, err := n.querySelected(ctx, selection)
+			if err != nil {
+				return observation{}, err
+			}
+			return encodeObservation(ctx, views, observation{scope: candidateObservation, topology: version})
+		})
+	})
 	mux.HandleFunc("POST "+mesh.ReplicaPagePath, func(w http.ResponseWriter, r *http.Request) {
 		var req mesh.ReplicaPageRequest
 		if !readRequest(w, r, n.config.Secret, &req) {
 			return
 		}
-		if (req.Cursor != "" && req.ReplicaRequest != (mesh.ReplicaRequest{})) || !req.Bounds.Valid() {
+		if (req.Cursor != "" && !req.ReplicaRequest.Empty()) || !req.ValidSelection() {
 			writePageError(w, errBadPage)
 			return
 		}

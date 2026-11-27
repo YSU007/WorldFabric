@@ -108,32 +108,52 @@ func (s *slgScenario) step(ctx context.Context, round int) {
 		s.work.record("event_advance", time.Since(start), err)
 	}
 	s.pollArrivals(ctx)
-	observe := s.game.Camera
+	var cameras []slg.CameraRequest
+	var frame *slg.CapturedCameras
 	if s.config.BatchAOI && s.config.Observers > 0 {
-		frame, err := measure(&s.work, "camera_snapshot", func() (*slg.CameraSnapshot, error) {
-			return s.game.CameraSnapshot(ctx)
+		cameras = make([]slg.CameraRequest, s.config.Observers)
+		for i := range cameras {
+			if ctx.Err() != nil {
+				return
+			}
+			cameras[i] = s.cameraRequest(round, i)
+		}
+		captured, err := measure(&s.work, "camera_snapshot", func() (*slg.CapturedCameras, error) {
+			return s.game.CaptureCameras(ctx, cameras)
 		})
 		if err != nil {
 			return
 		}
-		observe = frame.Camera
+		frame = captured
 	}
 	for i := range s.config.Observers {
 		if ctx.Err() != nil {
 			return
 		}
-		camera := s.camera(round, i)
-		actor := north
-		if i%2 == 1 {
-			actor = south
+		var request slg.CameraRequest
+		if frame != nil {
+			request = cameras[i]
+		} else {
+			request = s.cameraRequest(round, i)
 		}
-		scene, err := measure(&s.work, "camera_lod"+strconv.Itoa(camera.Zoom), func() (slg.Scene, error) {
-			return observe(ctx, actor, camera)
+		scene, err := measure(&s.work, "camera_lod"+strconv.Itoa(request.Camera.Zoom), func() (slg.Scene, error) {
+			if frame != nil {
+				return frame.Scene(ctx, i)
+			}
+			return s.game.Camera(ctx, request.Actor, request.Camera)
 		})
 		if err == nil {
 			s.report.VisibleItems += uint64(len(scene.Entities) + len(scene.Chunks))
 		}
 	}
+}
+
+func (s *slgScenario) cameraRequest(round, observer int) slg.CameraRequest {
+	actor := north
+	if observer%2 == 1 {
+		actor = south
+	}
+	return slg.CameraRequest{Actor: actor, Camera: s.camera(round, observer)}
 }
 
 func (s *slgScenario) battles(ctx context.Context, round int) {

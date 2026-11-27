@@ -53,6 +53,18 @@ func (n *Node) Handler() http.Handler {
 		views, err := n.Query(r.Context(), bounds)
 		writeResult(w, views, err)
 	})
+	mux.HandleFunc("POST "+mesh.CandidateQueryPath, func(w http.ResponseWriter, r *http.Request) {
+		var req mesh.CandidatePageRequest
+		if !readRequest(w, r, n.config.Secret, &req) {
+			return
+		}
+		if req.PageCursor != (mesh.PageCursor{}) {
+			writePageError(w, errBadPage)
+			return
+		}
+		views, err := n.querySelected(r.Context(), req.Selection())
+		writeResult(w, views, err)
+	})
 	mux.HandleFunc("POST /internal/v1/apply", func(w http.ResponseWriter, r *http.Request) {
 		var request mesh.RoutedCommand
 		if !readRequest(w, r, n.config.Secret, &request) {
@@ -84,7 +96,7 @@ func (n *Node) Handler() http.Handler {
 }
 
 func (n *Node) replicaFrame(ctx context.Context, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
-	if !request.Bounds.Valid() {
+	if !request.ValidSelection() {
 		return mesh.ReplicaFrame{}, interest.ErrRegion
 	}
 	top, err := n.currentTopology(ctx)

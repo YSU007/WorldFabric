@@ -8,6 +8,7 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/ghost"
 	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/protocol/mesh"
 )
 
 type knownProjection struct {
@@ -119,13 +120,17 @@ func (n *Node) installAt(records []authority.Record, indexed []foundation.Entity
 }
 
 func (n *Node) localReplicas(bounds foundation.Bounds) []ghost.Replica {
+	return n.localSelectedReplicas(mesh.ReplicaRequest{Bounds: bounds})
+}
+
+func (n *Node) localSelectedReplicas(selection mesh.ReplicaRequest) []ghost.Replica {
 	published := n.projection.Load()
 	if published == nil {
 		return nil
 	}
 	var matches []ghost.Replica
 	for _, replica := range published.replicas {
-		if bounds.Contains(replica.View.Position) {
+		if selection.Matches(replica.View.Position, replica.View.Kind) {
 			matches = append(matches, replica.Clone())
 		}
 	}

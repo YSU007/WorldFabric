@@ -3,7 +3,9 @@ package meshnode
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strconv"
 	"time"
@@ -16,19 +18,43 @@ import (
 )
 
 func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.View, error) {
+	return n.querySelected(ctx, mesh.ReplicaRequest{Bounds: bounds})
+}
+
+func (n *Node) querySelected(ctx context.Context, selection mesh.ReplicaRequest) ([]entity.View, error) {
 	n.load.inflight.Add(1)
 	defer n.load.inflight.Add(-1)
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	region, err := interest.Rectangle(bounds)
-	if err != nil {
-		return nil, err
+	if !selection.ValidSelection() {
+		return nil, interest.ErrRegion
 	}
 	top, err := n.currentTopology(ctx)
 	if err != nil {
 		return nil, err
 	}
+	bounds := selection.Bounds
+	if selection.GlobalKind != "" {
+		// A route may still be anchored at any authoritative Cell.
+		bounds = top.value.Bounds
+	}
 	candidates := top.partition.Intersect(nil, bounds)
+	if selection.GlobalKind == "" && len(selection.Regions) != 0 {
+		candidates = slices.DeleteFunc(candidates, func(id foundation.CellID) bool {
+			cell := top.byCell[id].Bounds
+			for _, region := range selection.Regions {
+				if region.Max.X >= cell.Min.X && region.Min.X < cell.Max.X &&
+					region.Max.Y >= cell.Min.Y && region.Min.Y < cell.Max.Y {
+					return false
+				}
+			}
+			return true
+		})
+	}
+	region, err := interest.Rectangle(bounds)
+	if err != nil {
+		return nil, err
+	}
 	for _, cell := range candidates {
 		if _, frozen := top.frozen[cell]; frozen {
 			return nil, errFrozenCell
@@ -50,7 +76,7 @@ func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.Vi
 				if err := n.hydrateTopology(ctx, top); err != nil {
 					return nil, err
 				}
-				for _, replica := range n.localReplicas(bounds) {
+				for _, replica := range n.localSelectedReplicas(selection) {
 					merge(replica)
 				}
 				continue
@@ -60,7 +86,9 @@ func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.Vi
 				return nil, err
 			}
 			for _, view := range local {
-				merge(ghost.Replica{Owner: cell, Epoch: 1, View: view})
+				if selection.Matches(view.Position, view.Kind) {
+					merge(ghost.Replica{Owner: cell, Epoch: 1, View: view})
+				}
 			}
 			continue
 		}
@@ -76,7 +104,7 @@ func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.Vi
 		}
 		source := string(peer.Node) + "\x00" + string(peer.Cell) + "\x00" + peer.Incarnation + "\x00" +
 			strconv.FormatUint(top.value.Version, 10) + "\x00" + strconv.FormatInt(top.revision, 10)
-		replicas, err := n.cache.Pull(ctx, source, bounds,
+		replicas, err := n.cache.PullSelected(ctx, source, selection,
 			func(ctx context.Context, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
 				request.TopologyVersion = top.value.Version
 				frame, err := n.remoteReplicaFrame(ctx, peer, request)
@@ -94,6 +122,16 @@ func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.Vi
 				return frame, nil
 			})
 		if err != nil {
+			var status *mesh.HTTPError
+			if (selection.GlobalKind != "" || len(selection.Regions) > 0) && errors.As(err, &status) &&
+				status.Status == http.StatusBadRequest && status.Code == "invalid_request" {
+				// A legacy peer rejects the optional selector. The profile
+				// can repeat the original full observation in legacy mode.
+				return nil, &mesh.HTTPError{
+					Status: http.StatusNotImplemented, Code: mesh.CandidateUnsupported,
+					Message: "an active cell uses the legacy replica protocol",
+				}
+			}
 			return nil, fmt.Errorf("%w: cell %s: %w", ErrPeerUnavailable, cell, err)
 		}
 		for _, replica := range replicas {

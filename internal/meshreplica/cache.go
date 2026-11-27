@@ -3,6 +3,8 @@ package meshreplica
 import (
 	"container/list"
 	"context"
+	"encoding/binary"
+	"math"
 	"sync"
 	"time"
 
@@ -23,8 +25,10 @@ type Cache struct {
 }
 
 type regionKey struct {
-	source string
-	bounds foundation.Bounds
+	source     string
+	bounds     foundation.Bounds
+	globalKind string
+	regions    string
 }
 
 type cacheEntry struct {
@@ -54,7 +58,14 @@ func NewCache(limit int, maxAge time.Duration) *Cache {
 func (c *Cache) Pull(ctx context.Context, key string, bounds foundation.Bounds,
 	fetch func(context.Context, mesh.ReplicaRequest) (mesh.ReplicaFrame, error),
 ) ([]ghost.Replica, error) {
-	if key == "" || !bounds.Valid() || fetch == nil {
+	return c.PullSelected(ctx, key, mesh.ReplicaRequest{Bounds: bounds}, fetch)
+}
+
+// PullSelected shares a feed cursor only when the bounds and global kind agree.
+func (c *Cache) PullSelected(ctx context.Context, key string, selection mesh.ReplicaRequest,
+	fetch func(context.Context, mesh.ReplicaRequest) (mesh.ReplicaFrame, error),
+) ([]ghost.Replica, error) {
+	if key == "" || !selection.ValidSelection() || fetch == nil {
 		return nil, ErrInvalidRequest
 	}
 	if err := ctx.Err(); err != nil {
@@ -62,7 +73,9 @@ func (c *Cache) Pull(ctx context.Context, key string, bounds foundation.Bounds,
 	}
 
 	c.mu.Lock()
-	entry, err := c.lookup(regionKey{source: key, bounds: bounds})
+	entry, err := c.lookup(regionKey{
+		source: key, bounds: selection.Bounds, globalKind: selection.GlobalKind, regions: regionListKey(selection.Regions),
+	})
 	if err != nil {
 		c.mu.Unlock()
 		return nil, err
@@ -76,7 +89,7 @@ func (c *Cache) Pull(ctx context.Context, key string, bounds foundation.Bounds,
 		c.mu.Unlock()
 		return previous.copyReplicas(), nil
 	}
-	req := mesh.ReplicaRequest{Bounds: bounds}
+	req := mesh.ReplicaRequest{Bounds: selection.Bounds, GlobalKind: selection.GlobalKind, Regions: selection.Regions}
 	if previous != nil && !entry.forceReset {
 		req.Generation, req.After = previous.generation, previous.sequence
 	}
@@ -111,6 +124,19 @@ func (c *Cache) Pull(ctx context.Context, key string, bounds foundation.Bounds,
 		return nil, err
 	}
 	return next.copyReplicas(), nil
+}
+
+func regionListKey(regions []foundation.Bounds) string {
+	if len(regions) == 0 {
+		return ""
+	}
+	key := make([]byte, 0, len(regions)*4*8)
+	for _, region := range regions {
+		for _, coord := range [4]float64{region.Min.X, region.Min.Y, region.Max.X, region.Max.Y} {
+			key = binary.LittleEndian.AppendUint64(key, math.Float64bits(coord))
+		}
+	}
+	return string(key)
 }
 
 func (c *Cache) lookup(key regionKey) (*cacheEntry, error) {

@@ -82,6 +82,22 @@ func TestRemoteObservationPagesLargeCoincidentCell(t *testing.T) {
 			t.Fatalf("missing or invalid same-position view at index %d", i)
 		}
 	}
+	// The bounded candidate flow exercises both the oversized peer frame
+	// and the oversized entry response. The same entries are outside this
+	// camera rectangle and are included solely by their requested kind.
+	camera := foundation.Bounds{Min: foundation.Vec2{X: -4}, Max: foundation.Vec2{X: -2}}
+	paged, err := runtime.QueryCandidates(ctx, []foundation.Bounds{camera}, spec.Kind)
+	if err != nil || !reflect.DeepEqual(paged, views) {
+		t.Fatalf("candidate page omitted a remote replica or chose its older duplicate: views=%d, err=%v", len(paged), err)
+	}
+	staticOnly, err := runtime.QueryCandidates(ctx, []foundation.Bounds{camera}, "")
+	if err != nil || len(staticOnly) != 2 || staticOnly[0].Kind != "older" {
+		t.Fatalf("static-only viewport did not scope its candidate cells: views=%d, err=%v", len(staticOnly), err)
+	}
+	unauthorized := mesh.CandidatePageRequest{Bounds: camera, Regions: []foundation.Bounds{camera}}
+	if err := mesh.Call(ctx, entry.http, entry.member.Endpoint, mesh.CandidateQueryPath, config.ClientToken, unauthorized, nil); !statusIs(err, http.StatusUnauthorized, "unauthorized") {
+		t.Fatalf("public credential reached unprojected candidates: %v", err)
+	}
 	body, err := json.Marshal(views)
 	if err != nil || len(body) <= mesh.MaxBody || remote.load.wireBytes.Load() <= mesh.MaxBody {
 		t.Fatalf("expected payload and remote reassembly above legacy frame limit: %d / %d, %v",
@@ -118,6 +134,9 @@ func TestRemoteObservationPagesLargeCoincidentCell(t *testing.T) {
 	}
 	if err := read(mesh.ReplicaPagePath, config.Secret, nil); !statusIs(err, http.StatusConflict, "page_stale") {
 		t.Fatalf("public cursor reused in peer scope: %v", err)
+	}
+	if err := read(mesh.CandidatePagePath, config.Secret, nil); !statusIs(err, http.StatusConflict, "page_stale") {
+		t.Fatalf("public cursor reused in candidate scope: %v", err)
 	}
 	// This local entity sorts onto the final page. Change it after the
 	// first page to ensure the remainder uses the captured projection.

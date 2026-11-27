@@ -10,8 +10,11 @@ import (
 )
 
 const (
-	QueryPagePath   = "/v2/query/page"
-	ReplicaPagePath = "/internal/v2/replica/page"
+	QueryPagePath        = "/v2/query/page"
+	ReplicaPagePath      = "/internal/v2/replica/page"
+	CandidateQueryPath   = "/internal/v3/query/candidates"
+	CandidatePagePath    = "/internal/v3/query/candidates/page"
+	CandidateUnsupported = "candidate_query_unsupported"
 
 	// Snapshot budgets bound reassembly as well as server retention.
 	MaxObservationBytes = 64 << 20
@@ -27,6 +30,19 @@ type PageCursor struct {
 type QueryPageRequest struct {
 	PageCursor
 	Bounds foundation.Bounds `json:"bounds"`
+}
+
+// CandidatePageRequest observes a rectangle and one globally requested kind.
+// It uses the trusted profile credential because it includes unprojected views.
+type CandidatePageRequest struct {
+	PageCursor
+	Bounds     foundation.Bounds   `json:"bounds"`
+	Regions    []foundation.Bounds `json:"regions,omitempty"`
+	GlobalKind string              `json:"global_kind,omitempty"`
+}
+
+func (r CandidatePageRequest) Selection() ReplicaRequest {
+	return ReplicaRequest{Bounds: r.Bounds, Regions: r.Regions, GlobalKind: r.GlobalKind}
 }
 
 type ReplicaPageRequest struct {

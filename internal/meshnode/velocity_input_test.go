@@ -3,6 +3,7 @@ package meshnode
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strconv"
 	"testing"
 	"time"
@@ -93,18 +94,97 @@ func TestDurableMMOVelocityInputAcrossOwner(t *testing.T) {
 	}
 }
 
+func TestDurableMMOVelocityInputUsesConfiguredAuthorityIngress(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		hint   bool
+		worker uint64
+		routed uint64
+		routes int32
+	}{
+		{name: "legacy", worker: 3, routed: 1, routes: 1},
+		{name: "hint", hint: true, worker: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			kv := &velocityRouteKV{Memory: authoritykv.NewMemory()}
+			game, player, fixture := durableMMOInputFixtureMode(t, ctx, kv,
+				velocityInputMode{dualIngress: true, ownerHint: tc.hint})
+			workerBefore, routedBefore := fixture.peerRequests.Load(), fixture.routedCommands.Load()
+			request := profile.InputRequest{ID: "drive", Velocity: foundation.Vec2{X: 2}}
+			if err := game.Input(ctx, player, request); err != nil {
+				t.Fatal(err)
+			}
+			worker, routed := fixture.peerRequests.Load()-workerBefore, fixture.routedCommands.Load()-routedBefore
+			if worker != tc.worker || routed != tc.routed {
+				t.Fatalf("input used %d Worker and %d routed requests, wanted %d and %d", worker, routed, tc.worker, tc.routed)
+			}
+			kv.assertCalls(t, tc.routes, 1, 1)
+			current := readTickMover(t, fixture.nodes[1], player)
+			if !fixture.nodes[1].owns(current) || current.State.Version != 2 || current.State.Velocity != request.Velocity {
+				t.Fatalf("unexpected canonical input: %+v", current)
+			}
+		})
+	}
+}
+
+func TestDurableMMOVelocityInputFollowsAuthorityAfterHintBecomesStale(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, player, fixture := durableMMOInputFixture(t, ctx, authoritykv.NewMemory(), false)
+	newOwner, oldOwner := fixture.nodes[0], fixture.nodes[1]
+	runtime, err := profilemesh.New(newOwner.config, []string{newOwner.member.Endpoint, oldOwner.member.Endpoint}, newOwner.http)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runtime.View(ctx, player); err != nil {
+		t.Fatal(err)
+	}
+	before := readTickMover(t, oldOwner, player)
+	if _, err := oldOwner.Command(ctx, mesh.CommandRequest{ID: "migrate-before-input", Command: entity.Command{
+		Target: player, Kind: entity.Move, Vector: foundation.Vec2{X: -1},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	moved := readTickMover(t, newOwner, player)
+	if !newOwner.owns(moved) || moved.Authority.Epoch != before.Authority.Epoch+1 {
+		t.Fatalf("fixture did not transfer ownership: %+v", moved)
+	}
+	workerBefore, routedBefore := fixture.peerRequests.Load(), fixture.routedCommands.Load()
+	command := entity.Command{
+		Target: player, Kind: entity.SetVelocity, Vector: foundation.Vec2{X: 2}, ExpectedVersion: moved.State.Version,
+	}
+	if err := runtime.Apply(ctx, "stable-stale-hint", command); err != nil {
+		t.Fatal(err)
+	}
+	if worker, routed := fixture.peerRequests.Load()-workerBefore, fixture.routedCommands.Load()-routedBefore; worker != 2 || routed != 1 {
+		t.Fatalf("stale hint used %d Worker and %d routed requests", worker, routed)
+	}
+	if err := runtime.Apply(ctx, "stable-stale-hint", command); err != nil {
+		t.Fatalf("receipt failed through the stale hint: %v", err)
+	}
+	final := readTickMover(t, newOwner, player)
+	if final.Authority != moved.Authority || final.Fencing != moved.Fencing ||
+		final.State.Version != moved.State.Version+1 || final.State.Velocity != command.Vector {
+		t.Fatalf("stale hint did not preserve exactly one canonical update: %+v", final)
+	}
+}
+
 func BenchmarkDurableMMOVelocityInput(b *testing.B) {
-	for _, mode := range []struct {
-		name  string
-		local bool
-	}{{name: "local", local: true}, {name: "remote"}} {
+	for _, mode := range []velocityInputMode{
+		{name: "local", local: true},
+		{name: "remote"},
+		{name: "remote-two-ingress-control", dualIngress: true},
+		{name: "remote-two-ingress-hint", dualIngress: true, ownerHint: true},
+	} {
 		b.Run(mode.name, func(b *testing.B) {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer cancel()
 			b.StopTimer()
 			kv, kvRequests := controlledHandoffBackend(b)
-			game, player, fixture := durableMMOInputFixture(b, ctx, kv, mode.local)
-			var measuredKV, measuredWorker uint64
+			game, player, fixture := durableMMOInputFixtureMode(b, ctx, kv, mode)
+			var measuredKV, measuredWorker, measuredRouted uint64
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := range b.N {
@@ -112,6 +192,7 @@ func BenchmarkDurableMMOVelocityInput(b *testing.B) {
 					ID: strconv.Itoa(i), Velocity: foundation.Vec2{X: 1 - float64(2*(i%2))},
 				}
 				kvBefore, workerBefore := kvRequests.Load(), fixture.peerRequests.Load()
+				routedBefore := fixture.routedCommands.Load()
 				b.StartTimer()
 				err := game.Input(ctx, player, request)
 				b.StopTimer()
@@ -120,6 +201,7 @@ func BenchmarkDurableMMOVelocityInput(b *testing.B) {
 				}
 				measuredKV += kvRequests.Load() - kvBefore
 				measuredWorker += fixture.peerRequests.Load() - workerBefore
+				measuredRouted += fixture.routedCommands.Load() - routedBefore
 				// Each distinct input has a receipt. Retain only the fixed
 				// cohort and prune this fixture's receipt outside the timer.
 				fixture.prune(b, ctx, fixture.prefix+"receipts/", 1)
@@ -129,6 +211,7 @@ func BenchmarkDurableMMOVelocityInput(b *testing.B) {
 				b.Fatalf("canonical velocity = %+v err=%v", final, err)
 			}
 			b.ReportMetric(float64(measuredWorker)/float64(b.N), "worker_http/op")
+			b.ReportMetric(float64(measuredRouted)/float64(b.N), "routed_worker_http/op")
 			if _, native := kv.(*authoritykv.Etcd); native {
 				b.ReportMetric(float64(measuredKV)/float64(b.N), "kv_http/op")
 			}
@@ -136,14 +219,47 @@ func BenchmarkDurableMMOVelocityInput(b *testing.B) {
 	}
 }
 
+type velocityInputMode struct {
+	name        string
+	local       bool
+	dualIngress bool
+	ownerHint   bool
+}
+
+type profileHintTestTransport struct {
+	http.RoundTripper
+	hideHint bool
+}
+
+func (t profileHintTestTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	response, err := t.RoundTripper.RoundTrip(req)
+	if err == nil && t.hideHint && req.URL.Path == mesh.ProfileEntityPath {
+		response.Header.Del(mesh.OwnerEndpointHintHeader)
+	}
+	return response, err
+}
+
 func durableMMOInputFixture(tb testing.TB, ctx context.Context, kv authoritykv.Store, local bool) (*mmo.Game, foundation.EntityID, *controlledHandoff) {
+	tb.Helper()
+	return durableMMOInputFixtureMode(tb, ctx, kv, velocityInputMode{local: local})
+}
+
+func durableMMOInputFixtureMode(tb testing.TB, ctx context.Context, kv authoritykv.Store, mode velocityInputMode) (*mmo.Game, foundation.EntityID, *controlledHandoff) {
 	tb.Helper()
 	fixture := newControlledHandoff(tb, ctx, kv, 1, false)
 	for _, node := range fixture.nodes {
 		node.config.ClientToken = "controlled-input"
 	}
 	ingress := fixture.nodes[0]
-	runtime, err := profilemesh.New(ingress.config, []string{ingress.member.Endpoint}, ingress.http)
+	endpoints := []string{ingress.member.Endpoint}
+	client := ingress.http
+	if mode.dualIngress {
+		endpoints = append(endpoints, fixture.nodes[1].member.Endpoint)
+		configured := *client
+		configured.Transport = profileHintTestTransport{RoundTripper: client.Transport, hideHint: !mode.ownerHint}
+		client = &configured
+	}
+	runtime, err := profilemesh.New(ingress.config, endpoints, client)
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -152,7 +268,7 @@ func durableMMOInputFixture(tb testing.TB, ctx context.Context, kv authoritykv.S
 		tb.Fatal(err)
 	}
 	x := 1.0
-	if local {
+	if mode.local {
 		x = -1
 	}
 	player, err := game.Join(ctx, profile.JoinRequest{Name: "input-bench", Position: foundation.Vec2{X: x}})

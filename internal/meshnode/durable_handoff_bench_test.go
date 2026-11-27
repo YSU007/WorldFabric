@@ -181,13 +181,14 @@ func controlledHandoffBackend(b *testing.B) (authoritykv.Store, *atomic.Uint64) 
 }
 
 type controlledHandoff struct {
-	nodes        [2]*Node
-	bounds       [2]foundation.Bounds
-	kv           authoritykv.Store
-	prefix       string
-	ids          []foundation.EntityID
-	before       []authority.Record
-	peerRequests atomic.Uint64
+	nodes          [2]*Node
+	bounds         [2]foundation.Bounds
+	kv             authoritykv.Store
+	prefix         string
+	ids            []foundation.EntityID
+	before         []authority.Record
+	peerRequests   atomic.Uint64
+	routedCommands atomic.Uint64
 }
 
 func newControlledHandoff(tb testing.TB, ctx context.Context, kv authoritykv.Store, parallelism int, batch bool) *controlledHandoff {
@@ -250,6 +251,9 @@ func newControlledHandoffCohort(tb testing.TB, ctx context.Context, kv authority
 		handler := node.Handler()
 		server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			fixture.peerRequests.Add(1)
+			if r.URL.Path == "/internal/v2/command" {
+				fixture.routedCommands.Add(1)
+			}
 			handler.ServeHTTP(w, r)
 		})
 		server.Start()

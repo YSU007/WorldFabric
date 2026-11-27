@@ -98,6 +98,12 @@ func Call(ctx context.Context, client *http.Client, endpoint, path, secret strin
 }
 
 func call(ctx context.Context, client *http.Client, endpoint, path, secret string, input, output any) (int, error) {
+	return callWithResponseHeader(ctx, client, endpoint, path, secret, input, output, "", nil)
+}
+
+func callWithResponseHeader(ctx context.Context, client *http.Client, endpoint, path, secret string, input, output any,
+	header string, value *string,
+) (int, error) {
 	if !ValidEndpoint(endpoint) || !strings.HasPrefix(path, "/") {
 		return 0, errors.New("invalid mesh endpoint")
 	}
@@ -132,8 +138,13 @@ func call(ctx context.Context, client *http.Client, endpoint, path, secret strin
 		_ = json.Unmarshal(raw, failure)
 		return 0, failure
 	}
-	if output == nil {
-		return len(raw), nil
+	if output != nil {
+		if err := decodeJSON(bytes.NewReader(raw), output); err != nil {
+			return len(raw), err
+		}
 	}
-	return len(raw), decodeJSON(bytes.NewReader(raw), output)
+	if value != nil {
+		*value = response.Header.Get(header)
+	}
+	return len(raw), nil
 }

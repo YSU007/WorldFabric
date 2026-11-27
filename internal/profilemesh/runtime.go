@@ -21,10 +21,11 @@ import (
 var ErrUnavailable = errors.New("profile mesh unavailable")
 
 type Runtime struct {
-	endpoints []string
-	internal  string
-	clientKey string
-	client    *http.Client
+	endpoints  []string
+	internal   string
+	clientKey  string
+	client     *http.Client
+	ownerHints *ownerHintCache
 }
 
 func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime, error) {
@@ -39,7 +40,11 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 	if client == nil {
 		client = mesh.NewHTTPClient()
 	}
-	return &Runtime{endpoints: slices.Clone(endpoints), internal: config.Secret, clientKey: config.ClientToken, client: client}, nil
+	runtime := &Runtime{endpoints: slices.Clone(endpoints), internal: config.Secret, clientKey: config.ClientToken, client: client}
+	if len(endpoints) > 1 {
+		runtime.ownerHints = new(ownerHintCache)
+	}
+	return runtime, nil
 }
 
 func (r *Runtime) Spawn(ctx context.Context, spec entity.Spec) (foundation.EntityID, error) {
@@ -74,12 +79,32 @@ func (r *Runtime) Spawn(ctx context.Context, spec entity.Spec) (foundation.Entit
 }
 
 func (r *Runtime) Apply(ctx context.Context, id string, command entity.Command) error {
-	return r.call(ctx, "/v2/command", r.clientKey, mesh.CommandRequest{ID: id, Command: command}, nil)
+	first := 0
+	if command.Kind == entity.SetVelocity {
+		first = r.preferredOwner(command.Target)
+	}
+	request := mesh.CommandRequest{ID: id, Command: command}
+	return r.eachEndpoint(ctx, first, func(endpoint string) error {
+		return mesh.Call(ctx, r.client, endpoint, "/v2/command", r.clientKey, request, nil)
+	})
 }
 
 func (r *Runtime) View(ctx context.Context, id foundation.EntityID) (entity.View, error) {
 	var view entity.View
-	err := r.call(ctx, "/internal/v3/entity", r.internal, mesh.EntityRequest{ID: id}, &view)
+	if r.ownerHints == nil {
+		err := r.call(ctx, mesh.ProfileEntityPath, r.internal, mesh.EntityRequest{ID: id}, &view)
+		return view, err
+	}
+	err := r.eachEndpoint(ctx, 0, func(endpoint string) error {
+		reply, owner, err := mesh.ReadEntityView(ctx, r.client, endpoint, r.internal, id)
+		if err == nil {
+			view = reply
+			if view.ID == id {
+				r.rememberOwner(id, owner)
+			}
+		}
+		return err
+	})
 	return view, err
 }
 
@@ -99,7 +124,7 @@ func (r *Runtime) Query(ctx context.Context, region interest.Region) ([]entity.V
 	}
 	var views []entity.View
 	bounds := region.Bounds()
-	err := r.eachEndpoint(ctx, func(endpoint string) error {
+	err := r.eachEndpoint(ctx, 0, func(endpoint string) error {
 		var complete []entity.View
 		err := mesh.Call(ctx, r.client, endpoint, "/v1/query", r.clientKey, bounds, &complete)
 		if mesh.ResponseLimited(err) {
@@ -139,12 +164,12 @@ func (r *Runtime) SubmitPlan(ctx context.Context, plan simulation.Plan) error {
 func (r *Runtime) Advance(ctx context.Context) error { return ctx.Err() }
 
 func (r *Runtime) call(ctx context.Context, path, token string, request, response any) error {
-	return r.eachEndpoint(ctx, func(endpoint string) error {
+	return r.eachEndpoint(ctx, 0, func(endpoint string) error {
 		return mesh.Call(ctx, r.client, endpoint, path, token, request, response)
 	})
 }
 
-func (r *Runtime) eachEndpoint(ctx context.Context, invoke func(string) error) error {
+func (r *Runtime) eachEndpoint(ctx context.Context, first int, invoke func(string) error) error {
 	var failure error
 	for _, delay := range [...]time.Duration{0, 10 * time.Millisecond, 25 * time.Millisecond, 50 * time.Millisecond} {
 		if delay > 0 {
@@ -157,8 +182,15 @@ func (r *Runtime) eachEndpoint(ctx context.Context, invoke func(string) error) e
 			}
 		}
 		retry := false
-		for _, endpoint := range r.endpoints {
-			err := invoke(endpoint)
+		for i := range r.endpoints {
+			index := i
+			switch {
+			case i == 0:
+				index = first
+			case i <= first:
+				index = i - 1
+			}
+			err := invoke(r.endpoints[index])
 			if err == nil {
 				return nil
 			}

@@ -17,10 +17,13 @@ func (n *Node) profileHandlers(mux *http.ServeMux) {
 			writeResult(w, value, err)
 		}
 	})
-	mux.HandleFunc("POST /internal/v3/entity", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST "+mesh.ProfileEntityPath, func(w http.ResponseWriter, r *http.Request) {
 		var request mesh.EntityRequest
 		if readRequest(w, r, n.config.Secret, &request) {
-			value, err := n.systemView(r.Context(), request.ID)
+			value, ownerHint, err := n.systemViewWithOwner(r.Context(), request.ID)
+			if err == nil && ownerHint != "" {
+				w.Header().Set(mesh.OwnerEndpointHintHeader, ownerHint)
+			}
 			writeResult(w, value.View, err)
 		}
 	})
@@ -61,21 +64,26 @@ func (n *Node) discover(ctx context.Context) (mesh.Discovery, error) {
 }
 
 func (n *Node) systemView(ctx context.Context, id foundation.EntityID) (mesh.SystemView, error) {
+	view, _, err := n.systemViewWithOwner(ctx, id)
+	return view, err
+}
+
+func (n *Node) systemViewWithOwner(ctx context.Context, id foundation.EntityID) (mesh.SystemView, string, error) {
 	if n.store == nil {
-		return mesh.SystemView{}, ErrPersistentMode
+		return mesh.SystemView{}, "", ErrPersistentMode
 	}
 	value, err := n.store.GetActive(ctx, id)
 	if err != nil {
-		return mesh.SystemView{}, err
+		return mesh.SystemView{}, "", err
 	}
 	if value.Deleted {
-		return mesh.SystemView{}, entity.ErrNotFound
+		return mesh.SystemView{}, "", entity.ErrNotFound
 	}
 	record, err := entity.Restore(value.State)
 	if err != nil {
-		return mesh.SystemView{}, err
+		return mesh.SystemView{}, "", err
 	}
-	return mesh.SystemView{View: record.View(), Version: value.State.Version}, nil
+	return mesh.SystemView{View: record.View(), Version: value.State.Version}, value.Authority.Endpoint, nil
 }
 
 func (n *Node) applySystem(ctx context.Context, command entity.Command) error {

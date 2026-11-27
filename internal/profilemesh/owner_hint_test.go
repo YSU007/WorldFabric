@@ -1,0 +1,131 @@
+package profilemesh
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/protocol/mesh"
+)
+
+func TestOwnerHintIgnoresUnconfiguredURLAndPreservesLegacyRead(t *testing.T) {
+	var outsideRequests atomic.Int32
+	outside := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		outsideRequests.Add(1)
+		mesh.WriteJSON(w, http.StatusOK, mesh.Empty{})
+	}))
+	defer outside.Close()
+	for _, mode := range []string{"legacy", "unconfigured"} {
+		t.Run(mode, func(t *testing.T) {
+			var primaryCommands, backupCommands atomic.Int32
+			primary := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case mesh.ProfileEntityPath:
+					if mode == "unconfigured" {
+						w.Header().Set(mesh.OwnerEndpointHintHeader, outside.URL)
+					}
+					mesh.WriteJSON(w, http.StatusOK, entity.View{ID: 1, Kind: "player", Version: 1})
+				case "/v2/command":
+					primaryCommands.Add(1)
+					mesh.WriteJSON(w, http.StatusOK, mesh.Empty{})
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer primary.Close()
+			backup := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				backupCommands.Add(1)
+				mesh.WriteJSON(w, http.StatusOK, mesh.Empty{})
+			}))
+			defer backup.Close()
+			runtime, err := New(mesh.Config{Secret: "peer", ClientToken: "trusted"}, []string{primary.URL, backup.URL}, primary.Client())
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx := context.Background()
+			if view, err := runtime.View(ctx, 1); err != nil || view.ID != 1 {
+				t.Fatalf("v3 entity view = %+v, %v", view, err)
+			}
+			if err := runtime.Apply(ctx, "stable-input", entity.Command{Target: 1, Kind: entity.SetVelocity}); err != nil {
+				t.Fatal(err)
+			}
+			if primaryCommands.Load() != 1 || backupCommands.Load() != 0 || outsideRequests.Load() != 0 {
+				t.Fatalf("requests primary=%d, backup=%d, outside=%d", primaryCommands.Load(), backupCommands.Load(), outsideRequests.Load())
+			}
+		})
+	}
+}
+
+func TestOwnerHintPreservesCommandIDDuringEndpointFallback(t *testing.T) {
+	const commandID = "current-operation"
+	readCommand := func(w http.ResponseWriter, r *http.Request) {
+		t.Helper()
+		var request mesh.CommandRequest
+		if err := mesh.Decode(w, r, &request); err != nil || request.ID != commandID || request.Command.Target != 1 {
+			t.Errorf("bad retried command %+v, %v", request, err)
+		}
+	}
+	var preferredCalls, primaryCalls atomic.Int32
+	preferred := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		preferredCalls.Add(1)
+		readCommand(w, r)
+		mesh.WriteError(w, http.StatusConflict, "stale_authority", "test route changed")
+	}))
+	defer preferred.Close()
+	primary := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == mesh.ProfileEntityPath {
+			w.Header().Set(mesh.OwnerEndpointHintHeader, preferred.URL)
+			mesh.WriteJSON(w, http.StatusOK, entity.View{ID: 1, Kind: "player", Version: 1})
+			return
+		}
+		primaryCalls.Add(1)
+		readCommand(w, r)
+		if preferredCalls.Load() != 1 {
+			t.Error("primary was called before the hinted endpoint")
+		}
+		mesh.WriteJSON(w, http.StatusOK, mesh.Empty{})
+	}))
+	defer primary.Close()
+	runtime, err := New(mesh.Config{Secret: "peer", ClientToken: "trusted"}, []string{primary.URL, preferred.URL}, primary.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err := runtime.View(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := runtime.Apply(ctx, commandID, entity.Command{Target: 1, Kind: entity.SetVelocity}); err != nil {
+		t.Fatal(err)
+	}
+	if preferredCalls.Load() != 1 || primaryCalls.Load() != 1 {
+		t.Fatalf("fallback used %d preferred and %d primary calls", preferredCalls.Load(), primaryCalls.Load())
+	}
+}
+
+func TestOwnerHintExpiresAndBoundsCollisionStorage(t *testing.T) {
+	const entityID = foundation.EntityID(7)
+	runtime := &Runtime{endpoints: []string{"http://first", "http://preferred"}, ownerHints: new(ownerHintCache)}
+	runtime.rememberOwner(entityID, "http://preferred")
+	if runtime.preferredOwner(entityID) != 1 {
+		t.Fatal("fresh hint was ignored")
+	}
+	slot := &runtime.ownerHints[entityID%ownerHintSlots]
+	slot.Store(&ownerHint{entity: entityID, endpoint: 1, readAt: time.Now().Add(-2 * ownerHintAge)})
+	if runtime.preferredOwner(entityID) != 0 {
+		t.Fatal("expired hint was retained")
+	}
+	collision := entityID + ownerHintSlots
+	runtime.rememberOwner(collision, "http://preferred")
+	if runtime.preferredOwner(entityID) != 0 || runtime.preferredOwner(collision) != 1 {
+		t.Fatal("slot collision reused another entity's hint")
+	}
+	runtime.rememberOwner(collision, "")
+	if runtime.preferredOwner(collision) != 0 {
+		t.Fatal("latest legacy response did not clear its prior hint")
+	}
+}

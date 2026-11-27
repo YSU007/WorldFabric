@@ -214,7 +214,8 @@ def main():
     parser.add_argument("--chunk-size", type=int, default=16)
     parser.add_argument("--tick-hz", type=int, default=20)
     add_tick_arguments(parser)
-    parser.add_argument("--mmo-distribution", default="walk")
+    parser.add_argument("--mmo-distribution", default="walk",
+                        help="uniform, walk, cross (one edge), cross-all (shared edges), or hotspot")
     parser.add_argument("--slg-distribution", default="pan")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--timeout", type=int, default=180, help="maximum seconds per bot process")

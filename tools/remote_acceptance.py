@@ -429,7 +429,8 @@ def main():
     parser.add_argument("--bot", type=Path, help="built cmd/bot executable")
     parser.add_argument("--allow-plaintext", action="store_true", help="allow HTTP on explicitly trusted private links")
     parser.add_argument("--scenario", choices=("mmo", "slg"), default="mmo")
-    parser.add_argument("--distribution")
+    parser.add_argument("--distribution",
+                        help="MMO: uniform, walk, cross, cross-all, hotspot; SLG: pan, zoom, arrivals, war")
     parser.add_argument("--entities", type=int, default=48)
     parser.add_argument("--observers", type=int, default=8)
     parser.add_argument("--movers", type=int, default=8)

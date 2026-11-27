@@ -1,8 +1,10 @@
 package workload
 
 import (
+	"cmp"
 	"context"
 	"math"
+	"slices"
 	"strconv"
 	"time"
 
@@ -17,9 +19,8 @@ type mmoScenario struct {
 	game         *mmo.Game
 	players      []foundation.EntityID
 	observers    []map[foundation.EntityID]struct{}
-	origin       foundation.Vec2
-	alongX       bool
-	edgeSpan     float64
+	baseEdge     crossingEdge
+	crossings    []crossingEdge
 	velocity     float64
 	velocities   []foundation.Vec2
 	results      []mmoOperation
@@ -27,7 +28,7 @@ type mmoScenario struct {
 	observePhase []int64
 }
 
-func newMMO(e *environment) (*mmoScenario, error) {
+func newMMO(e *environment, owners map[foundation.CellID]foundation.NodeID) (*mmoScenario, error) {
 	conf := mmo.DefaultConfig()
 	conf.Bounds, conf.TickInterval = e.config.bounds, e.config.tick
 	conf.AOIMaxEntities = e.config.AOILimit
@@ -35,13 +36,49 @@ func newMMO(e *environment) (*mmoScenario, error) {
 	if err != nil {
 		return nil, err
 	}
-	pos, alongX, span := crossing(conf.Bounds, e.config.cells)
+	var edges []crossingEdge
+	if e.config.Distribution == "cross-all" {
+		edges = allCrossings(e.config.cells, owners)
+	}
+	var baseEdge crossingEdge
+	if len(edges) == 0 {
+		baseEdge.center, baseEdge.alongX, baseEdge.span = crossing(conf.Bounds, e.config.cells)
+	}
 	return &mmoScenario{
 		environment: e, game: game,
 		players:   make([]foundation.EntityID, max(e.config.Observers, e.config.Movers)),
 		observers: make([]map[foundation.EntityID]struct{}, e.config.Observers),
-		origin:    pos, alongX: alongX, edgeSpan: span, velocity: min(8, 1/e.config.tick.Seconds()),
+		baseEdge:  baseEdge, crossings: edges, velocity: min(8, 1/e.config.tick.Seconds()),
 	}, nil
+}
+
+type crossingEdge struct {
+	center foundation.Vec2
+	alongX bool
+	span   float64
+	depth  float64 // Smaller cell size perpendicular to the shared edge.
+}
+
+func sharedCrossing(a, b foundation.Bounds) (crossingEdge, bool) {
+	if a.Max.X == b.Min.X || b.Max.X == a.Min.X {
+		lo, hi := max(a.Min.Y, b.Min.Y), min(a.Max.Y, b.Max.Y)
+		if lo < hi {
+			return crossingEdge{
+				center: foundation.Vec2{X: max(a.Min.X, b.Min.X), Y: lo + (hi-lo)/2},
+				alongX: true, span: hi - lo, depth: min(a.Max.X-a.Min.X, b.Max.X-b.Min.X),
+			}, true
+		}
+	}
+	if a.Max.Y == b.Min.Y || b.Max.Y == a.Min.Y {
+		lo, hi := max(a.Min.X, b.Min.X), min(a.Max.X, b.Max.X)
+		if lo < hi {
+			return crossingEdge{
+				center: foundation.Vec2{X: lo + (hi-lo)/2, Y: max(a.Min.Y, b.Min.Y)},
+				span:   hi - lo, depth: min(a.Max.Y-a.Min.Y, b.Max.Y-b.Min.Y),
+			}, true
+		}
+	}
+	return crossingEdge{}, false
 }
 
 // Pick the longest shared edge, which maximizes room to spread the cohort.
@@ -49,20 +86,8 @@ func crossing(b foundation.Bounds, cells []partition.Cell) (foundation.Vec2, boo
 	best, alongX, span := center(b), true, 0.0
 	for i, first := range cells {
 		for _, second := range cells[i+1:] {
-			a, c := first.Bounds, second.Bounds
-			if a.Max.X == c.Min.X || c.Max.X == a.Min.X {
-				lo, hi := max(a.Min.Y, c.Min.Y), min(a.Max.Y, c.Max.Y)
-				if hi-lo > span {
-					best = foundation.Vec2{X: max(a.Min.X, c.Min.X), Y: lo + (hi-lo)/2}
-					alongX, span = true, hi-lo
-				}
-			}
-			if a.Max.Y == c.Min.Y || c.Max.Y == a.Min.Y {
-				lo, hi := max(a.Min.X, c.Min.X), min(a.Max.X, c.Max.X)
-				if hi-lo > span {
-					best = foundation.Vec2{X: lo + (hi-lo)/2, Y: max(a.Min.Y, c.Min.Y)}
-					alongX, span = false, hi-lo
-				}
+			if edge, ok := sharedCrossing(first.Bounds, second.Bounds); ok && edge.span > span {
+				best, alongX, span = edge.center, edge.alongX, edge.span
 			}
 		}
 	}
@@ -70,6 +95,41 @@ func crossing(b foundation.Bounds, cells []partition.Cell) (foundation.Vec2, boo
 		span = b.Max.Y - b.Min.Y
 	}
 	return best, alongX, span
+}
+
+// Sort by the pair of Cell IDs so topology serialization order does not
+// affect a player's crossing. Prefer boundaries between distinct Workers.
+func allCrossings(cells []partition.Cell, owners map[foundation.CellID]foundation.NodeID) []crossingEdge {
+	ordered := slices.Clone(cells)
+	slices.SortFunc(ordered, func(a, b partition.Cell) int { return cmp.Compare(a.ID, b.ID) })
+	var adjacent, distributed []crossingEdge
+	for i, first := range ordered {
+		for _, second := range ordered[i+1:] {
+			edge, ok := sharedCrossing(first.Bounds, second.Bounds)
+			if !ok {
+				continue
+			}
+			adjacent = append(adjacent, edge)
+			a, b := owners[first.ID], owners[second.ID]
+			if a != "" && b != "" && a != b {
+				distributed = append(distributed, edge)
+			}
+		}
+	}
+	if len(distributed) != 0 {
+		return distributed
+	}
+	return adjacent
+}
+
+func (s *mmoScenario) crossingAt(player int) (crossingEdge, float64) {
+	if len(s.crossings) != 0 {
+		edge := s.crossings[player%len(s.crossings)]
+		// A fixed step should land within the intended adjacent cell
+		// even if either side of its boundary is narrow.
+		return edge, min(s.velocity, edge.depth/s.config.tick.Seconds())
+	}
+	return s.baseEdge, s.velocity
 }
 
 func (s *mmoScenario) seed(ctx context.Context) error {
@@ -83,11 +143,12 @@ func (s *mmoScenario) seed(ctx context.Context) error {
 		}
 		position := s.point()
 		switch {
-		case s.config.Distribution == "cross" && i < len(s.players):
-			position = s.origin
-			spread := (s.random.Float64() - .5) * min(s.edgeSpan, 28) * .75
-			displacement := s.velocity * s.config.tick.Seconds() / 2
-			if s.alongX {
+		case (s.config.Distribution == "cross" || s.config.Distribution == "cross-all") && i < len(s.players):
+			edge, speed := s.crossingAt(i)
+			position = edge.center
+			spread := (s.random.Float64() - .5) * min(edge.span, 28) * .75
+			displacement := speed * s.config.tick.Seconds() / 2
+			if edge.alongX {
 				position.X -= displacement
 				position.Y += spread
 			} else {
@@ -96,7 +157,7 @@ func (s *mmoScenario) seed(ctx context.Context) error {
 			}
 			position = clip(s.config.bounds, position)
 		case s.config.Distribution == "hotspot":
-			position = s.near(s.origin, math.Min(11, s.edgeSpan/3))
+			position = s.near(s.baseEdge.center, math.Min(11, s.baseEdge.span/3))
 		}
 		name := "bot-" + strconv.Itoa(i)
 		if i < len(s.players) {
@@ -179,7 +240,7 @@ func (s *mmoScenario) submitInputs(ctx context.Context, round int) {
 		}
 		// Match the serial random stream in mover order before dispatch.
 		for i := range s.velocities {
-			s.velocities[i] = s.velocityAt(round)
+			s.velocities[i] = s.velocityAt(round, i)
 		}
 	}
 	requestID := intent("input", round)
@@ -188,7 +249,7 @@ func (s *mmoScenario) submitInputs(ctx context.Context, round int) {
 		if preset {
 			velocity = s.velocities[i]
 		} else {
-			velocity = s.velocityAt(round)
+			velocity = s.velocityAt(round, i)
 		}
 		input := profile.InputRequest{ID: requestID, Velocity: velocity}
 		start := time.Now()
@@ -198,14 +259,14 @@ func (s *mmoScenario) submitInputs(ctx context.Context, round int) {
 	s.inputPhase = append(s.inputPhase, int64(time.Since(start)))
 }
 
-func (s *mmoScenario) velocityAt(round int) foundation.Vec2 {
+func (s *mmoScenario) velocityAt(round, player int) foundation.Vec2 {
 	switch s.config.Distribution {
-	case "cross":
-		v := s.velocity
+	case "cross", "cross-all":
+		edge, v := s.crossingAt(player)
 		if round%2 == 1 {
 			v = -v
 		}
-		if s.alongX {
+		if edge.alongX {
 			return foundation.Vec2{X: v}
 		}
 		return foundation.Vec2{Y: v}

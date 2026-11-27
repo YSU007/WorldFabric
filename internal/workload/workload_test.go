@@ -234,3 +234,81 @@ func TestHorizontalSharedBoundary(t *testing.T) {
 		t.Fatalf("shared edge was not found: %v %v %v", point, alongX, span)
 	}
 }
+
+func TestAllCrossingsSelectNodeBoundariesAndSortCells(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 64, Y: 64}}
+	cells := localCells(bounds, 4)
+	owners := map[foundation.CellID]foundation.NodeID{
+		"cell-0": "one", "cell-1": "one", "cell-2": "two", "cell-3": "three",
+	}
+	east := crossingEdge{center: foundation.Vec2{X: 32, Y: 16}, alongX: true, span: 32, depth: 32}
+	northwest := crossingEdge{center: foundation.Vec2{X: 16, Y: 32}, span: 32, depth: 32}
+	northeast := crossingEdge{center: foundation.Vec2{X: 48, Y: 32}, span: 32, depth: 32}
+	north := crossingEdge{center: foundation.Vec2{X: 32, Y: 48}, alongX: true, span: 32, depth: 32}
+	wantRemote := []crossingEdge{northwest, northeast, north}
+	if got := allCrossings(cells, owners); !slices.Equal(got, wantRemote) {
+		t.Fatalf("remote shared edges = %+v, want %+v", got, wantRemote)
+	}
+	slices.Reverse(cells)
+	if got := allCrossings(cells, owners); !slices.Equal(got, wantRemote) {
+		t.Fatalf("reversing input order changed shared edges: %+v", got)
+	}
+	for cell := range owners {
+		owners[cell] = "one"
+	}
+	wantLocal := []crossingEdge{east, northwest, northeast, north}
+	if got := allCrossings(cells, owners); !slices.Equal(got, wantLocal) {
+		t.Fatalf("single Worker shared edges = %+v, want %+v", got, wantLocal)
+	}
+}
+
+func TestMMOCrossAllDistributesMoversAndObservers(t *testing.T) {
+	c := baseConfig()
+	c.Distribution, c.Cells = "cross-all", 4
+	c.Observers, c.Movers = 12, 8
+	ctx := context.Background()
+	s := seededMMO(t, ctx, c)
+	before := []foundation.CellID{"cell-0", "cell-0", "cell-1", "cell-2"}
+	after := []foundation.CellID{"cell-1", "cell-2", "cell-3", "cell-3"}
+	for i, player := range s.players {
+		authority, ok := s.space.Owner(player)
+		if want := before[i%len(before)]; !ok || authority.Cell != want || authority.Epoch != 1 {
+			t.Fatalf("seed player %d: authority=%+v want cell %s", i, authority, want)
+		}
+	}
+	s.step(ctx, 0)
+	if s.work.first != nil {
+		t.Fatal(s.work.first)
+	}
+	for i, player := range s.players {
+		want, epoch := before[i%len(before)], foundation.Epoch(1)
+		if i < len(s.moverIDs) {
+			want, epoch = after[i%len(after)], 2
+		}
+		authority, ok := s.space.Owner(player)
+		if !ok || authority.Cell != want || authority.Epoch != epoch {
+			t.Fatalf("step player %d: authority=%+v want cell=%s epoch=%d", i, authority, want, epoch)
+		}
+		if s.observers[i] == nil {
+			t.Fatalf("player %d did not observe", i)
+		}
+	}
+}
+
+func TestMMOCrossAllSingleCell(t *testing.T) {
+	c := baseConfig()
+	c.Distribution, c.Cells = "cross-all", 1
+	ctx := context.Background()
+	s := seededMMO(t, ctx, c)
+	s.step(ctx, 0)
+	if s.work.first != nil {
+		t.Fatal(s.work.first)
+	}
+	for _, player := range s.moverIDs {
+		snapshot, ok := s.space.Snapshot(player)
+		authority, owned := s.space.Owner(player)
+		if !ok || snapshot.Position.X <= 0 || !owned || authority.Cell != "cell-0" || authority.Epoch != 1 {
+			t.Fatalf("single Cell crossing: snapshot=%+v authority=%+v", snapshot, authority)
+		}
+	}
+}

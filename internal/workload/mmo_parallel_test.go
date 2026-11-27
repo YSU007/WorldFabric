@@ -20,6 +20,7 @@ func TestMMOParallelKeepsRoundInputsAndObservationState(t *testing.T) {
 		{"direct-walk", "walk", 11, 7, false},
 		{"batched-hotspot", "hotspot", 7, 11, true},
 		{"cross-cell", "cross", 11, 7, true},
+		{"cross-all-cells", "cross-all", 11, 7, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()

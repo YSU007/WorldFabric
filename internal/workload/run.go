@@ -196,6 +196,7 @@ func waitUntil(ctx context.Context, at time.Time) bool {
 
 func (e *environment) open(ctx context.Context) (scenario, error) {
 	p := e.config
+	var owners map[foundation.CellID]foundation.NodeID
 	if p.MeshPath == "" {
 		kernel, err := world.New(world.Config{ID: "bot", Spaces: []world.SpaceConfig{{
 			ID: "benchmark", Bounds: p.bounds, Cells: p.cells, Mode: p.mode, ChunkSize: p.ChunkSize, IndexSize: p.ChunkSize,
@@ -225,6 +226,12 @@ func (e *environment) open(ctx context.Context) (scenario, error) {
 			return nil, err
 		}
 		e.config.cells = layout.Cells()
+		if e.config.Distribution == "cross-all" {
+			owners = make(map[foundation.CellID]foundation.NodeID, len(discovery.Topology.Assignments))
+			for _, assignment := range discovery.Topology.Assignments {
+				owners[assignment.Cell] = assignment.Node
+			}
+		}
 		e.report.Cells = len(e.config.cells)
 		e.report.WorldNodes = len(discovery.Topology.Assignments)
 		e.runtime, err = profilemesh.New(p.mesh, p.Worlds, client)
@@ -233,7 +240,7 @@ func (e *environment) open(ctx context.Context) (scenario, error) {
 		}
 	}
 	if p.Scenario == "mmo" {
-		return newMMO(e)
+		return newMMO(e, owners)
 	}
 	return newSLG(e)
 }

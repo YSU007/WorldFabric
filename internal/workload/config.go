@@ -67,7 +67,7 @@ func (c Config) prepare() (runConfig, error) {
 	if p.Parallelism < 1 || p.Parallelism > maxParallelism || (p.Scenario == "slg" && p.Parallelism != 1) {
 		return p, fmt.Errorf("parallelism must be between 1 and %d and values above 1 require mmo", maxParallelism)
 	}
-	profiles := []string{"uniform", "walk", "cross", "hotspot"}
+	profiles := []string{"uniform", "walk", "cross", "cross-all", "hotspot"}
 	p.mode = simulation.FixedTick
 	if p.Scenario == "slg" {
 		if p.NPCPatrol {

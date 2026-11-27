@@ -28,7 +28,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 	var config workload.Config
 	var worlds string
 	flags.StringVar(&config.Scenario, "scenario", "mmo", "profile: mmo or slg")
-	flags.StringVar(&config.Distribution, "distribution", "", "MMO: uniform, walk, cross, hotspot; SLG: pan, zoom, arrivals, war")
+	flags.StringVar(&config.Distribution, "distribution", "", "MMO: uniform, walk, cross, cross-all, hotspot; SLG: pan, zoom, arrivals, war")
 	flags.IntVar(&config.Entities, "entities", 1000, "total entities, including movers and MMO players")
 	flags.IntVar(&config.Observers, "observers", 100, "MMO player observers or SLG cameras")
 	flags.BoolVar(&config.NPCPatrol, "npc-patrol", false, "enable patrol for background MMO NPCs")

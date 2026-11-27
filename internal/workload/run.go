@@ -135,6 +135,13 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 
 	start := time.Now()
 	report.WorkloadStartedUnixNS = start.UnixNano()
+	if config.WorkloadStarted != nil {
+		if err := config.WorkloadStarted(start); err != nil {
+			report.Setup = env.setup.finish(setupTime)
+			report.Workload = env.work.finish(0)
+			return report, fmt.Errorf("signal workload start: %w", err)
+		}
+	}
 	var lag []int64
 	for round := range config.rounds {
 		if ctx.Err() != nil || (round > 0 && config.Duration > 0 && time.Since(start) >= config.Duration) {

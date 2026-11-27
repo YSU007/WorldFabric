@@ -40,6 +40,10 @@ type Config struct {
 	Seed         int64
 	MeshPath     string
 	Worlds       []string
+
+	// WorkloadStarted runs after setup and marks entry into the measured
+	// workload. A callback error aborts before the first round.
+	WorkloadStarted func(time.Time) error
 }
 
 type runConfig struct {

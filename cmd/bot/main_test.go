@@ -4,6 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"distributed_world_engine/internal/workload"
@@ -60,5 +64,43 @@ func TestParallelismFlagAndMetrics(t *testing.T) {
 		if code := run(context.Background(), invalid, &stdout, &stderr); code != 2 || stdout.Len() > 0 || stderr.Len() == 0 {
 			t.Fatalf("invalid arguments %v accepted: exit %d, stdout %s", invalid, code, stdout.String())
 		}
+	}
+}
+
+func TestWorkloadStartFileMatchesFormalWindow(t *testing.T) {
+	startFile := filepath.Join(t.TempDir(), "formal-workload")
+	args := []string{"-entities", "10", "-observers", "2", "-movers", "2", "-samples", "1",
+		"-workload-start-file", startFile}
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), args, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr.String())
+	}
+	var report workload.Report
+	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(startFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, err := strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64)
+	if err != nil || started == 0 || started != report.WorkloadStartedUnixNS ||
+		report.WorkloadEndedUnixNS <= started || report.Spawned != 10 || report.RoundsCompleted != 1 {
+		t.Fatalf("invalid workload start evidence: value %d, report %+v, error %v", started, report, err)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := run(context.Background(), args, &stdout, &stderr); code != 1 || !strings.Contains(stderr.String(), "signal workload start") {
+		t.Fatalf("signal overwrite exit %d: %s", code, stderr.String())
+	}
+	again, err := os.ReadFile(startFile)
+	if err != nil || !bytes.Equal(raw, again) {
+		t.Fatalf("signal overwrote an existing file: %q: %v", again, err)
+	}
+	var aborted workload.Report
+	if err := json.Unmarshal(stdout.Bytes(), &aborted); err != nil || aborted.Spawned != 10 ||
+		aborted.RoundsCompleted != 0 || aborted.WorkloadEndedUnixNS != 0 {
+		t.Fatalf("signal failure ran the workload: %+v: %v", aborted, err)
 	}
 }

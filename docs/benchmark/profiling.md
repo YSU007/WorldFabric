@@ -30,3 +30,18 @@ go test ./tests/distributed -run '^TestAuthorityEtcd' -count=1 -v
 回环故障用例向真实 Mesh 复制链路注入丢响应、请求延迟、重复 delta 和旧快照，检查重同步、公开视图唯一性和旧权威写入拒绝。存储故障用例使用独立 etcd 的后端配额产生 NOSPACE，核对失败事务对权威实体、待执行计时器和去重回执的原子性。配置中的配额用于生成真实存储拒写。物理磁盘 EIO 与跨主机网络分区需要单独验证。
 
 存储用例在缺少 `etcd` 或启用 `-short` 时跳过。分布式用例额外使用 `etcdctl` 和 `etcdutl` 验证多数派丢失和快照恢复。
+
+## 持久 Mesh Worker 的负载内 CPU Profile
+
+`tools/capacity.py --profile-worker N` 为每个回环案例中指定的 Worker 启用 CPU 取样。索引从零开始，与 `worker-N-*.prom` 对应。`--profile-seconds` 默认 5 秒。案例的有效负载时长须长于采样，以容纳开始通知、HTTP 往返和 Profile 输出。此选项会引入取样成本，未启用时沿用原测量方式。
+
+```sh
+GOMAXPROCS=4 python3 tools/capacity.py --output /tmp/dwe-profile-mmo --workers 2 \
+  --scenarios mmo --entities 128 --observers 16 --movers 16 --duration 12s \
+  --mmo-distribution cross --parallelism 8 --batch-aoi --profile-worker 0 --profile-seconds 5
+go tool pprof -top /tmp/dwe-profile-mmo/mmo-2/worker-0-cpu.pprof
+```
+
+仅选中的 Worker 在已配置的回环运维端口启用 pprof。Bot 在完成场景准备及实体生成后，通过私有临时文件发出正式负载开始信号。脚本要求信号与 Bot 报表的开始时间相同，并核对完整 HTTP 请求与响应均发生在该负载窗口内。通过检查后才保存 `worker-N-cpu.pprof`。旁边的 `worker-N-cpu-profile.json` 记录请求时间、窗口和字节数。抓取失败、响应损坏或越窗时记录原因，保留已生成的负载与诊断报告，并以非零退出。
+
+请求时间包住 Worker 的 CPU 采样，包含本地 HTTP 开销。限额为 30 秒请求取样、16 MiB 压缩响应和 64 MiB 解压数据。此流程只采集回环 Worker。部署外部环境使用已授权的私有运维通道。

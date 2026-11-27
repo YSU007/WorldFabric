@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"distributed_world_engine/internal/workload"
 )
@@ -26,7 +28,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 	flags := flag.NewFlagSet("bot", flag.ContinueOnError)
 	flags.SetOutput(errOut)
 	var config workload.Config
-	var worlds string
+	var worlds, startFile string
 	flags.StringVar(&config.Scenario, "scenario", "mmo", "profile: mmo or slg")
 	flags.StringVar(&config.Distribution, "distribution", "", "MMO: uniform, walk, cross, cross-all, hotspot; SLG: pan, zoom, arrivals, war")
 	flags.IntVar(&config.Entities, "entities", 1000, "total entities, including movers and MMO players")
@@ -45,6 +47,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 	flags.Int64Var(&config.Seed, "seed", 42, "workload random seed")
 	flags.StringVar(&config.MeshPath, "mesh", "", "durable mesh configuration file")
 	flags.StringVar(&worlds, "worlds", "", "comma-separated worldd base URLs")
+	flags.StringVar(&startFile, "workload-start-file", "", "new file for the workload start Unix timestamp in nanoseconds")
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return 0
@@ -61,6 +64,16 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 	}
 	if worlds != "" {
 		config.Worlds = strings.Split(worlds, ",")
+	}
+	if startFile != "" {
+		config.WorkloadStarted = func(start time.Time) error {
+			file, err := os.OpenFile(startFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+			if err != nil {
+				return err
+			}
+			_, writeErr := fmt.Fprintf(file, "%d\n", start.UnixNano())
+			return errors.Join(writeErr, file.Close())
+		}
 	}
 	report, err := workload.Run(ctx, config)
 	if report.Scenario == "" {

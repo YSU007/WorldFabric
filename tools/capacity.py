@@ -19,6 +19,7 @@ from urllib.request import urlopen
 from worker_cadence import (
     METRICS_RESPONSE_LIMIT, add_tick_arguments, collect_worker_ticks, validate_tick_arguments, write_worker_cadence,
 )
+from worker_profile import PROFILE_DEFAULT_SECONDS, PROFILE_MAX_SECONDS, capture_worker_cpu, write_worker_profile
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -134,11 +135,14 @@ def run_case(args, scenario, workers, binaries):
         wait_ready([(store, endpoint + "/readyz")])
         checks = []
         for i, (address, ops) in enumerate(zip(clients, diagnostics)):
-            service = services.enter_context(process([
+            command = [
                 binaries["worldd"], "-mesh", str(config), "-node", f"node-{i}",
                 "-listen", address, "-advertise", "http://" + address, "-store", endpoint,
                 "-ops-listen", ops,
-            ], dest / f"worker-{i}.log"))
+            ]
+            if i == args.profile_worker:
+                command.append("-pprof")
+            service = services.enter_context(process(command, dest / f"worker-{i}.log"))
             checks.append((service, "http://" + address + "/readyz"))
         wait_ready(checks)
         sample_metrics(dest, diagnostics, "before")
@@ -162,23 +166,37 @@ def run_case(args, scenario, workers, binaries):
             if args.npc_patrol:
                 bot.append("-npc-patrol")
         worker_diagnostics = {f"node-{i}": address for i, address in enumerate(diagnostics)}
-        with ExitStack() as capture:
-            if args.tick_sample_ms:
-                capture.enter_context(collect_worker_ticks(
-                    dest / "worker-ticks.jsonl", worker_diagnostics, args.tick_sample_ms,
-                    lambda name: fetch_worker_metrics(worker_diagnostics[name]),
-                ))
-            result = capture.enter_context((dest / "report.json").open("w"))
-            log = capture.enter_context((dest / "bot.log").open("w"))
-            completed = subprocess.run(bot, cwd=ROOT, stdout=result, stderr=log, timeout=args.timeout)
-        sample_metrics(dest, diagnostics, "after")
-        gate_failures = []
+        profile = None
+        report = {}
         try:
-            report = json.loads((dest / "report.json").read_text())
-        except ValueError:
-            if completed.returncode != 0:
-                raise RuntimeError(f"bot exited with status {completed.returncode}, see {dest / 'bot.log'}") from None
-            raise
+            with ExitStack() as capture:
+                if args.tick_sample_ms:
+                    capture.enter_context(collect_worker_ticks(
+                        dest / "worker-ticks.jsonl", worker_diagnostics, args.tick_sample_ms,
+                        lambda name: fetch_worker_metrics(worker_diagnostics[name]),
+                    ))
+                if args.profile_worker is not None:
+                    marker = Path(data_dir) / "workload-start"
+                    bot.extend(("-workload-start-file", str(marker)))
+                    profile = capture.enter_context(capture_worker_cpu(
+                        args.profile_worker, diagnostics[args.profile_worker], args.profile_seconds, marker,
+                    ))
+                result = capture.enter_context((dest / "report.json").open("w"))
+                log = capture.enter_context((dest / "bot.log").open("w"))
+                completed = subprocess.run(bot, cwd=ROOT, stdout=result, stderr=log, timeout=args.timeout)
+            sample_metrics(dest, diagnostics, "after")
+            try:
+                decoded = json.loads((dest / "report.json").read_text())
+                if not isinstance(decoded, dict):
+                    raise ValueError("expected a bot JSON report object")
+                report = decoded
+            except ValueError:
+                if completed.returncode != 0:
+                    raise RuntimeError(f"bot exited with status {completed.returncode}, see {dest / 'bot.log'}") from None
+                raise
+        finally:
+            profile_issue = write_worker_profile(dest, profile, report) if profile is not None else None
+        gate_failures = []
         if args.tick_sample_ms:
             summary = write_worker_cadence(dest, report, worker_diagnostics, args.tick_sample_ms, args.min_worker_tick_hz)
             gate_failures = summary.get("gate", {}).get("failures", [])
@@ -186,6 +204,9 @@ def run_case(args, scenario, workers, binaries):
             raise RuntimeError(f"bot exited with status {completed.returncode}, see {dest / 'bot.log'}")
         if gate_failures:
             raise RuntimeError(f"Worker Tick gate failed ({', '.join(gate_failures)}), see {dest / 'worker-cadence.json'}")
+        if profile_issue:
+            profile_path = dest / f"worker-{args.profile_worker}-cpu-profile.json"
+            raise RuntimeError(f"Worker CPU profile unavailable ({profile_issue}), see {profile_path}")
         print(f"{name}: {dest / 'report.json'}", flush=True)
 
 
@@ -214,6 +235,9 @@ def main():
     parser.add_argument("--chunk-size", type=int, default=16)
     parser.add_argument("--tick-hz", type=int, default=20)
     add_tick_arguments(parser)
+    parser.add_argument("--profile-worker", type=int, help="zero-based local Worker to profile during the workload")
+    parser.add_argument("--profile-seconds", type=int,
+                        help=f"duration of the CPU profile in seconds (default {PROFILE_DEFAULT_SECONDS})")
     parser.add_argument("--mmo-distribution", default="walk",
                         help="uniform, walk, cross (one edge), cross-all (shared edges), or hotspot")
     parser.add_argument("--slg-distribution", default="pan")
@@ -222,6 +246,12 @@ def main():
     args = parser.parse_args()
     if args.duration is None:
         args.duration = "3s"
+    if args.profile_worker is not None and not 0 <= args.profile_worker < min(args.workers):
+        parser.error("profile-worker must identify a Worker in every selected layout")
+    if args.profile_seconds is not None and (args.profile_worker is None or not 1 <= args.profile_seconds <= PROFILE_MAX_SECONDS):
+        parser.error(f"profile-seconds requires profile-worker and must be between 1 and {PROFILE_MAX_SECONDS}")
+    if args.profile_seconds is None:
+        args.profile_seconds = PROFILE_DEFAULT_SECONDS
     try:
         validate_tick_arguments(args)
     except ValueError as err:

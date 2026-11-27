@@ -41,8 +41,8 @@ type GuardedVelocityBatchResult struct {
 // produces no results. ErrConflict means the CAS applied nothing.
 // An unknown transaction must be reconciled by each original command ID.
 //
-// This experiment has no production caller. Multiple receipts from one
-// commit share a revision, which the revision-only ReplayJournal rejects.
+// Multiple receipts from one commit share a revision. Use ReplayJournalFrom
+// for a consumer that can checkpoint partially consumed revisions.
 func (s *Store) CommitGuardedVelocityBatch(ctx context.Context, actor mesh.Identity, cell foundation.CellID,
 	operations []GuardedVelocityBatchOperation,
 ) ([]GuardedVelocityBatchResult, error) {

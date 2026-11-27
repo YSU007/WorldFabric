@@ -44,7 +44,7 @@ func (n *Node) profileHandlers(mux *http.ServeMux) {
 			writeResult(w, mesh.Empty{}, err)
 			return
 		}
-		current, err := n.commandVelocityLocal(r.Context(), request.Command, *key, nil, &request.Condition)
+		current, err := n.submitGuardedVelocity(r.Context(), request.Command, *key, request.Condition)
 		switch {
 		case errors.Is(err, authoritykv.ErrResultUnknown):
 			writeResult(w, current, err)

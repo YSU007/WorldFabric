@@ -156,6 +156,8 @@ def run_case(args, scenario, workers, binaries):
             settings["durable_handoff_batch"] = True
         if args.durable_target_commit:
             settings["durable_target_commit"] = True
+        if args.durable_guarded_velocity_batch:
+            settings["durable_guarded_velocity_batch"] = True
         config.write_text(json.dumps(settings))
         config.chmod(0o600)
         checks = []
@@ -264,6 +266,8 @@ def main():
                         help="batch pure fixed-tick handoffs in the durable Worker")
     parser.add_argument("--durable-target-commit", action="store_true",
                         help="let the target finalize prepared pure motion batches (requires --durable-handoff-batch)")
+    parser.add_argument("--durable-guarded-velocity-batch", action="store_true",
+                        help="coalesce durable guarded velocity requests at a Worker")
     parser.add_argument("--world-size", type=int, default=4096)
     parser.add_argument("--chunk-size", type=int, default=16)
     parser.add_argument("--tick-hz", type=int, default=20)

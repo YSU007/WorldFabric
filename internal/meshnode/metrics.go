@@ -25,6 +25,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	if n.config.RevisionedWorkIndex {
 		c.workTickSample.writeMetrics(out)
 	}
+	if n.guardedVelocity != nil {
+		n.guardedVelocity.writeMetrics(out)
+	}
 	if n.config.DurableHandoffBatch {
 		c.writeHandoffBatchStageMetrics(out)
 	}

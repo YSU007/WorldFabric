@@ -46,32 +46,33 @@ type Authority struct {
 }
 
 type Config struct {
-	World                  foundation.WorldID `json:"world"`
-	Space                  foundation.SpaceID `json:"space"`
-	Bounds                 foundation.Bounds  `json:"bounds"`
-	Assignments            []Assignment       `json:"assignments"`
-	Secret                 string             `json:"secret"`
-	ClientToken            string             `json:"client_token"`
-	ChunkSize              float64            `json:"chunk_size"`
-	IndexSize              float64            `json:"index_size"`
-	SimulationMode         simulation.Mode    `json:"simulation_mode,omitempty"`
-	TickInterval           time.Duration      `json:"tick_interval"` // nanoseconds
-	EventLimit             int                `json:"event_limit"`
-	HistoryLimit           int                `json:"history_limit"`
-	CacheLimit             int                `json:"cache_limit"`
-	Standby                []Standby          `json:"standby,omitempty"`
-	AdminToken             string             `json:"admin_token,omitempty"`
-	BalanceLeader          foundation.NodeID  `json:"balance_leader,omitempty"`
-	BalanceInterval        time.Duration      `json:"balance_interval,omitempty"`
-	BalancePolicy          *balance.Policy    `json:"balance_policy,omitempty"`
-	StoreEndpoints         []string           `json:"store_endpoints,omitempty"`
-	MemberLeaseTTL         time.Duration      `json:"member_lease_ttl,omitempty"` // Nanoseconds, in whole seconds.
-	ScopedWorkIndex        bool               `json:"scoped_work_index,omitempty"`
-	RevisionedWorkIndex    bool               `json:"revisioned_work_index,omitempty"`
-	DurableTickParallelism int                `json:"durable_tick_parallelism,omitempty"`
-	DurableHandoffBatch    bool               `json:"durable_handoff_batch,omitempty"`
-	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
-	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
+	World                       foundation.WorldID `json:"world"`
+	Space                       foundation.SpaceID `json:"space"`
+	Bounds                      foundation.Bounds  `json:"bounds"`
+	Assignments                 []Assignment       `json:"assignments"`
+	Secret                      string             `json:"secret"`
+	ClientToken                 string             `json:"client_token"`
+	ChunkSize                   float64            `json:"chunk_size"`
+	IndexSize                   float64            `json:"index_size"`
+	SimulationMode              simulation.Mode    `json:"simulation_mode,omitempty"`
+	TickInterval                time.Duration      `json:"tick_interval"` // nanoseconds
+	EventLimit                  int                `json:"event_limit"`
+	HistoryLimit                int                `json:"history_limit"`
+	CacheLimit                  int                `json:"cache_limit"`
+	Standby                     []Standby          `json:"standby,omitempty"`
+	AdminToken                  string             `json:"admin_token,omitempty"`
+	BalanceLeader               foundation.NodeID  `json:"balance_leader,omitempty"`
+	BalanceInterval             time.Duration      `json:"balance_interval,omitempty"`
+	BalancePolicy               *balance.Policy    `json:"balance_policy,omitempty"`
+	StoreEndpoints              []string           `json:"store_endpoints,omitempty"`
+	MemberLeaseTTL              time.Duration      `json:"member_lease_ttl,omitempty"` // Nanoseconds, in whole seconds.
+	ScopedWorkIndex             bool               `json:"scoped_work_index,omitempty"`
+	RevisionedWorkIndex         bool               `json:"revisioned_work_index,omitempty"`
+	DurableTickParallelism      int                `json:"durable_tick_parallelism,omitempty"`
+	DurableHandoffBatch         bool               `json:"durable_handoff_batch,omitempty"`
+	DurableTargetCommit         bool               `json:"durable_target_commit,omitempty"`
+	DurableGuardedVelocityBatch bool               `json:"durable_guarded_velocity_batch,omitempty"`
+	CacheMaxAge                 time.Duration      `json:"cache_max_age"` // nanoseconds
 }
 
 func LoadConfig(path string) (Config, error) {

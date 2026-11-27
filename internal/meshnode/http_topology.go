@@ -1,8 +1,10 @@
 package meshnode
 
 import (
+	"errors"
 	"net/http"
 
+	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -21,7 +23,34 @@ func (n *Node) topologyHandlers(mux *http.ServeMux) {
 			return
 		}
 		topology, err := n.ApplyTopology(r.Context(), plan)
-		writeResult(w, topology, err)
+		writeTopologyControlResult(w, topology, err)
+	})
+	mux.HandleFunc("GET "+mesh.TopologyProgressPath, func(w http.ResponseWriter, r *http.Request) {
+		if !mesh.Authorized(r, n.config.AdminToken) {
+			mesh.WriteError(w, http.StatusUnauthorized, "unauthorized", "admin authorization required")
+			return
+		}
+		if n.store == nil {
+			writeResult(w, nil, ErrPersistentMode)
+			return
+		}
+		progress, err := n.store.TopologyProgress(r.Context())
+		writeTopologyControlResult(w, progress, err)
+	})
+	mux.HandleFunc("POST "+mesh.TopologyCancelPath, func(w http.ResponseWriter, r *http.Request) {
+		var request mesh.TopologyCancelRequest
+		if !readRequest(w, r, n.config.AdminToken, &request) {
+			return
+		}
+		if request.ID == "" {
+			mesh.WriteError(w, http.StatusBadRequest, "invalid_request", "change ID is required")
+			return
+		}
+		if n.store == nil {
+			writeResult(w, nil, ErrPersistentMode)
+			return
+		}
+		writeTopologyControlResult(w, mesh.Empty{}, n.store.CancelTopology(r.Context(), request.ID))
 	})
 	mux.HandleFunc("POST /v3/rebalance", func(w http.ResponseWriter, r *http.Request) {
 		var empty mesh.Empty
@@ -38,4 +67,15 @@ func (n *Node) topologyHandlers(mux *http.ServeMux) {
 		}
 		writeResult(w, n.loadReport(), nil)
 	})
+}
+
+func writeTopologyControlResult(w http.ResponseWriter, value any, err error) {
+	switch {
+	case errors.Is(err, authority.ErrNotFound):
+		mesh.WriteError(w, http.StatusNotFound, "topology_change_not_found", "no active topology change matches the request")
+	case errors.Is(err, authority.ErrTopologyCanceled):
+		mesh.WriteError(w, http.StatusConflict, "topology_change_canceled", "the topology change was canceled")
+	default:
+		writeResult(w, value, err)
+	}
 }

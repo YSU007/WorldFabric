@@ -82,6 +82,9 @@ type MotionWriter struct {
 	bounds      foundation.Bounds
 }
 
+// TopologyRevision is the topology key revision fenced by every motion write.
+func (w *MotionWriter) TopologyRevision() int64 { return w.topology.revision }
+
 func (s *Store) PrepareMotion(ctx context.Context, actor mesh.Identity) (*MotionWriter, error) {
 	if !validIdentity(actor) {
 		return nil, asFenced(ErrNoMember)
@@ -162,8 +165,16 @@ func (w *MotionWriter) accepts(r Record, now time.Time, step time.Duration) bool
 // one motion per record and preserves timers and receipts. An unknown result
 // must not be retried as new motion in the same tick.
 func (w *MotionWriter) Commit(ctx context.Context, records []Record, now time.Time, step time.Duration) ([]Record, error) {
+	results, _, err := w.CommitWithReadback(ctx, records, now, step)
+	return results, err
+}
+
+// CommitWithReadback reports whether successful results include a later read
+// outside the transaction's topology fence. Such rows may reflect a newer
+// topology and need validation before projection.
+func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record, now time.Time, step time.Duration) ([]Record, bool, error) {
 	if len(records) == 0 || len(records) > MaxMotionBatch {
-		return nil, ErrMotionLimit
+		return nil, false, ErrMotionLimit
 	}
 	s := w.store
 	topologyCheck := s.topologyCheck(w.topology)
@@ -176,11 +187,11 @@ func (w *MotionWriter) Commit(ctx context.Context, records []Record, now time.Ti
 	for _, expected := range records {
 		result, data, err := w.prepare(expected, now, step)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		id := result.Authority.Entity
 		if _, exists := seen[id]; exists {
-			return nil, ErrMotionRecord
+			return nil, false, ErrMotionRecord
 		}
 		seen[id] = struct{}{}
 		check := s.recordCheck(result)
@@ -193,7 +204,7 @@ func (w *MotionWriter) Commit(ctx context.Context, records []Record, now time.Ti
 			writes = append(writes, authoritykv.Write{Key: key, Data: workIndexV1})
 		}
 		if encodedBytes > maxMotionBytes {
-			return nil, ErrMotionLimit
+			return nil, false, ErrMotionLimit
 		}
 		results = append(results, result)
 	}
@@ -206,28 +217,28 @@ func (w *MotionWriter) Commit(ctx context.Context, records []Record, now time.Ti
 		ok, err = s.kv.Transact(ctx, checks, writes)
 	}
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if !ok {
-		return nil, w.failedCompare(ctx, topologyCheck)
+		return nil, false, w.failedCompare(ctx, topologyCheck)
 	}
 	if revision > 0 {
 		for i := range results {
 			results[i] = copyMotionRecord(results[i])
 			results[i].Revision = revision
 		}
-		return results, nil
+		return results, false, nil
 	}
 	// A backend with no revision acknowledgement needs a linearizable read
 	// before any new projection can be published. Never synthesize a revision.
 	for i, result := range results {
 		latest, err := s.Get(ctx, result.Authority.Entity)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		results[i] = latest
 	}
-	return results, nil
+	return results, true, nil
 }
 
 func (w *MotionWriter) prepare(expected Record, now time.Time, step time.Duration) (Record, []byte, error) {

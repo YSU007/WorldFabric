@@ -235,12 +235,7 @@ type topologyReceipt struct {
 	ExpectedVersion uint64            `json:"expected_version"`
 	Result          mesh.Topology     `json:"result"`
 	FailedNode      foundation.NodeID `json:"failed_node,omitempty"`
-}
-
-// ApplyTopology installs a new full layout and all affected entity authorities
-// in one transaction. CAS conflicts leave the plan available for client retry.
-func (s *Store) ApplyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh.Topology, error) {
-	return s.applyTopology(ctx, plan)
+	Canceled        bool              `json:"canceled,omitempty"`
 }
 
 // ApplyFailover stages and publishes a same-cell replacement. An interrupted
@@ -252,8 +247,7 @@ func (s *Store) ApplyFailover(ctx context.Context, plan mesh.TopologyPlan,
 }
 
 func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh.Topology, error) {
-	if !validName(plan.ID) || plan.ExpectedVersion == 0 || plan.ExpectedVersion == math.MaxUint64 ||
-		!topologyNamesValid(plan.Assignments) {
+	if !validTopologyPlan(plan) {
 		return mesh.Topology{}, ErrConflict
 	}
 	proposed := mesh.Topology{
@@ -280,12 +274,11 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh
 	if live.admission != nil {
 		return mesh.Topology{}, ErrFrozen
 	}
-	proposed.Bounds = live.Bounds
-	proposed.GeometryVersion = proposed.Version
-	layout, err := proposed.Layout()
+	geometry, err := makeGeometryLayout(live.Topology, plan)
 	if err != nil {
-		return mesh.Topology{}, fmt.Errorf("%w: %w", ErrConflict, err)
+		return mesh.Topology{}, err
 	}
+	proposed = geometry.next
 
 	highWater, err := s.checkAt(ctx, s.nextIDKey())
 	if err != nil {
@@ -305,26 +298,27 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh
 		return mesh.Topology{}, ErrFrozen
 	}
 	checks := []authoritykv.Check{s.topologyCheck(live), highWater, barrier, {Key: s.topologyReceiptKey(plan.ID)}, reservation}
-	members := make(map[foundation.CellID]mesh.Member, len(proposed.Assignments))
-	byCell := make(map[foundation.CellID]mesh.Assignment, len(proposed.Assignments))
-	for _, a := range proposed.Assignments {
-		member, value, err := s.memberValue(ctx, a.Node)
-		if err != nil {
-			return mesh.Topology{}, err
-		}
-		if value.Revision == 0 || member.Cell != a.Cell {
-			return mesh.Topology{}, fmt.Errorf("%w: node %q is not attached to cell %q", ErrNoMember, a.Node, a.Cell)
-		}
-		members[a.Cell], byCell[a.Cell] = member, a
-		checks = append(checks, authoritykv.Check{Key: s.memberKey(a.Node), Revision: value.Revision})
+	currentMembers, memberChecks, err := s.geometryMembers(ctx, geometry.targets)
+	if err != nil {
+		return mesh.Topology{}, err
+	}
+	checks = append(checks, memberChecks...)
+	members := make(map[foundation.CellID]mesh.Member, len(currentMembers))
+	for _, member := range currentMembers {
+		members[member.Cell] = member
 	}
 	oldByCell := make(map[foundation.CellID]mesh.Assignment, len(live.Assignments))
 	for _, a := range live.Assignments {
 		oldByCell[a.Cell] = a
 	}
-	records, err := s.List(ctx)
+	// The optimistic path must also bound its storage scan. An incomplete
+	// canonical page cannot prove that there are no in-flight migrations.
+	rows, more, err := authoritykv.ReadPage(ctx, s.kv, s.prefix+"records/", "", maxTopologyOperations)
 	if err != nil {
 		return mesh.Topology{}, err
+	}
+	if more {
+		return mesh.Topology{}, ErrTopologyLimit
 	}
 	proposed.ChangedAt = time.Now().UTC()
 	topWrite, err := s.topologyWrite(proposed)
@@ -336,31 +330,35 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh
 		return mesh.Topology{}, err
 	}
 	writes := []authoritykv.Write{topWrite, {Key: s.topologyReceiptKey(plan.ID), Data: receipt}}
-	for _, r := range records {
+	pending := false
+	for _, row := range rows {
+		r, err := s.decodeTopologyRecord(row)
+		if err != nil {
+			return mesh.Topology{}, err
+		}
 		if r.Deleted {
 			continue
 		}
-		// An owner-only takeover preserves the geometry and does not need
-		// to freeze migrations whose authority is in another Cell.
-		if inProgress(r.Migration) {
-			return mesh.Topology{}, ErrFrozen
-		}
+		pending = pending || inProgress(r.Migration)
 		old, found := oldByCell[r.Authority.Cell]
 		if !found || old.Node != r.Authority.Node || !old.Bounds.Owns(r.State.Position) {
 			return mesh.Topology{}, ErrConflict
 		}
-		if old == byCell[old.Cell] {
+		if !slices.Contains(geometry.frozen, old.Cell) {
 			continue
 		}
 		// Compare every entity from changed cells, including those whose
 		// position remains local in this snapshot. A concurrent Move can
 		// otherwise change whether it needs to move during the update.
 		checks = append(checks, s.recordCheck(r))
-		destination, found := layout.Locate(r.State.Position)
+		destination, found := geometry.partition.Locate(r.State.Position)
 		if !found {
 			return mesh.Topology{}, ErrConflict
 		}
-		member := members[destination]
+		member, found := members[destination]
+		if !found {
+			return mesh.Topology{}, ErrConflict
+		}
 		if member.Node != r.Authority.Node || member.Cell != r.Authority.Cell {
 			if r.Authority.Epoch == math.MaxUint64 {
 				return mesh.Topology{}, ErrConflict
@@ -384,7 +382,13 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh
 		}
 	}
 
-	ok, err := s.commitTopology(ctx, checks, writes)
+	if err := topologyBudget(checks, writes); err != nil {
+		return mesh.Topology{}, err
+	}
+	if pending {
+		return mesh.Topology{}, ErrFrozen
+	}
+	ok, err := s.kv.Transact(ctx, checks, writes)
 	if ok && err == nil {
 		return proposed, nil
 	}
@@ -439,19 +443,30 @@ func (s *Store) checkAt(ctx context.Context, key string) (authoritykv.Check, err
 }
 
 func (s *Store) replayTopology(ctx context.Context, plan mesh.TopologyPlan, failed foundation.NodeID) (mesh.Topology, bool, error) {
-	value, found, err := s.kv.Get(ctx, s.topologyReceiptKey(plan.ID))
+	receipt, found, err := s.readTopologyReceipt(ctx, plan.ID)
 	if err != nil || !found {
 		return mesh.Topology{}, found, err
-	}
-	var receipt topologyReceipt
-	if err := json.Unmarshal(value.Data, &receipt); err != nil {
-		return mesh.Topology{}, false, fmt.Errorf("decode topology change receipt: %w", err)
 	}
 	if receipt.ExpectedVersion != plan.ExpectedVersion || receipt.Result.ChangeID != plan.ID || receipt.FailedNode != failed ||
 		!slices.Equal(receipt.Result.Assignments, plan.Assignments) {
 		return mesh.Topology{}, true, ErrConflict
 	}
+	if receipt.Canceled {
+		return mesh.Topology{}, true, ErrTopologyCanceled
+	}
 	return receipt.Result, true, nil
+}
+
+func (s *Store) readTopologyReceipt(ctx context.Context, id string) (topologyReceipt, bool, error) {
+	var receipt topologyReceipt
+	value, found, err := s.kv.Get(ctx, s.topologyReceiptKey(id))
+	if err != nil || !found {
+		return receipt, found, err
+	}
+	if err := json.Unmarshal(value.Data, &receipt); err != nil {
+		return topologyReceipt{}, true, fmt.Errorf("decode topology change receipt: %w", err)
+	}
+	return receipt, true, nil
 }
 
 func (s *Store) topologyWrite(t mesh.Topology) (authoritykv.Write, error) {
@@ -462,22 +477,41 @@ func (s *Store) topologyWrite(t mesh.Topology) (authoritykv.Write, error) {
 // The limits leave room for gateway encoding and for the ordinary etcd
 // defaults of 128 operations and a 1.5 MiB request.
 func (s *Store) commitTopology(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, error) {
+	if err := topologyBudget(checks, writes); err != nil {
+		return false, err
+	}
+	return s.kv.Transact(ctx, checks, writes)
+}
+
+func topologyBudget(checks []authoritykv.Check, writes []authoritykv.Write) error {
 	if len(checks)+len(writes) > maxTopologyOperations {
-		return false, ErrTopologyLimit
+		return ErrTopologyLimit
 	}
 	remaining := maxTopologyBytes
 	for _, check := range checks {
 		remaining -= len(check.Key)
 		if remaining < 0 {
-			return false, ErrTopologyLimit
+			return ErrTopologyLimit
 		}
 	}
 	for _, write := range writes {
 		remaining -= len(write.Key)
 		if len(write.Data) > remaining {
-			return false, ErrTopologyLimit
+			return ErrTopologyLimit
 		}
 		remaining -= len(write.Data)
 	}
-	return s.kv.Transact(ctx, checks, writes)
+	return nil
+}
+
+// commitTopologyPage can delegate the size check of an isolated record to the
+// backend. Operators can store individual records above the batch budget.
+func (s *Store) commitTopologyPage(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write,
+	singleRecord bool,
+) (bool, error) {
+	ok, err := s.commitTopology(ctx, checks, writes)
+	if singleRecord && errors.Is(err, ErrTopologyLimit) && len(checks)+len(writes) <= maxTopologyOperations {
+		return s.kv.Transact(ctx, checks, writes)
+	}
+	return ok, err
 }

@@ -58,6 +58,11 @@ func BenchmarkDurableLocalTick(b *testing.B) {
 
 func newTickFixture(tb testing.TB, kv authoritykv.Store) *Node {
 	tb.Helper()
+	return newTickFixtureWithWorkIndex(tb, kv, false)
+}
+
+func newTickFixtureWithWorkIndex(tb testing.TB, kv authoritykv.Store, scoped bool) *Node {
+	tb.Helper()
 	ctx := context.Background()
 	bounds := foundation.Bounds{
 		Min: foundation.Vec2{X: -1e6, Y: -1e6}, Max: foundation.Vec2{X: 1e6, Y: 1e6},
@@ -72,6 +77,13 @@ func newTickFixture(tb testing.TB, kv authoritykv.Store) *Node {
 	if err != nil {
 		tb.Fatal(err)
 	}
+	var workIndex *authority.WorkIndex
+	if scoped {
+		workIndex, err = store.EnsureRevisionedWorkIndex(ctx)
+		if err != nil {
+			tb.Fatal(err)
+		}
+	}
 	if err := store.Attach(ctx, member); err != nil {
 		tb.Fatal(err)
 	}
@@ -84,7 +96,7 @@ func newTickFixture(tb testing.TB, kv authoritykv.Store) *Node {
 		tb.Fatal(err)
 	}
 	node := &Node{
-		config: mesh.Config{Bounds: bounds, TickInterval: time.Millisecond}, member: member, store: store,
+		config: mesh.Config{Bounds: bounds, TickInterval: time.Millisecond}, member: member, store: store, workIndex: workIndex,
 		known: make(map[foundation.EntityID]knownProjection), feed: meshreplica.NewFeed(member.Incarnation, 64),
 	}
 	node.topology.Store(top)

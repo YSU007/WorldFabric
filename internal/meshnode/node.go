@@ -36,7 +36,7 @@ type Node struct {
 	http              *http.Client
 	space             *world.Space
 	topology          atomic.Pointer[meshTopology]
-	projectedTopology atomic.Uint64
+	projectedTopology atomic.Int64
 	loaded            atomic.Bool
 	topologyHydration sync.Mutex
 	public            interest.Region
@@ -188,6 +188,9 @@ func (n *Node) Run(ctx context.Context) error {
 			run(background)
 		}()
 	}
+	if n.store != nil {
+		start(n.runTopologyRecovery)
+	}
 	if n.store != nil && n.member.Node == n.config.BalanceLeader && n.config.BalanceInterval > 0 {
 		start(n.runBalance)
 	}
@@ -208,7 +211,7 @@ func (n *Node) Run(ctx context.Context) error {
 			started := time.Now()
 			n.load.tickLag.Store(int64(started.Sub(scheduled)))
 			err := n.tick(ctx)
-			if errors.Is(err, ErrInactiveCell) {
+			if errors.Is(err, ErrInactiveCell) || errors.Is(err, errFrozenCell) {
 				n.loaded.Store(false)
 				continue
 			}

@@ -156,11 +156,41 @@ func (s *Store) ListTick(ctx context.Context) ([]Record, error) {
 	return s.list(ctx, true)
 }
 
+type tickSnapshotReader interface {
+	ListRevision(context.Context, string) ([]authoritykv.Value, int64, error)
+}
+
+// SupportsTickListRevision reports whether a full tick list includes the
+// committed revision of the entire prefix snapshot.
+func (s *Store) SupportsTickListRevision() bool {
+	_, ok := s.kv.(tickSnapshotReader)
+	return ok
+}
+
+// ListTickRevision returns the ordered tick records and their snapshot
+// revision. Backends without prefix revisions return zero.
+func (s *Store) ListTickRevision(ctx context.Context, forMotion bool) ([]Record, int64, error) {
+	if backend, ok := s.kv.(tickSnapshotReader); ok {
+		values, revision, err := backend.ListRevision(ctx, s.prefix+"records/")
+		if err != nil {
+			return nil, 0, err
+		}
+		out, err := s.decodeList(values, forMotion)
+		return out, revision, err
+	}
+	out, err := s.list(ctx, forMotion)
+	return out, 0, err
+}
+
 func (s *Store) list(ctx context.Context, forTick bool) ([]Record, error) {
 	values, err := s.kv.List(ctx, s.prefix+"records/")
 	if err != nil {
 		return nil, err
 	}
+	return s.decodeList(values, forTick)
+}
+
+func (s *Store) decodeList(values []authoritykv.Value, forTick bool) ([]Record, error) {
 	out := make([]Record, 0, len(values))
 	for _, value := range values {
 		r, err := decodeRecord(value)

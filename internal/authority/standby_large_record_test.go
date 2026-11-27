@@ -66,7 +66,7 @@ func TestStandbyLargeRecordKeepsProgressAtomic(t *testing.T) {
 	kv.recordKey = s.recordKey(original.Authority.Entity)
 	normal := createAt(t, s, source, 8)
 	ordinary := mesh.TopologyPlan{ID: "ordinary", ExpectedVersion: 1, Assignments: topologyAssignments(6, source.Node)}
-	if _, err := s.ApplyTopology(ctx, ordinary); !errors.Is(err, ErrTopologyLimit) || kv.attempts != 0 {
+	if _, err := s.applyTopology(ctx, ordinary); !errors.Is(err, ErrTopologyLimit) || kv.attempts != 0 {
 		t.Fatalf("explicit topology exceeded its unchanged local budget: attempts=%d err=%v", kv.attempts, err)
 	}
 

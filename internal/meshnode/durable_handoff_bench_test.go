@@ -259,7 +259,11 @@ func newControlledHandoff(tb testing.TB, ctx context.Context, kv authoritykv.Sto
 		}
 		// Prime the topology's empty projection before spawning the cohort.
 		// A later query therefore observes the activation, not a lazy reload.
-		if err := node.hydrateTopology(ctx, topology); err != nil {
+		published, err := node.currentTopology(ctx)
+		if err != nil {
+			tb.Fatal(err)
+		}
+		if err := node.hydrateTopology(ctx, published); err != nil {
 			tb.Fatal(err)
 		}
 	}

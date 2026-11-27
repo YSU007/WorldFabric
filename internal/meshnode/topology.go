@@ -3,6 +3,7 @@ package meshnode
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"distributed_world_engine/engine/foundation"
@@ -14,10 +15,13 @@ import (
 var (
 	ErrInactiveCell     = errors.New("worker cell is not assigned in the active topology")
 	ErrTopologyChanging = errors.New("topology changed during regional query")
+	errFrozenCell       = fmt.Errorf("%w: cell is unavailable during topology staging", ErrTopologyChanging)
 )
 
 type meshTopology struct {
 	value     mesh.Topology
+	revision  int64
+	frozen    map[foundation.CellID]struct{}
 	partition *partition.Fixed
 	byCell    map[foundation.CellID]mesh.Assignment
 	byNode    map[foundation.NodeID]mesh.Assignment
@@ -45,20 +49,27 @@ func (n *Node) currentTopology(ctx context.Context) (*meshTopology, error) {
 	if n.store == nil {
 		return cached, nil
 	}
-	value, err := n.store.Topology(ctx)
+	state, err := n.store.TopologyState(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if cached != nil && cached.value.Version >= value.Version {
+	if cached != nil && cached.revision >= state.Revision {
 		return cached, nil
 	}
-	next, err := newTopology(value)
+	next, err := newTopology(state.Topology)
 	if err != nil {
 		return nil, err
+	}
+	next.revision = state.Revision
+	if len(state.FrozenCells) != 0 {
+		next.frozen = make(map[foundation.CellID]struct{}, len(state.FrozenCells))
+		for _, cell := range state.FrozenCells {
+			next.frozen[cell] = struct{}{}
+		}
 	}
 	for {
 		latest := n.topology.Load()
-		if latest != nil && latest.value.Version >= value.Version {
+		if latest != nil && latest.revision >= state.Revision {
 			return latest, nil
 		}
 		if n.topology.CompareAndSwap(latest, next) {
@@ -95,6 +106,9 @@ func (n *Node) activeAssignment(top *meshTopology) (mesh.Assignment, error) {
 	if !ok || assignment.Cell != n.member.Cell {
 		return mesh.Assignment{}, ErrInactiveCell
 	}
+	if _, frozen := top.frozen[assignment.Cell]; frozen {
+		return mesh.Assignment{}, errFrozenCell
+	}
 	return assignment, nil
 }
 
@@ -112,12 +126,12 @@ func configuredAssignment(config mesh.Config, node foundation.NodeID) (mesh.Assi
 	return mesh.Assignment{}, false
 }
 
-func (n *Node) requireProjectionTopology(ctx context.Context, version uint64) error {
+func (n *Node) requireProjectionTopology(ctx context.Context, revision int64) error {
 	live, err := n.currentTopology(ctx)
 	if err != nil {
 		return err
 	}
-	if live.value.Version != version {
+	if live.revision != revision {
 		return ErrTopologyChanging
 	}
 	_, err = n.activeAssignment(live)
@@ -125,17 +139,20 @@ func (n *Node) requireProjectionTopology(ctx context.Context, version uint64) er
 }
 
 func (n *Node) hydrateTopology(ctx context.Context, top *meshTopology) error {
-	if n.store == nil || n.projectedTopology.Load() >= top.value.Version {
+	if n.store == nil {
 		return nil
 	}
 	if _, err := n.activeAssignment(top); err != nil {
-		// An idle standby may route a regional query to active peers. It
-		// must not consume its own work horizon before publication.
-		return nil
+		if errors.Is(err, ErrInactiveCell) {
+			// An idle standby can relay queries without consuming a local
+			// work horizon.
+			return nil
+		}
+		return err
 	}
 	n.topologyHydration.Lock()
 	defer n.topologyHydration.Unlock()
-	if n.projectedTopology.Load() >= top.value.Version {
+	if n.projectedTopology.Load() >= top.revision {
 		return nil
 	}
 	var work authority.WorkSnapshot
@@ -149,7 +166,7 @@ func (n *Node) hydrateTopology(ctx context.Context, top *meshTopology) error {
 	if err != nil {
 		return err
 	}
-	if err := n.requireProjectionTopology(ctx, top.value.Version); err != nil {
+	if err := n.requireProjectionTopology(ctx, top.revision); err != nil {
 		return err
 	}
 	if n.workIndex != nil {
@@ -160,6 +177,6 @@ func (n *Node) hydrateTopology(ctx context.Context, top *meshTopology) error {
 	if err != nil {
 		return err
 	}
-	n.projectedTopology.Store(top.value.Version)
+	n.markProjectedTopology(top.revision)
 	return nil
 }

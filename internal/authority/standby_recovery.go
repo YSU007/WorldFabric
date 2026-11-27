@@ -333,21 +333,37 @@ func (s *Store) standbyScanPrefix(recovery standbyRecovery) string {
 	}
 }
 
-type standbyPageRow struct {
+type recordPageRow struct {
 	cursor string
 	value  authoritykv.Value
 }
 
-func (s *Store) standbyPage(ctx context.Context, recovery standbyRecovery) ([]standbyPageRow, bool, error) {
-	prefix := s.standbyScanPrefix(recovery)
-	values, more, err := authoritykv.ReadPage(ctx, s.kv, prefix, recovery.After, standbyPageSize)
+func (s *Store) standbyPage(ctx context.Context, recovery standbyRecovery) ([]recordPageRow, bool, error) {
+	var node foundation.NodeID
+	switch recovery.Scan {
+	case standbyScanTarget:
+		node = recovery.Target.Node
+	case standbyScanPrevious:
+		node = recovery.PreviousTargets[recovery.PreviousIndex]
+	case standbyScanSource:
+		node = recovery.Failed
+	}
+	return s.readRecordPage(ctx, node, recovery.After)
+}
+
+func (s *Store) readRecordPage(ctx context.Context, node foundation.NodeID, after string) ([]recordPageRow, bool, error) {
+	prefix := s.prefix + "records/"
+	if node != "" {
+		prefix = s.workPrefix(node)
+	}
+	values, more, err := authoritykv.ReadPage(ctx, s.kv, prefix, after, standbyPageSize)
 	if err != nil {
 		return nil, false, err
 	}
-	rows := make([]standbyPageRow, 0, len(values))
-	if recovery.Scan == standbyScanLegacy {
+	rows := make([]recordPageRow, 0, len(values))
+	if node == "" {
 		for _, value := range values {
-			rows = append(rows, standbyPageRow{cursor: value.Key, value: value})
+			rows = append(rows, recordPageRow{cursor: value.Key, value: value})
 		}
 		return rows, more, nil
 	}
@@ -372,13 +388,13 @@ func (s *Store) standbyPage(ctx context.Context, recovery standbyRecovery) ([]st
 		if !found {
 			return nil, false, ErrWorkIndexSchema
 		}
-		rows = append(rows, standbyPageRow{cursor: values[i].Key, value: value})
+		rows = append(rows, recordPageRow{cursor: values[i].Key, value: value})
 	}
 	return rows, more, nil
 }
 
 func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, member mesh.Member, recovery standbyRecovery,
-	base []authoritykv.Check, rows []standbyPageRow, more bool,
+	base []authoritykv.Check, rows []recordPageRow, more bool,
 ) error {
 	checks := append([]authoritykv.Check(nil), base...)
 	var writes []authoritykv.Write
@@ -434,15 +450,7 @@ func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, mem
 	}
 	singleRecord := len(rows) == 1 && len(writes) != 0
 	writes = append(writes, progress)
-	err = s.commitStandby(ctx, checks, writes)
-	if !singleRecord || !errors.Is(err, ErrTopologyLimit) || len(checks)+len(writes) > maxTopologyOperations {
-		return err
-	}
-
-	// An admitted record can exceed the advisory batch byte budget. In
-	// that case, let the backend enforce its request limit while keeping
-	// the record, work index, and cursor in the same transaction.
-	ok, err := s.kv.Transact(ctx, checks, writes)
+	ok, err := s.commitTopologyPage(ctx, checks, writes, singleRecord)
 	if err == nil && !ok {
 		return ErrConflict
 	}

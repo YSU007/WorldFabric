@@ -28,10 +28,12 @@ func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.Vi
 	if err != nil {
 		return nil, err
 	}
-	if err := n.hydrateTopology(ctx, top); err != nil {
-		return nil, err
-	}
 	candidates := top.partition.Intersect(nil, bounds)
+	for _, cell := range candidates {
+		if _, frozen := top.frozen[cell]; frozen {
+			return nil, errFrozenCell
+		}
+	}
 	var members map[foundation.NodeID]mesh.Member
 	byID := make(map[foundation.EntityID]ghost.Replica)
 	merge := func(replica ghost.Replica) {
@@ -45,6 +47,9 @@ func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.Vi
 		owner := top.byCell[cell].Node
 		if owner == n.member.Node {
 			if n.store != nil {
+				if err := n.hydrateTopology(ctx, top); err != nil {
+					return nil, err
+				}
 				for _, replica := range n.localReplicas(bounds) {
 					merge(replica)
 				}
@@ -69,7 +74,9 @@ func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.Vi
 		if !ok || peer.Cell != cell {
 			return nil, fmt.Errorf("%w: cell %s", ErrPeerUnavailable, cell)
 		}
-		replicas, err := n.cache.Pull(ctx, string(peer.Node)+"\x00"+string(peer.Cell)+"\x00"+peer.Incarnation+"\x00"+strconv.FormatUint(top.value.Version, 10), bounds,
+		source := string(peer.Node) + "\x00" + string(peer.Cell) + "\x00" + peer.Incarnation + "\x00" +
+			strconv.FormatUint(top.value.Version, 10) + "\x00" + strconv.FormatInt(top.revision, 10)
+		replicas, err := n.cache.Pull(ctx, source, bounds,
 			func(ctx context.Context, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
 				request.TopologyVersion = top.value.Version
 				frame, err := n.remoteReplicaFrame(ctx, peer, request)

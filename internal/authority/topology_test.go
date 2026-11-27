@@ -1,11 +1,9 @@
 package authority
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"slices"
-	"strconv"
 	"testing"
 
 	"distributed_world_engine/engine/entity"
@@ -332,38 +330,59 @@ func TestTopologyRejectsInvalidBasesAndAtomicLimits(t *testing.T) {
 		}
 		assertTopologyVersion(t, s, 1)
 	})
-	t.Run("operation count", func(t *testing.T) {
-		s, west, _ := setupTopology(t, authoritykv.NewMemory())
+	t.Run("operation count falls back to batches", func(t *testing.T) {
+		s, west, east := setupTopology(t, authoritykv.NewMemory())
 		first := createAt(t, s, west, 8)
 		for range maxTopologyOperations / 2 {
 			createAt(t, s, west, 8)
 		}
-		plan := mesh.TopologyPlan{ID: "too-many-ops", ExpectedVersion: 1, Assignments: topologyAssignments(6, west.Node)}
-		if _, err := s.ApplyTopology(ctx, plan); !errors.Is(err, ErrTopologyLimit) {
-			t.Fatalf("oversized transaction = %v", err)
+		plan := mesh.TopologyPlan{ID: "requires-batches", ExpectedVersion: 1, Assignments: topologyAssignments(6, west.Node)}
+		if _, err := s.applyTopology(ctx, plan); !errors.Is(err, ErrTopologyLimit) {
+			t.Fatalf("single transaction exceeded its expense limit: %v", err)
 		}
 		assertTopologyVersion(t, s, 1)
 		if r := storedRecord(t, s, first.Authority.Entity); r.Authority != first.Authority {
-			t.Fatalf("failed transaction moved the entity: %+v", r)
+			t.Fatalf("failed atomic transaction moved the entity: %+v", r)
+		}
+		top, err := s.ApplyTopology(ctx, plan)
+		if err != nil || top.Version != 2 || top.ChangeID != plan.ID {
+			t.Fatalf("bounded fallback failed: %+v %v", top, err)
+		}
+		if r := storedRecord(t, s, first.Authority.Entity); r.Authority.Node != east.Node ||
+			r.Authority.Epoch != first.Authority.Epoch+1 || r.State.Position != first.State.Position || r.Fencing == first.Fencing {
+			t.Fatalf("bounded fallback did not transfer state: %+v", r)
 		}
 	})
-	t.Run("encoded state size", func(t *testing.T) {
-		s, west, _ := setupTopology(t, authoritykv.NewMemory())
-		spec := entity.Spec{Kind: "large", Position: foundation.Vec2{X: 8}, Components: map[string]entity.Component{}}
-		for i := range 12 {
-			spec.Components[strconv.Itoa(i)] = entity.Component{Data: bytes.Repeat([]byte{'a'}, entity.MaxComponentBytes)}
-		}
-		r, err := s.Create(ctx, west, spec)
+	t.Run("encoded state size preflight rejects before writes", func(t *testing.T) {
+		kv := &standbyLargeRecordKV{failoverGeometryKV: &failoverGeometryKV{
+			handoffKV: &handoffKV{Memory: authoritykv.NewMemory()},
+		}}
+		s, west, _ := setupTopology(t, kv)
+		prefix := createAt(t, s, west, 7)
+		r, err := s.Create(ctx, west, largeStandbySpec())
 		if err != nil {
 			t.Fatal(err)
 		}
-		plan := mesh.TopologyPlan{ID: "bytes-too-large", ExpectedVersion: 1, Assignments: topologyAssignments(6, west.Node)}
-		if _, err := s.ApplyTopology(ctx, plan); !errors.Is(err, ErrTopologyLimit) {
+		kv.recordKey, kv.reject = s.recordKey(r.Authority.Entity), true
+		plan := mesh.TopologyPlan{ID: "backend-size-limit", ExpectedVersion: 1, Assignments: topologyAssignments(6, west.Node)}
+		if _, err := s.ApplyTopology(ctx, plan); !errors.Is(err, ErrTopologyLimit) || !errors.Is(err, authoritykv.ErrRejected) {
 			t.Fatalf("oversized record transfer = %v", err)
 		}
 		assertTopologyVersion(t, s, 1)
-		if live := storedRecord(t, s, r.Authority.Entity); live.Authority != r.Authority {
-			t.Fatalf("failed transfer moved the entity: %+v", live)
+		for _, original := range []Record{prefix, r} {
+			live := storedRecord(t, s, original.Authority.Entity)
+			if live.Authority != original.Authority || live.Revision != original.Revision {
+				t.Fatalf("preflight changed authority before rejecting a record: %+v", live.Authority)
+			}
+		}
+		if _, err := s.TopologyProgress(ctx); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("preflight rejection left an active reservation: %v", err)
+		}
+		if _, err := s.ApplyTopology(ctx, plan); !errors.Is(err, ErrTopologyCanceled) {
+			t.Fatalf("the original ID was re-used after self-cancel: %v", err)
+		}
+		if _, err := s.Create(ctx, west, entity.Spec{Kind: "unfrozen", Position: foundation.Vec2{X: 2}}); err != nil {
+			t.Fatalf("preflight rejection did not restore writes: %v", err)
 		}
 	})
 }

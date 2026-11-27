@@ -164,11 +164,12 @@ func (n *Node) applyDurable(ctx context.Context, current authority.Record, comma
 }
 
 type motionTick struct {
-	records         []authority.Record
-	work            authority.WorkSnapshot
-	jobs            []int
-	now             time.Time
-	topologyVersion uint64
+	records          []authority.Record
+	work             authority.WorkSnapshot
+	jobs             []int
+	now              time.Time
+	topologyRevision int64
+	motionReadback   bool
 }
 
 func (n *Node) durableTick(ctx context.Context) error {
@@ -180,8 +181,11 @@ func (n *Node) durableTick(ctx context.Context) error {
 	jobFailures := n.runTickJobs(ctx, sample.records, sample.jobs, sample.now)
 	n.load.observeTickStage(tickStageEntityJobs, jobStart, jobFailures)
 	publishStart := time.Now()
-	if sample.topologyVersion != 0 {
-		if err := n.requireProjectionTopology(ctx, sample.topologyVersion); err != nil {
+	// Slow jobs and motion readbacks can load fresh canonical rows after
+	// sampling. Revision-acknowledged motion results were built under the
+	// transaction's topology fence.
+	if len(sample.jobs) != 0 || sample.motionReadback {
+		if err := n.requireProjectionTopology(ctx, sample.topologyRevision); err != nil {
 			n.load.observeTickStage(tickStagePublish, publishStart, err)
 			return errors.Join(failures, jobFailures, err)
 		}
@@ -192,6 +196,9 @@ func (n *Node) durableTick(ctx context.Context) error {
 		publishErr = n.installWork(sample.work)
 	} else {
 		publishErr = n.install(sample.records...)
+	}
+	if publishErr == nil {
+		n.markProjectedTopology(sample.topologyRevision)
 	}
 	n.load.observeTickStage(tickStagePublish, publishStart, publishErr)
 	return errors.Join(failures, jobFailures, publishErr)
@@ -205,30 +212,46 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	defer n.motionMu.Unlock()
 	var records []authority.Record
 	var work authority.WorkSnapshot
+	var revision int64
+	var before *meshTopology
 	var err error
-	var topologyVersion uint64
-	if n.configuredStandby() {
-		top, err := n.currentTopology(ctx)
+	revisioned := n.workIndex != nil || n.store.SupportsTickListRevision()
+	// A cached inactive or frozen assignment only gives us a reason to
+	// check admission before scanning. A current read can admit it again.
+	var cachedAdmission error
+	if cached := n.topology.Load(); cached != nil {
+		_, cachedAdmission = n.activeAssignment(cached)
+	}
+	if !revisioned || cachedAdmission != nil {
+		before, err = n.currentTopology(ctx)
+		if err == nil {
+			_, err = n.activeAssignment(before)
+		}
 		if err != nil {
 			n.load.observeTickStage(tickStageSample, sampleStart, err)
 			return nil, err
 		}
-		if _, err := n.activeAssignment(top); err != nil {
-			return nil, err
-		}
-		topologyVersion = top.value.Version
 	}
 	integrate := n.config.SimulationMode != simulation.EventDriven
 	if n.workIndex != nil {
 		work, err = n.workIndex.List(ctx, n.member.Node, integrate)
-		records = work.Records
-	} else if integrate {
-		records, err = n.store.ListTick(ctx)
+		records, revision = work.Records, work.Revision
 	} else {
-		records, err = n.store.List(ctx)
+		records, revision, err = n.store.ListTickRevision(ctx, integrate)
 	}
-	if err == nil && topologyVersion != 0 {
-		err = n.requireProjectionTopology(ctx, topologyVersion)
+	var top *meshTopology
+	if err == nil {
+		top, err = n.currentTopology(ctx)
+	}
+	if err == nil {
+		// If the latest topology key did not change since the prefix
+		// snapshot, the sample and any later canonical reads share that
+		// topology. Public routing versions cannot detect a freeze and thaw.
+		if top.revision <= 0 || (revisioned && top.revision > revision) || (!revisioned && top.revision != before.revision) {
+			err = ErrTopologyChanging
+		} else {
+			_, err = n.activeAssignment(top)
+		}
 	}
 	n.load.observeTickStage(tickStageSample, sampleStart, err)
 	if err != nil {
@@ -238,13 +261,15 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	var failures error
 	var writer *authority.MotionWriter
 	var motionPrepared bool
+	var motionReadback bool
 	var pending [authority.MaxMotionBatch]authority.Record
 	var indices [authority.MaxMotionBatch]int
 	var jobs []int
 	size := 0
 	flush := func() {
 		if size != 0 {
-			err := n.flushMotion(ctx, writer, records, pending[:size], indices[:size], now, &jobs)
+			readback, err := n.flushMotion(ctx, writer, records, pending[:size], indices[:size], now, &jobs)
+			motionReadback = motionReadback || readback
 			if err != nil {
 				failures = errors.Join(failures, err)
 			}
@@ -270,6 +295,11 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 			if !motionPrepared {
 				motionPrepared = true
 				writer, err = n.store.PrepareMotion(ctx, n.identity())
+				if errors.Is(err, authority.ErrFrozen) || (writer != nil && writer.TopologyRevision() != top.revision) {
+					err = errors.Join(ErrTopologyChanging, err)
+					n.load.observeTickStage(tickStageMotionBatch, now, err)
+					return nil, err
+				}
 				if err != nil {
 					failures = errors.Join(failures, err)
 				}
@@ -293,37 +323,39 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	}
 	flush()
 	n.load.observeTickStage(tickStageMotionBatch, now, failures)
-	return &motionTick{records: records, work: work, jobs: jobs, now: now, topologyVersion: topologyVersion}, failures
+	return &motionTick{
+		records: records, work: work, jobs: jobs, now: now, topologyRevision: top.revision, motionReadback: motionReadback,
+	}, failures
 }
 
 func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, records, pending []authority.Record,
 	indices []int, now time.Time, jobs *[]int,
-) error {
-	updated, err := writer.Commit(ctx, pending, now, n.config.TickInterval)
+) (bool, error) {
+	updated, readback, err := writer.CommitWithReadback(ctx, pending, now, n.config.TickInterval)
 	if err == nil {
 		for i, next := range updated {
 			records[indices[i]] = next
 		}
-		return nil
+		return readback, nil
 	}
 	// These failures establish that the transaction applied none of its
 	// writes. Isolate the offending row so unrelated movers can progress.
 	if errors.Is(err, authoritykv.ErrResultUnknown) || (!errors.Is(err, authority.ErrConflict) &&
 		!errors.Is(err, authority.ErrMotionLimit) && !errors.Is(err, authority.ErrMotionRecord) && !errors.Is(err, entity.ErrExhausted)) {
-		return err
+		return false, err
 	}
 	if len(pending) > 1 {
 		middle := len(pending) / 2
-		left := n.flushMotion(ctx, writer, records, pending[:middle], indices[:middle], now, jobs)
-		right := n.flushMotion(ctx, writer, records, pending[middle:], indices[middle:], now, jobs)
-		return errors.Join(left, right)
+		leftReadback, left := n.flushMotion(ctx, writer, records, pending[:middle], indices[:middle], now, jobs)
+		rightReadback, right := n.flushMotion(ctx, writer, records, pending[middle:], indices[middle:], now, jobs)
+		return leftReadback || rightReadback, errors.Join(left, right)
 	}
 	if !errors.Is(err, authority.ErrMotionLimit) {
-		return err
+		return false, err
 	}
 	// Run the scalar fallback outside the current-cell write barrier.
 	*jobs = append(*jobs, indices[0])
-	return nil
+	return false, nil
 }
 
 func (n *Node) tickEntity(ctx context.Context, current authority.Record, now time.Time) (authority.Record, error) {

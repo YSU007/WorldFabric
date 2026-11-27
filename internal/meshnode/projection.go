@@ -19,6 +19,14 @@ type publishedProjection struct {
 	replicas []ghost.Replica
 }
 
+func (n *Node) markProjectedTopology(revision int64) {
+	for previous := n.projectedTopology.Load(); revision > previous; previous = n.projectedTopology.Load() {
+		if n.projectedTopology.CompareAndSwap(previous, revision) {
+			return
+		}
+	}
+}
+
 func (n *Node) owns(record authority.Record) bool {
 	a := record.Authority
 	return a.Node == n.member.Node && a.Cell == n.member.Cell && a.Incarnation == n.member.Incarnation

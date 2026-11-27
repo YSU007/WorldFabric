@@ -31,6 +31,7 @@ type TopologyPlan struct {
 	ID              string       `json:"id"`
 	ExpectedVersion uint64       `json:"expected_version"`
 	Assignments     []Assignment `json:"assignments"`
+	Staged          bool         `json:"staged,omitempty"`
 }
 
 type Standby struct {

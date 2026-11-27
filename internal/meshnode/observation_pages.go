@@ -34,13 +34,14 @@ const (
 )
 
 type observation struct {
-	scope    observationScope
-	topology uint64
-	replica  *mesh.ReplicaPageVersion
-	pages    [][]json.RawMessage
-	bytes    int
-	expires  time.Time
-	timer    *time.Timer
+	scope            observationScope
+	topology         uint64
+	topologyRevision int64
+	replica          *mesh.ReplicaPageVersion
+	pages            [][]json.RawMessage
+	bytes            int
+	expires          time.Time
+	timer            *time.Timer
 }
 
 // observationPages retains immutable encoded rows and reserves slots before
@@ -141,7 +142,7 @@ func (p *observationPages) start(ctx context.Context, build func(context.Context
 	return snapshot.page(token, 0), nil
 }
 
-func (p *observationPages) next(scope observationScope, req mesh.PageCursor, topology uint64) (mesh.ObservationPage[json.RawMessage], error) {
+func (p *observationPages) next(scope observationScope, req mesh.PageCursor, top *meshTopology) (mesh.ObservationPage[json.RawMessage], error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.expire(time.Now())
@@ -149,7 +150,7 @@ func (p *observationPages) next(scope observationScope, req mesh.PageCursor, top
 	if !found || snapshot.scope != scope {
 		return mesh.ObservationPage[json.RawMessage]{}, errPageGone
 	}
-	if snapshot.topology != topology {
+	if snapshot.topology != top.value.Version || snapshot.topologyRevision != top.revision {
 		p.remove(req.Cursor, snapshot)
 		return mesh.ObservationPage[json.RawMessage]{}, errPageGone
 	}
@@ -257,27 +258,28 @@ func (n *Node) serveObservation(w http.ResponseWriter, r *http.Request, scope ob
 		mesh.WriteJSON(w, http.StatusOK, mesh.Empty{})
 		return
 	}
-	version, err := n.observationVersion(ctx)
+	top, err := n.observationTopology(ctx)
 	if err != nil {
 		writePageError(w, err)
 		return
 	}
 	var page mesh.ObservationPage[json.RawMessage]
 	if req.Cursor != "" {
-		page, err = n.pages.next(scope, req, version)
+		page, err = n.pages.next(scope, req, top)
 	} else {
 		page, err = n.pages.start(ctx, func(ctx context.Context) (observation, error) {
-			state, err := capture(ctx, version)
+			state, err := capture(ctx, top.value.Version)
 			if err != nil {
 				return observation{}, err
 			}
-			current, err := n.observationVersion(ctx)
+			current, err := n.observationTopology(ctx)
 			if err != nil {
 				return observation{}, err
 			}
-			if current != version {
+			if current.revision != top.revision || current.value.Version != top.value.Version {
 				return observation{}, errPageGone
 			}
+			state.topologyRevision = top.revision
 			return state, nil
 		})
 	}
@@ -294,15 +296,15 @@ func (n *Node) serveObservation(w http.ResponseWriter, r *http.Request, scope ob
 	}
 }
 
-func (n *Node) observationVersion(ctx context.Context) (uint64, error) {
+func (n *Node) observationTopology(ctx context.Context) (*meshTopology, error) {
 	topology, err := n.currentTopology(ctx)
 	if err == nil && n.store != nil {
 		err = n.store.CheckMember(ctx, n.identity())
 	}
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return topology.value.Version, ctx.Err()
+	return topology, ctx.Err()
 }
 
 func writePageError(w http.ResponseWriter, err error) {

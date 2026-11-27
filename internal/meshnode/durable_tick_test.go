@@ -158,14 +158,14 @@ type revisionedTickBackend interface {
 
 type tickTransactionCounter struct {
 	revisionedTickBackend
-	operations  []int
+	checks      []int
 	writes      []int
 	results     []error
 	rejectWrite func(int) error
 }
 
 func (kv *tickTransactionCounter) TransactRevision(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, int64, error) {
-	kv.operations = append(kv.operations, len(checks)+len(writes))
+	kv.checks = append(kv.checks, len(checks))
 	kv.writes = append(kv.writes, len(writes))
 	if kv.rejectWrite != nil {
 		if err := kv.rejectWrite(len(writes)); err != nil {
@@ -186,12 +186,12 @@ func TestDurableTickSubmitsOnlyBoundedTransactions(t *testing.T) {
 	for range movers {
 		tickMover(t, n)
 	}
-	kv.operations, kv.writes = nil, nil
+	kv.checks, kv.writes = nil, nil
 	if err := n.tick(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(kv.writes, []int{48, 48, 32}) || !slices.Equal(kv.operations, []int{98, 98, 66}) {
-		t.Fatalf("wrote batch sizes %v, total operations %v", kv.writes, kv.operations)
+	if !slices.Equal(kv.writes, []int{64, 64}) || !slices.Equal(kv.checks, []int{66, 66}) {
+		t.Fatalf("batch comparisons %v, writes %v", kv.checks, kv.writes)
 	}
 	for id := foundation.EntityID(1); id <= movers; id++ {
 		committed := readTickMover(t, n, id)
@@ -213,14 +213,14 @@ func TestDurableTickSplitsBatchesWithWorkIndexWrites(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	kv.operations, kv.writes = nil, nil
+	kv.checks, kv.writes = nil, nil
 	if err := n.tick(ctx); err != nil {
 		t.Fatal(err)
 	}
 	// Each successful write set includes one record and one work-index key
-	// per entity. The combined cohort exceeds the local operation budget.
-	if !slices.Equal(kv.writes, []int{48, 48}) || !slices.Equal(kv.operations, []int{74, 74}) {
-		t.Fatalf("wrote batch sizes %v, total operations %v", kv.writes, kv.operations)
+	// per entity. The write list for the full cohort exceeds its own budget.
+	if !slices.Equal(kv.writes, []int{64, 64}) || !slices.Equal(kv.checks, []int{34, 34}) {
+		t.Fatalf("batch comparisons %v, writes %v", kv.checks, kv.writes)
 	}
 	for id := foundation.EntityID(1); id <= authority.MaxMotionBatch; id++ {
 		committed := readTickMover(t, n, id)
@@ -281,13 +281,13 @@ func TestDurableTickSplitsNativeMotionTransactionLimit(t *testing.T) {
 	for range authority.MaxMotionBatch {
 		tickMover(t, n)
 	}
-	kv.operations, kv.writes, kv.results = nil, nil, nil
+	kv.checks, kv.writes, kv.results = nil, nil, nil
 	if err := n.tick(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(kv.writes, []int{48, 24, 24}) || !slices.Equal(kv.operations, []int{98, 50, 50}) ||
+	if !slices.Equal(kv.writes, []int{64, 32, 32}) || !slices.Equal(kv.checks, []int{66, 34, 34}) ||
 		!errors.Is(kv.results[0], authoritykv.ErrTransactionLimit) || kv.results[1] != nil || kv.results[2] != nil {
-		t.Fatalf("writes %v with total ops %v and results %v", kv.writes, kv.operations, kv.results)
+		t.Fatalf("batch comparisons %v, writes %v, results %v", kv.checks, kv.writes, kv.results)
 	}
 	for id := foundation.EntityID(1); id <= authority.MaxMotionBatch; id++ {
 		current := readTickMover(t, n, id)
@@ -295,7 +295,7 @@ func TestDurableTickSplitsNativeMotionTransactionLimit(t *testing.T) {
 			t.Fatalf("expected one motion per entity after split, got %+v", current)
 		}
 	}
-	t.Logf("native etcd write sets %v; full batch rejected: %v", kv.writes, kv.results[0])
+	t.Logf("native etcd comparison and write lists %v and %v, full batch rejected: %v", kv.checks, kv.writes, kv.results[0])
 }
 
 func TestActivationWaitsForDestinationMotionBatch(t *testing.T) {

@@ -13,7 +13,7 @@ import (
 )
 
 // BenchmarkDurableWorkTick measures fixed ticks with a warmed V2 work index.
-// Set DWE_BENCH_ETCD to measure native KV requests alongside sample latency.
+// Set DWE_BENCH_ETCD to measure native KV requests and Tick stage latency.
 func BenchmarkDurableWorkTick(b *testing.B) {
 	const (
 		active    = 128
@@ -54,6 +54,7 @@ func BenchmarkDurableWorkTick(b *testing.B) {
 
 	requestsBefore := requests.Load()
 	sampleBefore := node.load.tickStages[tickStageSample].nanos.Load()
+	motionBefore := node.load.tickStages[tickStageMotionBatch].nanos.Load()
 	b.ReportAllocs()
 	b.ResetTimer()
 	b.StartTimer()
@@ -67,6 +68,7 @@ func BenchmarkDurableWorkTick(b *testing.B) {
 		b.ReportMetric(float64(requests.Load()-requestsBefore)/float64(b.N), "kv_http/op")
 	}
 	b.ReportMetric(float64(node.load.tickStages[tickStageSample].nanos.Load()-sampleBefore)/float64(b.N), "sample_ns/op")
+	b.ReportMetric(float64(node.load.tickStages[tickStageMotionBatch].nanos.Load()-motionBefore)/float64(b.N), "motion_ns/op")
 
 	rows, err := node.store.List(ctx)
 	if err != nil || len(rows) != len(initial) {

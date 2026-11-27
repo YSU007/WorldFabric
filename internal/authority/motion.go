@@ -17,11 +17,11 @@ import (
 
 const (
 	// MaxMotionBatch bounds the number of entities in a same-cell transaction.
-	MaxMotionBatch = 48
-	// Count both comparisons and writes against the operation budget. The
-	// member and topology checks and any work-index writes share this budget.
-	maxMotionOperations = 128
-	maxMotionBytes      = 768 << 10
+	MaxMotionBatch = 64
+	// etcd bounds the comparison and success lists independently. Keep space
+	// below the default limit for each list, including any work-index puts.
+	maxMotionOperationsPerList = 96
+	maxMotionBytes             = 768 << 10
 )
 
 var (
@@ -221,7 +221,7 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 			encodedBytes += len(key) + len(workIndexV1)
 			writes = append(writes, authoritykv.Write{Key: key, Data: workIndexV1})
 		}
-		if len(checks)+len(writes) > maxMotionOperations || encodedBytes > maxMotionBytes {
+		if len(checks) > maxMotionOperationsPerList || len(writes) > maxMotionOperationsPerList || encodedBytes > maxMotionBytes {
 			return nil, false, ErrMotionLimit
 		}
 		results = append(results, result)

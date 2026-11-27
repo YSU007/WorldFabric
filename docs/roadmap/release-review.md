@@ -85,4 +85,8 @@
 
 - 固定和混合 Tick 可显式启用热行修订证明。八 Worker 的两个等量窗口中，最慢节点从 8.302 到 9.717 Hz、从 8.794 到 9.801 Hz。应用错误为零，18 Hz 目标仍待达到。数据已用两种方式验证。 [发压与配置](../benchmark/phase-9-revision-hinted-runtime-results.md)
 
+- 逐行运动写入的本机三组对照已覆盖并发速度命令。放开该命令的等待后，最慢 Worker 为 5.779 Hz、跳过 2,007 行，研究分支保留。 [三组对照](../benchmark/phase-9-row-cas-runtime-results.md)
+
+- 热行配置的本机十分钟窗口完成 15,360 次输入，应用与 Tick 失败均为零。最慢 Worker 为 10.954 Hz。三个投票成员在探测中保持同一 Leader 和任期，默认保留配置的最大后端文件增长至 1,424,146,432 B。数据已用两种方式验证。 [十分钟发压与存储探测](../benchmark/phase-9-loopback-soak-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

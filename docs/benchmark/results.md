@@ -147,3 +147,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [Worker 热行修订复用对照](phase-9-revision-hinted-runtime-results.md)
 
 - [逐行运动写入与并发速度对照](phase-9-row-cas-runtime-results.md)
+
+- [八 Worker 十分钟回环发压及存储健康](phase-9-loopback-soak-results.md)

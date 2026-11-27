@@ -1,0 +1,15 @@
+{
+  "round_interval_ns": 5000000000,
+  "duration_requested_ns": 600000000000,
+  "rounds_requested": 120,
+  "rounds_completed": 120,
+  "started": 120,
+  "missed": 0,
+  "interrupted": 0,
+  "overran_slot": 0,
+  "max_start_lag_ns": 3029542,
+  "max_allowed_start_lag_ms": 250,
+  "failures": [],
+  "expected_input_attempts": 15360,
+  "input_attempts": 15360
+}

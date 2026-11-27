@@ -898,3 +898,16 @@
 | Known Limitations | 无冲突逐行写只完成单组对照。物理部署和容量门槛仍待验证。 |
 | Risks | 放开运动输入等待可能增加一致存储负担，降低完整 Tick 的成功频率。 |
 | Next Phase | 持续验证已交付配置的本机节拍和存储健康。 |
+
+### Phase 9 · 持续回环发压
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 八 Worker 和三个本机投票成员的十分钟窗口。 |
+| Code Changes | 归档固定输入计划、节点窗口、每分钟节拍及存储探测。 |
+| Architecture Decisions | 采用已交付的有界热行配置和原有效存储围栏，持续观察默认 MVCC 保留下的后端增长。 |
+| Test Results | 120 轮发压完整，应用与 Worker Tick 失败均为零，20 次探测保持同一组三投票成员、Leader 和任期。 |
+| Benchmark Results | 最慢 Worker 为 10.954 Hz，输入 P99 为 358.102 ms，后端文件增长至 1,424,146,432 B。 [持续窗口](../benchmark/phase-9-loopback-soak-results.md) |
+| Known Limitations | 只测当前主机、默认保留配置和 1,000 实体。每 Worker 18 Hz 和独立故障域仍待验。 |
+| Risks | 后端写入历史、迁移结果和命令回执由实际工作负载持续产生，需结合保留策略验收。 |
+| Next Phase | 补齐自动均衡调度者在租约失效后的接管。以生产保留配置复测持久容量。 |

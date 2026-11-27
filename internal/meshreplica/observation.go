@@ -2,6 +2,8 @@ package meshreplica
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"sync"
 	"time"
@@ -17,19 +19,21 @@ var (
 
 const (
 	// The hold is local and renewed only on a successful observer query.
-	ObservationTTL   = 15 * time.Second
-	observationPeers = 32
-	retainedReplicas = 1024
-	retainedBytes    = 512 << 10
+	ObservationTTL      = 15 * time.Second
+	SupplierRequestLife = 8 * time.Second
+	observationPeers    = 32
+	retainedReplicas    = 1024
+	retainedBytes       = 512 << 10
 )
 
 // RegionSource scopes a cursor to both the topology's exact revision and the
 // current producer incarnation. Key includes the cell assignment.
 type RegionSource struct {
-	Key      string
-	Peer     mesh.Identity
-	Version  uint64
-	Revision int64
+	Key              string
+	Peer             mesh.Identity
+	Version          uint64
+	Revision         int64
+	SupplierEndpoint string
 }
 
 // ObservationCache holds a small separate budget for retained regions so
@@ -41,6 +45,7 @@ type ObservationCache struct {
 	now         func() time.Time
 	closed      bool
 	nextExpiry  time.Time
+	onRelease   func(RegionSource, string)
 	observers   map[string]*observerState
 	regions     map[regionKey]*retainedRegion
 }
@@ -54,9 +59,11 @@ type observerState struct {
 }
 
 type retainedRegion struct {
-	source RegionSource
-	entry  *cacheEntry
-	refs   int
+	source    RegionSource
+	entry     *cacheEntry
+	refs      int
+	leaseID   string
+	contacted bool
 }
 
 // Observation holds tentative references while assembling one routed query.
@@ -67,9 +74,12 @@ type Observation struct {
 	desired  map[regionKey]*retainedRegion
 }
 
-func NewObservationCache(maxObservers, maxRegions int, maxAge time.Duration) *ObservationCache {
+// NewObservationCache calls onRelease only after the last reference to a
+// supplier lease drops. The callback runs under the cache lock and must
+// enqueue work without blocking.
+func NewObservationCache(maxObservers, maxRegions int, maxAge time.Duration, onRelease func(RegionSource, string)) *ObservationCache {
 	return &ObservationCache{
-		cache: NewCache(maxRegions, maxAge), maxObserver: maxObservers, now: time.Now,
+		cache: NewCache(maxRegions, min(maxAge, ObservationTTL/3)), maxObserver: maxObservers, now: time.Now, onRelease: onRelease,
 		observers: make(map[string]*observerState), regions: make(map[regionKey]*retainedRegion),
 	}
 }
@@ -143,7 +153,7 @@ func (c *ObservationCache) observer(op mesh.ObserverOperation, now time.Time) (*
 // PullSelected holds the exact existing cursor for this observation. Different
 // observers can join the same in-flight fetch without sharing session state.
 func (o *Observation) PullSelected(ctx context.Context, source RegionSource, selection mesh.ReplicaRequest,
-	fetch func(context.Context, mesh.ReplicaRequest) (mesh.ReplicaFrame, error),
+	fetch func(context.Context, string, int64, mesh.ReplicaRequest) (mesh.ReplicaFrame, error),
 ) ([]ghost.Replica, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -152,14 +162,35 @@ func (o *Observation) PullSelected(ctx context.Context, source RegionSource, sel
 		return nil, ErrInvalidRequest
 	}
 	key := selectedRegionKey(source.Key, selection)
-	entry, err := o.hold(key, source)
+	region, err := o.hold(key, source)
 	if err != nil {
 		return nil, err
 	}
-	return o.owner.cache.pullSelected(ctx, key, selection, entry, fetch)
+	return o.owner.cache.pullSelected(ctx, key, selection, region.entry, func(ctx context.Context, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
+		var validUntil int64
+		if region.leaseID != "" {
+			validUntil = o.owner.startSupplierRead(key, region)
+			if validUntil == 0 {
+				return mesh.ReplicaFrame{}, ErrObservationStale
+			}
+		}
+		return fetch(ctx, region.leaseID, validUntil, request)
+	})
 }
 
-func (o *Observation) hold(key regionKey, source RegionSource) (*cacheEntry, error) {
+func (c *ObservationCache) startSupplierRead(key regionKey, region *retainedRegion) int64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.regions[key] != region {
+		return 0
+	}
+	// Snapshot the deadline before a release can get ahead of the request.
+	// A lost response also requires release of the potential supplier hold.
+	region.contacted = true
+	return c.now().Add(SupplierRequestLife).UnixMilli()
+}
+
+func (o *Observation) hold(key regionKey, source RegionSource) (*retainedRegion, error) {
 	c := o.owner
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -167,7 +198,7 @@ func (o *Observation) hold(key regionKey, source RegionSource) (*cacheEntry, err
 		return nil, ErrObservationStale
 	}
 	if region := o.desired[key]; region != nil {
-		return region.entry, nil
+		return region, nil
 	}
 	if len(o.desired) >= observationPeers {
 		return nil, ErrObservationLimit
@@ -177,18 +208,26 @@ func (o *Observation) hold(key regionKey, source RegionSource) (*cacheEntry, err
 		if len(c.regions) >= c.cache.limit {
 			return nil, ErrObservationLimit
 		}
+		var leaseID string
+		if source.SupplierEndpoint != "" && c.onRelease != nil {
+			var random [16]byte
+			if _, err := rand.Read(random[:]); err != nil {
+				return nil, err
+			}
+			leaseID = hex.EncodeToString(random[:])
+		}
 		c.cache.mu.Lock()
 		entry, err := c.cache.lookup(key)
 		c.cache.mu.Unlock()
 		if err != nil {
 			return nil, err
 		}
-		region = &retainedRegion{source: source, entry: entry}
+		region = &retainedRegion{source: source, entry: entry, leaseID: leaseID}
 		c.regions[key] = region
 	}
 	region.refs++
 	o.desired[key] = region
-	return region.entry, nil
+	return region, nil
 }
 
 // Commit replaces the previous set if the source generations are still live.
@@ -261,6 +300,9 @@ func (c *ObservationCache) release(key regionKey, region *retainedRegion) {
 		c.cache.use.Remove(element)
 	}
 	c.cache.mu.Unlock()
+	if region.contacted {
+		c.onRelease(region.source, region.leaseID)
+	}
 }
 
 // Sweep reclaims local state by TTL and by confirmed source generation.

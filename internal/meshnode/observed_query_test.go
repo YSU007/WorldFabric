@@ -53,8 +53,12 @@ func TestObservedQueryClearsOldIncarnationAndRetainsNewScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	replacement := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/internal/v1/replica" {
+			http.NotFound(w, r)
+			return
+		}
 		var selected mesh.ReplicaRequest
-		if r.URL.Path != "/internal/v1/replica" || !readRequest(w, r, config.Secret, &selected) {
+		if !readRequest(w, r, config.Secret, &selected) {
 			return
 		}
 		if selected.After != 0 || selected.Generation != "" {
@@ -106,7 +110,7 @@ func TestObservedQueryDiscardsInFlightScopeOnSameVersionFreeze(t *testing.T) {
 	transport := east.http.Transport
 	east.http.Transport = readyTransport(func(req *http.Request) (*http.Response, error) {
 		reply, err := transport.RoundTrip(req)
-		if req.URL.Path == "/internal/v1/replica" && err == nil && reply.StatusCode == http.StatusOK {
+		if req.URL.Path == mesh.LeasedReplicaPath && err == nil && reply.StatusCode == http.StatusOK {
 			writeTopologyAdmission(t, ctx, fixture.kv, fixture.prefix, top.value, west.member.Cell)
 		}
 		return reply, err

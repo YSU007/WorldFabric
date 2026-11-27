@@ -130,6 +130,20 @@ dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 2
         })
         self.assertEqual(metrics["attempts"], 20)
 
+    def test_replica_lease_gauges_are_optional_and_preserve_zero(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        self.assertNotIn("replica_leases", _worker_metrics(tick))
+        gauges = (
+            b"dwe_world_retained_regions 1\n"
+            b"dwe_world_retained_observer_refs 2\n"
+            b"dwe_world_supplier_replica_leases 0\n"
+        )
+        self.assertEqual(_worker_metrics(tick + gauges)["replica_leases"], {
+            "regions": 1, "observer_refs": 2, "supplier": 0,
+        })
+        repeated = gauges + b"dwe_world_supplier_replica_leases 1\n"
+        self.assertIsNone(_worker_metrics(tick + repeated)["replica_leases"]["supplier"])
+
     def test_fused_work_read_duration_uses_the_formal_window(self):
         body = b"""dwe_world_ticks_total 20
 dwe_world_tick_failures_total 1

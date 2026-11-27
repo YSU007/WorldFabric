@@ -44,6 +44,8 @@ type Node struct {
 	cache             *meshreplica.Cache
 	observed          atomic.Pointer[meshreplica.ObservationCache]
 	observationsClose atomic.Bool
+	supplierLeases    atomic.Pointer[supplierLeaseTable]
+	supplierReleases  chan supplierRelease
 	pages             observationPages
 	writes            sync.Mutex // ephemeral mutation and publication
 	tickMu            sync.Mutex
@@ -107,8 +109,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 	node := &Node{
 		config: config, member: member, http: client, space: space,
 		public: public, routes: make(map[foundation.EntityID]route),
-		feed:  meshreplica.NewFeed(member.Incarnation, config.HistoryLimit),
-		cache: meshreplica.NewCache(config.CacheLimit, config.CacheMaxAge),
+		supplierReleases: make(chan supplierRelease, 64),
+		feed:             meshreplica.NewFeed(member.Incarnation, config.HistoryLimit),
+		cache:            meshreplica.NewCache(config.CacheLimit, config.CacheMaxAge),
 	}
 	initial, err := newTopology(mesh.Topology{Version: 1, Bounds: config.Bounds, Assignments: config.Assignments})
 	if err != nil {
@@ -173,6 +176,10 @@ func (n *Node) Close(ctx context.Context) error {
 	if observed := n.observed.Load(); observed != nil {
 		observed.Close()
 	}
+	if supplier := n.supplierLeases.Load(); supplier != nil {
+		supplier.close()
+	}
+	n.flushSupplierReleases(ctx)
 	if n.store != nil {
 		return n.store.Detach(ctx, n.identity())
 	}
@@ -196,6 +203,9 @@ func (n *Node) Run(ctx context.Context) error {
 	if n.store != nil {
 		start(n.runTopologyRecovery)
 	}
+	if n.supplierReleases != nil {
+		start(n.runSupplierReleases)
+	}
 	if n.store != nil && n.config.BalanceInterval > 0 &&
 		(n.member.Node == n.config.BalanceLeader || n.config.BalanceFailover) {
 		start(n.runBalance)
@@ -215,8 +225,12 @@ func (n *Node) Run(ctx context.Context) error {
 			return ctx.Err()
 		case scheduled := <-t.C:
 			started := time.Now()
-			if n.observed.Load() != nil && started.Sub(sweptObservations) >= time.Second {
+			supplier := n.supplierLeases.Load()
+			if (supplier != nil || n.observed.Load() != nil) && started.Sub(sweptObservations) >= time.Second {
 				n.sweepObservations()
+				if supplier != nil {
+					supplier.sweep(n.topology.Load())
+				}
 				sweptObservations = started
 			}
 			n.load.tickLag.Store(int64(started.Sub(scheduled)))

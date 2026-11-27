@@ -66,6 +66,11 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 			return nil, errFrozenCell
 		}
 	}
+	leaseSupplier := false
+	if observed != nil {
+		_, err := n.activeAssignment(top)
+		leaseSupplier = err == nil
+	}
 	var members map[foundation.NodeID]mesh.Member
 	byID := make(map[foundation.EntityID]ghost.Replica)
 	merge := func(replica ghost.Replica) {
@@ -110,9 +115,22 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 		}
 		source := string(peer.Node) + "\x00" + string(peer.Cell) + "\x00" + peer.Incarnation + "\x00" +
 			strconv.FormatUint(top.value.Version, 10) + "\x00" + strconv.FormatInt(top.revision, 10)
-		fetch := func(ctx context.Context, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
+		regionSource := meshreplica.RegionSource{
+			Key: source, Peer: mesh.Identity{Node: peer.Node, Incarnation: peer.Incarnation},
+			Version: top.value.Version, Revision: top.revision,
+		}
+		if leaseSupplier {
+			regionSource.SupplierEndpoint = peer.Endpoint
+		}
+		fetch := func(ctx context.Context, leaseID string, validUntil int64, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
 			request.TopologyVersion = top.value.Version
-			frame, err := n.remoteReplicaFrame(ctx, peer, request)
+			var frame mesh.ReplicaFrame
+			var err error
+			if leaseID == "" {
+				frame, err = n.remoteReplicaFrame(ctx, peer, request)
+			} else {
+				frame, err = n.remoteLeasedReplicaFrame(ctx, peer, regionSource, leaseID, validUntil, request)
+			}
 			if err != nil {
 				return mesh.ReplicaFrame{}, err
 			}
@@ -128,12 +146,11 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 		}
 		var replicas []ghost.Replica
 		if observed == nil {
-			replicas, err = n.cache.PullSelected(ctx, source, selection, fetch)
+			replicas, err = n.cache.PullSelected(ctx, source, selection, func(ctx context.Context, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
+				return fetch(ctx, "", 0, request)
+			})
 		} else {
-			replicas, err = observed.PullSelected(ctx, meshreplica.RegionSource{
-				Key: source, Peer: mesh.Identity{Node: peer.Node, Incarnation: peer.Incarnation},
-				Version: top.value.Version, Revision: top.revision,
-			}, selection, fetch)
+			replicas, err = observed.PullSelected(ctx, regionSource, selection, fetch)
 		}
 		if err != nil {
 			if errors.Is(err, meshreplica.ErrObservationLimit) || errors.Is(err, meshreplica.ErrObservationStale) {
@@ -181,10 +198,14 @@ func (n *Node) remoteReplicaFrame(ctx context.Context, peer mesh.Member, request
 	if !mesh.ResponseLimited(err) {
 		return frame, err
 	}
+	return n.remoteReplicaPages(ctx, peer, request, err)
+}
+
+func (n *Node) remoteReplicaPages(ctx context.Context, peer mesh.Member, request mesh.ReplicaRequest, responseLimit error) (mesh.ReplicaFrame, error) {
 	first := mesh.ReplicaPageRequest{ReplicaRequest: request}
 	page, pageErr := mesh.ReadObservation[mesh.ReplicaChange](ctx, n.http, peer.Endpoint, mesh.ReplicaPagePath, n.config.Secret, first)
 	if mesh.ObservationUnsupported(pageErr) {
-		return mesh.ReplicaFrame{}, err
+		return mesh.ReplicaFrame{}, responseLimit
 	}
 	if pageErr != nil {
 		return mesh.ReplicaFrame{}, pageErr

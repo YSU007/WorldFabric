@@ -93,6 +93,7 @@ func (n *Node) Handler() http.Handler {
 	n.chunkHandlers(mux)
 	n.observationHandlers(mux)
 	n.observedQueryHandlers(mux)
+	n.supplierLeaseHandlers(mux)
 	return mux
 }
 
@@ -107,13 +108,7 @@ func (n *Node) replicaFrame(ctx context.Context, request mesh.ReplicaRequest) (m
 	if request.TopologyVersion != 0 && request.TopologyVersion != top.value.Version {
 		return mesh.ReplicaFrame{}, ErrTopologyChanging
 	}
-	if _, err := n.activeAssignment(top); err != nil {
-		return mesh.ReplicaFrame{}, err
-	}
-	if err := n.hydrateTopology(ctx, top); err != nil {
-		return mesh.ReplicaFrame{}, err
-	}
-	frame, err := n.feed.Frame(request)
+	frame, err := n.replicaFrameAt(ctx, top, request)
 	if err != nil {
 		return mesh.ReplicaFrame{}, err
 	}
@@ -123,6 +118,16 @@ func (n *Node) replicaFrame(ctx context.Context, request mesh.ReplicaRequest) (m
 		}
 	}
 	return frame, nil
+}
+
+func (n *Node) replicaFrameAt(ctx context.Context, top *meshTopology, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
+	if _, err := n.activeAssignment(top); err != nil {
+		return mesh.ReplicaFrame{}, err
+	}
+	if err := n.hydrateTopology(ctx, top); err != nil {
+		return mesh.ReplicaFrame{}, err
+	}
+	return n.feed.Frame(request)
 }
 
 func readRequest(w http.ResponseWriter, r *http.Request, secret string, dest any) bool {

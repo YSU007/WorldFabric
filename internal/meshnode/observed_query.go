@@ -13,7 +13,7 @@ func (n *Node) observedCache() *meshreplica.ObservationCache {
 	if existing := n.observed.Load(); existing != nil {
 		return existing
 	}
-	cache := meshreplica.NewObservationCache(1024, min(256, max(1, n.config.CacheLimit/4)), n.config.CacheMaxAge)
+	cache := meshreplica.NewObservationCache(1024, min(256, max(1, n.config.CacheLimit/4)), n.config.CacheMaxAge, n.enqueueSupplierRelease)
 	if !n.observed.CompareAndSwap(nil, cache) {
 		return n.observed.Load()
 	}

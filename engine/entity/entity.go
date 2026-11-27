@@ -107,6 +107,8 @@ func NewRecord(id foundation.EntityID, spec Spec) (*Record, error) {
 func (r *Record) Position() foundation.Vec2 { return r.state.Position }
 func (r *Record) Velocity() foundation.Vec2 { return r.state.Velocity }
 
+func (r *Record) ViewVersion() foundation.Version { return r.state.ViewVersion }
+
 func (r *Record) Snapshot() Snapshot {
 	out := r.state
 	out.Components = cloneComponents(out.Components)

@@ -26,4 +26,17 @@
 | Risks | 全量候选扫描及投影分配需要扩展性验证。墙钟落后、队列背压、版本延续需要后续阶段处理。 |
 | Next Phase | 同一 Space 的固定多 Cell，区域路由、跨 Cell 查询、Real/Ghost 和观察连续性。 |
 
+## Phase 2 · Local Multi-cell World
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 固定矩形拓扑、跨 Cell AOI、Real/Ghost、原子进程内实体移交及多 Cell 示例。 |
+| Code Changes | 新增 partition 与 ghost。Space 保留单写入边界，按 Cell 维护索引和权威 Epoch。 |
+| Architecture Decisions | 半开归属和闭区间查询。Chunk 与 Cell 权威分别维护。Real/Ghost 角色变化保留观察身份。 |
+| Test Results | 常规集成、race、vet、布局参考模型 fuzz 和确定性演示通过。 |
+| Benchmark Results | [Phase 2 本地微基准](../benchmark/phase-2-results.md)。 |
+| Known Limitations | 各 Cell 仍由同一 Space 锁协调，布局不可变，边界 Ghost 按精确矩形范围管理。 |
+| Risks | 路由与相交查询目前按 Cell 数扫描。热点 Ghost 投影存在序列化和分配成本。 |
+| Next Phase | 多进程节点、路由目录、跨节点 AOI、共享远端区域缓存与断链重同步。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

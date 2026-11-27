@@ -12,6 +12,7 @@ type SpaceID string
 type CellID string
 type EntityID uint64
 type Version uint64
+type Epoch uint64
 type TickID uint64
 type SimTime time.Duration
 

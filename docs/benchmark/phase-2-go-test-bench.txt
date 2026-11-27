@@ -1,0 +1,12 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/engine/world
+cpu: Apple M4
+BenchmarkLocalCellHandoff   	  773283	       404.7 ns/op	     432 B/op	       6 allocs/op
+BenchmarkLocalCellHandoff   	  892404	       405.8 ns/op	     432 B/op	       6 allocs/op
+BenchmarkLocalCellHandoff   	  888111	       405.3 ns/op	     432 B/op	       6 allocs/op
+BenchmarkBoundaryGhostQuery 	   23269	     15274 ns/op	   13304 B/op	       9 allocs/op
+BenchmarkBoundaryGhostQuery 	   23647	     15243 ns/op	   13304 B/op	       9 allocs/op
+BenchmarkBoundaryGhostQuery 	   21910	     16007 ns/op	   13304 B/op	       9 allocs/op
+PASS
+ok  	distributed_world_engine/engine/world	3.236s

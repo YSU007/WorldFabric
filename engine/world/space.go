@@ -13,7 +13,8 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
-	"distributed_world_engine/engine/interest"
+	"distributed_world_engine/engine/ghost"
+	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/engine/spatial"
 )
@@ -23,10 +24,12 @@ type Space struct {
 	config SpaceConfig
 	chunks chunks
 
+	topology *partition.Fixed
+	cells    map[foundation.CellID]*cell
+	single   *cell
 	mu       sync.RWMutex
-	index    spatial.Index
-	entities map[foundation.EntityID]*entity.Record
-	moving   map[foundation.EntityID]*entity.Record
+	entities map[foundation.EntityID]*placement
+	moving   map[foundation.EntityID]*placement
 	events   *simulation.Queue[entity.Command]
 	now      foundation.SimTime
 	tick     foundation.TickID
@@ -34,10 +37,17 @@ type Space struct {
 }
 
 func newSpace(w *World, c SpaceConfig) (*Space, error) {
-	if c.ID == "" || c.Cell == "" || !c.Bounds.Valid() ||
-		c.Bounds.Min.X == c.Bounds.Max.X || c.Bounds.Min.Y == c.Bounds.Max.Y ||
-		c.TickInterval <= 0 {
+	if c.ID == "" || c.TickInterval <= 0 || c.GhostMargin < 0 || math.IsNaN(c.GhostMargin) ||
+		math.IsInf(c.GhostMargin, 0) || (c.Cell != "" && len(c.Cells) != 0) {
 		return nil, ErrConfig
+	}
+	layout := c.Cells
+	if c.Cell != "" {
+		layout = []partition.Cell{{ID: c.Cell, Bounds: c.Bounds}}
+	}
+	topology, err := partition.NewFixed(c.Bounds, layout)
+	if err != nil {
+		return nil, errors.Join(ErrConfig, err)
 	}
 	// Use the last representable point inside the half-open bounds.
 	maxOwned := foundation.Vec2{
@@ -57,24 +67,48 @@ func newSpace(w *World, c SpaceConfig) (*Space, error) {
 			return nil, errors.Join(ErrConfig, err)
 		}
 	}
-	index, err := spatial.NewGrid(c.IndexSize)
-	if err != nil {
-		return nil, err
-	}
 	queue, err := simulation.NewQueue[entity.Command](c.EventLimit)
 	if err != nil {
 		return nil, errors.Join(ErrConfig, err)
 	}
-	return &Space{
-		world: w, config: c, index: index, events: queue,
+	c.Cells = nil
+	s := &Space{
+		world: w, config: c, topology: topology, events: queue,
 		chunks:   chunks{lo: chunkMin, hi: chunkMax, records: make(map[foundation.GridCoord]Chunk)},
-		entities: make(map[foundation.EntityID]*entity.Record),
-		moving:   make(map[foundation.EntityID]*entity.Record),
-	}, nil
+		cells:    make(map[foundation.CellID]*cell, len(layout)),
+		entities: make(map[foundation.EntityID]*placement),
+		moving:   make(map[foundation.EntityID]*placement),
+	}
+	for _, spec := range topology.Cells() {
+		index, err := spatial.NewGrid(c.IndexSize)
+		if err != nil {
+			return nil, err
+		}
+		worker := &cell{id: spec.ID, bounds: spec.Bounds, real: index}
+		if len(layout) > 1 && c.GhostMargin > 0 {
+			index, err := spatial.NewGrid(c.IndexSize)
+			if err != nil {
+				return nil, err
+			}
+			worker.ghosts = ghost.New(index)
+		}
+		s.cells[spec.ID] = worker
+		if len(layout) == 1 {
+			s.single = worker
+		}
+	}
+	return s, nil
 }
 
-func (s *Space) ID() foundation.SpaceID  { return s.config.ID }
-func (s *Space) Cell() foundation.CellID { return s.config.Cell }
+func (s *Space) ID() foundation.SpaceID { return s.config.ID }
+
+// Cell returns the sole cell ID when the Space has one cell.
+func (s *Space) Cell() foundation.CellID {
+	if s.single != nil {
+		return s.single.id
+	}
+	return ""
+}
 
 func (s *Space) Spawn(ctx context.Context, spec entity.Spec) (foundation.EntityID, error) {
 	s.mu.Lock()
@@ -82,8 +116,9 @@ func (s *Space) Spawn(ctx context.Context, spec entity.Spec) (foundation.EntityI
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
-	if !s.config.Bounds.Owns(spec.Position) {
-		return 0, ErrOutOfWorld
+	cellID, err := s.Locate(spec.Position)
+	if err != nil {
+		return 0, err
 	}
 	id, err := s.world.allocateID()
 	if err != nil {
@@ -93,13 +128,15 @@ func (s *Space) Spawn(ctx context.Context, spec entity.Spec) (foundation.EntityI
 	if err != nil {
 		return 0, err
 	}
-	if err := s.index.Insert(id, spec.Position); err != nil {
+	p := &placement{record: record, cell: s.cells[cellID], epoch: 1}
+	if err := p.cell.real.Insert(id, spec.Position); err != nil {
 		return 0, err
 	}
-	s.entities[id] = record
+	s.entities[id] = p
 	if spec.Velocity != (foundation.Vec2{}) {
-		s.moving[id] = record
+		s.moving[id] = p
 	}
+	s.refreshHauntsLocked(id, p, p.authority())
 	return id, nil
 }
 
@@ -116,46 +153,43 @@ func (s *Space) applyLocked(command entity.Command) error {
 	if err := command.Validate(); err != nil {
 		return err
 	}
-	record := s.entities[command.Target]
-	if record == nil {
+	p := s.entities[command.Target]
+	if p == nil {
 		return entity.ErrNotFound
 	}
 
 	switch command.Kind {
 	case entity.Despawn:
-		if err := s.index.Remove(command.Target); err != nil {
+		if err := p.cell.real.Remove(command.Target); err != nil {
 			return err
+		}
+		for _, target := range p.haunts {
+			s.removeGhost(command.Target, target, p.authority())
 		}
 		delete(s.entities, command.Target)
 		delete(s.moving, command.Target)
 		return nil
 	case entity.Move:
-		if !s.config.Bounds.Owns(command.Vector) {
-			return ErrOutOfWorld
-		}
-		old := record.Position()
-		if old == command.Vector {
-			return nil
-		}
-		if err := s.index.Move(command.Target, command.Vector); err != nil {
-			return err
-		}
-		if err := record.Apply(command); err != nil {
-			return errors.Join(err, s.index.Move(command.Target, old))
-		}
-		return nil
+		return s.moveLocked(p, command)
 	case entity.SetVelocity:
-		if err := record.Apply(command); err != nil {
+		if err := p.record.Apply(command); err != nil {
 			return err
 		}
 		if command.Vector == (foundation.Vec2{}) {
 			delete(s.moving, command.Target)
 		} else {
-			s.moving[command.Target] = record
+			s.moving[command.Target] = p
 		}
 		return nil
 	default:
-		return record.Apply(command)
+		before := p.record.ViewVersion()
+		if err := p.record.Apply(command); err != nil {
+			return err
+		}
+		if p.record.ViewVersion() != before {
+			s.updateHauntsLocked(p)
+		}
+		return nil
 	}
 }
 
@@ -163,29 +197,10 @@ func (s *Space) applyLocked(command entity.Command) error {
 func (s *Space) Snapshot(id foundation.EntityID) (entity.Snapshot, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	if record := s.entities[id]; record != nil {
-		return record.Snapshot(), true
+	if p := s.entities[id]; p != nil {
+		return p.record.Snapshot(), true
 	}
 	return entity.Snapshot{}, false
-}
-
-// Query returns copied public views, ordered by EntityID.
-func (s *Space) Query(region interest.Region) ([]entity.View, error) {
-	if !region.Valid() {
-		return nil, interest.ErrRegion
-	}
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	ids := s.index.Query(nil, region.Bounds())
-	slices.Sort(ids)
-	views := make([]entity.View, 0, len(ids))
-	for _, id := range ids {
-		record := s.entities[id]
-		if region.Contains(record.Position()) {
-			views = append(views, record.View())
-		}
-	}
-	return views, nil
 }
 
 func (s *Space) Time() (foundation.TickID, foundation.SimTime) {
@@ -260,8 +275,8 @@ func (s *Space) Step(ctx context.Context) (TickResult, error) {
 	s.now += interval
 	result := TickResult{Tick: s.tick, Time: s.now}
 	dt := s.config.TickInterval.Seconds()
-	for id, record := range s.moving {
-		pos, velocity := record.Position(), record.Velocity()
+	for id, p := range s.moving {
+		pos, velocity := p.record.Position(), p.record.Velocity()
 		next := foundation.Vec2{X: math.FMA(velocity.X, dt, pos.X), Y: math.FMA(velocity.Y, dt, pos.Y)}
 		command := entity.Command{Target: id, Kind: entity.Move, Vector: next}
 		if !s.config.Bounds.Owns(next) {

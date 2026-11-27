@@ -1,4 +1,4 @@
-// Package world assembles the in-process world kernel. Each space has one cell.
+// Package world assembles the in-process world kernel.
 package world
 
 import (
@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/partition"
 )
 
 var (
@@ -25,7 +26,9 @@ type Config struct {
 
 type SpaceConfig struct {
 	ID           foundation.SpaceID
-	Cell         foundation.CellID
+	Cell         foundation.CellID // Single-cell shorthand, mutually exclusive with Cells.
+	Cells        []partition.Cell
+	GhostMargin  float64 // Zero disables boundary replicas.
 	Bounds       foundation.Bounds
 	ChunkSize    float64
 	IndexSize    float64
@@ -49,15 +52,17 @@ func New(config Config) (*World, error) {
 		if w.spaces[c.ID] != nil {
 			return nil, fmt.Errorf("%w: duplicate space %q", ErrConfig, c.ID)
 		}
-		if _, exists := cells[c.Cell]; exists {
-			return nil, fmt.Errorf("%w: duplicate cell %q", ErrConfig, c.Cell)
-		}
 		s, err := newSpace(w, c)
 		if err != nil {
 			return nil, fmt.Errorf("space %q: %w", c.ID, err)
 		}
+		for _, spec := range s.topology.Cells() {
+			if _, exists := cells[spec.ID]; exists {
+				return nil, fmt.Errorf("%w: duplicate cell %q", ErrConfig, spec.ID)
+			}
+			cells[spec.ID] = struct{}{}
+		}
 		w.spaces[c.ID] = s
-		cells[c.Cell] = struct{}{}
 	}
 	return w, nil
 }

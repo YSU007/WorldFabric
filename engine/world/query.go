@@ -1,0 +1,66 @@
+package world
+
+import (
+	"cmp"
+	"slices"
+
+	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/interest"
+)
+
+// Query returns copied, unique public views from every intersecting Real index.
+func (s *Space) Query(region interest.Region) ([]entity.View, error) {
+	if !region.Valid() {
+		return nil, interest.ErrRegion
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	if s.single != nil {
+		ids := s.single.real.Query(nil, region.Bounds())
+		slices.Sort(ids)
+		return s.appendReals(make([]entity.View, 0, len(ids)), ids, region), nil
+	}
+	var ids []foundation.EntityID
+	for _, id := range s.topology.Intersect(nil, region.Bounds()) {
+		ids = s.cells[id].real.Query(ids, region.Bounds())
+	}
+	slices.Sort(ids)
+	return s.appendReals(make([]entity.View, 0, len(ids)), ids, region), nil
+}
+
+// QueryCell returns the designated cell's Reals and boundary Ghosts. Use Query
+// when the requested Region may extend beyond the cell and its replicas.
+func (s *Space) QueryCell(cellID foundation.CellID, region interest.Region) ([]entity.View, error) {
+	if !region.Valid() {
+		return nil, interest.ErrRegion
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	worker := s.cells[cellID]
+	if worker == nil {
+		return nil, ErrCell
+	}
+	ids := worker.real.Query(nil, region.Bounds())
+	views := s.appendReals(make([]entity.View, 0, len(ids)), ids, region)
+	if worker.ghosts != nil {
+		for _, id := range worker.ghosts.Query(ids[:0], region.Bounds()) {
+			if replica, ok := worker.ghosts.Get(id); ok && region.Contains(replica.View.Position) {
+				views = append(views, replica.View)
+			}
+		}
+	}
+	slices.SortFunc(views, func(a, b entity.View) int { return cmp.Compare(a.ID, b.ID) })
+	return views, nil
+}
+
+func (s *Space) appendReals(views []entity.View, ids []foundation.EntityID, region interest.Region) []entity.View {
+	for _, id := range ids {
+		record := s.entities[id].record
+		if region.Contains(record.Position()) {
+			views = append(views, record.View())
+		}
+	}
+	return views
+}

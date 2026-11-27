@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"sync"
@@ -38,6 +37,7 @@ type Node struct {
 	space             *world.Space
 	topology          atomic.Pointer[meshTopology]
 	projectedTopology atomic.Uint64
+	loaded            atomic.Bool
 	topologyHydration sync.Mutex
 	public            interest.Region
 	feed              *meshreplica.Feed
@@ -109,7 +109,7 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		if err != nil {
 			return nil, err
 		}
-		node.store, err = authority.New(kv, fmt.Sprintf("%d:%s:%s", len(config.World), config.World, config.Space))
+		node.store, err = authority.New(kv, authority.Namespace(config.World, config.Space))
 		if err != nil {
 			return nil, err
 		}
@@ -179,7 +179,9 @@ func (n *Node) Run(ctx context.Context) error {
 			n.load.tickLag.Store(int64(started.Sub(scheduled)))
 			err := n.tick(ctx)
 			n.load.tickLength.Store(int64(time.Since(started)))
-			if err != nil {
+			if err == nil {
+				n.loaded.Store(true)
+			} else {
 				if n.store == nil || ctx.Err() != nil {
 					return err
 				}

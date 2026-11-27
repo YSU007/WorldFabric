@@ -37,18 +37,9 @@ func (s *Store) Create(ctx context.Context, actor mesh.Identity, spec entity.Spe
 		if !topology.allows(member.Node, member.Cell, spec.Position) {
 			return Record{}, ErrFenced
 		}
-		value, found, err := s.kv.Get(ctx, key)
+		sequence, revision, err := s.readEntitySequence(ctx)
 		if err != nil {
 			return Record{}, err
-		}
-		var sequence uint64
-		var revision int64
-		if found {
-			sequence, err = strconv.ParseUint(string(value.Data), 10, 64)
-			if err != nil || value.Revision <= 0 {
-				return Record{}, errors.New("invalid stored entity sequence")
-			}
-			revision = value.Revision
 		}
 		if sequence == math.MaxUint64 {
 			return Record{}, entity.ErrExhausted
@@ -94,9 +85,10 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 			return Record{}, err
 		}
 		checks := []authoritykv.Check{s.recordCheck(current), memberCheck}
-		var writes []authoritykv.Write
+		var receipt authoritykv.Write
 		if change.Key != nil {
-			receipt, found, err := s.receipt(ctx, id, *change.Key)
+			var found bool
+			receipt, found, err = s.receipt(ctx, id, *change.Key)
 			if err != nil {
 				return Record{}, err
 			}
@@ -104,7 +96,6 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 				return current, nil
 			}
 			checks = append(checks, authoritykv.Check{Key: receipt.Key, Revision: 0})
-			writes = append(writes, receipt)
 		}
 		if current.Revision != expected.Revision {
 			return Record{}, ErrConflict
@@ -130,6 +121,15 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 		current.State = change.State
 		current.Timers = change.Timers
 		current.Deleted = change.Deleted
+		var writes []authoritykv.Write
+		if change.Key != nil {
+			key, _ := canonicalKey(*change.Key) // Already validated in the receipt lookup.
+			receipt, err = completeReceipt(receipt, key, current, change.Outcome, change.Effect)
+			if err != nil {
+				return Record{}, err
+			}
+			writes = append(writes, receipt)
+		}
 		r, ok, err := s.writeRecord(ctx, current, checks, writes)
 		if err != nil || ok {
 			return r, err
@@ -154,10 +154,16 @@ func (s *Store) receipt(ctx context.Context, id foundation.EntityID, key Command
 	if err != nil {
 		return authoritykv.Write{}, false, err
 	}
-	if found && string(value.Data) != key.Digest {
-		return authoritykv.Write{}, false, ErrConflict
+	if found {
+		entry, err := readReceipt(value, id, key.ID)
+		if err != nil {
+			return authoritykv.Write{}, false, err
+		}
+		if entry.Digest != key.Digest {
+			return authoritykv.Write{}, false, ErrConflict
+		}
 	}
-	return authoritykv.Write{Key: name, Data: []byte(key.Digest)}, found, nil
+	return authoritykv.Write{Key: name}, found, nil
 }
 
 func canonicalKey(key CommandKey) (CommandKey, bool) {

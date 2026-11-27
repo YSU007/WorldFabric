@@ -2,6 +2,7 @@ package meshnode
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
@@ -94,20 +95,32 @@ func (n *Node) planLocal(ctx context.Context, request mesh.RoutedPlan) error {
 	}
 	n.writes.Lock()
 	defer n.writes.Unlock()
-	current, err := n.store.Get(ctx, plan.Command.Target)
-	if err != nil {
-		return err
+	for range 3 {
+		current, err := n.store.Get(ctx, plan.Command.Target)
+		if err != nil {
+			return err
+		}
+		replayed, err := n.store.LookupReceipt(ctx, current.Authority.Entity, *key)
+		if err != nil || replayed {
+			return err
+		}
+		if !n.owns(current) || current.Authority.Epoch != request.Authority.Epoch || current.Fencing != request.Fencing {
+			return ErrStaleAuthority
+		}
+		if current.Deleted {
+			return entity.ErrNotFound
+		}
+		err = n.commitPlan(ctx, current, plan, key)
+		if !errors.Is(err, authority.ErrConflict) {
+			return err
+		}
+		// Migration forwarding can advance the KV revision without changing
+		// the entity state. Re-read and recheck the original precondition.
 	}
-	replayed, err := n.store.LookupReceipt(ctx, current.Authority.Entity, *key)
-	if err != nil || replayed {
-		return err
-	}
-	if !n.owns(current) || current.Authority.Epoch != request.Authority.Epoch || current.Fencing != request.Fencing {
-		return ErrStaleAuthority
-	}
-	if current.Deleted {
-		return entity.ErrNotFound
-	}
+	return authority.ErrConflict
+}
+
+func (n *Node) commitPlan(ctx context.Context, current authority.Record, plan simulation.Plan, key *authority.CommandKey) error {
 	if len(plan.Timers) > 0 && !plan.Timers[0].At.After(time.Now()) {
 		return entity.ErrInvalid
 	}

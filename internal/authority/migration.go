@@ -43,6 +43,7 @@ type Migration struct {
 	Destination     entity.Snapshot   `json:"destination"`
 	Timers          []Timer           `json:"timers"`
 	Key             *CommandKey       `json:"key,omitempty"`
+	Effect          *entity.Command   `json:"effect,omitempty"`
 }
 
 // Begin freezes writes and durably stages the proposed destination state.
@@ -51,6 +52,9 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 	id := expected.Authority.Entity
 	if !validName(request.ID) || !validIdentity(request.Target) || request.Target.Node == actor.Node ||
 		request.TargetCell == "" || request.GeometryVersion == 0 || (request.Stage != "" && request.Stage != Preparing) {
+		return Record{}, ErrConflict
+	}
+	if request.Effect != nil && (request.Key == nil || request.Effect.Target != id || request.Effect.Validate() != nil) {
 		return Record{}, ErrConflict
 	}
 	if request.Key != nil {
@@ -241,6 +245,11 @@ func (s *Store) Advance(ctx context.Context, actor mesh.Identity, id foundation.
 			if err != nil {
 				return Record{}, err
 			}
+			m.TargetFencing = fence
+			r.Authority = assign(id, m.TargetEpoch, target)
+			r.Fencing = fence
+			r.State = m.Destination
+			r.Timers = m.Timers
 			if m.Key != nil {
 				receipt, found, err := s.receipt(ctx, id, *m.Key)
 				if err != nil {
@@ -250,13 +259,12 @@ func (s *Store) Advance(ctx context.Context, actor mesh.Identity, id foundation.
 					return Record{}, ErrConflict
 				}
 				checks = append(checks, authoritykv.Check{Key: receipt.Key, Revision: 0})
+				receipt, err = completeReceipt(receipt, *m.Key, r, Applied, m.Effect)
+				if err != nil {
+					return Record{}, err
+				}
 				writes = append(writes, receipt)
 			}
-			m.TargetFencing = fence
-			r.Authority = assign(id, m.TargetEpoch, target)
-			r.Fencing = fence
-			r.State = m.Destination
-			r.Timers = m.Timers
 		}
 		m.Stage = next
 		current, ok, err := s.writeRecord(ctx, r, checks, writes)
@@ -383,14 +391,17 @@ func phase(stage Stage) int {
 func sameIntent(a, b Migration) bool {
 	if a.Target != b.Target || a.TargetCell != b.TargetCell || a.GeometryVersion != b.GeometryVersion ||
 		a.Destination.Version != b.Destination.Version || !stateAdvances(a.Destination, b.Destination) ||
-		(a.Key == nil) != (b.Key == nil) || (a.Key != nil && *a.Key != *b.Key) {
+		(a.Key == nil) != (b.Key == nil) || (a.Key != nil && *a.Key != *b.Key) ||
+		(a.Effect == nil) != (b.Effect == nil) || (a.Effect != nil && !equalCommand(*a.Effect, *b.Effect)) {
 		return false
 	}
 	return b.Timers == nil || slices.EqualFunc(a.Timers, b.Timers, func(a, b Timer) bool {
-		x, y := a.Command, b.Command
-		return a.ID == b.ID && a.Group == b.Group && a.At.Equal(b.At) && x.Target == y.Target &&
-			x.Kind == y.Kind && x.Vector == y.Vector && x.Key == y.Key &&
-			x.ExpectedVersion == y.ExpectedVersion && x.ExpectedViewVersion == y.ExpectedViewVersion &&
-			equalComponent(x.Component, y.Component)
+		return a.ID == b.ID && a.Group == b.Group && a.At.Equal(b.At) && equalCommand(a.Command, b.Command)
 	})
+}
+
+func equalCommand(a, b entity.Command) bool {
+	return a.Target == b.Target && a.Kind == b.Kind && a.Vector == b.Vector && a.Key == b.Key &&
+		a.ExpectedVersion == b.ExpectedVersion && a.ExpectedViewVersion == b.ExpectedViewVersion &&
+		equalComponent(a.Component, b.Component)
 }

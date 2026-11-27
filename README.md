@@ -24,7 +24,7 @@ Go 1.23 或更高版本。演示输出 JSON Lines，包含初始快照、实体�
 
 `Space.Query` 返回公开组件的拷贝，面向可信调用者。`Space.Snapshot` 含私有组件。客户端观察游标通过 `Pull` 或 `Resync` 接收可见性谓词，nil 表示拒绝；同一游标的调用与帧消费按顺序执行。`Spawn`、`Apply`、`Schedule` 和 `Step` 在取得写入锁后检查取消，已开始的操作执行至完成。单个事件失败通过 Tick 结果上报。`Run` 使用墙钟触发固定逻辑步进，回调耗时超过间隔时逻辑时钟落后。
 
-内存 mesh 由独立协调器和 Worker 运行。Durable mesh 使用 etcd 事务验证和切换权威，并移交实体、回执与定时器。[持久权威](docs/architecture/durable-mesh.md) · [持久部署](deployments/authority/README.md)。[多进程部署](deployments/mesh/README.md)。本地多 Cell 示例演示同一实体的权威迁移和双侧 AOI 连续性。[进程内多 Cell 契约](docs/architecture/local-multi-cell.md) · [动态拓扑与管理接口](docs/architecture/runtime-topology.md)。
+内存 mesh 由独立协调器和 Worker 运行。Durable mesh 使用 etcd 事务验证和切换权威，并移交实体、回执与定时器。[持久权威](docs/architecture/durable-mesh.md) · [持久部署](deployments/authority/README.md) · [三成员 HA 与快照恢复](deployments/ha/README.md)。[多进程部署](deployments/mesh/README.md)。本地多 Cell 示例演示同一实体的权威迁移和双侧 AOI 连续性。[进程内多 Cell 契约](docs/architecture/local-multi-cell.md) · [动态拓扑与管理接口](docs/architecture/runtime-topology.md)。
 
 [MMO Profile](docs/architecture/mmo-profile.md) · [SLG Profile](docs/architecture/slg-profile.md) · [MMO 网关部署](deployments/mmo/README.md)。
 

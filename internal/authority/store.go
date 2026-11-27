@@ -57,11 +57,18 @@ type Update struct {
 	Timers  []Timer
 	Deleted bool
 	Key     *CommandKey
+	Outcome Outcome
+	Effect  *entity.Command
 }
 
 type Store struct {
 	kv     authoritykv.Store
 	prefix string
+}
+
+// Namespace is the stable, unambiguous world/space storage namespace.
+func Namespace(world foundation.WorldID, space foundation.SpaceID) string {
+	return fmt.Sprintf("%d:%s:%s", len(world), world, space)
 }
 
 func New(kv authoritykv.Store, namespace string) (*Store, error) {

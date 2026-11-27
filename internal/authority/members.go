@@ -100,6 +100,12 @@ func (s *Store) Members(ctx context.Context) ([]mesh.Member, error) {
 	return members, nil
 }
 
+// CheckMember performs a linearizable check of the active incarnation.
+func (s *Store) CheckMember(ctx context.Context, actor mesh.Identity) error {
+	_, _, err := s.currentMember(ctx, actor)
+	return err
+}
+
 func (s *Store) currentMember(ctx context.Context, actor mesh.Identity) (mesh.Member, authoritykv.Check, error) {
 	if !validIdentity(actor) {
 		return mesh.Member{}, authoritykv.Check{}, ErrNoMember

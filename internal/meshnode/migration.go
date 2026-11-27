@@ -38,7 +38,7 @@ func (n *Node) moveAuthority(ctx context.Context, top *meshTopology, current aut
 	}
 	request := authority.Migration{
 		ID: id, TargetCell: cell, Target: mesh.Identity{Node: target.Node, Incarnation: target.Incarnation},
-		Destination: update.State, Key: update.Key, Timers: update.Timers, GeometryVersion: top.value.Version,
+		Destination: update.State, Key: update.Key, Effect: update.Effect, Timers: update.Timers, GeometryVersion: top.value.Version,
 	}
 	frozen, err := n.store.Begin(ctx, n.identity(), current, request)
 	if errors.Is(err, authoritykv.ErrResultUnknown) {

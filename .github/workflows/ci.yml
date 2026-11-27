@@ -22,7 +22,9 @@ jobs:
           trap 'docker rm "$container" >/dev/null' EXIT
           tool_dir="$RUNNER_TEMP/dwe-tools"
           mkdir -p "$tool_dir"
-          docker cp "$container:/usr/local/bin/etcd" "$tool_dir/etcd"
+          for tool in etcd etcdctl etcdutl; do
+            docker cp "$container:/usr/local/bin/$tool" "$tool_dir/$tool"
+          done
           echo "$tool_dir" >> "$GITHUB_PATH"
       - run: make verify
       - run: make demo

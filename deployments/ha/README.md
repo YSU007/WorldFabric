@@ -1,0 +1,79 @@
+# 权威存储高可用与恢复
+
+## 单机部署验收
+
+在仓库根目录运行命令。使用支持 `!override` 的 Docker Compose。独立的 Compose project 名称为三位 etcd 成员创建新卷，也让基础示例的数据卷保持独立。需要同时运行其他示例时，设置 `MESH_WEST_PORT` 和 `MESH_EAST_PORT`。 [Docker Compose 合并规则](https://docs.docker.com/reference/compose-file/merge/)
+
+```sh
+ha() {
+    docker compose --project-name dwe-ha \
+        --file deployments/mesh/compose.yaml \
+        --file deployments/authority/compose.yaml \
+        --file deployments/ha/compose.yaml "$@"
+}
+
+ha up --build --wait
+ha exec -T store etcdctl --endpoints=http://127.0.0.1:2379 member list -w table
+ha exec -T store etcdctl \
+  --endpoints=http://store:2379,http://store-b:2379,http://store-c:2379 endpoint health
+```
+
+etcd 使用内部容器网络和各自的数据卷。Worker 配置全部客户端端点，在至少一个端点通过包括线性读的 `/readyz` 检查后启动。三个投票成员需要两个形成多数派，可容忍一个成员故障。Worker 启动并完成权威状态加载后，其自身的 `/readyz` 才返回成功。通过端点健康检查确认已重启成员能够参与事务。 [etcd 就绪检查](https://etcd.io/docs/v3.7/op-guide/monitoring/#health-check) · [etcd 故障模式](https://etcd.io/docs/v3.7/op-guide/failures/)
+
+应用层验收使用基础持久权威部署的创建、跨 Cell 命令和查询示例。停止示例使用 `ha down`，保留三个成员卷。将现有单成员权威世界迁入新集群时，需要先离线备份并恢复到各新成员目录。 [持久权威部署](../authority/README.md) · [etcd 快照恢复](https://etcd.io/docs/v3.7/op-guide/recovery/)
+
+## 在线备份
+
+在单机 Compose 中使用备份容器通过内部网络读取快照。先将 `CHECKPOINT_DIR` 设置为主机上专用、当前用户可写的绝对路径。容器以当前用户运行，并在此目录暂存快照及校验数据。
+
+```sh
+export CHECKPOINT_DIR="$PWD/authority-checkpoints"
+install -d -m 700 "$CHECKPOINT_DIR"
+ha --profile backup build checkpoint
+name=$(date -u +%Y%m%dT%H%M%SZ)
+ha run --rm --no-deps --user "$(id -u):$(id -g)" \
+  -v "$CHECKPOINT_DIR:/checkpoints" checkpoint \
+  save http://store:2379 "/checkpoints/$name"
+ha run --rm --no-deps --user "$(id -u):$(id -g)" \
+  -v "$CHECKPOINT_DIR:/checkpoints" checkpoint \
+  verify "/checkpoints/$name/snapshot.db"
+```
+
+在能够访问私有 etcd 客户端地址的主机使用与部署一致的 `etcdctl` 和 `etcdutl`。环境变量 `ETCDCTL` 与 `ETCDUTL` 可指定二进制路径。TLS 与认证配置由 `etcdctl` 的标准环境选项提供。快照只从一个成员端点读取。读取端点不可用时，选择另一健康成员和新的输出目录重试。
+
+```sh
+tools/checkpoint.sh save "$ETCD_CLIENT_ENDPOINT" "$CHECKPOINT_DIR/$name"
+tools/checkpoint.sh verify "$CHECKPOINT_DIR/$name/snapshot.db"
+```
+
+`save` 在私有暂存目录下载快照，再用 `etcdutl snapshot restore` 离线验证原生校验和。验证通过后发布新的目标目录，其中包含 `snapshot.db` 和 `status.json`。现有路径会被拒绝。若发布阶段进程被终止，以验证通过的 `snapshot.db` 识别完成的快照。未发布快照的目录保留现场，此时可用新目录重试。备份过程需要同时容纳下载文件和验证所需的临时数据。 [etcd 快照完整性检查](https://etcd.io/docs/v3.7/op-guide/recovery/#integrity-checks)
+
+可用独立的系统账户周期执行。下面的 crontab 每 15 分钟备份一次。先设置私有目录和工具路径，监控退出状态与最近成功快照的时间。单独安排经校验的备份移交至独立故障域和保留策略。
+
+```cron
+PATH=/usr/local/bin:/usr/bin:/bin
+*/15 * * * * /srv/dwe/tools/checkpoint.sh save https://etcd-a.world.example:2379 "/srv/dwe-checkpoints/$(date -u +\%Y\%m\%dT\%H\%M\%SZ)"
+```
+
+## 离线恢复
+
+暂停旧集群所有 Worker、Gateway 和其他写入者，隔离旧 etcd 客户端与 Peer 地址。选择一次已验证备份，为新集群分配新的初始集群 token 和明确的 Peer 地址。在每个成员主机使用同一份快照，恢复到各自新目录。以下示例使用外部已配置的 TLS 和三个虚构 DNS 地址。每个节点替换 `name` 与 `peers`。
+
+```sh
+cluster='authority-a=https://etcd-a.world.example:2380,authority-b=https://etcd-b.world.example:2380,authority-c=https://etcd-c.world.example:2380'
+name=authority-a
+peers=https://etcd-a.world.example:2380
+
+tools/checkpoint.sh restore "$verified_snapshot" "$new_data_dir" \
+  "$name" "$peers" "$cluster" "$new_cluster_token"
+```
+
+如果客户端根据旧 revision 维护 watch 或缓存，在所有成员恢复命令尾部追加 `--bump-revision N`。选取正整数使恢复后的 revision 超过客户端可能见过的最高 revision。脚本同时加上 `--mark-compacted` 让旧 watch 重建。使用各成员恢复目录启动 etcd，先验证成员、端点健康和关键记录，使用 `worldctl reserve-entity-ids` 将新集群的实体 ID 高水位提高至旧集群已经发放 ID 的已知上界，再将 Worker 指向新端点并重启，建立新 incarnation 并重建投影。恢复业务前检查由快照时间界定的缺口，以及缺失命令回执对客户端重试的影响。 [实体 ID 预留与恢复边界](../../docs/architecture/persistence-recovery.md#恢复与故障窗口) · [etcd 恢复与 revision bump](https://etcd.io/docs/v3.7/op-guide/recovery/#restoring-with-revision-bump)
+
+## 多主机与恢复目标
+
+同一 Docker 主机上的三个容器共享主机、磁盘和网络故障域。跨主机部署应将各 etcd 成员放在独立持久磁盘和网络故障域，配置可互达的 Peer DNS 及独立的客户端地址。为 World 节点配置可互访的 `-advertise` 地址，以及指向多个私有 etcd HTTP 网关地址的 `-store`。隔离内网服务，并为 etcd 启用 Peer 和客户端 TLS。Peer 配置使用 `--peer-cert-file`、`--peer-key-file`、`--peer-trusted-ca-file` 和 `--peer-client-cert-auth`，客户端端点配置使用 `--cert-file`、`--key-file`、`--trusted-ca-file` 和 `--client-cert-auth`。 [etcd 传输安全配置](https://etcd.io/docs/v3.7/op-guide/security/)
+
+Worker 的 `-store` 支持使用系统信任根校验 HTTPS。需要客户端证书或其他 etcd 认证时，在 Worker 的私有网络或回环地址部署受控代理，由代理向私有 etcd 端点出示证书或服务身份。为 Mesh Peer 和 Gateway 客户端入口配置独立 TLS 代理或服务网格，并从部署配置注入凭据。内存目录模式由 Coordinator 负责成员注册和实体 ID 分配。持久模式由 etcd 保存权威拓扑和实体状态，默认 HA Compose 只启动持久模式用到的服务。Gateway 会话由 Gateway 进程持有。 [分层架构](../../docs/architecture/layered-architecture.md)
+
+正常多数派故障转移依赖 etcd 成员盘上的 `member/wal` 和 `member/snap`，保留副本存活的已提交事务。失去多数派时，端点无法形成新的线性化写入。离线快照恢复的 RPO 由最后成功且异地保存的快照 revision 与故障前的提交差决定。revision bump 仅用于客户端缓存一致性。RTO 依赖多数派选举，或重新备妥磁盘、恢复数据、启动成员、重启 Worker 和重建投影所需时间。通过本地实验可以验证恢复路径，实际多故障域的时间目标需使用目标环境演练和测量。 [etcd WAL 和持久文件](https://etcd.io/docs/v3.7/learning/persistent-storage-files/) · [持久化与恢复](../../docs/architecture/persistence-recovery.md)

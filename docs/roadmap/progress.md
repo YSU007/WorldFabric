@@ -104,4 +104,17 @@
 | Risks | 活跃轨迹或定时器累积时扫描成本增加。响应时间取决于事件轮询、存储和可用的迁移目标。 |
 | Next Phase | Chunk 数据持久化，应用日志重放、快照、quorum 故障隔离与恢复。 |
 
+## Phase 8 · Persistence & HA
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 持久 Chunk、应用日志与回放、三成员 etcd、快照检查点、恢复就绪探针和灾难恢复 ID 号段保护。 |
+| Code Changes | Chunk 网格/CAS、原子日志回执、worldctl、备份与恢复工具、HA 部署及真实故障测试。 |
+| Architecture Decisions | 使用 KV 的原生 WAL 与校验快照。应用日志随权威事务提交。少数派停止提交。 |
+| Test Results | 真实回环进程验证 Leader 退出、失去多数派、恢复多数派、离线快照迁入新成员、到期事件、日志回放和恢复 ID 预留。容器验证三成员与存活副本继续服务。 |
+| Benchmark Results | [故障窗口与快照样本](../benchmark/phase-8-results.md)。 |
+| Known Limitations | 应用日志按一致前缀扫描并排序。全量灾难恢复受快照切点约束，旧时间线需隔离。 |
+| Risks | 目标环境的磁盘与网络故障域仍待实机演练。离线备份和恢复成本随数据量变化。 |
+| Next Phase | 可观测性、可重复负载与容量测试、剖析和生产验收清单。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

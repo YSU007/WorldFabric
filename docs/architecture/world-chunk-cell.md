@@ -4,6 +4,16 @@ World 持有世界标识、实体 ID 分配域和若干独立 Space。Space 定�
 
 世界及分区归属采用左闭右开。坐标使用有限二维 float64。Chunk 寻址使用向下取整，负坐标位于原点左侧的 Chunk。范围查询闭区间，边界相切可见。3D 扩展使用单独的几何与索引实现。
 
-后续拓扑以不可变版本发布。按 Chunk 对齐时 Cell 管理完整 Chunk。BSP / QuadTree 切分允许一个 Chunk 与多个 Cell 相交，地图读访问通过 Chunk 键，模拟归属通过点查。Cell、Chunk Simulation、会话、实体与业务聚合均有自己的权威键。内核交付 Chunk 寻址和内存数据的版本化读写、每 Space 的固定矩形计算分区，以及内存实体和索引。地图数据通过独立锁更新，不阻塞 Cell 模拟的写入锁。
+拓扑以不可变版本发布。按 Chunk 对齐时 Cell 管理完整 Chunk。矩形切分允许一个 Chunk 与多个 Cell 相交。模拟归属以位置查找 Cell，数据访问采用稳定的 Chunk 键。当前会话、实体和拓扑各自保留权威状态。
 
-已实现的多 Cell 接口见[本地运行时](local-multi-cell.md)。
+本地 Space 中的 Chunk 通过独立锁更新。Durable Worker 将 Chunk 数据、坐标和版本保存在独立的事务 KV 键。首次写入绑定 World/Space 的固定网格参数。此后变更 Cell 布局或宿主不影响 Chunk 键。快照恢复包含网格和数据的提交版本。
+
+| API | 访问与语义 |
+|---|---|
+| 可信 Worker `POST /v1/chunk/read` | 使用 ClientToken 或内部 Secret，按 `id` 返回版本和数据 |
+| 管理面 `POST /v1/chunk/write` | 使用 AdminToken，按 `id`、`expected`、`data` 执行 CAS |
+| 写结果 | `expected=0` 创建。过期版本返回 409 和现有版本。请求结果不明时读取当前版本和数据进行比对。 |
+
+地图字节在 HTTP JSON 中使用 Base64，持久层以二进制内容及版本保存。空间模拟写入独立走实体权威事务。
+
+[本地运行时](local-multi-cell.md) · [持久化和快照](persistence-recovery.md)

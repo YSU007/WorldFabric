@@ -123,6 +123,9 @@ func (n *Node) applyDurable(ctx context.Context, current authority.Record, comma
 		return authority.Record{}, err
 	}
 	change := authority.Update{State: current.State, Timers: timers, Key: key}
+	if key != nil {
+		change.Effect = &command
+	}
 	if command.Kind == entity.Despawn {
 		change.Deleted, change.Timers = true, nil
 		return n.store.Commit(ctx, n.identity(), current, change)
@@ -227,7 +230,7 @@ func (n *Node) tickEntity(ctx context.Context, current authority.Record, now tim
 			// This application precondition has expired. Observe the failed
 			// timer once and let later events proceed in deadline order.
 			next, err = n.store.Commit(ctx, n.identity(), current, authority.Update{
-				State: current.State, Timers: remaining, Key: key,
+				State: current.State, Timers: remaining, Key: key, Outcome: authority.Skipped, Effect: &timer.Command,
 			})
 		}
 		if err != nil {

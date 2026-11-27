@@ -1,0 +1,154 @@
+x-authority-endpoints: &authority-endpoints "http://store:2379,http://store-b:2379,http://store-c:2379"
+
+x-etcd-environment: &etcd-environment
+  ETCD_DATA_DIR: /var/lib/etcd
+  ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+  ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
+  ETCD_INITIAL_CLUSTER: authority-a=http://store:2380,authority-b=http://store-b:2380,authority-c=http://store-c:2380
+  ETCD_INITIAL_CLUSTER_TOKEN: "${DWE_HA_CLUSTER_TOKEN:-dwe-authority-ha-local}"
+  ETCD_INITIAL_CLUSTER_STATE: new
+  ETCD_ENABLE_GRPC_GATEWAY: "true"
+
+x-etcd-image: &etcd-image quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5
+
+x-etcd-ha: &etcd-ha
+  image: *etcd-image
+  entrypoint: ["/usr/local/bin/etcd"]
+  command: []
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  healthcheck:
+    test: ["CMD", "/usr/local/bin/etcdctl", "--endpoints=http://127.0.0.1:2379", "--command-timeout=2s", "endpoint", "health"]
+    interval: 1s
+    timeout: 3s
+    retries: 15
+  networks:
+    - authority-db
+  stop_grace_period: 10s
+
+x-worker-dependencies: &worker-dependencies
+  authority-ready:
+    condition: service_completed_successfully
+
+x-worker-health: &worker-health
+  test: ["CMD", "wget", "-T", "2", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+
+services:
+  coordinator:
+    profiles: [legacy-directory]
+
+  store:
+    <<: *etcd-ha
+    security_opt: !override [no-new-privileges:true]
+    environment:
+      <<: *etcd-environment
+      ETCD_NAME: authority-a
+      ETCD_ADVERTISE_CLIENT_URLS: http://store:2379
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://store:2380
+    volumes:
+      - authority-ha-a:/var/lib/etcd
+
+  store-b:
+    <<: *etcd-ha
+    environment:
+      <<: *etcd-environment
+      ETCD_NAME: authority-b
+      ETCD_ADVERTISE_CLIENT_URLS: http://store-b:2379
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://store-b:2380
+    volumes:
+      - authority-ha-b:/var/lib/etcd
+
+  store-c:
+    <<: *etcd-ha
+    environment:
+      <<: *etcd-environment
+      ETCD_NAME: authority-c
+      ETCD_ADVERTISE_CLIENT_URLS: http://store-c:2379
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://store-c:2380
+    volumes:
+      - authority-ha-c:/var/lib/etcd
+
+  # A linearizable read through any endpoint is sufficient for worker startup.
+  authority-ready:
+    image: ${MESH_IMAGE:-dwe-mesh:local}
+    pull_policy: never
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - authority-db
+    depends_on:
+      store:
+        condition: service_started
+      store-b:
+        condition: service_started
+      store-c:
+        condition: service_started
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        for attempt in $$(seq 20); do
+          for endpoint in http://store:2379 http://store-b:2379 http://store-c:2379; do
+            if wget -T 1 -q -O /dev/null "$$endpoint/readyz"; then
+              exit 0
+            fi
+          done
+          sleep 1
+        done
+        echo 'No etcd endpoint reported quorum readiness.' >&2
+        exit 1
+
+  checkpoint:
+    profiles: [backup]
+    image: ${DWE_CHECKPOINT_IMAGE:-dwe-checkpoint:local}
+    build:
+      context: ../..
+      dockerfile: deployments/ha/checkpoint.Dockerfile
+      args:
+        ETCD_IMAGE: *etcd-image
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TMPDIR: /checkpoints
+    networks:
+      - authority-db
+
+  west:
+    build:
+      context: ../..
+      dockerfile: deployments/mesh/Dockerfile
+    healthcheck:
+      <<: *worker-health
+    depends_on: !override
+      <<: *worker-dependencies
+    networks:
+      - default
+      - authority-db
+    command: ["/usr/local/bin/worldd", "-mesh", "/etc/dwe/mesh.json", "-node", "west", "-listen", "0.0.0.0:8080", "-advertise", "http://west:8080", "-store", *authority-endpoints]
+
+  east:
+    healthcheck:
+      <<: *worker-health
+    depends_on: !override
+      <<: *worker-dependencies
+    networks:
+      - default
+      - authority-db
+    command: ["/usr/local/bin/worldd", "-mesh", "/etc/dwe/mesh.json", "-node", "east", "-listen", "0.0.0.0:8080", "-advertise", "http://east:8080", "-store", *authority-endpoints]
+
+networks:
+  authority-db:
+    internal: true
+
+volumes:
+  authority-ha-a:
+  authority-ha-b:
+  authority-ha-c:

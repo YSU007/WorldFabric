@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
@@ -20,6 +21,7 @@ func TestMigrationStagesReceiptAndAmbiguousCommit(t *testing.T) {
 	key := commandKey("timer/march", "march payload")
 	request := transfer(r, target, "move")
 	request.Key, request.Timers = &key, []Timer{}
+	request.Effect = &entity.Command{Target: id, Kind: entity.Move, Vector: request.Destination.Position}
 	current, err := s.Begin(ctx, source, r, request)
 	if err != nil || current.Migration == nil || current.Migration.Stage != Preparing ||
 		current.Migration.StartedAt.IsZero() || len(current.Timers) != 1 {
@@ -74,6 +76,16 @@ func TestMigrationStagesReceiptAndAmbiguousCommit(t *testing.T) {
 	}
 	if hit, err := s.LookupReceipt(ctx, id, key); err != nil || !hit {
 		t.Fatalf("migration receipt = %v, %v", hit, err)
+	}
+	revision, err := s.ReplayJournal(ctx, 0, func(entry JournalEntry) error {
+		if entry.ID != key.ID || entry.Owner != target.Node || entry.Epoch != final.Authority.Epoch ||
+			entry.Outcome != Applied || entry.Effect == nil || entry.Effect.Vector != request.Destination.Position {
+			t.Fatalf("handoff journal entry=%+v", entry)
+		}
+		return nil
+	})
+	if err != nil || revision != final.Revision {
+		t.Fatalf("handoff journal cursor=%d error=%v", revision, err)
 	}
 	retry := advance(t, s, source, id, request.ID, Committed)
 	if retry.Revision != final.Revision || retry.Fencing != final.Fencing {

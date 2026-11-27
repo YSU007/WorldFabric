@@ -1,0 +1,81 @@
+// Command worldctl provides durable world recovery and journal commands.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/authoritykv"
+)
+
+func main() {
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	if err := run(ctx, os.Args[1:], os.Stdout, os.Stderr); err != nil && !errors.Is(err, flag.ErrHelp) {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, args []string, output, diagnostics io.Writer) error {
+	if len(args) == 0 || (args[0] != "journal" && args[0] != "reserve-entity-ids") {
+		return errors.New("usage: worldctl (journal | reserve-entity-ids) -world WORLD -space SPACE -store URL[,URL]")
+	}
+	subcommand := args[0]
+	flags := flag.NewFlagSet("worldctl "+subcommand, flag.ContinueOnError)
+	flags.SetOutput(diagnostics)
+	world := flags.String("world", "", "durable world ID")
+	space := flags.String("space", "", "durable space ID")
+	endpoints := flags.String("store", "", "comma-separated authority endpoints")
+	timeout := flags.Duration("timeout", 30*time.Second, "operation deadline")
+	var after int64
+	var floor uint64
+	if subcommand == "journal" {
+		flags.Int64Var(&after, "after", 0, "last successfully consumed KV revision")
+	} else {
+		flags.Uint64Var(&floor, "floor", 0, "greatest ID issued before disaster recovery")
+	}
+	if err := flags.Parse(args[1:]); err != nil {
+		return err
+	}
+	if flags.NArg() != 0 || *world == "" || *space == "" || after < 0 || *timeout <= 0 ||
+		(subcommand == "reserve-entity-ids" && floor == 0) {
+		return errors.New("invalid worldctl arguments")
+	}
+	kv, err := authoritykv.NewEtcd(strings.Split(*endpoints, ","), nil)
+	if err != nil {
+		return err
+	}
+	store, err := authority.New(kv, authority.Namespace(foundation.WorldID(*world), foundation.SpaceID(*space)))
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, *timeout)
+	defer cancel()
+	encoder := json.NewEncoder(output)
+	if subcommand == "reserve-entity-ids" {
+		reserved, err := store.RaiseEntityIDFloor(ctx, foundation.EntityID(floor))
+		if err != nil {
+			return err
+		}
+		return encoder.Encode(struct {
+			Floor foundation.EntityID `json:"entity_id_floor"`
+		}{Floor: reserved})
+	}
+	last, err := store.ReplayJournal(ctx, after, func(entry authority.JournalEntry) error { return encoder.Encode(entry) })
+	if err != nil {
+		return fmt.Errorf("journal stopped after revision %d: %w", last, err)
+	}
+	return nil
+}

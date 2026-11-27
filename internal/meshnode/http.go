@@ -1,8 +1,10 @@
 package meshnode
 
 import (
+	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
@@ -17,6 +19,15 @@ import (
 func (n *Node) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		mesh.WriteJSON(w, http.StatusOK, mesh.Empty{})
+	})
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 1500*time.Millisecond)
+		defer cancel()
+		if err := n.ready(ctx); err != nil {
+			mesh.WriteError(w, http.StatusServiceUnavailable, "not_ready", "required authority is unavailable")
+			return
+		}
 		mesh.WriteJSON(w, http.StatusOK, mesh.Empty{})
 	})
 	mux.HandleFunc("POST /v1/spawn", func(w http.ResponseWriter, r *http.Request) {
@@ -85,6 +96,7 @@ func (n *Node) Handler() http.Handler {
 	n.topologyHandlers(mux)
 	n.profileHandlers(mux)
 	n.planHandlers(mux)
+	n.chunkHandlers(mux)
 	return mux
 }
 

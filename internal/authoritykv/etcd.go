@@ -369,44 +369,62 @@ func (e *Etcd) getMany(ctx context.Context, keys []string, after int64) ([]Value
 			request.Compare[i] = wireCompare{Key: wireKey, Target: "VERSION", Result: "GREATER", Version: "0"}
 		}
 	}
+	var rows []Value
+	var revision int64
+	err := e.readTxn(ctx, request, func(raw []byte) error {
+		var err error
+		rows, revision, err = decodeExactRead(raw, keys, after)
+		return err
+	})
+	return rows, revision, err
+}
+
+// Both exact and mixed reads can safely try another endpoint after a failed
+// response. A bounded response or a definitive rejection leaves read policy
+// to the caller rather than retrying the same request on another endpoint.
+func (e *Etcd) readTxn(ctx context.Context, request txnRequest, decode func([]byte) error) error {
 	body, err := json.Marshal(request)
 	if err != nil {
-		return nil, 0, err
+		return err
 	}
 	start := e.next.Add(1) - 1
 	failures := []error{ErrUnavailable}
 	for i := range e.endpoints {
 		if err := ctx.Err(); err != nil {
-			return nil, 0, err
+			return err
 		}
 		raw, err := e.post(ctx, e.endpoint(start, i), txnPath, body)
 		if err == nil {
-			result, revision, err := decodeExactRead(raw, keys, after)
-			if err == nil || errors.Is(err, ErrReadMissing) {
-				return result, revision, err
+			err = decode(raw)
+			if err == nil || errors.Is(err, ErrReadMissing) || errors.Is(err, ErrReadLimit) {
+				return err
 			}
 			failures = append(failures, err)
 			continue
 		}
 		if errors.Is(err, errResponseLimit) {
-			return nil, 0, errors.Join(ErrReadLimit, err)
+			return errors.Join(ErrReadLimit, err)
 		}
 		if errors.Is(err, ErrRejected) {
-			return nil, 0, err
+			return err
 		}
 		failures = append(failures, err)
 	}
-	return nil, 0, errors.Join(failures...)
+	return errors.Join(failures...)
+}
+
+type wireReadResult struct {
+	Range *rangeResponse `json:"response_range"`
+}
+
+type readTxnResponse struct {
+	Header    responseHeader   `json:"header"`
+	Succeeded bool             `json:"succeeded"`
+	Responses []wireReadResult `json:"responses"`
 }
 
 func decodeExactRead(raw []byte, keys []string, after int64) ([]Value, int64, error) {
-	var reply struct {
-		Header    responseHeader `json:"header"`
-		Succeeded bool           `json:"succeeded"`
-		Responses []struct {
-			Range *rangeResponse `json:"response_range"`
-		} `json:"responses"`
-	}
+	var reply readTxnResponse
 	if err := json.Unmarshal(raw, &reply); err != nil {
 		return nil, 0, err
 	}
@@ -420,23 +438,31 @@ func decodeExactRead(raw []byte, keys []string, after int64) ([]Value, int64, er
 	if !reply.Succeeded || len(reply.Responses) != len(keys) {
 		return nil, 0, fmt.Errorf("%w: invalid exact read acknowledgement", ErrUnavailable)
 	}
+	rows, err := decodeExactRows(reply.Responses, keys, revision, after)
+	if err != nil {
+		return nil, 0, err
+	}
+	return rows, revision, nil
+}
+
+func decodeExactRows(responses []wireReadResult, keys []string, revision, after int64) ([]Value, error) {
 	result := make([]Value, 0, len(keys))
-	for i, op := range reply.Responses {
+	for i, op := range responses {
 		if op.Range == nil || op.Range.More || len(op.Range.Values) > 1 {
-			return nil, 0, fmt.Errorf("%w: invalid exact read key count", ErrUnavailable)
+			return nil, fmt.Errorf("%w: invalid exact read key count", ErrUnavailable)
 		}
 		if len(op.Range.Values) == 0 {
 			continue
 		}
 		row := op.Range.Values[0]
 		if string(row.Key) != keys[i] || row.Revision <= 0 || row.Revision < after || row.Revision > revision {
-			return nil, 0, fmt.Errorf("%w: invalid exact read row", ErrUnavailable)
+			return nil, fmt.Errorf("%w: invalid exact read row", ErrUnavailable)
 		}
 		if row.Revision > after {
 			result = append(result, Value{Key: keys[i], Data: row.Data, Revision: row.Revision, LeaseID: row.LeaseID})
 		}
 	}
-	return result, revision, nil
+	return result, nil
 }
 
 func (e *Etcd) endpoint(start uint64, offset int) string {

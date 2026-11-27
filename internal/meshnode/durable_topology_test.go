@@ -213,6 +213,23 @@ func TestDurableTickFusesStaticReadAndKeepsColdTopologyCheck(t *testing.T) {
 		t.Fatalf("cold cache skipped the current topology check: current %d, exact %d, prefix %d, canonical %d, fused %d",
 			kv.topologyReads, kv.exactMotionReads, kv.snapshotReads, kv.canonicalReads, kv.fusedReads)
 	}
+	var out strings.Builder
+	node.load.workTickSample.writeMetrics(&out)
+	for _, want := range []string{
+		`dwe_world_work_tick_sample_stage_duration_seconds_count{stage="marker_range"} 2`,
+		`dwe_world_work_tick_sample_stage_duration_seconds_count{stage="canonical_read"} 2`,
+		`dwe_world_work_tick_sample_stage_duration_seconds_count{stage="decode_merge"} 2`,
+		`dwe_world_work_tick_sample_items_total{kind="marker_rows"} 2`,
+		`dwe_world_work_tick_sample_items_total{kind="canonical_requests"} 1`,
+		`dwe_world_work_tick_sample_items_total{kind="canonical_requested_keys"} 3`,
+		`dwe_world_work_tick_sample_items_total{kind="canonical_values"} 3`,
+		`dwe_world_work_tick_sample_topology_total{source="proof"} 1`,
+		`dwe_world_work_tick_sample_topology_total{source="store"} 1`,
+	} {
+		if !strings.Contains(out.String(), want+"\n") {
+			t.Errorf("missing metric %q", want)
+		}
+	}
 }
 
 func TestDurableTickRechecksTopologyAfterOversizedFusedRead(t *testing.T) {
@@ -400,5 +417,23 @@ func TestDurableTickRevalidatesWorkReadAfterSample(t *testing.T) {
 				t.Fatalf("late read either failed the valid write or advanced the projection: %+v", current)
 			}
 		})
+	}
+}
+
+func TestDurableWorkTickSampleReportsFailedCanonicalReadWithoutTopologyAttempt(t *testing.T) {
+	ctx := context.Background()
+	node, kv := newObservedTickFixture(t, "scoped")
+	tickMover(t, node)
+	kv.beforeCanonical = func(int, bool) error { return authoritykv.ErrUnavailable }
+	kv.topologyReads, kv.exactMotionReads = 0, 0
+	if err := node.tick(ctx); !errors.Is(err, authoritykv.ErrUnavailable) {
+		t.Fatalf("canonical read failure changed: %v", err)
+	}
+	stats := &node.load.workTickSample
+	if stats.markerRows.Load() != 1 || stats.requests.Load() != 1 ||
+		stats.requestedKeys.Load() != 3 || stats.values.Load() != 0 ||
+		stats.topologyProof.Load() != 0 || stats.topologyStore.Load() != 0 ||
+		kv.topologyReads != 0 || kv.exactMotionReads != 0 {
+		t.Fatal("failed canonical read triggered a topology read or lost its diagnostic counts")
 	}
 }

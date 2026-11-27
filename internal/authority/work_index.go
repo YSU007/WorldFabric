@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
@@ -96,10 +97,12 @@ type WorkSnapshot struct {
 }
 
 func (w *WorkIndex) List(ctx context.Context, node foundation.NodeID, forMotion bool) (WorkSnapshot, error) {
-	return w.list(ctx, node, forMotion, nil)
+	return w.list(ctx, node, forMotion, nil, nil)
 }
 
-func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion bool, tickTopology *WorkTickTopology) (WorkSnapshot, error) {
+func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion bool,
+	tickTopology *WorkTickTopology, stats *WorkTickSampleStats,
+) (WorkSnapshot, error) {
 	if !validName(string(node)) {
 		return WorkSnapshot{}, ErrNoMember
 	}
@@ -117,7 +120,24 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			return paged.ListRevisionWithPageSize(ctx, prefix, 2048)
 		}
 	}
+	var markerStarted time.Time
+	if stats != nil {
+		stats.MarkerAttempted = true
+		markerStarted = time.Now()
+	}
 	values, revision, err := readIndex(ctx, prefix)
+	if stats != nil {
+		markerDone := time.Now()
+		stats.MarkerRead = markerDone.Sub(markerStarted)
+		stats.MarkerRows = len(values)
+		if err == nil {
+			defer func() {
+				// Canonical reads are serial, so their time can be
+				// subtracted without overlapping another store call.
+				stats.DecodeMerge = time.Since(markerDone) - stats.CanonicalRead
+			}()
+		}
+	}
 	if err != nil {
 		return WorkSnapshot{}, err
 	}
@@ -182,6 +202,9 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		}
 	}
 	readExact := backend.GetMany
+	if stats != nil {
+		readExact = stats.observeCanonical(readExact)
+	}
 	if tickTopology != nil && len(exact) != 0 {
 		lastKey := s.recordKey(result.Indexed[exact[len(exact)-1]])
 		readExact = tickTopology.captureFinalBatch(readExact, lastKey)

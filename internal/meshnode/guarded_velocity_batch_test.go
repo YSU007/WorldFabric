@@ -10,10 +10,10 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/profiles/mmo"
-	"distributed_world_engine/profiles/profile"
 )
 
 type guardedVelocityFaultKV struct {

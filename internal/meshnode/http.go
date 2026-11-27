@@ -75,6 +75,7 @@ func (n *Node) Handler() http.Handler {
 	n.authorityHandlers(mux)
 	n.topologyHandlers(mux)
 	n.profileHandlers(mux)
+	n.keyedSpawnHandlers(mux)
 	n.planHandlers(mux)
 	n.chunkHandlers(mux)
 	n.observationHandlers(mux)

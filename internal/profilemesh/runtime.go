@@ -48,17 +48,29 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 }
 
 func (r *Runtime) Spawn(ctx context.Context, spec entity.Spec) (foundation.EntityID, error) {
-	var discovered mesh.Discovery
-	if err := r.call(ctx, "/internal/v3/discover", r.internal, mesh.Empty{}, &discovered); err != nil {
-		return 0, err
-	}
-	layout, err := discovered.Topology.Layout()
+	member, err := r.spawnMember(ctx, spec.Position)
 	if err != nil {
 		return 0, err
 	}
-	cell, found := layout.Locate(spec.Position)
+	var result mesh.Authority
+	err = mesh.Call(ctx, r.client, member.Endpoint, "/v1/spawn", r.clientKey, spec, &result)
+	// Legacy spawn has no external CommandID, so its result is ambiguous
+	// if this response is lost.
+	return result.Entity, mapError(err)
+}
+
+func (r *Runtime) spawnMember(ctx context.Context, pos foundation.Vec2) (mesh.Member, error) {
+	var discovered mesh.Discovery
+	if err := r.call(ctx, "/internal/v3/discover", r.internal, mesh.Empty{}, &discovered); err != nil {
+		return mesh.Member{}, err
+	}
+	layout, err := discovered.Topology.Layout()
+	if err != nil {
+		return mesh.Member{}, err
+	}
+	cell, found := layout.Locate(pos)
 	if !found {
-		return 0, world.ErrOutOfWorld
+		return mesh.Member{}, world.ErrOutOfWorld
 	}
 	var target foundation.NodeID
 	for _, assignment := range discovered.Topology.Assignments {
@@ -69,13 +81,10 @@ func (r *Runtime) Spawn(ctx context.Context, spec entity.Spec) (foundation.Entit
 	}
 	for _, member := range discovered.Members {
 		if member.Node == target && member.Cell == cell {
-			var authority mesh.Authority
-			err := mesh.Call(ctx, r.client, member.Endpoint, "/v1/spawn", r.clientKey, spec, &authority)
-			// Spawn has no external CommandID. Do not retry an unknown result.
-			return authority.Entity, mapError(err)
+			return member, nil
 		}
 	}
-	return 0, ErrUnavailable
+	return mesh.Member{}, ErrUnavailable
 }
 
 func (r *Runtime) Apply(ctx context.Context, id string, command entity.Command) error {

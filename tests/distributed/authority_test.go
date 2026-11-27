@@ -412,11 +412,16 @@ type readyProxy struct {
 	batchActivationDrops  atomic.Uint64
 	batchReadyCalls       atomic.Uint64
 	batchDrops            atomic.Uint64
+	dropNextSpawn         atomic.Bool
+	spawnDrops            atomic.Uint64
 	rejected              atomic.Uint64
 	dropped               atomic.Uint64
 }
 
-var errDroppedReady = errors.New("test dropped the successful Ready HTTP response")
+var (
+	errDroppedReady = errors.New("test dropped the successful Ready HTTP response")
+	errDroppedSpawn = errors.New("test dropped the successful Spawn HTTP response")
+)
 
 func startReadyProxy(t *testing.T, upstream string) *readyProxy {
 	t.Helper()
@@ -431,6 +436,11 @@ func startReadyProxy(t *testing.T, upstream string) *readyProxy {
 	fault := &readyProxy{endpoint: "http://" + listener.Addr().String()}
 	reverse := httputil.NewSingleHostReverseProxy(target)
 	reverse.ModifyResponse = func(response *http.Response) error {
+		if response.Request.URL.Path == mesh.KeyedSpawnPath && response.StatusCode == http.StatusOK &&
+			fault.dropNextSpawn.CompareAndSwap(true, false) {
+			fault.spawnDrops.Add(1)
+			return errDroppedSpawn
+		}
 		if response.Request.URL.Path == batchReadyPath && response.StatusCode == http.StatusOK {
 			if fault.dropNextBatchReady.CompareAndSwap(true, false) {
 				fault.batchDrops.Add(1)
@@ -454,13 +464,13 @@ func startReadyProxy(t *testing.T, upstream string) *readyProxy {
 		return nil
 	}
 	reverse.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
-		if errors.Is(err, errDroppedReady) {
+		if errors.Is(err, errDroppedReady) || errors.Is(err, errDroppedSpawn) {
 			conn, _, hijackErr := http.NewResponseController(w).Hijack()
 			if hijackErr == nil {
 				_ = conn.Close()
 				return
 			}
-			t.Errorf("could not drop Ready ACK over TCP: %v", hijackErr)
+			t.Errorf("could not drop %s response over TCP: %v", r.URL.Path, hijackErr)
 		}
 		http.Error(w, "test relay transport unavailable", http.StatusBadGateway)
 	}

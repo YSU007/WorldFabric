@@ -1133,3 +1133,16 @@
 | Known Limitations | 同机进程故障。临时目录的旧路由需由相应运行模式重建。 |
 | Risks | 独立故障域的延迟、RPO 和 RTO 需环境内验收。 |
 | Next Phase | 验收分离故障域下的恢复目标。 |
+
+### Phase 7 · 独立持久 Hybrid 节拍
+
+| 项 | 结果 |
+|---|---|
+| Completed | 持久 Hybrid 可独立配置速度步和到期发现周期，保留默认兼容路径。 |
+| Code Changes | 添加显式节拍配置、串行轮次、重新读取权威时的到期判定、事件计数、追踪及融合采样。 |
+| Architecture Decisions | 当前实体上的到期任务先于新速度积分。其他实体的运动保持独立。两类轮次保留接管和在途迁移恢复。 |
+| Test Results | 本机原生两个周期关系、旧默认、子进程竞态、过期 Fence 和计时器回放。 [记录](../benchmark/phase-7-independent-hybrid-cadence.md) |
+| Benchmark Results | 默认和独立轮询各有一组本机样本低于 18 Hz，保留两个周期的实测速率与发压记录。 |
+| Known Limitations | 两类轮次在同一 Worker 执行。区域独立运动频率仍未覆盖。 |
+| Risks | 较快的全量轮询增加存储负载。事件发现与运动节拍的尾延迟受生产工作集影响。 |
+| Next Phase | 在独立故障域确认实际峰值与事件延迟。 |

@@ -1,0 +1,18 @@
+adaa79a2b384ce365b44444e6b518cb473c53108
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+Trial A1
+mmo-2: Worker Tick gate failed (node-1: 17.985 successful Tick Hz below 18), see /private/tmp/dwe-hybrid-cadence.lpfkSQ/capacity/A1/mmo-2/worker-cadence.json
+Exit A1 1
+Trial B1
+mmo-2: Worker Tick gate failed (node-1: 17.695 successful Tick Hz below 18), see /private/tmp/dwe-hybrid-cadence.lpfkSQ/capacity/B1/mmo-2/worker-cadence.json
+Exit B1 1
+Trial B2
+mmo-2: /private/tmp/dwe-hybrid-cadence.lpfkSQ/capacity/B2/mmo-2/report.json
+Exit B2 0
+Trial A2
+mmo-2: /private/tmp/dwe-hybrid-cadence.lpfkSQ/capacity/A2/mmo-2/report.json
+Exit A2 0

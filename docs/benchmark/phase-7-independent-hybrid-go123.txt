@@ -1,0 +1,50 @@
+cb198ec521ac3e6c80c58bec721cab4b9b2add96
+go version go1.23.0 darwin/arm64
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/bot	0.874s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	4.558s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/engine/balance	7.431s
+ok  	distributed_world_engine/engine/entity	6.548s
+ok  	distributed_world_engine/engine/foundation	5.818s
+ok  	distributed_world_engine/engine/ghost	5.055s
+ok  	distributed_world_engine/engine/interest	5.424s
+ok  	distributed_world_engine/engine/movement	6.181s
+ok  	distributed_world_engine/engine/partition	6.944s
+ok  	distributed_world_engine/engine/profile	7.674s
+ok  	distributed_world_engine/engine/simulation	8.051s
+ok  	distributed_world_engine/engine/spatial	8.255s
+ok  	distributed_world_engine/engine/world	8.136s
+ok  	distributed_world_engine/examples/slg_world	8.107s
+ok  	distributed_world_engine/internal/authority	8.098s
+ok  	distributed_world_engine/internal/authoritykv	11.426s
+ok  	distributed_world_engine/internal/gateway	8.201s
+ok  	distributed_world_engine/internal/meshdir	8.295s
+ok  	distributed_world_engine/internal/meshnode	8.257s
+ok  	distributed_world_engine/internal/meshreplica	8.083s
+ok  	distributed_world_engine/internal/ops	8.195s
+ok  	distributed_world_engine/internal/profilemesh	7.283s
+ok  	distributed_world_engine/internal/telemetry	6.504s
+ok  	distributed_world_engine/internal/workload	6.785s
+ok  	distributed_world_engine/profiles/mmo	5.959s
+ok  	distributed_world_engine/profiles/slg	6.236s
+ok  	distributed_world_engine/protocol/mesh	6.128s
+ok  	distributed_world_engine/tests/chaos	6.182s
+ok  	distributed_world_engine/tests/distributed	6.063s
+ok  	distributed_world_engine/tests/integration	5.646s
+=== RUN   TestNativeHybridEventPollHandoffBeforeFirstMotionTick
+    hybrid_cadence_test.go:100: SLG scalar handoff completed after 17 event polls and 0 motion ticks; later the first motion Tick handed off MMO in one step
+--- PASS: TestNativeHybridEventPollHandoffBeforeFirstMotionTick (6.18s)
+=== RUN   TestNativeHybridMotionWaitsOnlyForItsOwnDueEvent
+    hybrid_cadence_test.go:173: independent mover advanced while its neighbor retained an overdue event after 2 motion ticks and 0 event polls; the neighbor resumed after event settlement
+--- PASS: TestNativeHybridMotionWaitsOnlyForItsOwnDueEvent (4.88s)
+=== RUN   TestNativeHybridWorldRunsMMOAndSLGConcurrently
+    hybrid_profiles_test.go:190: MMO east position advanced from 7 to 15 while two SLG timer effects settled under the same Hybrid World
+--- PASS: TestNativeHybridWorldRunsMMOAndSLGConcurrently (6.17s)
+PASS
+ok  	distributed_world_engine/tests/distributed	17.455s
+Building Linux amd64 commands
+Building Linux arm64 commands

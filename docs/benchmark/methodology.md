@@ -21,6 +21,8 @@ tools/capacity.py --output /tmp/dwe-run --workers 1 2 4 8 \
   --mmo-distribution cross --slg-distribution pan
 ```
 
+`cross` 将移动者和观察者集中在一条最长的共享边上。`cross-all` 按启动时的拓扑将玩家轮转分配到不同 Worker 之间的相邻 Cell 边，进程内多 Cell 时使用全部 Cell 共享边。单 Cell 时玩家沿世界中心的虚拟边往返。比较节点数量时显式固定分布参数。
+
 `tools/capacity.py` 使用 Python 标准库和本机 etcd 二进制，为每个场景建立临时 KV 和独立 Worker，采集各进程的前后 Prometheus 样本。报告目录必须是新目录。物理多主机部署可用 `cmd/bot -mesh path -worlds http://worker-a:8080,http://worker-b:8080 -duration 30s`。该模式会创建测试实体，使用专用世界。报告的 Worker 数来自启动时的拓扑与成员发现。跨主机运行时在独立发压机采集同一时间窗的进程指标。
 
 通过 `cmd/bot -batch-aoi` 共享每轮的公开世界采集，报告分别计量建帧和观测。MMO 的 `-aoi-limit` 控制每人最多可见项，默认无限制。要比较算法，固定这个值并核对返回项和结算结果。容量脚本也接受 `--batch-aoi`、`--aoi-limit` 和 `--npc-patrol`。用 `--samples` 重现固定回合数的持久测试，回合仍按配置节拍发起。

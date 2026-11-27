@@ -1,0 +1,80 @@
+d69d5e28e30fcf00616f79c62fcf7296f2193a1b
+go version go1.27.1 darwin/arm64
+Darwin arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+go test ./...
+ok  	distributed_world_engine/cmd/bot	1.278s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	1.934s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	2.386s
+ok  	distributed_world_engine/engine/entity	2.787s
+ok  	distributed_world_engine/engine/foundation	3.166s
+ok  	distributed_world_engine/engine/ghost	3.533s
+ok  	distributed_world_engine/engine/interest	3.755s
+ok  	distributed_world_engine/engine/movement	4.133s
+ok  	distributed_world_engine/engine/partition	4.504s
+ok  	distributed_world_engine/engine/profile	4.554s
+ok  	distributed_world_engine/engine/simulation	4.920s
+ok  	distributed_world_engine/engine/spatial	4.194s
+ok  	distributed_world_engine/engine/world	3.972s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	3.864s
+ok  	distributed_world_engine/internal/authority	3.823s
+ok  	distributed_world_engine/internal/authoritykv	10.714s
+ok  	distributed_world_engine/internal/gateway	4.062s
+ok  	distributed_world_engine/internal/meshdir	4.213s
+ok  	distributed_world_engine/internal/meshnode	4.172s
+ok  	distributed_world_engine/internal/meshreplica	4.063s
+ok  	distributed_world_engine/internal/ops	4.114s
+ok  	distributed_world_engine/internal/profilemesh	4.472s
+ok  	distributed_world_engine/internal/telemetry	4.512s
+ok  	distributed_world_engine/internal/workload	4.760s
+ok  	distributed_world_engine/profiles/mmo	4.477s
+ok  	distributed_world_engine/profiles/slg	4.110s
+ok  	distributed_world_engine/protocol/mesh	3.916s
+ok  	distributed_world_engine/tests/chaos	5.169s
+ok  	distributed_world_engine/tests/distributed	388.763s
+ok  	distributed_world_engine/tests/integration	4.136s
+go test -race ./...
+ok  	distributed_world_engine/cmd/bot	1.586s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	1.468s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	1.483s
+ok  	distributed_world_engine/engine/entity	1.873s
+ok  	distributed_world_engine/engine/foundation	2.318s
+ok  	distributed_world_engine/engine/ghost	2.682s
+ok  	distributed_world_engine/engine/interest	3.087s
+ok  	distributed_world_engine/engine/movement	3.187s
+ok  	distributed_world_engine/engine/partition	3.400s
+ok  	distributed_world_engine/engine/profile	3.530s
+ok  	distributed_world_engine/engine/simulation	3.798s
+ok  	distributed_world_engine/engine/spatial	4.009s
+ok  	distributed_world_engine/engine/world	4.176s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	4.072s
+ok  	distributed_world_engine/internal/authority	5.788s
+ok  	distributed_world_engine/internal/authoritykv	11.406s
+ok  	distributed_world_engine/internal/gateway	4.155s
+ok  	distributed_world_engine/internal/meshdir	4.269s
+ok  	distributed_world_engine/internal/meshnode	9.080s
+ok  	distributed_world_engine/internal/meshreplica	4.167s
+ok  	distributed_world_engine/internal/ops	4.195s
+ok  	distributed_world_engine/internal/profilemesh	4.523s
+ok  	distributed_world_engine/internal/telemetry	4.149s
+ok  	distributed_world_engine/internal/workload	4.372s
+ok  	distributed_world_engine/profiles/mmo	3.321s
+ok  	distributed_world_engine/profiles/slg	3.334s
+ok  	distributed_world_engine/protocol/mesh	2.954s
+ok  	distributed_world_engine/tests/chaos	4.320s
+ok  	distributed_world_engine/tests/distributed	396.008s
+ok  	distributed_world_engine/tests/integration	3.042s
+go vet ./...

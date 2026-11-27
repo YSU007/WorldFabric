@@ -71,6 +71,8 @@
 
 - V2 工作索引提供显式融合读取。两次本机四 Worker 固定发压中，最慢节点从 9.982 到 11.760 Hz、从 11.889 到 12.288 Hz。输入 P99 两轮均下降。所有样本仍低于每 Worker 18 Hz，跨物理故障域验证待执行。 [融合样本](../benchmark/phase-9-fused-read-94-results.md)
 
-- 启用融合读取和 94 行运动批的发布二进制完成八 Worker 同机 120 秒窗口。6,144 次输入的应用错误为零，最慢 Worker 为 9.568 Hz，整组未通过 18 Hz 工程门槛。 [持续样本](../benchmark/phase-9-fused-release-scale8-results.md)
+- 启用融合读取和 94 行运动批的发布二进制完成八 Worker 同机 120 秒窗口。6,144 次输入的应用错误为零，最慢 Worker 为 9.568 Hz，整组未通过 18 Hz 工程门槛。末段运动锁等待接近零，热点 Worker 加权节拍仍低于门槛。 [持续样本](../benchmark/phase-9-fused-release-scale8-results.md)
+
+- 本机原生三成员的主 Worker 硬停验收覆盖了真实网关会话。七轮保留 14 条已确认输入回执，原会话恢复首条新输入的中位数为 3.414 秒，有效位置帧间隔的中位数为 3.401 秒。回执和区间已用两种方式验证。独立故障域和设计负载下的恢复验收仍待执行。 [网关恢复样本](../benchmark/phase-9-gateway-failover-results.md)
 
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

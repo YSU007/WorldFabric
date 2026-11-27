@@ -794,3 +794,16 @@
 | Known Limitations | 同机整组未达到每 Worker 18 Hz。真实物理节点的容量、恢复目标和客户端中断时长待测。 |
 | Risks | 热节点的写事务和取样均超过单机预算，跨机结果取决于实际故障域和存储延迟。 |
 | Next Phase | 针对剩余采样及运动事务成本验证持续容量，并执行独立物理故障域验收。 |
+
+## Phase 9 · 网关恢复与发压轮内诊断
+
+| 项目 | 工程结果 |
+|---|---|
+| Completed | 用真实网关和原生三投票成员验证主 Worker 硬停后的单会话恢复。按发压轮重算八 Worker 已归档窗口的节拍与阶段耗时。 |
+| Code Changes | 增加原会话输入、位置帧及命令回执的故障回归和离线分段工具。 |
+| Architecture Decisions | 客户端计量从发起硬停至首个可用操作，并单列有效位置帧间隔。回执保留按已确认操作对账。 |
+| Test Results | 全仓普通及竞态测试、vet、示例、Go 1.23 短测、Linux 构建、迁移历史模糊测试和 Python 工具测试通过。 [全量回归](../benchmark/phase-9-gateway-failover-verify.txt) |
+| Benchmark Results | 首条新输入恢复的中位数为 3.414 秒，有效位置帧间隔中位数为 3.401 秒，14 条已确认回执全部保留。八 Worker 末段锁等待接近零时，热点 Worker 的加权节拍为 15.030 Hz。已用两种方式验证。 [故障实测](../benchmark/phase-9-gateway-failover-results.md) · [分段结果](../benchmark/phase-9-fused-release-scale8-results.md#发压轮内分段) |
+| Known Limitations | 恢复样本使用本机三个投票成员和单个活跃会话。最新八 Worker 全窗口仍低于每 Worker 18 Hz。 |
+| Risks | 本机计量涵盖调度、存储及探测间隔。独立物理故障域、真实长压和协定容量下的业务恢复尚待验收。 |
+| Next Phase | 在等量发压下核对减少索引读取与存储编解码开销的实际收益。 |

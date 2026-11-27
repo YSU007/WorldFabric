@@ -1,0 +1,115 @@
+=== RUN   TestTickCommitUsesExactDurableReadyBytesWithoutReading
+--- PASS: TestTickCommitUsesExactDurableReadyBytesWithoutReading (0.02s)
+=== RUN   TestTickCommitRefusesReadyAcknowledgementWithoutDurableReady
+--- PASS: TestTickCommitRefusesReadyAcknowledgementWithoutDurableReady (0.00s)
+=== RUN   TestTickCommitByteMismatchUsesCanonicalSemanticPath
+--- PASS: TestTickCommitByteMismatchUsesCanonicalSemanticPath (0.01s)
+=== RUN   TestTickCommitUnknownAppliedComparisonNeverFallsBack
+--- PASS: TestTickCommitUnknownAppliedComparisonNeverFallsBack (0.00s)
+=== RUN   TestTickCommitLargeComparedPayloadDoesNotDispatchFastCAS
+--- PASS: TestTickCommitLargeComparedPayloadDoesNotDispatchFastCAS (0.05s)
+=== RUN   TestTickCommitWithoutValueComparisonUsesClassicCAS
+--- PASS: TestTickCommitWithoutValueComparisonUsesClassicCAS (0.00s)
+=== RUN   TestSealedReadyUsesSingleTargetCASWithSourceAndTargetFence
+--- PASS: TestSealedReadyUsesSingleTargetCASWithSourceAndTargetFence (0.01s)
+=== RUN   TestSealedReadyChangedPayloadOnlyAllowsCanonicalFallback
+--- PASS: TestSealedReadyChangedPayloadOnlyAllowsCanonicalFallback (0.00s)
+=== RUN   TestSealedReadyUnknownDoesNotFallBack
+--- PASS: TestSealedReadyUnknownDoesNotFallBack (0.00s)
+=== RUN   TestSealedReadyStaleLocalTopologyCannotBypassFreeze
+--- PASS: TestSealedReadyStaleLocalTopologyCannotBypassFreeze (0.00s)
+=== RUN   TestSealedReadyColdTargetUsesClassicPath
+--- PASS: TestSealedReadyColdTargetUsesClassicPath (0.00s)
+=== RUN   TestSealedReadyCannotAcknowledgeAsReplacedTarget
+--- PASS: TestSealedReadyCannotAcknowledgeAsReplacedTarget (0.00s)
+=== RUN   TestTickCommitUsesExactDurableReadyBytesWithoutReading
+--- PASS: TestTickCommitUsesExactDurableReadyBytesWithoutReading (0.01s)
+=== RUN   TestTickCommitRefusesReadyAcknowledgementWithoutDurableReady
+--- PASS: TestTickCommitRefusesReadyAcknowledgementWithoutDurableReady (0.00s)
+=== RUN   TestTickCommitByteMismatchUsesCanonicalSemanticPath
+--- PASS: TestTickCommitByteMismatchUsesCanonicalSemanticPath (0.00s)
+=== RUN   TestTickCommitUnknownAppliedComparisonNeverFallsBack
+--- PASS: TestTickCommitUnknownAppliedComparisonNeverFallsBack (0.00s)
+=== RUN   TestTickCommitLargeComparedPayloadDoesNotDispatchFastCAS
+--- PASS: TestTickCommitLargeComparedPayloadDoesNotDispatchFastCAS (0.04s)
+=== RUN   TestTickCommitWithoutValueComparisonUsesClassicCAS
+--- PASS: TestTickCommitWithoutValueComparisonUsesClassicCAS (0.00s)
+=== RUN   TestSealedReadyUsesSingleTargetCASWithSourceAndTargetFence
+--- PASS: TestSealedReadyUsesSingleTargetCASWithSourceAndTargetFence (0.01s)
+=== RUN   TestSealedReadyChangedPayloadOnlyAllowsCanonicalFallback
+--- PASS: TestSealedReadyChangedPayloadOnlyAllowsCanonicalFallback (0.00s)
+=== RUN   TestSealedReadyUnknownDoesNotFallBack
+--- PASS: TestSealedReadyUnknownDoesNotFallBack (0.00s)
+=== RUN   TestSealedReadyStaleLocalTopologyCannotBypassFreeze
+--- PASS: TestSealedReadyStaleLocalTopologyCannotBypassFreeze (0.00s)
+=== RUN   TestSealedReadyColdTargetUsesClassicPath
+--- PASS: TestSealedReadyColdTargetUsesClassicPath (0.00s)
+=== RUN   TestSealedReadyCannotAcknowledgeAsReplacedTarget
+--- PASS: TestSealedReadyCannotAcknowledgeAsReplacedTarget (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.917s
+=== RUN   TestTickHandoffPreparationSeparatesStripeWaitAndStore
+--- PASS: TestTickHandoffPreparationSeparatesStripeWaitAndStore (0.02s)
+=== RUN   TestTickHandoffPreparationUsesOneReadAndOneCAS
+--- PASS: TestTickHandoffPreparationUsesOneReadAndOneCAS (0.02s)
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs/memory
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs/singleton
+--- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs (0.05s)
+    --- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs/memory (0.05s)
+    --- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs/singleton (0.01s)
+=== RUN   TestSealedReadySourceOnlyDowngradesAnAbsentRoute
+=== RUN   TestSealedReadySourceOnlyDowngradesAnAbsentRoute/old_route
+=== RUN   TestSealedReadySourceOnlyDowngradesAnAbsentRoute/unknown_store_response
+=== RUN   TestSealedReadySourceOnlyDowngradesAnAbsentRoute/structured_missing_row
+--- PASS: TestSealedReadySourceOnlyDowngradesAnAbsentRoute (0.00s)
+    --- PASS: TestSealedReadySourceOnlyDowngradesAnAbsentRoute/old_route (0.00s)
+    --- PASS: TestSealedReadySourceOnlyDowngradesAnAbsentRoute/unknown_store_response (0.00s)
+    --- PASS: TestSealedReadySourceOnlyDowngradesAnAbsentRoute/structured_missing_row (0.00s)
+=== RUN   TestSealedReadyTargetRequiresOptInTransportAndPeerSecret
+=== RUN   TestSealedReadyTargetRequiresOptInTransportAndPeerSecret/disabled
+=== RUN   TestSealedReadyTargetRequiresOptInTransportAndPeerSecret/outside_loopback,_no_TLS
+=== RUN   TestSealedReadyTargetRequiresOptInTransportAndPeerSecret/loopback_without_secret
+=== RUN   TestSealedReadyTargetRequiresOptInTransportAndPeerSecret/TLS_with_secret_reaches_validation
+--- PASS: TestSealedReadyTargetRequiresOptInTransportAndPeerSecret (0.00s)
+    --- PASS: TestSealedReadyTargetRequiresOptInTransportAndPeerSecret/disabled (0.00s)
+    --- PASS: TestSealedReadyTargetRequiresOptInTransportAndPeerSecret/outside_loopback,_no_TLS (0.00s)
+    --- PASS: TestSealedReadyTargetRequiresOptInTransportAndPeerSecret/loopback_without_secret (0.00s)
+    --- PASS: TestSealedReadyTargetRequiresOptInTransportAndPeerSecret/TLS_with_secret_reaches_validation (0.00s)
+=== RUN   TestSealedReadyDoesNotForwardPrivateBodyOnRedirect
+--- PASS: TestSealedReadyDoesNotForwardPrivateBodyOnRedirect (0.00s)
+=== RUN   TestTickHandoffPreparationSeparatesStripeWaitAndStore
+--- PASS: TestTickHandoffPreparationSeparatesStripeWaitAndStore (0.02s)
+=== RUN   TestTickHandoffPreparationUsesOneReadAndOneCAS
+--- PASS: TestTickHandoffPreparationUsesOneReadAndOneCAS (0.02s)
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs/memory
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs/singleton
+--- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs (0.05s)
+    --- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs/memory (0.04s)
+    --- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs/singleton (0.00s)
+=== RUN   TestSealedReadySourceOnlyDowngradesAnAbsentRoute
+=== RUN   TestSealedReadySourceOnlyDowngradesAnAbsentRoute/old_route
+=== RUN   TestSealedReadySourceOnlyDowngradesAnAbsentRoute/unknown_store_response
+=== RUN   TestSealedReadySourceOnlyDowngradesAnAbsentRoute/structured_missing_row
+--- PASS: TestSealedReadySourceOnlyDowngradesAnAbsentRoute (0.00s)
+    --- PASS: TestSealedReadySourceOnlyDowngradesAnAbsentRoute/old_route (0.00s)
+    --- PASS: TestSealedReadySourceOnlyDowngradesAnAbsentRoute/unknown_store_response (0.00s)
+    --- PASS: TestSealedReadySourceOnlyDowngradesAnAbsentRoute/structured_missing_row (0.00s)
+=== RUN   TestSealedReadyTargetRequiresOptInTransportAndPeerSecret
+=== RUN   TestSealedReadyTargetRequiresOptInTransportAndPeerSecret/disabled
+=== RUN   TestSealedReadyTargetRequiresOptInTransportAndPeerSecret/outside_loopback,_no_TLS
+=== RUN   TestSealedReadyTargetRequiresOptInTransportAndPeerSecret/loopback_without_secret
+=== RUN   TestSealedReadyTargetRequiresOptInTransportAndPeerSecret/TLS_with_secret_reaches_validation
+--- PASS: TestSealedReadyTargetRequiresOptInTransportAndPeerSecret (0.00s)
+    --- PASS: TestSealedReadyTargetRequiresOptInTransportAndPeerSecret/disabled (0.00s)
+    --- PASS: TestSealedReadyTargetRequiresOptInTransportAndPeerSecret/outside_loopback,_no_TLS (0.00s)
+    --- PASS: TestSealedReadyTargetRequiresOptInTransportAndPeerSecret/loopback_without_secret (0.00s)
+    --- PASS: TestSealedReadyTargetRequiresOptInTransportAndPeerSecret/TLS_with_secret_reaches_validation (0.00s)
+=== RUN   TestSealedReadyDoesNotForwardPrivateBodyOnRedirect
+--- PASS: TestSealedReadyDoesNotForwardPrivateBodyOnRedirect (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	1.686s
+testing: warning: no tests to run
+PASS
+ok  	distributed_world_engine/protocol/mesh	1.473s [no tests to run]

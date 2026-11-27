@@ -1,0 +1,49 @@
+94d21e3f3f88e8dd327487c53cc5f253c5c6bc9b
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:62829 DWE_TEST_ETCD=http://127.0.0.1:62829 env GOMAXPROCS=2 go test -race -p 1 ./internal/meshnode -run ^TestDurableTickNativeMotionCohortsFitPerListLimits$ -count=2 -v
+=== RUN   TestDurableTickNativeMotionCohortsFitPerListLimits
+=== RUN   TestDurableTickNativeMotionCohortsFitPerListLimits/85_movers
+    durable_tick_test.go:229: comparisons=[87] writes=[85]
+=== RUN   TestDurableTickNativeMotionCohortsFitPerListLimits/86_movers
+    durable_tick_test.go:229: comparisons=[88] writes=[86]
+=== RUN   TestDurableTickNativeMotionCohortsFitPerListLimits/128_movers
+    durable_tick_test.go:229: comparisons=[96 36] writes=[94 34]
+--- PASS: TestDurableTickNativeMotionCohortsFitPerListLimits (2.93s)
+    --- PASS: TestDurableTickNativeMotionCohortsFitPerListLimits/85_movers (0.91s)
+    --- PASS: TestDurableTickNativeMotionCohortsFitPerListLimits/86_movers (0.80s)
+    --- PASS: TestDurableTickNativeMotionCohortsFitPerListLimits/128_movers (1.22s)
+=== RUN   TestDurableTickNativeMotionCohortsFitPerListLimits
+=== RUN   TestDurableTickNativeMotionCohortsFitPerListLimits/85_movers
+    durable_tick_test.go:229: comparisons=[87] writes=[85]
+=== RUN   TestDurableTickNativeMotionCohortsFitPerListLimits/86_movers
+    durable_tick_test.go:229: comparisons=[88] writes=[86]
+=== RUN   TestDurableTickNativeMotionCohortsFitPerListLimits/128_movers
+    durable_tick_test.go:229: comparisons=[96 36] writes=[94 34]
+--- PASS: TestDurableTickNativeMotionCohortsFitPerListLimits (2.50s)
+    --- PASS: TestDurableTickNativeMotionCohortsFitPerListLimits/85_movers (0.65s)
+    --- PASS: TestDurableTickNativeMotionCohortsFitPerListLimits/86_movers (0.74s)
+    --- PASS: TestDurableTickNativeMotionCohortsFitPerListLimits/128_movers (1.11s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	7.159s
+94d21e3f3f88e8dd327487c53cc5f253c5c6bc9b
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+etcd --max-txn-ops=40; DWE_TEST_MOTION_LIMIT_ETCD=http://127.0.0.1:62963
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:62963 DWE_TEST_ETCD=http://127.0.0.1:62963 env GOMAXPROCS=2 go test -race -p 1 ./internal/meshnode -run ^TestDurableTickSplitsNativeMotionTransactionLimit$ -count=2 -v
+=== RUN   TestDurableTickSplitsNativeMotionTransactionLimit
+    durable_tick_test.go:337: native etcd comparison and write lists [96 49 25 26 49 25 26] and [94 47 23 24 47 23 24], full batch rejected: authority store rejected request: transaction limit exceeded
+        etcd HTTP 400: etcdserver: too many operations in txn request
+--- PASS: TestDurableTickSplitsNativeMotionTransactionLimit (1.02s)
+=== RUN   TestDurableTickSplitsNativeMotionTransactionLimit
+    durable_tick_test.go:337: native etcd comparison and write lists [96 49 25 26 49 25 26] and [94 47 23 24 47 23 24], full batch rejected: authority store rejected request: transaction limit exceeded
+        etcd HTTP 400: etcdserver: too many operations in txn request
+--- PASS: TestDurableTickSplitsNativeMotionTransactionLimit (0.90s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	3.206s

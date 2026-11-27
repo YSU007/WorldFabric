@@ -429,4 +429,17 @@
 | Risks | 物理故障域、多成员高密度负载和生产 RPO/RTO 仍待验收。 |
 | Next Phase | 在独立故障域验证多成员持续负载和客户端暂停时间。 |
 
+## Phase 9 · 持久投影与运动批次对照
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 对照增量公开投影、同 Cell 原生事务容量与目标 Ready 单事务。 |
+| Code Changes | 候选分别保存在本机研究分支。主分支交付样本、计算依据与复现命令。 |
+| Architecture Decisions | 保存公开投影的原子发布与工作索引水位。运动事务沿用成员、拓扑与原记录修订围栏。目标 Ready 实验验证完整值及修订后才允许切换。 |
+| Test Results | 原生 etcd 的正常和低容量路径确认单次位置推进。目标 Ready 实验通过旧成员、拓扑冻结、未知结果和重定向的定向竞态测试。 |
+| Benchmark Results | 原生 85/86 运动记录少一次存储请求。四 Worker 的当轮基线、仅运动和仅投影分别为 14.809、14.277 和 12.621 Hz。合并候选四、八 Worker 分别为 9.376 和 12.211 Hz。 [运动与投影](../benchmark/phase-9-sparse-publication-experiment.md) · [目标 Ready](../benchmark/phase-9-sealed-ready-experiment.md) |
+| Known Limitations | 每个整机组合为独立单次采样，实际回合和移交频率不同。目标 Ready 计时仅覆盖目标存储。 |
+| Risks | 增量发布仍复制本地视图的引用数组。较低后端事务限额增加拆批。目标 Ready 增加跨 Peer 载荷。 |
+| Next Phase | 比较实体锁等待和通知调度，验证移交连续性、Tick 节拍与请求成本。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

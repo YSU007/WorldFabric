@@ -1,0 +1,31 @@
+4dc6e0a137399fff38fe51551fcb1217e4f41549
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:55110 DWE_TEST_ETCD=http://127.0.0.1:55110 go test -p 1 ./internal/authority -run ^$ -bench ^BenchmarkNativeTickHandoffReady$ -benchmem -benchtime=15x -count=3
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeTickHandoffReady/width-1/bytes-32/read-then-cas-4         	      15	   6596728 ns/op	       101.3 peer_json_B/op	      3333 request_B/op	      3853 response_B/op	         2.000 txn_http/op	   44148 B/op	     353 allocs/op
+BenchmarkNativeTickHandoffReady/width-1/bytes-32/read-then-cas-4         	      15	   7213417 ns/op	       101.3 peer_json_B/op	      3334 request_B/op	      3858 response_B/op	         2.000 txn_http/op	   43799 B/op	     352 allocs/op
+BenchmarkNativeTickHandoffReady/width-1/bytes-32/read-then-cas-4         	      15	   7238953 ns/op	       101.3 peer_json_B/op	      3338 request_B/op	      3871 response_B/op	         2.000 txn_http/op	   43282 B/op	     353 allocs/op
+BenchmarkNativeTickHandoffReady/width-1/bytes-32/sealed-cas-4            	      15	   5567736 ns/op	      1922 peer_json_B/op	      5413 request_B/op	       240.0 response_B/op	         1.000 txn_http/op	   30194 B/op	     211 allocs/op
+BenchmarkNativeTickHandoffReady/width-1/bytes-32/sealed-cas-4            	      15	   6260342 ns/op	      1922 peer_json_B/op	      5413 request_B/op	       240.0 response_B/op	         1.000 txn_http/op	   29334 B/op	     211 allocs/op
+BenchmarkNativeTickHandoffReady/width-1/bytes-32/sealed-cas-4            	      15	   5311864 ns/op	      1922 peer_json_B/op	      5413 request_B/op	       240.0 response_B/op	         1.000 txn_http/op	   30465 B/op	     211 allocs/op
+BenchmarkNativeTickHandoffReady/width-1/bytes-4096/read-then-cas-4       	      15	   5739675 ns/op	       101.3 peer_json_B/op	     17791 request_B/op	     18324 response_B/op	         2.000 txn_http/op	  141860 B/op	     360 allocs/op
+BenchmarkNativeTickHandoffReady/width-1/bytes-4096/read-then-cas-4       	      15	   8056103 ns/op	       101.3 peer_json_B/op	     17791 request_B/op	     18324 response_B/op	         2.000 txn_http/op	  144220 B/op	     360 allocs/op
+BenchmarkNativeTickHandoffReady/width-1/bytes-4096/read-then-cas-4       	      15	   8340055 ns/op	       101.3 peer_json_B/op	     17791 request_B/op	     18324 response_B/op	         2.000 txn_http/op	  146522 B/op	     361 allocs/op
+BenchmarkNativeTickHandoffReady/width-1/bytes-4096/sealed-cas-4          	      15	   7254586 ns/op	     16375 peer_json_B/op	     34319 request_B/op	       240.0 response_B/op	         1.000 txn_http/op	  135056 B/op	     212 allocs/op
+BenchmarkNativeTickHandoffReady/width-1/bytes-4096/sealed-cas-4          	      15	   7146725 ns/op	     16376 peer_json_B/op	     34320 request_B/op	       240.0 response_B/op	         1.000 txn_http/op	  137798 B/op	     212 allocs/op
+BenchmarkNativeTickHandoffReady/width-1/bytes-4096/sealed-cas-4          	      15	   7954381 ns/op	     16376 peer_json_B/op	     34320 request_B/op	       240.0 response_B/op	         1.000 txn_http/op	  130962 B/op	     212 allocs/op
+BenchmarkNativeTickHandoffReady/width-12/bytes-32/read-then-cas-4        	      15	  16220872 ns/op	       526.0 peer_json_B/op	     29025 request_B/op	     26564 response_B/op	         2.000 txn_http/op	  395106 B/op	    1319 allocs/op
+BenchmarkNativeTickHandoffReady/width-12/bytes-32/read-then-cas-4        	      15	   9347883 ns/op	       526.0 peer_json_B/op	     29025 request_B/op	     26564 response_B/op	         2.000 txn_http/op	  395362 B/op	    1339 allocs/op
+BenchmarkNativeTickHandoffReady/width-12/bytes-32/read-then-cas-4        	      15	   8843664 ns/op	       526.0 peer_json_B/op	     29024 request_B/op	     26563 response_B/op	         2.000 txn_http/op	  398197 B/op	    1324 allocs/op
+BenchmarkNativeTickHandoffReady/width-12/bytes-32/sealed-cas-4           	      15	   8092692 ns/op	     21151 peer_json_B/op	     52346 request_B/op	      1299 response_B/op	         1.000 txn_http/op	  441117 B/op	    1146 allocs/op
+BenchmarkNativeTickHandoffReady/width-12/bytes-32/sealed-cas-4           	      15	   6756769 ns/op	     21151 peer_json_B/op	     52346 request_B/op	      1299 response_B/op	         1.000 txn_http/op	  443276 B/op	    1135 allocs/op
+BenchmarkNativeTickHandoffReady/width-12/bytes-32/sealed-cas-4           	      15	   7860356 ns/op	     21151 peer_json_B/op	     52346 request_B/op	      1299 response_B/op	         1.000 txn_http/op	  441297 B/op	    1141 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	10.459s

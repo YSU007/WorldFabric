@@ -1,0 +1,21 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkInstallPrivateOnly-2         	13110925	        27.09 ns/op	       0 B/op	       0 allocs/op
+BenchmarkInstallPrivateOnly-2         	13229740	        27.14 ns/op	       0 B/op	       0 allocs/op
+BenchmarkInstallPrivateOnly-2         	13268301	        27.33 ns/op	       0 B/op	       0 allocs/op
+BenchmarkInstallPrivateOnly-2         	13180977	        27.11 ns/op	       0 B/op	       0 allocs/op
+BenchmarkInstallPrivateOnly-2         	13219316	        27.17 ns/op	       0 B/op	       0 allocs/op
+BenchmarkInstallSparsePublication/activate-12-2         	   17670	     20617 ns/op	  127776 B/op	     153 allocs/op
+BenchmarkInstallSparsePublication/activate-12-2         	   17554	     31958 ns/op	  127776 B/op	     153 allocs/op
+BenchmarkInstallSparsePublication/activate-12-2         	   16994	     20967 ns/op	  127776 B/op	     153 allocs/op
+BenchmarkInstallSparsePublication/activate-12-2         	   17347	     21110 ns/op	  127776 B/op	     153 allocs/op
+BenchmarkInstallSparsePublication/activate-12-2         	   16982	     20802 ns/op	  127776 B/op	     153 allocs/op
+BenchmarkInstallSparsePublication/tick-64-2             	    3382	     99890 ns/op	  223872 B/op	     785 allocs/op
+BenchmarkInstallSparsePublication/tick-64-2             	    3451	     99719 ns/op	  223872 B/op	     785 allocs/op
+BenchmarkInstallSparsePublication/tick-64-2             	    3434	    100554 ns/op	  223872 B/op	     785 allocs/op
+BenchmarkInstallSparsePublication/tick-64-2             	    3387	    100130 ns/op	  223872 B/op	     785 allocs/op
+BenchmarkInstallSparsePublication/tick-64-2             	    3349	    102912 ns/op	  223872 B/op	     785 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	7.474s

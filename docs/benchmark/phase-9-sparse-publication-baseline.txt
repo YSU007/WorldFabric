@@ -1,0 +1,23 @@
+## baseline revision f58387bb3a6916b020e097f4810ebb6e56e2065b
+go version go1.27.1 darwin/arm64
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkInstallPrivateOnly-2         	15614061	        22.54 ns/op	       0 B/op	       0 allocs/op
+BenchmarkInstallPrivateOnly-2         	15753400	        22.52 ns/op	       0 B/op	       0 allocs/op
+BenchmarkInstallPrivateOnly-2         	15849574	        22.54 ns/op	       0 B/op	       0 allocs/op
+BenchmarkInstallPrivateOnly-2         	15873394	        22.50 ns/op	       0 B/op	       0 allocs/op
+BenchmarkInstallPrivateOnly-2         	16015510	        22.42 ns/op	       0 B/op	       0 allocs/op
+BenchmarkInstallSparsePublication/activate-12-2         	    1168	    301039 ns/op	  325992 B/op	     157 allocs/op
+BenchmarkInstallSparsePublication/activate-12-2         	    1197	    300971 ns/op	  325992 B/op	     157 allocs/op
+BenchmarkInstallSparsePublication/activate-12-2         	    1202	    302691 ns/op	  325992 B/op	     157 allocs/op
+BenchmarkInstallSparsePublication/activate-12-2         	    1183	    295039 ns/op	  325992 B/op	     157 allocs/op
+BenchmarkInstallSparsePublication/activate-12-2         	    1191	    295337 ns/op	  325992 B/op	     157 allocs/op
+BenchmarkInstallSparsePublication/tick-64-2             	     973	    359086 ns/op	  419816 B/op	     783 allocs/op
+BenchmarkInstallSparsePublication/tick-64-2             	     976	    521705 ns/op	  419816 B/op	     783 allocs/op
+BenchmarkInstallSparsePublication/tick-64-2             	     927	    380324 ns/op	  419816 B/op	     783 allocs/op
+BenchmarkInstallSparsePublication/tick-64-2             	     964	    373491 ns/op	  419816 B/op	     783 allocs/op
+BenchmarkInstallSparsePublication/tick-64-2             	     942	    381724 ns/op	  419816 B/op	     783 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	6.961s

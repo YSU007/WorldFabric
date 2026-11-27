@@ -1,0 +1,50 @@
+=== RUN   TestCompactMotionFixtureCleanupBoundsDeletes
+--- PASS: TestCompactMotionFixtureCleanupBoundsDeletes (0.04s)
+=== RUN   TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK
+=== RUN   TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK/full
+=== RUN   TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK/compact
+--- PASS: TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK (0.12s)
+    --- PASS: TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK/full (0.06s)
+    --- PASS: TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK/compact (0.05s)
+=== RUN   TestCompactMotionFixtureRejectsStaleBaseAndFence
+--- PASS: TestCompactMotionFixtureRejectsStaleBaseAndFence (0.00s)
+=== RUN   TestCompactMotionFixtureRejectsChangedControlRevisions
+=== RUN   TestCompactMotionFixtureRejectsChangedControlRevisions/member
+=== RUN   TestCompactMotionFixtureRejectsChangedControlRevisions/topology
+--- PASS: TestCompactMotionFixtureRejectsChangedControlRevisions (0.00s)
+    --- PASS: TestCompactMotionFixtureRejectsChangedControlRevisions/member (0.00s)
+    --- PASS: TestCompactMotionFixtureRejectsChangedControlRevisions/topology (0.00s)
+=== RUN   TestCompactMotionFixtureCleanupBoundsDeletes
+--- PASS: TestCompactMotionFixtureCleanupBoundsDeletes (0.03s)
+=== RUN   TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK
+=== RUN   TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK/full
+=== RUN   TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK/compact
+--- PASS: TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK (0.12s)
+    --- PASS: TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK/full (0.07s)
+    --- PASS: TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK/compact (0.05s)
+=== RUN   TestCompactMotionFixtureRejectsStaleBaseAndFence
+--- PASS: TestCompactMotionFixtureRejectsStaleBaseAndFence (0.00s)
+=== RUN   TestCompactMotionFixtureRejectsChangedControlRevisions
+=== RUN   TestCompactMotionFixtureRejectsChangedControlRevisions/member
+=== RUN   TestCompactMotionFixtureRejectsChangedControlRevisions/topology
+--- PASS: TestCompactMotionFixtureRejectsChangedControlRevisions (0.00s)
+    --- PASS: TestCompactMotionFixtureRejectsChangedControlRevisions/member (0.00s)
+    --- PASS: TestCompactMotionFixtureRejectsChangedControlRevisions/topology (0.00s)
+=== RUN   TestCompactMotionFixtureCleanupBoundsDeletes
+--- PASS: TestCompactMotionFixtureCleanupBoundsDeletes (0.03s)
+=== RUN   TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK
+=== RUN   TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK/full
+=== RUN   TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK/compact
+--- PASS: TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK (0.12s)
+    --- PASS: TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK/full (0.07s)
+    --- PASS: TestCompactMotionFixtureMatchesFullTrajectoryAndReconcilesLostACK/compact (0.05s)
+=== RUN   TestCompactMotionFixtureRejectsStaleBaseAndFence
+--- PASS: TestCompactMotionFixtureRejectsStaleBaseAndFence (0.00s)
+=== RUN   TestCompactMotionFixtureRejectsChangedControlRevisions
+=== RUN   TestCompactMotionFixtureRejectsChangedControlRevisions/member
+=== RUN   TestCompactMotionFixtureRejectsChangedControlRevisions/topology
+--- PASS: TestCompactMotionFixtureRejectsChangedControlRevisions (0.00s)
+    --- PASS: TestCompactMotionFixtureRejectsChangedControlRevisions/member (0.00s)
+    --- PASS: TestCompactMotionFixtureRejectsChangedControlRevisions/topology (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.974s

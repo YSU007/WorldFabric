@@ -1,0 +1,27 @@
+source= a2bda031b0299e58121063054113c02534e1b5a7
+endpoints= http://127.0.0.1:56773,http://127.0.0.1:56774,http://127.0.0.1:56775 command= go test -p 1 ./internal/authority -run ^$ -bench ^BenchmarkNativeCompactMotionPage$ -benchmem -benchtime=10x -count=3 -v
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeCompactMotionPage
+BenchmarkNativeCompactMotionPage/private=32
+BenchmarkNativeCompactMotionPage/private=32/full
+BenchmarkNativeCompactMotionPage/private=32/full-2    	      10	  17142942 ns/op	         2.000 kv_http/op	     38600 put_value_B/op	        64.00 puts/op	         1.000 read_http/op	     10047 read_request_B/op	     70192 read_response_B/op	         1.000 write_http/op	     74213 write_request_B/op	      3155 write_response_B/op	 1154123 B/op	    3176 allocs/op
+BenchmarkNativeCompactMotionPage/private=32/full-2    	      10	  17643679 ns/op	         2.000 kv_http/op	     38600 put_value_B/op	        64.00 puts/op	         1.000 read_http/op	     10047 read_request_B/op	     70192 read_response_B/op	         1.000 write_http/op	     74213 write_request_B/op	      3155 write_response_B/op	 1155615 B/op	    3190 allocs/op
+BenchmarkNativeCompactMotionPage/private=32/full-2    	      10	  18760825 ns/op	         2.000 kv_http/op	     38600 put_value_B/op	        64.00 puts/op	         1.000 read_http/op	     10047 read_request_B/op	     70192 read_response_B/op	         1.000 write_http/op	     74213 write_request_B/op	      3155 write_response_B/op	 1150984 B/op	    3183 allocs/op
+BenchmarkNativeCompactMotionPage/private=32/page
+BenchmarkNativeCompactMotionPage/private=32/page-2    	      10	  13344325 ns/op	         2.000 kv_http/op	      4624 put_value_B/op	         1.000 puts/op	         1.000 read_http/op	     10216 read_request_B/op	     76437 read_response_B/op	         1.000 write_http/op	     18972 write_request_B/op	       195.6 write_response_B/op	  530126 B/op	    1687 allocs/op
+BenchmarkNativeCompactMotionPage/private=32/page-2    	      10	  15057054 ns/op	         2.000 kv_http/op	      4624 put_value_B/op	         1.000 puts/op	         1.000 read_http/op	     10216 read_request_B/op	     76461 read_response_B/op	         1.000 write_http/op	     18986 write_request_B/op	       195.6 write_response_B/op	  530206 B/op	    1693 allocs/op
+BenchmarkNativeCompactMotionPage/private=32/page-2    	      10	  16193217 ns/op	         2.000 kv_http/op	      4624 put_value_B/op	         1.000 puts/op	         1.000 read_http/op	     10216 read_request_B/op	     76465 read_response_B/op	         1.000 write_http/op	     18986 write_request_B/op	       195.6 write_response_B/op	  534813 B/op	    1690 allocs/op
+BenchmarkNativeCompactMotionPage/private=4096
+BenchmarkNativeCompactMotionPage/private=4096/full
+BenchmarkNativeCompactMotionPage/private=4096/full-2  	      10	  28480846 ns/op	         2.000 kv_http/op	    385480 put_value_B/op	        64.00 puts/op	         1.000 read_http/op	     10047 read_request_B/op	    532884 read_response_B/op	         1.000 write_http/op	    536798 write_request_B/op	      3220 write_response_B/op	 6650138 B/op	    3260 allocs/op
+BenchmarkNativeCompactMotionPage/private=4096/full-2  	      10	  32387913 ns/op	         2.000 kv_http/op	    385480 put_value_B/op	        64.00 puts/op	         1.000 read_http/op	     10047 read_request_B/op	    532888 read_response_B/op	         1.000 write_http/op	    536798 write_request_B/op	      3220 write_response_B/op	 6667698 B/op	    3280 allocs/op
+BenchmarkNativeCompactMotionPage/private=4096/full-2  	      10	  26211196 ns/op	         2.000 kv_http/op	    385480 put_value_B/op	        64.00 puts/op	         1.000 read_http/op	     10047 read_request_B/op	    532888 read_response_B/op	         1.000 write_http/op	    536798 write_request_B/op	      3220 write_response_B/op	 6699124 B/op	    3279 allocs/op
+BenchmarkNativeCompactMotionPage/private=4096/page
+BenchmarkNativeCompactMotionPage/private=4096/page-2  	      10	  18538188 ns/op	         2.000 kv_http/op	      4624 put_value_B/op	         1.000 puts/op	         1.000 read_http/op	     10216 read_request_B/op	    539057 read_response_B/op	         1.000 write_http/op	     18986 write_request_B/op	       195.6 write_response_B/op	 2305968 B/op	    1729 allocs/op
+BenchmarkNativeCompactMotionPage/private=4096/page-2  	      10	  20330516 ns/op	         2.000 kv_http/op	      4624 put_value_B/op	         1.000 puts/op	         1.000 read_http/op	     10216 read_request_B/op	    539057 read_response_B/op	         1.000 write_http/op	     18986 write_request_B/op	       195.6 write_response_B/op	 2329857 B/op	    1737 allocs/op
+BenchmarkNativeCompactMotionPage/private=4096/page-2  	      10	  19796571 ns/op	         2.000 kv_http/op	      4624 put_value_B/op	         1.000 puts/op	         1.000 read_http/op	     10216 read_request_B/op	    539057 read_response_B/op	         1.000 write_http/op	     18986 write_request_B/op	       195.6 write_response_B/op	 2340100 B/op	    1751 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	51.294s

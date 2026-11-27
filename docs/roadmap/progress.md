@@ -533,4 +533,17 @@
 | Risks | 独立故障域的延迟、链路丢包模式和业务恢复时间仍需测量。 |
 | Next Phase | 继续核对复制存储写放大和更高密度摄像机。 |
 
+## Phase 9 · 摄像机 Chunk 覆盖和运动写入成本
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 实现摄像机 Chunk 覆盖候选，完成 512 与 5,000 摄像机本机样本及三成员运动写入夹具。 |
+| Code Changes | 有界 Chunk 位图、范围校验、分页与缓存身份、SLG 摄像机选择。运动页代码保存在独立研究分支。 |
+| Architecture Decisions | 按稳定 Chunk 预选静态行，保留全 Space 部队候选和原可见性规则。运动页实验维持线性一致读与事务栅栏。 |
+| Test Results | 三 Worker 定向竞态运行两轮，261 个摄像机同完整快照结果一致。运动页夹具清理、旧修订、Epoch、Fence 及丢回执回归通过。 |
+| Benchmark Results | 5,000 摄像机下最慢 Worker 19.188 Hz、1,572,209 个应用操作零错误。运动页 4 KiB 档的 64 实体写入中位数由 28.481 降至 19.797 ms。 [摄像机](../benchmark/phase-9-camera-chunk-coverage-results.md) · [运动写入](../benchmark/phase-9-compact-motion-page-native-results.md) |
+| Known Limitations | 高密度摄像机样本为单成员存储。紧凑运动页位于同 Cell 夹具。 |
+| Risks | 密集摄像机可能覆盖大部分地图。运动页需要在命令与迁移共同的权威读写中保证原子合成。 |
+| Next Phase | 测量三成员的高密度 SLG，研究保留既有 Fence 的运动页接入边界。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

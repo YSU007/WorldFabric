@@ -1,0 +1,32 @@
+source= 65b20b22cd3b4459d98eb7b72ba28b056244751a
+endpoints= http://127.0.0.1:56601,http://127.0.0.1:56602,http://127.0.0.1:56603 command= go test -p 1 ./internal/authority -run ^$ -bench ^BenchmarkNativeCompactMotionPage$ -benchmem -benchtime=10x -count=3 -v
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeCompactMotionPage
+BenchmarkNativeCompactMotionPage/private=32
+BenchmarkNativeCompactMotionPage/private=32/full
+    motion_page_fixture_test.go:199: clean benchmark namespace: applied=false err=authority store rejected request: transaction limit exceeded
+        etcd HTTP 400: etcdserver: too many operations in txn request
+--- FAIL: BenchmarkNativeCompactMotionPage/private=32/full
+BenchmarkNativeCompactMotionPage/private=32/page
+    motion_page_fixture_test.go:199: clean benchmark namespace: applied=false err=authority store rejected request: transaction limit exceeded
+        etcd HTTP 400: etcdserver: too many operations in txn request
+--- FAIL: BenchmarkNativeCompactMotionPage/private=32/page
+--- FAIL: BenchmarkNativeCompactMotionPage/private=32
+BenchmarkNativeCompactMotionPage/private=4096
+BenchmarkNativeCompactMotionPage/private=4096/full
+    motion_page_fixture_test.go:199: clean benchmark namespace: applied=false err=authority store rejected request: transaction limit exceeded
+        etcd HTTP 400: etcdserver: too many operations in txn request
+--- FAIL: BenchmarkNativeCompactMotionPage/private=4096/full
+BenchmarkNativeCompactMotionPage/private=4096/page
+    motion_page_fixture_test.go:199: clean benchmark namespace: applied=false err=authority store rejected request: transaction limit exceeded
+        etcd HTTP 400: etcdserver: too many operations in txn request
+--- FAIL: BenchmarkNativeCompactMotionPage/private=4096/page
+--- FAIL: BenchmarkNativeCompactMotionPage/private=4096
+--- FAIL: BenchmarkNativeCompactMotionPage
+FAIL
+exit status 1
+FAIL	distributed_world_engine/internal/authority	8.806s
+FAIL

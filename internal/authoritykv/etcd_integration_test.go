@@ -61,6 +61,10 @@ func TestEtcdNativePersistenceAndPagination(t *testing.T) {
 			t.Fatalf("invalid range payload: %+v", value)
 		}
 	}
+	largePage, horizon, err := client.ListRevisionWithPageSize(ctx, "batch/", 1024)
+	if err != nil || horizon < values[len(values)-1].Revision || !slices.Equal(keys(largePage), expected) {
+		t.Fatalf("large-page snapshot returned %d values at %d, err %v", len(largePage), horizon, err)
+	}
 
 	high, err := client.List(ctx, "\xff")
 	if err != nil || !slices.Equal(keys(high), []string{"\xff", "\xff\x00"}) {

@@ -251,7 +251,7 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 				continue
 			}
 		}
-		if !n.owns(record) || len(record.Timers) != 0 || (integrate && record.State.Velocity != (foundation.Vec2{})) ||
+		if !n.owns(record) || record.HasDueTimer(now) || (integrate && record.State.Velocity != (foundation.Vec2{})) ||
 			(record.Migration != nil && unfinished(record.Migration.Stage)) {
 			jobs = append(jobs, i)
 		}

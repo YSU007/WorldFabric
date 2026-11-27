@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
 
@@ -120,5 +122,75 @@ func TestScopedWorlddUpgradesAndRecoversLegacyTimersAndProjection(t *testing.T) 
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("legacy configuration was not rejected by the durable marker")
+	}
+}
+
+func TestRevisionedWorkerRebuildsV1AndObservesColdWrites(t *testing.T) {
+	cluster := startAuthorityCluster(t, func(cfg *mesh.Config) { cfg.ScopedWorkIndex = true })
+	initial := cluster.spawn(cluster.west, "cold-before-v2", -8)
+	view := cluster.awaitView(cluster.west, authorityRegion(-8), initial.Entity, -8, "", "")
+	kv, err := authoritykv.NewEtcd([]string{cluster.store}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := authority.New(kv, authority.Namespace(cluster.config.World, cluster.config.Space))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.EnsureRevisionedWorkIndex(cluster.ctx); !errors.Is(err, authority.ErrWorkIndexOnline) {
+		t.Fatalf("revisioned upgrade while v1 running: %v", err)
+	}
+	for _, p := range []*serviceProcess{cluster.westProcess, cluster.eastProcess} {
+		if err := p.command.Process.Signal(syscall.SIGTERM); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-p.done:
+			if p.waitErr != nil {
+				t.Fatalf("gracefully stop the old worker: %v", p.waitErr)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("old worker did not stop")
+		}
+	}
+	cluster.config.RevisionedWorkIndex = true
+	data, err := json.Marshal(cluster.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cluster.configPath, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cluster.westProcess = cluster.startWorker("west-revisioned", "west")
+	cluster.eastProcess = cluster.startWorker("east-revisioned", "east")
+	waitFor(t, cluster.ctx, "cold authority recovered", func(ctx context.Context) error {
+		cold, err := store.Get(ctx, initial.Entity)
+		if err != nil {
+			return err
+		}
+		if cold.Authority.Epoch != initial.Epoch+1 || cold.Authority.Incarnation == initial.Incarnation {
+			return fmt.Errorf("waiting on replacement authority: %+v", cold.Authority)
+		}
+		return nil
+	})
+	cold, err := store.Get(cluster.ctx, initial.Entity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor := mesh.Identity{Node: cold.Authority.Node, Incarnation: cold.Authority.Incarnation}
+	record, err := entity.Restore(cold.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := record.Apply(entity.Command{Target: initial.Entity, Kind: entity.SetComponent, Key: "flag",
+		Component: entity.Component{Public: true, Data: []byte("changed out of band")}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Commit(cluster.ctx, actor, cold, authority.Update{State: record.Snapshot()}); err != nil {
+		t.Fatal(err)
+	}
+	got := cluster.awaitView(cluster.west, authorityRegion(-8), initial.Entity, -8, "flag", "changed out of band")
+	if got.Version != view.Version+1 {
+		t.Fatalf("cold snapshot did not converge at the authoritative version: %d -> %d", view.Version, got.Version)
 	}
 }

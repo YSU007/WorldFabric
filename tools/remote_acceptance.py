@@ -2,6 +2,7 @@
 """Validate an explicit test mesh and record cross-Worker acceptance evidence."""
 
 import argparse
+from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import ipaddress
@@ -18,6 +19,10 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 from uuid import UUID, uuid4
+
+from worker_cadence import (
+    METRICS_RESPONSE_LIMIT, add_tick_arguments, collect_worker_ticks, validate_tick_arguments, write_worker_cadence,
+)
 
 
 HTTP_LIMIT = 8 << 20
@@ -170,7 +175,7 @@ def verify_addresses(workers, local, allow_plaintext):
     return resolved
 
 
-def request(endpoint, path, token=None, value=None, limit=HTTP_LIMIT):
+def request(endpoint, path, token=None, value=None, limit=HTTP_LIMIT, timeout=5):
     headers = {}
     if token is not None:
         headers["Authorization"] = "Bearer " + token
@@ -179,7 +184,7 @@ def request(endpoint, path, token=None, value=None, limit=HTTP_LIMIT):
         body = json.dumps(value).encode()
         headers["Content-Type"] = "application/json"
     try:
-        with OPENER.open(Request(endpoint + path, data=body, headers=headers), timeout=5) as response:
+        with OPENER.open(Request(endpoint + path, data=body, headers=headers), timeout=timeout) as response:
             if response.status != 200:
                 raise ValueError(f"{endpoint}{path} returned unexpected HTTP {response.status}")
             raw = response.read(limit + 1)
@@ -232,7 +237,7 @@ def scan_mesh(mesh, workers):
 def sample_metrics(workers, output, label):
     samples = {}
     for worker in workers:
-        text = request(worker.ops, "/metrics", limit=2 << 20).decode()
+        text = request(worker.ops, "/metrics", limit=METRICS_RESPONSE_LIMIT).decode()
         (output / f"{worker.node}-{label}.prom").write_text(text)
         counts = {}
         for line in text.splitlines():
@@ -374,8 +379,23 @@ def accept(args, mesh, reference, workers):
         before = scan_mesh(mesh, workers)
         summary["preflight"] = before
         initial = sample_metrics(workers, output, "before")
-        code = run_bot(args, workers, mesh, output)
+        diagnostics = {worker.node: worker.ops for worker in workers}
+        with ExitStack() as sampling:
+            if args.tick_sample_ms:
+                sampling.enter_context(collect_worker_ticks(
+                    output / "worker-ticks.jsonl", diagnostics, args.tick_sample_ms,
+                    lambda node: request(diagnostics[node], "/metrics", limit=METRICS_RESPONSE_LIMIT, timeout=1),
+                    lambda err: scrub(str(err).encode(), mesh).decode(),
+                ))
+            code = run_bot(args, workers, mesh, output)
         report = validate_report(args, workers, output, code)
+        gate_failures = []
+        if args.tick_sample_ms:
+            cadence = write_worker_cadence(output, report, diagnostics, args.tick_sample_ms, args.min_worker_tick_hz)
+            summary["worker_cadence"] = {"summary": "worker-cadence.json", "samples": "worker-ticks.jsonl"}
+            if "gate" in cadence:
+                summary["worker_cadence"]["gate"] = cadence["gate"]
+                gate_failures = cadence["gate"]["failures"]
         summary["witness"] = witness(mesh, workers, output)
         final = sample_metrics(workers, output, "after")
         if scan_mesh(mesh, workers) != before:
@@ -384,7 +404,10 @@ def accept(args, mesh, reference, workers):
                  for node, counters in initial.items()}
         if any(counters["dwe_world_ticks_total"] <= 0 or min(counters.values()) < 0 for counters in delta.values()):
             raise ValueError("Worker metrics stopped advancing or counters reset during the run")
-        summary.update(status="passed", counter_deltas=delta, rounds_completed=report["rounds_completed"])
+        summary.update(counter_deltas=delta, rounds_completed=report["rounds_completed"])
+        if gate_failures:
+            raise ValueError(f"Worker Tick gate failed ({', '.join(gate_failures)}), see {output / 'worker-cadence.json'}")
+        summary["status"] = "passed"
     except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError) as err:
         summary.update(status="failed", error=scrub(str(err).encode(), mesh).decode())
         raise
@@ -418,7 +441,12 @@ def main():
     schedule.add_argument("--duration")
     schedule.add_argument("--samples", type=int)
     parser.add_argument("--timeout", type=int, default=180)
+    add_tick_arguments(parser)
     args = parser.parse_args()
+    try:
+        validate_tick_arguments(args)
+    except ValueError as err:
+        parser.error(str(err))
     args.mesh = args.mesh.resolve()
     if args.distribution is None:
         args.distribution = "cross" if args.scenario == "mmo" else "pan"

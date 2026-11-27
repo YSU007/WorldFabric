@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	authorityWriteStripes  = 64
-	durableTickParallelism = 4
+	authorityWriteStripes         = 64
+	defaultDurableTickParallelism = 4
 )
 
 // Ordinary mutations wait for an in-flight same-cell sample and batch commit.
@@ -38,6 +38,13 @@ func (n *Node) canResumeIncoming(r authority.Record) bool {
 		(m.Stage == authority.TargetReady || m.Stage == authority.Committing || m.Stage == authority.Recovering)
 }
 
+func (n *Node) durableTickParallelism() int {
+	if n.config.DurableTickParallelism == 0 {
+		return defaultDurableTickParallelism
+	}
+	return n.config.DurableTickParallelism
+}
+
 // runTickJobs bounds the concurrent slow path. Each job owns exactly one
 // input row and publishes after every job joins. Timer order is per entity.
 func (n *Node) runTickJobs(ctx context.Context, records []authority.Record, jobs []int, now time.Time) error {
@@ -52,7 +59,7 @@ func (n *Node) runTickJobs(ctx context.Context, records []authority.Record, jobs
 	}
 
 	errs := make([]error, len(jobs))
-	count := min(durableTickParallelism, len(jobs))
+	count := min(n.durableTickParallelism(), len(jobs))
 	var workers sync.WaitGroup
 	var next atomic.Int64
 	workers.Add(count)

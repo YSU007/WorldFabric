@@ -70,12 +70,17 @@ func (r Record) BeforeMotion(now time.Time) bool {
 		(r.Migration != nil && phase(r.Migration.Stage) < phase(Committed)) {
 		return false
 	}
+	return !r.HasDueTimer(now)
+}
+
+// HasDueTimer reports whether a timer can execute at the current tick cutoff.
+func (r Record) HasDueTimer(now time.Time) bool {
 	for _, timer := range r.Timers {
 		if !timer.At.After(now) {
-			return false
+			return true
 		}
 	}
-	return true
+	return false
 }
 
 // MotionCommand integrates one fixed step. At the world edge it stops
@@ -135,11 +140,16 @@ func (w *MotionWriter) Commit(ctx context.Context, records []Record, now time.Ti
 		seen[id] = struct{}{}
 		check := s.recordCheck(result)
 		encodedBytes += len(data) + 2*len(check.Key)
+		checks = append(checks, check)
+		writes = append(writes, authoritykv.Write{Key: check.Key, Data: data})
+		if stableWorkRow(result, result.Authority.Node) {
+			key := s.workKey(result.Authority.Node, id)
+			encodedBytes += len(key) + len(workIndexV1)
+			writes = append(writes, authoritykv.Write{Key: key, Data: workIndexV1})
+		}
 		if encodedBytes > maxMotionBytes {
 			return nil, ErrMotionLimit
 		}
-		checks = append(checks, check)
-		writes = append(writes, authoritykv.Write{Key: check.Key, Data: data})
 		results = append(results, result)
 	}
 	var ok bool

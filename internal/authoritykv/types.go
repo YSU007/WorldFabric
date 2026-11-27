@@ -65,6 +65,14 @@ type ScopedStore interface {
 	GetMany(context.Context, []string) ([]Value, error)
 }
 
+// PagedStore lets readers of compact prefixes request larger pages without
+// changing the store's default for payload-bearing prefixes. The entire read
+// still reflects one committed revision.
+type PagedStore interface {
+	ScopedStore
+	ListRevisionWithPageSize(context.Context, string, int) ([]Value, int64, error)
+}
+
 // ChangedStore reads keys whose modification revision exceeds after. Success
 // proves that every requested key exists in one linearizable snapshot at the
 // returned revision. A missing key invalidates the entire read.

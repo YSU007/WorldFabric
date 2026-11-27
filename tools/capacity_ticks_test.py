@@ -1,6 +1,6 @@
 import unittest
 
-from capacity import check_worker_tick_gate, summarize_worker_ticks, tick_counters
+from worker_cadence import check_worker_tick_gate, summarize_worker_ticks, tick_counters
 
 
 SECOND = 1_000_000_000
@@ -55,7 +55,7 @@ dwe_world_tick_failures_total_labeled{cause="unknown"} 5
             sample(10 * SECOND, 280, 14),  # overlaps end
             sample(11 * SECOND, 300, 20),
         ]
-        report = summarize_worker_ticks(iter(rows), WINDOW, 2)
+        report = summarize_worker_ticks(iter(rows), WINDOW, ("node-0", "node-1"))
         worker = report["workers"]["node-0"]
         self.assertEqual(worker["status"], "measured")
         self.assertEqual(worker["samples"], 2)
@@ -89,15 +89,15 @@ dwe_world_tick_failures_total_labeled{cause="unknown"} 5
         }
         for expected, rows in cases.items():
             with self.subTest(expected=expected):
-                report = summarize_worker_ticks(rows, WINDOW, 1)
+                report = summarize_worker_ticks(rows, WINDOW, ("node-0",))
                 self.assertEqual(report["workers"]["node-0"]["issue"], expected)
                 self.assertEqual(len(check_worker_tick_gate(report, 15)["failures"]), 1)
-        report = summarize_worker_ticks([sample(SECOND, 0, 0)], {"workload": {"elapsed_ns": 1}}, 1)
+        report = summarize_worker_ticks([sample(SECOND, 0, 0)], {"workload": {"elapsed_ns": 1}}, ("node-0",))
         self.assertEqual(report["workers"]["node-0"]["issue"], "workload_window_unavailable")
-        short = summarize_worker_ticks([sample(3 * SECOND, 0, 0), sample(4 * SECOND, 500, 0)], WINDOW, 1)
+        short = summarize_worker_ticks([sample(3 * SECOND, 0, 0), sample(4 * SECOND, 500, 0)], WINDOW, ("node-0",))
         self.assertIn("coverage", check_worker_tick_gate(short, 15)["failures"][0])
         rows = [sample(SECOND, 0, 0), sample(2 * SECOND, 0, 0, error="request failed"), sample(9 * SECOND, 200, 0)]
-        report = summarize_worker_ticks(rows, WINDOW, 1)
+        report = summarize_worker_ticks(rows, WINDOW, ("node-0",))
         self.assertIn("1 scrape errors", check_worker_tick_gate(report, 15)["failures"][0])
 
 

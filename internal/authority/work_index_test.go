@@ -20,17 +20,28 @@ type observedWorkKV struct {
 	rowReads      int
 	changedReads  int
 	beforeChanged func()
+	afterIndex    func()
+	beforeExact   func()
 	before        func()
 	after         func(bool, error) (bool, error)
 }
 
 func (k *observedWorkKV) ListRevision(ctx context.Context, prefix string) ([]authoritykv.Value, int64, error) {
 	k.indexReads++
-	return k.Memory.ListRevision(ctx, prefix)
+	values, revision, err := k.Memory.ListRevision(ctx, prefix)
+	if hook := k.afterIndex; hook != nil {
+		k.afterIndex = nil
+		hook()
+	}
+	return values, revision, err
 }
 
 func (k *observedWorkKV) GetMany(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
 	k.rowReads += len(keys)
+	if hook := k.beforeExact; hook != nil {
+		k.beforeExact = nil
+		hook()
+	}
 	return k.Memory.GetMany(ctx, keys)
 }
 
@@ -190,8 +201,8 @@ func TestWorkIndexBackfillsLegacyRowsAndResumesAfterLostAcknowledgement(t *testi
 	if _, err := s.EnsureWorkIndex(ctx); !errors.Is(err, authoritykv.ErrResultUnknown) {
 		t.Fatalf("unknown backfill = %v", err)
 	}
-	if ready, err := s.workReady(ctx); ready || err != nil {
-		t.Fatalf("early schema ready: %v %v", ready, err)
+	if _, phase, err := s.workSchema(ctx); phase != 0 || err != nil {
+		t.Fatalf("early work schema: %v %v", phase, err)
 	}
 	index := openWorkIndex(t, s)
 	wantWork(t, index, source.Node, old[0])

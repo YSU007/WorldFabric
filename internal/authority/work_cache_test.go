@@ -43,8 +43,8 @@ func TestWorkIndexRevalidatesColdRowsAndCapturesNewMotion(t *testing.T) {
 		}
 	}
 	updated := wantWork(t, index, owner.Node, id)
-	if updated.Revision >= cold.Revision || updated.Records[0].State.Velocity.X != 1 ||
-		index.cached.Load().has(id) {
+	_, cached := index.cached.Load().rows[id]
+	if updated.Revision >= cold.Revision || updated.Records[0].State.Velocity.X != 1 || cached {
 		t.Fatalf("missed a change after membership read or retained motion: %+v", updated)
 	}
 	writer, err := store.PrepareMotion(ctx, owner)

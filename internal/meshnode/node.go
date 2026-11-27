@@ -130,11 +130,14 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		if _, err := node.currentTopology(ctx); err != nil {
 			return nil, err
 		}
-		if config.ScopedWorkIndex {
+		switch {
+		case config.RevisionedWorkIndex:
+			node.workIndex, err = node.store.EnsureRevisionedWorkIndex(ctx)
+		case config.ScopedWorkIndex:
 			node.workIndex, err = node.store.EnsureWorkIndex(ctx)
-			if err != nil {
-				return nil, err
-			}
+		}
+		if err != nil {
+			return nil, err
 		}
 		if err := node.attach(ctx, kv); err != nil {
 			return nil, err

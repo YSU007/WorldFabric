@@ -70,9 +70,21 @@ func (n *Node) driveMigration(ctx context.Context, record authority.Record) (aut
 			step = authority.Transferring
 		case authority.Transferring:
 			err := n.askReady(ctx, entityID, m)
+			var advanceErr error
+			if err == nil {
+				// A Ready ACK permits an attempt, but the canonical stage and
+				// both member fences still govern this CAS. Probe on failure,
+				// including an ambiguous write, before considering an abort.
+				var next authority.Record
+				next, advanceErr = n.store.AdvanceFrom(ctx, n.identity(), record, authority.Committing)
+				if advanceErr == nil {
+					record = next
+					continue
+				}
+			}
 			after, readErr := n.store.Get(ctx, entityID)
 			if readErr != nil {
-				return record, errors.Join(err, readErr)
+				return record, errors.Join(err, advanceErr, readErr)
 			}
 			if after.Migration == nil || after.Migration.ID != id {
 				return after, authority.ErrConflict

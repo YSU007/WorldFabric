@@ -21,6 +21,7 @@ const (
 	rangePath        = "/v3/kv/range"
 	txnPath          = "/v3/kv/txn"
 	defaultRangeSize = 128
+	maxRangePageSize = 4096
 	maxResponseBytes = 32 << 20
 )
 
@@ -69,6 +70,7 @@ func NewEtcd(endpoints []string, client *http.Client) (*Etcd, error) {
 
 var _ RevisionStore = (*Etcd)(nil)
 var _ ChangedStore = (*Etcd)(nil)
+var _ PagedStore = (*Etcd)(nil)
 
 type responseHeader struct {
 	Revision int64 `json:"revision,string"`
@@ -123,11 +125,18 @@ func (e *Etcd) List(ctx context.Context, prefix string) ([]Value, error) {
 }
 
 func (e *Etcd) ListRevision(ctx context.Context, prefix string) ([]Value, int64, error) {
+	return e.ListRevisionWithPageSize(ctx, prefix, defaultRangeSize)
+}
+
+func (e *Etcd) ListRevisionWithPageSize(ctx context.Context, prefix string, pageSize int) ([]Value, int64, error) {
+	if pageSize < 1 || pageSize > maxRangePageSize {
+		return nil, 0, fmt.Errorf("%w: invalid prefix page size", ErrInvalid)
+	}
 	start := []byte(prefix)
 	if len(start) == 0 {
 		start = []byte{0} // Together with an end of zero, selects all keys.
 	}
-	request := rangeRequest{Key: start, End: prefixEnd(prefix), Limit: defaultRangeSize, Order: "ASCEND"}
+	request := rangeRequest{Key: start, End: prefixEnd(prefix), Limit: pageSize, Order: "ASCEND"}
 	var result []Value
 	var previous string
 	for {

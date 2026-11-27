@@ -133,12 +133,8 @@ func BenchmarkWorkerScopeChurn(b *testing.B) {
 		b.Skip("DWE_BENCH_ETCD points at an isolated etcd test process")
 	}
 	const hot, cold = 128, 4096
-	for _, warm := range []bool{false, true} {
-		name := "scoped-exact"
-		if warm {
-			name = "scoped-warm"
-		}
-		b.Run(name, func(b *testing.B) {
+	for _, mode := range []string{"scoped-exact", "scoped-warm", "revisioned"} {
+		b.Run(mode, func(b *testing.B) {
 			ctx := context.Background()
 			transport := new(countedScanHTTP)
 			kv, err := authoritykv.NewEtcd([]string{endpoint}, &http.Client{Transport: transport})
@@ -154,10 +150,14 @@ func BenchmarkWorkerScopeChurn(b *testing.B) {
 				b.Fatal(err)
 			}
 			fixtureWorkRows(b, s, 1, hot, cold)
-			if !warm {
+			if mode == "scoped-exact" {
 				s.kv = exactWorkBenchmarkStore{kv}
 			}
-			work, err := s.EnsureWorkIndex(ctx)
+			open := s.EnsureWorkIndex
+			if mode == "revisioned" {
+				open = s.EnsureRevisionedWorkIndex
+			}
+			work, err := open(ctx)
 			if err != nil {
 				b.Fatal(err)
 			}

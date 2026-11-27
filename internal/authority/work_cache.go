@@ -25,16 +25,12 @@ type workCache struct {
 type cachedWorkRow struct {
 	record Record
 	size   int
+	marker int64
 }
 
 func stableWorkRow(row Record, node foundation.NodeID) bool {
 	return !row.Deleted && row.Authority.Node == node && row.State.Velocity == (foundation.Vec2{}) &&
 		len(row.Timers) == 0 && row.Migration == nil
-}
-
-func (c *workCache) has(id foundation.EntityID) bool {
-	_, ok := c.rows[id]
-	return ok
 }
 
 // No timers, migration records or raw motion provenance are retained. Copy

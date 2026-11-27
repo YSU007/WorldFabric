@@ -1,11 +1,13 @@
+from contextlib import contextmanager
 import io
 import json
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from remote_acceptance import Worker, configured, main, scan_mesh, verify_addresses
+from remote_acceptance import COUNTERS, Worker, accept, configured, main, scan_mesh, verify_addresses
 
 
 HOST_ONE = "b97ab60e-cfa9-4f7a-a8ca-59edbded9813"
@@ -40,11 +42,13 @@ class RemoteAcceptanceTests(unittest.TestCase):
     def test_default_validation_uses_no_network(self):
         self.write_workers()
         args = ["remote_acceptance.py", "--manifest", str(self.manifest), "--mesh", str(self.mesh)]
-        with (patch("sys.argv", args), patch("sys.stdout", new=io.StringIO()) as output,
-              patch("remote_acceptance.socket.getaddrinfo", side_effect=AssertionError("unexpected DNS")),
-              patch("remote_acceptance.OPENER.open", side_effect=AssertionError("unexpected HTTP"))):
-            main()
-        self.assertIn("offline", output.getvalue())
+        for cadence in ([], ["--tick-sample-ms", "250", "--min-worker-tick-hz", "18"]):
+            with (self.subTest(cadence=cadence),
+                  patch("sys.argv", args + cadence), patch("sys.stdout", new=io.StringIO()) as output,
+                  patch("remote_acceptance.socket.getaddrinfo", side_effect=AssertionError("unexpected DNS")),
+                  patch("remote_acceptance.OPENER.open", side_effect=AssertionError("unexpected HTTP"))):
+                main()
+                self.assertIn("offline", output.getvalue())
 
     def test_duplicate_hardware_id_normalized(self):
         self.write_workers(HOST_ONE.upper())
@@ -77,6 +81,70 @@ class RemoteAcceptanceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "wrong Cell"):
                 scan_mesh(mesh, endpoints)
         self.assertEqual([call.args[1] for call in request.call_args_list], ["/readyz", "/internal/v3/load"])
+
+    def test_tick_gate_failure_preserves_cross_cell_evidence(self):
+        self.write_workers()
+        mesh, reference, workers = configured(self.mesh, self.manifest, local=False)
+        output = Path(self.tmp.name).resolve() / "result"
+        threshold = 18
+        args = SimpleNamespace(local_smoke=False, allow_plaintext=False, output=output,
+                               parallelism=1, tick_sample_ms=250, min_worker_tick_hz=threshold)
+        one_second = 1_000_000_000
+        start = 50 * one_second
+        report = {
+            "rounds_completed": 9,
+            "workload_started_unix_ns": start,
+            "workload_ended_unix_ns": start + 10 * one_second,
+            "workload": {"elapsed_ns": 10 * one_second},
+        }
+        before = {w.node: dict.fromkeys(COUNTERS, 0) for w in workers}
+        after = {w.node: dict.fromkeys(COUNTERS, 180) for w in workers}
+        seen = {"entity": 23, "source_cell": "west", "target_cell": "east"}
+
+        @contextmanager
+        def sample(path, names, interval, fetch, describe_error):
+            self.assertEqual(set(names), {"a", "b"})
+            self.assertEqual(interval, 250)
+            self.assertEqual(fetch("a"), b"counters")
+            self.assertEqual(describe_error(ValueError("private-peer")), "[REDACTED]")
+            yield
+            rows = []
+            for name in names:
+                for offset, count in ((0, 0), (1, 80), (9, 200 if name == "a" else 240), (10, 400)):
+                    at = start + offset * one_second
+                    rows.append({
+                        "worker": name, "attempts": count, "failures": 0,
+                        "started_unix_ns": at - 10, "ended_unix_ns": at + 10,
+                        "started_monotonic_ns": at - 10, "ended_monotonic_ns": at + 10,
+                    })
+            path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+
+        with (patch("remote_acceptance.verify_addresses", return_value={w.node: {} for w in workers}),
+              patch("remote_acceptance.scan_mesh", return_value={"topology_version": 1}) as scan,
+              patch("remote_acceptance.sample_metrics", side_effect=[before, after]) as snapshots,
+              patch("remote_acceptance.request", return_value=b"counters") as request,
+              patch("remote_acceptance.collect_worker_ticks", side_effect=sample),
+              patch("remote_acceptance.run_bot", return_value=0),
+              patch("remote_acceptance.validate_report", return_value=report),
+              patch("remote_acceptance.witness", return_value=seen) as handoff):
+            with self.assertRaisesRegex(ValueError, "a: 15.000 successful Tick Hz below 18"):
+                accept(args, mesh, reference, workers)
+        scan.assert_called_with(mesh, workers)
+        self.assertEqual(scan.call_count, 2)
+        self.assertEqual([call.args[2] for call in snapshots.call_args_list], ["before", "after"])
+        request.assert_called_once_with("https://a.invalid:8443", "/metrics", limit=2 << 20, timeout=1)
+        handoff.assert_called_once_with(mesh, workers, output)
+        result = json.loads((output / "acceptance.json").read_text())
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["witness"], seen)
+        self.assertEqual(result["counter_deltas"], after)
+        self.assertEqual(result["rounds_completed"], 9)
+        self.assertEqual(result["worker_cadence"]["samples"], "worker-ticks.jsonl")
+        cadence = json.loads((output / result["worker_cadence"]["summary"]).read_text())
+        self.assertEqual(cadence["workers"]["a"]["success_hz"], 15)
+        self.assertEqual(cadence["workers"]["b"]["success_hz"], 20)
+        self.assertEqual(cadence["gate"], result["worker_cadence"]["gate"])
+        self.assertEqual(len(cadence["gate"]["failures"]), 1)
 
 
 if __name__ == "__main__":

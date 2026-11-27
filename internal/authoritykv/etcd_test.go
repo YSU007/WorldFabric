@@ -82,6 +82,24 @@ func TestEtcdDistinguishesGatewayRejection(t *testing.T) {
 }
 
 func TestEtcdListPinsFirstRevision(t *testing.T) {
+	testEtcdListPages(t, defaultRangeSize, func(e *Etcd) ([]Value, error) {
+		return e.List(context.Background(), "p/")
+	})
+}
+
+func TestEtcdListWithLargerPagesPinsFirstRevision(t *testing.T) {
+	const pageSize = 1024
+	testEtcdListPages(t, pageSize, func(e *Etcd) ([]Value, error) {
+		values, revision, err := e.ListRevisionWithPageSize(context.Background(), "p/", pageSize)
+		if err == nil && revision != 2 {
+			t.Fatalf("snapshot revision = %d, want 2", revision)
+		}
+		return values, err
+	})
+}
+
+func testEtcdListPages(t *testing.T, pageSize int, list func(*Etcd) ([]Value, error)) {
+	t.Helper()
 	var page atomic.Int32
 	h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var request struct {
@@ -92,6 +110,9 @@ func TestEtcdListPinsFirstRevision(t *testing.T) {
 			t.Errorf("range request was invalid or not linearizable: %+v, %v", request, err)
 			w.WriteHeader(http.StatusBadRequest)
 			return
+		}
+		if request.Limit != pageSize {
+			t.Errorf("page limit = %d, want %d", request.Limit, pageSize)
 		}
 		switch page.Add(1) {
 		case 1:
@@ -114,8 +135,20 @@ func TestEtcdListPinsFirstRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	values, err := e.List(context.Background(), "p/")
+	values, err := list(e)
 	if err != nil || len(values) != 2 || values[0].Key != "p/a" || values[1].Key != "p/b" {
 		t.Fatalf("list = %+v, %v", values, err)
+	}
+}
+
+func TestEtcdListRejectsUnboundedPageSize(t *testing.T) {
+	e, err := NewEtcd([]string{"http://127.0.0.1:1"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, size := range []int{0, maxRangePageSize + 1} {
+		if _, _, err := e.ListRevisionWithPageSize(context.Background(), "p/", size); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("size %d: %v", size, err)
+		}
 	}
 }

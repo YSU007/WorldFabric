@@ -5,19 +5,20 @@ from __future__ import annotations
 
 import argparse
 from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
 import json
-import math
 from pathlib import Path
 import secrets
 import shutil
 import socket
 import subprocess
 import tempfile
-from threading import Event, Thread
 import time
 from urllib.error import URLError
 from urllib.request import urlopen
+
+from worker_cadence import (
+    METRICS_RESPONSE_LIMIT, add_tick_arguments, collect_worker_ticks, validate_tick_arguments, write_worker_cadence,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,145 +96,12 @@ def sample_metrics(dest, node_addresses, label):
             (dest / f"worker-{i}-{label}.prom").write_bytes(response.read(2 << 20))
 
 
-_ATTEMPTS = "dwe_world_ticks_total"
-_FAILURES = "dwe_world_tick_failures_total"
-_MIN_GATE_COVERAGE = 0.8
-
-
-def tick_counters(body):
-    counters = {}
-    for line in body.decode().splitlines():
-        fields = line.split()
-        if fields and fields[0] in (_ATTEMPTS, _FAILURES):
-            if len(fields) != 2 or fields[0] in counters:
-                raise ValueError("invalid Worker Tick series")
-            counters[fields[0]] = int(fields[1])
-    if len(counters) != 2 or not 0 <= counters[_FAILURES] <= counters[_ATTEMPTS]:
-        raise ValueError("invalid Worker Tick counters")
-    return counters[_ATTEMPTS], counters[_FAILURES]
-
-
-def _sample(stream, addresses, interval, stop):
-    while not stop.is_set():
-        started = time.monotonic()
-        for worker, address in enumerate(addresses):
-            if stop.is_set():
-                return
-            row = {
-                "worker": f"node-{worker}",
-                "started_unix_ns": time.time_ns(),
-                "started_monotonic_ns": time.monotonic_ns(),
-            }
-            try:
-                with urlopen("http://" + address + "/metrics", timeout=1) as response:
-                    row["attempts"], row["failures"] = tick_counters(response.read(2 << 20))
-            except (OSError, ValueError) as err:
-                row["error"] = str(err)
-            row["ended_monotonic_ns"] = time.monotonic_ns()
-            row["ended_unix_ns"] = time.time_ns()
-            stream.write(json.dumps(row) + "\n")
-        stream.flush()
-        stop.wait(max(0, interval - (time.monotonic() - started)))
-
-
-@contextmanager
-def collect_worker_ticks(path, addresses, interval_ms):
-    stop = Event()
-    with path.open("w") as stream:
-        thread = Thread(target=_sample, args=(stream, addresses, interval_ms / 1000, stop))
-        thread.start()
-        try:
-            yield
-        finally:
-            stop.set()
-            thread.join()
-
-
-@dataclass
-class _WorkerWindow:
-    samples: int = 0
-    scrape_errors: int = 0
-    first: tuple | None = None
-    last: tuple | None = None
-    max_sample_gap_ns: int = 0
-    issue: str = ""
-
-    def add(self, row):
-        if "error" in row:
-            self.scrape_errors += 1
-            return
-        self.samples += 1
-        observed_at = (row["started_monotonic_ns"] + row["ended_monotonic_ns"]) // 2
-        sample = (observed_at, row["attempts"], row["failures"])
-        if self.first is None:
-            self.first = sample
-        else:
-            gap = observed_at - self.last[0]
-            if gap <= 0:
-                self.issue = "unordered_samples"
-            if sample[1] < self.last[1] or sample[2] < self.last[2]:
-                self.issue = "counter_reset"
-            self.max_sample_gap_ns = max(self.max_sample_gap_ns, gap)
-        self.last = sample
-
-    def report(self, duration):
-        result = {"samples": self.samples, "scrape_errors": self.scrape_errors}
-        issue = self.issue
-        if duration <= 0:
-            issue = "workload_window_unavailable"
-        elif self.samples < 2:
-            issue = "insufficient_samples"
-        if issue:
-            return {**result, "status": "unavailable", "issue": issue}
-        elapsed, attempts, failures = (end - start for start, end in zip(self.first, self.last))
-        if elapsed > duration:
-            return {**result, "status": "unavailable", "issue": "inconsistent_clock_window"}
-        if failures > attempts:
-            return {**result, "status": "unavailable", "issue": "inconsistent_counter_delta"}
-        successes = attempts - failures
-        return {
-            **result,
-            "status": "measured",
-            "covered_ns": elapsed,
-            "coverage": elapsed / duration,
-            "max_sample_gap_ns": self.max_sample_gap_ns,
-            "attempts": attempts,
-            "failures": failures,
-            "successes": successes,
-            "attempt_hz": attempts * 1_000_000_000 / elapsed,
-            "success_hz": successes * 1_000_000_000 / elapsed,
-        }
-
-
-def summarize_worker_ticks(rows, report, workers):
-    start, end = (report.get(name, 0) for name in ("workload_started_unix_ns", "workload_ended_unix_ns"))
-    duration = end - start if start > 0 else 0
-    elapsed = report.get("workload", {}).get("elapsed_ns")
-    if duration != elapsed:
-        duration = 0
-    windows = {f"node-{i}": _WorkerWindow() for i in range(workers)}
-    if duration > 0:
-        for row in rows:
-            if start <= row["started_unix_ns"] <= row["ended_unix_ns"] <= end:
-                windows[row["worker"]].add(row)
-    return {
-        "workload_started_unix_ns": start,
-        "workload_ended_unix_ns": end,
-        "workload_ns": duration,
-        "workers": {worker: window.report(duration) for worker, window in windows.items()},
-    }
-
-
-def check_worker_tick_gate(summary, min_hz):
-    failures = []
-    for worker, result in summary["workers"].items():
-        if result["status"] != "measured":
-            failures.append(f"{worker}: {result['issue']}")
-        elif result["coverage"] < _MIN_GATE_COVERAGE or result["scrape_errors"]:
-            failures.append(f"{worker}: coverage {result['coverage']:.1%}, {result['scrape_errors']} scrape errors")
-        elif result["success_hz"] < min_hz:
-            failures.append(f"{worker}: {result['success_hz']:.3f} successful Tick Hz below {min_hz:g}")
-    return {"min_success_hz": min_hz, "min_coverage": _MIN_GATE_COVERAGE, "failures": failures}
+def fetch_worker_metrics(address):
+    with urlopen("http://" + address + "/metrics", timeout=1) as response:
+        raw = response.read(METRICS_RESPONSE_LIMIT + 1)
+    if len(raw) > METRICS_RESPONSE_LIMIT:
+        raise ValueError("Worker diagnostics exceeded the response limit")
+    return raw
 
 
 def run_case(args, scenario, workers, binaries):
@@ -247,8 +115,12 @@ def run_case(args, scenario, workers, binaries):
         config = Path(data_dir) / "mesh.json"
         settings = mesh_config(workers, scenario, args)
         settings["store_endpoints"] = [endpoint]
-        if args.scoped_work_index:
+        if args.scoped_work_index or args.revisioned_work_index:
             settings["scoped_work_index"] = True
+        if args.revisioned_work_index:
+            settings["revisioned_work_index"] = True
+        if args.durable_tick_parallelism is not None:
+            settings["durable_tick_parallelism"] = args.durable_tick_parallelism
         config.write_text(json.dumps(settings))
         config.chmod(0o600)
         store = services.enter_context(process([
@@ -287,10 +159,13 @@ def run_case(args, scenario, workers, binaries):
                 bot.extend(("-aoi-limit", str(args.aoi_limit)))
             if args.npc_patrol:
                 bot.append("-npc-patrol")
-        raw_ticks = dest / "worker-ticks.jsonl"
+        worker_diagnostics = {f"node-{i}": address for i, address in enumerate(diagnostics)}
         with ExitStack() as capture:
             if args.tick_sample_ms:
-                capture.enter_context(collect_worker_ticks(raw_ticks, diagnostics, args.tick_sample_ms))
+                capture.enter_context(collect_worker_ticks(
+                    dest / "worker-ticks.jsonl", worker_diagnostics, args.tick_sample_ms,
+                    lambda name: fetch_worker_metrics(worker_diagnostics[name]),
+                ))
             result = capture.enter_context((dest / "report.json").open("w"))
             log = capture.enter_context((dest / "bot.log").open("w"))
             completed = subprocess.run(bot, cwd=ROOT, stdout=result, stderr=log, timeout=args.timeout)
@@ -303,14 +178,8 @@ def run_case(args, scenario, workers, binaries):
                 raise RuntimeError(f"bot exited with status {completed.returncode}, see {dest / 'bot.log'}") from None
             raise
         if args.tick_sample_ms:
-            with raw_ticks.open() as samples:
-                summary = summarize_worker_ticks((json.loads(line) for line in samples), report, workers)
-            summary["sample_interval_ms"] = args.tick_sample_ms
-            if args.min_worker_tick_hz is not None:
-                gate = check_worker_tick_gate(summary, args.min_worker_tick_hz)
-                gate_failures = gate["failures"]
-                summary["gate"] = gate
-            (dest / "worker-cadence.json").write_text(json.dumps(summary, indent=2) + "\n")
+            summary = write_worker_cadence(dest, report, worker_diagnostics, args.tick_sample_ms, args.min_worker_tick_hz)
+            gate_failures = summary.get("gate", {}).get("failures", [])
         if completed.returncode != 0:
             raise RuntimeError(f"bot exited with status {completed.returncode}, see {dest / 'bot.log'}")
         if gate_failures:
@@ -334,11 +203,13 @@ def main():
     parser.add_argument("--parallelism", type=int, default=1, help="maximum concurrent MMO inputs or observations per phase (1–256)")
     parser.add_argument("--npc-patrol", action="store_true", help="enable patrol for background MMO NPCs")
     parser.add_argument("--scoped-work-index", action="store_true", help="read durable tick records by Worker ownership")
+    parser.add_argument("--revisioned-work-index", action="store_true", help="enable revisioned cold record reuse in the temporary store")
+    parser.add_argument("--durable-tick-parallelism", type=int, choices=range(1, 33), metavar="1–32",
+                        help="maximum concurrent slow jobs per durable Worker tick (engine default 4)")
     parser.add_argument("--world-size", type=int, default=4096)
     parser.add_argument("--chunk-size", type=int, default=16)
     parser.add_argument("--tick-hz", type=int, default=20)
-    parser.add_argument("--tick-sample-ms", type=int, default=0, help="Worker Tick counter scrape interval (100–60000 ms, 0 disables)")
-    parser.add_argument("--min-worker-tick-hz", type=float, help="minimum measured successful Tick Hz per Worker (requires sampling)")
+    add_tick_arguments(parser)
     parser.add_argument("--mmo-distribution", default="walk")
     parser.add_argument("--slg-distribution", default="pan")
     parser.add_argument("--seed", type=int, default=42)
@@ -346,12 +217,10 @@ def main():
     args = parser.parse_args()
     if args.duration is None:
         args.duration = "3s"
-    if args.tick_sample_ms != 0 and not 100 <= args.tick_sample_ms <= 60000:
-        parser.error("tick-sample-ms must be 0 or between 100 and 60000")
-    if args.min_worker_tick_hz is not None and (
-        not args.tick_sample_ms or not math.isfinite(args.min_worker_tick_hz) or args.min_worker_tick_hz <= 0
-    ):
-        parser.error("min-worker-tick-hz requires Tick sampling and a finite positive frequency")
+    try:
+        validate_tick_arguments(args)
+    except ValueError as err:
+        parser.error(str(err))
     if args.samples is not None and args.samples < 1:
         parser.error("samples must be positive")
     if args.aoi_limit < 0:

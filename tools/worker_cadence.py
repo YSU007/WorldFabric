@@ -1,0 +1,181 @@
+"""Sample and evaluate per-Worker Tick cadence during a bot workload."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from dataclasses import dataclass
+from http.client import HTTPException
+import json
+import math
+from threading import Event, Thread
+import time
+
+
+METRICS_RESPONSE_LIMIT = 2 << 20
+
+
+def add_tick_arguments(parser):
+    parser.add_argument("--tick-sample-ms", type=int, default=0,
+                        help="Worker Tick counter scrape interval (100–60000 ms, 0 disables)")
+    parser.add_argument("--min-worker-tick-hz", type=float,
+                        help="minimum measured successful Tick Hz per Worker (requires sampling)")
+
+
+def validate_tick_arguments(args):
+    if args.tick_sample_ms != 0 and not 100 <= args.tick_sample_ms <= 60000:
+        raise ValueError("tick-sample-ms must be 0 or between 100 and 60000")
+    if args.min_worker_tick_hz is not None and (
+        not args.tick_sample_ms or not math.isfinite(args.min_worker_tick_hz) or args.min_worker_tick_hz <= 0
+    ):
+        raise ValueError("min-worker-tick-hz requires Tick sampling and a finite positive frequency")
+
+
+_ATTEMPTS = "dwe_world_ticks_total"
+_FAILURES = "dwe_world_tick_failures_total"
+_MIN_GATE_COVERAGE = 0.8
+
+
+def tick_counters(body):
+    counters = {}
+    for line in body.decode().splitlines():
+        fields = line.split()
+        if fields and fields[0] in (_ATTEMPTS, _FAILURES):
+            if len(fields) != 2 or fields[0] in counters:
+                raise ValueError("invalid Worker Tick series")
+            counters[fields[0]] = int(fields[1])
+    if len(counters) != 2 or not 0 <= counters[_FAILURES] <= counters[_ATTEMPTS]:
+        raise ValueError("invalid Worker Tick counters")
+    return counters[_ATTEMPTS], counters[_FAILURES]
+
+
+def _sample(stream, workers, interval, stop, fetch_metrics, describe_error):
+    while not stop.is_set():
+        started = time.monotonic()
+        for worker in workers:
+            if stop.is_set():
+                return
+            row = {
+                "worker": worker,
+                "started_unix_ns": time.time_ns(),
+                "started_monotonic_ns": time.monotonic_ns(),
+            }
+            try:
+                row["attempts"], row["failures"] = tick_counters(fetch_metrics(worker))
+            except (OSError, ValueError, HTTPException) as err:
+                row["error"] = describe_error(err)
+            row["ended_monotonic_ns"] = time.monotonic_ns()
+            row["ended_unix_ns"] = time.time_ns()
+            stream.write(json.dumps(row) + "\n")
+        stream.flush()
+        stop.wait(max(0, interval - (time.monotonic() - started)))
+
+
+@contextmanager
+def collect_worker_ticks(path, workers, interval_ms, fetch_metrics, describe_error=str):
+    stop = Event()
+    with path.open("w") as stream:
+        thread = Thread(target=_sample, args=(stream, tuple(workers), interval_ms / 1000, stop,
+                                              fetch_metrics, describe_error))
+        thread.start()
+        try:
+            yield
+        finally:
+            stop.set()
+            thread.join()
+
+
+@dataclass
+class _WorkerWindow:
+    samples: int = 0
+    scrape_errors: int = 0
+    first: tuple | None = None
+    last: tuple | None = None
+    max_sample_gap_ns: int = 0
+    issue: str = ""
+
+    def add(self, row):
+        if "error" in row:
+            self.scrape_errors += 1
+            return
+        self.samples += 1
+        observed_at = (row["started_monotonic_ns"] + row["ended_monotonic_ns"]) // 2
+        sample = (observed_at, row["attempts"], row["failures"])
+        if self.first is None:
+            self.first = sample
+        else:
+            gap = observed_at - self.last[0]
+            if gap <= 0:
+                self.issue = "unordered_samples"
+            if sample[1] < self.last[1] or sample[2] < self.last[2]:
+                self.issue = "counter_reset"
+            self.max_sample_gap_ns = max(self.max_sample_gap_ns, gap)
+        self.last = sample
+
+    def report(self, duration):
+        result = {"samples": self.samples, "scrape_errors": self.scrape_errors}
+        issue = self.issue
+        if duration <= 0:
+            issue = "workload_window_unavailable"
+        elif self.samples < 2:
+            issue = "insufficient_samples"
+        if issue:
+            return {**result, "status": "unavailable", "issue": issue}
+        elapsed, attempts, failures = (end - start for start, end in zip(self.first, self.last))
+        if elapsed > duration:
+            return {**result, "status": "unavailable", "issue": "inconsistent_clock_window"}
+        if failures > attempts:
+            return {**result, "status": "unavailable", "issue": "inconsistent_counter_delta"}
+        successes = attempts - failures
+        return {
+            **result,
+            "status": "measured",
+            "covered_ns": elapsed,
+            "coverage": elapsed / duration,
+            "max_sample_gap_ns": self.max_sample_gap_ns,
+            "attempts": attempts,
+            "failures": failures,
+            "successes": successes,
+            "attempt_hz": attempts * 1_000_000_000 / elapsed,
+            "success_hz": successes * 1_000_000_000 / elapsed,
+        }
+
+
+def summarize_worker_ticks(rows, report, workers):
+    start, end = (report.get(name, 0) for name in ("workload_started_unix_ns", "workload_ended_unix_ns"))
+    duration = end - start if start > 0 else 0
+    elapsed = report.get("workload", {}).get("elapsed_ns")
+    if duration != elapsed:
+        duration = 0
+    windows = {worker: _WorkerWindow() for worker in workers}
+    if duration > 0:
+        for row in rows:
+            if start <= row["started_unix_ns"] <= row["ended_unix_ns"] <= end:
+                windows[row["worker"]].add(row)
+    return {
+        "workload_started_unix_ns": start,
+        "workload_ended_unix_ns": end,
+        "workload_ns": duration,
+        "workers": {worker: window.report(duration) for worker, window in windows.items()},
+    }
+
+
+def check_worker_tick_gate(summary, min_hz):
+    failures = []
+    for worker, result in summary["workers"].items():
+        if result["status"] != "measured":
+            failures.append(f"{worker}: {result['issue']}")
+        elif result["coverage"] < _MIN_GATE_COVERAGE or result["scrape_errors"]:
+            failures.append(f"{worker}: coverage {result['coverage']:.1%}, {result['scrape_errors']} scrape errors")
+        elif result["success_hz"] < min_hz:
+            failures.append(f"{worker}: {result['success_hz']:.3f} successful Tick Hz below {min_hz:g}")
+    return {"min_success_hz": min_hz, "min_coverage": _MIN_GATE_COVERAGE, "failures": failures}
+
+
+def write_worker_cadence(output, report, workers, interval_ms, min_hz):
+    with (output / "worker-ticks.jsonl").open() as samples:
+        summary = summarize_worker_ticks((json.loads(line) for line in samples), report, workers)
+    summary["sample_interval_ms"] = interval_ms
+    if min_hz is not None:
+        summary["gate"] = check_worker_tick_gate(summary, min_hz)
+    (output / "worker-cadence.json").write_text(json.dumps(summary, indent=2) + "\n")
+    return summary

@@ -15,6 +15,8 @@ import (
 	"distributed_world_engine/engine/simulation"
 )
 
+const maxDurableTickParallelism = 32
+
 type Assignment struct {
 	Cell   foundation.CellID `json:"cell"`
 	Node   foundation.NodeID `json:"node"`
@@ -44,28 +46,30 @@ type Authority struct {
 }
 
 type Config struct {
-	World           foundation.WorldID `json:"world"`
-	Space           foundation.SpaceID `json:"space"`
-	Bounds          foundation.Bounds  `json:"bounds"`
-	Assignments     []Assignment       `json:"assignments"`
-	Secret          string             `json:"secret"`
-	ClientToken     string             `json:"client_token"`
-	ChunkSize       float64            `json:"chunk_size"`
-	IndexSize       float64            `json:"index_size"`
-	SimulationMode  simulation.Mode    `json:"simulation_mode,omitempty"`
-	TickInterval    time.Duration      `json:"tick_interval"` // nanoseconds
-	EventLimit      int                `json:"event_limit"`
-	HistoryLimit    int                `json:"history_limit"`
-	CacheLimit      int                `json:"cache_limit"`
-	Standby         []Standby          `json:"standby,omitempty"`
-	AdminToken      string             `json:"admin_token,omitempty"`
-	BalanceLeader   foundation.NodeID  `json:"balance_leader,omitempty"`
-	BalanceInterval time.Duration      `json:"balance_interval,omitempty"`
-	BalancePolicy   *balance.Policy    `json:"balance_policy,omitempty"`
-	StoreEndpoints  []string           `json:"store_endpoints,omitempty"`
-	MemberLeaseTTL  time.Duration      `json:"member_lease_ttl,omitempty"` // Nanoseconds, in whole seconds.
-	ScopedWorkIndex bool               `json:"scoped_work_index,omitempty"`
-	CacheMaxAge     time.Duration      `json:"cache_max_age"` // nanoseconds
+	World                  foundation.WorldID `json:"world"`
+	Space                  foundation.SpaceID `json:"space"`
+	Bounds                 foundation.Bounds  `json:"bounds"`
+	Assignments            []Assignment       `json:"assignments"`
+	Secret                 string             `json:"secret"`
+	ClientToken            string             `json:"client_token"`
+	ChunkSize              float64            `json:"chunk_size"`
+	IndexSize              float64            `json:"index_size"`
+	SimulationMode         simulation.Mode    `json:"simulation_mode,omitempty"`
+	TickInterval           time.Duration      `json:"tick_interval"` // nanoseconds
+	EventLimit             int                `json:"event_limit"`
+	HistoryLimit           int                `json:"history_limit"`
+	CacheLimit             int                `json:"cache_limit"`
+	Standby                []Standby          `json:"standby,omitempty"`
+	AdminToken             string             `json:"admin_token,omitempty"`
+	BalanceLeader          foundation.NodeID  `json:"balance_leader,omitempty"`
+	BalanceInterval        time.Duration      `json:"balance_interval,omitempty"`
+	BalancePolicy          *balance.Policy    `json:"balance_policy,omitempty"`
+	StoreEndpoints         []string           `json:"store_endpoints,omitempty"`
+	MemberLeaseTTL         time.Duration      `json:"member_lease_ttl,omitempty"` // Nanoseconds, in whole seconds.
+	ScopedWorkIndex        bool               `json:"scoped_work_index,omitempty"`
+	RevisionedWorkIndex    bool               `json:"revisioned_work_index,omitempty"`
+	DurableTickParallelism int                `json:"durable_tick_parallelism,omitempty"`
+	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
 }
 
 func LoadConfig(path string) (Config, error) {
@@ -99,8 +103,14 @@ func (c Config) Layout() (*partition.Fixed, error) {
 		c.CacheLimit <= 0 || c.CacheMaxAge <= 0 {
 		return nil, errors.New("invalid mesh configuration")
 	}
+	if c.RevisionedWorkIndex && !c.ScopedWorkIndex {
+		return nil, errors.New("revisioned_work_index requires scoped_work_index")
+	}
 	if c.MemberLeaseTTL < 0 || c.MemberLeaseTTL%time.Second != 0 {
 		return nil, errors.New("membership lease TTL must be a positive whole number of seconds or zero")
+	}
+	if c.DurableTickParallelism < 0 || c.DurableTickParallelism > maxDurableTickParallelism {
+		return nil, fmt.Errorf("durable tick parallelism must be between 1 and %d or zero", maxDurableTickParallelism)
 	}
 	for _, endpoint := range c.StoreEndpoints {
 		if !ValidEndpoint(endpoint) {

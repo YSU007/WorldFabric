@@ -130,6 +130,71 @@ def start_etcd(services, binary, data_dir, dest, clients, peers):
     return endpoints
 
 
+def summarize_bot_schedule(report, samples, max_start_lag_ms):
+    schedule = report.get("round_schedule")
+    lag = report.get("cadence_lag_ns")
+    schedule = schedule if isinstance(schedule, dict) else {}
+    lag = lag if isinstance(lag, dict) else {}
+    workload = report.get("workload")
+    workload = workload if isinstance(workload, dict) else {}
+    result = {
+        "round_interval_ns": report.get("round_interval_ns"),
+        "duration_requested_ns": report.get("duration_requested_ns", 0),
+        "rounds_requested": report.get("rounds_requested"),
+        "rounds_completed": report.get("rounds_completed"),
+        **{name: schedule.get(name) for name in ("started", "missed", "interrupted", "overran_slot")},
+        "max_start_lag_ns": lag.get("max"),
+        "max_allowed_start_lag_ms": max_start_lag_ms,
+        "failures": [],
+    }
+    failures = result["failures"]
+    interval, duration = result["round_interval_ns"], result["duration_requested_ns"]
+    requested, started, completed, missed, interrupted, overran = (
+        result[name] for name in ("rounds_requested", "started", "rounds_completed", "missed", "interrupted", "overran_slot")
+    )
+    if type(interval) is not int or interval <= 0 or type(duration) is not int or duration < 0:
+        failures.append("invalid or missing round interval or duration")
+    elif samples is None:
+        expected = (duration + interval - 1) // interval
+        if duration <= 0 or requested != expected:
+            failures.append(f"requested {requested} rounds, expected {expected} in the duration")
+        window = workload.get("elapsed_ns")
+        begin, end = (report.get(f"workload_{side}_unix_ns") for side in ("started", "ended"))
+        if (type(begin) is not int or type(end) is not int or begin <= 0
+                or end - begin != duration or window != duration):
+            failures.append("workload window did not cover the requested duration")
+    elif requested != samples or duration != 0:
+        failures.append(f"requested {requested} rounds, expected {samples} samples")
+
+    counters = (requested, started, completed, missed, interrupted, overran)
+    if (not all(type(value) is int and value >= 0 for value in counters) or requested == 0
+            or started + missed != requested or completed + interrupted != started or overran > started):
+        failures.append("inconsistent round counters")
+    else:
+        if missed or interrupted:
+            failures.append(f"{missed} unstarted and {interrupted} interrupted of {requested} rounds")
+        if overran:
+            failures.append(f"{overran} of {started} rounds overran their assigned slots")
+    maximum = result["max_start_lag_ns"]
+    if type(maximum) is not int or maximum < 0:
+        failures.append("missing or invalid start lag")
+    elif max_start_lag_ms is not None and maximum > max_start_lag_ms * 1_000_000:
+        failures.append(f"maximum start lag {maximum} ns exceeds {max_start_lag_ms} ms")
+
+    if report.get("scenario") == "mmo":
+        movers = report.get("movers")
+        if type(movers) is not int or movers < 0 or type(requested) is not int or requested <= 0:
+            failures.append("invalid mover or requested round count for MMO input accounting")
+        else:
+            expected = movers * requested
+            attempts = workload.get("operations", {}).get("input", {}).get("attempts", 0)
+            result["expected_input_attempts"] = expected
+            result["input_attempts"] = attempts
+            if type(attempts) is not int or attempts != expected:
+                failures.append(f"recorded {attempts} MMO inputs, expected {expected}")
+    return result
+
+
 def run_case(args, scenario, workers, binaries):
     name = f"{scenario}-{workers}"
     dest = args.output / name
@@ -184,6 +249,8 @@ def run_case(args, scenario, workers, binaries):
             bot.extend(("-duration", args.duration))
         else:
             bot.extend(("-samples", str(args.samples)))
+        if args.round_interval is not None:
+            bot.extend(("-round-interval", args.round_interval))
         if args.batch_aoi:
             bot.append("-batch-aoi")
         if scenario == "mmo":
@@ -225,12 +292,19 @@ def run_case(args, scenario, workers, binaries):
                 raise
         finally:
             profile_issue = write_worker_profile(dest, profile, report) if profile is not None else None
+        bot_failures = []
+        if args.round_interval is not None:
+            bot_summary = summarize_bot_schedule(report, args.samples, args.max_bot_start_lag_ms)
+            (dest / "bot-schedule.json").write_text(json.dumps(bot_summary, indent=2) + "\n")
+            bot_failures = bot_summary["failures"]
         gate_failures = []
         if args.tick_sample_ms:
             summary = write_worker_cadence(dest, report, worker_diagnostics, args.tick_sample_ms, args.min_worker_tick_hz)
             gate_failures = summary.get("gate", {}).get("failures", [])
         if completed.returncode != 0:
             raise RuntimeError(f"bot exited with status {completed.returncode}, see {dest / 'bot.log'}")
+        if bot_failures:
+            raise RuntimeError(f"Bot schedule gate failed ({', '.join(bot_failures)}), see {dest / 'bot-schedule.json'}")
         if gate_failures:
             raise RuntimeError(f"Worker Tick gate failed ({', '.join(gate_failures)}), see {dest / 'worker-cadence.json'}")
         if profile_issue:
@@ -252,6 +326,8 @@ def main():
     schedule = parser.add_mutually_exclusive_group()
     schedule.add_argument("--duration", help="paced workload duration (default 3s)")
     schedule.add_argument("--samples", type=int, help="number of paced mesh rounds")
+    parser.add_argument("--round-interval", help="positive Go duration between Bot rounds, independent of the Worker Tick")
+    parser.add_argument("--max-bot-start-lag-ms", type=int, help="maximum allowed start lag with --round-interval")
     parser.add_argument("--batch-aoi", action="store_true", help="share one AOI snapshot per round")
     parser.add_argument("--slg-chunk-coverage", action="store_true",
                         help="enable Chunk coverage for large SLG camera selections")
@@ -285,6 +361,9 @@ def main():
         parser.error("--durable-target-commit requires --durable-handoff-batch")
     if args.duration is None:
         args.duration = "3s"
+    if args.max_bot_start_lag_ms is not None and (
+            args.round_interval is None or not 0 <= args.max_bot_start_lag_ms <= 3_600_000):
+        parser.error("--max-bot-start-lag-ms requires --round-interval and must be between 0 and 3600000")
     if args.profile_worker is not None and not 0 <= args.profile_worker < min(args.workers):
         parser.error("profile-worker must identify a Worker in every selected layout")
     if args.profile_seconds is not None and (args.profile_worker is None or not 1 <= args.profile_seconds <= PROFILE_MAX_SECONDS):

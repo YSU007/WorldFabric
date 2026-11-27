@@ -67,6 +67,8 @@ func TestConfigRejectsInconsistentRequests(t *testing.T) {
 		{"SLG parallelism", func(c *Config) { c.Scenario, c.Parallelism = "slg", 2 }},
 		{"local tile count", func(c *Config) { c.Cells = 3 }},
 		{"time modes", func(c *Config) { c.Duration = time.Second }},
+		{"round interval negative", func(c *Config) { c.RoundInterval = -time.Nanosecond }},
+		{"round interval over limit", func(c *Config) { c.RoundInterval = time.Hour + time.Nanosecond }},
 		{"non-finite geometry", func(c *Config) { c.Size = math.NaN() }},
 		{"mesh arguments", func(c *Config) { c.Worlds = []string{"http://127.0.0.1:8080"} }},
 		{"measurement cap", func(c *Config) { c.Observers, c.Movers, c.Entities, c.Samples = 10000, 10000, 10000, 10000 }},
@@ -100,8 +102,9 @@ func TestMeshConfigNormalizesIngressWithoutLosingInput(t *testing.T) {
 
 	c := baseConfig()
 	c.MeshPath, c.Worlds = path, []string{" https://worker-a.internal/ ", "http://worker-b.internal"}
+	c.RoundInterval = 250 * time.Millisecond
 	prepared, err := c.prepare()
-	if err != nil || prepared.tick != meshConfig.TickInterval || prepared.bounds != bounds ||
+	if err != nil || prepared.tick != meshConfig.TickInterval || prepared.roundInterval != c.RoundInterval || prepared.bounds != bounds ||
 		!slices.Equal(prepared.Worlds, []string{"https://worker-a.internal", "http://worker-b.internal"}) {
 		t.Fatalf("mesh config %+v: %v", prepared, err)
 	}

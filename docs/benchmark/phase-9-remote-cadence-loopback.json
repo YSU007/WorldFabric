@@ -1,0 +1,755 @@
+{
+  "remote-passed": {
+    "mode": "loopback_smoke",
+    "status": "passed",
+    "witness": {
+      "command_id": "acceptance-4973f11f88d343d5b4435feb543d6367",
+      "entity": 13,
+      "handoff_round_trip_ns": 60160417,
+      "observed_from_source": {
+        "X": 48.0,
+        "Y": 32.0
+      },
+      "source_cell": "cell-0",
+      "source_epoch": 1,
+      "source_node": "west-smoke",
+      "target_cell": "cell-1",
+      "target_epoch": 2,
+      "target_node": "east-smoke"
+    },
+    "cadence": {
+      "workload_started_unix_ns": 1795761783489954000,
+      "workload_ended_unix_ns": 1795761786463927084,
+      "workload_ns": 2973973084,
+      "workers": {
+        "west-smoke": {
+          "samples": 15,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 2841139771,
+          "coverage": 0.9553347292500244,
+          "max_sample_gap_ns": 205339000,
+          "attempts": 58,
+          "failures": 0,
+          "successes": 58,
+          "attempt_hz": 20.414342367811653,
+          "success_hz": 20.414342367811653
+        },
+        "east-smoke": {
+          "samples": 15,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 2840628812,
+          "coverage": 0.9551629190198817,
+          "max_sample_gap_ns": 205943333,
+          "attempts": 56,
+          "failures": 0,
+          "successes": 56,
+          "attempt_hz": 19.71394494184973,
+          "success_hz": 19.71394494184973
+        }
+      },
+      "sample_interval_ms": 200,
+      "gate": {
+        "min_success_hz": 5.0,
+        "min_coverage": 0.8,
+        "failures": []
+      }
+    },
+    "raw": [
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761782801056000,
+        "started_monotonic_ns": 4318878729995250,
+        "attempts": 3,
+        "failures": 0,
+        "ended_monotonic_ns": 4318878731952083,
+        "ended_unix_ns": 1795761782803014000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761782803057000,
+        "started_monotonic_ns": 4318878731995833,
+        "attempts": 3,
+        "failures": 0,
+        "ended_monotonic_ns": 4318878732428541,
+        "ended_unix_ns": 1795761782803490000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761783006124000,
+        "started_monotonic_ns": 4318878935061625,
+        "attempts": 7,
+        "failures": 0,
+        "ended_monotonic_ns": 4318878936286416,
+        "ended_unix_ns": 1795761783007352000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761783007384000,
+        "started_monotonic_ns": 4318878936321333,
+        "attempts": 7,
+        "failures": 0,
+        "ended_monotonic_ns": 4318878937055583,
+        "ended_unix_ns": 1795761783008119000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761783210045000,
+        "started_monotonic_ns": 4318879138981083,
+        "attempts": 11,
+        "failures": 0,
+        "ended_monotonic_ns": 4318879140864333,
+        "ended_unix_ns": 1795761783211932000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761783211973000,
+        "started_monotonic_ns": 4318879140908458,
+        "attempts": 11,
+        "failures": 0,
+        "ended_monotonic_ns": 4318879142241166,
+        "ended_unix_ns": 1795761783213308000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761783410159000,
+        "started_monotonic_ns": 4318879339092541,
+        "attempts": 16,
+        "failures": 0,
+        "ended_monotonic_ns": 4318879340146291,
+        "ended_unix_ns": 1795761783411216000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761783411261000,
+        "started_monotonic_ns": 4318879340193416,
+        "attempts": 15,
+        "failures": 0,
+        "ended_monotonic_ns": 4318879340982583,
+        "ended_unix_ns": 1795761783412051000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761783610312000,
+        "started_monotonic_ns": 4318879539244041,
+        "attempts": 17,
+        "failures": 0,
+        "ended_monotonic_ns": 4318879541316833,
+        "ended_unix_ns": 1795761783612389000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761783612434000,
+        "started_monotonic_ns": 4318879541364916,
+        "attempts": 19,
+        "failures": 0,
+        "ended_monotonic_ns": 4318879542660500,
+        "ended_unix_ns": 1795761783613732000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761783810607000,
+        "started_monotonic_ns": 4318879739536083,
+        "attempts": 23,
+        "failures": 0,
+        "ended_monotonic_ns": 4318879741405291,
+        "ended_unix_ns": 1795761783812479000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761783812508000,
+        "started_monotonic_ns": 4318879741436333,
+        "attempts": 23,
+        "failures": 0,
+        "ended_monotonic_ns": 4318879742507291,
+        "ended_unix_ns": 1795761783813581000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761784014041000,
+        "started_monotonic_ns": 4318879942968000,
+        "attempts": 26,
+        "failures": 0,
+        "ended_monotonic_ns": 4318879944253125,
+        "ended_unix_ns": 1795761784015329000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761784015359000,
+        "started_monotonic_ns": 4318879944284875,
+        "attempts": 27,
+        "failures": 0,
+        "ended_monotonic_ns": 4318879945132416,
+        "ended_unix_ns": 1795761784016207000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761784217403000,
+        "started_monotonic_ns": 4318880146327458,
+        "attempts": 30,
+        "failures": 0,
+        "ended_monotonic_ns": 4318880147683125,
+        "ended_unix_ns": 1795761784218761000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761784218798000,
+        "started_monotonic_ns": 4318880147722416,
+        "attempts": 29,
+        "failures": 0,
+        "ended_monotonic_ns": 4318880149098458,
+        "ended_unix_ns": 1795761784220176000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761784418821000,
+        "started_monotonic_ns": 4318880347743625,
+        "attempts": 35,
+        "failures": 0,
+        "ended_monotonic_ns": 4318880349195458,
+        "ended_unix_ns": 1795761784420275000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761784420305000,
+        "started_monotonic_ns": 4318880349227333,
+        "attempts": 34,
+        "failures": 0,
+        "ended_monotonic_ns": 4318880350485875,
+        "ended_unix_ns": 1795761784421566000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761784623442000,
+        "started_monotonic_ns": 4318880552362333,
+        "attempts": 37,
+        "failures": 0,
+        "ended_monotonic_ns": 4318880553544958,
+        "ended_unix_ns": 1795761784624627000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761784624655000,
+        "started_monotonic_ns": 4318880553574625,
+        "attempts": 38,
+        "failures": 0,
+        "ended_monotonic_ns": 4318880554977791,
+        "ended_unix_ns": 1795761784626060000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761784825004000,
+        "started_monotonic_ns": 4318880753922333,
+        "attempts": 43,
+        "failures": 0,
+        "ended_monotonic_ns": 4318880755448666,
+        "ended_unix_ns": 1795761784826533000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761784826570000,
+        "started_monotonic_ns": 4318880755487583,
+        "attempts": 43,
+        "failures": 0,
+        "ended_monotonic_ns": 4318880756430625,
+        "ended_unix_ns": 1795761784827514000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761785026297000,
+        "started_monotonic_ns": 4318880955213208,
+        "attempts": 47,
+        "failures": 0,
+        "ended_monotonic_ns": 4318880957293833,
+        "ended_unix_ns": 1795761785028381000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761785028417000,
+        "started_monotonic_ns": 4318880957332666,
+        "attempts": 47,
+        "failures": 0,
+        "ended_monotonic_ns": 4318880958709041,
+        "ended_unix_ns": 1795761785029796000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761785229933000,
+        "started_monotonic_ns": 4318881158846791,
+        "attempts": 49,
+        "failures": 0,
+        "ended_monotonic_ns": 4318881160237041,
+        "ended_unix_ns": 1795761785231326000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761785231357000,
+        "started_monotonic_ns": 4318881160270416,
+        "attempts": 51,
+        "failures": 0,
+        "ended_monotonic_ns": 4318881161324166,
+        "ended_unix_ns": 1795761785232412000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761785430966000,
+        "started_monotonic_ns": 4318881359878500,
+        "attempts": 55,
+        "failures": 0,
+        "ended_monotonic_ns": 4318881361524875,
+        "ended_unix_ns": 1795761785432616000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761785432655000,
+        "started_monotonic_ns": 4318881361566125,
+        "attempts": 55,
+        "failures": 0,
+        "ended_monotonic_ns": 4318881362962791,
+        "ended_unix_ns": 1795761785434054000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761785635296000,
+        "started_monotonic_ns": 4318881564205958,
+        "attempts": 59,
+        "failures": 0,
+        "ended_monotonic_ns": 4318881565558500,
+        "ended_unix_ns": 1795761785636653000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761785636731000,
+        "started_monotonic_ns": 4318881565640458,
+        "attempts": 59,
+        "failures": 0,
+        "ended_monotonic_ns": 4318881566742875,
+        "ended_unix_ns": 1795761785637836000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761785839090000,
+        "started_monotonic_ns": 4318881767997291,
+        "attempts": 63,
+        "failures": 0,
+        "ended_monotonic_ns": 4318881769681916,
+        "ended_unix_ns": 1795761785840778000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761785840815000,
+        "started_monotonic_ns": 4318881769721500,
+        "attempts": 63,
+        "failures": 0,
+        "ended_monotonic_ns": 4318881771289083,
+        "ended_unix_ns": 1795761785842384000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761786042901000,
+        "started_monotonic_ns": 4318881971806333,
+        "attempts": 67,
+        "failures": 0,
+        "ended_monotonic_ns": 4318881972728625,
+        "ended_unix_ns": 1795761786043825000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761786043846000,
+        "started_monotonic_ns": 4318881972750041,
+        "attempts": 67,
+        "failures": 0,
+        "ended_monotonic_ns": 4318881973648916,
+        "ended_unix_ns": 1795761786044745000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761786246817000,
+        "started_monotonic_ns": 4318882175719791,
+        "attempts": 71,
+        "failures": 0,
+        "ended_monotonic_ns": 4318882176442625,
+        "ended_unix_ns": 1795761786247541000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761786247555000,
+        "started_monotonic_ns": 4318882176457041,
+        "attempts": 71,
+        "failures": 0,
+        "ended_monotonic_ns": 4318882176939333,
+        "ended_unix_ns": 1795761786248038000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761786451889000,
+        "started_monotonic_ns": 4318882380789541,
+        "attempts": 75,
+        "failures": 0,
+        "ended_monotonic_ns": 4318882382050875,
+        "ended_unix_ns": 1795761786453154000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761786453190000,
+        "started_monotonic_ns": 4318882382089708,
+        "attempts": 75,
+        "failures": 0,
+        "ended_monotonic_ns": 4318882383193333,
+        "ended_unix_ns": 1795761786454295000
+      }
+    ]
+  },
+  "remote-failed": {
+    "mode": "loopback_smoke",
+    "status": "failed",
+    "witness": {
+      "command_id": "acceptance-fa00096c16f94604a9dd4a06d0c0ac69",
+      "entity": 13,
+      "handoff_round_trip_ns": 75635041,
+      "observed_from_source": {
+        "X": 48.0,
+        "Y": 32.0
+      },
+      "source_cell": "cell-0",
+      "source_epoch": 1,
+      "source_node": "west-smoke",
+      "target_cell": "cell-1",
+      "target_epoch": 2,
+      "target_node": "east-smoke"
+    },
+    "cadence": {
+      "workload_started_unix_ns": 1795761787683980000,
+      "workload_ended_unix_ns": 1795761790668673459,
+      "workload_ns": 2984693459,
+      "workers": {
+        "west-smoke": {
+          "samples": 15,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 2829577166,
+          "coverage": 0.9480294056556244,
+          "max_sample_gap_ns": 205326646,
+          "attempts": 56,
+          "failures": 0,
+          "successes": 56,
+          "attempt_hz": 19.790942856371636,
+          "success_hz": 19.790942856371636
+        },
+        "east-smoke": {
+          "samples": 15,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 2830911000,
+          "coverage": 0.9484762971097461,
+          "max_sample_gap_ns": 205711271,
+          "attempts": 55,
+          "failures": 0,
+          "successes": 55,
+          "attempt_hz": 19.428374823510875,
+          "success_hz": 19.428374823510875
+        }
+      },
+      "sample_interval_ms": 200,
+      "gate": {
+        "min_success_hz": 1000.0,
+        "min_coverage": 0.8,
+        "failures": [
+          "west-smoke: 19.791 successful Tick Hz below 1000",
+          "east-smoke: 19.428 successful Tick Hz below 1000"
+        ]
+      }
+    },
+    "raw": [
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761787597841000,
+        "started_monotonic_ns": 4318883526729291,
+        "attempts": 3,
+        "failures": 0,
+        "ended_monotonic_ns": 4318883528918333,
+        "ended_unix_ns": 1795761787600031000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761787600069000,
+        "started_monotonic_ns": 4318883528956541,
+        "attempts": 3,
+        "failures": 0,
+        "ended_monotonic_ns": 4318883529322958,
+        "ended_unix_ns": 1795761787600436000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761787799907000,
+        "started_monotonic_ns": 4318883728793958,
+        "attempts": 7,
+        "failures": 0,
+        "ended_monotonic_ns": 4318883729604208,
+        "ended_unix_ns": 1795761787800719000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761787800736000,
+        "started_monotonic_ns": 4318883729622083,
+        "attempts": 7,
+        "failures": 0,
+        "ended_monotonic_ns": 4318883730148541,
+        "ended_unix_ns": 1795761787801263000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761788000388000,
+        "started_monotonic_ns": 4318883929272125,
+        "attempts": 10,
+        "failures": 0,
+        "ended_monotonic_ns": 4318883931456666,
+        "ended_unix_ns": 1795761788002576000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761788002614000,
+        "started_monotonic_ns": 4318883931498000,
+        "attempts": 11,
+        "failures": 0,
+        "ended_monotonic_ns": 4318883932899916,
+        "ended_unix_ns": 1795761788004018000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761788202667000,
+        "started_monotonic_ns": 4318884131549750,
+        "attempts": 14,
+        "failures": 0,
+        "ended_monotonic_ns": 4318884132940916,
+        "ended_unix_ns": 1795761788204062000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761788204093000,
+        "started_monotonic_ns": 4318884132974625,
+        "attempts": 14,
+        "failures": 0,
+        "ended_monotonic_ns": 4318884134262541,
+        "ended_unix_ns": 1795761788205384000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761788403357000,
+        "started_monotonic_ns": 4318884332238666,
+        "attempts": 18,
+        "failures": 0,
+        "ended_monotonic_ns": 4318884333957333,
+        "ended_unix_ns": 1795761788405081000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761788405119000,
+        "started_monotonic_ns": 4318884333998625,
+        "attempts": 19,
+        "failures": 0,
+        "ended_monotonic_ns": 4318884335630541,
+        "ended_unix_ns": 1795761788406754000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761788605565000,
+        "started_monotonic_ns": 4318884534442833,
+        "attempts": 22,
+        "failures": 0,
+        "ended_monotonic_ns": 4318884535777416,
+        "ended_unix_ns": 1795761788606902000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761788606954000,
+        "started_monotonic_ns": 4318884535831125,
+        "attempts": 22,
+        "failures": 0,
+        "ended_monotonic_ns": 4318884536920083,
+        "ended_unix_ns": 1795761788608045000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761788809030000,
+        "started_monotonic_ns": 4318884737906375,
+        "attempts": 26,
+        "failures": 0,
+        "ended_monotonic_ns": 4318884738919125,
+        "ended_unix_ns": 1795761788810046000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761788810074000,
+        "started_monotonic_ns": 4318884738948583,
+        "attempts": 26,
+        "failures": 0,
+        "ended_monotonic_ns": 4318884740698166,
+        "ended_unix_ns": 1795761788811825000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761789009364000,
+        "started_monotonic_ns": 4318884938237833,
+        "attempts": 30,
+        "failures": 0,
+        "ended_monotonic_ns": 4318884939379500,
+        "ended_unix_ns": 1795761789010508000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761789010533000,
+        "started_monotonic_ns": 4318884939406000,
+        "attempts": 30,
+        "failures": 0,
+        "ended_monotonic_ns": 4318884940618083,
+        "ended_unix_ns": 1795761789011747000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761789209827000,
+        "started_monotonic_ns": 4318885138703750,
+        "attempts": 34,
+        "failures": 0,
+        "ended_monotonic_ns": 4318885140974458,
+        "ended_unix_ns": 1795761789212107000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761789212192000,
+        "started_monotonic_ns": 4318885141063375,
+        "attempts": 34,
+        "failures": 0,
+        "ended_monotonic_ns": 4318885142139791,
+        "ended_unix_ns": 1795761789213271000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761789412808000,
+        "started_monotonic_ns": 4318885341677666,
+        "attempts": 38,
+        "failures": 0,
+        "ended_monotonic_ns": 4318885343084000,
+        "ended_unix_ns": 1795761789414220000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761789414275000,
+        "started_monotonic_ns": 4318885343143416,
+        "attempts": 38,
+        "failures": 0,
+        "ended_monotonic_ns": 4318885344971041,
+        "ended_unix_ns": 1795761789416105000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761789617799000,
+        "started_monotonic_ns": 4318885546666666,
+        "attempts": 43,
+        "failures": 0,
+        "ended_monotonic_ns": 4318885547641833,
+        "ended_unix_ns": 1795761789618777000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761789618798000,
+        "started_monotonic_ns": 4318885547664666,
+        "attempts": 42,
+        "failures": 0,
+        "ended_monotonic_ns": 4318885548317166,
+        "ended_unix_ns": 1795761789619452000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761789818049000,
+        "started_monotonic_ns": 4318885746914208,
+        "attempts": 47,
+        "failures": 0,
+        "ended_monotonic_ns": 4318885747957916,
+        "ended_unix_ns": 1795761789819096000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761789819125000,
+        "started_monotonic_ns": 4318885747988958,
+        "attempts": 46,
+        "failures": 0,
+        "ended_monotonic_ns": 4318885748834708,
+        "ended_unix_ns": 1795761789819972000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761790023127000,
+        "started_monotonic_ns": 4318885951991291,
+        "attempts": 51,
+        "failures": 0,
+        "ended_monotonic_ns": 4318885953534125,
+        "ended_unix_ns": 1795761790024674000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761790024707000,
+        "started_monotonic_ns": 4318885953569125,
+        "attempts": 50,
+        "failures": 0,
+        "ended_monotonic_ns": 4318885954677083,
+        "ended_unix_ns": 1795761790025817000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761790226274000,
+        "started_monotonic_ns": 4318886155134916,
+        "attempts": 55,
+        "failures": 0,
+        "ended_monotonic_ns": 4318886156411041,
+        "ended_unix_ns": 1795761790227553000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761790227585000,
+        "started_monotonic_ns": 4318886156444666,
+        "attempts": 54,
+        "failures": 0,
+        "ended_monotonic_ns": 4318886157603750,
+        "ended_unix_ns": 1795761790228745000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761790426837000,
+        "started_monotonic_ns": 4318886355696375,
+        "attempts": 59,
+        "failures": 0,
+        "ended_monotonic_ns": 4318886357779500,
+        "ended_unix_ns": 1795761790428926000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761790428956000,
+        "started_monotonic_ns": 4318886357813041,
+        "attempts": 58,
+        "failures": 0,
+        "ended_monotonic_ns": 4318886359373625,
+        "ended_unix_ns": 1795761790430519000
+      },
+      {
+        "worker": "west-smoke",
+        "started_unix_ns": 1795761790628982000,
+        "started_monotonic_ns": 4318886557838833,
+        "attempts": 63,
+        "failures": 0,
+        "ended_monotonic_ns": 4318886559713666,
+        "ended_unix_ns": 1795761790630861000
+      },
+      {
+        "worker": "east-smoke",
+        "started_unix_ns": 1795761790630904000,
+        "started_monotonic_ns": 4318886559759708,
+        "attempts": 62,
+        "failures": 0,
+        "ended_monotonic_ns": 4318886561832916,
+        "ended_unix_ns": 1795761790632981000
+      }
+    ]
+  }
+}

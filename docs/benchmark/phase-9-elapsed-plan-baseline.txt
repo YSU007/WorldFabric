@@ -1,0 +1,11 @@
+=== RUN   TestElapsedPlanRunsInDeadlineOrderWithoutRewinding
+    events_test.go:250: timer 0: invalid logical deadline
+--- FAIL: TestElapsedPlanRunsInDeadlineOrderWithoutRewinding (0.00s)
+FAIL
+FAIL	distributed_world_engine/engine/world	0.417s
+=== RUN   TestDurablePlanAdmissionKeepsElapsedTimersExactlyOnce
+    plan_due_test.go:35: invalid entity input
+--- FAIL: TestDurablePlanAdmissionKeepsElapsedTimersExactlyOnce (0.00s)
+FAIL
+FAIL	distributed_world_engine/internal/meshnode	0.728s
+FAIL

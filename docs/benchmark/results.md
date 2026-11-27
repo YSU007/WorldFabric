@@ -35,3 +35,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 持久移交、并行发压及扩大规模复测](phase-9-handoff-results.md)
 
 [Phase 9 运动批次冲突、冷记录扫描与 Worker 实际节拍](phase-9-motion-cadence.md)
+
+[Phase 9 工作索引修订证明、热点复测和短程行军](phase-9-revisioned-work-results.md)

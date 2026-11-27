@@ -1,0 +1,15 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkWorkerScopeChurn/scoped-exact-4         	       5	 109088067 ns/op	        44.00 exact_http/op	        33.00 range_http/op	  12843195 response_B/op	      4224 rows/op	55558958 B/op	   90879 allocs/op
+BenchmarkWorkerScopeChurn/scoped-exact-4         	       5	 109838150 ns/op	        44.00 exact_http/op	        33.00 range_http/op	  12843195 response_B/op	      4224 rows/op	55653040 B/op	   90889 allocs/op
+BenchmarkWorkerScopeChurn/scoped-exact-4         	       5	 108138300 ns/op	        44.00 exact_http/op	        33.00 range_http/op	  12864392 response_B/op	      4224 rows/op	55742187 B/op	   90942 allocs/op
+BenchmarkWorkerScopeChurn/scoped-warm-4          	       5	  63830717 ns/op	        45.00 exact_http/op	        33.00 range_http/op	   1518515 response_B/op	      4224 rows/op	22213206 B/op	   69933 allocs/op
+BenchmarkWorkerScopeChurn/scoped-warm-4          	       5	  64569575 ns/op	        45.00 exact_http/op	        33.00 range_http/op	   1518515 response_B/op	      4224 rows/op	22333939 B/op	   69958 allocs/op
+BenchmarkWorkerScopeChurn/scoped-warm-4          	       5	  65481100 ns/op	        45.00 exact_http/op	        33.00 range_http/op	   1518515 response_B/op	      4224 rows/op	22247699 B/op	   69941 allocs/op
+BenchmarkWorkerScopeChurn/revisioned-4           	       5	  17992258 ns/op	         2.000 exact_http/op	         5.000 range_http/op	   1254020 response_B/op	      4224 rows/op	14977227 B/op	   40448 allocs/op
+BenchmarkWorkerScopeChurn/revisioned-4           	       5	  17132042 ns/op	         2.000 exact_http/op	         5.000 range_http/op	   1254020 response_B/op	      4224 rows/op	14964865 B/op	   40443 allocs/op
+BenchmarkWorkerScopeChurn/revisioned-4           	       5	  14649050 ns/op	         2.000 exact_http/op	         5.000 range_http/op	   1254020 response_B/op	      4224 rows/op	15033008 B/op	   40472 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	39.372s

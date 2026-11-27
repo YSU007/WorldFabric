@@ -195,4 +195,17 @@
 | Risks | 同一边界的瞬时大批移交扩大持久事务与实体调度成本。回环数据不能作为物理节点容量证明。 |
 | Next Phase | 对热点实体交接与客户端输入拥塞继续做负载定位，运行独立物理节点及生产故障域验收。 |
 
+## Phase 9 · 修订证明与短时计划
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 持久冷记录从一致索引修订复用，远端工具带真实负载节拍门槛，过期未执行模拟计划按截止时间追赶。 |
+| Code Changes | V2 离线 schema 重建、原子 owner 修订刷新、固定修订分页、慢任务并行度配置、跳过未到期任务的重复点读、Ready 快路径、统一远端和回环节拍测量。 |
+| Architecture Decisions | 缓存以成对的权威行和索引修订建立证明，已过时的计划不改写原截止时间。普通命令和模拟计划提交保留原有权威 CAS 与幂等回执。 [索引 ADR](../adr/0010-revisioned-work-index.md) · [计划协议](../protocols/simulation-plan.md) |
+| Test Results | 真实 Worker 验证 V1 停机升级和冷态投影修改。进程内和持久模式确认已到期计划按序处理、时间不回退且幂等。远端入口的通过和门槛失败两种路径保留交接和节拍数据。 |
+| Benchmark Results | [原生存储、MMO 持续热点和 SLG 故障复测](../benchmark/phase-9-revisioned-work-results.md)。 |
+| Known Limitations | 目前的 1,000 实体集中跨区 MMO 持续场景仍低于 18 Hz 门槛。物理故障域、目标容量与生产 RPO/RTO 待授权环境实测。 |
+| Risks | V2 依赖所有写者协同刷新标记，要求离线切换。高并行度在共享存储竞争中可能增加慢任务和交接延迟。 |
+| Next Phase | 降低共享边界的大批实体移交成本，继续以实际 Tick 和交接验收。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

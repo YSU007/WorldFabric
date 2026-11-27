@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -27,15 +28,24 @@ import (
 )
 
 func TestAtomicMotionTransferUnknownCommitSurvivesEtcdQuorumLoss(t *testing.T) {
-	testMotionQuorumLoss(t, sourceMotionCommit)
+	testMotionQuorumLoss(t, sourceMotionCommit, nil)
 }
 
 func TestAtomicTargetFinalizedMotionSurvivesEtcdQuorumLoss(t *testing.T) {
-	testMotionQuorumLoss(t, targetMotionCommit)
+	testMotionQuorumLoss(t, targetMotionCommit, nil)
 }
 
 func TestAtomicDirectMotionSurvivesEtcdQuorumLoss(t *testing.T) {
-	testMotionQuorumLoss(t, directMotionCommit)
+	testMotionQuorumLoss(t, directMotionCommit, nil)
+}
+
+func TestAtomicDirectMotionCannotCommitWithoutEtcdQuorum(t *testing.T) {
+	cut := &motionPreCommitCut{
+		reached: make(chan motionCommitProof, 1),
+		resume:  make(chan context.Context),
+		result:  make(chan motionNativeResponse, 1),
+	}
+	testMotionQuorumLoss(t, directMotionCommit, cut)
 }
 
 type motionCommitMode uint8
@@ -46,7 +56,7 @@ const (
 	directMotionCommit
 )
 
-func testMotionQuorumLoss(t *testing.T, mode motionCommitMode) {
+func testMotionQuorumLoss(t *testing.T, mode motionCommitMode, cut *motionPreCommitCut) {
 	t.Helper()
 	const velocity, targetX = 10., 29.
 	ha := startHACluster(t, func(config *mesh.Config) {
@@ -61,28 +71,28 @@ func testMotionQuorumLoss(t *testing.T, mode motionCommitMode) {
 	prefix := motionQuorumPrefix(c.config)
 	leader := ha.leader()
 	survivor := (leader + 1) % len(ha.members)
-	gate := startQuorumMotionCommitGate(t, ha.members[survivor].clientURL, c.config)
+	gate := startQuorumMotionCommitGate(t, ha.members[survivor].clientURL, c.config, cut)
 	c.eastProcess.stop()
 	c.westProcess.stop()
 	c.eastProcess = startAtomicMotionWorker(c, "quorum-motion-east", "east", c.east, c.east, gate.eastEndpoint)
 	store := ha.authorityStore()
 	c.westProcess = startAtomicMotionWorker(c, "quorum-motion-west", "west", c.west, c.west, gate.westEndpoint)
 	var directChecks map[string]int64
-	if mode == directMotionCommit {
+	if mode == directMotionCommit && cut == nil {
 		directChecks = motionDirectQuorumChecks(t, ha, store, prefix)
 	}
 	before := spawnAtomicMotionCohort(c, store, velocity)
 
 	faultCtx, cancelFault := context.WithTimeout(c.ctx, 20*time.Second)
 	defer cancelFault()
+	if cut != nil {
+		verifyDirectMotionQuorumLossBeforeCommit(t, faultCtx, ha, store, survivor, before, cut)
+		return
+	}
 	var acknowledged motionCommitProof
 	select {
 	case acknowledged = <-gate.committed:
-		for i, member := range ha.members {
-			if i != survivor {
-				member.process.stop()
-			}
-		}
+		stopOtherMotionVoters(ha, survivor)
 		gate.drop()
 	case <-faultCtx.Done():
 		t.Fatalf("batch motion never reached successful Commit: %v", faultCtx.Err())
@@ -191,12 +201,7 @@ func testMotionQuorumLoss(t *testing.T, mode motionCommitMode) {
 	}
 
 	restoring := time.Now()
-	for i := range ha.members {
-		if i != survivor {
-			ha.startMember(i, "motion-quorum-restored")
-		}
-	}
-	ha.awaitQuorum()
+	restoreOtherMotionVoters(ha, survivor)
 	verifyAfterMotionQuorumRestore(t, ha, store, before, committed, acknowledged.revision, retry)
 	if mode == directMotionCommit {
 		t.Logf("direct Commit revision %d, original ingress usable %s after restarting voters",
@@ -209,6 +214,81 @@ func testMotionQuorumLoss(t *testing.T, mode motionCommitMode) {
 	}
 	t.Logf("%s revision %d, unknown Commit revision %d, original ingress usable %s after restarting voters",
 		priorStage, witnessRevision, acknowledged.revision, time.Since(restoring))
+}
+
+func stopOtherMotionVoters(ha *haCluster, survivor int) {
+	for i, member := range ha.members {
+		if i != survivor {
+			member.process.stop()
+		}
+	}
+}
+
+func restoreOtherMotionVoters(ha *haCluster, survivor int) {
+	for i := range ha.members {
+		if i != survivor {
+			ha.startMember(i, "motion-quorum-restored")
+		}
+	}
+	ha.awaitQuorum()
+}
+
+func verifyDirectMotionQuorumLossBeforeCommit(t *testing.T, faultCtx context.Context, ha *haCluster,
+	store *authority.Store, survivor int, before map[foundation.EntityID]authority.Record, cut *motionPreCommitCut,
+) {
+	t.Helper()
+	var proposal motionCommitProof
+	select {
+	case proposal = <-cut.reached:
+	case <-faultCtx.Done():
+		t.Fatalf("did not capture the direct ownership CAS: %v", faultCtx.Err())
+	}
+	if proposal.worker != "east" || len(proposal.records) != len(before) {
+		t.Fatalf("unexpected direct proposal from %q with %d records", proposal.worker, len(proposal.records))
+	}
+	prefix := motionQuorumPrefix(ha.config)
+	for _, row := range proposal.records {
+		verifyDirectMotionComparisons(t, proposal, prefix, before[row.Authority.Entity], row)
+	}
+	stopOtherMotionVoters(ha, survivor)
+	verifyMotionQuorumLoss(t, ha.authorityCluster, ha.members[survivor].clientURL)
+	select {
+	case cut.resume <- faultCtx:
+	case <-faultCtx.Done():
+		t.Fatalf("failed to forward the held proposal to the minority: %v", faultCtx.Err())
+	}
+	select {
+	case rejection := <-cut.result:
+		// These codes are the etcd gateway's native gRPC status for
+		// DeadlineExceeded and Unavailable. A proxy transport error
+		// would not decode as a native response.
+		if rejection.Succeeded || rejection.status < 500 || (rejection.Code != 4 && rejection.Code != 14) {
+			t.Fatalf("etcd did not reject the ownership CAS without quorum: %+v", rejection)
+		}
+	case <-faultCtx.Done():
+		t.Fatalf("minority returned no native CAS result: %v", faultCtx.Err())
+	}
+
+	// Prevent a newly sampled tick from racing the post-mortem reads.
+	ha.westProcess.stop()
+	restoreOtherMotionVoters(ha, survivor)
+	for _, proposed := range proposal.records {
+		id := proposed.Authority.Entity
+		row, err := store.GetActive(ha.ctx, id)
+		if err != nil || !reflect.DeepEqual(row, before[id]) {
+			t.Fatalf("rejected CAS changed entity %d: revision=%d err=%v", id, row.Revision, err)
+		}
+		if _, err := store.InspectMigration(ha.ctx, id, proposed.Migration.ID); !errors.Is(err, authority.ErrNotFound) {
+			t.Fatalf("rejected CAS consumed migration %s: %v", proposed.Migration.ID, err)
+		}
+	}
+	backend, err := authoritykv.NewEtcd(strings.Split(ha.endpoints(), ","), ha.client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, found, err := backend.Get(ha.ctx, prefix+"migration-barrier"); err != nil || found {
+		t.Fatalf("rejected CAS changed the topology migration barrier: found=%t err=%v", found, err)
+	}
 }
 
 func motionQuorumPrefix(config mesh.Config) string {
@@ -366,10 +446,25 @@ type quorumMotionCommitGate struct {
 	drop         func()
 }
 
+type motionPreCommitCut struct {
+	reached chan motionCommitProof
+	resume  chan context.Context
+	result  chan motionNativeResponse
+}
+
+type motionNativeResponse struct {
+	status    int
+	Code      int
+	Succeeded bool
+	Header    struct {
+		Revision int64 `json:"revision,string"`
+	}
+}
+
 // startQuorumMotionCommitGate witnesses durable migration stages at a real
 // etcd voter and discards a successful cohort Commit confirmation. It defers
 // unrelated scalar Commit attempts until the cohort CAS is witnessed.
-func startQuorumMotionCommitGate(t *testing.T, upstream string, config mesh.Config) *quorumMotionCommitGate {
+func startQuorumMotionCommitGate(t *testing.T, upstream string, config mesh.Config, cut *motionPreCommitCut) *quorumMotionCommitGate {
 	t.Helper()
 	target, err := url.Parse(upstream)
 	if err != nil {
@@ -414,15 +509,30 @@ func startQuorumMotionCommitGate(t *testing.T, upstream string, config mesh.Conf
 			reverse.ServeHTTP(w, r)
 			return
 		}
-		upstream := httptest.NewRecorder()
-		reverse.ServeHTTP(upstream, r)
-		var result struct {
-			Succeeded bool
-			Header    struct {
-				Revision int64 `json:"revision,string"`
+		priorCut := cut != nil && stage == authority.Committed
+		if priorCut {
+			if !witnessed.CompareAndSwap(false, true) {
+				http.Error(w, "another ownership CAS was already captured", http.StatusServiceUnavailable)
+				return
+			}
+			cut.reached <- motionCommitProof{records: records, compares: compares, worker: worker}
+			select {
+			case ctx := <-cut.resume:
+				// Send the same body to the voter even if the Worker RPC
+				// exceeded its own deadline while waiting at the gate.
+				r = r.WithContext(ctx)
+			case <-release:
+				return
 			}
 		}
-		if upstream.Code == http.StatusOK && json.Unmarshal(upstream.Body.Bytes(), &result) == nil && result.Succeeded {
+		upstream := httptest.NewRecorder()
+		reverse.ServeHTTP(upstream, r)
+		result := motionNativeResponse{status: upstream.Code}
+		decodeErr := json.Unmarshal(upstream.Body.Bytes(), &result)
+		if priorCut {
+			cut.result <- result
+		}
+		if upstream.Code == http.StatusOK && decodeErr == nil && result.Succeeded {
 			if witnessPrepare {
 				for _, row := range records {
 					gate.prepared.Store(row.Migration.ID, result.Header.Revision)

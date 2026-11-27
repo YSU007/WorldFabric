@@ -1,0 +1,123 @@
+native/round-1-baseline.txt
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableTargetHandoffTick/single-2         	      25	  22146102 ns/op	         1.000 crossings/op	  19673555 jobs_ns/op	         9.000 kv_http/op	         1.000 peer_http/op	   7858387 prepare_ns/op	    643705 publish_ns/op	  10904298 target_finalize_ns/op	    901993 witness_ns/op	  197369 B/op	    1647 allocs/op
+BenchmarkDurableTargetHandoffTick/single-2         	      25	  23105068 ns/op	         1.000 crossings/op	  21340103 jobs_ns/op	         9.000 kv_http/op	         1.000 peer_http/op	   9257098 prepare_ns/op	    502395 publish_ns/op	  10885587 target_finalize_ns/op	   1191193 witness_ns/op	  197132 B/op	    1652 allocs/op
+BenchmarkDurableTargetHandoffTick/single-2         	      25	  22416643 ns/op	         1.000 crossings/op	  19706292 jobs_ns/op	         9.000 kv_http/op	         1.000 peer_http/op	   9152055 prepare_ns/op	    626743 publish_ns/op	   9671782 target_finalize_ns/op	    873715 witness_ns/op	  197120 B/op	    1652 allocs/op
+BenchmarkDurableTargetHandoffTick/full-2           	      25	  36166878 ns/op	        12.00 crossings/op	  30769167 jobs_ns/op	         9.000 kv_http/op	         1.000 peer_http/op	  13974372 prepare_ns/op	   1201555 publish_ns/op	  15224408 target_finalize_ns/op	   1555332 witness_ns/op	 1332291 B/op	    4897 allocs/op
+BenchmarkDurableTargetHandoffTick/full-2           	      25	  37423628 ns/op	        12.00 crossings/op	  31598377 jobs_ns/op	         9.000 kv_http/op	         1.000 peer_http/op	  13809728 prepare_ns/op	   1465387 publish_ns/op	  15606600 target_finalize_ns/op	   2165172 witness_ns/op	 1335520 B/op	    4900 allocs/op
+BenchmarkDurableTargetHandoffTick/full-2           	      25	  37817038 ns/op	        12.00 crossings/op	  33439657 jobs_ns/op	         9.000 kv_http/op	         1.000 peer_http/op	  15220245 prepare_ns/op	    814268 publish_ns/op	  16528643 target_finalize_ns/op	   1674220 witness_ns/op	 1330118 B/op	    4842 allocs/op
+BenchmarkDurableTargetHandoffTick/fragmented-2     	      25	  54374017 ns/op	        13.00 crossings/op	  48794148 jobs_ns/op	        15.00 kv_http/op	         2.000 peer_http/op	  38148393 prepare_ns/op	    796263 publish_ns/op	  46345808 target_finalize_ns/op	   3324562 witness_ns/op	 1495327 B/op	    6167 allocs/op
+BenchmarkDurableTargetHandoffTick/fragmented-2     	      25	  58446567 ns/op	        13.00 crossings/op	  53649870 jobs_ns/op	        15.00 kv_http/op	         2.000 peer_http/op	  41751308 prepare_ns/op	   1487432 publish_ns/op	  50969637 target_finalize_ns/op	   3422100 witness_ns/op	 1494635 B/op	    6171 allocs/op
+BenchmarkDurableTargetHandoffTick/fragmented-2     	      25	  53963868 ns/op	        13.00 crossings/op	  49637102 jobs_ns/op	        15.00 kv_http/op	         2.000 peer_http/op	  39318465 prepare_ns/op	    935585 publish_ns/op	  45623943 target_finalize_ns/op	   4178703 witness_ns/op	 1493601 B/op	    6174 allocs/op
+PASS
+
+native/round-2-witness.txt
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableTargetHandoffTick/single-2         	      25	  21898858 ns/op	         1.000 crossings/op	  20573593 jobs_ns/op	         8.000 kv_http/op	         1.000 peer_http/op	  10332118 prepare_ns/op	      3915 publish_ns/op	   9608372 target_finalize_ns/op	    627850 witness_ns/op	  188158 B/op	    1546 allocs/op
+BenchmarkDurableTargetHandoffTick/single-2         	      25	  21922703 ns/op	         1.000 crossings/op	  20113377 jobs_ns/op	         8.000 kv_http/op	         1.000 peer_http/op	   8151758 prepare_ns/op	      6640 publish_ns/op	  11070702 target_finalize_ns/op	    882657 witness_ns/op	  186836 B/op	    1542 allocs/op
+BenchmarkDurableTargetHandoffTick/single-2         	      25	  24669698 ns/op	         1.000 crossings/op	  23293793 jobs_ns/op	         8.000 kv_http/op	         1.000 peer_http/op	   9700247 prepare_ns/op	      4720 publish_ns/op	  12873607 target_finalize_ns/op	    713842 witness_ns/op	  186815 B/op	    1542 allocs/op
+BenchmarkDurableTargetHandoffTick/full-2           	      25	  37476232 ns/op	        12.00 crossings/op	  33786447 jobs_ns/op	         8.000 kv_http/op	         1.000 peer_http/op	  17667508 prepare_ns/op	     18608 publish_ns/op	  14376635 target_finalize_ns/op	   1725957 witness_ns/op	 1316782 B/op	    4787 allocs/op
+BenchmarkDurableTargetHandoffTick/full-2           	      25	  36382250 ns/op	        12.00 crossings/op	  31989183 jobs_ns/op	         8.000 kv_http/op	         1.000 peer_http/op	  15086405 prepare_ns/op	     12170 publish_ns/op	  15387893 target_finalize_ns/op	   1500517 witness_ns/op	 1326312 B/op	    4795 allocs/op
+BenchmarkDurableTargetHandoffTick/full-2           	      25	  37047610 ns/op	        12.00 crossings/op	  33318853 jobs_ns/op	         8.000 kv_http/op	         1.000 peer_http/op	  15075637 prepare_ns/op	     25687 publish_ns/op	  16301475 target_finalize_ns/op	   1924702 witness_ns/op	 1324146 B/op	    4793 allocs/op
+BenchmarkDurableTargetHandoffTick/fragmented-2     	      25	  53527710 ns/op	        13.00 crossings/op	  49309372 jobs_ns/op	        14.00 kv_http/op	         2.000 peer_http/op	  41371294 prepare_ns/op	     27745 publish_ns/op	  41831035 target_finalize_ns/op	   4664525 witness_ns/op	 1483530 B/op	    6073 allocs/op
+BenchmarkDurableTargetHandoffTick/fragmented-2     	      25	  79335227 ns/op	        13.00 crossings/op	  75797030 jobs_ns/op	        14.00 kv_http/op	         2.000 peer_http/op	  76044112 prepare_ns/op	     10547 publish_ns/op	  54967363 target_finalize_ns/op	   5334743 witness_ns/op	 1483625 B/op	    6066 allocs/op
+BenchmarkDurableTargetHandoffTick/fragmented-2     	      25	  60393950 ns/op	        13.00 crossings/op	  57718673 jobs_ns/op	        14.00 kv_http/op	         2.000 peer_http/op	  42858607 prepare_ns/op	     10455 publish_ns/op	  54277763 target_finalize_ns/op	   5063198 witness_ns/op	 1486457 B/op	    6064 allocs/op
+PASS
+
+native/round-3-witness.txt
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableTargetHandoffTick/single-2         	      25	  29046988 ns/op	         1.000 crossings/op	  26818738 jobs_ns/op	         8.000 kv_http/op	         1.000 peer_http/op	  11943488 prepare_ns/op	      6472 publish_ns/op	  13641217 target_finalize_ns/op	   1228139 witness_ns/op	  187692 B/op	    1545 allocs/op
+BenchmarkDurableTargetHandoffTick/single-2         	      25	  27345803 ns/op	         1.000 crossings/op	  24699863 jobs_ns/op	         8.000 kv_http/op	         1.000 peer_http/op	  11095645 prepare_ns/op	      4385 publish_ns/op	  12571178 target_finalize_ns/op	   1028392 witness_ns/op	  187213 B/op	    1543 allocs/op
+BenchmarkDurableTargetHandoffTick/single-2         	      25	  28382377 ns/op	         1.000 crossings/op	  26291892 jobs_ns/op	         8.000 kv_http/op	         1.000 peer_http/op	  11397373 prepare_ns/op	      4785 publish_ns/op	  13835207 target_finalize_ns/op	   1053920 witness_ns/op	  187023 B/op	    1543 allocs/op
+BenchmarkDurableTargetHandoffTick/full-2           	      25	  34032397 ns/op	        12.00 crossings/op	  30801685 jobs_ns/op	         8.000 kv_http/op	         1.000 peer_http/op	  13302893 prepare_ns/op	     12117 publish_ns/op	  15951870 target_finalize_ns/op	   1535840 witness_ns/op	 1322618 B/op	    4782 allocs/op
+BenchmarkDurableTargetHandoffTick/full-2           	      25	  37369603 ns/op	        12.00 crossings/op	  32545667 jobs_ns/op	         8.000 kv_http/op	         1.000 peer_http/op	  14489873 prepare_ns/op	     15955 publish_ns/op	  16527797 target_finalize_ns/op	   1516367 witness_ns/op	 1323533 B/op	    4744 allocs/op
+BenchmarkDurableTargetHandoffTick/full-2           	      25	  33820305 ns/op	        12.00 crossings/op	  30799947 jobs_ns/op	         8.000 kv_http/op	         1.000 peer_http/op	  13173143 prepare_ns/op	     12395 publish_ns/op	  15738902 target_finalize_ns/op	   1877908 witness_ns/op	 1326848 B/op	    4794 allocs/op
+BenchmarkDurableTargetHandoffTick/fragmented-2     	      25	  54912882 ns/op	        13.00 crossings/op	  51460402 jobs_ns/op	        14.00 kv_http/op	         2.000 peer_http/op	  40601348 prepare_ns/op	     13305 publish_ns/op	  46919998 target_finalize_ns/op	   3785510 witness_ns/op	 1483022 B/op	    6053 allocs/op
+BenchmarkDurableTargetHandoffTick/fragmented-2     	      25	  55786535 ns/op	        13.00 crossings/op	  52750010 jobs_ns/op	        14.00 kv_http/op	         2.000 peer_http/op	  41705905 prepare_ns/op	     24558 publish_ns/op	  47253430 target_finalize_ns/op	   6105707 witness_ns/op	 1484429 B/op	    6064 allocs/op
+BenchmarkDurableTargetHandoffTick/fragmented-2     	      25	  52104088 ns/op	        13.00 crossings/op	  48977875 jobs_ns/op	        14.00 kv_http/op	         2.000 peer_http/op	  36880125 prepare_ns/op	     12865 publish_ns/op	  47564623 target_finalize_ns/op	   3872123 witness_ns/op	 1487093 B/op	    6073 allocs/op
+PASS
+
+native/round-4-baseline.txt
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableTargetHandoffTick/single-2         	      25	  25689833 ns/op	         1.000 crossings/op	  23332708 jobs_ns/op	         9.000 kv_http/op	         1.000 peer_http/op	   9169792 prepare_ns/op	    730477 publish_ns/op	  13181532 target_finalize_ns/op	    975087 witness_ns/op	  197489 B/op	    1656 allocs/op
+BenchmarkDurableTargetHandoffTick/single-2         	      25	  27577973 ns/op	         1.000 crossings/op	  23989428 jobs_ns/op	         9.000 kv_http/op	         1.000 peer_http/op	  10336953 prepare_ns/op	    939188 publish_ns/op	  12517647 target_finalize_ns/op	   1129235 witness_ns/op	  197084 B/op	    1661 allocs/op
+BenchmarkDurableTargetHandoffTick/single-2         	      25	  26958930 ns/op	         1.000 crossings/op	  24011448 jobs_ns/op	         9.000 kv_http/op	         1.000 peer_http/op	   9417518 prepare_ns/op	    725438 publish_ns/op	  13053190 target_finalize_ns/op	   1532378 witness_ns/op	  197191 B/op	    1653 allocs/op
+BenchmarkDurableTargetHandoffTick/full-2           	      25	  37993410 ns/op	        12.00 crossings/op	  34084508 jobs_ns/op	         9.000 kv_http/op	         1.000 peer_http/op	  16026590 prepare_ns/op	    890155 publish_ns/op	  16429502 target_finalize_ns/op	   1603303 witness_ns/op	 1335841 B/op	    4897 allocs/op
+BenchmarkDurableTargetHandoffTick/full-2           	      25	  38031598 ns/op	        12.00 crossings/op	  32999837 jobs_ns/op	         9.000 kv_http/op	         1.000 peer_http/op	  14685012 prepare_ns/op	    831088 publish_ns/op	  16582718 target_finalize_ns/op	   1721602 witness_ns/op	 1335168 B/op	    4895 allocs/op
+BenchmarkDurableTargetHandoffTick/full-2           	      25	  36517893 ns/op	        12.00 crossings/op	  31748410 jobs_ns/op	         9.000 kv_http/op	         1.000 peer_http/op	  14328292 prepare_ns/op	   1888058 publish_ns/op	  15356050 target_finalize_ns/op	   2053903 witness_ns/op	 1338200 B/op	    4892 allocs/op
+BenchmarkDurableTargetHandoffTick/fragmented-2     	      25	  55186415 ns/op	        13.00 crossings/op	  50997470 jobs_ns/op	        15.00 kv_http/op	         2.000 peer_http/op	  42800238 prepare_ns/op	   1339683 publish_ns/op	  44333941 target_finalize_ns/op	   5175598 witness_ns/op	 1495065 B/op	    6169 allocs/op
+BenchmarkDurableTargetHandoffTick/fragmented-2     	      25	  54664548 ns/op	        13.00 crossings/op	  49410282 jobs_ns/op	        15.00 kv_http/op	         2.000 peer_http/op	  42256350 prepare_ns/op	   1395545 publish_ns/op	  43970178 target_finalize_ns/op	   3545900 witness_ns/op	 1497591 B/op	    6179 allocs/op
+BenchmarkDurableTargetHandoffTick/fragmented-2     	      25	  52954462 ns/op	        13.00 crossings/op	  49285437 jobs_ns/op	        15.00 kv_http/op	         2.000 peer_http/op	  36822125 prepare_ns/op	    939820 publish_ns/op	  46930093 target_finalize_ns/op	   3799175 witness_ns/op	 1495465 B/op	    6170 allocs/op
+PASS
+
+local-public/round-1-baseline.txt
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkInstallChangedPublic/public_only-2         	  113433	      4375 ns/op	    2584 B/op	      16 allocs/op
+BenchmarkInstallChangedPublic/public_only-2         	  149014	      1703 ns/op	    2584 B/op	      16 allocs/op
+BenchmarkInstallChangedPublic/public_only-2         	  187978	      1237 ns/op	    2584 B/op	      16 allocs/op
+BenchmarkInstallChangedPublic/public_only-2         	  265360	       963.7 ns/op	    2584 B/op	      16 allocs/op
+BenchmarkInstallChangedPublic/private_4KiB-2        	  254683	      1566 ns/op	    6680 B/op	      17 allocs/op
+BenchmarkInstallChangedPublic/private_4KiB-2        	  223789	      1086 ns/op	    6680 B/op	      17 allocs/op
+BenchmarkInstallChangedPublic/private_4KiB-2        	  251428	      1880 ns/op	    6680 B/op	      17 allocs/op
+BenchmarkInstallChangedPublic/private_4KiB-2        	  110062	      2029 ns/op	    6680 B/op	      17 allocs/op
+PASS
+
+local-public/round-2-public-view.txt
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkInstallChangedPublic/public_only-2         	  413060	       512.5 ns/op	    2008 B/op	      12 allocs/op
+BenchmarkInstallChangedPublic/public_only-2         	  477192	       490.3 ns/op	    2008 B/op	      12 allocs/op
+BenchmarkInstallChangedPublic/public_only-2         	  487165	       487.8 ns/op	    2008 B/op	      12 allocs/op
+BenchmarkInstallChangedPublic/public_only-2         	  481966	       486.5 ns/op	    2008 B/op	      12 allocs/op
+BenchmarkInstallChangedPublic/private_4KiB-2        	  465510	       494.3 ns/op	    2008 B/op	      12 allocs/op
+BenchmarkInstallChangedPublic/private_4KiB-2        	  457076	       666.4 ns/op	    2008 B/op	      12 allocs/op
+BenchmarkInstallChangedPublic/private_4KiB-2        	  356049	      1067 ns/op	    2008 B/op	      12 allocs/op
+BenchmarkInstallChangedPublic/private_4KiB-2        	  474769	       508.6 ns/op	    2008 B/op	      12 allocs/op
+PASS
+
+local-public/round-3-public-view.txt
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkInstallChangedPublic/public_only-2         	  453025	       491.9 ns/op	    2008 B/op	      12 allocs/op
+BenchmarkInstallChangedPublic/public_only-2         	  478838	       487.4 ns/op	    2008 B/op	      12 allocs/op
+BenchmarkInstallChangedPublic/public_only-2         	  476859	       524.1 ns/op	    2008 B/op	      12 allocs/op
+BenchmarkInstallChangedPublic/public_only-2         	  494254	       496.4 ns/op	    2008 B/op	      12 allocs/op
+BenchmarkInstallChangedPublic/private_4KiB-2        	  472902	       498.3 ns/op	    2008 B/op	      12 allocs/op
+BenchmarkInstallChangedPublic/private_4KiB-2        	  465284	       499.9 ns/op	    2008 B/op	      12 allocs/op
+BenchmarkInstallChangedPublic/private_4KiB-2        	  478627	       500.3 ns/op	    2008 B/op	      12 allocs/op
+BenchmarkInstallChangedPublic/private_4KiB-2        	  466483	       495.6 ns/op	    2008 B/op	      12 allocs/op
+PASS
+
+local-public/round-4-baseline.txt
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkInstallChangedPublic/public_only-2         	  366190	       596.4 ns/op	    2584 B/op	      16 allocs/op
+BenchmarkInstallChangedPublic/public_only-2         	  390230	       594.5 ns/op	    2584 B/op	      16 allocs/op
+BenchmarkInstallChangedPublic/public_only-2         	  393445	       598.0 ns/op	    2584 B/op	      16 allocs/op
+BenchmarkInstallChangedPublic/public_only-2         	  390433	       600.6 ns/op	    2584 B/op	      16 allocs/op
+BenchmarkInstallChangedPublic/private_4KiB-2        	  271623	       869.1 ns/op	    6680 B/op	      17 allocs/op
+BenchmarkInstallChangedPublic/private_4KiB-2        	  263701	       893.0 ns/op	    6680 B/op	      17 allocs/op
+BenchmarkInstallChangedPublic/private_4KiB-2        	  269631	       884.6 ns/op	    6680 B/op	      17 allocs/op
+BenchmarkInstallChangedPublic/private_4KiB-2        	  275467	       885.8 ns/op	    6680 B/op	      17 allocs/op
+PASS

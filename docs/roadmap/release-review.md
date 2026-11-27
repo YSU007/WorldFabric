@@ -9,7 +9,7 @@
 | 3. 独立可迁移权威 | 权威目录持有 Node、Cell、Epoch 和 Fence。真实 Worker 完成跨区、目标就绪及恢复提交。 |
 | 4. 自动 Real/Ghost 生命周期 | 进程内边界 Ghost 生命周期和远端区域快照、版本化差量及区域缓存淘汰有程序化测试。 |
 | 5. 跨 Cell 与跨节点 AOI | 回环多 Worker 查询、迁移期间去重、丢包与重同步，以及大于单帧的分页通过测试。 |
-| 6. 迁移期间客户端会话连续 | 真实 Worker 换主时，存活的 MMO Gateway 保持原会话和路由。可按空闲租期从目标权威回收实体与会话容量。 可恢复 Join 支持 Gateway 重启后找回未领取实体，未领取定时器随权威处理。 仅配置一个入口的网关在权威移交后仍通过当前所有者验证业务条件。 [恢复用例](../benchmark/phase-9-pending-join-and-stage-window-results.md#gateway-故障测试) · [守卫路由验收](../benchmark/phase-9-guarded-ingress-native.txt) |
+| 6. 迁移期间客户端会话连续 | 真实 Worker 换主时，存活的 MMO Gateway 保持原会话和路由。可按空闲租期从目标权威回收实体与会话容量。 可恢复 Join 支持 Gateway 重启后找回未领取实体，未领取定时器随权威处理。 仅配置一个入口的网关在权威移交后仍通过当前所有者验证业务条件。 [恢复用例](../benchmark/phase-9-pending-join-and-stage-window-results.md#gateway-故障测试) · [守卫路由验收](../benchmark/phase-9-guarded-ingress-native.txt) · [未确认可靠帧跨区重传](../benchmark/phase-9-handoff-projection-results.md#gateway-帧重传) |
 | 7. 防止双权威写入 | 持久事务比较实体、成员和拓扑修订。迁移随机序列及真实进程故障测试覆盖旧实例、丢响应和重复结算。固定 Tick 合批覆盖源在 Ready 前后宕机，及目标在 Commit 后、激活前宕机。Ready 后在线目标接续原迁移。进程重启后旧权威仍被拒绝。 |
 | 8. 拆分、合并和重分配 | 小事务支持 Split、Merge、Reassign 和 Drain。真实 etcd 与独立 Worker 已验证 128 实体的分批 Split→Merge，以及同 NodeID 目标换代和不同 NodeID 改派。 [执行证据](../benchmark/phase-5-bounded-topology-results.md) |
 | 9. 按实际负载调度 | 真实 Worker 的待处理事件采样在实体数固定时触发超限 Split，按照持久分批发布。 随后真实 Worker 验证待处理事件消退后的合并，及三投票成员 Leader 故障后延续分批拆分。 [负载与拆分证据](../benchmark/phase-5-bounded-topology-results.md#实际负载驱动的拆分) · [拆分故障与合并](../benchmark/phase-9-measured-topology-results.md) |
@@ -80,5 +80,7 @@
 - 融合事务的增量标记读取已在本机八 Worker 正反序复测。最慢 Worker 从 8.766 到 8.870 Hz、从 8.944 到 9.209 Hz，所有组低于 18 Hz。数据已用两种方式验证。候选留在研究分支。 [完整对照](../benchmark/phase-9-fused-marker-delta-results.md)
 
 - Worker 共享守卫输入已通过原生烟测与丢确认回归。两个八 Worker 等量窗口内，最慢 Worker 降至 4.842 和 4.992 Hz，输入 P99 同时增加。数据已用两种方式验证。运行时沿用现有独立提交。 [完整对照](../benchmark/phase-9-guarded-motion-worker-results.md)
+
+- 目标侧移交的一致确认可供源端投影复用，受控移交每轮少一次线性一致读取。公开投影校验完整快照后直接复制公开组件。八 Worker 等量对照中，两轮最慢 Worker 分别从 8.962 到 10.102 Hz、从 9.362 到 10.057 Hz，均低于 18 Hz。数据已用两种方式验证。 [固定序列及正式窗口](../benchmark/phase-9-handoff-projection-results.md)
 
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

@@ -139,3 +139,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 守卫输入与同 Cell 运动共享事务的原生故障证明](phase-9-guarded-motion-results.md)
 
 [Phase 9 共享运动提交的 Worker 丢确认与八 Worker 对照](phase-9-guarded-motion-worker-results.md)
+
+- [固定移交序列、公开投影和八 Worker 等量发压](phase-9-handoff-projection-results.md)

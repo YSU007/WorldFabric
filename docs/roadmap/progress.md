@@ -846,3 +846,16 @@
 | Known Limitations | 持续窗口仍低于 18 Hz。候选留在研究分支。 |
 | Risks | 慢任务、实际移交次数和投影阶段会影响共享确认路径。当前执行证据来自共享主机。 |
 | Next Phase | 控制实际移交序列，并分别定位慢任务和确认等待。持续容量及独立故障域的发布验收仍待完成。 |
+
+### Phase 9 · 固定移交序列与公开投影
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 用固定跨界序列分离源端发布耗时，随后执行八 Worker 正反序固定发压。增加真实 Gateway 未确认可靠帧跨区测试。 |
+| Code Changes | 从同次移交确认返回拓扑修订。公开投影从已校验快照生成。控制夹具包含完整批和并行拆批。 |
+| Architecture Decisions | 所有慢任务均完成同一采样拓扑下的移交确认时，复用该阶段的线性一致拓扑读取。旧路径处理回退、重试和拓扑变化。事务与存储格式保持原契约。 |
+| Test Results | 定向竞态覆盖并行移交、确认丢失、标量回退、拓扑修订变化及 Gateway 可靠重传。客户端和子进程开启竞态检测后，两个真实 Gateway 用例各通过三轮。全库普通与竞态测试、vet、示例、Go 1.23 短测、Linux 双架构构建、移交模糊测试和 Python 工具测试通过。 [定向原始记录](../benchmark/phase-9-gateway-handoff-replication-race.json) · [全库日志](../benchmark/phase-9-handoff-projection-verify.txt) |
+| Benchmark Results | 固定序列源端每轮少一次存储读取。两轮等量发压的最慢 Worker 从 8.962 到 10.102 Hz、从 9.362 到 10.057 Hz。输入 P99 变化方向不同，正式节拍目标仍待达到。 [结果和原始窗口](../benchmark/phase-9-handoff-projection-results.md) |
+| Known Limitations | 当前仅验证本机多进程和原生多数派。18 Hz 工程目标及独立物理故障域仍需验收。 |
+| Risks | 权威读写仍受热点负载和存储排队影响。真实客户端与物理网络的恢复区间需在部署环境检查。 |
+| Next Phase | 评估同一线性一致事务内的热行修订证明、共同围栏下的独立行比较及其对冲突和带宽的影响。 |

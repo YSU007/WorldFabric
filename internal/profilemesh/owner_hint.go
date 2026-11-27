@@ -54,7 +54,6 @@ func (r *Runtime) cachedOwner(id foundation.EntityID) (int, bool) {
 
 type guardedVelocityRoute struct {
 	endpoint int
-	owner    string
 	relay    bool
 }
 
@@ -70,7 +69,6 @@ func (r *Runtime) refreshGuardedOwner(ctx context.Context, id foundation.EntityI
 		if view.ID != id || (owner != "" && !mesh.ValidEndpoint(owner)) {
 			return ErrUnavailable
 		}
-		route.owner = owner
 		route.endpoint = r.rememberOwner(id, owner)
 		if route.endpoint < 0 && owner != "" {
 			route.endpoint = slices.Index(r.endpoints, endpoint)

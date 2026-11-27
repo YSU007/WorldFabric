@@ -180,9 +180,13 @@ func TestGuardedVelocityBoundsKnownStaleRefresh(t *testing.T) {
 		calls  int32
 		views  int32
 		want   error
+		delays int32
+		legacy bool
 	}{
-		{name: "known stale can be retried once", status: http.StatusConflict, code: "stale_authority", calls: 2, views: 1, want: profile.ErrConflict},
-		{name: "frozen source is not repeated", status: http.StatusConflict, code: "authority_migrating", calls: 1, views: 1, want: profile.ErrConflict},
+		{name: "known stale retry is bounded", status: http.StatusConflict, code: "stale_authority", calls: 5, views: 4, want: ErrUnavailable},
+		{name: "frozen owner can resume after the delay", status: http.StatusConflict, code: "authority_migrating", calls: 3, views: 2, delays: 2},
+		{name: "legacy after confirmed route loss is unavailable", status: http.StatusConflict, code: mesh.GuardedVelocityNotOwner, calls: 1, views: 1, want: ErrUnavailable, legacy: true},
+		{name: "different operation with the same ID is terminal", status: http.StatusConflict, code: "operation_conflict", calls: 1, want: profile.ErrConflict},
 		{name: "uncertain write is terminal", status: http.StatusServiceUnavailable, code: mesh.GuardedVelocityNotOwner, calls: 1, want: ErrUnavailable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -197,10 +201,16 @@ func TestGuardedVelocityBoundsKnownStaleRefresh(t *testing.T) {
 						request.Command.Target != id || request.Condition.Key != "number" {
 						t.Errorf("guard request changed on refresh: %+v, %v", request, err)
 					}
+					if tc.delays > 0 && guards.Load() > tc.delays {
+						mesh.WriteJSON(w, http.StatusOK, mesh.Authority{Entity: id, Endpoint: "http://" + r.Host})
+						return
+					}
 					mesh.WriteError(w, tc.status, tc.code, "test")
 				case mesh.ProfileEntityPath:
 					views.Add(1)
-					w.Header().Set(mesh.OwnerEndpointHintHeader, "http://"+r.Host)
+					if !tc.legacy {
+						w.Header().Set(mesh.OwnerEndpointHintHeader, "http://"+r.Host)
+					}
 					mesh.WriteJSON(w, http.StatusOK, entity.View{ID: id})
 				default:
 					t.Errorf("unexpected request path %s", r.URL.Path)

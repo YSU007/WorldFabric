@@ -72,7 +72,7 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		return nil, world.ErrConfig
 	}
 	if len(config.StoreEndpoints) == 0 {
-		if config.MemberLeaseTTL != 0 || config.ScopedWorkIndex {
+		if config.MemberLeaseTTL != 0 || config.ScopedWorkIndex || config.DurableHandoffBatch {
 			return nil, ErrPersistentMode
 		}
 		active := false

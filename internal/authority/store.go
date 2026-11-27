@@ -132,7 +132,7 @@ func (s *Store) list(ctx context.Context, forTick bool) ([]Record, error) {
 			return nil, errors.New("entity authority key does not match its record")
 		}
 		if forTick && !r.Deleted && r.State.Velocity != (foundation.Vec2{}) {
-			r.tickBase = &tickBase{store: s, value: value}
+			r = s.captureMotion(r, value.Key)
 		}
 		out = append(out, r)
 	}

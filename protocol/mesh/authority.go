@@ -34,3 +34,10 @@ type MigrationNotice struct {
 	Entity      foundation.EntityID `json:"entity"`
 	MigrationID string              `json:"migration_id"`
 }
+
+// MigrationBatchNotice names pure tick handoffs from one source to the
+// receiving target. The durable records, not the notice, authorize changes.
+type MigrationBatchNotice struct {
+	Source Identity          `json:"source"`
+	Moves  []MigrationNotice `json:"moves"`
+}

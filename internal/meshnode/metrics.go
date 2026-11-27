@@ -33,6 +33,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	fmt.Fprintf(out, "# HELP dwe_world_cross_rpc_total Number of cross-cell authority RPC attempts.\n# TYPE dwe_world_cross_rpc_total counter\ndwe_world_cross_rpc_total %d\n", c.crossCalls.Load())
 	fmt.Fprintf(out, "# HELP dwe_world_handoffs_total Number of source-initiated handoff attempts.\n# TYPE dwe_world_handoffs_total counter\ndwe_world_handoffs_total %d\n", c.handoffs.Load())
 	fmt.Fprintf(out, "# HELP dwe_world_handoff_failures_total Number of source-initiated handoff attempts returning errors.\n# TYPE dwe_world_handoff_failures_total counter\ndwe_world_handoff_failures_total %d\n", c.handoffFailures.Load())
+	fmt.Fprintf(out, "# HELP dwe_world_handoff_batches_total Number of source-initiated handoff batches.\n# TYPE dwe_world_handoff_batches_total counter\ndwe_world_handoff_batches_total %d\n", c.handoffBatches.Load())
+	fmt.Fprintf(out, "# HELP dwe_world_handoff_batched_entities_total Number of entities attempted via source handoff batches.\n# TYPE dwe_world_handoff_batched_entities_total counter\ndwe_world_handoff_batched_entities_total %d\n", c.batchedHandoffs.Load())
+	fmt.Fprintf(out, "# HELP dwe_world_handoff_batch_recoveries_total Number of handoff batches that entered individual reconciliation.\n# TYPE dwe_world_handoff_batch_recoveries_total counter\ndwe_world_handoff_batch_recoveries_total %d\n", c.handoffBatchRecoveries.Load())
 	fmt.Fprintf(out, "# HELP dwe_world_handoff_seconds_total Cumulative elapsed time of source-initiated handoff attempts in seconds.\n# TYPE dwe_world_handoff_seconds_total counter\ndwe_world_handoff_seconds_total %g\n",
 		time.Duration(c.handoffNanos.Load()).Seconds())
 }

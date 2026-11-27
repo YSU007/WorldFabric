@@ -121,6 +121,8 @@ def run_case(args, scenario, workers, binaries):
             settings["revisioned_work_index"] = True
         if args.durable_tick_parallelism is not None:
             settings["durable_tick_parallelism"] = args.durable_tick_parallelism
+        if args.durable_handoff_batch:
+            settings["durable_handoff_batch"] = True
         config.write_text(json.dumps(settings))
         config.chmod(0o600)
         store = services.enter_context(process([
@@ -206,6 +208,8 @@ def main():
     parser.add_argument("--revisioned-work-index", action="store_true", help="enable revisioned cold record reuse in the temporary store")
     parser.add_argument("--durable-tick-parallelism", type=int, choices=range(1, 33), metavar="1–32",
                         help="maximum concurrent slow jobs per durable Worker tick (engine default 4)")
+    parser.add_argument("--durable-handoff-batch", action="store_true",
+                        help="batch pure fixed-tick handoffs in the durable Worker")
     parser.add_argument("--world-size", type=int, default=4096)
     parser.add_argument("--chunk-size", type=int, default=16)
     parser.add_argument("--tick-hz", type=int, default=20)

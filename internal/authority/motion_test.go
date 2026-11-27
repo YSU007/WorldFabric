@@ -49,7 +49,8 @@ func TestMotionBatchUsesImmutableInputAndKeepsTimersAndReceipts(t *testing.T) {
 	second := createMover(t, store, source, 4)
 	now := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 	timer := Timer{ID: "pending", At: now.Add(time.Hour), Command: entity.Command{
-		Target: before.Authority.Entity, Kind: entity.Move, Vector: foundation.Vec2{X: 3},
+		Target: before.Authority.Entity, Kind: entity.MoveAndSetComponent, Vector: foundation.Vec2{X: 3},
+		Key: "arrival", Component: entity.Component{Data: []byte("timer payload"), Public: true},
 	}}
 	receipt := commandKey("applied", "original")
 	before, err := store.Commit(ctx, source, before, Update{State: before.State, Timers: []Timer{timer}, Key: &receipt})
@@ -70,6 +71,7 @@ func TestMotionBatchUsesImmutableInputAndKeepsTimersAndReceipts(t *testing.T) {
 	rows[0].State.Velocity.X = 99
 	rows[0].Timers[0].At = now
 	rows[0].Timers[0].Command.Vector.X = 8
+	rows[0].Timers[0].Command.Component.Data[0] = 'X'
 	updated, err := writer.Commit(ctx, rows, now, time.Second)
 	if err != nil || len(updated) != len(fixture) || updated[0].Revision != updated[1].Revision {
 		t.Fatalf("commit = %+v, %v", updated, err)
@@ -227,5 +229,64 @@ func TestMotionBatchRejectsFrozenRows(t *testing.T) {
 	}
 	if got := storedRecord(t, store, active.Authority.Entity); got.State.Position != active.State.Position || got.Migration == nil {
 		t.Fatalf("frozen state changed: %+v", got)
+	}
+}
+
+func TestMotionCanonicalProvenanceDetachesMigrationAndAcknowledgement(t *testing.T) {
+	ctx := context.Background()
+	store, source, target := setupTopology(t, authoritykv.NewMemory())
+	start := createMover(t, store, source, 2)
+	id := start.Authority.Entity
+	now := time.Now().UTC()
+	key := commandKey("transfer", "intent")
+	effect := entity.Command{Target: id, Kind: entity.SetComponent, Key: "transfer", Component: entity.Component{Data: []byte("effect")}}
+	timers := []Timer{{ID: "pending", At: now.Add(time.Hour), Command: effect}}
+	proposed, err := store.Begin(ctx, source, start, Migration{
+		ID: "past-transfer", Target: target, TargetCell: "east", GeometryVersion: 1,
+		Destination: moving(start.State, 12), Key: &key, Effect: &effect, Timers: timers,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stage := range []Stage{Frozen, Transferring, TargetReady, Committing, Committed} {
+		actor := source
+		if stage == TargetReady {
+			actor = target
+		}
+		proposed, err = store.AdvanceFrom(ctx, actor, proposed, stage)
+		if err != nil {
+			t.Fatalf("stage %s: %v", stage, err)
+		}
+	}
+	writer, rows := motionRows(t, store, target)
+	if len(rows) != 1 || !writer.Accepts(rows[0], now, time.Second) {
+		t.Fatalf("unexpected motion rows: %+v", rows)
+	}
+	arbitrary := func(row Record) {
+		row.State.Components["public"].Data[0] = '*'
+		row.Timers[0].Command.Component.Data[0] = '*'
+		row.Migration.Destination.Components["public"].Data[0] = '*'
+		row.Migration.Timers[0].Command.Component.Data[0] = '*'
+		row.Migration.Effect.Component.Data[0] = '*'
+		row.Migration.Key.Digest = "invalid"
+	}
+	arbitrary(rows[0])
+	updated, err := writer.Commit(ctx, rows, now, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	latest := storedRecord(t, store, id)
+	if !reflect.DeepEqual(latest, updated[0]) ||
+		!reflect.DeepEqual(latest.Migration, proposed.Migration) ||
+		!reflect.DeepEqual(latest.Timers, proposed.Timers) ||
+		!reflect.DeepEqual(latest.State.Components, proposed.State.Components) {
+		t.Fatal("the sampled mutable copy contaminated canonical state")
+	}
+	arbitrary(updated[0])
+	reprepared, _, err := writer.prepare(rows[0], now, time.Second)
+	if err != nil || !reflect.DeepEqual(reprepared.Migration, proposed.Migration) ||
+		!reflect.DeepEqual(reprepared.Timers, proposed.Timers) ||
+		!reflect.DeepEqual(reprepared.State.Components, proposed.State.Components) {
+		t.Fatalf("the mutable acknowledgement contaminated motion provenance: %v", err)
 	}
 }

@@ -30,7 +30,7 @@ func topologyAssignments(boundary float64, west foundation.NodeID) []mesh.Assign
 	}
 }
 
-func setupTopology(t *testing.T, kv authoritykv.Store) (*Store, mesh.Identity, mesh.Identity) {
+func setupTopology(t testing.TB, kv authoritykv.Store) (*Store, mesh.Identity, mesh.Identity) {
 	t.Helper()
 	s, source, target := setup(t, kv)
 	initial, err := s.EnsureTopology(context.Background(), topologyBounds, topologyAssignments(10, source.Node))

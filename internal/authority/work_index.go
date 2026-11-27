@@ -224,7 +224,7 @@ func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices 
 				return ErrWorkIndexSchema
 			}
 			if forMotion && !record.Deleted && record.Authority.Node == node && record.State.Velocity != (foundation.Vec2{}) {
-				record.tickBase = &tickBase{store: s, value: value}
+				record = s.captureMotion(record, value.Key)
 			}
 			marker := markers[id]
 			if next != nil && stableWorkRow(record, node) && (markers == nil || record.Revision <= marker) {

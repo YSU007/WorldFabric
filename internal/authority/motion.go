@@ -1,10 +1,12 @@
 package authority
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"math"
+	"slices"
 	"time"
 
 	"distributed_world_engine/engine/entity"
@@ -26,8 +28,48 @@ var (
 )
 
 type tickBase struct {
-	store *Store
-	value authoritykv.Value
+	store  *Store
+	key    string
+	record Record
+}
+
+// captureMotion retains the decoded canonical record. Callers see an
+// independent copy, so changes to their snapshot cannot reach the write.
+func (s *Store) captureMotion(record Record, key string) Record {
+	base := &tickBase{store: s, key: key, record: record}
+	record = copyMotionRecord(record)
+	record.tickBase = base
+	return record
+}
+
+func copyMotionRecord(record Record) Record {
+	record.State = copySnapshot(record.State)
+	record.Timers = copyMotionTimers(record.Timers)
+	if record.Migration != nil {
+		migration := *record.Migration
+		migration.Destination = copySnapshot(migration.Destination)
+		migration.Timers = copyMotionTimers(migration.Timers)
+		if migration.Key != nil {
+			key := *migration.Key
+			migration.Key = &key
+		}
+		if migration.Effect != nil {
+			effect := *migration.Effect
+			effect.Component.Data = bytes.Clone(effect.Component.Data)
+			migration.Effect = &effect
+		}
+		record.Migration = &migration
+	}
+	return record
+}
+
+func copyMotionTimers(timers []Timer) []Timer {
+	timers = slices.Clone(timers)
+	for i := range timers {
+		command := &timers[i].Command
+		command.Component.Data = bytes.Clone(command.Component.Data)
+	}
+	return timers
 }
 
 // MotionWriter binds one member incarnation and topology revision for a tick.
@@ -113,9 +155,9 @@ func (w *MotionWriter) accepts(r Record, now time.Time, step time.Duration) bool
 	return command.Kind == entity.SetVelocity || w.bounds.Owns(command.Vector)
 }
 
-// Commit uses only canonical record data from ListTick. It applies one logical
-// motion per record and changes neither timers nor receipts. An unknown result
-// remains unknown and must not be retried as new motion in the same tick.
+// Commit uses the canonical record captured by the tick inventory. It applies
+// one motion per record and preserves timers and receipts. An unknown result
+// must not be retried as new motion in the same tick.
 func (w *MotionWriter) Commit(ctx context.Context, records []Record, now time.Time, step time.Duration) ([]Record, error) {
 	if len(records) == 0 || len(records) > MaxMotionBatch {
 		return nil, ErrMotionLimit
@@ -168,6 +210,7 @@ func (w *MotionWriter) Commit(ctx context.Context, records []Record, now time.Ti
 	}
 	if revision > 0 {
 		for i := range results {
+			results[i] = copyMotionRecord(results[i])
 			results[i].Revision = revision
 		}
 		return results, nil
@@ -188,23 +231,18 @@ func (w *MotionWriter) prepare(expected Record, now time.Time, step time.Duratio
 	if expected.tickBase == nil || expected.tickBase.store != w.store {
 		return Record{}, nil, ErrMotionRecord
 	}
-	value := expected.tickBase.value
-	r, err := decodeRecord(value)
-	if err != nil {
-		return Record{}, nil, err
-	}
+	base := expected.tickBase
+	r := base.record
 	if r.Revision != expected.Revision || r.Authority != expected.Authority || r.Fencing != expected.Fencing ||
-		value.Key != w.store.recordKey(r.Authority.Entity) || !w.accepts(r, now, step) {
+		base.key != w.store.recordKey(r.Authority.Entity) || !w.accepts(r, now, step) {
 		return Record{}, nil, ErrMotionRecord
 	}
-	state, err := entity.Restore(r.State)
-	if err != nil {
+	if err := r.State.ApplyKinematics(r.MotionCommand(w.topology.Bounds, step)); err != nil {
 		return Record{}, nil, err
 	}
-	if err := state.Apply(r.MotionCommand(w.topology.Bounds, step)); err != nil {
-		return Record{}, nil, err
+	if len(r.State.Components) == 0 {
+		r.State.Components = nil
 	}
-	r.State = state.Snapshot()
 	encoded, err := json.Marshal(r)
 	return r, encoded, err
 }

@@ -106,6 +106,23 @@ type Snapshot struct {
 	Spec
 }
 
+// ApplyKinematics applies a position or velocity command to a validated
+// snapshot without copying or modifying its component data.
+func (s *Snapshot) ApplyKinematics(c Command) error {
+	if c.Kind != Move && c.Kind != SetVelocity {
+		return ErrInvalid
+	}
+	if s.Version == 0 || s.ViewVersion == 0 || s.ViewVersion > s.Version {
+		return ErrInvalid
+	}
+	record := Record{state: *s}
+	if err := record.Apply(c); err != nil {
+		return err
+	}
+	*s = record.state
+	return nil
+}
+
 // Record requires a single writer. It owns all component bytes and returns copies.
 type Record struct {
 	state Snapshot

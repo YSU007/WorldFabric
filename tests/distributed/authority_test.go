@@ -390,7 +390,10 @@ func (c *authorityCluster) awaitView(endpoint string, region foundation.Bounds, 
 	return view
 }
 
-const readyPath = "/internal/v2/ready"
+const (
+	readyPath      = "/internal/v2/ready"
+	batchReadyPath = "/internal/v3/ready-batch"
+)
 
 type readyGate struct {
 	reached chan struct{}
@@ -398,12 +401,16 @@ type readyGate struct {
 }
 
 type readyProxy struct {
-	endpoint      string
-	rejectReady   atomic.Bool
-	dropNextReady atomic.Bool
-	holdNextReady atomic.Pointer[readyGate]
-	rejected      atomic.Uint64
-	dropped       atomic.Uint64
+	endpoint           string
+	rejectReady        atomic.Bool
+	dropNextReady      atomic.Bool
+	holdNextReady      atomic.Pointer[readyGate]
+	dropNextBatchReady atomic.Bool
+	rejectBatchReady   atomic.Bool
+	batchReadyCalls    atomic.Uint64
+	batchDrops         atomic.Uint64
+	rejected           atomic.Uint64
+	dropped            atomic.Uint64
 }
 
 var errDroppedReady = errors.New("test dropped the successful Ready HTTP response")
@@ -421,6 +428,12 @@ func startReadyProxy(t *testing.T, upstream string) *readyProxy {
 	fault := &readyProxy{endpoint: "http://" + listener.Addr().String()}
 	reverse := httputil.NewSingleHostReverseProxy(target)
 	reverse.ModifyResponse = func(response *http.Response) error {
+		if response.Request.URL.Path == batchReadyPath && response.StatusCode == http.StatusOK {
+			if fault.dropNextBatchReady.CompareAndSwap(true, false) {
+				fault.batchDrops.Add(1)
+				return errDroppedReady
+			}
+		}
 		if response.Request.URL.Path != readyPath || response.StatusCode != http.StatusOK {
 			return nil
 		}
@@ -451,6 +464,13 @@ func startReadyProxy(t *testing.T, upstream string) *readyProxy {
 	server := &http.Server{
 		ReadHeaderTimeout: 3 * time.Second,
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+			if request.URL.Path == batchReadyPath {
+				fault.batchReadyCalls.Add(1)
+				if fault.rejectBatchReady.Load() {
+					http.NotFound(w, request)
+					return
+				}
+			}
 			if request.URL.Path == readyPath && fault.rejectReady.Load() {
 				fault.rejected.Add(1)
 				http.Error(w, "test relay disconnected from Ready", http.StatusServiceUnavailable)

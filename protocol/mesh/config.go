@@ -69,6 +69,7 @@ type Config struct {
 	ScopedWorkIndex        bool               `json:"scoped_work_index,omitempty"`
 	RevisionedWorkIndex    bool               `json:"revisioned_work_index,omitempty"`
 	DurableTickParallelism int                `json:"durable_tick_parallelism,omitempty"`
+	DurableHandoffBatch    bool               `json:"durable_handoff_batch,omitempty"`
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
 }
 

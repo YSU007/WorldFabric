@@ -67,6 +67,18 @@ func (n *Node) authorityHandlers(mux *http.ServeMux) {
 			writeResult(w, mesh.Empty{}, n.acceptActivation(r.Context(), request))
 		}
 	})
+	mux.HandleFunc("POST "+readyBatchPath, func(w http.ResponseWriter, r *http.Request) {
+		var request mesh.MigrationBatchNotice
+		if readRequest(w, r, n.config.Secret, &request) {
+			writeResult(w, mesh.Empty{}, n.acceptHandoffBatch(r.Context(), request, authority.TargetReady))
+		}
+	})
+	mux.HandleFunc("POST "+activateBatchPath, func(w http.ResponseWriter, r *http.Request) {
+		var request mesh.MigrationBatchNotice
+		if readRequest(w, r, n.config.Secret, &request) {
+			writeResult(w, mesh.Empty{}, n.acceptHandoffBatch(r.Context(), request, authority.Forwarding))
+		}
+	})
 }
 
 func (n *Node) routedAuthority(a mesh.Authority, fencing string) bool {

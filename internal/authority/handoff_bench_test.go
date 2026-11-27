@@ -22,7 +22,8 @@ func BenchmarkNativeObservedHandoff(b *testing.B) {
 	benchmarkNativeHandoff(b, true)
 }
 
-func benchmarkNativeHandoff(b *testing.B, observed bool) {
+func nativeHandoffStore(ctx context.Context, b *testing.B) (*Store, *countedScanHTTP, [2]mesh.Member) {
+	b.Helper()
 	endpoint := os.Getenv("DWE_BENCH_ETCD")
 	if endpoint == "" {
 		b.Skip("DWE_BENCH_ETCD points at an isolated etcd test process")
@@ -40,8 +41,6 @@ func benchmarkNativeHandoff(b *testing.B, observed bool) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
 	members := [2]mesh.Member{
 		{Node: "one", Cell: "west", Incarnation: "native-west", Endpoint: "http://127.0.0.1:10001"},
 		{Node: "two", Cell: "east", Incarnation: "native-east", Endpoint: "http://127.0.0.1:10002"},
@@ -58,6 +57,13 @@ func benchmarkNativeHandoff(b *testing.B, observed bool) {
 	if _, err := store.EnsureTopology(ctx, topologyBounds, topologyAssignments(10, members[0].Node)); err != nil {
 		b.Fatal(err)
 	}
+	return store, transport, members
+}
+
+func benchmarkNativeHandoff(b *testing.B, observed bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	store, transport, members := nativeHandoffStore(ctx, b)
 	current, err := store.Create(ctx, memberIdentity(members[0]), entity.Spec{
 		Kind: "subject", Position: foundation.Vec2{X: 2},
 		Components: map[string]entity.Component{"name": {Data: []byte("benchmark owner transfer"), Public: true}},
@@ -111,5 +117,102 @@ func benchmarkNativeHandoff(b *testing.B, observed bool) {
 	if current.Authority.Epoch != foundation.Epoch(b.N)+1 || current.Migration.Stage != Forwarding ||
 		len(current.Timers) != 1 || !equalTimer(current.Timers[0], pending) {
 		b.Fatalf("unexpected final authority: %+v", current)
+	}
+}
+
+// BenchmarkNativeMotionHandoffGroup measures a cohort of independent, receipt-free
+// motion handoffs against an isolated native etcd process.
+func BenchmarkNativeMotionHandoffGroup(b *testing.B) {
+	for _, run := range []struct {
+		name    string
+		grouped bool
+	}{
+		{name: "scalar", grouped: false},
+		{name: "batch", grouped: true},
+	} {
+		b.Run(run.name, func(b *testing.B) { benchmarkNativeMotionHandoffGroup(b, run.grouped) })
+	}
+}
+
+func benchmarkNativeMotionHandoffGroup(b *testing.B, grouped bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	store, transport, members := nativeHandoffStore(ctx, b)
+	if _, err := store.EnsureWorkIndex(ctx); err != nil {
+		b.Fatal(err)
+	}
+	const width = MaxHandoffBatch
+	current := make([]Record, width)
+	for i := range current {
+		record, err := store.Create(ctx, memberIdentity(members[0]), entity.Spec{
+			Kind: "subject", Position: foundation.Vec2{X: 2}, Velocity: foundation.Vec2{X: 10},
+		})
+		if err != nil {
+			b.Fatal(err)
+		}
+		current[i] = record
+	}
+	starts := make([]HandoffBatchStart, width)
+	refs := make([]HandoffRef, width)
+	*transport = countedScanHTTP{}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := range b.N {
+		src, dest := members[i%2], members[(i+1)%2]
+		source, target := memberIdentity(src), memberIdentity(dest)
+		intentID := strconv.Itoa(i)
+		for j, row := range current {
+			state := moving(row.State, float64(2+10*((i+1)%2)))
+			starts[j] = HandoffBatchStart{Expected: row, Request: Migration{
+				ID: intentID, Target: target, TargetCell: dest.Cell, GeometryVersion: 1, Destination: state,
+			}}
+			refs[j] = HandoffRef{Entity: row.Authority.Entity, ID: intentID}
+		}
+		if grouped {
+			rows, err := store.BeginBatch(ctx, source, starts)
+			if err != nil {
+				b.Fatal(err)
+			}
+			current = rows
+		} else {
+			for j, start := range starts {
+				observed, err := store.Begin(ctx, source, start.Expected, start.Request)
+				if err != nil {
+					b.Fatal(err)
+				}
+				current[j] = observed
+			}
+		}
+		for _, stage := range [...]Stage{Frozen, Transferring, TargetReady, Committing, Committed, Forwarding} {
+			actor := source
+			if stage == TargetReady || stage == Forwarding {
+				actor = target
+			}
+			if grouped {
+				rows, err := store.AdvanceBatch(ctx, actor, source, target, refs, stage)
+				if err != nil {
+					b.Fatal(err)
+				}
+				current = rows
+			} else {
+				for j, row := range current {
+					observed, err := store.AdvanceFrom(ctx, actor, row, stage)
+					if err != nil {
+						b.Fatal(err)
+					}
+					current[j] = observed
+				}
+			}
+		}
+	}
+	b.StopTimer()
+	total := float64(b.N) * width
+	b.ReportMetric(float64(transport.ranges+transport.transactions)/total, "http/entity")
+	b.ReportMetric(float64(transport.bytes)/total, "response_B/entity")
+	b.ReportMetric(float64(b.Elapsed().Nanoseconds())/total, "ns/entity")
+	for _, row := range current {
+		if row.Authority.Epoch != foundation.Epoch(b.N)+1 || row.Migration.Stage != Forwarding {
+			b.Fatalf("unexpected final authority: %+v", row)
+		}
 	}
 }

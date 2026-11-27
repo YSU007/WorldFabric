@@ -171,7 +171,7 @@ func TestCommitRejectsStaleAndInvalidState(t *testing.T) {
 	}
 }
 
-func setup(t *testing.T, kv authoritykv.Store) (*Store, mesh.Identity, mesh.Identity) {
+func setup(t testing.TB, kv authoritykv.Store) (*Store, mesh.Identity, mesh.Identity) {
 	t.Helper()
 	s, err := New(kv, "test/world")
 	if err != nil {

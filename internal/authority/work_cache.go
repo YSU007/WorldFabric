@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"maps"
 
+	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 )
 
@@ -36,13 +37,18 @@ func stableWorkRow(row Record, node foundation.NodeID) bool {
 // No timers, migration records or raw motion provenance are retained. Copy
 // component maps and payloads so callers cannot mutate subsequent snapshots.
 func (e cachedWorkRow) clone() Record {
-	result := e.record
-	result.State.Components = maps.Clone(result.State.Components)
-	for key, component := range result.State.Components {
+	record := e.record
+	record.State = copySnapshot(record.State)
+	return record
+}
+
+func copySnapshot(state entity.Snapshot) entity.Snapshot {
+	state.Components = maps.Clone(state.Components)
+	for key, component := range state.Components {
 		component.Data = bytes.Clone(component.Data)
-		result.State.Components[key] = component
+		state.Components[key] = component
 	}
-	return result
+	return state
 }
 
 func (c *workCache) remember(id foundation.EntityID, entry cachedWorkRow) bool {

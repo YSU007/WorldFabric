@@ -48,27 +48,40 @@ func (n *Node) durableTickParallelism() int {
 // runTickJobs bounds the concurrent slow path. Each job owns exactly one
 // input row and publishes after every job joins. Timer order is per entity.
 func (n *Node) runTickJobs(ctx context.Context, records []authority.Record, jobs []int, now time.Time) error {
-	if len(jobs) == 0 {
-		return nil
-	}
-	if len(jobs) == 1 {
-		i := jobs[0]
+	countJobs := len(jobs)
+	runSingle := func(i int) error {
 		next, err := n.runTickJob(ctx, records[i], now)
 		records[i] = next
 		return err
 	}
-
-	errs := make([]error, len(jobs))
-	count := min(n.durableTickParallelism(), len(jobs))
+	run := func(job int) error { return runSingle(jobs[job]) }
+	if n.config.DurableHandoffBatch && countJobs > 1 {
+		tasks := n.groupTickHandoffs(records, jobs, now)
+		countJobs = len(tasks)
+		run = func(job int) error {
+			task := tasks[job]
+			if len(task.indices) > 1 {
+				return n.runTickHandoffBatch(ctx, records, task, now)
+			}
+			return runSingle(task.indices[0])
+		}
+	}
+	if countJobs == 0 {
+		return nil
+	}
+	if countJobs == 1 {
+		return run(0)
+	}
+	errs := make([]error, countJobs)
+	count := min(n.durableTickParallelism(), countJobs)
 	var workers sync.WaitGroup
 	var next atomic.Int64
 	workers.Add(count)
 	for range count {
 		go func() {
 			defer workers.Done()
-			for job := int(next.Add(1) - 1); job < len(jobs); job = int(next.Add(1) - 1) {
-				i := jobs[job]
-				records[i], errs[job] = n.runTickJob(ctx, records[i], now)
+			for job := int(next.Add(1) - 1); job < countJobs; job = int(next.Add(1) - 1) {
+				errs[job] = run(job)
 			}
 		}()
 	}

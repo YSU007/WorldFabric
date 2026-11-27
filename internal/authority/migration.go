@@ -50,22 +50,9 @@ type Migration struct {
 // Nil Timers preserves the source timer list. An empty, non-nil list clears it.
 func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record, request Migration) (Record, error) {
 	id := expected.Authority.Entity
-	if !validName(request.ID) || !validIdentity(request.Target) || request.Target.Node == actor.Node ||
-		request.TargetCell == "" || request.GeometryVersion == 0 || (request.Stage != "" && request.Stage != Preparing) {
-		return Record{}, ErrConflict
-	}
-	if request.Effect != nil && (request.Key == nil || request.Effect.Target != id || request.Effect.Validate() != nil) {
-		return Record{}, ErrConflict
-	}
-	if request.Key != nil {
-		key, ok := canonicalKey(*request.Key)
-		if !ok {
-			return Record{}, ErrConflict
-		}
-		request.Key = &key
-	}
-	if id == 0 {
-		return Record{}, ErrNotFound
+	request, err := normalizeBeginRequest(actor, id, request)
+	if err != nil {
+		return Record{}, err
 	}
 
 	migrationKey := s.migrationKey(id, request.ID)
@@ -108,21 +95,9 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 		if err != nil {
 			return Record{}, err
 		}
-		if current.Deleted {
-			return Record{}, ErrNotFound
-		}
-		if inProgress(current.Migration) {
-			return Record{}, ErrFrozen
-		}
-		if current.Authority.Epoch == math.MaxUint64 || !stateAdvances(current.State, request.Destination) {
-			return Record{}, ErrConflict
-		}
-		timers := request.Timers
-		if timers == nil {
-			timers = current.Timers
-		}
-		if !validTimers(id, timers) {
-			return Record{}, ErrConflict
+		timers, err := migrationTimers(current, request)
+		if err != nil {
+			return Record{}, err
 		}
 		target, targetCheck, err := s.readCurrentMember(ctx, reads.get, request.Target)
 		if err != nil {
@@ -150,16 +125,7 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 			}
 			checks = append(checks, authoritykv.Check{Key: receipt.Key, Revision: 0})
 		}
-		move := request
-		move.Stage = Preparing
-		move.StartedAt = time.Now().UTC()
-		move.Source = actor
-		move.SourceCell = current.Authority.Cell
-		move.SourceEpoch = current.Authority.Epoch
-		move.SourceFencing = current.Fencing
-		move.TargetEpoch = current.Authority.Epoch + 1
-		move.TargetFencing = ""
-		move.Timers = timers
+		move := preparingMigration(current, actor, request, timers, time.Now().UTC())
 		before := workTargets(current)
 		current.Migration = &move
 		writes := []authoritykv.Write{{Key: migrationKey, Data: []byte{1}}, {Key: s.migrationBarrierKey(), Data: []byte{1}}}
@@ -168,6 +134,60 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 			return r, err
 		}
 	}
+}
+
+func normalizeBeginRequest(actor mesh.Identity, id foundation.EntityID, request Migration) (Migration, error) {
+	if !validName(request.ID) || !validIdentity(request.Target) || request.Target.Node == actor.Node ||
+		request.TargetCell == "" || request.GeometryVersion == 0 || (request.Stage != "" && request.Stage != Preparing) {
+		return Migration{}, ErrConflict
+	}
+	if request.Effect != nil && (request.Key == nil || request.Effect.Target != id || request.Effect.Validate() != nil) {
+		return Migration{}, ErrConflict
+	}
+	if request.Key != nil {
+		key, ok := canonicalKey(*request.Key)
+		if !ok {
+			return Migration{}, ErrConflict
+		}
+		request.Key = &key
+	}
+	if id == 0 {
+		return Migration{}, ErrNotFound
+	}
+	return request, nil
+}
+
+func migrationTimers(current Record, request Migration) ([]Timer, error) {
+	if current.Deleted {
+		return nil, ErrNotFound
+	}
+	if inProgress(current.Migration) {
+		return nil, ErrFrozen
+	}
+	if current.Authority.Epoch == math.MaxUint64 || !stateAdvances(current.State, request.Destination) {
+		return nil, ErrConflict
+	}
+	timers := request.Timers
+	if timers == nil {
+		timers = current.Timers
+	}
+	if !validTimers(current.Authority.Entity, timers) {
+		return nil, ErrConflict
+	}
+	return timers, nil
+}
+
+func preparingMigration(current Record, actor mesh.Identity, move Migration, timers []Timer, now time.Time) Migration {
+	move.Stage = Preparing
+	move.StartedAt = now
+	move.Source = actor
+	move.SourceCell = current.Authority.Cell
+	move.SourceEpoch = current.Authority.Epoch
+	move.SourceFencing = current.Fencing
+	move.TargetEpoch = current.Authority.Epoch + 1
+	move.TargetFencing = ""
+	move.Timers = timers
+	return move
 }
 
 // Advance compares the entity revision, required member revisions, and the
@@ -223,89 +243,14 @@ func (s *Store) advance(ctx context.Context, actor mesh.Identity, id foundation.
 		if err != nil {
 			return Record{}, err
 		}
-		if !topology.allowsMigration(r, *m) {
-			return Record{}, ErrConflict
-		}
-		if m.Stage == next || (m.Stage != Aborted && next != Aborted && phase(next) < phase(m.Stage)) {
-			return r, nil
-		}
-		if r.Deleted || !validTransition(m.Stage, next) {
-			return Record{}, ErrConflict
-		}
-
-		if err := reads.load(ctx, s.advanceReadKeys(nil, id, *m, next)...); err != nil {
+		plan, err := s.planAdvance(ctx, &reads, actor, r, next, topology)
+		if err != nil {
 			return Record{}, err
 		}
-		checks := []authoritykv.Check{s.recordCheck(r), s.topologyCheck(topology)}
-		var target mesh.Member
-		if next == Forwarding {
-			member, targetCheck, err := s.readCurrentMember(ctx, reads.get, m.Target)
-			if err != nil {
-				return Record{}, asFenced(err)
-			}
-			if r.Authority != assign(id, m.TargetEpoch, member) || r.Fencing != m.TargetFencing {
-				return Record{}, ErrFenced
-			}
-			checks = append(checks, targetCheck)
-		} else {
-			sourceChecks, err := s.advanceSourceChecks(ctx, reads.get, r, *m, actor, next)
-			if err != nil {
-				return Record{}, err
-			}
-			checks = append(checks, sourceChecks...)
-			switch {
-			case next == Aborted && phase(m.Stage) >= phase(TargetReady):
-				actual, value, err := s.readMemberValue(ctx, reads.get, m.Target.Node)
-				if err != nil {
-					return Record{}, err
-				}
-				if memberIdentity(actual) == m.Target {
-					return Record{}, ErrConflict
-				}
-				checks = append(checks, authoritykv.Check{Key: s.memberKey(m.Target.Node), Revision: value.Revision})
-			case next == TargetReady || next == Committing || next == Recovering || next == Committed:
-				member, targetCheck, err := s.readCurrentMember(ctx, reads.get, m.Target)
-				if err != nil {
-					return Record{}, asFenced(err)
-				}
-				if member.Cell != m.TargetCell {
-					return Record{}, ErrFenced
-				}
-				checks = append(checks, targetCheck)
-				target = member
-			}
+		if len(plan.checks) == 0 {
+			return plan.record, nil
 		}
-
-		before := workTargets(r)
-		var writes []authoritykv.Write
-		if next == Committed {
-			fence, err := newFence()
-			if err != nil {
-				return Record{}, err
-			}
-			m.TargetFencing = fence
-			r.Authority = assign(id, m.TargetEpoch, target)
-			r.Fencing = fence
-			r.State = m.Destination
-			r.Timers = m.Timers
-			if m.Key != nil {
-				receipt, found, err := s.readOperationReceipt(ctx, reads.get, id, *m.Key)
-				if err != nil {
-					return Record{}, err
-				}
-				if found {
-					return Record{}, ErrConflict
-				}
-				checks = append(checks, authoritykv.Check{Key: receipt.Key, Revision: 0})
-				receipt, err = completeReceipt(receipt, *m.Key, r, Applied, m.Effect)
-				if err != nil {
-					return Record{}, err
-				}
-				writes = append(writes, receipt)
-			}
-		}
-		m.Stage = next
-		current, ok, err := s.writeRecordAtRevision(ctx, r, before, checks, writes)
+		current, ok, err := s.writeRecordAtRevision(ctx, plan.record, plan.before, plan.checks, plan.writes)
 		if err != nil || ok {
 			return current, err
 		}
@@ -495,7 +440,11 @@ func sameIntent(a, b Migration) bool {
 		(a.Effect == nil) != (b.Effect == nil) || (a.Effect != nil && !equalCommand(*a.Effect, *b.Effect)) {
 		return false
 	}
-	return b.Timers == nil || slices.EqualFunc(a.Timers, b.Timers, func(a, b Timer) bool {
+	return b.Timers == nil || sameTimers(a.Timers, b.Timers)
+}
+
+func sameTimers(a, b []Timer) bool {
+	return slices.EqualFunc(a, b, func(a, b Timer) bool {
 		return a.ID == b.ID && a.Group == b.Group && a.At.Equal(b.At) && equalCommand(a.Command, b.Command)
 	})
 }

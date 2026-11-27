@@ -29,7 +29,7 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, output, diagnostics io.Writer) error {
-	const usage = "usage: worldctl (journal | reserve-entity-ids | inspect-migration) -world WORLD -space SPACE -store URL[,URL]"
+	const usage = "usage: worldctl (journal | reserve-entity-ids | inspect-migration | inspect-operations) -world WORLD -space SPACE -store URL[,URL]"
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
@@ -44,6 +44,7 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	var cursorMode bool
 	var afterEntity, floor, id uint64
 	var migrationID string
+	var operationIDs []string
 	switch subcommand {
 	case "journal":
 		flags.Int64Var(&after.Revision, "after", 0, "last successfully consumed KV revision")
@@ -55,6 +56,15 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	case "inspect-migration":
 		flags.Uint64Var(&id, "entity", 0, "entity ID in decimal")
 		flags.StringVar(&migrationID, "migration", "", "exact migration ID")
+	case "inspect-operations":
+		flags.Uint64Var(&id, "entity", 0, "entity ID in decimal")
+		flags.Func("operation", "exact command ID (repeatable)", func(value string) error {
+			if len(operationIDs) == authority.MaxInspectedOperations {
+				return fmt.Errorf("operation inspection supports up to %d command IDs", authority.MaxInspectedOperations)
+			}
+			operationIDs = append(operationIDs, value)
+			return nil
+		})
 	default:
 		return errors.New(usage)
 	}
@@ -75,7 +85,8 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	after.Entity = foundation.EntityID(afterEntity)
 	if flags.NArg() != 0 || *world == "" || *space == "" || after.Revision < 0 || invalidCursor || *timeout <= 0 ||
 		(subcommand == "reserve-entity-ids" && floor == 0) ||
-		(subcommand == "inspect-migration" && (id == 0 || migrationID == "")) {
+		(subcommand == "inspect-migration" && (id == 0 || migrationID == "")) ||
+		(subcommand == "inspect-operations" && (id == 0 || len(operationIDs) == 0)) {
 		return errors.New("invalid worldctl arguments")
 	}
 	kv, err := authoritykv.NewEtcd(strings.Split(*endpoints, ","), nil)
@@ -90,6 +101,12 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	defer cancel()
 	encoder := json.NewEncoder(output)
 	switch subcommand {
+	case "inspect-operations":
+		status, err := store.InspectOperations(ctx, foundation.EntityID(id), operationIDs)
+		if err != nil {
+			return err
+		}
+		return encoder.Encode(status)
 	case "inspect-migration":
 		status, err := store.InspectMigration(ctx, foundation.EntityID(id), migrationID)
 		if err != nil {

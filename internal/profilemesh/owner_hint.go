@@ -10,7 +10,7 @@ import (
 
 const (
 	ownerHintSlots = 1024
-	ownerHintAge   = time.Second
+	ownerHintAge   = 10 * time.Second
 )
 
 type ownerHint struct {

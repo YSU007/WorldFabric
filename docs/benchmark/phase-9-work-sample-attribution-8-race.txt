@@ -1,0 +1,3 @@
+ok  	distributed_world_engine/internal/authority	5.304s
+ok  	distributed_world_engine/internal/meshnode	10.829s
+ok  	distributed_world_engine/protocol/mesh	1.514s

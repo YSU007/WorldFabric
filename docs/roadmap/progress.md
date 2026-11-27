@@ -742,3 +742,16 @@
 | Known Limitations | 同机八 Worker 低于 18 Hz。跨物理故障域容量和恢复时间仍待验收。 |
 | Risks | 共享主机资源、取样和一致存储读会耦合节拍，无法从同机样本估计物理扩展效率。 |
 | Next Phase | 分析高开销采样的读容量与锁等待，试验有一致性校验的取样重叠。 |
+
+## Phase 9 · 八 Worker 工作取样分段
+
+| 项目 | 工程结果 |
+|---|---|
+| Completed | 在本机八个 Worker 的等量窗口中分解工作索引、权威行、运动锁及索引本地处理。 |
+| Code Changes | 指标及采样代码保存在 `research/work-sample-attribution-94`。 |
+| Architecture Decisions | 阶段观测使用有界标签，诊断结果来自正式窗口首尾完整样本。 |
+| Test Results | `authority`、`meshnode`、`protocol/mesh` 的短竞态和 Python 工具回归通过。 |
+| Benchmark Results | 热点 Worker 的索引范围及精确读单独均约 26–30 ms，等运动锁约 28 ms，本地归并约 1–1.5 ms。已用两种方式验证。 [完整阶段数据](../benchmark/phase-9-work-sample-attribution-8-results.md) |
+| Known Limitations | 该样本来源于诊断分支，生产门槛仍待通过。 |
+| Risks | 本机的 store 请求、运动写入和进程调度会互相影响。 |
+| Next Phase | 验证锁前读取与有界回退的安全性和节拍变化。 |

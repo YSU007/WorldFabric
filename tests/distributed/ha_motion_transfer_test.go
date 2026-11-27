@@ -11,6 +11,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -25,12 +26,22 @@ import (
 )
 
 func TestAtomicMotionTransferUnknownCommitSurvivesEtcdQuorumLoss(t *testing.T) {
+	testMotionQuorumLoss(t, false)
+}
+
+func TestAtomicTargetFinalizedMotionSurvivesEtcdQuorumLoss(t *testing.T) {
+	testMotionQuorumLoss(t, true)
+}
+
+func testMotionQuorumLoss(t *testing.T, targetCommit bool) {
+	t.Helper()
 	const velocity, targetX = 10., 29.
 	ha := startHACluster(t, func(config *mesh.Config) {
 		config.TickInterval = 3 * time.Second
 		config.ScopedWorkIndex = true
 		config.RevisionedWorkIndex = true
 		config.DurableHandoffBatch = true
+		config.DurableTargetCommit = targetCommit
 	})
 	c := ha.authorityCluster
 	leader := ha.leader()
@@ -65,18 +76,41 @@ func TestAtomicMotionTransferUnknownCommitSurvivesEtcdQuorumLoss(t *testing.T) {
 	case <-faultCtx.Done():
 		t.Fatal("successful Commit confirmation was not discarded")
 	}
+	expectedValues := len(acknowledged.records)
+	if targetCommit {
+		expectedValues = 0
+		if len(acknowledged.modRevisions) != 3+2*len(acknowledged.records) {
+			t.Fatalf("target Commit did not compare both members, topology, and each record and stamp: %v", acknowledged.modRevisions)
+		}
+	}
 	if acknowledged.revision == 0 || len(acknowledged.records) != atomicMotionCohortSize ||
-		acknowledged.valueCompares != len(acknowledged.records) {
+		acknowledged.valueCompares != expectedValues {
 		t.Fatalf("invalid upstream Commit proof: revision=%d, records=%d, value compares=%d",
 			acknowledged.revision, len(acknowledged.records), acknowledged.valueCompares)
 	}
-	var readyRevision int64
+	var witnessRevision int64
+	namespace := authority.Namespace(c.config.World, c.config.Space)
+	prefix := "authority/" + base64.RawURLEncoding.EncodeToString([]byte(namespace)) + "/"
 	committed := make(map[foundation.EntityID]authority.Record, len(acknowledged.records))
 	for _, row := range acknowledged.records {
 		original, known := before[row.Authority.Entity]
 		move := row.Migration
-		ready, observed := gate.ready.Load(move.ID)
-		revision, _ := ready.(int64)
+		witness, observed := gate.ready.Load(move.ID)
+		if targetCommit {
+			if observed {
+				t.Fatalf("target finalization persisted a separate Ready for %s", move.ID)
+			}
+			witness, observed = gate.prepared.Load(move.ID)
+			revision, _ := witness.(int64)
+			entityKey := strconv.FormatUint(uint64(row.Authority.Entity), 16)
+			stampKey := entityKey + "/" + base64.RawURLEncoding.EncodeToString([]byte(move.ID))
+			if revision <= 0 || move.TickFinalizeMembers != len(acknowledged.records) ||
+				acknowledged.modRevisions[prefix+"records/"+entityKey] != revision ||
+				acknowledged.modRevisions[prefix+"migrations/"+stampKey] != revision {
+				t.Fatalf("target Commit missed the confirmed Prepare revision for %d", row.Authority.Entity)
+			}
+		}
+		revision, _ := witness.(int64)
 		if !known || !observed || revision == 0 || revision >= acknowledged.revision ||
 			move.Stage != authority.Committed || move.SourceEpoch != original.Authority.Epoch ||
 			move.Source.Node != original.Authority.Node || move.Source.Incarnation != original.Authority.Incarnation ||
@@ -87,13 +121,13 @@ func TestAtomicMotionTransferUnknownCommitSurvivesEtcdQuorumLoss(t *testing.T) {
 			row.State.Position != (foundation.Vec2{X: targetX, Y: original.State.Position.Y}) ||
 			row.State.Version != original.State.Version+1 || row.State.ViewVersion != original.State.ViewVersion+1 ||
 			!reflect.DeepEqual(row.State, move.Destination) || !reflect.DeepEqual(row.Timers, original.Timers) {
-			t.Fatalf("invalid Commit following durable Ready for entity %d: %+v", row.Authority.Entity, row)
+			t.Fatalf("invalid Commit following the prior durable stage for entity %d: %+v", row.Authority.Entity, row)
 		}
-		if readyRevision == 0 {
-			readyRevision = revision
+		if witnessRevision == 0 {
+			witnessRevision = revision
 		}
-		if readyRevision != revision {
-			t.Fatalf("Commit includes entities without the same batch Ready revision: %d", row.Authority.Entity)
+		if witnessRevision != revision {
+			t.Fatalf("Commit includes entities without the same prior stage revision: %d", row.Authority.Entity)
 		}
 		committed[row.Authority.Entity] = row
 	}
@@ -122,8 +156,12 @@ func TestAtomicMotionTransferUnknownCommitSurvivesEtcdQuorumLoss(t *testing.T) {
 	}
 	ha.awaitQuorum()
 	verifyAfterMotionQuorumRestore(t, ha, store, before, committed, acknowledged.revision, retry)
-	t.Logf("Ready revision %d, unknown Commit revision %d, original ingress usable %s after restarting voters",
-		readyRevision, acknowledged.revision, time.Since(restoring))
+	priorStage := "Ready"
+	if targetCommit {
+		priorStage = "Prepare"
+	}
+	t.Logf("%s revision %d, unknown Commit revision %d, original ingress usable %s after restarting voters",
+		priorStage, witnessRevision, acknowledged.revision, time.Since(restoring))
 }
 
 func verifyAfterMotionQuorumRestore(t *testing.T, ha *haCluster, store *authority.Store,
@@ -217,11 +255,13 @@ type motionCommitProof struct {
 	revision      int64
 	records       []authority.Record
 	valueCompares int
+	modRevisions  map[string]int64
 }
 
 type quorumMotionCommitGate struct {
 	endpoint  string
 	ready     sync.Map
+	prepared  sync.Map
 	committed chan motionCommitProof
 	unknown   chan bool
 	drop      func()
@@ -256,7 +296,7 @@ func startQuorumMotionCommitGate(t *testing.T, upstream string, config mesh.Conf
 			reverse.ServeHTTP(w, r)
 			return
 		}
-		records, valueCompares, err := motionTxnRows(r, prefix)
+		records, compares, err := motionTxnRows(r, prefix)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -271,7 +311,8 @@ func startQuorumMotionCommitGate(t *testing.T, upstream string, config mesh.Conf
 			http.Error(w, "scalar commit deferred by cohort test", http.StatusServiceUnavailable)
 			return
 		}
-		if stage != authority.TargetReady && stage != authority.Committed {
+		witnessPrepare := config.DurableTargetCommit && stage == authority.Transferring
+		if !witnessPrepare && stage != authority.TargetReady && stage != authority.Committed {
 			reverse.ServeHTTP(w, r)
 			return
 		}
@@ -284,12 +325,18 @@ func startQuorumMotionCommitGate(t *testing.T, upstream string, config mesh.Conf
 			}
 		}
 		if upstream.Code == http.StatusOK && json.Unmarshal(upstream.Body.Bytes(), &result) == nil && result.Succeeded {
-			if stage == authority.TargetReady {
+			if witnessPrepare {
+				for _, row := range records {
+					gate.prepared.Store(row.Migration.ID, result.Header.Revision)
+				}
+			} else if stage == authority.TargetReady {
 				for _, row := range records {
 					gate.ready.Store(row.Migration.ID, result.Header.Revision)
 				}
 			} else if witnessed.CompareAndSwap(false, true) {
-				gate.committed <- motionCommitProof{revision: result.Header.Revision, records: records, valueCompares: valueCompares}
+				gate.committed <- motionCommitProof{
+					revision: result.Header.Revision, records: records, valueCompares: compares.values, modRevisions: compares.mods,
+				}
 				select {
 				case <-release:
 					http.Error(w, "dropped successful Commit confirmation", http.StatusBadGateway)
@@ -312,15 +359,21 @@ func startQuorumMotionCommitGate(t *testing.T, upstream string, config mesh.Conf
 	return gate
 }
 
-func motionTxnRows(r *http.Request, prefix string) ([]authority.Record, int, error) {
+type motionTxnComparisons struct {
+	values int
+	mods   map[string]int64
+}
+
+func motionTxnRows(r *http.Request, prefix string) ([]authority.Record, motionTxnComparisons, error) {
 	body, err := readMotionRelayBody(r, 2<<20)
 	if err != nil {
-		return nil, 0, err
+		return nil, motionTxnComparisons{}, err
 	}
 	var txn struct {
 		Compare []struct {
-			Key    []byte
-			Target string
+			Key         []byte
+			Target      string
+			ModRevision int64 `json:"mod_revision,string"`
 		}
 		Success []struct {
 			Put struct {
@@ -329,7 +382,7 @@ func motionTxnRows(r *http.Request, prefix string) ([]authority.Record, int, err
 		}
 	}
 	if err := json.Unmarshal(body, &txn); err != nil {
-		return nil, 0, err
+		return nil, motionTxnComparisons{}, err
 	}
 	var records []authority.Record
 	for _, operation := range txn.Success {
@@ -338,17 +391,20 @@ func motionTxnRows(r *http.Request, prefix string) ([]authority.Record, int, err
 		}
 		var row authority.Record
 		if err := json.Unmarshal(operation.Put.Value, &row); err != nil {
-			return nil, 0, err
+			return nil, motionTxnComparisons{}, err
 		}
 		if row.Migration != nil {
 			records = append(records, row)
 		}
 	}
-	valueCompares := 0
+	compares := motionTxnComparisons{mods: make(map[string]int64)}
 	for _, compare := range txn.Compare {
 		if compare.Target == "VALUE" && strings.HasPrefix(string(compare.Key), prefix) {
-			valueCompares++
+			compares.values++
+		}
+		if compare.Target == "MOD" {
+			compares.mods[string(compare.Key)] = compare.ModRevision
 		}
 	}
-	return records, valueCompares, nil
+	return records, compares, nil
 }

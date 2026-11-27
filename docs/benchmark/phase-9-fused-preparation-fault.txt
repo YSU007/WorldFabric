@@ -1,0 +1,6 @@
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs/native
+--- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs (1.01s)
+    --- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs/native (1.00s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	2.294s

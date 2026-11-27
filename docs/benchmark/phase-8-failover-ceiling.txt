@@ -1,0 +1,13 @@
+=== RUN   TestStandbyFailoverCurrentOperationCeiling
+=== RUN   TestStandbyFailoverCurrentOperationCeiling/21
+    failover_ceiling_test.go:53: count=21 observed_topology=2 err=<nil>
+=== RUN   TestStandbyFailoverCurrentOperationCeiling/22
+    failover_ceiling_test.go:53: count=22 observed_topology=1 err=topology change exceeds atomic transaction limits
+=== RUN   TestStandbyFailoverCurrentOperationCeiling/128
+    failover_ceiling_test.go:53: count=128 observed_topology=1 err=topology change exceeds atomic transaction limits
+--- PASS: TestStandbyFailoverCurrentOperationCeiling (0.01s)
+    --- PASS: TestStandbyFailoverCurrentOperationCeiling/21 (0.00s)
+    --- PASS: TestStandbyFailoverCurrentOperationCeiling/22 (0.00s)
+    --- PASS: TestStandbyFailoverCurrentOperationCeiling/128 (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	0.554s

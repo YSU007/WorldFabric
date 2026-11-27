@@ -35,3 +35,5 @@ go test ./internal/authoritykv -run '^TestEtcdNativeKeepAlive' -count=1 -v
 ```
 
 [etcd v3 Lease API](https://etcd.io/docs/v3.7/dev-guide/api_reference_v3/#service-lease-apietcdserverpbrpcproto) · [持久 Mesh](../architecture/durable-mesh.md)
+
+双 Cell、普通记录的操作上限已有独立复现。在当前单事务预算内，21 个实体可接管，22 个即返回超限。跨事务恢复方案见 [ADR 0012](../adr/0012-staged-standby-failover.md)。

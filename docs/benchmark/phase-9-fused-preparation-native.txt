@@ -1,0 +1,12 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableHandoffTick/parallelism=8/scalar-4  	      10	 243307771 ns/op	        12.00 crossings/op	       255.0 kv_http/op	        24.00 peer_http/op	 4711674 B/op	   40884 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/scalar-4  	      10	 238827017 ns/op	        12.00 crossings/op	       255.0 kv_http/op	        24.00 peer_http/op	 4713052 B/op	   40894 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/scalar-4  	      10	 239306483 ns/op	        12.00 crossings/op	       255.0 kv_http/op	        24.00 peer_http/op	 4719175 B/op	   40886 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/batch-4   	      10	  49618883 ns/op	        12.00 crossings/op	        14.00 kv_http/op	         2.000 peer_http/op	 2048409 B/op	    7520 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/batch-4   	      10	  51936788 ns/op	        12.00 crossings/op	        14.00 kv_http/op	         2.000 peer_http/op	 2056725 B/op	    7559 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/batch-4   	      10	  44633554 ns/op	        12.00 crossings/op	        14.00 kv_http/op	         2.000 peer_http/op	 2085020 B/op	    7580 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	23.172s

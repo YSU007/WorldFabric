@@ -247,4 +247,17 @@
 | Risks | 热点位置变化影响实际跨区次数。单输入微基准仅覆盖固定入口和一次操作的服务路径。 |
 | Next Phase | 验证合并跨区准备读取后，热点移交和持续 Worker 节拍的变化。 |
 
+## Phase 9 · 一次读取准备运动移交
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 纯运动批候选在一次持久读取中重新分类，采用一次比较事务准备。 |
+| Code Changes | 复用通用准备规则、独立 MigrationID、来源和目标成员围栏、布局修订与工作索引。 |
+| Architecture Decisions | 路由提示只用于选择读取键，参与者按同一线性一致快照筛选。未知提交按原 MigrationID 对账。 |
+| Test Results | 定向竞态覆盖变速、计时器、布局及成员竞争。原生 etcd 注入准备确认丢失仍可对账。 |
+| Benchmark Results | 固定移交流量每 Tick 的 etcd 请求从 17 次降至 14 次，持续 Worker 节拍仍未达标。 [压测及原始数据](../benchmark/phase-9-fused-preparation-results.md) |
+| Known Limitations | 同 Cell 备用接管在当前事务预算内，双 Cell 负载的 22 个普通实体接管已复现超限。 [基线证据](../benchmark/phase-8-failover-ceiling.txt) |
+| Risks | 批量模式保持显式开启，当前压测中跨区次数受实际模拟节拍影响。拓扑控制面的单事务上限限制其适用规模。 |
+| Next Phase | 实现并验证可中断、可恢复的持久分批 standby 接管，在独立物理节点验收及大规模动态拓扑之前覆盖超过现有限额的同 Cell 接管。 [接管提案](../adr/0012-staged-standby-failover.md) |
+
 完整门槛见[实施计划](implementation-plan.md)。

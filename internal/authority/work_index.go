@@ -117,18 +117,33 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		readIndex = func(ctx context.Context, prefix string) ([]authoritykv.Value, int64, error) {
 			// V2 reads compact markers. The backend pins the whole
 			// snapshot and can reduce the page size if a response is large.
-			return paged.ListRevisionWithPageSize(ctx, prefix, 2048)
+			return paged.ListRevisionWithPageSize(ctx, prefix, workTickMarkerPage)
 		}
 	}
-	var markerStarted time.Time
 	if stats != nil {
 		stats.MarkerAttempted = true
-		markerStarted = time.Now()
 	}
-	values, revision, err := readIndex(ctx, prefix)
+	var fused fusedWorkSnapshot
+	var prior *workCache
+	var err error
+	trackHot := tickTopology != nil && tickTopology.fuse
+	if trackHot {
+		prior = w.cached.Load()
+		fused, err = w.readFusedWork(ctx, prefix, tickTopology, prior, stats)
+	}
+	values, revision := fused.markers, fused.revision
+	if err == nil && revision == 0 {
+		var started time.Time
+		if stats != nil {
+			started = time.Now()
+		}
+		values, revision, err = readIndex(ctx, prefix)
+		if stats != nil {
+			stats.MarkerRead = time.Since(started)
+		}
+	}
 	if stats != nil {
 		markerDone := time.Now()
-		stats.MarkerRead = markerDone.Sub(markerStarted)
 		stats.MarkerRows = len(values)
 		if err == nil {
 			defer func() {
@@ -165,11 +180,14 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	var old, next *workCache
 	changed, canFilter := backend.(authoritykv.ChangedStore)
 	if w.revisioned || canFilter {
-		old = w.cached.Load()
+		old = prior
+		if !trackHot {
+			old = w.cached.Load()
+		}
 		if old != nil && (old.node != node || old.revision > revision) {
 			old = nil
 		}
-		next = &workCache{node: node, revision: revision}
+		next = &workCache{node: node, revision: revision, trackHot: trackHot, markers: len(result.Indexed)}
 	}
 	exact := make([]int, 0, len(result.Indexed))
 	var retained []int
@@ -202,12 +220,24 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		}
 	}
 	readExact := backend.GetMany
-	if stats != nil {
-		readExact = stats.observeCanonical(readExact)
+	usedFusion, err := fused.covers(s, result.Indexed, exact)
+	if err != nil {
+		return WorkSnapshot{}, err
 	}
-	if tickTopology != nil && len(exact) != 0 {
-		lastKey := s.recordKey(result.Indexed[exact[len(exact)-1]])
-		readExact = tickTopology.captureFinalBatch(readExact, lastKey)
+	if stats != nil {
+		stats.FusionMiss = fused.revision != 0 && !usedFusion
+	}
+	if usedFusion {
+		readExact = fused.readExact
+		tickTopology.rememberFusedControls(fused.exact)
+	} else {
+		if stats != nil {
+			readExact = stats.observeCanonical(readExact)
+		}
+		if tickTopology != nil && len(exact) != 0 {
+			lastKey := s.recordKey(result.Indexed[exact[len(exact)-1]])
+			readExact = tickTopology.captureFinalBatch(readExact, lastKey)
+		}
 	}
 	if err := s.loadWorkRows(ctx, &result, exact, readExact, nil, next, markers, node, forMotion); err != nil {
 		return WorkSnapshot{}, err
@@ -217,6 +247,9 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	if next != nil {
 		w.publishCache(next)
+	}
+	if usedFusion {
+		stats.FusionUsed = true
 	}
 	return result, nil
 }
@@ -261,10 +294,16 @@ func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices 
 				record = s.captureMotion(record, value.Key)
 			}
 			marker := markers[id]
-			if next != nil && stableWorkRow(record, node) && (markers == nil || record.Revision <= marker) {
-				entry := cachedWorkRow{record: record, size: len(value.Data), marker: marker}
-				if next.remember(id, entry) {
-					record = entry.clone()
+			if next != nil {
+				if stableWorkRow(record, node) {
+					if markers == nil || record.Revision <= marker {
+						entry := cachedWorkRow{record: record, size: len(value.Data), marker: marker}
+						if next.remember(id, entry) {
+							record = entry.clone()
+						}
+					}
+				} else if next.trackHot && len(next.hot) <= maxFusedWorkHot {
+					next.hot = append(next.hot, id)
 				}
 			}
 			result.Records[idx] = record

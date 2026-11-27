@@ -105,12 +105,15 @@ def fetch_worker_metrics(address):
     return raw
 
 
-def start_etcd(services, binary, data_dir, dest, clients, peers):
+def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_seconds=None):
     endpoints = ["http://" + client for client in clients]
     peer_endpoints = ["http://" + peer for peer in peers]
     names = ["capacity"] if len(endpoints) == 1 else [f"capacity-{i}" for i in range(len(endpoints))]
     initial_cluster = ",".join(f"{name}={peer}" for name, peer in zip(names, peer_endpoints, strict=True))
     checks = []
+    compaction = []
+    if retention_seconds is not None:
+        compaction.extend(("--auto-compaction-mode", "periodic", "--auto-compaction-retention", f"{retention_seconds}s"))
     for name, endpoint, peer in zip(names, endpoints, peer_endpoints, strict=True):
         log_name = "etcd.log" if len(names) == 1 else f"etcd-{name}.log"
         store = services.enter_context(process([
@@ -118,15 +121,17 @@ def start_etcd(services, binary, data_dir, dest, clients, peers):
             "--listen-client-urls", endpoint, "--advertise-client-urls", endpoint,
             "--listen-peer-urls", peer, "--initial-advertise-peer-urls", peer,
             "--initial-cluster", initial_cluster, "--initial-cluster-token", data_dir.name,
-            "--enable-grpc-gateway=true",
+            *compaction, "--enable-grpc-gateway=true",
         ], dest / log_name))
         checks.append((store, endpoint + "/readyz"))
     wait_ready(checks)
-    (dest / "etcd-layout.json").write_text(json.dumps(
-        {"configured_members": [{"name": name, "client": client, "peer": peer}
-                                for name, client, peer in zip(names, endpoints, peer_endpoints, strict=True)]},
-        indent=2,
-    ) + "\n")
+    layout = {
+        "configured_members": [{"name": name, "client": client, "peer": peer}
+                               for name, client, peer in zip(names, endpoints, peer_endpoints, strict=True)],
+    }
+    if retention_seconds is not None:
+        layout["auto_compaction"] = {"mode": "periodic", "retention_seconds": retention_seconds}
+    (dest / "etcd-layout.json").write_text(json.dumps(layout, indent=2) + "\n")
     return endpoints
 
 
@@ -206,7 +211,8 @@ def run_case(args, scenario, workers, binaries):
         worker_ports = ports[2 * args.etcd_members:]
         clients, diagnostics = worker_ports[:workers], worker_ports[workers:]
         data = Path(data_dir)
-        endpoints = start_etcd(services, binaries["etcd"], data, dest, store_clients, store_peers)
+        endpoints = start_etcd(services, binaries["etcd"], data, dest, store_clients, store_peers,
+                               retention_seconds=args.etcd_retention_seconds)
         store_urls = ",".join(endpoints)
         config = data / "mesh.json"
         settings = mesh_config(workers, scenario, args)
@@ -323,6 +329,8 @@ def main():
     parser.add_argument("--workers", type=int, choices=(1, 2, 4, 8), nargs="+", default=[1, 2, 4, 8])
     parser.add_argument("--etcd-members", type=int, choices=(1, 3), default=1,
                         help="number of local etcd voting members")
+    parser.add_argument("--etcd-retention-seconds", type=int,
+                        help="enable periodic etcd compaction in the temporary cluster with this history window")
     parser.add_argument("--scenarios", choices=("mmo", "slg"), nargs="+", default=["mmo", "slg"])
     parser.add_argument("--entities", type=int, default=64)
     parser.add_argument("--observers", type=int, default=8)
@@ -365,6 +373,8 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--timeout", type=int, default=180, help="maximum seconds per bot process")
     args = parser.parse_args()
+    if args.etcd_retention_seconds is not None and args.etcd_retention_seconds <= 0:
+        parser.error("--etcd-retention-seconds must be positive")
     if args.fused_work_tick_read and not args.revisioned_work_index:
         parser.error("--fused-work-tick-read requires --revisioned-work-index")
     if args.revision_hinted_work_tick_read and not args.fused_work_tick_read:

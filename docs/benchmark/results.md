@@ -73,3 +73,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 批量移交 Prepare 读取与回环候选实验](phase-9-prepare-read-experiment.md)
 
 [Phase 9 四 Worker MMO 的热点 CPU 和同窗持久阶段](phase-9-mmo-hot-worker-profile.md)
+
+[Phase 9 跨区 Commit 的 Ready 值比较、故障与节拍](phase-9-ready-value-cas-results.md)

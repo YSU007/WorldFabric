@@ -1,0 +1,37 @@
+919fde3bdb369e3e785dc0b3dfc7230dadaa088a
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:51965 DWE_TEST_ETCD=http://127.0.0.1:51965 env GOMAXPROCS=2 go test -p 1 ./internal/authority -run ^$ -bench ^BenchmarkNativeTickHandoffCommit$ -benchmem -benchtime=20x -count=3
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeTickHandoffCommit/width-1/bytes-32/read-then-cas-2         	      20	   8154577 ns/op	      3905 request_B/op	      3935 response_B/op	         2.000 txn_http/op	   45204 B/op	     362 allocs/op
+BenchmarkNativeTickHandoffCommit/width-1/bytes-32/read-then-cas-2         	      20	   6613236 ns/op	      3908 request_B/op	      3952 response_B/op	         2.000 txn_http/op	   45356 B/op	     365 allocs/op
+BenchmarkNativeTickHandoffCommit/width-1/bytes-32/read-then-cas-2         	      20	   6871925 ns/op	      3909 request_B/op	      3952 response_B/op	         2.000 txn_http/op	   44980 B/op	     364 allocs/op
+BenchmarkNativeTickHandoffCommit/width-1/bytes-32/value-cas-2             	      20	   5632571 ns/op	      5225 request_B/op	       311.0 response_B/op	         1.000 txn_http/op	   27456 B/op	     201 allocs/op
+BenchmarkNativeTickHandoffCommit/width-1/bytes-32/value-cas-2             	      20	   6526790 ns/op	      5225 request_B/op	       311.0 response_B/op	         1.000 txn_http/op	   28179 B/op	     201 allocs/op
+BenchmarkNativeTickHandoffCommit/width-1/bytes-32/value-cas-2             	      20	   6185077 ns/op	      5225 request_B/op	       311.0 response_B/op	         1.000 txn_http/op	   27477 B/op	     201 allocs/op
+BenchmarkNativeTickHandoffCommit/width-1/bytes-4096/read-then-cas-2       	      20	   7734933 ns/op	     18361 request_B/op	     18405 response_B/op	         2.000 txn_http/op	  145621 B/op	     371 allocs/op
+BenchmarkNativeTickHandoffCommit/width-1/bytes-4096/read-then-cas-2       	      20	   8436646 ns/op	     18361 request_B/op	     18405 response_B/op	         2.000 txn_http/op	  144177 B/op	     372 allocs/op
+BenchmarkNativeTickHandoffCommit/width-1/bytes-4096/read-then-cas-2       	      20	   8052119 ns/op	     18361 request_B/op	     18405 response_B/op	         2.000 txn_http/op	  144094 B/op	     371 allocs/op
+BenchmarkNativeTickHandoffCommit/width-1/bytes-4096/value-cas-2           	      20	   6573898 ns/op	     34130 request_B/op	       311.0 response_B/op	         1.000 txn_http/op	  127932 B/op	     201 allocs/op
+BenchmarkNativeTickHandoffCommit/width-1/bytes-4096/value-cas-2           	      20	   6242762 ns/op	     34130 request_B/op	       311.8 response_B/op	         1.000 txn_http/op	  127896 B/op	     200 allocs/op
+BenchmarkNativeTickHandoffCommit/width-1/bytes-4096/value-cas-2           	      20	   6896379 ns/op	     34134 request_B/op	       315.0 response_B/op	         1.000 txn_http/op	  127912 B/op	     201 allocs/op
+BenchmarkNativeTickHandoffCommit/width-12/bytes-32/read-then-cas-2        	      20	  11816431 ns/op	     35878 request_B/op	     27598 response_B/op	         2.000 txn_http/op	  471304 B/op	    1454 allocs/op
+BenchmarkNativeTickHandoffCommit/width-12/bytes-32/read-then-cas-2        	      20	  10401785 ns/op	     35876 request_B/op	     27595 response_B/op	         2.000 txn_http/op	  473226 B/op	    1453 allocs/op
+BenchmarkNativeTickHandoffCommit/width-12/bytes-32/read-then-cas-2        	      20	   9207387 ns/op	     35875 request_B/op	     27594 response_B/op	         2.000 txn_http/op	  472112 B/op	    1450 allocs/op
+BenchmarkNativeTickHandoffCommit/width-12/bytes-32/value-cas-2            	      20	   8150008 ns/op	     56578 request_B/op	      2152 response_B/op	         1.000 txn_http/op	  452769 B/op	    1141 allocs/op
+BenchmarkNativeTickHandoffCommit/width-12/bytes-32/value-cas-2            	      20	   8363423 ns/op	     56575 request_B/op	      2152 response_B/op	         1.000 txn_http/op	  453140 B/op	    1142 allocs/op
+BenchmarkNativeTickHandoffCommit/width-12/bytes-32/value-cas-2            	      20	   8519173 ns/op	     56579 request_B/op	      2152 response_B/op	         1.000 txn_http/op	  453013 B/op	    1141 allocs/op
+BenchmarkNativeTickHandoffCommit/width-12/bytes-4096/read-then-cas-2      	      20	  15377048 ns/op	    209315 request_B/op	    201034 response_B/op	         2.000 txn_http/op	 2308440 B/op	    1485 allocs/op
+BenchmarkNativeTickHandoffCommit/width-12/bytes-4096/read-then-cas-2      	      20	  14241406 ns/op	    209315 request_B/op	    201034 response_B/op	         2.000 txn_http/op	 2268352 B/op	    1497 allocs/op
+BenchmarkNativeTickHandoffCommit/width-12/bytes-4096/read-then-cas-2      	      20	  12696423 ns/op	    209315 request_B/op	    201034 response_B/op	         2.000 txn_http/op	 2311748 B/op	    1488 allocs/op
+BenchmarkNativeTickHandoffCommit/width-12/bytes-4096/value-cas-2          	      20	  15448412 ns/op	    403452 request_B/op	      2152 response_B/op	         1.000 txn_http/op	 3090790 B/op	    1171 allocs/op
+BenchmarkNativeTickHandoffCommit/width-12/bytes-4096/value-cas-2          	      20	  16760217 ns/op	    403445 request_B/op	      2152 response_B/op	         1.000 txn_http/op	 3076666 B/op	    1171 allocs/op
+BenchmarkNativeTickHandoffCommit/width-12/bytes-4096/value-cas-2          	      20	  14516283 ns/op	    403447 request_B/op	      2152 response_B/op	         1.000 txn_http/op	 3091618 B/op	    1165 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	42.449s

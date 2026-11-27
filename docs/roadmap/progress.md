@@ -416,4 +416,17 @@
 | Risks | 小负载记录的读取过滤耗时可能高于完整读取。仅压缩读响应无法消除连续存储往返。 |
 | Next Phase | 测量热点 Worker CPU 和移交阶段，评估在权威 CAS 内直接证明目标 Ready。 |
 
+## Phase 9 · 跨区 Commit 的 Ready 值比较
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 纯运动移交可将目标持久 Ready 的验证合入源 Commit。 |
+| Code Changes | 原生 KV 事务可组合精确值和修订比较。源保留有界 Prepare 证明与原迁移 ID。 |
+| Architecture Decisions | 比较规范 Ready、源及目标成员、拓扑和原迁移标记。64 KiB 比较预算过限走原路径。未知应答从目录对账。 [ADR 0011](../adr/0011-batched-motion-handoff.md#2026-11-27--直接比较持久-ready) |
+| Test Results | 两轮真实三成员故障及节点间回包故障通过。最终预算候选通过全库竞态、vet、示例、Go 1.23 短测、工具、迁移模糊测试及原生事务次数回归。 |
+| Benchmark Results | 三组紧凑原生夹具从两次事务降到一次。初版四、八 Worker MMO 仍未达到 18 Hz 门槛。 [记录](../benchmark/phase-9-ready-value-cas-results.md) |
+| Known Limitations | 值比较增大事务请求。整链路报告基于单机独立进程单次采样。 |
+| Risks | 物理故障域、多成员高密度负载和生产 RPO/RTO 仍待验收。 |
+| Next Phase | 在独立故障域验证多成员持续负载和客户端暂停时间。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

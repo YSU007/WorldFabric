@@ -77,4 +77,6 @@
 
 - 原生 gRPC 在本机三投票成员的同 leader 对照中降低了工作取样耗时与消息体积。证据覆盖串行夹具，运行时继续使用 JSON Gateway。 [原生传输对照](../benchmark/phase-9-etcd-native-transport-results.md)
 
+- 融合事务的增量标记读取已在本机八 Worker 正反序复测。最慢 Worker 从 8.766 到 8.870 Hz、从 8.944 到 9.209 Hz，所有组低于 18 Hz。数据已用两种方式验证。候选留在研究分支。 [完整对照](../benchmark/phase-9-fused-marker-delta-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

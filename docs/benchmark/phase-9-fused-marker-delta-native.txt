@@ -1,0 +1,29 @@
+http://127.0.0.1:61244 is healthy: successfully committed proposal: took = 4.35325ms
+http://127.0.0.1:61243 is healthy: successfully committed proposal: took = 4.418708ms
+http://127.0.0.1:61245 is healthy: successfully committed proposal: took = 4.462208ms
+local three-voter cluster; benchmark endpoint http://127.0.0.1:61243
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeFusedWorkTick
+BenchmarkNativeFusedWorkTick/stable64
+BenchmarkNativeFusedWorkTick/stable64/fused
+BenchmarkNativeFusedWorkTick/stable64/fused-2   	       8	   5487219 ns/op	         0 range_http/op	     10114 request_B/op	    457364 response_B/op	      1250 rows/op	         1.000 txn_http/op	 4755933 B/op	   12642 allocs/op
+BenchmarkNativeFusedWorkTick/stable64/fused-2   	       8	   5646573 ns/op	         0 range_http/op	     10114 request_B/op	    457493 response_B/op	      1250 rows/op	         1.000 txn_http/op	 4761205 B/op	   12645 allocs/op
+BenchmarkNativeFusedWorkTick/stable64/fused-2   	       8	   5710010 ns/op	         0 range_http/op	     10114 request_B/op	    457493 response_B/op	      1250 rows/op	         1.000 txn_http/op	 4756549 B/op	   12643 allocs/op
+BenchmarkNativeFusedWorkTick/stable64/marker-delta
+BenchmarkNativeFusedWorkTick/stable64/marker-delta-2         	       8	   3217625 ns/op	         0 range_http/op	     10138 request_B/op	    182255 response_B/op	      1250 rows/op	         1.000 txn_http/op	 3590887 B/op	    8878 allocs/op
+BenchmarkNativeFusedWorkTick/stable64/marker-delta-2         	       8	   3459495 ns/op	         0 range_http/op	     10138 request_B/op	    182255 response_B/op	      1250 rows/op	         1.000 txn_http/op	 3582122 B/op	    8872 allocs/op
+BenchmarkNativeFusedWorkTick/stable64/marker-delta-2         	       8	   3720208 ns/op	         0 range_http/op	     10138 request_B/op	    182255 response_B/op	      1250 rows/op	         1.000 txn_http/op	 3586477 B/op	    8875 allocs/op
+BenchmarkNativeFusedWorkTick/changed-hot-set64
+BenchmarkNativeFusedWorkTick/changed-hot-set64/fused
+BenchmarkNativeFusedWorkTick/changed-hot-set64/fused-2       	       8	   7439110 ns/op	         0 range_http/op	     20054 request_B/op	    645416 response_B/op	      1250 rows/op	         2.000 txn_http/op	 5430127 B/op	   13215 allocs/op
+BenchmarkNativeFusedWorkTick/changed-hot-set64/fused-2       	       8	   7334156 ns/op	         0 range_http/op	     20054 request_B/op	    645416 response_B/op	      1250 rows/op	         2.000 txn_http/op	 5433164 B/op	   13213 allocs/op
+BenchmarkNativeFusedWorkTick/changed-hot-set64/fused-2       	       8	   9766583 ns/op	         0 range_http/op	     20054 request_B/op	    645416 response_B/op	      1250 rows/op	         2.000 txn_http/op	 5443855 B/op	   13217 allocs/op
+BenchmarkNativeFusedWorkTick/changed-hot-set64/marker-delta
+BenchmarkNativeFusedWorkTick/changed-hot-set64/marker-delta-2         	       8	   8584177 ns/op	         0 range_http/op	     20079 request_B/op	    368124 response_B/op	      1250 rows/op	         2.000 txn_http/op	 4285402 B/op	    9435 allocs/op
+BenchmarkNativeFusedWorkTick/changed-hot-set64/marker-delta-2         	       8	   4568167 ns/op	         0 range_http/op	     20079 request_B/op	    368124 response_B/op	      1250 rows/op	         2.000 txn_http/op	 4300114 B/op	    9443 allocs/op
+BenchmarkNativeFusedWorkTick/changed-hot-set64/marker-delta-2         	       8	   7503990 ns/op	         0 range_http/op	     20079 request_B/op	    368124 response_B/op	      1250 rows/op	         2.000 txn_http/op	 4310936 B/op	    9447 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	27.227s

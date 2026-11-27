@@ -807,3 +807,16 @@
 | Known Limitations | 恢复样本使用本机三个投票成员和单个活跃会话。最新八 Worker 全窗口仍低于每 Worker 18 Hz。 |
 | Risks | 本机计量涵盖调度、存储及探测间隔。独立物理故障域、真实长压和协定容量下的业务恢复尚待验收。 |
 | Next Phase | 在等量发压下核对减少索引读取与存储编解码开销的实际收益。 |
+
+## Phase 9 · 工作标记增量与原生传输对照
+
+| 项目 | 工程结果 |
+|---|---|
+| Completed | 量化同一融合事务内的增量标记读取，以及 JSON 与原生 gRPC 传输的实际成本。 |
+| Code Changes | 候选保存在 `research/fused-work-marker-delta` 和 `research/etcd-transport-bench`。 |
+| Architecture Decisions | 标记变化必须证明当前完整成员关系。当前生产传输仍使用 JSON Gateway，保持现有 Go 最低版本及未知提交契约。 |
+| Test Results | 标记候选的定向竞态覆盖计数证明、覆盖缺失、超限与回退。原生客户端夹具覆盖实体、拓扑及成员三类旧修订拒写。 |
+| Benchmark Results | 三投票成员稳定取样中，增量标记响应从 457,493 B 降至 182,255 B。八 Worker 两组最慢 Worker 分别从 8.766 到 8.870 Hz、从 8.944 到 9.209 Hz。原生 gRPC 的代表性取样从 3.439 到 2.079 ms。已用两种方式验证。 [工作标记](../benchmark/phase-9-fused-marker-delta-results.md) · [原生传输](../benchmark/phase-9-etcd-native-transport-results.md) |
+| Known Limitations | 本机八 Worker 整组低于 18 Hz。gRPC 对照采用单 Worker 串行事务。 |
+| Risks | 热点期间的命令与运动争用、共同存储的提交耗时和独立故障域容量仍待验收。 |
+| Next Phase | 验证守卫速度输入与同 Cell 运动共享事务时的独立回执、围栏和失败分类，再测实际节拍。 |

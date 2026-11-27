@@ -1,0 +1,25 @@
+# 许可与参考证据
+
+| 项目 | 审阅快照的根许可 | 处理 |
+|---|---|---|
+| [Atlas](reference-atlas.md) | MIT | 仅研究设计 |
+| [MultiPaper](reference-multipaper.md) | GPL v3，Master/协议子项目 MIT | 仅研究设计 |
+| [KBEngine / Nex](reference-kbengine.md) | 各自根文件为 Comblock Engine 专用许可 | 仅进行源码证据核对 |
+| [GoWorld](reference-goworld.md) | Apache-2.0 | 仅研究设计 |
+| [MMOKiT](reference-mmokit.md) | MIT | 仅研究设计 |
+| [Mirror](reference-mirror.md) | MIT | 仅研究设计 |
+
+引擎代码独立实现，Phase 1 仅依赖 Go 标准库。参考检出保留于各自临时目录，未作为构建输入。未来引入任何代码需要记录 Path/SHA、许可、修改和构建/运维代价。项目自身的发行许可由权利人决定。
+
+| 标记 | 证据要求 |
+|---|---|
+| C | Conceptual Design，找到设计材料 |
+| F | Interface Defined，找到契约或协议但执行路径尚未确认 |
+| I | Implementation Exists，找到并阅读执行路径，覆盖声明或接口证据 |
+| U | Unit Tested，定位到相关单元测试源码，同时单独记录是否执行 |
+| T | Integration Tested，定位到相关集成场景源码，同时单独记录是否执行 |
+| B-src / B | Benchmark 源码存在 / 实测且有结果 |
+| P | 有可核查的生产证据 |
+| UNKNOWN / UNVERIFIED | 无法确认 / 存在候选证据但未完成相应执行验证 |
+
+仓库维护状态以固定快照的提交日期、Tag 和工作流描述。测试存在与实际通过分别记录。未取得支持六个项目生产成熟度的可复核证据。

@@ -1,0 +1,28 @@
+# 权威交接协议（Phase 4 设计）
+
+消息使用 MigrationID、EntityID、SourceNode、TargetNode、源/目标 Epoch、GeometryVersion、StateVersion、FencingToken 与请求幂等键。目标就绪引用持久化的恢复包及摘要。包包含组件、计时器绝对期限、已完成回执和接收序列高水位。未接纳命令由 Gateway 以同一 CommandID 重试。
+
+```mermaid
+stateDiagram-v2
+    ACTIVE --> PREPARING
+    PREPARING --> FROZEN
+    FROZEN --> TRANSFERRING
+    TRANSFERRING --> TARGET_READY
+    TARGET_READY --> COMMITTING
+    COMMITTING --> COMMITTED
+    COMMITTING --> RECOVERING
+    RECOVERING --> COMMITTED
+    RECOVERING --> ABORTED
+    PREPARING --> ABORTED
+    TRANSFERRING --> ABORTED
+    COMMITTED --> FORWARDING
+    ABORTED --> ACTIVE
+```
+
+1. Prepare 验证目标归属、容量、源凭据和预期几何版本。实体同一时刻只能有一个未决交接。
+2. Freeze 在提交屏障后标记、排空已接纳事务并生成高水位。目标只暂存，禁止在 CAS 前执行。
+3. Commit 在目录权威事务中校验源 token、状态、几何前提及目标 ready，并替换权威和发布其实例 token。此事务是线性化点。所有后续状态提交处重复原子校验 token。
+4. CAS 超时、ACK 丢失时使用 MigrationID 查询结果并校验线性一致的目录记录。仅确认迁移记录已中止且 owner 仍为源时可解冻。旧节点恢复先解析目录。
+5. 目标或源宕机依据持久记录恢复。Commit 之后目标故障需要重新协调，重新分配使用更高 Epoch。转发保持 CommandID，带跳数限制。幂等记录保留至少覆盖客户端重试期，过期拒绝重放。
+
+验收注入丢 ACK、乱序、重复、断连、分区、Commit 前后杀进程、控制面下线、拓扑竞争和并发迁移。断言任何历史中最多一个可提交 token，同一命令业务效果至多一次。逐次记录暂停、RPO 与 RTO。

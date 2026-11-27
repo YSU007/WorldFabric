@@ -14,6 +14,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/profile"
+	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/gateway"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -54,7 +55,7 @@ func TestMMOGatewaySessionSurvivesRealWorkerHandoff(t *testing.T) {
 	const credential = "mmo-test-join-credential"
 	process := startService(t, c.work, "gateway", binary, "-listen", address, "-mesh", c.configPath,
 		"-worlds", c.west+","+c.east, "-join-token", credential, "-npc=false",
-		"-ops-listen", addresses[1], "-otlp-traces", collector.URL+"/v1/traces")
+		"-max-sessions", "1", "-session-idle-ttl", "6s", "-ops-listen", addresses[1], "-otlp-traces", collector.URL+"/v1/traces")
 	waitHealthy(t, c.ctx, "gateway", c.client, endpoint, process)
 
 	var session struct {
@@ -150,4 +151,37 @@ func TestMMOGatewaySessionSurvivesRealWorkerHandoff(t *testing.T) {
 		}
 		return fmt.Errorf("waiting for authenticated request span")
 	})
+
+	_, store := failoverStore(t, c.config, []string{c.store})
+	waitFor(t, c.ctx, "idle session deleted by the post-handoff authority", func(ctx context.Context) error {
+		record, err := store.GetActive(ctx, session.Entity)
+		if err != nil {
+			return err
+		}
+		if !record.Deleted || record.Authority != end {
+			return fmt.Errorf("waiting for original entity tombstone at the target: %+v", record.Authority)
+		}
+		return nil
+	})
+	if err := mesh.Call(c.ctx, c.client, endpoint, "/v1/input", session.Token, input, nil); !httpStatus(err, http.StatusUnauthorized) {
+		t.Fatalf("expired token authorized a request: %v", err)
+	}
+	var replacement gateway.JoinResponse
+	waitFor(t, c.ctx, "confirmed session cleanup frees the only slot", func(ctx context.Context) error {
+		return mesh.Call(ctx, c.client, endpoint, "/v1/join", credential,
+			profile.JoinRequest{Name: "replacement", Position: foundation.Vec2{X: 2}}, &replacement)
+	})
+	if replacement.Token == "" || replacement.Token == session.Token || replacement.Entity <= session.Entity {
+		t.Fatalf("replacement session = %+v", replacement)
+	}
+	removals := 0
+	if _, err := store.ReplayJournal(c.ctx, 0, func(entry authority.JournalEntry) error {
+		if entry.Entity == session.Entity && entry.Effect != nil && entry.Effect.Kind == entity.Despawn {
+			removals++
+		}
+		return nil
+	}); err != nil || removals != 1 {
+		t.Fatalf("expired player has %d removal receipts: %v", removals, err)
+	}
+
 }

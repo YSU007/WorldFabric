@@ -3,6 +3,7 @@
 package gateway
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -12,6 +13,8 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
@@ -21,22 +24,24 @@ import (
 
 const maxRequestBytes = 16 << 10
 
-// Config sets admission and per-session limits. Sessions are in memory and
-// release their slot when the player leaves.
 // DefaultMaxEntities is the default number of visible entities per session.
 const DefaultMaxEntities = 512
 
+// Config sets in-memory session limits. IdleTTL zero disables idle expiry.
+// RunSessionExpiry performs cleanup when expiry is enabled.
 type Config struct {
 	JoinToken     string
 	MaxSessions   int
 	MaxEntities   int
 	MaxFrameBytes int
+	IdleTTL       time.Duration
 }
 
 type Gateway struct {
 	game   profile.PlayerGame
 	config Config
 	routes *http.ServeMux
+	now    func() time.Time
 
 	mu       sync.RWMutex
 	sessions map[[sha256.Size]byte]*session
@@ -46,6 +51,13 @@ type session struct {
 	entity foundation.EntityID
 	gate   chan struct{}
 	stream replicaStream
+
+	// Set lastActivity before publishing the entity, then hold the session gate
+	// for activity and retry updates. Expired tokens are rejected while cleanup
+	// holds the gate across a backend request.
+	lastActivity  time.Time
+	retryExpiryAt time.Time
+	expiring      atomic.Bool
 }
 
 func New(game profile.PlayerGame, config Config) (*Gateway, error) {
@@ -59,11 +71,14 @@ func New(game profile.PlayerGame, config Config) (*Gateway, error) {
 		config.MaxFrameBytes = 256 << 10
 	}
 	if game == nil || config.JoinToken == "" || config.JoinToken != strings.TrimSpace(config.JoinToken) ||
-		config.MaxSessions < 1 || config.MaxEntities < 1 ||
+		config.MaxSessions < 1 || config.MaxEntities < 1 || config.IdleTTL < 0 ||
 		config.MaxFrameBytes < 1 || config.MaxFrameBytes > mesh.MaxBody {
 		return nil, errors.New("invalid gateway configuration")
 	}
-	g := &Gateway{game: game, config: config, routes: http.NewServeMux(), sessions: make(map[[sha256.Size]byte]*session)}
+	g := &Gateway{
+		game: game, config: config, routes: http.NewServeMux(), now: time.Now,
+		sessions: make(map[[sha256.Size]byte]*session),
+	}
 	g.routes.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		mesh.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
@@ -108,9 +123,12 @@ func (g *Gateway) join(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := g.game.Join(r.Context(), request)
 	if err != nil || id == 0 {
-		g.removeSession(digest)
+		g.removeSession(digest, player)
 		writeGameError(w, err)
 		return
+	}
+	if g.config.IdleTTL > 0 {
+		player.lastActivity = g.now()
 	}
 	g.mu.Lock()
 	player.entity = id
@@ -152,7 +170,7 @@ func (g *Gateway) withSession(handler sessionHandler) http.HandlerFunc {
 		digest := sha256.Sum256([]byte(token))
 		g.mu.RLock()
 		player := g.sessions[digest]
-		ready := player != nil && player.entity != 0
+		ready := player != nil && player.entity != 0 && !player.expiring.Load()
 		g.mu.RUnlock()
 		if !ready {
 			unauthorized(w)
@@ -162,18 +180,22 @@ func (g *Gateway) withSession(handler sessionHandler) http.HandlerFunc {
 		case player.gate <- struct{}{}:
 			defer func() { <-player.gate }()
 		default:
-			mesh.WriteError(w, http.StatusTooManyRequests, "session_busy", "session request already in progress")
+			if player.expiring.Load() {
+				unauthorized(w)
+			} else {
+				mesh.WriteError(w, http.StatusTooManyRequests, "session_busy", "session request already in progress")
+			}
 			return
 		}
-		// Leave may have removed this record before the gate was acquired.
-		g.mu.RLock()
-		active := g.sessions[digest] == player
-		g.mu.RUnlock()
-		if !active {
+		// A leave may have removed this record before the gate was acquired.
+		if !g.hasSession(digest, player) || (g.config.IdleTTL > 0 && g.markExpired(player)) {
 			unauthorized(w)
 			return
 		}
 		handler(w, r, player, digest)
+		if g.config.IdleTTL > 0 {
+			player.lastActivity = g.now()
+		}
 	}
 }
 
@@ -195,18 +217,28 @@ func (g *Gateway) leave(w http.ResponseWriter, r *http.Request, player *session,
 	if r.ContentLength != 0 && !readRequest(w, r, new(mesh.Empty)) {
 		return
 	}
-	err := g.game.Leave(r.Context(), player.entity)
-	if err == nil || errors.Is(err, entity.ErrNotFound) {
-		g.removeSession(digest)
-		complete(w, nil)
-		return
-	}
-	writeGameError(w, err)
+	complete(w, g.leavePlayer(r.Context(), digest, player))
 }
 
-func (g *Gateway) removeSession(digest [sha256.Size]byte) {
+func (g *Gateway) leavePlayer(ctx context.Context, digest [sha256.Size]byte, player *session) error {
+	if err := g.game.Leave(ctx, player.entity); err != nil && !errors.Is(err, entity.ErrNotFound) {
+		return err
+	}
+	g.removeSession(digest, player)
+	return nil
+}
+
+func (g *Gateway) hasSession(digest [sha256.Size]byte, player *session) bool {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	return g.sessions[digest] == player
+}
+
+func (g *Gateway) removeSession(digest [sha256.Size]byte, player *session) {
 	g.mu.Lock()
-	delete(g.sessions, digest)
+	if g.sessions[digest] == player {
+		delete(g.sessions, digest)
+	}
 	g.mu.Unlock()
 }
 

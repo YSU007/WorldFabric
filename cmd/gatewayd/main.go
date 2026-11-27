@@ -45,6 +45,7 @@ func run(ctx context.Context, args []string) error {
 	worlds := flags.String("worlds", "", "comma-separated worldd entry URLs")
 	interval := flags.Duration("tick", 0, "MMO gameplay tick interval override")
 	maxSessions := flags.Int("max-sessions", 0, "bounded concurrent sessions")
+	idleTTL := flags.Duration("session-idle-ttl", 0, "expire idle player sessions (0 disables)")
 	maxVisible := flags.Int("max-visible", gateway.DefaultMaxEntities, "nearest authorized entities per session")
 	npc := flags.Bool("npc", false, "spawn an NPC at the world center")
 	var diagnostics ops.Config
@@ -96,7 +97,9 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	session, err := gateway.New(game, gateway.Config{JoinToken: *joinToken, MaxSessions: *maxSessions, MaxEntities: *maxVisible})
+	session, err := gateway.New(game, gateway.Config{
+		JoinToken: *joinToken, MaxSessions: *maxSessions, MaxEntities: *maxVisible, IdleTTL: *idleTTL,
+	})
 	if err != nil {
 		return err
 	}
@@ -120,7 +123,7 @@ func run(ctx context.Context, args []string) error {
 	}
 	defer ops.CloseOnExit(processOps.Close)
 	slog.Info("gateway ready", "address", listener.Addr().String())
-	return serve(ctx, game, capture.Wrap(session), listener)
+	return serve(ctx, game, session, capture.Wrap(session), listener)
 }
 
 func makeLocal(bounds foundation.Bounds, interval time.Duration) (*profile.Local, error) {
@@ -139,9 +142,17 @@ func makeLocal(bounds foundation.Bounds, interval time.Duration) (*profile.Local
 	return profile.NewLocal(space, time.Now())
 }
 
-func serve(ctx context.Context, game *mmo.Game, handler http.Handler, listener net.Listener) error {
+func serve(ctx context.Context, game *mmo.Game, session *gateway.Gateway, handler http.Handler, listener net.Listener) error {
 	runtime, cancel := context.WithCancel(ctx)
-	defer cancel()
+	expiryDone := make(chan struct{})
+	go func() {
+		defer close(expiryDone)
+		session.RunSessionExpiry(runtime)
+	}()
+	defer func() {
+		cancel()
+		<-expiryDone
+	}()
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 5 * time.Second,
 		WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
 	simulation, network := make(chan error, 1), make(chan error, 1)

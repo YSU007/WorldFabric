@@ -111,7 +111,7 @@ func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Re
 	storeStart := time.Now()
 	prepared, err := n.store.BeginTickHandoffBatch(ctx, n.identity(), authority.TickHandoffBatch{
 		TargetNode: assignment.Node, TargetCell: task.cell, GeometryVersion: top.value.EffectiveGeometryVersion(),
-		Cutoff: now, Step: n.config.TickInterval, Moves: moves,
+		Cutoff: now, Step: n.config.TickInterval, Moves: moves, CaptureReady: n.config.DurableSealedReady,
 	})
 	storeTime := time.Since(storeStart)
 	unlock()
@@ -183,7 +183,7 @@ func (n *Node) executeHandoffBatch(ctx context.Context, records []authority.Reco
 	refs := batchRefs(batch.notice.Moves)
 	// A confirmed fixed-Tick prepare already persisted Transferring.
 	started := time.Now()
-	readyErr := n.callHandoffBatch(ctx, batch, readyBatchPath)
+	readyErr := n.callBatchReady(ctx, batch)
 	n.load.observeHandoffBatchStage(handoffBatchReady, started, readyErr)
 
 	// Commit checks durable Ready and both members, even if the peer's

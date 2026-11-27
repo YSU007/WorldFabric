@@ -41,3 +41,15 @@ type MigrationBatchNotice struct {
 	Source Identity          `json:"source"`
 	Moves  []MigrationNotice `json:"moves"`
 }
+
+// SealedReadyNotice carries an exact encoding of each Transferring row in
+// the corresponding Moves order. Revisions and row bytes are CAS inputs,
+// not permission to change a row.
+type SealedReadyNotice struct {
+	MigrationBatchNotice
+	PrepareRevision      int64    `json:"prepare_revision"`
+	TopologyRevision     int64    `json:"topology_revision"`
+	SourceMemberRevision int64    `json:"source_member_revision"`
+	TargetMemberRevision int64    `json:"target_member_revision"`
+	Rows                 [][]byte `json:"rows"`
+}

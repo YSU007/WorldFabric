@@ -73,6 +73,9 @@ func (n *Node) authorityHandlers(mux *http.ServeMux) {
 			writeResult(w, mesh.Empty{}, n.acceptHandoffBatch(r.Context(), request, authority.TargetReady))
 		}
 	})
+	if n.config.DurableSealedReady {
+		mux.HandleFunc("POST "+sealedReadyPath, n.handleSealedReady)
+	}
 	mux.HandleFunc("POST "+activateBatchPath, func(w http.ResponseWriter, r *http.Request) {
 		var request mesh.MigrationBatchNotice
 		if readRequest(w, r, n.config.Secret, &request) {

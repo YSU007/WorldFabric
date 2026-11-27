@@ -72,7 +72,7 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		return nil, world.ErrConfig
 	}
 	if len(config.StoreEndpoints) == 0 {
-		if config.MemberLeaseTTL != 0 || config.ScopedWorkIndex || config.DurableHandoffBatch {
+		if config.MemberLeaseTTL != 0 || config.ScopedWorkIndex || config.DurableHandoffBatch || config.DurableSealedReady {
 			return nil, ErrPersistentMode
 		}
 		active := false
@@ -122,6 +122,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		node.store, err = authority.New(kv, authority.Namespace(config.World, config.Space))
 		if err != nil {
 			return nil, err
+		}
+		if config.DurableSealedReady {
+			node.store.EnableSealedReadyTopology()
 		}
 		node.known = make(map[foundation.EntityID]knownProjection)
 		if _, err := node.store.EnsureTopology(ctx, config.Bounds, config.Assignments); err != nil {

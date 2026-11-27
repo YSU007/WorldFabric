@@ -20,6 +20,7 @@ type TickHandoffBatch struct {
 	Cutoff          time.Time
 	Step            time.Duration
 	Moves           []HandoffRef
+	CaptureReady    bool // Retain the exact wire proof for an opted-in peer.
 }
 
 // TickHandoffPreparation identifies the requested moves selected for a CAS,
@@ -168,6 +169,9 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 		result.commit = &tickHandoffCommitProof{
 			store: s, source: actor, target: memberIdentity(target), topology: topology,
 			sourceMember: reads.values[sourceCheck.Key], targetMember: targetValue, sealed: sealed,
+		}
+		if request.CaptureReady {
+			result.commit.encoded = s.sealedTickRows(sealed, plan.writes)
 		}
 	}
 	return result, nil

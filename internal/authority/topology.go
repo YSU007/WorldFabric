@@ -76,7 +76,36 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 			}
 		}
 	}
-	return topologySnapshot{Topology: live.Topology, revision: row.Revision, admission: live.Admission}, nil
+	snapshot := topologySnapshot{Topology: live.Topology, revision: row.Revision, admission: live.Admission}
+	s.rememberReadyTopology(snapshot)
+	return snapshot, nil
+}
+
+// EnableSealedReadyTopology retains the latest validated layout read by this
+// handle. Enable this before the target's first topology observation.
+func (s *Store) EnableSealedReadyTopology() {
+	s.readyTopology.CompareAndSwap(nil, &topologySnapshot{})
+}
+
+// Cache only layouts decoded from our authority store. Incoming Ready notices
+// carry a revision hint, never a topology or admission snapshot.
+func (s *Store) rememberReadyTopology(observed topologySnapshot) {
+	previous := s.readyTopology.Load()
+	if previous == nil || previous.revision >= observed.revision {
+		return
+	}
+	observed.Assignments = slices.Clone(observed.Assignments)
+	if observed.admission != nil {
+		admission := *observed.admission
+		admission.FrozenCells = slices.Clone(admission.FrozenCells)
+		observed.admission = &admission
+	}
+	for previous == nil || previous.revision < observed.revision {
+		if s.readyTopology.CompareAndSwap(previous, &observed) {
+			return
+		}
+		previous = s.readyTopology.Load()
+	}
 }
 
 // Topology loads the committed layout from the authority backend.

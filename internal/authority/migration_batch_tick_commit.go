@@ -23,6 +23,7 @@ type tickHandoffCommitProof struct {
 	sourceMember authoritykv.Value
 	targetMember authoritykv.Value
 	sealed       []Record
+	encoded      [][]byte
 }
 
 // CommitTickHandoffBatch commits a locally prepared transfer without reading

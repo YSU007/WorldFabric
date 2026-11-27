@@ -96,7 +96,7 @@ func (s *Space) ApplyTopology(ctx context.Context, plan TopologyPlan) (Topology,
 		return Topology{}, ErrExhausted
 	}
 
-	cells, single, err := buildCells(specs, s.config.IndexSize, s.config.GhostMargin)
+	cells, single, err := buildCells(specs, s.config.IndexSize, s.config.GhostMargin > 0 || s.ghostInterest != nil)
 	if err != nil {
 		return Topology{}, err
 	}
@@ -127,6 +127,9 @@ func (s *Space) ApplyTopology(ctx context.Context, plan TopologyPlan) (Topology,
 		*placement.current = placement.next
 	}
 	s.cells, s.single = cells, single
+	if s.ghostInterest != nil {
+		s.pruneGhostLeasesLocked()
+	}
 	s.topology = topologyRevision{version: s.topology.version + 1, changeID: plan.ID, layout: layout}
 	s.topologyChanges[plan.ID] = topologyChange{expected: plan.ExpectedVersion, result: s.topology}
 	return s.topology.snapshot(s.config.Bounds), nil
@@ -150,7 +153,13 @@ func (s *Space) stagePlacementsLocked(ctx context.Context, layout *partition.Fix
 		if !found {
 			return nil, fmt.Errorf("%w: no placement for entity %d", ErrTopologyPlan, id)
 		}
-		next := placement{record: current.record, cell: cells[cellID], epoch: current.epoch}
+		next := *current
+		next.cell = cells[cellID]
+		if prediction := current.prediction; prediction != nil && prediction.event != 0 {
+			updated := *prediction
+			updated.targets = forecastCells(layout, prediction.footprint)
+			next.prediction = &updated
+		}
 		if current.cell.id != cellID {
 			if current.epoch == math.MaxUint64 {
 				return nil, ErrExhausted

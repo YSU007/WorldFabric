@@ -30,6 +30,7 @@ type Space struct {
 	moving          map[foundation.EntityID]*placement
 	events          *simulation.Queue[scheduledCommand]
 	timerGroups     map[foundation.EntityID]groupsByName
+	ghostInterest   *ghostInterest
 	now             foundation.SimTime
 	tick            foundation.TickID
 	running         atomic.Bool
@@ -39,7 +40,7 @@ func newSpace(w *World, c SpaceConfig) (*Space, error) {
 	if c.Mode == "" {
 		c.Mode = simulation.FixedTick
 	}
-	if c.ID == "" || !c.Mode.Valid() || c.TickInterval <= 0 || c.GhostMargin < 0 || math.IsNaN(c.GhostMargin) ||
+	if c.ID == "" || !c.Mode.Valid() || c.TickInterval <= 0 || c.GhostInterestLimit < 0 || c.GhostMargin < 0 || math.IsNaN(c.GhostMargin) ||
 		math.IsInf(c.GhostMargin, 0) || (c.Cell != "" && len(c.Cells) != 0) {
 		return nil, ErrConfig
 	}
@@ -73,9 +74,13 @@ func newSpace(w *World, c SpaceConfig) (*Space, error) {
 	if err != nil {
 		return nil, errors.Join(ErrConfig, err)
 	}
-	cells, single, err := buildCells(topology.Cells(), c.IndexSize, c.GhostMargin)
+	cells, single, err := buildCells(topology.Cells(), c.IndexSize, c.GhostMargin > 0 || c.GhostInterestLimit > 0)
 	if err != nil {
 		return nil, err
+	}
+	ghostInterest, err := newGhostInterest(c.GhostInterestLimit)
+	if err != nil {
+		return nil, errors.Join(ErrConfig, err)
 	}
 	c.Cells = nil
 	return &Space{
@@ -86,7 +91,7 @@ func newSpace(w *World, c SpaceConfig) (*Space, error) {
 		cells:           cells, single: single,
 		entities:    make(map[foundation.EntityID]*placement),
 		moving:      make(map[foundation.EntityID]*placement),
-		timerGroups: make(map[foundation.EntityID]groupsByName),
+		timerGroups: make(map[foundation.EntityID]groupsByName), ghostInterest: ghostInterest,
 	}, nil
 }
 
@@ -182,6 +187,9 @@ func (s *Space) applyLocked(command entity.Command) error {
 		for _, target := range p.haunts {
 			s.removeGhost(command.Target, target, p.authority())
 		}
+		if s.ghostInterest != nil {
+			s.ghostInterest.retire(p)
+		}
 		delete(s.entities, command.Target)
 		delete(s.moving, command.Target)
 		s.cancelEntityPlansLocked(command.Target)
@@ -268,6 +276,11 @@ func (s *Space) stepThrough(ctx context.Context, limit foundation.SimTime) (Tick
 
 func (s *Space) nextBoundaryLocked() (foundation.SimTime, bool, error) {
 	event, pending := s.events.Next()
+	if s.ghostInterest != nil && s.config.Mode == simulation.EventDriven {
+		if expiry, exists := s.ghostInterest.expiry.Next(); exists && (!pending || expiry < event) {
+			event, pending = expiry, true
+		}
+	}
 	if pending {
 		// A plan may have reached this Space after its event deadline.
 		event = max(event, s.now)
@@ -294,6 +307,9 @@ func (s *Space) advanceLocked(at foundation.SimTime) TickResult {
 	dt := time.Duration(at - s.now).Seconds()
 	s.tick++
 	s.now = at
+	if s.ghostInterest != nil {
+		s.expireGhostPredictionsLocked()
+	}
 	result := TickResult{Tick: s.tick, Time: s.now}
 	if s.config.Mode != simulation.EventDriven {
 		for id, p := range s.moving {

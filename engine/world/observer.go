@@ -20,7 +20,7 @@ func (s *Space) NewObserver() *Observer {
 	return &Observer{space: s}
 }
 
-// NewCellObserver reads the cell's Reals and current boundary Ghosts. If that
+// NewCellObserver reads the cell's Reals and current Ghosts. If that
 // cell is removed, the observer continues against the full Space.
 func (s *Space) NewCellObserver(cellID foundation.CellID) (*Observer, error) {
 	s.mu.RLock()

@@ -30,7 +30,7 @@ func (s *Space) Query(region interest.Region) ([]entity.View, error) {
 	return s.appendReals(make([]entity.View, 0, len(ids)), ids, region), nil
 }
 
-// QueryCell returns the designated cell's Reals and boundary Ghosts. Use Query
+// QueryCell returns the designated cell's Reals and Ghosts. Use Query
 // when the requested Region may extend beyond the cell and its replicas.
 func (s *Space) QueryCell(cellID foundation.CellID, region interest.Region) ([]entity.View, error) {
 	if !region.Valid() {

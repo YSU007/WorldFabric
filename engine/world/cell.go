@@ -27,10 +27,12 @@ type cell struct {
 }
 
 type placement struct {
-	record *entity.Record
-	cell   *cell
-	epoch  foundation.Epoch
-	haunts []foundation.CellID // sorted cell IDs carrying a replica
+	record         *entity.Record
+	cell           *cell
+	epoch          foundation.Epoch
+	haunts         []foundation.CellID // sorted cell IDs carrying a replica
+	explicitGhosts map[*ghostRegistration]struct{}
+	prediction     *pathGhostInterest
 }
 
 func (p *placement) authority() Authority {
@@ -140,11 +142,17 @@ func (s *Space) hauntTargets(layout *partition.Fixed, p *placement) []foundation
 		return nil
 	}
 	pos, margin := p.record.Position(), s.config.GhostMargin
-	b := s.config.Bounds
-	targets := layout.Intersect(nil, foundation.Bounds{
-		Min: foundation.Vec2{X: max(b.Min.X, pos.X-margin), Y: max(b.Min.Y, pos.Y-margin)},
-		Max: foundation.Vec2{X: min(b.Max.X, pos.X+margin), Y: min(b.Max.Y, pos.Y+margin)},
-	})
+	var targets []foundation.CellID
+	if margin > 0 {
+		b := s.config.Bounds
+		targets = layout.Intersect(nil, foundation.Bounds{
+			Min: foundation.Vec2{X: max(b.Min.X, pos.X-margin), Y: max(b.Min.Y, pos.Y-margin)},
+			Max: foundation.Vec2{X: min(b.Max.X, pos.X+margin), Y: min(b.Max.Y, pos.Y+margin)},
+		})
+	}
+	if s.ghostInterest != nil {
+		targets = s.ghostInterest.appendTargets(targets, layout, p)
+	}
 	if i, found := slices.BinarySearch(targets, p.cell.id); found {
 		targets = slices.Delete(targets, i, i+1)
 	}
@@ -172,7 +180,7 @@ func updateHaunts(cells map[foundation.CellID]*cell, p *placement) error {
 	return nil
 }
 
-func buildCells(specs []partition.Cell, indexSize, ghostMargin float64) (map[foundation.CellID]*cell, *cell, error) {
+func buildCells(specs []partition.Cell, indexSize float64, replicas bool) (map[foundation.CellID]*cell, *cell, error) {
 	cells := make(map[foundation.CellID]*cell, len(specs))
 	var single *cell
 	for _, spec := range specs {
@@ -183,7 +191,7 @@ func buildCells(specs []partition.Cell, indexSize, ghostMargin float64) (map[fou
 		worker := &cell{id: spec.ID, bounds: spec.Bounds, real: index}
 		if len(specs) == 1 {
 			single = worker
-		} else if ghostMargin > 0 {
+		} else if replicas {
 			index, err := spatial.NewGrid(indexSize)
 			if err != nil {
 				return nil, nil, err

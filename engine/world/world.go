@@ -28,16 +28,20 @@ type Config struct {
 }
 
 type SpaceConfig struct {
-	ID           foundation.SpaceID
-	Cell         foundation.CellID // Single-cell shorthand, mutually exclusive with Cells.
-	Cells        []partition.Cell
-	GhostMargin  float64 // Zero disables boundary replicas.
-	Bounds       foundation.Bounds
-	ChunkSize    float64
-	IndexSize    float64
-	TickInterval time.Duration
-	Mode         simulation.Mode // Omitted uses fixed ticks.
-	EventLimit   int
+	ID          foundation.SpaceID
+	Cell        foundation.CellID // Single-cell shorthand, mutually exclusive with Cells.
+	Cells       []partition.Cell
+	GhostMargin float64 // Zero disables boundary replicas.
+	// GhostInterestLimit bounds the combined number of live region leases,
+	// explicit leases, and predictions. A region may match many entities.
+	// Zero disables those sources.
+	GhostInterestLimit int
+	Bounds             foundation.Bounds
+	ChunkSize          float64
+	IndexSize          float64
+	TickInterval       time.Duration
+	Mode               simulation.Mode // Omitted uses fixed ticks.
+	EventLimit         int
 }
 
 type World struct {

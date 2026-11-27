@@ -1,0 +1,59 @@
+## next-scalar-native.log
+
+da833ccf67b853af4a0997de3e43df4ba768ce65
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:49492 DWE_TEST_ETCD=http://127.0.0.1:49492 go test ./internal/meshnode -run ^$ -bench ^BenchmarkDurableHandoffTick$/^parallelism=8$/^singleton-(scalar|batch)$ -benchtime=10x -count=3 -benchmem
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableHandoffTick/parallelism=8/singleton-scalar-4         	      10	  57774138 ns/op	         1.000 crossings/op	        25.00 kv_http/op	         2.000 peer_http/op	  429461 B/op	    3830 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/singleton-scalar-4         	      10	  58442967 ns/op	         1.000 crossings/op	        25.00 kv_http/op	         2.000 peer_http/op	  429500 B/op	    3851 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/singleton-scalar-4         	      10	  48620983 ns/op	         1.000 crossings/op	        25.00 kv_http/op	         2.000 peer_http/op	  428977 B/op	    3845 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/singleton-batch-4          	      10	  18751579 ns/op	         1.000 crossings/op	        11.00 kv_http/op	         2.000 peer_http/op	  224273 B/op	    1982 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/singleton-batch-4          	      10	  17741188 ns/op	         1.000 crossings/op	        11.00 kv_http/op	         2.000 peer_http/op	  223830 B/op	    1985 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/singleton-batch-4          	      10	  22965479 ns/op	         1.000 crossings/op	        11.00 kv_http/op	         2.000 peer_http/op	  223908 B/op	    1986 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	6.018s
+
+## next-work-before.log
+
+c267184cec38e49baa3071b20c764b9033722bbe
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:49647 DWE_TEST_ETCD=http://127.0.0.1:49647 go test ./internal/meshnode -run ^$ -bench ^BenchmarkDurableWorkTick$ -benchtime=10x -count=3 -benchmem
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableWorkTick-4   	      10	  32746358 ns/op	         7.000 kv_http/op	   8107183 sample_ns/op	 4437669 B/op	   16202 allocs/op
+BenchmarkDurableWorkTick-4   	      10	  22797650 ns/op	         7.000 kv_http/op	   5655529 sample_ns/op	 4388732 B/op	   16164 allocs/op
+BenchmarkDurableWorkTick-4   	      10	  28908971 ns/op	         7.000 kv_http/op	   8779812 sample_ns/op	 4445240 B/op	   16190 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	55.220s
+
+## next-work-after.log
+
+5bfb15086703b2fb35d9829d5f55670eb568891d
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:50315 DWE_TEST_ETCD=http://127.0.0.1:50315 go test ./internal/meshnode -run ^$ -bench ^BenchmarkDurableWorkTick$ -benchtime=10x -count=3 -benchmem
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableWorkTick-4   	      10	  26570304 ns/op	         6.000 kv_http/op	   7415029 sample_ns/op	 4413945 B/op	   16097 allocs/op
+BenchmarkDurableWorkTick-4   	      10	  26576350 ns/op	         6.000 kv_http/op	   7534400 sample_ns/op	 4421577 B/op	   16085 allocs/op
+BenchmarkDurableWorkTick-4   	      10	  23998475 ns/op	         6.000 kv_http/op	   6516546 sample_ns/op	 4438720 B/op	   16096 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	52.628s

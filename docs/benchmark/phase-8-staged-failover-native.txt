@@ -1,0 +1,28 @@
+=== RUN   TestAutomaticStandbyPromotesLargeCell
+    standby_large_cell_test.go:167: worker kill to published large-cell failover: 3.174805083s
+--- PASS: TestAutomaticStandbyPromotesLargeCell (8.01s)
+=== RUN   TestAutomaticStandbyResumesLargeCellAfterRestart
+=== RUN   TestAutomaticStandbyResumesLargeCellAfterRestart/before-publication
+    standby_large_cell_test.go:239: prepared before standby restart: 128/128
+    standby_large_cell_test.go:239: standby restart to published large-cell failover: 1.209461667s
+=== RUN   TestAutomaticStandbyResumesLargeCellAfterRestart/mid-scan
+    standby_large_cell_test.go:239: prepared before standby restart: 16/128
+    standby_large_cell_test.go:239: standby restart to published large-cell failover: 1.206419416s
+--- PASS: TestAutomaticStandbyResumesLargeCellAfterRestart (16.86s)
+    --- PASS: TestAutomaticStandbyResumesLargeCellAfterRestart/before-publication (8.54s)
+    --- PASS: TestAutomaticStandbyResumesLargeCellAfterRestart/mid-scan (8.32s)
+=== RUN   TestAutomaticStandbyPromotesLargeCell
+    standby_large_cell_test.go:167: worker kill to published large-cell failover: 3.17246525s
+--- PASS: TestAutomaticStandbyPromotesLargeCell (6.82s)
+=== RUN   TestAutomaticStandbyResumesLargeCellAfterRestart
+=== RUN   TestAutomaticStandbyResumesLargeCellAfterRestart/before-publication
+    standby_large_cell_test.go:239: prepared before standby restart: 128/128
+    standby_large_cell_test.go:239: standby restart to published large-cell failover: 1.201486917s
+=== RUN   TestAutomaticStandbyResumesLargeCellAfterRestart/mid-scan
+    standby_large_cell_test.go:239: prepared before standby restart: 16/128
+    standby_large_cell_test.go:239: standby restart to published large-cell failover: 1.201074709s
+--- PASS: TestAutomaticStandbyResumesLargeCellAfterRestart (20.06s)
+    --- PASS: TestAutomaticStandbyResumesLargeCellAfterRestart/before-publication (9.30s)
+    --- PASS: TestAutomaticStandbyResumesLargeCellAfterRestart/mid-scan (10.77s)
+PASS
+ok  	distributed_world_engine/tests/distributed	53.446s

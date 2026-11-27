@@ -256,8 +256,21 @@
 | Architecture Decisions | 路由提示只用于选择读取键，参与者按同一线性一致快照筛选。未知提交按原 MigrationID 对账。 |
 | Test Results | 定向竞态覆盖变速、计时器、布局及成员竞争。原生 etcd 注入准备确认丢失仍可对账。 |
 | Benchmark Results | 固定移交流量每 Tick 的 etcd 请求从 17 次降至 14 次，持续 Worker 节拍仍未达标。 [压测及原始数据](../benchmark/phase-9-fused-preparation-results.md) |
-| Known Limitations | 同 Cell 备用接管在当前事务预算内，双 Cell 负载的 22 个普通实体接管已复现超限。 [基线证据](../benchmark/phase-8-failover-ceiling.txt) |
+| Known Limitations | 当时版本的同 Cell 备用接管受单事务预算约束，双 Cell 负载的 22 个普通实体接管已复现超限。 [基线证据](../benchmark/phase-8-failover-ceiling.txt) |
 | Risks | 批量模式保持显式开启，当前压测中跨区次数受实际模拟节拍影响。拓扑控制面的单事务上限限制其适用规模。 |
-| Next Phase | 实现并验证可中断、可恢复的持久分批 standby 接管，在独立物理节点验收及大规模动态拓扑之前覆盖超过现有限额的同 Cell 接管。 [接管提案](../adr/0012-staged-standby-failover.md) |
+| Next Phase | 实现并验证可中断、可恢复的持久分批 standby 接管，在独立物理节点验收及大规模动态拓扑之前覆盖超过现有限额的同 Cell 接管。 [接管决策](../adr/0012-staged-standby-failover.md) |
+
+## Phase 8/9 · 可中断的同 Cell 分批接管
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 原生 etcd 和独立 Worker 完成 128 实体的同 Cell 接管。备用节点崩溃后以同一 NodeID 重新启动，原计划继续。 |
+| Code Changes | 持久接管游标、源注册围栏、分页权威重写、目标换代、拓扑发布回执和活动归属读校验。 |
+| Architecture Decisions | 权威生效以布局发布 CAS 为准。几何版本与路由版本解耦，作用域工作索引先扫预备目标再扫旧主。 [ADR 0012](../adr/0012-staged-standby-failover.md) |
+| Test Results | 原生故障注入覆盖旧主重入、竞争拓扑、中途和发布前重启、最终事务丢回执。定向测试覆盖异区迁移、计时器只结算一次及临时权威隔离。 |
+| Benchmark Results | 回环样本中旧主停止至布局发布 3.172–3.175 秒。候选停止至续跑发布 1.201–1.209 秒。 [故障样本与原始输出](../benchmark/phase-8-staged-failover-results.md) |
+| Known Limitations | 单计划按 World/Space 串行。恢复要求同一候选 NodeID。常规 Split/Merge 仍受单事务预算影响。 |
+| Risks | 单行字节预算、跨机故障域、故障期间客户端可见暂停。热点容量护栏仍未通过。 |
+| Next Phase | 验证合法多候选之间的接管恢复，扩展大规模几何拓扑，继续热点负载验收。 |
 
 完整门槛见[实施计划](implementation-plan.md)。

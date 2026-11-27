@@ -18,22 +18,33 @@ worldd -mesh mesh.json -node spare-west -listen 127.0.0.1:8083 \
   -advertise http://127.0.0.1:8083 -store http://127.0.0.1:2379
 ```
 
-## 线性化条件
+## 接管与恢复
 
-1. 每次启动产生新的 incarnation，成员注册在同一事务中绑定租约并保存永久使用记录。KeepAlive 续期同一个租约，成员键的修改修订固定。一次过期即终结该 incarnation 的注册生命周期。
-2. 备用节点定期从 etcd 读取当前拓扑和成员。自动计划保持 Cell 和几何，仅替换该 Cell 的节点。对象之前须有租约注册记录，以免冷启动时把尚未启动的节点当作失联。
-3. 提交比较原成员键缺失、租约注册证据、备用节点当前租约成员的修改修订以及现有的拓扑、迁移和实体守卫。同一事务推进拓扑版本，更新受影响实体的权威、Epoch 与 Fencing。成功后，存量快照、计时器和命令回执继续驱动该 Cell。
-4. 旧进程恢复后，其租约与 incarnation 保持无效。使用同一 NodeID 的新进程可以注册新 incarnation，实体归属仍由当前拓扑控制。
+1. Worker 每次启动产生新 incarnation。注册事务绑定租约并保存永久使用记录。KeepAlive 续期同一个租约。租约过期终结该 incarnation 的注册生命周期。
+2. 备用节点读取当前拓扑和成员。失联主节点须有持久租约注册记录。计划仅替换同一 Cell 的 Worker，保留空间边界。Prepare 比较旧成员缺失、历史租约、候选租约和当前布局，并写入计划和持久围栏。旧 NodeID 在发布前无法重新注册。
+3. 分批事务更新实体的权威、Epoch、Fence 及索引，保留其快照、定时器和操作回执。每批最多选取 16 条候选记录，事务达到请求预算时缩小本批。配置了工作索引时只扫描源和备用成员的作用域，旧版无索引命名空间按 canonical 前缀分页。目标换代后，同一 ChangeID 从目标已有的记录重新核对，再续扫源。计划期间尚未发布的目标不能写入、处理计时器或发布实体投影。
+4. 原拓扑继续阻止预备目标获得权威。完成扫描后，最终 CAS 发布新路由版本、写入不可变 ChangeID 回执，并删除计划与注册围栏。这个 CAS 是权威生效的线性化点。提交结果未知时按 ChangeID 对账。GeometryVersion 不变，旧记录缺省按原布局版本解释。
+5. 新权威开始按工作索引恢复和投影。旧租约实例保持被围栏。原 NodeID 可注册新 incarnation，但当前布局继续按 Cell 归属限制其数据面操作。
 
-多数派丢失时，Worker 的存活探针继续反映进程状态，就绪探针和权威提交要求有效协调。接管耗时取决于 etcd 认定租约过期、备用探测和事务提交的时间。
+```mermaid
+stateDiagram-v2
+    [*] --> Reserved: 旧租约失效，持久围栏
+    Reserved --> Scanning
+    Scanning --> Scanning: 每批持久化游标
+    Scanning --> Scanning: 原目标 NodeID 新代，从目标索引重扫
+    Scanning --> Publishable: 源作用域耗尽
+    Publishable --> Scanning: 原目标 NodeID 新代
+    Publishable --> Published: 原子发布、写回执、释放围栏
+    Published --> [*]
+```
 
-自动路径支持一次同 Cell 备用替换。多处同时失联、旧式永久成员、未完成的实体迁移以及超出拓扑原子事务预算的 Cell，都需要运维恢复流程。备用轮询和续约各自运行，正常移动仍以既有权威事务中的成员比较为准。
+多数派丢失时，存活探针继续反映进程状态，就绪探针和权威提交要求有效协调。接管时间包括租约失效、备用轮询、批写入和发布。客户端还受到投影、路由刷新、重试和区域缓存有效期影响。处于 Ready 的跨区迁移如果仍有合法目标，由该目标按迁移协议完成，接管等待这项仲裁。
+
+一个 World/Space 同时保留一个计划。计划指定的备用 NodeID 长时间不可用时，重新以同一 NodeID 启动该候选。当前自动协议不支持将未决计划改派到第三个 NodeID。普通永久成员或需要修改边界的变更需走相应运维流程。使用该协议前，先停机升级同一命名空间内的全部写入者。旧二进制不识别注册围栏和独立几何版本。
 
 ```sh
 go test ./tests/distributed -run '^TestAutomaticStandby' -count=1 -v
 go test ./internal/authoritykv -run '^TestEtcdNativeKeepAlive' -count=1 -v
 ```
 
-[etcd v3 Lease API](https://etcd.io/docs/v3.7/dev-guide/api_reference_v3/#service-lease-apietcdserverpbrpcproto) · [持久 Mesh](../architecture/durable-mesh.md)
-
-双 Cell、普通记录的操作上限已有独立复现。在当前单事务预算内，21 个实体可接管，22 个即返回超限。跨事务恢复方案见 [ADR 0012](../adr/0012-staged-standby-failover.md)。
+[分批接管决策](../adr/0012-staged-standby-failover.md) · [原生 etcd 验证](../benchmark/phase-8-staged-failover-results.md) · [etcd v3 Lease API](https://etcd.io/docs/v3.7/dev-guide/api_reference_v3/#service-lease-apietcdserverpbrpcproto)

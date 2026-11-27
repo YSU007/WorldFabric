@@ -44,12 +44,28 @@ func (n *Node) currentObservedSource(source meshreplica.RegionSource) bool {
 
 func (n *Node) observedQueryHandlers(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+mesh.ObservedQueryPath, n.observedQuery)
+	mux.HandleFunc("POST "+mesh.ObservedCandidateQueryPath, n.observedCandidateQuery)
 	mux.HandleFunc("POST "+mesh.ReleaseObserverPath, n.releaseObserver)
 }
 
 func (n *Node) observedQuery(w http.ResponseWriter, r *http.Request) {
 	var req mesh.ObservedQuery
-	if !readRequest(w, r, n.config.Secret, &req) || !n.validObserver(w, req.ObserverOperation) {
+	if !readRequest(w, r, n.config.Secret, &req) {
+		return
+	}
+	n.serveObservedSelection(w, r, req.ObserverOperation, mesh.ReplicaRequest{Bounds: req.Bounds})
+}
+
+func (n *Node) observedCandidateQuery(w http.ResponseWriter, r *http.Request) {
+	var req mesh.ObservedCandidateQuery
+	if !readRequest(w, r, n.config.Secret, &req) {
+		return
+	}
+	n.serveObservedSelection(w, r, req.ObserverOperation, req.Selection())
+}
+
+func (n *Node) serveObservedSelection(w http.ResponseWriter, r *http.Request, operation mesh.ObserverOperation, selection mesh.ReplicaRequest) {
+	if !n.validObserver(w, operation) {
 		return
 	}
 	if n.store != nil {
@@ -58,13 +74,13 @@ func (n *Node) observedQuery(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	attempt, err := n.observedCache().Begin(req.ObserverOperation)
+	attempt, err := n.observedCache().Begin(operation)
 	if err != nil {
 		writeObservedError(w, err)
 		return
 	}
 	defer attempt.Abort()
-	views, err := n.queryRegions(r.Context(), mesh.ReplicaRequest{Bounds: req.Bounds}, attempt)
+	views, err := n.queryRegions(r.Context(), selection, attempt)
 	if err != nil {
 		writeObservedError(w, err)
 		return

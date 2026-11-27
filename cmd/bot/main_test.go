@@ -102,6 +102,20 @@ func TestSLGChunkCoverageFlag(t *testing.T) {
 	}
 }
 
+func TestSLGRetainedObservationRequiresMeshAndBatch(t *testing.T) {
+	for _, args := range [][]string{
+		{"-scenario", "mmo", "-slg-retained-observation"},
+		{"-scenario", "slg", "-slg-retained-observation", "-batch-aoi"},
+		{"-scenario", "slg", "-slg-retained-observation", "-mesh", "unused.json"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := run(context.Background(), args, &stdout, &stderr); code != 2 || stdout.Len() != 0 ||
+			!strings.Contains(stderr.String(), "slg-retained-observation requires the slg scenario, a mesh, and batch-aoi") {
+			t.Fatalf("invalid combination %v: exit %d, stdout=%s stderr=%s", args, code, stdout.String(), stderr.String())
+		}
+	}
+}
+
 func TestWorkloadStartFileMatchesFormalWindow(t *testing.T) {
 	startFile := filepath.Join(t.TempDir(), "formal-workload")
 	args := []string{"-entities", "10", "-observers", "2", "-movers", "2", "-samples", "1",

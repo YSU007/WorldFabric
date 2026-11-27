@@ -27,11 +27,11 @@ type CameraSnapshot struct {
 // CameraSnapshot fetches the world once and indexes the interpolated positions
 // by stable ChunkID, independently of current entity authority.
 func (g *Game) CameraSnapshot(ctx context.Context) (*CameraSnapshot, error) {
-	return g.cameraSnapshot(ctx, nil)
+	return g.cameraSnapshot(ctx, nil, nil)
 }
 
-func (g *Game) cameraSnapshot(ctx context.Context, selections []cameraSelection) (*CameraSnapshot, error) {
-	views, at, err := g.cameraViews(ctx, selections)
+func (g *Game) cameraSnapshot(ctx context.Context, selections []cameraSelection, observer *profile.Observer) (*CameraSnapshot, error) {
+	views, at, err := g.cameraViews(ctx, selections, observer)
 	if err != nil {
 		return nil, err
 	}
@@ -83,9 +83,36 @@ type CapturedCameras struct {
 
 // CaptureCameras captures a shared observation for the specified requests.
 func (g *Game) CaptureCameras(ctx context.Context, requests []CameraRequest) (*CapturedCameras, error) {
+	return g.captureCameras(ctx, nil, requests)
+}
+
+// CaptureCamerasObserved retains the candidate region of a trusted observer
+// when the runtime supports it. The caller owns a stable observer ID and
+// serializes captures with strictly increasing serials. Each scene still
+// evaluates its own actor and requested LOD.
+func (g *Game) CaptureCamerasObserved(ctx context.Context, observer *profile.Observer, requests []CameraRequest) (*CapturedCameras, error) {
+	if observer == nil {
+		return nil, profile.ErrInput
+	}
+	return g.captureCameras(ctx, observer, requests)
+}
+
+// ReleaseCameraObservation drops the observer's retained candidates. The
+// caller serializes release with captures and uses a newer request serial.
+func (g *Game) ReleaseCameraObservation(ctx context.Context, observer *profile.Observer) {
+	if runtime, ok := g.runtime.(profile.ObservedCandidateRuntime); ok && observer != nil {
+		runtime.ReleaseObservation(ctx, observer)
+	}
+}
+
+func (g *Game) captureCameras(ctx context.Context, observer *profile.Observer, requests []CameraRequest) (*CapturedCameras, error) {
 	capture := &CapturedCameras{selections: make([]cameraSelection, len(requests))}
 	if len(requests) == 0 {
-		return capture, ctx.Err()
+		if err := ctx.Err(); err != nil {
+			return capture, err
+		}
+		g.ReleaseCameraObservation(ctx, observer)
+		return capture, nil
 	}
 	for i, request := range requests {
 		selection, err := g.selectCamera(request.Actor, request.Camera)
@@ -94,7 +121,7 @@ func (g *Game) CaptureCameras(ctx context.Context, requests []CameraRequest) (*C
 		}
 		capture.selections[i] = selection
 	}
-	snapshot, err := g.cameraSnapshot(ctx, capture.selections)
+	snapshot, err := g.cameraSnapshot(ctx, capture.selections, observer)
 	if err != nil {
 		return nil, err
 	}

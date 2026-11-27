@@ -2,12 +2,15 @@ package workload
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"math"
 	"strconv"
 	"time"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/profiles/slg"
 )
 
@@ -18,9 +21,10 @@ const (
 
 type slgScenario struct {
 	*environment
-	game   *slg.Game
-	troops []troop
-	origin foundation.Vec2
+	game     *slg.Game
+	troops   []troop
+	origin   foundation.Vec2
+	observer profile.Observer
 }
 
 type troop struct {
@@ -45,7 +49,15 @@ func newSLG(e *environment) (*slgScenario, error) {
 		return nil, err
 	}
 	pos, _, _ := crossing(conf.Bounds, e.config.cells)
-	return &slgScenario{environment: e, game: game, troops: make([]troop, 0, e.config.Movers), origin: pos}, nil
+	scenario := &slgScenario{environment: e, game: game, troops: make([]troop, 0, e.config.Movers), origin: pos}
+	if e.config.SLGRetainedObservation {
+		var nonce [16]byte
+		if _, err := rand.Read(nonce[:]); err != nil {
+			return nil, err
+		}
+		scenario.observer.ID = hex.EncodeToString(nonce[:])
+	}
+	return scenario, nil
 }
 
 func (s *slgScenario) seed(ctx context.Context) error {
@@ -120,7 +132,7 @@ func (s *slgScenario) step(ctx context.Context, round int) {
 			cameras[i] = s.cameraRequest(round, i)
 		}
 		captured, err := measure(&s.work, "camera_snapshot", func() (*slg.CapturedCameras, error) {
-			return s.game.CaptureCameras(ctx, cameras)
+			return s.captureCameras(ctx, cameras)
 		})
 		if err != nil {
 			return
@@ -147,6 +159,22 @@ func (s *slgScenario) step(ctx context.Context, round int) {
 			s.report.VisibleItems += uint64(len(scene.Entities) + len(scene.Chunks))
 		}
 	}
+}
+
+func (s *slgScenario) captureCameras(ctx context.Context, cameras []slg.CameraRequest) (*slg.CapturedCameras, error) {
+	if s.observer.ID == "" {
+		return s.game.CaptureCameras(ctx, cameras)
+	}
+	if s.observer.Serial >= math.MaxUint64-1 {
+		return nil, profile.ErrCapacity
+	}
+	s.observer.Serial++
+	return s.game.CaptureCamerasObserved(ctx, &s.observer, cameras)
+}
+
+func (s *slgScenario) releaseCameraObserver(ctx context.Context) {
+	s.observer.Serial++
+	s.game.ReleaseCameraObservation(ctx, &s.observer)
 }
 
 func (s *slgScenario) cameraRequest(round, observer int) slg.CameraRequest {

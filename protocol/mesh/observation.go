@@ -4,16 +4,18 @@ import (
 	"encoding/hex"
 
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/interest"
 )
 
 const (
-	ObservedQueryPath   = "/internal/v4/observation"
-	ReleaseObserverPath = "/internal/v4/observation/release"
-	ObserverStaleCode   = "observer_stale"
-	ObserverLimitCode   = "observer_limit"
+	ObservedQueryPath          = "/internal/v4/observation"
+	ObservedCandidateQueryPath = "/internal/v4/observation/candidates"
+	ReleaseObserverPath        = "/internal/v4/observation/release"
+	ObserverStaleCode          = "observer_stale"
+	ObserverLimitCode          = "observer_limit"
 )
 
-// ObserverOperation identifies one trusted Gateway request. ValidUntilUnixMS
+// ObserverOperation identifies one trusted observation request. ValidUntilUnixMS
 // bounds how long an already-issued request can be replayed after a release.
 type ObserverOperation struct {
 	World            foundation.WorldID `json:"world"`
@@ -34,4 +36,18 @@ func (o ObserverOperation) ValidIdentity() bool {
 type ObservedQuery struct {
 	ObserverOperation
 	Bounds foundation.Bounds `json:"bounds"`
+}
+
+// ObservedCandidateQuery retains the same conservative selection as the
+// stateless candidate query. It never carries a caller-supplied replica cursor.
+type ObservedCandidateQuery struct {
+	ObserverOperation
+	Bounds        foundation.Bounds       `json:"bounds"`
+	Regions       []foundation.Bounds     `json:"regions,omitempty"`
+	ChunkCoverage *interest.ChunkCoverage `json:"chunk_coverage,omitempty"`
+	GlobalKind    string                  `json:"global_kind,omitempty"`
+}
+
+func (r ObservedCandidateQuery) Selection() ReplicaRequest {
+	return ReplicaRequest{Bounds: r.Bounds, Regions: r.Regions, ChunkCoverage: r.ChunkCoverage, GlobalKind: r.GlobalKind}
 }

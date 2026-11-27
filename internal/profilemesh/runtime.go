@@ -272,15 +272,27 @@ func (r *Runtime) Query(ctx context.Context, region interest.Region) ([]entity.V
 
 // QueryCandidates reads trusted observations for a profile's projected scene.
 func (r *Runtime) QueryCandidates(ctx context.Context, regions []foundation.Bounds, globalKind string) ([]entity.View, error) {
+	request, err := regionCandidates(regions, globalKind)
+	if err != nil {
+		return nil, err
+	}
+	return r.queryCandidates(ctx, request)
+}
+
+func regionCandidates(regions []foundation.Bounds, globalKind string) (mesh.CandidatePageRequest, error) {
 	if len(regions) == 0 || len(regions) > profile.MaxCandidateRegions {
-		return nil, interest.ErrRegion
+		return mesh.CandidatePageRequest{}, interest.ErrRegion
 	}
 	bounds := regions[0]
 	for _, region := range regions[1:] {
 		bounds.Min.X, bounds.Min.Y = min(bounds.Min.X, region.Min.X), min(bounds.Min.Y, region.Min.Y)
 		bounds.Max.X, bounds.Max.Y = max(bounds.Max.X, region.Max.X), max(bounds.Max.Y, region.Max.Y)
 	}
-	return r.queryCandidates(ctx, mesh.CandidatePageRequest{Bounds: bounds, Regions: regions, GlobalKind: globalKind})
+	request := mesh.CandidatePageRequest{Bounds: bounds, Regions: regions, GlobalKind: globalKind}
+	if !request.Selection().ValidSelection() {
+		return mesh.CandidatePageRequest{}, interest.ErrRegion
+	}
+	return request, nil
 }
 
 // QueryChunkCandidates reads a coarse stable-chunk coverage and a global kind.

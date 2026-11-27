@@ -65,6 +65,15 @@ type ChunkCandidateRuntime interface {
 	QueryChunkCandidates(ctx context.Context, bounds foundation.Bounds, coverage *interest.ChunkCoverage, globalKind string) ([]entity.View, error)
 }
 
+// ObservedCandidateRuntime optionally retains the conservative candidate
+// selection of a trusted, serialized observer. Authorization and trajectory
+// projection still belong to the caller.
+type ObservedCandidateRuntime interface {
+	QueryObservedCandidates(context.Context, *Observer, []foundation.Bounds, string) ([]entity.View, error)
+	QueryObservedChunkCandidates(context.Context, *Observer, foundation.Bounds, *interest.ChunkCoverage, string) ([]entity.View, error)
+	ReleaseObservation(context.Context, *Observer)
+}
+
 // SystemRuntime gives a trusted controller the authoritative revision and
 // a conditional, receipt-free velocity update.
 type SystemRuntime interface {

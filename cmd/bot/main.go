@@ -36,6 +36,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 	flags.BoolVar(&config.NPCPatrol, "npc-patrol", false, "enable patrol for background MMO NPCs")
 	flags.BoolVar(&config.BatchAOI, "batch-aoi", false, "reuse one world observation snapshot per round")
 	flags.BoolVar(&config.SLGChunkCoverage, "slg-chunk-coverage", false, "enable Chunk coverage for large SLG camera selections")
+	flags.BoolVar(&config.SLGRetainedObservation, "slg-retained-observation", false, "retain remote candidates across SLG mesh camera batches")
 	flags.IntVar(&config.AOILimit, "aoi-limit", 0, "nearest authorized entities per MMO observation; 0 means unlimited")
 	flags.IntVar(&config.Parallelism, "parallelism", 1, "maximum concurrent MMO inputs or observations per phase (1–256)")
 	flags.IntVar(&config.Movers, "movers", 50, "MMO input senders or SLG marching troops")

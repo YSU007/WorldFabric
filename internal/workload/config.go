@@ -44,6 +44,8 @@ type Config struct {
 
 	// SLGChunkCoverage enables coarse candidates for large SLG camera batches.
 	SLGChunkCoverage bool
+	// SLGRetainedObservation retains remote candidates across SLG mesh batches.
+	SLGRetainedObservation bool
 
 	// WorkloadStarted runs after setup and marks entry into the measured
 	// workload. A callback error aborts before the first round.
@@ -69,6 +71,9 @@ func (c Config) prepare() (runConfig, error) {
 	}
 	if p.SLGChunkCoverage && p.Scenario != "slg" {
 		return p, fmt.Errorf("slg-chunk-coverage requires the slg scenario")
+	}
+	if p.SLGRetainedObservation && (p.Scenario != "slg" || p.MeshPath == "" || !p.BatchAOI) {
+		return p, fmt.Errorf("slg-retained-observation requires the slg scenario, a mesh, and batch-aoi")
 	}
 	if p.AOILimit < 0 || (p.Scenario == "slg" && p.AOILimit != 0) {
 		return p, fmt.Errorf("aoi-limit must be nonnegative and is only supported for mmo")

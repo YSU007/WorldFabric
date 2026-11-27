@@ -36,6 +36,7 @@ type Report struct {
 	NPCPatrol                 bool              `json:"npc_patrol,omitempty"`
 	BatchAOI                  bool              `json:"batch_aoi,omitempty"`
 	SLGChunkCoverage          bool              `json:"slg_chunk_coverage,omitempty"`
+	SLGRetainedObservation    bool              `json:"slg_retained_observation,omitempty"`
 	AOILimit                  int               `json:"aoi_limit,omitempty"`
 	Parallelism               int               `json:"parallelism"`
 	Seed                      int64             `json:"seed"`
@@ -114,7 +115,8 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 		SimulationMode: string(config.mode), Bounds: config.bounds, ChunkSize: config.ChunkSize, Cells: config.Cells, WorldNodes: 1,
 		Entities: config.Entities, Observers: config.Observers, Movers: config.Movers, NPCPatrol: config.NPCPatrol,
 		BatchAOI: config.BatchAOI, SLGChunkCoverage: config.SLGChunkCoverage, AOILimit: config.AOILimit, Parallelism: config.Parallelism,
-		Seed: config.Seed, TickIntervalNS: int64(config.tick),
+		SLGRetainedObservation: config.SLGRetainedObservation,
+		Seed:                   config.Seed, TickIntervalNS: int64(config.tick),
 		RoundsRequested: config.rounds, DurationRequestedNS: int64(config.Duration), Paced: config.Duration > 0 || config.MeshPath != "",
 		WallStarted: time.Now().UTC(), GoVersion: goRuntime.Version(), OS: goRuntime.GOOS, Architecture: goRuntime.GOARCH,
 		LogicalCPUs: goRuntime.NumCPU(), MaxProcs: goRuntime.GOMAXPROCS(0), GitCommit: revision, GitModified: modified,
@@ -134,6 +136,9 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 	startSetup := time.Now()
 	target, err := env.open(ctx)
 	if err == nil {
+		if strategy, ok := target.(*slgScenario); ok && config.SLGRetainedObservation {
+			defer strategy.releaseCameraObserver(ctx)
+		}
 		err = target.seed(ctx)
 	}
 	setupTime := time.Since(startSetup)

@@ -41,7 +41,7 @@ func (g *Game) Camera(ctx context.Context, actor string, camera Camera) (Scene, 
 	if err != nil {
 		return Scene{}, err
 	}
-	views, at, err := g.cameraViews(ctx, []cameraSelection{selection})
+	views, at, err := g.cameraViews(ctx, []cameraSelection{selection}, nil)
 	if err != nil {
 		return Scene{}, err
 	}
@@ -112,7 +112,7 @@ type cameraEntity struct {
 	status MarchStatus
 }
 
-func (g *Game) cameraViews(ctx context.Context, selections []cameraSelection) ([]entity.View, time.Time, error) {
+func (g *Game) cameraViews(ctx context.Context, selections []cameraSelection, observer *profile.Observer) ([]entity.View, time.Time, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, time.Time{}, err
 	}
@@ -124,20 +124,15 @@ func (g *Game) cameraViews(ctx context.Context, selections []cameraSelection) ([
 		}
 		if bounded {
 			if len(regions) == 0 {
+				g.ReleaseCameraObservation(ctx, observer)
 				return nil, g.config.Now().UTC(), nil
 			}
-			if runtime, ok := g.runtime.(profile.CandidateRuntime); ok {
-				kind := ""
-				if troopCandidates {
-					kind = KindTroop
-				}
-				views, err := runtime.QueryCandidates(ctx, regions, kind)
-				if err == nil {
-					return uniqueCameraViews(views), g.config.Now().UTC(), nil
-				}
-				if !errors.Is(err, profile.ErrCandidateQueryUnsupported) {
-					return nil, time.Time{}, err
-				}
+			views, err := g.queryCameraRegions(ctx, observer, regions, cameraGlobalKind(troopCandidates))
+			if err == nil {
+				return uniqueCameraViews(views), g.config.Now().UTC(), nil
+			}
+			if !errors.Is(err, profile.ErrCandidateQueryUnsupported) {
+				return nil, time.Time{}, err
 			}
 			if !troopCandidates {
 				bounds = regions[0]
@@ -146,17 +141,13 @@ func (g *Game) cameraViews(ctx context.Context, selections []cameraSelection) ([
 					bounds.Max.X, bounds.Max.Y = max(bounds.Max.X, region.Max.X), max(bounds.Max.Y, region.Max.Y)
 				}
 			}
-		} else if runtime, ok := g.runtime.(profile.ChunkCandidateRuntime); g.config.CameraChunkCoverage && ok {
+		} else if query := g.cameraChunkQuery(observer); g.config.CameraChunkCoverage && query != nil {
 			envelope, coverage, troopCandidates, err := g.cameraChunkCoverage(ctx, selections)
 			if err != nil {
 				return nil, time.Time{}, err
 			}
 			if coverage != nil {
-				kind := ""
-				if troopCandidates {
-					kind = KindTroop
-				}
-				views, err := runtime.QueryChunkCandidates(ctx, envelope, coverage, kind)
+				views, err := query(ctx, envelope, coverage, cameraGlobalKind(troopCandidates))
 				if err == nil {
 					return uniqueCameraViews(views), g.config.Now().UTC(), nil
 				}
@@ -177,7 +168,37 @@ func (g *Game) cameraViews(ctx context.Context, selections []cameraSelection) ([
 	if err != nil {
 		return nil, time.Time{}, err
 	}
+	g.ReleaseCameraObservation(ctx, observer)
 	return uniqueCameraViews(views), g.config.Now().UTC(), nil
+}
+
+func cameraGlobalKind(troops bool) string {
+	if troops {
+		return KindTroop
+	}
+	return ""
+}
+
+func (g *Game) queryCameraRegions(ctx context.Context, observer *profile.Observer, regions []foundation.Bounds, kind string) ([]entity.View, error) {
+	if runtime, ok := g.runtime.(profile.ObservedCandidateRuntime); ok && observer != nil {
+		return runtime.QueryObservedCandidates(ctx, observer, regions, kind)
+	}
+	if runtime, ok := g.runtime.(profile.CandidateRuntime); ok {
+		return runtime.QueryCandidates(ctx, regions, kind)
+	}
+	return nil, profile.ErrCandidateQueryUnsupported
+}
+
+func (g *Game) cameraChunkQuery(observer *profile.Observer) func(context.Context, foundation.Bounds, *interest.ChunkCoverage, string) ([]entity.View, error) {
+	if runtime, ok := g.runtime.(profile.ObservedCandidateRuntime); ok && observer != nil {
+		return func(ctx context.Context, bounds foundation.Bounds, coverage *interest.ChunkCoverage, kind string) ([]entity.View, error) {
+			return runtime.QueryObservedChunkCandidates(ctx, observer, bounds, coverage, kind)
+		}
+	}
+	if runtime, ok := g.runtime.(profile.ChunkCandidateRuntime); ok {
+		return runtime.QueryChunkCandidates
+	}
+	return nil
 }
 
 // cameraRegions computes a conservative union for stored positions. The

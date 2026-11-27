@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/interest"
 	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/protocol/mesh"
@@ -26,17 +27,60 @@ func (r *Runtime) QueryObserved(ctx context.Context, observer *profile.Observer,
 		return nil, interest.ErrRegion
 	}
 	request := mesh.ObservedQuery{ObserverOperation: r.observerOperation(observer), Bounds: region.Bounds()}
+	results, err := r.queryObserved(ctx, observer, mesh.ObservedQueryPath, request, func(ctx context.Context) ([]entity.View, error) {
+		return r.Query(ctx, region)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(results, func(view entity.View) bool { return !region.Contains(view.Position) }), nil
+}
+
+func (r *Runtime) QueryObservedCandidates(ctx context.Context, observer *profile.Observer, regions []foundation.Bounds, globalKind string) ([]entity.View, error) {
+	request, err := regionCandidates(regions, globalKind)
+	if err != nil {
+		return nil, err
+	}
+	return r.queryObservedCandidates(ctx, observer, request)
+}
+
+func (r *Runtime) QueryObservedChunkCandidates(ctx context.Context, observer *profile.Observer, bounds foundation.Bounds,
+	coverage *interest.ChunkCoverage, globalKind string,
+) ([]entity.View, error) {
+	request := mesh.CandidatePageRequest{Bounds: bounds, ChunkCoverage: coverage, GlobalKind: globalKind}
+	if coverage == nil || !request.Selection().ValidSelection() {
+		return nil, interest.ErrRegion
+	}
+	return r.queryObservedCandidates(ctx, observer, request)
+}
+
+func (r *Runtime) queryObservedCandidates(ctx context.Context, observer *profile.Observer, candidates mesh.CandidatePageRequest) ([]entity.View, error) {
+	if observer == nil {
+		return nil, profile.ErrInput
+	}
+	request := mesh.ObservedCandidateQuery{ObserverOperation: r.observerOperation(observer), Bounds: candidates.Bounds,
+		Regions: candidates.Regions, ChunkCoverage: candidates.ChunkCoverage, GlobalKind: candidates.GlobalKind}
+	// An entity of GlobalKind may project into the selection while its stored
+	// position is elsewhere. Return the conservative candidate set untouched.
+	return r.queryObserved(ctx, observer, mesh.ObservedCandidateQueryPath, request,
+		func(ctx context.Context) ([]entity.View, error) { return r.queryCandidates(ctx, candidates) })
+}
+
+func (r *Runtime) queryObserved(ctx context.Context, observer *profile.Observer, path string, request any,
+	fallback func(context.Context) ([]entity.View, error),
+) ([]entity.View, error) {
 	var results []entity.View
 	var ingress string
 	oldIngress := observer.Route
 	first := max(0, slices.Index(r.endpoints, oldIngress))
 	err := r.eachEndpoint(ctx, first, func(endpoint string) error {
 		var views []entity.View
-		err := mesh.Call(ctx, r.guardClient, endpoint, mesh.ObservedQueryPath, r.internal, request, &views)
+		err := mesh.Call(ctx, r.guardClient, endpoint, path, r.internal, request, &views)
 		if err != nil {
 			var status *mesh.HTTPError
 			if mesh.ResponseLimited(err) || errors.As(err, &status) &&
-				(status.MissingRoute() || status.Status == http.StatusTooManyRequests && status.Code == mesh.ObserverLimitCode) {
+				(status.MissingRoute() || status.Code == mesh.CandidateUnsupported ||
+					status.Status == http.StatusTooManyRequests && status.Code == mesh.ObserverLimitCode) {
 				return nil
 			}
 			return err
@@ -48,12 +92,10 @@ func (r *Runtime) QueryObserved(ctx context.Context, observer *profile.Observer,
 		return nil, err
 	}
 	if ingress == "" {
-		results, err = r.Query(ctx, region)
+		results, err = fallback(ctx)
 		if err != nil {
 			return nil, err
 		}
-	} else {
-		results = slices.DeleteFunc(results, func(view entity.View) bool { return !region.Contains(view.Position) })
 	}
 	observer.Route = ingress
 	if oldIngress != "" && oldIngress != ingress {

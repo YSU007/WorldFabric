@@ -8,12 +8,15 @@ import (
 )
 
 var (
-	ErrInvalid       = errors.New("invalid authority store input")
-	ErrRejected      = errors.New("authority store rejected request")
-	ErrUnavailable   = errors.New("authority store unavailable")
-	ErrResultUnknown = errors.New("authority transaction result unknown")
-	ErrReadLimit     = errors.New("authority read exceeds backend response size")
-	ErrReadMissing   = errors.New("authority changed read requires all requested keys")
+	ErrInvalid  = errors.New("invalid authority store input")
+	ErrRejected = errors.New("authority store rejected request")
+	// ErrTransactionLimit means the backend rejected an entire transaction
+	// before any write because its operation count or request size was too large.
+	ErrTransactionLimit = fmt.Errorf("%w: transaction limit exceeded", ErrRejected)
+	ErrUnavailable      = errors.New("authority store unavailable")
+	ErrResultUnknown    = errors.New("authority transaction result unknown")
+	ErrReadLimit        = errors.New("authority read exceeds backend response size")
+	ErrReadMissing      = errors.New("authority changed read requires all requested keys")
 )
 
 type Value struct {

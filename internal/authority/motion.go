@@ -16,10 +16,12 @@ import (
 )
 
 const (
-	// MaxMotionBatch bounds both entity comparisons and successful writes,
-	// leaving headroom for the two shared fences under default etcd limits.
-	MaxMotionBatch = 32
-	maxMotionBytes = 768 << 10
+	// MaxMotionBatch bounds the number of entities in a same-cell transaction.
+	MaxMotionBatch = 48
+	// Count both comparisons and writes against the operation budget. The
+	// member and topology checks and any work-index writes share this budget.
+	maxMotionOperations = 128
+	maxMotionBytes      = 768 << 10
 )
 
 var (
@@ -215,7 +217,7 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 			encodedBytes += len(key) + len(workIndexV1)
 			writes = append(writes, authoritykv.Write{Key: key, Data: workIndexV1})
 		}
-		if encodedBytes > maxMotionBytes {
+		if len(checks)+len(writes) > maxMotionOperations || encodedBytes > maxMotionBytes {
 			return nil, false, ErrMotionLimit
 		}
 		results = append(results, result)
@@ -229,6 +231,9 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 		ok, err = s.kv.Transact(ctx, checks, writes)
 	}
 	if err != nil {
+		if len(records) > 1 && errors.Is(err, authoritykv.ErrTransactionLimit) && !errors.Is(err, authoritykv.ErrResultUnknown) {
+			return nil, false, errors.Join(ErrMotionLimit, err)
+		}
 		return nil, false, err
 	}
 	if !ok {

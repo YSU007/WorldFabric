@@ -469,11 +469,19 @@ func (e *Etcd) postReading(ctx context.Context, endpoint, path string, data []by
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
 		var status struct {
+			Code    int    `json:"code"`
 			Message string `json:"message"`
 		}
 		raw, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
-		_ = json.Unmarshal(raw, &status)
+		decodeErr := json.Unmarshal(raw, &status)
 		failure := fmt.Errorf("etcd HTTP %d: %s", response.StatusCode, status.Message)
+		const invalidArgument = 3 // gRPC InvalidArgument in the etcd v3 gateway.
+		if path == txnPath && response.StatusCode == http.StatusBadRequest && decodeErr == nil && status.Code == invalidArgument {
+			switch status.Message {
+			case "etcdserver: too many operations in txn request", "etcdserver: request is too large":
+				return nil, errors.Join(ErrTransactionLimit, failure)
+			}
+		}
 		if response.StatusCode >= 400 && response.StatusCode < 500 && response.StatusCode != http.StatusRequestTimeout && response.StatusCode != 499 {
 			return nil, errors.Join(ErrRejected, failure)
 		}

@@ -81,6 +81,45 @@ func TestEtcdDistinguishesGatewayRejection(t *testing.T) {
 	}
 }
 
+func TestEtcdRecognizesOnlyExplicitTransactionCapacityRejections(t *testing.T) {
+	const operationLimit = "etcdserver: too many operations in txn request"
+	for _, tc := range []struct {
+		name    string
+		status  int
+		code    int
+		message string
+		cause   error
+	}{
+		{"operations", http.StatusBadRequest, 3, operationLimit, ErrTransactionLimit},
+		{"request_size", http.StatusBadRequest, 3, "etcdserver: request is too large", ErrTransactionLimit},
+		{"authentication", http.StatusBadRequest, 3, "etcdserver: authentication failed, invalid user ID or password", ErrRejected},
+		{"no_space", http.StatusTooManyRequests, 8, "etcdserver: mvcc: database space exceeded", ErrRejected},
+		{"unknown_failure", http.StatusServiceUnavailable, 3, operationLimit, ErrResultUnknown},
+		{"wrong_grpc_code", http.StatusBadRequest, 8, operationLimit, ErrRejected},
+		{"different_message", http.StatusBadRequest, 3, operationLimit + " (proxy)", ErrRejected},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tc.status)
+				if err := json.NewEncoder(w).Encode(map[string]any{"code": tc.code, "message": tc.message}); err != nil {
+					t.Error(err)
+				}
+			}))
+			defer h.Close()
+			e, err := NewEtcd([]string{h.URL}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ok, revision, err := e.TransactRevision(context.Background(), nil, []Write{{Key: "k", Data: []byte("v")}})
+			wantLimit := tc.cause == ErrTransactionLimit
+			if ok || revision != 0 || !errors.Is(err, tc.cause) || errors.Is(err, ErrTransactionLimit) != wantLimit ||
+				errors.Is(err, ErrRejected) != (tc.cause != ErrResultUnknown) {
+				t.Fatalf("TransactRevision = %t, %d, %v, want %v", ok, revision, err, tc.cause)
+			}
+		})
+	}
+}
+
 func TestEtcdListPinsFirstRevision(t *testing.T) {
 	testEtcdListPages(t, defaultRangeSize, func(e *Etcd) ([]Value, error) {
 		return e.List(context.Background(), "p/")

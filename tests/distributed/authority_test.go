@@ -391,8 +391,9 @@ func (c *authorityCluster) awaitView(endpoint string, region foundation.Bounds, 
 }
 
 const (
-	readyPath      = "/internal/v2/ready"
-	batchReadyPath = "/internal/v3/ready-batch"
+	readyPath         = "/internal/v2/ready"
+	batchReadyPath    = "/internal/v3/ready-batch"
+	batchActivatePath = "/internal/v3/activate-batch"
 )
 
 type readyGate struct {
@@ -401,16 +402,18 @@ type readyGate struct {
 }
 
 type readyProxy struct {
-	endpoint           string
-	rejectReady        atomic.Bool
-	dropNextReady      atomic.Bool
-	holdNextReady      atomic.Pointer[readyGate]
-	dropNextBatchReady atomic.Bool
-	rejectBatchReady   atomic.Bool
-	batchReadyCalls    atomic.Uint64
-	batchDrops         atomic.Uint64
-	rejected           atomic.Uint64
-	dropped            atomic.Uint64
+	endpoint              string
+	rejectReady           atomic.Bool
+	dropNextReady         atomic.Bool
+	holdNextReady         atomic.Pointer[readyGate]
+	dropNextBatchReady    atomic.Bool
+	rejectBatchReady      atomic.Bool
+	rejectBatchActivation atomic.Bool
+	batchActivationDrops  atomic.Uint64
+	batchReadyCalls       atomic.Uint64
+	batchDrops            atomic.Uint64
+	rejected              atomic.Uint64
+	dropped               atomic.Uint64
 }
 
 var errDroppedReady = errors.New("test dropped the successful Ready HTTP response")
@@ -470,6 +473,11 @@ func startReadyProxy(t *testing.T, upstream string) *readyProxy {
 					http.NotFound(w, request)
 					return
 				}
+			}
+			if request.URL.Path == batchActivatePath && fault.rejectBatchActivation.Load() {
+				fault.batchActivationDrops.Add(1)
+				http.Error(w, "test relay disconnected from batch activation", http.StatusServiceUnavailable)
+				return
 			}
 			if request.URL.Path == readyPath && fault.rejectReady.Load() {
 				fault.rejected.Add(1)

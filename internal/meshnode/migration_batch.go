@@ -141,6 +141,7 @@ func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Re
 func (n *Node) runTickHandoffBatch(ctx context.Context, records []authority.Record, task tickHandoffTask, now time.Time) error {
 	started := time.Now()
 	batch, err := n.beginTickHandoffBatch(ctx, records, task, now)
+	n.load.observeHandoffBatchStage(handoffBatchPrepare, started, err)
 	if ctx.Err() != nil && len(batch.indices) == 0 {
 		return ctx.Err()
 	}
@@ -186,27 +187,35 @@ func batchRefs(moves []mesh.MigrationNotice) []authority.HandoffRef {
 func (n *Node) executeHandoffBatch(ctx context.Context, records []authority.Record, batch tickHandoffBatch) error {
 	target := mesh.Identity{Node: batch.target.Node, Incarnation: batch.target.Incarnation}
 	refs := batchRefs(batch.notice.Moves)
+	started := time.Now()
 	for _, stage := range []authority.Stage{authority.Frozen, authority.Transferring} {
 		if _, err := n.store.AdvanceBatch(ctx, n.identity(), batch.notice.Source, target, refs, stage); err != nil {
+			n.load.observeHandoffBatchStage(handoffBatchFreeze, started, err)
 			return err
 		}
 	}
+	n.load.observeHandoffBatchStage(handoffBatchFreeze, started, nil)
+
+	started = time.Now()
 	readyErr := n.callHandoffBatch(ctx, batch, readyBatchPath)
-	// The durable Committing CAS can validate a Ready that was persisted
-	// even when its RPC result was lost.
-	if _, err := n.store.AdvanceBatch(ctx, n.identity(), batch.notice.Source, target, refs, authority.Committing); err != nil {
-		return errors.Join(readyErr, err)
-	}
+	n.load.observeHandoffBatchStage(handoffBatchReady, started, readyErr)
+
+	// Commit checks durable Ready and both members, even if the peer's
+	// response was delayed, lost, or acknowledged before writing Ready.
+	started = time.Now()
 	committed, err := n.store.AdvanceBatch(ctx, n.identity(), batch.notice.Source, target, refs, authority.Committed)
+	n.load.observeHandoffBatchStage(handoffBatchCommit, started, err)
 	if err != nil {
-		return err
+		return errors.Join(readyErr, err)
 	}
 	for i, record := range committed {
 		records[batch.indices[i]] = record
 	}
-	// Projection publication is recoverable from the work index and
-	// committed ownership. An activation response is best effort.
-	_ = n.callHandoffBatch(ctx, batch, activateBatchPath)
+	// Wait for target publication when reachable. A lost notice or
+	// acknowledgement is recoverable from the durable owner and work index.
+	started = time.Now()
+	err = n.callHandoffBatch(ctx, batch, activateBatchPath)
+	n.load.observeHandoffBatchStage(handoffBatchActivate, started, err)
 	return nil
 }
 
@@ -264,11 +273,11 @@ func (n *Node) acceptHandoffBatch(ctx context.Context, notice mesh.MigrationBatc
 		_, err := n.store.AdvanceBatch(ctx, n.identity(), notice.Source, n.identity(), refs, stage)
 		return err
 	}
-	n.motionMu.RLock()
-	next, err := n.store.AdvanceBatch(ctx, n.identity(), notice.Source, n.identity(), refs, stage)
-	n.motionMu.RUnlock()
+	// Activation publishes an already committed snapshot. It never
+	// changes the authority row, so local motion need not yield its lock.
+	confirmed, err := n.store.ConfirmHandoffBatch(ctx, n.identity(), notice.Source, refs)
 	if err != nil {
 		return err
 	}
-	return n.install(next...)
+	return n.install(confirmed...)
 }

@@ -13,14 +13,16 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
-func TestBatchMotionHandoffWithUncertainOrLegacyReady(t *testing.T) {
+func TestBatchMotionHandoffPeerFaults(t *testing.T) {
 	for _, scenario := range []struct {
-		name       string
-		drop       bool
-		legacyPeer bool
+		name           string
+		dropReady      bool
+		legacyPeer     bool
+		dropActivation bool
 	}{
-		{name: "lost-batch-ready-ack", drop: true},
+		{name: "lost-batch-ready-ack", dropReady: true},
 		{name: "legacy-ready-endpoint", legacyPeer: true},
+		{name: "lost-batch-activation-notice", dropActivation: true},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			const tickInterval = 2 * time.Second
@@ -30,8 +32,9 @@ func TestBatchMotionHandoffWithUncertainOrLegacyReady(t *testing.T) {
 				config.ScopedWorkIndex = true
 				config.RevisionedWorkIndex = true
 			})
-			cluster.eastProxy.dropNextBatchReady.Store(scenario.drop)
+			cluster.eastProxy.dropNextBatchReady.Store(scenario.dropReady)
 			cluster.eastProxy.rejectBatchReady.Store(scenario.legacyPeer)
+			cluster.eastProxy.rejectBatchActivation.Store(scenario.dropActivation)
 			backend, err := authoritykv.NewEtcd([]string{cluster.store}, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -77,7 +80,7 @@ func TestBatchMotionHandoffWithUncertainOrLegacyReady(t *testing.T) {
 			if calls := cluster.eastProxy.batchReadyCalls.Load(); calls != 1 {
 				t.Fatalf("expected one peer request for the motion cohort, got %d", calls)
 			}
-			if scenario.drop && cluster.eastProxy.batchDrops.Load() != 1 {
+			if scenario.dropReady && cluster.eastProxy.batchDrops.Load() != 1 {
 				t.Fatal("test did not intercept the successful batch Ready response")
 			}
 			// The new owner may already have integrated later ticks. The
@@ -90,6 +93,9 @@ func TestBatchMotionHandoffWithUncertainOrLegacyReady(t *testing.T) {
 				}
 				if len(views) != 1 || views[0].ID != entities[0].Entity || views[0].Version < 2 || views[0].Position.X < 1 {
 					return fmt.Errorf("waiting for the transferred entity view: %+v", views)
+				}
+				if scenario.dropActivation && cluster.eastProxy.batchActivationDrops.Load() != 1 {
+					return fmt.Errorf("waiting for the proxy to drop the batch activation notice")
 				}
 				return nil
 			})

@@ -95,9 +95,13 @@ func (c *loadCounters) writeTickStageMetrics(out io.Writer) {
 		durationMetric = "dwe_world_durable_tick_stage_duration_seconds"
 		failureMetric  = "dwe_world_durable_tick_stage_failures_total"
 	)
-	io.WriteString(out, "# HELP "+durationMetric+" Wall time of durable tick stage attempts.\n# TYPE "+durationMetric+" histogram\n")
-	for i, stage := range tickStageNames {
-		m := &c.tickStages[i]
+	writeStageMetrics(out, durationMetric, failureMetric, "durable tick", tickStageNames[:], c.tickStages[:])
+}
+
+func writeStageMetrics(out io.Writer, durationMetric, failureMetric, description string, stages []string, observations []tickStageMetrics) {
+	io.WriteString(out, "# HELP "+durationMetric+" Wall time of "+description+" stage attempts.\n# TYPE "+durationMetric+" histogram\n")
+	for i, stage := range stages {
+		m := &observations[i]
 		var count uint64
 		for b, upper := range tickDurationBounds {
 			count += m.buckets[b].Load()
@@ -108,10 +112,10 @@ func (c *loadCounters) writeTickStageMetrics(out io.Writer) {
 		fmt.Fprintf(out, "%s_count{stage=%q} %d\n", durationMetric, stage, count)
 		fmt.Fprintf(out, "%s_sum{stage=%q} %g\n", durationMetric, stage, float64(m.nanos.Load())/float64(time.Second))
 	}
-	io.WriteString(out, "# HELP "+failureMetric+" Durable tick stage attempts reporting a cause.\n# TYPE "+failureMetric+" counter\n")
-	for i, stage := range tickStageNames {
+	io.WriteString(out, "# HELP "+failureMetric+" Stage attempts reporting a cause.\n# TYPE "+failureMetric+" counter\n")
+	for i, stage := range stages {
 		for k, cause := range tickFailureCauses {
-			fmt.Fprintf(out, "%s{stage=%q,cause=%q} %d\n", failureMetric, stage, cause.name, c.tickStages[i].failures[k].Load())
+			fmt.Fprintf(out, "%s{stage=%q,cause=%q} %d\n", failureMetric, stage, cause.name, observations[i].failures[k].Load())
 		}
 	}
 }

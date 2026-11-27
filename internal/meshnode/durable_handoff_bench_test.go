@@ -3,6 +3,7 @@ package meshnode
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -95,6 +96,52 @@ func TestDurableHandoffTickControlledCohort(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+func TestBatchActivationPublishesWhileMotionHoldsWriteLock(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	fixture := newControlledHandoff(t, ctx, authoritykv.NewMemory(), 1, true)
+	source, target := fixture.nodes[0], fixture.nodes[1]
+	// Hold the target's sample-to-motion-CAS barrier through the source
+	// Tick and through the first target read of its public projection.
+	target.motionMu.Lock()
+	defer target.motionMu.Unlock()
+	done := make(chan error, 1)
+	go func() { done <- fixture.tick(ctx, 0) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal("the source Tick waited for the target motion lock")
+	}
+
+	region := fixture.bounds[1]
+	if visible := target.localReplicas(region); len(visible) != handoffCohortWidth {
+		t.Fatalf("activation returned without publishing the cohort: %d replicas", len(visible))
+	}
+	if stale := source.localReplicas(fixture.bounds[0]); len(stale) != 0 {
+		t.Fatalf("source still publishes %d departed entities", len(stale))
+	}
+	before := fixture.before[0]
+	_, err := source.store.Commit(ctx, source.identity(), before, authority.Update{State: before.State})
+	if !errors.Is(err, authority.ErrFenced) {
+		t.Fatalf("displaced source attempted a write: got %v, expected a fence", err)
+	}
+	fixture.verifyAndReverse(t, ctx, 0)
+
+	for i, name := range handoffBatchStageNames {
+		metric := &source.load.handoffBatchStages[i]
+		var count uint64
+		for j := range metric.buckets {
+			count += metric.buckets[j].Load()
+		}
+		if count != 1 {
+			t.Fatalf("stage %s recorded %d attempts, expected one", name, count)
+		}
 	}
 }
 
@@ -245,7 +292,9 @@ func (f *controlledHandoff) verifyAndReverse(tb testing.TB, ctx context.Context,
 	modeBatched := source.config.DurableHandoffBatch
 	peerPerTick := uint64(2 * handoffCohortWidth)
 	expectedBatches := uint64(0)
+	durableStage := authority.Forwarding
 	if modeBatched {
+		durableStage = authority.Committed
 		peerPerTick = 2
 		expectedBatches = uint64(step/2 + 1)
 	}
@@ -283,7 +332,7 @@ func (f *controlledHandoff) verifyAndReverse(tb testing.TB, ctx context.Context,
 		if !target.owns(row) || row.Authority.Entity != f.ids[i] || row.Authority.Epoch != before.Authority.Epoch+1 ||
 			row.Fencing == before.Fencing || row.State.Position != want || row.State.Version != before.State.Version+1 ||
 			row.State.ViewVersion != before.State.ViewVersion+1 || row.Migration == nil ||
-			row.Migration.Stage != authority.Forwarding {
+			row.Migration.Stage != durableStage {
 			tb.Fatalf("tick %d: unexpected canonical transfer: %+v", step, row)
 		}
 		view := views[i]

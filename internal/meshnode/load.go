@@ -22,6 +22,7 @@ type loadCounters struct {
 	handoffBatches         atomic.Uint64
 	batchedHandoffs        atomic.Uint64
 	handoffBatchRecoveries atomic.Uint64
+	handoffBatchStages     [handoffBatchStageCount]tickStageMetrics
 
 	tickLength atomic.Int64
 	tickLag    atomic.Int64

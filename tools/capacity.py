@@ -124,6 +124,8 @@ def run_case(args, scenario, workers, binaries):
             settings["durable_tick_parallelism"] = args.durable_tick_parallelism
         if args.durable_handoff_batch:
             settings["durable_handoff_batch"] = True
+        if args.durable_sealed_ready:
+            settings["durable_sealed_ready"] = True
         config.write_text(json.dumps(settings))
         config.chmod(0o600)
         store = services.enter_context(process([
@@ -231,6 +233,8 @@ def main():
                         help="maximum concurrent slow jobs per durable Worker tick (engine default 4)")
     parser.add_argument("--durable-handoff-batch", action="store_true",
                         help="batch pure fixed-tick handoffs in the durable Worker")
+    parser.add_argument("--durable-sealed-ready", action="store_true",
+                        help="enable exact sealed Ready on the loopback Workers")
     parser.add_argument("--world-size", type=int, default=4096)
     parser.add_argument("--chunk-size", type=int, default=16)
     parser.add_argument("--tick-hz", type=int, default=20)
@@ -256,6 +260,8 @@ def main():
         validate_tick_arguments(args)
     except ValueError as err:
         parser.error(str(err))
+    if args.durable_sealed_ready and not args.durable_handoff_batch:
+        parser.error("durable-sealed-ready requires durable-handoff-batch")
     if args.samples is not None and args.samples < 1:
         parser.error("samples must be positive")
     if args.aoi_limit < 0:

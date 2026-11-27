@@ -137,29 +137,37 @@ func (s *Store) observeHandoffBatch(ctx context.Context, actor, source, target m
 		if err != nil {
 			return handoffBatchObservation{}, err
 		}
-		m := current.Migration
-		if current.Deleted || m == nil || m.ID != entry.ID || m.Source != source || m.Target != target ||
-			m.Key != nil || m.Effect != nil || m.Stage == Recovering ||
-			phase(m.Stage) < phase(Preparing) || phase(m.Stage) > phase(Forwarding) ||
-			m.GeometryVersion != topology.EffectiveGeometryVersion() || m.SourceEpoch == 0 || m.TargetEpoch == 0 ||
-			m.TargetEpoch != m.SourceEpoch+1 || m.SourceFencing == "" || !validSnapshot(entry.Entity, m.Destination) {
-			return handoffBatchObservation{}, ErrConflict
+		if err := validateHandoffBatchRow(current, entry, source, target, actor, member, topology, group); err != nil {
+			return handoffBatchObservation{}, err
 		}
-		if inProgress(m) && (current.State.Kind != m.Destination.Kind ||
-			!singleMotionStep(current.State, m.Destination) || !sameTimers(current.Timers, m.Timers)) {
-			return handoffBatchObservation{}, ErrConflict
-		}
-		if (actor == target && member.Cell != m.TargetCell) || (actor == source && member.Cell != m.SourceCell) {
-			return handoffBatchObservation{}, ErrFenced
-		}
-		if group == nil {
-			group = m
-		} else if m.SourceCell != group.SourceCell || m.TargetCell != group.TargetCell || m.GeometryVersion != group.GeometryVersion {
-			return handoffBatchObservation{}, ErrConflict
-		}
+		group = current.Migration
 		records[i] = current
 	}
 	return handoffBatchObservation{
 		reads: reads, member: member, memberCheck: memberCheck, topology: topology, records: records,
 	}, nil
+}
+
+func validateHandoffBatchRow(current Record, entry HandoffRef, source, target, actor mesh.Identity,
+	member mesh.Member, topology topologySnapshot, previous *Migration,
+) error {
+	m := current.Migration
+	if current.Deleted || m == nil || m.ID != entry.ID || m.Source != source || m.Target != target ||
+		m.Key != nil || m.Effect != nil || m.Stage == Recovering ||
+		phase(m.Stage) < phase(Preparing) || phase(m.Stage) > phase(Forwarding) ||
+		m.GeometryVersion != topology.EffectiveGeometryVersion() || m.SourceEpoch == 0 || m.TargetEpoch == 0 ||
+		m.TargetEpoch != m.SourceEpoch+1 || m.SourceFencing == "" || !validSnapshot(entry.Entity, m.Destination) {
+		return ErrConflict
+	}
+	if inProgress(m) && (current.State.Kind != m.Destination.Kind ||
+		!singleMotionStep(current.State, m.Destination) || !sameTimers(current.Timers, m.Timers)) {
+		return ErrConflict
+	}
+	if (actor == target && member.Cell != m.TargetCell) || (actor == source && member.Cell != m.SourceCell) {
+		return ErrFenced
+	}
+	if previous != nil && (m.SourceCell != previous.SourceCell || m.TargetCell != previous.TargetCell || m.GeometryVersion != previous.GeometryVersion) {
+		return ErrConflict
+	}
+	return nil
 }

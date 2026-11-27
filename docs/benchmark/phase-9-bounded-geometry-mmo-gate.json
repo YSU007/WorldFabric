@@ -1,0 +1,332 @@
+{
+  "report": {
+    "scenario": "mmo",
+    "distribution": "cross",
+    "backend": "mesh",
+    "simulation_mode": "hybrid",
+    "bounds": {
+      "Min": {
+        "X": 0,
+        "Y": 0
+      },
+      "Max": {
+        "X": 4096,
+        "Y": 4096
+      }
+    },
+    "chunk_size": 16,
+    "cells": 2,
+    "world_nodes": 2,
+    "ingress_endpoints": 2,
+    "entities_requested": 1000,
+    "entities_spawned": 1000,
+    "observers": 128,
+    "movers": 128,
+    "batch_aoi": true,
+    "aoi_limit": 512,
+    "parallelism": 16,
+    "seed": 42,
+    "tick_interval_ns": 50000000,
+    "rounds_requested": 1200,
+    "rounds_completed": 133,
+    "duration_requested_ns": 60000000000,
+    "paced": true,
+    "wall_started": "2026-11-27T08:37:00.422378Z",
+    "workload_started_unix_ns": 1795768629721001000,
+    "workload_ended_unix_ns": 1795768689819205333,
+    "go_version": "go1.27.1",
+    "os": "darwin",
+    "architecture": "arm64",
+    "logical_cpus": 10,
+    "gomaxprocs": 4,
+    "git_commit": "2825a12adcedac31795467727ab9cab672645077",
+    "git_modified": false,
+    "setup": {
+      "attempts": 1001,
+      "errors": 0,
+      "successful_per_second": 107.65144666606692,
+      "error_rate": 0,
+      "elapsed_ns": 9298528083,
+      "operations": {
+        "discover": {
+          "attempts": 1,
+          "errors": 0,
+          "successful_per_second": 0.10754390276330361,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 4292750,
+            "p95": 4292750,
+            "p99": 4292750,
+            "p99_9": 4292750,
+            "max": 4292750
+          }
+        },
+        "join_player": {
+          "attempts": 128,
+          "errors": 0,
+          "successful_per_second": 13.765619553702862,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 8541166,
+            "p95": 17878000,
+            "p99": 25700167,
+            "p99_9": 30598750,
+            "max": 30598750
+          }
+        },
+        "spawn_npc": {
+          "attempts": 872,
+          "errors": 0,
+          "successful_per_second": 93.77828320960074,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 8281000,
+            "p95": 17049917,
+            "p99": 21184208,
+            "p99_9": 35877375,
+            "max": 35877375
+          }
+        }
+      }
+    },
+    "workload": {
+      "attempts": 34314,
+      "errors": 0,
+      "successful_per_second": 570.9654786001341,
+      "error_rate": 0,
+      "elapsed_ns": 60098204333,
+      "operations": {
+        "input": {
+          "attempts": 17024,
+          "errors": 0,
+          "successful_per_second": 283.2696948093689,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 52218291,
+            "p95": 77888125,
+            "p99": 106354291,
+            "p99_9": 158439541,
+            "max": 244495292
+          }
+        },
+        "observation_frame": {
+          "attempts": 133,
+          "errors": 0,
+          "successful_per_second": 2.2130444906981945,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 12974792,
+            "p95": 28838125,
+            "p99": 45794667,
+            "p99_9": 50610041,
+            "max": 50610041
+          }
+        },
+        "observe": {
+          "attempts": 17024,
+          "errors": 0,
+          "successful_per_second": 283.2696948093689,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 118542,
+            "p95": 2717083,
+            "p99": 4596750,
+            "p99_9": 16302125,
+            "max": 30526125
+          }
+        },
+        "profile_tick": {
+          "attempts": 133,
+          "errors": 0,
+          "successful_per_second": 2.2130444906981945,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 2375,
+            "p95": 4375,
+            "p99": 11750,
+            "p99_9": 38833,
+            "max": 38833
+          }
+        }
+      }
+    },
+    "runtime": {
+      "heap_alloc_bytes": 6336000,
+      "heap_in_use_bytes": 8159232,
+      "allocated_bytes": 2069590832,
+      "allocations": 12003346,
+      "gc_cycles": 820,
+      "gc_pause_ns": 104291084,
+      "go_user_cpu_seconds": 10.448125527999998
+    },
+    "http": {
+      "requests": 34574,
+      "request_payload_bytes": 3358417,
+      "response_payload_bytes": 25824706,
+      "payload_bytes_per_second": 485590.5983196824
+    },
+    "cadence_lag_ns": {
+      "p50": 26881765375,
+      "p95": 50618133250,
+      "p99": 52617372625,
+      "p99_9": 53033663875,
+      "max": 53033663875
+    },
+    "visible_items": 1823347,
+    "arrivals": 0,
+    "marches_pending": 0,
+    "mmo_phase_latency_ns": {
+      "input": {
+        "p50": 431083042,
+        "p95": 496169834,
+        "p99": 696876625,
+        "p99_9": 701383500,
+        "max": 701383500
+      },
+      "observe": {
+        "p50": 17950333,
+        "p95": 36321333,
+        "p99": 55671542,
+        "p99_9": 55912459,
+        "max": 55912459
+      }
+    }
+  },
+  "worker_cadence": {
+    "workload_started_unix_ns": 1795768629721001000,
+    "workload_ended_unix_ns": 1795768689819205333,
+    "workload_ns": 60098204333,
+    "workers": {
+      "node-0": {
+        "samples": 238,
+        "scrape_errors": 0,
+        "status": "measured",
+        "covered_ns": 59914970542,
+        "coverage": 0.9969510937467496,
+        "max_sample_gap_ns": 263143396,
+        "attempts": 1147,
+        "failures": 0,
+        "successes": 1147,
+        "attempt_hz": 19.14379644392816,
+        "success_hz": 19.14379644392816
+      },
+      "node-1": {
+        "samples": 238,
+        "scrape_errors": 0,
+        "status": "measured",
+        "covered_ns": 59914904250,
+        "coverage": 0.9969499906855063,
+        "max_sample_gap_ns": 265701479,
+        "attempts": 940,
+        "failures": 0,
+        "successes": 940,
+        "attempt_hz": 15.68891767026399,
+        "success_hz": 15.68891767026399
+      }
+    },
+    "sample_interval_ms": 250,
+    "gate": {
+      "min_success_hz": 18.0,
+      "min_coverage": 0.8,
+      "failures": [
+        "node-1: 15.689 successful Tick Hz below 18"
+      ]
+    }
+  },
+  "first_last_worker_samples": {
+    "node-0": [
+      {
+        "worker": "node-0",
+        "started_unix_ns": 1795768629798971000,
+        "started_monotonic_ns": 4325725831565708,
+        "attempts": 198,
+        "failures": 0,
+        "ended_monotonic_ns": 4325725832681875,
+        "ended_unix_ns": 1795768629800090000
+      },
+      {
+        "worker": "node-0",
+        "started_unix_ns": 1795768689713702000,
+        "started_monotonic_ns": 4325785746589333,
+        "attempts": 1345,
+        "failures": 0,
+        "ended_monotonic_ns": 4325785747599333,
+        "ended_unix_ns": 1795768689714714000
+      }
+    ],
+    "node-1": [
+      {
+        "worker": "node-1",
+        "started_unix_ns": 1795768629800114000,
+        "started_monotonic_ns": 4325725832707333,
+        "attempts": 198,
+        "failures": 0,
+        "ended_monotonic_ns": 4325725833415000,
+        "ended_unix_ns": 1795768629800822000
+      },
+      {
+        "worker": "node-1",
+        "started_unix_ns": 1795768689714733000,
+        "started_monotonic_ns": 4325785747618625,
+        "attempts": 1138,
+        "failures": 0,
+        "ended_monotonic_ns": 4325785748312208,
+        "ended_unix_ns": 1795768689715427000
+      }
+    ]
+  },
+  "handoff_stage_metrics": {
+    "node-0": {
+      "before": {
+        "prepare_count": "0",
+        "prepare_sum": "0",
+        "freeze_transfer_count": "0",
+        "freeze_transfer_sum": "0",
+        "peer_ready_count": "0",
+        "peer_ready_sum": "0",
+        "commit_count": "0",
+        "commit_sum": "0",
+        "peer_activate_count": "0",
+        "peer_activate_sum": "0"
+      },
+      "after": {
+        "prepare_count": "54",
+        "prepare_sum": "0.893776413",
+        "freeze_transfer_count": "53",
+        "freeze_transfer_sum": "1.547290374",
+        "peer_ready_count": "53",
+        "peer_ready_sum": "0.806692251",
+        "commit_count": "53",
+        "commit_sum": "0.843077036",
+        "peer_activate_count": "53",
+        "peer_activate_sum": "0.330162374"
+      }
+    },
+    "node-1": {
+      "before": {
+        "prepare_count": "0",
+        "prepare_sum": "0",
+        "freeze_transfer_count": "0",
+        "freeze_transfer_sum": "0",
+        "peer_ready_count": "0",
+        "peer_ready_sum": "0",
+        "commit_count": "0",
+        "commit_sum": "0",
+        "peer_activate_count": "0",
+        "peer_activate_sum": "0"
+      },
+      "after": {
+        "prepare_count": "44",
+        "prepare_sum": "0.952967331",
+        "freeze_transfer_count": "40",
+        "freeze_transfer_sum": "1.24414367",
+        "peer_ready_count": "40",
+        "peer_ready_sum": "0.788875417",
+        "commit_count": "40",
+        "commit_sum": "0.775003997",
+        "peer_activate_count": "40",
+        "peer_activate_sum": "0.389099791"
+      }
+    }
+  }
+}

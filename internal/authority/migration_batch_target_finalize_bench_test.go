@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"testing"
 	"time"
-
-	"distributed_world_engine/engine/foundation"
 )
 
 func BenchmarkNativeTargetFinalize(b *testing.B) {
@@ -32,10 +30,6 @@ func benchmarkNativeTargetFinalize(b *testing.B, width int, targetCommit bool) {
 	for range b.N {
 		request, prepared := seedTickHandoffBatch(b, s, source, target, width, 64, targetCommit)
 		before := *transport
-		ids := make([]foundation.EntityID, len(request.Moves))
-		for i, move := range request.Moves {
-			ids[i] = move.Entity
-		}
 		b.StartTimer()
 		var rows []Record
 		var err error
@@ -45,7 +39,7 @@ func benchmarkNativeTargetFinalize(b *testing.B, width int, targetCommit bool) {
 				_, err = s.ConfirmFinalizedTickHandoffBatch(ctx, target, source, request.Moves)
 			}
 			if err == nil {
-				rows, err = s.ReadHandoffBatch(ctx, ids)
+				rows, err = s.ConfirmFinalizedTickHandoffBatch(ctx, target, source, request.Moves)
 			}
 		} else {
 			err = s.MarkHandoffBatchReady(ctx, target, source, request.Moves)

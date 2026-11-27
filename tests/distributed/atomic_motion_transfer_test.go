@@ -1,11 +1,14 @@
 package distributed_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -26,7 +29,7 @@ import (
 
 func TestAtomicMotionTransferSurvivesSourceDeathBeforeReady(t *testing.T) {
 	const targetX = 2.
-	fixture := newAtomicMotionFixture(t, 1, batchReadyPath, readyPath)
+	fixture := newAtomicMotionFixture(t, 1, atomicMotionFault{batchPath: batchReadyPath, scalarPath: readyPath})
 	c, store, before := fixture.cluster, fixture.store, fixture.before
 
 	ctx, cancel := context.WithTimeout(c.ctx, 25*time.Second)
@@ -155,7 +158,7 @@ func TestAtomicMotionTransferSurvivesTargetDeathAfterCommit(t *testing.T) {
 	// The first three-second step lands at x=29 from x=-1. A subsequent
 	// tick stops the velocity at the world edge without another public move.
 	const velocity, targetX = 10., 29.
-	fixture := newAtomicMotionFixture(t, velocity, batchActivatePath, "")
+	fixture := newAtomicMotionFixture(t, velocity, atomicMotionFault{batchPath: batchActivatePath})
 	c, store := fixture.cluster, fixture.store
 	ctx, cancel := context.WithTimeout(c.ctx, 30*time.Second)
 	defer cancel()
@@ -219,7 +222,7 @@ func TestAtomicMotionTransferSurvivesTargetDeathAfterCommit(t *testing.T) {
 	}
 
 	fixture.allow()
-	startAtomicMotionTarget(c, "atomic-motion-east-restarted", fixture.relay)
+	c.eastProcess = startAtomicMotionWorker(c, "atomic-motion-east-restarted", "east", c.east, fixture.relay, c.store)
 	recovered := make(map[foundation.EntityID]authority.Record, len(committed))
 	waitFor(t, ctx, "replacement target rebinds the committed migration", func(ctx context.Context) error {
 		member, err := store.Member(ctx, "east")
@@ -277,6 +280,180 @@ func TestAtomicMotionTransferSurvivesTargetDeathAfterCommit(t *testing.T) {
 	}
 }
 
+func TestAtomicMotionTransferTargetRecoversAfterReadySourceDeath(t *testing.T) {
+	const velocity, targetX = 10., 29.
+	var allowCommit func()
+	var recovering *sync.Map
+	fixture := newAtomicMotionFixture(t, velocity, atomicMotionFault{
+		batchPath: batchReadyPath, scalarPath: readyPath, holdACK: true,
+		storeEndpoint: func(c *authorityCluster) string {
+			var endpoint string
+			endpoint, allowCommit, recovering = fenceMotionCommitUntilSourceExpiry(c)
+			return endpoint
+		},
+	})
+	c, store := fixture.cluster, fixture.store
+	ctx, cancel := context.WithTimeout(c.ctx, 35*time.Second)
+	defer cancel()
+	var notice mesh.MigrationBatchNotice
+	select {
+	case notice = <-fixture.reached:
+		// East returned success after persisting Ready. West has not received it.
+		c.westProcess.stop()
+	case <-ctx.Done():
+		t.Fatalf("target did not acknowledge durable batch Ready: %v", ctx.Err())
+	}
+	if notice.Source.Node != "west" || len(notice.Moves) != atomicMotionCohortSize {
+		t.Fatalf("wrong cohort reached durable Ready: %+v", notice)
+	}
+
+	ready := make(map[foundation.EntityID]authority.Record, len(notice.Moves))
+	var readyRevision int64
+	var target mesh.Identity
+	for _, ref := range notice.Moves {
+		original, known := fixture.before[ref.Entity]
+		record, err := store.Get(ctx, ref.Entity)
+		move := record.Migration
+		if err != nil || !known || move == nil || move.ID != ref.MigrationID || move.Stage != authority.TargetReady ||
+			move.Source != notice.Source || move.Target.Node != "east" || move.TargetFencing != "" ||
+			record.Authority != original.Authority || record.Fencing != original.Fencing ||
+			move.SourceEpoch != original.Authority.Epoch || move.TargetEpoch != original.Authority.Epoch+1 ||
+			move.Destination.Position != (foundation.Vec2{X: targetX, Y: original.State.Position.Y}) ||
+			move.Destination.Version != original.State.Version+1 || move.Destination.ViewVersion != original.State.ViewVersion+1 ||
+			!reflect.DeepEqual(record.State, original.State) || !reflect.DeepEqual(record.Timers, original.Timers) {
+			t.Fatalf("entity %d was not durably Ready under the old authority: %+v, %v", ref.Entity, record, err)
+		}
+		if readyRevision == 0 {
+			readyRevision, target = record.Revision, move.Target
+		}
+		if record.Revision != readyRevision || move.Target != target {
+			t.Fatalf("batch Ready did not persist once with the same target: %+v", record)
+		}
+		ready[ref.Entity] = record
+	}
+	if len(ready) != atomicMotionCohortSize {
+		t.Fatalf("Ready contained duplicate cohort IDs: %+v", notice)
+	}
+	waitFor(t, ctx, "the Ready cohort's source lease expires", func(ctx context.Context) error {
+		if err := store.CheckMember(ctx, notice.Source); !errors.Is(err, authority.ErrNoMember) {
+			return fmt.Errorf("source membership not yet absent: %v", err)
+		}
+		return store.CheckMember(ctx, target)
+	})
+	region := c.config.Bounds
+	region.Min.X = 0.25
+	var premature []entity.View
+	if err := c.call(ctx, c.east, "/v1/query", region, &premature); err != nil || len(premature) != 0 {
+		t.Fatalf("destination exposed Ready state before commit: %+v, %v", premature, err)
+	}
+	chosen := ready[notice.Moves[0].Entity]
+	request := haCommand(chosen.Authority.Entity, "ready-source-lost-operation", "settled", "once")
+	if _, err := c.command(ctx, c.east, request); !httpStatus(err, http.StatusServiceUnavailable) {
+		t.Fatalf("destination command before commit did not fail closed: %v", err)
+	}
+	for id, snapshot := range ready {
+		row, err := store.Get(ctx, id)
+		if err != nil || !reflect.DeepEqual(row, snapshot) {
+			t.Fatalf("authority changed before lease-expiry recovery for entity %d: %+v, %v", id, row, err)
+		}
+	}
+
+	fixture.allow()
+	allowCommit()
+	recovered := make(map[foundation.EntityID]authority.Record, len(ready))
+	waitFor(t, ctx, "same destination process recovers every original Ready migration", func(ctx context.Context) error {
+		if err := store.CheckMember(ctx, target); err != nil {
+			return fmt.Errorf("original Ready target lost membership: %w", err)
+		}
+		for id, snapshot := range ready {
+			row, err := store.GetActive(ctx, id)
+			move := row.Migration
+			if err != nil || move == nil || move.ID != snapshot.Migration.ID || move.Stage != authority.Committed ||
+				move.Source != notice.Source || move.Target != target ||
+				row.Authority.Node != target.Node || row.Authority.Incarnation != target.Incarnation ||
+				row.Authority.Epoch != snapshot.Authority.Epoch+1 || row.Authority.Epoch != move.TargetEpoch ||
+				row.Fencing == "" || row.Fencing != move.TargetFencing || row.Fencing == snapshot.Fencing ||
+				!reflect.DeepEqual(move.Destination, snapshot.Migration.Destination) ||
+				row.State.Position != move.Destination.Position || row.State.ViewVersion != move.Destination.ViewVersion ||
+				row.State.Version != move.Destination.Version+1 || row.State.Velocity != (foundation.Vec2{}) ||
+				!reflect.DeepEqual(row.Timers, snapshot.Timers) {
+				return fmt.Errorf("entity %d has not recovered its original Ready migration: %+v, %v", id, row, err)
+			}
+			if worker, observed := recovering.Load(move.ID); !observed || worker != target {
+				return fmt.Errorf("entity %d committed without an observed destination Recovering transaction", id)
+			}
+			recovered[id] = row
+		}
+		return nil
+	})
+	if err := store.CheckMember(ctx, notice.Source); !errors.Is(err, authority.ErrNoMember) {
+		t.Fatalf("source returned before destination completed recovery: %v", err)
+	}
+
+	waitFor(t, ctx, "recovered entities are projected once each", func(ctx context.Context) error {
+		var views []entity.View
+		if err := c.call(ctx, c.east, "/v1/query", region, &views); err != nil {
+			return err
+		}
+		if len(views) != len(recovered) {
+			return fmt.Errorf("visible cohort has %d entities, want %d", len(views), len(recovered))
+		}
+		seen := make(map[foundation.EntityID]bool, len(views))
+		for _, view := range views {
+			row, known := recovered[view.ID]
+			if !known || seen[view.ID] || view.Position != row.State.Position || view.Version != row.State.ViewVersion ||
+				len(view.Components["settled"]) != 0 {
+				return fmt.Errorf("unexpected view after target recovery: %+v", view)
+			}
+			seen[view.ID] = true
+		}
+		return nil
+	})
+
+	// Process late frames and an old writer after the original ingress resumes.
+	c.westProcess = c.startWorker("atomic-motion-west-after-durable-ready", "west")
+	for _, path := range []string{batchReadyPath, batchActivatePath} {
+		err := mesh.Call(ctx, c.client, c.east, path, c.config.Secret, notice, nil)
+		if err != nil && !httpStatus(err, http.StatusConflict) && !httpStatus(err, http.StatusServiceUnavailable) {
+			t.Fatalf("unexpected response to late %s: %v", path, err)
+		}
+	}
+	stale := mesh.RoutedCommandV2{Authority: chosen.Authority, Fencing: chosen.Fencing, Request: request}
+	if err := mesh.Call(ctx, c.client, c.west, "/internal/v2/command", c.config.Secret, stale, nil); !httpStatus(err, http.StatusConflict) {
+		t.Fatalf("old source fence accepted after destination recovery: %v", err)
+	}
+	for id, snapshot := range recovered {
+		row, err := store.GetActive(ctx, id)
+		if err != nil || !reflect.DeepEqual(row, snapshot) {
+			t.Fatalf("late protocol replay or old writer changed entity %d: %+v, %v", id, row, err)
+		}
+	}
+	want := recovered[chosen.Authority.Entity]
+	if owner := c.awaitCommand(c.west, request); owner != want.Authority {
+		t.Fatalf("business retry used the wrong authority: %+v", owner)
+	}
+	first, err := store.GetActive(ctx, chosen.Authority.Entity)
+	if err != nil || first.State.ViewVersion != want.State.ViewVersion+1 ||
+		string(first.State.Components["settled"].Data) != "once" {
+		t.Fatalf("business retry did not settle once: %+v, %v", first, err)
+	}
+	if owner := c.awaitCommand(c.east, request); owner != want.Authority {
+		t.Fatalf("business replay used the wrong authority: %+v", owner)
+	}
+	if replayed, err := store.GetActive(ctx, chosen.Authority.Entity); err != nil || !reflect.DeepEqual(replayed, first) {
+		t.Fatalf("duplicate CommandID rewrote settled state: %+v, %v", replayed, err)
+	}
+	receipts := 0
+	if _, err := store.ReplayJournal(ctx, 0, func(entry authority.JournalEntry) error {
+		if entry.Entity == chosen.Authority.Entity && entry.ID == "command:"+request.ID {
+			receipts++
+		}
+		return nil
+	}); err != nil || receipts != 1 {
+		t.Fatalf("business operation produced %d durable receipts: %v", receipts, err)
+	}
+}
+
 const atomicMotionCohortSize = 5
 
 type atomicMotionFixture struct {
@@ -290,7 +467,14 @@ type atomicMotionFixture struct {
 	allow     func()
 }
 
-func newAtomicMotionFixture(t *testing.T, velocity float64, batchPath, scalarPath string) *atomicMotionFixture {
+type atomicMotionFault struct {
+	batchPath     string
+	scalarPath    string
+	holdACK       bool
+	storeEndpoint func(*authorityCluster) string
+}
+
+func newAtomicMotionFixture(t *testing.T, velocity float64, fault atomicMotionFault) *atomicMotionFixture {
 	t.Helper()
 	const sourceX = -1.
 	c := startAuthorityCluster(t, func(config *mesh.Config) {
@@ -300,9 +484,13 @@ func newAtomicMotionFixture(t *testing.T, velocity float64, batchPath, scalarPat
 		config.RevisionedWorkIndex = true
 		config.DurableHandoffBatch = true
 	})
-	relay, reached, allow := holdMotionHandoff(t, c.east, batchPath, scalarPath)
+	storeEndpoint := c.store
+	if fault.storeEndpoint != nil {
+		storeEndpoint = fault.storeEndpoint(c)
+	}
+	relay, reached, allow := holdMotionHandoff(t, c.east, fault)
 	c.eastProcess.stop()
-	startAtomicMotionTarget(c, "atomic-motion-east", relay)
+	c.eastProcess = startAtomicMotionWorker(c, "atomic-motion-east", "east", c.east, relay, storeEndpoint)
 
 	backend, err := authoritykv.NewEtcd([]string{c.store}, c.client)
 	if err != nil {
@@ -316,7 +504,7 @@ func newAtomicMotionFixture(t *testing.T, velocity float64, batchPath, scalarPat
 
 	// Start the source tick clock immediately before creating the cohort.
 	c.westProcess.stop()
-	c.westProcess = c.startWorker("atomic-motion-west", "west")
+	c.westProcess = startAtomicMotionWorker(c, "atomic-motion-west", "west", c.west, c.west, storeEndpoint)
 	before := make(map[foundation.EntityID]authority.Record, atomicMotionCohortSize)
 	at := time.Now().UTC().Add(time.Hour)
 	for i := range atomicMotionCohortSize {
@@ -347,15 +535,16 @@ func newAtomicMotionFixture(t *testing.T, velocity float64, batchPath, scalarPat
 	}
 }
 
-func startAtomicMotionTarget(c *authorityCluster, name, relay string) {
+func startAtomicMotionWorker(c *authorityCluster, name, node, endpoint, advertise, storeEndpoint string) *serviceProcess {
 	c.t.Helper()
-	c.eastProcess = startService(c.t, c.work, name, c.world,
-		"-mesh", c.configPath, "-node", "east", "-listen", strings.TrimPrefix(c.east, "http://"),
-		"-advertise", relay, "-directory", c.directory, "-store", c.store)
-	waitHealthy(c.t, c.ctx, name, c.client, c.east, c.eastProcess)
+	process := startService(c.t, c.work, name, c.world,
+		"-mesh", c.configPath, "-node", node, "-listen", strings.TrimPrefix(endpoint, "http://"),
+		"-advertise", advertise, "-directory", c.directory, "-store", storeEndpoint)
+	waitHealthy(c.t, c.ctx, name, c.client, endpoint, process)
+	return process
 }
 
-func holdMotionHandoff(t *testing.T, east, batchPath, scalarPath string) (string, <-chan mesh.MigrationBatchNotice, func()) {
+func holdMotionHandoff(t *testing.T, east string, fault atomicMotionFault) (string, <-chan mesh.MigrationBatchNotice, func()) {
 	t.Helper()
 	upstream, err := url.Parse(east)
 	if err != nil {
@@ -368,15 +557,26 @@ func holdMotionHandoff(t *testing.T, east, batchPath, scalarPath string) (string
 	release := make(chan struct{})
 	reached := make(chan mesh.MigrationBatchNotice, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !blocked.Load() || (r.URL.Path != batchPath && r.URL.Path != scalarPath) {
+		if !blocked.Load() || (r.URL.Path != fault.batchPath && r.URL.Path != fault.scalarPath) {
 			reverse.ServeHTTP(w, r)
 			return
 		}
-		if r.URL.Path == batchPath {
+		if r.URL.Path == fault.batchPath {
+			body, err := readMotionRelayBody(r, mesh.MaxBody)
 			var notice mesh.MigrationBatchNotice
-			if err := json.NewDecoder(r.Body).Decode(&notice); err != nil {
+			if err != nil || json.Unmarshal(body, &notice) != nil {
 				http.Error(w, "invalid motion batch notice in test", http.StatusBadRequest)
 				return
+			}
+			if fault.holdACK {
+				reply := httptest.NewRecorder()
+				reverse.ServeHTTP(reply, r)
+				if reply.Code != http.StatusOK {
+					maps.Copy(w.Header(), reply.Header())
+					w.WriteHeader(reply.Code)
+					_, _ = w.Write(reply.Body.Bytes())
+					return
+				}
 			}
 			select {
 			case reached <- notice:
@@ -398,4 +598,79 @@ func holdMotionHandoff(t *testing.T, east, batchPath, scalarPath string) (string
 		server.Close()
 	})
 	return server.URL, reached, allow
+}
+
+func readMotionRelayBody(request *http.Request, limit int64) ([]byte, error) {
+	body, err := io.ReadAll(io.LimitReader(request.Body, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(body)) > limit {
+		return nil, errors.New("relay request exceeds size limit")
+	}
+	_ = request.Body.Close()
+	request.Body = io.NopCloser(bytes.NewReader(body))
+	return body, nil
+}
+
+// fenceMotionCommitUntilSourceExpiry allows durable Ready and membership
+// traffic while preventing either Worker from committing under a live
+// source lease. It records Recovering writes after the gate is lifted.
+func fenceMotionCommitUntilSourceExpiry(c *authorityCluster) (string, func(), *sync.Map) {
+	c.t.Helper()
+	target, err := url.Parse(c.store)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	reverse := httputil.NewSingleHostReverseProxy(target)
+	var fenced atomic.Bool
+	fenced.Store(true)
+	recovering := new(sync.Map)
+	namespace := authority.Namespace(c.config.World, c.config.Space)
+	recordPrefix := "authority/" + base64.RawURLEncoding.EncodeToString([]byte(namespace)) + "/records/"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v3/kv/txn" {
+			reverse.ServeHTTP(w, r)
+			return
+		}
+		body, err := readMotionRelayBody(r, 2<<20)
+		var txn struct {
+			Success []struct {
+				Put struct {
+					Key   []byte `json:"key"`
+					Value []byte `json:"value"`
+				} `json:"request_put"`
+			} `json:"success"`
+		}
+		if err != nil || json.Unmarshal(body, &txn) != nil {
+			http.Error(w, "invalid etcd transaction in motion test", http.StatusBadRequest)
+			return
+		}
+		for _, op := range txn.Success {
+			if !strings.HasPrefix(string(op.Put.Key), recordPrefix) {
+				continue
+			}
+			var row struct {
+				Migration *authority.Migration `json:"migration"`
+			}
+			if err := json.Unmarshal(op.Put.Value, &row); err != nil {
+				http.Error(w, "invalid authority record in motion test", http.StatusBadRequest)
+				return
+			}
+			if row.Migration == nil {
+				continue
+			}
+			stage := row.Migration.Stage
+			if fenced.Load() && (stage == authority.Committing || stage == authority.Recovering || stage == authority.Committed) {
+				http.Error(w, "commit gated until the source lease expiry is observed", http.StatusServiceUnavailable)
+				return
+			}
+			if stage == authority.Recovering {
+				recovering.Store(row.Migration.ID, row.Migration.Target)
+			}
+		}
+		reverse.ServeHTTP(w, r)
+	}))
+	c.t.Cleanup(server.Close)
+	return server.URL, func() { fenced.Store(false) }, recovering
 }

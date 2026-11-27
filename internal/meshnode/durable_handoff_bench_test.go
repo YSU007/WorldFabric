@@ -29,19 +29,19 @@ func BenchmarkDurableHandoffTick(b *testing.B) {
 		b.Run(fmt.Sprintf("parallelism=%d", parallelism), func(b *testing.B) {
 			for _, variant := range controlledHandoffVariants {
 				b.Run(variant.name, func(b *testing.B) {
-					benchmarkDurableHandoffTick(b, parallelism, variant.batch)
+					benchmarkDurableHandoffTick(b, parallelism, variant.batch, variant.cohort)
 				})
 			}
 		})
 	}
 }
 
-func benchmarkDurableHandoffTick(b *testing.B, parallelism int, batch bool) {
+func benchmarkDurableHandoffTick(b *testing.B, parallelism int, batch bool, cohort int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	b.StopTimer()
 	kv, requests := controlledHandoffBackend(b)
-	fixture := newControlledHandoff(b, ctx, kv, parallelism, batch)
+	fixture := newControlledHandoffCohort(b, ctx, kv, parallelism, batch, cohort)
 	const warmTicks = 2
 	for step := range warmTicks {
 		if err := fixture.tick(ctx, step); err != nil {
@@ -68,15 +68,18 @@ func benchmarkDurableHandoffTick(b *testing.B, parallelism int, batch bool) {
 	if _, native := kv.(*authoritykv.Etcd); native {
 		b.ReportMetric(float64(kvRequests)/float64(b.N), "kv_http/op")
 	}
-	b.ReportMetric(handoffCohortWidth, "crossings/op")
+	b.ReportMetric(float64(cohort), "crossings/op")
 }
 
 var controlledHandoffVariants = [...]struct {
-	name  string
-	batch bool
+	name   string
+	batch  bool
+	cohort int
 }{
-	{name: "scalar"},
-	{name: "batch", batch: true},
+	{name: "scalar", cohort: handoffCohortWidth},
+	{name: "batch", batch: true, cohort: handoffCohortWidth},
+	{name: "singleton-scalar", cohort: 1},
+	{name: "singleton-batch", batch: true, cohort: 1},
 }
 
 func TestDurableHandoffTickControlledCohort(t *testing.T) {
@@ -86,7 +89,7 @@ func TestDurableHandoffTickControlledCohort(t *testing.T) {
 				t.Run(variant.name, func(t *testing.T) {
 					ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 					defer cancel()
-					fixture := newControlledHandoff(t, ctx, authoritykv.NewMemory(), parallelism, variant.batch)
+					fixture := newControlledHandoffCohort(t, ctx, authoritykv.NewMemory(), parallelism, variant.batch, variant.cohort)
 					for step := range 2 {
 						if err := fixture.tick(ctx, step); err != nil {
 							t.Fatal(err)
@@ -189,6 +192,11 @@ type controlledHandoff struct {
 
 func newControlledHandoff(tb testing.TB, ctx context.Context, kv authoritykv.Store, parallelism int, batch bool) *controlledHandoff {
 	tb.Helper()
+	return newControlledHandoffCohort(tb, ctx, kv, parallelism, batch, handoffCohortWidth)
+}
+
+func newControlledHandoffCohort(tb testing.TB, ctx context.Context, kv authoritykv.Store, parallelism int, batch bool, cohort int) *controlledHandoff {
+	tb.Helper()
 	suffix, err := randomID()
 	if err != nil {
 		tb.Fatal(err)
@@ -201,7 +209,7 @@ func newControlledHandoff(tb testing.TB, ctx context.Context, kv authoritykv.Sto
 			{Min: foundation.Vec2{X: -2}, Max: foundation.Vec2{Y: handoffCohortWidth}},
 			{Min: foundation.Vec2{}, Max: foundation.Vec2{X: 2, Y: handoffCohortWidth}},
 		},
-		ids: make([]foundation.EntityID, 0, handoffCohortWidth),
+		ids: make([]foundation.EntityID, 0, cohort),
 	}
 	tb.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -271,7 +279,7 @@ func newControlledHandoff(tb testing.TB, ctx context.Context, kv authoritykv.Sto
 			tb.Fatal(err)
 		}
 	}
-	for i := range handoffCohortWidth {
+	for i := range cohort {
 		row, err := store.Create(ctx, fixture.nodes[0].identity(), entity.Spec{
 			Kind: "mover", Position: foundation.Vec2{X: -1, Y: float64(i)}, Velocity: foundation.Vec2{X: 2},
 			Components: map[string]entity.Component{
@@ -297,8 +305,9 @@ func (f *controlledHandoff) tick(ctx context.Context, step int) error {
 func (f *controlledHandoff) verifyAndReverse(tb testing.TB, ctx context.Context, step int) {
 	tb.Helper()
 	source, target := f.nodes[step%2], f.nodes[(step+1)%2]
+	cohort := len(f.ids)
 	modeBatched := source.config.DurableHandoffBatch
-	peerPerTick := uint64(2 * handoffCohortWidth)
+	peerPerTick := uint64(2 * cohort)
 	expectedBatches := uint64(0)
 	durableStage := authority.Forwarding
 	if modeBatched {
@@ -309,7 +318,7 @@ func (f *controlledHandoff) verifyAndReverse(tb testing.TB, ctx context.Context,
 	if got := f.peerRequests.Load(); got != peerPerTick*uint64(step+1) {
 		tb.Fatalf("tick %d: peer requests total=%d", step, got)
 	}
-	if got := source.load.handoffs.Load(); got != handoffCohortWidth*uint64(step/2+1) {
+	if got := source.load.handoffs.Load(); got != uint64(cohort)*uint64(step/2+1) {
 		tb.Fatalf("tick %d: source recorded %d handoffs", step, got)
 	}
 	if got := source.load.handoffBatches.Load(); got != expectedBatches ||
@@ -324,11 +333,11 @@ func (f *controlledHandoff) verifyAndReverse(tb testing.TB, ctx context.Context,
 	x := float64(1 - 2*(step%2))
 	region := foundation.Bounds{Min: foundation.Vec2{X: x}, Max: foundation.Vec2{X: x, Y: handoffCohortWidth}}
 	views, err := target.Query(ctx, region)
-	if err != nil || len(views) != handoffCohortWidth {
+	if err != nil || len(views) != cohort {
 		tb.Fatalf("tick %d: target query returned %d movers: %v", step, len(views), err)
 	}
 	replicas := target.localReplicas(region)
-	if len(replicas) != handoffCohortWidth {
+	if len(replicas) != cohort {
 		tb.Fatalf("tick %d: target projects %d movers", step, len(replicas))
 	}
 	if stale := source.localReplicas(f.bounds[step%2]); len(stale) != 0 {
@@ -361,7 +370,7 @@ func (f *controlledHandoff) verifyAndReverse(tb testing.TB, ctx context.Context,
 	}
 	// The benchmark alternates one fixed cohort. Only this isolated fixture's
 	// old, terminal intent rows are removed between iterations.
-	f.prune(tb, ctx, f.prefix+"migrations/", handoffCohortWidth)
+	f.prune(tb, ctx, f.prefix+"migrations/", cohort)
 }
 
 func (f *controlledHandoff) prune(tb testing.TB, ctx context.Context, prefix string, count int) {

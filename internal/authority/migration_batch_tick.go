@@ -38,7 +38,7 @@ type TickHandoffPreparation struct {
 func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, request TickHandoffBatch) (TickHandoffPreparation, error) {
 	var result TickHandoffPreparation
 	count := len(request.Moves)
-	if count < 2 || count > MaxHandoffBatch {
+	if count == 0 || count > MaxHandoffBatch {
 		return result, ErrHandoffBatchLimit
 	}
 	if !validIdentity(actor) {
@@ -150,7 +150,7 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 		changed = append(changed, len(records))
 		records = append(records, prepared)
 	}
-	if len(result.Included) < 2 {
+	if len(result.Included) == 0 {
 		return TickHandoffPreparation{}, ErrHandoffBatchLimit
 	}
 	if _, err := s.writeHandoffBatch(ctx, plan.checks, plan.writes, records, changed); err != nil {

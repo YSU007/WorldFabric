@@ -55,12 +55,12 @@ func (n *Node) runTickJobs(ctx context.Context, records []authority.Record, jobs
 		return err
 	}
 	run := func(job int) error { return runSingle(jobs[job]) }
-	if n.config.DurableHandoffBatch && countJobs > 1 {
+	if n.config.DurableHandoffBatch && countJobs != 0 {
 		tasks := n.groupTickHandoffs(records, jobs, now)
 		countJobs = len(tasks)
 		run = func(job int) error {
 			task := tasks[job]
-			if len(task.indices) > 1 {
+			if task.cell != "" {
 				return n.runTickHandoffBatch(ctx, records, task, now)
 			}
 			return runSingle(task.indices[0])

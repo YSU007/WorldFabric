@@ -161,6 +161,34 @@ func TestBeginTickHandoffBatchFencesSnapshot(t *testing.T) {
 	}
 }
 
+func TestBeginTickHandoffBatchKeepsOnlyEligibleSingleton(t *testing.T) {
+	ctx := context.Background()
+	kv := &handoffKV{Memory: authoritykv.NewMemory()}
+	s, source, target := setupTopology(t, kv)
+	starts := batchStarts(t, s, source, target, 2)
+	request := tickBatchRequest(target, starts)
+	due := starts[0].Expected
+	due, err := s.Commit(ctx, source, due, Update{State: due.State, Timers: []Timer{{
+		ID: "due", At: request.Cutoff, Command: entity.Command{Kind: entity.Move, Target: due.Authority.Entity, Vector: foundation.Vec2{X: 6}},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	kv.batchReads, kv.pointReads, kv.writes = 0, 0, 0
+	prepared, err := s.BeginTickHandoffBatch(ctx, source, request)
+	if err != nil || !reflect.DeepEqual(prepared.Included, []int{1}) {
+		t.Fatalf("expected one eligible move, got %+v, %v", prepared, err)
+	}
+	assertReadCounts(t, kv, 1, 1)
+	if live := storedRecord(t, s, due.Authority.Entity); live.Revision != due.Revision || live.Migration != nil {
+		t.Fatalf("row with due timer was modified: %+v", live)
+	}
+	ref := request.Moves[1]
+	if live := storedRecord(t, s, ref.Entity); live.Migration == nil || live.Migration.ID != ref.ID || live.Migration.Stage != Transferring {
+		t.Fatalf("eligible row did not enter Transferring: %+v", live)
+	}
+}
+
 func TestBeginTickHandoffBatchRetainsUnknownIntent(t *testing.T) {
 	ctx := context.Background()
 	kv := &handoffKV{Memory: authoritykv.NewMemory()}

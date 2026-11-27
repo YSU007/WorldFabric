@@ -21,6 +21,7 @@ type tickTopologyKV struct {
 	canonicalReads    int
 	fusedReads        int
 	snapshotReads     int
+	scopeSnapshot     func(context.Context, string) ([]authoritykv.Value, int64, error)
 	afterSnapshot     func(int64)
 	beforeExactMotion func()
 	beforeCanonical   func(count int, fused bool) error
@@ -41,7 +42,11 @@ func (kv *tickTopologyKV) List(ctx context.Context, prefix string) ([]authorityk
 }
 
 func (kv *tickTopologyKV) ListRevision(ctx context.Context, prefix string) ([]authoritykv.Value, int64, error) {
-	values, revision, err := kv.Memory.ListRevision(ctx, prefix)
+	list := kv.Memory.ListRevision
+	if kv.scopeSnapshot != nil {
+		list = kv.scopeSnapshot
+	}
+	values, revision, err := list(ctx, prefix)
 	kv.snapshotReads++
 	if err == nil && kv.afterSnapshot != nil {
 		kv.afterSnapshot(revision)

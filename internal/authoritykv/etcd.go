@@ -139,17 +139,31 @@ func (e *Etcd) ListRevisionWithPageSize(ctx context.Context, prefix string, page
 	request := rangeRequest{Key: start, End: prefixEnd(prefix), Limit: pageSize, Order: "ASCEND"}
 	var result []Value
 	var previous string
+	var floor int64
+	restarted := false
 	for {
 		page, err := e.readRange(ctx, request)
 		if errors.Is(err, errResponseLimit) && request.Limit > 1 {
 			request.Limit /= 2
 			continue
 		}
+		if errors.Is(err, ErrSnapshotCompacted) && request.Revision > 0 && !restarted {
+			// This method chose the snapshot and has not exposed any rows.
+			// Select a fresh revision and discard the entire old scan.
+			restarted = true
+			request.Key, request.Revision, request.Limit = start, 0, pageSize
+			result, previous = nil, ""
+			continue
+		}
 		if err != nil {
 			return nil, 0, err
 		}
+		if page.Header.Revision < floor || len(page.Values) > request.Limit {
+			return nil, 0, fmt.Errorf("%w: invalid etcd prefix page", ErrUnavailable)
+		}
 		if request.Revision == 0 {
 			request.Revision = page.Header.Revision
+			floor = request.Revision
 		}
 		for _, value := range page.Values {
 			key := string(value.Key)

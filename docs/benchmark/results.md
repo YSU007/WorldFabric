@@ -79,3 +79,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 增量公开投影、较宽运动批次及四 Worker 单变量对照](phase-9-sparse-publication-experiment.md)
 
 [Phase 9 目标 Ready 单事务及节点消息大小](phase-9-sealed-ready-experiment.md)
+
+[Phase 9 实体锁槽、并行激活和目标 Ready 的全链路对照](phase-9-stripes-activation-ready-results.md)

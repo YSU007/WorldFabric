@@ -1,0 +1,116 @@
+=== RUN   TestDurableHandoffTickControlledCohort
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=1
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=1/scalar
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=1/batch
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=1/singleton-scalar
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=1/singleton-batch
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=8
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=8/scalar
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=8/batch
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=8/singleton-scalar
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=8/singleton-batch
+--- PASS: TestDurableHandoffTickControlledCohort (0.34s)
+    --- PASS: TestDurableHandoffTickControlledCohort/parallelism=1 (0.20s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=1/scalar (0.14s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=1/batch (0.05s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=1/singleton-scalar (0.01s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=1/singleton-batch (0.01s)
+    --- PASS: TestDurableHandoffTickControlledCohort/parallelism=8 (0.13s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=8/scalar (0.07s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=8/batch (0.04s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=8/singleton-scalar (0.01s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=8/singleton-batch (0.01s)
+=== RUN   TestBatchActivationPublishesWhileMotionHoldsWriteLock
+--- PASS: TestBatchActivationPublishesWhileMotionHoldsWriteLock (0.02s)
+=== RUN   TestParallelActivationOverlapsSecondCohortAndPreservesPublicationBarrier
+--- PASS: TestParallelActivationOverlapsSecondCohortAndPreservesPublicationBarrier (0.02s)
+=== RUN   TestParallelActivationLostHintUsesTargetRegularTick
+--- PASS: TestParallelActivationLostHintUsesTargetRegularTick (0.00s)
+=== RUN   TestParallelActivationCancellationJoinsBeforeTickExits
+--- PASS: TestParallelActivationCancellationJoinsBeforeTickExits (0.00s)
+=== RUN   TestParallelActivationSaturationPublishesInline
+--- PASS: TestParallelActivationSaturationPublishesInline (0.00s)
+=== RUN   TestParallelActivationRechecksTopologyAfterNotificationJoin
+--- PASS: TestParallelActivationRechecksTopologyAfterNotificationJoin (0.00s)
+=== RUN   TestTickHandoffPreparationSeparatesStripeWaitAndStore
+--- PASS: TestTickHandoffPreparationSeparatesStripeWaitAndStore (0.02s)
+=== RUN   TestTickHandoffPreparationUsesOneReadAndOneCAS
+--- PASS: TestTickHandoffPreparationUsesOneReadAndOneCAS (0.02s)
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs/memory
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs/singleton
+--- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs (0.05s)
+    --- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs/memory (0.04s)
+    --- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs/singleton (0.00s)
+=== RUN   TestDurableHandoffTickControlledCohort
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=1
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=1/scalar
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=1/batch
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=1/singleton-scalar
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=1/singleton-batch
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=8
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=8/scalar
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=8/batch
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=8/singleton-scalar
+=== RUN   TestDurableHandoffTickControlledCohort/parallelism=8/singleton-batch
+--- PASS: TestDurableHandoffTickControlledCohort (0.30s)
+    --- PASS: TestDurableHandoffTickControlledCohort/parallelism=1 (0.17s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=1/scalar (0.11s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=1/batch (0.04s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=1/singleton-scalar (0.01s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=1/singleton-batch (0.01s)
+    --- PASS: TestDurableHandoffTickControlledCohort/parallelism=8 (0.13s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=8/scalar (0.07s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=8/batch (0.04s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=8/singleton-scalar (0.01s)
+        --- PASS: TestDurableHandoffTickControlledCohort/parallelism=8/singleton-batch (0.01s)
+=== RUN   TestBatchActivationPublishesWhileMotionHoldsWriteLock
+--- PASS: TestBatchActivationPublishesWhileMotionHoldsWriteLock (0.02s)
+=== RUN   TestParallelActivationOverlapsSecondCohortAndPreservesPublicationBarrier
+--- PASS: TestParallelActivationOverlapsSecondCohortAndPreservesPublicationBarrier (0.02s)
+=== RUN   TestParallelActivationLostHintUsesTargetRegularTick
+--- PASS: TestParallelActivationLostHintUsesTargetRegularTick (0.00s)
+=== RUN   TestParallelActivationCancellationJoinsBeforeTickExits
+--- PASS: TestParallelActivationCancellationJoinsBeforeTickExits (0.00s)
+=== RUN   TestParallelActivationSaturationPublishesInline
+--- PASS: TestParallelActivationSaturationPublishesInline (0.00s)
+=== RUN   TestParallelActivationRechecksTopologyAfterNotificationJoin
+--- PASS: TestParallelActivationRechecksTopologyAfterNotificationJoin (0.00s)
+=== RUN   TestTickHandoffPreparationSeparatesStripeWaitAndStore
+--- PASS: TestTickHandoffPreparationSeparatesStripeWaitAndStore (0.02s)
+=== RUN   TestTickHandoffPreparationUsesOneReadAndOneCAS
+--- PASS: TestTickHandoffPreparationUsesOneReadAndOneCAS (0.02s)
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs/memory
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs/singleton
+--- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs (0.05s)
+    --- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs/memory (0.04s)
+    --- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs/singleton (0.01s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	2.491s
+=== RUN   TestConfigBoundsDurableTickParallelism
+=== RUN   TestConfigBoundsDurableTickParallelism/-1
+=== RUN   TestConfigBoundsDurableTickParallelism/0
+=== RUN   TestConfigBoundsDurableTickParallelism/1
+=== RUN   TestConfigBoundsDurableTickParallelism/32
+=== RUN   TestConfigBoundsDurableTickParallelism/33
+--- PASS: TestConfigBoundsDurableTickParallelism (0.00s)
+    --- PASS: TestConfigBoundsDurableTickParallelism/-1 (0.00s)
+    --- PASS: TestConfigBoundsDurableTickParallelism/0 (0.00s)
+    --- PASS: TestConfigBoundsDurableTickParallelism/1 (0.00s)
+    --- PASS: TestConfigBoundsDurableTickParallelism/32 (0.00s)
+    --- PASS: TestConfigBoundsDurableTickParallelism/33 (0.00s)
+=== RUN   TestConfigBoundsDurableTickParallelism
+=== RUN   TestConfigBoundsDurableTickParallelism/-1
+=== RUN   TestConfigBoundsDurableTickParallelism/0
+=== RUN   TestConfigBoundsDurableTickParallelism/1
+=== RUN   TestConfigBoundsDurableTickParallelism/32
+=== RUN   TestConfigBoundsDurableTickParallelism/33
+--- PASS: TestConfigBoundsDurableTickParallelism (0.00s)
+    --- PASS: TestConfigBoundsDurableTickParallelism/-1 (0.00s)
+    --- PASS: TestConfigBoundsDurableTickParallelism/0 (0.00s)
+    --- PASS: TestConfigBoundsDurableTickParallelism/1 (0.00s)
+    --- PASS: TestConfigBoundsDurableTickParallelism/32 (0.00s)
+    --- PASS: TestConfigBoundsDurableTickParallelism/33 (0.00s)
+PASS
+ok  	distributed_world_engine/protocol/mesh	1.313s

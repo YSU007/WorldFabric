@@ -81,3 +81,5 @@ GOMAXPROCS=4 python3 tools/capacity.py --output /tmp/dwe-mmo \
 | 仅公开投影 `38b0eae` | 12.621 Hz | 89/1,200 | 45,746 | 0 | 457 |
 
 两种候选均未在本轮降低最慢节点的 Tick 压力。原生等量样本保留局部收益，整机结果受按上一回合完成进度发起的客户端工作量、迁移频率、读写并发和主机资源共享影响。候选保留在 `research/sparse-projection-motion`、`research/sparse-projection-only` 和 `research/motion-cohort-only`。主分支沿用已发布运行时。
+
+合并源码及新增复制回归在 `205ac49` 上通过普通测试、竞态测试、vet、示例、模糊测试、Go 1.23 短测，以及按 CI 匹配式发现的 Python 工具测试。 [全部输出](phase-9-sparse-candidate-verification.txt)

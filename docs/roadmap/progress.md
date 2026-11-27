@@ -442,4 +442,17 @@
 | Risks | 增量发布仍复制本地视图的引用数组。较低后端事务限额增加拆批。目标 Ready 增加跨 Peer 载荷。 |
 | Next Phase | 比较实体锁等待和通知调度，验证移交连续性、Tick 节拍与请求成本。 |
 
+## Phase 9 · 实体锁槽与移交通知
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 交付更大的固定权威写锁表，验证无关实体的速度命令与交接准备可独立推进。 |
+| Code Changes | 扩大锁槽，增加原映射冲突的定向回归。并行激活和目标 Ready 保留在研究分支。 |
+| Architecture Decisions | 保留升序持锁、运动屏障、读写版本与持久化 fencing。源继续在 Commit 后尝试目标激活，随后撤下旧投影。 [ADR 0009](../adr/0009-durable-motion-conflicts.md) |
+| Test Results | Mesh Worker 全包竞态、批迁移丢回执、旧端点、激活丢失、无关命令继续执行，以及真实 Gateway 会话跨区迁移均通过。 |
+| Benchmark Results | 四 Worker 基线、锁槽、并行激活与目标 Ready 的最慢 Worker 为 14.809、15.184、12.962 和 10.186 Hz。 [窗口与原生基准](../benchmark/phase-9-stripes-activation-ready-results.md) |
+| Known Limitations | 全链路每组一次。本轮最高最慢 Worker 仍低于 18 Hz 工程门槛。 |
+| Risks | 目标 Ready 缩短单批耗时，同时增加节点消息。并行激活增加同一 Worker 的瞬时请求并发。 |
+| Next Phase | 核对目标环境的多故障域恢复与持续压力。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

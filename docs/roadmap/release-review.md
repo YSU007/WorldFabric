@@ -40,4 +40,6 @@
 
 - 最新本机候选的受控投影与同 Cell 原生事务成本下降。5,000 实体的全链路对照未通过 18 Hz 工程门槛，运行路径维持发布版。目标 Ready 的单事务实验增加了节点间完整权威行的传输，仍处于研究阶段。 [本机对照](../benchmark/phase-9-sparse-publication-experiment.md) · [Ready 样本](../benchmark/phase-9-sealed-ready-experiment.md)
 
+- 持久 Worker 的权威锁槽已扩大，保持 CAS 和运动屏障。真实进程测试覆盖批量移交丢回执、旧节点端点以及活跃 Gateway 会话。四 Worker 实测最慢节拍为 15.184 Hz。 [锁槽对照](../benchmark/phase-9-stripes-activation-ready-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

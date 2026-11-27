@@ -1,0 +1,20 @@
+## Verified source d226180fe58b47e648a891a056d7ec47f6d036df
+go version go1.27.1 darwin/arm64
+ok  	distributed_world_engine/internal/meshnode	4.685s
+=== RUN   TestBatchMotionHandoffPeerFaults
+=== RUN   TestBatchMotionHandoffPeerFaults/lost-batch-ready-ack
+=== RUN   TestBatchMotionHandoffPeerFaults/legacy-ready-endpoint
+=== RUN   TestBatchMotionHandoffPeerFaults/lost-batch-activation-notice
+--- PASS: TestBatchMotionHandoffPeerFaults (14.71s)
+    --- PASS: TestBatchMotionHandoffPeerFaults/lost-batch-ready-ack (5.42s)
+    --- PASS: TestBatchMotionHandoffPeerFaults/legacy-ready-endpoint (3.71s)
+    --- PASS: TestBatchMotionHandoffPeerFaults/lost-batch-activation-notice (5.58s)
+=== RUN   TestBlockedHandoffAllowsUnrelatedCommand
+    migration_lease_test.go:188: independent authoritative command while Ready ACK held 11.034917ms
+--- PASS: TestBlockedHandoffAllowsUnrelatedCommand (1.26s)
+=== RUN   TestMMOGatewaySessionSurvivesRealWorkerHandoff
+--- PASS: TestMMOGatewaySessionSurvivesRealWorkerHandoff (9.65s)
+PASS
+ok  	distributed_world_engine/tests/distributed	27.111s
+stripe verification exit=0
+19:57:35

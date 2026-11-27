@@ -1,0 +1,25 @@
+2edb1d70d89394f33d82ac88fb067f44cf9c7fee
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:57100 DWE_TEST_ETCD=http://127.0.0.1:57100 env GOMAXPROCS=2 go test -p 1 ./internal/meshnode -run ^$ -bench ^BenchmarkParallelBatchActivation$ -benchmem -benchtime=10x -count=3
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkParallelBatchActivation/parallelism=1/inline-2  	      10	  64516192 ns/op	        24.00 crossings/op	        15.00 kv_http/op	         4.000 peer_http/op	 2964551 B/op	   10213 allocs/op
+BenchmarkParallelBatchActivation/parallelism=1/inline-2  	      10	  65164196 ns/op	        24.00 crossings/op	        15.00 kv_http/op	         4.000 peer_http/op	 2971020 B/op	   10253 allocs/op
+BenchmarkParallelBatchActivation/parallelism=1/inline-2  	      10	  63315492 ns/op	        24.00 crossings/op	        15.00 kv_http/op	         4.000 peer_http/op	 2964318 B/op	   10251 allocs/op
+BenchmarkParallelBatchActivation/parallelism=1/parallel-2         	      10	  54539462 ns/op	        24.00 crossings/op	        15.00 kv_http/op	         4.000 peer_http/op	 2979880 B/op	   10224 allocs/op
+BenchmarkParallelBatchActivation/parallelism=1/parallel-2         	      10	  59731008 ns/op	        24.00 crossings/op	        15.00 kv_http/op	         4.000 peer_http/op	 2946975 B/op	   10234 allocs/op
+BenchmarkParallelBatchActivation/parallelism=1/parallel-2         	      10	  59030596 ns/op	        24.00 crossings/op	        15.00 kv_http/op	         4.000 peer_http/op	 2911936 B/op	   10239 allocs/op
+BenchmarkParallelBatchActivation/parallelism=8/inline-2           	      10	  39031629 ns/op	        24.00 crossings/op	        15.00 kv_http/op	         4.000 peer_http/op	 2936552 B/op	   10231 allocs/op
+BenchmarkParallelBatchActivation/parallelism=8/inline-2           	      10	  40294583 ns/op	        24.00 crossings/op	        15.00 kv_http/op	         4.000 peer_http/op	 2972685 B/op	   10245 allocs/op
+BenchmarkParallelBatchActivation/parallelism=8/inline-2           	      10	  45995962 ns/op	        24.00 crossings/op	        15.00 kv_http/op	         4.000 peer_http/op	 2977948 B/op	   10241 allocs/op
+BenchmarkParallelBatchActivation/parallelism=8/parallel-2         	      10	  50626988 ns/op	        24.00 crossings/op	        15.00 kv_http/op	         4.000 peer_http/op	 2957587 B/op	   10214 allocs/op
+BenchmarkParallelBatchActivation/parallelism=8/parallel-2         	      10	  40929300 ns/op	        24.00 crossings/op	        15.00 kv_http/op	         4.000 peer_http/op	 2977478 B/op	   10225 allocs/op
+BenchmarkParallelBatchActivation/parallelism=8/parallel-2         	      10	  43954571 ns/op	        24.00 crossings/op	        15.00 kv_http/op	         4.000 peer_http/op	 2982620 B/op	   10246 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	46.105s

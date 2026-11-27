@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"distributed_world_engine/engine/foundation"
@@ -47,6 +50,13 @@ type guardInputReply struct {
 type guardedMotionQueue struct {
 	mu      sync.Mutex
 	pending []*guardInput
+
+	enqueued atomic.Uint64
+	full     atomic.Uint64
+	attached atomic.Uint64
+	scalar   atomic.Uint64
+	applied  atomic.Uint64
+	unknown  atomic.Uint64
 }
 
 func (q *guardedMotionQueue) enqueue(ctx context.Context, op authority.GuardedMotionCommand) (*guardInput, error) {
@@ -56,6 +66,7 @@ func (q *guardedMotionQueue) enqueue(ctx context.Context, op authority.GuardedMo
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if len(q.pending) == guardedMotionBacklog {
+		q.full.Add(1)
 		return nil, authoritykv.ErrUnavailable
 	}
 	op.Command.Component.Data = bytes.Clone(op.Command.Component.Data)
@@ -69,6 +80,7 @@ func (q *guardedMotionQueue) enqueue(ctx context.Context, op authority.GuardedMo
 		close(input.head)
 	}
 	q.pending = append(q.pending, input)
+	q.enqueued.Add(1)
 	return input, nil
 }
 
@@ -99,6 +111,7 @@ func (q *guardedMotionQueue) claimTick(input *guardInput) bool {
 	select {
 	case <-input.head:
 		input.state = guardInTick
+		q.attached.Add(1)
 		return true
 	default:
 		return false
@@ -126,6 +139,11 @@ func (q *guardedMotionQueue) finishTick(input *guardInput, reply guardInputReply
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if input.state == guardInTick {
+		if reply.err == nil {
+			q.applied.Add(1)
+		} else if errors.Is(reply.err, authoritykv.ErrResultUnknown) {
+			q.unknown.Add(1)
+		}
 		q.finishLocked(input, reply)
 	}
 }
@@ -137,6 +155,7 @@ func (q *guardedMotionQueue) claimScalar(input *guardInput) bool {
 		return false
 	}
 	input.state = guardInScalar
+	q.scalar.Add(1)
 	return true
 }
 
@@ -202,5 +221,22 @@ func (q *guardedMotionQueue) finishLocked(input *guardInput, reply guardInputRep
 			}
 		}
 	default:
+	}
+}
+
+func (q *guardedMotionQueue) writeMetrics(out io.Writer) {
+	fmt.Fprint(out, "# HELP dwe_world_guarded_motion_total Guarded input admission and outcome counts.\n# TYPE dwe_world_guarded_motion_total counter\n")
+	for _, metric := range [...]struct {
+		name  string
+		count *atomic.Uint64
+	}{
+		{"enqueued", &q.enqueued},
+		{"full", &q.full},
+		{"attached", &q.attached},
+		{"scalar", &q.scalar},
+		{"applied", &q.applied},
+		{"unknown", &q.unknown},
+	} {
+		fmt.Fprintf(out, "dwe_world_guarded_motion_total{outcome=%q} %d\n", metric.name, metric.count.Load())
 	}
 }

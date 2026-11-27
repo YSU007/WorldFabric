@@ -217,6 +217,8 @@ def run_case(args, scenario, workers, binaries):
             settings["revisioned_work_index"] = True
         if args.fused_work_tick_read:
             settings["fused_work_tick_read"] = True
+        if args.durable_guarded_motion:
+            settings["durable_guarded_motion"] = True
         if args.durable_tick_parallelism is not None:
             settings["durable_tick_parallelism"] = args.durable_tick_parallelism
         if args.durable_motion_batch_size is not None:
@@ -340,6 +342,8 @@ def main():
     parser.add_argument("--revisioned-work-index", action="store_true", help="enable revisioned cold record reuse in the temporary store")
     parser.add_argument("--fused-work-tick-read", action="store_true",
                         help="combine bounded work-index and authority reads (requires --revisioned-work-index)")
+    parser.add_argument("--durable-guarded-motion", action="store_true",
+                        help="attach proved guarded MMO inputs to same-cell motion (requires --fused-work-tick-read)")
     parser.add_argument("--durable-tick-parallelism", type=int, choices=range(1, 33), metavar="1–32",
                         help="maximum concurrent slow jobs per durable Worker tick (engine default 4)")
     parser.add_argument("--durable-motion-batch-size", type=int, choices=range(64, 95), metavar="64–94",
@@ -363,6 +367,8 @@ def main():
     args = parser.parse_args()
     if args.fused_work_tick_read and not args.revisioned_work_index:
         parser.error("--fused-work-tick-read requires --revisioned-work-index")
+    if args.durable_guarded_motion and (not args.fused_work_tick_read or args.scenarios != ["mmo"]):
+        parser.error("--durable-guarded-motion requires --fused-work-tick-read and --scenarios mmo")
     if args.durable_target_commit and not args.durable_handoff_batch:
         parser.error("--durable-target-commit requires --durable-handoff-batch")
     if args.duration is None:

@@ -51,6 +51,7 @@ type Node struct {
 	store             *authority.Store
 	membership        *leaseMembership
 	workIndex         *authority.WorkIndex
+	guardedMotion     *guardedMotionQueue
 	scopeRevision     int64 // protected by projectionMu
 	projectionMu      sync.Mutex
 	known             map[foundation.EntityID]knownProjection
@@ -138,6 +139,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		}
 		if err != nil {
 			return nil, err
+		}
+		if config.DurableGuardedMotion {
+			node.guardedMotion = new(guardedMotionQueue)
 		}
 		if err := node.attach(ctx, kv); err != nil {
 			return nil, err

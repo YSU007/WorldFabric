@@ -23,6 +23,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		c.motionBatches.writeMetrics(out)
 	}
 	c.writeTickStageMetrics(out)
+	if n.guardedMotion != nil {
+		n.guardedMotion.writeMetrics(out)
+	}
 	if n.config.RevisionedWorkIndex {
 		c.workTickSample.writeMetrics(out)
 	}

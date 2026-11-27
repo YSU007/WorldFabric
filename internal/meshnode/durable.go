@@ -195,6 +195,7 @@ type motionTick struct {
 	now              time.Time
 	topologyRevision int64
 	motionReadback   bool
+	guardAcks        []guardMotionAck
 }
 
 func (n *Node) durableTick(ctx context.Context) error {
@@ -212,6 +213,7 @@ func (n *Node) durableTick(ctx context.Context) error {
 	if len(sample.jobs) != 0 || sample.motionReadback {
 		if err := n.requireProjectionTopology(ctx, sample.topologyRevision); err != nil {
 			n.load.observeTickStage(tickStagePublish, publishStart, err)
+			n.finishGuardedMotion(sample.guardAcks, err)
 			return errors.Join(failures, jobFailures, err)
 		}
 	}
@@ -226,6 +228,7 @@ func (n *Node) durableTick(ctx context.Context) error {
 		n.markProjectedTopology(sample.topologyRevision)
 	}
 	n.load.observeTickStage(tickStagePublish, publishStart, publishErr)
+	n.finishGuardedMotion(sample.guardAcks, publishErr)
 	return errors.Join(failures, jobFailures, publishErr)
 }
 
@@ -261,12 +264,25 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	integrate := n.config.SimulationMode != simulation.EventDriven
 	var workTopology *authority.WorkTickTopology
 	var workStats authority.WorkTickSampleStats
+	var guardHeads []*guardInput
+	if n.guardedMotion != nil {
+		guardHeads = n.guardedMotion.candidates()
+	}
 	if n.workIndex != nil {
-		if n.config.FusedWorkTickRead {
+		switch {
+		case integrate && len(guardHeads) != 0:
+			commands := make([]authority.GuardedMotionCommand, len(guardHeads))
+			for i, head := range guardHeads {
+				commands[i] = head.op
+			}
+			work, workTopology, workStats, err = n.workIndex.ListForGuardedFusedTick(ctx, n.identity(), commands)
+		case n.config.FusedWorkTickRead:
 			work, workTopology, workStats, err = n.workIndex.ListForFusedTick(ctx, n.identity(), integrate)
-			n.load.workTickSample.observeFusion(workStats)
-		} else {
+		default:
 			work, workTopology, workStats, err = n.workIndex.ListForTick(ctx, n.identity(), integrate)
+		}
+		if n.config.FusedWorkTickRead {
+			n.load.workTickSample.observeFusion(workStats)
 		}
 		records, revision = work.Records, work.Revision
 	} else {
@@ -295,10 +311,12 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	var indices [authority.MaxMotionBatch]int
 	batchSize := n.config.MotionBatchSize()
 	var jobs []int
+	var guardAcks []guardMotionAck
 	size := 0
 	flush := func() {
 		if size != 0 {
-			readback, err := n.flushMotion(ctx, writer, records, pending[:size], indices[:size], now, &jobs)
+			readback, err := n.flushGuardedMotion(ctx, writer, records, pending[:size], indices[:size],
+				now, guardHeads, &jobs, &guardAcks)
 			motionReadback = motionReadback || readback
 			if err != nil {
 				failures = errors.Join(failures, err)
@@ -310,6 +328,7 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 		if err := ctx.Err(); err != nil {
 			failures = errors.Join(failures, err)
 			n.load.observeTickStage(tickStageMotionBatch, motionStart, failures)
+			n.finishGuardedMotion(guardAcks, err)
 			return nil, failures
 		}
 		if record.Deleted {
@@ -337,7 +356,7 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	flush()
 	n.load.observeTickStage(tickStageMotionBatch, motionStart, failures)
 	return &motionTick{
-		records: records, work: work, jobs: jobs, now: now, topologyRevision: top.revision, motionReadback: motionReadback,
+		records: records, work: work, jobs: jobs, now: now, topologyRevision: top.revision, motionReadback: motionReadback, guardAcks: guardAcks,
 	}, failures
 }
 

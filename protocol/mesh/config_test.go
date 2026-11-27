@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/simulation"
 )
 
 func TestConfigBoundsDurableTickParallelism(t *testing.T) {
@@ -86,6 +87,19 @@ func TestFusedWorkTickReadRequiresRevisionedWorkIndex(t *testing.T) {
 		t.Fatal("fused work read was admitted without the revisioned work index")
 	}
 	config.RevisionedWorkIndex = true
+	if _, err := config.Layout(); err != nil {
+		t.Fatal(err)
+	}
+	config.DurableGuardedMotion, config.FusedWorkTickRead = true, false
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("guarded motion was admitted without fused work sampling")
+	}
+	config.FusedWorkTickRead = true
+	config.SimulationMode = simulation.EventDriven
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("guarded motion was admitted without movement ticks")
+	}
+	config.SimulationMode = simulation.Hybrid
 	if _, err := config.Layout(); err != nil {
 		t.Fatal(err)
 	}

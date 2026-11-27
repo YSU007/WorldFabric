@@ -1,0 +1,25 @@
+d6d7efef1fa8da08f8820855c56bb2d496ab5cda
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:54823 DWE_TEST_ETCD=http://127.0.0.1:54823 env GOMAXPROCS=2 go test -p 1 ./internal/meshnode -run ^$ -bench ^BenchmarkDurableMMOVelocityInput/(local|remote-two-ingress-hint|local-guarded|remote-two-ingress-guarded)$ -benchmem -benchtime=15x -count=3
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableMMOVelocityInput/local-2         	      15	   7872556 ns/op	         3.000 kv_http/op	         0 routed_worker_http/op	         2.000 worker_http/op	   76184 B/op	     738 allocs/op
+BenchmarkDurableMMOVelocityInput/local-2         	      15	   9397133 ns/op	         3.000 kv_http/op	         0 routed_worker_http/op	         2.000 worker_http/op	   76397 B/op	     739 allocs/op
+BenchmarkDurableMMOVelocityInput/local-2         	      15	   9862492 ns/op	         3.000 kv_http/op	         0 routed_worker_http/op	         2.000 worker_http/op	   76292 B/op	     741 allocs/op
+BenchmarkDurableMMOVelocityInput/remote-two-ingress-hint-2         	      15	   9549761 ns/op	         3.000 kv_http/op	         0 routed_worker_http/op	         2.000 worker_http/op	   77973 B/op	     765 allocs/op
+BenchmarkDurableMMOVelocityInput/remote-two-ingress-hint-2         	      15	   9181603 ns/op	         3.000 kv_http/op	         0 routed_worker_http/op	         2.000 worker_http/op	   78172 B/op	     765 allocs/op
+BenchmarkDurableMMOVelocityInput/remote-two-ingress-hint-2         	      15	   9777358 ns/op	         3.000 kv_http/op	         0 routed_worker_http/op	         2.000 worker_http/op	   77665 B/op	     765 allocs/op
+BenchmarkDurableMMOVelocityInput/local-guarded-2                   	      15	   7666417 ns/op	         2.000 kv_http/op	         0 routed_worker_http/op	         1.000 worker_http/op	   49157 B/op	     462 allocs/op
+BenchmarkDurableMMOVelocityInput/local-guarded-2                   	      15	   4608228 ns/op	         2.000 kv_http/op	         0 routed_worker_http/op	         1.000 worker_http/op	   49441 B/op	     463 allocs/op
+BenchmarkDurableMMOVelocityInput/local-guarded-2                   	      15	   8065817 ns/op	         2.000 kv_http/op	         0 routed_worker_http/op	         1.000 worker_http/op	   49509 B/op	     464 allocs/op
+BenchmarkDurableMMOVelocityInput/remote-two-ingress-guarded-2      	      15	   7943947 ns/op	         2.000 kv_http/op	         0 routed_worker_http/op	         1.000 worker_http/op	   50196 B/op	     476 allocs/op
+BenchmarkDurableMMOVelocityInput/remote-two-ingress-guarded-2      	      15	   7791603 ns/op	         2.000 kv_http/op	         0 routed_worker_http/op	         1.000 worker_http/op	   50140 B/op	     476 allocs/op
+BenchmarkDurableMMOVelocityInput/remote-two-ingress-guarded-2      	      15	   8141256 ns/op	         2.000 kv_http/op	         0 routed_worker_http/op	         1.000 worker_http/op	   49967 B/op	     475 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	7.507s

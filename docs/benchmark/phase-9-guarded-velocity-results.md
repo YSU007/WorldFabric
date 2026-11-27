@@ -1,0 +1,34 @@
+# MMO 速度输入的权威前置条件
+
+2026-11-27，Apple M4、macOS 26.5 arm64、Go 1.27.1、原生 etcd 3.7.1。
+
+## 原生等量对照
+
+实验提交 `d6d7efef1fa8da08f8820855c56bb2d496ab5cda`。各组为三次 15 操作样本的中位数。命中已配置权威端点，输入走 MMO Profile。Python Decimal 与 Shell 排序分别核对了请求次数和耗时。
+
+| 入口 | 原路径 ms/op | 前置条件路径 ms/op | Worker 请求/op | 存储请求/op |
+|---|---:|---:|---:|---:|
+| 本地权威 | 9.397 | 7.666 | 2 → 1 | 3 → 2 |
+| 两入口，权威提示命中 | 9.550 | 7.944 | 2 → 1 | 3 → 2 |
+
+```sh
+DWE_BENCH_ETCD=http://127.0.0.1:2379 GOMAXPROCS=2 \
+  go test -p 1 ./internal/meshnode -run '^$' \
+  -bench '^BenchmarkDurableMMOVelocityInput/(local|remote-two-ingress-hint|local-guarded|remote-two-ingress-guarded)$' \
+  -benchmem -benchtime=15x -count=3
+```
+
+[原生输出](phase-9-guarded-velocity-native.txt)
+
+## 四 Worker，5,000 实体
+
+两臂由同一源码进行对照。控制提交 `61ba589` 仅在 MMO 输入入口跳过新内部调用。每轮配置为 256 个移动实体和 256 个观察者，跨多边界，使用单成员 etcd。两臂请求 60 秒，模拟目标 20 Hz。每个组合独立运行一次。
+
+| 模式 | 最慢 Worker | 业务回合 | 应用请求 / 错误 | 输入阶段 P50 / P95 / P99 |
+|---|---:|---:|---:|---:|
+| 跳过新调用 | 15.052 Hz | 85/1,200 | 43,690 / 0 | 652.705 / 740.451 / 800.369 ms |
+| 使用前置条件 | 15.618 Hz | 97/1,200 | 49,858 / 0 | 559.128 / 661.949 / 907.698 ms |
+
+候选的 Worker 指标记录 22,142 次新内部端点的成功响应。节拍和分位数由 Python Decimal 与 JavaScript 独立核对。新路径的请求数和输入中位数改善，输入尾延迟和各 Worker 节拍仍受运行时负载影响。两个样本均低于 18 Hz 工程节拍门槛。三成员存储下的改动后容量待测。
+
+[负载窗口和首末采样](phase-9-guarded-velocity-windows.json)

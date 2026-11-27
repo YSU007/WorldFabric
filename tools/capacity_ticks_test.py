@@ -77,6 +77,30 @@ dwe_world_tick_failures_total_labeled{cause="unknown"} 5
                 self.assertEqual(parsed["motion_lock_wait"], {"tick": None, **waits(command=(10, .025))})
                 self.assertEqual((parsed["attempts"], parsed["failures"]), (20, 1))
 
+    def test_durable_tick_stage_parser_keeps_only_known_complete_pairs(self):
+        body = b"""dwe_world_ticks_total 20
+dwe_world_tick_failures_total 1
+dwe_world_motion_lock_wait_seconds_count{path="tick"} 10
+dwe_world_motion_lock_wait_seconds_sum{path="tick"} 0.5
+dwe_world_durable_tick_stage_duration_seconds_count{stage="sample"} 21
+dwe_world_durable_tick_stage_duration_seconds_sum{stage="sample"} 2.625
+dwe_world_durable_tick_stage_duration_seconds_count{stage="motion_batch"} 19
+dwe_world_durable_tick_stage_duration_seconds_sum{stage="motion_batch"} 2.375
+dwe_world_durable_tick_stage_duration_seconds_count{stage="entity_jobs"} 15
+dwe_world_durable_tick_stage_duration_seconds_sum{stage="entity_jobs"} 1.875
+dwe_world_durable_tick_stage_duration_seconds_count{stage="publish"} 18
+dwe_world_durable_tick_stage_duration_seconds_sum{stage="publish"} 2.25
+dwe_world_durable_tick_stage_duration_seconds_count{stage="unknown"} 1
+dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 21
+"""
+        parsed = _worker_metrics(body)
+        self.assertEqual(parsed["motion_lock_wait"], waits(tick=(10, .5)))
+        expected = waits(sample=(21, 2.625), motion_batch=(19, 2.375), entity_jobs=(15, 1.875), publish=(18, 2.25))
+        self.assertEqual(parsed["durable_tick_stages"], expected)
+        malformed = body.replace(b'{stage="entity_jobs"} 1.875', b'{stage="entity_jobs"} +Inf')
+        self.assertEqual(_worker_metrics(malformed)["durable_tick_stages"], {**expected, "entity_jobs": None})
+        self.assertEqual(tick_counters(malformed), (20, 1))
+
     def test_rates_cover_only_complete_scrapes_inside_workload(self):
         rows = [
             sample(-SECOND, 3, 1),
@@ -185,6 +209,34 @@ dwe_world_tick_failures_total_labeled{cause="unknown"} 5
         report = summarize_worker_ticks(rows, WINDOW, ("node-0",))
         self.assertEqual(report["workers"]["node-0"]["motion_lock_wait"]["tick"],
                          {"status": "unavailable", "issue": "missing_or_invalid_samples"})
+
+    def test_stage_means_and_issues_are_isolated_in_cadence_window(self):
+        first = waits(sample=(20, 4.0), motion_batch=(20, 2.0), entity_jobs=(20, 4.0), publish=(20, 2.0))
+        refs = waits(sample=(28, 6.0), motion_batch=(28, 3.0), entity_jobs=(28, 6.0), publish=(20, 2.0))
+        reset = {**refs, "entity_jobs": {"count": 1, "sum_seconds": .25}}
+        stale = waits(sample=(1, .125), motion_batch=(1, .125), entity_jobs=(1, .125), publish=(1, .125))
+        rows = [
+            sample(0, 0, 0, durable_tick_stages=stale),
+            sample(SECOND, 100, 0, durable_tick_stages=first, motion_lock_wait=waits(tick=(20, 1.0))),
+            sample(SECOND, 100, 0, worker="old"),
+            sample(5 * SECOND, 180, 0, durable_tick_stages=reset, motion_lock_wait=waits(tick=(24, 1.5))),
+            sample(9 * SECOND, 260, 0, durable_tick_stages=refs, motion_lock_wait=waits(tick=(28, 2.0))),
+            sample(9 * SECOND, 260, 0, worker="old"),
+            sample(10 * SECOND, 300, 0, durable_tick_stages=stale),
+        ]
+        report = summarize_worker_ticks(rows, WINDOW, ("node-0", "old"))
+        measured = report["workers"]["node-0"]
+        self.assertEqual(measured["covered_ns"], 8 * SECOND)
+        self.assertEqual(measured["durable_tick_stages"], {
+            "sample": {"status": "measured", "count": 8, "sum_seconds": 2, "mean_seconds": .25},
+            "motion_batch": {"status": "measured", "count": 8, "sum_seconds": 1, "mean_seconds": .125},
+            "entity_jobs": {"status": "unavailable", "issue": "counter_reset"},
+            "publish": {"status": "measured", "count": 0, "sum_seconds": 0, "mean_seconds": None},
+        })
+        self.assertEqual(measured["motion_lock_wait"],
+                         {"tick": {"status": "measured", "count": 8, "sum_seconds": 1, "mean_seconds": .125}})
+        self.assertNotIn("durable_tick_stages", report["workers"]["old"])
+        self.assertEqual(check_worker_tick_gate(report, 18)["failures"], [])
 
 
 if __name__ == "__main__":

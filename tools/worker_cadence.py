@@ -34,9 +34,15 @@ _ATTEMPTS = "dwe_world_ticks_total"
 _FAILURES = "dwe_world_tick_failures_total"
 _MIN_GATE_COVERAGE = 0.8
 _MAX_UINT64 = (1 << 64) - 1
-_MOTION_WAIT_SERIES = {
-    f'dwe_world_motion_lock_wait_seconds_{suffix}{{path="{path}"}}': (path, key, parse)
-    for path in ("tick", "command")
+_OPTIONAL_HISTOGRAMS = {
+    "motion_lock_wait": ("dwe_world_motion_lock_wait_seconds", "path", ("tick", "command")),
+    "durable_tick_stages": ("dwe_world_durable_tick_stage_duration_seconds", "stage",
+                            ("sample", "motion_batch", "entity_jobs", "publish")),
+}
+_OPTIONAL_SERIES = {
+    f'{metric}_{suffix}{{{label}="{value}"}}': (group, value, key, parse)
+    for group, (metric, label, values) in _OPTIONAL_HISTOGRAMS.items()
+    for value in values
     for suffix, key, parse in (("count", "count", int), ("sum", "sum_seconds", float))
 }
 
@@ -48,7 +54,7 @@ def tick_counters(body):
 
 def _worker_metrics(body):
     counters = {}
-    motion_wait = {}
+    histograms = {}
     for line in body.decode().splitlines():
         fields = line.split(maxsplit=2)
         if not fields:
@@ -58,9 +64,9 @@ def _worker_metrics(body):
             if len(fields) != 2 or name in counters:
                 raise ValueError("invalid Worker Tick series")
             counters[name] = int(fields[1])
-        elif name in _MOTION_WAIT_SERIES:
-            path, key, parse = _MOTION_WAIT_SERIES[name]
-            values = motion_wait.setdefault(path, {})
+        elif name in _OPTIONAL_SERIES:
+            group, label, key, parse = _OPTIONAL_SERIES[name]
+            values = histograms.setdefault(group, {}).setdefault(label, {})
             value = None
             if len(fields) == 2 and key not in values:
                 try:
@@ -73,10 +79,10 @@ def _worker_metrics(body):
     if len(counters) != 2 or not 0 <= counters[_FAILURES] <= counters[_ATTEMPTS]:
         raise ValueError("invalid Worker Tick counters")
     result = {"attempts": counters[_ATTEMPTS], "failures": counters[_FAILURES]}
-    if motion_wait:
-        result["motion_lock_wait"] = {
-            path: values if len(values) == 2 and None not in values.values() else None
-            for path, values in motion_wait.items()
+    for group, histograms_by_label in histograms.items():
+        result[group] = {
+            label: values if len(values) == 2 and None not in values.values() else None
+            for label, values in histograms_by_label.items()
         }
     return result
 
@@ -118,7 +124,7 @@ def collect_worker_ticks(path, workers, interval_ms, fetch_metrics, describe_err
 
 
 @dataclass
-class _MotionLockWindow:
+class _HistogramWindow:
     samples: int = 0
     first: tuple | None = None
     last: tuple | None = None
@@ -159,7 +165,7 @@ class _WorkerWindow:
     last: tuple | None = None
     max_sample_gap_ns: int = 0
     issue: str = ""
-    motion_lock_wait: dict[str, _MotionLockWindow] = field(default_factory=dict)
+    histograms: dict[str, dict[str, _HistogramWindow]] = field(default_factory=dict)
 
     def add(self, row):
         if "error" in row:
@@ -178,10 +184,13 @@ class _WorkerWindow:
                 self.issue = "counter_reset"
             self.max_sample_gap_ns = max(self.max_sample_gap_ns, gap)
         self.last = sample
-        for path, counters in row.get("motion_lock_wait", {}).items():
-            if path not in self.motion_lock_wait:
-                self.motion_lock_wait[path] = _MotionLockWindow()
-            self.motion_lock_wait[path].add(counters)
+        for group in _OPTIONAL_HISTOGRAMS:
+            if group in row:
+                windows = self.histograms.setdefault(group, {})
+                for label, counters in row[group].items():
+                    if label not in windows:
+                        windows[label] = _HistogramWindow()
+                    windows[label].add(counters)
 
     def report(self, duration):
         result = {"samples": self.samples, "scrape_errors": self.scrape_errors}
@@ -209,10 +218,10 @@ class _WorkerWindow:
             "attempt_hz": attempts * 1_000_000_000 / elapsed,
             "success_hz": successes * 1_000_000_000 / elapsed,
         })
-        if self.motion_lock_wait:
-            result["motion_lock_wait"] = {
-                path: window.report(self.samples, self.scrape_errors)
-                for path, window in self.motion_lock_wait.items()
+        for group, windows in self.histograms.items():
+            result[group] = {
+                label: window.report(self.samples, self.scrape_errors)
+                for label, window in windows.items()
             }
         return result
 

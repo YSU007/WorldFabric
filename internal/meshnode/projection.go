@@ -25,13 +25,21 @@ func (n *Node) owns(record authority.Record) bool {
 }
 
 func (n *Node) install(records ...authority.Record) error {
+	return n.installAt(records, nil, 0)
+}
+
+func (n *Node) installWork(snapshot authority.WorkSnapshot) error {
+	return n.installAt(snapshot.Records, snapshot.Indexed, snapshot.Revision)
+}
+
+func (n *Node) installAt(records []authority.Record, indexed []foundation.EntityID, horizon int64) error {
 	n.projectionMu.Lock()
 	defer n.projectionMu.Unlock()
 	changed := false
 	for _, record := range records {
 		id := record.Authority.Entity
 		previous, found := n.known[id]
-		if record.Revision <= previous.revision {
+		if record.Revision <= previous.revision || (!found && record.Revision <= n.scopeRevision) {
 			continue
 		}
 		next := knownProjection{revision: record.Revision}
@@ -51,10 +59,26 @@ func (n *Node) install(records ...authority.Record) error {
 			}
 		} else if previous.replica != nil {
 			changed = true
-		} else if !found {
+		} else if !found && horizon == 0 {
 			continue
 		}
 		n.known[id] = next
+	}
+	if horizon > n.scopeRevision {
+		// The complete indexed keyset excludes any prior owners already
+		// absent at this storage revision. Later arrivals and activations
+		// may have published after the prefix read and must be retained.
+		for id, projection := range n.known {
+			if projection.revision > horizon {
+				continue
+			}
+			_, present := slices.BinarySearch(indexed, id)
+			if !present || projection.replica == nil {
+				delete(n.known, id)
+				changed = changed || projection.replica != nil
+			}
+		}
+		n.scopeRevision = horizon
 	}
 	if !changed {
 		return nil

@@ -165,9 +165,13 @@ func (n *Node) applyDurable(ctx context.Context, current authority.Record, comma
 
 func (n *Node) durableTick(ctx context.Context) error {
 	var records []authority.Record
+	var work authority.WorkSnapshot
 	var err error
 	integrate := n.config.SimulationMode != simulation.EventDriven
-	if integrate {
+	if n.workIndex != nil {
+		work, err = n.workIndex.List(ctx, n.member.Node, integrate)
+		records = work.Records
+	} else if integrate {
 		records, err = n.store.ListTick(ctx)
 	} else {
 		records, err = n.store.List(ctx)
@@ -258,6 +262,9 @@ func (n *Node) durableTick(ctx context.Context) error {
 	}
 	flush()
 	n.collectCosts(records)
+	if n.workIndex != nil {
+		return errors.Join(failures, n.installWork(work))
+	}
 	return errors.Join(failures, n.install(records...))
 }
 

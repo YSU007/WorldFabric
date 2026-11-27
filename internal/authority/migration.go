@@ -149,9 +149,10 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 		move.TargetEpoch = current.Authority.Epoch + 1
 		move.TargetFencing = ""
 		move.Timers = timers
+		before := workTargets(current)
 		current.Migration = &move
 		writes := []authoritykv.Write{{Key: migrationKey, Data: []byte{1}}, {Key: s.migrationBarrierKey(), Data: []byte{1}}}
-		r, ok, err := s.writeRecord(ctx, current, checks, writes)
+		r, ok, err := s.writeRecord(ctx, current, before, checks, writes)
 		if err != nil || ok {
 			return r, err
 		}
@@ -239,6 +240,7 @@ func (s *Store) Advance(ctx context.Context, actor mesh.Identity, id foundation.
 			}
 		}
 
+		before := workTargets(r)
 		var writes []authoritykv.Write
 		if next == Committed {
 			fence, err := newFence()
@@ -267,7 +269,7 @@ func (s *Store) Advance(ctx context.Context, actor mesh.Identity, id foundation.
 			}
 		}
 		m.Stage = next
-		current, ok, err := s.writeRecord(ctx, r, checks, writes)
+		current, ok, err := s.writeRecord(ctx, r, before, checks, writes)
 		if err != nil || ok {
 			return current, err
 		}
@@ -312,13 +314,14 @@ func (s *Store) Recover(ctx context.Context, actor mesh.Identity, id foundation.
 		if err != nil {
 			return Record{}, err
 		}
+		before := workTargets(r)
 		r.Authority = assign(id, r.Authority.Epoch+1, member)
 		r.Fencing = fence
 		if inProgress(r.Migration) {
 			r.Migration.Stage = Aborted
 		}
 		checks := []authoritykv.Check{s.recordCheck(r), memberCheck, s.topologyCheck(topology)}
-		result, ok, err := s.writeRecord(ctx, r, checks, nil)
+		result, ok, err := s.writeRecord(ctx, r, before, checks, nil)
 		if err != nil || ok {
 			return result, err
 		}

@@ -101,6 +101,8 @@ def run_case(args, scenario, workers, binaries):
         config = Path(data_dir) / "mesh.json"
         settings = mesh_config(workers, scenario, args)
         settings["store_endpoints"] = [endpoint]
+        if args.scoped_work_index:
+            settings["scoped_work_index"] = True
         config.write_text(json.dumps(settings))
         config.chmod(0o600)
         store = services.enter_context(process([
@@ -162,6 +164,7 @@ def main():
     parser.add_argument("--batch-aoi", action="store_true", help="share one AOI snapshot per round")
     parser.add_argument("--aoi-limit", type=int, default=0, help="maximum authorized entities per MMO observer")
     parser.add_argument("--npc-patrol", action="store_true", help="enable patrol for background MMO NPCs")
+    parser.add_argument("--scoped-work-index", action="store_true", help="read durable tick records by Worker ownership")
     parser.add_argument("--world-size", type=int, default=4096)
     parser.add_argument("--chunk-size", type=int, default=16)
     parser.add_argument("--tick-hz", type=int, default=20)

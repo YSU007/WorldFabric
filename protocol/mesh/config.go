@@ -64,7 +64,8 @@ type Config struct {
 	BalancePolicy   *balance.Policy    `json:"balance_policy,omitempty"`
 	StoreEndpoints  []string           `json:"store_endpoints,omitempty"`
 	MemberLeaseTTL  time.Duration      `json:"member_lease_ttl,omitempty"` // Nanoseconds, in whole seconds.
-	CacheMaxAge     time.Duration      `json:"cache_max_age"`              // nanoseconds
+	ScopedWorkIndex bool               `json:"scoped_work_index,omitempty"`
+	CacheMaxAge     time.Duration      `json:"cache_max_age"` // nanoseconds
 }
 
 func LoadConfig(path string) (Config, error) {

@@ -149,12 +149,13 @@ func decodeRecord(value authoritykv.Value) (Record, error) {
 	return r, nil
 }
 
-func (s *Store) writeRecord(ctx context.Context, r Record, checks []authoritykv.Check, writes []authoritykv.Write) (Record, bool, error) {
+func (s *Store) writeRecord(ctx context.Context, r Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write) (Record, bool, error) {
 	data, err := json.Marshal(r)
 	if err != nil {
 		return Record{}, false, err
 	}
 	id := r.Authority.Entity
+	writes = s.workUpdates(writes, before, r)
 	writes = append(writes, authoritykv.Write{Key: s.recordKey(id), Data: data})
 	ok, err := s.kv.Transact(ctx, checks, writes)
 	if err != nil || !ok {

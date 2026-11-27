@@ -15,7 +15,7 @@ import (
 // Attach installs a process incarnation. Once replaced or detached, the same
 // incarnation can never become current again in this namespace.
 func (s *Store) Attach(ctx context.Context, member mesh.Member) error {
-	return s.attach(ctx, member, 0)
+	return s.attach(ctx, member, 0, false)
 }
 
 // AttachLeased installs the member key on the etcd lease. A permanent
@@ -24,10 +24,16 @@ func (s *Store) AttachLeased(ctx context.Context, member mesh.Member, leaseID in
 	if leaseID == 0 {
 		return authoritykv.ErrInvalid
 	}
-	return s.attach(ctx, member, leaseID)
+	return s.attach(ctx, member, leaseID, false)
 }
 
-func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64) error {
+// AttachWithLegacyScan atomically admits a Worker only while the namespace
+// allows its legacy scan configuration. A zero lease keeps the key permanent.
+func (s *Store) AttachWithLegacyScan(ctx context.Context, member mesh.Member, leaseID int64) error {
+	return s.attach(ctx, member, leaseID, true)
+}
+
+func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64, legacyScan bool) error {
 	actor := memberIdentity(member)
 	if !validMember(member) {
 		return ErrNoMember
@@ -40,6 +46,11 @@ func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64) e
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		if legacyScan {
+			if err := s.checkLegacyWorkMode(ctx); err != nil {
+				return err
+			}
 		}
 		old, value, err := s.memberValue(ctx, actor.Node)
 		if err != nil {
@@ -60,6 +71,9 @@ func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64) e
 			return ErrFenced
 		}
 		checks := []authoritykv.Check{{Key: key, Revision: value.Revision}, {Key: retired, Revision: 0}}
+		if legacyScan {
+			checks = append(checks, authoritykv.Check{Key: s.workSchemaKey()})
+		}
 		writes := []authoritykv.Write{{Key: key, Data: data, LeaseID: leaseID}}
 		if leaseID != 0 {
 			writes = append(writes, authoritykv.Write{Key: retired, Data: []byte{1}},

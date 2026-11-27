@@ -39,6 +39,10 @@ func TestEtcdNativeKeepAliveDoesNotRewriteMembership(t *testing.T) {
 	if err != nil || !found || before.LeaseID != lease.ID {
 		t.Fatalf("initial lease-bearing value: %+v %t %v", before, found, err)
 	}
+	rows, err := kv.GetMany(ctx, []string{"member", "retired"})
+	if err != nil || len(rows) != 2 || rows[0].LeaseID != lease.ID || rows[1].LeaseID != 0 {
+		t.Fatalf("scoped read discarded lease metadata: %+v, %v", rows, err)
+	}
 	if err := kv.KeepAlive(ctx, lease.ID); err != nil {
 		t.Fatal(err)
 	}

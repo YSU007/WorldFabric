@@ -18,18 +18,29 @@ type leaseMembership struct {
 }
 
 func (n *Node) attach(ctx context.Context, kv *authoritykv.Etcd) error {
-	if n.config.MemberLeaseTTL == 0 {
-		return n.store.Attach(ctx, n.member)
+	var lease authoritykv.Lease
+	var err error
+	if n.config.MemberLeaseTTL != 0 {
+		lease, err = kv.GrantLease(ctx, int64(n.config.MemberLeaseTTL/time.Second))
+		if err != nil {
+			return err
+		}
 	}
-	lease, err := kv.GrantLease(ctx, int64(n.config.MemberLeaseTTL/time.Second))
+	switch {
+	case !n.config.ScopedWorkIndex:
+		err = n.store.AttachWithLegacyScan(ctx, n.member, lease.ID)
+	case lease.ID != 0:
+		err = n.store.AttachLeased(ctx, n.member, lease.ID)
+	default:
+		err = n.store.Attach(ctx, n.member)
+	}
 	if err != nil {
 		return err
 	}
-	if err := n.store.AttachLeased(ctx, n.member, lease.ID); err != nil {
-		return err
-	}
-	n.membership = &leaseMembership{
-		kv: kv, lease: lease, interval: time.Duration(lease.TTLSeconds) * time.Second / 3,
+	if lease.ID != 0 {
+		n.membership = &leaseMembership{
+			kv: kv, lease: lease, interval: time.Duration(lease.TTLSeconds) * time.Second / 3,
+		}
 	}
 	return nil
 }

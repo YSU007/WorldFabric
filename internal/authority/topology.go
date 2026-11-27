@@ -303,12 +303,14 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan,
 			if err != nil {
 				return mesh.Topology{}, err
 			}
+			before := workTargets(r)
 			r.Authority = assign(r.Authority.Entity, r.Authority.Epoch+1, member)
 			r.Fencing = fencing
 			data, err := json.Marshal(r)
 			if err != nil {
 				return mesh.Topology{}, err
 			}
+			writes = s.workUpdates(writes, before, r)
 			writes = append(writes, authoritykv.Write{Key: s.recordKey(r.Authority.Entity), Data: data})
 		}
 		if len(checks)+len(writes) > maxTopologyOperations {

@@ -56,7 +56,7 @@ func (s *Store) Create(ctx context.Context, actor mesh.Identity, spec entity.Spe
 		next := Record{Authority: assign(id, 1, member), Fencing: fencing, State: record.Snapshot()}
 		checks := []authoritykv.Check{memberCheck, {Key: key, Revision: revision}, s.recordCheck(next), s.topologyCheck(topology)}
 		writes := []authoritykv.Write{{Key: key, Data: strconv.AppendUint(nil, uint64(id), 10)}}
-		r, ok, err := s.writeRecord(ctx, next, checks, writes)
+		r, ok, err := s.writeRecord(ctx, next, workRecipients{}, checks, writes)
 		if err != nil {
 			// A caller seeing an unknown result can query the candidate ID and
 			// compare its fencing token before concluding that Create applied.
@@ -118,6 +118,7 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 			return Record{}, ErrFenced
 		}
 		checks = append(checks, s.topologyCheck(topology))
+		before := workTargets(current)
 		current.State = change.State
 		current.Timers = change.Timers
 		current.Deleted = change.Deleted
@@ -130,7 +131,7 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 			}
 			writes = append(writes, receipt)
 		}
-		r, ok, err := s.writeRecord(ctx, current, checks, writes)
+		r, ok, err := s.writeRecord(ctx, current, before, checks, writes)
 		if err != nil || ok {
 			return r, err
 		}

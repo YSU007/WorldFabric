@@ -47,6 +47,8 @@ type Node struct {
 	load              loadCounters
 	store             *authority.Store
 	membership        *leaseMembership
+	workIndex         *authority.WorkIndex
+	scopeRevision     int64 // protected by projectionMu
 	projectionMu      sync.Mutex
 	known             map[foundation.EntityID]knownProjection
 	projection        atomic.Pointer[publishedProjection]
@@ -67,7 +69,7 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		return nil, world.ErrConfig
 	}
 	if len(config.StoreEndpoints) == 0 {
-		if config.MemberLeaseTTL != 0 {
+		if config.MemberLeaseTTL != 0 || config.ScopedWorkIndex {
 			return nil, ErrPersistentMode
 		}
 		active := false
@@ -124,6 +126,12 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		}
 		if _, err := node.currentTopology(ctx); err != nil {
 			return nil, err
+		}
+		if config.ScopedWorkIndex {
+			node.workIndex, err = node.store.EnsureWorkIndex(ctx)
+			if err != nil {
+				return nil, err
+			}
 		}
 		if err := node.attach(ctx, kv); err != nil {
 			return nil, err

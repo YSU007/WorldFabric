@@ -35,6 +35,7 @@ func TestEtcdNativePersistenceAndPagination(t *testing.T) {
 		t.Fatalf("transaction failover = %v, %v", ok, err)
 	}
 	exerciseStore(t, client)
+	exerciseScopedReads(t, ctx, client)
 	exerciseEtcdConcurrency(t, ctx, clientURL, client)
 
 	var expected []string
@@ -86,6 +87,31 @@ func TestEtcdNativePersistenceAndPagination(t *testing.T) {
 	}
 	if ok, err := client.Transact(ctx, check, change); ok || err != nil {
 		t.Fatalf("stale revision compare = %v, %v", ok, err)
+	}
+}
+
+func exerciseScopedReads(t *testing.T, ctx context.Context, client *Etcd) {
+	t.Helper()
+	changes := []Write{{Key: "scoped/a", Data: []byte("a")}, {Key: "scoped/b", Data: []byte("b")}}
+	committed, rev, err := client.TransactRevision(ctx, nil, changes)
+	if err != nil || !committed || rev < 1 {
+		t.Fatalf("fixture commit revision=%d, success=%v: %v", rev, committed, err)
+	}
+	values, err := client.GetMany(ctx, []string{"scoped/b", "scoped/missing", "scoped/a"})
+	if err != nil || !slices.Equal(keys(values), []string{"scoped/b", "scoped/a"}) || values[0].Revision != rev || values[1].Revision != rev {
+		t.Fatalf("exact read = %+v, %v", values, err)
+	}
+	snapshot, got, err := client.ListRevision(ctx, "scoped/")
+	if err != nil || len(snapshot) != 2 || got < rev {
+		t.Fatalf("scoped snapshot %+v horizon=%d after revision=%d: %v", snapshot, got, rev, err)
+	}
+	committed, rev, err = client.TransactRevision(ctx, nil, []Write{{Key: "scoped/a", Delete: true}, {Key: "scoped/b", Delete: true}})
+	if err != nil || !committed {
+		t.Fatalf("scoped removal failed: %v", err)
+	}
+	snapshot, got, err = client.ListRevision(ctx, "scoped/")
+	if err != nil || len(snapshot) != 0 || got < rev {
+		t.Fatalf("empty index still needs a revision: got=%d want >= %d err=%v", got, rev, err)
 	}
 }
 

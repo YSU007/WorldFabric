@@ -132,7 +132,10 @@ func TestAutomaticStandbyFencesTheOriginalPausedProcess(t *testing.T) {
 	if _, err := exec.LookPath("kill"); err != nil {
 		t.Skip("requires the process signal utility")
 	}
-	cluster := startAuthorityCluster(t, configureLeaseFailover)
+	cluster := startAuthorityCluster(t, func(config *mesh.Config) {
+		configureLeaseFailover(config)
+		config.ScopedWorkIndex = true
+	})
 	_, store := failoverStore(t, cluster.config, []string{cluster.store})
 	cluster.startStandby("spare-west")
 	original := cluster.spawn(cluster.west, "pause-failover", -8)

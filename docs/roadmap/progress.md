@@ -156,4 +156,17 @@
 | Risks | 多边形过滤成本与边数及候选数相关。迁移模糊测试使用内存 KV，真实 etcd 验收由多进程套件承担。 |
 | Next Phase | 有界远端快照、Scoped Tick 和备用接管。 |
 
+## Phase 9 · 远端大视野与备用接管
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 大于单帧的 Mesh 观察、按 Worker 权威范围加载、租约过期后的同 Cell 自动接管。 |
+| Code Changes | 在客户端和 Worker 复制协议中加入固定快照分页。索引随实体、迁移和拓扑事务更新。etcd 租约维持成员键，接管事务比较旧成员缺席与新成员修订。 |
+| Architecture Decisions | 分页从各 Worker 已采集的公开投影构建，并校验拓扑及版本。持久索引与租约均通过显式配置启用。 |
+| Test Results | 回环验证大于 8 MiB 的重新组帧、拓扑撤销、有界捕获与鉴权。真实 etcd 与 Worker 验证旧库升级、计时器恢复、投影撤下、Kill 后接管、恢复旧进程拒写和无多数派拒绝接管。 |
+| Benchmark Results | [远端分页、同 Cell 接管和按所有权扫描的原始样本](../benchmark/results.md)。 |
+| Known Limitations | 总快照预算、每节点所属冷实体和拓扑事务容量仍约束吞吐。备用路径依赖已启用租约的成员及同 Cell 备用实例。 |
+| Risks | 升级执行索引回填前需要停旧版写者。默认 Compose 的故障域仍为单机，物理部署需要实证。 |
+| Next Phase | 验证物理主机上的持续容量、网络分区与故障恢复。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

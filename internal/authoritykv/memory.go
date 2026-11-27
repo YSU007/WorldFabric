@@ -23,6 +23,7 @@ func NewMemory() *Memory {
 }
 
 var _ RevisionStore = (*Memory)(nil)
+var _ ScopedStore = (*Memory)(nil)
 
 func (m *Memory) Get(ctx context.Context, key string) (Value, bool, error) {
 	if err := validateKey(key); err != nil {
@@ -39,11 +40,17 @@ func (m *Memory) Get(ctx context.Context, key string) (Value, bool, error) {
 }
 
 func (m *Memory) List(ctx context.Context, prefix string) ([]Value, error) {
+	values, _, err := m.ListRevision(ctx, prefix)
+	return values, err
+}
+
+func (m *Memory) ListRevision(ctx context.Context, prefix string) ([]Value, int64, error) {
 	m.mu.RLock()
 	if err := ctx.Err(); err != nil {
 		m.mu.RUnlock()
-		return nil, err
+		return nil, 0, err
 	}
+	revision := m.revision
 	var result []Value
 	for key, value := range m.values {
 		if strings.HasPrefix(key, prefix) {
@@ -53,6 +60,25 @@ func (m *Memory) List(ctx context.Context, prefix string) ([]Value, error) {
 	}
 	m.mu.RUnlock()
 	slices.SortFunc(result, func(a, b Value) int { return cmp.Compare(a.Key, b.Key) })
+	return result, revision, nil
+}
+
+func (m *Memory) GetMany(ctx context.Context, keys []string) ([]Value, error) {
+	if err := validateReadBatch(keys); err != nil {
+		return nil, err
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	result := make([]Value, 0, len(keys))
+	for _, key := range keys {
+		if value, present := m.values[key]; present {
+			value.Data = bytes.Clone(value.Data)
+			result = append(result, value)
+		}
+	}
 	return result, nil
 }
 

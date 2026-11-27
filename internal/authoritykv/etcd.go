@@ -68,6 +68,7 @@ func NewEtcd(endpoints []string, client *http.Client) (*Etcd, error) {
 }
 
 var _ RevisionStore = (*Etcd)(nil)
+var _ ScopedStore = (*Etcd)(nil)
 
 type responseHeader struct {
 	Revision int64 `json:"revision,string"`
@@ -116,6 +117,11 @@ func (e *Etcd) Get(ctx context.Context, key string) (Value, bool, error) {
 }
 
 func (e *Etcd) List(ctx context.Context, prefix string) ([]Value, error) {
+	values, _, err := e.ListRevision(ctx, prefix)
+	return values, err
+}
+
+func (e *Etcd) ListRevision(ctx context.Context, prefix string) ([]Value, int64, error) {
 	start := []byte(prefix)
 	if len(start) == 0 {
 		start = []byte{0} // Together with an end of zero, selects all keys.
@@ -130,7 +136,7 @@ func (e *Etcd) List(ctx context.Context, prefix string) ([]Value, error) {
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if request.Revision == 0 {
 			request.Revision = page.Header.Revision
@@ -138,16 +144,16 @@ func (e *Etcd) List(ctx context.Context, prefix string) ([]Value, error) {
 		for _, value := range page.Values {
 			key := string(value.Key)
 			if key <= previous || !strings.HasPrefix(key, prefix) || value.Revision > request.Revision {
-				return nil, fmt.Errorf("%w: invalid etcd prefix response", ErrUnavailable)
+				return nil, 0, fmt.Errorf("%w: invalid etcd prefix response", ErrUnavailable)
 			}
 			result = append(result, Value{Key: key, Data: value.Data, Revision: value.Revision, LeaseID: value.LeaseID})
 			previous = key
 		}
 		if !page.More {
-			return result, nil
+			return result, request.Revision, nil
 		}
 		if len(page.Values) == 0 {
-			return nil, fmt.Errorf("%w: empty partial etcd response", ErrUnavailable)
+			return nil, 0, fmt.Errorf("%w: empty partial etcd response", ErrUnavailable)
 		}
 		request.Key = append([]byte(previous), 0)
 	}
@@ -226,6 +232,7 @@ type putRequest struct {
 }
 
 type wireOperation struct {
+	Range  *rangeRequest `json:"request_range,omitempty"`
 	Put    *putRequest   `json:"request_put,omitempty"`
 	Delete *rangeRequest `json:"request_delete_range,omitempty"`
 }
@@ -309,6 +316,77 @@ func (e *Etcd) TransactRevision(ctx context.Context, checks []Check, writes []Wr
 		return true, reply.Header.Revision, nil
 	}
 	return false, 0, errors.Join(append([]error{ErrUnavailable}, failures...)...)
+}
+
+// GetMany uses an unconditional, read-only transaction so the exact keys
+// share one etcd revision. Retrying this operation cannot repeat a write.
+func (e *Etcd) GetMany(ctx context.Context, keys []string) ([]Value, error) {
+	if err := validateReadBatch(keys); err != nil {
+		return nil, err
+	}
+	ops := make([]wireOperation, len(keys))
+	for i, key := range keys {
+		ops[i].Range = &rangeRequest{Key: []byte(key)}
+	}
+	body, err := json.Marshal(txnRequest{Success: ops})
+	if err != nil {
+		return nil, err
+	}
+	start := e.next.Add(1) - 1
+	failures := []error{ErrUnavailable}
+	for i := range e.endpoints {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		raw, err := e.post(ctx, e.endpoint(start, i), txnPath, body)
+		if err == nil {
+			result, err := decodeExactBatch(raw, keys)
+			if err == nil {
+				return result, nil
+			}
+			failures = append(failures, err)
+			continue
+		}
+		if errors.Is(err, errResponseLimit) {
+			return nil, errors.Join(ErrReadLimit, err)
+		}
+		if errors.Is(err, ErrRejected) {
+			return nil, err
+		}
+		failures = append(failures, err)
+	}
+	return nil, errors.Join(failures...)
+}
+
+func decodeExactBatch(raw []byte, keys []string) ([]Value, error) {
+	var reply struct {
+		Header    responseHeader `json:"header"`
+		Succeeded bool           `json:"succeeded"`
+		Responses []struct {
+			Range *rangeResponse `json:"response_range"`
+		} `json:"responses"`
+	}
+	if err := json.Unmarshal(raw, &reply); err != nil {
+		return nil, err
+	}
+	if !reply.Succeeded || reply.Header.Revision <= 0 || len(reply.Responses) != len(keys) {
+		return nil, fmt.Errorf("%w: invalid exact read acknowledgement", ErrUnavailable)
+	}
+	result := make([]Value, 0, len(keys))
+	for i, op := range reply.Responses {
+		if op.Range == nil || op.Range.More || len(op.Range.Values) > 1 {
+			return nil, fmt.Errorf("%w: invalid exact read key count", ErrUnavailable)
+		}
+		if len(op.Range.Values) == 0 {
+			continue
+		}
+		row := op.Range.Values[0]
+		if string(row.Key) != keys[i] || row.Revision <= 0 || row.Revision > reply.Header.Revision {
+			return nil, fmt.Errorf("%w: invalid exact read row", ErrUnavailable)
+		}
+		result = append(result, Value{Key: keys[i], Data: row.Data, Revision: row.Revision, LeaseID: row.LeaseID})
+	}
+	return result, nil
 }
 
 func (e *Etcd) endpoint(start uint64, offset int) string {

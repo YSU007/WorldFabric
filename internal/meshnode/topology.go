@@ -120,12 +120,22 @@ func (n *Node) hydrateTopology(ctx context.Context, top *meshTopology) error {
 	if n.projectedTopology.Load() >= top.value.Version {
 		return nil
 	}
-	records, err := n.store.List(ctx)
-	if err != nil {
-		return err
-	}
-	if err := n.install(records...); err != nil {
-		return err
+	if n.workIndex != nil {
+		work, err := n.workIndex.List(ctx, n.member.Node, false)
+		if err != nil {
+			return err
+		}
+		if err := n.installWork(work); err != nil {
+			return err
+		}
+	} else {
+		records, err := n.store.List(ctx)
+		if err != nil {
+			return err
+		}
+		if err := n.install(records...); err != nil {
+			return err
+		}
 	}
 	n.projectedTopology.Store(top.value.Version)
 	return nil

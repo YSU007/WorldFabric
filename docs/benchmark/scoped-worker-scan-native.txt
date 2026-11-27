@@ -1,0 +1,30 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkWorkerScope/owners=1/full-10    	       5	  65697383 ns/op	         0 exact_http/op	        33.00 range_http/op	  11652511 response_B/op	      4224 rows/op	45044334 B/op	   55518 allocs/op
+BenchmarkWorkerScope/owners=1/full-10    	       5	  65996008 ns/op	         0 exact_http/op	        33.00 range_http/op	  11652511 response_B/op	      4224 rows/op	44909502 B/op	   55450 allocs/op
+BenchmarkWorkerScope/owners=1/full-10    	       5	  66665467 ns/op	         0 exact_http/op	        33.00 range_http/op	  11652511 response_B/op	      4224 rows/op	44977620 B/op	   55484 allocs/op
+BenchmarkWorkerScope/owners=1/scoped-10  	       5	  99964500 ns/op	        44.00 exact_http/op	        33.00 range_http/op	  12832187 response_B/op	      4224 rows/op	56975019 B/op	   91630 allocs/op
+BenchmarkWorkerScope/owners=1/scoped-10  	       5	 100672400 ns/op	        44.00 exact_http/op	        33.00 range_http/op	  12832187 response_B/op	      4224 rows/op	57224996 B/op	   91760 allocs/op
+BenchmarkWorkerScope/owners=1/scoped-10  	       5	 101461167 ns/op	        44.00 exact_http/op	        33.00 range_http/op	  12832187 response_B/op	      4224 rows/op	57366798 B/op	   91814 allocs/op
+BenchmarkWorkerScope/owners=2/full-10    	       5	  66354550 ns/op	         0 exact_http/op	        33.00 range_http/op	  11661983 response_B/op	      4224 rows/op	45085140 B/op	   55761 allocs/op
+BenchmarkWorkerScope/owners=2/full-10    	       5	  66293042 ns/op	         0 exact_http/op	        33.00 range_http/op	  11661983 response_B/op	      4224 rows/op	44986076 B/op	   55718 allocs/op
+BenchmarkWorkerScope/owners=2/full-10    	       5	  66342425 ns/op	         0 exact_http/op	        33.00 range_http/op	  11661983 response_B/op	      4224 rows/op	44970649 B/op	   55730 allocs/op
+BenchmarkWorkerScope/owners=2/scoped-10  	       5	   3268008 ns/op	         2.000 exact_http/op	         1.000 range_http/op	    388001 response_B/op	       128.0 rows/op	 1755824 B/op	    2989 allocs/op
+BenchmarkWorkerScope/owners=2/scoped-10  	       5	   3206175 ns/op	         2.000 exact_http/op	         1.000 range_http/op	    388001 response_B/op	       128.0 rows/op	 1766358 B/op	    2984 allocs/op
+BenchmarkWorkerScope/owners=2/scoped-10  	       5	   3222608 ns/op	         2.000 exact_http/op	         1.000 range_http/op	    388001 response_B/op	       128.0 rows/op	 1743977 B/op	    2988 allocs/op
+BenchmarkWorkerScope/owners=4/full-10    	       5	  65640108 ns/op	         0 exact_http/op	        33.00 range_http/op	  11661983 response_B/op	      4224 rows/op	44980094 B/op	   59520 allocs/op
+BenchmarkWorkerScope/owners=4/full-10    	       5	  66429450 ns/op	         0 exact_http/op	        33.00 range_http/op	  11661983 response_B/op	      4224 rows/op	45066497 B/op	   59573 allocs/op
+BenchmarkWorkerScope/owners=4/full-10    	       5	  66284700 ns/op	         0 exact_http/op	        33.00 range_http/op	  11661983 response_B/op	      4224 rows/op	44974520 B/op	   59537 allocs/op
+BenchmarkWorkerScope/owners=4/scoped-10  	       5	   3141758 ns/op	         2.000 exact_http/op	         1.000 range_http/op	    388001 response_B/op	       128.0 rows/op	 1789782 B/op	    3003 allocs/op
+BenchmarkWorkerScope/owners=4/scoped-10  	       5	   3175267 ns/op	         2.000 exact_http/op	         1.000 range_http/op	    388001 response_B/op	       128.0 rows/op	 1764348 B/op	    2997 allocs/op
+BenchmarkWorkerScope/owners=4/scoped-10  	       5	   3162675 ns/op	         2.000 exact_http/op	         1.000 range_http/op	    388001 response_B/op	       128.0 rows/op	 1802520 B/op	    3016 allocs/op
+BenchmarkWorkerScope/owners=8/full-10    	       5	  65980258 ns/op	         0 exact_http/op	        33.00 range_http/op	  11661983 response_B/op	      4224 rows/op	45005168 B/op	   59621 allocs/op
+BenchmarkWorkerScope/owners=8/full-10    	       5	  65994458 ns/op	         0 exact_http/op	        33.00 range_http/op	  11661983 response_B/op	      4224 rows/op	44970744 B/op	   59609 allocs/op
+BenchmarkWorkerScope/owners=8/full-10    	       5	  72219533 ns/op	         0 exact_http/op	        33.00 range_http/op	  11661983 response_B/op	      4224 rows/op	44996179 B/op	   59628 allocs/op
+BenchmarkWorkerScope/owners=8/scoped-10  	       5	   3386475 ns/op	         2.000 exact_http/op	         1.000 range_http/op	    388001 response_B/op	       128.0 rows/op	 1767440 B/op	    3001 allocs/op
+BenchmarkWorkerScope/owners=8/scoped-10  	       5	   3531342 ns/op	         2.000 exact_http/op	         1.000 range_http/op	    388001 response_B/op	       128.0 rows/op	 1796246 B/op	    3014 allocs/op
+BenchmarkWorkerScope/owners=8/scoped-10  	       5	   8673392 ns/op	         2.000 exact_http/op	         1.000 range_http/op	    388001 response_B/op	       128.0 rows/op	 1762200 B/op	    2989 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	14.835s

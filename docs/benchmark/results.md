@@ -27,3 +27,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 大于单帧的回环观察协议样本](phase-9-pages-loopback.txt)
 
 [Phase 9 租约过期、备用接管与多数派故障样本](phase-9-standby-loopback.txt)
+
+[Phase 9 持久 Worker 读取范围与多 Owner 微基准](scoped-worker-scan-native.txt)

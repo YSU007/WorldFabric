@@ -12,6 +12,7 @@ var (
 	ErrRejected      = errors.New("authority store rejected request")
 	ErrUnavailable   = errors.New("authority store unavailable")
 	ErrResultUnknown = errors.New("authority transaction result unknown")
+	ErrReadLimit     = errors.New("authority read exceeds backend response size")
 )
 
 type Value struct {
@@ -52,6 +53,35 @@ type Store interface {
 type RevisionStore interface {
 	Store
 	TransactRevision(context.Context, []Check, []Write) (bool, int64, error)
+}
+
+// ScopedStore exposes the committed revision of a prefix snapshot and reads
+// multiple exact keys in a single linearizable snapshot. Missing exact keys
+// are omitted. Present keys are returned in the requested order.
+type ScopedStore interface {
+	Store
+	ListRevision(context.Context, string) ([]Value, int64, error)
+	GetMany(context.Context, []string) ([]Value, error)
+}
+
+// MaxReadBatch bounds read-only transactions below the default etcd operation limit.
+const MaxReadBatch = 96
+
+func validateReadBatch(keys []string) error {
+	if len(keys) == 0 || len(keys) > MaxReadBatch {
+		return fmt.Errorf("%w: invalid exact read batch size", ErrInvalid)
+	}
+	seen := make(map[string]struct{}, len(keys))
+	for _, key := range keys {
+		if err := validateKey(key); err != nil {
+			return err
+		}
+		if _, duplicate := seen[key]; duplicate {
+			return fmt.Errorf("%w: repeated exact read key", ErrInvalid)
+		}
+		seen[key] = struct{}{}
+	}
+	return nil
 }
 
 func validateKey(key string) error {

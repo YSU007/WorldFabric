@@ -144,3 +144,34 @@ func TestDurableTickSkipsFutureTimerUntilDue(t *testing.T) {
 		t.Fatalf("due timer state %+v receipt %t error %v", finished, found, err)
 	}
 }
+
+func TestDurableTickJobSkipsEarlierEpochAfterReturn(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	fixture := newControlledHandoffCohort(t, ctx, authoritykv.NewMemory(), 1, true, 1)
+	source := fixture.nodes[0]
+	original := fixture.before[0]
+	cutoff := time.Now()
+	for step := range 2 {
+		if err := fixture.tick(ctx, step); err != nil {
+			t.Fatal(err)
+		}
+		fixture.verifyAndReverse(t, ctx, step)
+	}
+	returned := fixture.before[0]
+	if !source.owns(returned) || returned.Authority.Epoch != original.Authority.Epoch+2 {
+		t.Fatal("entity did not return with a new authority epoch")
+	}
+	next, err := source.runTickJob(ctx, original, cutoff)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, err := source.store.Get(ctx, returned.Authority.Entity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current.Revision != returned.Revision || next.Revision != returned.Revision || next.Authority != returned.Authority ||
+		next.State.Version != returned.State.Version || next.State.Position != returned.State.Position {
+		t.Fatal("the delayed tick applied a new step after the entity returned")
+	}
+}

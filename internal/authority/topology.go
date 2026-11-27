@@ -236,10 +236,12 @@ func (s *Store) EnsureTopology(ctx context.Context, bounds foundation.Bounds, as
 }
 
 type topologyReceipt struct {
-	ExpectedVersion uint64            `json:"expected_version"`
-	Result          mesh.Topology     `json:"result"`
-	FailedNode      foundation.NodeID `json:"failed_node,omitempty"`
-	Canceled        bool              `json:"canceled,omitempty"`
+	ExpectedVersion uint64             `json:"expected_version"`
+	Result          mesh.Topology      `json:"result"`
+	FailedNode      foundation.NodeID  `json:"failed_node,omitempty"`
+	Canceled        bool               `json:"canceled,omitempty"`
+	RequestDigest   string             `json:"request_digest,omitempty"`
+	Retargets       []geometryRetarget `json:"retargets,omitempty"`
 }
 
 // ApplyFailover stages and publishes a same-cell replacement. An interrupted
@@ -451,8 +453,15 @@ func (s *Store) replayTopology(ctx context.Context, plan mesh.TopologyPlan, fail
 	if err != nil || !found {
 		return mesh.Topology{}, found, err
 	}
-	if receipt.ExpectedVersion != plan.ExpectedVersion || receipt.Result.ChangeID != plan.ID || receipt.FailedNode != failed ||
-		!slices.Equal(receipt.Result.Assignments, plan.Assignments) {
+	if receipt.ExpectedVersion != plan.ExpectedVersion || receipt.Result.ChangeID != plan.ID || receipt.FailedNode != failed {
+		return mesh.Topology{}, true, ErrConflict
+	}
+	if receipt.RequestDigest != "" {
+		digest, err := topologyAssignmentsDigest(plan.Assignments)
+		if err != nil || digest != receipt.RequestDigest {
+			return mesh.Topology{}, true, ErrConflict
+		}
+	} else if !slices.Equal(receipt.Result.Assignments, plan.Assignments) {
 		return mesh.Topology{}, true, ErrConflict
 	}
 	if receipt.Canceled {

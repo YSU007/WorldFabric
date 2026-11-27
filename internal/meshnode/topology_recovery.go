@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/protocol/mesh"
 )
 
 const (
@@ -46,4 +47,16 @@ func (n *Node) runTopologyRecovery(ctx context.Context) {
 		}
 		timer.Reset(topologyRecoveryInterval)
 	}
+}
+
+func (n *Node) retargetTopology(ctx context.Context, request mesh.TopologyRetargetRequest) error {
+	if n.store == nil {
+		return ErrPersistentMode
+	}
+	old, found := configuredAssignment(n.config, request.FailedNode)
+	next, configured := configuredAssignment(n.config, request.ReplacementNode)
+	if !found || !configured || old.Cell != next.Cell {
+		return ErrInactiveCell
+	}
+	return n.store.RetargetTopology(ctx, request.ID, request.FailedNode, request.ReplacementNode, next.Zone)
 }

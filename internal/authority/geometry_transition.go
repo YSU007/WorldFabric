@@ -29,16 +29,17 @@ const (
 )
 
 type geometryTransition struct {
-	Request   mesh.TopologyPlan `json:"request"`
-	StartedAt time.Time         `json:"started_at"`
-	Phase     string            `json:"phase"`
-	Scoped    bool              `json:"scoped,omitempty"`
-	Cursor    string            `json:"cursor,omitempty"`
-	Scope     int               `json:"scope,omitempty"`
-	Complete  bool              `json:"complete,omitempty"`
-	Written   bool              `json:"written,omitempty"`
-	Processed uint64            `json:"processed,omitempty"`
-	Targets   []mesh.Member     `json:"targets,omitempty"`
+	Request   mesh.TopologyPlan  `json:"request"`
+	StartedAt time.Time          `json:"started_at"`
+	Phase     string             `json:"phase"`
+	Scoped    bool               `json:"scoped,omitempty"`
+	Cursor    string             `json:"cursor,omitempty"`
+	Scope     int                `json:"scope,omitempty"`
+	Complete  bool               `json:"complete,omitempty"`
+	Written   bool               `json:"written,omitempty"`
+	Processed uint64             `json:"processed,omitempty"`
+	Targets   []mesh.Member      `json:"targets,omitempty"`
+	Retargets []geometryRetarget `json:"retargets,omitempty"`
 }
 
 type geometryLayout struct {
@@ -47,6 +48,7 @@ type geometryLayout struct {
 	frozen    []foundation.CellID
 	targets   []mesh.Assignment
 	nodes     []foundation.NodeID
+	previous  map[foundation.CellID][]foundation.NodeID
 }
 
 func (s *Store) geometryKey() string { return s.prefix + "geometry-transition" }
@@ -338,7 +340,17 @@ func (s *Store) geometryWrite(change geometryTransition) (authoritykv.Write, err
 }
 
 func (s *Store) geometryReceipt(change geometryTransition, result mesh.Topology, canceled bool) (authoritykv.Write, error) {
-	raw, err := json.Marshal(topologyReceipt{ExpectedVersion: change.Request.ExpectedVersion, Result: result, Canceled: canceled})
+	receipt := topologyReceipt{
+		ExpectedVersion: change.Request.ExpectedVersion, Result: result, Canceled: canceled, Retargets: change.Retargets,
+	}
+	if len(change.Retargets) != 0 {
+		var err error
+		receipt.RequestDigest, err = topologyAssignmentsDigest(change.Request.Assignments)
+		if err != nil {
+			return authoritykv.Write{}, err
+		}
+	}
+	raw, err := json.Marshal(receipt)
 	return authoritykv.Write{Key: s.topologyReceiptKey(change.Request.ID), Data: raw}, err
 }
 

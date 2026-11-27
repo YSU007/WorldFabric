@@ -23,7 +23,7 @@ func (s *Store) geometryStep(ctx context.Context, change geometryTransition, rev
 		live.Version != change.Request.ExpectedVersion {
 		return mesh.Topology{}, false, errGeometryRetry
 	}
-	layout, err := makeGeometryLayout(live.Topology, change.Request)
+	layout, err := geometryTargetLayout(live.Topology, change)
 	if err != nil {
 		return mesh.Topology{}, false, err
 	}
@@ -306,9 +306,12 @@ func geometryDestination(live topologySnapshot, layout geometryLayout, members [
 		return mesh.Member{}, false, ErrConflict
 	}
 	member := members[index]
-	if !live.allows(r.Authority.Node, r.Authority.Cell, r.State.Position) &&
-		(r.Authority.Cell != member.Cell || r.Authority.Node != member.Node) {
-		return mesh.Member{}, false, ErrConflict
+	if !live.allows(r.Authority.Node, r.Authority.Cell, r.State.Position) {
+		prepared := r.Authority.Cell == cell &&
+			(r.Authority.Node == member.Node || slices.Contains(layout.previous[cell], r.Authority.Node))
+		if !prepared {
+			return mesh.Member{}, false, ErrConflict
+		}
 	}
 	if r.Authority == assign(r.Authority.Entity, r.Authority.Epoch, member) {
 		return mesh.Member{}, false, nil

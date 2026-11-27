@@ -131,7 +131,7 @@ func TestStagedGeometrySplitMergeSurvivesLostPublicationACK(t *testing.T) {
 	splitResult := c.applyPlan(c.east, split)
 	requireGeometryPublication(t, splitResult, initial, splitID, 3)
 	afterSplit := readGeometryRecords(t, c.ctx, store, len(positions))
-	requireGeometryRelocation(t, before, afterSplit, positions, middleX, "middle")
+	requireGeometryRelocation(t, before, afterSplit, positions, middleX, "middle", "middle")
 	requireGeometryStaleWriter(t, c, c.west, before[moved], "source-before-split")
 	checkChunk(middle)
 	for _, endpoint := range []string{c.west, c.east, middle} {
@@ -158,7 +158,7 @@ func TestStagedGeometrySplitMergeSurvivesLostPublicationACK(t *testing.T) {
 	merged := c.applyPlan(c.east, merge)
 	requireGeometryPublication(t, merged, splitResult, mergeID, 2)
 	afterMerge := readGeometryRecords(t, c.ctx, store, len(positions))
-	requireGeometryRelocation(t, afterSplit, afterMerge, positions, middleX, "west")
+	requireGeometryRelocation(t, afterSplit, afterMerge, positions, middleX, "west", "west")
 	requireGeometryStaleWriter(t, c, middle, afterSplit[moved], "source-before-merge")
 	if progress, err := store.TopologyProgress(c.ctx); !errors.Is(err, authority.ErrNotFound) {
 		t.Fatalf("published transition reservation remains: %+v, %v", progress, err)
@@ -209,13 +209,13 @@ func requireGeometryPublication(t *testing.T, published, previous mesh.Topology,
 }
 
 func requireGeometryRelocation(t *testing.T, before, after map[foundation.EntityID]authority.Record,
-	positions map[foundation.EntityID]float64, movingX float64, target foundation.NodeID,
+	positions map[foundation.EntityID]float64, movingX float64, target foundation.NodeID, cell foundation.CellID,
 ) {
 	t.Helper()
 	for id, x := range positions {
 		old, row := before[id], after[id]
 		if x == movingX {
-			if row.Authority.Entity != id || row.Authority.Node != target || row.Authority.Cell != foundation.CellID(target) ||
+			if row.Authority.Entity != id || row.Authority.Node != target || row.Authority.Cell != cell ||
 				row.Authority.Epoch != old.Authority.Epoch+1 || row.Fencing == "" || row.Fencing == old.Fencing {
 				t.Fatalf("moved entity %d has invalid authority: before=%+v after=%+v", id, old, row)
 			}
@@ -307,7 +307,7 @@ func TestStagedGeometrySplitRestagesForRestartedTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	prepared := readGeometryRecords(t, ctx, store, len(positions))
-	requireGeometryRelocation(t, before, prepared, positions, middleX, "middle")
+	requireGeometryRelocation(t, before, prepared, positions, middleX, "middle", "middle")
 	former := prepared[moved].Authority.Incarnation
 	if former == "" {
 		t.Fatal("staged target has no process incarnation")
@@ -333,7 +333,7 @@ func TestStagedGeometrySplitRestagesForRestartedTarget(t *testing.T) {
 		return checkStaged(ctx, 2*movedCount)
 	})
 	restaged := readGeometryRecords(t, ctx, store, len(positions))
-	requireGeometryRelocation(t, prepared, restaged, positions, middleX, "middle")
+	requireGeometryRelocation(t, prepared, restaged, positions, middleX, "middle", "middle")
 	for id, x := range positions {
 		row := restaged[id]
 		if x == middleX {
@@ -382,13 +382,16 @@ func TestStagedGeometrySplitRestagesForRestartedTarget(t *testing.T) {
 	}
 }
 
-func startGeometryCluster(t *testing.T) *authorityCluster {
+func startGeometryCluster(t *testing.T, configure ...func(*mesh.Config)) *authorityCluster {
 	t.Helper()
 	return startAuthorityCluster(t, func(config *mesh.Config) {
 		config.AdminToken = "tests-distinct-admin"
 		config.ScopedWorkIndex = true
 		config.RevisionedWorkIndex = true
 		config.Standby = []mesh.Standby{{Node: "middle", Cell: "middle"}}
+		for _, change := range configure {
+			change(config)
+		}
 	})
 }
 
@@ -482,4 +485,163 @@ func awaitGeometryPublication(c *authorityCluster, ctx context.Context, initial 
 		return nil
 	})
 	return published
+}
+
+func TestStagedGeometrySplitRetargetsAfterTargetLeaseExpires(t *testing.T) {
+	const failedNode, replacementNode = "middle", "middle-spare"
+	const splitID = "staged-native-retarget-lease"
+	c := startGeometryCluster(t, func(config *mesh.Config) {
+		config.MemberLeaseTTL = 3 * time.Second
+		config.Standby = append(config.Standby, mesh.Standby{Node: replacementNode, Cell: "middle"})
+	})
+	gate := startEtcdPutGate(t, c.store, geometryReceiptSuffix(splitID), 0, false)
+	startGatedGeometryPrimaries(c, gate.endpoint)
+	addresses := authorityAddresses(t, 2)
+	firstEndpoint, nextEndpoint := "http://"+addresses[0], "http://"+addresses[1]
+	first := startGeometryWorker(c, "retarget-geometry-first", failedNode, firstEndpoint, gate.endpoint)
+	startGeometryWorker(c, "retarget-geometry-replacement", replacementNode, nextEndpoint, gate.endpoint)
+	store := geometryAuthorityStore(c)
+
+	const movedCount = 64
+	const westX, middleX, eastX, cutX = -14., -10., 8., -13.
+	positions := make(map[foundation.EntityID]float64, movedCount+2)
+	var moved foundation.EntityID
+	for i := range movedCount {
+		created := c.spawn(c.west, fmt.Sprintf("retarget-moved-%d", i), middleX)
+		positions[created.Entity] = middleX
+		if i == 0 {
+			moved = created.Entity
+		}
+	}
+	kept := c.spawn(c.west, "retarget-kept", westX)
+	east := c.spawn(c.east, "retarget-east", eastX)
+	positions[kept.Entity], positions[east.Entity] = westX, eastX
+	command := haCommand(moved, "geometry-retarget-initial", "phase", "before-failure")
+	c.awaitCommand(c.west, command)
+	timer := mesh.TimerRequest{
+		ID:      "retarget-arrival",
+		At:      time.Now().UTC().Add(time.Hour),
+		Command: haCommand(moved, "", "retarget-arrival", "reached").Command,
+	}
+	if err := c.call(c.ctx, c.west, "/v2/timer", timer, nil); err != nil {
+		t.Fatal(err)
+	}
+	before := readGeometryRecords(t, c.ctx, store, movedCount+2)
+	if len(before[moved].Timers) != 1 || string(before[moved].State.Components["phase"].Data) != "before-failure" {
+		t.Fatal("retarget fixture lacks durable state and timer")
+	}
+	initial := c.topology(c.east)
+	original := geometrySplitPlan(initial, splitID, cutX)
+	ctx, cancel := context.WithTimeout(c.ctx, 40*time.Second)
+	defer cancel()
+	originalDone := dispatchGeometryUntilPublication(c, ctx, c.east, original, gate)
+	checkStaged := func(ctx context.Context, expected uint64) error {
+		progress, err := store.TopologyProgress(ctx)
+		if err != nil {
+			return err
+		}
+		if progress.ID != splitID || progress.ExpectedVersion != initial.Version ||
+			progress.Phase != "staging" || progress.Processed != expected {
+			return fmt.Errorf("want %d processed records for %s, got %+v", expected, splitID, progress)
+		}
+		published, err := c.readTopology(ctx, c.east)
+		if err != nil {
+			return err
+		}
+		if !reflect.DeepEqual(published, initial) {
+			return fmt.Errorf("unexpected early publication: %+v", published)
+		}
+		return nil
+	}
+	if err := checkStaged(ctx, movedCount); err != nil {
+		t.Fatal(err)
+	}
+	prepared := readGeometryRecords(t, ctx, store, len(positions))
+	requireGeometryRelocation(t, before, prepared, positions, middleX, failedNode, "middle")
+
+	request := mesh.TopologyRetargetRequest{ID: splitID, FailedNode: failedNode, ReplacementNode: replacementNode}
+	if err := c.adminCall(ctx, c.east, mesh.TopologyRetargetPath, request, nil); !httpStatus(err, http.StatusConflict) {
+		t.Fatalf("live target was not protected from retarget: %v", err)
+	}
+	if err := checkStaged(ctx, movedCount); err != nil {
+		t.Fatal(err)
+	}
+	if got := readGeometryRecords(t, ctx, store, len(positions)); !reflect.DeepEqual(got, prepared) {
+		t.Fatal("rejected retarget rewrote prepared authority records")
+	}
+	first.stop()
+	waitFor(t, ctx, "original target lease expires while standby remains current", func(ctx context.Context) error {
+		members, err := store.Members(ctx)
+		if err != nil {
+			return err
+		}
+		standbyPresent := false
+		for _, member := range members {
+			if member.Node == failedNode {
+				return fmt.Errorf("%s still has a current membership", failedNode)
+			}
+			standbyPresent = standbyPresent || (member.Node == replacementNode && member.Cell == "middle")
+		}
+		if !standbyPresent {
+			return fmt.Errorf("%s lost its own membership", replacementNode)
+		}
+		return nil
+	})
+	if err := checkStaged(ctx, movedCount); err != nil {
+		t.Fatal(err)
+	}
+	// Keep all workers at the publication CAS until the standby owns every prepared record.
+	if err := c.adminCall(ctx, c.east, mesh.TopologyRetargetPath, request, nil); err != nil {
+		t.Fatalf("could not retarget the expired destination: %v", err)
+	}
+	waitFor(t, ctx, "same change ID restaged to the replacement node", func(ctx context.Context) error {
+		return checkStaged(ctx, 2*movedCount)
+	})
+	restaged := readGeometryRecords(t, ctx, store, len(positions))
+	requireGeometryRelocation(t, prepared, restaged, positions, middleX, replacementNode, "middle")
+	if r, err := store.GetActive(ctx, moved); !errors.Is(err, authority.ErrFrozen) {
+		t.Fatalf("retargeted entity leaked before publication: %+v, %v", r, err)
+	}
+
+	gate.allow()
+	published := awaitGeometryPublication(c, ctx, initial, splitID)
+	requireGeometryPublication(t, published, initial, splitID, 3)
+	replaced := slices.IndexFunc(published.Assignments, func(assignment mesh.Assignment) bool {
+		return assignment.Cell == "middle" && assignment.Node == replacementNode
+	})
+	if replaced < 0 {
+		t.Fatalf("replacement node missing from published geometry: %+v", published)
+	}
+	result := <-originalDone
+	if result.err == nil {
+		if !reflect.DeepEqual(result.value, published) {
+			t.Fatalf("initial request returned incorrect topology: %+v", result.value)
+		}
+	} else if !httpStatus(result.err, http.StatusServiceUnavailable) && !httpStatus(result.err, http.StatusConflict) {
+		t.Fatalf("unexpected original request failure during lease loss: %v", result.err)
+	}
+	if err := c.adminCall(ctx, c.west, mesh.TopologyRetargetPath, request, nil); err != nil {
+		t.Fatalf("retarget receipt could not be replayed: %v", err)
+	}
+	if replay := c.applyPlan(c.west, original); !reflect.DeepEqual(replay, published) {
+		t.Fatalf("original plan replay changed publication: original=%+v replay=%+v", published, replay)
+	}
+	if got := readGeometryRecords(t, ctx, store, len(positions)); !reflect.DeepEqual(got, restaged) {
+		t.Fatal("publication or replay rewrote restaged authority records")
+	}
+	requireGeometryStaleWriter(t, c, c.west, before[moved], "retarget-original-writer")
+	requireGeometryStaleWriter(t, c, nextEndpoint, prepared[moved], "retarget-failed-writer")
+	c.awaitTopologyViews(c.east, positions)
+	c.awaitTopologyViews(nextEndpoint, positions)
+	if got := c.awaitCommand(c.west, command); got != restaged[moved].Authority {
+		t.Fatalf("original command receipt routed to stale authority: got %+v, want %+v", got, restaged[moved].Authority)
+	}
+	row, err := store.GetActive(ctx, moved)
+	if err != nil || row.Revision != restaged[moved].Revision {
+		t.Fatalf("historical command replay wrote entity state: %+v, %v", row, err)
+	}
+	active := c.awaitCommand(c.west, haCommand(moved, "retarget-current-authority", "phase", "after-failure"))
+	if active != restaged[moved].Authority {
+		t.Fatalf("new command used the wrong authority: %+v", active)
+	}
 }

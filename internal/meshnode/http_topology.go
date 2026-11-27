@@ -52,6 +52,17 @@ func (n *Node) topologyHandlers(mux *http.ServeMux) {
 		}
 		writeTopologyControlResult(w, mesh.Empty{}, n.store.CancelTopology(r.Context(), request.ID))
 	})
+	mux.HandleFunc("POST "+mesh.TopologyRetargetPath, func(w http.ResponseWriter, r *http.Request) {
+		var request mesh.TopologyRetargetRequest
+		if !readRequest(w, r, n.config.AdminToken, &request) {
+			return
+		}
+		if request.ID == "" || request.FailedNode == "" || request.ReplacementNode == "" || request.FailedNode == request.ReplacementNode {
+			mesh.WriteError(w, http.StatusBadRequest, "invalid_request", "change ID and distinct NodeIDs are required")
+			return
+		}
+		writeTopologyControlResult(w, mesh.Empty{}, n.retargetTopology(r.Context(), request))
+	})
 	mux.HandleFunc("POST /v3/rebalance", func(w http.ResponseWriter, r *http.Request) {
 		var empty mesh.Empty
 		if !readRequest(w, r, n.config.AdminToken, &empty) {

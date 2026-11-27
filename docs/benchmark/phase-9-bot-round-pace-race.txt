@@ -1,0 +1,2 @@
+ok  	distributed_world_engine/internal/workload	1.976s
+ok  	distributed_world_engine/cmd/bot	1.947s

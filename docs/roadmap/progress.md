@@ -664,3 +664,16 @@
 | Known Limitations | 已确认旧 Worker 缺少守卫能力时沿用版本兼容路径，存在分开读写的窗口。 |
 | Risks | 部分入口会增加一次权威路由读取与进程间转发。独立物理环境的链路尾延迟待验证。 |
 | Next Phase | 用固定的发出负载复测输入成本。保持原生产容量和物理故障域门槛。 |
+
+## Phase 9 · 固定发压轮次
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 可用独立于模拟 Tick 的发压间隔，统计完整负载窗并核对实际发送轮次和输入数。 |
+| Code Changes | Bot `-round-interval`、容量脚本 `--round-interval` 和可选开始延迟门槛，分别保留 Bot 调度和 Worker 节拍。 |
+| Architecture Decisions | 显式模式按绝对时刻顺序派发，记录未发起、中断和超时隙。原测量入口的默认行为保留。 [方法](../benchmark/methodology.md) |
+| Test Results | Go 定向竞态和 Python 工具回归覆盖默认行为、固定发压、未结束轮次和门槛失败后的产物保留。 [竞态日志](../benchmark/phase-9-bot-round-pace-race.txt) |
+| Benchmark Results | 逐轮进度、输入计数及节拍各有独立证据。 |
+| Known Limitations | 轮次内仍按同步阶段派发。如果命令拖延使后续轮次失约，工具保留诊断并判定发压门槛未过。 |
+| Risks | 新增真实进程测试缩小了 CI 原超时余量。已延长 CI 作业上限覆盖安装、示例及模糊测试。 |
+| Next Phase | 用相同输入计数比较合批与逐条提交，继续记录正式发布容量。 |

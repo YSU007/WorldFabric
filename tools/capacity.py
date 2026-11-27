@@ -16,6 +16,10 @@ import time
 from urllib.error import URLError
 from urllib.request import urlopen
 
+from capacity_resources import (
+    ResourceTarget, add_resource_arguments, collect_resources, role_env_options, role_limits,
+    validate_resource_arguments, write_resource_observation,
+)
 from worker_cadence import (
     METRICS_RESPONSE_LIMIT, add_tick_arguments, collect_worker_ticks, validate_tick_arguments, write_worker_cadence,
 )
@@ -34,9 +38,9 @@ def addresses(count):
 
 
 @contextmanager
-def process(command, log_file):
+def process(command, log_file, *, env=None):
     with log_file.open("w") as log:
-        service = subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+        service = subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, env=env)
         try:
             yield service
         finally:
@@ -105,7 +109,7 @@ def fetch_worker_metrics(address):
     return raw
 
 
-def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_seconds=None):
+def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_seconds=None, gomaxprocs=None, targets=None):
     endpoints = ["http://" + client for client in clients]
     peer_endpoints = ["http://" + peer for peer in peers]
     names = ["capacity"] if len(endpoints) == 1 else [f"capacity-{i}" for i in range(len(endpoints))]
@@ -122,7 +126,9 @@ def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_se
             "--listen-peer-urls", peer, "--initial-advertise-peer-urls", peer,
             "--initial-cluster", initial_cluster, "--initial-cluster-token", data_dir.name,
             *compaction, "--enable-grpc-gateway=true",
-        ], dest / log_name))
+        ], dest / log_name, **role_env_options(gomaxprocs)))
+        if targets is not None:
+            targets.append(ResourceTarget(name, "etcd", store, endpoint))
         checks.append((store, endpoint + "/readyz"))
     wait_ready(checks)
     layout = {
@@ -211,8 +217,12 @@ def run_case(args, scenario, workers, binaries):
         worker_ports = ports[2 * args.etcd_members:]
         clients, diagnostics = worker_ports[:workers], worker_ports[workers:]
         data = Path(data_dir)
+        targets = [] if args.etcd_sample_ms or args.process_sample_ms else None
         endpoints = start_etcd(services, binaries["etcd"], data, dest, store_clients, store_peers,
-                               retention_seconds=args.etcd_retention_seconds)
+                               retention_seconds=args.etcd_retention_seconds, gomaxprocs=args.etcd_gomaxprocs,
+                               targets=targets)
+        if any(getattr(args, f"{role}_gomaxprocs") is not None for role in ("etcd", "worker", "bot")):
+            (dest / "process-limits.json").write_text(json.dumps({"profile": scenario, "roles": role_limits(args)}, indent=2) + "\n")
         store_urls = ",".join(endpoints)
         config = data / "mesh.json"
         settings = mesh_config(workers, scenario, args)
@@ -244,7 +254,10 @@ def run_case(args, scenario, workers, binaries):
             ]
             if i == args.profile_worker:
                 command.append("-pprof")
-            service = services.enter_context(process(command, dest / f"worker-{i}.log"))
+            service = services.enter_context(process(command, dest / f"worker-{i}.log",
+                                                     **role_env_options(args.worker_gomaxprocs)))
+            if targets is not None:
+                targets.append(ResourceTarget(f"node-{i}", "worker", service))
             checks.append((service, "http://" + address + "/readyz"))
         wait_ready(checks)
         sample_metrics(dest, diagnostics, "before")
@@ -273,6 +286,7 @@ def run_case(args, scenario, workers, binaries):
             bot.append("-slg-chunk-coverage")
         worker_diagnostics = {f"node-{i}": address for i, address in enumerate(diagnostics)}
         profile = None
+        resource_capture = None
         report = {}
         try:
             with ExitStack() as capture:
@@ -281,15 +295,30 @@ def run_case(args, scenario, workers, binaries):
                         dest / "worker-ticks.jsonl", worker_diagnostics, args.tick_sample_ms,
                         lambda name: fetch_worker_metrics(worker_diagnostics[name]),
                     ))
-                if args.profile_worker is not None:
+                if args.profile_worker is not None or targets is not None:
                     marker = Path(data_dir) / "workload-start"
                     bot.extend(("-workload-start-file", str(marker)))
+                if args.profile_worker is not None:
                     profile = capture.enter_context(capture_worker_cpu(
                         args.profile_worker, diagnostics[args.profile_worker], args.profile_seconds, marker,
                     ))
                 result = capture.enter_context((dest / "report.json").open("w"))
                 log = capture.enter_context((dest / "bot.log").open("w"))
-                completed = subprocess.run(bot, cwd=ROOT, stdout=result, stderr=log, timeout=args.timeout)
+                bot_environment = role_env_options(args.bot_gomaxprocs)
+                if targets is None:
+                    completed = subprocess.run(bot, cwd=ROOT, stdout=result, stderr=log, timeout=args.timeout,
+                                               **bot_environment)
+                else:
+                    with subprocess.Popen(bot, cwd=ROOT, stdout=result, stderr=log, **bot_environment) as child:
+                        targets.append(ResourceTarget("bot", "bot", child))
+                        try:
+                            with collect_resources(
+                                marker, targets, args.etcd_sample_ms, args.process_sample_ms,
+                            ) as resource_capture:
+                                completed = subprocess.CompletedProcess(bot, child.wait(timeout=args.timeout))
+                        except BaseException:
+                            child.kill()
+                            raise
             sample_metrics(dest, diagnostics, "after")
             try:
                 decoded = json.loads((dest / "report.json").read_text())
@@ -302,6 +331,8 @@ def run_case(args, scenario, workers, binaries):
                 raise
         finally:
             profile_issue = write_worker_profile(dest, profile, report) if profile is not None else None
+            if resource_capture is not None:
+                write_resource_observation(dest, resource_capture, report, scenario, args)
         bot_failures = []
         if args.round_interval is not None:
             bot_summary = summarize_bot_schedule(report, args.samples, args.max_bot_start_lag_ms)
@@ -331,6 +362,7 @@ def main():
                         help="number of local etcd voting members")
     parser.add_argument("--etcd-retention-seconds", type=int,
                         help="enable periodic etcd compaction in the temporary cluster with this history window")
+    add_resource_arguments(parser)
     parser.add_argument("--scenarios", choices=("mmo", "slg"), nargs="+", default=["mmo", "slg"])
     parser.add_argument("--entities", type=int, default=64)
     parser.add_argument("--observers", type=int, default=8)
@@ -394,6 +426,7 @@ def main():
         args.profile_seconds = PROFILE_DEFAULT_SECONDS
     try:
         validate_tick_arguments(args)
+        validate_resource_arguments(args)
     except ValueError as err:
         parser.error(str(err))
     if args.samples is not None and args.samples < 1:

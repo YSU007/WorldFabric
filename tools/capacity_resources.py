@@ -1,0 +1,307 @@
+"""Bounded opt-in resource evidence for loopback capacity trials."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
+from http.client import HTTPException
+import json
+import math
+import os
+import platform
+import subprocess
+from threading import Event, Thread
+import time
+from urllib.request import urlopen
+
+from worker_profile import wait_for_workload_start
+
+
+_MIN_INTERVAL_MS = 1000
+_MAX_INTERVAL_MS = 60000
+_METRICS_BYTES = 512 << 10
+_EVIDENCE_BYTES = 16 << 20
+_PROBE_TIMEOUT = 0.3
+_ETCD_SERIES = {
+    "etcd_server_has_leader",
+    "etcd_server_is_leader",
+    "etcd_server_leader_changes_seen_total",
+    "etcd_server_proposals_committed_total",
+    "etcd_server_proposals_applied_total",
+    "etcd_server_proposals_failed_total",
+    "etcd_server_proposals_pending",
+    "etcd_server_slow_apply_total",
+    "etcd_server_read_indexes_failed_total",
+    "etcd_server_slow_read_indexes_total",
+    "etcd_mvcc_db_total_size_in_bytes",
+    "etcd_mvcc_db_total_size_in_use_in_bytes",
+    "etcd_network_client_grpc_received_bytes_total",
+    "etcd_network_client_grpc_sent_bytes_total",
+    "go_goroutines",
+    "process_cpu_seconds_total",
+    "process_resident_memory_bytes",
+    "process_start_time_seconds",
+}
+_ETCD_HISTOGRAMS = {
+    "etcd_disk_wal_fsync_duration_seconds",
+    "etcd_disk_backend_commit_duration_seconds",
+    "etcd_server_apply_duration_seconds",
+    "etcd_server_read_index_duration_seconds",
+}
+_ETCD_SERIES.update(f"{metric}_{stat}" for metric in _ETCD_HISTOGRAMS for stat in ("bucket", "count", "sum"))
+
+
+def add_resource_arguments(parser):
+    for role in ("worker", "etcd", "bot"):
+        parser.add_argument(f"--{role}-gomaxprocs", type=int,
+                            help=f"override GOMAXPROCS only for {role} processes")
+    for kind, label in (("etcd", "per-voter storage metrics"), ("process", "process CPU time and RSS")):
+        parser.add_argument(f"--{kind}-sample-ms", type=int, default=0,
+                            help=f"{label} interval ({_MIN_INTERVAL_MS}–{_MAX_INTERVAL_MS} ms, 0 disables)")
+
+
+def validate_resource_arguments(args):
+    for role in ("worker", "etcd", "bot"):
+        value = getattr(args, f"{role}_gomaxprocs")
+        if value is not None and value < 1:
+            raise ValueError(f"{role}-gomaxprocs must be positive")
+    for kind in ("etcd", "process"):
+        value = getattr(args, f"{kind}_sample_ms")
+        if value != 0 and not _MIN_INTERVAL_MS <= value <= _MAX_INTERVAL_MS:
+            raise ValueError(f"{kind}-sample-ms must be 0 or between {_MIN_INTERVAL_MS} and {_MAX_INTERVAL_MS}")
+
+
+def role_env_options(gomaxprocs):
+    return {} if gomaxprocs is None else {"env": {**os.environ, "GOMAXPROCS": str(gomaxprocs)}}
+
+
+def role_limits(args):
+    limits = {}
+    inherited = os.environ.get("GOMAXPROCS") or None
+    for role in ("worker", "etcd", "bot"):
+        override = getattr(args, f"{role}_gomaxprocs")
+        if override is None:
+            value, source = inherited, "environment" if inherited else "runtime-default"
+        else:
+            value, source = str(override), "override"
+        limits[role] = {"gomaxprocs": value, "source": source}
+    return limits
+
+
+@dataclass(frozen=True)
+class ResourceTarget:
+    name: str
+    role: str
+    process: subprocess.Popen
+    endpoint: str | None = None
+
+
+@dataclass
+class ResourceCapture:
+    periods_ms: dict[str, int]
+    targets: tuple[ResourceTarget, ...]
+    marker_ns: int | None = None
+    issue: str | None = None
+    exhausted: bool = False
+    size: int = 0
+    samples: list[str] = field(default_factory=list)
+
+    def save(self, row):
+        encoded = json.dumps(row, separators=(",", ":")) + "\n"
+        if self.size + len(encoded) > _EVIDENCE_BYTES:
+            self.exhausted = True
+            return
+        self.size += len(encoded)
+        self.samples.append(encoded)
+
+
+def selected_etcd_metrics(body):
+    selected = {}
+    for line in body.decode().splitlines():
+        if not line or line.startswith("#"):
+            continue
+        parts = line.rsplit(maxsplit=1)
+        if len(parts) != 2 or parts[0].partition("{")[0] not in _ETCD_SERIES:
+            continue
+        series, value = parts
+        if series in selected or not math.isfinite(float(value)):
+            raise ValueError("invalid selected etcd metric")
+        selected[series] = value
+    if not selected:
+        raise ValueError("no selected metrics in etcd response")
+    return selected
+
+
+def fetch_etcd_metrics(endpoint):
+    with urlopen(endpoint + "/metrics", timeout=_PROBE_TIMEOUT) as response:
+        if response.status != 200:
+            raise ValueError(f"etcd metrics returned HTTP {response.status}")
+        body = response.read(_METRICS_BYTES + 1)
+    if len(body) > _METRICS_BYTES:
+        raise ValueError("etcd metrics exceeded the response size limit")
+    return {"series": selected_etcd_metrics(body), "response_bytes": len(body)}
+
+
+def _cpu_time_ns(value):
+    # BSD ps prints [hours:]minutes:seconds.fraction. Linux may prefix
+    # days with a dash. Decimal preserves the resolution of either form.
+    day, separator, clock = value.partition("-")
+    parts = (clock if separator else day).split(":")
+    if not 2 <= len(parts) <= 3:
+        raise ValueError("invalid process CPU clock")
+    try:
+        elapsed = Decimal(parts[-1]) + 60 * int(parts[-2])
+        if len(parts) == 3:
+            elapsed += 3600 * int(parts[-3])
+        if separator:
+            elapsed += 86400 * int(day)
+        if not elapsed.is_finite() or elapsed < 0:
+            raise ValueError("invalid process CPU clock")
+        return int(elapsed * 1_000_000_000)
+    except (InvalidOperation, OverflowError) as err:
+        raise ValueError("invalid process CPU clock") from err
+
+
+def process_metrics(targets):
+    live = {target.process.pid: target for target in targets if target.process.poll() is None}
+    if not live:
+        return {"processes": [], "missing": [target.name for target in targets]}
+    selected = ",".join(map(str, live))
+    output = subprocess.run(["ps", "-p", selected, "-o", "pid=", "-o", "time=", "-o", "rss="],
+                            capture_output=True, text=True, timeout=_PROBE_TIMEOUT,
+                            env={**os.environ, "LC_ALL": "C"})
+    if output.returncode not in (0, 1) or (output.returncode == 1 and output.stderr.strip()):
+        raise ValueError("ps could not sample the benchmark processes")
+    records = []
+    seen = set()
+    for line in output.stdout.splitlines():
+        pid_text, elapsed, rss_text = line.split()
+        pid, rss = int(pid_text), int(rss_text)
+        if pid in seen or pid not in live or rss < 0:
+            raise ValueError("invalid process metrics row")
+        target = live[pid]
+        if target.process.poll() is None:
+            records.append({"name": target.name, "role": target.role, "pid": pid,
+                            "cpu_time_ns": _cpu_time_ns(elapsed), "rss_bytes": rss * 1024})
+            seen.add(pid)
+    return {"processes": records, "missing": [target.name for target in targets if target.process.pid not in seen]}
+
+
+def _sample(capture, kind, probe, name=None):
+    row = {"kind": kind, "started_unix_ns": time.time_ns(), "started_monotonic_ns": time.monotonic_ns()}
+    if name is not None:
+        row["name"] = name
+    try:
+        row.update(probe())
+    except (OSError, ValueError, HTTPException, subprocess.SubprocessError) as err:
+        row["error"] = str(err)[:256]
+    row["ended_monotonic_ns"] = time.monotonic_ns()
+    row["ended_unix_ns"] = time.time_ns()
+    capture.save(row)
+
+
+def _collect(capture, marker, stop):
+    try:
+        capture.marker_ns = wait_for_workload_start(marker, stop)
+    except (OSError, ValueError) as err:
+        capture.issue = str(err)
+        return
+    due = {kind: time.monotonic() for kind in capture.periods_ms}
+    while not stop.is_set() and not capture.exhausted:
+        kind = min(due, key=due.__getitem__)
+        if stop.wait(max(0, due[kind] - time.monotonic())):
+            break
+        if kind == "process":
+            _sample(capture, kind, lambda: process_metrics(capture.targets))
+        else:
+            for target in capture.targets:
+                if stop.is_set() or capture.exhausted:
+                    break
+                if target.role == "etcd":
+                    _sample(capture, kind, lambda: fetch_etcd_metrics(target.endpoint), target.name)
+        # After a slow probe, do not catch up with a burst of new requests.
+        due[kind] = time.monotonic() + capture.periods_ms[kind] / 1000
+
+
+@contextmanager
+def collect_resources(marker, targets, etcd_ms, process_ms):
+    periods = {kind: value for kind, value in (("etcd", etcd_ms), ("process", process_ms)) if value}
+    capture = ResourceCapture(periods, tuple(targets))
+    if not periods:
+        yield capture
+        return
+    stop = Event()
+    thread = Thread(target=_collect, args=(capture, marker, stop))
+    thread.start()
+    try:
+        yield capture
+    finally:
+        stop.set()
+        thread.join()
+
+
+def write_resource_observation(dest, capture, report, scenario, args):
+    start, end = (report.get(f"workload_{part}_unix_ns") for part in ("started", "ended"))
+    workload = report.get("workload")
+    elapsed = workload.get("elapsed_ns") if isinstance(workload, dict) else None
+    issue = capture.issue
+    if issue is None and (type(start) is not int or type(end) is not int or not 0 < start < end
+                          or capture.marker_ns != start or end - start != elapsed):
+        issue = "missing or inconsistent workload window"
+    accepted = []
+    if issue is None:
+        for raw in capture.samples:
+            row = json.loads(raw)
+            if start <= row["started_unix_ns"] <= row["ended_unix_ns"] <= end:
+                accepted.append((row, raw))
+        if not accepted:
+            issue = "no complete resource observations inside the workload window"
+    coverage = {kind: {} for kind in capture.periods_ms}
+    if "etcd" in coverage:
+        coverage["etcd"] = {target.name: 0 for target in capture.targets if target.role == "etcd"}
+    if "process" in coverage:
+        coverage["process"] = {target.name: 0 for target in capture.targets}
+    for row, _ in accepted:
+        if "error" in row:
+            continue
+        series = coverage[row["kind"]]
+        if row["kind"] == "etcd":
+            series[row["name"]] += 1
+        else:
+            for process_sample in row["processes"]:
+                series[process_sample["name"]] += 1
+    errors = sum("error" in row for row, _ in accepted)
+    missing = sum(len(row.get("missing", ())) for row, _ in accepted)
+    counts = [count for series in coverage.values() for count in series.values()]
+    if issue is None and not any(counts):
+        issue = "no successful observations inside the workload window"
+    if issue is not None:
+        status = "unavailable"
+    elif capture.exhausted:
+        status = "truncated"
+    elif errors or missing or any(not count for count in counts):
+        status = "partial"
+    else:
+        status = "captured"
+    evidence = {
+        "status": status, "profile": scenario, "profiled_worker": args.profile_worker,
+        "host": {"system": platform.system(), "release": platform.release(), "machine": platform.machine(),
+                 "logical_cpus": os.cpu_count()},
+        "process_limits": role_limits(args),
+        "targets": [{"name": item.name, "role": item.role, "pid": item.process.pid, "endpoint": item.endpoint}
+                    for item in capture.targets],
+        "periods_ms": capture.periods_ms, "workload_started_unix_ns": start, "workload_ended_unix_ns": end,
+        "marker_unix_ns": capture.marker_ns, "received": len(capture.samples),
+        "in_window": len(accepted), "in_window_errors": errors, "missing_process_observations": missing,
+        "coverage": coverage,
+        "memory_budget_exhausted": capture.exhausted,
+    }
+    if issue:
+        evidence["issue"] = issue
+    if accepted:
+        output = dest / "resource-samples.jsonl"
+        with output.open("w") as stream:
+            stream.writelines(raw for _, raw in accepted)
+        evidence["file"] = output.name
+    (dest / "resource-observation.json").write_text(json.dumps(evidence, indent=2) + "\n")

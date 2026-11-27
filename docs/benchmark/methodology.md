@@ -63,3 +63,17 @@ GOMAXPROCS=4 tools/capacity.py --output /tmp/dwe-cadence --workers 2 4 \
   --mmo-distribution cross --parallelism 16 --batch-aoi --aoi-limit 512 \
   --scoped-work-index --tick-hz 20 --tick-sample-ms 250 --min-worker-tick-hz 18
 ```
+
+### 区分本机进程与存储开销
+
+使用 `--worker-gomaxprocs`、`--etcd-gomaxprocs` 或 `--bot-gomaxprocs` 单独覆盖对应角色的 `GOMAXPROCS`。省略选项时进程继承启动环境。测试单个角色的影响时，保留对照组的发压参数、采样配置及其他角色设置，每次指定一个新输出目录。配置记录在各场景目录的 `process-limits.json`。
+
+```sh
+tools/capacity.py --output /tmp/dwe-resources --workers 8 --scenarios mmo --etcd-members 3 \
+  --entities 5000 --observers 128 --movers 128 --duration 30s --round-interval 5s \
+  --mmo-distribution cross --parallelism 16 --batch-aoi --aoi-limit 512 \
+  --scoped-work-index --tick-hz 20 --tick-sample-ms 250 \
+  --etcd-sample-ms 2000 --process-sample-ms 2000
+```
+
+两个资源采样选项默认关闭。开启后，脚本在 bot 负载窗口内依次抓取各 etcd 成员的 Raft、WAL 和后端指标，使用一次批量 `ps` 读取各进程的累计 CPU 时间和 RSS。各场景的 `resource-samples.jsonl` 保存完整落入窗口的原始样本、墙钟和单调时钟时间戳。样本缓存在内存，窗口结束后写盘。用累计 CPU 时间差除以单调时钟中点间距，可得到该进程在采样区间平均占用的 CPU 核数。检查 `resource-observation.json` 的成员覆盖、采样错误和截断状态后再比较。

@@ -34,7 +34,7 @@ class _Capture:
     payload: bytes = field(default=b"", repr=False)
 
 
-def _wait_for_start(marker, stop):
+def wait_for_workload_start(marker, stop):
     while not stop.is_set():
         try:
             with marker.open("rb") as source:
@@ -97,7 +97,7 @@ def _fetch_cpu_profile(address, seconds):
 
 def _capture_cpu_profile(capture, address, marker, stop):
     try:
-        capture.marker_ns = _wait_for_start(marker, stop)
+        capture.marker_ns = wait_for_workload_start(marker, stop)
         capture.request_start_ns = time.time_ns()
         started = time.monotonic_ns()
         try:

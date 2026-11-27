@@ -572,4 +572,17 @@
 | Risks | 存储排队、跨节点阶段与物理网络可影响热点节拍和恢复。 |
 | Next Phase | 继续以三投票成员下的 Prepare、Ready 和 Commit 时延为依据验证热点改动。 |
 
+## Phase 9 · 目标侧原子完成固定 Tick 运动移交
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 实现显式目标提交，核对同存储原生开销及同代码三成员热点。 |
+| Code Changes | 完整 Prepare 委托、目标校验并一次 CAS 完成 Ready 和 Commit、双方独立权威确认、旧端点回退及可复现的容量开关。 |
+| Architecture Decisions | 比较同一批次的成员、拓扑、权威记录与使用标记修订。新协议保持显式启用。 [ADR](../adr/0016-target-finalized-tick-handoff.md) |
+| Test Results | 定向竞态与真实三成员故障覆盖过期或部分委托、持久 Commit 后丢回包并失去多数派、复连拒绝旧 Fence 及不重复位移。 |
+| Benchmark Results | 12 实体的 Prepare 后存储耗时中位数 33.550→17.474 ms。5,000 实体同配置的最慢 Worker 3.050→3.741 Hz，两组低于 18 Hz。 [窗口及故障验收](../benchmark/phase-9-target-finalize-results.md) |
+| Known Limitations | 单机投票成员与两组各一次的热点样本。 |
+| Risks | Prepare 存储与跨节点阶段仍超过固定 Tick 预算。真实物理故障域和高峰容量仍需验证。 |
+| Next Phase | 评估跨区权威行与 Prepare 写入量，继续按真实成功 Tick 和已结算移交双重衡量。 [编码字节估计](../benchmark/phase-9-mmo-record-encoding.md) |
+
 完整门槛见[实施计划](implementation-plan.md)。

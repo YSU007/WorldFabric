@@ -1,0 +1,27 @@
+source= ed87579ad72a3cc46934d0823087014bf40b608f
+endpoints= http://127.0.0.1:51559,http://127.0.0.1:51560,http://127.0.0.1:51561 fixed_client_endpoint= http://127.0.0.1:51560 command= go test -p 1 ./internal/authority -run ^$ -bench ^BenchmarkNativeTargetFinalize$ -benchmem -benchtime=8x -count=3 -v
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeTargetFinalize
+BenchmarkNativeTargetFinalize/entities_1
+BenchmarkNativeTargetFinalize/entities_1/classic
+BenchmarkNativeTargetFinalize/entities_1/classic-2 	       8	  27770453 ns/op	      9812 request_B/op	      8309 response_B/op	         4.000 txn_http/op	  103616 B/op	     728 allocs/op
+BenchmarkNativeTargetFinalize/entities_1/classic-2 	       8	  23396760 ns/op	      9812 request_B/op	      8311 response_B/op	         4.000 txn_http/op	  103063 B/op	     726 allocs/op
+BenchmarkNativeTargetFinalize/entities_1/classic-2 	       8	  16914698 ns/op	      9819 request_B/op	      8342 response_B/op	         4.000 txn_http/op	  101370 B/op	     731 allocs/op
+BenchmarkNativeTargetFinalize/entities_1/target_commit
+BenchmarkNativeTargetFinalize/entities_1/target_commit-2         	       8	   9634713 ns/op	      5850 request_B/op	     12464 response_B/op	         4.000 txn_http/op	  100588 B/op	     760 allocs/op
+BenchmarkNativeTargetFinalize/entities_1/target_commit-2         	       8	  13011682 ns/op	      5851 request_B/op	     12465 response_B/op	         4.000 txn_http/op	  100606 B/op	     761 allocs/op
+BenchmarkNativeTargetFinalize/entities_1/target_commit-2         	       8	  11120636 ns/op	      5851 request_B/op	     12465 response_B/op	         4.000 txn_http/op	  100559 B/op	     759 allocs/op
+BenchmarkNativeTargetFinalize/entities_12
+BenchmarkNativeTargetFinalize/entities_12/classic
+BenchmarkNativeTargetFinalize/entities_12/classic-2              	       8	  34834922 ns/op	     95904 request_B/op	     60370 response_B/op	         4.000 txn_http/op	 1087197 B/op	    3104 allocs/op
+BenchmarkNativeTargetFinalize/entities_12/classic-2              	       8	  33549995 ns/op	     95895 request_B/op	     60366 response_B/op	         4.000 txn_http/op	 1081438 B/op	    3109 allocs/op
+BenchmarkNativeTargetFinalize/entities_12/classic-2              	       8	  27464234 ns/op	     95901 request_B/op	     60390 response_B/op	         4.000 txn_http/op	 1082430 B/op	    3099 allocs/op
+BenchmarkNativeTargetFinalize/entities_12/target_commit
+BenchmarkNativeTargetFinalize/entities_12/target_commit-2        	       8	  17474208 ns/op	     49503 request_B/op	     93506 response_B/op	         4.000 txn_http/op	  859270 B/op	    2976 allocs/op
+BenchmarkNativeTargetFinalize/entities_12/target_commit-2        	       8	  17300187 ns/op	     49503 request_B/op	     93506 response_B/op	         4.000 txn_http/op	  859707 B/op	    2980 allocs/op
+BenchmarkNativeTargetFinalize/entities_12/target_commit-2        	       8	  20097531 ns/op	     49503 request_B/op	     93506 response_B/op	         4.000 txn_http/op	  863821 B/op	    2990 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	19.949s

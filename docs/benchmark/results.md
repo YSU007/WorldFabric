@@ -101,3 +101,7 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 三成员紧凑运动页原生对照](phase-9-compact-motion-page-native-results.md)
 
 [Phase 9 Peer Ready 仅确认的存储、分配及热点复测](phase-9-ready-ack-results.md)
+
+[Phase 9 目标侧原子完成运动移交](phase-9-target-finalize-results.md)
+
+[Phase 9 MMO 权威行编码字节估计](phase-9-mmo-record-encoding.md)

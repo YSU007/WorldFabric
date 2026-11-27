@@ -1,0 +1,14 @@
+45d3bd70ad78b858d31d4a433614b5e3d1928bd2
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+DWE_TEST_STANDBY_ETCD=http://127.0.0.1:55304 GOMAXPROCS=2 go test -race ./internal/authority -run ^TestNative(StandbyStagesLargeSingleRecord|GeometryPreflightAndLargeRecordTransfer)$ -count=1 -v
+=== RUN   TestNativeGeometryPreflightAndLargeRecordTransfer
+    geometry_transition_test.go:252: native etcd proved and transferred 1049310 raw record bytes alongside work index and progress
+--- PASS: TestNativeGeometryPreflightAndLargeRecordTransfer (0.89s)
+=== RUN   TestNativeStandbyStagesLargeSingleRecord
+    standby_large_record_test.go:188: native etcd accepted a staged record with 1049312 raw bytes alongside its work entries and cursor
+--- PASS: TestNativeStandbyStagesLargeSingleRecord (0.46s)
+PASS
+ok  	distributed_world_engine/internal/authority	2.643s

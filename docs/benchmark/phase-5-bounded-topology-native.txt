@@ -1,0 +1,18 @@
+=== RUN   TestStagedGeometrySplitMergeSurvivesLostPublicationACK
+2026/11/27 16:30:49 http: proxy error: context canceled
+2026/11/27 16:30:49 http: proxy error: context canceled
+2026/11/27 16:30:49 http: proxy error: context canceled
+--- PASS: TestStagedGeometrySplitMergeSurvivesLostPublicationACK (5.73s)
+=== RUN   TestStagedGeometrySplitRestagesForRestartedTarget
+--- PASS: TestStagedGeometrySplitRestagesForRestartedTarget (2.92s)
+=== RUN   TestStagedGeometrySplitRetargetsAfterTargetLeaseExpires
+--- PASS: TestStagedGeometrySplitRetargetsAfterTargetLeaseExpires (7.02s)
+=== RUN   TestStagedGeometrySplitMergeSurvivesLostPublicationACK
+2026/11/27 16:31:03 http: proxy error: context canceled
+--- PASS: TestStagedGeometrySplitMergeSurvivesLostPublicationACK (4.04s)
+=== RUN   TestStagedGeometrySplitRestagesForRestartedTarget
+--- PASS: TestStagedGeometrySplitRestagesForRestartedTarget (2.84s)
+=== RUN   TestStagedGeometrySplitRetargetsAfterTargetLeaseExpires
+--- PASS: TestStagedGeometrySplitRetargetsAfterTargetLeaseExpires (6.88s)
+PASS
+ok  	distributed_world_engine/tests/distributed	30.933s

@@ -80,7 +80,13 @@ Worker 的 `-store` 支持使用系统信任根校验 HTTPS。需要客户端证
 
 正常多数派故障转移依赖 etcd 成员盘上的 `member/wal` 和 `member/snap`，保留副本存活的已提交事务。失去多数派时，端点无法形成新的线性化写入。离线快照恢复的 RPO 由最后成功且异地保存的快照 revision 与故障前的提交差决定。revision bump 仅用于客户端缓存一致性。RTO 依赖多数派选举，或重新备妥磁盘、恢复数据、启动成员、重启 Worker 和重建投影所需时间。通过本地实验可以验证恢复路径，实际多故障域的时间目标需使用目标环境演练和测量。 [etcd WAL 和持久文件](https://etcd.io/docs/v3.7/learning/persistent-storage-files/) · [持久化与恢复](../../docs/architecture/persistence-recovery.md)
 
-### 已部署多主机验收
+### 大规模 Cell 拓扑运维
+
+在同一个 World/Space 停机升级所有可以写入权威存储的 Worker 和控制工具，再提交几何计划。常规 Splits 和 Merges 可通过管理 API 自动进入持久分批。受影响区域在预备期间暂时不可用，Worker 继续服务其他 Cell。
+
+查看 `GET /v3/topology/progress` 获取当前 ChangeID 和阶段。管理请求断开后，Worker 会继续处理计划。目标成员键消失后，可通过 `POST /v3/topology/retarget` 选择已配置、已注册的同 Cell 备用。原 ChangeID 重放返回发布结果。 [请求字段与取消条件](../../docs/protocols/topology-update.md)
+
+## 已部署多主机验收
 
 为验收创建独立测试 World 和 Space，使用专用 mesh 凭据和新的存储命名空间。验收会创建负载实体、提交命令并保留测试状态。现有负载工具会使用目录返回的 Worker 地址创建实体，因此各直连地址需要同时可供 Worker 和验收机访问。测试期间保持配置、活动拓扑及节点代数稳定，测试网只开放 manifest 列出的 Worker 和各自的受控运维入口。
 

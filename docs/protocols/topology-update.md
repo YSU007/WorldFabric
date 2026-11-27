@@ -1,9 +1,33 @@
-# 拓扑更新（Phase 5）
+# 拓扑更新
 
-Plan 记录 ChangeID、ExpectedTopologyVersion、新旧覆盖和受影响的 Cell/Chunk Simulation 权威键。Prepare 启动目标但禁止写入。Validate 校验全域无非法重叠、无空洞、容量与失败域，验证交接包和所有权前置条件。
+拓扑变更提交完整候选布局，包含 ChangeID、预期路由版本和各 Cell 的覆盖范围及 Worker。权威层校验覆盖、重叠、边界和目标成员。Chunk 使用固定网格，布局变更保留 ChunkID 和地图数据。
 
-权威读取从 routing Version 解析已发布的归属。GeometryVersion 标识迁移依赖的空间几何。新增字段前的拓扑记录以自身 routing Version 解释几何版本。
+客户端通过已发布的路由 Version 寻址。GeometryVersion 标识迁移依赖的几何代数。早期记录未单独保存 GeometryVersion 时沿用其路由 Version。内部控制阶段使用存储中的拓扑键修订，公开版本在最终发布时递增。
 
-常规 Split、Merge、Reassign 与 Drain 比较布局版本、ID 高水位、在途迁移 barrier、目标成员和受影响 Cell 的 live revision。提交事务更新归属和路由版本，并推进几何代数。同一 ChangeID 重放返回原结果。现有单事务覆盖中小变更，超预算保留原布局。 [工程契约](../architecture/runtime-topology.md)
+## 常规几何更新
 
-同 Cell 的租约故障接管按页写入实体归属，候选在旧布局下保持不可写。所有页确认后通过单次事务发布路由版本并写 ChangeID 回执，保留原几何代数。待决接管期间拒绝新的常规布局变更。 [分批接管协议](standby-failover.md)
+小计划在一次事务内比较拓扑、实体 ID 高水位、在途迁移屏障、受影响记录及目标成员。单页读取无法确定规模或事务超过预算时，进入持久分批路径。运维也可在请求中设置 `"staged": true` 直接使用分批路径。
+
+| 阶段 | 保证 |
+|---|---|
+| 排空 | 记录 ChangeID，关闭新实体交接。已存在的迁移继续推进或中止，常规同 Cell 状态修改仍可提交。自动撤销比较导致失败的计划修订。若待排空迁移已没有合法执行者，在首次分批写入前撤销计划，正常故障接管可以继续。 |
+| 冻结与预检 | 拒绝受影响范围内的写入、Real 投影和整份相交 AOI。对计划、发布事务、目标及单条写入预算预检。源和目标配置中的其他 Cell 可继续本地计算和查询。 |
+| 分批 | 每批共同提交权威记录、Epoch/Fence、工作索引和游标。WorkIndex V1/V2 按受影响 Node 作用域扫描，旧命名空间使用有界 canonical 分页。 |
+| 发布 | 最终 CAS 原子写入新布局、几何代数和 ChangeID 回执并解除冻结。发布以前路由仍提供原版本；未发布的新权威无法结算。 |
+
+若目标换代，按原 NodeID 的当前成员重新预检，并核对已预备记录。目标成员键确认缺失后，管理者还可将计划改派给另一台已配置且在线的同 Cell Worker。改派保留原 ChangeID，记录旧候选并重新扫描其工作索引。发布结果使用新 NodeID 和它的配置 Zone。已改派给旧目标实例的实体再次推进 Epoch。其余源记录只在实际改派时增加 Epoch，归属保持的实体保留原 Epoch 和 Fence。计划允许在首次实体改写前取消。持久化已搬写时保持冻结并向前恢复，接受同 NodeID 的新实例或有效改派。改派历史用于请求去重，同一计划的候选 NodeID 使用一次。后端若在预检通过之后降低写入预算，可能继续处于待决。 [核心决策](../adr/0013-bounded-geometry-changes.md)
+
+Worker 在启动时和运行中恢复同一计划。提交成功响应丢失时按原 ChangeID 重放。途经冻结区域的分页会失效，同一公开版本下的冻结或解除也会触发内部游标更新。
+
+## 管理入口
+
+- `GET /v3/topology` 返回公开布局。
+- `POST /v3/topology` 接收 `id`、`expected_version`、`assignments` 和可选的 `staged`。
+- `GET /v3/topology/progress` 返回当前计划的 ID、阶段、预期版本、累计实体改写次数和开始时间。没有在途计划时返回 HTTP 404。
+- `POST /v3/topology/cancel` 接收 `{"id":"change-id"}`。首次实体改写前允许取消，重复取消成功。重放同一个已取消的编辑计划返回 HTTP 409。
+- `POST /v3/topology/retarget` 接收 `{"id":"change-id","failed_node":"node-a","replacement_node":"node-b"}`。前任成员键仍存在时拒绝。改派完成后可以用原提交参数重放实际布局。
+- `POST /v3/rebalance` 运行一次启用的负载决策。选择的计划超过小事务预算时同样使用持久分批路径。
+
+所有接口使用管理令牌。启用前在同一个 World/Space 停机升级全部可访问权威存储的写入者，并在正式启用后维持兼容版本。旧 Worker 会忽略持久拓扑的内部冻结字段。
+
+同 Cell 备用接管使用独立的租约恢复流程，保留原几何代数。两种拓扑计划在同一 World/Space 互斥。 [租约接管](standby-failover.md)

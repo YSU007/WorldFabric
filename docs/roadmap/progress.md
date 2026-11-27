@@ -833,3 +833,16 @@
 | Known Limitations | 权威原型仍有独立的精确证明读取。Worker 使用现有生产路径。 |
 | Risks | 融合证明、队首顺序、投影延迟和丢确认分类必须贯穿实际 HTTP 路径。 |
 | Next Phase | 复用融合请求的剩余预算读取回执，集成有界输入与已提交投影，再做等量对照。 |
+
+## Phase 9 · Worker 共享运动提交的等量负载验证
+
+| 项目 | 工程结果 |
+|---|---|
+| Completed | 安装隔离 Worker 候选，完成本机原生烟测、故障定向竞态和八 Worker 正反序等量对照。 |
+| Code Changes | 融合读取使用剩余槽位携带命令回执的证明，加入按实体保序的有界队列、已提交投影确认和结果分类。代码在 `research/guarded-motion-worker`。 |
+| Architecture Decisions | 成功共享写入后等待投影确认。明确未提交才走标量路径。保持原 Cell、成员、实体及回执围栏。 |
+| Test Results | 全仓短竞态、vet、定向取消、队首、只读一次和只提交一次验证通过。一次 500 ms 原生烟测出现发压时段超限，沿用条件复测通过。 |
+| Benchmark Results | 首轮最慢 Worker 从 8.721 降到 4.842 Hz，反序从 9.149 降到 4.992 Hz。两次输入 P99 均上升。已用两种方式验证。 [测试与分阶段实测](../benchmark/phase-9-guarded-motion-worker-results.md) |
+| Known Limitations | 持续窗口仍低于 18 Hz。候选留在研究分支。 |
+| Risks | 慢任务、实际移交次数和投影阶段会影响共享确认路径。当前执行证据来自共享主机。 |
+| Next Phase | 控制实际移交序列，并分别定位慢任务和确认等待。持续容量及独立故障域的发布验收仍待完成。 |

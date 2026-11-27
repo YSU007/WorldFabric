@@ -1,0 +1,47 @@
+source=dafd02999fdf1207b058ddf924bb80ea29b1488e
+# go test -race -short ./...
+ok  	distributed_world_engine/cmd/bot	1.654s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	2.037s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	2.155s
+ok  	distributed_world_engine/engine/entity	2.577s
+ok  	distributed_world_engine/engine/foundation	1.755s
+ok  	distributed_world_engine/engine/ghost	1.690s
+ok  	distributed_world_engine/engine/interest	1.672s
+ok  	distributed_world_engine/engine/movement	1.708s
+ok  	distributed_world_engine/engine/partition	1.651s
+ok  	distributed_world_engine/engine/profile	1.686s
+ok  	distributed_world_engine/engine/simulation	1.639s
+ok  	distributed_world_engine/engine/spatial	1.616s
+ok  	distributed_world_engine/engine/world	1.593s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.616s
+ok  	distributed_world_engine/internal/authority	(cached)
+ok  	distributed_world_engine/internal/authoritykv	(cached)
+ok  	distributed_world_engine/internal/gateway	1.592s
+ok  	distributed_world_engine/internal/meshdir	1.728s
+ok  	distributed_world_engine/internal/meshnode	6.258s
+ok  	distributed_world_engine/internal/meshreplica	2.001s
+ok  	distributed_world_engine/internal/ops	2.483s
+ok  	distributed_world_engine/internal/profilemesh	2.652s
+ok  	distributed_world_engine/internal/telemetry	1.565s
+ok  	distributed_world_engine/internal/workload	1.656s
+ok  	distributed_world_engine/profiles/mmo	1.499s
+ok  	distributed_world_engine/profiles/slg	1.676s
+ok  	distributed_world_engine/protocol/mesh	(cached)
+ok  	distributed_world_engine/tests/chaos	1.852s
+ok  	distributed_world_engine/tests/distributed	1.625s
+ok  	distributed_world_engine/tests/integration	2.093s
+
+# go vet ./... exit=0
+dafd02999fdf1207b058ddf924bb80ea29b1488e
+go version go1.23.0 darwin/arm64
+ok  	distributed_world_engine/internal/authority	0.892s
+ok  	distributed_world_engine/internal/authoritykv	4.438s
+ok  	distributed_world_engine/internal/meshnode	1.627s
+ok  	distributed_world_engine/protocol/mesh	1.877s
+Linux arm64 build exit=0
+Linux amd64 build exit=0

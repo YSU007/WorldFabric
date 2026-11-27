@@ -1,0 +1,162 @@
+=== RUN   TestGuardedMotionQueueOrdersEntityHeads
+--- PASS: TestGuardedMotionQueueOrdersEntityHeads (0.00s)
+=== RUN   TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch
+--- PASS: TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch (0.00s)
+=== RUN   TestGuardedMotionQueueKnownFailureReturnsToScalarOnce
+--- PASS: TestGuardedMotionQueueKnownFailureReturnsToScalarOnce (0.00s)
+=== RUN   TestGuardedMotionQueueUnknownCommitNeverFallsBack
+--- PASS: TestGuardedMotionQueueUnknownCommitNeverFallsBack (0.00s)
+=== RUN   TestGuardedMotionQueueBackpressure
+--- PASS: TestGuardedMotionQueueBackpressure (0.00s)
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack
+--- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection (0.01s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published (0.01s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack (0.00s)
+=== RUN   TestGuardedMotionQueueOrdersEntityHeads
+--- PASS: TestGuardedMotionQueueOrdersEntityHeads (0.00s)
+=== RUN   TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch
+--- PASS: TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch (0.00s)
+=== RUN   TestGuardedMotionQueueKnownFailureReturnsToScalarOnce
+--- PASS: TestGuardedMotionQueueKnownFailureReturnsToScalarOnce (0.00s)
+=== RUN   TestGuardedMotionQueueUnknownCommitNeverFallsBack
+--- PASS: TestGuardedMotionQueueUnknownCommitNeverFallsBack (0.00s)
+=== RUN   TestGuardedMotionQueueBackpressure
+--- PASS: TestGuardedMotionQueueBackpressure (0.00s)
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack
+--- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection (0.01s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published (0.00s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack (0.00s)
+=== RUN   TestGuardedMotionQueueOrdersEntityHeads
+--- PASS: TestGuardedMotionQueueOrdersEntityHeads (0.00s)
+=== RUN   TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch
+--- PASS: TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch (0.00s)
+=== RUN   TestGuardedMotionQueueKnownFailureReturnsToScalarOnce
+--- PASS: TestGuardedMotionQueueKnownFailureReturnsToScalarOnce (0.00s)
+=== RUN   TestGuardedMotionQueueUnknownCommitNeverFallsBack
+--- PASS: TestGuardedMotionQueueUnknownCommitNeverFallsBack (0.00s)
+=== RUN   TestGuardedMotionQueueBackpressure
+--- PASS: TestGuardedMotionQueueBackpressure (0.00s)
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack
+--- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection (0.00s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published (0.00s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack (0.00s)
+=== RUN   TestGuardedMotionQueueOrdersEntityHeads
+--- PASS: TestGuardedMotionQueueOrdersEntityHeads (0.00s)
+=== RUN   TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch
+--- PASS: TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch (0.00s)
+=== RUN   TestGuardedMotionQueueKnownFailureReturnsToScalarOnce
+--- PASS: TestGuardedMotionQueueKnownFailureReturnsToScalarOnce (0.00s)
+=== RUN   TestGuardedMotionQueueUnknownCommitNeverFallsBack
+--- PASS: TestGuardedMotionQueueUnknownCommitNeverFallsBack (0.00s)
+=== RUN   TestGuardedMotionQueueBackpressure
+--- PASS: TestGuardedMotionQueueBackpressure (0.00s)
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack
+--- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection (0.00s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published (0.00s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack (0.00s)
+=== RUN   TestGuardedMotionQueueOrdersEntityHeads
+--- PASS: TestGuardedMotionQueueOrdersEntityHeads (0.00s)
+=== RUN   TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch
+--- PASS: TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch (0.00s)
+=== RUN   TestGuardedMotionQueueKnownFailureReturnsToScalarOnce
+--- PASS: TestGuardedMotionQueueKnownFailureReturnsToScalarOnce (0.00s)
+=== RUN   TestGuardedMotionQueueUnknownCommitNeverFallsBack
+--- PASS: TestGuardedMotionQueueUnknownCommitNeverFallsBack (0.00s)
+=== RUN   TestGuardedMotionQueueBackpressure
+--- PASS: TestGuardedMotionQueueBackpressure (0.00s)
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack
+--- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection (0.00s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published (0.00s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack (0.00s)
+=== RUN   TestGuardedMotionQueueOrdersEntityHeads
+--- PASS: TestGuardedMotionQueueOrdersEntityHeads (0.00s)
+=== RUN   TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch
+--- PASS: TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch (0.00s)
+=== RUN   TestGuardedMotionQueueKnownFailureReturnsToScalarOnce
+--- PASS: TestGuardedMotionQueueKnownFailureReturnsToScalarOnce (0.00s)
+=== RUN   TestGuardedMotionQueueUnknownCommitNeverFallsBack
+--- PASS: TestGuardedMotionQueueUnknownCommitNeverFallsBack (0.00s)
+=== RUN   TestGuardedMotionQueueBackpressure
+--- PASS: TestGuardedMotionQueueBackpressure (0.00s)
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack
+--- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection (0.00s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published (0.00s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack (0.00s)
+=== RUN   TestGuardedMotionQueueOrdersEntityHeads
+--- PASS: TestGuardedMotionQueueOrdersEntityHeads (0.00s)
+=== RUN   TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch
+--- PASS: TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch (0.00s)
+=== RUN   TestGuardedMotionQueueKnownFailureReturnsToScalarOnce
+--- PASS: TestGuardedMotionQueueKnownFailureReturnsToScalarOnce (0.00s)
+=== RUN   TestGuardedMotionQueueUnknownCommitNeverFallsBack
+--- PASS: TestGuardedMotionQueueUnknownCommitNeverFallsBack (0.00s)
+=== RUN   TestGuardedMotionQueueBackpressure
+--- PASS: TestGuardedMotionQueueBackpressure (0.00s)
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack
+--- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection (0.00s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published (0.00s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack (0.00s)
+=== RUN   TestGuardedMotionQueueOrdersEntityHeads
+--- PASS: TestGuardedMotionQueueOrdersEntityHeads (0.00s)
+=== RUN   TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch
+--- PASS: TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch (0.00s)
+=== RUN   TestGuardedMotionQueueKnownFailureReturnsToScalarOnce
+--- PASS: TestGuardedMotionQueueKnownFailureReturnsToScalarOnce (0.00s)
+=== RUN   TestGuardedMotionQueueUnknownCommitNeverFallsBack
+--- PASS: TestGuardedMotionQueueUnknownCommitNeverFallsBack (0.00s)
+=== RUN   TestGuardedMotionQueueBackpressure
+--- PASS: TestGuardedMotionQueueBackpressure (0.00s)
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack
+--- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection (0.00s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published (0.00s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack (0.00s)
+=== RUN   TestGuardedMotionQueueOrdersEntityHeads
+--- PASS: TestGuardedMotionQueueOrdersEntityHeads (0.00s)
+=== RUN   TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch
+--- PASS: TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch (0.00s)
+=== RUN   TestGuardedMotionQueueKnownFailureReturnsToScalarOnce
+--- PASS: TestGuardedMotionQueueKnownFailureReturnsToScalarOnce (0.00s)
+=== RUN   TestGuardedMotionQueueUnknownCommitNeverFallsBack
+--- PASS: TestGuardedMotionQueueUnknownCommitNeverFallsBack (0.00s)
+=== RUN   TestGuardedMotionQueueBackpressure
+--- PASS: TestGuardedMotionQueueBackpressure (0.00s)
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack
+--- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection (0.00s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published (0.00s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack (0.00s)
+=== RUN   TestGuardedMotionQueueOrdersEntityHeads
+--- PASS: TestGuardedMotionQueueOrdersEntityHeads (0.00s)
+=== RUN   TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch
+--- PASS: TestGuardedMotionQueueDistinguishesCancellationBeforeAndAfterDispatch (0.00s)
+=== RUN   TestGuardedMotionQueueKnownFailureReturnsToScalarOnce
+--- PASS: TestGuardedMotionQueueKnownFailureReturnsToScalarOnce (0.00s)
+=== RUN   TestGuardedMotionQueueUnknownCommitNeverFallsBack
+--- PASS: TestGuardedMotionQueueUnknownCommitNeverFallsBack (0.00s)
+=== RUN   TestGuardedMotionQueueBackpressure
+--- PASS: TestGuardedMotionQueueBackpressure (0.00s)
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published
+=== RUN   TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack
+--- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection (0.00s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/published (0.00s)
+    --- PASS: TestDurableGuardedMotionUsesSameSnapshotAndAcknowledgesProjection/lost-ack (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	1.811s

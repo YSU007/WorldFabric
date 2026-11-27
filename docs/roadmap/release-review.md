@@ -79,4 +79,6 @@
 
 - 融合事务的增量标记读取已在本机八 Worker 正反序复测。最慢 Worker 从 8.766 到 8.870 Hz、从 8.944 到 9.209 Hz，所有组低于 18 Hz。数据已用两种方式验证。候选留在研究分支。 [完整对照](../benchmark/phase-9-fused-marker-delta-results.md)
 
+- Worker 共享守卫输入已通过原生烟测与丢确认回归。两个八 Worker 等量窗口内，最慢 Worker 降至 4.842 和 4.992 Hz，输入 P99 同时增加。数据已用两种方式验证。运行时沿用现有独立提交。 [完整对照](../benchmark/phase-9-guarded-motion-worker-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

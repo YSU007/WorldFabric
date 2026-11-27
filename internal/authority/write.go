@@ -209,7 +209,7 @@ func (s *Store) ResolveCommand(ctx context.Context, id foundation.EntityID, key 
 	if err := reads.load(ctx, recordKey, s.receiptKey(id, key.ID), s.topologyKey()); err != nil {
 		return Record{}, false, err
 	}
-	current, _, replayed, err := s.resolveCommandAt(ctx, &reads, id, key)
+	current, _, replayed, err := s.resolveCommandAt(ctx, &reads, id, key, nil)
 	if err != nil {
 		return current, replayed, err
 	}
@@ -219,19 +219,39 @@ func (s *Store) ResolveCommand(ctx context.Context, id foundation.EntityID, key 
 	return current, replayed, nil
 }
 
-func (s *Store) resolveCommandAt(ctx context.Context, reads *exactRead, id foundation.EntityID, key CommandKey) (Record, authoritykv.Write, bool, error) {
+func (s *Store) resolveCommandAt(ctx context.Context, reads *exactRead, id foundation.EntityID,
+	key CommandKey, condition *entity.PublicUintCondition,
+) (Record, authoritykv.Write, bool, error) {
 	recordKey := s.recordKey(id)
 	current, err := s.recordAt(ctx, reads.get, id)
 	if err != nil {
 		return Record{}, authoritykv.Write{}, false, err
+	}
+	if condition != nil {
+		if err := s.checkCommandCondition(ctx, reads, current, *condition); err != nil {
+			return Record{}, authoritykv.Write{}, false, err
+		}
 	}
 	receipt, replayed, err := s.readOperationReceipt(ctx, reads.get, id, key)
 	if _, batched := reads.values[recordKey]; replayed && !batched {
 		// With sequential reads, the receipt may appear after the captured
 		// authority. Resolve the entity again after observing the receipt.
 		current, err = s.Get(ctx, id)
+		if err == nil && condition != nil {
+			err = s.checkCommandCondition(ctx, reads, current, *condition)
+		}
 	}
 	return current, receipt, replayed, err
+}
+
+func (s *Store) checkCommandCondition(ctx context.Context, reads *exactRead, current Record, condition entity.PublicUintCondition) error {
+	if err := s.checkActiveRecord(ctx, reads.get, current); err != nil {
+		return err
+	}
+	if current.Deleted {
+		return entity.ErrNotFound
+	}
+	return condition.Check(current.State)
 }
 
 // LookupReceipt checks a previously committed command. Using the same ID with

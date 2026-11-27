@@ -221,3 +221,34 @@ func TestCommitVelocityFencesTopologyAndRefreshesColdMarker(t *testing.T) {
 		t.Fatalf("cold marker did not update atomically: %+v found=%t err=%v", marker, found, err)
 	}
 }
+func TestCommitGuardedVelocitySharesDirectReceipt(t *testing.T) {
+	ctx := context.Background()
+	store, owner, _ := setupTopology(t, authoritykv.NewMemory())
+	start, err := store.Create(ctx, owner, entity.Spec{
+		Kind: "fixture", Position: foundation.Vec2{X: 2},
+		Components: map[string]entity.Component{"value": {Public: true, Data: []byte("1")}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := entity.Command{Target: start.Authority.Entity, Kind: entity.SetVelocity, Vector: foundation.Vec2{X: 1}}
+	key := commandKey("shared-input", "same-effect")
+	applied, replayed, err := store.CommitLocalVelocity(ctx, owner, start.Authority.Cell, key, command)
+	if err != nil || replayed {
+		t.Fatalf("direct write: replayed=%t err=%v", replayed, err)
+	}
+	condition := entity.PublicUintCondition{Kind: start.State.Kind, Key: "value", NonZero: true}
+	again, replayed, err := store.CommitGuardedLocalVelocity(ctx, owner, start.Authority.Cell, key, command, condition)
+	if err != nil || !replayed || again.Revision != applied.Revision {
+		t.Fatalf("guarded echo: replayed=%t revision=%d err=%v", replayed, again.Revision, err)
+	}
+	command.Vector.X++
+	changed := commandKey(key.ID, "different-effect")
+	if _, _, err := store.CommitGuardedLocalVelocity(ctx, owner, start.Authority.Cell, changed, command, condition); !errors.Is(err, ErrOperationConflict) {
+		t.Fatalf("guarded request changed the existing effect: %v", err)
+	}
+	condition.Key = "missing"
+	if _, _, err := store.CommitGuardedLocalVelocity(ctx, owner, start.Authority.Cell, changed, command, condition); !errors.Is(err, entity.ErrInvalidPublicUint) {
+		t.Fatalf("operation conflict preceded the profile condition: %v", err)
+	}
+}

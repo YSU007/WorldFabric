@@ -11,6 +11,10 @@ import (
 const (
 	ProfileEntityPath       = "/internal/v3/entity"
 	OwnerEndpointHintHeader = "X-DWE-Owner-Endpoint"
+	GuardedVelocityPath     = "/internal/v3/profile/guarded-velocity"
+	GuardedVelocityNotOwner = "guarded_velocity_not_owner"
+	InvalidPublicUintCode   = "invalid_public_uint"
+	ZeroPublicUintCode      = "zero_public_uint"
 )
 
 type Discovery struct {
@@ -20,6 +24,11 @@ type Discovery struct {
 
 type EntityRequest struct {
 	ID foundation.EntityID `json:"id"`
+}
+
+type GuardedVelocityRequest struct {
+	CommandRequest
+	Condition entity.PublicUintCondition `json:"condition"`
 }
 
 // ReadEntityView returns the v3 entity view with its optional transport hint.

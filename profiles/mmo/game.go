@@ -184,6 +184,20 @@ func (g *Game) Input(ctx context.Context, id foundation.EntityID, request profil
 	if p.left {
 		return entity.ErrNotFound
 	}
+	op := operationID("input", id, request.ID)
+	command := entity.Command{Target: id, Kind: entity.SetVelocity, Vector: v}
+	if guarded, ok := g.runtime.(profile.GuardedVelocityRuntime); ok {
+		admission := entity.PublicUintCondition{Kind: KindPlayer, Key: HealthKey, NonZero: v != (foundation.Vec2{})}
+		handled, err := guarded.ApplyGuardedVelocity(ctx, op, command, admission)
+		switch {
+		case errors.Is(err, entity.ErrInvalidPublicUint):
+			return ErrTarget
+		case errors.Is(err, entity.ErrZeroPublicUint):
+			return ErrDefeated
+		case err != nil || handled:
+			return err
+		}
+	}
 	view, err := g.playerView(ctx, id)
 	if err != nil {
 		return err
@@ -195,9 +209,7 @@ func (g *Game) Input(ctx context.Context, id foundation.EntityID, request profil
 	if hp == 0 && v != (foundation.Vec2{}) {
 		return ErrDefeated
 	}
-	return g.runtime.Apply(ctx, operationID("input", id, request.ID), entity.Command{
-		Target: id, Kind: entity.SetVelocity, Vector: v,
-	})
+	return g.runtime.Apply(ctx, op, command)
 }
 
 func (g *Game) Leave(ctx context.Context, id foundation.EntityID) error {

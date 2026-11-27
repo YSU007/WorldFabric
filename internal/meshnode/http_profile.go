@@ -2,10 +2,13 @@ package meshnode
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -25,6 +28,34 @@ func (n *Node) profileHandlers(mux *http.ServeMux) {
 				w.Header().Set(mesh.OwnerEndpointHintHeader, ownerHint)
 			}
 			writeResult(w, value.View, err)
+		}
+	})
+	mux.HandleFunc("POST "+mesh.GuardedVelocityPath, func(w http.ResponseWriter, r *http.Request) {
+		var request mesh.GuardedVelocityRequest
+		if !readRequest(w, r, n.config.Secret, &request) {
+			return
+		}
+		if n.store == nil {
+			writeResult(w, mesh.Empty{}, ErrPersistentMode)
+			return
+		}
+		key, err := operationKey("command:", request.ID, request.Command)
+		if err != nil {
+			writeResult(w, mesh.Empty{}, err)
+			return
+		}
+		current, err := n.commandVelocityLocal(r.Context(), request.Command, *key, nil, &request.Condition)
+		switch {
+		case errors.Is(err, authoritykv.ErrResultUnknown):
+			writeResult(w, current, err)
+		case errors.Is(err, authority.ErrStaleRoute):
+			mesh.WriteError(w, http.StatusConflict, mesh.GuardedVelocityNotOwner, "guarded velocity must use the current authority")
+		case errors.Is(err, entity.ErrInvalidPublicUint):
+			mesh.WriteError(w, http.StatusConflict, mesh.InvalidPublicUintCode, err.Error())
+		case errors.Is(err, entity.ErrZeroPublicUint):
+			mesh.WriteError(w, http.StatusConflict, mesh.ZeroPublicUintCode, err.Error())
+		default:
+			writeResult(w, current, err)
 		}
 	})
 	mux.HandleFunc("POST /internal/v3/system/view", func(w http.ResponseWriter, r *http.Request) {

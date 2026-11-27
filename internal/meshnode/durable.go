@@ -50,7 +50,7 @@ func (n *Node) Command(ctx context.Context, request mesh.CommandRequest) (mesh.A
 		return mesh.Authority{}, err
 	}
 	if request.Command.Kind == entity.SetVelocity && n.hasLocalReplica(request.Command.Target) {
-		current, err := n.commandVelocityLocal(ctx, request.Command, *key, nil)
+		current, err := n.commandVelocityLocal(ctx, request.Command, *key, nil, nil)
 		if !errors.Is(err, authority.ErrStaleRoute) || errors.Is(err, authoritykv.ErrResultUnknown) {
 			return current, err
 		}
@@ -86,7 +86,7 @@ func (n *Node) commandLocal(ctx context.Context, expected authority.Record, requ
 		return mesh.Authority{}, err
 	}
 	if request.Command.Kind == entity.SetVelocity {
-		current, err := n.commandVelocityLocal(ctx, request.Command, *key, &expected)
+		current, err := n.commandVelocityLocal(ctx, request.Command, *key, &expected, nil)
 		if errors.Is(err, authority.ErrStaleRoute) {
 			return mesh.Authority{}, ErrStaleAuthority
 		}
@@ -118,16 +118,21 @@ func (n *Node) commandLocal(ctx context.Context, expected authority.Record, requ
 	return mesh.Authority{}, authority.ErrConflict
 }
 
-func (n *Node) commandVelocityLocal(ctx context.Context, command entity.Command, key authority.CommandKey, expected *authority.Record) (mesh.Authority, error) {
+func (n *Node) commandVelocityLocal(ctx context.Context, command entity.Command, key authority.CommandKey,
+	expected *authority.Record, condition *entity.PublicUintCondition,
+) (mesh.Authority, error) {
 	unlock := n.lockAuthorityWrite(command.Target, true)
 	defer unlock()
 	var next authority.Record
 	var replayed bool
 	var err error
-	if expected == nil {
-		next, replayed, err = n.store.CommitLocalVelocity(ctx, n.identity(), n.member.Cell, key, command)
-	} else {
+	switch {
+	case condition != nil:
+		next, replayed, err = n.store.CommitGuardedLocalVelocity(ctx, n.identity(), n.member.Cell, key, command, *condition)
+	case expected != nil:
 		next, replayed, err = n.store.CommitVelocity(ctx, n.identity(), *expected, key, command)
+	default:
+		next, replayed, err = n.store.CommitLocalVelocity(ctx, n.identity(), n.member.Cell, key, command)
 	}
 	if err != nil {
 		return mesh.Authority{}, err

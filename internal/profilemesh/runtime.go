@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"distributed_world_engine/engine/entity"
@@ -21,11 +22,13 @@ import (
 var ErrUnavailable = errors.New("profile mesh unavailable")
 
 type Runtime struct {
-	endpoints  []string
-	internal   string
-	clientKey  string
-	client     *http.Client
-	ownerHints *ownerHintCache
+	endpoints   []string
+	internal    string
+	clientKey   string
+	client      *http.Client
+	ownerHints  *ownerHintCache
+	guardClient *http.Client
+	guardRetry  []atomic.Int64
 }
 
 func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime, error) {
@@ -40,11 +43,14 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 	if client == nil {
 		client = mesh.NewHTTPClient()
 	}
-	runtime := &Runtime{endpoints: slices.Clone(endpoints), internal: config.Secret, clientKey: config.ClientToken, client: client}
-	if len(endpoints) > 1 {
-		runtime.ownerHints = new(ownerHintCache)
+	guardClient := *client
+	guardClient.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
 	}
-	return runtime, nil
+	return &Runtime{
+		endpoints: slices.Clone(endpoints), internal: config.Secret, clientKey: config.ClientToken, client: client,
+		ownerHints: new(ownerHintCache), guardClient: &guardClient, guardRetry: make([]atomic.Int64, len(endpoints)),
+	}, nil
 }
 
 func (r *Runtime) Spawn(ctx context.Context, spec entity.Spec) (foundation.EntityID, error) {
@@ -96,6 +102,39 @@ func (r *Runtime) Apply(ctx context.Context, id string, command entity.Command) 
 	return r.eachEndpoint(ctx, first, func(endpoint string) error {
 		return mesh.Call(ctx, r.client, endpoint, "/v2/command", r.clientKey, request, nil)
 	})
+}
+
+func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command entity.Command, condition entity.PublicUintCondition) (bool, error) {
+	first, ok := r.cachedOwner(command.Target)
+	if !ok || time.Now().UnixNano() < r.guardRetry[first].Load() {
+		return false, nil
+	}
+	request := mesh.GuardedVelocityRequest{CommandRequest: mesh.CommandRequest{ID: id, Command: command}, Condition: condition}
+	var current mesh.Authority
+	err := mesh.Call(ctx, r.guardClient, r.endpoints[first], mesh.GuardedVelocityPath, r.internal, request, &current)
+	if err == nil {
+		if current.Entity != command.Target {
+			return true, ErrUnavailable
+		}
+		r.rememberOwner(current.Entity, current.Endpoint)
+		return true, nil
+	}
+	var status *mesh.HTTPError
+	if errors.As(err, &status) {
+		switch {
+		case status.Status == http.StatusNotFound && status.Code == "http_error":
+			r.guardRetry[first].Store(time.Now().Add(time.Minute).UnixNano())
+			return false, nil
+		case status.Status == http.StatusConflict && (status.Code == mesh.GuardedVelocityNotOwner || status.Code == "authority_migrating"):
+			r.rememberOwner(command.Target, "")
+			return false, nil
+		case status.Status == http.StatusConflict && status.Code == mesh.InvalidPublicUintCode:
+			return true, entity.ErrInvalidPublicUint
+		case status.Status == http.StatusConflict && status.Code == mesh.ZeroPublicUintCode:
+			return true, entity.ErrZeroPublicUint
+		}
+	}
+	return true, mapError(err)
 }
 
 func (r *Runtime) View(ctx context.Context, id foundation.EntityID) (entity.View, error) {

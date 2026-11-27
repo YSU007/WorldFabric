@@ -32,7 +32,7 @@ func (s *Store) replayPagedJournal(ctx context.Context, pager authoritykv.Snapsh
 	visit func(JournalEntry) error, options journalReplayOptions,
 ) (int64, error) {
 	last := after
-	err := s.consumePagedJournal(ctx, pager, prefix, journalReplayPosition{revision: after}, options, func(next nextJournalValue) error {
+	err := consumePagedJournal(ctx, pager, prefix, journalReplayPosition{revision: after}, options, func(next nextJournalValue) error {
 		var err error
 		last, err = s.deliverJournal(ctx, prefix, after, next, visit)
 		return err
@@ -40,7 +40,7 @@ func (s *Store) replayPagedJournal(ctx context.Context, pager authoritykv.Snapsh
 	return last, err
 }
 
-func (s *Store) consumePagedJournal(ctx context.Context, pager authoritykv.SnapshotPager, prefix string,
+func consumePagedJournal(ctx context.Context, pager authoritykv.SnapshotPager, prefix string,
 	position journalReplayPosition, options journalReplayOptions, consume func(nextJournalValue) error,
 ) (err error) {
 	if options.pageSize < 1 || options.fanIn < 2 {

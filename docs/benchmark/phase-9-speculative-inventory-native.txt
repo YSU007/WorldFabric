@@ -1,0 +1,80 @@
+=== RUN   TestSpeculativeInventoryTimerBecomesDueAfterCapture
+--- PASS: TestSpeculativeInventoryTimerBecomesDueAfterCapture (0.00s)
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged
+    speculative_inventory_test.go:183: protected revision 6, motion revision 7, original receipt revision 6
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand/unknown
+    speculative_inventory_test.go:183: protected revision 13, motion revision 14, original receipt revision 13
+--- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand (0.00s)
+    --- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged (0.00s)
+    --- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand/unknown (0.00s)
+=== RUN   TestNativeSpeculativeInventoryRetriesAfterProtectedCommand
+=== RUN   TestNativeSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged
+    speculative_inventory_test.go:183: protected revision 7, motion revision 8, original receipt revision 7
+=== RUN   TestNativeSpeculativeInventoryRetriesAfterProtectedCommand/unknown
+    speculative_inventory_test.go:183: protected revision 14, motion revision 15, original receipt revision 14
+--- PASS: TestNativeSpeculativeInventoryRetriesAfterProtectedCommand (0.20s)
+    --- PASS: TestNativeSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged (0.11s)
+    --- PASS: TestNativeSpeculativeInventoryRetriesAfterProtectedCommand/unknown (0.09s)
+=== RUN   TestSpeculativeInventoryCancellationReleasesBarrier
+--- PASS: TestSpeculativeInventoryCancellationReleasesBarrier (0.00s)
+=== RUN   TestSpeculativeInventoryRejectsFenceChangedAfterSnapshot
+--- PASS: TestSpeculativeInventoryRejectsFenceChangedAfterSnapshot (0.00s)
+=== RUN   TestSpeculativeInventoryRechecksStaticProjectionFence
+--- PASS: TestSpeculativeInventoryRechecksStaticProjectionFence (0.00s)
+=== RUN   TestDurableVelocityCommandObservesMotionBarrier
+--- PASS: TestDurableVelocityCommandObservesMotionBarrier (0.02s)
+=== RUN   TestSpeculativeInventoryTimerBecomesDueAfterCapture
+--- PASS: TestSpeculativeInventoryTimerBecomesDueAfterCapture (0.00s)
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged
+    speculative_inventory_test.go:183: protected revision 6, motion revision 7, original receipt revision 6
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand/unknown
+    speculative_inventory_test.go:183: protected revision 13, motion revision 14, original receipt revision 13
+--- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand (0.00s)
+    --- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged (0.00s)
+    --- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand/unknown (0.00s)
+=== RUN   TestNativeSpeculativeInventoryRetriesAfterProtectedCommand
+=== RUN   TestNativeSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged
+    speculative_inventory_test.go:183: protected revision 21, motion revision 22, original receipt revision 21
+=== RUN   TestNativeSpeculativeInventoryRetriesAfterProtectedCommand/unknown
+    speculative_inventory_test.go:183: protected revision 28, motion revision 29, original receipt revision 28
+--- PASS: TestNativeSpeculativeInventoryRetriesAfterProtectedCommand (0.23s)
+    --- PASS: TestNativeSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged (0.13s)
+    --- PASS: TestNativeSpeculativeInventoryRetriesAfterProtectedCommand/unknown (0.10s)
+=== RUN   TestSpeculativeInventoryCancellationReleasesBarrier
+--- PASS: TestSpeculativeInventoryCancellationReleasesBarrier (0.00s)
+=== RUN   TestSpeculativeInventoryRejectsFenceChangedAfterSnapshot
+--- PASS: TestSpeculativeInventoryRejectsFenceChangedAfterSnapshot (0.00s)
+=== RUN   TestSpeculativeInventoryRechecksStaticProjectionFence
+--- PASS: TestSpeculativeInventoryRechecksStaticProjectionFence (0.00s)
+=== RUN   TestDurableVelocityCommandObservesMotionBarrier
+--- PASS: TestDurableVelocityCommandObservesMotionBarrier (0.02s)
+=== RUN   TestSpeculativeInventoryTimerBecomesDueAfterCapture
+--- PASS: TestSpeculativeInventoryTimerBecomesDueAfterCapture (0.00s)
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged
+    speculative_inventory_test.go:183: protected revision 6, motion revision 7, original receipt revision 6
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand/unknown
+    speculative_inventory_test.go:183: protected revision 13, motion revision 14, original receipt revision 13
+--- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand (0.00s)
+    --- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged (0.00s)
+    --- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand/unknown (0.00s)
+=== RUN   TestNativeSpeculativeInventoryRetriesAfterProtectedCommand
+=== RUN   TestNativeSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged
+    speculative_inventory_test.go:183: protected revision 35, motion revision 36, original receipt revision 35
+=== RUN   TestNativeSpeculativeInventoryRetriesAfterProtectedCommand/unknown
+    speculative_inventory_test.go:183: protected revision 42, motion revision 43, original receipt revision 42
+--- PASS: TestNativeSpeculativeInventoryRetriesAfterProtectedCommand (0.23s)
+    --- PASS: TestNativeSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged (0.12s)
+    --- PASS: TestNativeSpeculativeInventoryRetriesAfterProtectedCommand/unknown (0.11s)
+=== RUN   TestSpeculativeInventoryCancellationReleasesBarrier
+--- PASS: TestSpeculativeInventoryCancellationReleasesBarrier (0.00s)
+=== RUN   TestSpeculativeInventoryRejectsFenceChangedAfterSnapshot
+--- PASS: TestSpeculativeInventoryRejectsFenceChangedAfterSnapshot (0.00s)
+=== RUN   TestSpeculativeInventoryRechecksStaticProjectionFence
+--- PASS: TestSpeculativeInventoryRechecksStaticProjectionFence (0.00s)
+=== RUN   TestDurableVelocityCommandObservesMotionBarrier
+--- PASS: TestDurableVelocityCommandObservesMotionBarrier (0.02s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	2.265s

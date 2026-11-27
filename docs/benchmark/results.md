@@ -123,3 +123,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 94 行运动容量的八 Worker 回环结果](phase-9-motion-size-scale8-results.md)
 
 [Phase 9 八 Worker 的工作取样分段](phase-9-work-sample-attribution-8-results.md)
+
+[Phase 9 运动锁前经围栏核验的工作预读](phase-9-speculative-inventory-results.md)

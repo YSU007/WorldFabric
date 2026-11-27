@@ -755,3 +755,16 @@
 | Known Limitations | 该样本来源于诊断分支，生产门槛仍待通过。 |
 | Risks | 本机的 store 请求、运动写入和进程调度会互相影响。 |
 | Next Phase | 验证锁前读取与有界回退的安全性和节拍变化。 |
+
+## Phase 9 · 运动锁前的工作预读
+
+| 项目 | 工程结果 |
+|---|---|
+| Completed | 完成锁前预读、代数核验、锁内重读及正反顺序的等量压测。 |
+| Code Changes | 候选、真实原生故障测试和虚拟时钟用例保存在 `research/durable-speculative-inventory`。 |
+| Architecture Decisions | 本地代数仅用于判定预读能否使用。所有权威提交仍比较成员、拓扑与实体。纯投影样本重新核对拓扑。 |
+| Test Results | 定向竞态及原生三投票成员的并发确认、丢确认用例通过。追回的命令回执唯一，定时器先于运动执行。 |
+| Benchmark Results | 首轮最慢 Worker 从 10.060 到 11.902 Hz，反序复测从 11.869 到 11.768 Hz。两轮输入 P99 均下降。已用两种方式验证。 [实测](../benchmark/phase-9-speculative-inventory-results.md) |
+| Known Limitations | 节拍收益未重复。四组均低于 18 Hz。 |
+| Risks | 写锁排队延后会影响命令进入顺序，预读被作废时增加存储读取。 |
+| Next Phase | 在当前批容量上，对同一快照内融合范围读和精确读执行等量对照。 |

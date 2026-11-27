@@ -1,0 +1,325 @@
+=== RUN   TestDurableTickUnknownBatchResultDoesNotReplay
+--- PASS: TestDurableTickUnknownBatchResultDoesNotReplay (0.01s)
+=== RUN   TestDurableTickSplitsStaleRows
+--- PASS: TestDurableTickSplitsStaleRows (0.00s)
+=== RUN   TestDurableTickFiresTimersBeforeMotion
+--- PASS: TestDurableTickFiresTimersBeforeMotion (0.00s)
+=== RUN   TestDurableTickSubmitsOnlyBoundedTransactions
+--- PASS: TestDurableTickSubmitsOnlyBoundedTransactions (0.04s)
+=== RUN   TestDurableTickConfiguredMotionBatchSize
+=== RUN   TestDurableTickConfiguredMotionBatchSize/hot-cell
+=== RUN   TestDurableTickConfiguredMotionBatchSize/absolute-bound
+--- PASS: TestDurableTickConfiguredMotionBatchSize (0.04s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/hot-cell (0.02s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/absolute-bound (0.02s)
+=== RUN   TestDurableTickSplitsBatchesWithWorkIndexWrites
+--- PASS: TestDurableTickSplitsBatchesWithWorkIndexWrites (0.02s)
+=== RUN   TestDurableTickKeepsUnsplitRejections
+=== RUN   TestDurableTickKeepsUnsplitRejections/generic
+=== RUN   TestDurableTickKeepsUnsplitRejections/unknown
+=== RUN   TestDurableTickKeepsUnsplitRejections/one_row
+--- PASS: TestDurableTickKeepsUnsplitRejections (0.03s)
+    --- PASS: TestDurableTickKeepsUnsplitRejections/generic (0.01s)
+    --- PASS: TestDurableTickKeepsUnsplitRejections/unknown (0.01s)
+    --- PASS: TestDurableTickKeepsUnsplitRejections/one_row (0.00s)
+=== RUN   TestDurableTickSplitsNativeMotionTransactionLimit
+    durable_tick_test.go:333: set DWE_TEST_MOTION_LIMIT_ETCD to an isolated etcd started with --max-txn-ops=40
+--- SKIP: TestDurableTickSplitsNativeMotionTransactionLimit (0.00s)
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/legacy
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/scoped
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/unrevisioned
+--- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/legacy (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/scoped (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/unrevisioned (0.00s)
+=== RUN   TestDurableTickUsesMotionReadAsTopologyProof
+=== RUN   TestDurableTickUsesMotionReadAsTopologyProof/legacy
+=== RUN   TestDurableTickUsesMotionReadAsTopologyProof/scoped
+--- PASS: TestDurableTickUsesMotionReadAsTopologyProof (0.00s)
+    --- PASS: TestDurableTickUsesMotionReadAsTopologyProof/legacy (0.00s)
+    --- PASS: TestDurableTickUsesMotionReadAsTopologyProof/scoped (0.00s)
+=== RUN   TestDurableTickWithoutMotionWriterDoesNotAdvanceScope
+=== RUN   TestDurableTickWithoutMotionWriterDoesNotAdvanceScope/frozen
+=== RUN   TestDurableTickWithoutMotionWriterDoesNotAdvanceScope/member_replaced
+--- PASS: TestDurableTickWithoutMotionWriterDoesNotAdvanceScope (0.00s)
+    --- PASS: TestDurableTickWithoutMotionWriterDoesNotAdvanceScope/frozen (0.00s)
+    --- PASS: TestDurableTickWithoutMotionWriterDoesNotAdvanceScope/member_replaced (0.00s)
+=== RUN   TestDurableTickFusesStaticReadAndKeepsColdTopologyCheck
+--- PASS: TestDurableTickFusesStaticReadAndKeepsColdTopologyCheck (0.00s)
+=== RUN   TestDurableTickRechecksTopologyAfterOversizedFusedRead
+=== RUN   TestDurableTickRechecksTopologyAfterOversizedFusedRead/authority_read_exceeds_backend_response_size
+=== RUN   TestDurableTickRechecksTopologyAfterOversizedFusedRead/authority_store_rejected_request:_transaction_limit_exceeded
+--- PASS: TestDurableTickRechecksTopologyAfterOversizedFusedRead (0.00s)
+    --- PASS: TestDurableTickRechecksTopologyAfterOversizedFusedRead/authority_read_exceeds_backend_response_size (0.00s)
+    --- PASS: TestDurableTickRechecksTopologyAfterOversizedFusedRead/authority_store_rejected_request:_transaction_limit_exceeded (0.00s)
+=== RUN   TestDurableTickRejectsMotionWhenTopologyChangesAfterFusedRead
+--- PASS: TestDurableTickRejectsMotionWhenTopologyChangesAfterFusedRead (0.00s)
+=== RUN   TestDurableTickRejectsFreezeAndThawAfterSnapshot
+=== RUN   TestDurableTickRejectsFreezeAndThawAfterSnapshot/legacy
+=== RUN   TestDurableTickRejectsFreezeAndThawAfterSnapshot/scoped
+=== RUN   TestDurableTickRejectsFreezeAndThawAfterSnapshot/unrevisioned
+--- PASS: TestDurableTickRejectsFreezeAndThawAfterSnapshot (0.00s)
+    --- PASS: TestDurableTickRejectsFreezeAndThawAfterSnapshot/legacy (0.00s)
+    --- PASS: TestDurableTickRejectsFreezeAndThawAfterSnapshot/scoped (0.00s)
+    --- PASS: TestDurableTickRejectsFreezeAndThawAfterSnapshot/unrevisioned (0.00s)
+=== RUN   TestDurableTickAllowsNewerCanonicalReadWithinSnapshotTopology
+--- PASS: TestDurableTickAllowsNewerCanonicalReadWithinSnapshotTopology (0.00s)
+=== RUN   TestDurableTickRejectsDifferentMotionWriterTopology
+--- PASS: TestDurableTickRejectsDifferentMotionWriterTopology (0.00s)
+=== RUN   TestDurableTickRevalidatesWorkReadAfterSample
+=== RUN   TestDurableTickRevalidatesWorkReadAfterSample/motion_readback
+=== RUN   TestDurableTickRevalidatesWorkReadAfterSample/slow_timer
+--- PASS: TestDurableTickRevalidatesWorkReadAfterSample (0.00s)
+    --- PASS: TestDurableTickRevalidatesWorkReadAfterSample/motion_readback (0.00s)
+    --- PASS: TestDurableTickRevalidatesWorkReadAfterSample/slow_timer (0.00s)
+=== RUN   TestDurableTickJobConcurrency
+=== RUN   TestDurableTickJobConcurrency/0
+=== RUN   TestDurableTickJobConcurrency/1
+=== RUN   TestDurableTickJobConcurrency/8
+--- PASS: TestDurableTickJobConcurrency (0.01s)
+    --- PASS: TestDurableTickJobConcurrency/0 (0.00s)
+    --- PASS: TestDurableTickJobConcurrency/1 (0.00s)
+    --- PASS: TestDurableTickJobConcurrency/8 (0.00s)
+=== RUN   TestDurableTickSkipsFutureTimerUntilDue
+--- PASS: TestDurableTickSkipsFutureTimerUntilDue (0.00s)
+=== RUN   TestDurableTickJobSkipsEarlierEpochAfterReturn
+--- PASS: TestDurableTickJobSkipsEarlierEpochAfterReturn (0.01s)
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand/unknown
+--- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand (0.00s)
+    --- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged (0.00s)
+    --- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand/unknown (0.00s)
+=== RUN   TestSpeculativeInventoryCancellationReleasesBarrier
+--- PASS: TestSpeculativeInventoryCancellationReleasesBarrier (0.00s)
+=== RUN   TestSpeculativeInventoryRejectsFenceChangedAfterSnapshot
+--- PASS: TestSpeculativeInventoryRejectsFenceChangedAfterSnapshot (0.00s)
+=== RUN   TestSpeculativeInventoryRechecksStaticProjectionFence
+--- PASS: TestSpeculativeInventoryRechecksStaticProjectionFence (0.00s)
+=== RUN   TestDurableTickStageMetrics
+--- PASS: TestDurableTickStageMetrics (0.00s)
+=== RUN   TestDurableVelocityCommandObservesMotionBarrier
+--- PASS: TestDurableVelocityCommandObservesMotionBarrier (0.02s)
+=== RUN   TestWorkHorizonDiscardsStaleProjectionAndKeepsFutureWrites
+--- PASS: TestWorkHorizonDiscardsStaleProjectionAndKeepsFutureWrites (0.00s)
+=== RUN   TestDurableTickUnknownBatchResultDoesNotReplay
+--- PASS: TestDurableTickUnknownBatchResultDoesNotReplay (0.00s)
+=== RUN   TestDurableTickSplitsStaleRows
+--- PASS: TestDurableTickSplitsStaleRows (0.00s)
+=== RUN   TestDurableTickFiresTimersBeforeMotion
+--- PASS: TestDurableTickFiresTimersBeforeMotion (0.00s)
+=== RUN   TestDurableTickSubmitsOnlyBoundedTransactions
+--- PASS: TestDurableTickSubmitsOnlyBoundedTransactions (0.03s)
+=== RUN   TestDurableTickConfiguredMotionBatchSize
+=== RUN   TestDurableTickConfiguredMotionBatchSize/hot-cell
+=== RUN   TestDurableTickConfiguredMotionBatchSize/absolute-bound
+--- PASS: TestDurableTickConfiguredMotionBatchSize (0.04s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/hot-cell (0.02s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/absolute-bound (0.02s)
+=== RUN   TestDurableTickSplitsBatchesWithWorkIndexWrites
+--- PASS: TestDurableTickSplitsBatchesWithWorkIndexWrites (0.02s)
+=== RUN   TestDurableTickKeepsUnsplitRejections
+=== RUN   TestDurableTickKeepsUnsplitRejections/generic
+=== RUN   TestDurableTickKeepsUnsplitRejections/unknown
+=== RUN   TestDurableTickKeepsUnsplitRejections/one_row
+--- PASS: TestDurableTickKeepsUnsplitRejections (0.03s)
+    --- PASS: TestDurableTickKeepsUnsplitRejections/generic (0.01s)
+    --- PASS: TestDurableTickKeepsUnsplitRejections/unknown (0.02s)
+    --- PASS: TestDurableTickKeepsUnsplitRejections/one_row (0.00s)
+=== RUN   TestDurableTickSplitsNativeMotionTransactionLimit
+    durable_tick_test.go:333: set DWE_TEST_MOTION_LIMIT_ETCD to an isolated etcd started with --max-txn-ops=40
+--- SKIP: TestDurableTickSplitsNativeMotionTransactionLimit (0.00s)
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/legacy
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/scoped
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/unrevisioned
+--- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/legacy (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/scoped (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/unrevisioned (0.00s)
+=== RUN   TestDurableTickUsesMotionReadAsTopologyProof
+=== RUN   TestDurableTickUsesMotionReadAsTopologyProof/legacy
+=== RUN   TestDurableTickUsesMotionReadAsTopologyProof/scoped
+--- PASS: TestDurableTickUsesMotionReadAsTopologyProof (0.00s)
+    --- PASS: TestDurableTickUsesMotionReadAsTopologyProof/legacy (0.00s)
+    --- PASS: TestDurableTickUsesMotionReadAsTopologyProof/scoped (0.00s)
+=== RUN   TestDurableTickWithoutMotionWriterDoesNotAdvanceScope
+=== RUN   TestDurableTickWithoutMotionWriterDoesNotAdvanceScope/frozen
+=== RUN   TestDurableTickWithoutMotionWriterDoesNotAdvanceScope/member_replaced
+--- PASS: TestDurableTickWithoutMotionWriterDoesNotAdvanceScope (0.00s)
+    --- PASS: TestDurableTickWithoutMotionWriterDoesNotAdvanceScope/frozen (0.00s)
+    --- PASS: TestDurableTickWithoutMotionWriterDoesNotAdvanceScope/member_replaced (0.00s)
+=== RUN   TestDurableTickFusesStaticReadAndKeepsColdTopologyCheck
+--- PASS: TestDurableTickFusesStaticReadAndKeepsColdTopologyCheck (0.00s)
+=== RUN   TestDurableTickRechecksTopologyAfterOversizedFusedRead
+=== RUN   TestDurableTickRechecksTopologyAfterOversizedFusedRead/authority_read_exceeds_backend_response_size
+=== RUN   TestDurableTickRechecksTopologyAfterOversizedFusedRead/authority_store_rejected_request:_transaction_limit_exceeded
+--- PASS: TestDurableTickRechecksTopologyAfterOversizedFusedRead (0.00s)
+    --- PASS: TestDurableTickRechecksTopologyAfterOversizedFusedRead/authority_read_exceeds_backend_response_size (0.00s)
+    --- PASS: TestDurableTickRechecksTopologyAfterOversizedFusedRead/authority_store_rejected_request:_transaction_limit_exceeded (0.00s)
+=== RUN   TestDurableTickRejectsMotionWhenTopologyChangesAfterFusedRead
+--- PASS: TestDurableTickRejectsMotionWhenTopologyChangesAfterFusedRead (0.00s)
+=== RUN   TestDurableTickRejectsFreezeAndThawAfterSnapshot
+=== RUN   TestDurableTickRejectsFreezeAndThawAfterSnapshot/legacy
+=== RUN   TestDurableTickRejectsFreezeAndThawAfterSnapshot/scoped
+=== RUN   TestDurableTickRejectsFreezeAndThawAfterSnapshot/unrevisioned
+--- PASS: TestDurableTickRejectsFreezeAndThawAfterSnapshot (0.00s)
+    --- PASS: TestDurableTickRejectsFreezeAndThawAfterSnapshot/legacy (0.00s)
+    --- PASS: TestDurableTickRejectsFreezeAndThawAfterSnapshot/scoped (0.00s)
+    --- PASS: TestDurableTickRejectsFreezeAndThawAfterSnapshot/unrevisioned (0.00s)
+=== RUN   TestDurableTickAllowsNewerCanonicalReadWithinSnapshotTopology
+--- PASS: TestDurableTickAllowsNewerCanonicalReadWithinSnapshotTopology (0.00s)
+=== RUN   TestDurableTickRejectsDifferentMotionWriterTopology
+--- PASS: TestDurableTickRejectsDifferentMotionWriterTopology (0.00s)
+=== RUN   TestDurableTickRevalidatesWorkReadAfterSample
+=== RUN   TestDurableTickRevalidatesWorkReadAfterSample/motion_readback
+=== RUN   TestDurableTickRevalidatesWorkReadAfterSample/slow_timer
+--- PASS: TestDurableTickRevalidatesWorkReadAfterSample (0.00s)
+    --- PASS: TestDurableTickRevalidatesWorkReadAfterSample/motion_readback (0.00s)
+    --- PASS: TestDurableTickRevalidatesWorkReadAfterSample/slow_timer (0.00s)
+=== RUN   TestDurableTickJobConcurrency
+=== RUN   TestDurableTickJobConcurrency/0
+=== RUN   TestDurableTickJobConcurrency/1
+=== RUN   TestDurableTickJobConcurrency/8
+--- PASS: TestDurableTickJobConcurrency (0.01s)
+    --- PASS: TestDurableTickJobConcurrency/0 (0.00s)
+    --- PASS: TestDurableTickJobConcurrency/1 (0.00s)
+    --- PASS: TestDurableTickJobConcurrency/8 (0.00s)
+=== RUN   TestDurableTickSkipsFutureTimerUntilDue
+--- PASS: TestDurableTickSkipsFutureTimerUntilDue (0.00s)
+=== RUN   TestDurableTickJobSkipsEarlierEpochAfterReturn
+--- PASS: TestDurableTickJobSkipsEarlierEpochAfterReturn (0.01s)
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand/unknown
+--- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand (0.00s)
+    --- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged (0.00s)
+    --- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand/unknown (0.00s)
+=== RUN   TestSpeculativeInventoryCancellationReleasesBarrier
+--- PASS: TestSpeculativeInventoryCancellationReleasesBarrier (0.00s)
+=== RUN   TestSpeculativeInventoryRejectsFenceChangedAfterSnapshot
+--- PASS: TestSpeculativeInventoryRejectsFenceChangedAfterSnapshot (0.00s)
+=== RUN   TestSpeculativeInventoryRechecksStaticProjectionFence
+--- PASS: TestSpeculativeInventoryRechecksStaticProjectionFence (0.00s)
+=== RUN   TestDurableTickStageMetrics
+--- PASS: TestDurableTickStageMetrics (0.00s)
+=== RUN   TestDurableVelocityCommandObservesMotionBarrier
+--- PASS: TestDurableVelocityCommandObservesMotionBarrier (0.02s)
+=== RUN   TestWorkHorizonDiscardsStaleProjectionAndKeepsFutureWrites
+--- PASS: TestWorkHorizonDiscardsStaleProjectionAndKeepsFutureWrites (0.00s)
+=== RUN   TestDurableTickUnknownBatchResultDoesNotReplay
+--- PASS: TestDurableTickUnknownBatchResultDoesNotReplay (0.00s)
+=== RUN   TestDurableTickSplitsStaleRows
+--- PASS: TestDurableTickSplitsStaleRows (0.00s)
+=== RUN   TestDurableTickFiresTimersBeforeMotion
+--- PASS: TestDurableTickFiresTimersBeforeMotion (0.00s)
+=== RUN   TestDurableTickSubmitsOnlyBoundedTransactions
+--- PASS: TestDurableTickSubmitsOnlyBoundedTransactions (0.03s)
+=== RUN   TestDurableTickConfiguredMotionBatchSize
+=== RUN   TestDurableTickConfiguredMotionBatchSize/hot-cell
+=== RUN   TestDurableTickConfiguredMotionBatchSize/absolute-bound
+--- PASS: TestDurableTickConfiguredMotionBatchSize (0.04s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/hot-cell (0.02s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/absolute-bound (0.02s)
+=== RUN   TestDurableTickSplitsBatchesWithWorkIndexWrites
+--- PASS: TestDurableTickSplitsBatchesWithWorkIndexWrites (0.02s)
+=== RUN   TestDurableTickKeepsUnsplitRejections
+=== RUN   TestDurableTickKeepsUnsplitRejections/generic
+=== RUN   TestDurableTickKeepsUnsplitRejections/unknown
+=== RUN   TestDurableTickKeepsUnsplitRejections/one_row
+--- PASS: TestDurableTickKeepsUnsplitRejections (0.03s)
+    --- PASS: TestDurableTickKeepsUnsplitRejections/generic (0.01s)
+    --- PASS: TestDurableTickKeepsUnsplitRejections/unknown (0.02s)
+    --- PASS: TestDurableTickKeepsUnsplitRejections/one_row (0.00s)
+=== RUN   TestDurableTickSplitsNativeMotionTransactionLimit
+    durable_tick_test.go:333: set DWE_TEST_MOTION_LIMIT_ETCD to an isolated etcd started with --max-txn-ops=40
+--- SKIP: TestDurableTickSplitsNativeMotionTransactionLimit (0.00s)
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/legacy
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/scoped
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/unrevisioned
+--- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/legacy (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/scoped (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/unrevisioned (0.00s)
+=== RUN   TestDurableTickUsesMotionReadAsTopologyProof
+=== RUN   TestDurableTickUsesMotionReadAsTopologyProof/legacy
+=== RUN   TestDurableTickUsesMotionReadAsTopologyProof/scoped
+--- PASS: TestDurableTickUsesMotionReadAsTopologyProof (0.00s)
+    --- PASS: TestDurableTickUsesMotionReadAsTopologyProof/legacy (0.00s)
+    --- PASS: TestDurableTickUsesMotionReadAsTopologyProof/scoped (0.00s)
+=== RUN   TestDurableTickWithoutMotionWriterDoesNotAdvanceScope
+=== RUN   TestDurableTickWithoutMotionWriterDoesNotAdvanceScope/frozen
+=== RUN   TestDurableTickWithoutMotionWriterDoesNotAdvanceScope/member_replaced
+--- PASS: TestDurableTickWithoutMotionWriterDoesNotAdvanceScope (0.00s)
+    --- PASS: TestDurableTickWithoutMotionWriterDoesNotAdvanceScope/frozen (0.00s)
+    --- PASS: TestDurableTickWithoutMotionWriterDoesNotAdvanceScope/member_replaced (0.00s)
+=== RUN   TestDurableTickFusesStaticReadAndKeepsColdTopologyCheck
+--- PASS: TestDurableTickFusesStaticReadAndKeepsColdTopologyCheck (0.00s)
+=== RUN   TestDurableTickRechecksTopologyAfterOversizedFusedRead
+=== RUN   TestDurableTickRechecksTopologyAfterOversizedFusedRead/authority_read_exceeds_backend_response_size
+=== RUN   TestDurableTickRechecksTopologyAfterOversizedFusedRead/authority_store_rejected_request:_transaction_limit_exceeded
+--- PASS: TestDurableTickRechecksTopologyAfterOversizedFusedRead (0.00s)
+    --- PASS: TestDurableTickRechecksTopologyAfterOversizedFusedRead/authority_read_exceeds_backend_response_size (0.00s)
+    --- PASS: TestDurableTickRechecksTopologyAfterOversizedFusedRead/authority_store_rejected_request:_transaction_limit_exceeded (0.00s)
+=== RUN   TestDurableTickRejectsMotionWhenTopologyChangesAfterFusedRead
+--- PASS: TestDurableTickRejectsMotionWhenTopologyChangesAfterFusedRead (0.00s)
+=== RUN   TestDurableTickRejectsFreezeAndThawAfterSnapshot
+=== RUN   TestDurableTickRejectsFreezeAndThawAfterSnapshot/legacy
+=== RUN   TestDurableTickRejectsFreezeAndThawAfterSnapshot/scoped
+=== RUN   TestDurableTickRejectsFreezeAndThawAfterSnapshot/unrevisioned
+--- PASS: TestDurableTickRejectsFreezeAndThawAfterSnapshot (0.00s)
+    --- PASS: TestDurableTickRejectsFreezeAndThawAfterSnapshot/legacy (0.00s)
+    --- PASS: TestDurableTickRejectsFreezeAndThawAfterSnapshot/scoped (0.00s)
+    --- PASS: TestDurableTickRejectsFreezeAndThawAfterSnapshot/unrevisioned (0.00s)
+=== RUN   TestDurableTickAllowsNewerCanonicalReadWithinSnapshotTopology
+--- PASS: TestDurableTickAllowsNewerCanonicalReadWithinSnapshotTopology (0.00s)
+=== RUN   TestDurableTickRejectsDifferentMotionWriterTopology
+--- PASS: TestDurableTickRejectsDifferentMotionWriterTopology (0.00s)
+=== RUN   TestDurableTickRevalidatesWorkReadAfterSample
+=== RUN   TestDurableTickRevalidatesWorkReadAfterSample/motion_readback
+=== RUN   TestDurableTickRevalidatesWorkReadAfterSample/slow_timer
+--- PASS: TestDurableTickRevalidatesWorkReadAfterSample (0.00s)
+    --- PASS: TestDurableTickRevalidatesWorkReadAfterSample/motion_readback (0.00s)
+    --- PASS: TestDurableTickRevalidatesWorkReadAfterSample/slow_timer (0.00s)
+=== RUN   TestDurableTickJobConcurrency
+=== RUN   TestDurableTickJobConcurrency/0
+=== RUN   TestDurableTickJobConcurrency/1
+=== RUN   TestDurableTickJobConcurrency/8
+--- PASS: TestDurableTickJobConcurrency (0.01s)
+    --- PASS: TestDurableTickJobConcurrency/0 (0.00s)
+    --- PASS: TestDurableTickJobConcurrency/1 (0.00s)
+    --- PASS: TestDurableTickJobConcurrency/8 (0.00s)
+=== RUN   TestDurableTickSkipsFutureTimerUntilDue
+--- PASS: TestDurableTickSkipsFutureTimerUntilDue (0.00s)
+=== RUN   TestDurableTickJobSkipsEarlierEpochAfterReturn
+--- PASS: TestDurableTickJobSkipsEarlierEpochAfterReturn (0.01s)
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged
+=== RUN   TestSpeculativeInventoryRetriesAfterProtectedCommand/unknown
+--- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand (0.00s)
+    --- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand/acknowledged (0.00s)
+    --- PASS: TestSpeculativeInventoryRetriesAfterProtectedCommand/unknown (0.00s)
+=== RUN   TestSpeculativeInventoryCancellationReleasesBarrier
+--- PASS: TestSpeculativeInventoryCancellationReleasesBarrier (0.00s)
+=== RUN   TestSpeculativeInventoryRejectsFenceChangedAfterSnapshot
+--- PASS: TestSpeculativeInventoryRejectsFenceChangedAfterSnapshot (0.00s)
+=== RUN   TestSpeculativeInventoryRechecksStaticProjectionFence
+--- PASS: TestSpeculativeInventoryRechecksStaticProjectionFence (0.00s)
+=== RUN   TestDurableTickStageMetrics
+--- PASS: TestDurableTickStageMetrics (0.00s)
+=== RUN   TestDurableVelocityCommandObservesMotionBarrier
+--- PASS: TestDurableVelocityCommandObservesMotionBarrier (0.02s)
+=== RUN   TestWorkHorizonDiscardsStaleProjectionAndKeepsFutureWrites
+--- PASS: TestWorkHorizonDiscardsStaleProjectionAndKeepsFutureWrites (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	2.259s
+=== RUN   TestSpeculativeInventoryRequiresRevisionedWorkIndex
+--- PASS: TestSpeculativeInventoryRequiresRevisionedWorkIndex (0.00s)
+=== RUN   TestSpeculativeInventoryRequiresRevisionedWorkIndex
+--- PASS: TestSpeculativeInventoryRequiresRevisionedWorkIndex (0.00s)
+=== RUN   TestSpeculativeInventoryRequiresRevisionedWorkIndex
+--- PASS: TestSpeculativeInventoryRequiresRevisionedWorkIndex (0.00s)
+PASS
+ok  	distributed_world_engine/protocol/mesh	1.493s

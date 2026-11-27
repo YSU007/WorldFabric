@@ -36,3 +36,5 @@ go test -race -p 1 ./tests/distributed \
 ```
 
 [正式窗口](phase-9-camera-chunk-coverage-window.json) · [候选端点窗口](phase-9-camera-chunk-coverage-routes.json) · [原生定向测试](phase-9-camera-chunk-coverage-native-tests.txt)
+
+合并验收通过全库测试、竞态、Go vet、示例、Go 1.23 快速套件、复制模糊测试和 Linux arm64、amd64 编译。 [合并验收](phase-9-camera-chunk-coverage-verification.txt)

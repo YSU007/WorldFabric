@@ -1,0 +1,187 @@
+20:41:39
+compact motion retry exit=0
+## Verified source 380c1a6f7fc86c1ae1661289ff2b29264ce63e14
+go version go1.27.1 darwin/arm64
+
+## go test -race -p 1 ./tests/distributed -run ^TestSLGCameraCandidatesAcrossUncommittedCells$ -count=2 -v
+20:42:38
+=== RUN   TestSLGCameraCandidatesAcrossUncommittedCells
+    slg_camera_candidates_test.go:168: verified 261 cameras with Chunk coverage against the same complete frame
+    slg_camera_candidates_test.go:195: worker response rows 3 scoped / 12 full; JSON bytes 938 scoped / 2111 full
+--- PASS: TestSLGCameraCandidatesAcrossUncommittedCells (2.85s)
+=== RUN   TestSLGCameraCandidatesAcrossUncommittedCells
+    slg_camera_candidates_test.go:168: verified 261 cameras with Chunk coverage against the same complete frame
+    slg_camera_candidates_test.go:195: worker response rows 3 scoped / 12 full; JSON bytes 938 scoped / 2111 full
+--- PASS: TestSLGCameraCandidatesAcrossUncommittedCells (1.94s)
+PASS
+ok  	distributed_world_engine/tests/distributed	6.301s
+go test -race -p 1 ./tests/distributed -run ^TestSLGCameraCandidatesAcrossUncommittedCells$ -count=2 -v exit=0
+
+## make verify
+20:42:48
+go test ./...
+ok  	distributed_world_engine/cmd/bot	0.465s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+?   	distributed_world_engine/cmd/worldctl	[no test files]
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	0.837s
+ok  	distributed_world_engine/engine/entity	1.165s
+ok  	distributed_world_engine/engine/foundation	1.567s
+ok  	distributed_world_engine/engine/ghost	1.453s
+ok  	distributed_world_engine/engine/interest	1.453s
+ok  	distributed_world_engine/engine/movement	1.469s
+ok  	distributed_world_engine/engine/partition	1.410s
+ok  	distributed_world_engine/engine/profile	1.440s
+ok  	distributed_world_engine/engine/simulation	1.423s
+ok  	distributed_world_engine/engine/spatial	1.408s
+ok  	distributed_world_engine/engine/world	1.400s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.348s
+ok  	distributed_world_engine/internal/authority	0.963s
+ok  	distributed_world_engine/internal/authoritykv	6.590s
+ok  	distributed_world_engine/internal/gateway	1.358s
+ok  	distributed_world_engine/internal/meshdir	1.508s
+ok  	distributed_world_engine/internal/meshnode	1.151s
+ok  	distributed_world_engine/internal/meshreplica	0.999s
+ok  	distributed_world_engine/internal/ops	1.013s
+ok  	distributed_world_engine/internal/profilemesh	0.754s
+ok  	distributed_world_engine/internal/telemetry	0.991s
+ok  	distributed_world_engine/internal/workload	1.058s
+ok  	distributed_world_engine/profiles/mmo	0.917s
+ok  	distributed_world_engine/profiles/slg	1.075s
+ok  	distributed_world_engine/protocol/mesh	0.967s
+ok  	distributed_world_engine/tests/chaos	1.854s
+ok  	distributed_world_engine/tests/distributed	249.428s
+ok  	distributed_world_engine/tests/integration	1.135s
+go test -race ./...
+ok  	distributed_world_engine/cmd/bot	1.496s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+?   	distributed_world_engine/cmd/worldctl	[no test files]
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	1.813s
+ok  	distributed_world_engine/engine/entity	2.191s
+ok  	distributed_world_engine/engine/foundation	2.553s
+ok  	distributed_world_engine/engine/ghost	1.550s
+ok  	distributed_world_engine/engine/interest	1.446s
+ok  	distributed_world_engine/engine/movement	1.546s
+ok  	distributed_world_engine/engine/partition	1.420s
+ok  	distributed_world_engine/engine/profile	1.516s
+ok  	distributed_world_engine/engine/simulation	1.448s
+ok  	distributed_world_engine/engine/spatial	1.449s
+ok  	distributed_world_engine/engine/world	1.540s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.555s
+ok  	distributed_world_engine/internal/authority	3.373s
+ok  	distributed_world_engine/internal/authoritykv	6.007s
+ok  	distributed_world_engine/internal/gateway	2.316s
+ok  	distributed_world_engine/internal/meshdir	2.395s
+ok  	distributed_world_engine/internal/meshnode	6.132s
+ok  	distributed_world_engine/internal/meshreplica	1.438s
+ok  	distributed_world_engine/internal/ops	1.444s
+ok  	distributed_world_engine/internal/profilemesh	1.480s
+ok  	distributed_world_engine/internal/telemetry	1.528s
+ok  	distributed_world_engine/internal/workload	1.499s
+ok  	distributed_world_engine/profiles/mmo	1.613s
+ok  	distributed_world_engine/profiles/slg	1.625s
+ok  	distributed_world_engine/protocol/mesh	1.450s
+ok  	distributed_world_engine/tests/chaos	2.360s
+ok  	distributed_world_engine/tests/distributed	251.361s
+ok  	distributed_world_engine/tests/integration	1.683s
+go vet ./...
+make verify exit=0
+
+## make demo
+20:51:36
+go run ./cmd/worldd
+{"tick":0,"simulation_time":"0s","aoi":{"reset":true,"changes":[{"kind":"enter","id":2,"version":1,"view":{"ID":2,"Kind":"landmark","Position":{"X":0,"Y":1},"Version":1,"Components":null}}]}}
+{"tick":1,"simulation_time":"1s","aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":2,"view":{"ID":1,"Kind":"rover","Position":{"X":-1,"Y":0},"Version":2,"Components":null}}]}}
+{"tick":2,"simulation_time":"2s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":3,"view":{"ID":1,"Kind":"rover","Position":{"X":1,"Y":0},"Version":3,"Components":null}}]}}
+{"tick":3,"simulation_time":"3s","aoi":{"reset":false,"changes":[{"kind":"leave","id":1,"version":3}]}}
+{"tick":4,"simulation_time":"4s","events":[1],"aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":6,"view":{"ID":1,"Kind":"rover","Position":{"X":0,"Y":0},"Version":6,"Components":null}}]}}
+{"tick":5,"simulation_time":"5s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":7,"view":{"ID":1,"Kind":"rover","Position":{"X":2,"Y":0},"Version":7,"Components":null}}]}}
+go run ./examples/mmo_world
+tick=0 player=2 x=-1.00 cell=west epoch=1 visible=2
+tick=1 player=2 x=-0.60 cell=west epoch=1 visible=2
+tick=2 player=2 x=-0.20 cell=west epoch=1 visible=2
+tick=3 player=2 x=0.20 cell=east epoch=2 visible=2
+tick=4 player=2 x=0.60 cell=east epoch=2 visible=2
+tick=5 player=2 x=1.00 cell=east epoch=2 visible=2
+go run ./examples/slg_world
+elapsed=0s troop=4 status=marching position=-4.0 committed=-4.0 cell=west epoch=1
+elapsed=500ms troop=4 status=marching position=-3.0 committed=-4.0 cell=west epoch=1
+elapsed=1s troop=4 status=marching position=-2.0 committed=-4.0 cell=west epoch=1
+elapsed=1.5s troop=4 status=marching position=-1.0 committed=-4.0 cell=west epoch=1
+elapsed=2s troop=4 status=marching position=0.0 committed=0.0 cell=east epoch=2
+elapsed=2.5s troop=4 status=marching position=1.0 committed=0.0 cell=east epoch=2
+elapsed=3s troop=4 status=marching position=2.0 committed=0.0 cell=east epoch=2
+elapsed=3.5s troop=4 status=marching position=3.0 committed=0.0 cell=east epoch=2
+elapsed=4s troop=4 status=arrived position=4.0 committed=4.0 cell=east epoch=2
+camera detailed=3 eastern-overview=2
+chunk=(-1,0) cities=1 resources=0 troops=0
+chunk=(0,0) cities=0 resources=1 troops=1
+make demo exit=0
+
+## env GOROOT=/private/tmp/dwe-go-modcache-min/golang.org/toolchain@v0.0.1-go1.23.0.darwin-arm64 GOTOOLCHAIN=local GOCACHE=/private/tmp/dwe-go-cache-min /private/tmp/dwe-go-modcache-min/golang.org/toolchain@v0.0.1-go1.23.0.darwin-arm64/bin/go test -short ./...
+20:51:38
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+?   	distributed_world_engine/cmd/worldctl	[no test files]
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/cmd/bot	0.415s
+ok  	distributed_world_engine/engine/balance	0.538s
+ok  	distributed_world_engine/engine/entity	0.932s
+ok  	distributed_world_engine/engine/foundation	1.245s
+ok  	distributed_world_engine/engine/ghost	1.493s
+ok  	distributed_world_engine/engine/interest	1.436s
+ok  	distributed_world_engine/engine/movement	1.449s
+ok  	distributed_world_engine/engine/partition	1.417s
+ok  	distributed_world_engine/engine/profile	1.396s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/engine/simulation	1.428s
+ok  	distributed_world_engine/engine/spatial	1.404s
+ok  	distributed_world_engine/engine/world	1.404s
+ok  	distributed_world_engine/examples/slg_world	1.412s
+ok  	distributed_world_engine/internal/authority	1.096s
+ok  	distributed_world_engine/internal/authoritykv	3.807s
+ok  	distributed_world_engine/internal/gateway	1.370s
+ok  	distributed_world_engine/internal/meshdir	1.647s
+ok  	distributed_world_engine/internal/meshnode	1.315s
+ok  	distributed_world_engine/internal/meshreplica	1.009s
+ok  	distributed_world_engine/internal/ops	0.751s
+ok  	distributed_world_engine/internal/profilemesh	0.603s
+ok  	distributed_world_engine/internal/telemetry	0.877s
+ok  	distributed_world_engine/internal/workload	1.029s
+ok  	distributed_world_engine/profiles/mmo	0.943s
+ok  	distributed_world_engine/profiles/slg	1.263s
+ok  	distributed_world_engine/protocol/mesh	1.420s
+ok  	distributed_world_engine/tests/chaos	1.695s
+ok  	distributed_world_engine/tests/distributed	1.211s
+ok  	distributed_world_engine/tests/integration	1.506s
+env GOROOT=/private/tmp/dwe-go-modcache-min/golang.org/toolchain@v0.0.1-go1.23.0.darwin-arm64 GOTOOLCHAIN=local GOCACHE=/private/tmp/dwe-go-cache-min /private/tmp/dwe-go-modcache-min/golang.org/toolchain@v0.0.1-go1.23.0.darwin-arm64/bin/go test -short ./... exit=0
+
+## go test ./internal/meshreplica -run ^$ -fuzz=FuzzFeedAndCacheConverge -fuzztime=10s -parallel=2
+20:51:51
+fuzz: elapsed: 0s, gathering baseline coverage: 0/114 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 114/114 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 118788 (39569/sec), new interesting: 0 (total: 114)
+fuzz: elapsed: 6s, execs: 247639 (42951/sec), new interesting: 0 (total: 114)
+fuzz: elapsed: 9s, execs: 369904 (40755/sec), new interesting: 0 (total: 114)
+fuzz: elapsed: 10s, execs: 412107 (38898/sec), new interesting: 0 (total: 114)
+PASS
+ok  	distributed_world_engine/internal/meshreplica	10.577s
+go test ./internal/meshreplica -run ^$ -fuzz=FuzzFeedAndCacheConverge -fuzztime=10s -parallel=2 exit=0
+
+## env CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./cmd/...
+20:52:03
+env CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./cmd/... exit=0
+
+## env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./cmd/...
+20:52:04
+env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./cmd/... exit=0
+mask verification exit=0
+20:52:06

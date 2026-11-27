@@ -33,3 +33,5 @@ GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:2379 go test ./internal/meshnode \
 ## 构建与回归
 
 组合代码通过 `make verify`、`make demo`、Go 1.23 全包短测试、Python 工具测试和 `FuzzHandoffHistory`。定向测试覆盖单条重查、旧版 Ready 回退、准备 ACK 丢失、到期计时器、业务命令、V2 末批超限、成员替换及同版本冻结后的拓扑围栏。 [验证输出](phase-9-singleton-and-work-sample-verification.txt)
+
+原生补充用例让真实目标写入整批 Ready，暂扣响应并阻止提前提交。源进程终止且租约失效后解除门控，同一在线目标通过实际 Tick 恢复原迁移 ID。测试验证权威 Epoch、新 Fence、单次公开位移和计时器保留，迟到消息与旧源写入未改变状态。同一业务命令重试及重放只产生一条持久回执。Ready 前源宕机、Ready 后源宕机、Commit 后目标宕机三个用例在测试提交 `8fc770b` 共同通过竞态执行。 [原生回归输出](phase-9-singleton-and-work-sample-verification.txt)

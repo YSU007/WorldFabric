@@ -166,3 +166,25 @@ fuzz: elapsed: 9s, execs: 6829 (0/sec), new interesting: 8 (total: 386)
 fuzz: elapsed: 11s, execs: 6829 (0/sec), new interesting: 8 (total: 386)
 PASS
 ok  	distributed_world_engine/internal/authority	11.646s
+
+## native-all-motion-boundaries.log
+
+8fc770b4da2a4137e98b8c3df15c7035d77348b7
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:49484 DWE_TEST_ETCD=http://127.0.0.1:49484 go test -race -v ./tests/distributed -run ^TestAtomicMotionTransfer(SurvivesSourceDeathBeforeReady|SurvivesTargetDeathAfterCommit|TargetRecoversAfterReadySourceDeath)$ -count=1
+=== RUN   TestAtomicMotionTransferSurvivesSourceDeathBeforeReady
+--- PASS: TestAtomicMotionTransferSurvivesSourceDeathBeforeReady (12.90s)
+=== RUN   TestAtomicMotionTransferSurvivesTargetDeathAfterCommit
+2026/11/27 17:12:52 http: proxy error: dial tcp 127.0.0.1:49760: connect: connection refused
+--- PASS: TestAtomicMotionTransferSurvivesTargetDeathAfterCommit (10.72s)
+=== RUN   TestAtomicMotionTransferTargetRecoversAfterReadySourceDeath
+--- PASS: TestAtomicMotionTransferTargetRecoversAfterReadySourceDeath (14.15s)
+PASS
+ok  	distributed_world_engine/tests/distributed	39.267s
+
+GOMAXPROCS=2 go vet ./tests/distributed
+exit=0

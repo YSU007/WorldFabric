@@ -56,19 +56,21 @@ func benchmarkNativeFusedSample(b *testing.B, endpoint string, hotCount int, chu
 	if err != nil {
 		b.Fatal(err)
 	}
+	member := mesh.Member{Node: "owner-0", Cell: "owner-0", Incarnation: "bench", Endpoint: "http://127.0.0.1"}
+	bounds := foundation.Bounds{
+		Min: foundation.Vec2{X: -16, Y: -16}, Max: foundation.Vec2{X: 16, Y: 16},
+	}
+	// Establish genesis topology while the world is empty. Retrofit the
+	// index from fixture rows before allowing an authority writer to attach.
+	if _, err := store.EnsureTopology(ctx, bounds, []mesh.Assignment{{Node: member.Node, Cell: member.Cell, Bounds: bounds}}); err != nil {
+		b.Fatal(err)
+	}
 	fixtureWorkRows(b, store, 1, hotCount, total-hotCount)
 	index, err := store.EnsureRevisionedWorkIndex(ctx)
 	if err != nil {
 		b.Fatal(err)
 	}
-	member := mesh.Member{Node: "owner-0", Cell: "owner-0", Incarnation: "bench", Endpoint: "http://127.0.0.1"}
 	if err := store.Attach(ctx, member); err != nil {
-		b.Fatal(err)
-	}
-	bounds := foundation.Bounds{
-		Min: foundation.Vec2{X: -16, Y: -16}, Max: foundation.Vec2{X: 16, Y: 16},
-	}
-	if _, err := store.EnsureTopology(ctx, bounds, []mesh.Assignment{{Node: member.Node, Cell: member.Cell, Bounds: bounds}}); err != nil {
 		b.Fatal(err)
 	}
 	actor := memberIdentity(member)

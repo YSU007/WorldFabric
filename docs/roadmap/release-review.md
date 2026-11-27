@@ -59,4 +59,6 @@
 
 - 纯运动直交的原生存储请求由六次降为四次。三投票成员热点对照的最慢 Worker 由 3.647 降至 2.964 Hz，保留为隔离研究。主分支修复同节点回迁后旧 Epoch 的慢 Tick 额外推进。 [试验及故障验证](../benchmark/phase-9-direct-handoff-results.md)
 
+- 守卫速度合批可减少原生存储请求。扩大入口覆盖后的本机热点对照仍低于 Worker 节拍门槛，且合批完成的输入较少。常规 Worker 维持逐条提交。 [守卫速度合批对照](../benchmark/phase-9-guarded-cohort-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

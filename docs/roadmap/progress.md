@@ -638,3 +638,16 @@
 | Known Limitations | 节点和存储过程共享本机故障域。 |
 | Risks | 生产跨机选举用时和客户端暂停依赖实际网络、磁盘和负载。 |
 | Next Phase | 继续在本机验证热点吞吐，并记录独立故障域仍需的验收证据。 |
+
+## Phase 9 · 守卫速度命令合批对照
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 验证独立守卫速度命令与各自幂等回执能在同一存储事务提交。完成原生基准及两次配对的跨 Cell 场景。 |
+| Code Changes | 隔离分支添加有界 Worker 队列及批写，主分支提供复合日志游标。 |
+| Architecture Decisions | 合批在隔离分支保留。原围栏、预条件与回执语义沿用，可确认没写入才逐条回退。 |
+| Test Results | 定向 Store、Worker、实际 Profile 输入竞态回归通过。 |
+| Benchmark Results | 原生存储能减少事务请求。覆盖守卫入口的复测中，合批组 Worker 节拍提高，同一时间内完成的输入减少，输入 P95 增加，两组低于验收线。 [原生与场景数据](../benchmark/phase-9-guarded-cohort-results.md) |
+| Known Limitations | 本机存储与 Worker 共用资源，Bot 完成轮次取决于响应耗时。 |
+| Risks | 提示失效时历史路径拆开了守卫读取和写入。 |
+| Next Phase | 权威路由刷新、受信任 Worker 转发及相应故障回归。 |

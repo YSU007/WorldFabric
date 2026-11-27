@@ -1,0 +1,36 @@
+source= fb5646226a780428610395c6d661b544a0811aa5
+endpoints= http://127.0.0.1:59960,http://127.0.0.1:59961,http://127.0.0.1:59962 fixed_client_endpoint= http://127.0.0.1:59962 command= go test -p 1 ./internal/authority -run ^$ -bench ^BenchmarkNativeGuardedVelocityBatch$ -benchmem -benchtime=10x -count=3 -v
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeGuardedVelocityBatch
+BenchmarkNativeGuardedVelocityBatch/width=1
+BenchmarkNativeGuardedVelocityBatch/width=1/scalar
+BenchmarkNativeGuardedVelocityBatch/width=1/scalar-2  	      10	  10628342 ns/op	         1.000 commands/op	         2.000 http/command	      2882 request_B/op	      2246 response_B/op	         2.000 txn_http/op	   34064 B/op	     313 allocs/op
+BenchmarkNativeGuardedVelocityBatch/width=1/scalar-2  	      10	  10632571 ns/op	         1.000 commands/op	         2.000 http/command	      2882 request_B/op	      2246 response_B/op	         2.000 txn_http/op	   33985 B/op	     312 allocs/op
+BenchmarkNativeGuardedVelocityBatch/width=1/scalar-2  	      10	   9894338 ns/op	         1.000 commands/op	         2.000 http/command	      2882 request_B/op	      2246 response_B/op	         2.000 txn_http/op	   34023 B/op	     312 allocs/op
+BenchmarkNativeGuardedVelocityBatch/width=1/batch
+BenchmarkNativeGuardedVelocityBatch/width=1/batch-2   	      10	   8322638 ns/op	         1.000 commands/op	         2.000 http/command	      2882 request_B/op	      2246 response_B/op	         2.000 txn_http/op	   34747 B/op	     315 allocs/op
+BenchmarkNativeGuardedVelocityBatch/width=1/batch-2   	      10	  10312700 ns/op	         1.000 commands/op	         2.000 http/command	      2883 request_B/op	      2251 response_B/op	         2.000 txn_http/op	   35255 B/op	     317 allocs/op
+BenchmarkNativeGuardedVelocityBatch/width=1/batch-2   	      10	   8841067 ns/op	         1.000 commands/op	         2.000 http/command	      2885 request_B/op	      2260 response_B/op	         2.000 txn_http/op	   34487 B/op	     318 allocs/op
+BenchmarkNativeGuardedVelocityBatch/width=4
+BenchmarkNativeGuardedVelocityBatch/width=4/scalar
+BenchmarkNativeGuardedVelocityBatch/width=4/scalar-2  	      10	  41309350 ns/op	         4.000 commands/op	         2.000 http/command	     11542 request_B/op	      9038 response_B/op	         8.000 txn_http/op	  135924 B/op	    1260 allocs/op
+BenchmarkNativeGuardedVelocityBatch/width=4/scalar-2  	      10	  34565325 ns/op	         4.000 commands/op	         2.000 http/command	     11542 request_B/op	      9038 response_B/op	         8.000 txn_http/op	  136047 B/op	    1264 allocs/op
+BenchmarkNativeGuardedVelocityBatch/width=4/scalar-2  	      10	  36482696 ns/op	         4.000 commands/op	         2.000 http/command	     11542 request_B/op	      9038 response_B/op	         8.000 txn_http/op	  135922 B/op	    1260 allocs/op
+BenchmarkNativeGuardedVelocityBatch/width=4/batch
+BenchmarkNativeGuardedVelocityBatch/width=4/batch-2   	      10	   8509383 ns/op	         4.000 commands/op	         0.5000 http/command	      9310 request_B/op	      5186 response_B/op	         2.000 txn_http/op	  114652 B/op	     585 allocs/op
+BenchmarkNativeGuardedVelocityBatch/width=4/batch-2   	      10	  12595421 ns/op	         4.000 commands/op	         0.5000 http/command	      9310 request_B/op	      5186 response_B/op	         2.000 txn_http/op	  114559 B/op	     581 allocs/op
+BenchmarkNativeGuardedVelocityBatch/width=4/batch-2   	      10	   8502750 ns/op	         4.000 commands/op	         0.5000 http/command	      9310 request_B/op	      5186 response_B/op	         2.000 txn_http/op	  115556 B/op	     590 allocs/op
+BenchmarkNativeGuardedVelocityBatch/width=8
+BenchmarkNativeGuardedVelocityBatch/width=8/scalar
+BenchmarkNativeGuardedVelocityBatch/width=8/scalar-2  	      10	  76987250 ns/op	         8.000 commands/op	         2.000 http/command	     23083 request_B/op	     18076 response_B/op	        16.00 txn_http/op	  271916 B/op	    2521 allocs/op
+BenchmarkNativeGuardedVelocityBatch/width=8/scalar-2  	      10	  91084383 ns/op	         8.000 commands/op	         2.000 http/command	     23083 request_B/op	     18076 response_B/op	        16.00 txn_http/op	  272009 B/op	    2521 allocs/op
+BenchmarkNativeGuardedVelocityBatch/width=8/scalar-2  	      10	  94061208 ns/op	         8.000 commands/op	         2.000 http/command	     23083 request_B/op	     18076 response_B/op	        16.00 txn_http/op	  272097 B/op	    2525 allocs/op
+BenchmarkNativeGuardedVelocityBatch/width=8/batch
+BenchmarkNativeGuardedVelocityBatch/width=8/batch-2   	      10	  11222204 ns/op	         8.000 commands/op	         0.2500 http/command	     17875 request_B/op	      9088 response_B/op	         2.000 txn_http/op	  208869 B/op	     905 allocs/op
+BenchmarkNativeGuardedVelocityBatch/width=8/batch-2   	      10	  11793096 ns/op	         8.000 commands/op	         0.2500 http/command	     17875 request_B/op	      9088 response_B/op	         2.000 txn_http/op	  207329 B/op	     905 allocs/op
+BenchmarkNativeGuardedVelocityBatch/width=8/batch-2   	      10	  11351883 ns/op	         8.000 commands/op	         0.2500 http/command	     17875 request_B/op	      9088 response_B/op	         2.000 txn_http/op	  209213 B/op	     906 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	9.535s

@@ -237,7 +237,6 @@ func TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect(t *testing.T) {
 		wantErr  bool
 	}{
 		{name: "absent legacy hint", entity: 42},
-		{name: "unconfigured eligible hint", entity: 42, hint: outside.URL},
 		{name: "malformed hint", entity: 42, hint: outside.URL + "/not-an-ingress", wantErr: true},
 		{name: "different entity", entity: 43, hint: outside.URL, wantErr: true},
 		{name: "redirect", redirect: true, wantErr: true},

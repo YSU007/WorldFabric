@@ -29,6 +29,7 @@ type Runtime struct {
 	ownerHints  *ownerHintCache
 	guardClient *http.Client
 	guardRetry  []atomic.Int64
+	relayRetry  []atomic.Int64
 }
 
 var (
@@ -54,7 +55,8 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 	}
 	return &Runtime{
 		endpoints: slices.Clone(endpoints), internal: config.Secret, clientKey: config.ClientToken, client: client,
-		ownerHints: new(ownerHintCache), guardClient: &guardClient, guardRetry: make([]atomic.Int64, len(endpoints)),
+		ownerHints: new(ownerHintCache), guardClient: &guardClient,
+		guardRetry: make([]atomic.Int64, len(endpoints)), relayRetry: make([]atomic.Int64, len(endpoints)),
 	}, nil
 }
 
@@ -110,24 +112,34 @@ func (r *Runtime) Apply(ctx context.Context, id string, command entity.Command) 
 }
 
 func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command entity.Command, condition entity.PublicUintCondition) (bool, error) {
-	first, ok := r.cachedOwner(command.Target)
-	if !ok {
+	index, cached := r.cachedOwner(command.Target)
+	var route guardedVelocityRoute
+	if cached {
+		route = guardedVelocityRoute{endpoint: index, owner: r.endpoints[index]}
+	} else {
 		if r.ownerHints == nil {
 			return false, nil
 		}
-		owner, err := r.refreshGuardedOwner(ctx, command.Target)
+		var err error
+		route, err = r.refreshGuardedOwner(ctx, command.Target)
 		if err != nil {
 			return true, err
 		}
-		first = r.rememberOwner(command.Target, owner)
 	}
 	request := mesh.GuardedVelocityRequest{CommandRequest: mesh.CommandRequest{ID: id, Command: command}, Condition: condition}
 	for canRefresh := true; ; canRefresh = false {
-		if first < 0 || time.Now().UnixNano() < r.guardRetry[first].Load() {
+		if route.endpoint < 0 {
+			return false, nil
+		}
+		path, retryAfter := mesh.GuardedVelocityPath, &r.guardRetry[route.endpoint]
+		if route.relay {
+			path, retryAfter = mesh.RoutedGuardedVelocityPath, &r.relayRetry[route.endpoint]
+		}
+		if time.Now().UnixNano() < retryAfter.Load() {
 			return false, nil
 		}
 		var current mesh.Authority
-		err := mesh.Call(ctx, r.guardClient, r.endpoints[first], mesh.GuardedVelocityPath, r.internal, request, &current)
+		err := mesh.Call(ctx, r.guardClient, r.endpoints[route.endpoint], path, r.internal, request, &current)
 		if err == nil {
 			if current.Entity != command.Target {
 				return true, ErrUnavailable
@@ -139,8 +151,11 @@ func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command e
 		if !errors.As(err, &status) {
 			return true, mapError(err)
 		}
-		if status.Status == http.StatusNotFound && status.Code == "http_error" {
-			r.guardRetry[first].Store(time.Now().Add(time.Minute).UnixNano())
+		if status.MissingRoute() {
+			retryAfter.Store(time.Now().Add(time.Minute).UnixNano())
+			return false, nil
+		}
+		if route.relay && status.Status == http.StatusNotImplemented && status.Code == mesh.GuardedVelocityUnsupported {
 			return false, nil
 		}
 		if status.Status != http.StatusConflict {
@@ -155,18 +170,16 @@ func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command e
 			if !canRefresh {
 				return true, mapError(err)
 			}
-			previous := first
 			r.rememberOwner(command.Target, "")
-			owner, readErr := r.refreshGuardedOwner(ctx, command.Target)
+			next, readErr := r.refreshGuardedOwner(ctx, command.Target)
 			if readErr != nil {
 				return true, readErr
 			}
-			next := r.rememberOwner(command.Target, owner)
-			// An in-flight migration can still advertise the frozen source.
-			if status.Code == "authority_migrating" && next == previous {
+			// A read during migration can still identify the frozen owner.
+			if status.Code == "authority_migrating" && next.owner == route.owner {
 				return true, mapError(err)
 			}
-			first = next
+			route = next
 		default:
 			return true, mapError(err)
 		}

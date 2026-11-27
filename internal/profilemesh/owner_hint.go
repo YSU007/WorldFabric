@@ -52,11 +52,16 @@ func (r *Runtime) cachedOwner(id foundation.EntityID) (int, bool) {
 	return 0, false
 }
 
-// refreshGuardedOwner returns the current view's hint, or an empty string
-// for a response without a hint. Callers must match it to a configured endpoint
-// before using it for a guarded command.
-func (r *Runtime) refreshGuardedOwner(ctx context.Context, id foundation.EntityID) (string, error) {
-	var current string
+type guardedVelocityRoute struct {
+	endpoint int
+	owner    string
+	relay    bool
+}
+
+// A current owner outside the ingress configuration is never dialed by the
+// client. The configured Worker that supplied the hint can resolve it locally.
+func (r *Runtime) refreshGuardedOwner(ctx context.Context, id foundation.EntityID) (guardedVelocityRoute, error) {
+	route := guardedVelocityRoute{endpoint: -1}
 	err := r.eachEndpoint(ctx, 0, func(endpoint string) error {
 		view, owner, err := mesh.ReadEntityView(ctx, r.guardClient, endpoint, r.internal, id)
 		if err != nil {
@@ -65,8 +70,13 @@ func (r *Runtime) refreshGuardedOwner(ctx context.Context, id foundation.EntityI
 		if view.ID != id || (owner != "" && !mesh.ValidEndpoint(owner)) {
 			return ErrUnavailable
 		}
-		current = owner
+		route.owner = owner
+		route.endpoint = r.rememberOwner(id, owner)
+		if route.endpoint < 0 && owner != "" {
+			route.endpoint = slices.Index(r.endpoints, endpoint)
+			route.relay = true
+		}
 		return nil
 	})
-	return current, err
+	return route, err
 }

@@ -1,0 +1,17 @@
+=== RUN   TestStagedGeometrySplitMergeSurvivesLostPublicationACK
+2026/11/27 16:34:38 http: proxy error: context canceled
+--- PASS: TestStagedGeometrySplitMergeSurvivesLostPublicationACK (4.67s)
+=== RUN   TestMeasuredRebalanceStagesOverAtomicLimit
+--- PASS: TestMeasuredRebalanceStagesOverAtomicLimit (3.12s)
+=== RUN   TestAutomaticStandbyResumesLargeCellAfterRestart
+=== RUN   TestAutomaticStandbyResumesLargeCellAfterRestart/before-publication
+    standby_large_cell_test.go:257: prepared before standby restart: 128/128
+    standby_large_cell_test.go:257: standby restart to published large-cell failover: 1.184476542s
+=== RUN   TestAutomaticStandbyResumesLargeCellAfterRestart/mid-scan
+    standby_large_cell_test.go:257: prepared before standby restart: 16/128
+    standby_large_cell_test.go:257: standby restart to published large-cell failover: 1.185052333s
+--- PASS: TestAutomaticStandbyResumesLargeCellAfterRestart (17.46s)
+    --- PASS: TestAutomaticStandbyResumesLargeCellAfterRestart/before-publication (8.98s)
+    --- PASS: TestAutomaticStandbyResumesLargeCellAfterRestart/mid-scan (8.48s)
+PASS
+ok  	distributed_world_engine/tests/distributed	26.744s

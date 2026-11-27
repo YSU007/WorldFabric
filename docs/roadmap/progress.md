@@ -294,7 +294,7 @@
 | Code Changes | 拓扑键保存准入与冻结元数据，独立计划键保存游标，管理接口可查询、取消及改派，Worker 后台续跑。 |
 | Architecture Decisions | 排空在途交接后冻结受影响范围。预检完成后按受影响工作索引分批，最终 CAS 发布。普通静态 Tick 按工作快照修订校验拓扑，运动 Tick 复用权威读取。 [ADR 0013](../adr/0013-bounded-geometry-changes.md) |
 | Test Results | 原生 etcd 与独立 Worker 覆盖超限拆分合并、旧实例围栏、管理断开、丢回执、目标在最终发布前换代或改派，及健康 Cell 的写入和 AOI。定向竞态覆盖写后回读、不可排空交接、预检撤销和容量探测。 |
-| Benchmark Results | 记录故障用例和原生单实体容量探测。 [结果与原始输出](../benchmark/phase-5-bounded-topology-results.md) |
+| Benchmark Results | 记录故障用例、实际事件成本驱动的超限 Split 和原生单实体容量探测。 [结果与原始输出](../benchmark/phase-5-bounded-topology-results.md) |
 | Known Limitations | 受影响 Cell 在准备阶段暂时不可用。首批写入后采用前向恢复，可等待原 NodeID 或改派至合格备用。 |
 | Risks | Drain 的全局交接暂停、跨机故障域、单条记录与终态布局载荷上限、热点 Tick 预算。 |
 | Next Phase | 复测集中跨区 MMO 的持续 Worker 节拍，并验证跨物理故障域的运营恢复。 |

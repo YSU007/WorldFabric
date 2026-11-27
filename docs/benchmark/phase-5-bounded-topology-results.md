@@ -25,3 +25,14 @@ Split 在最终发布事务之前断开原管理请求。Worker 按同一 Change
 耗时包含整个用例和故障注入，包含进程及测试连接的准备。样本数与区间用 Python 和 Shell 原始行提取两次核对。客户端可见暂停、持久计时器实际到期及跨物理故障域恢复需针对部署测量。
 
 较早源码 `45d3bd7` 的单记录容量样本在原生 etcd 上验证预检探测与实际提交。目标实体原始权威记录为 1,049,310 字节，实体、工作索引及进度仍共享一次事务。 [单记录原生输出](phase-5-bounded-topology-large-record.txt)
+
+## 实际负载驱动的拆分
+
+源码与验收提交 `7968dc5b2c32c03ce294f998fa481f8210d505f7`。保持 West 的 144 个实体及其分布，先运行一次 `POST /v3/rebalance`，策略保留原布局。增加 4 个待执行定时器，等待实际 Tick 读取并报告这些事件，再发同样的均衡请求。此次策略根据事件成本选出 Split。最终事务被拦截时，72 条权威记录已分批写入，公开拓扑仍为旧版本。释放最终事务后，三个入口均查到包括独立 Cell 实体在内的全部 145 个实体。 [验收源码](../../tests/distributed/measured_staged_rebalance_test.go)
+
+```sh
+GOMAXPROCS=3 go test -race -v ./tests/distributed \
+  -run '^Test(MeasuredRebalanceStagesOverAtomicLimit|StagedGeometrySplitMergeSurvivesLostPublicationACK|AutomaticStandbyResumesLargeCellAfterRestart)$' -count=1
+```
+
+策略用例、几何发布故障和同 Cell 备用重启回归均通过。数值由测试记录、前后查询和工作索引断言核对。 [原始输出](phase-5-measured-staged-rebalance-native.txt)

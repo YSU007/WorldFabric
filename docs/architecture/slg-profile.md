@@ -21,3 +21,5 @@ go run ./examples/slg_world
 ```
 
 示例在本地内核运行。多进程验收使用同一 SLG Profile，通过 mesh 提交计划并验证重启后的到期结果。
+
+`CaptureCamerasObserved` 可为批量摄像机保留远端候选游标。矩形并集和 Chunk 位图都携带全局行军实体类别，各摄像机依据同一模拟时间计算轨迹位置。Fog of War、详细视图和聚合结果仍由各自授权与缩放策略生成。使用 `ReleaseCameraObservation` 主动释放游标引用。 [跨 Worker 验收](../benchmark/phase-9-slg-retained-camera.md)

@@ -282,8 +282,11 @@ def run_case(args, scenario, workers, binaries):
                 bot.extend(("-aoi-limit", str(args.aoi_limit)))
             if args.npc_patrol:
                 bot.append("-npc-patrol")
-        elif args.slg_chunk_coverage:
-            bot.append("-slg-chunk-coverage")
+        else:
+            if args.slg_chunk_coverage:
+                bot.append("-slg-chunk-coverage")
+            if args.slg_retained_observation:
+                bot.append("-slg-retained-observation")
         worker_diagnostics = {f"node-{i}": address for i, address in enumerate(diagnostics)}
         profile = None
         resource_capture = None
@@ -375,6 +378,8 @@ def main():
     parser.add_argument("--batch-aoi", action="store_true", help="share one AOI snapshot per round")
     parser.add_argument("--slg-chunk-coverage", action="store_true",
                         help="enable Chunk coverage for large SLG camera selections")
+    parser.add_argument("--slg-retained-observation", action="store_true",
+                        help="retain remote candidates across batched SLG camera queries")
     parser.add_argument("--aoi-limit", type=int, default=0, help="maximum authorized entities per MMO observer")
     parser.add_argument("--parallelism", type=int, default=1, help="maximum concurrent MMO inputs or observations per phase (1–256)")
     parser.add_argument("--npc-patrol", action="store_true", help="enable patrol for background MMO NPCs")
@@ -439,6 +444,8 @@ def main():
         parser.error("aoi-limit, npc-patrol and parallelism above 1 require an MMO scenario")
     if "slg" not in args.scenarios and args.slg_chunk_coverage:
         parser.error("slg-chunk-coverage requires an SLG scenario")
+    if args.slg_retained_observation and ("slg" not in args.scenarios or not args.batch_aoi):
+        parser.error("--slg-retained-observation requires an SLG scenario and --batch-aoi")
     if min(args.entities, args.observers, args.world_size, args.chunk_size, args.timeout) < 1 or not 1 <= args.tick_hz <= 1000:
         parser.error("entities, observers, sizes and timeout must be positive and tick-hz must be 1–1000")
     if args.movers < 0 or args.movers > args.entities:

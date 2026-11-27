@@ -189,7 +189,8 @@ class CapacityResourceTests(unittest.TestCase):
             output = Path(tmp) / "out"
             argv = ["capacity", "--output", str(output), "--workers", "1", "--scenarios", "mmo", "slg",
                     "--worker-gomaxprocs", "2", "--bot-gomaxprocs", "3", "--etcd-sample-ms", "2000",
-                    "--process-sample-ms", "1000", "--profile-worker", "0"]
+                    "--process-sample-ms", "1000", "--profile-worker", "0",
+                    "--batch-aoi", "--slg-retained-observation"]
             with (patch("sys.argv", argv), patch.object(capacity.shutil, "which", return_value="etcd"),
                   patch.object(capacity.subprocess, "run"), patch.object(capacity.subprocess, "Popen", Bot),
                   patch.object(capacity, "addresses", return_value=["127.0.0.1:1000"] * 4),
@@ -203,6 +204,7 @@ class CapacityResourceTests(unittest.TestCase):
             for i, (command, limit) in enumerate(invocations):
                 self.assertEqual(limit, "3")
                 self.assertEqual(command.count("-workload-start-file"), 1)
+                self.assertEqual("-slg-retained-observation" in command, i == 1)
                 self.assertEqual(str(observations[i][0]), command[command.index("-workload-start-file")+1])
                 self.assertEqual(observations[i][1:], (["node-0", "bot"], 2000, 1000))
             self.assertEqual([call.args[3] for call in observe.call_args_list], ["mmo", "slg"])

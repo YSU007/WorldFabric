@@ -16,7 +16,7 @@
 | 10. MMO Fixed Tick | 玩家移动、巡逻、跨区授权和 Gateway 示例使用固定 Tick。 |
 | 11. SLG Event-driven | 轨迹、关键点、计划替换与到期后提交在共享内核上执行。 |
 | 12. Hybrid | 本地混合时钟与持久 Worker 的运动和事件路径有测试。 |
-| 13. Camera AOI 与 LOD | 矩形、圆形、多边形和 Chunk 区域已实现。SLG 用可配置层级投影与聚合，战争迷雾先于投影执行。 |
+| 13. Camera AOI 与 LOD | 矩形、圆形、多边形和 Chunk 区域已实现。SLG 用可配置层级投影与聚合，战争迷雾先于投影执行。 原生 Worker 验证保留矩形与 Chunk 候选、远端轨迹插值及 TTL 回收。 [SLG 订阅证据](../benchmark/phase-9-slg-retained-camera.md) |
 | 14. 持久任务和恢复 | Chunk、快照、命令日志、ID 高水位和计时器存在持久恢复程序。启用 V2 与热行证明的存储恢复到新三成员集群，切点回执与计时器通过实测。日志支持固定快照与有界归并，迁移终态可按原 MigrationID 查询。到期 SLG 定时器在跨区提交响应丢失及两端重启后保持一次结算。 [定时器移交证据](../benchmark/phase-9-typed-motion-and-timer-handoff.md#到期定时器触发权威移交) · [恢复协议](../architecture/persistence-recovery.md) · [恢复证据](../benchmark/phase-9-live-recovery-evidence.md#快照恢复) |
 | 15. 可验证故障恢复 | 真实 etcd 多数派故障、离线快照、配额拒写。在途运动移交丢弃 Commit 响应并失去多数派，恢复后核对原迁移、单次位移、计时器、旧 Fence 和业务回执。租约模式验证 Kill 后接管、旧实例拒写、少数派禁止接管、源租约丢失后的 Ready 移交，以及候选分批扫描中和发布前被杀后按同一 ChangeID 恢复，含同 NodeID 重启与其他同 Cell 候选接替。 |
 | 16. 两种 Profile 共用内核 | `make demo` 运行 World Kernel、MMO 和 SLG 示例。 |

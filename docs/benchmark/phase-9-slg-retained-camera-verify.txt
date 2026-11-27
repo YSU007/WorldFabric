@@ -1,0 +1,190 @@
+Integrated commit d187ba7444984f52cb9f9f39f918c155e71624ae
+
+Go race short, vet, demos and Python tools
+ok  	distributed_world_engine/cmd/bot	1.563s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	(cached)
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	(cached)
+ok  	distributed_world_engine/engine/entity	(cached)
+ok  	distributed_world_engine/engine/foundation	(cached)
+ok  	distributed_world_engine/engine/ghost	(cached)
+ok  	distributed_world_engine/engine/interest	(cached)
+ok  	distributed_world_engine/engine/movement	(cached)
+ok  	distributed_world_engine/engine/partition	(cached)
+ok  	distributed_world_engine/engine/profile	(cached)
+ok  	distributed_world_engine/engine/simulation	(cached)
+ok  	distributed_world_engine/engine/spatial	(cached)
+ok  	distributed_world_engine/engine/world	(cached)
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.705s
+ok  	distributed_world_engine/internal/authority	(cached)
+ok  	distributed_world_engine/internal/authoritykv	(cached)
+ok  	distributed_world_engine/internal/gateway	(cached)
+ok  	distributed_world_engine/internal/meshdir	(cached)
+ok  	distributed_world_engine/internal/meshnode	7.225s
+ok  	distributed_world_engine/internal/meshreplica	2.613s
+ok  	distributed_world_engine/internal/ops	(cached)
+ok  	distributed_world_engine/internal/profilemesh	2.168s
+ok  	distributed_world_engine/internal/telemetry	(cached)
+ok  	distributed_world_engine/internal/workload	1.620s
+ok  	distributed_world_engine/profiles/mmo	(cached)
+ok  	distributed_world_engine/profiles/slg	1.563s
+ok  	distributed_world_engine/protocol/mesh	(cached)
+ok  	distributed_world_engine/tests/chaos	1.824s
+ok  	distributed_world_engine/tests/distributed	1.307s
+ok  	distributed_world_engine/tests/integration	(cached)
+go run ./cmd/worldd
+{"tick":0,"simulation_time":"0s","aoi":{"reset":true,"changes":[{"kind":"enter","id":2,"version":1,"view":{"ID":2,"Kind":"landmark","Position":{"X":0,"Y":1},"Version":1,"Components":null}}]}}
+{"tick":1,"simulation_time":"1s","aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":2,"view":{"ID":1,"Kind":"rover","Position":{"X":-1,"Y":0},"Version":2,"Components":null}}]}}
+{"tick":2,"simulation_time":"2s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":3,"view":{"ID":1,"Kind":"rover","Position":{"X":1,"Y":0},"Version":3,"Components":null}}]}}
+{"tick":3,"simulation_time":"3s","aoi":{"reset":false,"changes":[{"kind":"leave","id":1,"version":3}]}}
+{"tick":4,"simulation_time":"4s","events":[1],"aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":6,"view":{"ID":1,"Kind":"rover","Position":{"X":0,"Y":0},"Version":6,"Components":null}}]}}
+{"tick":5,"simulation_time":"5s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":7,"view":{"ID":1,"Kind":"rover","Position":{"X":2,"Y":0},"Version":7,"Components":null}}]}}
+go run ./examples/mmo_world
+tick=0 player=2 x=-1.00 cell=west epoch=1 visible=2
+tick=1 player=2 x=-0.60 cell=west epoch=1 visible=2
+tick=2 player=2 x=-0.20 cell=west epoch=1 visible=2
+tick=3 player=2 x=0.20 cell=east epoch=2 visible=2
+tick=4 player=2 x=0.60 cell=east epoch=2 visible=2
+tick=5 player=2 x=1.00 cell=east epoch=2 visible=2
+go run ./examples/slg_world
+elapsed=0s troop=4 status=marching position=-4.0 committed=-4.0 cell=west epoch=1
+elapsed=500ms troop=4 status=marching position=-3.0 committed=-4.0 cell=west epoch=1
+elapsed=1s troop=4 status=marching position=-2.0 committed=-4.0 cell=west epoch=1
+elapsed=1.5s troop=4 status=marching position=-1.0 committed=-4.0 cell=west epoch=1
+elapsed=2s troop=4 status=marching position=0.0 committed=0.0 cell=east epoch=2
+elapsed=2.5s troop=4 status=marching position=1.0 committed=0.0 cell=east epoch=2
+elapsed=3s troop=4 status=marching position=2.0 committed=0.0 cell=east epoch=2
+elapsed=3.5s troop=4 status=marching position=3.0 committed=0.0 cell=east epoch=2
+elapsed=4s troop=4 status=arrived position=4.0 committed=4.0 cell=east epoch=2
+camera detailed=3 eastern-overview=2
+chunk=(-1,0) cities=1 resources=0 troops=0
+chunk=(0,0) cities=0 resources=1 troops=1
+test_store_processes_use_the_same_bootstrap_and_distinct_data (capacity_etcd_test.CapacityEtcdTests.test_store_processes_use_the_same_bootstrap_and_distinct_data) ... ok
+test_capture_waits_for_the_start_marker (capacity_profile_test.WorkerProfileTests.test_capture_waits_for_the_start_marker) ... ok
+test_ending_the_bot_without_a_marker_skips_the_request (capacity_profile_test.WorkerProfileTests.test_ending_the_bot_without_a_marker_skips_the_request) ... ok
+test_failure_preserves_metadata_without_profile (capacity_profile_test.WorkerProfileTests.test_failure_preserves_metadata_without_profile) ... ok
+test_fetch_uses_direct_loopback_and_checks_response_bounds (capacity_profile_test.WorkerProfileTests.test_fetch_uses_direct_loopback_and_checks_response_bounds) ... ok
+test_only_valid_contained_profiles_are_published (capacity_profile_test.WorkerProfileTests.test_only_valid_contained_profiles_are_published) ... ok
+test_capacity_cases_propagate_selected_limits_and_share_workload_marker (capacity_resources_test.CapacityResourceTests.test_capacity_cases_propagate_selected_limits_and_share_workload_marker) ... ok
+test_capture_waits_for_marker_and_has_a_fixed_memory_budget (capacity_resources_test.CapacityResourceTests.test_capture_waits_for_marker_and_has_a_fixed_memory_budget) ... ok
+test_etcd_probe_keeps_only_storage_and_process_series (capacity_resources_test.CapacityResourceTests.test_etcd_probe_keeps_only_storage_and_process_series) ... ok
+test_evidence_excludes_preparation_and_crossing_window_samples (capacity_resources_test.CapacityResourceTests.test_evidence_excludes_preparation_and_crossing_window_samples) ... ok
+test_failed_observations_are_evidence_but_no_success_is_unavailable (capacity_resources_test.CapacityResourceTests.test_failed_observations_are_evidence_but_no_success_is_unavailable) ... ok
+test_one_ps_sample_tracks_real_pid_lifetime_and_preserves_cpu_time (capacity_resources_test.CapacityResourceTests.test_one_ps_sample_tracks_real_pid_lifetime_and_preserves_cpu_time) ... ok
+test_only_explicit_overrides_create_a_role_environment (capacity_resources_test.CapacityResourceTests.test_only_explicit_overrides_create_a_role_environment) ... ok
+test_sample_arguments_are_opt_in_with_a_low_rate_floor (capacity_resources_test.CapacityResourceTests.test_sample_arguments_are_opt_in_with_a_low_rate_floor) ... ok
+test_storage_override_preserves_quorum_bootstrap_and_retention (capacity_resources_test.CapacityResourceTests.test_storage_override_preserves_quorum_bootstrap_and_retention) ... ok
+test_capacity_keeps_worker_and_bot_reports_when_pacing_fails (capacity_round_schedule_test.BotRoundScheduleTests.test_capacity_keeps_worker_and_bot_reports_when_pacing_fails) ... ok
+test_fixed_window_and_exact_start_lag_threshold (capacity_round_schedule_test.BotRoundScheduleTests.test_fixed_window_and_exact_start_lag_threshold) ... ok
+test_fractional_and_sample_windows (capacity_round_schedule_test.BotRoundScheduleTests.test_fractional_and_sample_windows) ... ok
+test_malformed_counters_cannot_pass (capacity_round_schedule_test.BotRoundScheduleTests.test_malformed_counters_cannot_pass) ... ok
+test_partial_and_overlapping_slots_have_exact_counts (capacity_round_schedule_test.BotRoundScheduleTests.test_partial_and_overlapping_slots_have_exact_counts) ... ok
+test_bitmap_flag_reaches_only_the_slg_bot (capacity_slg_policy_test.CapacitySLGPolicyTests.test_bitmap_flag_reaches_only_the_slg_bot) ... ok
+test_bitmap_flag_requires_an_slg_scenario (capacity_slg_policy_test.CapacitySLGPolicyTests.test_bitmap_flag_requires_an_slg_scenario) ... ok
+test_counter_parser_rejects_missing_repeated_and_invalid_values (capacity_ticks_test.WorkerTickEvidenceTests.test_counter_parser_rejects_missing_repeated_and_invalid_values) ... ok
+test_durable_tick_stage_parser_keeps_only_known_complete_pairs (capacity_ticks_test.WorkerTickEvidenceTests.test_durable_tick_stage_parser_keeps_only_known_complete_pairs) ... ok
+test_fused_work_read_duration_uses_the_formal_window (capacity_ticks_test.WorkerTickEvidenceTests.test_fused_work_read_duration_uses_the_formal_window) ... ok
+test_gate_checks_restarts_missing_data_errors_and_partial_coverage (capacity_ticks_test.WorkerTickEvidenceTests.test_gate_checks_restarts_missing_data_errors_and_partial_coverage) ... ok
+test_handoff_stages_and_prepare_parts_share_the_tick_window (capacity_ticks_test.WorkerTickEvidenceTests.test_handoff_stages_and_prepare_parts_share_the_tick_window) ... ok
+test_motion_batch_counters_are_optional_and_preserve_integers (capacity_ticks_test.WorkerTickEvidenceTests.test_motion_batch_counters_are_optional_and_preserve_integers) ... ok
+test_motion_lock_parser_is_optional_and_requires_both_counters (capacity_ticks_test.WorkerTickEvidenceTests.test_motion_lock_parser_is_optional_and_requires_both_counters) ... ok
+test_motion_means_use_same_window_and_keep_legacy_workers_compatible (capacity_ticks_test.WorkerTickEvidenceTests.test_motion_means_use_same_window_and_keep_legacy_workers_compatible) ... ok
+test_motion_wait_anomalies_do_not_change_tick_gate (capacity_ticks_test.WorkerTickEvidenceTests.test_motion_wait_anomalies_do_not_change_tick_gate) ... ok
+test_rates_cover_only_complete_scrapes_inside_workload (capacity_ticks_test.WorkerTickEvidenceTests.test_rates_cover_only_complete_scrapes_inside_workload) ... ok
+test_revision_hint_counters_are_bounded_and_optional (capacity_ticks_test.WorkerTickEvidenceTests.test_revision_hint_counters_are_bounded_and_optional) ... ok
+test_stage_means_and_issues_are_isolated_in_cadence_window (capacity_ticks_test.WorkerTickEvidenceTests.test_stage_means_and_issues_are_isolated_in_cadence_window) ... ok
+test_untrusted_motion_wait_windows_omit_means (capacity_ticks_test.WorkerTickEvidenceTests.test_untrusted_motion_wait_windows_omit_means) ... ok
+test_cadence_without_threshold_rejects_wrong_incarnation_during_workload (remote_acceptance_test.RemoteAcceptanceTests.test_cadence_without_threshold_rejects_wrong_incarnation_during_workload) ... ok
+test_default_validation_uses_no_network (remote_acceptance_test.RemoteAcceptanceTests.test_default_validation_uses_no_network) ... ok
+test_duplicate_hardware_id_normalized (remote_acceptance_test.RemoteAcceptanceTests.test_duplicate_hardware_id_normalized) ... ok
+test_legacy_metrics_without_cadence_are_explicitly_unverified (remote_acceptance_test.RemoteAcceptanceTests.test_legacy_metrics_without_cadence_are_explicitly_unverified) ... ok
+test_live_cell_mismatch_stops_preflight (remote_acceptance_test.RemoteAcceptanceTests.test_live_cell_mismatch_stops_preflight) ... ok
+test_remote_rejects_loopback_and_same_ip_aliases (remote_acceptance_test.RemoteAcceptanceTests.test_remote_rejects_loopback_and_same_ip_aliases) ... ok
+test_same_host_wrong_worker_or_missing_identity_stops_before_workload (remote_acceptance_test.RemoteAcceptanceTests.test_same_host_wrong_worker_or_missing_identity_stops_before_workload) ... ok
+test_tick_gate_failure_preserves_cross_cell_evidence (remote_acceptance_test.RemoteAcceptanceTests.test_tick_gate_failure_preserves_cross_cell_evidence) ... ok
+test_worker_identity_decodes_prometheus_and_rejects_invalid_labels (remote_acceptance_test.RemoteAcceptanceTests.test_worker_identity_decodes_prometheus_and_rejects_invalid_labels) ... ok
+test_rejects_restart_and_does_not_fill_missing_scrapes (worker_tick_round_phase_test.TickRoundPhaseTest.test_rejects_restart_and_does_not_fill_missing_scrapes) ... ok
+test_weights_cadence_by_elapsed_time_and_excludes_crossing_scrapes (worker_tick_round_phase_test.TickRoundPhaseTest.test_weights_cadence_by_elapsed_time_and_excludes_crossing_scrapes) ... ok
+
+----------------------------------------------------------------------
+Ran 46 tests in 0.059s
+
+OK
+
+Native Worker and Gateway race tests
+=== RUN   TestGatewaySharesRetainedReplicaAcrossRealWorkers
+    gateway_regions_test.go:88: dwe_world_retained_regions 1
+    gateway_regions_test.go:88: dwe_world_retained_observer_refs 2
+    gateway_regions_test.go:88: dwe_world_retained_regions 1
+    gateway_regions_test.go:88: dwe_world_retained_observer_refs 1
+    gateway_regions_test.go:88: dwe_world_retained_regions 0
+    gateway_regions_test.go:88: dwe_world_retained_observer_refs 0
+    gateway_regions_test.go:105: east replica visible over the gateway; west retained regions/references moved from 1/2 to 1/1 to 0/0
+--- PASS: TestGatewaySharesRetainedReplicaAcrossRealWorkers (4.44s)
+=== RUN   TestSLGCamerasRetainRemoteTrajectoryCandidates
+    slg_retained_camera_test.go:172: real Worker retained 3 rectangle requests and 1 bitmap requests; shared references 1/2 → 1/1 → 0/0
+--- PASS: TestSLGCamerasRetainRemoteTrajectoryCandidates (18.69s)
+PASS
+ok  	distributed_world_engine/tests/distributed	24.615s
+
+Go 1.23 short
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/bot	0.720s
+ok  	distributed_world_engine/cmd/worldctl	(cached)
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	(cached)
+ok  	distributed_world_engine/engine/entity	(cached)
+ok  	distributed_world_engine/engine/foundation	(cached)
+ok  	distributed_world_engine/engine/ghost	(cached)
+ok  	distributed_world_engine/engine/interest	(cached)
+ok  	distributed_world_engine/engine/movement	(cached)
+ok  	distributed_world_engine/engine/partition	(cached)
+ok  	distributed_world_engine/engine/profile	(cached)
+ok  	distributed_world_engine/engine/simulation	(cached)
+ok  	distributed_world_engine/engine/spatial	(cached)
+ok  	distributed_world_engine/engine/world	(cached)
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	0.384s
+ok  	distributed_world_engine/internal/authority	(cached)
+ok  	distributed_world_engine/internal/authoritykv	(cached)
+ok  	distributed_world_engine/internal/gateway	(cached)
+ok  	distributed_world_engine/internal/meshdir	(cached)
+ok  	distributed_world_engine/internal/meshnode	0.978s
+ok  	distributed_world_engine/internal/meshreplica	0.809s
+ok  	distributed_world_engine/internal/ops	(cached)
+ok  	distributed_world_engine/internal/profilemesh	1.315s
+ok  	distributed_world_engine/internal/telemetry	(cached)
+ok  	distributed_world_engine/internal/workload	2.522s
+ok  	distributed_world_engine/profiles/mmo	(cached)
+ok  	distributed_world_engine/profiles/slg	1.642s
+ok  	distributed_world_engine/protocol/mesh	(cached)
+ok  	distributed_world_engine/tests/chaos	1.255s
+ok  	distributed_world_engine/tests/distributed	0.619s
+ok  	distributed_world_engine/tests/integration	(cached)
+
+Native normal isolated candidate test
+=== RUN   TestSLGCamerasRetainRemoteTrajectoryCandidates
+    slg_retained_camera_test.go:172: real Worker retained 3 rectangle requests and 1 bitmap requests; shared references 1/2 → 1/1 → 0/0
+--- PASS: TestSLGCamerasRetainRemoteTrajectoryCandidates (16.77s)
+PASS
+ok  	distributed_world_engine/tests/distributed	17.207s
+
+First fixture attempt with a floating-point point selector
+=== RUN   TestSLGCamerasRetainRemoteTrajectoryCandidates
+    slg_retained_camera_test.go:137: trajectory, fog or aggregate mismatch: [{Entities:[{ID:2 Kind:resource Position:{X:-4 Y:0} Version:1 Components:map[slg.amount:[49] slg.name:[108 97 110 100 109 97 114 107]]}] Chunks:[]} {Entities:[{ID:2 Kind:resource Position:{X:-4 Y:0} Version:1 Components:map[slg.amount:[49] slg.name:[108 97 110 100 109 97 114 107]]}] Chunks:[]} {Entities:[] Chunks:[{Coord:{X:-1 Y:0} Cities:0 Resources:1 Troops:1}]}]
+Re-run uses a path midpoint with an exactly representable location.
+
+Native Go bot smoke
+/private/tmp/dwe-slg-retained-evidence/bin/bot -mesh /var/folders/rq/t1lvglhj5rn9vkz8f3xglzyw0000gn/T/dwe-slg-retained-cli-jvsq8z0n/mesh.json -worlds http://127.0.0.1:62117 -scenario slg -distribution pan -entities 12 -movers 2 -observers 2 -samples 6 -round-interval 250ms -batch-aoi -slg-retained-observation
+{"initial": [0, 0], "peak": [1, 1], "final": [0, 0], "rounds_completed": 6, "workload_errors": 0}
+
+Integrated capacity CLI and independent counts (rounds, operations, errors)
+slg-2: /private/tmp/dwe-typed-motion.wp6SXy/slg-retained-smoke/slg-2/report.json
+Python 8 150 0
+JavaScript 8 150 0

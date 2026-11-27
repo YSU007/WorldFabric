@@ -990,3 +990,16 @@
 | Known Limitations | 按精确范围共享，合并范围限于同一请求 Worker。 |
 | Risks | 高度分散的视口、保留容量和独立时钟偏差会影响订阅命中。 |
 | Next Phase | 在 SLG 摄像机验证块级保留区域、全局轨迹候选及缩放投影。 |
+
+### Phase 9 · SLG 块级兴趣与轨迹订阅
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 两个摄像机观察者共享远端候选。矩形和 Chunk 位图支持保留引用、移动更新和到期回收。 |
+| Code Changes | SLG 增加带观察者的批量采集、发布时授权检查、兼容路径及 Bot 与容量工具开关。 |
+| Architecture Decisions | 共享候选包含全局行军实体。真实视野依据轨迹位置，Fog of War 和聚合逐摄像机计算。 |
+| Test Results | 普通和竞态覆盖真实 Worker 上的候选、轨迹、授权、LOD、引用回收。容量命令覆盖批量观测入口。 [测试证据](../benchmark/phase-9-slg-retained-camera.md) |
+| Benchmark Results | 本轮验收依据为回环状态和发压烟测。容量尾延迟参见[投票成员资源对照](../benchmark/phase-9-etcd-role-pilot.md)。 |
+| Known Limitations | 共享按同一入口上的精确候选请求合并。独立物理节点与生产故障域待验证。 |
+| Risks | 大区域超过保留预算时使用分页或全量候选，规模和尾延迟需结合实际用量验证。 |
+| Next Phase | 用独立物理部署验证共识、迁移、故障域、RPO、RTO 和客户端暂停窗口。 |

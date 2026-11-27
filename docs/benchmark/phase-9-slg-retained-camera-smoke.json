@@ -1,0 +1,198 @@
+{
+  "scenario": "slg",
+  "distribution": "pan",
+  "backend": "mesh",
+  "simulation_mode": "event",
+  "bounds": {
+    "Min": {
+      "X": 0,
+      "Y": 0
+    },
+    "Max": {
+      "X": 256,
+      "Y": 256
+    }
+  },
+  "chunk_size": 16,
+  "cells": 2,
+  "world_nodes": 2,
+  "ingress_endpoints": 2,
+  "entities_requested": 96,
+  "entities_spawned": 96,
+  "observers": 8,
+  "movers": 8,
+  "batch_aoi": true,
+  "slg_chunk_coverage": true,
+  "slg_retained_observation": true,
+  "parallelism": 1,
+  "seed": 42,
+  "tick_interval_ns": 50000000,
+  "round_interval_ns": 1000000000,
+  "round_schedule": {
+    "started": 8,
+    "missed": 0,
+    "interrupted": 0,
+    "overran_slot": 0
+  },
+  "rounds_requested": 8,
+  "rounds_completed": 8,
+  "duration_requested_ns": 8000000000,
+  "paced": true,
+  "wall_started": "2026-11-27T21:33:05.281418Z",
+  "workload_started_unix_ns": 1795815186761327000,
+  "workload_ended_unix_ns": 1795815194761327000,
+  "go_version": "go1.27.1",
+  "os": "darwin",
+  "architecture": "arm64",
+  "logical_cpus": 10,
+  "gomaxprocs": 2,
+  "git_commit": "d187ba7444984f52cb9f9f39f918c155e71624ae",
+  "git_modified": true,
+  "setup": {
+    "attempts": 97,
+    "errors": 0,
+    "successful_per_second": 65.55223182537864,
+    "error_rate": 0,
+    "elapsed_ns": 1479736041,
+    "operations": {
+      "discover": {
+        "attempts": 1,
+        "errors": 0,
+        "successful_per_second": 0.6757962043853468,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 1756209,
+          "p95": 1756209,
+          "p99": 1756209,
+          "p99_9": 1756209,
+          "max": 1756209
+        }
+      },
+      "spawn_city": {
+        "attempts": 44,
+        "errors": 0,
+        "successful_per_second": 29.73503299295526,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 12161250,
+          "p95": 25706125,
+          "p99": 26204208,
+          "p99_9": 26204208,
+          "max": 26204208
+        }
+      },
+      "spawn_resource": {
+        "attempts": 44,
+        "errors": 0,
+        "successful_per_second": 29.73503299295526,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 14472167,
+          "p95": 31896500,
+          "p99": 34588375,
+          "p99_9": 34588375,
+          "max": 34588375
+        }
+      },
+      "spawn_troop": {
+        "attempts": 8,
+        "errors": 0,
+        "successful_per_second": 5.406369635082775,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 12963958,
+          "p95": 20279125,
+          "p99": 20279125,
+          "p99_9": 20279125,
+          "max": 20279125
+        }
+      }
+    }
+  },
+  "workload": {
+    "attempts": 150,
+    "errors": 0,
+    "successful_per_second": 18.75,
+    "error_rate": 0,
+    "elapsed_ns": 8000000000,
+    "operations": {
+      "arrival_poll": {
+        "attempts": 64,
+        "errors": 0,
+        "successful_per_second": 8,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 573292,
+          "p95": 3471750,
+          "p99": 9102542,
+          "p99_9": 9102542,
+          "max": 9102542
+        }
+      },
+      "camera_lod0": {
+        "attempts": 64,
+        "errors": 0,
+        "successful_per_second": 8,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 500,
+          "p95": 4000,
+          "p99": 20459,
+          "p99_9": 20459,
+          "max": 20459
+        }
+      },
+      "camera_snapshot": {
+        "attempts": 8,
+        "errors": 0,
+        "successful_per_second": 1,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 2603250,
+          "p95": 12058958,
+          "p99": 12058958,
+          "p99_9": 12058958,
+          "max": 12058958
+        }
+      },
+      "march": {
+        "attempts": 14,
+        "errors": 0,
+        "successful_per_second": 1.75,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 15368875,
+          "p95": 28823125,
+          "p99": 28823125,
+          "p99_9": 28823125,
+          "max": 28823125
+        }
+      }
+    }
+  },
+  "runtime": {
+    "heap_alloc_bytes": 1478400,
+    "heap_in_use_bytes": 2621440,
+    "allocated_bytes": 1797880,
+    "allocations": 14606,
+    "gc_cycles": 1,
+    "gc_pause_ns": 32125,
+    "go_user_cpu_seconds": 0.038976128
+  },
+  "http": {
+    "requests": 100,
+    "request_payload_bytes": 29245,
+    "response_payload_bytes": 114122,
+    "payload_bytes_per_second": 17920.875
+  },
+  "cadence_lag_ns": {
+    "p50": 657416,
+    "p95": 2080416,
+    "p99": 2080416,
+    "p99_9": 2080416,
+    "max": 2080416
+  },
+  "visible_items": 53,
+  "arrivals": 8,
+  "marches_pending": 6
+}

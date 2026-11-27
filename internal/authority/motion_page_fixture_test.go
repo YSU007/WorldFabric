@@ -5,8 +5,10 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"math"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -21,6 +23,7 @@ const (
 	motionFixtureStep  = 125 * time.Millisecond
 	pageHeaderBytes    = 16
 	pageEntryBytes     = 72
+	motionCleanupBatch = 64
 )
 
 var motionFixtureCutoff = time.Unix(0, 0).UTC()
@@ -185,19 +188,8 @@ func newCompactMotionFixture(tb testing.TB, ctx context.Context, backend compact
 	tb.Cleanup(func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		rows, err := kv.List(cleanup, store.prefix)
-		if err != nil {
+		if err := cleanupCompactMotionFixture(cleanup, kv, store.prefix); err != nil {
 			tb.Error(err)
-			return
-		}
-		writes := make([]authoritykv.Write, len(rows))
-		for i, row := range rows {
-			writes[i] = authoritykv.Write{Key: row.Key, Delete: true}
-		}
-		if len(writes) != 0 {
-			if applied, err := kv.Transact(cleanup, nil, writes); err != nil || !applied {
-				tb.Errorf("clean benchmark namespace: applied=%t err=%v", applied, err)
-			}
 		}
 	})
 	bounds := foundation.Bounds{Max: foundation.Vec2{X: 1 << 30, Y: motionFixtureWidth + 1}}
@@ -229,6 +221,76 @@ func newCompactMotionFixture(tb testing.TB, ctx context.Context, backend compact
 		f.initial[i] = record
 	}
 	return f
+}
+
+func cleanupCompactMotionFixture(ctx context.Context, kv authoritykv.Store, prefix string) error {
+	rows, err := kv.List(ctx, prefix)
+	if err != nil {
+		return err
+	}
+	var batch [motionCleanupBatch]authoritykv.Write
+	for chunk := range slices.Chunk(rows, len(batch)) {
+		writes := batch[:len(chunk)]
+		for i, row := range chunk {
+			writes[i] = authoritykv.Write{Key: row.Key, Delete: true}
+		}
+		applied, err := kv.Transact(ctx, nil, writes)
+		if err != nil {
+			return fmt.Errorf("clean benchmark namespace: %w", err)
+		}
+		if !applied {
+			return fmt.Errorf("clean benchmark namespace: %w", ErrConflict)
+		}
+	}
+	return nil
+}
+
+type boundedMotionCleanupKV struct {
+	*authoritykv.Memory
+	batches []int
+}
+
+func (kv *boundedMotionCleanupKV) Transact(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, error) {
+	if len(writes) != 0 && writes[0].Delete {
+		if len(writes) > motionCleanupBatch {
+			return false, authoritykv.ErrTransactionLimit
+		}
+		kv.batches = append(kv.batches, len(writes))
+	}
+	return kv.Memory.Transact(ctx, checks, writes)
+}
+
+func TestCompactMotionFixtureCleanupBoundsDeletes(t *testing.T) {
+	ctx := context.Background()
+	kv := &boundedMotionCleanupKV{Memory: authoritykv.NewMemory()}
+	f := newCompactMotionFixture(t, ctx, kv, motionFixtureWidth, 32)
+	sample, err := f.read(ctx, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.advance(ctx, sample, true); err != nil {
+		t.Fatal(err)
+	}
+	owned, err := kv.List(ctx, f.store.prefix)
+	if err != nil || len(owned) <= 128 {
+		t.Fatalf("fixture did not exceed the old single-delete budget: %d keys, %v", len(owned), err)
+	}
+	neighbor := f.store.prefix[:len(f.store.prefix)-1] + "-neighbor/entity"
+	if applied, err := kv.Transact(ctx, nil, []authoritykv.Write{{Key: neighbor, Data: []byte("retained")}}); err != nil || !applied {
+		t.Fatalf("seed neighbor: applied=%t err=%v", applied, err)
+	}
+	if err := cleanupCompactMotionFixture(ctx, kv, f.store.prefix); err != nil {
+		t.Fatal(err)
+	}
+	if want := []int{64, 64, len(owned) - 128}; !slices.Equal(kv.batches, want) {
+		t.Fatalf("delete batches %v, expected %v", kv.batches, want)
+	}
+	if remaining, err := kv.List(ctx, f.store.prefix); err != nil || len(remaining) != 0 {
+		t.Fatalf("cleanup left %d fixture keys: %v", len(remaining), err)
+	}
+	if value, found, err := kv.Get(ctx, neighbor); err != nil || !found || string(value.Data) != "retained" {
+		t.Fatalf("cleanup touched another namespace: found=%t err=%v", found, err)
+	}
 }
 
 type compactMotionSample struct {

@@ -260,8 +260,9 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	}
 	integrate := n.config.SimulationMode != simulation.EventDriven
 	var workTopology *authority.WorkTickTopology
+	var workStats authority.WorkTickSampleStats
 	if n.workIndex != nil {
-		work, workTopology, err = n.workIndex.ListForTick(ctx, n.identity(), integrate)
+		work, workTopology, workStats, err = n.workIndex.ListForTick(ctx, n.identity(), integrate)
 		records, revision = work.Records, work.Revision
 	} else {
 		records, revision, err = n.store.ListTickRevision(ctx, integrate)
@@ -270,9 +271,13 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	var writer *authority.MotionWriter
 	// Both candidate selection and execution use this cutoff for due timers.
 	now := time.Now()
-	if err == nil {
+	topologyAttempted := err == nil
+	if topologyAttempted {
 		withMotion := integrate && n.hasLocalMotion(records, now)
 		top, writer, err = n.sampledTopology(ctx, before, revision, revisioned, withMotion, workTopology)
+	}
+	if workStats.MarkerAttempted {
+		n.load.workTickSample.observe(workStats, topologyAttempted, workTopology != nil)
 	}
 	n.load.observeTickStage(tickStageSample, sampleStart, err)
 	if err != nil {

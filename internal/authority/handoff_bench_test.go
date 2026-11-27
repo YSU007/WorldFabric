@@ -223,24 +223,32 @@ func benchmarkNativeMotionHandoffGroup(b *testing.B, grouped bool) {
 // tick sampling and peer phases. Each operation uses the same entity payload
 // with a fresh migration ID. The read and write counters cover only Prepare.
 func BenchmarkNativeTickHandoffPrepare(b *testing.B) {
-	benchmarkNativeTickHandoffReadModes(b, false)
+	benchmarkNativeTickHandoffReadModes(b, 4<<10, false)
 }
 
 func BenchmarkNativeTickHandoffPrepareHotStale(b *testing.B) {
-	benchmarkNativeTickHandoffReadModes(b, true)
+	benchmarkNativeTickHandoffReadModes(b, 4<<10, true)
 }
 
-func benchmarkNativeTickHandoffReadModes(b *testing.B, hotStale bool) {
+func BenchmarkNativeTickHandoffPrepareSmall(b *testing.B) {
+	benchmarkNativeTickHandoffReadModes(b, 8, false)
+}
+
+func BenchmarkNativeTickHandoffPrepareSmallHotStale(b *testing.B) {
+	benchmarkNativeTickHandoffReadModes(b, 8, true)
+}
+
+func benchmarkNativeTickHandoffReadModes(b *testing.B, componentBytes int, hotStale bool) {
 	for _, sample := range []bool{false, true} {
 		name := "full-read"
 		if sample {
 			name = "tick-sample"
 		}
-		b.Run(name, func(b *testing.B) { benchmarkNativeTickHandoffPrepare(b, sample, hotStale) })
+		b.Run(name, func(b *testing.B) { benchmarkNativeTickHandoffPrepare(b, componentBytes, sample, hotStale) })
 	}
 }
 
-func benchmarkNativeTickHandoffPrepare(b *testing.B, sample, hotStale bool) {
+func benchmarkNativeTickHandoffPrepare(b *testing.B, componentBytes int, sample, hotStale bool) {
 	b.StopTimer()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -256,7 +264,7 @@ func benchmarkNativeTickHandoffPrepare(b *testing.B, sample, hotStale bool) {
 	// the same source record, without timing reverse handoffs or adding
 	// previous migration snapshots to the read payload.
 	reset := make([]authoritykv.Write, width)
-	private := bytes.Repeat([]byte{0xa5}, 4<<10)
+	private := bytes.Repeat([]byte{0xa5}, componentBytes)
 	for i := range request.Moves {
 		row, err := store.Create(ctx, source, entity.Spec{
 			Kind: "subject", Position: foundation.Vec2{X: 2}, Velocity: foundation.Vec2{X: 10},

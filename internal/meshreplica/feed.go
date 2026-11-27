@@ -38,11 +38,12 @@ type publication struct {
 }
 
 type revision struct {
-	id        foundation.EntityID
-	before    foundation.Vec2
-	hadBefore bool
-	after     ghost.Replica
-	hasAfter  bool
+	id         foundation.EntityID
+	before     foundation.Vec2
+	beforeKind string
+	hadBefore  bool
+	after      ghost.Replica
+	hasAfter   bool
 }
 
 // NewFeed retains at most historyLimit changing publications. A zero history
@@ -88,12 +89,13 @@ func (f *Feed) Publish(views []ghost.Replica) error {
 		view = view.Clone()
 		next[id] = view
 		changes = append(changes, revision{
-			id: id, before: previous.View.Position, hadBefore: exists, after: view, hasAfter: true,
+			id: id, before: previous.View.Position, beforeKind: previous.View.Kind, hadBefore: exists,
+			after: view, hasAfter: true,
 		})
 	}
 	for id, previous := range f.views {
 		if _, exists := next[id]; !exists {
-			changes = append(changes, revision{id: id, before: previous.View.Position, hadBefore: true})
+			changes = append(changes, revision{id: id, before: previous.View.Position, beforeKind: previous.View.Kind, hadBefore: true})
 		}
 	}
 	if len(changes) == 0 {
@@ -109,7 +111,7 @@ func (f *Feed) Publish(views []ghost.Replica) error {
 }
 
 func (f *Feed) Frame(req mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
-	if !req.Bounds.Valid() {
+	if !req.ValidSelection() {
 		return mesh.ReplicaFrame{}, ErrInvalidRequest
 	}
 
@@ -123,7 +125,7 @@ func (f *Feed) Frame(req mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
 	if req.Generation != f.generation || req.After > f.sequence || req.After < f.sequence-uint64(f.count) {
 		frame.Reset = true
 		for id, view := range f.views {
-			if req.Bounds.Contains(view.View.Position) {
+			if req.Matches(view.View.Position, view.View.Kind) {
 				copy := view.Clone()
 				frame.Changes = append(frame.Changes, mesh.ReplicaChange{ID: id, Replica: &copy})
 			}
@@ -158,7 +160,7 @@ func (f *Feed) delta(req mesh.ReplicaRequest) []mesh.ReplicaChange {
 		entry := f.history[(f.start+skip)%len(f.history)]
 		for _, change := range entry.changes {
 			if previous, seen := latest[change.id]; seen {
-				change.before, change.hadBefore = previous.before, previous.hadBefore
+				change.before, change.beforeKind, change.hadBefore = previous.before, previous.beforeKind, previous.hadBefore
 			}
 			latest[change.id] = change
 		}
@@ -166,10 +168,10 @@ func (f *Feed) delta(req mesh.ReplicaRequest) []mesh.ReplicaChange {
 	var changes []mesh.ReplicaChange
 	for id, change := range latest {
 		switch {
-		case change.hasAfter && req.Bounds.Contains(change.after.View.Position):
+		case change.hasAfter && req.Matches(change.after.View.Position, change.after.View.Kind):
 			copy := change.after.Clone()
 			changes = append(changes, mesh.ReplicaChange{ID: id, Replica: &copy})
-		case change.hadBefore && req.Bounds.Contains(change.before):
+		case change.hadBefore && req.Matches(change.before, change.beforeKind):
 			changes = append(changes, mesh.ReplicaChange{ID: id})
 		}
 	}

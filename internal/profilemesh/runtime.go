@@ -31,6 +31,8 @@ type Runtime struct {
 	guardRetry  []atomic.Int64
 }
 
+var _ profile.CandidateRuntime = (*Runtime)(nil)
+
 func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime, error) {
 	if config.Secret == "" || config.ClientToken == "" || len(endpoints) == 0 {
 		return nil, world.ErrConfig
@@ -200,6 +202,42 @@ func (r *Runtime) Query(ctx context.Context, region interest.Region) ([]entity.V
 	return slices.DeleteFunc(views, func(view entity.View) bool { return !region.Contains(view.Position) }), nil
 }
 
+// QueryCandidates reads trusted observations for a profile's projected scene.
+func (r *Runtime) QueryCandidates(ctx context.Context, regions []foundation.Bounds, globalKind string) ([]entity.View, error) {
+	if len(regions) == 0 || len(regions) > profile.MaxCandidateRegions {
+		return nil, interest.ErrRegion
+	}
+	bounds := regions[0]
+	for _, region := range regions[1:] {
+		bounds.Min.X, bounds.Min.Y = min(bounds.Min.X, region.Min.X), min(bounds.Min.Y, region.Min.Y)
+		bounds.Max.X, bounds.Max.Y = max(bounds.Max.X, region.Max.X), max(bounds.Max.Y, region.Max.Y)
+	}
+	request := mesh.CandidatePageRequest{Bounds: bounds, Regions: regions, GlobalKind: globalKind}
+	var views []entity.View
+	err := r.eachEndpoint(ctx, 0, func(endpoint string) error {
+		var complete []entity.View
+		err := mesh.Call(ctx, r.client, endpoint, mesh.CandidateQueryPath, r.internal, request, &complete)
+		if mesh.ResponseLimited(err) {
+			page, pageErr := mesh.ReadObservation[entity.View](ctx, r.client, endpoint, mesh.CandidatePagePath, r.internal, request)
+			if pageErr == nil && page.Replica != nil {
+				return mesh.ErrObservationLimits
+			}
+			complete, err = page.Items, pageErr
+		}
+		if err != nil {
+			var status *mesh.HTTPError
+			if mesh.ObservationUnsupported(err) || (errors.As(err, &status) && status.Code == mesh.CandidateUnsupported) {
+				// Keep compatibility scoped to the optional candidate endpoint.
+				return &mesh.HTTPError{Status: http.StatusBadRequest, Code: mesh.CandidateUnsupported}
+			}
+			return err
+		}
+		views = complete
+		return nil
+	})
+	return views, err
+}
+
 func (r *Runtime) Schedule(ctx context.Context, id string, at time.Time, command entity.Command) error {
 	return r.call(ctx, "/v2/timer", r.clientKey, mesh.TimerRequest{ID: id, At: at, Command: command}, nil)
 }
@@ -270,6 +308,8 @@ func mapError(err error) error {
 		return fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	switch {
+	case status.Code == mesh.CandidateUnsupported:
+		return profile.ErrCandidateQueryUnsupported
 	case status.Status == http.StatusGone && status.Code == mesh.JoinExpiredCode:
 		return profile.ErrJoinExpired
 	case status.Status == http.StatusNotFound:

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/profile"
 )
 
 // CameraRequest identifies the viewer and region of one observation.
@@ -27,7 +28,11 @@ type CameraSnapshot struct {
 // CameraSnapshot fetches the world once and indexes the interpolated positions
 // by stable ChunkID, independently of current entity authority.
 func (g *Game) CameraSnapshot(ctx context.Context) (*CameraSnapshot, error) {
-	views, at, err := g.cameraViews(ctx)
+	return g.cameraSnapshot(ctx, nil)
+}
+
+func (g *Game) cameraSnapshot(ctx context.Context, selections []cameraSelection) (*CameraSnapshot, error) {
+	views, at, err := g.cameraViews(ctx, selections)
 	if err != nil {
 		return nil, err
 	}
@@ -73,27 +78,55 @@ func (s *CameraSnapshot) Camera(ctx context.Context, actor string, camera Camera
 	return s.project(ctx, selection)
 }
 
+// CapturedCameras contains one captured observation and its selected cameras.
+// Scene cannot request new regions outside the captured candidate set.
+type CapturedCameras struct {
+	snapshot   *CameraSnapshot
+	selections []cameraSelection
+}
+
+// CaptureCameras captures a shared observation for the specified requests.
+func (g *Game) CaptureCameras(ctx context.Context, requests []CameraRequest) (*CapturedCameras, error) {
+	capture := &CapturedCameras{selections: make([]cameraSelection, len(requests))}
+	if len(requests) == 0 {
+		return capture, ctx.Err()
+	}
+	for i, request := range requests {
+		selection, err := g.selectCamera(request.Actor, request.Camera)
+		if err != nil {
+			return nil, err
+		}
+		capture.selections[i] = selection
+	}
+	snapshot, err := g.cameraSnapshot(ctx, capture.selections)
+	if err != nil {
+		return nil, err
+	}
+	capture.snapshot = snapshot
+	return capture, nil
+}
+
+// Scene projects the request at index using the captured simulation time.
+func (s *CapturedCameras) Scene(ctx context.Context, index int) (Scene, error) {
+	if index < 0 || index >= len(s.selections) {
+		return Scene{}, profile.ErrInput
+	}
+	return s.snapshot.project(ctx, s.selections[index])
+}
+
 // CameraBatch observes multiple cameras using one runtime query and snapshot.
 // It returns scenes in the requested order.
 func (g *Game) CameraBatch(ctx context.Context, requests []CameraRequest) ([]Scene, error) {
 	if len(requests) == 0 {
 		return nil, ctx.Err()
 	}
-	selections := make([]cameraSelection, len(requests))
-	for i, request := range requests {
-		var err error
-		selections[i], err = g.selectCamera(request.Actor, request.Camera)
-		if err != nil {
-			return nil, err
-		}
-	}
-	snapshot, err := g.CameraSnapshot(ctx)
+	capture, err := g.CaptureCameras(ctx, requests)
 	if err != nil {
 		return nil, err
 	}
 	scenes := make([]Scene, len(requests))
-	for i, selection := range selections {
-		scenes[i], err = snapshot.project(ctx, selection)
+	for i := range scenes {
+		scenes[i], err = capture.Scene(ctx, i)
 		if err != nil {
 			return nil, err
 		}
@@ -137,10 +170,7 @@ func (s *CameraSnapshot) visitBuckets(ctx context.Context, selection cameraSelec
 		return ctx.Err()
 	}
 
-	clipped := foundation.Bounds{
-		Min: foundation.Vec2{X: max(selection.bounds.Min.X, s.world.Min.X), Y: max(selection.bounds.Min.Y, s.world.Min.Y)},
-		Max: foundation.Vec2{X: min(selection.bounds.Max.X, s.world.Max.X), Y: min(selection.bounds.Max.Y, s.world.Max.Y)},
-	}
+	clipped := intersectBounds(selection.bounds, s.world)
 	if !clipped.Valid() {
 		return nil
 	}

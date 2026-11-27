@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"errors"
+	"math"
 	"slices"
 	"time"
 
@@ -39,7 +41,7 @@ func (g *Game) Camera(ctx context.Context, actor string, camera Camera) (Scene, 
 	if err != nil {
 		return Scene{}, err
 	}
-	views, at, err := g.cameraViews(ctx)
+	views, at, err := g.cameraViews(ctx, []cameraSelection{selection})
 	if err != nil {
 		return Scene{}, err
 	}
@@ -110,10 +112,46 @@ type cameraEntity struct {
 	status MarchStatus
 }
 
-func (g *Game) cameraViews(ctx context.Context) ([]entity.View, time.Time, error) {
-	// Stored waypoints can lie outside a viewport that contains the live
-	// position. Query the full Space before interpolating any trajectories.
-	world, err := interest.Rectangle(g.config.Bounds)
+func (g *Game) cameraViews(ctx context.Context, selections []cameraSelection) ([]entity.View, time.Time, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, time.Time{}, err
+	}
+	bounds := g.config.Bounds
+	if len(selections) != 0 {
+		regions, troopCandidates, bounded := g.cameraRegions(selections)
+		if err := ctx.Err(); err != nil {
+			return nil, time.Time{}, err
+		}
+		if bounded {
+			if len(regions) == 0 {
+				return nil, g.config.Now().UTC(), nil
+			}
+			if runtime, ok := g.runtime.(profile.CandidateRuntime); ok {
+				kind := ""
+				if troopCandidates {
+					kind = KindTroop
+				}
+				views, err := runtime.QueryCandidates(ctx, regions, kind)
+				if err == nil {
+					return uniqueCameraViews(views), g.config.Now().UTC(), nil
+				}
+				if !errors.Is(err, profile.ErrCandidateQueryUnsupported) {
+					return nil, time.Time{}, err
+				}
+			}
+			if !troopCandidates {
+				bounds = regions[0]
+				for _, region := range regions[1:] {
+					bounds.Min.X, bounds.Min.Y = min(bounds.Min.X, region.Min.X), min(bounds.Min.Y, region.Min.Y)
+					bounds.Max.X, bounds.Max.Y = max(bounds.Max.X, region.Max.X), max(bounds.Max.Y, region.Max.Y)
+				}
+			}
+		}
+	}
+
+	// Legacy runtimes need the full Space to find trajectories anchored
+	// beyond the camera view. Unconstrained snapshots also use this path.
+	world, err := interest.Rectangle(bounds)
 	if err != nil {
 		return nil, time.Time{}, err
 	}
@@ -122,6 +160,91 @@ func (g *Game) cameraViews(ctx context.Context) ([]entity.View, time.Time, error
 		return nil, time.Time{}, err
 	}
 	return uniqueCameraViews(views), g.config.Now().UTC(), nil
+}
+
+// cameraRegions computes a conservative union for stored positions. The
+// final membership check still uses the exact grid and camera rules.
+func (g *Game) cameraRegions(selections []cameraSelection) ([]foundation.Bounds, bool, bool) {
+	world := g.config.Bounds
+	maxOwned := foundation.Vec2{
+		X: math.Nextafter(world.Max.X, world.Min.X), Y: math.Nextafter(world.Max.Y, world.Min.Y),
+	}
+	lo, _ := foundation.LocateGrid(world.Min, g.config.ChunkSize)
+	hi, _ := foundation.LocateGrid(maxOwned, g.config.ChunkSize)
+	world.Max = maxOwned
+
+	var regions []foundation.Bounds
+	seen := make(map[foundation.Bounds]struct{})
+	troopCandidates := false
+	add := func(bounds foundation.Bounds) bool {
+		if !bounds.Valid() {
+			return true
+		}
+		if _, exists := seen[bounds]; exists {
+			return true
+		}
+		if len(regions) == profile.MaxCandidateRegions {
+			return false
+		}
+		seen[bounds] = struct{}{}
+		regions = append(regions, bounds)
+		return true
+	}
+	for _, sel := range selections {
+		bounds := world
+		if sel.useBounds {
+			bounds = intersectBounds(world, sel.bounds)
+		}
+		if !bounds.Valid() {
+			continue
+		}
+		troopCandidates = troopCandidates || len(sel.lod.Kinds) == 0 || slices.Contains(sel.lod.Kinds, KindTroop)
+		if len(sel.chunks) == 0 {
+			if !add(bounds) {
+				return nil, troopCandidates, false
+			}
+			continue
+		}
+		for coord := range sel.chunks {
+			if coord.X < lo.X || coord.X > hi.X || coord.Y < lo.Y || coord.Y > hi.Y {
+				continue
+			}
+			size := g.config.ChunkSize
+			// Widen rounded chunk edges outward. Exact membership uses
+			// LocateGrid in the final projection, so this may overfetch.
+			chunk := foundation.Bounds{
+				Min: foundation.Vec2{
+					X: math.Nextafter(float64(coord.X)*size, math.Inf(-1)),
+					Y: math.Nextafter(float64(coord.Y)*size, math.Inf(-1)),
+				},
+				Max: foundation.Vec2{
+					X: math.Nextafter(float64(coord.X+1)*size, math.Inf(1)),
+					Y: math.Nextafter(float64(coord.Y+1)*size, math.Inf(1)),
+				},
+			}
+			if !add(intersectBounds(bounds, chunk)) {
+				return nil, troopCandidates, false
+			}
+		}
+	}
+	// Canonicalize the union so equivalent batches share a replica baseline.
+	slices.SortFunc(regions, func(a, b foundation.Bounds) int {
+		for _, order := range [4]int{cmp.Compare(a.Min.X, b.Min.X), cmp.Compare(a.Min.Y, b.Min.Y),
+			cmp.Compare(a.Max.X, b.Max.X), cmp.Compare(a.Max.Y, b.Max.Y)} {
+			if order != 0 {
+				return order
+			}
+		}
+		return 0
+	})
+	return regions, troopCandidates, true
+}
+
+func intersectBounds(a, b foundation.Bounds) foundation.Bounds {
+	return foundation.Bounds{
+		Min: foundation.Vec2{X: max(a.Min.X, b.Min.X), Y: max(a.Min.Y, b.Min.Y)},
+		Max: foundation.Vec2{X: min(a.Max.X, b.Max.X), Y: min(a.Max.Y, b.Max.Y)},
+	}
 }
 
 func uniqueCameraViews(views []entity.View) []entity.View {
@@ -147,6 +270,9 @@ func uniqueCameraViews(views []entity.View) []entity.View {
 }
 
 func (g *Game) cameraView(view entity.View, at time.Time) (cameraEntity, bool) {
+	if !g.config.Bounds.Contains(view.Position) {
+		return cameraEntity{}, false
+	}
 	var status MarchStatus
 	switch view.Kind {
 	case KindCity, KindResource:

@@ -56,7 +56,7 @@ func applyFrame(previous *regionView, req mesh.ReplicaRequest, frame mesh.Replic
 			continue
 		}
 		replica := *change.Replica
-		if !replica.Valid() || replica.View.ID != id || !req.Bounds.Contains(replica.View.Position) {
+		if !replica.Valid() || replica.View.ID != id || !req.Matches(replica.View.Position, replica.View.Kind) {
 			return nil, fmt.Errorf("%w: invalid view for entity %d", ErrInvalidFrame, id)
 		}
 		if sameGeneration {

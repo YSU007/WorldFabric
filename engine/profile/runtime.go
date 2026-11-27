@@ -3,6 +3,7 @@ package profile
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"distributed_world_engine/engine/entity"
@@ -28,6 +29,20 @@ type Runtime interface {
 // return with no error means the profile should use its regular input path.
 type GuardedVelocityRuntime interface {
 	ApplyGuardedVelocity(context.Context, string, entity.Command, entity.PublicUintCondition) (bool, error)
+}
+
+var ErrCandidateQueryUnsupported = errors.New("profile runtime does not support candidate queries")
+
+// MaxCandidateRegions bounds an observation without spilling an oversized
+// region list into the normal replication protocol.
+const MaxCandidateRegions = 256
+
+// CandidateRuntime optionally reads the union of the stored-position regions
+// and every entity of globalKind on one observation. The result is a
+// conservative candidate set. Profiles must apply their own projected
+// position, authorization and visibility rules before returning it to clients.
+type CandidateRuntime interface {
+	QueryCandidates(ctx context.Context, regions []foundation.Bounds, globalKind string) ([]entity.View, error)
 }
 
 // SystemRuntime gives a trusted controller the authoritative revision and

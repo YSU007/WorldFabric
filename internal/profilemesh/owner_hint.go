@@ -26,7 +26,7 @@ type ownerHintCache [ownerHintSlots]atomic.Pointer[ownerHint]
 func (r *Runtime) rememberOwner(id foundation.EntityID, endpoint string) {
 	index := slices.Index(r.endpoints, endpoint)
 	slot := &r.ownerHints[id%ownerHintSlots]
-	if index > 0 {
+	if index >= 0 {
 		slot.Store(&ownerHint{entity: id, endpoint: index, readAt: time.Now()})
 	} else if previous := slot.Load(); previous != nil && previous.entity == id {
 		// A successful view from an older peer may carry no hint.
@@ -35,11 +35,16 @@ func (r *Runtime) rememberOwner(id foundation.EntityID, endpoint string) {
 }
 
 func (r *Runtime) preferredOwner(id foundation.EntityID) int {
+	endpoint, _ := r.cachedOwner(id)
+	return endpoint
+}
+
+func (r *Runtime) cachedOwner(id foundation.EntityID) (int, bool) {
 	if r.ownerHints != nil {
 		hint := r.ownerHints[id%ownerHintSlots].Load()
 		if hint != nil && hint.entity == id && time.Since(hint.readAt) <= ownerHintAge {
-			return hint.endpoint
+			return hint.endpoint, true
 		}
 	}
-	return 0
+	return 0, false
 }

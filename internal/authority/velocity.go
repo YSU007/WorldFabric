@@ -16,18 +16,29 @@ var ErrStaleRoute = errors.New("command routing authority is stale")
 // state read under the supplied route. A retry with the same receipt takes
 // precedence over route and version checks.
 func (s *Store) CommitVelocity(ctx context.Context, actor mesh.Identity, expected Record, key CommandKey, command entity.Command) (Record, bool, error) {
-	return s.commitVelocity(ctx, actor, expected.Authority.Cell, &expected, key, command)
+	return s.commitVelocity(ctx, actor, expected.Authority.Cell, &expected, key, command, nil)
 }
 
 // CommitLocalVelocity resolves and commits an ingress command for a local
 // candidate. The canonical record and member determine whether the caller
 // owns it. An existing receipt still takes precedence over route checks.
 func (s *Store) CommitLocalVelocity(ctx context.Context, actor mesh.Identity, cell foundation.CellID, key CommandKey, command entity.Command) (Record, bool, error) {
-	return s.commitVelocity(ctx, actor, cell, nil, key, command)
+	return s.commitVelocity(ctx, actor, cell, nil, key, command, nil)
+}
+
+// CommitGuardedLocalVelocity evaluates a trusted profile's admission from the
+// same record as the write. The profile's condition precedes command replay.
+func (s *Store) CommitGuardedLocalVelocity(ctx context.Context, actor mesh.Identity, cell foundation.CellID,
+	key CommandKey, command entity.Command, condition entity.PublicUintCondition,
+) (Record, bool, error) {
+	if err := condition.Validate(); err != nil {
+		return Record{}, false, err
+	}
+	return s.commitVelocity(ctx, actor, cell, nil, key, command, &condition)
 }
 
 func (s *Store) commitVelocity(ctx context.Context, actor mesh.Identity, cell foundation.CellID, expected *Record,
-	key CommandKey, command entity.Command,
+	key CommandKey, command entity.Command, condition *entity.PublicUintCondition,
 ) (Record, bool, error) {
 	if command.Kind != entity.SetVelocity || command.Validate() != nil {
 		return Record{}, false, entity.ErrInvalid
@@ -49,13 +60,13 @@ func (s *Store) commitVelocity(ctx context.Context, actor mesh.Identity, cell fo
 		if err := reads.load(ctx, keys...); err != nil {
 			return Record{}, false, err
 		}
-		current, receipt, replayed, err := s.resolveCommandAt(ctx, &reads, id, key)
+		current, receipt, replayed, err := s.resolveCommandAt(ctx, &reads, id, key, condition)
 		if err != nil {
 			return current, replayed, err
 		}
 		// Local ingress combines routing and committing. Keep the same
 		// topology admission check that precedes a separately resolved route.
-		if replayed || expected == nil {
+		if condition == nil && (replayed || expected == nil) {
 			if err := s.checkActiveRecord(ctx, reads.get, current); err != nil {
 				return Record{}, false, err
 			}

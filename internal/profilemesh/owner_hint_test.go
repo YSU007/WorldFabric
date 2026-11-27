@@ -129,3 +129,43 @@ func TestOwnerHintExpiresAndBoundsCollisionStorage(t *testing.T) {
 		t.Fatal("latest legacy response did not clear its prior hint")
 	}
 }
+
+func TestGuardedVelocitySuppressesOldPeerProbeAndRequiresTrustedEndpoint(t *testing.T) {
+	var attempts atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case mesh.GuardedVelocityPath:
+			attempts.Add(1)
+			if !mesh.Authorized(r, "peer") {
+				t.Error("guarded command did not use the internal token")
+			}
+			http.NotFound(w, r)
+		case mesh.ProfileEntityPath:
+			w.Header().Set(mesh.OwnerEndpointHintHeader, "http://"+r.Host)
+			mesh.WriteJSON(w, http.StatusOK, entity.View{ID: 42})
+		}
+	}))
+	defer server.Close()
+	runtime, err := New(mesh.Config{Secret: "peer", ClientToken: "trusted"}, []string{server.URL}, server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	command := entity.Command{Target: 42, Kind: entity.SetVelocity}
+	condition := entity.PublicUintCondition{Kind: "fixture", Key: "number"}
+	for range 2 {
+		if _, err := runtime.View(ctx, command.Target); err != nil {
+			t.Fatal(err)
+		}
+		if handled, err := runtime.ApplyGuardedVelocity(ctx, "fixture", command, condition); handled || err != nil {
+			t.Fatalf("expected explicit fallback on old Worker, got %v, %v", handled, err)
+		}
+	}
+	if attempts.Load() != 1 {
+		t.Fatalf("old Worker received %d guarded requests", attempts.Load())
+	}
+	runtime.rememberOwner(command.Target, "http://not-configured.invalid")
+	if _, ok := runtime.cachedOwner(command.Target); ok {
+		t.Fatal("unconfigured endpoint was recorded")
+	}
+}

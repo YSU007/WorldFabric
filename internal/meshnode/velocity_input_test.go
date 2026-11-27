@@ -11,6 +11,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/profile"
+	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/internal/profilemesh"
 	"distributed_world_engine/profiles/mmo"
@@ -171,12 +172,108 @@ func TestDurableMMOVelocityInputFollowsAuthorityAfterHintBecomesStale(t *testing
 	}
 }
 
+func TestGuardedMMOVelocityUsesOneWorkerCallAndDoesNotReplayUnknown(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	kv := &velocityRouteKV{Memory: authoritykv.NewMemory()}
+	game, player, fixture := durableMMOInputFixtureMode(t, ctx, kv,
+		velocityInputMode{dualIngress: true, ownerHint: true, guarded: true})
+	node := fixture.nodes[1]
+	forged := mesh.GuardedVelocityRequest{
+		CommandRequest: mesh.CommandRequest{ID: "untrusted-guard", Command: entity.Command{
+			Target: player, Kind: entity.SetVelocity, Vector: foundation.Vec2{X: 2},
+		}},
+		Condition: entity.PublicUintCondition{Kind: mmo.KindPlayer, Key: mmo.HealthKey},
+	}
+	var status *mesh.HTTPError
+	if err := mesh.Call(ctx, node.http, node.member.Endpoint, mesh.GuardedVelocityPath, node.config.ClientToken, forged, nil); !errors.As(err, &status) || status.Status != http.StatusUnauthorized {
+		t.Fatalf("client transport token could use the guarded profile endpoint: %v", err)
+	}
+	kv.assertCalls(t, 0, 0, 0)
+	before := fixture.peerRequests.Load()
+	input := profile.InputRequest{ID: "guarded-input", Velocity: foundation.Vec2{X: 2}}
+	kv.loseAck.Store(true)
+	if err := game.Input(ctx, player, input); !errors.Is(err, profilemesh.ErrUnavailable) {
+		t.Fatalf("lost CAS acknowledgement returned %v", err)
+	}
+	kv.assertCalls(t, 0, 1, 1)
+	if calls := fixture.peerRequests.Load() - before; calls != 1 {
+		t.Fatalf("unknown result triggered %d Worker calls", calls)
+	}
+	if err := game.Input(ctx, player, input); err != nil {
+		t.Fatal(err)
+	}
+	kv.assertCalls(t, 0, 1, 0)
+	record := readTickMover(t, node, player)
+	if record.State.Version != 2 || record.State.ViewVersion != 1 || record.State.Velocity != input.Velocity {
+		t.Fatalf("guarded receipt applied movement twice or changed public state: %+v", record)
+	}
+
+	// A freshly defeated actor must fail the business guard even when the
+	// command receipt still exists. A stop from the same actor is permitted.
+	state, err := entity.Restore(record.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := state.Apply(entity.Command{Target: player, Kind: entity.SetComponent, Key: mmo.HealthKey,
+		Component: entity.Component{Public: true, Data: []byte("0")}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := node.store.Commit(ctx, node.identity(), record, authority.Update{State: state.Snapshot()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := game.Input(ctx, player, input); !errors.Is(err, mmo.ErrDefeated) {
+		t.Fatalf("expected defeated prior to receipt replay, got %v", err)
+	}
+	kv.assertCalls(t, 0, 1, 0)
+	if err := game.Input(ctx, player, profile.InputRequest{ID: "guarded-stop"}); err != nil {
+		t.Fatal(err)
+	}
+	kv.assertCalls(t, 0, 1, 1)
+}
+
+func TestGuardedMMOVelocityFallsBackAfterAuthorityMoves(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	game, player, fixture := durableMMOInputFixtureMode(t, ctx, authoritykv.NewMemory(),
+		velocityInputMode{dualIngress: true, ownerHint: true, guarded: true})
+	target, source := fixture.nodes[0], fixture.nodes[1]
+	if _, err := source.Command(ctx, mesh.CommandRequest{ID: "reassign-guarded-input", Command: entity.Command{
+		Kind: entity.Move, Target: player, Vector: foundation.Vec2{X: -1},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	before := readTickMover(t, target, player)
+	calls := fixture.peerRequests.Load()
+	input := profile.InputRequest{ID: "guarded-after-move", Velocity: foundation.Vec2{X: 2}}
+	if err := game.Input(ctx, player, input); err != nil {
+		t.Fatal(err)
+	}
+	if got := fixture.peerRequests.Load() - calls; got != 3 {
+		t.Fatalf("expected stale guard then View+Apply, got %d Worker calls", got)
+	}
+	calls = fixture.peerRequests.Load()
+	if err := game.Input(ctx, player, input); err != nil {
+		t.Fatal(err)
+	}
+	if got := fixture.peerRequests.Load() - calls; got != 1 {
+		t.Fatalf("refreshed owner used %d Worker calls", got)
+	}
+	final := readTickMover(t, target, player)
+	if !target.owns(final) || final.Authority != before.Authority ||
+		final.State.Version != before.State.Version+1 || final.State.Velocity != input.Velocity {
+		t.Fatalf("unexpected duplicate or stale update after handoff: %+v", final)
+	}
+}
+
 func BenchmarkDurableMMOVelocityInput(b *testing.B) {
 	for _, mode := range []velocityInputMode{
 		{name: "local", local: true},
 		{name: "remote"},
 		{name: "remote-two-ingress-control", dualIngress: true},
 		{name: "remote-two-ingress-hint", dualIngress: true, ownerHint: true},
+		{name: "local-guarded", local: true, guarded: true},
+		{name: "remote-two-ingress-guarded", dualIngress: true, ownerHint: true, guarded: true},
 	} {
 		b.Run(mode.name, func(b *testing.B) {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -224,6 +321,7 @@ type velocityInputMode struct {
 	local       bool
 	dualIngress bool
 	ownerHint   bool
+	guarded     bool
 }
 
 type profileHintTestTransport struct {
@@ -263,7 +361,13 @@ func durableMMOInputFixtureMode(tb testing.TB, ctx context.Context, kv authority
 	if err != nil {
 		tb.Fatal(err)
 	}
-	game, err := mmo.New(runtime, mmo.DefaultConfig())
+	var gameRuntime profile.Runtime = runtime
+	if !mode.guarded {
+		// Keep the historic benchmark and fixtures on their original
+		// View+Apply entry point.
+		gameRuntime = struct{ profile.Runtime }{runtime}
+	}
+	game, err := mmo.New(gameRuntime, mmo.DefaultConfig())
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -274,6 +378,11 @@ func durableMMOInputFixtureMode(tb testing.TB, ctx context.Context, kv authority
 	player, err := game.Join(ctx, profile.JoinRequest{Name: "input-bench", Position: foundation.Vec2{X: x}})
 	if err != nil {
 		tb.Fatal(err)
+	}
+	if mode.guarded {
+		if _, err := runtime.View(ctx, player); err != nil {
+			tb.Fatal(err)
+		}
 	}
 	return game, player, fixture
 }

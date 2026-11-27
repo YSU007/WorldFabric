@@ -23,6 +23,13 @@ type Runtime interface {
 	Advance(context.Context) error
 }
 
+// GuardedVelocityRuntime can evaluate a trusted profile's component
+// condition and velocity update from the same authoritative record. A false
+// return with no error means the profile should use its regular input path.
+type GuardedVelocityRuntime interface {
+	ApplyGuardedVelocity(context.Context, string, entity.Command, entity.PublicUintCondition) (bool, error)
+}
+
 // SystemRuntime gives a trusted controller the authoritative revision and
 // a conditional, receipt-free velocity update.
 type SystemRuntime interface {

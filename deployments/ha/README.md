@@ -80,6 +80,12 @@ Worker 的 `-store` 支持使用系统信任根校验 HTTPS。需要客户端证
 
 正常多数派故障转移依赖 etcd 成员盘上的 `member/wal` 和 `member/snap`，保留副本存活的已提交事务。失去多数派时，端点无法形成新的线性化写入。离线快照恢复的 RPO 由最后成功且异地保存的快照 revision 与故障前的提交差决定。revision bump 仅用于客户端缓存一致性。RTO 依赖多数派选举，或重新备妥磁盘、恢复数据、启动成员、重启 Worker 和重建投影所需时间。通过本地实验可以验证恢复路径，实际多故障域的时间目标需使用目标环境演练和测量。 [etcd WAL 和持久文件](https://etcd.io/docs/v3.7/learning/persistent-storage-files/) · [持久化与恢复](../../docs/architecture/persistence-recovery.md)
 
+### 本机 TLS 验收
+
+在安装 `etcd` 的开发机执行 `go test -race ./tests/distributed -run '^TestDurableWorldTLSDeployment$' -count=1 -v`。测试使用临时 CA、单成员持久 etcd 和两个原生 Worker。它验证 etcd 客户端与 Peer 侦听器拒绝缺少客户端证书的连接、回环代理持证访问 etcd、Worker 经独立 HTTPS 代理完成迁移及跨 Cell 查询，以及目标证书不可信时写入失败、恢复后按相同命令 ID 结算一次。
+
+Worker 临时二进制通过 Go 构建 overlay 将私有 CA 安装在进程信任池。测试只使用回环地址和临时目录。多成员 Peer 复制、生产证书分发与轮换、Gateway TLS 入口及物理主机隔离使用各自的部署验收。
+
 ### 大规模 Cell 拓扑运维
 
 在同一个 World/Space 停机升级所有可以写入权威存储的 Worker 和控制工具，再提交几何计划。常规 Splits 和 Merges 可通过管理 API 自动进入持久分批。受影响区域在预备期间暂时不可用，Worker 继续服务其他 Cell。

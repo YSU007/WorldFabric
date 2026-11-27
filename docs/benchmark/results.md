@@ -99,3 +99,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 SLG Chunk 覆盖与 5,000 摄像机](phase-9-camera-chunk-coverage-results.md)
 
 [Phase 9 三成员紧凑运动页原生对照](phase-9-compact-motion-page-native-results.md)
+
+[Phase 9 Peer Ready 仅确认的存储、分配及热点复测](phase-9-ready-ack-results.md)

@@ -53,4 +53,6 @@
 - 本机 10,000 实体、5,000 摄像机的完整采集和 Chunk 位图样本通过节拍门槛。相同单成员场景中，完整采集 P95 为 32.931 ms，位图为 94.429 ms。大型摄像机选择默认使用完整采集，位图可按链路预算显式启用。三投票成员样本的完整采集最慢 Worker 为 19.654 Hz，位图为 19.724 Hz。 [摄像机窗口](../benchmark/phase-9-camera-chunk-coverage-results.md)
 - 三投票成员下的紧凑运动页在 4 KiB 私有部分样本中将每步 PUT 值由 385,480 B 降至 4,624 B。运行时仍使用完整权威行，页合成及跨区恢复仍需工程验证。 [隔离写入对照](../benchmark/phase-9-compact-motion-page-native-results.md)
 
+- 批量 Peer Ready 复用原持久事务，直接返回结果状态。三投票成员原生对照验证分配下降，每步两次存储事务。真实故障回归通过。本机 5,000 实体 MMO 复测最慢 Worker 为 3.130 Hz，仍低于 18 Hz 门槛。 [原生对照与正式窗口](../benchmark/phase-9-ready-ack-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

@@ -1,0 +1,28 @@
+source= 6ffb95521352780fa51770ce751b272c4d311d94
+endpoints= http://127.0.0.1:51417,http://127.0.0.1:51418,http://127.0.0.1:51419 command= go test -p 1 ./internal/authority -run ^$ -bench ^BenchmarkNativePeerHandoffReadyReturnPolicy$ -benchmem -benchtime=15x -count=3 -v
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativePeerHandoffReadyReturnPolicy
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_64B
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_64B/returning
+    migration_batch_ready_bench_test.go:38: invalid authority store input: invalid etcd endpoint
+--- FAIL: BenchmarkNativePeerHandoffReadyReturnPolicy/private_64B/returning
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_64B/ack_only
+    migration_batch_ready_bench_test.go:38: invalid authority store input: invalid etcd endpoint
+--- FAIL: BenchmarkNativePeerHandoffReadyReturnPolicy/private_64B/ack_only
+--- FAIL: BenchmarkNativePeerHandoffReadyReturnPolicy/private_64B
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_2048B
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_2048B/returning
+    migration_batch_ready_bench_test.go:38: invalid authority store input: invalid etcd endpoint
+--- FAIL: BenchmarkNativePeerHandoffReadyReturnPolicy/private_2048B/returning
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_2048B/ack_only
+    migration_batch_ready_bench_test.go:38: invalid authority store input: invalid etcd endpoint
+--- FAIL: BenchmarkNativePeerHandoffReadyReturnPolicy/private_2048B/ack_only
+--- FAIL: BenchmarkNativePeerHandoffReadyReturnPolicy/private_2048B
+--- FAIL: BenchmarkNativePeerHandoffReadyReturnPolicy
+FAIL
+exit status 1
+FAIL	distributed_world_engine/internal/authority	0.233s
+FAIL

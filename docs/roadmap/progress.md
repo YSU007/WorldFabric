@@ -559,4 +559,17 @@
 | Risks | 不同相机密度与链路预算会改变最合适的策略。 |
 | Next Phase | 继续测量复制存储的迁移热点成本及独立故障域恢复。 |
 
+## Phase 9 · 批量 Peer Ready 确认开销
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 在目标 Ready 省去回传记录的反序列化，执行内存、真实三投票成员存储及 MMO 场景复测。 |
+| Code Changes | Peer Ready 调用复用原批事务的状态接口，继续核对成员、拓扑、实体修订及未知结果。 |
+| Architecture Decisions | 仅在状态应答路径省去返回对象构造，保留权威记录、CAS、旧端点和返回行 API。 |
+| Test Results | 新旧事务持久字节一致、幂等、丢回执、无效修订和栅栏竞态回归。真实原生进程验证 Ready 接续和少数派失败关闭。 |
+| Benchmark Results | 64 B 私有状态档原生分配中位数 1,438→1,211；仍为两次存储事务。5,000 实体三成员 MMO 最慢 3.130 Hz，10,794 个应用操作零错误。 [原始窗口和基准](../benchmark/phase-9-ready-ack-results.md) |
+| Known Limitations | 同机负载，固定 leader 的小批次基准。5,000 实体跨区热点低于工程门槛。 |
+| Risks | 存储排队、跨节点阶段与物理网络可影响热点节拍和恢复。 |
+| Next Phase | 继续以三投票成员下的 Prepare、Ready 和 Commit 时延为依据验证热点改动。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

@@ -1,0 +1,26 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkPeerHandoffReadyReturnPolicy/private_64B/returning-2         	      80	    391935 ns/op	  152422 B/op	    1082 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_64B/returning-2         	      80	    245963 ns/op	  152442 B/op	    1079 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_64B/returning-2         	      80	    218789 ns/op	  152383 B/op	    1086 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_64B/returning-2         	      80	    211970 ns/op	  152280 B/op	    1081 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_64B/returning-2         	      80	    211978 ns/op	  152293 B/op	    1078 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_64B/ack_only-2          	      80	    145140 ns/op	  124824 B/op	     836 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_64B/ack_only-2          	      80	    144665 ns/op	  124793 B/op	     834 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_64B/ack_only-2          	      80	    148172 ns/op	  124941 B/op	     835 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_64B/ack_only-2          	      80	    145677 ns/op	  124941 B/op	     835 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_64B/ack_only-2          	      80	    155635 ns/op	  124851 B/op	     836 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_2048B/returning-2       	      80	    376924 ns/op	  437546 B/op	    1080 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_2048B/returning-2       	      80	    376303 ns/op	  438054 B/op	    1081 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_2048B/returning-2       	      80	    385511 ns/op	  438180 B/op	    1085 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_2048B/returning-2       	      80	    931327 ns/op	  437010 B/op	    1080 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_2048B/returning-2       	      80	    469106 ns/op	  437317 B/op	    1079 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_2048B/ack_only-2        	      80	    270675 ns/op	  362181 B/op	     840 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_2048B/ack_only-2        	      80	    254729 ns/op	  362621 B/op	     836 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_2048B/ack_only-2        	      80	    255814 ns/op	  362426 B/op	     841 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_2048B/ack_only-2        	      80	    249420 ns/op	  362974 B/op	     843 allocs/op
+BenchmarkPeerHandoffReadyReturnPolicy/private_2048B/ack_only-2        	      80	    249249 ns/op	  362941 B/op	     840 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	1.059s

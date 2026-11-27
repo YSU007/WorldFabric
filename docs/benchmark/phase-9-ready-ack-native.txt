@@ -1,0 +1,27 @@
+source= 6ffb95521352780fa51770ce751b272c4d311d94
+endpoints= http://127.0.0.1:51858,http://127.0.0.1:51859,http://127.0.0.1:51860 fixed_client_endpoint= http://127.0.0.1:51859 command= go test -p 1 ./internal/authority -run ^$ -bench ^BenchmarkNativePeerHandoffReadyReturnPolicy$ -benchmem -benchtime=15x -count=3 -v
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativePeerHandoffReadyReturnPolicy
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_64B
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_64B/returning
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_64B/returning-2         	      15	  15360928 ns/op	         2.000 txn_http/op	  439856 B/op	    1423 allocs/op
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_64B/returning-2         	      15	  13157964 ns/op	         2.000 txn_http/op	  439626 B/op	    1438 allocs/op
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_64B/returning-2         	      15	  11713831 ns/op	         2.000 txn_http/op	  440995 B/op	    1443 allocs/op
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_64B/ack_only
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_64B/ack_only-2          	      15	  11772691 ns/op	         2.000 txn_http/op	  411867 B/op	    1209 allocs/op
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_64B/ack_only-2          	      15	  14213530 ns/op	         2.000 txn_http/op	  411529 B/op	    1211 allocs/op
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_64B/ack_only-2          	      15	  12537531 ns/op	         2.000 txn_http/op	  412458 B/op	    1219 allocs/op
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_2048B
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_2048B/returning
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_2048B/returning-2       	      15	  16776622 ns/op	         2.000 txn_http/op	 1250170 B/op	    1454 allocs/op
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_2048B/returning-2       	      15	  19528025 ns/op	         2.000 txn_http/op	 1279250 B/op	    1463 allocs/op
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_2048B/returning-2       	      15	  17634397 ns/op	         2.000 txn_http/op	 1277913 B/op	    1457 allocs/op
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_2048B/ack_only
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_2048B/ack_only-2        	      15	  19559853 ns/op	         2.000 txn_http/op	 1207558 B/op	    1233 allocs/op
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_2048B/ack_only-2        	      15	  17203675 ns/op	         2.000 txn_http/op	 1205134 B/op	    1229 allocs/op
+BenchmarkNativePeerHandoffReadyReturnPolicy/private_2048B/ack_only-2        	      15	  15097739 ns/op	         2.000 txn_http/op	 1208004 B/op	    1232 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	13.142s

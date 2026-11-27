@@ -28,4 +28,6 @@ jobs:
           echo "$tool_dir" >> "$GITHUB_PATH"
       - run: make verify
       - run: make demo
+      - name: Test acceptance and capacity tooling
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools -p '*_test.py'
       - run: make fuzz

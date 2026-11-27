@@ -215,6 +215,8 @@ def run_case(args, scenario, workers, binaries):
             settings["scoped_work_index"] = True
         if args.revisioned_work_index:
             settings["revisioned_work_index"] = True
+        if args.durable_speculative_inventory:
+            settings["durable_speculative_inventory"] = True
         if args.durable_tick_parallelism is not None:
             settings["durable_tick_parallelism"] = args.durable_tick_parallelism
         if args.durable_motion_batch_size is not None:
@@ -336,6 +338,8 @@ def main():
     parser.add_argument("--npc-patrol", action="store_true", help="enable patrol for background MMO NPCs")
     parser.add_argument("--scoped-work-index", action="store_true", help="read durable tick records by Worker ownership")
     parser.add_argument("--revisioned-work-index", action="store_true", help="enable revisioned cold record reuse in the temporary store")
+    parser.add_argument("--durable-speculative-inventory", action="store_true",
+                        help="prefetch durable Tick inventory before taking the motion barrier (requires --revisioned-work-index)")
     parser.add_argument("--durable-tick-parallelism", type=int, choices=range(1, 33), metavar="1–32",
                         help="maximum concurrent slow jobs per durable Worker tick (engine default 4)")
     parser.add_argument("--durable-motion-batch-size", type=int, choices=range(64, 95), metavar="64–94",
@@ -359,6 +363,8 @@ def main():
     args = parser.parse_args()
     if args.durable_target_commit and not args.durable_handoff_batch:
         parser.error("--durable-target-commit requires --durable-handoff-batch")
+    if args.durable_speculative_inventory and not args.revisioned_work_index:
+        parser.error("--durable-speculative-inventory requires --revisioned-work-index")
     if args.duration is None:
         args.duration = "3s"
     if args.max_bot_start_lag_ms is not None and (

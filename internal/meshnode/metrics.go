@@ -21,6 +21,7 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		fmt.Fprintf(out, "# HELP dwe_world_durable_motion_batch_size Maximum entities per durable same-cell motion batch.\n# TYPE dwe_world_durable_motion_batch_size gauge\ndwe_world_durable_motion_batch_size %d\n", n.config.MotionBatchSize())
 		c.writeMotionLockWaitMetrics(out)
 		c.motionBatches.writeMetrics(out)
+		c.writeInventoryMetrics(out)
 	}
 	c.writeTickStageMetrics(out)
 	if n.config.DurableHandoffBatch {

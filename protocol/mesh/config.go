@@ -80,6 +80,8 @@ type Config struct {
 	DurableHandoffBatch    bool               `json:"durable_handoff_batch,omitempty"`
 	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
+
+	DurableSpeculativeInventory bool `json:"durable_speculative_inventory,omitempty"`
 }
 
 func LoadConfig(path string) (Config, error) {
@@ -126,6 +128,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.RevisionedWorkIndex && !c.ScopedWorkIndex {
 		return nil, errors.New("revisioned_work_index requires scoped_work_index")
+	}
+	if c.DurableSpeculativeInventory && !c.RevisionedWorkIndex {
+		return nil, errors.New("durable_speculative_inventory requires revisioned_work_index")
 	}
 	if c.MemberLeaseTTL < 0 || c.MemberLeaseTTL%time.Second != 0 {
 		return nil, errors.New("membership lease TTL must be a positive whole number of seconds or zero")

@@ -77,6 +77,24 @@ const (
 	motionLockPathCount
 )
 
+type inventoryStage uint8
+
+const (
+	inventoryPrefetch inventoryStage = iota
+	inventoryAccepted
+	inventoryRetry
+	inventoryMotionHold
+	inventoryStageCount
+)
+
+func (c *loadCounters) writeInventoryMetrics(out io.Writer) {
+	const metric = "dwe_world_durable_inventory_duration_seconds"
+	io.WriteString(out, "# HELP "+metric+" Inventory read and exclusive motion barrier timing by stage. Accepted uses the prefetch duration of admitted snapshots.\n# TYPE "+metric+" histogram\n")
+	for stage, name := range [...]string{"prefetch", "accepted", "retry", "motion_hold"} {
+		writeDurationHistogram(out, metric, "stage", name, &c.inventory[stage])
+	}
+}
+
 func (c *loadCounters) observeTickStage(stage tickStage, started time.Time, err error) {
 	c.tickStages[stage].observe(time.Since(started), err)
 }

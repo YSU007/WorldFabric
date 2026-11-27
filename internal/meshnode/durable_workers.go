@@ -29,9 +29,18 @@ func (n *Node) lockAuthorityWrite(id foundation.EntityID, protectMotion bool) fu
 	n.motionMu.RLock()
 	n.load.motionLockWait[motionLockCommand].observe(time.Since(waitStart))
 	return func() {
-		n.motionMu.RUnlock()
+		n.unlockMotionReader()
 		lock.Unlock()
 	}
+}
+
+func (n *Node) unlockMotionReader() {
+	if n.config.DurableSpeculativeInventory {
+		// Count every protected exit, including uncertain writes. A tick
+		// compares only once all shared holders have left the barrier.
+		n.motionGen.Add(1)
+	}
+	n.motionMu.RUnlock()
 }
 
 func (n *Node) canResumeIncoming(r authority.Record) bool {

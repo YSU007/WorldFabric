@@ -229,19 +229,17 @@ func (n *Node) durableTick(ctx context.Context) error {
 	return errors.Join(failures, jobFailures, publishErr)
 }
 
-// Keep writes that only mutate the current cell off the read-to-CAS window.
-// A slow job, including an oversized batch fallback, never executes here.
-func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
-	sampleStart := time.Now()
-	n.motionMu.Lock()
-	defer n.motionMu.Unlock()
-	n.load.motionLockWait[motionLockTick].observe(time.Since(sampleStart))
-	var records []authority.Record
-	var work authority.WorkSnapshot
-	var revision int64
-	var before *meshTopology
+type tickInventory struct {
+	records  []authority.Record
+	work     authority.WorkSnapshot
+	revision int64
+	before   *meshTopology
+	fences   *authority.WorkTickTopology
+}
+
+func (n *Node) readTickInventory(ctx context.Context, integrate, revisioned bool) (tickInventory, error) {
+	var inventory tickInventory
 	var err error
-	revisioned := n.workIndex != nil || n.store.SupportsTickListRevision()
 	// A cached inactive or frozen assignment only gives us a reason to
 	// check admission before scanning. A current read can admit it again.
 	var cachedAdmission error
@@ -249,34 +247,85 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 		_, cachedAdmission = n.activeAssignment(cached)
 	}
 	if !revisioned || cachedAdmission != nil {
-		before, err = n.currentTopology(ctx)
+		inventory.before, err = n.currentTopology(ctx)
 		if err == nil {
-			_, err = n.activeAssignment(before)
+			_, err = n.activeAssignment(inventory.before)
+		}
+		if err != nil {
+			return tickInventory{}, err
+		}
+	}
+	if n.workIndex != nil {
+		inventory.work, inventory.fences, err = n.workIndex.ListForTick(ctx, n.identity(), integrate)
+		inventory.records, inventory.revision = inventory.work.Records, inventory.work.Revision
+	} else {
+		inventory.records, inventory.revision, err = n.store.ListTickRevision(ctx, integrate)
+	}
+	return inventory, err
+}
+
+// Commit same-cell motion under the exclusive barrier. An optimistic read
+// must precede no protected writer exit, or the inventory is read again.
+func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
+	sampleStart := time.Now()
+	integrate := n.config.SimulationMode != simulation.EventDriven
+	revisioned := n.workIndex != nil || n.store.SupportsTickListRevision()
+	speculative := n.config.DurableSpeculativeInventory
+	var inventory tickInventory
+	var prefetched time.Duration
+	var generation uint64
+	var err error
+	if speculative {
+		generation = n.motionGen.Load()
+		inventory, err = n.readTickInventory(ctx, integrate, revisioned)
+		prefetched = time.Since(sampleStart)
+		n.load.inventory[inventoryPrefetch].observe(prefetched)
+		if err == nil {
+			err = ctx.Err()
 		}
 		if err != nil {
 			n.load.observeTickStage(tickStageSample, sampleStart, err)
 			return nil, err
 		}
 	}
-	integrate := n.config.SimulationMode != simulation.EventDriven
-	var workTopology *authority.WorkTickTopology
-	if n.workIndex != nil {
-		work, workTopology, err = n.workIndex.ListForTick(ctx, n.identity(), integrate)
-		records, revision = work.Records, work.Revision
-	} else {
-		records, revision, err = n.store.ListTickRevision(ctx, integrate)
+	lockStart := time.Now()
+	n.motionMu.Lock()
+	lockedAt := time.Now()
+	n.load.motionLockWait[motionLockTick].observe(lockedAt.Sub(lockStart))
+	defer func() {
+		held := time.Since(lockedAt)
+		n.motionMu.Unlock()
+		n.load.inventory[inventoryMotionHold].observe(held)
+	}()
+	acceptPrefetch := speculative && generation == n.motionGen.Load()
+	if err = ctx.Err(); err == nil && !acceptPrefetch {
+		readStart := time.Now()
+		inventory, err = n.readTickInventory(ctx, integrate, revisioned)
+		if speculative {
+			n.load.inventory[inventoryRetry].observe(time.Since(readStart))
+		}
 	}
+	records, work := inventory.records, inventory.work
 	var top *meshTopology
 	var writer *authority.MotionWriter
 	// Both candidate selection and execution use this cutoff for due timers.
 	now := time.Now()
 	if err == nil {
 		withMotion := integrate && n.hasLocalMotion(records, now)
-		top, writer, err = n.sampledTopology(ctx, before, revision, revisioned, withMotion, workTopology)
+		fences := inventory.fences
+		if acceptPrefetch && !withMotion {
+			// Projection-only ticks may never issue an authority CAS.
+			// Check the current layout after the speculative wait.
+			fences = nil
+		}
+		top, writer, err = n.sampledTopology(ctx, inventory.before, inventory.revision, revisioned, withMotion, fences)
 	}
 	n.load.observeTickStage(tickStageSample, sampleStart, err)
 	if err != nil {
 		return nil, err
+	}
+	if acceptPrefetch {
+		n.load.inventory[inventoryAccepted].observe(prefetched)
 	}
 	motionStart := time.Now()
 	var failures error

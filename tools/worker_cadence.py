@@ -38,6 +38,8 @@ _OPTIONAL_HISTOGRAMS = {
     "motion_lock_wait": ("dwe_world_motion_lock_wait_seconds", "path", ("tick", "command")),
     "durable_tick_stages": ("dwe_world_durable_tick_stage_duration_seconds", "stage",
                             ("sample", "motion_batch", "entity_jobs", "publish")),
+    "durable_inventory": ("dwe_world_durable_inventory_duration_seconds", "stage",
+                          ("prefetch", "accepted", "retry", "motion_hold")),
     "handoff_batch_stages": ("dwe_world_handoff_batch_stage_duration_seconds", "stage",
                             ("prepare", "peer_ready", "commit", "peer_activate", "peer_finalize", "finalize_witness")),
     "handoff_batch_prepare": ("dwe_world_handoff_batch_prepare_duration_seconds", "part",

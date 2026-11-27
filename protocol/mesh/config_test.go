@@ -55,6 +55,24 @@ func TestConfigBoundsDurableMotionBatchSize(t *testing.T) {
 	}
 }
 
+func TestSpeculativeInventoryRequiresRevisionedWorkIndex(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
+	config := Config{
+		World: "world", Space: "space", Bounds: bounds,
+		Assignments: []Assignment{{Cell: "cell", Node: "node", Bounds: bounds}},
+		Secret:      "peer", ClientToken: "client", ChunkSize: 16, IndexSize: 16,
+		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
+		ScopedWorkIndex: true, DurableSpeculativeInventory: true,
+	}
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("speculative inventory accepted a non-revisioned index")
+	}
+	config.RevisionedWorkIndex = true
+	if _, err := config.Layout(); err != nil {
+		t.Fatalf("speculative inventory rejected a revisioned index: %v", err)
+	}
+}
+
 func TestTargetCommitRequiresDurableHandoffBatch(t *testing.T) {
 	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
 	config := Config{

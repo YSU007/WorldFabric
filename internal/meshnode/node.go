@@ -46,6 +46,7 @@ type Node struct {
 	writes            sync.Mutex // ephemeral mutation and publication
 	tickMu            sync.Mutex
 	motionMu          sync.RWMutex
+	motionGen         atomic.Uint64
 	authorityWrites   [authorityWriteStripes]sync.Mutex
 	load              loadCounters
 	store             *authority.Store

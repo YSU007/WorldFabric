@@ -77,6 +77,10 @@ func validTopologyPlan(plan mesh.TopologyPlan) bool {
 // ApplyTopology makes small changes atomically and moves larger changes in
 // bounded durable batches. Staged requests use the bounded path directly.
 func (s *Store) ApplyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh.Topology, error) {
+	return s.applyTopologyPlan(ctx, plan, nil)
+}
+
+func (s *Store) applyTopologyPlan(ctx context.Context, plan mesh.TopologyPlan, balanceAdmission []authoritykv.Check) (mesh.Topology, error) {
 	if !validTopologyPlan(plan) {
 		return mesh.Topology{}, ErrConflict
 	}
@@ -106,7 +110,7 @@ func (s *Store) ApplyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh
 			return top, err
 		}
 		if !plan.Staged {
-			top, err := s.applyTopology(ctx, plan)
+			top, err := s.applyTopology(ctx, plan, balanceAdmission...)
 			if !errors.Is(err, ErrTopologyLimit) {
 				return top, err
 			}
@@ -114,7 +118,10 @@ func (s *Store) ApplyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh
 		if prior, found, err := s.replayTopology(ctx, plan, ""); err != nil || found {
 			return prior, err
 		}
-		if err := s.reserveGeometry(ctx, plan); err != nil {
+		if err := s.checkBalanceAdmission(ctx, balanceAdmission); err != nil {
+			return mesh.Topology{}, err
+		}
+		if err := s.reserveGeometry(ctx, plan, balanceAdmission); err != nil {
 			if errors.Is(err, errGeometryRetry) {
 				continue
 			}
@@ -198,7 +205,7 @@ func (s *Store) runGeometry(ctx context.Context, request *mesh.TopologyPlan) (me
 	}
 }
 
-func (s *Store) reserveGeometry(ctx context.Context, plan mesh.TopologyPlan) error {
+func (s *Store) reserveGeometry(ctx context.Context, plan mesh.TopologyPlan, balanceAdmission []authoritykv.Check) error {
 	live, err := s.topologyAt(ctx)
 	if err != nil {
 		return err
@@ -269,7 +276,7 @@ func (s *Store) reserveGeometry(ctx context.Context, plan mesh.TopologyPlan) err
 	if err := topologyBudget(checks, final); err != nil {
 		return err
 	}
-	return s.writeGeometryProgress(ctx, checks, []authoritykv.Write{admission}, change)
+	return s.writeGeometryProgress(ctx, append(checks, balanceAdmission...), []authoritykv.Write{admission}, change)
 }
 
 func makeGeometryLayout(live mesh.Topology, plan mesh.TopologyPlan) (geometryLayout, error) {

@@ -252,7 +252,7 @@ func (s *Store) ApplyFailover(ctx context.Context, plan mesh.TopologyPlan,
 	return s.runStandbyRecovery(ctx, plan, failed, replacement)
 }
 
-func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh.Topology, error) {
+func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan, balanceAdmission ...authoritykv.Check) (mesh.Topology, error) {
 	if !validTopologyPlan(plan) {
 		return mesh.Topology{}, ErrConflict
 	}
@@ -309,6 +309,7 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh
 		return mesh.Topology{}, err
 	}
 	checks = append(checks, memberChecks...)
+	checks = append(checks, balanceAdmission...)
 	members := make(map[foundation.CellID]mesh.Member, len(currentMembers))
 	for _, member := range currentMembers {
 		members[member.Cell] = member

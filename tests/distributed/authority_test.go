@@ -237,6 +237,11 @@ type authorityCluster struct {
 
 func startAuthorityCluster(t *testing.T, configure ...func(*mesh.Config)) *authorityCluster {
 	t.Helper()
+	return startAuthorityClusterWithWestStore(t, nil, configure...)
+}
+
+func startAuthorityClusterWithWestStore(t *testing.T, westStoreEndpoint func(string) string, configure ...func(*mesh.Config)) *authorityCluster {
+	t.Helper()
 	if testing.Short() {
 		t.Skip("starts mesh services and a standalone etcd")
 	}
@@ -285,7 +290,11 @@ func startAuthorityCluster(t *testing.T, configure ...func(*mesh.Config)) *autho
 	directory := startService(t, work, "coordinator", coordinator, "-config", configPath, "-listen", addresses[0])
 	waitHealthy(t, ctx, "coordinator", cluster.client, cluster.directory, directory)
 	cluster.eastProxy = startReadyProxy(t, cluster.east)
-	cluster.westProcess = cluster.startWorker("west", "west")
+	westStore := cluster.store
+	if westStoreEndpoint != nil {
+		westStore = westStoreEndpoint(cluster.store)
+	}
+	cluster.westProcess = cluster.startWorkerAtStore("west", "west", westStore)
 	cluster.eastProcess = cluster.startWorker("east", "east")
 	return cluster
 }
@@ -325,6 +334,11 @@ func (c *authorityCluster) startEtcd(name string) *serviceProcess {
 
 func (c *authorityCluster) startWorker(processName string, node foundation.NodeID) *serviceProcess {
 	c.t.Helper()
+	return c.startWorkerAtStore(processName, node, c.store)
+}
+
+func (c *authorityCluster) startWorkerAtStore(processName string, node foundation.NodeID, storeEndpoint string) *serviceProcess {
+	c.t.Helper()
 	endpoint, advertised := c.west, c.west
 	if node == "east" {
 		endpoint, advertised = c.east, c.eastProxy.endpoint
@@ -334,7 +348,7 @@ func (c *authorityCluster) startWorker(processName string, node foundation.NodeI
 		c.t.Fatal(err)
 	}
 	process := startService(c.t, c.work, processName, c.world, "-mesh", c.configPath, "-node", string(node),
-		"-listen", address.Host, "-advertise", advertised, "-directory", c.directory, "-store", c.store)
+		"-listen", address.Host, "-advertise", advertised, "-directory", c.directory, "-store", storeEndpoint)
 	waitHealthy(c.t, c.ctx, processName, c.client, endpoint, process)
 	return process
 }

@@ -256,3 +256,44 @@ func TestCommitDirectTickHandoffBatchComparesWholeCohort(t *testing.T) {
 		})
 	}
 }
+
+func TestCommitDirectTickReplayAfterReturningToSource(t *testing.T) {
+	ctx := context.Background()
+	kv := &handoffKV{Memory: authoritykv.NewMemory()}
+	s, source, target := setupTopology(t, kv)
+	starts := batchStarts(t, s, source, target, 1)
+	first := directMotionRequest(t, s, source, target, starts)
+	if err := s.CommitDirectTickHandoffBatch(ctx, target, first); err != nil {
+		t.Fatal(err)
+	}
+	id := first.Moves[0].Entity
+	east := storedRecord(t, s, id)
+	state := east.State
+	if err := state.ApplyKinematics(entity.Command{Target: id, Kind: entity.SetVelocity, Vector: foundation.Vec2{X: -10}}); err != nil {
+		t.Fatal(err)
+	}
+	east, err := s.Commit(ctx, target, east, Update{State: state})
+	if err != nil {
+		t.Fatal(err)
+	}
+	back := directMotionRequest(t, s, target, source, []HandoffBatchStart{{Expected: east, Request: Migration{ID: "return"}}})
+	if err := s.CommitDirectTickHandoffBatch(ctx, source, back); err != nil {
+		t.Fatal(err)
+	}
+	returned := storedRecord(t, s, id)
+	kv.writes = 0
+	if err := s.CommitDirectTickHandoffBatch(ctx, target, first); !errors.Is(err, authoritykv.ErrResultUnknown) || kv.writes != 0 {
+		t.Fatalf("delayed delivery on the returned entity: %v, writes=%d", err, kv.writes)
+	}
+	checked := storedRecord(t, s, id)
+	if identity(checked.Authority) != source || checked.Authority.Epoch != starts[0].Expected.Authority.Epoch+2 ||
+		checked.Revision != returned.Revision || checked.State.Position != starts[0].Expected.State.Position ||
+		checked.Migration.ID != back.Moves[0].MigrationID {
+		t.Fatal("delayed delivery changed the current owner or motion step")
+	}
+	stamp, err := s.InspectMigration(ctx, id, first.Moves[0].MigrationID)
+	if err != nil || stamp.Metadata == nil || stamp.Evidence != MigrationEvidenceTerminal ||
+		stamp.Revision >= checked.Revision || stamp.Metadata.Target != target || stamp.Metadata.TargetEpoch != east.Authority.Epoch {
+		t.Fatalf("original proof unavailable after a later migration: %+v, %v", stamp, err)
+	}
+}

@@ -191,7 +191,8 @@ func (n *Node) Run(ctx context.Context) error {
 	if n.store != nil {
 		start(n.runTopologyRecovery)
 	}
-	if n.store != nil && n.member.Node == n.config.BalanceLeader && n.config.BalanceInterval > 0 {
+	if n.store != nil && n.config.BalanceInterval > 0 &&
+		(n.member.Node == n.config.BalanceLeader || n.config.BalanceFailover) {
 		start(n.runBalance)
 	}
 	if n.membership != nil {

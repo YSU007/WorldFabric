@@ -100,3 +100,26 @@ func TestFusedWorkTickReadRequiresRevisionedWorkIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestBalanceFailoverRequiresAutomaticBalanceAndMemberLeases(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
+	config := Config{
+		World: "world", Space: "space", Bounds: bounds,
+		Assignments: []Assignment{{Cell: "cell", Node: "node", Bounds: bounds}},
+		Secret:      "peer", ClientToken: "client", AdminToken: "admin", ChunkSize: 16, IndexSize: 16,
+		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
+		BalanceFailover: true,
+	}
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("balance failover was admitted without an automatic balance interval")
+	}
+	config.BalanceLeader = "node"
+	config.BalanceInterval = time.Second
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("balance failover was admitted without member leases")
+	}
+	config.MemberLeaseTTL = 3 * time.Second
+	if _, err := config.Layout(); err != nil {
+		t.Fatal(err)
+	}
+}

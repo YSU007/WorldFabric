@@ -9,16 +9,21 @@ import (
 	"distributed_world_engine/engine/balance"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/partition"
+	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/protocol/mesh"
 )
 
 // Rebalance proposes and applies a single change using live worker telemetry.
 func (n *Node) Rebalance(ctx context.Context) (mesh.Topology, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	return n.rebalance(ctx, nil)
+}
+
+func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthority) (mesh.Topology, error) {
 	if n.store == nil {
 		return mesh.Topology{}, ErrPersistentMode
 	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
 	top, err := n.currentTopology(ctx)
 	if err != nil {
 		return mesh.Topology{}, err
@@ -38,7 +43,7 @@ func (n *Node) Rebalance(ctx context.Context) (mesh.Topology, error) {
 			return mesh.Topology{}, ErrPeerUnavailable
 		}
 		var observed loadReport
-		if member.Node == n.member.Node {
+		if member == n.member {
 			observed = n.loadReport()
 		} else if err := mesh.Call(ctx, n.http, member.Endpoint, "/internal/v3/load", n.config.Secret,
 			mesh.Empty{}, &observed); err != nil {
@@ -86,7 +91,7 @@ func (n *Node) Rebalance(ctx context.Context) (mesh.Topology, error) {
 		assignment.Bounds = cell.Bounds
 		request.Assignments = append(request.Assignments, assignment)
 	}
-	return n.ApplyTopology(ctx, request)
+	return n.applyTopology(ctx, request, balancer)
 }
 
 func (n *Node) idleCells(top *meshTopology, members map[foundation.NodeID]mesh.Member) ([]foundation.CellID, map[foundation.CellID]mesh.Assignment) {
@@ -140,9 +145,25 @@ func (n *Node) runBalance(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if _, err := n.Rebalance(ctx); err != nil && ctx.Err() == nil {
+			attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
+			err := n.balanceTick(attempt)
+			cancel()
+			if err != nil && ctx.Err() == nil {
 				slog.Debug("rebalance deferred", "node", n.member.Node, "error", err)
 			}
 		}
 	}
+}
+
+func (n *Node) balanceTick(ctx context.Context) error {
+	var balancer *authority.BalanceAuthority
+	if n.config.BalanceFailover {
+		var err error
+		balancer, err = n.store.TryAcquireBalancer(ctx, n.identity(), n.config.BalanceLeader)
+		if err != nil || balancer == nil {
+			return err
+		}
+	}
+	_, err := n.rebalance(ctx, balancer)
+	return err
 }

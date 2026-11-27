@@ -70,6 +70,7 @@ type Config struct {
 	AdminToken             string             `json:"admin_token,omitempty"`
 	BalanceLeader          foundation.NodeID  `json:"balance_leader,omitempty"`
 	BalanceInterval        time.Duration      `json:"balance_interval,omitempty"`
+	BalanceFailover        bool               `json:"balance_failover,omitempty"`
 	BalancePolicy          *balance.Policy    `json:"balance_policy,omitempty"`
 	StoreEndpoints         []string           `json:"store_endpoints,omitempty"`
 	MemberLeaseTTL         time.Duration      `json:"member_lease_ttl,omitempty"` // Nanoseconds, in whole seconds.
@@ -156,6 +157,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	if c.BalanceInterval < 0 || (c.BalanceLeader != "" && (c.BalanceInterval == 0 || c.AdminToken == "")) ||
 		(c.BalanceLeader == "" && c.BalanceInterval > 0) {
 		return nil, errors.New("automatic balance requires an interval, designated node and admin token")
+	}
+	if c.BalanceFailover && (c.BalanceInterval == 0 || c.MemberLeaseTTL == 0) {
+		return nil, errors.New("balance_failover requires automatic balance and member leases")
 	}
 	nodes := make(map[foundation.NodeID]struct{}, len(c.Assignments)+len(c.Standby))
 	for _, a := range c.Assignments {

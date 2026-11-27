@@ -93,6 +93,10 @@ func (n *Node) Topology(ctx context.Context) (mesh.Topology, error) {
 }
 
 func (n *Node) ApplyTopology(ctx context.Context, request mesh.TopologyPlan) (mesh.Topology, error) {
+	return n.applyTopology(ctx, request, nil)
+}
+
+func (n *Node) applyTopology(ctx context.Context, request mesh.TopologyPlan, balancer *authority.BalanceAuthority) (mesh.Topology, error) {
 	if n.store == nil {
 		return mesh.Topology{}, ErrPersistentMode
 	}
@@ -101,6 +105,9 @@ func (n *Node) ApplyTopology(ctx context.Context, request mesh.TopologyPlan) (me
 		if !found || node.Cell != assignment.Cell {
 			return mesh.Topology{}, ErrInactiveCell
 		}
+	}
+	if balancer != nil {
+		return n.store.ApplyBalancedTopology(ctx, balancer, request)
 	}
 	return n.store.ApplyTopology(ctx, request)
 }

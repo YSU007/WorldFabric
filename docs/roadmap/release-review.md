@@ -36,7 +36,7 @@
 - 原生 etcd 和独立 Worker 进程验证了 128 个实体的同 Cell 分批接管。新进程可用原 NodeID，其他同 Cell 候选在前任租约失效后也可接续。覆盖部分和全部记录已预备的中断。整个 World/Space 按计划串行接管。生产级的多故障域和客户端暂停时间待验收。 [接管证据](../benchmark/phase-8-staged-failover-results.md) · [决策与限制](../adr/0012-staged-standby-failover.md)
 
 - 源 Worker 的紧凑运动批可用一次事务核对目标持久 Ready 并切换权威。三成员 etcd 停掉多数派并丢弃该事务的成功回包后，已核对唯一终态、旧 Fence 拒写、计时器和业务回执。原生大批次回归验证 64 KiB 比较预算及经典分支。发布版本在四、八 Worker 的 5,000 实体 MMO 复测中，最慢 Worker 分别为 15.133 和 16.032 Hz，仍低于 18 Hz 门槛。 [原生故障及容量数据](../benchmark/phase-9-ready-value-cas-results.md)
-- 本机 5,000 实体 SLG 的单 Worker 和八 Worker 样本通过节拍门槛，观察到持久行军抵达。相同主机的两、四 Worker 样本来自较早版本。 [本机 SLG 结果](../benchmark/phase-9-handoff-prepare-window-results.md#单-worker-与-slg-对照)
+- 本机 5,000 实体 SLG 的单 Worker 和八 Worker 样本通过节拍门槛，观察到持久行军抵达。相同主机的两、四 Worker 样本来自较早版本。 [本机 SLG 结果](../benchmark/phase-9-handoff-prepare-window-results.md#单-worker-与-slg-对照) 扩大到 10,000 实体后，八 Worker 仍通过节拍门槛。 [扩大规模](../benchmark/phase-9-slg-10000-loopback-results.md)
 
 - 最新本机候选的受控投影与同 Cell 原生事务成本下降。5,000 实体的全链路对照未通过 18 Hz 工程门槛，运行路径维持发布版。目标 Ready 的单事务实验增加了节点间完整权威行的传输，仍处于研究阶段。 [本机对照](../benchmark/phase-9-sparse-publication-experiment.md) · [Ready 样本](../benchmark/phase-9-sealed-ready-experiment.md)
 

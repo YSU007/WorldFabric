@@ -468,4 +468,17 @@
 | Risks | 生产证书、独立成员链路、网关 TLS、物理故障域与客户端可感知暂停需在部署环境观测。 |
 | Next Phase | 目标环境中的多成员复制和故障恢复验收。 |
 
+## Phase 9 · SLG 实体规模
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 10,000 实体、256 个行军部队、256 个摄像机在八个本机 Worker 上运行。 |
+| Code Changes | 归档复现参数、Worker 窗口及完整业务报告。 |
+| Architecture Decisions | 使用同一共享内核的 SLG 事件模拟、稳定 Chunk、持久工作索引与批量 AOI。 |
+| Test Results | 实体创建及业务请求零错误。行军抵达随负载报告核对。 |
+| Benchmark Results | 八 Worker 满足 18 Hz 工程门槛，实际成功 Tick 约 20.000 Hz。 [实测报告](../benchmark/phase-9-slg-10000-loopback-results.md) |
+| Known Limitations | 一次本机八 Worker、单成员 etcd 样本。 |
+| Risks | 相机快照载荷随可见实体及刷新频率上升。 |
+| Next Phase | 增加观察和行军密度，在独立物理节点上对照重复样本。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

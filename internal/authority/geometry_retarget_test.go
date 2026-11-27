@@ -257,3 +257,39 @@ func TestGeometryRetargetRejectsNodeStillPublishedInRemovedCell(t *testing.T) {
 	}
 	assertTopologyVersion(t, s, 1)
 }
+
+func TestGeometryRetargetSurvivesStalePreflightFailure(t *testing.T) {
+	ctx := context.Background()
+	kv := &standbyLargeRecordKV{failoverGeometryKV: &failoverGeometryKV{handoffKV: &handoffKV{Memory: authoritykv.NewMemory()}}}
+	s, west, east := setupTopology(t, kv)
+	spare := testMember("spare", "east", "retarget-after-probe")
+	if err := s.Attach(ctx, spare); err != nil {
+		t.Fatal(err)
+	}
+	original, err := s.Create(ctx, west, largeStandbySpec())
+	if err != nil {
+		t.Fatal(err)
+	}
+	change := mesh.TopologyPlan{ID: "superseded-preflight", ExpectedVersion: 1, Staged: true,
+		Assignments: topologyAssignments(6, west.Node)}
+	kv.recordKey, kv.reject = s.recordKey(original.Authority.Entity), true
+	kv.beforeReject = func() {
+		// The old target becomes unavailable during the unsuccessful size
+		// probe. The modified plan no longer has the failing request.
+		if err := s.Detach(ctx, east); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.RetargetTopology(ctx, change.ID, east.Node, spare.Node, "replacement-zone"); err != nil {
+			t.Fatal(err)
+		}
+		kv.reject = false
+	}
+	top, err := s.ApplyTopology(ctx, change)
+	if err != nil || top.Version != 2 || top.ChangeID != change.ID {
+		t.Fatalf("an obsolete preflight canceled the repaired plan: %+v %v", top, err)
+	}
+	row, err := s.GetActive(ctx, original.Authority.Entity)
+	if err != nil || identity(row.Authority) != memberIdentity(spare) || row.Authority.Epoch != original.Authority.Epoch+1 {
+		t.Fatalf("incorrect authority after retargeting during preflight: %+v %v", row.Authority, err)
+	}
+}

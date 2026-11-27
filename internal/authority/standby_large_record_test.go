@@ -27,10 +27,11 @@ func largeStandbySpec() entity.Spec {
 
 type standbyLargeRecordKV struct {
 	*failoverGeometryKV
-	recordKey string
-	attempts  int
-	reject    bool
-	dropAck   bool
+	recordKey    string
+	attempts     int
+	reject       bool
+	dropAck      bool
+	beforeReject func()
 }
 
 func (k *standbyLargeRecordKV) Transact(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, error) {
@@ -40,6 +41,11 @@ func (k *standbyLargeRecordKV) Transact(ctx context.Context, checks []authorityk
 		}
 		k.attempts++
 		if k.reject {
+			if k.beforeReject != nil {
+				before := k.beforeReject
+				k.beforeReject = nil
+				before()
+			}
 			return false, authoritykv.ErrRejected
 		}
 		ok, err := k.Memory.Transact(ctx, checks, writes)

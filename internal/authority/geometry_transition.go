@@ -181,7 +181,11 @@ func (s *Store) runGeometry(ctx context.Context, request *mesh.TopologyPlan) (me
 			errors.Is(err, errGeometryDrainLost)) {
 			// A deterministic rejection before the first entity write
 			// releases admission and retains a cancellation receipt.
-			if cancelErr := s.CancelTopology(ctx, change.Request.ID); cancelErr != nil {
+			cancelErr := s.cancelGeometry(ctx, change, revision)
+			if errors.Is(cancelErr, errGeometryRetry) {
+				continue // The failure predates the current plan revision.
+			}
+			if cancelErr != nil {
 				return mesh.Topology{}, false, errors.Join(err, cancelErr)
 			}
 			if errors.Is(err, errGeometryDrainLost) {
@@ -406,35 +410,41 @@ func (s *Store) CancelTopology(ctx context.Context, id string) error {
 			}
 			return nil
 		}
-		if change.Written {
-			return ErrConflict
-		}
-		live, err := s.topologyAt(ctx)
-		if err != nil {
-			return err
-		}
-		if live.admission == nil || live.admission.ChangeID != id {
-			continue
-		}
-		open, err := s.topologyWrite(live.Topology)
-		if err != nil {
-			return err
-		}
-		canceled := mesh.Topology{ChangeID: id, Assignments: change.Request.Assignments}
-		receipt, err := s.geometryReceipt(change, canceled, true)
-		if err != nil {
-			return err
-		}
-		checks := []authoritykv.Check{s.topologyCheck(live), {Key: s.geometryKey(), Revision: revision}, {Key: receipt.Key}}
-		writes := []authoritykv.Write{open, receipt, {Key: s.geometryKey(), Delete: true}}
-		if err := s.commitGeometry(ctx, checks, writes); !errors.Is(err, errGeometryRetry) {
-			if errors.Is(err, authoritykv.ErrResultUnknown) {
-				prior, found, readErr := s.readTopologyReceipt(ctx, id)
-				if readErr == nil && found && prior.Canceled {
-					return nil
-				}
-			}
+		if err := s.cancelGeometry(ctx, change, revision); !errors.Is(err, errGeometryRetry) {
 			return err
 		}
 	}
+}
+
+func (s *Store) cancelGeometry(ctx context.Context, change geometryTransition, revision int64) error {
+	if change.Written {
+		return ErrConflict
+	}
+	id := change.Request.ID
+	live, err := s.topologyAt(ctx)
+	if err != nil {
+		return err
+	}
+	if live.admission == nil || live.admission.ChangeID != id {
+		return errGeometryRetry
+	}
+	open, err := s.topologyWrite(live.Topology)
+	if err != nil {
+		return err
+	}
+	canceled := mesh.Topology{ChangeID: id, Assignments: change.Request.Assignments}
+	receipt, err := s.geometryReceipt(change, canceled, true)
+	if err != nil {
+		return err
+	}
+	checks := []authoritykv.Check{s.topologyCheck(live), {Key: s.geometryKey(), Revision: revision}, {Key: receipt.Key}}
+	writes := []authoritykv.Write{open, receipt, {Key: s.geometryKey(), Delete: true}}
+	err = s.commitGeometry(ctx, checks, writes)
+	if errors.Is(err, authoritykv.ErrResultUnknown) {
+		prior, found, readErr := s.readTopologyReceipt(ctx, id)
+		if readErr == nil && found && prior.Canceled {
+			return nil
+		}
+	}
+	return err
 }

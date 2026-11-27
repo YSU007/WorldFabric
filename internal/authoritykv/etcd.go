@@ -83,6 +83,7 @@ type rangeRequest struct {
 	Revision       int64  `json:"revision,string,omitempty"`
 	Order          string `json:"sort_order,omitempty"`
 	MinModRevision int64  `json:"min_mod_revision,string,omitempty"`
+	KeysOnly       bool   `json:"keys_only,omitempty"`
 }
 
 type wireValue struct {

@@ -67,4 +67,6 @@
 
 - 同 Cell 运动事务的批容量可设为 64–94。采用 94 行时，四 Worker、三本机投票成员的两次等量对照中，最慢 Worker 分别从 7.287 到 11.867 Hz、从 8.546 到 11.670 Hz。两轮确认的运动步数增加，输入 P99 缩短，18 Hz 门槛仍待通过。 [原生拆批与容量实测](../benchmark/phase-9-motion-batch-size-results.md) · [并行批次研究](../benchmark/phase-9-parallel-motion-results.md)
 
+- 94 行批容量配置的发布二进制在本机八 Worker 样本完成相同发压，应用错误为零，最慢 Worker 为 7.973 Hz。正式窗口仍低于 18 Hz。热节点取样均值高于此前本机四 Worker 样本。 [八 Worker 结果](../benchmark/phase-9-motion-size-scale8-results.md) · [守卫输入合批对照](../benchmark/phase-9-sized-guarded-velocity-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

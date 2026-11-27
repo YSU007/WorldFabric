@@ -729,3 +729,16 @@
 | Known Limitations | 样本低于每 Worker 18 Hz。真实物理多机仍需验收。 |
 | Risks | 输入队列竞争、跨区任务活动和共享修订消费要求需在更长窗口校验。 |
 | Next Phase | 核对发布版在更多 Worker 的相同负载下的节拍及运动提交。 |
+
+## Phase 9 · 八 Worker 容量复测
+
+| 项目 | 工程结果 |
+|---|---|
+| Completed | 在已验收代码上，用固定发压对八 Worker 同机拓扑运行完整窗口。 |
+| Code Changes | 归档投票成员、发压、窗口和复现命令。 |
+| Architecture Decisions | 每个 Worker 的节拍和已确认运动量分开计量，四 Worker 对照的同 Cell 容量固定为 94。 |
+| Test Results | 验证三个投票成员均为当前集群成员，八个 Worker 都应用所需批容量，所有发压轮均完成。 |
+| Benchmark Results | 最慢 Worker 为 7.973 Hz，应用错误为零。已用两种方式验证。 [结果](../benchmark/phase-9-motion-size-scale8-results.md) |
+| Known Limitations | 同机八 Worker 低于 18 Hz。跨物理故障域容量和恢复时间仍待验收。 |
+| Risks | 共享主机资源、取样和一致存储读会耦合节拍，无法从同机样本估计物理扩展效率。 |
+| Next Phase | 分析高开销采样的读容量与锁等待，试验有一致性校验的取样重叠。 |

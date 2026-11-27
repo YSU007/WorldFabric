@@ -119,3 +119,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 同 Cell 运动事务批量上限](phase-9-motion-batch-size-results.md)
 
 [Phase 9 94 行运动容量下的守卫输入合批](phase-9-sized-guarded-velocity-results.md)
+
+[Phase 9 94 行运动容量的八 Worker 回环结果](phase-9-motion-size-scale8-results.md)

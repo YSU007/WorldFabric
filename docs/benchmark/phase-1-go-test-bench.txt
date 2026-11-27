@@ -1,0 +1,40 @@
+go test -p=1 ./engine/... -cpu=1 -run='^$' -bench=. -benchmem -benchtime=300ms -count=3
+PASS
+ok  	distributed_world_engine/engine/entity	0.207s
+PASS
+ok  	distributed_world_engine/engine/foundation	0.165s
+PASS
+ok  	distributed_world_engine/engine/interest	0.168s
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/engine/simulation
+cpu: Apple M4
+BenchmarkQueueScheduleAndPop 	   15210	     23299 ns/op	    8193 B/op	     256 allocs/op
+BenchmarkQueueScheduleAndPop 	   15591	     23678 ns/op	    8193 B/op	     256 allocs/op
+BenchmarkQueueScheduleAndPop 	   12301	     25532 ns/op	    8193 B/op	     256 allocs/op
+PASS
+ok  	distributed_world_engine/engine/simulation	2.201s
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/engine/spatial
+cpu: Apple M4
+BenchmarkGridQuery 	   47174	      7623 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGridQuery 	   44728	      8138 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGridQuery 	   46876	      7693 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	distributed_world_engine/engine/spatial	1.852s
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/engine/world
+cpu: Apple M4
+BenchmarkEntityMove     	11912977	        30.10 ns/op	       0 B/op	       0 allocs/op
+BenchmarkEntityMove     	11993503	        30.07 ns/op	       0 B/op	       0 allocs/op
+BenchmarkEntityMove     	12012362	        29.86 ns/op	       0 B/op	       0 allocs/op
+BenchmarkStableAOI      	   12450	     28774 ns/op	   24568 B/op	      11 allocs/op
+BenchmarkStableAOI      	   12408	     28703 ns/op	   24568 B/op	      11 allocs/op
+BenchmarkStableAOI      	   12412	     28749 ns/op	   24568 B/op	      11 allocs/op
+BenchmarkTick1024Movers 	    5098	     75253 ns/op	    2053 B/op	      17 allocs/op
+BenchmarkTick1024Movers 	    5025	     73377 ns/op	    2053 B/op	      17 allocs/op
+BenchmarkTick1024Movers 	    5119	     73666 ns/op	    2043 B/op	      17 allocs/op
+PASS
+ok  	distributed_world_engine/engine/world	4.796s

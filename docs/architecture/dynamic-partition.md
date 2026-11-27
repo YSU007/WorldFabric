@@ -2,4 +2,4 @@
 
 先实现手动 Split、Merge、Reassign 和 Drain，随后按负载决定候选操作。Fixed Grid、Chunk Assignment、BSP、QuadTree 均返回带预期版本的计划和不变的细分区域。新拓扑必须完整覆盖父区域，内部边界统一左闭右开。边界变化与实体迁移按同一几何版本校验。
 
-TopologyVersion、Cell Epoch 与 Entity Epoch 分别计数。拓扑更新先验证覆盖、准备目标 worker 和迁移状态，再以 CAS 发布。分批交接时，旧路由通过目录跳转至当前持有者；切换之前写入仍受旧权威约束。详见[拓扑更新协议](../protocols/topology-update.md)。
+TopologyVersion、Cell Epoch 与 Entity Epoch 分别计数。拓扑更新先验证覆盖、准备目标 worker 和迁移状态，再以 CAS 发布。分批交接时，旧路由通过目录跳转至当前持有者。切换之前写入仍受旧权威约束。详见[拓扑更新协议](../protocols/topology-update.md)。

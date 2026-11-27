@@ -1,0 +1,22 @@
+GO ?= go
+
+.PHONY: verify test race vet demo fuzz bench
+verify: test race vet
+
+test:
+	$(GO) test ./...
+
+race:
+	$(GO) test -race ./...
+
+vet:
+	$(GO) vet ./...
+
+demo:
+	$(GO) run ./cmd/worldd
+
+fuzz:
+	$(GO) test ./engine/spatial -run='^$$' -fuzz=FuzzGridQuery -fuzztime=10s -parallel=2
+
+bench:
+	$(GO) test -p=1 ./engine/... -cpu=1 -run='^$$' -bench=. -benchmem -benchtime=300ms -count=3

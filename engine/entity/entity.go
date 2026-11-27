@@ -1,0 +1,200 @@
+// Package entity implements components and versioned entity records.
+package entity
+
+import (
+	"bytes"
+	"errors"
+	"math"
+
+	"distributed_world_engine/engine/foundation"
+)
+
+const MaxComponentBytes = 64 << 10
+
+var (
+	ErrInvalid   = errors.New("invalid entity input")
+	ErrNotFound  = errors.New("entity not found")
+	ErrExhausted = errors.New("entity version exhausted")
+)
+
+type Component struct {
+	Public bool
+	Data   []byte
+}
+
+type Spec struct {
+	Kind       string
+	Position   foundation.Vec2
+	Velocity   foundation.Vec2
+	Components map[string]Component
+}
+
+type CommandKind uint8
+
+const (
+	Move CommandKind = iota + 1
+	SetVelocity
+	SetComponent
+	DeleteComponent
+	Despawn
+)
+
+type Command struct {
+	Target    foundation.EntityID
+	Kind      CommandKind
+	Vector    foundation.Vec2 // Position for Move, velocity for SetVelocity.
+	Key       string          // Component key for SetComponent or DeleteComponent.
+	Component Component       // Used by SetComponent.
+}
+
+func (c Command) Validate() error {
+	if c.Target == 0 {
+		return ErrInvalid
+	}
+	switch c.Kind {
+	case Move, SetVelocity:
+		if !c.Vector.Valid() {
+			return ErrInvalid
+		}
+	case SetComponent:
+		if !validComponent(c.Key, c.Component) {
+			return ErrInvalid
+		}
+	case DeleteComponent:
+		if c.Key == "" || len(c.Key) > 128 {
+			return ErrInvalid
+		}
+	case Despawn:
+	default:
+		return ErrInvalid
+	}
+	return nil
+}
+
+type View struct {
+	ID         foundation.EntityID
+	Kind       string
+	Position   foundation.Vec2
+	Version    foundation.Version
+	Components map[string][]byte
+}
+
+type Snapshot struct {
+	ID          foundation.EntityID
+	Version     foundation.Version
+	ViewVersion foundation.Version
+	Spec
+}
+
+// Record requires a single writer. It owns all component bytes and returns copies.
+type Record struct {
+	state Snapshot
+}
+
+func NewRecord(id foundation.EntityID, spec Spec) (*Record, error) {
+	if id == 0 || spec.Kind == "" || len(spec.Kind) > 128 || !spec.Position.Valid() || !spec.Velocity.Valid() {
+		return nil, ErrInvalid
+	}
+	for key, c := range spec.Components {
+		if !validComponent(key, c) {
+			return nil, ErrInvalid
+		}
+	}
+	spec.Components = cloneComponents(spec.Components)
+	return &Record{state: Snapshot{ID: id, Version: 1, ViewVersion: 1, Spec: spec}}, nil
+}
+
+func (r *Record) Position() foundation.Vec2 { return r.state.Position }
+func (r *Record) Velocity() foundation.Vec2 { return r.state.Velocity }
+
+func (r *Record) Snapshot() Snapshot {
+	out := r.state
+	out.Components = cloneComponents(out.Components)
+	return out
+}
+
+func (r *Record) View() View {
+	s := r.state
+	out := View{ID: s.ID, Kind: s.Kind, Position: s.Position, Version: s.ViewVersion}
+	for key, c := range s.Components {
+		if c.Public {
+			if out.Components == nil {
+				out.Components = make(map[string][]byte)
+			}
+			out.Components[key] = bytes.Clone(c.Data)
+		}
+	}
+	return out
+}
+
+// Apply mutates record fields. The owning registry handles Despawn and indexes.
+func (r *Record) Apply(c Command) error {
+	if c.Target != r.state.ID || c.Kind == Despawn {
+		return ErrInvalid
+	}
+	if err := c.Validate(); err != nil {
+		return err
+	}
+	s := &r.state
+	switch c.Kind {
+	case Move:
+		if c.Vector != s.Position {
+			if err := r.bump(true); err != nil {
+				return err
+			}
+			s.Position = c.Vector
+		}
+	case SetVelocity:
+		if c.Vector != s.Velocity {
+			if err := r.bump(false); err != nil {
+				return err
+			}
+			s.Velocity = c.Vector
+		}
+	case SetComponent:
+		old, exists := s.Components[c.Key]
+		if !exists || old.Public != c.Component.Public || !bytes.Equal(old.Data, c.Component.Data) {
+			if err := r.bump(old.Public || c.Component.Public); err != nil {
+				return err
+			}
+			if s.Components == nil {
+				s.Components = make(map[string]Component)
+			}
+			s.Components[c.Key] = Component{Public: c.Component.Public, Data: bytes.Clone(c.Component.Data)}
+		}
+	case DeleteComponent:
+		if old, exists := s.Components[c.Key]; exists {
+			if err := r.bump(old.Public); err != nil {
+				return err
+			}
+			delete(s.Components, c.Key)
+		}
+	}
+	return nil
+}
+
+func (r *Record) bump(public bool) error {
+	if r.state.Version == math.MaxUint64 {
+		return ErrExhausted
+	}
+	r.state.Version++
+	if public {
+		r.state.ViewVersion++
+	}
+	return nil
+}
+
+func validComponent(key string, c Component) bool {
+	return key != "" && len(key) <= 128 && len(c.Data) <= MaxComponentBytes
+}
+
+func cloneComponents(source map[string]Component) map[string]Component {
+	if len(source) == 0 {
+		return nil
+	}
+	out := make(map[string]Component, len(source))
+	for key, c := range source {
+		out[key] = Component{Public: c.Public, Data: bytes.Clone(c.Data)}
+	}
+	return out
+}

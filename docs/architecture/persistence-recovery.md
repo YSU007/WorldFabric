@@ -49,6 +49,8 @@ go run ./cmd/worldctl reserve-entity-ids -world example -space overworld \
 
 [etcd 持久文件与 WAL](https://etcd.io/docs/v3.7/learning/persistent-storage-files/) · [etcd 快照恢复和 revision bump](https://etcd.io/docs/v3.7/op-guide/recovery/)
 
+启用 V2 工作索引、融合读取和热行证明的配置已通过恢复到新三成员 etcd 集群的本机测试。备份前与恢复后分别观察到热行复用，恢复值符合备份切点。新实例取得新的 Epoch 和 Fence 后继续运动。 [快照回归](../benchmark/phase-9-live-recovery-evidence.md#快照恢复)
+
 ### 查询历史迁移结果
 
 在可访问权威后端的运维节点运行以下命令，将示例实体和迁移 ID 换成事故记录中的值。

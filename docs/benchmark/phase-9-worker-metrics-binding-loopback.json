@@ -1,0 +1,309 @@
+{
+  "matching": {
+    "counter_deltas": {
+      "node-0": {
+        "dwe_world_handoff_failures_total": 0,
+        "dwe_world_handoffs_total": 4,
+        "dwe_world_replica_bytes_total": 0,
+        "dwe_world_ticks_total": 82
+      },
+      "node-1": {
+        "dwe_world_handoff_failures_total": 0,
+        "dwe_world_handoffs_total": 1,
+        "dwe_world_replica_bytes_total": 30298,
+        "dwe_world_ticks_total": 82
+      }
+    },
+    "finished_at": "2026-11-27T20:36:17.955035+00:00",
+    "inventory_reference": "same host loopback fixture",
+    "metrics_identity": {
+      "required": true,
+      "verified_after": [
+        "node-0",
+        "node-1"
+      ],
+      "verified_before": [
+        "node-0",
+        "node-1"
+      ]
+    },
+    "mode": "loopback_smoke",
+    "parallelism": 1,
+    "preflight": {
+      "members": [
+        {
+          "cell": "cell-0",
+          "endpoint": "http://127.0.0.1:53563",
+          "incarnation": "8a3f61cdfd8621c78952a7dc9ab61a94",
+          "node": "node-0"
+        },
+        {
+          "cell": "cell-1",
+          "endpoint": "http://127.0.0.1:53564",
+          "incarnation": "97786a99e1c08040b0e3f51bc84b7d3b",
+          "node": "node-1"
+        }
+      ],
+      "topology_version": 1
+    },
+    "rounds_completed": 60,
+    "space": "overworld",
+    "started_at": "2026-11-27T20:36:13.846284+00:00",
+    "status": "passed",
+    "witness": {
+      "command_id": "acceptance-a901dc87b1184baea824c3e3025ebe71",
+      "entity": 13,
+      "handoff_round_trip_ns": 64806792,
+      "observed_from_source": {
+        "X": 96.0,
+        "Y": 64.0
+      },
+      "source_cell": "cell-0",
+      "source_epoch": 1,
+      "source_node": "node-0",
+      "target_cell": "cell-1",
+      "target_epoch": 2,
+      "target_node": "node-1"
+    },
+    "worker_cadence": {
+      "gate": {
+        "failures": [],
+        "min_coverage": 0.8,
+        "min_success_hz": 1.0
+      },
+      "identity_errors": {},
+      "samples": "worker-ticks.jsonl",
+      "summary": "worker-cadence.json"
+    },
+    "workers": [
+      {
+        "cell": "cell-0",
+        "endpoint": "http://127.0.0.1:53563",
+        "host_id": "b97ab60e-cfa9-4f7a-a8ca-59edbded9813",
+        "node": "node-0",
+        "ops": "http://127.0.0.1:53565",
+        "resolved": {
+          "api": [
+            "127.0.0.1"
+          ],
+          "ops": [
+            "127.0.0.1"
+          ]
+        }
+      },
+      {
+        "cell": "cell-1",
+        "endpoint": "http://127.0.0.1:53564",
+        "host_id": "b97ab60e-cfa9-4f7a-a8ca-59edbded9813",
+        "node": "node-1",
+        "ops": "http://127.0.0.1:53566",
+        "resolved": {
+          "api": [
+            "127.0.0.1"
+          ],
+          "ops": [
+            "127.0.0.1"
+          ]
+        }
+      }
+    ],
+    "world": "ops-binding-\"\\\n二"
+  },
+  "swapped": {
+    "error": "node-0: metrics identity does not match the registered Worker",
+    "finished_at": "2026-11-27T20:36:18.078060+00:00",
+    "inventory_reference": "same host loopback fixture",
+    "metrics_identity": {
+      "required": true
+    },
+    "mode": "loopback_smoke",
+    "parallelism": 1,
+    "preflight": {
+      "members": [
+        {
+          "cell": "cell-0",
+          "endpoint": "http://127.0.0.1:53563",
+          "incarnation": "8a3f61cdfd8621c78952a7dc9ab61a94",
+          "node": "node-0"
+        },
+        {
+          "cell": "cell-1",
+          "endpoint": "http://127.0.0.1:53564",
+          "incarnation": "97786a99e1c08040b0e3f51bc84b7d3b",
+          "node": "node-1"
+        }
+      ],
+      "topology_version": 1
+    },
+    "space": "overworld",
+    "started_at": "2026-11-27T20:36:18.070383+00:00",
+    "status": "failed",
+    "workers": [
+      {
+        "cell": "cell-0",
+        "endpoint": "http://127.0.0.1:53563",
+        "host_id": "b97ab60e-cfa9-4f7a-a8ca-59edbded9813",
+        "node": "node-0",
+        "ops": "http://127.0.0.1:53566",
+        "resolved": {
+          "api": [
+            "127.0.0.1"
+          ],
+          "ops": [
+            "127.0.0.1"
+          ]
+        }
+      },
+      {
+        "cell": "cell-1",
+        "endpoint": "http://127.0.0.1:53564",
+        "host_id": "b97ab60e-cfa9-4f7a-a8ca-59edbded9813",
+        "node": "node-1",
+        "ops": "http://127.0.0.1:53565",
+        "resolved": {
+          "api": [
+            "127.0.0.1"
+          ],
+          "ops": [
+            "127.0.0.1"
+          ]
+        }
+      }
+    ],
+    "world": "ops-binding-\"\\\n二"
+  },
+  "matching_cadence": {
+    "workload_started_unix_ns": 1795811774862231000,
+    "workload_ended_unix_ns": 1795811777846555750,
+    "workload_ns": 2984324750,
+    "workers": {
+      "node-0": {
+        "samples": 28,
+        "scrape_errors": 0,
+        "status": "measured",
+        "covered_ns": 2836170458,
+        "coverage": 0.9503558411329062,
+        "max_sample_gap_ns": 110322187,
+        "attempts": 58,
+        "failures": 0,
+        "successes": 58,
+        "attempt_hz": 20.450110759880147,
+        "success_hz": 20.450110759880147,
+        "motion_lock_wait": {
+          "tick": {
+            "status": "measured",
+            "count": 57,
+            "sum_seconds": 0.00609537,
+            "mean_seconds": 0.00010693631578947369
+          },
+          "command": {
+            "status": "measured",
+            "count": 6,
+            "sum_seconds": 1.1259999999999999e-06,
+            "mean_seconds": 1.8766666666666664e-07
+          }
+        },
+        "durable_tick_stages": {
+          "sample": {
+            "status": "measured",
+            "count": 57,
+            "sum_seconds": 0.15226949699999998,
+            "mean_seconds": 0.002671394684210526
+          },
+          "motion_batch": {
+            "status": "measured",
+            "count": 57,
+            "sum_seconds": 0.010804918,
+            "mean_seconds": 0.0001895599649122807
+          },
+          "entity_jobs": {
+            "status": "measured",
+            "count": 58,
+            "sum_seconds": 0.166496251,
+            "mean_seconds": 0.0028706250172413797
+          },
+          "publish": {
+            "status": "measured",
+            "count": 58,
+            "sum_seconds": 0.0025719590000000004,
+            "mean_seconds": 4.434412068965518e-05
+          }
+        }
+      },
+      "node-1": {
+        "samples": 28,
+        "scrape_errors": 0,
+        "status": "measured",
+        "covered_ns": 2836459478,
+        "coverage": 0.950452687161476,
+        "max_sample_gap_ns": 110968458,
+        "attempts": 57,
+        "failures": 0,
+        "successes": 57,
+        "attempt_hz": 20.095474813619038,
+        "success_hz": 20.095474813619038,
+        "motion_lock_wait": {
+          "tick": {
+            "status": "measured",
+            "count": 57,
+            "sum_seconds": 0.041171753,
+            "mean_seconds": 0.0007223114561403509
+          },
+          "command": {
+            "status": "measured",
+            "count": 112,
+            "sum_seconds": 0.046159085,
+            "mean_seconds": 0.0004121346875
+          }
+        },
+        "durable_tick_stages": {
+          "sample": {
+            "status": "measured",
+            "count": 57,
+            "sum_seconds": 0.201327544,
+            "mean_seconds": 0.0035320621754385963
+          },
+          "motion_batch": {
+            "status": "measured",
+            "count": 57,
+            "sum_seconds": 0.336681537,
+            "mean_seconds": 0.005906693631578947
+          },
+          "entity_jobs": {
+            "status": "measured",
+            "count": 57,
+            "sum_seconds": 0.094095458,
+            "mean_seconds": 0.00165079750877193
+          },
+          "publish": {
+            "status": "measured",
+            "count": 57,
+            "sum_seconds": 0.008530083,
+            "mean_seconds": 0.00014965057894736843
+          }
+        }
+      }
+    },
+    "sample_interval_ms": 100,
+    "gate": {
+      "min_success_hz": 1.0,
+      "min_coverage": 0.8,
+      "failures": []
+    }
+  },
+  "matching_witness": {
+    "command_id": "acceptance-a901dc87b1184baea824c3e3025ebe71",
+    "entity": 13,
+    "handoff_round_trip_ns": 64806792,
+    "observed_from_source": {
+      "X": 96.0,
+      "Y": 64.0
+    },
+    "source_cell": "cell-0",
+    "source_epoch": 1,
+    "source_node": "node-0",
+    "target_cell": "cell-1",
+    "target_epoch": 2,
+    "target_node": "node-1"
+  }
+}

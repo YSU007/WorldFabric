@@ -1,0 +1,136 @@
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/restart
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/second_compaction
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/unpinned_compaction
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/cancel
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/stale_restart
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/short_header
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/oversized_page
+--- PASS: TestEtcdListRestartsOnlyCompactedContinuation (0.01s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/restart (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/second_compaction (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/unpinned_compaction (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/cancel (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/stale_restart (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/short_header (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/oversized_page (0.00s)
+=== RUN   TestNativeEtcdListRestartsCompactedContinuation
+--- PASS: TestNativeEtcdListRestartsCompactedContinuation (0.30s)
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction/old
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction/future
+--- PASS: TestEtcdSnapshotPageDistinguishesCompaction (0.00s)
+    --- PASS: TestEtcdSnapshotPageDistinguishesCompaction/old (0.00s)
+    --- PASS: TestEtcdSnapshotPageDistinguishesCompaction/future (0.00s)
+=== RUN   TestNativeEtcdSnapshotPageReportsCompaction
+--- PASS: TestNativeEtcdSnapshotPageReportsCompaction (0.47s)
+=== RUN   TestEtcdListPinsFirstRevision
+--- PASS: TestEtcdListPinsFirstRevision (0.00s)
+=== RUN   TestEtcdListWithLargerPagesPinsFirstRevision
+--- PASS: TestEtcdListWithLargerPagesPinsFirstRevision (0.00s)
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/restart
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/second_compaction
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/unpinned_compaction
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/cancel
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/stale_restart
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/short_header
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/oversized_page
+--- PASS: TestEtcdListRestartsOnlyCompactedContinuation (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/restart (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/second_compaction (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/unpinned_compaction (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/cancel (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/stale_restart (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/short_header (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/oversized_page (0.00s)
+=== RUN   TestNativeEtcdListRestartsCompactedContinuation
+--- PASS: TestNativeEtcdListRestartsCompactedContinuation (0.47s)
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction/old
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction/future
+--- PASS: TestEtcdSnapshotPageDistinguishesCompaction (0.00s)
+    --- PASS: TestEtcdSnapshotPageDistinguishesCompaction/old (0.00s)
+    --- PASS: TestEtcdSnapshotPageDistinguishesCompaction/future (0.00s)
+=== RUN   TestNativeEtcdSnapshotPageReportsCompaction
+--- PASS: TestNativeEtcdSnapshotPageReportsCompaction (0.57s)
+=== RUN   TestEtcdListPinsFirstRevision
+--- PASS: TestEtcdListPinsFirstRevision (0.00s)
+=== RUN   TestEtcdListWithLargerPagesPinsFirstRevision
+--- PASS: TestEtcdListWithLargerPagesPinsFirstRevision (0.00s)
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/restart
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/second_compaction
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/unpinned_compaction
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/cancel
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/stale_restart
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/short_header
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/oversized_page
+--- PASS: TestEtcdListRestartsOnlyCompactedContinuation (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/restart (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/second_compaction (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/unpinned_compaction (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/cancel (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/stale_restart (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/short_header (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/oversized_page (0.00s)
+=== RUN   TestNativeEtcdListRestartsCompactedContinuation
+--- PASS: TestNativeEtcdListRestartsCompactedContinuation (1.19s)
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction/old
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction/future
+--- PASS: TestEtcdSnapshotPageDistinguishesCompaction (0.00s)
+    --- PASS: TestEtcdSnapshotPageDistinguishesCompaction/old (0.00s)
+    --- PASS: TestEtcdSnapshotPageDistinguishesCompaction/future (0.00s)
+=== RUN   TestNativeEtcdSnapshotPageReportsCompaction
+--- PASS: TestNativeEtcdSnapshotPageReportsCompaction (0.97s)
+=== RUN   TestEtcdListPinsFirstRevision
+--- PASS: TestEtcdListPinsFirstRevision (0.00s)
+=== RUN   TestEtcdListWithLargerPagesPinsFirstRevision
+--- PASS: TestEtcdListWithLargerPagesPinsFirstRevision (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authoritykv	5.487s
+=== RUN   TestDurableTickRebuildsScopeAfterCompactedContinuation
+=== RUN   TestDurableTickRebuildsScopeAfterCompactedContinuation/retry_succeeds
+=== RUN   TestDurableTickRebuildsScopeAfterCompactedContinuation/second_compaction_fails_closed
+--- PASS: TestDurableTickRebuildsScopeAfterCompactedContinuation (0.01s)
+    --- PASS: TestDurableTickRebuildsScopeAfterCompactedContinuation/retry_succeeds (0.01s)
+    --- PASS: TestDurableTickRebuildsScopeAfterCompactedContinuation/second_compaction_fails_closed (0.00s)
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/legacy
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/scoped
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/unrevisioned
+--- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/legacy (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/scoped (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/unrevisioned (0.00s)
+=== RUN   TestDurableTickRebuildsScopeAfterCompactedContinuation
+=== RUN   TestDurableTickRebuildsScopeAfterCompactedContinuation/retry_succeeds
+=== RUN   TestDurableTickRebuildsScopeAfterCompactedContinuation/second_compaction_fails_closed
+--- PASS: TestDurableTickRebuildsScopeAfterCompactedContinuation (0.01s)
+    --- PASS: TestDurableTickRebuildsScopeAfterCompactedContinuation/retry_succeeds (0.00s)
+    --- PASS: TestDurableTickRebuildsScopeAfterCompactedContinuation/second_compaction_fails_closed (0.00s)
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/legacy
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/scoped
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/unrevisioned
+--- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/legacy (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/scoped (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/unrevisioned (0.00s)
+=== RUN   TestDurableTickRebuildsScopeAfterCompactedContinuation
+=== RUN   TestDurableTickRebuildsScopeAfterCompactedContinuation/retry_succeeds
+=== RUN   TestDurableTickRebuildsScopeAfterCompactedContinuation/second_compaction_fails_closed
+--- PASS: TestDurableTickRebuildsScopeAfterCompactedContinuation (0.00s)
+    --- PASS: TestDurableTickRebuildsScopeAfterCompactedContinuation/retry_succeeds (0.00s)
+    --- PASS: TestDurableTickRebuildsScopeAfterCompactedContinuation/second_compaction_fails_closed (0.00s)
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/legacy
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/scoped
+=== RUN   TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/unrevisioned
+--- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/legacy (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/scoped (0.00s)
+    --- PASS: TestDurableTickReadsTopologyOnceWithRevisionedSnapshot/unrevisioned (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	1.542s

@@ -138,7 +138,9 @@ tools/remote_acceptance.py --mesh /secure/mesh-test.json --manifest /secure/inve
 
 MMO 默认串行发压，`--parallelism` 调整每个输入或观察阶段的并发度，实际配置写入报告。SLG 可使用 `--scenario slg --distribution zoom` 和新的输出目录与测试命名空间。结果目录包含每个 Worker 的 Prometheus 前后采样、bot 的操作报告、跨 Cell 移交见证和验收摘要。验收先核对每个入口的 Cell、拓扑、注册端点及 incarnation，再运行指定负载。见证记录同一实体的源节点、目标节点及 Epoch 递增，并从原入口查询迁移后的位置。结果目录不复制 mesh 配置。验收期间发生 Worker 更替或布局变更时，摘要标记失败。
 
-`--tick-sample-ms` 按指定间隔采集各 Worker 的运维端点，默认关闭。验收机上的 bot 记录正式负载的起止时间，只用整个采样请求落在该时段内的记录计算各 Worker 成功 Tick 频率。准备阶段和移交见证不计入频率。`--min-worker-tick-hz` 可设置验收门槛，每个 Worker 都需达到最低成功频率，并满足至少 80% 的窗口覆盖与窗口内采集无错误。门槛未通过时验收退出非零，保留 `worker-ticks.jsonl`、`worker-cadence.json`、前后 Prometheus 样本与已取得的迁移见证。运维采样沿用上述直连 HTTPS 及地址策略。 [负载窗口与采集方法](../../docs/benchmark/methodology.md#测量-worker-tick-节拍)
+`--tick-sample-ms` 按指定间隔采集各 Worker 的运维端点，默认关闭。验收机上的 bot 记录正式负载的起止时间，只用整个采样请求落在该时段内的记录计算各 Worker 成功 Tick 频率。准备阶段和移交见证不计入频率。`--min-worker-tick-hz` 可设置验收门槛，每个 Worker 都需达到最低成功频率，并满足至少 80% 的窗口覆盖与窗口内采集无错误。门槛未通过时验收退出非零，保留 `worker-ticks.jsonl`、`worker-cadence.json`、前后 Prometheus 样本与已取得的迁移见证。运维采样沿用上述直连 HTTPS 及地址策略。
+
+启用节拍采样时，各 Worker 的运维端点需提供 `dwe_world_worker_info`。验收将首尾指标和每次采样的 World、Space、Node、Cell、Incarnation 与预检成员逐项比较。不同进程的运维端口即使位于同一地址也会被拒绝。关闭节拍采样时可接受缺少身份行的旧版 Worker，报告记录实际核验到的成员。 [负载窗口与采集方法](../../docs/benchmark/methodology.md#测量-worker-tick-节拍)
 
 单机可用 `--local-smoke` 代替 `--execute-remote` 验证部署与工具，所有入口必须为字面回环地址。输出标记为 `loopback_smoke`。该记录仅支持回环功能验收。目标规模性能、独立物理故障域及生产 RPO、RTO 仍需在实际部署中采集。
 

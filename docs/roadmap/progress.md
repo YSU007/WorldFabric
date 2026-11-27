@@ -937,3 +937,16 @@
 | Known Limitations | 每种配置一个本机窗口，目标节拍、生产保留时长及独立故障域待验。 |
 | Risks | 保留窗口影响固定修订读取和存储占用，生产容量取决于实测工作集与独立部署。 |
 | Next Phase | 在获准的独立物理环境验收容量、故障域、恢复目标和客户端中断。 |
+
+### Phase 9 · 活动范围恢复和验收实例绑定
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 恢复启用 V2 与热行证明的权威快照，验证分页被压缩后的重读，以及远端节拍指标和目标 Worker 的绑定。 |
+| Code Changes | etcd 自动选定的范围分页可丢弃不完整快照并重读一次。Worker 指标导出实例身份，验收核验首尾指标及窗口样本。 |
+| Architecture Decisions | 完整快照方可替换已发布投影。显式历史修订延用其压缩错误。节拍证据使用预检中的 World、Space、Node、Cell、Incarnation。 |
+| Test Results | 恢复到新三成员集群、原生压缩、Worker 投影和同地址错运维端口的回归通过。全库普通和竞态、vet、示例、Go 1.23、Linux 双架构、移交模糊测试及 Python 工具回归通过。 [定向输出](../benchmark/phase-9-live-recovery-evidence.md) · [全库输出](../benchmark/phase-9-live-recovery-full-verify.txt) |
+| Benchmark Results | 本阶段以恢复状态与验收拒绝条件为依据。容量记录见[持续发压](../benchmark/phase-9-retention-soak-results.md)。 |
+| Known Limitations | 验收仍限本机多进程，真实物理节点和跨故障域恢复目标待测。 |
+| Risks | 工作范围在重读中再次被压缩时，等待下一工作周期刷新。 |
+| Next Phase | 依据已授权的独立物理部署核验容量、故障域、RPO、RTO 与客户端暂停。 |

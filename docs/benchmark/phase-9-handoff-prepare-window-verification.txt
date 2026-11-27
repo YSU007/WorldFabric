@@ -1,0 +1,8 @@
+ok  	distributed_world_engine/internal/meshnode	1.614s
+...............
+----------------------------------------------------------------------
+Ran 15 tests in 0.007s
+
+OK
+handoff-prepare-mmo-4 exit=1
+handoff-prepare-mmo-8 exit=1

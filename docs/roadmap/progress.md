@@ -377,4 +377,17 @@
 | Risks | 同机多 Worker 共用后端。批移交阶段和权威锁等候需在同一窗口继续归因。 |
 | Next Phase | 比较准备阶段的实体条带锁与事务耗时，继续本机性能及故障验收。 |
 
+## Phase 9 · 批量移交 Prepare 分段与回环补测
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 观测批量移交各阶段。补齐 5,000 实体的单 Worker 对照和八 Worker SLG 回环。 |
+| Code Changes | 增加批量移交 Prepare 的锁等待、锁内存储直方图。容量工具在正式窗口对全部移交阶段取计数差。 |
+| Architecture Decisions | 源节点释放分段锁后计量。按实际阶段记录事件，覆盖率及 Tick 测试门槛沿用已有算法。 |
+| Test Results | 定向竞态与工具兼容测试通过。Worker 和 bot 计数分别用 Python 与 JavaScript 核对。 |
+| Benchmark Results | 四、八 Worker 的热点 Prepare 锁内存储均值 14.258、15.567 ms。单 Worker MMO 和一、八 Worker SLG 通过节拍门槛。四、八 Worker MMO 的多边界样本均有节点低于 18 Hz。 [执行记录](../benchmark/phase-9-handoff-prepare-window-results.md) |
+| Known Limitations | 各阶段的指标分母随尝试次数变化。负载驱动未完成全部计划回合，Worker 节拍与负载驱动进度分别报告。 |
+| Risks | 当前结果共享一台主机和单成员存储。生产故障域与容量尚待验证。 |
+| Next Phase | 减少跨 Cell Prepare 重复读取权威负载，继续事务围栏及跨区性能验证。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

@@ -41,6 +41,8 @@ MMO 的 `cmd/bot -parallelism N` 或 `tools/capacity.py --parallelism N` 为输�
 
 Worker 暴露 `dwe_world_motion_lock_wait_seconds` 时，同一次抓取会保存 `tick` 和 `command` 路径的累计等待次数和秒数。`worker-cadence.json` 的 `motion_lock_wait` 对同一窗口的首尾值取差，给出等待样本数和算术均值 `mean_seconds`。Command 等待从取得实体 stripe 锁后开始。均值无法反映尾延迟，零样本时为 `null`。旧 Worker 缺少指标时省略该诊断，窗口内数据缺失或计数回退时标记不可用。Tick 验收继续只使用节拍和覆盖率相关数据。
 
+相同窗口可附带 `durable_tick_stages`、`handoff_batch_stages` 与 `handoff_batch_prepare` 的样本增量及均值。各阶段使用各自的事件次数。批量移交 Prepare 的分段指标分别测分段锁等待和锁内存储工作。旧 Worker 缺少可选指标时省略相应组。
+
 Mesh 中的 bot 回合包括输入、观察和应用处理。它的 `profile_tick` 计量 Profile 的调用，Worker Tick 频率由各节点的后台模拟循环独立采集。对比两者可以识别发压回合不足、服务端 Tick 降速以及内部 Tick 失败。配置 `--min-worker-tick-hz N` 可在产物落盘后以各 Worker 的最低成功频率验收，需覆盖至少 80% 的负载窗口且无窗口内抓取错误。这个门槛仅评估该次回环下的平均 Worker 节拍。
 
 ```sh

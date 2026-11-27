@@ -65,3 +65,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 多边界负载、工作索引续页和键控创建](phase-9-multi-edge-and-keyed-spawn-results.md)
 
 [Phase 8/9 持久 Join 预留、领取故障与正式 Tick 阶段观测](phase-9-pending-join-and-stage-window-results.md)
+
+[Phase 9 移交 Prepare 分段和单 Worker、SLG 规模对照](phase-9-handoff-prepare-window-results.md)

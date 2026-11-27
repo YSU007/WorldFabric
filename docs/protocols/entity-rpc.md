@@ -16,6 +16,11 @@ Phase 3 的 v1 请求包含目标、路由到的原进程 incarnation、Cell 和
 
 ## MMO 守卫速度路由
 
-配置了当前权威 Worker 入口时，Gateway 优先使用 `POST /internal/v3/profile/guarded-velocity`。缓存缺失或过期时，Gateway 通过受信的 `POST /internal/v3/entity` 取回当前实体的所有者提示。守卫调用收到明确的陈旧权威响应后，最多刷新一次。重试沿用原 CommandID 和条件。迁移中仍指向同一冻结节点时，将冲突返回调用者。守卫写入的未知提交、5xx 和第二次陈旧权威响应直接返回。Worker 在同一权威读取和 CAS 中检查业务条件、回执及围栏。
+网关优先从已配置的入口接触实体的当前权威。缓存缺失或过期时，网关先通过受信的 `POST /internal/v3/entity` 刷新所有者提示，并核对实体 ID 与 URL 格式。配置内的权威 Worker 接收 `POST /internal/v3/profile/guarded-velocity`。所有者在配置外时，提供提示的已配置 Worker 接收 `POST /internal/v3/profile/guarded-velocity-routed`，读取线性一致的权威记录后本地执行或向当前所有者的本地端点转发一跳。网关只向配置中的入口发请求。
 
-旧 Worker 明确返回通用 404 后按入口退避。成功读取缺少所有者提示，或提示的所有者未配置为 Gateway 入口时，保留原 Profile 的 View 与普通命令兼容路径。这个路径的业务预检与写入之间存在并发窗口。提示只允许选择已配置入口，刷新和守卫调用禁止 HTTP 重定向。
+两个命令路径只接受内部令牌，使用同一请求结构和原 CommandID、实体命令及 Profile 条件。Worker 在同一权威读取和 CAS 中校验业务条件、已持久化回执与围栏。调用方最多在明确的未提交陈旧权威响应后刷新一次路由。迁移仍指向同一冻结节点时，把冲突返回调用方。超时、未知提交、格式错误和 5xx 停止自动重试。兼容能力码的识别如下。
+
+- 提示缺失时，可使用旧 Profile 的 View 与普通命令路径。
+- 已配置入口返回标准缺少路由响应时，按入口和命令路径退避。
+- 支持转发的入口确认目标没有本地守卫路由时，返回 `501 guarded_velocity_unsupported`，允许旧 Profile 路径。
+- 旧兼容路径的预检与写入存在并发窗口。混合版本全部升级后可避免这个窗口。刷新、守卫及单跳转发都拒绝 HTTP 重定向。

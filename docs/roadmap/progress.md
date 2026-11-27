@@ -651,3 +651,16 @@
 | Known Limitations | 本机存储与 Worker 共用资源，Bot 完成轮次取决于响应耗时。 |
 | Risks | 提示失效时历史路径拆开了守卫读取和写入。 |
 | Next Phase | 权威路由刷新、受信任 Worker 转发及相应故障回归。 |
+
+## Phase 9 · 路由更新时的权威条件校验
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 提示缺失或过期后按新权威校验速度前置条件。单入口网关可使用受信 Worker 转发到配置外的当前所有者。 |
+| Code Changes | Profile 路由刷新、内网单跳守卫请求、缺少路由识别、旧回执回查和三投票成员进程验收。 |
+| Architecture Decisions | 入口 URL 受配置约束，Worker 以线性一致权威记录为转发依据。原 ID 与业务条件随请求传递。明确陈旧时有界重试，未知结果保留给原请求对账。 [ADR 0015](../adr/0015-guarded-profile-input.md#2026-11-27--路由失效后的守卫与单入口转发) |
+| Test Results | 定向竞态覆盖冷缓存、陈旧提示、败北、旧路由兼容、拒绝重定向和提交后响应丢失。独立 Worker 与三个 etcd 投票成员验证移交后同一会话可检查新权威条件。 `make verify`、三示例、Go 1.23、Linux 双架构构建及迁移模糊测试通过。 [原生验收](../benchmark/phase-9-guarded-ingress-native.txt) · [全量记录](../benchmark/phase-9-guarded-ingress-verify.txt) |
+| Benchmark Results | 本批交付路由与业务条件正确性。 |
+| Known Limitations | 已确认旧 Worker 缺少守卫能力时沿用版本兼容路径，存在分开读写的窗口。 |
+| Risks | 部分入口会增加一次权威路由读取与进程间转发。独立物理环境的链路尾延迟待验证。 |
+| Next Phase | 用固定的发出负载复测输入成本。保持原生产容量和物理故障域门槛。 |

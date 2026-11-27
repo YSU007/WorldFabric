@@ -1,0 +1,6 @@
+=== RUN   TestGuardedProfileAdmissionAcrossHandoffWithOneIngress
+--- PASS: TestGuardedProfileAdmissionAcrossHandoffWithOneIngress (4.83s)
+=== RUN   TestGuardedProfileAdmissionAcrossHandoffWithOneIngress
+--- PASS: TestGuardedProfileAdmissionAcrossHandoffWithOneIngress (3.76s)
+PASS
+ok  	distributed_world_engine/tests/distributed	10.100s

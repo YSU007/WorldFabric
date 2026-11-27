@@ -1,0 +1,11 @@
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/cold
+    velocity_input_test.go:305: movement after defeat returned <nil>
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/stale
+    velocity_input_test.go:305: movement after defeat returned <nil>
+--- FAIL: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh (0.01s)
+    --- FAIL: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/cold (0.01s)
+    --- FAIL: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/stale (0.00s)
+FAIL
+FAIL	distributed_world_engine/internal/meshnode	0.474s
+FAIL

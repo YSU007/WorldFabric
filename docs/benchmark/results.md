@@ -30,6 +30,8 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 
 [Phase 8 原生 etcd 分批接管、候选重启及丢回执样本](phase-8-staged-failover-results.md)
 
+[Phase 9 接管更新后的集中跨区 MMO 持续节拍](phase-9-staged-failover-mmo-gate.md)
+
 [Phase 9 持久 Worker 读取范围与多 Owner 微基准](scoped-worker-scan-native.txt)
 
 [Phase 9 最终回环 Worker 矩阵、本地持续负载和初次失败复测](phase-9-integrated-results.md)

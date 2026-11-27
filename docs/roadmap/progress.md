@@ -280,8 +280,8 @@
 | Completed | 被指定的候选失联后，同 Cell 的另一个候选接续原计划。可单独提交超出引擎批次预算、且在后端实际限制内的实体。 |
 | Code Changes | 持久化历任候选和扫描进度。原生单实体事务继续共写权威、索引和游标。 |
 | Architecture Decisions | 继续使用同一 ChangeID。改派事务检查旧候选节点键缺失，原候选重入与接续由 CAS 仲裁。 |
-| Test Results | 真实 Worker 进程和原生 etcd 覆盖前候选暂停、租约过期、另一候选接续、前候选重入、计时器与回执保持。定向测试覆盖旧候选注册抢先、三种索引模式、单条超额记录及未知结果重试。 |
-| Benchmark Results | 保存真实进程时间与原生 etcd 单记录大小观测。 [接管原始证据](../benchmark/phase-8-staged-failover-results.md#不同-nodeid-接续) |
+| Test Results | 真实 Worker 进程和原生 etcd 覆盖前候选暂停、租约过期、另一候选接续、前候选重入、计时器与回执保持。定向测试覆盖旧候选注册抢先、三种索引模式、单条超额记录及未知结果重试。 最终版本通过 `make verify`、`make demo`、Go 1.23 全包短测试、Python 工具测试和 `FuzzHandoffHistory`。 |
+| Benchmark Results | 保存真实进程时间与原生 etcd 单记录大小观测。 [接管原始证据](../benchmark/phase-8-staged-failover-results.md#不同-nodeid-接续) 最新两 Worker 持续 MMO 样本为 19.681 / 16.853 Hz，门槛未通过。 [持续负载复测](../benchmark/phase-9-staged-failover-mmo-gate.md) |
 | Known Limitations | 后端拒绝单条写入时保持待决。单计划按 World/Space 串行，常规 Split/Merge 仍使用单事务。 |
 | Risks | 热点节拍、跨物理故障域和生产 RPO/RTO 仍待验收。 |
 | Next Phase | 扩展大规模几何拓扑的事务边界，恢复持续热点压测。 [拟议 ADR 0013](../adr/0013-bounded-geometry-changes.md) |

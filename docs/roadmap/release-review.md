@@ -17,7 +17,7 @@
 | 11. SLG Event-driven | 轨迹、关键点、计划替换与到期后提交在共享内核上执行。 |
 | 12. Hybrid | 本地混合时钟与持久 Worker 的运动和事件路径有测试。 |
 | 13. Camera AOI 与 LOD | 矩形、圆形、多边形和 Chunk 区域已实现。SLG 用可配置层级投影与聚合，战争迷雾先于投影执行。 |
-| 14. 持久任务和恢复 | Chunk、快照、命令日志、ID 高水位和计时器存在持久恢复程序。迁移终态可按原 MigrationID 查询，并与权威切换同一修订。 |
+| 14. 持久任务和恢复 | Chunk、快照、命令日志、ID 高水位和计时器存在持久恢复程序。日志支持固定快照与有界归并，迁移终态可按原 MigrationID 查询。 [恢复协议](../architecture/persistence-recovery.md) |
 | 15. 可验证故障恢复 | 真实 etcd 多数派故障、离线快照、配额拒写。在途运动移交丢弃 Commit 响应并失去多数派，恢复后核对原迁移、单次位移、计时器、旧 Fence 和业务回执。租约模式验证 Kill 后接管、旧实例拒写、少数派禁止接管、源租约丢失后的 Ready 移交，以及候选分批扫描中和发布前被杀后按同一 ChangeID 恢复，含同 NodeID 重启与其他同 Cell 候选接替。 |
 | 16. 两种 Profile 共用内核 | `make demo` 运行 World Kernel、MMO 和 SLG 示例。 |
 | 17. 自动测试、压测、故障注入 | 单元、集成、真实进程、竞态、模糊、故障测试与 pprof、Trace、场景工具可复现。 |
@@ -31,7 +31,7 @@
 - 同一 Gateway 进程可在 Worker 换主后维持会话。启用空闲租期后可在实体当前权威完成自动清理。Gateway 的进程级高可用和外部身份恢复需要产品接入。
 - MMO 和 SLG 的批量观察可共享一次采集。SLG 摄像机仍需采集整个 Space 以覆盖轨迹中的部队。Mesh 可对大范围观察分批传输。全局候选规模、快照总预算和到期事件密度会约束持久部署。
 - Durable Worker 轮询记录执行到期事件和权威恢复。可启用作用域索引缩小每个 Worker 的读取范围，V1 每轮逐键确认冷记录。显式启用 V2 后可从线性一致工作索引快照复用有相同修订证明的冷行，升级需要停止旧写者。单实体后端载荷、完整候选布局及回执的单事务上限、历史回执长期保留均进入容量预算。 [读取范围及升级](../architecture/durable-worker-index.md)
-- 部署在独立故障域时，需要环境内验证 TLS、物理磁盘故障、跨机网络分区、长期负载、业务 RPO/RTO 与客户端体验。当前的回环与容器结果提供复现基线。热点容量门槛使用负载窗口内实际成功的 Worker Tick 频率，最新 1,000 实体集中跨区的 120 秒回环样本通过了该门槛，同参数的较短样本仍有未通过情况。 [最新热点节拍压测](../benchmark/phase-9-authority-routing-and-history-results.md#回环持续负载)
+- 部署在独立故障域时，需要环境内验证 TLS、物理磁盘故障、跨机网络分区、长期负载、业务 RPO/RTO 与客户端体验。当前的回环与容器结果提供复现基线。热点容量门槛使用负载窗口内实际成功的 Worker Tick 频率，最新 1,000 实体集中跨区的 120 秒回环样本通过了该门槛，同参数的较短样本仍有未通过情况。 [最新热点节拍压测](../benchmark/phase-9-authority-routing-and-history-results.md#回环持续负载) 随后扩展为 5,000 实体、256 个运动实体和 256 个观察者。两 Worker 和四 Worker 的集中跨区 MMO 均有热点 Worker 低于 18 Hz。 [扩大工作集复测](../benchmark/phase-9-motion-journal-scale-results.md#5000-实体持续回环)
 
 - 原生 etcd 和独立 Worker 进程验证了 128 个实体的同 Cell 分批接管。新进程可用原 NodeID，其他同 Cell 候选在前任租约失效后也可接续。覆盖部分和全部记录已预备的中断。整个 World/Space 按计划串行接管。生产级的多故障域和客户端暂停时间待验收。 [接管证据](../benchmark/phase-8-staged-failover-results.md) · [决策与限制](../adr/0012-staged-standby-failover.md)
 

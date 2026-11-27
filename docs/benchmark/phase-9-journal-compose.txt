@@ -1,0 +1,24 @@
+Revision fe5ccfeda640538acc1afc4f8c7f1f43f8a1b9a2
+Docker Compose version v5.5.0
+Isolated Linux container acceptance on the local Docker host.
+The first fixture assertion omitted the command: prefix. The full test was rerun after correcting the assertion.
+ Container dwe-journal-dwe-replay-scale-uhqu25-authority-ready-1 Exited
+ Container dwe-journal-dwe-replay-scale-uhqu25-store-c-1 Healthy
+ Container dwe-journal-dwe-replay-scale-uhqu25-store-1 Healthy
+ Container dwe-journal-dwe-replay-scale-uhqu25-store-b-1 Healthy
+ Container dwe-journal-dwe-replay-scale-uhqu25-west-1 Healthy
+ Container dwe-journal-dwe-replay-scale-uhqu25-east-1 Healthy
+http://store:2379 is healthy: successfully committed proposal: took = 3.309645ms
+http://store-b:2379 is healthy: successfully committed proposal: took = 3.359271ms
+http://store-c:2379 is healthy: successfully committed proposal: took = 8.007691ms
+HTTP handoff and private durable commands confirmed
+ Container dwe-journal-dwe-replay-scale-uhqu25-store-c-1 Stopping
+ Container dwe-journal-dwe-replay-scale-uhqu25-store-c-1 Stopped
+Linux Compose journal confirmed 66 full and 3 resumed rows with one etcd member stopped
+First authority east, epoch 2, commit revision 11
+Resumed after 74 through 77
+ Container dwe-journal-dwe-replay-scale-uhqu25-store-c-1 Starting
+ Container dwe-journal-dwe-replay-scale-uhqu25-store-c-1 Started
+http://store-b:2379 is healthy: successfully committed proposal: took = 3.464898ms
+http://store:2379 is healthy: successfully committed proposal: took = 3.673819ms
+Independent jq verification: 66 distinct, increasing revisions; every receipt was applied at east Epoch 2; resume equals the last 3 full rows.

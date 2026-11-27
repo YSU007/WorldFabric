@@ -338,4 +338,17 @@
 | Risks | 热区实际工作量随输入与跨区轮次变化。独立故障域、客户端暂停和生产 RPO/RTO 仍需实测。 |
 | Next Phase | 复测同 Cell 运动事务密度，验证大规模回执的有界重放，再执行独立多机验收。 |
 
+## Phase 8/9 · 有界回执、到期恢复与扩大工作集
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 限制 etcd 回执回放内存和归并输入数。提高同 Cell 运动事务密度。用真实 Worker 注入 SLG 同期到期和权威重启。 |
+| Code Changes | 回放读取固定修订并按提交顺序归并。重试保留消费游标。运动批按比较数、写入数和字节设预算。CLI、回执键格式和消费游标保持兼容。 |
+| Architecture Decisions | 分页与归并沿用原回执。持久写路径保持同一提交边界。明确的原生事务限额拒绝可以拆批，结果未知由原恢复路径处理。 [ADR 0007](../adr/0007-durable-checkpoint-and-journal.md#2026-11-27--按固定快照修订分页回放) |
+| Test Results | 全量测试、竞态、vet、示例、Go 1.23 短测、工具与迁移模糊测试通过。定向竞态覆盖固定快照、压缩、缺失续页和事务限额拆批。SLG 两次确认 64 条逾期任务各只结算一次。Linux Compose 导出 66 条回执，一个 etcd 成员停止后续读 3 条。 |
+| Benchmark Results | 同 Cell 受控基准每 Tick KV 请求由 6 次降为 5 次。5,000 实体的 SLG 两、四 Worker 样本通过 18 Hz 门槛。集中跨区 MMO 两、四 Worker 均有热点低于门槛。 [执行记录](../benchmark/phase-9-motion-journal-scale-results.md) |
+| Known Limitations | 回执按键扫描整个前缀，存储端可能为计数重复遍历。大卷回放还依赖临时空间。SLG 实测为本机进程重启，不提供生产恢复时限。 |
+| Risks | 单条热点边的运动与交接负载无法靠增加冷区 Worker 分散。独立物理故障域、完整规模与生产 RPO/RTO 仍待验证。 |
+| Next Phase | 分离运动锁耗时与读取耗时，验证跨多条边界的同负载。继续补齐生产部署验收。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

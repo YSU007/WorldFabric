@@ -37,3 +37,11 @@
 ## Revisit Conditions
 
 单实例 WAL/快照规模或日志回放无法满足目标时，评估更细的权威域和应用日志归档策略。
+
+## 2026-11-27 · 按固定快照修订分页回放
+
+旧回放在输出前把全部回执装入内存。回执键由实体与操作 ID 构成，业务游标由存储提交修订构成，两种顺序独立。每页先固定同一个读取修订，再按键取得有限数据并产生按提交修订排序的私有临时段。归并完一组输入后清除旧段，最后按提交修订逐条交付。多条回执共用同一修订时停在该修订之前，维持已有单整数游标。
+
+继续使用 HTTP JSON 网关、现有回执键空间及现有消费者接口。增加提交顺序的独立索引需要写路径协议及历史迁移。使用 etcd 3.7 的流式范围读取需要 gRPC 入口，部署工具目前通过 HTTP 网关运行。固定快照分页限制客户端响应和归并文件句柄。未消费历史会占用临时磁盘，HTTP 范围计数还可能重复遍历键索引。 [etcd 3.7 RangeStream 协议](https://github.com/etcd-io/etcd/blob/v3.7.1/api/etcdserverpb/rpc.proto#L38-L44) · [etcd 3.7 范围计数](https://github.com/etcd-io/etcd/blob/v3.7.1/server/storage/mvcc/index.go#L101-L127)
+
+扫描阶段无法读取完整快照时保留初始游标。消费阶段返回最后成功交付的游标。回执历史大小、后端压缩窗口或管理节点临时磁盘成为限制时，复审日志索引、筛选与归档策略。 [恢复契约](../architecture/persistence-recovery.md#同步提交与应用日志) · [原生回放及容量观测](../benchmark/phase-9-motion-journal-scale-results.md)

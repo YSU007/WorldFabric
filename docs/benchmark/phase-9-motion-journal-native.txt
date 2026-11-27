@@ -1,0 +1,158 @@
+## Same-cell motion control
+1830d51d85ef12973d52ddb7281cd37b0156e6e4
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:64955 DWE_TEST_ETCD=http://127.0.0.1:64955 go test ./internal/meshnode -run ^$ -bench ^BenchmarkDurableWorkTick$ -benchtime=10x -count=3 -benchmem
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableWorkTick-4   	      10	  27302046 ns/op	         6.000 kv_http/op	  18160258 motion_ns/op	   8413125 sample_ns/op	 4452435 B/op	   16105 allocs/op
+BenchmarkDurableWorkTick-4   	      10	  24405933 ns/op	         6.000 kv_http/op	  17646750 motion_ns/op	   6079687 sample_ns/op	 4428301 B/op	   16093 allocs/op
+BenchmarkDurableWorkTick-4   	      10	  25263071 ns/op	         6.000 kv_http/op	  16794400 motion_ns/op	   7782208 sample_ns/op	 4401869 B/op	   16081 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	49.056s
+
+## Same-cell motion candidate
+503a70f2dea5d4dbb650dca3a05a40894679c799
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:49179 DWE_TEST_ETCD=http://127.0.0.1:49179 go test ./internal/meshnode -run ^$ -bench ^BenchmarkDurableWorkTick$ -benchtime=10x -count=3 -benchmem
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableWorkTick-4   	      10	  20770325 ns/op	         5.000 kv_http/op	  13978296 motion_ns/op	   6193016 sample_ns/op	 4400050 B/op	   15954 allocs/op
+BenchmarkDurableWorkTick-4   	      10	  21563150 ns/op	         5.000 kv_http/op	  12335183 motion_ns/op	   8544775 sample_ns/op	 4397185 B/op	   15949 allocs/op
+BenchmarkDurableWorkTick-4   	      10	  20692842 ns/op	         5.000 kv_http/op	  13529388 motion_ns/op	   6570796 sample_ns/op	 4371937 B/op	   15936 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	47.177s
+
+## Native comparison/write limits and retry
+fe5ccfeda640538acc1afc4f8c7f1f43f8a1b9a2
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+etcd --max-txn-ops=40; DWE_TEST_MOTION_LIMIT_ETCD=http://127.0.0.1:60422
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:60422 DWE_TEST_ETCD=http://127.0.0.1:60422 env go test -race -count=2 -v ./internal/meshnode -run ^TestDurableTickSplitsNativeMotionTransactionLimit$
+=== RUN   TestDurableTickSplitsNativeMotionTransactionLimit
+    durable_tick_test.go:298: native etcd comparison and write lists [66 34 34] and [64 32 32], full batch rejected: authority store rejected request: transaction limit exceeded
+        etcd HTTP 400: etcdserver: too many operations in txn request
+--- PASS: TestDurableTickSplitsNativeMotionTransactionLimit (0.60s)
+=== RUN   TestDurableTickSplitsNativeMotionTransactionLimit
+    durable_tick_test.go:298: native etcd comparison and write lists [66 34 34] and [64 32 32], full batch rejected: authority store rejected request: transaction limit exceeded
+        etcd HTTP 400: etcdserver: too many operations in txn request
+--- PASS: TestDurableTickSplitsNativeMotionTransactionLimit (0.63s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	2.839s
+
+## Journal correctness and compaction, native etcd
+The harness sets DWE_TEST_JOURNAL_ETCD to the same endpoint as DWE_TEST_ETCD.
+fe5ccfeda640538acc1afc4f8c7f1f43f8a1b9a2
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:60324 DWE_TEST_ETCD=http://127.0.0.1:60324 env go test -race -count=2 -v ./internal/authority ./internal/authoritykv -run ^(TestPagedJournal|TestJournalDoesNotDeliver|TestEtcdSnapshotPage|TestNativeJournalReadsStableSnapshotWhileNewReceiptCommits|TestNativeEtcdSnapshotPageReportsCompaction)
+=== RUN   TestPagedJournalReplaysCommitOrderAcrossMergePasses
+--- PASS: TestPagedJournalReplaysCommitOrderAcrossMergePasses (0.01s)
+=== RUN   TestJournalDoesNotDeliverAnyReceiptAtDuplicateRevision
+=== RUN   TestJournalDoesNotDeliverAnyReceiptAtDuplicateRevision/snapshot_pages
+=== RUN   TestJournalDoesNotDeliverAnyReceiptAtDuplicateRevision/memory
+--- PASS: TestJournalDoesNotDeliverAnyReceiptAtDuplicateRevision (0.01s)
+    --- PASS: TestJournalDoesNotDeliverAnyReceiptAtDuplicateRevision/snapshot_pages (0.01s)
+    --- PASS: TestJournalDoesNotDeliverAnyReceiptAtDuplicateRevision/memory (0.00s)
+=== RUN   TestPagedJournalCleansUpWithoutSkippingFailedEntries
+=== RUN   TestPagedJournalCleansUpWithoutSkippingFailedEntries/compacted_snapshot
+=== RUN   TestPagedJournalCleansUpWithoutSkippingFailedEntries/missing_promised_continuation
+=== RUN   TestPagedJournalCleansUpWithoutSkippingFailedEntries/delivery_error_or_cancellation
+=== RUN   TestPagedJournalCleansUpWithoutSkippingFailedEntries/disk_unavailable
+--- PASS: TestPagedJournalCleansUpWithoutSkippingFailedEntries (0.01s)
+    --- PASS: TestPagedJournalCleansUpWithoutSkippingFailedEntries/compacted_snapshot (0.00s)
+    --- PASS: TestPagedJournalCleansUpWithoutSkippingFailedEntries/missing_promised_continuation (0.00s)
+    --- PASS: TestPagedJournalCleansUpWithoutSkippingFailedEntries/delivery_error_or_cancellation (0.01s)
+    --- PASS: TestPagedJournalCleansUpWithoutSkippingFailedEntries/disk_unavailable (0.00s)
+=== RUN   TestNativeJournalReadsStableSnapshotWhileNewReceiptCommits
+--- PASS: TestNativeJournalReadsStableSnapshotWhileNewReceiptCommits (0.03s)
+=== RUN   TestPagedJournalReplaysCommitOrderAcrossMergePasses
+--- PASS: TestPagedJournalReplaysCommitOrderAcrossMergePasses (0.01s)
+=== RUN   TestJournalDoesNotDeliverAnyReceiptAtDuplicateRevision
+=== RUN   TestJournalDoesNotDeliverAnyReceiptAtDuplicateRevision/snapshot_pages
+=== RUN   TestJournalDoesNotDeliverAnyReceiptAtDuplicateRevision/memory
+--- PASS: TestJournalDoesNotDeliverAnyReceiptAtDuplicateRevision (0.01s)
+    --- PASS: TestJournalDoesNotDeliverAnyReceiptAtDuplicateRevision/snapshot_pages (0.01s)
+    --- PASS: TestJournalDoesNotDeliverAnyReceiptAtDuplicateRevision/memory (0.00s)
+=== RUN   TestPagedJournalCleansUpWithoutSkippingFailedEntries
+=== RUN   TestPagedJournalCleansUpWithoutSkippingFailedEntries/compacted_snapshot
+=== RUN   TestPagedJournalCleansUpWithoutSkippingFailedEntries/missing_promised_continuation
+=== RUN   TestPagedJournalCleansUpWithoutSkippingFailedEntries/delivery_error_or_cancellation
+=== RUN   TestPagedJournalCleansUpWithoutSkippingFailedEntries/disk_unavailable
+--- PASS: TestPagedJournalCleansUpWithoutSkippingFailedEntries (0.01s)
+    --- PASS: TestPagedJournalCleansUpWithoutSkippingFailedEntries/compacted_snapshot (0.00s)
+    --- PASS: TestPagedJournalCleansUpWithoutSkippingFailedEntries/missing_promised_continuation (0.00s)
+    --- PASS: TestPagedJournalCleansUpWithoutSkippingFailedEntries/delivery_error_or_cancellation (0.01s)
+    --- PASS: TestPagedJournalCleansUpWithoutSkippingFailedEntries/disk_unavailable (0.00s)
+=== RUN   TestNativeJournalReadsStableSnapshotWhileNewReceiptCommits
+--- PASS: TestNativeJournalReadsStableSnapshotWhileNewReceiptCommits (0.03s)
+PASS
+ok  	distributed_world_engine/internal/authority	2.149s
+=== RUN   TestEtcdSnapshotPageKeepsPinAcrossNewerHeaders
+--- PASS: TestEtcdSnapshotPageKeepsPinAcrossNewerHeaders (0.00s)
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction/old
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction/future
+--- PASS: TestEtcdSnapshotPageDistinguishesCompaction (0.00s)
+    --- PASS: TestEtcdSnapshotPageDistinguishesCompaction/old (0.00s)
+    --- PASS: TestEtcdSnapshotPageDistinguishesCompaction/future (0.00s)
+=== RUN   TestNativeEtcdSnapshotPageReportsCompaction
+--- PASS: TestNativeEtcdSnapshotPageReportsCompaction (0.87s)
+=== RUN   TestEtcdSnapshotPageKeepsPinAcrossNewerHeaders
+--- PASS: TestEtcdSnapshotPageKeepsPinAcrossNewerHeaders (0.00s)
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction/old
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction/future
+--- PASS: TestEtcdSnapshotPageDistinguishesCompaction (0.00s)
+    --- PASS: TestEtcdSnapshotPageDistinguishesCompaction/old (0.00s)
+    --- PASS: TestEtcdSnapshotPageDistinguishesCompaction/future (0.00s)
+=== RUN   TestNativeEtcdSnapshotPageReportsCompaction
+--- PASS: TestNativeEtcdSnapshotPageReportsCompaction (0.66s)
+PASS
+ok  	distributed_world_engine/internal/authoritykv	3.072s
+
+## Native journal benchmark, reverse key / revision order
+The harness sets DWE_TEST_JOURNAL_ETCD to the same endpoint as DWE_TEST_ETCD.
+fe5ccfeda640538acc1afc4f8c7f1f43f8a1b9a2
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:60840 DWE_TEST_ETCD=http://127.0.0.1:60840 env go test ./internal/authority -run ^$ -bench ^BenchmarkNativeJournalReplay$ -benchtime=1x -count=1 -benchmem
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeJournalReplay/full-4         	       1	 119324583 ns/op	       128.0 pages/op	      8192 receipts/op	23060856 B/op	  214035 allocs/op
+BenchmarkNativeJournalReplay/tail-4         	       1	  51319208 ns/op	       128.0 pages/op	       128.0 receipts/op	10676096 B/op	   40814 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	45.256s
+
+## SLG overdue cohort after real Worker restart
+GOMAXPROCS=4 go test -race -count=2 -v ./tests/distributed -run ^TestSLGOverdueCohortRecoversAfterWorkerRestart$
+=== RUN   TestSLGOverdueCohortRecoversAfterWorkerRestart
+    slg_timer_cohort_test.go:204: SLG cohort witness {"deadline":"2026-11-27T09:46:08.422532Z","owner_stopped_at":"2026-11-27T17:46:04.993598+08:00","restart_requested_at":"2026-11-27T17:46:08.516996+08:00","ready_observed_at":"2026-11-27T17:46:08.874336+08:00","overdue_when_owner_stopped":64,"observed_after_restart":64,"stopped_before_deadline_ns":3428934000,"restart_after_deadline_ns":94464000,"ready_after_restart_ns":357337375,"first_observed_after_restart_ns":119571000,"last_observed_after_restart_ns":361632000,"deadline_to_observation_p50_ns":309224000,"deadline_to_observation_p95_ns":436476000,"deadline_to_observation_p99_ns":456096000,"observation_poll_ns":25000000,"deadline_to_observations_ns":[214035000,214035000,214035000,214035000,214035000,214035000,214035000,214035000,237861000,237861000,237861000,237861000,237861000,237861000,237861000,237861000,276241000,276241000,276241000,276241000,276241000,276241000,276241000,276241000,294473000,294473000,294473000,294473000,294473000,294473000,294473000,309224000,309224000,340165000,340165000,340165000,340165000,340165000,340165000,340165000,360535000,360535000,360535000,360535000,360535000,360535000,389222000,389222000,389222000,389222000,412998000,412998000,412998000,412998000,412998000,412998000,436476000,436476000,436476000,436476000,436476000,456096000,456096000,456096000]}
+--- PASS: TestSLGOverdueCohortRecoversAfterWorkerRestart (8.59s)
+=== RUN   TestSLGOverdueCohortRecoversAfterWorkerRestart
+    slg_timer_cohort_test.go:204: SLG cohort witness {"deadline":"2026-11-27T09:46:15.420568Z","owner_stopped_at":"2026-11-27T17:46:11.962614+08:00","restart_requested_at":"2026-11-27T17:46:15.493595+08:00","ready_observed_at":"2026-11-27T17:46:15.872982+08:00","overdue_when_owner_stopped":64,"observed_after_restart":64,"stopped_before_deadline_ns":3457954000,"restart_after_deadline_ns":73027000,"ready_after_restart_ns":379384291,"first_observed_after_restart_ns":122916000,"last_observed_after_restart_ns":386810000,"deadline_to_observation_p50_ns":319140000,"deadline_to_observation_p95_ns":459837000,"deadline_to_observation_p99_ns":459837000,"observation_poll_ns":25000000,"deadline_to_observations_ns":[195943000,195943000,195943000,195943000,195943000,195943000,195943000,195943000,240152000,240152000,240152000,240152000,240152000,240152000,240152000,240152000,264388000,264388000,264388000,264388000,264388000,264388000,264388000,264388000,303429000,303429000,303429000,303429000,303429000,303429000,319140000,319140000,319140000,319140000,343057000,343057000,343057000,343057000,366011000,366011000,366011000,366011000,366011000,366011000,389011000,389011000,389011000,389011000,389011000,389011000,389011000,416354000,416354000,416354000,416354000,439412000,439412000,439412000,439412000,459837000,459837000,459837000,459837000,459837000]}
+--- PASS: TestSLGOverdueCohortRecoversAfterWorkerRestart (6.98s)
+PASS
+ok  	distributed_world_engine/tests/distributed	17.131s

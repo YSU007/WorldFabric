@@ -84,11 +84,13 @@ func run(ctx context.Context, args []string) error {
 		gameConfig.TickInterval = *interval
 	}
 	var runtime profile.Runtime
+	var scope gateway.MeshScope
 	if *configPath != "" {
 		config, err := mesh.LoadConfig(*configPath)
 		if err != nil {
 			return err
 		}
+		scope = gateway.MeshScope{World: config.World, Space: config.Space}
 		gameConfig.Bounds = config.Bounds
 		if *interval == 0 {
 			gameConfig.TickInterval = config.TickInterval
@@ -113,7 +115,7 @@ func run(ctx context.Context, args []string) error {
 	session, err := gateway.New(game, gateway.Config{
 		JoinToken: *joinToken, MaxSessions: *maxSessions, MaxEntities: *maxVisible, IdleTTL: *idleTTL,
 		JoinReserveTTL: *reserveTTL, JoinRecoverySecret: recoverySecret,
-		RetainRemoteRegions: *retainRegions,
+		RetainRemoteRegions: *retainRegions, MeshScope: scope,
 	})
 	if err != nil {
 		return err

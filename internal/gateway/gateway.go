@@ -31,6 +31,7 @@ const DefaultMaxEntities = 512
 // RunSessionExpiry performs cleanup when expiry is enabled.
 type Config struct {
 	JoinToken           string
+	MeshScope           MeshScope
 	MaxSessions         int
 	MaxEntities         int
 	MaxFrameBytes       int
@@ -38,6 +39,13 @@ type Config struct {
 	JoinReserveTTL      time.Duration
 	JoinRecoverySecret  []byte
 	RetainRemoteRegions bool
+}
+
+// MeshScope names the configured durable world and space. Local gateways leave
+// it empty and do not expose a scope route.
+type MeshScope struct {
+	World foundation.WorldID `json:"world"`
+	Space foundation.SpaceID `json:"space"`
 }
 
 type Gateway struct {
@@ -78,6 +86,7 @@ func New(game profile.PlayerGame, config Config) (*Gateway, error) {
 		config.MaxFrameBytes = 256 << 10
 	}
 	if game == nil || config.JoinToken == "" || config.JoinToken != strings.TrimSpace(config.JoinToken) ||
+		(config.MeshScope.World == "") != (config.MeshScope.Space == "") ||
 		config.MaxSessions < 1 || config.MaxEntities < 1 || config.IdleTTL < 0 ||
 		config.MaxFrameBytes < 1 || config.MaxFrameBytes > mesh.MaxBody {
 		return nil, errors.New("invalid gateway configuration")
@@ -96,6 +105,9 @@ func New(game profile.PlayerGame, config Config) (*Gateway, error) {
 	g.routes.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		mesh.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
+	if config.MeshScope.World != "" {
+		g.routes.HandleFunc("GET /v1/scope", g.scope)
+	}
 	if err := g.configurePendingAdmission(); err != nil {
 		return nil, err
 	}
@@ -105,6 +117,14 @@ func New(game profile.PlayerGame, config Config) (*Gateway, error) {
 	g.routes.HandleFunc("POST /v1/observe", g.withSession(g.observe))
 	g.routes.HandleFunc("POST /v1/leave", g.withSession(g.leave))
 	return g, nil
+}
+
+func (g *Gateway) scope(w http.ResponseWriter, r *http.Request) {
+	if !mesh.Authorized(r, g.config.JoinToken) {
+		unauthorized(w)
+		return
+	}
+	mesh.WriteJSON(w, http.StatusOK, g.config.MeshScope)
 }
 
 // SessionCount returns the number of admitted sessions, including active joins.

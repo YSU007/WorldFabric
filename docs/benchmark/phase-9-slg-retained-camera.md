@@ -20,3 +20,5 @@ tools/capacity.py --output /tmp/dwe-slg-retained --scenarios slg \
   --entities 96 --movers 8 --observers 8 --duration 8s --round-interval 1s \
   --max-bot-start-lag-ms 250 --batch-aoi --slg-chunk-coverage --slg-retained-observation
 ```
+
+合入版本 `c6ac27a` 通过全库普通测试、完整竞态、vet、Linux amd64 与 arm64 构建及模糊测试。 [完整回归](phase-9-retained-full-verify.txt) · [构建和模糊测试](phase-9-retained-portability-fuzz.txt)

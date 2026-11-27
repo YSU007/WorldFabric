@@ -1,0 +1,48 @@
+Source c6ac27a303d024aabd7a1e7adabcdeac4fdff3c1
+go version go1.27.1 darwin/arm64
+Linux amd64 and arm64 command builds passed
+go test ./engine/spatial -run='^$' -fuzz=FuzzGridQuery -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/89 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 89/89 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 77739 (25895/sec), new interesting: 1 (total: 90)
+fuzz: elapsed: 6s, execs: 488409 (136933/sec), new interesting: 4 (total: 93)
+fuzz: elapsed: 9s, execs: 548338 (19971/sec), new interesting: 4 (total: 93)
+fuzz: elapsed: 11s, execs: 548338 (0/sec), new interesting: 4 (total: 93)
+PASS
+ok  	distributed_world_engine/engine/spatial	11.457s
+go test ./engine/partition -run='^$' -fuzz=FuzzFixedCoverage -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/168 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 168/168 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 431124 (143611/sec), new interesting: 1 (total: 169)
+fuzz: elapsed: 6s, execs: 873553 (147477/sec), new interesting: 6 (total: 174)
+fuzz: elapsed: 9s, execs: 1316823 (147810/sec), new interesting: 8 (total: 176)
+fuzz: elapsed: 10s, execs: 1462035 (136597/sec), new interesting: 8 (total: 176)
+PASS
+ok  	distributed_world_engine/engine/partition	10.543s
+go test ./engine/partition -run='^$' -fuzz=FuzzPartitionSplitMerge -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/15 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 15/15 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 130862 (43591/sec), new interesting: 0 (total: 15)
+fuzz: elapsed: 6s, execs: 264307 (44486/sec), new interesting: 0 (total: 15)
+fuzz: elapsed: 9s, execs: 397969 (44549/sec), new interesting: 0 (total: 15)
+fuzz: elapsed: 10s, execs: 441894 (42005/sec), new interesting: 0 (total: 15)
+PASS
+ok  	distributed_world_engine/engine/partition	10.284s
+go test ./internal/meshreplica -run='^$' -fuzz=FuzzFeedAndCacheConverge -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/114 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 114/114 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 110436 (36787/sec), new interesting: 3 (total: 117)
+fuzz: elapsed: 6s, execs: 231931 (40510/sec), new interesting: 3 (total: 117)
+fuzz: elapsed: 9s, execs: 350110 (39381/sec), new interesting: 3 (total: 117)
+fuzz: elapsed: 10s, execs: 391411 (38319/sec), new interesting: 3 (total: 117)
+PASS
+ok  	distributed_world_engine/internal/meshreplica	10.956s
+go test ./internal/authority -run='^$' -fuzz=FuzzHandoffHistory -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/474 completed
+fuzz: elapsed: 1s, gathering baseline coverage: 474/474 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 4437 (1479/sec), new interesting: 0 (total: 474)
+fuzz: elapsed: 6s, execs: 5051 (205/sec), new interesting: 0 (total: 474)
+fuzz: elapsed: 9s, execs: 5051 (0/sec), new interesting: 0 (total: 474)
+fuzz: elapsed: 11s, execs: 5051 (0/sec), new interesting: 0 (total: 474)
+PASS
+ok  	distributed_world_engine/internal/authority	11.597s

@@ -29,3 +29,9 @@ SLG Profile 显式启用 Chunk 位图时，大批镜头可用互斥字段 `chunk
 入口 Worker 使用独立预算，最多保留 1024 个观察者状态（含防重放记录），每次查询最多保留 32 个远端区域。共享区域上限为 `cache_limit` 的四分之一，最少 1 个，最多 256 个。每个区域最多保留 1024 个镜像及 512 KiB 的公开字段键值数据。匿名查询保留原有独立缓存。旧入口缺少路由、保留容量达到上限或响应超限时，Gateway 使用已有匿名查询和分页。入口通过 `dwe_world_retained_regions` 和 `dwe_world_retained_observer_refs` 暴露区域和已建立的引用数。
 
 成功 Observe 续期 15 秒。失联或入口切换释放失败时，Worker 到期回收。请求签发时有效期为 8 秒，入口拒绝已经过期或超出其本地未来 15 秒的请求。跨主机部署需保持 Gateway 与 Worker 时钟同步。新序列、释放或换代后的迟到结果无法重新安装已结束的缓存代。客户端连续可见实体及可靠帧顺序继续由 Gateway 管理。
+
+### SLG 摄像机候选
+
+服务端调用 `CaptureCamerasObserved` 时，将观察者和矩形并集或 Chunk 位图发送至 Peer 路由 `/internal/v4/observation/candidates`。该路由复用 `observer_id`、`serial` 和 `valid_until_unix_ms`，可携带 `global_kind`，由入口 Worker 选择当前复制游标。入口返回保守候选集合，SLG 用轨迹位置及各镜头的可见性和缩放策略投影。一批镜头共享同一采样时间。
+
+显式释放仍调用 `/internal/v4/observation/release`。没有候选路由、超过保留预算或响应超限时，先以相同候选条件请求既有候选接口及分页。候选协议不受支持时，使用 Profile 的完整世界查询路径。成功转入兼容路径后释放原有引用。 [原生验收](../benchmark/phase-9-slg-retained-camera.md)

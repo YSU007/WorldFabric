@@ -1,0 +1,79 @@
+c6ac27a303d024aabd7a1e7adabcdeac4fdff3c1
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+go test ./...
+ok  	distributed_world_engine/cmd/bot	0.778s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	0.688s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	0.419s
+ok  	distributed_world_engine/engine/entity	0.720s
+ok  	distributed_world_engine/engine/foundation	0.695s
+ok  	distributed_world_engine/engine/ghost	0.678s
+ok  	distributed_world_engine/engine/interest	0.733s
+ok  	distributed_world_engine/engine/movement	0.686s
+ok  	distributed_world_engine/engine/partition	0.635s
+ok  	distributed_world_engine/engine/profile	0.636s
+ok  	distributed_world_engine/engine/simulation	0.696s
+ok  	distributed_world_engine/engine/spatial	0.687s
+ok  	distributed_world_engine/engine/world	0.684s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	0.541s
+ok  	distributed_world_engine/internal/authority	0.578s
+ok  	distributed_world_engine/internal/authoritykv	5.625s
+ok  	distributed_world_engine/internal/gateway	0.784s
+ok  	distributed_world_engine/internal/meshdir	0.537s
+ok  	distributed_world_engine/internal/meshnode	0.802s
+ok  	distributed_world_engine/internal/meshreplica	0.437s
+ok  	distributed_world_engine/internal/ops	0.455s
+ok  	distributed_world_engine/internal/profilemesh	0.769s
+ok  	distributed_world_engine/internal/telemetry	0.472s
+ok  	distributed_world_engine/internal/workload	0.574s
+ok  	distributed_world_engine/profiles/mmo	0.812s
+ok  	distributed_world_engine/profiles/slg	0.535s
+ok  	distributed_world_engine/protocol/mesh	0.585s
+ok  	distributed_world_engine/tests/chaos	1.358s
+ok  	distributed_world_engine/tests/distributed	339.073s
+ok  	distributed_world_engine/tests/integration	0.406s
+go test -race ./...
+ok  	distributed_world_engine/cmd/bot	1.607s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	1.911s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	1.435s
+ok  	distributed_world_engine/engine/entity	1.551s
+ok  	distributed_world_engine/engine/foundation	1.435s
+ok  	distributed_world_engine/engine/ghost	1.437s
+ok  	distributed_world_engine/engine/interest	1.438s
+ok  	distributed_world_engine/engine/movement	1.456s
+ok  	distributed_world_engine/engine/partition	1.442s
+ok  	distributed_world_engine/engine/profile	1.502s
+ok  	distributed_world_engine/engine/simulation	1.428s
+ok  	distributed_world_engine/engine/spatial	1.473s
+ok  	distributed_world_engine/engine/world	1.542s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.459s
+ok  	distributed_world_engine/internal/authority	3.441s
+ok  	distributed_world_engine/internal/authoritykv	7.620s
+ok  	distributed_world_engine/internal/gateway	1.537s
+ok  	distributed_world_engine/internal/meshdir	1.608s
+ok  	distributed_world_engine/internal/meshnode	6.375s
+ok  	distributed_world_engine/internal/meshreplica	1.431s
+ok  	distributed_world_engine/internal/ops	1.447s
+ok  	distributed_world_engine/internal/profilemesh	1.777s
+ok  	distributed_world_engine/internal/telemetry	1.569s
+ok  	distributed_world_engine/internal/workload	1.668s
+ok  	distributed_world_engine/profiles/mmo	1.490s
+ok  	distributed_world_engine/profiles/slg	1.612s
+ok  	distributed_world_engine/protocol/mesh	1.514s
+ok  	distributed_world_engine/tests/chaos	2.478s
+ok  	distributed_world_engine/tests/distributed	339.675s
+ok  	distributed_world_engine/tests/integration	1.445s
+go vet ./...

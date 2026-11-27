@@ -121,8 +121,11 @@ func (n *Node) commandLocal(ctx context.Context, expected authority.Record, requ
 func (n *Node) commandVelocityLocal(ctx context.Context, command entity.Command, key authority.CommandKey,
 	expected *authority.Record, condition *entity.PublicUintCondition,
 ) (mesh.Authority, error) {
+	waitStarted := time.Now()
 	unlock := n.lockAuthorityWrite(command.Target, true)
 	defer unlock()
+	admitted := time.Now()
+	n.load.velocityInput[velocityInputLockWait].observe(admitted.Sub(waitStarted))
 	var next authority.Record
 	var replayed bool
 	var err error
@@ -134,13 +137,17 @@ func (n *Node) commandVelocityLocal(ctx context.Context, command entity.Command,
 	default:
 		next, replayed, err = n.store.CommitLocalVelocity(ctx, n.identity(), n.member.Cell, key, command)
 	}
+	n.load.velocityInput[velocityInputStore].observe(time.Since(admitted))
 	if err != nil {
 		return mesh.Authority{}, err
 	}
 	if replayed {
 		return next.Authority, nil
 	}
-	return next.Authority, n.install(next)
+	publishStarted := time.Now()
+	err = n.install(next)
+	n.load.velocityInput[velocityInputPublish].observe(time.Since(publishStarted))
+	return next.Authority, err
 }
 
 func (n *Node) applyDurable(ctx context.Context, current authority.Record, command entity.Command,

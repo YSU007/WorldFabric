@@ -16,6 +16,7 @@ type loadCounters struct {
 	tickFailures           atomic.Uint64
 	tickStages             [tickStageCount]tickStageMetrics
 	motionLockWait         [motionLockPathCount]durationHistogram
+	velocityInput          [velocityInputPartCount]durationHistogram
 	localReal              atomic.Int64
 	handoffs               atomic.Uint64
 	handoffFailures        atomic.Uint64

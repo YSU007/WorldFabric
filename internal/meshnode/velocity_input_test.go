@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -230,6 +231,17 @@ func TestGuardedMMOVelocityUsesOneWorkerCallAndDoesNotReplayUnknown(t *testing.T
 		t.Fatal(err)
 	}
 	kv.assertCalls(t, 0, 1, 1)
+	var metrics strings.Builder
+	node.load.writeVelocityInputMetrics(&metrics)
+	for _, want := range []string{
+		`dwe_world_velocity_input_duration_seconds_count{part="lock_wait"} 4`,
+		`dwe_world_velocity_input_duration_seconds_count{part="authority_store"} 4`,
+		`dwe_world_velocity_input_duration_seconds_count{part="publish"} 1`,
+	} {
+		if !strings.Contains(metrics.String(), want+"\n") {
+			t.Fatalf("velocity metrics omitted %s", want)
+		}
+	}
 }
 
 func TestGuardedMMOVelocityFallsBackAfterAuthorityMoves(t *testing.T) {

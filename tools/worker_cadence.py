@@ -35,6 +35,8 @@ _FAILURES = "dwe_world_tick_failures_total"
 _MIN_GATE_COVERAGE = 0.8
 _MAX_UINT64 = (1 << 64) - 1
 _OPTIONAL_HISTOGRAMS = {
+    "velocity_input": ("dwe_world_velocity_input_duration_seconds", "part",
+                       ("lock_wait", "authority_store", "publish")),
     "motion_lock_wait": ("dwe_world_motion_lock_wait_seconds", "path", ("tick", "command")),
     "durable_tick_stages": ("dwe_world_durable_tick_stage_duration_seconds", "stage",
                             ("sample", "motion_batch", "entity_jobs", "publish")),

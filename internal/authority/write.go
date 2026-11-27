@@ -154,27 +154,44 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 func (s *Store) commitResolved(ctx context.Context, get readKey, current Record, memberCheck authoritykv.Check, change Update,
 	receipt authoritykv.Write,
 ) (Record, bool, error) {
+	plan, err := s.planResolved(ctx, get, current, memberCheck, change, receipt)
+	if err != nil {
+		return Record{}, false, err
+	}
+	return s.writeRecordAtRevision(ctx, plan.record, plan.before, plan.checks, plan.writes)
+}
+
+type resolvedCommit struct {
+	record Record
+	before workRecipients
+	checks []authoritykv.Check
+	writes []authoritykv.Write
+}
+
+func (s *Store) planResolved(ctx context.Context, get readKey, current Record, memberCheck authoritykv.Check, change Update,
+	receipt authoritykv.Write,
+) (resolvedCommit, error) {
 	if current.Deleted {
-		return Record{}, false, ErrNotFound
+		return resolvedCommit{}, ErrNotFound
 	}
 	if inProgress(current.Migration) {
-		return Record{}, false, ErrFrozen
+		return resolvedCommit{}, ErrFrozen
 	}
 	id := current.Authority.Entity
 	if !stateAdvances(current.State, change.State) || !validTimers(id, change.Timers) ||
 		(change.Deleted && len(change.Timers) != 0) ||
 		(!change.Deleted && !preservesJoinExpiry(current.Timers, change.Timers)) {
-		return Record{}, false, ErrConflict
+		return resolvedCommit{}, ErrConflict
 	}
 	topology, err := s.readTopology(ctx, get)
 	if err != nil {
-		return Record{}, false, err
+		return resolvedCommit{}, err
 	}
 	if topology.frozen(current.Authority.Cell) {
-		return Record{}, false, ErrFrozen
+		return resolvedCommit{}, ErrFrozen
 	}
 	if !topology.allows(current.Authority.Node, current.Authority.Cell, change.State.Position) {
-		return Record{}, false, ErrFenced
+		return resolvedCommit{}, ErrFenced
 	}
 	checks := []authoritykv.Check{s.recordCheck(current), memberCheck, s.topologyCheck(topology)}
 	before := workTargets(current)
@@ -187,11 +204,11 @@ func (s *Store) commitResolved(ctx context.Context, get readKey, current Record,
 		key, _ := canonicalKey(*change.Key) // Already validated in the receipt lookup.
 		receipt, err = completeReceipt(receipt, key, current, change.Outcome, change.Effect)
 		if err != nil {
-			return Record{}, false, err
+			return resolvedCommit{}, err
 		}
 		writes = append(writes, receipt)
 	}
-	return s.writeRecordAtRevision(ctx, current, before, checks, writes)
+	return resolvedCommit{record: current, before: before, checks: checks, writes: writes}, nil
 }
 
 // ResolveCommand reads the published authority and the receipt for routing a

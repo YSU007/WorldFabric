@@ -231,14 +231,11 @@ func (s *Store) writeRecordAtRevision(ctx context.Context, r Record, before work
 }
 
 func (s *Store) persistRecord(ctx context.Context, r Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write, useWriteRevision bool) (Record, bool, error) {
-	data, err := json.Marshal(r)
+	writes, err := s.recordWrites(r, before, writes)
 	if err != nil {
 		return Record{}, false, err
 	}
-	id := r.Authority.Entity
-	writes = s.workUpdates(writes, before, r)
-	key := s.recordKey(id)
-	writes = append(writes, authoritykv.Write{Key: key, Data: data})
+	row := writes[len(writes)-1]
 	if backend, ok := s.kv.(authoritykv.RevisionStore); useWriteRevision && ok {
 		committed, revision, err := backend.TransactRevision(ctx, checks, writes)
 		if err != nil || !committed {
@@ -246,7 +243,7 @@ func (s *Store) persistRecord(ctx context.Context, r Record, before workRecipien
 		}
 		if revision > 0 {
 			// Decode the committed bytes to preserve copies and normalization.
-			stored, err := decodeRecord(authoritykv.Value{Key: key, Revision: revision, Data: data})
+			stored, err := decodeRecord(authoritykv.Value{Key: row.Key, Revision: revision, Data: row.Data})
 			return stored, true, err
 		}
 	} else {
@@ -256,8 +253,18 @@ func (s *Store) persistRecord(ctx context.Context, r Record, before workRecipien
 		}
 	}
 	// Read back the committed row when the caller or backend does not use write revisions.
-	current, err := s.Get(ctx, id)
+	current, err := s.Get(ctx, r.Authority.Entity)
 	return current, true, err
+}
+
+// recordWrites appends the work index changes, with the encoded record last.
+func (s *Store) recordWrites(r Record, before workRecipients, writes []authoritykv.Write) ([]authoritykv.Write, error) {
+	data, err := json.Marshal(r)
+	if err != nil {
+		return nil, err
+	}
+	writes = s.workUpdates(writes, before, r)
+	return append(writes, authoritykv.Write{Key: s.recordKey(r.Authority.Entity), Data: data}), nil
 }
 
 func (s *Store) recordCheck(r Record) authoritykv.Check {

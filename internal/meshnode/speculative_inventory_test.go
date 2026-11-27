@@ -3,6 +3,8 @@ package meshnode
 import (
 	"context"
 	"errors"
+	"os"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -10,20 +12,34 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
 
+type speculativeInventoryBackend interface {
+	authoritykv.ScopedStore
+	authoritykv.RevisionStore
+}
+
 type speculativeInventoryKV struct {
-	*authoritykv.Memory
-	gateRead  atomic.Bool
-	loseWrite atomic.Bool
-	captured  chan struct{}
-	release   chan struct{}
+	speculativeInventoryBackend
+	gateRead     atomic.Bool
+	loseWrite    atomic.Bool
+	lostRevision atomic.Int64
+	captured     chan struct{}
+	release      chan struct{}
+}
+
+func (kv *speculativeInventoryKV) ListRevisionWithPageSize(ctx context.Context, prefix string, pageSize int) ([]authoritykv.Value, int64, error) {
+	if paged, ok := kv.speculativeInventoryBackend.(authoritykv.PagedStore); ok {
+		return paged.ListRevisionWithPageSize(ctx, prefix, pageSize)
+	}
+	return kv.ListRevision(ctx, prefix)
 }
 
 func (kv *speculativeInventoryKV) GetMany(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
-	rows, err := kv.Memory.GetMany(ctx, keys)
+	rows, err := kv.speculativeInventoryBackend.GetMany(ctx, keys)
 	if err == nil && len(keys) > 0 && strings.Contains(keys[0], "/records/") && kv.gateRead.Swap(false) {
 		close(kv.captured)
 		select {
@@ -36,17 +52,18 @@ func (kv *speculativeInventoryKV) GetMany(ctx context.Context, keys []string) ([
 }
 
 func (kv *speculativeInventoryKV) TransactRevision(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, int64, error) {
-	ok, revision, err := kv.Memory.TransactRevision(ctx, checks, writes)
+	ok, revision, err := kv.speculativeInventoryBackend.TransactRevision(ctx, checks, writes)
 	if ok && err == nil && kv.loseWrite.Swap(false) {
+		kv.lostRevision.Store(revision)
 		return false, 0, authoritykv.ErrResultUnknown
 	}
 	return ok, revision, err
 }
 
-func newSpeculativeInventoryFixture(t *testing.T) (*Node, *speculativeInventoryKV) {
+func newSpeculativeInventoryFixture(t *testing.T, backend speculativeInventoryBackend) (*Node, *speculativeInventoryKV) {
 	t.Helper()
 	kv := &speculativeInventoryKV{
-		Memory: authoritykv.NewMemory(), captured: make(chan struct{}), release: make(chan struct{}),
+		speculativeInventoryBackend: backend, captured: make(chan struct{}), release: make(chan struct{}),
 	}
 	n := newTickFixtureWithWorkIndex(t, kv, true)
 	n.config.DurableSpeculativeInventory = true
@@ -54,11 +71,28 @@ func newSpeculativeInventoryFixture(t *testing.T) (*Node, *speculativeInventoryK
 }
 
 func TestSpeculativeInventoryRetriesAfterProtectedCommand(t *testing.T) {
+	testSpeculativeInventoryRetriesAfterProtectedCommand(t, authoritykv.NewMemory())
+}
+
+func TestNativeSpeculativeInventoryRetriesAfterProtectedCommand(t *testing.T) {
+	endpoints := os.Getenv("DWE_TEST_ETCD")
+	if testing.Short() || endpoints == "" {
+		t.Skip("set DWE_TEST_ETCD to an isolated etcd endpoint or comma-separated members")
+	}
+	backend, err := authoritykv.NewEtcd(strings.Split(endpoints, ","), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	testSpeculativeInventoryRetriesAfterProtectedCommand(t, backend)
+}
+
+func testSpeculativeInventoryRetriesAfterProtectedCommand(t *testing.T, backend speculativeInventoryBackend) {
+	t.Helper()
 	for _, name := range []string{"acknowledged", "unknown"} {
 		t.Run(name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			n, kv := newSpeculativeInventoryFixture(t)
+			n, kv := newSpeculativeInventoryFixture(t, backend)
 			start := tickMover(t, n)
 			kv.gateRead.Store(true)
 			tick := make(chan error, 1)
@@ -89,6 +123,16 @@ func TestSpeculativeInventoryRetriesAfterProtectedCommand(t *testing.T) {
 			case <-ctx.Done():
 				t.Fatalf("protected command was blocked during prefetch: %v", ctx.Err())
 			}
+			protected := readTickMover(t, n, start.Authority.Entity)
+			if protected.Revision <= start.Revision || protected.Authority != start.Authority || protected.Fencing != start.Fencing ||
+				protected.State.Version != start.State.Version+1 || protected.State.ViewVersion != start.State.ViewVersion ||
+				protected.State.Position != start.State.Position || protected.State.Velocity != request.Command.Vector {
+				t.Fatalf("protected command did not commit exactly one fenced velocity change: %+v", protected)
+			}
+			lost := kv.lostRevision.Load()
+			if (name == "unknown" && lost != protected.Revision) || (name == "acknowledged" && lost != 0) {
+				t.Fatalf("acknowledgement gate witnessed revision %d for protected revision %d", lost, protected.Revision)
+			}
 			close(kv.release)
 			select {
 			case err := <-tick:
@@ -99,8 +143,10 @@ func TestSpeculativeInventoryRetriesAfterProtectedCommand(t *testing.T) {
 				t.Fatalf("tick did not complete after invalidation: %v", ctx.Err())
 			}
 			current := readTickMover(t, n, start.Authority.Entity)
-			if current.State.Version != start.State.Version+2 || current.State.Velocity != request.Command.Vector ||
-				current.State.Position.X != .002 || n.known[current.Authority.Entity].revision != current.Revision {
+			if current.Authority != start.Authority || current.Fencing != start.Fencing || current.Revision <= protected.Revision ||
+				current.State.Version != protected.State.Version+1 || current.State.ViewVersion != protected.State.ViewVersion+1 ||
+				current.State.Velocity != request.Command.Vector || current.State.Position != (foundation.Vec2{X: .002}) ||
+				n.known[current.Authority.Entity].revision != current.Revision {
 				t.Fatalf("tick did not make one fresh motion step: %+v", current)
 			}
 			if n.motionGen.Load() != 1 || n.load.motionBatches.rows.Load() != 1 {
@@ -120,6 +166,22 @@ func TestSpeculativeInventoryRetriesAfterProtectedCommand(t *testing.T) {
 			if replayed := readTickMover(t, n, start.Authority.Entity); replayed.Revision != current.Revision {
 				t.Fatal("original operation committed again")
 			}
+			var receipts int
+			if _, err := n.store.ReplayJournal(ctx, 0, func(entry authority.JournalEntry) error {
+				if entry.Entity != start.Authority.Entity || entry.ID != key.ID || entry.Digest != key.Digest ||
+					entry.Outcome != authority.Applied || entry.Revision != protected.Revision ||
+					entry.Owner != start.Authority.Node || entry.Epoch != start.Authority.Epoch ||
+					entry.Version != protected.State.Version || entry.ViewVersion != protected.State.ViewVersion ||
+					!reflect.DeepEqual(entry.Effect, &request.Command) {
+					t.Fatalf("unexpected protected command receipt: %+v", entry)
+				}
+				receipts++
+				return nil
+			}); err != nil || receipts != 1 {
+				t.Fatalf("wanted one original receipt, got %d: %v", receipts, err)
+			}
+			t.Logf("protected revision %d, motion revision %d, original receipt revision %d",
+				protected.Revision, current.Revision, protected.Revision)
 		})
 	}
 }
@@ -127,7 +189,7 @@ func TestSpeculativeInventoryRetriesAfterProtectedCommand(t *testing.T) {
 func TestSpeculativeInventoryCancellationReleasesBarrier(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	n, kv := newSpeculativeInventoryFixture(t)
+	n, kv := newSpeculativeInventoryFixture(t, authoritykv.NewMemory())
 	start := tickMover(t, n)
 	kv.gateRead.Store(true)
 	tick := make(chan error, 1)

@@ -189,6 +189,21 @@ func (n *Node) applyDurable(ctx context.Context, current authority.Record, comma
 	return n.store.Commit(ctx, n.identity(), current, change)
 }
 
+type tickPass uint8
+
+const (
+	tickMotion tickPass = 1 << iota
+	tickEvents
+	tickCombined = tickMotion | tickEvents
+)
+
+func (n *Node) observePassStage(pass tickPass, stage tickStage, started time.Time, err error) {
+	// Extra polls must not contribute to fixed Tick phase metrics.
+	if pass != tickEvents {
+		n.load.observeTickStage(stage, started, err)
+	}
+}
+
 type motionTick struct {
 	records          []authority.Record
 	work             authority.WorkSnapshot
@@ -198,16 +213,16 @@ type motionTick struct {
 	motionReadback   bool
 }
 
-func (n *Node) durableTick(ctx context.Context) error {
-	sample, failures := n.sampleAndMove(ctx)
+func (n *Node) durableTick(ctx context.Context, pass tickPass) error {
+	sample, failures := n.sampleAndMove(ctx, pass)
 	if sample == nil {
 		return failures
 	}
 	jobStart := time.Now()
 	jobCtx, endJobs := telemetry.StartWorkerSpan(ctx, "world.tick.entity_jobs")
-	witnessedTopology, jobFailures := n.runTickJobs(jobCtx, sample.records, sample.jobs, sample.now)
+	witnessedTopology, jobFailures := n.runTickJobs(jobCtx, sample.records, sample.jobs, sample.now, pass)
 	endJobs(jobFailures)
-	n.load.observeTickStage(tickStageEntityJobs, jobStart, jobFailures)
+	n.observePassStage(pass, tickStageEntityJobs, jobStart, jobFailures)
 	publishStart := time.Now()
 	publishCtx, endPublish := telemetry.StartWorkerSpan(ctx, "world.tick.publish")
 	// Slow jobs and motion readbacks can load fresh canonical rows after
@@ -216,7 +231,7 @@ func (n *Node) durableTick(ctx context.Context) error {
 	if len(sample.jobs) != 0 || sample.motionReadback {
 		if err := n.checkTickProjectionTopology(publishCtx, sample.topologyRevision, witnessedTopology); err != nil {
 			endPublish(err)
-			n.load.observeTickStage(tickStagePublish, publishStart, err)
+			n.observePassStage(pass, tickStagePublish, publishStart, err)
 			return errors.Join(failures, jobFailures, err)
 		}
 	}
@@ -231,7 +246,7 @@ func (n *Node) durableTick(ctx context.Context) error {
 		n.markProjectedTopology(sample.topologyRevision)
 	}
 	endPublish(publishErr)
-	n.load.observeTickStage(tickStagePublish, publishStart, publishErr)
+	n.observePassStage(pass, tickStagePublish, publishStart, publishErr)
 	return errors.Join(failures, jobFailures, publishErr)
 }
 
@@ -254,12 +269,14 @@ func (n *Node) checkTickProjectionTopology(ctx context.Context, sampled, witness
 
 // Keep writes that only mutate the current cell off the read-to-CAS window.
 // A slow job, including an oversized batch fallback, never executes here.
-func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
+func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, error) {
 	sampleStart := time.Now()
 	sampleCtx, endSample := telemetry.StartWorkerSpan(ctx, "world.tick.sample")
-	n.motionMu.Lock()
-	defer n.motionMu.Unlock()
-	n.load.motionLockWait[motionLockTick].observe(time.Since(sampleStart))
+	if pass != tickEvents {
+		n.motionMu.Lock()
+		defer n.motionMu.Unlock()
+		n.load.motionLockWait[motionLockTick].observe(time.Since(sampleStart))
+	}
 	var records []authority.Record
 	var work authority.WorkSnapshot
 	var revision int64
@@ -279,15 +296,17 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 		}
 		if err != nil {
 			endSample(err)
-			n.load.observeTickStage(tickStageSample, sampleStart, err)
+			n.observePassStage(pass, tickStageSample, sampleStart, err)
 			return nil, err
 		}
 	}
-	integrate := n.config.SimulationMode != simulation.EventDriven
+	integrate := pass&tickMotion != 0 && n.config.SimulationMode != simulation.EventDriven
 	var workTopology *authority.WorkTickTopology
 	var workStats authority.WorkTickSampleStats
 	if n.workIndex != nil {
 		switch {
+		case pass == tickEvents && n.config.FusedWorkTickRead:
+			work, workTopology, workStats, err = n.workIndex.ListForFusedEventPoll(sampleCtx, n.identity())
 		case n.config.RevisionHintedWorkRead:
 			work, workTopology, workStats, err = n.workIndex.ListForRevisionHintedFusedTick(sampleCtx, n.identity(), integrate)
 		case n.config.FusedWorkTickRead:
@@ -295,7 +314,7 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 		default:
 			work, workTopology, workStats, err = n.workIndex.ListForTick(sampleCtx, n.identity(), integrate)
 		}
-		if n.config.FusedWorkTickRead {
+		if n.config.FusedWorkTickRead && pass != tickEvents {
 			n.load.workTickSample.observeFusion(workStats)
 		}
 		records, revision = work.Records, work.Revision
@@ -311,11 +330,11 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 		withMotion := integrate && n.hasLocalMotion(records, now)
 		top, writer, err = n.sampledTopology(sampleCtx, before, revision, revisioned, withMotion, workTopology)
 	}
-	if workStats.MarkerAttempted {
+	if workStats.MarkerAttempted && pass != tickEvents {
 		n.load.workTickSample.observe(workStats, topologyAttempted, workTopology != nil)
 	}
 	endSample(err)
-	n.load.observeTickStage(tickStageSample, sampleStart, err)
+	n.observePassStage(pass, tickStageSample, sampleStart, err)
 	if err != nil {
 		return nil, err
 	}
@@ -342,7 +361,7 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 		if err := ctx.Err(); err != nil {
 			failures = errors.Join(failures, err)
 			endMotion(failures)
-			n.load.observeTickStage(tickStageMotionBatch, motionStart, failures)
+			n.observePassStage(pass, tickStageMotionBatch, motionStart, failures)
 			return nil, failures
 		}
 		if record.Deleted {
@@ -362,14 +381,21 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 			}
 			continue
 		}
-		if !n.owns(record) || record.HasDueTimer(now) || (integrate && record.State.Velocity != (foundation.Vec2{})) ||
-			(record.Migration != nil && unfinished(record.Migration.Stage)) {
+		if !n.owns(record) || (record.Migration != nil && unfinished(record.Migration.Stage)) {
+			jobs = append(jobs, i)
+			continue
+		}
+		if record.HasDueTimer(now) {
+			if pass&tickEvents != 0 {
+				jobs = append(jobs, i)
+			}
+		} else if integrate && record.State.Velocity != (foundation.Vec2{}) {
 			jobs = append(jobs, i)
 		}
 	}
 	flush()
 	endMotion(failures)
-	n.load.observeTickStage(tickStageMotionBatch, motionStart, failures)
+	n.observePassStage(pass, tickStageMotionBatch, motionStart, failures)
 	return &motionTick{
 		records: records, work: work, jobs: jobs, now: now, topologyRevision: top.revision, motionReadback: motionReadback,
 	}, failures
@@ -460,9 +486,27 @@ func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, 
 	return false, nil
 }
 
-func (n *Node) tickEntity(ctx context.Context, current authority.Record, now time.Time) (authority.Record, error) {
-	// Before applying motion, consume due timers one by one using the same
-	// authoritative commit and receipt transaction as external commands.
+func (n *Node) tickEntity(ctx context.Context, current authority.Record, now time.Time, pass tickPass) (authority.Record, error) {
+	if pass&tickEvents != 0 {
+		next, err := n.fireDueTimers(ctx, current, now)
+		if err != nil {
+			return next, err
+		}
+		current = next
+	}
+	// In split-cadence Hybrid, a due timer can hold one entity's velocity.
+	// Recheck the canonical row after taking its write stripe.
+	if pass&tickMotion == 0 || n.config.SimulationMode == simulation.EventDriven ||
+		!n.owns(current) || !current.BeforeMotion(now) {
+		return current, nil
+	}
+	command := current.ConstrainedMotionCommand(n.config.Bounds, n.config.TickInterval, n.motionConstraint)
+	return n.applyDurable(ctx, current, command, current.Timers, nil)
+}
+
+func (n *Node) fireDueTimers(ctx context.Context, current authority.Record, now time.Time) (authority.Record, error) {
+	// Consume due timers one by one using the same authoritative commit
+	// and receipt transaction as external commands.
 	for len(current.Timers) > 0 && n.owns(current) && !current.Deleted {
 		due := 0
 		for i, timer := range current.Timers {
@@ -502,12 +546,7 @@ func (n *Node) tickEntity(ctx context.Context, current authority.Record, now tim
 		}
 		current = next
 	}
-	s := current.State
-	if !n.owns(current) || current.Deleted || n.config.SimulationMode == simulation.EventDriven || s.Velocity == (foundation.Vec2{}) {
-		return current, nil
-	}
-	command := current.ConstrainedMotionCommand(n.config.Bounds, n.config.TickInterval, n.motionConstraint)
-	return n.applyDurable(ctx, current, command, current.Timers, nil)
+	return current, nil
 }
 
 func peerCommandError(err error) error {

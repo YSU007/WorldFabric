@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
@@ -87,6 +88,60 @@ func TestFusedWorkTickUsesLatestSampleAndColdProof(t *testing.T) {
 	}
 	if top, writer, err := proof.Topology(ctx, true); err != nil || top.Revision > work.Revision || writer == nil || kv.point != 0 {
 		t.Fatalf("fused snapshot lost self-contained topology and member proof: %+v, %v", top, err)
+	}
+}
+
+func TestFusedEventPollKeepsFreshTimersAndMotionPredictions(t *testing.T) {
+	ctx, now := context.Background(), time.Unix(10_000, 0).UTC()
+	s, index, actor, fused, _, hot := fusedTickFixture(t)
+	kv := &revisionHintTestKV{fusedTickReads: fused}
+	s.kv = kv
+	initial, writer, _ := readRevisionHintTick(t, index, actor)
+	moved, err := writer.Commit(ctx, initial.Records[1:], now, time.Second)
+	hints := index.motionHints.Load()
+	if err != nil || len(moved) != 1 || hints == nil {
+		t.Fatalf("seed an acknowledged motion hint: %v", err)
+	}
+	timer := Timer{ID: "pending", At: now.Add(time.Hour),
+		Command: entity.Command{Target: hot.State.ID, Kind: entity.Move, Vector: foundation.Vec2{X: 6}}}
+	withTimer, err := s.Commit(ctx, actor, moved[0], Update{State: moved[0].State, Timers: []Timer{timer}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	kv.fused, kv.exact, kv.point = nil, nil, 0
+	work, proof, stats, err := index.ListForFusedEventPoll(ctx, actor)
+	if err != nil || proof == nil || !stats.FusionUsed || stats.RevisionHintAttempted || len(kv.hints) != 0 ||
+		len(kv.fused) != 1 || len(kv.exact) != 0 || kv.point != 0 || index.motionHints.Load() != hints ||
+		len(work.Records) != 2 {
+		t.Fatalf("event poll did not use current fused rows: %+v, %v", stats, err)
+	}
+	eventRow := work.Records[1]
+	if eventRow.Authority.Entity != hot.State.ID || eventRow.Revision != withTimer.Revision ||
+		!slices.EqualFunc(eventRow.Timers, []Timer{timer}, equalTimer) ||
+		slices.ContainsFunc(work.Records, func(row Record) bool { return row.tickBase != nil }) {
+		t.Fatalf("event poll missed timer or attached motion provenance: %+v", eventRow)
+	}
+	if top, eventWriter, err := proof.Topology(ctx, false); err != nil || top.Revision <= 0 ||
+		top.Revision > work.Revision || eventWriter != nil || kv.point != 0 {
+		t.Fatalf("event poll lost its read-only topology proof: %+v, %v", top, err)
+	}
+
+	position := foundation.Vec2{X: 3}
+	state := withTimer.State
+	if err := state.ApplyKinematics(entity.Command{Target: hot.State.ID, Kind: entity.Move, Vector: position}); err != nil {
+		t.Fatal(err)
+	}
+	latest, err := s.Commit(ctx, actor, withTimer, Update{State: state, Timers: withTimer.Timers})
+	if err != nil {
+		t.Fatal(err)
+	}
+	motion, nextWriter, nextStats := readRevisionHintTick(t, index, actor)
+	if !nextStats.FusionUsed || !nextStats.RevisionHintAttempted || nextStats.RevisionHintVerified != 0 ||
+		len(kv.hints) != 1 || len(motion.Records) != 2 || motion.Records[1].Revision != latest.Revision ||
+		motion.Records[1].State.Position != position || nextWriter.Accepts(eventRow, now, time.Second) ||
+		!nextWriter.Accepts(motion.Records[1], now, time.Second) {
+		t.Fatalf("event poll discarded predictions or the next motion read used stale state: %+v", nextStats)
 	}
 }
 

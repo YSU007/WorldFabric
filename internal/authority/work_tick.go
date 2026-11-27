@@ -70,6 +70,12 @@ func (w *WorkIndex) ListForFusedTick(ctx context.Context, actor mesh.Identity, f
 	return w.listForTick(ctx, actor, forMotion, forMotion, false)
 }
 
+// ListForFusedEventPoll reads current canonical rows and maintains hot
+// predictions for the next sample without reusing motion write hints.
+func (w *WorkIndex) ListForFusedEventPoll(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	return w.listForTick(ctx, actor, false, true, false)
+}
+
 // ListForRevisionHintedFusedTick reuses acknowledged motion rows only
 // after their exact revisions are proved in the current fused snapshot.
 func (w *WorkIndex) ListForRevisionHintedFusedTick(ctx context.Context, actor mesh.Identity, forMotion bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {

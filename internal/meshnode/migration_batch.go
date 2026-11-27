@@ -133,7 +133,7 @@ func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Re
 	return batch, err
 }
 
-func (n *Node) runTickHandoffBatch(ctx context.Context, records []authority.Record, task tickHandoffTask, now time.Time) (_ int64, handoffErr error) {
+func (n *Node) runTickHandoffBatch(ctx context.Context, records []authority.Record, task tickHandoffTask, now time.Time, pass tickPass) (_ int64, handoffErr error) {
 	ctx, endHandoff := telemetry.StartWorkerSpan(ctx, "world.handoff.batch")
 	defer func() { endHandoff(handoffErr) }()
 	started := time.Now()
@@ -146,7 +146,7 @@ func (n *Node) runTickHandoffBatch(ctx context.Context, records []authority.Reco
 		if ctx.Err() != nil {
 			return 0, ctx.Err()
 		}
-		return 0, n.runScalarHandoffJobs(ctx, records, task.indices, now)
+		return 0, n.runScalarHandoffJobs(ctx, records, task.indices, now, pass)
 	}
 	participants := uint64(len(batch.indices))
 	n.load.handoffBatches.Add(1)
@@ -162,15 +162,15 @@ func (n *Node) runTickHandoffBatch(ctx context.Context, records []authority.Reco
 	}
 	n.load.handoffNanos.Add(int64(time.Since(started)) * int64(participants))
 	if len(batch.skipped) != 0 {
-		return 0, errors.Join(err, n.runScalarHandoffJobs(ctx, records, batch.skipped, now))
+		return 0, errors.Join(err, n.runScalarHandoffJobs(ctx, records, batch.skipped, now, pass))
 	}
 	return witnessedTopology, err
 }
 
-func (n *Node) runScalarHandoffJobs(ctx context.Context, records []authority.Record, indices []int, now time.Time) error {
+func (n *Node) runScalarHandoffJobs(ctx context.Context, records []authority.Record, indices []int, now time.Time, pass tickPass) error {
 	var failures error
 	for _, i := range indices {
-		next, err := n.runTickJob(ctx, records[i], now)
+		next, err := n.runTickJob(ctx, records[i], now, pass)
 		records[i] = next
 		if err != nil {
 			failures = errors.Join(failures, err)

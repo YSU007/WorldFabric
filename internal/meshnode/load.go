@@ -12,8 +12,8 @@ import (
 )
 
 type loadCounters struct {
-	ticks                  atomic.Uint64
-	tickFailures           atomic.Uint64
+	movementTick           cadenceCounters
+	eventPoll              cadenceCounters
 	tickStages             [tickStageCount]tickStageMetrics
 	motionLockWait         [motionLockPathCount]durationHistogram
 	motionBatches          motionBatchCounters
@@ -28,8 +28,6 @@ type loadCounters struct {
 	handoffBatchStages     [handoffBatchStageCount]tickStageMetrics
 	handoffBatchPrepare    [handoffPreparePartCount]durationHistogram
 
-	tickLength atomic.Int64
-	tickLag    atomic.Int64
 	inflight   atomic.Int64
 	aoiPairs   atomic.Int64
 	wireBytes  atomic.Uint64
@@ -39,6 +37,13 @@ type loadCounters struct {
 
 	mu       sync.Mutex
 	previous loadSample
+}
+
+type cadenceCounters struct {
+	attempts atomic.Uint64
+	failures atomic.Uint64
+	length   atomic.Int64
+	lag      atomic.Int64
 }
 
 type spatialCost struct {
@@ -121,7 +126,7 @@ func (n *Node) collectCosts(records []authority.Record) {
 func (n *Node) loadReport() loadReport {
 	c := &n.load
 	result := loadReport{
-		Cell: n.member.Cell, TickDuration: time.Duration(c.tickLength.Load()), TickLag: time.Duration(c.tickLag.Load()),
+		Cell: n.member.Cell, TickDuration: time.Duration(c.movementTick.length.Load()), TickLag: time.Duration(c.movementTick.lag.Load()),
 		Observers: int(c.inflight.Load()), AOIPairs: int(c.aoiPairs.Load()),
 	}
 	if costs := c.entities.Load(); costs != nil {

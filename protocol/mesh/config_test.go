@@ -1,12 +1,78 @@
 package mesh
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/simulation"
 )
+
+func TestConfigHybridEventInterval(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
+	config := Config{
+		World: "world", Space: "space", Bounds: bounds,
+		Assignments: []Assignment{{Cell: "cell", Node: "node", Bounds: bounds}},
+		Secret:      "peer", ClientToken: "client", ChunkSize: 16, IndexSize: 16,
+		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
+	}
+	for _, tc := range []struct {
+		name     string
+		mode     simulation.Mode
+		interval time.Duration
+		valid    bool
+	}{
+		{"legacy default", "", 0, true},
+		{"legacy fixed", simulation.FixedTick, 0, true},
+		{"legacy event", simulation.EventDriven, 0, true},
+		{"legacy hybrid", simulation.Hybrid, 0, true},
+		{"hybrid faster", simulation.Hybrid, time.Millisecond, true},
+		{"hybrid equal", simulation.Hybrid, time.Second, true},
+		{"hybrid slower", simulation.Hybrid, 2 * time.Second, true},
+		{"hybrid negative", simulation.Hybrid, -time.Nanosecond, false},
+		{"requires explicit mode", "", time.Second, false},
+		{"rejects fixed", simulation.FixedTick, time.Second, false},
+		{"rejects event", simulation.EventDriven, time.Second, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			checked := config
+			checked.SimulationMode, checked.HybridEventInterval = tc.mode, tc.interval
+			if _, err := checked.Layout(); (err == nil) != tc.valid {
+				t.Fatalf("layout valid=%t, error=%v", tc.valid, err)
+			}
+		})
+	}
+
+	path := filepath.Join(t.TempDir(), "mesh.json")
+	for _, interval := range []time.Duration{0, 250 * time.Millisecond} {
+		config.SimulationMode = simulation.Hybrid
+		config.HybridEventInterval = interval
+		data, err := json.Marshal(config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var wire map[string]json.RawMessage
+		if err := json.Unmarshal(data, &wire); err != nil {
+			t.Fatal(err)
+		}
+		if raw, present := wire["hybrid_event_interval"]; present != (interval != 0) ||
+			(present && string(raw) != fmt.Sprint(interval.Nanoseconds())) {
+			t.Fatalf("wire interval=%s present=%t for %s", raw, present, interval)
+		}
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := LoadConfig(path)
+		if err != nil || loaded.HybridEventInterval != interval || len(loaded.StoreEndpoints) != 0 {
+			t.Fatalf("config without store endpoints: interval=%s endpoints=%v error=%v",
+				loaded.HybridEventInterval, loaded.StoreEndpoints, err)
+		}
+	}
+}
 
 func TestConfigBoundsDurableTickParallelism(t *testing.T) {
 	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}

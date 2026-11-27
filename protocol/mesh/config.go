@@ -63,7 +63,8 @@ type Config struct {
 	ChunkCacheBytes        int                `json:"chunk_cache_bytes,omitempty"`
 	IndexSize              float64            `json:"index_size"`
 	SimulationMode         simulation.Mode    `json:"simulation_mode,omitempty"`
-	TickInterval           time.Duration      `json:"tick_interval"` // nanoseconds
+	TickInterval           time.Duration      `json:"tick_interval"`                   // nanoseconds
+	HybridEventInterval    time.Duration      `json:"hybrid_event_interval,omitempty"` // nanoseconds, zero uses the legacy cadence
 	EventLimit             int                `json:"event_limit"`
 	HistoryLimit           int                `json:"history_limit"`
 	CacheLimit             int                `json:"cache_limit"`
@@ -127,6 +128,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 		c.TickInterval <= 0 || c.EventLimit <= 0 || c.HistoryLimit <= 0 ||
 		c.CacheLimit <= 0 || c.CacheMaxAge <= 0 || c.ChunkCacheBytes < 0 || c.ChunkCacheBytes > maxChunkCacheBytes {
 		return nil, errors.New("invalid mesh configuration")
+	}
+	if c.HybridEventInterval < 0 || (c.HybridEventInterval > 0 && c.SimulationMode != simulation.Hybrid) {
+		return nil, errors.New("hybrid_event_interval must be positive and requires simulation_mode hybrid when set")
 	}
 	if c.DurableTargetCommit && !c.DurableHandoffBatch {
 		return nil, errors.New("durable_target_commit requires durable_handoff_batch")

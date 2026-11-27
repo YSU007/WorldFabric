@@ -73,7 +73,7 @@ func TestDurableTickJobConcurrency(t *testing.T) {
 			}
 			done := make(chan error, 1)
 			go func() {
-				_, err := n.runTickJobs(ctx, records, jobs, time.Now())
+				_, err := n.runTickJobs(ctx, records, jobs, time.Now(), tickCombined)
 				done <- err
 			}()
 			for range tc.expected {
@@ -163,7 +163,7 @@ func TestDurableTickJobSkipsEarlierEpochAfterReturn(t *testing.T) {
 	if !source.owns(returned) || returned.Authority.Epoch != original.Authority.Epoch+2 {
 		t.Fatal("entity did not return with a new authority epoch")
 	}
-	next, err := source.runTickJob(ctx, original, cutoff)
+	next, err := source.runTickJob(ctx, original, cutoff, tickCombined)
 	if err != nil {
 		t.Fatal(err)
 	}

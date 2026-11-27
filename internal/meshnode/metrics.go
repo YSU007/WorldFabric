@@ -31,8 +31,18 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	label := workerMetricLabelEscaper.Replace
 	fmt.Fprintf(out, "# HELP dwe_world_worker_info Identity of the Worker exporting the metrics.\n# TYPE dwe_world_worker_info gauge\ndwe_world_worker_info{world=\"%s\",space=\"%s\",node=\"%s\",cell=\"%s\",incarnation=\"%s\"} 1\n",
 		label(string(n.config.World)), label(string(n.config.Space)), label(string(n.member.Node)), label(string(n.member.Cell)), label(n.member.Incarnation))
-	fmt.Fprintf(out, "# HELP dwe_world_ticks_total Number of worker tick attempts.\n# TYPE dwe_world_ticks_total counter\ndwe_world_ticks_total %d\n", c.ticks.Load())
-	fmt.Fprintf(out, "# HELP dwe_world_tick_failures_total Number of worker ticks returning a failure.\n# TYPE dwe_world_tick_failures_total counter\ndwe_world_tick_failures_total %d\n", c.tickFailures.Load())
+	fmt.Fprintf(out, "# HELP dwe_world_ticks_total Number of worker tick attempts.\n# TYPE dwe_world_ticks_total counter\ndwe_world_ticks_total %d\n", c.movementTick.attempts.Load())
+	fmt.Fprintf(out, "# HELP dwe_world_tick_failures_total Number of worker ticks returning a failure.\n# TYPE dwe_world_tick_failures_total counter\ndwe_world_tick_failures_total %d\n", c.movementTick.failures.Load())
+	if n.config.HybridEventInterval != 0 {
+		fmt.Fprintf(out, "# HELP dwe_world_event_polls_total Number of independent Hybrid event polls.\n# TYPE dwe_world_event_polls_total counter\ndwe_world_event_polls_total %d\n",
+			c.eventPoll.attempts.Load())
+		fmt.Fprintf(out, "# HELP dwe_world_event_poll_failures_total Number of independent event polls that failed.\n# TYPE dwe_world_event_poll_failures_total counter\ndwe_world_event_poll_failures_total %d\n",
+			c.eventPoll.failures.Load())
+		fmt.Fprintf(out, "# HELP dwe_world_latest_event_poll_seconds Wall time of the latest independent event poll in seconds.\n# TYPE dwe_world_latest_event_poll_seconds gauge\ndwe_world_latest_event_poll_seconds %g\n",
+			time.Duration(c.eventPoll.length.Load()).Seconds())
+		fmt.Fprintf(out, "# HELP dwe_world_latest_event_poll_lag_seconds Scheduling lag of the latest independent event poll in seconds.\n# TYPE dwe_world_latest_event_poll_lag_seconds gauge\ndwe_world_latest_event_poll_lag_seconds %g\n",
+			time.Duration(c.eventPoll.lag.Load()).Seconds())
+	}
 	if n.store != nil {
 		fmt.Fprintf(out, "# HELP dwe_world_durable_tick_job_parallelism Maximum concurrent slow jobs in a durable tick.\n# TYPE dwe_world_durable_tick_job_parallelism gauge\ndwe_world_durable_tick_job_parallelism %d\n", n.durableTickParallelism())
 		fmt.Fprintf(out, "# HELP dwe_world_durable_motion_batch_size Maximum entities per durable same-cell motion batch.\n# TYPE dwe_world_durable_motion_batch_size gauge\ndwe_world_durable_motion_batch_size %d\n", n.config.MotionBatchSize())
@@ -47,9 +57,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		c.writeHandoffBatchStageMetrics(out)
 	}
 	fmt.Fprintf(out, "# HELP dwe_world_latest_tick_seconds Wall time of the latest worker tick in seconds.\n# TYPE dwe_world_latest_tick_seconds gauge\ndwe_world_latest_tick_seconds %g\n",
-		time.Duration(c.tickLength.Load()).Seconds())
+		time.Duration(c.movementTick.length.Load()).Seconds())
 	fmt.Fprintf(out, "# HELP dwe_world_latest_tick_lag_seconds Scheduling lag of the latest tick in seconds.\n# TYPE dwe_world_latest_tick_lag_seconds gauge\ndwe_world_latest_tick_lag_seconds %g\n",
-		time.Duration(c.tickLag.Load()).Seconds())
+		time.Duration(c.movementTick.lag.Load()).Seconds())
 	fmt.Fprintf(out, "# HELP dwe_world_real_entities Number of entities owned by the worker.\n# TYPE dwe_world_real_entities gauge\ndwe_world_real_entities %d\n", real)
 	fmt.Fprintf(out, "# HELP dwe_world_active_entities Number of owned entities with nonzero velocity.\n# TYPE dwe_world_active_entities gauge\ndwe_world_active_entities %d\n", active)
 	fmt.Fprintf(out, "# HELP dwe_world_pending_timers Number of pending timers on locally owned entities.\n# TYPE dwe_world_pending_timers gauge\ndwe_world_pending_timers %d\n", pending)

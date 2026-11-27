@@ -49,21 +49,21 @@ func (n *Node) durableTickParallelism() int {
 
 // runTickJobs bounds the concurrent slow path. Each job owns exactly one
 // input row and publishes after every job joins. Timer order is per entity.
-func (n *Node) runTickJobs(ctx context.Context, records []authority.Record, jobs []int, now time.Time) (int64, error) {
+func (n *Node) runTickJobs(ctx context.Context, records []authority.Record, jobs []int, now time.Time, pass tickPass) (int64, error) {
 	countJobs := len(jobs)
 	runSingle := func(i int) error {
-		next, err := n.runTickJob(ctx, records[i], now)
+		next, err := n.runTickJob(ctx, records[i], now, pass)
 		records[i] = next
 		return err
 	}
 	run := func(job int) (int64, error) { return 0, runSingle(jobs[job]) }
-	if n.config.DurableHandoffBatch && countJobs != 0 {
+	if pass&tickMotion != 0 && n.config.DurableHandoffBatch && countJobs != 0 {
 		tasks := n.groupTickHandoffs(records, jobs, now)
 		countJobs = len(tasks)
 		run = func(job int) (int64, error) {
 			task := tasks[job]
 			if task.cell != "" {
-				return n.runTickHandoffBatch(ctx, records, task, now)
+				return n.runTickHandoffBatch(ctx, records, task, now, pass)
 			}
 			return 0, runSingle(task.indices[0])
 		}
@@ -108,7 +108,7 @@ func (n *Node) runTickJobs(ctx context.Context, records []authority.Record, jobs
 	return revision, errors.Join(failures...)
 }
 
-func (n *Node) runTickJob(ctx context.Context, captured authority.Record, now time.Time) (authority.Record, error) {
+func (n *Node) runTickJob(ctx context.Context, captured authority.Record, now time.Time, pass tickPass) (authority.Record, error) {
 	id := captured.Authority.Entity
 	unlock := n.lockAuthorityWrite(id, false)
 	defer unlock()
@@ -142,5 +142,5 @@ func (n *Node) runTickJob(ctx context.Context, captured authority.Record, now ti
 	if m := current.Migration; m != nil && unfinished(m.Stage) {
 		return n.driveMigration(ctx, current)
 	}
-	return n.tickEntity(ctx, current, now)
+	return n.tickEntity(ctx, current, now, pass)
 }

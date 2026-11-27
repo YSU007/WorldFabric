@@ -80,6 +80,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		return nil, world.ErrConfig
 	}
 	if len(config.StoreEndpoints) == 0 {
+		if config.HybridEventInterval != 0 {
+			return nil, fmt.Errorf("%w: hybrid_event_interval requires an authority store", ErrPersistentMode)
+		}
 		if len(config.MotionBarriers) != 0 {
 			return nil, fmt.Errorf("%w: motion_barriers requires an authority store", ErrPersistentMode)
 		}
@@ -237,52 +240,72 @@ func (n *Node) Run(ctx context.Context) error {
 	}
 	t := time.NewTicker(n.config.TickInterval)
 	defer t.Stop()
+	movementPass := tickCombined
+	var eventTicks <-chan time.Time
+	if n.config.HybridEventInterval > 0 {
+		eventTicker := time.NewTicker(n.config.HybridEventInterval)
+		defer eventTicker.Stop()
+		eventTicks, movementPass = eventTicker.C, tickMotion
+	}
 	var warned, sweptObservations time.Time
 	for {
+		var scheduled time.Time
+		pass := movementPass
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case scheduled := <-t.C:
-			started := time.Now()
-			supplier := n.supplierLeases.Load()
-			if (supplier != nil || n.observed.Load() != nil) && started.Sub(sweptObservations) >= time.Second {
-				n.sweepObservations()
-				if supplier != nil {
-					supplier.sweep(n.topology.Load())
-				}
-				sweptObservations = started
+		case scheduled = <-t.C:
+		case scheduled = <-eventTicks:
+			pass = tickEvents
+		}
+		started := time.Now()
+		supplier := n.supplierLeases.Load()
+		if (supplier != nil || n.observed.Load() != nil) && started.Sub(sweptObservations) >= time.Second {
+			n.sweepObservations()
+			if supplier != nil {
+				supplier.sweep(n.topology.Load())
 			}
-			n.load.tickLag.Store(int64(started.Sub(scheduled)))
-			tickCtx, endTick := telemetry.StartWorkerSpan(ctx, "world.tick")
-			err := n.tick(tickCtx)
-			endTick(err)
-			if errors.Is(err, ErrInactiveCell) || errors.Is(err, errFrozenCell) {
-				n.loaded.Store(false)
-				continue
-			}
-			n.load.ticks.Add(1)
-			n.load.tickLength.Store(int64(time.Since(started)))
-			if err == nil {
-				n.loaded.Store(true)
-			} else {
-				n.load.tickFailures.Add(1)
-				if n.store == nil || ctx.Err() != nil {
-					return err
-				}
-				if time.Since(warned) >= time.Second {
-					slog.Warn("durable tick deferred", "node", n.member.Node, "error", err)
-					warned = time.Now()
-				}
-			}
+			sweptObservations = started
+		}
+		metric := &n.load.movementTick
+		span := "world.tick"
+		if pass == tickEvents {
+			metric, span = &n.load.eventPoll, "world.event_poll"
+		}
+		metric.lag.Store(int64(started.Sub(scheduled)))
+		tickCtx, endTick := telemetry.StartWorkerSpan(ctx, span)
+		err := n.runTick(tickCtx, pass)
+		endTick(err)
+		if errors.Is(err, ErrInactiveCell) || errors.Is(err, errFrozenCell) {
+			n.loaded.Store(false)
+			continue
+		}
+		metric.attempts.Add(1)
+		metric.length.Store(int64(time.Since(started)))
+		if err == nil {
+			n.loaded.Store(true)
+			continue
+		}
+		metric.failures.Add(1)
+		if n.store == nil || ctx.Err() != nil {
+			return err
+		}
+		if time.Since(warned) >= time.Second {
+			slog.Warn("durable tick deferred", "node", n.member.Node, "pass", span, "error", err)
+			warned = time.Now()
 		}
 	}
 }
 
 func (n *Node) tick(ctx context.Context) error {
+	return n.runTick(ctx, tickCombined)
+}
+
+func (n *Node) runTick(ctx context.Context, pass tickPass) error {
 	if n.store != nil {
 		n.tickMu.Lock()
 		defer n.tickMu.Unlock()
-		return n.durableTick(ctx)
+		return n.durableTick(ctx, pass)
 	}
 	n.writes.Lock()
 	defer n.writes.Unlock()

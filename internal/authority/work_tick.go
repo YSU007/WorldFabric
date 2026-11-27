@@ -3,6 +3,7 @@ package authority
 import (
 	"context"
 	"errors"
+	"time"
 
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
@@ -17,19 +18,46 @@ type WorkTickTopology struct {
 	reads exactRead
 }
 
+// WorkTickSampleStats describes one V2 work sample, including failed reads.
+// Durations are measured at the store adapter boundary. Exact request items
+// include the topology and member when the final canonical batch carries them.
+type WorkTickSampleStats struct {
+	MarkerAttempted        bool
+	MarkerRead             time.Duration
+	CanonicalRead          time.Duration
+	DecodeMerge            time.Duration
+	MarkerRows             int
+	CanonicalRequests      int
+	CanonicalRequestedKeys int
+	CanonicalValues        int
+}
+
+func (s *WorkTickSampleStats) observeCanonical(read readWorkBatch) readWorkBatch {
+	return func(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
+		start := time.Now()
+		rows, err := read(ctx, keys)
+		s.CanonicalRead += time.Since(start)
+		s.CanonicalRequests++
+		s.CanonicalRequestedKeys += len(keys)
+		s.CanonicalValues += len(rows)
+		return rows, err
+	}
+}
+
 // ListForTick can include the topology and member without a separate backend
 // read. A nil proof requires a current topology read after the work sample.
-func (w *WorkIndex) ListForTick(ctx context.Context, actor mesh.Identity, forMotion bool) (WorkSnapshot, *WorkTickTopology, error) {
+func (w *WorkIndex) ListForTick(ctx context.Context, actor mesh.Identity, forMotion bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	var stats WorkTickSampleStats
 	if !w.revisioned {
 		snapshot, err := w.List(ctx, actor.Node, forMotion)
-		return snapshot, nil, err
+		return snapshot, nil, stats, err
 	}
 	tickTopology := &WorkTickTopology{store: w.store, actor: actor}
-	snapshot, err := w.list(ctx, actor.Node, forMotion, tickTopology)
+	snapshot, err := w.list(ctx, actor.Node, forMotion, tickTopology, &stats)
 	if err != nil || tickTopology.reads.values == nil {
-		return snapshot, nil, err
+		return snapshot, nil, stats, err
 	}
-	return snapshot, tickTopology, nil
+	return snapshot, tickTopology, stats, nil
 }
 
 // Topology decodes the captured values without another backend read.

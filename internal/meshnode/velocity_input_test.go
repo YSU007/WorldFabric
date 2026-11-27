@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -211,17 +212,7 @@ func TestGuardedMMOVelocityUsesOneWorkerCallAndDoesNotReplayUnknown(t *testing.T
 
 	// A freshly defeated actor must fail the business guard even when the
 	// command receipt still exists. A stop from the same actor is permitted.
-	state, err := entity.Restore(record.State)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := state.Apply(entity.Command{Target: player, Kind: entity.SetComponent, Key: mmo.HealthKey,
-		Component: entity.Component{Public: true, Data: []byte("0")}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := node.store.Commit(ctx, node.identity(), record, authority.Update{State: state.Snapshot()}); err != nil {
-		t.Fatal(err)
-	}
+	defeatVelocityPlayer(t, ctx, node, record)
 	if err := game.Input(ctx, player, input); !errors.Is(err, mmo.ErrDefeated) {
 		t.Fatalf("expected defeated prior to receipt replay, got %v", err)
 	}
@@ -232,11 +223,13 @@ func TestGuardedMMOVelocityUsesOneWorkerCallAndDoesNotReplayUnknown(t *testing.T
 	kv.assertCalls(t, 0, 1, 1)
 }
 
-func TestGuardedMMOVelocityFallsBackAfterAuthorityMoves(t *testing.T) {
+func TestGuardedMMOVelocityRefreshesAfterAuthorityMoves(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	var paths []string
 	game, player, fixture := durableMMOInputFixtureMode(t, ctx, authoritykv.NewMemory(),
-		velocityInputMode{dualIngress: true, ownerHint: true, guarded: true})
+		velocityInputMode{dualIngress: true, ownerHint: true, guarded: true,
+			observeResponse: func(req *http.Request, _ *http.Response) { paths = append(paths, req.URL.Path) }})
 	target, source := fixture.nodes[0], fixture.nodes[1]
 	if _, err := source.Command(ctx, mesh.CommandRequest{ID: "reassign-guarded-input", Command: entity.Command{
 		Kind: entity.Move, Target: player, Vector: foundation.Vec2{X: -1},
@@ -245,12 +238,14 @@ func TestGuardedMMOVelocityFallsBackAfterAuthorityMoves(t *testing.T) {
 	}
 	before := readTickMover(t, target, player)
 	calls := fixture.peerRequests.Load()
+	paths = nil
 	input := profile.InputRequest{ID: "guarded-after-move", Velocity: foundation.Vec2{X: 2}}
 	if err := game.Input(ctx, player, input); err != nil {
 		t.Fatal(err)
 	}
-	if got := fixture.peerRequests.Load() - calls; got != 3 {
-		t.Fatalf("expected stale guard then View+Apply, got %d Worker calls", got)
+	if got := fixture.peerRequests.Load() - calls; got != 3 ||
+		!slices.Equal(paths, []string{mesh.GuardedVelocityPath, mesh.ProfileEntityPath, mesh.GuardedVelocityPath}) {
+		t.Fatalf("expected stale guard then View+guarded retry, got %d Worker calls: %v", got, paths)
 	}
 	calls = fixture.peerRequests.Load()
 	if err := game.Input(ctx, player, input); err != nil {
@@ -264,6 +259,82 @@ func TestGuardedMMOVelocityFallsBackAfterAuthorityMoves(t *testing.T) {
 		final.State.Version != before.State.Version+1 || final.State.Velocity != input.Velocity {
 		t.Fatalf("unexpected duplicate or stale update after handoff: %+v", final)
 	}
+}
+
+func TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh(t *testing.T) {
+	for _, stale := range []bool{false, true} {
+		name := "cold"
+		if stale {
+			name = "stale"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			var player foundation.EntityID
+			var owner *Node
+			var defeated authority.Record
+			var paths []string
+			mode := velocityInputMode{
+				dualIngress: true, ownerHint: true, guarded: true, coldGuardHint: !stale,
+				observeResponse: func(req *http.Request, response *http.Response) {
+					if owner == nil {
+						return
+					}
+					paths = append(paths, req.URL.Path)
+					if req.URL.Path == mesh.ProfileEntityPath && response.StatusCode == http.StatusOK && defeated.Revision == 0 {
+						if hint := response.Header.Get(mesh.OwnerEndpointHintHeader); hint != owner.member.Endpoint {
+							t.Fatalf("view did not describe owner %s: %q", owner.member.Endpoint, hint)
+						}
+						defeated = defeatVelocityPlayer(t, ctx, owner, readTickMover(t, owner, player))
+					}
+				},
+			}
+			game, player, fixture := durableMMOInputFixtureMode(t, ctx, authoritykv.NewMemory(), mode)
+			owner = fixture.nodes[1]
+			if stale {
+				if _, err := owner.Command(ctx, mesh.CommandRequest{ID: "handoff-before-defeat", Command: entity.Command{
+					Target: player, Kind: entity.Move, Vector: foundation.Vec2{X: -1},
+				}}); err != nil {
+					t.Fatal(err)
+				}
+				owner = fixture.nodes[0]
+			}
+			before := readTickMover(t, owner, player)
+			input := profile.InputRequest{ID: "drive-after-defeat", Velocity: foundation.Vec2{X: 2}}
+			if err := game.Input(ctx, player, input); !errors.Is(err, mmo.ErrDefeated) {
+				t.Fatalf("movement after defeat returned %v", err)
+			}
+			want := []string{mesh.ProfileEntityPath, mesh.GuardedVelocityPath}
+			if stale {
+				want = append([]string{mesh.GuardedVelocityPath}, want...)
+			}
+			if !slices.Equal(paths, want) {
+				t.Fatalf("unexpected paths after defeat: %v", paths)
+			}
+			final := readTickMover(t, owner, player)
+			if defeated.Revision <= before.Revision || final.Revision != defeated.Revision ||
+				final.Authority != before.Authority || final.Fencing != before.Fencing || final.State.Velocity != before.State.Velocity {
+				t.Fatalf("rejected input changed the defeated actor: %+v", final)
+			}
+		})
+	}
+}
+
+func defeatVelocityPlayer(t *testing.T, ctx context.Context, node *Node, record authority.Record) authority.Record {
+	t.Helper()
+	state, err := entity.Restore(record.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := state.Apply(entity.Command{Target: record.Authority.Entity, Kind: entity.SetComponent, Key: mmo.HealthKey,
+		Component: entity.Component{Public: true, Data: []byte("0")}}); err != nil {
+		t.Fatal(err)
+	}
+	defeated, err := node.store.Commit(ctx, node.identity(), record, authority.Update{State: state.Snapshot()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return defeated
 }
 
 func BenchmarkDurableMMOVelocityInput(b *testing.B) {
@@ -317,22 +388,30 @@ func BenchmarkDurableMMOVelocityInput(b *testing.B) {
 }
 
 type velocityInputMode struct {
-	name        string
-	local       bool
-	dualIngress bool
-	ownerHint   bool
-	guarded     bool
+	name            string
+	local           bool
+	dualIngress     bool
+	ownerHint       bool
+	guarded         bool
+	coldGuardHint   bool
+	observeResponse func(*http.Request, *http.Response)
 }
 
 type profileHintTestTransport struct {
 	http.RoundTripper
-	hideHint bool
+	hideHint        bool
+	observeResponse func(*http.Request, *http.Response)
 }
 
 func (t profileHintTestTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	response, err := t.RoundTripper.RoundTrip(req)
-	if err == nil && t.hideHint && req.URL.Path == mesh.ProfileEntityPath {
-		response.Header.Del(mesh.OwnerEndpointHintHeader)
+	if err == nil {
+		if t.hideHint && req.URL.Path == mesh.ProfileEntityPath {
+			response.Header.Del(mesh.OwnerEndpointHintHeader)
+		}
+		if t.observeResponse != nil {
+			t.observeResponse(req, response)
+		}
 	}
 	return response, err
 }
@@ -354,7 +433,9 @@ func durableMMOInputFixtureMode(tb testing.TB, ctx context.Context, kv authority
 	if mode.dualIngress {
 		endpoints = append(endpoints, fixture.nodes[1].member.Endpoint)
 		configured := *client
-		configured.Transport = profileHintTestTransport{RoundTripper: client.Transport, hideHint: !mode.ownerHint}
+		configured.Transport = profileHintTestTransport{
+			RoundTripper: client.Transport, hideHint: !mode.ownerHint, observeResponse: mode.observeResponse,
+		}
 		client = &configured
 	}
 	runtime, err := profilemesh.New(ingress.config, endpoints, client)
@@ -379,7 +460,7 @@ func durableMMOInputFixtureMode(tb testing.TB, ctx context.Context, kv authority
 	if err != nil {
 		tb.Fatal(err)
 	}
-	if mode.guarded {
+	if mode.guarded && !mode.coldGuardHint {
 		if _, err := runtime.View(ctx, player); err != nil {
 			tb.Fatal(err)
 		}

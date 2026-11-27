@@ -111,35 +111,66 @@ func (r *Runtime) Apply(ctx context.Context, id string, command entity.Command) 
 
 func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command entity.Command, condition entity.PublicUintCondition) (bool, error) {
 	first, ok := r.cachedOwner(command.Target)
-	if !ok || time.Now().UnixNano() < r.guardRetry[first].Load() {
-		return false, nil
+	if !ok {
+		if r.ownerHints == nil {
+			return false, nil
+		}
+		owner, err := r.refreshGuardedOwner(ctx, command.Target)
+		if err != nil {
+			return true, err
+		}
+		first = r.rememberOwner(command.Target, owner)
 	}
 	request := mesh.GuardedVelocityRequest{CommandRequest: mesh.CommandRequest{ID: id, Command: command}, Condition: condition}
-	var current mesh.Authority
-	err := mesh.Call(ctx, r.guardClient, r.endpoints[first], mesh.GuardedVelocityPath, r.internal, request, &current)
-	if err == nil {
-		if current.Entity != command.Target {
-			return true, ErrUnavailable
+	for canRefresh := true; ; canRefresh = false {
+		if first < 0 || time.Now().UnixNano() < r.guardRetry[first].Load() {
+			return false, nil
 		}
-		r.rememberOwner(current.Entity, current.Endpoint)
-		return true, nil
-	}
-	var status *mesh.HTTPError
-	if errors.As(err, &status) {
-		switch {
-		case status.Status == http.StatusNotFound && status.Code == "http_error":
+		var current mesh.Authority
+		err := mesh.Call(ctx, r.guardClient, r.endpoints[first], mesh.GuardedVelocityPath, r.internal, request, &current)
+		if err == nil {
+			if current.Entity != command.Target {
+				return true, ErrUnavailable
+			}
+			r.rememberOwner(current.Entity, current.Endpoint)
+			return true, nil
+		}
+		var status *mesh.HTTPError
+		if !errors.As(err, &status) {
+			return true, mapError(err)
+		}
+		if status.Status == http.StatusNotFound && status.Code == "http_error" {
 			r.guardRetry[first].Store(time.Now().Add(time.Minute).UnixNano())
 			return false, nil
-		case status.Status == http.StatusConflict && (status.Code == mesh.GuardedVelocityNotOwner || status.Code == "authority_migrating"):
-			r.rememberOwner(command.Target, "")
-			return false, nil
-		case status.Status == http.StatusConflict && status.Code == mesh.InvalidPublicUintCode:
+		}
+		if status.Status != http.StatusConflict {
+			return true, mapError(err)
+		}
+		switch status.Code {
+		case mesh.InvalidPublicUintCode:
 			return true, entity.ErrInvalidPublicUint
-		case status.Status == http.StatusConflict && status.Code == mesh.ZeroPublicUintCode:
+		case mesh.ZeroPublicUintCode:
 			return true, entity.ErrZeroPublicUint
+		case mesh.GuardedVelocityNotOwner, "stale_authority", "authority_migrating":
+			if !canRefresh {
+				return true, mapError(err)
+			}
+			previous := first
+			r.rememberOwner(command.Target, "")
+			owner, readErr := r.refreshGuardedOwner(ctx, command.Target)
+			if readErr != nil {
+				return true, readErr
+			}
+			next := r.rememberOwner(command.Target, owner)
+			// An in-flight migration can still advertise the frozen source.
+			if status.Code == "authority_migrating" && next == previous {
+				return true, mapError(err)
+			}
+			first = next
+		default:
+			return true, mapError(err)
 		}
 	}
-	return true, mapError(err)
 }
 
 func (r *Runtime) View(ctx context.Context, id foundation.EntityID) (entity.View, error) {

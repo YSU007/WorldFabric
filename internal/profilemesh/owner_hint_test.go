@@ -2,6 +2,7 @@ package profilemesh
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -10,6 +11,7 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -167,5 +169,105 @@ func TestGuardedVelocitySuppressesOldPeerProbeAndRequiresTrustedEndpoint(t *test
 	runtime.rememberOwner(command.Target, "http://not-configured.invalid")
 	if _, ok := runtime.cachedOwner(command.Target); ok {
 		t.Fatal("unconfigured endpoint was recorded")
+	}
+}
+
+func TestGuardedVelocityBoundsKnownStaleRefresh(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		code   string
+		calls  int32
+		views  int32
+		want   error
+	}{
+		{name: "known stale can be retried once", status: http.StatusConflict, code: "stale_authority", calls: 2, views: 1, want: profile.ErrConflict},
+		{name: "frozen source is not repeated", status: http.StatusConflict, code: "authority_migrating", calls: 1, views: 1, want: profile.ErrConflict},
+		{name: "uncertain write is terminal", status: http.StatusServiceUnavailable, code: mesh.GuardedVelocityNotOwner, calls: 1, want: ErrUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const id = 42
+			var guards, views atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case mesh.GuardedVelocityPath:
+					guards.Add(1)
+					var request mesh.GuardedVelocityRequest
+					if err := mesh.Decode(w, r, &request); err != nil || request.ID != "same-input" ||
+						request.Command.Target != id || request.Condition.Key != "number" {
+						t.Errorf("guard request changed on refresh: %+v, %v", request, err)
+					}
+					mesh.WriteError(w, tc.status, tc.code, "test")
+				case mesh.ProfileEntityPath:
+					views.Add(1)
+					w.Header().Set(mesh.OwnerEndpointHintHeader, "http://"+r.Host)
+					mesh.WriteJSON(w, http.StatusOK, entity.View{ID: id})
+				default:
+					t.Errorf("unexpected request path %s", r.URL.Path)
+					http.NotFound(w, r)
+				}
+			}))
+			defer server.Close()
+			runtime, err := New(mesh.Config{Secret: "peer", ClientToken: "trusted"}, []string{server.URL}, server.Client())
+			if err != nil {
+				t.Fatal(err)
+			}
+			runtime.rememberOwner(id, server.URL)
+			handled, err := runtime.ApplyGuardedVelocity(context.Background(), "same-input",
+				entity.Command{Target: id, Kind: entity.SetVelocity}, entity.PublicUintCondition{Kind: "fixture", Key: "number"})
+			if !handled || !errors.Is(err, tc.want) || guards.Load() != tc.calls || views.Load() != tc.views {
+				t.Fatalf("guard result=%t error=%v guards=%d views=%d", handled, err, guards.Load(), views.Load())
+			}
+		})
+	}
+}
+
+func TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect(t *testing.T) {
+	var outsideCalls atomic.Int32
+	outside := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		outsideCalls.Add(1)
+		http.NotFound(w, r)
+	}))
+	defer outside.Close()
+	for _, tc := range []struct {
+		name     string
+		hint     string
+		entity   foundation.EntityID
+		redirect bool
+		wantErr  bool
+	}{
+		{name: "absent legacy hint", entity: 42},
+		{name: "unconfigured eligible hint", entity: 42, hint: outside.URL},
+		{name: "malformed hint", entity: 42, hint: outside.URL + "/not-an-ingress", wantErr: true},
+		{name: "different entity", entity: 43, hint: outside.URL, wantErr: true},
+		{name: "redirect", redirect: true, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			ingress := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				if r.URL.Path != mesh.ProfileEntityPath || !mesh.Authorized(r, "peer") {
+					t.Errorf("unexpected configured request %s", r.URL.Path)
+					http.NotFound(w, r)
+					return
+				}
+				if tc.redirect {
+					http.Redirect(w, r, outside.URL+mesh.ProfileEntityPath, http.StatusTemporaryRedirect)
+					return
+				}
+				w.Header().Set(mesh.OwnerEndpointHintHeader, tc.hint)
+				mesh.WriteJSON(w, http.StatusOK, entity.View{ID: tc.entity})
+			}))
+			defer ingress.Close()
+			runtime, err := New(mesh.Config{Secret: "peer", ClientToken: "trusted"}, []string{ingress.URL}, ingress.Client())
+			if err != nil {
+				t.Fatal(err)
+			}
+			handled, err := runtime.ApplyGuardedVelocity(context.Background(), "fixture",
+				entity.Command{Target: 42, Kind: entity.SetVelocity}, entity.PublicUintCondition{Kind: "fixture", Key: "number"})
+			if handled != tc.wantErr || (err != nil) != tc.wantErr || calls.Load() != 1 || outsideCalls.Load() != 0 {
+				t.Fatalf("guard result=%t error=%v configured=%d outside=%d", handled, err, calls.Load(), outsideCalls.Load())
+			}
+		})
 	}
 }

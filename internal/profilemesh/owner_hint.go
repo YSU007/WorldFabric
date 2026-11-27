@@ -1,11 +1,13 @@
 package profilemesh
 
 import (
+	"context"
 	"slices"
 	"sync/atomic"
 	"time"
 
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/protocol/mesh"
 )
 
 const (
@@ -23,7 +25,7 @@ type ownerHint struct {
 // endpoint order. Only indexes into the configured endpoint list are stored.
 type ownerHintCache [ownerHintSlots]atomic.Pointer[ownerHint]
 
-func (r *Runtime) rememberOwner(id foundation.EntityID, endpoint string) {
+func (r *Runtime) rememberOwner(id foundation.EntityID, endpoint string) int {
 	index := slices.Index(r.endpoints, endpoint)
 	slot := &r.ownerHints[id%ownerHintSlots]
 	if index >= 0 {
@@ -32,6 +34,7 @@ func (r *Runtime) rememberOwner(id foundation.EntityID, endpoint string) {
 		// A successful view from an older peer may carry no hint.
 		slot.CompareAndSwap(previous, nil)
 	}
+	return index
 }
 
 func (r *Runtime) preferredOwner(id foundation.EntityID) int {
@@ -47,4 +50,23 @@ func (r *Runtime) cachedOwner(id foundation.EntityID) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// refreshGuardedOwner returns the current view's hint, or an empty string
+// for a response without a hint. Callers must match it to a configured endpoint
+// before using it for a guarded command.
+func (r *Runtime) refreshGuardedOwner(ctx context.Context, id foundation.EntityID) (string, error) {
+	var current string
+	err := r.eachEndpoint(ctx, 0, func(endpoint string) error {
+		view, owner, err := mesh.ReadEntityView(ctx, r.guardClient, endpoint, r.internal, id)
+		if err != nil {
+			return err
+		}
+		if view.ID != id || (owner != "" && !mesh.ValidEndpoint(owner)) {
+			return ErrUnavailable
+		}
+		current = owner
+		return nil
+	})
+	return current, err
 }

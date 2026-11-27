@@ -110,9 +110,9 @@ func (n *Node) runTickJob(ctx context.Context, captured authority.Record, now ti
 		}
 		return current, nil
 	}
-	// A row sampled as incoming may already have activated during this tick.
-	// Publish it without taking an additional simulation step.
-	if captured.Authority.Node != n.member.Node {
+	// A row may have activated or returned to this node after sampling.
+	// Publish the current authority without reusing the earlier tick.
+	if captured.Authority.Node != n.member.Node || captured.Authority.Epoch != current.Authority.Epoch {
 		return current, nil
 	}
 	if !n.owns(current) {

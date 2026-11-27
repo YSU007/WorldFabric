@@ -173,6 +173,20 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 // Advance compares the entity revision, required member revisions, and the
 // current stage. Committed atomically installs the new authority and receipt.
 func (s *Store) Advance(ctx context.Context, actor mesh.Identity, id foundation.EntityID, migrationID string, next Stage) (Record, error) {
+	return s.advance(ctx, actor, id, migrationID, next, nil)
+}
+
+// AdvanceFrom advances a migration already observed by the caller. The
+// captured record only identifies candidate keys to read. It confers no write
+// authority, and the current canonical stage and fences still decide the CAS.
+func (s *Store) AdvanceFrom(ctx context.Context, actor mesh.Identity, captured Record, next Stage) (Record, error) {
+	if captured.Migration == nil {
+		return Record{}, ErrConflict
+	}
+	return s.advance(ctx, actor, captured.Authority.Entity, captured.Migration.ID, next, captured.Migration)
+}
+
+func (s *Store) advance(ctx context.Context, actor mesh.Identity, id foundation.EntityID, migrationID string, next Stage, hint *Migration) (Record, error) {
 	if !validName(migrationID) || phase(next) == 0 {
 		return Record{}, ErrConflict
 	}
@@ -184,7 +198,11 @@ func (s *Store) Advance(ctx context.Context, actor mesh.Identity, id foundation.
 			return Record{}, err
 		}
 		reads := exactRead{kv: s.kv}
-		if err := reads.load(ctx, s.recordKey(id), s.topologyKey(), s.memberKey(actor.Node)); err != nil {
+		keys := []string{s.recordKey(id), s.topologyKey(), s.memberKey(actor.Node)}
+		if hint != nil && validIdentity(hint.Source) && validIdentity(hint.Target) {
+			keys = s.advanceReadKeys(keys, id, *hint, next)
+		}
+		if err := reads.load(ctx, keys...); err != nil {
 			return Record{}, err
 		}
 		r, err := s.recordAt(ctx, reads.get, id)
@@ -215,7 +233,7 @@ func (s *Store) Advance(ctx context.Context, actor mesh.Identity, id foundation.
 			return Record{}, ErrConflict
 		}
 
-		if err := s.loadAdvanceReads(ctx, &reads, id, *m, next); err != nil {
+		if err := reads.load(ctx, s.advanceReadKeys(nil, id, *m, next)...); err != nil {
 			return Record{}, err
 		}
 		checks := []authoritykv.Check{s.recordCheck(r), s.topologyCheck(topology)}
@@ -350,19 +368,24 @@ func (s *Store) Recover(ctx context.Context, actor mesh.Identity, id foundation.
 	}
 }
 
-func (s *Store) loadAdvanceReads(ctx context.Context, reads *exactRead, id foundation.EntityID, m Migration, next Stage) error {
+func (s *Store) advanceReadKeys(keys []string, id foundation.EntityID, m Migration, next Stage) []string {
 	if next == Forwarding {
-		return nil // The actor is the target and its member was loaded already.
+		return keys // The actor is the target and its member was loaded already.
 	}
-	keys := []string{s.memberKey(m.Source.Node)}
+	keys = append(keys, s.memberKey(m.Source.Node))
 	if next == TargetReady || next == Committing || next == Recovering || next == Committed ||
 		(next == Aborted && phase(m.Stage) >= phase(TargetReady)) {
 		keys = append(keys, s.memberKey(m.Target.Node))
 	}
-	if next == Committed && m.Key != nil {
-		keys = append(keys, s.receiptKey(id, m.Key.ID))
+	if next == Recovering || (next == Committed && m.Stage == Recovering) {
+		keys = append(keys, s.leasedMemberKey(m.Source.Node))
 	}
-	return reads.load(ctx, keys...)
+	if next == Committed && m.Key != nil {
+		if key, ok := canonicalKey(*m.Key); ok {
+			keys = append(keys, s.receiptKey(id, key.ID))
+		}
+	}
+	return keys
 }
 
 func (s *Store) advanceSourceChecks(ctx context.Context, get readKey, r Record, m Migration, actor mesh.Identity, next Stage) ([]authoritykv.Check, error) {

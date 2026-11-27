@@ -81,7 +81,7 @@ func (n *Node) driveMigration(ctx context.Context, record authority.Record) (aut
 				// Compare the durable phase when aborting. A delayed Ready
 				// can win the race and must be resolved via the committed row.
 				if n.owns(after) && (err != nil || time.Since(m.StartedAt) >= handoffTimeout) {
-					aborted, abortErr := n.store.Advance(ctx, n.identity(), entityID, id, authority.Aborted)
+					aborted, abortErr := n.store.AdvanceFrom(ctx, n.identity(), after, authority.Aborted)
 					if abortErr == nil && aborted.Migration != nil && aborted.Migration.Stage == authority.Aborted {
 						return aborted, errors.Join(ErrPeerUnavailable, err)
 					}
@@ -109,12 +109,12 @@ func (n *Node) driveMigration(ctx context.Context, record authority.Record) (aut
 		default:
 			return record, authority.ErrConflict
 		}
-		next, err := n.store.Advance(ctx, n.identity(), entityID, id, step)
+		next, err := n.store.AdvanceFrom(ctx, n.identity(), record, step)
 		if errors.Is(err, authority.ErrNoMember) && m.Target == n.identity() &&
 			(m.Stage == authority.TargetReady || m.Stage == authority.Committing) {
 			// Only the store can prove lease expiration. The recovery CAS
 			// must compare absence of the old source and the active target.
-			recovering, recoverErr := n.store.Advance(ctx, n.identity(), entityID, id, authority.Recovering)
+			recovering, recoverErr := n.store.AdvanceFrom(ctx, n.identity(), record, authority.Recovering)
 			if recoverErr == nil {
 				record = recovering
 				continue
@@ -128,7 +128,7 @@ func (n *Node) driveMigration(ctx context.Context, record authority.Record) (aut
 			}
 			if after.Migration.Stage == m.Stage {
 				if n.owns(after) && errors.Is(err, authority.ErrNoMember) {
-					_, abortErr := n.store.Advance(ctx, n.identity(), entityID, id, authority.Aborted)
+					_, abortErr := n.store.AdvanceFrom(ctx, n.identity(), after, authority.Aborted)
 					return after, errors.Join(err, abortErr)
 				}
 				return record, err
@@ -176,7 +176,7 @@ func (n *Node) acceptReady(ctx context.Context, req mesh.MigrationNotice) error 
 	if _, err := entity.Restore(m.Destination); err != nil {
 		return err
 	}
-	_, err = n.store.Advance(ctx, n.identity(), req.Entity, req.MigrationID, authority.TargetReady)
+	_, err = n.store.AdvanceFrom(ctx, n.identity(), record, authority.TargetReady)
 	return err
 }
 
@@ -207,7 +207,7 @@ func (n *Node) acceptActivation(ctx context.Context, req mesh.MigrationNotice) e
 	// the local motion sample-to-CAS window. A peer can be holding a write
 	// stripe while sending activation, so this handler takes no stripe.
 	n.motionMu.RLock()
-	next, err := n.store.Advance(ctx, n.identity(), req.Entity, req.MigrationID, authority.Forwarding)
+	next, err := n.store.AdvanceFrom(ctx, n.identity(), record, authority.Forwarding)
 	n.motionMu.RUnlock()
 	if err != nil {
 		return err

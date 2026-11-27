@@ -15,6 +15,14 @@ import (
 )
 
 func BenchmarkNativeFencedHandoff(b *testing.B) {
+	benchmarkNativeHandoff(b, false)
+}
+
+func BenchmarkNativeObservedHandoff(b *testing.B) {
+	benchmarkNativeHandoff(b, true)
+}
+
+func benchmarkNativeHandoff(b *testing.B, observed bool) {
 	endpoint := os.Getenv("DWE_BENCH_ETCD")
 	if endpoint == "" {
 		b.Skip("DWE_BENCH_ETCD points at an isolated etcd test process")
@@ -86,7 +94,11 @@ func BenchmarkNativeFencedHandoff(b *testing.B) {
 			if step == TargetReady || step == Forwarding {
 				actor = dest
 			}
-			current, err = store.Advance(ctx, memberIdentity(actor), id, intentID, step)
+			if observed {
+				current, err = store.AdvanceFrom(ctx, memberIdentity(actor), current, step)
+			} else {
+				current, err = store.Advance(ctx, memberIdentity(actor), id, intentID, step)
+			}
 			if err != nil {
 				b.Fatal(err)
 			}

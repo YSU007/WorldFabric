@@ -278,3 +278,36 @@ func TestHandoffBatchFallbackAndUnavailableSourceProof(t *testing.T) {
 		t.Fatalf("unavailable authority read changed persisted migration: %+v", observed)
 	}
 }
+
+func TestObservedHandoffKeepsCanonicalFences(t *testing.T) {
+	ctx := context.Background()
+	kv := &handoffKV{Memory: authoritykv.NewMemory()}
+	s, source, target := setupTopology(t, kv)
+	ready, _ := testHandoff(t, s, source, target, TargetReady)
+	kv.pointReads, kv.batchReads, kv.writes = 0, 0, 0
+	committing, err := s.AdvanceFrom(ctx, source, ready, Committing)
+	if err != nil || committing.Migration.Stage != Committing {
+		t.Fatalf("advance to Committing: %+v %v", committing.Migration, err)
+	}
+	assertReadCounts(t, kv, 1, 1)
+
+	// A mismatched prefetch hint must neither transfer ownership to the
+	// suggested target nor omit the canonical target member comparison.
+	hint := *committing.Migration
+	hint.Target = mesh.Identity{Node: "unrelated", Incarnation: "other"}
+	committing.Migration = &hint
+	committed, err := s.AdvanceFrom(ctx, source, committing, Committed)
+	if err != nil || identity(committed.Authority) != target || committed.Migration.Stage != Committed ||
+		committed.Authority.Epoch != committing.Authority.Epoch+1 || committed.Fencing == committing.Fencing {
+		t.Fatalf("canonical target and fence not preserved: %+v %v", committed, err)
+	}
+	assertReadCounts(t, kv, 3, 2)
+
+	stale := *committing.Migration
+	stale.ID = "different-migration"
+	committing.Migration = &stale
+	if _, err := s.AdvanceFrom(ctx, source, committing, Committed); !errors.Is(err, ErrConflict) {
+		t.Fatalf("stale observed migration accepted: %v", err)
+	}
+	assertReadCounts(t, kv, 4, 2)
+}

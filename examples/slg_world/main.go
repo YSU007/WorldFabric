@@ -3,11 +3,13 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"log"
 	"time"
 
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/movement"
 	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/engine/simulation"
@@ -16,12 +18,14 @@ import (
 )
 
 func main() {
-	if err := example(context.Background()); err != nil {
+	planned := flag.Bool("plan-route", false, "plan a detour around a static wall")
+	flag.Parse()
+	if err := example(context.Background(), *planned); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func example(ctx context.Context) error {
+func example(ctx context.Context, planned bool) error {
 	const step = 500 * time.Millisecond
 	bounds := foundation.Bounds{Min: foundation.Vec2{X: -16, Y: -16}, Max: foundation.Vec2{X: 16, Y: 16}}
 	kernel, err := world.New(world.Config{ID: "slg", Spaces: []world.SpaceConfig{{
@@ -45,6 +49,14 @@ func example(ctx context.Context) error {
 	config := slg.DefaultConfig()
 	config.Bounds, config.ChunkSize = bounds, 8
 	config.Now = func() time.Time { return now }
+	if planned {
+		config.Navigation, err = movement.NewNavigator(bounds, []foundation.Bounds{{
+			Min: foundation.Vec2{X: -1}, Max: foundation.Vec2{X: 1, Y: 2},
+		}}, 0.5)
+		if err != nil {
+			return err
+		}
+	}
 	game, err := slg.New(runtime, config)
 	if err != nil {
 		return err
@@ -64,25 +76,47 @@ func example(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := game.March(ctx, alliance, slg.MarchRequest{
-		ID: "survey", Troop: troop, Speed: 2,
-		Waypoints: []foundation.Vec2{{X: 0, Y: 1}, {X: 4, Y: 1}},
-	}); err != nil {
+	if planned {
+		err = game.MarchTo(ctx, alliance, slg.RouteRequest{
+			ID: "survey", Troop: troop, Speed: 2, Destination: foundation.Vec2{X: 4, Y: 1},
+		})
+	} else {
+		err = game.March(ctx, alliance, slg.MarchRequest{
+			ID: "survey", Troop: troop, Speed: 2,
+			Waypoints: []foundation.Vec2{{X: 0, Y: 1}, {X: 4, Y: 1}},
+		})
+	}
+	if err != nil {
 		return err
 	}
+	initial, err := game.Troop(ctx, alliance, troop)
+	if err != nil {
+		return err
+	}
+	var samples []time.Time
+	if planned {
+		for _, point := range initial.Waypoints {
+			samples = append(samples, point.At)
+		}
+	} else {
+		for i := range 9 {
+			samples = append(samples, start.Add(time.Duration(i)*step))
+		}
+	}
 
-	// The clock advances without sleeping. Only the waypoint and arrival timers
-	// commit positions to the kernel. Intermediate positions come from the path.
-	for i := range 9 {
-		elapsed := time.Duration(i) * step
-		now = start.Add(elapsed)
-		if elapsed == 2*time.Second || elapsed == 4*time.Second {
+	// Deterministically advance the kernel at the recorded deadlines.
+	next := 1
+	for _, sample := range samples {
+		now = sample
+		elapsed := now.Sub(start)
+		if next < len(initial.Waypoints) && initial.Waypoints[next].At.Equal(now) {
 			if err := runtime.Advance(ctx); err != nil {
 				return err
 			}
 			if _, at := space.Time(); time.Duration(at) != elapsed {
 				return fmt.Errorf("expected an event at %s, kernel reached %s", elapsed, time.Duration(at))
 			}
+			next++
 		}
 		state, err := game.Troop(ctx, alliance, troop)
 		if err != nil {
@@ -92,8 +126,13 @@ func example(ctx context.Context) error {
 		if !ok {
 			return fmt.Errorf("missing owner for troop %d", troop)
 		}
-		fmt.Printf("elapsed=%s troop=%d status=%s position=%.1f committed=%.1f cell=%s epoch=%d\n",
-			elapsed, troop, state.Status, state.Position.X, state.StoredPosition.X, owner.Cell, owner.Epoch)
+		if planned {
+			fmt.Printf("elapsed=%s troop=%d status=%s waypoint=(%.1f,%.1f) cell=%s epoch=%d\n",
+				elapsed, troop, state.Status, state.StoredPosition.X, state.StoredPosition.Y, owner.Cell, owner.Epoch)
+		} else {
+			fmt.Printf("elapsed=%s troop=%d status=%s position=%.1f committed=%.1f cell=%s epoch=%d\n",
+				elapsed, troop, state.Status, state.Position.X, state.StoredPosition.X, owner.Cell, owner.Epoch)
+		}
 	}
 
 	detail, err := game.Camera(ctx, alliance, slg.Camera{Bounds: bounds, Zoom: 0})

@@ -47,6 +47,12 @@ type LOD struct {
 	Aggregate  bool
 }
 
+// RoutePlanner supplies ordered waypoints ending at the destination.
+// It can be invoked concurrently and must honor request cancellation.
+type RoutePlanner interface {
+	Route(context.Context, foundation.Vec2, foundation.Vec2) ([]foundation.Vec2, error)
+}
+
 type Config struct {
 	Bounds        foundation.Bounds
 	ChunkSize     float64
@@ -62,6 +68,9 @@ type Config struct {
 	// CameraChunkCoverage enables coarse Chunk candidates for large batches.
 	// The default uses a complete capture after the precise region budget.
 	CameraChunkCoverage bool
+
+	// Navigation is optional for server-routed marches.
+	Navigation RoutePlanner
 }
 
 func DefaultConfig() Config {

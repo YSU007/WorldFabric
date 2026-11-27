@@ -32,6 +32,14 @@ type MarchRequest struct {
 	Speed     float64             `json:"speed"`
 }
 
+// RouteRequest names a goal for a server-planned march.
+type RouteRequest struct {
+	ID          string              `json:"id"`
+	Troop       foundation.EntityID `json:"troop"`
+	Destination foundation.Vec2     `json:"destination"`
+	Speed       float64             `json:"speed"`
+}
+
 type StopRequest struct {
 	ID    string              `json:"id"`
 	Troop foundation.EntityID `json:"troop"`
@@ -66,27 +74,86 @@ func (g *Game) Redirect(ctx context.Context, actor string, req MarchRequest) err
 	return g.setMarch(ctx, actor, req, true)
 }
 
+// MarchTo starts a new march using the configured server-side planner.
+func (g *Game) MarchTo(ctx context.Context, actor string, req RouteRequest) error {
+	return g.routedMarch(ctx, actor, req, false)
+}
+
+// RedirectTo replaces an in-flight march starting at its interpolated position.
+func (g *Game) RedirectTo(ctx context.Context, actor string, req RouteRequest) error {
+	return g.routedMarch(ctx, actor, req, true)
+}
+
 func (g *Game) setMarch(ctx context.Context, actor string, req MarchRequest, redirect bool) error {
-	speed := req.Speed
-	if speed == 0 {
-		speed = g.config.MarchSpeed
-	}
-	if !finitePositive(speed) || speed > g.config.MaxMarchSpeed ||
-		len(req.Waypoints) == 0 || len(req.Waypoints) > simulation.MaxPlanTimers {
+	speed := g.marchSpeed(req.Speed)
+	if !g.validMarchSpeed(speed) || !g.validWaypoints(req.Waypoints) {
 		return profile.ErrInput
-	}
-	for _, waypoint := range req.Waypoints {
-		if !g.config.Bounds.Owns(waypoint) {
-			return profile.ErrInput
-		}
 	}
 	intent := struct {
 		Redirect  bool
 		Waypoints []foundation.Vec2
 		Speed     float64
 	}{redirect, req.Waypoints, speed}
-	return g.runOperation(ctx, actor, req.Troop, req.ID, intent, func(id, digest string) (func(context.Context) error, error) {
-		view, current, err := g.ownedTroop(ctx, actor, req.Troop)
+	return g.prepareMarch(ctx, actor, req.Troop, req.ID, intent, speed, redirect,
+		func(foundation.Vec2) ([]foundation.Vec2, error) {
+			return req.Waypoints, nil
+		})
+}
+
+func (g *Game) routedMarch(ctx context.Context, actor string, req RouteRequest, redirect bool) error {
+	speed := g.marchSpeed(req.Speed)
+	if g.config.Navigation == nil || !g.validMarchSpeed(speed) || !g.config.Bounds.Owns(req.Destination) {
+		return profile.ErrInput
+	}
+	intent := struct {
+		Redirect    bool
+		Destination foundation.Vec2
+		Speed       float64
+	}{redirect, req.Destination, speed}
+	return g.prepareMarch(ctx, actor, req.Troop, req.ID, intent, speed, redirect,
+		func(start foundation.Vec2) ([]foundation.Vec2, error) {
+			waypoints, err := g.config.Navigation.Route(ctx, start, req.Destination)
+			if errors.Is(err, movement.ErrNoRoute) || errors.Is(err, movement.ErrNavigation) {
+				return nil, errors.Join(profile.ErrInput, err)
+			}
+			if err != nil {
+				return nil, err
+			}
+			if !g.validWaypoints(waypoints) || waypoints[len(waypoints)-1] != req.Destination {
+				return nil, profile.ErrInput
+			}
+			return waypoints, nil
+		})
+}
+
+func (g *Game) marchSpeed(speed float64) float64 {
+	if speed == 0 {
+		return g.config.MarchSpeed
+	}
+	return speed
+}
+
+func (g *Game) validMarchSpeed(speed float64) bool {
+	return finitePositive(speed) && speed <= g.config.MaxMarchSpeed
+}
+
+func (g *Game) validWaypoints(waypoints []foundation.Vec2) bool {
+	if len(waypoints) == 0 || len(waypoints) > simulation.MaxPlanTimers {
+		return false
+	}
+	for _, point := range waypoints {
+		if !g.config.Bounds.Owns(point) {
+			return false
+		}
+	}
+	return true
+}
+
+func (g *Game) prepareMarch(ctx context.Context, actor string, troop foundation.EntityID, operation string,
+	intent any, speed float64, redirect bool, route func(foundation.Vec2) ([]foundation.Vec2, error),
+) error {
+	return g.runOperation(ctx, actor, troop, operation, intent, func(id, digest string) (func(context.Context) error, error) {
+		view, current, err := g.ownedTroop(ctx, actor, troop)
 		if err != nil {
 			return nil, err
 		}
@@ -106,9 +173,13 @@ func (g *Game) setMarch(ctx context.Context, actor string, req MarchRequest, red
 
 		now := g.config.Now().UTC()
 		start := current.position(view.Position, now)
-		points := make([]foundation.Vec2, 1, len(req.Waypoints)+1)
+		waypoints, err := route(start)
+		if err != nil {
+			return nil, err
+		}
+		points := make([]foundation.Vec2, 1, len(waypoints)+1)
 		points[0] = start
-		points = append(points, req.Waypoints...)
+		points = append(points, waypoints...)
 		trajectory, err := movement.Build(points, now, speed)
 		if err != nil {
 			return nil, errors.Join(profile.ErrInput, err)

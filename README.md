@@ -7,6 +7,7 @@ go run ./cmd/worldd
 go run ./examples/multi_cell
 go run ./examples/mmo_world
 go run ./examples/slg_world
+go run ./examples/slg_world -plan-route
 make verify
 make fuzz
 make bench

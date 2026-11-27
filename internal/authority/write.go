@@ -100,7 +100,6 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 		if err != nil {
 			return Record{}, err
 		}
-		checks := []authoritykv.Check{s.recordCheck(current), memberCheck}
 		var receipt authoritykv.Write
 		if change.Key != nil {
 			var found bool
@@ -111,47 +110,56 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 			if found {
 				return current, nil
 			}
-			checks = append(checks, authoritykv.Check{Key: receipt.Key, Revision: 0})
 		}
 		if current.Revision != expected.Revision {
 			return Record{}, ErrConflict
 		}
-		if current.Deleted {
-			return Record{}, ErrNotFound
-		}
-		if inProgress(current.Migration) {
-			return Record{}, ErrFrozen
-		}
-		if !stateAdvances(current.State, change.State) || !validTimers(id, change.Timers) ||
-			(change.Deleted && len(change.Timers) != 0) {
-			return Record{}, ErrConflict
-		}
-		topology, err := s.readTopology(ctx, reads.get)
-		if err != nil {
-			return Record{}, err
-		}
-		if !topology.allows(current.Authority.Node, current.Authority.Cell, change.State.Position) {
-			return Record{}, ErrFenced
-		}
-		checks = append(checks, s.topologyCheck(topology))
-		before := workTargets(current)
-		current.State = change.State
-		current.Timers = change.Timers
-		current.Deleted = change.Deleted
-		var writes []authoritykv.Write
-		if change.Key != nil {
-			key, _ := canonicalKey(*change.Key) // Already validated in the receipt lookup.
-			receipt, err = completeReceipt(receipt, key, current, change.Outcome, change.Effect)
-			if err != nil {
-				return Record{}, err
-			}
-			writes = append(writes, receipt)
-		}
-		r, ok, err := s.writeRecordAtRevision(ctx, current, before, checks, writes)
+		r, ok, err := s.commitResolved(ctx, reads.get, current, memberCheck, change, receipt)
 		if err != nil || ok {
 			return r, err
 		}
 	}
+}
+
+// commitResolved validates a change derived from current and writes the
+// canonical state, index changes and receipt with the same revision fences.
+func (s *Store) commitResolved(ctx context.Context, get readKey, current Record, memberCheck authoritykv.Check, change Update,
+	receipt authoritykv.Write,
+) (Record, bool, error) {
+	if current.Deleted {
+		return Record{}, false, ErrNotFound
+	}
+	if inProgress(current.Migration) {
+		return Record{}, false, ErrFrozen
+	}
+	id := current.Authority.Entity
+	if !stateAdvances(current.State, change.State) || !validTimers(id, change.Timers) ||
+		(change.Deleted && len(change.Timers) != 0) {
+		return Record{}, false, ErrConflict
+	}
+	topology, err := s.readTopology(ctx, get)
+	if err != nil {
+		return Record{}, false, err
+	}
+	if !topology.allows(current.Authority.Node, current.Authority.Cell, change.State.Position) {
+		return Record{}, false, ErrFenced
+	}
+	checks := []authoritykv.Check{s.recordCheck(current), memberCheck, s.topologyCheck(topology)}
+	before := workTargets(current)
+	current.State = change.State
+	current.Timers = change.Timers
+	current.Deleted = change.Deleted
+	var writes []authoritykv.Write
+	if change.Key != nil {
+		checks = append(checks, authoritykv.Check{Key: receipt.Key})
+		key, _ := canonicalKey(*change.Key) // Already validated in the receipt lookup.
+		receipt, err = completeReceipt(receipt, key, current, change.Outcome, change.Effect)
+		if err != nil {
+			return Record{}, false, err
+		}
+		writes = append(writes, receipt)
+	}
+	return s.writeRecordAtRevision(ctx, current, before, checks, writes)
 }
 
 // ResolveCommand reads the current authority and the receipt for routing a
@@ -169,17 +177,23 @@ func (s *Store) ResolveCommand(ctx context.Context, id foundation.EntityID, key 
 	if err := reads.load(ctx, recordKey, s.receiptKey(id, key.ID)); err != nil {
 		return Record{}, false, err
 	}
+	current, _, replayed, err := s.resolveCommandAt(ctx, &reads, id, key)
+	return current, replayed, err
+}
+
+func (s *Store) resolveCommandAt(ctx context.Context, reads *exactRead, id foundation.EntityID, key CommandKey) (Record, authoritykv.Write, bool, error) {
+	recordKey := s.recordKey(id)
 	current, err := s.recordAt(ctx, reads.get, id)
 	if err != nil {
-		return Record{}, false, err
+		return Record{}, authoritykv.Write{}, false, err
 	}
-	_, replayed, err := s.readOperationReceipt(ctx, reads.get, id, key)
+	receipt, replayed, err := s.readOperationReceipt(ctx, reads.get, id, key)
 	if _, batched := reads.values[recordKey]; replayed && !batched {
 		// With sequential reads, the receipt may appear after the captured
 		// authority. Resolve the entity again after observing the receipt.
 		current, err = s.Get(ctx, id)
 	}
-	return current, replayed, err
+	return current, receipt, replayed, err
 }
 
 // LookupReceipt checks a previously committed command. Using the same ID with

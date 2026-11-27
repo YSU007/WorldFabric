@@ -41,12 +41,29 @@ Apple M4、32 GB、macOS 26.5 arm64、Go 1.27.1、原生 etcd 3.7.1。Worker、�
 
 负载计数和频率已用 Python 分数运算和 JavaScript 独立复算。 [原始应用报表、Worker 抓取和指标](phase-9-cross-handoff-data.json)
 
+## 固定跨区次数的 Worker Tick
+
+同一机器和 etcd 构建，两个 Worker 实例使用真实 HTTP 监听并共享一个权威键空间。每次仅驱动源的一次完整 Tick，固定 12 个实体越过同一边界，下一次反向运行。目标在计时阶段响应 Ready 和激活。每轮验证权威、Epoch、Fence、投影可见性和计时外的状态复位。各配置三轮，每轮十次 Tick，下表为各轮均值的中位数。
+
+| Worker 并行度 | 模式 | ms/Tick | etcd HTTP/Tick | 节点间 HTTP/Tick | 实际移交/Tick |
+|---:|---|---:|---:|---:|---:|
+| 1 | 逐实体 | 632.476 | 255 | 24 | 12 |
+| 1 | 按阶段合批 | 70.061 | 20 | 2 | 12 |
+| 8 | 逐实体 | 237.000 | 255 | 24 | 12 |
+| 8 | 按阶段合批 | 73.139 | 20 | 2 | 12 |
+
+该实验固定实际移交次数。相同并行度下，批模式的存储请求和 Tick 耗时都降低。批模式中位耗时仍超过配置 20 Hz 对应的 50 ms。目标 HTTP 处理参与计时，目标的独立周期 Tick、应用输入与持续 AOI 压力不参与本实验。中位数已用 Python 和 Shell 数值排序两种方式验证。 [原始基准](phase-9-controlled-handoff-tick.txt)
+
 ## 复现
 
 仅在隔离的 etcd 实例运行持久交接基准。以下命令关闭合批，第二次运行时使用新的输出目录并添加 `--durable-handoff-batch`。四 Worker 短样本使用 `--workers 4 --duration 15s`。
 
 ```sh
 DWE_BENCH_ETCD=http://127.0.0.1:2379 GOMAXPROCS=4   go test ./internal/authority -run '^$' -bench '^BenchmarkNativeMotionHandoffGroup$'   -benchtime=10x -count=5 -benchmem
+
+DWE_BENCH_ETCD=http://127.0.0.1:2379 GOMAXPROCS=4 \
+  go test ./internal/meshnode -run '^$' -bench '^BenchmarkDurableHandoffTick$' \
+  -benchtime=10x -count=3 -benchmem
 
 GOMAXPROCS=2 go test ./internal/meshnode -run '^$' -bench '^BenchmarkDurableLocalTick$'   -benchtime=100x -count=5 -benchmem
 

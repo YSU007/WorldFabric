@@ -1,0 +1,18 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableHandoffTick/parallelism=1/scalar-4  	      10	 640574004 ns/op	        12.00 crossings/op	       255.0 kv_http/op	        24.00 peer_http/op	 4693238 B/op	   40995 allocs/op
+BenchmarkDurableHandoffTick/parallelism=1/scalar-4  	      10	 632475750 ns/op	        12.00 crossings/op	       255.0 kv_http/op	        24.00 peer_http/op	 4694581 B/op	   41000 allocs/op
+BenchmarkDurableHandoffTick/parallelism=1/scalar-4  	      10	 630350566 ns/op	        12.00 crossings/op	       255.0 kv_http/op	        24.00 peer_http/op	 4689851 B/op	   40838 allocs/op
+BenchmarkDurableHandoffTick/parallelism=1/batch-4   	      10	  70216838 ns/op	        12.00 crossings/op	        20.00 kv_http/op	         2.000 peer_http/op	 2690558 B/op	    9930 allocs/op
+BenchmarkDurableHandoffTick/parallelism=1/batch-4   	      10	  70061300 ns/op	        12.00 crossings/op	        20.00 kv_http/op	         2.000 peer_http/op	 2713494 B/op	    9973 allocs/op
+BenchmarkDurableHandoffTick/parallelism=1/batch-4   	      10	  63754992 ns/op	        12.00 crossings/op	        20.00 kv_http/op	         2.000 peer_http/op	 2683449 B/op	    9878 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/scalar-4  	      10	 239344588 ns/op	        12.00 crossings/op	       255.0 kv_http/op	        24.00 peer_http/op	 4703444 B/op	   40725 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/scalar-4  	      10	 237000004 ns/op	        12.00 crossings/op	       255.0 kv_http/op	        24.00 peer_http/op	 4727032 B/op	   40886 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/scalar-4  	      10	 233256821 ns/op	        12.00 crossings/op	       255.0 kv_http/op	        24.00 peer_http/op	 4713992 B/op	   40886 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/batch-4   	      10	  67802837 ns/op	        12.00 crossings/op	        20.00 kv_http/op	         2.000 peer_http/op	 2692558 B/op	    9909 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/batch-4   	      10	  73139304 ns/op	        12.00 crossings/op	        20.00 kv_http/op	         2.000 peer_http/op	 2701634 B/op	    9940 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/batch-4   	      10	  76883096 ns/op	        12.00 crossings/op	        20.00 kv_http/op	         2.000 peer_http/op	 2682702 B/op	    9912 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	66.319s

@@ -41,6 +41,17 @@ func (s *Store) ConfirmHandoffBatch(ctx context.Context, target, source mesh.Ide
 // A known comparison failure applies no writes. An unknown commit result
 // requires the caller to reconcile the original migration IDs.
 func (s *Store) AdvanceBatch(ctx context.Context, actor, source, target mesh.Identity, entries []HandoffRef, next Stage) ([]Record, error) {
+	return s.advanceHandoffBatch(ctx, actor, source, target, entries, next, true)
+}
+
+// MarkHandoffBatchReady durably records peer readiness without returning rows.
+// It validates and writes the same transaction as AdvanceBatch at TargetReady.
+func (s *Store) MarkHandoffBatchReady(ctx context.Context, target, source mesh.Identity, entries []HandoffRef) error {
+	_, err := s.advanceHandoffBatch(ctx, target, source, target, entries, TargetReady, false)
+	return err
+}
+
+func (s *Store) advanceHandoffBatch(ctx context.Context, actor, source, target mesh.Identity, entries []HandoffRef, next Stage, returnRecords bool) ([]Record, error) {
 	if len(entries) == 0 || len(entries) > MaxHandoffBatch {
 		return nil, ErrHandoffBatchLimit
 	}
@@ -83,6 +94,12 @@ func (s *Store) AdvanceBatch(ctx context.Context, actor, source, target mesh.Ide
 		writes = s.workUpdates(writes, plan.before, plan.record)
 		writes = append(writes, authoritykv.Write{Key: s.recordKey(current.Authority.Entity), Data: data})
 		changed = append(changed, i)
+	}
+	// The peer Ready path already validated the canonical records and only
+	// changes their migration stage. With no rows to return, it does not
+	// need to reconstruct normalized result snapshots from the write bytes.
+	if !returnRecords {
+		batch.records = nil
 	}
 	return s.writeHandoffBatch(ctx, checks, writes, batch.records, changed)
 }

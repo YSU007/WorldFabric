@@ -36,6 +36,9 @@ func (s *Store) readHandoffBatch(ctx context.Context, keys ...string) (*exactRea
 
 var errHandoffCompareFailed = errors.New("handoff batch comparison failed")
 
+// A nil records slice omits result reconstruction for operations whose
+// callers need only the transaction outcome. Their planned writes must already
+// be validated before reaching this helper.
 func (s *Store) writeHandoffBatch(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write, records []Record, changed []int) ([]Record, error) {
 	result, err := s.writeHandoffBatchWithValues(ctx, checks, nil, writes, records, changed)
 	if err == errHandoffCompareFailed {
@@ -80,10 +83,15 @@ func (s *Store) writeHandoffBatchWithValues(ctx context.Context, checks []author
 		distinct = append(distinct, check)
 		total += len(check.Key)
 	}
-	payloads := make(map[string][]byte, len(writes))
+	var payloads map[string][]byte
+	if records != nil {
+		payloads = make(map[string][]byte, len(writes))
+	}
 	for _, write := range writes {
 		total += len(write.Key) + len(write.Data)
-		payloads[write.Key] = write.Data
+		if payloads != nil {
+			payloads[write.Key] = write.Data
+		}
 	}
 	for _, check := range values {
 		total += len(check.Key) + len(check.Data)
@@ -93,13 +101,15 @@ func (s *Store) writeHandoffBatchWithValues(ctx context.Context, checks []author
 	}
 	// Decode the exact durable payloads first so every acknowledged result
 	// is independent of the caller's request buffers.
-	for _, i := range changed {
-		key := s.recordKey(records[i].Authority.Entity)
-		record, err := decodeRecord(authoritykv.Value{Key: key, Revision: records[i].Revision, Data: payloads[key]})
-		if err != nil {
-			return nil, err
+	if records != nil {
+		for _, i := range changed {
+			key := s.recordKey(records[i].Authority.Entity)
+			record, err := decodeRecord(authoritykv.Value{Key: key, Revision: records[i].Revision, Data: payloads[key]})
+			if err != nil {
+				return nil, err
+			}
+			records[i] = record
 		}
-		records[i] = record
 	}
 	applied, revision, err := transact(ctx, distinct, writes)
 	if err != nil {
@@ -111,8 +121,10 @@ func (s *Store) writeHandoffBatchWithValues(ctx context.Context, checks []author
 	if revision <= 0 {
 		return nil, authoritykv.ErrResultUnknown
 	}
-	for _, i := range changed {
-		records[i].Revision = revision
+	if records != nil {
+		for _, i := range changed {
+			records[i].Revision = revision
+		}
 	}
 	return records, nil
 }

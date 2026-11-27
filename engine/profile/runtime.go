@@ -24,6 +24,20 @@ type Runtime interface {
 	Advance(context.Context) error
 }
 
+// Observer belongs to one trusted session. The runtime may keep an opaque
+// routing hint here. The session serializes updates and release.
+type Observer struct {
+	ID     string
+	Serial uint64
+	Route  string
+}
+
+// ObservationRuntime optionally retains a remote region for a session.
+type ObservationRuntime interface {
+	QueryObserved(context.Context, *Observer, interest.Region) ([]entity.View, error)
+	ReleaseObservation(context.Context, *Observer)
+}
+
 // GuardedVelocityRuntime can evaluate a trusted profile's component
 // condition and velocity update from the same authoritative record. A false
 // return with no error means the profile should use its regular input path.

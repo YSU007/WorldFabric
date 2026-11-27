@@ -22,6 +22,8 @@ import (
 var ErrUnavailable = errors.New("profile mesh unavailable")
 
 type Runtime struct {
+	world       foundation.WorldID
+	space       foundation.SpaceID
 	endpoints   []string
 	internal    string
 	clientKey   string
@@ -54,6 +56,7 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 		return http.ErrUseLastResponse
 	}
 	return &Runtime{
+		world: config.World, space: config.Space,
 		endpoints: slices.Clone(endpoints), internal: config.Secret, clientKey: config.ClientToken, client: client,
 		ownerHints: new(ownerHintCache), guardClient: &guardClient,
 		guardRetry: make([]atomic.Int64, len(endpoints)), relayRetry: make([]atomic.Int64, len(endpoints)),

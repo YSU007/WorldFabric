@@ -10,6 +10,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/interest"
+	"distributed_world_engine/engine/profile"
 )
 
 // Observe computes the authorized visible set from the player's position. New
@@ -18,6 +19,29 @@ import (
 // remaining slots go to the nearest authorized targets. The runtime query still
 // examines the full exit region.
 func (g *Game) Observe(ctx context.Context, id foundation.EntityID, previous map[foundation.EntityID]struct{}) ([]entity.View, error) {
+	return g.observe(ctx, id, previous, g.runtime.Query)
+}
+
+func (g *Game) ObserveSession(ctx context.Context, id foundation.EntityID, previous map[foundation.EntityID]struct{},
+	observer *profile.Observer,
+) ([]entity.View, error) {
+	if runtime, ok := g.runtime.(profile.ObservationRuntime); ok {
+		return g.observe(ctx, id, previous, func(ctx context.Context, region interest.Region) ([]entity.View, error) {
+			return runtime.QueryObserved(ctx, observer, region)
+		})
+	}
+	return g.Observe(ctx, id, previous)
+}
+
+func (g *Game) ReleaseObservation(ctx context.Context, observer *profile.Observer) {
+	if runtime, ok := g.runtime.(profile.ObservationRuntime); ok {
+		runtime.ReleaseObservation(ctx, observer)
+	}
+}
+
+func (g *Game) observe(ctx context.Context, id foundation.EntityID, previous map[foundation.EntityID]struct{},
+	query func(context.Context, interest.Region) ([]entity.View, error),
+) ([]entity.View, error) {
 	if g.player(id) == nil {
 		return nil, entity.ErrNotFound
 	}
@@ -30,7 +54,7 @@ func (g *Game) Observe(ctx context.Context, id foundation.EntityID, previous map
 	if err != nil {
 		return nil, err
 	}
-	candidates, err := g.runtime.Query(ctx, region)
+	candidates, err := query(ctx, region)
 	if err != nil {
 		return nil, err
 	}

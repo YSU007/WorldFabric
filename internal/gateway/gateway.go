@@ -30,31 +30,34 @@ const DefaultMaxEntities = 512
 // Config sets in-memory session limits. IdleTTL zero disables idle expiry.
 // RunSessionExpiry performs cleanup when expiry is enabled.
 type Config struct {
-	JoinToken          string
-	MaxSessions        int
-	MaxEntities        int
-	MaxFrameBytes      int
-	IdleTTL            time.Duration
-	JoinReserveTTL     time.Duration
-	JoinRecoverySecret []byte
+	JoinToken           string
+	MaxSessions         int
+	MaxEntities         int
+	MaxFrameBytes       int
+	IdleTTL             time.Duration
+	JoinReserveTTL      time.Duration
+	JoinRecoverySecret  []byte
+	RetainRemoteRegions bool
 }
 
 type Gateway struct {
-	game      profile.PlayerGame
-	config    Config
-	routes    *http.ServeMux
-	now       func() time.Time
-	admission *pendingAdmission
+	game            profile.PlayerGame
+	observationGame profile.ObservationGame
+	config          Config
+	routes          *http.ServeMux
+	now             func() time.Time
+	admission       *pendingAdmission
 
 	mu       sync.RWMutex
 	sessions map[[sha256.Size]byte]*session
 }
 
 type session struct {
-	entity  foundation.EntityID
-	gate    chan struct{}
-	stream  replicaStream
-	pending *pendingSession
+	entity   foundation.EntityID
+	gate     chan struct{}
+	stream   replicaStream
+	pending  *pendingSession
+	observer profile.Observer
 
 	// Set lastActivity before publishing the entity, then hold the session gate
 	// for activity and retry updates. Expired tokens are rejected while cleanup
@@ -82,6 +85,13 @@ func New(game profile.PlayerGame, config Config) (*Gateway, error) {
 	g := &Gateway{
 		game: game, config: config, routes: http.NewServeMux(), now: time.Now,
 		sessions: make(map[[sha256.Size]byte]*session),
+	}
+	if config.RetainRemoteRegions {
+		var ok bool
+		g.observationGame, ok = game.(profile.ObservationGame)
+		if !ok {
+			return nil, errors.New("game does not support retained regional observations")
+		}
 	}
 	g.routes.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		mesh.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -209,6 +219,7 @@ func (g *Gateway) sessionRoute(handler sessionHandler, acceptsPending bool) http
 			return
 		}
 		if !unclaimed && g.config.IdleTTL > 0 && g.markExpired(player) {
+			g.releaseObservation(r.Context(), player)
 			unauthorized(w)
 			return
 		}
@@ -244,6 +255,7 @@ func (g *Gateway) leavePlayer(ctx context.Context, digest [sha256.Size]byte, pla
 	if err := g.game.Leave(ctx, player.entity); err != nil && !errors.Is(err, entity.ErrNotFound) {
 		return err
 	}
+	g.releaseObservation(ctx, player)
 	g.removeSession(digest, player)
 	return nil
 }

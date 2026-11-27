@@ -92,6 +92,7 @@ func (n *Node) Handler() http.Handler {
 	n.planHandlers(mux)
 	n.chunkHandlers(mux)
 	n.observationHandlers(mux)
+	n.observedQueryHandlers(mux)
 	return mux
 }
 

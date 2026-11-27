@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -14,6 +15,7 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/ghost"
 	"distributed_world_engine/engine/interest"
+	"distributed_world_engine/internal/meshreplica"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -22,6 +24,10 @@ func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.Vi
 }
 
 func (n *Node) querySelected(ctx context.Context, selection mesh.ReplicaRequest) ([]entity.View, error) {
+	return n.queryRegions(ctx, selection, nil)
+}
+
+func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, observed *meshreplica.Observation) ([]entity.View, error) {
 	n.load.inflight.Add(1)
 	defer n.load.inflight.Add(-1)
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -104,24 +110,35 @@ func (n *Node) querySelected(ctx context.Context, selection mesh.ReplicaRequest)
 		}
 		source := string(peer.Node) + "\x00" + string(peer.Cell) + "\x00" + peer.Incarnation + "\x00" +
 			strconv.FormatUint(top.value.Version, 10) + "\x00" + strconv.FormatInt(top.revision, 10)
-		replicas, err := n.cache.PullSelected(ctx, source, selection,
-			func(ctx context.Context, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
-				request.TopologyVersion = top.value.Version
-				frame, err := n.remoteReplicaFrame(ctx, peer, request)
-				if err != nil {
-					return mesh.ReplicaFrame{}, err
-				}
-				if frame.Generation != peer.Incarnation {
+		fetch := func(ctx context.Context, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
+			request.TopologyVersion = top.value.Version
+			frame, err := n.remoteReplicaFrame(ctx, peer, request)
+			if err != nil {
+				return mesh.ReplicaFrame{}, err
+			}
+			if frame.Generation != peer.Incarnation {
+				return mesh.ReplicaFrame{}, ErrStaleAuthority
+			}
+			for _, change := range frame.Changes {
+				if change.Replica != nil && change.Replica.Owner != peer.Cell {
 					return mesh.ReplicaFrame{}, ErrStaleAuthority
 				}
-				for _, change := range frame.Changes {
-					if change.Replica != nil && change.Replica.Owner != peer.Cell {
-						return mesh.ReplicaFrame{}, ErrStaleAuthority
-					}
-				}
-				return frame, nil
-			})
+			}
+			return frame, nil
+		}
+		var replicas []ghost.Replica
+		if observed == nil {
+			replicas, err = n.cache.PullSelected(ctx, source, selection, fetch)
+		} else {
+			replicas, err = observed.PullSelected(ctx, meshreplica.RegionSource{
+				Key: source, Peer: mesh.Identity{Node: peer.Node, Incarnation: peer.Incarnation},
+				Version: top.value.Version, Revision: top.revision,
+			}, selection, fetch)
+		}
 		if err != nil {
+			if errors.Is(err, meshreplica.ErrObservationLimit) || errors.Is(err, meshreplica.ErrObservationStale) {
+				return nil, err
+			}
 			var status *mesh.HTTPError
 			if (selection.GlobalKind != "" || len(selection.Regions) > 0 || selection.ChunkCoverage != nil) && errors.As(err, &status) &&
 				status.Status == http.StatusBadRequest && status.Code == "invalid_request" {
@@ -179,11 +196,17 @@ func (n *Node) remoteReplicaFrame(ctx context.Context, peer mesh.Member, request
 	return mesh.ReplicaFrame{Generation: v.Generation, Base: v.Base, Sequence: v.Sequence, Reset: v.Reset, Changes: page.Items}, nil
 }
 
+type peerSnapshot struct {
+	members map[foundation.NodeID]mesh.Member
+	readAt  time.Time
+}
+
 func (n *Node) peers(ctx context.Context) (map[foundation.NodeID]mesh.Member, error) {
 	n.membersMu.Lock()
-	defer n.membersMu.Unlock()
-	if n.members != nil && time.Since(n.readAt) < n.config.CacheMaxAge {
-		return n.members, nil
+	previous := n.members.Load()
+	if previous != nil && time.Since(previous.readAt) < n.config.CacheMaxAge {
+		n.membersMu.Unlock()
+		return previous.members, nil
 	}
 	var members []mesh.Member
 	var err error
@@ -193,12 +216,17 @@ func (n *Node) peers(ctx context.Context) (map[foundation.NodeID]mesh.Member, er
 		members, err = n.directory.Members(ctx)
 	}
 	if err != nil {
+		n.membersMu.Unlock()
 		return nil, fmt.Errorf("%w: directory: %w", ErrPeerUnavailable, err)
 	}
 	next := make(map[foundation.NodeID]mesh.Member, len(members))
 	for _, member := range members {
 		next[member.Node] = member
 	}
-	n.members, n.readAt = next, time.Now()
+	n.members.Store(&peerSnapshot{members: next, readAt: time.Now()})
+	n.membersMu.Unlock()
+	if n.observed.Load() != nil && (previous == nil || !maps.Equal(previous.members, next)) {
+		n.sweepObservations()
+	}
 	return next, nil
 }

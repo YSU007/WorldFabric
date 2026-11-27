@@ -39,3 +39,8 @@ type PlayerGame interface {
 	Observe(context.Context, foundation.EntityID, map[foundation.EntityID]struct{}) ([]entity.View, error)
 	Leave(context.Context, foundation.EntityID) error
 }
+
+type ObservationGame interface {
+	ObserveSession(context.Context, foundation.EntityID, map[foundation.EntityID]struct{}, *Observer) ([]entity.View, error)
+	ReleaseObservation(context.Context, *Observer)
+}

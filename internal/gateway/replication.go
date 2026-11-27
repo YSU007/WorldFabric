@@ -97,7 +97,7 @@ func (g *Gateway) observe(w http.ResponseWriter, r *http.Request, player *sessio
 	for id := range stream.seen {
 		previous[id] = struct{}{}
 	}
-	views, err := g.game.Observe(r.Context(), player.entity, previous)
+	views, err := g.observeSession(r.Context(), player, previous)
 	if err != nil {
 		writeGameError(w, err)
 		return

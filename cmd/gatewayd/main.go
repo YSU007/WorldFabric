@@ -49,6 +49,7 @@ func run(ctx context.Context, args []string) error {
 	idleTTL := flags.Duration("session-idle-ttl", 0, "expire idle player sessions (0 disables)")
 	reserveTTL := flags.Duration("join-reserve-ttl", 0, "expire unclaimed durable joins (0 disables)")
 	maxVisible := flags.Int("max-visible", gateway.DefaultMaxEntities, "nearest authorized entities per session")
+	retainRegions := flags.Bool("retain-remote-regions", false, "retain shared remote regions for active mesh sessions")
 	npc := flags.Bool("npc", false, "spawn an NPC at the world center")
 	var diagnostics ops.Config
 	diagnostics.Bind(flags)
@@ -57,6 +58,9 @@ func run(ctx context.Context, args []string) error {
 	}
 	if flags.NArg() != 0 || *joinToken == "" || (*configPath == "") != (*worlds == "") || *interval < 0 {
 		return errors.New("provide a join token and use -mesh with -worlds for durable mesh mode")
+	}
+	if *retainRegions && *configPath == "" {
+		return errors.New("retained remote regions require mesh mode")
 	}
 	if *maxVisible == 0 {
 		*maxVisible = gateway.DefaultMaxEntities
@@ -109,6 +113,7 @@ func run(ctx context.Context, args []string) error {
 	session, err := gateway.New(game, gateway.Config{
 		JoinToken: *joinToken, MaxSessions: *maxSessions, MaxEntities: *maxVisible, IdleTTL: *idleTTL,
 		JoinReserveTTL: *reserveTTL, JoinRecoverySecret: recoverySecret,
+		RetainRemoteRegions: *retainRegions,
 	})
 	if err != nil {
 		return err

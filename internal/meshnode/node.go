@@ -42,6 +42,8 @@ type Node struct {
 	public            interest.Region
 	feed              *meshreplica.Feed
 	cache             *meshreplica.Cache
+	observed          atomic.Pointer[meshreplica.ObservationCache]
+	observationsClose atomic.Bool
 	pages             observationPages
 	writes            sync.Mutex // ephemeral mutation and publication
 	tickMu            sync.Mutex
@@ -57,8 +59,7 @@ type Node struct {
 	projection        atomic.Pointer[publishedProjection]
 
 	membersMu sync.Mutex
-	members   map[foundation.NodeID]mesh.Member
-	readAt    time.Time
+	members   atomic.Pointer[peerSnapshot]
 	routesMu  sync.Mutex
 	routes    map[foundation.EntityID]route
 }
@@ -168,6 +169,10 @@ func (n *Node) identity() mesh.Identity {
 
 func (n *Node) Close(ctx context.Context) error {
 	n.pages.clear()
+	n.observationsClose.Store(true)
+	if observed := n.observed.Load(); observed != nil {
+		observed.Close()
+	}
 	if n.store != nil {
 		return n.store.Detach(ctx, n.identity())
 	}
@@ -203,13 +208,17 @@ func (n *Node) Run(ctx context.Context) error {
 	}
 	t := time.NewTicker(n.config.TickInterval)
 	defer t.Stop()
-	var warned time.Time
+	var warned, sweptObservations time.Time
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case scheduled := <-t.C:
 			started := time.Now()
+			if n.observed.Load() != nil && started.Sub(sweptObservations) >= time.Second {
+				n.sweepObservations()
+				sweptObservations = started
+			}
 			n.load.tickLag.Store(int64(started.Sub(scheduled)))
 			err := n.tick(ctx)
 			if errors.Is(err, ErrInactiveCell) || errors.Is(err, errFrozenCell) {

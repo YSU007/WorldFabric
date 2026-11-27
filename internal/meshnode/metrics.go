@@ -13,6 +13,11 @@ var workerMetricLabelEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `
 // or disturbing the rate sampler used by the load balancer.
 func (n *Node) WriteMetrics(out io.Writer) {
 	c := &n.load
+	if observed := n.observed.Load(); observed != nil {
+		regions, refs := observed.Counts()
+		fmt.Fprintf(out, "# HELP dwe_world_retained_regions Number of locally shared remote region cursors.\n# TYPE dwe_world_retained_regions gauge\ndwe_world_retained_regions %d\n", regions)
+		fmt.Fprintf(out, "# HELP dwe_world_retained_observer_refs Number of committed observer-to-region references.\n# TYPE dwe_world_retained_observer_refs gauge\ndwe_world_retained_observer_refs %d\n", refs)
+	}
 	real, pending, active := int(c.localReal.Load()), 0, 0
 	if cost := c.entities.Load(); cost != nil {
 		real, pending, active = cost.Real, cost.Pending, cost.Active

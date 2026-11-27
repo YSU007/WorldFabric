@@ -91,15 +91,31 @@ func (c *Cache) PullSelected(ctx context.Context, key string, selection mesh.Rep
 		return nil, err
 	}
 
-	region := regionKey{
+	return c.pullSelected(ctx, selectedRegionKey(key, selection), selection, nil, fetch)
+}
+
+func selectedRegionKey(key string, selection mesh.ReplicaRequest) regionKey {
+	return regionKey{
 		source: key, bounds: selection.Bounds, globalKind: selection.GlobalKind,
 		regions: regionListKey(selection.Regions), coverage: coverageKey(selection.ChunkCoverage),
 	}
+}
+
+func (c *Cache) pullSelected(ctx context.Context, region regionKey, selection mesh.ReplicaRequest, retained *cacheEntry,
+	fetch func(context.Context, mesh.ReplicaRequest) (mesh.ReplicaFrame, error),
+) ([]ghost.Replica, error) {
 	c.mu.Lock()
-	entry, err := c.lookup(region)
-	if err != nil {
+	entry := retained
+	if retained == nil {
+		var err error
+		entry, err = c.lookup(region)
+		if err != nil {
+			c.mu.Unlock()
+			return nil, err
+		}
+	} else if current := c.entries[region]; current == nil || current.Value != retained {
 		c.mu.Unlock()
-		return nil, err
+		return nil, ErrObservationStale
 	}
 	if active := entry.active; active != nil {
 		c.mu.Unlock()
@@ -127,9 +143,17 @@ func (c *Cache) PullSelected(ctx context.Context, key string, selection mesh.Rep
 	if err == nil {
 		next, err = applyFrame(previous, req, frame)
 		invalidFrame = err != nil
+		if err == nil && retained != nil && (frame.Reset || len(frame.Changes) != 0) && !next.retainedSizeOK() {
+			err = ErrObservationLimit
+		}
 	}
 
 	c.mu.Lock()
+	if current := c.entries[region]; retained != nil && (current == nil || current.Value != retained) {
+		err, next = ErrObservationStale, nil
+	} else if retained != nil && ctx.Err() != nil {
+		err, next = ctx.Err(), nil
+	}
 	if err == nil {
 		entry.view = next
 		entry.refreshed = time.Now()

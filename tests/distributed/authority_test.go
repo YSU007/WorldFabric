@@ -337,7 +337,7 @@ func (c *authorityCluster) startWorker(processName string, node foundation.NodeI
 	return c.startWorkerAtStore(processName, node, c.store)
 }
 
-func (c *authorityCluster) startWorkerAtStore(processName string, node foundation.NodeID, storeEndpoint string) *serviceProcess {
+func (c *authorityCluster) startWorkerAtStore(processName string, node foundation.NodeID, storeEndpoint string, extra ...string) *serviceProcess {
 	c.t.Helper()
 	endpoint, advertised := c.west, c.west
 	if node == "east" {
@@ -347,8 +347,9 @@ func (c *authorityCluster) startWorkerAtStore(processName string, node foundatio
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	process := startService(c.t, c.work, processName, c.world, "-mesh", c.configPath, "-node", string(node),
-		"-listen", address.Host, "-advertise", advertised, "-directory", c.directory, "-store", storeEndpoint)
+	args := []string{"-mesh", c.configPath, "-node", string(node),
+		"-listen", address.Host, "-advertise", advertised, "-directory", c.directory, "-store", storeEndpoint}
+	process := startService(c.t, c.work, processName, c.world, append(args, extra...)...)
 	waitHealthy(c.t, c.ctx, processName, c.client, endpoint, process)
 	return process
 }

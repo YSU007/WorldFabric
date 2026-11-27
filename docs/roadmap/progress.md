@@ -598,4 +598,17 @@
 | Risks | 慢 Tick 的索引与运动事务持续占用本地运动屏障。高负载越界时，附加的版本竞争和回退可能吞噬减少写入的收益。 |
 | Next Phase | 已分解运动屏障、工作索引与速度输入。最慢 Worker 的两段工作索引读取合计平均 56.474 ms，后续比较减少一致读量与速度命令排队的方式。 [分段计量](../benchmark/phase-9-tick-attribution-results.md) |
 
+## Phase 9 · 融合工作索引读取
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 验证同一事务读取完整索引和预测权威行，并完成同机三投票成员原生与热点对照。 |
+| Code Changes | 只读后端、Worker 可选配置、覆盖检查和回退指标保留在研究分支。 |
+| Architecture Decisions | 融合需要完整索引范围与全部必读行，预测缺失时刷新当前精读和围栏。 [ADR](../adr/0018-fused-work-tick.md) |
+| Test Results | 定向竞态、原生边界、热点对照与冷转热回退通过。原基准初始化触发拓扑预算，调整初始化后重跑通过。 |
+| Benchmark Results | 最慢 Worker 的采样均值 57.324→44.692 ms，成功节拍 3.583→3.401 Hz，仍低于 18 Hz。 [原生及热点数据](../benchmark/phase-9-fused-work-tick-results.md) |
+| Known Limitations | 仅一对本机完整负载，累计融合命中含场景初始化。 |
+| Risks | 活跃集合变动会在尝试之后产生新精读，对热点总吞吐影响仍待进一步验证。 |
+| Next Phase | 验证覆盖缺失时的额外读取及速度输入存储写入排队。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

@@ -1,0 +1,81 @@
+Initial fixture failed before timed sampling due to topology bootstrap limit.
+source= 24c041730fd2b139afbcb38207f2ffdb2383a385
+endpoints= http://127.0.0.1:53007,http://127.0.0.1:53008,http://127.0.0.1:53009 fixed_client_endpoint= http://127.0.0.1:53007 command= go test -p 1 ./internal/authority -run ^$ -bench ^BenchmarkNativeFusedWorkTick$ -benchmem -benchtime=8x -count=3 -v
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeFusedWorkTick
+BenchmarkNativeFusedWorkTick/stable64
+BenchmarkNativeFusedWorkTick/stable64/default
+    work_tick_fused_native_bench_test.go:34: topology change exceeds atomic transaction limits
+--- FAIL: BenchmarkNativeFusedWorkTick/stable64/default
+BenchmarkNativeFusedWorkTick/stable64/fused
+    work_tick_fused_native_bench_test.go:34: topology change exceeds atomic transaction limits
+--- FAIL: BenchmarkNativeFusedWorkTick/stable64/fused
+--- FAIL: BenchmarkNativeFusedWorkTick/stable64
+BenchmarkNativeFusedWorkTick/changed-hot-set64
+BenchmarkNativeFusedWorkTick/changed-hot-set64/default
+    work_tick_fused_native_bench_test.go:34: topology change exceeds atomic transaction limits
+--- FAIL: BenchmarkNativeFusedWorkTick/changed-hot-set64/default
+BenchmarkNativeFusedWorkTick/changed-hot-set64/fused
+    work_tick_fused_native_bench_test.go:34: topology change exceeds atomic transaction limits
+--- FAIL: BenchmarkNativeFusedWorkTick/changed-hot-set64/fused
+--- FAIL: BenchmarkNativeFusedWorkTick/changed-hot-set64
+BenchmarkNativeFusedWorkTick/over-cap94
+BenchmarkNativeFusedWorkTick/over-cap94/default
+    work_tick_fused_native_bench_test.go:34: topology change exceeds atomic transaction limits
+--- FAIL: BenchmarkNativeFusedWorkTick/over-cap94/default
+BenchmarkNativeFusedWorkTick/over-cap94/fused
+    work_tick_fused_native_bench_test.go:34: topology change exceeds atomic transaction limits
+--- FAIL: BenchmarkNativeFusedWorkTick/over-cap94/fused
+--- FAIL: BenchmarkNativeFusedWorkTick/over-cap94
+--- FAIL: BenchmarkNativeFusedWorkTick
+FAIL
+exit status 1
+FAIL	distributed_world_engine/internal/authority	6.931s
+FAIL
+
+Verified native run after initializing topology before loading fixture rows.
+source= 02672e4023f5e5144f6b6d91c980fea7860aff76
+endpoints= http://127.0.0.1:53638,http://127.0.0.1:53639,http://127.0.0.1:53640 fixed_client_endpoint= http://127.0.0.1:53640 command= go test -p 1 ./internal/authority -run ^$ -bench ^BenchmarkNativeFusedWorkTick$ -benchmem -benchtime=8x -count=3 -v
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeFusedWorkTick
+BenchmarkNativeFusedWorkTick/stable64
+BenchmarkNativeFusedWorkTick/stable64/default
+BenchmarkNativeFusedWorkTick/stable64/default-2 	       8	   5547401 ns/op	         1.000 range_http/op	     10117 request_B/op	    457429 response_B/op	      1250 rows/op	         1.000 txn_http/op	 4984300 B/op	   12547 allocs/op
+BenchmarkNativeFusedWorkTick/stable64/default-2 	       8	   5757557 ns/op	         1.000 range_http/op	     10117 request_B/op	    457558 response_B/op	      1250 rows/op	         1.000 txn_http/op	 4980429 B/op	   12543 allocs/op
+BenchmarkNativeFusedWorkTick/stable64/default-2 	       8	   5807094 ns/op	         1.000 range_http/op	     10117 request_B/op	    457558 response_B/op	      1250 rows/op	         1.000 txn_http/op	 4985036 B/op	   12548 allocs/op
+BenchmarkNativeFusedWorkTick/stable64/fused
+BenchmarkNativeFusedWorkTick/stable64/fused-2   	       8	   5376177 ns/op	         0 range_http/op	     10114 request_B/op	    457492 response_B/op	      1250 rows/op	         1.000 txn_http/op	 4764071 B/op	   12648 allocs/op
+BenchmarkNativeFusedWorkTick/stable64/fused-2   	       8	   5642005 ns/op	         0 range_http/op	     10114 request_B/op	    457492 response_B/op	      1250 rows/op	         1.000 txn_http/op	 4762370 B/op	   12647 allocs/op
+BenchmarkNativeFusedWorkTick/stable64/fused-2   	       8	   7068005 ns/op	         0 range_http/op	     10114 request_B/op	    457492 response_B/op	      1250 rows/op	         1.000 txn_http/op	 4763845 B/op	   12647 allocs/op
+BenchmarkNativeFusedWorkTick/changed-hot-set64
+BenchmarkNativeFusedWorkTick/changed-hot-set64/default
+BenchmarkNativeFusedWorkTick/changed-hot-set64/default-2 	       8	   7016245 ns/op	         1.000 range_http/op	     10266 request_B/op	    463091 response_B/op	      1250 rows/op	         1.000 txn_http/op	 4984374 B/op	   12563 allocs/op
+BenchmarkNativeFusedWorkTick/changed-hot-set64/default-2 	       8	  11561016 ns/op	         1.000 range_http/op	     10266 request_B/op	    463091 response_B/op	      1250 rows/op	         1.000 txn_http/op	 4974564 B/op	   12559 allocs/op
+BenchmarkNativeFusedWorkTick/changed-hot-set64/default-2 	       8	   5439203 ns/op	         1.000 range_http/op	     10266 request_B/op	    463091 response_B/op	      1250 rows/op	         1.000 txn_http/op	 4985164 B/op	   12561 allocs/op
+BenchmarkNativeFusedWorkTick/changed-hot-set64/fused
+BenchmarkNativeFusedWorkTick/changed-hot-set64/fused-2   	       8	   9001042 ns/op	         0 range_http/op	     20054 request_B/op	    645414 response_B/op	      1250 rows/op	         2.000 txn_http/op	 5431615 B/op	   13213 allocs/op
+BenchmarkNativeFusedWorkTick/changed-hot-set64/fused-2   	       8	   7897646 ns/op	         0 range_http/op	     20054 request_B/op	    645414 response_B/op	      1250 rows/op	         2.000 txn_http/op	 5427949 B/op	   13212 allocs/op
+BenchmarkNativeFusedWorkTick/changed-hot-set64/fused-2   	       8	   7452880 ns/op	         0 range_http/op	     20054 request_B/op	    645414 response_B/op	      1250 rows/op	         2.000 txn_http/op	 5405443 B/op	   13203 allocs/op
+BenchmarkNativeFusedWorkTick/over-cap94
+BenchmarkNativeFusedWorkTick/over-cap94/default
+BenchmarkNativeFusedWorkTick/over-cap94/default-2        	       8	   5570234 ns/op	         1.000 range_http/op	     14587 request_B/op	    545248 response_B/op	      1250 rows/op	         1.000 txn_http/op	 5333161 B/op	   13002 allocs/op
+BenchmarkNativeFusedWorkTick/over-cap94/default-2        	       8	   6843281 ns/op	         1.000 range_http/op	     14587 request_B/op	    545248 response_B/op	      1250 rows/op	         1.000 txn_http/op	 5303420 B/op	   12990 allocs/op
+BenchmarkNativeFusedWorkTick/over-cap94/default-2        	       8	   6686880 ns/op	         1.000 range_http/op	     14587 request_B/op	    545248 response_B/op	      1250 rows/op	         1.000 txn_http/op	 5337113 B/op	   13007 allocs/op
+BenchmarkNativeFusedWorkTick/over-cap94/fused
+BenchmarkNativeFusedWorkTick/over-cap94/fused-2          	       8	   6376630 ns/op	         1.000 range_http/op	     14587 request_B/op	    545248 response_B/op	      1250 rows/op	         1.000 txn_http/op	 5324604 B/op	   13007 allocs/op
+BenchmarkNativeFusedWorkTick/over-cap94/fused-2          	       8	   7800797 ns/op	         1.000 range_http/op	     14587 request_B/op	    545248 response_B/op	      1250 rows/op	         1.000 txn_http/op	 5338008 B/op	   13011 allocs/op
+BenchmarkNativeFusedWorkTick/over-cap94/fused-2          	       8	   6237406 ns/op	         1.000 range_http/op	     14587 request_B/op	    545248 response_B/op	      1250 rows/op	         1.000 txn_http/op	 5326048 B/op	   13004 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	41.090s
+
+Integrated short race tests.
+ok  	distributed_world_engine/internal/authority	3.660s
+ok  	distributed_world_engine/internal/authoritykv	4.534s
+ok  	distributed_world_engine/internal/meshnode	6.151s
+ok  	distributed_world_engine/protocol/mesh	1.498s

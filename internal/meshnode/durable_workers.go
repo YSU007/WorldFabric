@@ -25,7 +25,9 @@ func (n *Node) lockAuthorityWrite(id foundation.EntityID, protectMotion bool) fu
 	if !protectMotion {
 		return lock.Unlock
 	}
+	waitStart := time.Now()
 	n.motionMu.RLock()
+	n.load.motionLockWait[motionLockCommand].observe(time.Since(waitStart))
 	return func() {
 		n.motionMu.RUnlock()
 		lock.Unlock()

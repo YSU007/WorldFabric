@@ -57,24 +57,40 @@ var tickFailureCauses = [...]struct {
 	{"other", nil},
 }
 
-type tickStageMetrics struct {
+type durationHistogram struct {
 	// Store disjoint buckets and calculate cumulative counts on scrape. The
 	// last bucket includes observations above every finite bound.
-	buckets  [len(tickDurationBounds) + 1]atomic.Uint64
-	nanos    atomic.Uint64
+	buckets [len(tickDurationBounds) + 1]atomic.Uint64
+	nanos   atomic.Uint64
+}
+
+type tickStageMetrics struct {
+	durationHistogram
 	failures [len(tickFailureCauses)]atomic.Uint64
 }
+
+type motionLockPath uint8
+
+const (
+	motionLockTick motionLockPath = iota
+	motionLockCommand
+	motionLockPathCount
+)
 
 func (c *loadCounters) observeTickStage(stage tickStage, started time.Time, err error) {
 	c.tickStages[stage].observe(time.Since(started), err)
 }
 
-func (m *tickStageMetrics) observe(duration time.Duration, err error) {
+func (m *durationHistogram) observe(duration time.Duration) {
 	bucket := sort.Search(len(tickDurationBounds), func(i int) bool {
 		return duration <= tickDurationBounds[i]
 	})
 	m.nanos.Add(uint64(duration))
 	m.buckets[bucket].Add(1)
+}
+
+func (m *tickStageMetrics) observe(duration time.Duration, err error) {
+	m.durationHistogram.observe(duration)
 	if err == nil {
 		return
 	}
@@ -98,19 +114,17 @@ func (c *loadCounters) writeTickStageMetrics(out io.Writer) {
 	writeStageMetrics(out, durationMetric, failureMetric, "durable tick", tickStageNames[:], c.tickStages[:])
 }
 
+func (c *loadCounters) writeMotionLockWaitMetrics(out io.Writer) {
+	const metric = "dwe_world_motion_lock_wait_seconds"
+	io.WriteString(out, "# HELP "+metric+" Wait to acquire the durable motion lock. Command wait starts after the entity stripe is acquired.\n# TYPE "+metric+" histogram\n")
+	writeDurationHistogram(out, metric, "path", "tick", &c.motionLockWait[motionLockTick])
+	writeDurationHistogram(out, metric, "path", "command", &c.motionLockWait[motionLockCommand])
+}
+
 func writeStageMetrics(out io.Writer, durationMetric, failureMetric, description string, stages []string, observations []tickStageMetrics) {
 	io.WriteString(out, "# HELP "+durationMetric+" Wall time of "+description+" stage attempts.\n# TYPE "+durationMetric+" histogram\n")
 	for i, stage := range stages {
-		m := &observations[i]
-		var count uint64
-		for b, upper := range tickDurationBounds {
-			count += m.buckets[b].Load()
-			fmt.Fprintf(out, "%s_bucket{stage=%q,le=\"%g\"} %d\n", durationMetric, stage, upper.Seconds(), count)
-		}
-		count += m.buckets[len(tickDurationBounds)].Load()
-		fmt.Fprintf(out, "%s_bucket{stage=%q,le=\"+Inf\"} %d\n", durationMetric, stage, count)
-		fmt.Fprintf(out, "%s_count{stage=%q} %d\n", durationMetric, stage, count)
-		fmt.Fprintf(out, "%s_sum{stage=%q} %g\n", durationMetric, stage, float64(m.nanos.Load())/float64(time.Second))
+		writeDurationHistogram(out, durationMetric, "stage", stage, &observations[i].durationHistogram)
 	}
 	io.WriteString(out, "# HELP "+failureMetric+" Stage attempts reporting a cause.\n# TYPE "+failureMetric+" counter\n")
 	for i, stage := range stages {
@@ -118,4 +132,16 @@ func writeStageMetrics(out io.Writer, durationMetric, failureMetric, description
 			fmt.Fprintf(out, "%s{stage=%q,cause=%q} %d\n", failureMetric, stage, cause.name, observations[i].failures[k].Load())
 		}
 	}
+}
+
+func writeDurationHistogram(out io.Writer, metric, label, value string, m *durationHistogram) {
+	var count uint64
+	for i, upper := range tickDurationBounds {
+		count += m.buckets[i].Load()
+		fmt.Fprintf(out, "%s_bucket{%s=%q,le=\"%g\"} %d\n", metric, label, value, upper.Seconds(), count)
+	}
+	count += m.buckets[len(tickDurationBounds)].Load()
+	fmt.Fprintf(out, "%s_bucket{%s=%q,le=\"+Inf\"} %d\n", metric, label, value, count)
+	fmt.Fprintf(out, "%s_count{%s=%q} %d\n", metric, label, value, count)
+	fmt.Fprintf(out, "%s_sum{%s=%q} %g\n", metric, label, value, float64(m.nanos.Load())/float64(time.Second))
 }

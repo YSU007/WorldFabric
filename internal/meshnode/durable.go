@@ -230,6 +230,7 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	sampleStart := time.Now()
 	n.motionMu.Lock()
 	defer n.motionMu.Unlock()
+	n.load.motionLockWait[motionLockTick].observe(time.Since(sampleStart))
 	var records []authority.Record
 	var work authority.WorkSnapshot
 	var revision int64

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -52,5 +53,105 @@ func TestDurableTickStageMetrics(t *testing.T) {
 	}
 	if strings.Contains(output.String(), "private-") {
 		t.Fatal("metrics exposed underlying error text")
+	}
+}
+
+func TestMotionLockWaitRecordsBlockedTick(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	node := newTickFixture(t, authoritykv.NewMemory())
+	node.motionMu.RLock()
+	held := true
+	defer func() {
+		if held {
+			node.motionMu.RUnlock()
+		}
+	}()
+	done := make(chan error, 1)
+	go func() { done <- node.tick(ctx) }()
+	// A pending writer prevents new readers even while our reader holds
+	// the lock. Observe that point before timing the injected block.
+	for node.motionMu.TryRLock() {
+		node.motionMu.RUnlock()
+		if ctx.Err() != nil {
+			t.Fatal("Tick did not begin waiting for the motion lock")
+		}
+		runtime.Gosched()
+	}
+	blockStarted := time.Now()
+	time.Sleep(2 * time.Millisecond)
+	blockedFor := time.Since(blockStarted)
+	if node.load.motionLockWait[motionLockTick].nanos.Load() != 0 {
+		t.Fatal("wait was recorded before the Tick acquired its lock")
+	}
+	node.motionMu.RUnlock()
+	held = false
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	wait := time.Duration(node.load.motionLockWait[motionLockTick].nanos.Load())
+	sample := time.Duration(node.load.tickStages[tickStageSample].nanos.Load())
+	if wait < blockedFor || sample < wait {
+		t.Fatalf("injected block %s, Tick lock wait %s, compatible sample total %s", blockedFor, wait, sample)
+	}
+	assertMotionLockWaitCounts(t, &node.load, 1, 0)
+}
+
+func TestMotionLockWaitRecordsProtectedCommandOnlyAfterStripe(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	node := newTickFixture(t, authoritykv.NewMemory())
+	// A slow job can take a stripe without entering the motion barrier.
+	node.lockAuthorityWrite(2, false)()
+	node.motionMu.Lock()
+	held := true
+	defer func() {
+		if held {
+			node.motionMu.Unlock()
+		}
+	}()
+	done := make(chan struct{})
+	go func() {
+		unlock := node.lockAuthorityWrite(1, true)
+		unlock()
+		close(done)
+	}()
+	for node.authorityWrites[1].TryLock() {
+		node.authorityWrites[1].Unlock()
+		if ctx.Err() != nil {
+			t.Fatal("protected command did not acquire its entity stripe")
+		}
+		runtime.Gosched()
+	}
+	if node.load.motionLockWait[motionLockCommand].nanos.Load() != 0 {
+		t.Fatal("command acquisition was recorded while the stripe holder was still blocked")
+	}
+	node.motionMu.Unlock()
+	held = false
+	select {
+	case <-done:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	if node.load.motionLockWait[motionLockCommand].nanos.Load() == 0 {
+		t.Fatal("protected command wait was not recorded")
+	}
+	assertMotionLockWaitCounts(t, &node.load, 0, 1)
+}
+
+func assertMotionLockWaitCounts(t *testing.T, counters *loadCounters, tick, command int) {
+	t.Helper()
+	var out strings.Builder
+	counters.writeMotionLockWaitMetrics(&out)
+	for path, expected := range map[string]int{"tick": tick, "command": command} {
+		line := fmt.Sprintf("dwe_world_motion_lock_wait_seconds_count{path=%q} %d\n", path, expected)
+		if !strings.Contains(out.String(), line) {
+			t.Errorf("missing metric %q", line)
+		}
 	}
 }

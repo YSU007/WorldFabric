@@ -18,6 +18,7 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	fmt.Fprintf(out, "# HELP dwe_world_tick_failures_total Number of worker ticks returning a failure.\n# TYPE dwe_world_tick_failures_total counter\ndwe_world_tick_failures_total %d\n", c.tickFailures.Load())
 	if n.store != nil {
 		fmt.Fprintf(out, "# HELP dwe_world_durable_tick_job_parallelism Maximum concurrent slow jobs in a durable tick.\n# TYPE dwe_world_durable_tick_job_parallelism gauge\ndwe_world_durable_tick_job_parallelism %d\n", n.durableTickParallelism())
+		c.writeMotionLockWaitMetrics(out)
 	}
 	c.writeTickStageMetrics(out)
 	if n.config.DurableHandoffBatch {

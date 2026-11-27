@@ -68,7 +68,9 @@ func TestAutomaticStandbyPromotesAfterWorkerKill(t *testing.T) {
 	cluster.westProcess.stop()
 	var promoted authority.Record
 	waitFor(t, cluster.ctx, "standby owns the original entity and cell", func(ctx context.Context) error {
-		record, err := store.Get(ctx, entityAuthority.Entity)
+		// The canonical row may point to the candidate before ownership
+		// takes effect at the topology publication.
+		record, err := store.GetActive(ctx, entityAuthority.Entity)
 		if err != nil {
 			return err
 		}
@@ -150,7 +152,7 @@ func TestAutomaticStandbyFencesTheOriginalPausedProcess(t *testing.T) {
 	}
 	signal("STOP")
 	waitFor(t, cluster.ctx, "paused worker lease expires and ownership moves", func(ctx context.Context) error {
-		current, err := store.Get(ctx, original.Entity)
+		current, err := store.GetActive(ctx, original.Entity)
 		if err != nil {
 			return err
 		}

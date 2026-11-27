@@ -221,4 +221,17 @@
 | Risks | 批量激活同步占用源 Tick，目标写屏障可能增加尾延迟。热点流量在实测 Worker 间分布不均。 |
 | Next Phase | 基于固定移交次数基准测量激活排队，将目标投影可见性与耐久 Forwarding 耗时分别纳入验收。 |
 
+## Phase 9 · 目标只读激活
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 纯运动批量移交在持久 Ready 后可直接提交。目标激活在运动采样期间完成权威读取和投影发布。 |
+| Code Changes | 整批确认用一次线性一致读取验证目标实例、拓扑、Epoch、Fence 和迁移 ID。源记录 Prepare、Freeze/Transfer、Ready、Commit、Activate 各子阶段耗时和错误。 |
+| Architecture Decisions | 批量路径以 Committed 表示权威生效。HTTP 激活作为一次投影通知。旧逐实体协议和显式转发阶段仍可使用原有事务。 |
+| Test Results | 覆盖跨进程丢 Ready 确认、旧目标回退、丢激活通知、混合 Ready 拒绝提交、持运动锁期间投影发布、旧 Fence 拒写及提交后目标正常更新。 `make verify`、`make demo` 和 Go 1.23 短测试通过。 |
+| Benchmark Results | 固定移交次数的 Tick 中位耗时由 73.139 ms 变为 47.151 ms。短样本和持续样本仍有低于门槛的 Worker。 [复测和阶段数据](../benchmark/phase-9-readonly-activation-results.md) |
+| Known Limitations | 合批默认关闭。目标容量、多物理宿主和生产 RPO/RTO 待验收。 |
+| Risks | 同一区域的运动与客户端输入仍共享持久存储成本。批准备和阶段推进占据大部分失败样本的移交时间。 |
+| Next Phase | 合并权威端处理重复运动输入所需的读取，验证准备阶段能否在一次一致读取内创建带围栏的移交意图。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

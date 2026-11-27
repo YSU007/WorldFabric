@@ -18,4 +18,6 @@
 
 Mesh 客户端复用同一 Worker 内的 HTTP Transport。每个远端连接池限制为 64 个连接、最多保留 32 个空闲连接，默认请求期限和写事务的未知结果处理保持在各自协议边界。压测包装器保留同一 Transport 以计量 HTTP 载荷。
 
-可显式设置 `durable_handoff_batch: true`，容量工具对应 `--durable-handoff-batch`。启用后，每个有界工作槽最多推进一组同路纯运动移交。未来计时器随状态转移，到期计时器和带幂等回执的命令走逐实体处理。权威批写设置事务条目数和载荷上限。采样、按版本分组和投影更新以原实体为单位。监控 `dwe_world_handoff_batches_total`、`dwe_world_handoff_batched_entities_total` 和 `dwe_world_handoff_batch_recoveries_total` 可对比组大小及回退次数。组内独立权威校验见 [ADR 0011](../adr/0011-batched-motion-handoff.md)。
+可显式设置 `durable_handoff_batch: true`，容量工具对应 `--durable-handoff-batch`。启用后，每个有界工作槽最多推进一组同路纯运动移交。未来计时器随状态转移，到期计时器和带幂等回执的命令走逐实体处理。权威批写设置事务条目数和载荷上限。采样、按版本分组和投影更新以原实体为单位。批量 Ready 之后可直接提交，目标通过一致性只读确认发布目标投影。监控 `dwe_world_handoff_batches_total`、`dwe_world_handoff_batched_entities_total` 和 `dwe_world_handoff_batch_recoveries_total` 可对比组大小及回退次数。组内独立权威校验见 [ADR 0011](../adr/0011-batched-motion-handoff.md)。
+
+启用批量运动移交的 Worker 额外报告 `dwe_world_handoff_batch_stage_duration_seconds` 和 `dwe_world_handoff_batch_stage_failures_total`。阶段标签为 `prepare`、`freeze_transfer`、`peer_ready`、`commit` 和 `peer_activate`。准备统计含拆回逐实体路径前的尝试。激活确认失败计入阶段错误，已完成的权威提交仍以持久目录为准。抓取间隔内的指标可分别核算源节点等待 Ready、提交与激活的时间。

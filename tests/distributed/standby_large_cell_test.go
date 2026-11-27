@@ -35,10 +35,18 @@ type largeStandbyFixture struct {
 
 func newLargeStandbyFixture(t *testing.T) *largeStandbyFixture {
 	t.Helper()
+	return newLargeStandbyFixtureWithConfig(t, nil)
+}
+
+func newLargeStandbyFixtureWithConfig(t *testing.T, configure func(*mesh.Config)) *largeStandbyFixture {
+	t.Helper()
 	cluster := startAuthorityCluster(t, func(config *mesh.Config) {
 		configureLeaseFailover(config)
 		config.ScopedWorkIndex = true
 		config.RevisionedWorkIndex = true
+		if configure != nil {
+			configure(config)
+		}
 	})
 	kv, store := failoverStore(t, cluster.config, []string{cluster.store})
 	initial, err := store.Topology(cluster.ctx)
@@ -101,7 +109,12 @@ func newLargeStandbyFixture(t *testing.T) *largeStandbyFixture {
 
 func (f *largeStandbyFixture) standbyMember(endpoint string) mesh.Member {
 	f.t.Helper()
-	standby, err := f.store.Member(f.ctx, "spare-west")
+	return f.standbyMemberAt("spare-west", endpoint)
+}
+
+func (f *largeStandbyFixture) standbyMemberAt(node foundation.NodeID, endpoint string) mesh.Member {
+	f.t.Helper()
+	standby, err := f.store.Member(f.ctx, node)
 	if err != nil || standby.Cell != "west" || standby.Endpoint != endpoint {
 		f.t.Fatalf("same-cell standby is unavailable: %+v, %v", standby, err)
 	}
@@ -115,7 +128,12 @@ func (f *largeStandbyFixture) awaitPromotion(standby mesh.Member, prior []author
 	for i := range wantAssignments {
 		if wantAssignments[i].Cell == standby.Cell {
 			wantAssignments[i].Node = standby.Node
-			wantAssignments[i].Zone = f.config.Standby[0].Zone
+			for _, candidate := range f.config.Standby {
+				if candidate.Node == standby.Node {
+					wantAssignments[i].Zone = candidate.Zone
+					break
+				}
+			}
 		}
 	}
 

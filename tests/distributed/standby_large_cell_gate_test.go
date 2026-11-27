@@ -13,15 +13,19 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"distributed_world_engine/engine/foundation"
 )
 
 // etcdPutGate delays matching writes or discards their successful responses.
 // Only the Worker under test uses its endpoint.
 type etcdPutGate struct {
-	endpoint string
-	reached  chan struct{}
-	armed    atomic.Bool
-	dropped  chan struct{}
+	endpoint    string
+	reached     chan struct{}
+	armed       atomic.Bool
+	dropped     chan struct{}
+	release     chan struct{}
+	releaseOnce sync.Once
 }
 
 func startEtcdPutGate(t *testing.T, upstream, keySuffix string, skip uint64, discardACK bool) *etcdPutGate {
@@ -30,7 +34,7 @@ func startEtcdPutGate(t *testing.T, upstream, keySuffix string, skip uint64, dis
 	if err != nil {
 		t.Fatal(err)
 	}
-	gate := &etcdPutGate{reached: make(chan struct{}), dropped: make(chan struct{})}
+	gate := &etcdPutGate{reached: make(chan struct{}), dropped: make(chan struct{}), release: make(chan struct{})}
 	closed := make(chan struct{})
 	var reached, dropped sync.Once
 	var matching atomic.Uint64
@@ -87,6 +91,8 @@ func startEtcdPutGate(t *testing.T, upstream, keySuffix string, skip uint64, dis
 			select {
 			case <-r.Context().Done():
 			case <-closed:
+			case <-gate.release:
+				reverse.ServeHTTP(w, r)
 			}
 			return
 		}
@@ -100,11 +106,21 @@ func startEtcdPutGate(t *testing.T, upstream, keySuffix string, skip uint64, dis
 	return gate
 }
 
+func (g *etcdPutGate) allow() {
+	g.armed.Store(false)
+	g.releaseOnce.Do(func() { close(g.release) })
+}
+
 func (f *largeStandbyFixture) startSpare(processName, address, storeEndpoint string) *serviceProcess {
+	f.t.Helper()
+	return f.startStandbyWorker(processName, "spare-west", address, storeEndpoint)
+}
+
+func (f *largeStandbyFixture) startStandbyWorker(processName string, node foundation.NodeID, address, storeEndpoint string) *serviceProcess {
 	f.t.Helper()
 	endpoint := "http://" + address
 	process := startService(f.t, f.work, processName, f.world,
-		"-mesh", f.configPath, "-node", "spare-west", "-listen", address, "-advertise", endpoint,
+		"-mesh", f.configPath, "-node", string(node), "-listen", address, "-advertise", endpoint,
 		"-directory", f.directory, "-store", storeEndpoint)
 	waitHealthy(f.t, f.ctx, processName, f.client, endpoint, process)
 	return process

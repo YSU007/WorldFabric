@@ -25,22 +25,25 @@ const (
 	standbyScanLegacy standbyScan = iota
 	standbyScanTarget
 	standbyScanSource
+	standbyScanPrevious
 )
 
 // standbyRecovery retains the original change ID and the records already
 // checked for a specific target incarnation. The old layout stays published
 // until the complete scan has been committed.
 type standbyRecovery struct {
-	Plan              mesh.TopologyPlan `json:"plan"`
-	Failed            foundation.NodeID `json:"failed"`
-	Cell              foundation.CellID `json:"cell"`
-	SourceIncarnation string            `json:"source_incarnation"`
-	SourceLease       int64             `json:"source_lease_revision"`
-	Target            mesh.Identity     `json:"target"`
-	TopologyRevision  int64             `json:"topology_revision"`
-	Scan              standbyScan       `json:"scan,omitempty"`
-	After             string            `json:"after,omitempty"`
-	Scanned           bool              `json:"scanned,omitempty"`
+	Plan              mesh.TopologyPlan   `json:"plan"`
+	Failed            foundation.NodeID   `json:"failed"`
+	Cell              foundation.CellID   `json:"cell"`
+	SourceIncarnation string              `json:"source_incarnation"`
+	SourceLease       int64               `json:"source_lease_revision"`
+	Target            mesh.Identity       `json:"target"`
+	TopologyRevision  int64               `json:"topology_revision"`
+	PreviousTargets   []foundation.NodeID `json:"previous_targets,omitempty"`
+	PreviousIndex     int                 `json:"previous_index,omitempty"`
+	Scan              standbyScan         `json:"scan,omitempty"`
+	After             string              `json:"after,omitempty"`
+	Scanned           bool                `json:"scanned,omitempty"`
 }
 
 func (s *Store) standbyRecoveryKey() string { return s.prefix + "standby-recovery" }
@@ -60,7 +63,9 @@ func (s *Store) readStandbyRecovery(ctx context.Context) (standbyRecovery, int64
 	}
 	if !validName(recovery.Plan.ID) || recovery.Plan.ExpectedVersion == 0 || !validName(string(recovery.Failed)) ||
 		!validName(string(recovery.Cell)) || !validName(recovery.SourceIncarnation) || !validIdentity(recovery.Target) ||
-		recovery.SourceLease < 1 || recovery.TopologyRevision < 1 || recovery.Scan > standbyScanSource ||
+		recovery.SourceLease < 1 || recovery.TopologyRevision < 1 || recovery.Scan > standbyScanPrevious ||
+		recovery.PreviousIndex < 0 ||
+		(recovery.Scan == standbyScanPrevious && recovery.PreviousIndex >= len(recovery.PreviousTargets)) ||
 		(recovery.After != "" && !strings.HasPrefix(recovery.After, s.standbyScanPrefix(recovery))) {
 		return standbyRecovery{}, 0, ErrConflict
 	}
@@ -102,21 +107,27 @@ func (s *Store) runStandbyRecovery(ctx context.Context, plan mesh.TopologyPlan, 
 			}
 			continue
 		}
-		if recovery.Failed != failed || recovery.Target.Node != target.Node || recovery.Plan.ExpectedVersion != plan.ExpectedVersion ||
-			!slices.Equal(recovery.Plan.Assignments, plan.Assignments) {
+		if recovery.Failed != failed || recovery.Plan.ExpectedVersion != plan.ExpectedVersion ||
+			(recovery.Target.Node == target.Node && !slices.Equal(recovery.Plan.Assignments, plan.Assignments)) {
 			return mesh.Topology{}, ErrFrozen
 		}
-		// A restarted Worker can generate a new request ID. The persisted
-		// compatible operation supplies the only ID used for publication.
-		plan.ID = recovery.Plan.ID
 		live, member, checks, err := s.standbyStepState(ctx, recovery, revision, target)
 		if err != nil {
 			return mesh.Topology{}, err
 		}
 		switch {
 		case recovery.Target != target:
+			if recovery.Target.Node != target.Node {
+				absent, err := s.standbyRetarget(ctx, live, &recovery, plan, target.Node)
+				if err != nil {
+					return mesh.Topology{}, err
+				}
+				checks = append(checks, absent)
+			}
+			// The plan retains its initial ChangeID across replacements.
 			recovery.Target = target
 			recovery.After = ""
+			recovery.PreviousIndex = 0
 			recovery.Scanned = false
 			if recovery.Scan != standbyScanLegacy {
 				recovery.Scan = standbyScanTarget
@@ -132,6 +143,35 @@ func (s *Store) runStandbyRecovery(ctx context.Context, plan mesh.TopologyPlan, 
 			}
 		}
 	}
+}
+
+func (s *Store) standbyRetarget(ctx context.Context, live topologySnapshot, recovery *standbyRecovery,
+	plan mesh.TopologyPlan, target foundation.NodeID,
+) (authoritykv.Check, error) {
+	proposed := standbyLayout(live, plan)
+	cell, err := standbyCell(live.Topology, proposed, recovery.Failed, target)
+	if err != nil || cell != recovery.Cell {
+		return authoritykv.Check{}, ErrConflict
+	}
+	if _, err := proposed.Layout(); err != nil {
+		return authoritykv.Check{}, fmt.Errorf("%w: %w", ErrConflict, err)
+	}
+	previous := recovery.Target.Node
+	absent, err := s.checkAt(ctx, s.memberKey(previous))
+	if err != nil {
+		return authoritykv.Check{}, err
+	}
+	if absent.Revision != 0 {
+		return authoritykv.Check{}, ErrFrozen
+	}
+	// The replacement can itself be a former candidate. Move it out
+	// of the history so it is read only in the current target scope.
+	recovery.PreviousTargets = slices.DeleteFunc(recovery.PreviousTargets, func(id foundation.NodeID) bool {
+		return id == target
+	})
+	recovery.PreviousTargets = append(recovery.PreviousTargets, previous)
+	recovery.Plan.Assignments = plan.Assignments
+	return absent, nil
 }
 
 func standbyLayout(live topologySnapshot, plan mesh.TopologyPlan) mesh.Topology {
@@ -283,6 +323,8 @@ func (s *Store) standbyScanPrefix(recovery standbyRecovery) string {
 		return s.workPrefix(recovery.Target.Node)
 	case standbyScanSource:
 		return s.workPrefix(recovery.Failed)
+	case standbyScanPrevious:
+		return s.workPrefix(recovery.PreviousTargets[recovery.PreviousIndex])
 	default:
 		return s.prefix + "records/"
 	}
@@ -380,14 +422,47 @@ func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, mem
 	if len(rows) != 0 {
 		recovery.After = rows[len(rows)-1].cursor
 	}
-	if !more && recovery.Scan == standbyScanTarget {
-		// Scanning the previous target first prevents adding new records
-		// under an already advanced target cursor during reassignment.
-		recovery.Scan, recovery.After = standbyScanSource, ""
-	} else {
-		recovery.Scanned = !more
+	if !more {
+		recovery.finishScanScope()
 	}
-	return s.writeStandbyProgress(ctx, checks, writes, recovery)
+	progress, err := s.standbyRecoveryWrite(recovery)
+	if err != nil {
+		return err
+	}
+	singleRecord := len(rows) == 1 && len(writes) != 0
+	writes = append(writes, progress)
+	err = s.commitStandby(ctx, checks, writes)
+	if !singleRecord || !errors.Is(err, ErrTopologyLimit) || len(checks)+len(writes) > maxTopologyOperations {
+		return err
+	}
+
+	// An admitted record can exceed the advisory batch byte budget. In
+	// that case, let the backend enforce its request limit while keeping
+	// the record, work index, and cursor in the same transaction.
+	ok, err := s.kv.Transact(ctx, checks, writes)
+	if err == nil && !ok {
+		return ErrConflict
+	}
+	return err
+}
+
+func (r *standbyRecovery) finishScanScope() {
+	switch r.Scan {
+	case standbyScanTarget:
+		// Scan the new target before moving rows to it from other scopes.
+		r.Scan, r.After = standbyScanSource, ""
+		if len(r.PreviousTargets) != 0 {
+			r.Scan = standbyScanPrevious
+		}
+	case standbyScanPrevious:
+		r.After = ""
+		r.PreviousIndex++
+		if r.PreviousIndex == len(r.PreviousTargets) {
+			r.Scan, r.PreviousIndex = standbyScanSource, 0
+		}
+	default:
+		r.Scanned = true
+	}
 }
 
 type standbyPeer struct {
@@ -398,8 +473,9 @@ type standbyPeer struct {
 func (s *Store) stageStandbyRecord(ctx context.Context, live topologySnapshot, member mesh.Member, recovery standbyRecovery,
 	r *Record, members map[foundation.NodeID]standbyPeer,
 ) (authoritykv.Check, bool, error) {
+	owner := r.Authority.Node
 	if !live.allows(recovery.Failed, recovery.Cell, r.State.Position) ||
-		(r.Authority.Node != recovery.Failed && r.Authority.Node != recovery.Target.Node) {
+		(owner != recovery.Failed && owner != recovery.Target.Node && !slices.Contains(recovery.PreviousTargets, owner)) {
 		return authoritykv.Check{}, false, ErrConflict
 	}
 	if r.Authority == assign(r.Authority.Entity, r.Authority.Epoch, member) {

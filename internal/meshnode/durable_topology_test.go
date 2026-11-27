@@ -293,6 +293,35 @@ func TestDurableTickRechecksTopologyAfterOversizedFusedRead(t *testing.T) {
 	}
 }
 
+func TestDurableTickUsesOptInFusedMarkerDelta(t *testing.T) {
+	ctx := context.Background()
+	node, _ := newObservedTickFixture(t, "scoped")
+	mover := tickMover(t, node)
+	node.config.FusedWorkTickRead = true
+	node.config.FusedWorkMarkerDelta = true
+	for range 2 {
+		if err := node.tick(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	current := readTickMover(t, node, mover.Authority.Entity)
+	if current.State.Position.X != .002 || node.known[current.Authority.Entity].revision != current.Revision {
+		t.Fatalf("delta sample failed to advance movement and projection: %+v", current)
+	}
+	var output strings.Builder
+	node.load.workTickSample.writeMetrics(&output)
+	for _, want := range []string{
+		`dwe_world_work_tick_marker_delta_total{outcome="attempted"} 1`,
+		`dwe_world_work_tick_marker_delta_total{outcome="proved"} 1`,
+		`dwe_world_work_tick_marker_delta_total{outcome="fallback"} 0`,
+		`dwe_world_work_tick_marker_delta_rows_total 0`,
+	} {
+		if !strings.Contains(output.String(), want+"\n") {
+			t.Errorf("missing metric %q", want)
+		}
+	}
+}
+
 func checkDurableTickRechecksTopologyAfterOversizedFusedRead(t *testing.T, limit error) {
 	t.Helper()
 	ctx := context.Background()

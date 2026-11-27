@@ -262,10 +262,14 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	var workTopology *authority.WorkTickTopology
 	var workStats authority.WorkTickSampleStats
 	if n.workIndex != nil {
-		if n.config.FusedWorkTickRead {
+		switch {
+		case n.config.FusedWorkMarkerDelta:
+			work, workTopology, workStats, err = n.workIndex.ListForFusedMarkerDeltaTick(ctx, n.identity(), integrate)
+			n.load.workTickSample.observeFusion(workStats)
+		case n.config.FusedWorkTickRead:
 			work, workTopology, workStats, err = n.workIndex.ListForFusedTick(ctx, n.identity(), integrate)
 			n.load.workTickSample.observeFusion(workStats)
-		} else {
+		default:
 			work, workTopology, workStats, err = n.workIndex.ListForTick(ctx, n.identity(), integrate)
 		}
 		records, revision = work.Records, work.Revision

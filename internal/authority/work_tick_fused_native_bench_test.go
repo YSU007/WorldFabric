@@ -29,16 +29,16 @@ func BenchmarkNativeFusedWorkTick(b *testing.B) {
 		{name: "over-cap94", hot: 94},
 	} {
 		b.Run(test.name, func(b *testing.B) {
-			for _, mode := range []string{"default", "fused"} {
+			for _, mode := range []string{"default", "fused", "marker-delta"} {
 				b.Run(mode, func(b *testing.B) {
-					benchmarkNativeFusedSample(b, endpoint, test.hot, test.churn, mode == "fused")
+					benchmarkNativeFusedSample(b, endpoint, test.hot, test.churn, mode)
 				})
 			}
 		})
 	}
 }
 
-func benchmarkNativeFusedSample(b *testing.B, endpoint string, hotCount int, churn, fused bool) {
+func benchmarkNativeFusedSample(b *testing.B, endpoint string, hotCount int, churn bool, mode string) {
 	b.Helper()
 	b.StopTimer()
 	const total = 1250
@@ -75,8 +75,11 @@ func benchmarkNativeFusedSample(b *testing.B, endpoint string, hotCount int, chu
 	}
 	actor := memberIdentity(member)
 	read := index.ListForTick
-	if fused {
+	switch mode {
+	case "fused":
 		read = index.ListForFusedTick
+	case "marker-delta":
+		read = index.ListForFusedMarkerDeltaTick
 	}
 	warm, proof, _, err := read(ctx, actor, true)
 	if err != nil || proof == nil || len(warm.Records) != total {
@@ -86,7 +89,12 @@ func benchmarkNativeFusedSample(b *testing.B, endpoint string, hotCount int, chu
 	*transport = countedScanHTTP{}
 
 	wantRange, wantTxn := 1, 1
-	wantAttempt := fused && hotCount <= maxFusedWorkHot
+	wantAttempt := mode != "default" && hotCount <= maxFusedWorkHot
+	wantDelta := mode == "marker-delta" && wantAttempt
+	wantDeltaRows := 0
+	if wantDelta && churn {
+		wantDeltaRows = 2
+	}
 	wantUsed, wantMiss := wantAttempt && !churn, wantAttempt && churn
 	if wantAttempt {
 		wantRange = 0
@@ -117,6 +125,10 @@ func benchmarkNativeFusedSample(b *testing.B, endpoint string, hotCount int, chu
 		if stats.FusionAttempted != wantAttempt || stats.FusionUsed != wantUsed ||
 			stats.FusionMiss != wantMiss || stats.FusionLimited {
 			b.Fatalf("incorrect fusion outcome for sample %d: %+v", step, stats)
+		}
+		if stats.DeltaAttempted != wantDelta || stats.DeltaProved != wantDelta ||
+			stats.DeltaFallback || stats.DeltaRows != wantDeltaRows {
+			b.Fatalf("incorrect delta proof outcome for sample %d: %+v", step, stats)
 		}
 		top, writer, err := proof.Topology(ctx, true)
 		if err != nil || writer == nil || top.Revision <= 0 || top.Revision > sample.Revision ||

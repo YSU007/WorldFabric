@@ -17,6 +17,7 @@ type WorkTickTopology struct {
 	actor mesh.Identity
 	reads exactRead
 	fuse  bool
+	delta bool
 }
 
 // WorkTickSampleStats describes one V2 work sample, including failed reads.
@@ -36,6 +37,10 @@ type WorkTickSampleStats struct {
 	FusionLimited          bool
 	FusionMiss             bool
 	FusionRead             time.Duration
+	DeltaAttempted         bool
+	DeltaProved            bool
+	DeltaFallback          bool
+	DeltaRows              int
 }
 
 func (s *WorkTickSampleStats) observeCanonical(read readWorkBatch) readWorkBatch {
@@ -53,22 +58,28 @@ func (s *WorkTickSampleStats) observeCanonical(read readWorkBatch) readWorkBatch
 // ListForTick can include the topology and member without a separate backend
 // read. A nil proof requires a current topology read after the work sample.
 func (w *WorkIndex) ListForTick(ctx context.Context, actor mesh.Identity, forMotion bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
-	return w.listForTick(ctx, actor, forMotion, false)
+	return w.listForTick(ctx, actor, forMotion, false, false)
 }
 
 // ListForFusedTick can read today's work markers and the previous tick's
 // hot record hints in one snapshot. The current markers still decide coverage.
 func (w *WorkIndex) ListForFusedTick(ctx context.Context, actor mesh.Identity, forMotion bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
-	return w.listForTick(ctx, actor, forMotion, forMotion)
+	return w.listForTick(ctx, actor, forMotion, forMotion, false)
 }
 
-func (w *WorkIndex) listForTick(ctx context.Context, actor mesh.Identity, forMotion, fuse bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+// ListForFusedMarkerDeltaTick can reconstruct current markers from a
+// validated same-revision count, using the normal fused read as fallback.
+func (w *WorkIndex) ListForFusedMarkerDeltaTick(ctx context.Context, actor mesh.Identity, forMotion bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	return w.listForTick(ctx, actor, forMotion, forMotion, forMotion)
+}
+
+func (w *WorkIndex) listForTick(ctx context.Context, actor mesh.Identity, forMotion, fuse, delta bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
 	var stats WorkTickSampleStats
 	if !w.revisioned {
 		snapshot, err := w.List(ctx, actor.Node, forMotion)
 		return snapshot, nil, stats, err
 	}
-	tickTopology := &WorkTickTopology{store: w.store, actor: actor, fuse: fuse}
+	tickTopology := &WorkTickTopology{store: w.store, actor: actor, fuse: fuse, delta: delta}
 	snapshot, err := w.list(ctx, actor.Node, forMotion, tickTopology, &stats)
 	if err != nil || tickTopology.reads.values == nil {
 		return snapshot, nil, stats, err

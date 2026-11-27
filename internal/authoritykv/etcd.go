@@ -96,6 +96,7 @@ type rangeResponse struct {
 	Header responseHeader `json:"header"`
 	Values []wireValue    `json:"kvs"`
 	More   bool           `json:"more"`
+	Count  int64          `json:"count,string"`
 }
 
 func (e *Etcd) Get(ctx context.Context, key string) (Value, bool, error) {

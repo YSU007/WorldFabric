@@ -6,6 +6,7 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authoritykv"
 )
 
 const (
@@ -17,13 +18,14 @@ const (
 // completed index snapshot. Every cached row has been read at or after that
 // snapshot and might already describe a later modification.
 type workCache struct {
-	node     foundation.NodeID
-	revision int64
-	rows     map[foundation.EntityID]cachedWorkRow
-	bytes    int
-	trackHot bool
-	markers  int
-	hot      []foundation.EntityID
+	node         foundation.NodeID
+	revision     int64
+	rows         map[foundation.EntityID]cachedWorkRow
+	bytes        int
+	trackHot     bool
+	markers      int
+	hot          []foundation.EntityID
+	markerValues []authoritykv.Value
 }
 
 type cachedWorkRow struct {

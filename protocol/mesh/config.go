@@ -76,6 +76,7 @@ type Config struct {
 	ScopedWorkIndex        bool               `json:"scoped_work_index,omitempty"`
 	RevisionedWorkIndex    bool               `json:"revisioned_work_index,omitempty"`
 	FusedWorkTickRead      bool               `json:"fused_work_tick_read,omitempty"`
+	FusedWorkMarkerDelta   bool               `json:"fused_work_marker_delta,omitempty"`
 	DurableTickParallelism int                `json:"durable_tick_parallelism,omitempty"`
 	DurableMotionBatchSize int                `json:"durable_motion_batch_size,omitempty"`
 	DurableHandoffBatch    bool               `json:"durable_handoff_batch,omitempty"`
@@ -130,6 +131,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.FusedWorkTickRead && !c.RevisionedWorkIndex {
 		return nil, errors.New("fused_work_tick_read requires revisioned_work_index")
+	}
+	if c.FusedWorkMarkerDelta && !c.FusedWorkTickRead {
+		return nil, errors.New("fused_work_marker_delta requires fused_work_tick_read")
 	}
 	if c.MemberLeaseTTL < 0 || c.MemberLeaseTTL%time.Second != 0 {
 		return nil, errors.New("membership lease TTL must be a positive whole number of seconds or zero")

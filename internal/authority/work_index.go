@@ -138,6 +138,9 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			started = time.Now()
 		}
 		values, revision, err = readIndex(ctx, prefix)
+		if err == nil && revision < fused.minRevision {
+			err = ErrWorkIndexSchema
+		}
 		if stats != nil {
 			stats.MarkerRead = time.Since(started)
 		}
@@ -149,7 +152,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			defer func() {
 				// Canonical reads are serial, so their time can be
 				// subtracted without overlapping another store call.
-				stats.DecodeMerge = time.Since(markerDone) - stats.CanonicalRead
+				stats.DecodeMerge += time.Since(markerDone) - stats.CanonicalRead
 			}()
 		}
 	}
@@ -162,13 +165,10 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		markers = make(map[foundation.EntityID]int64, len(values))
 	}
 	for _, value := range values {
-		raw, found := strings.CutPrefix(value.Key, prefix)
-		id, err := strconv.ParseUint(raw, 16, 64)
-		if !found || err != nil || id == 0 || raw != idPart(foundation.EntityID(id)) ||
-			value.Revision < 1 || value.Revision > revision || !bytes.Equal(value.Data, workIndexV1) {
+		entityID, valid := workMarkerID(prefix, value)
+		if !valid || value.Revision < 1 || value.Revision > revision {
 			return WorkSnapshot{}, ErrWorkIndexSchema
 		}
-		entityID := foundation.EntityID(id)
 		result.Indexed = append(result.Indexed, entityID)
 		if w.revisioned {
 			markers[entityID] = value.Revision
@@ -188,6 +188,15 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			old = nil
 		}
 		next = &workCache{node: node, revision: revision, trackHot: trackHot, markers: len(result.Indexed)}
+		if tickTopology != nil && tickTopology.delta && len(values) <= workTickMarkerPage {
+			next.markerValues = fused.provenMarkers
+			if next.markerValues == nil {
+				next.markerValues, err = rememberWorkMarkerValues(values)
+				if err != nil {
+					return WorkSnapshot{}, err
+				}
+			}
+		}
 	}
 	exact := make([]int, 0, len(result.Indexed))
 	var retained []int
@@ -252,6 +261,13 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		stats.FusionUsed = true
 	}
 	return result, nil
+}
+
+func workMarkerID(prefix string, value authoritykv.Value) (foundation.EntityID, bool) {
+	raw, found := strings.CutPrefix(value.Key, prefix)
+	id, err := strconv.ParseUint(raw, 16, 64)
+	entityID := foundation.EntityID(id)
+	return entityID, found && err == nil && id != 0 && raw == idPart(entityID) && bytes.Equal(value.Data, workIndexV1)
 }
 
 type readWorkBatch func(context.Context, []string) ([]authoritykv.Value, error)

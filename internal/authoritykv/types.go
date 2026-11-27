@@ -94,6 +94,14 @@ type PrefixExactStore interface {
 	ListWithExact(ctx context.Context, prefix string, limit int, keys []string) (prefixRows []Value, exactRows []Value, revision int64, err error)
 }
 
+// PrefixChangesExactStore reads the live prefix rows modified after a prior
+// revision, the unfiltered live prefix count and exact keys in one linearizable
+// snapshot. Deleted keys are absent. An incomplete result returns ErrReadLimit.
+type PrefixChangesExactStore interface {
+	PrefixExactStore
+	ListChangesWithExact(ctx context.Context, prefix string, after int64, limit int, keys []string) (changes, exactRows []Value, revision, total int64, err error)
+}
+
 // PagedStore lets readers of compact prefixes request larger pages without
 // changing the store's default for payload-bearing prefixes. The entire read
 // still reflects one committed revision.

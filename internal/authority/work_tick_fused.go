@@ -16,9 +16,11 @@ const (
 )
 
 type fusedWorkSnapshot struct {
-	revision int64
-	markers  []authoritykv.Value
-	exact    map[string]authoritykv.Value
+	revision      int64
+	minRevision   int64
+	markers       []authoritykv.Value
+	exact         map[string]authoritykv.Value
+	provenMarkers []authoritykv.Value
 }
 
 func (w *WorkIndex) readFusedWork(ctx context.Context, prefix string, topology *WorkTickTopology,
@@ -35,17 +37,31 @@ func (w *WorkIndex) readFusedWork(ctx context.Context, prefix string, topology *
 	}
 	request = append(request, w.store.memberKey(topology.actor.Node), w.store.topologyKey())
 	stats.FusionAttempted = true
-	start := time.Now()
-	markers, exact, revision, err := backend.ListWithExact(ctx, prefix, workTickMarkerPage, request)
-	stats.FusionRead = time.Since(start)
+	var provenMarkers, markers, exact []authoritykv.Value
+	var revision int64
+	var err error
+	if delta, ok := backend.(authoritykv.PrefixChangesExactStore); topology.delta && ok && prior.markerValues != nil {
+		provenMarkers, exact, revision, err = readFusedMarkerChanges(ctx, delta, prefix, prior, request, stats)
+	}
+	minRevision := max(prior.revision, revision)
+	if err == nil && provenMarkers == nil {
+		start := time.Now()
+		markers, exact, revision, err = backend.ListWithExact(ctx, prefix, workTickMarkerPage, request)
+		stats.FusionRead += time.Since(start)
+	} else {
+		markers = provenMarkers
+	}
 	if errors.Is(err, authoritykv.ErrReadLimit) || errors.Is(err, authoritykv.ErrTransactionLimit) {
 		stats.FusionLimited = true
+		if topology.delta {
+			return fusedWorkSnapshot{minRevision: minRevision}, nil
+		}
 		return fusedWorkSnapshot{}, nil
 	}
 	if err != nil {
 		return fusedWorkSnapshot{}, err
 	}
-	if revision < 1 || revision < prior.revision {
+	if revision < 1 || revision < minRevision {
 		return fusedWorkSnapshot{}, ErrWorkIndexSchema
 	}
 	// Keep absent requested keys distinct from never-requested keys.
@@ -60,7 +76,7 @@ func (w *WorkIndex) readFusedWork(ctx context.Context, prefix string, topology *
 		}
 		rows[value.Key] = value
 	}
-	return fusedWorkSnapshot{revision: revision, markers: markers, exact: rows}, nil
+	return fusedWorkSnapshot{revision: revision, markers: markers, exact: rows, provenMarkers: provenMarkers}, nil
 }
 
 func (f fusedWorkSnapshot) covers(s *Store, indexed []foundation.EntityID, needed []int) (bool, error) {

@@ -1,0 +1,161 @@
+## 1,024-row V2 work marker pages
+598ab7b5f101b037291daad605688447d9c6215a
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:59924 DWE_TEST_ETCD=http://127.0.0.1:59924 go test ./internal/authority -run ^$ -bench ^BenchmarkWorkerScopeChurn$/^revisioned$ -benchtime=5x -count=3 -benchmem
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkWorkerScopeChurn/revisioned-4         	       5	  29841083 ns/op	         2.000 exact_http/op	         5.000 range_http/op	   1245181 response_B/op	      4224 rows/op	15217768 B/op	   40962 allocs/op
+BenchmarkWorkerScopeChurn/revisioned-4         	       5	  14987075 ns/op	         2.000 exact_http/op	         5.000 range_http/op	   1245234 response_B/op	      4224 rows/op	15186920 B/op	   40957 allocs/op
+BenchmarkWorkerScopeChurn/revisioned-4         	       5	  18267817 ns/op	         2.000 exact_http/op	         5.000 range_http/op	   1254020 response_B/op	      4224 rows/op	15220585 B/op	   40977 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	12.881s
+
+## 2,048-row V2 work marker pages
+a4191bb044ea5e412c1cf670211e2b0717635a5d
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:60096 DWE_TEST_ETCD=http://127.0.0.1:60096 go test ./internal/authority -run ^$ -bench ^BenchmarkWorkerScopeChurn$/^revisioned$ -benchtime=5x -count=3 -benchmem
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkWorkerScopeChurn/revisioned-4         	       5	  14163133 ns/op	         2.000 exact_http/op	         3.000 range_http/op	   1244881 response_B/op	      4224 rows/op	15418283 B/op	   40709 allocs/op
+BenchmarkWorkerScopeChurn/revisioned-4         	       5	  15931067 ns/op	         2.000 exact_http/op	         3.000 range_http/op	   1244933 response_B/op	      4224 rows/op	15435937 B/op	   40704 allocs/op
+BenchmarkWorkerScopeChurn/revisioned-4         	       5	  16239417 ns/op	         2.000 exact_http/op	         3.000 range_http/op	   1253718 response_B/op	      4224 rows/op	15459712 B/op	   40717 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	12.797s
+
+## Small multi-edge coverage smoke test
+mmo-4: /private/tmp/dwe-replay-scale.uhqU25/multi-edge-smoke/mmo-4/report.json
+../multi-edge-smoke/mmo-4/worker-0-after.prom dwe_world_handoffs_total 12
+../multi-edge-smoke/mmo-4/worker-1-after.prom dwe_world_handoffs_total 22
+../multi-edge-smoke/mmo-4/worker-2-after.prom dwe_world_handoffs_total 24
+../multi-edge-smoke/mmo-4/worker-3-after.prom dwe_world_handoffs_total 14
+
+## Live four-worker diagnostic smoke
+mmo-4: /private/tmp/dwe-replay-scale.uhqU25/window-metrics-smoke/mmo-4/report.json
+{
+  "workload_started_unix_ns": 1795773986868090000,
+  "workload_ended_unix_ns": 1795773988386267541,
+  "workload_ns": 1518177541,
+  "workers": {
+    "node-0": {
+      "samples": 15,
+      "scrape_errors": 0,
+      "status": "measured",
+      "covered_ns": 1439743896,
+      "coverage": 0.94833697450936,
+      "max_sample_gap_ns": 106867917,
+      "attempts": 30,
+      "failures": 0,
+      "successes": 30,
+      "attempt_hz": 20.83703920075519,
+      "success_hz": 20.83703920075519,
+      "motion_lock_wait": {
+        "tick": {
+          "status": "measured",
+          "count": 29,
+          "sum_seconds": 0.03819575,
+          "mean_seconds": 0.001317094827586207
+        },
+        "command": {
+          "status": "measured",
+          "count": 29,
+          "sum_seconds": 0.061032582,
+          "mean_seconds": 0.0021045717931034483
+        }
+      }
+    },
+    "node-1": {
+      "samples": 15,
+      "scrape_errors": 0,
+      "status": "measured",
+      "covered_ns": 1440068855,
+      "coverage": 0.9485510199626909,
+      "max_sample_gap_ns": 106930896,
+      "attempts": 25,
+      "failures": 0,
+      "successes": 25,
+      "attempt_hz": 17.360281012396452,
+      "success_hz": 17.360281012396452,
+      "motion_lock_wait": {
+        "tick": {
+          "status": "measured",
+          "count": 26,
+          "sum_seconds": 0.096068544,
+          "mean_seconds": 0.0036949440000000004
+        },
+        "command": {
+          "status": "measured",
+          "count": 50,
+          "sum_seconds": 0.177826872,
+          "mean_seconds": 0.0035565374399999998
+        }
+      }
+    },
+    "node-2": {
+      "samples": 15,
+      "scrape_errors": 0,
+      "status": "measured",
+      "covered_ns": 1440290833,
+      "coverage": 0.9486972334285111,
+      "max_sample_gap_ns": 107146459,
+      "attempts": 27,
+      "failures": 0,
+      "successes": 27,
+      "attempt_hz": 18.746213876652508,
+      "success_hz": 18.746213876652508,
+      "motion_lock_wait": {
+        "tick": {
+          "status": "measured",
+          "count": 27,
+          "sum_seconds": 0.079198878,
+          "mean_seconds": 0.0029332917777777777
+        },
+        "command": {
+          "status": "measured",
+          "count": 48,
+          "sum_seconds": 0.255630792,
+          "mean_seconds": 0.0053256415
+        }
+      }
+    },
+    "node-3": {
+      "samples": 15,
+      "scrape_errors": 0,
+      "status": "measured",
+      "covered_ns": 1440499855,
+      "coverage": 0.9488349129780731,
+      "max_sample_gap_ns": 107956271,
+      "attempts": 27,
+      "failures": 0,
+      "successes": 27,
+      "attempt_hz": 18.74349372982061,
+      "success_hz": 18.74349372982061,
+      "motion_lock_wait": {
+        "tick": {
+          "status": "measured",
+          "count": 27,
+          "sum_seconds": 0.074001085,
+          "mean_seconds": 0.0027407809259259257
+        },
+        "command": {
+          "status": "measured",
+          "count": 37,
+          "sum_seconds": 0.129622509,
+          "mean_seconds": 0.003503311054054054
+        }
+      }
+    }
+  },
+  "sample_interval_ms": 100
+}

@@ -31,7 +31,7 @@
 - 同一 Gateway 进程可在 Worker 换主后维持会话。启用空闲租期后可在实体当前权威完成自动清理。Gateway 的进程级高可用和外部身份恢复需要产品接入。
 - MMO 和 SLG 的批量观察可共享一次采集。SLG 摄像机仍需采集整个 Space 以覆盖轨迹中的部队。Mesh 可对大范围观察分批传输。全局候选规模、快照总预算和到期事件密度会约束持久部署。
 - Durable Worker 轮询记录执行到期事件和权威恢复。可启用作用域索引缩小每个 Worker 的读取范围，V1 每轮逐键确认冷记录。显式启用 V2 后可从线性一致工作索引快照复用有相同修订证明的冷行，升级需要停止旧写者。单实体后端载荷、完整候选布局及回执的单事务上限、历史回执长期保留均进入容量预算。 [读取范围及升级](../architecture/durable-worker-index.md)
-- 部署在独立故障域时，需要环境内验证 TLS、物理磁盘故障、跨机网络分区、长期负载、业务 RPO/RTO 与客户端体验。当前的回环与容器结果提供复现基线。热点容量门槛使用负载窗口内实际成功的 Worker Tick 频率，最新 1,000 实体集中跨区的 120 秒回环样本通过了该门槛，同参数的较短样本仍有未通过情况。 [最新热点节拍压测](../benchmark/phase-9-authority-routing-and-history-results.md#回环持续负载) 随后扩展为 5,000 实体、256 个运动实体和 256 个观察者。两 Worker 和四 Worker 的集中跨区 MMO 均有热点 Worker 低于 18 Hz。 [扩大工作集复测](../benchmark/phase-9-motion-journal-scale-results.md#5000-实体持续回环)
+- 部署在独立故障域时，需要环境内验证 TLS、物理磁盘故障、跨机网络分区、长期负载、业务 RPO/RTO 与客户端体验。当前的回环与容器结果提供复现基线。热点容量门槛使用负载窗口内实际成功的 Worker Tick 频率，最新 1,000 实体集中跨区的 120 秒回环样本通过了该门槛，同参数的较短样本仍有未通过情况。 [最新热点节拍压测](../benchmark/phase-9-authority-routing-and-history-results.md#回环持续负载) 随后扩展为 5,000 实体、256 个运动实体和 256 个观察者。两 Worker 和四 Worker 的集中跨区 MMO 均有热点 Worker 低于 18 Hz。 [扩大工作集复测](../benchmark/phase-9-motion-journal-scale-results.md#5000-实体持续回环) 5,000 实体的四、八 Worker 多边界场景有更多节点实际参与移交，两组均未通过节拍门槛。 [多边界复测](../benchmark/phase-9-multi-edge-and-keyed-spawn-results.md#多边界-mmo)
 
 - 原生 etcd 和独立 Worker 进程验证了 128 个实体的同 Cell 分批接管。新进程可用原 NodeID，其他同 Cell 候选在前任租约失效后也可接续。覆盖部分和全部记录已预备的中断。整个 World/Space 按计划串行接管。生产级的多故障域和客户端暂停时间待验收。 [接管证据](../benchmark/phase-8-staged-failover-results.md) · [决策与限制](../adr/0012-staged-standby-failover.md)
 

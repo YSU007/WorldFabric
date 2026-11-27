@@ -61,3 +61,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 权威输入路由、历史终态与多数派故障](phase-9-authority-routing-and-history-results.md)
 
 [Phase 9 同 Cell 运动、回执回放、SLG 逾期任务恢复与 5,000 实体回环](phase-9-motion-journal-scale-results.md)
+
+[Phase 9 多边界负载、工作索引续页和键控创建](phase-9-multi-edge-and-keyed-spawn-results.md)

@@ -351,4 +351,17 @@
 | Risks | 单条热点边的运动与交接负载无法靠增加冷区 Worker 分散。独立物理故障域、完整规模与生产 RPO/RTO 仍待验证。 |
 | Next Phase | 分离运动锁耗时与读取耗时，验证跨多条边界的同负载。继续补齐生产部署验收。 |
 
+## Phase 8/9 · 受信键控创建和多边界负载
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 受信 Worker 的键控创建与回执查询。MMO 新增多边界发压分布。V2 工作索引增加紧凑分页上限，加入运动锁等待诊断。 |
+| Code Changes | 创建回执、ID 高水位、实体与工作索引同修订提交。Profile Runtime 在 Worker 回包丢失时跨入口找回原 ID。新增 Tick 和命令两条锁等待计量。 |
+| Architecture Decisions | 内部创建作用域取自 Worker 配置，完整负载摘要由 Store 计算。客户端凭据与受信凭据分域。V2 续页缩小范围时保持首个读取修订和键游标。 [创建协议](../protocols/entity-rpc.md#已实现的受信节点键控创建) |
+| Test Results | 全量测试、竞态、vet、示例、Go 1.23、工具和迁移模糊测试通过。定向竞态验证键冲突、并发创建、回包丢失、换主与旧 Worker 重启。四 Worker 定向冒烟验证多边界和实际诊断抓取。 |
+| Benchmark Results | 4,224 条 V2 工作索引范围请求由 5 次降为 3 次。5,000 实体的多边界 MMO 在四、八 Worker 下均未过节拍门槛。 [原始记录](../benchmark/phase-9-multi-edge-and-keyed-spawn-results.md) |
+| Known Limitations | 键控创建已用于受信 Runtime。Gateway Join 的领取、过期回收和会话恢复还需要各自的持久生命周期。 |
+| Risks | 单机上的多个 Worker 共用存储和主机资源。未达门槛的阶段瓶颈需使用更完整的时间窗采样定位。 |
+| Next Phase | 完成 Gateway 未领取实体的持久回收。复测正式负载窗内的运动锁、采样和移交。继续独立物理故障域验证。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

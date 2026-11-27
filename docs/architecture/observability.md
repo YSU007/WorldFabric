@@ -16,13 +16,14 @@ curl --fail http://127.0.0.1:9090/metrics
 | 实体、缓存副本与待处理计时器 | `dwe_world_real_entities`、`dwe_world_cached_ghosts`、`dwe_world_pending_timers` |
 | 最近一次处理耗时与调度滞后 | `dwe_world_latest_tick_seconds`、`dwe_world_latest_tick_lag_seconds` |
 | 持久 Tick 阶段耗时与失败原因 | `dwe_world_durable_tick_stage_duration_seconds`、`dwe_world_durable_tick_stage_failures_total` |
+| 持久运动锁等待 | `dwe_world_motion_lock_wait_seconds` |
 | 跨区调用、复制字节与迁移 | `dwe_world_cross_rpc_total`、`dwe_world_replica_bytes_total`、`dwe_world_handoffs_total` |
 | 运行时累计 CPU、内存分配与 GC | `dwe_go_cpu_user_seconds_total`、`dwe_go_heap_allocated_bytes_total`、`dwe_go_gc_pause_seconds_total` |
 | 会话与遥测丢弃 | `dwe_gateway_sessions`、`dwe_trace_spans_dropped_total` |
 
 HTTP 标签来自固定路由模式与状态，避免记录实体、用户、令牌及任意请求 URI。迁移计数和时间测量源 Worker 发起的尝试。Ghost Gauge 按缓存条目统计，一个实体被多个区域缓存时可出现多次。复制字节来自已编码的服务间副本帧。它与 bot 统计的应用载荷分别测量。[Prometheus 文本格式](https://prometheus.io/docs/instrumenting/exposition_formats/)
 
-持久 Tick 区分工作集采样（`sample`）、同 Cell 批量运动（`motion_batch`）、逐实体任务（`entity_jobs`）和本地投影发布（`publish`）。每阶段的直方图记录已执行的尝试，失败尝试也计入耗时。失败原因使用固定标签。单次阶段尝试可计入多个原因，同一原因在该阶段只计一次。整个 Tick 的失败次数以 `dwe_world_tick_failures_total` 为准。两种口径分别用于定位阶段和计算 Tick 失败率。
+持久 Tick 区分工作集采样（`sample`）、同 Cell 批量运动（`motion_batch`）、逐实体任务（`entity_jobs`）和本地投影发布（`publish`）。每阶段的直方图记录已执行的尝试，失败尝试也计入耗时。失败原因使用固定标签。单次阶段尝试可计入多个原因，同一原因在该阶段只计一次。整个 Tick 的失败次数以 `dwe_world_tick_failures_total` 为准。两种口径分别用于定位阶段和计算 Tick 失败率。 运动锁直方图按 `path="tick"` 和 `path="command"` 记录。前者测 Tick 取得排他锁的时间，后者从命令取得实体分段锁之后开始计量共享锁等待。既有 `sample` 阶段时间仍包含取得排他锁的时间。
 
 ## OpenTelemetry 与剖析
 

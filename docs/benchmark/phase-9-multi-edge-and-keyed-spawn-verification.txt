@@ -1,0 +1,234 @@
+## Focused keyed creation and Worker HTTP response loss
+=== RUN   TestCreateKeyedCommitsReceiptWithEntitySequenceAndWork
+--- PASS: TestCreateKeyedCommitsReceiptWithEntitySequenceAndWork (0.01s)
+=== RUN   TestCreateKeyedCanonicalizesCompleteSpecWithinScope
+=== RUN   TestCreateKeyedCanonicalizesCompleteSpecWithinScope/kind
+=== RUN   TestCreateKeyedCanonicalizesCompleteSpecWithinScope/position
+=== RUN   TestCreateKeyedCanonicalizesCompleteSpecWithinScope/velocity
+=== RUN   TestCreateKeyedCanonicalizesCompleteSpecWithinScope/component_data
+=== RUN   TestCreateKeyedCanonicalizesCompleteSpecWithinScope/component_privacy
+=== RUN   TestCreateKeyedCanonicalizesCompleteSpecWithinScope/component_name
+--- PASS: TestCreateKeyedCanonicalizesCompleteSpecWithinScope (0.00s)
+    --- PASS: TestCreateKeyedCanonicalizesCompleteSpecWithinScope/kind (0.00s)
+    --- PASS: TestCreateKeyedCanonicalizesCompleteSpecWithinScope/position (0.00s)
+    --- PASS: TestCreateKeyedCanonicalizesCompleteSpecWithinScope/velocity (0.00s)
+    --- PASS: TestCreateKeyedCanonicalizesCompleteSpecWithinScope/component_data (0.00s)
+    --- PASS: TestCreateKeyedCanonicalizesCompleteSpecWithinScope/component_privacy (0.00s)
+    --- PASS: TestCreateKeyedCanonicalizesCompleteSpecWithinScope/component_name (0.00s)
+=== RUN   TestCreateKeyedRecoversCommittedResultAfterLostAcknowledgement
+=== RUN   TestCreateKeyedRecoversCommittedResultAfterLostAcknowledgement/original_request_still_running
+=== RUN   TestCreateKeyedRecoversCommittedResultAfterLostAcknowledgement/original_connection_closed
+--- PASS: TestCreateKeyedRecoversCommittedResultAfterLostAcknowledgement (0.00s)
+    --- PASS: TestCreateKeyedRecoversCommittedResultAfterLostAcknowledgement/original_request_still_running (0.00s)
+    --- PASS: TestCreateKeyedRecoversCommittedResultAfterLostAcknowledgement/original_connection_closed (0.00s)
+=== RUN   TestConcurrentCreateKeyedAcrossNodesAllocatesOnce
+--- PASS: TestConcurrentCreateKeyedAcrossNodesAllocatesOnce (0.00s)
+=== RUN   TestCreateReturnsCandidateAfterAmbiguousAllocation
+--- PASS: TestCreateReturnsCandidateAfterAmbiguousAllocation (0.00s)
+=== RUN   TestCreateKeyedCommitsReceiptWithEntitySequenceAndWork
+--- PASS: TestCreateKeyedCommitsReceiptWithEntitySequenceAndWork (0.00s)
+=== RUN   TestCreateKeyedCanonicalizesCompleteSpecWithinScope
+=== RUN   TestCreateKeyedCanonicalizesCompleteSpecWithinScope/kind
+=== RUN   TestCreateKeyedCanonicalizesCompleteSpecWithinScope/position
+=== RUN   TestCreateKeyedCanonicalizesCompleteSpecWithinScope/velocity
+=== RUN   TestCreateKeyedCanonicalizesCompleteSpecWithinScope/component_data
+=== RUN   TestCreateKeyedCanonicalizesCompleteSpecWithinScope/component_privacy
+=== RUN   TestCreateKeyedCanonicalizesCompleteSpecWithinScope/component_name
+--- PASS: TestCreateKeyedCanonicalizesCompleteSpecWithinScope (0.00s)
+    --- PASS: TestCreateKeyedCanonicalizesCompleteSpecWithinScope/kind (0.00s)
+    --- PASS: TestCreateKeyedCanonicalizesCompleteSpecWithinScope/position (0.00s)
+    --- PASS: TestCreateKeyedCanonicalizesCompleteSpecWithinScope/velocity (0.00s)
+    --- PASS: TestCreateKeyedCanonicalizesCompleteSpecWithinScope/component_data (0.00s)
+    --- PASS: TestCreateKeyedCanonicalizesCompleteSpecWithinScope/component_privacy (0.00s)
+    --- PASS: TestCreateKeyedCanonicalizesCompleteSpecWithinScope/component_name (0.00s)
+=== RUN   TestCreateKeyedRecoversCommittedResultAfterLostAcknowledgement
+=== RUN   TestCreateKeyedRecoversCommittedResultAfterLostAcknowledgement/original_request_still_running
+=== RUN   TestCreateKeyedRecoversCommittedResultAfterLostAcknowledgement/original_connection_closed
+--- PASS: TestCreateKeyedRecoversCommittedResultAfterLostAcknowledgement (0.00s)
+    --- PASS: TestCreateKeyedRecoversCommittedResultAfterLostAcknowledgement/original_request_still_running (0.00s)
+    --- PASS: TestCreateKeyedRecoversCommittedResultAfterLostAcknowledgement/original_connection_closed (0.00s)
+=== RUN   TestConcurrentCreateKeyedAcrossNodesAllocatesOnce
+--- PASS: TestConcurrentCreateKeyedAcrossNodesAllocatesOnce (0.00s)
+=== RUN   TestCreateReturnsCandidateAfterAmbiguousAllocation
+--- PASS: TestCreateReturnsCandidateAfterAmbiguousAllocation (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.736s
+=== RUN   TestKeyedSpawnSurvivesLostWorkerHTTPResponse
+--- PASS: TestKeyedSpawnSurvivesLostWorkerHTTPResponse (3.11s)
+=== RUN   TestKeyedSpawnSurvivesLostWorkerHTTPResponse
+--- PASS: TestKeyedSpawnSurvivesLostWorkerHTTPResponse (1.71s)
+PASS
+ok  	distributed_world_engine/tests/distributed	6.316s
+
+## Focused page retry, telemetry and workload
+ok  	distributed_world_engine/internal/authority	1.278s
+ok  	distributed_world_engine/internal/authoritykv	1.488s
+ok  	distributed_world_engine/internal/meshnode	1.486s
+ok  	distributed_world_engine/internal/workload	1.529s
+ok  	distributed_world_engine/cmd/bot	1.480s [no tests to run]
+
+## Native suite
+ca29bacbbcd2219cb9bdefaa107d0e5433f7588f
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:52106 DWE_TEST_ETCD=http://127.0.0.1:52106 make verify
+go test ./...
+ok  	distributed_world_engine/cmd/bot	0.465s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+?   	distributed_world_engine/cmd/worldctl	[no test files]
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	0.841s
+ok  	distributed_world_engine/engine/entity	1.179s
+ok  	distributed_world_engine/engine/foundation	1.665s
+ok  	distributed_world_engine/engine/ghost	1.552s
+ok  	distributed_world_engine/engine/interest	1.551s
+ok  	distributed_world_engine/engine/movement	1.567s
+ok  	distributed_world_engine/engine/partition	1.421s
+ok  	distributed_world_engine/engine/profile	1.431s
+ok  	distributed_world_engine/engine/simulation	1.476s
+ok  	distributed_world_engine/engine/spatial	1.453s
+ok  	distributed_world_engine/engine/world	1.445s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.411s
+ok  	distributed_world_engine/internal/authority	1.025s
+ok  	distributed_world_engine/internal/authoritykv	6.222s
+ok  	distributed_world_engine/internal/gateway	1.401s
+ok  	distributed_world_engine/internal/meshdir	1.457s
+ok  	distributed_world_engine/internal/meshnode	1.773s
+ok  	distributed_world_engine/internal/meshreplica	1.037s
+ok  	distributed_world_engine/internal/ops	1.017s
+ok  	distributed_world_engine/internal/profilemesh	0.459s
+ok  	distributed_world_engine/internal/telemetry	0.679s
+ok  	distributed_world_engine/internal/workload	0.970s
+ok  	distributed_world_engine/profiles/mmo	1.020s
+ok  	distributed_world_engine/profiles/slg	1.070s
+ok  	distributed_world_engine/protocol/mesh	0.952s
+ok  	distributed_world_engine/tests/chaos	2.535s
+ok  	distributed_world_engine/tests/distributed	229.070s
+ok  	distributed_world_engine/tests/integration	1.118s
+go test -race ./...
+ok  	distributed_world_engine/cmd/bot	1.241s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+?   	distributed_world_engine/cmd/worldctl	[no test files]
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	1.664s
+ok  	distributed_world_engine/engine/entity	2.023s
+ok  	distributed_world_engine/engine/foundation	2.409s
+ok  	distributed_world_engine/engine/ghost	1.627s
+ok  	distributed_world_engine/engine/interest	1.425s
+ok  	distributed_world_engine/engine/movement	1.395s
+ok  	distributed_world_engine/engine/partition	1.423s
+ok  	distributed_world_engine/engine/profile	1.460s
+ok  	distributed_world_engine/engine/simulation	1.413s
+ok  	distributed_world_engine/engine/spatial	1.509s
+ok  	distributed_world_engine/engine/world	1.526s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.650s
+ok  	distributed_world_engine/internal/authority	3.290s
+ok  	distributed_world_engine/internal/authoritykv	6.392s
+ok  	distributed_world_engine/internal/gateway	1.487s
+ok  	distributed_world_engine/internal/meshdir	1.683s
+ok  	distributed_world_engine/internal/meshnode	4.894s
+ok  	distributed_world_engine/internal/meshreplica	1.446s
+ok  	distributed_world_engine/internal/ops	1.846s
+ok  	distributed_world_engine/internal/profilemesh	1.475s
+ok  	distributed_world_engine/internal/telemetry	1.490s
+ok  	distributed_world_engine/internal/workload	1.282s
+ok  	distributed_world_engine/profiles/mmo	1.442s
+ok  	distributed_world_engine/profiles/slg	1.662s
+ok  	distributed_world_engine/protocol/mesh	1.441s
+ok  	distributed_world_engine/tests/chaos	2.885s
+ok  	distributed_world_engine/tests/distributed	233.729s
+ok  	distributed_world_engine/tests/integration	1.422s
+go vet ./...
+
+## make demo
+go run ./cmd/worldd
+{"tick":0,"simulation_time":"0s","aoi":{"reset":true,"changes":[{"kind":"enter","id":2,"version":1,"view":{"ID":2,"Kind":"landmark","Position":{"X":0,"Y":1},"Version":1,"Components":null}}]}}
+{"tick":1,"simulation_time":"1s","aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":2,"view":{"ID":1,"Kind":"rover","Position":{"X":-1,"Y":0},"Version":2,"Components":null}}]}}
+{"tick":2,"simulation_time":"2s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":3,"view":{"ID":1,"Kind":"rover","Position":{"X":1,"Y":0},"Version":3,"Components":null}}]}}
+{"tick":3,"simulation_time":"3s","aoi":{"reset":false,"changes":[{"kind":"leave","id":1,"version":3}]}}
+{"tick":4,"simulation_time":"4s","events":[1],"aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":6,"view":{"ID":1,"Kind":"rover","Position":{"X":0,"Y":0},"Version":6,"Components":null}}]}}
+{"tick":5,"simulation_time":"5s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":7,"view":{"ID":1,"Kind":"rover","Position":{"X":2,"Y":0},"Version":7,"Components":null}}]}}
+go run ./examples/mmo_world
+tick=0 player=2 x=-1.00 cell=west epoch=1 visible=2
+tick=1 player=2 x=-0.60 cell=west epoch=1 visible=2
+tick=2 player=2 x=-0.20 cell=west epoch=1 visible=2
+tick=3 player=2 x=0.20 cell=east epoch=2 visible=2
+tick=4 player=2 x=0.60 cell=east epoch=2 visible=2
+tick=5 player=2 x=1.00 cell=east epoch=2 visible=2
+go run ./examples/slg_world
+elapsed=0s troop=4 status=marching position=-4.0 committed=-4.0 cell=west epoch=1
+elapsed=500ms troop=4 status=marching position=-3.0 committed=-4.0 cell=west epoch=1
+elapsed=1s troop=4 status=marching position=-2.0 committed=-4.0 cell=west epoch=1
+elapsed=1.5s troop=4 status=marching position=-1.0 committed=-4.0 cell=west epoch=1
+elapsed=2s troop=4 status=marching position=0.0 committed=0.0 cell=east epoch=2
+elapsed=2.5s troop=4 status=marching position=1.0 committed=0.0 cell=east epoch=2
+elapsed=3s troop=4 status=marching position=2.0 committed=0.0 cell=east epoch=2
+elapsed=3.5s troop=4 status=marching position=3.0 committed=0.0 cell=east epoch=2
+elapsed=4s troop=4 status=arrived position=4.0 committed=4.0 cell=east epoch=2
+camera detailed=3 eastern-overview=2
+chunk=(-1,0) cities=1 resources=0 troops=0
+chunk=(0,0) cities=0 resources=1 troops=1
+
+## Minimum Go 1.23
+go version go1.23.0 darwin/arm64
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+?   	distributed_world_engine/cmd/worldctl	[no test files]
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/cmd/bot	0.411s
+ok  	distributed_world_engine/engine/balance	0.930s
+ok  	distributed_world_engine/engine/entity	0.541s
+ok  	distributed_world_engine/engine/foundation	1.232s
+ok  	distributed_world_engine/engine/ghost	1.453s
+ok  	distributed_world_engine/engine/interest	1.421s
+ok  	distributed_world_engine/engine/movement	1.392s
+ok  	distributed_world_engine/engine/partition	1.360s
+ok  	distributed_world_engine/engine/profile	1.388s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/engine/simulation	1.369s
+ok  	distributed_world_engine/engine/spatial	1.424s
+ok  	distributed_world_engine/engine/world	1.389s
+ok  	distributed_world_engine/examples/slg_world	1.348s
+ok  	distributed_world_engine/internal/authority	1.048s
+ok  	distributed_world_engine/internal/authoritykv	2.706s
+ok  	distributed_world_engine/internal/gateway	1.354s
+ok  	distributed_world_engine/internal/meshdir	1.512s
+ok  	distributed_world_engine/internal/meshnode	1.174s
+ok  	distributed_world_engine/internal/meshreplica	0.984s
+ok  	distributed_world_engine/internal/ops	0.962s
+ok  	distributed_world_engine/internal/profilemesh	0.833s
+ok  	distributed_world_engine/internal/telemetry	1.129s
+ok  	distributed_world_engine/internal/workload	1.400s
+ok  	distributed_world_engine/profiles/mmo	1.432s
+ok  	distributed_world_engine/profiles/slg	1.404s
+ok  	distributed_world_engine/protocol/mesh	1.370s
+ok  	distributed_world_engine/tests/chaos	1.710s
+ok  	distributed_world_engine/tests/distributed	1.213s
+ok  	distributed_world_engine/tests/integration	1.528s
+
+## Python tooling
+............
+----------------------------------------------------------------------
+Ran 12 tests in 0.007s
+
+OK
+
+## Migration fuzz
+fuzz: elapsed: 0s, gathering baseline coverage: 0/412 completed
+fuzz: elapsed: 1s, gathering baseline coverage: 412/412 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 5124 (1707/sec), new interesting: 4 (total: 416)
+fuzz: elapsed: 6s, execs: 9028 (1301/sec), new interesting: 5 (total: 417)
+fuzz: elapsed: 9s, execs: 11989 (987/sec), new interesting: 7 (total: 419)
+fuzz: elapsed: 11s, execs: 11989 (0/sec), new interesting: 7 (total: 419)
+PASS
+ok  	distributed_world_engine/internal/authority	11.583s

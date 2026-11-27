@@ -71,6 +71,7 @@ type Config struct {
 	DurableTickParallelism int                `json:"durable_tick_parallelism,omitempty"`
 	DurableHandoffBatch    bool               `json:"durable_handoff_batch,omitempty"`
 	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
+	DurableDirectHandoff   bool               `json:"durable_direct_handoff,omitempty"`
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
 }
 
@@ -104,6 +105,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 		c.TickInterval <= 0 || c.EventLimit <= 0 || c.HistoryLimit <= 0 ||
 		c.CacheLimit <= 0 || c.CacheMaxAge <= 0 {
 		return nil, errors.New("invalid mesh configuration")
+	}
+	if c.DurableDirectHandoff && !c.DurableHandoffBatch {
+		return nil, errors.New("durable_direct_handoff requires durable_handoff_batch")
 	}
 	if c.DurableTargetCommit && !c.DurableHandoffBatch {
 		return nil, errors.New("durable_target_commit requires durable_handoff_batch")

@@ -77,7 +77,7 @@ func TestTickHandoffPreparationSeparatesStripeWaitAndStore(t *testing.T) {
 	beginStarted := time.Now()
 	go func() {
 		_, err := source.beginTickHandoffBatch(ctx, fixture.before,
-			tickHandoffTask{cell: target.member.Cell, indices: []int{0, 1}}, time.Now())
+			tickHandoffTask{cell: target.member.Cell, indices: []int{0, 1}}, time.Now(), nil)
 		done <- err
 	}()
 	for earlier.TryLock() {
@@ -161,7 +161,7 @@ func TestTickHandoffPrepareDoesNotWaitForUnrelatedVelocityStripe(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		_, err := source.beginTickHandoffBatch(ctx, []authority.Record{crossing},
-			tickHandoffTask{cell: target.member.Cell, indices: []int{0}}, time.Now())
+			tickHandoffTask{cell: target.member.Cell, indices: []int{0}}, time.Now(), nil)
 		done <- err
 	}()
 	select {
@@ -239,7 +239,7 @@ func TestTickHandoffPreparationUsesOneReadAndOneCAS(t *testing.T) {
 	kv.pointReads.Store(0)
 	kv.exactReads.Store(0)
 	kv.casAttempts.Store(0)
-	prepared, err := source.beginTickHandoffBatch(ctx, fixture.before, tickHandoffTask{cell: target.member.Cell, indices: indices}, time.Now())
+	prepared, err := source.beginTickHandoffBatch(ctx, fixture.before, tickHandoffTask{cell: target.member.Cell, indices: indices}, time.Now(), nil)
 	if err != nil || prepared.target != target.member || len(prepared.indices) != handoffCohortWidth-2 ||
 		len(prepared.skipped) != 2 || prepared.skipped[0] != 1 || prepared.skipped[1] != 3 {
 		t.Fatalf("begin selected an invalid cohort: %+v, %v", prepared, err)

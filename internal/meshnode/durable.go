@@ -203,7 +203,7 @@ func (n *Node) durableTick(ctx context.Context) error {
 		return failures
 	}
 	jobStart := time.Now()
-	jobFailures := n.runTickJobs(ctx, sample.records, sample.jobs, sample.now)
+	jobFailures := n.runTickJobs(ctx, sample.records, sample.jobs, sample.now, sample.topologyRevision)
 	n.load.observeTickStage(tickStageEntityJobs, jobStart, jobFailures)
 	publishStart := time.Now()
 	// Slow jobs and motion readbacks can load fresh canonical rows after

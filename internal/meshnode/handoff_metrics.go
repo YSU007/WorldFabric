@@ -15,6 +15,8 @@ const (
 	handoffBatchActivate
 	handoffBatchTargetFinalize
 	handoffBatchFinalizeWitness
+	handoffBatchDirect
+	handoffBatchDirectWitness
 	handoffBatchStageCount
 )
 
@@ -26,6 +28,8 @@ var handoffBatchStageNames = [handoffBatchStageCount]string{
 	handoffBatchActivate:        "peer_activate",
 	handoffBatchTargetFinalize:  "peer_finalize",
 	handoffBatchFinalizeWitness: "finalize_witness",
+	handoffBatchDirect:          "peer_direct_handoff",
+	handoffBatchDirectWitness:   "direct_handoff_witness",
 }
 
 type handoffPreparePart uint8

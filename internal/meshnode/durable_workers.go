@@ -49,7 +49,7 @@ func (n *Node) durableTickParallelism() int {
 
 // runTickJobs bounds the concurrent slow path. Each job owns exactly one
 // input row and publishes after every job joins. Timer order is per entity.
-func (n *Node) runTickJobs(ctx context.Context, records []authority.Record, jobs []int, now time.Time) error {
+func (n *Node) runTickJobs(ctx context.Context, records []authority.Record, jobs []int, now time.Time, topologyRevision int64) error {
 	countJobs := len(jobs)
 	runSingle := func(i int) error {
 		next, err := n.runTickJob(ctx, records[i], now)
@@ -63,7 +63,7 @@ func (n *Node) runTickJobs(ctx context.Context, records []authority.Record, jobs
 		run = func(job int) error {
 			task := tasks[job]
 			if task.cell != "" {
-				return n.runTickHandoffBatch(ctx, records, task, now)
+				return n.runTickHandoffBatch(ctx, records, task, now, topologyRevision)
 			}
 			return runSingle(task.indices[0])
 		}

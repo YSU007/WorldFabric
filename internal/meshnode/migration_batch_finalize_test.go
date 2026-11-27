@@ -41,7 +41,7 @@ func TestPeerFinalizeMotionBatchWitnessAndFallback(t *testing.T) {
 			source.config.DurableTargetCommit = true
 			before := slices.Clone(fixture.before)
 			rows := slices.Clone(before)
-			prepared, err := source.beginTickHandoffBatch(ctx, rows, tickHandoffTask{cell: target.member.Cell, indices: []int{0, 1}}, time.Now())
+			prepared, err := source.beginTickHandoffBatch(ctx, rows, tickHandoffTask{cell: target.member.Cell, indices: []int{0, 1}}, time.Now(), nil)
 			if err != nil || prepared.prepared.Revision <= 0 || len(prepared.indices) != 2 {
 				t.Fatalf("prepare delegated cohort: revision=%d, size=%d, error=%v", prepared.prepared.Revision, len(prepared.indices), err)
 			}

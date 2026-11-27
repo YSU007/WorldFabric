@@ -88,7 +88,7 @@ func (n *Node) holdHandoffStripes(ids []foundation.EntityID) func() {
 
 // beginTickHandoffBatch refreshes the sample while holding the entity stripes.
 // The stripes are released after durable preparation, before contacting peers.
-func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Record, task tickHandoffTask, now time.Time) (tickHandoffBatch, error) {
+func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Record, task tickHandoffTask, now time.Time, moves []authority.HandoffRef) (tickHandoffBatch, error) {
 	top := n.topology.Load()
 	if top == nil {
 		return tickHandoffBatch{}, authority.ErrConflict
@@ -98,15 +98,16 @@ func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Re
 		return tickHandoffBatch{}, authority.ErrConflict
 	}
 
-	ids := make([]foundation.EntityID, len(task.indices))
-	moves := make([]authority.HandoffRef, len(task.indices))
-	for i, index := range task.indices {
-		ids[i] = records[index].Authority.Entity
-		id, err := randomID()
+	if moves == nil {
+		var err error
+		moves, err = tickHandoffMoves(records, task.indices)
 		if err != nil {
 			return tickHandoffBatch{}, err
 		}
-		moves[i] = authority.HandoffRef{Entity: ids[i], ID: id}
+	}
+	ids := make([]foundation.EntityID, len(moves))
+	for i, move := range moves {
+		ids[i] = move.Entity
 	}
 	stripeStart := time.Now()
 	unlock := n.holdHandoffStripes(ids)
@@ -132,9 +133,30 @@ func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Re
 	return batch, err
 }
 
-func (n *Node) runTickHandoffBatch(ctx context.Context, records []authority.Record, task tickHandoffTask, now time.Time) error {
+func tickHandoffMoves(records []authority.Record, indices []int) ([]authority.HandoffRef, error) {
+	moves := make([]authority.HandoffRef, len(indices))
+	for i, index := range indices {
+		id, err := randomID()
+		if err != nil {
+			return nil, err
+		}
+		moves[i] = authority.HandoffRef{Entity: records[index].Authority.Entity, ID: id}
+	}
+	return moves, nil
+}
+
+func (n *Node) runTickHandoffBatch(ctx context.Context, records []authority.Record, task tickHandoffTask, now time.Time, topologyRevision int64) error {
+	var moves []authority.HandoffRef
+	if n.config.DurableDirectHandoff {
+		var handled bool
+		var err error
+		moves, handled, err = n.tryDirectTickHandoff(ctx, records, task, now, topologyRevision)
+		if handled {
+			return err
+		}
+	}
 	started := time.Now()
-	batch, err := n.beginTickHandoffBatch(ctx, records, task, now)
+	batch, err := n.beginTickHandoffBatch(ctx, records, task, now, moves)
 	n.load.observeHandoffBatchStage(handoffBatchPrepare, started, err)
 	if len(batch.indices) == 0 {
 		if errors.Is(err, authoritykv.ErrResultUnknown) {
@@ -201,7 +223,7 @@ func (n *Node) executeHandoffBatch(ctx context.Context, records []authority.Reco
 			}
 			return nil
 		}
-		if !missingFinalizeMotionBatchEndpoint(peerErr) {
+		if !missingHandoffBatchEndpoint(peerErr) {
 			return errors.Join(authoritykv.ErrResultUnknown, peerErr)
 		}
 	}
@@ -307,7 +329,7 @@ func (n *Node) callFinalizeMotionBatch(ctx context.Context, batch tickHandoffBat
 		mesh.FinalizeMotionBatchNotice{MigrationBatchNotice: batch.notice, PrepareRevision: batch.prepared.Revision}, &mesh.Empty{})
 }
 
-func missingFinalizeMotionBatchEndpoint(err error) bool {
+func missingHandoffBatchEndpoint(err error) bool {
 	// The default ServeMux missing-route responses have no mesh error code.
 	// An application 404 speaks the protocol and may follow a write.
 	var response *mesh.HTTPError

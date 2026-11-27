@@ -79,6 +79,18 @@ func (n *Node) authorityHandlers(mux *http.ServeMux) {
 			writeResult(w, mesh.Empty{}, n.acceptFinalizeMotionBatch(r.Context(), request))
 		}
 	})
+	mux.HandleFunc("POST "+directMotionBatchPath, func(w http.ResponseWriter, r *http.Request) {
+		var request mesh.DirectMotionBatchNotice
+		if !readRequest(w, r, n.config.Secret, &request) {
+			return
+		}
+		err := n.acceptDirectMotionBatch(r.Context(), request)
+		if directHandoffRejected(err) {
+			mesh.WriteError(w, http.StatusConflict, directHandoffRejectedCode, "direct motion was rejected before commitment")
+			return
+		}
+		writeResult(w, mesh.Empty{}, err)
+	})
 	mux.HandleFunc("POST "+activateBatchPath, func(w http.ResponseWriter, r *http.Request) {
 		var request mesh.MigrationBatchNotice
 		if readRequest(w, r, n.config.Secret, &request) {

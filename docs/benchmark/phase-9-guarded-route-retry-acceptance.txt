@@ -1,0 +1,78 @@
+acd60396c86bed66f5d55bc3cc4272cd5825f769
+=== RUN   TestGuardedProfileAdmissionAcrossHandoffWithOneIngress
+--- PASS: TestGuardedProfileAdmissionAcrossHandoffWithOneIngress (5.17s)
+=== RUN   TestGuardedProfileAdmissionAcrossHandoffWithOneIngress
+--- PASS: TestGuardedProfileAdmissionAcrossHandoffWithOneIngress (3.75s)
+PASS
+ok  	distributed_world_engine/tests/distributed	10.428s
+ok  	distributed_world_engine/cmd/bot	1.601s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	(cached)
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	(cached)
+ok  	distributed_world_engine/engine/entity	(cached)
+ok  	distributed_world_engine/engine/foundation	(cached)
+ok  	distributed_world_engine/engine/ghost	(cached)
+ok  	distributed_world_engine/engine/interest	(cached)
+ok  	distributed_world_engine/engine/movement	(cached)
+ok  	distributed_world_engine/engine/partition	(cached)
+ok  	distributed_world_engine/engine/profile	(cached)
+ok  	distributed_world_engine/engine/simulation	(cached)
+ok  	distributed_world_engine/engine/spatial	(cached)
+ok  	distributed_world_engine/engine/world	(cached)
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	(cached)
+ok  	distributed_world_engine/internal/authority	(cached)
+ok  	distributed_world_engine/internal/authoritykv	(cached)
+ok  	distributed_world_engine/internal/gateway	(cached)
+ok  	distributed_world_engine/internal/meshdir	(cached)
+ok  	distributed_world_engine/internal/meshnode	6.294s
+ok  	distributed_world_engine/internal/meshreplica	(cached)
+ok  	distributed_world_engine/internal/ops	(cached)
+ok  	distributed_world_engine/internal/profilemesh	2.029s
+ok  	distributed_world_engine/internal/telemetry	(cached)
+ok  	distributed_world_engine/internal/workload	1.596s
+ok  	distributed_world_engine/profiles/mmo	(cached)
+ok  	distributed_world_engine/profiles/slg	(cached)
+ok  	distributed_world_engine/protocol/mesh	(cached)
+ok  	distributed_world_engine/tests/chaos	(cached)
+ok  	distributed_world_engine/tests/distributed	1.301s
+ok  	distributed_world_engine/tests/integration	(cached)
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+?   	distributed_world_engine/cmd/worldd	[no test files]
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/cmd/bot	0.537s
+ok  	distributed_world_engine/cmd/worldctl	(cached)
+ok  	distributed_world_engine/engine/balance	(cached)
+ok  	distributed_world_engine/engine/entity	(cached)
+ok  	distributed_world_engine/engine/foundation	(cached)
+ok  	distributed_world_engine/engine/ghost	(cached)
+ok  	distributed_world_engine/engine/interest	(cached)
+ok  	distributed_world_engine/engine/movement	(cached)
+ok  	distributed_world_engine/engine/partition	(cached)
+ok  	distributed_world_engine/engine/profile	(cached)
+ok  	distributed_world_engine/engine/simulation	(cached)
+ok  	distributed_world_engine/engine/spatial	(cached)
+ok  	distributed_world_engine/engine/world	(cached)
+ok  	distributed_world_engine/examples/slg_world	(cached)
+ok  	distributed_world_engine/internal/authority	(cached)
+ok  	distributed_world_engine/internal/authoritykv	(cached)
+ok  	distributed_world_engine/internal/gateway	(cached)
+ok  	distributed_world_engine/internal/meshdir	(cached)
+ok  	distributed_world_engine/internal/meshnode	0.928s
+ok  	distributed_world_engine/internal/meshreplica	(cached)
+ok  	distributed_world_engine/internal/ops	(cached)
+ok  	distributed_world_engine/internal/profilemesh	0.903s
+ok  	distributed_world_engine/internal/telemetry	(cached)
+ok  	distributed_world_engine/internal/workload	0.913s
+ok  	distributed_world_engine/profiles/mmo	(cached)
+ok  	distributed_world_engine/profiles/slg	(cached)
+ok  	distributed_world_engine/protocol/mesh	(cached)
+ok  	distributed_world_engine/tests/chaos	(cached)
+ok  	distributed_world_engine/tests/distributed	0.473s
+ok  	distributed_world_engine/tests/integration	(cached)
+guarded retry verification exit=0

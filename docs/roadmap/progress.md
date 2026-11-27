@@ -677,3 +677,16 @@
 | Known Limitations | 轮次内仍按同步阶段派发。如果命令拖延使后续轮次失约，工具保留诊断并判定发压门槛未过。 |
 | Risks | 新增真实进程测试缩小了 CI 原超时余量。已延长 CI 作业上限覆盖安装、示例及模糊测试。 |
 | Next Phase | 用相同输入计数比较合批与逐条提交，继续记录正式发布容量。 |
+
+## Phase 9 · 等量发压与暂态路由恢复
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 相同窗口和输入计数下验证合批和发布路径。守卫请求可从短时迁移冻结恢复。 |
+| Code Changes | 仅明确未提交的守卫路由状态可以退避重试。收紧兼容边界，未知写入终止，并保留可诊断的协议原因。 |
+| Architecture Decisions | 复用原守卫命令、CommandID、权威路由与本地 CAS。合批保留在独立实验分支。 [ADR 0015](../adr/0015-guarded-profile-input.md#2026-11-27--迁移冻结的有界重试) |
+| Test Results | Go 短竞态、Go 1.23、vet、工具测试、重复真实进程、已知拒绝后转为未知和相同 ID 的定向测试通过。 [工具复核](../benchmark/phase-9-bot-round-pace-verify.txt) · [协议回归](../benchmark/phase-9-guarded-route-retry-acceptance.txt) |
+| Benchmark Results | 当前发布样本的固定窗口应用错误为零，最慢 Worker 仍低于 18 Hz。等量合批的最慢节拍提高，输入 P99 增加。 [实测](../benchmark/phase-9-guarded-cohort-paced-results.md) |
+| Known Limitations | 所有运行共享主机，物理跨机和长期容量待验。 |
+| Risks | 三投票成员的热点工作路径仍受存储读与提交成本约束。 |
+| Next Phase | 生产发布取决于持续容量、物理故障域和恢复目标验收。 |

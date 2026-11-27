@@ -61,4 +61,6 @@
 
 - 守卫速度合批可减少原生存储请求。扩大入口覆盖后的本机热点对照仍低于 Worker 节拍门槛，且合批完成的输入较少。常规 Worker 维持逐条提交。 [守卫速度合批对照](../benchmark/phase-9-guarded-cohort-results.md)
 
+- 等量发压下，最新发布路径完成 3,072 次输入且未出现应用错误，本机最慢 Worker 为 7.561 Hz。18 Hz 目标和独立物理故障域仍待验收。 [完整发压和修复记录](../benchmark/phase-9-guarded-cohort-paced-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

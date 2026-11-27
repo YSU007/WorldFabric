@@ -1,0 +1,44 @@
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/known_stale_retry_is_bounded
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/frozen_owner_can_resume_after_the_delay
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/legacy_after_confirmed_route_loss_is_unavailable
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/different_operation_with_the_same_ID_is_terminal
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_is_terminal
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_after_a_safe_retry_is_terminal
+--- PASS: TestGuardedVelocityBoundsKnownStaleRefresh (0.29s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/known_stale_retry_is_bounded (0.20s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/frozen_owner_can_resume_after_the_delay (0.05s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/legacy_after_confirmed_route_loss_is_unavailable (0.02s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/different_operation_with_the_same_ID_is_terminal (0.00s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_is_terminal (0.00s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_after_a_safe_retry_is_terminal (0.02s)
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/known_stale_retry_is_bounded
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/frozen_owner_can_resume_after_the_delay
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/legacy_after_confirmed_route_loss_is_unavailable
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/different_operation_with_the_same_ID_is_terminal
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_is_terminal
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_after_a_safe_retry_is_terminal
+--- PASS: TestGuardedVelocityBoundsKnownStaleRefresh (0.29s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/known_stale_retry_is_bounded (0.20s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/frozen_owner_can_resume_after_the_delay (0.05s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/legacy_after_confirmed_route_loss_is_unavailable (0.02s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/different_operation_with_the_same_ID_is_terminal (0.00s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_is_terminal (0.00s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_after_a_safe_retry_is_terminal (0.01s)
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/known_stale_retry_is_bounded
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/frozen_owner_can_resume_after_the_delay
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/legacy_after_confirmed_route_loss_is_unavailable
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/different_operation_with_the_same_ID_is_terminal
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_is_terminal
+=== RUN   TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_after_a_safe_retry_is_terminal
+--- PASS: TestGuardedVelocityBoundsKnownStaleRefresh (0.29s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/known_stale_retry_is_bounded (0.21s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/frozen_owner_can_resume_after_the_delay (0.04s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/legacy_after_confirmed_route_loss_is_unavailable (0.02s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/different_operation_with_the_same_ID_is_terminal (0.00s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_is_terminal (0.00s)
+    --- PASS: TestGuardedVelocityBoundsKnownStaleRefresh/uncertain_write_after_a_safe_retry_is_terminal (0.02s)
+PASS
+ok  	distributed_world_engine/internal/profilemesh	2.600s

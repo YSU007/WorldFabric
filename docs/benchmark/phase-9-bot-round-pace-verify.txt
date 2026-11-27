@@ -1,0 +1,77 @@
+c73973abb46aae1830c1ad73a927d69a8ba5cb66
+ok  	distributed_world_engine/cmd/bot	1.839s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	2.126s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	2.470s
+ok  	distributed_world_engine/engine/entity	1.450s
+ok  	distributed_world_engine/engine/foundation	1.516s
+ok  	distributed_world_engine/engine/ghost	1.471s
+ok  	distributed_world_engine/engine/interest	1.438s
+ok  	distributed_world_engine/engine/movement	1.458s
+ok  	distributed_world_engine/engine/partition	1.463s
+ok  	distributed_world_engine/engine/profile	1.436s
+ok  	distributed_world_engine/engine/simulation	1.446s
+ok  	distributed_world_engine/engine/spatial	1.486s
+ok  	distributed_world_engine/engine/world	1.536s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.451s
+ok  	distributed_world_engine/internal/authority	3.355s
+ok  	distributed_world_engine/internal/authoritykv	3.536s
+ok  	distributed_world_engine/internal/gateway	1.627s
+ok  	distributed_world_engine/internal/meshdir	1.609s
+ok  	distributed_world_engine/internal/meshnode	6.183s
+ok  	distributed_world_engine/internal/meshreplica	1.453s
+ok  	distributed_world_engine/internal/ops	1.682s
+ok  	distributed_world_engine/internal/profilemesh	1.495s
+ok  	distributed_world_engine/internal/telemetry	1.505s
+ok  	distributed_world_engine/internal/workload	1.621s
+ok  	distributed_world_engine/profiles/mmo	1.762s
+ok  	distributed_world_engine/profiles/slg	1.564s
+ok  	distributed_world_engine/protocol/mesh	1.636s
+ok  	distributed_world_engine/tests/chaos	2.304s
+ok  	distributed_world_engine/tests/distributed	1.526s
+ok  	distributed_world_engine/tests/integration	1.694s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+?   	distributed_world_engine/cmd/worldd	[no test files]
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/cmd/bot	0.532s
+ok  	distributed_world_engine/cmd/worldctl	(cached)
+ok  	distributed_world_engine/engine/balance	(cached)
+ok  	distributed_world_engine/engine/entity	(cached)
+ok  	distributed_world_engine/engine/foundation	(cached)
+ok  	distributed_world_engine/engine/ghost	(cached)
+ok  	distributed_world_engine/engine/interest	(cached)
+ok  	distributed_world_engine/engine/movement	(cached)
+ok  	distributed_world_engine/engine/partition	(cached)
+ok  	distributed_world_engine/engine/profile	(cached)
+ok  	distributed_world_engine/engine/simulation	(cached)
+ok  	distributed_world_engine/engine/spatial	(cached)
+ok  	distributed_world_engine/engine/world	(cached)
+ok  	distributed_world_engine/examples/slg_world	(cached)
+ok  	distributed_world_engine/internal/authority	(cached)
+ok  	distributed_world_engine/internal/authoritykv	(cached)
+ok  	distributed_world_engine/internal/gateway	(cached)
+ok  	distributed_world_engine/internal/meshdir	(cached)
+ok  	distributed_world_engine/internal/meshnode	(cached)
+ok  	distributed_world_engine/internal/meshreplica	(cached)
+ok  	distributed_world_engine/internal/ops	(cached)
+ok  	distributed_world_engine/internal/profilemesh	(cached)
+ok  	distributed_world_engine/internal/telemetry	(cached)
+ok  	distributed_world_engine/internal/workload	0.579s
+ok  	distributed_world_engine/profiles/mmo	(cached)
+ok  	distributed_world_engine/profiles/slg	(cached)
+ok  	distributed_world_engine/protocol/mesh	(cached)
+ok  	distributed_world_engine/tests/chaos	(cached)
+ok  	distributed_world_engine/tests/distributed	(cached)
+ok  	distributed_world_engine/tests/integration	(cached)
+............................
+----------------------------------------------------------------------
+Ran 28 tests in 0.040s
+
+OK
+final short verification exit=0

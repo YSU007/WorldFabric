@@ -32,3 +32,16 @@ MMO 的 `cmd/bot -parallelism N` 或 `tools/capacity.py --parallelism N` 为输�
 进程内 Cell 数是分区规模。独立 Worker 数是运行单元数量。两者分开记录。bot 的 CPU、内存、堆分配和 GC 统计覆盖发压进程，进程内模式也包含引擎。分布式下另外采集 Worker 指标，入口统计只计算 HTTP 实际应用载荷字节。相同载荷比较需固定硬件、部署方式、世界尺寸、分布、种子和观测时间。初次启动和实体创建属于 setup，吞吐报告分开列出。会话网关、TLS、跨机 RTT、真实业务资源消耗需要目标系统的独立实验。
 
 [剖析命令](profiling.md) · [已观测结果](results.md)
+
+### 测量 Worker Tick 节拍
+
+回环容量测试可用 `--tick-sample-ms 250` 采集 Worker Tick。该参数默认关闭。脚本按 Worker 将计数及每次采集的时间区间写入 `worker-ticks.jsonl`，原有前后 Prometheus 样本继续作为全程诊断。bot 的 `workload_started_unix_ns` 和 `workload_ended_unix_ns` 限定负载阶段，排除建图、生成实体和日志收尾。脚本仅使用完整落入该区间的采样，以首末成功采样的单调时钟中点间距计算尝试和成功 Tick 的平均频率。采样覆盖率、采样间隔和失败次数见 `worker-cadence.json`。计数回退和无法测量的窗口会明确标记。
+
+Mesh 中的 bot 回合包括输入、观察和应用处理。它的 `profile_tick` 计量 Profile 的调用，Worker Tick 频率由各节点的后台模拟循环独立采集。对比两者可以识别发压回合不足、服务端 Tick 降速以及内部 Tick 失败。配置 `--min-worker-tick-hz N` 可在产物落盘后以各 Worker 的最低成功频率验收，需覆盖至少 80% 的负载窗口且无窗口内抓取错误。这个门槛仅评估该次回环下的平均 Worker 节拍。
+
+```sh
+GOMAXPROCS=4 tools/capacity.py --output /tmp/dwe-cadence --workers 2 4 \
+  --scenarios mmo --entities 1000 --observers 128 --movers 128 --duration 15s \
+  --mmo-distribution cross --parallelism 16 --batch-aoi --aoi-limit 512 \
+  --scoped-work-index --tick-hz 20 --tick-sample-ms 250 --min-worker-tick-hz 18
+```

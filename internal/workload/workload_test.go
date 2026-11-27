@@ -126,6 +126,9 @@ func TestMMOWorkloadCrossesAuthorityAndObserves(t *testing.T) {
 		if err != nil || r.RoundsCompleted != c.Samples || r.Spawned != c.Entities || r.WorldNodes != 1 || r.Cells != 8 || r.Paced || r.Parallelism != 1 {
 			t.Fatalf("attempt %d incomplete: %+v %v", attempt, r, err)
 		}
+		if r.WorkloadStartedUnixNS < r.WallStarted.UnixNano() || r.WorkloadEndedUnixNS-r.WorkloadStartedUnixNS != r.Workload.ElapsedNS {
+			t.Fatalf("workload window and elapsed time disagree: %+v", r)
+		}
 		checkOperations(t, r, map[string]uint64{"input": 20, "observe": 16, "profile_tick": 4})
 		if r.MoverOwnershipTransitions == nil || *r.MoverOwnershipTransitions != 20 || r.VisibleItems == 0 {
 			t.Fatalf("crossing or observation inactive: %+v", r)

@@ -44,6 +44,8 @@ type Report struct {
 	DurationRequestedNS       int64             `json:"duration_requested_ns,omitempty"`
 	Paced                     bool              `json:"paced"`
 	WallStarted               time.Time         `json:"wall_started"`
+	WorkloadStartedUnixNS     int64             `json:"workload_started_unix_ns,omitempty"`
+	WorkloadEndedUnixNS       int64             `json:"workload_ended_unix_ns,omitempty"`
 	GoVersion                 string            `json:"go_version"`
 	OS                        string            `json:"os"`
 	Architecture              string            `json:"architecture"`
@@ -132,6 +134,7 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 	}
 
 	start := time.Now()
+	report.WorkloadStartedUnixNS = start.UnixNano()
 	var lag []int64
 	for round := range config.rounds {
 		if ctx.Err() != nil || (round > 0 && config.Duration > 0 && time.Since(start) >= config.Duration) {
@@ -154,6 +157,7 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 		report.RoundsCompleted++
 	}
 	elapsed := time.Since(start)
+	report.WorkloadEndedUnixNS = start.Add(elapsed).UnixNano()
 	after := snapshotRuntime()
 	report.Runtime = runtimeDelta(before, after)
 	if env.network != nil {

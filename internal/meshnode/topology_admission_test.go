@@ -184,6 +184,7 @@ func TestTopologyAdmissionInvalidatesQueryThatRacedWithFreeze(t *testing.T) {
 	defer cancel()
 	fixture := newControlledHandoff(t, ctx, authoritykv.NewMemory(), 1, false)
 	west, east := fixture.nodes[0], fixture.nodes[1]
+	east.cache = meshreplica.NewCache(32, time.Minute)
 	top, err := east.currentTopology(ctx)
 	if err != nil {
 		t.Fatal(err)

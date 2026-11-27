@@ -38,10 +38,22 @@
 
 按完成回合归一化后，位图每回合约减少 39.990% HTTP 响应正文，增加请求正文并延长整批采集。归一化按发压端所有请求计量，含同期的行军命令及到达轮询。延迟和归一化已用两种方式验证。两组各为一次运行，主机和持久化开销存在波动。发布策略将完整采集设为默认，带宽预算较紧的部署可按实测显式开启 Chunk 位图。 [完整采集原始窗口](phase-9-camera-chunk-coverage-control.json)
 
-## 三投票成员位图样本
+## 三投票成员实测
 
-实际 etcd 成员列表与端点状态确认 3 个投票成员。源码 `380c1a6` 运行与上表相同的 5,000 摄像机工作负载。完成 344 回合，候选端点成功响应 344 次，1,808,775 次应用操作零错误，112 个行军抵达。最慢 Worker 为 19.724 Hz，整批采集 P95 为 46.460 ms，HTTP 响应正文为 407,566,353 B。计数和频率已用两种方式验证。独立物理组网、更大实体和行军规模仍待验收。 [三成员原始窗口](phase-9-camera-chunk-coverage-quorum.json)
+两组各自启动三个真实投票成员，使用上表相同的 5,000 摄像机工作负载。位图组源码为 `380c1a6`，默认完整采集为 `feff742`。两个样本的全部 Worker 均通过工程门槛。
 
+| 观测 | 默认完整采集 | Chunk 位图 |
+|---|---:|---:|
+| 完成采集回合 | 348 | 344 |
+| 应用操作 / 错误 | 1,829,798 / 0 | 1,808,775 / 0 |
+| 候选端点成功响应 | 0 | 344 |
+| 行军抵达 | 112 | 112 |
+| 最慢 Worker 成功 Tick | 19.654 Hz | 19.724 Hz |
+| 整批采集 P50 / P95 / P99 / P99.9 ms | 30.643 / 41.468 / 70.520 / 121.488 | 33.997 / 46.460 / 81.301 / 96.354 |
+| HTTP 请求正文 B | 1,380,614 | 5,188,558 |
+| HTTP 响应正文 B | 686,971,004 | 407,566,353 |
+
+真实成员列表与端点状态、操作计数和频率已用两种方式验证。测试有不同的 leader 和存储时延。独立物理组网、更大实体和行军规模仍待验收。 [默认完整采集原始窗口](phase-9-camera-default-quorum-window.json) · [位图原始窗口](phase-9-camera-chunk-coverage-quorum.json)
 
 ```sh
 GOMAXPROCS=4 python3 tools/capacity.py --output /tmp/dwe-camera-5000 \
@@ -59,3 +71,7 @@ go test -race -p 1 ./tests/distributed \
 合并验收通过全库测试、竞态、Go vet、示例、Go 1.23 快速套件、复制模糊测试和 Linux arm64、amd64 编译。 [合并验收](phase-9-camera-chunk-coverage-verification.txt)
 
 默认及显式配置通过定向 Go 竞态与 Python 工具测试。 [采集策略定向验收](phase-9-camera-selection-policy-focused.txt)
+
+CLI 烟测以四个本机 Worker 运行 512 个摄像机。显式启用位图后的 40 个采集回合均收到候选端点成功响应，计数已用两种方式验证。三投票成员的默认样本通过端点计数确认了完整采集。 [CLI 报告及端点计数](phase-9-camera-selection-policy-cli.json)
+
+最终采集策略通过全库常规与竞态测试、Go vet、示例、Go 1.23 快速测试及 Linux arm64、amd64 构建。 [最终验收](phase-9-camera-selection-policy-verification.txt)

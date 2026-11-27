@@ -50,7 +50,7 @@
 
 - 活 Worker 的本机专属存储连接断开时，备用 Worker 在租约过期后接管。原进程重连时拒绝旧 Epoch/Fence，断链命令按原 ID 只结算一次。三成员 MMO 当前合并版本的最慢节拍为 2.832 Hz，仍低于工程门槛。 [活 Worker 断链](../benchmark/phase-9-live-store-partition-results.md) · [三成员 MMO 复测](../benchmark/phase-9-guarded-velocity-results.md#三投票成员复测)
 
-- 本机 10,000 实体、5,000 摄像机的完整采集和 Chunk 位图样本通过节拍门槛。相同单成员场景中，完整采集 P95 为 32.931 ms，位图为 94.429 ms。大型摄像机选择默认使用完整采集，位图可按链路预算显式启用。三投票成员位图样本最慢 Worker 为 19.724 Hz。 [摄像机窗口](../benchmark/phase-9-camera-chunk-coverage-results.md)
+- 本机 10,000 实体、5,000 摄像机的完整采集和 Chunk 位图样本通过节拍门槛。相同单成员场景中，完整采集 P95 为 32.931 ms，位图为 94.429 ms。大型摄像机选择默认使用完整采集，位图可按链路预算显式启用。三投票成员样本的完整采集最慢 Worker 为 19.654 Hz，位图为 19.724 Hz。 [摄像机窗口](../benchmark/phase-9-camera-chunk-coverage-results.md)
 - 三投票成员下的紧凑运动页在 4 KiB 私有部分样本中将每步 PUT 值由 385,480 B 降至 4,624 B。运行时仍使用完整权威行，页合成及跨区恢复仍需工程验证。 [隔离写入对照](../benchmark/phase-9-compact-motion-page-native-results.md)
 
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

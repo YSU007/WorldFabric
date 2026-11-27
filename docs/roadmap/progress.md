@@ -554,9 +554,9 @@
 | Code Changes | Profile 配置、bot 和容量工具开关。大选区默认完整采集。 |
 | Architecture Decisions | 精确小范围继续预选。以本机延迟结果为大型选择的默认依据，保留独立的链路预算选择。 |
 | Test Results | 小范围精确候选、大范围完整回退及显式 Chunk 覆盖均有回归。 |
-| Benchmark Results | 单成员完整采集 P95 为 32.931 ms，位图为 94.429 ms。三成员位图最慢 Worker 为 19.724 Hz。 [对照及原始窗口](../benchmark/phase-9-camera-chunk-coverage-results.md) |
+| Benchmark Results | 单成员完整采集 P95 为 32.931 ms，位图为 94.429 ms。三成员完整和位图的最慢 Worker 分别为 19.654 和 19.724 Hz，整批采集 P95 分别为 41.468 和 46.460 ms。 [对照及原始窗口](../benchmark/phase-9-camera-chunk-coverage-results.md) |
 | Known Limitations | 固定工作负载的本机样本，暂未测量独立链路延迟和实际网络字节。 |
 | Risks | 不同相机密度与链路预算会改变最合适的策略。 |
-| Next Phase | 核对三投票成员默认大型采集，继续迁移热点成本和物理验收。 |
+| Next Phase | 继续测量复制存储的迁移热点成本及独立故障域恢复。 |
 
 完整门槛见[实施计划](implementation-plan.md)。

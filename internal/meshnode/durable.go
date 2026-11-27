@@ -81,6 +81,19 @@ func (n *Node) commandLocal(ctx context.Context, expected authority.Record, requ
 	}
 	unlock := n.lockAuthorityWrite(request.Command.Target, !request.Command.Moves())
 	defer unlock()
+	if request.Command.Kind == entity.SetVelocity {
+		next, replayed, err := n.store.CommitVelocity(ctx, n.identity(), expected, *key, request.Command)
+		if errors.Is(err, authority.ErrStaleRoute) {
+			return mesh.Authority{}, ErrStaleAuthority
+		}
+		if err != nil {
+			return mesh.Authority{}, err
+		}
+		if replayed {
+			return next.Authority, nil
+		}
+		return next.Authority, n.install(next)
+	}
 	for range 3 {
 		current, replayed, err := n.store.ResolveCommand(ctx, request.Command.Target, *key)
 		if err != nil {

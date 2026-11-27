@@ -58,12 +58,19 @@ func (n *Node) runTickJobs(ctx context.Context, records []authority.Record, jobs
 	}
 	run := func(job int) error { return runSingle(jobs[job]) }
 	if n.config.DurableHandoffBatch && countJobs != 0 {
+		var activations *tickHandoffActivations
+		if n.config.ParallelActivation {
+			activations = &tickHandoffActivations{slots: make(chan struct{}, parallelHandoffActivations)}
+			// The source must not remove its old projection before its
+			// normal target notification attempts finish.
+			defer activations.pending.Wait()
+		}
 		tasks := n.groupTickHandoffs(records, jobs, now)
 		countJobs = len(tasks)
 		run = func(job int) error {
 			task := tasks[job]
 			if task.cell != "" {
-				return n.runTickHandoffBatch(ctx, records, task, now)
+				return n.runTickHandoffBatch(ctx, records, task, now, activations)
 			}
 			return runSingle(task.indices[0])
 		}

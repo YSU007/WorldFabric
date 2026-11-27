@@ -130,7 +130,9 @@ func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Re
 	return batch, err
 }
 
-func (n *Node) runTickHandoffBatch(ctx context.Context, records []authority.Record, task tickHandoffTask, now time.Time) error {
+func (n *Node) runTickHandoffBatch(ctx context.Context, records []authority.Record, task tickHandoffTask, now time.Time,
+	activations *tickHandoffActivations,
+) error {
 	started := time.Now()
 	batch, err := n.beginTickHandoffBatch(ctx, records, task, now)
 	n.load.observeHandoffBatchStage(handoffBatchPrepare, started, err)
@@ -148,11 +150,21 @@ func (n *Node) runTickHandoffBatch(ctx context.Context, records []authority.Reco
 	n.load.batchedHandoffs.Add(participants)
 	n.load.handoffs.Add(participants)
 	if err == nil {
-		err = n.executeHandoffBatch(ctx, records, batch)
+		err = n.commitHandoffBatch(ctx, records, batch)
+	}
+	if err == nil && activations != nil {
+		endpoint, notice := batch.target.Endpoint, batch.notice
+		activations.publish(func() {
+			n.publishHandoffBatch(ctx, endpoint, notice)
+			n.load.handoffNanos.Add(int64(time.Since(started)) * int64(participants))
+		})
+		return errors.Join(nil, n.runScalarHandoffJobs(ctx, records, batch.skipped, now))
 	}
 	if err != nil {
 		n.load.handoffBatchRecoveries.Add(1)
 		err = n.reconcileHandoffBatch(ctx, records, batch, err)
+	} else {
+		n.publishHandoffBatch(ctx, batch.target.Endpoint, batch.notice)
 	}
 	n.load.handoffNanos.Add(int64(time.Since(started)) * int64(participants))
 	return errors.Join(err, n.runScalarHandoffJobs(ctx, records, batch.skipped, now))
@@ -178,12 +190,12 @@ func batchRefs(moves []mesh.MigrationNotice) []authority.HandoffRef {
 	return refs
 }
 
-func (n *Node) executeHandoffBatch(ctx context.Context, records []authority.Record, batch tickHandoffBatch) error {
+func (n *Node) commitHandoffBatch(ctx context.Context, records []authority.Record, batch tickHandoffBatch) error {
 	target := mesh.Identity{Node: batch.target.Node, Incarnation: batch.target.Incarnation}
 	refs := batchRefs(batch.notice.Moves)
 	// A confirmed fixed-Tick prepare already persisted Transferring.
 	started := time.Now()
-	readyErr := n.callHandoffBatch(ctx, batch, readyBatchPath)
+	readyErr := n.callHandoffBatch(ctx, batch.target.Endpoint, batch.notice, readyBatchPath)
 	n.load.observeHandoffBatchStage(handoffBatchReady, started, readyErr)
 
 	// Commit checks durable Ready and both members, even if the peer's
@@ -197,12 +209,15 @@ func (n *Node) executeHandoffBatch(ctx context.Context, records []authority.Reco
 	for i, record := range committed {
 		records[batch.indices[i]] = record
 	}
+	return nil
+}
+
+func (n *Node) publishHandoffBatch(ctx context.Context, endpoint string, notice mesh.MigrationBatchNotice) {
 	// Wait for target publication when reachable. A lost notice or
 	// acknowledgement is recoverable from the durable owner and work index.
-	started = time.Now()
-	err = n.callHandoffBatch(ctx, batch, activateBatchPath)
+	started := time.Now()
+	err := n.callHandoffBatch(ctx, endpoint, notice, activateBatchPath)
 	n.load.observeHandoffBatchStage(handoffBatchActivate, started, err)
-	return nil
 }
 
 func (n *Node) reconcileHandoffBatch(ctx context.Context, records []authority.Record, batch tickHandoffBatch, cause error) error {
@@ -248,10 +263,10 @@ func (n *Node) reconcileHandoffBatch(ctx context.Context, records []authority.Re
 	return nil
 }
 
-func (n *Node) callHandoffBatch(ctx context.Context, batch tickHandoffBatch, path string) error {
+func (n *Node) callHandoffBatch(ctx context.Context, endpoint string, notice mesh.MigrationBatchNotice, path string) error {
 	attempt, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
-	return mesh.Call(attempt, n.http, batch.target.Endpoint, path, n.config.Secret, batch.notice, nil)
+	return mesh.Call(attempt, n.http, endpoint, path, n.config.Secret, notice, nil)
 }
 
 func (n *Node) acceptHandoffBatch(ctx context.Context, notice mesh.MigrationBatchNotice, stage authority.Stage) error {

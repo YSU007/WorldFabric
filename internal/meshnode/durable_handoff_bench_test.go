@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -29,19 +30,33 @@ func BenchmarkDurableHandoffTick(b *testing.B) {
 		b.Run(fmt.Sprintf("parallelism=%d", parallelism), func(b *testing.B) {
 			for _, variant := range controlledHandoffVariants {
 				b.Run(variant.name, func(b *testing.B) {
-					benchmarkDurableHandoffTick(b, parallelism, variant.batch, variant.cohort)
+					benchmarkDurableHandoffTick(b, parallelism, variant.batch, false, variant.cohort)
 				})
 			}
 		})
 	}
 }
 
-func benchmarkDurableHandoffTick(b *testing.B, parallelism int, batch bool, cohort int) {
+// BenchmarkParallelBatchActivation measures two separately committed cohorts
+// per tick against the same worker pool, durable state and publication checks.
+func BenchmarkParallelBatchActivation(b *testing.B) {
+	for _, parallelism := range []int{1, 8} {
+		b.Run(fmt.Sprintf("parallelism=%d", parallelism), func(b *testing.B) {
+			b.Run("inline", func(b *testing.B) { benchmarkDurableHandoffTick(b, parallelism, true, false, 2*handoffCohortWidth) })
+			b.Run("parallel", func(b *testing.B) { benchmarkDurableHandoffTick(b, parallelism, true, true, 2*handoffCohortWidth) })
+		})
+	}
+}
+
+func benchmarkDurableHandoffTick(b *testing.B, parallelism int, batch, parallelActivation bool, cohort int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	b.StopTimer()
 	kv, requests := controlledHandoffBackend(b)
 	fixture := newControlledHandoffCohort(b, ctx, kv, parallelism, batch, cohort)
+	for _, node := range fixture.nodes {
+		node.config.ParallelActivation = parallelActivation
+	}
 	const warmTicks = 2
 	for step := range warmTicks {
 		if err := fixture.tick(ctx, step); err != nil {
@@ -203,12 +218,13 @@ func newControlledHandoffCohort(tb testing.TB, ctx context.Context, kv authority
 		tb.Fatal(err)
 	}
 	namespace := "controlled-handoff-" + suffix
+	maxY := float64(max(cohort, handoffCohortWidth))
 	fixture := &controlledHandoff{
 		kv:     kv,
 		prefix: "authority/" + base64.RawURLEncoding.EncodeToString([]byte(namespace)) + "/",
 		bounds: [2]foundation.Bounds{
-			{Min: foundation.Vec2{X: -2}, Max: foundation.Vec2{Y: handoffCohortWidth}},
-			{Min: foundation.Vec2{}, Max: foundation.Vec2{X: 2, Y: handoffCohortWidth}},
+			{Min: foundation.Vec2{X: -2}, Max: foundation.Vec2{Y: maxY}},
+			{Min: foundation.Vec2{}, Max: foundation.Vec2{X: 2, Y: maxY}},
 		},
 		ids: make([]foundation.EntityID, 0, cohort),
 	}
@@ -316,8 +332,9 @@ func (f *controlledHandoff) verifyAndReverse(tb testing.TB, ctx context.Context,
 	durableStage := authority.Forwarding
 	if modeBatched {
 		durableStage = authority.Committed
-		peerPerTick = 2
-		expectedBatches = uint64(step/2 + 1)
+		groups := uint64((cohort + authority.MaxHandoffBatch - 1) / authority.MaxHandoffBatch)
+		peerPerTick = 2 * groups
+		expectedBatches = uint64(step/2+1) * groups
 	}
 	if got := f.peerRequests.Load(); got != peerPerTick*uint64(step+1) {
 		tb.Fatalf("tick %d: peer requests total=%d", step, got)
@@ -330,12 +347,16 @@ func (f *controlledHandoff) verifyAndReverse(tb testing.TB, ctx context.Context,
 		tb.Fatalf("tick %d: batches=%d recoveries=%d failures=%d", step, got,
 			source.load.handoffBatchRecoveries.Load(), source.load.handoffFailures.Load())
 	}
-	records, err := source.store.ReadHandoffBatch(ctx, f.ids)
-	if err != nil {
-		tb.Fatal(err)
+	records := make([]authority.Record, 0, cohort)
+	for group := range slices.Chunk(f.ids, authority.MaxHandoffBatch) {
+		rows, err := source.store.ReadHandoffBatch(ctx, group)
+		if err != nil {
+			tb.Fatal(err)
+		}
+		records = append(records, rows...)
 	}
 	x := float64(1 - 2*(step%2))
-	region := foundation.Bounds{Min: foundation.Vec2{X: x}, Max: foundation.Vec2{X: x, Y: handoffCohortWidth}}
+	region := foundation.Bounds{Min: foundation.Vec2{X: x}, Max: foundation.Vec2{X: x, Y: f.bounds[step%2].Max.Y}}
 	views, err := target.Query(ctx, region)
 	if err != nil || len(views) != cohort {
 		tb.Fatalf("tick %d: target query returned %d movers: %v", step, len(views), err)

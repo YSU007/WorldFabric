@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"slices"
 
-	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/ghost"
 	"distributed_world_engine/internal/authority"
@@ -72,11 +71,11 @@ func (n *Node) installAt(records []authority.Record, indexed []foundation.Entity
 				previous.replica.View.Version == record.State.ViewVersion {
 				next.replica = previous.replica
 			} else {
-				entityRecord, err := entity.Restore(record.State)
+				view, err := record.State.PublicView()
 				if err != nil {
 					return err
 				}
-				next.replica = &ghost.Replica{Owner: n.member.Cell, Epoch: record.Authority.Epoch, View: entityRecord.View()}
+				next.replica = &ghost.Replica{Owner: n.member.Cell, Epoch: record.Authority.Epoch, View: view}
 				changed = true
 			}
 		} else if previous.replica != nil {

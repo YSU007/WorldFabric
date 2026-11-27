@@ -2,6 +2,7 @@ package meshnode
 
 import (
 	"bytes"
+	"errors"
 	"testing"
 
 	"distributed_world_engine/engine/entity"
@@ -44,6 +45,44 @@ func BenchmarkInstallPrivateOnly(b *testing.B) {
 	}
 }
 
+func BenchmarkInstallChangedPublic(b *testing.B) {
+	for _, tc := range []struct {
+		name    string
+		private bool
+	}{
+		{"public_only", false},
+		{"private_4KiB", true},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			n, record := projectionFixture(b)
+			record.State.Components["appearance"] = entity.Component{Data: bytes.Repeat([]byte{1}, 32), Public: true}
+			if !tc.private {
+				delete(record.State.Components, "server-ai")
+			}
+			if err := n.install(record); err != nil {
+				b.Fatal(err)
+			}
+			b.ReportAllocs()
+			b.ResetTimer()
+			for range b.N {
+				record.Revision++
+				record.State.Version++
+				record.State.ViewVersion++
+				record.State.Position.X++
+				if err := n.install(record); err != nil {
+					b.Fatal(err)
+				}
+			}
+			b.StopTimer()
+			view := n.projection.Load().replicas[0].View
+			if view.Position != record.State.Position || view.Version != record.State.ViewVersion ||
+				len(view.Components) != 1 || len(view.Components["appearance"]) != 32 {
+				b.Fatalf("publication drifted from moving state: %+v", view)
+			}
+		})
+	}
+}
+
 func TestInstallPrivateRevisionReusesPublishedView(t *testing.T) {
 	n, record := projectionFixture(t)
 	if err := n.install(record); err != nil {
@@ -70,5 +109,50 @@ func TestInstallPrivateRevisionReusesPublishedView(t *testing.T) {
 	if next == first || next.replicas[0].View.Position != record.State.Position ||
 		next.replicas[0].View.Components["server-ai"] != nil {
 		t.Fatalf("public update was not published safely: %+v", next.replicas)
+	}
+}
+
+func TestInstallChangedPublicPreservesDetachedProjectionAndRevision(t *testing.T) {
+	n, initial := projectionFixture(t)
+	if err := n.install(initial); err != nil {
+		t.Fatal(err)
+	}
+	before := n.projection.Load()
+	current := initial
+	current.Revision++
+	current.Authority.Epoch++
+	current.State.Position.X = 1
+	current.State.Components = map[string]entity.Component{
+		"appearance": {Data: []byte("arrival"), Public: true},
+		"server-ai":  {Data: []byte("private")},
+	}
+	if err := n.install(current); err != nil {
+		t.Fatal(err)
+	}
+	after := n.projection.Load()
+	if after == before || len(after.replicas) != 1 ||
+		after.replicas[0].Epoch != current.Authority.Epoch ||
+		after.replicas[0].View.Version != initial.State.ViewVersion {
+		t.Fatalf("arrival with the same public version was not published by epoch: %+v", after)
+	}
+	current.State.Components["appearance"].Data[0] = 'x'
+	visible := after.replicas[0].View
+	if visible.Position != current.State.Position || string(visible.Components["appearance"]) != "arrival" ||
+		len(visible.Components) != 1 {
+		t.Fatalf("published view aliases the caller or contains private data: %+v", visible)
+	}
+	invalid := current
+	invalid.Revision++
+	invalid.State.Version++
+	invalid.State.ViewVersion++
+	invalid.State.Components["server-ai"] = entity.Component{Data: make([]byte, entity.MaxComponentBytes+1)}
+	if err := n.install(invalid); !errors.Is(err, entity.ErrInvalid) {
+		t.Fatalf("invalid private state admitted on the changed-public path: %v", err)
+	}
+	if err := n.install(initial); err != nil {
+		t.Fatal(err)
+	}
+	if n.projection.Load() != after || n.known[current.Authority.Entity].revision != current.Revision {
+		t.Fatal("invalid or older snapshot changed the published projection or its revision")
 	}
 }

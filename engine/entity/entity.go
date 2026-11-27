@@ -151,18 +151,20 @@ func NewRecord(id foundation.EntityID, spec Spec) (*Record, error) {
 	return &Record{state: Snapshot{ID: id, Version: 1, ViewVersion: 1, Spec: spec}}, nil
 }
 
+func (s Snapshot) validate() error {
+	if s.ID == 0 || s.Version == 0 || s.ViewVersion == 0 || s.ViewVersion > s.Version {
+		return ErrInvalid
+	}
+	return s.Spec.Validate()
+}
+
 // Restore rebuilds an independent record from a trusted persistent snapshot.
 func Restore(snapshot Snapshot) (*Record, error) {
-	if snapshot.Version == 0 || snapshot.ViewVersion == 0 || snapshot.ViewVersion > snapshot.Version {
-		return nil, ErrInvalid
-	}
-	record, err := NewRecord(snapshot.ID, snapshot.Spec)
-	if err != nil {
+	if err := snapshot.validate(); err != nil {
 		return nil, err
 	}
-	record.state.Version = snapshot.Version
-	record.state.ViewVersion = snapshot.ViewVersion
-	return record, nil
+	snapshot.Components = cloneComponents(snapshot.Components)
+	return &Record{state: snapshot}, nil
 }
 
 func (r *Record) Position() foundation.Vec2 { return r.state.Position }
@@ -176,8 +178,17 @@ func (r *Record) Snapshot() Snapshot {
 	return out
 }
 
-func (r *Record) View() View {
-	s := r.state
+func (r *Record) View() View { return r.state.publicView() }
+
+// PublicView validates the snapshot and returns a detached view of its public state.
+func (s Snapshot) PublicView() (View, error) {
+	if err := s.validate(); err != nil {
+		return View{}, err
+	}
+	return s.publicView(), nil
+}
+
+func (s Snapshot) publicView() View {
 	out := View{ID: s.ID, Kind: s.Kind, Position: s.Position, Version: s.ViewVersion}
 	for key, c := range s.Components {
 		if c.Public {

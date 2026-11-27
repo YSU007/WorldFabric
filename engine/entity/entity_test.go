@@ -1,6 +1,9 @@
 package entity
 
 import (
+	"errors"
+	"math"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -40,5 +43,73 @@ func TestRecordVersionsAndCopies(t *testing.T) {
 	}
 	if got := r.View(); got.Version != 2 || len(got.Components) != 0 {
 		t.Fatalf("public-to-private change = %+v", got)
+	}
+}
+
+func TestSnapshotPublicViewMatchesRestoredViewAndDetachesData(t *testing.T) {
+	snapshot := Snapshot{ID: 42, Version: 5, ViewVersion: 3, Spec: Spec{
+		Kind: "unit", Position: foundation.Vec2{X: 7},
+		Components: map[string]Component{
+			"visible": {Public: true, Data: []byte("public")},
+			"secret":  {Data: []byte("private")},
+		},
+	}}
+	restored, err := Restore(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := snapshot.PublicView()
+	if err != nil || !reflect.DeepEqual(got, restored.View()) {
+		t.Fatalf("projection %+v, want %+v, error=%v", got, restored.View(), err)
+	}
+	if got.ID != 42 || got.Kind != "unit" || got.Version != 3 || got.Position != snapshot.Position ||
+		len(got.Components) != 1 || string(got.Components["visible"]) != "public" {
+		t.Fatalf("unexpected public projection %+v", got)
+	}
+	snapshot.Components["visible"].Data[0] = 'o'
+	if string(got.Components["visible"]) != "public" {
+		t.Fatal("snapshot mutation leaked into the public view")
+	}
+	got.Components["visible"][1] = 'o'
+	if string(snapshot.Components["visible"].Data) != "oublic" {
+		t.Fatal("view mutation leaked back into the snapshot")
+	}
+	delete(snapshot.Components, "visible")
+	withoutPublic, err := snapshot.PublicView()
+	if err != nil || withoutPublic.Components != nil {
+		t.Fatalf("private-only state projected a map: %+v %v", withoutPublic, err)
+	}
+}
+
+func TestSnapshotPublicViewRejectsInvalidSnapshot(t *testing.T) {
+	base := Snapshot{ID: 42, Version: 5, ViewVersion: 3, Spec: Spec{Kind: "unit"}}
+	for _, tc := range []struct {
+		name   string
+		mutate func(*Snapshot)
+	}{
+		{"zero_id", func(s *Snapshot) { s.ID = 0 }},
+		{"zero_version", func(s *Snapshot) { s.Version = 0 }},
+		{"zero_view_version", func(s *Snapshot) { s.ViewVersion = 0 }},
+		{"future_view_version", func(s *Snapshot) { s.ViewVersion = s.Version + 1 }},
+		{"invalid_kind", func(s *Snapshot) { s.Kind = "" }},
+		{"invalid_position", func(s *Snapshot) { s.Position.X = math.NaN() }},
+		{"invalid_velocity", func(s *Snapshot) { s.Velocity.Y = math.Inf(1) }},
+		{"invalid_public_component", func(s *Snapshot) {
+			s.Components = map[string]Component{"": {Public: true}}
+		}},
+		{"oversize_private_component", func(s *Snapshot) {
+			s.Components = map[string]Component{"private": {Data: make([]byte, MaxComponentBytes+1)}}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := base
+			tc.mutate(&s)
+			if got, err := s.PublicView(); !errors.Is(err, ErrInvalid) || !reflect.DeepEqual(got, View{}) {
+				t.Fatalf("invalid snapshot projected %+v, error=%v", got, err)
+			}
+			if _, err := Restore(s); !errors.Is(err, ErrInvalid) {
+				t.Fatalf("invalid snapshot restored: %v", err)
+			}
+		})
 	}
 }

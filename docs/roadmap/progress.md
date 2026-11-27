@@ -501,7 +501,7 @@
 | Completed | 在同一权威读写中检查 MMO 输入条件。SLG 已知摄像机减少静态候选并保留跨 Cell 插值。 |
 | Code Changes | MMO 增加受信任的条件速度端点。SLG 增加有界候选查询及分页，批量工具使用已知相机请求。 |
 | Architecture Decisions | 条件速度继续使用既有业务回执与 CAS。摄像机以存储位置或全域部队类型筛取候选，再在同一时刻做插值、Fog 与 LOD。 [输入 ADR](../adr/0015-guarded-profile-input.md) · [SLG Profile](../architecture/slg-profile.md) |
-| Test Results | 定向竞态覆盖旧路由、结果未知与幂等，及三 Worker 的远距离在途部队、迁移、边界和超单帧分页。 |
+| Test Results | 合并版本通过全库普通和竞态测试、vet、示例、Go 1.23 短测、迁移模糊与 Python 工具测试。定向竞态覆盖旧路由、结果未知与幂等，及三 Worker 的远距离在途部队、迁移、边界和超单帧分页。 [合并验收](../benchmark/phase-9-profile-integration-verification.txt) |
 | Benchmark Results | 5,000 实体 MMO 四 Worker 最慢节拍从 15.052 到 15.618 Hz。10,000 实体 SLG 快照 P95 从 35.622 到 19.157 ms，并继续通过节拍门槛。 [MMO](../benchmark/phase-9-guarded-velocity-results.md) · [SLG](../benchmark/phase-9-camera-candidates-results.md) |
 | Known Limitations | 单成员回环各组一次。仍检测全部 Cell 的部队候选。候选选择过大时回退完整取样。 |
 | Risks | 多成员 MMO 持久事务成本和多相机候选体积。 |

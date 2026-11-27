@@ -26,3 +26,5 @@ GOMAXPROCS=4 python3 tools/capacity.py --output /tmp/dwe-slg-candidates \
 ```
 
 [正式窗口](phase-9-camera-candidates-window.json) · [完整帧基线](phase-9-slg-10000-loopback-results.md) · [原生场景](phase-9-camera-candidates-native-tests.txt) · [相关包竞态](phase-9-camera-candidates-race.txt)
+
+合并源码 `6ef7d02` 已通过全库测试、竞态检查和示例。 [合并验收](phase-9-profile-integration-verification.txt)

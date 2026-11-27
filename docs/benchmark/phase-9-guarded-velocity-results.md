@@ -32,3 +32,5 @@ DWE_BENCH_ETCD=http://127.0.0.1:2379 GOMAXPROCS=2 \
 候选的 Worker 指标记录 22,142 次新内部端点的成功响应。节拍和分位数由 Python Decimal 与 JavaScript 独立核对。新路径的请求数和输入中位数改善，输入尾延迟和各 Worker 节拍仍受运行时负载影响。两个样本均低于 18 Hz 工程节拍门槛。三成员存储下的改动后容量待测。
 
 [负载窗口和首末采样](phase-9-guarded-velocity-windows.json)
+
+合并源码 `6ef7d02` 已通过全库测试、竞态检查和示例。 [合并验收](phase-9-profile-integration-verification.txt)

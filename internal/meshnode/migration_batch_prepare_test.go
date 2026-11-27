@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -31,6 +33,102 @@ type prepareTestKV struct {
 	prepareCount atomic.Int32
 	loseAck      atomic.Bool
 	lostRows     []authority.Record
+}
+
+type delayedPreparationKV struct {
+	prepareTestBackend
+	readStarted chan struct{}
+	releaseRead chan struct{}
+	startedOnce sync.Once
+}
+
+func (k *delayedPreparationKV) GetMany(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
+	if k.readStarted != nil {
+		k.startedOnce.Do(func() { close(k.readStarted) })
+		select {
+		case <-k.releaseRead:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	return k.prepareTestBackend.GetMany(ctx, keys)
+}
+
+func TestTickHandoffPreparationSeparatesStripeWaitAndStore(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	kv := &delayedPreparationKV{prepareTestBackend: authoritykv.NewMemory()}
+	fixture := newControlledHandoffCohort(t, ctx, kv, 1, true, 2)
+	source, target := fixture.nodes[0], fixture.nodes[1]
+	kv.readStarted, kv.releaseRead = make(chan struct{}), make(chan struct{})
+	one, two := uint64(fixture.ids[0])%authorityWriteStripes, uint64(fixture.ids[1])%authorityWriteStripes
+	if one == two {
+		t.Fatal("fixture needs distinct stripes")
+	}
+	earlier, later := &source.authorityWrites[min(one, two)], &source.authorityWrites[max(one, two)]
+	later.Lock()
+	held := true
+	defer func() {
+		if held {
+			later.Unlock()
+		}
+	}()
+	done := make(chan error, 1)
+	beginStarted := time.Now()
+	go func() {
+		_, err := source.beginTickHandoffBatch(ctx, fixture.before,
+			tickHandoffTask{cell: target.member.Cell, indices: []int{0, 1}}, time.Now())
+		done <- err
+	}()
+	for earlier.TryLock() {
+		earlier.Unlock()
+		if err := ctx.Err(); err != nil {
+			t.Fatal(err)
+		}
+		runtime.Gosched()
+	}
+	stripeStarted := time.Now()
+	time.Sleep(10 * time.Millisecond)
+	stripeBlock := time.Since(stripeStarted)
+	select {
+	case <-kv.readStarted:
+		t.Fatal("authority read started before acquiring the cohort stripes")
+	default:
+	}
+	stripeReleased := time.Now()
+	later.Unlock()
+	held = false
+	select {
+	case <-kv.readStarted:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	storeStarted := time.Now()
+	time.Sleep(2 * time.Millisecond)
+	storeBlock := time.Since(storeStarted)
+	close(kv.releaseRead)
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	wait := time.Duration(source.load.handoffBatchPrepare[handoffPrepareStripeWait].nanos.Load())
+	store := time.Duration(source.load.handoffBatchPrepare[handoffPrepareAuthorityStore].nanos.Load())
+	waitBound, storeBound := storeStarted.Sub(beginStarted), time.Since(stripeReleased)
+	if wait < stripeBlock || wait > waitBound || store < storeBlock || store > storeBound {
+		t.Fatalf("stripe wait %s expected [%s,%s], store time %s expected [%s,%s]",
+			wait, stripeBlock, waitBound, store, storeBlock, storeBound)
+	}
+	var out strings.Builder
+	source.load.writeHandoffBatchStageMetrics(&out)
+	for _, part := range []string{"stripe_wait", "authority_store"} {
+		if !strings.Contains(out.String(), "dwe_world_handoff_batch_prepare_duration_seconds_count{part=\""+part+"\"} 1\n") {
+			t.Fatalf("part %s did not emit an observation", part)
+		}
+	}
 }
 
 func (k *prepareTestKV) Get(ctx context.Context, key string) (authoritykv.Value, bool, error) {

@@ -24,6 +24,14 @@ var handoffBatchStageNames = [handoffBatchStageCount]string{
 	handoffBatchActivate: "peer_activate",
 }
 
+type handoffPreparePart uint8
+
+const (
+	handoffPrepareStripeWait handoffPreparePart = iota
+	handoffPrepareAuthorityStore
+	handoffPreparePartCount
+)
+
 func (c *loadCounters) observeHandoffBatchStage(stage handoffBatchStage, started time.Time, err error) {
 	c.handoffBatchStages[stage].observe(time.Since(started), err)
 }
@@ -31,4 +39,8 @@ func (c *loadCounters) observeHandoffBatchStage(stage handoffBatchStage, started
 func (c *loadCounters) writeHandoffBatchStageMetrics(out io.Writer) {
 	writeStageMetrics(out, "dwe_world_handoff_batch_stage_duration_seconds", "dwe_world_handoff_batch_stage_failures_total",
 		"source handoff batch", handoffBatchStageNames[:], c.handoffBatchStages[:])
+	const metric = "dwe_world_handoff_batch_prepare_duration_seconds"
+	io.WriteString(out, "# HELP "+metric+" Source handoff preparation time waiting for entity stripes or calling the authority store while holding them.\n# TYPE "+metric+" histogram\n")
+	writeDurationHistogram(out, metric, "part", "stripe_wait", &c.handoffBatchPrepare[handoffPrepareStripeWait])
+	writeDurationHistogram(out, metric, "part", "authority_store", &c.handoffBatchPrepare[handoffPrepareAuthorityStore])
 }

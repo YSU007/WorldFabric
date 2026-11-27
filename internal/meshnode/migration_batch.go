@@ -105,12 +105,17 @@ func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Re
 		}
 		moves[i] = authority.HandoffRef{Entity: ids[i], ID: id}
 	}
+	stripeStart := time.Now()
 	unlock := n.holdHandoffStripes(ids)
+	storeStart := time.Now()
 	prepared, err := n.store.BeginTickHandoffBatch(ctx, n.identity(), authority.TickHandoffBatch{
 		TargetNode: assignment.Node, TargetCell: task.cell, GeometryVersion: top.value.EffectiveGeometryVersion(),
 		Cutoff: now, Step: n.config.TickInterval, Moves: moves,
 	})
+	storeTime := time.Since(storeStart)
 	unlock()
+	n.load.handoffBatchPrepare[handoffPrepareStripeWait].observe(storeStart.Sub(stripeStart))
+	n.load.handoffBatchPrepare[handoffPrepareAuthorityStore].observe(storeTime)
 	batch := tickHandoffBatch{target: prepared.Target, notice: mesh.MigrationBatchNotice{Source: n.identity()}}
 	for i, index := range task.indices {
 		position := len(batch.indices)

@@ -238,6 +238,40 @@ dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 2
         self.assertNotIn("durable_tick_stages", report["workers"]["old"])
         self.assertEqual(check_worker_tick_gate(report, 18)["failures"], [])
 
+    def test_handoff_stages_and_prepare_parts_share_the_tick_window(self):
+        def worker_row(at, attempts, mul, details=True):
+            metrics = [f"dwe_world_ticks_total {attempts}", "dwe_world_tick_failures_total 0"]
+            for family, label, timings in (
+                ("stage", "stage", {"prepare": 8, "peer_ready": 4, "commit": 4, "peer_activate": 2}),
+                ("prepare", "part", {"stripe_wait": 2, "authority_store": 4} if details else {}),
+            ):
+                prefix = f"dwe_world_handoff_batch_{family}_duration_seconds"
+                for name, total in timings.items():
+                    metrics.append(f'{prefix}_count{{{label}="{name}"}} {8 * mul}')
+                    metrics.append(f'{prefix}_sum{{{label}="{name}"}} {total * mul}')
+            return sample(at, attempts, 0) | _worker_metrics("\n".join(metrics).encode())
+
+        rows = [worker_row(0, 0, 0), worker_row(SECOND, 100, 1),
+                worker_row(9 * SECOND, 260, 3), worker_row(10 * SECOND, 300, 10)]
+        report = summarize_worker_ticks(rows, WINDOW, ("node-0",))
+        result = report["workers"]["node-0"]
+        self.assertEqual(result["handoff_batch_stages"], {
+            "prepare": {"status": "measured", "count": 16, "sum_seconds": 16, "mean_seconds": 1.0},
+            "peer_ready": {"status": "measured", "count": 16, "sum_seconds": 8, "mean_seconds": .5},
+            "commit": {"status": "measured", "count": 16, "sum_seconds": 8, "mean_seconds": .5},
+            "peer_activate": {"status": "measured", "count": 16, "sum_seconds": 4, "mean_seconds": .25},
+        })
+        self.assertEqual(result["handoff_batch_prepare"], {
+            "stripe_wait": {"status": "measured", "count": 16, "sum_seconds": 4, "mean_seconds": .25},
+            "authority_store": {"status": "measured", "count": 16, "sum_seconds": 8, "mean_seconds": .5},
+        })
+        rows[1] = worker_row(SECOND, 100, 1, details=False)
+        partial = summarize_worker_ticks(rows, WINDOW, ("node-0",))
+        self.assertEqual(partial["workers"]["node-0"]["handoff_batch_stages"], result["handoff_batch_stages"])
+        self.assertEqual(partial["workers"]["node-0"]["handoff_batch_prepare"]["stripe_wait"],
+                         {"status": "unavailable", "issue": "missing_or_invalid_samples"})
+        self.assertEqual(check_worker_tick_gate(partial, 18)["failures"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

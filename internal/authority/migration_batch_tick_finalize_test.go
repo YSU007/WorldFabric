@@ -218,6 +218,101 @@ func TestConfirmFinalizedTickHandoffBatchFencesFrozenProjection(t *testing.T) {
 	}
 }
 
+type finalizationWitnessKV struct {
+	*handoffKV
+	afterRead func()
+}
+
+func (k *finalizationWitnessKV) GetMany(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
+	rows, err := k.handoffKV.GetMany(ctx, keys)
+	if k.afterRead != nil {
+		after := k.afterRead
+		k.afterRead = nil
+		after()
+	}
+	return rows, err
+}
+
+func TestConfirmFinalizedTickHandoffProjectionSharesExactObservation(t *testing.T) {
+	ctx := context.Background()
+	kv := &finalizationWitnessKV{handoffKV: &handoffKV{Memory: authoritykv.NewMemory()}}
+	s, source, target := setupTopology(t, kv)
+	request, prepared := seedTickHandoffBatch(t, s, source, target, MaxHandoffBatch, 64, true)
+	if err := s.FinalizeTickHandoffBatch(ctx, target, source, request.Moves, prepared.Revision); err != nil {
+		t.Fatal(err)
+	}
+	before, err := s.TopologyState(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	freeze, err := s.geometryAdmission(before.Topology, &topologyAdmission{
+		ChangeID: "freeze", FrozenCells: []foundation.CellID{"west"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var frozenRevision int64
+	kv.afterRead = func() {
+		ok, revision, err := kv.Memory.TransactRevision(ctx, nil, []authoritykv.Write{freeze})
+		if !ok || err != nil {
+			t.Fatalf("freeze after witness read: %t %v", ok, err)
+		}
+		frozenRevision = revision
+	}
+	kv.batchReads, kv.pointReads, kv.writes = 0, 0, 0
+	rows, topology, err := s.ConfirmFinalizedTickHandoffProjection(ctx, target, source, request.Moves)
+	if err != nil || len(rows) != len(request.Moves) || !reflect.DeepEqual(topology, before) ||
+		topology.Revision <= 0 || topology.Revision >= frozenRevision {
+		t.Fatalf("witness mixed committed rows with a different layout: rows=%d topology=%+v err=%v", len(rows), topology, err)
+	}
+	for i, row := range rows {
+		if row.Authority.Entity != request.Moves[i].Entity || identity(row.Authority) != target ||
+			row.Migration == nil || row.Migration.ID != request.Moves[i].ID || row.Migration.Stage != Committed {
+			t.Fatalf("witness lost the original committed cohort: %+v", row)
+		}
+	}
+	assertReadCounts(t, kv.handoffKV, 1, 0)
+	rows, topology, err = s.ConfirmFinalizedTickHandoffProjection(ctx, target, source, request.Moves)
+	if !errors.Is(err, ErrFrozen) || rows != nil || !reflect.DeepEqual(topology, TopologyState{}) {
+		t.Fatalf("fresh witness ignored a frozen source: rows=%+v topology=%+v err=%v", rows, topology, err)
+	}
+	assertReadCounts(t, kv.handoffKV, 2, 0)
+}
+
+func TestConfirmFinalizedTickHandoffProjectionFailsClosed(t *testing.T) {
+	ctx := context.Background()
+	kv := &handoffKV{Memory: authoritykv.NewMemory()}
+	s, source, target := setupTopology(t, kv)
+	request, prepared := seedTickHandoffBatch(t, s, source, target, 2, 64, true)
+	check := func(target, source mesh.Identity, entries []HandoffRef, want error) {
+		t.Helper()
+		rows, topology, err := s.ConfirmFinalizedTickHandoffProjection(ctx, target, source, entries)
+		if !errors.Is(err, want) || rows != nil || !reflect.DeepEqual(topology, TopologyState{}) {
+			t.Fatalf("confirmation produced evidence on failure: rows=%+v topology=%+v error=%v want=%v", rows, topology, err, want)
+		}
+	}
+
+	kv.batchReads, kv.pointReads, kv.writes = 0, 0, 0
+	check(target, source, request.Moves, ErrConflict)
+	assertReadCounts(t, kv, 1, 0)
+	if err := s.FinalizeTickHandoffBatch(ctx, target, source, request.Moves, prepared.Revision); err != nil {
+		t.Fatal(err)
+	}
+
+	kv.batchReads, kv.pointReads, kv.writes = 0, 0, 0
+	otherTarget := target
+	otherTarget.Incarnation = "stale-target"
+	check(otherTarget, source, request.Moves, ErrFenced)
+	wrongSource := source
+	wrongSource.Incarnation = "wrong-source"
+	check(target, wrongSource, request.Moves, ErrConflict)
+	wrongID := []HandoffRef{request.Moves[0], {Entity: request.Moves[1].Entity, ID: "wrong-migration"}}
+	check(target, source, wrongID, ErrConflict)
+	kv.batchError = authoritykv.ErrReadLimit
+	check(target, source, request.Moves, ErrHandoffBatchLimit)
+	assertReadCounts(t, kv, 4, 0)
+}
+
 func TestBeginRejectsCallerSuppliedDelegation(t *testing.T) {
 	ctx := context.Background()
 	s, source, target := setupTopology(t, authoritykv.NewMemory())

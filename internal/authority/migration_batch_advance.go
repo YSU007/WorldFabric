@@ -19,30 +19,39 @@ type HandoffRef struct {
 // motion cohort, in the order of entries. All owners and fences are proved
 // by one linearizable read. Confirmation does not advance the durable stage.
 func (s *Store) ConfirmHandoffBatch(ctx context.Context, target, source mesh.Identity, entries []HandoffRef) ([]Record, error) {
-	return s.confirmHandoffBatch(ctx, target, source, entries, false)
+	records, _, err := s.confirmHandoffBatch(ctx, target, source, entries, false)
+	return records, err
 }
 
 // ConfirmFinalizedTickHandoffBatch authorizes target publication from current
 // committed ownership. A frozen layout must wait for an ordinary work snapshot.
 func (s *Store) ConfirmFinalizedTickHandoffBatch(ctx context.Context, target, source mesh.Identity, entries []HandoffRef) ([]Record, error) {
+	records, _, err := s.ConfirmFinalizedTickHandoffProjection(ctx, target, source, entries)
+	return records, err
+}
+
+// ConfirmFinalizedTickHandoffProjection returns current committed ownership
+// and the topology fence from the same linearizable observation. Both cells
+// must be unfrozen. A failed confirmation returns no rows or topology proof.
+func (s *Store) ConfirmFinalizedTickHandoffProjection(ctx context.Context, target, source mesh.Identity, entries []HandoffRef) ([]Record, TopologyState, error) {
 	return s.confirmHandoffBatch(ctx, target, source, entries, true)
 }
 
-func (s *Store) confirmHandoffBatch(ctx context.Context, target, source mesh.Identity, entries []HandoffRef, requireUnfrozen bool) ([]Record, error) {
+func (s *Store) confirmHandoffBatch(ctx context.Context, target, source mesh.Identity, entries []HandoffRef, requireUnfrozen bool) ([]Record, TopologyState, error) {
 	batch, err := s.observeHandoffBatch(ctx, target, source, target, entries, false)
 	if err != nil {
-		return nil, err
+		return nil, TopologyState{}, err
 	}
 	for _, current := range batch.records {
 		m := current.Migration
 		if requireUnfrozen && (batch.topology.frozen(m.SourceCell) || batch.topology.frozen(m.TargetCell)) {
-			return nil, ErrFrozen
+			return nil, TopologyState{}, ErrFrozen
 		}
 		if err := batch.validateCommitted(current); err != nil {
-			return nil, err
+			return nil, TopologyState{}, err
 		}
 	}
-	return batch.records, nil
+	return batch.records, batch.topology.state(), nil
 }
 
 // AdvanceBatch advances one stage for a homogeneous set of receipt-free

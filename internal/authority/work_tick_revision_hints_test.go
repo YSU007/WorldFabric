@@ -266,7 +266,7 @@ func TestRevisionHintedFusedTickRetainsOnlyLatestBatchAndIncarnation(t *testing.
 	}
 	cache := index.motionHints.Load()
 	if cache == nil || len(cache.rows) != 1 || cache.revision != latest[0].Revision ||
-		cache.rows[s.recordKey(latest[0].State.ID)].Revision != cache.revision {
+		cache.rows[s.recordKey(latest[0].State.ID)].record.Revision != cache.revision {
 		t.Fatal("cache retained more than the latest acknowledged cohort")
 	}
 	_, _, stats := readRevisionHintTick(t, index, actor)
@@ -310,7 +310,9 @@ func TestRevisionHintedFusedTickRespectsSourceMembershipAfterHandoff(t *testing.
 		t.Fatal(err)
 	}
 	source, target := memberIdentity(west), memberIdentity(east)
-	initial, err := s.Create(ctx, source, entity.Spec{Kind: "handoff", Position: foundation.Vec2{X: 8}, Velocity: foundation.Vec2{X: 1}})
+	initial, err := s.Create(ctx, source, entity.Spec{Kind: "handoff", Position: foundation.Vec2{X: 8}, Velocity: foundation.Vec2{X: 1},
+		Components: map[string]entity.Component{"private": {Data: []byte{7}}},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,9 +337,69 @@ func TestRevisionHintedFusedTickRespectsSourceMembershipAfterHandoff(t *testing.
 		len(deserted.Indexed) != 0 || len(deserted.Records) != 0 {
 		t.Fatalf("remote authority survived the source membership horizon: %+v %+v", deserted, stats)
 	}
-	arrival, _, stats := readRevisionHintTick(t, targetIndex, target)
+	arrival, targetWriter, stats := readRevisionHintTick(t, targetIndex, target)
 	if stats.RevisionHintAttempted || len(arrival.Records) != 1 || arrival.Records[0].Authority.Epoch != initial.Authority.Epoch+1 ||
 		arrival.Records[0].Fencing == initial.Fencing || arrival.Records[0].State.Position.X != 10 {
 		t.Fatalf("target did not see current handed-off state: %+v %+v", arrival, stats)
+	}
+	if _, err := targetWriter.Commit(ctx, arrival.Records, now, time.Second); err != nil {
+		t.Fatal(err)
+	}
+	verified, targetWriter, stats := readRevisionHintTick(t, targetIndex, target)
+	if stats.RevisionHintVerified != 1 || verified.Records[0].Migration == nil {
+		t.Fatalf("target motion never reused the recorded handoff: %+v", stats)
+	}
+	verified.Records[0].Migration.Destination.Components["private"].Data[0] = 99
+	written, err := targetWriter.Commit(ctx, verified.Records, now, time.Second)
+	if err != nil || written[0].Migration.Destination.Components["private"].Data[0] != 7 {
+		t.Fatalf("result copied caller changes into terminal handoff: %+v %v", written, err)
+	}
+}
+
+func TestRevisionHintedWorkSnapshotDoesNotAliasCanonicalMotionRecord(t *testing.T) {
+	ctx, now := context.Background(), time.Unix(100, 0)
+	for _, tc := range []struct {
+		name    string
+		step    time.Duration
+		accepts bool
+	}{
+		{name: "moving", step: time.Second, accepts: true},
+		{name: "stopped at world edge", step: 10 * time.Second},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, index, actor, _ := revisionHintFixture(t, 1)
+			first, writer, _ := readRevisionHintTick(t, index, actor)
+			written, err := writer.Commit(ctx, first.Records, now, tc.step)
+			if err != nil {
+				t.Fatal(err)
+			}
+			work, writer, stats := readRevisionHintTick(t, index, actor)
+			if stats.RevisionHintVerified != 1 || work.Records[0].Revision != written[0].Revision {
+				t.Fatalf("no acknowledged row reused: %+v", stats)
+			}
+			work.Records[0].State.Components["private"].Data[0] = 99
+			work.Records[0].State.Components["external"] = entity.Component{Data: []byte{42}}
+			if accepts := writer.Accepts(work.Records[0], now, time.Second); accepts != tc.accepts {
+				t.Fatalf("unexpected eligibility for another motion step: %v", accepts)
+			}
+			if tc.accepts {
+				advanced, err := writer.Commit(ctx, work.Records, now, time.Second)
+				if err != nil || len(advanced) != 1 {
+					t.Fatal(advanced, err)
+				}
+			}
+			latest, _, _ := readRevisionHintTick(t, index, actor)
+			stored, err := s.Get(ctx, written[0].State.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := latest.Records[0]
+			if got.Revision != stored.Revision || got.State.Position != stored.State.Position ||
+				got.State.Velocity != stored.State.Velocity || got.State.Version != stored.State.Version ||
+				len(got.State.Components) != 1 || got.State.Components["private"].Data[0] != 7 ||
+				len(stored.State.Components) != 1 || stored.State.Components["private"].Data[0] != 7 {
+				t.Fatalf("exported data changed cached or persisted authority: projected=%+v stored=%+v", got, stored)
+			}
+		})
 	}
 }

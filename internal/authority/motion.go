@@ -205,6 +205,10 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 	writes := make([]authoritykv.Write, 0, len(records))
 	results := make([]Record, 0, len(records))
 	seen := make(map[foundation.EntityID]struct{}, len(records))
+	var hints map[string]motionHintRow
+	if w.hinted != nil {
+		hints = make(map[string]motionHintRow, len(records))
+	}
 	encodedBytes := 0
 	for _, expected := range records {
 		result, data, err := w.prepare(expected, now, step)
@@ -227,6 +231,11 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 		}
 		if len(checks) > maxMotionOperationsPerList || len(writes) > maxMotionOperationsPerList || encodedBytes > maxMotionBytes {
 			return nil, false, ErrMotionLimit
+		}
+		if hints != nil {
+			// prepare starts from a validated canonical snapshot and applies
+			// scalar changes only. The result returned to callers is copied.
+			hints[check.Key] = motionHintRow{record: result, encodedSize: len(data)}
 		}
 		results = append(results, result)
 	}
@@ -277,7 +286,7 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 				w.forgetMotionHint(previousHint)
 				return nil, false, authoritykv.ErrResultUnknown
 			}
-			w.rememberMotionHint(revision, writes, len(records))
+			w.rememberMotionHint(revision, hints)
 		}
 		for i := range results {
 			results[i] = copyMotionRecord(results[i])

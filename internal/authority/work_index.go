@@ -216,7 +216,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			}
 			return rows, err
 		}
-		if err := s.loadWorkRows(ctx, &result, retained, read, old, next, nil, node, forMotion); err != nil {
+		if err := s.loadWorkRows(ctx, &result, retained, read, old, next, nil, nil, node, forMotion); err != nil {
 			return WorkSnapshot{}, err
 		}
 	}
@@ -228,8 +228,10 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	if stats != nil {
 		stats.FusionMiss = fused.revision != 0 && !usedFusion
 	}
+	var reused map[string]motionHintRow
 	if usedFusion {
 		readExact = fused.readExact
+		reused = fused.reused
 		tickTopology.rememberFusedControls(fused.exact)
 	} else {
 		if stats != nil {
@@ -240,7 +242,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			readExact = tickTopology.captureFinalBatch(readExact, lastKey)
 		}
 	}
-	if err := s.loadWorkRows(ctx, &result, exact, readExact, nil, next, markers, node, forMotion); err != nil {
+	if err := s.loadWorkRows(ctx, &result, exact, readExact, nil, next, markers, reused, node, forMotion); err != nil {
 		return WorkSnapshot{}, err
 	}
 	if err := ctx.Err(); err != nil {
@@ -264,7 +266,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 
 type readWorkBatch func(context.Context, []string) ([]authoritykv.Value, error)
 
-func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices []int, read readWorkBatch, old, next *workCache, markers map[foundation.EntityID]int64, node foundation.NodeID, forMotion bool) error {
+func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices []int, read readWorkBatch, old, next *workCache, markers map[foundation.EntityID]int64, reused map[string]motionHintRow, node foundation.NodeID, forMotion bool) error {
 	for chunk := range slices.Chunk(indices, authoritykv.MaxReadBatch) {
 		var batch [authoritykv.MaxReadBatch]string
 		keys := batch[:len(chunk)]
@@ -291,21 +293,31 @@ func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices 
 			}
 			value := rows[cursor]
 			cursor++
-			record, err := decodeRecord(value)
-			if err != nil {
-				return err
+			var record Record
+			size := len(value.Data)
+			hint, fromHint := reused[value.Key]
+			if fromHint {
+				record, size = hint.record, hint.encodedSize
+			} else {
+				record, err = decodeRecord(value)
+				if err != nil {
+					return err
+				}
 			}
 			if record.Authority.Entity != id || (old != nil && record.Revision <= old.revision) {
 				return ErrWorkIndexSchema
 			}
 			if forMotion && !record.Deleted && record.Authority.Node == node && record.State.Velocity != (foundation.Vec2{}) {
 				record = s.captureMotion(record, value.Key)
+			} else if fromHint {
+				// A stopped row still needs an independent exported snapshot.
+				record = copyMotionRecord(record)
 			}
 			marker := markers[id]
 			if next != nil {
 				if stableWorkRow(record, node) {
 					if markers == nil || record.Revision <= marker {
-						entry := cachedWorkRow{record: record, size: len(value.Data), marker: marker}
+						entry := cachedWorkRow{record: record, size: size, marker: marker}
 						if next.remember(id, entry) {
 							record = entry.clone()
 						}

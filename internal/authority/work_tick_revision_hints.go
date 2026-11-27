@@ -1,9 +1,7 @@
 package authority
 
 import (
-	"bytes"
 	"context"
-	"strings"
 
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
@@ -14,16 +12,21 @@ type revisionHintReader interface {
 }
 
 // One acknowledged batch, scoped to its WorkIndex and member incarnation.
-// The map and encoded canonical rows are immutable after publication.
+// The map and validated canonical records are immutable after publication.
 type motionHintBatch struct {
 	actor    mesh.Identity
 	revision int64
-	rows     map[string]authoritykv.Value
+	rows     map[string]motionHintRow
+}
+
+type motionHintRow struct {
+	record      Record
+	encodedSize int
 }
 
 func (w *WorkIndex) readRevisionHints(ctx context.Context, topology *WorkTickTopology, prefix string,
 	request []string, stats *WorkTickSampleStats,
-) ([]authoritykv.Value, []authoritykv.Value, map[string]struct{}, int64, error) {
+) ([]authoritykv.Value, []authoritykv.Value, map[string]motionHintRow, int64, error) {
 	if topology.hinted == nil {
 		return nil, nil, nil, 0, nil
 	}
@@ -34,7 +37,7 @@ func (w *WorkIndex) readRevisionHints(ctx context.Context, topology *WorkTickTop
 	}
 	hints := make([]authoritykv.ExactRevisionHint, len(request))
 	for i, key := range request {
-		hints[i] = authoritykv.ExactRevisionHint{Key: key, Revision: cache.rows[key].Revision}
+		hints[i] = authoritykv.ExactRevisionHint{Key: key, Revision: cache.rows[key].record.Revision}
 		if hints[i].Revision != 0 {
 			stats.RevisionHintCandidates++
 		}
@@ -52,14 +55,18 @@ func (w *WorkIndex) readRevisionHints(ctx context.Context, topology *WorkTickTop
 		return nil, nil, nil, 0, ErrWorkIndexSchema
 	}
 	stats.RevisionHintFallback = !snapshot.UsedHints
-	reused := make(map[string]struct{}, len(snapshot.Unchanged))
+	var reused map[string]motionHintRow
+	if len(snapshot.Unchanged) != 0 {
+		reused = make(map[string]motionHintRow, len(snapshot.Unchanged))
+	}
 	for _, match := range snapshot.Unchanged {
 		row, found := cache.rows[match.Key]
-		if !found || row.Revision != match.Revision {
+		if !found || row.record.Revision != match.Revision {
 			return nil, nil, nil, 0, ErrWorkIndexSchema
 		}
-		snapshot.Rows = append(snapshot.Rows, row)
-		reused[row.Key] = struct{}{}
+		// Supply metadata to the common fused coverage and duplicate checks.
+		snapshot.Rows = append(snapshot.Rows, authoritykv.Value{Key: match.Key, Revision: match.Revision})
+		reused[match.Key] = row
 	}
 	// The fused reader still requires current marker membership and checks
 	// that every supplied row was requested and has a distinct key.
@@ -72,14 +79,12 @@ func (w *MotionWriter) forgetMotionHint(previous *motionHintBatch) {
 	}
 }
 
-func (w *MotionWriter) rememberMotionHint(revision int64, writes []authoritykv.Write, count int) {
-	batch := &motionHintBatch{actor: memberIdentity(w.member), revision: revision, rows: make(map[string]authoritykv.Value, count)}
-	prefix := w.store.prefix + "records/"
-	for _, write := range writes {
-		if strings.HasPrefix(write.Key, prefix) {
-			batch.rows[write.Key] = authoritykv.Value{Key: write.Key, Data: bytes.Clone(write.Data), Revision: revision}
-		}
+func (w *MotionWriter) rememberMotionHint(revision int64, rows map[string]motionHintRow) {
+	for key, row := range rows {
+		row.record.Revision = revision
+		rows[key] = row
 	}
+	batch := &motionHintBatch{actor: memberIdentity(w.member), revision: revision, rows: rows}
 	for current := w.hinted.motionHints.Load(); ; current = w.hinted.motionHints.Load() {
 		if current != nil && current.revision >= revision {
 			return

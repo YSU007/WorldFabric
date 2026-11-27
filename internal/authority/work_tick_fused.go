@@ -19,7 +19,7 @@ type fusedWorkSnapshot struct {
 	revision int64
 	markers  []authoritykv.Value
 	exact    map[string]authoritykv.Value
-	reused   map[string]struct{}
+	reused   map[string]motionHintRow
 }
 
 func (w *WorkIndex) readFusedWork(ctx context.Context, prefix string, topology *WorkTickTopology,

@@ -264,17 +264,29 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 	return results, true, nil
 }
 
-func (w *MotionWriter) prepare(expected Record, now time.Time, step time.Duration) (Record, []byte, error) {
+func (w *MotionWriter) capturedMotion(expected Record, now time.Time, step time.Duration) (Record, error) {
 	if expected.tickBase == nil || expected.tickBase.store != w.store {
-		return Record{}, nil, ErrMotionRecord
+		return Record{}, ErrMotionRecord
 	}
 	base := expected.tickBase
 	r := base.record
 	if r.Revision != expected.Revision || r.Authority != expected.Authority || r.Fencing != expected.Fencing ||
 		base.key != w.store.recordKey(r.Authority.Entity) || !w.accepts(r, now, step) {
-		return Record{}, nil, ErrMotionRecord
+		return Record{}, ErrMotionRecord
 	}
-	if err := r.State.ApplyKinematics(r.MotionCommand(w.worldBounds, step)); err != nil {
+	return r, nil
+}
+
+func (w *MotionWriter) prepare(expected Record, now time.Time, step time.Duration) (Record, []byte, error) {
+	r, err := w.capturedMotion(expected, now, step)
+	if err != nil {
+		return Record{}, nil, err
+	}
+	return advanceMotion(r, r.MotionCommand(w.worldBounds, step))
+}
+
+func advanceMotion(r Record, command entity.Command) (Record, []byte, error) {
+	if err := r.State.ApplyKinematics(command); err != nil {
 		return Record{}, nil, err
 	}
 	if len(r.State.Components) == 0 {

@@ -1,0 +1,245 @@
+package authority
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"maps"
+	"math"
+	"strconv"
+
+	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
+)
+
+func (s *Store) Create(ctx context.Context, actor mesh.Identity, spec entity.Spec) (Record, error) {
+	if err := spec.Validate(); err != nil {
+		return Record{}, err
+	}
+	key := s.prefix + "next-id"
+	for {
+		if err := ctx.Err(); err != nil {
+			return Record{}, err
+		}
+		member, memberCheck, err := s.currentMember(ctx, actor)
+		if err != nil {
+			return Record{}, err
+		}
+		value, found, err := s.kv.Get(ctx, key)
+		if err != nil {
+			return Record{}, err
+		}
+		var sequence uint64
+		var revision int64
+		if found {
+			sequence, err = strconv.ParseUint(string(value.Data), 10, 64)
+			if err != nil || value.Revision <= 0 {
+				return Record{}, errors.New("invalid stored entity sequence")
+			}
+			revision = value.Revision
+		}
+		if sequence == math.MaxUint64 {
+			return Record{}, entity.ErrExhausted
+		}
+		id := foundation.EntityID(sequence + 1)
+		record, err := entity.NewRecord(id, spec)
+		if err != nil {
+			return Record{}, err
+		}
+		fencing, err := newFence()
+		if err != nil {
+			return Record{}, err
+		}
+		next := Record{Authority: assign(id, 1, member), Fencing: fencing, State: record.Snapshot()}
+		checks := []authoritykv.Check{memberCheck, {Key: key, Revision: revision}, s.recordCheck(next)}
+		writes := []authoritykv.Write{{Key: key, Data: strconv.AppendUint(nil, uint64(id), 10)}}
+		r, ok, err := s.writeRecord(ctx, next, checks, writes)
+		if err != nil {
+			// A caller seeing an unknown result can query the candidate ID and
+			// compare its fencing token before concluding that Create applied.
+			return next, err
+		}
+		if ok {
+			return r, nil
+		}
+	}
+}
+
+// Commit atomically persists state, timers, and the optional command receipt.
+// Timers replaces the whole timer list. A deletion leaves an authority tombstone.
+func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record, change Update) (Record, error) {
+	id := expected.Authority.Entity
+	for {
+		if err := ctx.Err(); err != nil {
+			return Record{}, err
+		}
+		current, err := s.Get(ctx, id)
+		if err != nil {
+			return Record{}, err
+		}
+		memberCheck, err := s.ownerCheck(ctx, actor, current, expected)
+		if err != nil {
+			return Record{}, err
+		}
+		checks := []authoritykv.Check{s.recordCheck(current), memberCheck}
+		var writes []authoritykv.Write
+		if change.Key != nil {
+			receipt, found, err := s.receipt(ctx, id, *change.Key)
+			if err != nil {
+				return Record{}, err
+			}
+			if found {
+				return current, nil
+			}
+			checks = append(checks, authoritykv.Check{Key: receipt.Key, Revision: 0})
+			writes = append(writes, receipt)
+		}
+		if current.Revision != expected.Revision {
+			return Record{}, ErrConflict
+		}
+		if current.Deleted {
+			return Record{}, ErrNotFound
+		}
+		if inProgress(current.Migration) {
+			return Record{}, ErrFrozen
+		}
+		if !stateAdvances(current.State, change.State) || !validTimers(id, change.Timers) ||
+			(change.Deleted && len(change.Timers) != 0) {
+			return Record{}, ErrConflict
+		}
+		current.State = change.State
+		current.Timers = change.Timers
+		current.Deleted = change.Deleted
+		r, ok, err := s.writeRecord(ctx, current, checks, writes)
+		if err != nil || ok {
+			return r, err
+		}
+	}
+}
+
+// LookupReceipt checks a previously committed command. Using the same ID with
+// another digest fails even after migration or deletion.
+func (s *Store) LookupReceipt(ctx context.Context, id foundation.EntityID, key CommandKey) (bool, error) {
+	_, found, err := s.receipt(ctx, id, key)
+	return found, err
+}
+
+func (s *Store) receipt(ctx context.Context, id foundation.EntityID, key CommandKey) (authoritykv.Write, bool, error) {
+	key, ok := canonicalKey(key)
+	if id == 0 || !ok {
+		return authoritykv.Write{}, false, ErrConflict
+	}
+	name := s.receiptKey(id, key.ID)
+	value, found, err := s.kv.Get(ctx, name)
+	if err != nil {
+		return authoritykv.Write{}, false, err
+	}
+	if found && string(value.Data) != key.Digest {
+		return authoritykv.Write{}, false, ErrConflict
+	}
+	return authoritykv.Write{Key: name, Data: []byte(key.Digest)}, found, nil
+}
+
+func canonicalKey(key CommandKey) (CommandKey, bool) {
+	if !validName(key.ID) || len(key.Digest) != hex.EncodedLen(sha256.Size) {
+		return CommandKey{}, false
+	}
+	var digest [sha256.Size]byte
+	if _, err := hex.Decode(digest[:], []byte(key.Digest)); err != nil {
+		return CommandKey{}, false
+	}
+	key.Digest = hex.EncodeToString(digest[:])
+	return key, true
+}
+
+func (s *Store) ownerCheck(ctx context.Context, actor mesh.Identity, current, expected Record) (authoritykv.Check, error) {
+	if identity(current.Authority) != actor || current.Authority != expected.Authority ||
+		expected.Fencing != current.Fencing {
+		return authoritykv.Check{}, ErrFenced
+	}
+	member, memberCheck, err := s.currentMember(ctx, actor)
+	if err != nil {
+		return authoritykv.Check{}, asFenced(err)
+	}
+	if member.Cell != current.Authority.Cell {
+		return authoritykv.Check{}, ErrFenced
+	}
+	return memberCheck, nil
+}
+
+func (s *Store) writerCheck(ctx context.Context, actor mesh.Identity, current, expected Record) (authoritykv.Check, error) {
+	memberCheck, err := s.ownerCheck(ctx, actor, current, expected)
+	if err != nil {
+		return authoritykv.Check{}, err
+	}
+	if current.Revision != expected.Revision {
+		return authoritykv.Check{}, ErrConflict
+	}
+	return memberCheck, nil
+}
+
+func asFenced(err error) error {
+	if errors.Is(err, ErrNoMember) {
+		return fmt.Errorf("%w: %w", ErrFenced, err)
+	}
+	return err
+}
+
+func validSnapshot(id foundation.EntityID, state entity.Snapshot) bool {
+	return state.ID == id && state.Version > 0 && state.ViewVersion > 0 &&
+		state.ViewVersion <= state.Version && state.Spec.Validate() == nil
+}
+
+func stateAdvances(old, next entity.Snapshot) bool {
+	if !validSnapshot(old.ID, next) || old.Kind != next.Kind ||
+		next.Version < old.Version || next.ViewVersion < old.ViewVersion ||
+		next.ViewVersion-old.ViewVersion > next.Version-old.Version {
+		return false
+	}
+	if old.Version == next.Version {
+		return old.Position == next.Position && old.Velocity == next.Velocity &&
+			maps.EqualFunc(old.Components, next.Components, equalComponent)
+	}
+	if old.ViewVersion == next.ViewVersion {
+		return old.Position == next.Position && samePublicComponents(old.Components, next.Components)
+	}
+	return true
+}
+
+func equalComponent(a, b entity.Component) bool {
+	return a.Public == b.Public && bytes.Equal(a.Data, b.Data)
+}
+
+func samePublicComponents(a, b map[string]entity.Component) bool {
+	for key, value := range a {
+		if value.Public && !equalComponent(value, b[key]) {
+			return false
+		}
+	}
+	for key, value := range b {
+		if value.Public && !equalComponent(value, a[key]) {
+			return false
+		}
+	}
+	return true
+}
+
+func validTimers(id foundation.EntityID, timers []Timer) bool {
+	seen := make(map[string]struct{}, len(timers))
+	for _, timer := range timers {
+		if !validName(timer.ID) || len(timer.ID) > 96 ||
+			timer.At.IsZero() || timer.Command.Target != id || timer.Command.Validate() != nil {
+			return false
+		}
+		if _, duplicate := seen[timer.ID]; duplicate {
+			return false
+		}
+		seen[timer.ID] = struct{}{}
+	}
+	return true
+}

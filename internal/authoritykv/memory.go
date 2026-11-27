@@ -1,0 +1,99 @@
+package authoritykv
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"math"
+	"slices"
+	"strings"
+	"sync"
+)
+
+// Memory is a process-local implementation. Share the same instance among
+// clients that must coordinate against the same domain.
+type Memory struct {
+	mu       sync.RWMutex
+	values   map[string]Value
+	revision int64
+}
+
+func NewMemory() *Memory {
+	return &Memory{values: make(map[string]Value)}
+}
+
+var _ Store = (*Memory)(nil)
+
+func (m *Memory) Get(ctx context.Context, key string) (Value, bool, error) {
+	if err := validateKey(key); err != nil {
+		return Value{}, false, err
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if err := ctx.Err(); err != nil {
+		return Value{}, false, err
+	}
+	value, ok := m.values[key]
+	value.Data = bytes.Clone(value.Data)
+	return value, ok, nil
+}
+
+func (m *Memory) List(ctx context.Context, prefix string) ([]Value, error) {
+	m.mu.RLock()
+	if err := ctx.Err(); err != nil {
+		m.mu.RUnlock()
+		return nil, err
+	}
+	var result []Value
+	for key, value := range m.values {
+		if strings.HasPrefix(key, prefix) {
+			value.Data = bytes.Clone(value.Data)
+			result = append(result, value)
+		}
+	}
+	m.mu.RUnlock()
+	slices.SortFunc(result, func(a, b Value) int { return cmp.Compare(a.Key, b.Key) })
+	return result, nil
+}
+
+func (m *Memory) Transact(ctx context.Context, checks []Check, writes []Write) (bool, error) {
+	if err := validateTransaction(checks, writes); err != nil {
+		return false, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	for _, check := range checks {
+		if m.values[check.Key].Revision != check.Revision {
+			return false, nil
+		}
+	}
+	// An absent delete is a successful no-op and does not advance revisions.
+	changes := false
+	for _, write := range writes {
+		if !write.Delete || m.values[write.Key].Revision != 0 {
+			changes = true
+			break
+		}
+	}
+	if !changes {
+		return true, nil
+	}
+	if m.revision == math.MaxInt64 {
+		return false, ErrUnavailable
+	}
+	m.revision++
+	if m.values == nil {
+		m.values = make(map[string]Value)
+	}
+	for _, write := range writes {
+		if write.Delete {
+			delete(m.values, write.Key)
+			continue
+		}
+		m.values[write.Key] = Value{Key: write.Key, Data: bytes.Clone(write.Data), Revision: m.revision}
+	}
+	return true, nil
+}

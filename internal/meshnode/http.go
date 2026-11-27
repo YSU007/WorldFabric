@@ -8,6 +8,8 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/interest"
 	"distributed_world_engine/engine/world"
+	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/internal/meshdir"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -59,6 +61,7 @@ func (n *Node) Handler() http.Handler {
 		frame, err := n.feed.Frame(request)
 		writeResult(w, frame, err)
 	})
+	n.authorityHandlers(mux)
 	return mux
 }
 
@@ -81,14 +84,20 @@ func writeResult(w http.ResponseWriter, value any, err error) {
 	}
 	var forwarded *mesh.HTTPError
 	switch {
-	case errors.Is(err, ErrPeerUnavailable), errors.Is(err, meshdir.ErrUnavailable):
+	case errors.Is(err, ErrPeerUnavailable), errors.Is(err, meshdir.ErrUnavailable),
+		errors.Is(err, authority.ErrNoMember), errors.Is(err, authoritykv.ErrUnavailable), errors.Is(err, authoritykv.ErrResultUnknown):
 		mesh.WriteError(w, http.StatusServiceUnavailable, "unavailable", "required mesh authority or region unavailable")
-	case errors.Is(err, entity.ErrNotFound), errors.Is(err, meshdir.ErrNotFound):
+	case errors.Is(err, entity.ErrNotFound), errors.Is(err, meshdir.ErrNotFound), errors.Is(err, authority.ErrNotFound):
 		mesh.WriteError(w, http.StatusNotFound, "entity_not_found", "entity unavailable")
-	case errors.Is(err, ErrStaleAuthority), errors.Is(err, meshdir.ErrConflict):
+	case errors.Is(err, ErrStaleAuthority), errors.Is(err, meshdir.ErrConflict), errors.Is(err, authority.ErrFenced),
+		errors.Is(err, authority.ErrConflict), errors.Is(err, authority.ErrFrozen):
 		mesh.WriteError(w, http.StatusConflict, "stale_authority", "authority no longer matches")
 	case errors.Is(err, world.ErrOutOfWorld), errors.Is(err, entity.ErrInvalid), errors.Is(err, interest.ErrRegion):
 		mesh.WriteError(w, http.StatusBadRequest, "invalid_input", err.Error())
+	case errors.Is(err, ErrTimerCapacity):
+		mesh.WriteError(w, http.StatusTooManyRequests, "timer_limit", err.Error())
+	case errors.Is(err, ErrPersistentMode):
+		mesh.WriteError(w, http.StatusNotImplemented, "persistent_mode_required", err.Error())
 	case errors.As(err, &forwarded):
 		mesh.WriteError(w, forwarded.Status, forwarded.Code, forwarded.Message)
 	default:

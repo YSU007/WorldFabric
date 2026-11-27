@@ -52,4 +52,17 @@
 | Risks | JSON 及区域缓存增加内存开销。节点失效需重连或等待 TTL。未测试物理跨机延迟。 |
 | Next Phase | 通过事务型权威和持久快照执行跨节点迁移、fencing、幂等与故障恢复。 |
 
+## Phase 4 · Fenced Authority Handoff
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 跨节点权威迁移，实体快照、fence、定时器移交及幂等回执。 |
+| Code Changes | 新增事务 KV、etcd 适配器、持久 authority store、v2 命令与计时器、持久部署。 |
+| Architecture Decisions | 每次持久提交比较实体与成员修订。目标 Ready 持久化，CAS 切换 Epoch 并原子写状态和回执。 |
+| Test Results | 常规测试、race、vet、真实 etcd 进程和容器部署通过。覆盖 Ready 响应丢失、重复命令、乱序、源/目标宕机、旧 fencing 拒绝和存储恢复。 |
+| Benchmark Results | [Phase 4 状态机微基准](../benchmark/phase-4-results.md)。 |
+| Known Limitations | 固定几何版本，持久调度扫描记录，区域缓存存在 TTL。多副本 HA 和压测按后续阶段验收。 |
+| Risks | 每次状态变更增加存储 RTT。轮询成本与 Region Cache 的容量需要按实测优化。 |
+| Next Phase | 拓扑版本、动态分区、拆分合并、节点 drain 和负载策略。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

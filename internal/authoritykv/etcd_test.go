@@ -1,0 +1,121 @@
+package authoritykv
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
+	"testing"
+)
+
+func TestEtcdDoesNotReplayAmbiguousTransaction(t *testing.T) {
+	var transmitted atomic.Bool
+	var fallback atomic.Int32
+	first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != txnPath {
+			http.NotFound(w, r)
+			return
+		}
+		transmitted.Store(true)
+		conn, _, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		_ = conn.Close()
+	}))
+	defer first.Close()
+	second := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fallback.Add(1)
+		if r.URL.Path != rangePath || !transmitted.Load() {
+			http.Error(w, "unexpected request", http.StatusInternalServerError)
+			return
+		}
+		fmt.Fprint(w, `{"header":{"revision":"2"},"kvs":[{"key":"aw==","value":"dg==","mod_revision":"2"}]}`)
+	}))
+	defer second.Close()
+	e, err := NewEtcd([]string{first.URL, second.URL}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ok, err := e.Transact(context.Background(), nil, []Write{{Key: "k", Data: []byte("v")}})
+	if ok || !errors.Is(err, ErrResultUnknown) || !transmitted.Load() || fallback.Load() != 0 {
+		t.Fatalf("ambiguous write = %v, %v with %d fallback requests", ok, err, fallback.Load())
+	}
+	value, exists, err := e.Get(context.Background(), "k")
+	if err != nil || !exists || string(value.Data) != "v" {
+		t.Fatalf("linearizable lookup of uncertain commit = %+v, %v, %v", value, exists, err)
+	}
+}
+
+func TestEtcdDistinguishesGatewayRejection(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		body   string
+		want   error
+	}{
+		{status: http.StatusBadRequest, body: `{"code":3,"message":"rejected"}`, want: ErrRejected},
+		{status: http.StatusRequestTimeout, body: "{}", want: ErrResultUnknown},
+		{status: http.StatusServiceUnavailable, body: "unavailable", want: ErrResultUnknown},
+		{status: http.StatusOK, body: "{}", want: ErrResultUnknown},
+	} {
+		t.Run(fmt.Sprint(tc.status), func(t *testing.T) {
+			h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tc.status)
+				fmt.Fprint(w, tc.body)
+			}))
+			defer h.Close()
+			e, err := NewEtcd([]string{h.URL}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ok, err := e.Transact(context.Background(), nil, []Write{{Key: "k", Data: []byte("v")}})
+			if ok || !errors.Is(err, tc.want) {
+				t.Fatalf("Transact = %v, %v; want %v", ok, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestEtcdListPinsFirstRevision(t *testing.T) {
+	var page atomic.Int32
+	h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request struct {
+			rangeRequest
+			Serializable bool `json:"serializable"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.Serializable {
+			t.Errorf("range request was invalid or not linearizable: %+v, %v", request, err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		switch page.Add(1) {
+		case 1:
+			if string(request.Key) != "p/" || string(request.End) != "p0" || request.Revision != 0 {
+				t.Errorf("initial request = %+v", request)
+			}
+			fmt.Fprint(w, `{"header":{"revision":"2"},"more":true,"kvs":[{"key":"cC9h","mod_revision":"2"}]}`)
+		case 2:
+			if string(request.Key) != "p/a\x00" || request.Revision != 2 {
+				t.Errorf("follow-up request = %+v", request)
+			}
+			fmt.Fprint(w, `{"header":{"revision":"3"},"kvs":[{"key":"cC9i","mod_revision":"2"}]}`)
+		default:
+			t.Error("unexpected continuation")
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	defer h.Close()
+	e, err := NewEtcd([]string{h.URL}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	values, err := e.List(context.Background(), "p/")
+	if err != nil || len(values) != 2 || values[0].Key != "p/a" || values[1].Key != "p/b" {
+		t.Fatalf("list = %+v, %v", values, err)
+	}
+}

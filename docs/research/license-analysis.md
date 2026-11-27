@@ -23,3 +23,9 @@
 | UNKNOWN / UNVERIFIED | 无法确认 / 存在候选证据但未完成相应执行验证 |
 
 仓库维护状态以固定快照的提交日期、Tag 和工作流描述。测试存在与实际通过分别记录。未取得支持六个项目生产成熟度的可复核证据。
+
+## 外部运行时
+
+Durable 模式使用 etcd v3.7.1 作为可替换的事务 KV 服务。Go 代码通过标准库调用 JSON Gateway，模块依赖表无额外 Go 模块。部署使用官方镜像并固定 OCI digest。独立 Go 客户端不包含 etcd 源码。见 [etcd v3.7.1 LICENSE（Apache-2.0）](https://github.com/etcd-io/etcd/blob/v3.7.1/LICENSE)。
+
+etcd 提供原子 CAS 和线性一致读取。备选为实现相同契约的事务数据库。内存后端支持单进程验证。主要代价为复制集和配额运维、存储 RTT、事务/请求体限制。客户端接口保留后端替换能力。见 [etcd API 保证](https://etcd.io/docs/v3.7/learning/api_guarantees/)。

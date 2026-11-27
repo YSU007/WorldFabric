@@ -1,0 +1,43 @@
+# 持久权威交接部署
+
+在仓库根目录使用两个 Compose 文件启动 Coordinator、两个 Worker 和 etcd。
+
+```sh
+docker compose -f deployments/mesh/compose.yaml -f deployments/authority/compose.yaml up --build --wait
+```
+
+Worker 仍通过两个本机端口对外提供 API。可按[基础 Mesh 部署](../mesh/README.md)调整端口和样例配置。单成员 etcd 与 Coordinator 均通过容器网络访问。etcd 使用独立目录卷保存实体权威、状态、命令回执和定时器。
+
+在 west 创建一个实体。
+
+```sh
+curl --fail-with-body -sS http://127.0.0.1:8081/v1/spawn \
+  -H 'Authorization: Bearer mesh-example-client-token' \
+  -H 'Content-Type: application/json' \
+  -d '{"Kind":"traveler","Position":{"X":-8,"Y":0}}'
+```
+
+将返回的 `entity` 值赋给 `entity_id`，提交跨 Cell 移动。命令类型 `1` 对应 Move。
+
+```sh
+curl --fail-with-body -sS http://127.0.0.1:8081/v2/command \
+  -H 'Authorization: Bearer mesh-example-client-token' \
+  -H 'Content-Type: application/json' \
+  -d "{\"id\":\"cross-east\",\"command\":{\"Target\":${entity_id},\"Kind\":1,\"Vector\":{\"X\":8,\"Y\":0}}}"
+```
+
+同一实体使用相同命令 ID 和请求内容可安全重试。相同 ID 配合不同内容返回 HTTP 409。可在任一 Worker 调用 `/v1/query` 获取区域视图。
+
+在已安装 etcd 的主机执行真实进程故障验收。
+
+```sh
+go test -count=1 -v ./tests/distributed -run 'TestDurableHandoff|TestSourceDeathAfterDestinationReady'
+```
+
+停止示例，保留目录和权威数据卷。
+
+```sh
+docker compose -f deployments/mesh/compose.yaml -f deployments/authority/compose.yaml down
+```
+
+镜像和启动参数基于 [etcd 容器运维说明](https://etcd.io/docs/v3.7/op-guide/container/)。

@@ -15,6 +15,15 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Make pinned etcd available for process tests
+        run: |
+          image=$(awk '$1 == "image:" {print $2; exit}' deployments/authority/compose.yaml)
+          container=$(docker create "$image")
+          trap 'docker rm "$container" >/dev/null' EXIT
+          tool_dir="$RUNNER_TEMP/dwe-tools"
+          mkdir -p "$tool_dir"
+          docker cp "$container:/usr/local/bin/etcd" "$tool_dir/etcd"
+          echo "$tool_dir" >> "$GITHUB_PATH"
       - run: make verify
       - run: make demo
       - run: make fuzz

@@ -1,0 +1,9 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkFencedHandoff 	    4533	     74184 ns/op	   45506 B/op	     263 allocs/op
+BenchmarkFencedHandoff 	    5094	     76482 ns/op	   45478 B/op	     263 allocs/op
+BenchmarkFencedHandoff 	    5222	     75653 ns/op	   45471 B/op	     263 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	1.546s

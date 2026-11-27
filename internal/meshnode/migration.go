@@ -1,0 +1,205 @@
+package meshnode
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
+)
+
+const handoffTimeout = 3 * time.Second
+
+func unfinished(stage authority.Stage) bool {
+	switch stage {
+	case authority.Committed, authority.Forwarding, authority.Aborted:
+		return false
+	default:
+		return true
+	}
+}
+
+func (n *Node) moveAuthority(ctx context.Context, current authority.Record, cell foundation.CellID, update authority.Update) (authority.Record, error) {
+	if existing := current.Migration; existing != nil && unfinished(existing.Stage) {
+		return authority.Record{}, authority.ErrFrozen
+	}
+	target, err := n.targetMember(ctx, n.byCell[cell], "")
+	if err != nil {
+		return authority.Record{}, err
+	}
+	id, err := randomID()
+	if err != nil {
+		return authority.Record{}, err
+	}
+	request := authority.Migration{
+		ID: id, TargetCell: cell, Target: mesh.Identity{Node: target.Node, Incarnation: target.Incarnation},
+		Destination: update.State, Key: update.Key, Timers: update.Timers, GeometryVersion: geometryVersion,
+	}
+	frozen, err := n.store.Begin(ctx, n.identity(), current, request)
+	if errors.Is(err, authoritykv.ErrResultUnknown) {
+		observed, readErr := n.store.Get(ctx, current.Authority.Entity)
+		if readErr != nil || observed.Migration == nil || observed.Migration.ID != id {
+			return authority.Record{}, errors.Join(err, readErr)
+		}
+		frozen, err = observed, nil
+	}
+	if err != nil {
+		return authority.Record{}, err
+	}
+	return n.driveMigration(ctx, frozen)
+}
+
+func (n *Node) driveMigration(ctx context.Context, record authority.Record) (authority.Record, error) {
+	m := record.Migration
+	if m == nil {
+		return record, authority.ErrConflict
+	}
+	id, entityID := m.ID, record.Authority.Entity
+	for record.Migration != nil && record.Migration.ID == id {
+		m = record.Migration
+		var step authority.Stage
+		switch m.Stage {
+		case authority.Preparing:
+			step = authority.Frozen
+		case authority.Frozen:
+			step = authority.Transferring
+		case authority.Transferring:
+			err := n.askReady(ctx, entityID, m)
+			after, readErr := n.store.Get(ctx, entityID)
+			if readErr != nil {
+				return record, errors.Join(err, readErr)
+			}
+			if after.Migration == nil || after.Migration.ID != id {
+				return after, authority.ErrConflict
+			}
+			if after.Migration.Stage == authority.Transferring {
+				// Compare the durable phase when aborting. A delayed Ready
+				// can win the race and must be resolved via the committed row.
+				if n.owns(after) && (err != nil || time.Since(m.StartedAt) >= handoffTimeout) {
+					aborted, abortErr := n.store.Advance(ctx, n.identity(), entityID, id, authority.Aborted)
+					if abortErr == nil && aborted.Migration != nil && aborted.Migration.Stage == authority.Aborted {
+						return aborted, errors.Join(ErrPeerUnavailable, err)
+					}
+					observed, observeErr := n.store.Get(ctx, entityID)
+					if observeErr == nil && observed.Migration != nil && observed.Migration.ID == id &&
+						observed.Migration.Stage != authority.Aborted && observed.Migration.Stage != authority.Transferring {
+						record = observed
+						continue
+					}
+					return after, errors.Join(ErrPeerUnavailable, err, abortErr, observeErr)
+				}
+				return after, errors.Join(ErrPeerUnavailable, err)
+			}
+			record = after
+			continue
+		case authority.TargetReady:
+			step = authority.Committing
+		case authority.Committing, authority.Recovering:
+			step = authority.Committed
+		case authority.Committed, authority.Forwarding:
+			n.activateAfterCommit(ctx, record)
+			return record, nil
+		case authority.Aborted:
+			return record, ErrPeerUnavailable
+		default:
+			return record, authority.ErrConflict
+		}
+		next, err := n.store.Advance(ctx, n.identity(), entityID, id, step)
+		if err != nil {
+			after, readErr := n.store.Get(ctx, entityID)
+			if readErr != nil || after.Migration == nil || after.Migration.ID != id {
+				return record, errors.Join(err, readErr)
+			}
+			if after.Migration.Stage == m.Stage {
+				if n.owns(after) && errors.Is(err, authority.ErrNoMember) {
+					_, abortErr := n.store.Advance(ctx, n.identity(), entityID, id, authority.Aborted)
+					return after, errors.Join(err, abortErr)
+				}
+				return record, err
+			}
+			next = after
+		}
+		record = next
+	}
+	return record, authority.ErrConflict
+}
+
+func (n *Node) askReady(ctx context.Context, id foundation.EntityID, migration *authority.Migration) error {
+	member, err := n.targetMember(ctx, migration.Target.Node, migration.Target.Incarnation)
+	if err != nil {
+		return err
+	}
+	attempt, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	notice := mesh.MigrationNotice{Entity: id, MigrationID: migration.ID}
+	return mesh.Call(attempt, n.http, member.Endpoint, "/internal/v2/ready", n.config.Secret, notice, nil)
+}
+
+func (n *Node) acceptReady(ctx context.Context, req mesh.MigrationNotice) error {
+	if n.store == nil {
+		return ErrPersistentMode
+	}
+	record, err := n.store.Get(ctx, req.Entity)
+	if err != nil {
+		return err
+	}
+	m := record.Migration
+	if m == nil || m.ID != req.MigrationID || m.Target != n.identity() || m.TargetCell != n.member.Cell ||
+		m.GeometryVersion != geometryVersion || m.Destination.ID != req.Entity ||
+		!n.assignment.Bounds.Owns(m.Destination.Position) {
+		return authority.ErrConflict
+	}
+	if _, err := entity.Restore(m.Destination); err != nil {
+		return err
+	}
+	_, err = n.store.Advance(ctx, n.identity(), req.Entity, req.MigrationID, authority.TargetReady)
+	return err
+}
+
+func (n *Node) activateAfterCommit(ctx context.Context, record authority.Record) {
+	if n.owns(record) {
+		_ = n.install(record)
+		return
+	}
+	notice := mesh.MigrationNotice{Entity: record.Authority.Entity, MigrationID: record.Migration.ID}
+	attempt, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	_ = mesh.Call(attempt, n.http, record.Authority.Endpoint, "/internal/v2/activate", n.config.Secret, notice, nil)
+}
+
+func (n *Node) acceptActivation(ctx context.Context, req mesh.MigrationNotice) error {
+	if n.store == nil {
+		return ErrPersistentMode
+	}
+	record, err := n.store.Get(ctx, req.Entity)
+	if err != nil {
+		return err
+	}
+	if !n.owns(record) || record.Migration == nil || record.Migration.ID != req.MigrationID || unfinished(record.Migration.Stage) ||
+		record.Migration.Stage == authority.Aborted {
+		return authority.ErrConflict
+	}
+	next, err := n.store.Advance(ctx, n.identity(), req.Entity, req.MigrationID, authority.Forwarding)
+	if err != nil {
+		return err
+	}
+	return n.install(next)
+}
+
+func (n *Node) targetMember(ctx context.Context, node foundation.NodeID, incarnation string) (mesh.Member, error) {
+	members, err := n.store.Members(ctx)
+	if err != nil {
+		return mesh.Member{}, err
+	}
+	for _, member := range members {
+		if member.Node == node && (incarnation == "" || member.Incarnation == incarnation) {
+			return member, nil
+		}
+	}
+	return mesh.Member{}, fmt.Errorf("%w: node %s", authority.ErrNoMember, node)
+}

@@ -1,0 +1,192 @@
+package authoritykv
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+)
+
+func TestEtcdNativePersistenceAndPagination(t *testing.T) {
+	binary, err := exec.LookPath("etcd")
+	if err != nil {
+		t.Skip("native etcd binary is not installed")
+	}
+	dir := t.TempDir()
+	addrs := reserveLocalAddresses(t, 3)
+	clientURL, peerURL, stoppedURL := "http://"+addrs[0], "http://"+addrs[1], "http://"+addrs[2]
+	stop := startNativeEtcd(t, binary, dir, clientURL, peerURL)
+
+	// The first unavailable endpoint refuses the connection before transmission.
+	client, err := NewEtcd([]string{stoppedURL, clientURL}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	writes := []Write{{Key: "\x00", Data: []byte{0, 255}}, {Key: "\xff"}, {Key: "\xff\x00"}}
+	if ok, err := client.Transact(ctx, nil, writes); !ok || err != nil {
+		t.Fatalf("transaction failover = %v, %v", ok, err)
+	}
+	exerciseStore(t, client)
+	exerciseEtcdConcurrency(t, ctx, clientURL, client)
+
+	var expected []string
+	for i := 0; i < defaultRangeSize+5; {
+		var batch []Write
+		for range min(64, defaultRangeSize+5-i) {
+			key := fmt.Sprintf("batch/%06d", i)
+			batch = append(batch, Write{Key: key, Data: []byte(key)})
+			expected = append(expected, key)
+			i++
+		}
+		if ok, err := client.Transact(ctx, nil, batch); !ok || err != nil {
+			t.Fatalf("load page fixture = %v, %v", ok, err)
+		}
+	}
+	values, err := client.List(ctx, "batch/")
+	if err != nil || !slices.Equal(keys(values), expected) {
+		t.Fatalf("pagination returned %d values, err %v", len(values), err)
+	}
+	for i, value := range values {
+		if string(value.Data) != expected[i] {
+			t.Fatalf("invalid range payload: %+v", value)
+		}
+	}
+
+	high, err := client.List(ctx, "\xff")
+	if err != nil || !slices.Equal(keys(high), []string{"\xff", "\xff\x00"}) {
+		t.Fatalf("maximum prefix = %+v, %v", high, err)
+	}
+	all, err := client.List(ctx, "")
+	if err != nil || len(all) == 0 || all[0].Key != "\x00" || all[len(all)-1].Key != "\xff\x00" {
+		t.Fatalf("all keys count = %d, err %v", len(all), err)
+	}
+
+	before, present, err := client.Get(ctx, "\x00")
+	if err != nil || !present || !slices.Equal(before.Data, []byte{0, 255}) {
+		t.Fatalf("binary value = %+v, %v, %v", before, present, err)
+	}
+	stop()
+	startNativeEtcd(t, binary, dir, clientURL, peerURL)
+	after, present, err := client.Get(ctx, "\x00")
+	if err != nil || !present || after.Revision != before.Revision || !slices.Equal(after.Data, before.Data) {
+		t.Fatalf("persisted value = %+v, %v, %v, want %+v", after, present, err, before)
+	}
+	check := []Check{{Key: before.Key, Revision: before.Revision}}
+	change := []Write{{Key: before.Key, Delete: true}}
+	if ok, err := client.Transact(ctx, check, change); !ok || err != nil {
+		t.Fatalf("durable compare-delete = %v, %v", ok, err)
+	}
+	if ok, err := client.Transact(ctx, check, change); ok || err != nil {
+		t.Fatalf("stale revision compare = %v, %v", ok, err)
+	}
+}
+
+func exerciseEtcdConcurrency(t *testing.T, ctx context.Context, endpoint string, first *Etcd) {
+	t.Helper()
+	second, err := NewEtcd([]string{endpoint}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type result struct {
+		ok  bool
+		err error
+	}
+	results := make(chan result, 2)
+	for i, client := range []*Etcd{first, second} {
+		go func() {
+			ok, err := client.Transact(ctx, []Check{{Key: "claim"}}, []Write{{Key: "claim", Data: []byte(fmt.Sprint(i))}})
+			results <- result{ok: ok, err: err}
+		}()
+	}
+	var successful int
+	for range cap(results) {
+		outcome := <-results
+		if outcome.err != nil {
+			t.Error(outcome.err)
+		}
+		if outcome.ok {
+			successful++
+		}
+	}
+	if successful != 1 {
+		t.Fatalf("competing clients committed %d times", successful)
+	}
+}
+
+func reserveLocalAddresses(t *testing.T, count int) []string {
+	t.Helper()
+	var addrs []string
+	for range count {
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer listener.Close()
+		addrs = append(addrs, listener.Addr().String())
+	}
+	return addrs
+}
+
+func startNativeEtcd(t *testing.T, binary, dir, clientURL, peerURL string) func() {
+	t.Helper()
+	logFile, err := os.CreateTemp(dir, "etcd-process-*.log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(binary,
+		"--name=authoritykv",
+		"--data-dir="+filepath.Join(dir, "data"),
+		"--listen-client-urls="+clientURL,
+		"--advertise-client-urls="+clientURL,
+		"--listen-peer-urls="+peerURL,
+		"--initial-advertise-peer-urls="+peerURL,
+		"--initial-cluster=authoritykv="+peerURL,
+	)
+	cmd.Stdout, cmd.Stderr = logFile, logFile
+	if err := cmd.Start(); err != nil {
+		_ = logFile.Close()
+		t.Fatal(err)
+	}
+	stopped := make(chan struct{})
+	go func() {
+		_ = cmd.Wait()
+		_ = logFile.Close()
+		close(stopped)
+	}()
+	stop := sync.OnceFunc(func() {
+		_ = cmd.Process.Kill()
+		<-stopped
+	})
+	t.Cleanup(stop)
+
+	client, err := NewEtcd([]string{clientURL}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ticker := time.NewTicker(25 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if _, _, err := client.Get(ctx, "__authoritykv_ready__"); err == nil {
+			return stop
+		}
+		select {
+		case <-ticker.C:
+		case <-stopped:
+			log, _ := os.ReadFile(logFile.Name())
+			t.Fatalf("native etcd exited before readiness: %s", log)
+		case <-ctx.Done():
+			log, _ := os.ReadFile(logFile.Name())
+			t.Fatalf("native etcd did not become ready: %s", log)
+		}
+	}
+}

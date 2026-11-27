@@ -114,6 +114,20 @@ func NewRecord(id foundation.EntityID, spec Spec) (*Record, error) {
 	return &Record{state: Snapshot{ID: id, Version: 1, ViewVersion: 1, Spec: spec}}, nil
 }
 
+// Restore rebuilds an independent record from a trusted persistent snapshot.
+func Restore(snapshot Snapshot) (*Record, error) {
+	if snapshot.Version == 0 || snapshot.ViewVersion == 0 || snapshot.ViewVersion > snapshot.Version {
+		return nil, ErrInvalid
+	}
+	record, err := NewRecord(snapshot.ID, snapshot.Spec)
+	if err != nil {
+		return nil, err
+	}
+	record.state.Version = snapshot.Version
+	record.state.ViewVersion = snapshot.ViewVersion
+	return record, nil
+}
+
 func (r *Record) Position() foundation.Vec2 { return r.state.Position }
 func (r *Record) Velocity() foundation.Vec2 { return r.state.Velocity }
 

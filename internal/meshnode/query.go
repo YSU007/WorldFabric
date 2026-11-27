@@ -9,6 +9,7 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/ghost"
 	"distributed_world_engine/engine/interest"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -22,14 +23,29 @@ func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.Vi
 	}
 	candidates := n.topology.Intersect(nil, bounds)
 	var members map[foundation.NodeID]mesh.Member
-	results := make([]entity.View, 0)
+	byID := make(map[foundation.EntityID]ghost.Replica)
+	merge := func(replica ghost.Replica) {
+		current, exists := byID[replica.View.ID]
+		if !exists || replica.Epoch > current.Epoch ||
+			(replica.Epoch == current.Epoch && replica.View.Version > current.View.Version) {
+			byID[replica.View.ID] = replica
+		}
+	}
 	for _, cell := range candidates {
 		if cell == n.member.Cell {
+			if n.store != nil {
+				for _, replica := range n.localReplicas(bounds) {
+					merge(replica)
+				}
+				continue
+			}
 			local, err := n.space.Query(region)
 			if err != nil {
 				return nil, err
 			}
-			results = append(results, local...)
+			for _, view := range local {
+				merge(ghost.Replica{Owner: cell, Epoch: 1, View: view})
+			}
 			continue
 		}
 		if members == nil {
@@ -62,8 +78,12 @@ func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.Vi
 			return nil, fmt.Errorf("%w: cell %s: %w", ErrPeerUnavailable, cell, err)
 		}
 		for _, replica := range replicas {
-			results = append(results, replica.View)
+			merge(replica)
 		}
+	}
+	results := make([]entity.View, 0, len(byID))
+	for _, replica := range byID {
+		results = append(results, replica.View)
 	}
 	slices.SortFunc(results, func(a, b entity.View) int { return cmp.Compare(a.ID, b.ID) })
 	return results, nil
@@ -75,7 +95,13 @@ func (n *Node) peers(ctx context.Context) (map[foundation.NodeID]mesh.Member, er
 	if n.members != nil && time.Since(n.readAt) < n.config.CacheMaxAge {
 		return n.members, nil
 	}
-	members, err := n.directory.Members(ctx)
+	var members []mesh.Member
+	var err error
+	if n.store != nil {
+		members, err = n.store.Members(ctx)
+	} else {
+		members, err = n.directory.Members(ctx)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: directory: %w", ErrPeerUnavailable, err)
 	}

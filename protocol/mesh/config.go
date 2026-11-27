@@ -41,19 +41,20 @@ type Authority struct {
 }
 
 type Config struct {
-	World        foundation.WorldID `json:"world"`
-	Space        foundation.SpaceID `json:"space"`
-	Bounds       foundation.Bounds  `json:"bounds"`
-	Assignments  []Assignment       `json:"assignments"`
-	Secret       string             `json:"secret"`
-	ClientToken  string             `json:"client_token"`
-	ChunkSize    float64            `json:"chunk_size"`
-	IndexSize    float64            `json:"index_size"`
-	TickInterval time.Duration      `json:"tick_interval"` // nanoseconds
-	EventLimit   int                `json:"event_limit"`
-	HistoryLimit int                `json:"history_limit"`
-	CacheLimit   int                `json:"cache_limit"`
-	CacheMaxAge  time.Duration      `json:"cache_max_age"` // nanoseconds
+	World          foundation.WorldID `json:"world"`
+	Space          foundation.SpaceID `json:"space"`
+	Bounds         foundation.Bounds  `json:"bounds"`
+	Assignments    []Assignment       `json:"assignments"`
+	Secret         string             `json:"secret"`
+	ClientToken    string             `json:"client_token"`
+	ChunkSize      float64            `json:"chunk_size"`
+	IndexSize      float64            `json:"index_size"`
+	TickInterval   time.Duration      `json:"tick_interval"` // nanoseconds
+	EventLimit     int                `json:"event_limit"`
+	HistoryLimit   int                `json:"history_limit"`
+	CacheLimit     int                `json:"cache_limit"`
+	StoreEndpoints []string           `json:"store_endpoints,omitempty"`
+	CacheMaxAge    time.Duration      `json:"cache_max_age"` // nanoseconds
 }
 
 func LoadConfig(path string) (Config, error) {
@@ -86,6 +87,11 @@ func (c Config) Layout() (*partition.Fixed, error) {
 		c.TickInterval <= 0 || c.EventLimit <= 0 || c.HistoryLimit <= 0 ||
 		c.CacheLimit <= 0 || c.CacheMaxAge <= 0 {
 		return nil, errors.New("invalid mesh configuration")
+	}
+	for _, endpoint := range c.StoreEndpoints {
+		if !ValidEndpoint(endpoint) {
+			return nil, errors.New("invalid authority store endpoint")
+		}
 	}
 	nodes := make(map[foundation.NodeID]struct{}, len(c.Assignments))
 	cells := make([]partition.Cell, 0, len(c.Assignments))

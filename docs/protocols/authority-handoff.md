@@ -1,4 +1,4 @@
-# 权威交接协议（Phase 4 设计）
+# 权威交接协议（Phase 4）
 
 消息使用 MigrationID、EntityID、SourceNode、TargetNode、源/目标 Epoch、GeometryVersion、StateVersion、FencingToken 与请求幂等键。目标就绪引用持久化的恢复包及摘要。包包含组件、计时器绝对期限、已完成回执和接收序列高水位。未接纳命令由 Gateway 以同一 CommandID 重试。
 
@@ -28,3 +28,5 @@ stateDiagram-v2
 5. 目标或源宕机依据持久记录恢复。Commit 之后目标故障需要重新协调，重新分配使用更高 Epoch。转发保持 CommandID，带跳数限制。幂等记录保留至少覆盖客户端重试期，过期拒绝重放。
 
 验收注入丢 ACK、乱序、重复、断连、分区、Commit 前后杀进程、控制面下线、拓扑竞争和并发迁移。断言任何历史中最多一个可提交 token，同一命令业务效果至多一次。逐次记录暂停、RPO 与 RTO。
+
+实现中的冻结状态、幂等回执、计时器和目标 Ready 通过事务 KV 保存。跨节点帧负责触发 Ready 与激活。目标可协助提交已有 Ready 状态，源只在明确读取未提交且中止 CAS 成功后恢复写入。[运行边界](../architecture/durable-mesh.md)。

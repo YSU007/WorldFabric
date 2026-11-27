@@ -1,0 +1,150 @@
+package authority
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
+)
+
+// Attach installs a process incarnation. Once replaced or detached, the same
+// incarnation can never become current again in this namespace.
+func (s *Store) Attach(ctx context.Context, member mesh.Member) error {
+	actor := memberIdentity(member)
+	if !validMember(member) {
+		return ErrNoMember
+	}
+	key, retired := s.memberKey(actor.Node), s.retiredKey(actor)
+	data, err := json.Marshal(member)
+	if err != nil {
+		return err
+	}
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		old, rev, err := s.memberAt(ctx, actor.Node)
+		if err != nil {
+			return err
+		}
+		if old == member {
+			return nil
+		}
+		if rev != 0 && (old.Cell != member.Cell || old.Incarnation == member.Incarnation) {
+			return ErrConflict
+		}
+		if _, found, err := s.kv.Get(ctx, retired); err != nil {
+			return err
+		} else if found {
+			return ErrFenced
+		}
+		checks := []authoritykv.Check{{Key: key, Revision: rev}, {Key: retired, Revision: 0}}
+		writes := []authoritykv.Write{{Key: key, Data: data}}
+		if rev != 0 {
+			writes = append(writes, authoritykv.Write{Key: s.retiredKey(memberIdentity(old)), Data: []byte{1}})
+		}
+		ok, err := s.kv.Transact(ctx, checks, writes)
+		if err != nil || ok {
+			return err
+		}
+	}
+}
+
+func (s *Store) Detach(ctx context.Context, actor mesh.Identity) error {
+	if !validIdentity(actor) {
+		return ErrNoMember
+	}
+	key := s.memberKey(actor.Node)
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		current, rev, err := s.memberAt(ctx, actor.Node)
+		if err != nil {
+			return err
+		}
+		if rev == 0 || memberIdentity(current) != actor {
+			return nil
+		}
+		ok, err := s.kv.Transact(ctx, []authoritykv.Check{{Key: key, Revision: rev}}, []authoritykv.Write{
+			{Key: key, Delete: true}, {Key: s.retiredKey(actor), Data: []byte{1}},
+		})
+		if err != nil || ok {
+			return err
+		}
+	}
+}
+
+func (s *Store) Members(ctx context.Context) ([]mesh.Member, error) {
+	values, err := s.kv.List(ctx, s.prefix+"members/")
+	if err != nil {
+		return nil, err
+	}
+	members := make([]mesh.Member, 0, len(values))
+	for _, value := range values {
+		member, err := decodeMember(value)
+		if err != nil {
+			return nil, err
+		}
+		if value.Key != s.memberKey(member.Node) {
+			return nil, fmt.Errorf("member key %q does not match member %q", value.Key, member.Node)
+		}
+		members = append(members, member)
+	}
+	slices.SortFunc(members, func(a, b mesh.Member) int { return cmp.Compare(a.Node, b.Node) })
+	return members, nil
+}
+
+func (s *Store) currentMember(ctx context.Context, actor mesh.Identity) (mesh.Member, authoritykv.Check, error) {
+	if !validIdentity(actor) {
+		return mesh.Member{}, authoritykv.Check{}, ErrNoMember
+	}
+	member, rev, err := s.memberAt(ctx, actor.Node)
+	if err != nil {
+		return mesh.Member{}, authoritykv.Check{}, err
+	}
+	if rev == 0 || memberIdentity(member) != actor {
+		return mesh.Member{}, authoritykv.Check{}, ErrNoMember
+	}
+	return member, authoritykv.Check{Key: s.memberKey(actor.Node), Revision: rev}, nil
+}
+
+func (s *Store) memberAt(ctx context.Context, node foundation.NodeID) (mesh.Member, int64, error) {
+	value, found, err := s.kv.Get(ctx, s.memberKey(node))
+	if err != nil || !found {
+		return mesh.Member{}, 0, err
+	}
+	member, err := decodeMember(value)
+	if err == nil && member.Node != node {
+		err = fmt.Errorf("member key does not match member %q", member.Node)
+	}
+	return member, value.Revision, err
+}
+
+func decodeMember(value authoritykv.Value) (mesh.Member, error) {
+	var member mesh.Member
+	if err := json.Unmarshal(value.Data, &member); err != nil {
+		return mesh.Member{}, err
+	}
+	if !validMember(member) || value.Revision <= 0 {
+		return mesh.Member{}, ErrNoMember
+	}
+	return member, nil
+}
+
+func validMember(member mesh.Member) bool {
+	return validIdentity(memberIdentity(member)) && validName(string(member.Cell)) && mesh.ValidEndpoint(member.Endpoint)
+}
+
+func (s *Store) memberKey(node foundation.NodeID) string {
+	return s.prefix + "members/" + part(string(node))
+}
+
+func (s *Store) retiredKey(actor mesh.Identity) string {
+	return s.prefix + "retired/" + part(string(actor.Node)) + "/" + part(actor.Incarnation)
+}

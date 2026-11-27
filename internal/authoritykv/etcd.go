@@ -1,0 +1,357 @@
+package authoritykv
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptrace"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"time"
+)
+
+const (
+	rangePath        = "/v3/kv/range"
+	txnPath          = "/v3/kv/txn"
+	defaultRangeSize = 128
+	maxResponseBytes = 32 << 20
+)
+
+var (
+	errResponseLimit = errors.New("etcd response exceeds size limit")
+	errUnreachable   = errors.New("unable to connect to etcd endpoint")
+)
+
+// Etcd uses the official v3 JSON gateway. Its endpoints must belong to the
+// same etcd cluster. A supplied transport must not retry transmitted POSTs.
+type Etcd struct {
+	endpoints []string
+	client    *http.Client
+	next      atomic.Uint64
+}
+
+func NewEtcd(endpoints []string, client *http.Client) (*Etcd, error) {
+	if len(endpoints) == 0 {
+		return nil, fmt.Errorf("%w: etcd endpoints are required", ErrInvalid)
+	}
+	normalized := make([]string, 0, len(endpoints))
+	seen := make(map[string]struct{}, len(endpoints))
+	for _, endpoint := range endpoints {
+		u, err := url.Parse(endpoint)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" ||
+			u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" ||
+			u.RawPath != "" || (u.Path != "" && u.Path != "/") {
+			return nil, fmt.Errorf("%w: invalid etcd endpoint", ErrInvalid)
+		}
+		endpoint = strings.TrimSuffix(endpoint, "/")
+		if _, duplicate := seen[endpoint]; !duplicate {
+			normalized = append(normalized, endpoint)
+			seen[endpoint] = struct{}{}
+		}
+	}
+	if client == nil {
+		client = http.DefaultClient
+	}
+	configured := *client
+	if configured.Timeout == 0 {
+		configured.Timeout = 3 * time.Second
+	}
+	configured.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &Etcd{endpoints: normalized, client: &configured}, nil
+}
+
+var _ Store = (*Etcd)(nil)
+
+type responseHeader struct {
+	Revision int64 `json:"revision,string"`
+}
+
+type rangeRequest struct {
+	Key      []byte `json:"key"`
+	End      []byte `json:"range_end,omitempty"`
+	Limit    int    `json:"limit,string,omitempty"`
+	Revision int64  `json:"revision,string,omitempty"`
+	Order    string `json:"sort_order,omitempty"`
+}
+
+type wireValue struct {
+	Key      []byte `json:"key"`
+	Data     []byte `json:"value"`
+	Revision int64  `json:"mod_revision,string"`
+}
+
+type rangeResponse struct {
+	Header responseHeader `json:"header"`
+	Values []wireValue    `json:"kvs"`
+	More   bool           `json:"more"`
+}
+
+func (e *Etcd) Get(ctx context.Context, key string) (Value, bool, error) {
+	if err := validateKey(key); err != nil {
+		return Value{}, false, err
+	}
+	page, err := e.readRange(ctx, rangeRequest{Key: []byte(key)})
+	if err != nil {
+		return Value{}, false, err
+	}
+	if page.More || len(page.Values) > 1 {
+		return Value{}, false, fmt.Errorf("%w: unexpected etcd key count", ErrUnavailable)
+	}
+	if len(page.Values) == 0 {
+		return Value{}, false, nil
+	}
+	value := page.Values[0]
+	if string(value.Key) != key {
+		return Value{}, false, fmt.Errorf("%w: unexpected etcd key", ErrUnavailable)
+	}
+	return Value{Key: key, Data: value.Data, Revision: value.Revision}, true, nil
+}
+
+func (e *Etcd) List(ctx context.Context, prefix string) ([]Value, error) {
+	start := []byte(prefix)
+	if len(start) == 0 {
+		start = []byte{0} // Together with an end of zero, selects all keys.
+	}
+	request := rangeRequest{Key: start, End: prefixEnd(prefix), Limit: defaultRangeSize, Order: "ASCEND"}
+	var result []Value
+	var previous string
+	for {
+		page, err := e.readRange(ctx, request)
+		if errors.Is(err, errResponseLimit) && request.Limit > 1 {
+			request.Limit /= 2
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if request.Revision == 0 {
+			request.Revision = page.Header.Revision
+		}
+		for _, value := range page.Values {
+			key := string(value.Key)
+			if key <= previous || !strings.HasPrefix(key, prefix) || value.Revision > request.Revision {
+				return nil, fmt.Errorf("%w: invalid etcd prefix response", ErrUnavailable)
+			}
+			result = append(result, Value{Key: key, Data: value.Data, Revision: value.Revision})
+			previous = key
+		}
+		if !page.More {
+			return result, nil
+		}
+		if len(page.Values) == 0 {
+			return nil, fmt.Errorf("%w: empty partial etcd response", ErrUnavailable)
+		}
+		request.Key = append([]byte(previous), 0)
+	}
+}
+
+func prefixEnd(prefix string) []byte {
+	end := []byte(prefix)
+	for i := len(end) - 1; i >= 0; i-- {
+		if end[i] < 255 {
+			end[i]++
+			return end[:i+1]
+		}
+	}
+	return []byte{0}
+}
+
+func (e *Etcd) readRange(ctx context.Context, request rangeRequest) (rangeResponse, error) {
+	body, err := json.Marshal(request)
+	if err != nil {
+		return rangeResponse{}, err
+	}
+	start := e.next.Add(1) - 1
+	var failures []error
+	for i := range e.endpoints {
+		if err := ctx.Err(); err != nil {
+			return rangeResponse{}, err
+		}
+		endpoint := e.endpoint(start, i)
+		raw, err := e.post(ctx, endpoint, rangePath, body)
+		if err == nil {
+			var page rangeResponse
+			switch decodeErr := json.Unmarshal(raw, &page); {
+			case decodeErr != nil:
+				err = fmt.Errorf("decode etcd range response: %w", decodeErr)
+			case !validRange(page):
+				err = errors.New("invalid etcd range response")
+			default:
+				return page, nil
+			}
+		}
+		if errors.Is(err, ErrRejected) {
+			return rangeResponse{}, err
+		}
+		if errors.Is(err, errResponseLimit) {
+			return rangeResponse{}, errors.Join(ErrUnavailable, err)
+		}
+		failures = append(failures, err)
+	}
+	return rangeResponse{}, errors.Join(append([]error{ErrUnavailable}, failures...)...)
+}
+
+func validRange(page rangeResponse) bool {
+	if page.Header.Revision < 1 {
+		return false
+	}
+	for _, value := range page.Values {
+		if len(value.Key) == 0 || value.Revision < 1 || value.Revision > page.Header.Revision {
+			return false
+		}
+	}
+	return true
+}
+
+type wireCompare struct {
+	Key         []byte `json:"key"`
+	Target      string `json:"target"`
+	Result      string `json:"result"`
+	Version     string `json:"version,omitempty"`
+	ModRevision string `json:"mod_revision,omitempty"`
+}
+
+type putRequest struct {
+	Key  []byte `json:"key"`
+	Data []byte `json:"value,omitempty"`
+}
+
+type wireOperation struct {
+	Put    *putRequest   `json:"request_put,omitempty"`
+	Delete *rangeRequest `json:"request_delete_range,omitempty"`
+}
+
+type txnRequest struct {
+	Compare []wireCompare   `json:"compare,omitempty"`
+	Success []wireOperation `json:"success,omitempty"`
+}
+
+type txnResponse struct {
+	Header    responseHeader    `json:"header"`
+	Succeeded bool              `json:"succeeded"`
+	Responses []json.RawMessage `json:"responses"`
+}
+
+func (e *Etcd) Transact(ctx context.Context, checks []Check, writes []Write) (bool, error) {
+	if err := validateTransaction(checks, writes); err != nil {
+		return false, err
+	}
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	request := txnRequest{Compare: make([]wireCompare, 0, len(checks)), Success: make([]wireOperation, 0, len(writes))}
+	for _, check := range checks {
+		compare := wireCompare{Key: []byte(check.Key), Result: "EQUAL", Target: "MOD"}
+		if check.Revision == 0 {
+			compare.Target, compare.Version = "VERSION", "0"
+		} else {
+			compare.ModRevision = strconv.FormatInt(check.Revision, 10)
+		}
+		request.Compare = append(request.Compare, compare)
+	}
+	for _, write := range writes {
+		key := []byte(write.Key)
+		if write.Delete {
+			request.Success = append(request.Success, wireOperation{Delete: &rangeRequest{Key: key}})
+		} else {
+			request.Success = append(request.Success, wireOperation{Put: &putRequest{Key: key, Data: write.Data}})
+		}
+	}
+	body, err := json.Marshal(request)
+	if err != nil {
+		return false, err
+	}
+	start := e.next.Add(1) - 1
+	var failures []error
+	for i := range e.endpoints {
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
+		raw, err := e.post(ctx, e.endpoint(start, i), txnPath, body)
+		if err != nil {
+			if errors.Is(err, ErrRejected) {
+				return false, err
+			}
+			if errors.Is(err, errUnreachable) {
+				failures = append(failures, err)
+				continue
+			}
+			return false, errors.Join(ErrResultUnknown, err)
+		}
+		var reply txnResponse
+		if err := json.Unmarshal(raw, &reply); err != nil {
+			return false, errors.Join(ErrResultUnknown, err)
+		}
+		expected := 0
+		if reply.Succeeded {
+			expected = len(writes)
+		}
+		if reply.Header.Revision < 1 || len(reply.Responses) != expected || (len(checks) == 0 && !reply.Succeeded) {
+			return false, fmt.Errorf("%w: invalid etcd transaction acknowledgement", ErrResultUnknown)
+		}
+		return reply.Succeeded, nil
+	}
+	return false, errors.Join(append([]error{ErrUnavailable}, failures...)...)
+}
+
+func (e *Etcd) endpoint(start uint64, offset int) string {
+	size := uint64(len(e.endpoints))
+	return e.endpoints[(start%size+uint64(offset))%size]
+}
+
+func (e *Etcd) post(ctx context.Context, endpoint, path string, data []byte) ([]byte, error) {
+	var connected atomic.Bool
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		GotConn: func(httptrace.GotConnInfo) { connected.Store(true) },
+	})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint+path, bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	// A transaction can be absent, rejected, or committed when a response is
+	// lost. Disable body replay in the default transport to preserve that signal.
+	req.GetBody = nil
+	req.Header.Set("Content-Type", "application/json")
+	response, err := e.client.Do(req)
+	if err != nil {
+		transport := e.client.Transport
+		if transport == nil {
+			transport = http.DefaultTransport
+		}
+		if _, standard := transport.(*http.Transport); standard && !connected.Load() {
+			var dial *net.OpError
+			if errors.As(err, &dial) && dial.Op == "dial" {
+				return nil, errors.Join(errUnreachable, err)
+			}
+		}
+		return nil, err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		var status struct {
+			Message string `json:"message"`
+		}
+		raw, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
+		_ = json.Unmarshal(raw, &status)
+		failure := fmt.Errorf("etcd HTTP %d: %s", response.StatusCode, status.Message)
+		if response.StatusCode >= 400 && response.StatusCode < 500 && response.StatusCode != http.StatusRequestTimeout && response.StatusCode != 499 {
+			return nil, errors.Join(ErrRejected, failure)
+		}
+		return nil, failure
+	}
+	raw, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > maxResponseBytes {
+		return nil, errResponseLimit
+	}
+	return raw, nil
+}

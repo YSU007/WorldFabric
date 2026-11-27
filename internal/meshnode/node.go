@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"distributed_world_engine/engine/entity"
@@ -18,6 +19,8 @@ import (
 	"distributed_world_engine/engine/interest"
 	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/engine/world"
+	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/internal/meshdir"
 	"distributed_world_engine/internal/meshreplica"
 	"distributed_world_engine/protocol/mesh"
@@ -29,18 +32,22 @@ var (
 )
 
 type Node struct {
-	config     mesh.Config
-	assignment mesh.Assignment
-	member     mesh.Member
-	directory  *meshdir.Client
-	http       *http.Client
-	space      *world.Space
-	topology   *partition.Fixed
-	public     interest.Region
-	byCell     map[foundation.CellID]foundation.NodeID
-	feed       *meshreplica.Feed
-	cache      *meshreplica.Cache
-	writes     sync.Mutex
+	config       mesh.Config
+	assignment   mesh.Assignment
+	member       mesh.Member
+	directory    *meshdir.Client
+	http         *http.Client
+	space        *world.Space
+	topology     *partition.Fixed
+	public       interest.Region
+	byCell       map[foundation.CellID]foundation.NodeID
+	feed         *meshreplica.Feed
+	cache        *meshreplica.Cache
+	writes       sync.Mutex
+	store        *authority.Store
+	projectionMu sync.Mutex
+	known        map[foundation.EntityID]knownProjection
+	projection   atomic.Pointer[publishedProjection]
 
 	membersMu sync.Mutex
 	members   map[foundation.NodeID]mesh.Member
@@ -68,10 +75,6 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 	if client == nil {
 		client = mesh.NewHTTPClient()
 	}
-	directory, err := meshdir.NewClient(directoryURL, config.Secret, client)
-	if err != nil {
-		return nil, err
-	}
 	w, err := world.New(world.Config{ID: config.World, Spaces: []world.SpaceConfig{{
 		ID: config.Space, Cell: local.Cell, Bounds: local.Bounds, ChunkSize: config.ChunkSize, IndexSize: config.IndexSize,
 		TickInterval: config.TickInterval, EventLimit: config.EventLimit,
@@ -84,21 +87,48 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 	if err != nil {
 		return nil, err
 	}
-	var boot [16]byte
-	if _, err := rand.Read(boot[:]); err != nil {
+	boot, err := randomID()
+	if err != nil {
 		return nil, err
 	}
-	member := mesh.Member{Node: local.Node, Cell: local.Cell, Endpoint: endpoint, Incarnation: hex.EncodeToString(boot[:])}
+	member := mesh.Member{Node: local.Node, Cell: local.Cell, Endpoint: endpoint, Incarnation: boot}
 	node := &Node{
-		config: config, assignment: local, member: member, directory: directory, http: client, space: space,
+		config: config, assignment: local, member: member, http: client, space: space,
 		topology: layout, public: public, byCell: byCell, routes: make(map[foundation.EntityID]route),
 		feed:  meshreplica.NewFeed(member.Incarnation, config.HistoryLimit),
 		cache: meshreplica.NewCache(config.CacheLimit, config.CacheMaxAge),
 	}
-	if err := directory.Register(ctx, member); err != nil {
+	if len(config.StoreEndpoints) > 0 {
+		kv, err := authoritykv.NewEtcd(config.StoreEndpoints, client)
+		if err != nil {
+			return nil, err
+		}
+		node.store, err = authority.New(kv, fmt.Sprintf("%d:%s:%s", len(config.World), config.World, config.Space))
+		if err != nil {
+			return nil, err
+		}
+		node.known = make(map[foundation.EntityID]knownProjection)
+		if err := node.store.Attach(ctx, member); err != nil {
+			return nil, err
+		}
+		return node, nil
+	}
+	node.directory, err = meshdir.NewClient(directoryURL, config.Secret, client)
+	if err != nil {
+		return nil, err
+	}
+	if err := node.directory.Register(ctx, member); err != nil {
 		return nil, err
 	}
 	return node, nil
+}
+
+func randomID() (string, error) {
+	var data [16]byte
+	if _, err := rand.Read(data[:]); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(data[:]), nil
 }
 
 func (n *Node) identity() mesh.Identity {
@@ -106,19 +136,29 @@ func (n *Node) identity() mesh.Identity {
 }
 
 func (n *Node) Close(ctx context.Context) error {
+	if n.store != nil {
+		return n.store.Detach(ctx, n.identity())
+	}
 	return n.directory.Unregister(ctx, n.identity())
 }
 
 func (n *Node) Run(ctx context.Context) error {
 	t := time.NewTicker(n.config.TickInterval)
 	defer t.Stop()
+	var warned time.Time
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-t.C:
 			if err := n.tick(ctx); err != nil {
-				return err
+				if n.store == nil || ctx.Err() != nil {
+					return err
+				}
+				if time.Since(warned) >= time.Second {
+					slog.Warn("durable tick deferred", "node", n.member.Node, "error", err)
+					warned = time.Now()
+				}
 			}
 		}
 	}
@@ -127,6 +167,9 @@ func (n *Node) Run(ctx context.Context) error {
 func (n *Node) tick(ctx context.Context) error {
 	n.writes.Lock()
 	defer n.writes.Unlock()
+	if n.store != nil {
+		return n.durableTick(ctx)
+	}
 	if _, err := n.space.Step(ctx); err != nil {
 		return err
 	}
@@ -142,6 +185,21 @@ func (n *Node) Spawn(ctx context.Context, spec entity.Spec) (mesh.Authority, err
 	}
 	n.writes.Lock()
 	defer n.writes.Unlock()
+	if n.store != nil {
+		record, err := n.store.Create(ctx, n.identity(), spec)
+		if err != nil && record.Authority.Entity != 0 && record.Fencing != "" {
+			check, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+			verified, readErr := n.store.Get(check, record.Authority.Entity)
+			cancel()
+			if readErr == nil && verified.Fencing == record.Fencing {
+				record, err = verified, nil
+			}
+		}
+		if err != nil {
+			return mesh.Authority{}, err
+		}
+		return record.Authority, n.install(record)
+	}
 	a, err := n.directory.Allocate(ctx, n.identity())
 	if err != nil {
 		return mesh.Authority{}, err
@@ -154,6 +212,14 @@ func (n *Node) Spawn(ctx context.Context, spec entity.Spec) (mesh.Authority, err
 }
 
 func (n *Node) Apply(ctx context.Context, command entity.Command) error {
+	if n.store != nil {
+		id, err := randomID()
+		if err != nil {
+			return err
+		}
+		_, err = n.Command(ctx, mesh.CommandRequest{ID: id, Command: command})
+		return err
+	}
 	if err := command.Validate(); err != nil {
 		return err
 	}
@@ -176,11 +242,10 @@ func (n *Node) Apply(ctx context.Context, command entity.Command) error {
 	if err != nil {
 		n.forget(command.Target)
 	}
-	var status *mesh.HTTPError
-	if err != nil && !errors.As(err, &status) {
-		return fmt.Errorf("%w: %w", ErrPeerUnavailable, err)
+	if err != nil {
+		return peerCommandError(err)
 	}
-	return err
+	return nil
 }
 
 func (n *Node) applyLocal(ctx context.Context, request mesh.RoutedCommand) error {

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -23,6 +24,7 @@ func run(args []string) error {
 	nodeID := flags.String("node", "", "assigned mesh node ID")
 	listen := flags.String("listen", "127.0.0.1:8080", "mesh listen address")
 	advertise := flags.String("advertise", "", "mesh URL reachable by peers")
+	storeURL := flags.String("store", "", "comma-separated etcd HTTP gateway URLs for durable authority")
 	directory := flags.String("directory", "http://127.0.0.1:8040", "directory URL")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -39,6 +41,9 @@ func run(args []string) error {
 	config, err := mesh.LoadConfig(*configPath)
 	if err != nil {
 		return err
+	}
+	if *storeURL != "" {
+		config.StoreEndpoints = strings.Split(*storeURL, ",")
 	}
 	listener, err := net.Listen("tcp", *listen)
 	if err != nil {

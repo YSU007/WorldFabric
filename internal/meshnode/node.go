@@ -21,6 +21,7 @@ import (
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/internal/meshdir"
 	"distributed_world_engine/internal/meshreplica"
+	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -234,7 +235,9 @@ func (n *Node) Run(ctx context.Context) error {
 				sweptObservations = started
 			}
 			n.load.tickLag.Store(int64(started.Sub(scheduled)))
-			err := n.tick(ctx)
+			tickCtx, endTick := telemetry.StartWorkerSpan(ctx, "world.tick")
+			err := n.tick(tickCtx)
+			endTick(err)
 			if errors.Is(err, ErrInactiveCell) || errors.Is(err, errFrozenCell) {
 				n.loaded.Store(false)
 				continue

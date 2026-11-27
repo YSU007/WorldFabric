@@ -18,6 +18,7 @@ import (
 	"distributed_world_engine/engine/world"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -203,14 +204,18 @@ func (n *Node) durableTick(ctx context.Context) error {
 		return failures
 	}
 	jobStart := time.Now()
-	witnessedTopology, jobFailures := n.runTickJobs(ctx, sample.records, sample.jobs, sample.now)
+	jobCtx, endJobs := telemetry.StartWorkerSpan(ctx, "world.tick.entity_jobs")
+	witnessedTopology, jobFailures := n.runTickJobs(jobCtx, sample.records, sample.jobs, sample.now)
+	endJobs(jobFailures)
 	n.load.observeTickStage(tickStageEntityJobs, jobStart, jobFailures)
 	publishStart := time.Now()
+	publishCtx, endPublish := telemetry.StartWorkerSpan(ctx, "world.tick.publish")
 	// Slow jobs and motion readbacks can load fresh canonical rows after
 	// sampling. Revision-acknowledged motion results were built under the
 	// transaction's topology fence.
 	if len(sample.jobs) != 0 || sample.motionReadback {
-		if err := n.checkTickProjectionTopology(ctx, sample.topologyRevision, witnessedTopology); err != nil {
+		if err := n.checkTickProjectionTopology(publishCtx, sample.topologyRevision, witnessedTopology); err != nil {
+			endPublish(err)
 			n.load.observeTickStage(tickStagePublish, publishStart, err)
 			return errors.Join(failures, jobFailures, err)
 		}
@@ -225,6 +230,7 @@ func (n *Node) durableTick(ctx context.Context) error {
 	if publishErr == nil {
 		n.markProjectedTopology(sample.topologyRevision)
 	}
+	endPublish(publishErr)
 	n.load.observeTickStage(tickStagePublish, publishStart, publishErr)
 	return errors.Join(failures, jobFailures, publishErr)
 }
@@ -250,6 +256,7 @@ func (n *Node) checkTickProjectionTopology(ctx context.Context, sampled, witness
 // A slow job, including an oversized batch fallback, never executes here.
 func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	sampleStart := time.Now()
+	sampleCtx, endSample := telemetry.StartWorkerSpan(ctx, "world.tick.sample")
 	n.motionMu.Lock()
 	defer n.motionMu.Unlock()
 	n.load.motionLockWait[motionLockTick].observe(time.Since(sampleStart))
@@ -266,11 +273,12 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 		_, cachedAdmission = n.activeAssignment(cached)
 	}
 	if !revisioned || cachedAdmission != nil {
-		before, err = n.currentTopology(ctx)
+		before, err = n.currentTopology(sampleCtx)
 		if err == nil {
 			_, err = n.activeAssignment(before)
 		}
 		if err != nil {
+			endSample(err)
 			n.load.observeTickStage(tickStageSample, sampleStart, err)
 			return nil, err
 		}
@@ -281,18 +289,18 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	if n.workIndex != nil {
 		switch {
 		case n.config.RevisionHintedWorkRead:
-			work, workTopology, workStats, err = n.workIndex.ListForRevisionHintedFusedTick(ctx, n.identity(), integrate)
+			work, workTopology, workStats, err = n.workIndex.ListForRevisionHintedFusedTick(sampleCtx, n.identity(), integrate)
 		case n.config.FusedWorkTickRead:
-			work, workTopology, workStats, err = n.workIndex.ListForFusedTick(ctx, n.identity(), integrate)
+			work, workTopology, workStats, err = n.workIndex.ListForFusedTick(sampleCtx, n.identity(), integrate)
 		default:
-			work, workTopology, workStats, err = n.workIndex.ListForTick(ctx, n.identity(), integrate)
+			work, workTopology, workStats, err = n.workIndex.ListForTick(sampleCtx, n.identity(), integrate)
 		}
 		if n.config.FusedWorkTickRead {
 			n.load.workTickSample.observeFusion(workStats)
 		}
 		records, revision = work.Records, work.Revision
 	} else {
-		records, revision, err = n.store.ListTickRevision(ctx, integrate)
+		records, revision, err = n.store.ListTickRevision(sampleCtx, integrate)
 	}
 	var top *meshTopology
 	var writer *authority.MotionWriter
@@ -301,16 +309,18 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	topologyAttempted := err == nil
 	if topologyAttempted {
 		withMotion := integrate && n.hasLocalMotion(records, now)
-		top, writer, err = n.sampledTopology(ctx, before, revision, revisioned, withMotion, workTopology)
+		top, writer, err = n.sampledTopology(sampleCtx, before, revision, revisioned, withMotion, workTopology)
 	}
 	if workStats.MarkerAttempted {
 		n.load.workTickSample.observe(workStats, topologyAttempted, workTopology != nil)
 	}
+	endSample(err)
 	n.load.observeTickStage(tickStageSample, sampleStart, err)
 	if err != nil {
 		return nil, err
 	}
 	motionStart := time.Now()
+	motionCtx, endMotion := telemetry.StartWorkerSpan(ctx, "world.tick.motion_batch")
 	var failures error
 	var motionReadback bool
 	var pending [authority.MaxMotionBatch]authority.Record
@@ -320,7 +330,7 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	size := 0
 	flush := func() {
 		if size != 0 {
-			readback, err := n.flushMotion(ctx, writer, records, pending[:size], indices[:size], now, &jobs)
+			readback, err := n.flushMotion(motionCtx, writer, records, pending[:size], indices[:size], now, &jobs)
 			motionReadback = motionReadback || readback
 			if err != nil {
 				failures = errors.Join(failures, err)
@@ -331,6 +341,7 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 	for i, record := range records {
 		if err := ctx.Err(); err != nil {
 			failures = errors.Join(failures, err)
+			endMotion(failures)
 			n.load.observeTickStage(tickStageMotionBatch, motionStart, failures)
 			return nil, failures
 		}
@@ -357,6 +368,7 @@ func (n *Node) sampleAndMove(ctx context.Context) (*motionTick, error) {
 		}
 	}
 	flush()
+	endMotion(failures)
 	n.load.observeTickStage(tickStageMotionBatch, motionStart, failures)
 	return &motionTick{
 		records: records, work: work, jobs: jobs, now: now, topologyRevision: top.revision, motionReadback: motionReadback,

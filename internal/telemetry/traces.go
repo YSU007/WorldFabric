@@ -1,6 +1,7 @@
 package telemetry
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
@@ -8,8 +9,9 @@ import (
 )
 
 const (
-	serverSpan = 2
-	clientSpan = 3
+	internalSpan = 1
+	serverSpan   = 2
+	clientSpan   = 3
 
 	sampledFlag     = 1
 	hasRemoteParent = 1 << 8
@@ -18,6 +20,16 @@ const (
 )
 
 type spanKey struct{}
+
+type activeTrace struct {
+	span      spanContext
+	telemetry *Telemetry
+}
+
+func traceFromContext(ctx context.Context) activeTrace {
+	trace, _ := ctx.Value(spanKey{}).(activeTrace)
+	return trace
+}
 
 type spanContext struct {
 	trace  [16]byte
@@ -124,12 +136,11 @@ func stringAttribute(key, value string) attribute {
 	return attribute{Key: key, Value: attrValue{String: value}}
 }
 
-func httpSpan(current, parent spanContext, kind uint8, method, route string, status int, start, end time.Time) traceSpan {
+func newTraceSpan(current, parent spanContext, kind uint8, name string, start, end time.Time) traceSpan {
 	result := traceSpan{
 		TraceID: hex.EncodeToString(current.trace[:]), SpanID: hex.EncodeToString(current.span[:]),
-		Flags: uint32(current.flags), Kind: kind, Name: method,
+		Flags: uint32(current.flags), Kind: kind, Name: name,
 		StartTime: start.UnixNano(), EndTime: start.Add(end.Sub(start)).UnixNano(),
-		Attributes: make([]attribute, 0, 3),
 	}
 	if parent.valid() {
 		result.ParentSpanID = hex.EncodeToString(parent.span[:])
@@ -138,6 +149,12 @@ func httpSpan(current, parent spanContext, kind uint8, method, route string, sta
 			result.Flags |= parentIsRemote
 		}
 	}
+	return result
+}
+
+func httpSpan(current, parent spanContext, kind uint8, method, route string, status int, start, end time.Time) traceSpan {
+	result := newTraceSpan(current, parent, kind, method, start, end)
+	result.Attributes = make([]attribute, 0, 3)
 	result.Attributes = append(result.Attributes, stringAttribute("http.request.method", method))
 	if route != "" && route != "unknown" {
 		result.Name += " " + route

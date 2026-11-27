@@ -12,6 +12,7 @@ import (
 	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -132,7 +133,9 @@ func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Re
 	return batch, err
 }
 
-func (n *Node) runTickHandoffBatch(ctx context.Context, records []authority.Record, task tickHandoffTask, now time.Time) (int64, error) {
+func (n *Node) runTickHandoffBatch(ctx context.Context, records []authority.Record, task tickHandoffTask, now time.Time) (_ int64, handoffErr error) {
+	ctx, endHandoff := telemetry.StartWorkerSpan(ctx, "world.handoff.batch")
+	defer func() { endHandoff(handoffErr) }()
 	started := time.Now()
 	batch, err := n.beginTickHandoffBatch(ctx, records, task, now)
 	n.load.observeHandoffBatchStage(handoffBatchPrepare, started, err)
@@ -233,7 +236,9 @@ func (n *Node) executeHandoffBatch(ctx context.Context, records []authority.Reco
 	return 0, nil
 }
 
-func (n *Node) reconcileHandoffBatch(ctx context.Context, records []authority.Record, batch tickHandoffBatch, cause error) error {
+func (n *Node) reconcileHandoffBatch(ctx context.Context, records []authority.Record, batch tickHandoffBatch, cause error) (reconcileErr error) {
+	ctx, endReconcile := telemetry.StartWorkerSpan(ctx, "world.handoff.reconcile")
+	defer func() { endReconcile(reconcileErr) }()
 	ids := make([]foundation.EntityID, len(batch.notice.Moves))
 	for i, item := range batch.notice.Moves {
 		ids[i] = item.Entity

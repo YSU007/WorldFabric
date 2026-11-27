@@ -10,6 +10,7 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/telemetry"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -24,7 +25,9 @@ func unfinished(stage authority.Stage) bool {
 	}
 }
 
-func (n *Node) moveAuthority(ctx context.Context, top *meshTopology, current authority.Record, cell foundation.CellID, update authority.Update) (authority.Record, error) {
+func (n *Node) moveAuthority(ctx context.Context, top *meshTopology, current authority.Record, cell foundation.CellID, update authority.Update) (_ authority.Record, handoffErr error) {
+	ctx, endHandoff := telemetry.StartWorkerSpan(ctx, "world.handoff")
+	defer func() { endHandoff(handoffErr) }()
 	if existing := current.Migration; existing != nil && unfinished(existing.Stage) {
 		return authority.Record{}, authority.ErrFrozen
 	}

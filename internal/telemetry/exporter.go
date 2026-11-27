@@ -3,6 +3,7 @@ package telemetry
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,7 +26,7 @@ const (
 )
 
 type exporter struct {
-	service  string
+	resource resource
 	endpoint string
 	client   http.Client
 	ctx      context.Context
@@ -51,9 +52,20 @@ func newExporter(service, endpoint string) (*exporter, error) {
 		return nil, errors.New("the OTLP service name must have between 1 and 128 bytes")
 	}
 
+	var id [16]byte
+	if _, err := rand.Read(id[:]); err != nil {
+		return nil, fmt.Errorf("generate OTLP service instance ID: %w", err)
+	}
+	id[6] = (id[6] & 0x0f) | 0x40
+	id[8] = (id[8] & 0x3f) | 0x80
+	instance := fmt.Sprintf("%x-%x-%x-%x-%x", id[:4], id[4:6], id[6:8], id[8:10], id[10:])
 	ctx, cancel := context.WithCancel(context.Background())
 	e := &exporter{
-		service: service, endpoint: u.String(), ctx: ctx, cancel: cancel,
+		resource: resource{Attributes: []attribute{
+			stringAttribute("service.name", service),
+			stringAttribute("service.instance.id", instance),
+		}},
+		endpoint: u.String(), ctx: ctx, cancel: cancel,
 		queue: make(chan traceSpan, traceQueueCapacity), done: make(chan struct{}),
 		client: http.Client{
 			Timeout: traceExportTimeout,
@@ -180,7 +192,7 @@ func (e *exporter) export(spans []traceSpan) {
 
 func (e *exporter) send(spans []traceSpan) (uint64, error) {
 	payload, err := json.Marshal(exportRequest{ResourceSpans: []resourceSpans{{
-		Resource:   resource{Attributes: []attribute{stringAttribute("service.name", e.service)}},
+		Resource:   e.resource,
 		ScopeSpans: []scopeSpans{{Scope: scope{Name: "distributed_world_engine/http"}, Spans: spans}},
 	}}})
 	if err != nil {

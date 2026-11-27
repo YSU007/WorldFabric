@@ -84,7 +84,7 @@ func run(args []string) error {
 	requests := make(chan error, 1)
 	tickCtx, stopTicks := context.WithCancel(ctx)
 	defer stopTicks()
-	go func() { ticks <- node.Run(tickCtx) }()
+	go func() { ticks <- node.Run(capture.WithWorkerTracing(tickCtx)) }()
 	go func() { requests <- server.Serve(listener) }()
 	slog.Info("mesh worker ready", "node", *nodeID, "address", listener.Addr().String())
 	var terminal error

@@ -32,6 +32,7 @@ type capturedSpan struct {
 func TestOTLPTraceContextAcrossAuthenticatedServices(t *testing.T) {
 	var mu sync.Mutex
 	byService := make(map[string][]capturedSpan)
+	instances := make(map[string]string)
 	collector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/traces" || r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/json" {
 			t.Errorf("unexpected OTLP request: method=%s path=%s content=%s", r.Method, r.URL.Path, r.Header.Get("Content-Type"))
@@ -64,12 +65,26 @@ func TestOTLPTraceContextAcrossAuthenticatedServices(t *testing.T) {
 			return
 		}
 		for _, resource := range payload.ResourceSpans {
-			if len(resource.Resource.Attributes) != 1 || resource.Resource.Attributes[0].Key != "service.name" {
-				t.Error("missing service resource")
+			var service, instance string
+			for _, attr := range resource.Resource.Attributes {
+				switch attr.Key {
+				case "service.name":
+					service = attr.Value.String
+				case "service.instance.id":
+					instance = attr.Value.String
+				}
+			}
+			if service == "" || len(instance) != 36 || instance[14] != '4' || !strings.ContainsRune("89ab", rune(instance[19])) {
+				t.Error("invalid OTLP service resource")
 				continue
 			}
-			service := resource.Resource.Attributes[0].Value.String
 			mu.Lock()
+			for name, previous := range instances {
+				if (name == service) != (previous == instance) {
+					t.Error("OTLP instance ID changed for a service or is shared by different instances")
+				}
+			}
+			instances[service] = instance
 			for _, scope := range resource.ScopeSpans {
 				byService[service] = append(byService[service], scope.Spans...)
 			}

@@ -1,4 +1,4 @@
-// Package telemetry instruments HTTP services and their internal HTTP clients.
+// Package telemetry instruments HTTP services, internal HTTP clients, and Worker operations.
 package telemetry
 
 import (
@@ -47,7 +47,7 @@ func (t *Telemetry) WrapTrusted(next http.Handler, trust func(*http.Request) boo
 				parent = parseTraceparent(values[0])
 			}
 			span = newSpanContext(parent)
-			r = r.WithContext(context.WithValue(r.Context(), spanKey{}, span))
+			r = r.WithContext(context.WithValue(r.Context(), spanKey{}, activeTrace{span: span, telemetry: t}))
 		}
 
 		writer := &responseWriter{ResponseWriter: w}
@@ -160,7 +160,7 @@ type tracedTransport struct {
 
 func (t *tracedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	start := time.Now()
-	parent, _ := req.Context().Value(spanKey{}).(spanContext)
+	parent := traceFromContext(req.Context()).span
 	span := newSpanContext(parent)
 	out := req.Clone(req.Context())
 	if out.Header == nil {

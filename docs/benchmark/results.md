@@ -69,3 +69,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 移交 Prepare 分段和单 Worker、SLG 规模对照](phase-9-handoff-prepare-window-results.md)
 
 [Phase 9 正式负载窗内的回环 Worker CPU 剖析](phase-9-loopback-worker-cpu-results.md)
+
+[Phase 9 批量移交 Prepare 读取与回环候选实验](phase-9-prepare-read-experiment.md)

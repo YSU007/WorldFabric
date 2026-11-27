@@ -403,4 +403,17 @@
 | Risks | 同机进程共享资源。CPU 采样无法量化外部存储的等待时间。 |
 | Next Phase | 从 MMO 活跃节点核对 CPU、持久移交阶段及 Worker 节拍。 |
 
+## Phase 9 · 跨 Cell Prepare 读取实验
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 对照 Tick 快照和按修订过滤的精确读。候选保存在本机实验分支。 |
+| Code Changes | 交付基准和候选记录。主分支继续使用已发布的 Prepare。 |
+| Architecture Decisions | 候选沿用同一权威提交围栏及未知结果的原迁移 ID 对账。 |
+| Test Results | 快照候选通过全量测试。混合读取通过定向竞态及真实 etcd 压缩回归。 |
+| Benchmark Results | 混合读取降低受控读响应大小。两种候选的四、八 Worker MMO 均未通过 18 Hz 门槛。 [测量记录](../benchmark/phase-9-prepare-read-experiment.md) |
+| Known Limitations | 两个真实场景均是单机且每组合运行一次。采样窗口内交接次数和客户端回合进度存在差异。 |
+| Risks | 小负载记录的读取过滤耗时可能高于完整读取。仅压缩读响应无法消除连续存储往返。 |
+| Next Phase | 测量热点 Worker CPU 和移交阶段，评估在权威 CAS 内直接证明目标 Ready。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

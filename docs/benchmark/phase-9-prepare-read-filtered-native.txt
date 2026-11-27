@@ -1,0 +1,37 @@
+14eacc6a4c6eae7183e51f1cd55086728c09427a
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:49617 DWE_TEST_ETCD=http://127.0.0.1:49617 env GOMAXPROCS=2 go test -p 1 ./internal/authority -run ^$ -bench ^BenchmarkNativeTickHandoffPrepare(HotStale|Small|SmallHotStale)?$ -benchmem -benchtime=20x -count=3
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeTickHandoffPrepare/full-read-2      	      20	  12841729 ns/op	    207176 request_B/op	    102313 response_B/op	         2.000 txn_http/op	 1905978 B/op	    1052 allocs/op
+BenchmarkNativeTickHandoffPrepare/full-read-2      	      20	  10768721 ns/op	    207191 request_B/op	    102401 response_B/op	         2.000 txn_http/op	 1909215 B/op	    1069 allocs/op
+BenchmarkNativeTickHandoffPrepare/full-read-2      	      20	  12909952 ns/op	    207191 request_B/op	    102401 response_B/op	         2.000 txn_http/op	 1840363 B/op	    1071 allocs/op
+BenchmarkNativeTickHandoffPrepare/tick-sample-2    	      20	  11851167 ns/op	    209601 request_B/op	      4303 response_B/op	         2.000 txn_http/op	 1561175 B/op	     950 allocs/op
+BenchmarkNativeTickHandoffPrepare/tick-sample-2    	      20	  10865533 ns/op	    209603 request_B/op	      4303 response_B/op	         2.000 txn_http/op	 1561652 B/op	     955 allocs/op
+BenchmarkNativeTickHandoffPrepare/tick-sample-2    	      20	  11513906 ns/op	    209605 request_B/op	      4303 response_B/op	         2.000 txn_http/op	 1567533 B/op	     954 allocs/op
+BenchmarkNativeTickHandoffPrepareHotStale/full-read-2         	      20	  15541698 ns/op	    207193 request_B/op	    102401 response_B/op	         2.000 txn_http/op	 1889198 B/op	    1054 allocs/op
+BenchmarkNativeTickHandoffPrepareHotStale/full-read-2         	      20	  15537604 ns/op	    207191 request_B/op	    102401 response_B/op	         2.000 txn_http/op	 1886198 B/op	    1051 allocs/op
+BenchmarkNativeTickHandoffPrepareHotStale/full-read-2         	      20	  15872210 ns/op	    207194 request_B/op	    102427 response_B/op	         2.000 txn_http/op	 1843090 B/op	    1060 allocs/op
+BenchmarkNativeTickHandoffPrepareHotStale/tick-sample-2       	      20	  16917585 ns/op	    209631 request_B/op	     28891 response_B/op	         2.000 txn_http/op	 1636238 B/op	     983 allocs/op
+BenchmarkNativeTickHandoffPrepareHotStale/tick-sample-2       	      20	  16124521 ns/op	    209632 request_B/op	     28891 response_B/op	         2.000 txn_http/op	 1630570 B/op	     973 allocs/op
+BenchmarkNativeTickHandoffPrepareHotStale/tick-sample-2       	      20	  14174258 ns/op	    209632 request_B/op	     28891 response_B/op	         2.000 txn_http/op	 1633723 B/op	     982 allocs/op
+BenchmarkNativeTickHandoffPrepareSmall/full-read-2            	      20	  12109652 ns/op	     32748 request_B/op	     15221 response_B/op	         2.000 txn_http/op	  364660 B/op	    1038 allocs/op
+BenchmarkNativeTickHandoffPrepareSmall/full-read-2            	      20	   6741973 ns/op	     32750 request_B/op	     15221 response_B/op	         2.000 txn_http/op	  364442 B/op	    1038 allocs/op
+BenchmarkNativeTickHandoffPrepareSmall/full-read-2            	      20	   6256346 ns/op	     32750 request_B/op	     15221 response_B/op	         2.000 txn_http/op	  364856 B/op	    1041 allocs/op
+BenchmarkNativeTickHandoffPrepareSmall/tick-sample-2          	      20	   9613979 ns/op	     35174 request_B/op	      4363 response_B/op	         2.000 txn_http/op	  321165 B/op	     930 allocs/op
+BenchmarkNativeTickHandoffPrepareSmall/tick-sample-2          	      20	   9512321 ns/op	     35174 request_B/op	      4363 response_B/op	         2.000 txn_http/op	  331197 B/op	     932 allocs/op
+BenchmarkNativeTickHandoffPrepareSmall/tick-sample-2          	      20	  11683977 ns/op	     35174 request_B/op	      4359 response_B/op	         2.000 txn_http/op	  331433 B/op	     939 allocs/op
+BenchmarkNativeTickHandoffPrepareSmallHotStale/full-read-2    	      20	  11565071 ns/op	     32748 request_B/op	     15221 response_B/op	         2.000 txn_http/op	  368350 B/op	    1044 allocs/op
+BenchmarkNativeTickHandoffPrepareSmallHotStale/full-read-2    	      20	  11658604 ns/op	     32750 request_B/op	     15221 response_B/op	         2.000 txn_http/op	  369030 B/op	    1042 allocs/op
+BenchmarkNativeTickHandoffPrepareSmallHotStale/full-read-2    	      20	   7924283 ns/op	     32748 request_B/op	     15221 response_B/op	         2.000 txn_http/op	  369984 B/op	    1039 allocs/op
+BenchmarkNativeTickHandoffPrepareSmallHotStale/tick-sample-2  	      20	  11364690 ns/op	     35176 request_B/op	      7075 response_B/op	         2.000 txn_http/op	  356620 B/op	     972 allocs/op
+BenchmarkNativeTickHandoffPrepareSmallHotStale/tick-sample-2  	      20	  10950460 ns/op	     35175 request_B/op	      7075 response_B/op	         2.000 txn_http/op	  357329 B/op	     970 allocs/op
+BenchmarkNativeTickHandoffPrepareSmallHotStale/tick-sample-2  	      20	  10239975 ns/op	     35174 request_B/op	      7075 response_B/op	         2.000 txn_http/op	  355890 B/op	     971 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	28.158s

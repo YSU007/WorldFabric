@@ -1,0 +1,19 @@
+dbd968faf59ddca1a5800ed15db0ea7f609b8be8
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:51177 DWE_TEST_ETCD=http://127.0.0.1:51177 env GOMAXPROCS=2 go test ./internal/authority -run ^$ -bench ^BenchmarkNativeTickHandoffPrepare$ -benchmem -benchtime=20x -count=3
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeTickHandoffPrepare/full-read-2         	      20	   9556152 ns/op	    207176 request_B/op	    102315 response_B/op	         2.000 txn_http/op	 1880224 B/op	    1039 allocs/op
+BenchmarkNativeTickHandoffPrepare/full-read-2         	      20	  11471619 ns/op	    207192 request_B/op	    102399 response_B/op	         2.000 txn_http/op	 1904280 B/op	    1056 allocs/op
+BenchmarkNativeTickHandoffPrepare/full-read-2         	      20	  12970210 ns/op	    207193 request_B/op	    102399 response_B/op	         2.000 txn_http/op	 1901649 B/op	    1060 allocs/op
+BenchmarkNativeTickHandoffPrepare/tick-sample-2       	      20	  11311735 ns/op	    205501 request_B/op	      3569 response_B/op	         2.000 txn_http/op	 1536935 B/op	     861 allocs/op
+BenchmarkNativeTickHandoffPrepare/tick-sample-2       	      20	   8990867 ns/op	    205499 request_B/op	      3569 response_B/op	         2.000 txn_http/op	 1532645 B/op	     864 allocs/op
+BenchmarkNativeTickHandoffPrepare/tick-sample-2       	      20	   9139888 ns/op	    205499 request_B/op	      3569 response_B/op	         2.000 txn_http/op	 1513916 B/op	     862 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	5.522s

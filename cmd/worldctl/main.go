@@ -40,12 +40,16 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	space := flags.String("space", "", "durable space ID")
 	endpoints := flags.String("store", "", "comma-separated authority endpoints")
 	timeout := flags.Duration("timeout", 30*time.Second, "operation deadline")
-	var after int64
-	var floor, id uint64
+	var after authority.JournalCursor
+	var cursorMode bool
+	var afterEntity, floor, id uint64
 	var migrationID string
 	switch subcommand {
 	case "journal":
-		flags.Int64Var(&after, "after", 0, "last successfully consumed KV revision")
+		flags.Int64Var(&after.Revision, "after", 0, "last successfully consumed KV revision")
+		flags.BoolVar(&cursorMode, "cursor-mode", false, "enable receipt cursors within a KV revision")
+		flags.Uint64Var(&afterEntity, "after-entity", 0, "entity ID of the last consumed receipt")
+		flags.StringVar(&after.ID, "after-id", "", "command ID of the last consumed receipt")
 	case "reserve-entity-ids":
 		flags.Uint64Var(&floor, "floor", 0, "greatest ID issued before disaster recovery")
 	case "inspect-migration":
@@ -57,7 +61,19 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || *world == "" || *space == "" || after < 0 || *timeout <= 0 ||
+	var entitySet, commandSet bool
+	flags.Visit(func(option *flag.Flag) {
+		switch option.Name {
+		case "after-entity":
+			entitySet = true
+		case "after-id":
+			commandSet = true
+		}
+	})
+	partialCursor := entitySet || commandSet
+	invalidCursor := partialCursor && (!cursorMode || !entitySet || !commandSet || after.Revision == 0 || afterEntity == 0 || after.ID == "")
+	after.Entity = foundation.EntityID(afterEntity)
+	if flags.NArg() != 0 || *world == "" || *space == "" || after.Revision < 0 || invalidCursor || *timeout <= 0 ||
 		(subcommand == "reserve-entity-ids" && floor == 0) ||
 		(subcommand == "inspect-migration" && (id == 0 || migrationID == "")) {
 		return errors.New("invalid worldctl arguments")
@@ -89,7 +105,16 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 			Floor foundation.EntityID `json:"entity_id_floor"`
 		}{Floor: reserved})
 	}
-	last, err := store.ReplayJournal(ctx, after, func(entry authority.JournalEntry) error { return encoder.Encode(entry) })
+	visit := func(entry authority.JournalEntry) error { return encoder.Encode(entry) }
+	if cursorMode {
+		last, err := store.ReplayJournalFrom(ctx, after, visit)
+		if err != nil {
+			position, _ := json.Marshal(last) // A cursor contains only a revision, entity and command ID.
+			return fmt.Errorf("journal stopped after cursor %s: %w", position, err)
+		}
+		return nil
+	}
+	last, err := store.ReplayJournal(ctx, after.Revision, visit)
 	if err != nil {
 		return fmt.Errorf("journal stopped after revision %d: %w", last, err)
 	}

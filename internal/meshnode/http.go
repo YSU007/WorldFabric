@@ -98,7 +98,16 @@ func (n *Node) replicaFrame(ctx context.Context, request mesh.ReplicaRequest) (m
 	if err := n.hydrateTopology(ctx, top); err != nil {
 		return mesh.ReplicaFrame{}, err
 	}
-	return n.feed.Frame(request)
+	frame, err := n.feed.Frame(request)
+	if err != nil {
+		return mesh.ReplicaFrame{}, err
+	}
+	if n.store != nil {
+		if err := n.requireProjectionTopology(ctx, top.revision); err != nil {
+			return mesh.ReplicaFrame{}, err
+		}
+	}
+	return frame, nil
 }
 
 func readRequest(w http.ResponseWriter, r *http.Request, secret string, dest any) bool {

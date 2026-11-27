@@ -178,3 +178,32 @@ func TestTopologyAdmissionDiscardsRacingWorkAtSameVersion(t *testing.T) {
 		t.Fatalf("first query after same-version thaw lost the stationary row: %+v, %v", views, err)
 	}
 }
+
+func TestTopologyAdmissionInvalidatesQueryThatRacedWithFreeze(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	fixture := newControlledHandoff(t, ctx, authoritykv.NewMemory(), 1, false)
+	west, east := fixture.nodes[0], fixture.nodes[1]
+	top, err := east.currentTopology(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	westRegion := foundation.Bounds{
+		Min: foundation.Vec2{X: -1.5},
+		Max: foundation.Vec2{X: -.5, Y: handoffCohortWidth},
+	}
+	transport := east.http.Transport
+	east.http.Transport = readyTransport(func(req *http.Request) (*http.Response, error) {
+		reply, err := transport.RoundTrip(req)
+		if req.URL.Path == "/internal/v1/replica" && err == nil && reply.StatusCode == http.StatusOK {
+			// The remote cell produced a valid old-generation frame and the
+			// router has yet to finish assembling the current response.
+			writeTopologyAdmission(t, ctx, fixture.kv, fixture.prefix, top.value, west.member.Cell)
+		}
+		return reply, err
+	})
+	views, err := east.Query(ctx, westRegion)
+	if views != nil || !errors.Is(err, ErrTopologyChanging) {
+		t.Fatalf("a mixing query returned a captured frame after the freeze: %d views, %v", len(views), err)
+	}
+}

@@ -100,6 +100,17 @@ func (n *Node) Query(ctx context.Context, bounds foundation.Bounds) ([]entity.Vi
 			merge(replica)
 		}
 	}
+	// A cached peer frame or local projection can outlive the routing
+	// snapshot at the start of this request. Do not publish a mixed view.
+	if n.store != nil {
+		current, err := n.currentTopology(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if current.revision != top.revision {
+			return nil, ErrTopologyChanging
+		}
+	}
 	results := make([]entity.View, 0, len(byID))
 	for _, replica := range byID {
 		results = append(results, replica.View)

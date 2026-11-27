@@ -6,7 +6,7 @@
 docker compose -f deployments/mesh/compose.yaml -f deployments/authority/compose.yaml up --build --wait
 ```
 
-Worker 仍通过两个本机端口对外提供 API。可按[基础 Mesh 部署](../mesh/README.md)调整端口和样例配置。单成员 etcd 与 Coordinator 均通过容器网络访问。etcd 使用独立目录卷保存实体权威、状态、命令回执和定时器。
+Worker 仍通过两个本机端口对外提供 API。可按[基础 Mesh 部署](../mesh/README.md)调整端口和样例配置。单成员 etcd 与 Coordinator 均通过容器网络访问。etcd 使用独立目录卷保存实体权威、状态、命令回执和定时器。 对同 Cell 运动负载可在 Worker 的 Mesh JSON 配置 `durable_motion_batch_size`。 [参数、边界与测试结果](../../docs/architecture/durable-mesh.md)
 
 在 west 创建一个实体。
 

@@ -1,0 +1,30 @@
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+=== RUN   TestDurableMotionGroupsOverlapAndIsolateUnknownResult
+--- PASS: TestDurableMotionGroupsOverlapAndIsolateUnknownResult (0.03s)
+=== RUN   TestDurableMotionGroupsNativeAppliedUnknown
+--- PASS: TestDurableMotionGroupsNativeAppliedUnknown (0.77s)
+=== RUN   TestDurableMotionGroupsJoinOnCancelAndBoundToWave
+--- PASS: TestDurableMotionGroupsJoinOnCancelAndBoundToWave (0.03s)
+=== RUN   TestDurableMotionGroupsPreserveScalarFallbackAndTimerOrder
+--- PASS: TestDurableMotionGroupsPreserveScalarFallbackAndTimerOrder (0.38s)
+=== RUN   TestDurableMotionGroupsOverlapAndIsolateUnknownResult
+--- PASS: TestDurableMotionGroupsOverlapAndIsolateUnknownResult (0.02s)
+=== RUN   TestDurableMotionGroupsNativeAppliedUnknown
+--- PASS: TestDurableMotionGroupsNativeAppliedUnknown (0.55s)
+=== RUN   TestDurableMotionGroupsJoinOnCancelAndBoundToWave
+--- PASS: TestDurableMotionGroupsJoinOnCancelAndBoundToWave (0.02s)
+=== RUN   TestDurableMotionGroupsPreserveScalarFallbackAndTimerOrder
+--- PASS: TestDurableMotionGroupsPreserveScalarFallbackAndTimerOrder (0.37s)
+=== RUN   TestDurableMotionGroupsOverlapAndIsolateUnknownResult
+--- PASS: TestDurableMotionGroupsOverlapAndIsolateUnknownResult (0.02s)
+=== RUN   TestDurableMotionGroupsNativeAppliedUnknown
+--- PASS: TestDurableMotionGroupsNativeAppliedUnknown (0.61s)
+=== RUN   TestDurableMotionGroupsJoinOnCancelAndBoundToWave
+--- PASS: TestDurableMotionGroupsJoinOnCancelAndBoundToWave (0.03s)
+=== RUN   TestDurableMotionGroupsPreserveScalarFallbackAndTimerOrder
+--- PASS: TestDurableMotionGroupsPreserveScalarFallbackAndTimerOrder (0.37s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	4.732s

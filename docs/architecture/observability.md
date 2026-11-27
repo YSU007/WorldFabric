@@ -18,6 +18,7 @@ curl --fail http://127.0.0.1:9090/metrics
 | 持久 Tick 阶段耗时与失败原因 | `dwe_world_durable_tick_stage_duration_seconds`、`dwe_world_durable_tick_stage_failures_total` |
 | 同 Cell 批量运动回执与分批 | `dwe_world_motion_batch_acknowledged_total`、`dwe_world_motion_batch_rows_acknowledged_total`、`dwe_world_motion_batch_splits_total`、`dwe_world_motion_batch_unknown_total` |
 | Tick 批量移交阶段和 Prepare 分段耗时 | `dwe_world_handoff_batch_stage_duration_seconds`、`dwe_world_handoff_batch_prepare_duration_seconds` |
+| 生效的同 Cell 运动实体批上限 | `dwe_world_durable_motion_batch_size` |
 | 持久运动锁等待 | `dwe_world_motion_lock_wait_seconds` |
 | 跨区调用、复制字节与迁移 | `dwe_world_cross_rpc_total`、`dwe_world_replica_bytes_total`、`dwe_world_handoffs_total` |
 | 运行时累计 CPU、内存分配与 GC | `dwe_go_cpu_user_seconds_total`、`dwe_go_heap_allocated_bytes_total`、`dwe_go_gc_pause_seconds_total` |

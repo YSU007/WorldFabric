@@ -1,0 +1,62 @@
+{
+  "motion-serial": {
+    "round_interval_ns": 5000000000,
+    "duration_requested_ns": 60000000000,
+    "rounds_requested": 12,
+    "rounds_completed": 12,
+    "started": 12,
+    "missed": 0,
+    "interrupted": 0,
+    "overran_slot": 0,
+    "max_start_lag_ns": 2116125,
+    "max_allowed_start_lag_ms": 250,
+    "failures": [],
+    "expected_input_attempts": 3072,
+    "input_attempts": 3072
+  },
+  "motion-parallel": {
+    "round_interval_ns": 5000000000,
+    "duration_requested_ns": 60000000000,
+    "rounds_requested": 12,
+    "rounds_completed": 12,
+    "started": 12,
+    "missed": 0,
+    "interrupted": 0,
+    "overran_slot": 0,
+    "max_start_lag_ns": 2044250,
+    "max_allowed_start_lag_ms": 250,
+    "failures": [],
+    "expected_input_attempts": 3072,
+    "input_attempts": 3072
+  },
+  "motion-serial-repeat": {
+    "round_interval_ns": 5000000000,
+    "duration_requested_ns": 60000000000,
+    "rounds_requested": 12,
+    "rounds_completed": 12,
+    "started": 12,
+    "missed": 0,
+    "interrupted": 0,
+    "overran_slot": 0,
+    "max_start_lag_ns": 2065333,
+    "max_allowed_start_lag_ms": 250,
+    "failures": [],
+    "expected_input_attempts": 3072,
+    "input_attempts": 3072
+  },
+  "motion-parallel-repeat": {
+    "round_interval_ns": 5000000000,
+    "duration_requested_ns": 60000000000,
+    "rounds_requested": 12,
+    "rounds_completed": 12,
+    "started": 12,
+    "missed": 0,
+    "interrupted": 0,
+    "overran_slot": 0,
+    "max_start_lag_ns": 2038792,
+    "max_allowed_start_lag_ms": 250,
+    "failures": [],
+    "expected_input_attempts": 3072,
+    "input_attempts": 3072
+  }
+}

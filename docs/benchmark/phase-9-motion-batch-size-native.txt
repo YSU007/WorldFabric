@@ -1,0 +1,18 @@
+=== RUN   TestDurableTickSplitsNativeMotionTransactionLimit
+=== RUN   TestDurableTickSplitsNativeMotionTransactionLimit/default
+    durable_tick_test.go:386: native etcd comparison and write lists [66 34 34] and [64 32 32], explicit rejections [0]
+=== RUN   TestDurableTickSplitsNativeMotionTransactionLimit/larger
+    durable_tick_test.go:386: native etcd comparison and write lists [82 42 22 22 42 22 22] and [80 40 20 20 40 20 20], explicit rejections [0 1 4]
+--- PASS: TestDurableTickSplitsNativeMotionTransactionLimit (1.59s)
+    --- PASS: TestDurableTickSplitsNativeMotionTransactionLimit/default (0.73s)
+    --- PASS: TestDurableTickSplitsNativeMotionTransactionLimit/larger (0.86s)
+=== RUN   TestDurableTickSplitsNativeMotionTransactionLimit
+=== RUN   TestDurableTickSplitsNativeMotionTransactionLimit/default
+    durable_tick_test.go:386: native etcd comparison and write lists [66 34 34] and [64 32 32], explicit rejections [0]
+=== RUN   TestDurableTickSplitsNativeMotionTransactionLimit/larger
+    durable_tick_test.go:386: native etcd comparison and write lists [82 42 22 22 42 22 22] and [80 40 20 20 40 20 20], explicit rejections [0 1 4]
+--- PASS: TestDurableTickSplitsNativeMotionTransactionLimit (1.45s)
+    --- PASS: TestDurableTickSplitsNativeMotionTransactionLimit/default (0.62s)
+    --- PASS: TestDurableTickSplitsNativeMotionTransactionLimit/larger (0.83s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	4.344s

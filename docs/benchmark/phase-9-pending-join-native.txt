@@ -1,0 +1,34 @@
+## Lab fixture compilation corrections
+tests/distributed/gateway_pending_join_test.go:14:2: "time" imported and not used
+internal/gateway/pending_join.go:14:2: "distributed_world_engine/engine/foundation" imported and not used
+
+## Focused native Gateway and peer fault tests
+## Go candidate 817faec07c3569559b6d05a211459c2bf6b32e83
+ok  	distributed_world_engine/engine/profile	(cached)
+ok  	distributed_world_engine/profiles/mmo	(cached)
+ok  	distributed_world_engine/internal/authority	(cached)
+ok  	distributed_world_engine/internal/gateway	(cached)
+ok  	distributed_world_engine/internal/profilemesh	(cached)
+ok  	distributed_world_engine/internal/meshnode	(cached)
+ok  	distributed_world_engine/protocol/mesh	(cached)
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+
+## Native Gateway, peer and legacy admission tests
+=== RUN   TestGatewayRecoversUnclaimedJoinAfterResponseLossAndRestart
+--- PASS: TestGatewayRecoversUnclaimedJoinAfterResponseLossAndRestart (9.32s)
+=== RUN   TestKeyedSpawnSurvivesLostWorkerHTTPResponse
+--- PASS: TestKeyedSpawnSurvivesLostWorkerHTTPResponse (2.24s)
+=== RUN   TestMMOGatewaySessionSurvivesRealWorkerHandoff
+--- PASS: TestMMOGatewaySessionSurvivesRealWorkerHandoff (9.25s)
+=== RUN   TestPendingJoinSurvivesPeerResponseLossAndAuthorityMove
+--- PASS: TestPendingJoinSurvivesPeerResponseLossAndAuthorityMove (2.64s)
+=== RUN   TestGatewayRecoversUnclaimedJoinAfterResponseLossAndRestart
+--- PASS: TestGatewayRecoversUnclaimedJoinAfterResponseLossAndRestart (7.51s)
+=== RUN   TestKeyedSpawnSurvivesLostWorkerHTTPResponse
+--- PASS: TestKeyedSpawnSurvivesLostWorkerHTTPResponse (1.87s)
+=== RUN   TestMMOGatewaySessionSurvivesRealWorkerHandoff
+--- PASS: TestMMOGatewaySessionSurvivesRealWorkerHandoff (9.75s)
+=== RUN   TestPendingJoinSurvivesPeerResponseLossAndAuthorityMove
+--- PASS: TestPendingJoinSurvivesPeerResponseLossAndAuthorityMove (2.08s)
+PASS
+ok  	distributed_world_engine/tests/distributed	46.217s

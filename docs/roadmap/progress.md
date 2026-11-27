@@ -364,4 +364,17 @@
 | Risks | 单机上的多个 Worker 共用存储和主机资源。未达门槛的阶段瓶颈需使用更完整的时间窗采样定位。 |
 | Next Phase | 完成 Gateway 未领取实体的持久回收。复测正式负载窗内的运动锁、采样和移交。继续独立物理故障域验证。 |
 
+## Phase 6/8/9 · 未领取 Join 恢复及正式窗阶段计量
+
+| 项目 | 结果 |
+|---|---|
+| Completed | Gateway 支持可重放的持久预留、显式领取及未领取自动回收。负载工具同步采集四个持久 Tick 阶段。 |
+| Code Changes | 原子写入实体、保留到期定时器、回执和 ID 高水位。领取绑定接入进程并撤销原定时器。新客户端路由可选。 |
+| Architecture Decisions | 当前权威用实体、成员、路由与回执修订仲裁领取与到期。客户端持恢复键，服务端只保留派生键及摘要。 [ADR 0014](../adr/0014-durable-pending-join.md) |
+| Test Results | 全量测试、竞态、vet、示例、Go 1.23、Python 工具及迁移模糊测试通过。原生 Worker 和 Gateway 验证回包丢失、停机、迁移、旧围栏及重复领取，未领取实体在没有 Gateway 的情况下到期删除。 |
+| Benchmark Results | 正式窗口中四、八 Worker 最慢逐实体任务均值为 50.434 和 46.682 ms。5,000 实体的两组多边界 MMO 均未过节拍门槛。 [实测](../benchmark/phase-9-pending-join-and-stage-window-results.md) |
+| Known Limitations | 已领取会话的 Gateway 跨进程恢复与生产独立故障域仍需验证。 |
+| Risks | 同机多 Worker 共用后端。批移交阶段和权威锁等候需在同一窗口继续归因。 |
+| Next Phase | 比较准备阶段的实体条带锁与事务耗时，继续本机性能及故障验收。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

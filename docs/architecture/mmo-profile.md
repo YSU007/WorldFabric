@@ -4,7 +4,7 @@ MMO 通过共享 `profile.Runtime` 驱动本地或持久 mesh。模拟流程包�
 
 ## 会话与迁移
 
-`gatewayd` 持有会话和观察游标，Worker 持有权威实体。Gateway 使用稳定 EntityID 定位当前权威，跨 Cell 移交由 [fencing 协议](../protocols/authority-handoff.md)保护。旧节点退出后，已建立的会话可以通过其他 Worker 继续输入。独立网关重启会丢失本地会话和观察游标。
+`gatewayd` 持有会话和观察游标，Worker 持有权威实体。Gateway 使用稳定 EntityID 定位当前权威，跨 Cell 移交由 [fencing 协议](../protocols/authority-handoff.md)保护。旧节点退出后，已建立的会话可以通过其他 Worker 继续输入。Gateway 进程重启后本地已领取会话与观察游标需重新建立。
 
 | 请求 | 授权 | 用途 |
 |---|---|---|
@@ -26,4 +26,14 @@ Gateway 只用服务器绑定的实体处理输入。可见性规则检查每一
 
 本地运动示例运行 `go run ./examples/mmo_world`。[容器部署](../../deployments/mmo/README.md)提供持久 mesh 网关。默认仅启用示例的移动、巡逻和近战。碰撞、导航、复杂 AI、跨权威战斗事务和网关故障后的会话恢复需要相应实现与验收。
 
-`gatewayd -session-idle-ttl=10m` 可启用进程内空闲会话回收。零值保留显式 Leave。Token 过期时立即停止接入。清理沿当前权威路由重试每个实体的同一 Leave 操作，只有确认成功或实体已不存在后才释放会话槽位。正在处理的请求持有单会话锁，后台扫描跳过该会话。该机制覆盖存活网关已经收到玩家 EntityID 时的断线或 Join 响应丢失。跨网关重启和 Worker 初次创建结果未知仍需持久会话恢复与创建回执。
+`gatewayd -session-idle-ttl=10m` 可启用进程内空闲会话回收。零值保留显式 Leave。Token 过期时立即停止接入。清理沿当前权威路由重试每个实体的同一 Leave 操作，只有确认成功或实体已不存在后才释放会话槽位。正在处理的请求持有单会话锁，后台扫描跳过该会话。该机制覆盖存活网关已经收到玩家 EntityID 时的断线或旧版 Join 响应丢失。
+
+## 持久预留与领取
+
+持久 Mesh 可在 `gatewayd` 设置 `DWE_JOIN_RECOVERY_SECRET` 和正的 `-join-reserve-ttl`。Secret 使用 32 随机字节的十六进制表示，同一测试世界的 Gateway 更换时保留。普通 `/v1/join` 仍可使用。
+
+客户端调用 `POST /v2/join` 时，以 Join bearer 授权，并在 `Join-Recovery-Key` 传独立生成的 32 字节随机值，采用无填充 Base64URL 编码。请求体沿用 v1 的名字和出生位置。客户端应保留该私钥直到预留结果明确。返回包含 `entity`、`token`、`deadline` 和 `claim_required`。响应丢失时，用相同凭据、恢复键和请求重试，会返回原实体和原截止时刻。
+
+客户端以返回的 token 调用 `POST /v2/claim`，请求体为空或 `{}`。领取完成后，原输入、观察、攻击和 Leave 接口接收该 token。实体与预留期限在首次创建时同事务提交，权威节点在到期时执行 Despawn。领取及定时器撤销在同一 fenced CAS 中执行。到期或实体已经删除时返回 410。不匹配的请求或已由其他接入进程领取的预留返回 409。Gateway 的同一代可重试未知领取结果。
+
+未领取实体可以按正常公开投影进入空间视图，其 token 在领取前不能发送业务操作。Gateway 重启可接续未领取的预留。已领取的会话仍绑定其领取进程，进程级恢复需要持久化会话、业务意图和观察进度。

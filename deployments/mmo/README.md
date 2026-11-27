@@ -18,3 +18,5 @@ docker compose -f deployments/mesh/compose.yaml -f deployments/authority/compose
 ```
 
 该命令保留 etcd 和目录的数据卷。
+
+如需验证 Gateway 回包丢失或重启后的未领取恢复，在持久 Mesh 模式直接启动 `gatewayd`，为相同 World/Space 保存并注入同一 `DWE_JOIN_RECOVERY_SECRET`，设置正的 `-join-reserve-ttl`，然后使用 `/v2/join` 和 `/v2/claim`。客户端的恢复键每次新预留独立生成，重试同一预留时复用。 [启动参数与协议](../../docs/architecture/mmo-profile.md#持久预留与领取)

@@ -1,0 +1,165 @@
+## Native suite
+817faec07c3569559b6d05a211459c2bf6b32e83
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:60780 DWE_TEST_ETCD=http://127.0.0.1:60780 make verify
+go test ./...
+ok  	distributed_world_engine/cmd/bot	0.520s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+?   	distributed_world_engine/cmd/worldctl	[no test files]
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	0.986s
+ok  	distributed_world_engine/engine/entity	1.400s
+ok  	distributed_world_engine/engine/foundation	1.863s
+ok  	distributed_world_engine/engine/ghost	1.752s
+ok  	distributed_world_engine/engine/interest	1.723s
+ok  	distributed_world_engine/engine/movement	1.717s
+ok  	distributed_world_engine/engine/partition	1.706s
+ok  	distributed_world_engine/engine/profile	1.721s
+ok  	distributed_world_engine/engine/simulation	1.746s
+ok  	distributed_world_engine/engine/spatial	1.775s
+ok  	distributed_world_engine/engine/world	1.770s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.681s
+ok  	distributed_world_engine/internal/authority	1.392s
+ok  	distributed_world_engine/internal/authoritykv	7.055s
+ok  	distributed_world_engine/internal/gateway	1.636s
+ok  	distributed_world_engine/internal/meshdir	1.911s
+ok  	distributed_world_engine/internal/meshnode	2.016s
+ok  	distributed_world_engine/internal/meshreplica	1.203s
+ok  	distributed_world_engine/internal/ops	1.051s
+ok  	distributed_world_engine/internal/profilemesh	0.709s
+ok  	distributed_world_engine/internal/telemetry	1.009s
+ok  	distributed_world_engine/internal/workload	1.282s
+ok  	distributed_world_engine/profiles/mmo	1.191s
+ok  	distributed_world_engine/profiles/slg	1.197s
+ok  	distributed_world_engine/protocol/mesh	1.133s
+ok  	distributed_world_engine/tests/chaos	2.703s
+ok  	distributed_world_engine/tests/distributed	238.903s
+ok  	distributed_world_engine/tests/integration	1.339s
+go test -race ./...
+ok  	distributed_world_engine/cmd/bot	1.631s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+?   	distributed_world_engine/cmd/worldctl	[no test files]
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	2.107s
+ok  	distributed_world_engine/engine/entity	2.566s
+ok  	distributed_world_engine/engine/foundation	3.025s
+ok  	distributed_world_engine/engine/ghost	1.841s
+ok  	distributed_world_engine/engine/interest	1.810s
+ok  	distributed_world_engine/engine/movement	1.741s
+ok  	distributed_world_engine/engine/partition	1.664s
+ok  	distributed_world_engine/engine/profile	1.782s
+ok  	distributed_world_engine/engine/simulation	1.564s
+ok  	distributed_world_engine/engine/spatial	1.619s
+ok  	distributed_world_engine/engine/world	1.614s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.714s
+ok  	distributed_world_engine/internal/authority	3.652s
+ok  	distributed_world_engine/internal/authoritykv	6.173s
+ok  	distributed_world_engine/internal/gateway	1.727s
+ok  	distributed_world_engine/internal/meshdir	1.618s
+ok  	distributed_world_engine/internal/meshnode	5.234s
+ok  	distributed_world_engine/internal/meshreplica	1.496s
+ok  	distributed_world_engine/internal/ops	1.867s
+ok  	distributed_world_engine/internal/profilemesh	1.533s
+ok  	distributed_world_engine/internal/telemetry	1.566s
+ok  	distributed_world_engine/internal/workload	1.610s
+ok  	distributed_world_engine/profiles/mmo	1.915s
+ok  	distributed_world_engine/profiles/slg	2.224s
+ok  	distributed_world_engine/protocol/mesh	1.976s
+ok  	distributed_world_engine/tests/chaos	2.327s
+ok  	distributed_world_engine/tests/distributed	241.692s
+ok  	distributed_world_engine/tests/integration	1.483s
+go vet ./...
+
+## make demo
+go run ./cmd/worldd
+{"tick":0,"simulation_time":"0s","aoi":{"reset":true,"changes":[{"kind":"enter","id":2,"version":1,"view":{"ID":2,"Kind":"landmark","Position":{"X":0,"Y":1},"Version":1,"Components":null}}]}}
+{"tick":1,"simulation_time":"1s","aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":2,"view":{"ID":1,"Kind":"rover","Position":{"X":-1,"Y":0},"Version":2,"Components":null}}]}}
+{"tick":2,"simulation_time":"2s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":3,"view":{"ID":1,"Kind":"rover","Position":{"X":1,"Y":0},"Version":3,"Components":null}}]}}
+{"tick":3,"simulation_time":"3s","aoi":{"reset":false,"changes":[{"kind":"leave","id":1,"version":3}]}}
+{"tick":4,"simulation_time":"4s","events":[1],"aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":6,"view":{"ID":1,"Kind":"rover","Position":{"X":0,"Y":0},"Version":6,"Components":null}}]}}
+{"tick":5,"simulation_time":"5s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":7,"view":{"ID":1,"Kind":"rover","Position":{"X":2,"Y":0},"Version":7,"Components":null}}]}}
+go run ./examples/mmo_world
+tick=0 player=2 x=-1.00 cell=west epoch=1 visible=2
+tick=1 player=2 x=-0.60 cell=west epoch=1 visible=2
+tick=2 player=2 x=-0.20 cell=west epoch=1 visible=2
+tick=3 player=2 x=0.20 cell=east epoch=2 visible=2
+tick=4 player=2 x=0.60 cell=east epoch=2 visible=2
+tick=5 player=2 x=1.00 cell=east epoch=2 visible=2
+go run ./examples/slg_world
+elapsed=0s troop=4 status=marching position=-4.0 committed=-4.0 cell=west epoch=1
+elapsed=500ms troop=4 status=marching position=-3.0 committed=-4.0 cell=west epoch=1
+elapsed=1s troop=4 status=marching position=-2.0 committed=-4.0 cell=west epoch=1
+elapsed=1.5s troop=4 status=marching position=-1.0 committed=-4.0 cell=west epoch=1
+elapsed=2s troop=4 status=marching position=0.0 committed=0.0 cell=east epoch=2
+elapsed=2.5s troop=4 status=marching position=1.0 committed=0.0 cell=east epoch=2
+elapsed=3s troop=4 status=marching position=2.0 committed=0.0 cell=east epoch=2
+elapsed=3.5s troop=4 status=marching position=3.0 committed=0.0 cell=east epoch=2
+elapsed=4s troop=4 status=arrived position=4.0 committed=4.0 cell=east epoch=2
+camera detailed=3 eastern-overview=2
+chunk=(-1,0) cities=1 resources=0 troops=0
+chunk=(0,0) cities=0 resources=1 troops=1
+
+## Minimum Go 1.23
+go version go1.23.0 darwin/arm64
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/worldctl	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/cmd/bot	0.521s
+ok  	distributed_world_engine/engine/balance	1.097s
+ok  	distributed_world_engine/engine/entity	0.536s
+ok  	distributed_world_engine/engine/foundation	1.546s
+ok  	distributed_world_engine/engine/ghost	1.942s
+ok  	distributed_world_engine/engine/interest	1.914s
+ok  	distributed_world_engine/engine/movement	1.814s
+ok  	distributed_world_engine/engine/partition	1.814s
+ok  	distributed_world_engine/engine/profile	1.909s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/engine/simulation	1.880s
+ok  	distributed_world_engine/engine/spatial	1.805s
+ok  	distributed_world_engine/engine/world	1.910s
+ok  	distributed_world_engine/examples/slg_world	1.738s
+ok  	distributed_world_engine/internal/authority	1.460s
+ok  	distributed_world_engine/internal/authoritykv	3.523s
+ok  	distributed_world_engine/internal/gateway	1.549s
+ok  	distributed_world_engine/internal/meshdir	1.718s
+ok  	distributed_world_engine/internal/meshnode	1.432s
+ok  	distributed_world_engine/internal/meshreplica	1.190s
+ok  	distributed_world_engine/internal/ops	1.113s
+ok  	distributed_world_engine/internal/profilemesh	0.895s
+ok  	distributed_world_engine/internal/telemetry	1.294s
+ok  	distributed_world_engine/internal/workload	1.738s
+ok  	distributed_world_engine/profiles/mmo	1.757s
+ok  	distributed_world_engine/profiles/slg	1.761s
+ok  	distributed_world_engine/protocol/mesh	1.703s
+ok  	distributed_world_engine/tests/chaos	2.021s
+ok  	distributed_world_engine/tests/distributed	1.527s
+ok  	distributed_world_engine/tests/integration	1.818s
+
+## Python tooling
+..............
+----------------------------------------------------------------------
+Ran 14 tests in 0.007s
+
+OK
+
+## Migration fuzz
+fuzz: elapsed: 0s, gathering baseline coverage: 0/419 completed
+fuzz: elapsed: 1s, gathering baseline coverage: 419/419 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 3319 (1106/sec), new interesting: 3 (total: 422)
+fuzz: elapsed: 6s, execs: 9248 (1976/sec), new interesting: 6 (total: 425)
+fuzz: elapsed: 9s, execs: 11634 (795/sec), new interesting: 7 (total: 426)
+fuzz: elapsed: 11s, execs: 11634 (0/sec), new interesting: 7 (total: 426)
+PASS
+ok  	distributed_world_engine/internal/authority	11.666s

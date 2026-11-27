@@ -82,9 +82,10 @@ func (s *Store) workUpdates(dst []authoritykv.Write, before workRecipients, afte
 // deployment changing the index format must stop older writers before opening
 // the new schema and leave only compatible writers running.
 type WorkIndex struct {
-	store      *Store
-	revisioned bool
-	cached     atomic.Pointer[workCache]
+	store       *Store
+	revisioned  bool
+	cached      atomic.Pointer[workCache]
+	motionHints atomic.Pointer[motionHintBatch]
 }
 
 // WorkSnapshot contains the exact candidate membership at Revision. A
@@ -250,6 +251,13 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	if usedFusion {
 		stats.FusionUsed = true
+		if len(fused.reused) != 0 {
+			for _, i := range exact {
+				if _, found := fused.reused[s.recordKey(result.Indexed[i])]; found {
+					stats.RevisionHintVerified++
+				}
+			}
+		}
 	}
 	return result, nil
 }

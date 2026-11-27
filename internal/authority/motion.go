@@ -85,6 +85,8 @@ type MotionWriter struct {
 	topologyCheck authoritykv.Check
 	worldBounds   foundation.Bounds
 	bounds        foundation.Bounds
+	hinted        *WorkIndex
+	hintFloor     int64
 }
 
 // TopologyRevision is the topology key revision fenced by every motion write.
@@ -231,21 +233,52 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 	var ok bool
 	var revision int64
 	var err error
+	var previousHint *motionHintBatch
+	if w.hinted != nil {
+		previousHint = w.hinted.motionHints.Load()
+	}
 	if backend, exposesRevision := s.kv.(authoritykv.RevisionStore); exposesRevision {
 		ok, revision, err = backend.TransactRevision(ctx, checks, writes)
 	} else {
 		ok, err = s.kv.Transact(ctx, checks, writes)
 	}
 	if err != nil {
+		if w.hinted != nil {
+			if ok || revision != 0 {
+				err = errors.Join(authoritykv.ErrResultUnknown, err)
+			}
+			if errors.Is(err, authoritykv.ErrResultUnknown) {
+				w.forgetMotionHint(previousHint)
+			}
+		}
 		if len(records) > 1 && errors.Is(err, authoritykv.ErrTransactionLimit) && !errors.Is(err, authoritykv.ErrResultUnknown) {
 			return nil, false, errors.Join(ErrMotionLimit, err)
 		}
 		return nil, false, err
 	}
 	if !ok {
+		if w.hinted != nil && revision != 0 {
+			w.forgetMotionHint(previousHint)
+			return nil, false, authoritykv.ErrResultUnknown
+		}
 		return nil, false, w.failedCompare(ctx)
 	}
+	if w.hinted != nil && (revision < 0 || revision == math.MaxInt64) {
+		w.forgetMotionHint(previousHint)
+		return nil, false, authoritykv.ErrResultUnknown
+	}
 	if revision > 0 {
+		if w.hinted != nil {
+			floor := w.hintFloor
+			for _, check := range checks {
+				floor = max(floor, check.Revision)
+			}
+			if revision <= floor {
+				w.forgetMotionHint(previousHint)
+				return nil, false, authoritykv.ErrResultUnknown
+			}
+			w.rememberMotionHint(revision, writes, len(records))
+		}
 		for i := range results {
 			results[i] = copyMotionRecord(results[i])
 			results[i].Revision = revision
@@ -254,6 +287,9 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 	}
 	// A backend with no revision acknowledgement needs a linearizable read
 	// before any new projection can be published. Never synthesize a revision.
+	if w.hinted != nil {
+		w.forgetMotionHint(previousHint)
+	}
 	for i, result := range results {
 		latest, err := s.Get(ctx, result.Authority.Entity)
 		if err != nil {

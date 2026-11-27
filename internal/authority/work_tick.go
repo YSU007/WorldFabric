@@ -13,15 +13,19 @@ import (
 // canonical read of a revisioned work snapshot. A topology modification at or
 // before the index revision proves that all of those reads used the same layout.
 type WorkTickTopology struct {
-	store *Store
-	actor mesh.Identity
-	reads exactRead
-	fuse  bool
+	store    *Store
+	actor    mesh.Identity
+	reads    exactRead
+	fuse     bool
+	hinted   *WorkIndex
+	revision int64
 }
 
 // WorkTickSampleStats describes one V2 work sample, including failed reads.
 // Durations are measured at the store adapter boundary. Exact request items
 // include the topology and member when the final canonical batch carries them.
+// RevisionHintVerified counts only rows used by an accepted fused inventory.
+// RevisionHintFallback identifies an unfiltered branch or a backend size limit.
 type WorkTickSampleStats struct {
 	MarkerAttempted        bool
 	MarkerRead             time.Duration
@@ -36,6 +40,10 @@ type WorkTickSampleStats struct {
 	FusionLimited          bool
 	FusionMiss             bool
 	FusionRead             time.Duration
+	RevisionHintCandidates int
+	RevisionHintVerified   int
+	RevisionHintFallback   bool
+	RevisionHintAttempted  bool
 }
 
 func (s *WorkTickSampleStats) observeCanonical(read readWorkBatch) readWorkBatch {
@@ -53,33 +61,48 @@ func (s *WorkTickSampleStats) observeCanonical(read readWorkBatch) readWorkBatch
 // ListForTick can include the topology and member without a separate backend
 // read. A nil proof requires a current topology read after the work sample.
 func (w *WorkIndex) ListForTick(ctx context.Context, actor mesh.Identity, forMotion bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
-	return w.listForTick(ctx, actor, forMotion, false)
+	return w.listForTick(ctx, actor, forMotion, false, false)
 }
 
 // ListForFusedTick can read today's work markers and the previous tick's
 // hot record hints in one snapshot. The current markers still decide coverage.
 func (w *WorkIndex) ListForFusedTick(ctx context.Context, actor mesh.Identity, forMotion bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
-	return w.listForTick(ctx, actor, forMotion, forMotion)
+	return w.listForTick(ctx, actor, forMotion, forMotion, false)
 }
 
-func (w *WorkIndex) listForTick(ctx context.Context, actor mesh.Identity, forMotion, fuse bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+// ListForRevisionHintedFusedTick reuses acknowledged motion rows only
+// after their exact revisions are proved in the current fused snapshot.
+func (w *WorkIndex) ListForRevisionHintedFusedTick(ctx context.Context, actor mesh.Identity, forMotion bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	return w.listForTick(ctx, actor, forMotion, forMotion, forMotion)
+}
+
+func (w *WorkIndex) listForTick(ctx context.Context, actor mesh.Identity, forMotion, fuse, hinted bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
 	var stats WorkTickSampleStats
 	if !w.revisioned {
 		snapshot, err := w.List(ctx, actor.Node, forMotion)
 		return snapshot, nil, stats, err
 	}
 	tickTopology := &WorkTickTopology{store: w.store, actor: actor, fuse: fuse}
+	if hinted {
+		tickTopology.hinted = w
+	}
 	snapshot, err := w.list(ctx, actor.Node, forMotion, tickTopology, &stats)
 	if err != nil || tickTopology.reads.values == nil {
 		return snapshot, nil, stats, err
 	}
+	tickTopology.revision = snapshot.Revision
 	return snapshot, tickTopology, stats, nil
 }
 
 // Topology decodes the captured values without another backend read.
 func (p *WorkTickTopology) Topology(ctx context.Context, withMotion bool) (TopologyState, *MotionWriter, error) {
 	if withMotion {
-		return p.store.prepareMotionFromRead(ctx, p.actor, p.reads.get)
+		topology, writer, err := p.store.prepareMotionFromRead(ctx, p.actor, p.reads.get)
+		if err == nil && p.hinted != nil {
+			writer.hinted = p.hinted
+			writer.hintFloor = p.revision
+		}
+		return topology, writer, err
 	}
 	topology, err := p.store.readTopology(ctx, p.reads.get)
 	if err == nil && topology.revision == 0 {

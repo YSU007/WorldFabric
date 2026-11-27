@@ -19,6 +19,7 @@ type fusedWorkSnapshot struct {
 	revision int64
 	markers  []authoritykv.Value
 	exact    map[string]authoritykv.Value
+	reused   map[string]struct{}
 }
 
 func (w *WorkIndex) readFusedWork(ctx context.Context, prefix string, topology *WorkTickTopology,
@@ -36,10 +37,14 @@ func (w *WorkIndex) readFusedWork(ctx context.Context, prefix string, topology *
 	request = append(request, w.store.memberKey(topology.actor.Node), w.store.topologyKey())
 	stats.FusionAttempted = true
 	start := time.Now()
-	markers, exact, revision, err := backend.ListWithExact(ctx, prefix, workTickMarkerPage, request)
+	markers, exact, reused, revision, err := w.readRevisionHints(ctx, topology, prefix, request, stats)
+	if !stats.RevisionHintAttempted {
+		markers, exact, revision, err = backend.ListWithExact(ctx, prefix, workTickMarkerPage, request)
+	}
 	stats.FusionRead = time.Since(start)
 	if errors.Is(err, authoritykv.ErrReadLimit) || errors.Is(err, authoritykv.ErrTransactionLimit) {
 		stats.FusionLimited = true
+		stats.RevisionHintFallback = stats.RevisionHintAttempted
 		return fusedWorkSnapshot{}, nil
 	}
 	if err != nil {
@@ -60,7 +65,7 @@ func (w *WorkIndex) readFusedWork(ctx context.Context, prefix string, topology *
 		}
 		rows[value.Key] = value
 	}
-	return fusedWorkSnapshot{revision: revision, markers: markers, exact: rows}, nil
+	return fusedWorkSnapshot{revision: revision, markers: markers, exact: rows, reused: reused}, nil
 }
 
 func (f fusedWorkSnapshot) covers(s *Store, indexed []foundation.EntityID, needed []int) (bool, error) {

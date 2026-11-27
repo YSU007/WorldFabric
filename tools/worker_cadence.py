@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http.client import HTTPException
 import json
 import math
@@ -33,19 +33,52 @@ def validate_tick_arguments(args):
 _ATTEMPTS = "dwe_world_ticks_total"
 _FAILURES = "dwe_world_tick_failures_total"
 _MIN_GATE_COVERAGE = 0.8
+_MAX_UINT64 = (1 << 64) - 1
+_MOTION_WAIT_SERIES = {
+    f'dwe_world_motion_lock_wait_seconds_{suffix}{{path="{path}"}}': (path, key, parse)
+    for path in ("tick", "command")
+    for suffix, key, parse in (("count", "count", int), ("sum", "sum_seconds", float))
+}
 
 
 def tick_counters(body):
+    sample = _worker_metrics(body)
+    return sample["attempts"], sample["failures"]
+
+
+def _worker_metrics(body):
     counters = {}
+    motion_wait = {}
     for line in body.decode().splitlines():
-        fields = line.split()
-        if fields and fields[0] in (_ATTEMPTS, _FAILURES):
-            if len(fields) != 2 or fields[0] in counters:
+        fields = line.split(maxsplit=2)
+        if not fields:
+            continue
+        name = fields[0]
+        if name in (_ATTEMPTS, _FAILURES):
+            if len(fields) != 2 or name in counters:
                 raise ValueError("invalid Worker Tick series")
-            counters[fields[0]] = int(fields[1])
+            counters[name] = int(fields[1])
+        elif name in _MOTION_WAIT_SERIES:
+            path, key, parse = _MOTION_WAIT_SERIES[name]
+            values = motion_wait.setdefault(path, {})
+            value = None
+            if len(fields) == 2 and key not in values:
+                try:
+                    number = parse(fields[1])
+                    if number >= 0 and (_MAX_UINT64 >= number if parse is int else math.isfinite(number)):
+                        value = number
+                except ValueError:
+                    pass
+            values[key] = value
     if len(counters) != 2 or not 0 <= counters[_FAILURES] <= counters[_ATTEMPTS]:
         raise ValueError("invalid Worker Tick counters")
-    return counters[_ATTEMPTS], counters[_FAILURES]
+    result = {"attempts": counters[_ATTEMPTS], "failures": counters[_FAILURES]}
+    if motion_wait:
+        result["motion_lock_wait"] = {
+            path: values if len(values) == 2 and None not in values.values() else None
+            for path, values in motion_wait.items()
+        }
+    return result
 
 
 def _sample(stream, workers, interval, stop, fetch_metrics, describe_error):
@@ -60,7 +93,7 @@ def _sample(stream, workers, interval, stop, fetch_metrics, describe_error):
                 "started_monotonic_ns": time.monotonic_ns(),
             }
             try:
-                row["attempts"], row["failures"] = tick_counters(fetch_metrics(worker))
+                row.update(_worker_metrics(fetch_metrics(worker)))
             except (OSError, ValueError, HTTPException) as err:
                 row["error"] = describe_error(err)
             row["ended_monotonic_ns"] = time.monotonic_ns()
@@ -85,6 +118,40 @@ def collect_worker_ticks(path, workers, interval_ms, fetch_metrics, describe_err
 
 
 @dataclass
+class _MotionLockWindow:
+    samples: int = 0
+    first: tuple | None = None
+    last: tuple | None = None
+    reset: bool = False
+
+    def add(self, counters):
+        if counters is None:
+            return
+        self.samples += 1
+        sample = (counters["count"], counters["sum_seconds"])
+        if self.first is None:
+            self.first = sample
+        elif sample[0] < self.last[0] or sample[1] < self.last[1]:
+            self.reset = True
+        self.last = sample
+
+    def report(self, expected_samples, scrape_errors):
+        if self.reset:
+            return {"status": "unavailable", "issue": "counter_reset"}
+        if scrape_errors or self.samples != expected_samples:
+            return {"status": "unavailable", "issue": "missing_or_invalid_samples"}
+        count, seconds = (end - start for start, end in zip(self.first, self.last))
+        if not count and seconds:
+            return {"status": "unavailable", "issue": "inconsistent_counter_delta"}
+        return {
+            "status": "measured",
+            "count": count,
+            "sum_seconds": seconds,
+            "mean_seconds": seconds / count if count else None,
+        }
+
+
+@dataclass
 class _WorkerWindow:
     samples: int = 0
     scrape_errors: int = 0
@@ -92,6 +159,7 @@ class _WorkerWindow:
     last: tuple | None = None
     max_sample_gap_ns: int = 0
     issue: str = ""
+    motion_lock_wait: dict[str, _MotionLockWindow] = field(default_factory=dict)
 
     def add(self, row):
         if "error" in row:
@@ -110,6 +178,10 @@ class _WorkerWindow:
                 self.issue = "counter_reset"
             self.max_sample_gap_ns = max(self.max_sample_gap_ns, gap)
         self.last = sample
+        for path, counters in row.get("motion_lock_wait", {}).items():
+            if path not in self.motion_lock_wait:
+                self.motion_lock_wait[path] = _MotionLockWindow()
+            self.motion_lock_wait[path].add(counters)
 
     def report(self, duration):
         result = {"samples": self.samples, "scrape_errors": self.scrape_errors}
@@ -126,8 +198,7 @@ class _WorkerWindow:
         if failures > attempts:
             return {**result, "status": "unavailable", "issue": "inconsistent_counter_delta"}
         successes = attempts - failures
-        return {
-            **result,
+        result.update({
             "status": "measured",
             "covered_ns": elapsed,
             "coverage": elapsed / duration,
@@ -137,7 +208,13 @@ class _WorkerWindow:
             "successes": successes,
             "attempt_hz": attempts * 1_000_000_000 / elapsed,
             "success_hz": successes * 1_000_000_000 / elapsed,
-        }
+        })
+        if self.motion_lock_wait:
+            result["motion_lock_wait"] = {
+                path: window.report(self.samples, self.scrape_errors)
+                for path, window in self.motion_lock_wait.items()
+            }
+        return result
 
 
 def summarize_worker_ticks(rows, report, workers):

@@ -1,6 +1,6 @@
 import unittest
 
-from worker_cadence import check_worker_tick_gate, summarize_worker_ticks, tick_counters
+from worker_cadence import _worker_metrics, check_worker_tick_gate, summarize_worker_ticks, tick_counters
 
 
 SECOND = 1_000_000_000
@@ -26,6 +26,10 @@ def sample(at, attempts, failures, worker="node-0", **values):
     return row
 
 
+def waits(**paths):
+    return {path: {"count": count, "sum_seconds": seconds} for path, (count, seconds) in paths.items()}
+
+
 class WorkerTickEvidenceTests(unittest.TestCase):
     def test_counter_parser_rejects_missing_repeated_and_invalid_values(self):
         valid = b"""# TYPE dwe_world_ticks_total counter
@@ -44,6 +48,34 @@ dwe_world_tick_failures_total_labeled{cause="unknown"} 5
         for invalid in cases:
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 tick_counters(invalid)
+
+    def test_motion_lock_parser_is_optional_and_requires_both_counters(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        self.assertEqual(_worker_metrics(tick), {"attempts": 20, "failures": 1})
+        count = b'dwe_world_motion_lock_wait_seconds_count{path="tick"} '
+        total = b'dwe_world_motion_lock_wait_seconds_sum{path="tick"} '
+        command = (
+            b'dwe_world_motion_lock_wait_seconds_sum{path="command"} 25e-3\n'
+            b'dwe_world_motion_lock_wait_seconds_count{path="command"} 10\n'
+            b'dwe_world_motion_lock_wait_seconds_bucket{path="command",le="+Inf"} 10\n'
+        )
+        valid = tick + count + b"9007199254740993\n" + total + b"1.5\n" + command
+        self.assertEqual(_worker_metrics(valid)["motion_lock_wait"],
+                         waits(tick=(9007199254740993, 1.5), command=(10, .025)))
+        cases = (
+            count + b"1\n",  # sum missing
+            count + b"18446744073709551616\n" + total + b"1\n",
+            count + b"-1\n" + total + b"1\n",
+            count + b"1\n" + total + b"NaN\n",
+            count + b"1\n" + total + b"+Inf\n",
+            count + b"1\n" + total + b"-1\n",
+            count + b"1\n" + count + b"1\n" + total + b"1\n",
+        )
+        for invalid in cases:
+            with self.subTest(invalid=invalid):
+                parsed = _worker_metrics(tick + invalid + command)
+                self.assertEqual(parsed["motion_lock_wait"], {"tick": None, **waits(command=(10, .025))})
+                self.assertEqual((parsed["attempts"], parsed["failures"]), (20, 1))
 
     def test_rates_cover_only_complete_scrapes_inside_workload(self):
         rows = [
@@ -99,6 +131,60 @@ dwe_world_tick_failures_total_labeled{cause="unknown"} 5
         rows = [sample(SECOND, 0, 0), sample(2 * SECOND, 0, 0, error="request failed"), sample(9 * SECOND, 200, 0)]
         report = summarize_worker_ticks(rows, WINDOW, ("node-0",))
         self.assertIn("1 scrape errors", check_worker_tick_gate(report, 15)["failures"][0])
+
+    def test_motion_means_use_same_window_and_keep_legacy_workers_compatible(self):
+        rows = [
+            sample(0, 0, 0, motion_lock_wait=waits(tick=(1, .125), command=(1, .25))),
+            sample(SECOND, 100, 0, motion_lock_wait=waits(tick=(20, 2.0), command=(30, 4.0))),
+            sample(SECOND, 100, 0, worker="node-1"),
+            sample(5 * SECOND, 180, 0, motion_lock_wait=waits(tick=(24, 2.5), command=(42, 4.25))),
+            sample(9 * SECOND, 260, 0, motion_lock_wait=waits(tick=(36, 4.0), command=(46, 5.0))),
+            sample(9 * SECOND, 260, 0, worker="node-1"),
+            sample(10 * SECOND, 300, 0, motion_lock_wait=waits(tick=(80, 8.0), command=(80, 8.0))),
+        ]
+        report = summarize_worker_ticks(rows, WINDOW, ("node-0", "node-1"))
+        self.assertEqual(report["workers"]["node-0"]["motion_lock_wait"], {
+            "tick": {"status": "measured", "count": 16, "sum_seconds": 2, "mean_seconds": .125},
+            "command": {"status": "measured", "count": 16, "sum_seconds": 1, "mean_seconds": .0625},
+        })
+        self.assertNotIn("motion_lock_wait", report["workers"]["node-1"])
+        self.assertEqual(check_worker_tick_gate(report, 18)["failures"], [])
+
+    def test_motion_wait_anomalies_do_not_change_tick_gate(self):
+        cases = (
+            ("counter_reset", waits(tick=(1, 2.5), command=(10, 1.0))),
+            ("counter_reset", waits(tick=(12, .5), command=(10, 1.0))),
+            ("missing_or_invalid_samples", {"tick": None, **waits(command=(10, 1.0))}),
+            ("missing_or_invalid_samples", waits(command=(10, 1.0))),
+        )
+        for issue, middle in cases:
+            with self.subTest(middle=middle):
+                rows = [
+                    sample(SECOND, 100, 0, motion_lock_wait=waits(tick=(10, 1.0), command=(10, 1.0))),
+                    sample(5 * SECOND, 180, 0, motion_lock_wait=middle),
+                    sample(9 * SECOND, 260, 0, motion_lock_wait=waits(tick=(18, 3.0), command=(10, 1.0))),
+                ]
+                report = summarize_worker_ticks(rows, WINDOW, ("node-0",))
+                measured = report["workers"]["node-0"]["motion_lock_wait"]
+                self.assertEqual(measured["tick"], {"status": "unavailable", "issue": issue})
+                self.assertEqual(measured["command"],
+                                 {"status": "measured", "count": 0, "sum_seconds": 0, "mean_seconds": None})
+                self.assertEqual(check_worker_tick_gate(report, 18)["failures"], [])
+
+    def test_untrusted_motion_wait_windows_omit_means(self):
+        first = sample(SECOND, 100, 0, motion_lock_wait=waits(tick=(10, 1.0)))
+        inconsistent = sample(9 * SECOND, 260, 0, motion_lock_wait=waits(tick=(10, 2.0)))
+        report = summarize_worker_ticks([first, inconsistent], WINDOW, ("node-0",))
+        self.assertEqual(report["workers"]["node-0"]["motion_lock_wait"]["tick"],
+                         {"status": "unavailable", "issue": "inconsistent_counter_delta"})
+        rows = [
+            first,
+            sample(5 * SECOND, 180, 0, error="request failed"),
+            sample(9 * SECOND, 260, 0, motion_lock_wait=waits(tick=(20, 3.0))),
+        ]
+        report = summarize_worker_ticks(rows, WINDOW, ("node-0",))
+        self.assertEqual(report["workers"]["node-0"]["motion_lock_wait"]["tick"],
+                         {"status": "unavailable", "issue": "missing_or_invalid_samples"})
 
 
 if __name__ == "__main__":

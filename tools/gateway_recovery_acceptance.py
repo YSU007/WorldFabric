@@ -110,6 +110,13 @@ def verify_initial(before, source, cell):
             raise ValueError("a pre-fault input acknowledgement has no matching durable receipt")
 
 
+def verify_gateway_scope(endpoint, token, mesh, timeout):
+    scope = json.loads(request(endpoint, "/v1/scope", token, limit=4096, timeout=timeout))
+    if scope != {"world": mesh["world"], "space": mesh["space"]}:
+        raise ValueError("gateway scope does not match the requested test world and space")
+    return scope
+
+
 def preflight(endpoint, mesh, node, cell, expected_owner, timeout):
     request(endpoint, "/readyz", limit=4096, timeout=timeout)
     result = json.loads(request(endpoint, "/internal/v3/discover", mesh["secret"], {},
@@ -263,7 +270,7 @@ def run(args, mesh, token, assignment):
     path = output / "recovery.json"
     save_json(path, summary)
     try:
-        request(args.gateway, "/healthz", limit=4096, timeout=args.request_timeout)
+        summary["gateway_scope"] = verify_gateway_scope(args.gateway, token, mesh, args.request_timeout)
         summary["source_before"] = preflight(args.source_endpoint, mesh, args.source, cell, args.source, args.request_timeout)
         nonce = uuid4().hex
         center = cell_center(assignment["bounds"])

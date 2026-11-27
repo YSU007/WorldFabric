@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 
 from gateway_recovery_acceptance import (
-    AcceptanceHTTPStatus, Client, audit_counts, fault_marker, timed_probe, verify_cutover, verify_initial,
+    AcceptanceHTTPStatus, Client, audit_counts, fault_marker, timed_probe, verify_cutover, verify_gateway_scope, verify_initial,
 )
 
 
@@ -39,6 +39,14 @@ class RecoveryTests(unittest.TestCase):
         after["receipts"][-1]["owner"] = "west"
         with self.assertRaisesRegex(ValueError, "fresh input"):
             verify_cutover(before, after, "spare")
+
+    def test_rejects_wrong_gateway_scope_before_join(self):
+        endpoint, token = "http://localhost", "join"
+        scope = {"world": "isolated", "space": "overworld"}
+        with mock.patch("gateway_recovery_acceptance.request", return_value=b'{"world":"another","space":"overworld"}') as request:
+            with self.assertRaisesRegex(ValueError, "scope does not match"):
+                verify_gateway_scope(endpoint, token, scope, 1)
+        request.assert_called_once_with(endpoint, "/v1/scope", token, limit=4096, timeout=1)
 
     def test_nonce_must_belong_to_this_run(self):
         with tempfile.TemporaryDirectory() as folder:

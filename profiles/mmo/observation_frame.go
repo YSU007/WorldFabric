@@ -53,15 +53,24 @@ func (g *Game) OpenObservationFrame(ctx context.Context) (*ObservationFrame, err
 }
 
 // Observe returns the same ID-ordered projection as Game.Observe, evaluated
-// against this frame's public state.
+// against this frame's public state. A live player missing from a sampled
+// frame falls back to the authoritative single-observer query.
 func (f *ObservationFrame) Observe(ctx context.Context, id foundation.EntityID,
 	previous map[foundation.EntityID]struct{},
 ) ([]entity.View, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	if f.game.player(id) == nil {
+		return nil, entity.ErrNotFound
+	}
 	pos, found := f.byID[id]
-	if !found || f.game.player(id) == nil || !validPlayerView(f.views[pos], id) {
+	if !found {
+		// One worker may have removed a migrated player before another
+		// worker has published it. Resolve the live player independently.
+		return f.game.Observe(ctx, id, previous)
+	}
+	if !validPlayerView(f.views[pos], id) {
 		return nil, entity.ErrNotFound
 	}
 	player := f.views[pos]

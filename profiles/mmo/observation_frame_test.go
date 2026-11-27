@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"math/rand"
 	"reflect"
+	"slices"
 	"testing"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/interest"
+	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/profiles/mmo"
 )
 
@@ -88,5 +91,42 @@ func TestObservationFramePreservesPolicyAndOwnsOutput(t *testing.T) {
 				t.Fatalf("closed session can observe a frame: %v", err)
 			}
 		})
+	}
+}
+
+type frameGapRuntime struct {
+	profile.Runtime
+	bounds foundation.Bounds
+	gap    foundation.EntityID
+}
+
+func (r frameGapRuntime) Query(ctx context.Context, region interest.Region) ([]entity.View, error) {
+	views, err := r.Runtime.Query(ctx, region)
+	if region.Bounds() == r.bounds {
+		views = slices.DeleteFunc(views, func(view entity.View) bool { return view.ID == r.gap })
+	}
+	return views, err
+}
+
+func TestObservationFrameResolvesLivePlayerMissingDuringHandoff(t *testing.T) {
+	ctx := context.Background()
+	cfg := mmoConfig()
+	_, local := localWorld(t, cfg.TickInterval)
+	runtime := &frameGapRuntime{Runtime: local, bounds: cfg.Bounds}
+	game := createGame(t, runtime, cfg)
+	actor := join(t, game, "moving actor", foundation.Vec2{})
+	addNPC(t, game, "neighbor", foundation.Vec2{X: 1})
+	runtime.gap = actor
+	frame, err := game.OpenObservationFrame(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := game.Observe(ctx, actor, nil)
+	if err != nil || len(want) != 2 {
+		t.Fatalf("direct observation = %+v, %v", want, err)
+	}
+	got, err := frame.Observe(ctx, actor, nil)
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("frame missed live actor = %+v, %v", got, err)
 	}
 }

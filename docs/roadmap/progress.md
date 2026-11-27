@@ -143,4 +143,17 @@
 | Risks | 同批观察和写入成本随实体及输出规模增长。物理节点、容错时效和持续容量需要目标环境证据。 |
 | Next Phase | 缩小持久 Tick 读取范围，处理远端分段观察与备用接管。 |
 
+## Phase 9 · 迁移不变量与二维 AOI
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 二维闭合多边形兴趣区域和随机化权威移交历史。 |
+| Code Changes | 多边形复用现有 Region 及外接矩形查询。迁移 fuzz 进入常规测试目标。 |
+| Architecture Decisions | 多边形以奇偶规则计算内部，包含边和顶点。跨节点沿用 AABB 候选协议，在 Runtime 按形状过滤。 |
+| Test Results | 凹多边形、极端浮点边界、跨 Cell Enter 和网络候选过滤。随机序列核对冻结、Epoch、Fence 与日志结算。 |
+| Benchmark Results | 本次改动补充正确性验收。 |
+| Known Limitations | 仅本轮二维兴趣几何。真实网络和磁盘故障域仍需独立环境验证。 |
+| Risks | 多边形过滤成本与边数及候选数相关。迁移模糊测试使用内存 KV，真实 etcd 验收由多进程套件承担。 |
+| Next Phase | 有界远端快照、Scoped Tick 和备用接管。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

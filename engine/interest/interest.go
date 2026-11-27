@@ -18,6 +18,7 @@ type shape uint8
 const (
 	rectangle shape = iota + 1
 	circle
+	polygon
 )
 
 type Region struct {
@@ -25,6 +26,7 @@ type Region struct {
 	bounds foundation.Bounds
 	center foundation.Vec2
 	radius float64
+	ring   *polygonRing
 }
 
 func Rectangle(bounds foundation.Bounds) (Region, error) {
@@ -52,7 +54,14 @@ func (r Region) Contains(p foundation.Vec2) bool {
 	if !r.Valid() || !r.bounds.Contains(p) {
 		return false
 	}
-	return r.shape != circle || math.Hypot(p.X-r.center.X, p.Y-r.center.Y) <= r.radius
+	switch r.shape {
+	case circle:
+		return math.Hypot(p.X-r.center.X, p.Y-r.center.Y) <= r.radius
+	case polygon:
+		return r.ring.contains(p)
+	default:
+		return true
+	}
 }
 
 // Visibility is a trusted, read-only authorization predicate. Nil denies all.

@@ -124,9 +124,20 @@ def run_case(args, scenario, workers, binaries):
         bot = [
             binaries["bot"], "-scenario", scenario, "-distribution", distribution,
             "-entities", str(args.entities), "-observers", str(args.observers),
-            "-movers", str(args.movers), "-duration", args.duration, "-seed", str(args.seed),
+            "-movers", str(args.movers), "-seed", str(args.seed),
             "-mesh", str(config), "-worlds", ",".join("http://" + value for value in clients),
         ]
+        if args.samples is None:
+            bot.extend(("-duration", args.duration))
+        else:
+            bot.extend(("-samples", str(args.samples)))
+        if args.batch_aoi:
+            bot.append("-batch-aoi")
+        if scenario == "mmo":
+            if args.aoi_limit > 0:
+                bot.extend(("-aoi-limit", str(args.aoi_limit)))
+            if args.npc_patrol:
+                bot.append("-npc-patrol")
         with (dest / "report.json").open("w") as result, (dest / "bot.log").open("w") as log:
             completed = subprocess.run(bot, cwd=ROOT, stdout=result, stderr=log, timeout=args.timeout)
         sample_metrics(dest, diagnostics, "after")
@@ -145,7 +156,12 @@ def main():
     parser.add_argument("--entities", type=int, default=64)
     parser.add_argument("--observers", type=int, default=8)
     parser.add_argument("--movers", type=int, default=8)
-    parser.add_argument("--duration", default="3s")
+    schedule = parser.add_mutually_exclusive_group()
+    schedule.add_argument("--duration", help="paced workload duration (default 3s)")
+    schedule.add_argument("--samples", type=int, help="number of paced mesh rounds")
+    parser.add_argument("--batch-aoi", action="store_true", help="share one AOI snapshot per round")
+    parser.add_argument("--aoi-limit", type=int, default=0, help="maximum authorized entities per MMO observer")
+    parser.add_argument("--npc-patrol", action="store_true", help="enable patrol for background MMO NPCs")
     parser.add_argument("--world-size", type=int, default=4096)
     parser.add_argument("--chunk-size", type=int, default=16)
     parser.add_argument("--tick-hz", type=int, default=20)
@@ -154,6 +170,14 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--timeout", type=int, default=180, help="maximum seconds per bot process")
     args = parser.parse_args()
+    if args.duration is None:
+        args.duration = "3s"
+    if args.samples is not None and args.samples < 1:
+        parser.error("samples must be positive")
+    if args.aoi_limit < 0:
+        parser.error("aoi-limit must be nonnegative")
+    if "mmo" not in args.scenarios and (args.aoi_limit > 0 or args.npc_patrol):
+        parser.error("aoi-limit and npc-patrol require an MMO scenario")
     if min(args.entities, args.observers, args.world_size, args.chunk_size, args.timeout) < 1 or not 1 <= args.tick_hz <= 1000:
         parser.error("entities, observers, sizes and timeout must be positive and tick-hz must be 1–1000")
     if args.movers < 0 or args.movers > args.entities:

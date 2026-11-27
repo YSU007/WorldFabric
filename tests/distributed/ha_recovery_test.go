@@ -1,13 +1,16 @@
 package distributed_test
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -76,6 +79,15 @@ func TestAuthorityEtcdQuorumRecovery(t *testing.T) {
 }
 
 func TestAuthorityEtcdSnapshotRestore(t *testing.T) {
+	testAuthorityEtcdSnapshotRestore(t, false)
+}
+
+func TestAuthorityEtcdSnapshotRestoreWithVerifiedWorkRows(t *testing.T) {
+	testAuthorityEtcdSnapshotRestore(t, true)
+}
+
+func testAuthorityEtcdSnapshotRestore(t *testing.T, verifiedWorkRows bool) {
+	t.Helper()
 	if testing.Short() {
 		t.Skip("requires three local etcd members and external snapshot tools")
 	}
@@ -83,7 +95,15 @@ func TestAuthorityEtcdSnapshotRestore(t *testing.T) {
 	if err != nil {
 		t.Skip("etcdutl is required to restore a real etcd snapshot")
 	}
-	ha := startHACluster(t)
+	ha := startHACluster(t, func(config *mesh.Config) {
+		if verifiedWorkRows {
+			config.ScopedWorkIndex = true
+			config.RevisionedWorkIndex = true
+			config.FusedWorkTickRead = true
+			config.RevisionHintedWorkRead = true
+		}
+	})
+	clusterID := ha.snapshotClusterID()
 	initial := ha.spawn(ha.west, "snapshot", -8)
 	initialView := ha.awaitView(ha.east, authorityRegion(-8), initial.Entity, -8, "", "")
 	movement := moveRequest("before-snapshot-handoff", initial.Entity, 8)
@@ -99,8 +119,29 @@ func TestAuthorityEtcdSnapshotRestore(t *testing.T) {
 		t.Fatalf("could not write checkpoint terrain: %d %v", initialVersion, err)
 	}
 
+	// Keep the exact checkpoint and the live motion witness on separate entities.
+	var velocityRequest, stopRequest mesh.CommandRequest
+	var beforeBackup, afterBackup, restoredMotion authority.Record
+	if verifiedWorkRows {
+		mover := ha.spawn(ha.east, "snapshot-mover", 12)
+		velocityRequest = mesh.CommandRequest{
+			ID: "snapshot-mover-velocity",
+			Command: entity.Command{Target: mover.Entity, Kind: entity.SetVelocity,
+				Vector: foundation.Vec2{X: 0.125}},
+		}
+		stopRequest = mesh.CommandRequest{
+			ID:      "snapshot-mover-stop-after-cut",
+			Command: entity.Command{Target: mover.Entity, Kind: entity.SetVelocity},
+		}
+		ha.awaitCommand(ha.east, velocityRequest)
+		ha.awaitSnapshotMotion(originalStore, mover.Entity, 0)
+	}
+
 	due := time.Now().UTC().Add(5 * time.Second)
 	ha.scheduleArrival(initial.Entity, due)
+	if verifiedWorkRows {
+		beforeBackup = failoverRecord(t, ha.ctx, originalStore, velocityRequest.Command.Target)
+	}
 	snapshot := filepath.Join(ha.work, "authority.db")
 	saving := time.Now()
 	if _, err := ha.ctl(ha.ctx, ha.members[ha.leader()].clientURL, "snapshot", "save", snapshot); err != nil {
@@ -110,6 +151,14 @@ func TestAuthorityEtcdSnapshotRestore(t *testing.T) {
 		t.Fatal("snapshot did not finish before the timer deadline")
 	}
 	t.Logf("authority snapshot saved in %s", time.Since(saving))
+	if verifiedWorkRows {
+		afterBackup = failoverRecord(t, ha.ctx, originalStore, velocityRequest.Command.Target)
+		ha.awaitCommand(ha.east, stopRequest)
+		stopped := failoverRecord(t, ha.ctx, originalStore, velocityRequest.Command.Target)
+		if stopped.State.Velocity != (foundation.Vec2{}) || stopped.Revision <= afterBackup.Revision {
+			t.Fatalf("motion stop was not durably acknowledged after the cut: %+v", stopped)
+		}
+	}
 
 	afterCut := haCommand(initial.Entity, "after-snapshot", "after-cut", "acknowledged-after-backup")
 	requireAuthority(t, ha.awaitCommand(ha.east, afterCut), initial.Entity, "east", migrated.Epoch)
@@ -148,10 +197,48 @@ func TestAuthorityEtcdSnapshotRestore(t *testing.T) {
 		ha.startMember(i, "restored")
 	}
 	ha.awaitQuorum()
+	if restoredClusterID := ha.snapshotClusterID(); restoredClusterID == clusterID {
+		t.Fatal("snapshot restore reused the old etcd cluster identity")
+	}
+	store := ha.authorityStore()
+	if verifiedWorkRows {
+		// Neither Worker has attached to the restored cluster at this point.
+		restoredMotion = failoverRecord(t, ha.ctx, store, velocityRequest.Command.Target)
+		if restoredMotion.Authority != beforeBackup.Authority || restoredMotion.Fencing != beforeBackup.Fencing ||
+			restoredMotion.State.Velocity != velocityRequest.Command.Vector ||
+			restoredMotion.Revision < beforeBackup.Revision || restoredMotion.Revision > afterBackup.Revision ||
+			restoredMotion.State.Version < beforeBackup.State.Version || restoredMotion.State.Version > afterBackup.State.Version ||
+			restoredMotion.State.Position.X < beforeBackup.State.Position.X || restoredMotion.State.Position.X > afterBackup.State.Position.X {
+			t.Fatalf("restored mover lies outside the snapshot cut: before=%+v restored=%+v after=%+v",
+				beforeBackup, restoredMotion, afterBackup)
+		}
+	}
 	ha.westProcess = ha.startWorld("west-restored", "west")
 	ha.eastProcess = ha.startWorld("east-restored", "east")
 
 	ha.awaitRecoveredOwner(ha.west, movement, migrated)
+	if verifiedWorkRows {
+		recovered := ha.awaitSnapshotMotion(store, restoredMotion.Authority.Entity, restoredMotion.State.Version)
+		if recovered.Authority.Node != restoredMotion.Authority.Node || recovered.Authority.Cell != restoredMotion.Authority.Cell ||
+			recovered.Authority.Epoch != restoredMotion.Authority.Epoch+1 ||
+			recovered.Authority.Incarnation == restoredMotion.Authority.Incarnation || recovered.Fencing == restoredMotion.Fencing ||
+			recovered.State.Velocity != velocityRequest.Command.Vector || recovered.State.Position.X <= restoredMotion.State.Position.X {
+			t.Fatalf("restored motion did not resume under a fresh authority: %+v", recovered)
+		}
+		oldActor := mesh.Identity{Node: restoredMotion.Authority.Node, Incarnation: restoredMotion.Authority.Incarnation}
+		staleWrite := recovered.State
+		position := staleWrite.Position
+		position.X++
+		if err := staleWrite.ApplyKinematics(entity.Command{Target: restoredMotion.Authority.Entity, Kind: entity.Move, Vector: position}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.Commit(ha.ctx, oldActor, recovered, authority.Update{State: staleWrite}); !errors.Is(err, authority.ErrFenced) {
+			t.Fatalf("old authority was not fenced on the restored cluster: %v", err)
+		}
+		requireAuthority(t, ha.awaitCommand(ha.east, velocityRequest),
+			recovered.Authority.Entity, recovered.Authority.Node, recovered.Authority.Epoch)
+		t.Log("confirmed hot work rows before backup and after restore, with the checkpoint velocity and a new authority fence")
+	}
 	if _, err := ha.command(ha.ctx, ha.west, moveRequest(movement.ID, initial.Entity, 9)); !httpStatus(err, http.StatusConflict) {
 		t.Fatalf("snapshot did not restore the handoff receipt: %v", err)
 	}
@@ -164,12 +251,11 @@ func TestAuthorityEtcdSnapshotRestore(t *testing.T) {
 		view.Components["after-cut"] != nil {
 		t.Fatalf("expected exact snapshot cut plus one timer update: %+v", view)
 	}
-	store := ha.authorityStore()
 	chunk, found, err := store.ReadChunk(ha.ctx, ha.config, chunkID)
 	if err != nil || !found || chunk.Version != initialVersion || string(chunk.Data) != "terrain at checkpoint" {
 		t.Fatalf("restored terrain=%+v found=%t err=%v", chunk, found, err)
 	}
-	var checkpointEntries, movementEntries, timerEntries int
+	var checkpointEntries, movementEntries, timerEntries, velocityEntries int
 	_, err = store.ReplayJournal(ha.ctx, 0, func(entry authority.JournalEntry) error {
 		switch entry.ID {
 		case "command:" + checkpoint.ID:
@@ -179,13 +265,23 @@ func TestAuthorityEtcdSnapshotRestore(t *testing.T) {
 		case "command:" + afterCut.ID:
 			return fmt.Errorf("journal exposed a command after the restored cut")
 		}
+		if verifiedWorkRows && entry.Entity == restoredMotion.Authority.Entity {
+			switch entry.ID {
+			case "command:" + velocityRequest.ID:
+				velocityEntries++
+			case "command:" + stopRequest.ID:
+				return fmt.Errorf("journal exposed the mover stop after the snapshot")
+			}
+		}
 		if entry.Effect != nil && entry.Outcome == authority.Applied && entry.Effect.Key == "arrival" {
 			timerEntries++
 		}
 		return nil
 	})
-	if err != nil || checkpointEntries != 1 || movementEntries != 1 || timerEntries != 1 {
-		t.Fatalf("journal after restore: checkpoint=%d movement=%d timer=%d err=%v", checkpointEntries, movementEntries, timerEntries, err)
+	if err != nil || checkpointEntries != 1 || movementEntries != 1 || timerEntries != 1 ||
+		(verifiedWorkRows && velocityEntries != 1) {
+		t.Fatalf("journal after restore: checkpoint=%d movement=%d timer=%d velocity=%d err=%v",
+			checkpointEntries, movementEntries, timerEntries, velocityEntries, err)
 	}
 	if floor, err := store.RaiseEntityIDFloor(ha.ctx, lost.Entity); err != nil || floor != lost.Entity {
 		t.Fatalf("could not reserve the pre-disaster ID range: %d %v", floor, err)
@@ -194,6 +290,77 @@ func TestAuthorityEtcdSnapshotRestore(t *testing.T) {
 	if next.Entity <= lost.Entity {
 		t.Fatalf("restored timeline reused an issued ID: %d followed by %d", lost.Entity, next.Entity)
 	}
+}
+
+func (h *haCluster) snapshotClusterID() uint64 {
+	h.t.Helper()
+	var clusterID uint64
+	waitFor(h.t, h.ctx, "all snapshot members report one nonzero cluster identity", func(ctx context.Context) error {
+		statuses, err := h.endpointStatuses(ctx)
+		if err != nil {
+			return err
+		}
+		if len(statuses) != len(h.members) {
+			return fmt.Errorf("snapshot endpoint status count: %d", len(statuses))
+		}
+		id := statuses[0].Status.Header.ClusterID
+		for _, status := range statuses {
+			if id == 0 || status.Status.Header.ClusterID != id {
+				return fmt.Errorf("snapshot endpoints have inconsistent cluster identities")
+			}
+		}
+		clusterID = id
+		return nil
+	})
+	return clusterID
+}
+
+func (h *haCluster) awaitSnapshotMotion(store *authority.Store, id foundation.EntityID, after foundation.Version) authority.Record {
+	h.t.Helper()
+	var witness authority.Record
+	waitFor(h.t, h.ctx, "snapshot mover advances with verified work rows", func(ctx context.Context) error {
+		current, err := store.GetActive(ctx, id)
+		if err != nil {
+			return err
+		}
+		if current.State.Version <= after {
+			return fmt.Errorf("motion version %d has not advanced from %d", current.State.Version, after)
+		}
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, h.eastOps+"/metrics", nil)
+		if err != nil {
+			return err
+		}
+		reply, err := h.client.Do(request)
+		if err != nil {
+			return err
+		}
+		defer reply.Body.Close()
+		if reply.StatusCode != http.StatusOK {
+			return fmt.Errorf("motion worker metrics returned %s", reply.Status)
+		}
+		scanner := bufio.NewScanner(reply.Body)
+		for scanner.Scan() {
+			const key = `dwe_world_work_tick_revision_hint_total{kind="verified_rows"} `
+			value, found := strings.CutPrefix(scanner.Text(), key)
+			if !found {
+				continue
+			}
+			verified, err := strconv.ParseUint(value, 10, 64)
+			if err != nil {
+				return err
+			}
+			if verified > 0 {
+				witness = current
+				return nil
+			}
+			break
+		}
+		if err := scanner.Err(); err != nil {
+			return err
+		}
+		return fmt.Errorf("motion worker has not verified any work rows")
+	})
+	return witness
 }
 
 func haCommand(id foundation.EntityID, requestID, key, value string) mesh.CommandRequest {
@@ -222,6 +389,7 @@ type haMember struct {
 type haCluster struct {
 	*authorityCluster
 	etcdctl string
+	eastOps string
 	members []haMember
 }
 
@@ -280,7 +448,11 @@ func startHACluster(t *testing.T, configure ...func(*mesh.Config)) *haCluster {
 		t.Fatal(err)
 	}
 	coordinator, world := buildServices(t, ctx, root, work)
-	addresses := authorityAddresses(t, 9)
+	portCount := 9
+	if config.RevisionHintedWorkRead {
+		portCount++
+	}
+	addresses := authorityAddresses(t, portCount)
 	client := mesh.NewHTTPClient()
 	// Let the worker report its explicit fail-closed error after its store
 	// request deadline. An external client timeout is not evidence of a 503.
@@ -292,7 +464,10 @@ func startHACluster(t *testing.T, configure ...func(*mesh.Config)) *haCluster {
 		},
 		etcdctl: etcdctl,
 	}
-	ha.members = ha.makeMembers("original", addresses[3:])
+	if config.RevisionHintedWorkRead {
+		ha.eastOps = "http://" + addresses[9]
+	}
+	ha.members = ha.makeMembers("original", addresses[3:9])
 	for i := range ha.members {
 		ha.startMember(i, "original")
 	}
@@ -358,9 +533,13 @@ func (h *haCluster) startWorld(name string, node foundation.NodeID) *serviceProc
 	if node == "east" {
 		endpoint = h.east
 	}
-	process := startService(h.t, h.work, name, h.world, "-mesh", h.configPath, "-node", string(node),
+	flags := []string{"-mesh", h.configPath, "-node", string(node),
 		"-listen", strings.TrimPrefix(endpoint, "http://"), "-advertise", endpoint, "-directory", h.directory,
-		"-store", h.endpoints())
+		"-store", h.endpoints()}
+	if node == "east" && h.eastOps != "" {
+		flags = append(flags, "-ops-listen", strings.TrimPrefix(h.eastOps, "http://"))
+	}
+	process := startService(h.t, h.work, name, h.world, flags...)
 	waitHealthy(h.t, h.ctx, name, h.client, endpoint, process)
 	return process
 }
@@ -392,24 +571,35 @@ func (h *haCluster) awaitQuorum() {
 	})
 }
 
+type haEndpointStatus struct {
+	Endpoint string
+	Status   struct {
+		Header struct {
+			MemberID  uint64 `json:"member_id"`
+			ClusterID uint64 `json:"cluster_id"`
+		}
+		Leader uint64
+	}
+}
+
+func (h *haCluster) endpointStatuses(ctx context.Context) ([]haEndpointStatus, error) {
+	raw, err := h.ctl(ctx, h.endpoints(), "--write-out=json", "endpoint", "status")
+	if err != nil {
+		return nil, err
+	}
+	var statuses []haEndpointStatus
+	if err := json.Unmarshal(raw, &statuses); err != nil {
+		return nil, err
+	}
+	return statuses, nil
+}
+
 func (h *haCluster) leader() int {
 	h.t.Helper()
 	leader := -1
 	waitFor(h.t, h.ctx, "etcd leader reported by member status", func(ctx context.Context) error {
-		raw, err := h.ctl(ctx, h.endpoints(), "--write-out=json", "endpoint", "status")
+		statuses, err := h.endpointStatuses(ctx)
 		if err != nil {
-			return err
-		}
-		var statuses []struct {
-			Endpoint string
-			Status   struct {
-				Header struct {
-					MemberID uint64 `json:"member_id"`
-				}
-				Leader uint64
-			}
-		}
-		if err := json.Unmarshal(raw, &statuses); err != nil {
 			return err
 		}
 		for _, status := range statuses {

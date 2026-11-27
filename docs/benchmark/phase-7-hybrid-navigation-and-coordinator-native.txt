@@ -1,0 +1,124 @@
+de97bdc6fee4e9718430cba0065c5b073b0c9723
+f9bfa973532883c27414384cb9e1da281ca96e8b
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+=== RUN   TestDurableWorldSurvivesCoordinatorHardRestart
+    coordinator_restart_test.go:125: Coordinator absent: original receipt revision 7, cross-cell receipt revision 13, epoch 1 -> 2, unique AOI from both Workers
+    coordinator_restart_test.go:161: Coordinator allocator resumed at 3 after 2; both durable Worker incarnations and record fences stayed current
+--- PASS: TestDurableWorldSurvivesCoordinatorHardRestart (11.50s)
+=== RUN   TestNativeHybridWorldRunsMMOAndSLGConcurrently
+    hybrid_profiles_test.go:190: MMO east position advanced from 7 to 15 while two SLG timer effects settled under the same Hybrid World
+--- PASS: TestNativeHybridWorldRunsMMOAndSLGConcurrently (7.79s)
+=== RUN   TestDurableMotionBarriersAcrossNativeWorkers
+    motion_barrier_test.go:42: v3 routing kept its strict legacy shape; administrative topology exposes the motion barriers
+    motion_barrier_test.go:128: both swept blockers stopped in west motion batches; the clear lane reached east through one Ready-batch call
+=== RUN   TestDurableMotionBarriersAcrossNativeWorkers/missing_policy
+    motion_barrier_test.go:351: Worker rejected before registration or writes: 2026/11/28 07:12:08 authority revision or operation conflict: motion barriers differ from durable topology
+=== RUN   TestDurableMotionBarriersAcrossNativeWorkers/legacy_worker
+    motion_barrier_test.go:351: Worker rejected before registration or writes: 2026/11/28 07:12:08 invalid stored topology
+=== NAME  TestDurableMotionBarriersAcrossNativeWorkers
+    motion_barrier_test.go:180: barrier still stopped Tick motion after Worker restart; explicit local Move and durable cross-Cell timer teleported
+--- PASS: TestDurableMotionBarriersAcrossNativeWorkers (6.15s)
+    --- PASS: TestDurableMotionBarriersAcrossNativeWorkers/missing_policy (0.01s)
+    --- PASS: TestDurableMotionBarriersAcrossNativeWorkers/legacy_worker (0.03s)
+=== RUN   TestNativeSLGRoutedMarchDetoursAndSettlesAcrossWorkers
+    routed_march_test.go:196: camera saw wall bypass at {-2.000000026702864e-09 -1.2500000000000002}; 3 committed waypoint receipts, one east handoff, arrival and replay verified
+--- PASS: TestNativeSLGRoutedMarchDetoursAndSettlesAcrossWorkers (3.98s)
+PASS
+ok  	distributed_world_engine/tests/distributed	29.706s
+=== RUN   TestDurableWorldSurvivesCoordinatorHardRestart
+    coordinator_restart_test.go:125: Coordinator absent: original receipt revision 7, cross-cell receipt revision 13, epoch 1 -> 2, unique AOI from both Workers
+    coordinator_restart_test.go:161: Coordinator allocator resumed at 3 after 2; both durable Worker incarnations and record fences stayed current
+--- PASS: TestDurableWorldSurvivesCoordinatorHardRestart (2.44s)
+=== RUN   TestNativeHybridWorldRunsMMOAndSLGConcurrently
+    hybrid_profiles_test.go:190: MMO east position advanced from 8 to 16 while two SLG timer effects settled under the same Hybrid World
+--- PASS: TestNativeHybridWorldRunsMMOAndSLGConcurrently (6.41s)
+=== RUN   TestDurableMotionBarriersAcrossNativeWorkers
+    motion_barrier_test.go:42: v3 routing kept its strict legacy shape; administrative topology exposes the motion barriers
+    motion_barrier_test.go:128: both swept blockers stopped in west motion batches; the clear lane reached east through one Ready-batch call
+=== RUN   TestDurableMotionBarriersAcrossNativeWorkers/missing_policy
+    motion_barrier_test.go:351: Worker rejected before registration or writes: 2026/11/28 07:12:29 authority revision or operation conflict: motion barriers differ from durable topology
+=== RUN   TestDurableMotionBarriersAcrossNativeWorkers/legacy_worker
+    motion_barrier_test.go:351: Worker rejected before registration or writes: 2026/11/28 07:12:29 invalid stored topology
+=== NAME  TestDurableMotionBarriersAcrossNativeWorkers
+    motion_barrier_test.go:180: barrier still stopped Tick motion after Worker restart; explicit local Move and durable cross-Cell timer teleported
+--- PASS: TestDurableMotionBarriersAcrossNativeWorkers (6.78s)
+    --- PASS: TestDurableMotionBarriersAcrossNativeWorkers/missing_policy (0.02s)
+    --- PASS: TestDurableMotionBarriersAcrossNativeWorkers/legacy_worker (0.06s)
+=== RUN   TestNativeSLGRoutedMarchDetoursAndSettlesAcrossWorkers
+    routed_march_test.go:196: camera saw wall bypass at {-2.000000026702864e-09 -1.2500000000000002}; 3 committed waypoint receipts, one east handoff, arrival and replay verified
+--- PASS: TestNativeSLGRoutedMarchDetoursAndSettlesAcrossWorkers (4.34s)
+PASS
+ok  	distributed_world_engine/tests/distributed	21.322s
+ok  	distributed_world_engine/cmd/bot	1.626s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	1.990s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	2.404s
+ok  	distributed_world_engine/engine/entity	2.855s
+ok  	distributed_world_engine/engine/foundation	3.315s
+ok  	distributed_world_engine/engine/ghost	3.674s
+ok  	distributed_world_engine/engine/interest	4.081s
+ok  	distributed_world_engine/engine/movement	4.240s
+ok  	distributed_world_engine/engine/partition	4.119s
+ok  	distributed_world_engine/engine/profile	3.998s
+ok  	distributed_world_engine/engine/simulation	4.254s
+ok  	distributed_world_engine/engine/spatial	4.363s
+ok  	distributed_world_engine/engine/world	4.216s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	4.351s
+ok  	distributed_world_engine/internal/authority	6.203s
+ok  	distributed_world_engine/internal/authoritykv	6.916s
+ok  	distributed_world_engine/internal/gateway	4.285s
+ok  	distributed_world_engine/internal/meshdir	4.760s
+ok  	distributed_world_engine/internal/meshnode	9.758s
+ok  	distributed_world_engine/internal/meshreplica	4.702s
+ok  	distributed_world_engine/internal/ops	4.626s
+ok  	distributed_world_engine/internal/profilemesh	4.964s
+ok  	distributed_world_engine/internal/telemetry	4.484s
+ok  	distributed_world_engine/internal/workload	4.732s
+ok  	distributed_world_engine/profiles/mmo	3.622s
+ok  	distributed_world_engine/profiles/slg	3.557s
+ok  	distributed_world_engine/protocol/mesh	3.495s
+ok  	distributed_world_engine/tests/chaos	3.803s
+ok  	distributed_world_engine/tests/distributed	3.389s
+ok  	distributed_world_engine/tests/integration	3.737s
+go run ./cmd/worldd
+{"tick":0,"simulation_time":"0s","aoi":{"reset":true,"changes":[{"kind":"enter","id":2,"version":1,"view":{"ID":2,"Kind":"landmark","Position":{"X":0,"Y":1},"Version":1,"Components":null}}]}}
+{"tick":1,"simulation_time":"1s","aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":2,"view":{"ID":1,"Kind":"rover","Position":{"X":-1,"Y":0},"Version":2,"Components":null}}]}}
+{"tick":2,"simulation_time":"2s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":3,"view":{"ID":1,"Kind":"rover","Position":{"X":1,"Y":0},"Version":3,"Components":null}}]}}
+{"tick":3,"simulation_time":"3s","aoi":{"reset":false,"changes":[{"kind":"leave","id":1,"version":3}]}}
+{"tick":4,"simulation_time":"4s","events":[1],"aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":6,"view":{"ID":1,"Kind":"rover","Position":{"X":0,"Y":0},"Version":6,"Components":null}}]}}
+{"tick":5,"simulation_time":"5s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":7,"view":{"ID":1,"Kind":"rover","Position":{"X":2,"Y":0},"Version":7,"Components":null}}]}}
+go run ./examples/mmo_world
+tick=0 player=2 x=-1.00 cell=west epoch=1 visible=2
+tick=1 player=2 x=-0.60 cell=west epoch=1 visible=2
+tick=2 player=2 x=-0.20 cell=west epoch=1 visible=2
+tick=3 player=2 x=0.20 cell=east epoch=2 visible=2
+tick=4 player=2 x=0.60 cell=east epoch=2 visible=2
+tick=5 player=2 x=1.00 cell=east epoch=2 visible=2
+go run ./examples/slg_world
+elapsed=0s troop=4 status=marching position=-4.0 committed=-4.0 cell=west epoch=1
+elapsed=500ms troop=4 status=marching position=-3.0 committed=-4.0 cell=west epoch=1
+elapsed=1s troop=4 status=marching position=-2.0 committed=-4.0 cell=west epoch=1
+elapsed=1.5s troop=4 status=marching position=-1.0 committed=-4.0 cell=west epoch=1
+elapsed=2s troop=4 status=marching position=0.0 committed=0.0 cell=east epoch=2
+elapsed=2.5s troop=4 status=marching position=1.0 committed=0.0 cell=east epoch=2
+elapsed=3s troop=4 status=marching position=2.0 committed=0.0 cell=east epoch=2
+elapsed=3.5s troop=4 status=marching position=3.0 committed=0.0 cell=east epoch=2
+elapsed=4s troop=4 status=arrived position=4.0 committed=4.0 cell=east epoch=2
+camera detailed=3 eastern-overview=2
+chunk=(-1,0) cities=1 resources=0 troops=0
+chunk=(0,0) cities=0 resources=1 troops=1
+elapsed=0s troop=4 status=marching waypoint=(-4.0,1.0) cell=west epoch=1
+elapsed=1.457737974s troop=4 status=marching waypoint=(-1.5,-0.5) cell=west epoch=1
+elapsed=2.957737975s troop=4 status=marching waypoint=(1.5,-0.5) cell=east epoch=2
+elapsed=4.415475949s troop=4 status=arrived waypoint=(4.0,1.0) cell=east epoch=2
+camera detailed=3 eastern-overview=2
+chunk=(-1,0) cities=1 resources=0 troops=0
+chunk=(0,0) cities=0 resources=1 troops=1

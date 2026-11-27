@@ -1,0 +1,15 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/engine/movement
+cpu: Apple M4
+BenchmarkVelocityCommand/barriers=0-2         	  200000	        14.65 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVelocityCommand/barriers=0-2         	  200000	        16.84 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVelocityCommand/barriers=0-2         	  200000	        13.80 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVelocityCommand/barriers=16-2        	  200000	        44.47 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVelocityCommand/barriers=16-2        	  200000	        41.78 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVelocityCommand/barriers=16-2        	  200000	        44.26 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVelocityCommand/barriers=256-2       	  200000	       301.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVelocityCommand/barriers=256-2       	  200000	       254.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkVelocityCommand/barriers=256-2       	  200000	       255.6 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	distributed_world_engine/engine/movement	0.690s

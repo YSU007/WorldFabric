@@ -1,0 +1,50 @@
+cd99de75337c1797c60e7ca77378331d87409049
+go version go1.23.0 darwin/arm64
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/bot	0.997s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	3.009s
+ok  	distributed_world_engine/engine/balance	3.885s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/engine/entity	5.503s
+ok  	distributed_world_engine/engine/foundation	5.946s
+ok  	distributed_world_engine/engine/ghost	6.864s
+ok  	distributed_world_engine/engine/interest	6.401s
+ok  	distributed_world_engine/engine/movement	4.479s
+ok  	distributed_world_engine/engine/partition	5.044s
+ok  	distributed_world_engine/engine/profile	7.219s
+ok  	distributed_world_engine/engine/simulation	7.698s
+ok  	distributed_world_engine/engine/spatial	8.966s
+ok  	distributed_world_engine/engine/world	8.655s
+ok  	distributed_world_engine/examples/slg_world	8.445s
+ok  	distributed_world_engine/internal/authority	7.874s
+ok  	distributed_world_engine/internal/authoritykv	11.338s
+ok  	distributed_world_engine/internal/gateway	8.501s
+ok  	distributed_world_engine/internal/meshdir	8.502s
+ok  	distributed_world_engine/internal/meshnode	8.657s
+ok  	distributed_world_engine/internal/meshreplica	8.404s
+ok  	distributed_world_engine/internal/ops	8.440s
+ok  	distributed_world_engine/internal/profilemesh	8.519s
+ok  	distributed_world_engine/internal/telemetry	7.345s
+ok  	distributed_world_engine/internal/workload	7.619s
+ok  	distributed_world_engine/profiles/mmo	7.342s
+ok  	distributed_world_engine/profiles/slg	6.940s
+ok  	distributed_world_engine/protocol/mesh	6.881s
+ok  	distributed_world_engine/tests/chaos	6.788s
+ok  	distributed_world_engine/tests/distributed	6.508s
+ok  	distributed_world_engine/tests/integration	6.963s
+=== RUN   TestDurableMotionBarriersAcrossNativeWorkers
+    motion_barrier_test.go:126: both swept blockers stopped in west motion batches; the clear lane reached east through one Ready-batch call
+=== RUN   TestDurableMotionBarriersAcrossNativeWorkers/missing_policy
+    motion_barrier_test.go:324: Worker rejected before registration or writes: 2026/11/28 07:03:21 authority revision or operation conflict: motion barriers differ from durable topology
+=== RUN   TestDurableMotionBarriersAcrossNativeWorkers/legacy_worker
+    motion_barrier_test.go:292: set DWE_TEST_LEGACY_WORLDD to an older worldd binary for mixed-version acceptance
+=== NAME  TestDurableMotionBarriersAcrossNativeWorkers
+    motion_barrier_test.go:178: barrier still stopped Tick motion after Worker restart; explicit local Move and durable cross-Cell timer teleported
+--- PASS: TestDurableMotionBarriersAcrossNativeWorkers (6.63s)
+    --- PASS: TestDurableMotionBarriersAcrossNativeWorkers/missing_policy (0.01s)
+    --- SKIP: TestDurableMotionBarriersAcrossNativeWorkers/legacy_worker (0.00s)
+PASS
+ok  	distributed_world_engine/tests/distributed	6.933s

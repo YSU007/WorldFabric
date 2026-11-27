@@ -1094,3 +1094,42 @@
 | Known Limitations | 缓存优化覆盖持久存储读取。容器运行在同机的网络命名空间。 |
 | Risks | 跨机存储延迟、热点载荷分布和真实物理故障仍需目标环境测量。 |
 | Next Phase | 验收独立故障域，以及负载下的全链路表现。 |
+
+### Phase 6 · 固定 Tick 静态障碍
+
+| 项 | 结果 |
+|---|---|
+| Completed | 单进程及真实多 Worker 的速度步进支持可选二维静态障碍。 |
+| Code Changes | 共享点扫掠、Space 策略、持久拓扑几何、同 Cell 和跨区批量路径校验。 |
+| Architecture Decisions | 静态规则在 World/Space 创建时固定。权威拓扑在写入事务中参与围栏。启用规则后旧版 Worker 不能兼容该拓扑记录。 |
+| Test Results | 真实进程覆盖高速穿墙、跨界停止、正常移交、重启、旧版本拒绝、显式 Move 与持久计时器。 [实测](../benchmark/phase-6-motion-constraints.md) |
+| Benchmark Results | 保留可重复的无遮挡短步进与候选扫描微基准。 |
+| Known Limitations | 静态矩形和点实体。现有持久世界需要专门协议才能更换规则。 |
+| Risks | 复杂地图需要额外空间索引，接近数值边界的判定使用有理数比较。 |
+| Next Phase | 补充仍可本机执行的导航和容量验收。 |
+
+### Phase 7 · 服务端绕障与显式 Hybrid
+
+| 项 | 结果 |
+|---|---|
+| Completed | SLG 支持按目的地规划静态障碍绕行和改道。同一显式 Hybrid 持久世界验证 MMO 和 SLG 并行。 |
+| Code Changes | 有界不可变可见图。使用已有权威计划持久化生成的途经点。保留原行军命令。 |
+| Architecture Decisions | 规划保留地图半开坐标与闭合障碍。生成路径受既有计时器上限约束。 |
+| Test Results | 本地验证绕行、精确路径和首个期限前改道。原生进程验证 Hybrid、跨区和到期日志。 [验收记录](../benchmark/phase-7-hybrid-navigation-and-coordinator.md) |
+| Benchmark Results | 本轮不发布寻路吞吐或全链路容量结果。 |
+| Known Limitations | 路径图仅覆盖静态矩形的有限候选点。持久 Hybrid 用同一固定周期发现到期事件。 |
+| Risks | 动态障碍变更和区域独立节拍需要新的权威协议。 |
+| Next Phase | 在有实际工作集的环境测量观察、导航与 Tick 组合成本。 |
+
+### Phase 8 · Coordinator 进程重启
+
+| 项 | 结果 |
+|---|---|
+| Completed | 原地址重启 HTTP Coordinator 并恢复独立 ID 高水位。停机时持久 Worker 继续执行跨区写入和 AOI。 |
+| Code Changes | 补充独立进程故障测试，按配置设置 Coordinator 的隔离 ID 文件。 |
+| Architecture Decisions | 去留由 etcd 权威与当前成员控制。Coordinator 的内存目录随进程消失。 |
+| Test Results | 普通与子进程竞态测试通过。核对持久回执、Epoch、Fence、AOI 和原 Worker incarnation。 [实测](../benchmark/phase-7-hybrid-navigation-and-coordinator.md#coordinator-硬重启) |
+| Benchmark Results | 记录故障行为与结果。 |
+| Known Limitations | 同机进程故障。临时目录的旧路由需由相应运行模式重建。 |
+| Risks | 独立故障域的延迟、RPO 和 RTO 需环境内验收。 |
+| Next Phase | 验收分离故障域下的恢复目标。 |

@@ -1,0 +1,68 @@
++zsh:6> git rev-parse HEAD
+de97bdc6fee4e9718430cba0065c5b073b0c9723
++zsh:7> go version
+go version go1.23.0 darwin/arm64
++zsh:8> go test -short ./...
+ok  	distributed_world_engine/cmd/bot	(cached)
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	(cached)
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	(cached)
+ok  	distributed_world_engine/engine/entity	(cached)
+ok  	distributed_world_engine/engine/foundation	(cached)
+ok  	distributed_world_engine/engine/ghost	(cached)
+ok  	distributed_world_engine/engine/interest	(cached)
+ok  	distributed_world_engine/engine/movement	(cached)
+ok  	distributed_world_engine/engine/partition	(cached)
+ok  	distributed_world_engine/engine/profile	(cached)
+ok  	distributed_world_engine/engine/simulation	(cached)
+ok  	distributed_world_engine/engine/spatial	(cached)
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/engine/world	(cached)
+ok  	distributed_world_engine/examples/slg_world	(cached)
+ok  	distributed_world_engine/internal/authority	(cached)
+ok  	distributed_world_engine/internal/authoritykv	(cached)
+ok  	distributed_world_engine/internal/gateway	(cached)
+ok  	distributed_world_engine/internal/meshdir	(cached)
+ok  	distributed_world_engine/internal/meshnode	(cached)
+ok  	distributed_world_engine/internal/meshreplica	(cached)
+ok  	distributed_world_engine/internal/ops	(cached)
+ok  	distributed_world_engine/internal/profilemesh	(cached)
+ok  	distributed_world_engine/internal/telemetry	(cached)
+ok  	distributed_world_engine/internal/workload	(cached)
+ok  	distributed_world_engine/profiles/mmo	(cached)
+ok  	distributed_world_engine/profiles/slg	(cached)
+ok  	distributed_world_engine/protocol/mesh	(cached)
+ok  	distributed_world_engine/tests/chaos	(cached)
+ok  	distributed_world_engine/tests/distributed	(cached)
+ok  	distributed_world_engine/tests/integration	(cached)
++zsh:9> CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./cmd/...
++zsh:10> CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./cmd/...
++zsh:11> DWE_TEST_LEGACY_WORLDD=../unused go version
++zsh:12> DWE_TEST_LEGACY_WORLDD=/private/tmp/dwe-legacy-motion.H26qUK/worldd go test ./tests/distributed -run '^Test(DurableMotionBarriersAcrossNativeWorkers|NativeHybridWorldRunsMMOAndSLGConcurrently|DurableWorldSurvivesCoordinatorHardRestart|NativeSLGRoutedMarchDetoursAndSettlesAcrossWorkers)$' '-count=1' -v
+=== RUN   TestDurableWorldSurvivesCoordinatorHardRestart
+    coordinator_restart_test.go:125: Coordinator absent: original receipt revision 7, cross-cell receipt revision 13, epoch 1 -> 2, unique AOI from both Workers
+    coordinator_restart_test.go:161: Coordinator allocator resumed at 3 after 2; both durable Worker incarnations and record fences stayed current
+--- PASS: TestDurableWorldSurvivesCoordinatorHardRestart (2.77s)
+=== RUN   TestNativeHybridWorldRunsMMOAndSLGConcurrently
+    hybrid_profiles_test.go:190: MMO east position advanced from 7 to 15 while two SLG timer effects settled under the same Hybrid World
+--- PASS: TestNativeHybridWorldRunsMMOAndSLGConcurrently (5.71s)
+=== RUN   TestDurableMotionBarriersAcrossNativeWorkers
+    motion_barrier_test.go:42: v3 routing kept its strict legacy shape; administrative topology exposes the motion barriers
+    motion_barrier_test.go:128: both swept blockers stopped in west motion batches; the clear lane reached east through one Ready-batch call
+=== RUN   TestDurableMotionBarriersAcrossNativeWorkers/missing_policy
+    motion_barrier_test.go:351: Worker rejected before registration or writes: 2026/11/28 07:14:00 authority revision or operation conflict: motion barriers differ from durable topology
+=== RUN   TestDurableMotionBarriersAcrossNativeWorkers/legacy_worker
+    motion_barrier_test.go:351: Worker rejected before registration or writes: 2026/11/28 07:14:00 invalid stored topology
+=== NAME  TestDurableMotionBarriersAcrossNativeWorkers
+    motion_barrier_test.go:180: barrier still stopped Tick motion after Worker restart; explicit local Move and durable cross-Cell timer teleported
+--- PASS: TestDurableMotionBarriersAcrossNativeWorkers (5.60s)
+    --- PASS: TestDurableMotionBarriersAcrossNativeWorkers/missing_policy (0.02s)
+    --- PASS: TestDurableMotionBarriersAcrossNativeWorkers/legacy_worker (0.05s)
+=== RUN   TestNativeSLGRoutedMarchDetoursAndSettlesAcrossWorkers
+    routed_march_test.go:196: camera saw wall bypass at {-2.000000026702864e-09 -1.2500000000000002}; 3 committed waypoint receipts, one east handoff, arrival and replay verified
+--- PASS: TestNativeSLGRoutedMarchDetoursAndSettlesAcrossWorkers (4.10s)
+PASS
+ok  	distributed_world_engine/tests/distributed	18.423s

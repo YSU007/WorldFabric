@@ -13,12 +13,12 @@
 | 7. 防止双权威写入 | 持久事务比较实体、成员和拓扑修订。迁移随机序列及真实进程故障测试覆盖旧实例、丢响应和重复结算。固定 Tick 合批覆盖源在 Ready 前后宕机，及目标在 Commit 后、激活前宕机。Ready 后在线目标接续原迁移。进程重启后旧权威仍被拒绝。 |
 | 8. 拆分、合并和重分配 | 小事务支持 Split、Merge、Reassign 和 Drain。真实 etcd 与独立 Worker 已验证 128 实体的分批 Split→Merge，以及同 NodeID 目标换代和不同 NodeID 改派。四 Worker 验证四象限拆分、同 ChangeID 恢复和合回。两个保持 CellID 的 Worker 验证了连续移动 Chunk 对齐边界、并发计划拒绝及围栏。 [移动边界证据](../benchmark/phase-5-native-chunk-boundary.md) [四象限证据](../benchmark/phase-5-native-quad-results.md) [执行证据](../benchmark/phase-5-bounded-topology-results.md) |
 | 9. 按实际负载调度 | 真实 Worker 的待处理事件采样在实体数固定时触发超限 Split，按照持久分批发布。 随后真实 Worker 验证待处理事件消退后的合并，及三投票成员 Leader 故障后延续分批拆分。 启用租约调度角色时，备用 Worker 在首选 Worker 强制退出后以实时负载发起并完成新的拆分。 [负载与拆分证据](../benchmark/phase-5-bounded-topology-results.md#实际负载驱动的拆分) · [拆分故障与合并](../benchmark/phase-9-measured-topology-results.md) · [调度者接管](../benchmark/phase-9-balancer-failover-results.md) |
-| 10. MMO Fixed Tick | 玩家移动、巡逻、跨区授权和 Gateway 示例使用固定 Tick。 |
-| 11. SLG Event-driven | 轨迹、关键点、计划替换与到期后提交在共享内核上执行。 |
-| 12. Hybrid | 本地混合时钟与持久 Worker 的运动和事件路径有测试。 |
+| 10. MMO Fixed Tick | 玩家移动、巡逻、跨区授权和 Gateway 示例使用固定 Tick。可选静态障碍在本地与原生 Worker 验证同 Cell 停速和跨界权威。 [运动约束证据](../benchmark/phase-6-motion-constraints.md) |
+| 11. SLG Event-driven | 轨迹、关键点、计划替换与到期后提交在共享内核上执行。可选静态矩形导航生成由同一持久计划执行的途经点。 [绕行验收](../benchmark/phase-7-hybrid-navigation-and-coordinator.md#静态绕行) |
+| 12. Hybrid | 本地混合时钟与持久 Worker 的运动和事件路径有测试。原生显式 Hybrid 世界同时运行两种 Profile，验证两次 SLG 到期之间的 MMO 推进，以及双方跨区和事件去重。 [混合验收](../benchmark/phase-7-hybrid-navigation-and-coordinator.md#显式-hybrid-双-profile) |
 | 13. Camera AOI 与 LOD | 矩形、圆形、多边形和 Chunk 区域已实现。SLG 用可配置层级投影与聚合，战争迷雾先于投影执行。 原生 Worker 验证保留矩形与 Chunk 候选、远端轨迹插值及 TTL 回收。 [SLG 订阅证据](../benchmark/phase-9-slg-retained-camera.md) |
 | 14. 持久任务和恢复 | Chunk、快照、命令日志、ID 高水位和计时器存在持久恢复程序。启用 V2 与热行证明的存储恢复到新三成员集群，切点回执与计时器通过实测。日志支持固定快照与有界归并，迁移终态可按原 MigrationID 查询。到期 SLG 定时器在跨区提交响应丢失及两端重启后保持一次结算。 [定时器移交证据](../benchmark/phase-9-typed-motion-and-timer-handoff.md#到期定时器触发权威移交) · [恢复协议](../architecture/persistence-recovery.md) · [恢复证据](../benchmark/phase-9-live-recovery-evidence.md#快照恢复) |
-| 15. 可验证故障恢复 | 真实 etcd 多数派故障、离线快照、配额拒写。原生投票成员 WAL 损坏后保持多数派写入，通过 learner 恢复投票人数。 [存储故障证据](../benchmark/phase-8-damaged-voter-results.md)在途运动移交丢弃 Commit 响应并失去多数派，恢复后核对原迁移、单次位移、计时器、旧 Fence 和业务回执。租约模式验证 Kill 后接管、旧实例拒写、少数派禁止接管、源租约丢失后的 Ready 移交，以及候选分批扫描中和发布前被杀后按同一 ChangeID 恢复，含同 NodeID 重启与其他同 Cell 候选接替。操作员验收入口用原 Gateway 会话、线性一致回执和探测时钟验证硬停后的接管。 [演练证据](../benchmark/phase-9-operator-acceptance.md) |
+| 15. 可验证故障恢复 | 真实 etcd 多数派故障、离线快照、配额拒写。Coordinator 强制停机时，etcd 持久 Worker 继续跨区提交和查询。 [重启验收](../benchmark/phase-7-hybrid-navigation-and-coordinator.md#coordinator-硬重启)原生投票成员 WAL 损坏后保持多数派写入，通过 learner 恢复投票人数。 [存储故障证据](../benchmark/phase-8-damaged-voter-results.md) 在途运动移交丢弃 Commit 响应并失去多数派，恢复后核对原迁移、单次位移、计时器、旧 Fence 和业务回执。租约模式验证 Kill 后接管、旧实例拒写、少数派禁止接管、源租约丢失后的 Ready 移交，以及候选分批扫描中和发布前被杀后按同一 ChangeID 恢复，含同 NodeID 重启与其他同 Cell 候选接替。操作员验收入口用原 Gateway 会话、线性一致回执和探测时钟验证硬停后的接管。 [演练证据](../benchmark/phase-9-operator-acceptance.md) |
 | 16. 两种 Profile 共用内核 | `make demo` 运行 World Kernel、MMO 和 SLG 示例。 |
 | 17. 自动测试、压测、故障注入 | 单元、集成、真实进程、竞态、模糊、故障测试与 pprof、Trace、场景工具可复现。固定 Tick 与跨 Worker 移交有原生 OTLP 因果链验证。 [追踪证据](../benchmark/phase-9-worker-handoff-traces.md) |
 | 18. 多节点部署配置 | Compose 可启动多个 Worker 和三成员 etcd。提供多主机配置、TLS 运维步骤和远端验收入口。工具已通过回环烟测，指标采样绑定预检 Worker 实例，交换同主机运维端口会使预检失败。验收比较请求和实发工作负载，显式排期保留缺发与超时隙证据。本机 Compose 已执行存储网络分区，CI 有独立入口。 [容器故障验收](../benchmark/phase-9-compose-partition-results.md) [排期证据](../benchmark/phase-9-operator-acceptance.md#固定供给量) [远端验收](../../deployments/ha/README.md#已部署多主机验收) · [指标身份验证](../benchmark/phase-9-live-recovery-evidence.md#远端验收的指标身份) |
@@ -27,7 +27,7 @@
 
 ## 发布边界
 
-- 当前引擎主要使用二维布局。物理碰撞、导航、复杂 AI、多实体战斗事务及三维空间实现通过玩法和索引扩展。示例验证单目标权威结算。
+- 当前引擎主要使用二维布局。内置碰撞覆盖静态矩形和速度驱动的移动点。静态导航使用有界候选角点图。动态导航、移动物体碰撞、复杂 AI、多实体战斗事务及三维空间仍属于扩展范围。示例验证单目标权威结算。
 - 同一 Gateway 进程可在 Worker 换主后维持会话。启用空闲租期后可在实体当前权威完成自动清理。Gateway 的进程级高可用和外部身份恢复需要产品接入。
 - MMO 和 SLG 的批量观察可共享一次采集。SLG 已知摄像机按视口及 Chunk 并集收窄静态候选，较多视口默认完整采集，可显式启用有界 Chunk 位图，并采集全 Space 的部队候选供轨迹插值。超出位图预算或旧 Worker 时可回到完整取样。Mesh 可对大范围观察分批传输。全局候选规模、快照总预算和到期事件密度会约束持久部署。
 - Durable Worker 轮询记录执行到期事件和权威恢复。可启用作用域索引缩小每个 Worker 的读取范围，V1 每轮逐键确认冷记录。显式启用 V2 后可从线性一致工作索引快照复用有相同修订证明的冷行，升级需要停止旧写者。单实体后端载荷、完整候选布局及回执的单事务上限、历史回执长期保留均进入容量预算。 [读取范围及升级](../architecture/durable-worker-index.md)

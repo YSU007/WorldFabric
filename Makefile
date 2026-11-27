@@ -14,6 +14,8 @@ vet:
 
 demo:
 	$(GO) run ./cmd/worldd
+	$(GO) run ./examples/mmo_world
+	$(GO) run ./examples/slg_world
 
 fuzz:
 	$(GO) test ./engine/spatial -run='^$$' -fuzz=FuzzGridQuery -fuzztime=10s -parallel=2

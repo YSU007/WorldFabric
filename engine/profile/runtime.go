@@ -8,6 +8,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/interest"
+	"distributed_world_engine/engine/simulation"
 )
 
 // Runtime provides profiles with commands and public views independently of
@@ -26,4 +27,10 @@ type Runtime interface {
 type SystemRuntime interface {
 	SystemView(context.Context, foundation.EntityID) (entity.View, foundation.Version, error)
 	ApplySystem(context.Context, entity.Command) error
+}
+
+// PlanRuntime supports atomic component patch and grouped timer replacement.
+type PlanRuntime interface {
+	Runtime
+	SubmitPlan(context.Context, simulation.Plan) error
 }

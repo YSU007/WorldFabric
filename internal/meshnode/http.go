@@ -84,6 +84,7 @@ func (n *Node) Handler() http.Handler {
 	n.authorityHandlers(mux)
 	n.topologyHandlers(mux)
 	n.profileHandlers(mux)
+	n.planHandlers(mux)
 	return mux
 }
 

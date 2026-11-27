@@ -84,6 +84,13 @@ func (s *Space) moveLocked(p *placement, command entity.Command) error {
 	id := command.Target
 	old := p.record.Position()
 	if old == command.Vector {
+		before := p.record.ViewVersion()
+		if err := p.record.Apply(command); err != nil {
+			return err
+		}
+		if p.record.ViewVersion() != before {
+			s.updateHauntsLocked(p)
+		}
 		return nil
 	}
 	before := p.authority()

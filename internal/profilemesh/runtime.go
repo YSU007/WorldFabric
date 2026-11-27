@@ -13,6 +13,7 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/interest"
 	"distributed_world_engine/engine/profile"
+	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/engine/world"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -105,6 +106,10 @@ func (r *Runtime) Query(ctx context.Context, region interest.Region) ([]entity.V
 
 func (r *Runtime) Schedule(ctx context.Context, id string, at time.Time, command entity.Command) error {
 	return r.call(ctx, "/v2/timer", r.clientKey, mesh.TimerRequest{ID: id, At: at, Command: command}, nil)
+}
+
+func (r *Runtime) SubmitPlan(ctx context.Context, plan simulation.Plan) error {
+	return r.call(ctx, "/v3/plan", r.clientKey, plan, nil)
 }
 
 // Advance leaves pacing to the connected worldd workers.

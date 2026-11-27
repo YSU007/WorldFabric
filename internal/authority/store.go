@@ -32,6 +32,7 @@ var (
 
 type Timer struct {
 	ID      string         `json:"id"`
+	Group   string         `json:"group,omitempty"`
 	At      time.Time      `json:"at"`
 	Command entity.Command `json:"command"`
 }

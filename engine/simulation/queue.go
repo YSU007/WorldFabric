@@ -48,17 +48,44 @@ func (q *Queue[T]) Add(at foundation.SimTime, value T) (EventID, error) {
 	if at <= 0 {
 		return 0, ErrDeadline
 	}
-	if len(q.items) >= q.limit {
-		return 0, ErrQueueFull
-	}
-	if q.sequence == math.MaxUint64 {
-		return 0, ErrExhausted
+	if err := q.Preflight(1, 0); err != nil {
+		return 0, err
 	}
 	q.sequence++
 	item := &scheduled[T]{event: Event[T]{ID: q.sequence, At: at, Value: value}}
 	heap.Push(&q.items, item)
 	q.byID[q.sequence] = item
 	return q.sequence, nil
+}
+
+// Preflight checks capacity and ID availability when release existing events
+// will be removed before add events are inserted. The caller serializes it
+// with the operations it serves.
+func (q *Queue[T]) Preflight(add, release int) error {
+	if add < 0 || release < 0 || release > len(q.items) {
+		return ErrCapacity
+	}
+	if add > q.limit-(len(q.items)-release) {
+		return ErrQueueFull
+	}
+	if uint64(add) > math.MaxUint64-uint64(q.sequence) {
+		return ErrExhausted
+	}
+	return nil
+}
+
+func (q *Queue[T]) Get(id EventID) (Event[T], bool) {
+	if item := q.byID[id]; item != nil {
+		return item.event, true
+	}
+	return Event[T]{}, false
+}
+
+func (q *Queue[T]) Next() (foundation.SimTime, bool) {
+	if len(q.items) == 0 {
+		return 0, false
+	}
+	return q.items[0].event.At, true
 }
 
 func (q *Queue[T]) Cancel(id EventID) bool {

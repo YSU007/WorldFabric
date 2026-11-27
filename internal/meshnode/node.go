@@ -78,7 +78,7 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 	}
 	w, err := world.New(world.Config{ID: config.World, Spaces: []world.SpaceConfig{{
 		ID: config.Space, Cell: local.Cell, Bounds: local.Bounds, ChunkSize: config.ChunkSize, IndexSize: config.IndexSize,
-		TickInterval: config.TickInterval, EventLimit: config.EventLimit,
+		Mode: config.SimulationMode, TickInterval: config.TickInterval, EventLimit: config.EventLimit,
 	}}})
 	if err != nil {
 		return nil, err

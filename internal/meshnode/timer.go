@@ -47,7 +47,7 @@ func (n *Node) validateTimer(request mesh.TimerRequest) error {
 	if request.At.IsZero() {
 		return entity.ErrInvalid
 	}
-	if request.Command.Kind == entity.Move && !n.config.Bounds.Owns(request.Command.Vector) {
+	if request.Command.Moves() && !n.config.Bounds.Owns(request.Command.Vector) {
 		return world.ErrOutOfWorld
 	}
 	return nil

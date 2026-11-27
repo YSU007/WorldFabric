@@ -1,7 +1,6 @@
 package world
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -29,14 +28,18 @@ type Space struct {
 	single          *cell
 	entities        map[foundation.EntityID]*placement
 	moving          map[foundation.EntityID]*placement
-	events          *simulation.Queue[entity.Command]
+	events          *simulation.Queue[scheduledCommand]
+	timerGroups     map[foundation.EntityID]groupsByName
 	now             foundation.SimTime
 	tick            foundation.TickID
 	running         atomic.Bool
 }
 
 func newSpace(w *World, c SpaceConfig) (*Space, error) {
-	if c.ID == "" || c.TickInterval <= 0 || c.GhostMargin < 0 || math.IsNaN(c.GhostMargin) ||
+	if c.Mode == "" {
+		c.Mode = simulation.FixedTick
+	}
+	if c.ID == "" || !c.Mode.Valid() || c.TickInterval <= 0 || c.GhostMargin < 0 || math.IsNaN(c.GhostMargin) ||
 		math.IsInf(c.GhostMargin, 0) || (c.Cell != "" && len(c.Cells) != 0) {
 		return nil, ErrConfig
 	}
@@ -66,7 +69,7 @@ func newSpace(w *World, c SpaceConfig) (*Space, error) {
 			return nil, errors.Join(ErrConfig, err)
 		}
 	}
-	queue, err := simulation.NewQueue[entity.Command](c.EventLimit)
+	queue, err := simulation.NewQueue[scheduledCommand](c.EventLimit)
 	if err != nil {
 		return nil, errors.Join(ErrConfig, err)
 	}
@@ -81,8 +84,9 @@ func newSpace(w *World, c SpaceConfig) (*Space, error) {
 		topologyChanges: make(map[string]topologyChange),
 		chunks:          chunks{lo: chunkMin, hi: chunkMax, records: make(map[foundation.GridCoord]Chunk)},
 		cells:           cells, single: single,
-		entities: make(map[foundation.EntityID]*placement),
-		moving:   make(map[foundation.EntityID]*placement),
+		entities:    make(map[foundation.EntityID]*placement),
+		moving:      make(map[foundation.EntityID]*placement),
+		timerGroups: make(map[foundation.EntityID]groupsByName),
 	}, nil
 }
 
@@ -166,6 +170,9 @@ func (s *Space) applyLocked(command entity.Command) error {
 	if err := p.record.CheckVersion(command); err != nil {
 		return err
 	}
+	if command.Moves() {
+		return s.moveLocked(p, command)
+	}
 
 	switch command.Kind {
 	case entity.Despawn:
@@ -177,9 +184,8 @@ func (s *Space) applyLocked(command entity.Command) error {
 		}
 		delete(s.entities, command.Target)
 		delete(s.moving, command.Target)
+		s.cancelEntityPlansLocked(command.Target)
 		return nil
-	case entity.Move:
-		return s.moveLocked(p, command)
 	case entity.SetVelocity:
 		if err := p.record.Apply(command); err != nil {
 			return err
@@ -218,37 +224,6 @@ func (s *Space) Time() (foundation.TickID, foundation.SimTime) {
 	return s.tick, s.now
 }
 
-func (s *Space) Schedule(ctx context.Context, at foundation.SimTime, command entity.Command) (simulation.EventID, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err := ctx.Err(); err != nil {
-		return 0, err
-	}
-	interval := foundation.SimTime(s.config.TickInterval)
-	if at <= s.now || at > math.MaxInt64-math.MaxInt64%interval {
-		return 0, simulation.ErrDeadline
-	}
-	if err := command.Validate(); err != nil {
-		return 0, err
-	}
-	if s.entities[command.Target] == nil {
-		return 0, entity.ErrNotFound
-	}
-	if command.Kind == entity.Move && !s.config.Bounds.Owns(command.Vector) {
-		return 0, ErrOutOfWorld
-	}
-	if command.Kind == entity.SetComponent {
-		command.Component.Data = bytes.Clone(command.Component.Data)
-	}
-	return s.events.Add(at, command)
-}
-
-func (s *Space) CancelEvent(id simulation.EventID) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.events.Cancel(id)
-}
-
 type EventResult struct {
 	ID     simulation.EventID
 	At     foundation.SimTime
@@ -268,49 +243,87 @@ type TickResult struct {
 	MotionErrors []MotionError
 }
 
-// Step advances one fixed tick. Accepted ticks run to completion under a single
-// writer lock. Per-command failures are reported in the result.
+// Step advances one logical boundary. Event-driven Spaces are idle when no
+// timer is pending. Hybrid Spaces walk periodic boundaries and exact deadlines.
 func (s *Space) Step(ctx context.Context) (TickResult, error) {
+	result, _, err := s.stepThrough(ctx, math.MaxInt64)
+	return result, err
+}
+
+func (s *Space) stepThrough(ctx context.Context, limit foundation.SimTime) (TickResult, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := ctx.Err(); err != nil {
-		return TickResult{}, err
+		return TickResult{}, false, err
+	}
+	at, exists, err := s.nextBoundaryLocked()
+	if err != nil {
+		return TickResult{}, false, err
+	}
+	if !exists || at > limit {
+		return TickResult{Tick: s.tick, Time: s.now}, false, nil
+	}
+	return s.advanceLocked(at), true, nil
+}
+
+func (s *Space) nextBoundaryLocked() (foundation.SimTime, bool, error) {
+	event, pending := s.events.Next()
+	if s.config.Mode == simulation.EventDriven {
+		return event, pending, nil
 	}
 	interval := foundation.SimTime(s.config.TickInterval)
-	if s.now > math.MaxInt64-interval {
-		return TickResult{}, ErrExhausted
+	period := s.now - s.now%interval
+	if period > math.MaxInt64-interval {
+		if s.config.Mode == simulation.Hybrid && pending {
+			return event, true, nil
+		}
+		return 0, false, ErrExhausted
 	}
+	fixed := period + interval
+	if s.config.Mode == simulation.Hybrid && pending && event < fixed {
+		return event, true, nil
+	}
+	return fixed, true, nil
+}
+
+func (s *Space) advanceLocked(at foundation.SimTime) TickResult {
+	dt := time.Duration(at - s.now).Seconds()
 	s.tick++
-	s.now += interval
+	s.now = at
 	result := TickResult{Tick: s.tick, Time: s.now}
-	dt := s.config.TickInterval.Seconds()
-	for id, p := range s.moving {
-		pos, velocity := p.record.Position(), p.record.Velocity()
-		next := foundation.Vec2{X: math.FMA(velocity.X, dt, pos.X), Y: math.FMA(velocity.Y, dt, pos.Y)}
-		command := entity.Command{Target: id, Kind: entity.Move, Vector: next}
-		if !s.config.Bounds.Owns(next) {
-			command = entity.Command{Target: id, Kind: entity.SetVelocity}
+	if s.config.Mode != simulation.EventDriven {
+		for id, p := range s.moving {
+			pos, velocity := p.record.Position(), p.record.Velocity()
+			next := foundation.Vec2{X: math.FMA(velocity.X, dt, pos.X), Y: math.FMA(velocity.Y, dt, pos.Y)}
+			command := entity.Command{Target: id, Kind: entity.Move, Vector: next}
+			if !s.config.Bounds.Owns(next) {
+				command = entity.Command{Target: id, Kind: entity.SetVelocity}
+			}
+			if err := s.applyLocked(command); err != nil {
+				result.MotionErrors = append(result.MotionErrors, MotionError{Target: id, Err: err})
+			}
 		}
-		if err := s.applyLocked(command); err != nil {
-			result.MotionErrors = append(result.MotionErrors, MotionError{Target: id, Err: err})
-		}
+		slices.SortFunc(result.MotionErrors, func(a, b MotionError) int {
+			return cmp.Compare(a.Target, b.Target)
+		})
 	}
-	slices.SortFunc(result.MotionErrors, func(a, b MotionError) int {
-		return cmp.Compare(a.Target, b.Target)
-	})
 	for {
 		event, ok := s.events.PopDue(s.now)
 		if !ok {
 			break
 		}
-		err := s.applyLocked(event.Value)
-		result.Events = append(result.Events, EventResult{ID: event.ID, At: event.At, Target: event.Value.Target, Err: err})
+		s.forgetGroupEventLocked(event)
+		command := event.Value.command
+		err := s.applyLocked(command)
+		result.Events = append(result.Events, EventResult{ID: event.ID, At: event.At, Target: command.Target, Err: err})
 	}
-	return result, nil
+	return result
 }
 
-// Run paces fixed ticks against the wall clock until cancellation or a callback
-// error. The callback runs outside the space lock. Use Step alone for replay.
+// Run paces simulation against the wall clock until cancellation or a
+// callback error. The callback runs outside the Space lock. Event and hybrid
+// modes use TickInterval as the poll cadence and preserve exact logical
+// deadlines. Step alone can jump directly to the next boundary for replay.
 func (s *Space) Run(ctx context.Context, afterStep func(TickResult) error) error {
 	if !s.running.CompareAndSwap(false, true) {
 		return ErrRunning
@@ -318,18 +331,34 @@ func (s *Space) Run(ctx context.Context, afterStep func(TickResult) error) error
 	defer s.running.Store(false)
 	ticker := time.NewTicker(s.config.TickInterval)
 	defer ticker.Stop()
+	wallStart := time.Now()
+	_, logicalStart := s.Time()
+	fixed := s.config.Mode == simulation.FixedTick
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-ticker.C:
-			result, err := s.Step(ctx)
-			if err != nil {
-				return err
+			elapsed := foundation.SimTime(time.Since(wallStart))
+			limit := logicalStart + min(elapsed, math.MaxInt64-logicalStart)
+			if fixed {
+				limit = math.MaxInt64
 			}
-			if afterStep != nil {
-				if err := afterStep(result); err != nil {
+			for {
+				result, advanced, err := s.stepThrough(ctx, limit)
+				if err != nil {
 					return err
+				}
+				if !advanced {
+					break
+				}
+				if afterStep != nil {
+					if err := afterStep(result); err != nil {
+						return err
+					}
+				}
+				if fixed {
+					break
 				}
 			}
 		}

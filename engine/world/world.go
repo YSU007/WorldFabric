@@ -11,6 +11,7 @@ import (
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/partition"
+	"distributed_world_engine/engine/simulation"
 )
 
 var (
@@ -35,6 +36,7 @@ type SpaceConfig struct {
 	ChunkSize    float64
 	IndexSize    float64
 	TickInterval time.Duration
+	Mode         simulation.Mode // Omitted uses fixed ticks.
 	EventLimit   int
 }
 

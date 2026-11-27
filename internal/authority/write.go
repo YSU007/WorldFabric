@@ -245,16 +245,17 @@ func samePublicComponents(a, b map[string]entity.Component) bool {
 }
 
 func validTimers(id foundation.EntityID, timers []Timer) bool {
-	seen := make(map[string]struct{}, len(timers))
+	seen := make(map[[2]string]struct{}, len(timers))
 	for _, timer := range timers {
 		if !validName(timer.ID) || len(timer.ID) > 96 ||
 			timer.At.IsZero() || timer.Command.Target != id || timer.Command.Validate() != nil {
 			return false
 		}
-		if _, duplicate := seen[timer.ID]; duplicate {
+		key := [2]string{timer.Group, timer.ID}
+		if _, duplicate := seen[key]; duplicate {
 			return false
 		}
-		seen[timer.ID] = struct{}{}
+		seen[key] = struct{}{}
 	}
 	return true
 }

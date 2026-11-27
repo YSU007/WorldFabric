@@ -29,8 +29,8 @@ type localOptions struct {
 
 type LocalOption func(*localOptions)
 
-// WithReceiptLimit caps all accepted Apply and Schedule IDs for a Local's
-// lifetime. Previously accepted IDs remain replayable after the cap is hit.
+// WithReceiptLimit caps accepted Apply, Schedule and SubmitPlan IDs for a
+// Local's lifetime. Accepted IDs remain replayable after the cap is hit.
 func WithReceiptLimit(max int) LocalOption {
 	return func(options *localOptions) {
 		options.receiptLimit = max
@@ -42,6 +42,7 @@ type commandScope uint8
 const (
 	applyScope commandScope = iota + 1
 	scheduleScope
+	planScope
 )
 
 type receiptKey struct {
@@ -61,7 +62,7 @@ type Local struct {
 	receipts map[receiptKey][sha256.Size]byte
 }
 
-var _ Runtime = (*Local)(nil)
+var _ PlanRuntime = (*Local)(nil)
 
 // NewLocal maps start to the Space's logical zero time.
 func NewLocal(space *world.Space, start time.Time, options ...LocalOption) (*Local, error) {
@@ -161,8 +162,24 @@ func (r *Local) Schedule(ctx context.Context, id string, at time.Time, command e
 	})
 }
 
-// Advance processes one authoritative tick. A returned event or motion error
-// reports an individual failure after the tick has already advanced.
+// SubmitPlan applies the initial command and replaces its timer group once.
+// Replaying a successful plan leaves any subsequent group replacement intact.
+func (r *Local) SubmitPlan(ctx context.Context, plan simulation.Plan) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if len(plan.ID) > simulation.MaxPlanIDBytes || len(plan.Group) > simulation.MaxPlanGroupBytes ||
+		len(plan.Timers) > simulation.MaxPlanTimers {
+		return simulation.ErrPlan
+	}
+	key := receiptKey{target: plan.Command.Target, scope: planScope, id: plan.ID}
+	return r.admit(ctx, key, planFingerprint(plan), plan.Validate, func() error {
+		return r.space.ApplyPlan(ctx, r.start, plan)
+	})
+}
+
+// Advance processes one authoritative boundary. A returned event or motion
+// error reports an individual failure after the clock has already advanced.
 func (r *Local) Advance(ctx context.Context) error {
 	result, err := r.space.Step(ctx)
 	if err != nil {
@@ -188,7 +205,10 @@ func (r *Local) accept(ctx context.Context, id string, scope commandScope, at ti
 		return fmt.Errorf("%w: command ID must contain 1 to %d bytes", ErrInput, maxOperationIDBytes)
 	}
 	key := receiptKey{target: command.Target, scope: scope, id: id}
-	digest := commandFingerprint(at, command)
+	return r.admit(ctx, key, commandFingerprint(at, command), command.Validate, execute)
+}
+
+func (r *Local) admit(ctx context.Context, key receiptKey, digest [sha256.Size]byte, validate, execute func() error) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -200,7 +220,7 @@ func (r *Local) accept(ctx context.Context, id string, scope commandScope, at ti
 		}
 		return nil
 	}
-	if err := command.Validate(); err != nil {
+	if err := validate(); err != nil {
 		return err
 	}
 	if len(r.receipts) >= r.limit {
@@ -209,7 +229,7 @@ func (r *Local) accept(ctx context.Context, id string, scope commandScope, at ti
 	if err := execute(); err != nil {
 		return err
 	}
-	key.id = strings.Clone(id)
+	key.id = strings.Clone(key.id)
 	r.receipts[key] = digest
 	return nil
 }
@@ -219,7 +239,7 @@ func (r *Local) accept(ctx context.Context, id string, scope commandScope, at ti
 func commandFingerprint(at time.Time, command entity.Command) [sha256.Size]byte {
 	h := sha256.New()
 	fields := [...]uint64{
-		uint64(at.Unix()), uint64(at.Nanosecond()), uint64(command.Kind), uint64(command.ExpectedVersion), uint64(command.ExpectedViewVersion),
+		uint64(at.Unix()), uint64(at.Nanosecond()), uint64(command.Target), uint64(command.Kind), uint64(command.ExpectedVersion), uint64(command.ExpectedViewVersion),
 		math.Float64bits(command.Vector.X), math.Float64bits(command.Vector.Y), uint64(len(command.Key)),
 	}
 	var number [8]byte
@@ -234,6 +254,21 @@ func commandFingerprint(at time.Time, command entity.Command) [sha256.Size]byte 
 	_, _ = h.Write(visibility[:])
 	_, _ = h.Write([]byte(command.Key))
 	_, _ = h.Write(command.Component.Data)
+	var digest [sha256.Size]byte
+	h.Sum(digest[:0])
+	return digest
+}
+
+func planFingerprint(plan simulation.Plan) [sha256.Size]byte {
+	h := sha256.New()
+	_, _ = h.Write([]byte{byte(len(plan.Group)), byte(len(plan.Timers))})
+	_, _ = h.Write([]byte(plan.Group))
+	initial := commandFingerprint(time.Time{}, plan.Command)
+	_, _ = h.Write(initial[:])
+	for _, timer := range plan.Timers {
+		digest := commandFingerprint(timer.At, timer.Command)
+		_, _ = h.Write(digest[:])
+	}
 	var digest [sha256.Size]byte
 	h.Sum(digest[:0])
 	return digest

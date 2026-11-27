@@ -91,4 +91,17 @@
 | Risks | 需要独立验证会话故障恢复、可靠流保留成本、客户端延迟和大规模跨区的 Tick 成本。 |
 | Next Phase | SLG 路径时间驱动、摄像机兴趣、授权与 LOD、持久路线工作流。 |
 
+## Phase 7 · SLG Profile
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 城池、资源点和部队，行军启动、改道、暂停、到达，摄像机 Chunk 兴趣、迷雾、可配置 LOD 与单目标战斗扩展。 |
+| Code Changes | 新增时间轨迹、原子模拟计划、本地事件/混合模式、持久计划命令和 SLG 示例。 |
+| Architecture Decisions | 路线与同组计时器一次提交。行军关键点负责权威坐标，观察点由绝对时间计算。迷雾检查在投影与聚合之前。 |
+| Test Results | `make verify` 通过。本地共享内核测试和确定性示例通过。真实进程验证跨 Cell 关键点、改道清除旧事件、停机后一次性抵达和跨节点 AOI 去重。 |
+| Benchmark Results | Phase 9 使用场景负载测量相机、聚合和到期事件。 |
+| Known Limitations | 摄像机按全空间保守查询轨迹候选。所有权在已提交关键点变更。Profile 重启后可直接重放当前路线的最后操作，更早操作受底层回执防重。 |
+| Risks | 活跃轨迹或定时器累积时扫描成本增加。响应时间取决于事件轮询、存储和可用的迁移目标。 |
+| Next Phase | Chunk 数据持久化，应用日志重放、快照、quorum 故障隔离与恢复。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

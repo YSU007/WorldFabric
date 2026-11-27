@@ -12,6 +12,7 @@ import (
 	"distributed_world_engine/engine/balance"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/partition"
+	"distributed_world_engine/engine/simulation"
 )
 
 type Assignment struct {
@@ -51,6 +52,7 @@ type Config struct {
 	ClientToken     string             `json:"client_token"`
 	ChunkSize       float64            `json:"chunk_size"`
 	IndexSize       float64            `json:"index_size"`
+	SimulationMode  simulation.Mode    `json:"simulation_mode,omitempty"`
 	TickInterval    time.Duration      `json:"tick_interval"` // nanoseconds
 	EventLimit      int                `json:"event_limit"`
 	HistoryLimit    int                `json:"history_limit"`
@@ -89,7 +91,7 @@ func LoadConfig(path string) (Config, error) {
 }
 
 func (c Config) Layout() (*partition.Fixed, error) {
-	if c.World == "" || c.Space == "" || c.Secret == "" || c.ClientToken == "" || c.Secret == c.ClientToken ||
+	if (c.SimulationMode != "" && !c.SimulationMode.Valid()) || c.World == "" || c.Space == "" || c.Secret == "" || c.ClientToken == "" || c.Secret == c.ClientToken ||
 		!foundation.ValidGridSize(c.ChunkSize) || !foundation.ValidGridSize(c.IndexSize) ||
 		c.TickInterval <= 0 || c.EventLimit <= 0 || c.HistoryLimit <= 0 ||
 		c.CacheLimit <= 0 || c.CacheMaxAge <= 0 {

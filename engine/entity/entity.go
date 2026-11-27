@@ -38,17 +38,21 @@ const (
 	SetComponent
 	DeleteComponent
 	Despawn
+	MoveAndSetComponent
 )
 
 type Command struct {
 	Target              foundation.EntityID
 	Kind                CommandKind
-	Vector              foundation.Vec2    // Position for Move, velocity for SetVelocity.
+	Vector              foundation.Vec2    // Position for movement, velocity for SetVelocity.
 	Key                 string             // Component key for SetComponent or DeleteComponent.
-	Component           Component          // Used by SetComponent.
+	Component           Component          // Component for the two set operations.
 	ExpectedVersion     foundation.Version `json:",omitempty"`
 	ExpectedViewVersion foundation.Version `json:",omitempty"`
 }
+
+// Moves reports whether Vector supplies a new authoritative position.
+func (c Command) Moves() bool { return c.Kind == Move || c.Kind == MoveAndSetComponent }
 
 func (c Command) Validate() error {
 	if c.Target == 0 {
@@ -59,8 +63,8 @@ func (c Command) Validate() error {
 		if !c.Vector.Valid() {
 			return ErrInvalid
 		}
-	case SetComponent:
-		if !validComponent(c.Key, c.Component) {
+	case SetComponent, MoveAndSetComponent:
+		if (c.Moves() && !c.Vector.Valid()) || !validComponent(c.Key, c.Component) {
 			return ErrInvalid
 		}
 	case DeleteComponent:
@@ -192,12 +196,20 @@ func (r *Record) Apply(c Command) error {
 			}
 			s.Velocity = c.Vector
 		}
-	case SetComponent:
+	case SetComponent, MoveAndSetComponent:
 		old, exists := s.Components[c.Key]
-		if !exists || old.Public != c.Component.Public || !bytes.Equal(old.Data, c.Component.Data) {
-			if err := r.bump(old.Public || c.Component.Public); err != nil {
-				return err
-			}
+		moved := c.Moves() && c.Vector != s.Position
+		changed := !exists || old.Public != c.Component.Public || !bytes.Equal(old.Data, c.Component.Data)
+		if !moved && !changed {
+			return nil
+		}
+		if err := r.bump(moved || old.Public || c.Component.Public); err != nil {
+			return err
+		}
+		if moved {
+			s.Position = c.Vector
+		}
+		if changed {
 			if s.Components == nil {
 				s.Components = make(map[string]Component)
 			}

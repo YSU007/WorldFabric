@@ -15,6 +15,7 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/engine/world"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/protocol/mesh"
@@ -130,7 +131,7 @@ func (n *Node) applyDurable(ctx context.Context, current authority.Record, comma
 		return authority.Record{}, err
 	}
 	change.State = record.Snapshot()
-	if command.Kind == entity.Move {
+	if command.Moves() {
 		top, err := n.currentTopology(ctx)
 		if err != nil {
 			return authority.Record{}, err
@@ -199,7 +200,8 @@ func (n *Node) tickEntity(ctx context.Context, current authority.Record, now tim
 		due := 0
 		for i, timer := range current.Timers {
 			best := current.Timers[due]
-			if timer.At.Before(best.At) || (timer.At.Equal(best.At) && timer.ID < best.ID) {
+			if timer.At.Before(best.At) || (timer.At.Equal(best.At) &&
+				(timer.Group < best.Group || (timer.Group == best.Group && timer.ID < best.ID))) {
 				due = i
 			}
 		}
@@ -207,7 +209,13 @@ func (n *Node) tickEntity(ctx context.Context, current authority.Record, now tim
 		if timer.At.After(now) {
 			break
 		}
-		key, err := operationKey("fire:", timer.ID, timer.Command)
+		var key *authority.CommandKey
+		var err error
+		if timer.Group == "" {
+			key, err = operationKey("fire:", timer.ID, timer.Command)
+		} else {
+			key, err = operationKey("fire-plan:"+timer.Group+":", timer.ID, timer.Command)
+		}
 		if err != nil {
 			return current, err
 		}
@@ -215,13 +223,20 @@ func (n *Node) tickEntity(ctx context.Context, current authority.Record, now tim
 		remaining = append(remaining, current.Timers[:due]...)
 		remaining = append(remaining, current.Timers[due+1:]...)
 		next, err := n.applyDurable(ctx, current, timer.Command, remaining, key)
+		if errors.Is(err, entity.ErrVersionConflict) {
+			// This application precondition has expired. Observe the failed
+			// timer once and let later events proceed in deadline order.
+			next, err = n.store.Commit(ctx, n.identity(), current, authority.Update{
+				State: current.State, Timers: remaining, Key: key,
+			})
+		}
 		if err != nil {
 			return current, err
 		}
 		current = next
 	}
 	s := current.State
-	if !n.owns(current) || current.Deleted || s.Velocity == (foundation.Vec2{}) {
+	if !n.owns(current) || current.Deleted || n.config.SimulationMode == simulation.EventDriven || s.Velocity == (foundation.Vec2{}) {
 		return current, nil
 	}
 	dt := n.config.TickInterval.Seconds()

@@ -1,0 +1,284 @@
+package slg
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"math"
+	"time"
+
+	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/movement"
+	"distributed_world_engine/engine/profile"
+	"distributed_world_engine/engine/simulation"
+)
+
+const marchGroup = "slg.march"
+
+type MarchStatus string
+
+const (
+	Idle     MarchStatus = "idle"
+	Marching MarchStatus = "marching"
+	Stopped  MarchStatus = "stopped"
+	Arrived  MarchStatus = "arrived"
+)
+
+type MarchRequest struct {
+	ID        string              `json:"id"`
+	Troop     foundation.EntityID `json:"troop"`
+	Waypoints []foundation.Vec2   `json:"waypoints"`
+	Speed     float64             `json:"speed"`
+}
+
+type StopRequest struct {
+	ID    string              `json:"id"`
+	Troop foundation.EntityID `json:"troop"`
+}
+
+type TroopState struct {
+	ID             foundation.EntityID `json:"id"`
+	Position       foundation.Vec2     `json:"position"`
+	StoredPosition foundation.Vec2     `json:"stored_position"`
+	Version        uint64              `json:"version"`
+	ViewVersion    foundation.Version  `json:"view_version"`
+	Status         MarchStatus         `json:"status"`
+	ArrivalAt      time.Time           `json:"arrival_at"`
+	Units          uint64              `json:"units"`
+	Waypoints      []movement.Waypoint `json:"waypoints,omitempty"`
+}
+
+type marchState struct {
+	Version      uint64              `json:"version"`
+	Status       MarchStatus         `json:"status"`
+	ArrivalAt    time.Time           `json:"arrival_at"`
+	Waypoints    []movement.Waypoint `json:"waypoints,omitempty"`
+	LastActionID string              `json:"last_action_id,omitempty"`
+	LastDigest   string              `json:"last_digest,omitempty"`
+}
+
+func (g *Game) March(ctx context.Context, actor string, req MarchRequest) error {
+	return g.setMarch(ctx, actor, req, false)
+}
+
+func (g *Game) Redirect(ctx context.Context, actor string, req MarchRequest) error {
+	return g.setMarch(ctx, actor, req, true)
+}
+
+func (g *Game) setMarch(ctx context.Context, actor string, req MarchRequest, redirect bool) error {
+	speed := req.Speed
+	if speed == 0 {
+		speed = g.config.MarchSpeed
+	}
+	if !finitePositive(speed) || speed > g.config.MaxMarchSpeed ||
+		len(req.Waypoints) == 0 || len(req.Waypoints) > simulation.MaxPlanTimers {
+		return profile.ErrInput
+	}
+	for _, waypoint := range req.Waypoints {
+		if !g.config.Bounds.Owns(waypoint) {
+			return profile.ErrInput
+		}
+	}
+	intent := struct {
+		Redirect  bool
+		Waypoints []foundation.Vec2
+		Speed     float64
+	}{redirect, req.Waypoints, speed}
+	return g.runOperation(ctx, actor, req.Troop, req.ID, intent, func(id, digest string) (func(context.Context) error, error) {
+		view, current, err := g.ownedTroop(ctx, actor, req.Troop)
+		if err != nil {
+			return nil, err
+		}
+		if replay, err := matchedAction(current, id, digest); replay || err != nil {
+			return nil, err
+		}
+		if redirect != (current.Status == Marching) {
+			return nil, ErrMarch
+		}
+		units, err := parseUnits(view)
+		if err != nil || units == 0 {
+			return nil, errors.Join(profile.ErrDenied, err)
+		}
+		if current.Version == math.MaxUint64 {
+			return nil, entity.ErrExhausted
+		}
+
+		now := g.config.Now().UTC()
+		start := current.position(view.Position, now)
+		points := make([]foundation.Vec2, 1, len(req.Waypoints)+1)
+		points[0] = start
+		points = append(points, req.Waypoints...)
+		trajectory, err := movement.Build(points, now, speed)
+		if err != nil {
+			return nil, errors.Join(profile.ErrInput, err)
+		}
+		return g.marchPlan(view, current.Version+1, trajectory, id, digest)
+	})
+}
+
+func (g *Game) Stop(ctx context.Context, actor string, req StopRequest) error {
+	return g.runOperation(ctx, actor, req.Troop, req.ID, "stop", func(id, digest string) (func(context.Context) error, error) {
+		view, current, err := g.ownedTroop(ctx, actor, req.Troop)
+		if err != nil {
+			return nil, err
+		}
+		if replay, err := matchedAction(current, id, digest); replay || err != nil {
+			return nil, err
+		}
+		if current.Status != Marching {
+			return nil, ErrMarch
+		}
+		if current.Version == math.MaxUint64 {
+			return nil, entity.ErrExhausted
+		}
+		next := marchState{Version: current.Version + 1, Status: Stopped, LastActionID: id, LastDigest: digest}
+		start := current.position(view.Position, g.config.Now().UTC())
+		command, err := routeMove(view.ID, view.Version, start, next)
+		if err != nil {
+			return nil, err
+		}
+		plan := simulation.Plan{ID: id, Group: marchGroup, Command: command}
+		return g.checkedPlan(plan)
+	})
+}
+
+func (g *Game) marchPlan(view entity.View, version uint64, path movement.Trajectory, id, digest string) (func(context.Context) error, error) {
+	points := path.Waypoints
+	active := marchState{Version: version, Status: Marching, ArrivalAt: points[len(points)-1].At, Waypoints: points,
+		LastActionID: id, LastDigest: digest}
+	first, err := routeMove(view.ID, view.Version, points[0].Position, active)
+	if err != nil {
+		return nil, err
+	}
+	arrived := active
+	arrived.Status = Arrived
+	arrived.Waypoints = nil
+	last, err := routeMove(view.ID, 0, points[len(points)-1].Position, arrived)
+	if err != nil {
+		return nil, err
+	}
+	timers := make([]simulation.TimedCommand, 0, len(points)-1)
+	for i, point := range points[1:] {
+		command := entity.Command{Target: view.ID, Kind: entity.Move, Vector: point.Position}
+		if i == len(points)-2 {
+			command = last
+		}
+		timers = append(timers, simulation.TimedCommand{At: point.At, Command: command})
+	}
+	return g.checkedPlan(simulation.Plan{ID: id, Group: marchGroup, Command: first, Timers: timers})
+}
+
+func (g *Game) checkedPlan(plan simulation.Plan) (func(context.Context) error, error) {
+	if err := plan.Validate(); err != nil {
+		return nil, errors.Join(profile.ErrInput, err)
+	}
+	return func(ctx context.Context) error { return g.runtime.SubmitPlan(ctx, plan) }, nil
+}
+
+func (g *Game) Troop(ctx context.Context, actor string, id foundation.EntityID) (TroopState, error) {
+	view, route, err := g.ownedTroop(ctx, actor, id)
+	if err != nil {
+		return TroopState{}, err
+	}
+	units, err := parseUnits(view)
+	if err != nil {
+		return TroopState{}, err
+	}
+	return TroopState{
+		ID: id, Position: route.position(view.Position, g.config.Now().UTC()), StoredPosition: view.Position,
+		Version: route.Version, ViewVersion: view.Version, Status: route.Status, ArrivalAt: route.ArrivalAt,
+		Units: units, Waypoints: route.Waypoints,
+	}, nil
+}
+
+func (g *Game) ownedTroop(ctx context.Context, actor string, id foundation.EntityID) (entity.View, marchState, error) {
+	if !validIdentity(actor) || id == 0 {
+		return entity.View{}, marchState{}, profile.ErrInput
+	}
+	view, route, err := g.readTroop(ctx, id)
+	if err != nil {
+		return entity.View{}, marchState{}, err
+	}
+	if string(view.Components[OwnerKey]) != actor {
+		return entity.View{}, marchState{}, profile.ErrDenied
+	}
+	return view, route, nil
+}
+
+func (g *Game) readTroop(ctx context.Context, id foundation.EntityID) (entity.View, marchState, error) {
+	view, err := g.runtime.View(ctx, id)
+	if err != nil {
+		return entity.View{}, marchState{}, err
+	}
+	if view.ID != id || view.Kind != KindTroop || view.Version == 0 || !g.config.Bounds.Owns(view.Position) {
+		return entity.View{}, marchState{}, profile.ErrDenied
+	}
+	route, err := decodeRoute(view)
+	return view, route, err
+}
+
+func (r marchState) position(stored foundation.Vec2, now time.Time) foundation.Vec2 {
+	if r.Status == Marching {
+		path := movement.Trajectory{Waypoints: r.Waypoints}
+		if p, ok := path.PositionAt(now); ok {
+			return p
+		}
+	}
+	return stored
+}
+
+func matchedAction(current marchState, id, digest string) (bool, error) {
+	if current.LastActionID != id {
+		return false, nil
+	}
+	if current.LastDigest != digest {
+		return false, profile.ErrConflict
+	}
+	return true, nil
+}
+
+func decodeRoute(view entity.View) (marchState, error) {
+	var route marchState
+	if err := json.Unmarshal(view.Components[RouteKey], &route); err != nil {
+		return marchState{}, ErrState
+	}
+	switch route.Status {
+	case Idle:
+		if route.Version == 0 && len(route.Waypoints) == 0 && route.ArrivalAt.IsZero() {
+			return route, nil
+		}
+	case Stopped:
+		if route.Version > 0 && len(route.Waypoints) == 0 && route.ArrivalAt.IsZero() {
+			return route, nil
+		}
+	case Marching:
+		path := movement.Trajectory{Waypoints: route.Waypoints}
+		if route.Version > 0 && len(path.Waypoints) >= 2 && len(path.Waypoints) <= simulation.MaxPlanTimers+1 &&
+			path.Valid() && route.ArrivalAt.Equal(path.Waypoints[len(path.Waypoints)-1].At) {
+			return route, nil
+		}
+	case Arrived:
+		if route.Version > 0 && len(route.Waypoints) == 0 && !route.ArrivalAt.IsZero() {
+			return route, nil
+		}
+	}
+	return marchState{}, ErrState
+}
+
+func routeComponent(route marchState) (entity.Component, error) {
+	data, err := json.Marshal(route)
+	if err != nil || len(data) > entity.MaxComponentBytes {
+		return entity.Component{}, errors.Join(profile.ErrInput, err)
+	}
+	return public(data), nil
+}
+
+func routeMove(id foundation.EntityID, version foundation.Version, position foundation.Vec2, route marchState) (entity.Command, error) {
+	component, err := routeComponent(route)
+	if err != nil {
+		return entity.Command{}, err
+	}
+	return entity.Command{Target: id, Kind: entity.MoveAndSetComponent, Key: RouteKey,
+		Component: component, Vector: position, ExpectedViewVersion: version}, nil
+}

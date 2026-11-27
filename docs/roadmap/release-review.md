@@ -65,4 +65,6 @@
 
 - 工作索引增量读取能减少稳定成员样本的响应量。三投票成员、相同发压量的跨区样本中，最慢 Worker 从 7.300 降至 7.166 Hz。两组应用错误为零，已用两种方式验证。运行时继续使用 V2 全量范围读取，候选保留为隔离研究。 [索引协议和正式窗口](../benchmark/phase-9-work-marker-delta-results.md)
 
+- 同 Cell 运动提交支持显式的有界并行配置。本机四 Worker、三投票成员的两次等量对照中，最慢 Worker 分别从 7.660 到 9.007 Hz、从 8.498 到 8.798 Hz。实际确认的运动步数两次均增加。输入 P99 一次下降、一次增加。全 Worker 18 Hz 的工程门槛仍待通过。原生提交丢确认的定向回归验证了独立批次及唯一运动步。 [同 Cell 运动证据](../benchmark/phase-9-parallel-motion-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

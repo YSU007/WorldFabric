@@ -703,3 +703,16 @@
 | Known Limitations | 原生服务端仍扫描前缀，成员删除可能增加一次查询。生产节拍及物理多机验收仍待完成。 |
 | Risks | 轮询峰值仍与同 Cell 运动提交竞争，稳定成员的微基准无法代表跨区持续负载。 |
 | Next Phase | 验证有界并行运动事务，保持写入屏障、每个实体的围栏和未知提交处理。 |
+
+## Phase 9 · 同 Cell 运动的并行事务
+
+| 项目 | 工程结果 |
+|---|---|
+| Completed | 筛选和验证不重叠的同 Cell 运动批。先串行后并行及反序各执行一次等量跨区负载。 |
+| Code Changes | 支持 Worker 配置 `durable_motion_parallelism`，在 Prometheus 和容量窗口记录实际并行波次与已确认运动。 |
+| Architecture Decisions | 共享不可变 MotionWriter，每组对实体、成员和拓扑做独立 CAS。等待在途组后释放运动锁。配置缺省为串行。 |
+| Test Results | 定向竞态覆盖超过单批容量的移动、取消、标量回退和计时器。真实 etcd 的提交丢确认用例核对了每组位置、版本与投影。 |
+| Benchmark Results | 最慢 Worker 分别从 7.660 到 9.007 Hz、从 8.498 到 8.798 Hz。正式窗口未出现应用错误。已用两种方式验证。 [测量与复现命令](../benchmark/phase-9-parallel-motion-results.md) |
+| Known Limitations | 全 Worker 18 Hz 门槛及独立物理故障域的验收仍待完成。 |
+| Risks | 运动较少节点的节拍下降，输入 P99 的结果受负载与队列竞争影响。 |
+| Next Phase | 比较单批容量、存储读写重叠以及固定位移与持久状态的存储开销。 |

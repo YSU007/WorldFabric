@@ -15,6 +15,7 @@ import (
 var (
 	ErrInactiveCell     = errors.New("worker cell is not assigned in the active topology")
 	ErrTopologyChanging = errors.New("topology changed during regional query")
+	errMotionConfig     = errors.New("topology motion barriers differ from the worker configuration")
 	errFrozenCell       = fmt.Errorf("%w: cell is unavailable during topology staging", ErrTopologyChanging)
 )
 
@@ -29,6 +30,7 @@ type meshTopology struct {
 
 func newTopology(value mesh.Topology) (*meshTopology, error) {
 	value.Assignments = slices.Clone(value.Assignments)
+	value.MotionBarriers = slices.Clone(value.MotionBarriers)
 	layout, err := value.Layout()
 	if err != nil {
 		return nil, err
@@ -56,6 +58,9 @@ func (n *Node) currentTopology(ctx context.Context) (*meshTopology, error) {
 }
 
 func (n *Node) adoptTopology(state authority.TopologyState) (*meshTopology, error) {
+	if !slices.Equal(n.config.MotionBarriers, state.Topology.MotionBarriers) {
+		return nil, errMotionConfig
+	}
 	cached := n.topology.Load()
 	if cached != nil && cached.revision >= state.Revision {
 		return cached, nil
@@ -89,6 +94,7 @@ func (n *Node) Topology(ctx context.Context) (mesh.Topology, error) {
 	}
 	value := current.value
 	value.Assignments = slices.Clone(value.Assignments)
+	value.MotionBarriers = slices.Clone(value.MotionBarriers)
 	return value, nil
 }
 

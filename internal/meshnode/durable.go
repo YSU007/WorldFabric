@@ -506,7 +506,7 @@ func (n *Node) tickEntity(ctx context.Context, current authority.Record, now tim
 	if !n.owns(current) || current.Deleted || n.config.SimulationMode == simulation.EventDriven || s.Velocity == (foundation.Vec2{}) {
 		return current, nil
 	}
-	command := current.MotionCommand(n.config.Bounds, n.config.TickInterval)
+	command := current.ConstrainedMotionCommand(n.config.Bounds, n.config.TickInterval, n.motionConstraint)
 	return n.applyDurable(ctx, current, command, current.Timers, nil)
 }
 

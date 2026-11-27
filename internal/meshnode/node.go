@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"sync"
@@ -16,6 +17,7 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/ghost"
 	"distributed_world_engine/engine/interest"
+	"distributed_world_engine/engine/movement"
 	"distributed_world_engine/engine/world"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
@@ -51,6 +53,7 @@ type Node struct {
 	writes            sync.Mutex // ephemeral mutation and publication
 	tickMu            sync.Mutex
 	motionMu          sync.RWMutex
+	motionConstraint  movement.Constraint
 	authorityWrites   [authorityWriteStripes]sync.Mutex
 	load              loadCounters
 	store             *authority.Store
@@ -77,6 +80,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		return nil, world.ErrConfig
 	}
 	if len(config.StoreEndpoints) == 0 {
+		if len(config.MotionBarriers) != 0 {
+			return nil, fmt.Errorf("%w: motion_barriers requires an authority store", ErrPersistentMode)
+		}
 		if config.MemberLeaseTTL != 0 || config.ScopedWorkIndex || config.DurableHandoffBatch || config.ChunkCacheBytes != 0 {
 			return nil, ErrPersistentMode
 		}
@@ -90,6 +96,14 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 	}
 	if client == nil {
 		client = mesh.NewHTTPClient()
+	}
+	var constraint movement.Constraint
+	if len(config.MotionBarriers) != 0 {
+		barriers, err := movement.NewBarriers(config.Bounds, config.MotionBarriers)
+		if err != nil {
+			return nil, err
+		}
+		constraint, config.MotionBarriers = barriers, barriers.Bounds()
 	}
 	w, err := world.New(world.Config{ID: config.World, Spaces: []world.SpaceConfig{{
 		ID: config.Space, Cell: local.Cell, Bounds: local.Bounds, ChunkSize: config.ChunkSize, IndexSize: config.IndexSize,
@@ -109,13 +123,13 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 	}
 	member := mesh.Member{Node: local.Node, Cell: local.Cell, Endpoint: endpoint, Incarnation: boot}
 	node := &Node{
-		config: config, member: member, http: client, space: space,
+		config: config, member: member, http: client, space: space, motionConstraint: constraint,
 		public: public, routes: make(map[foundation.EntityID]route),
 		supplierReleases: make(chan supplierRelease, 64),
 		feed:             meshreplica.NewFeed(member.Incarnation, config.HistoryLimit),
 		cache:            meshreplica.NewCache(config.CacheLimit, config.CacheMaxAge),
 	}
-	initial, err := newTopology(mesh.Topology{Version: 1, Bounds: config.Bounds, Assignments: config.Assignments})
+	initial, err := newTopology(mesh.Topology{Version: 1, Bounds: config.Bounds, Assignments: config.Assignments, MotionBarriers: config.MotionBarriers})
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +147,7 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 			node.chunkCache = newChunkCache(config.ChunkCacheBytes)
 		}
 		node.known = make(map[foundation.EntityID]knownProjection)
-		if _, err := node.store.EnsureTopology(ctx, config.Bounds, config.Assignments); err != nil {
+		if _, err := node.store.EnsureTopologyWithMotion(ctx, config.Bounds, config.Assignments, config.MotionBarriers); err != nil {
 			return nil, err
 		}
 		if _, err := node.currentTopology(ctx); err != nil {

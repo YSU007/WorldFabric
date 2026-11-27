@@ -131,7 +131,7 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 			!current.BeforeMotion(request.Cutoff) {
 			continue
 		}
-		command := current.MotionCommand(topology.Bounds, request.Step)
+		command := current.ConstrainedMotionCommand(topology.Bounds, request.Step, topology.motion)
 		if command.Kind != entity.Move || command.Vector == current.State.Position ||
 			!topology.allows(source.Node, source.Cell, current.State.Position) ||
 			!topology.allows(target.Node, target.Cell, command.Vector) {

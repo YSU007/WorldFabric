@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/movement"
 	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/engine/simulation"
 )
@@ -42,6 +43,9 @@ type SpaceConfig struct {
 	TickInterval       time.Duration
 	Mode               simulation.Mode // Omitted uses fixed ticks.
 	EventLimit         int
+	// MotionConstraint is an optional pure, deterministic velocity policy.
+	// It runs under the Space write lock and must not call back into Space.
+	MotionConstraint movement.Constraint
 }
 
 type World struct {

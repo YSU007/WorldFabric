@@ -11,6 +11,7 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/movement"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -85,6 +86,7 @@ type MotionWriter struct {
 	topologyCheck authoritykv.Check
 	worldBounds   foundation.Bounds
 	bounds        foundation.Bounds
+	motion        movement.Constraint
 	hinted        *WorkIndex
 	hintFloor     int64
 }
@@ -128,7 +130,7 @@ func (s *Store) prepareMotionFromRead(ctx context.Context, actor mesh.Identity, 
 		if a.Node == member.Node && a.Cell == member.Cell {
 			return state, &MotionWriter{
 				store: s, member: member, memberCheck: check, topologyCheck: s.topologyCheck(topology),
-				worldBounds: topology.Bounds, bounds: a.Bounds,
+				worldBounds: topology.Bounds, bounds: a.Bounds, motion: topology.motion,
 			}, nil
 		}
 	}
@@ -154,16 +156,10 @@ func (r Record) HasDueTimer(now time.Time) bool {
 	return false
 }
 
-// MotionCommand integrates one fixed step. At the world edge it stops
-// velocity in place, retaining the existing public version.
-func (r Record) MotionCommand(bounds foundation.Bounds, step time.Duration) entity.Command {
-	dt := step.Seconds()
-	s := r.State
-	next := foundation.Vec2{X: math.FMA(s.Velocity.X, dt, s.Position.X), Y: math.FMA(s.Velocity.Y, dt, s.Position.Y)}
-	if !bounds.Owns(next) {
-		return entity.Command{Target: r.Authority.Entity, Kind: entity.SetVelocity}
-	}
-	return entity.Command{Target: r.Authority.Entity, Kind: entity.Move, Vector: next}
+// ConstrainedMotionCommand integrates a fixed step. A blocked step stops
+// velocity in place without changing public position.
+func (r Record) ConstrainedMotionCommand(bounds foundation.Bounds, step time.Duration, constraint movement.Constraint) entity.Command {
+	return movement.VelocityCommand(r.Authority.Entity, r.State.Position, r.State.Velocity, step.Seconds(), bounds, constraint)
 }
 
 // Accepts classifies a candidate optimistically. Commit repeats every check
@@ -172,16 +168,17 @@ func (w *MotionWriter) Accepts(r Record, now time.Time, step time.Duration) bool
 	if r.tickBase == nil || r.tickBase.store != w.store {
 		return false
 	}
-	return w.accepts(r, now, step)
+	_, accepted := w.plan(r, now, step)
+	return accepted
 }
 
-func (w *MotionWriter) accepts(r Record, now time.Time, step time.Duration) bool {
+func (w *MotionWriter) plan(r Record, now time.Time, step time.Duration) (entity.Command, bool) {
 	if step <= 0 || !r.BeforeMotion(now) || identity(r.Authority) != memberIdentity(w.member) ||
 		r.Authority.Cell != w.member.Cell || !w.bounds.Owns(r.State.Position) {
-		return false
+		return entity.Command{}, false
 	}
-	command := r.MotionCommand(w.worldBounds, step)
-	return command.Kind == entity.SetVelocity || w.bounds.Owns(command.Vector)
+	command := r.ConstrainedMotionCommand(w.worldBounds, step, w.motion)
+	return command, command.Kind == entity.SetVelocity || w.bounds.Owns(command.Vector)
 }
 
 // Commit uses the canonical record captured by the tick inventory. It applies
@@ -307,10 +304,14 @@ func (w *MotionWriter) prepare(expected Record, now time.Time, step time.Duratio
 	base := expected.tickBase
 	r := base.record
 	if r.Revision != expected.Revision || r.Authority != expected.Authority || r.Fencing != expected.Fencing ||
-		base.key != w.store.recordKey(r.Authority.Entity) || !w.accepts(r, now, step) {
+		base.key != w.store.recordKey(r.Authority.Entity) {
 		return Record{}, nil, ErrMotionRecord
 	}
-	if err := r.State.ApplyKinematics(r.MotionCommand(w.worldBounds, step)); err != nil {
+	command, accepted := w.plan(r, now, step)
+	if !accepted {
+		return Record{}, nil, ErrMotionRecord
+	}
+	if err := r.State.ApplyKinematics(command); err != nil {
 		return Record{}, nil, err
 	}
 	if len(r.State.Components) == 0 {

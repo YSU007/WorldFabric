@@ -18,6 +18,7 @@ demo:
 	$(GO) run ./examples/slg_world
 
 fuzz:
+	$(GO) test ./engine/movement -run='^$$' -fuzz=FuzzBarriersAgreeWithExactEdges -fuzztime=10s -parallel=2
 	$(GO) test ./engine/spatial -run='^$$' -fuzz=FuzzGridQuery -fuzztime=10s -parallel=2
 	$(GO) test ./engine/partition -run='^$$' -fuzz=FuzzFixedCoverage -fuzztime=10s -parallel=2
 	$(GO) test ./engine/partition -run='^$$' -fuzz=FuzzPartitionSplitMerge -fuzztime=10s -parallel=2

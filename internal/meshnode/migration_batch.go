@@ -39,7 +39,7 @@ func (n *Node) batchDestination(r authority.Record, top *meshTopology, now time.
 	if top == nil || n.config.SimulationMode == simulation.EventDriven || !n.owns(r) || !r.BeforeMotion(now) {
 		return "", entity.Command{}
 	}
-	command := r.MotionCommand(top.value.Bounds, n.config.TickInterval)
+	command := r.ConstrainedMotionCommand(top.value.Bounds, n.config.TickInterval, n.motionConstraint)
 	if command.Kind != entity.Move {
 		return "", entity.Command{}
 	}

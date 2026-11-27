@@ -281,7 +281,7 @@ func (s *Store) reserveGeometry(ctx context.Context, plan mesh.TopologyPlan, bal
 
 func makeGeometryLayout(live mesh.Topology, plan mesh.TopologyPlan) (geometryLayout, error) {
 	proposed := mesh.Topology{Version: plan.ExpectedVersion + 1, GeometryVersion: plan.ExpectedVersion + 1,
-		Bounds: live.Bounds, Assignments: plan.Assignments, ChangeID: plan.ID}
+		Bounds: live.Bounds, Assignments: plan.Assignments, ChangeID: plan.ID, MotionBarriers: live.MotionBarriers}
 	layout, err := proposed.Layout()
 	if err != nil {
 		return geometryLayout{}, fmt.Errorf("%w: %w", ErrConflict, err)
@@ -341,8 +341,7 @@ func (s *Store) geometryMembers(ctx context.Context, assignments []mesh.Assignme
 }
 
 func (s *Store) geometryAdmission(live mesh.Topology, admission *topologyAdmission) (authoritykv.Write, error) {
-	data, err := json.Marshal(topologyRecord{Topology: live, Admission: admission})
-	return authoritykv.Write{Key: s.topologyKey(), Data: data}, err
+	return s.topologyRecordWrite(live, admission)
 }
 
 func (s *Store) geometryWrite(change geometryTransition) (authoritykv.Write, error) {

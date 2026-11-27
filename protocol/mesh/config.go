@@ -84,6 +84,9 @@ type Config struct {
 	DurableHandoffBatch    bool               `json:"durable_handoff_batch,omitempty"`
 	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
+
+	// MotionBarriers fixes the velocity collision geometry of a new durable world.
+	MotionBarriers []foundation.Bounds `json:"motion_barriers,omitempty"`
 }
 
 func LoadConfig(path string) (Config, error) {
@@ -185,5 +188,5 @@ func (c Config) Layout() (*partition.Fixed, error) {
 			return nil, err
 		}
 	}
-	return (Topology{Version: 1, Bounds: c.Bounds, Assignments: c.Assignments}).Layout()
+	return (Topology{Version: 1, Bounds: c.Bounds, Assignments: c.Assignments, MotionBarriers: c.MotionBarriers}).Layout()
 }

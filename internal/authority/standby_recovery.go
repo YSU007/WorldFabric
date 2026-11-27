@@ -177,7 +177,7 @@ func (s *Store) standbyRetarget(ctx context.Context, live topologySnapshot, reco
 func standbyLayout(live topologySnapshot, plan mesh.TopologyPlan) mesh.Topology {
 	return mesh.Topology{
 		Version: plan.ExpectedVersion + 1, GeometryVersion: live.EffectiveGeometryVersion(),
-		Bounds: live.Bounds, Assignments: plan.Assignments, ChangeID: plan.ID,
+		Bounds: live.Bounds, Assignments: plan.Assignments, ChangeID: plan.ID, MotionBarriers: live.MotionBarriers,
 	}
 }
 

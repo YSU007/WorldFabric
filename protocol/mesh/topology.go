@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/movement"
 	"distributed_world_engine/engine/partition"
 )
 
@@ -16,6 +17,8 @@ type Topology struct {
 	Assignments     []Assignment      `json:"assignments"`
 	ChangeID        string            `json:"change_id,omitempty"`
 	ChangedAt       time.Time         `json:"changed_at,omitempty"`
+
+	MotionBarriers []foundation.Bounds `json:"motion_barriers,omitempty"`
 }
 
 // EffectiveGeometryVersion returns the generation referenced by migrations.
@@ -41,6 +44,11 @@ type Standby struct {
 }
 
 func (t Topology) Layout() (*partition.Fixed, error) {
+	if len(t.MotionBarriers) != 0 {
+		if _, err := movement.NewBarriers(t.Bounds, t.MotionBarriers); err != nil {
+			return nil, err
+		}
+	}
 	nodes := make(map[foundation.NodeID]struct{}, len(t.Assignments))
 	cells := make([]partition.Cell, 0, len(t.Assignments))
 	for _, a := range t.Assignments {

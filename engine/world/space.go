@@ -12,6 +12,7 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/movement"
 	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/engine/simulation"
 )
@@ -314,11 +315,7 @@ func (s *Space) advanceLocked(at foundation.SimTime) TickResult {
 	if s.config.Mode != simulation.EventDriven {
 		for id, p := range s.moving {
 			pos, velocity := p.record.Position(), p.record.Velocity()
-			next := foundation.Vec2{X: math.FMA(velocity.X, dt, pos.X), Y: math.FMA(velocity.Y, dt, pos.Y)}
-			command := entity.Command{Target: id, Kind: entity.Move, Vector: next}
-			if !s.config.Bounds.Owns(next) {
-				command = entity.Command{Target: id, Kind: entity.SetVelocity}
-			}
+			command := movement.VelocityCommand(id, pos, velocity, dt, s.config.Bounds, s.config.MotionConstraint)
 			if err := s.applyLocked(command); err != nil {
 				result.MotionErrors = append(result.MotionErrors, MotionError{Target: id, Err: err})
 			}

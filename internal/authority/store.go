@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -64,8 +65,9 @@ type Update struct {
 }
 
 type Store struct {
-	kv     authoritykv.Store
-	prefix string
+	kv             authoritykv.Store
+	prefix         string
+	topologyMotion atomic.Pointer[compiledTopologyMotion]
 }
 
 // Namespace is the stable, unambiguous world/space storage namespace.

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/movement"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -27,6 +28,7 @@ type topologySnapshot struct {
 	mesh.Topology
 	revision  int64
 	admission *topologyAdmission
+	motion    movement.Constraint
 }
 
 type topologyAdmission struct {
@@ -37,6 +39,16 @@ type topologyAdmission struct {
 type topologyRecord struct {
 	mesh.Topology
 	Admission *topologyAdmission `json:"admission,omitempty"`
+}
+
+type kinematicTopologyRecord struct {
+	Topology topologyRecord `json:"kinematic_topology"`
+}
+
+type compiledTopologyMotion struct {
+	world foundation.Bounds
+	boxes []foundation.Bounds
+	rule  *movement.Barriers
 }
 
 func (live topologySnapshot) frozen(cell foundation.CellID) bool {
@@ -59,12 +71,32 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 	if err != nil || !exists {
 		return topologySnapshot{}, err
 	}
-	var live topologyRecord
-	if err := json.Unmarshal(row.Data, &live); err != nil {
+	var stored struct {
+		topologyRecord
+		Kinematic json.RawMessage `json:"kinematic_topology"`
+	}
+	if err := json.Unmarshal(row.Data, &stored); err != nil {
 		return topologySnapshot{}, fmt.Errorf("decode topology record: %w", err)
+	}
+	live := stored.topologyRecord
+	if stored.Kinematic != nil {
+		if live.Version != 0 || live.Admission != nil || len(live.MotionBarriers) != 0 {
+			return topologySnapshot{}, errors.New("mixed stored topology formats")
+		}
+		live = topologyRecord{}
+		if err := json.Unmarshal(stored.Kinematic, &live); err != nil {
+			return topologySnapshot{}, fmt.Errorf("decode kinematic topology record: %w", err)
+		}
 	}
 	if live.Version == 0 || live.GeometryVersion > live.Version || row.Revision <= 0 || len(live.Assignments) == 0 || !live.Bounds.Valid() {
 		return topologySnapshot{}, errors.New("invalid stored topology")
+	}
+	if (stored.Kinematic != nil) != (len(live.MotionBarriers) != 0) {
+		return topologySnapshot{}, errors.New("invalid stored motion barrier format")
+	}
+	motion, err := s.compileStoredMotion(live.Topology)
+	if err != nil {
+		return topologySnapshot{}, err
 	}
 	if a := live.Admission; a != nil {
 		if !validName(a.ChangeID) {
@@ -76,7 +108,29 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 			}
 		}
 	}
-	return topologySnapshot{Topology: live.Topology, revision: row.Revision, admission: live.Admission}, nil
+	return topologySnapshot{Topology: live.Topology, revision: row.Revision, admission: live.Admission, motion: motion}, nil
+}
+
+func (s *Store) compileStoredMotion(topology mesh.Topology) (movement.Constraint, error) {
+	boxes := topology.MotionBarriers
+	if len(boxes) == 0 {
+		return nil, nil
+	}
+	// The cache only avoids compiling the exact values already read. A
+	// restored store can reuse a revision that once represented other rules.
+	if cached := s.topologyMotion.Load(); cached != nil && cached.world == topology.Bounds && slices.Equal(cached.boxes, boxes) {
+		return cached.rule, nil
+	}
+	rule, err := movement.NewBarriers(topology.Bounds, boxes)
+	if err != nil {
+		return nil, fmt.Errorf("decode motion barriers: %w", err)
+	}
+	canonical := rule.Bounds()
+	if !slices.Equal(boxes, canonical) {
+		return nil, errors.New("stored motion barriers are not canonical")
+	}
+	s.topologyMotion.Store(&compiledTopologyMotion{world: topology.Bounds, boxes: canonical, rule: rule})
+	return rule, nil
 }
 
 // Topology loads the committed layout from the authority backend.
@@ -172,7 +226,32 @@ func topologyNamesValid(assignments []mesh.Assignment) bool {
 // EnsureTopology installs the initial layout once. Existing layouts win on restart;
 // configured geometry can be stale, but its world bounds must still agree.
 func (s *Store) EnsureTopology(ctx context.Context, bounds foundation.Bounds, assignments []mesh.Assignment) (mesh.Topology, error) {
+	return s.EnsureTopologyWithMotion(ctx, bounds, assignments, nil)
+}
+
+// EnsureTopologyWithMotion installs immutable fixed-step barriers with the
+// initial layout. Every caller must agree with the stored world bounds and
+// canonical barriers, including on restart after an uncertain write.
+func (s *Store) EnsureTopologyWithMotion(ctx context.Context, bounds foundation.Bounds,
+	assignments []mesh.Assignment, barriers []foundation.Bounds,
+) (mesh.Topology, error) {
 	base := mesh.Topology{Version: 1, GeometryVersion: 1, Bounds: bounds, Assignments: assignments, ChangedAt: time.Now().UTC()}
+	if len(barriers) != 0 {
+		compiled, err := movement.NewBarriers(bounds, barriers)
+		if err != nil {
+			return mesh.Topology{}, fmt.Errorf("%w: %w", ErrConflict, err)
+		}
+		base.MotionBarriers = compiled.Bounds()
+	}
+	checkExisting := func(topology mesh.Topology) error {
+		if topology.Bounds != bounds {
+			return ErrConflict
+		}
+		if !slices.Equal(topology.MotionBarriers, base.MotionBarriers) {
+			return fmt.Errorf("%w: motion barriers differ from durable topology", ErrConflict)
+		}
+		return nil
+	}
 	canonicalTopology(&base)
 	if _, err := base.Layout(); err != nil {
 		return mesh.Topology{}, fmt.Errorf("%w: %w", ErrConflict, err)
@@ -196,8 +275,8 @@ func (s *Store) EnsureTopology(ctx context.Context, bounds foundation.Bounds, as
 			return mesh.Topology{}, err
 		}
 		if live.revision != 0 {
-			if live.Bounds != bounds {
-				return mesh.Topology{}, ErrConflict
+			if err := checkExisting(live.Topology); err != nil {
+				return mesh.Topology{}, err
 			}
 			return live.Topology, nil
 		}
@@ -208,6 +287,9 @@ func (s *Store) EnsureTopology(ctx context.Context, bounds foundation.Bounds, as
 		records, err := s.List(ctx)
 		if err != nil {
 			return mesh.Topology{}, err
+		}
+		if len(base.MotionBarriers) != 0 && (highWater.Revision != 0 || len(records) != 0) {
+			return mesh.Topology{}, fmt.Errorf("%w: motion barriers require a new world", ErrConflict)
 		}
 		checks := []authoritykv.Check{s.topologyCheck(live), highWater}
 		for _, r := range records {
@@ -222,7 +304,10 @@ func (s *Store) EnsureTopology(ctx context.Context, bounds foundation.Bounds, as
 		}
 		ok, err := s.commitTopology(ctx, checks, []authoritykv.Write{write})
 		if errors.Is(err, authoritykv.ErrResultUnknown) {
-			if current, readErr := s.Topology(ctx); readErr == nil && current.Bounds == bounds {
+			if current, readErr := s.Topology(ctx); readErr == nil {
+				if err := checkExisting(current); err != nil {
+					return mesh.Topology{}, err
+				}
 				return current, nil
 			}
 		}
@@ -484,7 +569,20 @@ func (s *Store) readTopologyReceipt(ctx context.Context, id string) (topologyRec
 }
 
 func (s *Store) topologyWrite(t mesh.Topology) (authoritykv.Write, error) {
-	data, err := json.Marshal(t)
+	return s.topologyRecordWrite(t, nil)
+}
+
+func (s *Store) topologyRecordWrite(t mesh.Topology, admission *topologyAdmission) (authoritykv.Write, error) {
+	live := topologyRecord{Topology: t, Admission: admission}
+	var data []byte
+	var err error
+	if len(t.MotionBarriers) == 0 {
+		data, err = json.Marshal(live)
+	} else {
+		// The legacy reader requires a nonzero top-level version. A
+		// rules-aware world must fence old binaries before any write.
+		data, err = json.Marshal(kinematicTopologyRecord{Topology: live})
+	}
 	return authoritykv.Write{Key: s.topologyKey(), Data: data}, err
 }
 

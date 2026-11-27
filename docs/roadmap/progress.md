@@ -711,7 +711,7 @@
 | Completed | 完成事务上限、异常拆批、等量发压与反序复测。 |
 | Code Changes | Mesh 新增 `durable_motion_batch_size`，支持 64–94，并在指标和压测工具暴露。并行批次及其故障回归保存在 `research/parallel-durable-motion`。 |
 | Architecture Decisions | 64 为缺省值。两个共享围栏加逐实体比较决定批大小，比较、写入和编码预算各自校验。仅明确未提交的可拆分错误允许分批。 |
-| Test Results | 定向竞态测试验证围栏、状态、投影和真实运动回执。真实 etcd 的收紧上限测试分批成功。 |
+| Test Results | 定向竞态与真实 etcd 上限测试通过。全仓普通和竞态测试、vet、示例、Go 1.23 短测、两种 Linux 架构构建、模糊及工具回归通过。 [完整回归](../benchmark/phase-9-motion-batch-size-verify.txt) |
 | Benchmark Results | 94 行组两次分别达到 11.867 与 11.670 Hz 的最慢节点节拍，应用错误为零。已用两种方式验证。 [复现与窗口](../benchmark/phase-9-motion-batch-size-results.md) |
 | Known Limitations | 四 Worker 的 18 Hz 工程目标，以及独立物理故障域的容量、恢复目标和客户端暂停仍待验收。 |
 | Risks | 低运动节点的局部节拍变化及热节点的读锁等待仍需持续样本。 |

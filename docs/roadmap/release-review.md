@@ -10,7 +10,7 @@
 | 4. 自动 Real/Ghost 生命周期 | 进程内边界 Ghost 生命周期和远端区域快照、版本化差量及区域缓存淘汰有程序化测试。 |
 | 5. 跨 Cell 与跨节点 AOI | 回环多 Worker 查询、迁移期间去重、丢包与重同步，以及大于单帧的分页通过测试。 |
 | 6. 迁移期间客户端会话连续 | 真实 Worker 换主时，存活的 MMO Gateway 保持原会话和路由。 |
-| 7. 防止双权威写入 | 持久事务比较实体、成员和拓扑修订。迁移随机序列及真实进程故障测试覆盖旧实例、丢响应和重复结算。 |
+| 7. 防止双权威写入 | 持久事务比较实体、成员和拓扑修订。迁移随机序列及真实进程故障测试覆盖旧实例、丢响应和重复结算。固定 Tick 合批覆盖源在 Ready 前宕机，及目标在 Commit 后、激活前宕机。进程重启后旧权威仍被拒绝。 |
 | 8. 拆分、合并和重分配 | 小事务支持 Split、Merge、Reassign 和 Drain。真实 etcd 与独立 Worker 已验证 128 实体的分批 Split→Merge，以及同 NodeID 目标换代和不同 NodeID 改派。 [执行证据](../benchmark/phase-5-bounded-topology-results.md) |
 | 9. 按实际负载调度 | 真实 Worker 的待处理事件采样在实体数固定时触发超限 Split，按照持久分批发布。 [负载与拆分证据](../benchmark/phase-5-bounded-topology-results.md#实际负载驱动的拆分) |
 | 10. MMO Fixed Tick | 玩家移动、巡逻、跨区授权和 Gateway 示例使用固定 Tick。 |
@@ -31,7 +31,7 @@
 - 同一 Gateway 进程可在 Worker 换主后维持会话。Gateway 的进程级高可用和外部身份恢复需要产品接入。
 - MMO 和 SLG 的批量观察可共享一次采集。SLG 摄像机仍需采集整个 Space 以覆盖轨迹中的部队。Mesh 可对大范围观察分批传输。全局候选规模、快照总预算和到期事件密度会约束持久部署。
 - Durable Worker 轮询记录执行到期事件和权威恢复。可启用作用域索引缩小每个 Worker 的读取范围，V1 每轮逐键确认冷记录。显式启用 V2 后可从线性一致工作索引快照复用有相同修订证明的冷行，升级需要停止旧写者。单实体后端载荷、完整候选布局及回执的单事务上限、历史回执长期保留均进入容量预算。 [读取范围及升级](../architecture/durable-worker-index.md)
-- 部署在独立故障域时，需要环境内验证 TLS、物理磁盘故障、跨机网络分区、长期负载、业务 RPO/RTO 与客户端体验。当前的回环与容器结果提供复现基线。热点容量门槛使用负载窗口内实际成功的 Worker Tick 频率，现有 1,000 实体集中跨区负载仍未通过该门槛。 [最新热点节拍压测](../benchmark/phase-9-bounded-geometry-mmo-gate.md)
+- 部署在独立故障域时，需要环境内验证 TLS、物理磁盘故障、跨机网络分区、长期负载、业务 RPO/RTO 与客户端体验。当前的回环与容器结果提供复现基线。热点容量门槛使用负载窗口内实际成功的 Worker Tick 频率，现有 1,000 实体集中跨区负载仍未通过该门槛。 [最新热点节拍压测](../benchmark/phase-9-atomic-motion-results.md#持续跨区负载)
 
 - 原生 etcd 和独立 Worker 进程验证了 128 个实体的同 Cell 分批接管。新进程可用原 NodeID，其他同 Cell 候选在前任租约失效后也可接续。覆盖部分和全部记录已预备的中断。整个 World/Space 按计划串行接管。生产级的多故障域和客户端暂停时间待验收。 [接管证据](../benchmark/phase-8-staged-failover-results.md) · [决策与限制](../adr/0012-staged-standby-failover.md)
 

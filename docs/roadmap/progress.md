@@ -299,4 +299,17 @@
 | Risks | Drain 的全局交接暂停、跨机故障域、单条记录与终态布局载荷上限、热点 Tick 预算。 |
 | Next Phase | 复测集中跨区 MMO 的持续 Worker 节拍，并验证跨物理故障域的运营恢复。 |
 
+## Phase 9 · 运动事务合并与限额
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 固定 Tick 运动批次可用一个准备事务保存目标快照并冻结源写入。同 Cell 批次可在比较、写入和载荷预算内提交更多实体。 |
+| Code Changes | 保留独立 Ready 与换主 CAS。为 etcd 明确的事务容量拒绝增加分类，允许 Worker 拆分重试。 |
+| Architecture Decisions | 准备完成即持久化 `Transferring`。成员、拓扑、实体修订与迁移 ID 共同围栏。一般拒绝、单行容量拒绝和未知结果原样返回。 [ADR 0011](../adr/0011-batched-motion-handoff.md) |
+| Test Results | 真实 etcd 与 Worker 覆盖源在 Ready 前失联、目标在 Commit 后激活前失联、准备及 Ready 回执丢失、旧目标接口回退和激活通知丢失。全量普通测试、竞态、vet、示例、Go 1.23 短测、工具测试和迁移模糊测试通过。 |
+| Benchmark Results | 固定交接基准每 Tick 使用 11 次原生 etcd HTTP 请求，基线为 15 次。两轮持续复测分别为 17.263 / 18.429 Hz 与 13.647 / 14.130 Hz。 [微基准与持续负载](../benchmark/phase-9-atomic-motion-results.md) |
+| Known Limitations | 两轮持续复测均未达到每个 Worker 18 Hz。待处理邮箱重放和迁移级分布式追踪仍待实现。 |
+| Risks | 共享存储的采样与运动提交在集中跨区负载下仍会争用。物理故障域、客户端可见暂停和 RPO/RTO 待部署验收。 |
+| Next Phase | 独立验证单实体纯运动使用原子移交和 V2 工作索引末批复用拓扑读取，再复测热点节拍与远端验收。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

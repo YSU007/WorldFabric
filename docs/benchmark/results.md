@@ -53,3 +53,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 权威速度输入、请求数与持续节点节拍](phase-9-velocity-input-results.md)
 
 [Phase 9 一次读取准备运动移交及节点节拍](phase-9-fused-preparation-results.md)
+
+[Phase 9 固定 Tick 运动事务、容量拒写与持续节拍](phase-9-atomic-motion-results.md)

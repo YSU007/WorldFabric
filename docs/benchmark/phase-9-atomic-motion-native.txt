@@ -1,0 +1,147 @@
+## baseline-native-bench.log
+
+c31008289733efebabeac80b8a55d410fb88afc1
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:59906 DWE_TEST_ETCD=http://127.0.0.1:59906 go test ./internal/meshnode -run ^$ -bench ^BenchmarkDurableHandoffTick$/^parallelism=8$/^batch$ -benchtime=12x -count=5 -benchmem
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableHandoffTick/parallelism=8/batch-4   	      12	  54786024 ns/op	        12.00 crossings/op	        15.00 kv_http/op	         2.000 peer_http/op	 2069284 B/op	    7610 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/batch-4   	      12	  51554295 ns/op	        12.00 crossings/op	        15.00 kv_http/op	         2.000 peer_http/op	 2091996 B/op	    7698 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/batch-4   	      12	  40773517 ns/op	        12.00 crossings/op	        15.00 kv_http/op	         2.000 peer_http/op	 2098970 B/op	    7699 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/batch-4   	      12	  44539712 ns/op	        12.00 crossings/op	        15.00 kv_http/op	         2.000 peer_http/op	 2090122 B/op	    7682 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/batch-4   	      12	  45897031 ns/op	        12.00 crossings/op	        15.00 kv_http/op	         2.000 peer_http/op	 2062188 B/op	    7694 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	13.557s
+
+## fused-native-bench.log
+
+289e2e5ee68451d7a3c5a9d0572ede87d96a4c4b
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:63969 DWE_TEST_ETCD=http://127.0.0.1:63969 go test ./internal/meshnode -run ^$ -bench ^BenchmarkDurableHandoffTick$/^parallelism=8$/^batch$ -benchtime=12x -count=5 -benchmem
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableHandoffTick/parallelism=8/batch-4   	      12	  33414194 ns/op	        12.00 crossings/op	        11.00 kv_http/op	         2.000 peer_http/op	 1436124 B/op	    5494 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/batch-4   	      12	  34607924 ns/op	        12.00 crossings/op	        11.00 kv_http/op	         2.000 peer_http/op	 1468396 B/op	    5521 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/batch-4   	      12	  32009816 ns/op	        12.00 crossings/op	        11.00 kv_http/op	         2.000 peer_http/op	 1463233 B/op	    5509 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/batch-4   	      12	  29867479 ns/op	        12.00 crossings/op	        11.00 kv_http/op	         2.000 peer_http/op	 1452394 B/op	    5509 allocs/op
+BenchmarkDurableHandoffTick/parallelism=8/batch-4   	      12	  30845563 ns/op	        12.00 crossings/op	        11.00 kv_http/op	         2.000 peer_http/op	 1457277 B/op	    5514 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	11.882s
+
+## local-before.log
+
+c31008289733efebabeac80b8a55d410fb88afc1
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:65224 DWE_TEST_ETCD=http://127.0.0.1:65224 go test ./internal/meshnode -run ^$ -bench ^BenchmarkDurableLocalTick$/^movers=128$ -benchtime=12x -count=5 -benchmem
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableLocalTick/movers=128-4         	      12	  39068104 ns/op	 2197725 B/op	    7204 allocs/op
+BenchmarkDurableLocalTick/movers=128-4         	      12	  40481472 ns/op	 2229109 B/op	    7242 allocs/op
+BenchmarkDurableLocalTick/movers=128-4         	      12	  37992892 ns/op	 2222384 B/op	    7212 allocs/op
+BenchmarkDurableLocalTick/movers=128-4         	      12	  29052375 ns/op	 2216364 B/op	    7217 allocs/op
+BenchmarkDurableLocalTick/movers=128-4         	      12	  39127757 ns/op	 2212079 B/op	    7216 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	13.266s
+
+## local-after.log
+
+27a4ebd96b84c4e38cceadfe4ccd59023eac97f0
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:65486 DWE_TEST_ETCD=http://127.0.0.1:65486 go test ./internal/meshnode -run ^$ -bench ^BenchmarkDurableLocalTick$/^movers=128$ -benchtime=12x -count=5 -benchmem
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkDurableLocalTick/movers=128-4         	      12	  36007986 ns/op	 2132174 B/op	    7082 allocs/op
+BenchmarkDurableLocalTick/movers=128-4         	      12	  28550417 ns/op	 2175998 B/op	    7117 allocs/op
+BenchmarkDurableLocalTick/movers=128-4         	      12	  30470333 ns/op	 2145050 B/op	    7097 allocs/op
+BenchmarkDurableLocalTick/movers=128-4         	      12	  29403760 ns/op	 2128621 B/op	    7087 allocs/op
+BenchmarkDurableLocalTick/movers=128-4         	      12	  29150854 ns/op	 2141358 B/op	    7085 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	15.413s
+
+## native-reconciliation.log
+
+289e2e5ee68451d7a3c5a9d0572ede87d96a4c4b
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:64569 DWE_TEST_ETCD=http://127.0.0.1:64569 go test -race -v ./internal/meshnode ./tests/distributed -run ^(TestTickHandoffPreparationLostACKReconcilesOriginalIDs|TestBatchMotionHandoffPeerFaults|TestAtomicMotionTransferSurvivesSourceDeathBeforeReady)$ -count=1
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs/memory
+=== RUN   TestTickHandoffPreparationLostACKReconcilesOriginalIDs/native
+--- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs (0.54s)
+    --- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs/memory (0.06s)
+    --- PASS: TestTickHandoffPreparationLostACKReconcilesOriginalIDs/native (0.48s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	1.827s
+=== RUN   TestAtomicMotionTransferSurvivesSourceDeathBeforeReady
+--- PASS: TestAtomicMotionTransferSurvivesSourceDeathBeforeReady (12.26s)
+=== RUN   TestBatchMotionHandoffPeerFaults
+=== RUN   TestBatchMotionHandoffPeerFaults/lost-batch-ready-ack
+=== RUN   TestBatchMotionHandoffPeerFaults/legacy-ready-endpoint
+=== RUN   TestBatchMotionHandoffPeerFaults/lost-batch-activation-notice
+--- PASS: TestBatchMotionHandoffPeerFaults (13.11s)
+    --- PASS: TestBatchMotionHandoffPeerFaults/lost-batch-ready-ack (3.82s)
+    --- PASS: TestBatchMotionHandoffPeerFaults/legacy-ready-endpoint (3.61s)
+    --- PASS: TestBatchMotionHandoffPeerFaults/lost-batch-activation-notice (5.68s)
+PASS
+ok  	distributed_world_engine/tests/distributed	27.015s
+
+## native-limit.log
+
+27a4ebd96b84c4e38cceadfe4ccd59023eac97f0
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+etcd --max-txn-ops=40; DWE_TEST_MOTION_LIMIT_ETCD=http://127.0.0.1:54044
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:54044 DWE_TEST_ETCD=http://127.0.0.1:54044 go test -race -v ./internal/meshnode -run ^TestDurableTickSplitsNativeMotionTransactionLimit$ -count=1
+=== RUN   TestDurableTickSplitsNativeMotionTransactionLimit
+    durable_tick_test.go:298: native etcd write sets [48 24 24]; full batch rejected: authority store rejected request: transaction limit exceeded
+        etcd HTTP 400: etcdserver: too many operations in txn request
+--- PASS: TestDurableTickSplitsNativeMotionTransactionLimit (0.50s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	2.202s
+
+## native-source-and-target.log
+
+55722aa1fa050544b8e99e82d43672d0660795f9
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+GOMAXPROCS=4 DWE_BENCH_ETCD=http://127.0.0.1:57842 DWE_TEST_ETCD=http://127.0.0.1:57842 go test -race -v ./tests/distributed -run ^TestAtomicMotionTransferSurvives(SourceDeathBeforeReady|TargetDeathAfterCommit)$ -count=1
+=== RUN   TestAtomicMotionTransferSurvivesSourceDeathBeforeReady
+--- PASS: TestAtomicMotionTransferSurvivesSourceDeathBeforeReady (11.60s)
+=== RUN   TestAtomicMotionTransferSurvivesTargetDeathAfterCommit
+2026/11/27 16:55:03 http: proxy error: dial tcp 127.0.0.1:58627: connect: connection refused
+--- PASS: TestAtomicMotionTransferSurvivesTargetDeathAfterCommit (11.69s)
+PASS
+ok  	distributed_world_engine/tests/distributed	24.753s

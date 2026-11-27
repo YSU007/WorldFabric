@@ -20,6 +20,8 @@ Mesh 客户端复用同一 Worker 内的 HTTP Transport。每个远端连接池�
 
 可显式设置 `durable_handoff_batch: true`，容量工具对应 `--durable-handoff-batch`。启用后，每个有界工作槽最多推进一组同路纯运动移交。未来计时器随状态转移，到期计时器和带幂等回执的命令走逐实体处理。权威批写设置事务条目数和载荷上限。采样、按版本分组和投影更新以原实体为单位。批量 Ready 之后可直接提交，目标通过一致性只读确认发布目标投影。监控 `dwe_world_handoff_batches_total`、`dwe_world_handoff_batched_entities_total` 和 `dwe_world_handoff_batch_recoveries_total` 可对比组大小及回退次数。组内独立权威校验见 [ADR 0011](../adr/0011-batched-motion-handoff.md)。
 
-启用批量运动移交的 Worker 额外报告 `dwe_world_handoff_batch_stage_duration_seconds` 和 `dwe_world_handoff_batch_stage_failures_total`。阶段标签为 `prepare`、`freeze_transfer`、`peer_ready`、`commit` 和 `peer_activate`。准备统计含拆回逐实体路径前的尝试。激活确认失败计入阶段错误，已完成的权威提交仍以持久目录为准。抓取间隔内的指标可分别核算源节点等待 Ready、提交与激活的时间。
+同 Cell 运动提交最多包含 48 个实体，同时受比较与写操作合计、工作索引更新和编码载荷的预算约束。etcd 网关明确拒绝该事务的操作数或请求大小时，Worker 可拆分后重试各子集。一般拒绝和未知写入结果保留原错误。读取事务仍受 etcd 配置约束。 [原生压测与故障证据](../benchmark/phase-9-atomic-motion-results.md)
+
+启用批量运动移交的 Worker 额外报告 `dwe_world_handoff_batch_stage_duration_seconds` 和 `dwe_world_handoff_batch_stage_failures_total`。阶段标签为 `prepare`、`freeze_transfer`、`peer_ready`、`commit` 和 `peer_activate`。准备统计包含恢复包写入、源冻结及拆回逐实体路径前的尝试。新版固定 Tick 合批会保留 `freeze_transfer` 指标标签供既有面板使用，该路径的持续时间直方图计数保持为零。激活确认失败计入阶段错误，已完成的权威提交仍以持久目录为准。抓取间隔内的指标可分别核算源节点等待 Ready、提交与激活的时间。
 
 带回执的速度命令在权威端一次精确读取实体、命令回执、成员与拓扑。写入通过通用权威提交比较对应修订，保留运动写屏障和命令 ID 去重。命令即使未改变速度，也持久化成功回执并保持实体版本。结果未知时用原命令 ID 查询。

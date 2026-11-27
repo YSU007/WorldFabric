@@ -24,6 +24,8 @@ type guardedVelocityQueue struct {
 	attempts atomic.Uint64
 	items    atomic.Uint64
 	fallback atomic.Uint64
+	singles  atomic.Uint64
+	full     atomic.Uint64
 }
 
 type guardedVelocityRequest struct {
@@ -66,6 +68,7 @@ func (n *Node) submitGuardedVelocity(ctx context.Context, command entity.Command
 	select {
 	case q.incoming <- request:
 	default:
+		q.full.Add(1)
 		return mesh.Authority{}, authoritykv.ErrUnavailable
 	}
 	select {
@@ -126,6 +129,7 @@ func (n *Node) writeGuardedVelocityCohort(ctx context.Context, requests []guarde
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	if len(requests) == 1 {
+		n.guardedVelocity.singles.Add(1)
 		n.writeGuardedVelocitySingle(ctx, requests[0])
 		return
 	}
@@ -196,6 +200,8 @@ func (n *Node) writeGuardedVelocitySingle(ctx context.Context, request guardedVe
 }
 
 func (q *guardedVelocityQueue) writeMetrics(out io.Writer) {
+	fmt.Fprintf(out, "# HELP dwe_world_guarded_velocity_singles_total Guarded velocity requests dequeued without a cohort.\n# TYPE dwe_world_guarded_velocity_singles_total counter\ndwe_world_guarded_velocity_singles_total %d\n", q.singles.Load())
+	fmt.Fprintf(out, "# HELP dwe_world_guarded_velocity_queue_full_total Guarded velocity requests rejected by the full queue.\n# TYPE dwe_world_guarded_velocity_queue_full_total counter\ndwe_world_guarded_velocity_queue_full_total %d\n", q.full.Load())
 	fmt.Fprintf(out, "# HELP dwe_world_guarded_velocity_cohorts_total Total attempted multi-entity guarded velocity writes.\n# TYPE dwe_world_guarded_velocity_cohorts_total counter\ndwe_world_guarded_velocity_cohorts_total %d\n", q.attempts.Load())
 	fmt.Fprintf(out, "# HELP dwe_world_guarded_velocity_cohort_items_total Requests in attempted guarded velocity cohorts.\n# TYPE dwe_world_guarded_velocity_cohort_items_total counter\ndwe_world_guarded_velocity_cohort_items_total %d\n", q.items.Load())
 	fmt.Fprintf(out, "# HELP dwe_world_guarded_velocity_cohort_fallbacks_total Cohorts retried individually after a known no-write failure.\n# TYPE dwe_world_guarded_velocity_cohort_fallbacks_total counter\ndwe_world_guarded_velocity_cohort_fallbacks_total %d\n", q.fallback.Load())

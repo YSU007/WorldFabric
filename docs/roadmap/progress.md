@@ -781,3 +781,16 @@
 | Known Limitations | 预测键和范围有界，热点同机容量与物理故障域的验收待完成。 |
 | Risks | 频繁成员变化可能降低融合覆盖率并重复读取精确键。 |
 | Next Phase | 在更高节点数和连续运行中核对融合覆盖、跨区迁移与存储延迟。 |
+
+## Phase 9 · 融合读取的八 Worker 持续窗口
+
+| 项目 | 工程结果 |
+|---|---|
+| Completed | 在发布二进制运行八 Worker、三本机投票成员的连续固定发压。 |
+| Code Changes | 归档正式计数、每 Worker 结果、投票成员及复现命令。 |
+| Architecture Decisions | 按配置化运行实测融合、分批运动和目标侧移交，使用成功 Tick 和运动回执联合计量。 |
+| Test Results | 验证实际成员与配置，完成 24 轮及 6,144 次输入，应用错误为零。 |
+| Benchmark Results | 最慢 Worker 为 9.568 Hz。正式窗口记录 299,932 次已确认实体运动步。已用两种方式验证。 [结果](../benchmark/phase-9-fused-release-scale8-results.md) |
+| Known Limitations | 同机整组未达到每 Worker 18 Hz。真实物理节点的容量、恢复目标和客户端中断时长待测。 |
+| Risks | 热节点的写事务和取样均超过单机预算，跨机结果取决于实际故障域和存储延迟。 |
+| Next Phase | 针对剩余采样及运动事务成本验证持续容量，并执行独立物理故障域验收。 |

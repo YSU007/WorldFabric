@@ -54,5 +54,9 @@ func (r *exactRead) get(ctx context.Context, key string) (authoritykv.Value, boo
 	if value, loaded := r.values[key]; loaded {
 		return value, value.Key != "", nil
 	}
+	if r.kv == nil {
+		// A snapshot-only proof cannot be extended with a later point read.
+		return authoritykv.Value{}, false, authoritykv.ErrUnavailable
+	}
 	return r.kv.Get(ctx, key)
 }

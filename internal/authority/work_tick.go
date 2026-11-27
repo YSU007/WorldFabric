@@ -13,10 +13,12 @@ import (
 // canonical read of a revisioned work snapshot. A topology modification at or
 // before the index revision proves that all of those reads used the same layout.
 type WorkTickTopology struct {
-	store *Store
-	actor mesh.Identity
-	reads exactRead
-	fuse  bool
+	store   *Store
+	actor   mesh.Identity
+	reads   exactRead
+	fuse    bool
+	guards  []GuardedMotionCommand
+	guarded *fusedGuardedMotion
 }
 
 // WorkTickSampleStats describes one V2 work sample, including failed reads.
@@ -53,22 +55,28 @@ func (s *WorkTickSampleStats) observeCanonical(read readWorkBatch) readWorkBatch
 // ListForTick can include the topology and member without a separate backend
 // read. A nil proof requires a current topology read after the work sample.
 func (w *WorkIndex) ListForTick(ctx context.Context, actor mesh.Identity, forMotion bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
-	return w.listForTick(ctx, actor, forMotion, false)
+	return w.listForTick(ctx, actor, forMotion, false, nil)
 }
 
 // ListForFusedTick can read today's work markers and the previous tick's
 // hot record hints in one snapshot. The current markers still decide coverage.
 func (w *WorkIndex) ListForFusedTick(ctx context.Context, actor mesh.Identity, forMotion bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
-	return w.listForTick(ctx, actor, forMotion, forMotion)
+	return w.listForTick(ctx, actor, forMotion, forMotion, nil)
 }
 
-func (w *WorkIndex) listForTick(ctx context.Context, actor mesh.Identity, forMotion, fuse bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+// ListForGuardedFusedTick uses spare exact read slots for up to eight guarded
+// commands. A command without an accepted proof never enters a fused write.
+func (w *WorkIndex) ListForGuardedFusedTick(ctx context.Context, actor mesh.Identity, commands []GuardedMotionCommand) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	return w.listForTick(ctx, actor, true, true, commands[:min(len(commands), MaxGuardedMotionCommands)])
+}
+
+func (w *WorkIndex) listForTick(ctx context.Context, actor mesh.Identity, forMotion, fuse bool, guards []GuardedMotionCommand) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
 	var stats WorkTickSampleStats
 	if !w.revisioned {
 		snapshot, err := w.List(ctx, actor.Node, forMotion)
 		return snapshot, nil, stats, err
 	}
-	tickTopology := &WorkTickTopology{store: w.store, actor: actor, fuse: fuse}
+	tickTopology := &WorkTickTopology{store: w.store, actor: actor, fuse: fuse, guards: guards}
 	snapshot, err := w.list(ctx, actor.Node, forMotion, tickTopology, &stats)
 	if err != nil || tickTopology.reads.values == nil {
 		return snapshot, nil, stats, err
@@ -79,7 +87,11 @@ func (w *WorkIndex) listForTick(ctx context.Context, actor mesh.Identity, forMot
 // Topology decodes the captured values without another backend read.
 func (p *WorkTickTopology) Topology(ctx context.Context, withMotion bool) (TopologyState, *MotionWriter, error) {
 	if withMotion {
-		return p.store.prepareMotionFromRead(ctx, p.actor, p.reads.get)
+		topology, writer, err := p.store.prepareMotionFromRead(ctx, p.actor, p.reads.get)
+		if err == nil {
+			writer.guarded = p.guarded
+		}
+		return topology, writer, err
 	}
 	topology, err := p.store.readTopology(ctx, p.reads.get)
 	if err == nil && topology.revision == 0 {

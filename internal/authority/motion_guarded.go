@@ -18,6 +18,9 @@ var (
 	ErrGuardedMotionReplay = errors.New("guarded motion command already has a receipt")
 	// ErrGuardedMotionDuplicate means a batch contains two commands for one entity.
 	ErrGuardedMotionDuplicate = errors.New("guarded motion batch repeats a command target")
+	// ErrGuardedMotionProof means the accepted fused sample does not prove
+	// the supplied rows or command. No transaction was attempted.
+	ErrGuardedMotionProof = errors.New("guarded motion lacks a matching fused proof")
 )
 
 // GuardedMotionCommand carries the original operation identity and admission condition.
@@ -66,7 +69,7 @@ func (w *MotionWriter) CommitGuarded(ctx context.Context, records []Record, comm
 		}
 		reads.values[value.Key] = value
 	}
-	return w.commitGuardedMotion(ctx, writer, batch, reads)
+	return w.commitGuardedMotion(ctx, writer, batch, reads, 0)
 }
 
 type guardedMotionBatch struct {
@@ -123,7 +126,7 @@ func (w *MotionWriter) prepareGuardedMotion(records []Record, commands []Guarded
 }
 
 func (w *MotionWriter) commitGuardedMotion(ctx context.Context, backend authoritykv.RevisionStore,
-	batch guardedMotionBatch, reads *exactRead,
+	batch guardedMotionBatch, reads *exactRead, readRevision int64,
 ) ([]Record, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -133,7 +136,7 @@ func (w *MotionWriter) commitGuardedMotion(ctx context.Context, backend authorit
 	checks := make([]authoritykv.Check, 0, motionFenceChecks+len(rows)+len(guards))
 	checks = append(checks, w.memberCheck, w.topologyCheck)
 	writes := make([]authoritykv.Write, 0, len(rows)+len(guards))
-	var newest int64
+	newest := readRevision
 	bytes := 0
 	for _, check := range checks {
 		saved, present := reads.values[check.Key]

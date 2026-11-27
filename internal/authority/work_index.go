@@ -250,6 +250,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	if usedFusion {
 		stats.FusionUsed = true
+		tickTopology.guarded = fused.guardedProof(result)
 	}
 	return result, nil
 }

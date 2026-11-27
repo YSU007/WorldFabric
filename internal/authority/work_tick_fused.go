@@ -19,6 +19,7 @@ type fusedWorkSnapshot struct {
 	revision int64
 	markers  []authoritykv.Value
 	exact    map[string]authoritykv.Value
+	guards   []GuardedMotionCommand
 }
 
 func (w *WorkIndex) readFusedWork(ctx context.Context, prefix string, topology *WorkTickTopology,
@@ -29,11 +30,15 @@ func (w *WorkIndex) readFusedWork(ctx context.Context, prefix string, topology *
 		prior.markers > workTickMarkerPage || len(prior.hot) > maxFusedWorkHot {
 		return fusedWorkSnapshot{}, nil
 	}
-	request := make([]string, 0, len(prior.hot)+2)
+	guards := w.store.selectFusedGuards(topology.guards, prior.hot)
+	request := make([]string, 0, len(prior.hot)+2+len(guards))
 	for _, id := range prior.hot {
 		request = append(request, w.store.recordKey(id))
 	}
 	request = append(request, w.store.memberKey(topology.actor.Node), w.store.topologyKey())
+	for _, guard := range guards {
+		request = append(request, w.store.receiptKey(guard.Command.Target, guard.Key.ID))
+	}
 	stats.FusionAttempted = true
 	start := time.Now()
 	markers, exact, revision, err := backend.ListWithExact(ctx, prefix, workTickMarkerPage, request)
@@ -60,7 +65,7 @@ func (w *WorkIndex) readFusedWork(ctx context.Context, prefix string, topology *
 		}
 		rows[value.Key] = value
 	}
-	return fusedWorkSnapshot{revision: revision, markers: markers, exact: rows}, nil
+	return fusedWorkSnapshot{revision: revision, markers: markers, exact: rows, guards: guards}, nil
 }
 
 func (f fusedWorkSnapshot) covers(s *Store, indexed []foundation.EntityID, needed []int) (bool, error) {

@@ -80,6 +80,7 @@ func copyMotionTimers(timers []Timer) []Timer {
 // Each mutation transaction also compares every resulting entity revision.
 type MotionWriter struct {
 	store         *Store
+	guarded       *fusedGuardedMotion
 	member        mesh.Member
 	memberCheck   authoritykv.Check
 	topologyCheck authoritykv.Check

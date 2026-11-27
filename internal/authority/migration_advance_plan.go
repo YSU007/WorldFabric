@@ -39,6 +39,9 @@ func (s *Store) planAdvance(ctx context.Context, reads *exactRead, actor mesh.Id
 	if r.Deleted || !validTransition(m.Stage, next) {
 		return migrationAdvancePlan{}, ErrConflict
 	}
+	if topology.frozen(m.SourceCell) || topology.frozen(m.TargetCell) {
+		return migrationAdvancePlan{}, ErrFrozen
+	}
 
 	if err := reads.load(ctx, s.advanceReadKeys(nil, id, *m, next)...); err != nil {
 		return migrationAdvancePlan{}, err

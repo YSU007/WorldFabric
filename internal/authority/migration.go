@@ -91,6 +91,9 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 			}
 			return current, nil
 		}
+		if topology.admission != nil {
+			return Record{}, ErrFrozen
+		}
 		sourceCheck, err := s.writerCheck(ctx, reads.get, actor, current, expected)
 		if err != nil {
 			return Record{}, err
@@ -291,6 +294,9 @@ func (s *Store) Recover(ctx context.Context, actor mesh.Identity, id foundation.
 		}
 		if identity(r.Authority) == actor {
 			return r, nil
+		}
+		if topology.frozen(member.Cell) {
+			return Record{}, ErrFrozen
 		}
 		if r.Authority.Epoch == math.MaxUint64 {
 			return Record{}, ErrConflict

@@ -34,6 +34,9 @@ func (s *Store) Create(ctx context.Context, actor mesh.Identity, spec entity.Spe
 		if err != nil {
 			return Record{}, err
 		}
+		if topology.frozen(member.Cell) {
+			return Record{}, ErrFrozen
+		}
 		if !topology.allows(member.Node, member.Cell, spec.Position) {
 			return Record{}, ErrFenced
 		}
@@ -140,6 +143,9 @@ func (s *Store) commitResolved(ctx context.Context, get readKey, current Record,
 	topology, err := s.readTopology(ctx, get)
 	if err != nil {
 		return Record{}, false, err
+	}
+	if topology.frozen(current.Authority.Cell) {
+		return Record{}, false, ErrFrozen
 	}
 	if !topology.allows(current.Authority.Node, current.Authority.Cell, change.State.Position) {
 		return Record{}, false, ErrFenced

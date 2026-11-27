@@ -25,7 +25,22 @@ const (
 
 type topologySnapshot struct {
 	mesh.Topology
-	revision int64
+	revision  int64
+	admission *topologyAdmission
+}
+
+type topologyAdmission struct {
+	ChangeID    string              `json:"change_id"`
+	FrozenCells []foundation.CellID `json:"frozen_cells,omitempty"`
+}
+
+type topologyRecord struct {
+	mesh.Topology
+	Admission *topologyAdmission `json:"admission,omitempty"`
+}
+
+func (live topologySnapshot) frozen(cell foundation.CellID) bool {
+	return live.admission != nil && slices.Contains(live.admission.FrozenCells, cell)
 }
 
 func (s *Store) topologyKey() string         { return s.prefix + "topology" }
@@ -44,14 +59,24 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 	if err != nil || !exists {
 		return topologySnapshot{}, err
 	}
-	var live mesh.Topology
+	var live topologyRecord
 	if err := json.Unmarshal(row.Data, &live); err != nil {
 		return topologySnapshot{}, fmt.Errorf("decode topology record: %w", err)
 	}
 	if live.Version == 0 || live.GeometryVersion > live.Version || row.Revision <= 0 || len(live.Assignments) == 0 || !live.Bounds.Valid() {
 		return topologySnapshot{}, errors.New("invalid stored topology")
 	}
-	return topologySnapshot{Topology: live, revision: row.Revision}, nil
+	if a := live.Admission; a != nil {
+		if !validName(a.ChangeID) {
+			return topologySnapshot{}, errors.New("invalid topology admission change")
+		}
+		for _, cell := range a.FrozenCells {
+			if !validName(string(cell)) {
+				return topologySnapshot{}, errors.New("invalid frozen cell name")
+			}
+		}
+	}
+	return topologySnapshot{Topology: live.Topology, revision: row.Revision, admission: live.Admission}, nil
 }
 
 // Topology loads the committed layout from the authority backend.
@@ -61,6 +86,30 @@ func (s *Store) Topology(ctx context.Context) (mesh.Topology, error) {
 		err = ErrNotFound
 	}
 	return live.Topology, err
+}
+
+// TopologyState is the published layout with its internal data-plane fence.
+// The revision changes when admission changes, even if the routing version
+// remains stable.
+type TopologyState struct {
+	Topology    mesh.Topology
+	Revision    int64
+	FrozenCells []foundation.CellID
+}
+
+func (s *Store) TopologyState(ctx context.Context) (TopologyState, error) {
+	live, err := s.topologyAt(ctx)
+	if err != nil {
+		return TopologyState{}, err
+	}
+	if live.revision == 0 {
+		return TopologyState{}, ErrNotFound
+	}
+	state := TopologyState{Topology: live.Topology, Revision: live.revision}
+	if live.admission != nil {
+		state.FrozenCells = live.admission.FrozenCells
+	}
+	return state, nil
 }
 
 func (s *Store) topologyCheck(live topologySnapshot) authoritykv.Check {
@@ -227,6 +276,9 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan) (mesh
 	}
 	if live.Version != plan.ExpectedVersion {
 		return mesh.Topology{}, ErrConflict
+	}
+	if live.admission != nil {
+		return mesh.Topology{}, ErrFrozen
 	}
 	proposed.Bounds = live.Bounds
 	proposed.GeometryVersion = proposed.Version

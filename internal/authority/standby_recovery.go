@@ -189,6 +189,9 @@ func (s *Store) prepareStandbyRecovery(ctx context.Context, plan mesh.TopologyPl
 	if live.revision == 0 || live.Version != plan.ExpectedVersion {
 		return ErrConflict
 	}
+	if live.admission != nil {
+		return ErrFrozen
+	}
 	proposed := standbyLayout(live, plan)
 	if _, err := proposed.Layout(); err != nil {
 		return fmt.Errorf("%w: %w", ErrConflict, err)

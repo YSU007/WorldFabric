@@ -94,6 +94,9 @@ func (s *Store) BeginBatch(ctx context.Context, actor mesh.Identity, entries []H
 			records[i] = current
 			continue
 		}
+		if topology.admission != nil {
+			return nil, ErrFrozen
+		}
 		if identity(current.Authority) != actor || current.Authority != entry.Expected.Authority ||
 			current.Fencing != entry.Expected.Fencing || current.Authority.Cell != source.Cell {
 			return nil, ErrFenced

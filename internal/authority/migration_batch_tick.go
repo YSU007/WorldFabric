@@ -95,6 +95,9 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 	if topology.revision == 0 || topology.EffectiveGeometryVersion() != request.GeometryVersion {
 		return result, ErrConflict
 	}
+	if topology.admission != nil {
+		return result, ErrFrozen
+	}
 	source, sourceCheck, err := s.readCurrentMember(ctx, reads.get, actor)
 	if err != nil {
 		return result, asFenced(err)

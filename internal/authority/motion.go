@@ -98,6 +98,9 @@ func (s *Store) PrepareMotion(ctx context.Context, actor mesh.Identity) (*Motion
 	if err != nil {
 		return nil, err
 	}
+	if topology.frozen(member.Cell) {
+		return nil, ErrFrozen
+	}
 	for _, a := range topology.Assignments {
 		if a.Node == member.Node && a.Cell == member.Cell {
 			return &MotionWriter{store: s, member: member, memberCheck: check, topology: topology, bounds: a.Bounds}, nil

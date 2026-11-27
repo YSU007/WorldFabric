@@ -115,6 +115,9 @@ func (s *Store) checkActiveRecord(ctx context.Context, get readKey, record Recor
 	if err != nil {
 		return err
 	}
+	if topology.frozen(record.Authority.Cell) {
+		return ErrFrozen
+	}
 	if !topology.allows(record.Authority.Node, record.Authority.Cell, record.State.Position) {
 		return ErrFenced
 	}

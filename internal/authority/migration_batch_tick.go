@@ -19,6 +19,7 @@ type TickHandoffBatch struct {
 	GeometryVersion uint64
 	Cutoff          time.Time
 	Step            time.Duration
+	TargetCommit    bool
 	Moves           []HandoffRef
 }
 
@@ -28,6 +29,9 @@ type TickHandoffBatch struct {
 type TickHandoffPreparation struct {
 	Target   mesh.Member
 	Included []int
+	// Revision authorizes target finalization of the entire delegated cohort.
+	// Partial or ambiguously committed preparation has no delegation proof.
+	Revision int64
 	commit   *tickHandoffCommitProof
 }
 
@@ -141,6 +145,9 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 			ID: request.Moves[i].ID, Target: memberIdentity(target), TargetCell: target.Cell,
 			GeometryVersion: topology.EffectiveGeometryVersion(), Destination: destination,
 		}
+		if request.TargetCommit {
+			move.TickFinalizeMembers = count
+		}
 		// The same CAS freezes source writes and publishes the sealed
 		// snapshot. A target may record Ready only in a later fenced CAS.
 		prepared, err := s.appendBatchPreparation(ctx, reads.get, &plan, current, actor, move, Transferring, startedAt)
@@ -160,6 +167,9 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 			return result, err
 		}
 		return TickHandoffPreparation{}, err
+	}
+	if request.TargetCommit && len(sealed) == count {
+		result.Revision = sealed[0].Revision
 	}
 	// The target changes only the stage of the canonical record before the
 	// Commit. Reuse the Prepare sizes to avoid retaining an oversized proof.

@@ -28,22 +28,23 @@ const (
 )
 
 type Migration struct {
-	ID              string            `json:"id"`
-	Stage           Stage             `json:"stage"`
-	StartedAt       time.Time         `json:"started_at"`
-	Source          mesh.Identity     `json:"source"`
-	SourceCell      foundation.CellID `json:"source_cell"`
-	SourceEpoch     foundation.Epoch  `json:"source_epoch"`
-	SourceFencing   string            `json:"source_fencing"`
-	Target          mesh.Identity     `json:"target"`
-	TargetCell      foundation.CellID `json:"target_cell"`
-	TargetEpoch     foundation.Epoch  `json:"target_epoch"`
-	TargetFencing   string            `json:"target_fencing,omitempty"`
-	GeometryVersion uint64            `json:"geometry_version"`
-	Destination     entity.Snapshot   `json:"destination"`
-	Timers          []Timer           `json:"timers"`
-	Key             *CommandKey       `json:"key,omitempty"`
-	Effect          *entity.Command   `json:"effect,omitempty"`
+	ID                  string            `json:"id"`
+	Stage               Stage             `json:"stage"`
+	StartedAt           time.Time         `json:"started_at"`
+	Source              mesh.Identity     `json:"source"`
+	SourceCell          foundation.CellID `json:"source_cell"`
+	SourceEpoch         foundation.Epoch  `json:"source_epoch"`
+	SourceFencing       string            `json:"source_fencing"`
+	Target              mesh.Identity     `json:"target"`
+	TargetCell          foundation.CellID `json:"target_cell"`
+	TargetEpoch         foundation.Epoch  `json:"target_epoch"`
+	TargetFencing       string            `json:"target_fencing,omitempty"`
+	GeometryVersion     uint64            `json:"geometry_version"`
+	TickFinalizeMembers int               `json:"tick_finalize_members,omitempty"`
+	Destination         entity.Snapshot   `json:"destination"`
+	Timers              []Timer           `json:"timers"`
+	Key                 *CommandKey       `json:"key,omitempty"`
+	Effect              *entity.Command   `json:"effect,omitempty"`
 }
 
 // Begin freezes writes and durably stages the proposed destination state.
@@ -140,7 +141,7 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 }
 
 func normalizeBeginRequest(actor mesh.Identity, id foundation.EntityID, request Migration) (Migration, error) {
-	if !validName(request.ID) || !validIdentity(request.Target) || request.Target.Node == actor.Node ||
+	if request.TickFinalizeMembers != 0 || !validName(request.ID) || !validIdentity(request.Target) || request.Target.Node == actor.Node ||
 		request.TargetCell == "" || request.GeometryVersion == 0 || (request.Stage != "" && request.Stage != Preparing) {
 		return Migration{}, ErrConflict
 	}

@@ -18,6 +18,14 @@ import (
 
 func seedPeerReadyBatch(t testing.TB, s *Store, source, target mesh.Identity, width, payloadBytes int) []HandoffRef {
 	t.Helper()
+	request, _ := seedTickHandoffBatch(t, s, source, target, width, payloadBytes, false)
+	return request.Moves
+}
+
+func seedTickHandoffBatch(t testing.TB, s *Store, source, target mesh.Identity,
+	width, payloadBytes int, delegate bool,
+) (TickHandoffBatch, TickHandoffPreparation) {
+	t.Helper()
 	ctx := context.Background()
 	refs := make([]HandoffRef, width)
 	private := bytes.Repeat([]byte("x"), payloadBytes)
@@ -39,14 +47,15 @@ func seedPeerReadyBatch(t testing.TB, s *Store, source, target mesh.Identity, wi
 		}
 		refs[i] = HandoffRef{Entity: before.Authority.Entity, ID: fmt.Sprintf("ready-%02d", i)}
 	}
-	prepared, err := s.BeginTickHandoffBatch(ctx, source, TickHandoffBatch{
+	request := TickHandoffBatch{
 		TargetNode: target.Node, TargetCell: "east", GeometryVersion: 1,
-		Cutoff: time.Unix(1_800_000_000, 0), Step: time.Second, Moves: refs,
-	})
-	if err != nil || len(prepared.Included) != len(refs) {
-		t.Fatalf("prepare the Ready fixture: included=%v, error=%v", prepared.Included, err)
+		Cutoff: time.Unix(1_800_000_000, 0), Step: time.Second, Moves: refs, TargetCommit: delegate,
 	}
-	return refs
+	prepared, err := s.BeginTickHandoffBatch(ctx, source, request)
+	if err != nil || len(prepared.Included) != len(refs) || (prepared.Revision > 0) != delegate {
+		t.Fatalf("prepare the Ready fixture: included=%v, revision=%d, error=%v", prepared.Included, prepared.Revision, err)
+	}
+	return request, prepared
 }
 
 type readyWitnessKV struct {

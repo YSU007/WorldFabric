@@ -19,18 +19,27 @@ type HandoffRef struct {
 // motion cohort, in the order of entries. All owners and fences are proved
 // by one linearizable read. Confirmation does not advance the durable stage.
 func (s *Store) ConfirmHandoffBatch(ctx context.Context, target, source mesh.Identity, entries []HandoffRef) ([]Record, error) {
-	batch, err := s.observeHandoffBatch(ctx, target, source, target, entries)
+	return s.confirmHandoffBatch(ctx, target, source, entries, false)
+}
+
+// ConfirmFinalizedTickHandoffBatch authorizes target publication from current
+// committed ownership. A frozen layout must wait for an ordinary work snapshot.
+func (s *Store) ConfirmFinalizedTickHandoffBatch(ctx context.Context, target, source mesh.Identity, entries []HandoffRef) ([]Record, error) {
+	return s.confirmHandoffBatch(ctx, target, source, entries, true)
+}
+
+func (s *Store) confirmHandoffBatch(ctx context.Context, target, source mesh.Identity, entries []HandoffRef, requireUnfrozen bool) ([]Record, error) {
+	batch, err := s.observeHandoffBatch(ctx, target, source, target, entries, false)
 	if err != nil {
 		return nil, err
 	}
 	for _, current := range batch.records {
 		m := current.Migration
-		if (m.Stage != Committed && m.Stage != Forwarding) || !batch.topology.allowsMigration(current, *m) {
-			return nil, ErrConflict
+		if requireUnfrozen && (batch.topology.frozen(m.SourceCell) || batch.topology.frozen(m.TargetCell)) {
+			return nil, ErrFrozen
 		}
-		if current.Authority != assign(current.Authority.Entity, m.TargetEpoch, batch.member) ||
-			m.TargetFencing == "" || current.Fencing != m.TargetFencing {
-			return nil, ErrFenced
+		if err := batch.validateCommitted(current); err != nil {
+			return nil, err
 		}
 	}
 	return batch.records, nil
@@ -66,7 +75,7 @@ func (s *Store) advanceHandoffBatch(ctx context.Context, actor, source, target m
 	if !mayAdvance(actor, Migration{Source: source, Target: target}, next) {
 		return nil, ErrFenced
 	}
-	batch, err := s.observeHandoffBatch(ctx, actor, source, target, entries)
+	batch, err := s.observeHandoffBatch(ctx, actor, source, target, entries, false)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +121,19 @@ type handoffBatchObservation struct {
 	records     []Record
 }
 
-func (s *Store) observeHandoffBatch(ctx context.Context, actor, source, target mesh.Identity, entries []HandoffRef) (handoffBatchObservation, error) {
+func (batch handoffBatchObservation) validateCommitted(current Record) error {
+	m := current.Migration
+	if (m.Stage != Committed && m.Stage != Forwarding) || !batch.topology.allowsMigration(current, *m) {
+		return ErrConflict
+	}
+	if current.Authority != assign(current.Authority.Entity, m.TargetEpoch, batch.member) ||
+		m.TargetFencing == "" || current.Fencing != m.TargetFencing {
+		return ErrFenced
+	}
+	return nil
+}
+
+func (s *Store) observeHandoffBatch(ctx context.Context, actor, source, target mesh.Identity, entries []HandoffRef, withStamps bool) (handoffBatchObservation, error) {
 	if len(entries) == 0 || len(entries) > MaxHandoffBatch {
 		return handoffBatchObservation{}, ErrHandoffBatchLimit
 	}
@@ -130,6 +151,9 @@ func (s *Store) observeHandoffBatch(ctx context.Context, actor, source, target m
 		}
 		seen[entry.Entity] = struct{}{}
 		keys = append(keys, s.recordKey(entry.Entity))
+		if withStamps {
+			keys = append(keys, s.migrationKey(entry.Entity, entry.ID))
+		}
 	}
 	reads, err := s.readHandoffBatch(ctx, keys...)
 	if err != nil {

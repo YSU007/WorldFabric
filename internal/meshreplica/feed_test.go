@@ -136,7 +136,15 @@ func TestFeedConcurrentReadersSeeCompletePublications(t *testing.T) {
 	}
 	close(start)
 	for version := foundation.Version(1); version <= 48; version++ {
-		publish(t, feed, testReplica(1, version, float64(version)), testReplica(2, version, float64(version)))
+		first, second := testReplica(1, version, float64(version)), testReplica(2, version, float64(version))
+		if version%2 == 1 {
+			publish(t, feed, first, second)
+		} else if err := feed.PublishChanges([]mesh.ReplicaChange{
+			{ID: first.View.ID, Replica: &first}, {ID: second.View.ID, Replica: &second},
+		}); err != nil {
+			t.Error(err)
+			break
+		}
 	}
 	readers.Wait()
 }

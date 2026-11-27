@@ -232,13 +232,20 @@ func FuzzFeedAndCacheConverge(f *testing.F) {
 		check()
 		for i := 0; i+1 < min(len(ops), 128); i += 2 {
 			id := foundation.EntityID(ops[i]%5 + 1)
+			change := mesh.ReplicaChange{ID: id}
 			if ops[i]%4 == 0 {
 				delete(state, id)
 			} else {
 				versions[id]++
-				state[id] = testReplica(id, versions[id], float64(int8(ops[i+1])))
+				replica := testReplica(id, versions[id], float64(int8(ops[i+1])))
+				state[id] = replica
+				change.Replica = &replica
 			}
-			publish(t, feed, slices.Collect(maps.Values(state))...)
+			if ops[i+1]%2 == 0 {
+				publish(t, feed, slices.Collect(maps.Values(state))...)
+			} else if err := feed.PublishChanges([]mesh.ReplicaChange{change}); err != nil {
+				t.Fatal(err)
+			}
 			if (i/2)%int(gap%6+1) == 0 {
 				check()
 			}

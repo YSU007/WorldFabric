@@ -25,6 +25,8 @@ tools/capacity.py --output /tmp/dwe-run --workers 1 2 4 8 \
 
 `tools/capacity.py` 使用 Python 标准库和本机 etcd 二进制，为每个场景建立临时 KV 和独立 Worker，采集各进程的前后 Prometheus 样本。报告目录必须是新目录。物理多主机部署可用 `cmd/bot -mesh path -worlds http://worker-a:8080,http://worker-b:8080 -duration 30s`。该模式会创建测试实体，使用专用世界。报告的 Worker 数来自启动时的拓扑与成员发现。跨主机运行时在独立发压机采集同一时间窗的进程指标。
 
+默认每个场景使用一个 etcd 成员。增加 `--etcd-members 3` 可在同一主机启动三名投票成员，各自保存数据并监听独立的回环端点。工具等待所有成员就绪，将全部客户端端点交给每个 Worker，并把配置写入场景目录的 `etcd-layout.json`。对照多数派开销时，保持 Worker 数、场景、种子和负载参数一致。可在运行中使用 `etcdctl member list` 和 `etcdctl endpoint status` 核对实际成员与 leader。回环成员共享主机资源和故障域。
+
 通过 `cmd/bot -batch-aoi` 共享每轮的公开世界采集，报告分别计量建帧和观测。MMO 的 `-aoi-limit` 控制每人最多可见项，默认无限制。要比较算法，固定这个值并核对返回项和结算结果。容量脚本也接受 `--batch-aoi`、`--aoi-limit` 和 `--npc-patrol`。用 `--samples` 重现固定回合数的持久测试，回合仍按配置节拍发起。
 
 持久 SLG 计划在事务中保留每个定时器的绝对截止时刻。权威 Worker 在恢复或正常轮询时处理已到期任务。默认批量到达场景包含 0.25 单位的短路线，在 32 单位/秒下轨迹时间为 7.8125 ms。该数据用于验证高密度抵达。摄像机分页性能可用平移场景单独测量。

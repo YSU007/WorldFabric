@@ -44,4 +44,6 @@
 
 - 本机已用真实 etcd 和独立 Worker 验证 mTLS、HTTPS 跨 Cell 迁移、端点信任失效时的持久状态保护与恢复后的命令去重。多物理节点和生产证书策略仍待独立验收。 [TLS 验收](../benchmark/phase-9-local-tls-results.md)
 
+- 本机三成员 etcd 可驱动两个 Profile 的持续场景。10,000 实体 SLG 的八 Worker 样本通过 18 Hz 工程门槛。5,000 实体 MMO 的四 Worker 样本最慢为 3.278 Hz。真实 leader 失效、多数派恢复及过期事件复测通过。物理故障域仍待验收。 [三成员容量与恢复](../benchmark/phase-9-quorum-capacity-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

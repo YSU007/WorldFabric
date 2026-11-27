@@ -1,0 +1,37 @@
+source=770652209adca81718ed39024ffe547f000df706
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+
+## Unchanged single-member default
+slg-2: /private/tmp/dwe-quorum-capacity.70bwFW/single-smoke/slg-2/report.json
+
+## Python tooling
+.....................
+----------------------------------------------------------------------
+Ran 21 tests in 0.034s
+
+OK
+
+## Real quorum recovery in three repetitions
+=== RUN   TestAuthorityEtcdQuorumRecovery
+    ha_recovery_test.go:35: world command acknowledged after leader kill in 1.106130458s
+    ha_recovery_test.go:48: world command failed closed without an etcd majority in 3.002450459s
+    ha_recovery_test.go:61: recovered authority and overdue timer observed in 1.180439792s
+--- PASS: TestAuthorityEtcdQuorumRecovery (12.72s)
+=== RUN   TestAuthorityEtcdQuorumRecovery
+    ha_recovery_test.go:35: world command acknowledged after leader kill in 1.526580333s
+    ha_recovery_test.go:48: world command failed closed without an etcd majority in 3.00422825s
+    ha_recovery_test.go:61: recovered authority and overdue timer observed in 1.176277583s
+--- PASS: TestAuthorityEtcdQuorumRecovery (11.06s)
+=== RUN   TestAuthorityEtcdQuorumRecovery
+    ha_recovery_test.go:35: world command acknowledged after leader kill in 1.296673417s
+    ha_recovery_test.go:48: world command failed closed without an etcd majority in 3.002743583s
+    ha_recovery_test.go:61: recovered authority and overdue timer observed in 1.696908666s
+--- PASS: TestAuthorityEtcdQuorumRecovery (11.36s)
+PASS
+ok  	distributed_world_engine/tests/distributed	36.669s
+quorum release verification exit=0
+20:14:50

@@ -85,3 +85,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 本机持久世界 TLS 验收](phase-9-local-tls-results.md)
 
 [Phase 9 10,000 实体 SLG 本机八 Worker](phase-9-slg-10000-loopback-results.md)
+
+[Phase 9 本机三成员 etcd 容量与多数派恢复](phase-9-quorum-capacity-results.md)

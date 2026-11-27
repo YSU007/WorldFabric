@@ -481,4 +481,17 @@
 | Risks | 相机快照载荷随可见实体及刷新频率上升。 |
 | Next Phase | 增加观察和行军密度，在独立物理节点上对照重复样本。 |
 
+## Phase 9 · 本机三成员存储容量
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 以三名原生 etcd 投票成员运行独立本机 Worker 的持续场景。 |
+| Code Changes | 容量工具支持单成员及三成员，保存客户端和 Peer 端点布局。 |
+| Architecture Decisions | 每成员独立数据目录。Worker 接收所有端点，沿用线性一致读和权威写入围栏。 |
+| Test Results | 单成员及三成员烟测、原生多数派恢复的三轮竞态测试、Python 工具测试通过。 |
+| Benchmark Results | 三成员的 10,000 实体 SLG 通过 18 Hz 门槛，5,000 实体多边界 MMO 最慢 Worker 为 3.278 Hz。 [容量与恢复](../benchmark/phase-9-quorum-capacity-results.md) |
+| Known Limitations | 容量各为单次本机采样。成员共享主机资源，应用实际回合数不同。 |
+| Risks | MMO 热点的读写放大与存储往返已成为三成员下的主要负担。 |
+| Next Phase | 隔离端点轮转影响，继续减少权威输入和移交关键路径开销。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

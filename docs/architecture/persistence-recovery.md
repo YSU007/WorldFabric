@@ -13,7 +13,11 @@ go run ./cmd/worldctl journal -world example -space overworld -store http://127.
 go run ./cmd/worldctl journal -world example -space overworld -store http://127.0.0.1:2379 -after 123
 ```
 
-日志按一致快照中的存储提交 revision 顺序输出 JSON Lines。消费者在应用成功后记录 revision，重复投递按实体和操作 ID 去重。日志可含私有组件，命令在可信管理网络运行。回执当前保留至命名空间生命周期结束，大规模回放时需考虑扫描成本。
+日志按一致快照中的存储提交 revision 顺序输出 JSON Lines。消费者在应用成功后记录 revision，重复投递按实体和操作 ID 去重。相同 revision 出现多条回执时，回放在该 revision 前停止。消费者可用最后成功的 cursor 重试，并保留异常 revision 的完整记录供修复。
+
+etcd 回放固定首次范围读取的 revision，逐页按键扫描，再归并出提交顺序。读取页上限为 64 行及客户端响应字节上限，归并最多打开 8 个输入文件。超过一页时，符合游标条件的回执可能写入系统临时目录下的私有文件。正常返回、读取出错与受控取消时清理临时目录。进程被强制终止后可能残留临时文件。回执含私有组件时，部署应把 `TMPDIR` 指向可信磁盘且有足够临时空间的目录。
+
+存储压缩、分页异常或临时磁盘错误发生在扫描阶段时，回放返回初始 cursor。消费阶段失败时，返回最后被回调确认的 revision。客户端可从保存的 cursor 重新读取一致快照。回执当前保留至命名空间生命周期结束。HTTP 范围读取仍扫描整个回执键前缀，etcd 可能为计算每页范围键数重复遍历索引。接近尾部的 cursor 可以降低本地归并成本，键扫描仍需按存储负载评估。
 
 ## 恢复与故障窗口
 

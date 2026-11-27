@@ -43,15 +43,41 @@ func validatePage(prefix, after string, limit int) error {
 	return nil
 }
 
+// SnapshotPage returns a bounded page and its selected snapshot revision.
+// Values are ordered by key and independently owned by the caller.
+type SnapshotPage struct {
+	Values   []Value
+	Revision int64
+	More     bool
+}
+
+// SnapshotPager reads an ordered prefix page at a fixed revision. The first
+// page can select a linearizable revision by passing zero.
+type SnapshotPager interface {
+	ReadSnapshotPage(ctx context.Context, prefix, after string, revision int64, limit int) (SnapshotPage, error)
+}
+
+var _ SnapshotPager = (*Etcd)(nil)
+
 func (e *Etcd) ReadPage(ctx context.Context, prefix, after string, limit int) ([]Value, bool, error) {
+	page, err := e.ReadSnapshotPage(ctx, prefix, after, 0, limit)
+	return page.Values, page.More, err
+}
+
+func (e *Etcd) ReadSnapshotPage(ctx context.Context, prefix, after string, revision int64, limit int) (SnapshotPage, error) {
 	if err := validatePage(prefix, after, limit); err != nil {
-		return nil, false, err
+		return SnapshotPage{}, err
+	}
+	if revision < 0 {
+		return SnapshotPage{}, fmt.Errorf("%w: invalid snapshot revision", ErrInvalid)
 	}
 	start := []byte(prefix)
 	if after != "" {
 		start = append([]byte(after), 0)
 	}
-	request := rangeRequest{Key: start, End: prefixEnd(prefix), Limit: limit, Order: "ASCEND"}
+	// etcd's default order is ascending by key. Explicit sorting can force
+	// older versions to load the whole remaining range before applying Limit.
+	request := rangeRequest{Key: start, End: prefixEnd(prefix), Revision: revision, Limit: limit}
 	for {
 		page, err := e.readRange(ctx, request)
 		if errors.Is(err, errResponseLimit) && request.Limit > 1 {
@@ -59,21 +85,24 @@ func (e *Etcd) ReadPage(ctx context.Context, prefix, after string, limit int) ([
 			continue
 		}
 		if err != nil {
-			return nil, false, err
+			return SnapshotPage{}, err
 		}
-		if len(page.Values) > request.Limit || (page.More && len(page.Values) == 0) {
-			return nil, false, fmt.Errorf("%w: invalid etcd cursor page", ErrUnavailable)
+		if revision == 0 {
+			revision = page.Header.Revision
+		}
+		if page.Header.Revision < revision || len(page.Values) > request.Limit || (page.More && len(page.Values) == 0) {
+			return SnapshotPage{}, fmt.Errorf("%w: invalid etcd cursor page", ErrUnavailable)
 		}
 		result := make([]Value, 0, len(page.Values))
 		previous := after
 		for _, value := range page.Values {
 			key := string(value.Key)
-			if key <= previous || !strings.HasPrefix(key, prefix) {
-				return nil, false, fmt.Errorf("%w: invalid etcd prefix response", ErrUnavailable)
+			if key <= previous || !strings.HasPrefix(key, prefix) || value.Revision > revision {
+				return SnapshotPage{}, fmt.Errorf("%w: invalid etcd prefix response", ErrUnavailable)
 			}
 			result = append(result, Value{Key: key, Data: value.Data, Revision: value.Revision, LeaseID: value.LeaseID})
 			previous = key
 		}
-		return result, page.More, nil
+		return SnapshotPage{Values: result, Revision: revision, More: page.More}, nil
 	}
 }

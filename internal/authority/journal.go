@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -80,6 +82,10 @@ func readReceipt(value authoritykv.Value, id foundation.EntityID, commandID stri
 	return entry, nil
 }
 
+// ErrJournalDuplicateRevision prevents a revision-only cursor from skipping
+// a receipt when the stored journal violates its one-operation invariant.
+var ErrJournalDuplicateRevision = errors.New("journal has multiple operations at one revision")
+
 // ReplayJournal visits committed operations after a revision within a
 // consistent snapshot, in ascending commit order. The cursor only advances
 // after visit succeeds. Consumers can make external effects idempotent with
@@ -89,36 +95,85 @@ func (s *Store) ReplayJournal(ctx context.Context, after int64, visit func(Journ
 		return after, ErrConflict
 	}
 	prefix := s.prefix + "receipts/"
+	if pager, ok := s.kv.(authoritykv.SnapshotPager); ok {
+		return s.replayPagedJournal(ctx, pager, prefix, after, visit, journalReplayOptions{
+			pageSize: 64, fanIn: 8,
+		})
+	}
 	values, err := s.kv.List(ctx, prefix)
 	if err != nil {
 		return after, err
 	}
-	slices.SortFunc(values, func(a, b authoritykv.Value) int { return cmp.Compare(a.Revision, b.Revision) })
+	return s.replayJournalValues(ctx, prefix, after, values, visit)
+}
+
+func journalOrder(a, b authoritykv.Value) int {
+	if order := cmp.Compare(a.Revision, b.Revision); order != 0 {
+		return order
+	}
+	return cmp.Compare(a.Key, b.Key)
+}
+
+func (s *Store) replayJournalValues(ctx context.Context, prefix string, after int64, values []authoritykv.Value,
+	visit func(JournalEntry) error,
+) (int64, error) {
+	slices.SortFunc(values, journalOrder)
+	start := sort.Search(len(values), func(i int) bool {
+		return values[i].Revision > after
+	})
+	return s.deliverJournal(ctx, prefix, after, journalSliceReader(values[start:]), visit)
+}
+
+type nextJournalValue func() (authoritykv.Value, error)
+
+func (s *Store) deliverJournal(ctx context.Context, prefix string, after int64, next nextJournalValue,
+	visit func(JournalEntry) error,
+) (int64, error) {
 	last := after
-	for _, value := range values {
-		if value.Revision <= after {
-			continue
-		}
+	if err := ctx.Err(); err != nil {
+		return last, err
+	}
+	pending, err := next()
+	for err == nil {
 		if err := ctx.Err(); err != nil {
 			return last, err
 		}
-		if value.Revision <= last {
-			return last, errors.New("journal has multiple operations at one revision")
+		following, readErr := next()
+		if readErr != nil && readErr != io.EOF {
+			return last, readErr
 		}
-		idRaw, commandRaw, ok := strings.Cut(strings.TrimPrefix(value.Key, prefix), "/")
-		id, idErr := strconv.ParseUint(idRaw, 16, 64)
-		command, commandErr := base64.RawURLEncoding.DecodeString(commandRaw)
-		if !ok || idErr != nil || commandErr != nil || value.Key != s.receiptKey(foundation.EntityID(id), string(command)) {
-			return last, errors.New("invalid durable receipt key")
+		// Verify the revision is unique before delivering any operation at it.
+		if readErr == nil && following.Revision == pending.Revision {
+			return last, fmt.Errorf("%w: %d", ErrJournalDuplicateRevision, pending.Revision)
 		}
-		entry, err := readReceipt(value, foundation.EntityID(id), string(command))
-		if err != nil {
+		if pending.Revision <= last || (readErr == nil && following.Revision < pending.Revision) {
+			return last, errors.New("journal records are out of order")
+		}
+		entry, entryErr := s.replayJournalEntry(prefix, pending)
+		if entryErr != nil {
+			return last, entryErr
+		}
+		if err := ctx.Err(); err != nil {
 			return last, err
 		}
 		if err := visit(entry); err != nil {
 			return last, err
 		}
 		last = entry.Revision
+		pending, err = following, readErr
 	}
-	return last, ctx.Err()
+	if err == io.EOF {
+		err = ctx.Err()
+	}
+	return last, err
+}
+
+func (s *Store) replayJournalEntry(prefix string, value authoritykv.Value) (JournalEntry, error) {
+	idRaw, commandRaw, ok := strings.Cut(strings.TrimPrefix(value.Key, prefix), "/")
+	id, idErr := strconv.ParseUint(idRaw, 16, 64)
+	command, commandErr := base64.RawURLEncoding.DecodeString(commandRaw)
+	if !ok || idErr != nil || commandErr != nil || value.Key != s.receiptKey(foundation.EntityID(id), string(command)) {
+		return JournalEntry{}, errors.New("invalid durable receipt key")
+	}
+	return readReceipt(value, foundation.EntityID(id), string(command))
 }

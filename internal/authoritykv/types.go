@@ -17,6 +17,8 @@ var (
 	ErrResultUnknown    = errors.New("authority transaction result unknown")
 	ErrReadLimit        = errors.New("authority read exceeds backend response size")
 	ErrReadMissing      = errors.New("authority changed read requires all requested keys")
+	// ErrSnapshotCompacted means the pinned historical read must select a new snapshot.
+	ErrSnapshotCompacted = fmt.Errorf("%w: snapshot revision was compacted", ErrRejected)
 )
 
 type Value struct {

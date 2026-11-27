@@ -13,6 +13,7 @@ var (
 	ErrUnavailable   = errors.New("authority store unavailable")
 	ErrResultUnknown = errors.New("authority transaction result unknown")
 	ErrReadLimit     = errors.New("authority read exceeds backend response size")
+	ErrReadMissing   = errors.New("authority changed read requires all requested keys")
 )
 
 type Value struct {
@@ -62,6 +63,14 @@ type ScopedStore interface {
 	Store
 	ListRevision(context.Context, string) ([]Value, int64, error)
 	GetMany(context.Context, []string) ([]Value, error)
+}
+
+// ChangedStore reads keys whose modification revision exceeds after. Success
+// proves that every requested key exists in one linearizable snapshot at the
+// returned revision. A missing key invalidates the entire read.
+type ChangedStore interface {
+	ScopedStore
+	GetManyAfter(ctx context.Context, keys []string, after int64) ([]Value, int64, error)
 }
 
 // MaxReadBatch bounds read-only transactions below the default etcd operation limit.

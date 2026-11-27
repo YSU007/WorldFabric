@@ -6,6 +6,10 @@ Create、Despawn、迁移状态切换、Recover 和拓扑换主在原 record CAS
 
 Worker 先做自身工作前缀的线性一致范围读取，保存空结果也有效的快照修订号，再按批次线性读取候选 canonical rows。各批次读取可见比索引更晚的提交。因并发迁移而在快照后才出现的候选会在后续 Tick 读取到。对于仍在范围中的候选，canonical CAS 保底。选择同 Cell 移动时沿用原始 KV 字节证明。
 
+支持修订过滤的 KV 后端由每个 WorkIndex 保留一份所属 Node 的冷记录。缓存只收录当前归属本 Node、速度为零、无计时器且无迁移记录的实体。每份最多 8,192 条，原始编码长度总计不超过 16 MiB。返回组件映射和字节的独立副本，缓存只保留解码状态。缓存基准修订号是前一次完成的索引快照修订号；缓存中的实体记录均在该修订号之后或当时读取。并发读取只能发布不低于当前缓存的索引快照，缓存超限时仍逐条读取其余候选。
+
+已缓存的候选通过只读事务逐键确认 canonical 记录存在，并获取基准修订号后修改的完整记录。缺少任意请求的 canonical key 会报告工作索引错误。新增候选或不符合冷记录条件的实体走普通精确读取。当冷记录在范围扫描后开始移动，返回的完整行仍携带本次读取的存储修订和原始字节，可交给原有运动 CAS 路径。缓存无法改变索引范围、投影水位或权威校验。旧 KV 后端继续使用普通的精确批量读取。
+
 已经发布的投影若在范围快照中缺席，并且投影修订号不高于该快照，便从 Worker 投影中撤下。较晚的 Activation 或 Spawn 结果保留。快照水位阻止失序的旧通知重新建立已撤下投影。已确认移出的实体不必保留永久 Worker 级墓碑。
 
 ## 启用和升级
@@ -16,7 +20,7 @@ Worker 先做自身工作前缀的线性一致范围读取，保存空结果也�
 
 回填读取 canonical records，以受限 CAS 批次重建，同时比较记录修订号与缺席的 schema marker。遇到并发新写者会隔离冲突并重读记录。批次失去应答后已提交的索引可存在，启动时可继续回填。所有批次结束才持久化 schema marker。新版写路径预维护索引成员，即使当前 Worker 使用默认扫描。全量 List 继续服务拓扑管理和恢复。
 
-## 回环存储读取基准
+## 回环存储读取基线
 
 在 Apple M4、darwin/arm64、Go 1.27.1 和原生 etcd 3.7.1 上测量一个活跃 owner 的读取。固定 128 条活跃和 4096 条冷记录，每条记录含 128 字节公开组件及 1024 字节私有组件。远程 owner 存在时，冷记录由其他 owner 分担。每项执行 5 次读取，独立运行 3 轮。下表为各轮平均耗时的中位数。 [原始基准输出](../benchmark/scoped-worker-scan-native.txt)
 
@@ -27,7 +31,19 @@ Worker 先做自身工作前缀的线性一致范围读取，保存空结果也�
 | 4 | 66.285 | 3.163 | 33 → 3 | 4224 → 128 |
 | 8 | 65.994 | 3.531 | 33 → 3 | 4224 → 128 |
 
-多 owner 场景每次存储响应体从 11,661,983 字节降至 388,001 字节。单 owner 场景仍读取全部实体，附加的索引扫描和多键读取增加了耗时。这是单活跃 owner 的扫描基准，覆盖回环 HTTP 和记录解码。多 Worker 并行模拟、跨机器通信和多副本持久化的容量仍需独立测量。内存实现的前缀选择仍遍历进程内键表。
+多 owner 场景每次存储响应体从 11,661,983 字节降至 388,001 字节。此基线的单 owner 对照每次重新下载全部实体状态，附加的索引扫描和多键读取提高了耗时。这是单活跃 owner 的扫描基准，覆盖回环 HTTP 和记录解码。多 Worker 并行模拟、跨机器通信和多副本持久化的容量仍需独立测量。内存实现的前缀选择仍遍历进程内键表。
+
+## 回环冷记录复测
+
+沿用相同机器、128 条活跃记录和 4,096 条冷记录的负载。原生 etcd 各运行三轮，每轮五次。每次采样均返回完整的候选实体状态。变更场景在计时区间外提交全部 128 条活跃记录的下一步位置，随后在计时区间内读取并校验最新位置。表中取各轮平均值的中位数。 [原始比较](../benchmark/scoped-worker-cache-native.txt)
+
+| 场景 | 精确读取中位数 | 冷缓存中位数 | 精确读取 → 冷缓存响应字节 |
+| --- | ---: | ---: | ---: |
+| 1 Worker，状态不变 | 99.086 ms | 56.234 ms | 12,832,616 → 1,503,635 |
+| 1 Worker，每次更新 128 记录 | 106.359 ms | 64.219 ms | 12,864,469 → 1,518,593 |
+| 2 Worker，活跃 Worker 只有移动记录 | 3.230 ms | 3.212 ms | 388,004 → 388,004 |
+
+单 Worker 的精确与冷缓存模式分别发送 77 和 78 次 HTTP 请求，冷记录和需完整读取的记录分别分批。双 Worker 对照两种模式均发送 3 次。此基准覆盖存储与解码开销。事务仍需访问每个候选键，工作量随归属本 Worker 的实体数增长。
 
 ## 验证
 
@@ -35,7 +51,8 @@ Worker 先做自身工作前缀的线性一致范围读取，保存空结果也�
 go test -race ./internal/authority ./internal/authoritykv ./internal/meshnode -run '^(TestWork|TestEtcdNativePersistenceAndPagination)' -count=1 -v
 go vet ./internal/authority ./internal/authoritykv ./internal/meshnode
 go test ./tests/distributed -run '^TestScopedWorldd' -count=1 -v
-DWE_BENCH_ETCD=http://127.0.0.1:2379 go test ./internal/authority -run '^$' -bench '^BenchmarkWorkerScope$' -benchtime=5x -count=3
+DWE_BENCH_ETCD=http://127.0.0.1:2379 GOMAXPROCS=4 go test ./internal/authority -run '^$' \
+  -bench '^BenchmarkWorkerScope(Churn)?$/(owners=[12]|scoped-(exact|warm))$' -benchtime=5x -count=3
 ```
 
 `tools/capacity.py --scoped-work-index` 将该配置应用到本次临时集群。比较全量和作用域模式时使用相同工作负载参数，并为每组使用独立输出目录。

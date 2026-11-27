@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -76,16 +77,27 @@ func BenchmarkWorkerScope(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
+			exactStore := &Store{kv: exactWorkBenchmarkStore{kv}, prefix: s.prefix}
+			exact := &WorkIndex{store: exactStore}
+			warmLoader := func() ([]Record, error) {
+				got, err := work.List(ctx, "owner-0", true)
+				return got.Records, err
+			}
+			if _, err := warmLoader(); err != nil {
+				b.Fatal(err)
+			}
 			loaders := []struct {
 				name  string
 				count int
 				fn    func() ([]Record, error)
 			}{
 				{"full", hot + cold, func() ([]Record, error) { return s.ListTick(ctx) }},
-				{"scoped", hot, func() ([]Record, error) { got, err := work.List(ctx, "owner-0", true); return got.Records, err }},
+				{"scoped-exact", hot, func() ([]Record, error) { got, err := exact.List(ctx, "owner-0", true); return got.Records, err }},
+				{"scoped-warm", hot, warmLoader},
 			}
 			if owners == 1 {
 				loaders[1].count = hot + cold
+				loaders[2].count = hot + cold
 			}
 			for _, loader := range loaders {
 				b.Run(loader.name, func(b *testing.B) {
@@ -106,6 +118,93 @@ func BenchmarkWorkerScope(b *testing.B) {
 				})
 			}
 		})
+	}
+}
+
+// Hide optional changed reads so both benchmark branches share the index,
+// transport, stored payload, and fixed exact-row transaction size.
+type exactWorkBenchmarkStore struct {
+	authoritykv.ScopedStore
+}
+
+func BenchmarkWorkerScopeChurn(b *testing.B) {
+	endpoint := os.Getenv("DWE_BENCH_ETCD")
+	if endpoint == "" {
+		b.Skip("DWE_BENCH_ETCD points at an isolated etcd test process")
+	}
+	const hot, cold = 128, 4096
+	for _, warm := range []bool{false, true} {
+		name := "scoped-exact"
+		if warm {
+			name = "scoped-warm"
+		}
+		b.Run(name, func(b *testing.B) {
+			ctx := context.Background()
+			transport := new(countedScanHTTP)
+			kv, err := authoritykv.NewEtcd([]string{endpoint}, &http.Client{Transport: transport})
+			if err != nil {
+				b.Fatal(err)
+			}
+			suffix, err := newFence()
+			if err != nil {
+				b.Fatal(err)
+			}
+			s, err := New(kv, "worker-churn-"+suffix)
+			if err != nil {
+				b.Fatal(err)
+			}
+			fixtureWorkRows(b, s, 1, hot, cold)
+			if !warm {
+				s.kv = exactWorkBenchmarkStore{kv}
+			}
+			work, err := s.EnsureWorkIndex(ctx)
+			if err != nil {
+				b.Fatal(err)
+			}
+			first, err := work.List(ctx, "owner-0", true)
+			if err != nil {
+				b.Fatal(err)
+			}
+			*transport = countedScanHTTP{}
+			b.ReportAllocs()
+			b.ResetTimer()
+			for step := range b.N {
+				b.StopTimer()
+				counters := *transport
+				advanceWorkFixture(b, s, first.Records[:hot], step)
+				*transport = counters
+				b.StartTimer()
+				got, err := work.List(ctx, "owner-0", true)
+				if err != nil || len(got.Records) != hot+cold || got.Records[hot-1].State.Position.X != float64(step+1) {
+					b.Fatalf("scan rows=%d, failed to observe mover step %d: %v", len(got.Records), step+1, err)
+				}
+			}
+			b.StopTimer()
+			b.ReportMetric(float64(transport.ranges)/float64(b.N), "range_http/op")
+			b.ReportMetric(float64(transport.transactions)/float64(b.N), "exact_http/op")
+			b.ReportMetric(float64(transport.bytes)/float64(b.N), "response_B/op")
+			b.ReportMetric(float64(hot+cold), "rows/op")
+		})
+	}
+}
+
+func advanceWorkFixture(b *testing.B, s *Store, hot []Record, step int) {
+	b.Helper()
+	for chunk := range slices.Chunk(hot, 64) {
+		writes := make([]authoritykv.Write, 0, len(chunk))
+		for _, row := range chunk {
+			row.State.Position.X = float64(step + 1)
+			row.State.Version += foundation.Version(step + 1)
+			row.State.ViewVersion = row.State.Version
+			data, err := json.Marshal(row)
+			if err != nil {
+				b.Fatal(err)
+			}
+			writes = append(writes, authoritykv.Write{Key: s.recordKey(row.Authority.Entity), Data: data})
+		}
+		if done, err := s.kv.Transact(context.Background(), nil, writes); err != nil || !done {
+			b.Fatal(done, err)
+		}
 	}
 }
 

@@ -1,0 +1,31 @@
+native etcd proved min_mod_revision under conditional read-only transaction, including all-key absent detection.
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkWorkerScope/owners=1/full-4    	       5	  65083650 ns/op	         0 exact_http/op	        33.00 range_http/op	  11652800 response_B/op	      4224 rows/op	44821409 B/op	   55280 allocs/op
+BenchmarkWorkerScope/owners=1/full-4    	       5	  65710567 ns/op	         0 exact_http/op	        33.00 range_http/op	  11652800 response_B/op	      4224 rows/op	44751820 B/op	   55245 allocs/op
+BenchmarkWorkerScope/owners=1/full-4    	       5	  65902767 ns/op	         0 exact_http/op	        33.00 range_http/op	  11652800 response_B/op	      4224 rows/op	44788334 B/op	   55277 allocs/op
+BenchmarkWorkerScope/owners=1/scoped-exact-4         	       5	  99059533 ns/op	        44.00 exact_http/op	        33.00 range_http/op	  12832616 response_B/op	      4224 rows/op	55644382 B/op	   90906 allocs/op
+BenchmarkWorkerScope/owners=1/scoped-exact-4         	       5	  99086058 ns/op	        44.00 exact_http/op	        33.00 range_http/op	  12832616 response_B/op	      4224 rows/op	55732347 B/op	   90916 allocs/op
+BenchmarkWorkerScope/owners=1/scoped-exact-4         	       5	 100238842 ns/op	        44.00 exact_http/op	        33.00 range_http/op	  12832616 response_B/op	      4224 rows/op	55692073 B/op	   90885 allocs/op
+BenchmarkWorkerScope/owners=1/scoped-warm-4          	       5	  57102608 ns/op	        45.00 exact_http/op	        33.00 range_http/op	   1503635 response_B/op	      4224 rows/op	22010729 B/op	   69937 allocs/op
+BenchmarkWorkerScope/owners=1/scoped-warm-4          	       5	  55228275 ns/op	        45.00 exact_http/op	        33.00 range_http/op	   1503635 response_B/op	      4224 rows/op	21953758 B/op	   69920 allocs/op
+BenchmarkWorkerScope/owners=1/scoped-warm-4          	       5	  56233817 ns/op	        45.00 exact_http/op	        33.00 range_http/op	   1503635 response_B/op	      4224 rows/op	21969372 B/op	   69948 allocs/op
+BenchmarkWorkerScope/owners=2/full-4                 	       5	  67357742 ns/op	         0 exact_http/op	        33.00 range_http/op	  11662016 response_B/op	      4224 rows/op	45075006 B/op	   55722 allocs/op
+BenchmarkWorkerScope/owners=2/full-4                 	       5	  66711508 ns/op	         0 exact_http/op	        33.00 range_http/op	  11662016 response_B/op	      4224 rows/op	45131190 B/op	   55748 allocs/op
+BenchmarkWorkerScope/owners=2/full-4                 	       5	  69099767 ns/op	         0 exact_http/op	        33.00 range_http/op	  11662016 response_B/op	      4224 rows/op	45127424 B/op	   55732 allocs/op
+BenchmarkWorkerScope/owners=2/scoped-exact-4         	       5	   3252167 ns/op	         2.000 exact_http/op	         1.000 range_http/op	    388004 response_B/op	       128.0 rows/op	 1784172 B/op	    3001 allocs/op
+BenchmarkWorkerScope/owners=2/scoped-exact-4         	       5	   3163342 ns/op	         2.000 exact_http/op	         1.000 range_http/op	    388004 response_B/op	       128.0 rows/op	 1709318 B/op	    2967 allocs/op
+BenchmarkWorkerScope/owners=2/scoped-exact-4         	       5	   3229942 ns/op	         2.000 exact_http/op	         1.000 range_http/op	    388004 response_B/op	       128.0 rows/op	 1788776 B/op	    3002 allocs/op
+BenchmarkWorkerScope/owners=2/scoped-warm-4          	       5	   3211883 ns/op	         2.000 exact_http/op	         1.000 range_http/op	    388004 response_B/op	       128.0 rows/op	 1778152 B/op	    3008 allocs/op
+BenchmarkWorkerScope/owners=2/scoped-warm-4          	       5	   3247133 ns/op	         2.000 exact_http/op	         1.000 range_http/op	    388004 response_B/op	       128.0 rows/op	 1753838 B/op	    2989 allocs/op
+BenchmarkWorkerScope/owners=2/scoped-warm-4          	       5	   3156350 ns/op	         2.000 exact_http/op	         1.000 range_http/op	    388004 response_B/op	       128.0 rows/op	 1753246 B/op	    2986 allocs/op
+BenchmarkWorkerScopeChurn/scoped-exact-4             	       5	 106358658 ns/op	        44.00 exact_http/op	        33.00 range_http/op	  12843272 response_B/op	      4224 rows/op	55474929 B/op	   90835 allocs/op
+BenchmarkWorkerScopeChurn/scoped-exact-4             	       5	 110562492 ns/op	        44.00 exact_http/op	        33.00 range_http/op	  12864469 response_B/op	      4224 rows/op	55601289 B/op	   90834 allocs/op
+BenchmarkWorkerScopeChurn/scoped-exact-4             	       5	 106224233 ns/op	        44.00 exact_http/op	        33.00 range_http/op	  12864469 response_B/op	      4224 rows/op	55667920 B/op	   90867 allocs/op
+BenchmarkWorkerScopeChurn/scoped-warm-4              	       5	  66371250 ns/op	        45.00 exact_http/op	        33.00 range_http/op	   1518593 response_B/op	      4224 rows/op	22508691 B/op	   69969 allocs/op
+BenchmarkWorkerScopeChurn/scoped-warm-4              	       5	  64218908 ns/op	        45.00 exact_http/op	        33.00 range_http/op	   1518593 response_B/op	      4224 rows/op	22247675 B/op	   69932 allocs/op
+BenchmarkWorkerScopeChurn/scoped-warm-4              	       5	  64206834 ns/op	        45.00 exact_http/op	        33.00 range_http/op	   1518593 response_B/op	      4224 rows/op	22322400 B/op	   69952 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	35.935s

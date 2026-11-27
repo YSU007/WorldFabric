@@ -16,10 +16,12 @@ import (
 
 type observedWorkKV struct {
 	*authoritykv.Memory
-	indexReads int
-	rowReads   int
-	before     func()
-	after      func(bool, error) (bool, error)
+	indexReads    int
+	rowReads      int
+	changedReads  int
+	beforeChanged func()
+	before        func()
+	after         func(bool, error) (bool, error)
 }
 
 func (k *observedWorkKV) ListRevision(ctx context.Context, prefix string) ([]authoritykv.Value, int64, error) {
@@ -30,6 +32,15 @@ func (k *observedWorkKV) ListRevision(ctx context.Context, prefix string) ([]aut
 func (k *observedWorkKV) GetMany(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
 	k.rowReads += len(keys)
 	return k.Memory.GetMany(ctx, keys)
+}
+
+func (k *observedWorkKV) GetManyAfter(ctx context.Context, keys []string, after int64) ([]authoritykv.Value, int64, error) {
+	k.changedReads += len(keys)
+	if hook := k.beforeChanged; hook != nil {
+		k.beforeChanged = nil
+		hook()
+	}
+	return k.Memory.GetManyAfter(ctx, keys, after)
 }
 
 func (k *observedWorkKV) Transact(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, error) {
@@ -78,6 +89,7 @@ func TestWorkIndexReadsOnlyTheWorkerCohortAndPreservesTimers(t *testing.T) {
 	for range 60 {
 		createAt(t, s, target, 12)
 	}
+	kv.indexReads, kv.rowReads = 0, 0
 	loaded := wantWork(t, index, source.Node, local.Authority.Entity)
 	if kv.indexReads != 1 || kv.rowReads != 1 || !reflect.DeepEqual(local.Timers, loaded.Records[0].Timers) {
 		t.Fatalf("reads %d/%d, loaded %+v", kv.indexReads, kv.rowReads, loaded)

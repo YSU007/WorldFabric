@@ -23,7 +23,7 @@ func NewMemory() *Memory {
 }
 
 var _ RevisionStore = (*Memory)(nil)
-var _ ScopedStore = (*Memory)(nil)
+var _ ChangedStore = (*Memory)(nil)
 
 func (m *Memory) Get(ctx context.Context, key string) (Value, bool, error) {
 	if err := validateKey(key); err != nil {
@@ -64,22 +64,41 @@ func (m *Memory) ListRevision(ctx context.Context, prefix string) ([]Value, int6
 }
 
 func (m *Memory) GetMany(ctx context.Context, keys []string) ([]Value, error) {
+	rows, _, err := m.getMany(ctx, keys, 0)
+	return rows, err
+}
+
+func (m *Memory) GetManyAfter(ctx context.Context, keys []string, after int64) ([]Value, int64, error) {
+	if after < 1 {
+		return nil, 0, ErrInvalid
+	}
+	return m.getMany(ctx, keys, after)
+}
+
+func (m *Memory) getMany(ctx context.Context, keys []string, after int64) ([]Value, int64, error) {
 	if err := validateReadBatch(keys); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, 0, err
+	}
+	if m.revision < after {
+		return nil, 0, ErrUnavailable
 	}
 	result := make([]Value, 0, len(keys))
 	for _, key := range keys {
-		if value, present := m.values[key]; present {
+		value, present := m.values[key]
+		if !present && after > 0 {
+			return nil, 0, ErrReadMissing
+		}
+		if present && value.Revision > after {
 			value.Data = bytes.Clone(value.Data)
 			result = append(result, value)
 		}
 	}
-	return result, nil
+	return result, m.revision, nil
 }
 
 func (m *Memory) Transact(ctx context.Context, checks []Check, writes []Write) (bool, error) {

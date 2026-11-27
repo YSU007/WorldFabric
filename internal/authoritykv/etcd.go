@@ -68,18 +68,19 @@ func NewEtcd(endpoints []string, client *http.Client) (*Etcd, error) {
 }
 
 var _ RevisionStore = (*Etcd)(nil)
-var _ ScopedStore = (*Etcd)(nil)
+var _ ChangedStore = (*Etcd)(nil)
 
 type responseHeader struct {
 	Revision int64 `json:"revision,string"`
 }
 
 type rangeRequest struct {
-	Key      []byte `json:"key"`
-	End      []byte `json:"range_end,omitempty"`
-	Limit    int    `json:"limit,string,omitempty"`
-	Revision int64  `json:"revision,string,omitempty"`
-	Order    string `json:"sort_order,omitempty"`
+	Key            []byte `json:"key"`
+	End            []byte `json:"range_end,omitempty"`
+	Limit          int    `json:"limit,string,omitempty"`
+	Revision       int64  `json:"revision,string,omitempty"`
+	Order          string `json:"sort_order,omitempty"`
+	MinModRevision int64  `json:"min_mod_revision,string,omitempty"`
 }
 
 type wireValue struct {
@@ -321,44 +322,64 @@ func (e *Etcd) TransactRevision(ctx context.Context, checks []Check, writes []Wr
 // GetMany uses an unconditional, read-only transaction so the exact keys
 // share one etcd revision. Retrying this operation cannot repeat a write.
 func (e *Etcd) GetMany(ctx context.Context, keys []string) ([]Value, error) {
+	rows, _, err := e.getMany(ctx, keys, 0)
+	return rows, err
+}
+
+func (e *Etcd) GetManyAfter(ctx context.Context, keys []string, after int64) ([]Value, int64, error) {
+	if after < 1 {
+		return nil, 0, fmt.Errorf("%w: invalid changed read revision", ErrInvalid)
+	}
+	return e.getMany(ctx, keys, after)
+}
+
+func (e *Etcd) getMany(ctx context.Context, keys []string, after int64) ([]Value, int64, error) {
 	if err := validateReadBatch(keys); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	ops := make([]wireOperation, len(keys))
+	request := txnRequest{Success: make([]wireOperation, len(keys))}
+	if after > 0 {
+		request.Compare = make([]wireCompare, len(keys))
+	}
 	for i, key := range keys {
-		ops[i].Range = &rangeRequest{Key: []byte(key)}
+		wireKey := []byte(key)
+		op := &rangeRequest{Key: wireKey, MinModRevision: after}
+		request.Success[i].Range = op
+		if after > 0 {
+			request.Compare[i] = wireCompare{Key: wireKey, Target: "VERSION", Result: "GREATER", Version: "0"}
+		}
 	}
-	body, err := json.Marshal(txnRequest{Success: ops})
+	body, err := json.Marshal(request)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	start := e.next.Add(1) - 1
 	failures := []error{ErrUnavailable}
 	for i := range e.endpoints {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		raw, err := e.post(ctx, e.endpoint(start, i), txnPath, body)
 		if err == nil {
-			result, err := decodeExactBatch(raw, keys)
-			if err == nil {
-				return result, nil
+			result, revision, err := decodeExactRead(raw, keys, after)
+			if err == nil || errors.Is(err, ErrReadMissing) {
+				return result, revision, err
 			}
 			failures = append(failures, err)
 			continue
 		}
 		if errors.Is(err, errResponseLimit) {
-			return nil, errors.Join(ErrReadLimit, err)
+			return nil, 0, errors.Join(ErrReadLimit, err)
 		}
 		if errors.Is(err, ErrRejected) {
-			return nil, err
+			return nil, 0, err
 		}
 		failures = append(failures, err)
 	}
-	return nil, errors.Join(failures...)
+	return nil, 0, errors.Join(failures...)
 }
 
-func decodeExactBatch(raw []byte, keys []string) ([]Value, error) {
+func decodeExactRead(raw []byte, keys []string, after int64) ([]Value, int64, error) {
 	var reply struct {
 		Header    responseHeader `json:"header"`
 		Succeeded bool           `json:"succeeded"`
@@ -367,26 +388,35 @@ func decodeExactBatch(raw []byte, keys []string) ([]Value, error) {
 		} `json:"responses"`
 	}
 	if err := json.Unmarshal(raw, &reply); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	if !reply.Succeeded || reply.Header.Revision <= 0 || len(reply.Responses) != len(keys) {
-		return nil, fmt.Errorf("%w: invalid exact read acknowledgement", ErrUnavailable)
+	revision := reply.Header.Revision
+	if revision <= 0 || revision < after {
+		return nil, 0, fmt.Errorf("%w: invalid exact read revision", ErrUnavailable)
+	}
+	if !reply.Succeeded && after > 0 && len(reply.Responses) == 0 {
+		return nil, 0, ErrReadMissing
+	}
+	if !reply.Succeeded || len(reply.Responses) != len(keys) {
+		return nil, 0, fmt.Errorf("%w: invalid exact read acknowledgement", ErrUnavailable)
 	}
 	result := make([]Value, 0, len(keys))
 	for i, op := range reply.Responses {
 		if op.Range == nil || op.Range.More || len(op.Range.Values) > 1 {
-			return nil, fmt.Errorf("%w: invalid exact read key count", ErrUnavailable)
+			return nil, 0, fmt.Errorf("%w: invalid exact read key count", ErrUnavailable)
 		}
 		if len(op.Range.Values) == 0 {
 			continue
 		}
 		row := op.Range.Values[0]
-		if string(row.Key) != keys[i] || row.Revision <= 0 || row.Revision > reply.Header.Revision {
-			return nil, fmt.Errorf("%w: invalid exact read row", ErrUnavailable)
+		if string(row.Key) != keys[i] || row.Revision <= 0 || row.Revision < after || row.Revision > revision {
+			return nil, 0, fmt.Errorf("%w: invalid exact read row", ErrUnavailable)
 		}
-		result = append(result, Value{Key: keys[i], Data: row.Data, Revision: row.Revision, LeaseID: row.LeaseID})
+		if row.Revision > after {
+			result = append(result, Value{Key: keys[i], Data: row.Data, Revision: row.Revision, LeaseID: row.LeaseID})
+		}
 	}
-	return result, nil
+	return result, revision, nil
 }
 
 func (e *Etcd) endpoint(start uint64, offset int) string {

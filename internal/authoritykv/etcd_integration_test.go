@@ -2,6 +2,7 @@ package authoritykv
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -104,6 +105,23 @@ func exerciseScopedReads(t *testing.T, ctx context.Context, client *Etcd) {
 	snapshot, got, err := client.ListRevision(ctx, "scoped/")
 	if err != nil || len(snapshot) != 2 || got < rev {
 		t.Fatalf("scoped snapshot %+v horizon=%d after revision=%d: %v", snapshot, got, rev, err)
+	}
+	committed, updated, err := client.TransactRevision(ctx, nil, []Write{{Key: "scoped/b", Data: []byte("new")}})
+	if err != nil || !committed || updated <= rev {
+		t.Fatalf("scoped change revision=%d success=%v: %v", updated, committed, err)
+	}
+	keys := []string{"scoped/a", "scoped/b"}
+	values, changedAt, err := client.GetManyAfter(ctx, keys, rev)
+	if err != nil || changedAt < updated || len(values) != 1 || values[0].Key != "scoped/b" ||
+		string(values[0].Data) != "new" || values[0].Revision != updated {
+		t.Fatalf("filtered exact read = %+v at %d: %v", values, changedAt, err)
+	}
+	values, unchangedAt, err := client.GetManyAfter(ctx, keys, changedAt)
+	if err != nil || len(values) != 0 || unchangedAt < changedAt {
+		t.Fatalf("unchanged exact read = %+v at %d: %v", values, unchangedAt, err)
+	}
+	if _, _, err := client.GetManyAfter(ctx, []string{"scoped/a", "scoped/missing"}, rev); !errors.Is(err, ErrReadMissing) {
+		t.Fatalf("filtered exact read with a missing key = %v", err)
 	}
 	committed, rev, err = client.TransactRevision(ctx, nil, []Write{{Key: "scoped/a", Delete: true}, {Key: "scoped/b", Delete: true}})
 	if err != nil || !committed {

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
@@ -73,7 +74,8 @@ func (s *Store) workUpdates(dst []authoritykv.Write, before workRecipients, afte
 // deployment upgrading from a version without this index must stop legacy
 // writers before opening it. Such binaries cannot participate in new CASes.
 type WorkIndex struct {
-	store *Store
+	store  *Store
+	cached atomic.Pointer[workCache]
 }
 
 func (s *Store) EnsureWorkIndex(ctx context.Context) (*WorkIndex, error) {
@@ -199,7 +201,7 @@ func (w *WorkIndex) List(ctx context.Context, node foundation.NodeID, forMotion 
 	if err != nil {
 		return WorkSnapshot{}, err
 	}
-	result := WorkSnapshot{Revision: revision, Indexed: make([]foundation.EntityID, 0, len(values)), Records: make([]Record, 0, len(values))}
+	result := WorkSnapshot{Revision: revision, Indexed: make([]foundation.EntityID, 0, len(values))}
 	for _, value := range values {
 		raw, found := strings.CutPrefix(value.Key, prefix)
 		id, err := strconv.ParseUint(raw, 16, 64)
@@ -210,47 +212,115 @@ func (w *WorkIndex) List(ctx context.Context, node foundation.NodeID, forMotion 
 		result.Indexed = append(result.Indexed, foundation.EntityID(id))
 	}
 	slices.Sort(result.Indexed)
-	for chunk := range slices.Chunk(result.Indexed, authoritykv.MaxReadBatch) {
-		keys := make([]string, len(chunk))
-		for i, id := range chunk {
-			keys[i] = s.recordKey(id)
+	result.Records = make([]Record, len(result.Indexed))
+
+	var old, next *workCache
+	changed, ok := backend.(authoritykv.ChangedStore)
+	if ok {
+		old = w.cached.Load()
+		if old != nil && (old.node != node || old.revision > revision) {
+			old = nil
 		}
-		rows, err := readWorkRows(ctx, backend, keys)
-		if err != nil {
+		next = &workCache{node: node, revision: revision}
+	}
+	exact := make([]int, 0, len(result.Indexed))
+	var retained []int
+	for i, id := range result.Indexed {
+		if old != nil && old.has(id) {
+			retained = append(retained, i)
+		} else {
+			exact = append(exact, i)
+		}
+	}
+	if len(retained) != 0 {
+		read := func(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
+			rows, readRevision, err := changed.GetManyAfter(ctx, keys, old.revision)
+			if errors.Is(err, authoritykv.ErrReadMissing) || (err == nil && readRevision < result.Revision) {
+				return nil, ErrWorkIndexSchema
+			}
+			return rows, err
+		}
+		if err := s.loadWorkRows(ctx, &result, retained, read, old, next, node, forMotion); err != nil {
 			return WorkSnapshot{}, err
 		}
-		if len(rows) != len(chunk) {
-			// Canonical rows are never physically deleted by the engine.
-			return WorkSnapshot{}, ErrWorkIndexSchema
-		}
-		for i, value := range rows {
-			record, err := decodeRecord(value)
-			if err != nil {
-				return WorkSnapshot{}, err
-			}
-			if record.Authority.Entity != chunk[i] || value.Key != keys[i] {
-				return WorkSnapshot{}, ErrWorkIndexSchema
-			}
-			if forMotion && !record.Deleted && record.Authority.Node == node && record.State.Velocity != (foundation.Vec2{}) {
-				record.tickBase = &tickBase{store: s, value: value}
-			}
-			result.Records = append(result.Records, record)
-		}
+	}
+	if err := s.loadWorkRows(ctx, &result, exact, backend.GetMany, nil, next, node, forMotion); err != nil {
+		return WorkSnapshot{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return WorkSnapshot{}, err
+	}
+	if next != nil {
+		w.publishCache(next)
 	}
 	return result, nil
 }
 
-func readWorkRows(ctx context.Context, backend authoritykv.ScopedStore, keys []string) ([]authoritykv.Value, error) {
-	rows, err := backend.GetMany(ctx, keys)
+type readWorkBatch func(context.Context, []string) ([]authoritykv.Value, error)
+
+func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices []int, read readWorkBatch, old, next *workCache, node foundation.NodeID, forMotion bool) error {
+	for chunk := range slices.Chunk(indices, authoritykv.MaxReadBatch) {
+		var batch [authoritykv.MaxReadBatch]string
+		keys := batch[:len(chunk)]
+		for i, idx := range chunk {
+			keys[i] = s.recordKey(result.Indexed[idx])
+		}
+		rows, err := readWorkRows(ctx, read, keys)
+		if err != nil {
+			return err
+		}
+		cursor := 0
+		for i, idx := range chunk {
+			id := result.Indexed[idx]
+			if cursor >= len(rows) || rows[cursor].Key != keys[i] {
+				// A changed read proves all keys exist, including those
+				// omitted because they still match a cached record.
+				if old == nil {
+					return ErrWorkIndexSchema
+				}
+				entry := old.rows[id]
+				result.Records[idx] = entry.clone()
+				next.remember(id, entry)
+				continue
+			}
+			value := rows[cursor]
+			cursor++
+			record, err := decodeRecord(value)
+			if err != nil {
+				return err
+			}
+			if record.Authority.Entity != id || (old != nil && record.Revision <= old.revision) {
+				return ErrWorkIndexSchema
+			}
+			if forMotion && !record.Deleted && record.Authority.Node == node && record.State.Velocity != (foundation.Vec2{}) {
+				record.tickBase = &tickBase{store: s, value: value}
+			}
+			if next != nil && stableWorkRow(record, node) {
+				entry := cachedWorkRow{record: record, size: len(value.Data)}
+				if next.remember(id, entry) {
+					record = entry.clone()
+				}
+			}
+			result.Records[idx] = record
+		}
+		if cursor != len(rows) {
+			return ErrWorkIndexSchema
+		}
+	}
+	return nil
+}
+
+func readWorkRows(ctx context.Context, read readWorkBatch, keys []string) ([]authoritykv.Value, error) {
+	rows, err := read(ctx, keys)
 	if !errors.Is(err, authoritykv.ErrReadLimit) || len(keys) < 2 {
 		return rows, err
 	}
 	mid := len(keys) / 2
-	left, err := readWorkRows(ctx, backend, keys[:mid])
+	left, err := readWorkRows(ctx, read, keys[:mid])
 	if err != nil {
 		return nil, err
 	}
-	right, err := readWorkRows(ctx, backend, keys[mid:])
+	right, err := readWorkRows(ctx, read, keys[mid:])
 	if err != nil {
 		return nil, err
 	}

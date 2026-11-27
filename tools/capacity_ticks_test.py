@@ -1,6 +1,9 @@
+from io import StringIO
+import json
+from threading import Event
 import unittest
 
-from worker_cadence import _worker_metrics, check_worker_tick_gate, summarize_worker_ticks, tick_counters
+from worker_cadence import _sample, _worker_metrics, check_worker_tick_gate, summarize_worker_ticks, tick_counters
 
 
 SECOND = 1_000_000_000
@@ -119,6 +122,29 @@ dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 2
                 self.assertIsNone(report["motion_batches"]["rows_acknowledged"])
                 self.assertEqual(report["attempts"], 20)
 
+    def test_event_poll_sampling_keeps_exact_optional_counters(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        attempts = b"dwe_world_event_polls_total 9007199254740993\n"
+        failures = b"dwe_world_event_poll_failures_total 0\n"
+        self.assertNotIn("event_polls", _worker_metrics(tick))
+        self.assertEqual(_worker_metrics(tick + failures)["event_polls"], {"failures": 0})
+        self.assertEqual(_worker_metrics(tick + attempts + attempts + failures)["event_polls"],
+                         {"attempts": None, "failures": 0})
+        oversized = b"dwe_world_event_polls_total 18446744073709551616\n"
+        self.assertIsNone(_worker_metrics(tick + oversized + failures)["event_polls"]["attempts"])
+        self.assertEqual(tick_counters(tick + oversized + failures), (20, 1))
+
+        stop = Event()
+        output = StringIO()
+
+        def fetch(_worker):
+            stop.set()
+            return tick + attempts + failures
+
+        _sample(output, ("node-0",), .1, stop, fetch, str)
+        self.assertEqual(json.loads(output.getvalue())["event_polls"],
+                         {"attempts": 9007199254740993, "failures": 0})
+
     def test_revision_hint_counters_are_bounded_and_optional(self):
         tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
         self.assertNotIn("work_tick_revision_hints", _worker_metrics(tick))
@@ -232,6 +258,38 @@ dwe_world_work_tick_sample_stage_duration_seconds_sum{stage="fused_read"} 0.375
         })
         self.assertNotIn("motion_lock_wait", report["workers"]["node-1"])
         self.assertEqual(check_worker_tick_gate(report, 18)["failures"], [])
+
+    def test_independent_event_rates_share_the_tick_window(self):
+        rows = [
+            sample(0, 0, 0, event_polls={"attempts": 10, "failures": 0}),
+            sample(SECOND, 100, 0, event_polls={"attempts": 9007199254740993, "failures": 3}),
+            sample(SECOND, 100, 0, worker="node-1"),
+            sample(9 * SECOND, 260, 0, event_polls={"attempts": 9007199254741313, "failures": 11}),
+            sample(9 * SECOND, 260, 0, worker="node-1"),
+            sample(10 * SECOND, 300, 0, event_polls={"attempts": 9007199254741500, "failures": 20}),
+        ]
+        summary = summarize_worker_ticks(rows, {**WINDOW, "hybrid_event_interval_ns": 25_000_000}, ("node-0", "node-1"))
+        self.assertEqual(summary["hybrid_event_interval_ns"], 25_000_000)
+        self.assertEqual(summary["workers"]["node-0"]["event_polls"], {
+            "status": "measured", "attempts": 320, "failures": 8, "successes": 312,
+            "attempt_hz": 40, "success_hz": 39,
+        })
+        self.assertNotIn("event_polls", summary["workers"]["node-1"])
+        self.assertEqual(check_worker_tick_gate(summary, 20)["failures"], [])
+
+    def test_invalid_optional_event_rates_do_not_fail_tick_gate(self):
+        first = sample(SECOND, 100, 0, event_polls={"attempts": 100, "failures": 1})
+        for issue, final in (
+            ("counter_reset", {"attempts": 1, "failures": 0}),
+            ("inconsistent_counter_delta", {"attempts": 100, "failures": 2}),
+            ("missing_or_invalid_samples", {"attempts": 150}),
+            ("missing_or_invalid_samples", None),
+        ):
+            with self.subTest(issue=issue, final=final):
+                rows = [first, sample(9 * SECOND, 260, 0, event_polls=final)]
+                summary = summarize_worker_ticks(rows, WINDOW, ("node-0",))
+                self.assertEqual(summary["workers"]["node-0"]["event_polls"], {"status": "unavailable", "issue": issue})
+                self.assertEqual(check_worker_tick_gate(summary, 20)["failures"], [])
 
     def test_motion_wait_anomalies_do_not_change_tick_gate(self):
         cases = (

@@ -28,6 +28,8 @@ from worker_profile import PROFILE_DEFAULT_SECONDS, PROFILE_MAX_SECONDS, capture
 
 
 ROOT = Path(__file__).resolve().parents[1]
+NANOSECONDS_PER_MILLISECOND = 1_000_000
+MAX_HYBRID_EVENT_MS = ((1 << 63) - 1) // NANOSECONDS_PER_MILLISECOND
 
 
 def addresses(count):
@@ -74,6 +76,14 @@ def wait_ready(checks):
             time.sleep(0.05)
 
 
+def hybrid_event_interval_ns(interval_ms):
+    if interval_ms is None:
+        return None
+    if type(interval_ms) is not int or not 1 <= interval_ms <= MAX_HYBRID_EVENT_MS:
+        raise ValueError(f"--hybrid-event-ms must be an integer between 1 and {MAX_HYBRID_EVENT_MS}")
+    return interval_ms * NANOSECONDS_PER_MILLISECOND
+
+
 def mesh_config(count, scenario, args):
     def point(x, y):
         return {"X": x, "Y": y}
@@ -86,7 +96,7 @@ def mesh_config(count, scenario, args):
          "bounds": bounds(args.world_size * i / count, args.world_size * (i + 1) / count)}
         for i in range(count)
     ]
-    return {
+    config = {
         "world": "capacity", "space": "overworld", "bounds": bounds(0, args.world_size),
         "assignments": assignments, "chunk_size": args.chunk_size, "index_size": args.chunk_size,
         "tick_interval": round(1_000_000_000 / args.tick_hz), "event_limit": 256,
@@ -94,6 +104,11 @@ def mesh_config(count, scenario, args):
         "simulation_mode": "event" if scenario == "slg" else "hybrid",
         "secret": secrets.token_urlsafe(32), "client_token": secrets.token_urlsafe(32),
     }
+    if scenario == "mmo":
+        interval = hybrid_event_interval_ns(getattr(args, "hybrid_event_ms", None))
+        if interval is not None:
+            config["hybrid_event_interval"] = interval
+    return config
 
 
 def sample_metrics(dest, node_addresses, label):
@@ -264,6 +279,9 @@ def run_case(args, scenario, workers, binaries):
                 if not isinstance(decoded, dict):
                     raise ValueError("expected a bot JSON report object")
                 report = decoded
+                if "hybrid_event_interval" in settings:
+                    report["hybrid_event_interval_ns"] = settings["hybrid_event_interval"]
+                    (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
                 if completed.returncode != 0:
                     raise RuntimeError(f"bot exited with status {completed.returncode}, see {dest / 'bot.log'}") from None
@@ -336,6 +354,7 @@ def main():
     parser.add_argument("--world-size", type=int, default=4096)
     parser.add_argument("--chunk-size", type=int, default=16)
     parser.add_argument("--tick-hz", type=int, default=20)
+    parser.add_argument("--hybrid-event-ms", type=int, help="independent Hybrid event poll interval for MMO Workers (milliseconds)")
     add_tick_arguments(parser)
     parser.add_argument("--profile-worker", type=int, help="zero-based local Worker to profile during the workload")
     parser.add_argument("--profile-seconds", type=int,
@@ -368,6 +387,7 @@ def main():
     try:
         validate_tick_arguments(args)
         validate_resource_arguments(args)
+        hybrid_event_interval_ns(args.hybrid_event_ms)
     except ValueError as err:
         parser.error(str(err))
     if args.samples is not None and args.samples < 1:
@@ -378,6 +398,8 @@ def main():
         parser.error("parallelism must be between 1 and 256")
     if "mmo" not in args.scenarios and (args.aoi_limit > 0 or args.npc_patrol or args.parallelism > 1):
         parser.error("aoi-limit, npc-patrol and parallelism above 1 require an MMO scenario")
+    if args.hybrid_event_ms is not None and "mmo" not in args.scenarios:
+        parser.error("--hybrid-event-ms requires an MMO scenario")
     if "slg" not in args.scenarios and args.slg_chunk_coverage:
         parser.error("slg-chunk-coverage requires an SLG scenario")
     if args.slg_retained_observation and ("slg" not in args.scenarios or not args.batch_aoi):

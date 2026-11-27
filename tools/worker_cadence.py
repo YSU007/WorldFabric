@@ -57,6 +57,8 @@ _OPTIONAL_COUNTS = {
     "dwe_world_motion_batch_rows_acknowledged_total": ("motion_batches", "rows_acknowledged"),
     "dwe_world_motion_batch_splits_total": ("motion_batches", "splits"),
     "dwe_world_motion_batch_unknown_total": ("motion_batches", "unknown"),
+    "dwe_world_event_polls_total": ("event_polls", "attempts"),
+    "dwe_world_event_poll_failures_total": ("event_polls", "failures"),
     "dwe_world_retained_regions": ("replica_leases", "regions"),
     "dwe_world_retained_observer_refs": ("replica_leases", "observer_refs"),
     "dwe_world_supplier_replica_leases": ("replica_leases", "supplier"),
@@ -192,6 +194,46 @@ class _HistogramWindow:
 
 
 @dataclass
+class _EventPollWindow:
+    samples: int = 0
+    first: tuple[int, int] | None = None
+    last: tuple[int, int] | None = None
+    reset: bool = False
+
+    def add(self, counters):
+        if not isinstance(counters, dict):
+            return
+        attempts, failures = (counters.get(name) for name in ("attempts", "failures"))
+        if type(attempts) is not int or type(failures) is not int or not 0 <= failures <= attempts <= _MAX_UINT64:
+            return
+        sample = attempts, failures
+        self.samples += 1
+        if self.first is None:
+            self.first = sample
+        elif any(current < previous for current, previous in zip(sample, self.last)):
+            self.reset = True
+        self.last = sample
+
+    def report(self, scrapes, scrape_errors, elapsed):
+        if self.reset:
+            return {"status": "unavailable", "issue": "counter_reset"}
+        if self.samples != scrapes or scrape_errors:
+            return {"status": "unavailable", "issue": "missing_or_invalid_samples"}
+        attempts, failures = (end - start for start, end in zip(self.first, self.last))
+        if failures > attempts:
+            return {"status": "unavailable", "issue": "inconsistent_counter_delta"}
+        successes = attempts - failures
+        return {
+            "status": "measured",
+            "attempts": attempts,
+            "failures": failures,
+            "successes": successes,
+            "attempt_hz": attempts * 1_000_000_000 / elapsed,
+            "success_hz": successes * 1_000_000_000 / elapsed,
+        }
+
+
+@dataclass
 class _WorkerWindow:
     samples: int = 0
     scrape_errors: int = 0
@@ -200,6 +242,7 @@ class _WorkerWindow:
     max_sample_gap_ns: int = 0
     issue: str = ""
     histograms: dict[str, dict[str, _HistogramWindow]] = field(default_factory=dict)
+    event_polls: _EventPollWindow | None = None
 
     def add(self, row):
         if "error" in row:
@@ -218,6 +261,10 @@ class _WorkerWindow:
                 self.issue = "counter_reset"
             self.max_sample_gap_ns = max(self.max_sample_gap_ns, gap)
         self.last = sample
+        if "event_polls" in row:
+            if self.event_polls is None:
+                self.event_polls = _EventPollWindow()
+            self.event_polls.add(row["event_polls"])
         for group in _OPTIONAL_HISTOGRAMS:
             if group in row:
                 windows = self.histograms.setdefault(group, {})
@@ -257,6 +304,8 @@ class _WorkerWindow:
                 label: window.report(self.samples, self.scrape_errors)
                 for label, window in windows.items()
             }
+        if self.event_polls is not None:
+            result["event_polls"] = self.event_polls.report(self.samples, self.scrape_errors, elapsed)
         return result
 
 
@@ -271,12 +320,15 @@ def summarize_worker_ticks(rows, report, workers):
         for row in rows:
             if start <= row["started_unix_ns"] <= row["ended_unix_ns"] <= end:
                 windows[row["worker"]].add(row)
-    return {
+    summary = {
         "workload_started_unix_ns": start,
         "workload_ended_unix_ns": end,
         "workload_ns": duration,
         "workers": {worker: window.report(duration) for worker, window in windows.items()},
     }
+    if "hybrid_event_interval_ns" in report:
+        summary["hybrid_event_interval_ns"] = report["hybrid_event_interval_ns"]
+    return summary
 
 
 def check_worker_tick_gate(summary, min_hz):

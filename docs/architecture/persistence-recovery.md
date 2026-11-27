@@ -31,3 +31,15 @@ go run ./cmd/worldctl reserve-entity-ids -world example -space overworld \
 `/healthz` 表示 HTTP 进程存活。`/readyz` 在 Worker 完成首次加载后，检查存储多数派与当前 Worker 代数。丢失多数派或被新 Worker 替换时返回 503。
 
 [etcd 持久文件与 WAL](https://etcd.io/docs/v3.7/learning/persistent-storage-files/) · [etcd 快照恢复和 revision bump](https://etcd.io/docs/v3.7/op-guide/recovery/)
+
+### 查询历史迁移结果
+
+在可访问权威后端的运维节点运行以下命令，将示例实体和迁移 ID 换成事故记录中的值。
+
+```sh
+go run ./cmd/worldctl inspect-migration -world production -space overworld \
+  -store https://etcd-a.example:2379,https://etcd-b.example:2379 \
+  -entity 123 -migration MIGRATION_ID
+```
+
+迁移标记与权威行同事务保存，在快照恢复时一起恢复。运行较早版本遗留的历史数据时，报告可以只确认 ID 用过。新终态继续沿用原标记的保留周期，目前该周期由命名空间数据保留策略决定，未自动清理。容量估算应考虑迁移历史与命令回执持续积累。 [终态证据](../protocols/authority-handoff.md#历史结果)

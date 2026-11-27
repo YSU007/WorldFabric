@@ -57,3 +57,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 固定 Tick 运动事务、容量拒写与持续节拍](phase-9-atomic-motion-results.md)
 
 [Phase 9 单实体原子移交、V2 固定采样与持续热区](phase-9-singleton-and-work-sample-results.md)
+
+[Phase 9 权威输入路由、历史终态与多数派故障](phase-9-authority-routing-and-history-results.md)

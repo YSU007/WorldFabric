@@ -1,0 +1,2800 @@
+{
+  "velocity-before": {
+    "execution": [
+      "6b21ce3b2f15f7f958fad64bca49695016d7627b",
+      "go version go1.27.1 darwin/arm64",
+      "etcd Version: 3.7.1",
+      "Git SHA: 5e7fd0de9",
+      "Go Version: go1.26.5",
+      "Go OS/Arch: darwin/arm64",
+      "mmo-2: Worker Tick gate failed (node-1: 14.839 successful Tick Hz below 18), see /private/tmp/dwe-velocity-gate.BJTpGS/velocity-before/mmo-2/worker-cadence.json",
+      "capacity_exit=1"
+    ],
+    "report": {
+      "scenario": "mmo",
+      "distribution": "cross",
+      "backend": "mesh",
+      "simulation_mode": "hybrid",
+      "bounds": {
+        "Min": {
+          "X": 0,
+          "Y": 0
+        },
+        "Max": {
+          "X": 4096,
+          "Y": 4096
+        }
+      },
+      "chunk_size": 16,
+      "cells": 2,
+      "world_nodes": 2,
+      "ingress_endpoints": 2,
+      "entities_requested": 1000,
+      "entities_spawned": 1000,
+      "observers": 128,
+      "movers": 128,
+      "batch_aoi": true,
+      "aoi_limit": 512,
+      "parallelism": 16,
+      "seed": 42,
+      "tick_interval_ns": 50000000,
+      "rounds_requested": 1200,
+      "rounds_completed": 162,
+      "duration_requested_ns": 60000000000,
+      "paced": true,
+      "wall_started": "2026-11-27T09:14:52.040095Z",
+      "workload_started_unix_ns": 1795770900212101000,
+      "workload_ended_unix_ns": 1795770960576624500,
+      "go_version": "go1.27.1",
+      "os": "darwin",
+      "architecture": "arm64",
+      "logical_cpus": 10,
+      "gomaxprocs": 4,
+      "git_commit": "6b21ce3b2f15f7f958fad64bca49695016d7627b",
+      "git_modified": false,
+      "setup": {
+        "attempts": 1001,
+        "errors": 0,
+        "successful_per_second": 122.49387432975892,
+        "error_rate": 0,
+        "elapsed_ns": 8171837208,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": 0.122371502826932,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 3406833,
+              "p95": 3406833,
+              "p99": 3406833,
+              "p99_9": 3406833,
+              "max": 3406833
+            }
+          },
+          "join_player": {
+            "attempts": 128,
+            "errors": 0,
+            "successful_per_second": 15.663552361847296,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 6852667,
+              "p95": 15738625,
+              "p99": 21719125,
+              "p99_9": 22573542,
+              "max": 22573542
+            }
+          },
+          "spawn_npc": {
+            "attempts": 872,
+            "errors": 0,
+            "successful_per_second": 106.7079504650847,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 7521250,
+              "p95": 15752792,
+              "p99": 19082250,
+              "p99_9": 26591750,
+              "max": 26591750
+            }
+          }
+        }
+      },
+      "workload": {
+        "attempts": 41796,
+        "errors": 0,
+        "successful_per_second": 692.3934386726337,
+        "error_rate": 0,
+        "elapsed_ns": 60364523500,
+        "operations": {
+          "input": {
+            "attempts": 20736,
+            "errors": 0,
+            "successful_per_second": 343.5130238375857,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 40809042,
+              "p95": 69851333,
+              "p99": 85211542,
+              "p99_9": 135973916,
+              "max": 223284417
+            }
+          },
+          "observation_frame": {
+            "attempts": 162,
+            "errors": 0,
+            "successful_per_second": 2.6836954987311383,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 13365625,
+              "p95": 27581125,
+              "p99": 32261583,
+              "p99_9": 32702500,
+              "max": 32702500
+            }
+          },
+          "observe": {
+            "attempts": 20736,
+            "errors": 0,
+            "successful_per_second": 343.5130238375857,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 117083,
+              "p95": 2634125,
+              "p99": 4531083,
+              "p99_9": 6502916,
+              "max": 7498500
+            }
+          },
+          "profile_tick": {
+            "attempts": 162,
+            "errors": 0,
+            "successful_per_second": 2.6836954987311383,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 2333,
+              "p95": 3709,
+              "p99": 11500,
+              "p99_9": 29625,
+              "max": 29625
+            }
+          }
+        }
+      },
+      "runtime": {
+        "heap_alloc_bytes": 6248000,
+        "heap_in_use_bytes": 8159232,
+        "allocated_bytes": 2474830408,
+        "allocations": 14256216,
+        "gc_cycles": 945,
+        "gc_pause_ns": 103548900,
+        "go_user_cpu_seconds": 11.035499349
+      },
+      "http": {
+        "requests": 41984,
+        "request_payload_bytes": 4070040,
+        "response_payload_bytes": 31210693,
+        "payload_bytes_per_second": 584461.384839723
+      },
+      "cadence_lag_ns": {
+        "p50": 24678989042,
+        "p95": 49008366083,
+        "p99": 51593054958,
+        "p99_9": 51937228083,
+        "max": 51937228083
+      },
+      "visible_items": 2133704,
+      "arrivals": 0,
+      "marches_pending": 0,
+      "mmo_phase_latency_ns": {
+        "input": {
+          "p50": 352143667,
+          "p95": 419149167,
+          "p99": 507786833,
+          "p99_9": 567905583,
+          "max": 567905583
+        },
+        "observe": {
+          "p50": 18495333,
+          "p95": 35112459,
+          "p99": 38947875,
+          "p99_9": 39498375,
+          "max": 39498375
+        }
+      }
+    },
+    "worker_cadence": {
+      "workload_started_unix_ns": 1795770900212101000,
+      "workload_ended_unix_ns": 1795770960576624500,
+      "workload_ns": 60364523500,
+      "workers": {
+        "node-0": {
+          "samples": 239,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 60110062896,
+          "coverage": 0.9957846001385234,
+          "max_sample_gap_ns": 332150854,
+          "attempts": 1154,
+          "failures": 0,
+          "successes": 1154,
+          "attempt_hz": 19.198116661375053,
+          "success_hz": 19.198116661375053
+        },
+        "node-1": {
+          "samples": 239,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 60109950708,
+          "coverage": 0.9957827416296925,
+          "max_sample_gap_ns": 343338917,
+          "attempts": 892,
+          "failures": 0,
+          "successes": 892,
+          "attempt_hz": 14.839473157000679,
+          "success_hz": 14.839473157000679
+        }
+      },
+      "sample_interval_ms": 250,
+      "gate": {
+        "min_success_hz": 18.0,
+        "min_coverage": 0.8,
+        "failures": [
+          "node-1: 14.839 successful Tick Hz below 18"
+        ]
+      }
+    },
+    "first_last_worker_samples": {
+      "node-0": [
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795770900311209000,
+          "started_monotonic_ns": 4327996352629708,
+          "attempts": 177,
+          "failures": 0,
+          "ended_monotonic_ns": 4327996353796791,
+          "ended_unix_ns": 1795770900312378000
+        },
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795770960421165000,
+          "started_monotonic_ns": 4328056462766875,
+          "attempts": 1331,
+          "failures": 0,
+          "ended_monotonic_ns": 4328056463785416,
+          "ended_unix_ns": 1795770960422186000
+        }
+      ],
+      "node-1": [
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795770900312402000,
+          "started_monotonic_ns": 4327996353821208,
+          "attempts": 178,
+          "failures": 0,
+          "ended_monotonic_ns": 4327996354673250,
+          "ended_unix_ns": 1795770900313255000
+        },
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795770960422207000,
+          "started_monotonic_ns": 4328056463807833,
+          "attempts": 1070,
+          "failures": 0,
+          "ended_monotonic_ns": 4328056464588041,
+          "ended_unix_ns": 1795770960422988000
+        }
+      ]
+    },
+    "tick_and_handoff_stage_metrics": {
+      "node-0": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.004587583",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "2.251e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "2.041e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "2.792e-06",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "36",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "0.7493798790000001",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1336",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "14.498291656",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1335",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "8.816501868",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1329",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1335",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "10.232685158",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1335",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.528005739",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "263",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "3.351670631",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "255",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "2.940774497",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "255",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "2.760349923",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "255",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "1.433461589",
+          "dwe_world_handoffs_total": "1411",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "255",
+          "dwe_world_handoff_batched_entities_total": "1411",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      },
+      "node-1": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.004151167",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "2.041e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "1.25e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "2.958e-06",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "17857",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "606.9639328790025",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1074",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "21.603170171",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1073",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "20.831859118",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1051",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1073",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "15.164156068",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1073",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "2.144113343",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "272",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "4.84384979",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "237",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "3.085415041",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "237",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "3.464697794",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "237",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "1.745259245",
+          "dwe_world_handoffs_total": "1299",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "237",
+          "dwe_world_handoff_batched_entities_total": "1299",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      }
+    }
+  },
+  "velocity-after-1": {
+    "execution": [
+      "819b7474212198e94bba72df2c92484d41db459b",
+      "go version go1.27.1 darwin/arm64",
+      "etcd Version: 3.7.1",
+      "Git SHA: 5e7fd0de9",
+      "Go Version: go1.26.5",
+      "Go OS/Arch: darwin/arm64",
+      "mmo-2: Worker Tick gate failed (node-0: 15.147 successful Tick Hz below 18), see /private/tmp/dwe-velocity-gate.BJTpGS/velocity-after-1/mmo-2/worker-cadence.json",
+      "capacity_exit=1"
+    ],
+    "report": {
+      "scenario": "mmo",
+      "distribution": "cross",
+      "backend": "mesh",
+      "simulation_mode": "hybrid",
+      "bounds": {
+        "Min": {
+          "X": 0,
+          "Y": 0
+        },
+        "Max": {
+          "X": 4096,
+          "Y": 4096
+        }
+      },
+      "chunk_size": 16,
+      "cells": 2,
+      "world_nodes": 2,
+      "ingress_endpoints": 2,
+      "entities_requested": 1000,
+      "entities_spawned": 1000,
+      "observers": 128,
+      "movers": 128,
+      "batch_aoi": true,
+      "aoi_limit": 512,
+      "parallelism": 16,
+      "seed": 42,
+      "tick_interval_ns": 50000000,
+      "rounds_requested": 1200,
+      "rounds_completed": 171,
+      "duration_requested_ns": 60000000000,
+      "paced": true,
+      "wall_started": "2026-11-27T09:16:04.848237Z",
+      "workload_started_unix_ns": 1795770973809966000,
+      "workload_ended_unix_ns": 1795771033980084834,
+      "go_version": "go1.27.1",
+      "os": "darwin",
+      "architecture": "arm64",
+      "logical_cpus": 10,
+      "gomaxprocs": 4,
+      "git_commit": "819b7474212198e94bba72df2c92484d41db459b",
+      "git_modified": false,
+      "setup": {
+        "attempts": 1001,
+        "errors": 0,
+        "successful_per_second": 111.6980081660691,
+        "error_rate": 0,
+        "elapsed_ns": 8961663833,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": 0.11158642174432477,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 5132834,
+              "p95": 5132834,
+              "p99": 5132834,
+              "p99_9": 5132834,
+              "max": 5132834
+            }
+          },
+          "join_player": {
+            "attempts": 128,
+            "errors": 0,
+            "successful_per_second": 14.283061983273571,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 8534708,
+              "p95": 17772042,
+              "p99": 23374666,
+              "p99_9": 32957791,
+              "max": 32957791
+            }
+          },
+          "spawn_npc": {
+            "attempts": 872,
+            "errors": 0,
+            "successful_per_second": 97.3033597610512,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 8107542,
+              "p95": 16497167,
+              "p99": 19151250,
+              "p99_9": 53918333,
+              "max": 53918333
+            }
+          }
+        }
+      },
+      "workload": {
+        "attempts": 44118,
+        "errors": 0,
+        "successful_per_second": 733.2210880572582,
+        "error_rate": 0,
+        "elapsed_ns": 60170118834,
+        "operations": {
+          "input": {
+            "attempts": 21888,
+            "errors": 0,
+            "successful_per_second": 363.76860182685675,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 38224125,
+              "p95": 67084166,
+              "p99": 81729792,
+              "p99_9": 117635625,
+              "max": 149605875
+            }
+          },
+          "observation_frame": {
+            "attempts": 171,
+            "errors": 0,
+            "successful_per_second": 2.8419422017723184,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 13196792,
+              "p95": 26466167,
+              "p99": 35315500,
+              "p99_9": 35562875,
+              "max": 35562875
+            }
+          },
+          "observe": {
+            "attempts": 21888,
+            "errors": 0,
+            "successful_per_second": 363.76860182685675,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 123333,
+              "p95": 2777583,
+              "p99": 4649708,
+              "p99_9": 6440292,
+              "max": 7548250
+            }
+          },
+          "profile_tick": {
+            "attempts": 171,
+            "errors": 0,
+            "successful_per_second": 2.8419422017723184,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 2458,
+              "p95": 3375,
+              "p99": 8959,
+              "p99_9": 47500,
+              "max": 47500
+            }
+          }
+        }
+      },
+      "runtime": {
+        "heap_alloc_bytes": 5258304,
+        "heap_in_use_bytes": 7290880,
+        "allocated_bytes": 2674690520,
+        "allocations": 15552335,
+        "gc_cycles": 1034,
+        "gc_pause_ns": 117595230,
+        "go_user_cpu_seconds": 11.432307478
+      },
+      "http": {
+        "requests": 44219,
+        "request_payload_bytes": 4278234,
+        "response_payload_bytes": 32978911,
+        "payload_bytes_per_second": 619196.7993745644
+      },
+      "cadence_lag_ns": {
+        "p50": 24451307792,
+        "p95": 48667416250,
+        "p99": 50939650084,
+        "p99_9": 51285723667,
+        "max": 51285723667
+      },
+      "visible_items": 2380494,
+      "arrivals": 0,
+      "marches_pending": 0,
+      "mmo_phase_latency_ns": {
+        "input": {
+          "p50": 335523000,
+          "p95": 413629792,
+          "p99": 451426875,
+          "p99_9": 499679375,
+          "max": 499679375
+        },
+        "observe": {
+          "p50": 18791708,
+          "p95": 33003625,
+          "p99": 42949208,
+          "p99_9": 44342459,
+          "max": 44342459
+        }
+      }
+    },
+    "worker_cadence": {
+      "workload_started_unix_ns": 1795770973809966000,
+      "workload_ended_unix_ns": 1795771033980084834,
+      "workload_ns": 60170118834,
+      "workers": {
+        "node-0": {
+          "samples": 238,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 59813537813,
+          "coverage": 0.9940737856612224,
+          "max_sample_gap_ns": 256559042,
+          "attempts": 906,
+          "failures": 0,
+          "successes": 906,
+          "attempt_hz": 15.147072604742133,
+          "success_hz": 15.147072604742133
+        },
+        "node-1": {
+          "samples": 238,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 59813358458,
+          "coverage": 0.9940708048627219,
+          "max_sample_gap_ns": 261436938,
+          "attempts": 1148,
+          "failures": 0,
+          "successes": 1148,
+          "attempt_hz": 19.193036966919482,
+          "success_hz": 19.193036966919482
+        }
+      },
+      "sample_interval_ms": 250,
+      "gate": {
+        "min_success_hz": 18.0,
+        "min_coverage": 0.8,
+        "failures": [
+          "node-0: 15.147 successful Tick Hz below 18"
+        ]
+      }
+    },
+    "first_last_worker_samples": {
+      "node-0": [
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795770973989230000,
+          "started_monotonic_ns": 4328070030873750,
+          "attempts": 190,
+          "failures": 0,
+          "ended_monotonic_ns": 4328070032242875,
+          "ended_unix_ns": 1795770973990602000
+        },
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795771033802748000,
+          "started_monotonic_ns": 4328129844572250,
+          "attempts": 1096,
+          "failures": 0,
+          "ended_monotonic_ns": 4328129845620000,
+          "ended_unix_ns": 1795771033803798000
+        }
+      ],
+      "node-1": [
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795770973990627000,
+          "started_monotonic_ns": 4328070032268833,
+          "attempts": 192,
+          "failures": 0,
+          "ended_monotonic_ns": 4328070033082708,
+          "ended_unix_ns": 1795770973991442000
+        },
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795771033803818000,
+          "started_monotonic_ns": 4328129845641166,
+          "attempts": 1340,
+          "failures": 0,
+          "ended_monotonic_ns": 4328129846427291,
+          "ended_unix_ns": 1795771033804605000
+        }
+      ]
+    },
+    "tick_and_handoff_stage_metrics": {
+      "node-0": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.002399375",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "1.041e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "7.08e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.25e-06",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "30",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "0.7009013270000002",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1101",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "22.961841665",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1101",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "21.021304276",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1086",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1100",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "13.322541291",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1100",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.959784899",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "240",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "3.928893336",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "205",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "2.501807082",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "205",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "3.304655883",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "204",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "1.42152534",
+          "dwe_world_handoffs_total": "1047",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "205",
+          "dwe_world_handoff_batched_entities_total": "1040",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      },
+      "node-1": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.002534042",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "1.459e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "8.75e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.5e-06",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/activate\",status=\"2xx\"}": "7",
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "3568",
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/ready\",status=\"2xx\"}": "7",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/activate\",status=\"2xx\"}": "0.27936387600000007",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "72.4416047640002",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/ready\",status=\"2xx\"}": "0.15418208400000002",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1345",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "15.03959715",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1345",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "9.522470388",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1341",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1345",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "9.796273756",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1345",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.554873849",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "237",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "3.045915041",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "231",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "2.691614615",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "231",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "3.011978669",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "231",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "1.439622658",
+          "dwe_world_handoffs_total": "1024",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "231",
+          "dwe_world_handoff_batched_entities_total": "1024",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      }
+    }
+  },
+  "velocity-after-2": {
+    "execution": [
+      "819b7474212198e94bba72df2c92484d41db459b",
+      "go version go1.27.1 darwin/arm64",
+      "etcd Version: 3.7.1",
+      "Git SHA: 5e7fd0de9",
+      "Go Version: go1.26.5",
+      "Go OS/Arch: darwin/arm64",
+      "mmo-2: Worker Tick gate failed (node-1: 15.569 successful Tick Hz below 18), see /private/tmp/dwe-velocity-gate.BJTpGS/velocity-after-2/mmo-2/worker-cadence.json",
+      "capacity_exit=1"
+    ],
+    "report": {
+      "scenario": "mmo",
+      "distribution": "cross",
+      "backend": "mesh",
+      "simulation_mode": "hybrid",
+      "bounds": {
+        "Min": {
+          "X": 0,
+          "Y": 0
+        },
+        "Max": {
+          "X": 4096,
+          "Y": 4096
+        }
+      },
+      "chunk_size": 16,
+      "cells": 2,
+      "world_nodes": 2,
+      "ingress_endpoints": 2,
+      "entities_requested": 1000,
+      "entities_spawned": 1000,
+      "observers": 128,
+      "movers": 128,
+      "batch_aoi": true,
+      "aoi_limit": 512,
+      "parallelism": 16,
+      "seed": 42,
+      "tick_interval_ns": 50000000,
+      "rounds_requested": 1200,
+      "rounds_completed": 163,
+      "duration_requested_ns": 60000000000,
+      "paced": true,
+      "wall_started": "2026-11-27T09:17:16.543819Z",
+      "workload_started_unix_ns": 1795771045350238000,
+      "workload_ended_unix_ns": 1795771105351810750,
+      "go_version": "go1.27.1",
+      "os": "darwin",
+      "architecture": "arm64",
+      "logical_cpus": 10,
+      "gomaxprocs": 4,
+      "git_commit": "819b7474212198e94bba72df2c92484d41db459b",
+      "git_modified": false,
+      "setup": {
+        "attempts": 1001,
+        "errors": 0,
+        "successful_per_second": 113.66788572517909,
+        "error_rate": 0,
+        "elapsed_ns": 8806357166,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": 0.1135543313937853,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 3134500,
+              "p95": 3134500,
+              "p99": 3134500,
+              "p99_9": 3134500,
+              "max": 3134500
+            }
+          },
+          "join_player": {
+            "attempts": 128,
+            "errors": 0,
+            "successful_per_second": 14.534954418404519,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 6967375,
+              "p95": 14345542,
+              "p99": 20246291,
+              "p99_9": 24211542,
+              "max": 24211542
+            }
+          },
+          "spawn_npc": {
+            "attempts": 872,
+            "errors": 0,
+            "successful_per_second": 99.0193769753808,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 8253292,
+              "p95": 16603542,
+              "p99": 19120750,
+              "p99_9": 31166458,
+              "max": 31166458
+            }
+          }
+        }
+      },
+      "workload": {
+        "attempts": 42054,
+        "errors": 0,
+        "successful_per_second": 700.8816281403224,
+        "error_rate": 0,
+        "elapsed_ns": 60001572750,
+        "operations": {
+          "input": {
+            "attempts": 20864,
+            "errors": 0,
+            "successful_per_second": 347.72421861225297,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 41008791,
+              "p95": 68584542,
+              "p99": 84262167,
+              "p99_9": 127652625,
+              "max": 143584792
+            }
+          },
+          "observation_frame": {
+            "attempts": 163,
+            "errors": 0,
+            "successful_per_second": 2.7165954579082263,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 14268125,
+              "p95": 26770750,
+              "p99": 32553708,
+              "p99_9": 41870292,
+              "max": 41870292
+            }
+          },
+          "observe": {
+            "attempts": 20864,
+            "errors": 0,
+            "successful_per_second": 347.72421861225297,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 113667,
+              "p95": 2572583,
+              "p99": 4478000,
+              "p99_9": 6011125,
+              "max": 11575833
+            }
+          },
+          "profile_tick": {
+            "attempts": 163,
+            "errors": 0,
+            "successful_per_second": 2.7165954579082263,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 2334,
+              "p95": 4334,
+              "p99": 10916,
+              "p99_9": 37708,
+              "max": 37708
+            }
+          }
+        }
+      },
+      "runtime": {
+        "heap_alloc_bytes": 5355880,
+        "heap_in_use_bytes": 7258112,
+        "allocated_bytes": 2495348832,
+        "allocations": 14367916,
+        "gc_cycles": 947,
+        "gc_pause_ns": 113442013,
+        "go_user_cpu_seconds": 11.0558912
+      },
+      "http": {
+        "requests": 42224,
+        "request_payload_bytes": 4091489,
+        "response_payload_bytes": 31409407,
+        "payload_bytes_per_second": 591666.0909525909
+      },
+      "cadence_lag_ns": {
+        "p50": 25157856166,
+        "p95": 48868788166,
+        "p99": 51146853791,
+        "p99_9": 51521479875,
+        "max": 51521479875
+      },
+      "visible_items": 2153410,
+      "arrivals": 0,
+      "marches_pending": 0,
+      "mmo_phase_latency_ns": {
+        "input": {
+          "p50": 355501417,
+          "p95": 414025000,
+          "p99": 468852208,
+          "p99_9": 475205708,
+          "max": 475205708
+        },
+        "observe": {
+          "p50": 19293416,
+          "p95": 33063375,
+          "p99": 37744875,
+          "p99_9": 50070750,
+          "max": 50070750
+        }
+      }
+    },
+    "worker_cadence": {
+      "workload_started_unix_ns": 1795771045350238000,
+      "workload_ended_unix_ns": 1795771105351810750,
+      "workload_ns": 60001572750,
+      "workers": {
+        "node-0": {
+          "samples": 238,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 59862284916,
+          "coverage": 0.9976785969497775,
+          "max_sample_gap_ns": 257653667,
+          "attempts": 1146,
+          "failures": 0,
+          "successes": 1146,
+          "attempt_hz": 19.143940155443296,
+          "success_hz": 19.143940155443296
+        },
+        "node-1": {
+          "samples": 238,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 59862590167,
+          "coverage": 0.9976836843330911,
+          "max_sample_gap_ns": 260361355,
+          "attempts": 932,
+          "failures": 0,
+          "successes": 932,
+          "attempt_hz": 15.568988869341919,
+          "success_hz": 15.568988869341919
+        }
+      },
+      "sample_interval_ms": 250,
+      "gate": {
+        "min_success_hz": 18.0,
+        "min_coverage": 0.8,
+        "failures": [
+          "node-1: 15.569 successful Tick Hz below 18"
+        ]
+      }
+    },
+    "first_last_worker_samples": {
+      "node-0": [
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795771045379946000,
+          "started_monotonic_ns": 4328141421804000,
+          "attempts": 182,
+          "failures": 0,
+          "ended_monotonic_ns": 4328141422670750,
+          "ended_unix_ns": 1795771045380814000
+        },
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795771105241909000,
+          "started_monotonic_ns": 4328201283948916,
+          "attempts": 1328,
+          "failures": 0,
+          "ended_monotonic_ns": 4328201285095666,
+          "ended_unix_ns": 1795771105243058000
+        }
+      ],
+      "node-1": [
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795771045380830000,
+          "started_monotonic_ns": 4328141422687666,
+          "attempts": 183,
+          "failures": 0,
+          "ended_monotonic_ns": 4328141423210458,
+          "ended_unix_ns": 1795771045381353000
+        },
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795771105243081000,
+          "started_monotonic_ns": 4328201285119500,
+          "attempts": 1115,
+          "failures": 0,
+          "ended_monotonic_ns": 4328201285958958,
+          "ended_unix_ns": 1795771105243921000
+        }
+      ]
+    },
+    "tick_and_handoff_stage_metrics": {
+      "node-0": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.001347",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "9.17e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "7.09e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.292e-06",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "52",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "1.418075746",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1331",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "13.943060617",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1330",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "8.746710272",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1326",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1330",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "8.65428258",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1330",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.368421792",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "224",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "2.891569617",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "214",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "2.635002047",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "214",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "2.634292834",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "214",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "1.176899253",
+          "dwe_world_handoffs_total": "1297",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "214",
+          "dwe_world_handoff_batched_entities_total": "1297",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      },
+      "node-1": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.001734125",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "8.75e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "6.25e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.25e-06",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "18207",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "622.7180528450016",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1119",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "22.515524306",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1118",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "21.147349322",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1089",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1118",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "13.351749775",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1118",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.851253635",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "218",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "3.680936918",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "188",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "2.338120924",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "188",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "2.534973589",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "188",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "1.295065087",
+          "dwe_world_handoffs_total": "1170",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "188",
+          "dwe_world_handoff_batched_entities_total": "1170",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      }
+    }
+  },
+  "ingress-after-1": {
+    "execution": [
+      "69978f81b2abedcf2773006daf9d8a8505b342a3",
+      "go version go1.27.1 darwin/arm64",
+      "etcd Version: 3.7.1",
+      "Git SHA: 5e7fd0de9",
+      "Go Version: go1.26.5",
+      "Go OS/Arch: darwin/arm64",
+      "mmo-2: /private/tmp/dwe-velocity-gate.BJTpGS/ingress-after-1/mmo-2/report.json",
+      "capacity_exit=0"
+    ],
+    "report": {
+      "scenario": "mmo",
+      "distribution": "cross",
+      "backend": "mesh",
+      "simulation_mode": "hybrid",
+      "bounds": {
+        "Min": {
+          "X": 0,
+          "Y": 0
+        },
+        "Max": {
+          "X": 4096,
+          "Y": 4096
+        }
+      },
+      "chunk_size": 16,
+      "cells": 2,
+      "world_nodes": 2,
+      "ingress_endpoints": 2,
+      "entities_requested": 1000,
+      "entities_spawned": 1000,
+      "observers": 128,
+      "movers": 128,
+      "batch_aoi": true,
+      "aoi_limit": 512,
+      "parallelism": 16,
+      "seed": 42,
+      "tick_interval_ns": 50000000,
+      "rounds_requested": 1200,
+      "rounds_completed": 196,
+      "duration_requested_ns": 60000000000,
+      "paced": true,
+      "wall_started": "2026-11-27T09:20:17.59121Z",
+      "workload_started_unix_ns": 1795771226920174000,
+      "workload_ended_unix_ns": 1795771287082103125,
+      "go_version": "go1.27.1",
+      "os": "darwin",
+      "architecture": "arm64",
+      "logical_cpus": 10,
+      "gomaxprocs": 4,
+      "git_commit": "69978f81b2abedcf2773006daf9d8a8505b342a3",
+      "git_modified": false,
+      "setup": {
+        "attempts": 1001,
+        "errors": 0,
+        "successful_per_second": 107.30113953532555,
+        "error_rate": 0,
+        "elapsed_ns": 9328885083,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": 0.10719394558973581,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 2712334,
+              "p95": 2712334,
+              "p99": 2712334,
+              "p99_9": 2712334,
+              "max": 2712334
+            }
+          },
+          "join_player": {
+            "attempts": 128,
+            "errors": 0,
+            "successful_per_second": 13.720825035486184,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 8569000,
+              "p95": 17358167,
+              "p99": 24194500,
+              "p99_9": 28276083,
+              "max": 28276083
+            }
+          },
+          "spawn_npc": {
+            "attempts": 872,
+            "errors": 0,
+            "successful_per_second": 93.47312055424963,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 8389875,
+              "p95": 17033584,
+              "p99": 24565500,
+              "p99_9": 50860458,
+              "max": 50860458
+            }
+          }
+        }
+      },
+      "workload": {
+        "attempts": 50568,
+        "errors": 0,
+        "successful_per_second": 840.5315576721875,
+        "error_rate": 0,
+        "elapsed_ns": 60161929125,
+        "operations": {
+          "input": {
+            "attempts": 25088,
+            "errors": 0,
+            "successful_per_second": 417.0079045815504,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 35869666,
+              "p95": 59394042,
+              "p99": 74100458,
+              "p99_9": 151322959,
+              "max": 190020333
+            }
+          },
+          "observation_frame": {
+            "attempts": 196,
+            "errors": 0,
+            "successful_per_second": 3.2578742545433625,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 9570542,
+              "p95": 19926542,
+              "p99": 34038292,
+              "p99_9": 68254750,
+              "max": 68254750
+            }
+          },
+          "observe": {
+            "attempts": 25088,
+            "errors": 0,
+            "successful_per_second": 417.0079045815504,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 118792,
+              "p95": 2752791,
+              "p99": 4605083,
+              "p99_9": 6034209,
+              "max": 8745041
+            }
+          },
+          "profile_tick": {
+            "attempts": 196,
+            "errors": 0,
+            "successful_per_second": 3.2578742545433625,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 2416,
+              "p95": 3417,
+              "p99": 4209,
+              "p99_9": 6958,
+              "max": 6958
+            }
+          }
+        }
+      },
+      "runtime": {
+        "heap_alloc_bytes": 6853720,
+        "heap_in_use_bytes": 8708096,
+        "allocated_bytes": 3264826992,
+        "allocations": 19606651,
+        "gc_cycles": 1176,
+        "gc_pause_ns": 119663573,
+        "go_user_cpu_seconds": 11.426328998999999
+      },
+      "http": {
+        "requests": 50398,
+        "request_payload_bytes": 4851274,
+        "response_payload_bytes": 37754495,
+        "payload_bytes_per_second": 708184.8873475598
+      },
+      "cadence_lag_ns": {
+        "p50": 25610678625,
+        "p95": 47811355417,
+        "p99": 49946231167,
+        "p99_9": 50132975917,
+        "max": 50132975917
+      },
+      "visible_items": 3155642,
+      "arrivals": 0,
+      "marches_pending": 0,
+      "mmo_phase_latency_ns": {
+        "input": {
+          "p50": 286495667,
+          "p95": 364762542,
+          "p99": 413897833,
+          "p99_9": 420093917,
+          "max": 420093917
+        },
+        "observe": {
+          "p50": 14962709,
+          "p95": 26364833,
+          "p99": 40668000,
+          "p99_9": 76334292,
+          "max": 76334292
+        }
+      }
+    },
+    "worker_cadence": {
+      "workload_started_unix_ns": 1795771226920174000,
+      "workload_ended_unix_ns": 1795771287082103125,
+      "workload_ns": 60161929125,
+      "workers": {
+        "node-0": {
+          "samples": 239,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 60031402250,
+          "coverage": 0.9978304074204668,
+          "max_sample_gap_ns": 274218396,
+          "attempts": 1196,
+          "failures": 0,
+          "successes": 1196,
+          "attempt_hz": 19.922906265278854,
+          "success_hz": 19.922906265278854
+        },
+        "node-1": {
+          "samples": 239,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 60031124813,
+          "coverage": 0.9978257959160813,
+          "max_sample_gap_ns": 275781416,
+          "attempts": 1120,
+          "failures": 0,
+          "successes": 1120,
+          "attempt_hz": 18.656988412075517,
+          "success_hz": 18.656988412075517
+        }
+      },
+      "sample_interval_ms": 250,
+      "gate": {
+        "min_success_hz": 18.0,
+        "min_coverage": 0.8,
+        "failures": []
+      }
+    },
+    "first_last_worker_samples": {
+      "node-0": [
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795771226974551000,
+          "started_monotonic_ns": 4328323016958583,
+          "attempts": 197,
+          "failures": 0,
+          "ended_monotonic_ns": 4328323018333083,
+          "ended_unix_ns": 1795771226975928000
+        },
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795771287005874000,
+          "started_monotonic_ns": 4328383048463125,
+          "attempts": 1393,
+          "failures": 0,
+          "ended_monotonic_ns": 4328383049633041,
+          "ended_unix_ns": 1795771287007046000
+        }
+      ],
+      "node-1": [
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795771226975953000,
+          "started_monotonic_ns": 4328323018359916,
+          "attempts": 198,
+          "failures": 0,
+          "ended_monotonic_ns": 4328323019291541,
+          "ended_unix_ns": 1795771226976886000
+        },
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795771287007062000,
+          "started_monotonic_ns": 4328383049650375,
+          "attempts": 1318,
+          "failures": 0,
+          "ended_monotonic_ns": 4328383050250708,
+          "ended_unix_ns": 1795771287007663000
+        }
+      ]
+    },
+    "tick_and_handoff_stage_metrics": {
+      "node-0": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.001373375",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "1.042e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "6.66e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "9.16e-07",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/activate\",status=\"2xx\"}": "3",
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "16",
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/ready\",status=\"2xx\"}": "3",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/activate\",status=\"2xx\"}": "0.10392833400000001",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "0.19174204099999995",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/ready\",status=\"2xx\"}": "0.049271959",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1395",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "11.023870343",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1395",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "0.931619307",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1395",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1395",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "1.827942937",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1395",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "0.306400925",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "67",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0.804714668",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "67",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0.740263955",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "67",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0.724186585",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "67",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0.35169621",
+          "dwe_world_handoffs_total": "405",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "67",
+          "dwe_world_handoff_batched_entities_total": "405",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      },
+      "node-1": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.001720334",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "8.75e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "4.58e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.125e-06",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1320",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "22.21963335",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1319",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "24.218578069",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1312",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1319",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "4.015804471",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1319",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.050392706",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "64",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0.959522672",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "49",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0.575129128",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "49",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0.802648002",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "49",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0.345633584",
+          "dwe_world_handoffs_total": "277",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "49",
+          "dwe_world_handoff_batched_entities_total": "274",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      }
+    }
+  },
+  "ingress-after-2": {
+    "execution": [
+      "69978f81b2abedcf2773006daf9d8a8505b342a3",
+      "go version go1.27.1 darwin/arm64",
+      "etcd Version: 3.7.1",
+      "Git SHA: 5e7fd0de9",
+      "Go Version: go1.26.5",
+      "Go OS/Arch: darwin/arm64",
+      "mmo-2: Worker Tick gate failed (node-1: 14.885 successful Tick Hz below 18), see /private/tmp/dwe-velocity-gate.BJTpGS/ingress-after-2/mmo-2/worker-cadence.json",
+      "capacity_exit=1"
+    ],
+    "report": {
+      "scenario": "mmo",
+      "distribution": "cross",
+      "backend": "mesh",
+      "simulation_mode": "hybrid",
+      "bounds": {
+        "Min": {
+          "X": 0,
+          "Y": 0
+        },
+        "Max": {
+          "X": 4096,
+          "Y": 4096
+        }
+      },
+      "chunk_size": 16,
+      "cells": 2,
+      "world_nodes": 2,
+      "ingress_endpoints": 2,
+      "entities_requested": 1000,
+      "entities_spawned": 1000,
+      "observers": 128,
+      "movers": 128,
+      "batch_aoi": true,
+      "aoi_limit": 512,
+      "parallelism": 16,
+      "seed": 42,
+      "tick_interval_ns": 50000000,
+      "rounds_requested": 1200,
+      "rounds_completed": 183,
+      "duration_requested_ns": 60000000000,
+      "paced": true,
+      "wall_started": "2026-11-27T09:21:29.965336Z",
+      "workload_started_unix_ns": 1795771299076124000,
+      "workload_ended_unix_ns": 1795771359106182792,
+      "go_version": "go1.27.1",
+      "os": "darwin",
+      "architecture": "arm64",
+      "logical_cpus": 10,
+      "gomaxprocs": 4,
+      "git_commit": "69978f81b2abedcf2773006daf9d8a8505b342a3",
+      "git_modified": false,
+      "setup": {
+        "attempts": 1001,
+        "errors": 0,
+        "successful_per_second": 109.87117001627844,
+        "error_rate": 0,
+        "elapsed_ns": 9110670250,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": 0.10976140860767077,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 3654291,
+              "p95": 3654291,
+              "p99": 3654291,
+              "p99_9": 3654291,
+              "max": 3654291
+            }
+          },
+          "join_player": {
+            "attempts": 128,
+            "errors": 0,
+            "successful_per_second": 14.049460301781858,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 8385917,
+              "p95": 17063625,
+              "p99": 18897459,
+              "p99_9": 27459000,
+              "max": 27459000
+            }
+          },
+          "spawn_npc": {
+            "attempts": 872,
+            "errors": 0,
+            "successful_per_second": 95.71194830588891,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 8271375,
+              "p95": 16510875,
+              "p99": 19755625,
+              "p99_9": 81942959,
+              "max": 81942959
+            }
+          }
+        }
+      },
+      "workload": {
+        "attempts": 47214,
+        "errors": 0,
+        "successful_per_second": 786.5059763408402,
+        "error_rate": 0,
+        "elapsed_ns": 60030058792,
+        "operations": {
+          "input": {
+            "attempts": 23424,
+            "errors": 0,
+            "successful_per_second": 390.20451539390524,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 35783458,
+              "p95": 65550750,
+              "p99": 84442625,
+              "p99_9": 130480750,
+              "max": 161532833
+            }
+          },
+          "observation_frame": {
+            "attempts": 183,
+            "errors": 0,
+            "successful_per_second": 3.0484727765148847,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 12910125,
+              "p95": 26666958,
+              "p99": 37838417,
+              "p99_9": 42177333,
+              "max": 42177333
+            }
+          },
+          "observe": {
+            "attempts": 23424,
+            "errors": 0,
+            "successful_per_second": 390.20451539390524,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 125333,
+              "p95": 2997875,
+              "p99": 4958541,
+              "p99_9": 12080166,
+              "max": 20517958
+            }
+          },
+          "profile_tick": {
+            "attempts": 183,
+            "errors": 0,
+            "successful_per_second": 3.0484727765148847,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 2583,
+              "p95": 3625,
+              "p99": 5084,
+              "p99_9": 27500,
+              "max": 27500
+            }
+          }
+        }
+      },
+      "runtime": {
+        "heap_alloc_bytes": 6694704,
+        "heap_in_use_bytes": 8577024,
+        "allocated_bytes": 3026175016,
+        "allocations": 18110247,
+        "gc_cycles": 1105,
+        "gc_pause_ns": 127366633,
+        "go_user_cpu_seconds": 12.241822361
+      },
+      "http": {
+        "requests": 47353,
+        "request_payload_bytes": 4581304,
+        "response_payload_bytes": 35446537,
+        "payload_bytes_per_second": 666796.6316457177
+      },
+      "cadence_lag_ns": {
+        "p50": 25278050209,
+        "p95": 48315261334,
+        "p99": 50501051334,
+        "p99_9": 50704337667,
+        "max": 50704337667
+      },
+      "visible_items": 2889340,
+      "arrivals": 0,
+      "marches_pending": 0,
+      "mmo_phase_latency_ns": {
+        "input": {
+          "p50": 301738875,
+          "p95": 388859792,
+          "p99": 461790167,
+          "p99_9": 504013000,
+          "max": 504013000
+        },
+        "observe": {
+          "p50": 18522583,
+          "p95": 32904375,
+          "p99": 43875917,
+          "p99_9": 46170708,
+          "max": 46170708
+        }
+      }
+    },
+    "worker_cadence": {
+      "workload_started_unix_ns": 1795771299076124000,
+      "workload_ended_unix_ns": 1795771359106182792,
+      "workload_ns": 60030058792,
+      "workers": {
+        "node-0": {
+          "samples": 238,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 59792663416,
+          "coverage": 0.9960453915791994,
+          "max_sample_gap_ns": 256897375,
+          "attempts": 1179,
+          "failures": 0,
+          "successes": 1179,
+          "attempt_hz": 19.718138190253452,
+          "success_hz": 19.718138190253452
+        },
+        "node-1": {
+          "samples": 238,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 59792298646,
+          "coverage": 0.9960393151233814,
+          "max_sample_gap_ns": 266953771,
+          "attempts": 890,
+          "failures": 0,
+          "successes": 890,
+          "attempt_hz": 14.884860093257837,
+          "success_hz": 14.884860093257837
+        }
+      },
+      "sample_interval_ms": 250,
+      "gate": {
+        "min_success_hz": 18.0,
+        "min_coverage": 0.8,
+        "failures": [
+          "node-1: 14.885 successful Tick Hz below 18"
+        ]
+      }
+    },
+    "first_last_worker_samples": {
+      "node-0": [
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795771299262889000,
+          "started_monotonic_ns": 4328395305514958,
+          "attempts": 190,
+          "failures": 0,
+          "ended_monotonic_ns": 4328395306706000,
+          "ended_unix_ns": 1795771299264083000
+        },
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795771359055483000,
+          "started_monotonic_ns": 4328455098289291,
+          "attempts": 1369,
+          "failures": 0,
+          "ended_monotonic_ns": 4328455099258500,
+          "ended_unix_ns": 1795771359056453000
+        }
+      ],
+      "node-1": [
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795771299264116000,
+          "started_monotonic_ns": 4328395306740833,
+          "attempts": 191,
+          "failures": 0,
+          "ended_monotonic_ns": 4328395307654250,
+          "ended_unix_ns": 1795771299265030000
+        },
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795771359056465000,
+          "started_monotonic_ns": 4328455099270250,
+          "attempts": 1081,
+          "failures": 0,
+          "ended_monotonic_ns": 4328455099722125,
+          "ended_unix_ns": 1795771359056917000
+        }
+      ]
+    },
+    "tick_and_handoff_stage_metrics": {
+      "node-0": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.002647292",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "9.58e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "5.84e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.167e-06",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/activate\",status=\"2xx\"}": "3",
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "123",
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/ready\",status=\"2xx\"}": "3",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/activate\",status=\"2xx\"}": "0.066876168",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "2.5995874160000008",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/ready\",status=\"2xx\"}": "0.059089041999999994",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1371",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "13.56241866",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1371",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "4.00619493",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1370",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1371",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "7.447597095",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1371",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.083369147",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "205",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "2.546144577",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "205",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "2.447954118",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "205",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "2.675799693",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "205",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "1.182406998",
+          "dwe_world_handoffs_total": "1201",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "205",
+          "dwe_world_handoff_batched_entities_total": "1201",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      },
+      "node-1": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.001498292",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "7.5e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "4.59e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.084e-06",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "22",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "0.736127419",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1082",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "19.875567404",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1082",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "20.55154451",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1047",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1082",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "15.126337767",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1082",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.781947536",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "217",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "4.407901289",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "179",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "2.412952536",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "179",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "2.867721339",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "179",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "1.249968832",
+          "dwe_world_handoffs_total": "1073",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "179",
+          "dwe_world_handoff_batched_entities_total": "1070",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      }
+    }
+  },
+  "suite-mmo": {
+    "execution": [
+      "mmo-2: /private/tmp/dwe-velocity-gate.BJTpGS/suite-mmo/mmo-2/report.json",
+      "capacity_exit=0"
+    ],
+    "report": {
+      "scenario": "mmo",
+      "distribution": "cross",
+      "backend": "mesh",
+      "simulation_mode": "hybrid",
+      "bounds": {
+        "Min": {
+          "X": 0,
+          "Y": 0
+        },
+        "Max": {
+          "X": 4096,
+          "Y": 4096
+        }
+      },
+      "chunk_size": 16,
+      "cells": 2,
+      "world_nodes": 2,
+      "ingress_endpoints": 2,
+      "entities_requested": 1000,
+      "entities_spawned": 1000,
+      "observers": 128,
+      "movers": 128,
+      "batch_aoi": true,
+      "aoi_limit": 512,
+      "parallelism": 16,
+      "seed": 42,
+      "tick_interval_ns": 50000000,
+      "rounds_requested": 2400,
+      "rounds_completed": 394,
+      "duration_requested_ns": 120000000000,
+      "paced": true,
+      "wall_started": "2026-11-27T09:24:07.441229Z",
+      "workload_started_unix_ns": 1795771456489941000,
+      "workload_ended_unix_ns": 1795771576553714834,
+      "go_version": "go1.27.1",
+      "os": "darwin",
+      "architecture": "arm64",
+      "logical_cpus": 10,
+      "gomaxprocs": 4,
+      "git_commit": "aa3778aa326a4c2b50f1b656d3ecf7a33c285ec5",
+      "git_modified": false,
+      "setup": {
+        "attempts": 1001,
+        "errors": 0,
+        "successful_per_second": 110.62499270887636,
+        "error_rate": 0,
+        "elapsed_ns": 9048588167,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": 0.11051447823064572,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 3377125,
+              "p95": 3377125,
+              "p99": 3377125,
+              "p99_9": 3377125,
+              "max": 3377125
+            }
+          },
+          "join_player": {
+            "attempts": 128,
+            "errors": 0,
+            "successful_per_second": 14.145853213522653,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 8681833,
+              "p95": 17327958,
+              "p99": 20474916,
+              "p99_9": 32429583,
+              "max": 32429583
+            }
+          },
+          "spawn_npc": {
+            "attempts": 872,
+            "errors": 0,
+            "successful_per_second": 96.36862501712307,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 8224625,
+              "p95": 16327625,
+              "p99": 19177167,
+              "p99_9": 73085875,
+              "max": 73085875
+            }
+          }
+        }
+      },
+      "workload": {
+        "attempts": 101652,
+        "errors": 0,
+        "successful_per_second": 846.6500490026567,
+        "error_rate": 0,
+        "elapsed_ns": 120063773834,
+        "operations": {
+          "input": {
+            "attempts": 50432,
+            "errors": 0,
+            "successful_per_second": 420.04343516410876,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 36179834,
+              "p95": 58564916,
+              "p99": 71014625,
+              "p99_9": 110582167,
+              "max": 185305625
+            }
+          },
+          "observation_frame": {
+            "attempts": 394,
+            "errors": 0,
+            "successful_per_second": 3.2815893372195997,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 9610083,
+              "p95": 20580750,
+              "p99": 28351250,
+              "p99_9": 30698583,
+              "max": 30698583
+            }
+          },
+          "observe": {
+            "attempts": 50432,
+            "errors": 0,
+            "successful_per_second": 420.04343516410876,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 103125,
+              "p95": 2306250,
+              "p99": 4018375,
+              "p99_9": 5413541,
+              "max": 7007042
+            }
+          },
+          "profile_tick": {
+            "attempts": 394,
+            "errors": 0,
+            "successful_per_second": 3.2815893372195997,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 2333,
+              "p95": 3500,
+              "p99": 10333,
+              "p99_9": 90000,
+              "max": 90000
+            }
+          }
+        }
+      },
+      "runtime": {
+        "heap_alloc_bytes": 7460176,
+        "heap_in_use_bytes": 9568256,
+        "allocated_bytes": 6170823680,
+        "allocations": 36039599,
+        "gc_cycles": 2134,
+        "gc_pause_ns": 211415281,
+        "go_user_cpu_seconds": 21.185891441
+      },
+      "http": {
+        "requests": 101420,
+        "request_payload_bytes": 9772130,
+        "response_payload_bytes": 75988944,
+        "payload_bytes_per_second": 714296.005042896
+      },
+      "cadence_lag_ns": {
+        "p50": 51062145459,
+        "p95": 95215720709,
+        "p99": 99395212959,
+        "p99_9": 100098988209,
+        "max": 100098988209
+      },
+      "visible_items": 5499352,
+      "arrivals": 0,
+      "marches_pending": 0,
+      "mmo_phase_latency_ns": {
+        "input": {
+          "p50": 286862250,
+          "p95": 365532417,
+          "p99": 399281375,
+          "p99_9": 472259958,
+          "max": 472259958
+        },
+        "observe": {
+          "p50": 14200166,
+          "p95": 26450333,
+          "p99": 34916167,
+          "p99_9": 37525375,
+          "max": 37525375
+        }
+      }
+    },
+    "worker_cadence": {
+      "workload_started_unix_ns": 1795771456489941000,
+      "workload_ended_unix_ns": 1795771576553714834,
+      "workload_ns": 120063773834,
+      "workers": {
+        "node-0": {
+          "samples": 476,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 119794150375,
+          "coverage": 0.9977543312991912,
+          "max_sample_gap_ns": 259198584,
+          "attempts": 2384,
+          "failures": 0,
+          "successes": 2384,
+          "attempt_hz": 19.900804776670633,
+          "success_hz": 19.900804776670633
+        },
+        "node-1": {
+          "samples": 476,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 119794035209,
+          "coverage": 0.9977533720922938,
+          "max_sample_gap_ns": 259759229,
+          "attempts": 2225,
+          "failures": 0,
+          "successes": 2225,
+          "attempt_hz": 18.573545803997078,
+          "success_hz": 18.573545803997078
+        }
+      },
+      "sample_interval_ms": 250,
+      "gate": {
+        "min_success_hz": 18.0,
+        "min_coverage": 0.8,
+        "failures": []
+      }
+    },
+    "first_last_worker_samples": {
+      "node-0": [
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795771456741972000,
+          "started_monotonic_ns": 4328552785096916,
+          "attempts": 195,
+          "failures": 0,
+          "ended_monotonic_ns": 4328552786384166,
+          "ended_unix_ns": 1795771456743284000
+        },
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795771576535852000,
+          "started_monotonic_ns": 4328672579316041,
+          "attempts": 2579,
+          "failures": 0,
+          "ended_monotonic_ns": 4328672580465791,
+          "ended_unix_ns": 1795771576537004000
+        }
+      ],
+      "node-1": [
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795771456743299000,
+          "started_monotonic_ns": 4328552786399375,
+          "attempts": 198,
+          "failures": 0,
+          "ended_monotonic_ns": 4328552787387916,
+          "ended_unix_ns": 1795771456744323000
+        },
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795771576537026000,
+          "started_monotonic_ns": 4328672580489208,
+          "attempts": 2423,
+          "failures": 0,
+          "ended_monotonic_ns": 4328672581368500,
+          "ended_unix_ns": 1795771576537906000
+        }
+      ]
+    },
+    "tick_and_handoff_stage_metrics": {
+      "node-0": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.00115175",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "7.5e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "5.42e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "8.75e-07",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/activate\",status=\"2xx\"}": "4",
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "73",
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/ready\",status=\"2xx\"}": "4",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/activate\",status=\"2xx\"}": "0.084186834",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "1.5644033750000004",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/ready\",status=\"2xx\"}": "0.12269287599999999",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2581",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "22.290957297",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2581",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "2.632900517",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "2580",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2581",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "3.594109446",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2581",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "0.737755762",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "100",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "1.338210251",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "99",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "1.384435543",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "99",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "1.246790163",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "99",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0.563098205",
+          "dwe_world_handoffs_total": "659",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "99",
+          "dwe_world_handoff_batched_entities_total": "659",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      },
+      "node-1": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.001100167",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "8.34e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "7.08e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.083e-06",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "8",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/command\",status=\"2xx\"}": "0.258419167",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "2425",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "43.080189785",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "2425",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "47.980010436",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "2402",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "2425",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "8.59354626",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "2425",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "2.156257616",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"prepare\"}": "111",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"prepare\"}": "1.87666958",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"freeze_transfer\"}": "0",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_ready\"}": "79",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_ready\"}": "1.000960042",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"commit\"}": "79",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"commit\"}": "1.321564754",
+          "dwe_world_handoff_batch_stage_duration_seconds_count{stage=\"peer_activate\"}": "79",
+          "dwe_world_handoff_batch_stage_duration_seconds_sum{stage=\"peer_activate\"}": "0.462522917",
+          "dwe_world_handoffs_total": "531",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "79",
+          "dwe_world_handoff_batched_entities_total": "527",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      }
+    }
+  },
+  "suite-slg": {
+    "execution": [
+      "slg-2: /private/tmp/dwe-velocity-gate.BJTpGS/suite-slg/slg-2/report.json",
+      "capacity_exit=0"
+    ],
+    "report": {
+      "scenario": "slg",
+      "distribution": "pan",
+      "backend": "mesh",
+      "simulation_mode": "event",
+      "bounds": {
+        "Min": {
+          "X": 0,
+          "Y": 0
+        },
+        "Max": {
+          "X": 4096,
+          "Y": 4096
+        }
+      },
+      "chunk_size": 16,
+      "cells": 2,
+      "world_nodes": 2,
+      "ingress_endpoints": 2,
+      "entities_requested": 1000,
+      "entities_spawned": 1000,
+      "observers": 128,
+      "movers": 128,
+      "batch_aoi": true,
+      "parallelism": 1,
+      "seed": 42,
+      "tick_interval_ns": 50000000,
+      "rounds_requested": 1200,
+      "rounds_completed": 1200,
+      "duration_requested_ns": 60000000000,
+      "paced": true,
+      "wall_started": "2026-11-27T09:26:19.554569Z",
+      "workload_started_unix_ns": 1795771588058357000,
+      "workload_ended_unix_ns": 1795771648043971667,
+      "go_version": "go1.27.1",
+      "os": "darwin",
+      "architecture": "arm64",
+      "logical_cpus": 10,
+      "gomaxprocs": 4,
+      "git_commit": "aa3778aa326a4c2b50f1b656d3ecf7a33c285ec5",
+      "git_modified": false,
+      "setup": {
+        "attempts": 1001,
+        "errors": 0,
+        "successful_per_second": 117.7135501077796,
+        "error_rate": 0,
+        "elapsed_ns": 8503693917,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": 0.11759595415362598,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 3623125,
+              "p95": 3623125,
+              "p99": 3623125,
+              "p99_9": 3623125,
+              "max": 3623125
+            }
+          },
+          "spawn_city": {
+            "attempts": 436,
+            "errors": 0,
+            "successful_per_second": 51.27183601098092,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 7756375,
+              "p95": 15917708,
+              "p99": 17842833,
+              "p99_9": 26692542,
+              "max": 26692542
+            }
+          },
+          "spawn_resource": {
+            "attempts": 436,
+            "errors": 0,
+            "successful_per_second": 51.27183601098092,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 7801208,
+              "p95": 15976583,
+              "p99": 18574083,
+              "p99_9": 20966541,
+              "max": 20966541
+            }
+          },
+          "spawn_troop": {
+            "attempts": 128,
+            "errors": 0,
+            "successful_per_second": 15.052282131664125,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 8580000,
+              "p95": 17048541,
+              "p99": 19967791,
+              "p99_9": 29041458,
+              "max": 29041458
+            }
+          }
+        }
+      },
+      "workload": {
+        "attempts": 308571,
+        "errors": 0,
+        "successful_per_second": 5144.083322526238,
+        "error_rate": 0,
+        "elapsed_ns": 59985614667,
+        "operations": {
+          "arrival_poll": {
+            "attempts": 153600,
+            "errors": 0,
+            "successful_per_second": 2560.6139213990627,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 186250,
+              "p95": 333584,
+              "p99": 482500,
+              "p99_9": 1347250,
+              "max": 43716291
+            }
+          },
+          "camera_lod0": {
+            "attempts": 153600,
+            "errors": 0,
+            "successful_per_second": 2560.6139213990627,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 208,
+              "p95": 417,
+              "p99": 1292,
+              "p99_9": 3208,
+              "max": 67000
+            }
+          },
+          "camera_snapshot": {
+            "attempts": 1200,
+            "errors": 0,
+            "successful_per_second": 20.004796260930178,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 3493959,
+              "p95": 4337542,
+              "p99": 8060291,
+              "p99_9": 11948417,
+              "max": 14103083
+            }
+          },
+          "march": {
+            "attempts": 171,
+            "errors": 0,
+            "successful_per_second": 2.85068346718255,
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 7339959,
+              "p95": 15415250,
+              "p99": 18698917,
+              "p99_9": 293877541,
+              "max": 293877541
+            }
+          }
+        }
+      },
+      "runtime": {
+        "heap_alloc_bytes": 5522712,
+        "heap_in_use_bytes": 7315456,
+        "allocated_bytes": 4549788720,
+        "allocations": 30589677,
+        "gc_cycles": 2451,
+        "gc_pause_ns": 88208762,
+        "go_user_cpu_seconds": 12.211578266
+      },
+      "http": {
+        "requests": 155142,
+        "request_payload_bytes": 1703974,
+        "response_payload_bytes": 412873821,
+        "payload_bytes_per_second": 6911286.936067231
+      },
+      "cadence_lag_ns": {
+        "p50": 1033125,
+        "p95": 172387709,
+        "p99": 1161967750,
+        "p99_9": 1386841834,
+        "max": 1405187250
+      },
+      "visible_items": 6583,
+      "arrivals": 43,
+      "marches_pending": 128
+    },
+    "worker_cadence": {
+      "workload_started_unix_ns": 1795771588058357000,
+      "workload_ended_unix_ns": 1795771648043971667,
+      "workload_ns": 59985614667,
+      "workers": {
+        "node-0": {
+          "samples": 239,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 59679421084,
+          "coverage": 0.9948955497964006,
+          "max_sample_gap_ns": 257206813,
+          "attempts": 1189,
+          "failures": 0,
+          "successes": 1189,
+          "attempt_hz": 19.923115512907845,
+          "success_hz": 19.923115512907845
+        },
+        "node-1": {
+          "samples": 239,
+          "scrape_errors": 0,
+          "status": "measured",
+          "covered_ns": 59679282750,
+          "coverage": 0.9948932436768291,
+          "max_sample_gap_ns": 260103958,
+          "attempts": 1189,
+          "failures": 0,
+          "successes": 1189,
+          "attempt_hz": 19.923161693829172,
+          "success_hz": 19.923161693829172
+        }
+      },
+      "sample_interval_ms": 250,
+      "gate": {
+        "min_success_hz": 18.0,
+        "min_coverage": 0.8,
+        "failures": []
+      }
+    },
+    "first_last_worker_samples": {
+      "node-0": [
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795771588199962000,
+          "started_monotonic_ns": 4328684243461000,
+          "attempts": 183,
+          "failures": 0,
+          "ended_monotonic_ns": 4328684244398083,
+          "ended_unix_ns": 1795771588200901000
+        },
+        {
+          "worker": "node-0",
+          "started_unix_ns": 1795771647896456000,
+          "started_monotonic_ns": 4328743922974250,
+          "attempts": 1372,
+          "failures": 0,
+          "ended_monotonic_ns": 4328743923727000,
+          "ended_unix_ns": 1795771647897210000
+        }
+      ],
+      "node-1": [
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795771588200920000,
+          "started_monotonic_ns": 4328684244418375,
+          "attempts": 183,
+          "failures": 0,
+          "ended_monotonic_ns": 4328684245098250,
+          "ended_unix_ns": 1795771588201601000
+        },
+        {
+          "worker": "node-1",
+          "started_unix_ns": 1795771647897222000,
+          "started_monotonic_ns": 4328743923739166,
+          "attempts": 1372,
+          "failures": 0,
+          "ended_monotonic_ns": 4328743924342958,
+          "ended_unix_ns": 1795771647897826000
+        }
+      ]
+    },
+    "tick_and_handoff_stage_metrics": {
+      "node-0": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.000880125",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "5e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "3.625e-06",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "1.125e-06",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/activate\",status=\"2xx\"}": "7",
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/ready\",status=\"2xx\"}": "7",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/activate\",status=\"2xx\"}": "0.040113041",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/ready\",status=\"2xx\"}": "0.040543125",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1376",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "5.901627247",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1376",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "0.018680357",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1376",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1376",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "0.315435158",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1376",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "0.03883461",
+          "dwe_world_handoffs_total": "7",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      },
+      "node-1": {
+        "before": {
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "0.000729625",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "5e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "4.17e-07",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "4.58e-07",
+          "dwe_world_handoffs_total": "0",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        },
+        "after": {
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/activate\",status=\"2xx\"}": "7",
+          "dwe_http_requests_total{method=\"POST\",route=\"/internal/v2/ready\",status=\"2xx\"}": "7",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/activate\",status=\"2xx\"}": "0.030198541000000002",
+          "dwe_http_request_duration_seconds_sum{method=\"POST\",route=\"/internal/v2/ready\",status=\"2xx\"}": "0.034359167",
+          "dwe_world_tick_failures_total": "0",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"sample\"}": "1376",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"sample\"}": "5.285124716",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"motion_batch\"}": "1376",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"motion_batch\"}": "0.01428223",
+          "dwe_world_durable_tick_stage_duration_seconds_bucket{stage=\"entity_jobs\",le=\"0.1\"}": "1376",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"entity_jobs\"}": "1376",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"entity_jobs\"}": "0.32972428",
+          "dwe_world_durable_tick_stage_duration_seconds_count{stage=\"publish\"}": "1376",
+          "dwe_world_durable_tick_stage_duration_seconds_sum{stage=\"publish\"}": "0.032862717",
+          "dwe_world_handoffs_total": "7",
+          "dwe_world_handoff_failures_total": "0",
+          "dwe_world_handoff_batches_total": "0",
+          "dwe_world_handoff_batched_entities_total": "0",
+          "dwe_world_handoff_batch_recoveries_total": "0"
+        }
+      }
+    }
+  }
+}

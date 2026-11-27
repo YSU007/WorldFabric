@@ -325,4 +325,17 @@
 | Risks | 跨区次数随实际 Tick 和输入轮次变化。同一设置的短样本不足以分离两个优化各自的容量效应。 |
 | Next Phase | 减少本地速度输入的重复权威读取，复测持续容量与独立故障域。 |
 
+## Phase 6/8/9 · 权威输入入口和故障验收
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 本地速度输入合并解析与提交。Profile Runtime 以配置内的权威端点作为速度输入首选。持久移交终态可按原 ID 查询。Gateway 可选空闲会话回收。 |
+| Code Changes | 保留速度输入回执、过期重路由与拓扑围栏。Commit 和 Abort 将终态写入原 MigrationID 标记。`worldctl inspect-migration` 支持新、旧标记。 |
+| Architecture Decisions | 路由提示只取配置内有限端点。历史结果用于核对提交状态，不能授权写入。空闲 Token 过期后停止接入，清理成功或确认实体已不存在才释放容量。 |
+| Test Results | 全量普通测试、竞态、vet、示例、Go 1.23 短测、工具与迁移模糊测试通过。真实多数派故障、历史 CLI、跨区会话回收均有定向竞态验收。 |
+| Benchmark Results | 双入口固定输入的 KV 请求由 4 次降为 3 次，Worker 请求由 3 次降为 2 次。历史结果随原事务写入，请求次数相同。整体验证版 120 秒回环 MMO 达到 19.901 / 18.574 Hz。60 秒 SLG 的两个 Worker 均达到 19.923 Hz。 [压测与故障记录](../benchmark/phase-9-authority-routing-and-history-results.md) |
+| Known Limitations | Gateway 重启后续接、历史记录自动保留策略及旧标记缺失结果仍有限制。 |
+| Risks | 热区实际工作量随输入与跨区轮次变化。独立故障域、客户端暂停和生产 RPO/RTO 仍需实测。 |
+| Next Phase | 复测同 Cell 运动事务密度，验证大规模回执的有界重放，再执行独立多机验收。 |
+
 完整门槛见[实施计划](implementation-plan.md)。

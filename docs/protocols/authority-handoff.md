@@ -40,6 +40,12 @@ stateDiagram-v2
 
 持久 Worker 持有已观察到的迁移记录时，可将该阶段涉及的精确键合并到一次线性一致读取。提示只用于选择读取键。迁移 ID、阶段、成员、拓扑、回执和租约缺席仍按权威记录验证，必要时补读真实迁移依赖的键。目标的 Forwarding 持久确认与同 Cell 的运动采样互斥，确认之后本地投影按修订号去重。 [决策与回归](../adr/0009-durable-motion-conflicts.md)
 
+## 历史结果
+
+提交或中止事务会在同一次权威 CAS 内更新 MigrationID 标记。正常推进、原节点换代与备用接管的终态均在各自包含权威行的事务内记录。历史结果保留当时的阶段、源与目标实例、两侧 Epoch、几何版本和目标快照版本。该结果不含 Fence、业务回执、组件、计时器内容或节点端点。后来回迁、删除或进入 Forwarding 时，原终态及其修订继续保留。
+
+`worldctl inspect-migration` 按实体 ID 和迁移 ID 查询。新终态输出 `terminal_stamp`，修订来自终态 CAS。尚在当前权威行中的待处理状态或旧版终态输出 `canonical_record`。较早实现只保存 ID 使用标记，已被覆盖的旧迁移输出 `used_stamp`，历史阶段无法从该标记确定。批量对账遇到已经被后续迁移覆盖的记录时，可用原源实例一致的历史 Commit 确认旧动作已经完成，并保留读取到的当前权威行。 [运维用法](../architecture/persistence-recovery.md)
+
 ## 按阶段合批的纯运动移交
 
 启用后，源可将同一 Tick、同一源与目标 Cell 的一至 12 次纯位置移交按同一协议进行。组内实体拥有各自的 MigrationID、状态版本、Epoch 和 Fence。各阶段在事务中共享成员与拓扑修订比较，同时逐条比较权威 revision。Committed 仍是权威切换点。每条实体记录同时更新 Owner、Epoch、Fence、目标快照、计时器及相关工作索引。

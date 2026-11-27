@@ -39,7 +39,7 @@ _OPTIONAL_HISTOGRAMS = {
     "durable_tick_stages": ("dwe_world_durable_tick_stage_duration_seconds", "stage",
                             ("sample", "motion_batch", "entity_jobs", "publish")),
     "handoff_batch_stages": ("dwe_world_handoff_batch_stage_duration_seconds", "stage",
-                            ("prepare", "peer_ready", "commit", "peer_activate")),
+                            ("prepare", "peer_ready", "commit", "peer_activate", "peer_finalize", "finalize_witness")),
     "handoff_batch_prepare": ("dwe_world_handoff_batch_prepare_duration_seconds", "part",
                              ("stripe_wait", "authority_store")),
 }

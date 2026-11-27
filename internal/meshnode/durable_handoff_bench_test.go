@@ -143,7 +143,7 @@ func TestBatchActivationPublishesWhileMotionHoldsWriteLock(t *testing.T) {
 			count += metric.buckets[j].Load()
 		}
 		want := uint64(1)
-		if handoffBatchStage(i) == handoffBatchFreeze {
+		if handoffBatchStage(i) == handoffBatchFreeze || handoffBatchStage(i) >= handoffBatchTargetFinalize {
 			want = 0
 		}
 		if count != want {

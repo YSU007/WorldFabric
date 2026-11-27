@@ -13,15 +13,19 @@ const (
 	handoffBatchReady
 	handoffBatchCommit
 	handoffBatchActivate
+	handoffBatchTargetFinalize
+	handoffBatchFinalizeWitness
 	handoffBatchStageCount
 )
 
 var handoffBatchStageNames = [handoffBatchStageCount]string{
-	handoffBatchPrepare:  "prepare",
-	handoffBatchFreeze:   "freeze_transfer", // Retained for dashboards of earlier workers.
-	handoffBatchReady:    "peer_ready",
-	handoffBatchCommit:   "commit",
-	handoffBatchActivate: "peer_activate",
+	handoffBatchPrepare:         "prepare",
+	handoffBatchFreeze:          "freeze_transfer", // Retained for dashboards of earlier workers.
+	handoffBatchReady:           "peer_ready",
+	handoffBatchCommit:          "commit",
+	handoffBatchActivate:        "peer_activate",
+	handoffBatchTargetFinalize:  "peer_finalize",
+	handoffBatchFinalizeWitness: "finalize_witness",
 }
 
 type handoffPreparePart uint8

@@ -41,3 +41,10 @@ type MigrationBatchNotice struct {
 	Source Identity          `json:"source"`
 	Moves  []MigrationNotice `json:"moves"`
 }
+
+// FinalizeMotionBatchNotice identifies one confirmed fixed-Tick preparation.
+// Membership, transfer permission and snapshots are verified in durable storage.
+type FinalizeMotionBatchNotice struct {
+	MigrationBatchNotice
+	PrepareRevision int64 `json:"prepare_revision"`
+}

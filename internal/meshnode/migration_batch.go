@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"time"
 
 	"distributed_world_engine/engine/entity"
@@ -15,8 +16,9 @@ import (
 )
 
 const (
-	readyBatchPath    = "/internal/v3/ready-batch"
-	activateBatchPath = "/internal/v3/activate-batch"
+	readyBatchPath          = "/internal/v3/ready-batch"
+	activateBatchPath       = "/internal/v3/activate-batch"
+	finalizeMotionBatchPath = "/internal/v4/finalize-motion-batch"
 )
 
 type tickHandoffTask struct {
@@ -111,7 +113,7 @@ func (n *Node) beginTickHandoffBatch(ctx context.Context, records []authority.Re
 	storeStart := time.Now()
 	prepared, err := n.store.BeginTickHandoffBatch(ctx, n.identity(), authority.TickHandoffBatch{
 		TargetNode: assignment.Node, TargetCell: task.cell, GeometryVersion: top.value.EffectiveGeometryVersion(),
-		Cutoff: now, Step: n.config.TickInterval, Moves: moves,
+		Cutoff: now, Step: n.config.TickInterval, Moves: moves, TargetCommit: n.config.DurableTargetCommit,
 	})
 	storeTime := time.Since(storeStart)
 	unlock()
@@ -181,6 +183,28 @@ func batchRefs(moves []mesh.MigrationNotice) []authority.HandoffRef {
 func (n *Node) executeHandoffBatch(ctx context.Context, records []authority.Record, batch tickHandoffBatch) error {
 	target := mesh.Identity{Node: batch.target.Node, Incarnation: batch.target.Incarnation}
 	refs := batchRefs(batch.notice.Moves)
+	if n.config.DurableTargetCommit && batch.prepared.Revision > 0 {
+		started := time.Now()
+		peerErr := n.callFinalizeMotionBatch(ctx, batch)
+		n.load.observeHandoffBatchStage(handoffBatchTargetFinalize, started, peerErr)
+		if peerErr == nil {
+			// A peer response is only a hint. Retire source projections from
+			// the current fenced records, never from the response.
+			started = time.Now()
+			confirmed, err := n.store.ConfirmFinalizedTickHandoffBatch(ctx, target, batch.notice.Source, refs)
+			n.load.observeHandoffBatchStage(handoffBatchFinalizeWitness, started, err)
+			if err != nil {
+				return errors.Join(authoritykv.ErrResultUnknown, err)
+			}
+			for i, record := range confirmed {
+				records[batch.indices[i]] = record
+			}
+			return nil
+		}
+		if !missingFinalizeMotionBatchEndpoint(peerErr) {
+			return errors.Join(authoritykv.ErrResultUnknown, peerErr)
+		}
+	}
 	// A confirmed fixed-Tick prepare already persisted Transferring.
 	started := time.Now()
 	readyErr := n.callHandoffBatch(ctx, batch, readyBatchPath)
@@ -272,4 +296,45 @@ func (n *Node) acceptHandoffBatch(ctx context.Context, notice mesh.MigrationBatc
 		return err
 	}
 	return n.install(confirmed...)
+}
+
+func (n *Node) callFinalizeMotionBatch(ctx context.Context, batch tickHandoffBatch) error {
+	attempt, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	client := *n.http
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return mesh.Call(attempt, &client, batch.target.Endpoint, finalizeMotionBatchPath, n.config.Secret,
+		mesh.FinalizeMotionBatchNotice{MigrationBatchNotice: batch.notice, PrepareRevision: batch.prepared.Revision}, &mesh.Empty{})
+}
+
+func missingFinalizeMotionBatchEndpoint(err error) bool {
+	// The default ServeMux missing-route responses have no mesh error code.
+	// An application 404 speaks the protocol and may follow a write.
+	var response *mesh.HTTPError
+	return errors.As(err, &response) && response.Code == "http_error" &&
+		(response.Status == http.StatusNotFound || response.Status == http.StatusMethodNotAllowed)
+}
+
+func (n *Node) acceptFinalizeMotionBatch(ctx context.Context, notice mesh.FinalizeMotionBatchNotice) error {
+	if n.store == nil {
+		return ErrPersistentMode
+	}
+	if notice.PrepareRevision <= 0 || len(notice.Moves) == 0 || len(notice.Moves) > authority.MaxHandoffBatch {
+		return entity.ErrInvalid
+	}
+	refs := batchRefs(notice.Moves)
+	target := n.identity()
+	if err := n.store.FinalizeTickHandoffBatch(ctx, target, notice.Source, refs, notice.PrepareRevision); err != nil {
+		return err
+	}
+	// The write may already be durable. Treat confirmation or publication
+	// failure as an uncertain peer response so the source reads its migration.
+	confirmed, err := n.store.ConfirmFinalizedTickHandoffBatch(ctx, target, notice.Source, refs)
+	if err != nil {
+		return errors.Join(authoritykv.ErrResultUnknown, err)
+	}
+	if err := n.install(confirmed...); err != nil {
+		return errors.Join(authoritykv.ErrResultUnknown, err)
+	}
+	return nil
 }

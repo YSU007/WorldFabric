@@ -154,6 +154,8 @@ def run_case(args, scenario, workers, binaries):
             settings["durable_tick_parallelism"] = args.durable_tick_parallelism
         if args.durable_handoff_batch:
             settings["durable_handoff_batch"] = True
+        if args.durable_target_commit:
+            settings["durable_target_commit"] = True
         config.write_text(json.dumps(settings))
         config.chmod(0o600)
         checks = []
@@ -260,6 +262,8 @@ def main():
                         help="maximum concurrent slow jobs per durable Worker tick (engine default 4)")
     parser.add_argument("--durable-handoff-batch", action="store_true",
                         help="batch pure fixed-tick handoffs in the durable Worker")
+    parser.add_argument("--durable-target-commit", action="store_true",
+                        help="let the target finalize prepared pure motion batches (requires --durable-handoff-batch)")
     parser.add_argument("--world-size", type=int, default=4096)
     parser.add_argument("--chunk-size", type=int, default=16)
     parser.add_argument("--tick-hz", type=int, default=20)
@@ -273,6 +277,8 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--timeout", type=int, default=180, help="maximum seconds per bot process")
     args = parser.parse_args()
+    if args.durable_target_commit and not args.durable_handoff_batch:
+        parser.error("--durable-target-commit requires --durable-handoff-batch")
     if args.duration is None:
         args.duration = "3s"
     if args.profile_worker is not None and not 0 <= args.profile_worker < min(args.workers):

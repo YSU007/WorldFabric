@@ -70,6 +70,7 @@ type Config struct {
 	RevisionedWorkIndex    bool               `json:"revisioned_work_index,omitempty"`
 	DurableTickParallelism int                `json:"durable_tick_parallelism,omitempty"`
 	DurableHandoffBatch    bool               `json:"durable_handoff_batch,omitempty"`
+	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
 }
 
@@ -103,6 +104,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 		c.TickInterval <= 0 || c.EventLimit <= 0 || c.HistoryLimit <= 0 ||
 		c.CacheLimit <= 0 || c.CacheMaxAge <= 0 {
 		return nil, errors.New("invalid mesh configuration")
+	}
+	if c.DurableTargetCommit && !c.DurableHandoffBatch {
+		return nil, errors.New("durable_target_commit requires durable_handoff_batch")
 	}
 	if c.RevisionedWorkIndex && !c.ScopedWorkIndex {
 		return nil, errors.New("revisioned_work_index requires scoped_work_index")

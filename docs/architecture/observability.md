@@ -14,6 +14,7 @@ curl --fail http://127.0.0.1:9090/metrics
 |---|---|
 | HTTP 请求、错误和累计延迟桶 | `dwe_http_requests_total`、`dwe_http_request_errors_total`、`dwe_http_request_duration_seconds_bucket` |
 | 实体、缓存副本与待处理计时器 | `dwe_world_real_entities`、`dwe_world_cached_ghosts`、`dwe_world_pending_timers` |
+| Chunk 缓存的载荷、条目及线性一致命中 | `dwe_world_chunk_cache_bytes`、`dwe_world_chunk_cache_entries`、`dwe_world_chunk_cache_hits_total`、`dwe_world_chunk_cache_loads_total` |
 | 最近一次处理耗时与调度滞后 | `dwe_world_latest_tick_seconds`、`dwe_world_latest_tick_lag_seconds` |
 | 持久 Tick 阶段耗时与失败原因 | `dwe_world_durable_tick_stage_duration_seconds`、`dwe_world_durable_tick_stage_failures_total` |
 | 同 Cell 批量运动回执与分批 | `dwe_world_motion_batch_acknowledged_total`、`dwe_world_motion_batch_rows_acknowledged_total`、`dwe_world_motion_batch_splits_total`、`dwe_world_motion_batch_unknown_total` |

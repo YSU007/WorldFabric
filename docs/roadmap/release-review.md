@@ -5,7 +5,7 @@
 | 验收项 | 当前证据 |
 |---|---|
 | 1. 一张地图跨物理节点 | 本机独立 Worker 的同世界查询、迁移与节点矩阵已经验证。远端验收工具可核验运维提供的主机清单和真实交接见证。独立物理部署待运行。 |
-| 2. Chunk 与 Cell 解耦 | 固定 Chunk、动态 Cell、拓扑改派和快照恢复均有集成测试。 |
+| 2. Chunk 与 Cell 解耦 | 固定 Chunk、动态 Cell、拓扑改派和快照恢复均有集成测试。持久 Chunk 加载可按预算保留载荷，并用集群身份及当前键修订重验证。 [原生缓存证据](../benchmark/phase-9-proved-chunk-cache.md) |
 | 3. 独立可迁移权威 | 权威目录持有 Node、Cell、Epoch 和 Fence。真实 Worker 完成跨区、目标就绪及恢复提交。 |
 | 4. 自动 Real/Ghost 生命周期 | 进程内边界、显式句柄、区域订阅及路径预测共享 Ghost 生命周期。远端区域快照、版本化差量及区域缓存淘汰有程序化测试。原生进程测试验证供应端租约的共享、主动释放和失联回收。 [供应端验收](../benchmark/phase-9-supplier-replica-leases.md) [本地来源与拓扑回归](../benchmark/phase-9-local-ghost-interest.md) |
 | 5. 跨 Cell 与跨节点 AOI | 回环多 Worker 查询、迁移期间去重、丢包与重同步，以及大于单帧的分页通过测试。MMO Gateway 的回环用例验证两个会话共享同一远端区域及逐级释放。 [进程证据](../benchmark/phase-9-gateway-retained-regions.md) |
@@ -18,10 +18,10 @@
 | 12. Hybrid | 本地混合时钟与持久 Worker 的运动和事件路径有测试。 |
 | 13. Camera AOI 与 LOD | 矩形、圆形、多边形和 Chunk 区域已实现。SLG 用可配置层级投影与聚合，战争迷雾先于投影执行。 原生 Worker 验证保留矩形与 Chunk 候选、远端轨迹插值及 TTL 回收。 [SLG 订阅证据](../benchmark/phase-9-slg-retained-camera.md) |
 | 14. 持久任务和恢复 | Chunk、快照、命令日志、ID 高水位和计时器存在持久恢复程序。启用 V2 与热行证明的存储恢复到新三成员集群，切点回执与计时器通过实测。日志支持固定快照与有界归并，迁移终态可按原 MigrationID 查询。到期 SLG 定时器在跨区提交响应丢失及两端重启后保持一次结算。 [定时器移交证据](../benchmark/phase-9-typed-motion-and-timer-handoff.md#到期定时器触发权威移交) · [恢复协议](../architecture/persistence-recovery.md) · [恢复证据](../benchmark/phase-9-live-recovery-evidence.md#快照恢复) |
-| 15. 可验证故障恢复 | 真实 etcd 多数派故障、离线快照、配额拒写。在途运动移交丢弃 Commit 响应并失去多数派，恢复后核对原迁移、单次位移、计时器、旧 Fence 和业务回执。租约模式验证 Kill 后接管、旧实例拒写、少数派禁止接管、源租约丢失后的 Ready 移交，以及候选分批扫描中和发布前被杀后按同一 ChangeID 恢复，含同 NodeID 重启与其他同 Cell 候选接替。操作员验收入口用原 Gateway 会话、线性一致回执和探测时钟验证硬停后的接管。 [演练证据](../benchmark/phase-9-operator-acceptance.md) |
+| 15. 可验证故障恢复 | 真实 etcd 多数派故障、离线快照、配额拒写。原生投票成员 WAL 损坏后保持多数派写入，通过 learner 恢复投票人数。 [存储故障证据](../benchmark/phase-8-damaged-voter-results.md)在途运动移交丢弃 Commit 响应并失去多数派，恢复后核对原迁移、单次位移、计时器、旧 Fence 和业务回执。租约模式验证 Kill 后接管、旧实例拒写、少数派禁止接管、源租约丢失后的 Ready 移交，以及候选分批扫描中和发布前被杀后按同一 ChangeID 恢复，含同 NodeID 重启与其他同 Cell 候选接替。操作员验收入口用原 Gateway 会话、线性一致回执和探测时钟验证硬停后的接管。 [演练证据](../benchmark/phase-9-operator-acceptance.md) |
 | 16. 两种 Profile 共用内核 | `make demo` 运行 World Kernel、MMO 和 SLG 示例。 |
 | 17. 自动测试、压测、故障注入 | 单元、集成、真实进程、竞态、模糊、故障测试与 pprof、Trace、场景工具可复现。固定 Tick 与跨 Worker 移交有原生 OTLP 因果链验证。 [追踪证据](../benchmark/phase-9-worker-handoff-traces.md) |
-| 18. 多节点部署配置 | Compose 可启动多个 Worker 和三成员 etcd。提供多主机配置、TLS 运维步骤和远端验收入口。工具已通过回环烟测，指标采样绑定预检 Worker 实例，交换同主机运维端口会使预检失败。验收比较请求和实发工作负载，显式排期保留缺发与超时隙证据。 [排期证据](../benchmark/phase-9-operator-acceptance.md#固定供给量) [远端验收](../../deployments/ha/README.md#已部署多主机验收) · [指标身份验证](../benchmark/phase-9-live-recovery-evidence.md#远端验收的指标身份) |
+| 18. 多节点部署配置 | Compose 可启动多个 Worker 和三成员 etcd。提供多主机配置、TLS 运维步骤和远端验收入口。工具已通过回环烟测，指标采样绑定预检 Worker 实例，交换同主机运维端口会使预检失败。验收比较请求和实发工作负载，显式排期保留缺发与超时隙证据。本机 Compose 已执行存储网络分区，CI 有独立入口。 [容器故障验收](../benchmark/phase-9-compose-partition-results.md) [排期证据](../benchmark/phase-9-operator-acceptance.md#固定供给量) [远端验收](../../deployments/ha/README.md#已部署多主机验收) · [指标身份验证](../benchmark/phase-9-live-recovery-evidence.md#远端验收的指标身份) |
 | 19. 许可与来源 | 独立 Go 实现，研究引用、第三方运行时依赖和发布许可边界已记录。 [来源与许可](../research/license-analysis.md) |
 | 20. 成熟度用实证约束 | 保留逐场景的分位数、原始测量、失败和容量条件。生产环境数据仍缺。 |
 

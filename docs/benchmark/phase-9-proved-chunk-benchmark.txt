@@ -1,0 +1,50 @@
+macOS-26.5-arm64-arm-64bit-Mach-O
+Fri Nov 27 22:45:07 UTC 2026
+3479ea020aad38c202f1a47e381a35bc7e4387fa
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+paired round 1
+GOMAXPROCS=2 etcd --name=chunk-read-trial-1 --data-dir=/private/tmp/dwe-native-chunk-read.e1qnfng1/chunk-read-trial-1 --listen-client-urls=http://127.0.0.1:56501 --advertise-client-urls=http://127.0.0.1:56501 --listen-peer-urls=http://127.0.0.1:56502 --initial-advertise-peer-urls=http://127.0.0.1:56502 --initial-cluster=chunk-read-trial-1=http://127.0.0.1:56502 --initial-cluster-token=chunk-read-trial-1 --log-level=warn
+GOMAXPROCS=2 GOCACHE=/private/tmp/dwe-go-cache DWE_BENCH_ETCD=http://127.0.0.1:56501 go test -p 1 ./internal/authority -run '^$' -bench '^BenchmarkNativeChunkRead$' -benchmem -benchtime=128x -count=1 -v
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeChunkRead
+BenchmarkNativeChunkRead/full-128KiB
+BenchmarkNativeChunkRead/full-128KiB-2         	     128	   1049669 ns/op	         0 exact_http/op	    917459 p50-ns/op	   1389875 p95-ns/op	   1881750 p99-ns/op	         2.000 range_http/op	       300.0 request_B/op	    175534 response_B/op	  589758 B/op	     240 allocs/op
+BenchmarkNativeChunkRead/warm-proof-128KiB
+BenchmarkNativeChunkRead/warm-proof-128KiB-2   	     128	    198619 ns/op	         1.000 exact_http/op	    182500 p50-ns/op	    294583 p95-ns/op	    315417 p99-ns/op	         0 range_http/op	      1151 request_B/op	       691.0 response_B/op	   13047 B/op	     132 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	0.447s
+paired round 2
+GOMAXPROCS=2 etcd --name=chunk-read-trial-2 --data-dir=/private/tmp/dwe-native-chunk-read.e1qnfng1/chunk-read-trial-2 --listen-client-urls=http://127.0.0.1:56530 --advertise-client-urls=http://127.0.0.1:56530 --listen-peer-urls=http://127.0.0.1:56531 --initial-advertise-peer-urls=http://127.0.0.1:56531 --initial-cluster=chunk-read-trial-2=http://127.0.0.1:56531 --initial-cluster-token=chunk-read-trial-2 --log-level=warn
+GOMAXPROCS=2 GOCACHE=/private/tmp/dwe-go-cache DWE_BENCH_ETCD=http://127.0.0.1:56530 go test -p 1 ./internal/authority -run '^$' -bench '^BenchmarkNativeChunkRead$' -benchmem -benchtime=128x -count=1 -v
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeChunkRead
+BenchmarkNativeChunkRead/full-128KiB
+BenchmarkNativeChunkRead/full-128KiB-2         	     128	   1065966 ns/op	         0 exact_http/op	    903000 p50-ns/op	   1400125 p95-ns/op	   1879458 p99-ns/op	         2.000 range_http/op	       300.0 request_B/op	    175528 response_B/op	  590052 B/op	     240 allocs/op
+BenchmarkNativeChunkRead/warm-proof-128KiB
+BenchmarkNativeChunkRead/warm-proof-128KiB-2   	     128	    201607 ns/op	         1.000 exact_http/op	    190250 p50-ns/op	    269334 p95-ns/op	    347417 p99-ns/op	         0 range_http/op	      1151 request_B/op	       688.0 response_B/op	   13011 B/op	     132 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	0.457s
+paired round 3
+GOMAXPROCS=2 etcd --name=chunk-read-trial-3 --data-dir=/private/tmp/dwe-native-chunk-read.e1qnfng1/chunk-read-trial-3 --listen-client-urls=http://127.0.0.1:56547 --advertise-client-urls=http://127.0.0.1:56547 --listen-peer-urls=http://127.0.0.1:56548 --initial-advertise-peer-urls=http://127.0.0.1:56548 --initial-cluster=chunk-read-trial-3=http://127.0.0.1:56548 --initial-cluster-token=chunk-read-trial-3 --log-level=warn
+GOMAXPROCS=2 GOCACHE=/private/tmp/dwe-go-cache DWE_BENCH_ETCD=http://127.0.0.1:56547 go test -p 1 ./internal/authority -run '^$' -bench '^BenchmarkNativeChunkRead$' -benchmem -benchtime=128x -count=1 -v
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeChunkRead
+BenchmarkNativeChunkRead/full-128KiB
+BenchmarkNativeChunkRead/full-128KiB-2         	     128	   1107173 ns/op	         0 exact_http/op	    907667 p50-ns/op	   1668333 p95-ns/op	   1943083 p99-ns/op	         2.000 range_http/op	       300.0 request_B/op	    175530 response_B/op	  589806 B/op	     240 allocs/op
+BenchmarkNativeChunkRead/warm-proof-128KiB
+BenchmarkNativeChunkRead/warm-proof-128KiB-2   	     128	    189334 ns/op	         1.000 exact_http/op	    179542 p50-ns/op	    278625 p95-ns/op	    314041 p99-ns/op	         0 range_http/op	      1151 request_B/op	       689.0 response_B/op	   12987 B/op	     132 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	0.455s

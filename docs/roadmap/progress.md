@@ -1068,3 +1068,29 @@
 | Known Limitations | 演练覆盖单 Actor、存活的 Gateway 和存储多数派。 |
 | Risks | 操作者执行和探测间隔包含在上界中。容量和物理故障域需单独验证。 |
 | Next Phase | 在授权的独立多主机环境执行固定供给量及故障验收。 |
+
+### Phase 8 · 持久盘故障后的投票成员补员
+
+| 项 | 结果 |
+|---|---|
+| Completed | 原生 etcd 拒绝受损 WAL。在线多数派继续服务，原集群通过 learner 恢复投票人数。 |
+| Code Changes | 新增独立临时数据目录故障与成员替换测试。 |
+| Architecture Decisions | 保留原多数派和严格重配置检查。替代成员从健康原集群追平。 |
+| Test Results | 普通及子进程竞态通过，覆盖已确认回执、旧 Fence、到期计时器和成员身份。 [存储故障证据](../benchmark/phase-8-damaged-voter-results.md) |
+| Benchmark Results | 记录补员和状态证据。 |
+| Known Limitations | 故障注入改变停机成员的测试 WAL。 |
+| Risks | 物理介质故障和跨机网络同时发生时的恢复目标需部署验证。 |
+| Next Phase | 通过独立故障域收集多数派恢复时间。 |
+
+### Phase 9 · Chunk 缓存和容器链路故障
+
+| 项 | 结果 |
+|---|---|
+| Completed | 持久 Chunk 可有界缓存。真实 Compose 验证单 Worker 存储链路中断与原 ID 恢复。 |
+| Code Changes | 新增线性一致读证明、地图载荷 LRU、指标和隔离 Compose 工具。增加单独 CI job。 |
+| Architecture Decisions | 使用 ClusterID 和同一快照的键修订绑定缓存复用。故障测量保留应用网络与多数派。 |
+| Test Results | 覆盖跨 Worker 刷新、存储不可用、容器隔离和命令回执对账。 [缓存证据](../benchmark/phase-9-proved-chunk-cache.md) · [容器证据](../benchmark/phase-9-compose-partition-results.md) |
+| Benchmark Results | 稳定 Chunk 的存储读取对照包含原始字节数、分配与分位延迟。 |
+| Known Limitations | 缓存优化覆盖持久存储读取。容器运行在同机的网络命名空间。 |
+| Risks | 跨机存储延迟、热点载荷分布和真实物理故障仍需目标环境测量。 |
+| Next Phase | 验收独立故障域，以及负载下的全链路表现。 |

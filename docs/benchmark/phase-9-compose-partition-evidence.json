@@ -1,0 +1,479 @@
+{
+  "committed_tool_repeat_summary": {
+    "authority_addresses": {
+      "store": "192.168.97.4",
+      "store-b": "192.168.97.3",
+      "store-c": "192.168.97.2"
+    },
+    "authority_bridge": "dwe-cut-c08184dd19024aadaca8e93184888608_authority-db",
+    "detached_voter_reachability": {
+      "store": true,
+      "store-b": true,
+      "store-c": true
+    },
+    "east": {
+      "cell": "east",
+      "endpoint": "http://east:8080",
+      "entity": 2,
+      "epoch": 1,
+      "incarnation": "42ec816044d72b132a305184c21512e2",
+      "node": "east"
+    },
+    "git_commit": "3479ea020aad38c202f1a47e381a35bc7e4387fa",
+    "namespace_host_routes_used": true,
+    "project": "dwe-cut-c08184dd19024aadaca8e93184888608",
+    "scope": "local Docker bridge",
+    "status": "passed",
+    "west": {
+      "cell": "west",
+      "endpoint": "http://west:8080",
+      "entity": 1,
+      "epoch": 1,
+      "incarnation": "7a890b3769f3b48de75b9d4490cd723a",
+      "node": "west"
+    },
+    "west_container": {
+      "id": "0ba16a8a483fefa961e8ca6df1c2f14d59f2b475f2767bb16e18a1311883275d",
+      "pid": 141604,
+      "restart_count": 0,
+      "running": true,
+      "start": "2026-11-27T22:49:55.541812579Z"
+    }
+  },
+  "selected_raw_steps": {
+    "add-west-route-store": {
+      "exit_code": 0,
+      "label": "add-west-route-store",
+      "stderr": "",
+      "stdout": ""
+    },
+    "add-west-route-store-b": {
+      "exit_code": 0,
+      "label": "add-west-route-store-b",
+      "stderr": "",
+      "stdout": ""
+    },
+    "add-west-route-store-c": {
+      "exit_code": 0,
+      "label": "add-west-route-store-c",
+      "stderr": "",
+      "stdout": ""
+    },
+    "after-east-to-west": {
+      "exit_code": 0,
+      "label": "after-east-to-west",
+      "stderr": "Connecting to west:8080 (192.168.107.3:8080)\nsaving to '/dev/null'\nnull                 100% |********************************|     2  0:00:00 ETA\n'/dev/null' saved\n",
+      "stdout": ""
+    },
+    "after-west-to-east": {
+      "exit_code": 0,
+      "label": "after-west-to-east",
+      "stderr": "Connecting to east:8080 (192.168.107.2:8080)\nsaving to '/dev/null'\nnull                 100% |********************************|     2  0:00:00 ETA\n'/dev/null' saved\n",
+      "stdout": ""
+    },
+    "after-west-to-store": {
+      "exit_code": 0,
+      "label": "after-west-to-store",
+      "stderr": "Connecting to 192.168.97.2:2379 (192.168.97.2:2379)\nsaving to '/dev/null'\nnull                 100% |********************************|     3  0:00:00 ETA\n'/dev/null' saved\n",
+      "stdout": ""
+    },
+    "after-west-to-store-b": {
+      "exit_code": 0,
+      "label": "after-west-to-store-b",
+      "stderr": "Connecting to 192.168.97.3:2379 (192.168.97.3:2379)\nsaving to '/dev/null'\nnull                 100% |********************************|     3  0:00:00 ETA\n'/dev/null' saved\n",
+      "stdout": ""
+    },
+    "after-west-to-store-c": {
+      "exit_code": 0,
+      "label": "after-west-to-store-c",
+      "stderr": "Connecting to 192.168.97.4:2379 (192.168.97.4:2379)\nsaving to '/dev/null'\nnull                 100% |********************************|     3  0:00:00 ETA\n'/dev/null' saved\n",
+      "stdout": ""
+    },
+    "before-east-to-west": {
+      "exit_code": 0,
+      "label": "before-east-to-west",
+      "stderr": "Connecting to west:8080 (192.168.107.3:8080)\nsaving to '/dev/null'\nnull                 100% |********************************|     2  0:00:00 ETA\n'/dev/null' saved\n",
+      "stdout": ""
+    },
+    "before-west-to-east": {
+      "exit_code": 0,
+      "label": "before-west-to-east",
+      "stderr": "Connecting to east:8080 (192.168.107.2:8080)\nsaving to '/dev/null'\nnull                 100% |********************************|     2  0:00:00 ETA\n'/dev/null' saved\n",
+      "stdout": ""
+    },
+    "before-west-to-store": {
+      "exit_code": 0,
+      "label": "before-west-to-store",
+      "stderr": "Connecting to 192.168.97.2:2379 (192.168.97.2:2379)\nsaving to '/dev/null'\nnull                 100% |********************************|     3  0:00:00 ETA\n'/dev/null' saved\n",
+      "stdout": ""
+    },
+    "before-west-to-store-b": {
+      "exit_code": 0,
+      "label": "before-west-to-store-b",
+      "stderr": "Connecting to 192.168.97.3:2379 (192.168.97.3:2379)\nsaving to '/dev/null'\nnull                 100% |********************************|     3  0:00:00 ETA\n'/dev/null' saved\n",
+      "stdout": ""
+    },
+    "before-west-to-store-c": {
+      "exit_code": 0,
+      "label": "before-west-to-store-c",
+      "stderr": "Connecting to 192.168.97.4:2379 (192.168.97.4:2379)\nsaving to '/dev/null'\nnull                 100% |********************************|     3  0:00:00 ETA\n'/dev/null' saved\n",
+      "stdout": ""
+    },
+    "cleanup-disposable-project": {
+      "exit_code": 0,
+      "label": "cleanup-disposable-project",
+      "stderr": " Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-east-1 Stopping \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-west-1 Stopping \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-west-1 Stopped \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-west-1 Removing \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-west-1 Removed \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-east-1 Stopped \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-east-1 Removing \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-east-1 Removed \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-authority-ready-1 Stopping \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-authority-ready-1 Stopped \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-authority-ready-1 Removing \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-authority-ready-1 Removed \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-store-b-1 Stopping \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-store-c-1 Stopping \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-store-1 Stopping \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-store-c-1 Stopped \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-store-c-1 Removing \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-store-c-1 Removed \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-store-b-1 Stopped \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-store-b-1 Removing \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-store-b-1 Removed \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-store-1 Stopped \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-store-1 Removing \n Container dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b-store-1 Removed \n Volume dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b_authority-ha-b Removing \n Volume dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b_authority-ha-c Removing \n Network dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b_authority-db Removing \n Network dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b_default Removing \n Volume dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b_authority-ha-b Removed \n Volume dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b_authority-ha-c Removed \n Volume dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b_authority-ha-a Removing \n Volume dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b_authority-ha-a Removed \n Network dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b_authority-db Removed \n Network dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b_default Removed \n",
+      "stdout": ""
+    },
+    "cut-east-to-west": {
+      "exit_code": 0,
+      "label": "cut-east-to-west",
+      "stderr": "Connecting to west:8080 (192.168.107.3:8080)\nsaving to '/dev/null'\nnull                 100% |********************************|     2  0:00:00 ETA\n'/dev/null' saved\n",
+      "stdout": ""
+    },
+    "cut-west-to-east": {
+      "exit_code": 0,
+      "label": "cut-west-to-east",
+      "stderr": "Connecting to east:8080 (192.168.107.2:8080)\nsaving to '/dev/null'\nnull                 100% |********************************|     2  0:00:00 ETA\n'/dev/null' saved\n",
+      "stdout": ""
+    },
+    "cut-west-to-store": {
+      "exit_code": 1,
+      "label": "cut-west-to-store",
+      "stderr": "Connecting to 192.168.97.2:2379 (192.168.97.2:2379)\nwget: can't connect to remote host (192.168.97.2): Invalid argument\n",
+      "stdout": ""
+    },
+    "cut-west-to-store-b": {
+      "exit_code": 1,
+      "label": "cut-west-to-store-b",
+      "stderr": "Connecting to 192.168.97.3:2379 (192.168.97.3:2379)\nwget: can't connect to remote host (192.168.97.3): Invalid argument\n",
+      "stdout": ""
+    },
+    "cut-west-to-store-c": {
+      "exit_code": 1,
+      "label": "cut-west-to-store-c",
+      "stderr": "Connecting to 192.168.97.4:2379 (192.168.97.4:2379)\nwget: can't connect to remote host (192.168.97.4): Invalid argument\n",
+      "stdout": ""
+    },
+    "del-west-route-store": {
+      "exit_code": 0,
+      "label": "del-west-route-store",
+      "stderr": "",
+      "stdout": ""
+    },
+    "del-west-route-store-b": {
+      "exit_code": 0,
+      "label": "del-west-route-store-b",
+      "stderr": "",
+      "stdout": ""
+    },
+    "del-west-route-store-c": {
+      "exit_code": 0,
+      "label": "del-west-route-store-c",
+      "stderr": "",
+      "stdout": ""
+    },
+    "detached-east-to-west": {
+      "exit_code": 0,
+      "label": "detached-east-to-west",
+      "stderr": "Connecting to west:8080 (192.168.107.3:8080)\nsaving to '/dev/null'\nnull                 100% |********************************|     2  0:00:00 ETA\n'/dev/null' saved\n",
+      "stdout": ""
+    },
+    "detached-west-to-east": {
+      "exit_code": 0,
+      "label": "detached-west-to-east",
+      "stderr": "Connecting to east:8080 (192.168.107.2:8080)\nsaving to '/dev/null'\nnull                 100% |********************************|     2  0:00:00 ETA\n'/dev/null' saved\n",
+      "stdout": ""
+    },
+    "detached-west-to-store": {
+      "exit_code": 0,
+      "label": "detached-west-to-store",
+      "stderr": "Connecting to 192.168.97.2:2379 (192.168.97.2:2379)\nsaving to '/dev/null'\nnull                 100% |********************************|     3  0:00:00 ETA\n'/dev/null' saved\n",
+      "stdout": ""
+    },
+    "detached-west-to-store-b": {
+      "exit_code": 0,
+      "label": "detached-west-to-store-b",
+      "stderr": "Connecting to 192.168.97.3:2379 (192.168.97.3:2379)\nsaving to '/dev/null'\nnull                 100% |********************************|     3  0:00:00 ETA\n'/dev/null' saved\n",
+      "stdout": ""
+    },
+    "detached-west-to-store-c": {
+      "exit_code": 0,
+      "label": "detached-west-to-store-c",
+      "stderr": "Connecting to 192.168.97.4:2379 (192.168.97.4:2379)\nsaving to '/dev/null'\nnull                 100% |********************************|     3  0:00:00 ETA\n'/dev/null' saved\n",
+      "stdout": ""
+    },
+    "disconnect-west-store-bridge": {
+      "exit_code": 0,
+      "label": "disconnect-west-store-bridge",
+      "stderr": "",
+      "stdout": ""
+    },
+    "east-ready-cut": {
+      "endpoint": "http://127.0.0.1:32782",
+      "http_status": 200,
+      "label": "east-ready-cut",
+      "path": "/readyz",
+      "response": {}
+    },
+    "east-record-before": {
+      "exit_code": 0,
+      "label": "east-record-before",
+      "stderr": "",
+      "stdout": "{\"entity\":2,\"node\":\"east\",\"cell\":\"east\",\"epoch\":1,\"record_revision\":6,\"version\":1,\"view_version\":1,\"deleted\":false,\"position\":{\"X\":8,\"Y\":0},\"velocity\":{\"X\":0,\"Y\":0},\"receipts\":[{\"id\":\"command:east-control\",\"found\":false}]}\n"
+    },
+    "east-record-cut": {
+      "exit_code": 0,
+      "label": "east-record-cut",
+      "stderr": "",
+      "stdout": "{\"entity\":2,\"node\":\"east\",\"cell\":\"east\",\"epoch\":1,\"record_revision\":7,\"version\":2,\"view_version\":2,\"deleted\":false,\"position\":{\"X\":9,\"Y\":0},\"velocity\":{\"X\":0,\"Y\":0},\"receipts\":[{\"id\":\"command:east-control\",\"found\":true,\"revision\":7,\"outcome\":\"applied\",\"owner\":\"east\",\"epoch\":1,\"version\":2,\"view_version\":2}]}\n"
+    },
+    "east-write-cut": {
+      "endpoint": "http://127.0.0.1:32782",
+      "http_status": 200,
+      "label": "east-write-cut",
+      "path": "/v2/command",
+      "response": {
+        "cell": "east",
+        "endpoint": "http://east:8080",
+        "entity": 2,
+        "epoch": 1,
+        "incarnation": "ddd9b5a06659a09bb4bf7d2d92676c33",
+        "node": "east"
+      }
+    },
+    "quorum-cut": {
+      "exit_code": 0,
+      "label": "quorum-cut",
+      "stderr": "",
+      "stdout": "[{\"endpoint\":\"http://store:2379\",\"health\":true,\"took\":\"3.626118ms\"},{\"endpoint\":\"http://store-b:2379\",\"health\":true,\"took\":\"3.681951ms\"},{\"endpoint\":\"http://store-c:2379\",\"health\":true,\"took\":\"3.702659ms\"}]\n"
+    },
+    "reconnect-west-store-bridge": {
+      "exit_code": 0,
+      "label": "reconnect-west-store-bridge",
+      "stderr": "",
+      "stdout": ""
+    },
+    "remove-disposable-image": {
+      "exit_code": 0,
+      "label": "remove-disposable-image",
+      "stderr": "",
+      "stdout": "Untagged: dwe-compose-cut:0e2bbdc782b7439587ac2f61e7daf56b\nDeleted: sha256:2c614c28ca24adc0c22e42faa0bb151ec4bd8f721cd99b129db92f2920be7ef4\n"
+    },
+    "spawn-east": {
+      "endpoint": "http://127.0.0.1:32782",
+      "http_status": 200,
+      "label": "spawn-east",
+      "path": "/v1/spawn",
+      "response": {
+        "cell": "east",
+        "endpoint": "http://east:8080",
+        "entity": 2,
+        "epoch": 1,
+        "incarnation": "ddd9b5a06659a09bb4bf7d2d92676c33",
+        "node": "east"
+      }
+    },
+    "spawn-west": {
+      "endpoint": "http://127.0.0.1:32783",
+      "http_status": 200,
+      "label": "spawn-west",
+      "path": "/v1/spawn",
+      "response": {
+        "cell": "west",
+        "endpoint": "http://west:8080",
+        "entity": 1,
+        "epoch": 1,
+        "incarnation": "5b55efe196fa7168f90263ead765eec6",
+        "node": "west"
+      }
+    },
+    "three-voters": {
+      "exit_code": 0,
+      "label": "three-voters",
+      "stderr": "",
+      "stdout": "{\"header\":{\"cluster_id\":10738446396854719322,\"member_id\":15187579011635884034,\"raft_term\":2},\"members\":[{\"ID\":2547291641884936371,\"name\":\"authority-b\",\"peerURLs\":[\"http://store-b:2380\"],\"clientURLs\":[\"http://store-b:2379\"]},{\"ID\":12498031701647658421,\"name\":\"authority-c\",\"peerURLs\":[\"http://store-c:2380\"],\"clientURLs\":[\"http://store-c:2379\"]},{\"ID\":15187579011635884034,\"name\":\"authority-a\",\"peerURLs\":[\"http://store:2380\"],\"clientURLs\":[\"http://store:2379\"]}]}\n"
+    },
+    "west-advance": {
+      "endpoint": "http://127.0.0.1:32783",
+      "http_status": 200,
+      "label": "west-advance",
+      "path": "/v2/command",
+      "response": {
+        "cell": "west",
+        "endpoint": "http://west:8080",
+        "entity": 1,
+        "epoch": 1,
+        "incarnation": "5b55efe196fa7168f90263ead765eec6",
+        "node": "west"
+      }
+    },
+    "west-after": {
+      "id": "a882a500539ea7d3de39e13d11e8033e7b348d034c131291d79fceee04457e9a",
+      "network_peers": [
+        "dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b_authority-db",
+        "dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b_default"
+      ],
+      "pid": 137634,
+      "restart_count": 0,
+      "start": "2026-11-27T22:43:56.046648425Z"
+    },
+    "west-before": {
+      "id": "a882a500539ea7d3de39e13d11e8033e7b348d034c131291d79fceee04457e9a",
+      "network_peers": [
+        "dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b_authority-db",
+        "dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b_default"
+      ],
+      "pid": 137634,
+      "restart_count": 0,
+      "start": "2026-11-27T22:43:56.046648425Z"
+    },
+    "west-cut": {
+      "id": "a882a500539ea7d3de39e13d11e8033e7b348d034c131291d79fceee04457e9a",
+      "network_peers": [
+        "dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b_default"
+      ],
+      "pid": 137634,
+      "restart_count": 0,
+      "start": "2026-11-27T22:43:56.046648425Z"
+    },
+    "west-health-cut": {
+      "endpoint": "http://127.0.0.1:32783",
+      "http_status": 200,
+      "label": "west-health-cut",
+      "path": "/healthz",
+      "response": {}
+    },
+    "west-ready-after": {
+      "endpoint": "http://127.0.0.1:32783",
+      "http_status": 200,
+      "label": "west-ready-after",
+      "path": "/readyz",
+      "response": {}
+    },
+    "west-ready-before": {
+      "endpoint": "http://127.0.0.1:32783",
+      "http_status": 200,
+      "label": "west-ready-before",
+      "path": "/readyz",
+      "response": {}
+    },
+    "west-ready-cut": {
+      "endpoint": "http://127.0.0.1:32783",
+      "http_status": 503,
+      "label": "west-ready-cut",
+      "path": "/readyz"
+    },
+    "west-record-advance": {
+      "exit_code": 0,
+      "label": "west-record-advance",
+      "stderr": "",
+      "stdout": "{\"entity\":1,\"node\":\"west\",\"cell\":\"west\",\"epoch\":1,\"record_revision\":9,\"version\":3,\"view_version\":3,\"deleted\":false,\"position\":{\"X\":-6,\"Y\":0},\"velocity\":{\"X\":0,\"Y\":0},\"receipts\":[{\"id\":\"command:west-cut\",\"found\":true,\"revision\":8,\"outcome\":\"applied\",\"owner\":\"west\",\"epoch\":1,\"version\":2,\"view_version\":2}]}\n"
+    },
+    "west-record-before": {
+      "exit_code": 0,
+      "label": "west-record-before",
+      "stderr": "",
+      "stdout": "{\"entity\":1,\"node\":\"west\",\"cell\":\"west\",\"epoch\":1,\"record_revision\":5,\"version\":1,\"view_version\":1,\"deleted\":false,\"position\":{\"X\":-8,\"Y\":0},\"velocity\":{\"X\":0,\"Y\":0},\"receipts\":[{\"id\":\"command:west-cut\",\"found\":false}]}\n"
+    },
+    "west-record-before-retry": {
+      "exit_code": 0,
+      "label": "west-record-before-retry",
+      "stderr": "",
+      "stdout": "{\"entity\":1,\"node\":\"west\",\"cell\":\"west\",\"epoch\":1,\"record_revision\":5,\"version\":1,\"view_version\":1,\"deleted\":false,\"position\":{\"X\":-8,\"Y\":0},\"velocity\":{\"X\":0,\"Y\":0},\"receipts\":[{\"id\":\"command:west-cut\",\"found\":false}]}\n"
+    },
+    "west-record-cut": {
+      "exit_code": 0,
+      "label": "west-record-cut",
+      "stderr": "",
+      "stdout": "{\"entity\":1,\"node\":\"west\",\"cell\":\"west\",\"epoch\":1,\"record_revision\":5,\"version\":1,\"view_version\":1,\"deleted\":false,\"position\":{\"X\":-8,\"Y\":0},\"velocity\":{\"X\":0,\"Y\":0},\"receipts\":[{\"id\":\"command:west-cut\",\"found\":false}]}\n"
+    },
+    "west-record-replay": {
+      "exit_code": 0,
+      "label": "west-record-replay",
+      "stderr": "",
+      "stdout": "{\"entity\":1,\"node\":\"west\",\"cell\":\"west\",\"epoch\":1,\"record_revision\":9,\"version\":3,\"view_version\":3,\"deleted\":false,\"position\":{\"X\":-6,\"Y\":0},\"velocity\":{\"X\":0,\"Y\":0},\"receipts\":[{\"id\":\"command:west-cut\",\"found\":true,\"revision\":8,\"outcome\":\"applied\",\"owner\":\"west\",\"epoch\":1,\"version\":2,\"view_version\":2}]}\n"
+    },
+    "west-record-retry": {
+      "exit_code": 0,
+      "label": "west-record-retry",
+      "stderr": "",
+      "stdout": "{\"entity\":1,\"node\":\"west\",\"cell\":\"west\",\"epoch\":1,\"record_revision\":8,\"version\":2,\"view_version\":2,\"deleted\":false,\"position\":{\"X\":-7,\"Y\":0},\"velocity\":{\"X\":0,\"Y\":0},\"receipts\":[{\"id\":\"command:west-cut\",\"found\":true,\"revision\":8,\"outcome\":\"applied\",\"owner\":\"west\",\"epoch\":1,\"version\":2,\"view_version\":2}]}\n"
+    },
+    "west-replay-original-id": {
+      "endpoint": "http://127.0.0.1:32783",
+      "http_status": 200,
+      "label": "west-replay-original-id",
+      "path": "/v2/command",
+      "response": {
+        "cell": "west",
+        "endpoint": "http://west:8080",
+        "entity": 1,
+        "epoch": 1,
+        "incarnation": "5b55efe196fa7168f90263ead765eec6",
+        "node": "west"
+      }
+    },
+    "west-retry-original-id": {
+      "endpoint": "http://127.0.0.1:32783",
+      "http_status": 200,
+      "label": "west-retry-original-id",
+      "path": "/v2/command",
+      "response": {
+        "cell": "west",
+        "endpoint": "http://west:8080",
+        "entity": 1,
+        "epoch": 1,
+        "incarnation": "5b55efe196fa7168f90263ead765eec6",
+        "node": "west"
+      }
+    },
+    "west-write-cut": {
+      "endpoint": "http://127.0.0.1:32783",
+      "http_status": 503,
+      "label": "west-write-cut",
+      "path": "/v2/command"
+    }
+  },
+  "summary": {
+    "authority_addresses": {
+      "store": "192.168.97.2",
+      "store-b": "192.168.97.3",
+      "store-c": "192.168.97.4"
+    },
+    "authority_bridge": "dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b_authority-db",
+    "detached_voter_reachability": {
+      "store": true,
+      "store-b": true,
+      "store-c": true
+    },
+    "east": {
+      "cell": "east",
+      "endpoint": "http://east:8080",
+      "entity": 2,
+      "epoch": 1,
+      "incarnation": "ddd9b5a06659a09bb4bf7d2d92676c33",
+      "node": "east"
+    },
+    "git_commit": "d69d5e28e30fcf00616f79c62fcf7296f2193a1b",
+    "namespace_host_routes_used": true,
+    "project": "dwe-cut-0e2bbdc782b7439587ac2f61e7daf56b",
+    "scope": "local Docker bridge",
+    "status": "passed",
+    "west": {
+      "cell": "west",
+      "endpoint": "http://west:8080",
+      "entity": 1,
+      "epoch": 1,
+      "incarnation": "5b55efe196fa7168f90263ead765eec6",
+      "node": "west"
+    },
+    "west_container": {
+      "id": "a882a500539ea7d3de39e13d11e8033e7b348d034c131291d79fceee04457e9a",
+      "pid": 137634,
+      "restart_count": 0,
+      "running": true,
+      "start": "2026-11-27T22:43:56.046648425Z"
+    }
+  }
+}

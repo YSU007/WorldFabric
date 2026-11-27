@@ -67,3 +67,5 @@ Event-driven 的到期行军可由定时任务直接触发跨 Cell 权威切换�
 
 
 操作员可用 `worldctl inspect-operations` 在一份线性一致快照内读取实体权威、可见版本、位置、速度和指定回执的元数据。命令接受一个实体和最多 16 个唯一回执键，缺失回执显式返回 `found=false`。该输出用于故障验收和复盘，包含活动布局校验，私有组件和 Fence 保留在持久记录中。 [部署演练](../../deployments/ha/README.md#gateway-原会话故障恢复验收)
+
+受损投票成员可从仍在服务的多数派重新同步。原生试验在停掉一个 fixture 成员后修改其临时 WAL，证实 etcd 拒绝该目录，再通过 learner 追平并晋升恢复原集群的投票人数。运行中的 Worker、已确认的命令和到期计时器均参与验证。 [故障证据](../benchmark/phase-8-damaged-voter-results.md)

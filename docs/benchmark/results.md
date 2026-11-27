@@ -161,3 +161,8 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [本机投票成员并行度试验](phase-9-etcd-role-pilot.md)。降低 etcd 并行度的等量窗口减少平均 CPU 和输入 P99，最慢 Worker 节拍仍低于观测门槛。
 
 - [供应端租约与 SLG 等量窗口](phase-9-supplier-replica-leases.md)。真实 Gateway 核对共享及失联时到期回收，四 Worker SLG 对照记录摄像机快照与租约指标。
+
+
+- [线性一致 Chunk 缓存](phase-9-proved-chunk-cache.md)。记录原生存储请求数、响应体积、分位延迟、分配及跨 Worker 刷新。
+
+- [投票成员 WAL 损坏补员](phase-8-damaged-voter-results.md)和[真实 Compose 存储链路分区](phase-9-compose-partition-results.md)。保留在线多数派、拒写、恢复和重放证据。

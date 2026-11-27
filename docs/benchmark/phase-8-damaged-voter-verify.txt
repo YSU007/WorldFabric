@@ -1,0 +1,16 @@
+$ go test ./tests/distributed -run '^TestAuthorityEtcdReplacesVoterWithDamagedWAL$' -count=1 -v
+=== RUN   TestAuthorityEtcdReplacesVoterWithDamagedWAL
+    ha_disk_recovery_test.go:63: original voter rejected its damaged WAL: bootstrap failed: proto: cannot parse invalid wire-format data
+    ha_disk_recovery_test.go:135: restored three voting endpoints in cluster e3ab9e6ea43c8bf1 by replacing 9be2d7aa5d5136d6 with 5bca607a76fe9610; surviving quorum write, receipts and one timer effect verified
+--- PASS: TestAuthorityEtcdReplacesVoterWithDamagedWAL (9.84s)
+PASS
+ok  	distributed_world_engine/tests/distributed	10.298s
+
+
+$ GOFLAGS=-race go test ./tests/distributed -run '^TestAuthorityEtcdReplacesVoterWithDamagedWAL$' -count=1 -v
+=== RUN   TestAuthorityEtcdReplacesVoterWithDamagedWAL
+    ha_disk_recovery_test.go:63: original voter rejected its damaged WAL: bootstrap failed: proto: cannot parse invalid wire-format data
+    ha_disk_recovery_test.go:135: restored three voting endpoints in cluster 81ac6a54d8f7165f by replacing 18241770cfdf6e25 with 238907826f56341a; surviving quorum write, receipts and one timer effect verified
+--- PASS: TestAuthorityEtcdReplacesVoterWithDamagedWAL (11.45s)
+PASS
+ok  	distributed_world_engine/tests/distributed	13.016s

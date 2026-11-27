@@ -174,3 +174,14 @@ tools/gateway_recovery_acceptance.py --execute-remote \
 操作者等待输出目录出现 `armed.json`。将该文件的 `nonce` 值单行写入临时文件，再原子重命名为 `fault-request`。工具重新核对原权威、回执与 Gateway 会话，并写入 `fault-permit.json`。等待同一 nonce 的许可后，在获准的测试环境执行源 Worker 硬停。确认已执行后按相同方式写入 `fault-applied`。保持备用 Worker、Gateway 和存储多数派在线，等待工具结束后再启动源进程。所有故障动作由操作者执行。
 
 `recovery.json` 记录接管前后权威、回执保留量、旧输入重放检查，以及从许可时刻起到首个成功输入和有效位置帧的客户端恢复上界。许可先于实际故障，操作者延迟和探测间隔都计入上界。`client-probes.jsonl` 保留单调时钟取样，可重算观察到的位置帧间隔。可加 `--max-recovery-ms` 设置本次允许的上界。可用 `--local-smoke` 完成本机回环演练。样本的回执丢失量按已确认的测试输入统计，独立物理故障域仍需现场证据。 [恢复验收和日志](../../docs/benchmark/phase-9-operator-acceptance.md)
+
+## 本机容器存储分区验收
+
+以下命令在本地 Docker Unix daemon 创建一次性项目。提供新的输出目录。脚本逐端点检查 West 的存储连通性、两侧 Worker 的应用链路、健康多数派的写入，以及 West 失败请求和原 ID 重放的权威记录。
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3 tools/compose_partition_smoke.py \
+  --output /tmp/dwe-compose-partition-run
+```
+
+若拆桥后部分 etcd 地址仍可达，脚本在测试 West 容器内按精确地址阻断网络并重新探测。重连前移除这些临时路由。输出目录保留探测及结果，项目资源随验收清理。 [原生容器证据](../../docs/benchmark/phase-9-compose-partition-results.md)

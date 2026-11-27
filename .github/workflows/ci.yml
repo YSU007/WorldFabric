@@ -31,3 +31,17 @@ jobs:
       - name: Test acceptance and capacity tooling
         run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools -p '*_test.py'
       - run: make fuzz
+
+  compose-partition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify a live Worker store-link partition
+        run: PYTHONDONTWRITEBYTECODE=1 python3 tools/compose_partition_smoke.py --output "$RUNNER_TEMP/dwe-compose-partition"
+      - name: Report the observed fault outcome
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/dwe-compose-partition/partition.json" ]; then
+            cat "$RUNNER_TEMP/dwe-compose-partition/partition.json"
+          fi

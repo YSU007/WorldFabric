@@ -16,4 +16,8 @@ World 持有世界标识、实体 ID 分配域和若干独立 Space。Space 定�
 
 地图字节在 HTTP JSON 中使用 Base64，持久层以二进制内容及版本保存。空间模拟写入独立走实体权威事务。
 
+持久 Worker 的 `chunk_cache_bytes` 可配置就地地图数据缓存的载荷字节预算，范围为 0 到 64 MiB。0 表示关闭。启用时每个 Worker 按最近使用淘汰，最多保留 1,024 个 Chunk。共享配置中的新字段需由支持该配置的进程加载。首读在一次 etcd 只读事务中获取网格和 Chunk。复用时在一次线性一致事务中比较两个键的修改修订，并验证存储集群标识。修订变化时从该事务读回完整状态。集群更换后重新获取完整状态。存储不可用时返回读取失败。
+
+缓存持有稳定 ChunkID 的数据。Cell 布局和实体权威通过各自协议切换。保持网格配置、权限及版本化写入契约，客户端接收的 Chunk 完整响应沿用现有 API。 [原生挂接和存储流量证据](../benchmark/phase-9-proved-chunk-cache.md)
+
 [本地运行时](local-multi-cell.md) · [持久化和快照](persistence-recovery.md)

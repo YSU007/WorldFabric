@@ -55,6 +55,7 @@ _MOTION_COUNTERS = {
     "dwe_world_motion_batch_rows_acknowledged_total": "rows_acknowledged",
     "dwe_world_motion_batch_splits_total": "splits",
     "dwe_world_motion_batch_unknown_total": "unknown",
+    "dwe_world_motion_batch_parallel_waves_total": "parallel_waves",
 }
 
 

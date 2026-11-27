@@ -115,10 +115,11 @@ func (c *loadCounters) writeTickStageMetrics(out io.Writer) {
 }
 
 type motionBatchCounters struct {
-	acknowledged atomic.Uint64
-	rows         atomic.Uint64
-	splits       atomic.Uint64
-	unknown      atomic.Uint64
+	acknowledged  atomic.Uint64
+	rows          atomic.Uint64
+	splits        atomic.Uint64
+	unknown       atomic.Uint64
+	parallelWaves atomic.Uint64
 }
 
 func (m *motionBatchCounters) writeMetrics(out io.Writer) {
@@ -129,6 +130,7 @@ func (m *motionBatchCounters) writeMetrics(out io.Writer) {
 	write("dwe_world_motion_batch_rows_acknowledged_total", "Entity motion steps with acknowledged results from same-cell batches.", m.rows.Load())
 	write("dwe_world_motion_batch_splits_total", "Definitively unapplied motion batch calls split into smaller groups.", m.splits.Load())
 	write("dwe_world_motion_batch_unknown_total", "Motion batch calls reporting an unknown commit outcome.", m.unknown.Load())
+	write("dwe_world_motion_batch_parallel_waves_total", "Waves containing more than one concurrently submitted same-cell motion batch.", m.parallelWaves.Load())
 }
 
 func (c *loadCounters) writeMotionLockWaitMetrics(out io.Writer) {

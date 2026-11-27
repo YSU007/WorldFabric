@@ -31,6 +31,9 @@ func captureMotionGroup(indices []int, jobIndex int) tickMotionGroup {
 func (n *Node) runMotionGroups(ctx context.Context, writer *authority.MotionWriter, records []authority.Record,
 	groups []tickMotionGroup, jobs []int, now time.Time,
 ) ([]int, bool, error) {
+	if len(groups) > 1 {
+		n.load.motionBatches.parallelWaves.Add(1)
+	}
 	run := func(group *tickMotionGroup) {
 		var pending [authority.MaxMotionBatch]authority.Record
 		for i, index := range group.indices {

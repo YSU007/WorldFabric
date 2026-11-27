@@ -53,3 +53,7 @@ DWE_BENCH_ETCD=http://127.0.0.1:12379 GOMAXPROCS=2 go test -p 1 \
 ```
 
 源码通过全库常规、竞态、Go vet、示例、Go 1.23 快速测试、迁移模糊测试及 Linux arm64、amd64 构建。 [验收日志](phase-9-target-finalize-verification.txt)
+
+## 真实新旧 Worker 混合运行
+
+在独立回环存储中同时运行试验源码和上一发布提交 `4c918bd` 的 `worldd`。旧 Worker 使用去掉新增字段的同样配置。MMO 烟测使用 1,000 实体、128 个移动玩家和 128 个观察者，运行 15 秒。新 Worker 的目标完成调用失败计数增加 92，旧 Worker 的未知路由 4xx 同样增加 92。旧 Worker 的传统批 Ready 增加 99 次成功，包含从新路径回退的请求。共完成 55 回合、14,190 次应用操作，错误为零。已用两种方式验证计数。本次用于协议兼容验收。 [报告及端点计数](phase-9-target-finalize-mixed.json)

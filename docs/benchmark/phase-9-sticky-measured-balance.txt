@@ -132,3 +132,42 @@ exit status 0
 python native_cases=4 repetitions=8 geometry=1,2,3 epoch=1,2,3 revisions=36,60
 
 awk native_cases=4 repetitions=8 geometry=1,2,3 epoch=1,2,3 revisions=36,60
+
+$ go test -p 3 ./...
+ok  	distributed_world_engine/cmd/bot	0.563s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+ok  	distributed_world_engine/cmd/gatewayd	0.778s
+ok  	distributed_world_engine/cmd/worldctl	1.148s
+ok  	distributed_world_engine/cmd/worldd	0.827s
+ok  	distributed_world_engine/engine/balance	0.929s
+ok  	distributed_world_engine/engine/entity	0.819s
+ok  	distributed_world_engine/engine/foundation	0.814s
+ok  	distributed_world_engine/engine/ghost	1.075s
+ok  	distributed_world_engine/engine/interest	1.036s
+ok  	distributed_world_engine/engine/movement	1.014s
+ok  	distributed_world_engine/engine/partition	1.061s
+ok  	distributed_world_engine/engine/profile	1.065s
+ok  	distributed_world_engine/engine/simulation	1.044s
+ok  	distributed_world_engine/engine/spatial	1.041s
+ok  	distributed_world_engine/engine/world	1.080s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	0.955s
+ok  	distributed_world_engine/internal/authority	1.060s
+ok  	distributed_world_engine/internal/authoritykv	23.130s
+ok  	distributed_world_engine/internal/gateway	0.902s
+ok  	distributed_world_engine/internal/meshdir	0.747s
+ok  	distributed_world_engine/internal/meshnode	0.699s
+ok  	distributed_world_engine/internal/meshreplica	0.435s
+ok  	distributed_world_engine/internal/ops	0.462s
+ok  	distributed_world_engine/internal/profilemesh	0.972s
+ok  	distributed_world_engine/internal/telemetry	0.597s
+ok  	distributed_world_engine/internal/transporttls	0.425s
+ok  	distributed_world_engine/internal/workload	0.693s
+ok  	distributed_world_engine/profiles/mmo	0.652s
+ok  	distributed_world_engine/profiles/slg	0.482s
+ok  	distributed_world_engine/protocol/mesh	0.453s
+ok  	distributed_world_engine/tests/chaos	1.461s
+ok  	distributed_world_engine/tests/distributed	582.698s
+ok  	distributed_world_engine/tests/integration	0.448s
+ok  	distributed_world_engine/tools/loadedrecovery	0.617s

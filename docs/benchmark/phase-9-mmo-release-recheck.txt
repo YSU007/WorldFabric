@@ -1,0 +1,28 @@
+Source 2fbba308b9a5763a713531f7348afb8670126e73
+
+prefetch-release-a started 2026-11-29T00:29:15+0800
+prefetch-release-a driver=0 verifier=0 ended=2026-11-29T00:32:18+0800
+prefetch-release-b started 2026-11-29T00:32:18+0800
+prefetch-release-b driver=0 verifier=0 ended=2026-11-29T00:35:23+0800
+
+Formal verifier, first window
+A1 node-2 18.951 Hz; inputs=24000; motion_rows=2250429; gate_exit=0; leader=capacity-2
+  capacity-0 follower wal_fsync: n=32810 mean=2.472 ms p99=(0.004, 0.008] s; backend_commit: n=1147 mean=8.244 ms p99=(0.016, 0.032] s
+  capacity-1 follower wal_fsync: n=32725 mean=2.475 ms p99=(0.004, 0.008] s; backend_commit: n=1145 mean=8.319 ms p99=(0.016, 0.032] s
+  capacity-2 leader wal_fsync: n=35993 mean=2.164 ms p99=(0.004, 0.008] s; backend_commit: n=1148 mean=8.149 ms p99=(0.016, 0.032] s
+
+Formal verifier, second window
+A1 node-6 18.841 Hz; inputs=24000; motion_rows=2247817; gate_exit=0; leader=capacity-2
+  capacity-0 follower wal_fsync: n=33096 mean=2.417 ms p99=(0.004, 0.008] s; backend_commit: n=1138 mean=8.377 ms p99=(0.032, 0.064] s
+  capacity-1 follower wal_fsync: n=32942 mean=2.406 ms p99=(0.004, 0.008] s; backend_commit: n=1140 mean=8.092 ms p99=(0.032, 0.064] s
+  capacity-2 leader wal_fsync: n=36137 mean=2.078 ms p99=(0.004, 0.008] s; backend_commit: n=1138 mean=8.800 ms p99=(0.032, 0.064] s
+
+Independent summary from raw worker-ticks.jsonl and Bot schedule
+prefetch-release-a rounds=24/24 overran_slot=0 input=24000 errors=0 min_hz=18.951186043898 marker_range_mean_median_ms=8.257453875440
+  attempted_reads=15706 canonical_requests=15990 changed_rows=315 failures=0 fallback_reads=7 full_rows=8832 handoffs=0 motion_rows=2250429 prefetch_attempted_reads=15699 prefetch_requested_rows=1004736 prefetch_reused_rows=1004736 proved_reads=15699
+  input {'p50': 41574402, 'p95': 71676911, 'p99': 103634862, 'p99_9': 214298824, 'max': 376178181}
+  observation_frame {'p50': 133602414, 'p95': 213296416, 'p99': 223165395, 'p99_9': 223165395, 'max': 223165395}
+prefetch-release-b rounds=24/24 overran_slot=0 input=24000 errors=0 min_hz=18.840694545841 marker_range_mean_median_ms=8.282240605112
+  attempted_reads=15677 canonical_requests=15963 changed_rows=323 failures=0 fallback_reads=7 full_rows=8832 handoffs=0 motion_rows=2247817 prefetch_attempted_reads=15670 prefetch_requested_rows=1002880 prefetch_reused_rows=1002880 proved_reads=15670
+  input {'p50': 39670783, 'p95': 72258234, 'p99': 121580878, 'p99_9': 294380309, 'max': 550554117}
+  observation_frame {'p50': 130504135, 'p95': 217711863, 'p99': 290539301, 'p99_9': 290539301, 'max': 290539301}

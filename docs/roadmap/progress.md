@@ -2000,7 +2000,7 @@
 | Code Changes | 增加测量规划、持久调度游标、迁入及创建围栏、拓扑进度及取消。 |
 | Architecture Decisions | 拆分原子发布几何、回执和持久任务。合并先守住待移除权威的入口，确认工作索引为空后发布几何。 |
 | Test Results | 原生多 Worker 验证自动拆分、真实权威转移、调度器进程重启及排空合并。竞态回归验证进程换代、丢回执、创建与迁入竞争和旧围栏拒绝。 |
-| Benchmark Results | 本轮记录功能与一致性。 [验收日志](../benchmark/phase-9-sticky-measured-balance.md) |
+| Benchmark Results | 标准 MMO 的两轮本机正式窗口均通过固定供给及 18 Hz。 [发布复验](../benchmark/phase-9-mmo-release-recheck.md) · [一致性验收](../benchmark/phase-9-sticky-measured-balance.md) |
 | Known Limitations | 每个命名空间逐个执行标量移交。动态 Cell 重启沿用原 NodeID。 |
 | Risks | 待移除 Worker 的入站请求暂缓。热点吞吐、排空恢复及物理故障域需在正式工作负载下验证。 |
-| Next Phase | 继续核对 MMO 设计负载的成功 Tick 和尾延迟门槛。 |
+| Next Phase | 在实际部署配置下复核持续工作负载、物理故障域及应用尾延迟。 |

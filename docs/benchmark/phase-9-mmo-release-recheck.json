@@ -1,0 +1,381 @@
+{
+  "build": {
+    "commit": "2fbba308b9a5763a713531f7348afb8670126e73",
+    "sha256": {
+      "worldd": "a4f3061e7a9561808bcdb18e5c67f47e32fc760b011d1d9c2fab23dabe5f538e",
+      "bot": "49e498a23df0a31b6731bcebc9c1c2b10131c672844800acc916d1594f0cd06d",
+      "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+    },
+    "gomaxprocs": 4,
+    "versions": {
+      "go": "go version go1.27.1 darwin/arm64",
+      "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+    },
+    "images": {
+      "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+      "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+      "ids": {
+        "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+        "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+      }
+    }
+  },
+  "trials": {
+    "prefetch-release-a": {
+      "driver_status": 0,
+      "verifier_status": 0,
+      "ended_at": "2026-11-29T00:32:18+0800",
+      "command": [
+        "--output",
+        "/evidence/capacity",
+        "--scenarios",
+        "mmo",
+        "--workers",
+        "8",
+        "--etcd-members",
+        "3",
+        "--etcd-wal-root",
+        "/bench-wal",
+        "--entities",
+        "10000",
+        "--observers",
+        "1000",
+        "--movers",
+        "1000",
+        "--duration",
+        "120s",
+        "--round-interval",
+        "5s",
+        "--max-bot-start-lag-ms",
+        "250",
+        "--batch-aoi",
+        "--revisioned-work-index",
+        "--fused-work-tick-read",
+        "--revision-hinted-work-tick-read",
+        "--durable-tick-parallelism",
+        "8",
+        "--world-size",
+        "4096",
+        "--chunk-size",
+        "16",
+        "--tick-hz",
+        "20",
+        "--tick-sample-ms",
+        "250",
+        "--min-worker-tick-hz",
+        "18",
+        "--seed",
+        "42",
+        "--timeout",
+        "240",
+        "--mmo-distribution",
+        "cross-all",
+        "--parallelism",
+        "16",
+        "--aoi-limit",
+        "512",
+        "--durable-handoff-batch",
+        "--durable-target-commit",
+        "--durable-motion-batch-size",
+        "94",
+        "--etcd-sample-ms",
+        "2000",
+        "--etcd-retention-seconds",
+        "60",
+        "--etcd-quota-backend-bytes",
+        "6442450944",
+        "--etcd-leader-read-preference",
+        "--durable-motion-ack-velocity",
+        "--durable-sticky-ownership",
+        "--sticky-motion-marker-delta",
+        "--sticky-motion-marker-prefetch"
+      ],
+      "schedule": {
+        "round_interval_ns": 5000000000,
+        "duration_requested_ns": 120000000000,
+        "rounds_requested": 24,
+        "rounds_completed": 24,
+        "started": 24,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 4483206,
+        "max_allowed_start_lag_ms": 250,
+        "failures": [],
+        "expected_input_attempts": 24000,
+        "input_attempts": 24000
+      },
+      "input": {
+        "attempts": 24000,
+        "errors": 0,
+        "successful_per_second": 200,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 41574402,
+          "p95": 71676911,
+          "p99": 103634862,
+          "p99_9": 214298824,
+          "max": 376178181
+        }
+      },
+      "observation_frame": {
+        "attempts": 24,
+        "errors": 0,
+        "successful_per_second": 0.2,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 133602414,
+          "p95": 213296416,
+          "p99": 223165395,
+          "p99_9": 223165395,
+          "max": 223165395
+        }
+      },
+      "workload_errors": 0,
+      "tick_gate": {
+        "min_success_hz": 18.0,
+        "min_coverage": 0.8,
+        "failures": []
+      },
+      "workers": {
+        "node-0": {
+          "covered_ns": 119781527799,
+          "successes": 2273,
+          "failures": 0,
+          "success_hz": 18.9762147951078,
+          "coverage": 0.998179398325
+        },
+        "node-1": {
+          "covered_ns": 119782278235,
+          "successes": 2271,
+          "failures": 0,
+          "success_hz": 18.959398948353122,
+          "coverage": 0.9981856519583333
+        },
+        "node-2": {
+          "covered_ns": 119781421318,
+          "successes": 2270,
+          "failures": 0,
+          "success_hz": 18.951186043898435,
+          "coverage": 0.9981785109833333
+        },
+        "node-3": {
+          "covered_ns": 119780334196,
+          "successes": 2271,
+          "failures": 0,
+          "success_hz": 18.95970666005905,
+          "coverage": 0.9981694516333334
+        },
+        "node-4": {
+          "covered_ns": 119780178785,
+          "successes": 2270,
+          "failures": 0,
+          "success_hz": 18.951382632969242,
+          "coverage": 0.9981681565416667
+        },
+        "node-5": {
+          "covered_ns": 119780297476,
+          "successes": 2273,
+          "failures": 0,
+          "success_hz": 18.976409709246497,
+          "coverage": 0.9981691456333334
+        },
+        "node-6": {
+          "covered_ns": 119780466727,
+          "successes": 2271,
+          "failures": 0,
+          "success_hz": 18.959685682107036,
+          "coverage": 0.9981705560583334
+        },
+        "node-7": {
+          "covered_ns": 119780334733,
+          "successes": 2367,
+          "failures": 0,
+          "success_hz": 19.761173695801013,
+          "coverage": 0.9981694561083333
+        }
+      },
+      "slowest_hz": 18.951186043898435,
+      "verified_raft_leader": "capacity-2",
+      "verified_raft_members": null
+    },
+    "prefetch-release-b": {
+      "driver_status": 0,
+      "verifier_status": 0,
+      "ended_at": "2026-11-29T00:35:23+0800",
+      "command": [
+        "--output",
+        "/evidence/capacity",
+        "--scenarios",
+        "mmo",
+        "--workers",
+        "8",
+        "--etcd-members",
+        "3",
+        "--etcd-wal-root",
+        "/bench-wal",
+        "--entities",
+        "10000",
+        "--observers",
+        "1000",
+        "--movers",
+        "1000",
+        "--duration",
+        "120s",
+        "--round-interval",
+        "5s",
+        "--max-bot-start-lag-ms",
+        "250",
+        "--batch-aoi",
+        "--revisioned-work-index",
+        "--fused-work-tick-read",
+        "--revision-hinted-work-tick-read",
+        "--durable-tick-parallelism",
+        "8",
+        "--world-size",
+        "4096",
+        "--chunk-size",
+        "16",
+        "--tick-hz",
+        "20",
+        "--tick-sample-ms",
+        "250",
+        "--min-worker-tick-hz",
+        "18",
+        "--seed",
+        "42",
+        "--timeout",
+        "240",
+        "--mmo-distribution",
+        "cross-all",
+        "--parallelism",
+        "16",
+        "--aoi-limit",
+        "512",
+        "--durable-handoff-batch",
+        "--durable-target-commit",
+        "--durable-motion-batch-size",
+        "94",
+        "--etcd-sample-ms",
+        "2000",
+        "--etcd-retention-seconds",
+        "60",
+        "--etcd-quota-backend-bytes",
+        "6442450944",
+        "--etcd-leader-read-preference",
+        "--durable-motion-ack-velocity",
+        "--durable-sticky-ownership",
+        "--sticky-motion-marker-delta",
+        "--sticky-motion-marker-prefetch"
+      ],
+      "schedule": {
+        "round_interval_ns": 5000000000,
+        "duration_requested_ns": 120000000000,
+        "rounds_requested": 24,
+        "rounds_completed": 24,
+        "started": 24,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 3913896,
+        "max_allowed_start_lag_ms": 250,
+        "failures": [],
+        "expected_input_attempts": 24000,
+        "input_attempts": 24000
+      },
+      "input": {
+        "attempts": 24000,
+        "errors": 0,
+        "successful_per_second": 200,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 39670783,
+          "p95": 72258234,
+          "p99": 121580878,
+          "p99_9": 294380309,
+          "max": 550554117
+        }
+      },
+      "observation_frame": {
+        "attempts": 24,
+        "errors": 0,
+        "successful_per_second": 0.2,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 130504135,
+          "p95": 217711863,
+          "p99": 290539301,
+          "p99_9": 290539301,
+          "max": 290539301
+        }
+      },
+      "workload_errors": 0,
+      "tick_gate": {
+        "min_success_hz": 18.0,
+        "min_coverage": 0.8,
+        "failures": []
+      },
+      "workers": {
+        "node-0": {
+          "covered_ns": 119899516280,
+          "successes": 2265,
+          "failures": 0,
+          "success_hz": 18.890818497637394,
+          "coverage": 0.9991626356666666
+        },
+        "node-1": {
+          "covered_ns": 119899561385,
+          "successes": 2270,
+          "failures": 0,
+          "success_hz": 18.93251296150269,
+          "coverage": 0.9991630115416666
+        },
+        "node-2": {
+          "covered_ns": 119899602072,
+          "successes": 2267,
+          "failures": 0,
+          "success_hz": 18.907485603152054,
+          "coverage": 0.9991633506
+        },
+        "node-3": {
+          "covered_ns": 119899561197,
+          "successes": 2269,
+          "failures": 0,
+          "success_hz": 18.92417267709544,
+          "coverage": 0.999163009975
+        },
+        "node-4": {
+          "covered_ns": 119899915091,
+          "successes": 2274,
+          "failures": 0,
+          "success_hz": 18.965818268295774,
+          "coverage": 0.9991659590916666
+        },
+        "node-5": {
+          "covered_ns": 119899904425,
+          "successes": 2270,
+          "failures": 0,
+          "success_hz": 18.932458794576725,
+          "coverage": 0.9991658702083334
+        },
+        "node-6": {
+          "covered_ns": 119900038425,
+          "successes": 2259,
+          "failures": 0,
+          "success_hz": 18.8406945458408,
+          "coverage": 0.999166986875
+        },
+        "node-7": {
+          "covered_ns": 119901236835,
+          "successes": 2366,
+          "failures": 0,
+          "success_hz": 19.732907369887517,
+          "coverage": 0.999176973625
+        }
+      },
+      "slowest_hz": 18.8406945458408,
+      "verified_raft_leader": "capacity-2",
+      "verified_raft_members": null
+    }
+  }
+}

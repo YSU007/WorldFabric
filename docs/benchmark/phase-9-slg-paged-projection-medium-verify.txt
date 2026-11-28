@@ -1,0 +1,32 @@
+source f72a160b701642b7ebcda20d804d7591b418f0d7
+flat stage started 2026-11-28T20:11:54+0800
+flat driver=0 verifier=0 ended=2026-11-28T20:15:56+0800
+paged stage started 2026-11-28T20:15:56+0800
+paged driver=0 verifier=0 ended=2026-11-28T20:19:58+0800
+
+Independent reproduction from consecutive monotonic scrape deltas.
+flat rounds=3, minimum success=19.996023340222 Hz, failed ticks=0, median publication=0.106762894 ms, passes=True, arrivals=956
+paged rounds=3, minimum success=19.838305489703 Hz, failed ticks=0, median publication=0.047177721 ms, passes=True, arrivals=958
+
+SHA-256 verification of the raw and derived evidence
+status.txt: OK
+run_paged_projection_pair.sh: OK
+compare_paged_projection_pair.py: OK
+projection-pair-preflight.log: OK
+pair-verified.json: OK
+independent-projection-evidence.json: OK
+independent_projection_evidence.py: OK
+flat-verified.json: OK
+flat/build.json: OK
+flat/A1/command.json: OK
+flat/A1/capacity/slg-8/report.json: OK
+flat/A1/capacity/slg-8/worker-cadence.json: OK
+flat/A1/capacity/slg-8/worker-ticks.jsonl: OK
+flat/A1/capacity/slg-8/resource-samples.jsonl: OK
+paged-verified.json: OK
+paged/build.json: OK
+paged/A1/command.json: OK
+paged/A1/capacity/slg-8/report.json: OK
+paged/A1/capacity/slg-8/worker-cadence.json: OK
+paged/A1/capacity/slg-8/worker-ticks.jsonl: OK
+paged/A1/capacity/slg-8/resource-samples.jsonl: OK

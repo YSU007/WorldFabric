@@ -1,0 +1,89 @@
+{
+  "cases": {
+    "flat": {
+      "min_success_hz": 19.99602334022183,
+      "failed_ticks": 0,
+      "median_publish_ms": 0.10676289390386229,
+      "worker_publish_ms": {
+        "node-0": 0.10664680534670008,
+        "node-1": 0.11206976197104677,
+        "node-2": 0.13006086020607074,
+        "node-3": 0.0989789368040089,
+        "node-4": 0.1068789824610245,
+        "node-5": 0.11826498190423163,
+        "node-6": 0.09792594793986636,
+        "node-7": 0.0835711208576998
+      },
+      "engaged_projection_patches": null,
+      "cpu_time_ns": 39370000000,
+      "median_peak_worker_rss_bytes": 26195968,
+      "peak_worker_rss_bytes": {
+        "node-0": 56541184,
+        "node-1": 26198016,
+        "node-2": 26259456,
+        "node-3": 26193920,
+        "node-4": 25866240,
+        "node-5": 25014272,
+        "node-6": 26374144,
+        "node-7": 25976832
+      },
+      "march_attempts": 1427,
+      "observed_arrivals": 956,
+      "remaining_in_flight": 471,
+      "setup_elapsed_ns": 53278471221
+    },
+    "paged": {
+      "min_success_hz": 19.838305489703217,
+      "failed_ticks": 0,
+      "median_publish_ms": 0.047177721480393946,
+      "worker_publish_ms": {
+        "node-0": 0.04654744883655733,
+        "node-1": 0.053822854178351094,
+        "node-2": 0.0367878682735426,
+        "node-3": 0.051137763157894735,
+        "node-4": 0.04928408260991319,
+        "node-5": 0.047807994124230556,
+        "node-6": 0.03909686186606893,
+        "node-7": 0.037137705799943965
+      },
+      "engaged_projection_patches": {
+        "publications": 3600,
+        "changes": 3629,
+        "rebuilt_pages": 3624,
+        "copied_rows": 117901
+      },
+      "cpu_time_ns": 29510000000,
+      "median_peak_worker_rss_bytes": 25919488,
+      "peak_worker_rss_bytes": {
+        "node-0": 56274944,
+        "node-1": 26013696,
+        "node-2": 27217920,
+        "node-3": 25239552,
+        "node-4": 25473024,
+        "node-5": 24788992,
+        "node-6": 25956352,
+        "node-7": 25882624
+      },
+      "march_attempts": 1428,
+      "observed_arrivals": 958,
+      "remaining_in_flight": 470,
+      "setup_elapsed_ns": 54127430439
+    }
+  },
+  "raw_sha256": {
+    "flat/A1/capacity/slg-8/report.json": "44e2719275c9467c10379c9b5c272dabf93f16ce650b7d2fcf5efeda732053dd",
+    "flat/A1/capacity/slg-8/bot-schedule.json": "6aba5d6084c1018c9bcb13026e01beee0d29594dc907be6c4000d81a6a7bc39f",
+    "flat/A1/capacity/slg-8/worker-cadence.json": "90b66055b965a8c88bb1392eedabc6959331275d06420ad50788cdf34c084cad",
+    "flat/A1/capacity/slg-8/worker-ticks.jsonl": "caa57c32316ad2aee82ecc3af17027819eb2d13d361c45bd9734adeb330406ea",
+    "flat/A1/capacity/slg-8/resource-samples.jsonl": "c580bc89ec83929a3b65ac3ddee87df3aa371a88c7311732dddac17a9b243fef",
+    "flat/A1/capacity/slg-8/resource-observation.json": "90f571eb0768ec9665ceab0b7f07b4175eedd9082a2caa25ce09a39823068853",
+    "flat/A1/capacity/slg-8/etcd-layout.json": "14d15d0d77d11140084716411f4342ff00191b89ec9eece8df72b85e165d00ce",
+    "paged/A1/capacity/slg-8/report.json": "93209ea881f505d5537d904071b2a555695b220b7382b555ceecb9b93ceada79",
+    "paged/A1/capacity/slg-8/bot-schedule.json": "a7ae0a7e74757af4c2455484732a10cb4dd8b56aaac140354b16f0dcb008b0a6",
+    "paged/A1/capacity/slg-8/worker-cadence.json": "06f80548225190170537076a9a3d7d553964f255fe8321c57a913c9b7379a710",
+    "paged/A1/capacity/slg-8/worker-ticks.jsonl": "72c4e6f986bddbbb62dc487b2425412b0ce916ff5d60904a20fdb996779fb2a4",
+    "paged/A1/capacity/slg-8/resource-samples.jsonl": "6eb1c4ab84fdc2744b8d4e3a2bdc8405d2765152a03ece6d6e6f873b0c2ef672",
+    "paged/A1/capacity/slg-8/resource-observation.json": "c8e2fad261f80c1a5d3a580541dd452d05f585ac3fb6d50ac74d9f2b63ae6e09",
+    "paged/A1/capacity/slg-8/etcd-layout.json": "cb6730e15975a2dc87a94828a6d3f3a8ac3500b87da0fba0167e9f2f64d973ad"
+  }
+}

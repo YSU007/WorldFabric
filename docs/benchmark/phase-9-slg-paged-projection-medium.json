@@ -1,0 +1,135 @@
+{
+  "commit": "f72a160b701642b7ebcda20d804d7591b418f0d7",
+  "binary_sha256": {
+    "worldd": "753d0eb9cac0bfb4202220cd048a6b2237fc1c5057c0eba9b851778b3acf01ea",
+    "bot": "472b62069027ce0587fb6c041d5a673377b010c9a37e3f7b649a2902ed786f8d",
+    "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+  },
+  "identical_fixed_offer": {
+    "scenario": "slg",
+    "backend": "mesh",
+    "distribution": "zoom",
+    "simulation_mode": "event",
+    "os": "linux",
+    "architecture": "arm64",
+    "gomaxprocs": 4,
+    "seed": 42,
+    "parallelism": 1,
+    "bounds": {
+      "Min": {
+        "X": 0,
+        "Y": 0
+      },
+      "Max": {
+        "X": 4096,
+        "Y": 4096
+      }
+    },
+    "chunk_size": 16,
+    "world_nodes": 8,
+    "cells": 8,
+    "ingress_endpoints": 8,
+    "entities_requested": 11000,
+    "movers": 1000,
+    "observers": 5000,
+    "batch_aoi": true,
+    "paced": true,
+    "tick_interval_ns": 50000000,
+    "round_interval_ns": 60000000000,
+    "duration_requested_ns": 180000000000,
+    "rounds_requested": 3
+  },
+  "storage": {
+    "wal_fs": "btrfs",
+    "backend_fs": "btrfs",
+    "wal_mount": "/bench-wal",
+    "backend_mount": "/bench-data",
+    "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+    "machine": "aarch64",
+    "python_version": "3.13.18",
+    "gomaxprocs": "4"
+  },
+  "host": {
+    "system": "Linux",
+    "release": "7.2.12-orbstack-00394-gbecdd6130068",
+    "machine": "aarch64",
+    "logical_cpus": 10
+  },
+  "flat": {
+    "passed_original_gate": true,
+    "issues": [],
+    "complete_rounds": 3,
+    "marches": [
+      1427,
+      0
+    ],
+    "observed_arrivals": 956,
+    "min_success_hz": 19.99602334022183,
+    "failed_ticks": 0,
+    "median_worker_publish_mean_ms": 0.1067628939038623,
+    "paged_projection": {}
+  },
+  "paged": {
+    "passed_original_gate": true,
+    "issues": [],
+    "complete_rounds": 3,
+    "marches": [
+      1428,
+      0
+    ],
+    "observed_arrivals": 958,
+    "min_success_hz": 19.838305489703217,
+    "failed_ticks": 0,
+    "median_worker_publish_mean_ms": 0.04717772148039394,
+    "paged_projection": {
+      "node-0": {
+        "publications": 372,
+        "changes": 373,
+        "rebuilt_pages": 372,
+        "copied_rows": 10568
+      },
+      "node-1": {
+        "publications": 492,
+        "changes": 499,
+        "rebuilt_pages": 497,
+        "copied_rows": 18055
+      },
+      "node-2": {
+        "publications": 513,
+        "changes": 518,
+        "rebuilt_pages": 517,
+        "copied_rows": 18817
+      },
+      "node-3": {
+        "publications": 453,
+        "changes": 460,
+        "rebuilt_pages": 459,
+        "copied_rows": 14147
+      },
+      "node-4": {
+        "publications": 472,
+        "changes": 476,
+        "rebuilt_pages": 476,
+        "copied_rows": 14864
+      },
+      "node-5": {
+        "publications": 461,
+        "changes": 461,
+        "rebuilt_pages": 461,
+        "copied_rows": 14476
+      },
+      "node-6": {
+        "publications": 423,
+        "changes": 426,
+        "rebuilt_pages": 426,
+        "copied_rows": 13680
+      },
+      "node-7": {
+        "publications": 414,
+        "changes": 416,
+        "rebuilt_pages": 416,
+        "copied_rows": 13294
+      }
+    }
+  }
+}

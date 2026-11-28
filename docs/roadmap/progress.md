@@ -1770,3 +1770,16 @@
 | Known Limitations | 边界原型目前只支持 CellID、权威和世界范围不变的矩形调整。空间目录和 Worker 复制修订证明的组合仍待实现。 |
 | Risks | 目录落后的供应者投影可能遗漏当前实体。在证明有效前继续访问全部供应者。 |
 | Next Phase | 验证动态边界的 Worker、AOI 及 Chunk 路由，继续验证空间候选的完整投影。 |
+
+### Phase 9 · V5 稀疏分页投影
+
+| 项 | 结果 |
+|---|---|
+| Completed | 中档 SLG 从同一构建完成平面及分页投影对照。 |
+| Code Changes | 研究分支提供可选的不可变投影页，稀疏更新复用未触碰的页，复制 Feed 发布增量。 |
+| Architecture Decisions | 完整库存继续使用原路径。分页候选的适用性由稳定供给和实际节拍衡量。 |
+| Test Results | 原生竞态测试覆盖期限索引、真实跨 Cell 移交、规范回执以及分页修改。 |
+| Benchmark Results | 两组完成 3/3 轮并通过 18 Hz。发布均值中位数下降 55.810751%，最慢成功节拍下降 0.788746%。数据已用两种方式验证。 [对照结果](../benchmark/phase-9-slg-paged-projection-medium.md) |
+| Known Limitations | 本机单组串行对照。标准档及多物理节点待测。 |
+| Risks | 局部发布开销下降与端到端节拍可能有不同变化。 |
+| Next Phase | 验证独立权威在标准 SLG 工作负载下的行为和容量。 |

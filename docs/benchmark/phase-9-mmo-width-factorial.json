@@ -1,0 +1,1171 @@
+{
+  "control": {
+    "active_worker_medians_ms": {
+      "motion_batch": "28.6701135140862775230555878521948515225197444802",
+      "sample": "38.2430408041543026706231454005934718100890207715",
+      "tick_motion_wait": "8.7990121053483234674121292696859250122586809154"
+    },
+    "actual": {
+      "first_error": null,
+      "mmo_phase_latency_ns": {
+        "input": {
+          "max": 4652952321,
+          "p50": 3558830913,
+          "p95": 3903662032,
+          "p99": 4652952321,
+          "p99_9": 4652952321
+        },
+        "observe": {
+          "max": 293960295,
+          "p50": 215842870,
+          "p95": 265662012,
+          "p99": 293960295,
+          "p99_9": 293960295
+        }
+      },
+      "operations": {
+        "input": {
+          "attempts": 24000,
+          "error_rate": 0,
+          "errors": 0,
+          "latency_ns": {
+            "max": 495444382,
+            "p50": 56453742,
+            "p95": 94565862,
+            "p99": 135168101,
+            "p99_9": 390388795
+          },
+          "successful_per_second": 200
+        },
+        "observation_frame": {
+          "attempts": 24,
+          "error_rate": 0,
+          "errors": 0,
+          "latency_ns": {
+            "max": 229078931,
+            "p50": 169338271,
+            "p95": 221186482,
+            "p99": 229078931,
+            "p99_9": 229078931
+          },
+          "successful_per_second": "0.2"
+        },
+        "observe": {
+          "attempts": 24000,
+          "error_rate": 0,
+          "errors": 0,
+          "latency_ns": {
+            "max": 59921785,
+            "p50": 66125,
+            "p95": 2067828,
+            "p99": 18837247,
+            "p99_9": 40297572
+          },
+          "successful_per_second": 200
+        },
+        "profile_tick": {
+          "attempts": 24,
+          "error_rate": 0,
+          "errors": 0,
+          "latency_ns": {
+            "max": 2792,
+            "p50": 1375,
+            "p95": 2333,
+            "p99": 2792,
+            "p99_9": 2792
+          },
+          "successful_per_second": "0.2"
+        }
+      },
+      "schedule": {
+        "duration_requested_ns": 120000000000,
+        "expected_input_attempts": 24000,
+        "failures": [],
+        "input_attempts": 24000,
+        "interrupted": 0,
+        "max_allowed_start_lag_ms": 250,
+        "max_start_lag_ns": 4349199,
+        "missed": 0,
+        "overran_slot": 0,
+        "round_interval_ns": 5000000000,
+        "rounds_completed": 24,
+        "rounds_requested": 24,
+        "started": 24
+      },
+      "window_unix_ns": [
+        1795859572646009882,
+        1795859692646009882
+      ],
+      "workload_errors": 0
+    },
+    "build": {
+      "commit": "18892d0156b5921e6fe2f2b981cccd41f048b83e",
+      "gomaxprocs": 4,
+      "images": {
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd",
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700"
+        },
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+      },
+      "sha256": {
+        "bot": "08d5cde8f28d278ba8ee80ca37d4eb743c56e960660f5f996670243ad0a908f5",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+        "worldd": "deec16ebfa30a2fdb8e7f853b4b0034ccd4ea12eac554b3ee69f8c66a1475f70"
+      },
+      "versions": {
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104",
+        "go": "go version go1.27.1 darwin/arm64"
+      }
+    },
+    "command": [
+      "docker",
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "--name",
+      "<instance>",
+      "--network",
+      "none",
+      "--cap-drop",
+      "ALL",
+      "--security-opt",
+      "no-new-privileges",
+      "--init",
+      "--mount",
+      "<verified fixture>",
+      "--mount",
+      "<case path>:/evidence",
+      "--mount",
+      "<case path>:/bench-data",
+      "--mount",
+      "<WAL treatment>",
+      "-e",
+      "TMPDIR=/bench-data",
+      "-e",
+      "GOMAXPROCS=4",
+      "-e",
+      "PATH=/fixture/bin:/usr/local/bin:/usr/bin:/bin",
+      "-e",
+      "PYTHONDONTWRITEBYTECODE=1",
+      "--entrypoint",
+      "/bin/sh",
+      "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+      "-ec",
+      "python3 -B /fixture/mounts.py \"$1\"\nshift\nexec python3 -B /fixture/tools/capacity.py \"$@\"\n",
+      "--output",
+      "/evidence/capacity",
+      "--scenarios",
+      "mmo",
+      "--workers",
+      "8",
+      "--etcd-members",
+      "3",
+      "--etcd-wal-root",
+      "/bench-wal",
+      "--entities",
+      "10000",
+      "--observers",
+      "1000",
+      "--movers",
+      "1000",
+      "--duration",
+      "120s",
+      "--round-interval",
+      "5s",
+      "--max-bot-start-lag-ms",
+      "250",
+      "--batch-aoi",
+      "--revisioned-work-index",
+      "--fused-work-tick-read",
+      "--revision-hinted-work-tick-read",
+      "--durable-tick-parallelism",
+      "8",
+      "--world-size",
+      "4096",
+      "--chunk-size",
+      "16",
+      "--tick-hz",
+      "20",
+      "--tick-sample-ms",
+      "250",
+      "--min-worker-tick-hz",
+      "18",
+      "--seed",
+      "42",
+      "--timeout",
+      "240",
+      "--mmo-distribution",
+      "cross-all",
+      "--parallelism",
+      "16",
+      "--aoi-limit",
+      "512",
+      "--durable-handoff-batch",
+      "--durable-target-commit",
+      "--durable-motion-batch-size",
+      "<width>",
+      "--etcd-sample-ms",
+      "2000",
+      "--etcd-retention-seconds",
+      "60",
+      "--etcd-quota-backend-bytes",
+      "6442450944",
+      "--etcd-max-txn-ops",
+      "256",
+      "--fused-work-read-budget",
+      "<width>",
+      "--etcd-leader-read-preference",
+      "--durable-motion-ack-velocity"
+    ],
+    "gates": {
+      "below_minimum": [
+        "node-1",
+        "node-2",
+        "node-3",
+        "node-4",
+        "node-5",
+        "node-6",
+        "node-7"
+      ],
+      "exit": 1,
+      "minimum_hz": "18.0",
+      "reported_failures": [
+        "node-1: 14.236 successful Tick Hz below 18",
+        "node-2: 14.093 successful Tick Hz below 18",
+        "node-3: 13.985 successful Tick Hz below 18",
+        "node-4: 14.093 successful Tick Hz below 18",
+        "node-5: 14.252 successful Tick Hz below 18",
+        "node-6: 14.269 successful Tick Hz below 18",
+        "node-7: 14.729 successful Tick Hz below 18"
+      ]
+    },
+    "min_success_hz": "13.9845684155371759034845015515434278976345055971",
+    "motion_and_read_counts": {
+      "acknowledged_batches": 23878,
+      "acknowledged_batches_per_100_rows": "1.41245394204076465824683694432465973749107529992",
+      "acknowledged_rows": 1690533,
+      "fused_attempts_per_tick_attempt": "0.171272268200308598681441997475101697292747930986",
+      "fused_read_attempts": 2442,
+      "separate_canonical_requests": 23783,
+      "separate_canonical_requests_per_tick_attempt": "1.66804600925796044325992425305091878243792958339",
+      "split_motion_batches": 0,
+      "tick_attempts": 14258,
+      "unknown_motion_batches": 0
+    },
+    "process_outcome": {
+      "category": "worker_rate",
+      "exit": 1,
+      "reported": [
+        "mmo-8: Worker Tick gate failed (node-1: 14.236 successful Tick Hz below 18, node-2: 14.093 successful Tick Hz below 18, node-3: 13.985 successful Tick Hz below 18, node-4: 14.093 successful Tick Hz below 18, node-5: 14.252 successful Tick Hz below 18, node-6: 14.269 successful Tick Hz below 18, node-7: 14.729 successful Tick Hz below 18), see /evidence/capacity/mmo-8/worker-cadence.json"
+      ]
+    },
+    "read_ops": 96,
+    "write_rows": 94
+  },
+  "on": {
+    "active_worker_medians_ms": {
+      "motion_batch": "22.7059091620493548920999924103159960362951490946",
+      "sample": "31.5991438612205962939660246392401209636500172516",
+      "tick_motion_wait": "9.53002327102571595558153126826417299824663939215"
+    },
+    "actual": {
+      "first_error": "profile temporarily unavailable: Post \"http://127.0.0.1:54411/internal/v3/profile/guarded-velocity\": context deadline exceeded",
+      "mmo_phase_latency_ns": {
+        "input": {
+          "max": 8878537965,
+          "p50": 3167992084,
+          "p95": 8843997863,
+          "p99": 8878537965,
+          "p99_9": 8878537965
+        },
+        "observe": {
+          "max": 790565288,
+          "p50": 218133735,
+          "p95": 415840915,
+          "p99": 790565288,
+          "p99_9": 790565288
+        }
+      },
+      "operations": {
+        "input": {
+          "attempts": 21936,
+          "error_rate": "0.0007293946024799417",
+          "errors": 16,
+          "latency_ns": {
+            "max": 1915170805,
+            "p50": 49831971,
+            "p95": 133535896,
+            "p99": 251332972,
+            "p99_9": 733087669
+          },
+          "successful_per_second": "182.66666666666666"
+        },
+        "observation_frame": {
+          "attempts": 21,
+          "error_rate": 0,
+          "errors": 0,
+          "latency_ns": {
+            "max": 550000815,
+            "p50": 177483500,
+            "p95": 352991253,
+            "p99": 550000815,
+            "p99_9": 550000815
+          },
+          "successful_per_second": "0.175"
+        },
+        "observe": {
+          "attempts": 21000,
+          "error_rate": 0,
+          "errors": 0,
+          "latency_ns": {
+            "max": 233933224,
+            "p50": 51208,
+            "p95": 1851998,
+            "p99": 20147263,
+            "p99_9": 48765182
+          },
+          "successful_per_second": 175
+        },
+        "profile_tick": {
+          "attempts": 21,
+          "error_rate": 0,
+          "errors": 0,
+          "latency_ns": {
+            "max": 4292,
+            "p50": 1500,
+            "p95": 2667,
+            "p99": 4292,
+            "p99_9": 4292
+          },
+          "successful_per_second": "0.175"
+        }
+      },
+      "schedule": {
+        "duration_requested_ns": 120000000000,
+        "expected_input_attempts": 24000,
+        "failures": [
+          "2 unstarted and 1 interrupted of 24 rounds",
+          "4 of 22 rounds overran their assigned slots",
+          "maximum start lag 6157590946 ns exceeds 250 ms",
+          "recorded 21936 MMO inputs, expected 24000"
+        ],
+        "input_attempts": 21936,
+        "interrupted": 1,
+        "max_allowed_start_lag_ms": 250,
+        "max_start_lag_ns": 6157590946,
+        "missed": 2,
+        "overran_slot": 4,
+        "round_interval_ns": 5000000000,
+        "rounds_completed": 21,
+        "rounds_requested": 24,
+        "started": 22
+      },
+      "window_unix_ns": [
+        1795859752478728283,
+        1795859872478728283
+      ],
+      "workload_errors": 16
+    },
+    "build": {
+      "commit": "18892d0156b5921e6fe2f2b981cccd41f048b83e",
+      "gomaxprocs": 4,
+      "images": {
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd",
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700"
+        },
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+      },
+      "sha256": {
+        "bot": "08d5cde8f28d278ba8ee80ca37d4eb743c56e960660f5f996670243ad0a908f5",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+        "worldd": "deec16ebfa30a2fdb8e7f853b4b0034ccd4ea12eac554b3ee69f8c66a1475f70"
+      },
+      "versions": {
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104",
+        "go": "go version go1.27.1 darwin/arm64"
+      }
+    },
+    "command": [
+      "docker",
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "--name",
+      "<instance>",
+      "--network",
+      "none",
+      "--cap-drop",
+      "ALL",
+      "--security-opt",
+      "no-new-privileges",
+      "--init",
+      "--mount",
+      "<verified fixture>",
+      "--mount",
+      "<case path>:/evidence",
+      "--mount",
+      "<case path>:/bench-data",
+      "--mount",
+      "<WAL treatment>",
+      "-e",
+      "TMPDIR=/bench-data",
+      "-e",
+      "GOMAXPROCS=4",
+      "-e",
+      "PATH=/fixture/bin:/usr/local/bin:/usr/bin:/bin",
+      "-e",
+      "PYTHONDONTWRITEBYTECODE=1",
+      "--entrypoint",
+      "/bin/sh",
+      "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+      "-ec",
+      "python3 -B /fixture/mounts.py \"$1\"\nshift\nexec python3 -B /fixture/tools/capacity.py \"$@\"\n",
+      "--output",
+      "/evidence/capacity",
+      "--scenarios",
+      "mmo",
+      "--workers",
+      "8",
+      "--etcd-members",
+      "3",
+      "--etcd-wal-root",
+      "/bench-wal",
+      "--entities",
+      "10000",
+      "--observers",
+      "1000",
+      "--movers",
+      "1000",
+      "--duration",
+      "120s",
+      "--round-interval",
+      "5s",
+      "--max-bot-start-lag-ms",
+      "250",
+      "--batch-aoi",
+      "--revisioned-work-index",
+      "--fused-work-tick-read",
+      "--revision-hinted-work-tick-read",
+      "--durable-tick-parallelism",
+      "8",
+      "--world-size",
+      "4096",
+      "--chunk-size",
+      "16",
+      "--tick-hz",
+      "20",
+      "--tick-sample-ms",
+      "250",
+      "--min-worker-tick-hz",
+      "18",
+      "--seed",
+      "42",
+      "--timeout",
+      "240",
+      "--mmo-distribution",
+      "cross-all",
+      "--parallelism",
+      "16",
+      "--aoi-limit",
+      "512",
+      "--durable-handoff-batch",
+      "--durable-target-commit",
+      "--durable-motion-batch-size",
+      "<width>",
+      "--etcd-sample-ms",
+      "2000",
+      "--etcd-retention-seconds",
+      "60",
+      "--etcd-quota-backend-bytes",
+      "6442450944",
+      "--etcd-max-txn-ops",
+      "256",
+      "--fused-work-read-budget",
+      "<width>",
+      "--etcd-leader-read-preference",
+      "--durable-motion-ack-velocity"
+    ],
+    "gates": {
+      "below_minimum": [
+        "node-1",
+        "node-2",
+        "node-3",
+        "node-4",
+        "node-5",
+        "node-6",
+        "node-7"
+      ],
+      "exit": 1,
+      "minimum_hz": "18.0",
+      "reported_failures": [
+        "node-1: 14.544 successful Tick Hz below 18",
+        "node-2: 14.193 successful Tick Hz below 18",
+        "node-3: 14.284 successful Tick Hz below 18",
+        "node-4: 14.292 successful Tick Hz below 18",
+        "node-5: 14.609 successful Tick Hz below 18",
+        "node-6: 15.636 successful Tick Hz below 18",
+        "node-7: 16.128 successful Tick Hz below 18"
+      ]
+    },
+    "min_success_hz": "14.1926131242501574742120133282386111393464173836",
+    "motion_and_read_counts": {
+      "acknowledged_batches": 12814,
+      "acknowledged_batches_per_100_rows": "0.728530964555894028138328779304126143766324290089",
+      "acknowledged_rows": 1758882,
+      "fused_attempts_per_tick_attempt": "0.999931591188945136133533999179094267341633602408",
+      "fused_read_attempts": 14617,
+      "separate_canonical_requests": 2384,
+      "separate_canonical_requests_per_tick_attempt": "0.163086605554795457654945957039266657545491859351",
+      "split_motion_batches": 0,
+      "tick_attempts": 14618,
+      "unknown_motion_batches": 0
+    },
+    "process_outcome": {
+      "category": "workload_process",
+      "exit": 1,
+      "reported": [
+        "mmo-8: bot exited with status 1, see /evidence/capacity/mmo-8/bot.log"
+      ]
+    },
+    "read_ops": 192,
+    "relative_to_control": {
+      "control_totals": {
+        "acknowledged_batches": 23878,
+        "acknowledged_batches_per_100_rows": "1.41245394204076465824683694432465973749107529992",
+        "acknowledged_rows": 1690533,
+        "fused_attempts_per_tick_attempt": "0.171272268200308598681441997475101697292747930986",
+        "fused_read_attempts": 2442,
+        "separate_canonical_requests": 23783,
+        "separate_canonical_requests_per_tick_attempt": "1.66804600925796044325992425305091878243792958339",
+        "split_motion_batches": 0,
+        "tick_attempts": 14258,
+        "unknown_motion_batches": 0
+      },
+      "fused_attempts_per_tick_attempt_delta": "0.828659322988636537452092001703992570048885671422",
+      "motion_batches_per_100_rows_delta": "-0.683922977484870630108508165020533593724751009831",
+      "separate_canonical_requests_per_tick_attempt_delta": "-1.50495940370316498560497829601165212489243772404",
+      "slowest_tick_hz_delta": "0.2080447087129815707275117766951832417119117865",
+      "wide_totals": {
+        "acknowledged_batches": 12814,
+        "acknowledged_batches_per_100_rows": "0.728530964555894028138328779304126143766324290089",
+        "acknowledged_rows": 1758882,
+        "fused_attempts_per_tick_attempt": "0.999931591188945136133533999179094267341633602408",
+        "fused_read_attempts": 14617,
+        "separate_canonical_requests": 2384,
+        "separate_canonical_requests_per_tick_attempt": "0.163086605554795457654945957039266657545491859351",
+        "split_motion_batches": 0,
+        "tick_attempts": 14618,
+        "unknown_motion_batches": 0
+      }
+    },
+    "write_rows": 190
+  },
+  "read-only": {
+    "active_worker_medians_ms": {
+      "motion_batch": "39.4483591483903010303021682336932041781052491833",
+      "sample": "38.5031408825988689009112199711600413168202411512",
+      "tick_motion_wait": "13.9245364735066627183891027539236008291382884216"
+    },
+    "actual": {
+      "first_error": "profile temporarily unavailable: Post \"http://127.0.0.1:38219/internal/v3/profile/guarded-velocity\": context deadline exceeded",
+      "mmo_phase_latency_ns": {
+        "input": {
+          "max": 6558231566,
+          "p50": 4215726238,
+          "p95": 5476177178,
+          "p99": 6558231566,
+          "p99_9": 6558231566
+        },
+        "observe": {
+          "max": 485336601,
+          "p50": 313397156,
+          "p95": 437205633,
+          "p99": 485336601,
+          "p99_9": 485336601
+        }
+      },
+      "operations": {
+        "input": {
+          "attempts": 23474,
+          "error_rate": "0.0006816051801993695",
+          "errors": 16,
+          "latency_ns": {
+            "max": 606206030,
+            "p50": 65599537,
+            "p95": 127144161,
+            "p99": 197367359,
+            "p99_9": 494498967
+          },
+          "successful_per_second": "195.48333333333332"
+        },
+        "observation_frame": {
+          "attempts": 23,
+          "error_rate": 0,
+          "errors": 0,
+          "latency_ns": {
+            "max": 434553253,
+            "p50": 244473272,
+            "p95": 331667516,
+            "p99": 434553253,
+            "p99_9": 434553253
+          },
+          "successful_per_second": "0.19166666666666668"
+        },
+        "observe": {
+          "attempts": 23000,
+          "error_rate": 0,
+          "errors": 0,
+          "latency_ns": {
+            "max": 106079700,
+            "p50": 90250,
+            "p95": 2707926,
+            "p99": 23626918,
+            "p99_9": 52750912
+          },
+          "successful_per_second": "191.66666666666666"
+        },
+        "profile_tick": {
+          "attempts": 23,
+          "error_rate": 0,
+          "errors": 0,
+          "latency_ns": {
+            "max": 5459,
+            "p50": 1708,
+            "p95": 5208,
+            "p99": 5459,
+            "p99_9": 5459
+          },
+          "successful_per_second": "0.19166666666666668"
+        }
+      },
+      "schedule": {
+        "duration_requested_ns": 120000000000,
+        "expected_input_attempts": 24000,
+        "failures": [
+          "0 unstarted and 1 interrupted of 24 rounds",
+          "9 of 24 rounds overran their assigned slots",
+          "maximum start lag 1882820499 ns exceeds 250 ms",
+          "recorded 23474 MMO inputs, expected 24000"
+        ],
+        "input_attempts": 23474,
+        "interrupted": 1,
+        "max_allowed_start_lag_ms": 250,
+        "max_start_lag_ns": 1882820499,
+        "missed": 0,
+        "overran_slot": 9,
+        "round_interval_ns": 5000000000,
+        "rounds_completed": 23,
+        "rounds_requested": 24,
+        "started": 24
+      },
+      "window_unix_ns": [
+        1795860715374814929,
+        1795860835374814929
+      ],
+      "workload_errors": 16
+    },
+    "build": {
+      "commit": "18892d0156b5921e6fe2f2b981cccd41f048b83e",
+      "gomaxprocs": 4,
+      "images": {
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd",
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700"
+        },
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+      },
+      "sha256": {
+        "bot": "08d5cde8f28d278ba8ee80ca37d4eb743c56e960660f5f996670243ad0a908f5",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+        "worldd": "deec16ebfa30a2fdb8e7f853b4b0034ccd4ea12eac554b3ee69f8c66a1475f70"
+      },
+      "versions": {
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104",
+        "go": "go version go1.27.1 darwin/arm64"
+      }
+    },
+    "command": [
+      "docker",
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "--name",
+      "<instance>",
+      "--network",
+      "none",
+      "--cap-drop",
+      "ALL",
+      "--security-opt",
+      "no-new-privileges",
+      "--init",
+      "--mount",
+      "<verified fixture>",
+      "--mount",
+      "<case path>:/evidence",
+      "--mount",
+      "<case path>:/bench-data",
+      "--mount",
+      "<WAL treatment>",
+      "-e",
+      "TMPDIR=/bench-data",
+      "-e",
+      "GOMAXPROCS=4",
+      "-e",
+      "PATH=/fixture/bin:/usr/local/bin:/usr/bin:/bin",
+      "-e",
+      "PYTHONDONTWRITEBYTECODE=1",
+      "--entrypoint",
+      "/bin/sh",
+      "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+      "-ec",
+      "python3 -B /fixture/mounts.py \"$1\"\nshift\nexec python3 -B /fixture/tools/capacity.py \"$@\"\n",
+      "--output",
+      "/evidence/capacity",
+      "--scenarios",
+      "mmo",
+      "--workers",
+      "8",
+      "--etcd-members",
+      "3",
+      "--etcd-wal-root",
+      "/bench-wal",
+      "--entities",
+      "10000",
+      "--observers",
+      "1000",
+      "--movers",
+      "1000",
+      "--duration",
+      "120s",
+      "--round-interval",
+      "5s",
+      "--max-bot-start-lag-ms",
+      "250",
+      "--batch-aoi",
+      "--revisioned-work-index",
+      "--fused-work-tick-read",
+      "--revision-hinted-work-tick-read",
+      "--durable-tick-parallelism",
+      "8",
+      "--world-size",
+      "4096",
+      "--chunk-size",
+      "16",
+      "--tick-hz",
+      "20",
+      "--tick-sample-ms",
+      "250",
+      "--min-worker-tick-hz",
+      "18",
+      "--seed",
+      "42",
+      "--timeout",
+      "240",
+      "--mmo-distribution",
+      "cross-all",
+      "--parallelism",
+      "16",
+      "--aoi-limit",
+      "512",
+      "--durable-handoff-batch",
+      "--durable-target-commit",
+      "--durable-motion-batch-size",
+      "<width>",
+      "--etcd-sample-ms",
+      "2000",
+      "--etcd-retention-seconds",
+      "60",
+      "--etcd-quota-backend-bytes",
+      "6442450944",
+      "--etcd-max-txn-ops",
+      "256",
+      "--fused-work-read-budget",
+      "<width>",
+      "--etcd-leader-read-preference",
+      "--durable-motion-ack-velocity"
+    ],
+    "gates": {
+      "below_minimum": [
+        "node-1",
+        "node-2",
+        "node-3",
+        "node-4",
+        "node-5",
+        "node-6",
+        "node-7"
+      ],
+      "exit": 1,
+      "minimum_hz": "18.0",
+      "reported_failures": [
+        "node-1: 11.721 successful Tick Hz below 18",
+        "node-2: 11.663 successful Tick Hz below 18",
+        "node-3: 11.554 successful Tick Hz below 18",
+        "node-4: 11.471 successful Tick Hz below 18",
+        "node-5: 11.780 successful Tick Hz below 18",
+        "node-6: 12.331 successful Tick Hz below 18",
+        "node-7: 12.815 successful Tick Hz below 18"
+      ]
+    },
+    "min_success_hz": "11.4706409935762803794881699048695191401509301157",
+    "motion_and_read_counts": {
+      "acknowledged_batches": 20125,
+      "acknowledged_batches_per_100_rows": "1.42593465145197345813066166910522157784540388492",
+      "acknowledged_rows": 1411355,
+      "fused_attempts_per_tick_attempt": "1.00056970782127451778302270692601937006592333360",
+      "fused_read_attempts": 12294,
+      "separate_canonical_requests": 1446,
+      "separate_canonical_requests_per_tick_attempt": "0.117685358508993244892976316432001302189305770326",
+      "split_motion_batches": 0,
+      "tick_attempts": 12287,
+      "unknown_motion_batches": 0
+    },
+    "process_outcome": {
+      "category": "workload_process",
+      "exit": 1,
+      "reported": [
+        "mmo-8: bot exited with status 1, see /evidence/capacity/mmo-8/bot.log"
+      ]
+    },
+    "read_ops": 192,
+    "relative_to_control": {
+      "control_totals": {
+        "acknowledged_batches": 23878,
+        "acknowledged_batches_per_100_rows": "1.41245394204076465824683694432465973749107529992",
+        "acknowledged_rows": 1690533,
+        "fused_attempts_per_tick_attempt": "0.171272268200308598681441997475101697292747930986",
+        "fused_read_attempts": 2442,
+        "separate_canonical_requests": 23783,
+        "separate_canonical_requests_per_tick_attempt": "1.66804600925796044325992425305091878243792958339",
+        "split_motion_batches": 0,
+        "tick_attempts": 14258,
+        "unknown_motion_batches": 0
+      },
+      "fused_attempts_per_tick_attempt_delta": "0.829297439620965919101580709450917672773175402614",
+      "motion_batches_per_100_rows_delta": "0.01348070941120879988382472478056184035432858500",
+      "separate_canonical_requests_per_tick_attempt_delta": "-1.55036065074896719836694793661891748024862381306",
+      "slowest_tick_hz_delta": "-2.5139274219608955239963316466739087574835754814",
+      "wide_totals": {
+        "acknowledged_batches": 20125,
+        "acknowledged_batches_per_100_rows": "1.42593465145197345813066166910522157784540388492",
+        "acknowledged_rows": 1411355,
+        "fused_attempts_per_tick_attempt": "1.00056970782127451778302270692601937006592333360",
+        "fused_read_attempts": 12294,
+        "separate_canonical_requests": 1446,
+        "separate_canonical_requests_per_tick_attempt": "0.117685358508993244892976316432001302189305770326",
+        "split_motion_batches": 0,
+        "tick_attempts": 12287,
+        "unknown_motion_batches": 0
+      }
+    },
+    "write_rows": 94
+  },
+  "write-only": {
+    "active_worker_medians_ms": {
+      "motion_batch": "23.4497243618802318094011590470057952350289761751",
+      "sample": "51.1315845840938722294654498044328552803129074316",
+      "tick_motion_wait": "15.2177117418513689700130378096479791395045632334"
+    },
+    "actual": {
+      "first_error": "profile temporarily unavailable: Post \"http://127.0.0.1:35505/internal/v3/profile/guarded-velocity\": context deadline exceeded",
+      "mmo_phase_latency_ns": {
+        "input": {
+          "max": 6668751498,
+          "p50": 4154783420,
+          "p95": 6632427515,
+          "p99": 6668751498,
+          "p99_9": 6668751498
+        },
+        "observe": {
+          "max": 366280060,
+          "p50": 284096058,
+          "p95": 356719853,
+          "p99": 366280060,
+          "p99_9": 366280060
+        }
+      },
+      "operations": {
+        "input": {
+          "attempts": 23416,
+          "error_rate": "0.0006832934745473181",
+          "errors": 16,
+          "latency_ns": {
+            "max": 1222951707,
+            "p50": 61513720,
+            "p95": 116361791,
+            "p99": 404130028,
+            "p99_9": 1137209318
+          },
+          "successful_per_second": 195
+        },
+        "observation_frame": {
+          "attempts": 23,
+          "error_rate": 0,
+          "errors": 0,
+          "latency_ns": {
+            "max": 284042558,
+            "p50": 216565983,
+            "p95": 247876716,
+            "p99": 284042558,
+            "p99_9": 284042558
+          },
+          "successful_per_second": "0.19166666666666668"
+        },
+        "observe": {
+          "attempts": 23000,
+          "error_rate": 0,
+          "errors": 0,
+          "latency_ns": {
+            "max": 83679923,
+            "p50": 97459,
+            "p95": 3545804,
+            "p99": 25924260,
+            "p99_9": 56017075
+          },
+          "successful_per_second": "191.66666666666666"
+        },
+        "profile_tick": {
+          "attempts": 23,
+          "error_rate": 0,
+          "errors": 0,
+          "latency_ns": {
+            "max": 2792,
+            "p50": 1500,
+            "p95": 2541,
+            "p99": 2792,
+            "p99_9": 2792
+          },
+          "successful_per_second": "0.19166666666666668"
+        }
+      },
+      "schedule": {
+        "duration_requested_ns": 120000000000,
+        "expected_input_attempts": 24000,
+        "failures": [
+          "0 unstarted and 1 interrupted of 24 rounds",
+          "13 of 24 rounds overran their assigned slots",
+          "maximum start lag 3286086335 ns exceeds 250 ms",
+          "recorded 23416 MMO inputs, expected 24000"
+        ],
+        "input_attempts": 23416,
+        "interrupted": 1,
+        "max_allowed_start_lag_ms": 250,
+        "max_start_lag_ns": 3286086335,
+        "missed": 0,
+        "overran_slot": 13,
+        "round_interval_ns": 5000000000,
+        "rounds_completed": 23,
+        "rounds_requested": 24,
+        "started": 24
+      },
+      "window_unix_ns": [
+        1795860900306737221,
+        1795861020306737221
+      ],
+      "workload_errors": 16
+    },
+    "build": {
+      "commit": "18892d0156b5921e6fe2f2b981cccd41f048b83e",
+      "gomaxprocs": 4,
+      "images": {
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd",
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700"
+        },
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+      },
+      "sha256": {
+        "bot": "08d5cde8f28d278ba8ee80ca37d4eb743c56e960660f5f996670243ad0a908f5",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+        "worldd": "deec16ebfa30a2fdb8e7f853b4b0034ccd4ea12eac554b3ee69f8c66a1475f70"
+      },
+      "versions": {
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104",
+        "go": "go version go1.27.1 darwin/arm64"
+      }
+    },
+    "command": [
+      "docker",
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "--name",
+      "<instance>",
+      "--network",
+      "none",
+      "--cap-drop",
+      "ALL",
+      "--security-opt",
+      "no-new-privileges",
+      "--init",
+      "--mount",
+      "<verified fixture>",
+      "--mount",
+      "<case path>:/evidence",
+      "--mount",
+      "<case path>:/bench-data",
+      "--mount",
+      "<WAL treatment>",
+      "-e",
+      "TMPDIR=/bench-data",
+      "-e",
+      "GOMAXPROCS=4",
+      "-e",
+      "PATH=/fixture/bin:/usr/local/bin:/usr/bin:/bin",
+      "-e",
+      "PYTHONDONTWRITEBYTECODE=1",
+      "--entrypoint",
+      "/bin/sh",
+      "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+      "-ec",
+      "python3 -B /fixture/mounts.py \"$1\"\nshift\nexec python3 -B /fixture/tools/capacity.py \"$@\"\n",
+      "--output",
+      "/evidence/capacity",
+      "--scenarios",
+      "mmo",
+      "--workers",
+      "8",
+      "--etcd-members",
+      "3",
+      "--etcd-wal-root",
+      "/bench-wal",
+      "--entities",
+      "10000",
+      "--observers",
+      "1000",
+      "--movers",
+      "1000",
+      "--duration",
+      "120s",
+      "--round-interval",
+      "5s",
+      "--max-bot-start-lag-ms",
+      "250",
+      "--batch-aoi",
+      "--revisioned-work-index",
+      "--fused-work-tick-read",
+      "--revision-hinted-work-tick-read",
+      "--durable-tick-parallelism",
+      "8",
+      "--world-size",
+      "4096",
+      "--chunk-size",
+      "16",
+      "--tick-hz",
+      "20",
+      "--tick-sample-ms",
+      "250",
+      "--min-worker-tick-hz",
+      "18",
+      "--seed",
+      "42",
+      "--timeout",
+      "240",
+      "--mmo-distribution",
+      "cross-all",
+      "--parallelism",
+      "16",
+      "--aoi-limit",
+      "512",
+      "--durable-handoff-batch",
+      "--durable-target-commit",
+      "--durable-motion-batch-size",
+      "<width>",
+      "--etcd-sample-ms",
+      "2000",
+      "--etcd-retention-seconds",
+      "60",
+      "--etcd-quota-backend-bytes",
+      "6442450944",
+      "--etcd-max-txn-ops",
+      "256",
+      "--fused-work-read-budget",
+      "<width>",
+      "--etcd-leader-read-preference",
+      "--durable-motion-ack-velocity"
+    ],
+    "gates": {
+      "below_minimum": [
+        "node-1",
+        "node-2",
+        "node-3",
+        "node-4",
+        "node-5",
+        "node-6",
+        "node-7"
+      ],
+      "exit": 1,
+      "minimum_hz": "18.0",
+      "reported_failures": [
+        "node-1: 12.896 successful Tick Hz below 18",
+        "node-2: 12.888 successful Tick Hz below 18",
+        "node-3: 12.821 successful Tick Hz below 18",
+        "node-4: 12.946 successful Tick Hz below 18",
+        "node-5: 12.988 successful Tick Hz below 18",
+        "node-6: 12.821 successful Tick Hz below 18",
+        "node-7: 13.005 successful Tick Hz below 18"
+      ]
+    },
+    "min_success_hz": "12.8207755333674425932102422140638945125135277330",
+    "motion_and_read_counts": {
+      "acknowledged_batches": 10806,
+      "acknowledged_batches_per_100_rows": "0.705545446176206155599997649487686253616361132712",
+      "acknowledged_rows": 1531581,
+      "fused_attempts_per_tick_attempt": "0.176266748806406899738179578007084552595102417989",
+      "fused_read_attempts": 2289,
+      "separate_canonical_requests": 21519,
+      "separate_canonical_requests_per_tick_attempt": "1.65709225319574926844293854920683813337440320345",
+      "split_motion_batches": 0,
+      "tick_attempts": 12986,
+      "unknown_motion_batches": 0
+    },
+    "process_outcome": {
+      "category": "workload_process",
+      "exit": 1,
+      "reported": [
+        "mmo-8: bot exited with status 1, see /evidence/capacity/mmo-8/bot.log"
+      ]
+    },
+    "read_ops": 96,
+    "relative_to_control": {
+      "control_totals": {
+        "acknowledged_batches": 23878,
+        "acknowledged_batches_per_100_rows": "1.41245394204076465824683694432465973749107529992",
+        "acknowledged_rows": 1690533,
+        "fused_attempts_per_tick_attempt": "0.171272268200308598681441997475101697292747930986",
+        "fused_read_attempts": 2442,
+        "separate_canonical_requests": 23783,
+        "separate_canonical_requests_per_tick_attempt": "1.66804600925796044325992425305091878243792958339",
+        "split_motion_batches": 0,
+        "tick_attempts": 14258,
+        "unknown_motion_batches": 0
+      },
+      "fused_attempts_per_tick_attempt_delta": "0.004994480606098301056737580531982855302354487003",
+      "motion_batches_per_100_rows_delta": "-0.706908495864558502646839294836973483874714167208",
+      "separate_canonical_requests_per_tick_attempt_delta": "-0.01095375606221117481698570384408064906352637994",
+      "slowest_tick_hz_delta": "-1.1637928821697333102742593374795333851209778641",
+      "wide_totals": {
+        "acknowledged_batches": 10806,
+        "acknowledged_batches_per_100_rows": "0.705545446176206155599997649487686253616361132712",
+        "acknowledged_rows": 1531581,
+        "fused_attempts_per_tick_attempt": "0.176266748806406899738179578007084552595102417989",
+        "fused_read_attempts": 2289,
+        "separate_canonical_requests": 21519,
+        "separate_canonical_requests_per_tick_attempt": "1.65709225319574926844293854920683813337440320345",
+        "split_motion_batches": 0,
+        "tick_attempts": 12986,
+        "unknown_motion_batches": 0
+      }
+    },
+    "write_rows": 190
+  }
+}

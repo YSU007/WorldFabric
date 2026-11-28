@@ -149,8 +149,14 @@ func (s *Space) spawn(ctx context.Context, id foundation.EntityID, spec entity.S
 	if err != nil {
 		return 0, err
 	}
-	p := &placement{record: record, cell: s.cells[cellID], epoch: 1}
-	if err := p.cell.real.Insert(id, spec.Position); err != nil {
+	authority, err := s.chooseAuthority(OwnershipRequest{
+		Operation: OwnershipSpawn, Entity: id, Position: spec.Position, SpatialCell: cellID, Layout: s.topology.layout,
+	})
+	if err != nil {
+		return 0, err
+	}
+	p := &placement{record: record, spatialCell: s.cells[cellID], owner: authority.Cell, epoch: authority.Epoch}
+	if err := p.spatialCell.real.Insert(id, spec.Position); err != nil {
 		return 0, err
 	}
 	s.entities[id] = p
@@ -187,7 +193,7 @@ func (s *Space) applyLocked(command entity.Command) error {
 
 	switch command.Kind {
 	case entity.Despawn:
-		if err := p.cell.real.Remove(command.Target); err != nil {
+		if err := p.spatialCell.real.Remove(command.Target); err != nil {
 			return err
 		}
 		for _, target := range p.haunts {

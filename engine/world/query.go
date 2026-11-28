@@ -30,8 +30,9 @@ func (s *Space) Query(region interest.Region) ([]entity.View, error) {
 	return s.appendReals(make([]entity.View, 0, len(ids)), ids, region), nil
 }
 
-// QueryCell returns the designated cell's Reals and Ghosts. Use Query
-// when the requested Region may extend beyond the cell and its replicas.
+// QueryCell returns spatially indexed Reals and current Ghosts at a Cell.
+// A spatially indexed entity takes precedence over its replica. Use Query
+// when the requested Region may extend beyond the Cell and its replicas.
 func (s *Space) QueryCell(cellID foundation.CellID, region interest.Region) ([]entity.View, error) {
 	if !region.Valid() {
 		return nil, interest.ErrRegion
@@ -46,6 +47,9 @@ func (s *Space) QueryCell(cellID foundation.CellID, region interest.Region) ([]e
 	views := s.appendReals(make([]entity.View, 0, len(ids)), ids, region)
 	if worker.ghosts != nil {
 		for _, id := range worker.ghosts.Query(ids[:0], region.Bounds()) {
+			if s.config.OwnershipPolicy != nil && s.entities[id].spatialCell == worker {
+				continue
+			}
 			if replica, ok := worker.ghosts.Get(id); ok && region.Contains(replica.View.Position) {
 				views = append(views, replica.View)
 			}

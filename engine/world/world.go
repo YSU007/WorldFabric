@@ -47,6 +47,8 @@ type SpaceConfig struct {
 	// MotionConstraint is an optional pure, deterministic velocity policy.
 	// It runs under the Space write lock and must not call back into Space.
 	MotionConstraint movement.Constraint
+	// OwnershipPolicy selects authoritative Cells. Nil follows spatial placement.
+	OwnershipPolicy OwnershipPolicy `json:"-"`
 	// IndexFactory creates a fresh, empty, independently mutable index for
 	// each Real or Ghost table, including staged topology replacements. Both
 	// tables can contain any point within the full Space bounds passed here.

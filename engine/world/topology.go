@@ -56,7 +56,7 @@ func (s *Space) Topology() Topology {
 // ApplyTopology validates exact coverage and stages fresh Cell indexes. Readers
 // and writers observe the complete old layout or the complete new layout. Chunk
 // keys, entity state versions, and pending event IDs are unaffected. An entity
-// receives a new authority epoch when its Cell ID changes.
+// receives a new authority epoch when its authoritative Cell ID changes.
 //
 // Retrying a ChangeID with the same expected version and layout returns its
 // original result. Equivalent geometry is a no-op. The Space keeps change
@@ -153,20 +153,21 @@ func (s *Space) stagePlacementsLocked(ctx context.Context, layout *partition.Fix
 		if !found {
 			return nil, fmt.Errorf("%w: no placement for entity %d", ErrTopologyPlan, id)
 		}
+		authority, err := s.chooseAuthority(OwnershipRequest{
+			Operation: OwnershipTopology, Entity: id, Current: current.authority(), Position: pos,
+			SpatialCell: cellID, Layout: layout,
+		})
+		if err != nil {
+			return nil, err
+		}
 		next := *current
-		next.cell = cells[cellID]
+		next.spatialCell, next.owner, next.epoch = cells[cellID], authority.Cell, authority.Epoch
 		if prediction := current.prediction; prediction != nil && prediction.event != 0 {
 			updated := *prediction
 			updated.targets = forecastCells(layout, prediction.footprint)
 			next.prediction = &updated
 		}
-		if current.cell.id != cellID {
-			if current.epoch == math.MaxUint64 {
-				return nil, ErrExhausted
-			}
-			next.epoch++
-		}
-		if err := next.cell.real.Insert(id, pos); err != nil {
+		if err := next.spatialCell.real.Insert(id, pos); err != nil {
 			return nil, err
 		}
 		next.haunts = s.hauntTargets(layout, &next)

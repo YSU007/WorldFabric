@@ -55,7 +55,7 @@ func newGhostInterest(limit int) (*ghostInterest, error) {
 func (g *ghostInterest) full() bool { return len(g.leases) >= g.limit-g.forecast }
 
 // RetainGhost creates an independent interest in an entity at a target Cell.
-// Retaining the Real's Cell keeps the reason dormant until the Real leaves.
+// Retaining the owner's Cell keeps the reason dormant until authority leaves.
 // Context cancellation is checked before acquisition. Callers own the lease
 // thereafter and close it independently of the acquisition context.
 func (s *Space) RetainGhost(ctx context.Context, target foundation.CellID, id foundation.EntityID) (*GhostLease, error) {
@@ -152,7 +152,7 @@ func (s *Space) visitGhostRegionLocked(ctx context.Context, reg *ghostRegistrati
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if cell == reg.target {
+		if cell == reg.target && s.config.OwnershipPolicy == nil {
 			continue
 		}
 		ids = s.cells[cell].real.Query(ids[:0], bounds)
@@ -161,7 +161,7 @@ func (s *Space) visitGhostRegionLocked(ctx context.Context, reg *ghostRegistrati
 				return err
 			}
 			p := s.entities[id]
-			if reg.region.Contains(p.record.Position()) {
+			if p.owner != reg.target && reg.region.Contains(p.record.Position()) {
 				visit(id, p)
 			}
 		}

@@ -3,7 +3,6 @@ package world
 import (
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 
 	"distributed_world_engine/engine/entity"
@@ -23,13 +22,14 @@ type Authority struct {
 type cell struct {
 	id     foundation.CellID
 	bounds foundation.Bounds
-	real   spatial.Index
+	real   spatial.Index // canonical positions indexed in this Cell
 	ghosts *ghost.Table
 }
 
 type placement struct {
 	record         *entity.Record
-	cell           *cell
+	spatialCell    *cell
+	owner          foundation.CellID
 	epoch          foundation.Epoch
 	haunts         []foundation.CellID // sorted cell IDs carrying a replica
 	explicitGhosts map[*ghostRegistration]struct{}
@@ -37,7 +37,7 @@ type placement struct {
 }
 
 func (p *placement) authority() Authority {
-	return Authority{Cell: p.cell.id, Epoch: p.epoch}
+	return Authority{Cell: p.owner, Epoch: p.epoch}
 }
 
 func (s *Space) Locate(pos foundation.Vec2) (foundation.CellID, error) {
@@ -76,7 +76,7 @@ func (s *Space) Ghost(cellID foundation.CellID, id foundation.EntityID) (ghost.R
 }
 
 func (s *Space) moveLocked(p *placement, command entity.Command) error {
-	from, to := p.cell, p.cell
+	from, to := p.spatialCell, p.spatialCell
 	if !from.bounds.Owns(command.Vector) {
 		id, err := s.locateLocked(command.Vector)
 		if err != nil {
@@ -97,6 +97,13 @@ func (s *Space) moveLocked(p *placement, command entity.Command) error {
 		return nil
 	}
 	before := p.authority()
+	next, err := s.chooseAuthority(OwnershipRequest{
+		Operation: OwnershipMove, Entity: id, Current: before, Position: command.Vector,
+		SpatialCell: to.id, Layout: s.topology.layout,
+	})
+	if err != nil {
+		return err
+	}
 	if from == to {
 		if err := from.real.Move(id, command.Vector); err != nil {
 			return err
@@ -105,9 +112,6 @@ func (s *Space) moveLocked(p *placement, command entity.Command) error {
 			return errors.Join(err, from.real.Move(id, old))
 		}
 	} else {
-		if p.epoch == math.MaxUint64 {
-			return ErrExhausted
-		}
 		if err := to.real.Insert(id, command.Vector); err != nil {
 			return err
 		}
@@ -117,15 +121,14 @@ func (s *Space) moveLocked(p *placement, command entity.Command) error {
 		if err := p.record.Apply(command); err != nil {
 			return errors.Join(err, to.real.Remove(id), from.real.Insert(id, old))
 		}
-		p.cell = to
-		p.epoch++
 	}
+	p.spatialCell, p.owner, p.epoch = to, next.Cell, next.Epoch
 	s.refreshHauntsLocked(id, p, before)
 	return nil
 }
 
 func (s *Space) refreshHauntsLocked(id foundation.EntityID, p *placement, previous Authority) {
-	if p.cell.ghosts == nil {
+	if p.spatialCell.ghosts == nil {
 		return
 	}
 	targets := s.hauntTargets(s.topology.layout, p)
@@ -139,7 +142,7 @@ func (s *Space) refreshHauntsLocked(id foundation.EntityID, p *placement, previo
 }
 
 func (s *Space) hauntTargets(layout *partition.Fixed, p *placement) []foundation.CellID {
-	if p.cell.ghosts == nil {
+	if p.spatialCell.ghosts == nil {
 		return nil
 	}
 	pos, margin := p.record.Position(), s.config.GhostMargin
@@ -154,7 +157,7 @@ func (s *Space) hauntTargets(layout *partition.Fixed, p *placement) []foundation
 	if s.ghostInterest != nil {
 		targets = s.ghostInterest.appendTargets(targets, layout, p)
 	}
-	if i, found := slices.BinarySearch(targets, p.cell.id); found {
+	if i, found := slices.BinarySearch(targets, p.owner); found {
 		targets = slices.Delete(targets, i, i+1)
 	}
 	return targets
@@ -172,7 +175,7 @@ func updateHaunts(cells map[foundation.CellID]*cell, p *placement) error {
 	if len(p.haunts) == 0 {
 		return nil
 	}
-	replica := ghost.Replica{Owner: p.cell.id, Epoch: p.epoch, View: p.record.View()}
+	replica := ghost.Replica{Owner: p.owner, Epoch: p.epoch, View: p.record.View()}
 	for _, target := range p.haunts {
 		if _, err := cells[target].ghosts.Upsert(replica); err != nil {
 			return err

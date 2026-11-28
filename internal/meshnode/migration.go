@@ -25,7 +25,9 @@ func unfinished(stage authority.Stage) bool {
 	}
 }
 
-func (n *Node) moveAuthority(ctx context.Context, top *meshTopology, current authority.Record, cell foundation.CellID, update authority.Update) (_ authority.Record, handoffErr error) {
+func (n *Node) moveAuthority(ctx context.Context, top *meshTopology, current authority.Record, cell foundation.CellID,
+	update authority.Update, dueCutoff time.Time,
+) (_ authority.Record, handoffErr error) {
 	ctx, endHandoff := telemetry.StartWorkerSpan(ctx, "world.handoff")
 	defer func() { endHandoff(handoffErr) }()
 	if existing := current.Migration; existing != nil && unfinished(existing.Stage) {
@@ -43,7 +45,12 @@ func (n *Node) moveAuthority(ctx context.Context, top *meshTopology, current aut
 		ID: id, TargetCell: cell, Target: mesh.Identity{Node: target.Node, Incarnation: target.Incarnation},
 		Destination: update.State, Key: update.Key, Effect: update.Effect, Timers: update.Timers, GeometryVersion: top.value.EffectiveGeometryVersion(),
 	}
-	frozen, err := n.store.Begin(ctx, n.identity(), current, request)
+	var frozen authority.Record
+	if dueCutoff.IsZero() {
+		frozen, err = n.store.Begin(ctx, n.identity(), current, request)
+	} else {
+		frozen, err = n.store.BeginDueTimerTransfer(ctx, n.identity(), current, request, dueCutoff, top.revision)
+	}
 	if errors.Is(err, authoritykv.ErrResultUnknown) {
 		observed, readErr := n.store.Get(ctx, current.Authority.Entity)
 		if readErr != nil || observed.Migration == nil || observed.Migration.ID != id {

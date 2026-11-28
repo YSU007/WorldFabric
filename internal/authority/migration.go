@@ -50,6 +50,24 @@ type Migration struct {
 // Begin freezes writes and durably stages the proposed destination state.
 // Nil Timers preserves the source timer list. An empty, non-nil list clears it.
 func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record, request Migration) (Record, error) {
+	return s.begin(ctx, actor, expected, request, time.Time{}, 0)
+}
+
+// BeginDueTimerTransfer freezes the source and seals an exact due timer in
+// Transferring in one transaction. The original timer and authoritative state
+// stay live in the source record until the regular handoff commit.
+func (s *Store) BeginDueTimerTransfer(ctx context.Context, actor mesh.Identity, expected Record, request Migration,
+	cutoff time.Time, topologyRevision int64,
+) (Record, error) {
+	if cutoff.IsZero() || topologyRevision <= 0 || request.Key == nil || request.Effect == nil || request.Timers == nil {
+		return Record{}, ErrConflict
+	}
+	return s.begin(ctx, actor, expected, request, cutoff, topologyRevision)
+}
+
+func (s *Store) begin(ctx context.Context, actor mesh.Identity, expected Record, request Migration,
+	dueCutoff time.Time, topologyRevision int64,
+) (Record, error) {
 	id := expected.Authority.Entity
 	request, err := normalizeBeginRequest(actor, id, request)
 	if err != nil {
@@ -95,6 +113,9 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 		if topology.admission != nil {
 			return Record{}, ErrFrozen
 		}
+		if topologyRevision != 0 && topology.revision != topologyRevision {
+			return Record{}, ErrConflict
+		}
 		sourceCheck, err := s.writerCheck(ctx, reads.get, actor, current, expected)
 		if err != nil {
 			return Record{}, err
@@ -102,6 +123,9 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 		timers, err := migrationTimers(current, request)
 		if err != nil {
 			return Record{}, err
+		}
+		if !dueCutoff.IsZero() && !matchesDueTimerTransfer(current, request, dueCutoff) {
+			return Record{}, ErrConflict
 		}
 		target, targetCheck, err := s.readCurrentMember(ctx, reads.get, request.Target)
 		if err != nil {
@@ -130,6 +154,9 @@ func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record,
 			checks = append(checks, authoritykv.Check{Key: receipt.Key, Revision: 0})
 		}
 		move := preparingMigration(current, actor, request, timers, time.Now().UTC())
+		if !dueCutoff.IsZero() {
+			move.Stage = Transferring
+		}
 		before := workTargets(current)
 		current.Migration = &move
 		writes := []authoritykv.Write{{Key: migrationKey, Data: usedMigrationStamp}, {Key: s.migrationBarrierKey(), Data: []byte{1}}}

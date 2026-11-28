@@ -147,6 +147,12 @@ func (n *Node) commandVelocityLocal(ctx context.Context, command entity.Command,
 func (n *Node) applyDurable(ctx context.Context, current authority.Record, command entity.Command,
 	timers []authority.Timer, key *authority.CommandKey,
 ) (authority.Record, error) {
+	return n.applyDurableAt(ctx, current, command, timers, key, time.Time{})
+}
+
+func (n *Node) applyDurableAt(ctx context.Context, current authority.Record, command entity.Command,
+	timers []authority.Timer, key *authority.CommandKey, dueCutoff time.Time,
+) (authority.Record, error) {
 	record, err := entity.Restore(current.State)
 	if err != nil {
 		return authority.Record{}, err
@@ -177,7 +183,7 @@ func (n *Node) applyDurable(ctx context.Context, current authority.Record, comma
 		}
 		if cell != current.Authority.Cell {
 			start := time.Now()
-			result, err := n.moveAuthority(ctx, top, current, cell, change)
+			result, err := n.moveAuthority(ctx, top, current, cell, change, dueCutoff)
 			n.load.handoffs.Add(1)
 			n.load.handoffNanos.Add(int64(time.Since(start)))
 			if err != nil {
@@ -509,38 +515,29 @@ func (n *Node) tickEntity(ctx context.Context, current authority.Record, now tim
 func (n *Node) fireDueTimers(ctx context.Context, current authority.Record, now time.Time) (authority.Record, error) {
 	// Consume due timers one by one using the same authoritative commit
 	// and receipt transaction as external commands.
+	var directCutoff time.Time
+	if n.config.DurableEventTimerTransfer {
+		directCutoff = now
+	}
 	for len(current.Timers) > 0 && n.owns(current) && !current.Deleted {
-		due := 0
-		for i, timer := range current.Timers {
-			best := current.Timers[due]
-			if timer.At.Before(best.At) || (timer.At.Equal(best.At) &&
-				(timer.Group < best.Group || (timer.Group == best.Group && timer.ID < best.ID))) {
-				due = i
-			}
-		}
-		timer := current.Timers[due]
-		if timer.At.After(now) {
+		due := current.DueTimerIndex(now)
+		if due < 0 {
 			break
 		}
-		var key *authority.CommandKey
-		var err error
-		if timer.Group == "" {
-			key, err = operationKey("fire:", timer.ID, timer.Command)
-		} else {
-			key, err = operationKey("fire-plan:"+timer.Group+":", timer.ID, timer.Command)
-		}
+		timer := current.Timers[due]
+		key, err := timer.FiringKey()
 		if err != nil {
 			return current, err
 		}
 		remaining := make([]authority.Timer, 0, len(current.Timers)-1)
 		remaining = append(remaining, current.Timers[:due]...)
 		remaining = append(remaining, current.Timers[due+1:]...)
-		next, err := n.applyDurable(ctx, current, timer.Command, remaining, key)
+		next, err := n.applyDurableAt(ctx, current, timer.Command, remaining, &key, directCutoff)
 		if errors.Is(err, entity.ErrVersionConflict) {
 			// This application precondition has expired. Observe the failed
 			// timer once and let later events proceed in deadline order.
 			next, err = n.store.Commit(ctx, n.identity(), current, authority.Update{
-				State: current.State, Timers: remaining, Key: key, Outcome: authority.Skipped, Effect: &timer.Command,
+				State: current.State, Timers: remaining, Key: &key, Outcome: authority.Skipped, Effect: &timer.Command,
 			})
 		}
 		if err != nil {

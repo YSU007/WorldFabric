@@ -20,6 +20,7 @@ type WorkTickTopology struct {
 	markerDelta       bool
 	stickyMarkerDelta bool
 	stickyLineage     *stickyWorkLineage
+	compactRead       readWorkBatch
 	hinted            *WorkIndex
 	revision          int64
 
@@ -125,9 +126,9 @@ func (w *WorkIndex) ListForRevisionHintedFusedTick(ctx context.Context, actor me
 	return w.listForTick(ctx, actor, forMotion, forMotion, forMotion)
 }
 
-// ListForStickyMotionMarkerDelta preserves fused sampling for fitting cohorts.
-// Above its hot-set budget, a complete prefix delta may replace the marker
-// scan. The wide proof requires one identified cluster throughout its reads.
+// ListForStickyMotionMarkerDelta proves a complete index from one identified
+// cluster. Legacy layouts retain fused sampling for fitting cohorts. Compact
+// layouts use an identified delta whenever a complete baseline exists.
 func (w *WorkIndex) ListForStickyMotionMarkerDelta(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
 	return w.ListForStickyMotionMarkerDeltaWithPrefetch(ctx, actor, false)
 }
@@ -137,6 +138,12 @@ func (w *WorkIndex) ListForStickyMotionMarkerDelta(ctx context.Context, actor me
 func (w *WorkIndex) ListForStickyMotionMarkerDeltaWithPrefetch(ctx context.Context, actor mesh.Identity,
 	prefetch bool,
 ) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	if w.store.motionPages != nil {
+		if !w.revisioned || w.timerRevisioned || prefetch {
+			return WorkSnapshot{}, nil, WorkTickSampleStats{}, ErrWorkIndexBackend
+		}
+		return w.sampleWorkTick(ctx, &WorkTickTopology{store: w.store, actor: actor, stickyMarkerDelta: true}, true)
+	}
 	return w.sampleWorkTick(ctx, &WorkTickTopology{store: w.store, actor: actor, fuse: true, hinted: w,
 		stickyMarkerDelta: true, stickyMarkerPrefetch: prefetch}, true)
 }
@@ -187,9 +194,14 @@ func (p *WorkTickTopology) Topology(ctx context.Context, withMotion bool) (Topol
 	}
 	if withMotion {
 		topology, writer, err := p.store.prepareMotionFromRead(ctx, p.actor, p.reads.get)
-		if err == nil && p.hinted != nil {
-			writer.hinted = p.hinted
-			writer.hintFloor = p.revision
+		if err == nil {
+			if p.hinted != nil {
+				writer.hinted = p.hinted
+				writer.hintFloor = p.revision
+			}
+			if p.compactRead != nil {
+				writer.compactRead, writer.compactLineage = p.compactRead, p.stickyLineage
+			}
 		}
 		return topology, writer, err
 	}

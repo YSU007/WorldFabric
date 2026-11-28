@@ -76,20 +76,20 @@ var errMotionPageLocationChanged = errors.New("authority changed motion page gro
 
 // readMany discovers page keys, then acquires them with all original keys in
 // one exact snapshot. A discovered key is a selector and grants no read proof.
-func (s *motionPageStore) readMany(ctx context.Context, keys []string) (motionPageSnapshot, error) {
+func (s *motionPageStore) readMany(ctx context.Context, keys []string, read readWorkBatch) (motionPageSnapshot, error) {
 	addresses, hasRecords, err := s.recordAddresses(keys)
 	if err != nil {
 		return motionPageSnapshot{}, err
 	}
 	if !hasRecords {
-		rows, err := s.raw.GetMany(ctx, keys)
+		rows, err := read(ctx, keys)
 		return motionPageSnapshot{values: rows}, err
 	}
 	for {
 		if err := ctx.Err(); err != nil {
 			return motionPageSnapshot{}, err
 		}
-		first, err := s.raw.GetMany(ctx, addresses)
+		first, err := read(ctx, addresses)
 		if err != nil {
 			return motionPageSnapshot{}, err
 		}
@@ -107,7 +107,7 @@ func (s *motionPageStore) readMany(ctx context.Context, keys []string) (motionPa
 		}
 		values := first
 		if len(pages) != 0 {
-			values, err = s.readPagesAndKeys(ctx, addresses, pages)
+			values, err = s.readPagesAndKeys(ctx, addresses, pages, read)
 			if err != nil {
 				return motionPageSnapshot{}, err
 			}
@@ -145,7 +145,7 @@ func (s *motionPageStore) recordAddresses(keys []string) ([]string, bool, error)
 	return addresses, hasRecords, nil
 }
 
-func (s *motionPageStore) readPagesAndKeys(ctx context.Context, addresses []string, pages map[string]foundation.EntityID) ([]authoritykv.Value, error) {
+func (s *motionPageStore) readPagesAndKeys(ctx context.Context, addresses []string, pages map[string]foundation.EntityID, read readWorkBatch) ([]authoritykv.Value, error) {
 	if len(addresses)+len(pages) > authoritykv.MaxReadBatch {
 		return nil, authoritykv.ErrReadLimit
 	}
@@ -154,7 +154,7 @@ func (s *motionPageStore) readPagesAndKeys(ctx context.Context, addresses []stri
 	for key := range pages {
 		keys = append(keys, key)
 	}
-	return s.raw.GetMany(ctx, keys)
+	return read(ctx, keys)
 }
 
 func (s *motionPageStore) projectSnapshot(keys, addresses []string, pages map[string]foundation.EntityID,
@@ -258,7 +258,7 @@ func (s *motionPageStore) Get(ctx context.Context, key string) (authoritykv.Valu
 }
 
 func (s *motionPageStore) GetMany(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
-	snapshot, err := s.readMany(ctx, keys)
+	snapshot, err := s.readMany(ctx, keys, s.raw.GetMany)
 	if err != nil {
 		return nil, err
 	}
@@ -268,14 +268,14 @@ func (s *motionPageStore) GetMany(ctx context.Context, keys []string) ([]authori
 // readWorkRows uses the scope index as a page-address hint. A transfer may
 // leave a marker on a Worker that does not own the physical row yet.
 func (s *motionPageStore) readWorkRows(ctx context.Context, node foundation.NodeID, keys []string,
-	records map[string]motionRecordValue,
+	records map[string]motionRecordValue, read readWorkBatch,
 ) ([]authoritykv.Value, error) {
 	addresses, exists, err := s.recordAddresses(keys)
 	if err != nil {
 		return nil, err
 	}
 	if !exists {
-		return s.raw.GetMany(ctx, keys)
+		return read(ctx, keys)
 	}
 	pages := make(map[string]foundation.EntityID)
 	for i, key := range keys {
@@ -286,13 +286,13 @@ func (s *motionPageStore) readWorkRows(ctx context.Context, node foundation.Node
 		entity := foundation.EntityID(id)
 		pages[s.pageKey(node, entity)] = entity
 	}
-	rows, err := s.readPagesAndKeys(ctx, addresses, pages)
+	rows, err := s.readPagesAndKeys(ctx, addresses, pages, read)
 	if err != nil {
 		return nil, err
 	}
 	snapshot, err := s.projectSnapshot(keys, addresses, pages, rows)
 	if errors.Is(err, errMotionPageLocationChanged) {
-		snapshot, err = s.readMany(ctx, keys)
+		snapshot, err = s.readMany(ctx, keys, read)
 	}
 	if err != nil {
 		return nil, err
@@ -550,7 +550,7 @@ func (s *motionPageStore) physicalTransaction(ctx context.Context, checks []auth
 	if len(keys) == 0 {
 		return checks, writes, true, nil
 	}
-	snapshot, err := s.readMany(ctx, keys)
+	snapshot, err := s.readMany(ctx, keys, s.raw.GetMany)
 	if err != nil {
 		return nil, nil, false, err
 	}

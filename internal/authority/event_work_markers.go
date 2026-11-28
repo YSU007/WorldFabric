@@ -40,6 +40,14 @@ func (w *WorkIndex) readEventMarkerDelta(ctx context.Context, prefix string, nod
 	return w.readWorkMarkerDelta(ctx, prefix, node, w.eventMarkers.Load(), stats, true, nil)
 }
 
+// Marker deltas only select physical control and work marker keys in compact mode.
+func (w *WorkIndex) markerDeltaBackend() authoritykv.Store {
+	if pages := w.store.motionPages; pages != nil {
+		return pages.raw
+	}
+	return w.store.kv
+}
+
 func (w *WorkIndex) readWorkMarkerDelta(ctx context.Context, prefix string, node foundation.NodeID,
 	base *eventWorkMarkers, stats *WorkTickSampleStats, eventDepartures bool, prefetch []string,
 ) (eventMarkerRead, error) {
@@ -47,7 +55,7 @@ func (w *WorkIndex) readWorkMarkerDelta(ctx context.Context, prefix string, node
 		return eventMarkerRead{}, nil
 	}
 	result := eventMarkerRead{minimum: base.revision}
-	backend, supported := w.store.kv.(authoritykv.PrefixChangesStore)
+	backend, supported := w.markerDeltaBackend().(authoritykv.PrefixChangesStore)
 	if base.rows == nil || !supported {
 		return result, nil
 	}
@@ -55,7 +63,11 @@ func (w *WorkIndex) readWorkMarkerDelta(ctx context.Context, prefix string, node
 	keys := []string{w.store.memberKey(node), w.store.topologyKey()}
 	var probes []eventDepartureProbe
 	if eventDepartures {
-		probes = w.takeEventDepartureProbes(base)
+		hints := &w.departureHints
+		if base.clusterID != 0 {
+			hints = &w.stickyDepartures
+		}
+		probes = w.takeMarkerDepartureProbes(base, hints)
 	}
 	for _, probe := range probes {
 		keys = append(keys, probe.key)

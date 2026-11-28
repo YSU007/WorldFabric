@@ -60,15 +60,31 @@ func (w *WorkIndex) readStickyFull(ctx context.Context, read authoritykv.Identif
 }
 
 func (w *WorkIndex) readStickyExact(ctx context.Context, read authoritykv.IdentifiedStore, keys []string, minimum int64) ([]authoritykv.Value, error) {
+	if err := w.stickyLineage.err(); err != nil {
+		return nil, err
+	}
 	snapshot, err := read.GetManyWithIdentity(ctx, keys)
+	if errors.Is(err, authoritykv.ErrClusterChanged) {
+		return nil, w.stickyLineage.reject()
+	}
 	if err != nil {
 		return nil, err
 	}
 	if err := w.stickyLineage.check(snapshot.ClusterID); err != nil {
 		return nil, err
 	}
-	if snapshot.Revision < minimum {
+	if snapshot.Revision <= 0 || snapshot.Revision < minimum {
 		return nil, ErrWorkIndexSchema
+	}
+	next := 0
+	for _, row := range snapshot.Values {
+		for next < len(keys) && keys[next] != row.Key {
+			next++
+		}
+		if next == len(keys) || row.Revision <= 0 || row.Revision > snapshot.Revision {
+			return nil, ErrWorkIndexSchema
+		}
+		next++
 	}
 	return snapshot.Values, nil
 }

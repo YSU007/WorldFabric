@@ -28,6 +28,16 @@ type eventMarkerDepartures struct {
 // NoteEventMarkerDeparture suggests an exact marker read after a durable
 // handoff. The returned canonical row is only a hint about the next snapshot.
 func (w *WorkIndex) NoteEventMarkerDeparture(node foundation.NodeID, record Record) {
+	w.noteMarkerDeparture(node, record, w.eventMarkers.Load(), &w.departureHints)
+}
+
+// NoteStickyMotionMarkerDeparture hints that a compact sticky handoff may
+// have removed its source marker. The next identified delta must prove absence.
+func (w *WorkIndex) NoteStickyMotionMarkerDeparture(node foundation.NodeID, record Record) {
+	w.noteMarkerDeparture(node, record, w.stickyMarkers.Load(), &w.stickyDepartures)
+}
+
+func (w *WorkIndex) noteMarkerDeparture(node foundation.NodeID, record Record, base *eventWorkMarkers, hints *eventMarkerDepartures) {
 	move := record.Migration
 	if move == nil || (move.Stage != Committed && move.Stage != Forwarding) ||
 		move.Source.Node != node || record.Authority.Entity == 0 {
@@ -37,7 +47,6 @@ func (w *WorkIndex) NoteEventMarkerDeparture(node foundation.NodeID, record Reco
 	if slices.Contains(targets.nodes[:], node) {
 		return
 	}
-	base := w.eventMarkers.Load()
 	if base == nil || base.node != node || base.rows == nil || record.Revision <= base.revision {
 		return
 	}
@@ -45,7 +54,6 @@ func (w *WorkIndex) NoteEventMarkerDeparture(node foundation.NodeID, record Reco
 	if _, found := findEventMarker(base.rows, id); !found {
 		return
 	}
-	hints := &w.departureHints
 	hints.mu.Lock()
 	defer hints.mu.Unlock()
 	for i, current := range hints.pending {
@@ -65,8 +73,7 @@ type eventDepartureProbe struct {
 	index int
 }
 
-func (w *WorkIndex) takeEventDepartureProbes(base *eventWorkMarkers) []eventDepartureProbe {
-	hints := &w.departureHints
+func (w *WorkIndex) takeMarkerDepartureProbes(base *eventWorkMarkers, hints *eventMarkerDepartures) []eventDepartureProbe {
 	if !hints.ready.Load() {
 		return nil
 	}

@@ -135,6 +135,11 @@ func (w *MotionWriter) commitCompactMotion(ctx context.Context, records []Record
 	if len(writes) > maxMotionOperationsPerList || encodedBytes > maxMotionBytes {
 		return nil, false, ErrMotionLimit
 	}
+	if w.compactLineage != nil {
+		if err := w.compactLineage.err(); err != nil {
+			return nil, false, err
+		}
+	}
 
 	applied, revision, err := store.transactRevision(ctx, checks, nil, writes)
 	if err != nil {
@@ -205,7 +210,11 @@ func (w *MotionWriter) compactMotionSnapshot(ctx context.Context, records []Reco
 	if err != nil {
 		return motionPageSnapshot{}, errors.Join(ErrMotionRecord, err)
 	}
-	rows, err := backend.readPagesAndKeys(ctx, addresses, groups)
+	read := w.compactRead
+	if read == nil {
+		read = backend.raw.GetMany
+	}
+	rows, err := backend.readPagesAndKeys(ctx, addresses, groups, read)
 	if errors.Is(err, authoritykv.ErrReadLimit) {
 		return motionPageSnapshot{}, errors.Join(ErrMotionLimit, err)
 	}

@@ -125,8 +125,12 @@ func (n *Node) driveMigration(ctx context.Context, record authority.Record) (aut
 		case authority.Committing, authority.Recovering:
 			step = authority.Committed
 		case authority.Committed, authority.Forwarding:
-			if n.config.EventWorkMarkerDepartures && n.workIndex != nil {
-				n.workIndex.NoteEventMarkerDeparture(n.member.Node, record)
+			if n.workIndex != nil {
+				if n.config.EventWorkMarkerDepartures {
+					n.workIndex.NoteEventMarkerDeparture(n.member.Node, record)
+				} else if n.config.StickyMotionPages && n.config.StickyMotionMarkerDelta {
+					n.workIndex.NoteStickyMotionMarkerDeparture(n.member.Node, record)
+				}
 			}
 			n.activateAfterCommit(ctx, record)
 			return record, nil

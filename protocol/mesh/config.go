@@ -114,7 +114,7 @@ type Config struct {
 
 	// DurableStickyOwnership configures authority to stay with its worker as entities move.
 	DurableStickyOwnership bool `json:"durable_sticky_ownership,omitempty"`
-	// StickyMotionMarkerDelta opts oversized sticky motion samples into a proved work inventory.
+	// StickyMotionMarkerDelta opts sticky motion into a proved work inventory.
 	StickyMotionMarkerDelta bool `json:"sticky_motion_marker_delta,omitempty"`
 	// StickyMotionMarkerPrefetch adds bounded canonical reads to an identified marker delta.
 	StickyMotionMarkerPrefetch bool `json:"sticky_motion_marker_prefetch,omitempty"`
@@ -182,9 +182,8 @@ func (c Config) Layout() (*partition.Fixed, error) {
 			return nil, errors.New("sticky_motion_pages requires fixed or hybrid motion, durable_sticky_ownership and scoped_work_index")
 		case len(c.Standby) != 0 || c.DurableStickyGeometry || c.DurableStickyResize || c.DurableStickyBalance || c.BalanceInterval != 0:
 			return nil, errors.New("sticky_motion_pages requires a fixed sticky layout without standbys or automatic balance")
-		case c.DurableMotionAckVelocity || c.FusedWorkTickRead || c.RevisionHintedWorkRead ||
-			c.StickyMotionMarkerDelta || c.StickyMotionMarkerPrefetch:
-			return nil, errors.New("sticky_motion_pages requires standard scoped reads and the ordinary velocity acknowledgement")
+		case c.DurableMotionAckVelocity || c.FusedWorkTickRead || c.RevisionHintedWorkRead || c.StickyMotionMarkerPrefetch:
+			return nil, errors.New("sticky_motion_pages disallows motion acknowledgement, revision hints, fused reads and marker prefetch")
 		case c.EventWorkMarkerDelta || c.EventWorkMarkerDepartures || c.EventWorkMarkerWatch ||
 			c.EventTimerWorkCache || c.EventSettledWorkCache || c.EventDeadlineWorkIndex || c.EventAnchoredPlans:
 			return nil, errors.New("sticky_motion_pages does not support specialized event-driven work or plan modes")
@@ -237,8 +236,13 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	if c.RevisionHintedWorkRead && !c.FusedWorkTickRead {
 		return nil, errors.New("revision_hinted_work_tick_read requires fused_work_tick_read")
 	}
-	if c.StickyMotionMarkerDelta && (!c.DurableStickyOwnership || !c.RevisionHintedWorkRead || c.SimulationMode == simulation.EventDriven) {
-		return nil, errors.New("sticky_motion_marker_delta requires sticky authority, revision_hinted_work_tick_read, and fixed or hybrid motion")
+	if c.StickyMotionMarkerDelta {
+		if c.StickyMotionPages && !c.RevisionedWorkIndex {
+			return nil, errors.New("sticky_motion_marker_delta with sticky_motion_pages requires revisioned_work_index")
+		}
+		if !c.StickyMotionPages && (!c.DurableStickyOwnership || !c.RevisionHintedWorkRead || c.SimulationMode == simulation.EventDriven) {
+			return nil, errors.New("sticky_motion_marker_delta requires sticky authority, revision_hinted_work_tick_read, and fixed or hybrid motion")
+		}
 	}
 	if c.StickyMotionMarkerPrefetch && !c.StickyMotionMarkerDelta {
 		return nil, errors.New("sticky_motion_marker_prefetch requires sticky_motion_marker_delta")

@@ -102,6 +102,7 @@ type WorkIndex struct {
 	stickyMarkers      atomic.Pointer[eventWorkMarkers]
 	stickyLineage      stickyWorkLineage
 	departureHints     eventMarkerDepartures
+	stickyDepartures   eventMarkerDepartures
 	eventCursor        eventWindowCursor
 }
 
@@ -157,12 +158,15 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	var err error
 	trackHot := tickTopology != nil && tickTopology.fuse
 	trackMarkers := tickTopology != nil && tickTopology.markerDelta
-	identified, hasIdentity := backend.(authoritykv.IdentifiedStore)
+	markerBackend := w.markerDeltaBackend()
+	identified, hasIdentity := markerBackend.(authoritykv.IdentifiedStore)
 	trackStickyMarkers := tickTopology != nil && tickTopology.stickyMarkerDelta && hasIdentity
-	if trackMarkers || trackStickyMarkers {
-		_, supported := backend.(authoritykv.PrefixChangesStore)
-		trackMarkers = trackMarkers && supported
-		trackStickyMarkers = trackStickyMarkers && supported
+	_, supportsDelta := markerBackend.(authoritykv.PrefixChangesStore)
+	trackMarkers = trackMarkers && supportsDelta
+	trackStickyMarkers = trackStickyMarkers && supportsDelta
+	compactSticky := s.motionPages != nil && tickTopology != nil && tickTopology.stickyMarkerDelta
+	if compactSticky && !trackStickyMarkers {
+		return WorkSnapshot{}, ErrWorkIndexBackend
 	}
 	var stickyBase *eventWorkMarkers
 	if trackStickyMarkers {
@@ -176,6 +180,8 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		if err == nil && !markerDelta.proved {
 			markerDelta, err = w.readEventMarkerDelta(ctx, prefix, node, stats)
 		}
+	} else if compactSticky {
+		markerDelta, err = w.readWorkMarkerDelta(ctx, prefix, node, stickyBase, stats, true, nil)
 	} else if trackHot {
 		prior = w.cached.Load()
 		fused, err = w.readFusedWork(ctx, prefix, tickTopology, prior, stats)
@@ -346,14 +352,21 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	readExact := backend.GetMany
 	var compact map[string]motionRecordValue
 	if s.motionPages != nil {
-		compact = make(map[string]motionRecordValue)
-		readExact = func(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
-			return s.motionPages.readWorkRows(ctx, node, keys, compact)
-		}
+		readExact = s.motionPages.raw.GetMany
 	}
 	if clusterID != 0 {
 		readExact = func(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
 			return w.readStickyExact(ctx, identified, keys, revision)
+		}
+	}
+	if s.motionPages != nil {
+		compact = make(map[string]motionRecordValue)
+		readPhysical := readExact
+		if clusterID != 0 {
+			tickTopology.compactRead = readPhysical
+		}
+		readExact = func(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
+			return s.motionPages.readWorkRows(ctx, node, keys, compact, readPhysical)
 		}
 	}
 	usedFusion, err := fused.covers(s, result.Indexed, exact)

@@ -459,6 +459,19 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 			}
 		})
 	}
+	markerDelta := base
+	markerDelta.StickyMotionMarkerDelta = true
+	if _, err := markerDelta.Layout(); err == nil {
+		t.Fatal("compact marker delta without a revisioned index was accepted")
+	}
+	markerDelta.RevisionedWorkIndex = true
+	if _, err := markerDelta.Layout(); err != nil {
+		t.Fatalf("compact marker delta required fused reads or revision hints: %v", err)
+	}
+	markerDelta.StickyMotionMarkerPrefetch = true
+	if _, err := markerDelta.Layout(); err == nil {
+		t.Fatal("compact marker delta admitted legacy canonical prefetch")
+	}
 
 	for _, tc := range []struct {
 		name   string

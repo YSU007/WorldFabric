@@ -21,8 +21,18 @@ import (
 )
 
 func TestNativeStickyMotionPagesCrossRecoverAndOffload(t *testing.T) {
+	testNativeStickyMotionPagesCrossRecoverAndOffload(t, false)
+}
+
+func TestNativeStickyMotionPagesMarkerDeltaCrossRecoverAndOffload(t *testing.T) {
+	testNativeStickyMotionPagesCrossRecoverAndOffload(t, true)
+}
+
+func testNativeStickyMotionPagesCrossRecoverAndOffload(t *testing.T, markerDelta bool) {
+	t.Helper()
 	c := startAuthorityCluster(t, func(config *mesh.Config) {
 		config.DurableStickyOwnership, config.ScopedWorkIndex, config.StickyMotionPages = true, true, true
+		config.RevisionedWorkIndex, config.StickyMotionMarkerDelta = markerDelta, markerDelta
 		config.CacheMaxAge = 35 * time.Millisecond
 		config.AdminToken = "sticky-motion-pages-native-admin"
 	})
@@ -161,6 +171,7 @@ func TestNativeStickyMotionPagesCrossRecoverAndOffload(t *testing.T) {
 	}
 	legacy := c.config
 	legacy.StickyMotionPages = false
+	legacy.StickyMotionMarkerDelta = false
 	raw, err := json.Marshal(legacy)
 	if err != nil {
 		t.Fatal(err)
@@ -181,7 +192,14 @@ func TestNativeStickyMotionPagesCrossRecoverAndOffload(t *testing.T) {
 	})
 
 	stopped, _ = resizePlacement(t, c, store, original.Entity)
-	c.westProcess = c.startWorker("west-compact-motion-reopened", "west")
+	var westOps string
+	if markerDelta {
+		address := authorityAddresses(t, 1)[0]
+		westOps = "http://" + address
+		c.westProcess = c.startWorkerAtStore("west-compact-motion-reopened", "west", c.store, "-ops-listen", address)
+	} else {
+		c.westProcess = c.startWorker("west-compact-motion-reopened", "west")
+	}
 	awaitStickyResizeReady(t, c, c.west, http.StatusOK)
 	recovered := awaitEastPosition("west", stopped.State.Position.X, original.Epoch+1)
 	// The first startup job may recover and then move through the scalar
@@ -205,6 +223,18 @@ func TestNativeStickyMotionPagesCrossRecoverAndOffload(t *testing.T) {
 	}
 	awaitEastView(recovered, "checkpoint", "materialized")
 
+	const deltaProofMetric = `dwe_world_work_tick_marker_delta_total{kind="proved_reads"}`
+	var proofsBefore uint64
+	if markerDelta {
+		waitFor(t, ctx, "restarted west uses identified marker deltas", func(ctx context.Context) error {
+			var err error
+			proofsBefore, err = nativeMotionStat(ctx, c.client, westOps, deltaProofMetric)
+			if err != nil || proofsBefore == 0 {
+				return fmt.Errorf("no proved delta while source owns entity: proofs=%d err=%v", proofsBefore, err)
+			}
+			return nil
+		})
+	}
 	request := mesh.AuthorityOffloadRequest{MigrationID: "compact-west-to-east", Entity: original.Entity,
 		SourceEpoch: recovered.Authority.Epoch, TargetNode: "east", TargetCell: "east"}
 	result := requireNativeOffload(t, c, c.east, request)
@@ -213,6 +243,25 @@ func TestNativeStickyMotionPagesCrossRecoverAndOffload(t *testing.T) {
 		status.Evidence != authority.MigrationEvidenceTerminal || status.Revision != result.Revision || status.Metadata == nil ||
 		status.Metadata.Stage != authority.Committed || status.Metadata.Source.Node != "west" || status.Metadata.Target.Node != "east" {
 		t.Fatalf("offload did not publish durable authority transfer: %+v %+v %v", result, status, err)
+	}
+	if markerDelta {
+		markerKey := func(node foundation.NodeID) string {
+			return prefix + "work/v1/" + base64.RawURLEncoding.EncodeToString([]byte(node)) + fmt.Sprintf("/%x", uint64(original.Entity))
+		}
+		_, previousSource := historicalMotionPageKey(t, c, ctx, markerKey(recovered.Authority.Node), status.Revision-1)
+		_, stagedSource := historicalMotionPageKey(t, c, ctx, markerKey(recovered.Authority.Node), status.Revision)
+		_, currentTarget := historicalMotionPageKey(t, c, ctx, markerKey(request.TargetNode), status.Revision)
+		if !previousSource || stagedSource || !currentTarget {
+			t.Fatalf("offload did not retire the exact source marker at its commit: prior=%t source=%t target=%t", previousSource, stagedSource, currentTarget)
+		}
+		waitFor(t, ctx, "west still proves marker scope after the offload departure", func(ctx context.Context) error {
+			proofs, err := nativeMotionStat(ctx, c.client, westOps, deltaProofMetric)
+			if err != nil || proofs <= proofsBefore {
+				return fmt.Errorf("source did not resume delta proofs: before=%d current=%d err=%v", proofsBefore, proofs, err)
+			}
+			t.Logf("restarted West marker delta proofs before and after offload: %d -> %d", proofsBefore, proofs)
+			return nil
+		})
 	}
 
 	// A historical read at the immutable Commit receipt removes the race

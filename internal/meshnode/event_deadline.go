@@ -106,11 +106,16 @@ func (n *Node) refreshEventInventory(ctx context.Context) error {
 	n.load.deadlineIndex.projectionAttempt.Add(1)
 	work, proof, stats, err := n.workIndex.ListForMarkerDeltaEventTick(ctx, n.identity())
 	var top *meshTopology
-	if err == nil {
-		top, _, err = n.sampledTopology(ctx, nil, work.Revision, true, false, proof)
+	topologyAttempted := err == nil
+	if topologyAttempted {
+		if proof == nil {
+			err = authority.ErrWorkIndexSchema
+		} else {
+			top, _, err = n.sampledTopology(ctx, nil, work.Revision, true, false, proof)
+		}
 	}
 	if stats.MarkerAttempted {
-		n.load.workTickSample.observe(stats, proof != nil, proof != nil)
+		n.load.workTickSample.observe(stats, topologyAttempted, proof != nil)
 	}
 	if err != nil {
 		if errors.Is(err, ErrInactiveCell) || errors.Is(err, errFrozenCell) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -152,5 +153,78 @@ func TestEventDeadlineInventoryRecoversTimerlessOldIncarnation(t *testing.T) {
 	_, err = n.store.Commit(ctx, old, city, authority.Update{State: city.State})
 	if !errors.Is(err, authority.ErrFenced) {
 		t.Fatalf("the replaced incarnation was able to write: %v", err)
+	}
+}
+
+// A blocked owner scan may delay readiness but cannot hold up the separate
+// deadline lane. Embed the other native Memory interfaces unchanged.
+type deadlineInventoryGate struct {
+	*authoritykv.Memory
+	once             sync.Once
+	started, unblock chan struct{}
+}
+
+func (kv *deadlineInventoryGate) ListRevision(ctx context.Context, prefix string) ([]authoritykv.Value, int64, error) {
+	if strings.Contains(prefix, "/work/v1/") {
+		kv.once.Do(func() { close(kv.started) })
+		select {
+		case <-kv.unblock:
+		case <-ctx.Done():
+			return nil, 0, ctx.Err()
+		}
+	}
+	return kv.Memory.ListRevision(ctx, prefix)
+}
+
+func TestEventDeadlinePollProgressesWhileFullInventoryWaits(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	kv := &deadlineInventoryGate{
+		Memory: authoritykv.NewMemory(), started: make(chan struct{}), unblock: make(chan struct{}),
+	}
+	n := newTickFixture(t, kv)
+	if err := n.store.Detach(ctx, n.identity()); err != nil {
+		t.Fatal(err)
+	}
+	n.config.SimulationMode, n.config.EventDeadlineWorkIndex = simulation.EventDriven, true
+	var err error
+	n.workIndex, err = n.store.EnsureEventDeadlineWorkIndex(ctx, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n.member.Incarnation = "independent-inventory"
+	if err := n.store.AttachWithEventDeadlineWorkIndex(ctx, n.member, 0); err != nil {
+		t.Fatal(err)
+	}
+	result := make(chan error, 1)
+	go func() { result <- n.refreshEventInventory(ctx) }()
+	select {
+	case <-kv.started:
+	case err := <-result:
+		t.Fatalf("refresh returned before the backend gate: %v", err)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	poll := make(chan error, 1)
+	go func() { poll <- n.tick(ctx) }()
+	select {
+	case err := <-poll:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal("sparse deadline poll blocked on the projection lane")
+	}
+	if n.loaded.Load() || n.load.deadlineIndex.success.Load() != 1 || n.load.deadlineIndex.projectionSuccess.Load() != 0 {
+		t.Fatal("a successful sparse poll altered startup or projection readiness")
+	}
+	close(kv.unblock)
+	select {
+	case err := <-result:
+		if err != nil || !n.loaded.Load() || n.load.deadlineIndex.projectionSuccess.Load() != 1 {
+			t.Fatalf("the released refresh did not publish readiness: %v", err)
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
 	}
 }

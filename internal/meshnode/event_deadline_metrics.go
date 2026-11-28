@@ -51,7 +51,7 @@ func (m *deadlineIndexMetrics) writeMetrics(out io.Writer) {
 	} {
 		fmt.Fprintf(out, "%s{kind=%q} %d\n", count, item.kind, item.counter.Load())
 	}
-	fmt.Fprintf(out, "# HELP %[1]s Lateness of the earliest due deadline in the last successful sparse sample.\n# TYPE %[1]s gauge\n%[1]s %[2]g\n",
+	fmt.Fprintf(out, "# HELP %[1]s Lateness of the oldest deadline in the latest successful bounded deadline page.\n# TYPE %[1]s gauge\n%[1]s %[2]g\n",
 		oldest, time.Duration(m.oldestDue.Load()).Seconds())
 	io.WriteString(out, "# HELP "+settlement+" Deadline to acknowledgement of a timer result during due execution.\n# TYPE "+settlement+" histogram\n")
 	writeDurationHistogram(out, settlement, "", "", &m.settlementDelay)

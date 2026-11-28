@@ -62,3 +62,16 @@ ok  	distributed_world_engine/tools/loadedrecovery	3.177s
 
 $ go vet ./...
 $ GOTOOLCHAIN=go1.23.0 go build ./...
+
+SLG acceptance source: d89dd7f6775856017682d2d5a708f7221770ef8e
+The first fixture timed out when checking the Chunk summary because the selected Chunk did not cover the arrival point. The test now derives the matching Chunk from the configured grid.
+$ go test -count=1 -v ./tests/distributed -run ^TestNativeStickySLGMarchAndRetainedCamera$
+=== RUN   TestNativeStickySLGMarchAndRetainedCamera
+--- PASS: TestNativeStickySLGMarchAndRetainedCamera (4.39s)
+PASS
+ok  	distributed_world_engine/tests/distributed	4.668s
+$ GOFLAGS=-race go test -count=1 -v ./tests/distributed -run ^TestNativeStickySLGMarchAndRetainedCamera$
+=== RUN   TestNativeStickySLGMarchAndRetainedCamera
+--- PASS: TestNativeStickySLGMarchAndRetainedCamera (4.49s)
+PASS
+ok  	distributed_world_engine/tests/distributed	5.790s

@@ -1726,7 +1726,7 @@
 | Completed | 新持久世界可以在位置跨 Cell 后保留权威，按实际位置提供跨节点 AOI。 |
 | Code Changes | 模式标记加入持久写事务，规范记录保留原格式。单次引导事务安装模式和布局。运动、命令、定时器、恢复及复制按独立归属处理。 |
 | Architecture Decisions | 固定布局使用全部权威供应者。规范状态、成员和模式围栏继续在权威路径比较。 [ADR](../adr/0031-durable-sticky-ownership.md) |
-| Test Results | 原生 Worker、Gateway 和 etcd 竞态验收覆盖跨界查询、供应租约共享、Worker 换代及旧写拒绝。旧版二进制在注册前拒绝启动。 [验证日志](../benchmark/phase-9-durable-sticky-native.txt) |
+| Test Results | 原生 Worker、Gateway 和 etcd 竞态验收覆盖跨界查询、供应租约共享、Worker 换代及旧写拒绝。旧版二进制在注册前拒绝启动。SLG 原生复测覆盖期限索引单次结算、保留观察、授权和 Chunk 聚合。 [验证日志](../benchmark/phase-9-durable-sticky-native.txt) |
 | Benchmark Results | 当前验证功能、兼容性及竞态行为。 |
 | Known Limitations | 固定布局最多 16 个 Cell。独立模式的空间目录选路、动态边界和备用节点接管仍待实现。 |
 | Risks | 查询可用性依赖所有权威供应者，布局越大请求分发成本越高。 |

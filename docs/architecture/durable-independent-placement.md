@@ -10,7 +10,7 @@
 
 每个与世界空间相交的查询访问全部已分配的权威供应者。供应端按实体实际位置筛选公开投影。查询沿用 Snapshot、Delta、代次校验和共享观察租约。供应者缺席时查询返回不可用。固定布局阶段关闭边界预取、拓扑变更、自动均衡和备用 Worker 接管。实体的原 NodeID 重启后按当前成员恢复，递增 Epoch 并更换 Fence，保留位置与未执行定时器。
 
-模式标记与初始拓扑在一次 CAS 安装。每笔持久写入比较当前模式标记的存储修订。默认写者要求标记缺席。旧 `worldd` 读取新拓扑时会在注册前拒绝启动。启用时使用全新、隔离的 World/Space，撤销旧二进制和通用存储客户端对该前缀的写入权限。已有世界的在线转换仍需单独设计。 [ADR](../adr/0031-durable-sticky-ownership.md) · [权威与故障恢复](ownership.md) · [区域复制](../protocols/ghost-replication.md)
+模式标记与初始拓扑在一次 CAS 安装。每笔 Store 写事务比较当前模式标记的存储修订。默认写者要求标记缺席。旧 `worldd` 读取新拓扑时会在注册前拒绝启动。启用时使用全新、隔离的 World/Space，撤销旧二进制和通用存储客户端对该前缀的写入权限。已有世界的在线转换仍需单独设计。 [ADR](../adr/0031-durable-sticky-ownership.md) · [权威与故障恢复](ownership.md) · [区域复制](../protocols/ghost-replication.md)
 
 ## 空间目录研究
 

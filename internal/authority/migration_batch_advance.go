@@ -182,6 +182,9 @@ func (s *Store) observeHandoffBatch(ctx context.Context, actor, source, target m
 	if topology.revision == 0 {
 		return handoffBatchObservation{}, ErrConflict
 	}
+	if topology.stickyGeometry {
+		return handoffBatchObservation{}, ErrStickyOffloadRequired
+	}
 
 	records := make([]Record, len(entries))
 	var group *Migration

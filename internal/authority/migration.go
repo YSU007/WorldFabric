@@ -89,6 +89,9 @@ func (s *Store) begin(ctx context.Context, actor mesh.Identity, expected Record,
 
 	migrationKey := s.migrationKey(id, request.ID)
 	keys := []string{s.recordKey(id), s.topologyKey(), s.memberKey(actor.Node), s.memberKey(request.Target.Node), migrationKey}
+	if s.stickyGeometry {
+		keys = append(keys, s.stickyOffloadKey())
+	}
 	if request.Key != nil {
 		keys = append(keys, s.receiptKey(id, request.Key.ID))
 	}
@@ -179,6 +182,16 @@ func (s *Store) begin(ctx context.Context, actor mesh.Identity, expected Record,
 		before := workTargets(current)
 		current.Migration = &move
 		writes := []authoritykv.Write{{Key: migrationKey, Data: usedMigrationStamp}, {Key: s.migrationBarrierKey(), Data: []byte{1}}}
+		if s.stickyGeometry {
+			slot := s.stickyOffloadKey()
+			if _, found, err := reads.get(ctx, slot); err != nil {
+				return Record{}, err
+			} else if found {
+				return Record{}, ErrFrozen
+			}
+			checks = append(checks, authoritykv.Check{Key: slot})
+			writes = append(writes, authoritykv.Write{Key: slot, Data: stickyOffloadValue(id, request.ID)})
+		}
 		r, ok, err := s.writeRecordAtRevision(ctx, current, before, checks, writes)
 		if err != nil || ok {
 			return r, err
@@ -358,15 +371,20 @@ func (s *Store) Recover(ctx context.Context, actor mesh.Identity, id foundation.
 		before := workTargets(r)
 		r.Authority = assign(id, r.Authority.Epoch+1, member)
 		r.Fencing = fence
+		checks := []authoritykv.Check{s.recordCheck(r), memberCheck, s.topologyCheck(topology)}
 		var writes []authoritykv.Write
 		if inProgress(r.Migration) {
+			if s.stickyGeometry {
+				if err := s.releaseStickyOffload(ctx, reads.get, id, r.Migration.ID, &checks, &writes); err != nil {
+					return Record{}, err
+				}
+			}
 			r.Migration.Stage = Aborted
 			writes, err = s.addMigrationOutcome(writes, r)
 			if err != nil {
 				return Record{}, err
 			}
 		}
-		checks := []authoritykv.Check{s.recordCheck(r), memberCheck, s.topologyCheck(topology)}
 		result, ok, err := s.writeRecordAtRevision(ctx, r, before, checks, writes)
 		if err != nil || ok {
 			return result, err

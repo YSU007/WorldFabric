@@ -1,0 +1,38 @@
+{
+  "controller_cleaned_its_project": true,
+  "isolated_state_preserved": true,
+  "original_receipt_preserved_on_replay": true,
+  "raw_sha256": {
+    "partition.json": "e590851334a4e8bee5a8a19e75fc2ce391d3a30fc1af6f1eee32dbdaa6027afa",
+    "steps.json": "81598f62ab567a7ffda342901e4825e2ff2461b97e56fbebb119b336841585e3"
+  },
+  "scope": "local Docker bridge",
+  "source": "034b58f3acf041dd85d373c605d22fa454286787",
+  "status": "passed",
+  "voter_exit_codes": {
+    "after": {
+      "store": 0,
+      "store-b": 0,
+      "store-c": 0
+    },
+    "before": {
+      "store": 0,
+      "store-b": 0,
+      "store-c": 0
+    },
+    "cut": {
+      "store": 1,
+      "store-b": 1,
+      "store-c": 1
+    }
+  },
+  "workload_http": {
+    "east-ready-cut": 200,
+    "east-write-cut": 200,
+    "west-health-cut": 200,
+    "west-ready-cut": 503,
+    "west-replay-original-id": 200,
+    "west-retry-original-id": 200,
+    "west-write-cut": 503
+  }
+}

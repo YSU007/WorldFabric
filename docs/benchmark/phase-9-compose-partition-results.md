@@ -20,3 +20,5 @@ PYTHONDONTWRITEBYTECODE=1 python3 tools/compose_partition_smoke.py \
 ```
 
 [部署说明](../../deployments/ha/README.md#本机容器存储分区验收)
+
+主分支构建 `034b58f3acf041dd85d373c605d22fa454286787` 通过本机重跑。源必须失去三个投票端点，应用进程仍响应，且同一隔离写入 ID 可在恢复后提交并安全重放。投票端点按名称逐一检查并按各阶段退出码独立汇总，计数已用两种方式验证。 [本次容器摘要](phase-9-latest-compose-partition.json)

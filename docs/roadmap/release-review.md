@@ -4,7 +4,7 @@
 
 ## 当前组合验证
 
-本机组合以 `6983aba8630b1ce4aab495e0386c57484b67c6df` 为验证源，已通过全库普通、竞态、静态检查、示例、模糊测试、Python 工具测试和 Go 1.23.0 构建。真实 Worker、网关和 etcd 的定向竞态验收覆盖 SLG 期限与只读激活、持久空间归属、旧围栏拒绝和跨权威读条件结算。随后提交的 `worldctl inspect-placement` 单独通过命令包竞态测试和原生 etcd 换代检查。 [全库验证日志](../benchmark/phase-9-v5-placement-settlement-composed.txt) · [命令验证](../benchmark/phase-9-durable-placement-verify.txt)
+本机组合以 `6983aba8630b1ce4aab495e0386c57484b67c6df` 为验证源，已通过全库普通、竞态、静态检查、示例、模糊测试、Python 工具测试和 Go 1.23.0 构建。真实 Worker、网关和 etcd 的定向竞态验收覆盖 SLG 期限与只读激活、持久空间归属、旧围栏拒绝和跨权威读条件结算。随后提交的 `worldctl inspect-placement` 单独通过命令包竞态测试和原生 etcd 换代检查。 [全库验证日志](../benchmark/phase-9-v5-placement-settlement-composed.txt) · [命令验证](../benchmark/phase-9-durable-placement-verify.txt) · [随后提交的短测与最低版本构建](../benchmark/phase-9-placement-cli-head-verify.txt)
 
 本机 110,000 实体 SLG 的 V5 标量路径完成全部计划轮次，最慢成功 Tick 为 10.025759 Hz。10,000 实体 MMO 的事务宽度对照基线完成 24/24 轮，最慢成功 Tick 为 13.984568 Hz。两类场景在当前本机均低于 18 Hz。SLG 三窗口候选仅完成 1/3 轮，最慢为 8.015946 Hz，仍保留研究分支。计数及节拍已用两种方式验证。独立物理节点、多故障域和生产 RPO/RTO 待部署环境验收。 [SLG 标量](../benchmark/phase-9-linux-slg-standard-deadline.md) · [SLG 流水线](../benchmark/phase-9-slg-deadline-pipeline-standard.md) · [MMO 对照](../benchmark/phase-9-mmo-width-factorial.md)
 

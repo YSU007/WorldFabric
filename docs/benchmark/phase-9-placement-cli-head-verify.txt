@@ -1,0 +1,85 @@
+Exact source 034b58f3acf041dd85d373c605d22fa454286787
+go version go1.27.1 darwin/arm64
+
+Latest ordinary short suite
+ok  	distributed_world_engine/cmd/bot	0.942s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	1.301s
+ok  	distributed_world_engine/cmd/worldd	1.270s
+ok  	distributed_world_engine/engine/balance	1.699s
+ok  	distributed_world_engine/engine/entity	2.102s
+ok  	distributed_world_engine/engine/foundation	2.558s
+ok  	distributed_world_engine/engine/ghost	3.005s
+ok  	distributed_world_engine/engine/interest	3.471s
+ok  	distributed_world_engine/engine/movement	3.650s
+ok  	distributed_world_engine/engine/partition	3.972s
+ok  	distributed_world_engine/engine/profile	4.269s
+ok  	distributed_world_engine/engine/simulation	5.042s
+ok  	distributed_world_engine/engine/spatial	5.027s
+ok  	distributed_world_engine/engine/world	5.107s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	5.006s
+ok  	distributed_world_engine/internal/authority	5.073s
+ok  	distributed_world_engine/internal/authoritykv	14.591s
+ok  	distributed_world_engine/internal/gateway	5.232s
+ok  	distributed_world_engine/internal/meshdir	5.164s
+ok  	distributed_world_engine/internal/meshnode	5.348s
+ok  	distributed_world_engine/internal/meshreplica	5.095s
+ok  	distributed_world_engine/internal/ops	4.756s
+ok  	distributed_world_engine/internal/profilemesh	4.866s
+ok  	distributed_world_engine/internal/telemetry	4.520s
+ok  	distributed_world_engine/internal/workload	4.713s
+ok  	distributed_world_engine/profiles/mmo	4.309s
+ok  	distributed_world_engine/profiles/slg	3.993s
+ok  	distributed_world_engine/protocol/mesh	4.025s
+ok  	distributed_world_engine/tests/chaos	3.922s
+ok  	distributed_world_engine/tests/distributed	3.712s
+ok  	distributed_world_engine/tests/integration	4.101s
+ok  	distributed_world_engine/tools/loadedrecovery	3.807s
+
+Latest race short suite
+ok  	distributed_world_engine/cmd/bot	1.649s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	2.001s
+ok  	distributed_world_engine/cmd/worldd	1.745s
+ok  	distributed_world_engine/engine/balance	2.208s
+ok  	distributed_world_engine/engine/entity	2.626s
+ok  	distributed_world_engine/engine/foundation	3.528s
+ok  	distributed_world_engine/engine/ghost	3.063s
+ok  	distributed_world_engine/engine/interest	4.031s
+ok  	distributed_world_engine/engine/movement	4.421s
+ok  	distributed_world_engine/engine/partition	4.163s
+ok  	distributed_world_engine/engine/profile	4.489s
+ok  	distributed_world_engine/engine/simulation	4.727s
+ok  	distributed_world_engine/engine/spatial	4.785s
+ok  	distributed_world_engine/engine/world	4.803s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	4.707s
+ok  	distributed_world_engine/internal/authority	10.077s
+ok  	distributed_world_engine/internal/authoritykv	13.885s
+ok  	distributed_world_engine/internal/gateway	4.869s
+ok  	distributed_world_engine/internal/meshdir	4.891s
+ok  	distributed_world_engine/internal/meshnode	10.184s
+ok  	distributed_world_engine/internal/meshreplica	4.828s
+ok  	distributed_world_engine/internal/ops	4.825s
+ok  	distributed_world_engine/internal/profilemesh	5.043s
+ok  	distributed_world_engine/internal/telemetry	4.855s
+ok  	distributed_world_engine/internal/workload	4.934s
+ok  	distributed_world_engine/profiles/mmo	3.753s
+ok  	distributed_world_engine/profiles/slg	3.865s
+ok  	distributed_world_engine/protocol/mesh	3.204s
+ok  	distributed_world_engine/tests/chaos	3.498s
+ok  	distributed_world_engine/tests/distributed	2.807s
+ok  	distributed_world_engine/tests/integration	2.239s
+ok  	distributed_world_engine/tools/loadedrecovery	1.790s
+
+Latest static analysis
+
+Go 1.23.0 full build
+go version go1.23.0 darwin/arm64
+
+Exit 0

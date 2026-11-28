@@ -366,6 +366,23 @@ class SLGCapacityTest(unittest.TestCase):
                 result = verify.verify_trial(root, 'intermediate', event_work_marker_watch=expected)
                 self.assertEqual(message in result['issues'], rejected)
 
+    def test_sticky_policy_matches_fixture_and_report(self):
+        baseline = driver.slg_capacity_args('intermediate')
+        self.assertEqual(driver.slg_capacity_args('intermediate', durable_sticky_ownership=True),
+                         baseline + ['--durable-sticky-ownership'])
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report = root / 'A1/capacity/slg-8/report.json'
+            report.parent.mkdir(parents=True)
+            message = 'SLG authority placement mode differs from the verified offer'
+            for recorded, expected, rejected in (({}, False, False), ({}, True, True),
+                                                  ({'durable_sticky_ownership': True}, True, False),
+                                                  ({'durable_sticky_ownership': True}, False, True),
+                                                  ({'durable_sticky_ownership': 1}, True, True)):
+                report.write_text(json.dumps(recorded))
+                result = verify.verify_trial(root, 'intermediate', durable_sticky_ownership=expected)
+                self.assertEqual(message in result['issues'], rejected)
+
     def test_driver_rejects_event_timer_transfer_for_mmo_before_staging(self):
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp) / 'out'

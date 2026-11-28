@@ -240,7 +240,7 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
                       event_settled_work_cache=False, durable_event_timer_transfer=False,
                       event_work_marker_watch=False, event_anchored_plans=False,
                       event_deadline_work_index=False,
-                      durable_event_timer_activation=False):
+                      durable_event_timer_activation=False, durable_sticky_ownership=False):
     layout = wal.read(capacity / 'etcd-layout.json')
     membership = wal.check_cluster(capacity, layout, False)
     mounts, command = wal.check_mounts(trial, 'A1', layout, membership, build)
@@ -256,7 +256,8 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
                                  event_work_marker_watch=event_work_marker_watch,
                                  event_anchored_plans=event_anchored_plans,
                                  event_deadline_work_index=event_deadline_work_index,
-                                 durable_event_timer_activation=durable_event_timer_activation)
+                                 durable_event_timer_activation=durable_event_timer_activation,
+                                 durable_sticky_ownership=durable_sticky_ownership)
     if 'auto_compaction' in layout:
         expected.extend(('--etcd-retention-seconds', str(layout['auto_compaction']['retention_seconds'])))
     if 'quota_backend_bytes' in layout:
@@ -270,7 +271,7 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
 def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=False, event_settled_work_cache=False,
                  durable_event_timer_transfer=False, event_work_marker_watch=False, event_anchored_plans=False,
                  event_deadline_work_index=False,
-                 durable_event_timer_activation=False):
+                 durable_event_timer_activation=False, durable_sticky_ownership=False):
     trial = root / 'A1'
     capacity = trial / 'capacity' / f'slg-{SLG_WORKERS}'
     result = {'size': size, 'raw_evidence': str(trial), 'issues': []}
@@ -303,6 +304,8 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
             result['issues'].append('SLG durable due timer transfer differs from the verified offer')
         if run.get('durable_event_timer_activation', False) is not durable_event_timer_activation:
             result['issues'].append('SLG read-only timer activation differs from the verified offer')
+        if run.get('durable_sticky_ownership', False) is not durable_sticky_ownership:
+            result['issues'].append('SLG authority placement mode differs from the verified offer')
         if run.get('event_anchored_plans', False) is not event_anchored_plans:
             result['issues'].append('SLG anchored plans differ from the verified offer')
         if build is not None and (run.get('git_commit') != build.get('commit') or run.get('git_modified') is not False):
@@ -332,7 +335,8 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                                                             event_work_marker_watch=event_work_marker_watch,
                                                             event_anchored_plans=event_anchored_plans,
                                                             event_deadline_work_index=event_deadline_work_index,
-                                                            durable_event_timer_activation=durable_event_timer_activation))
+                                                            durable_event_timer_activation=durable_event_timer_activation,
+                                                            durable_sticky_ownership=durable_sticky_ownership))
         else:
             result['issues'].append('the Bot did not start a measurable workload')
     result['passed'] = not result['issues']
@@ -358,6 +362,8 @@ def main():
                         help='require direct due timer transfers in the experiment command and Worker settings')
     parser.add_argument('--durable-event-timer-activation', action='store_true',
                         help='require read-only activation in the offer and recorded report')
+    parser.add_argument('--durable-sticky-ownership', action='store_true',
+                        help='verify that the workload ran in sticky authority mode')
     parser.add_argument('--event-anchored-plans', action='store_true',
                         help='require anchored plans in the experiment command and Worker settings')
     args = parser.parse_args()
@@ -376,7 +382,8 @@ def main():
                               event_work_marker_watch=args.event_work_marker_watch,
                               event_anchored_plans=args.event_anchored_plans,
                               event_deadline_work_index=args.event_deadline_work_index,
-                              durable_event_timer_activation=args.durable_event_timer_activation)
+                              durable_event_timer_activation=args.durable_event_timer_activation,
+                              durable_sticky_ownership=args.durable_sticky_ownership)
     with args.output.open('x') as stream:
         json.dump(result, stream, indent=2, default=str)
         stream.write('\n')

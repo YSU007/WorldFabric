@@ -104,6 +104,8 @@ def mesh_config(count, scenario, args):
         "simulation_mode": "event" if scenario == "slg" else "hybrid",
         "secret": secrets.token_urlsafe(32), "client_token": secrets.token_urlsafe(32),
     }
+    if getattr(args, "durable_sticky_ownership", False):
+        config["durable_sticky_ownership"] = True
     if scenario == "mmo":
         if getattr(args, "etcd_leader_read_preference", False):
             config["etcd_leader_read_preference"] = True
@@ -351,9 +353,11 @@ def run_case(args, scenario, workers, binaries):
                     report["event_anchored_plans"] = True
                 if settings.get("durable_motion_ack_velocity"):
                     report["durable_motion_ack_velocity"] = True
+                if settings.get("durable_sticky_ownership"):
+                    report["durable_sticky_ownership"] = True
                 if any(key in settings for key in ("hybrid_event_interval", "work_cache_rows", "event_work_marker_delta",
                                                    "durable_event_timer_transfer", "event_anchored_plans",
-                                                   "etcd_leader_read_preference",
+                                                   "etcd_leader_read_preference", "durable_sticky_ownership",
                                                    "durable_motion_ack_velocity")):
                     (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
@@ -437,6 +441,8 @@ def main():
                         help="prefer the observed etcd leader for linearizable MMO reads with exactly three voters")
     parser.add_argument("--durable-motion-ack-velocity", action="store_true",
                         help="use acknowledged canonical motion proofs for durable MMO guarded input")
+    parser.add_argument("--durable-sticky-ownership", action="store_true",
+                        help="keep authority assigned to the initial Worker during movement")
     parser.add_argument("--durable-tick-parallelism", type=int, choices=range(1, 33), metavar="1–32",
                         help="maximum concurrent slow jobs per durable Worker tick (engine default 4)")
     parser.add_argument("--durable-motion-batch-size", type=int, choices=range(64, 95), metavar="64–94",

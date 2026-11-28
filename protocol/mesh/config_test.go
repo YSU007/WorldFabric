@@ -156,6 +156,15 @@ func TestConfigEventDeadlineIndexRequiresSettledEventCache(t *testing.T) {
 	if _, err := config.Layout(); err != nil {
 		t.Fatal(err)
 	}
+	config.EventDeadlinePagedProjection = true
+	config.EventDeadlineWorkIndex = false
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("accepted paged projection without V5 deadline work")
+	}
+	config.EventDeadlineWorkIndex = true
+	if _, err := config.Layout(); err != nil {
+		t.Fatal(err)
+	}
 	config.SimulationMode = simulation.Hybrid
 	if _, err := config.Layout(); err == nil {
 		t.Fatal("accepted deadline indexing in a motion-capable simulation")

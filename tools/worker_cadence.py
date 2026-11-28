@@ -40,6 +40,7 @@ _FLOAT_OPTIONAL_COUNTS = frozenset((_HANDOFF_ELAPSED, _OLDEST_DUE))
 DEADLINE_INDEX_KINDS = (
     "attempt", "success", "deadline_rows", "recovery_rows", "canonical_rows", "projection_attempt", "projection_success",
 )
+EVENT_PROJECTION_PATCH_KINDS = ("publications", "changes", "rebuilt_pages", "copied_rows")
 _OPTIONAL_HISTOGRAMS = {
     "guarded_velocity_lock_held": ("dwe_world_guarded_velocity_lock_held_seconds", "path", ("command",)),
     "motion_lock_wait": ("dwe_world_motion_lock_wait_seconds", "path", ("tick", "command")),
@@ -105,6 +106,10 @@ _OPTIONAL_COUNTS = {
     **{
         f'dwe_world_work_tick_deadline_index_total{{kind="{kind}"}}': ("work_tick_deadline_index", kind)
         for kind in DEADLINE_INDEX_KINDS
+    },
+    **{
+        f'dwe_world_event_projection_patch_total{{kind="{kind}"}}': ("event_projection_patch", kind)
+        for kind in EVENT_PROJECTION_PATCH_KINDS
     },
 }
 

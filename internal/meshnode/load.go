@@ -22,6 +22,7 @@ type loadCounters struct {
 	motionVelocity         motionVelocityCounters
 	workTickSample         workTickSampleMetrics
 	deadlineIndex          deadlineIndexMetrics
+	eventProjection        eventProjectionMetrics
 	anchoredPlanWrites     atomic.Uint64
 	anchoredPlanReplays    atomic.Uint64
 	anchoredPlanFallbacks  atomic.Uint64

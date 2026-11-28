@@ -117,7 +117,7 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
                       event_work_marker_departures=False, *, event_timer_work_cache=False, event_settled_work_cache=False,
                       durable_event_timer_transfer=False, event_work_marker_watch=False, event_anchored_plans=False,
                       event_deadline_work_index=False,
-                      durable_event_timer_activation=False):
+                      durable_event_timer_activation=False, event_deadline_paged_projection=False):
     if durable_event_timer_activation and not durable_event_timer_transfer:
         raise ValueError("--durable-event-timer-activation requires --durable-event-timer-transfer")
     if event_work_marker_watch and not event_work_marker_delta:
@@ -128,6 +128,8 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
         raise ValueError("--event-settled-work-cache requires --event-timer-work-cache")
     if event_deadline_work_index and (not event_settled_work_cache or not event_work_marker_delta):
         raise ValueError("--event-deadline-work-index requires --event-settled-work-cache and --event-work-marker-delta")
+    if event_deadline_paged_projection and not event_deadline_work_index:
+        raise ValueError("--event-deadline-paged-projection requires --event-deadline-work-index")
     static, troops, timeout = SLG_SIZES[size]
     args = [
         "--output", "/evidence/capacity", "--scenarios", "slg", "--workers", str(SLG_WORKERS),
@@ -161,6 +163,8 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
         args.append("--event-anchored-plans")
     if event_deadline_work_index:
         args.append("--event-deadline-work-index")
+    if event_deadline_paged_projection:
+        args.append("--event-deadline-paged-projection")
     return args
 
 
@@ -169,7 +173,9 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
              event_work_marker_departures=False, event_timer_work_cache=False, event_settled_work_cache=False,
              durable_event_timer_transfer=False, etcd_leader_read_preference=False, event_work_marker_watch=False,
              event_anchored_plans=False, durable_motion_ack_velocity=False, event_deadline_work_index=False,
-             durable_event_timer_activation=False):
+             durable_event_timer_activation=False, event_deadline_paged_projection=False):
+    if event_deadline_paged_projection and not event_deadline_work_index:
+        raise ValueError("--event-deadline-paged-projection requires --event-deadline-work-index")
     if event_timer_work_cache and (mode != "durable-slg" or not event_work_marker_delta):
         raise ValueError("--event-timer-work-cache requires durable-slg and --event-work-marker-delta")
     if event_settled_work_cache and (mode != "durable-slg" or not event_timer_work_cache):
@@ -235,7 +241,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                                  event_work_marker_watch=event_work_marker_watch,
                                  event_anchored_plans=event_anchored_plans,
                                  event_deadline_work_index=event_deadline_work_index,
-                                 durable_event_timer_activation=durable_event_timer_activation)
+                                 durable_event_timer_activation=durable_event_timer_activation,
+                                 event_deadline_paged_projection=event_deadline_paged_projection)
         _, _, bot_timeout = SLG_SIZES[slg_size]
     if retention_seconds is not None:
         args.extend(("--etcd-retention-seconds", str(retention_seconds)))
@@ -293,6 +300,8 @@ def main():
                         help="reuse verified settled rows for durable-slg with --event-timer-work-cache")
     parser.add_argument("--event-deadline-work-index", action="store_true",
                         help="enable the persistent deadline index for durable-slg with --event-settled-work-cache")
+    parser.add_argument("--event-deadline-paged-projection", action="store_true",
+                        help="opt into sparse projection pages in the same V5 workload")
     parser.add_argument("--event-work-marker-watch", action="store_true",
                         help="prove revisioned SLG marker inventory from an etcd Watch")
     parser.add_argument("--durable-event-timer-transfer", action="store_true",
@@ -327,6 +336,8 @@ def main():
     if args.event_deadline_work_index and (not args.slg_size or
                                             not args.event_settled_work_cache or not args.event_work_marker_delta):
         parser.error("--event-deadline-work-index requires durable-slg, --event-settled-work-cache and --event-work-marker-delta")
+    if args.event_deadline_paged_projection and not args.event_deadline_work_index:
+        parser.error("--event-deadline-paged-projection requires --event-deadline-work-index")
     if args.durable_event_timer_transfer and not args.slg_size:
         parser.error("--durable-event-timer-transfer requires durable-slg")
     if args.durable_event_timer_activation and not args.durable_event_timer_transfer:
@@ -363,7 +374,8 @@ def main():
                  event_anchored_plans=args.event_anchored_plans,
                  durable_motion_ack_velocity=args.durable_motion_ack_velocity,
                  event_deadline_work_index=args.event_deadline_work_index,
-                 durable_event_timer_activation=args.durable_event_timer_activation)
+                 durable_event_timer_activation=args.durable_event_timer_activation,
+                 event_deadline_paged_projection=args.event_deadline_paged_projection)
 
 
 if __name__ == "__main__":

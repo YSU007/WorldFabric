@@ -211,7 +211,11 @@ func TestNativeStickyAuthorityCrossesGeometryAndRecovers(t *testing.T) {
 		requireWorkerRejectsMode(t, c, store, path, c.world, "namespace placement write mode changed", recovered)
 	})
 	t.Run("pre_bridge_worker", func(t *testing.T) {
-		requireWorkerRejectsMode(t, c, store, path, os.Getenv("DWE_TEST_LEGACY_WORLDD"), "invalid stored topology", recovered)
+		binary := os.Getenv("DWE_TEST_PRE_STICKY_WORLDD")
+		if binary == "" {
+			t.Skip("set DWE_TEST_PRE_STICKY_WORLDD to a pre-sticky worldd binary")
+		}
+		requireWorkerRejectsMode(t, c, store, path, binary, "invalid stored topology", recovered)
 	})
 	observe(first, -22)
 	observe(second, -22)

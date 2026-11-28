@@ -1,0 +1,2309 @@
+{
+  "comparison": {
+    "same_build_and_binaries": true,
+    "matching_command_after_duration_and_timeout": true
+  },
+  "build": {
+    "commit": "07bd67d5ceed34a25c3fda0a2538db7c9578d91e",
+    "sha256": {
+      "worldd": "b02c960db80a13fed7594cd6cac3a7c09b238b8e3b9cf4e860fa8af1797a7b71",
+      "bot": "7fad516138979e872daf5f4f0d4a1606f6c93c66259952ef28a7ac11975614d1",
+      "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+    },
+    "gomaxprocs": 4,
+    "versions": {
+      "go": "go version go1.27.1 darwin/arm64",
+      "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+    },
+    "images": {
+      "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+      "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+      "ids": {
+        "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+        "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+      }
+    }
+  },
+  "platform": {
+    "wal_mount": "/bench-wal",
+    "backend_mount": "/bench-data",
+    "wal_fs": "btrfs",
+    "backend_fs": "btrfs",
+    "wal_bytes": 244880244736,
+    "backend_bytes": 244880244736,
+    "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+    "system": "Linux",
+    "machine": "aarch64",
+    "python_version": "3.13.18",
+    "gomaxprocs": "4",
+    "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+  },
+  "trials": {
+    "short": {
+      "capacity_exit": 0,
+      "configuration": {
+        "capacity_command": [
+          "--output",
+          "/evidence/capacity",
+          "--scenarios",
+          "mmo",
+          "--workers",
+          "8",
+          "--etcd-members",
+          "3",
+          "--etcd-wal-root",
+          "/bench-wal",
+          "--entities",
+          "10000",
+          "--observers",
+          "1000",
+          "--movers",
+          "1000",
+          "--duration",
+          "120s",
+          "--round-interval",
+          "5s",
+          "--max-bot-start-lag-ms",
+          "250",
+          "--batch-aoi",
+          "--revisioned-work-index",
+          "--durable-tick-parallelism",
+          "8",
+          "--world-size",
+          "4096",
+          "--chunk-size",
+          "16",
+          "--tick-hz",
+          "20",
+          "--tick-sample-ms",
+          "250",
+          "--min-worker-tick-hz",
+          "18",
+          "--seed",
+          "42",
+          "--timeout",
+          "240",
+          "--mmo-distribution",
+          "cross-all",
+          "--parallelism",
+          "16",
+          "--aoi-limit",
+          "512",
+          "--durable-motion-batch-size",
+          "94",
+          "--etcd-sample-ms",
+          "2000",
+          "--etcd-retention-seconds",
+          "60",
+          "--etcd-quota-backend-bytes",
+          "6442450944",
+          "--etcd-leader-read-preference",
+          "--durable-sticky-ownership",
+          "--sticky-motion-marker-delta",
+          "--compare-motion-pages",
+          "--sticky-motion-pages"
+        ],
+        "motion_pages": {
+          "command_comparison_mode": true,
+          "command_compact_pages": true,
+          "report_comparison_mode": true,
+          "report_compact_pages": true
+        },
+        "auto_compaction": {
+          "mode": "periodic",
+          "retention_seconds": 60
+        },
+        "quota_backend_bytes": 6442450944
+      },
+      "offer": {
+        "rounds_requested": 24,
+        "rounds_completed": 24,
+        "expected_input_attempts": 24000,
+        "round_interval_ns": 5000000000,
+        "application_errors": 0,
+        "schedule": {
+          "started": 24,
+          "missed": 0,
+          "interrupted": 0,
+          "overran_slot": 0,
+          "max_start_lag_ns": 4068481,
+          "failures": []
+        },
+        "operations": {
+          "input": {
+            "attempts": 24000,
+            "errors": 0,
+            "successful": 24000,
+            "reported_latency_ns": {
+              "p50": 41712848,
+              "p99": 94288314,
+              "p99_9": 195200689,
+              "max": 320678591
+            }
+          },
+          "observe": {
+            "attempts": 24000,
+            "errors": 0,
+            "successful": 24000,
+            "reported_latency_ns": {
+              "p50": 57379,
+              "p99": 14897034,
+              "p99_9": 29748023,
+              "max": 42169922
+            }
+          }
+        },
+        "cross_checks": {
+          "requested_input_two_calculations_match": true,
+          "requested_input_matches_schedule": true,
+          "reported_input_matches_schedule": true,
+          "reported_rounds_match_schedule": true,
+          "round_events_match_schedule": true,
+          "operations_match_report_totals": true
+        },
+        "percentiles_source": "Bot report, per-operation samples unavailable"
+      },
+      "cadence_gate": {
+        "min_success_hz": "18.0",
+        "min_coverage": "0.8",
+        "failures": []
+      },
+      "compaction_logs": {
+        "window_basis": "finished during Bot workload; removed history can predate it",
+        "voters": {
+          "capacity-0": {
+            "events": [
+              {
+                "revision": 1,
+                "versions_removed": 0,
+                "backend_file_bytes": 24764416,
+                "backend_in_use_bytes": 24764416,
+                "finished_at": "2026-11-28T18:01:45.138389Z",
+                "elapsed_ns": 12042,
+                "reported_duration": "12.042\u00b5s"
+              },
+              {
+                "revision": 9954,
+                "versions_removed": 9942,
+                "backend_file_bytes": 195227648,
+                "backend_in_use_bytes": 195223552,
+                "finished_at": "2026-11-28T18:02:45.731383Z",
+                "elapsed_ns": 577130914,
+                "reported_duration": "577.130914ms"
+              }
+            ],
+            "event_count": 2,
+            "invalid_matching_lines": 0,
+            "known_versions_removed_sum": 9942
+          },
+          "capacity-1": {
+            "events": [
+              {
+                "revision": 1,
+                "versions_removed": 0,
+                "backend_file_bytes": 24780800,
+                "backend_in_use_bytes": 24780800,
+                "finished_at": "2026-11-28T18:01:45.135116Z",
+                "elapsed_ns": 8333,
+                "reported_duration": "8.333\u00b5s"
+              },
+              {
+                "revision": 9954,
+                "versions_removed": 9942,
+                "backend_file_bytes": 195235840,
+                "backend_in_use_bytes": 195231744,
+                "finished_at": "2026-11-28T18:02:45.731407Z",
+                "elapsed_ns": 577987850,
+                "reported_duration": "577.98785ms"
+              }
+            ],
+            "event_count": 2,
+            "invalid_matching_lines": 0,
+            "known_versions_removed_sum": 9942
+          },
+          "capacity-2": {
+            "events": [
+              {
+                "revision": 1,
+                "versions_removed": 0,
+                "backend_file_bytes": 24760320,
+                "backend_in_use_bytes": 24760320,
+                "finished_at": "2026-11-28T18:01:45.135050Z",
+                "elapsed_ns": 108625,
+                "reported_duration": "108.625\u00b5s"
+              },
+              {
+                "revision": 9954,
+                "versions_removed": 9942,
+                "backend_file_bytes": 195219456,
+                "backend_in_use_bytes": 195219456,
+                "finished_at": "2026-11-28T18:02:45.731552Z",
+                "elapsed_ns": 576065004,
+                "reported_duration": "576.065004ms"
+              }
+            ],
+            "event_count": 2,
+            "invalid_matching_lines": 0,
+            "known_versions_removed_sum": 9942
+          }
+        }
+      },
+      "worker_summary": {
+        "window_unix_ns": [
+          1795888899461158400,
+          1795889019461158400
+        ],
+        "slowest_measured_worker": "node-4",
+        "slowest_measured_hz": "19.513358092645058599093533069614808353632612615345",
+        "min_measured_coverage": "0.9967476218",
+        "tick_failures_measured_workers": 0
+      },
+      "worker_minutes": [
+        {
+          "window_unix_ns": [
+            1795888899461158400,
+            1795888959461158400
+          ],
+          "slowest_measured_worker": "node-4",
+          "slowest_measured_hz": "19.620662779790515520454496579430296558779962843316",
+          "min_measured_coverage": "0.99468714781666666666666666666666666666666666666667",
+          "tick_failures_measured_workers": 0
+        },
+        {
+          "window_unix_ns": [
+            1795888959461158400,
+            1795889019461158400
+          ],
+          "slowest_measured_worker": "node-0",
+          "slowest_measured_hz": "19.404528937425047242085176173738331202146320266695",
+          "min_measured_coverage": "0.99460816173333333333333333333333333333333333333333",
+          "tick_failures_measured_workers": 0
+        }
+      ],
+      "worker_metrics": {
+        "node-0": {
+          "samples": 478,
+          "scrape_errors": 0,
+          "invalid_samples": 0,
+          "attempts": 2337,
+          "failures": 0,
+          "successes": 2337,
+          "status": "measured",
+          "covered_ns": 119611492470,
+          "coverage": "0.99676243725",
+          "max_sample_gap_ns": 254260270,
+          "success_hz": "19.538256330896863358902623013144649878809425410057",
+          "counter_deltas": {
+            "motion_batches.acknowledged": 4662,
+            "motion_batches.rows_acknowledged": 332834,
+            "motion_batches.splits": 2325,
+            "motion_batches.unknown": 0,
+            "scalar_handoffs.attempts": 0,
+            "scalar_handoffs.failures": 0,
+            "work_tick_items.marker_rows": 3021741,
+            "work_tick_items.canonical_requests": 4662,
+            "work_tick_items.canonical_requested_keys": 337508,
+            "work_tick_items.canonical_values": 337508
+          },
+          "stage_means": {
+            "durable_tick_stages.sample": {
+              "samples": 2337,
+              "mean_seconds": "0.018296783701326486949080017115960633290543431750107"
+            },
+            "durable_tick_stages.motion_batch": {
+              "samples": 2337,
+              "mean_seconds": "0.014184241676936243046640992725716730851519041506205"
+            },
+            "durable_tick_stages.entity_jobs": {
+              "samples": 2337,
+              "mean_seconds": "7.9444073598630723149336756525459991442019683354728E-7"
+            },
+            "durable_tick_stages.publish": {
+              "samples": 2337,
+              "mean_seconds": "0.00077741935387248609328198545143346170303808301240907"
+            },
+            "work_tick_sample.marker_range": {
+              "samples": 2337,
+              "mean_seconds": "0.0047265420975609756097560975609756097560975609756098"
+            },
+            "work_tick_sample.canonical_read": {
+              "samples": 2337,
+              "mean_seconds": "0.0085145265164741121095421480530594779632006846384253"
+            },
+            "work_tick_sample.decode_merge": {
+              "samples": 2337,
+              "mean_seconds": "0.00069112033675652545999144201968335472828412494651262"
+            },
+            "work_tick_sample.fused_read": {
+              "samples": 0,
+              "mean_seconds": null
+            }
+          }
+        },
+        "node-1": {
+          "samples": 478,
+          "scrape_errors": 0,
+          "invalid_samples": 0,
+          "attempts": 2338,
+          "failures": 0,
+          "successes": 2338,
+          "status": "measured",
+          "covered_ns": 119611575599,
+          "coverage": "0.99676312999166666666666666666666666666666666666667",
+          "max_sample_gap_ns": 254373257,
+          "success_hz": "19.546603146824082159710502819926991270399476213157",
+          "counter_deltas": {
+            "motion_batches.acknowledged": 4663,
+            "motion_batches.rows_acknowledged": 332876,
+            "motion_batches.splits": 2325,
+            "motion_batches.unknown": 0,
+            "scalar_handoffs.attempts": 0,
+            "scalar_handoffs.failures": 0,
+            "work_tick_items.marker_rows": 2901458,
+            "work_tick_items.canonical_requests": 4664,
+            "work_tick_items.canonical_requested_keys": 337673,
+            "work_tick_items.canonical_values": 337673
+          },
+          "stage_means": {
+            "durable_tick_stages.sample": {
+              "samples": 2338,
+              "mean_seconds": "0.021430833095808383233532934131736526946107784431138"
+            },
+            "durable_tick_stages.motion_batch": {
+              "samples": 2338,
+              "mean_seconds": "0.016436805174080410607356715141146278870829769033362"
+            },
+            "durable_tick_stages.entity_jobs": {
+              "samples": 2338,
+              "mean_seconds": "7.2662403763900769888793840889649272882805816937553E-7"
+            },
+            "durable_tick_stages.publish": {
+              "samples": 2338,
+              "mean_seconds": "0.00072674443498716852010265183917878528656971770744226"
+            },
+            "work_tick_sample.marker_range": {
+              "samples": 2338,
+              "mean_seconds": "0.0050397806107784431137724550898203592814371257485030"
+            },
+            "work_tick_sample.canonical_read": {
+              "samples": 2338,
+              "mean_seconds": "0.010781557135585970915312232677502138579982891360137"
+            },
+            "work_tick_sample.decode_merge": {
+              "samples": 2338,
+              "mean_seconds": "0.00068927449615055603079555175363558597091531223267750"
+            },
+            "work_tick_sample.fused_read": {
+              "samples": 0,
+              "mean_seconds": null
+            }
+          }
+        },
+        "node-2": {
+          "samples": 478,
+          "scrape_errors": 0,
+          "invalid_samples": 0,
+          "attempts": 2336,
+          "failures": 0,
+          "successes": 2336,
+          "status": "measured",
+          "covered_ns": 119611618818,
+          "coverage": "0.99676349015",
+          "max_sample_gap_ns": 255437563,
+          "success_hz": "19.529875300445831309089974764528313985484580267726",
+          "counter_deltas": {
+            "motion_batches.acknowledged": 4659,
+            "motion_batches.rows_acknowledged": 332611,
+            "motion_batches.splits": 2323,
+            "motion_batches.unknown": 0,
+            "scalar_handoffs.attempts": 0,
+            "scalar_handoffs.failures": 0,
+            "work_tick_items.marker_rows": 2904891,
+            "work_tick_items.canonical_requests": 4661,
+            "work_tick_items.canonical_requested_keys": 337428,
+            "work_tick_items.canonical_values": 337428
+          },
+          "stage_means": {
+            "durable_tick_stages.sample": {
+              "samples": 2337,
+              "mean_seconds": "0.023840894963200684638425331621737270004278990158323"
+            },
+            "durable_tick_stages.motion_batch": {
+              "samples": 2336,
+              "mean_seconds": "0.016749010679794520547945205479452054794520547945205"
+            },
+            "durable_tick_stages.entity_jobs": {
+              "samples": 2336,
+              "mean_seconds": "8.4744520547945205479452054794520547945205479452055E-7"
+            },
+            "durable_tick_stages.publish": {
+              "samples": 2336,
+              "mean_seconds": "0.00072984022046232876712328767123287671232876712328767"
+            },
+            "work_tick_sample.marker_range": {
+              "samples": 2337,
+              "mean_seconds": "0.0060795607650834403080872913992297817715019255455712"
+            },
+            "work_tick_sample.canonical_read": {
+              "samples": 2337,
+              "mean_seconds": "0.011751184717586649550706033376123234916559691912709"
+            },
+            "work_tick_sample.decode_merge": {
+              "samples": 2337,
+              "mean_seconds": "0.00072814812323491655969191270860077021822849807445443"
+            },
+            "work_tick_sample.fused_read": {
+              "samples": 0,
+              "mean_seconds": null
+            }
+          }
+        },
+        "node-3": {
+          "samples": 478,
+          "scrape_errors": 0,
+          "invalid_samples": 0,
+          "attempts": 2337,
+          "failures": 0,
+          "successes": 2337,
+          "status": "measured",
+          "covered_ns": 119611125845,
+          "coverage": "0.99675938204166666666666666666666666666666666666667",
+          "max_sample_gap_ns": 256243100,
+          "success_hz": "19.538316218412984540033613626421425980851656116271",
+          "counter_deltas": {
+            "motion_batches.acknowledged": 4661,
+            "motion_batches.rows_acknowledged": 332750,
+            "motion_batches.splits": 2324,
+            "motion_batches.unknown": 0,
+            "scalar_handoffs.attempts": 0,
+            "scalar_handoffs.failures": 0,
+            "work_tick_items.marker_rows": 2934190,
+            "work_tick_items.canonical_requests": 4663,
+            "work_tick_items.canonical_requested_keys": 337569,
+            "work_tick_items.canonical_values": 337569
+          },
+          "stage_means": {
+            "durable_tick_stages.sample": {
+              "samples": 2338,
+              "mean_seconds": "0.023570746511976047904191616766467065868263473053892"
+            },
+            "durable_tick_stages.motion_batch": {
+              "samples": 2337,
+              "mean_seconds": "0.016958580359435173299101412066752246469833119383825"
+            },
+            "durable_tick_stages.entity_jobs": {
+              "samples": 2337,
+              "mean_seconds": "6.8170089858793324775353016688061617458279845956354E-7"
+            },
+            "durable_tick_stages.publish": {
+              "samples": 2337,
+              "mean_seconds": "0.00073141203808301240907145913564398801882755669661960"
+            },
+            "work_tick_sample.marker_range": {
+              "samples": 2338,
+              "mean_seconds": "0.0059644983986313088109495295124037639007698887938409"
+            },
+            "work_tick_sample.canonical_read": {
+              "samples": 2338,
+              "mean_seconds": "0.011693416431565440547476475620188195038494439692044"
+            },
+            "work_tick_sample.decode_merge": {
+              "samples": 2338,
+              "mean_seconds": "0.00076501948160821214713430282292557741659538066723695"
+            },
+            "work_tick_sample.fused_read": {
+              "samples": 0,
+              "mean_seconds": null
+            }
+          }
+        },
+        "node-4": {
+          "samples": 478,
+          "scrape_errors": 0,
+          "invalid_samples": 0,
+          "attempts": 2334,
+          "failures": 0,
+          "successes": 2334,
+          "status": "measured",
+          "covered_ns": 119610370953,
+          "coverage": "0.996753091275",
+          "max_sample_gap_ns": 256515536,
+          "success_hz": "19.513358092645058599093533069614808353632612615345",
+          "counter_deltas": {
+            "motion_batches.acknowledged": 4657,
+            "motion_batches.rows_acknowledged": 332509,
+            "motion_batches.splits": 2323,
+            "motion_batches.unknown": 0,
+            "scalar_handoffs.attempts": 0,
+            "scalar_handoffs.failures": 0,
+            "work_tick_items.marker_rows": 3028495,
+            "work_tick_items.canonical_requests": 4658,
+            "work_tick_items.canonical_requested_keys": 337234,
+            "work_tick_items.canonical_values": 337234
+          },
+          "stage_means": {
+            "durable_tick_stages.sample": {
+              "samples": 2335,
+              "mean_seconds": "0.021980695647537473233404710920770877944325481798715"
+            },
+            "durable_tick_stages.motion_batch": {
+              "samples": 2334,
+              "mean_seconds": "0.016858661877463581833761782347900599828620394173093"
+            },
+            "durable_tick_stages.entity_jobs": {
+              "samples": 2334,
+              "mean_seconds": "7.5310282776349614395886889460154241645244215938303E-7"
+            },
+            "durable_tick_stages.publish": {
+              "samples": 2334,
+              "mean_seconds": "0.00075662390659811482433590402742073693230505569837189"
+            },
+            "work_tick_sample.marker_range": {
+              "samples": 2335,
+              "mean_seconds": "0.0053193869092077087794432548179871520342612419700214"
+            },
+            "work_tick_sample.canonical_read": {
+              "samples": 2335,
+              "mean_seconds": "0.010934522464668094218415417558886509635974304068522"
+            },
+            "work_tick_sample.decode_merge": {
+              "samples": 2335,
+              "mean_seconds": "0.00071680149036402569593147751605995717344753747323340"
+            },
+            "work_tick_sample.fused_read": {
+              "samples": 0,
+              "mean_seconds": null
+            }
+          }
+        },
+        "node-5": {
+          "samples": 478,
+          "scrape_errors": 0,
+          "invalid_samples": 0,
+          "attempts": 2339,
+          "failures": 0,
+          "successes": 2339,
+          "status": "measured",
+          "covered_ns": 119610118967,
+          "coverage": "0.99675099139166666666666666666666666666666666666667",
+          "max_sample_gap_ns": 261771937,
+          "success_hz": "19.555201685279835359199287870063706731301741469992",
+          "counter_deltas": {
+            "motion_batches.acknowledged": 4666,
+            "motion_batches.rows_acknowledged": 333110,
+            "motion_batches.splits": 2327,
+            "motion_batches.unknown": 0,
+            "scalar_handoffs.attempts": 0,
+            "scalar_handoffs.failures": 0,
+            "work_tick_items.marker_rows": 2846563,
+            "work_tick_items.canonical_requests": 4666,
+            "work_tick_items.canonical_requested_keys": 337788,
+            "work_tick_items.canonical_values": 337788
+          },
+          "stage_means": {
+            "durable_tick_stages.sample": {
+              "samples": 2339,
+              "mean_seconds": "0.019307103660538691748610517315091919623770842240274"
+            },
+            "durable_tick_stages.motion_batch": {
+              "samples": 2339,
+              "mean_seconds": "0.014974523029927319367250961949551090209491235570757"
+            },
+            "durable_tick_stages.entity_jobs": {
+              "samples": 2339,
+              "mean_seconds": "0.0000011191325352714835399743480119709277469003847798204"
+            },
+            "durable_tick_stages.publish": {
+              "samples": 2339,
+              "mean_seconds": "0.00074227330825138948268490808037622915775972637879436"
+            },
+            "work_tick_sample.marker_range": {
+              "samples": 2339,
+              "mean_seconds": "0.0047467785237280889268918341171440786660966224882428"
+            },
+            "work_tick_sample.canonical_read": {
+              "samples": 2339,
+              "mean_seconds": "0.0090362628824283882000855066267635741769987174005985"
+            },
+            "work_tick_sample.decode_merge": {
+              "samples": 2339,
+              "mean_seconds": "0.00068367038392475416844805472424112868747327917913638"
+            },
+            "work_tick_sample.fused_read": {
+              "samples": 0,
+              "mean_seconds": null
+            }
+          }
+        },
+        "node-6": {
+          "samples": 478,
+          "scrape_errors": 0,
+          "invalid_samples": 0,
+          "attempts": 2337,
+          "failures": 0,
+          "successes": 2337,
+          "status": "measured",
+          "covered_ns": 119610027710,
+          "coverage": "0.99675023091666666666666666666666666666666666666667",
+          "max_sample_gap_ns": 287865642,
+          "success_hz": "19.538495598932254440157423821066682704140308237372",
+          "counter_deltas": {
+            "motion_batches.acknowledged": 4663,
+            "motion_batches.rows_acknowledged": 330643,
+            "motion_batches.splits": 2326,
+            "motion_batches.unknown": 0,
+            "scalar_handoffs.attempts": 0,
+            "scalar_handoffs.failures": 0,
+            "work_tick_items.marker_rows": 3006668,
+            "work_tick_items.canonical_requests": 4664,
+            "work_tick_items.canonical_requested_keys": 335373,
+            "work_tick_items.canonical_values": 335373
+          },
+          "stage_means": {
+            "durable_tick_stages.sample": {
+              "samples": 2338,
+              "mean_seconds": "0.023627387087681779298545765611633875106928999144568"
+            },
+            "durable_tick_stages.motion_batch": {
+              "samples": 2337,
+              "mean_seconds": "0.016463428354300385109114249037227214377406931964056"
+            },
+            "durable_tick_stages.entity_jobs": {
+              "samples": 2337,
+              "mean_seconds": "9.8270389388104407359863072314933675652545999144202E-7"
+            },
+            "durable_tick_stages.publish": {
+              "samples": 2337,
+              "mean_seconds": "0.00073560607573812580231065468549422336328626444159178"
+            },
+            "work_tick_sample.marker_range": {
+              "samples": 2338,
+              "mean_seconds": "0.0061498778156544054747647562018819503849443969204448"
+            },
+            "work_tick_sample.canonical_read": {
+              "samples": 2338,
+              "mean_seconds": "0.011697196291274593669803250641573994867408041060736"
+            },
+            "work_tick_sample.decode_merge": {
+              "samples": 2338,
+              "mean_seconds": "0.00077795726475620188195038494439692044482463644140291"
+            },
+            "work_tick_sample.fused_read": {
+              "samples": 0,
+              "mean_seconds": null
+            }
+          }
+        },
+        "node-7": {
+          "samples": 478,
+          "scrape_errors": 0,
+          "invalid_samples": 0,
+          "attempts": 2389,
+          "failures": 0,
+          "successes": 2389,
+          "status": "measured",
+          "covered_ns": 119609714616,
+          "coverage": "0.9967476218",
+          "max_sample_gap_ns": 287894807,
+          "success_hz": "19.973294039449428594897835685343526679015281030825",
+          "counter_deltas": {
+            "motion_batches.acknowledged": 0,
+            "motion_batches.rows_acknowledged": 0,
+            "motion_batches.splits": 0,
+            "motion_batches.unknown": 0,
+            "scalar_handoffs.attempts": 0,
+            "scalar_handoffs.failures": 0,
+            "work_tick_items.marker_rows": 2790352,
+            "work_tick_items.canonical_requests": 0,
+            "work_tick_items.canonical_requested_keys": 0,
+            "work_tick_items.canonical_values": 0
+          },
+          "stage_means": {
+            "durable_tick_stages.sample": {
+              "samples": 2389,
+              "mean_seconds": "0.0075644515864378401004604437002930096274591879447468"
+            },
+            "durable_tick_stages.motion_batch": {
+              "samples": 2389,
+              "mean_seconds": "0.000029389997069903725408120552532440351611552951025534"
+            },
+            "durable_tick_stages.entity_jobs": {
+              "samples": 2389,
+              "mean_seconds": "0.0000010969271661783172875680200920887400586019254918376"
+            },
+            "durable_tick_stages.publish": {
+              "samples": 2389,
+              "mean_seconds": "0.00012087341063206362494767685223943072415236500627878"
+            },
+            "work_tick_sample.marker_range": {
+              "samples": 2389,
+              "mean_seconds": "0.0065738423641691084135621598995395562997069903725408"
+            },
+            "work_tick_sample.canonical_read": {
+              "samples": 2389,
+              "mean_seconds": "0E-8"
+            },
+            "work_tick_sample.decode_merge": {
+              "samples": 2389,
+              "mean_seconds": "0.00094488528882377563834240267894516534114692339891168"
+            },
+            "work_tick_sample.fused_read": {
+              "samples": 0,
+              "mean_seconds": null
+            }
+          }
+        }
+      },
+      "resource_puts_by_replica": {
+        "capacity-0": {
+          "etcd_mvcc_put_total": 194073
+        },
+        "capacity-1": {
+          "etcd_mvcc_put_total": 194073
+        },
+        "capacity-2": {
+          "etcd_mvcc_put_total": 194073
+        }
+      },
+      "resource_counters_by_replica": {
+        "capacity-0": {
+          "status": "measured",
+          "samples": 60,
+          "scrape_errors": 0,
+          "covered_ns": 118548254695,
+          "coverage": "0.98790212245833333333333333333333333333333333333333",
+          "counter_deltas": {
+            "etcd_mvcc_put_total": 194073,
+            "etcd_server_proposals_applied_total": 56303,
+            "etcd_server_proposals_committed_total": 56302,
+            "etcd_server_proposals_failed_total": 0,
+            "etcd_server_slow_apply_total": 0,
+            "etcd_server_read_indexes_failed_total": 0,
+            "etcd_server_slow_read_indexes_total": 0,
+            "etcd_server_leader_changes_seen_total": 0,
+            "etcd_network_client_grpc_received_bytes_total": 136925333,
+            "etcd_network_client_grpc_sent_bytes_total": 1232784
+          },
+          "gauge_bounds": {
+            "etcd_mvcc_db_total_size_in_bytes": {
+              "first": 10276864,
+              "last": 340320256,
+              "min": 10276864,
+              "max": 340320256
+            },
+            "etcd_mvcc_db_total_size_in_use_in_bytes": {
+              "first": 10276864,
+              "last": 340320256,
+              "min": 10276864,
+              "max": 340320256
+            },
+            "process_resident_memory_bytes": {
+              "first": 61317120,
+              "last": 217681920,
+              "min": 61317120,
+              "max": 260677632
+            },
+            "process_start_time_seconds": {
+              "first": "1795888842.12",
+              "last": "1795888842.12",
+              "min": "1795888842.12",
+              "max": "1795888842.12"
+            },
+            "etcd_server_is_leader": {
+              "first": 0,
+              "last": 0,
+              "min": 0,
+              "max": 0
+            },
+            "etcd_server_has_leader": {
+              "first": 1,
+              "last": 1,
+              "min": 1,
+              "max": 1
+            }
+          }
+        },
+        "capacity-1": {
+          "status": "measured",
+          "samples": 60,
+          "scrape_errors": 0,
+          "covered_ns": 118548298975,
+          "coverage": "0.98790249145833333333333333333333333333333333333333",
+          "counter_deltas": {
+            "etcd_mvcc_put_total": 194073,
+            "etcd_server_proposals_applied_total": 56303,
+            "etcd_server_proposals_committed_total": 56303,
+            "etcd_server_proposals_failed_total": 0,
+            "etcd_server_slow_apply_total": 9,
+            "etcd_server_read_indexes_failed_total": 0,
+            "etcd_server_slow_read_indexes_total": 0,
+            "etcd_server_leader_changes_seen_total": 0,
+            "etcd_network_client_grpc_received_bytes_total": 322017235,
+            "etcd_network_client_grpc_sent_bytes_total": 1764916576
+          },
+          "gauge_bounds": {
+            "etcd_mvcc_db_total_size_in_bytes": {
+              "first": 10280960,
+              "last": 340414464,
+              "min": 10280960,
+              "max": 340414464
+            },
+            "etcd_mvcc_db_total_size_in_use_in_bytes": {
+              "first": 10280960,
+              "last": 340414464,
+              "min": 10280960,
+              "max": 340414464
+            },
+            "process_resident_memory_bytes": {
+              "first": 76570624,
+              "last": 248233984,
+              "min": 76570624,
+              "max": 280076288
+            },
+            "process_start_time_seconds": {
+              "first": "1795888842.12",
+              "last": "1795888842.12",
+              "min": "1795888842.12",
+              "max": "1795888842.12"
+            },
+            "etcd_server_is_leader": {
+              "first": 1,
+              "last": 1,
+              "min": 1,
+              "max": 1
+            },
+            "etcd_server_has_leader": {
+              "first": 1,
+              "last": 1,
+              "min": 1,
+              "max": 1
+            }
+          }
+        },
+        "capacity-2": {
+          "status": "measured",
+          "samples": 60,
+          "scrape_errors": 0,
+          "covered_ns": 118548682732,
+          "coverage": "0.98790568943333333333333333333333333333333333333333",
+          "counter_deltas": {
+            "etcd_mvcc_put_total": 194073,
+            "etcd_server_proposals_applied_total": 56303,
+            "etcd_server_proposals_committed_total": 56303,
+            "etcd_server_proposals_failed_total": 0,
+            "etcd_server_slow_apply_total": 0,
+            "etcd_server_read_indexes_failed_total": 0,
+            "etcd_server_slow_read_indexes_total": 0,
+            "etcd_server_leader_changes_seen_total": 0,
+            "etcd_network_client_grpc_received_bytes_total": 136704159,
+            "etcd_network_client_grpc_sent_bytes_total": 1241378
+          },
+          "gauge_bounds": {
+            "etcd_mvcc_db_total_size_in_bytes": {
+              "first": 10276864,
+              "last": 340287488,
+              "min": 10276864,
+              "max": 340287488
+            },
+            "etcd_mvcc_db_total_size_in_use_in_bytes": {
+              "first": 10276864,
+              "last": 340287488,
+              "min": 10276864,
+              "max": 340287488
+            },
+            "process_resident_memory_bytes": {
+              "first": 61243392,
+              "last": 216166400,
+              "min": 61243392,
+              "max": 262361088
+            },
+            "process_start_time_seconds": {
+              "first": "1795888842.12",
+              "last": "1795888842.12",
+              "min": "1795888842.12",
+              "max": "1795888842.12"
+            },
+            "etcd_server_is_leader": {
+              "first": 0,
+              "last": 0,
+              "min": 0,
+              "max": 0
+            },
+            "etcd_server_has_leader": {
+              "first": 1,
+              "last": 1,
+              "min": 1,
+              "max": 1
+            }
+          }
+        }
+      },
+      "workload_operations": {
+        "input": {
+          "attempts": 24000,
+          "errors": 0,
+          "successful_per_second": 200,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 41712848,
+            "p95": 72348395,
+            "p99": 94288314,
+            "p99_9": 195200689,
+            "max": 320678591
+          }
+        },
+        "observation_frame": {
+          "attempts": 24,
+          "errors": 0,
+          "successful_per_second": 0.2,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 107885880,
+            "p95": 172412334,
+            "p99": 176937911,
+            "p99_9": 176937911,
+            "max": 176937911
+          }
+        },
+        "observe": {
+          "attempts": 24000,
+          "errors": 0,
+          "successful_per_second": 200,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 57379,
+            "p95": 1740126,
+            "p99": 14897034,
+            "p99_9": 29748023,
+            "max": 42169922
+          }
+        },
+        "profile_tick": {
+          "attempts": 24,
+          "errors": 0,
+          "successful_per_second": 0.2,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 1542,
+            "p95": 2625,
+            "p99": 14168,
+            "p99_9": 14168,
+            "max": 14168
+          }
+        }
+      },
+      "schedule": {
+        "round_interval_ns": 5000000000,
+        "duration_requested_ns": 120000000000,
+        "rounds_requested": 24,
+        "rounds_completed": 24,
+        "started": 24,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 4068481,
+        "max_allowed_start_lag_ms": 250,
+        "failures": [],
+        "expected_input_attempts": 24000,
+        "input_attempts": 24000
+      },
+      "raw_evidence_sha256": {
+        "worker-ticks.jsonl": "ea413ccecf8fbd11b7b40d18de1310e904a7461c3a035172dbf8243477d93114",
+        "worker-cadence.json": "69a44e5449016d938c5a915985e2b66137469b2670b81f3a0de55c159bc8402d",
+        "report.json": "6f1a7b6a74c668dae1ee475d73e8d41be4f93ba90befb339d781bdc6500fc4af",
+        "bot-schedule.json": "3079851fda6aab6dabe2b846940718741e4651388299a62cf4da99eb6020c4f5",
+        "resource-samples.jsonl": "72479575d85d28707f577f539d39ecc89cbe7818cb19c0196636ee6658c51413",
+        "short-verify.log": "9d939f5c94b71acbe84b9c281b51c177fb3a71a36cb9a410a6658008f04909bb"
+      }
+    },
+    "soak": {
+      "capacity_exit": 1,
+      "configuration": {
+        "capacity_command": [
+          "--output",
+          "/evidence/capacity",
+          "--scenarios",
+          "mmo",
+          "--workers",
+          "8",
+          "--etcd-members",
+          "3",
+          "--etcd-wal-root",
+          "/bench-wal",
+          "--entities",
+          "10000",
+          "--observers",
+          "1000",
+          "--movers",
+          "1000",
+          "--duration",
+          "600s",
+          "--round-interval",
+          "5s",
+          "--max-bot-start-lag-ms",
+          "250",
+          "--batch-aoi",
+          "--revisioned-work-index",
+          "--durable-tick-parallelism",
+          "8",
+          "--world-size",
+          "4096",
+          "--chunk-size",
+          "16",
+          "--tick-hz",
+          "20",
+          "--tick-sample-ms",
+          "250",
+          "--min-worker-tick-hz",
+          "18",
+          "--seed",
+          "42",
+          "--timeout",
+          "720",
+          "--mmo-distribution",
+          "cross-all",
+          "--parallelism",
+          "16",
+          "--aoi-limit",
+          "512",
+          "--durable-motion-batch-size",
+          "94",
+          "--etcd-sample-ms",
+          "2000",
+          "--etcd-retention-seconds",
+          "60",
+          "--etcd-quota-backend-bytes",
+          "6442450944",
+          "--etcd-leader-read-preference",
+          "--durable-sticky-ownership",
+          "--sticky-motion-marker-delta",
+          "--compare-motion-pages",
+          "--sticky-motion-pages"
+        ],
+        "motion_pages": {
+          "command_comparison_mode": true,
+          "command_compact_pages": true,
+          "report_comparison_mode": true,
+          "report_compact_pages": true
+        },
+        "auto_compaction": {
+          "mode": "periodic",
+          "retention_seconds": 60
+        },
+        "quota_backend_bytes": 6442450944
+      },
+      "offer": {
+        "rounds_requested": 120,
+        "rounds_completed": 119,
+        "expected_input_attempts": 120000,
+        "round_interval_ns": 5000000000,
+        "application_errors": 1,
+        "schedule": {
+          "started": 120,
+          "missed": 0,
+          "interrupted": 1,
+          "overran_slot": 10,
+          "max_start_lag_ns": 801550882,
+          "failures": [
+            "0 unstarted and 1 interrupted of 120 rounds",
+            "10 of 120 rounds overran their assigned slots",
+            "maximum start lag 801550882 ns exceeds 250 ms"
+          ]
+        },
+        "operations": {
+          "input": {
+            "attempts": 120000,
+            "errors": 0,
+            "successful": 120000,
+            "reported_latency_ns": {
+              "p50": 56125547,
+              "p99": 130008365,
+              "p99_9": 902351399,
+              "max": 1616376542
+            }
+          },
+          "observe": {
+            "attempts": 119000,
+            "errors": 0,
+            "successful": 119000,
+            "reported_latency_ns": {
+              "p50": 62294,
+              "p99": 15142890,
+              "p99_9": 33789404,
+              "max": 56622682
+            }
+          }
+        },
+        "cross_checks": {
+          "requested_input_two_calculations_match": true,
+          "requested_input_matches_schedule": true,
+          "reported_input_matches_schedule": true,
+          "reported_rounds_match_schedule": true,
+          "round_events_match_schedule": true,
+          "operations_match_report_totals": true
+        },
+        "percentiles_source": "Bot report, per-operation samples unavailable"
+      },
+      "cadence_gate": {
+        "min_success_hz": "18.0",
+        "min_coverage": "0.8",
+        "failures": [
+          "node-0: 16.664 successful Tick Hz below 18",
+          "node-1: 16.652 successful Tick Hz below 18",
+          "node-2: 16.659 successful Tick Hz below 18",
+          "node-3: 16.642 successful Tick Hz below 18",
+          "node-4: 16.674 successful Tick Hz below 18",
+          "node-5: 16.647 successful Tick Hz below 18",
+          "node-6: 16.661 successful Tick Hz below 18"
+        ]
+      },
+      "compaction_logs": {
+        "window_basis": "finished during Bot workload; removed history can predate it",
+        "voters": {
+          "capacity-0": {
+            "events": [
+              {
+                "revision": 1,
+                "versions_removed": 0,
+                "backend_file_bytes": 18845696,
+                "backend_in_use_bytes": 18845696,
+                "finished_at": "2026-11-28T18:04:46.895188Z",
+                "elapsed_ns": 8083,
+                "reported_duration": "8.083\u00b5s"
+              },
+              {
+                "revision": 9608,
+                "versions_removed": 9596,
+                "backend_file_bytes": 189857792,
+                "backend_in_use_bytes": 189804544,
+                "finished_at": "2026-11-28T18:05:47.565164Z",
+                "elapsed_ns": 652745774,
+                "reported_duration": "652.745774ms"
+              },
+              {
+                "revision": 37804,
+                "versions_removed": 84042,
+                "backend_file_bytes": 353837056,
+                "backend_in_use_bytes": 208404480,
+                "finished_at": "2026-11-28T18:06:49.668142Z",
+                "elapsed_ns": 2732692895,
+                "reported_duration": "2.732692895s"
+              },
+              {
+                "revision": 65955,
+                "versions_removed": 84678,
+                "backend_file_bytes": 353837056,
+                "backend_in_use_bytes": 200392704,
+                "finished_at": "2026-11-28T18:07:50.298784Z",
+                "elapsed_ns": 3332506002,
+                "reported_duration": "3.332506002s"
+              },
+              {
+                "revision": 92210,
+                "versions_removed": 77044,
+                "backend_file_bytes": 353837056,
+                "backend_in_use_bytes": 196857856,
+                "finished_at": "2026-11-28T18:08:50.182942Z",
+                "elapsed_ns": 3200657512,
+                "reported_duration": "3.200657512s"
+              },
+              {
+                "revision": 116896,
+                "versions_removed": 69633,
+                "backend_file_bytes": 353837056,
+                "backend_in_use_bytes": 220545024,
+                "finished_at": "2026-11-28T18:09:50.424288Z",
+                "elapsed_ns": 3209022784,
+                "reported_duration": "3.209022784s"
+              },
+              {
+                "revision": 143460,
+                "versions_removed": 76687,
+                "backend_file_bytes": 361963520,
+                "backend_in_use_bytes": 228184064,
+                "finished_at": "2026-11-28T18:10:50.858198Z",
+                "elapsed_ns": 3624816037,
+                "reported_duration": "3.624816037s"
+              },
+              {
+                "revision": 169343,
+                "versions_removed": 74561,
+                "backend_file_bytes": 363114496,
+                "backend_in_use_bytes": 233033728,
+                "finished_at": "2026-11-28T18:11:50.869608Z",
+                "elapsed_ns": 3607817570,
+                "reported_duration": "3.60781757s"
+              },
+              {
+                "revision": 194757,
+                "versions_removed": 72283,
+                "backend_file_bytes": 371400704,
+                "backend_in_use_bytes": 246231040,
+                "finished_at": "2026-11-28T18:12:52.263474Z",
+                "elapsed_ns": 4955720176,
+                "reported_duration": "4.955720176s"
+              },
+              {
+                "revision": 220460,
+                "versions_removed": 73604,
+                "backend_file_bytes": 372543488,
+                "backend_in_use_bytes": 244781056,
+                "finished_at": "2026-11-28T18:13:51.930625Z",
+                "elapsed_ns": 4599215158,
+                "reported_duration": "4.599215158s"
+              }
+            ],
+            "event_count": 10,
+            "invalid_matching_lines": 0,
+            "known_versions_removed_sum": 622128
+          },
+          "capacity-1": {
+            "events": [
+              {
+                "revision": 1,
+                "versions_removed": 0,
+                "backend_file_bytes": 18857984,
+                "backend_in_use_bytes": 18857984,
+                "finished_at": "2026-11-28T18:04:46.893624Z",
+                "elapsed_ns": 10042,
+                "reported_duration": "10.042\u00b5s"
+              },
+              {
+                "revision": 9608,
+                "versions_removed": 9596,
+                "backend_file_bytes": 189874176,
+                "backend_in_use_bytes": 189837312,
+                "finished_at": "2026-11-28T18:05:47.566309Z",
+                "elapsed_ns": 649380447,
+                "reported_duration": "649.380447ms"
+              },
+              {
+                "revision": 37804,
+                "versions_removed": 84042,
+                "backend_file_bytes": 353882112,
+                "backend_in_use_bytes": 208474112,
+                "finished_at": "2026-11-28T18:06:49.669168Z",
+                "elapsed_ns": 2739534613,
+                "reported_duration": "2.739534613s"
+              },
+              {
+                "revision": 65955,
+                "versions_removed": 84678,
+                "backend_file_bytes": 353882112,
+                "backend_in_use_bytes": 200835072,
+                "finished_at": "2026-11-28T18:07:50.321844Z",
+                "elapsed_ns": 3352431397,
+                "reported_duration": "3.352431397s"
+              },
+              {
+                "revision": 92210,
+                "versions_removed": 77044,
+                "backend_file_bytes": 353882112,
+                "backend_in_use_bytes": 197115904,
+                "finished_at": "2026-11-28T18:08:50.182963Z",
+                "elapsed_ns": 3197882297,
+                "reported_duration": "3.197882297s"
+              },
+              {
+                "revision": 116896,
+                "versions_removed": 69633,
+                "backend_file_bytes": 353882112,
+                "backend_in_use_bytes": 221143040,
+                "finished_at": "2026-11-28T18:09:50.423589Z",
+                "elapsed_ns": 3217093180,
+                "reported_duration": "3.21709318s"
+              },
+              {
+                "revision": 143460,
+                "versions_removed": 76687,
+                "backend_file_bytes": 362631168,
+                "backend_in_use_bytes": 228868096,
+                "finished_at": "2026-11-28T18:10:50.910973Z",
+                "elapsed_ns": 3673417970,
+                "reported_duration": "3.67341797s"
+              },
+              {
+                "revision": 169343,
+                "versions_removed": 74561,
+                "backend_file_bytes": 363700224,
+                "backend_in_use_bytes": 233443328,
+                "finished_at": "2026-11-28T18:11:50.869813Z",
+                "elapsed_ns": 3606396903,
+                "reported_duration": "3.606396903s"
+              },
+              {
+                "revision": 194757,
+                "versions_removed": 72283,
+                "backend_file_bytes": 371818496,
+                "backend_in_use_bytes": 246697984,
+                "finished_at": "2026-11-28T18:12:52.280698Z",
+                "elapsed_ns": 4976291943,
+                "reported_duration": "4.976291943s"
+              },
+              {
+                "revision": 220460,
+                "versions_removed": 73604,
+                "backend_file_bytes": 372867072,
+                "backend_in_use_bytes": 244613120,
+                "finished_at": "2026-11-28T18:13:51.909221Z",
+                "elapsed_ns": 4571322512,
+                "reported_duration": "4.571322512s"
+              }
+            ],
+            "event_count": 10,
+            "invalid_matching_lines": 0,
+            "known_versions_removed_sum": 622128
+          },
+          "capacity-2": {
+            "events": [
+              {
+                "revision": 1,
+                "versions_removed": 0,
+                "backend_file_bytes": 18845696,
+                "backend_in_use_bytes": 18845696,
+                "finished_at": "2026-11-28T18:04:46.896074Z",
+                "elapsed_ns": 8084,
+                "reported_duration": "8.084\u00b5s"
+              },
+              {
+                "revision": 9608,
+                "versions_removed": 9596,
+                "backend_file_bytes": 189857792,
+                "backend_in_use_bytes": 189820928,
+                "finished_at": "2026-11-28T18:05:47.559600Z",
+                "elapsed_ns": 643875629,
+                "reported_duration": "643.875629ms"
+              },
+              {
+                "revision": 37804,
+                "versions_removed": 84042,
+                "backend_file_bytes": 353820672,
+                "backend_in_use_bytes": 208429056,
+                "finished_at": "2026-11-28T18:06:49.676186Z",
+                "elapsed_ns": 2735616351,
+                "reported_duration": "2.735616351s"
+              },
+              {
+                "revision": 65955,
+                "versions_removed": 84678,
+                "backend_file_bytes": 353820672,
+                "backend_in_use_bytes": 200605696,
+                "finished_at": "2026-11-28T18:07:50.299766Z",
+                "elapsed_ns": 3331763659,
+                "reported_duration": "3.331763659s"
+              },
+              {
+                "revision": 92210,
+                "versions_removed": 77044,
+                "backend_file_bytes": 353820672,
+                "backend_in_use_bytes": 196837376,
+                "finished_at": "2026-11-28T18:08:50.204800Z",
+                "elapsed_ns": 3211036662,
+                "reported_duration": "3.211036662s"
+              },
+              {
+                "revision": 116896,
+                "versions_removed": 69633,
+                "backend_file_bytes": 353820672,
+                "backend_in_use_bytes": 220901376,
+                "finished_at": "2026-11-28T18:09:50.423596Z",
+                "elapsed_ns": 3207806531,
+                "reported_duration": "3.207806531s"
+              },
+              {
+                "revision": 143460,
+                "versions_removed": 76687,
+                "backend_file_bytes": 362328064,
+                "backend_in_use_bytes": 228880384,
+                "finished_at": "2026-11-28T18:10:50.858199Z",
+                "elapsed_ns": 3617065030,
+                "reported_duration": "3.61706503s"
+              },
+              {
+                "revision": 169343,
+                "versions_removed": 74561,
+                "backend_file_bytes": 363843584,
+                "backend_in_use_bytes": 233783296,
+                "finished_at": "2026-11-28T18:11:50.869585Z",
+                "elapsed_ns": 3602355191,
+                "reported_duration": "3.602355191s"
+              },
+              {
+                "revision": 194757,
+                "versions_removed": 72283,
+                "backend_file_bytes": 372174848,
+                "backend_in_use_bytes": 246505472,
+                "finished_at": "2026-11-28T18:12:52.236119Z",
+                "elapsed_ns": 4902811465,
+                "reported_duration": "4.902811465s"
+              },
+              {
+                "revision": 220460,
+                "versions_removed": 73604,
+                "backend_file_bytes": 372772864,
+                "backend_in_use_bytes": 244760576,
+                "finished_at": "2026-11-28T18:13:51.930603Z",
+                "elapsed_ns": 4586198693,
+                "reported_duration": "4.586198693s"
+              }
+            ],
+            "event_count": 10,
+            "invalid_matching_lines": 0,
+            "known_versions_removed_sum": 622128
+          }
+        }
+      },
+      "worker_summary": {
+        "window_unix_ns": [
+          1795889083189647708,
+          1795889683189647708
+        ],
+        "slowest_measured_worker": "node-3",
+        "slowest_measured_hz": "16.642301775453081178246583164480412493967382119759",
+        "min_measured_coverage": "0.999359717435",
+        "tick_failures_measured_workers": 0
+      },
+      "worker_minutes": [
+        {
+          "window_unix_ns": [
+            1795889083189647708,
+            1795889143189647708
+          ],
+          "slowest_measured_worker": "node-1",
+          "slowest_measured_hz": "19.700293871042629152813592980439131440920055225975",
+          "min_measured_coverage": "0.99489257148333333333333333333333333333333333333333",
+          "tick_failures_measured_workers": 0
+        },
+        {
+          "window_unix_ns": [
+            1795889143189647708,
+            1795889203189647708
+          ],
+          "slowest_measured_worker": "node-4",
+          "slowest_measured_hz": "19.182363443545092923064685540929801531582302838166",
+          "min_measured_coverage": "0.99478650923333333333333333333333333333333333333333",
+          "tick_failures_measured_workers": 0
+        },
+        {
+          "window_unix_ns": [
+            1795889203189647708,
+            1795889263189647708
+          ],
+          "slowest_measured_worker": "node-3",
+          "slowest_measured_hz": "17.079866441558349401101589790793534489084349588479",
+          "min_measured_coverage": "0.99531898248333333333333333333333333333333333333333",
+          "tick_failures_measured_workers": 0
+        },
+        {
+          "window_unix_ns": [
+            1795889263189647708,
+            1795889323189647708
+          ],
+          "slowest_measured_worker": "node-5",
+          "slowest_measured_hz": "15.297328062296647425817771374785495002212751330982",
+          "min_measured_coverage": "0.99907090273333333333333333333333333333333333333333",
+          "tick_failures_measured_workers": 0
+        },
+        {
+          "window_unix_ns": [
+            1795889323189647708,
+            1795889383189647708
+          ],
+          "slowest_measured_worker": "node-3",
+          "slowest_measured_hz": "16.807033579478753977754091815083968068208437376364",
+          "min_measured_coverage": "0.99260260541666666666666666666666666666666666666667",
+          "tick_failures_measured_workers": 0
+        },
+        {
+          "window_unix_ns": [
+            1795889383189647708,
+            1795889443189647708
+          ],
+          "slowest_measured_worker": "node-5",
+          "slowest_measured_hz": "16.596724701059099957303592964511782322563553775097",
+          "min_measured_coverage": "0.99916583983333333333333333333333333333333333333333",
+          "tick_failures_measured_workers": 0
+        },
+        {
+          "window_unix_ns": [
+            1795889443189647708,
+            1795889503189647708
+          ],
+          "slowest_measured_worker": "node-2",
+          "slowest_measured_hz": "15.886841260372727330632138232700994210827076188629",
+          "min_measured_coverage": "0.99556045958333333333333333333333333333333333333333",
+          "tick_failures_measured_workers": 0
+        },
+        {
+          "window_unix_ns": [
+            1795889503189647708,
+            1795889563189647708
+          ],
+          "slowest_measured_worker": "node-0",
+          "slowest_measured_hz": "16.238705583715661309863394877533638074741644098444",
+          "min_measured_coverage": "0.9955216108",
+          "tick_failures_measured_workers": 0
+        },
+        {
+          "window_unix_ns": [
+            1795889563189647708,
+            1795889623189647708
+          ],
+          "slowest_measured_worker": "node-1",
+          "slowest_measured_hz": "14.340864282916289981059504638581811353846548787970",
+          "min_measured_coverage": "0.99597331241666666666666666666666666666666666666667",
+          "tick_failures_measured_workers": 0
+        },
+        {
+          "window_unix_ns": [
+            1795889623189647708,
+            1795889683189647708
+          ],
+          "slowest_measured_worker": "node-6",
+          "slowest_measured_hz": "14.822441801874702161675450474187457607825889020587",
+          "min_measured_coverage": "0.99284893896666666666666666666666666666666666666667",
+          "tick_failures_measured_workers": 0
+        }
+      ],
+      "worker_metrics": {
+        "node-0": {
+          "samples": 2383,
+          "scrape_errors": 0,
+          "invalid_samples": 0,
+          "attempts": 9992,
+          "failures": 0,
+          "successes": 9992,
+          "status": "measured",
+          "covered_ns": 599616467754,
+          "coverage": "0.99936077959",
+          "max_sample_gap_ns": 861721400,
+          "success_hz": "16.663985292844459338698044226029694167111008640792",
+          "counter_deltas": {
+            "motion_batches.acknowledged": 19968,
+            "motion_batches.rows_acknowledged": 1426857,
+            "motion_batches.splits": 9976,
+            "motion_batches.unknown": 0,
+            "scalar_handoffs.attempts": 0,
+            "scalar_handoffs.failures": 0,
+            "work_tick_items.marker_rows": 12919656,
+            "work_tick_items.canonical_requests": 19968,
+            "work_tick_items.canonical_requested_keys": 1446841,
+            "work_tick_items.canonical_values": 1446841
+          },
+          "stage_means": {
+            "durable_tick_stages.sample": {
+              "samples": 9992,
+              "mean_seconds": "0.033280229132105684547638110488390712570056044835869"
+            },
+            "durable_tick_stages.motion_batch": {
+              "samples": 9992,
+              "mean_seconds": "0.020211780808146517213771016813450760608486789431545"
+            },
+            "durable_tick_stages.entity_jobs": {
+              "samples": 9992,
+              "mean_seconds": "8.1108927141713370696557245796637309847878302642114E-7"
+            },
+            "durable_tick_stages.publish": {
+              "samples": 9992,
+              "mean_seconds": "0.00088948226981585268214571657325860688550840672538030"
+            },
+            "work_tick_sample.marker_range": {
+              "samples": 9992,
+              "mean_seconds": "0.0069219579800840672538030424339471577261809447558046"
+            },
+            "work_tick_sample.canonical_read": {
+              "samples": 9992,
+              "mean_seconds": "0.013975072705964771817453963170536429143314651721377"
+            },
+            "work_tick_sample.decode_merge": {
+              "samples": 9992,
+              "mean_seconds": "0.00080755612089671737389911929543634907926341072858287"
+            },
+            "work_tick_sample.fused_read": {
+              "samples": 0,
+              "mean_seconds": null
+            }
+          }
+        },
+        "node-1": {
+          "samples": 2383,
+          "scrape_errors": 0,
+          "invalid_samples": 0,
+          "attempts": 9985,
+          "failures": 0,
+          "successes": 9985,
+          "status": "measured",
+          "covered_ns": 599616734922,
+          "coverage": "0.99936122487",
+          "max_sample_gap_ns": 861509940,
+          "success_hz": "16.652303744155639171818878363029465000366105976059",
+          "counter_deltas": {
+            "motion_batches.acknowledged": 19954,
+            "motion_batches.rows_acknowledged": 1425887,
+            "motion_batches.splits": 9969,
+            "motion_batches.unknown": 0,
+            "scalar_handoffs.attempts": 0,
+            "scalar_handoffs.failures": 0,
+            "work_tick_items.marker_rows": 12391385,
+            "work_tick_items.canonical_requests": 19954,
+            "work_tick_items.canonical_requested_keys": 1445857,
+            "work_tick_items.canonical_values": 1445857
+          },
+          "stage_means": {
+            "durable_tick_stages.sample": {
+              "samples": 9985,
+              "mean_seconds": "0.034902386219028542814221331997996995493239859789685"
+            },
+            "durable_tick_stages.motion_batch": {
+              "samples": 9985,
+              "mean_seconds": "0.020477530829744616925388082123184777165748622934402"
+            },
+            "durable_tick_stages.entity_jobs": {
+              "samples": 9985,
+              "mean_seconds": "9.8647811717576364546820230345518277416124186279419E-7"
+            },
+            "durable_tick_stages.publish": {
+              "samples": 9985,
+              "mean_seconds": "0.00085046293390085127691537305958938407611417125688533"
+            },
+            "work_tick_sample.marker_range": {
+              "samples": 9985,
+              "mean_seconds": "0.0072719685215823735603405107661492238357536304456685"
+            },
+            "work_tick_sample.canonical_read": {
+              "samples": 9985,
+              "mean_seconds": "0.014966735667501251877816725087631447170756134201302"
+            },
+            "work_tick_sample.decode_merge": {
+              "samples": 9985,
+              "mean_seconds": "0.00080549935212819228843264897346019028542814221331998"
+            },
+            "work_tick_sample.fused_read": {
+              "samples": 0,
+              "mean_seconds": null
+            }
+          }
+        },
+        "node-2": {
+          "samples": 2383,
+          "scrape_errors": 0,
+          "invalid_samples": 0,
+          "attempts": 9989,
+          "failures": 0,
+          "successes": 9989,
+          "status": "measured",
+          "covered_ns": 599616869961,
+          "coverage": "0.999361449935",
+          "max_sample_gap_ns": 861402190,
+          "success_hz": "16.658970920297322298306242734021048251405636538887",
+          "counter_deltas": {
+            "motion_batches.acknowledged": 19962,
+            "motion_batches.rows_acknowledged": 1426446,
+            "motion_batches.splits": 9973,
+            "motion_batches.unknown": 0,
+            "scalar_handoffs.attempts": 0,
+            "scalar_handoffs.failures": 0,
+            "work_tick_items.marker_rows": 12416327,
+            "work_tick_items.canonical_requests": 19962,
+            "work_tick_items.canonical_requested_keys": 1446424,
+            "work_tick_items.canonical_values": 1446424
+          },
+          "stage_means": {
+            "durable_tick_stages.sample": {
+              "samples": 9989,
+              "mean_seconds": "0.034627556511963159475422965261787966763439783762138"
+            },
+            "durable_tick_stages.motion_batch": {
+              "samples": 9989,
+              "mean_seconds": "0.020675086154269696666332966262889178095905496045650"
+            },
+            "durable_tick_stages.entity_jobs": {
+              "samples": 9989,
+              "mean_seconds": "0.0000010701514666132746020622684953448793673040344378817"
+            },
+            "durable_tick_stages.publish": {
+              "samples": 9989,
+              "mean_seconds": "0.00085195906607267994794273701071178296125738312143358"
+            },
+            "work_tick_sample.marker_range": {
+              "samples": 9989,
+              "mean_seconds": "0.0072230440387426168785664230653719091000100110121133"
+            },
+            "work_tick_sample.canonical_read": {
+              "samples": 9989,
+              "mean_seconds": "0.014774479217238962859145059565522074281709880868956"
+            },
+            "work_tick_sample.decode_merge": {
+              "samples": 9989,
+              "mean_seconds": "0.00080078594123535889478426268895785363900290319351286"
+            },
+            "work_tick_sample.fused_read": {
+              "samples": 0,
+              "mean_seconds": null
+            }
+          }
+        },
+        "node-3": {
+          "samples": 2383,
+          "scrape_errors": 0,
+          "invalid_samples": 0,
+          "attempts": 9979,
+          "failures": 0,
+          "successes": 9979,
+          "status": "measured",
+          "covered_ns": 599616575558,
+          "coverage": "0.99936095926333333333333333333333333333333333333333",
+          "max_sample_gap_ns": 861761649,
+          "success_hz": "16.642301775453081178246583164480412493967382119759",
+          "counter_deltas": {
+            "motion_batches.acknowledged": 19942,
+            "motion_batches.rows_acknowledged": 1424963,
+            "motion_batches.splits": 9963,
+            "motion_batches.unknown": 0,
+            "scalar_handoffs.attempts": 0,
+            "scalar_handoffs.failures": 0,
+            "work_tick_items.marker_rows": 12522390,
+            "work_tick_items.canonical_requests": 19940,
+            "work_tick_items.canonical_requested_keys": 1444905,
+            "work_tick_items.canonical_values": 1444905
+          },
+          "stage_means": {
+            "durable_tick_stages.sample": {
+              "samples": 9978,
+              "mean_seconds": "0.033511283448085788735217478452595710563239126077370"
+            },
+            "durable_tick_stages.motion_batch": {
+              "samples": 9979,
+              "mean_seconds": "0.019296296097204128670207435614791061228580018037880"
+            },
+            "durable_tick_stages.entity_jobs": {
+              "samples": 9979,
+              "mean_seconds": "8.4384597655075658883655676921535223970337709189298E-7"
+            },
+            "durable_tick_stages.publish": {
+              "samples": 9979,
+              "mean_seconds": "0.00085652270447940675418378595049604168754384206834352"
+            },
+            "work_tick_sample.marker_range": {
+              "samples": 9978,
+              "mean_seconds": "0.0070930049616155542192824213269192222890358789336540"
+            },
+            "work_tick_sample.canonical_read": {
+              "samples": 9978,
+              "mean_seconds": "0.013583357438564842653838444578071757867308077771096"
+            },
+            "work_tick_sample.decode_merge": {
+              "samples": 9978,
+              "mean_seconds": "0.00081320880206454199238324313489677290038083784325516"
+            },
+            "work_tick_sample.fused_read": {
+              "samples": 0,
+              "mean_seconds": null
+            }
+          }
+        },
+        "node-4": {
+          "samples": 2383,
+          "scrape_errors": 0,
+          "invalid_samples": 0,
+          "attempts": 9998,
+          "failures": 0,
+          "successes": 9998,
+          "status": "measured",
+          "covered_ns": 599616209075,
+          "coverage": "0.99936034845833333333333333333333333333333333333333",
+          "max_sample_gap_ns": 862300254,
+          "success_hz": "16.673998882424224265455410962866155904376224604648",
+          "counter_deltas": {
+            "motion_batches.acknowledged": 19980,
+            "motion_batches.rows_acknowledged": 1427741,
+            "motion_batches.splits": 9982,
+            "motion_batches.unknown": 0,
+            "scalar_handoffs.attempts": 0,
+            "scalar_handoffs.failures": 0,
+            "work_tick_items.marker_rows": 12967406,
+            "work_tick_items.canonical_requests": 19980,
+            "work_tick_items.canonical_requested_keys": 1447737,
+            "work_tick_items.canonical_values": 1447737
+          },
+          "stage_means": {
+            "durable_tick_stages.sample": {
+              "samples": 9998,
+              "mean_seconds": "0.034781003559111822364472894578915783156631326265253"
+            },
+            "durable_tick_stages.motion_batch": {
+              "samples": 9998,
+              "mean_seconds": "0.020076889028505701140228045609121824364872974594919"
+            },
+            "durable_tick_stages.entity_jobs": {
+              "samples": 9998,
+              "mean_seconds": "8.7924034806961392278455691138227645529105821164233E-7"
+            },
+            "durable_tick_stages.publish": {
+              "samples": 9998,
+              "mean_seconds": "0.00087684567713542708541708341668333666733346669333867"
+            },
+            "work_tick_sample.marker_range": {
+              "samples": 9998,
+              "mean_seconds": "0.0074265952371474294858971794358871774354870974194839"
+            },
+            "work_tick_sample.canonical_read": {
+              "samples": 9998,
+              "mean_seconds": "0.014917174673634726945389077815563112622524504900980"
+            },
+            "work_tick_sample.decode_merge": {
+              "samples": 9998,
+              "mean_seconds": "0.00081352771314262852570514102820564112822564512902581"
+            },
+            "work_tick_sample.fused_read": {
+              "samples": 0,
+              "mean_seconds": null
+            }
+          }
+        },
+        "node-5": {
+          "samples": 2383,
+          "scrape_errors": 0,
+          "invalid_samples": 0,
+          "attempts": 9982,
+          "failures": 0,
+          "successes": 9982,
+          "status": "measured",
+          "covered_ns": 599616052910,
+          "coverage": "0.99936008818333333333333333333333333333333333333333",
+          "max_sample_gap_ns": 1105318044,
+          "success_hz": "16.647319483119740213961177285653000947439227557287",
+          "counter_deltas": {
+            "motion_batches.acknowledged": 19949,
+            "motion_batches.rows_acknowledged": 1425509,
+            "motion_batches.splits": 9967,
+            "motion_batches.unknown": 0,
+            "scalar_handoffs.attempts": 0,
+            "scalar_handoffs.failures": 0,
+            "work_tick_items.marker_rows": 12149311,
+            "work_tick_items.canonical_requests": 19950,
+            "work_tick_items.canonical_requested_keys": 1445530,
+            "work_tick_items.canonical_values": 1445530
+          },
+          "stage_means": {
+            "durable_tick_stages.sample": {
+              "samples": 9983,
+              "mean_seconds": "0.034295863775017529800661123910648101773014124010818"
+            },
+            "durable_tick_stages.motion_batch": {
+              "samples": 9982,
+              "mean_seconds": "0.020649922040172310158284912843117611701061911440593"
+            },
+            "durable_tick_stages.entity_jobs": {
+              "samples": 9982,
+              "mean_seconds": "7.8748246844319775596072931276297335203366058906031E-7"
+            },
+            "durable_tick_stages.publish": {
+              "samples": 9982,
+              "mean_seconds": "0.00082864784211580845521939491083951112001602885193348"
+            },
+            "work_tick_sample.marker_range": {
+              "samples": 9983,
+              "mean_seconds": "0.0068860373210457778222979064409496143443854552739657"
+            },
+            "work_tick_sample.canonical_read": {
+              "samples": 9983,
+              "mean_seconds": "0.014539959738956225583491936291695883001101873184414"
+            },
+            "work_tick_sample.decode_merge": {
+              "samples": 9983,
+              "mean_seconds": "0.00078357978162876890714214164078934188119803666232595"
+            },
+            "work_tick_sample.fused_read": {
+              "samples": 0,
+              "mean_seconds": null
+            }
+          }
+        },
+        "node-6": {
+          "samples": 2383,
+          "scrape_errors": 0,
+          "invalid_samples": 0,
+          "attempts": 9990,
+          "failures": 0,
+          "successes": 9990,
+          "status": "measured",
+          "covered_ns": 599615869100,
+          "coverage": "0.99935978183333333333333333333333333333333333333333",
+          "max_sample_gap_ns": 1108721671,
+          "success_hz": "16.660666461337322201301293078135446565685297670852",
+          "counter_deltas": {
+            "motion_batches.acknowledged": 19964,
+            "motion_batches.rows_acknowledged": 1416594,
+            "motion_batches.splits": 9974,
+            "motion_batches.unknown": 0,
+            "scalar_handoffs.attempts": 0,
+            "scalar_handoffs.failures": 0,
+            "work_tick_items.marker_rows": 12847140,
+            "work_tick_items.canonical_requests": 19964,
+            "work_tick_items.canonical_requested_keys": 1436574,
+            "work_tick_items.canonical_values": 1436574
+          },
+          "stage_means": {
+            "durable_tick_stages.sample": {
+              "samples": 9990,
+              "mean_seconds": "0.033621879508108108108108108108108108108108108108108"
+            },
+            "durable_tick_stages.motion_batch": {
+              "samples": 9990,
+              "mean_seconds": "0.020630967864164164164164164164164164164164164164164"
+            },
+            "durable_tick_stages.entity_jobs": {
+              "samples": 9990,
+              "mean_seconds": "0.0000010077754754754754754754754754754754754754754754755"
+            },
+            "durable_tick_stages.publish": {
+              "samples": 9990,
+              "mean_seconds": "0.00087709477357357357357357357357357357357357357357357"
+            },
+            "work_tick_sample.marker_range": {
+              "samples": 9990,
+              "mean_seconds": "0.0068691548288288288288288288288288288288288288288288"
+            },
+            "work_tick_sample.canonical_read": {
+              "samples": 9990,
+              "mean_seconds": "0.014084024556156156156156156156156156156156156156156"
+            },
+            "work_tick_sample.decode_merge": {
+              "samples": 9990,
+              "mean_seconds": "0.00081273701181181181181181181181181181181181181181181"
+            },
+            "work_tick_sample.fused_read": {
+              "samples": 0,
+              "mean_seconds": null
+            }
+          }
+        },
+        "node-7": {
+          "samples": 2383,
+          "scrape_errors": 0,
+          "invalid_samples": 0,
+          "attempts": 11626,
+          "failures": 0,
+          "successes": 11626,
+          "status": "measured",
+          "covered_ns": 599615830461,
+          "coverage": "0.999359717435",
+          "max_sample_gap_ns": 1112138528,
+          "success_hz": "19.389081157283045023165109307272432432858566539933",
+          "counter_deltas": {
+            "motion_batches.acknowledged": 0,
+            "motion_batches.rows_acknowledged": 0,
+            "motion_batches.splits": 0,
+            "motion_batches.unknown": 0,
+            "scalar_handoffs.attempts": 0,
+            "scalar_handoffs.failures": 0,
+            "work_tick_items.marker_rows": 13579168,
+            "work_tick_items.canonical_requests": 0,
+            "work_tick_items.canonical_requested_keys": 0,
+            "work_tick_items.canonical_values": 0
+          },
+          "stage_means": {
+            "durable_tick_stages.sample": {
+              "samples": 11626,
+              "mean_seconds": "0.010919503428436263547221744366076036469981076896611"
+            },
+            "durable_tick_stages.motion_batch": {
+              "samples": 11626,
+              "mean_seconds": "0.000034533953552382590744882160674350593497333562704284"
+            },
+            "durable_tick_stages.entity_jobs": {
+              "samples": 11626,
+              "mean_seconds": "0.0000012250956476862205401685876483743333906760708756236"
+            },
+            "durable_tick_stages.publish": {
+              "samples": 11626,
+              "mean_seconds": "0.00014049190977120247720626182693961809736796834680888"
+            },
+            "work_tick_sample.marker_range": {
+              "samples": 11626,
+              "mean_seconds": "0.0097541382822122828143815585756063994495097195940134"
+            },
+            "work_tick_sample.canonical_read": {
+              "samples": 11626,
+              "mean_seconds": "0E-9"
+            },
+            "work_tick_sample.decode_merge": {
+              "samples": 11626,
+              "mean_seconds": "0.0011130534965594357474625838637536555995183210046448"
+            },
+            "work_tick_sample.fused_read": {
+              "samples": 0,
+              "mean_seconds": null
+            }
+          }
+        }
+      },
+      "resource_puts_by_replica": {
+        "capacity-0": {
+          "etcd_mvcc_put_total": 868487
+        },
+        "capacity-1": {
+          "etcd_mvcc_put_total": 868484
+        },
+        "capacity-2": {
+          "etcd_mvcc_put_total": 868481
+        }
+      },
+      "resource_counters_by_replica": {
+        "capacity-0": {
+          "status": "measured",
+          "samples": 299,
+          "scrape_errors": 0,
+          "covered_ns": 599226977434,
+          "coverage": "0.99871162905666666666666666666666666666666666666667",
+          "counter_deltas": {
+            "etcd_mvcc_put_total": 868487,
+            "etcd_server_proposals_applied_total": 259424,
+            "etcd_server_proposals_committed_total": 259423,
+            "etcd_server_proposals_failed_total": 0,
+            "etcd_server_slow_apply_total": 15,
+            "etcd_server_read_indexes_failed_total": 0,
+            "etcd_server_slow_read_indexes_total": 0,
+            "etcd_server_leader_changes_seen_total": 0,
+            "etcd_network_client_grpc_received_bytes_total": 595407192,
+            "etcd_network_client_grpc_sent_bytes_total": 15740230
+          },
+          "gauge_bounds": {
+            "etcd_mvcc_db_total_size_in_bytes": {
+              "first": 10280960,
+              "last": 372543488,
+              "min": 10280960,
+              "max": 372543488
+            },
+            "etcd_mvcc_db_total_size_in_use_in_bytes": {
+              "first": 10280960,
+              "last": 355323904,
+              "min": 10280960,
+              "max": 369913856
+            },
+            "process_resident_memory_bytes": {
+              "first": 61063168,
+              "last": 247730176,
+              "min": 61063168,
+              "max": 510545920
+            },
+            "process_start_time_seconds": {
+              "first": "1795889023.88",
+              "last": "1795889023.88",
+              "min": "1795889023.88",
+              "max": "1795889023.88"
+            },
+            "etcd_server_is_leader": {
+              "first": 0,
+              "last": 0,
+              "min": 0,
+              "max": 0
+            },
+            "etcd_server_has_leader": {
+              "first": 1,
+              "last": 1,
+              "min": 1,
+              "max": 1
+            }
+          }
+        },
+        "capacity-1": {
+          "status": "measured",
+          "samples": 299,
+          "scrape_errors": 0,
+          "covered_ns": 599235375559,
+          "coverage": "0.99872562593166666666666666666666666666666666666667",
+          "counter_deltas": {
+            "etcd_mvcc_put_total": 868484,
+            "etcd_server_proposals_applied_total": 259423,
+            "etcd_server_proposals_committed_total": 259423,
+            "etcd_server_proposals_failed_total": 0,
+            "etcd_server_slow_apply_total": 14,
+            "etcd_server_read_indexes_failed_total": 1,
+            "etcd_server_slow_read_indexes_total": 1,
+            "etcd_server_leader_changes_seen_total": 1,
+            "etcd_network_client_grpc_received_bytes_total": 603613712,
+            "etcd_network_client_grpc_sent_bytes_total": 16218198
+          },
+          "gauge_bounds": {
+            "etcd_mvcc_db_total_size_in_bytes": {
+              "first": 10272768,
+              "last": 372867072,
+              "min": 10272768,
+              "max": 372867072
+            },
+            "etcd_mvcc_db_total_size_in_use_in_bytes": {
+              "first": 10272768,
+              "last": 355155968,
+              "min": 10272768,
+              "max": 370307072
+            },
+            "process_resident_memory_bytes": {
+              "first": 62058496,
+              "last": 247775232,
+              "min": 62058496,
+              "max": 508637184
+            },
+            "process_start_time_seconds": {
+              "first": "1795889023.88",
+              "last": "1795889023.88",
+              "min": "1795889023.88",
+              "max": "1795889023.88"
+            },
+            "etcd_server_is_leader": {
+              "first": 0,
+              "last": 0,
+              "min": 0,
+              "max": 0
+            },
+            "etcd_server_has_leader": {
+              "first": 1,
+              "last": 1,
+              "min": 1,
+              "max": 1
+            }
+          }
+        },
+        "capacity-2": {
+          "status": "measured",
+          "samples": 299,
+          "scrape_errors": 0,
+          "covered_ns": 599242153224,
+          "coverage": "0.99873692204",
+          "counter_deltas": {
+            "etcd_mvcc_put_total": 868481,
+            "etcd_server_proposals_applied_total": 259422,
+            "etcd_server_proposals_committed_total": 259422,
+            "etcd_server_proposals_failed_total": 0,
+            "etcd_server_slow_apply_total": 157,
+            "etcd_server_read_indexes_failed_total": 0,
+            "etcd_server_slow_read_indexes_total": 4,
+            "etcd_server_leader_changes_seen_total": 0,
+            "etcd_network_client_grpc_received_bytes_total": 1417122216,
+            "etcd_network_client_grpc_sent_bytes_total": 7767311919
+          },
+          "gauge_bounds": {
+            "etcd_mvcc_db_total_size_in_bytes": {
+              "first": 10272768,
+              "last": 372772864,
+              "min": 10272768,
+              "max": 372772864
+            },
+            "etcd_mvcc_db_total_size_in_use_in_bytes": {
+              "first": 10272768,
+              "last": 355340288,
+              "min": 10272768,
+              "max": 370200576
+            },
+            "process_resident_memory_bytes": {
+              "first": 76222464,
+              "last": 264364032,
+              "min": 76222464,
+              "max": 520839168
+            },
+            "process_start_time_seconds": {
+              "first": "1795889023.88",
+              "last": "1795889023.88",
+              "min": "1795889023.88",
+              "max": "1795889023.88"
+            },
+            "etcd_server_is_leader": {
+              "first": 1,
+              "last": 1,
+              "min": 1,
+              "max": 1
+            },
+            "etcd_server_has_leader": {
+              "first": 1,
+              "last": 1,
+              "min": 1,
+              "max": 1
+            }
+          }
+        }
+      },
+      "workload_operations": {
+        "input": {
+          "attempts": 120000,
+          "errors": 0,
+          "successful_per_second": 200,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 56125547,
+            "p95": 94391943,
+            "p99": 130008365,
+            "p99_9": 902351399,
+            "max": 1616376542
+          }
+        },
+        "observation_frame": {
+          "attempts": 120,
+          "errors": 1,
+          "successful_per_second": 0.19833333333333333,
+          "error_rate": 0.008333333333333333,
+          "latency_ns": {
+            "p50": 189327885,
+            "p95": 247978188,
+            "p99": 591063197,
+            "p99_9": 965858697,
+            "max": 965858697
+          }
+        },
+        "observe": {
+          "attempts": 119000,
+          "errors": 0,
+          "successful_per_second": 198.33333333333334,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 62294,
+            "p95": 1637464,
+            "p99": 15142890,
+            "p99_9": 33789404,
+            "max": 56622682
+          }
+        },
+        "profile_tick": {
+          "attempts": 120,
+          "errors": 0,
+          "successful_per_second": 0.2,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 1375,
+            "p95": 2208,
+            "p99": 7041,
+            "p99_9": 25375,
+            "max": 25375
+          }
+        }
+      },
+      "schedule": {
+        "round_interval_ns": 5000000000,
+        "duration_requested_ns": 600000000000,
+        "rounds_requested": 120,
+        "rounds_completed": 119,
+        "started": 120,
+        "missed": 0,
+        "interrupted": 1,
+        "overran_slot": 10,
+        "max_start_lag_ns": 801550882,
+        "max_allowed_start_lag_ms": 250,
+        "failures": [
+          "0 unstarted and 1 interrupted of 120 rounds",
+          "10 of 120 rounds overran their assigned slots",
+          "maximum start lag 801550882 ns exceeds 250 ms"
+        ],
+        "expected_input_attempts": 120000,
+        "input_attempts": 120000
+      },
+      "raw_evidence_sha256": {
+        "worker-ticks.jsonl": "7821dd9e6a3b599c0e3f89137440cd5bb97157123b263ca30c8f5d5167c8a7f9",
+        "worker-cadence.json": "d6a966dc175b13404ac7a2d4a64c2a232b1575364c2feaec092a4757960beec1",
+        "report.json": "5a47c77de91d19ae67e95faba184148ec2697e7e45556ec200acdbe07bb665f9",
+        "bot-schedule.json": "124f97dc1d7fbe1a0bc63f381e0d72dd00b29cbc352cadada5fc4ca6c4d441d9",
+        "resource-samples.jsonl": "d056fe2b9e6a1856c7b7496afdad11430a83fc246c10a3a57c48f5d4d4aee78b",
+        "soak-verify.log": "2315e7eda63e05fdfff7e9c228397579bf0412cf56e07e94f9763c0b2dcfd1ca"
+      }
+    }
+  }
+}

@@ -3,7 +3,9 @@ import json
 from threading import Event
 import unittest
 
-from worker_cadence import _sample, _worker_metrics, check_worker_tick_gate, summarize_worker_ticks, tick_counters
+from worker_cadence import (
+    _sample, _worker_metrics, check_worker_tick_gate, summarize_worker_tick_segments, summarize_worker_ticks, tick_counters,
+)
 
 
 SECOND = 1_000_000_000
@@ -34,6 +36,36 @@ def waits(**paths):
 
 
 class WorkerTickEvidenceTests(unittest.TestCase):
+    def test_segmented_cadence_reveals_a_slow_workload_period(self):
+        rows = [
+            sample(SECOND // 4, 5, 0),
+            sample(19 * SECOND // 4, 95, 0),
+            sample(21 * SECOND // 4, 125, 0),
+            sample(39 * SECOND // 4, 191, 0),
+        ]
+        self.assertEqual(check_worker_tick_gate(summarize_worker_ticks(rows, WINDOW, ["node-0"]), 18)["failures"], [])
+        first, second = summarize_worker_tick_segments(iter(rows), WINDOW, ["node-0"], 5 * SECOND)
+        self.assertEqual(first["workload_ended_unix_ns"], second["workload_started_unix_ns"])
+        self.assertEqual(second["workload_ended_unix_ns"], WINDOW["workload_ended_unix_ns"])
+        self.assertEqual(first["workers"]["node-0"]["success_hz"], 20)
+        self.assertEqual(second["workers"]["node-0"]["successes"], 66)
+        self.assertEqual(check_worker_tick_gate(first, 18)["failures"], [])
+        self.assertEqual(check_worker_tick_gate(second, 18)["failures"],
+                         ["node-0: 14.667 successful Tick Hz below 18"])
+
+    def test_segmented_cadence_requires_complete_intervals_and_samples(self):
+        rows = [sample(SECOND, 20, 0), sample(5 * SECOND, 100, 0), sample(9 * SECOND, 180, 0)]
+        first, second = summarize_worker_tick_segments(rows, WINDOW, ["node-0"], 5 * SECOND)
+        for segment in (first, second):
+            row = segment["workers"]["node-0"]
+            self.assertEqual((row["samples"], row["issue"]), (1, "insufficient_samples"))
+        for length in (0, 4 * SECOND, 15 * SECOND):
+            with self.subTest(length=length), self.assertRaisesRegex(ValueError, "must divide"):
+                summarize_worker_tick_segments(rows, WINDOW, ["node-0"], length)
+        with self.assertRaisesRegex(ValueError, "elapsed time must agree"):
+            summarize_worker_tick_segments(rows, {**WINDOW, "workload": {"elapsed_ns": 5 * SECOND}},
+                                           ["node-0"], 5 * SECOND)
+
     def test_configured_event_poll_reports_a_missing_series(self):
         report = {
             "workload_started_unix_ns": START,

@@ -57,6 +57,10 @@ Worker 暴露 `dwe_world_motion_lock_wait_seconds` 时，同一次抓取会保�
 
 固定发压可用 `python3 tools/worker_tick_round_phase.py <scenario-dir>` 分析轮内节拍和阶段耗时。工具要求同一分段内的完整抓取，可用重复的 `--worker` 选择热点节点。结果供定位锁等待、读取及运动提交开销，完整窗口的每 Worker 门槛单独核对。 [八 Worker 实测](phase-9-fused-release-scale8-results.md#发压轮内分段)
 
+Linux 标准 MMO 可在 `wal_media_experiment.py` 和 `verify_wal_media.py` 同时传入 `--mmo-duration-seconds`，保持其余场景参数和固定供给门槛。核验从显式时长推导计划轮次、输入与观察数，并检查实际启动参数和报告窗口。省略时使用原 120 秒预设。
+
+用 `python3 -B tools/worker_cadence.py <scenario-dir> --segment-seconds 60` 按连续、不重叠的区间独立重算节拍。区间必须完整覆盖 Bot 负载窗口，由各 Worker 的完整采样和单调时钟计量。横跨边界的采样排除。输出显示每段覆盖、失败及最低节拍门槛的诊断。正式验收也核对完整窗口。
+
 Mesh 中的 bot 回合包括输入、观察和应用处理。它的 `profile_tick` 计量 Profile 的调用，Worker Tick 频率由各节点的后台模拟循环独立采集。对比两者可以识别发压回合不足、服务端 Tick 降速以及内部 Tick 失败。配置 `--min-worker-tick-hz N` 可在产物落盘后以各 Worker 的最低成功频率验收，需覆盖至少 80% 的负载窗口且无窗口内抓取错误。这个门槛仅评估该次回环下的平均 Worker 节拍。
 
 ```sh

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import argparse
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http.client import HTTPException
 import json
 import math
+from pathlib import Path
 from threading import Event, Thread
 import time
 
@@ -382,6 +384,34 @@ def summarize_worker_ticks(rows, report, workers):
     return summary
 
 
+def summarize_worker_tick_segments(rows, report, workers, segment_ns):
+    """Measure complete, non-overlapping portions of the declared workload."""
+    start = report["workload_started_unix_ns"]
+    end = report["workload_ended_unix_ns"]
+    duration = end - start
+    if not 0 < start < end or duration != report["workload"]["elapsed_ns"]:
+        raise ValueError("workload window and measured elapsed time must agree")
+    if not 0 < segment_ns <= duration or duration % segment_ns:
+        raise ValueError("segment length must divide the workload window")
+    workers = tuple(workers)
+    if not workers or len(set(workers)) != len(workers):
+        raise ValueError("expected distinct Worker IDs")
+    segments = [{worker: _WorkerWindow() for worker in workers} for _ in range(duration // segment_ns)]
+    for row in rows:
+        left, right = row["started_unix_ns"], row["ended_unix_ns"]
+        if not start <= left <= right <= end or left == end:
+            continue
+        segment = (left - start) // segment_ns
+        if right <= start + (segment + 1) * segment_ns:
+            segments[segment][row["worker"]].add(row)
+    return [{
+        "workload_started_unix_ns": start + i * segment_ns,
+        "workload_ended_unix_ns": start + (i + 1) * segment_ns,
+        "workload_ns": segment_ns,
+        "workers": {worker: window.report(segment_ns) for worker, window in samples.items()},
+    } for i, samples in enumerate(segments)]
+
+
 def check_worker_tick_gate(summary, min_hz):
     failures = []
     for worker, result in summary["workers"].items():
@@ -402,3 +432,27 @@ def write_worker_cadence(output, report, workers, interval_ms, min_hz):
         summary["gate"] = check_worker_tick_gate(summary, min_hz)
     (output / "worker-cadence.json").write_text(json.dumps(summary, indent=2) + "\n")
     return summary
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Recompute successful Worker Tick rates for complete workload segments.")
+    parser.add_argument("scenario", type=Path, help="capacity output directory with report and raw Worker samples")
+    parser.add_argument("--segment-seconds", type=int, default=60, help="fixed segment length (default 60)")
+    args = parser.parse_args()
+    try:
+        report = json.loads((args.scenario / "report.json").read_text())
+        cadence = json.loads((args.scenario / "worker-cadence.json").read_text())
+        with (args.scenario / "worker-ticks.jsonl").open() as samples:
+            segments = summarize_worker_tick_segments(
+                (json.loads(line) for line in samples), report, cadence["workers"], args.segment_seconds * 1_000_000_000,
+            )
+        if "gate" in cadence:
+            for segment in segments:
+                segment["gate"] = check_worker_tick_gate(segment, cadence["gate"]["min_success_hz"])
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        parser.error(str(error))
+    print(json.dumps(segments, indent=2))
+
+
+if __name__ == "__main__":
+    main()

@@ -27,6 +27,7 @@ func run(args []string) error {
 	listen := flags.String("listen", "127.0.0.1:8080", "mesh listen address")
 	advertise := flags.String("advertise", "", "mesh URL reachable by peers")
 	storeURL := flags.String("store", "", "comma-separated etcd HTTP gateway URLs for durable authority")
+	leaderReads := flags.Bool("etcd-leader-read-preference", false, "prefer the observed etcd leader for linearizable reads with three voters")
 	directory := flags.String("directory", "http://127.0.0.1:8040", "directory URL")
 	var diagnostics ops.Config
 	diagnostics.Bind(flags)
@@ -39,6 +40,9 @@ func run(args []string) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	if *configPath == "" {
+		if *leaderReads {
+			return errors.New("-etcd-leader-read-preference requires -mesh")
+		}
 		return demo(ctx, os.Stdout)
 	}
 
@@ -49,6 +53,11 @@ func run(args []string) error {
 	if *storeURL != "" {
 		config.StoreEndpoints = strings.Split(*storeURL, ",")
 	}
+	flags.Visit(func(setting *flag.Flag) {
+		if setting.Name == "etcd-leader-read-preference" {
+			config.EtcdLeaderReadPreference = *leaderReads
+		}
+	})
 	listener, err := net.Listen("tcp", *listen)
 	if err != nil {
 		return err

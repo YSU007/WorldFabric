@@ -105,6 +105,8 @@ def mesh_config(count, scenario, args):
         "secret": secrets.token_urlsafe(32), "client_token": secrets.token_urlsafe(32),
     }
     if scenario == "mmo":
+        if getattr(args, "etcd_leader_read_preference", False):
+            config["etcd_leader_read_preference"] = True
         interval = hybrid_event_interval_ns(getattr(args, "hybrid_event_ms", None))
         if interval is not None:
             config["hybrid_event_interval"] = interval
@@ -315,7 +317,10 @@ def run_case(args, scenario, workers, binaries):
                     report["event_work_marker_delta"] = True
                 if settings.get("event_work_marker_departures"):
                     report["event_work_marker_departures"] = True
-                if "hybrid_event_interval" in settings or "work_cache_rows" in settings or "event_work_marker_delta" in settings:
+                if settings.get("etcd_leader_read_preference"):
+                    report["etcd_leader_read_preference"] = True
+                if any(key in settings for key in ("hybrid_event_interval", "work_cache_rows", "event_work_marker_delta",
+                                                   "etcd_leader_read_preference")):
                     (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
                 if completed.returncode != 0:
@@ -388,6 +393,8 @@ def main():
                         help="combine bounded work-index and authority reads (requires --revisioned-work-index)")
     parser.add_argument("--revision-hinted-work-tick-read", action="store_true",
                         help="reuse acknowledged motion rows under a current revision proof (requires --fused-work-tick-read)")
+    parser.add_argument("--etcd-leader-read-preference", action="store_true",
+                        help="prefer the observed etcd leader for linearizable MMO reads with exactly three voters")
     parser.add_argument("--durable-tick-parallelism", type=int, choices=range(1, 33), metavar="1–32",
                         help="maximum concurrent slow jobs per durable Worker tick (engine default 4)")
     parser.add_argument("--durable-motion-batch-size", type=int, choices=range(64, 95), metavar="64–94",
@@ -418,6 +425,8 @@ def main():
         parser.error("--etcd-retention-seconds must be positive")
     if args.etcd_quota_backend_bytes is not None and args.etcd_quota_backend_bytes <= 0:
         parser.error("--etcd-quota-backend-bytes must be positive")
+    if args.etcd_leader_read_preference and (args.etcd_members != 3 or "mmo" not in args.scenarios):
+        parser.error("--etcd-leader-read-preference requires MMO and exactly three etcd voters")
     if not 0 <= args.work_cache_rows <= 16384 or (args.work_cache_rows and not args.revisioned_work_index):
         parser.error("--work-cache-rows must be zero or 1–16384 with --revisioned-work-index")
     if args.event_work_marker_delta and ("slg" not in args.scenarios or not args.revisioned_work_index):

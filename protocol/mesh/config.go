@@ -92,6 +92,7 @@ type Config struct {
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
 
 	EventWorkMarkerDepartures bool `json:"event_work_marker_departures,omitempty"`
+	EtcdLeaderReadPreference  bool `json:"etcd_leader_read_preference,omitempty"`
 
 	// MotionBarriers fixes the velocity collision geometry of a new durable world.
 	MotionBarriers []foundation.Bounds `json:"motion_barriers,omitempty"`

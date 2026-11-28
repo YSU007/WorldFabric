@@ -54,6 +54,13 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		c.writeMotionLockWaitMetrics(out)
 		c.motionBatches.writeMetrics(out)
 	}
+	if n.leaderReadStore != nil {
+		active := 0
+		if n.leaderReadStore.LeaderReadHintActive() {
+			active = 1
+		}
+		fmt.Fprintf(out, "# HELP dwe_world_etcd_leader_read_hint_active Whether an opted-in Worker has a current etcd leader read hint.\n# TYPE dwe_world_etcd_leader_read_hint_active gauge\ndwe_world_etcd_leader_read_hint_active %d\n", active)
+	}
 	c.writeTickStageMetrics(out)
 	if n.config.RevisionedWorkIndex {
 		c.workTickSample.writeMetrics(out)

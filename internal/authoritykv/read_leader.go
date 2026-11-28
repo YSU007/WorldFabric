@@ -34,8 +34,8 @@ type readLeaderHint struct {
 // reads from three distinct configured voting endpoints. Call it in a
 // caller-owned goroutine and cancel ctx to stop polling and clear the hint.
 func (e *Etcd) RunLeaderReadPreference(ctx context.Context) error {
-	if len(e.endpoints) != 3 {
-		return fmt.Errorf("%w: leader read preference requires three voting endpoints", ErrInvalid)
+	if err := e.ValidateLeaderReadPreference(); err != nil {
+		return err
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -56,6 +56,20 @@ func (e *Etcd) RunLeaderReadPreference(ctx context.Context) error {
 		}
 	}
 	return ctx.Err()
+}
+
+// ValidateLeaderReadPreference checks the effective endpoints after URL
+// normalization and duplicate removal.
+func (e *Etcd) ValidateLeaderReadPreference() error {
+	if len(e.endpoints) != 3 {
+		return fmt.Errorf("%w: leader read preference requires exactly three distinct etcd voter endpoints", ErrInvalid)
+	}
+	return nil
+}
+
+// LeaderReadHintActive reports the availability of a current routing hint.
+func (e *Etcd) LeaderReadHintActive() bool {
+	return e.preferredReadIndex() >= 0
 }
 
 func (p *leaderReadPreference) refresh(ctx context.Context, e *Etcd) {

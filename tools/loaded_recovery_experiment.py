@@ -125,9 +125,10 @@ def main():
         stage_root = Path(staging)
         fixture = stage_fixture(src, stage_root, etcd, extra_commands=TOOLS)
         metadata = json.loads((stage_root / "build.json").read_text())
+        measured_scripts = (driver.name, host_tools[1].name, INNER, "gateway_recovery_acceptance.py", "remote_acceptance.py")
         metadata["fixture_sha256"] = {
             name: hashlib.sha256((fixture / "tools" / name).read_bytes()).hexdigest()
-            for name in (driver.name, host_tools[1].name, INNER)
+            for name in measured_scripts
         }
         (evidence / "build.json").write_text(json.dumps(metadata, indent=2) + "\n")
         return run_case(fixture, evidence, args.mode)

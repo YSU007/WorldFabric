@@ -69,9 +69,11 @@ class RecoveryTests(unittest.TestCase):
         self.assertGreaterEqual(end, row["start_ns"])
         self.assertNotIn("session", capture.getvalue())
         with mock.patch("gateway_recovery_acceptance.request",
-                        side_effect=AcceptanceHTTPStatus("http://localhost", "/v1/input", 401)):
+                        side_effect=AcceptanceHTTPStatus("http://localhost", "/v1/observe", 409, "resync_required")):
             with self.assertRaises(AcceptanceHTTPStatus):
-                timed_probe(lambda: client.input("retry", {"X": 0, "Y": 0}, 1), "input", capture)
+                timed_probe(lambda: client.observe({}, 1), "view", capture)
+        conflict = json.loads(capture.getvalue().splitlines()[-1])
+        self.assertEqual((conflict["outcome"], conflict["code"]), ("http_409", "resync_required"))
 
     def test_validates_original_reliable_baseline_and_position(self):
         before, _ = self.snapshots()

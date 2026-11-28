@@ -19,7 +19,7 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
-var ErrUnavailable = errors.New("profile mesh unavailable")
+var ErrUnavailable = profile.ErrUnavailable
 
 type Runtime struct {
 	world       foundation.WorldID

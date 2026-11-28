@@ -54,9 +54,11 @@ class WorkerIdentityError(ValueError):
 
 
 class AcceptanceHTTPStatus(ValueError):
-    def __init__(self, endpoint, path, status):
-        super().__init__(f"{endpoint}{path} returned HTTP {status}")
+    def __init__(self, endpoint, path, status, code=None):
+        suffix = f" ({code})" if code else ""
+        super().__init__(f"{endpoint}{path} returned HTTP {status}{suffix}")
         self.status = status
+        self.code = code
 
 
 @dataclass(frozen=True)
@@ -191,7 +193,7 @@ def verify_addresses(workers, local, allow_plaintext):
     return resolved
 
 
-def request(endpoint, path, token=None, value=None, limit=HTTP_LIMIT, timeout=5):
+def request(endpoint, path, token=None, value=None, limit=HTTP_LIMIT, timeout=5, *, error_codes=()):
     headers = {}
     if token is not None:
         headers["Authorization"] = "Bearer " + token
@@ -205,9 +207,20 @@ def request(endpoint, path, token=None, value=None, limit=HTTP_LIMIT, timeout=5)
                 raise AcceptanceHTTPStatus(endpoint, path, response.status)
             raw = response.read(limit + 1)
     except HTTPError as err:
-        # Do not archive untrusted error bodies, which could echo credentials.
-        err.close()
-        raise AcceptanceHTTPStatus(endpoint, path, err.code) from None
+        code = None
+        try:
+            if error_codes:
+                raw = err.read(4097)
+                if len(raw) <= 4096:
+                    payload = json.loads(raw)
+                    if isinstance(payload, dict) and payload.get("code") in error_codes:
+                        code = payload["code"]
+        except (OSError, ValueError):
+            pass
+        finally:
+            err.close()
+        # Only retain an explicitly allowed code from the untrusted body.
+        raise AcceptanceHTTPStatus(endpoint, path, err.code, code) from None
     if len(raw) > limit:
         raise ValueError(f"{endpoint}{path} exceeded the response limit")
     return raw

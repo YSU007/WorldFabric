@@ -9,10 +9,11 @@ import (
 )
 
 var (
-	ErrInput    = errors.New("invalid profile request")
-	ErrDenied   = errors.New("profile action is unavailable for this player")
-	ErrConflict = errors.New("profile operation ID conflicts with prior request")
-	ErrCapacity = errors.New("profile operation capacity exhausted")
+	ErrInput       = errors.New("invalid profile request")
+	ErrDenied      = errors.New("profile action is unavailable for this player")
+	ErrConflict    = errors.New("profile operation ID conflicts with prior request")
+	ErrCapacity    = errors.New("profile operation capacity exhausted")
+	ErrUnavailable = errors.New("profile temporarily unavailable")
 )
 
 type JoinRequest struct {

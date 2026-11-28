@@ -393,6 +393,19 @@ class RemoteAcceptanceTests(unittest.TestCase):
         self.assertEqual(raised.exception.status, 503)
         self.assertEqual(str(raised.exception), endpoint + path + " returned HTTP 503")
 
+    def test_request_retains_only_allowlisted_error_codes(self):
+        endpoint, path = "http://127.0.0.1:1", "/v1/observe"
+        for code, expected in (("resync_required", "resync_required"), ("private-peer", None)):
+            with self.subTest(code=code):
+                body = json.dumps({"code": code, "message": "private-message"}).encode()
+                response = HTTPError(endpoint + path, 409, "conflict", {}, io.BytesIO(body))
+                with patch("remote_acceptance.OPENER.open", side_effect=response):
+                    with self.assertRaises(AcceptanceHTTPStatus) as raised:
+                        request(endpoint, path, error_codes=("resync_required",))
+                self.assertEqual(raised.exception.status, 409)
+                self.assertEqual(raised.exception.code, expected)
+                self.assertNotIn("private-", str(raised.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

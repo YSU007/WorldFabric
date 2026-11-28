@@ -343,6 +343,8 @@ func writeGameError(w http.ResponseWriter, err error) {
 	var response *mesh.HTTPError
 	status := http.StatusServiceUnavailable
 	switch {
+	case errors.Is(err, profile.ErrUnavailable):
+		status = http.StatusServiceUnavailable
 	case errors.Is(err, profile.ErrInput), errors.Is(err, entity.ErrInvalid):
 		status = http.StatusBadRequest
 	case errors.Is(err, profile.ErrJoinExpired):

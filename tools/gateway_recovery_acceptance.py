@@ -21,6 +21,7 @@ from remote_acceptance import (
 
 ZERO = {"X": 0, "Y": 0}
 TEMPORARY_STATUS = {502, 503, 504}
+GATEWAY_ERROR_CODES = ("conflict", "join_claim_required", "resync_required", "session_exhausted", "unavailable")
 SNAPSHOT_STATE = ("entity", "deleted", "version", "view_version", "position", "velocity")
 AUDIT_FIELDS = {*SNAPSHOT_STATE, "node", "cell", "epoch", "record_revision", "receipts"}
 RECEIPT_FIELDS = {"id", "found", "revision", "outcome", "owner", "epoch", "version", "view_version"}
@@ -145,12 +146,15 @@ def fault_marker(path, nonce):
 
 def timed_probe(call, phase, samples):
     start = time.monotonic_ns()
+    code = None
+    rejection = None
     try:
         outcome = "ok" if call() is not False else "incomplete"
     except AcceptanceHTTPStatus as err:
-        if err.status not in TEMPORARY_STATUS:
-            raise
         outcome = f"http_{err.status}"
+        code = err.code
+        if err.status not in TEMPORARY_STATUS:
+            rejection = err
     except URLError as err:
         if not isinstance(err.reason, (TimeoutError, ConnectionError, socket.gaierror)):
             raise
@@ -158,7 +162,12 @@ def timed_probe(call, phase, samples):
     except (TimeoutError, ConnectionError):
         outcome = "transport_unavailable"
     end = time.monotonic_ns()
-    print(json.dumps({"phase": phase, "start_ns": start, "end_ns": end, "outcome": outcome}), file=samples, flush=True)
+    sample = {"phase": phase, "start_ns": start, "end_ns": end, "outcome": outcome}
+    if code is not None:
+        sample["code"] = code
+    print(json.dumps(sample), file=samples, flush=True)
+    if rejection is not None:
+        raise rejection
     return outcome, end
 
 
@@ -172,10 +181,11 @@ class Client:
 
     def input(self, input_id, velocity, timeout):
         request(self.gateway, "/v1/input", self.token,
-                {"id": input_id, "velocity": velocity}, limit=4096, timeout=timeout)
+                {"id": input_id, "velocity": velocity}, limit=4096, timeout=timeout, error_codes=GATEWAY_ERROR_CODES)
 
     def observe(self, row, timeout):
-        frame = json.loads(request(self.gateway, "/v1/observe", self.token, {"ack": self.ack}, timeout=timeout))
+        frame = json.loads(request(self.gateway, "/v1/observe", self.token, {"ack": self.ack}, timeout=timeout,
+                                   error_codes=GATEWAY_ERROR_CODES))
         sequence = frame["position_sequence"]
         if not positive_int(sequence) or sequence <= self.sequence:
             raise ValueError("original session position sequence reset or did not advance")

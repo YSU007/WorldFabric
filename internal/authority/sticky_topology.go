@@ -17,6 +17,24 @@ const stickyPlacementMode = "sticky-v1"
 // OpenStickyTopology installs an immutable layout and write admission marker
 // in a new namespace, or opens a writer for their existing paired revision.
 func OpenStickyTopology(ctx context.Context, kv authoritykv.Store, namespace string, requested mesh.Topology) (*Store, error) {
+	return openStickyTopology(ctx, kv, namespace, requested, nil)
+}
+
+// OpenStickyTopologyWithStandbys provisions or opens a fixed layout with an
+// immutable same-Cell replacement cohort. Existing coupled and sticky-v1
+// worlds cannot be adopted by this opener.
+func OpenStickyTopologyWithStandbys(ctx context.Context, kv authoritykv.Store, namespace string,
+	requested mesh.Topology, standbys []mesh.Standby,
+) (*Store, error) {
+	if len(standbys) == 0 {
+		return nil, ErrConflict
+	}
+	return openStickyTopology(ctx, kv, namespace, requested, standbys)
+}
+
+func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace string,
+	requested mesh.Topology, standbys []mesh.Standby,
+) (*Store, error) {
 	s, err := New(kv, namespace)
 	if err != nil {
 		return nil, err
@@ -33,6 +51,17 @@ func OpenStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 	modeKey := s.placementModeKey()
 	keys := []string{modeKey, s.topologyKey(), s.nextIDKey()}
 	modeValue := []byte(stickyPlacementMode)
+	var policy *stickyStandbyPolicy
+	if len(standbys) != 0 {
+		policy, err = makeStickyStandbyPolicy(base, standbys)
+		if err != nil {
+			return nil, err
+		}
+		modeValue, err = policy.descriptor()
+		if err != nil {
+			return nil, err
+		}
+	}
 	writes := []authoritykv.Write{topologyWrite, {Key: modeKey, Data: modeValue}}
 	for {
 		reads := exactRead{kv: kv}
@@ -48,12 +77,16 @@ func OpenStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 		}
 		mode := reads.values[modeKey]
 		if mode.Revision != 0 || live.revision != 0 {
-			if mode.Revision == 0 || live.revision != mode.Revision || !bytes.Equal(mode.Data, modeValue) ||
-				!live.StickyOwnership || live.Bounds != base.Bounds || !slices.Equal(live.Assignments, base.Assignments) ||
-				!slices.Equal(live.MotionBarriers, base.MotionBarriers) {
+			if mode.Revision == 0 || mode.LeaseID != 0 || !bytes.Equal(mode.Data, modeValue) ||
+				!matchesStickyLayout(live, mode.Revision, base, policy) {
 				return nil, ErrPlacementMode
 			}
-			return newStore(kv, namespace, mode.Revision)
+			pinned, err := newStore(kv, namespace, mode.Revision)
+			if err != nil {
+				return nil, err
+			}
+			pinned.stickyStandby = policy
+			return pinned, nil
 		}
 		if reads.values[s.nextIDKey()].Revision != 0 {
 			return nil, ErrPlacementMode
@@ -81,4 +114,15 @@ func OpenStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 		// Use a fresh coherent read after both a lost race and an uncertain
 		// response. The CAS cannot install only one of the two keys.
 	}
+}
+
+func matchesStickyLayout(live topologySnapshot, modeRevision int64, base mesh.Topology, policy *stickyStandbyPolicy) bool {
+	if !live.StickyOwnership || live.revision < modeRevision {
+		return false
+	}
+	if policy == nil || live.Version == 1 {
+		return live.revision == modeRevision && live.Version == 1 && live.Bounds == base.Bounds &&
+			slices.Equal(live.Assignments, base.Assignments) && slices.Equal(live.MotionBarriers, base.MotionBarriers)
+	}
+	return live.revision > modeRevision && policy.authorizes(live.Topology)
 }

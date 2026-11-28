@@ -149,6 +149,9 @@ func (s *Store) standbyRetarget(ctx context.Context, live topologySnapshot, reco
 	plan mesh.TopologyPlan, target foundation.NodeID,
 ) (authoritykv.Check, error) {
 	proposed := standbyLayout(live, plan)
+	if err := s.checkStandbyPolicy(live.Topology, proposed); err != nil {
+		return authoritykv.Check{}, err
+	}
 	cell, err := standbyCell(live.Topology, proposed, recovery.Failed, target)
 	if err != nil || cell != recovery.Cell {
 		return authoritykv.Check{}, ErrConflict
@@ -178,6 +181,7 @@ func standbyLayout(live topologySnapshot, plan mesh.TopologyPlan) mesh.Topology 
 	return mesh.Topology{
 		Version: plan.ExpectedVersion + 1, GeometryVersion: live.EffectiveGeometryVersion(),
 		Bounds: live.Bounds, Assignments: plan.Assignments, ChangeID: plan.ID, MotionBarriers: live.MotionBarriers,
+		StickyOwnership: live.StickyOwnership,
 	}
 }
 
@@ -186,9 +190,6 @@ func (s *Store) prepareStandbyRecovery(ctx context.Context, plan mesh.TopologyPl
 	if err != nil {
 		return err
 	}
-	if live.StickyOwnership {
-		return ErrStickyFixedLayout
-	}
 	if live.revision == 0 || live.Version != plan.ExpectedVersion {
 		return ErrConflict
 	}
@@ -196,6 +197,9 @@ func (s *Store) prepareStandbyRecovery(ctx context.Context, plan mesh.TopologyPl
 		return ErrFrozen
 	}
 	proposed := standbyLayout(live, plan)
+	if err := s.checkStandbyPolicy(live.Topology, proposed); err != nil {
+		return err
+	}
 	if _, err := proposed.Layout(); err != nil {
 		return fmt.Errorf("%w: %w", ErrConflict, err)
 	}
@@ -273,6 +277,9 @@ func (s *Store) standbyStepState(ctx context.Context, recovery standbyRecovery, 
 	}
 	if live.revision != recovery.TopologyRevision || live.Version != recovery.Plan.ExpectedVersion {
 		return topologySnapshot{}, mesh.Member{}, nil, ErrConflict
+	}
+	if err := s.checkStandbyPolicy(live.Topology, standbyLayout(live, recovery.Plan)); err != nil {
+		return topologySnapshot{}, mesh.Member{}, nil, err
 	}
 	member, value, err := s.standbyMember(ctx, reads.get, target)
 	if err != nil {

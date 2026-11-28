@@ -68,6 +68,7 @@ type Store struct {
 	kv                  authoritykv.Store
 	prefix              string
 	placementWriteFence authoritykv.Check
+	stickyStandby       *stickyStandbyPolicy
 	topologyMotion      atomic.Pointer[compiledTopologyMotion]
 	eventWriter         atomic.Pointer[eventWriterSchema]
 }

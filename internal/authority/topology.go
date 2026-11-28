@@ -102,8 +102,9 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 		return topologySnapshot{}, errors.New("invalid stored topology")
 	}
 	if stored.Sticky != nil {
-		if !live.StickyOwnership || live.Version != 1 || live.EffectiveGeometryVersion() != 1 || live.ChangeID != "" ||
-			live.Admission != nil || len(live.Assignments) > mesh.MaxStickyAssignments {
+		if !live.StickyOwnership || live.EffectiveGeometryVersion() != 1 || live.Admission != nil ||
+			len(live.Assignments) > mesh.MaxStickyAssignments ||
+			(live.Version == 1 && live.ChangeID != "") || (live.Version > 1 && !validName(live.ChangeID)) {
 			return topologySnapshot{}, errors.New("invalid stored sticky topology")
 		}
 	} else if live.StickyOwnership || (stored.Kinematic != nil) != (len(live.MotionBarriers) != 0) {
@@ -221,8 +222,12 @@ func (live topologySnapshot) migrationTargetReplaced(record Record, migration Mi
 		return false
 	}
 	for _, a := range live.Assignments {
-		if a.Cell == migration.TargetCell && a.Node != migration.Target.Node && a.Bounds.Owns(migration.Destination.Position) {
-			return true
+		if a.Cell == migration.TargetCell && a.Node != migration.Target.Node {
+			bounds := a.Bounds
+			if live.StickyOwnership {
+				bounds = live.Bounds
+			}
+			return bounds.Owns(migration.Destination.Position)
 		}
 	}
 	return false

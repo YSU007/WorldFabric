@@ -143,7 +143,19 @@ func TestNativeTLSMeshSurvivesEtcdLeaderLoss(t *testing.T) {
 			"-store", storeURLs, "-store-ca-file", authorityCAFile, "-store-cert-file", storeCert, "-store-key-file", storeKey)
 		waitHealthy(t, ctx, name+" native HTTPS", apiClient, workerURL[name], worker)
 		waitFor(t, ctx, name+" ready through native HTTPS", func(probeCtx context.Context) error {
-			return mesh.Call(probeCtx, apiClient, workerURL[name], "/readyz", "", nil, &mesh.Empty{})
+			request, err := http.NewRequestWithContext(probeCtx, http.MethodGet, workerURL[name]+"/readyz", nil)
+			if err != nil {
+				return err
+			}
+			response, err := apiClient.Do(request)
+			if err != nil {
+				return err
+			}
+			response.Body.Close()
+			if response.StatusCode != http.StatusOK {
+				return fmt.Errorf("readiness returned %s", response.Status)
+			}
+			return nil
 		})
 		requireNativeTLSMetrics(t, ctx, apiClient, "https://"+ops, "dwe_world_ticks_total")
 		requireWrongTLSName(t, ctx, apiClient, workerURL[name])

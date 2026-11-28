@@ -222,11 +222,7 @@ func reserveLocalAddresses(t *testing.T, count int) []string {
 
 func startNativeEtcd(t *testing.T, binary, dir, clientURL, peerURL string) func() {
 	t.Helper()
-	logFile, err := os.CreateTemp(dir, "etcd-process-*.log")
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command(binary,
+	process := launchNativeEtcd(t, binary, dir,
 		"--name=authoritykv",
 		"--data-dir="+filepath.Join(dir, "data"),
 		"--listen-client-urls="+clientURL,
@@ -235,6 +231,43 @@ func startNativeEtcd(t *testing.T, binary, dir, clientURL, peerURL string) func(
 		"--initial-advertise-peer-urls="+peerURL,
 		"--initial-cluster=authoritykv="+peerURL,
 	)
+	client, err := NewEtcd([]string{clientURL}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ticker := time.NewTicker(25 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if _, _, err := client.Get(ctx, "__authoritykv_ready__"); err == nil {
+			return process.stop
+		}
+		select {
+		case <-ticker.C:
+		case <-process.stopped:
+			log, _ := os.ReadFile(process.log)
+			t.Fatalf("native etcd exited before readiness: %s", log)
+		case <-ctx.Done():
+			log, _ := os.ReadFile(process.log)
+			t.Fatalf("native etcd did not become ready: %s", log)
+		}
+	}
+}
+
+type nativeEtcdProcess struct {
+	stop    func()
+	stopped <-chan struct{}
+	log     string
+}
+
+func launchNativeEtcd(t *testing.T, binary, dir string, args ...string) nativeEtcdProcess {
+	t.Helper()
+	logFile, err := os.CreateTemp(dir, "etcd-process-*.log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(binary, args...)
 	cmd.Stdout, cmd.Stderr = logFile, logFile
 	if err := cmd.Start(); err != nil {
 		_ = logFile.Close()
@@ -251,27 +284,5 @@ func startNativeEtcd(t *testing.T, binary, dir, clientURL, peerURL string) func(
 		<-stopped
 	})
 	t.Cleanup(stop)
-
-	client, err := NewEtcd([]string{clientURL}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	ticker := time.NewTicker(25 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		if _, _, err := client.Get(ctx, "__authoritykv_ready__"); err == nil {
-			return stop
-		}
-		select {
-		case <-ticker.C:
-		case <-stopped:
-			log, _ := os.ReadFile(logFile.Name())
-			t.Fatalf("native etcd exited before readiness: %s", log)
-		case <-ctx.Done():
-			log, _ := os.ReadFile(logFile.Name())
-			t.Fatalf("native etcd did not become ready: %s", log)
-		}
-	}
+	return nativeEtcdProcess{stop: stop, stopped: stopped, log: logFile.Name()}
 }

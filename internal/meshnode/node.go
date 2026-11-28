@@ -90,6 +90,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		if config.DurableEventTimerTransfer {
 			return nil, fmt.Errorf("%w: durable_event_timer_transfer requires an authority store", ErrPersistentMode)
 		}
+		if config.EventSettledWorkCache {
+			return nil, fmt.Errorf("%w: event_settled_work_cache requires an authority store", ErrPersistentMode)
+		}
 		if len(config.MotionBarriers) != 0 {
 			return nil, fmt.Errorf("%w: motion_barriers requires an authority store", ErrPersistentMode)
 		}
@@ -170,6 +173,8 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 			return nil, err
 		}
 		switch {
+		case config.EventSettledWorkCache:
+			node.workIndex, err = node.store.EnsureEventSettledWorkIndex(ctx, config.WorkCacheRows)
 		case config.EventTimerWorkCache:
 			node.workIndex, err = node.store.EnsureEventTimerWorkIndex(ctx, config.WorkCacheRows)
 		case config.RevisionedWorkIndex:

@@ -83,7 +83,7 @@ func TestEtcdPrefixChangesNativeWideStableAndLimited(t *testing.T) {
 	const markerCount = 2049
 	writes := make([]Write, markerCount)
 	for i := range writes {
-		writes[i] = Write{Key: fmt.Sprintf("work/%05d", i), Data: []byte{1}}
+		writes[i] = Write{Key: fmt.Sprintf("work/%x", i+1), Data: []byte{1}}
 	}
 	for chunk := range slices.Chunk(writes, 64) {
 		write(chunk...)
@@ -95,9 +95,9 @@ func TestEtcdPrefixChangesNativeWideStableAndLimited(t *testing.T) {
 		len(stable.Exact) != 2 || string(stable.Exact[0].Data) != "old boot" {
 		t.Fatalf("native stable proof = %+v, %v", stable, err)
 	}
-	head := write(Write{Key: "work/09000", Data: []byte{1}},
-		Write{Key: "work/00042", Delete: true}, Write{Key: "work/00110", Data: []byte{1}},
-		Write{Key: "work/00023", Data: []byte{1}}, Write{Key: "member", Data: []byte("new boot")},
+	head := write(Write{Key: "work/9000", Data: []byte{1}},
+		Write{Key: "work/2a", Delete: true}, Write{Key: "work/f", Data: []byte{1}},
+		Write{Key: "work/10", Data: []byte{1}}, Write{Key: "member", Data: []byte("new boot")},
 		Write{Key: "topology", Data: []byte("new layout")})
 	limited, err := backend.ListPrefixChanges(ctx, "work/", base, 2, keys)
 	if !errors.Is(err, ErrReadLimit) || limited.Revision != head ||
@@ -108,7 +108,7 @@ func TestEtcdPrefixChangesNativeWideStableAndLimited(t *testing.T) {
 	if err != nil || current.Total != markerCount || current.Revision != head || len(current.Changes) != 3 || len(current.Exact) != 2 {
 		t.Fatalf("native changed proof = %+v, %v", current, err)
 	}
-	for i, key := range []string{"work/00023", "work/00110", "work/09000"} {
+	for i, key := range []string{"work/10", "work/9000", "work/f"} {
 		if current.Changes[i].Key != key || current.Changes[i].Revision != head {
 			t.Fatalf("native modified keys are misordered or stale: %+v", current.Changes)
 		}

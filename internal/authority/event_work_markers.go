@@ -1,8 +1,10 @@
 package authority
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"distributed_world_engine/engine/foundation"
@@ -64,14 +66,20 @@ func (w *WorkIndex) readEventMarkerDelta(ctx context.Context, prefix string, nod
 		return result, ErrWorkIndexSchema
 	}
 	changes := make([]eventWorkMarker, 0, len(snapshot.Changes))
-	var previous foundation.EntityID
 	for _, value := range snapshot.Changes {
 		marker, ok := decodeWorkMarker(prefix, value, snapshot.Revision)
-		if !ok || marker.id <= previous || marker.revision <= base.revision {
+		if !ok || marker.revision <= base.revision {
 			return result, ErrWorkIndexSchema
 		}
 		changes = append(changes, marker)
-		previous = marker.id
+	}
+	// Durable keys use variable-width hexadecimal suffixes. The backend's
+	// byte order is different from the numeric order needed by the union.
+	slices.SortFunc(changes, func(a, b eventWorkMarker) int { return cmp.Compare(a.id, b.id) })
+	for i := 1; i < len(changes); i++ {
+		if changes[i].id == changes[i-1].id {
+			return result, ErrWorkIndexSchema
+		}
 	}
 	if snapshot.Total > maxRetainedWorkMarkers {
 		stats.MarkerDeltaFallbacks++

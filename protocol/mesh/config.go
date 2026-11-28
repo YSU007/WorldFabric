@@ -105,6 +105,9 @@ type Config struct {
 	// BoundaryGhostMargin extends each durable Worker's replica interest outside its Cell.
 	BoundaryGhostMargin float64 `json:"boundary_ghost_margin,omitempty"`
 
+	// DurableEventTimerActivation publishes committed timer transfers without a forwarding write.
+	DurableEventTimerActivation bool `json:"durable_event_timer_activation,omitempty"`
+
 	// MotionBarriers fixes the velocity collision geometry of a new durable world.
 	MotionBarriers []foundation.Bounds `json:"motion_barriers,omitempty"`
 }
@@ -189,6 +192,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.DurableEventTimerTransfer && c.SimulationMode != simulation.EventDriven {
 		return nil, errors.New("durable_event_timer_transfer requires EventDriven simulation")
+	}
+	if c.DurableEventTimerActivation && !c.DurableEventTimerTransfer {
+		return nil, errors.New("durable_event_timer_activation requires durable_event_timer_transfer")
 	}
 	if c.EventAnchoredPlans && c.SimulationMode != simulation.EventDriven {
 		return nil, errors.New("event_anchored_plans requires EventDriven simulation")

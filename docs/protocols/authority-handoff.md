@@ -42,6 +42,8 @@ stateDiagram-v2
 
 ## 历史结果
 
+EventDriven Worker 可为到期计时器移交显式启用 `durable_event_timer_activation`，要求已启用 `durable_event_timer_transfer`。目标在单个线性一致快照核对当前记录、成员和拓扑，并校验目标 Epoch、Fence、MigrationID、有效位置和几何版本。任一相关 Cell 冻结时拒绝立即发布。检查通过后按规范行修订号发布目标，阶段可保留在 Committed。该通知不修改持久状态，不参与业务写入授权。缺失通知由现有工作索引恢复。只对可信的缺失路由响应回退到旧激活。 [ADR 0028](../adr/0028-read-only-timer-activation.md)
+
 提交或中止事务会在同一次权威 CAS 内更新 MigrationID 标记。正常推进、原节点换代与备用接管的终态均在各自包含权威行的事务内记录。历史结果保留当时的阶段、源与目标实例、两侧 Epoch、几何版本和目标快照版本。该结果不含 Fence、业务回执、组件、计时器内容或节点端点。后来回迁、删除或进入 Forwarding 时，原终态及其修订继续保留。
 
 `worldctl inspect-migration` 按实体 ID 和迁移 ID 查询。新终态输出 `terminal_stamp`，修订来自终态 CAS。尚在当前权威行中的待处理状态或旧版终态输出 `canonical_record`。较早实现只保存 ID 使用标记，已被覆盖的旧迁移输出 `used_stamp`，历史阶段无法从该标记确定。批量对账遇到已经被后续迁移覆盖的记录时，可用原源实例一致的历史 Commit 确认旧动作已经完成，并保留读取到的当前权威行。 [运维用法](../architecture/persistence-recovery.md)

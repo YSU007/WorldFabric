@@ -103,7 +103,8 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                 output = Path(tmp) / "out"
                 args = ["capacity", "--output", str(output), "--workers", "1", "--scenarios", "mmo", "slg"]
                 if enabled:
-                    args.extend(("--slg-chunk-coverage", "--durable-event-timer-transfer"))
+                    args.extend(("--slg-chunk-coverage", "--durable-event-timer-transfer",
+                                 "--durable-event-timer-activation"))
 
                 @contextmanager
                 def worker(command, _log):
@@ -133,11 +134,14 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                 self.assertEqual([config["simulation_mode"] for config in configs], ["hybrid", "event"])
                 self.assertNotIn(flag, configs[0])
                 self.assertEqual(flag in configs[1], enabled)
+                activation = "durable_event_timer_activation"
+                self.assertNotIn(activation, configs[0])
+                self.assertEqual(activation in configs[1], enabled)
                 mmo = (output / "mmo-1" / "report.json").read_text()
                 slg = (output / "slg-1" / "report.json").read_text()
                 self.assertEqual(mmo, "{}\n")
                 if enabled:
-                    self.assertEqual(json.loads(slg), {flag: True})
+                    self.assertEqual(json.loads(slg), {flag: True, activation: True})
                 else:
                     self.assertEqual(slg, "{}\n")
 

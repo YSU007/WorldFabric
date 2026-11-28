@@ -134,3 +134,5 @@
 - 标准 SLG 的 V4、Watch 与锚点计划复测确认 110,000 条建档，完成三轮中的两轮。首轮 10,000 次提交从前次 140.614 s 到 88.958 s，最慢成功 Tick 为 3.054 Hz。计数及节拍已用两种方式验证。固定供给和 18 Hz 仍待达到。 [标准组合实测](../benchmark/phase-9-linux-slg-standard-v4-watch.md)
 
 - 持久 MMO 可显式复用已确认运动写入打开速度守卫快路径。10,000 实体启用组发满计划输入，最慢 Worker 为 12.549 Hz，固定轮次及 18 Hz 仍待达到。 [守卫实测](../benchmark/phase-9-mmo-motion-ack-velocity.md)
+
+- 持久 EventDriven Worker 可显式启用只读目标激活。本机中档两组均通过固定供给和节拍，逐实体移交均值从 27.949 ms 降至 25.164 ms。真实 Worker 和 etcd 验证原回执与 Committed 修订保持一致。 [只读激活实测](../benchmark/phase-9-event-read-only-activation.md)

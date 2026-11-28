@@ -36,8 +36,14 @@ func TestNativeSLGCombinedEventWorkAndAnchoredPlan(t *testing.T) {
 	})
 }
 
+func TestNativeSLGReadOnlyTimerActivation(t *testing.T) {
+	testNativeSLGArrival(t, markerArrivalOptions{
+		timerCache: true, directTransfer: true, watch: true, settledCache: true, anchoredPlan: true, readOnlyActivation: true,
+	})
+}
+
 type markerArrivalOptions struct {
-	timerCache, directTransfer, watch, settledCache, anchoredPlan bool
+	timerCache, directTransfer, watch, settledCache, anchoredPlan, readOnlyActivation bool
 }
 
 func testNativeSLGArrival(t *testing.T, options markerArrivalOptions) {
@@ -47,6 +53,7 @@ func testNativeSLGArrival(t *testing.T, options markerArrivalOptions) {
 		config.EventSettledWorkCache = options.settledCache
 		config.EventAnchoredPlans = options.anchoredPlan
 		config.DurableEventTimerTransfer = options.directTransfer
+		config.DurableEventTimerActivation = options.readOnlyActivation
 		config.SimulationMode = simulation.EventDriven
 		config.TickInterval = 50 * time.Millisecond
 		config.ScopedWorkIndex = true
@@ -59,6 +66,13 @@ func testNativeSLGArrival(t *testing.T, options markerArrivalOptions) {
 	c.westProcess.stop()
 	c.westProcess = c.startWorkerAtStore("west-departure-metrics", "west", c.store, "-ops-listen", address)
 	ops := "http://" + address
+	var targetOps string
+	if options.readOnlyActivation {
+		targetAddress := authorityAddresses(t, 1)[0]
+		c.eastProcess.stop()
+		c.eastProcess = c.startWorkerAtStore("east-activation-metrics", "east", c.store, "-ops-listen", targetAddress)
+		targetOps = "http://" + targetAddress
+	}
 	runtime, err := profilemesh.New(c.config, []string{c.west, c.east}, c.client)
 	if err != nil {
 		t.Fatal(err)
@@ -109,7 +123,38 @@ func testNativeSLGArrival(t *testing.T, options markerArrivalOptions) {
 			return nil
 		})
 	}
+	var planned authority.Record
+	if options.readOnlyActivation {
+		planned = failoverRecord(t, c.ctx, store, id)
+	}
 	after := awaitHybridHandoff(t, c, store, before, goal)
+	if options.readOnlyActivation {
+		if len(planned.Timers) != 1 {
+			t.Fatalf("expected original durable timer: %+v", planned.Timers)
+		}
+		key, err := planned.Timers[0].FiringKey()
+		if err != nil {
+			t.Fatal(err)
+		}
+		const readOnlyMetric = `dwe_http_requests_total{method="POST",route="/internal/v3/activate-timer",status="2xx"}`
+		waitFor(t, c.ctx, "read-only target activation completes", func(ctx context.Context) error {
+			count, err := nativeMotionStat(ctx, c.client, targetOps, readOnlyMetric)
+			if err != nil || count != 1 {
+				return fmt.Errorf("read-only successful peer notices = %d: %v", count, err)
+			}
+			return nil
+		})
+		current := failoverRecord(t, c.ctx, store, id)
+		if current.Revision != after.Revision || current.Migration.Stage != authority.Committed ||
+			current.Migration.Key == nil || *current.Migration.Key != key {
+			t.Fatalf("target acknowledgement changed committed authority: %+v -> %+v", after, current)
+		}
+		hit, err := store.LookupReceipt(c.ctx, id, key)
+		if err != nil || !hit {
+			t.Fatalf("original settlement receipt = %t: %v", hit, err)
+		}
+		t.Logf("read-only native target activation preserved committed revision %d and one original timer receipt", current.Revision)
+	}
 	if len(after.Timers) != 0 {
 		t.Fatal("committed departure retained the fired timer")
 	}

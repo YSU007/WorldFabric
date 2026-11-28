@@ -190,6 +190,14 @@ func TestConfigDurableEventTimerTransferIsExplicitAndEventOnly(t *testing.T) {
 			}
 		}
 	}
+	config.SimulationMode = simulation.EventDriven
+	for _, transfer := range []bool{false, true} {
+		config.DurableEventTimerTransfer = transfer
+		config.DurableEventTimerActivation = true
+		if _, err := config.Layout(); (err == nil) != transfer {
+			t.Fatalf("activation with transfer=%t: %v", transfer, err)
+		}
+	}
 }
 
 func TestConfigBoundsRevisionedCacheRows(t *testing.T) {

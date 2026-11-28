@@ -1,4 +1,5 @@
 from contextlib import redirect_stderr
+from decimal import Decimal
 from io import StringIO
 import json
 from pathlib import Path
@@ -460,6 +461,56 @@ class SLGCapacityTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
                     verify.check_slg_storage(trial, trial, {}, 'intermediate', 10, 11,
                                              **arm, event_deadline_work_index=True)
+
+    def test_deadline_attribution_uses_only_window_and_detects_wrong_arm(self):
+        base = {'attempt': 4, 'success': 3, 'deadline_rows': 5, 'recovery_rows': 2,
+                'canonical_rows': 7, 'projection_attempt': 2, 'projection_success': 2}
+        latest = {'attempt': 7, 'success': 6, 'deadline_rows': 8, 'recovery_rows': 2,
+                  'canonical_rows': 10, 'projection_attempt': 3, 'projection_success': 2}
+        def row(at, counts, age=0, timer=(0, 0)):
+            result = {'worker': 'node-0', 'started_unix_ns': at, 'ended_unix_ns': at + 1}
+            if counts is not None:
+                result['work_tick_deadline_index'] = counts
+                result['work_tick_oldest_due'] = {'seconds': age}
+                result['event_timer_settlement_delay'] = {'timer': {'count': timer[0], 'sum_seconds': timer[1]}}
+            return result
+
+        with tempfile.TemporaryDirectory() as temp:
+            capacity = Path(temp)
+            samples = capacity / 'worker-ticks.jsonl'
+            coverage = {'node-0': {'covered_ns': 60}}
+            records = [row(1, {}), row(20, base, 0.5, (5, 1)), row(80, latest, 0.25, (7, 1.75)), row(120, {})]
+            def write():
+                samples.write_text(''.join(json.dumps(e) + '\n' for e in records))
+
+            write()
+            observed = verify.check_deadline_index(capacity, 10, 110, coverage, True)
+            self.assertEqual(observed['issues'], [])
+            worker = observed['workers']['node-0']
+            self.assertEqual(worker['sparse'], {'attempt': 3, 'success': 3, 'deadline_rows': 3, 'recovery_rows': 0,
+                                                'canonical_rows': 3})
+            self.assertEqual(worker['projection'], {'attempt': 1, 'success': 0})
+            self.assertEqual(worker['oldest_due_seconds'], {'max': Decimal('0.5'), 'last': Decimal('0.25')})
+            self.assertEqual(worker['settlement_delay'],
+                             {'count': 2, 'sum_seconds': Decimal('0.75'), 'mean_seconds': Decimal('0.375')})
+            rejected = verify.check_deadline_index(capacity, 10, 110, coverage, False)
+            self.assertEqual(rejected['issues'], ['node-0: deadline index activity in the control arm'])
+
+            records[2] = row(80, {**latest, 'canonical_rows': 0})
+            write()
+            with self.assertRaisesRegex(ValueError, 'canonical_rows reset'):
+                verify.check_deadline_index(capacity, 10, 110, coverage, True)
+
+            records[2] = row(80, {**latest, 'projection_success': True})
+            write()
+            with self.assertRaisesRegex(ValueError, 'invalid deadline index counters'):
+                verify.check_deadline_index(capacity, 10, 110, coverage, True)
+
+            records[1:3] = [row(20, None), row(80, None)]
+            write()
+            self.assertEqual(verify.check_deadline_index(capacity, 10, 110, coverage, False)['issues'], [])
+            with self.assertRaisesRegex(ValueError, 'incomplete deadline index counters'):
+                verify.check_deadline_index(capacity, 10, 110, coverage, True)
 
     def test_optional_process_loss_keeps_exact_etcd_proof(self):
         def etcd_rows(voter, index):

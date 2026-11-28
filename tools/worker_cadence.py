@@ -35,6 +35,11 @@ _FAILURES = "dwe_world_tick_failures_total"
 _HANDOFF_ELAPSED = "dwe_world_handoff_seconds_total"
 _MIN_GATE_COVERAGE = 0.8
 _MAX_UINT64 = (1 << 64) - 1
+_OLDEST_DUE = "dwe_world_work_tick_oldest_due_seconds"
+_FLOAT_OPTIONAL_COUNTS = frozenset((_HANDOFF_ELAPSED, _OLDEST_DUE))
+DEADLINE_INDEX_KINDS = (
+    "attempt", "success", "deadline_rows", "recovery_rows", "canonical_rows", "projection_attempt", "projection_success",
+)
 _OPTIONAL_HISTOGRAMS = {
     "guarded_velocity_lock_held": ("dwe_world_guarded_velocity_lock_held_seconds", "path", ("command",)),
     "motion_lock_wait": ("dwe_world_motion_lock_wait_seconds", "path", ("tick", "command")),
@@ -53,11 +58,16 @@ _OPTIONAL_SERIES = {
     for value in values
     for suffix, key, parse in (("count", "count", int), ("sum", "sum_seconds", float))
 }
+_OPTIONAL_SERIES.update({
+    f"dwe_world_event_timer_settlement_delay_seconds_{suffix}": ("event_timer_settlement_delay", "timer", key, parse)
+    for suffix, key, parse in (("count", "count", int), ("sum", "sum_seconds", float))
+})
 
 _OPTIONAL_COUNTS = {
     "dwe_world_handoffs_total": ("scalar_handoffs", "attempts"),
     "dwe_world_handoff_failures_total": ("scalar_handoffs", "failures"),
     _HANDOFF_ELAPSED: ("scalar_handoffs", "sum_seconds"),
+    _OLDEST_DUE: ("work_tick_oldest_due", "seconds"),
     "dwe_world_motion_batch_acknowledged_total": ("motion_batches", "acknowledged"),
     "dwe_world_motion_batch_rows_acknowledged_total": ("motion_batches", "rows_acknowledged"),
     "dwe_world_motion_batch_splits_total": ("motion_batches", "splits"),
@@ -92,6 +102,10 @@ _OPTIONAL_COUNTS = {
         f'dwe_world_work_tick_marker_watch_total{{kind="{kind}"}}': ("work_tick_marker_watch", kind)
         for kind in ("attempted_reads", "proved_reads", "fallback_reads", "events", "deletes")
     },
+    **{
+        f'dwe_world_work_tick_deadline_index_total{{kind="{kind}"}}': ("work_tick_deadline_index", kind)
+        for kind in DEADLINE_INDEX_KINDS
+    },
 }
 
 
@@ -119,7 +133,7 @@ def _worker_metrics(body):
             value = None
             if len(fields) == 2 and label not in values:
                 try:
-                    parse = float if name == _HANDOFF_ELAPSED else int
+                    parse = float if name in _FLOAT_OPTIONAL_COUNTS else int
                     number = parse(fields[1])
                     if number >= 0 and (_MAX_UINT64 >= number if parse is int else math.isfinite(number)):
                         value = number

@@ -132,7 +132,7 @@ Etcd 测试使用原生进程验证精确多 Key 读取顺序、缺失 Key 和�
 
 查看 `dwe_world_work_tick_revision_hint_total` 的尝试、候选行、验证行和回退计数。运行时容量报告使用正式窗口内的差量。 [原生协议试验](../benchmark/phase-9-storage-proof-results.md) · [八 Worker 对照](../benchmark/phase-9-revision-hinted-runtime-results.md)
 
-## 事件 Watch 实验
+## 事件 Watch 工作集
 
 可显式启用 `event_work_marker_watch`。它依赖已有的 EventDriven 增量标记配置，默认关闭。Worker 从同一集群和固定修订的完整、有限分页建立初态。每轮线性读取当前成员和拓扑，取得修订 R。若 R 已有完整集合，直接使用现有证明。若 R 前进，则等待已创建 Watch 的显式进度确认覆盖 R，按修订应用到 R 为止的完整 PUT 和 DELETE。超过 R 的事件保留在有界缓冲区。Created 回包不参与进度证明。
 

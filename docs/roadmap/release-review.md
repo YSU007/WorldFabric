@@ -118,3 +118,5 @@
 - V3 缓存与快速移交的标准 SLG 组合建档完成。最慢 Worker 为 3.216 Hz，固定供给只完成首轮。精确返回中的终态静止行占 97.0259%，这一读取类别及逐实体移交成本仍待降低。 [标准档证据](../benchmark/phase-9-linux-slg-standard-combined.md)
 
 - 本机 Linux 10,000 实体 MMO 可选用近期的 etcd Leader 路由提示，线性一致性仍由存储保证。启用组完成全部计划输入，最慢 Worker 为 12.040 Hz。两组均未达到固定轮次和 18 Hz。 [容量对照与选举验证](../benchmark/phase-9-etcd-leader-read-preference.md)
+
+- EventDriven Worker 可显式启用可证明的工作标记 Watch，保留原增量回退。八 Worker 本机中档对照的标记阶段均值中位数由 2.578 ms 降至 1.274 ms，两组通过固定供给与节拍。 [Watch 验收](../benchmark/phase-9-event-marker-watch.md)

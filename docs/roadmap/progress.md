@@ -2026,7 +2026,7 @@
 | Code Changes | 增加格式引导、运动页编解码、基行和页的同快照合成、工作索引物理比较证明和固定供给对照工具。 |
 | Architecture Decisions | 固定拓扑与模式一起引导。纯运动只更新相应页。权威 CAS 比较基行和页，任何完整状态提交都会使旧覆盖失效。 [架构](../architecture/compact-motion-storage.md) · [ADR](../adr/0037-compact-motion-authority.md) |
 | Test Results | 真实 etcd 覆盖同页单写、竞争拒绝和提交后丢回执。双 Worker 原生竞态覆盖跨区 AOI、命令路由、硬停恢复、显式移交及旧二进制拒绝。全库短竞态、静态检查、Go 1.23.0 构建和 Python 工具测试通过。 |
-| Benchmark Results | 固定供给容量对照见后续验证记录。 |
+| Benchmark Results | 同一构建两组十分钟对照均未通过固定供给和 18 Hz 门槛。紧凑页组的单副本 PUT 速率实测下降 90.054763%。 [长窗数据](../benchmark/phase-9-compact-motion-soak.md) |
 | Known Limitations | 限固定 Sticky 独立布局的新命名空间。拓扑变更、备用接管、格式升级和历史失效条目清理仍待接入。 |
 | Risks | 同页共享修订可放大并发标量冲突。页合成及 MVCC 成本需通过持续负载判断。 |
 | Next Phase | 在固定供给下检查页写入量、MVCC、持续 Tick 和尾延迟。 |

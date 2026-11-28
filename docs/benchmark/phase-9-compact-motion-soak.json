@@ -1,0 +1,2379 @@
+{
+  "comparison": {
+    "report_policy_matches_command": [
+      true,
+      true
+    ],
+    "both_reports_finalized": true,
+    "same_source_commit": true,
+    "same_binary_digests": true,
+    "capacity_commands_differ_only_by_motion_page_treatment": true,
+    "same_recorded_retention": true,
+    "same_recorded_backend_quota": true
+  },
+  "fixture_build": {
+    "commit": "45d68d30fb8c8088dfdcce85ca36f9b816094d44",
+    "sha256": {
+      "worldd": "99f3ba970539426d547b0c967cf80e95118e21bb3c3578d1ffe15c39e0c7a8aa",
+      "bot": "5799247c631300c2a5500539b965869d25780cd7e08ecf0988429b5299a2e89b",
+      "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+    },
+    "gomaxprocs": 4,
+    "versions": {
+      "go": "go version go1.27.1 darwin/arm64",
+      "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+    },
+    "images": {
+      "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+      "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+      "ids": {
+        "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+        "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+      }
+    }
+  },
+  "fixture_platform": {
+    "wal_mount": "/bench-wal",
+    "backend_mount": "/bench-data",
+    "wal_fs": "btrfs",
+    "backend_fs": "btrfs",
+    "wal_bytes": 245819768832,
+    "backend_bytes": 245819768832,
+    "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+    "system": "Linux",
+    "machine": "aarch64",
+    "python_version": "3.13.18",
+    "gomaxprocs": "4",
+    "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+  },
+  "trials": {
+    "pages": {
+      "capacity_exit": 1,
+      "build": {
+        "commit": "45d68d30fb8c8088dfdcce85ca36f9b816094d44",
+        "sha256": {
+          "worldd": "99f3ba970539426d547b0c967cf80e95118e21bb3c3578d1ffe15c39e0c7a8aa",
+          "bot": "5799247c631300c2a5500539b965869d25780cd7e08ecf0988429b5299a2e89b",
+          "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+        },
+        "report_commit_matches": true
+      },
+      "configuration": {
+        "capacity_command": [
+          "--output",
+          "/evidence/capacity",
+          "--scenarios",
+          "mmo",
+          "--workers",
+          "8",
+          "--etcd-members",
+          "3",
+          "--etcd-wal-root",
+          "/bench-wal",
+          "--entities",
+          "10000",
+          "--observers",
+          "1000",
+          "--movers",
+          "1000",
+          "--duration",
+          "600s",
+          "--round-interval",
+          "5s",
+          "--max-bot-start-lag-ms",
+          "250",
+          "--batch-aoi",
+          "--revisioned-work-index",
+          "--durable-tick-parallelism",
+          "8",
+          "--world-size",
+          "4096",
+          "--chunk-size",
+          "16",
+          "--tick-hz",
+          "20",
+          "--tick-sample-ms",
+          "250",
+          "--min-worker-tick-hz",
+          "18",
+          "--seed",
+          "42",
+          "--timeout",
+          "720",
+          "--mmo-distribution",
+          "cross-all",
+          "--parallelism",
+          "16",
+          "--aoi-limit",
+          "512",
+          "--durable-motion-batch-size",
+          "94",
+          "--etcd-sample-ms",
+          "2000",
+          "--etcd-retention-seconds",
+          "60",
+          "--etcd-quota-backend-bytes",
+          "6442450944",
+          "--etcd-leader-read-preference",
+          "--durable-sticky-ownership",
+          "--compare-motion-pages",
+          "--sticky-motion-pages"
+        ],
+        "motion_pages": {
+          "command_comparison_mode": true,
+          "command_compact_pages": true,
+          "report_comparison_mode": true,
+          "report_compact_pages": true
+        },
+        "auto_compaction": {
+          "mode": "periodic",
+          "retention_seconds": 60
+        },
+        "quota_backend_bytes": 6442450944
+      },
+      "offer": {
+        "rounds_requested": 120,
+        "rounds_completed": 100,
+        "expected_input_attempts": 120000,
+        "round_interval_ns": 5000000000,
+        "application_errors": 16,
+        "schedule": {
+          "started": 101,
+          "missed": 19,
+          "interrupted": 1,
+          "overran_slot": 100,
+          "max_start_lag_ns": 95369426701,
+          "failures": [
+            "19 unstarted and 1 interrupted of 120 rounds",
+            "100 of 101 rounds overran their assigned slots",
+            "maximum start lag 95369426701 ns exceeds 250 ms",
+            "recorded 100775 MMO inputs, expected 120000"
+          ]
+        },
+        "operations": {
+          "input": {
+            "attempts": 100775,
+            "errors": 16,
+            "successful": 100759,
+            "reported_latency_ns": {
+              "p50": 89504137,
+              "p99": 191373948,
+              "p99_9": 1072414459,
+              "max": 2019022754
+            }
+          },
+          "observe": {
+            "attempts": 100000,
+            "errors": 0,
+            "successful": 100000,
+            "reported_latency_ns": {
+              "p50": 69499,
+              "p99": 17661735,
+              "p99_9": 37078851,
+              "max": 56211109
+            }
+          }
+        },
+        "cross_checks": {
+          "requested_input_two_calculations_match": true,
+          "requested_input_matches_schedule": true,
+          "reported_input_matches_schedule": true,
+          "reported_rounds_match_schedule": true,
+          "round_events_match_schedule": true,
+          "operations_match_report_totals": true
+        },
+        "percentiles_source": "Bot report, per-operation samples unavailable"
+      },
+      "cadence_gate": {
+        "min_success_hz": "18.0",
+        "min_coverage": "0.8",
+        "failures": [
+          "node-0: 9.525 successful Tick Hz below 18",
+          "node-1: 9.870 successful Tick Hz below 18",
+          "node-2: 9.854 successful Tick Hz below 18",
+          "node-3: 9.864 successful Tick Hz below 18",
+          "node-4: 9.540 successful Tick Hz below 18",
+          "node-5: 9.859 successful Tick Hz below 18",
+          "node-6: 9.562 successful Tick Hz below 18"
+        ]
+      },
+      "etcd": {
+        "manifest_status": "captured",
+        "notes": [
+          "Per-voter counters describe replicated state; they are never summed across voters.",
+          "Raft proposals, transactions and compaction removals are not physical PUT counts."
+        ],
+        "status": "sampled",
+        "voters": {
+          "capacity-0": {
+            "status": "measured",
+            "samples": 299,
+            "scrape_errors": 0,
+            "covered_ns": 598983831456,
+            "coverage": "0.99830638576",
+            "counter_deltas": {
+              "etcd_server_proposals_applied_total": 222467,
+              "etcd_server_proposals_committed_total": 222467,
+              "etcd_server_proposals_failed_total": 0,
+              "etcd_server_slow_apply_total": 19,
+              "etcd_server_read_indexes_failed_total": 0,
+              "etcd_server_slow_read_indexes_total": 0,
+              "etcd_server_leader_changes_seen_total": 0,
+              "etcd_network_client_grpc_received_bytes_total": 389324502,
+              "etcd_network_client_grpc_sent_bytes_total": 16609987
+            },
+            "gauge_bounds": {
+              "etcd_mvcc_db_total_size_in_bytes": {
+                "first": 10272768,
+                "last": 265433088,
+                "min": 10272768,
+                "max": 265433088
+              },
+              "etcd_mvcc_db_total_size_in_use_in_bytes": {
+                "first": 10272768,
+                "last": 264286208,
+                "min": 10272768,
+                "max": 264286208
+              },
+              "process_resident_memory_bytes": {
+                "first": 66691072,
+                "last": 269434880,
+                "min": 66691072,
+                "max": 401711104
+              },
+              "process_start_time_seconds": {
+                "first": "1795886657.6",
+                "last": "1795886657.6",
+                "min": "1795886657.6",
+                "max": "1795886657.6"
+              },
+              "etcd_server_is_leader": {
+                "first": 0,
+                "last": 0,
+                "min": 0,
+                "max": 0
+              },
+              "etcd_server_has_leader": {
+                "first": 1,
+                "last": 1,
+                "min": 1,
+                "max": 1
+              }
+            },
+            "histograms": {
+              "etcd_disk_wal_fsync_duration_seconds": {
+                "events": 176034,
+                "mean_seconds": "0.0022194478954633653385141506754376995353170410261654",
+                "p50_bucket_seconds": [
+                  "0.001",
+                  "0.002"
+                ],
+                "p99_bucket_seconds": [
+                  "0.004",
+                  "0.008"
+                ],
+                "p99_9_bucket_seconds": [
+                  "0.016",
+                  "0.032"
+                ]
+              },
+              "etcd_disk_backend_commit_duration_seconds": {
+                "events": 6959,
+                "mean_seconds": "0.0083109550425348290271590745796809886477942233079465",
+                "p50_bucket_seconds": [
+                  "0.004",
+                  "0.008"
+                ],
+                "p99_bucket_seconds": [
+                  "0.032",
+                  "0.064"
+                ],
+                "p99_9_bucket_seconds": [
+                  "0.512",
+                  "1.024"
+                ]
+              }
+            }
+          },
+          "capacity-1": {
+            "status": "measured",
+            "samples": 299,
+            "scrape_errors": 0,
+            "covered_ns": 598984672295,
+            "coverage": "0.99830778715833333333333333333333333333333333333333",
+            "counter_deltas": {
+              "etcd_server_proposals_applied_total": 222470,
+              "etcd_server_proposals_committed_total": 222470,
+              "etcd_server_proposals_failed_total": 0,
+              "etcd_server_slow_apply_total": 330,
+              "etcd_server_read_indexes_failed_total": 0,
+              "etcd_server_slow_read_indexes_total": 3,
+              "etcd_server_leader_changes_seen_total": 0,
+              "etcd_network_client_grpc_received_bytes_total": 986273063,
+              "etcd_network_client_grpc_sent_bytes_total": 9887862056
+            },
+            "gauge_bounds": {
+              "etcd_mvcc_db_total_size_in_bytes": {
+                "first": 10268672,
+                "last": 265428992,
+                "min": 10268672,
+                "max": 265428992
+              },
+              "etcd_mvcc_db_total_size_in_use_in_bytes": {
+                "first": 10268672,
+                "last": 264454144,
+                "min": 10268672,
+                "max": 264454144
+              },
+              "process_resident_memory_bytes": {
+                "first": 78770176,
+                "last": 266784768,
+                "min": 78770176,
+                "max": 410558464
+              },
+              "process_start_time_seconds": {
+                "first": "1795886657.6",
+                "last": "1795886657.6",
+                "min": "1795886657.6",
+                "max": "1795886657.6"
+              },
+              "etcd_server_is_leader": {
+                "first": 1,
+                "last": 1,
+                "min": 1,
+                "max": 1
+              },
+              "etcd_server_has_leader": {
+                "first": 1,
+                "last": 1,
+                "min": 1,
+                "max": 1
+              }
+            },
+            "histograms": {
+              "etcd_disk_wal_fsync_duration_seconds": {
+                "events": 177058,
+                "mean_seconds": "0.0019302608730641679901501202995628551096250946017689",
+                "p50_bucket_seconds": [
+                  "0.001",
+                  "0.002"
+                ],
+                "p99_bucket_seconds": [
+                  "0.004",
+                  "0.008"
+                ],
+                "p99_9_bucket_seconds": [
+                  "0.016",
+                  "0.032"
+                ]
+              },
+              "etcd_disk_backend_commit_duration_seconds": {
+                "events": 6980,
+                "mean_seconds": "0.0081497846395415608166189111747851002865329512893983",
+                "p50_bucket_seconds": [
+                  "0.004",
+                  "0.008"
+                ],
+                "p99_bucket_seconds": [
+                  "0.032",
+                  "0.064"
+                ],
+                "p99_9_bucket_seconds": [
+                  "0.512",
+                  "1.024"
+                ]
+              }
+            }
+          },
+          "capacity-2": {
+            "status": "measured",
+            "samples": 299,
+            "scrape_errors": 0,
+            "covered_ns": 598985744113,
+            "coverage": "0.99830957352166666666666666666666666666666666666667",
+            "counter_deltas": {
+              "etcd_server_proposals_applied_total": 222470,
+              "etcd_server_proposals_committed_total": 222470,
+              "etcd_server_proposals_failed_total": 0,
+              "etcd_server_slow_apply_total": 14,
+              "etcd_server_read_indexes_failed_total": 0,
+              "etcd_server_slow_read_indexes_total": 0,
+              "etcd_server_leader_changes_seen_total": 0,
+              "etcd_network_client_grpc_received_bytes_total": 389451761,
+              "etcd_network_client_grpc_sent_bytes_total": 17319340
+            },
+            "gauge_bounds": {
+              "etcd_mvcc_db_total_size_in_bytes": {
+                "first": 10272768,
+                "last": 266485760,
+                "min": 10272768,
+                "max": 266485760
+              },
+              "etcd_mvcc_db_total_size_in_use_in_bytes": {
+                "first": 10272768,
+                "last": 265650176,
+                "min": 10272768,
+                "max": 265650176
+              },
+              "process_resident_memory_bytes": {
+                "first": 66912256,
+                "last": 268763136,
+                "min": 66912256,
+                "max": 400347136
+              },
+              "process_start_time_seconds": {
+                "first": "1795886657.6",
+                "last": "1795886657.6",
+                "min": "1795886657.6",
+                "max": "1795886657.6"
+              },
+              "etcd_server_is_leader": {
+                "first": 0,
+                "last": 0,
+                "min": 0,
+                "max": 0
+              },
+              "etcd_server_has_leader": {
+                "first": 1,
+                "last": 1,
+                "min": 1,
+                "max": 1
+              }
+            },
+            "histograms": {
+              "etcd_disk_wal_fsync_duration_seconds": {
+                "events": 175122,
+                "mean_seconds": "0.0022303737198125136190769863295302703258299928050159",
+                "p50_bucket_seconds": [
+                  "0.001",
+                  "0.002"
+                ],
+                "p99_bucket_seconds": [
+                  "0.004",
+                  "0.008"
+                ],
+                "p99_9_bucket_seconds": [
+                  "0.016",
+                  "0.032"
+                ]
+              },
+              "etcd_disk_backend_commit_duration_seconds": {
+                "events": 6955,
+                "mean_seconds": "0.0083931516741912664270309130122214234363767074047448",
+                "p50_bucket_seconds": [
+                  "0.004",
+                  "0.008"
+                ],
+                "p99_bucket_seconds": [
+                  "0.032",
+                  "0.064"
+                ],
+                "p99_9_bucket_seconds": [
+                  "0.512",
+                  "1.024"
+                ]
+              }
+            }
+          }
+        },
+        "stream_issues": {},
+        "physical_put_counter_by_voter": null
+      },
+      "etcd_put_sidecar": {
+        "basis": "per-voter wall-midpoint deltas from fully in-window scrapes",
+        "status": "sampled",
+        "stream_issues": {},
+        "voters": {
+          "capacity-0": {
+            "status": "measured",
+            "samples": 60,
+            "scrape_errors": 0,
+            "covered_ns": 590639317386,
+            "coverage": "0.98439886231",
+            "counter_deltas": {
+              "etcd_mvcc_put_total": 597917,
+              "etcd_mvcc_txn_total": 438561,
+              "etcd_server_proposals_applied_total": 218960
+            },
+            "gauge_bounds": {
+              "etcd_mvcc_db_total_size_in_bytes": {
+                "first": 22974464,
+                "last": 265433088,
+                "min": 22974464,
+                "max": 265433088
+              },
+              "etcd_mvcc_db_total_size_in_use_in_bytes": {
+                "first": 22974464,
+                "last": 262946816,
+                "min": 22974464,
+                "max": 262946816
+              },
+              "process_start_time_seconds": {
+                "first": "1795886657.6",
+                "last": "1795886657.6",
+                "min": "1795886657.6",
+                "max": "1795886657.6"
+              },
+              "etcd_server_is_leader": {
+                "first": 0,
+                "last": 0,
+                "min": 0,
+                "max": 0
+              },
+              "etcd_server_has_leader": {
+                "first": 1,
+                "last": 1,
+                "min": 1,
+                "max": 1
+              }
+            },
+            "histograms": {},
+            "put_rate_per_second": "1012.3217036180539644018164299429779715155848708849",
+            "put_count_cross_checked": 597917,
+            "put_count_coverage_at_least_80_percent": true
+          },
+          "capacity-1": {
+            "status": "measured",
+            "samples": 60,
+            "scrape_errors": 0,
+            "covered_ns": 590634463983,
+            "coverage": "0.984390773305",
+            "counter_deltas": {
+              "etcd_mvcc_put_total": 597904,
+              "etcd_mvcc_txn_total": 1011285,
+              "etcd_server_proposals_applied_total": 218956
+            },
+            "gauge_bounds": {
+              "etcd_mvcc_db_total_size_in_bytes": {
+                "first": 23080960,
+                "last": 265428992,
+                "min": 23080960,
+                "max": 265428992
+              },
+              "etcd_mvcc_db_total_size_in_use_in_bytes": {
+                "first": 23080960,
+                "last": 263114752,
+                "min": 23080960,
+                "max": 263114752
+              },
+              "process_start_time_seconds": {
+                "first": "1795886657.6",
+                "last": "1795886657.6",
+                "min": "1795886657.6",
+                "max": "1795886657.6"
+              },
+              "etcd_server_is_leader": {
+                "first": 1,
+                "last": 1,
+                "min": 1,
+                "max": 1
+              },
+              "etcd_server_has_leader": {
+                "first": 1,
+                "last": 1,
+                "min": 1,
+                "max": 1
+              }
+            },
+            "histograms": {},
+            "put_rate_per_second": "1012.3080119097304084891081075558686630051607812562",
+            "put_count_cross_checked": 597904,
+            "put_count_coverage_at_least_80_percent": true
+          },
+          "capacity-2": {
+            "status": "measured",
+            "samples": 60,
+            "scrape_errors": 0,
+            "covered_ns": 590634931642,
+            "coverage": "0.98439155273666666666666666666666666666666666666667",
+            "counter_deltas": {
+              "etcd_mvcc_put_total": 597906,
+              "etcd_mvcc_txn_total": 438543,
+              "etcd_server_proposals_applied_total": 218957
+            },
+            "gauge_bounds": {
+              "etcd_mvcc_db_total_size_in_bytes": {
+                "first": 23011328,
+                "last": 266485760,
+                "min": 23011328,
+                "max": 266485760
+              },
+              "etcd_mvcc_db_total_size_in_use_in_bytes": {
+                "first": 23011328,
+                "last": 264310784,
+                "min": 23011328,
+                "max": 264310784
+              },
+              "process_start_time_seconds": {
+                "first": "1795886657.6",
+                "last": "1795886657.6",
+                "min": "1795886657.6",
+                "max": "1795886657.6"
+              },
+              "etcd_server_is_leader": {
+                "first": 0,
+                "last": 0,
+                "min": 0,
+                "max": 0
+              },
+              "etcd_server_has_leader": {
+                "first": 1,
+                "last": 1,
+                "min": 1,
+                "max": 1
+              }
+            },
+            "histograms": {},
+            "put_rate_per_second": "1012.3105965605285153853196216100953956722867039139",
+            "put_count_cross_checked": 597906,
+            "put_count_coverage_at_least_80_percent": true
+          }
+        }
+      },
+      "compaction_logs": {
+        "window_basis": "finished during Bot workload; removed history can predate it",
+        "voters": {
+          "capacity-0": {
+            "events": [
+              {
+                "revision": 1,
+                "versions_removed": 0,
+                "backend_file_bytes": 13484032,
+                "backend_in_use_bytes": 13484032,
+                "finished_at": "2026-11-28T17:25:20.614559Z",
+                "elapsed_ns": 10251,
+                "reported_duration": "10.251µs"
+              },
+              {
+                "revision": 9538,
+                "versions_removed": 9526,
+                "backend_file_bytes": 126337024,
+                "backend_in_use_bytes": 126197760,
+                "finished_at": "2026-11-28T17:26:21.465915Z",
+                "elapsed_ns": 831648169,
+                "reported_duration": "831.648169ms"
+              },
+              {
+                "revision": 34165,
+                "versions_removed": 55951,
+                "backend_file_bytes": 236122112,
+                "backend_in_use_bytes": 144310272,
+                "finished_at": "2026-11-28T17:27:22.491979Z",
+                "elapsed_ns": 1840882898,
+                "reported_duration": "1.840882898s"
+              },
+              {
+                "revision": 59521,
+                "versions_removed": 57627,
+                "backend_file_bytes": 245342208,
+                "backend_in_use_bytes": 146825216,
+                "finished_at": "2026-11-28T17:28:22.925667Z",
+                "elapsed_ns": 2252585898,
+                "reported_duration": "2.252585898s"
+              },
+              {
+                "revision": 83092,
+                "versions_removed": 53749,
+                "backend_file_bytes": 245342208,
+                "backend_in_use_bytes": 148615168,
+                "finished_at": "2026-11-28T17:29:23.065689Z",
+                "elapsed_ns": 2372453972,
+                "reported_duration": "2.372453972s"
+              },
+              {
+                "revision": 105310,
+                "versions_removed": 50452,
+                "backend_file_bytes": 245342208,
+                "backend_in_use_bytes": 160296960,
+                "finished_at": "2026-11-28T17:30:23.121807Z",
+                "elapsed_ns": 2392176387,
+                "reported_duration": "2.392176387s"
+              },
+              {
+                "revision": 127467,
+                "versions_removed": 50594,
+                "backend_file_bytes": 251367424,
+                "backend_in_use_bytes": 165691392,
+                "finished_at": "2026-11-28T17:31:23.281751Z",
+                "elapsed_ns": 2504966254,
+                "reported_duration": "2.504966254s"
+              },
+              {
+                "revision": 149248,
+                "versions_removed": 49930,
+                "backend_file_bytes": 253509632,
+                "backend_in_use_bytes": 168853504,
+                "finished_at": "2026-11-28T17:32:23.418065Z",
+                "elapsed_ns": 2619731401,
+                "reported_duration": "2.619731401s"
+              },
+              {
+                "revision": 170434,
+                "versions_removed": 47996,
+                "backend_file_bytes": 257720320,
+                "backend_in_use_bytes": 176238592,
+                "finished_at": "2026-11-28T17:33:23.675904Z",
+                "elapsed_ns": 2850975341,
+                "reported_duration": "2.850975341s"
+              },
+              {
+                "revision": 190790,
+                "versions_removed": 46334,
+                "backend_file_bytes": 265433088,
+                "backend_in_use_bytes": 186261504,
+                "finished_at": "2026-11-28T17:34:25.669268Z",
+                "elapsed_ns": 4185935719,
+                "reported_duration": "4.185935719s"
+              }
+            ],
+            "event_count": 10,
+            "invalid_matching_lines": 0,
+            "known_versions_removed_sum": 422159
+          },
+          "capacity-1": {
+            "events": [
+              {
+                "revision": 1,
+                "versions_removed": 0,
+                "backend_file_bytes": 13479936,
+                "backend_in_use_bytes": 13479936,
+                "finished_at": "2026-11-28T17:25:20.617938Z",
+                "elapsed_ns": 20458,
+                "reported_duration": "20.458µs"
+              },
+              {
+                "revision": 9538,
+                "versions_removed": 9526,
+                "backend_file_bytes": 126349312,
+                "backend_in_use_bytes": 126193664,
+                "finished_at": "2026-11-28T17:26:21.466009Z",
+                "elapsed_ns": 832446546,
+                "reported_duration": "832.446546ms"
+              },
+              {
+                "revision": 34165,
+                "versions_removed": 55951,
+                "backend_file_bytes": 236146688,
+                "backend_in_use_bytes": 144228352,
+                "finished_at": "2026-11-28T17:27:22.493001Z",
+                "elapsed_ns": 1841790776,
+                "reported_duration": "1.841790776s"
+              },
+              {
+                "revision": 59521,
+                "versions_removed": 57627,
+                "backend_file_bytes": 245239808,
+                "backend_in_use_bytes": 146759680,
+                "finished_at": "2026-11-28T17:28:22.867957Z",
+                "elapsed_ns": 2192833338,
+                "reported_duration": "2.192833338s"
+              },
+              {
+                "revision": 83092,
+                "versions_removed": 53749,
+                "backend_file_bytes": 245239808,
+                "backend_in_use_bytes": 148975616,
+                "finished_at": "2026-11-28T17:29:23.089876Z",
+                "elapsed_ns": 2386861879,
+                "reported_duration": "2.386861879s"
+              },
+              {
+                "revision": 105310,
+                "versions_removed": 50452,
+                "backend_file_bytes": 245424128,
+                "backend_in_use_bytes": 159907840,
+                "finished_at": "2026-11-28T17:30:23.075508Z",
+                "elapsed_ns": 2343376626,
+                "reported_duration": "2.343376626s"
+              },
+              {
+                "revision": 127467,
+                "versions_removed": 50594,
+                "backend_file_bytes": 251072512,
+                "backend_in_use_bytes": 165462016,
+                "finished_at": "2026-11-28T17:31:23.281920Z",
+                "elapsed_ns": 2508453329,
+                "reported_duration": "2.508453329s"
+              },
+              {
+                "revision": 149248,
+                "versions_removed": 49930,
+                "backend_file_bytes": 253267968,
+                "backend_in_use_bytes": 168845312,
+                "finished_at": "2026-11-28T17:32:23.418065Z",
+                "elapsed_ns": 2616297721,
+                "reported_duration": "2.616297721s"
+              },
+              {
+                "revision": 170434,
+                "versions_removed": 47996,
+                "backend_file_bytes": 257712128,
+                "backend_in_use_bytes": 176201728,
+                "finished_at": "2026-11-28T17:33:23.675911Z",
+                "elapsed_ns": 2830500427,
+                "reported_duration": "2.830500427s"
+              },
+              {
+                "revision": 190790,
+                "versions_removed": 46334,
+                "backend_file_bytes": 265428992,
+                "backend_in_use_bytes": 186474496,
+                "finished_at": "2026-11-28T17:34:25.695315Z",
+                "elapsed_ns": 4211087901,
+                "reported_duration": "4.211087901s"
+              }
+            ],
+            "event_count": 10,
+            "invalid_matching_lines": 0,
+            "known_versions_removed_sum": 422159
+          },
+          "capacity-2": {
+            "events": [
+              {
+                "revision": 1,
+                "versions_removed": 0,
+                "backend_file_bytes": 13479936,
+                "backend_in_use_bytes": 13479936,
+                "finished_at": "2026-11-28T17:25:20.616001Z",
+                "elapsed_ns": 15916,
+                "reported_duration": "15.916µs"
+              },
+              {
+                "revision": 9538,
+                "versions_removed": 9526,
+                "backend_file_bytes": 126320640,
+                "backend_in_use_bytes": 126201856,
+                "finished_at": "2026-11-28T17:26:21.467716Z",
+                "elapsed_ns": 832968507,
+                "reported_duration": "832.968507ms"
+              },
+              {
+                "revision": 34165,
+                "versions_removed": 55951,
+                "backend_file_bytes": 236081152,
+                "backend_in_use_bytes": 144211968,
+                "finished_at": "2026-11-28T17:27:22.492012Z",
+                "elapsed_ns": 1842942572,
+                "reported_duration": "1.842942572s"
+              },
+              {
+                "revision": 59521,
+                "versions_removed": 57627,
+                "backend_file_bytes": 245219328,
+                "backend_in_use_bytes": 146714624,
+                "finished_at": "2026-11-28T17:28:22.904211Z",
+                "elapsed_ns": 2228993501,
+                "reported_duration": "2.228993501s"
+              },
+              {
+                "revision": 83092,
+                "versions_removed": 53749,
+                "backend_file_bytes": 245219328,
+                "backend_in_use_bytes": 149188608,
+                "finished_at": "2026-11-28T17:29:23.089894Z",
+                "elapsed_ns": 2390648393,
+                "reported_duration": "2.390648393s"
+              },
+              {
+                "revision": 105310,
+                "versions_removed": 50452,
+                "backend_file_bytes": 245620736,
+                "backend_in_use_bytes": 160702464,
+                "finished_at": "2026-11-28T17:30:23.121712Z",
+                "elapsed_ns": 2385953607,
+                "reported_duration": "2.385953607s"
+              },
+              {
+                "revision": 127467,
+                "versions_removed": 50594,
+                "backend_file_bytes": 251846656,
+                "backend_in_use_bytes": 166285312,
+                "finished_at": "2026-11-28T17:31:23.301752Z",
+                "elapsed_ns": 2519912910,
+                "reported_duration": "2.51991291s"
+              },
+              {
+                "revision": 149248,
+                "versions_removed": 49930,
+                "backend_file_bytes": 254078976,
+                "backend_in_use_bytes": 169345024,
+                "finished_at": "2026-11-28T17:32:23.418161Z",
+                "elapsed_ns": 2616525637,
+                "reported_duration": "2.616525637s"
+              },
+              {
+                "revision": 170434,
+                "versions_removed": 47996,
+                "backend_file_bytes": 258195456,
+                "backend_in_use_bytes": 177315840,
+                "finished_at": "2026-11-28T17:33:23.676675Z",
+                "elapsed_ns": 2850965258,
+                "reported_duration": "2.850965258s"
+              },
+              {
+                "revision": 190790,
+                "versions_removed": 46334,
+                "backend_file_bytes": 266485760,
+                "backend_in_use_bytes": 187670528,
+                "finished_at": "2026-11-28T17:34:25.695315Z",
+                "elapsed_ns": 4210931572,
+                "reported_duration": "4.210931572s"
+              }
+            ],
+            "event_count": 10,
+            "invalid_matching_lines": 0,
+            "known_versions_removed_sum": 422159
+          }
+        }
+      },
+      "cadence": {
+        "window_unix_ns": [
+          1795886717718814953,
+          1795887317718814953
+        ],
+        "cadence_summary_cross_check": {
+          "all_workers_match": true,
+          "mismatches": []
+        },
+        "slowest_measured_worker": "node-0",
+        "slowest_measured_hz": "9.5252969521856181545044308459340675995484637368002",
+        "min_measured_coverage": "0.999793830675",
+        "tick_failures_measured_workers": 0,
+        "status": "report_workload_window",
+        "stream_issues": {},
+        "coverage_reference": "finalized Bot workload window",
+        "workers": {
+          "node-0": {
+            "samples": 2389,
+            "attempts": 5714,
+            "failures": 0,
+            "successes": 5714,
+            "status": "measured",
+            "covered_ns": 599876311330,
+            "coverage": "0.99979385221666666666666666666666666666666666666667",
+            "max_sample_gap_ns": 856063171,
+            "success_hz": "9.5252969521856181545044308459340675995484637368002"
+          },
+          "node-1": {
+            "samples": 2389,
+            "attempts": 5921,
+            "failures": 0,
+            "successes": 5921,
+            "status": "measured",
+            "covered_ns": 599876298405,
+            "coverage": "0.999793830675",
+            "max_sample_gap_ns": 857859660,
+            "success_hz": "9.8703683005033495060612370619870681903408648809658"
+          },
+          "node-2": {
+            "samples": 2389,
+            "attempts": 5911,
+            "failures": 0,
+            "successes": 5911,
+            "status": "measured",
+            "covered_ns": 599876790189,
+            "coverage": "0.999794650315",
+            "max_sample_gap_ns": 859366067,
+            "success_hz": "9.8536901188286557436926073843298674788895483795762"
+          },
+          "node-3": {
+            "samples": 2389,
+            "attempts": 5917,
+            "failures": 0,
+            "successes": 5917,
+            "status": "measured",
+            "covered_ns": 599877514118,
+            "coverage": "0.99979585686333333333333333333333333333333333333333",
+            "max_sample_gap_ns": 860713122,
+            "success_hz": "9.8636802692959178466940864432703136788922929788142"
+          },
+          "node-4": {
+            "samples": 2389,
+            "attempts": 5723,
+            "failures": 0,
+            "successes": 5723,
+            "status": "measured",
+            "covered_ns": 599877856965,
+            "coverage": "0.999796428275",
+            "max_sample_gap_ns": 861766678,
+            "success_hz": "9.5402754636664470867914126859289947820286268999107"
+          },
+          "node-5": {
+            "samples": 2389,
+            "attempts": 5914,
+            "failures": 0,
+            "successes": 5914,
+            "status": "measured",
+            "covered_ns": 599877977856,
+            "coverage": "0.99979662976",
+            "max_sample_gap_ns": 1095038264,
+            "success_hz": "9.8586716270815474314673755703885867304432977354335"
+          },
+          "node-6": {
+            "samples": 2389,
+            "attempts": 5736,
+            "failures": 0,
+            "successes": 5736,
+            "status": "measured",
+            "covered_ns": 599877923685,
+            "coverage": "0.999796539475",
+            "max_sample_gap_ns": 1096852565,
+            "success_hz": "9.5619454784470662162770734969191467554814222968083"
+          },
+          "node-7": {
+            "samples": 2389,
+            "attempts": 10879,
+            "failures": 0,
+            "successes": 10879,
+            "status": "measured",
+            "covered_ns": 599877949576,
+            "coverage": "0.99979658262666666666666666666666666666666666666667",
+            "max_sample_gap_ns": 1098506950,
+            "success_hz": "18.135355713090289153569126188274313973081206142994"
+          }
+        },
+        "minutes": [
+          {
+            "window_unix_ns": [
+              1795886717718814953,
+              1795886777718814953
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-0",
+            "slowest_measured_hz": "11.092367654591482943784834100450018438174194116518",
+            "min_measured_coverage": "0.99467550613333333333333333333333333333333333333333",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795886777718814953,
+              1795886837718814953
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-0",
+            "slowest_measured_hz": "10.760067846678604473707953509399251950357532152078",
+            "min_measured_coverage": "0.99904896153333333333333333333333333333333333333333",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795886837718814953,
+              1795886897718814953
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-4",
+            "slowest_measured_hz": "10.037978311879440915265589321626369269318324190123",
+            "min_measured_coverage": "0.99454818628333333333333333333333333333333333333333",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795886897718814953,
+              1795886957718814953
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-4",
+            "slowest_measured_hz": "9.3148432308473273427541099650586519497787029336068",
+            "min_measured_coverage": "0.99482716285",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795886957718814953,
+              1795887017718814953
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-0",
+            "slowest_measured_hz": "9.5176144500198045565774482925558481992394154541288",
+            "min_measured_coverage": "0.99639407261666666666666666666666666666666666666667",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795887017718814953,
+              1795887077718814953
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-0",
+            "slowest_measured_hz": "9.0422856543322027739299510300979729415192940738427",
+            "min_measured_coverage": "0.99530904096666666666666666666666666666666666666667",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795887077718814953,
+              1795887137718814953
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-0",
+            "slowest_measured_hz": "8.9273834333516147565477976533519971446865858185171",
+            "min_measured_coverage": "0.9950582794",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795887137718814953,
+              1795887197718814953
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-0",
+            "slowest_measured_hz": "8.8917778114615141043969982708854956745203845219863",
+            "min_measured_coverage": "0.99530152323333333333333333333333333333333333333333",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795887197718814953,
+              1795887257718814953
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-4",
+            "slowest_measured_hz": "8.9549782698206601879070925979197019979011686813145",
+            "min_measured_coverage": "0.9975829158",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795887257718814953,
+              1795887317718814953
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-6",
+            "slowest_measured_hz": "8.6051202742195542506754290737019323456176576957881",
+            "min_measured_coverage": "0.99746576703333333333333333333333333333333333333333",
+            "tick_failures_measured_workers": 0
+          }
+        ]
+      },
+      "operation_reports": {
+        "input": {
+          "attempts": 100775,
+          "errors": 16,
+          "successful_per_second": 167.93166666666667,
+          "error_rate": 0.00015876953609526173,
+          "latency_ns": {
+            "p50": 89504137,
+            "p95": 136851153,
+            "p99": 191373948,
+            "p99_9": 1072414459,
+            "max": 2019022754
+          }
+        },
+        "observation_frame": {
+          "attempts": 100,
+          "errors": 0,
+          "successful_per_second": 0.16666666666666666,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 140133166,
+            "p95": 199589767,
+            "p99": 258058540,
+            "p99_9": 263267435,
+            "max": 263267435
+          }
+        },
+        "observe": {
+          "attempts": 100000,
+          "errors": 0,
+          "successful_per_second": 166.66666666666666,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 69499,
+            "p95": 2261175,
+            "p99": 17661735,
+            "p99_9": 37078851,
+            "max": 56211109
+          }
+        },
+        "profile_tick": {
+          "attempts": 100,
+          "errors": 0,
+          "successful_per_second": 0.16666666666666666,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 1250,
+            "p95": 3125,
+            "p99": 22417,
+            "p99_9": 27998,
+            "max": 27998
+          }
+        }
+      },
+      "raw_evidence_sha256": {
+        "report.json": "a6ea6e7cff9eb6ed606a44f51ac47892e7b5456ff5f1d956b7b0f0f132c4d1ee",
+        "bot-schedule.json": "627bdf874835f78d77789ca3ee9501a4f284ea501b4050de6d419a46004cf0ba",
+        "worker-cadence.json": "c819b2845a2aa1aa097bc663e2e649baf6bfdac9c22bad8d51982296040e2ee5",
+        "worker-ticks.jsonl": "529b2bd612a65e01b7482c09d1a9cbd4455f7c47da39a1262919dd470aeb4f3c",
+        "resource-observation.json": "21dfe2715f9f1bd2645a484943b493e6a6f8a185c75ccd9e735d8afa5554e951",
+        "resource-samples.jsonl": "cf2a640adfcef4eaf66c2acea33d1130468b633bba32e2450e31e2c52c640c2f",
+        "pages-etcd-put.jsonl": "47dd782639a667ab7c687ce96fde088f7032fe7d3270eb8ee17d10b9551a77e0",
+        "pages-verify.log": "4aae8e82fa089b3c4b80d8509165ed6744406fd723f7838ec1191118b75778b8"
+      },
+      "verifier_error": "ValueError: A1: fixed-offer rounds incomplete"
+    },
+    "canonical": {
+      "capacity_exit": 1,
+      "build": {
+        "commit": "45d68d30fb8c8088dfdcce85ca36f9b816094d44",
+        "sha256": {
+          "worldd": "99f3ba970539426d547b0c967cf80e95118e21bb3c3578d1ffe15c39e0c7a8aa",
+          "bot": "5799247c631300c2a5500539b965869d25780cd7e08ecf0988429b5299a2e89b",
+          "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+        },
+        "report_commit_matches": true
+      },
+      "configuration": {
+        "capacity_command": [
+          "--output",
+          "/evidence/capacity",
+          "--scenarios",
+          "mmo",
+          "--workers",
+          "8",
+          "--etcd-members",
+          "3",
+          "--etcd-wal-root",
+          "/bench-wal",
+          "--entities",
+          "10000",
+          "--observers",
+          "1000",
+          "--movers",
+          "1000",
+          "--duration",
+          "600s",
+          "--round-interval",
+          "5s",
+          "--max-bot-start-lag-ms",
+          "250",
+          "--batch-aoi",
+          "--revisioned-work-index",
+          "--durable-tick-parallelism",
+          "8",
+          "--world-size",
+          "4096",
+          "--chunk-size",
+          "16",
+          "--tick-hz",
+          "20",
+          "--tick-sample-ms",
+          "250",
+          "--min-worker-tick-hz",
+          "18",
+          "--seed",
+          "42",
+          "--timeout",
+          "720",
+          "--mmo-distribution",
+          "cross-all",
+          "--parallelism",
+          "16",
+          "--aoi-limit",
+          "512",
+          "--durable-motion-batch-size",
+          "94",
+          "--etcd-sample-ms",
+          "2000",
+          "--etcd-retention-seconds",
+          "60",
+          "--etcd-quota-backend-bytes",
+          "6442450944",
+          "--etcd-leader-read-preference",
+          "--durable-sticky-ownership",
+          "--compare-motion-pages"
+        ],
+        "motion_pages": {
+          "command_comparison_mode": true,
+          "command_compact_pages": false,
+          "report_comparison_mode": true,
+          "report_compact_pages": false
+        },
+        "auto_compaction": {
+          "mode": "periodic",
+          "retention_seconds": 60
+        },
+        "quota_backend_bytes": 6442450944
+      },
+      "offer": {
+        "rounds_requested": 120,
+        "rounds_completed": 95,
+        "expected_input_attempts": 120000,
+        "round_interval_ns": 5000000000,
+        "application_errors": 16,
+        "schedule": {
+          "started": 96,
+          "missed": 24,
+          "interrupted": 1,
+          "overran_slot": 84,
+          "max_start_lag_ns": 122484651154,
+          "failures": [
+            "24 unstarted and 1 interrupted of 120 rounds",
+            "84 of 96 rounds overran their assigned slots",
+            "maximum start lag 122484651154 ns exceeds 250 ms",
+            "recorded 95290 MMO inputs, expected 120000"
+          ]
+        },
+        "operations": {
+          "input": {
+            "attempts": 95290,
+            "errors": 16,
+            "successful": 95274,
+            "reported_latency_ns": {
+              "p50": 72941092,
+              "p99": 555843533,
+              "p99_9": 1751348001,
+              "max": 2735617928
+            }
+          },
+          "observe": {
+            "attempts": 95000,
+            "errors": 0,
+            "successful": 95000,
+            "reported_latency_ns": {
+              "p50": 77083,
+              "p99": 19735771,
+              "p99_9": 39732442,
+              "max": 63861608
+            }
+          }
+        },
+        "cross_checks": {
+          "requested_input_two_calculations_match": true,
+          "requested_input_matches_schedule": true,
+          "reported_input_matches_schedule": true,
+          "reported_rounds_match_schedule": true,
+          "round_events_match_schedule": true,
+          "operations_match_report_totals": true
+        },
+        "percentiles_source": "Bot report, per-operation samples unavailable"
+      },
+      "cadence_gate": {
+        "min_success_hz": "18.0",
+        "min_coverage": "0.8",
+        "failures": [
+          "node-0: 9.980 successful Tick Hz below 18",
+          "node-1: 9.987 successful Tick Hz below 18",
+          "node-2: 9.972 successful Tick Hz below 18",
+          "node-3: 9.943 successful Tick Hz below 18",
+          "node-4: 9.957 successful Tick Hz below 18",
+          "node-5: 10.005 successful Tick Hz below 18",
+          "node-6: 9.992 successful Tick Hz below 18",
+          "node-7: 17.386 successful Tick Hz below 18"
+        ]
+      },
+      "etcd": {
+        "manifest_status": "captured",
+        "notes": [
+          "Per-voter counters describe replicated state; they are never summed across voters.",
+          "Raft proposals, transactions and compaction removals are not physical PUT counts."
+        ],
+        "status": "sampled",
+        "voters": {
+          "capacity-0": {
+            "status": "measured",
+            "samples": 298,
+            "scrape_errors": 0,
+            "covered_ns": 599846582415,
+            "coverage": "0.999744304025",
+            "counter_deltas": {
+              "etcd_server_proposals_applied_total": 178861,
+              "etcd_server_proposals_committed_total": 178857,
+              "etcd_server_proposals_failed_total": 0,
+              "etcd_server_slow_apply_total": 314,
+              "etcd_server_read_indexes_failed_total": 1,
+              "etcd_server_slow_read_indexes_total": 9,
+              "etcd_server_leader_changes_seen_total": 2,
+              "etcd_network_client_grpc_received_bytes_total": 1431024516,
+              "etcd_network_client_grpc_sent_bytes_total": 3964919507
+            },
+            "gauge_bounds": {
+              "etcd_mvcc_db_total_size_in_bytes": {
+                "first": 10244096,
+                "last": 1244405760,
+                "min": 10244096,
+                "max": 1244405760
+              },
+              "etcd_mvcc_db_total_size_in_use_in_bytes": {
+                "first": 10244096,
+                "last": 757575680,
+                "min": 10244096,
+                "max": 1235341312
+              },
+              "process_resident_memory_bytes": {
+                "first": 93528064,
+                "last": 692006912,
+                "min": 93528064,
+                "max": 1083056128
+              },
+              "process_start_time_seconds": {
+                "first": "1795887323.34",
+                "last": "1795887323.34",
+                "min": "1795887323.34",
+                "max": "1795887323.34"
+              },
+              "etcd_server_is_leader": {
+                "first": 1,
+                "last": 0,
+                "min": 0,
+                "max": 1
+              },
+              "etcd_server_has_leader": {
+                "first": 1,
+                "last": 1,
+                "min": 0,
+                "max": 1
+              }
+            },
+            "histograms": {
+              "etcd_disk_wal_fsync_duration_seconds": {
+                "events": 116195,
+                "mean_seconds": "0.0031652673797667175696028228409139808081242738499935",
+                "p50_bucket_seconds": [
+                  "0.002",
+                  "0.004"
+                ],
+                "p99_bucket_seconds": [
+                  "0.008",
+                  "0.016"
+                ],
+                "p99_9_bucket_seconds": [
+                  "0.064",
+                  "0.128"
+                ]
+              },
+              "etcd_disk_backend_commit_duration_seconds": {
+                "events": 15193,
+                "mean_seconds": "0.012387151764430986704403343645099716974922661752123",
+                "p50_bucket_seconds": [
+                  "0.004",
+                  "0.008"
+                ],
+                "p99_bucket_seconds": [
+                  "0.064",
+                  "0.128"
+                ],
+                "p99_9_bucket_seconds": [
+                  "1.024",
+                  "2.048"
+                ]
+              }
+            }
+          },
+          "capacity-1": {
+            "status": "measured",
+            "samples": 298,
+            "scrape_errors": 0,
+            "covered_ns": 599847208046,
+            "coverage": "0.99974534674333333333333333333333333333333333333333",
+            "counter_deltas": {
+              "etcd_server_proposals_applied_total": 178860,
+              "etcd_server_proposals_committed_total": 178862,
+              "etcd_server_proposals_failed_total": 0,
+              "etcd_server_slow_apply_total": 302,
+              "etcd_server_read_indexes_failed_total": 0,
+              "etcd_server_slow_read_indexes_total": 6,
+              "etcd_server_leader_changes_seen_total": 2,
+              "etcd_network_client_grpc_received_bytes_total": 1354998462,
+              "etcd_network_client_grpc_sent_bytes_total": 2176176599
+            },
+            "gauge_bounds": {
+              "etcd_mvcc_db_total_size_in_bytes": {
+                "first": 10248192,
+                "last": 1244798976,
+                "min": 10248192,
+                "max": 1244798976
+              },
+              "etcd_mvcc_db_total_size_in_use_in_bytes": {
+                "first": 10248192,
+                "last": 757694464,
+                "min": 10248192,
+                "max": 1235308544
+              },
+              "process_resident_memory_bytes": {
+                "first": 64471040,
+                "last": 673705984,
+                "min": 64471040,
+                "max": 1089081344
+              },
+              "process_start_time_seconds": {
+                "first": "1795887323.34",
+                "last": "1795887323.34",
+                "min": "1795887323.34",
+                "max": "1795887323.34"
+              },
+              "etcd_server_is_leader": {
+                "first": 0,
+                "last": 1,
+                "min": 0,
+                "max": 1
+              },
+              "etcd_server_has_leader": {
+                "first": 1,
+                "last": 1,
+                "min": 1,
+                "max": 1
+              }
+            },
+            "histograms": {
+              "etcd_disk_wal_fsync_duration_seconds": {
+                "events": 114264,
+                "mean_seconds": "0.0032425443325369825666876706574249107330392774627179",
+                "p50_bucket_seconds": [
+                  "0.002",
+                  "0.004"
+                ],
+                "p99_bucket_seconds": [
+                  "0.008",
+                  "0.016"
+                ],
+                "p99_9_bucket_seconds": [
+                  "0.064",
+                  "0.128"
+                ]
+              },
+              "etcd_disk_backend_commit_duration_seconds": {
+                "events": 15223,
+                "mean_seconds": "0.012434483147802760973526900085397096498719043552519",
+                "p50_bucket_seconds": [
+                  "0.004",
+                  "0.008"
+                ],
+                "p99_bucket_seconds": [
+                  "0.064",
+                  "0.128"
+                ],
+                "p99_9_bucket_seconds": [
+                  "1.024",
+                  "2.048"
+                ]
+              }
+            }
+          },
+          "capacity-2": {
+            "status": "measured",
+            "samples": 298,
+            "scrape_errors": 0,
+            "covered_ns": 599847797364,
+            "coverage": "0.99974632894",
+            "counter_deltas": {
+              "etcd_server_proposals_applied_total": 178862,
+              "etcd_server_proposals_committed_total": 178862,
+              "etcd_server_proposals_failed_total": 0,
+              "etcd_server_slow_apply_total": 289,
+              "etcd_server_read_indexes_failed_total": 1,
+              "etcd_server_slow_read_indexes_total": 3,
+              "etcd_server_leader_changes_seen_total": 2,
+              "etcd_network_client_grpc_received_bytes_total": 1370604416,
+              "etcd_network_client_grpc_sent_bytes_total": 2504218403
+            },
+            "gauge_bounds": {
+              "etcd_mvcc_db_total_size_in_bytes": {
+                "first": 10235904,
+                "last": 1244778496,
+                "min": 10235904,
+                "max": 1244778496
+              },
+              "etcd_mvcc_db_total_size_in_use_in_bytes": {
+                "first": 10235904,
+                "last": 757780480,
+                "min": 10235904,
+                "max": 1235193856
+              },
+              "process_resident_memory_bytes": {
+                "first": 64200704,
+                "last": 680427520,
+                "min": 64200704,
+                "max": 1084108800
+              },
+              "process_start_time_seconds": {
+                "first": "1795887323.34",
+                "last": "1795887323.34",
+                "min": "1795887323.34",
+                "max": "1795887323.34"
+              },
+              "etcd_server_is_leader": {
+                "first": 0,
+                "last": 0,
+                "min": 0,
+                "max": 1
+              },
+              "etcd_server_has_leader": {
+                "first": 1,
+                "last": 1,
+                "min": 1,
+                "max": 1
+              }
+            },
+            "histograms": {
+              "etcd_disk_wal_fsync_duration_seconds": {
+                "events": 114731,
+                "mean_seconds": "0.0032015580978026808796227697832320820005055303274616",
+                "p50_bucket_seconds": [
+                  "0.002",
+                  "0.004"
+                ],
+                "p99_bucket_seconds": [
+                  "0.008",
+                  "0.016"
+                ],
+                "p99_9_bucket_seconds": [
+                  "0.064",
+                  "0.128"
+                ]
+              },
+              "etcd_disk_backend_commit_duration_seconds": {
+                "events": 15209,
+                "mean_seconds": "0.012428585567361417450193964100203826681570122953514",
+                "p50_bucket_seconds": [
+                  "0.004",
+                  "0.008"
+                ],
+                "p99_bucket_seconds": [
+                  "0.064",
+                  "0.128"
+                ],
+                "p99_9_bucket_seconds": [
+                  "1.024",
+                  "2.048"
+                ]
+              }
+            }
+          }
+        },
+        "stream_issues": {},
+        "physical_put_counter_by_voter": null
+      },
+      "etcd_put_sidecar": {
+        "basis": "per-voter wall-midpoint deltas from fully in-window scrapes",
+        "status": "sampled",
+        "stream_issues": {},
+        "voters": {
+          "capacity-0": {
+            "status": "measured",
+            "samples": 60,
+            "scrape_errors": 0,
+            "covered_ns": 590807312172,
+            "coverage": "0.98467885362",
+            "counter_deltas": {
+              "etcd_mvcc_put_total": 6013804,
+              "etcd_mvcc_txn_total": 467839,
+              "etcd_server_proposals_applied_total": 174833
+            },
+            "gauge_bounds": {
+              "etcd_mvcc_db_total_size_in_bytes": {
+                "first": 108154880,
+                "last": 1244405760,
+                "min": 108154880,
+                "max": 1244405760
+              },
+              "etcd_mvcc_db_total_size_in_use_in_bytes": {
+                "first": 108154880,
+                "last": 757575680,
+                "min": 108154880,
+                "max": 1240080384
+              },
+              "process_start_time_seconds": {
+                "first": "1795887323.34",
+                "last": "1795887323.34",
+                "min": "1795887323.34",
+                "max": "1795887323.34"
+              },
+              "etcd_server_is_leader": {
+                "first": 1,
+                "last": 0,
+                "min": 0,
+                "max": 1
+              },
+              "etcd_server_has_leader": {
+                "first": 1,
+                "last": 1,
+                "min": 1,
+                "max": 1
+              }
+            },
+            "histograms": {},
+            "put_rate_per_second": "10178.960002866753415379054097683209945103874898289",
+            "put_count_cross_checked": 6013804,
+            "put_count_coverage_at_least_80_percent": true
+          },
+          "capacity-1": {
+            "status": "measured",
+            "samples": 60,
+            "scrape_errors": 0,
+            "covered_ns": 590807575658,
+            "coverage": "0.98467929276333333333333333333333333333333333333333",
+            "counter_deltas": {
+              "etcd_mvcc_put_total": 6013804,
+              "etcd_mvcc_txn_total": 419089,
+              "etcd_server_proposals_applied_total": 174832
+            },
+            "gauge_bounds": {
+              "etcd_mvcc_db_total_size_in_bytes": {
+                "first": 108392448,
+                "last": 1244798976,
+                "min": 108392448,
+                "max": 1244798976
+              },
+              "etcd_mvcc_db_total_size_in_use_in_bytes": {
+                "first": 108392448,
+                "last": 757694464,
+                "min": 108392448,
+                "max": 1240178688
+              },
+              "process_start_time_seconds": {
+                "first": "1795887323.34",
+                "last": "1795887323.34",
+                "min": "1795887323.34",
+                "max": "1795887323.34"
+              },
+              "etcd_server_is_leader": {
+                "first": 0,
+                "last": 1,
+                "min": 0,
+                "max": 1
+              },
+              "etcd_server_has_leader": {
+                "first": 1,
+                "last": 1,
+                "min": 1,
+                "max": 1
+              }
+            },
+            "histograms": {},
+            "put_rate_per_second": "10178.955463294876178850569873475852138918309049426",
+            "put_count_cross_checked": 6013804,
+            "put_count_coverage_at_least_80_percent": true
+          },
+          "capacity-2": {
+            "status": "measured",
+            "samples": 60,
+            "scrape_errors": 0,
+            "covered_ns": 590807449398,
+            "coverage": "0.98467908233",
+            "counter_deltas": {
+              "etcd_mvcc_put_total": 6013710,
+              "etcd_mvcc_txn_total": 430073,
+              "etcd_server_proposals_applied_total": 174832
+            },
+            "gauge_bounds": {
+              "etcd_mvcc_db_total_size_in_bytes": {
+                "first": 108916736,
+                "last": 1244778496,
+                "min": 108916736,
+                "max": 1244778496
+              },
+              "etcd_mvcc_db_total_size_in_use_in_bytes": {
+                "first": 108916736,
+                "last": 757780480,
+                "min": 108916736,
+                "max": 1240133632
+              },
+              "process_start_time_seconds": {
+                "first": "1795887323.34",
+                "last": "1795887323.34",
+                "min": "1795887323.34",
+                "max": "1795887323.34"
+              },
+              "etcd_server_is_leader": {
+                "first": 0,
+                "last": 0,
+                "min": 0,
+                "max": 1
+              },
+              "etcd_server_has_leader": {
+                "first": 1,
+                "last": 1,
+                "min": 1,
+                "max": 1
+              }
+            },
+            "histograms": {},
+            "put_rate_per_second": "10178.798534323893034292278485391393842791960550533",
+            "put_count_cross_checked": 6013710,
+            "put_count_coverage_at_least_80_percent": true
+          }
+        }
+      },
+      "compaction_logs": {
+        "window_basis": "finished during Bot workload; removed history can predate it",
+        "voters": {
+          "capacity-0": {
+            "events": [
+              {
+                "revision": 1,
+                "versions_removed": 0,
+                "backend_file_bytes": 99270656,
+                "backend_in_use_bytes": 99270656,
+                "finished_at": "2026-11-28T17:36:26.361711Z",
+                "elapsed_ns": 13584,
+                "reported_duration": "13.584µs"
+              },
+              {
+                "revision": 11410,
+                "versions_removed": 35394,
+                "backend_file_bytes": 730685440,
+                "backend_in_use_bytes": 719568896,
+                "finished_at": "2026-11-28T17:37:27.588608Z",
+                "elapsed_ns": 1180294618,
+                "reported_duration": "1.180294618s"
+              },
+              {
+                "revision": 35744,
+                "versions_removed": 925024,
+                "backend_file_bytes": 1244405760,
+                "backend_in_use_bytes": 782798848,
+                "finished_at": "2026-11-28T17:38:59.753328Z",
+                "elapsed_ns": 32336899246,
+                "reported_duration": "32.336899246s"
+              },
+              {
+                "revision": 58492,
+                "versions_removed": 772203,
+                "backend_file_bytes": 1244405760,
+                "backend_in_use_bytes": 633290752,
+                "finished_at": "2026-11-28T17:39:55.073009Z",
+                "elapsed_ns": 26258494009,
+                "reported_duration": "26.258494009s"
+              },
+              {
+                "revision": 73627,
+                "versions_removed": 501228,
+                "backend_file_bytes": 1244405760,
+                "backend_in_use_bytes": 600174592,
+                "finished_at": "2026-11-28T17:40:43.276200Z",
+                "elapsed_ns": 20126590914,
+                "reported_duration": "20.126590914s"
+              },
+              {
+                "revision": 91825,
+                "versions_removed": 608576,
+                "backend_file_bytes": 1244405760,
+                "backend_in_use_bytes": 639651840,
+                "finished_at": "2026-11-28T17:41:52.734495Z",
+                "elapsed_ns": 28032754142,
+                "reported_duration": "28.032754142s"
+              },
+              {
+                "revision": 109429,
+                "versions_removed": 588073,
+                "backend_file_bytes": 1244405760,
+                "backend_in_use_bytes": 609603584,
+                "finished_at": "2026-11-28T17:42:52.556225Z",
+                "elapsed_ns": 27821429417,
+                "reported_duration": "27.821429417s"
+              },
+              {
+                "revision": 128029,
+                "versions_removed": 617383,
+                "backend_file_bytes": 1244405760,
+                "backend_in_use_bytes": 602296320,
+                "finished_at": "2026-11-28T17:43:59.896646Z",
+                "elapsed_ns": 28990128861,
+                "reported_duration": "28.990128861s"
+              },
+              {
+                "revision": 143867,
+                "versions_removed": 525136,
+                "backend_file_bytes": 1244405760,
+                "backend_in_use_bytes": 598294528,
+                "finished_at": "2026-11-28T17:44:56.915065Z",
+                "elapsed_ns": 25185575441,
+                "reported_duration": "25.185575441s"
+              },
+              {
+                "revision": 159781,
+                "versions_removed": 530652,
+                "backend_file_bytes": 1244405760,
+                "backend_in_use_bytes": 615075840,
+                "finished_at": "2026-11-28T17:45:58.555216Z",
+                "elapsed_ns": 26580810920,
+                "reported_duration": "26.58081092s"
+              }
+            ],
+            "event_count": 10,
+            "invalid_matching_lines": 0,
+            "known_versions_removed_sum": 5103669
+          },
+          "capacity-1": {
+            "events": [
+              {
+                "revision": 1,
+                "versions_removed": 0,
+                "backend_file_bytes": 99270656,
+                "backend_in_use_bytes": 99270656,
+                "finished_at": "2026-11-28T17:36:26.356552Z",
+                "elapsed_ns": 28500,
+                "reported_duration": "28.5µs"
+              },
+              {
+                "revision": 11410,
+                "versions_removed": 35394,
+                "backend_file_bytes": 730705920,
+                "backend_in_use_bytes": 719499264,
+                "finished_at": "2026-11-28T17:37:27.586940Z",
+                "elapsed_ns": 1169520266,
+                "reported_duration": "1.169520266s"
+              },
+              {
+                "revision": 35744,
+                "versions_removed": 925024,
+                "backend_file_bytes": 1244798976,
+                "backend_in_use_bytes": 783269888,
+                "finished_at": "2026-11-28T17:38:59.835252Z",
+                "elapsed_ns": 32416530721,
+                "reported_duration": "32.416530721s"
+              },
+              {
+                "revision": 58492,
+                "versions_removed": 772203,
+                "backend_file_bytes": 1244798976,
+                "backend_in_use_bytes": 634744832,
+                "finished_at": "2026-11-28T17:39:55.276831Z",
+                "elapsed_ns": 26465496088,
+                "reported_duration": "26.465496088s"
+              },
+              {
+                "revision": 73627,
+                "versions_removed": 501228,
+                "backend_file_bytes": 1244798976,
+                "backend_in_use_bytes": 599896064,
+                "finished_at": "2026-11-28T17:40:43.231912Z",
+                "elapsed_ns": 20076907559,
+                "reported_duration": "20.076907559s"
+              },
+              {
+                "revision": 91825,
+                "versions_removed": 608576,
+                "backend_file_bytes": 1244798976,
+                "backend_in_use_bytes": 641159168,
+                "finished_at": "2026-11-28T17:41:52.942221Z",
+                "elapsed_ns": 28246484286,
+                "reported_duration": "28.246484286s"
+              },
+              {
+                "revision": 109429,
+                "versions_removed": 588073,
+                "backend_file_bytes": 1244798976,
+                "backend_in_use_bytes": 609869824,
+                "finished_at": "2026-11-28T17:42:52.561958Z",
+                "elapsed_ns": 27846902486,
+                "reported_duration": "27.846902486s"
+              },
+              {
+                "revision": 128029,
+                "versions_removed": 617383,
+                "backend_file_bytes": 1244798976,
+                "backend_in_use_bytes": 600985600,
+                "finished_at": "2026-11-28T17:43:59.694779Z",
+                "elapsed_ns": 28796762898,
+                "reported_duration": "28.796762898s"
+              },
+              {
+                "revision": 143867,
+                "versions_removed": 525136,
+                "backend_file_bytes": 1244798976,
+                "backend_in_use_bytes": 599134208,
+                "finished_at": "2026-11-28T17:44:57.102763Z",
+                "elapsed_ns": 25373625931,
+                "reported_duration": "25.373625931s"
+              },
+              {
+                "revision": 159781,
+                "versions_removed": 530652,
+                "backend_file_bytes": 1244798976,
+                "backend_in_use_bytes": 612327424,
+                "finished_at": "2026-11-28T17:45:58.166492Z",
+                "elapsed_ns": 26177034481,
+                "reported_duration": "26.177034481s"
+              }
+            ],
+            "event_count": 10,
+            "invalid_matching_lines": 0,
+            "known_versions_removed_sum": 5103669
+          },
+          "capacity-2": {
+            "events": [
+              {
+                "revision": 1,
+                "versions_removed": 0,
+                "backend_file_bytes": 99274752,
+                "backend_in_use_bytes": 99274752,
+                "finished_at": "2026-11-28T17:36:26.351789Z",
+                "elapsed_ns": 21791,
+                "reported_duration": "21.791µs"
+              },
+              {
+                "revision": 11410,
+                "versions_removed": 35394,
+                "backend_file_bytes": 730710016,
+                "backend_in_use_bytes": 719618048,
+                "finished_at": "2026-11-28T17:37:27.586904Z",
+                "elapsed_ns": 1168547431,
+                "reported_duration": "1.168547431s"
+              },
+              {
+                "revision": 35744,
+                "versions_removed": 925024,
+                "backend_file_bytes": 1244778496,
+                "backend_in_use_bytes": 783859712,
+                "finished_at": "2026-11-28T17:38:59.893074Z",
+                "elapsed_ns": 32473771524,
+                "reported_duration": "32.473771524s"
+              },
+              {
+                "revision": 58492,
+                "versions_removed": 772203,
+                "backend_file_bytes": 1244778496,
+                "backend_in_use_bytes": 634671104,
+                "finished_at": "2026-11-28T17:39:55.277769Z",
+                "elapsed_ns": 26470424524,
+                "reported_duration": "26.470424524s"
+              },
+              {
+                "revision": 73627,
+                "versions_removed": 501228,
+                "backend_file_bytes": 1244778496,
+                "backend_in_use_bytes": 600207360,
+                "finished_at": "2026-11-28T17:40:43.277058Z",
+                "elapsed_ns": 20125266618,
+                "reported_duration": "20.125266618s"
+              },
+              {
+                "revision": 91825,
+                "versions_removed": 608576,
+                "backend_file_bytes": 1244778496,
+                "backend_in_use_bytes": 640270336,
+                "finished_at": "2026-11-28T17:41:52.833143Z",
+                "elapsed_ns": 28125326490,
+                "reported_duration": "28.12532649s"
+              },
+              {
+                "revision": 109429,
+                "versions_removed": 588073,
+                "backend_file_bytes": 1244778496,
+                "backend_in_use_bytes": 607453184,
+                "finished_at": "2026-11-28T17:42:52.277838Z",
+                "elapsed_ns": 27537149907,
+                "reported_duration": "27.537149907s"
+              },
+              {
+                "revision": 128029,
+                "versions_removed": 617383,
+                "backend_file_bytes": 1244778496,
+                "backend_in_use_bytes": 601563136,
+                "finished_at": "2026-11-28T17:43:59.796693Z",
+                "elapsed_ns": 28907991561,
+                "reported_duration": "28.907991561s"
+              },
+              {
+                "revision": 143867,
+                "versions_removed": 525136,
+                "backend_file_bytes": 1244778496,
+                "backend_in_use_bytes": 596807680,
+                "finished_at": "2026-11-28T17:44:56.604090Z",
+                "elapsed_ns": 24871011363,
+                "reported_duration": "24.871011363s"
+              },
+              {
+                "revision": 159781,
+                "versions_removed": 530652,
+                "backend_file_bytes": 1244778496,
+                "backend_in_use_bytes": 614367232,
+                "finished_at": "2026-11-28T17:45:58.419909Z",
+                "elapsed_ns": 26440756511,
+                "reported_duration": "26.440756511s"
+              }
+            ],
+            "event_count": 10,
+            "invalid_matching_lines": 0,
+            "known_versions_removed_sum": 5103669
+          }
+        }
+      },
+      "cadence": {
+        "window_unix_ns": [
+          1795887378115544261,
+          1795887978115544261
+        ],
+        "cadence_summary_cross_check": {
+          "all_workers_match": true,
+          "mismatches": []
+        },
+        "slowest_measured_worker": "node-3",
+        "slowest_measured_hz": "9.9433043880481180075572571898520952145483376822052",
+        "min_measured_coverage": "0.99966750883166666666666666666666666666666666666667",
+        "tick_failures_measured_workers": 0,
+        "status": "report_workload_window",
+        "stream_issues": {},
+        "coverage_reference": "finalized Bot workload window",
+        "workers": {
+          "node-0": {
+            "samples": 2355,
+            "attempts": 5986,
+            "failures": 0,
+            "successes": 5986,
+            "status": "measured",
+            "covered_ns": 599801160036,
+            "coverage": "0.99966860006",
+            "max_sample_gap_ns": 1383817955,
+            "success_hz": "9.9799740294612316770767760096116454053773099828724"
+          },
+          "node-1": {
+            "samples": 2355,
+            "attempts": 5990,
+            "failures": 0,
+            "successes": 5990,
+            "status": "measured",
+            "covered_ns": 599800627767,
+            "coverage": "0.999667712945",
+            "max_sample_gap_ns": 1386962301,
+            "success_hz": "9.9866517684387783969546550166173460873266068643514"
+          },
+          "node-2": {
+            "samples": 2355,
+            "attempts": 5981,
+            "failures": 0,
+            "successes": 5981,
+            "status": "measured",
+            "covered_ns": 599800570744,
+            "coverage": "0.99966761790666666666666666666666666666666666666667",
+            "max_sample_gap_ns": 1389913146,
+            "success_hz": "9.9716477304799728491803537302570699869270546537264"
+          },
+          "node-3": {
+            "samples": 2355,
+            "attempts": 5964,
+            "failures": 0,
+            "successes": 5964,
+            "status": "measured",
+            "covered_ns": 599800606242,
+            "coverage": "0.99966767707",
+            "max_sample_gap_ns": 1392332634,
+            "success_hz": "9.9433043880481180075572571898520952145483376822052"
+          },
+          "node-4": {
+            "samples": 2355,
+            "attempts": 5972,
+            "failures": 0,
+            "successes": 5972,
+            "status": "measured",
+            "covered_ns": 599800683803,
+            "coverage": "0.99966780633833333333333333333333333333333333333333",
+            "max_sample_gap_ns": 1394369579,
+            "success_hz": "9.9566408663206163510563142691549413288490405285754"
+          },
+          "node-5": {
+            "samples": 2355,
+            "attempts": 6001,
+            "failures": 0,
+            "successes": 6001,
+            "status": "measured",
+            "covered_ns": 599800733509,
+            "coverage": "0.99966788918166666666666666666666666666666666666667",
+            "max_sample_gap_ns": 1395450237,
+            "success_hz": "10.004989431894309437540811568650962138048371260882"
+          },
+          "node-6": {
+            "samples": 2355,
+            "attempts": 5993,
+            "failures": 0,
+            "successes": 5993,
+            "status": "measured",
+            "covered_ns": 599800589821,
+            "coverage": "0.99966764970166666666666666666666666666666666666667",
+            "max_sample_gap_ns": 1395627645,
+            "success_hz": "9.9916540625418625833545668943414468366680315932393"
+          },
+          "node-7": {
+            "samples": 2355,
+            "attempts": 10428,
+            "failures": 0,
+            "successes": 10428,
+            "status": "measured",
+            "covered_ns": 599800505299,
+            "coverage": "0.99966750883166666666666666666666666666666666666667",
+            "max_sample_gap_ns": 1395762488,
+            "success_hz": "17.385780618510235490824469359597294206146773805004"
+          }
+        },
+        "minutes": [
+          {
+            "window_unix_ns": [
+              1795887378115544261,
+              1795887438115544261
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-3",
+            "slowest_measured_hz": "15.177207443225904966441533040551993036934979011250",
+            "min_measured_coverage": "0.99710708725",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795887438115544261,
+              1795887498115544261
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-3",
+            "slowest_measured_hz": "12.526214972235560894447274233659923421611914182436",
+            "min_measured_coverage": "0.99656232711666666666666666666666666666666666666667",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795887498115544261,
+              1795887558115544261
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-1",
+            "slowest_measured_hz": "9.2718669844327078501137931448439936076042940322658",
+            "min_measured_coverage": "0.99580939631666666666666666666666666666666666666667",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795887558115544261,
+              1795887618115544261
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-0",
+            "slowest_measured_hz": "9.8059046572813338012040070119997874468748301171619",
+            "min_measured_coverage": "0.99030627085",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795887618115544261,
+              1795887678115544261
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-3",
+            "slowest_measured_hz": "9.1770533745821018793624686992657427760108355360770",
+            "min_measured_coverage": "0.99700893228333333333333333333333333333333333333333",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795887678115544261,
+              1795887738115544261
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-5",
+            "slowest_measured_hz": "8.7914788611195204814546095451252944289356577856917",
+            "min_measured_coverage": "0.99713269848333333333333333333333333333333333333333",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795887738115544261,
+              1795887798115544261
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-3",
+            "slowest_measured_hz": "8.8331729725597141329519105716315821876619014896378",
+            "min_measured_coverage": "0.99622658628333333333333333333333333333333333333333",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795887798115544261,
+              1795887858115544261
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-6",
+            "slowest_measured_hz": "8.3840536271557639840390909538707008845856638867495",
+            "min_measured_coverage": "0.99592943228333333333333333333333333333333333333333",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795887858115544261,
+              1795887918115544261
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-4",
+            "slowest_measured_hz": "8.4355269727482218270287445269171870376205383628367",
+            "min_measured_coverage": "0.99578016223333333333333333333333333333333333333333",
+            "tick_failures_measured_workers": 0
+          },
+          {
+            "window_unix_ns": [
+              1795887918115544261,
+              1795887978115544261
+            ],
+            "cadence_summary_cross_check": null,
+            "slowest_measured_worker": "node-4",
+            "slowest_measured_hz": "8.5957077076829845840809431192038718482608507767080",
+            "min_measured_coverage": "0.99466910685",
+            "tick_failures_measured_workers": 0
+          }
+        ]
+      },
+      "operation_reports": {
+        "input": {
+          "attempts": 95290,
+          "errors": 16,
+          "successful_per_second": 158.79,
+          "error_rate": 0.00016790848987301922,
+          "latency_ns": {
+            "p50": 72941092,
+            "p95": 164690766,
+            "p99": 555843533,
+            "p99_9": 1751348001,
+            "max": 2735617928
+          }
+        },
+        "observation_frame": {
+          "attempts": 95,
+          "errors": 0,
+          "successful_per_second": 0.15833333333333333,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 256188521,
+            "p95": 430222123,
+            "p99": 1918013488,
+            "p99_9": 1918013488,
+            "max": 1918013488
+          }
+        },
+        "observe": {
+          "attempts": 95000,
+          "errors": 0,
+          "successful_per_second": 158.33333333333334,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 77083,
+            "p95": 2449877,
+            "p99": 19735771,
+            "p99_9": 39732442,
+            "max": 63861608
+          }
+        },
+        "profile_tick": {
+          "attempts": 95,
+          "errors": 0,
+          "successful_per_second": 0.15833333333333333,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 1458,
+            "p95": 2666,
+            "p99": 13750,
+            "p99_9": 13750,
+            "max": 13750
+          }
+        }
+      },
+      "raw_evidence_sha256": {
+        "report.json": "64fc462b24bebc6b0f7a8275fc72dcdf1431d7315c060f9737c2d151d76a84e0",
+        "bot-schedule.json": "9fbedb05ce705430a1a46377a9c26099506fc6ba1c968963fac5456275f230d7",
+        "worker-cadence.json": "14493399c9ca96658ccd8447a30b4c4941a5edb2873691e484a2db67c6cb54ba",
+        "worker-ticks.jsonl": "9c14fd9839fd1a809a1165a95e051b977cff97eeb690e0789ce3c9b13d48c211",
+        "resource-observation.json": "4ff86deff7c6fa954013959bb5cbacc7a579ec885b29f398838b7adf22a3670a",
+        "resource-samples.jsonl": "f346b1f7ec0f96fb92b2cba6ea4277718a64cccf41fbc9ca828245fa2e1aa588",
+        "canonical-etcd-put.jsonl": "808e4a41b9ab70d58584bf604c97f433c85e6a692566a49fbf92f31e2433d5fd",
+        "canonical-verify.log": "4aae8e82fa089b3c4b80d8509165ed6744406fd723f7838ec1191118b75778b8"
+      },
+      "verifier_error": "ValueError: A1: fixed-offer rounds incomplete"
+    }
+  }
+}

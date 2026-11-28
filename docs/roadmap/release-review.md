@@ -4,6 +4,8 @@
 
 ## 当前组合验证
 
+固定独立权威可选用紧凑持久运动页。原生 etcd 与双 Worker 竞态验证覆盖共享页分批、围栏、进程重启、跨区 AOI 和显式移交。同一候选的两组十分钟对照均未通过固定供给与 18 Hz，实际 PUT 速率降幅按同一投票成员独立核算。 [长窗对照](../benchmark/phase-9-compact-motion-soak.md)
+
 标准 MMO 十分钟持续压测完成两轮，均未达到固定供给和 18 Hz 门槛。60 秒、30 秒 MVCC 保留组的全窗最慢 Worker分别为 12.988680 Hz 和 13.123781 Hz。逐分钟节拍、实际完成量及压缩记录已用两种方式核对。独立权威的原生故障测试另证实在途排空占用迁移槽时，调度租约丢失后可继续完成原 ChangeID。 [持续压测](../benchmark/phase-9-mmo-soak.md) · [在途排空硬停](../benchmark/phase-9-sticky-measured-balance.md#在途排空中的调度器硬停)
 
 发布构建 `2fbba30` 的标准 MMO 复验沿用固定独立权威和规范行预读。两轮均通过固定供给和 18 Hz 门槛。最慢 Worker 分别为 18.951186 Hz 和 18.840695 Hz，计数与节拍已用两种方式验证。独立权威自动拆合、排空和调度重启通过原生进程验收，全库常规及短竞态回归通过。 [标准 MMO 复验](../benchmark/phase-9-mmo-release-recheck.md) · [自动均衡与全库回归](../benchmark/phase-9-sticky-measured-balance.md)
@@ -79,7 +81,7 @@
 - 活 Worker 的本机专属存储连接断开时，备用 Worker 在租约过期后接管。原进程重连时拒绝旧 Epoch/Fence，断链命令按原 ID 只结算一次。三成员 MMO 当前合并版本的最慢节拍为 2.832 Hz，仍低于工程门槛。 [活 Worker 断链](../benchmark/phase-9-live-store-partition-results.md) · [三成员 MMO 复测](../benchmark/phase-9-guarded-velocity-results.md#三投票成员复测)
 
 - 本机 10,000 实体、5,000 摄像机的完整采集和 Chunk 位图样本通过节拍门槛。相同单成员场景中，完整采集 P95 为 32.931 ms，位图为 94.429 ms。大型摄像机选择默认使用完整采集，位图可按链路预算显式启用。三投票成员样本的完整采集最慢 Worker 为 19.654 Hz，位图为 19.724 Hz。 [摄像机窗口](../benchmark/phase-9-camera-chunk-coverage-results.md)
-- 三投票成员下的紧凑运动页在 4 KiB 私有部分样本中将每步 PUT 值由 385,480 B 降至 4,624 B。运行时仍使用完整权威行，页合成及跨区恢复仍需工程验证。 [隔离写入对照](../benchmark/phase-9-compact-motion-page-native-results.md)
+- 三投票成员下的紧凑运动页在 4 KiB 私有部分样本中将每步 PUT 值由 385,480 B 降至 4,624 B。默认运行路径使用完整权威行。可选固定拓扑的运行时已用真实 etcd 验证页合成及跨区恢复。 [隔离写入对照](../benchmark/phase-9-compact-motion-page-native-results.md)
 
 - 批量 Peer Ready 复用原持久事务，直接返回结果状态。三投票成员原生对照验证分配下降，每步两次存储事务。真实故障回归通过。本机 5,000 实体 MMO 复测最慢 Worker 为 3.130 Hz，仍低于 18 Hz 门槛。 [原生对照与正式窗口](../benchmark/phase-9-ready-ack-results.md)
 

@@ -1172,3 +1172,16 @@
 | Known Limitations | 容量由同机三投票成员提供。追踪定位阶段重叠，覆盖单次四 Worker 诊断。 |
 | Risks | 同机存储与 CPU 争用影响节拍。启动时各节点壁钟偏差会改变实测相位。 |
 | Next Phase | 分离存储同步延迟与 Worker 调度开销并继续热点容量验收。 |
+
+### Phase 9 · Linux WAL 介质与持久容量
+
+| 项 | 结果 |
+|---|---|
+| Completed | 完成单机 Linux 容器内普通卷与 tmpfs WAL 的四轮等量对照，以及普通卷的多边界与集中热点长窗口。 |
+| Code Changes | 容量工具增加可独立指定的临时 WAL 根，保留逐成员路径和清理顺序。附隔离容器夹具与证据校验器。 |
+| Architecture Decisions | 两组共用 Btrfs 后端卷类型及原有同步路径。普通卷结果用于持久容量，tmpfs 用于同步开销归因。 |
+| Test Results | WAL 路径及生命周期回归、Python 工具测试、Go 短竞态与静态检查通过。 |
+| Benchmark Results | 5,000 实体的两组普通卷 120 秒窗口均通过 18 Hz，最慢 Worker 分别为 19.271 和 19.646 Hz。 [实测和复现](../benchmark/phase-9-wal-media-results.md) |
+| Known Limitations | 三投票成员位于同一台机器的 Linux 环境。容量样本采用固定 Cell 布局。 |
+| Risks | 目标部署的磁盘同步延迟、跨机投票和负载集中度需按实际故障域测量。 |
+| Next Phase | 扩展 Linux 普通卷发压规模，核验带压恢复及独立物理故障域。 |

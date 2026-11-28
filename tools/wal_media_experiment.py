@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Repeat a loopback capacity run while changing only the mounted WAL medium."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import uuid
+
+
+PYTHON = "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+ETCD = "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5"
+WAL = "/bench-wal"
+BACKEND = "/bench-data"
+WAL_BYTES = 2 * 1024**3
+
+GO_WRAPPER = """#!/usr/bin/env python3
+import pathlib
+import shutil
+import sys
+
+args = sys.argv[1:]
+if len(args) != 5 or args[:3] != ["build", "-trimpath", "-o"] or args[4] not in ("./cmd/worldd", "./cmd/bot"):
+    sys.exit("unexpected compiler command in prebuilt capacity fixture")
+shutil.copy2(pathlib.Path("/fixture/bin") / pathlib.Path(args[4]).name, args[3])
+"""
+
+MOUNTS = """import json
+import os
+from pathlib import Path
+import platform
+import subprocess
+import sys
+
+wal, data = "/bench-wal", "/bench-data"
+table = {}
+for line in Path("/proc/self/mountinfo").read_text().splitlines():
+    left, right = line.split(" - ", 1)
+    target = left.split()[4]
+    if target in (wal, data):
+        table[target] = right.split()[0]
+if len(table) != 2 or table[data] == "tmpfs" or (table[wal] == "tmpfs") != (sys.argv[1] == "memory"):
+    sys.exit("unexpected benchmark mount layout")
+out = {"wal_mount": wal, "backend_mount": data, "wal_fs": table[wal], "backend_fs": table[data],
+       "wal_bytes": os.statvfs(wal).f_frsize * os.statvfs(wal).f_blocks,
+       "backend_bytes": os.statvfs(data).f_frsize * os.statvfs(data).f_blocks,
+       "kernel": platform.release(), "system": platform.system(), "machine": platform.machine(),
+       "python_version": platform.python_version(), "gomaxprocs": os.environ["GOMAXPROCS"],
+       "etcd_version": subprocess.check_output(["/fixture/bin/etcd", "--version"], text=True).strip()}
+Path("/evidence/storage-layout.json").write_text(json.dumps(out, indent=2) + "\\n")
+"""
+
+ENTRYPOINT = """python3 -B /fixture/mounts.py "$1"
+shift
+exec python3 -B /fixture/tools/capacity.py "$@"
+"""
+
+
+def check(command, **kwargs):
+    return subprocess.check_output(command, text=True, **kwargs).strip()
+
+
+def stage_fixture(src, root, etcd):
+    if check(["git", "status", "--porcelain"], cwd=src):
+        raise ValueError("a clean Git checkout is required")
+    revision = check(["git", "rev-parse", "HEAD"], cwd=src)
+    fixture = root / "fixture"
+    binary = fixture / "bin"
+    binary.mkdir(parents=True)
+    shutil.copytree(src / "tools", fixture / "tools", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy2(etcd, binary / "etcd")
+    (fixture / "mounts.py").write_text(MOUNTS)
+    wrapper = binary / "go"
+    wrapper.write_text(GO_WRAPPER)
+    wrapper.chmod(0o700)
+    env = dict(os.environ, CGO_ENABLED="0", GOOS="linux", GOARCH="arm64",
+               GOMAXPROCS="4", GOTOOLCHAIN="local")
+    for command in ("worldd", "bot"):
+        subprocess.run(["go", "build", "-trimpath", "-o", str(binary / command), f"./cmd/{command}"],
+                       cwd=src, env=env, check=True, timeout=90)
+    digests = {}
+    for command in ("worldd", "bot", "etcd"):
+        with (binary / command).open("rb") as stream:
+            digests[command] = hashlib.file_digest(stream, "sha256").hexdigest()
+    image_ids = {name: check(["docker", "image", "inspect", "--format", "{{.Id}}", image], timeout=15)
+                 for name, image in (("python", PYTHON), ("etcd", ETCD))}
+    metadata = {"commit": revision, "sha256": digests, "gomaxprocs": 4,
+                "versions": {"go": check(["go", "version"], cwd=src),
+                             "docker": check(["docker", "info", "--format",
+                                "{{.ServerVersion}} {{.OSType}} {{.Architecture}} {{.OperatingSystem}} {{.KernelVersion}} {{.NCPU}} {{.MemTotal}}"],
+                                timeout=20)},
+                "images": {"python": PYTHON, "etcd": ETCD, "ids": image_ids}}
+    (root / "build.json").write_text(json.dumps(metadata, indent=2) + "\n")
+    return fixture
+
+
+def run_case(fixture, root, label, mode):
+    evidence = root / label
+    evidence.mkdir(mode=0o700)
+    memory = label.startswith("B")
+    token = "dwe-wal-" + uuid.uuid4().hex
+    volumes = [token + "-data"] + ([] if memory else [token + "-wal"])
+    allocated = []
+    command = [
+        "docker", "run", "--rm", "--pull", "never", "--name", token,
+        "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+        "--init",
+        "--mount", f"type=bind,src={fixture},dst=/fixture,readonly",
+        "--mount", f"type=bind,src={evidence},dst=/evidence",
+        "--mount", f"type=volume,src={volumes[0]},dst={BACKEND},volume-nocopy",
+        "--mount", f"type=tmpfs,dst={WAL},tmpfs-size={WAL_BYTES}" if memory
+                   else f"type=volume,src={volumes[1]},dst={WAL},volume-nocopy",
+        "-e", f"TMPDIR={BACKEND}", "-e", "GOMAXPROCS=4",
+        "-e", "PATH=/fixture/bin:/usr/local/bin:/usr/bin:/bin", "-e", "PYTHONDONTWRITEBYTECODE=1",
+        "--entrypoint", "/bin/sh", PYTHON, "-ec", ENTRYPOINT, "capacity", "memory" if memory else "disk",
+    ]
+    workers, entities, movers, length, rounds, parallelism = (
+        ("4", "512", "32", "20s", "2s", "8") if mode == "pilot"
+        else ("8", "5000", "256", "60s" if mode == "formal" else "120s", "5s", "16"))
+    distribution = "hotspot" if mode == "durable-hotspot" else "cross-all"
+    args = [
+        "--output", "/evidence/capacity", "--scenarios", "mmo", "--workers", workers,
+        "--etcd-members", "3", "--etcd-wal-root", WAL, "--entities", entities,
+        "--observers", movers, "--movers", movers, "--duration", length, "--round-interval", rounds,
+        "--max-bot-start-lag-ms", "250", "--batch-aoi", "--revisioned-work-index",
+        "--fused-work-tick-read", "--revision-hinted-work-tick-read", "--durable-tick-parallelism", "8",
+        "--world-size", "4096", "--chunk-size", "16", "--tick-hz", "20", "--tick-sample-ms", "250",
+        "--min-worker-tick-hz", "18", "--seed", "42", "--timeout", "180",
+        "--mmo-distribution", distribution, "--parallelism", parallelism, "--aoi-limit", "512",
+        "--durable-handoff-batch", "--durable-target-commit", "--durable-motion-batch-size", "94",
+        "--etcd-sample-ms", "2000",
+    ]
+    (evidence / "command.json").write_text(json.dumps([*command, *args], indent=2) + "\n")
+    try:
+        for name in volumes:
+            if check(["docker", "volume", "create", "--label", f"dwe.wal-fixture={token}", name], timeout=20) != name:
+                raise ValueError("unexpected test volume identity")
+            allocated.append(name)
+        print(f"{label} started ({'tmpfs' if memory else 'volume'})", flush=True)
+        with (evidence / "capacity.log").open("w") as log:
+            try:
+                result = subprocess.run([*command, *args], stdout=log, stderr=subprocess.STDOUT, timeout=260)
+            except (subprocess.TimeoutExpired, KeyboardInterrupt):
+                subprocess.run(["docker", "rm", "-f", token], capture_output=True, timeout=20)
+                raise
+        (evidence / "capacity.exit").write_text(str(result.returncode) + "\n")
+        print(f"{label} exited {result.returncode}", flush=True)
+        report = evidence / "capacity" / f"mmo-{workers}" / "report.json"
+        if result.returncode not in (0, 1) or not report.is_file() or not report.stat().st_size:
+            raise RuntimeError(f"{label} did not reach the workload window; see {evidence/'capacity.log'}")
+    finally:
+        if allocated:
+            removed = check(["docker", "volume", "rm", *allocated], timeout=20).splitlines()
+            if sorted(removed) != sorted(allocated):
+                raise RuntimeError("a temporary benchmark volume was not cleaned up")
+            (evidence / "volumes-cleaned.txt").write_text("\n".join(removed) + "\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--etcd", type=Path, required=True)
+    parser.add_argument("--mode", choices=("pilot", "formal", "durable-cross", "durable-hotspot"), required=True)
+    args = parser.parse_args()
+    root = args.output.resolve()
+    root.mkdir(mode=0o700)
+    fixture = stage_fixture(args.source.resolve(), root, args.etcd.resolve(strict=True))
+    labels = {"pilot": ("A1", "B1"), "formal": ("A1", "B1", "B2", "A2"),
+              "durable-cross": ("A1",), "durable-hotspot": ("A1",)}
+    for label in labels[args.mode]:
+        run_case(fixture, root, label, args.mode)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,173 @@
+cc4c8be63cd7f5cb83575b746fd3ac82e81be616
+Python 3.14.7
+test_store_processes_use_the_same_bootstrap_and_distinct_data (capacity_etcd_test.CapacityEtcdTests.test_store_processes_use_the_same_bootstrap_and_distinct_data) ... ok
+test_wal_paths_are_absolute_per_voter_and_cleaned_after_shutdown (capacity_etcd_test.CapacityEtcdTests.test_wal_paths_are_absolute_per_voter_and_cleaned_after_shutdown) ... ok
+test_wal_root_must_exist_before_build_or_service_start (capacity_etcd_test.CapacityEtcdTests.test_wal_root_must_exist_before_build_or_service_start) ... ok
+test_cli_applies_to_mmo_worker_and_report_in_mixed_run (capacity_hybrid_cadence_test.CapacityHybridCadenceTests.test_cli_applies_to_mmo_worker_and_report_in_mixed_run) ... ok
+test_cli_rejects_slg_only_and_out_of_bounds_before_launch (capacity_hybrid_cadence_test.CapacityHybridCadenceTests.test_cli_rejects_slg_only_and_out_of_bounds_before_launch) ... ok
+test_cli_requires_an_event_interval_for_coalescing (capacity_hybrid_cadence_test.CapacityHybridCadenceTests.test_cli_requires_an_event_interval_for_coalescing) ... ok
+test_mesh_config_accepts_older_namespaces_and_keeps_default (capacity_hybrid_cadence_test.CapacityHybridCadenceTests.test_mesh_config_accepts_older_namespaces_and_keeps_default) ... ok
+test_ns_conversion_fits_go_duration (capacity_hybrid_cadence_test.CapacityHybridCadenceTests.test_ns_conversion_fits_go_duration) ... ok
+test_capture_waits_for_the_start_marker (capacity_profile_test.WorkerProfileTests.test_capture_waits_for_the_start_marker) ... ok
+test_ending_the_bot_without_a_marker_skips_the_request (capacity_profile_test.WorkerProfileTests.test_ending_the_bot_without_a_marker_skips_the_request) ... ok
+test_failure_preserves_metadata_without_profile (capacity_profile_test.WorkerProfileTests.test_failure_preserves_metadata_without_profile) ... ok
+test_fetch_uses_direct_loopback_and_checks_response_bounds (capacity_profile_test.WorkerProfileTests.test_fetch_uses_direct_loopback_and_checks_response_bounds) ... ok
+test_only_valid_contained_profiles_are_published (capacity_profile_test.WorkerProfileTests.test_only_valid_contained_profiles_are_published) ... ok
+test_capacity_cases_propagate_selected_limits_and_share_workload_marker (capacity_resources_test.CapacityResourceTests.test_capacity_cases_propagate_selected_limits_and_share_workload_marker) ... ok
+test_capture_waits_for_marker_and_has_a_fixed_memory_budget (capacity_resources_test.CapacityResourceTests.test_capture_waits_for_marker_and_has_a_fixed_memory_budget) ... ok
+test_etcd_probe_keeps_only_storage_and_process_series (capacity_resources_test.CapacityResourceTests.test_etcd_probe_keeps_only_storage_and_process_series) ... ok
+test_evidence_excludes_preparation_and_crossing_window_samples (capacity_resources_test.CapacityResourceTests.test_evidence_excludes_preparation_and_crossing_window_samples) ... ok
+test_failed_observations_are_evidence_but_no_success_is_unavailable (capacity_resources_test.CapacityResourceTests.test_failed_observations_are_evidence_but_no_success_is_unavailable) ... ok
+test_one_ps_sample_tracks_real_pid_lifetime_and_preserves_cpu_time (capacity_resources_test.CapacityResourceTests.test_one_ps_sample_tracks_real_pid_lifetime_and_preserves_cpu_time) ... ok
+test_only_explicit_overrides_create_a_role_environment (capacity_resources_test.CapacityResourceTests.test_only_explicit_overrides_create_a_role_environment) ... ok
+test_sample_arguments_are_opt_in_with_a_low_rate_floor (capacity_resources_test.CapacityResourceTests.test_sample_arguments_are_opt_in_with_a_low_rate_floor) ... ok
+test_storage_override_preserves_quorum_bootstrap_and_retention (capacity_resources_test.CapacityResourceTests.test_storage_override_preserves_quorum_bootstrap_and_retention) ... ok
+test_capacity_keeps_worker_and_bot_reports_when_pacing_fails (capacity_round_schedule_test.BotRoundScheduleTests.test_capacity_keeps_worker_and_bot_reports_when_pacing_fails) ... ok
+test_fixed_window_and_exact_start_lag_threshold (capacity_round_schedule_test.BotRoundScheduleTests.test_fixed_window_and_exact_start_lag_threshold) ... ok
+test_fractional_and_sample_windows (capacity_round_schedule_test.BotRoundScheduleTests.test_fractional_and_sample_windows) ... ok
+test_go_duration_is_canonicalized_to_exact_nanoseconds (capacity_round_schedule_test.BotRoundScheduleTests.test_go_duration_is_canonicalized_to_exact_nanoseconds) ... ok
+test_malformed_counters_cannot_pass (capacity_round_schedule_test.BotRoundScheduleTests.test_malformed_counters_cannot_pass) ... ok
+test_partial_and_overlapping_slots_have_exact_counts (capacity_round_schedule_test.BotRoundScheduleTests.test_partial_and_overlapping_slots_have_exact_counts) ... ok
+test_bitmap_flag_reaches_only_the_slg_bot (capacity_slg_policy_test.CapacitySLGPolicyTests.test_bitmap_flag_reaches_only_the_slg_bot) ... ok
+test_bitmap_flag_requires_an_slg_scenario (capacity_slg_policy_test.CapacitySLGPolicyTests.test_bitmap_flag_requires_an_slg_scenario) ... ok
+test_coalesced_hybrid_counter_is_optional_and_preserves_precision (capacity_ticks_test.WorkerTickEvidenceTests.test_coalesced_hybrid_counter_is_optional_and_preserves_precision) ... ok
+test_configured_event_poll_reports_a_missing_series (capacity_ticks_test.WorkerTickEvidenceTests.test_configured_event_poll_reports_a_missing_series) ... ok
+test_counter_parser_rejects_missing_repeated_and_invalid_values (capacity_ticks_test.WorkerTickEvidenceTests.test_counter_parser_rejects_missing_repeated_and_invalid_values) ... ok
+test_durable_tick_stage_parser_keeps_only_known_complete_pairs (capacity_ticks_test.WorkerTickEvidenceTests.test_durable_tick_stage_parser_keeps_only_known_complete_pairs) ... ok
+test_event_poll_sampling_keeps_exact_optional_counters (capacity_ticks_test.WorkerTickEvidenceTests.test_event_poll_sampling_keeps_exact_optional_counters) ... ok
+test_fused_work_read_duration_uses_the_formal_window (capacity_ticks_test.WorkerTickEvidenceTests.test_fused_work_read_duration_uses_the_formal_window) ... ok
+test_gate_checks_restarts_missing_data_errors_and_partial_coverage (capacity_ticks_test.WorkerTickEvidenceTests.test_gate_checks_restarts_missing_data_errors_and_partial_coverage) ... ok
+test_handoff_stages_and_prepare_parts_share_the_tick_window (capacity_ticks_test.WorkerTickEvidenceTests.test_handoff_stages_and_prepare_parts_share_the_tick_window) ... ok
+test_independent_event_rates_share_the_tick_window (capacity_ticks_test.WorkerTickEvidenceTests.test_independent_event_rates_share_the_tick_window) ... ok
+test_invalid_optional_event_rates_do_not_fail_tick_gate (capacity_ticks_test.WorkerTickEvidenceTests.test_invalid_optional_event_rates_do_not_fail_tick_gate) ... ok
+test_motion_batch_counters_are_optional_and_preserve_integers (capacity_ticks_test.WorkerTickEvidenceTests.test_motion_batch_counters_are_optional_and_preserve_integers) ... ok
+test_motion_lock_parser_is_optional_and_requires_both_counters (capacity_ticks_test.WorkerTickEvidenceTests.test_motion_lock_parser_is_optional_and_requires_both_counters) ... ok
+test_motion_means_use_same_window_and_keep_legacy_workers_compatible (capacity_ticks_test.WorkerTickEvidenceTests.test_motion_means_use_same_window_and_keep_legacy_workers_compatible) ... ok
+test_motion_wait_anomalies_do_not_change_tick_gate (capacity_ticks_test.WorkerTickEvidenceTests.test_motion_wait_anomalies_do_not_change_tick_gate) ... ok
+test_rates_cover_only_complete_scrapes_inside_workload (capacity_ticks_test.WorkerTickEvidenceTests.test_rates_cover_only_complete_scrapes_inside_workload) ... ok
+test_replica_lease_gauges_are_optional_and_preserve_zero (capacity_ticks_test.WorkerTickEvidenceTests.test_replica_lease_gauges_are_optional_and_preserve_zero) ... ok
+test_revision_hint_counters_are_bounded_and_optional (capacity_ticks_test.WorkerTickEvidenceTests.test_revision_hint_counters_are_bounded_and_optional) ... ok
+test_stage_means_and_issues_are_isolated_in_cadence_window (capacity_ticks_test.WorkerTickEvidenceTests.test_stage_means_and_issues_are_isolated_in_cadence_window) ... ok
+test_untrusted_motion_wait_windows_omit_means (capacity_ticks_test.WorkerTickEvidenceTests.test_untrusted_motion_wait_windows_omit_means) ... ok
+test_marks_only_transient_status (gateway_recovery_acceptance_test.RecoveryTests.test_marks_only_transient_status) ... ok
+test_nonce_must_belong_to_this_run (gateway_recovery_acceptance_test.RecoveryTests.test_nonce_must_belong_to_this_run) ... ok
+test_rejects_wrong_gateway_scope_before_join (gateway_recovery_acceptance_test.RecoveryTests.test_rejects_wrong_gateway_scope_before_join) ... ok
+test_requires_receipts_and_exact_cutover (gateway_recovery_acceptance_test.RecoveryTests.test_requires_receipts_and_exact_cutover) ... ok
+test_validates_original_reliable_baseline_and_position (gateway_recovery_acceptance_test.RecoveryTests.test_validates_original_reliable_baseline_and_position) ... ok
+test_cadence_without_threshold_rejects_wrong_incarnation_during_workload (remote_acceptance_test.RemoteAcceptanceTests.test_cadence_without_threshold_rejects_wrong_incarnation_during_workload) ... ok
+test_default_validation_uses_no_network (remote_acceptance_test.RemoteAcceptanceTests.test_default_validation_uses_no_network) ... ok
+test_duplicate_hardware_id_normalized (remote_acceptance_test.RemoteAcceptanceTests.test_duplicate_hardware_id_normalized) ... ok
+test_explicit_schedule_preserves_missed_rounds_and_raw_failure (remote_acceptance_test.RemoteAcceptanceTests.test_explicit_schedule_preserves_missed_rounds_and_raw_failure) ... ok
+test_legacy_metrics_without_cadence_are_explicitly_unverified (remote_acceptance_test.RemoteAcceptanceTests.test_legacy_metrics_without_cadence_are_explicitly_unverified) ... ok
+test_live_cell_mismatch_stops_preflight (remote_acceptance_test.RemoteAcceptanceTests.test_live_cell_mismatch_stops_preflight) ... ok
+test_remote_rejects_loopback_and_same_ip_aliases (remote_acceptance_test.RemoteAcceptanceTests.test_remote_rejects_loopback_and_same_ip_aliases) ... ok
+test_report_binds_requested_shape_and_real_operation_counts (remote_acceptance_test.RemoteAcceptanceTests.test_report_binds_requested_shape_and_real_operation_counts) ... ok
+test_request_exposes_http_status_without_error_body (remote_acceptance_test.RemoteAcceptanceTests.test_request_exposes_http_status_without_error_body) ... ok
+test_same_host_wrong_worker_or_missing_identity_stops_before_workload (remote_acceptance_test.RemoteAcceptanceTests.test_same_host_wrong_worker_or_missing_identity_stops_before_workload) ... ok
+test_slg_binds_camera_offers_and_allows_state_driven_march_counts (remote_acceptance_test.RemoteAcceptanceTests.test_slg_binds_camera_offers_and_allows_state_driven_march_counts) ... ok
+test_tick_gate_failure_preserves_cross_cell_evidence (remote_acceptance_test.RemoteAcceptanceTests.test_tick_gate_failure_preserves_cross_cell_evidence) ... ok
+test_unpaced_timing_can_finish_last_round_early_or_overrun (remote_acceptance_test.RemoteAcceptanceTests.test_unpaced_timing_can_finish_last_round_early_or_overrun) ... ok
+test_worker_identity_decodes_prometheus_and_rejects_invalid_labels (remote_acceptance_test.RemoteAcceptanceTests.test_worker_identity_decodes_prometheus_and_rejects_invalid_labels) ... ok
+test_rejects_restart_and_does_not_fill_missing_scrapes (worker_tick_round_phase_test.TickRoundPhaseTest.test_rejects_restart_and_does_not_fill_missing_scrapes) ... ok
+test_weights_cadence_by_elapsed_time_and_excludes_crossing_scrapes (worker_tick_round_phase_test.TickRoundPhaseTest.test_weights_cadence_by_elapsed_time_and_excludes_crossing_scrapes) ... ok
+
+----------------------------------------------------------------------
+Ran 70 tests in 0.091s
+
+OK
+go version go1.27.1 darwin/arm64
+ok  	distributed_world_engine/cmd/bot	1.619s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	1.469s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	1.510s
+ok  	distributed_world_engine/engine/entity	1.830s
+ok  	distributed_world_engine/engine/foundation	1.511s
+ok  	distributed_world_engine/engine/ghost	1.577s
+ok  	distributed_world_engine/engine/interest	1.555s
+ok  	distributed_world_engine/engine/movement	1.588s
+ok  	distributed_world_engine/engine/partition	1.597s
+ok  	distributed_world_engine/engine/profile	1.586s
+ok  	distributed_world_engine/engine/simulation	1.573s
+ok  	distributed_world_engine/engine/spatial	1.536s
+ok  	distributed_world_engine/engine/world	1.534s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.563s
+ok  	distributed_world_engine/internal/authority	3.563s
+ok  	distributed_world_engine/internal/authoritykv	4.723s
+ok  	distributed_world_engine/internal/gateway	2.226s
+ok  	distributed_world_engine/internal/meshdir	2.484s
+ok  	distributed_world_engine/internal/meshnode	6.465s
+ok  	distributed_world_engine/internal/meshreplica	1.603s
+ok  	distributed_world_engine/internal/ops	1.450s
+ok  	distributed_world_engine/internal/profilemesh	1.756s
+ok  	distributed_world_engine/internal/telemetry	1.605s
+ok  	distributed_world_engine/internal/workload	1.827s
+ok  	distributed_world_engine/profiles/mmo	1.453s
+ok  	distributed_world_engine/profiles/slg	1.832s
+ok  	distributed_world_engine/protocol/mesh	1.589s
+ok  	distributed_world_engine/tests/chaos	1.777s
+ok  	distributed_world_engine/tests/distributed	1.530s
+ok  	distributed_world_engine/tests/integration	1.917s
+
+Source checks exited successfully, including go vet ./...
+
+Pilot
+A1 node-2 19.723 Hz; inputs=320; motion_rows=12371; gate_exit=0; leader=capacity-2
+  capacity-0 follower wal_fsync: n=1511 mean=4.228 ms p99=(0.008, 0.016] s; backend_commit: n=166 mean=7.812 ms p99=(0.016, 0.032] s
+  capacity-1 follower wal_fsync: n=1516 mean=4.298 ms p99=(0.008, 0.016] s; backend_commit: n=167 mean=7.620 ms p99=(0.016, 0.032] s
+  capacity-2 leader wal_fsync: n=1490 mean=3.373 ms p99=(0.008, 0.016] s; backend_commit: n=165 mean=8.071 ms p99=(0.016, 0.032] s
+B1 node-2 19.980 Hz; inputs=320; motion_rows=12471; gate_exit=0; leader=capacity-2
+  capacity-0 follower wal_fsync: n=1396 mean=0.001 ms p99=(0, 0.001] s; backend_commit: n=164 mean=8.768 ms p99=(0.016, 0.032] s
+  capacity-1 follower wal_fsync: n=1382 mean=0.001 ms p99=(0, 0.001] s; backend_commit: n=164 mean=8.759 ms p99=(0.016, 0.032] s
+  capacity-2 leader wal_fsync: n=1416 mean=0.002 ms p99=(0, 0.001] s; backend_commit: n=164 mean=8.737 ms p99=(0.016, 0.032] s
+
+Formal crossover
+A1 node-1 19.296 Hz; inputs=3072; motion_rows=293765; gate_exit=0; leader=capacity-1
+  capacity-0 follower wal_fsync: n=10138 mean=2.633 ms p99=(0.008, 0.016] s; backend_commit: n=533 mean=8.310 ms p99=(0.032, 0.064] s
+  capacity-1 leader wal_fsync: n=10095 mean=2.199 ms p99=(0.008, 0.016] s; backend_commit: n=533 mean=8.315 ms p99=(0.032, 0.064] s
+  capacity-2 follower wal_fsync: n=10103 mean=2.634 ms p99=(0.008, 0.016] s; backend_commit: n=533 mean=8.465 ms p99=(0.032, 0.064] s
+B1 node-6 19.801 Hz; inputs=3072; motion_rows=300450; gate_exit=0; leader=capacity-1
+  capacity-0 follower wal_fsync: n=10543 mean=0.001 ms p99=(0, 0.001] s; backend_commit: n=531 mean=8.539 ms p99=(0.016, 0.032] s
+  capacity-1 leader wal_fsync: n=11446 mean=0.001 ms p99=(0, 0.001] s; backend_commit: n=531 mean=8.582 ms p99=(0.032, 0.064] s
+  capacity-2 follower wal_fsync: n=10552 mean=0.001 ms p99=(0, 0.001] s; backend_commit: n=531 mean=8.478 ms p99=(0.032, 0.064] s
+B2 node-5 19.986 Hz; inputs=3072; motion_rows=303868; gate_exit=0; leader=capacity-2
+  capacity-0 follower wal_fsync: n=10686 mean=0.001 ms p99=(0, 0.001] s; backend_commit: n=535 mean=7.569 ms p99=(0.008, 0.016] s
+  capacity-1 follower wal_fsync: n=10573 mean=0.001 ms p99=(0, 0.001] s; backend_commit: n=535 mean=7.558 ms p99=(0.008, 0.016] s
+  capacity-2 leader wal_fsync: n=11543 mean=0.001 ms p99=(0, 0.001] s; backend_commit: n=535 mean=7.651 ms p99=(0.008, 0.016] s
+A2 node-4 19.727 Hz; inputs=3072; motion_rows=299419; gate_exit=0; leader=capacity-2
+  capacity-0 follower wal_fsync: n=10159 mean=2.558 ms p99=(0.004, 0.008] s; backend_commit: n=543 mean=6.484 ms p99=(0.016, 0.032] s
+  capacity-1 follower wal_fsync: n=10157 mean=2.553 ms p99=(0.004, 0.008] s; backend_commit: n=544 mean=6.377 ms p99=(0.016, 0.032] s
+  capacity-2 leader wal_fsync: n=10196 mean=2.090 ms p99=(0.004, 0.008] s; backend_commit: n=543 mean=6.515 ms p99=(0.016, 0.032] s
+
+Ordinary volume, long cross-edge window
+A1 node-5 19.271 Hz; inputs=6144; motion_rows=587626; gate_exit=0; leader=capacity-0
+  capacity-0 leader wal_fsync: n=21648 mean=2.204 ms p99=(0.004, 0.008] s; backend_commit: n=1088 mean=8.320 ms p99=(0.032, 0.064] s
+  capacity-1 follower wal_fsync: n=21642 mean=2.707 ms p99=(0.004, 0.008] s; backend_commit: n=1083 mean=8.648 ms p99=(0.064, 0.128] s
+  capacity-2 follower wal_fsync: n=21704 mean=2.705 ms p99=(0.004, 0.008] s; backend_commit: n=1087 mean=8.291 ms p99=(0.032, 0.064] s
+  0 to  30 s min 19.402 Hz
+ 30 to  60 s min 19.634 Hz
+ 60 to  90 s min 18.904 Hz
+ 90 to 120 s min 19.064 Hz
+
+Ordinary volume, long hotspot window
+A1 node-1 19.646 Hz; inputs=6144; motion_rows=601280; gate_exit=0; leader=capacity-0
+  capacity-0 leader wal_fsync: n=14175 mean=2.299 ms p99=(0.004, 0.008] s; backend_commit: n=1108 mean=6.306 ms p99=(0.016, 0.032] s
+  capacity-1 follower wal_fsync: n=13932 mean=3.103 ms p99=(0.004, 0.008] s; backend_commit: n=1106 mean=6.289 ms p99=(0.016, 0.032] s
+  capacity-2 follower wal_fsync: n=13920 mean=3.127 ms p99=(0.004, 0.008] s; backend_commit: n=1105 mean=6.582 ms p99=(0.016, 0.032] s
+
+Reproduction check using the archived runner and verifier
+A1 started (volume)
+A1 exited 0
+B1 started (tmpfs)
+B1 exited 0
+A1 node-3 19.924 Hz; inputs=320; motion_rows=12384; gate_exit=0; leader=capacity-1
+  capacity-0 follower wal_fsync: n=1472 mean=3.852 ms p99=(0.004, 0.008] s; backend_commit: n=167 mean=7.056 ms p99=(0.008, 0.016] s
+  capacity-1 leader wal_fsync: n=1431 mean=3.164 ms p99=(0.004, 0.008] s; backend_commit: n=167 mean=6.758 ms p99=(0.008, 0.016] s
+  capacity-2 follower wal_fsync: n=1463 mean=3.883 ms p99=(0.008, 0.016] s; backend_commit: n=168 mean=6.494 ms p99=(0.008, 0.016] s
+B1 node-3 19.948 Hz; inputs=320; motion_rows=12384; gate_exit=0; leader=capacity-0
+  capacity-0 leader wal_fsync: n=1392 mean=0.001 ms p99=(0, 0.001] s; backend_commit: n=166 mean=7.464 ms p99=(0.016, 0.032] s
+  capacity-1 follower wal_fsync: n=1332 mean=0.001 ms p99=(0, 0.001] s; backend_commit: n=166 mean=7.400 ms p99=(0.008, 0.016] s
+  capacity-2 follower wal_fsync: n=1338 mean=0.001 ms p99=(0, 0.001] s; backend_commit: n=166 mean=6.868 ms p99=(0.008, 0.016] s

@@ -220,17 +220,18 @@ func reserveLocalAddresses(t *testing.T, count int) []string {
 	return addrs
 }
 
-func startNativeEtcd(t *testing.T, binary, dir, clientURL, peerURL string) func() {
+func startNativeEtcd(t *testing.T, binary, dir, clientURL, peerURL string, extraArgs ...string) func() {
 	t.Helper()
-	process := launchNativeEtcd(t, binary, dir,
+	args := []string{
 		"--name=authoritykv",
-		"--data-dir="+filepath.Join(dir, "data"),
-		"--listen-client-urls="+clientURL,
-		"--advertise-client-urls="+clientURL,
-		"--listen-peer-urls="+peerURL,
-		"--initial-advertise-peer-urls="+peerURL,
-		"--initial-cluster=authoritykv="+peerURL,
-	)
+		"--data-dir=" + filepath.Join(dir, "data"),
+		"--listen-client-urls=" + clientURL,
+		"--advertise-client-urls=" + clientURL,
+		"--listen-peer-urls=" + peerURL,
+		"--initial-advertise-peer-urls=" + peerURL,
+		"--initial-cluster=authoritykv=" + peerURL,
+	}
+	process := launchNativeEtcd(t, binary, dir, append(args, extraArgs...)...)
 	client, err := NewEtcd([]string{clientURL}, nil)
 	if err != nil {
 		t.Fatal(err)

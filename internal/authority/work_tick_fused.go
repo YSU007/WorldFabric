@@ -12,8 +12,21 @@ import (
 const (
 	workTickMarkerPage = 2048
 	// The remaining operations hold the marker range and both control keys.
-	maxFusedWorkHot = authoritykv.MaxReadBatch - 3
+	fusedWorkReservedOps = 3
+	maxFusedWorkHot      = authoritykv.MaxReadBatch - fusedWorkReservedOps
 )
+
+func fusedWorkHotLimit(backend authoritykv.ScopedStore) int {
+	provider, ok := backend.(interface{ FusedReadBudget() int })
+	if !ok {
+		return maxFusedWorkHot
+	}
+	budget := provider.FusedReadBudget()
+	if budget < authoritykv.MaxReadBatch || budget > authoritykv.MaxFusedReadBudget {
+		return maxFusedWorkHot
+	}
+	return budget - fusedWorkReservedOps
+}
 
 type fusedWorkSnapshot struct {
 	revision int64
@@ -26,8 +39,8 @@ func (w *WorkIndex) readFusedWork(ctx context.Context, prefix string, topology *
 	prior *workCache, stats *WorkTickSampleStats,
 ) (fusedWorkSnapshot, error) {
 	backend, ok := w.store.kv.(authoritykv.PrefixExactStore)
-	if !ok || prior == nil || !prior.trackHot || prior.node != topology.actor.Node ||
-		prior.markers > workTickMarkerPage || len(prior.hot) > maxFusedWorkHot {
+	if !ok || prior == nil || prior.hotLimit == 0 || prior.node != topology.actor.Node ||
+		prior.markers > workTickMarkerPage || len(prior.hot) > prior.hotLimit {
 		return fusedWorkSnapshot{}, nil
 	}
 	request := make([]string, 0, len(prior.hot)+2)

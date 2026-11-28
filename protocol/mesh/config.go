@@ -18,6 +18,8 @@ import (
 
 const (
 	maxDurableTickParallelism = 32
+	minFusedWorkReadBudget    = 96
+	maxFusedWorkReadBudget    = 192
 
 	// DefaultDurableMotionBatchSize preserves the original same-cell batch size.
 	DefaultDurableMotionBatchSize = 64
@@ -85,6 +87,7 @@ type Config struct {
 	WorkCacheRows          int                `json:"work_cache_rows,omitempty"` // Zero uses the default cold row limit.
 	EventWorkMarkerDelta   bool               `json:"event_work_marker_delta,omitempty"`
 	FusedWorkTickRead      bool               `json:"fused_work_tick_read,omitempty"`
+	FusedWorkReadBudget    int                `json:"fused_work_read_budget,omitempty"` // Operations in one fused read
 	RevisionHintedWorkRead bool               `json:"revision_hinted_work_tick_read,omitempty"`
 	DurableTickParallelism int                `json:"durable_tick_parallelism,omitempty"`
 	DurableMotionBatchSize int                `json:"durable_motion_batch_size,omitempty"`
@@ -197,6 +200,14 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.FusedWorkTickRead && !c.RevisionedWorkIndex {
 		return nil, errors.New("fused_work_tick_read requires revisioned_work_index")
+	}
+	if budget := c.FusedWorkReadBudget; budget != 0 {
+		if !c.FusedWorkTickRead {
+			return nil, errors.New("fused_work_read_budget requires fused_work_tick_read")
+		}
+		if budget < minFusedWorkReadBudget || budget > maxFusedWorkReadBudget {
+			return nil, fmt.Errorf("fused_work_read_budget must be between %d and %d", minFusedWorkReadBudget, maxFusedWorkReadBudget)
+		}
 	}
 	if c.RevisionHintedWorkRead && !c.FusedWorkTickRead {
 		return nil, errors.New("revision_hinted_work_tick_read requires fused_work_tick_read")

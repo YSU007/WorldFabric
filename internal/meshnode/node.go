@@ -128,7 +128,7 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 	var store *authority.Store
 	if len(config.StoreEndpoints) > 0 {
 		var err error
-		kv, err = authoritykv.NewEtcd(config.StoreEndpoints, client)
+		kv, err = authoritykv.NewEtcdWithFusedReadBudget(config.StoreEndpoints, client, config.FusedWorkReadBudget)
 		if err != nil {
 			return nil, err
 		}

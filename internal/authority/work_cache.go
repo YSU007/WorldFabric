@@ -25,7 +25,7 @@ type workCache struct {
 	rowLimit      int
 	timerRows     int
 	settledRows   int
-	trackHot      bool
+	hotLimit      int
 	timerProofs   bool
 	settledProofs bool
 	markers       int

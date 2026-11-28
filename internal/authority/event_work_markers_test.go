@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
@@ -76,11 +77,53 @@ func TestEventMarkerDeltaRetainsCompleteInventoryBeyondOnePage(t *testing.T) {
 	}
 }
 
+func TestEventMarkerDeltaOrdersMixedWidthTimerMarkersByEntity(t *testing.T) {
+	ctx := context.Background()
+	store, index, actor, _ := tickWorkFixture(t, true)
+	const left, right = foundation.EntityID(0xf), foundation.EntityID(0x10)
+	rows := make(map[foundation.EntityID]Record, 2)
+	for i := foundation.EntityID(1); i <= right; i++ {
+		row := createAt(t, store, actor, 2)
+		if row.Authority.Entity == left || row.Authority.Entity == right {
+			rows[row.Authority.Entity] = row
+		}
+	}
+	base, _, _, err := index.ListForMarkerDeltaEventTick(ctx, actor)
+	if err != nil || len(base.Indexed) != int(right) || len(rows) != 2 {
+		t.Fatalf("incomplete marker baseline: %v", err)
+	}
+	at := time.Unix(1000, 0).UTC()
+	for _, id := range []foundation.EntityID{left, right} {
+		row := rows[id]
+		updated, err := store.Commit(ctx, actor, row, Update{State: row.State, Timers: []Timer{{
+			ID: "arrive", At: at, Command: entity.Command{Target: id, Kind: entity.Move, Vector: foundation.Vec2{X: 3}},
+		}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows[id] = updated
+	}
+	work, proof, stats, err := index.ListForMarkerDeltaEventTick(ctx, actor)
+	if err != nil || proof == nil || stats.MarkerDeltaRows != 2 || stats.MarkerDeltaProofs != 1 ||
+		stats.MarkerDeltaFallbacks != 0 || stats.FullMarkerRows != 0 || stats.CanonicalRequests != 1 ||
+		!slices.Equal(work.Indexed, base.Indexed) {
+		t.Fatalf("mixed-width timers did not use the complete delta: stats=%+v error=%v", stats, err)
+	}
+	for _, id := range []foundation.EntityID{left, right} {
+		row := work.Records[id-1]
+		if row.Authority != rows[id].Authority || row.Revision != rows[id].Revision ||
+			len(row.Timers) != 1 || row.Timers[0].Command.Target != id || !row.Timers[0].At.Equal(at) {
+			t.Fatalf("timer for entity %x was lost or assigned to a different row", id)
+		}
+	}
+}
+
 type recordedEventMarkerReads struct {
 	*recordedTickWorkReads
-	afterDelta    func()
-	deltaError    error
-	deltaRevision int64
+	afterDelta     func()
+	deltaError     error
+	deltaRevision  int64
+	duplicateDelta bool
 }
 
 func (k *recordedEventMarkerReads) ListPrefixChanges(ctx context.Context, prefix string, after int64, limit int, keys []string) (authoritykv.PrefixChangesSnapshot, error) {
@@ -88,12 +131,34 @@ func (k *recordedEventMarkerReads) ListPrefixChanges(ctx context.Context, prefix
 		return authoritykv.PrefixChangesSnapshot{Revision: k.deltaRevision}, k.deltaError
 	}
 	result, err := k.Memory.ListPrefixChanges(ctx, prefix, after, limit, keys)
+	if k.duplicateDelta && len(result.Changes) > 0 {
+		result.Changes = append(result.Changes, result.Changes[0])
+	}
 	if k.afterDelta != nil {
 		action := k.afterDelta
 		k.afterDelta = nil
 		action()
 	}
 	return result, err
+}
+
+func TestEventMarkerDeltaRejectsDuplicateDecodedIDs(t *testing.T) {
+	ctx := context.Background()
+	store, index, actor, ordinary := tickWorkFixture(t, true)
+	kv := &recordedEventMarkerReads{recordedTickWorkReads: ordinary, duplicateDelta: true}
+	store.kv = kv
+	first := createAt(t, store, actor, 2)
+	createAt(t, store, actor, 2)
+	if _, _, _, err := index.ListForMarkerDeltaEventTick(ctx, actor); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Commit(ctx, actor, first, Update{State: first.State}); err != nil {
+		t.Fatal(err)
+	}
+	work, _, stats, err := index.ListForMarkerDeltaEventTick(ctx, actor)
+	if !errors.Is(err, ErrWorkIndexSchema) || work.Revision != 0 || stats.MarkerDeltaRows != 2 || stats.MarkerDeltaFallbacks != 0 {
+		t.Fatalf("duplicate marker escaped validation: stats=%+v err=%v", stats, err)
+	}
 }
 
 func TestEventMarkerDeltaRefreshesControlsAfterLaterCanonicalRead(t *testing.T) {

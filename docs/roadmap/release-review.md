@@ -8,7 +8,7 @@
 
 本机 110,000 实体 SLG 的 V5 标量路径完成全部计划轮次，最慢成功 Tick 为 10.025759 Hz。10,000 实体 MMO 的事务宽度对照基线完成 24/24 轮，最慢成功 Tick 为 13.984568 Hz。两类场景在当前本机均低于 18 Hz。SLG 三窗口候选仅完成 1/3 轮，最慢为 8.015946 Hz，仍保留研究分支。计数及节拍已用两种方式验证。独立物理节点、多故障域和生产 RPO/RTO 待部署环境验收。 [SLG 标量](../benchmark/phase-9-linux-slg-standard-deadline.md) · [SLG 流水线](../benchmark/phase-9-slg-deadline-pipeline-standard.md) · [MMO 对照](../benchmark/phase-9-mmo-width-factorial.md)
 
-固定布局独立权威的全库普通测试在分别加载静态障碍前和独立权威前的旧 Worker 后通过。加入显式移交和备用接管的组合另跑全库短竞态、原生定向竞态、静态检查和最低 Go 版本构建。 [全库与移交](../benchmark/phase-9-durable-sticky-native.txt) · [接管组合](../benchmark/phase-9-durable-sticky-standby.txt)
+独立权威、显式移交、备用接管与可选边界发布的组合通过全库原生进程回归。测试分别加载静态障碍前和独立权威前的旧 Worker。短竞态、定向原生竞态、静态检查及最低 Go 版本构建通过。 [组合回归](../benchmark/phase-9-sticky-composed-regression.txt) · [备用接管](../benchmark/phase-9-durable-sticky-standby.txt)
 
 | 验收项 | 当前证据 |
 |---|---|

@@ -1,0 +1,83 @@
+Composed source 22fd96ccf0084e4b6403d23337bc7351fc3bcf98
+Motion-barrier legacy source f9bfa973532883c27414384cb9e1da281ca96e8b
+Sticky legacy source 2ed4f3bb6738cbb316eacfc105b45bd60d53fc6b
+
+$ DWE_TEST_LEGACY_WORLDD=<clean pre-barrier binary> DWE_TEST_PRE_STICKY_WORLDD=<clean pre-sticky binary> go test -count=1 ./...
+ok  	distributed_world_engine/cmd/bot	0.568s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	0.686s
+ok  	distributed_world_engine/cmd/worldd	0.837s
+ok  	distributed_world_engine/engine/balance	0.396s
+ok  	distributed_world_engine/engine/entity	1.202s
+ok  	distributed_world_engine/engine/foundation	1.568s
+ok  	distributed_world_engine/engine/ghost	2.313s
+ok  	distributed_world_engine/engine/interest	1.966s
+ok  	distributed_world_engine/engine/movement	2.654s
+ok  	distributed_world_engine/engine/partition	2.819s
+ok  	distributed_world_engine/engine/profile	3.051s
+ok  	distributed_world_engine/engine/simulation	3.101s
+ok  	distributed_world_engine/engine/spatial	3.456s
+ok  	distributed_world_engine/engine/world	4.056s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	4.262s
+ok  	distributed_world_engine/internal/authority	6.592s
+ok  	distributed_world_engine/internal/authoritykv	29.391s
+ok  	distributed_world_engine/internal/gateway	7.110s
+ok  	distributed_world_engine/internal/meshdir	7.968s
+ok  	distributed_world_engine/internal/meshnode	8.745s
+ok  	distributed_world_engine/internal/meshreplica	8.748s
+ok  	distributed_world_engine/internal/ops	8.764s
+ok  	distributed_world_engine/internal/profilemesh	9.051s
+ok  	distributed_world_engine/internal/telemetry	8.313s
+ok  	distributed_world_engine/internal/workload	8.553s
+ok  	distributed_world_engine/profiles/mmo	8.031s
+ok  	distributed_world_engine/profiles/slg	8.081s
+ok  	distributed_world_engine/protocol/mesh	7.240s
+ok  	distributed_world_engine/tests/chaos	8.119s
+ok  	distributed_world_engine/tests/distributed	560.102s
+ok  	distributed_world_engine/tests/integration	7.790s
+ok  	distributed_world_engine/tools/loadedrecovery	7.838s
+
+$ go test -race -short -count=1 ./...
+ok  	distributed_world_engine/cmd/bot	1.591s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	4.651s
+ok  	distributed_world_engine/cmd/worldd	5.002s
+ok  	distributed_world_engine/engine/balance	6.562s
+ok  	distributed_world_engine/engine/entity	6.172s
+ok  	distributed_world_engine/engine/foundation	5.775s
+ok  	distributed_world_engine/engine/ghost	5.381s
+ok  	distributed_world_engine/engine/interest	7.018s
+ok  	distributed_world_engine/engine/movement	8.334s
+ok  	distributed_world_engine/engine/partition	8.869s
+ok  	distributed_world_engine/engine/profile	9.398s
+ok  	distributed_world_engine/engine/simulation	9.558s
+ok  	distributed_world_engine/engine/spatial	8.768s
+ok  	distributed_world_engine/engine/world	8.809s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	8.629s
+ok  	distributed_world_engine/internal/authority	13.331s
+ok  	distributed_world_engine/internal/authoritykv	17.068s
+ok  	distributed_world_engine/internal/gateway	9.223s
+ok  	distributed_world_engine/internal/meshdir	8.758s
+ok  	distributed_world_engine/internal/meshnode	13.607s
+ok  	distributed_world_engine/internal/meshreplica	8.987s
+ok  	distributed_world_engine/internal/ops	7.327s
+ok  	distributed_world_engine/internal/profilemesh	7.496s
+ok  	distributed_world_engine/internal/telemetry	7.249s
+ok  	distributed_world_engine/internal/workload	7.539s
+ok  	distributed_world_engine/profiles/mmo	5.965s
+ok  	distributed_world_engine/profiles/slg	5.395s
+ok  	distributed_world_engine/protocol/mesh	4.251s
+ok  	distributed_world_engine/tests/chaos	5.009s
+ok  	distributed_world_engine/tests/distributed	4.112s
+ok  	distributed_world_engine/tests/integration	4.139s
+ok  	distributed_world_engine/tools/loadedrecovery	4.394s
+
+$ go vet ./...
+$ GOTOOLCHAIN=go1.23.0 go build ./...
+Both commands exited successfully.

@@ -580,6 +580,58 @@
         "bot": 90
       },
       "missing_observations": 0
+    },
+    "window_process_totals": {
+      "samples_inside_window": 90,
+      "covered_ns": 178942608672,
+      "roles": {
+        "etcd": {
+          "cpu_ns": 110540000000,
+          "peak_sum_rss_bytes": 1031647232
+        },
+        "worker": {
+          "cpu_ns": 262160000000,
+          "peak_sum_rss_bytes": 1147518976
+        },
+        "bot": {
+          "cpu_ns": 5360000000,
+          "peak_sum_rss_bytes": 156323840
+        }
+      },
+      "workers": {
+        "node-0": {
+          "cpu_ns": 39430000000,
+          "peak_rss_bytes": 398188544
+        },
+        "node-1": {
+          "cpu_ns": 32400000000,
+          "peak_rss_bytes": 115085312
+        },
+        "node-2": {
+          "cpu_ns": 32390000000,
+          "peak_rss_bytes": 112832512
+        },
+        "node-3": {
+          "cpu_ns": 31900000000,
+          "peak_rss_bytes": 116559872
+        },
+        "node-4": {
+          "cpu_ns": 31690000000,
+          "peak_rss_bytes": 114216960
+        },
+        "node-5": {
+          "cpu_ns": 31260000000,
+          "peak_rss_bytes": 121589760
+        },
+        "node-6": {
+          "cpu_ns": 31790000000,
+          "peak_rss_bytes": 113184768
+        },
+        "node-7": {
+          "cpu_ns": 31300000000,
+          "peak_rss_bytes": 113704960
+        }
+      }
     }
   },
   "storage_mounts": {

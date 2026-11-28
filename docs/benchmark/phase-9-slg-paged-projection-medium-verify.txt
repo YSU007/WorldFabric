@@ -30,3 +30,18 @@ paged/A1/capacity/slg-8/report.json: OK
 paged/A1/capacity/slg-8/worker-cadence.json: OK
 paged/A1/capacity/slg-8/worker-ticks.jsonl: OK
 paged/A1/capacity/slg-8/resource-samples.jsonl: OK
+
+Combined fixed sticky and paged projection research source 06c0d7d2e55b9aa9021ae428abc699c02fccc463
+$ GOFLAGS=-race go test -count=1 -v ./tests/distributed -run ^TestNativeStickySLGMarchAndRetainedCamera$
+=== RUN   TestNativeStickySLGMarchAndRetainedCamera
+=== RUN   TestNativeStickySLGMarchAndRetainedCamera/flat
+=== RUN   TestNativeStickySLGMarchAndRetainedCamera/paged
+--- PASS: TestNativeStickySLGMarchAndRetainedCamera (19.99s)
+    --- PASS: TestNativeStickySLGMarchAndRetainedCamera/flat (16.23s)
+    --- PASS: TestNativeStickySLGMarchAndRetainedCamera/paged (3.76s)
+PASS
+ok  	distributed_world_engine/tests/distributed	28.513s
+$ go test -race -short -count=1 ./internal/meshreplica ./internal/meshnode ./protocol/mesh
+ok  	distributed_world_engine/internal/meshreplica	1.444s
+ok  	distributed_world_engine/internal/meshnode	7.339s
+ok  	distributed_world_engine/protocol/mesh	1.509s

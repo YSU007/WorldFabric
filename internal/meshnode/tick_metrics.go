@@ -152,13 +152,19 @@ func writeStageMetrics(out io.Writer, durationMetric, failureMetric, description
 }
 
 func writeDurationHistogram(out io.Writer, metric, label, value string, m *durationHistogram) {
+	var seriesLabels, bucketLabels string
+	if label != "" {
+		formatted := fmt.Sprintf("%s=%q", label, value)
+		seriesLabels = "{" + formatted + "}"
+		bucketLabels = formatted + ","
+	}
 	var count uint64
 	for i, upper := range tickDurationBounds {
 		count += m.buckets[i].Load()
-		fmt.Fprintf(out, "%s_bucket{%s=%q,le=\"%g\"} %d\n", metric, label, value, upper.Seconds(), count)
+		fmt.Fprintf(out, "%s_bucket{%sle=\"%g\"} %d\n", metric, bucketLabels, upper.Seconds(), count)
 	}
 	count += m.buckets[len(tickDurationBounds)].Load()
-	fmt.Fprintf(out, "%s_bucket{%s=%q,le=\"+Inf\"} %d\n", metric, label, value, count)
-	fmt.Fprintf(out, "%s_count{%s=%q} %d\n", metric, label, value, count)
-	fmt.Fprintf(out, "%s_sum{%s=%q} %g\n", metric, label, value, float64(m.nanos.Load())/float64(time.Second))
+	fmt.Fprintf(out, "%s_bucket{%sle=\"+Inf\"} %d\n", metric, bucketLabels, count)
+	fmt.Fprintf(out, "%s_count%s %d\n", metric, seriesLabels, count)
+	fmt.Fprintf(out, "%s_sum%s %g\n", metric, seriesLabels, float64(m.nanos.Load())/float64(time.Second))
 }

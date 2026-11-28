@@ -137,19 +137,28 @@ func TestConfigDurableEventTimerTransferIsExplicitAndEventOnly(t *testing.T) {
 		config.SimulationMode = mode
 		for _, enabled := range []bool{false, true} {
 			config.DurableEventTimerTransfer = enabled
-			if _, err := config.Layout(); (err == nil) != (!enabled || mode == simulation.EventDriven) {
-				t.Fatalf("mode=%q enabled=%t error=%v", mode, enabled, err)
-			}
-			data, err := json.Marshal(config)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var wire map[string]json.RawMessage
-			if err := json.Unmarshal(data, &wire); err != nil {
-				t.Fatal(err)
-			}
-			if raw, ok := wire["durable_event_timer_transfer"]; ok != enabled || (ok && string(raw) != "true") {
-				t.Fatalf("mode=%q enabled=%t wire field=%s", mode, enabled, raw)
+			for _, ready := range []bool{false, true} {
+				config.DurableEventTimerCommit = ready
+				wantValid := (!enabled || mode == simulation.EventDriven) && (!ready || enabled)
+				if _, err := config.Layout(); (err == nil) != wantValid {
+					t.Fatalf("mode=%q direct=%t commit_ready=%t error=%v", mode, enabled, ready, err)
+				}
+				data, err := json.Marshal(config)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var wire map[string]json.RawMessage
+				if err := json.Unmarshal(data, &wire); err != nil {
+					t.Fatal(err)
+				}
+				for key, present := range map[string]bool{
+					"durable_event_timer_transfer": enabled,
+					"durable_event_timer_commit":   ready,
+				} {
+					if raw, ok := wire[key]; ok != present || (ok && string(raw) != "true") {
+						t.Fatalf("mode=%q expected %s=%t wire field=%s", mode, key, present, raw)
+					}
+				}
 			}
 		}
 	}

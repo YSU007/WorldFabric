@@ -70,6 +70,10 @@ func (n *Node) driveMigration(ctx context.Context, record authority.Record) (aut
 		return record, authority.ErrConflict
 	}
 	id, entityID := m.ID, record.Authority.Entity
+	afterReady := authority.Committing
+	if n.config.DurableEventTimerCommit && record.ProvesDueTimerTransfer() {
+		afterReady = authority.Committed
+	}
 	for record.Migration != nil && record.Migration.ID == id {
 		m = record.Migration
 		var step authority.Stage
@@ -86,7 +90,7 @@ func (n *Node) driveMigration(ctx context.Context, record authority.Record) (aut
 				// both member fences still govern this CAS. Probe on failure,
 				// including an ambiguous write, before considering an abort.
 				var next authority.Record
-				next, advanceErr = n.store.AdvanceFrom(ctx, n.identity(), record, authority.Committing)
+				next, advanceErr = n.store.AdvanceFrom(ctx, n.identity(), record, afterReady)
 				if advanceErr == nil {
 					record = next
 					continue
@@ -120,7 +124,7 @@ func (n *Node) driveMigration(ctx context.Context, record authority.Record) (aut
 			record = after
 			continue
 		case authority.TargetReady:
-			step = authority.Committing
+			step = afterReady
 		case authority.Committing, authority.Recovering:
 			step = authority.Committed
 		case authority.Committed, authority.Forwarding:

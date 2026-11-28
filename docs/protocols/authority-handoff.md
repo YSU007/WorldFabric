@@ -73,3 +73,5 @@ stateDiagram-v2
 `durable_event_timer_transfer` 只影响使用同一权威存储的 EventDriven Worker。源端以 Tick 截止时间重新查验最早到期项，复算命令结果并核对待保留的计时器。首次持久事务比较拓扑存储修订、源和目标成员、规范行、未使用的 MigrationID 与未结算业务回执，写入冻结后的 `Transferring` 与迁移屏障。
 
 目标仍持久化 Ready，提交继续在同一事务更新所有权、Epoch、新 Fence、状态、剩余计时器与业务回执。未知结果按原 MigrationID 查证，重复响应及恢复沿用原事务规则。该路径使用既有阶段编码。 [原生回归和容量对照](../benchmark/phase-9-direct-event-timer-transfer.md)
+
+`durable_event_timer_commit` 为独立实验开关，要求启用 `durable_event_timer_transfer`。Worker 用规范源状态复核最早到期项、命令和回执键、剩余计时器与目的状态，再选择从已持久化的 `TargetReady` 直接进入 `Committed`。Ready 响应只触发提交尝试。提交仍比较规范行、当前成员、拓扑与回执缺席。源租约丢失时，目标经 `Recovering` 恢复同一 MigrationID。旧 Worker 可按原阶段恢复同一记录。开关默认关闭。

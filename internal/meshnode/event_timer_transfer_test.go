@@ -2,6 +2,7 @@ package meshnode
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -23,12 +24,16 @@ import (
 
 type dueTimerTransferKV struct {
 	prepareTestBackend
-	mu          sync.Mutex
-	stages      []authority.Stage
-	beginChecks []authoritykv.Check
-	beginWrites []authoritykv.Write
-	beforeBegin func() error
-	afterBegin  func() error
+	mu            sync.Mutex
+	stages        []authority.Stage
+	beginChecks   []authoritykv.Check
+	beginWrites   []authoritykv.Write
+	readyRevision int64
+	commitChecks  []authoritykv.Check
+	beforeBegin   func() error
+	afterBegin    func() error
+	beforeCommit  func() error
+	afterCommit   func() error
 }
 
 func (kv *dueTimerTransferKV) TransactRevision(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, int64, error) {
@@ -55,6 +60,13 @@ func (kv *dueTimerTransferKV) TransactRevision(ctx context.Context, checks []aut
 			return false, 0, err
 		}
 	}
+	if move != nil && move.Stage == authority.Committed && kv.beforeCommit != nil {
+		change := kv.beforeCommit
+		kv.beforeCommit = nil
+		if err := change(); err != nil {
+			return false, 0, err
+		}
+	}
 	ok, revision, err := kv.prepareTestBackend.TransactRevision(ctx, checks, writes)
 	if err != nil || !ok || move == nil {
 		return ok, revision, err
@@ -64,10 +76,23 @@ func (kv *dueTimerTransferKV) TransactRevision(ctx context.Context, checks []aut
 	if begin {
 		kv.beginChecks, kv.beginWrites = slices.Clone(checks), slices.Clone(writes)
 	}
+	if move.Stage == authority.TargetReady {
+		kv.readyRevision = revision
+	}
+	if move.Stage == authority.Committed {
+		kv.commitChecks = slices.Clone(checks)
+	}
 	kv.mu.Unlock()
 	if begin && kv.afterBegin != nil {
 		observe := kv.afterBegin
 		kv.afterBegin = nil
+		if err := observe(); err != nil {
+			return false, 0, err
+		}
+	}
+	if move.Stage == authority.Committed && kv.afterCommit != nil {
+		observe := kv.afterCommit
+		kv.afterCommit = nil
 		if err := observe(); err != nil {
 			return false, 0, err
 		}
@@ -110,13 +135,19 @@ func crossCellTimerFixture(t *testing.T, ctx context.Context, kv *dueTimerTransf
 	return fixture, row, key
 }
 
-func verifyCrossCellTimerTransfer(t *testing.T, backend prepareTestBackend, direct, loseBegin, loseReady bool) {
+type dueTimerTransferCase struct {
+	direct, commitReady              bool
+	loseBegin, loseReady, loseCommit bool
+}
+
+func verifyCrossCellTimerTransfer(t *testing.T, backend prepareTestBackend, tc dueTimerTransferCase) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	kv := &dueTimerTransferKV{prepareTestBackend: backend}
-	fixture, before, key := crossCellTimerFixture(t, ctx, kv, direct)
+	fixture, before, key := crossCellTimerFixture(t, ctx, kv, tc.direct)
 	source, target := fixture.nodes[0], fixture.nodes[1]
+	source.config.DurableEventTimerCommit = tc.commitReady
 	entityID := before.Authority.Entity
 	var sealed authority.Record
 	var receiptBeforeReady bool
@@ -126,12 +157,12 @@ func verifyCrossCellTimerTransfer(t *testing.T, backend prepareTestBackend, dire
 		if errBeforeReady == nil {
 			receiptBeforeReady, errBeforeReady = source.store.LookupReceipt(ctx, entityID, key)
 		}
-		if loseBegin {
+		if tc.loseBegin {
 			return authoritykv.ErrResultUnknown
 		}
 		return nil
 	}
-	if loseReady {
+	if tc.loseReady {
 		client := *source.http
 		base := client.Transport
 		client.Transport = readyTransport(func(request *http.Request) (*http.Response, error) {
@@ -144,14 +175,20 @@ func verifyCrossCellTimerTransfer(t *testing.T, backend prepareTestBackend, dire
 		})
 		source.http = &client
 	}
+	if tc.loseCommit {
+		kv.afterCommit = func() error { return authoritykv.ErrResultUnknown }
+	}
 	if err := source.runTick(ctx, tickEvents); err != nil {
 		t.Fatal(err)
 	}
 	wantStages := []authority.Stage{authority.Transferring, authority.TargetReady, authority.Committing, authority.Committed, authority.Forwarding}
-	if !direct {
+	if tc.commitReady {
+		wantStages = slices.Delete(wantStages, 2, 3)
+	}
+	if !tc.direct {
 		wantStages = append([]authority.Stage{authority.Preparing, authority.Frozen}, wantStages...)
 	}
-	if !slices.Equal(kv.stages, wantStages) {
+	if !slices.Equal(kv.stages, wantStages) || kv.afterCommit != nil {
 		t.Fatalf("durable stages=%v want=%v", kv.stages, wantStages)
 	}
 	if errBeforeReady != nil || receiptBeforeReady || sealed.Authority != before.Authority || sealed.Fencing != before.Fencing ||
@@ -161,6 +198,9 @@ func verifyCrossCellTimerTransfer(t *testing.T, backend prepareTestBackend, dire
 		t.Fatalf("invalid sealed source or premature receipt: source=%+v hit=%t error=%v", sealed, receiptBeforeReady, errBeforeReady)
 	}
 	assertDueTimerTransferEnvelope(t, fixture.prefix, kv, before)
+	if tc.commitReady {
+		assertTimerReadyCommitEnvelope(t, fixture.prefix, kv, source.topology.Load().revision)
+	}
 	final, err := source.store.Get(ctx, entityID)
 	if err != nil || !target.owns(final) || final.Authority.Epoch != before.Authority.Epoch+1 || final.Fencing == before.Fencing ||
 		final.State.Position != before.Timers[1].Command.Vector || final.State.Version != before.State.Version+1 ||
@@ -229,19 +269,267 @@ func assertDueTimerTransferEnvelope(t *testing.T, prefix string, kv *dueTimerTra
 	}
 }
 
+func assertTimerReadyCommitEnvelope(t *testing.T, prefix string, kv *dueTimerTransferKV, topologyRevision int64) {
+	t.Helper()
+	var ready, topo, members, noReceipt int
+	for _, check := range kv.commitChecks {
+		switch key := strings.TrimPrefix(check.Key, prefix); {
+		case strings.HasPrefix(key, "records/") && check.Revision == kv.readyRevision:
+			ready++
+		case key == "topology" && check.Revision == topologyRevision:
+			topo++
+		case strings.HasPrefix(key, "members/") && check.Revision > 0:
+			members++
+		case strings.HasPrefix(key, "receipts/") && check.Revision == 0:
+			noReceipt++
+		}
+	}
+	if kv.readyRevision <= 0 || topologyRevision <= 0 || ready != 1 || topo != 1 || members != 2 || noReceipt != 1 {
+		t.Fatalf("Commit did not compare the actual Ready revision, topology and both members plus absent receipt: %+v", kv.commitChecks)
+	}
+}
+
 func TestDueTimerTransferStagesAndReceipts(t *testing.T) {
-	t.Run("legacy", func(t *testing.T) { verifyCrossCellTimerTransfer(t, authoritykv.NewMemory(), false, false, false) })
-	t.Run("direct", func(t *testing.T) { verifyCrossCellTimerTransfer(t, authoritykv.NewMemory(), true, false, false) })
-	t.Run("ambiguous_begin", func(t *testing.T) { verifyCrossCellTimerTransfer(t, authoritykv.NewMemory(), true, true, false) })
-	t.Run("ambiguous_ready", func(t *testing.T) { verifyCrossCellTimerTransfer(t, authoritykv.NewMemory(), true, false, true) })
+	for _, scenario := range []struct {
+		name string
+		dueTimerTransferCase
+	}{
+		{name: "legacy"},
+		{name: "direct", dueTimerTransferCase: dueTimerTransferCase{direct: true}},
+		{name: "ambiguous_begin", dueTimerTransferCase: dueTimerTransferCase{direct: true, loseBegin: true}},
+		{name: "ambiguous_ready", dueTimerTransferCase: dueTimerTransferCase{direct: true, loseReady: true}},
+		{name: "commit_ready", dueTimerTransferCase: dueTimerTransferCase{direct: true, commitReady: true}},
+		{name: "commit_ready_ambiguous_commit", dueTimerTransferCase: dueTimerTransferCase{direct: true, commitReady: true, loseCommit: true}},
+		{name: "commit_ready_ambiguous_ready", dueTimerTransferCase: dueTimerTransferCase{direct: true, commitReady: true, loseReady: true}},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			verifyCrossCellTimerTransfer(t, authoritykv.NewMemory(), scenario.dueTimerTransferCase)
+		})
+	}
 	if endpoint := os.Getenv("DWE_TEST_ETCD"); endpoint != "" {
 		t.Run("native_ambiguous_begin_and_ready", func(t *testing.T) {
 			backend, err := authoritykv.NewEtcd([]string{endpoint}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			verifyCrossCellTimerTransfer(t, backend, true, true, true)
+			verifyCrossCellTimerTransfer(t, backend, dueTimerTransferCase{direct: true, commitReady: true, loseBegin: true, loseReady: true, loseCommit: true})
 		})
+	}
+}
+
+func TestDueTimerReadyCommitRequiresPersistedTargetReady(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	kv := &dueTimerTransferKV{prepareTestBackend: authoritykv.NewMemory()}
+	fixture, before, key := crossCellTimerFixture(t, ctx, kv, true)
+	source, target := fixture.nodes[0], fixture.nodes[1]
+	source.config.DurableEventTimerCommit = true
+	client := *source.http
+	original := source.http
+	client.Transport = readyTransport(func(request *http.Request) (*http.Response, error) {
+		if request.URL.Path == "/internal/v2/ready" {
+			// A response alone cannot authorize the source to commit.
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("{}"))}, nil
+		}
+		return original.Transport.RoundTrip(request)
+	})
+	source.http = &client
+	if err := source.runTick(ctx, tickEvents); !errors.Is(err, ErrPeerUnavailable) {
+		t.Fatalf("premature ACK returned %v, want unavailable", err)
+	}
+	id := before.Authority.Entity
+	pending, err := source.store.Get(ctx, id)
+	if err != nil || pending.Migration == nil || pending.Migration.Stage != authority.Transferring ||
+		pending.Authority != before.Authority || pending.Fencing != before.Fencing ||
+		len(pending.Timers) != len(before.Timers) {
+		t.Fatalf("premature ACK affected ownership or consumed a timer: row=%+v err=%v", pending, err)
+	}
+	if hit, err := source.store.LookupReceipt(ctx, id, key); hit || err != nil {
+		t.Fatalf("receipt exists without durable Ready: hit=%t err=%v", hit, err)
+	}
+	if !slices.Equal(kv.stages, []authority.Stage{authority.Transferring}) {
+		t.Fatalf("unexpected stages without target work: %v", kv.stages)
+	}
+
+	source.http = original
+	if err := source.runTick(ctx, tickEvents); err != nil {
+		t.Fatal(err)
+	}
+	final, err := source.store.Get(ctx, id)
+	if err != nil || !target.owns(final) || final.Migration == nil || final.Migration.ID != pending.Migration.ID ||
+		final.State.Version != before.State.Version+1 || len(final.Timers) != 1 {
+		t.Fatalf("original migration did not finish: %+v err=%v", final, err)
+	}
+	if !slices.Equal(kv.stages, []authority.Stage{authority.Transferring, authority.TargetReady, authority.Committed, authority.Forwarding}) {
+		t.Fatalf("unexpected recovered stages: %v", kv.stages)
+	}
+}
+
+func TestDueTimerReadyCommitFencesReplacedTarget(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	kv := &dueTimerTransferKV{prepareTestBackend: authoritykv.NewMemory()}
+	fixture, before, key := crossCellTimerFixture(t, ctx, kv, true)
+	source, target := fixture.nodes[0], fixture.nodes[1]
+	source.config.DurableEventTimerCommit = true
+	kv.beforeCommit = func() error { return replaceTimerTransferMember(ctx, target) }
+	if err := source.runTick(ctx, tickEvents); err == nil || kv.beforeCommit != nil {
+		t.Fatalf("final CAS did not hit the target replacement test: %v", err)
+	}
+	current, err := source.store.Get(ctx, before.Authority.Entity)
+	if err != nil || current.Migration == nil || current.Migration.Stage != authority.Aborted ||
+		current.Authority != before.Authority || current.Fencing != before.Fencing ||
+		current.State.Version != before.State.Version || len(current.Timers) != len(before.Timers) {
+		t.Fatalf("replaced target changed the canonical source: current=%+v err=%v", current, err)
+	}
+	if hit, err := source.store.LookupReceipt(ctx, before.Authority.Entity, key); hit || err != nil {
+		t.Fatalf("replaced target left a receipt: hit=%t err=%v", hit, err)
+	}
+	if !slices.Equal(kv.stages, []authority.Stage{authority.Transferring, authority.TargetReady, authority.Aborted}) {
+		t.Fatalf("unexpected stages after target replacement: %v", kv.stages)
+	}
+}
+
+func TestDueTimerReadyCommitLeavesOrdinaryCommandHandoffUnchanged(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	kv := &dueTimerTransferKV{prepareTestBackend: authoritykv.NewMemory()}
+	fixture, before, timerKey := crossCellTimerFixture(t, ctx, kv, true)
+	source, target := fixture.nodes[0], fixture.nodes[1]
+	source.config.DurableEventTimerCommit = true
+	command := before.Timers[1].Command
+	if result, err := source.Command(ctx, mesh.CommandRequest{ID: "ordinary-change", Command: command}); err != nil || result.Node != target.member.Node {
+		t.Fatalf("ordinary command did not migrate: result=%+v err=%v", result, err)
+	}
+	want := []authority.Stage{authority.Preparing, authority.Frozen, authority.Transferring, authority.TargetReady,
+		authority.Committing, authority.Committed, authority.Forwarding}
+	if !slices.Equal(kv.stages, want) {
+		t.Fatalf("ordinary command changed stages: %v", kv.stages)
+	}
+	if current, err := source.store.Get(ctx, before.Authority.Entity); err != nil || len(current.Timers) != len(before.Timers) {
+		t.Fatalf("ordinary command consumed a pending timer: row=%+v err=%v", current, err)
+	}
+	if hit, err := source.store.LookupReceipt(ctx, before.Authority.Entity, timerKey); hit || err != nil {
+		t.Fatalf("ordinary command wrote a timer receipt: hit=%t err=%v", hit, err)
+	}
+}
+
+func TestDueTimerReadyCommitPreservesSourceLeaseRecovery(t *testing.T) {
+	t.Run("controlled_lease_loss", func(t *testing.T) {
+		verifyDueTimerReadyLeaseLoss(t, authoritykv.NewMemory())
+	})
+	if endpoint := os.Getenv("DWE_TEST_ETCD"); endpoint != "" {
+		t.Run("native_lease_expiration", func(t *testing.T) {
+			backend, err := authoritykv.NewEtcd([]string{endpoint}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			verifyDueTimerReadyLeaseLoss(t, backend)
+		})
+	}
+}
+
+func verifyDueTimerReadyLeaseLoss(t *testing.T, backend prepareTestBackend) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	kv := &dueTimerTransferKV{prepareTestBackend: backend}
+	fixture, before, key := crossCellTimerFixture(t, ctx, kv, true)
+	source, target := fixture.nodes[0], fixture.nodes[1]
+	target.config.DurableEventTimerTransfer, target.config.DurableEventTimerCommit = true, true
+	id := before.Authority.Entity
+	etcd, native := backend.(*authoritykv.Etcd)
+	if native {
+		lease, err := etcd.GrantLease(ctx, 3)
+		if err != nil {
+			t.Fatal(err)
+		}
+		newSource := source.member
+		newSource.Incarnation += "-leased"
+		if err := source.store.AttachLeased(ctx, newSource, lease.ID); err != nil {
+			t.Fatal(err)
+		}
+		source.member = newSource
+		before, err = source.store.Recover(ctx, source.identity(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		// Record the durable lease witness and later remove the ephemeral
+		// membership key. The native mode exercises actual expiry.
+		leaseKey := fixture.prefix + "leased-members/" + base64.RawURLEncoding.EncodeToString([]byte(source.member.Node))
+		witness := authoritykv.Write{Key: leaseKey, Data: []byte(source.member.Incarnation)}
+		if ok, err := backend.Transact(ctx, []authoritykv.Check{{Key: leaseKey}}, []authoritykv.Write{witness}); !ok || err != nil {
+			t.Fatalf("lease witness fixture applied=%t err=%v", ok, err)
+		}
+	}
+	command := before.Timers[1].Command
+	state, err := entity.Restore(before.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := state.Apply(command); err != nil {
+		t.Fatal(err)
+	}
+	top := source.topology.Load()
+	move := authority.Migration{ID: "ready-source-expiry", Target: target.identity(), TargetCell: target.member.Cell,
+		GeometryVersion: top.value.EffectiveGeometryVersion(), Destination: state.Snapshot(),
+		Key: &key, Effect: &command, Timers: slices.Clone(before.Timers[:1])}
+	sealed, err := source.store.BeginDueTimerTransfer(ctx, source.identity(), before, move, time.Now(), top.revision)
+	if err != nil || !sealed.ProvesDueTimerTransfer() {
+		t.Fatalf("could not stage an eligible timer: %+v err=%v", sealed, err)
+	}
+	if err := mesh.Call(ctx, source.http, target.member.Endpoint, "/internal/v2/ready", source.config.Secret,
+		mesh.MigrationNotice{Entity: id, MigrationID: move.ID}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !native {
+		if err := source.store.Detach(ctx, source.identity()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wait := time.NewTicker(25 * time.Millisecond)
+	defer wait.Stop()
+	for {
+		err := source.store.CheckMember(ctx, source.identity())
+		if errors.Is(err, authority.ErrNoMember) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		case <-wait.C:
+		}
+	}
+
+	ready, err := source.store.Get(ctx, id)
+	if err != nil || ready.Migration == nil || ready.Migration.Stage != authority.TargetReady || !ready.ProvesDueTimerTransfer() {
+		t.Fatalf("Ready was lost before recovery: row=%+v err=%v", ready, err)
+	}
+	if _, err := target.store.AdvanceFrom(ctx, target.identity(), ready, authority.Committed); !errors.Is(err, authority.ErrNoMember) {
+		t.Fatalf("current Ready authorizes Commit directly after source expiry: %v", err)
+	}
+	if hit, err := target.store.LookupReceipt(ctx, id, key); hit || err != nil {
+		t.Fatalf("timer settled without recovery: hit=%t err=%v", hit, err)
+	}
+	if err := target.runTick(ctx, tickEvents); err != nil {
+		t.Fatal(err)
+	}
+	final, err := target.store.Get(ctx, id)
+	if err != nil || !target.owns(final) || final.Migration == nil || final.Migration.ID != move.ID ||
+		final.Authority.Epoch != before.Authority.Epoch+1 || final.Fencing == before.Fencing ||
+		final.State.Position != command.Vector || final.State.Version != before.State.Version+1 ||
+		len(final.Timers) != 1 || final.Timers[0].ID != before.Timers[0].ID {
+		t.Fatalf("lease recovery did not settle the original move once: row=%+v err=%v", final, err)
+	}
+	if !slices.Equal(kv.stages, []authority.Stage{authority.Transferring, authority.TargetReady, authority.Recovering, authority.Committed}) {
+		t.Fatalf("expiry did not use the fenced recovery stages: %v", kv.stages)
+	}
+	if hit, err := target.store.LookupReceipt(ctx, id, key); !hit || err != nil {
+		t.Fatalf("no receipt after recovery: hit=%t err=%v", hit, err)
 	}
 }
 

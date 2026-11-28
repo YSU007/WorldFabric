@@ -51,6 +51,17 @@ func (timer Timer) FiringKey() (CommandKey, error) {
 	return CommandKey{ID: id, Digest: hex.EncodeToString(hash[:])}, nil
 }
 
+// ProvesDueTimerTransfer identifies next-step policy from a sealed migration.
+// A caller must still read and fence the current stage before committing.
+func (r Record) ProvesDueTimerTransfer() bool {
+	m := r.Migration
+	if r.Deleted || m == nil || (m.Stage != Transferring && m.Stage != TargetReady) || m.StartedAt.IsZero() ||
+		m.Key == nil || m.Effect == nil || m.Timers == nil {
+		return false
+	}
+	return matchesDueTimerTransfer(r, *m, m.StartedAt)
+}
+
 func matchesDueTimerTransfer(current Record, request Migration, cutoff time.Time) bool {
 	due := current.DueTimerIndex(cutoff)
 	if due < 0 || request.TargetCell == current.Authority.Cell {

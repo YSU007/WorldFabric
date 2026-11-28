@@ -1380,3 +1380,16 @@
 | Known Limitations | 三个计划轮次只完成一轮，容量及供给仍未达标。独立物理故障域待验证。 |
 | Risks | 规范记录读取与实体任务仍主导 Worker 成本。 |
 | Next Phase | 固定中档负载下隔离验证 V3 定时器缓存和到期跨区移交缩短路径。 |
+
+### Phase 9 · 负载报告围栏与 Hybrid 事件压力
+
+| 项 | 结果 |
+|---|---|
+| Completed | 自动平衡使用带成员实例及拓扑修订的负载报告。独立 Hybrid 事件轮次进入压力判断。 |
+| Code Changes | 新增内部 V4 报告和初次拓扑提交围栏。保留 V3 诊断接口和手动变更语义。 |
+| Architecture Decisions | 选中的分裂或合并成员参与首次 CAS，已持久化的拓扑恢复沿用原阶段围栏。个别轮次共用一次执行，取运动和事件压力的较大值。 |
+| Test Results | 普通及竞态覆盖旧实例、相同公开布局的存储修订变更、低待办数的高事件成本，以及真实 etcd 和双 Worker 的备用 Cell 分裂。 |
+| Benchmark Results | 本轮为正确性验收。 |
+| Known Limitations | V4 报告包括采样时间。相同实例及布局停 Tick 时，仍可保留最后一次采样。 |
+| Risks | 混合版本部署时，自动规划等待活动 Worker 都支持 V4。 |
+| Next Phase | 验证同一备用 Cell 的多个故障域候选均进入评分。 |

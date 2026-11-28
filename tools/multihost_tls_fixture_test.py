@@ -79,6 +79,45 @@ class MultihostTLSFixtureTest(unittest.TestCase):
                 self.assertEqual(stat.S_IMODE(info.st_mode), 0o700 if path.is_dir() else 0o600, path)
                 self.assertEqual(info.st_uid, os.getuid(), path)
 
+    def test_restored_world_uses_a_separate_network_and_trust(self):
+        source = Path(__file__).resolve().parents[1]
+        with TemporaryDirectory() as temporary:
+            original = Path(temporary) / "original"
+            restored = Path(temporary) / "restored"
+            old_mesh, old_roles = stage(source, original, IPv4Network("172.29.194.0/24"), "dwe-source")
+            new_mesh, new_roles = stage(
+                source, restored, IPv4Network("172.29.195.0/24"), "dwe-restored", world=old_mesh["world"],
+            )
+            for field in ("world", "space", "bounds", "assignments", "standby"):
+                self.assertEqual(old_mesh[field], new_mesh[field])
+            for field in ("secret", "client_token"):
+                self.assertNotEqual(old_mesh[field], new_mesh[field])
+            for old, new in zip(old_roles, new_roles, strict=True):
+                self.assertEqual(old.alias, new.alias)
+                self.assertEqual(old.container_config, new.container_config)
+                self.assertEqual(old.argv[0], new.argv[0])
+                self.assertNotEqual(old.address, new.address)
+                if old.container_config == "/etc/dwe/etcd":
+                    self.assertIn("ETCD_INITIAL_CLUSTER_TOKEN=dwe-source\n", old.env_file.read_text())
+                    self.assertIn("ETCD_INITIAL_CLUSTER_TOKEN=dwe-restored\n", new.env_file.read_text())
+                    for leaf in ("client-listener.crt", "peer.crt"):
+                        self.assertNotEqual((old.config_dir / "tls" / leaf).read_bytes(),
+                                            (new.config_dir / "tls" / leaf).read_bytes())
+                else:
+                    self.assertEqual(json.loads((new.config_dir / "mesh.json").read_text()), new_mesh)
+
+            old_audit, new_audit = original / "audit", restored / "audit"
+            for file in ("store-ca.pem", "raft-ca.pem", "http-ca.pem", "store-client.key", "join-token"):
+                self.assertNotEqual((old_audit / file).read_bytes(), (new_audit / file).read_bytes())
+            self.verify(new_audit / "store-client.pem", new_audit / "store-ca.pem", "-purpose", "sslclient")
+            self.verify(new_audit / "store-client.pem", old_audit / "store-ca.pem", "-purpose", "sslclient", valid=False)
+            self.verify(old_audit / "store-client.pem", new_audit / "store-ca.pem", "-purpose", "sslclient", valid=False)
+            self.verify(restored / "etcd-a/tls/peer.crt", old_audit / "raft-ca.pem", "-purpose", "sslserver", valid=False)
+            for host in ("west", "gateway"):
+                leaf = restored / host / "tls/server.crt"
+                self.verify(leaf, new_audit / "http-ca.pem", "-purpose", "sslserver")
+                self.verify(leaf, old_audit / "http-ca.pem", "-purpose", "sslserver", valid=False)
+
     def verify(self, leaf, ca, *options, valid=True):
         result = subprocess.run(
             ["openssl", "verify", "-x509_strict", "-CAfile", ca, *options, leaf],

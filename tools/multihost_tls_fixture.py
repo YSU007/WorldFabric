@@ -164,16 +164,22 @@ def _stage_tls(role: Role, store: _Issuer, raft: _Issuer, mesh: _Issuer, gateway
         _write(tls / "store-ca.crt", store.certificate.read_bytes())
 
 
-def stage(source: Path, scratch: Path, subnet: IPv4Network, tag: str) -> tuple[dict, tuple[Role, ...]]:
-    """Generate per-role configuration and audit credentials in a fresh scratch directory."""
+def stage(source: Path, scratch: Path, subnet: IPv4Network, tag: str, *,
+          world: str | None = None) -> tuple[dict, tuple[Role, ...]]:
+    """Generate fresh credentials, optionally retaining the source snapshot's World ID."""
     if not isinstance(subnet, IPv4Network) or subnet.prefixlen != 24:
         raise ValueError("fixture requires an IPv4 /24")
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", tag):
         raise ValueError("invalid fixture tag")
 
+    if world is None:
+        world = tag
+    if not isinstance(world, str) or not world:
+        raise ValueError("invalid fixture World ID")
+
     assets = source / "deployments/ha/multi-host"
     mesh = json.loads((assets / "examples" / "mesh.base.json").read_text())
-    mesh.update(world=tag, secret=secrets.token_urlsafe(32), client_token=secrets.token_urlsafe(32))
+    mesh.update(world=world, secret=secrets.token_urlsafe(32), client_token=secrets.token_urlsafe(32))
     mesh_bytes = (json.dumps(mesh, indent=2) + "\n").encode()
     join = (secrets.token_urlsafe(32) + "\n").encode()
 

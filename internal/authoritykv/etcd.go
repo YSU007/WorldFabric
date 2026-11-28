@@ -36,6 +36,7 @@ type Etcd struct {
 	endpoints []string
 	client    *http.Client
 	next      atomic.Uint64
+	watchNext atomic.Uint64
 }
 
 func NewEtcd(endpoints []string, client *http.Client) (*Etcd, error) {

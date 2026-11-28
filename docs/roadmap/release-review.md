@@ -172,3 +172,5 @@
 - 独立权威新世界可在同一配置组合边界调整与同 Cell 备用接管。真实进程完成边界调整、Primary 强制终止、备用接管、备用进程重启和再次改边界。旧实例写入被拒绝，跨 Cell AOI 及新实体路由使用当前几何。真 etcd 的故障注入复验丢回执、未就绪移交终止及后续几何改动。 [运行契约](../architecture/sticky-geometry-standby.md) · [原生及全库回归](../benchmark/phase-9-sticky-combined-standby.txt)
 
 - 固定独立 MMO 的工作标记 Watch 通过定向故障回归。同构建正式对照的两组均完成计划，启用组最慢成功 Tick 为 17.108166 Hz。候选及证据保留于本地研究分支。 [对照及失败门槛](../benchmark/phase-9-mmo-sticky-watch.md)
+
+- 同一构建的默认和固定独立权威均通过本机带载备用接管。强制终止 Worker 后，原 Gateway 会话分别在 4.464406 秒和 4.355713 秒的观测上界内恢复。两组的旧权威均被拒绝，备用 Worker 在新 Epoch 结算一次到期任务。错误数按整个固定工作窗口统计，分别为 23 和 11。数据已用两种方式验证。 [带载接管证据](../benchmark/phase-9-linux-loaded-sticky-standby.md)

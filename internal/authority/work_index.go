@@ -293,6 +293,11 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	if err := ctx.Err(); err != nil {
 		return WorkSnapshot{}, err
 	}
+	if stats != nil && next != nil && next.timerProofs {
+		for _, i := range exact {
+			stats.observeCanonicalSettledStationary(result.Records[i], tickTopology.actor)
+		}
+	}
 	if next != nil {
 		w.publishCache(next)
 		if next.timerProofs {

@@ -202,6 +202,8 @@ tools/remote_acceptance.py --mesh /secure/mesh-test.json --manifest /secure/inve
 
 MMO 默认串行发压，`--parallelism` 调整每个输入或观察阶段的并发度，实际配置写入报告。SLG 可使用 `--scenario slg --distribution zoom` 和新的输出目录与测试命名空间。结果目录包含每个 Worker 的 Prometheus 前后采样、bot 的操作报告、跨 Cell 移交见证和验收摘要。验收先核对每个入口的 Cell、拓扑、注册端点及 incarnation，再运行指定负载。见证记录同一实体的源节点、目标节点及 Epoch 递增，并从原入口查询迁移后的位置。结果目录不复制 mesh 配置。验收期间发生 Worker 更替或布局变更时，摘要标记失败。
 
+需要同一边界两侧同时产生输入时，使用 `--scenario mmo --distribution cross-all --balanced-crossing`。同一共享边界的移动实体交替从两侧进入，报告须确认已启用该选项。
+
 本流程使用空间跟随权威的固定布局。固定独立权威走显式移交流程。可同时传入 `--worldctl /tmp/dwe-worldctl` 和 `--store https://etcd1.test.example:2379,https://etcd2.test.example:2379,https://etcd3.test.example:2379`，在相同 World、Space 只读核验见证。核验使用精确的 `command:<id>`，保存提交前的源记录、提交后的目标记录及已应用回执。使用原生存储 mTLS 时，传入 `--store-ca-file`、`--store-cert-file` 和 `--store-key-file`。这些参数传给 `worldctl`。验收机的系统信任需包含被测 Worker 和运维入口的签发 CA。 [固定独立权威的显式移交](../../docs/protocols/authority-offload.md)
 
 需要比较固定供给量时，同时设置 `--duration 30s --round-interval 500ms --max-bot-start-lag-ms 100`。Bot 轮次与 Worker Tick 独立。工具比较配置和实际报告的场景、随机种子、分布、规模、请求时长和操作计数。显式排期的缺发、中断、超时隙或超过启动滞后门槛都会失败。`bot-schedule.json` 保留预期和实发，原始 Bot 报告及已取得的迁移见证也保留。未配置排期时，报告用于记录当次实发量。

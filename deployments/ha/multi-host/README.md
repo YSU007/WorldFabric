@@ -172,3 +172,13 @@ python3 -B tools/multihost_tls_checkpoint.py --etcd-bin-dir "$scratch/bin" --out
 ~~~
 
 恢复脚本在两个内部网桥上启动隔离的源与恢复环境。它调用实际 `checkpoint.sh`，经 mTLS 备份，停掉旧进程，在禁用网络的容器内为恢复成员准备数据，用恢复侧的证书和地址启动新多数派。恢复侧先审计切点，再启动 Worker，核对保留实体并验证新命令。 [本机恢复实测](../../../docs/benchmark/phase-9-tls-checkpoint-results.md)
+
+从干净的 Git 检出运行带载版本，使 Bot 报告能绑定到构建提交。它扩展测试地图，使用 `-balanced-crossing` 让共享边界的移动实体从两侧同时出发。Bot 按固定时隙经两个 Worker HTTPS 入口施加 MMO 负载，确认源 Worker 仍有活动实体后执行同 Cell 备用接管。
+
+~~~sh
+python3 -B tools/multihost_tls_loaded.py --mode pilot --etcd-bin-dir "$scratch/bin" --output "$scratch/loaded-pilot"
+python3 -B tools/multihost_tls_loaded.py --mode scale --etcd-bin-dir "$scratch/bin" --output "$scratch/loaded-scale"
+python3 -B tools/verify_multihost_tls_loaded.py "$scratch/loaded-scale"
+~~~
+
+离线复核将 Gateway 故障时序与 Bot 的正式负载窗口对齐，检查活动 Worker 的原始 HTTPS 指标和前后多数派成员身份。记录每档的实际供给、全窗口应用错误和故障前后成功输入的可证明下界。 [带载实测](../../../docs/benchmark/phase-9-tls-loaded-results.md)

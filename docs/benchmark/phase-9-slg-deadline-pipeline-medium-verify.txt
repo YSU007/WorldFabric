@@ -1,0 +1,73 @@
+Starting serial at 2026-11-28T18:36:31+0800 with 89d1973d61bb560002e1560aeaad92c60cc3c098
+A1 started (volume)
+A1 exited 0
+Finished serial gate 0 at 2026-11-28T18:40:40+0800
+Starting concurrent at 2026-11-28T18:40:40+0800 with 89d1973d61bb560002e1560aeaad92c60cc3c098
+A1 started (volume)
+A1 exited 0
+Finished concurrent gate 0 at 2026-11-28T18:44:43+0800
+both pipeline arms completed at 2026-11-28T18:44:43+0800
+
+Independent serial check
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1426 errors 0 arrivals 956 pending 470
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.996939400 Hz, 3595 successful ticks, 0 failed ticks
+node-1 20.002263545 Hz, 3596 successful ticks, 0 failed ticks
+node-2 19.990931584 Hz, 3594 successful ticks, 0 failed ticks
+node-3 19.996334686 Hz, 3595 successful ticks, 0 failed ticks
+node-4 19.996223625 Hz, 3595 successful ticks, 0 failed ticks
+node-5 20.001713844 Hz, 3596 successful ticks, 0 failed ticks
+node-6 20.001683803 Hz, 3596 successful ticks, 0 failed ticks
+node-7 20.001713210 Hz, 3596 successful ticks, 0 failed ticks
+slowest 19.990931584 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 84c490e118442995d4fdd8a5a16612e8d0a0d3c1bd5166afcc9dd1f936020b89
+bot-schedule.json e03a12be6a8213d54bbaf4d2f8ee2e05536fe4a3484e94238a8c907c0fa5eb60
+worker-cadence.json 760cbb19c98236955f65a063a29a972793def589b9e26ae3ec60a164a602c930
+worker-ticks.jsonl 0f7946e54f768da41dcc960f7c909440677d78dec10a9ba2f0c5d8bd828b76e9
+etcd-layout.json 440dc2d0fdcb23d3fbad01f93b46818e6e6aaabb9f555f510259fbc74553eb9f
+resource-samples.jsonl b983dc4def358e6a3a6c81b19c6292a1ad226983751e9ac171f4a47bd2697f76
+resource-observation.json 883b4e68b1da8427d3d1af376d5f153c794f724c553868d2d7b0c6c72d64d90b
+
+Independent pipeline check
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1427 errors 0 arrivals 956 pending 471
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.922026004 Hz, 3579 successful ticks, 0 failed ticks
+node-1 19.938668124 Hz, 3582 successful ticks, 0 failed ticks
+node-2 19.955306215 Hz, 3585 successful ticks, 0 failed ticks
+node-3 19.977511832 Hz, 3589 successful ticks, 0 failed ticks
+node-4 19.938755440 Hz, 3582 successful ticks, 0 failed ticks
+node-5 19.966558303 Hz, 3587 successful ticks, 0 failed ticks
+node-6 19.949806422 Hz, 3584 successful ticks, 0 failed ticks
+node-7 19.949766209 Hz, 3584 successful ticks, 0 failed ticks
+slowest 19.922026004 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json e357786119fb61e061b102ca30c60ee643a9f217c52cf0fcb8f38b34351e9d27
+bot-schedule.json e96cf546a08b3928632770832c7fa74423f84d9203cf89d8783b8e1396730859
+worker-cadence.json 50ce042257480331509d5941ead93b8a71cd286403e7524323754439af687bb1
+worker-ticks.jsonl bf915ed74e4386a9badf946c1d335f21a1a9bb2aace32d93e4065a318571c1ef
+etcd-layout.json 52df3c1d0760075cc365200627c3a1f0caa86f9fc3f6ad8387ebe117c016acc3
+resource-samples.jsonl 61ce9b126dd09c2aff62836566af5edfa0352b583a1b3dea9a49780dea502875
+resource-observation.json 30fb32f69aabe6d6209d65927c52aecba1a4a091fdb8e53c7f8547e689f1f852
+
+Native V4 to V5 upgrade and deadline migration with child Workers under -race
+=== RUN   TestNativeSLGDeadlinePipelineUpholdsTimerAndInventoryAcrossUpgrade
+    event_deadline_test.go:25: V5 recovered timerless and scheduled rows, used 1 due candidates and 7 complete inventory refreshes, and acknowledged 1 canonical cross-cell settlement
+--- PASS: TestNativeSLGDeadlinePipelineUpholdsTimerAndInventoryAcrossUpgrade (10.20s)
+PASS
+ok  	distributed_world_engine/tests/distributed	11.719s
+
+Exact capacity-harness Python suite
+....................................................................................................A1 started (volume)
+A1 exited 1
+...............
+----------------------------------------------------------------------
+Ran 115 tests in 0.139s
+
+OK

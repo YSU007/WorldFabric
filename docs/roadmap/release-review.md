@@ -148,3 +148,5 @@
 - MMO 宽读取、宽写入及两者组合均未完成全部 24 轮或 18 Hz 门槛。三个候选的输入 P99 高于控制组，方案留在研究分支。 [四组隔离对照](../benchmark/phase-9-mmo-width-factorial.md)
 
 - MMO Gateway 可显式启用读条件结算。真实进程覆盖仅西侧入口、提交到东侧权威、攻击者迁移后回执重放。原生 etcd 覆盖成功响应丢失及目标仅更新一次。 [跨权威结算](../protocols/conditioned-settlement.md)
+
+- SLG 研究分支的有界期限流水线已通过同构建中档对照。三窗口组保持 19.922 Hz 和零应用错误，结算后的观察与排队情况单独采样。标准档容量在研究分支验证。 [中档结果](../benchmark/phase-9-slg-deadline-pipeline-medium.md)

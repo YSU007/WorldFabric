@@ -166,14 +166,51 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
     return args
 
 
+def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
+                      etcd_leader_read_preference=False, durable_motion_ack_velocity=False,
+                      durable_sticky_ownership=False):
+    workers, entities, movers, length, rounds, parallelism = (
+        ("4", "512", "32", "20s", "2s", "8") if mode == "pilot"
+        else ("8", "5000", "256", "60s" if mode == "formal" else "120s", "5s", "16"))
+    bot_timeout = 180
+    if mode == "durable-cross-10k":
+        entities, movers = "10000", "1000"
+        # The process timeout covers serial seeding before the measured window.
+        bot_timeout = 240
+    distribution = "hotspot" if mode == "durable-hotspot" else "cross-all"
+    args = [
+        "--output", "/evidence/capacity", "--scenarios", "mmo", "--workers", workers,
+        "--etcd-members", "3", "--etcd-wal-root", WAL, "--entities", entities,
+        "--observers", movers, "--movers", movers, "--duration", length, "--round-interval", rounds,
+        "--max-bot-start-lag-ms", "250", "--batch-aoi", "--revisioned-work-index",
+        "--fused-work-tick-read", "--revision-hinted-work-tick-read", "--durable-tick-parallelism", "8",
+        "--world-size", "4096", "--chunk-size", "16", "--tick-hz", "20", "--tick-sample-ms", "250",
+        "--min-worker-tick-hz", "18", "--seed", "42", "--timeout", str(bot_timeout),
+        "--mmo-distribution", distribution, "--parallelism", parallelism, "--aoi-limit", "512",
+        "--durable-handoff-batch", "--durable-target-commit", "--durable-motion-batch-size", "94",
+        "--etcd-sample-ms", "2000",
+    ]
+    if retention_seconds is not None:
+        args.extend(("--etcd-retention-seconds", str(retention_seconds)))
+    if quota_backend_bytes is not None:
+        args.extend(("--etcd-quota-backend-bytes", str(quota_backend_bytes)))
+    if etcd_leader_read_preference:
+        args.append("--etcd-leader-read-preference")
+    if durable_motion_ack_velocity:
+        args.append("--durable-motion-ack-velocity")
+    if durable_sticky_ownership:
+        args.append("--durable-sticky-ownership")
+    return args
+
+
 def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backend_bytes=None,
              slg_size=None, work_cache_rows=0, event_work_marker_delta=False, troop_parallelism=0,
              event_work_marker_departures=False, event_timer_work_cache=False, event_settled_work_cache=False,
              durable_event_timer_transfer=False, etcd_leader_read_preference=False, event_work_marker_watch=False,
              event_anchored_plans=False, durable_motion_ack_velocity=False, event_deadline_work_index=False,
              durable_event_timer_activation=False, durable_sticky_ownership=False):
-    if durable_sticky_ownership and mode != "durable-slg":
-        raise ValueError("--durable-sticky-ownership requires durable-slg")
+    if durable_sticky_ownership and mode not in ("durable-slg", "durable-cross-10k"):
+        raise ValueError("--durable-sticky-ownership requires durable-slg or durable-cross-10k")
     if event_timer_work_cache and (mode != "durable-slg" or not event_work_marker_delta):
         raise ValueError("--event-timer-work-cache requires durable-slg and --event-work-marker-delta")
     if event_settled_work_cache and (mode != "durable-slg" or not event_timer_work_cache):
@@ -208,28 +245,6 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
         "-e", "PATH=/fixture/bin:/usr/local/bin:/usr/bin:/bin", "-e", "PYTHONDONTWRITEBYTECODE=1",
         "--entrypoint", "/bin/sh", PYTHON, "-ec", ENTRYPOINT, "capacity", "memory" if memory else "disk",
     ]
-    workers, entities, movers, length, rounds, parallelism = (
-        ("4", "512", "32", "20s", "2s", "8") if mode == "pilot"
-        else ("8", "5000", "256", "60s" if mode == "formal" else "120s", "5s", "16"))
-    bot_timeout = 180
-    if mode == "durable-cross-10k":
-        entities, movers = "10000", "1000"
-        # The process timeout covers serial seeding before the measured window.
-        bot_timeout = 240
-    distribution = "hotspot" if mode == "durable-hotspot" else "cross-all"
-    args = [
-        "--output", "/evidence/capacity", "--scenarios", "mmo", "--workers", workers,
-        "--etcd-members", "3", "--etcd-wal-root", WAL, "--entities", entities,
-        "--observers", movers, "--movers", movers, "--duration", length, "--round-interval", rounds,
-        "--max-bot-start-lag-ms", "250", "--batch-aoi", "--revisioned-work-index",
-        "--fused-work-tick-read", "--revision-hinted-work-tick-read", "--durable-tick-parallelism", "8",
-        "--world-size", "4096", "--chunk-size", "16", "--tick-hz", "20", "--tick-sample-ms", "250",
-        "--min-worker-tick-hz", "18", "--seed", "42", "--timeout", str(bot_timeout),
-        "--mmo-distribution", distribution, "--parallelism", parallelism, "--aoi-limit", "512",
-        "--durable-handoff-batch", "--durable-target-commit", "--durable-motion-batch-size", "94",
-        "--etcd-sample-ms", "2000",
-    ]
-    scenario = "mmo"
     if mode == "durable-slg":
         scenario, workers = "slg", str(SLG_WORKERS)
         args = slg_capacity_args(slg_size, work_cache_rows, event_work_marker_delta, troop_parallelism,
@@ -242,14 +257,18 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                                  durable_event_timer_activation=durable_event_timer_activation,
                                  durable_sticky_ownership=durable_sticky_ownership)
         _, _, bot_timeout = SLG_SIZES[slg_size]
-    if retention_seconds is not None:
-        args.extend(("--etcd-retention-seconds", str(retention_seconds)))
-    if quota_backend_bytes is not None:
-        args.extend(("--etcd-quota-backend-bytes", str(quota_backend_bytes)))
-    if etcd_leader_read_preference:
-        args.append("--etcd-leader-read-preference")
-    if durable_motion_ack_velocity:
-        args.append("--durable-motion-ack-velocity")
+        if retention_seconds is not None:
+            args.extend(("--etcd-retention-seconds", str(retention_seconds)))
+        if quota_backend_bytes is not None:
+            args.extend(("--etcd-quota-backend-bytes", str(quota_backend_bytes)))
+    else:
+        scenario = "mmo"
+        args = mmo_capacity_args(mode, retention_seconds=retention_seconds, quota_backend_bytes=quota_backend_bytes,
+                                 etcd_leader_read_preference=etcd_leader_read_preference,
+                                 durable_motion_ack_velocity=durable_motion_ack_velocity,
+                                 durable_sticky_ownership=durable_sticky_ownership)
+        workers = args[args.index("--workers") + 1]
+        bot_timeout = int(args[args.index("--timeout") + 1])
     (evidence / "command.json").write_text(json.dumps([*command, *args], indent=2) + "\n")
     try:
         for name in volumes:
@@ -305,7 +324,7 @@ def main():
     parser.add_argument("--durable-event-timer-activation", action="store_true",
                         help="enable read-only timer handoff notification for durable-slg")
     parser.add_argument("--durable-sticky-ownership", action="store_true",
-                        help="retain authority during movement for durable-slg")
+                        help="retain authority during movement for durable-slg or durable-cross-10k")
     parser.add_argument("--event-anchored-plans", action="store_true",
                         help="enable the anchored plan fast path for durable-slg")
     parser.add_argument("--slg-troop-parallelism", type=int, choices=range(1, 33), default=0, metavar="1–32",
@@ -338,8 +357,8 @@ def main():
         parser.error("--durable-event-timer-transfer requires durable-slg")
     if args.durable_event_timer_activation and not args.durable_event_timer_transfer:
         parser.error("--durable-event-timer-activation requires --durable-event-timer-transfer")
-    if args.durable_sticky_ownership and not args.slg_size:
-        parser.error("--durable-sticky-ownership requires durable-slg")
+    if args.durable_sticky_ownership and args.mode not in ("durable-slg", "durable-cross-10k"):
+        parser.error("--durable-sticky-ownership requires durable-slg or durable-cross-10k")
     if args.event_anchored_plans and not args.slg_size:
         parser.error("--event-anchored-plans requires durable-slg")
     if args.slg_troop_parallelism and not args.slg_size:

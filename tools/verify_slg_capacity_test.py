@@ -1,0 +1,178 @@
+import json
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import verify_slg_capacity as verify
+import wal_media_experiment as driver
+from workload_schedule import summarize_bot_schedule
+
+
+def workload_report(static=100000, troops=10000):
+    def phase(operations, *, latency=False):
+        rows = {name: {'attempts': count, 'errors': 0} for name, count in operations.items()}
+        if latency:
+            for row in rows.values():
+                row['latency_ns'] = {'p50': 1, 'p95': 2, 'p99': 3, 'p99_9': 4, 'max': 5}
+        return {'attempts': sum(operations.values()), 'errors': 0, 'operations': rows,
+                'elapsed_ns': 180_000_000_000 if latency else 25}
+
+    return {
+        'scenario': 'slg', 'backend': 'mesh', 'distribution': 'zoom', 'simulation_mode': 'event',
+        'os': 'linux', 'architecture': 'arm64', 'gomaxprocs': 4, 'seed': 42, 'parallelism': 1,
+        'bounds': {'Min': {'X': 0, 'Y': 0}, 'Max': {'X': 4096, 'Y': 4096}}, 'chunk_size': 16,
+        'world_nodes': 8, 'cells': 8, 'ingress_endpoints': 8, 'entities_requested': static + troops,
+        'entities_spawned': static + troops, 'movers': troops, 'observers': 5000, 'batch_aoi': True, 'paced': True,
+        'tick_interval_ns': 50_000_000, 'round_interval_ns': 60_000_000_000, 'duration_requested_ns': 180_000_000_000,
+        'rounds_requested': 3, 'rounds_completed': 3, 'cadence_lag_ns': {'max': 2000000},
+        'round_schedule': {'started': 3, 'missed': 0, 'interrupted': 0, 'overran_slot': 0},
+        'workload_started_unix_ns': 1_800_000_000_000_000_000,
+        'workload_ended_unix_ns': 1_800_000_180_000_000_000,
+        'setup': phase({'spawn_city': static // 2, 'spawn_resource': static // 2, 'spawn_troop': troops}),
+        'workload': phase({'camera_snapshot': 3, 'camera_lod0': 5000, 'camera_lod1': 5000, 'camera_lod2': 5000,
+                           'arrival_poll': 3 * troops, 'march': troops + 1}, latency=True),
+        'arrivals': 2, 'marches_pending': troops - 1,
+    }
+
+
+class SLGCapacityTest(unittest.TestCase):
+    def test_linux_presets_offer_explicit_total_and_three_round_slots(self):
+        for size, static, troops in (('intermediate', 10000, 1000), ('standard', 100000, 10000)):
+            with self.subTest(size=size):
+                args = driver.slg_capacity_args(size)
+                expected = {
+                    '--scenarios': 'slg', '--slg-distribution': 'zoom', '--workers': '8', '--etcd-members': '3',
+                    '--entities': str(static + troops), '--movers': str(troops), '--observers': '5000',
+                    '--world-size': '4096', '--chunk-size': '16', '--duration': '180s', '--round-interval': '60s',
+                    '--max-bot-start-lag-ms': '250', '--min-worker-tick-hz': '18',
+                }
+                for flag, value in expected.items():
+                    self.assertEqual(args.count(flag), 1)
+                    self.assertEqual(args[args.index(flag) + 1], value)
+                self.assertIn('--batch-aoi', args)
+                self.assertNotIn('--mmo-distribution', args)
+                self.assertNotIn('--parallelism', args)
+
+    def test_exact_setup_cameras_and_march_conservation_for_both_presets(self):
+        for size, static, troops in (('intermediate', 10000, 1000), ('standard', 100000, 10000)):
+            with self.subTest(size=size):
+                run = workload_report(static, troops)
+                schedule = summarize_bot_schedule(run, None, 250)
+                offer = verify.check_slg_workload(run, schedule, size)
+                self.assertEqual(offer['issues'], [])
+                self.assertEqual(offer['setup_operations']['spawn_troop'], (troops, 0))
+                self.assertEqual(offer['expected_operations_for_complete_rounds']['arrival_poll'], 3 * troops)
+                for lod in range(3):
+                    independent = sum(1 for round_index in range(3) for camera in range(5000)
+                                      if (round_index + camera) % 3 == lod)
+                    self.assertEqual(offer['expected_operations_for_complete_rounds'][f'camera_lod{lod}'], independent)
+                self.assertEqual(offer['arrivals_observed'] + offer['marches_pending_at_bot'],
+                                 offer['operations']['march'][0])
+
+    def test_preserves_and_fails_under_offer_application_errors_or_bad_shape(self):
+        def counts(run, name, count):
+            old = run['workload']['operations'][name]['attempts']
+            run['workload']['attempts'] += count - old
+            run['workload']['operations'][name]['attempts'] = count
+
+        def overload(run):
+            run['rounds_completed'] = 2
+            run['round_schedule'] = {'started': 3, 'missed': 0, 'interrupted': 1, 'overran_slot': 1}
+            counts(run, 'camera_snapshot', 2)
+
+        def bad_lod(run):
+            counts(run, 'camera_lod0', 4999)
+            counts(run, 'camera_lod1', 5001)
+
+        def app_error(run):
+            run['workload']['errors'] = 1
+            run['workload']['operations']['march']['errors'] = 1
+            run['marches_pending'] -= 1
+
+        def wrong_static_mix(run):
+            run['setup']['operations']['spawn_city']['attempts'] -= 1
+            run['setup']['operations']['spawn_resource']['attempts'] += 1
+
+        for change, issue in (
+            (overload, 'interrupted'), (bad_lod, 'LOD'), (app_error, 'application errors'),
+            (lambda run: run.update(arrivals=3), 'successful marches'),
+            (lambda run: run.update(entities_spawned=109999), 'setup'), (wrong_static_mix, 'setup'),
+            (lambda run: run.update(observers=4999), 'unexpected Bot observers'),
+        ):
+            with self.subTest(issue=issue):
+                run = workload_report()
+                change(run)
+                result = verify.check_slg_workload(run, summarize_bot_schedule(run, None, 250), 'standard')
+                self.assertTrue(any(issue in value for value in result['issues']), result['issues'])
+                self.assertEqual(result['operations']['camera_snapshot'][0],
+                                 run['workload']['operations']['camera_snapshot']['attempts'])
+
+    def test_driver_keeps_partial_bot_report_and_exit_under_ordinary_wal(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report = root / 'A1' / 'capacity' / 'slg-8' / 'report.json'
+            volumes = []
+
+            def docker_volume(args, **_):
+                if args[2] == 'create':
+                    volumes.append(args[-1])
+                    return args[-1]
+                self.assertEqual(args, ['docker', 'volume', 'rm', *volumes])
+                return '\n'.join(volumes)
+
+            def docker_run(args, **kwargs):
+                self.assertEqual(args[:2], ['docker', 'run'])
+                self.assertEqual(args[args.index('--network') + 1], 'none')
+                self.assertTrue(all('type=tmpfs' not in arg for arg in args))
+                self.assertIn('--batch-aoi', args)
+                self.assertEqual(kwargs['timeout'], 680)
+                report.parent.mkdir(parents=True)
+                report.write_text('{"entities_spawned":123}\n')
+                return SimpleNamespace(returncode=1)
+
+            with (patch.object(driver, 'check', side_effect=docker_volume),
+                  patch.object(driver.subprocess, 'run', side_effect=docker_run)):
+                driver.run_case(root / 'fixture', root, 'A1', 'durable-slg', slg_size='intermediate')
+            self.assertEqual(len(volumes), 2)
+            self.assertEqual(json.loads(report.read_text()), {'entities_spawned': 123})
+            self.assertEqual((root / 'A1' / 'capacity.exit').read_text(), '1\n')
+            rejected = verify.verify_trial(root, 'intermediate')
+            self.assertFalse(rejected['passed'])
+            self.assertEqual(rejected['bot']['entities_spawned'], 123)
+            self.assertIn('capacity exited 1', rejected['issues'])
+            self.assertEqual(rejected['raw_evidence'], str(root / 'A1'))
+
+    def test_verify_normalized_docker_command_and_exact_offer(self):
+        with tempfile.TemporaryDirectory() as temp:
+            trial = Path(temp)
+            capacity = trial / 'capacity'
+            capacity.mkdir()
+            (trial / 'storage-layout.json').write_text(json.dumps({
+                'wal_bytes': 1, 'wal_fs': 'btrfs', 'backend_fs': 'btrfs',
+                'wal_mount': '/bench-wal', 'backend_mount': '/bench-data',
+            }))
+            (capacity / 'etcd-layout.json').write_text(json.dumps({'wal_root': '/bench-wal'}))
+            command = [
+                'docker', 'run', '--network', 'none', '--name', 'isolated',
+                '--mount', 'type=volume,src=fixture-data,dst=/bench-data',
+                '--mount', 'type=volume,src=fixture-wal,dst=/bench-wal', '-e', 'TMPDIR=/bench-data',
+                driver.PYTHON, 'capacity', 'disk', *driver.slg_capacity_args('standard'),
+            ]
+            raw = trial / 'command.json'
+            raw.write_text(json.dumps(command))
+            build = {'images': {'python': driver.PYTHON}}
+            membership = {'members': {'capacity-0': {'data_dir': '/bench-data/fixture/capacity-0'}}}
+            with (patch.object(verify.wal, 'check_cluster', return_value=membership),
+                  patch.object(verify.wal, 'storage_samples', return_value={'leader': 'capacity-0'})):
+                accepted = verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11)
+                self.assertEqual(accepted['mounts']['wal_fs'], 'btrfs')
+                command[command.index('--entities') + 1] = '109999'
+                raw.write_text(json.dumps(command))
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11)
+
+
+if __name__ == '__main__':
+    unittest.main()

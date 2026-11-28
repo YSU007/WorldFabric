@@ -127,7 +127,8 @@ def fetch_worker_metrics(address):
     return raw
 
 
-def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_seconds=None, gomaxprocs=None, targets=None):
+def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_seconds=None, gomaxprocs=None,
+               targets=None, wal_dir=None):
     endpoints = ["http://" + client for client in clients]
     peer_endpoints = ["http://" + peer for peer in peers]
     names = ["capacity"] if len(endpoints) == 1 else [f"capacity-{i}" for i in range(len(endpoints))]
@@ -138,12 +139,13 @@ def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_se
         compaction.extend(("--auto-compaction-mode", "periodic", "--auto-compaction-retention", f"{retention_seconds}s"))
     for name, endpoint, peer in zip(names, endpoints, peer_endpoints, strict=True):
         log_name = "etcd.log" if len(names) == 1 else f"etcd-{name}.log"
+        wal = ["--wal-dir", str(wal_dir / name)] if wal_dir is not None else []
         store = services.enter_context(process([
             binary, "--name", name, "--data-dir", str(data_dir / name),
             "--listen-client-urls", endpoint, "--advertise-client-urls", endpoint,
             "--listen-peer-urls", peer, "--initial-advertise-peer-urls", peer,
             "--initial-cluster", initial_cluster, "--initial-cluster-token", data_dir.name,
-            *compaction, "--enable-grpc-gateway=true",
+            *compaction, *wal, "--enable-grpc-gateway=true",
         ], dest / log_name, **role_env_options(gomaxprocs)))
         if targets is not None:
             targets.append(ResourceTarget(name, "etcd", store, endpoint))
@@ -155,6 +157,10 @@ def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_se
     }
     if retention_seconds is not None:
         layout["auto_compaction"] = {"mode": "periodic", "retention_seconds": retention_seconds}
+    if wal_dir is not None:
+        layout["wal_root"] = str(wal_dir.parent)
+        for member in layout["configured_members"]:
+            member["wal_dir"] = str(wal_dir / member["name"])
     (dest / "etcd-layout.json").write_text(json.dumps(layout, indent=2) + "\n")
     return endpoints
 
@@ -164,6 +170,10 @@ def run_case(args, scenario, workers, binaries):
     dest = args.output / name
     dest.mkdir(mode=0o700)
     with tempfile.TemporaryDirectory(prefix="dwe-capacity-") as data_dir, ExitStack() as services:
+        wal_dir = None
+        if args.etcd_wal_root is not None:
+            wal_dir = Path(services.enter_context(tempfile.TemporaryDirectory(
+                prefix="dwe-capacity-wal-", dir=args.etcd_wal_root)))
         ports = addresses(2 * (args.etcd_members + workers))
         store_clients = ports[:args.etcd_members]
         store_peers = ports[args.etcd_members:2 * args.etcd_members]
@@ -173,7 +183,7 @@ def run_case(args, scenario, workers, binaries):
         targets = [] if args.etcd_sample_ms or args.process_sample_ms else None
         endpoints = start_etcd(services, binaries["etcd"], data, dest, store_clients, store_peers,
                                retention_seconds=args.etcd_retention_seconds, gomaxprocs=args.etcd_gomaxprocs,
-                               targets=targets)
+                               targets=targets, wal_dir=wal_dir)
         if any(getattr(args, f"{role}_gomaxprocs") is not None for role in ("etcd", "worker", "bot")):
             (dest / "process-limits.json").write_text(json.dumps({"profile": scenario, "roles": role_limits(args)}, indent=2) + "\n")
         store_urls = ",".join(endpoints)
@@ -323,6 +333,8 @@ def main():
                         help="number of local etcd voting members")
     parser.add_argument("--etcd-retention-seconds", type=int,
                         help="enable periodic etcd compaction in the temporary cluster with this history window")
+    parser.add_argument("--etcd-wal-root", type=Path,
+                        help="existing directory for disposable per-member etcd WALs; backend data stays in its usual directory")
     add_resource_arguments(parser)
     parser.add_argument("--scenarios", choices=("mmo", "slg"), nargs="+", default=["mmo", "slg"])
     parser.add_argument("--entities", type=int, default=64)
@@ -420,6 +432,13 @@ def main():
         parser.error("worker stripes must contain whole chunks")
     if len(set(args.workers)) != len(args.workers) or len(set(args.scenarios)) != len(args.scenarios):
         parser.error("repeat trials with separate output directories")
+    if args.etcd_wal_root is not None:
+        try:
+            args.etcd_wal_root = args.etcd_wal_root.resolve(strict=True)
+            if not args.etcd_wal_root.is_dir():
+                raise ValueError("not a directory")
+        except (OSError, RuntimeError, ValueError):
+            parser.error("--etcd-wal-root must be an existing directory")
     etcd = shutil.which("etcd")
     if not etcd:
         parser.error("etcd binary is required on PATH")

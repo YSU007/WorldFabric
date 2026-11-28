@@ -80,15 +80,16 @@ func copyMotionTimers(timers []Timer) []Timer {
 // MotionWriter binds one member incarnation and topology revision for a tick.
 // Each mutation transaction also compares every resulting entity revision.
 type MotionWriter struct {
-	store         *Store
-	member        mesh.Member
-	memberCheck   authoritykv.Check
-	topologyCheck authoritykv.Check
-	worldBounds   foundation.Bounds
-	bounds        foundation.Bounds
-	motion        movement.Constraint
-	hinted        *WorkIndex
-	hintFloor     int64
+	store          *Store
+	member         mesh.Member
+	memberCheck    authoritykv.Check
+	topologyCheck  authoritykv.Check
+	worldBounds    foundation.Bounds
+	bounds         foundation.Bounds
+	motion         movement.Constraint
+	hinted         *WorkIndex
+	hintFloor      int64
+	hintCollection *motionHintCollection
 }
 
 // TopologyRevision is the topology key revision fenced by every motion write.
@@ -231,7 +232,7 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 	var revision int64
 	var err error
 	var previousHint *motionHintBatch
-	if w.hinted != nil {
+	if w.hinted != nil && w.hintCollection == nil {
 		previousHint = w.hinted.motionHints.Load()
 	}
 	if backend, exposesRevision := s.kv.(authoritykv.RevisionStore); exposesRevision {

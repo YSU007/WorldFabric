@@ -101,6 +101,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		if config.DurableEventTimerTransfer {
 			return nil, fmt.Errorf("%w: durable_event_timer_transfer requires an authority store", ErrPersistentMode)
 		}
+		if config.EventDeadlineWorkIndex {
+			return nil, fmt.Errorf("%w: event_deadline_work_index requires an authority store", ErrPersistentMode)
+		}
 		if config.EventSettledWorkCache {
 			return nil, fmt.Errorf("%w: event_settled_work_cache requires an authority store", ErrPersistentMode)
 		}
@@ -211,6 +214,8 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 			return nil, err
 		}
 		switch {
+		case config.EventDeadlineWorkIndex:
+			node.workIndex, err = node.store.EnsureEventDeadlineWorkIndex(ctx, config.WorkCacheRows)
 		case config.EventSettledWorkCache:
 			node.workIndex, err = node.store.EnsureEventSettledWorkIndex(ctx, config.WorkCacheRows)
 		case config.EventTimerWorkCache:
@@ -303,6 +308,9 @@ func (n *Node) Run(ctx context.Context) error {
 		stop := n.workIndex.StartEventMarkerWatch(background, n.member.Node, budget)
 		defer stop()
 	}
+	if n.config.EventDeadlineWorkIndex {
+		start(n.runEventInventory)
+	}
 	if n.supplierReleases != nil {
 		start(n.runSupplierReleases)
 	}
@@ -390,7 +398,9 @@ func (n *Node) Run(ctx context.Context) error {
 		}
 		n.load.finishCadence(motion, events, time.Since(started), err)
 		if err == nil {
-			n.loaded.Store(true)
+			if !n.config.EventDeadlineWorkIndex {
+				n.loaded.Store(true)
+			}
 			continue
 		}
 		if n.store == nil || ctx.Err() != nil {

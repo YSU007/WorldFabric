@@ -69,6 +69,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	if n.config.RevisionedWorkIndex {
 		c.workTickSample.writeMetrics(out)
 	}
+	if n.config.EventDeadlineWorkIndex {
+		c.deadlineIndex.writeMetrics(out)
+	}
 	if n.config.DurableHandoffBatch {
 		c.writeHandoffBatchStageMetrics(out)
 	}

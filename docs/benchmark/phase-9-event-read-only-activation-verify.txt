@@ -1,0 +1,53 @@
+off build efa391ab826544a8926df2af4d5fe5d9829d36df 3 of 3 rounds issues []
+fixture digests verified from binaries, handoffs 1048, failures 0, mean_duration_ms 27.948743427
+raw comparison evidence {'linux-activation-off-stages.json': '0b1829a8abe14ceed5f5d2e920ceca522f6af110ba99ba0eed85e12053240fab', 'linux-activation-off-verified.json': '568c364745c4dc3bf04963adfc5d341ea597b944946c7371a16572eb7baee8ac', 'report.json': '243e80115f9de159c8bdc6612f765d48ca2339c2456273a483032770e93763f4', 'worker-cadence.json': '3a2178f747775ef7047cd1c90e0ed6d54ff6303a8a5f45e9f31ad8e108e59149'}
+worker metric snapshots cross-check activation HTTP {'/internal/v2/activate': {'calls': '1049', 'duration_seconds': '5.6482609970000005', 'mean_ms': '5.3844242106768355576739752144899904671115347950429', 'successes': '1049'}, '/internal/v2/ready': {'calls': '1049', 'duration_seconds': '6.5131364220000013', 'mean_ms': '6.2089003069590098188751191611058150619637750238322', 'successes': '1049'}, '/internal/v3/activate-timer': {'calls': 0, 'duration_seconds': 0, 'mean_ms': None, 'successes': 0}}
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1427 errors 0 arrivals 956 pending 471
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.986180329 Hz, 3594 successful ticks, 0 failed ticks
+node-1 19.975021262 Hz, 3592 successful ticks, 0 failed ticks
+node-2 19.980524249 Hz, 3593 successful ticks, 0 failed ticks
+node-3 19.991584302 Hz, 3595 successful ticks, 0 failed ticks
+node-4 19.997096338 Hz, 3596 successful ticks, 0 failed ticks
+node-5 19.997063540 Hz, 3596 successful ticks, 0 failed ticks
+node-6 19.985913820 Hz, 3594 successful ticks, 0 failed ticks
+node-7 19.974824255 Hz, 3592 successful ticks, 0 failed ticks
+slowest 19.974824255 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 243e80115f9de159c8bdc6612f765d48ca2339c2456273a483032770e93763f4
+bot-schedule.json 98c02376ea37d7ee1a2debeae447846e22f0c59780da28d1713aa5c34d90c01c
+worker-cadence.json 3a2178f747775ef7047cd1c90e0ed6d54ff6303a8a5f45e9f31ad8e108e59149
+worker-ticks.jsonl 8480c06aa8bc685eb6e27ccd7d73b21ee66ab5717e58da83957ab673e4446ae9
+etcd-layout.json 507cd1dbc0e9e1119abaa337e10cc6df797e3ea03e104cc973fe0fb1a891e7fb
+resource-samples.jsonl adc043dd19e05a1b468aa7ed4f26cfe2d241e99bb2abec617c815e9bf92c7132
+resource-observation.json f96df70449712a101691e2cce12503a98d92740cc455c5906e8df1fd8566d09f
+on build efa391ab826544a8926df2af4d5fe5d9829d36df 3 of 3 rounds issues []
+fixture digests verified from binaries, handoffs 1048, failures 0, mean_duration_ms 25.164081720
+raw comparison evidence {'linux-activation-on-stages.json': 'cb1369e2002db5fbeeabc378dd2349d844826f36a27677484452cab42d714003', 'linux-activation-on-verified.json': 'deca3dc97938fa274cc581eae52da976d568fd2bce6f4a344bbe3596156695a3', 'report.json': 'a8baf1aa07650071c3840512e5ae2fcebb96c61084711e96111ca6ade384fe6d', 'worker-cadence.json': '3428bbf5d311cc1a1206ac5bb7c4fec406be7daa2287db1f87ce290dbe777b91'}
+worker metric snapshots cross-check activation HTTP {'/internal/v2/activate': {'calls': 0, 'duration_seconds': 0, 'mean_ms': None, 'successes': 0}, '/internal/v2/ready': {'calls': '1048', 'duration_seconds': '6.9039980250000006', 'mean_ms': '6.5877843750000005725190839694656488549618320610687', 'successes': '1048'}, '/internal/v3/activate-timer': {'calls': '1048', 'duration_seconds': '1.52269815899999969', 'mean_ms': '1.4529562585877859637404580152671755725190839694656', 'successes': '1048'}}
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1426 errors 0 arrivals 957 pending 469
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 20.000901789 Hz, 3596 successful ticks, 0 failed ticks
+node-1 20.000873999 Hz, 3596 successful ticks, 0 failed ticks
+node-2 19.984172908 Hz, 3593 successful ticks, 0 failed ticks
+node-3 19.995344106 Hz, 3595 successful ticks, 0 failed ticks
+node-4 19.984300652 Hz, 3593 successful ticks, 0 failed ticks
+node-5 20.001000404 Hz, 3596 successful ticks, 0 failed ticks
+node-6 19.989853399 Hz, 3594 successful ticks, 0 failed ticks
+node-7 19.995396861 Hz, 3595 successful ticks, 0 failed ticks
+slowest 19.984172908 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json a8baf1aa07650071c3840512e5ae2fcebb96c61084711e96111ca6ade384fe6d
+bot-schedule.json abf6d99cefb90b60fef3e48e523ca9120ea2ffd77694f0fad268e8a58b16801d
+worker-cadence.json 3428bbf5d311cc1a1206ac5bb7c4fec406be7daa2287db1f87ce290dbe777b91
+worker-ticks.jsonl 7e63575bb2c01afd0e33ecc64c4c3b238a7d561d46e230d45223a8337159ce22
+etcd-layout.json 47ae19768d00ea7cb565b78182d08cecd12068ba95d7634f8607e3985c7a1a10
+resource-samples.jsonl c37d2defda17df7ad6c8520ce4b9f4e4c9fc30ecb472722b5ee3f170dfab2ddb
+resource-observation.json 96df5e4b5ecc793ace0c61457e8d121e39073dd28e76c68be804e71bbb88a563
+Both independently recomputed handoff windows and cross-arm binary identity passed.

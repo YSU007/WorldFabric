@@ -224,3 +224,7 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [标准 SLG 的 V4、Watch 与锚点计划组合](phase-9-linux-slg-standard-v4-watch.md)。完成 110,000 实体建档和三轮中的两轮，最慢 Worker 为 3.054 Hz，仍未通过固定供给及节拍。
 
 - [复用运动写入确认的 MMO 速度守卫](phase-9-mmo-motion-ack-velocity.md)。启用组发满计划输入，最慢 Worker 为 12.549 Hz，两组未达到固定供给与 18 Hz。
+
+[Phase 9 到期计时器只读激活的原生与中档 Linux 对照](phase-9-event-read-only-activation.md)
+
+[Phase 9 持久事件期限索引、库存刷新及结算延迟](phase-9-event-deadline-linux.md)

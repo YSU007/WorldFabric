@@ -1627,3 +1627,29 @@
 | Known Limitations | 标准容量门槛及独立物理节点条件仍待通过。 |
 | Risks | 实体任务与持久运动写入限制本机节拍，生产恢复目标需测量。 |
 | Next Phase | 容量复测与物理部署验收。 |
+
+### Phase 9 · 定时器移交的只读激活
+
+| 项 | 结果 |
+|---|---|
+| Completed | 持久 EventDriven 到期移交支持可选的目标只读激活。 |
+| Code Changes | 目标根据已提交记录、当前成员及拓扑发布投影，保留明确缺路由时的旧 Worker 激活。 |
+| Architecture Decisions | Committed 是权威和结算的线性化点，目标发布可由严格只读证明恢复。 [ADR](../adr/0028-read-only-timer-activation.md) |
+| Test Results | 真实 etcd、独立 Worker、竞态 Worker 和丢确认用例通过。 |
+| Benchmark Results | 中档两组各完成 1,048 次移交，耗时均值从 27.949 ms 降至 25.164 ms。已用两种方式验证。 [原始证据](../benchmark/phase-9-event-read-only-activation.md) |
+| Known Limitations | 标准档容量和独立物理节点仍待验收。 |
+| Risks | 高密度到期仍经过逐实体准备、Ready、提交和发布。 |
+| Next Phase | 验证期限调度与并行库存刷新。 |
+
+### Phase 9 · 持久期限索引
+
+| 项 | 结果 |
+|---|---|
+| Completed | EventDriven Worker 可按到期与恢复索引调度，并独立加载完整投影。 |
+| Code Changes | 事务维护 V5 次级索引及写入围栏。带修订的窗口读取、进程内有界游标、按原 ID 恢复和稀疏指标均已接入。 |
+| Architecture Decisions | 离线激活、分离期限轮次与完整库存。 [ADR](../adr/0027-event-deadline-work.md) |
+| Test Results | 纯分类与编解码、索引回填中断、边界更替、过时提名、真实独立竞态 Worker 和丢 Commit 应答后恢复通过。 |
+| Benchmark Results | 11,000 实体两组均通过固定供给与 18 Hz；采样时间减少，逐实体移交耗时增加。 [实测](../benchmark/phase-9-event-deadline-linux.md) |
+| Known Limitations | 仅适用于持久 EventDriven。当前固定 18 Hz 与标准档生产容量仍需各自验收。 |
+| Risks | V5 增加计时器与迁移索引写入。需要停写升级。到期并发密度及逐实体移交耗时仍限制峰值。 |
+| Next Phase | 标准档验证时区分到期采样、实体任务和完整投影的负载。 |

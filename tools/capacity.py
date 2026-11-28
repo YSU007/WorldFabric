@@ -131,6 +131,8 @@ def mesh_config(count, scenario, args):
             config["event_work_marker_watch"] = True
     if scenario == "slg" and getattr(args, "durable_event_timer_transfer", False):
         config["durable_event_timer_transfer"] = True
+        if getattr(args, "durable_event_timer_activation", False):
+            config["durable_event_timer_activation"] = True
     if scenario == "slg" and getattr(args, "durable_event_timer_cohorts", False):
         config["durable_event_timer_cohorts"] = True
     if scenario == "slg" and getattr(args, "event_anchored_plans", False):
@@ -343,6 +345,8 @@ def run_case(args, scenario, workers, binaries):
                     report["event_deadline_work_index"] = True
                 if settings.get("durable_event_timer_transfer"):
                     report["durable_event_timer_transfer"] = True
+                    if settings.get("durable_event_timer_activation"):
+                        report["durable_event_timer_activation"] = True
                 if settings.get("durable_event_timer_cohorts"):
                     report["durable_event_timer_cohorts"] = True
                 if settings.get("etcd_leader_read_preference"):
@@ -451,6 +455,8 @@ def main():
                         help="seal due timer handoffs directly in Transferring for durable SLG Workers")
     parser.add_argument("--durable-event-timer-cohorts", action="store_true",
                         help="group durable due timer handoffs by destination for SLG Workers")
+    parser.add_argument("--durable-event-timer-activation", action="store_true",
+                        help="publish due timer handoffs without the forwarding write")
     parser.add_argument("--event-anchored-plans", action="store_true",
                         help="commit anchored plans on the durable SLG ingress without a second authority read")
     parser.add_argument("--world-size", type=int, default=4096)
@@ -505,6 +511,8 @@ def main():
     if args.durable_event_timer_cohorts and (not args.event_deadline_work_index or
                                             not args.durable_event_timer_transfer):
         parser.error("--durable-event-timer-cohorts requires --event-deadline-work-index and --durable-event-timer-transfer")
+    if args.durable_event_timer_activation and not args.durable_event_timer_transfer:
+        parser.error("--durable-event-timer-activation requires --durable-event-timer-transfer")
     if args.event_anchored_plans and "slg" not in args.scenarios:
         parser.error("--event-anchored-plans requires an SLG scenario")
     if args.duration is None:

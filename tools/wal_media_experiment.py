@@ -116,7 +116,10 @@ def stage_fixture(src, root, etcd, *, extra_commands=None):
 def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, troop_parallelism=0,
                       event_work_marker_departures=False, *, event_timer_work_cache=False, event_settled_work_cache=False,
                       durable_event_timer_transfer=False, event_work_marker_watch=False, event_anchored_plans=False,
-                      event_deadline_work_index=False, durable_event_timer_cohorts=False):
+                      event_deadline_work_index=False, durable_event_timer_cohorts=False,
+                      durable_event_timer_activation=False):
+    if durable_event_timer_activation and not durable_event_timer_transfer:
+        raise ValueError("--durable-event-timer-activation requires --durable-event-timer-transfer")
     if event_work_marker_watch and not event_work_marker_delta:
         raise ValueError("--event-work-marker-watch requires --event-work-marker-delta")
     if event_timer_work_cache and not event_work_marker_delta:
@@ -152,6 +155,8 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
         args.append("--event-settled-work-cache")
     if durable_event_timer_transfer:
         args.append("--durable-event-timer-transfer")
+    if durable_event_timer_activation:
+        args.append("--durable-event-timer-activation")
     if event_work_marker_watch:
         args.append("--event-work-marker-watch")
     if event_anchored_plans:
@@ -168,7 +173,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
              event_work_marker_departures=False, event_timer_work_cache=False, event_settled_work_cache=False,
              durable_event_timer_transfer=False, etcd_leader_read_preference=False, event_work_marker_watch=False,
              event_anchored_plans=False, durable_motion_ack_velocity=False, event_deadline_work_index=False,
-             durable_event_timer_cohorts=False):
+             durable_event_timer_cohorts=False,
+             durable_event_timer_activation=False):
     if event_timer_work_cache and (mode != "durable-slg" or not event_work_marker_delta):
         raise ValueError("--event-timer-work-cache requires durable-slg and --event-work-marker-delta")
     if event_settled_work_cache and (mode != "durable-slg" or not event_timer_work_cache):
@@ -182,6 +188,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
         raise ValueError("--durable-event-timer-transfer requires durable-slg")
     if durable_event_timer_cohorts and (not event_deadline_work_index or not durable_event_timer_transfer):
         raise ValueError("--durable-event-timer-cohorts requires --event-deadline-work-index and --durable-event-timer-transfer")
+    if durable_event_timer_activation and not durable_event_timer_transfer:
+        raise ValueError("--durable-event-timer-activation requires --durable-event-timer-transfer")
     if event_anchored_plans and mode != "durable-slg":
         raise ValueError("--event-anchored-plans requires durable-slg")
     evidence = root / label
@@ -234,7 +242,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                                  event_work_marker_watch=event_work_marker_watch,
                                  event_anchored_plans=event_anchored_plans,
                                  event_deadline_work_index=event_deadline_work_index,
-                                 durable_event_timer_cohorts=durable_event_timer_cohorts)
+                                 durable_event_timer_cohorts=durable_event_timer_cohorts,
+                                 durable_event_timer_activation=durable_event_timer_activation)
         _, _, bot_timeout = SLG_SIZES[slg_size]
     if retention_seconds is not None:
         args.extend(("--etcd-retention-seconds", str(retention_seconds)))
@@ -298,6 +307,8 @@ def main():
                         help="enable direct due timer transfers for durable-slg")
     parser.add_argument("--durable-event-timer-cohorts", action="store_true",
                         help="group due timer handoffs for durable-slg with the deadline index and direct transfers")
+    parser.add_argument("--durable-event-timer-activation", action="store_true",
+                        help="enable read-only timer handoff notification for durable-slg")
     parser.add_argument("--event-anchored-plans", action="store_true",
                         help="enable the anchored plan fast path for durable-slg")
     parser.add_argument("--slg-troop-parallelism", type=int, choices=range(1, 33), default=0, metavar="1–32",
@@ -331,6 +342,8 @@ def main():
     if args.durable_event_timer_cohorts and (not args.event_deadline_work_index or
                                              not args.durable_event_timer_transfer):
         parser.error("--durable-event-timer-cohorts requires --event-deadline-work-index and --durable-event-timer-transfer")
+    if args.durable_event_timer_activation and not args.durable_event_timer_transfer:
+        parser.error("--durable-event-timer-activation requires --durable-event-timer-transfer")
     if args.event_anchored_plans and not args.slg_size:
         parser.error("--event-anchored-plans requires durable-slg")
     if args.slg_troop_parallelism and not args.slg_size:
@@ -363,7 +376,8 @@ def main():
                  event_anchored_plans=args.event_anchored_plans,
                  durable_motion_ack_velocity=args.durable_motion_ack_velocity,
                  event_deadline_work_index=args.event_deadline_work_index,
-                 durable_event_timer_cohorts=args.durable_event_timer_cohorts)
+                 durable_event_timer_cohorts=args.durable_event_timer_cohorts,
+                 durable_event_timer_activation=args.durable_event_timer_activation)
 
 
 if __name__ == "__main__":

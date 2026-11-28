@@ -1,0 +1,263 @@
+{
+  "off": {
+    "arrivals": 956,
+    "command": [
+      "--output",
+      "/evidence/capacity",
+      "--scenarios",
+      "slg",
+      "--workers",
+      "8",
+      "--etcd-members",
+      "3",
+      "--etcd-wal-root",
+      "/bench-wal",
+      "--entities",
+      "11000",
+      "--observers",
+      "5000",
+      "--movers",
+      "1000",
+      "--duration",
+      "180s",
+      "--round-interval",
+      "60s",
+      "--max-bot-start-lag-ms",
+      "250",
+      "--batch-aoi",
+      "--revisioned-work-index",
+      "--fused-work-tick-read",
+      "--durable-tick-parallelism",
+      "8",
+      "--world-size",
+      "4096",
+      "--chunk-size",
+      "16",
+      "--tick-hz",
+      "20",
+      "--tick-sample-ms",
+      "250",
+      "--min-worker-tick-hz",
+      "18",
+      "--seed",
+      "42",
+      "--timeout",
+      "600",
+      "--slg-distribution",
+      "zoom",
+      "--etcd-sample-ms",
+      "2000",
+      "--process-sample-ms",
+      "2000",
+      "--work-cache-rows",
+      "16384",
+      "--event-work-marker-delta",
+      "--slg-troop-parallelism",
+      "8",
+      "--event-work-marker-departures",
+      "--event-timer-work-cache",
+      "--event-settled-work-cache",
+      "--durable-event-timer-transfer",
+      "--event-work-marker-watch",
+      "--event-anchored-plans"
+    ],
+    "evidence_hashes": {
+      "linux-activation-off-stages.json": "0b1829a8abe14ceed5f5d2e920ceca522f6af110ba99ba0eed85e12053240fab",
+      "linux-activation-off-verified.json": "568c364745c4dc3bf04963adfc5d341ea597b944946c7371a16572eb7baee8ac",
+      "report.json": "243e80115f9de159c8bdc6612f765d48ca2339c2456273a483032770e93763f4",
+      "worker-cadence.json": "3a2178f747775ef7047cd1c90e0ed6d54ff6303a8a5f45e9f31ad8e108e59149"
+    },
+    "handoff_errors": 0,
+    "handoff_mean_ms": "27.948743426526717175572519083969465648854961832061",
+    "handoffs": 1048,
+    "issues": [],
+    "median_worker_entity_jobs_mean_ms": "1.050513427558398220244716351501668520578420465",
+    "median_worker_sample_mean_ms": "2.84573583304422437746065278737172080748131375",
+    "movers": 1000,
+    "observers": 5000,
+    "passed": true,
+    "paths": {
+      "/internal/v2/activate": {
+        "calls": "1049",
+        "duration_seconds": "5.6482609970000005",
+        "mean_ms": "5.3844242106768355576739752144899904671115347950429",
+        "successes": "1049"
+      },
+      "/internal/v2/ready": {
+        "calls": "1049",
+        "duration_seconds": "6.5131364220000013",
+        "mean_ms": "6.2089003069590098188751191611058150619637750238322",
+        "successes": "1049"
+      },
+      "/internal/v3/activate-timer": {
+        "calls": 0,
+        "duration_seconds": 0,
+        "mean_ms": null,
+        "successes": 0
+      }
+    },
+    "pending": 471,
+    "rounds": [
+      {
+        "launch_attempts": 1000,
+        "launch_confirmed": 1000,
+        "launch_errors": 0,
+        "launch_ns": 1676559114
+      },
+      {
+        "launch_attempts": 0,
+        "launch_confirmed": 0,
+        "launch_errors": 0,
+        "launch_ns": 625
+      },
+      {
+        "launch_attempts": 427,
+        "launch_confirmed": 427,
+        "launch_errors": 0,
+        "launch_ns": 995160540
+      }
+    ],
+    "rounds_completed": 3,
+    "rounds_requested": 3,
+    "sha256": {
+      "bot": "9dd13bfe75b9d18f14fb14b2983a3937661bc004f10096554d5e7f7c8ce335ce",
+      "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+      "worldd": "8b3fd4ee8748e82d9c4709291b2f509686de5851b3431ad78d851fd397f18cf7"
+    },
+    "source_sha": "efa391ab826544a8926df2af4d5fe5d9829d36df",
+    "spawned": 11000,
+    "worker_tick_errors": 0,
+    "worker_tick_min_hz": "19.974824255236135886060633940119541614954087952282"
+  },
+  "on": {
+    "arrivals": 957,
+    "command": [
+      "--output",
+      "/evidence/capacity",
+      "--scenarios",
+      "slg",
+      "--workers",
+      "8",
+      "--etcd-members",
+      "3",
+      "--etcd-wal-root",
+      "/bench-wal",
+      "--entities",
+      "11000",
+      "--observers",
+      "5000",
+      "--movers",
+      "1000",
+      "--duration",
+      "180s",
+      "--round-interval",
+      "60s",
+      "--max-bot-start-lag-ms",
+      "250",
+      "--batch-aoi",
+      "--revisioned-work-index",
+      "--fused-work-tick-read",
+      "--durable-tick-parallelism",
+      "8",
+      "--world-size",
+      "4096",
+      "--chunk-size",
+      "16",
+      "--tick-hz",
+      "20",
+      "--tick-sample-ms",
+      "250",
+      "--min-worker-tick-hz",
+      "18",
+      "--seed",
+      "42",
+      "--timeout",
+      "600",
+      "--slg-distribution",
+      "zoom",
+      "--etcd-sample-ms",
+      "2000",
+      "--process-sample-ms",
+      "2000",
+      "--work-cache-rows",
+      "16384",
+      "--event-work-marker-delta",
+      "--slg-troop-parallelism",
+      "8",
+      "--event-work-marker-departures",
+      "--event-timer-work-cache",
+      "--event-settled-work-cache",
+      "--durable-event-timer-transfer",
+      "--durable-event-timer-activation",
+      "--event-work-marker-watch",
+      "--event-anchored-plans"
+    ],
+    "evidence_hashes": {
+      "linux-activation-on-stages.json": "cb1369e2002db5fbeeabc378dd2349d844826f36a27677484452cab42d714003",
+      "linux-activation-on-verified.json": "deca3dc97938fa274cc581eae52da976d568fd2bce6f4a344bbe3596156695a3",
+      "report.json": "a8baf1aa07650071c3840512e5ae2fcebb96c61084711e96111ca6ade384fe6d",
+      "worker-cadence.json": "3428bbf5d311cc1a1206ac5bb7c4fec406be7daa2287db1f87ce290dbe777b91"
+    },
+    "handoff_errors": 0,
+    "handoff_mean_ms": "25.164081720419847041984732824427480916030534351145",
+    "handoffs": 1048,
+    "issues": [],
+    "median_worker_entity_jobs_mean_ms": "1.0020000564391589480507626307085140188217166035",
+    "median_worker_sample_mean_ms": "2.76094425848164627363737486095661846496106785",
+    "movers": 1000,
+    "observers": 5000,
+    "passed": true,
+    "paths": {
+      "/internal/v2/activate": {
+        "calls": 0,
+        "duration_seconds": 0,
+        "mean_ms": null,
+        "successes": 0
+      },
+      "/internal/v2/ready": {
+        "calls": "1048",
+        "duration_seconds": "6.9039980250000006",
+        "mean_ms": "6.5877843750000005725190839694656488549618320610687",
+        "successes": "1048"
+      },
+      "/internal/v3/activate-timer": {
+        "calls": "1048",
+        "duration_seconds": "1.52269815899999969",
+        "mean_ms": "1.4529562585877859637404580152671755725190839694656",
+        "successes": "1048"
+      }
+    },
+    "pending": 469,
+    "rounds": [
+      {
+        "launch_attempts": 1000,
+        "launch_confirmed": 1000,
+        "launch_errors": 0,
+        "launch_ns": 2100445239
+      },
+      {
+        "launch_attempts": 1,
+        "launch_confirmed": 1,
+        "launch_errors": 0,
+        "launch_ns": 10472208
+      },
+      {
+        "launch_attempts": 425,
+        "launch_confirmed": 425,
+        "launch_errors": 0,
+        "launch_ns": 833047667
+      }
+    ],
+    "rounds_completed": 3,
+    "rounds_requested": 3,
+    "sha256": {
+      "bot": "9dd13bfe75b9d18f14fb14b2983a3937661bc004f10096554d5e7f7c8ce335ce",
+      "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+      "worldd": "8b3fd4ee8748e82d9c4709291b2f509686de5851b3431ad78d851fd397f18cf7"
+    },
+    "source_sha": "efa391ab826544a8926df2af4d5fe5d9829d36df",
+    "spawned": 11000,
+    "worker_tick_errors": 0,
+    "worker_tick_min_hz": "19.984172908376266973516351409944250019683842993393"
+  }
+}

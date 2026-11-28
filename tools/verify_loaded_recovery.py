@@ -2,12 +2,15 @@
 """Check a loaded Worker recovery using stored evidence from one Linux boot."""
 
 import argparse
+import base64
+from calendar import timegm
 from collections import Counter, defaultdict
 from decimal import Decimal
 import hashlib
 import json
 from pathlib import Path
 import re
+import time
 
 
 NS_PER_MS = 1_000_000
@@ -15,6 +18,8 @@ CLOCK_TOLERANCE_NS = 25 * NS_PER_MS
 STATE = ('entity', 'deleted', 'version', 'view_version', 'position', 'velocity')
 ZERO = {'X': 0, 'Y': 0}
 UNAVAILABLE = {'http_502', 'http_503', 'http_504', 'transport_unavailable'}
+PLACEMENT_MODES = {'coupled-cross-all': 'coupled', 'sticky-cross-all': 'sticky'}
+PLACEMENT_TIMER_SECONDS = 90
 
 
 def require(condition, message):
@@ -376,7 +381,10 @@ def optional_resources(directory, membership, timing, window):
 def verify_fence(operator, snapshots):
     before, after = snapshots['before'], snapshots['after']
     armed, witness = operator['fence_before'], operator['fence_evidence']
-    require(armed == {'status': 'armed', 'node': before['node'], 'epoch': before['epoch'],
+    core = armed
+    if operator.get('mode') in PLACEMENT_MODES:
+        core = {key: value for key, value in armed.items() if key != 'placement'}
+    require(core == {'status': 'armed', 'node': before['node'], 'epoch': before['epoch'],
                       'record_revision': before['record_revision']} and
             witness['status'] == 'passed' and witness['source'] == before['node'] and witness['successor'] == after['node'] and
             witness['cell'] == before['cell'] and witness['source_epoch'] == before['epoch'] and
@@ -390,11 +398,116 @@ def verify_fence(operator, snapshots):
     return {'armed': armed, 'verified': witness}
 
 
-def evidence_digests(directory, members):
+def timer_unix_ns(value):
+    stamp = re.fullmatch(r'(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d{1,9}))?Z', value)
+    require(stamp is not None, 'timer deadline is not canonical UTC')
+    seconds = timegm(time.strptime(stamp[1], '%Y-%m-%dT%H:%M:%S'))
+    return seconds * 1_000_000_000 + int((stamp[2] or '').ljust(9, '0'))
+
+
+def placement_snapshot(row, actor, mode, expected_spatial_cell):
+    ops = row['operations']
+    require(row['sticky_ownership'] is (mode == 'sticky') and row['spatial_cell'] == expected_spatial_cell
+            and (row['owner_cell'] != row['spatial_cell']) == (mode == 'sticky')
+            and all(positive(row[key]) for key in ('epoch', 'record_revision', 'route_version',
+                                                   'geometry_version', 'topology_revision')),
+            'held actor did not exercise the expected placement policy')
+    require(ops['entity'] == actor and ops['deleted'] is False and ops['velocity'] == ZERO and
+            (ops['node'], ops['cell'], ops['epoch'], ops['record_revision']) ==
+            (row['owner_node'], row['owner_cell'], row['epoch'], row['record_revision']),
+            'canonical operations do not match the placement revision')
+    point = ops['position']
+    cells = [assignment['cell'] for assignment in row['assignments'] if
+             all(assignment['bounds']['Min'][axis] <= point[axis] < assignment['bounds']['Max'][axis] for axis in ZERO)]
+    require(cells == [row['spatial_cell']], 'the canonical position does not belong to the recorded spatial Cell')
+    require(len(ops['receipts']) == 2, 'placement audit does not include the two exact timer operation keys')
+    return ops
+
+
+def verify_placement(operator, recovery, armed, schedule, timing, bot_window):
+    mode = PLACEMENT_MODES[operator['mode']]
+    spec = operator['placement_fixture']
+    require(spec['mode'] == mode and spec['lease_seconds'] == 3 and spec['sticky_geometry'] is False,
+            'fixture layout or membership lease does not match the selected placement arm')
+    request = recovery['fixture_placement']
+    timer_id = armed['nonce'] + '-placement-timer'
+    due = bot_window[0] + PLACEMENT_TIMER_SECONDS * 1_000_000_000
+    require(request == armed['fixture_placement'] and request['mode'] == mode and
+            request['timer_id'] == timer_id and request['timer_at_unix_ns'] == due,
+            'armed account is not bound to the original placement, timer and load window')
+    source, successor, cell = (operator[key] for key in ('source', 'successor', 'cell'))
+    initial_layout = {assignment['cell']: assignment for assignment in spec['assignments']}
+    require(len(initial_layout) == len(spec['assignments']) and len(initial_layout) == 8 and
+            initial_layout[cell]['node'] == source, 'invalid initial fixture layout')
+    spatial = request['spatial_cell']
+    held, home = initial_layout[spatial]['bounds'], initial_layout[cell]['bounds']
+    require(request['position'] == {axis: (held['Min'][axis] + held['Max'][axis]) / 2 for axis in ZERO}
+            and (spatial == cell if mode == 'coupled' else spatial != cell and held['Min']['X'] == home['Max']['X']),
+            'probe did not choose the intended interior position')
+    after_witness = operator['fence_evidence']
+    require(after_witness['source_member_expired'] is True, 'canonical membership did not prove expiration after SIGKILL')
+    before, after, settled = (operator['fence_before']['placement'], after_witness['placement'], schedule['settled'])
+    before_ops, after_ops, settled_ops = (placement_snapshot(row, recovery['player'], mode, spatial)
+                                         for row in (before, after, settled))
+    require(all(row['owner_cell'] == cell and row['bounds'] == spec['bounds'] and not row['motion_barriers']
+                for row in (before, after, settled)) and before['owner_node'] == source and
+            after['owner_node'] == settled['owner_node'] == successor and
+            settled['epoch'] == after['epoch'] == before['epoch'] + 1,
+            'published successor did not preserve the fixed authority Cell or its former geometry')
+    updated_layout = [assignment | {'node': successor} if assignment['cell'] == cell else assignment
+                      for assignment in spec['assignments']]
+    require(before['assignments'] == spec['assignments'] and after['assignments'] == settled['assignments'] == updated_layout
+            and before['geometry_version'] == after['geometry_version'] == settled['geometry_version']
+            and settled['route_version'] == after['route_version'] == before['route_version'] + 1
+            and before['route_version'] == recovery['source_before']['topology_version']
+            and after['route_version'] == recovery['successor_after']['topology_version']
+            and settled['topology_revision'] == after['topology_revision'] > before['topology_revision'],
+            'published standby changed geometry or assignments beyond the single source Cell route')
+    for snapshot, ops in ((recovery['before'], before_ops), (recovery['after'], after_ops)):
+        require({key: value for key, value in ops.items() if key != 'receipts'} ==
+                {key: value for key, value in snapshot.items() if key != 'receipts'} and ops['position'] == request['position'],
+                'Gateway and durable placement observations do not identify the same stationary actor')
+    pending = before['pending_timers']
+    command = {'Target': recovery['player'], 'Kind': 3, 'Vector': ZERO, 'Key': 'fixture-recovered-timer',
+               'Component': {'Public': True, 'Data': base64.b64encode(timer_id.encode()).decode()}}
+    require(len(pending) == 1 and pending == after['pending_timers'] and pending[0]['id'] == timer_id
+            and pending[0].get('group', '') == '' and timer_unix_ns(pending[0]['at']) == due
+            and pending[0]['command'] == command and not settled['pending_timers'],
+            'the original timer command or deadline changed at takeover, or the settled timer remained pending')
+    early, before_fire = before_ops['receipts']
+    retained, after_fire = after_ops['receipts']
+    final_schedule, fired = settled_ops['receipts']
+    require(early == retained == final_schedule and early['id'] == 'schedule:' + timer_id and
+            early['found'] is True and early['owner'] == source and early['epoch'] == before['epoch']
+            and early['outcome'] == 'applied' and positive(early['revision']) and early['revision'] <= before['record_revision']
+            and before_fire == after_fire == {'id': 'fire:' + timer_id, 'found': False},
+            'the original scheduling receipt changed or the timer fired before takeover')
+    require(fired['id'] == 'fire:' + timer_id and fired['found'] is True and fired['owner'] == successor
+            and fired['epoch'] == after['epoch'] and fired['outcome'] == 'applied'
+            and fired['revision'] == settled['record_revision'] > after['record_revision']
+            and fired['version'] == settled_ops['version'] == after_ops['version'] + 1
+            and fired['view_version'] == settled_ops['view_version'] == after_ops['view_version'] + 1
+            and settled_ops['position'] == after_ops['position'] and schedule['component'] == command['Component']
+            and schedule['schedule_replay'] == settled_ops and schedule['replay_unchanged'] is True,
+            'the standby did not apply one timer outcome or replay changed its durable receipt and state')
+    observed = schedule['observed_unix_ns']
+    timer_mono = operator['timer_observed_monotonic_ns']
+    high = max(timing['offset_samples_ns']) + CLOCK_TOLERANCE_NS
+    require(schedule['status'] == 'settled' and operator['bot_alive_at_timer'] is True
+            and timing['recovery_wall_bounds_unix_ns'][-1] < due <= observed <= timer_mono + high <= bot_window[1]
+            and timing['recovery_process_exited_ns'] <= timer_mono <= timing['bot_exited_ns'],
+            'safe recovery and timer settlement were not witnessed inside the original Bot window')
+    return {'mode': mode, 'fixture': spec, 'armed': before, 'after_takeover': after, 'settlement': schedule,
+            'timer_deadline_unix_ns': due, 'timer_observation_lateness_ns': observed - due}
+
+
+def evidence_digests(directory, members, placement=False):
     required = ('storage-layout.json', 'operator.json', 'fixture.exit', 'bot-report.json', 'bot-schedule.json',
                 'source-at-permit.prom', 'worker-ticks.jsonl', 'etcd-layout.json', 'recovery/recovery.json',
                 'recovery/client-probes.jsonl', 'recovery/armed.json', 'recovery/fault-request',
                 'recovery/fault-permit.json', 'recovery/fault-applied')
+    if placement:
+        required += ('command.json',)
     optional = ('build.json', 'binary-sha256.json', 'resource-observation.json', 'resource-samples.jsonl')
     names = (*required, *(f'etcd-{member}.log' for member in members),
              *(name for name in optional if (directory / name).is_file()))
@@ -451,13 +564,25 @@ def verify_case(directory, build):
     limit = recovery['allowed_client_recovery_ms']
     require(limit is None or durations['client_recovery_upper_bound_ns'] <= limit * NS_PER_MS, 'raw recovery duration exceeds its gate')
     workers = worker_progress(directory, operator, timing)
+    placement = {}
+    if operator['mode'] in PLACEMENT_MODES:
+        command = read(directory / 'command.json')
+        require(command.count('--mode') == 1 and command[-4:] == ['--mode', operator['mode'], '--output', '/evidence'],
+                'recorded experiment command does not select the expected placement arm')
+        require(bot['config'] == {
+            'entities_spawned': 5000, 'world_nodes': 8, 'movers': 256, 'observers': 256,
+            'round_interval_ns': 5_000_000_000, 'duration_requested_ns': 120_000_000_000, 'seed': 42,
+            'tick_interval_ns': 50_000_000, 'parallelism': 16, 'distribution': 'cross-all',
+        } and workers['proof'] != 'bot_overlap_only', 'placement arm did not use the fixed live MMO offer')
+        placement['placement'] = verify_placement(operator, recovery, armed, operator['timer_evidence'],
+                                                   timing, bot['window_unix_ns'])
     membership = verify_membership(directory, storage)
     resources = optional_resources(directory, membership, timing, bot['window_unix_ns'])
     return {'mode': operator['mode'], 'storage': storage, 'bot': bot, 'clock': timing, 'client': client,
             'recovery_durations_ns': durations, 'client_probe_evidence': observation, 'authority': snapshots, 'fence': fence,
             'source_real_entities_at_fault': source_real[0],
             'worker_progress': workers, 'membership': membership, 'resources': resources,
-            'raw_sha256': evidence_digests(directory, membership['voters'])}
+            'raw_sha256': evidence_digests(directory, membership['voters'], bool(placement)), **placement}
 
 
 def main():
@@ -481,6 +606,16 @@ def main():
         duration = Decimal(result['recovery_durations_ns']['client_recovery_upper_bound_ns']) / NS_PER_MS
         print(f"{mode}: {duration:.3f} ms, {result['worker_progress']['proof']}, "
               f"{result['bot']['errors']} workload errors, {result['bot']['completed_rounds']}/{result['bot']['requested_rounds']} rounds")
+    if PLACEMENT_MODES.keys() <= cases.keys():
+        coupled, sticky = ('coupled-cross-all', 'sticky-cross-all')
+        layouts = [{key: value for key, value in cases[arm]['placement']['fixture'].items() if key != 'mode'}
+                   for arm in (coupled, sticky)]
+        require(all(builds[coupled][key] == builds[sticky][key] for key in ('commit', 'sha256', 'fixture_sha256'))
+                and cases[coupled]['bot']['config'] == cases[sticky]['bot']['config']
+                and cases[coupled]['clock']['boot_id'] == cases[sticky]['clock']['boot_id']
+                and all(cases[coupled]['storage'][key] == cases[sticky]['storage'][key]
+                        for key in ('kernel', 'machine', 'wal_fs', 'backend_fs', 'etcd_version'))
+                and layouts[0] == layouts[1], 'placement comparison arms do not share one build, host, layout and live offer')
     args.output.write_text(json.dumps({'builds': builds, 'cases': cases}, separators=(',', ':')) + '\n')
 
 

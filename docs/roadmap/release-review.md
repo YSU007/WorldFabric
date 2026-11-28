@@ -146,3 +146,5 @@
 - SLG 到期移交合批研究完成标准档固定供给，最慢 Worker 为 10.185 Hz。候选留在研究分支。 [标准档合批结果](../benchmark/phase-9-linux-slg-standard-cohort.md)
 
 - MMO 宽读取、宽写入及两者组合均未完成全部 24 轮或 18 Hz 门槛。三个候选的输入 P99 高于控制组，方案留在研究分支。 [四组隔离对照](../benchmark/phase-9-mmo-width-factorial.md)
+
+- MMO Gateway 可显式启用读条件结算。真实进程覆盖仅西侧入口、提交到东侧权威、攻击者迁移后回执重放。原生 etcd 覆盖成功响应丢失及目标仅更新一次。 [跨权威结算](../protocols/conditioned-settlement.md)

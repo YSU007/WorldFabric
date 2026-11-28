@@ -1,0 +1,83 @@
+Integrated source db42c8e0da40db9b9f049aafc957f281b4d462e6
+
+Native etcd and Worker-path go test -race (exact source)
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+=== RUN   TestConditionedCommitRejectsStaleSourceAtTransaction
+=== RUN   TestConditionedCommitRejectsStaleSourceAtTransaction/source_motion
+=== RUN   TestConditionedCommitRejectsStaleSourceAtTransaction/source_migration
+=== RUN   TestConditionedCommitRejectsStaleSourceAtTransaction/source_member_restart
+=== RUN   TestConditionedCommitRejectsStaleSourceAtTransaction/topology
+=== RUN   TestConditionedCommitRejectsStaleSourceAtTransaction/target_revision
+--- PASS: TestConditionedCommitRejectsStaleSourceAtTransaction (0.02s)
+    --- PASS: TestConditionedCommitRejectsStaleSourceAtTransaction/source_motion (0.01s)
+    --- PASS: TestConditionedCommitRejectsStaleSourceAtTransaction/source_migration (0.00s)
+    --- PASS: TestConditionedCommitRejectsStaleSourceAtTransaction/source_member_restart (0.00s)
+    --- PASS: TestConditionedCommitRejectsStaleSourceAtTransaction/topology (0.00s)
+    --- PASS: TestConditionedCommitRejectsStaleSourceAtTransaction/target_revision (0.00s)
+=== RUN   TestConditionedCommitReplaysOriginalReceipt
+--- PASS: TestConditionedCommitReplaysOriginalReceipt (0.01s)
+=== RUN   TestNativeConditionedCommitReplaysOriginalReceipt
+--- PASS: TestNativeConditionedCommitReplaysOriginalReceipt (0.13s)
+=== RUN   TestConditionedValidationAndLegacyReceiptCollision
+=== RUN   TestConditionedValidationAndLegacyReceiptCollision/no_source_revision
+=== RUN   TestConditionedValidationAndLegacyReceiptCollision/revision_overflow
+=== RUN   TestConditionedValidationAndLegacyReceiptCollision/no_target_version
+=== RUN   TestConditionedValidationAndLegacyReceiptCollision/target_movement
+=== RUN   TestConditionedValidationAndLegacyReceiptCollision/same_source_and_target
+=== RUN   TestConditionedValidationAndLegacyReceiptCollision/another_scope
+=== RUN   TestConditionedValidationAndLegacyReceiptCollision/no_fence_digest
+=== RUN   TestConditionedValidationAndLegacyReceiptCollision/no_member
+--- PASS: TestConditionedValidationAndLegacyReceiptCollision (0.00s)
+    --- PASS: TestConditionedValidationAndLegacyReceiptCollision/no_source_revision (0.00s)
+    --- PASS: TestConditionedValidationAndLegacyReceiptCollision/revision_overflow (0.00s)
+    --- PASS: TestConditionedValidationAndLegacyReceiptCollision/no_target_version (0.00s)
+    --- PASS: TestConditionedValidationAndLegacyReceiptCollision/target_movement (0.00s)
+    --- PASS: TestConditionedValidationAndLegacyReceiptCollision/same_source_and_target (0.00s)
+    --- PASS: TestConditionedValidationAndLegacyReceiptCollision/another_scope (0.00s)
+    --- PASS: TestConditionedValidationAndLegacyReceiptCollision/no_fence_digest (0.00s)
+    --- PASS: TestConditionedValidationAndLegacyReceiptCollision/no_member (0.00s)
+=== RUN   TestConditionedProofRequiresCoherentReadAndCommitAllowsPointReads
+--- PASS: TestConditionedProofRequiresCoherentReadAndCommitAllowsPointReads (0.00s)
+=== RUN   TestConditionedAnchorRejectsIndependentBackendWithAlignedRevisions
+--- PASS: TestConditionedAnchorRejectsIndependentBackendWithAlignedRevisions (0.00s)
+=== RUN   TestConditionedObservationRejectsReadLimitWithoutPointFallback
+--- PASS: TestConditionedObservationRejectsReadLimitWithoutPointFallback (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.894s
+=== RUN   TestConditionedStrikeRoutesAndReplaysAfterPeerReplyLoss
+--- PASS: TestConditionedStrikeRoutesAndReplaysAfterPeerReplyLoss (0.03s)
+=== RUN   TestConditionedStrikeMixedWorkerNeverFallsBack
+--- PASS: TestConditionedStrikeMixedWorkerNeverFallsBack (0.02s)
+=== RUN   TestStrikeDefaultsToLegacyCommandAcrossMixedWorker
+--- PASS: TestStrikeDefaultsToLegacyCommandAcrossMixedWorker (0.01s)
+=== RUN   TestConditionedStrikeLeavesAttachedMemoryMeshCommandsAvailable
+--- PASS: TestConditionedStrikeLeavesAttachedMemoryMeshCommandsAvailable (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	2.248s
+=== RUN   TestStrikeRetriesSameCommandAfterLostReply
+--- PASS: TestStrikeRetriesSameCommandAfterLostReply (0.00s)
+=== RUN   TestStrikeCannotOverwriteNewerTargetView
+--- PASS: TestStrikeCannotOverwriteNewerTargetView (0.00s)
+=== RUN   TestStrikeRejectsSourceChangeAndKeepsOriginalObservation
+--- PASS: TestStrikeRejectsSourceChangeAndKeepsOriginalObservation (0.00s)
+=== RUN   TestStrikeReplaysConditionedReceiptAfterReplyLossAndRetreat
+--- PASS: TestStrikeReplaysConditionedReceiptAfterReplyLossAndRetreat (0.00s)
+=== RUN   TestStrikeCanRequireConditionedRuntime
+--- PASS: TestStrikeCanRequireConditionedRuntime (0.00s)
+=== RUN   TestStrikeDefaultsToConditionedBuiltInLocal
+--- PASS: TestStrikeDefaultsToConditionedBuiltInLocal (0.00s)
+PASS
+ok  	distributed_world_engine/profiles/mmo	2.584s
+
+Separate Gateway, two instrumented child Workers and etcd (exact source)
+GOFLAGS=-race go test -count=1 -v ./tests/distributed -run ^TestNativeGatewayConditionedStrikeAcrossWorkers$
+=== RUN   TestNativeGatewayConditionedStrikeAcrossWorkers
+    gateway_conditioned_strike_test.go:72: one cross-worker strike receipt and unchanged target revision after attacker handoff
+--- PASS: TestNativeGatewayConditionedStrikeAcrossWorkers (3.71s)
+PASS
+ok  	distributed_world_engine/tests/distributed	5.197s
+
+Targeted go vet and Go 1.23.0 full build completed with exit 0.

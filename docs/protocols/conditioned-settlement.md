@@ -26,3 +26,5 @@ go test -race ./internal/authority ./internal/meshnode ./profiles/mmo -run '^Tes
 ```
 
 将 `DWE_TEST_CONDITIONED_ETCD` 指向隔离的原生 etcd 测试实例可同时运行持久后端用例。
+
+真实 Gateway 只配置西侧入口，成功提交对东侧权威实体的攻击。攻击者移交后重放原请求，目标的规范修订保持，持久日志确认一条攻击回执。 [决策](../adr/0030-cross-authority-conditioned-settlement.md) · [原生验证](../benchmark/phase-9-conditioned-settlement-verify.txt)

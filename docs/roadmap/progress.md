@@ -1679,3 +1679,16 @@
 | Known Limitations | 独立权威策略适用于进程内 Space。 |
 | Risks | 持久模式需验证空间目录与权威围栏共同演进。 |
 | Next Phase | 验证规范行、空间索引及发布的持久契约。 |
+
+### Phase 9 · 跨权威读条件结算
+
+| 项 | 结果 |
+|---|---|
+| Completed | MMO 本地结算和可选持久结算将攻击者观察纳入目标提交边界。 |
+| Code Changes | 加入类型化锚点、目标事务和严格 Gateway 启动参数。 |
+| Architecture Decisions | 写入单目标状态及回执，原锚点和原命令随操作 ID 重放。 [ADR](../adr/0030-cross-authority-conditioned-settlement.md) |
+| Test Results | 原生 etcd、独立 Gateway 和两 Worker 的竞态用例通过。另验证丢成功响应、拒绝过期围栏及旧 Worker 兼容。 |
+| Benchmark Results | 低频结算路径通过功能与故障验收，未进入运动压测。 |
+| Known Limitations | 持久模式需启用严格选项。Gateway 进程的重启仍需持久会话意图。 |
+| Risks | 高频移动可能使读取锚点失效。相同操作 ID 继续验证原意图。 |
+| Next Phase | 保留原生跨权威回归，并以生产场景评估拒绝率与时延。 |

@@ -1,0 +1,81 @@
+Full fresh native run, go test -json -timeout=20m -count=1 ./...
+Source 3f83292c8e6a4df29ccf564957ba41abd70cdf48
+All packages matched go list ./...
+pass distributed_world_engine/cmd/bot elapsed=0.737s top_level_pass=7 top_level_skip=0
+skip distributed_world_engine/cmd/coordinatord elapsed=0s top_level_pass=0 top_level_skip=0
+pass distributed_world_engine/cmd/gatewayd elapsed=1.086s top_level_pass=3 top_level_skip=0
+pass distributed_world_engine/cmd/worldctl elapsed=1.213s top_level_pass=8 top_level_skip=0
+pass distributed_world_engine/cmd/worldd elapsed=1.19s top_level_pass=1 top_level_skip=0
+pass distributed_world_engine/engine/balance elapsed=1.552s top_level_pass=7 top_level_skip=0
+pass distributed_world_engine/engine/entity elapsed=1.58s top_level_pass=5 top_level_skip=0
+pass distributed_world_engine/engine/foundation elapsed=1.453s top_level_pass=3 top_level_skip=0
+pass distributed_world_engine/engine/ghost elapsed=1.4020000000000001s top_level_pass=4 top_level_skip=0
+pass distributed_world_engine/engine/interest elapsed=1.363s top_level_pass=12 top_level_skip=0
+pass distributed_world_engine/engine/movement elapsed=1.426s top_level_pass=13 top_level_skip=0
+pass distributed_world_engine/engine/partition elapsed=1.3860000000000001s top_level_pass=9 top_level_skip=0
+pass distributed_world_engine/engine/profile elapsed=1.3679999999999999s top_level_pass=6 top_level_skip=0
+pass distributed_world_engine/engine/simulation elapsed=1.349s top_level_pass=2 top_level_skip=0
+pass distributed_world_engine/engine/spatial elapsed=1.312s top_level_pass=9 top_level_skip=0
+pass distributed_world_engine/engine/world elapsed=1.303s top_level_pass=34 top_level_skip=0
+skip distributed_world_engine/examples/mmo_world elapsed=0s top_level_pass=0 top_level_skip=0
+skip distributed_world_engine/examples/multi_cell elapsed=0s top_level_pass=0 top_level_skip=0
+pass distributed_world_engine/examples/slg_world elapsed=1.326s top_level_pass=1 top_level_skip=0
+pass distributed_world_engine/internal/authority elapsed=0.781s top_level_pass=269 top_level_skip=15
+pass distributed_world_engine/internal/authoritykv elapsed=24.026s top_level_pass=41 top_level_skip=0
+pass distributed_world_engine/internal/gateway elapsed=1.297s top_level_pass=15 top_level_skip=0
+pass distributed_world_engine/internal/meshdir elapsed=1.6320000000000001s top_level_pass=9 top_level_skip=0
+pass distributed_world_engine/internal/meshnode elapsed=1.467s top_level_pass=132 top_level_skip=1
+pass distributed_world_engine/internal/meshreplica elapsed=1.174s top_level_pass=18 top_level_skip=0
+pass distributed_world_engine/internal/ops elapsed=1.12s top_level_pass=1 top_level_skip=0
+pass distributed_world_engine/internal/profilemesh elapsed=1.12s top_level_pass=16 top_level_skip=0
+pass distributed_world_engine/internal/telemetry elapsed=0.968s top_level_pass=12 top_level_skip=0
+pass distributed_world_engine/internal/transporttls elapsed=1.078s top_level_pass=2 top_level_skip=0
+pass distributed_world_engine/internal/workload elapsed=0.837s top_level_pass=21 top_level_skip=0
+pass distributed_world_engine/profiles/mmo elapsed=0.934s top_level_pass=20 top_level_skip=0
+pass distributed_world_engine/profiles/slg elapsed=1.041s top_level_pass=14 top_level_skip=0
+pass distributed_world_engine/protocol/mesh elapsed=0.799s top_level_pass=18 top_level_skip=0
+pass distributed_world_engine/tests/chaos elapsed=2.871s top_level_pass=2 top_level_skip=0
+pass distributed_world_engine/tests/distributed elapsed=604.056s top_level_pass=98 top_level_skip=0
+pass distributed_world_engine/tests/integration elapsed=0.807s top_level_pass=3 top_level_skip=0
+pass distributed_world_engine/tools/loadedrecovery elapsed=0.404s top_level_pass=3 top_level_skip=0
+Real compact standby, earlier-worker fencing and compact checkpoint restore passed.
+c9487a47544214f7f771ae0dea82facebc47dff37be2d95ac4a27a9e3af9aea1  latest-full-native.jsonl
+Independent distributed top-level pass=98 skip=0
+
+Latest source checks before documentation and test budget change
+Short race, go vet, and Go 1.23.0 build exited 0.
+----------------------------------------------------------------------
+Ran 201 tests in 2.796s
+
+OK
+
+Final make demo output
+go run ./cmd/worldd
+{"tick":0,"simulation_time":"0s","aoi":{"reset":true,"changes":[{"kind":"enter","id":2,"version":1,"view":{"ID":2,"Kind":"landmark","Position":{"X":0,"Y":1},"Version":1,"Components":null}}]}}
+{"tick":1,"simulation_time":"1s","aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":2,"view":{"ID":1,"Kind":"rover","Position":{"X":-1,"Y":0},"Version":2,"Components":null}}]}}
+{"tick":2,"simulation_time":"2s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":3,"view":{"ID":1,"Kind":"rover","Position":{"X":1,"Y":0},"Version":3,"Components":null}}]}}
+{"tick":3,"simulation_time":"3s","aoi":{"reset":false,"changes":[{"kind":"leave","id":1,"version":3}]}}
+{"tick":4,"simulation_time":"4s","events":[1],"aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":6,"view":{"ID":1,"Kind":"rover","Position":{"X":0,"Y":0},"Version":6,"Components":null}}]}}
+{"tick":5,"simulation_time":"5s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":7,"view":{"ID":1,"Kind":"rover","Position":{"X":2,"Y":0},"Version":7,"Components":null}}]}}
+go run ./examples/mmo_world
+strike source=west target=east guard-health=90
+tick=0 player=2 x=-1.00 cell=west epoch=1 visible=2
+tick=1 player=2 x=-0.60 cell=west epoch=1 visible=2
+tick=2 player=2 x=-0.20 cell=west epoch=1 visible=2
+tick=3 player=2 x=0.20 cell=east epoch=2 visible=2
+tick=4 player=2 x=0.60 cell=east epoch=2 visible=2
+tick=5 player=2 x=1.00 cell=east epoch=2 visible=2
+go run ./examples/slg_world
+elapsed=0s troop=4 status=marching position=-4.0 committed=-4.0 cell=west epoch=1
+elapsed=500ms troop=4 status=marching position=-3.0 committed=-4.0 cell=west epoch=1
+elapsed=1s troop=4 status=marching position=-2.0 committed=-4.0 cell=west epoch=1
+elapsed=1.5s troop=4 status=marching position=-1.0 committed=-4.0 cell=west epoch=1
+elapsed=2s troop=4 status=marching position=0.0 committed=0.0 cell=east epoch=2
+elapsed=2.5s troop=4 status=marching position=1.0 committed=0.0 cell=east epoch=2
+elapsed=3s troop=4 status=marching position=2.0 committed=0.0 cell=east epoch=2
+elapsed=3.5s troop=4 status=marching position=3.0 committed=0.0 cell=east epoch=2
+elapsed=4s troop=4 status=arrived position=4.0 committed=4.0 cell=east epoch=2
+camera detailed=3 eastern-overview=2
+chunk=(-1,0) cities=1 resources=0 troops=0
+chunk=(0,0) cities=0 resources=1 troops=1
+battle source=east target=west defender-units=20

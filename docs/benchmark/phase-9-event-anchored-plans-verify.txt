@@ -1,0 +1,118 @@
+off 2026-11-28T15:51:10+0800
+A1 started (volume)
+A1 exited 0
+off gate 0 at 2026-11-28T15:55:20+0800
+on 2026-11-28T15:55:20+0800
+A1 started (volume)
+A1 exited 0
+on gate 0 at 2026-11-28T15:59:26+0800
+off anchored durable submissions []
+off passed True rounds 3 handoffs 1047 failed 0 mean_ms 27.414347
+on anchored durable submissions [('committed', 1427)]
+on passed True rounds 3 handoffs 1048 failed 0 mean_ms 27.338009
+
+off
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1423 errors 0 arrivals 958 pending 465
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.997629903 Hz, 3598 successful ticks, 0 failed ticks
+node-1 20.003178505 Hz, 3599 successful ticks, 0 failed ticks
+node-2 19.997670828 Hz, 3598 successful ticks, 0 failed ticks
+node-3 20.003282534 Hz, 3599 successful ticks, 0 failed ticks
+node-4 19.997726195 Hz, 3598 successful ticks, 0 failed ticks
+node-5 19.997730377 Hz, 3598 successful ticks, 0 failed ticks
+node-6 20.003226091 Hz, 3599 successful ticks, 0 failed ticks
+node-7 19.997598351 Hz, 3598 successful ticks, 0 failed ticks
+slowest 19.997598351 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 68ab3bb19d63c3993679d876a74006758544720c3504cd11067b4360ed0aaa99
+bot-schedule.json d401aca6eea3ede376d3d339a7d2e4915c2814f559cddcd40bb62695f64190c2
+worker-cadence.json 3c3dbf3c38d0990ed7e4957503ab011babad142a150c732f93f3c0b62e69aaf3
+worker-ticks.jsonl 3bdd57a81edbd19f41a932abb7a693fde5fc9059396a5cef80f552e0ad421900
+etcd-layout.json 469dcc76cdfad93dacb62edc361032ae74c0df7543a87063171a51f1fdc15a82
+resource-samples.jsonl 2534cd520585c7e1a8e42668758bfe82c2258110f99d1a5993db2e2be07bd388
+resource-observation.json e10e2551e31b5b2ce5f2ae8ba70c4453754fe9913849a5b82b9617a6807e236c
+
+on
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1427 errors 0 arrivals 956 pending 471
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.998955541 Hz, 3595 successful ticks, 0 failed ticks
+node-1 19.998969401 Hz, 3595 successful ticks, 0 failed ticks
+node-2 19.993413125 Hz, 3594 successful ticks, 0 failed ticks
+node-3 19.998981159 Hz, 3595 successful ticks, 0 failed ticks
+node-4 19.998994028 Hz, 3595 successful ticks, 0 failed ticks
+node-5 19.998999229 Hz, 3595 successful ticks, 0 failed ticks
+node-6 20.001366151 Hz, 3595 successful ticks, 0 failed ticks
+node-7 19.995861859 Hz, 3594 successful ticks, 0 failed ticks
+slowest 19.993413125 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json a3676cae72650f9cc6b890cccf2c045a765769729e685ed2d94a6bb20eb0988d
+bot-schedule.json 1a1cd6db158572f13253639966a14eb999771e4800712cb1a3b66948ce62fb43
+worker-cadence.json c76cec8349f77c808480d9d22091cd68fe3123809e2178a7ed67b2785ccccb4f
+worker-ticks.jsonl 536b905e10121d9999951896eb7f15319dd9e09becf31811d6d91adca6e565b8
+etcd-layout.json 6e3de355be532d3370041428af173a56582aba33a5c561db76476beb0cd85986
+resource-samples.jsonl 7a27bcc20df037ee15a5ec9d1269ed0caca3faa63e58154aae699861eeef5b3d
+resource-observation.json 0a1a51c589fb27f4ece3fede00fdb71cc6666539bb28e871a72f849301273f9a
+
+First offered batch: 1000 successful plans in each arm. Wall time 2538742614 -> 1894123619 ns. Decimal difference and exact rational normalization both give 25.391270129% reduction at nine decimals.
+706443f869fc57c7a7e7b823138a3c309899f04d
+=== RUN   TestNativeSLGCombinedEventWorkAndAnchoredPlan
+    event_marker_departure_test.go:108: source reused 1 persisted timer work row(s)
+    event_marker_departure_test.go:126: source proved 43 Watch samples and 1 marker deletions
+--- PASS: TestNativeSLGCombinedEventWorkAndAnchoredPlan (6.62s)
+PASS
+ok  	distributed_world_engine/tests/distributed	8.360s
+=== RUN   TestAnchoredPlanUsesOneProofAndPreservesTimerAndReceipt
+--- PASS: TestAnchoredPlanUsesOneProofAndPreservesTimerAndReceipt (0.01s)
+=== RUN   TestAnchoredPlanPreconditionsAndFallbackAreReadOnly
+=== RUN   TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/changed_anchor_inside_cell
+=== RUN   TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/remote
+=== RUN   TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/stale_incarnation
+=== RUN   TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/unbatchable
+=== RUN   TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/timer_at_exclusive_world_edge
+=== RUN   TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/wrong_full_version
+=== RUN   TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/wrong_view_version
+=== RUN   TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/full_timer_queue
+=== RUN   TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/frozen
+--- PASS: TestAnchoredPlanPreconditionsAndFallbackAreReadOnly (0.01s)
+    --- PASS: TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/changed_anchor_inside_cell (0.00s)
+    --- PASS: TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/remote (0.00s)
+    --- PASS: TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/stale_incarnation (0.00s)
+    --- PASS: TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/unbatchable (0.00s)
+    --- PASS: TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/timer_at_exclusive_world_edge (0.00s)
+    --- PASS: TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/wrong_full_version (0.00s)
+    --- PASS: TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/wrong_view_version (0.00s)
+    --- PASS: TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/full_timer_queue (0.00s)
+    --- PASS: TestAnchoredPlanPreconditionsAndFallbackAreReadOnly/frozen (0.00s)
+=== RUN   TestAnchoredPlanComparesMemberAndTopologyAtWrite
+--- PASS: TestAnchoredPlanComparesMemberAndTopologyAtWrite (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.483s
+=== RUN   TestEventAnchoredPlansIngressReadParity
+=== RUN   TestEventAnchoredPlansIngressReadParity/original
+=== RUN   TestEventAnchoredPlansIngressReadParity/anchored
+--- PASS: TestEventAnchoredPlansIngressReadParity (0.01s)
+    --- PASS: TestEventAnchoredPlansIngressReadParity/original (0.01s)
+    --- PASS: TestEventAnchoredPlansIngressReadParity/anchored (0.00s)
+=== RUN   TestEventAnchoredPlansFallbackPreservesMovementAndWorldBounds
+--- PASS: TestEventAnchoredPlansFallbackPreservesMovementAndWorldBounds (0.00s)
+=== RUN   TestEventAnchoredPlansRemoteUsesExistingPeerPath
+--- PASS: TestEventAnchoredPlansRemoteUsesExistingPeerPath (0.01s)
+=== RUN   TestEventAnchoredPlansUnknownDoesNotFallback
+--- PASS: TestEventAnchoredPlansUnknownDoesNotFallback (0.00s)
+=== RUN   TestEventAnchoredPlansNeedsDurableEventWorker
+--- PASS: TestEventAnchoredPlansNeedsDurableEventWorker (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	1.939s
+...........................................................................................A1 started (volume)
+A1 exited 1
+.............
+----------------------------------------------------------------------
+Ran 104 tests in 0.200s
+
+OK

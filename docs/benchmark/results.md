@@ -216,3 +216,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [事件工作标记 Watch](phase-9-event-marker-watch.md)。中档固定供给下每个 Worker 的标记阶段均值均下降，两组通过节拍门槛。
 
 - [V4 已结算 SLG 事件工作缓存](phase-9-event-settled-work-cache.md)。中档两组通过固定供给，启用组规范键精确读取由 1,663,752 次降至 6,053 次。
+
+- [SLG 锚点计划入口](phase-9-event-anchored-plans.md)。中档首轮 1,000 次提交耗时由 2.539 秒降到 1.894 秒，两组完成三轮。

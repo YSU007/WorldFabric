@@ -1536,3 +1536,16 @@
 | Known Limitations | 默认关闭。V4 上线需停止全部旧版写者，标准档及物理节点仍待测。 |
 | Risks | 变更终态行会更新标记，缓存保留完整迁移数据并计入已有预算。 |
 | Next Phase | 组合正式标准档测量，关注到期任务和行军提交。 |
+
+### Phase 9 · SLG 锚点计划提交
+
+| 项 | 结果 |
+|---|---|
+| Completed | 接通可选持久本地入口，验证 V4 与 Watch 组合和中档供给。 |
+| Code Changes | 复用一次规范批读取，增加锚点、回执与成员及拓扑检查，暴露提交结果指标。 |
+| Architecture Decisions | 投影位置仅作提示，规范行及围栏决定资格，未知结果可用原 ID 查证。 |
+| Test Results | 定向普通、竞态及真实 etcd 组合通过，含权威、到期跨区和来源 Watch 迁出。 |
+| Benchmark Results | 中档首轮相同 1,000 个计划从 2.539 s 至 1.894 s，两组完整三轮。全窗 P99 为 37.053 ms 与 39.605 ms。 [数据](../benchmark/phase-9-event-anchored-plans.md) |
+| Known Limitations | 默认关闭。跨区和失效锚点走原入口。标准档全链路待验证。 |
+| Risks | 行军与提交尾延迟仍受存储并发与实际工作集限制。 |
+| Next Phase | 复测标准档固定供给、尾延迟和实际成功节拍。 |

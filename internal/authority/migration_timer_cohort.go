@@ -255,23 +255,8 @@ func (s *Store) AdvanceDueTimerHandoffBatch(ctx context.Context, actor, source, 
 			return nil, ErrConflict
 		}
 		if m.Stage == Committed || m.Stage == Forwarding {
-			if current.Authority != assign(ref.Entity, m.TargetEpoch, to) ||
-				m.TargetFencing == "" || current.Fencing != m.TargetFencing {
-				return nil, ErrFenced
-			}
-			outcome := migrationStatusDetail(*m)
-			outcome.Stage = Committed
-			encoded, err := json.Marshal(outcome)
-			if err != nil {
+			if err := s.validateCommittedDueTimer(ctx, reads.get, current, to, ref, stamp); err != nil {
 				return nil, err
-			}
-			if !bytes.Equal(stamp.Data, encoded) {
-				return nil, ErrConflict
-			}
-			if _, found, err := s.readOperationReceipt(ctx, reads.get, ref.Entity, ref.Key); err != nil {
-				return nil, err
-			} else if !found {
-				return nil, ErrConflict
 			}
 			terminal = true
 			rows[i] = current
@@ -360,4 +345,104 @@ func (s *Store) writeDueTimerHandoffBatch(ctx context.Context, checks []authorit
 		return nil, err
 	}
 	return nil, ErrConflict
+}
+
+// ConfirmDueTimerHandoffBatch returns the current records and topology for
+// read-only target projection. A retired source cannot authorize a write,
+// but its absence does not invalidate an already committed timer settlement.
+func (s *Store) ConfirmDueTimerHandoffBatch(ctx context.Context, target, source mesh.Identity,
+	refs []DueTimerHandoffRef,
+) ([]Record, TopologyState, error) {
+	if len(refs) == 0 || len(refs) > MaxDueTimerHandoffBatch {
+		return nil, TopologyState{}, ErrHandoffBatchLimit
+	}
+	if !validIdentity(source) || !validIdentity(target) || source.Node == target.Node {
+		return nil, TopologyState{}, ErrConflict
+	}
+	reads, err := s.readDueTimerHandoffBatch(ctx, source.Node, target.Node, refs)
+	if err != nil {
+		return nil, TopologyState{}, err
+	}
+	to, _, err := s.readCurrentMember(ctx, reads.get, target)
+	if err != nil {
+		return nil, TopologyState{}, asFenced(err)
+	}
+	top, err := s.readTopology(ctx, reads.get)
+	if err != nil {
+		return nil, TopologyState{}, err
+	}
+	if top.revision == 0 {
+		return nil, TopologyState{}, ErrConflict
+	}
+	rows := make([]Record, len(refs))
+	for i, ref := range refs {
+		current, err := s.recordAt(ctx, reads.get, ref.Entity)
+		if err != nil {
+			return nil, TopologyState{}, err
+		}
+		m := current.Migration
+		if current.Deleted || m == nil || m.ID != ref.ID || m.Source != source || m.Target != target ||
+			m.TargetCell != to.Cell || m.SourceEpoch == 0 || m.TargetEpoch == 0 ||
+			m.TargetEpoch != m.SourceEpoch+1 || m.TickFinalizeMembers != 0 ||
+			!top.allowsMigration(current, *m) {
+			return nil, TopologyState{}, ErrConflict
+		}
+		if top.frozen(m.SourceCell) || top.frozen(m.TargetCell) {
+			return nil, TopologyState{}, ErrFrozen
+		}
+		stamp, found, err := reads.get(ctx, s.migrationKey(ref.Entity, ref.ID))
+		if err != nil {
+			return nil, TopologyState{}, err
+		}
+		if !found {
+			return nil, TopologyState{}, ErrConflict
+		}
+		if err := s.validateCommittedDueTimer(ctx, reads.get, current, to, ref, stamp); err != nil {
+			return nil, TopologyState{}, err
+		}
+		rows[i] = current
+	}
+	return rows, top.state(), nil
+}
+
+func (s *Store) validateCommittedDueTimer(ctx context.Context, get readKey, current Record, target mesh.Member,
+	ref DueTimerHandoffRef, stamp authoritykv.Value,
+) error {
+	m := current.Migration
+	if (m.Stage != Committed && m.Stage != Forwarding) || m.Key == nil || *m.Key != ref.Key ||
+		m.Effect == nil || !m.Effect.Moves() || m.Effect.Target != ref.Entity || m.Destination.ID != ref.Entity ||
+		stamp.Revision <= 0 || stamp.Revision > current.Revision {
+		return ErrConflict
+	}
+	if current.Authority != assign(ref.Entity, m.TargetEpoch, target) ||
+		m.TargetFencing == "" || current.Fencing != m.TargetFencing {
+		return ErrFenced
+	}
+	outcome := migrationStatusDetail(*m)
+	outcome.Stage = Committed
+	encoded, err := json.Marshal(outcome)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(stamp.Data, encoded) {
+		return ErrConflict
+	}
+	value, found, err := get(ctx, s.receiptKey(ref.Entity, ref.Key.ID))
+	if err != nil {
+		return err
+	}
+	if !found || value.Revision != stamp.Revision {
+		return ErrConflict
+	}
+	receipt, err := readReceipt(value, ref.Entity, ref.Key.ID)
+	if err != nil {
+		return err
+	}
+	if receipt.Digest != ref.Key.Digest || receipt.Outcome != Applied || receipt.Owner != target.Node ||
+		receipt.Epoch != m.TargetEpoch || receipt.Version != m.Destination.Version ||
+		receipt.ViewVersion != m.Destination.ViewVersion ||
+		receipt.Effect == nil || !equalCommand(*receipt.Effect, *m.Effect) {
+		return ErrConflict
+	}
+	return nil
 }

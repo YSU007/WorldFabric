@@ -99,6 +99,10 @@ func testDueTimerHandoffCohort(t *testing.T, backend authoritykv.Store) {
 	}
 	requireCandidates(source, 0, len(refs))
 	requireCandidates(target, 0, 0)
+	if rows, proof, err := store.ConfirmDueTimerHandoffBatch(ctx, target, source, refs); len(rows) != 0 ||
+		proof.Revision != 0 || !errors.Is(err, ErrConflict) {
+		t.Fatalf("Transferring cohort projected before ownership commit: %d %+v %v", len(rows), proof, err)
+	}
 	if _, err := store.AdvanceDueTimerHandoffBatch(ctx, source, source, target, refs, TargetReady); !errors.Is(err, ErrFenced) {
 		t.Fatalf("source recorded Ready: %v", err)
 	}
@@ -140,6 +144,15 @@ func testDueTimerHandoffCohort(t *testing.T, backend authoritykv.Store) {
 	}
 	requireCandidates(source, 0, 0)
 	requireCandidates(target, len(refs), 0)
+	projected, proof, err := store.ConfirmDueTimerHandoffBatch(ctx, target, source, refs)
+	if err != nil || len(projected) != len(refs) || proof.Revision != req.TopologyRevision {
+		t.Fatalf("projection rows=%d topology=%+v error=%v", len(projected), proof, err)
+	}
+	for i, row := range projected {
+		if row.Revision != committed[i].Revision || row.Fencing != committed[i].Fencing {
+			t.Fatalf("activation changed canonical revision or fence: %+v", row)
+		}
+	}
 }
 
 func TestDueTimerHandoffCohortRejectsChangedMemberWithoutPartialWrites(t *testing.T) {
@@ -290,5 +303,78 @@ func TestDueTimerHandoffCohortReconcilesUnknownWithoutRepeatingEffects(t *testin
 		if hits[ref.Entity] != 1 {
 			t.Fatalf("entity %d effects=%d", ref.Entity, hits[ref.Entity])
 		}
+	}
+}
+
+func TestDueTimerHandoffCohortConfirmRequiresCurrentProjectionProof(t *testing.T) {
+	ctx := context.Background()
+	for _, change := range []string{"source detached", "target detached", "changed geometry", "rewritten receipt", "wrong command"} {
+		t.Run(change, func(t *testing.T) {
+			kv := &handoffKV{Memory: authoritykv.NewMemory()}
+			store, _, source, target := openDeadlineActors(t, kv)
+			req, _, refs := dueTimerCohortFixture(t, store, source, target, 2)
+			if _, _, err := store.BeginDueTimerHandoffBatch(ctx, source, req); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := store.AdvanceDueTimerHandoffBatch(ctx, target, source, target, refs, TargetReady); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := store.AdvanceDueTimerHandoffBatch(ctx, source, source, target, refs, Committing); err != nil {
+				t.Fatal(err)
+			}
+			committed, err := store.AdvanceDueTimerHandoffBatch(ctx, source, source, target, refs, Committed)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			want := ErrConflict
+			switch change {
+			case "source detached":
+				want = nil
+				if err := store.Detach(ctx, source); err != nil {
+					t.Fatal(err)
+				}
+			case "target detached":
+				want = ErrFenced
+				if err := store.Detach(ctx, target); err != nil {
+					t.Fatal(err)
+				}
+			case "changed geometry":
+				_, err := store.ApplyTopology(ctx, mesh.TopologyPlan{ID: "move-boundary", ExpectedVersion: 1,
+					Assignments: topologyAssignments(9, source.Node)})
+				if err != nil {
+					t.Fatal(err)
+				}
+			case "rewritten receipt":
+				key := store.receiptKey(refs[1].Entity, refs[1].Key.ID)
+				row, found, err := kv.Memory.Get(ctx, key)
+				if !found || err != nil {
+					t.Fatalf("expected original receipt: %t %v", found, err)
+				}
+				applied, err := kv.Memory.Transact(ctx, []authoritykv.Check{{Key: key, Revision: row.Revision}},
+					[]authoritykv.Write{{Key: key, Data: row.Data}})
+				if !applied || err != nil {
+					t.Fatalf("fixture receipt rewrite: %t %v", applied, err)
+				}
+			case "wrong command":
+				refs[1].Key.Digest = commandKey("different", "payload").Digest
+			}
+			kv.batchReads, kv.pointReads, kv.writes = 0, 0, 0
+			rows, proof, err := store.ConfirmDueTimerHandoffBatch(ctx, target, source, refs)
+			if !errors.Is(err, want) {
+				t.Fatalf("confirmation error %v want %v", err, want)
+			}
+			assertReadCounts(t, kv, 1, 0)
+			if want != nil {
+				if len(rows) != 0 || proof.Revision != 0 {
+					t.Fatalf("proof failure partially projected: %d %+v", len(rows), proof)
+				}
+				return
+			}
+			if len(rows) != len(committed) || proof.Revision != req.TopologyRevision ||
+				rows[0].Revision != committed[0].Revision || rows[1].Revision != committed[1].Revision {
+				t.Fatalf("projection after source expiry changed committed rows: %d %+v", len(rows), proof)
+			}
+		})
 	}
 }

@@ -1250,3 +1250,16 @@
 | Known Limitations | 对照限于本机和单次试验。候选需要显式配置临时后端操作上限。 |
 | Risks | 较宽读取增加事务请求量，运动阶段依然占用 Tick 预算。 |
 | Next Phase | 验证复用同一 Tick 内多批已经确认的热行。 |
+
+### Phase 9 · 跨运动批次的热行修订复用
+
+| 项 | 结果 |
+|---|---|
+| Completed | 增加按 Tick 汇集运动确认的隔离候选，完成原生围栏测试和 Linux 容量对照。 |
+| Code Changes | 研究分支增加有界收集器、按 Worker 实例隔离的发布令牌和固定供给试验开关。 |
+| Architecture Decisions | 只采纳带实际提交修订的正向确认。按行核验当前存储修订，重复键和预算溢出后丢弃整轮提示。 |
+| Test Results | 原生三投票成员竞态测试两轮均在乱序确认后核验 98 行，外部改写后复用 97 行并读到新版本。权威、Worker、协议与工具定向测试通过。 |
+| Benchmark Results | 最慢 Worker 从 14.837 Hz 降至 13.833 Hz。两组均中断末轮，停留在研究分支。 [完整对照](../benchmark/phase-9-linux-tick-motion-hints.md) |
+| Known Limitations | 仅一对本机样本。两组实际供给量不同。 |
+| Risks | 更多命中会扩大证明比较和缓存处理的成本。当前计数无法界定单项成本。 |
+| Next Phase | 扩大 SLG 本机三投票成员样本并核对摄像机和持久行军的实际供给。 |

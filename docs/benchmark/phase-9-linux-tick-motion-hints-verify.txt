@@ -1,0 +1,189 @@
+Native three-voter race fixture, two rounds, max transaction operations 256
+http://127.0.0.1:51933 is healthy: successfully committed proposal: took = 2.839583ms
+http://127.0.0.1:51935 is healthy: successfully committed proposal: took = 2.8505ms
+http://127.0.0.1:51934 is healthy: successfully committed proposal: took = 2.602209ms
+=== RUN   TestTickMotionHintCollectionRetainsOutOfOrderAcks
+    work_tick_hint_collection_test.go:52: acknowledged rows 1 + 1 at revisions 7 and 8, next fused read verified all 2; after a mutation verified 1
+--- PASS: TestTickMotionHintCollectionRetainsOutOfOrderAcks (0.01s)
+=== RUN   TestNativeTickMotionHintCollectionReusesWideDisjointAcks
+    work_tick_hint_collection_test.go:87: acknowledged rows 94 + 4 at revisions 104 and 105, next fused read verified all 98; after a mutation verified 97
+--- PASS: TestNativeTickMotionHintCollectionReusesWideDisjointAcks (1.48s)
+=== RUN   TestTickMotionHintCollectionKeepsKnownSiblingOfAmbiguousBatch
+=== RUN   TestTickMotionHintCollectionKeepsKnownSiblingOfAmbiguousBatch/lost
+=== RUN   TestTickMotionHintCollectionKeepsKnownSiblingOfAmbiguousBatch/readback
+=== RUN   TestTickMotionHintCollectionKeepsKnownSiblingOfAmbiguousBatch/contradictory
+--- PASS: TestTickMotionHintCollectionKeepsKnownSiblingOfAmbiguousBatch (0.00s)
+    --- PASS: TestTickMotionHintCollectionKeepsKnownSiblingOfAmbiguousBatch/lost (0.00s)
+    --- PASS: TestTickMotionHintCollectionKeepsKnownSiblingOfAmbiguousBatch/readback (0.00s)
+    --- PASS: TestTickMotionHintCollectionKeepsKnownSiblingOfAmbiguousBatch/contradictory (0.00s)
+=== RUN   TestTickMotionHintCollectionDoesNotOverwriteNewerAdmission
+=== RUN   TestTickMotionHintCollectionDoesNotOverwriteNewerAdmission/same_floor
+=== RUN   TestTickMotionHintCollectionDoesNotOverwriteNewerAdmission/newer_empty
+=== RUN   TestTickMotionHintCollectionDoesNotOverwriteNewerAdmission/replacement
+--- PASS: TestTickMotionHintCollectionDoesNotOverwriteNewerAdmission (0.00s)
+    --- PASS: TestTickMotionHintCollectionDoesNotOverwriteNewerAdmission/same_floor (0.00s)
+    --- PASS: TestTickMotionHintCollectionDoesNotOverwriteNewerAdmission/newer_empty (0.00s)
+    --- PASS: TestTickMotionHintCollectionDoesNotOverwriteNewerAdmission/replacement (0.00s)
+=== RUN   TestTickMotionHintCollectionBoundsKeepAllOrDiscard
+=== RUN   TestTickMotionHintCollectionBoundsKeepAllOrDiscard/row_cap
+=== RUN   TestTickMotionHintCollectionBoundsKeepAllOrDiscard/byte_cap
+=== RUN   TestTickMotionHintCollectionBoundsKeepAllOrDiscard/row_overflow
+=== RUN   TestTickMotionHintCollectionBoundsKeepAllOrDiscard/byte_overflow
+=== RUN   TestTickMotionHintCollectionBoundsKeepAllOrDiscard/duplicate
+--- PASS: TestTickMotionHintCollectionBoundsKeepAllOrDiscard (0.00s)
+    --- PASS: TestTickMotionHintCollectionBoundsKeepAllOrDiscard/row_cap (0.00s)
+    --- PASS: TestTickMotionHintCollectionBoundsKeepAllOrDiscard/byte_cap (0.00s)
+    --- PASS: TestTickMotionHintCollectionBoundsKeepAllOrDiscard/row_overflow (0.00s)
+    --- PASS: TestTickMotionHintCollectionBoundsKeepAllOrDiscard/byte_overflow (0.00s)
+    --- PASS: TestTickMotionHintCollectionBoundsKeepAllOrDiscard/duplicate (0.00s)
+=== RUN   TestRevisionHintedFusedTickReusesOnlyAcceptedMotionRows
+--- PASS: TestRevisionHintedFusedTickReusesOnlyAcceptedMotionRows (0.00s)
+=== RUN   TestRevisionHintedFusedTickNeverMintsHintsFromUnknownOrReadback
+=== RUN   TestRevisionHintedFusedTickNeverMintsHintsFromUnknownOrReadback/unknown
+=== RUN   TestRevisionHintedFusedTickNeverMintsHintsFromUnknownOrReadback/zero
+=== RUN   TestRevisionHintedFusedTickNeverMintsHintsFromUnknownOrReadback/invalid
+--- PASS: TestRevisionHintedFusedTickNeverMintsHintsFromUnknownOrReadback (0.00s)
+    --- PASS: TestRevisionHintedFusedTickNeverMintsHintsFromUnknownOrReadback/unknown (0.00s)
+    --- PASS: TestRevisionHintedFusedTickNeverMintsHintsFromUnknownOrReadback/zero (0.00s)
+    --- PASS: TestRevisionHintedFusedTickNeverMintsHintsFromUnknownOrReadback/invalid (0.00s)
+=== RUN   TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical
+=== RUN   TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/limit
+=== RUN   TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/fall_through
+=== RUN   TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/coverage_miss
+=== RUN   TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/canonical_absent
+=== RUN   TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/forged_witness
+=== RUN   TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/regressed_snapshot
+--- PASS: TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical (0.00s)
+    --- PASS: TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/limit (0.00s)
+    --- PASS: TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/fall_through (0.00s)
+    --- PASS: TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/coverage_miss (0.00s)
+    --- PASS: TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/canonical_absent (0.00s)
+    --- PASS: TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/forged_witness (0.00s)
+    --- PASS: TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/regressed_snapshot (0.00s)
+=== RUN   TestRevisionHintedFusedTickRetainsOnlyLatestBatchAndIncarnation
+--- PASS: TestRevisionHintedFusedTickRetainsOnlyLatestBatchAndIncarnation (0.00s)
+=== RUN   TestRevisionHintedFusedTickRespectsSourceMembershipAfterHandoff
+--- PASS: TestRevisionHintedFusedTickRespectsSourceMembershipAfterHandoff (0.00s)
+=== RUN   TestTickMotionHintCollectionRetainsOutOfOrderAcks
+    work_tick_hint_collection_test.go:52: acknowledged rows 1 + 1 at revisions 7 and 8, next fused read verified all 2; after a mutation verified 1
+--- PASS: TestTickMotionHintCollectionRetainsOutOfOrderAcks (0.00s)
+=== RUN   TestNativeTickMotionHintCollectionReusesWideDisjointAcks
+    work_tick_hint_collection_test.go:87: acknowledged rows 94 + 4 at revisions 209 and 210, next fused read verified all 98; after a mutation verified 97
+--- PASS: TestNativeTickMotionHintCollectionReusesWideDisjointAcks (1.39s)
+=== RUN   TestTickMotionHintCollectionKeepsKnownSiblingOfAmbiguousBatch
+=== RUN   TestTickMotionHintCollectionKeepsKnownSiblingOfAmbiguousBatch/lost
+=== RUN   TestTickMotionHintCollectionKeepsKnownSiblingOfAmbiguousBatch/readback
+=== RUN   TestTickMotionHintCollectionKeepsKnownSiblingOfAmbiguousBatch/contradictory
+--- PASS: TestTickMotionHintCollectionKeepsKnownSiblingOfAmbiguousBatch (0.00s)
+    --- PASS: TestTickMotionHintCollectionKeepsKnownSiblingOfAmbiguousBatch/lost (0.00s)
+    --- PASS: TestTickMotionHintCollectionKeepsKnownSiblingOfAmbiguousBatch/readback (0.00s)
+    --- PASS: TestTickMotionHintCollectionKeepsKnownSiblingOfAmbiguousBatch/contradictory (0.00s)
+=== RUN   TestTickMotionHintCollectionDoesNotOverwriteNewerAdmission
+=== RUN   TestTickMotionHintCollectionDoesNotOverwriteNewerAdmission/same_floor
+=== RUN   TestTickMotionHintCollectionDoesNotOverwriteNewerAdmission/newer_empty
+=== RUN   TestTickMotionHintCollectionDoesNotOverwriteNewerAdmission/replacement
+--- PASS: TestTickMotionHintCollectionDoesNotOverwriteNewerAdmission (0.00s)
+    --- PASS: TestTickMotionHintCollectionDoesNotOverwriteNewerAdmission/same_floor (0.00s)
+    --- PASS: TestTickMotionHintCollectionDoesNotOverwriteNewerAdmission/newer_empty (0.00s)
+    --- PASS: TestTickMotionHintCollectionDoesNotOverwriteNewerAdmission/replacement (0.00s)
+=== RUN   TestTickMotionHintCollectionBoundsKeepAllOrDiscard
+=== RUN   TestTickMotionHintCollectionBoundsKeepAllOrDiscard/row_cap
+=== RUN   TestTickMotionHintCollectionBoundsKeepAllOrDiscard/byte_cap
+=== RUN   TestTickMotionHintCollectionBoundsKeepAllOrDiscard/row_overflow
+=== RUN   TestTickMotionHintCollectionBoundsKeepAllOrDiscard/byte_overflow
+=== RUN   TestTickMotionHintCollectionBoundsKeepAllOrDiscard/duplicate
+--- PASS: TestTickMotionHintCollectionBoundsKeepAllOrDiscard (0.00s)
+    --- PASS: TestTickMotionHintCollectionBoundsKeepAllOrDiscard/row_cap (0.00s)
+    --- PASS: TestTickMotionHintCollectionBoundsKeepAllOrDiscard/byte_cap (0.00s)
+    --- PASS: TestTickMotionHintCollectionBoundsKeepAllOrDiscard/row_overflow (0.00s)
+    --- PASS: TestTickMotionHintCollectionBoundsKeepAllOrDiscard/byte_overflow (0.00s)
+    --- PASS: TestTickMotionHintCollectionBoundsKeepAllOrDiscard/duplicate (0.00s)
+=== RUN   TestRevisionHintedFusedTickReusesOnlyAcceptedMotionRows
+--- PASS: TestRevisionHintedFusedTickReusesOnlyAcceptedMotionRows (0.00s)
+=== RUN   TestRevisionHintedFusedTickNeverMintsHintsFromUnknownOrReadback
+=== RUN   TestRevisionHintedFusedTickNeverMintsHintsFromUnknownOrReadback/unknown
+=== RUN   TestRevisionHintedFusedTickNeverMintsHintsFromUnknownOrReadback/zero
+=== RUN   TestRevisionHintedFusedTickNeverMintsHintsFromUnknownOrReadback/invalid
+--- PASS: TestRevisionHintedFusedTickNeverMintsHintsFromUnknownOrReadback (0.00s)
+    --- PASS: TestRevisionHintedFusedTickNeverMintsHintsFromUnknownOrReadback/unknown (0.00s)
+    --- PASS: TestRevisionHintedFusedTickNeverMintsHintsFromUnknownOrReadback/zero (0.00s)
+    --- PASS: TestRevisionHintedFusedTickNeverMintsHintsFromUnknownOrReadback/invalid (0.00s)
+=== RUN   TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical
+=== RUN   TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/limit
+=== RUN   TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/fall_through
+=== RUN   TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/coverage_miss
+=== RUN   TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/canonical_absent
+=== RUN   TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/forged_witness
+=== RUN   TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/regressed_snapshot
+--- PASS: TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical (0.00s)
+    --- PASS: TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/limit (0.00s)
+    --- PASS: TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/fall_through (0.00s)
+    --- PASS: TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/coverage_miss (0.00s)
+    --- PASS: TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/canonical_absent (0.00s)
+    --- PASS: TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/forged_witness (0.00s)
+    --- PASS: TestRevisionHintedFusedTickDowngradesAndRejectsMissingCanonical/regressed_snapshot (0.00s)
+=== RUN   TestRevisionHintedFusedTickRetainsOnlyLatestBatchAndIncarnation
+--- PASS: TestRevisionHintedFusedTickRetainsOnlyLatestBatchAndIncarnation (0.00s)
+=== RUN   TestRevisionHintedFusedTickRespectsSourceMembershipAfterHandoff
+--- PASS: TestRevisionHintedFusedTickRespectsSourceMembershipAfterHandoff (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	4.444s
+
+Focused Go normal/race, vet, and Python tooling
+ok  	distributed_world_engine/internal/authority	0.395s
+ok  	distributed_world_engine/internal/meshnode	1.009s
+ok  	distributed_world_engine/protocol/mesh	1.024s
+ok  	distributed_world_engine/internal/meshnode	7.285s
+ok  	distributed_world_engine/protocol/mesh	1.510s
+..............................................................................
+----------------------------------------------------------------------
+Ran 78 tests in 0.096s
+
+OK
+
+Paired Docker logs and independent raw counter verification
+baseline exit=1 offer=23/24 overran=4 errors=16 alarm_ns=None slowest_hz=14.836646 backend_max=3735908352
+collector exit=1 offer=23/24 overran=7 errors=16 alarm_ns=None slowest_hz=13.833487 backend_max=3561926656
+Paired build: d952eb6009fcf139e6fcc043d9f5218b7ce8937a. Normalized command differs only by --durable-collect-motion-hints.
+baseline: slowest successful Tick=14.836646 Hz, 30s minima=['16.051236', '13.234261', '15.608609', '13.970379'], ticks errors=0
+baseline: input={'attempts': 23783, 'error_rate': '0.0006727494428793677', 'errors': 16, 'latency_ns': {'max': 410825313, 'p50': 60368371, 'p95': 113871372, 'p99': 193097617, 'p99_9': 369834060}, 'successful_per_second': '198.05833333333334'}, schedule={'duration_requested_ns': 120000000000, 'expected_input_attempts': 24000, 'failures': ['0 unstarted and 1 interrupted of 24 rounds', '4 of 24 rounds overran their assigned slots', 'maximum start lag 469905746 ns exceeds 250 ms', 'recorded 23783 MMO inputs, expected 24000'], 'input_attempts': 23783, 'interrupted': 1, 'max_allowed_start_lag_ms': 250, 'max_start_lag_ns': 469905746, 'missed': 0, 'overran_slot': 4, 'round_interval_ns': 5000000000, 'rounds_completed': 23, 'rounds_requested': 24, 'started': 24}
+collector: slowest successful Tick=13.833487 Hz, 30s minima=['15.784417', '14.619748', '13.421899', '11.511589'], ticks errors=0
+collector: input={'attempts': 23540, 'error_rate': '0.0006796941376380628', 'errors': 16, 'latency_ns': {'max': 473061058, 'p50': 62900974, 'p95': 117181599, 'p99': 184502567, 'p99_9': 356636652}, 'successful_per_second': '196.03333333333333'}, schedule={'duration_requested_ns': 120000000000, 'expected_input_attempts': 24000, 'failures': ['0 unstarted and 1 interrupted of 24 rounds', '7 of 24 rounds overran their assigned slots', 'maximum start lag 1243944643 ns exceeds 250 ms', 'recorded 23540 MMO inputs, expected 24000'], 'input_attempts': 23540, 'interrupted': 1, 'max_allowed_start_lag_ms': 250, 'max_start_lag_ns': 1243944643, 'missed': 0, 'overran_slot': 7, 'round_interval_ns': 5000000000, 'rounds_completed': 23, 'rounds_requested': 24, 'started': 24}
+baseline sample 36.471293–39.370375 ms
+baseline motion_batch 21.459215–22.009832 ms
+baseline used 12075
+baseline verified_rows 921510
+collector sample 39.792851–41.335382 ms
+collector motion_batch 21.691336–22.879333 ms
+collector used 11269
+collector verified_rows 1585507
+node-0 rate=19.473156 successes=2331 failures=0 motion=1202 scrapes=478
+node-1 rate=14.845042 successes=1777 failures=0 motion=253163 scrapes=478
+node-2 rate=14.978700 successes=1793 failures=0 motion=253572 scrapes=478
+node-3 rate=14.836672 successes=1776 failures=0 motion=252342 scrapes=478
+node-4 rate=14.836646 successes=1776 failures=0 motion=251879 scrapes=478
+node-5 rate=15.254337 successes=1826 failures=0 motion=258881 scrapes=478
+node-6 rate=15.413077 successes=1845 failures=0 motion=261520 scrapes=478
+node-7 rate=15.905998 successes=1904 failures=0 motion=267395 scrapes=478
+0-30s lowest=16.051236 sampled_workers=8
+30-60s lowest=13.234261 sampled_workers=8
+60-90s lowest=15.608609 sampled_workers=8
+90-120s lowest=13.970379 sampled_workers=8
+rounds {'started': 24, 'missed': 0, 'interrupted': 1, 'overran_slot': 4} gate {'min_success_hz': 18.0, 'min_coverage': 0.8, 'failures': ['node-1: 14.845 successful Tick Hz below 18', 'node-2: 14.979 successful Tick Hz below 18', 'node-3: 14.837 successful Tick Hz below 18', 'node-4: 14.837 successful Tick Hz below 18', 'node-5: 15.254 successful Tick Hz below 18', 'node-6: 15.413 successful Tick Hz below 18', 'node-7: 15.906 successful Tick Hz below 18']} scrape_errors {}
+operations {"input": {"attempts": 23783, "errors": 16, "successful_per_second": 198.05833333333334, "error_rate": 0.0006727494428793677, "latency_ns": {"p50": 60368371, "p95": 113871372, "p99": 193097617, "p99_9": 369834060, "max": 410825313}}, "observation_frame": {"attempts": 23, "errors": 0, "successful_per_second": 0.19166666666666668, "error_rate": 0, "latency_ns": {"p50": 242190697, "p95": 395668410, "p99": 420801922, "p99_9": 420801922, "max": 420801922}}, "observe": {"attempts": 23000, "errors": 0, "successful_per_second": 191.66666666666666, "error_rate": 0, "latency_ns": {"p50": 65938, "p95": 2216888, "p99": 20964448, "p99_9": 45230413, "max": 92789089}}, "profile_tick": {"attempts": 23, "errors": 0, "successful_per_second": 0.19166666666666668, "error_rate": 0, "latency_ns": {"p50": 1791, "p95": 6917, "p99": 14037, "p99_9": 14037, "max": 14037}}}
+runtime_and_http {"runtime": {"heap_alloc_bytes": 12411536, "heap_in_use_bytes": 15638528, "allocated_bytes": 2851628728, "allocations": 16279297, "gc_cycles": 232, "gc_pause_ns": 167986774, "go_user_cpu_seconds": 17.564630055000002}, "http": {"requests": 47622, "request_payload_bytes": 6171745, "response_payload_bytes": 43088641, "payload_bytes_per_second": 410503.2166666667}, "setup_elapsed_ns": 63607917401, "lag": {"p50": 498198, "p95": 134210036, "p99": 469905746, "p99_9": 469905746, "max": 469905746}, "workload_elapsed_ns": 120000000000}
+node-0 rate=19.239252 successes=2303 failures=0 motion=1064 scrapes=478
+node-1 rate=14.168462 successes=1696 failures=0 motion=241144 scrapes=478
+node-2 rate=14.226911 successes=1703 failures=0 motion=241112 scrapes=478
+node-3 rate=14.226526 successes=1703 failures=0 motion=241881 scrapes=478
+node-4 rate=13.833487 successes=1656 failures=0 motion=235335 scrapes=478
+node-5 rate=14.017131 successes=1678 failures=0 motion=238042 scrapes=478
+node-6 rate=14.727003 successes=1763 failures=0 motion=248166 scrapes=478
+node-7 rate=15.361697 successes=1839 failures=0 motion=258077 scrapes=478
+0-30s lowest=15.784417 sampled_workers=8
+30-60s lowest=14.619748 sampled_workers=8
+60-90s lowest=13.421899 sampled_workers=8
+90-120s lowest=11.511589 sampled_workers=8
+rounds {'started': 24, 'missed': 0, 'interrupted': 1, 'overran_slot': 7} gate {'min_success_hz': 18.0, 'min_coverage': 0.8, 'failures': ['node-1: 14.168 successful Tick Hz below 18', 'node-2: 14.227 successful Tick Hz below 18', 'node-3: 14.227 successful Tick Hz below 18', 'node-4: 13.833 successful Tick Hz below 18', 'node-5: 14.017 successful Tick Hz below 18', 'node-6: 14.727 successful Tick Hz below 18', 'node-7: 15.362 successful Tick Hz below 18']} scrape_errors {}
+operations {"input": {"attempts": 23540, "errors": 16, "successful_per_second": 196.03333333333333, "error_rate": 0.0006796941376380628, "latency_ns": {"p50": 62900974, "p95": 117181599, "p99": 184502567, "p99_9": 356636652, "max": 473061058}}, "observation_frame": {"attempts": 23, "errors": 0, "successful_per_second": 0.19166666666666668, "error_rate": 0, "latency_ns": {"p50": 243006303, "p95": 338452970, "p99": 348937111, "p99_9": 348937111, "max": 348937111}}, "observe": {"attempts": 23000, "errors": 0, "successful_per_second": 191.66666666666666, "error_rate": 0, "latency_ns": {"p50": 66281, "p95": 2051186, "p99": 20283027, "p99_9": 47570631, "max": 179386579}}, "profile_tick": {"attempts": 23, "errors": 0, "successful_per_second": 0.19166666666666668, "error_rate": 0, "latency_ns": {"p50": 1749, "p95": 2000, "p99": 2708, "p99_9": 2708, "max": 2708}}}
+runtime_and_http {"runtime": {"heap_alloc_bytes": 7742224, "heap_in_use_bytes": 12623872, "allocated_bytes": 2795240344, "allocations": 15862188, "gc_cycles": 223, "gc_pause_ns": 158395505, "go_user_cpu_seconds": 18.402280802}, "http": {"requests": 47152, "request_payload_bytes": 6110042, "response_payload_bytes": 43034974, "payload_bytes_per_second": 409541.8}, "setup_elapsed_ns": 62675276562, "lag": {"p50": 592234, "p95": 1017546473, "p99": 1243944643, "p99_9": 1243944643, "max": 1243944643}, "workload_elapsed_ns": 120000000000}

@@ -101,4 +101,6 @@
 
 - Linux 普通卷的 10,000 实体 MMO 档未通过容量门槛。两个 2 GiB 配额窗口均出现拒写，4 GiB 的临时配额窗口仍有 7 个超时隙，最慢 Worker 为 12.616 Hz。 [10,000 实体档容量](../benchmark/phase-9-linux-10k-mmo.md)
 
+- 10,000 实体的两项隔离候选均未通过本机容量门槛。较宽融合读取缩短采样。跨批收集增加热行复用后，成功节拍仍下降。保留空缺的最后一轮和实际输入差异。 [融合预算对照](../benchmark/phase-9-linux-wide-fused-work.md) · [跨批修订对照](../benchmark/phase-9-linux-tick-motion-hints.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

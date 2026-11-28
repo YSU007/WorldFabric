@@ -182,3 +182,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [Linux 普通卷的双批运动提交复测](phase-9-linux-parallel-motion.md)。同一构建下并行组缩短同 Cell 提交阶段。两组 10,000 实体样本仍低于 18 Hz。
 
 - [扩大单次融合读取预算](phase-9-linux-wide-fused-work.md)。192 操作组在 10,000 实体场景缩短工作采样，保留外层写入围栏。两组均低于容量门槛。
+
+- [跨运动批次复用热行修订](phase-9-linux-tick-motion-hints.md)。隔离候选在 10,000 实体的本机对照增加热行复用，最慢成功 Tick 下降，均未通过容量门槛。

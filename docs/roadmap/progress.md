@@ -1861,3 +1861,16 @@
 | Known Limitations | 18 Hz 通过结果目前只出现在一个窗口。 |
 | Risks | 持久增量基线须证明存储集群身份连续。仍需独立物理故障域实测。 |
 | Next Phase | 对启用集群身份检查的路径运行原生回归和同负载容量检查。 |
+
+### Phase 9 · 标记证明的集群身份校验
+
+| 项 | 结果 |
+|---|---|
+| Completed | 补强超出融合预算的独立权威标记采样。基线、增量及精确读取使用同一集群身份。 |
+| Code Changes | 复用现有 etcd 响应头及读取事务。身份变化令原采样和待用拓扑证明失效。 |
+| Architecture Decisions | 发行环境仍使用离线恢复。集群身份标记只用于判定读取证据的连续性。 |
+| Test Results | 真实 etcd 竞态、混合集群头、分页压缩重开、规范行修订回退和 Go 1.23.0 检查通过。 [验证输出](../benchmark/phase-9-mmo-sticky-cluster-guard.txt) |
+| Benchmark Results | 三组全部按时，零应用错误。增量、基线、增量最慢 Worker 分别为 18.007376 Hz、16.099068 Hz 和 17.579348 Hz。数据已用两种方式验证。 [对照结果](../benchmark/phase-9-mmo-sticky-cluster-guard.md) |
+| Known Limitations | 两次增量仅一次达到 18 Hz。候选保留研究分支。 |
+| Risks | 单机存储调度和请求尾延迟影响稳定节拍。多物理故障域仍待验收。 |
+| Next Phase | 验证把部分规范行读取纳入已有标记增量事务的收益。 |

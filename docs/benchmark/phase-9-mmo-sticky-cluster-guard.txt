@@ -1,0 +1,144 @@
+Measured integration build: 7f22ca7d5a2ce0aa724229ad1908560bac703b40
+Directed native ClusterID continuity source: 37fd187a8527834d4c33b4ef674094d5a7c5437d
+go version go1.23.0 darwin/arm64
+ok  	distributed_world_engine/internal/authoritykv	2.590s
+ok  	distributed_world_engine/internal/authority	1.006s
+ok  	distributed_world_engine/internal/meshnode	1.136s
+ok  	distributed_world_engine/protocol/mesh	0.655s
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/restart
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/second_compaction
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/unpinned_compaction
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/cancel
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/stale_restart
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/short_header
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/oversized_page
+--- PASS: TestEtcdListRestartsOnlyCompactedContinuation (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/restart (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/second_compaction (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/unpinned_compaction (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/cancel (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/stale_restart (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/short_header (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/oversized_page (0.00s)
+=== RUN   TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart
+=== RUN   TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart/continuation
+=== RUN   TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart/after_restart
+=== RUN   TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart/missing
+=== RUN   TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart/same_cluster_restart
+--- PASS: TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart (0.00s)
+    --- PASS: TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart/continuation (0.00s)
+    --- PASS: TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart/after_restart (0.00s)
+    --- PASS: TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart/missing (0.00s)
+    --- PASS: TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart/same_cluster_restart (0.00s)
+=== RUN   TestEtcdIdentifiedExactUsesSameTxnAndReturnsUnsignedCluster
+--- PASS: TestEtcdIdentifiedExactUsesSameTxnAndReturnsUnsignedCluster (0.00s)
+=== RUN   TestEtcdPrefixChangesUsesAtomicUnfilteredCountAndControls
+--- PASS: TestEtcdPrefixChangesUsesAtomicUnfilteredCountAndControls (0.00s)
+=== RUN   TestEtcdPrefixChangesNativeWideStableAndLimited
+--- PASS: TestEtcdPrefixChangesNativeWideStableAndLimited (0.62s)
+PASS
+ok  	distributed_world_engine/internal/authoritykv	2.073s
+=== RUN   TestStickyMotionMarkerDeltaBaseAndFallbackRevision
+--- PASS: TestStickyMotionMarkerDeltaBaseAndFallbackRevision (0.06s)
+=== RUN   TestStickyMotionMarkerDeltaRetainsSmallFusion
+--- PASS: TestStickyMotionMarkerDeltaRetainsSmallFusion (0.00s)
+=== RUN   TestStickyMotionMarkerDeltaRejectsEqualCountAfterClusterChange
+--- PASS: TestStickyMotionMarkerDeltaRejectsEqualCountAfterClusterChange (0.00s)
+=== RUN   TestStickyMotionMarkerDeltaRejectsLaterExactProofFromAnotherCluster
+--- PASS: TestStickyMotionMarkerDeltaRejectsLaterExactProofFromAnotherCluster (0.03s)
+=== RUN   TestStickyMotionMarkerDeltaUnidentifiedBackendKeepsOrdinaryScope
+--- PASS: TestStickyMotionMarkerDeltaUnidentifiedBackendKeepsOrdinaryScope (0.03s)
+=== RUN   TestNativeStickyMotionMarkerDeltaProvesMovementAndFallsBackForOffload
+--- PASS: TestNativeStickyMotionMarkerDeltaProvesMovementAndFallsBackForOffload (1.10s)
+PASS
+ok  	distributed_world_engine/internal/authority	2.739s
+
+Integrated go test -race -short -count=1 ./... (exit 0), go vet (exit 0), Go 1.23.0 build (exit 0), Python tests (exit 0)
+ok  	distributed_world_engine/cmd/bot	1.586s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	1.473s
+ok  	distributed_world_engine/cmd/worldd	1.480s
+ok  	distributed_world_engine/engine/balance	2.638s
+ok  	distributed_world_engine/engine/entity	3.025s
+ok  	distributed_world_engine/engine/foundation	3.418s
+ok  	distributed_world_engine/engine/ghost	2.225s
+ok  	distributed_world_engine/engine/interest	1.886s
+ok  	distributed_world_engine/engine/movement	3.485s
+ok  	distributed_world_engine/engine/partition	3.502s
+ok  	distributed_world_engine/engine/profile	3.709s
+ok  	distributed_world_engine/engine/simulation	3.701s
+ok  	distributed_world_engine/engine/spatial	4.081s
+ok  	distributed_world_engine/engine/world	4.087s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	4.036s
+ok  	distributed_world_engine/internal/authority	8.874s
+ok  	distributed_world_engine/internal/authoritykv	13.384s
+ok  	distributed_world_engine/internal/gateway	4.288s
+ok  	distributed_world_engine/internal/meshdir	4.330s
+ok  	distributed_world_engine/internal/meshnode	9.275s
+ok  	distributed_world_engine/internal/meshreplica	4.183s
+ok  	distributed_world_engine/internal/ops	4.183s
+ok  	distributed_world_engine/internal/profilemesh	4.427s
+ok  	distributed_world_engine/internal/telemetry	4.151s
+ok  	distributed_world_engine/internal/workload	4.345s
+ok  	distributed_world_engine/profiles/mmo	3.188s
+ok  	distributed_world_engine/profiles/slg	3.234s
+ok  	distributed_world_engine/protocol/mesh	2.864s
+ok  	distributed_world_engine/tests/chaos	3.177s
+ok  	distributed_world_engine/tests/distributed	2.296s
+ok  	distributed_world_engine/tests/integration	2.667s
+ok  	distributed_world_engine/tools/loadedrecovery	2.666s
+......................................................................................................A1 started (volume)
+A1 exited 1
+..........................
+----------------------------------------------------------------------
+Ran 128 tests in 1.771s
+
+OK
+
+Formal windows and strict gate exits
+delta-g1 started 2026-11-28T21:37:38+0800
+delta-g1 driver=0 verifier=0 ended=2026-11-28T21:40:44+0800
+control-g1 started 2026-11-28T21:40:44+0800
+control-g1 driver=0 verifier=1 ended=2026-11-28T21:43:47+0800
+delta-g2 started 2026-11-28T21:43:47+0800
+delta-g2 driver=0 verifier=1 ended=2026-11-28T21:46:48+0800
+A1 node-6 18.007 Hz; inputs=24000; motion_rows=2141021; gate_exit=0; leader=capacity-1
+  capacity-0 follower wal_fsync: n=31503 mean=2.591 ms p99=(0.004, 0.008] s; backend_commit: n=1131 mean=9.307 ms p99=(0.032, 0.064] s
+  capacity-1 leader wal_fsync: n=34616 mean=2.255 ms p99=(0.004, 0.008] s; backend_commit: n=1133 mean=9.227 ms p99=(0.032, 0.064] s
+  capacity-2 follower wal_fsync: n=31614 mean=2.573 ms p99=(0.004, 0.008] s; backend_commit: n=1130 mean=9.187 ms p99=(0.032, 0.064] s
+A1 node-0 16.099 Hz; inputs=24000; motion_rows=1918202; gate_exit=1; leader=capacity-2
+  capacity-0 follower wal_fsync: n=29686 mean=2.683 ms p99=(0.004, 0.008] s; backend_commit: n=1145 mean=8.729 ms p99=(0.032, 0.064] s
+  capacity-1 follower wal_fsync: n=29512 mean=2.680 ms p99=(0.004, 0.008] s; backend_commit: n=1145 mean=8.523 ms p99=(0.032, 0.064] s
+  capacity-2 leader wal_fsync: n=32554 mean=2.345 ms p99=(0.004, 0.008] s; backend_commit: n=1145 mean=8.739 ms p99=(0.032, 0.064] s
+A1 node-4 17.579 Hz; inputs=24000; motion_rows=2092460; gate_exit=1; leader=capacity-2
+  capacity-0 follower wal_fsync: n=31757 mean=2.584 ms p99=(0.004, 0.008] s; backend_commit: n=1154 mean=8.773 ms p99=(0.032, 0.064] s
+  capacity-1 follower wal_fsync: n=31532 mean=2.582 ms p99=(0.004, 0.008] s; backend_commit: n=1149 mean=8.921 ms p99=(0.032, 0.064] s
+  capacity-2 leader wal_fsync: n=34523 mean=2.241 ms p99=(0.004, 0.008] s; backend_commit: n=1152 mean=8.858 ms p99=(0.032, 0.064] s
+
+Independent raw replay
+delta-g1: 24/24 slots, 24000 inputs, 0 errors, slowest 18.007375695944 Hz, gate=0
+  attempted_reads=14941 changed_rows=317 fallback_reads=7 full_rows=8832 motion_rows=2141021 proved_reads=14934
+  Input p50=47.733952ms p95=80.667646ms p99=105.0405ms p99_9=326.595013ms
+control-g1: 24/24 slots, 24000 inputs, 0 errors, slowest 16.099067706781 Hz, gate=1
+  attempted_reads=0 changed_rows=0 fallback_reads=0 full_rows=16877019 motion_rows=1918202 proved_reads=0
+  Input p50=53.849954ms p95=90.826738ms p99=128.883651ms p99_9=265.827008ms
+delta-g2: 24/24 slots, 24000 inputs, 0 errors, slowest 17.579348220961 Hz, gate=1
+  attempted_reads=14605 changed_rows=314 fallback_reads=7 full_rows=8832 motion_rows=2092460 proved_reads=14598
+  Input p50=48.465953ms p95=82.163219ms p99=112.219142ms p99_9=267.852299ms
+Recorded launch, binary digests and all work counters match the independently recomputed evidence.
+delta-g1 rounds=24/24 overran_slot=0 input=24000 errors=0 min_hz=18.007375695944 marker_range_mean_median_ms=7.202075674204
+  attempted_reads=14941 changed_rows=317 failures=0 fallback_reads=7 full_rows=8832 handoffs=0 motion_rows=2141021 proved_reads=14934
+  input {'p50': 47733952, 'p95': 80667646, 'p99': 105040500, 'p99_9': 326595013, 'max': 702096459}
+  observation_frame {'p50': 182549113, 'p95': 243415567, 'p99': 629921458, 'p99_9': 629921458, 'max': 629921458}
+control-g1 rounds=24/24 overran_slot=0 input=24000 errors=0 min_hz=16.099067706781 marker_range_mean_median_ms=10.614678297409
+  attempted_reads=0 changed_rows=0 failures=0 fallback_reads=0 full_rows=16877019 handoffs=0 motion_rows=1918202 proved_reads=0
+  input {'p50': 53849954, 'p95': 90826738, 'p99': 128883651, 'p99_9': 265827008, 'max': 476980815}
+  observation_frame {'p50': 215233098, 'p95': 288888172, 'p99': 551260430, 'p99_9': 551260430, 'max': 551260430}
+delta-g2 rounds=24/24 overran_slot=0 input=24000 errors=0 min_hz=17.579348220961 marker_range_mean_median_ms=7.359632964606
+  attempted_reads=14605 changed_rows=314 failures=0 fallback_reads=7 full_rows=8832 handoffs=0 motion_rows=2092460 proved_reads=14598
+  input {'p50': 48465953, 'p95': 82163219, 'p99': 112219142, 'p99_9': 267852299, 'max': 684934199}
+  observation_frame {'p50': 190092601, 'p95': 275689048, 'p99': 307021987, 'p99_9': 307021987, 'max': 307021987}

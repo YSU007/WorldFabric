@@ -195,6 +195,7 @@ def gateway_fault(bridge, roles, mesh, stores, output):
         "--store-key-file", "/audit/store-client.key", "--gateway", f"https://{roles['gateway'].alias}:8443",
         "--join-token-file", "/audit/join-token", "--source", source.name, "--source-endpoint", source_url,
         "--successor", standby.name, "--successor-endpoint", standby_url, "--arm-timeout", "35", "--recovery-timeout", "30",
+        "--request-timeout", "4",
     )
     with (output / "gateway-probe.log").open("w") as log, subprocess.Popen(argv, stdout=log, stderr=subprocess.STDOUT) as process:
         try:

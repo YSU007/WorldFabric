@@ -23,16 +23,23 @@ func (s *Store) RaiseEntityIDFloor(ctx context.Context, floor foundation.EntityI
 			return 0, err
 		}
 		current, revision, err := s.readEntitySequence(ctx)
-		if err != nil || current >= uint64(floor) {
-			return foundation.EntityID(current), err
+		if err != nil {
+			return 0, err
 		}
-		applied, err := s.transact(ctx, []authoritykv.Check{{Key: key, Revision: revision}},
-			[]authoritykv.Write{{Key: key, Data: strconv.AppendUint(nil, uint64(floor), 10)}})
+		reserved := foundation.EntityID(current)
+		var writes []authoritykv.Write
+		if reserved < floor {
+			reserved = floor
+			writes = []authoritykv.Write{{Key: key, Data: strconv.AppendUint(nil, uint64(floor), 10)}}
+		}
+		// Even a satisfied floor must prove the sequence and storage mode
+		// together. An empty success branch acknowledges without writing.
+		applied, err := s.transact(ctx, []authoritykv.Check{{Key: key, Revision: revision}}, writes)
 		if err != nil {
 			return 0, err
 		}
 		if applied {
-			return floor, nil
+			return reserved, nil
 		}
 	}
 }

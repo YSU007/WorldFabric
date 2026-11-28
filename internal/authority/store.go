@@ -108,22 +108,27 @@ func (s *Store) GetActive(ctx context.Context, id foundation.EntityID) (Record, 
 }
 
 func (s *Store) checkActiveRecord(ctx context.Context, get readKey, record Record) error {
+	_, err := s.readActiveRecordTopology(ctx, get, record)
+	return err
+}
+
+func (s *Store) readActiveRecordTopology(ctx context.Context, get readKey, record Record) (topologySnapshot, error) {
 	// A durable receipt can still be replayed for a tombstone after the
 	// tombstone's former cell is retired.
 	if record.Deleted {
-		return nil
+		return topologySnapshot{}, nil
 	}
 	topology, err := s.readTopology(ctx, get)
 	if err != nil {
-		return err
+		return topologySnapshot{}, err
 	}
 	if topology.frozen(record.Authority.Cell) {
-		return ErrFrozen
+		return topologySnapshot{}, ErrFrozen
 	}
 	if !topology.allows(record.Authority.Node, record.Authority.Cell, record.State.Position) {
-		return ErrFenced
+		return topologySnapshot{}, ErrFenced
 	}
-	return nil
+	return topology, nil
 }
 
 func (s *Store) recordAt(ctx context.Context, get readKey, id foundation.EntityID) (Record, error) {

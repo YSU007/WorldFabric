@@ -5,12 +5,12 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strconv"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/engine/world"
 	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -36,6 +36,11 @@ func (n *Node) SubmitPlan(ctx context.Context, plan simulation.Plan) error {
 	plan, key, err := n.canonicalPlan(plan)
 	if err != nil {
 		return err
+	}
+	if n.config.EventAnchoredPlans && n.hasLocalReplica(plan.Command.Target) {
+		if handled, err := n.tryAnchoredPlan(ctx, plan, *key); handled {
+			return err
+		}
 	}
 	current, replayed, err := n.store.ResolveCommand(ctx, plan.Command.Target, *key)
 	if err != nil || replayed {
@@ -111,22 +116,30 @@ func (n *Node) planLocal(ctx context.Context, request mesh.RoutedPlan) error {
 	return authority.ErrConflict
 }
 
+func (n *Node) tryAnchoredPlan(ctx context.Context, plan simulation.Plan, key authority.CommandKey) (bool, error) {
+	unlock := n.lockAuthorityWrite(plan.Command.Target, !plan.Command.Moves())
+	defer unlock()
+	next, replayed, err := n.store.CommitAnchoredPlan(ctx, n.identity(), n.member.Cell, key, plan, n.config.EventLimit)
+	switch {
+	case errors.Is(err, authority.ErrPlanRequiresRouting) && !errors.Is(err, authoritykv.ErrResultUnknown):
+		n.load.anchoredPlanFallbacks.Add(1)
+		return false, nil
+	case err != nil:
+		n.load.anchoredPlanErrors.Add(1)
+		return true, err
+	case replayed:
+		n.load.anchoredPlanReplays.Add(1)
+		return true, nil
+	default:
+		n.load.anchoredPlanWrites.Add(1)
+		return true, n.install(next)
+	}
+}
+
 func (n *Node) commitPlan(ctx context.Context, current authority.Record, plan simulation.Plan, key *authority.CommandKey) error {
-	// Keep the original absolute deadlines. Due timers are consumed in
-	// order by the authority after the initial patch and timers commit.
-	timers := make([]authority.Timer, 0, len(current.Timers)+len(plan.Timers))
-	for _, timer := range current.Timers {
-		if timer.Group != plan.Group {
-			timers = append(timers, timer)
-		}
-	}
-	if len(timers)+len(plan.Timers) > n.config.EventLimit {
-		return ErrTimerCapacity
-	}
-	for i, timer := range plan.Timers {
-		timers = append(timers, authority.Timer{
-			ID: key.Digest + "-" + strconv.Itoa(i), Group: plan.Group, At: timer.At, Command: timer.Command,
-		})
+	timers, err := authority.PlanTimers(current.Timers, plan, *key, n.config.EventLimit)
+	if err != nil {
+		return err
 	}
 	next, err := n.applyDurable(ctx, current, plan.Command, timers, key)
 	if err != nil {

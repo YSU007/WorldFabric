@@ -117,6 +117,37 @@ class SLGCapacityTest(unittest.TestCase):
                 self.assertEqual(driver.slg_capacity_args(size, durable_event_timer_transfer=True),
                                  [*args, '--durable-event-timer-transfer'])
 
+    def test_anchored_plan_driver_and_verifier_bind_the_selected_arm(self):
+        flag = '--event-anchored-plans'
+        baseline = driver.slg_capacity_args('intermediate')
+        self.assertNotIn(flag, baseline)
+        self.assertEqual(driver.slg_capacity_args('intermediate', event_anchored_plans=True), [*baseline, flag])
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            output = root / 'out'
+            args = ['driver', '--source', temp, '--output', str(output), '--etcd', '/unused',
+                    '--mode', 'durable-cross', flag]
+            stderr = StringIO()
+            with patch('sys.argv', args), redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+                driver.main()
+            self.assertEqual(raised.exception.code, 2)
+            self.assertIn(f'{flag} requires durable-slg', stderr.getvalue())
+            self.assertFalse(output.exists())
+
+            capacity = root / 'A1' / 'capacity' / 'slg-8'
+            capacity.mkdir(parents=True)
+            report = capacity / 'report.json'
+            issue = 'SLG anchored plans differ from the verified offer'
+            for fields, expected, mismatch in (({}, False, False), ({}, True, True),
+                                               ({'event_anchored_plans': True}, False, True),
+                                               ({'event_anchored_plans': True}, True, False),
+                                               ({'event_anchored_plans': 1}, True, True)):
+                with self.subTest(fields=fields, expected=expected):
+                    report.write_text(json.dumps(fields))
+                    checked = verify.verify_trial(root, 'intermediate', event_anchored_plans=expected)
+                    self.assertEqual(issue in checked['issues'], mismatch, checked['issues'])
+
     def test_exact_setup_cameras_and_march_conservation_for_both_presets(self):
         for size, static, troops in (('intermediate', 10000, 1000), ('standard', 100000, 10000)):
             with self.subTest(size=size):

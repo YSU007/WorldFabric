@@ -93,6 +93,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		if config.EventSettledWorkCache {
 			return nil, fmt.Errorf("%w: event_settled_work_cache requires an authority store", ErrPersistentMode)
 		}
+		if config.EventAnchoredPlans {
+			return nil, fmt.Errorf("%w: event_anchored_plans requires an authority store", ErrPersistentMode)
+		}
 		if len(config.MotionBarriers) != 0 {
 			return nil, fmt.Errorf("%w: motion_barriers requires an authority store", ErrPersistentMode)
 		}

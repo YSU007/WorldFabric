@@ -20,6 +20,10 @@ type loadCounters struct {
 	motionLockWait         [motionLockPathCount]durationHistogram
 	motionBatches          motionBatchCounters
 	workTickSample         workTickSampleMetrics
+	anchoredPlanWrites     atomic.Uint64
+	anchoredPlanReplays    atomic.Uint64
+	anchoredPlanFallbacks  atomic.Uint64
+	anchoredPlanErrors     atomic.Uint64
 	localReal              atomic.Int64
 	handoffs               atomic.Uint64
 	handoffFailures        atomic.Uint64

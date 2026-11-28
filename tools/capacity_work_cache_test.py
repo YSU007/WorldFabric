@@ -19,6 +19,23 @@ class CapacityWorkCacheTests(unittest.TestCase):
         self.assertNotIn("event_work_marker_delta", capacity.mesh_config(2, "mmo", args))
         self.assertNotIn("event_work_marker_departures", capacity.mesh_config(2, "mmo", args))
 
+    def test_anchored_plans_are_slg_only_and_opt_in(self):
+        args = Namespace(world_size=64, chunk_size=16, tick_hz=20)
+        self.assertNotIn("event_anchored_plans", capacity.mesh_config(2, "slg", args))
+        args.event_anchored_plans = True
+        self.assertIs(capacity.mesh_config(2, "slg", args)["event_anchored_plans"], True)
+        self.assertNotIn("event_anchored_plans", capacity.mesh_config(2, "mmo", args))
+
+        with TemporaryDirectory() as tmp:
+            output = Path(tmp) / "out"
+            args = ["capacity", "--output", str(output), "--scenarios", "mmo", "--event-anchored-plans"]
+            stderr = StringIO()
+            with patch("sys.argv", args), redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+                capacity.main()
+            self.assertEqual(raised.exception.code, 2)
+            self.assertIn("--event-anchored-plans requires an SLG scenario", stderr.getvalue())
+            self.assertFalse(output.exists())
+
     def test_work_cache_ceiling_is_opt_in(self):
         args = Namespace(world_size=64, chunk_size=16, tick_hz=20)
         self.assertNotIn("work_cache_rows", capacity.mesh_config(2, "slg", args))

@@ -393,13 +393,15 @@ def check_cross_10k_workload(run, workload, schedule, *, duration_seconds=None):
     }, 'MMO input or observation operations differ from the exact 10k fixed offer')
 
 
-def check_motion_page_report(run, compare, pages):
+def check_motion_page_report(run, compare, pages, marker_delta=False):
     require(run.get('compare_motion_pages', False) is compare,
             'MMO motion page comparison mode differs from the verified offer')
     require(run.get('sticky_motion_pages', None if compare else False) is pages,
             'MMO compact motion page policy differs from the verified offer')
     if compare:
-        shortcuts = ('sticky_motion_marker_delta', 'sticky_motion_marker_prefetch', 'durable_motion_ack_velocity',
+        require(run.get('sticky_motion_marker_delta', False) is marker_delta and (not marker_delta or pages),
+                'MMO motion page comparison reported an unexpected marker-delta mode')
+        shortcuts = ('sticky_motion_marker_prefetch', 'durable_motion_ack_velocity',
                      'fused_work_tick_read', 'revision_hinted_work_tick_read', 'durable_handoff_batch', 'durable_target_commit')
         require(all(run.get(option, False) is False for option in shortcuts),
                 'MMO motion page comparison reported an incompatible shortcut')
@@ -407,7 +409,7 @@ def check_motion_page_report(run, compare, pages):
 
 def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False, marker_prefetch=False,
                             duration_seconds=None, compare_motion_pages=False, sticky_motion_pages=False):
-    check_motion_page_report(run, compare_motion_pages, sticky_motion_pages)
+    check_motion_page_report(run, compare_motion_pages, sticky_motion_pages, marker_delta)
     leader_preference = run.get('etcd_leader_read_preference', False)
     motion_proof = run.get('durable_motion_ack_velocity', False)
     require(type(leader_preference) is bool and type(motion_proof) is bool,
@@ -515,7 +517,7 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
             'MMO marker delta mode differs from the verified offer')
     require(run.get('sticky_motion_marker_prefetch', False) is sticky_motion_marker_prefetch,
             'MMO marker prefetch mode differs from the verified offer')
-    check_motion_page_report(run, compare_motion_pages, sticky_motion_pages)
+    check_motion_page_report(run, compare_motion_pages, sticky_motion_pages, sticky_motion_marker_delta)
     schedule = read(capacity / 'bot-schedule.json')
     workload = check_workload(run, schedule, worker_count)
     if cross_10k:

@@ -73,6 +73,21 @@ class StickyMMOCapacityTests(unittest.TestCase):
                         verify.check_cross_10k_command(bad, layout, report, True, duration_seconds=600,
                                                        compare_motion_pages=True, sticky_motion_pages=active)
 
+    def test_compact_marker_delta_is_a_separate_explicit_trial(self):
+        settings = dict(durable_sticky_ownership=True, compare_motion_pages=True, sticky_motion_pages=True)
+        full_range = driver.mmo_capacity_args(MODE, **settings)
+        delta = driver.mmo_capacity_args(MODE, sticky_motion_marker_delta=True, **settings)
+        self.assertEqual([flag for flag in delta if flag != DELTA], full_range)
+        report = {'compare_motion_pages': True, 'sticky_motion_pages': True, 'sticky_motion_marker_delta': True}
+        verify.check_cross_10k_command(delta, {}, report, True, compare_motion_pages=True,
+                                       sticky_motion_pages=True, marker_delta=True)
+        with self.assertRaisesRegex(ValueError, 'marker-delta mode'):
+            verify.check_cross_10k_command(delta, {}, report, True, compare_motion_pages=True,
+                                           sticky_motion_pages=True)
+        with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+            verify.check_cross_10k_command(full_range, {}, report, True, compare_motion_pages=True,
+                                           sticky_motion_pages=True, marker_delta=True)
+
     def test_motion_page_report_is_typed_and_required_in_both_arms(self):
         args = Namespace(world_size=64, chunk_size=16, tick_hz=20, compare_motion_pages=True)
         for wanted in (False, True):

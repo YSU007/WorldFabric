@@ -94,7 +94,9 @@ def validate_motion_page_arguments(args):
             not args.durable_sticky_ownership or not (args.scoped_work_index or args.revisioned_work_index)):
         raise ValueError("--compare-motion-pages requires the 10k cross-all MMO, eight Workers, three etcd voters, "
                          "--durable-sticky-ownership and scoped work indexing")
-    for option in ("sticky_motion_marker_delta", "sticky_motion_marker_prefetch", "durable_motion_ack_velocity",
+    if args.sticky_motion_marker_delta and not args.sticky_motion_pages:
+        raise ValueError("--compare-motion-pages is incompatible with --sticky-motion-marker-delta outside the compact arm")
+    for option in ("sticky_motion_marker_prefetch", "durable_motion_ack_velocity",
                    "fused_work_tick_read", "revision_hinted_work_tick_read", "durable_handoff_batch", "durable_target_commit"):
         if getattr(args, option):
             raise ValueError("--compare-motion-pages is incompatible with --" + option.replace("_", "-"))
@@ -532,10 +534,13 @@ def main():
         parser.error("--etcd-leader-read-preference requires MMO and exactly three etcd voters")
     if args.durable_motion_ack_velocity and "mmo" not in args.scenarios:
         parser.error("--durable-motion-ack-velocity requires MMO with a durable authority store")
-    if args.sticky_motion_marker_delta and ("mmo" not in args.scenarios or not args.durable_sticky_ownership or
-                                            not args.revision_hinted_work_tick_read):
-        parser.error("--sticky-motion-marker-delta requires MMO, --durable-sticky-ownership and "
-                     "--revision-hinted-work-tick-read")
+    if args.sticky_motion_marker_delta:
+        if args.sticky_motion_pages and not args.revisioned_work_index:
+            parser.error("--sticky-motion-marker-delta with --sticky-motion-pages requires --revisioned-work-index")
+        if not args.sticky_motion_pages and ("mmo" not in args.scenarios or not args.durable_sticky_ownership or
+                                             not args.revision_hinted_work_tick_read):
+            parser.error("--sticky-motion-marker-delta requires MMO, --durable-sticky-ownership and "
+                         "--revision-hinted-work-tick-read")
     if args.sticky_motion_marker_prefetch and not args.sticky_motion_marker_delta:
         parser.error("--sticky-motion-marker-prefetch requires --sticky-motion-marker-delta")
     if not 0 <= args.work_cache_rows <= 16384 or (args.work_cache_rows and not args.revisioned_work_index):

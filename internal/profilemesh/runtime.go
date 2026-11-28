@@ -339,7 +339,9 @@ func (r *Runtime) Schedule(ctx context.Context, id string, at time.Time, command
 }
 
 func (r *Runtime) SubmitPlan(ctx context.Context, plan simulation.Plan) error {
-	return r.call(ctx, "/v3/plan", r.clientKey, plan, nil)
+	return r.eachEndpoint(ctx, r.preferredOwner(plan.Command.Target), func(endpoint string) error {
+		return mesh.Call(ctx, r.client, endpoint, "/v3/plan", r.clientKey, plan, nil)
+	})
 }
 
 // Advance leaves pacing to the connected worldd workers.

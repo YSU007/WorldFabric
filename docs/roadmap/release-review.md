@@ -35,7 +35,7 @@
 | 5. 跨 Cell 与跨节点 AOI | 回环多 Worker 查询、迁移期间去重、丢包与重同步，以及大于单帧的分页通过测试。MMO Gateway 的回环用例验证两个会话共享同一远端区域及逐级释放。 [进程证据](../benchmark/phase-9-gateway-retained-regions.md) |
 | 6. 迁移期间客户端会话连续 | 真实 Worker 换主时，存活的 MMO Gateway 保持原会话和路由。可按空闲租期从目标权威回收实体与会话容量。 可恢复 Join 支持 Gateway 重启后找回未领取实体，未领取定时器随权威处理。 仅配置一个入口的网关在权威移交后仍通过当前所有者验证业务条件。 [恢复用例](../benchmark/phase-9-pending-join-and-stage-window-results.md#gateway-故障测试) · [守卫路由验收](../benchmark/phase-9-guarded-ingress-native.txt) · [未确认可靠帧跨区重传](../benchmark/phase-9-handoff-projection-results.md#gateway-帧重传) |
 | 7. 防止双权威写入 | 持久事务比较实体、成员和拓扑修订。迁移随机序列及真实进程故障测试覆盖旧实例、丢响应和重复结算。固定 Tick 合批覆盖源在 Ready 前后宕机，及目标在 Commit 后、激活前宕机。Ready 后在线目标接续原迁移。进程重启后旧权威仍被拒绝。 |
-| 8. 拆分、合并和重分配 | 小事务支持 Split、Merge、Reassign 和 Drain。真实 etcd 与独立 Worker 已验证 128 实体的分批 Split→Merge，以及同 NodeID 目标换代和不同 NodeID 改派。四 Worker 验证四象限拆分、同 ChangeID 恢复和合回。两个保持 CellID 的 Worker 验证了连续移动 Chunk 对齐边界、并发计划拒绝及围栏。 持久管理员可新增 NodeID，并在排空注销后永久退役动态或预配置节点。原生进程验证原配置扩容、接管、排空和旧节点拒绝重新加入。 [生命周期](../../deployments/ha/README.md#动态-worker-注册与退役) [移动边界证据](../benchmark/phase-5-native-chunk-boundary.md) [四象限证据](../benchmark/phase-5-native-quad-results.md) [执行证据](../benchmark/phase-5-bounded-topology-results.md) |
+| 8. 拆分、合并和重分配 | 小事务支持 Split、Merge、Reassign 和 Drain。真实 etcd 与独立 Worker 已验证 128 实体的分批 Split→Merge，以及同 NodeID 目标换代和不同 NodeID 改派。四 Worker 验证四象限拆分、同 ChangeID 恢复和合回。两个保持 CellID 的 Worker 验证了连续移动 Chunk 对齐边界、并发计划拒绝及围栏。持久管理员可新增 NodeID，并在排空注销后永久退役动态或预配置节点。独立权威可在新命名空间启用矩形拆分和排空合并，原生验收验证权威、Chunk、回执、重启和配置备用接管。 [生命周期](../../deployments/ha/README.md#动态-worker-注册与退役) [移动边界证据](../benchmark/phase-5-native-chunk-boundary.md) [四象限证据](../benchmark/phase-5-native-quad-results.md) [独立权威证据](../benchmark/phase-9-sticky-cell-resize.md) |
 | 9. 按实际负载调度 | 真实 Worker 的待处理事件采样在实体数固定时触发超限 Split，按照持久分批发布。 随后真实 Worker 验证待处理事件消退后的合并，及三投票成员 Leader 故障后延续分批拆分。 启用租约调度角色时，备用 Worker 在首选 Worker 强制退出后以实时负载发起并完成新的拆分。自动拓扑提交核对负载报告实例与采样拓扑修订，独立 Hybrid 事件轮次参与压力评估。 [负载与拆分证据](../benchmark/phase-5-bounded-topology-results.md#实际负载驱动的拆分) · [拆分故障与合并](../benchmark/phase-9-measured-topology-results.md) · [调度者接管](../benchmark/phase-9-balancer-failover-results.md) |
 | 10. MMO Fixed Tick | 玩家移动、巡逻、跨区授权和 Gateway 示例使用固定 Tick。可选静态障碍在本地与原生 Worker 验证同 Cell 停速和跨界权威。 [运动约束证据](../benchmark/phase-6-motion-constraints.md) |
 | 11. SLG Event-driven | 轨迹、关键点、计划替换与到期后提交在共享内核上执行。可选静态矩形导航生成由同一持久计划执行的途经点。 [绕行验收](../benchmark/phase-7-hybrid-navigation-and-coordinator.md#静态绕行) |
@@ -179,7 +179,7 @@
 
 - 所有 Worker 使用同一固定布局和备用名单的新世界，支持独立权威的同 Cell 备用接管。真实 etcd 验证阶段事务中断、备用改派和发布应答丢失。独立 Worker 验证原权威租约确实到期，几何外实体与持久 SLG 定时任务由备用权威继续处理。 [接管契约](../architecture/sticky-standby-storage.md) · [证据](../benchmark/phase-9-durable-sticky-standby.txt)
 
-- 独立权威新世界可显式启用矩形边界发布，保持现有权威映射。原生 Worker 验证边界版本更新、跨 Cell AOI、旧版复制请求失效、新实体按布局路由以及固定 Chunk 数据连续性。独立权威模式的 Cell 拆合待验收。 [边界发布协议](../architecture/sticky-boundary-edit.md) · [验收日志](../benchmark/phase-9-sticky-boundary-membership-research.txt)
+- 独立权威新世界可显式启用矩形边界发布，保持现有权威映射。原生 Worker 验证边界版本更新、跨 Cell AOI、旧版复制请求失效、新实体按布局路由以及固定 Chunk 数据连续性。拆合模式已通过矩形拆分、排空合并及拆分后的备用接管验收。 [边界发布协议](../architecture/sticky-boundary-edit.md) · [拆合验收](../benchmark/phase-9-sticky-cell-resize.md)
 
 - 固定独立权威的标准 SLG 本机完成 110,000 实体及全部计划轮次，最慢成功 Tick 为 19.847426 Hz，Worker Tick 与 Bot 均无失败。数据已用两种方式验证。物理多机、生产故障域及标准 MMO 仍是独立验收项。 [标准 SLG 实测](../benchmark/phase-9-slg-standard-sticky.md)
 

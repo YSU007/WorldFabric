@@ -162,6 +162,8 @@ curl -fsS -X POST "$DWE_ADMIN_WORKER/v3/nodes/retire" \
 
 退役入口适用于动态注册与预配置 NodeID。预配置节点的 Cell 和 Zone 取自受信管理 Worker 的配置。退役要求 NodeID 不在现有布局中、无成员记录、无在途几何计划或备用接管。成功响应携带 `"retired":true`。同一退役可重放，节点以新 incarnation 重启也会被持久围栏拒绝。历史拓扑计划仍可重放查询原发布结果。退役状态由权威存储快照保留。自动均衡与自动备用接管的候选仍来自原配置。 [拓扑协议](../../docs/protocols/topology-update.md)
 
+新建独立权威 World/Space 可启用 `durable_sticky_resize`，先注册子 Cell 的 Worker 再发布矩形拆分。合并需要显式移交待移除 Cell 拥有的全部实体。 [独立权威拆合操作](../../docs/architecture/sticky-cell-resize.md)
+
 ## 已部署多主机验收
 
 为验收创建独立测试 World 和 Space，使用专用 mesh 凭据和新的存储命名空间。验收会创建负载实体、提交命令并保留测试状态。现有负载工具会使用目录返回的 Worker 地址创建实体，因此各直连地址需要同时可供 Worker 和验收机访问。测试期间保持配置、活动拓扑及节点代数稳定，测试网只开放 manifest 列出的 Worker 和各自的受控运维入口。

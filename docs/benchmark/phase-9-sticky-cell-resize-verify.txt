@@ -1,0 +1,143 @@
+Code ebadd4d7b8ee73a1526309b6d51c1530d116a4a8
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+
+$ Fault reproduction before the fix (expected nonzero)
+=== RUN   TestStickyResizeMergeFencesOffloadStartedBetweenGuardsAndEmptyRead
+    sticky_resize_publication_test.go:306: offload during proof allowed removing its committed target: <nil>
+--- FAIL: TestStickyResizeMergeFencesOffloadStartedBetweenGuardsAndEmptyRead (0.00s)
+FAIL
+FAIL	distributed_world_engine/internal/authority	0.475s
+FAIL
+
+$ go test -race -count=2 -v -run ^TestStickyResize ./internal/authority
+=== RUN   TestStickyResizePinsSeparatePlacementModes
+=== RUN   TestStickyResizePinsSeparatePlacementModes/geometry
+=== RUN   TestStickyResizePinsSeparatePlacementModes/geometry-with-standby
+--- PASS: TestStickyResizePinsSeparatePlacementModes (0.01s)
+    --- PASS: TestStickyResizePinsSeparatePlacementModes/geometry (0.01s)
+    --- PASS: TestStickyResizePinsSeparatePlacementModes/geometry-with-standby (0.00s)
+=== RUN   TestStickyResizePublicationRequiresLiveAdmittedSplitOwner
+--- PASS: TestStickyResizePublicationRequiresLiveAdmittedSplitOwner (0.01s)
+=== RUN   TestStickyResizeMergeRequiresDrainedIndexedOwner
+--- PASS: TestStickyResizeMergeRequiresDrainedIndexedOwner (0.01s)
+=== RUN   TestStickyResizeMergeRequiresReadyWorkSchema
+--- PASS: TestStickyResizeMergeRequiresReadyWorkSchema (0.00s)
+=== RUN   TestStickyResizeMergeFencesRacesAfterBoundedEmptyProof
+=== RUN   TestStickyResizeMergeFencesRacesAfterBoundedEmptyProof/create
+=== RUN   TestStickyResizeMergeFencesRacesAfterBoundedEmptyProof/completed-offload
+=== RUN   TestStickyResizeMergeFencesRacesAfterBoundedEmptyProof/schema
+--- PASS: TestStickyResizeMergeFencesRacesAfterBoundedEmptyProof (0.01s)
+    --- PASS: TestStickyResizeMergeFencesRacesAfterBoundedEmptyProof/create (0.00s)
+    --- PASS: TestStickyResizeMergeFencesRacesAfterBoundedEmptyProof/completed-offload (0.01s)
+    --- PASS: TestStickyResizeMergeFencesRacesAfterBoundedEmptyProof/schema (0.00s)
+=== RUN   TestStickyResizeMergeFencesOffloadStartedBetweenGuardsAndEmptyRead
+--- PASS: TestStickyResizeMergeFencesOffloadStartedBetweenGuardsAndEmptyRead (0.00s)
+=== RUN   TestStickyResizePinsSeparatePlacementModes
+=== RUN   TestStickyResizePinsSeparatePlacementModes/geometry
+=== RUN   TestStickyResizePinsSeparatePlacementModes/geometry-with-standby
+--- PASS: TestStickyResizePinsSeparatePlacementModes (0.00s)
+    --- PASS: TestStickyResizePinsSeparatePlacementModes/geometry (0.00s)
+    --- PASS: TestStickyResizePinsSeparatePlacementModes/geometry-with-standby (0.00s)
+=== RUN   TestStickyResizePublicationRequiresLiveAdmittedSplitOwner
+--- PASS: TestStickyResizePublicationRequiresLiveAdmittedSplitOwner (0.00s)
+=== RUN   TestStickyResizeMergeRequiresDrainedIndexedOwner
+--- PASS: TestStickyResizeMergeRequiresDrainedIndexedOwner (0.01s)
+=== RUN   TestStickyResizeMergeRequiresReadyWorkSchema
+--- PASS: TestStickyResizeMergeRequiresReadyWorkSchema (0.00s)
+=== RUN   TestStickyResizeMergeFencesRacesAfterBoundedEmptyProof
+=== RUN   TestStickyResizeMergeFencesRacesAfterBoundedEmptyProof/create
+=== RUN   TestStickyResizeMergeFencesRacesAfterBoundedEmptyProof/completed-offload
+=== RUN   TestStickyResizeMergeFencesRacesAfterBoundedEmptyProof/schema
+--- PASS: TestStickyResizeMergeFencesRacesAfterBoundedEmptyProof (0.01s)
+    --- PASS: TestStickyResizeMergeFencesRacesAfterBoundedEmptyProof/create (0.00s)
+    --- PASS: TestStickyResizeMergeFencesRacesAfterBoundedEmptyProof/completed-offload (0.00s)
+    --- PASS: TestStickyResizeMergeFencesRacesAfterBoundedEmptyProof/schema (0.00s)
+=== RUN   TestStickyResizeMergeFencesOffloadStartedBetweenGuardsAndEmptyRead
+--- PASS: TestStickyResizeMergeFencesOffloadStartedBetweenGuardsAndEmptyRead (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.575s
+
+$ go test -race -count=2 -v -run ^TestNativeSticky(Resize|Geometry) ./tests/distributed
+=== RUN   TestNativeStickyGeometryStandbyKeepCurrentBoundariesAcrossRestart
+--- PASS: TestNativeStickyGeometryStandbyKeepCurrentBoundariesAcrossRestart (6.72s)
+=== RUN   TestNativeStickyResizeStandbyKeepsAddedCellAcrossTakeover
+--- PASS: TestNativeStickyResizeStandbyKeepsAddedCellAcrossTakeover (6.07s)
+=== RUN   TestNativeStickyResizeSplitAndDrainedMergePreserveAuthority
+    sticky_resize_test.go:267: sticky resize geometry 1 -> 2 -> 3, unchanged anchor revision 8, child authority Epoch 1 -> 2 -> 3 -> 4, chunk version 2
+--- PASS: TestNativeStickyResizeSplitAndDrainedMergePreserveAuthority (2.76s)
+=== RUN   TestNativeStickyGeometryStandbyKeepCurrentBoundariesAcrossRestart
+--- PASS: TestNativeStickyGeometryStandbyKeepCurrentBoundariesAcrossRestart (5.47s)
+=== RUN   TestNativeStickyResizeStandbyKeepsAddedCellAcrossTakeover
+--- PASS: TestNativeStickyResizeStandbyKeepsAddedCellAcrossTakeover (6.05s)
+=== RUN   TestNativeStickyResizeSplitAndDrainedMergePreserveAuthority
+    sticky_resize_test.go:267: sticky resize geometry 1 -> 2 -> 3, unchanged anchor revision 8, child authority Epoch 1 -> 2 -> 3 -> 4, chunk version 2
+--- PASS: TestNativeStickyResizeSplitAndDrainedMergePreserveAuthority (2.02s)
+PASS
+ok  	distributed_world_engine/tests/distributed	30.796s
+
+$ Existing coupled topology, Chunk boundary, offload and standby process regression under -race
+=== RUN   TestNativeChunkAlignedBoundaryMovesFenceCompetingPlans
+    chunk_boundary_test.go:136: verified chunk-aligned cuts 0 → 8 → -8, with topology CAS revisions 17 → 19, competing CAS rejected and retried under the same ChangeID
+--- PASS: TestNativeChunkAlignedBoundaryMovesFenceCompetingPlans (2.69s)
+=== RUN   TestStagedGeometrySplitMergeSurvivesLostPublicationACK
+2026/11/29 00:01:49 http: proxy error: context canceled
+2026/11/29 00:01:49 http: proxy error: context canceled
+2026/11/29 00:01:49 http: proxy error: context canceled
+--- PASS: TestStagedGeometrySplitMergeSurvivesLostPublicationACK (3.90s)
+=== RUN   TestNativeStickyAuthorityOffloadPreservesGeometryAndTimers
+--- PASS: TestNativeStickyAuthorityOffloadPreservesGeometryAndTimers (1.35s)
+=== RUN   TestNativeStickyStandbyTakesOverRemotePositionAndSLGTimer
+--- PASS: TestNativeStickyStandbyTakesOverRemotePositionAndSLGTimer (12.10s)
+=== RUN   TestLiveTopologySplitDrainMerge
+--- PASS: TestLiveTopologySplitDrainMerge (1.94s)
+PASS
+ok  	distributed_world_engine/tests/distributed	23.504s
+
+$ go test -short -race ./...
+ok  	distributed_world_engine/cmd/bot	(cached)
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+ok  	distributed_world_engine/cmd/gatewayd	(cached)
+ok  	distributed_world_engine/cmd/worldctl	(cached)
+ok  	distributed_world_engine/cmd/worldd	1.497s
+ok  	distributed_world_engine/engine/balance	(cached)
+ok  	distributed_world_engine/engine/entity	(cached)
+ok  	distributed_world_engine/engine/foundation	(cached)
+ok  	distributed_world_engine/engine/ghost	(cached)
+ok  	distributed_world_engine/engine/interest	(cached)
+ok  	distributed_world_engine/engine/movement	(cached)
+ok  	distributed_world_engine/engine/partition	(cached)
+ok  	distributed_world_engine/engine/profile	(cached)
+ok  	distributed_world_engine/engine/simulation	(cached)
+ok  	distributed_world_engine/engine/spatial	(cached)
+ok  	distributed_world_engine/engine/world	(cached)
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	(cached)
+ok  	distributed_world_engine/internal/authority	7.203s
+ok  	distributed_world_engine/internal/authoritykv	(cached)
+ok  	distributed_world_engine/internal/gateway	(cached)
+ok  	distributed_world_engine/internal/meshdir	(cached)
+ok  	distributed_world_engine/internal/meshnode	7.037s
+ok  	distributed_world_engine/internal/meshreplica	(cached)
+ok  	distributed_world_engine/internal/ops	(cached)
+ok  	distributed_world_engine/internal/profilemesh	(cached)
+ok  	distributed_world_engine/internal/telemetry	(cached)
+ok  	distributed_world_engine/internal/transporttls	(cached)
+ok  	distributed_world_engine/internal/workload	(cached)
+ok  	distributed_world_engine/profiles/mmo	(cached)
+ok  	distributed_world_engine/profiles/slg	(cached)
+ok  	distributed_world_engine/protocol/mesh	(cached)
+ok  	distributed_world_engine/tests/chaos	2.349s
+ok  	distributed_world_engine/tests/distributed	2.266s
+ok  	distributed_world_engine/tests/integration	(cached)
+ok  	distributed_world_engine/tools/loadedrecovery	(cached)
+
+$ go vet ./...
+exit status 0
+
+$ GOTOOLCHAIN=go1.23.0 go build ./...
+exit status 0

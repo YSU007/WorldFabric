@@ -1978,3 +1978,16 @@
 | Known Limitations | 本机只有两个活动 Worker，恢复观察覆盖一个 Gateway 会话。托管 CI 待实际执行。 |
 | Risks | 应用错误受故障瞬间、源连接探测和工作负载分布影响。独立网络与磁盘故障域仍需现场验证。 |
 | Next Phase | 在获授权的物理主机以目标规模重复发压及故障演练，记录现场恢复指标。 |
+
+### Phase 9 · 独立权威的 Cell 拆分与排空合并
+
+| 项 | 结果 |
+|---|---|
+| Completed | 新命名空间支持显式矩形拆分、临时增加 Worker、排空合并和节点退役。 |
+| Code Changes | 增加 `durable_sticky_resize`、独立模式记录、矩形布局校验及合并排空证明。 |
+| Architecture Decisions | 保留存活实体权威。合并按移除 Node 的工作索引确认排空，创建序列、索引版本、空移交槽及移交屏障均受 CAS 校验。 |
+| Test Results | 原生 etcd 覆盖拆合、Chunk、回执、重启及拆分后的备用接管。故障注入验证并发出生、移交槽竞争和索引换代。全库短竞态及静态检查通过。 |
+| Benchmark Results | 保留实际功能与一致性验收日志。 [原生证据](../benchmark/phase-9-sticky-cell-resize.md) |
+| Known Limitations | 独立权威按显式计划拆合，扩出的 Cell 通过同 NodeID 重启恢复。配置备用名单仍基于初始 Cell。 |
+| Risks | 持续创建或移交会导致排空证明保守冲突。真实负载下的发布延迟及物理故障域待测。 |
+| Next Phase | 在设计负载及独立物理故障域重复验证，评估独立权威的自动规划。 |

@@ -1,0 +1,34 @@
+Exact 89d1973d61bb560002e1560aeaad92c60cc3c098, 2026-11-28 19:04:14–19:17:27 CST.
+Observed strict capacity exit 1, workload incomplete and deadline exceeded.
+
+spawned 110000 discover=1, spawn_city=50000, spawn_resource=50000, spawn_troop=10000
+aggregate schedule {"started": 2, "missed": 1, "interrupted": 1, "overran_slot": 2} completed 1
+march attempts 12865 errors 8 arrivals 7111 pending 5746
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 1667, 1: 1667, 2: 1666} captures 1
+arrival polls 10000
+node-0 8.516916445 Hz, 1530 successful ticks, 1 failed ticks
+node-1 8.244160484 Hz, 1481 successful ticks, 2 failed ticks
+node-2 8.032671885 Hz, 1443 successful ticks, 3 failed ticks
+node-3 8.233062906 Hz, 1479 successful ticks, 0 failed ticks
+node-4 8.015946228 Hz, 1440 successful ticks, 0 failed ticks
+node-5 8.182939660 Hz, 1470 successful ticks, 2 failed ticks
+node-6 8.043753187 Hz, 1445 successful ticks, 1 failed ticks
+node-7 8.527988699 Hz, 1532 successful ticks, 0 failed ticks
+slowest 8.015946228 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 488e94a1530022ea6072d8ef063a331834bd186ab07c5bf1f447c81d4a8047c5
+bot-schedule.json f56f2f8516ec52cb0e3092440086e4a8dc3ea2aed069498c3f324b0e02e6b921
+worker-cadence.json 09db2c4c0f205b72ba842277c633ed0b07a4268c335864a3d897e7e59d817eac
+worker-ticks.jsonl 5c868079d0509cd64633c85860b319a3830a379f84546851235eee2045f4db6d
+etcd-layout.json 795637824e957923ec10effc8dbbd5aee9ea1a6f78f7112b34baabb5c3b28f52
+resource-samples.jsonl 2623e62058fd5dc443da123a46762d167b6dc84f74c6eef5e9ba7ba9c3a3831b
+resource-observation.json f8becd5e2d4490c8657759cd8d7190677c709b32f41efe1a5eafbda479e0c908
+
+Comparison with main scalar V5 evidence, separate builds and different achieved workload
+min_success_hz 10.025759337 8.015946228 -20.046493%
+handoff_mean_ms 160.309169815 534.635001584 +233.502445%
+acknowledged_timer_mean_ms 414.135748458 5180.373645325 +1150.887822%
+median_sample_ms 9.985263961 25.559130225 +155.968498%
+median_entity_jobs_ms 51.785207769 166.831874377 +222.161253%
+backpressure 13322/28130 47.358692%
+Changes and backpressure verified with Decimal and Fraction. Offer conservation independently checked.

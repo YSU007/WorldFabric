@@ -1692,3 +1692,16 @@
 | Known Limitations | 持久模式需启用严格选项。Gateway 进程的重启仍需持久会话意图。 |
 | Risks | 高频移动可能使读取锚点失效。相同操作 ID 继续验证原意图。 |
 | Next Phase | 保留原生跨权威回归，并以生产场景评估拒绝率与时延。 |
+
+### Phase 9 · 容量前沿与主线组合
+
+| 项 | 结果 |
+|---|---|
+| Completed | 主线组合完成全库与原生进程回归，标准 SLG 标量路径完成固定供给。 |
+| Code Changes | 提交可选读条件结算、持久归属读取及运维查询。宽事务、到期合批及期限流水线保留可复现的研究提交。 |
+| Architecture Decisions | 主线沿用 V5 标量调度和原 MMO 事务上限。流水线候选保留独立窗口、背压及结算观测结果。 |
+| Test Results | 普通、竞态、静态检查、示例、Python 工具、模糊测试及 Go 1.23.0 构建通过。 [全库验证](../benchmark/phase-9-v5-placement-settlement-composed.txt) |
+| Benchmark Results | 标准档流水线只完成 1/3 轮，最慢 Worker 为 8.015946 Hz。中档两组通过 18 Hz 和固定供给。 [容量结果](../benchmark/phase-9-slg-deadline-pipeline-standard.md) |
+| Known Limitations | 独立物理节点、生产 RPO/RTO、严格标准档节拍与持久独立写权路由仍待验收。 |
+| Risks | 在途任务重读和窗口背压增加结算延迟。当前数据来自单机容器中的独立进程。 |
+| Next Phase | 将在途去重移到规范行读取之前作为独立调度试验，并以固定供给、实际工作量和尾延迟验证。多故障域验收需授权测试环境。 |

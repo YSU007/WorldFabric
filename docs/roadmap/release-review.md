@@ -6,7 +6,7 @@
 
 本机组合以 `6983aba8630b1ce4aab495e0386c57484b67c6df` 为验证源，已通过全库普通、竞态、静态检查、示例、模糊测试、Python 工具测试和 Go 1.23.0 构建。真实 Worker、网关和 etcd 的定向竞态验收覆盖 SLG 期限与只读激活、持久空间归属、旧围栏拒绝和跨权威读条件结算。随后提交的 `worldctl inspect-placement` 单独通过命令包竞态测试和原生 etcd 换代检查。 [全库验证日志](../benchmark/phase-9-v5-placement-settlement-composed.txt) · [命令验证](../benchmark/phase-9-durable-placement-verify.txt)
 
-本机标准 SLG 完成 110,000 实体建档及全部计划轮次，最慢成功 Tick 为 10.026 Hz，并记录 9 次 Worker Tick 失败。10,000 实体 MMO 的运动确认守卫组发满计划输入，最慢成功 Tick 为 12.549 Hz，完整轮次为 23/24。两类场景均低于 18 Hz 门槛。数值已用两种方式验证。独立物理节点、多故障域和生产 RPO/RTO 待部署环境验收。 [标准 SLG](../benchmark/phase-9-linux-slg-standard-deadline.md) · [10,000 实体 MMO](../benchmark/phase-9-mmo-motion-ack-velocity.md)
+本机 110,000 实体 SLG 的 V5 标量路径完成全部计划轮次，最慢成功 Tick 为 10.025759 Hz。10,000 实体 MMO 的事务宽度对照基线完成 24/24 轮，最慢成功 Tick 为 13.984568 Hz。两类场景在当前本机均低于 18 Hz。SLG 三窗口候选仅完成 1/3 轮，最慢为 8.015946 Hz，仍保留研究分支。计数及节拍已用两种方式验证。独立物理节点、多故障域和生产 RPO/RTO 待部署环境验收。 [SLG 标量](../benchmark/phase-9-linux-slg-standard-deadline.md) · [SLG 流水线](../benchmark/phase-9-slg-deadline-pipeline-standard.md) · [MMO 对照](../benchmark/phase-9-mmo-width-factorial.md)
 
 | 验收项 | 当前证据 |
 |---|---|
@@ -149,4 +149,4 @@
 
 - MMO Gateway 可显式启用读条件结算。真实进程覆盖仅西侧入口、提交到东侧权威、攻击者迁移后回执重放。原生 etcd 覆盖成功响应丢失及目标仅更新一次。 [跨权威结算](../protocols/conditioned-settlement.md)
 
-- SLG 研究分支的有界期限流水线已通过同构建中档对照。三窗口组保持 19.922 Hz 和零应用错误，结算后的观察与排队情况单独采样。标准档容量在研究分支验证。 [中档结果](../benchmark/phase-9-slg-deadline-pipeline-medium.md)
+- SLG 研究分支的有界期限流水线已通过同构建中档对照。三窗口组保持 19.922 Hz 和零应用错误，结算后的观察与排队情况单独采样。标准档有 47.358692% 定时信号遇到窗口上限，正式窗未通过。运行路径仍选用标量 V5。 [中档结果](../benchmark/phase-9-slg-deadline-pipeline-medium.md) · [标准档结果](../benchmark/phase-9-slg-deadline-pipeline-standard.md)

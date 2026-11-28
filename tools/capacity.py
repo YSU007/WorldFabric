@@ -128,15 +128,17 @@ def fetch_worker_metrics(address):
 
 
 def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_seconds=None, gomaxprocs=None,
-               targets=None, wal_dir=None):
+               targets=None, wal_dir=None, quota_backend_bytes=None):
     endpoints = ["http://" + client for client in clients]
     peer_endpoints = ["http://" + peer for peer in peers]
     names = ["capacity"] if len(endpoints) == 1 else [f"capacity-{i}" for i in range(len(endpoints))]
     initial_cluster = ",".join(f"{name}={peer}" for name, peer in zip(names, peer_endpoints, strict=True))
     checks = []
-    compaction = []
+    storage = []
     if retention_seconds is not None:
-        compaction.extend(("--auto-compaction-mode", "periodic", "--auto-compaction-retention", f"{retention_seconds}s"))
+        storage.extend(("--auto-compaction-mode", "periodic", "--auto-compaction-retention", f"{retention_seconds}s"))
+    if quota_backend_bytes is not None:
+        storage.extend(("--quota-backend-bytes", str(quota_backend_bytes)))
     for name, endpoint, peer in zip(names, endpoints, peer_endpoints, strict=True):
         log_name = "etcd.log" if len(names) == 1 else f"etcd-{name}.log"
         wal = ["--wal-dir", str(wal_dir / name)] if wal_dir is not None else []
@@ -145,7 +147,7 @@ def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_se
             "--listen-client-urls", endpoint, "--advertise-client-urls", endpoint,
             "--listen-peer-urls", peer, "--initial-advertise-peer-urls", peer,
             "--initial-cluster", initial_cluster, "--initial-cluster-token", data_dir.name,
-            *compaction, *wal, "--enable-grpc-gateway=true",
+            *storage, *wal, "--enable-grpc-gateway=true",
         ], dest / log_name, **role_env_options(gomaxprocs)))
         if targets is not None:
             targets.append(ResourceTarget(name, "etcd", store, endpoint))
@@ -157,6 +159,8 @@ def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_se
     }
     if retention_seconds is not None:
         layout["auto_compaction"] = {"mode": "periodic", "retention_seconds": retention_seconds}
+    if quota_backend_bytes is not None:
+        layout["quota_backend_bytes"] = quota_backend_bytes
     if wal_dir is not None:
         layout["wal_root"] = str(wal_dir.parent)
         for member in layout["configured_members"]:
@@ -183,7 +187,8 @@ def run_case(args, scenario, workers, binaries):
         targets = [] if args.etcd_sample_ms or args.process_sample_ms else None
         endpoints = start_etcd(services, binaries["etcd"], data, dest, store_clients, store_peers,
                                retention_seconds=args.etcd_retention_seconds, gomaxprocs=args.etcd_gomaxprocs,
-                               targets=targets, wal_dir=wal_dir)
+                               targets=targets, wal_dir=wal_dir,
+                               quota_backend_bytes=getattr(args, "etcd_quota_backend_bytes", None))
         if any(getattr(args, f"{role}_gomaxprocs") is not None for role in ("etcd", "worker", "bot")):
             (dest / "process-limits.json").write_text(json.dumps({"profile": scenario, "roles": role_limits(args)}, indent=2) + "\n")
         store_urls = ",".join(endpoints)
@@ -333,6 +338,8 @@ def main():
                         help="number of local etcd voting members")
     parser.add_argument("--etcd-retention-seconds", type=int,
                         help="enable periodic etcd compaction in the temporary cluster with this history window")
+    parser.add_argument("--etcd-quota-backend-bytes", type=int,
+                        help="override the backend quota in bytes for each disposable etcd process")
     parser.add_argument("--etcd-wal-root", type=Path,
                         help="existing directory for disposable per-member etcd WALs; backend data stays in its usual directory")
     add_resource_arguments(parser)
@@ -385,6 +392,8 @@ def main():
     args = parser.parse_args()
     if args.etcd_retention_seconds is not None and args.etcd_retention_seconds <= 0:
         parser.error("--etcd-retention-seconds must be positive")
+    if args.etcd_quota_backend_bytes is not None and args.etcd_quota_backend_bytes <= 0:
+        parser.error("--etcd-quota-backend-bytes must be positive")
     if args.fused_work_tick_read and not args.revisioned_work_index:
         parser.error("--fused-work-tick-read requires --revisioned-work-index")
     if args.revision_hinted_work_tick_read and not args.fused_work_tick_read:

@@ -171,3 +171,21 @@ ok  	distributed_world_engine/tests/chaos	1.461s
 ok  	distributed_world_engine/tests/distributed	582.698s
 ok  	distributed_world_engine/tests/integration	0.448s
 ok  	distributed_world_engine/tools/loadedrecovery	0.617s
+
+Runtime baseline 52128f91b34475b771ea9e4b291b155cc42c4fa9
+
+$ GOFLAGS=-race GORACE=halt_on_error=1 go test -v -count=2 -run "^TestNativeStickyBalance" ./tests/distributed
+=== RUN   TestNativeStickyBalanceResumesOccupiedDrainAfterCoordinatorKill
+    sticky_balance_failover_test.go:327: SIGKILL scheduler-preferred; leased role revisions 24 -> 45, east guard receipt 43, ChangeID 622af989c5dd5eb12cfe11805c6b51c6 cursor 3, drain Commit 46, merge receipt 49, Entity Epoch 1 -> 2
+--- PASS: TestNativeStickyBalanceResumesOccupiedDrainAfterCoordinatorKill (6.69s)
+=== RUN   TestNativeStickyBalanceSplitsOffloadsAndDrainsAfterSchedulerRestart
+    sticky_balance_test.go:239: automatic sticky balance geometry 1 -> 2 -> 3, Epoch 1 -> 2 -> 3, transfer revisions 36 and 60
+--- PASS: TestNativeStickyBalanceSplitsOffloadsAndDrainsAfterSchedulerRestart (5.24s)
+=== RUN   TestNativeStickyBalanceResumesOccupiedDrainAfterCoordinatorKill
+    sticky_balance_failover_test.go:327: SIGKILL scheduler-preferred; leased role revisions 24 -> 45, east guard receipt 43, ChangeID 2239ba291f4a807dcdb502867abc4322 cursor 3, drain Commit 46, merge receipt 49, Entity Epoch 1 -> 2
+--- PASS: TestNativeStickyBalanceResumesOccupiedDrainAfterCoordinatorKill (6.75s)
+=== RUN   TestNativeStickyBalanceSplitsOffloadsAndDrainsAfterSchedulerRestart
+    sticky_balance_test.go:239: automatic sticky balance geometry 1 -> 2 -> 3, Epoch 1 -> 2 -> 3, transfer revisions 36 and 60
+--- PASS: TestNativeStickyBalanceSplitsOffloadsAndDrainsAfterSchedulerRestart (5.68s)
+PASS
+ok  	distributed_world_engine/tests/distributed	25.650s

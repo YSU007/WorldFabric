@@ -28,8 +28,15 @@ func TestNativeStickyBalanceSplitsOffloadsAndDrainsAfterSchedulerRestart(t *test
 		config.AdminToken = "sticky-balance-native-admin"
 		config.MemberLeaseTTL = 3 * time.Second
 	})
-	_, store := failoverStore(t, c.config, []string{c.store})
 	initial := c.topology(c.west)
+	kv, _ := failoverStore(t, c.config, []string{c.store})
+	// Pin the current placement mode so direct stale-writer checks reach
+	// the entity authority fence used by live Workers.
+	store, err := authority.OpenStickyBalanceTopology(c.ctx, kv,
+		authority.Namespace(c.config.World, c.config.Space), initial, c.config.Standby)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !initial.StickyOwnership || len(initial.Assignments) != 2 {
 		t.Fatalf("unexpected initial topology: %+v", initial)
 	}

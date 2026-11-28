@@ -1,0 +1,54 @@
+Initial full ordinary regression on e85a3bec1886010d0005caf3eed350f56d799cf6, exit 1
+
+--- FAIL: TestNativeSLGReadOnlyTimerActivation (15.69s)
+    event_marker_departure_test.go:130: source reused 1 persisted timer work row(s)
+    event_marker_departure_test.go:40: read-only native target activation preserved committed revision 14 and one original timer receipt
+    event_marker_departure_test.go:40: source Watch proves the marker deletion: Watch deletion proofs = 0: <nil>
+
+Native child-Worker race regression on b1185b1d2a20b5a37a51fdca31e1e7fc0ee17938
+GOFLAGS=-race go test -count=3 -v ./tests/distributed -run ^TestNativeSLG(ReadOnlyTimerActivation|DeadlineAndReadOnlyTimerActivation|ArrivalUsesCompleteWatchInventory)$
+
+=== RUN   TestNativeSLGArrivalUsesCompleteWatchInventory
+    event_marker_departure_test.go:137: source reused 1 persisted timer work row(s)
+    event_marker_departure_test.go:216: source proved 43 Watch samples, 1 incremental deletes and no retained Real
+--- PASS: TestNativeSLGArrivalUsesCompleteWatchInventory (4.73s)
+=== RUN   TestNativeSLGReadOnlyTimerActivation
+    event_marker_departure_test.go:137: source reused 1 persisted timer work row(s)
+    event_marker_departure_test.go:42: read-only native target activation preserved committed revision 14 and one original timer receipt
+    event_marker_departure_test.go:216: source proved 44 Watch samples, 1 incremental deletes and no retained Real
+--- PASS: TestNativeSLGReadOnlyTimerActivation (3.73s)
+=== RUN   TestNativeSLGDeadlineAndReadOnlyTimerActivation
+    event_marker_departure_test.go:48: read-only native target activation preserved committed revision 15 and one original timer receipt
+    event_marker_departure_test.go:184: sparse scheduler selected 1 due candidates and acknowledged 1 settlement
+    event_marker_departure_test.go:216: source proved 5 Watch samples, 1 incremental deletes and no retained Real
+--- PASS: TestNativeSLGDeadlineAndReadOnlyTimerActivation (6.26s)
+=== RUN   TestNativeSLGArrivalUsesCompleteWatchInventory
+    event_marker_departure_test.go:137: source reused 1 persisted timer work row(s)
+    event_marker_departure_test.go:216: source proved 44 Watch samples, 1 incremental deletes and no retained Real
+--- PASS: TestNativeSLGArrivalUsesCompleteWatchInventory (4.37s)
+=== RUN   TestNativeSLGReadOnlyTimerActivation
+    event_marker_departure_test.go:137: source reused 1 persisted timer work row(s)
+    event_marker_departure_test.go:42: read-only native target activation preserved committed revision 14 and one original timer receipt
+    event_marker_departure_test.go:216: source proved 44 Watch samples, 1 incremental deletes and no retained Real
+--- PASS: TestNativeSLGReadOnlyTimerActivation (5.17s)
+=== RUN   TestNativeSLGDeadlineAndReadOnlyTimerActivation
+    event_marker_departure_test.go:48: read-only native target activation preserved committed revision 15 and one original timer receipt
+    event_marker_departure_test.go:184: sparse scheduler selected 1 due candidates and acknowledged 1 settlement
+    event_marker_departure_test.go:216: source proved 5 Watch samples, 1 incremental deletes and no retained Real
+--- PASS: TestNativeSLGDeadlineAndReadOnlyTimerActivation (5.89s)
+=== RUN   TestNativeSLGArrivalUsesCompleteWatchInventory
+    event_marker_departure_test.go:137: source reused 1 persisted timer work row(s)
+    event_marker_departure_test.go:216: source proved 44 Watch samples, 1 incremental deletes and no retained Real
+--- PASS: TestNativeSLGArrivalUsesCompleteWatchInventory (4.29s)
+=== RUN   TestNativeSLGReadOnlyTimerActivation
+    event_marker_departure_test.go:137: source reused 1 persisted timer work row(s)
+    event_marker_departure_test.go:42: read-only native target activation preserved committed revision 14 and one original timer receipt
+    event_marker_departure_test.go:216: source proved 44 Watch samples, 1 incremental deletes and no retained Real
+--- PASS: TestNativeSLGReadOnlyTimerActivation (4.30s)
+=== RUN   TestNativeSLGDeadlineAndReadOnlyTimerActivation
+    event_marker_departure_test.go:48: read-only native target activation preserved committed revision 15 and one original timer receipt
+    event_marker_departure_test.go:184: sparse scheduler selected 1 due candidates and acknowledged 1 settlement
+    event_marker_departure_test.go:216: source proved 5 Watch samples, 1 incremental deletes and no retained Real
+--- PASS: TestNativeSLGDeadlineAndReadOnlyTimerActivation (6.12s)
+PASS
+ok  	distributed_world_engine/tests/distributed	46.376s

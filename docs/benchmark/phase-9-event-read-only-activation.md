@@ -49,3 +49,5 @@ for arm in off on; do
         --event-anchored-plans "$@" || break
 done
 ```
+
+全库普通复测中，目标只读激活和原回执已通过检查，源 Watch 在测试窗口未记录增量删除。组合夹具改为要求移交后出现新的完整 Watch 证明并确认源投影已清空。独立 Watch 夹具继续要求增量删除。三个真实 Worker 用例各通过三轮子进程竞态复测。 [失败与复测日志](phase-9-read-only-watch-regression.txt)

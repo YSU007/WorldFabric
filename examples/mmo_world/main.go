@@ -44,13 +44,29 @@ func example(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if _, err := game.AddNPC(ctx, "guard", foundation.Vec2{X: 2}); err != nil {
+	npc, err := game.AddNPC(ctx, "guard", foundation.Vec2{X: 2})
+	if err != nil {
 		return err
 	}
 	player, err := game.Join(ctx, profile.JoinRequest{Name: "pilot", Position: foundation.Vec2{X: -1}})
 	if err != nil {
 		return err
 	}
+	if err := game.Strike(ctx, player, profile.StrikeRequest{ID: "border-strike", Target: npc}); err != nil {
+		return err
+	}
+	guard, err := runtime.View(ctx, npc)
+	if err != nil {
+		return err
+	}
+	playerOwner, playerActive := space.Owner(player)
+	npcOwner, npcActive := space.Owner(npc)
+	wantHealth := fmt.Sprint(config.MaxHealth - min(config.MaxHealth, config.AttackDamage))
+	if !playerActive || !npcActive || playerOwner.Cell == npcOwner.Cell || string(guard.Components[mmo.HealthKey]) != wantHealth {
+		return fmt.Errorf("expected a cross-cell strike, got source %s, target %s, health %s",
+			playerOwner.Cell, npcOwner.Cell, guard.Components[mmo.HealthKey])
+	}
+	fmt.Printf("strike source=%s target=%s guard-health=%s\n", playerOwner.Cell, npcOwner.Cell, guard.Components[mmo.HealthKey])
 	if err := game.Input(ctx, player, profile.InputRequest{ID: "walk", Velocity: foundation.Vec2{X: 4}}); err != nil {
 		return err
 	}

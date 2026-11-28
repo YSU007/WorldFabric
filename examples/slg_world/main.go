@@ -8,6 +8,7 @@ import (
 	"log"
 	"time"
 
+	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/movement"
 	"distributed_world_engine/engine/partition"
@@ -154,5 +155,35 @@ func example(ctx context.Context, planned bool) error {
 		fmt.Printf("chunk=(%d,%d) cities=%d resources=%d troops=%d\n",
 			chunk.Coord.X, chunk.Coord.Y, chunk.Cities, chunk.Resources, chunk.Troops)
 	}
+	const defendingAlliance, initialUnits = "south", 30
+	defender, err := game.AddTroop(ctx, defendingAlliance, "Border patrol", foundation.Vec2{X: -0.5, Y: 2.5}, initialUnits)
+	if err != nil {
+		return err
+	}
+	config.BattleRange = 5
+	config.Visibility = func(viewer string, target entity.View) bool {
+		return viewer == alliance && target.ID == defender
+	}
+	battle, err := slg.New(runtime, config)
+	if err != nil {
+		return err
+	}
+	request := slg.BattleRequest{ID: "border-battle", Troop: troop, Target: defender}
+	for range 2 {
+		if err := battle.Battle(ctx, alliance, request); err != nil {
+			return err
+		}
+	}
+	target, err := game.Troop(ctx, defendingAlliance, defender)
+	if err != nil {
+		return err
+	}
+	sourceOwner, sourceActive := space.Owner(troop)
+	targetOwner, targetActive := space.Owner(defender)
+	if !sourceActive || !targetActive || sourceOwner.Cell == targetOwner.Cell || target.Units != initialUnits-config.BattleDamage {
+		return fmt.Errorf("expected one cross-cell battle settlement, got source %s, target %s, units %d",
+			sourceOwner.Cell, targetOwner.Cell, target.Units)
+	}
+	fmt.Printf("battle source=%s target=%s defender-units=%d\n", sourceOwner.Cell, targetOwner.Cell, target.Units)
 	return nil
 }

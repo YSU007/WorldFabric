@@ -152,3 +152,5 @@
 - SLG 研究分支的有界期限流水线已通过同构建中档对照。三窗口组保持 19.922 Hz 和零应用错误，结算后的观察与排队情况单独采样。标准档有 47.358692% 定时信号遇到窗口上限，正式窗未通过。运行路径仍选用标量 V5。 [中档结果](../benchmark/phase-9-slg-deadline-pipeline-medium.md) · [标准档结果](../benchmark/phase-9-slg-deadline-pipeline-standard.md)
 
 - 持久空间候选目录原型在独立研究分支通过原生 etcd 分页、迁移和删除验证。目录显式刷新，当前持久 Worker 仍使用原权威路由。 [范围与升级条件](../architecture/durable-independent-placement.md)
+
+- SLG 三窗口读前去重跳过 24,562 次规范行读取，标准档完成 2/3 轮，最慢 Worker 为 8.731939 Hz。候选保留研究分支。 [读前去重标准档](../benchmark/phase-9-slg-deadline-selective-standard.md)

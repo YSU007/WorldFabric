@@ -1705,3 +1705,16 @@
 | Known Limitations | 独立物理节点、生产 RPO/RTO、严格标准档节拍与持久独立写权路由仍待验收。 |
 | Risks | 在途任务重读和窗口背压增加结算延迟。当前数据来自单机容器中的独立进程。 |
 | Next Phase | 将在途去重移到规范行读取之前作为独立调度试验，并以固定供给、实际工作量和尾延迟验证。多故障域验收需授权测试环境。 |
+
+### Phase 9 · 有界调度读取与空间目录试验
+
+| 项 | 结果 |
+|---|---|
+| Completed | 最新 Compose 存储分区复跑通过。读前去重和持久空间目录原型完成原生验证。 |
+| Code Changes | 独立研究提交保留读前预留筛选及有界空间候选目录。 |
+| Architecture Decisions | 期限索引保留原始标记分页和成员、拓扑证明。空间目录仅提供重新校验的候选。 |
+| Test Results | 原生 etcd 验证截留 Ready、去重后单次结算，以及空间目录分页、迁移与删除。 [Compose 复跑](../benchmark/phase-9-compose-partition-results.md) |
+| Benchmark Results | 读前去重标准档完成 2/3 轮，最慢 Worker 为 8.731939 Hz。 [容量结果](../benchmark/phase-9-slg-deadline-selective-standard.md) |
+| Known Limitations | 两项原型保留研究分支。持久独立权威需要贯穿全部写入口的模式围栏和空间目录。 |
+| Risks | 高密度期限场景仍遇到窗口与执行槽限制。单机结果无法给出独立故障域的生产 RPO/RTO。 |
+| Next Phase | 验证持久模式写者围栏并在授权环境内执行物理故障域的容量与恢复验收。 |

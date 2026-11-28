@@ -1,0 +1,52 @@
+Exact d437e69191cb541c2a6f4d31c28e3871805f7cda, 2026-11-28 19:25:15–19:38:30 CST.
+Observed strict capacity exit 1, workload incomplete and deadline exceeded.
+
+spawned 110000 discover=1, spawn_city=50000, spawn_resource=50000, spawn_troop=10000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 1, "overran_slot": 3} completed 2
+march attempts 15172 errors 8 arrivals 10901 pending 4263
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 3333, 1: 3334, 2: 3333} captures 2
+arrival polls 20000
+node-0 9.221801411 Hz, 1656 successful ticks, 0 failed ticks
+node-1 9.143900037 Hz, 1642 successful ticks, 0 failed ticks
+node-2 8.787583562 Hz, 1578 successful ticks, 0 failed ticks
+node-3 8.731939366 Hz, 1568 successful ticks, 0 failed ticks
+node-4 8.826586490 Hz, 1585 successful ticks, 0 failed ticks
+node-5 8.921161006 Hz, 1602 successful ticks, 0 failed ticks
+node-6 9.177207693 Hz, 1648 successful ticks, 1 failed ticks
+node-7 9.366493590 Hz, 1682 successful ticks, 0 failed ticks
+slowest 8.731939366 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 436979243b1ac456a79ea2de157a87397f67fd0da36083544fea7780bf0ea1fd
+bot-schedule.json 136982ad6e271252f1e3cd219a2bdb1681c8bd2df1b28b7a3a7caba42e8699e4
+worker-cadence.json 4c354f84cf7de6a92d955e4093a76d283708c67f58fbd99e107d3a5f2b98c4b6
+worker-ticks.jsonl 118f1797e1cec301ea3a5d1303edb75314cc5675fda9759895b87720ac691d36
+etcd-layout.json 8df9dec93b13f2d7127428b3438b456e560408044641d173c55e1201243e3b7f
+resource-samples.jsonl 6d01cd31c80547501fcea07da2bbeda662a9a3f165f32f6956b72ffdd190e719
+resource-observation.json 3499cd7feda0879b34d7dc5daaa46f17c3f3320735cb7b57077d33e60232657e
+
+Native GOFLAGS=-race selective proof with a withheld Ready request
+=== RUN   TestNativeSLGDeadlinePipelineSelectiveSkipsReservedReadyRecovery
+    event_deadline_test.go:196: held Ready request suppressed 1 canonical rereads and coalesced 1 raw samples with one canonical selection
+    event_deadline_test.go:29: V5 recovered timerless and scheduled rows, used 1 due candidates and 8 complete inventory refreshes, and acknowledged 1 canonical cross-cell settlement
+--- PASS: TestNativeSLGDeadlinePipelineSelectiveSkipsReservedReadyRecovery (9.65s)
+PASS
+ok  	distributed_world_engine/tests/distributed	11.265s
+
+Harness Python tests
+....................................................................................................A1 started (volume)
+A1 exited 1
+...............
+----------------------------------------------------------------------
+Ran 115 tests in 0.168s
+
+OK
+
+Comparison with the previous full-size three-window build, different achieved offer
+min_success_hz 8.015946228 8.731939366 +8.932110%
+handoff_mean_ms 534.635001584 335.227517412 -37.297873%
+acknowledged_timer_mean_ms 5180.373645325 609.116794009 -88.241837%
+median_entity_jobs_ms 166.831874377 134.917548798 -19.129633%
+canonical retained rows 30364 15928 -47.543143%
+pulses backpressured 13322/28130 47.358692%
+pulses backpressured 11346/28216 40.211228%
+Checked with Decimal and Fraction. Offer conservation independently checked both ways.

@@ -21,3 +21,5 @@
 中档通过，标准档的固定供给和 18 Hz 均失败。推进窗口前已经读取规范行，标准档的重复读取与排队压力伴随更长结算时延。流水线保留于 `research/durable-deadline-pipeline`，主线选用 V5 标量路径。 [中档同构建对照](phase-9-slg-deadline-pipeline-medium.md)
 
 复用标量标准档命令，在发压和校验命令各追加 `--event-deadline-pipeline-windows 3`，使用上述精确构建。
+
+后续试验将去重提前至读取规范行之前。标准档本机结果为两轮，最慢 Worker 为 8.731939 Hz。 [读前去重的结果](phase-9-slg-deadline-selective-standard.md)

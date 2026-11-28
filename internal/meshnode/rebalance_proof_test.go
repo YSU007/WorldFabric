@@ -13,6 +13,7 @@ import (
 
 	"distributed_world_engine/engine/balance"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/internal/meshreplica"
@@ -167,5 +168,53 @@ func TestRebalanceFencesLoadReporterAcrossReplacement(t *testing.T) {
 	if err != nil || merged.Version != initial.Topology.Version+1 || len(merged.Assignments) != 1 ||
 		merged.Assignments[0].Node != source.member.Node || merged.ChangeID == "" {
 		t.Fatalf("current load failed to admit the expected Merge: %+v err=%v", merged, err)
+	}
+}
+
+func TestRebalanceAccountsForIndependentHybridEventPressure(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	kv := &rebalanceProofKV{Memory: authoritykv.NewMemory()}
+	fixture := newControlledHandoffCohort(t, ctx, kv, 1, false, 1)
+	worker := fixture.nodes[0]
+	for _, node := range fixture.nodes {
+		node.cache = meshreplica.NewCache(8, time.Second)
+		node.config.Assignments = node.topology.Load().value.Assignments
+		node.config.SimulationMode = simulation.Hybrid
+		node.config.HybridEventInterval = 100 * time.Millisecond
+		if err := node.runTick(ctx, tickEvents); err != nil {
+			t.Fatal(err)
+		}
+	}
+	worker.config.BalancePolicy = &balance.Policy{
+		MinSize: 1, MaxCells: 2, High: 2, Low: 1,
+		Weights: balance.Weights{TickMS: 0.1, LagMS: 0.1, Migration: 1},
+	}
+	worker.load.finishCadence(true, false, time.Millisecond, nil)
+	worker.load.finishCadence(false, true, 80*time.Millisecond, nil)
+	worker.load.movementTick.lag.Store(int64(3 * time.Millisecond))
+	worker.load.eventPoll.lag.Store(int64(2 * time.Millisecond))
+	legacy := worker.loadReport()
+	observed, err := worker.provedLoad(ctx)
+	if err != nil || observed.Load.TickDuration != 80*time.Millisecond || observed.Load.TickLag != 3*time.Millisecond ||
+		observed.Load.Entities.Real != 1 || observed.Load.Entities.Pending != 0 ||
+		legacy.TickDuration != time.Millisecond || legacy.TickLag != 3*time.Millisecond {
+		t.Fatalf("legacy/independent Hybrid cost: old=%+v observed=%+v err=%v", legacy, observed, err)
+	}
+	initial := worker.topology.Load()
+	writesBefore := kv.topologyWrites
+	unchanged, err := worker.Rebalance(ctx)
+	if err != nil || unchanged.Version != initial.value.Version || kv.topologyWrites != writesBefore {
+		t.Fatalf("expensive event lane was treated as mergeable idle load: layout=%+v err=%v", unchanged, err)
+	}
+	worker.load.finishCadence(true, true, time.Millisecond, nil)
+	worker.load.eventPoll.lag.Store(int64(4 * time.Millisecond))
+	shared, err := worker.provedLoad(ctx)
+	if err != nil || shared.Load.TickDuration != time.Millisecond || shared.Load.TickLag != 4*time.Millisecond {
+		t.Fatalf("coalesced time must be counted once: observed=%+v err=%v", shared, err)
+	}
+	merged, err := worker.Rebalance(ctx)
+	if err != nil || merged.Version != initial.value.Version+1 || len(merged.Assignments) != 1 {
+		t.Fatalf("quieter lanes did not admit the planned Merge: layout=%+v err=%v", merged, err)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"distributed_world_engine/engine/balance"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/partition"
+	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -40,6 +41,12 @@ func (n *Node) provedLoad(ctx context.Context) (provedLoadReport, error) {
 	load := n.loadReport()
 	if load.Entities.topologyRevision != top.revision || top.revision <= 0 || load.Entities.sampledAt.IsZero() {
 		return provedLoadReport{}, ErrTopologyChanging
+	}
+	if n.config.SimulationMode == simulation.Hybrid && n.config.HybridEventInterval > 0 {
+		// Use the larger last value from either lane. A shared dispatch
+		// contributes the same elapsed time to both counters.
+		load.TickDuration = max(load.TickDuration, time.Duration(n.load.eventPoll.length.Load()))
+		load.TickLag = max(load.TickLag, time.Duration(n.load.eventPoll.lag.Load()))
 	}
 	return provedLoadReport{Actor: actor, TopologyRevision: top.revision, SampledAt: load.Entities.sampledAt, Load: load}, nil
 }

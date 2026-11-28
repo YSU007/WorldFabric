@@ -99,7 +99,7 @@ func TestHandoffBatchesReadsAndReturnsAcknowledgedRevision(t *testing.T) {
 		ID: "intent", Target: target, TargetCell: "east", GeometryVersion: 1,
 		Destination: moving(start.State, 12),
 	}
-	kv.pointReads = 0
+	kv.batchReads, kv.pointReads, kv.writes = 0, 0, 0
 	current, err := s.Begin(ctx, source, start, move)
 	if err != nil {
 		t.Fatal(err)

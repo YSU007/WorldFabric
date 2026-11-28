@@ -1341,3 +1341,16 @@
 | Known Limitations | 执行的是本机中档对照。110,000 实体与独立物理故障域仍需验证。 |
 | Risks | 精确规范记录读取仍随事件负载增长，未知删除保留完整回退。 |
 | Next Phase | 核验事件到期工作集和规范记录读取成本，保持现有供给与节拍门槛。 |
+
+### Phase 9 · 实体创建守卫合并读取
+
+| 项 | 结果 |
+|---|---|
+| Completed | 持久实体分配批读和原生 etcd 的逐请求对照完成。 |
+| Code Changes | 合并成员、拓扑与 ID 高水位读取，沿用同一写入事务和独立行读回。 |
+| Architecture Decisions | 读取快照提供写入 CAS 的预期版本，序列竞争后重新采样。旧适配器保留点读。 |
+| Test Results | 定向普通和竞态测试覆盖守卫竞争、旧适配器、已提交通知丢失及幂等创建重放。 |
+| Benchmark Results | 每次创建的总存储请求由 5 次降到 3 次。 [原生基准](../benchmark/phase-9-coherent-create-read.md) |
+| Known Limitations | 单进程原生 etcd 微基准。全尺寸建档的效果待验证。 |
+| Risks | 全局序列竞争和实际存储提交延迟仍影响并发建档。 |
+| Next Phase | 继续验证标准 SLG 的正式供给和 Worker 工作集。 |

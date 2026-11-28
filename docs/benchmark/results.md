@@ -196,3 +196,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [单条公开投影更新](phase-9-slg-single-projection-update.md)。同构建两组中档 SLG 均通过，开启组首轮行军提交耗时略降，候选保留在研究分支。
 
 - [跨区迁出标记缺席证明](phase-9-linux-event-marker-departures.md)。中档 SLG 两组均通过，启用组的完整标记回读降至零。
+
+- [持久实体创建的守卫读取](phase-9-coherent-create-read.md)。原生 etcd 基准中成功创建的总存储请求从五次减至三次。

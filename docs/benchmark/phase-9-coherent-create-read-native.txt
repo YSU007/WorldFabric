@@ -1,0 +1,16 @@
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkNativeCreateGuards/point-10         	     100	   7774683 ns/op	         4.000 range/op	         1.000 txn/op	   52013 B/op	     579 allocs/op
+BenchmarkNativeCreateGuards/point-10         	     100	   7567797 ns/op	         4.000 range/op	         1.000 txn/op	   52802 B/op	     580 allocs/op
+BenchmarkNativeCreateGuards/point-10         	     100	   7576097 ns/op	         4.000 range/op	         1.000 txn/op	   55274 B/op	     583 allocs/op
+BenchmarkNativeCreateGuards/batch-10         	     100	   8316193 ns/op	         1.000 range/op	         2.000 txn/op	   39928 B/op	     397 allocs/op
+BenchmarkNativeCreateGuards/batch-10         	     100	   7416400 ns/op	         1.000 range/op	         2.000 txn/op	   40626 B/op	     397 allocs/op
+BenchmarkNativeCreateGuards/batch-10         	     100	   7452451 ns/op	         1.000 range/op	         2.000 txn/op	   40154 B/op	     396 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	5.617s

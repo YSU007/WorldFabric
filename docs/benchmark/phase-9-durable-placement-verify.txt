@@ -37,3 +37,20 @@ ok  	distributed_world_engine/internal/authority	6.837s
 ok  	distributed_world_engine/internal/meshnode	6.920s
 ok  	distributed_world_engine/internal/profilemesh	2.670s
 ok  	distributed_world_engine/examples/slg_world	2.515s
+
+Native worldctl inspect-placement after same-geometry ownership change
+190801124c8467d843143da8d536dcac49257a19
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+{"health":"true","reason":""}
+=== RUN   TestNativeActiveSpatialPlacementProof
+    placement_test.go:201: canonical revision 5 and topology revision 4 prove spatial Cell "east"
+    placement_test.go:232: native owner changed to replacement at epoch 2 while west geometry remained 1
+--- PASS: TestNativeActiveSpatialPlacementProof (0.09s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.690s
+{"entity":2,"owner_node":"replacement","owner_cell":"west","epoch":2,"record_revision":10,"deleted":false,"spatial_cell":"west","geometry_version":1,"topology_revision":11}
+go test -race -count=1 ./cmd/worldctl completed with exit 0.

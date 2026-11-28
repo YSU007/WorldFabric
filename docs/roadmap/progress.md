@@ -1263,3 +1263,16 @@
 | Known Limitations | 仅一对本机样本。两组实际供给量不同。 |
 | Risks | 更多命中会扩大证明比较和缓存处理的成本。当前计数无法界定单项成本。 |
 | Next Phase | 扩大 SLG 本机三投票成员样本并核对摄像机和持久行军的实际供给。 |
+
+### Phase 9 · Linux 三投票成员 SLG 固定供给
+
+| 项 | 结果 |
+|---|---|
+| Completed | 完成普通卷 SLG 的 11,000 实体、5,000 摄像机固定供给，八 Worker 使用真实三投票成员。 |
+| Code Changes | 增加 SLG 普通卷夹具和独立运行核验，保存未通过或遥测不完整的证据。 |
+| Architecture Decisions | 从正式时间窗独立核验实际节拍，按固定回合核对摄像机 LOD 和行军收支。 |
+| Test Results | 三个回合均完成，19,400 次应用操作和所有 Worker Tick 的错误均为零。 |
+| Benchmark Results | 最慢成功 Tick 为 19.980 Hz，批量摄像机采集 P99 为 128.340 ms。 [完整结果](../benchmark/phase-9-linux-slg-capacity.md) |
+| Known Limitations | 独立物理部署未验证。当前窗口缺少进程 CPU 和 RSS，批量采集分位数基于三个样本。 |
+| Risks | 全部实体的单批投影重建和冷工作缓存上限会影响更大规模。 |
+| Next Phase | 核验追加投影和有界冷缓存候选后试跑标准规模。 |

@@ -1,0 +1,46 @@
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1397 errors 0 arrivals 962 pending 435
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.997005156 Hz, 3595 successful ticks, 0 failed ticks
+node-1 19.996885520 Hz, 3595 successful ticks, 0 failed ticks
+node-2 19.991159147 Hz, 3594 successful ticks, 0 failed ticks
+node-3 19.979925297 Hz, 3592 successful ticks, 0 failed ticks
+node-4 19.990925316 Hz, 3594 successful ticks, 0 failed ticks
+node-5 20.001931763 Hz, 3596 successful ticks, 0 failed ticks
+node-6 20.001920404 Hz, 3596 successful ticks, 0 failed ticks
+node-7 20.001914455 Hz, 3596 successful ticks, 0 failed ticks
+slowest 19.979925297 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json aeb4897a904390c86a4132a96cb89c8e44d1507e811c0b327288e7e165d91b6d
+bot-schedule.json 9a8950fb5d4a1056cba6ebf53f85fd6910b7e18d68e82c3cde8e69fb031ad973
+worker-cadence.json cd7130341675203f2df40afc96f87e1ce3d8482cf58b41ba9e25c89e46d0e36b
+worker-ticks.jsonl af4a9454ddb4db8b4672d7d6d6ebc2d6d890cf4ba844be90ded87c382b954c6d
+etcd-layout.json 163e10b99f808ccca143f3a897927a5e3c64ed016ffc16a621943b413c5465d5
+resource-samples.jsonl 262814ca2e593dc806357568ddf8ea53c18f0ed02076d20574fbd16990b727bc
+resource-observation.json 7d5c28e7f9949e6da97362895981f98bfd3a4113a64d6a42a8076b00358ef878
+node-0 19.997005156 Hz attempts 3595 failures 0 slot rates [19.992694, 19.998771, 19.982837]
+node-1 19.996885520 Hz attempts 3595 failures 0 slot rates [19.992552, 19.998934, 20.016025]
+node-2 19.991159147 Hz attempts 3594 failures 0 slot rates [20.009145, 19.96583, 20.01556]
+node-3 19.979925297 Hz attempts 3592 failures 0 slot rates [19.99216, 19.948802, 19.998529]
+node-4 19.990925316 Hz attempts 3594 failures 0 slot rates [19.991933, 19.998407, 19.981456]
+node-5 20.001931763 Hz attempts 3596 failures 0 slot rates [19.99176, 19.998223, 20.014541]
+node-6 20.001920404 Hz attempts 3596 failures 0 slot rates [19.991599, 20.015092, 20.031213]
+node-7 20.001914455 Hz attempts 3596 failures 0 slot rates [20.007885, 19.998308, 19.997873]
+setup seconds 70618053419/1000000000 types {'discover': 1, 'spawn_city': 5000, 'spawn_resource': 5000, 'spawn_troop': 1000} total 11001
+rounds {'started': 3, 'missed': 0, 'interrupted': 0, 'overran_slot': 0} operation total/error 19400 0
+camera counts [5000, 5000, 5000] frames 3
+march attempts 1397 observed arrived/pending 962 435
+dwe_world_real_entities [1393, 1363, 1358, 1361, 1386, 1312, 1391, 1436] 11000
+dwe_world_pending_timers [17, 27, 33, 34, 33, 28, 28, 27] 227
+
+Tool tests and pinned-container process telemetry preflight after intermediate measurement
+...........................................................................A1 started (volume)
+A1 exited 1
+........
+----------------------------------------------------------------------
+Ran 83 tests in 0.094s
+
+OK
+{"live": {"sample_source": "linux_proc", "processes": [{"name": "proc-smoke", "role": "bot", "pid": 6, "cpu_time_ns": 0, "rss_bytes": 8699904}], "missing": []}, "stopped": {"processes": [], "missing": ["proc-smoke"]}}

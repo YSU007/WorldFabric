@@ -184,3 +184,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [扩大单次融合读取预算](phase-9-linux-wide-fused-work.md)。192 操作组在 10,000 实体场景缩短工作采样，保留外层写入围栏。两组均低于容量门槛。
 
 - [跨运动批次复用热行修订](phase-9-linux-tick-motion-hints.md)。隔离候选在 10,000 实体的本机对照增加热行复用，最慢成功 Tick 下降，均未通过容量门槛。
+
+- [Linux 三投票成员 SLG 固定供给](phase-9-linux-slg-capacity.md)。11,000 实体和 5,000 个摄像机在普通卷上完成三个固定轮次，最慢 Worker 为 19.980 Hz，应用错误为零。

@@ -103,4 +103,6 @@
 
 - 10,000 实体的两项隔离候选均未通过本机容量门槛。较宽融合读取缩短采样。跨批收集增加热行复用后，成功节拍仍下降。保留空缺的最后一轮和实际输入差异。 [融合预算对照](../benchmark/phase-9-linux-wide-fused-work.md) · [跨批修订对照](../benchmark/phase-9-linux-tick-motion-hints.md)
 
+- Linux 普通卷的 11,000 实体 SLG 场景完成三个固定供给轮次，覆盖 5,000 个摄像机和三个 etcd 投票成员。最慢成功 Tick 为 19.980 Hz，应用错误为零。 [SLG 固定供给证据](../benchmark/phase-9-linux-slg-capacity.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

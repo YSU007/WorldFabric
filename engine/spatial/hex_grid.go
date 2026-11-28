@@ -81,11 +81,12 @@ func (g *HexGrid) Query(dst []foundation.EntityID, bounds foundation.Bounds) []f
 	loQ, hiR, lowOK := g.axial(foundation.Vec2{X: bounds.Min.X, Y: bounds.Max.Y})
 	hiQ, loR, highOK := g.axial(foundation.Vec2{X: bounds.Max.X, Y: bounds.Min.Y})
 	if lowOK && highOK {
-		// The extrema follow from q increasing with X and decreasing with Y,
-		// and r increasing with Y. Each cube adjustment is at most one
-		// integer plus rounding error. Padding by two covers every bucket.
-		lo := axialCoord{q: int64(math.Floor(loQ)) - 2, r: int64(math.Floor(loR)) - 2}
-		hi := axialCoord{q: int64(math.Ceil(hiQ)) + 2, r: int64(math.Ceil(hiR)) + 2}
+		// q increases with X and decreases with Y. r increases with Y.
+		// The corrected axis is the negation of the two rounded axes,
+		// each at most half a unit away. The computed cube sum is below
+		// 2^49 in magnitude, so forming s adds at most 1/32 of a unit.
+		lo := axialCoord{q: minHexBucket(loQ), r: minHexBucket(loR)}
+		hi := axialCoord{q: maxHexBucket(hiQ), r: maxHexBucket(hiR)}
 		width, height := hi.q-lo.q+1, hi.r-lo.r+1
 		// Use division so a huge Cartesian rectangle cannot overflow a
 		// probe count. Its normalized corners also exclude all outliers.
@@ -108,6 +109,16 @@ func (g *HexGrid) Query(dst []foundation.EntityID, bounds foundation.Bounds) []f
 		}
 	}
 	return dst
+}
+
+const hexAdjustment = 1 + 1.0/32
+
+func minHexBucket(axis float64) int64 {
+	return int64(math.Ceil(math.Nextafter(axis-hexAdjustment, math.Inf(-1))))
+}
+
+func maxHexBucket(axis float64) int64 {
+	return int64(math.Floor(math.Nextafter(axis+hexAdjustment, math.Inf(1))))
 }
 
 func (g *HexGrid) locate(pos foundation.Vec2) hexEntry {

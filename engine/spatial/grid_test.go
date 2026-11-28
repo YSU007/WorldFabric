@@ -72,7 +72,23 @@ func FuzzGridQuery(f *testing.F) {
 }
 
 func BenchmarkGridQuery(b *testing.B) {
-	g, _ := NewGrid(8)
+	g, err := NewGrid(8)
+	if err != nil {
+		b.Fatal(err)
+	}
+	benchmarkIndexQuery(b, g)
+}
+
+func BenchmarkHexGridQuery(b *testing.B) {
+	g, err := NewHexGrid(8)
+	if err != nil {
+		b.Fatal(err)
+	}
+	benchmarkIndexQuery(b, g)
+}
+
+func benchmarkIndexQuery(b *testing.B, g Index) {
+	b.Helper()
 	for i := range 10000 {
 		if err := g.Insert(foundation.EntityID(i+1), foundation.Vec2{X: float64(i % 100), Y: float64(i / 100)}); err != nil {
 			b.Fatal(err)

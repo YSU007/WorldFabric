@@ -1,0 +1,16 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/engine/spatial
+cpu: Apple M4
+BenchmarkGridQuery-10       	    1000	     21543 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGridQuery-10       	    1000	     18323 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGridQuery-10       	    1000	     18649 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGridQuery-10       	    1000	     18623 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGridQuery-10       	    1000	     17970 ns/op	       0 B/op	       0 allocs/op
+BenchmarkHexGridQuery-10    	    1000	     95280 ns/op	       0 B/op	       0 allocs/op
+BenchmarkHexGridQuery-10    	    1000	     89632 ns/op	       0 B/op	       0 allocs/op
+BenchmarkHexGridQuery-10    	    1000	     93220 ns/op	       0 B/op	       0 allocs/op
+BenchmarkHexGridQuery-10    	    1000	     96925 ns/op	       0 B/op	       0 allocs/op
+BenchmarkHexGridQuery-10    	    1000	     98304 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	distributed_world_engine/engine/spatial	1.111s

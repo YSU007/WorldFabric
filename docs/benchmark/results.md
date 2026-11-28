@@ -198,3 +198,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [跨区迁出标记缺席证明](phase-9-linux-event-marker-departures.md)。中档 SLG 两组均通过，启用组的完整标记回读降至零。
 
 - [持久实体创建的守卫读取](phase-9-coherent-create-read.md)。原生 etcd 基准中成功创建的总存储请求从五次减至三次。
+
+- [本地 HexGrid 查询](phase-9-local-hex-grid.md)。同一闭矩形负载下 Grid 和 HexGrid 均零分配，保留实际耗时。

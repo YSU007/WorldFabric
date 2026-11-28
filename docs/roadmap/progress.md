@@ -1354,3 +1354,16 @@
 | Known Limitations | 单进程原生 etcd 微基准。全尺寸建档的效果待验证。 |
 | Risks | 全局序列竞争和实际存储提交延迟仍影响并发建档。 |
 | Next Phase | 继续验证标准 SLG 的正式供给和 Worker 工作集。 |
+
+### Phase 9 · 可替换本地空间索引与 AOI 体积截面
+
+| 项 | 结果 |
+|---|---|
+| Completed | Space 可配置 Real/Ghost 索引，新增 HexGrid。球体和视锥可在指定高度截取为普通兴趣区域。 |
+| Code Changes | 工厂为各 Cell 创建独立索引，拓扑变更在发布前建立新索引。增加向外舍入的保守候选框和精确截面过滤。 |
+| Architecture Decisions | 分区、实体和 Mesh 仍使用 XY。精确截面在候选过滤执行，默认分桶保留 Grid。 |
+| Test Results | 随机 HexGrid 查询对照、失败拓扑回滚、跨 Cell Ghost、极端几何和竞态通过。真实双 Worker 查询返回截面内两端实体，剔除仅位于候选矩形内的实体。 |
+| Benchmark Results | 同组闭矩形查询无额外分配，保留 Grid 和 HexGrid 各自耗时。 [索引对照](../benchmark/phase-9-local-hex-grid.md) |
+| Known Limitations | 索引工厂由 Go 代码选择。体积截面用于平面世界，模拟坐标为 XY。 |
+| Risks | 大查询或超出快速分桶范围会扫描有限点集。体积精确过滤的成本随候选数增长。 |
+| Next Phase | 继续标准 SLG 容量和部署故障域验证。 |

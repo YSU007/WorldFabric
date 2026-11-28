@@ -31,6 +31,9 @@ type RevisionExactSnapshot struct {
 // linearizable transaction. Each hinted key must exist at least at the hinted
 // revision, or an unfiltered branch reads all keys. No new write is issued.
 func (e *Etcd) ListWithRevisionHints(ctx context.Context, prefix string, limit int, hints []ExactRevisionHint) (RevisionExactSnapshot, error) {
+	if err := validatePrefixExact(limit, len(hints), e.FusedReadBudget()); err != nil {
+		return RevisionExactSnapshot{}, err
+	}
 	keys := make([]string, len(hints))
 	hinted := false
 	for i, hint := range hints {
@@ -47,7 +50,7 @@ func (e *Etcd) ListWithRevisionHints(ctx context.Context, prefix string, limit i
 		}
 		return RevisionExactSnapshot{Prefix: markers, Rows: rows, Revision: revision}, nil
 	}
-	if err := validatePrefixExact(limit, keys); err != nil {
+	if err := validateReadKeys(keys); err != nil {
 		return RevisionExactSnapshot{}, err
 	}
 

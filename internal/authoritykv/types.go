@@ -87,8 +87,9 @@ type ScopedStore interface {
 // PrefixExactStore retrieves a complete bounded prefix and exact keys from one
 // linearizable revision. Prefix rows are sorted by key and absent exact keys are
 // omitted in request order. An empty prefix selects all keys. The range counts
-// as one operation toward MaxReadBatch. An incomplete range or a response above
-// the backend's response budget returns ErrReadLimit and no partial results.
+// as one operation toward the mixed read limit, which defaults to MaxReadBatch.
+// An incomplete range or a response above the backend's response budget
+// returns ErrReadLimit and no partial results.
 type PrefixExactStore interface {
 	ScopedStore
 	ListWithExact(ctx context.Context, prefix string, limit int, keys []string) (prefixRows []Value, exactRows []Value, revision int64, err error)
@@ -125,13 +126,20 @@ type ChangedStore interface {
 	GetManyAfter(ctx context.Context, keys []string, after int64) ([]Value, int64, error)
 }
 
-// MaxReadBatch bounds read-only transactions below the default etcd operation limit.
+// MaxReadBatch bounds ordinary read-only transactions below the default etcd operation limit.
 const MaxReadBatch = 96
+
+// MaxFusedReadBudget is the maximum explicit etcd mixed read operation limit.
+const MaxFusedReadBudget = 192
 
 func validateReadBatch(keys []string) error {
 	if len(keys) == 0 || len(keys) > MaxReadBatch {
 		return fmt.Errorf("%w: invalid exact read batch size", ErrInvalid)
 	}
+	return validateReadKeys(keys)
+}
+
+func validateReadKeys(keys []string) error {
 	seen := make(map[string]struct{}, len(keys))
 	for _, key := range keys {
 		if err := validateKey(key); err != nil {

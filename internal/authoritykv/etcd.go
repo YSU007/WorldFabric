@@ -33,14 +33,25 @@ var (
 // Etcd uses the official v3 JSON gateway. Its endpoints must belong to the
 // same etcd cluster. A supplied transport must not retry transmitted POSTs.
 type Etcd struct {
-	endpoints  []string
-	client     *http.Client
-	next       atomic.Uint64
-	readLeader atomic.Pointer[leaderReadPreference]
-	watchNext  atomic.Uint64
+	endpoints       []string
+	client          *http.Client
+	next            atomic.Uint64
+	readLeader      atomic.Pointer[leaderReadPreference]
+	watchNext       atomic.Uint64
+	fusedReadBudget int
 }
 
 func NewEtcd(endpoints []string, client *http.Client) (*Etcd, error) {
+	return NewEtcdWithFusedReadBudget(endpoints, client, 0)
+}
+
+// NewEtcdWithFusedReadBudget selects an operation limit for mixed prefix and
+// exact reads. Zero uses MaxReadBatch. An etcd server can impose a lower
+// transaction limit.
+func NewEtcdWithFusedReadBudget(endpoints []string, client *http.Client, maxOps int) (*Etcd, error) {
+	if maxOps != 0 && (maxOps < MaxReadBatch || maxOps > MaxFusedReadBudget) {
+		return nil, fmt.Errorf("%w: fused read budget must be between %d and %d or zero", ErrInvalid, MaxReadBatch, MaxFusedReadBudget)
+	}
 	if len(endpoints) == 0 {
 		return nil, fmt.Errorf("%w: etcd endpoints are required", ErrInvalid)
 	}
@@ -67,7 +78,15 @@ func NewEtcd(endpoints []string, client *http.Client) (*Etcd, error) {
 		configured.Timeout = 3 * time.Second
 	}
 	configured.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return &Etcd{endpoints: normalized, client: &configured}, nil
+	return &Etcd{endpoints: normalized, client: &configured, fusedReadBudget: maxOps}, nil
+}
+
+// FusedReadBudget returns the local operation limit including the prefix range.
+func (e *Etcd) FusedReadBudget() int {
+	if e.fusedReadBudget == 0 {
+		return MaxReadBatch
+	}
+	return e.fusedReadBudget
 }
 
 var _ ValueRevisionStore = (*Etcd)(nil)

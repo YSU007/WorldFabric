@@ -120,3 +120,5 @@
 - 本机 Linux 10,000 实体 MMO 可选用近期的 etcd Leader 路由提示，线性一致性仍由存储保证。启用组完成全部计划输入，最慢 Worker 为 12.040 Hz。两组均未达到固定轮次和 18 Hz。 [容量对照与选举验证](../benchmark/phase-9-etcd-leader-read-preference.md)
 
 - EventDriven Worker 可显式启用可证明的工作标记 Watch，保留原增量回退。八 Worker 本机中档对照的标记阶段均值中位数由 2.578 ms 降至 1.274 ms，两组通过固定供给与节拍。 [Watch 验收](../benchmark/phase-9-event-marker-watch.md)
+
+- 可选 V4 工作缓存按完整标记证明复用已结算静止行，离线升级验证原定时器单次结算和旧围栏拒写。中档两组完成固定供给，规范键读取下降 99.636184%，已用两种方式验证。 [V4 验收](../benchmark/phase-9-event-settled-work-cache.md)

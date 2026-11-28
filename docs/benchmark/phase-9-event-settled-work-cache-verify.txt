@@ -1,0 +1,153 @@
+off 2026-11-28T15:42:48+0800
+A1 started (volume)
+A1 exited 0
+off gate 0 at 2026-11-28T15:47:00+0800
+on 2026-11-28T15:47:00+0800
+A1 started (volume)
+A1 exited 0
+on gate 0 at 2026-11-28T15:51:09+0800
+off passed True rounds 3 handoffs 1047 failed 0 mean_ms 27.195502
+off canonical_requested_keys 1663752
+off canonical_values 1663752
+off canonical_settled_stationary_rows 1609398
+off settled_rows_reused 0
+off timer_rows_reused 1737534
+on passed True rounds 3 handoffs 1047 failed 0 mean_ms 27.861644
+on canonical_requested_keys 6053
+on canonical_values 6053
+on canonical_settled_stationary_rows 1109
+on settled_rows_reused 1609297
+on timer_rows_reused 1738231
+
+off
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1423 errors 0 arrivals 958 pending 465
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 20.002140269 Hz, 3594 successful ticks, 0 failed ticks
+node-1 19.996654998 Hz, 3593 successful ticks, 0 failed ticks
+node-2 19.985527012 Hz, 3591 successful ticks, 0 failed ticks
+node-3 20.002267301 Hz, 3594 successful ticks, 0 failed ticks
+node-4 19.996768543 Hz, 3593 successful ticks, 0 failed ticks
+node-5 20.002358150 Hz, 3594 successful ticks, 0 failed ticks
+node-6 19.996790818 Hz, 3593 successful ticks, 0 failed ticks
+node-7 20.002355473 Hz, 3594 successful ticks, 0 failed ticks
+slowest 19.985527012 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 521e32ad9d1354b37caccdc67c372639d0790fd29edf3fa3a8a30d90bd5d2b21
+bot-schedule.json 7a1b34a01387c7197d4e87e238b9dba27b542df4152adfc2a42d5de498a2e734
+worker-cadence.json c9aade8ca7bd33e1f5b8a9d6303524b851181c5b57d82b6a9ecaa82188084612
+worker-ticks.jsonl fe1220ff5d0c4e218c5bf3e7916e23d9fd209ced5fe19f6a2e20d8e731665ab4
+etcd-layout.json ba51632ab9b62c8f67c3e9228fbc4aabb7d0b3f48cbbe2ab28ec4d18cbc18b9e
+resource-samples.jsonl 3f0acee0c7bc9660287702a49517928c95cae7acce40edbbf9ef6d06a991f73b
+resource-observation.json 1078cb6d8960eb5ccf23ec992e761636dd6dc3980f76237a25cc6ffb0d95b60b
+
+on
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1423 errors 0 arrivals 957 pending 466
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.997395454 Hz, 3593 successful ticks, 0 failed ticks
+node-1 19.997425904 Hz, 3593 successful ticks, 0 failed ticks
+node-2 19.997414032 Hz, 3593 successful ticks, 0 failed ticks
+node-3 19.997397775 Hz, 3593 successful ticks, 0 failed ticks
+node-4 19.991809848 Hz, 3592 successful ticks, 0 failed ticks
+node-5 20.003063127 Hz, 3594 successful ticks, 0 failed ticks
+node-6 19.997614428 Hz, 3593 successful ticks, 0 failed ticks
+node-7 19.992040069 Hz, 3592 successful ticks, 0 failed ticks
+slowest 19.991809848 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 8ccadaed6b5f0290428e83c74ebac57df6cba3d80a59cbd288457616c89c89a0
+bot-schedule.json 6b9464b434187c5252017261ef2e950e912ad451ebab55a00a71092c8150b362
+worker-cadence.json f1e62eed2c68cf1af1c30025a5ef7b19894325c15603cf988e27d25e1e3b9e78
+worker-ticks.jsonl 9e3aed5d63c24eb283e5cccf2ef3c941973fa006dc96e02c5fb2a489e9db254b
+etcd-layout.json 9c600f8fb958672b972a98e6196457d6ad3221319fc153adf4d0fa6b00cd2063
+resource-samples.jsonl e8b2b50d6a1389abdb4fc83c9db691e37058f4e4076deda54574db9dd819a5da
+resource-observation.json ec7653a7ddc1aef4d9e2904bb12c5704be945484ca9b7d2c3c2b01e9ebb15a97
+
+Exact per-worker deltas sum to the total key counts. Decimal reduction and exact rational reduction both give 99.636183758% at nine decimals.
+
+Terminal stationary exact key counts 1609398 -> 1109, counted by row and sample.
+d5cf216b080a193dfc2bf0264a9f44f0c6c37a2c
+=== RUN   TestEventSettledWorkSchemaOfflineAdmissionAndResume
+=== RUN   TestEventSettledWorkSchemaOfflineAdmissionAndResume/0
+=== RUN   TestEventSettledWorkSchemaOfflineAdmissionAndResume/1
+=== RUN   TestEventSettledWorkSchemaOfflineAdmissionAndResume/2
+=== RUN   TestEventSettledWorkSchemaOfflineAdmissionAndResume/3
+--- PASS: TestEventSettledWorkSchemaOfflineAdmissionAndResume (0.01s)
+    --- PASS: TestEventSettledWorkSchemaOfflineAdmissionAndResume/0 (0.00s)
+    --- PASS: TestEventSettledWorkSchemaOfflineAdmissionAndResume/1 (0.00s)
+    --- PASS: TestEventSettledWorkSchemaOfflineAdmissionAndResume/2 (0.00s)
+    --- PASS: TestEventSettledWorkSchemaOfflineAdmissionAndResume/3 (0.00s)
+=== RUN   TestEventSettledWorkSchemaFencesPreparedV3Admission
+--- PASS: TestEventSettledWorkSchemaFencesPreparedV3Admission (0.00s)
+=== RUN   TestEventSettledWorkCacheFollowsCanonicalWrites
+--- PASS: TestEventSettledWorkCacheFollowsCanonicalWrites (0.01s)
+=== RUN   TestEventTimerWorkCacheCoherentWithMarkerRevision
+--- PASS: TestEventTimerWorkCacheCoherentWithMarkerRevision (0.00s)
+=== RUN   TestEventTimerWorkCacheTracksMotionStopAndTerminalHandoff
+--- PASS: TestEventTimerWorkCacheTracksMotionStopAndTerminalHandoff (0.00s)
+=== RUN   TestEventTimerSampleCountsExactStationarySettledOwnerRows
+--- PASS: TestEventTimerSampleCountsExactStationarySettledOwnerRows (0.01s)
+=== RUN   TestEventTimerWorkSchemaFreshAndStaleAdmission
+=== RUN   TestEventTimerWorkSchemaFreshAndStaleAdmission/fresh
+=== RUN   TestEventTimerWorkSchemaFreshAndStaleAdmission/stale_V2_admission
+--- PASS: TestEventTimerWorkSchemaFreshAndStaleAdmission (0.00s)
+    --- PASS: TestEventTimerWorkSchemaFreshAndStaleAdmission/fresh (0.00s)
+    --- PASS: TestEventTimerWorkSchemaFreshAndStaleAdmission/stale_V2_admission (0.00s)
+=== RUN   TestEventTimerWorkSchemaOfflineUpgradeResumes
+=== RUN   TestEventTimerWorkSchemaOfflineUpgradeResumes/v1
+=== RUN   TestEventTimerWorkSchemaOfflineUpgradeResumes/v2
+--- PASS: TestEventTimerWorkSchemaOfflineUpgradeResumes (0.00s)
+    --- PASS: TestEventTimerWorkSchemaOfflineUpgradeResumes/v1 (0.00s)
+    --- PASS: TestEventTimerWorkSchemaOfflineUpgradeResumes/v2 (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.733s
+=== RUN   TestWorkTickMetricsCountCanonicalSettledStationaryRows
+--- PASS: TestWorkTickMetricsCountCanonicalSettledStationaryRows (0.00s)
+=== RUN   TestWorkTickMetricsSeparateSettledAndTimerRows
+--- PASS: TestWorkTickMetricsSeparateSettledAndTimerRows (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	2.053s
+=== RUN   TestConfigEventWorkMarkerDeltaRequiresRevisionedEventMode
+--- PASS: TestConfigEventWorkMarkerDeltaRequiresRevisionedEventMode (0.00s)
+PASS
+ok  	distributed_world_engine/protocol/mesh	1.503s
+=== RUN   TestNativeSLGTimerCacheUpgradeRecoversPersistedMarch
+    event_timer_cache_upgrade_test.go:22: persisted timer recovered across the cache upgrade, reused before expiry, then settled once
+--- PASS: TestNativeSLGTimerCacheUpgradeRecoversPersistedMarch (12.28s)
+=== RUN   TestNativeSLGSettledCacheUpgradeRecoversPersistedMarch
+    event_timer_cache_upgrade_test.go:26: V4 recovered the V3 terminal migration and reused its fenced stationary row
+    event_timer_cache_upgrade_test.go:26: persisted timer recovered across the cache upgrade, reused before expiry, then settled once
+--- PASS: TestNativeSLGSettledCacheUpgradeRecoversPersistedMarch (10.05s)
+PASS
+ok  	distributed_world_engine/tests/distributed	23.812s
+...............................A1 started (volume)
+A1 exited 1
+..........
+----------------------------------------------------------------------
+Ran 41 tests in 0.084s
+
+OK
+d49a5052dd6ae5813aa82313be7354545b11b841
+=== RUN   TestNativeSLGWatchAfterSettledCacheUpgrade
+    event_timer_cache_upgrade_test.go:30: V4 recovered the V3 terminal migration and reused its fenced stationary row
+    event_timer_cache_upgrade_test.go:181: V4 watched source departure after recovering the pre-upgrade timer: 1
+    event_timer_cache_upgrade_test.go:30: persisted timer recovered across the cache upgrade, reused before expiry, then settled once
+--- PASS: TestNativeSLGWatchAfterSettledCacheUpgrade (11.56s)
+PASS
+ok  	distributed_world_engine/tests/distributed	13.779s
+ok  	distributed_world_engine/internal/authoritykv	9.234s
+ok  	distributed_world_engine/internal/authority	0.761s
+ok  	distributed_world_engine/internal/meshnode	0.827s
+ok  	distributed_world_engine/protocol/mesh	0.452s
+ok  	distributed_world_engine/cmd/worldd	0.456s
+.........................................................................................A1 started (volume)
+A1 exited 1
+.............
+----------------------------------------------------------------------
+Ran 102 tests in 0.162s
+
+OK

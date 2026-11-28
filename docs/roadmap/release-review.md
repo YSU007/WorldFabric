@@ -4,7 +4,7 @@
 
 ## 当前组合验证
 
-本机当前组合以 `1011923af6431e4539af3b5fe941af6bfc3df838` 为验证源，已通过全库普通、竞态、静态检查、示例、模糊测试和 Go 1.23.0 构建。真实 Worker、网关和 etcd 的定向竞态验收覆盖边界 Ghost、动态节点生命周期、确认运动守卫及带原期限的 SLG 迁移。 [全库验证日志](../benchmark/phase-9-composed-release-verify.txt) · [原生组合](../benchmark/phase-9-worker-boundary-ghosts-native.txt)
+本机组合以 `6983aba8630b1ce4aab495e0386c57484b67c6df` 为验证源，已通过全库普通、竞态、静态检查、示例、模糊测试、Python 工具测试和 Go 1.23.0 构建。真实 Worker、网关和 etcd 的定向竞态验收覆盖 SLG 期限与只读激活、持久空间归属、旧围栏拒绝和跨权威读条件结算。随后提交的 `worldctl inspect-placement` 单独通过命令包竞态测试和原生 etcd 换代检查。 [全库验证日志](../benchmark/phase-9-v5-placement-settlement-composed.txt) · [命令验证](../benchmark/phase-9-durable-placement-verify.txt)
 
 本机标准 SLG 完成 110,000 实体建档及全部计划轮次，最慢成功 Tick 为 10.026 Hz，并记录 9 次 Worker Tick 失败。10,000 实体 MMO 的运动确认守卫组发满计划输入，最慢成功 Tick 为 12.549 Hz，完整轮次为 23/24。两类场景均低于 18 Hz 门槛。数值已用两种方式验证。独立物理节点、多故障域和生产 RPO/RTO 待部署环境验收。 [标准 SLG](../benchmark/phase-9-linux-slg-standard-deadline.md) · [10,000 实体 MMO](../benchmark/phase-9-mmo-motion-ack-velocity.md)
 

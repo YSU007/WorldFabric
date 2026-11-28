@@ -40,6 +40,12 @@ _FLOAT_OPTIONAL_COUNTS = frozenset((_HANDOFF_ELAPSED, _OLDEST_DUE))
 DEADLINE_INDEX_KINDS = (
     "attempt", "success", "deadline_rows", "recovery_rows", "canonical_rows", "projection_attempt", "projection_success",
 )
+TIMER_COHORT_ROUTES = {
+    "ready": "/internal/v5/ready-timer-cohort",
+    "activate": "/internal/v5/activate-timer-cohort",
+}
+TIMER_COHORT_ROUTE_STATUSES = ("1xx", "2xx", "3xx", "4xx", "5xx", "other")
+TIMER_COHORT_KINDS = ("batches", "batched_entities", "recoveries")
 _OPTIONAL_HISTOGRAMS = {
     "guarded_velocity_lock_held": ("dwe_world_guarded_velocity_lock_held_seconds", "path", ("command",)),
     "motion_lock_wait": ("dwe_world_motion_lock_wait_seconds", "path", ("tick", "command")),
@@ -68,6 +74,15 @@ _OPTIONAL_COUNTS = {
     "dwe_world_handoff_failures_total": ("scalar_handoffs", "failures"),
     _HANDOFF_ELAPSED: ("scalar_handoffs", "sum_seconds"),
     _OLDEST_DUE: ("work_tick_oldest_due", "seconds"),
+    "dwe_world_handoff_batches_total": ("timer_cohort_batches", "batches"),
+    "dwe_world_handoff_batched_entities_total": ("timer_cohort_batches", "batched_entities"),
+    "dwe_world_handoff_batch_recoveries_total": ("timer_cohort_batches", "recoveries"),
+    **{
+        f'dwe_http_requests_total{{method="POST",route="{path}",status="{status}"}}':
+            ("timer_cohort_routes", f"{name}_{status}")
+        for name, path in TIMER_COHORT_ROUTES.items()
+        for status in TIMER_COHORT_ROUTE_STATUSES
+    },
     "dwe_world_motion_batch_acknowledged_total": ("motion_batches", "acknowledged"),
     "dwe_world_motion_batch_rows_acknowledged_total": ("motion_batches", "rows_acknowledged"),
     "dwe_world_motion_batch_splits_total": ("motion_batches", "splits"),

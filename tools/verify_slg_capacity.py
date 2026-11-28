@@ -10,7 +10,7 @@ from pathlib import Path
 import verify_wal_media as wal
 from wal_media_experiment import (MAX_SLG_WORK_CACHE_ROWS, SLG_CAMERAS, SLG_DURATION, SLG_ROUND_INTERVAL,
                                    SLG_SIZES, SLG_WORKERS, slg_capacity_args)
-from worker_cadence import DEADLINE_INDEX_KINDS
+from worker_cadence import DEADLINE_INDEX_KINDS, TIMER_COHORT_KINDS, TIMER_COHORT_ROUTES, TIMER_COHORT_ROUTE_STATUSES
 from workload_schedule import summarize_bot_schedule
 
 
@@ -188,14 +188,18 @@ def check_slg_cadence(capacity, start, end):
     return {'workers': stats, 'gate': gate, 'issues': issues}
 
 
-def check_deadline_index(capacity, start, end, workers, enabled):
-    # Keep sparse execution samples separate from background projection refreshes.
+def window_worker_rows(capacity, start, end, workers):
     by_worker = defaultdict(list)
     for row in wal.rows(capacity / 'worker-ticks.jsonl'):
         if wal.in_window(row, start, end):
             by_worker[row['worker']].append(row)
-    wal.require(set(by_worker) == set(workers), 'deadline index evidence covers a different Worker set')
+    wal.require(set(by_worker) == set(workers), 'raw evidence covers a different Worker set')
+    return by_worker
 
+
+def check_deadline_index(capacity, start, end, workers, enabled):
+    # Keep sparse execution samples separate from background projection refreshes.
+    by_worker = window_worker_rows(capacity, start, end, workers)
     stats = {}
     issues = []
     for worker in workers:
@@ -235,11 +239,50 @@ def check_deadline_index(capacity, start, end, workers, enabled):
     return {'enabled': enabled, 'workers': stats, 'issues': issues}
 
 
+def check_timer_cohorts(capacity, start, end, workers, enabled):
+    by_worker = window_worker_rows(capacity, start, end, workers)
+    stats = {}
+    issues = []
+    for worker, samples in by_worker.items():
+        counts = [row.get('timer_cohort_batches') for row in samples]
+        if not enabled and all(row is None for row in counts):
+            batches = None  # Older samples do not include source batch counters.
+        else:
+            wal.require(len(samples) >= 2 and all(isinstance(row, dict) and set(row) == set(TIMER_COHORT_KINDS)
+                                                 for row in counts), f'{worker}: incomplete timer cohort counters')
+            wal.require(all(type(n) is int and n >= 0 for row in counts for n in row.values()),
+                        f'{worker}: invalid timer cohort counter')
+            batches = {kind: wal.delta([row[kind] for row in counts], f'{worker} timer cohort {kind}')
+                       for kind in TIMER_COHORT_KINDS}
+
+        # Status series first appear when a request finishes and can be absent
+        # in a Worker that did not receive that request during this trial.
+        routes = {}
+        for name in TIMER_COHORT_ROUTES:
+            statuses = {}
+            for status in TIMER_COHORT_ROUTE_STATUSES:
+                key = f'{name}_{status}'
+                values = [row.get('timer_cohort_routes', {}).get(key, 0) for row in samples]
+                wal.require(all(type(n) is int and n >= 0 for n in values), f'{worker}: invalid timer cohort HTTP counter')
+                change = wal.delta(values, f'{worker} timer cohort HTTP {key}')
+                if change:
+                    statuses[status] = change
+            routes[name] = statuses
+        if not enabled and (any((batches or {}).values()) or any(routes.values())):
+            issues.append(f'{worker}: timer cohort activity in the control arm')
+        stats[worker] = {'covered_ns': workers[worker]['covered_ns'], 'source': batches, 'target_http': routes}
+
+    totals = {kind: sum(row['source'][kind] for row in stats.values() if row['source'] is not None)
+              for kind in TIMER_COHORT_KINDS}
+    return {'enabled': enabled, 'source_batches_observed': totals['batches'] > 0,
+            'source_totals': totals, 'workers': stats, 'issues': issues}
+
+
 def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=0, event_work_marker_delta=False,
                       troop_parallelism=0, event_work_marker_departures=False, *, event_timer_work_cache=False,
                       event_settled_work_cache=False, durable_event_timer_transfer=False,
                       event_work_marker_watch=False, event_anchored_plans=False,
-                      event_deadline_work_index=False):
+                      event_deadline_work_index=False, durable_event_timer_cohorts=False):
     layout = wal.read(capacity / 'etcd-layout.json')
     membership = wal.check_cluster(capacity, layout, False)
     mounts, command = wal.check_mounts(trial, 'A1', layout, membership, build)
@@ -254,7 +297,8 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
                                  durable_event_timer_transfer=durable_event_timer_transfer,
                                  event_work_marker_watch=event_work_marker_watch,
                                  event_anchored_plans=event_anchored_plans,
-                                 event_deadline_work_index=event_deadline_work_index)
+                                 event_deadline_work_index=event_deadline_work_index,
+                                 durable_event_timer_cohorts=durable_event_timer_cohorts)
     if 'auto_compaction' in layout:
         expected.extend(('--etcd-retention-seconds', str(layout['auto_compaction']['retention_seconds'])))
     if 'quota_backend_bytes' in layout:
@@ -267,7 +311,7 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
 
 def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=False, event_settled_work_cache=False,
                  durable_event_timer_transfer=False, event_work_marker_watch=False, event_anchored_plans=False,
-                 event_deadline_work_index=False):
+                 event_deadline_work_index=False, durable_event_timer_cohorts=False):
     trial = root / 'A1'
     capacity = trial / 'capacity' / f'slg-{SLG_WORKERS}'
     result = {'size': size, 'raw_evidence': str(trial), 'issues': []}
@@ -298,6 +342,8 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
             result['issues'].append('SLG event work Watch differs from the verified offer')
         if run.get('durable_event_timer_transfer', False) is not durable_event_timer_transfer:
             result['issues'].append('SLG durable due timer transfer differs from the verified offer')
+        if run.get('durable_event_timer_cohorts', False) is not durable_event_timer_cohorts:
+            result['issues'].append('SLG durable timer cohorts differ from the verified offer')
         if run.get('event_anchored_plans', False) is not event_anchored_plans:
             result['issues'].append('SLG anchored plans differ from the verified offer')
         if build is not None and (run.get('git_commit') != build.get('commit') or run.get('git_modified') is not False):
@@ -316,6 +362,11 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                     capacity, start, end, cadence['workers'], event_deadline_work_index))
                 if deadline_index is not None:
                     result['issues'].extend(deadline_index['issues'])
+                if event_deadline_work_index or durable_event_timer_cohorts:
+                    cohorts = capture('timer_cohorts', lambda: check_timer_cohorts(
+                        capacity, start, end, cadence['workers'], durable_event_timer_cohorts))
+                    if cohorts is not None:
+                        result['issues'].extend(cohorts['issues'])
             if build is not None:
                 capture('storage', lambda: check_slg_storage(trial, capacity, build, size, start, end,
                                                             run.get('work_cache_rows', 0),
@@ -326,7 +377,8 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                                                             durable_event_timer_transfer=durable_event_timer_transfer,
                                                             event_work_marker_watch=event_work_marker_watch,
                                                             event_anchored_plans=event_anchored_plans,
-                                                            event_deadline_work_index=event_deadline_work_index))
+                                                            event_deadline_work_index=event_deadline_work_index,
+                                                            durable_event_timer_cohorts=durable_event_timer_cohorts))
         else:
             result['issues'].append('the Bot did not start a measurable workload')
     result['passed'] = not result['issues']
@@ -350,6 +402,8 @@ def main():
                         help='require the Watch setting in the report and fixture command')
     parser.add_argument('--durable-event-timer-transfer', action='store_true',
                         help='require direct due timer transfers in the experiment command and Worker settings')
+    parser.add_argument('--durable-event-timer-cohorts', action='store_true',
+                        help='require grouped due timer handoffs in the report and recorded command')
     parser.add_argument('--event-anchored-plans', action='store_true',
                         help='require anchored plans in the experiment command and Worker settings')
     args = parser.parse_args()
@@ -357,6 +411,9 @@ def main():
         parser.error('--event-settled-work-cache requires --event-timer-work-cache')
     if args.event_deadline_work_index and not args.event_settled_work_cache:
         parser.error('--event-deadline-work-index requires --event-settled-work-cache')
+    if args.durable_event_timer_cohorts and (not args.event_deadline_work_index or
+                                             not args.durable_event_timer_transfer):
+        parser.error('--durable-event-timer-cohorts requires --event-deadline-work-index and --durable-event-timer-transfer')
     with localcontext() as exact:
         exact.prec = 50
         result = verify_trial(args.root, args.slg_size, args.slg_troop_parallelism,
@@ -365,7 +422,8 @@ def main():
                               durable_event_timer_transfer=args.durable_event_timer_transfer,
                               event_work_marker_watch=args.event_work_marker_watch,
                               event_anchored_plans=args.event_anchored_plans,
-                              event_deadline_work_index=args.event_deadline_work_index)
+                              event_deadline_work_index=args.event_deadline_work_index,
+                              durable_event_timer_cohorts=args.durable_event_timer_cohorts)
     with args.output.open('x') as stream:
         json.dump(result, stream, indent=2, default=str)
         stream.write('\n')

@@ -164,9 +164,31 @@ def _stage_tls(role: Role, store: _Issuer, raft: _Issuer, mesh: _Issuer, gateway
         _write(tls / "store-ca.crt", store.certificate.read_bytes())
 
 
+def _configure_load(mesh: dict, side: int) -> None:
+    if type(side) is not int or not 0 < side <= 2**53:
+        raise ValueError("load world size must be a positive integer no greater than 2^53")
+    world_bounds = mesh["bounds"]
+    bounds_to_resize = [world_bounds, *(assignment["bounds"] for assignment in mesh["assignments"])]
+    for axis in ("X", "Y"):
+        low, high = world_bounds["Min"][axis], world_bounds["Max"][axis]
+        center = (low + high) / 2
+        scale = side / (high - low)
+        for bounds in bounds_to_resize:
+            for corner in ("Min", "Max"):
+                bounds[corner][axis] = center + (bounds[corner][axis] - center) * scale
+
+    # Match the MMO settings in loaded_recovery_fixture without changing the systemd topology.
+    mesh.update(
+        chunk_size=16, index_size=16, history_limit=256, cache_limit=512, cache_max_age=150_000_000,
+        scoped_work_index=True, revisioned_work_index=True, fused_work_tick_read=True,
+        revision_hinted_work_tick_read=True, durable_tick_parallelism=8, durable_handoff_batch=True,
+        durable_target_commit=True, durable_motion_batch_size=94,
+    )
+
+
 def stage(source: Path, scratch: Path, subnet: IPv4Network, tag: str, *,
-          world: str | None = None) -> tuple[dict, tuple[Role, ...]]:
-    """Generate fresh credentials, optionally retaining the source snapshot's World ID."""
+          world: str | None = None, load_world_size: int | None = None) -> tuple[dict, tuple[Role, ...]]:
+    """Generate fresh credentials with optional World ID retention and loaded MMO sizing."""
     if not isinstance(subnet, IPv4Network) or subnet.prefixlen != 24:
         raise ValueError("fixture requires an IPv4 /24")
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", tag):
@@ -180,6 +202,8 @@ def stage(source: Path, scratch: Path, subnet: IPv4Network, tag: str, *,
     assets = source / "deployments/ha/multi-host"
     mesh = json.loads((assets / "examples" / "mesh.base.json").read_text())
     mesh.update(world=world, secret=secrets.token_urlsafe(32), client_token=secrets.token_urlsafe(32))
+    if load_world_size is not None:
+        _configure_load(mesh, load_world_size)
     mesh_bytes = (json.dumps(mesh, indent=2) + "\n").encode()
     join = (secrets.token_urlsafe(32) + "\n").encode()
 

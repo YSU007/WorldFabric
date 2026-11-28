@@ -79,6 +79,45 @@ class MultihostTLSFixtureTest(unittest.TestCase):
                 self.assertEqual(stat.S_IMODE(info.st_mode), 0o700 if path.is_dir() else 0o600, path)
                 self.assertEqual(info.st_uid, os.getuid(), path)
 
+    def test_loaded_world_keeps_the_fixed_split_and_uses_mmo_tuning(self):
+        source = Path(__file__).resolve().parents[1]
+        subnet = IPv4Network("172.29.194.0/24")
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            default, _ = stage(source, root / "default", subnet, "dwe-default")
+            base_config = json.loads((source / "deployments/ha/multi-host/examples/mesh.base.json").read_text())
+            self.assertEqual({key: value for key, value in default.items() if key not in ("world", "secret", "client_token")},
+                             {key: value for key, value in base_config.items() if key != "world"})
+
+            loaded, roles = stage(source, root / "loaded", subnet, "dwe-loaded", load_world_size=4096)
+            self.assertEqual(loaded["bounds"], {
+                "Min": {"X": -2048, "Y": -2048}, "Max": {"X": 2048, "Y": 2048},
+            })
+            self.assertEqual(loaded["assignments"], [
+                {"cell": "west", "node": "west", "bounds": {
+                    "Min": {"X": -2048, "Y": -2048}, "Max": {"X": 0, "Y": 2048},
+                }},
+                {"cell": "east", "node": "east", "bounds": {
+                    "Min": {"X": 0, "Y": -2048}, "Max": {"X": 2048, "Y": 2048},
+                }},
+            ])
+            for field in ("standby", "member_lease_ttl", "simulation_mode", "tick_interval", "event_limit"):
+                self.assertEqual(loaded[field], default[field])
+            self.assertFalse(loaded.get("durable_sticky_ownership", False))
+            tuning = {
+                "chunk_size": 16, "index_size": 16, "history_limit": 256, "cache_limit": 512,
+                "cache_max_age": 150_000_000, "scoped_work_index": True, "revisioned_work_index": True,
+                "fused_work_tick_read": True, "revision_hinted_work_tick_read": True, "durable_tick_parallelism": 8,
+                "durable_handoff_batch": True, "durable_target_commit": True, "durable_motion_batch_size": 94,
+            }
+            self.assertEqual({key: loaded[key] for key in tuning}, tuning)
+            for config in (root / "loaded" / "audit", *(role.config_dir for role in roles
+                                                          if role.container_config != "/etc/dwe/etcd")):
+                self.assertEqual(json.loads((config / "mesh.json").read_text()), loaded)
+            with self.assertRaisesRegex(ValueError, "load world size"):
+                stage(source, root / "invalid", subnet, "dwe-invalid", load_world_size=0)
+            self.assertFalse((root / "invalid").exists())
+
     def test_restored_world_uses_a_separate_network_and_trust(self):
         source = Path(__file__).resolve().parents[1]
         with TemporaryDirectory() as temporary:

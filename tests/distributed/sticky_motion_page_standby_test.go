@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -102,6 +104,26 @@ func TestNativeStickyMotionPageStandbyRecoversLatestPageAndGatewaySessions(t *te
 	if err := c.call(ctx, c.east, "/v2/timer", timer, nil); err != nil {
 		t.Fatal(err)
 	}
+	t.Run("earlier_compact_worker", func(t *testing.T) {
+		binary := os.Getenv("DWE_TEST_PRE_STANDBY_COMPACT_WORLDD")
+		if binary == "" {
+			t.Skip("set DWE_TEST_PRE_STANDBY_COMPACT_WORLDD to a compact Worker built before standby support")
+		}
+		config := c.config
+		config.Standby = nil // The earlier binary only accepts fixed compact configuration without a roster.
+		data, err := json.Marshal(config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(c.work, "earlier-compact-worker.json")
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		compat := *c
+		compat.store = ha.endpoints()
+		requireWorkerRejectsMode(t, &compat, store, path, binary, "namespace placement write mode changed",
+			failoverRecord(t, ctx, store, id))
+	})
 	input := func(ctx context.Context, request profile.InputRequest) error {
 		return mesh.Call(ctx, c.client, gatewayURL, "/v1/input", traveler.Token, request, nil)
 	}

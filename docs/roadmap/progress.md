@@ -1484,3 +1484,16 @@
 | Known Limitations | 固定供给完成三轮中的一轮，频率低于 18 Hz。物理节点未运行。 |
 | Risks | 实体任务和 Bot 行军提交仍有显著延迟。终态静止行的 marker 写入契约需要新版本。 |
 | Next Phase | 分别验证终态缓存、标记 Watch 和权威移交事务的改进。 |
+
+### Phase 9 · etcd Leader 线性读优先
+
+| 项 | 结果 |
+|---|---|
+| Completed | 本机三成员验证实际选举与少数派拒读，完成 Linux 10,000 实体 MMO 对照。 |
+| Code Changes | Worker 生命周期管理有界状态探测，新增端点读顺序和当前提示指标。 |
+| Architecture Decisions | 近期同任期多数派见证决定首个查询端点。现有持久写入、围栏和未知结果确认继续应用。 |
+| Test Results | 普通及竞态覆盖当前任期、退回轮询、超时、取消、真实选举和已配置端点验证。 |
+| Benchmark Results | 启用组发满计划输入，最慢成功节拍由 11.249 Hz 到 12.040 Hz，仍低于 18 Hz。 [同构建对照](../benchmark/phase-9-etcd-leader-read-preference.md) |
+| Known Limitations | 可选配置验证三个运行中的投票端点。容量证据来自一对本机样本。 |
+| Risks | 读取集中到 Leader 时，存储提交尾延迟、网络和 Leader 资源需要部署环境测量。 |
+| Next Phase | 继续分离 SLG 持久行军计划提交和移交阶段的成本。 |

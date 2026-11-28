@@ -145,7 +145,8 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
 
 def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backend_bytes=None,
              slg_size=None, work_cache_rows=0, event_work_marker_delta=False, troop_parallelism=0,
-             event_work_marker_departures=False, event_timer_work_cache=False, durable_event_timer_transfer=False):
+             event_work_marker_departures=False, event_timer_work_cache=False, durable_event_timer_transfer=False,
+             etcd_leader_read_preference=False):
     if event_timer_work_cache and (mode != "durable-slg" or not event_work_marker_delta):
         raise ValueError("--event-timer-work-cache requires durable-slg and --event-work-marker-delta")
     if durable_event_timer_transfer and mode != "durable-slg":
@@ -201,6 +202,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
         args.extend(("--etcd-retention-seconds", str(retention_seconds)))
     if quota_backend_bytes is not None:
         args.extend(("--etcd-quota-backend-bytes", str(quota_backend_bytes)))
+    if etcd_leader_read_preference:
+        args.append("--etcd-leader-read-preference")
     (evidence / "command.json").write_text(json.dumps([*command, *args], indent=2) + "\n")
     try:
         for name in volumes:
@@ -251,6 +254,8 @@ def main():
                         help="opt into phased troop dispatch at this width for durable-slg")
     parser.add_argument("--etcd-retention-seconds", type=int, help="periodic history retention for every voter")
     parser.add_argument("--etcd-quota-backend-bytes", type=int, help="storage quota for each disposable voter")
+    parser.add_argument("--etcd-leader-read-preference", action="store_true",
+                        help="prefer current etcd leader for linearizable readings in durable-cross-10k")
     args = parser.parse_args()
     if (args.mode == "durable-slg") != (args.slg_size is not None):
         parser.error("--slg-size is required with and exclusive to --mode durable-slg")
@@ -270,6 +275,8 @@ def main():
         parser.error("--etcd-retention-seconds must be positive")
     if args.etcd_quota_backend_bytes is not None and args.etcd_quota_backend_bytes <= 0:
         parser.error("--etcd-quota-backend-bytes must be positive")
+    if args.etcd_leader_read_preference and args.mode != "durable-cross-10k":
+        parser.error("--etcd-leader-read-preference requires --mode durable-cross-10k")
     root = args.output.resolve()
     root.mkdir(mode=0o700)
     fixture = stage_fixture(args.source.resolve(), root, args.etcd.resolve(strict=True))
@@ -283,7 +290,8 @@ def main():
                  troop_parallelism=args.slg_troop_parallelism,
                  event_work_marker_departures=args.event_work_marker_departures,
                  event_timer_work_cache=args.event_timer_work_cache,
-                 durable_event_timer_transfer=args.durable_event_timer_transfer)
+                 durable_event_timer_transfer=args.durable_event_timer_transfer,
+                 etcd_leader_read_preference=args.etcd_leader_read_preference)
 
 
 if __name__ == "__main__":

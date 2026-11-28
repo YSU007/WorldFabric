@@ -1,0 +1,25 @@
+rotation 2026-11-28T15:19:41+0800
+A1 started (volume)
+A1 exited 1
+leader 2026-11-28T15:22:47+0800
+A1 started (volume)
+A1 exited 1
+rotation node-0 19.616905 Hz tick failures 0 hint scrapes 0 / 478
+rotation node-1 11.249055 Hz tick failures 0 hint scrapes 0 / 478
+rotation node-2 11.365977 Hz tick failures 0 hint scrapes 0 / 478
+rotation node-3 11.357622 Hz tick failures 0 hint scrapes 0 / 478
+rotation node-4 11.282472 Hz tick failures 0 hint scrapes 0 / 478
+rotation node-5 11.407753 Hz tick failures 0 hint scrapes 0 / 478
+rotation node-6 11.307522 Hz tick failures 0 hint scrapes 0 / 478
+rotation node-7 11.608141 Hz tick failures 0 hint scrapes 0 / 478
+rotation Gate {'min_success_hz': Decimal('18.0'), 'min_coverage': Decimal('0.8'), 'failures': ['node-1: 11.249 successful Tick Hz below 18', 'node-2: 11.366 successful Tick Hz below 18', 'node-3: 11.358 successful Tick Hz below 18', 'node-4: 11.282 successful Tick Hz below 18', 'node-5: 11.408 successful Tick Hz below 18', 'node-6: 11.308 successful Tick Hz below 18', 'node-7: 11.608 successful Tick Hz below 18']} input 22827 / 24000
+leader node-0 19.714023 Hz tick failures 0 hint scrapes 478 / 478
+leader node-1 12.040416 Hz tick failures 0 hint scrapes 478 / 478
+leader node-2 12.123796 Hz tick failures 0 hint scrapes 478 / 478
+leader node-3 12.123702 Hz tick failures 0 hint scrapes 478 / 478
+leader node-4 12.073491 Hz tick failures 0 hint scrapes 478 / 478
+leader node-5 12.106811 Hz tick failures 0 hint scrapes 478 / 478
+leader node-6 12.048378 Hz tick failures 0 hint scrapes 478 / 478
+leader node-7 12.282172 Hz tick failures 0 hint scrapes 478 / 478
+leader Gate {'min_success_hz': Decimal('18.0'), 'min_coverage': Decimal('0.8'), 'failures': ['node-1: 12.040 successful Tick Hz below 18', 'node-2: 12.124 successful Tick Hz below 18', 'node-3: 12.124 successful Tick Hz below 18', 'node-4: 12.073 successful Tick Hz below 18', 'node-5: 12.107 successful Tick Hz below 18', 'node-6: 12.048 successful Tick Hz below 18', 'node-7: 12.282 successful Tick Hz below 18']} input 24000 / 24000
+Workers with positive in-window hint evidence ['node-0', 'node-1', 'node-2', 'node-3', 'node-4', 'node-5', 'node-6', 'node-7']

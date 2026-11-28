@@ -94,6 +94,7 @@ type Config struct {
 	EventTimerWorkCache       bool `json:"event_timer_work_cache,omitempty"`
 	EventWorkMarkerDepartures bool `json:"event_work_marker_departures,omitempty"`
 	DurableEventTimerTransfer bool `json:"durable_event_timer_transfer,omitempty"`
+	EtcdLeaderReadPreference  bool `json:"etcd_leader_read_preference,omitempty"`
 
 	// MotionBarriers fixes the velocity collision geometry of a new durable world.
 	MotionBarriers []foundation.Bounds `json:"motion_barriers,omitempty"`

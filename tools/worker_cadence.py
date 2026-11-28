@@ -64,6 +64,7 @@ _OPTIONAL_COUNTS = {
     "dwe_world_event_polls_total": ("event_polls", "attempts"),
     "dwe_world_hybrid_coalesced_passes_total": ("hybrid_cadence", "coalesced_passes"),
     "dwe_world_event_poll_failures_total": ("event_polls", "failures"),
+    "dwe_world_etcd_leader_read_hint_active": ("etcd_leader_read_hint", "active"),
     "dwe_world_retained_regions": ("replica_leases", "regions"),
     "dwe_world_retained_observer_refs": ("replica_leases", "observer_refs"),
     "dwe_world_supplier_replica_leases": ("replica_leases", "supplier"),

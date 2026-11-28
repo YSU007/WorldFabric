@@ -57,6 +57,7 @@ type Node struct {
 	authorityWrites   [authorityWriteStripes]sync.Mutex
 	load              loadCounters
 	store             *authority.Store
+	leaderReadStore   *authoritykv.Etcd
 	chunkCache        *chunkCache
 	membership        *leaseMembership
 	workIndex         *authority.WorkIndex
@@ -80,6 +81,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		return nil, world.ErrConfig
 	}
 	if len(config.StoreEndpoints) == 0 {
+		if config.EtcdLeaderReadPreference {
+			return nil, fmt.Errorf("%w: etcd_leader_read_preference requires an authority store", ErrPersistentMode)
+		}
 		if config.HybridEventInterval != 0 {
 			return nil, fmt.Errorf("%w: hybrid_event_interval requires an authority store", ErrPersistentMode)
 		}
@@ -144,6 +148,12 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		kv, err := authoritykv.NewEtcd(config.StoreEndpoints, client)
 		if err != nil {
 			return nil, err
+		}
+		if config.EtcdLeaderReadPreference {
+			if err := kv.ValidateLeaderReadPreference(); err != nil {
+				return nil, err
+			}
+			node.leaderReadStore = kv
 		}
 		node.store, err = authority.New(kv, authority.Namespace(config.World, config.Space))
 		if err != nil {
@@ -229,6 +239,13 @@ func (n *Node) Run(ctx context.Context) error {
 	}
 	if n.store != nil {
 		start(n.runTopologyRecovery)
+	}
+	if n.leaderReadStore != nil {
+		start(func(ctx context.Context) {
+			if err := n.leaderReadStore.RunLeaderReadPreference(ctx); err != nil && ctx.Err() == nil {
+				slog.Warn("etcd leader read preference stopped", "node", n.member.Node, "error", err)
+			}
+		})
 	}
 	if n.supplierReleases != nil {
 		start(n.runSupplierReleases)

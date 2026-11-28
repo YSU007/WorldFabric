@@ -208,3 +208,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [到期定时器直接准备移交](phase-9-direct-event-timer-transfer.md)。中档两组移交次数相同，启用组移交均值降至 28.127 ms。
 
 - [标准 SLG 的 V3 定时器缓存与快速移交组合](phase-9-linux-slg-standard-combined.md)
+
+- [10,000 实体 MMO 的 etcd Leader 线性读优先对照](phase-9-etcd-leader-read-preference.md)

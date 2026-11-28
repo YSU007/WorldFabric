@@ -13,12 +13,13 @@ import (
 // canonical read of a revisioned work snapshot. A topology modification at or
 // before the index revision proves that all of those reads used the same layout.
 type WorkTickTopology struct {
-	store    *Store
-	actor    mesh.Identity
-	reads    exactRead
-	fuse     bool
-	hinted   *WorkIndex
-	revision int64
+	store       *Store
+	actor       mesh.Identity
+	reads       exactRead
+	fuse        bool
+	markerDelta bool
+	hinted      *WorkIndex
+	revision    int64
 }
 
 // WorkTickSampleStats describes one V2 work sample, including failed reads.
@@ -44,6 +45,11 @@ type WorkTickSampleStats struct {
 	RevisionHintVerified   int
 	RevisionHintFallback   bool
 	RevisionHintAttempted  bool
+	FullMarkerRows         int
+	MarkerDeltaRows        int
+	MarkerDeltaAttempts    int
+	MarkerDeltaProofs      int
+	MarkerDeltaFallbacks   int
 }
 
 func (s *WorkTickSampleStats) observeCanonical(read readWorkBatch) readWorkBatch {
@@ -76,6 +82,12 @@ func (w *WorkIndex) ListForFusedEventPoll(ctx context.Context, actor mesh.Identi
 	return w.listForTick(ctx, actor, false, true, false)
 }
 
+// ListForMarkerDeltaEventTick proves the complete owner inventory without
+// fetching unchanged markers. Canonical rows retain their ordinary read path.
+func (w *WorkIndex) ListForMarkerDeltaEventTick(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	return w.sampleWorkTick(ctx, &WorkTickTopology{store: w.store, actor: actor, markerDelta: true}, false)
+}
+
 // ListForRevisionHintedFusedTick reuses acknowledged motion rows only
 // after their exact revisions are proved in the current fused snapshot.
 func (w *WorkIndex) ListForRevisionHintedFusedTick(ctx context.Context, actor mesh.Identity, forMotion bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
@@ -83,18 +95,37 @@ func (w *WorkIndex) ListForRevisionHintedFusedTick(ctx context.Context, actor me
 }
 
 func (w *WorkIndex) listForTick(ctx context.Context, actor mesh.Identity, forMotion, fuse, hinted bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
-	var stats WorkTickSampleStats
-	if !w.revisioned {
-		snapshot, err := w.List(ctx, actor.Node, forMotion)
-		return snapshot, nil, stats, err
-	}
 	tickTopology := &WorkTickTopology{store: w.store, actor: actor, fuse: fuse}
 	if hinted {
 		tickTopology.hinted = w
 	}
-	snapshot, err := w.list(ctx, actor.Node, forMotion, tickTopology, &stats)
-	if err != nil || tickTopology.reads.values == nil {
+	return w.sampleWorkTick(ctx, tickTopology, forMotion)
+}
+
+func (w *WorkIndex) sampleWorkTick(ctx context.Context, tickTopology *WorkTickTopology, forMotion bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	var stats WorkTickSampleStats
+	if !w.revisioned {
+		snapshot, err := w.List(ctx, tickTopology.actor.Node, forMotion)
 		return snapshot, nil, stats, err
+	}
+	snapshot, err := w.list(ctx, tickTopology.actor.Node, forMotion, tickTopology, &stats)
+	if err != nil {
+		return snapshot, nil, stats, err
+	}
+	if tickTopology.markerDelta && tickTopology.reads.values == nil {
+		// A full fallback or a wide final canonical batch may not have
+		// carried both controls. Read them after the entire sample.
+		backend := w.store.kv.(authoritykv.ScopedStore) // w.list already checked this.
+		rows, err := backend.GetMany(ctx, []string{w.store.memberKey(tickTopology.actor.Node), w.store.topologyKey()})
+		if err != nil {
+			return WorkSnapshot{}, nil, stats, err
+		}
+		if err := tickTopology.captureMarkerControls(rows, 0); err != nil {
+			return WorkSnapshot{}, nil, stats, err
+		}
+	}
+	if tickTopology.reads.values == nil {
+		return snapshot, nil, stats, nil
 	}
 	tickTopology.revision = snapshot.Revision
 	return snapshot, tickTopology, stats, nil
@@ -110,11 +141,31 @@ func (p *WorkTickTopology) Topology(ctx context.Context, withMotion bool) (Topol
 		}
 		return topology, writer, err
 	}
+	if p.markerDelta {
+		if _, _, err := p.store.readCurrentMember(ctx, p.reads.get, p.actor); err != nil {
+			return TopologyState{}, nil, err
+		}
+	}
 	topology, err := p.store.readTopology(ctx, p.reads.get)
 	if err == nil && topology.revision == 0 {
 		err = ErrNotFound
 	}
 	return topology.state(), nil, err
+}
+
+func (p *WorkTickTopology) captureMarkerControls(rows []authoritykv.Value, revision int64) error {
+	memberKey := p.store.memberKey(p.actor.Node)
+	topologyKey := p.store.topologyKey()
+	values := map[string]authoritykv.Value{memberKey: {}, topologyKey: {}}
+	for _, value := range rows {
+		old, expected := values[value.Key]
+		if !expected || old.Revision != 0 || value.Revision <= 0 || (revision > 0 && value.Revision > revision) {
+			return ErrWorkIndexSchema
+		}
+		values[value.Key] = value
+	}
+	p.reads.values = values
+	return nil
 }
 
 func (p *WorkTickTopology) captureFinalBatch(read readWorkBatch, lastKey string) readWorkBatch {

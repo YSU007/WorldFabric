@@ -82,6 +82,7 @@ type Config struct {
 	ScopedWorkIndex        bool               `json:"scoped_work_index,omitempty"`
 	RevisionedWorkIndex    bool               `json:"revisioned_work_index,omitempty"`
 	WorkCacheRows          int                `json:"work_cache_rows,omitempty"` // Zero uses the default cold row limit.
+	EventWorkMarkerDelta   bool               `json:"event_work_marker_delta,omitempty"`
 	FusedWorkTickRead      bool               `json:"fused_work_tick_read,omitempty"`
 	RevisionHintedWorkRead bool               `json:"revision_hinted_work_tick_read,omitempty"`
 	DurableTickParallelism int                `json:"durable_tick_parallelism,omitempty"`
@@ -147,6 +148,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.WorkCacheRows < 0 || c.WorkCacheRows > MaxWorkCacheRows || (c.WorkCacheRows != 0 && !c.RevisionedWorkIndex) {
 		return nil, fmt.Errorf("work_cache_rows must be zero or 1 to %d with revisioned_work_index enabled", MaxWorkCacheRows)
+	}
+	if c.EventWorkMarkerDelta && (!c.RevisionedWorkIndex || c.SimulationMode != simulation.EventDriven) {
+		return nil, errors.New("event_work_marker_delta requires EventDriven simulation and revisioned_work_index")
 	}
 	if c.FusedWorkTickRead && !c.RevisionedWorkIndex {
 		return nil, errors.New("fused_work_tick_read requires revisioned_work_index")

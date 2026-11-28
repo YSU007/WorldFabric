@@ -68,15 +68,9 @@ func decodePrefixExactRead(raw []byte, prefix string, limit int, keys []string) 
 	if page == nil || len(page.Values) > limit {
 		return nil, nil, 0, fmt.Errorf("%w: invalid mixed read prefix operation", ErrUnavailable)
 	}
-	prefixRows := make([]Value, 0, len(page.Values))
-	var previous string
-	for _, row := range page.Values {
-		key := string(row.Key)
-		if key <= previous || !strings.HasPrefix(key, prefix) || row.Revision < 1 || row.Revision > revision {
-			return nil, nil, 0, fmt.Errorf("%w: invalid mixed read prefix row", ErrUnavailable)
-		}
-		prefixRows = append(prefixRows, Value{Key: key, Data: row.Data, Revision: row.Revision, LeaseID: row.LeaseID})
-		previous = key
+	prefixRows, err := decodePrefixRows(page.Values, prefix, 0, revision)
+	if err != nil {
+		return nil, nil, 0, err
 	}
 	exactRows, err := decodeExactRows(reply.Responses[1:], keys, revision, 0)
 	if err != nil {
@@ -86,6 +80,20 @@ func decodePrefixExactRead(raw []byte, prefix string, limit int, keys []string) 
 		return nil, nil, 0, ErrReadLimit
 	}
 	return prefixRows, exactRows, revision, nil
+}
+
+func decodePrefixRows(values []wireValue, prefix string, after, revision int64) ([]Value, error) {
+	rows := make([]Value, 0, len(values))
+	var previous string
+	for _, row := range values {
+		key := string(row.Key)
+		if key <= previous || !strings.HasPrefix(key, prefix) || row.Revision <= after || row.Revision > revision {
+			return nil, fmt.Errorf("%w: invalid mixed read prefix row", ErrUnavailable)
+		}
+		rows = append(rows, Value{Key: key, Data: row.Data, Revision: row.Revision, LeaseID: row.LeaseID})
+		previous = key
+	}
+	return rows, nil
 }
 
 func (m *Memory) ListWithExact(ctx context.Context, prefix string, limit int, keys []string) ([]Value, []Value, int64, error) {

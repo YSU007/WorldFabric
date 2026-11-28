@@ -82,11 +82,12 @@ func (s *Store) workUpdates(dst []authoritykv.Write, before workRecipients, afte
 // deployment changing the index format must stop older writers before opening
 // the new schema and leave only compatible writers running.
 type WorkIndex struct {
-	store       *Store
-	revisioned  bool
-	cacheRows   int
-	cached      atomic.Pointer[workCache]
-	motionHints atomic.Pointer[motionHintBatch]
+	store        *Store
+	revisioned   bool
+	cacheRows    int
+	cached       atomic.Pointer[workCache]
+	motionHints  atomic.Pointer[motionHintBatch]
+	eventMarkers atomic.Pointer[eventWorkMarkers]
 }
 
 // WorkSnapshot contains the exact candidate membership at Revision. A
@@ -126,57 +127,91 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		stats.MarkerAttempted = true
 	}
 	var fused fusedWorkSnapshot
+	var markerDelta eventMarkerRead
 	var prior *workCache
 	var err error
 	trackHot := tickTopology != nil && tickTopology.fuse
-	if trackHot {
+	trackMarkers := tickTopology != nil && tickTopology.markerDelta
+	if trackMarkers {
+		_, trackMarkers = backend.(authoritykv.PrefixChangesStore)
+	}
+	if trackMarkers {
+		markerDelta, err = w.readEventMarkerDelta(ctx, prefix, node, stats)
+	} else if trackHot {
 		prior = w.cached.Load()
 		fused, err = w.readFusedWork(ctx, prefix, tickTopology, prior, stats)
 	}
 	values, revision := fused.markers, fused.revision
-	if err == nil && revision == 0 {
+	if markerDelta.proved {
+		revision = markerDelta.snapshot.Revision
+	} else if err == nil && revision == 0 {
 		var started time.Time
 		if stats != nil {
 			started = time.Now()
 		}
 		values, revision, err = readIndex(ctx, prefix)
 		if stats != nil {
-			stats.MarkerRead = time.Since(started)
+			stats.MarkerRead += time.Since(started)
+			stats.FullMarkerRows += len(values)
 		}
+		if err == nil && revision < markerDelta.minimum {
+			err = ErrWorkIndexSchema
+		}
+	}
+	markerCount := len(values)
+	if markerDelta.proved {
+		markerCount = len(markerDelta.rows)
 	}
 	if stats != nil {
 		markerDone := time.Now()
-		stats.MarkerRows = len(values)
+		stats.MarkerRows = markerCount
 		if err == nil {
 			defer func() {
 				// Canonical reads are serial, so their time can be
 				// subtracted without overlapping another store call.
-				stats.DecodeMerge = time.Since(markerDone) - stats.CanonicalRead
+				stats.DecodeMerge += time.Since(markerDone) - stats.CanonicalRead
 			}()
 		}
 	}
 	if err != nil {
 		return WorkSnapshot{}, err
 	}
-	result := WorkSnapshot{Revision: revision, Indexed: make([]foundation.EntityID, 0, len(values))}
+	result := WorkSnapshot{Revision: revision, Indexed: make([]foundation.EntityID, 0, markerCount)}
 	var markers map[foundation.EntityID]int64
 	if w.revisioned {
-		markers = make(map[foundation.EntityID]int64, len(values))
+		markers = make(map[foundation.EntityID]int64, markerCount)
 	}
-	for _, value := range values {
-		raw, found := strings.CutPrefix(value.Key, prefix)
-		id, err := strconv.ParseUint(raw, 16, 64)
-		if !found || err != nil || id == 0 || raw != idPart(foundation.EntityID(id)) ||
-			value.Revision < 1 || value.Revision > revision || !bytes.Equal(value.Data, workIndexV1) {
-			return WorkSnapshot{}, ErrWorkIndexSchema
+	if markerDelta.proved {
+		for _, row := range markerDelta.rows {
+			result.Indexed = append(result.Indexed, row.id)
+			markers[row.id] = row.revision
 		}
-		entityID := foundation.EntityID(id)
-		result.Indexed = append(result.Indexed, entityID)
-		if w.revisioned {
-			markers[entityID] = value.Revision
+	} else {
+		for _, value := range values {
+			marker, valid := decodeWorkMarker(prefix, value, revision)
+			if !valid {
+				return WorkSnapshot{}, ErrWorkIndexSchema
+			}
+			result.Indexed = append(result.Indexed, marker.id)
+			if w.revisioned {
+				markers[marker.id] = marker.revision
+			}
+		}
+		slices.Sort(result.Indexed)
+	}
+	var markerBaseline *eventWorkMarkers
+	if trackMarkers {
+		markerBaseline = &eventWorkMarkers{node: node, revision: revision, rows: markerDelta.rows}
+		if !markerDelta.proved && markerCount <= maxRetainedWorkMarkers {
+			markerBaseline.rows = make([]eventWorkMarker, markerCount)
+			for i, id := range result.Indexed {
+				if i > 0 && id == result.Indexed[i-1] {
+					return WorkSnapshot{}, ErrWorkIndexSchema
+				}
+				markerBaseline.rows[i] = eventWorkMarker{id: id, revision: markers[id]}
+			}
 		}
 	}
-	slices.Sort(result.Indexed)
 	result.Records = make([]Record, len(result.Indexed))
 
 	var old, next *workCache
@@ -239,6 +274,10 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		if tickTopology != nil && len(exact) != 0 {
 			lastKey := s.recordKey(result.Indexed[exact[len(exact)-1]])
 			readExact = tickTopology.captureFinalBatch(readExact, lastKey)
+		} else if markerDelta.proved {
+			if err := tickTopology.captureMarkerControls(markerDelta.snapshot.Exact, markerDelta.snapshot.Revision); err != nil {
+				return WorkSnapshot{}, err
+			}
 		}
 	}
 	if err := s.loadWorkRows(ctx, &result, exact, readExact, nil, next, markers, node, forMotion); err != nil {
@@ -249,6 +288,9 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	if next != nil {
 		w.publishCache(next)
+	}
+	if markerBaseline != nil {
+		w.publishEventMarkers(markerBaseline)
 	}
 	if usedFusion {
 		stats.FusionUsed = true
@@ -261,6 +303,15 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		}
 	}
 	return result, nil
+}
+
+func decodeWorkMarker(prefix string, value authoritykv.Value, revision int64) (eventWorkMarker, bool) {
+	raw, found := strings.CutPrefix(value.Key, prefix)
+	parsed, err := strconv.ParseUint(raw, 16, 64)
+	id := foundation.EntityID(parsed)
+	valid := found && err == nil && id != 0 && raw == idPart(id) &&
+		value.Revision >= 1 && value.Revision <= revision && bytes.Equal(value.Data, workIndexV1)
+	return eventWorkMarker{id: id, revision: value.Revision}, valid
 }
 
 type readWorkBatch func(context.Context, []string) ([]authoritykv.Value, error)

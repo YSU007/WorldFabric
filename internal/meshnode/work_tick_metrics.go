@@ -16,6 +16,9 @@ type workTickSampleMetrics struct {
 	fusionLimited, fusionMiss                    atomic.Uint64
 	revisionHintAttempts, revisionHintFallbacks  atomic.Uint64
 	revisionHintCandidates, revisionHintVerified atomic.Uint64
+	markerDeltaAttempts, markerDeltaProofs       atomic.Uint64
+	markerDeltaFallbacks, markerDeltaRows        atomic.Uint64
+	fullMarkerRows                               atomic.Uint64
 }
 
 func (m *workTickSampleMetrics) observeFusion(stats authority.WorkTickSampleStats) {
@@ -50,6 +53,11 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 	m.requests.Add(uint64(stats.CanonicalRequests))
 	m.requestedKeys.Add(uint64(stats.CanonicalRequestedKeys))
 	m.values.Add(uint64(stats.CanonicalValues))
+	m.markerDeltaAttempts.Add(uint64(stats.MarkerDeltaAttempts))
+	m.markerDeltaProofs.Add(uint64(stats.MarkerDeltaProofs))
+	m.markerDeltaFallbacks.Add(uint64(stats.MarkerDeltaFallbacks))
+	m.markerDeltaRows.Add(uint64(stats.MarkerDeltaRows))
+	m.fullMarkerRows.Add(uint64(stats.FullMarkerRows))
 	if topologyAttempted {
 		if topologyFromProof {
 			m.topologyProof.Add(1)
@@ -61,11 +69,12 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 
 func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 	const (
-		durations = "dwe_world_work_tick_sample_stage_duration_seconds"
-		items     = "dwe_world_work_tick_sample_items_total"
-		topology  = "dwe_world_work_tick_sample_topology_total"
-		fusion    = "dwe_world_work_tick_fusion_total"
-		hints     = "dwe_world_work_tick_revision_hint_total"
+		durations   = "dwe_world_work_tick_sample_stage_duration_seconds"
+		items       = "dwe_world_work_tick_sample_items_total"
+		topology    = "dwe_world_work_tick_sample_topology_total"
+		fusion      = "dwe_world_work_tick_fusion_total"
+		hints       = "dwe_world_work_tick_revision_hint_total"
+		markerDelta = "dwe_world_work_tick_marker_delta_total"
 	)
 	io.WriteString(out, "# HELP "+durations+" Store adapter and local processing time per revisioned work sample attempt. Canonical time sums the serial exact reads.\n# TYPE "+durations+" histogram\n")
 	writeDurationHistogram(out, durations, "stage", "marker_range", &m.marker)
@@ -73,7 +82,7 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 	writeDurationHistogram(out, durations, "stage", "decode_merge", &m.local)
 	writeDurationHistogram(out, durations, "stage", "fused_read", &m.fused)
 
-	io.WriteString(out, "# HELP "+items+" Marker rows and exact adapter request items, including controls fused into canonical batches.\n# TYPE "+items+" counter\n")
+	io.WriteString(out, "# HELP "+items+" Logical marker inventory rows and exact adapter request items, including controls fused into canonical batches.\n# TYPE "+items+" counter\n")
 	fmt.Fprintf(out, "%s{kind=\"marker_rows\"} %d\n", items, m.markerRows.Load())
 	fmt.Fprintf(out, "%s{kind=\"canonical_requests\"} %d\n", items, m.requests.Load())
 	fmt.Fprintf(out, "%s{kind=\"canonical_requested_keys\"} %d\n", items, m.requestedKeys.Load())
@@ -95,4 +104,11 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 	fmt.Fprintf(out, "%s{kind=\"fallback_reads\"} %d\n", hints, m.revisionHintFallbacks.Load())
 	fmt.Fprintf(out, "%s{kind=\"candidate_rows\"} %d\n", hints, m.revisionHintCandidates.Load())
 	fmt.Fprintf(out, "%s{kind=\"verified_rows\"} %d\n", hints, m.revisionHintVerified.Load())
+
+	io.WriteString(out, "# HELP "+markerDelta+" Event marker proof outcomes and marker rows returned by delta and ordinary prefix reads.\n# TYPE "+markerDelta+" counter\n")
+	fmt.Fprintf(out, "%s{kind=\"attempted_reads\"} %d\n", markerDelta, m.markerDeltaAttempts.Load())
+	fmt.Fprintf(out, "%s{kind=\"proved_reads\"} %d\n", markerDelta, m.markerDeltaProofs.Load())
+	fmt.Fprintf(out, "%s{kind=\"fallback_reads\"} %d\n", markerDelta, m.markerDeltaFallbacks.Load())
+	fmt.Fprintf(out, "%s{kind=\"changed_rows\"} %d\n", markerDelta, m.markerDeltaRows.Load())
+	fmt.Fprintf(out, "%s{kind=\"full_rows\"} %d\n", markerDelta, m.fullMarkerRows.Load())
 }

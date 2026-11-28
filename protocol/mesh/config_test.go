@@ -89,6 +89,29 @@ func TestConfigHybridEventInterval(t *testing.T) {
 	}
 }
 
+func TestConfigEventWorkMarkerDeltaRequiresRevisionedEventMode(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
+	config := Config{
+		World: "world", Space: "space", Bounds: bounds,
+		Assignments: []Assignment{{Cell: "cell", Node: "node", Bounds: bounds}},
+		Secret:      "peer", ClientToken: "client", ChunkSize: 16, IndexSize: 16,
+		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
+		EventWorkMarkerDelta: true,
+	}
+	config.SimulationMode = simulation.EventDriven
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("accepted marker delta outside the revisioned index")
+	}
+	config.ScopedWorkIndex, config.RevisionedWorkIndex = true, true
+	if _, err := config.Layout(); err != nil {
+		t.Fatal(err)
+	}
+	config.SimulationMode = simulation.Hybrid
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("accepted the event-only marker delta in a motion-capable mode")
+	}
+}
+
 func TestConfigBoundsRevisionedCacheRows(t *testing.T) {
 	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
 	config := Config{

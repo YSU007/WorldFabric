@@ -99,6 +99,7 @@ type WorkIndex struct {
 	motionHints        atomic.Pointer[motionHintBatch]
 	markerWatch        atomic.Pointer[eventMarkerWatch]
 	eventMarkers       atomic.Pointer[eventWorkMarkers]
+	stickyMarkers      atomic.Pointer[eventWorkMarkers]
 	departureHints     eventMarkerDepartures
 	eventCursor        eventWindowCursor
 }
@@ -145,8 +146,18 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	var err error
 	trackHot := tickTopology != nil && tickTopology.fuse
 	trackMarkers := tickTopology != nil && tickTopology.markerDelta
-	if trackMarkers {
-		_, trackMarkers = backend.(authoritykv.PrefixChangesStore)
+	trackStickyMarkers := tickTopology != nil && tickTopology.stickyMarkerDelta
+	if trackMarkers || trackStickyMarkers {
+		_, supported := backend.(authoritykv.PrefixChangesStore)
+		trackMarkers = trackMarkers && supported
+		trackStickyMarkers = trackStickyMarkers && supported
+	}
+	var stickyBase *eventWorkMarkers
+	if trackStickyMarkers {
+		stickyBase = w.stickyMarkers.Load()
+		if stickyBase != nil && stickyBase.node != node {
+			stickyBase = nil
+		}
 	}
 	if trackMarkers {
 		markerDelta, err = w.readEventMarkerWatch(ctx, prefix, node, stats)
@@ -156,6 +167,10 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	} else if trackHot {
 		prior = w.cached.Load()
 		fused, err = w.readFusedWork(ctx, prefix, tickTopology, prior, stats)
+		if err == nil && fused.revision == 0 && stickyBase != nil && prior != nil &&
+			prior.node == node && len(prior.hot) > maxFusedWorkHot {
+			markerDelta, err = w.readWorkMarkerDelta(ctx, prefix, node, stickyBase, stats, false)
+		}
 	}
 	values, revision := fused.markers, fused.revision
 	if markerDelta.proved {
@@ -173,6 +188,9 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		if err == nil && revision < markerDelta.minimum {
 			err = ErrWorkIndexSchema
 		}
+	}
+	if err == nil && stickyBase != nil && revision < stickyBase.revision {
+		err = ErrWorkIndexSchema
 	}
 	markerCount := len(values)
 	if markerDelta.proved {
@@ -216,7 +234,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		slices.Sort(result.Indexed)
 	}
 	var markerBaseline *eventWorkMarkers
-	if trackMarkers {
+	if trackMarkers || trackStickyMarkers {
 		markerBaseline = &eventWorkMarkers{node: node, revision: revision, rows: markerDelta.rows}
 		if !markerDelta.proved && markerCount <= maxRetainedWorkMarkers {
 			markerBaseline.rows = make([]eventWorkMarker, markerCount)
@@ -304,7 +322,8 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		if tickTopology != nil && len(exact) != 0 {
 			lastKey := s.recordKey(result.Indexed[exact[len(exact)-1]])
 			readExact = tickTopology.captureFinalBatch(readExact, lastKey)
-		} else if markerDelta.proved {
+		} else if trackMarkers && markerDelta.proved {
+			// Only the event-poll contract accepts controls from the marker proof.
 			if err := tickTopology.captureMarkerControls(markerDelta.snapshot.Exact, markerDelta.snapshot.Revision); err != nil {
 				return WorkSnapshot{}, err
 			}
@@ -331,7 +350,11 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		}
 	}
 	if markerBaseline != nil {
-		w.publishEventMarkers(markerBaseline)
+		if trackStickyMarkers {
+			publishWorkMarkers(&w.stickyMarkers, markerBaseline)
+		} else {
+			publishWorkMarkers(&w.eventMarkers, markerBaseline)
+		}
 	}
 	if usedFusion {
 		stats.FusionUsed = true

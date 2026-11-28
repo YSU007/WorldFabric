@@ -13,13 +13,14 @@ import (
 // canonical read of a revisioned work snapshot. A topology modification at or
 // before the index revision proves that all of those reads used the same layout.
 type WorkTickTopology struct {
-	store       *Store
-	actor       mesh.Identity
-	reads       exactRead
-	fuse        bool
-	markerDelta bool
-	hinted      *WorkIndex
-	revision    int64
+	store             *Store
+	actor             mesh.Identity
+	reads             exactRead
+	fuse              bool
+	markerDelta       bool
+	stickyMarkerDelta bool
+	hinted            *WorkIndex
+	revision          int64
 }
 
 // WorkTickSampleStats describes one revisioned work sample, including failed reads.
@@ -115,6 +116,13 @@ func (w *WorkIndex) ListForMarkerDeltaEventTick(ctx context.Context, actor mesh.
 // after their exact revisions are proved in the current fused snapshot.
 func (w *WorkIndex) ListForRevisionHintedFusedTick(ctx context.Context, actor mesh.Identity, forMotion bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
 	return w.listForTick(ctx, actor, forMotion, forMotion, forMotion)
+}
+
+// ListForStickyMotionMarkerDelta preserves fused sampling for fitting cohorts.
+// Above its hot-set budget, a complete prefix delta may replace the marker
+// scan. Canonical reads and the motion writer's fences follow the normal path.
+func (w *WorkIndex) ListForStickyMotionMarkerDelta(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	return w.sampleWorkTick(ctx, &WorkTickTopology{store: w.store, actor: actor, fuse: true, hinted: w, stickyMarkerDelta: true}, true)
 }
 
 func (w *WorkIndex) listForTick(ctx context.Context, actor mesh.Identity, forMotion, fuse, hinted bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {

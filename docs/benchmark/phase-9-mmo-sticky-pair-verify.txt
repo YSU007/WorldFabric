@@ -1,0 +1,31 @@
+Source worktree 9683856d5b4e76875f76fdaa6c61ffd1c0d4d483, clean.
+Ordered capacity driver and verifier exits
+coupled started 2026-11-28T20:45:14+0800
+coupled driver=0 verifier=1 ended=2026-11-28T20:48:19+0800
+sticky started 2026-11-28T20:48:19+0800
+sticky driver=0 verifier=1 ended=2026-11-28T20:51:24+0800
+
+Default verifier, spatial-following ownership
+A1 node-2 13.021 Hz; inputs=24000; motion_rows=1581844; gate_exit=1; leader=capacity-0
+  capacity-0 leader wal_fsync: n=30456 mean=2.525 ms p99=(0.008, 0.016] s; backend_commit: n=1052 mean=18.089 ms p99=(0.064, 0.128] s
+  capacity-1 follower wal_fsync: n=27596 mean=2.909 ms p99=(0.008, 0.016] s; backend_commit: n=1050 mean=17.965 ms p99=(0.064, 0.128] s
+  capacity-2 follower wal_fsync: n=27551 mean=2.896 ms p99=(0.008, 0.016] s; backend_commit: n=1049 mean=18.177 ms p99=(0.064, 0.128] s
+
+Default verifier, fixed sticky ownership
+A1 node-6 17.495 Hz; inputs=24000; motion_rows=2079240; gate_exit=1; leader=capacity-1
+  capacity-0 follower wal_fsync: n=31366 mean=2.501 ms p99=(0.004, 0.008] s; backend_commit: n=1133 mean=8.912 ms p99=(0.032, 0.064] s
+  capacity-1 leader wal_fsync: n=34393 mean=2.222 ms p99=(0.004, 0.008] s; backend_commit: n=1131 mean=9.594 ms p99=(0.032, 0.064] s
+  capacity-2 follower wal_fsync: n=31459 mean=2.530 ms p99=(0.004, 0.008] s; backend_commit: n=1132 mean=8.268 ms p99=(0.016, 0.032] s
+
+Independent raw counter cross-check
+coupled spawned=10000/10000 rounds=24/24 min_success_hz=13.020910311343 tick_failures=0 motion_rows=1581844 handoffs_in_sample_span=2421 handoffs_bracketed=2453 workload_errors=0
+input attempts=24000 errors=0 p50=58.148515ms p95=102.554514ms p99=150.058424ms p99_9=345.069763ms max=413.332925ms
+observation_frame attempts=24 errors=0 p50=184.630567ms p95=227.746985ms p99=322.363888ms p99_9=322.363888ms max=322.363888ms
+observe attempts=24000 errors=0 p50=0.046459ms p95=1.221622ms p99=15.036721ms p99_9=31.74844ms max=51.032028ms
+profile_tick attempts=24 errors=0 p50=0.001458ms p95=0.002209ms p99=0.002333ms p99_9=0.002333ms max=0.002333ms
+sticky spawned=10000/10000 rounds=24/24 min_success_hz=17.494647252776 tick_failures=0 motion_rows=2079240 handoffs_in_sample_span=0 handoffs_bracketed=0 workload_errors=0
+input attempts=24000 errors=0 p50=48.661665ms p95=80.75232ms p99=106.974788ms p99_9=438.695197ms max=604.866911ms
+observation_frame attempts=24 errors=0 p50=188.998579ms p95=234.083428ms p99=288.88397ms p99_9=288.88397ms max=288.88397ms
+observe attempts=24000 errors=0 p50=0.079304ms p95=2.380019ms p99=20.216001ms p99_9=45.930062ms max=59.439884ms
+profile_tick attempts=24 errors=0 p50=0.001416ms p95=0.001875ms p99=0.001917ms p99_9=0.001917ms max=0.001917ms
+Identical build digests and fixed command offer; only the placement flag differs.

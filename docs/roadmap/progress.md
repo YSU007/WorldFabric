@@ -1809,3 +1809,16 @@
 | Known Limitations | 数据来自单机容器。窗结束时还有 3,586 支在途行军。 |
 | Risks | 物理故障域的带载表现和恢复时间仍需复测。 |
 | Next Phase | 复测标准 MMO 和独立物理节点部署。 |
+
+### Phase 9 · 标准 MMO 的权威策略对照
+
+| 项 | 结果 |
+|---|---|
+| Completed | 同一构建完成空间跟随和固定独立权威对照。 |
+| Code Changes | 压测工具将策略绑定到标准 MMO 配置与日志，独立校验正式窗口的持久运动及移交计数。 |
+| Architecture Decisions | 两种权威策略通过显式配置选择。默认仍按位置跟随权威。 |
+| Test Results | 两组均完成 24/24 轮和 24,000 次输入，Worker Tick 与 Bot 错误均为零。全量 Python 工具测试通过。 |
+| Benchmark Results | 最慢成功 Tick 为 13.020910 Hz 和 17.494647 Hz，均低于 18 Hz。数据已用两种方式验证。 [实测](../benchmark/phase-9-mmo-sticky-pair.md) |
+| Known Limitations | 实测为单次本机串行对照，固定独立组输入 P99.9 上升。 |
+| Risks | 单机容量会受本地投票成员调度和存储尾延迟影响，物理故障域与生产恢复目标待验收。 |
+| Next Phase | 验证固定独立模式的标记读取成本及动态边界与备用接管的组合。 |

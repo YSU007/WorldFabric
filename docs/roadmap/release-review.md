@@ -166,3 +166,5 @@
 - 独立权威新世界可显式启用矩形边界发布，保持现有权威映射。原生 Worker 验证边界版本更新、跨 Cell AOI、旧版复制请求失效、新实体按布局路由以及固定 Chunk 数据连续性。Cell 拆合与该模式的备用接管组合待验收。 [边界发布协议](../architecture/sticky-boundary-edit.md) · [验收日志](../benchmark/phase-9-sticky-boundary-membership-research.txt)
 
 - 固定独立权威的标准 SLG 本机完成 110,000 实体及全部计划轮次，最慢成功 Tick 为 19.847426 Hz，Worker Tick 与 Bot 均无失败。数据已用两种方式验证。物理多机、生产故障域及标准 MMO 仍是独立验收项。 [标准 SLG 实测](../benchmark/phase-9-slg-standard-sticky.md)
+
+- 同一构建的 10,000 实体 MMO 位置跟随与固定独立权威样本均完成计划的 24,000 次输入，应用错误为零。最慢成功 Tick 分别为 13.020910 Hz 与 17.494647 Hz，均低于 18 Hz。两组输入 P99 分别为 150.058424 ms 和 106.974788 ms，P99.9 分别为 345.069763 ms 和 438.695197 ms。数据已用两种方式验证。 [标准 MMO 同构建对照](../benchmark/phase-9-mmo-sticky-pair.md)

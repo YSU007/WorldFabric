@@ -58,11 +58,33 @@ func (s *Store) readActiveRecordPlacement(ctx context.Context, get readKey, reco
 	if err != nil {
 		return topologySnapshot{}, SpatialPlacement{}, err
 	}
-	placement, err := topology.checkCoupledPlacement(record.Authority.Node, record.Authority.Cell, record.State.Position)
+	placement, err := topology.checkActivePlacement(record.Authority.Node, record.Authority.Cell, record.State.Position)
 	if err != nil {
 		return topologySnapshot{}, SpatialPlacement{}, err
 	}
 	return topology, placement, nil
+}
+
+func (live topologySnapshot) checkActivePlacement(node foundation.NodeID, cell foundation.CellID,
+	position foundation.Vec2,
+) (SpatialPlacement, error) {
+	if !live.StickyOwnership {
+		return live.checkCoupledPlacement(node, cell, position)
+	}
+	if live.frozen(cell) {
+		return SpatialPlacement{}, ErrFrozen
+	}
+	if !live.allows(node, cell, position) {
+		return SpatialPlacement{}, ErrFenced
+	}
+	for _, assignment := range live.Assignments {
+		if assignment.Bounds.Owns(position) {
+			return SpatialPlacement{
+				Cell: assignment.Cell, GeometryVersion: live.EffectiveGeometryVersion(), TopologyRevision: live.revision,
+			}, nil
+		}
+	}
+	return SpatialPlacement{}, ErrFenced
 }
 
 func (live topologySnapshot) checkCoupledPlacement(node foundation.NodeID, cell foundation.CellID,
@@ -78,7 +100,7 @@ func (live topologySnapshot) checkCoupledPlacement(node foundation.NodeID, cell 
 	return placement, nil
 }
 
-// coupledPlacement enforces the current durable ownership policy. Resolve the
+// coupledPlacement enforces co-location for creation and coupled writes. Resolve the
 // assigned authority Cell separately from the geometric membership check.
 // An absent layout retains the legacy authority-only behavior.
 func (live topologySnapshot) coupledPlacement(node foundation.NodeID, cell foundation.CellID,

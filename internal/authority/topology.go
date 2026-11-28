@@ -45,6 +45,10 @@ type kinematicTopologyRecord struct {
 	Topology topologyRecord `json:"kinematic_topology"`
 }
 
+type stickyTopologyRecord struct {
+	Topology topologyRecord `json:"sticky_topology"`
+}
+
 type compiledTopologyMotion struct {
 	world foundation.Bounds
 	boxes []foundation.Bounds
@@ -74,24 +78,35 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 	var stored struct {
 		topologyRecord
 		Kinematic json.RawMessage `json:"kinematic_topology"`
+		Sticky    json.RawMessage `json:"sticky_topology"`
 	}
 	if err := json.Unmarshal(row.Data, &stored); err != nil {
 		return topologySnapshot{}, fmt.Errorf("decode topology record: %w", err)
 	}
 	live := stored.topologyRecord
-	if stored.Kinematic != nil {
-		if live.Version != 0 || live.Admission != nil || len(live.MotionBarriers) != 0 {
+	if stored.Kinematic != nil || stored.Sticky != nil {
+		if live.Version != 0 || live.Admission != nil || len(live.MotionBarriers) != 0 || live.StickyOwnership ||
+			(stored.Kinematic != nil && stored.Sticky != nil) {
 			return topologySnapshot{}, errors.New("mixed stored topology formats")
 		}
+		payload := stored.Kinematic
+		if stored.Sticky != nil {
+			payload = stored.Sticky
+		}
 		live = topologyRecord{}
-		if err := json.Unmarshal(stored.Kinematic, &live); err != nil {
-			return topologySnapshot{}, fmt.Errorf("decode kinematic topology record: %w", err)
+		if err := json.Unmarshal(payload, &live); err != nil {
+			return topologySnapshot{}, fmt.Errorf("decode versioned topology record: %w", err)
 		}
 	}
 	if live.Version == 0 || live.GeometryVersion > live.Version || row.Revision <= 0 || len(live.Assignments) == 0 || !live.Bounds.Valid() {
 		return topologySnapshot{}, errors.New("invalid stored topology")
 	}
-	if (stored.Kinematic != nil) != (len(live.MotionBarriers) != 0) {
+	if stored.Sticky != nil {
+		if !live.StickyOwnership || live.Version != 1 || live.EffectiveGeometryVersion() != 1 || live.ChangeID != "" ||
+			live.Admission != nil || len(live.Assignments) > mesh.MaxStickyAssignments {
+			return topologySnapshot{}, errors.New("invalid stored sticky topology")
+		}
+	} else if live.StickyOwnership || (stored.Kinematic != nil) != (len(live.MotionBarriers) != 0) {
 		return topologySnapshot{}, errors.New("invalid stored motion barrier format")
 	}
 	motion, err := s.compileStoredMotion(live.Topology)
@@ -184,6 +199,10 @@ func (live topologySnapshot) authorityAssignment(node foundation.NodeID, cell fo
 }
 
 func (live topologySnapshot) allows(node foundation.NodeID, cell foundation.CellID, position foundation.Vec2) bool {
+	if live.StickyOwnership {
+		_, assigned := live.authorityAssignment(node, cell)
+		return assigned && live.Bounds.Owns(position)
+	}
 	_, matches := live.coupledPlacement(node, cell, position)
 	return matches
 }
@@ -237,15 +256,14 @@ func (s *Store) EnsureTopology(ctx context.Context, bounds foundation.Bounds, as
 func (s *Store) EnsureTopologyWithMotion(ctx context.Context, bounds foundation.Bounds,
 	assignments []mesh.Assignment, barriers []foundation.Bounds,
 ) (mesh.Topology, error) {
-	base := mesh.Topology{Version: 1, GeometryVersion: 1, Bounds: bounds, Assignments: assignments, ChangedAt: time.Now().UTC()}
-	if len(barriers) != 0 {
-		compiled, err := movement.NewBarriers(bounds, barriers)
-		if err != nil {
-			return mesh.Topology{}, fmt.Errorf("%w: %w", ErrConflict, err)
-		}
-		base.MotionBarriers = compiled.Bounds()
+	base, err := initialTopology(mesh.Topology{Bounds: bounds, Assignments: assignments, MotionBarriers: barriers})
+	if err != nil {
+		return mesh.Topology{}, err
 	}
 	checkExisting := func(topology mesh.Topology) error {
+		if topology.StickyOwnership {
+			return ErrPlacementMode
+		}
 		if topology.Bounds != bounds {
 			return ErrConflict
 		}
@@ -253,13 +271,6 @@ func (s *Store) EnsureTopologyWithMotion(ctx context.Context, bounds foundation.
 			return fmt.Errorf("%w: motion barriers differ from durable topology", ErrConflict)
 		}
 		return nil
-	}
-	canonicalTopology(&base)
-	if _, err := base.Layout(); err != nil {
-		return mesh.Topology{}, fmt.Errorf("%w: %w", ErrConflict, err)
-	}
-	if !topologyNamesValid(base.Assignments) {
-		return mesh.Topology{}, ErrConflict
 	}
 	write, err := s.topologyWrite(base)
 	if err != nil {
@@ -322,6 +333,28 @@ func (s *Store) EnsureTopologyWithMotion(ctx context.Context, bounds foundation.
 	}
 }
 
+func initialTopology(requested mesh.Topology) (mesh.Topology, error) {
+	base := mesh.Topology{
+		Version: 1, GeometryVersion: 1, Bounds: requested.Bounds, Assignments: requested.Assignments,
+		ChangedAt: time.Now().UTC(), StickyOwnership: requested.StickyOwnership,
+	}
+	if len(requested.MotionBarriers) != 0 {
+		compiled, err := movement.NewBarriers(base.Bounds, requested.MotionBarriers)
+		if err != nil {
+			return mesh.Topology{}, fmt.Errorf("%w: %w", ErrConflict, err)
+		}
+		base.MotionBarriers = compiled.Bounds()
+	}
+	canonicalTopology(&base)
+	if _, err := base.Layout(); err != nil {
+		return mesh.Topology{}, fmt.Errorf("%w: %w", ErrConflict, err)
+	}
+	if !topologyNamesValid(base.Assignments) {
+		return mesh.Topology{}, ErrConflict
+	}
+	return base, nil
+}
+
 type topologyReceipt struct {
 	ExpectedVersion uint64             `json:"expected_version"`
 	Result          mesh.Topology      `json:"result"`
@@ -352,6 +385,9 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan, balan
 	live, err := s.topologyAt(ctx)
 	if err != nil {
 		return mesh.Topology{}, err
+	}
+	if live.StickyOwnership {
+		return mesh.Topology{}, ErrStickyFixedLayout
 	}
 	// Read the receipt after the layout. A concurrent duplicate may have
 	// committed just before our layout read, leaving a newer version.
@@ -584,7 +620,9 @@ func (s *Store) topologyRecordWrite(t mesh.Topology, admission *topologyAdmissio
 	live := topologyRecord{Topology: t, Admission: admission}
 	var data []byte
 	var err error
-	if len(t.MotionBarriers) == 0 {
+	if t.StickyOwnership {
+		data, err = json.Marshal(stickyTopologyRecord{Topology: live})
+	} else if len(t.MotionBarriers) == 0 {
 		data, err = json.Marshal(live)
 	} else {
 		// The legacy reader requires a nonzero top-level version. A

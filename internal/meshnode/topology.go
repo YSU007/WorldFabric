@@ -58,6 +58,9 @@ func (n *Node) currentTopology(ctx context.Context) (*meshTopology, error) {
 }
 
 func (n *Node) adoptTopology(state authority.TopologyState) (*meshTopology, error) {
+	if n.config.DurableStickyOwnership != state.Topology.StickyOwnership {
+		return nil, authority.ErrPlacementMode
+	}
 	if !slices.Equal(n.config.MotionBarriers, state.Topology.MotionBarriers) {
 		return nil, errMotionConfig
 	}
@@ -99,6 +102,9 @@ func (n *Node) Topology(ctx context.Context) (mesh.Topology, error) {
 }
 
 func (n *Node) ApplyTopology(ctx context.Context, request mesh.TopologyPlan) (mesh.Topology, error) {
+	if n.config.DurableStickyOwnership {
+		return mesh.Topology{}, authority.ErrStickyFixedLayout
+	}
 	if err := n.checkTopologyAssignments(ctx, request); err != nil {
 		return mesh.Topology{}, err
 	}

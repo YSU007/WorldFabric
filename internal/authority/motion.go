@@ -128,9 +128,13 @@ func (s *Store) prepareMotionFromRead(ctx context.Context, actor mesh.Identity, 
 		return state, nil, ErrFrozen
 	}
 	if a, assigned := topology.authorityAssignment(member.Node, member.Cell); assigned {
+		bounds := a.Bounds
+		if topology.StickyOwnership {
+			bounds = topology.Bounds
+		}
 		return state, &MotionWriter{
 			store: s, member: member, memberCheck: check, topologyCheck: s.topologyCheck(topology), topology: topology,
-			worldBounds: topology.Bounds, bounds: a.Bounds, motion: topology.motion,
+			worldBounds: topology.Bounds, bounds: bounds, motion: topology.motion,
 		}, nil
 	}
 	return state, nil, ErrFenced

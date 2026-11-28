@@ -116,6 +116,11 @@ func (n *Node) replicaFrame(ctx context.Context, request mesh.ReplicaRequest) (m
 		if err := n.requireProjectionTopology(ctx, top.revision); err != nil {
 			return mesh.ReplicaFrame{}, err
 		}
+		if top.value.StickyOwnership {
+			if err := n.store.CheckMember(ctx, n.identity()); err != nil {
+				return mesh.ReplicaFrame{}, err
+			}
+		}
 	}
 	return frame, nil
 }
@@ -170,6 +175,8 @@ func writeResult(w http.ResponseWriter, value any, err error) {
 		mesh.WriteError(w, http.StatusBadRequest, "invalid_input", err.Error())
 	case errors.Is(err, authority.ErrTopologyLimit):
 		mesh.WriteError(w, http.StatusUnprocessableEntity, "topology_limit", err.Error())
+	case errors.Is(err, authority.ErrStickyFixedLayout):
+		mesh.WriteError(w, http.StatusNotImplemented, "sticky_fixed_layout", err.Error())
 	case errors.Is(err, ErrTimerCapacity):
 		mesh.WriteError(w, http.StatusTooManyRequests, "timer_limit", err.Error())
 	case errors.Is(err, ErrPersistentMode):

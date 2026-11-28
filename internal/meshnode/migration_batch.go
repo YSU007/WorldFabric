@@ -36,7 +36,7 @@ type tickHandoffBatch struct {
 }
 
 func (n *Node) batchDestination(r authority.Record, top *meshTopology, now time.Time) (foundation.CellID, entity.Command) {
-	if top == nil || n.config.SimulationMode == simulation.EventDriven || !n.owns(r) || !r.BeforeMotion(now) {
+	if top == nil || top.value.StickyOwnership || n.config.SimulationMode == simulation.EventDriven || !n.owns(r) || !r.BeforeMotion(now) {
 		return "", entity.Command{}
 	}
 	command := r.ConstrainedMotionCommand(top.value.Bounds, n.config.TickInterval, n.motionConstraint)

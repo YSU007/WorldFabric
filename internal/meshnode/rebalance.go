@@ -80,6 +80,9 @@ func (n *Node) provedLoad(ctx context.Context) (provedLoadReport, error) {
 
 // Rebalance proposes and applies a single change using live worker telemetry.
 func (n *Node) Rebalance(ctx context.Context) (mesh.Topology, error) {
+	if n.config.DurableStickyOwnership {
+		return mesh.Topology{}, authority.ErrStickyFixedLayout
+	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	return n.rebalance(ctx, nil)

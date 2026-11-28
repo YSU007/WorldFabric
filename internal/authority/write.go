@@ -188,7 +188,7 @@ func validateResolvedUpdate(current Record, change Update) error {
 func (s *Store) commitResolvedAtTopology(ctx context.Context, current Record, memberCheck authoritykv.Check, change Update,
 	receipt authoritykv.Write, topology topologySnapshot, conditions ...authoritykv.Check,
 ) (Record, bool, error) {
-	if _, err := topology.checkCoupledPlacement(current.Authority.Node, current.Authority.Cell, change.State.Position); err != nil {
+	if _, err := topology.checkActivePlacement(current.Authority.Node, current.Authority.Cell, change.State.Position); err != nil {
 		return Record{}, false, err
 	}
 	checks := []authoritykv.Check{s.recordCheck(current), memberCheck, s.topologyCheck(topology)}

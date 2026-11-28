@@ -18,8 +18,12 @@ type Topology struct {
 	ChangeID        string            `json:"change_id,omitempty"`
 	ChangedAt       time.Time         `json:"changed_at,omitempty"`
 
-	MotionBarriers []foundation.Bounds `json:"motion_barriers,omitempty"`
+	MotionBarriers  []foundation.Bounds `json:"motion_barriers,omitempty"`
+	StickyOwnership bool                `json:"durable_sticky_ownership,omitempty"`
 }
+
+// MaxStickyAssignments bounds authority-supplier fanout for the fixed layout.
+const MaxStickyAssignments = 16
 
 // EffectiveGeometryVersion returns the generation referenced by migrations.
 // Layouts saved before geometry and routing were separated use Version.
@@ -44,6 +48,9 @@ type Standby struct {
 }
 
 func (t Topology) Layout() (*partition.Fixed, error) {
+	if t.StickyOwnership && len(t.Assignments) > MaxStickyAssignments {
+		return nil, fmt.Errorf("durable sticky ownership supports up to %d assignments", MaxStickyAssignments)
+	}
 	if len(t.MotionBarriers) != 0 {
 		if _, err := movement.NewBarriers(t.Bounds, t.MotionBarriers); err != nil {
 			return nil, err

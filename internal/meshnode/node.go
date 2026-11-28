@@ -86,6 +86,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		return nil, world.ErrConfig
 	}
 	if len(config.StoreEndpoints) == 0 {
+		if config.DurableStickyOwnership {
+			return nil, fmt.Errorf("%w: durable_sticky_ownership requires an authority store", ErrPersistentMode)
+		}
 		if config.BoundaryGhostMargin != 0 {
 			return nil, fmt.Errorf("%w: boundary_ghost_margin requires an authority store", ErrPersistentMode)
 		}
@@ -194,7 +197,8 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 	if config.BoundaryGhostMargin != 0 {
 		node.boundaryGhosts = newBoundaryGhosts(config.CacheMaxAge, node.enqueueSupplierRelease)
 	}
-	initial, err := newTopology(mesh.Topology{Version: 1, Bounds: config.Bounds, Assignments: config.Assignments, MotionBarriers: config.MotionBarriers})
+	initial, err := newTopology(mesh.Topology{Version: 1, Bounds: config.Bounds, Assignments: config.Assignments,
+		MotionBarriers: config.MotionBarriers, StickyOwnership: config.DurableStickyOwnership})
 	if err != nil {
 		return nil, err
 	}
@@ -207,7 +211,12 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 			node.chunkCache = newChunkCache(config.ChunkCacheBytes)
 		}
 		node.known = make(map[foundation.EntityID]knownProjection)
-		if _, err := node.store.EnsureTopologyWithMotion(ctx, config.Bounds, config.Assignments, config.MotionBarriers); err != nil {
+		if config.DurableStickyOwnership {
+			node.store, err = authority.OpenStickyTopology(ctx, kv, authority.Namespace(config.World, config.Space), initial.value)
+		} else {
+			_, err = store.EnsureTopologyWithMotion(ctx, config.Bounds, config.Assignments, config.MotionBarriers)
+		}
+		if err != nil {
 			return nil, err
 		}
 		if _, err := node.currentTopology(ctx); err != nil {

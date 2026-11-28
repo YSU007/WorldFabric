@@ -315,40 +315,45 @@ func rejectOtherMotionPolicies(t *testing.T, c *authorityCluster, store *authori
 		{name: "legacy_worker", binary: os.Getenv("DWE_TEST_LEGACY_WORLDD"), diagnostic: "invalid stored topology"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if tc.binary == "" {
-				t.Skip("set DWE_TEST_LEGACY_WORLDD to an older worldd binary for mixed-version acceptance")
-			}
-			member, err := store.Member(c.ctx, "west")
-			if err != nil {
-				t.Fatal(err)
-			}
-			topology, err := store.TopologyState(c.ctx)
-			if err != nil {
-				t.Fatal(err)
-			}
-			address := authorityAddresses(t, 1)[0]
-			ctx, cancel := context.WithTimeout(c.ctx, 8*time.Second)
-			defer cancel()
-			command := exec.CommandContext(ctx, tc.binary, "-mesh", path, "-node", "west",
-				"-listen", address, "-advertise", "http://"+address, "-directory", c.directory, "-store", c.store)
-			out, err := command.CombinedOutput()
-			var exit *exec.ExitError
-			if ctx.Err() != nil || !errors.As(err, &exit) || !bytes.Contains(out, []byte(tc.diagnostic)) ||
-				bytes.Contains(out, []byte("mesh worker ready")) {
-				t.Fatalf("incompatible Worker did not clearly fail before serving: %v\n%s", err, out)
-			}
-			if current, err := store.Member(c.ctx, "west"); err != nil || current != member {
-				t.Fatalf("incompatible Worker changed live registration: %+v, %v", current, err)
-			}
-			if current, err := store.TopologyState(c.ctx); err != nil || !reflect.DeepEqual(current, topology) {
-				t.Fatalf("incompatible Worker changed durable topology: %+v, %v", current, err)
-			}
-			for _, row := range rows {
-				if current := failoverRecord(t, c.ctx, store, row.Authority.Entity); !reflect.DeepEqual(current, row) {
-					t.Fatalf("incompatible Worker changed durable authority: %+v", current)
-				}
-			}
-			t.Logf("Worker rejected before registration or writes: %s", bytes.TrimSpace(out))
+			requireWorkerRejectsMode(t, c, store, path, tc.binary, tc.diagnostic, rows...)
 		})
 	}
+}
+
+func requireWorkerRejectsMode(t *testing.T, c *authorityCluster, store *authority.Store, path, binary, diagnostic string, rows ...authority.Record) {
+	t.Helper()
+	if binary == "" {
+		t.Skip("set DWE_TEST_LEGACY_WORLDD to an older worldd binary for mixed-version acceptance")
+	}
+	member, err := store.Member(c.ctx, "west")
+	if err != nil {
+		t.Fatal(err)
+	}
+	topology, err := store.TopologyState(c.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := authorityAddresses(t, 1)[0]
+	ctx, cancel := context.WithTimeout(c.ctx, 8*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, binary, "-mesh", path, "-node", "west",
+		"-listen", address, "-advertise", "http://"+address, "-directory", c.directory, "-store", c.store)
+	out, err := command.CombinedOutput()
+	var exit *exec.ExitError
+	if ctx.Err() != nil || !errors.As(err, &exit) || !bytes.Contains(out, []byte(diagnostic)) ||
+		bytes.Contains(out, []byte("mesh worker ready")) {
+		t.Fatalf("incompatible Worker did not clearly fail before serving: %v\n%s", err, out)
+	}
+	if current, err := store.Member(c.ctx, "west"); err != nil || current != member {
+		t.Fatalf("incompatible Worker changed live registration: %+v, %v", current, err)
+	}
+	if current, err := store.TopologyState(c.ctx); err != nil || !reflect.DeepEqual(current, topology) {
+		t.Fatalf("incompatible Worker changed durable topology: %+v, %v", current, err)
+	}
+	for _, row := range rows {
+		if current := failoverRecord(t, c.ctx, store, row.Authority.Entity); !reflect.DeepEqual(current, row) {
+			t.Fatalf("incompatible Worker changed durable authority: %+v", current)
+		}
+	}
+	t.Logf("Worker rejected before registration or writes: %s", bytes.TrimSpace(out))
 }

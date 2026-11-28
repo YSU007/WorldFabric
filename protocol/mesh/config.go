@@ -110,6 +110,9 @@ type Config struct {
 
 	// MotionBarriers fixes the velocity collision geometry of a new durable world.
 	MotionBarriers []foundation.Bounds `json:"motion_barriers,omitempty"`
+
+	// DurableStickyOwnership configures authority to stay with its worker as entities move.
+	DurableStickyOwnership bool `json:"durable_sticky_ownership,omitempty"`
 }
 
 func LoadConfig(path string) (Config, error) {
@@ -253,5 +256,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 			return nil, err
 		}
 	}
-	return (Topology{Version: 1, Bounds: c.Bounds, Assignments: c.Assignments, MotionBarriers: c.MotionBarriers}).Layout()
+	if c.DurableStickyOwnership && (c.BoundaryGhostMargin != 0 || c.BalanceInterval != 0 || len(c.Standby) != 0) {
+		return nil, errors.New("durable_sticky_ownership requires a fixed layout without boundary ghost prefetch or standby nodes")
+	}
+	return (Topology{Version: 1, Bounds: c.Bounds, Assignments: c.Assignments, MotionBarriers: c.MotionBarriers,
+		StickyOwnership: c.DurableStickyOwnership}).Layout()
 }

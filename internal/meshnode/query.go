@@ -45,7 +45,14 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 		bounds = top.value.Bounds
 	}
 	candidates := top.partition.Intersect(nil, bounds)
-	if selection.GlobalKind == "" && len(selection.Regions) != 0 {
+	if top.value.StickyOwnership && len(candidates) != 0 {
+		// Physical coverage cannot identify the authority supplier. Every
+		// assigned worker filters its published replicas by the same selection.
+		candidates = make([]foundation.CellID, 0, len(top.value.Assignments))
+		for _, assignment := range top.value.Assignments {
+			candidates = append(candidates, assignment.Cell)
+		}
+	} else if selection.GlobalKind == "" && len(selection.Regions) != 0 {
 		candidates = slices.DeleteFunc(candidates, func(id foundation.CellID) bool {
 			cell := top.byCell[id].Bounds
 			for _, region := range selection.Regions {
@@ -174,6 +181,11 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 		}
 		if current.revision != top.revision {
 			return nil, ErrTopologyChanging
+		}
+		if top.value.StickyOwnership {
+			if err := n.store.CheckMember(ctx, n.identity()); err != nil {
+				return nil, err
+			}
 		}
 	}
 	results := make([]entity.View, 0, len(byID))

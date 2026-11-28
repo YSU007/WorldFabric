@@ -204,6 +204,12 @@ func (n *Node) applyDurableAt(ctx context.Context, current authority.Record, com
 		if err != nil {
 			return authority.Record{}, err
 		}
+		if top.value.StickyOwnership {
+			if !top.value.Bounds.Owns(command.Vector) {
+				return authority.Record{}, world.ErrOutOfWorld
+			}
+			return n.store.Commit(ctx, n.identity(), current, change)
+		}
 		cell, found := top.partition.Locate(command.Vector)
 		if !found {
 			return authority.Record{}, world.ErrOutOfWorld

@@ -210,6 +210,9 @@ func (s *Store) reserveGeometry(ctx context.Context, plan mesh.TopologyPlan, bal
 	if err != nil {
 		return err
 	}
+	if live.StickyOwnership {
+		return ErrStickyFixedLayout
+	}
 	if live.revision == 0 {
 		return ErrNotFound
 	}

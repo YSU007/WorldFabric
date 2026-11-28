@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 
+	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/ghost"
 	"distributed_world_engine/internal/authority"
@@ -16,6 +17,8 @@ type knownProjection struct {
 }
 
 type publishedProjection struct {
+	// Only the prefix within this length is published. An append may reuse
+	// unused capacity. Replacing or removing rows allocates fresh storage.
 	replicas []ghost.Replica
 }
 
@@ -56,6 +59,11 @@ func (n *Node) installWork(snapshot authority.WorkSnapshot) error {
 func (n *Node) installAt(records []authority.Record, indexed []foundation.EntityID, horizon int64) error {
 	n.projectionMu.Lock()
 	defer n.projectionMu.Unlock()
+	if len(records) == 1 && indexed == nil && horizon == 0 {
+		if handled, err := n.appendFreshProjection(records[0]); handled {
+			return err
+		}
+	}
 	changed := false
 	for _, record := range records {
 		id := record.Authority.Entity
@@ -116,6 +124,36 @@ func (n *Node) installAt(records []authority.Record, indexed []foundation.Entity
 	}
 	n.projection.Store(next)
 	return nil
+}
+
+// appendFreshProjection requires projectionMu. A fresh ID above the visible
+// tail has no prior row to omit or replace.
+func (n *Node) appendFreshProjection(record authority.Record) (bool, error) {
+	id := record.Authority.Entity
+	if _, known := n.known[id]; known || record.Revision <= n.scopeRevision || record.Deleted || !n.owns(record) {
+		return false, nil
+	}
+	var previous []ghost.Replica
+	if current := n.projection.Load(); current != nil {
+		previous = current.replicas
+		if len(previous) > 0 && id <= previous[len(previous)-1].View.ID {
+			return false, nil
+		}
+	}
+	view, err := record.State.PublicView()
+	if err != nil {
+		return true, err
+	}
+	if view.ID != id {
+		return true, entity.ErrInvalid
+	}
+	replica := ghost.Replica{Owner: n.member.Cell, Epoch: record.Authority.Epoch, View: view}
+	if err := n.feed.Add(replica); err != nil {
+		return true, err
+	}
+	n.known[id] = knownProjection{revision: record.Revision, replica: &replica}
+	n.projection.Store(&publishedProjection{replicas: append(previous, replica)})
+	return true, nil
 }
 
 func (n *Node) localReplicas(bounds foundation.Bounds) []ghost.Replica {

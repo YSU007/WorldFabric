@@ -107,6 +107,8 @@ def mesh_config(count, scenario, args):
     if scenario == "mmo":
         if getattr(args, "etcd_leader_read_preference", False):
             config["etcd_leader_read_preference"] = True
+        if getattr(args, "durable_motion_ack_velocity", False):
+            config["durable_motion_ack_velocity"] = True
         interval = hybrid_event_interval_ns(getattr(args, "hybrid_event_ms", None))
         if interval is not None:
             config["hybrid_event_interval"] = interval
@@ -339,9 +341,12 @@ def run_case(args, scenario, workers, binaries):
                     report["etcd_leader_read_preference"] = True
                 if settings.get("event_anchored_plans"):
                     report["event_anchored_plans"] = True
+                if settings.get("durable_motion_ack_velocity"):
+                    report["durable_motion_ack_velocity"] = True
                 if any(key in settings for key in ("hybrid_event_interval", "work_cache_rows", "event_work_marker_delta",
                                                    "durable_event_timer_transfer", "event_anchored_plans",
-                                                   "etcd_leader_read_preference")):
+                                                   "etcd_leader_read_preference",
+                                                   "durable_motion_ack_velocity")):
                     (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
                 if completed.returncode != 0:
@@ -420,6 +425,8 @@ def main():
                         help="reuse acknowledged motion rows under a current revision proof (requires --fused-work-tick-read)")
     parser.add_argument("--etcd-leader-read-preference", action="store_true",
                         help="prefer the observed etcd leader for linearizable MMO reads with exactly three voters")
+    parser.add_argument("--durable-motion-ack-velocity", action="store_true",
+                        help="use acknowledged canonical motion proofs for durable MMO guarded input")
     parser.add_argument("--durable-tick-parallelism", type=int, choices=range(1, 33), metavar="1–32",
                         help="maximum concurrent slow jobs per durable Worker tick (engine default 4)")
     parser.add_argument("--durable-motion-batch-size", type=int, choices=range(64, 95), metavar="64–94",
@@ -458,6 +465,8 @@ def main():
         parser.error("--etcd-quota-backend-bytes must be positive")
     if args.etcd_leader_read_preference and (args.etcd_members != 3 or "mmo" not in args.scenarios):
         parser.error("--etcd-leader-read-preference requires MMO and exactly three etcd voters")
+    if args.durable_motion_ack_velocity and "mmo" not in args.scenarios:
+        parser.error("--durable-motion-ack-velocity requires MMO with a durable authority store")
     if not 0 <= args.work_cache_rows <= 16384 or (args.work_cache_rows and not args.revisioned_work_index):
         parser.error("--work-cache-rows must be zero or 1–16384 with --revisioned-work-index")
     if args.event_work_marker_delta and ("slg" not in args.scenarios or not args.revisioned_work_index):

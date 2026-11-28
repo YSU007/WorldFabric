@@ -1,0 +1,180 @@
+off 2026-11-28T16:33:43+0800
+A1 started (volume)
+A1 exited 1
+on 2026-11-28T16:36:47+0800
+A1 started (volume)
+A1 exited 1
+Traceback (most recent call last):
+  File "/private/tmp/dwe-velocity-proof.FVy6DN/verify_mmo_motion_ack_pair.py", line 191, in <module>
+    main()
+    ~~~~^^
+  File "/private/tmp/dwe-velocity-proof.FVy6DN/verify_mmo_motion_ack_pair.py", line 168, in main
+    control, treatment = arm(args.control, False), arm(args.treatment, True)
+                         ~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/dwe-velocity-proof.FVy6DN/verify_mmo_motion_ack_pair.py", line 107, in arm
+    trial = wal.read_trial(root, "A1", build, False, 8)
+  File "/private/tmp/dwe-velocity-proof.FVy6DN/work/tools/verify_wal_media.py", line 388, in read_trial
+    workload = check_workload(run, read(capacity / 'bot-schedule.json'), worker_count)
+  File "/private/tmp/dwe-velocity-proof.FVy6DN/work/tools/verify_wal_media.py", line 307, in check_workload
+    require(rounds > 0 and run['rounds_completed'] == rounds and run['round_schedule'] ==
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            {'started': rounds, 'missed': 0, 'interrupted': 0, 'overran_slot': 0}, 'fixed-offer rounds incomplete')
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/dwe-velocity-proof.FVy6DN/work/tools/verify_wal_media.py", line 27, in require
+    raise ValueError(detail)
+ValueError: fixed-offer rounds incomplete
+
+The strict fixed-offer evaluator rejected non-completed slots. The diagnostic verifier retained both gates, verified equal planned workload, checked the real emitted inputs separately, and independently aggregated the in-window metrics.
+Slowest 11.936057500 -> 12.548507505 Hz (5.131091278% increase); input P99 185113229 -> 158586896 ns (14.329787851% decrease).
+Both changes agree under Decimal differences and exact Fraction ratios. Accepted outcomes: 22938 hits, 920 no-proof, zero compare fallback, inapplicable or unknown during the counter window.
+
+focused
+=== RUN   TestMotionVelocityProofKeepsCanonicalMigrationAndReceipt
+--- PASS: TestMotionVelocityProofKeepsCanonicalMigrationAndReceipt (0.00s)
+=== RUN   TestMotionVelocityProofComparesEveryFenceAndMissingReceipt
+=== RUN   TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/record
+=== RUN   TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/member
+=== RUN   TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/topology
+=== RUN   TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/matching-receipt
+=== RUN   TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/changed-receipt
+--- PASS: TestMotionVelocityProofComparesEveryFenceAndMissingReceipt (0.00s)
+    --- PASS: TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/record (0.00s)
+    --- PASS: TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/member (0.00s)
+    --- PASS: TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/topology (0.00s)
+    --- PASS: TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/matching-receipt (0.00s)
+    --- PASS: TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/changed-receipt (0.00s)
+=== RUN   TestMotionVelocityProofRequiresPositiveRevisionAcknowledgement
+=== RUN   TestMotionVelocityProofRequiresPositiveRevisionAcknowledgement/unknown
+=== RUN   TestMotionVelocityProofRequiresPositiveRevisionAcknowledgement/absent
+=== RUN   TestMotionVelocityProofRequiresPositiveRevisionAcknowledgement/old
+--- PASS: TestMotionVelocityProofRequiresPositiveRevisionAcknowledgement (0.00s)
+    --- PASS: TestMotionVelocityProofRequiresPositiveRevisionAcknowledgement/unknown (0.00s)
+    --- PASS: TestMotionVelocityProofRequiresPositiveRevisionAcknowledgement/absent (0.00s)
+    --- PASS: TestMotionVelocityProofRequiresPositiveRevisionAcknowledgement/old (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	0.252s
+=== RUN   TestGuardedMMOVelocityRemainsAtomicWithOneConfiguredIngress
+--- PASS: TestGuardedMMOVelocityRemainsAtomicWithOneConfiguredIngress (0.00s)
+=== RUN   TestMMOAcknowledgedMotionVelocityInput
+=== RUN   TestMMOAcknowledgedMotionVelocityInput/acknowledged
+=== RUN   TestMMOAcknowledgedMotionVelocityInput/unknown
+--- PASS: TestMMOAcknowledgedMotionVelocityInput (0.00s)
+    --- PASS: TestMMOAcknowledgedMotionVelocityInput/acknowledged (0.00s)
+    --- PASS: TestMMOAcknowledgedMotionVelocityInput/unknown (0.00s)
+=== RUN   TestMotionVelocityProofGenerationExpiresAndConsumesOnce
+--- PASS: TestMotionVelocityProofGenerationExpiresAndConsumesOnce (0.00s)
+=== RUN   TestGuardedMMOVelocityUsesOneWorkerCallAndDoesNotReplayUnknown
+--- PASS: TestGuardedMMOVelocityUsesOneWorkerCallAndDoesNotReplayUnknown (0.00s)
+=== RUN   TestGuardedMMOVelocityRefreshesAfterAuthorityMoves
+--- PASS: TestGuardedMMOVelocityRefreshesAfterAuthorityMoves (0.01s)
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/cold
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/stale
+--- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh (0.01s)
+    --- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/cold (0.00s)
+    --- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/stale (0.01s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	0.428s
+testing: warning: no tests to run
+PASS
+ok  	distributed_world_engine/protocol/mesh	0.233s [no tests to run]
+
+focused-race
+=== RUN   TestMotionVelocityProofKeepsCanonicalMigrationAndReceipt
+--- PASS: TestMotionVelocityProofKeepsCanonicalMigrationAndReceipt (0.01s)
+=== RUN   TestMotionVelocityProofComparesEveryFenceAndMissingReceipt
+=== RUN   TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/record
+=== RUN   TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/member
+=== RUN   TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/topology
+=== RUN   TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/matching-receipt
+=== RUN   TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/changed-receipt
+--- PASS: TestMotionVelocityProofComparesEveryFenceAndMissingReceipt (0.01s)
+    --- PASS: TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/record (0.00s)
+    --- PASS: TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/member (0.00s)
+    --- PASS: TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/topology (0.00s)
+    --- PASS: TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/matching-receipt (0.00s)
+    --- PASS: TestMotionVelocityProofComparesEveryFenceAndMissingReceipt/changed-receipt (0.00s)
+=== RUN   TestMotionVelocityProofRequiresPositiveRevisionAcknowledgement
+=== RUN   TestMotionVelocityProofRequiresPositiveRevisionAcknowledgement/unknown
+=== RUN   TestMotionVelocityProofRequiresPositiveRevisionAcknowledgement/absent
+=== RUN   TestMotionVelocityProofRequiresPositiveRevisionAcknowledgement/old
+--- PASS: TestMotionVelocityProofRequiresPositiveRevisionAcknowledgement (0.00s)
+    --- PASS: TestMotionVelocityProofRequiresPositiveRevisionAcknowledgement/unknown (0.00s)
+    --- PASS: TestMotionVelocityProofRequiresPositiveRevisionAcknowledgement/absent (0.00s)
+    --- PASS: TestMotionVelocityProofRequiresPositiveRevisionAcknowledgement/old (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	2.001s
+=== RUN   TestGuardedMMOVelocityRemainsAtomicWithOneConfiguredIngress
+--- PASS: TestGuardedMMOVelocityRemainsAtomicWithOneConfiguredIngress (0.02s)
+=== RUN   TestMMOAcknowledgedMotionVelocityInput
+=== RUN   TestMMOAcknowledgedMotionVelocityInput/acknowledged
+=== RUN   TestMMOAcknowledgedMotionVelocityInput/unknown
+--- PASS: TestMMOAcknowledgedMotionVelocityInput (0.02s)
+    --- PASS: TestMMOAcknowledgedMotionVelocityInput/acknowledged (0.01s)
+    --- PASS: TestMMOAcknowledgedMotionVelocityInput/unknown (0.01s)
+=== RUN   TestMotionVelocityProofGenerationExpiresAndConsumesOnce
+--- PASS: TestMotionVelocityProofGenerationExpiresAndConsumesOnce (0.00s)
+=== RUN   TestGuardedMMOVelocityUsesOneWorkerCallAndDoesNotReplayUnknown
+--- PASS: TestGuardedMMOVelocityUsesOneWorkerCallAndDoesNotReplayUnknown (0.01s)
+=== RUN   TestGuardedMMOVelocityRefreshesAfterAuthorityMoves
+--- PASS: TestGuardedMMOVelocityRefreshesAfterAuthorityMoves (0.03s)
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/cold
+=== RUN   TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/stale
+--- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh (0.03s)
+    --- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/cold (0.01s)
+    --- PASS: TestGuardedMMOVelocityRejectsDefeatAfterOwnerRefresh/stale (0.02s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	1.636s
+testing: warning: no tests to run
+PASS
+ok  	distributed_world_engine/protocol/mesh	1.467s [no tests to run]
+
+native-first
+=== RUN   TestNativeGuardedVelocityUsesAcknowledgedMotionProof
+    motion_velocity_proof_test.go:66: native acknowledged motion hits=0, err=metrics HTTP 404
+    mesh_test.go:309: east logs:
+        2026/11/28 15:59:38 INFO mesh worker ready node=east address=127.0.0.1:53554
+    mesh_test.go:309: west logs:
+        2026/11/28 15:59:38 INFO mesh worker ready node=west address=127.0.0.1:53553
+    mesh_test.go:309: coordinator logs:
+        2026/11/28 15:59:37 INFO coordinator listening address=127.0.0.1:53552
+    mesh_test.go:309: etcd logs:
+        {"level":"warn","ts":"2026-11-28T15:59:36.711943+0800","caller":"embed/config.go:956","msg":"Running http and grpc server on single port. This is not recommended for production."}
+        {"level":"warn","ts":"2026-11-28T15:59:36.712077+0800","caller":"embed/config.go:956","msg":"Running http and grpc server on single port. This is not recommended for production."}
+        {"level":"warn","ts":"2026-11-28T15:59:36.804345+0800","caller":"auth/store.go:1137","msg":"simple token is not cryptographically signed"}
+        {"level":"warn","ts":"2026-11-28T15:59:36.831737+0800","caller":"etcdserver/metrics.go:205","msg":"failed to get file descriptor usage","error":"cannot get FDUsage on darwin"}
+        {"level":"warn","ts":"2026-11-28T15:59:36.900098+0800","caller":"etcdserver/server.go:2206","msg":"Failed to detect schema version","error":"missing term information"}
+        {"level":"error","ts":"2026-11-28T15:59:36.900133+0800","caller":"version/monitor.go:120","msg":"failed to update storage version","cluster-version":"3.7.0","error":"cannot detect storage schema version: missing term information","stacktrace":"go.etcd.io/etcd/server/v3/etcdserver/version.(*Monitor).UpdateStorageVersionIfNeeded\n\tgo.etcd.io/etcd/server/v3/etcdserver/version/monitor.go:120\ngo.etcd.io/etcd/server/v3/etcdserver.(*EtcdServer).monitorStorageVersion\n\tgo.etcd.io/etcd/server/v3/etcdserver/server.go:2247\ngo.etcd.io/etcd/server/v3/etcdserver.(*EtcdServer).GoAttach.func1\n\tgo.etcd.io/etcd/server/v3/etcdserver/server.go:2428"}
+--- FAIL: TestNativeGuardedVelocityUsesAcknowledgedMotionProof (2.73s)
+FAIL
+FAIL	distributed_world_engine/tests/distributed	3.213s
+FAIL
+
+native
+=== RUN   TestNativeGuardedVelocityUsesAcknowledgedMotionProof
+    motion_velocity_proof_test.go:87: guarded stop hit acknowledged motion proof once, preserving canonical fence and one replayable native receipt
+--- PASS: TestNativeGuardedVelocityUsesAcknowledgedMotionProof (3.01s)
+PASS
+ok  	distributed_world_engine/tests/distributed	3.494s
+
+native-race
+=== RUN   TestNativeGuardedVelocityUsesAcknowledgedMotionProof
+    motion_velocity_proof_test.go:87: guarded stop hit acknowledged motion proof once, preserving canonical fence and one replayable native receipt
+--- PASS: TestNativeGuardedVelocityUsesAcknowledgedMotionProof (2.95s)
+PASS
+ok  	distributed_world_engine/tests/distributed	4.446s
+
+tooling
+test_cadence_keeps_proof_outcomes_and_lock_duration (capacity_motion_ack_velocity_test.MotionAckVelocityCapacityTests.test_cadence_keeps_proof_outcomes_and_lock_duration) ... ok
+test_mesh_flag_is_opt_in_for_mmo (capacity_motion_ack_velocity_test.MotionAckVelocityCapacityTests.test_mesh_flag_is_opt_in_for_mmo) ... ok
+test_slg_only_rejected_before_launch (capacity_motion_ack_velocity_test.MotionAckVelocityCapacityTests.test_slg_only_rejected_before_launch) ... ok
+test_wal_pair_changes_one_option (capacity_motion_ack_velocity_test.MotionAckVelocityCapacityTests.test_wal_pair_changes_one_option) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.006s
+
+OK
+
+verifier-smoke
+two-method positive sample, monotonicity rejection, exact raw Prometheus and in-window proof/hold reconciliation PASS

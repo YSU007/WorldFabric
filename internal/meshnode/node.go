@@ -54,6 +54,7 @@ type Node struct {
 	writes            sync.Mutex // ephemeral mutation and publication
 	tickMu            sync.Mutex
 	motionMu          sync.RWMutex
+	velocityProofs    motionVelocityProofs
 	motionConstraint  movement.Constraint
 	authorityWrites   [authorityWriteStripes]sync.Mutex
 	load              loadCounters
@@ -87,6 +88,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 	if len(config.StoreEndpoints) == 0 {
 		if config.BoundaryGhostMargin != 0 {
 			return nil, fmt.Errorf("%w: boundary_ghost_margin requires an authority store", ErrPersistentMode)
+		}
+		if config.DurableMotionAckVelocity {
+			return nil, fmt.Errorf("%w: durable_motion_ack_velocity requires an authority store", ErrPersistentMode)
 		}
 		if config.EtcdLeaderReadPreference {
 			return nil, fmt.Errorf("%w: etcd_leader_read_preference requires an authority store", ErrPersistentMode)

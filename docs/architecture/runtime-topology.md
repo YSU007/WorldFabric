@@ -2,7 +2,7 @@
 
 本地 Space 提供 `Topology` 与 `ApplyTopology`，按版本发布独立几何快照。Real/Ghost 索引在原布局可用时验证并准备，提交时整体替换。Chunk 与计时器保持同一键。Cell 被删除后，原 Cell 观察游标在相同区域和授权下使用 Space 查询。
 
-Durable mesh 的活动拓扑保存在权威 KV。Worker 由 `assignments` 或 `standby` 配置中固定的 Node/Cell 对启动。后台清退可通过一笔拓扑计划将同 Cell 指派给另一已注册 standby，再关闭旧进程。所有最新布局仍精确覆盖世界，可提交 BSP、四叉、边界移动和稳定 Chunk 对齐布局。
+Durable mesh 的活动拓扑保存在权威 KV。Worker 可按原配置中的 `assignments` 或 `standby` 启动，也可按管理员预留的动态 Node/Cell 启动。动态注册固定 Cell 和可选 Zone。任一公开布局仍须精确覆盖世界，可提交 BSP、四叉、边界移动和稳定 Chunk 对齐布局。 [动态注册、清退和退役](../../deployments/ha/README.md#动态-worker-注册与退役)
 
 备用进程与当前布局通过管理 API 组合。设置区别于客户端和内部令牌的 `admin_token`，读取 `GET /v3/topology` 获取版本，向 `POST /v3/topology` 提交 `id`、`expected_version` 与完整 `assignments`。权威更新、实体 Epoch 与计划回执共享 CAS。每次读看同一布局版本，并以该版本隔离区域缓存。网络查询在切换竞争时可返回临时不可用。
 

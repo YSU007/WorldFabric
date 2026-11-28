@@ -173,7 +173,7 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 		assignment.Bounds = cell.Bounds
 		request.Assignments = append(request.Assignments, assignment)
 	}
-	if err := n.checkTopologyAssignments(request); err != nil {
+	if err := n.checkTopologyAssignments(ctx, request); err != nil {
 		return mesh.Topology{}, err
 	}
 	participants := []mesh.Member{measured[plan.Cell]}

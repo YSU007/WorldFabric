@@ -97,6 +97,13 @@ func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64, w
 		if fence.Revision != 0 {
 			return ErrFenced
 		}
+		admission, admissionRevision, err := s.readNodeAdmission(ctx, s.kv.Get, actor.Node)
+		if err != nil {
+			return err
+		}
+		if admissionRevision != 0 && (admission.Retired || admission.Cell != member.Cell) {
+			return ErrFenced
+		}
 		old, value, err := s.memberValue(ctx, actor.Node)
 		if err != nil {
 			return err
@@ -115,7 +122,8 @@ func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64, w
 		} else if found {
 			return ErrFenced
 		}
-		checks := []authoritykv.Check{{Key: key, Revision: value.Revision}, {Key: retired}, schema, fence}
+		checks := []authoritykv.Check{{Key: key, Revision: value.Revision}, {Key: retired}, schema, fence,
+			{Key: s.nodeAdmissionKey(actor.Node), Revision: admissionRevision}}
 		writes := []authoritykv.Write{{Key: key, Data: data, LeaseID: leaseID}}
 		if leaseID != 0 {
 			writes = append(writes, authoritykv.Write{Key: retired, Data: []byte{1}},

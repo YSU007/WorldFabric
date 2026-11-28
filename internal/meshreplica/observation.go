@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/ghost"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -303,6 +304,46 @@ func (c *ObservationCache) release(key regionKey, region *retainedRegion) {
 	if region.contacted {
 		c.onRelease(region.source, region.leaseID)
 	}
+}
+
+// FreshRectangle reads a complete contribution covered by a committed,
+// fresh rectangular hold. The returned replicas are caller-owned copies.
+func (c *ObservationCache) FreshRectangle(observer string, source RegionSource, retained, want foundation.Bounds) ([]ghost.Replica, bool) {
+	if !want.Valid() || !retained.Contains(want.Min) || !retained.Contains(want.Max) {
+		return nil, false
+	}
+	key := selectedRegionKey(source.Key, mesh.ReplicaRequest{Bounds: retained})
+	c.mu.Lock()
+	state := c.observers[observer]
+	now := c.now()
+	if state == nil || state.closed || !now.Before(state.expires) {
+		c.mu.Unlock()
+		return nil, false
+	}
+	region := state.current[key]
+	if region == nil || region.source != source {
+		c.mu.Unlock()
+		return nil, false
+	}
+	c.cache.mu.Lock()
+	entry := region.entry
+	element := c.cache.entries[key]
+	age := now.Sub(entry.refreshed)
+	fresh := element != nil && element.Value == entry && entry.view != nil &&
+		entry.view.generation == source.Peer.Incarnation && !entry.forceReset && c.cache.maxAge > 0 && age >= 0 && age < c.cache.maxAge
+	view := entry.view
+	c.cache.mu.Unlock()
+	c.mu.Unlock()
+	if !fresh {
+		return nil, false
+	}
+	var replicas []ghost.Replica
+	for _, row := range view.views {
+		if want.Contains(row.View.Position) {
+			replicas = append(replicas, row.Clone())
+		}
+	}
+	return replicas, true
 }
 
 // Sweep reclaims local state by TTL and by confirmed source generation.

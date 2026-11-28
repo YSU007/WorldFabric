@@ -54,6 +54,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		c.writeMotionLockWaitMetrics(out)
 		c.motionBatches.writeMetrics(out)
 	}
+	if n.boundaryGhosts != nil {
+		n.boundaryGhosts.writeMetrics(out)
+	}
 	if n.leaderReadStore != nil {
 		active := 0
 		if n.leaderReadStore.LeaderReadHintActive() {

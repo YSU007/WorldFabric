@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"time"
 
@@ -99,6 +100,9 @@ type Config struct {
 	EtcdLeaderReadPreference  bool `json:"etcd_leader_read_preference,omitempty"`
 	EventAnchoredPlans        bool `json:"event_anchored_plans,omitempty"`
 
+	// BoundaryGhostMargin extends each durable Worker's replica interest outside its Cell.
+	BoundaryGhostMargin float64 `json:"boundary_ghost_margin,omitempty"`
+
 	// MotionBarriers fixes the velocity collision geometry of a new durable world.
 	MotionBarriers []foundation.Bounds `json:"motion_barriers,omitempty"`
 }
@@ -141,6 +145,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 		c.TickInterval <= 0 || c.EventLimit <= 0 || c.HistoryLimit <= 0 ||
 		c.CacheLimit <= 0 || c.CacheMaxAge <= 0 || c.ChunkCacheBytes < 0 || c.ChunkCacheBytes > maxChunkCacheBytes {
 		return nil, errors.New("invalid mesh configuration")
+	}
+	if c.BoundaryGhostMargin < 0 || math.IsNaN(c.BoundaryGhostMargin) || math.IsInf(c.BoundaryGhostMargin, 0) {
+		return nil, errors.New("boundary_ghost_margin must be finite and nonnegative")
 	}
 	if c.HybridEventInterval < 0 || (c.HybridEventInterval > 0 && c.SimulationMode != simulation.Hybrid) {
 		return nil, errors.New("hybrid_event_interval must be positive and requires simulation_mode hybrid when set")

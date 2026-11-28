@@ -46,6 +46,10 @@ func TestNativeStickyMotionPageStandbyRecoversLatestPageAndGatewaySessions(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
+	workSchema, found, err := kv.Get(ctx, prefix+"work-schema")
+	if err != nil || !found || !slices.Equal(workSchema.Data, []byte{2}) {
+		t.Fatalf("expected revisioned work schema v2 for sticky marker delta: %+v %v", workSchema, err)
+	}
 	primaryMember, err := store.Member(ctx, "west")
 	if err != nil {
 		t.Fatal(err)
@@ -151,14 +155,15 @@ func TestNativeStickyMotionPageStandbyRecoversLatestPageAndGatewaySessions(t *te
 					}
 				}
 			}
-			matches := 0
+			matches, current := 0, false
 			for _, position := range frame.Positions {
-				if position.Entity == id && position.Position.X >= minimum.State.Position.X &&
-					position.Position.Y == 0 && position.Version >= minimum.State.ViewVersion {
+				if position.Entity == id {
 					matches++
+					current = position.Position.X >= minimum.State.Position.X &&
+						position.Position.Y == 0 && position.Version >= minimum.State.ViewVersion
 				}
 			}
-			if matches != 1 || stream.ack == 0 {
+			if matches != 1 || !current || stream.ack == 0 {
 				return fmt.Errorf("waiting for one live traveler projection, got %d", matches)
 			}
 			return nil

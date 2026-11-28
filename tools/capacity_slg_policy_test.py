@@ -11,10 +11,12 @@ import capacity
 
 class CapacitySLGPolicyTests(unittest.TestCase):
     def test_cache_flags_reach_durable_slg_configuration_and_report(self):
-        options = ((False, False, False, False), (True, False, False, False),
-                   (True, True, False, False), (True, True, True, False), (True, True, True, True))
-        for timer, settled, deadline, watch in options:
-            with self.subTest(timer=timer, settled=settled, deadline=deadline, watch=watch), TemporaryDirectory() as tmp:
+        options = ((False, False, False, False, False), (True, False, False, False, False),
+                   (True, True, False, False, False), (True, True, True, False, False),
+                   (True, True, True, True, False), (True, True, True, True, True))
+        for timer, settled, deadline, watch, cohorts in options:
+            with self.subTest(timer=timer, settled=settled, deadline=deadline, watch=watch,
+                              cohorts=cohorts), TemporaryDirectory() as tmp:
                 settings = []
                 output = Path(tmp) / "out"
                 args = ["capacity", "--output", str(output), "--workers", "1", "--scenarios", "slg",
@@ -27,6 +29,8 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                     args.append("--event-deadline-work-index")
                 if watch:
                     args.append("--event-work-marker-watch")
+                if cohorts:
+                    args.extend(("--durable-event-timer-transfer", "--durable-event-timer-cohorts"))
 
                 @contextmanager
                 def worker(command, _log):
@@ -50,7 +54,8 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                 self.assertIs(settings[0]["revisioned_work_index"], True)
                 expected = {"event_work_marker_delta": True}
                 for flag, enabled in (("event_timer_work_cache", timer), ("event_settled_work_cache", settled),
-                                      ("event_deadline_work_index", deadline), ("event_work_marker_watch", watch)):
+                                      ("event_deadline_work_index", deadline), ("event_work_marker_watch", watch),
+                                      ("durable_event_timer_transfer", cohorts), ("durable_event_timer_cohorts", cohorts)):
                     if enabled:
                         self.assertIs(settings[0][flag], True)
                         expected[flag] = True
@@ -70,6 +75,21 @@ class CapacitySLGPolicyTests(unittest.TestCase):
             self.assertEqual(raised.exception.code, 2)
             self.assertIn("--event-deadline-work-index requires", stderr.getvalue())
             self.assertFalse(output.exists())
+
+    def test_timer_cohorts_require_deadline_index_and_direct_transfer_before_starting(self):
+        flags = ("--event-deadline-work-index", "--durable-event-timer-transfer")
+        for only in flags:
+            with self.subTest(only=only), TemporaryDirectory() as tmp:
+                output = Path(tmp) / "out"
+                args = ["capacity", "--output", str(output), "--scenarios", "slg", "--revisioned-work-index",
+                        "--event-work-marker-delta", "--event-timer-work-cache", "--event-settled-work-cache",
+                        "--durable-event-timer-cohorts", only]
+                stderr = StringIO()
+                with patch("sys.argv", args), redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+                    capacity.main()
+                self.assertEqual(raised.exception.code, 2)
+                self.assertIn("--durable-event-timer-cohorts requires", stderr.getvalue())
+                self.assertFalse(output.exists())
 
     def test_settled_cache_requires_timer_cache_before_starting(self):
         with TemporaryDirectory() as tmp:

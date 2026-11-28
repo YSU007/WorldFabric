@@ -264,6 +264,20 @@ dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 2
         metrics = _worker_metrics(tick + data + b'dwe_world_work_tick_deadline_index_total{kind="success"} 18\n')
         self.assertIsNone(metrics["work_tick_deadline_index"]["success"])
 
+    def test_timer_cohort_source_counters_and_target_routes_are_separate(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        self.assertNotIn("timer_cohort_batches", _worker_metrics(tick))
+        metrics = _worker_metrics(tick + (
+            b"dwe_world_handoff_batches_total 2\n"
+            b"dwe_world_handoff_batched_entities_total 9007199254740993\n"
+            b"dwe_world_handoff_batch_recoveries_total 1\n"
+            b'dwe_http_requests_total{method="POST",route="/internal/v5/ready-timer-cohort",status="2xx"} 3\n'
+            b'dwe_http_requests_total{method="POST",route="/internal/v5/activate-timer-cohort",status="4xx"} 1\n'
+            b'dwe_http_requests_total{method="POST",route="/internal/v2/activate",status="2xx"} 14\n'))
+        self.assertEqual(metrics["timer_cohort_batches"],
+                         {"batches": 2, "batched_entities": 9007199254740993, "recoveries": 1})
+        self.assertEqual(metrics["timer_cohort_routes"], {"ready_2xx": 3, "activate_4xx": 1})
+
     def test_replica_lease_gauges_are_optional_and_preserve_zero(self):
         tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
         self.assertNotIn("replica_leases", _worker_metrics(tick))

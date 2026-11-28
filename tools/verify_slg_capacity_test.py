@@ -196,6 +196,45 @@ class SLGCapacityTest(unittest.TestCase):
                                                   event_settled_work_cache=True, event_deadline_work_index=expected)
                     self.assertEqual(issue in checked['issues'], mismatch, checked['issues'])
 
+    def test_timer_cohort_fixture_exact_flag_and_report_provenance(self):
+        flag = '--durable-event-timer-cohorts'
+        support = {'event_work_marker_delta': True, 'event_timer_work_cache': True,
+                   'event_settled_work_cache': True, 'event_deadline_work_index': True,
+                   'durable_event_timer_transfer': True}
+        for missing in ('event_deadline_work_index', 'durable_event_timer_transfer'):
+            with self.subTest(missing=missing), self.assertRaisesRegex(ValueError, f'{flag} requires'):
+                driver.slg_capacity_args('intermediate', **(support | {missing: False}), durable_event_timer_cohorts=True)
+        control = driver.slg_capacity_args('intermediate', **support)
+        self.assertEqual(driver.slg_capacity_args('intermediate', **support, durable_event_timer_cohorts=True),
+                         control + [flag])
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            capacity = root / 'A1/capacity/slg-8'
+            capacity.mkdir(parents=True)
+            report = capacity / 'report.json'
+            issue = 'SLG durable timer cohorts differ from the verified offer'
+            for fields, enabled, mismatch in (({}, False, False), ({}, True, True),
+                                              ({'durable_event_timer_cohorts': 1}, True, True),
+                                              ({'durable_event_timer_cohorts': True}, True, False),
+                                              ({'durable_event_timer_cohorts': True}, False, True)):
+                with self.subTest(fields=fields, enabled=enabled):
+                    report.write_text(json.dumps(support | fields))
+                    result = verify.verify_trial(root, 'intermediate', durable_event_timer_cohorts=enabled)
+                    self.assertEqual(issue in result['issues'], mismatch)
+            (capacity / 'etcd-layout.json').write_text(json.dumps({'wal_root': '/bench-wal'}))
+            command = control + [flag]
+            with (patch.object(verify.wal, 'check_cluster', return_value={}),
+                  patch.object(verify.wal, 'check_mounts', return_value=({}, command)),
+                  patch.object(verify.wal, 'storage_samples', return_value={})):
+                verify.check_slg_storage(root, capacity, {}, 'intermediate', 10, 11, **support,
+                                         durable_event_timer_cohorts=True)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(root, capacity, {}, 'intermediate', 10, 11, **support)
+                command.pop()
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(root, capacity, {}, 'intermediate', 10, 11, **support,
+                                             durable_event_timer_cohorts=True)
+
     def test_exact_setup_cameras_and_march_conservation_for_both_presets(self):
         for size, static, troops in (('intermediate', 10000, 1000), ('standard', 100000, 10000)):
             with self.subTest(size=size):
@@ -511,6 +550,44 @@ class SLGCapacityTest(unittest.TestCase):
             self.assertEqual(verify.check_deadline_index(capacity, 10, 110, coverage, False)['issues'], [])
             with self.assertRaisesRegex(ValueError, 'incomplete deadline index counters'):
                 verify.check_deadline_index(capacity, 10, 110, coverage, True)
+
+    def test_timer_cohort_attribution_retains_zero_and_rejects_off_arm_activity(self):
+        empty = {'batches': 0, 'batched_entities': 0, 'recoveries': 0}
+        busy = {'batches': 2, 'batched_entities': 5, 'recoveries': 1}
+        def row(at, counts, **routes):
+            return {'worker': 'node-0', 'started_unix_ns': at, 'ended_unix_ns': at + 1,
+                    'timer_cohort_batches': counts, 'timer_cohort_routes': routes}
+
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            samples = path / 'worker-ticks.jsonl'
+            coverage = {'node-0': {'covered_ns': 60}}
+            records = [row(1, busy), row(20, empty), row(80, empty), row(150, busy)]
+            def write():
+                samples.write_text(''.join(json.dumps(e) + '\n' for e in records))
+
+            write()
+            selected = verify.check_timer_cohorts(path, 10, 110, coverage, True)
+            self.assertEqual(selected['issues'], [])
+            self.assertFalse(selected['source_batches_observed'])
+            self.assertEqual(selected['source_totals'], empty)
+            self.assertEqual(verify.check_timer_cohorts(path, 10, 110, coverage, False)['issues'], [])
+
+            records[2] = row(80, busy, ready_2xx=2, activate_4xx=1)
+            write()
+            selected = verify.check_timer_cohorts(path, 10, 110, coverage, True)
+            self.assertEqual(selected['issues'], [])
+            self.assertTrue(selected['source_batches_observed'])
+            self.assertEqual(selected['source_totals'], busy)
+            self.assertEqual(selected['workers']['node-0']['target_http'],
+                             {'ready': {'2xx': 2}, 'activate': {'4xx': 1}})
+            self.assertEqual(verify.check_timer_cohorts(path, 10, 110, coverage, False)['issues'],
+                             ['node-0: timer cohort activity in the control arm'])
+
+            records[1] = row(20, busy, ready_2xx=3)
+            write()
+            with self.assertRaisesRegex(ValueError, 'ready_2xx reset'):
+                verify.check_timer_cohorts(path, 10, 110, coverage, True)
 
     def test_optional_process_loss_keeps_exact_etcd_proof(self):
         def etcd_rows(voter, index):

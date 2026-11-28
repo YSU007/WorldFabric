@@ -16,7 +16,7 @@ type cut struct {
 }
 
 func (p Policy) planSplit(layout *partition.Fixed, cells []partition.Cell, loads map[foundation.CellID]measured,
-	targets []SplitTarget, now time.Time,
+	targets []SplitTarget, now time.Time, measuredSplit bool,
 ) PlacementPlan {
 	var best PlacementPlan
 	for _, cell := range cells {
@@ -28,8 +28,8 @@ func (p Policy) planSplit(layout *partition.Fixed, cells []partition.Cell, loads
 		if cell.Bounds.Max.X-cell.Bounds.Min.X < cell.Bounds.Max.Y-cell.Bounds.Min.Y {
 			first, second = second, first
 		}
-		cuts := p.cuts(cell.Bounds, source.Histogram, first)
-		cuts = append(cuts, p.cuts(cell.Bounds, source.Histogram, second)...)
+		cuts := p.cuts(cell.Bounds, source.Histogram, first, measuredSplit)
+		cuts = append(cuts, p.cuts(cell.Bounds, source.Histogram, second, measuredSplit)...)
 		for _, target := range targets {
 			if _, occupied := layout.BoundsOf(target.Cell); occupied || !p.cool(target.LastChanged, now) {
 				continue
@@ -51,7 +51,7 @@ func (p Policy) planSplit(layout *partition.Fixed, cells []partition.Cell, loads
 	return best
 }
 
-func (p Policy) cuts(bounds foundation.Bounds, histogram []Sample, axis partition.Axis) []cut {
+func (p Policy) cuts(bounds foundation.Bounds, histogram []Sample, axis partition.Axis, measuredSplit bool) []cut {
 	low, high, side := bounds.Min.X, bounds.Max.X, bounds.Max.Y-bounds.Min.Y
 	if axis == partition.AxisY {
 		low, high, side = bounds.Min.Y, bounds.Max.Y, bounds.Max.X-bounds.Min.X
@@ -66,6 +66,9 @@ func (p Policy) cuts(bounds foundation.Bounds, histogram []Sample, axis partitio
 	}
 
 	samples := orderSamples(histogram, axis)
+	if measuredSplit && len(samples) == 0 {
+		return nil
+	}
 	prefix := make([]float64, len(samples)+1)
 	positions := make([]float64, 0, len(samples)+3)
 	positions = append(positions, midpoint(low, high), first, last)

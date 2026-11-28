@@ -39,7 +39,11 @@ func (n *Node) offloadHandlers(mux *http.ServeMux) {
 // OffloadAuthority explicitly moves one sticky entity's authority to an
 // assigned Worker. Routing and terminal replay do not depend on its position.
 func (n *Node) OffloadAuthority(ctx context.Context, request mesh.AuthorityOffloadRequest) (mesh.AuthorityOffloadResult, error) {
-	if err := n.validateOffload(request); err != nil {
+	return n.offloadAuthority(ctx, request, 0)
+}
+
+func (n *Node) offloadAuthority(ctx context.Context, request mesh.AuthorityOffloadRequest, balanceRevision int64) (mesh.AuthorityOffloadResult, error) {
+	if err := n.validateOffload(request, balanceRevision); err != nil {
 		return mesh.AuthorityOffloadResult{}, err
 	}
 	if result, terminal, err := n.offloadOutcome(ctx, request); terminal || err != nil {
@@ -56,7 +60,7 @@ func (n *Node) OffloadAuthority(ctx context.Context, request mesh.AuthorityOfflo
 		return n.finishOffload(ctx, request, ErrStaleAuthority)
 	}
 
-	routed := mesh.RoutedAuthorityOffloadRequest{Authority: current.Authority, Fencing: current.Fencing, Request: request}
+	routed := mesh.RoutedAuthorityOffloadRequest{Authority: current.Authority, Fencing: current.Fencing, BalanceRevision: balanceRevision, Request: request}
 	if n.owns(current) {
 		return n.offloadLocal(ctx, routed)
 	}
@@ -79,12 +83,14 @@ func (n *Node) OffloadAuthority(ctx context.Context, request mesh.AuthorityOfflo
 	return result, nil
 }
 
-func (n *Node) validateOffload(request mesh.AuthorityOffloadRequest) error {
+func (n *Node) validateOffload(request mesh.AuthorityOffloadRequest, balanceRevision int64) error {
 	switch {
 	case n.store == nil:
 		return ErrPersistentMode
 	case !n.config.DurableStickyOwnership:
 		return authority.ErrStickyOffloadRequired
+	case !authority.ValidStickyBalanceMigrationID(n.config.DurableStickyBalance, balanceRevision, request.Entity, request.MigrationID):
+		return entity.ErrInvalid
 	case request.Entity == 0, request.SourceEpoch == 0, request.TargetNode == "", request.TargetCell == "",
 		len(request.TargetNode) > 256, len(request.TargetCell) > 256, len(request.MigrationID) == 0,
 		len(request.MigrationID) > 96, !utf8.ValidString(request.MigrationID), strings.TrimSpace(request.MigrationID) != request.MigrationID:
@@ -129,7 +135,7 @@ func (n *Node) finishOffload(ctx context.Context, request mesh.AuthorityOffloadR
 
 func (n *Node) offloadLocal(ctx context.Context, routed mesh.RoutedAuthorityOffloadRequest) (mesh.AuthorityOffloadResult, error) {
 	request := routed.Request
-	if err := n.validateOffload(request); err != nil {
+	if err := n.validateOffload(request, routed.BalanceRevision); err != nil {
 		return mesh.AuthorityOffloadResult{}, err
 	}
 	if routed.Authority.Entity != request.Entity || routed.Authority.Epoch != request.SourceEpoch {
@@ -195,9 +201,13 @@ func (n *Node) prepareOffload(ctx context.Context, routed mesh.RoutedAuthorityOf
 	if err != nil {
 		return authority.Record{}, err
 	}
-	return n.store.Begin(ctx, n.identity(), current, authority.Migration{
+	move := authority.Migration{
 		ID: authority.OffloadMigrationID(request.MigrationID), TargetCell: assigned.Cell,
 		Target:      mesh.Identity{Node: target.Node, Incarnation: target.Incarnation},
 		Destination: current.State, GeometryVersion: topology.value.EffectiveGeometryVersion(),
-	})
+	}
+	if routed.BalanceRevision != 0 {
+		return n.store.BeginStickyBalanceOffload(ctx, n.identity(), current, move, routed.BalanceRevision)
+	}
+	return n.store.Begin(ctx, n.identity(), current, move)
 }

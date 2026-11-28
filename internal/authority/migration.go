@@ -3,6 +3,7 @@ package authority
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -16,7 +17,25 @@ import (
 
 var ErrStickyOffloadRequired = errors.New("authority-only offload requires durable sticky ownership")
 
-const offloadMigrationPrefix = "offload-v1:"
+const (
+	offloadMigrationPrefix       = "offload-v1:"
+	stickyBalanceMigrationPrefix = "balance-v1:"
+)
+
+// StickyBalanceMigrationID creates a stable ID for one entity attempt under
+// the exact durable job revision. A retry after an abort uses a new revision.
+func StickyBalanceMigrationID(revision int64, entity foundation.EntityID) string {
+	return fmt.Sprintf("%s%d:%x", stickyBalanceMigrationPrefix, revision, uint64(entity))
+}
+
+// ValidStickyBalanceMigrationID reserves the automatic ID space in automatic
+// namespaces. Older namespaces retain their existing public offload IDs.
+func ValidStickyBalanceMigrationID(enabled bool, revision int64, id foundation.EntityID, name string) bool {
+	if revision == 0 {
+		return !enabled || !strings.HasPrefix(name, stickyBalanceMigrationPrefix)
+	}
+	return enabled && revision > 0 && name == StickyBalanceMigrationID(revision, id)
+}
 
 // OffloadMigrationID reserves a storage ID distinct from automatic handoffs.
 // Existing workers and terminal stamps preserve the ID without a format change.
@@ -63,7 +82,18 @@ type Migration struct {
 // Begin freezes writes and durably stages the proposed destination state.
 // Nil Timers preserves the source timer list. An empty, non-nil list clears it.
 func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record, request Migration) (Record, error) {
-	return s.begin(ctx, actor, expected, request, time.Time{}, 0)
+	return s.begin(ctx, actor, expected, request, time.Time{}, 0, 0)
+}
+
+// BeginStickyBalanceOffload freezes an eligible source under a pending job.
+// The source Worker still performs the standard fenced migration handshake.
+func (s *Store) BeginStickyBalanceOffload(ctx context.Context, actor mesh.Identity, expected Record, request Migration,
+	balanceRevision int64,
+) (Record, error) {
+	if !s.stickyBalanceEnabled || balanceRevision <= 0 || !request.IsAuthorityOffload() {
+		return Record{}, ErrConflict
+	}
+	return s.begin(ctx, actor, expected, request, time.Time{}, 0, balanceRevision)
 }
 
 // BeginDueTimerTransfer freezes the source and seals an exact due timer in
@@ -75,11 +105,11 @@ func (s *Store) BeginDueTimerTransfer(ctx context.Context, actor mesh.Identity, 
 	if cutoff.IsZero() || topologyRevision <= 0 || request.Key == nil || request.Effect == nil || request.Timers == nil {
 		return Record{}, ErrConflict
 	}
-	return s.begin(ctx, actor, expected, request, cutoff, topologyRevision)
+	return s.begin(ctx, actor, expected, request, cutoff, topologyRevision, 0)
 }
 
 func (s *Store) begin(ctx context.Context, actor mesh.Identity, expected Record, request Migration,
-	dueCutoff time.Time, topologyRevision int64,
+	dueCutoff time.Time, topologyRevision, balanceRevision int64,
 ) (Record, error) {
 	id := expected.Authority.Entity
 	request, err := normalizeBeginRequest(actor, id, request)
@@ -87,10 +117,18 @@ func (s *Store) begin(ctx context.Context, actor mesh.Identity, expected Record,
 		return Record{}, err
 	}
 
+	if request.IsAuthorityOffload() && !ValidStickyBalanceMigrationID(s.stickyBalanceEnabled, balanceRevision,
+		id, strings.TrimPrefix(request.ID, offloadMigrationPrefix)) {
+		return Record{}, ErrConflict
+	}
+
 	migrationKey := s.migrationKey(id, request.ID)
 	keys := []string{s.recordKey(id), s.topologyKey(), s.memberKey(actor.Node), s.memberKey(request.Target.Node), migrationKey}
 	if s.stickyGeometry {
 		keys = append(keys, s.stickyOffloadKey())
+	}
+	if s.stickyBalanceEnabled {
+		keys = append(keys, s.stickyBalanceKey())
 	}
 	if s.hasStickyGeometryStandby() {
 		keys = append(keys, s.standbyRecoveryKey(), s.geometryKey())
@@ -168,6 +206,13 @@ func (s *Store) begin(ctx context.Context, actor mesh.Identity, expected Record,
 		checks := []authoritykv.Check{
 			s.recordCheck(current), sourceCheck, targetCheck, {Key: migrationKey, Revision: 0}, s.topologyCheck(topology),
 		}
+		if s.stickyBalanceEnabled {
+			check, err := s.checkStickyBalanceOffload(ctx, reads.get, current, request, topology.Version, balanceRevision)
+			if err != nil {
+				return Record{}, err
+			}
+			checks = append(checks, check)
+		}
 		if s.hasStickyGeometryStandby() {
 			for _, key := range [...]string{s.standbyRecoveryKey(), s.geometryKey()} {
 				if _, found, err := reads.get(ctx, key); err != nil {
@@ -210,6 +255,27 @@ func (s *Store) begin(ctx context.Context, actor mesh.Identity, expected Record,
 			return r, err
 		}
 	}
+}
+
+func (s *Store) checkStickyBalanceOffload(ctx context.Context, get readKey, current Record,
+	request Migration, topologyVersion uint64, balanceRevision int64,
+) (authoritykv.Check, error) {
+	job, present, err := s.readStickyBalance(ctx, get)
+	if err != nil {
+		return authoritykv.Check{}, err
+	}
+	if balanceRevision != 0 {
+		if !present || job.Revision != balanceRevision || job.TopologyVersion != topologyVersion ||
+			job.Source.Node != current.Authority.Node || job.Source.Cell != current.Authority.Cell ||
+			job.Target.Node != request.Target.Node || job.Target.Cell != request.TargetCell ||
+			(job.Cursor != 0 && idPart(current.Authority.Entity) <= idPart(job.Cursor)) ||
+			(job.Split && !job.Target.Bounds.Owns(current.State.Position)) {
+			return authoritykv.Check{}, ErrConflict
+		}
+	} else if present && !job.Split && job.Source.Node == request.Target.Node {
+		return authoritykv.Check{}, ErrFrozen
+	}
+	return authoritykv.Check{Key: s.stickyBalanceKey(), Revision: job.Revision}, nil
 }
 
 func normalizeBeginRequest(actor mesh.Identity, id foundation.EntityID, request Migration) (Migration, error) {

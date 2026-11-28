@@ -142,6 +142,67 @@ func TestPlanWithSplitTargetsScoresAllStandbysForOneCell(t *testing.T) {
 	}
 }
 
+func TestMeasuredSplitTargetsRetainMeasuredAndMergeAlternatives(t *testing.T) {
+	layout := fixed(t, box(0, 0, 160, 24),
+		partition.Cell{ID: "unmeasured", Bounds: box(0, 0, 40, 24)},
+		partition.Cell{ID: "measured", Bounds: box(40, 0, 80, 24)},
+		partition.Cell{ID: "cold-a", Bounds: box(80, 0, 120, 24)},
+		partition.Cell{ID: "cold-b", Bounds: box(120, 0, 160, 24)},
+	)
+	p := testPolicy()
+	loads := []balance.Load{
+		{Cell: "unmeasured", TickDuration: 100 * time.Millisecond},
+		{Cell: "measured", TickDuration: 20 * time.Millisecond, Histogram: []balance.Sample{sample(45, 8, 1), sample(75, 8, 1)}},
+		{Cell: "cold-a", TickDuration: time.Millisecond},
+		{Cell: "cold-b", TickDuration: time.Millisecond},
+	}
+	targets := []balance.SplitTarget{{Cell: "idle", Node: "candidate"}}
+	now := time.Unix(100, 0)
+	if plan, ok, err := p.PlanWithSplitTargets(layout, loads, targets, now); err != nil || !ok ||
+		plan.Kind != balance.Split || plan.Cell != "unmeasured" {
+		t.Fatalf("legacy plan = %+v, %t, %v", plan, ok, err)
+	}
+	if plan, ok, err := p.PlanWithMeasuredSplitTargets(layout, loads, targets, "", now); err != nil || !ok ||
+		plan.Kind != balance.Split || plan.Cell != "measured" {
+		t.Fatalf("measured plan = %+v, %t, %v", plan, ok, err)
+	}
+	loads[1].Histogram[0].Cost, loads[1].Histogram[1].Cost = 0, 0
+	if plan, ok, err := p.PlanWithMeasuredSplitTargets(layout, loads, targets, "", now); err != nil || !ok ||
+		plan.Kind != balance.Merge || plan.Cell != "cold-a" || plan.Other != "cold-b" {
+		t.Fatalf("measured planner with no viable split returned %+v, %t, %v", plan, ok, err)
+	}
+}
+
+func TestMeasuredMergeKeepsProtectedCellAndScoresActualDirection(t *testing.T) {
+	layout := fixed(t, box(0, 0, 100, 20),
+		partition.Cell{ID: "expensive", Bounds: box(0, 0, 20, 20)},
+		partition.Cell{ID: "leader", Bounds: box(20, 0, 40, 20)},
+		partition.Cell{ID: "hot", Bounds: box(40, 0, 60, 20)},
+		partition.Cell{ID: "other-a", Bounds: box(60, 0, 80, 20)},
+		partition.Cell{ID: "other-b", Bounds: box(80, 0, 100, 20)},
+	)
+	loads := []balance.Load{
+		{Cell: "expensive", TickDuration: time.Millisecond, MigrationCost: 100},
+		{Cell: "leader", TickDuration: time.Millisecond},
+		{Cell: "hot", TickDuration: 20 * time.Millisecond},
+		{Cell: "other-a", TickDuration: 2 * time.Millisecond},
+		{Cell: "other-b", TickDuration: 2 * time.Millisecond},
+	}
+	p := testPolicy()
+	now := time.Unix(100, 0)
+	check := func(protected, keep, remove foundation.CellID) {
+		t.Helper()
+		plan, ok, err := p.PlanWithMeasuredSplitTargets(layout, loads, nil, protected, now)
+		if err != nil || !ok || plan.Kind != balance.Merge || plan.Cell != keep || plan.Other != remove {
+			t.Fatalf("protected %q: plan=%+v found=%t error=%v, want keep=%q remove=%q", protected, plan, ok, err, keep, remove)
+		}
+	}
+	check("", "expensive", "leader")
+	check("leader", "other-a", "other-b")
+	loads[0].MigrationCost = 0
+	check("leader", "leader", "expensive")
+}
+
 func TestPlanMergeChoosesLowerMigrationCostAndObservesHysteresis(t *testing.T) {
 	world := box(0, 0, 40, 20)
 	left := partition.Cell{ID: "large", Bounds: box(0, 0, 20, 20)}

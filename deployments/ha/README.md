@@ -160,9 +160,9 @@ curl -fsS -X POST "$DWE_ADMIN_WORKER/v3/nodes/retire" \
   -d '{"node":"extra-worker"}'
 ~~~
 
-退役入口适用于动态注册与预配置 NodeID。预配置节点的 Cell 和 Zone 取自受信管理 Worker 的配置。退役要求 NodeID 不在现有布局中、无成员记录、无在途几何计划或备用接管。成功响应携带 `"retired":true`。同一退役可重放，节点以新 incarnation 重启也会被持久围栏拒绝。历史拓扑计划仍可重放查询原发布结果。退役状态由权威存储快照保留。自动均衡与自动备用接管的候选仍来自原配置。 [拓扑协议](../../docs/protocols/topology-update.md)
+退役入口适用于动态注册与预配置 NodeID。预配置节点的 Cell 和 Zone 取自受信管理 Worker 的配置。退役要求 NodeID 不在现有布局中、无成员记录、无在途几何计划或备用接管。成功响应携带 `"retired":true`。同一退役可重放，节点以新 incarnation 重启也会被持久围栏拒绝。历史拓扑计划仍可重放查询原发布结果。退役状态由权威存储快照保留。位置跟随模式的自动拆分和配置备用接管从原配置选择候选。启用独立权威自动均衡的世界从已准入且在线的空闲 Worker 选择拆分目标。 [拓扑协议](../../docs/protocols/topology-update.md)
 
-新建独立权威 World/Space 可启用 `durable_sticky_resize`，先注册子 Cell 的 Worker 再发布矩形拆分。合并需要显式移交待移除 Cell 拥有的全部实体。 [独立权威拆合操作](../../docs/architecture/sticky-cell-resize.md)
+新建独立权威 World/Space 可启用 `durable_sticky_resize`，先注册子 Cell 的 Worker 再发布矩形拆分。合并需要显式移交待移除 Cell 拥有的全部实体。 新命名空间可以选择自动移交与排空，使用现有均衡周期或管理接口推进。 [独立权威拆合操作](../../docs/architecture/sticky-cell-resize.md) · [自动均衡配置](../../docs/architecture/sticky-automatic-balance.md)
 
 ## 已部署多主机验收
 

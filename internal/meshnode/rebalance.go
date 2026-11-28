@@ -78,9 +78,9 @@ func (n *Node) provedLoad(ctx context.Context) (provedLoadReport, error) {
 	return proof, nil
 }
 
-// Rebalance proposes and applies a single change using live worker telemetry.
+// Rebalance resumes a sticky balance job or proposes one change from live worker telemetry.
 func (n *Node) Rebalance(ctx context.Context) (mesh.Topology, error) {
-	if n.config.DurableStickyOwnership {
+	if n.config.DurableStickyOwnership && !n.config.DurableStickyBalance {
 		return mesh.Topology{}, authority.ErrStickyFixedLayout
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -91,6 +91,16 @@ func (n *Node) Rebalance(ctx context.Context) (mesh.Topology, error) {
 func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthority) (mesh.Topology, error) {
 	if n.store == nil {
 		return mesh.Topology{}, ErrPersistentMode
+	}
+	sticky := n.config.DurableStickyBalance
+	if sticky {
+		job, found, err := n.store.StickyBalance(ctx)
+		if err != nil {
+			return mesh.Topology{}, err
+		}
+		if found {
+			return n.resumeStickyBalance(ctx, balancer, job)
+		}
 	}
 	top, err := n.currentTopology(ctx)
 	if err != nil {
@@ -147,7 +157,29 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 	if n.config.BalancePolicy != nil {
 		policy = *n.config.BalancePolicy
 	}
-	plan, ok, err := policy.PlanWithSplitTargets(top.partition, loads, n.idleSplitTargets(top, live), now)
+	var targets []balance.SplitTarget
+	if sticky {
+		policy.MaxCells = min(policy.MaxCells, mesh.MaxStickyAssignments)
+		if len(top.value.Assignments) < policy.MaxCells {
+			targets, err = n.stickyIdleSplitTargets(ctx, top, live)
+			if err != nil {
+				return mesh.Topology{}, err
+			}
+		}
+	} else {
+		targets = n.idleSplitTargets(top, live)
+	}
+	var plan balance.PlacementPlan
+	var ok bool
+	if sticky {
+		var protectedCell foundation.CellID
+		if !n.config.BalanceFailover {
+			protectedCell = top.byNode[n.config.BalanceLeader].Cell
+		}
+		plan, ok, err = policy.PlanWithMeasuredSplitTargets(top.partition, loads, targets, protectedCell, now)
+	} else {
+		plan, ok, err = policy.PlanWithSplitTargets(top.partition, loads, targets, now)
+	}
 	if err != nil || !ok {
 		return top.value, err
 	}
@@ -179,9 +211,14 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 	if err := n.checkTopologyAssignments(ctx, request); err != nil {
 		return mesh.Topology{}, err
 	}
-	participants := []mesh.Member{measured[plan.Cell]}
+	sourceCell, targetCell := plan.Cell, plan.Other
+	participants := []mesh.Member{measured[sourceCell]}
 	if plan.Kind == balance.Merge {
-		participants = append(participants, measured[plan.Other])
+		participants = append(participants, measured[targetCell])
+		if sticky {
+			sourceCell, targetCell = targetCell, sourceCell
+			participants[0], participants[1] = participants[1], participants[0]
+		}
 	} else {
 		participants = append(participants, live[plan.Target.Node])
 	}
@@ -190,6 +227,9 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 	now = time.Now()
 	if !freshBalanceSample(oldest, now, limit, balanceClockSkew) || !freshBalanceSample(newest, now, limit, balanceClockSkew) {
 		return top.value, nil
+	}
+	if sticky {
+		return n.store.StartStickyBalance(ctx, balancer, request, sourceCell, targetCell, top.revision, participants)
 	}
 	return n.store.ApplyMeasuredTopology(ctx, balancer, request, top.revision, participants)
 }

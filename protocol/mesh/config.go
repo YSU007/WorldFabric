@@ -122,6 +122,8 @@ type Config struct {
 	DurableStickyGeometry bool `json:"durable_sticky_geometry,omitempty"`
 	// DurableStickyResize enables owner-preserving split and drained merge plans in a fresh namespace.
 	DurableStickyResize bool `json:"durable_sticky_resize,omitempty"`
+	// DurableStickyBalance enables measured resizing and fenced authority redistribution.
+	DurableStickyBalance bool `json:"durable_sticky_balance,omitempty"`
 }
 
 func LoadConfig(path string) (Config, error) {
@@ -277,9 +279,12 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	if c.DurableStickyResize && (!c.DurableStickyGeometry || !c.ScopedWorkIndex) {
 		return nil, errors.New("durable_sticky_resize requires durable_sticky_geometry and scoped_work_index")
 	}
+	if c.DurableStickyBalance && !c.DurableStickyResize {
+		return nil, errors.New("durable_sticky_balance requires durable_sticky_resize")
+	}
 	if c.DurableStickyOwnership {
-		if c.BoundaryGhostMargin != 0 || c.BalanceInterval != 0 {
-			return nil, errors.New("durable_sticky_ownership requires a fixed layout without boundary ghost prefetch")
+		if c.BoundaryGhostMargin != 0 || (c.BalanceInterval != 0 && !c.DurableStickyBalance) {
+			return nil, errors.New("durable_sticky_ownership requires explicit sticky balance and disallows boundary ghost prefetch")
 		}
 		if len(c.Standby) != 0 && c.MemberLeaseTTL == 0 {
 			return nil, errors.New("durable sticky standby requires member leases")

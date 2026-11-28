@@ -175,7 +175,7 @@ func (p Policy) Plan(layout *partition.Fixed, loads []Load, idle []foundation.Ce
 	for i, cell := range idle {
 		targets[i].Cell = cell
 	}
-	result, ok, err := p.plan(layout, loads, targets, now)
+	result, ok, err := p.plan(layout, loads, targets, now, planOptions{})
 	return result.Plan, ok, err
 }
 
@@ -183,6 +183,25 @@ func (p Policy) Plan(layout *partition.Fixed, loads []Load, idle []foundation.Ce
 // Equal split scores keep the existing Cell preference and break ties within
 // a Cell by Node ID. Merges do not select a worker.
 func (p Policy) PlanWithSplitTargets(layout *partition.Fixed, loads []Load, targets []SplitTarget, now time.Time) (PlacementPlan, bool, error) {
+	return p.planWithSplitTargets(layout, loads, targets, now, planOptions{})
+}
+
+// PlanWithMeasuredSplitTargets requires positive spatial samples on both
+// sides of a split. A merge involving protectedCell retains that Cell.
+func (p Policy) PlanWithMeasuredSplitTargets(layout *partition.Fixed, loads []Load, targets []SplitTarget,
+	protectedCell foundation.CellID, now time.Time,
+) (PlacementPlan, bool, error) {
+	return p.planWithSplitTargets(layout, loads, targets, now, planOptions{measuredSplit: true, protectedCell: protectedCell})
+}
+
+type planOptions struct {
+	measuredSplit bool
+	protectedCell foundation.CellID
+}
+
+func (p Policy) planWithSplitTargets(layout *partition.Fixed, loads []Load, targets []SplitTarget,
+	now time.Time, options planOptions,
+) (PlacementPlan, bool, error) {
 	nodes := make(map[foundation.NodeID]struct{}, len(targets))
 	for _, target := range targets {
 		if _, duplicate := nodes[target.Node]; target.Node == "" || duplicate {
@@ -190,10 +209,12 @@ func (p Policy) PlanWithSplitTargets(layout *partition.Fixed, loads []Load, targ
 		}
 		nodes[target.Node] = struct{}{}
 	}
-	return p.plan(layout, loads, slices.Clone(targets), now)
+	return p.plan(layout, loads, slices.Clone(targets), now, options)
 }
 
-func (p Policy) plan(layout *partition.Fixed, loads []Load, targets []SplitTarget, now time.Time) (PlacementPlan, bool, error) {
+func (p Policy) plan(layout *partition.Fixed, loads []Load, targets []SplitTarget,
+	now time.Time, options planOptions,
+) (PlacementPlan, bool, error) {
 	if err := p.Validate(); err != nil {
 		return PlacementPlan{}, false, err
 	}
@@ -226,10 +247,10 @@ func (p Policy) plan(layout *partition.Fixed, loads []Load, targets []SplitTarge
 	}
 	var result PlacementPlan
 	if len(targets) != 0 && len(cells) < p.MaxCells {
-		result = p.planSplit(layout, cells, measurements, targets, now)
+		result = p.planSplit(layout, cells, measurements, targets, now, options.measuredSplit)
 	}
 	if result.Kind == "" {
-		result.Plan = p.planMerge(cells, measurements, now)
+		result.Plan = p.planMerge(cells, measurements, now, options.protectedCell)
 	}
 	return result, result.Kind != "", nil
 }
@@ -288,7 +309,9 @@ func (p Policy) transferCost(source measured, targetZone string) float64 {
 	return penalty
 }
 
-func (p Policy) planMerge(cells []partition.Cell, loads map[foundation.CellID]measured, now time.Time) Plan {
+func (p Policy) planMerge(cells []partition.Cell, loads map[foundation.CellID]measured,
+	now time.Time, protectedCell foundation.CellID,
+) Plan {
 	var best Plan
 	for _, keep := range cells {
 		left, ok := loads[keep.ID]
@@ -296,7 +319,7 @@ func (p Policy) planMerge(cells []partition.Cell, loads map[foundation.CellID]me
 			continue
 		}
 		for _, remove := range cells {
-			if keep.ID == remove.ID || !partition.Mergeable(keep.Bounds, remove.Bounds) {
+			if keep.ID == remove.ID || remove.ID == protectedCell || !partition.Mergeable(keep.Bounds, remove.Bounds) {
 				continue
 			}
 			right, ok := loads[remove.ID]

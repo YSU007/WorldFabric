@@ -140,6 +140,9 @@ func (s *Store) applyTopologyPlan(ctx context.Context, plan mesh.TopologyPlan, b
 }
 
 func (s *Store) TopologyProgress(ctx context.Context) (mesh.TopologyProgress, error) {
+	if s.stickyBalanceEnabled {
+		return s.stickyBalanceProgress(ctx)
+	}
 	change, rev, err := s.readGeometry(ctx)
 	if err != nil {
 		return mesh.TopologyProgress{}, err
@@ -415,6 +418,9 @@ func (s *Store) commitGeometry(ctx context.Context, checks []authoritykv.Check, 
 func (s *Store) CancelTopology(ctx context.Context, id string) error {
 	if !validName(id) {
 		return ErrConflict
+	}
+	if s.stickyBalanceEnabled {
+		return s.cancelStickyBalance(ctx, id)
 	}
 	for {
 		change, revision, err := s.readGeometry(ctx)

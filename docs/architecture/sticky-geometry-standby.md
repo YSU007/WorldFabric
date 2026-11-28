@@ -23,4 +23,4 @@
 
 备用接管预约在同一 CAS 比较活动移交键的已读修订。预约建立后，新标量移交需要比较空的备用接管记录。原有移交可按已具备的证据收敛。失败源的未 Ready 移交可以在恢复页中终止，同一事务更新规范实体、移交终态、工作索引和游标，并释放匹配实体与移交 ID 的活动键。已 Ready 的存活目标仍按源租约缺失证据完成权威提交。其他 Cell 的在途移交保持原有规则。活动键仍存在时，几何发布等待原移交终止。
 
-此模式以固定 Cell 集合、同 Cell 备用接管及单个在途标量移交为范围。新命名空间可启用拆合模式，沿用配置中的备用名单并保留后续新增的 Cell。跨机器故障演练、空间目录联动和独立权威的自动平衡仍待验证。 [边界协议](sticky-boundary-edit.md) · [备用接管协议](sticky-standby-storage.md) · [矩形拆合](sticky-cell-resize.md) · [ADR](../adr/0032-sticky-boundary-standby.md)
+此模式以固定 Cell 集合、同 Cell 备用接管及单个在途标量移交为范围。新命名空间可启用拆合模式，沿用配置中的备用名单并保留后续新增的 Cell。新命名空间还可启用独立权威自动均衡。跨机器故障演练及空间目录联动待验证。 [自动均衡](sticky-automatic-balance.md) [边界协议](sticky-boundary-edit.md) · [备用接管协议](sticky-standby-storage.md) · [矩形拆合](sticky-cell-resize.md) · [ADR](../adr/0032-sticky-boundary-standby.md)

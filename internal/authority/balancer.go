@@ -109,24 +109,43 @@ func (s *Store) ApplyBalancedTopology(ctx context.Context, token *BalanceAuthori
 func (s *Store) ApplyMeasuredTopology(ctx context.Context, token *BalanceAuthority, plan mesh.TopologyPlan,
 	topologyRevision int64, participants []mesh.Member,
 ) (mesh.Topology, error) {
-	if topologyRevision <= 0 || len(participants) < 1 || len(participants) > 2 || (token != nil && token.store != s) {
-		return mesh.Topology{}, ErrFenced
+	checks, err := s.measuredTopologyChecks(ctx, token, topologyRevision, participants)
+	if err != nil {
+		return mesh.Topology{}, err
 	}
-	checks := []authoritykv.Check{{Key: s.topologyKey(), Revision: topologyRevision}}
+	return s.applyTopologyPlan(ctx, plan, checks)
+}
+
+func (s *Store) balanceRoleChecks(token *BalanceAuthority) ([]authoritykv.Check, error) {
 	if token != nil {
-		checks = append(checks, token.role, token.member)
+		if token.store != s {
+			return nil, ErrFenced
+		}
+		return []authoritykv.Check{token.role, token.member}, nil
 	}
+	return nil, nil
+}
+
+func (s *Store) measuredTopologyChecks(ctx context.Context, token *BalanceAuthority, topologyRevision int64, participants []mesh.Member) ([]authoritykv.Check, error) {
+	if topologyRevision <= 0 || len(participants) < 1 || len(participants) > 2 {
+		return nil, ErrFenced
+	}
+	role, err := s.balanceRoleChecks(token)
+	if err != nil {
+		return nil, err
+	}
+	checks := append([]authoritykv.Check{{Key: s.topologyKey(), Revision: topologyRevision}}, role...)
 	for _, expected := range participants {
 		observed, check, err := s.currentMember(ctx, memberIdentity(expected))
 		if err != nil {
-			return mesh.Topology{}, asFenced(err)
+			return nil, asFenced(err)
 		}
 		if observed != expected {
-			return mesh.Topology{}, ErrFenced
+			return nil, ErrFenced
 		}
 		checks = append(checks, check)
 	}
-	return s.applyTopologyPlan(ctx, plan, checks)
+	return checks, nil
 }
 
 // addTopologyAdmissionChecks shares guards already present in a topology

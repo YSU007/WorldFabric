@@ -13,6 +13,7 @@ const (
 	stickyStandbyMode         = "sticky-standby-v1"
 	stickyGeometryStandbyMode = "sticky-geometry-standby-v1"
 	stickyResizeStandbyMode   = "sticky-resize-standby-v1"
+	stickyBalanceStandbyMode  = "sticky-balance-standby-v1"
 )
 
 func (s *Store) hasStickyGeometryStandby() bool {
@@ -53,7 +54,7 @@ func (p *stickyStandbyPolicy) descriptor() ([]byte, error) {
 }
 
 func (p *stickyStandbyPolicy) authorizes(t mesh.Topology) bool {
-	resize := p.Mode == stickyResizeStandbyMode
+	resize := p.Mode == stickyResizeStandbyMode || p.Mode == stickyBalanceStandbyMode
 	mutable := resize || p.Mode == stickyGeometryStandbyMode
 	if !t.StickyOwnership || t.Bounds != p.Bounds || (!mutable && t.EffectiveGeometryVersion() != 1) ||
 		!slices.Equal(t.MotionBarriers, p.MotionBarriers) {

@@ -32,6 +32,7 @@ type topologySnapshot struct {
 	stickyGeometry        bool
 	stickyGeometryStandby bool
 	stickyResize          bool
+	stickyBalance         bool
 }
 
 type topologyAdmission struct {
@@ -64,6 +65,13 @@ type stickyResizeTopologyRecord struct {
 }
 type stickyResizeStandbyTopologyRecord struct {
 	Topology topologyRecord `json:"sticky_resize_standby_topology"`
+}
+
+type stickyBalanceTopologyRecord struct {
+	Topology topologyRecord `json:"sticky_balance_topology"`
+}
+type stickyBalanceStandbyTopologyRecord struct {
+	Topology topologyRecord `json:"sticky_balance_standby_topology"`
 }
 
 type compiledTopologyMotion struct {
@@ -100,6 +108,8 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 		StickyGeometryStandby json.RawMessage `json:"sticky_geometry_standby_topology"`
 		StickyResize          json.RawMessage `json:"sticky_resize_topology"`
 		StickyResizeStandby   json.RawMessage `json:"sticky_resize_standby_topology"`
+		StickyBalance         json.RawMessage `json:"sticky_balance_topology"`
+		StickyBalanceStandby  json.RawMessage `json:"sticky_balance_standby_topology"`
 	}
 	if err := json.Unmarshal(row.Data, &stored); err != nil {
 		return topologySnapshot{}, fmt.Errorf("decode topology record: %w", err)
@@ -107,7 +117,7 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 	live := stored.topologyRecord
 	var payload json.RawMessage
 	for _, candidate := range [...]json.RawMessage{stored.Kinematic, stored.Sticky, stored.StickyGeometry, stored.StickyGeometryStandby,
-		stored.StickyResize, stored.StickyResizeStandby} {
+		stored.StickyResize, stored.StickyResizeStandby, stored.StickyBalance, stored.StickyBalanceStandby} {
 		if candidate == nil {
 			continue
 		}
@@ -128,8 +138,9 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 	if live.Version == 0 || live.GeometryVersion > live.Version || row.Revision <= 0 || len(live.Assignments) == 0 || !live.Bounds.Valid() {
 		return topologySnapshot{}, errors.New("invalid stored topology")
 	}
-	combined := stored.StickyGeometryStandby != nil || stored.StickyResizeStandby != nil
-	resize := stored.StickyResize != nil || stored.StickyResizeStandby != nil
+	combined := stored.StickyGeometryStandby != nil || stored.StickyResizeStandby != nil || stored.StickyBalanceStandby != nil
+	balance := stored.StickyBalance != nil || stored.StickyBalanceStandby != nil
+	resize := balance || stored.StickyResize != nil || stored.StickyResizeStandby != nil
 	mutable := combined || resize || stored.StickyGeometry != nil
 	if stored.Sticky != nil || mutable {
 		validGeometry := live.EffectiveGeometryVersion() == 1
@@ -159,7 +170,7 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 		}
 	}
 	return topologySnapshot{Topology: live.Topology, revision: row.Revision, admission: live.Admission, motion: motion,
-		stickyGeometry: mutable, stickyGeometryStandby: combined, stickyResize: resize}, nil
+		stickyGeometry: mutable, stickyGeometryStandby: combined, stickyResize: resize, stickyBalance: balance}, nil
 }
 
 func (s *Store) compileStoredMotion(topology mesh.Topology) (movement.Constraint, error) {
@@ -660,7 +671,11 @@ func (s *Store) topologyRecordWrite(t mesh.Topology, admission *topologyAdmissio
 	live := topologyRecord{Topology: t, Admission: admission}
 	var data []byte
 	var err error
-	if t.StickyOwnership && s.stickyResize && s.hasStickyGeometryStandby() {
+	if t.StickyOwnership && s.stickyBalanceEnabled && s.hasStickyGeometryStandby() {
+		data, err = json.Marshal(stickyBalanceStandbyTopologyRecord{Topology: live})
+	} else if t.StickyOwnership && s.stickyBalanceEnabled {
+		data, err = json.Marshal(stickyBalanceTopologyRecord{Topology: live})
+	} else if t.StickyOwnership && s.stickyResize && s.hasStickyGeometryStandby() {
 		data, err = json.Marshal(stickyResizeStandbyTopologyRecord{Topology: live})
 	} else if t.StickyOwnership && s.stickyResize {
 		data, err = json.Marshal(stickyResizeTopologyRecord{Topology: live})

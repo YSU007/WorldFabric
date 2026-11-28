@@ -38,7 +38,8 @@ type AuthorityOffloadResult struct {
 }
 
 type RoutedAuthorityOffloadRequest struct {
-	Authority Authority               `json:"authority"`
-	Fencing   string                  `json:"fencing"`
-	Request   AuthorityOffloadRequest `json:"request"`
+	Authority       Authority               `json:"authority"`
+	Fencing         string                  `json:"fencing"`
+	BalanceRevision int64                   `json:"balance_revision,omitempty"`
+	Request         AuthorityOffloadRequest `json:"request"`
 }

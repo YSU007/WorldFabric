@@ -43,7 +43,11 @@ func (s *Store) create(ctx context.Context, actor mesh.Identity, spec entity.Spe
 			return Record{}, false, ErrNoMember
 		}
 		reads := exactRead{kv: s.kv}
-		if err := reads.load(ctx, s.memberKey(actor.Node), s.topologyKey(), key); err != nil {
+		keys := []string{s.memberKey(actor.Node), s.topologyKey(), key}
+		if s.stickyBalanceEnabled {
+			keys = append(keys, s.stickyBalanceKey())
+		}
+		if err := reads.load(ctx, keys...); err != nil {
 			return Record{}, false, err
 		}
 		member, memberCheck, err := s.readCurrentMember(ctx, reads.get, actor)
@@ -56,6 +60,17 @@ func (s *Store) create(ctx context.Context, actor mesh.Identity, spec entity.Spe
 		}
 		if _, err := topology.checkCoupledPlacement(member.Node, member.Cell, spec.Position); err != nil {
 			return Record{}, false, err
+		}
+		var balanceCheck authoritykv.Check
+		if s.stickyBalanceEnabled {
+			job, present, err := s.readStickyBalance(ctx, reads.get)
+			if err != nil {
+				return Record{}, false, err
+			}
+			if present && !job.Split && job.Source.Node == member.Node {
+				return Record{}, false, ErrFrozen
+			}
+			balanceCheck = authoritykv.Check{Key: s.stickyBalanceKey(), Revision: job.Revision}
 		}
 		sequence, revision, err := s.entitySequenceAt(ctx, reads.get)
 		if err != nil {
@@ -75,6 +90,9 @@ func (s *Store) create(ctx context.Context, actor mesh.Identity, spec entity.Spe
 		}
 		next := Record{Authority: assign(id, 1, member), Fencing: fencing, State: record.Snapshot()}
 		checks := []authoritykv.Check{memberCheck, {Key: key, Revision: revision}, s.recordCheck(next), s.topologyCheck(topology)}
+		if s.stickyBalanceEnabled {
+			checks = append(checks, balanceCheck)
+		}
 		writes := []authoritykv.Write{{Key: key, Data: strconv.AppendUint(nil, uint64(id), 10)}}
 		if operation != nil {
 			record, committed, err := s.writeSpawn(ctx, next, *operation, checks, writes)

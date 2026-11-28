@@ -24,7 +24,7 @@ var ErrStickyMergeNotDrained = errors.New("sticky merge requires the removed own
 // OpenStickyGeometryTopology opens an experimental, separately provisioned
 // namespace whose boundary edits preserve every Cell and assigned owner.
 func OpenStickyGeometryTopology(ctx context.Context, kv authoritykv.Store, namespace string, requested mesh.Topology) (*Store, error) {
-	return openStickyTopology(ctx, kv, namespace, requested, nil, true, false)
+	return openStickyTopology(ctx, kv, namespace, requested, nil, editableStickyTopology)
 }
 
 func stickyLayoutMarker(mode string, base mesh.Topology) ([]byte, error) {
@@ -53,6 +53,14 @@ func sameStickyOwners(a, b []mesh.Assignment) bool {
 // or a drained merge. Member revisions of the proposed assignments
 // participate in the publication CAS.
 func (s *Store) ApplyStickyGeometry(ctx context.Context, plan mesh.TopologyPlan) (mesh.Topology, error) {
+	return s.applyStickyGeometry(ctx, plan, 0, nil, nil)
+}
+
+// applyStickyGeometry optionally includes the durable balance action in the
+// exact topology, receipt, membership and migration-barrier transaction.
+func (s *Store) applyStickyGeometry(ctx context.Context, plan mesh.TopologyPlan, balanceRevision int64,
+	extraChecks []authoritykv.Check, extraWrites []authoritykv.Write,
+) (mesh.Topology, error) {
 	if !s.stickyGeometry {
 		return mesh.Topology{}, ErrStickyFixedLayout
 	}
@@ -66,6 +74,10 @@ func (s *Store) ApplyStickyGeometry(ctx context.Context, plan mesh.TopologyPlan)
 
 	slot, staged, standby := s.stickyOffloadKey(), s.geometryKey(), s.standbyRecoveryKey()
 	keys := []string{s.topologyKey(), slot, staged, standby}
+	balanceKey := s.stickyBalanceKey()
+	if s.stickyBalanceEnabled {
+		keys = append(keys, balanceKey)
+	}
 	barrier := s.migrationBarrierKey()
 	if s.stickyResize {
 		// The empty slot and the Begin generation must be from the same
@@ -94,7 +106,8 @@ func (s *Store) ApplyStickyGeometry(ctx context.Context, plan mesh.TopologyPlan)
 	if prior, found, err := s.replayTopology(ctx, plan, ""); err != nil || found {
 		return prior, err
 	}
-	if !live.stickyGeometry || live.stickyResize != s.stickyResize || live.Version != plan.ExpectedVersion {
+	if !live.stickyGeometry || live.stickyResize != s.stickyResize || live.stickyBalance != s.stickyBalanceEnabled ||
+		live.Version != plan.ExpectedVersion {
 		return mesh.Topology{}, ErrConflict
 	}
 	if !s.stickyResize && (!sameStickyOwners(live.Assignments, proposed.Assignments) ||
@@ -125,6 +138,12 @@ func (s *Store) ApplyStickyGeometry(ctx context.Context, plan mesh.TopologyPlan)
 	}
 	receiptKey := s.topologyReceiptKey(plan.ID)
 	checks := []authoritykv.Check{s.topologyCheck(live), {Key: slot}, {Key: staged}, {Key: standby}, {Key: receiptKey}}
+	if s.stickyBalanceEnabled {
+		if reads.values[balanceKey].Revision != balanceRevision {
+			return mesh.Topology{}, ErrFrozen
+		}
+		checks = append(checks, authoritykv.Check{Key: balanceKey, Revision: balanceRevision})
+	}
 	for _, a := range proposed.Assignments {
 		member, value, err := s.readMemberValue(ctx, reads.get, a.Node)
 		if err != nil {
@@ -160,7 +179,12 @@ func (s *Store) ApplyStickyGeometry(ctx context.Context, plan mesh.TopologyPlan)
 	if err != nil {
 		return mesh.Topology{}, err
 	}
-	ok, err := s.commitTopology(ctx, checks, []authoritykv.Write{topology, {Key: receiptKey, Data: receipt}})
+	checks, err = addTopologyAdmissionChecks(checks, extraChecks)
+	if err != nil {
+		return mesh.Topology{}, err
+	}
+	writes := []authoritykv.Write{topology, {Key: receiptKey, Data: receipt}}
+	ok, err := s.commitTopology(ctx, checks, append(writes, extraWrites...))
 	if ok && err == nil {
 		return proposed, nil
 	}

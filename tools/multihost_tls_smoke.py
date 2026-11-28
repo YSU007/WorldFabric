@@ -101,13 +101,26 @@ class Bridge:
         require(re.fullmatch(r"[0-9a-f]{64}", cid), f"{name} did not return a unique Docker container ID")
         self.ids[name] = cid
 
-    def start_roles(self, roles, scratch):
+    def start_audit(self, subnet, scratch, *, extra_mounts=()):
+        alias, address = "audit.dwe.example", str(subnet.network_address + 40)
+        self.start("audit", alias, address, ("/bin/sleep", "300"), mounts=(
+            mount("bind", ROOT / "tools", "/tools", "readonly"), mount("bind", scratch / "audit", "/audit", "readonly"),
+            *extra_mounts,
+        ), options=("--env", "SSL_CERT_FILE=/audit/http-ca.pem", "--env", "PYTHONDONTWRITEBYTECODE=1"))
+        return alias, address
+
+    def start_roles(self, roles, scratch, *, restored_data=None):
         for role in roles:
             mounts = [mount("bind", role.config_dir, role.container_config, "readonly")]
             argv = ("/fixture/bin/" + Path(role.argv[0]).name, *role.argv[1:])
             if role.name in STORES:
-                data = scratch / (role.name + "-data")
-                data.mkdir(mode=0o700)
+                if restored_data is None:
+                    data = scratch / (role.name + "-data")
+                    data.mkdir(mode=0o700)
+                else:
+                    data = restored_data[role.name]
+                    require((data / "member/snap/db").is_file() and (data / "member/wal").is_dir(),
+                            f"{role.name} has no offline restored member data")
                 mounts.append(mount("bind", data, "/var/lib/dwe-etcd"))
             self.start(role.name, role.alias, role.address, argv, mounts=mounts,
                        options=("--env-file", str(role.env_file)))
@@ -221,11 +234,7 @@ def gateway_fault(bridge, roles, mesh, stores, output):
 
 def exercise(bridge, roles, mesh, scratch, output, subnet, result):
     services = {role.name: role for role in roles}
-    audit_alias, audit_ip = "audit.dwe.example", str(subnet.network_address + 40)
-    bridge.start("audit", audit_alias, audit_ip, ("/bin/sleep", "300"), mounts=(
-        mount("bind", ROOT / "tools", "/tools", "readonly"), mount("bind", scratch / "audit", "/audit", "readonly"),
-        mount("bind", output, "/evidence"),
-    ), options=("--env", "SSL_CERT_FILE=/audit/http-ca.pem", "--env", "PYTHONDONTWRITEBYTECODE=1"))
+    audit = bridge.start_audit(subnet, scratch, extra_mounts=(mount("bind", output, "/evidence"),))
     result["etcd_version"] = run(*bridge.audit_command("/fixture/bin/etcd", "--version"))
     bridge.start_roles((services[name] for name in STORES), scratch)
     store_urls = {name: f"https://{services[name].alias}:2379" for name in STORES}
@@ -233,7 +242,7 @@ def exercise(bridge, roles, mesh, scratch, output, subnet, result):
     result["quorum_before"] = before
     bridge.start_roles((role for role in roles if role.name not in STORES), scratch)
     expected = {role.name: (role.alias, role.address) for role in roles}
-    expected["audit"] = (audit_alias, audit_ip)
+    expected["audit"] = audit
     result["namespaces"] = bridge.namespaces(expected)
     result["mesh"] = bridge.probe("mesh")
     endpoint_ips = {role.alias: role.address for role in roles}

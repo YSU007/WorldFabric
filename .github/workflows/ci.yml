@@ -62,7 +62,7 @@ jobs:
           container=$(docker create "$etcd_image")
           trap 'docker rm "$container" >/dev/null' EXIT
           mkdir "$RUNNER_TEMP/dwe-tls-tools"
-          for tool in etcd etcdctl; do
+          for tool in etcd etcdctl etcdutl; do
             docker cp "$container:/usr/local/bin/$tool" "$RUNNER_TEMP/dwe-tls-tools/$tool"
           done
       - name: Exercise the native TLS roles and consecutive process faults
@@ -70,6 +70,11 @@ jobs:
           python3 -B tools/multihost_tls_smoke.py
           --etcd-bin-dir "$RUNNER_TEMP/dwe-tls-tools"
           --output "$RUNNER_TEMP/dwe-tls-deployment"
+      - name: Restore a native mTLS checkpoint onto a new network and trust roots
+        run: >-
+          python3 -B tools/multihost_tls_checkpoint.py
+          --etcd-bin-dir "$RUNNER_TEMP/dwe-tls-tools"
+          --output "$RUNNER_TEMP/dwe-tls-checkpoint"
       - name: Report local deployment evidence
         if: always()
         run: |
@@ -79,3 +84,7 @@ jobs:
               cat "$path"
             fi
           done
+          checkpoint="$RUNNER_TEMP/dwe-tls-checkpoint/multihost-tls-checkpoint.json"
+          if [ -f "$checkpoint" ]; then
+            cat "$checkpoint"
+          fi

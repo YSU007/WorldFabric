@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/hex"
 	"errors"
 	"flag"
@@ -25,6 +26,7 @@ import (
 	"distributed_world_engine/internal/ops"
 	"distributed_world_engine/internal/profilemesh"
 	"distributed_world_engine/internal/telemetry"
+	"distributed_world_engine/internal/transporttls"
 	"distributed_world_engine/profiles/mmo"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -40,8 +42,10 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("gatewayd", flag.ContinueOnError)
-	listen := flags.String("listen", "127.0.0.1:8090", "session HTTP address")
-	joinToken := flags.String("join-token", os.Getenv("DWE_JOIN_TOKEN"), "session join credential")
+	listen := flags.String("listen", "127.0.0.1:8090", "session listen address")
+	joinTokenFlag := flags.String("join-token", "", "session join credential (defaults to DWE_JOIN_TOKEN)")
+	joinTokenFile := flags.String("join-token-file", "", "read the session join credential from a file")
+	peerCA := flags.String("peer-ca-file", "", "PEM trust roots for HTTPS worldd peers")
 	configPath := flags.String("mesh", "", "durable mesh configuration, optional")
 	worlds := flags.String("worlds", "", "comma-separated worldd entry URLs")
 	interval := flags.Duration("tick", 0, "MMO gameplay tick interval override")
@@ -52,12 +56,18 @@ func run(ctx context.Context, args []string) error {
 	retainRegions := flags.Bool("retain-remote-regions", false, "retain shared remote regions for active mesh sessions")
 	npc := flags.Bool("npc", false, "spawn an NPC at the world center")
 	requireConditioned := flags.Bool("require-conditioned-strikes", false, "require mesh Workers to fence the attacker observation during Strike")
+	var listenerTLS transporttls.Server
+	listenerTLS.Bind(flags)
 	var diagnostics ops.Config
 	diagnostics.Bind(flags)
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || *joinToken == "" || (*configPath == "") != (*worlds == "") || *interval < 0 {
+	joinToken, err := resolveJoinToken(flags, *joinTokenFlag, *joinTokenFile)
+	if err != nil {
+		return err
+	}
+	if flags.NArg() != 0 || joinToken == "" || (*configPath == "") != (*worlds == "") || *interval < 0 {
 		return errors.New("provide a join token and use -mesh with -worlds for durable mesh mode")
 	}
 	if *retainRegions && *configPath == "" {
@@ -73,6 +83,11 @@ func run(ctx context.Context, args []string) error {
 	if (*reserveTTL != 0 || len(recoverySecret) != 0) && *configPath == "" {
 		return errors.New("durable join recovery requires mesh mode")
 	}
+	listenerConfig, err := listenerTLS.Load()
+	if err != nil {
+		return err
+	}
+	diagnostics.TLS = listenerConfig
 
 	capture, err := telemetry.New("gatewayd", diagnostics.TraceEndpoint)
 	if err != nil {
@@ -97,7 +112,12 @@ func run(ctx context.Context, args []string) error {
 		if *interval == 0 {
 			gameConfig.TickInterval = config.TickInterval
 		}
-		runtime, err = profilemesh.New(config, strings.Split(*worlds, ","), capture.Client(mesh.NewHTTPClient()))
+		peerClient, err := (transporttls.Client{CAFile: *peerCA}).HTTP(mesh.NewHTTPClient())
+		if err != nil {
+			return err
+		}
+		defer peerClient.CloseIdleConnections()
+		runtime, err = profilemesh.New(config, strings.Split(*worlds, ","), capture.Client(peerClient))
 		if err != nil {
 			return err
 		}
@@ -115,7 +135,7 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	session, err := gateway.New(game, gateway.Config{
-		JoinToken: *joinToken, MaxSessions: *maxSessions, MaxEntities: *maxVisible, IdleTTL: *idleTTL,
+		JoinToken: joinToken, MaxSessions: *maxSessions, MaxEntities: *maxVisible, IdleTTL: *idleTTL,
 		JoinReserveTTL: *reserveTTL, JoinRecoverySecret: recoverySecret,
 		RetainRemoteRegions: *retainRegions, MeshScope: scope,
 	})
@@ -142,7 +162,7 @@ func run(ctx context.Context, args []string) error {
 	}
 	defer ops.CloseOnExit(processOps.Close)
 	slog.Info("gateway ready", "address", listener.Addr().String())
-	return serve(ctx, game, session, capture.Wrap(session), listener)
+	return serve(ctx, game, session, capture.Wrap(session), listener, listenerConfig)
 }
 
 func makeLocal(bounds foundation.Bounds, interval time.Duration) (*profile.Local, error) {
@@ -161,7 +181,7 @@ func makeLocal(bounds foundation.Bounds, interval time.Duration) (*profile.Local
 	return profile.NewLocal(space, time.Now())
 }
 
-func serve(ctx context.Context, game *mmo.Game, session *gateway.Gateway, handler http.Handler, listener net.Listener) error {
+func serve(ctx context.Context, game *mmo.Game, session *gateway.Gateway, handler http.Handler, listener net.Listener, tlsConfig *tls.Config) error {
 	runtime, cancel := context.WithCancel(ctx)
 	expiryDone := make(chan struct{})
 	go func() {
@@ -173,10 +193,10 @@ func serve(ctx context.Context, game *mmo.Game, session *gateway.Gateway, handle
 		<-expiryDone
 	}()
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 5 * time.Second,
-		WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
+		WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10, TLSConfig: tlsConfig}
 	simulation, network := make(chan error, 1), make(chan error, 1)
 	go func() { simulation <- runSimulation(runtime, game) }()
-	go func() { network <- server.Serve(listener) }()
+	go func() { network <- transporttls.Serve(server, listener) }()
 	var err error
 	waitSimulation := true
 	select {

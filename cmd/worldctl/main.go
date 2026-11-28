@@ -18,6 +18,7 @@ import (
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/internal/transporttls"
 )
 
 func main() {
@@ -41,6 +42,8 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	space := flags.String("space", "", "durable space ID")
 	endpoints := flags.String("store", "", "comma-separated authority endpoints")
 	timeout := flags.Duration("timeout", 30*time.Second, "operation deadline")
+	var storeTLS transporttls.Client
+	storeTLS.BindStore(flags)
 	var after authority.JournalCursor
 	var cursorMode bool
 	var afterEntity, floor, id uint64
@@ -108,7 +111,15 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 		(subcommand == "inspect-placement" && id == 0) {
 		return errors.New("invalid worldctl arguments")
 	}
-	kv, err := authoritykv.NewEtcd(strings.Split(*endpoints, ","), nil)
+	storeEndpoints := strings.Split(*endpoints, ",")
+	storeClient, err := storeTLS.AuthorityHTTP(nil, storeEndpoints)
+	if err != nil {
+		return err
+	}
+	if storeClient != nil {
+		defer storeClient.CloseIdleConnections()
+	}
+	kv, err := authoritykv.NewEtcd(storeEndpoints, storeClient)
 	if err != nil {
 		return err
 	}

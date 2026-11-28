@@ -9,6 +9,7 @@ import (
 )
 
 func (n *Node) topologyHandlers(mux *http.ServeMux) {
+	n.nodeAdmissionHandlers(mux)
 	mux.HandleFunc("GET /v3/topology", func(w http.ResponseWriter, r *http.Request) {
 		if !mesh.Authorized(r, n.config.AdminToken) {
 			mesh.WriteError(w, http.StatusUnauthorized, "unauthorized", "admin authorization required")

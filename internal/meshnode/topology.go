@@ -99,23 +99,42 @@ func (n *Node) Topology(ctx context.Context) (mesh.Topology, error) {
 }
 
 func (n *Node) ApplyTopology(ctx context.Context, request mesh.TopologyPlan) (mesh.Topology, error) {
-	if err := n.checkTopologyAssignments(request); err != nil {
+	if err := n.checkTopologyAssignments(ctx, request); err != nil {
 		return mesh.Topology{}, err
 	}
 	return n.store.ApplyTopology(ctx, request)
 }
 
-func (n *Node) checkTopologyAssignments(request mesh.TopologyPlan) error {
+func (n *Node) checkTopologyAssignments(ctx context.Context, request mesh.TopologyPlan) error {
 	if n.store == nil {
 		return ErrPersistentMode
 	}
 	for _, assignment := range request.Assignments {
-		node, found := configuredAssignment(n.config, assignment.Node)
-		if !found || node.Cell != assignment.Cell {
+		node, dynamic, err := n.topologyAssignment(ctx, assignment.Node)
+		if err != nil {
+			return err
+		}
+		if node.Cell != assignment.Cell || (dynamic && node.Zone != assignment.Zone) {
 			return ErrInactiveCell
 		}
 	}
 	return nil
+}
+
+func (n *Node) topologyAssignment(ctx context.Context, id foundation.NodeID) (mesh.Assignment, bool, error) {
+	if known, found := configuredAssignment(n.config, id); found {
+		return known, false, nil
+	}
+	admission, err := n.store.NodeAdmission(ctx, id)
+	if errors.Is(err, authority.ErrNotFound) {
+		return mesh.Assignment{}, false, ErrInactiveCell
+	}
+	if err != nil {
+		return mesh.Assignment{}, false, err
+	}
+	// Retain historical placement for validating a topology receipt replay.
+	// A new layout still requires a matching live member in the store CAS.
+	return mesh.Assignment{Node: id, Cell: admission.Cell, Zone: admission.Zone}, true, nil
 }
 
 func (n *Node) activeAssignment(top *meshTopology) (mesh.Assignment, error) {

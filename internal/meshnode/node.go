@@ -76,8 +76,11 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 	if _, err := config.Layout(); err != nil {
 		return nil, err
 	}
+	if !mesh.ValidEndpoint(endpoint) {
+		return nil, world.ErrConfig
+	}
 	local, found := configuredAssignment(config, id)
-	if !found || !mesh.ValidEndpoint(endpoint) {
+	if !found && len(config.StoreEndpoints) == 0 {
 		return nil, world.ErrConfig
 	}
 	if len(config.StoreEndpoints) == 0 {
@@ -113,6 +116,37 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 	if client == nil {
 		client = mesh.NewHTTPClient()
 	}
+	var kv *authoritykv.Etcd
+	var store *authority.Store
+	if len(config.StoreEndpoints) > 0 {
+		var err error
+		kv, err = authoritykv.NewEtcd(config.StoreEndpoints, client)
+		if err != nil {
+			return nil, err
+		}
+		if config.EtcdLeaderReadPreference {
+			if err := kv.ValidateLeaderReadPreference(); err != nil {
+				return nil, err
+			}
+		}
+		store, err = authority.New(kv, authority.Namespace(config.World, config.Space))
+		if err != nil {
+			return nil, err
+		}
+		if !found {
+			admission, err := store.NodeAdmission(ctx, id)
+			if errors.Is(err, authority.ErrNotFound) {
+				return nil, world.ErrConfig
+			}
+			if err != nil {
+				return nil, err
+			}
+			if admission.Retired {
+				return nil, authority.ErrFenced
+			}
+			local = mesh.Assignment{Node: id, Cell: admission.Cell, Zone: admission.Zone, Bounds: config.Bounds}
+		}
+	}
 	var constraint movement.Constraint
 	if len(config.MotionBarriers) != 0 {
 		barriers, err := movement.NewBarriers(config.Bounds, config.MotionBarriers)
@@ -140,6 +174,7 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 	member := mesh.Member{Node: local.Node, Cell: local.Cell, Endpoint: endpoint, Incarnation: boot}
 	node := &Node{
 		config: config, member: member, http: client, space: space, motionConstraint: constraint,
+		store:  store,
 		public: public, routes: make(map[foundation.EntityID]route),
 		supplierReleases: make(chan supplierRelease, 64),
 		feed:             meshreplica.NewFeed(member.Incarnation, config.HistoryLimit),
@@ -150,20 +185,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		return nil, err
 	}
 	node.topology.Store(initial)
-	if len(config.StoreEndpoints) > 0 {
-		kv, err := authoritykv.NewEtcd(config.StoreEndpoints, client)
-		if err != nil {
-			return nil, err
-		}
+	if store != nil {
 		if config.EtcdLeaderReadPreference {
-			if err := kv.ValidateLeaderReadPreference(); err != nil {
-				return nil, err
-			}
 			node.leaderReadStore = kv
-		}
-		node.store, err = authority.New(kv, authority.Namespace(config.World, config.Space))
-		if err != nil {
-			return nil, err
 		}
 		if config.ChunkCacheBytes != 0 {
 			node.chunkCache = newChunkCache(config.ChunkCacheBytes)

@@ -317,19 +317,21 @@ func makeGeometryLayout(live mesh.Topology, plan mesh.TopologyPlan) (geometryLay
 }
 
 func (s *Store) geometryMembers(ctx context.Context, assignments []mesh.Assignment) ([]mesh.Member, []authoritykv.Check, error) {
-	keys := make([]string, len(assignments))
-	for i, a := range assignments {
-		keys[i] = s.memberKey(a.Node)
-	}
-	if len(keys) > authoritykv.MaxReadBatch {
+	if len(assignments) > authoritykv.MaxReadBatch {
 		return nil, nil, ErrTopologyLimit
 	}
+	keys := make([]string, 0, 2*len(assignments))
+	for _, a := range assignments {
+		keys = append(keys, s.memberKey(a.Node), s.nodeAdmissionKey(a.Node))
+	}
 	reads := exactRead{kv: s.kv}
-	if err := reads.load(ctx, keys...); err != nil {
-		return nil, nil, err
+	for batch := range slices.Chunk(keys, authoritykv.MaxReadBatch) {
+		if err := reads.load(ctx, batch...); err != nil {
+			return nil, nil, err
+		}
 	}
 	members := make([]mesh.Member, len(assignments))
-	checks := make([]authoritykv.Check, len(keys))
+	checks := make([]authoritykv.Check, len(assignments))
 	for i, a := range assignments {
 		member, value, err := s.readMemberValue(ctx, reads.get, a.Node)
 		if err != nil {
@@ -338,8 +340,17 @@ func (s *Store) geometryMembers(ctx context.Context, assignments []mesh.Assignme
 		if value.Revision == 0 || member.Cell != a.Cell {
 			return nil, nil, fmt.Errorf("%w: node %q is not attached to cell %q", ErrNoMember, a.Node, a.Cell)
 		}
+		admission, revision, err := s.readNodeAdmission(ctx, reads.get, a.Node)
+		if err != nil {
+			return nil, nil, err
+		}
+		if revision != 0 && (admission.Retired || admission.Cell != a.Cell || admission.Zone != a.Zone) {
+			return nil, nil, ErrConflict
+		}
+		// The placement of an attached dynamic NodeID is immutable.
+		// Retirement requires membership absence and fences reattachment.
 		members[i] = member
-		checks[i] = authoritykv.Check{Key: keys[i], Revision: value.Revision}
+		checks[i] = authoritykv.Check{Key: s.memberKey(a.Node), Revision: value.Revision}
 	}
 	return members, checks, nil
 }

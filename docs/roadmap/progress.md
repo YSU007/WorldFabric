@@ -1523,3 +1523,16 @@
 | Known Limitations | 默认关闭。标准档、跨机代理和独立物理故障域仍待验证。 |
 | Risks | 不兼容双向流的代理可触发重建和增量回退。 |
 | Next Phase | 合并通过验证的事件采样优化，复测标准 SLG。 |
+
+### Phase 9 · V4 已结算行缓存
+
+| 项 | 结果 |
+|---|---|
+| Completed | 离线 V3→V4 升级、完整中档对照和 Watch 组合竞态验证。 |
+| Code Changes | 原子回填及准入版本、已结算行复用、终态写入标记与采样指标。 |
+| Architecture Decisions | 终态记录保留原有内容，当前实例只在完整标记证明下复用并独立复制返回状态。 |
+| Test Results | 旧实例拒写、V3 准入拒绝、原截止时间匹配、单次结算和原生 Watch 迁出证明通过。 |
+| Benchmark Results | 中档两组通过固定供给及节拍门槛，精确规范键读取减少 99.636184%，已用两种方式验证。 [完整证据](../benchmark/phase-9-event-settled-work-cache.md) |
+| Known Limitations | 默认关闭。V4 上线需停止全部旧版写者，标准档及物理节点仍待测。 |
+| Risks | 变更终态行会更新标记，缓存保留完整迁移数据并计入已有预算。 |
+| Next Phase | 组合正式标准档测量，关注到期任务和行军提交。 |

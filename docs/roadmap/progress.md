@@ -1549,3 +1549,16 @@
 | Known Limitations | 默认关闭。跨区和失效锚点走原入口。标准档全链路待验证。 |
 | Risks | 行军与提交尾延迟仍受存储并发与实际工作集限制。 |
 | Next Phase | 复测标准档固定供给、尾延迟和实际成功节拍。 |
+
+### Phase 9 · 交互验收与 Ready 合批
+
+| 项 | 结果 |
+|---|---|
+| Completed | 两 Profile 示例展示跨 Cell 交互，真实 etcd 和独立 Worker 验证 SLG 目标权威及单条持久结算。 |
+| Code Changes | 增加 MMO 及 SLG 示例的交互与结果断言。Ready 合批保存在本地研究分支。 |
+| Architecture Decisions | 示例通过现有 Profile 和权威命令提交。Ready 合批仍以规范记录、现有移交与回执完成结算。 |
+| Test Results | 两例与绕行变体执行成功。原生竞态覆盖 SLG 跨节点结算、丢失合批确认和原迁移恢复。 |
+| Benchmark Results | 两组中档均通过，启用组观察到一个双实体 Ready 批次。 [对照](../benchmark/phase-9-event-ready-batch.md) |
+| Known Limitations | SLG 交互采用单目标权威，合批整链路收益仍待证实。 |
+| Risks | 稀疏到期任务形成同目标批次的机会有限。 |
+| Next Phase | 验证标准 SLG 组合和节点生命周期。 |

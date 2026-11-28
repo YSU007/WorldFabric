@@ -110,6 +110,32 @@ func (f *Feed) Publish(views []ghost.Replica) error {
 	return nil
 }
 
+// Add publishes one previously absent replica without changing the rest of the
+// feed. It owns the added view and retains one changing publication.
+func (f *Feed) Add(view ghost.Replica) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.generation == "" {
+		return ErrInvalidFeed
+	}
+	id := view.View.ID
+	if !view.Valid() {
+		return fmt.Errorf("%w: invalid entity %d", ErrInvalidFeed, id)
+	}
+	if _, exists := f.views[id]; exists {
+		return fmt.Errorf("%w: duplicate entity %d", ErrInvalidFeed, id)
+	}
+	if f.sequence == math.MaxUint64 {
+		return fmt.Errorf("%w: sequence exhausted", ErrInvalidFeed)
+	}
+	view = view.Clone()
+	f.views[id] = view
+	f.sequence++
+	f.remember(publication{sequence: f.sequence, changes: []revision{{id: id, after: view, hasAfter: true}}})
+	return nil
+}
+
 func (f *Feed) Frame(req mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
 	if !req.ValidSelection() {
 		return mesh.ReplicaFrame{}, ErrInvalidRequest

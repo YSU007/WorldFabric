@@ -32,6 +32,7 @@ def validate_tick_arguments(args):
 
 _ATTEMPTS = "dwe_world_ticks_total"
 _FAILURES = "dwe_world_tick_failures_total"
+_HANDOFF_ELAPSED = "dwe_world_handoff_seconds_total"
 _MIN_GATE_COVERAGE = 0.8
 _MAX_UINT64 = (1 << 64) - 1
 _OPTIONAL_HISTOGRAMS = {
@@ -53,6 +54,9 @@ _OPTIONAL_SERIES = {
 }
 
 _OPTIONAL_COUNTS = {
+    "dwe_world_handoffs_total": ("scalar_handoffs", "attempts"),
+    "dwe_world_handoff_failures_total": ("scalar_handoffs", "failures"),
+    _HANDOFF_ELAPSED: ("scalar_handoffs", "sum_seconds"),
     "dwe_world_motion_batch_acknowledged_total": ("motion_batches", "acknowledged"),
     "dwe_world_motion_batch_rows_acknowledged_total": ("motion_batches", "rows_acknowledged"),
     "dwe_world_motion_batch_splits_total": ("motion_batches", "splits"),
@@ -104,8 +108,9 @@ def _worker_metrics(body):
             value = None
             if len(fields) == 2 and label not in values:
                 try:
-                    number = int(fields[1])
-                    if 0 <= number <= _MAX_UINT64:
+                    parse = float if name == _HANDOFF_ELAPSED else int
+                    number = parse(fields[1])
+                    if number >= 0 and (_MAX_UINT64 >= number if parse is int else math.isfinite(number)):
                         value = number
                 except ValueError:
                     pass

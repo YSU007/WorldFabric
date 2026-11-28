@@ -79,6 +79,17 @@ dwe_world_tick_failures_total_labeled{cause="unknown"} 5
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 tick_counters(invalid)
 
+    def test_scalar_handoff_metrics_preserve_count_and_seconds(self):
+        body = (
+            b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+            b"dwe_world_handoffs_total 9007199254740993\ndwe_world_handoff_failures_total 3\n"
+        )
+        name = b"dwe_world_handoff_seconds_total "
+        self.assertEqual(_worker_metrics(body + name + b"7.125e-3\n")["scalar_handoffs"],
+                         {"attempts": 9007199254740993, "failures": 3, "sum_seconds": 0.007125})
+        for invalid in (name + b"NaN\n", name + b"-1\n", name + b"1\n" + name + b"1\n"):
+            self.assertIsNone(_worker_metrics(body + invalid)["scalar_handoffs"]["sum_seconds"])
+
     def test_motion_lock_parser_is_optional_and_requires_both_counters(self):
         tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
         self.assertEqual(_worker_metrics(tick), {"attempts": 20, "failures": 1})

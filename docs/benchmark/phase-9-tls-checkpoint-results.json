@@ -1,0 +1,1052 @@
+{
+  "runs": [
+    {
+      "name": "sealed-a",
+      "run": {
+        "binary_sha256": {
+          "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+          "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c",
+          "etcdutl": "3ef476d99ed7be3f12f818129e5653e9f77d9803e5c8b27e2cbff7964e797658",
+          "gatewayd": "7725a0af989fe1352fbe2ffe3e46c36712107470e02c384764b5d47a9356564c",
+          "worldctl": "d01366c583a5e3099913683dd6f9c5f9b8034b4ecb594d80185fa248809939f7",
+          "worldd": "5d6378875ddcf830fade0515c35992293eaeb15f9f1bc2ccb8b1071962a2be5a"
+        },
+        "checkpoint": {
+          "hash": 2153661014,
+          "revision": 13,
+          "totalKey": 16,
+          "totalSize": 45056,
+          "version": "3.7.0"
+        },
+        "checkpoint_duration_ns": 180146541,
+        "cleaned": true,
+        "commit": "73a05d3afdd51c2f5a822c541aece1b614486f94",
+        "docker_version": "29.8.2",
+        "elapsed_to_new_write_ns": 4289203792,
+        "elapsed_to_replacement_quorum_ns": 2033432500,
+        "entity_id_floor": {
+          "requested_floor": 2,
+          "reserved_floor": 2
+        },
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64",
+        "go_version": "go version go1.27.1 darwin/arm64",
+        "monotonic_timeline_ns": {
+          "checkpoint_started": 4436996400767125,
+          "checkpoint_verified": 4436996580913666,
+          "entity_id_floor_reserved": 4437001535184583,
+          "offline_restore_completed": 4436999495220750,
+          "replacement_quorum_observed": 4437000675880416,
+          "replacement_workers_started": 4437001979601750,
+          "replacement_write_observed": 4437002931651708,
+          "source_shutdown_confirmed": 4436998642447916
+        },
+        "networks": {
+          "restored": {
+            "id": "c32b9731b7265c6bbbaa624afe8c28f4f7281a809903cf464c963f0517f266fb",
+            "subnet": "198.51.100.0/24"
+          },
+          "source": {
+            "id": "1ae1b6c7e671b296615e08eea3425a2c889c60efe4022e6096793f7f4c7f692e",
+            "subnet": "192.0.2.0/24"
+          }
+        },
+        "new_write": {
+          "command_id": "tls-checkpoint-resumed",
+          "entity": 3,
+          "observed_from_source": {
+            "X": 16.0,
+            "Y": 0.0
+          },
+          "operation": "command:tls-checkpoint-resumed",
+          "phase": "resumed",
+          "receipt": {
+            "epoch": 2,
+            "found": true,
+            "id": "command:tls-checkpoint-resumed",
+            "outcome": "applied",
+            "owner": "east",
+            "revision": 1000025,
+            "version": 2,
+            "view_version": 2
+          },
+          "record_revision": 1000026,
+          "requested_floor": 2,
+          "retained": {
+            "cell": "east",
+            "entity": 1,
+            "epoch": 3,
+            "observed_from_source": {
+              "X": 16.0,
+              "Y": 0.0
+            },
+            "owner": "east",
+            "receipt": {
+              "epoch": 2,
+              "found": true,
+              "id": "command:tls-checkpoint-before",
+              "outcome": "applied",
+              "owner": "east",
+              "revision": 12,
+              "version": 2,
+              "view_version": 2
+            },
+            "record_revision": 1000017
+          },
+          "source_epoch": 1,
+          "source_worker_incarnation": "daebdbbc5f14f1ade01b40ecad71c053",
+          "space": "overworld",
+          "target_epoch": 2,
+          "target_worker_incarnation": "8be2a619d99cfe806cc7e805431f2c3e",
+          "world": "dwe-tls-checkpoint-6bac473a7b684284bcea965257b3b8df-source"
+        },
+        "platform": "linux/arm64",
+        "python_image": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+        "receipts_after_new_write": {
+          "cluster_id": "14030430804534248258",
+          "receipts": [
+            {
+              "digest": "cc7deff1e329c84785ec84de78c71373e1743cc35ab8212ad2f8f3700180395b",
+              "entity": 1,
+              "epoch": 2,
+              "found": true,
+              "id": "command:tls-checkpoint-before",
+              "outcome": "applied",
+              "owner": "east",
+              "revision": 12,
+              "version": 2,
+              "view_version": 2
+            },
+            {
+              "entity": 2,
+              "found": false,
+              "id": "command:tls-checkpoint-after"
+            }
+          ],
+          "snapshot_revision": 1000026,
+          "space": "overworld",
+          "world": "dwe-tls-checkpoint-6bac473a7b684284bcea965257b3b8df-source"
+        },
+        "reconciliation": {
+          "acknowledged_before_restore": 2,
+          "checkpoint_revision": 13,
+          "evidence_scope": "selected_receipts",
+          "missing_after_cut": 1,
+          "post_cut_receipts": [
+            {
+              "entity": 2,
+              "id": "command:tls-checkpoint-after",
+              "revision": 20
+            }
+          ],
+          "restored_cluster_id": "14030430804534248258",
+          "retained": 1,
+          "source_cluster_id": "8229093150684803868",
+          "space": "overworld",
+          "status": "verified",
+          "world": "dwe-tls-checkpoint-6bac473a7b684284bcea965257b3b8df-source"
+        },
+        "restored_namespaces": {
+          "audit": {
+            "address": "198.51.100.40",
+            "alias": "audit.dwe.example",
+            "container_id": "b38e1b46a57ee3d8a2e46044c2c9561064a71b8ab49a632a515e102fda6916dc",
+            "network_namespace": "net:[4026533011]",
+            "pid": 183638,
+            "sandbox_id": "99967e88fb81b0c0c81ca3d7f0d2a1ca97c3a4ecc54e51ece691aa856eedb17c"
+          },
+          "east": {
+            "address": "198.51.100.22",
+            "alias": "east.dwe.example",
+            "container_id": "855f7579489e1cb4a4a32f628b62c4d4d0202552c79b00d2dbd9aa967ec701e3",
+            "network_namespace": "net:[4026533738]",
+            "pid": 184254,
+            "sandbox_id": "f9cc8bf7b08eb84ae48daf6fa101088a2b2f1a1bd5ba3945371b1523ce4919d3"
+          },
+          "etcd-a": {
+            "address": "198.51.100.11",
+            "alias": "etcd-a.dwe.example",
+            "container_id": "c9da9c34535e5f010a0662be9b24c4cde830a4dee9f68fe142b8fbb32add6831",
+            "network_namespace": "net:[4026533315]",
+            "pid": 183924,
+            "sandbox_id": "7a247015d50bd33ba5d3806b6c4b3c26574e5285b30d92b120dba7b0b054d21f"
+          },
+          "etcd-b": {
+            "address": "198.51.100.12",
+            "alias": "etcd-b.dwe.example",
+            "container_id": "2b4bbc7e3d1548efd6b1f27177999145d367d48a1e22791980dbd86210a3b466",
+            "network_namespace": "net:[4026533417]",
+            "pid": 183981,
+            "sandbox_id": "f36675e0b65250afb54c9ad9966f3285b65c4bb88b22dc8bbc9ce5e7131d928a"
+          },
+          "etcd-c": {
+            "address": "198.51.100.13",
+            "alias": "etcd-c.dwe.example",
+            "container_id": "abaca5bbeb503ebd8f8907229443c97f7c992f7ce7076718a8f0748eeffb9f68",
+            "network_namespace": "net:[4026533526]",
+            "pid": 184042,
+            "sandbox_id": "741014a9f5f4a840a1e4fdc1ddb63e01ee5fdf61a3f745015e84f48d2a78de51"
+          },
+          "gateway": {
+            "address": "198.51.100.31",
+            "alias": "gateway.dwe.example",
+            "container_id": "cb81042babc97d5e9db8103a83150462e556b370d6f9b7a242f58283be5cedd7",
+            "network_namespace": "net:[4026533950]",
+            "pid": 184365,
+            "sandbox_id": "b24ef2816853fb91940fb4fa315b6c412eaa9159854f40fabedea16b6a2ea497"
+          },
+          "spare-west": {
+            "address": "198.51.100.23",
+            "alias": "spare-west.dwe.example",
+            "container_id": "894564cb5ef0dca475ec8dd1849a830d8af2f668e85d54bb9d54bc89d9e2ae47",
+            "network_namespace": "net:[4026533844]",
+            "pid": 184308,
+            "sandbox_id": "a48b9a55c86c40a6cd7a7110f0f5d1583dfd796b981d8637e032f08bb1cd7e22"
+          },
+          "west": {
+            "address": "198.51.100.21",
+            "alias": "west.dwe.example",
+            "container_id": "e40b2da508067ae198b5aaee114c9f2c32110936cf527578848d8c003f0af659",
+            "network_namespace": "net:[4026533632]",
+            "pid": 184200,
+            "sandbox_id": "e8364c7b69b8463b26eb87927d190f59ad9b27379e29dc96968a9dad3b2cee11"
+          }
+        },
+        "restored_quorum": {
+          "cluster_id": "14030430804534248258",
+          "endpoints": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "leader_endpoint": "https://etcd-b.dwe.example:2379",
+          "leader_id": "9888443546712327091",
+          "linearizable_health": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "member_ids": {
+            "https://etcd-a.dwe.example:2379": "5089455389014684940",
+            "https://etcd-b.dwe.example:2379": "9888443546712327091",
+            "https://etcd-c.dwe.example:2379": "7848163017308229579"
+          },
+          "resolved": {
+            "https://etcd-a.dwe.example:2379": "198.51.100.11",
+            "https://etcd-b.dwe.example:2379": "198.51.100.12",
+            "https://etcd-c.dwe.example:2379": "198.51.100.13"
+          }
+        },
+        "restored_receipts": {
+          "cluster_id": "14030430804534248258",
+          "receipts": [
+            {
+              "digest": "cc7deff1e329c84785ec84de78c71373e1743cc35ab8212ad2f8f3700180395b",
+              "entity": 1,
+              "epoch": 2,
+              "found": true,
+              "id": "command:tls-checkpoint-before",
+              "outcome": "applied",
+              "owner": "east",
+              "revision": 12,
+              "version": 2,
+              "view_version": 2
+            },
+            {
+              "entity": 2,
+              "found": false,
+              "id": "command:tls-checkpoint-after"
+            }
+          ],
+          "snapshot_revision": 1000013,
+          "space": "overworld",
+          "world": "dwe-tls-checkpoint-6bac473a7b684284bcea965257b3b8df-source"
+        },
+        "restored_receipts_before_workers": true,
+        "retired": [
+          {
+            "container_id": "7af2280cded0bea0b0136ce79ace57893618cd68d852b2f8fe7948d3d1763d36",
+            "exit_code": 137,
+            "role": "west"
+          },
+          {
+            "container_id": "00a4af5ef107fa8c7bc9c7567b179d5077a8c28c32291348201e1d83cafd6b38",
+            "exit_code": 137,
+            "role": "east"
+          },
+          {
+            "container_id": "e1eb94f8ab2fe66c8b38fff0e821d67dfe42bbc8a96b9e0cd811898035ab2ddc",
+            "exit_code": 137,
+            "role": "spare-west"
+          },
+          {
+            "container_id": "64f01222bbc18f3ddc9481f441f1c7d8b68d2fafe2d08308c6873723ca46b42a",
+            "exit_code": 137,
+            "role": "gateway"
+          },
+          {
+            "container_id": "c68a170dcc71e806b7bbe9e5e9f13c310b2dbbc689038b1d94122b7d0dde7a4e",
+            "exit_code": 137,
+            "role": "etcd-a"
+          },
+          {
+            "container_id": "08970e671dd8dc26ba0a217b1f25090f7766fa5c666f8294cb60d9298806f2e6",
+            "exit_code": 137,
+            "role": "etcd-b"
+          },
+          {
+            "container_id": "a2fe3c345b223d7a92253fec819d00eabc6924561b2a8879f0a2ac37ad7e4fae",
+            "exit_code": 137,
+            "role": "etcd-c"
+          }
+        ],
+        "retired_credentials": {
+          "endpoints": {
+            "https://etcd-a.dwe.example:2379": {
+              "current_identity_authenticated": true,
+              "retired_ca_rejected": true,
+              "retired_ca_verify_code": 20,
+              "retired_client_alert": "TLSV1_ALERT_UNKNOWN_CA",
+              "retired_client_rejected": true
+            },
+            "https://etcd-b.dwe.example:2379": {
+              "current_identity_authenticated": true,
+              "retired_ca_rejected": true,
+              "retired_ca_verify_code": 20,
+              "retired_client_alert": "TLSV1_ALERT_UNKNOWN_CA",
+              "retired_client_rejected": true
+            },
+            "https://etcd-c.dwe.example:2379": {
+              "current_identity_authenticated": true,
+              "retired_ca_rejected": true,
+              "retired_ca_verify_code": 20,
+              "retired_client_alert": "TLSV1_ALERT_UNKNOWN_CA",
+              "retired_client_rejected": true
+            }
+          }
+        },
+        "revision_bump": 1000000,
+        "scope": "local_docker_restore_across_distinct_tls_bridges",
+        "snapshot_sha256": "e19de015633f1ed1aee0c958e8738be7c65aa069060f8a8eae85f8e67a720e27",
+        "source_namespaces": {
+          "audit": {
+            "address": "192.0.2.40",
+            "alias": "audit.dwe.example",
+            "container_id": "30e05794888fc1c3ace1442acc30146e389d8196a5c05ec539be85993542d858",
+            "network_namespace": "net:[4026532512]",
+            "pid": 182707,
+            "sandbox_id": "ed724ab727479f62327852dbca87d941a93bbb601e8a030c520843a47653b174"
+          },
+          "east": {
+            "address": "192.0.2.22",
+            "alias": "east.dwe.example",
+            "container_id": "00a4af5ef107fa8c7bc9c7567b179d5077a8c28c32291348201e1d83cafd6b38",
+            "network_namespace": "net:[4026533337]",
+            "pid": 183044,
+            "sandbox_id": "393ff88d6ebda5d7f59f18095988320bb978d89889849e15cd8ea1fc039358cc"
+          },
+          "etcd-a": {
+            "address": "192.0.2.11",
+            "alias": "etcd-a.dwe.example",
+            "container_id": "c68a170dcc71e806b7bbe9e5e9f13c310b2dbbc689038b1d94122b7d0dde7a4e",
+            "network_namespace": "net:[4026532717]",
+            "pid": 182756,
+            "sandbox_id": "55c736e0389d9cba195ccf3e1d51d98dcf7089dacf18509375a80dd67294a001"
+          },
+          "etcd-b": {
+            "address": "192.0.2.12",
+            "alias": "etcd-b.dwe.example",
+            "container_id": "08970e671dd8dc26ba0a217b1f25090f7766fa5c666f8294cb60d9298806f2e6",
+            "network_namespace": "net:[4026533019]",
+            "pid": 182811,
+            "sandbox_id": "1ef502bd2389983c60a05b62478671997a754bf61a84423b42da207c823a5f4e"
+          },
+          "etcd-c": {
+            "address": "192.0.2.13",
+            "alias": "etcd-c.dwe.example",
+            "container_id": "a2fe3c345b223d7a92253fec819d00eabc6924561b2a8879f0a2ac37ad7e4fae",
+            "network_namespace": "net:[4026533125]",
+            "pid": 182868,
+            "sandbox_id": "95035d7d94263b6b8fa6fb8b02b4ff5e91fded59760094e75c8dc4a589613144"
+          },
+          "gateway": {
+            "address": "192.0.2.31",
+            "alias": "gateway.dwe.example",
+            "container_id": "64f01222bbc18f3ddc9481f441f1c7d8b68d2fafe2d08308c6873723ca46b42a",
+            "network_namespace": "net:[4026533549]",
+            "pid": 183156,
+            "sandbox_id": "0c4a7acd214ac6c602cff76c78cbbeeef448cd0d29a0617ea3364a21a5a9e0ed"
+          },
+          "spare-west": {
+            "address": "192.0.2.23",
+            "alias": "spare-west.dwe.example",
+            "container_id": "e1eb94f8ab2fe66c8b38fff0e821d67dfe42bbc8a96b9e0cd811898035ab2ddc",
+            "network_namespace": "net:[4026533443]",
+            "pid": 183098,
+            "sandbox_id": "07d8f12b86e2f56be3f179f6e4412f63e22dbb36fadedb619c3f4bf9a9ca2a54"
+          },
+          "west": {
+            "address": "192.0.2.21",
+            "alias": "west.dwe.example",
+            "container_id": "7af2280cded0bea0b0136ce79ace57893618cd68d852b2f8fe7948d3d1763d36",
+            "network_namespace": "net:[4026533231]",
+            "pid": 182987,
+            "sandbox_id": "4350373aefd24b969ebc0a7b266dd2addff10d9205aefc6bda9ca07ccd7795c9"
+          }
+        },
+        "source_quorum": {
+          "cluster_id": "8229093150684803868",
+          "endpoints": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "leader_endpoint": "https://etcd-a.dwe.example:2379",
+          "leader_id": "4245364431571968901",
+          "linearizable_health": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "member_ids": {
+            "https://etcd-a.dwe.example:2379": "4245364431571968901",
+            "https://etcd-b.dwe.example:2379": "874020503122781942",
+            "https://etcd-c.dwe.example:2379": "10302270221858476567"
+          },
+          "resolved": {
+            "https://etcd-a.dwe.example:2379": "192.0.2.11",
+            "https://etcd-b.dwe.example:2379": "192.0.2.12",
+            "https://etcd-c.dwe.example:2379": "192.0.2.13"
+          }
+        },
+        "source_receipts": {
+          "cluster_id": "8229093150684803868",
+          "receipts": [
+            {
+              "digest": "cc7deff1e329c84785ec84de78c71373e1743cc35ab8212ad2f8f3700180395b",
+              "entity": 1,
+              "epoch": 2,
+              "found": true,
+              "id": "command:tls-checkpoint-before",
+              "outcome": "applied",
+              "owner": "east",
+              "revision": 12,
+              "version": 2,
+              "view_version": 2
+            },
+            {
+              "digest": "d198b7946fb2d3b182b8cf0e456b03f71a31fe9dbc5d36405e6574d3394697fd",
+              "entity": 2,
+              "epoch": 2,
+              "found": true,
+              "id": "command:tls-checkpoint-after",
+              "outcome": "applied",
+              "owner": "east",
+              "revision": 20,
+              "version": 2,
+              "view_version": 2
+            }
+          ],
+          "snapshot_revision": 21,
+          "space": "overworld",
+          "world": "dwe-tls-checkpoint-6bac473a7b684284bcea965257b3b8df-source"
+        },
+        "source_witnesses": {
+          "after_cut": {
+            "command_id": "tls-checkpoint-after",
+            "entity": 2,
+            "observed_from_source": {
+              "X": 16.0,
+              "Y": 0.0
+            },
+            "operation": "command:tls-checkpoint-after",
+            "phase": "after",
+            "receipt": {
+              "epoch": 2,
+              "found": true,
+              "id": "command:tls-checkpoint-after",
+              "outcome": "applied",
+              "owner": "east",
+              "revision": 20,
+              "version": 2,
+              "view_version": 2
+            },
+            "record_revision": 21,
+            "source_epoch": 1,
+            "source_worker_incarnation": "55e4a065bb1e9009aeb8e1698ffd66c3",
+            "space": "overworld",
+            "target_epoch": 2,
+            "target_worker_incarnation": "ab825825524ae4312dbe7455c606ed49",
+            "world": "dwe-tls-checkpoint-6bac473a7b684284bcea965257b3b8df-source"
+          },
+          "before_cut": {
+            "command_id": "tls-checkpoint-before",
+            "entity": 1,
+            "observed_from_source": {
+              "X": 16.0,
+              "Y": 0.0
+            },
+            "operation": "command:tls-checkpoint-before",
+            "phase": "before",
+            "receipt": {
+              "epoch": 2,
+              "found": true,
+              "id": "command:tls-checkpoint-before",
+              "outcome": "applied",
+              "owner": "east",
+              "revision": 12,
+              "version": 2,
+              "view_version": 2
+            },
+            "record_revision": 13,
+            "source_epoch": 1,
+            "source_worker_incarnation": "55e4a065bb1e9009aeb8e1698ffd66c3",
+            "space": "overworld",
+            "target_epoch": 2,
+            "target_worker_incarnation": "ab825825524ae4312dbe7455c606ed49",
+            "world": "dwe-tls-checkpoint-6bac473a7b684284bcea965257b3b8df-source"
+          }
+        },
+        "space": "overworld",
+        "status": "passed",
+        "tracked_dirty": false,
+        "trust_sha256": {
+          "restored": {
+            "http-ca.pem": "2c40e8ee8faa22fb14e040a0a1c599cee86567bd62aa5e2707b4af9894974652",
+            "raft-ca.pem": "da5a2d972834c7b363d4aba5880be04cf6043bd86a8f2778f5379d33c2ea8f9e",
+            "store-ca.pem": "ebfc4d7ac5d3c82611f10b6d8a6bcca9b5d7bfe860a071685df0719db8e16818"
+          },
+          "source": {
+            "http-ca.pem": "ea23e02d89b258a1317bfbbc4854aa28871a22eb57d3aaaedb1f2b3f98e5aa75",
+            "raft-ca.pem": "5e39b4b544e863b0315f2c8cc27b492538e1909fcb7e306601ecba5e4ebe28c7",
+            "store-ca.pem": "1ad6138ab0a6d6e7b0f6784df1a9051ce550e5afaa29dfc761fb154e51336dd3"
+          }
+        },
+        "world": "dwe-tls-checkpoint-6bac473a7b684284bcea965257b3b8df-source"
+      }
+    },
+    {
+      "name": "sealed-b",
+      "run": {
+        "binary_sha256": {
+          "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+          "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c",
+          "etcdutl": "3ef476d99ed7be3f12f818129e5653e9f77d9803e5c8b27e2cbff7964e797658",
+          "gatewayd": "7725a0af989fe1352fbe2ffe3e46c36712107470e02c384764b5d47a9356564c",
+          "worldctl": "d01366c583a5e3099913683dd6f9c5f9b8034b4ecb594d80185fa248809939f7",
+          "worldd": "5d6378875ddcf830fade0515c35992293eaeb15f9f1bc2ccb8b1071962a2be5a"
+        },
+        "checkpoint": {
+          "hash": 3034003209,
+          "revision": 13,
+          "totalKey": 16,
+          "totalSize": 45056,
+          "version": "3.7.0"
+        },
+        "checkpoint_duration_ns": 105040000,
+        "cleaned": true,
+        "commit": "73a05d3afdd51c2f5a822c541aece1b614486f94",
+        "docker_version": "29.8.2",
+        "elapsed_to_new_write_ns": 3739985542,
+        "elapsed_to_replacement_quorum_ns": 1475374208,
+        "entity_id_floor": {
+          "requested_floor": 2,
+          "reserved_floor": 2
+        },
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64",
+        "go_version": "go version go1.27.1 darwin/arm64",
+        "monotonic_timeline_ns": {
+          "checkpoint_started": 4437008133109083,
+          "checkpoint_verified": 4437008238149083,
+          "entity_id_floor_reserved": 4437012598216208,
+          "offline_restore_completed": 4437011030039583,
+          "replacement_quorum_observed": 4437011757374666,
+          "replacement_workers_started": 4437013086836166,
+          "replacement_write_observed": 4437014021986000,
+          "source_shutdown_confirmed": 4437010282000458
+        },
+        "networks": {
+          "restored": {
+            "id": "6400ba7c4575856d6e5e8a957efb5d0d4e51c577717b3ffd8ccf7ff13790c598",
+            "subnet": "198.51.100.0/24"
+          },
+          "source": {
+            "id": "067f6b87ff60edc261fac0b7f8246baefdbe70cb11e783b89e6908bb8a4b93f1",
+            "subnet": "192.0.2.0/24"
+          }
+        },
+        "new_write": {
+          "command_id": "tls-checkpoint-resumed",
+          "entity": 3,
+          "observed_from_source": {
+            "X": 16.0,
+            "Y": 0.0
+          },
+          "operation": "command:tls-checkpoint-resumed",
+          "phase": "resumed",
+          "receipt": {
+            "epoch": 2,
+            "found": true,
+            "id": "command:tls-checkpoint-resumed",
+            "outcome": "applied",
+            "owner": "east",
+            "revision": 1000025,
+            "version": 2,
+            "view_version": 2
+          },
+          "record_revision": 1000026,
+          "requested_floor": 2,
+          "retained": {
+            "cell": "east",
+            "entity": 1,
+            "epoch": 3,
+            "observed_from_source": {
+              "X": 16.0,
+              "Y": 0.0
+            },
+            "owner": "east",
+            "receipt": {
+              "epoch": 2,
+              "found": true,
+              "id": "command:tls-checkpoint-before",
+              "outcome": "applied",
+              "owner": "east",
+              "revision": 12,
+              "version": 2,
+              "view_version": 2
+            },
+            "record_revision": 1000017
+          },
+          "source_epoch": 1,
+          "source_worker_incarnation": "d00376b1a555a48765fe4ab21cd2bdfa",
+          "space": "overworld",
+          "target_epoch": 2,
+          "target_worker_incarnation": "1703c17ce24b46434eb5a13a43b8afed",
+          "world": "dwe-tls-checkpoint-518cdfeca5c049b1bb17546a1a008598-source"
+        },
+        "platform": "linux/arm64",
+        "python_image": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+        "receipts_after_new_write": {
+          "cluster_id": "9211887795646084419",
+          "receipts": [
+            {
+              "digest": "cc7deff1e329c84785ec84de78c71373e1743cc35ab8212ad2f8f3700180395b",
+              "entity": 1,
+              "epoch": 2,
+              "found": true,
+              "id": "command:tls-checkpoint-before",
+              "outcome": "applied",
+              "owner": "east",
+              "revision": 12,
+              "version": 2,
+              "view_version": 2
+            },
+            {
+              "entity": 2,
+              "found": false,
+              "id": "command:tls-checkpoint-after"
+            }
+          ],
+          "snapshot_revision": 1000026,
+          "space": "overworld",
+          "world": "dwe-tls-checkpoint-518cdfeca5c049b1bb17546a1a008598-source"
+        },
+        "reconciliation": {
+          "acknowledged_before_restore": 2,
+          "checkpoint_revision": 13,
+          "evidence_scope": "selected_receipts",
+          "missing_after_cut": 1,
+          "post_cut_receipts": [
+            {
+              "entity": 2,
+              "id": "command:tls-checkpoint-after",
+              "revision": 20
+            }
+          ],
+          "restored_cluster_id": "9211887795646084419",
+          "retained": 1,
+          "source_cluster_id": "7648976112057873215",
+          "space": "overworld",
+          "status": "verified",
+          "world": "dwe-tls-checkpoint-518cdfeca5c049b1bb17546a1a008598-source"
+        },
+        "restored_namespaces": {
+          "audit": {
+            "address": "198.51.100.40",
+            "alias": "audit.dwe.example",
+            "container_id": "fdf087e00553731fe36b484c30315514b91a119a7f60b5e766bddf5cd7f7b1b0",
+            "network_namespace": "net:[4026532619]",
+            "pid": 185803,
+            "sandbox_id": "38e815ea59a1bd87d48bc4b028b289189a46d5faad12e9bc89c0b9f9f7114c01"
+          },
+          "east": {
+            "address": "198.51.100.22",
+            "alias": "east.dwe.example",
+            "container_id": "fae1efa692196fa48af9e78a8fac9c6348f3666b57879e7fa76f26a57992d381",
+            "network_namespace": "net:[4026533738]",
+            "pid": 186412,
+            "sandbox_id": "0f1bc6b92aeed9c9fce9d107b34ddd6a9ddbec8a337ccf68fed906bb1750f63d"
+          },
+          "etcd-a": {
+            "address": "198.51.100.11",
+            "alias": "etcd-a.dwe.example",
+            "container_id": "8f0d67f1c17a2ede954be5191580d4110292eab87d25ba1b5520eff8d4e44548",
+            "network_namespace": "net:[4026532841]",
+            "pid": 186086,
+            "sandbox_id": "50a2e48585ea85b58bc5f355d025b1227686df30077e61d662a2c11f08674dfb"
+          },
+          "etcd-b": {
+            "address": "198.51.100.12",
+            "alias": "etcd-b.dwe.example",
+            "container_id": "9e3acaf1599dd56dbe9cf591b3f92ca1fc2719891571dc7dce4a8fc42acb7b2f",
+            "network_namespace": "net:[4026532738]",
+            "pid": 186147,
+            "sandbox_id": "f0ce2211f94bcd33e68148ef613289209991ef05ff90cafda3847e4c0eb1336f"
+          },
+          "etcd-c": {
+            "address": "198.51.100.13",
+            "alias": "etcd-c.dwe.example",
+            "container_id": "f99a80d934a74c4b48169b65b4b8dbc166e41f0239f27ac609ad8b0a9692f869",
+            "network_namespace": "net:[4026533526]",
+            "pid": 186203,
+            "sandbox_id": "015db7f06975f07a9f6b5dcfd91dd636542a242740ae56f6833a5b184bddc913"
+          },
+          "gateway": {
+            "address": "198.51.100.31",
+            "alias": "gateway.dwe.example",
+            "container_id": "60da83ce7eab469cd77b75ecbccc1c74fb5594a4cf179bb296e7f6c2cc40d746",
+            "network_namespace": "net:[4026533950]",
+            "pid": 186523,
+            "sandbox_id": "1f792b976f0592d3d7e0781ed54e5068adae58c4e70651baba8bebcfde74073f"
+          },
+          "spare-west": {
+            "address": "198.51.100.23",
+            "alias": "spare-west.dwe.example",
+            "container_id": "c89686d790396ae2e63336b6a7ebc0e621774edb745c9cbd56346dd16d11990c",
+            "network_namespace": "net:[4026533844]",
+            "pid": 186469,
+            "sandbox_id": "362431115dda49e1f7b55d23deeda20bea6e8fb008f556409ca3aa704608ace3"
+          },
+          "west": {
+            "address": "198.51.100.21",
+            "alias": "west.dwe.example",
+            "container_id": "170e8d5b569ded309c43adb91807df54eb05354ca41a4a3b2e2b20e146ab735f",
+            "network_namespace": "net:[4026533632]",
+            "pid": 186357,
+            "sandbox_id": "b9210152242f3c177bd4bcef3dc3ec46ddf6fc26765761d08eff0bcc875543a0"
+          }
+        },
+        "restored_quorum": {
+          "cluster_id": "9211887795646084419",
+          "endpoints": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "leader_endpoint": "https://etcd-a.dwe.example:2379",
+          "leader_id": "1650897076456710412",
+          "linearizable_health": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "member_ids": {
+            "https://etcd-a.dwe.example:2379": "1650897076456710412",
+            "https://etcd-b.dwe.example:2379": "5025685762714910236",
+            "https://etcd-c.dwe.example:2379": "11048078525837388856"
+          },
+          "resolved": {
+            "https://etcd-a.dwe.example:2379": "198.51.100.11",
+            "https://etcd-b.dwe.example:2379": "198.51.100.12",
+            "https://etcd-c.dwe.example:2379": "198.51.100.13"
+          }
+        },
+        "restored_receipts": {
+          "cluster_id": "9211887795646084419",
+          "receipts": [
+            {
+              "digest": "cc7deff1e329c84785ec84de78c71373e1743cc35ab8212ad2f8f3700180395b",
+              "entity": 1,
+              "epoch": 2,
+              "found": true,
+              "id": "command:tls-checkpoint-before",
+              "outcome": "applied",
+              "owner": "east",
+              "revision": 12,
+              "version": 2,
+              "view_version": 2
+            },
+            {
+              "entity": 2,
+              "found": false,
+              "id": "command:tls-checkpoint-after"
+            }
+          ],
+          "snapshot_revision": 1000013,
+          "space": "overworld",
+          "world": "dwe-tls-checkpoint-518cdfeca5c049b1bb17546a1a008598-source"
+        },
+        "restored_receipts_before_workers": true,
+        "retired": [
+          {
+            "container_id": "8fac171c79ea4bc5bfaa276b0777536a29c90f535292f946f11a22c522cdac44",
+            "exit_code": 137,
+            "role": "west"
+          },
+          {
+            "container_id": "d9b8afbc68b9222a05ffd605c026d3d92a391a6f8af2ad0feaf33b6d231a958d",
+            "exit_code": 137,
+            "role": "east"
+          },
+          {
+            "container_id": "f96b3026f674b32cc04759c40d128d05c4e4740ab80f1c45f57f159f8ef3eafd",
+            "exit_code": 137,
+            "role": "spare-west"
+          },
+          {
+            "container_id": "d74471bf76d83881e7862646d803f7e60758273e58636415595403a3422a8e29",
+            "exit_code": 137,
+            "role": "gateway"
+          },
+          {
+            "container_id": "a6121e1e435b10a2e520e1368bd55f405e8e13d194b052afcae03c516d0bb016",
+            "exit_code": 137,
+            "role": "etcd-a"
+          },
+          {
+            "container_id": "87db24f8bbb1851a088da83d7eacbe61cdcbe910bdf892af1d41ce0f8b75e980",
+            "exit_code": 137,
+            "role": "etcd-b"
+          },
+          {
+            "container_id": "cc5f9f5be59fd56b4c430fc6aaf4cdaa7d700ab6f339a2d43651b00e4c5a50a6",
+            "exit_code": 137,
+            "role": "etcd-c"
+          }
+        ],
+        "retired_credentials": {
+          "endpoints": {
+            "https://etcd-a.dwe.example:2379": {
+              "current_identity_authenticated": true,
+              "retired_ca_rejected": true,
+              "retired_ca_verify_code": 20,
+              "retired_client_alert": "TLSV1_ALERT_UNKNOWN_CA",
+              "retired_client_rejected": true
+            },
+            "https://etcd-b.dwe.example:2379": {
+              "current_identity_authenticated": true,
+              "retired_ca_rejected": true,
+              "retired_ca_verify_code": 20,
+              "retired_client_alert": "TLSV1_ALERT_UNKNOWN_CA",
+              "retired_client_rejected": true
+            },
+            "https://etcd-c.dwe.example:2379": {
+              "current_identity_authenticated": true,
+              "retired_ca_rejected": true,
+              "retired_ca_verify_code": 20,
+              "retired_client_alert": "TLSV1_ALERT_UNKNOWN_CA",
+              "retired_client_rejected": true
+            }
+          }
+        },
+        "revision_bump": 1000000,
+        "scope": "local_docker_restore_across_distinct_tls_bridges",
+        "snapshot_sha256": "4eea38636a5f95792f4e60e6d1f3a98b0ba9b20f220ace2c87c2397dc97c9899",
+        "source_namespaces": {
+          "audit": {
+            "address": "192.0.2.40",
+            "alias": "audit.dwe.example",
+            "container_id": "da560dd3ab2d40202e0709cb67f9e4645582e73551dcb1ce6ac234c162bdc671",
+            "network_namespace": "net:[4026532512]",
+            "pid": 184873,
+            "sandbox_id": "127d0a6f8377431e2eab698c3cc37e928f8ce7ab1fc2cb544227a8af731a51e2"
+          },
+          "east": {
+            "address": "192.0.2.22",
+            "alias": "east.dwe.example",
+            "container_id": "d9b8afbc68b9222a05ffd605c026d3d92a391a6f8af2ad0feaf33b6d231a958d",
+            "network_namespace": "net:[4026532740]",
+            "pid": 185210,
+            "sandbox_id": "da95854dbffda8b89ccee46bab8ef9da19dce9b1f9a0c569b5ce2d3eeef62ff5"
+          },
+          "etcd-a": {
+            "address": "192.0.2.11",
+            "alias": "etcd-a.dwe.example",
+            "container_id": "a6121e1e435b10a2e520e1368bd55f405e8e13d194b052afcae03c516d0bb016",
+            "network_namespace": "net:[4026533011]",
+            "pid": 184923,
+            "sandbox_id": "7ffb759a392d3fcc4be12467994dbddb489ce0fa75f0a93870f90638e7c2e2cd"
+          },
+          "etcd-b": {
+            "address": "192.0.2.12",
+            "alias": "etcd-b.dwe.example",
+            "container_id": "87db24f8bbb1851a088da83d7eacbe61cdcbe910bdf892af1d41ce0f8b75e980",
+            "network_namespace": "net:[4026533313]",
+            "pid": 184980,
+            "sandbox_id": "24f71a60d3c672a092b1d0b60def72989cc98735b4e9a16a9e999120e70a07b0"
+          },
+          "etcd-c": {
+            "address": "192.0.2.13",
+            "alias": "etcd-c.dwe.example",
+            "container_id": "cc5f9f5be59fd56b4c430fc6aaf4cdaa7d700ab6f339a2d43651b00e4c5a50a6",
+            "network_namespace": "net:[4026533419]",
+            "pid": 185036,
+            "sandbox_id": "398940457e2d4cceccc2ded4e1f62cd336d3bcf7a5018a29f5974e0179292ccc"
+          },
+          "gateway": {
+            "address": "192.0.2.31",
+            "alias": "gateway.dwe.example",
+            "container_id": "d74471bf76d83881e7862646d803f7e60758273e58636415595403a3422a8e29",
+            "network_namespace": "net:[4026533549]",
+            "pid": 185323,
+            "sandbox_id": "16b97c194bd7edb1a56ba9a81923bc50558536fa86bee314b75a75d6c77867c2"
+          },
+          "spare-west": {
+            "address": "192.0.2.23",
+            "alias": "spare-west.dwe.example",
+            "container_id": "f96b3026f674b32cc04759c40d128d05c4e4740ab80f1c45f57f159f8ef3eafd",
+            "network_namespace": "net:[4026532854]",
+            "pid": 185270,
+            "sandbox_id": "f9433443039ccd6b7ddef28104e2a88dc753c036e0b66283eacba23b12cc1e09"
+          },
+          "west": {
+            "address": "192.0.2.21",
+            "alias": "west.dwe.example",
+            "container_id": "8fac171c79ea4bc5bfaa276b0777536a29c90f535292f946f11a22c522cdac44",
+            "network_namespace": "net:[4026532624]",
+            "pid": 185156,
+            "sandbox_id": "e97500cd94043bfb423d6a2f1979bedde2bb4fbdb245292828ed010f07dc47d5"
+          }
+        },
+        "source_quorum": {
+          "cluster_id": "7648976112057873215",
+          "endpoints": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "leader_endpoint": "https://etcd-b.dwe.example:2379",
+          "leader_id": "15994010550320162768",
+          "linearizable_health": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "member_ids": {
+            "https://etcd-a.dwe.example:2379": "1370298915503794332",
+            "https://etcd-b.dwe.example:2379": "15994010550320162768",
+            "https://etcd-c.dwe.example:2379": "6499635914040889139"
+          },
+          "resolved": {
+            "https://etcd-a.dwe.example:2379": "192.0.2.11",
+            "https://etcd-b.dwe.example:2379": "192.0.2.12",
+            "https://etcd-c.dwe.example:2379": "192.0.2.13"
+          }
+        },
+        "source_receipts": {
+          "cluster_id": "7648976112057873215",
+          "receipts": [
+            {
+              "digest": "cc7deff1e329c84785ec84de78c71373e1743cc35ab8212ad2f8f3700180395b",
+              "entity": 1,
+              "epoch": 2,
+              "found": true,
+              "id": "command:tls-checkpoint-before",
+              "outcome": "applied",
+              "owner": "east",
+              "revision": 12,
+              "version": 2,
+              "view_version": 2
+            },
+            {
+              "digest": "d198b7946fb2d3b182b8cf0e456b03f71a31fe9dbc5d36405e6574d3394697fd",
+              "entity": 2,
+              "epoch": 2,
+              "found": true,
+              "id": "command:tls-checkpoint-after",
+              "outcome": "applied",
+              "owner": "east",
+              "revision": 20,
+              "version": 2,
+              "view_version": 2
+            }
+          ],
+          "snapshot_revision": 21,
+          "space": "overworld",
+          "world": "dwe-tls-checkpoint-518cdfeca5c049b1bb17546a1a008598-source"
+        },
+        "source_witnesses": {
+          "after_cut": {
+            "command_id": "tls-checkpoint-after",
+            "entity": 2,
+            "observed_from_source": {
+              "X": 16.0,
+              "Y": 0.0
+            },
+            "operation": "command:tls-checkpoint-after",
+            "phase": "after",
+            "receipt": {
+              "epoch": 2,
+              "found": true,
+              "id": "command:tls-checkpoint-after",
+              "outcome": "applied",
+              "owner": "east",
+              "revision": 20,
+              "version": 2,
+              "view_version": 2
+            },
+            "record_revision": 21,
+            "source_epoch": 1,
+            "source_worker_incarnation": "b5bca609bf7079d1525367d148a64876",
+            "space": "overworld",
+            "target_epoch": 2,
+            "target_worker_incarnation": "b06df04018f6bc2fb14779fb97c1a623",
+            "world": "dwe-tls-checkpoint-518cdfeca5c049b1bb17546a1a008598-source"
+          },
+          "before_cut": {
+            "command_id": "tls-checkpoint-before",
+            "entity": 1,
+            "observed_from_source": {
+              "X": 16.0,
+              "Y": 0.0
+            },
+            "operation": "command:tls-checkpoint-before",
+            "phase": "before",
+            "receipt": {
+              "epoch": 2,
+              "found": true,
+              "id": "command:tls-checkpoint-before",
+              "outcome": "applied",
+              "owner": "east",
+              "revision": 12,
+              "version": 2,
+              "view_version": 2
+            },
+            "record_revision": 13,
+            "source_epoch": 1,
+            "source_worker_incarnation": "b5bca609bf7079d1525367d148a64876",
+            "space": "overworld",
+            "target_epoch": 2,
+            "target_worker_incarnation": "b06df04018f6bc2fb14779fb97c1a623",
+            "world": "dwe-tls-checkpoint-518cdfeca5c049b1bb17546a1a008598-source"
+          }
+        },
+        "space": "overworld",
+        "status": "passed",
+        "tracked_dirty": false,
+        "trust_sha256": {
+          "restored": {
+            "http-ca.pem": "557f574725e125937bd173bc5a2f1e7d7128d52305a33b7830a1f69712c488f5",
+            "raft-ca.pem": "8ad09ca369c4df348ef5b1ade5cd169dc5335369549593810588fb74cdf1475c",
+            "store-ca.pem": "c5a6182543e066390dd05590d9613bb682c9a82e75ab0fc76441ca3c4d670af0"
+          },
+          "source": {
+            "http-ca.pem": "4b9140220fea4350c6fe26729f4902c3e8e0bcf2c17b20d7c2ec53adf4973600",
+            "raft-ca.pem": "8ebe69f777cae5dc3e5267fa06eb88d7972b5d8d033b86cdfbd13f63a9d80da4",
+            "store-ca.pem": "01c2763be3a95b759a99bdb2aeaf761dc82f1e8f949a161a14d631ce02add2ab"
+          }
+        },
+        "world": "dwe-tls-checkpoint-518cdfeca5c049b1bb17546a1a008598-source"
+      }
+    }
+  ]
+}

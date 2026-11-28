@@ -1952,3 +1952,16 @@
 | Known Limitations | 三轮样本在同一物理宿主，GitHub Actions 托管执行待远端运行。每请求 1 秒的先导运行在选主后准备会话时超时。 |
 | Risks | 站点 DNS、网络路径、Host 级故障、真实负载和证书策略影响恢复行为。 |
 | Next Phase | 在受授权的独立物理故障域运行稳定负载及故障演练，记录现场 RPO/RTO。 |
+
+### Phase 9 · 原生 mTLS 的快照离线恢复
+
+| 项 | 结果 |
+|---|---|
+| Completed | 使用真实备份脚本，在源进程全部退出后经新的 mTLS 多数派恢复世界并确认新写入。 |
+| Code Changes | 增加双网桥恢复验收、受信凭据核验和精确回执探针，接入已有的原生 TLS CI 作业。 |
+| Architecture Decisions | 恢复侧使用同一 World 和 Space、新存储集群与信任根。Worker 启动前读取切点证据并预留源端实体 ID。 |
+| Test Results | 两轮本机容器恢复。每轮旧凭据被拒绝，切点内回执保留，切点后回执缺失。替换 Worker 提升保留实体 Epoch，并确认新的跨 Cell 写入。 |
+| Benchmark Results | 最后一个源进程退出至确认新写入为 3.739985542–4.289203792 秒。时间和回执已用两种方式验证。 [结果与证据](../benchmark/phase-9-tls-checkpoint-results.md) |
+| Known Limitations | 快照在本机复制和恢复，使用轻量见证负载。托管 CI 实际执行待验证。 |
+| Risks | 异地取回、主机和介质替换、生产 DNS 与证书切换会增加实际恢复时间。 |
+| Next Phase | 在独立物理故障域验证异地备份取回、正式带载与生产 RPO/RTO。 |

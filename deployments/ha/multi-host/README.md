@@ -137,7 +137,16 @@ worldctl inspect-operations -world isolated-multihost -space overworld \
     -store-key-file "$audit/store-client.key"
 ~~~
 
-灾难恢复使用经校验的快照和新的成员目录，恢复后按实际身份及回执对账。保持旧写入者隔离，安装恢复目录时核对 etcd 服务账户的所有权。 [快照及回执恢复](../README.md#离线恢复)
+灾难恢复使用经校验的快照和新的成员目录，恢复后按实际身份及回执对账。快照读取使用该站点的 etcd 客户端 CA 和备份客户端证书。环境变量里的值是受控文件路径。
+
+~~~sh
+ETCDCTL_CACERT="$audit/store-ca.crt" \
+ETCDCTL_CERT="$audit/store-client.crt" \
+ETCDCTL_KEY="$audit/store-client.key" \
+tools/checkpoint.sh save https://etcd-a.dwe.example:2379 "$new_checkpoint_dir"
+~~~
+
+保持旧写入者隔离，安装恢复目录时核对 etcd 服务账户的所有权。让恢复后的不同成员使用相同快照和新的初始集群 token，证书须覆盖恢复后的监听与发布身份。Worker 启动前，使用恢复侧的 CA 与客户端凭据核对多数派、业务回执和实体 ID 高水位。 [快照及回执恢复](../README.md#离线恢复)
 
 ## 本机 TLS 演练
 
@@ -153,10 +162,13 @@ docker pull "$python_image"
     set -eu
     container=$(docker create "$etcd_image")
     trap 'docker rm "$container" >/dev/null' EXIT
-    for tool in etcd etcdctl; do
+    for tool in etcd etcdctl etcdutl; do
         docker cp "$container:/usr/local/bin/$tool" "$scratch/bin/$tool"
     done
 )
 python3 -B tools/multihost_tls_smoke.py --etcd-bin-dir "$scratch/bin" --output "$scratch/evidence"
 python3 -B tools/verify_gateway_recovery.py "$scratch/evidence/gateway-fault"
+python3 -B tools/multihost_tls_checkpoint.py --etcd-bin-dir "$scratch/bin" --output "$scratch/restore-evidence"
 ~~~
+
+恢复脚本在两个内部网桥上启动隔离的源与恢复环境。它调用实际 `checkpoint.sh`，经 mTLS 备份，停掉旧进程，在禁用网络的容器内为恢复成员准备数据，用恢复侧的证书和地址启动新多数派。恢复侧先审计切点，再启动 Worker，核对保留实体并验证新命令。 [本机恢复实测](../../../docs/benchmark/phase-9-tls-checkpoint-results.md)

@@ -1,0 +1,69 @@
+0b506783e470a63d4b0c84aa525c0bceda8dfa20
+go version go1.23.0 darwin/arm64
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/cmd/bot	0.519s
+ok  	distributed_world_engine/cmd/worldctl	0.544s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/engine/balance	1.789s
+ok  	distributed_world_engine/engine/entity	3.281s
+ok  	distributed_world_engine/engine/foundation	1.030s
+ok  	distributed_world_engine/engine/ghost	2.540s
+ok  	distributed_world_engine/engine/interest	2.914s
+ok  	distributed_world_engine/engine/movement	2.181s
+ok  	distributed_world_engine/engine/partition	1.418s
+ok  	distributed_world_engine/engine/profile	3.538s
+ok  	distributed_world_engine/engine/simulation	3.700s
+ok  	distributed_world_engine/engine/spatial	4.360s
+ok  	distributed_world_engine/engine/world	4.307s
+ok  	distributed_world_engine/examples/slg_world	4.297s
+ok  	distributed_world_engine/internal/authority	3.827s
+ok  	distributed_world_engine/internal/authoritykv	7.132s
+ok  	distributed_world_engine/internal/gateway	4.333s
+ok  	distributed_world_engine/internal/meshdir	4.456s
+ok  	distributed_world_engine/internal/meshnode	4.582s
+ok  	distributed_world_engine/internal/meshreplica	4.404s
+ok  	distributed_world_engine/internal/ops	4.503s
+ok  	distributed_world_engine/internal/profilemesh	4.230s
+ok  	distributed_world_engine/internal/telemetry	3.662s
+ok  	distributed_world_engine/internal/workload	3.960s
+ok  	distributed_world_engine/profiles/mmo	4.062s
+ok  	distributed_world_engine/profiles/slg	3.772s
+ok  	distributed_world_engine/protocol/mesh	3.798s
+ok  	distributed_world_engine/tests/chaos	3.759s
+ok  	distributed_world_engine/tests/distributed	3.349s
+ok  	distributed_world_engine/tests/integration	3.745s
+=== RUN   TestNativeHybridEventPollHandoffBeforeFirstMotionTick
+    hybrid_cadence_test.go:100: SLG scalar handoff completed after 17 event polls and 0 motion ticks; later the first motion Tick handed off MMO in one step
+--- PASS: TestNativeHybridEventPollHandoffBeforeFirstMotionTick (7.27s)
+=== RUN   TestNativeHybridMotionWaitsOnlyForItsOwnDueEvent
+    hybrid_cadence_test.go:180: independent mover advanced while its neighbor retained an overdue event after 2 motion ticks and 0 event polls; the neighbor resumed after event settlement with no coalescing counter
+--- PASS: TestNativeHybridMotionWaitsOnlyForItsOwnDueEvent (4.96s)
+=== RUN   TestNativeHybridAlignedCadencesShareOnePass
+    hybrid_coalesced_cadence_test.go:115: west scrape confirmed 1 motion Tick, 1 event poll and 1 combined pass; local motion advanced once and remote crossed east after a unique west receipt
+--- PASS: TestNativeHybridAlignedCadencesShareOnePass (5.38s)
+=== RUN   TestNativeHybridWorldRunsMMOAndSLGConcurrently
+    hybrid_profiles_test.go:190: MMO east position advanced from 8 to 16 while two SLG timer effects settled under the same Hybrid World
+--- PASS: TestNativeHybridWorldRunsMMOAndSLGConcurrently (6.20s)
+=== RUN   TestWorkerTickTraceAcrossNativeHandoff
+=== RUN   TestWorkerTickTraceAcrossNativeHandoff/scalar
+    worker_trace_test.go:92: verified exported Tick → entity_jobs → world.handoff → peer client → east /internal/v2/ready in trace 655b410a38a794b1d566f417754df6b8
+=== RUN   TestWorkerTickTraceAcrossNativeHandoff/batch
+    worker_trace_test.go:92: verified exported Tick → entity_jobs → world.handoff.batch → peer client → east /internal/v3/ready-batch in trace 01ebdd72feaf2c53f7028e0be62d25b1
+--- PASS: TestWorkerTickTraceAcrossNativeHandoff (4.06s)
+    --- PASS: TestWorkerTickTraceAcrossNativeHandoff/scalar (1.78s)
+    --- PASS: TestWorkerTickTraceAcrossNativeHandoff/batch (2.28s)
+=== RUN   TestNativeHybridHandoffUsesCorrectTraceRoot
+=== RUN   TestNativeHybridHandoffUsesCorrectTraceRoot/event_only
+    worker_trace_test.go:196: verified world.event_poll → entity_jobs → handoff → peer client → east Ready in trace bf7617c64252e5a71b4a7c2e342afbc8, source counters {ticks:0 events:5 combined:0 reportsCombined:false}
+=== RUN   TestNativeHybridHandoffUsesCorrectTraceRoot/combined
+    worker_trace_test.go:196: verified world.tick → entity_jobs → handoff → peer client → east Ready in trace f62037d3e8dd6034d015fa45f0541955, source counters {ticks:1 events:1 combined:1 reportsCombined:true}
+--- PASS: TestNativeHybridHandoffUsesCorrectTraceRoot (5.54s)
+    --- PASS: TestNativeHybridHandoffUsesCorrectTraceRoot/event_only (2.02s)
+    --- PASS: TestNativeHybridHandoffUsesCorrectTraceRoot/combined (3.52s)
+PASS
+ok  	distributed_world_engine/tests/distributed	33.629s
+Building Linux amd64 commands
+Building Linux arm64 commands

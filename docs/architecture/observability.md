@@ -16,6 +16,7 @@ curl --fail http://127.0.0.1:9090/metrics
 | 实体、缓存副本与待处理计时器 | `dwe_world_real_entities`、`dwe_world_cached_ghosts`、`dwe_world_pending_timers` |
 | Chunk 缓存的载荷、条目及线性一致命中 | `dwe_world_chunk_cache_bytes`、`dwe_world_chunk_cache_entries`、`dwe_world_chunk_cache_hits_total`、`dwe_world_chunk_cache_loads_total` |
 | 最近一次处理耗时与调度滞后 | `dwe_world_latest_tick_seconds`、`dwe_world_latest_tick_lag_seconds` |
+| 共享 Hybrid 轮次 | `dwe_world_hybrid_coalesced_passes_total` |
 | 独立 Hybrid 事件轮询 | `dwe_world_event_polls_total`、`dwe_world_event_poll_failures_total`、`dwe_world_latest_event_poll_seconds`、`dwe_world_latest_event_poll_lag_seconds` |
 | 持久 Tick 阶段耗时与失败原因 | `dwe_world_durable_tick_stage_duration_seconds`、`dwe_world_durable_tick_stage_failures_total` |
 | 同 Cell 批量运动回执与分批 | `dwe_world_motion_batch_acknowledged_total`、`dwe_world_motion_batch_rows_acknowledged_total`、`dwe_world_motion_batch_splits_total`、`dwe_world_motion_batch_unknown_total` |
@@ -32,6 +33,8 @@ HTTP 标签来自固定路由模式与状态，避免记录实体、用户、令
 持久 Tick 区分工作集采样（`sample`）、同 Cell 批量运动（`motion_batch`）、逐实体任务（`entity_jobs`）和本地投影发布（`publish`）。每阶段的直方图记录已执行的尝试，失败尝试也计入耗时。失败原因使用固定标签。单次阶段尝试可计入多个原因，同一原因在该阶段只计一次。整个 Tick 的失败次数以 `dwe_world_tick_failures_total` 为准。两种口径分别用于定位阶段和计算 Tick 失败率。 运动锁直方图按 `path="tick"` 和 `path="command"` 记录。前者测 Tick 取得排他锁的时间，后者从命令取得实体分段锁之后开始计量共享锁等待。既有 `sample` 阶段时间仍包含取得排他锁的时间。
 
 启用独立 Hybrid 事件轮询时，事件尝试和失败另计。只有已通过当前 Cell 准入的轮次进入相应尝试计数。固定 Tick 阶段、融合工作采样和运动锁等待指标维持原有 Tick 口径。事件轮询以 `world.event_poll` 为根 span，随后记录采样、实体任务和投影发布阶段。
+
+启用共用采样后，单次 Prometheus 采样同时读取两类次数、失败和共享次数。共享轮次用 `world.tick` 根 span 和运动的阶段指标，记录共同耗时，并按各自的到期时间测量滞后。容量工具将共享次数保存到 `worker-ticks.jsonl` 的 `hybrid_cadence.coalesced_passes`。由运动次数加事件次数再减共享次数可还原已准入的实际轮次。
 
 批量移交的源节点分别记录 Prepare、Ready、Commit 与 Activate 尝试。Prepare 另按 `part="stripe_wait"` 和 `part="authority_store"` 记录等待分段锁与持锁期间的存储工作。源节点放锁后记录样本。
 

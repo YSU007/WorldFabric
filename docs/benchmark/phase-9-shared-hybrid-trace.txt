@@ -1,0 +1,18 @@
+=== RUN   TestWorkerTickTraceAcrossNativeHandoff
+=== RUN   TestWorkerTickTraceAcrossNativeHandoff/scalar
+    worker_trace_test.go:92: verified exported Tick → entity_jobs → world.handoff → peer client → east /internal/v2/ready in trace e16982fddd2d01e42806eb82f6ca5b8a
+=== RUN   TestWorkerTickTraceAcrossNativeHandoff/batch
+    worker_trace_test.go:92: verified exported Tick → entity_jobs → world.handoff.batch → peer client → east /internal/v3/ready-batch in trace ef84a02f179527f9ac6fc850496811af
+--- PASS: TestWorkerTickTraceAcrossNativeHandoff (5.51s)
+    --- PASS: TestWorkerTickTraceAcrossNativeHandoff/scalar (3.32s)
+    --- PASS: TestWorkerTickTraceAcrossNativeHandoff/batch (2.18s)
+=== RUN   TestNativeHybridHandoffUsesCorrectTraceRoot
+=== RUN   TestNativeHybridHandoffUsesCorrectTraceRoot/event_only
+    worker_trace_test.go:196: verified world.event_poll → entity_jobs → handoff → peer client → east Ready in trace b030292ca84f5d8d6d23dad25995dca3, source counters {ticks:0 events:5 combined:0 reportsCombined:false}
+=== RUN   TestNativeHybridHandoffUsesCorrectTraceRoot/combined
+    worker_trace_test.go:196: verified world.tick → entity_jobs → handoff → peer client → east Ready in trace 4b61a222cc7874a309eaf5ea56e4d5b3, source counters {ticks:1 events:1 combined:1 reportsCombined:true}
+--- PASS: TestNativeHybridHandoffUsesCorrectTraceRoot (5.58s)
+    --- PASS: TestNativeHybridHandoffUsesCorrectTraceRoot/event_only (1.99s)
+    --- PASS: TestNativeHybridHandoffUsesCorrectTraceRoot/combined (3.60s)
+PASS
+ok  	distributed_world_engine/tests/distributed	11.578s

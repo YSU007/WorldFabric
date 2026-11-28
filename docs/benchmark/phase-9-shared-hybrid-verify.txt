@@ -1,0 +1,80 @@
+0b506783e470a63d4b0c84aa525c0bceda8dfa20
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+go test ./...
+go test -race ./...
+ok  	distributed_world_engine/cmd/bot	0.633s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	0.887s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	1.239s
+ok  	distributed_world_engine/engine/entity	1.344s
+ok  	distributed_world_engine/engine/foundation	2.088s
+ok  	distributed_world_engine/engine/ghost	1.704s
+ok  	distributed_world_engine/engine/interest	2.338s
+ok  	distributed_world_engine/engine/movement	2.729s
+ok  	distributed_world_engine/engine/partition	3.000s
+ok  	distributed_world_engine/engine/profile	3.211s
+ok  	distributed_world_engine/engine/simulation	3.698s
+ok  	distributed_world_engine/cmd/bot	5.246s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	5.554s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	5.966s
+ok  	distributed_world_engine/engine/entity	6.748s
+ok  	distributed_world_engine/engine/foundation	6.353s
+ok  	distributed_world_engine/engine/ghost	7.126s
+ok  	distributed_world_engine/engine/spatial	7.097s
+ok  	distributed_world_engine/engine/interest	7.466s
+ok  	distributed_world_engine/engine/world	7.547s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/engine/movement	7.813s
+ok  	distributed_world_engine/examples/slg_world	7.444s
+ok  	distributed_world_engine/internal/authority	8.225s
+ok  	distributed_world_engine/engine/partition	8.767s
+ok  	distributed_world_engine/engine/profile	8.734s
+ok  	distributed_world_engine/engine/simulation	8.337s
+ok  	distributed_world_engine/engine/spatial	8.457s
+ok  	distributed_world_engine/engine/world	8.387s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	8.418s
+ok  	distributed_world_engine/internal/authoritykv	14.631s
+ok  	distributed_world_engine/internal/gateway	8.320s
+ok  	distributed_world_engine/internal/meshdir	8.484s
+ok  	distributed_world_engine/internal/meshnode	8.506s
+ok  	distributed_world_engine/internal/meshreplica	8.287s
+ok  	distributed_world_engine/internal/ops	8.357s
+ok  	distributed_world_engine/internal/profilemesh	7.775s
+ok  	distributed_world_engine/internal/telemetry	7.703s
+ok  	distributed_world_engine/internal/workload	8.221s
+ok  	distributed_world_engine/profiles/mmo	7.109s
+ok  	distributed_world_engine/internal/authority	10.205s
+ok  	distributed_world_engine/profiles/slg	7.661s
+ok  	distributed_world_engine/protocol/mesh	7.578s
+ok  	distributed_world_engine/tests/chaos	8.594s
+ok  	distributed_world_engine/internal/authoritykv	15.108s
+ok  	distributed_world_engine/internal/gateway	8.850s
+ok  	distributed_world_engine/internal/meshdir	9.206s
+ok  	distributed_world_engine/internal/meshnode	13.583s
+ok  	distributed_world_engine/internal/meshreplica	8.473s
+ok  	distributed_world_engine/internal/ops	7.372s
+ok  	distributed_world_engine/internal/profilemesh	7.449s
+ok  	distributed_world_engine/internal/telemetry	7.013s
+ok  	distributed_world_engine/internal/workload	6.776s
+ok  	distributed_world_engine/profiles/mmo	5.557s
+ok  	distributed_world_engine/profiles/slg	5.440s
+ok  	distributed_world_engine/protocol/mesh	5.612s
+ok  	distributed_world_engine/tests/chaos	6.241s
+ok  	distributed_world_engine/tests/distributed	459.092s
+ok  	distributed_world_engine/tests/integration	7.247s
+go vet ./...
+ok  	distributed_world_engine/tests/distributed	449.841s
+ok  	distributed_world_engine/tests/integration	2.905s
+make -j2 verify  223.02s user 132.90s system 75% cpu 7:54.31 total

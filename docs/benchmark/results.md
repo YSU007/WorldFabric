@@ -166,3 +166,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [线性一致 Chunk 缓存](phase-9-proved-chunk-cache.md)。记录原生存储请求数、响应体积、分位延迟、分配及跨 Worker 刷新。
 
 - [投票成员 WAL 损坏补员](phase-8-damaged-voter-results.md)和[真实 Compose 存储链路分区](phase-9-compose-partition-results.md)。保留在线多数派、拒写、恢复和重放证据。
+
+- [持久 Hybrid 共用到期采样](phase-9-shared-hybrid-sampling.md)。原生用例验证同轮先结算再推进，四 Worker 对照记录相同发压量下的事件与运动节拍。

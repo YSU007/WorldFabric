@@ -1146,3 +1146,16 @@
 | Known Limitations | 两类轮次在同一 Worker 执行。区域独立运动频率仍未覆盖。 |
 | Risks | 较快的全量轮询增加存储负载。事件发现与运动节拍的尾延迟受生产工作集影响。 |
 | Next Phase | 在独立故障域确认实际峰值与事件延迟。 |
+
+### Phase 9 · 持久 Hybrid 共用到期采样
+
+| 项 | 结果 |
+|---|---|
+| Completed | 显式 Hybrid 可以在两个周期均到期时共用一次权威工作采样。 |
+| Code Changes | 增加共用期限处理、可选 Worker 配置、一致节拍统计和容量工具选项。修复独立事件轮询的 OTLP 根 span。 |
+| Architecture Decisions | 默认沿用独立轮询。共用轮次保留同一实体上到期事件和运动的顺序及原有权威围栏。 |
+| Test Results | 原生验证到期回执、迁移、旧 Fence、独立周期和跨 Worker 追踪。保留普通、竞态及工具链证据。 [验收](../benchmark/phase-9-shared-hybrid-sampling.md) |
+| Benchmark Results | 四 Worker 的同构建等量窗口观察到事件成功速率提高，两组运动速率均低于每 Worker 18 Hz。 |
+| Known Limitations | 测量覆盖同机 Worker 与投票进程。两个执行周期共用一个 Worker。 |
+| Risks | 真实定时事件密度和热点分布会影响两种轮次的尾延迟。 |
+| Next Phase | 验收部署拓扑中的持续热点节拍及分离故障域恢复。 |

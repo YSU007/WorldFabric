@@ -1,0 +1,84 @@
+57511dfbe4fba05dba642c749a1ace3270b89d3a
+go version go1.27.1 darwin/arm64
+go test ./engine/movement -run='^$' -fuzz=FuzzBarriersAgreeWithExactEdges -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/247 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 247/247 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 212579 (70858/sec), new interesting: 2 (total: 249)
+fuzz: elapsed: 6s, execs: 440072 (75763/sec), new interesting: 4 (total: 251)
+fuzz: elapsed: 9s, execs: 647422 (69144/sec), new interesting: 7 (total: 254)
+fuzz: elapsed: 10s, execs: 719654 (66160/sec), new interesting: 7 (total: 254)
+PASS
+ok  	distributed_world_engine/engine/movement	10.838s
+go test ./engine/spatial -run='^$' -fuzz=FuzzGridQuery -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/104 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 104/104 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 244784 (81539/sec), new interesting: 5 (total: 109)
+fuzz: elapsed: 6s, execs: 617259 (124229/sec), new interesting: 5 (total: 109)
+fuzz: elapsed: 9s, execs: 756232 (46328/sec), new interesting: 6 (total: 110)
+fuzz: elapsed: 11s, execs: 829288 (37143/sec), new interesting: 6 (total: 110)
+PASS
+ok  	distributed_world_engine/engine/spatial	18.519s
+go test ./engine/partition -run='^$' -fuzz=FuzzFixedCoverage -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/203 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 203/203 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 417848 (139192/sec), new interesting: 3 (total: 206)
+fuzz: elapsed: 6s, execs: 844806 (142383/sec), new interesting: 3 (total: 206)
+fuzz: elapsed: 9s, execs: 1277589 (144193/sec), new interesting: 3 (total: 206)
+fuzz: elapsed: 10s, execs: 1417256 (133923/sec), new interesting: 3 (total: 206)
+PASS
+ok  	distributed_world_engine/engine/partition	10.530s
+go test ./engine/partition -run='^$' -fuzz=FuzzPartitionSplitMerge -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/15 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 15/15 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 129118 (43011/sec), new interesting: 0 (total: 15)
+fuzz: elapsed: 6s, execs: 243809 (38230/sec), new interesting: 0 (total: 15)
+fuzz: elapsed: 9s, execs: 358696 (38296/sec), new interesting: 0 (total: 15)
+fuzz: elapsed: 10s, execs: 402384 (40876/sec), new interesting: 0 (total: 15)
+PASS
+ok  	distributed_world_engine/engine/partition	10.298s
+go test ./internal/meshreplica -run='^$' -fuzz=FuzzFeedAndCacheConverge -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/123 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 123/123 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 107956 (35966/sec), new interesting: 1 (total: 124)
+fuzz: elapsed: 6s, execs: 219299 (37109/sec), new interesting: 1 (total: 124)
+fuzz: elapsed: 9s, execs: 341980 (40916/sec), new interesting: 1 (total: 124)
+fuzz: elapsed: 10s, execs: 380964 (36392/sec), new interesting: 1 (total: 124)
+PASS
+ok  	distributed_world_engine/internal/meshreplica	10.568s
+go test ./internal/authority -run='^$' -fuzz=FuzzHandoffHistory -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/477 completed
+fuzz: elapsed: 1s, gathering baseline coverage: 477/477 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 3620 (1207/sec), new interesting: 0 (total: 477)
+fuzz: elapsed: 6s, execs: 3620 (0/sec), new interesting: 0 (total: 477)
+fuzz: elapsed: 9s, execs: 7927 (1436/sec), new interesting: 1 (total: 478)
+fuzz: elapsed: 11s, execs: 8930 (500/sec), new interesting: 1 (total: 478)
+PASS
+ok  	distributed_world_engine/internal/authority	11.616s
+make fuzz  130.20s user 16.50s system 187% cpu 1:18.31 total
+go run ./cmd/worldd
+{"tick":0,"simulation_time":"0s","aoi":{"reset":true,"changes":[{"kind":"enter","id":2,"version":1,"view":{"ID":2,"Kind":"landmark","Position":{"X":0,"Y":1},"Version":1,"Components":null}}]}}
+{"tick":1,"simulation_time":"1s","aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":2,"view":{"ID":1,"Kind":"rover","Position":{"X":-1,"Y":0},"Version":2,"Components":null}}]}}
+{"tick":2,"simulation_time":"2s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":3,"view":{"ID":1,"Kind":"rover","Position":{"X":1,"Y":0},"Version":3,"Components":null}}]}}
+{"tick":3,"simulation_time":"3s","aoi":{"reset":false,"changes":[{"kind":"leave","id":1,"version":3}]}}
+{"tick":4,"simulation_time":"4s","events":[1],"aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":6,"view":{"ID":1,"Kind":"rover","Position":{"X":0,"Y":0},"Version":6,"Components":null}}]}}
+{"tick":5,"simulation_time":"5s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":7,"view":{"ID":1,"Kind":"rover","Position":{"X":2,"Y":0},"Version":7,"Components":null}}]}}
+go run ./examples/mmo_world
+tick=0 player=2 x=-1.00 cell=west epoch=1 visible=2
+tick=1 player=2 x=-0.60 cell=west epoch=1 visible=2
+tick=2 player=2 x=-0.20 cell=west epoch=1 visible=2
+tick=3 player=2 x=0.20 cell=east epoch=2 visible=2
+tick=4 player=2 x=0.60 cell=east epoch=2 visible=2
+tick=5 player=2 x=1.00 cell=east epoch=2 visible=2
+go run ./examples/slg_world
+elapsed=0s troop=4 status=marching position=-4.0 committed=-4.0 cell=west epoch=1
+elapsed=500ms troop=4 status=marching position=-3.0 committed=-4.0 cell=west epoch=1
+elapsed=1s troop=4 status=marching position=-2.0 committed=-4.0 cell=west epoch=1
+elapsed=1.5s troop=4 status=marching position=-1.0 committed=-4.0 cell=west epoch=1
+elapsed=2s troop=4 status=marching position=0.0 committed=0.0 cell=east epoch=2
+elapsed=2.5s troop=4 status=marching position=1.0 committed=0.0 cell=east epoch=2
+elapsed=3s troop=4 status=marching position=2.0 committed=0.0 cell=east epoch=2
+elapsed=3.5s troop=4 status=marching position=3.0 committed=0.0 cell=east epoch=2
+elapsed=4s troop=4 status=arrived position=4.0 committed=4.0 cell=east epoch=2
+camera detailed=3 eastern-overview=2
+chunk=(-1,0) cities=1 resources=0 troops=0
+chunk=(0,0) cities=0 resources=1 troops=1

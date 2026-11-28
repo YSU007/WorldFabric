@@ -1,0 +1,14 @@
+=== RUN   TestNativeHybridEventPollHandoffBeforeFirstMotionTick
+    hybrid_cadence_test.go:100: SLG scalar handoff completed after 18 event polls and 0 motion ticks; later the first motion Tick handed off MMO in one step
+--- PASS: TestNativeHybridEventPollHandoffBeforeFirstMotionTick (6.93s)
+=== RUN   TestNativeHybridMotionWaitsOnlyForItsOwnDueEvent
+    hybrid_cadence_test.go:180: independent mover advanced while its neighbor retained an overdue event after 2 motion ticks and 0 event polls; the neighbor resumed after event settlement with no coalescing counter
+--- PASS: TestNativeHybridMotionWaitsOnlyForItsOwnDueEvent (4.44s)
+=== RUN   TestNativeHybridAlignedCadencesShareOnePass
+    hybrid_coalesced_cadence_test.go:115: west scrape confirmed 1 motion Tick, 1 event poll and 1 combined pass; local motion advanced once and remote crossed east after a unique west receipt
+--- PASS: TestNativeHybridAlignedCadencesShareOnePass (4.50s)
+=== RUN   TestNativeHybridWorldRunsMMOAndSLGConcurrently
+    hybrid_profiles_test.go:190: MMO east position advanced from 7 to 15 while two SLG timer effects settled under the same Hybrid World
+--- PASS: TestNativeHybridWorldRunsMMOAndSLGConcurrently (6.35s)
+PASS
+ok  	distributed_world_engine/tests/distributed	23.715s

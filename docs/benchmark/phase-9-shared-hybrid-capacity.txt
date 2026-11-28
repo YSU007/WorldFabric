@@ -1,0 +1,39 @@
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+Trial A1 source f8d0e011c1b14ead80cc091a0ef5dd0c91fef72f
+mmo-2: /private/tmp/dwe-cadence-fusion.mEjKTp/capacity/A1/mmo-2/report.json
+Exit A1 0
+Trial B1 source d020f0be9399678f45068d7fd3fa82e7d97ed2e3
+mmo-2: /private/tmp/dwe-cadence-fusion.mEjKTp/capacity/B1/mmo-2/report.json
+Exit B1 0
+Trial B2 source d020f0be9399678f45068d7fd3fa82e7d97ed2e3
+mmo-2: Worker Tick gate failed (node-1: 17.831 successful Tick Hz below 18), see /private/tmp/dwe-cadence-fusion.mEjKTp/capacity/B2/mmo-2/worker-cadence.json
+Exit B2 1
+Trial A2 source f8d0e011c1b14ead80cc091a0ef5dd0c91fef72f
+mmo-2: /private/tmp/dwe-cadence-fusion.mEjKTp/capacity/A2/mmo-2/report.json
+Exit A2 0
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+Trial A3 source f8d0e011c1b14ead80cc091a0ef5dd0c91fef72f
+mmo-4: bot exited with status 1, see /private/tmp/dwe-cadence-fusion.mEjKTp/capacity/A3/mmo-4/bot.log
+Exit A3 1
+Trial B3 source d020f0be9399678f45068d7fd3fa82e7d97ed2e3
+mmo-4: bot exited with status 1, see /private/tmp/dwe-cadence-fusion.mEjKTp/capacity/B3/mmo-4/bot.log
+Exit B3 1
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+Trial A4 source 57511dfbe4fba05dba642c749a1ace3270b89d3a
+mmo-4: Worker Tick gate failed (node-1: 16.989 successful Tick Hz below 18, node-2: 17.242 successful Tick Hz below 18, node-3: 17.620 successful Tick Hz below 18), see /private/tmp/dwe-cadence-fusion.mEjKTp/capacity/A4/mmo-4/worker-cadence.json
+Exit A4 1
+Trial B4 source 57511dfbe4fba05dba642c749a1ace3270b89d3a
+mmo-4: Worker Tick gate failed (node-1: 16.573 successful Tick Hz below 18, node-2: 16.850 successful Tick Hz below 18, node-3: 17.504 successful Tick Hz below 18), see /private/tmp/dwe-cadence-fusion.mEjKTp/capacity/B4/mmo-4/worker-cadence.json
+Exit B4 1

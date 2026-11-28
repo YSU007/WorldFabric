@@ -202,6 +202,26 @@ func TestFusedWorkTickReadRequiresRevisionedWorkIndex(t *testing.T) {
 	if _, err := config.Layout(); err != nil {
 		t.Fatal(err)
 	}
+
+	config.RevisionHintedWorkRead = false
+	config.FusedWorkTickRead = false
+	config.FusedWorkReadBudget = maxFusedWorkReadBudget
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("fused read budget was admitted without fused work reads")
+	}
+	config.FusedWorkTickRead = true
+	for _, budget := range []int{-1, minFusedWorkReadBudget - 1, maxFusedWorkReadBudget + 1} {
+		config.FusedWorkReadBudget = budget
+		if _, err := config.Layout(); err == nil {
+			t.Fatalf("fused read budget %d was admitted", budget)
+		}
+	}
+	for _, budget := range []int{0, minFusedWorkReadBudget, maxFusedWorkReadBudget} {
+		config.FusedWorkReadBudget = budget
+		if _, err := config.Layout(); err != nil {
+			t.Fatalf("fused read budget %d: %v", budget, err)
+		}
+	}
 }
 
 func TestBalanceFailoverRequiresAutomaticBalanceAndMemberLeases(t *testing.T) {

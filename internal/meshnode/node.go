@@ -138,7 +138,7 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 	}
 	node.topology.Store(initial)
 	if len(config.StoreEndpoints) > 0 {
-		kv, err := authoritykv.NewEtcd(config.StoreEndpoints, client)
+		kv, err := authoritykv.NewEtcdWithFusedReadBudget(config.StoreEndpoints, client, config.FusedWorkReadBudget)
 		if err != nil {
 			return nil, err
 		}

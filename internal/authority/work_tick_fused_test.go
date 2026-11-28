@@ -21,6 +21,64 @@ type fusedTickReads struct {
 	omit      string
 }
 
+type wideFusedTickReads struct {
+	*recordedTickWorkReads
+	requested []string
+	rejection error
+}
+
+func (k *wideFusedTickReads) FusedReadBudget() int { return authoritykv.MaxFusedReadBudget }
+
+func (k *wideFusedTickReads) ListWithExact(ctx context.Context, prefix string, _ int, keys []string) ([]authoritykv.Value, []authoritykv.Value, int64, error) {
+	k.requested = slices.Clone(keys)
+	if k.rejection != nil {
+		return nil, nil, 0, k.rejection
+	}
+	// This test fixture stays immutable during this read.
+	markers, revision, err := k.Memory.ListRevision(ctx, prefix)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	var records []authoritykv.Value
+	for batch := range slices.Chunk(keys, authoritykv.MaxReadBatch) {
+		rows, err := k.Memory.GetMany(ctx, batch)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		records = append(records, rows...)
+	}
+	return markers, records, revision, nil
+}
+
+func TestFusedWorkTickUsesConfiguredWidthAndFallsBackOnServerLimit(t *testing.T) {
+	ctx := context.Background()
+	s, index, actor, base := tickWorkFixture(t, true)
+	kv := &wideFusedTickReads{recordedTickWorkReads: base}
+	s.kv = kv
+	count := maxFusedWorkHot + 5
+	seedTickWork(t, s, actor, count)
+	if _, _, _, err := index.ListForFusedTick(ctx, actor, true); err != nil {
+		t.Fatal(err)
+	}
+	base.exact = nil
+	work, proof, stats, err := index.ListForFusedTick(ctx, actor, true)
+	if err != nil || proof == nil || len(work.Records) != count || !stats.FusionUsed ||
+		stats.CanonicalRequests != 0 || len(base.exact) != 0 || len(kv.requested) != count+2 ||
+		!slices.Equal(kv.requested[count:], []string{s.memberKey(actor.Node), s.topologyKey()}) {
+		t.Fatalf("wide read did not prove all hot rows and fences: rows=%d, stats=%+v, err=%v", len(work.Records), stats, err)
+	}
+	if topology, writer, err := proof.Topology(ctx, true); err != nil || writer == nil || topology.Revision > work.Revision {
+		t.Fatalf("wide read failed to prove a writer at its snapshot: %+v, %v", topology, err)
+	}
+
+	kv.rejection = authoritykv.ErrTransactionLimit
+	work, proof, stats, err = index.ListForFusedTick(ctx, actor, true)
+	if err != nil || proof == nil || len(work.Records) != count || !stats.FusionLimited || stats.FusionUsed ||
+		stats.CanonicalRequests != 2 || len(base.exact) != 2 {
+		t.Fatalf("lower server cap did not recover through ordinary batches: rows=%d, stats=%+v, err=%v", len(work.Records), stats, err)
+	}
+}
+
 func (k *fusedTickReads) ListWithExact(ctx context.Context, prefix string, limit int, keys []string) ([]authoritykv.Value, []authoritykv.Value, int64, error) {
 	k.fused = append(k.fused, slices.Clone(keys))
 	if k.limit != nil {

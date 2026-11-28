@@ -65,6 +65,10 @@ _OPTIONAL_COUNTS = {
     "dwe_world_retained_observer_refs": ("replica_leases", "observer_refs"),
     "dwe_world_supplier_replica_leases": ("replica_leases", "supplier"),
     **{
+        f'dwe_world_work_tick_fusion_total{{outcome="{outcome}"}}': ("work_tick_fusion", outcome)
+        for outcome in ("attempted", "used", "limited", "miss")
+    },
+    **{
         f'dwe_world_work_tick_revision_hint_total{{kind="{kind}"}}': ("work_tick_revision_hints", kind)
         for kind in ("attempted_reads", "fallback_reads", "candidate_rows", "verified_rows")
     },

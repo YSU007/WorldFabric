@@ -184,6 +184,17 @@ dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 2
         })
         self.assertEqual(metrics["attempts"], 20)
 
+    def test_work_fusion_counts_keep_usage_and_limits_distinct(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        self.assertNotIn("work_tick_fusion", _worker_metrics(tick))
+        metrics = _worker_metrics(tick + (
+            b'dwe_world_work_tick_fusion_total{outcome="attempted"} 20\n'
+            b'dwe_world_work_tick_fusion_total{outcome="used"} 17\n'
+            b'dwe_world_work_tick_fusion_total{outcome="limited"} 2\n'
+            b'dwe_world_work_tick_fusion_total{outcome="miss"} 1\n'
+        ))
+        self.assertEqual(metrics["work_tick_fusion"], {"attempted": 20, "used": 17, "limited": 2, "miss": 1})
+
     def test_replica_lease_gauges_are_optional_and_preserve_zero(self):
         tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
         self.assertNotIn("replica_leases", _worker_metrics(tick))

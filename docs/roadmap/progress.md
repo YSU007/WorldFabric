@@ -2029,4 +2029,4 @@
 | Benchmark Results | 同一构建两组十分钟对照均未通过固定供给和 18 Hz 门槛。紧凑页组的单副本 PUT 速率实测下降 90.054763%。 [长窗数据](../benchmark/phase-9-compact-motion-soak.md) |
 | Known Limitations | 限固定 Sticky 独立布局的新命名空间。拓扑变更、备用接管、格式升级和历史失效条目清理仍待接入。 |
 | Risks | 同页共享修订可放大并发标量冲突。页合成及 MVCC 成本需通过持续负载判断。 |
-| Next Phase | 在固定供给下检查页写入量、MVCC、持续 Tick 和尾延迟。 |
+| Next Phase | 已复测分页、标记增量和合批余量。合批构建满足短窗固定供给，17.611908 Hz 仍低于门槛。继续减少输入占用和存储压力。 [短窗数据](../benchmark/phase-9-compact-motion-tuning.md) |

@@ -124,6 +124,33 @@ func (n *Node) commandVelocityLocal(ctx context.Context, command entity.Command,
 ) (mesh.Authority, error) {
 	unlock := n.lockAuthorityWrite(command.Target, true)
 	defer unlock()
+	guarded := condition != nil && expected == nil
+	if guarded {
+		start := time.Now()
+		defer func() { n.load.motionVelocity.lockHeld.observe(time.Since(start)) }()
+	}
+	if guarded && n.config.DurableMotionAckVelocity {
+		proof, found := n.velocityProofs.take(command.Target, time.Now())
+		if !found {
+			n.load.motionVelocity.noProof.Add(1)
+		} else {
+			next, err := n.store.CommitGuardedVelocityFromMotionProof(ctx, n.identity(), n.member.Cell, key, command, *condition, proof)
+			switch {
+			case err == nil:
+				n.load.motionVelocity.hit.Add(1)
+				return next.Authority, n.install(next)
+			case errors.Is(err, authoritykv.ErrResultUnknown):
+				n.load.motionVelocity.unknown.Add(1)
+				return mesh.Authority{}, err
+			case errors.Is(err, authority.ErrMotionVelocityProof):
+				n.load.motionVelocity.inapplicable.Add(1)
+			case errors.Is(err, authority.ErrMotionVelocityCompare):
+				n.load.motionVelocity.compareFallback.Add(1)
+			default:
+				return mesh.Authority{}, err
+			}
+		}
+	}
 	var next authority.Record
 	var replayed bool
 	var err error
@@ -283,6 +310,16 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 		defer n.motionMu.Unlock()
 		n.load.motionLockWait[motionLockTick].observe(time.Since(sampleStart))
 	}
+	useVelocityProofs := n.config.DurableMotionAckVelocity && pass&tickMotion != 0
+	keepVelocityProofs := false
+	if useVelocityProofs {
+		n.velocityProofs.clear()
+		defer func() {
+			if !keepVelocityProofs {
+				n.velocityProofs.clear()
+			}
+		}()
+	}
 	var records []authority.Record
 	var work authority.WorkSnapshot
 	var revision int64
@@ -402,6 +439,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 		}
 	}
 	flush()
+	keepVelocityProofs = failures == nil
 	endMotion(failures)
 	n.observePassStage(pass, tickStageMotionBatch, motionStart, failures)
 	return &motionTick{
@@ -460,7 +498,11 @@ func (n *Node) sampledTopology(ctx context.Context, before *meshTopology, revisi
 func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, records, pending []authority.Record,
 	indices []int, now time.Time, jobs *[]int,
 ) (bool, error) {
-	updated, readback, err := writer.CommitWithReadback(ctx, pending, now, n.config.TickInterval)
+	var remember func(foundation.EntityID, authority.MotionVelocityProof)
+	if n.config.DurableMotionAckVelocity {
+		remember = n.velocityProofs.remember
+	}
+	updated, readback, err := writer.CommitWithVelocityProofs(ctx, pending, now, n.config.TickInterval, remember)
 	if err == nil {
 		n.load.motionBatches.acknowledged.Add(1)
 		n.load.motionBatches.rows.Add(uint64(len(updated)))

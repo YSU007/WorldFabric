@@ -36,6 +36,7 @@ _HANDOFF_ELAPSED = "dwe_world_handoff_seconds_total"
 _MIN_GATE_COVERAGE = 0.8
 _MAX_UINT64 = (1 << 64) - 1
 _OPTIONAL_HISTOGRAMS = {
+    "guarded_velocity_lock_held": ("dwe_world_guarded_velocity_lock_held_seconds", "path", ("command",)),
     "motion_lock_wait": ("dwe_world_motion_lock_wait_seconds", "path", ("tick", "command")),
     "work_tick_sample": ("dwe_world_work_tick_sample_stage_duration_seconds", "stage",
                          ("marker_range", "canonical_read", "decode_merge", "fused_read")),
@@ -68,6 +69,10 @@ _OPTIONAL_COUNTS = {
     "dwe_world_retained_regions": ("replica_leases", "regions"),
     "dwe_world_retained_observer_refs": ("replica_leases", "observer_refs"),
     "dwe_world_supplier_replica_leases": ("replica_leases", "supplier"),
+    **{
+        f'dwe_world_motion_ack_velocity_total{{outcome="{kind}"}}': ("motion_ack_velocity", kind)
+        for kind in ("hit", "no_proof", "inapplicable", "compare_fallback", "unknown")
+    },
     **{
         f'dwe_world_work_tick_revision_hint_total{{kind="{kind}"}}': ("work_tick_revision_hints", kind)
         for kind in ("attempted_reads", "fallback_reads", "candidate_rows", "verified_rows")

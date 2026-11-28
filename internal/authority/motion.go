@@ -84,6 +84,7 @@ type MotionWriter struct {
 	member        mesh.Member
 	memberCheck   authoritykv.Check
 	topologyCheck authoritykv.Check
+	topology      topologySnapshot
 	worldBounds   foundation.Bounds
 	bounds        foundation.Bounds
 	motion        movement.Constraint
@@ -129,7 +130,7 @@ func (s *Store) prepareMotionFromRead(ctx context.Context, actor mesh.Identity, 
 	for _, a := range topology.Assignments {
 		if a.Node == member.Node && a.Cell == member.Cell {
 			return state, &MotionWriter{
-				store: s, member: member, memberCheck: check, topologyCheck: s.topologyCheck(topology),
+				store: s, member: member, memberCheck: check, topologyCheck: s.topologyCheck(topology), topology: topology,
 				worldBounds: topology.Bounds, bounds: a.Bounds, motion: topology.motion,
 			}, nil
 		}
@@ -193,6 +194,14 @@ func (w *MotionWriter) Commit(ctx context.Context, records []Record, now time.Ti
 // outside the transaction's topology fence. Such rows may reflect a newer
 // topology and need validation before projection.
 func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record, now time.Time, step time.Duration) ([]Record, bool, error) {
+	return w.CommitWithVelocityProofs(ctx, records, now, step, nil)
+}
+
+// CommitWithVelocityProofs reports eligible, acknowledged canonical writes
+// before exposing their projections. Readback and unknown results yield no proof.
+func (w *MotionWriter) CommitWithVelocityProofs(ctx context.Context, records []Record, now time.Time, step time.Duration,
+	remember func(foundation.EntityID, MotionVelocityProof),
+) ([]Record, bool, error) {
 	if len(records) == 0 || len(records) > MaxMotionBatch {
 		return nil, false, ErrMotionLimit
 	}
@@ -203,6 +212,11 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 	results := make([]Record, 0, len(records))
 	seen := make(map[foundation.EntityID]struct{}, len(records))
 	encodedBytes := 0
+	type proofCandidate struct {
+		entity foundation.EntityID
+		row    authoritykv.Value
+	}
+	var proofs []proofCandidate
 	for _, expected := range records {
 		result, data, err := w.prepare(expected, now, step)
 		if err != nil {
@@ -217,6 +231,9 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 		encodedBytes += len(data) + 2*len(check.Key)
 		checks = append(checks, check)
 		writes = append(writes, authoritykv.Write{Key: check.Key, Data: data})
+		if remember != nil && len(result.Timers) == 0 && result.State.Velocity != (foundation.Vec2{}) {
+			proofs = append(proofs, proofCandidate{entity: id, row: authoritykv.Value{Key: check.Key, Data: data}})
+		}
 		if refreshWorkRow(result) {
 			key := s.workKey(result.Authority.Node, id)
 			encodedBytes += len(key) + len(workIndexV1)
@@ -265,16 +282,24 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 		return nil, false, authoritykv.ErrResultUnknown
 	}
 	if revision > 0 {
-		if w.hinted != nil {
+		if w.hinted != nil || len(proofs) != 0 {
 			floor := w.hintFloor
 			for _, check := range checks {
 				floor = max(floor, check.Revision)
 			}
-			if revision <= floor {
-				w.forgetMotionHint(previousHint)
-				return nil, false, authoritykv.ErrResultUnknown
+			if w.hinted != nil {
+				if revision <= floor {
+					w.forgetMotionHint(previousHint)
+					return nil, false, authoritykv.ErrResultUnknown
+				}
+				w.rememberMotionHint(revision, writes, len(records))
 			}
-			w.rememberMotionHint(revision, writes, len(records))
+			if revision > floor && revision != math.MaxInt64 {
+				for _, proof := range proofs {
+					proof.row.Revision = revision
+					remember(proof.entity, MotionVelocityProof{writer: w, row: proof.row})
+				}
+			}
 		}
 		for i := range results {
 			results[i] = copyMotionRecord(results[i])

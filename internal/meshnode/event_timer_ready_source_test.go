@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
 )
@@ -24,6 +25,7 @@ func TestDueReadySourceReconcilesOriginalMigrations(t *testing.T) {
 		scalar      int
 		unsupported bool
 	}{
+		{"scalar_control", dueReadySingleton, 4, false},
 		{"acknowledged", dueReadyAcknowledged, 0, false},
 		{"missing_route", dueReadyUnsupported, 4, true},
 		{"lost_ACK", dueReadyReconcile, 0, false},
@@ -35,13 +37,19 @@ func TestDueReadySourceReconcilesOriginalMigrations(t *testing.T) {
 		})
 	}
 	if endpoint := os.Getenv("DWE_TEST_ETCD"); endpoint != "" {
-		t.Run("native_lost_ACK", func(t *testing.T) {
-			backend, err := authoritykv.NewEtcd([]string{endpoint}, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			verifyDueReadySource(t, backend, "lost_ACK", dueReadyReconcile, 0, false)
-		})
+		for _, test := range []string{"scalar_control", "lost_ACK"} {
+			t.Run("native_"+test, func(t *testing.T) {
+				backend, err := authoritykv.NewEtcd([]string{endpoint}, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if test == "scalar_control" {
+					verifyDueReadySource(t, backend, test, dueReadySingleton, 4, false)
+				} else {
+					verifyDueReadySource(t, backend, test, dueReadyReconcile, 0, false)
+				}
+			})
+		}
 	}
 }
 
@@ -52,7 +60,8 @@ func verifyDueReadySource(t *testing.T, kv authoritykv.Store, test string, resul
 	const width = 4
 	f, _, before := sealDueReadyCohort(t, ctx, kv, width)
 	source, target := f.nodes[0], f.nodes[1]
-	target.config.DurableEventTimerReadyBatch = !unsupported
+	source.config.DurableEventTimerReadyBatch = test != "scalar_control"
+	target.config.DurableEventTimerReadyBatch = !unsupported && test != "scalar_control"
 	client := *source.http
 	base := client.Transport
 	var scalar, batch atomic.Int32
@@ -111,17 +120,39 @@ func verifyDueReadySource(t *testing.T, kv authoritykv.Store, test string, resul
 			t.Fatal(err)
 		}
 	}
-	if len(cohorts.open) != 0 || batch.Load() != 1 || int(scalar.Load()) != wantScalar {
-		t.Fatalf("Ready requests batch=%d scalar=%d want scalar=%d, open=%d", batch.Load(), scalar.Load(), wantScalar, len(cohorts.open))
-	}
 	totals := source.load.dueReadyBatch.snapshot()
-	if totals.attempted[width] != 1 || totals.results[result] != 1 ||
+	wantBatch := 0
+	if source.config.DurableEventTimerReadyBatch {
+		wantBatch = 1
+	}
+	if len(cohorts.open) != 0 || int(batch.Load()) != wantBatch || int(scalar.Load()) != wantScalar ||
+		totals.attempted[width] != uint64(wantBatch) || totals.results[result] != uint64(wantBatch) ||
 		(totals.acknowledged[width] == 1) != (result == dueReadyAcknowledged) ||
-		totals.waitCount != 1 || totals.waitNanos < 0 {
-		t.Fatal("coalescing widths, wait or result were not reported")
+		totals.waitCount != uint64(wantBatch) || totals.waitNanos < 0 {
+		t.Fatalf("Ready attempt/telemetry mismatch: batch %d/%d scalar %d/%d, open %d, totals %+v",
+			batch.Load(), wantBatch, scalar.Load(), wantScalar, len(cohorts.open), totals)
+	}
+	journal := make(map[foundation.EntityID]int, width)
+	if _, err := target.store.ReplayJournal(ctx, 0, func(entry authority.JournalEntry) error {
+		for _, row := range before {
+			if entry.Entity == row.Authority.Entity && entry.ID == row.Migration.Key.ID {
+				if entry.Digest != row.Migration.Key.Digest || entry.Outcome != authority.Applied || entry.Owner != target.member.Node ||
+					entry.Epoch != row.Authority.Epoch+1 || entry.Version != row.Migration.Destination.Version ||
+					entry.Effect == nil || entry.Effect.Vector != row.Migration.Effect.Vector {
+					t.Fatalf("wrong receipt/effect for settled timer: %+v", entry)
+				}
+				journal[entry.Entity]++
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
 	}
 	for _, row := range before {
 		assertReadySourceSettled(t, ctx, target, row)
+		if count := journal[row.Authority.Entity]; count != 1 {
+			t.Fatalf("timer %d has %d journal effects", row.Authority.Entity, count)
+		}
 	}
 }
 

@@ -138,10 +138,11 @@ dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 2
             b"dwe_world_motion_batch_acknowledged_total 30\n"
             b"dwe_world_motion_batch_splits_total 2\n"
             b"dwe_world_motion_batch_unknown_total 1\n"
+            b"dwe_world_motion_batch_parallel_waves_total 8\n"
         )
         valid = tick + other + rows + b"9007199254740993\n"
         self.assertEqual(_worker_metrics(valid)["motion_batches"], {
-            "acknowledged": 30, "rows_acknowledged": 9007199254740993, "splits": 2, "unknown": 1,
+            "acknowledged": 30, "rows_acknowledged": 9007199254740993, "splits": 2, "unknown": 1, "parallel_waves": 8,
         })
         for malformed in (b"18446744073709551616\n", b"-1\n", b"1.5\n", b"0\n" + rows + b"0\n"):
             with self.subTest(malformed=malformed):

@@ -207,6 +207,9 @@ def run_case(args, scenario, workers, binaries):
             settings["durable_tick_parallelism"] = args.durable_tick_parallelism
         if args.durable_motion_batch_size is not None:
             settings["durable_motion_batch_size"] = args.durable_motion_batch_size
+        motion_parallelism = getattr(args, "durable_motion_parallelism", None)
+        if motion_parallelism is not None:
+            settings["durable_motion_parallelism"] = motion_parallelism
         if args.durable_handoff_batch:
             settings["durable_handoff_batch"] = True
         if args.durable_target_commit:
@@ -370,6 +373,8 @@ def main():
                         help="maximum concurrent slow jobs per durable Worker tick (engine default 4)")
     parser.add_argument("--durable-motion-batch-size", type=int, choices=range(64, 95), metavar="64–94",
                         help="maximum entities per same-cell durable motion batch (default 64)")
+    parser.add_argument("--durable-motion-parallelism", type=int, choices=range(1, 5), metavar="1–4",
+                        help="maximum concurrent disjoint durable motion batches per Tick (default serial)")
     parser.add_argument("--durable-handoff-batch", action="store_true",
                         help="batch pure fixed-tick handoffs in the durable Worker")
     parser.add_argument("--durable-target-commit", action="store_true",

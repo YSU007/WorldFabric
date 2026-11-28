@@ -28,6 +28,10 @@ from workload_schedule import go_duration_ns, summarize_bot_schedule
 
 
 HTTP_LIMIT = 8 << 20
+STORE_AUDIT_LIMIT = 64 << 10
+AUDIT_RECORD_FIELDS = {"entity", "node", "cell", "epoch", "record_revision", "version", "view_version",
+                       "deleted", "position", "velocity", "receipts"}
+APPLIED_RECEIPT_FIELDS = {"id", "found", "revision", "outcome", "owner", "epoch", "version", "view_version"}
 COUNTERS = (
     "dwe_world_ticks_total",
     "dwe_world_replica_bytes_total",
@@ -69,6 +73,12 @@ class Worker:
     endpoint: str
     ops: str
     host_id: str
+
+
+@dataclass(frozen=True)
+class StoreAudit:
+    worldctl: Path
+    endpoints: dict[str, list[str]]
 
 
 def utcnow():
@@ -183,8 +193,7 @@ def verify_addresses(workers, local, allow_plaintext):
     resolved = {}
     for worker in workers:
         for url in (worker.endpoint, worker.ops):
-            if not local and not allow_plaintext and not url.startswith("https://"):
-                raise ValueError("HTTPS is required unless --allow-plaintext is explicit")
+            require_endpoint_tls(url, local, allow_plaintext)
         worker_ips = endpoint_ips(worker.endpoint, local)
         ops_ips = endpoint_ips(worker.ops, local)
         if not local and (used & (worker_ips | ops_ips) or not worker_ips & ops_ips):
@@ -192,6 +201,30 @@ def verify_addresses(workers, local, allow_plaintext):
         used.update(worker_ips | ops_ips)
         resolved[worker.node] = {"api": sorted(map(str, worker_ips)), "ops": sorted(map(str, ops_ips))}
     return resolved
+
+
+def require_endpoint_tls(url, local, allow_plaintext):
+    if not local and not allow_plaintext and not url.startswith("https://"):
+        raise ValueError("HTTPS is required unless --allow-plaintext is explicit")
+
+
+def configure_store_audit(args, workers):
+    if (args.worldctl is None) != (args.store is None):
+        raise ValueError("--worldctl and --store must be supplied together")
+    if args.worldctl is None:
+        return None
+    worldctl = args.worldctl.resolve()
+    if not worldctl.is_file() or not os.access(worldctl, os.X_OK):
+        raise ValueError("--worldctl must identify an executable")
+    endpoints = {}
+    worker_endpoints = {url for worker in workers for url in (worker.endpoint, worker.ops)}
+    for raw in args.store.split(","):
+        url = base_url(raw)
+        if url in endpoints or url in worker_endpoints:
+            raise ValueError("store origins must be distinct from each other and from Worker endpoints")
+        require_endpoint_tls(url, args.local_smoke, args.allow_plaintext)
+        endpoints[url] = sorted(map(str, endpoint_ips(url, args.local_smoke)))
+    return StoreAudit(worldctl, endpoints)
 
 
 def request(endpoint, path, token=None, value=None, limit=HTTP_LIMIT, timeout=5, *, error_codes=()):
@@ -238,6 +271,8 @@ def scan_mesh(mesh, workers):
             raise ValueError(f"{worker.node}: direct endpoint serves the wrong Cell")
         discovery = json.loads(request(worker.endpoint, "/internal/v3/discover", mesh["secret"], {}))
         topology = discovery["topology"]
+        if topology.get("durable_sticky_ownership", False) is not False:
+            raise ValueError(f"{worker.node}: live sticky ownership is incompatible with the geometry-following witness")
         active = topology.get("assignments", [])
         if (not isinstance(topology.get("version"), int) or topology["version"] < 1
                 or topology.get("bounds") != mesh["bounds"] or len(active) != len(workers)
@@ -323,30 +358,78 @@ def cell_center(bounds):
     return point
 
 
-def witness(mesh, workers, output):
+def positive_int(value):
+    return type(value) is int and value > 0
+
+
+def valid_point(value):
+    return (isinstance(value, dict) and value.keys() == {"X", "Y"}
+            and all(type(axis) is int or (type(axis) is float and math.isfinite(axis)) for axis in value.values()))
+
+
+def inspect_witness(audit, mesh, entity, receipt_id, worker, epoch, position):
+    command = [
+        str(audit.worldctl), "inspect-operations", "-world", mesh["world"], "-space", mesh["space"],
+        "-store", ",".join(audit.endpoints), "-entity", str(entity), "-operation", receipt_id, "-timeout", "5s",
+    ]
+    try:
+        inspected = subprocess.run(command, env=proxyless_env(), capture_output=True, timeout=7)
+    except subprocess.TimeoutExpired:
+        raise ValueError("worldctl could not inspect the durable witness within the deadline") from None
+    if inspected.returncode != 0:
+        raise ValueError(f"worldctl inspect-operations exited with status {inspected.returncode}")
+    if len(inspected.stdout) > STORE_AUDIT_LIMIT:
+        raise ValueError("worldctl audit response exceeded its budget")
+    row = json.loads(inspected.stdout)
+    if (not isinstance(row, dict) or row.keys() != AUDIT_RECORD_FIELDS
+            or not positive_int(row["entity"]) or row["entity"] != entity
+            or row["node"] != worker.node or row["cell"] != worker.cell
+            or not positive_int(row["epoch"]) or row["epoch"] != epoch
+            or row["deleted"] is not False or not valid_point(row["position"]) or row["position"] != position
+            or not valid_point(row["velocity"])
+            or any(not positive_int(row[key]) for key in ("version", "view_version", "record_revision"))):
+        raise ValueError("worldctl did not return the expected live witness authority and position")
+    receipts = row.get("receipts")
+    if (not isinstance(receipts, list) or len(receipts) != 1 or not isinstance(receipts[0], dict)
+            or receipts[0].get("id") != receipt_id):
+        raise ValueError("worldctl did not return the exact witness receipt key")
+    return row, receipts[0]
+
+
+def witness(mesh, workers, output, audit=None):
     source, target = workers[:2]
     assignments = {item["node"]: item["bounds"] for item in mesh["assignments"]}
     start, finish = (cell_center(assignments[worker.node]) for worker in (source, target))
     token = mesh["client_token"]
     old = json.loads(request(source.endpoint, "/v1/spawn", token, {"Kind": "acceptance-witness", "Position": start}))
     entity = old["entity"]
-    if not isinstance(entity, int) or entity <= 0 or old.get("node") != source.node or old.get("cell") != source.cell:
+    if (not positive_int(entity) or old.get("node") != source.node or old.get("cell") != source.cell
+            or not positive_int(old.get("epoch"))):
         raise ValueError("witness spawn did not establish the expected source authority")
-    result = {"entity": entity, "source_node": source.node, "source_cell": source.cell, "source_epoch": old["epoch"]}
-    path = output / "witness.json"
-    save_json(path, result)
     operation = {
         "id": "acceptance-" + uuid4().hex,
         "command": {"Target": entity, "Kind": 1, "Vector": finish},
     }
+    result = {"entity": entity, "source_node": source.node, "source_cell": source.cell, "source_epoch": old["epoch"],
+              "command_id": operation["id"]}
+    path = output / "witness.json"
+    save_json(path, result)
+    if audit is not None:
+        receipt_id = "command:" + operation["id"]
+        before, receipt = inspect_witness(audit, mesh, entity, receipt_id, source, old["epoch"], start)
+        if receipt != {"id": receipt_id, "found": False} or receipt.get("found") is not False:
+            raise ValueError("witness command receipt already exists or has invalid absence metadata")
+        result["store_receipt"] = {"world": mesh["world"], "space": mesh["space"], "before": before}
+        save_json(path, result)
     started = time.monotonic_ns()
     new = json.loads(request(source.endpoint, "/v2/command", token, operation))
     elapsed = time.monotonic_ns() - started
-    if (new.get("entity") != entity or new.get("node") != target.node or new.get("cell") != target.cell
-            or new.get("epoch") != old["epoch"] + 1):
+    if (not positive_int(new.get("entity")) or new["entity"] != entity
+            or new.get("node") != target.node or new.get("cell") != target.cell
+            or not positive_int(new.get("epoch")) or new["epoch"] != old["epoch"] + 1):
         raise ValueError("handoff did not commit the expected target authority and newer Epoch")
     result.update(target_node=target.node, target_cell=target.cell, target_epoch=new["epoch"],
-                  command_id=operation["id"], handoff_round_trip_ns=elapsed)
+                  handoff_round_trip_ns=elapsed)
     save_json(path, result)
     deadline = time.monotonic() + 5
     while True:
@@ -355,10 +438,22 @@ def witness(mesh, workers, output):
         if len(visible) == 1 and visible[0]["Position"] == finish:
             result["observed_from_source"] = finish
             save_json(path, result)
-            return result
+            break
         if time.monotonic() >= deadline:
             raise ValueError("source ingress did not see the migrated entity at its target")
         time.sleep(0.05)
+    if audit is not None:
+        after, receipt = inspect_witness(audit, mesh, entity, receipt_id, target, new["epoch"], finish)
+        if (receipt.keys() != APPLIED_RECEIPT_FIELDS or receipt["found"] is not True or receipt["outcome"] != "applied"
+                or receipt["owner"] != target.node or not positive_int(receipt["epoch"])
+                or receipt["epoch"] != new["epoch"] or not positive_int(receipt["revision"])
+                or not before["record_revision"] < receipt["revision"] <= after["record_revision"]
+                or any(not positive_int(receipt[key]) or receipt[key] != after[key]
+                       or after[key] != before[key] + 1 for key in ("version", "view_version"))):
+            raise ValueError("witness has no matching applied durable receipt at the target Epoch")
+        result["store_receipt"]["after"] = after
+        save_json(path, result)
+    return result
 
 
 def save_json(path, value):
@@ -371,6 +466,11 @@ def scrub(blob, mesh):
         blob = blob.replace(token.encode(), b"[REDACTED]")
         blob = blob.replace(json.dumps(token)[1:-1].encode(), b"[REDACTED]")
     return blob
+
+
+def proxyless_env():
+    return {key: value for key, value in os.environ.items()
+            if key.lower() not in {"http_proxy", "https_proxy", "all_proxy", "no_proxy"}}
 
 
 def run_bot(args, workers, mesh, output):
@@ -390,10 +490,8 @@ def run_bot(args, workers, mesh, output):
         command.append("-batch-aoi")
     if args.scenario == "mmo":
         command.extend(("-parallelism", str(args.parallelism)))
-    env = {key: value for key, value in os.environ.items()
-           if key.lower() not in {"http_proxy", "https_proxy", "all_proxy", "no_proxy"}}
     try:
-        job = subprocess.run(command, env=env, capture_output=True, timeout=args.timeout)
+        job = subprocess.run(command, env=proxyless_env(), capture_output=True, timeout=args.timeout)
     except subprocess.TimeoutExpired as err:
         (output / "report.json").write_bytes(scrub(err.stdout or b"", mesh))
         (output / "bot.log").write_bytes(scrub(err.stderr or b"", mesh))
@@ -520,7 +618,10 @@ def record_schedule(output, expected, args):
 
 def accept(args, mesh, reference, workers):
     local = args.local_smoke
+    if mesh.get("durable_sticky_ownership", False) is not False:
+        raise ValueError("sticky ownership is incompatible with the geometry-following witness")
     expected = requested_workload(args, mesh)
+    audit = configure_store_audit(args, workers)
     ips = verify_addresses(workers, local, args.allow_plaintext)
     output = args.output.resolve()
     output.mkdir(mode=0o700)
@@ -536,6 +637,8 @@ def accept(args, mesh, reference, workers):
                      "host_id": w.host_id, "resolved": ips[w.node]} for w in workers],
     }
     path = output / "acceptance.json"
+    if audit is not None:
+        summary["store_audit"] = {"method": "worldctl inspect-operations", "resolved_origins": audit.endpoints}
     save_json(path, summary)
     try:
         before = scan_mesh(mesh, workers)
@@ -585,9 +688,10 @@ def accept(args, mesh, reference, workers):
             if "gate" in cadence:
                 summary["worker_cadence"]["gate"] = cadence["gate"]
                 gate_failures = cadence["gate"]["failures"]
-        summary["witness"] = witness(mesh, workers, output)
+        summary["witness"] = witness(mesh, workers, output, audit)
         final, identity_evidence["verified_after"] = sample_metrics(workers, output, "after", identities, require_identity)
-        if scan_mesh(mesh, workers) != before:
+        summary["postflight"] = scan_mesh(mesh, workers)
+        if summary["postflight"] != before:
             raise ValueError("topology or Worker incarnation changed during the run")
         delta = {node: {name: final[node][name] - counters[name] for name in COUNTERS}
                  for node, counters in initial.items()}
@@ -622,6 +726,8 @@ def main():
     parser.add_argument("--test-world", help="explicitly confirm the disposable world ID to write")
     parser.add_argument("--output", type=Path, help="new private directory")
     parser.add_argument("--bot", type=Path, help="built cmd/bot executable")
+    parser.add_argument("--worldctl", type=Path, help="built cmd/worldctl executable for the optional read-only witness receipt audit")
+    parser.add_argument("--store", help="comma-separated authority origins for the receipt audit, requires --worldctl")
     parser.add_argument("--allow-plaintext", action="store_true", help="allow HTTP on explicitly trusted private links")
     parser.add_argument("--scenario", choices=("mmo", "slg"), default="mmo")
     parser.add_argument("--distribution",

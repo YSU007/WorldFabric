@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 import subprocess
@@ -8,10 +9,12 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
+from uuid import UUID
 
 from remote_acceptance import (
-    COUNTERS, AcceptanceHTTPStatus, Worker, WorkerIdentityError, accept, configured, main,
-    request, requested_workload, scan_mesh, validate_report, verify_addresses, verify_metrics_identity,
+    COUNTERS, AcceptanceHTTPStatus, StoreAudit, Worker, WorkerIdentityError, accept, configured,
+    configure_store_audit, main, request, requested_workload, scan_mesh, validate_report, verify_addresses,
+    verify_metrics_identity, witness,
 )
 
 
@@ -63,7 +66,7 @@ class RemoteAcceptanceTests(unittest.TestCase):
             "observers": 4, "movers": 3, "seed": 42, "batch_aoi": False, "parallelism": 1,
             "samples": None, "duration": "1s", "round_interval": None, "max_bot_start_lag_ms": None,
             "tick_sample_ms": 0, "min_worker_tick_hz": None, "bot": Path("bot"),
-            "mesh": self.mesh, "timeout": 5,
+            "mesh": self.mesh, "timeout": 5, "worldctl": None, "store": None,
         } | overrides)
 
     def write_workers(self, second_host=HOST_TWO):
@@ -85,6 +88,166 @@ class RemoteAcceptanceTests(unittest.TestCase):
                   patch("remote_acceptance.OPENER.open", side_effect=AssertionError("unexpected HTTP"))):
                 main()
                 self.assertIn("offline", output.getvalue())
+
+    def test_sticky_configuration_is_offline_inspectable_but_execution_stops_before_writes(self):
+        self.write_workers()
+        mesh = {**json.loads(self.mesh.read_text()), "durable_sticky_ownership": True}
+        self.mesh.write_text(json.dumps(mesh))
+        args = ["remote_acceptance.py", "--manifest", str(self.manifest), "--mesh", str(self.mesh)]
+        with (patch("sys.argv", args), patch("sys.stdout", new=io.StringIO()) as output,
+              patch("remote_acceptance.OPENER.open", side_effect=AssertionError("unexpected HTTP"))):
+            main()
+        self.assertIn("offline", output.getvalue())
+        mesh, ref, workers = configured(self.mesh, self.manifest, local=False)
+        dest = Path(self.tmp.name) / "unsupported"
+        with (patch("remote_acceptance.verify_addresses") as resolve, patch("remote_acceptance.run_bot") as bot,
+              self.assertRaisesRegex(ValueError, "geometry-following witness")):
+            accept(self.options(dest), mesh, ref, workers)
+        resolve.assert_not_called()
+        bot.assert_not_called()
+        self.assertFalse(dest.exists())
+
+    def test_live_sticky_layout_stops_preflight(self):
+        self.write_workers()
+        mesh, _, workers = configured(self.mesh, self.manifest, local=False)
+        for assignment in mesh["assignments"]:
+            assignment["bounds"] = {}
+        discovery = json.dumps({"topology": {"durable_sticky_ownership": True}}).encode()
+        with (patch("remote_acceptance.request", side_effect=[b"{}", b'{"Cell":"west"}', discovery]) as req,
+              self.assertRaisesRegex(ValueError, "live sticky ownership")):
+            scan_mesh(mesh, workers)
+        self.assertEqual([call.args[1] for call in req.call_args_list],
+                         ["/readyz", "/internal/v3/load", "/internal/v3/discover"])
+
+    def witness_fixture(self):
+        self.write_workers()
+        mesh, _, workers = configured(self.mesh, self.manifest, local=False)
+        west, east = workers
+        mesh["assignments"][0]["bounds"] = {"Min": {"X": -4, "Y": -4}, "Max": {"X": 0, "Y": 4}}
+        mesh["assignments"][1]["bounds"] = {"Min": {"X": 0, "Y": -4}, "Max": {"X": 4, "Y": 4}}
+        op_id = "acceptance-" + UUID(int=10).hex
+        receipt_id = "command:" + op_id
+        old = {"entity": 23, "node": west.node, "cell": west.cell, "epoch": 3}
+        new = {"entity": 23, "node": east.node, "cell": east.cell, "epoch": 4}
+        before = dict(old, record_revision=20, version=7, view_version=5, deleted=False,
+                      velocity={"X": 0, "Y": 0}, position={"X": -2, "Y": 0},
+                      receipts=[{"id": receipt_id, "found": False}])
+        after = dict(new, record_revision=26, version=8, view_version=6, deleted=False,
+                     velocity={"X": 0, "Y": 0}, position={"X": 2, "Y": 0},
+                     receipts=[{"id": receipt_id, "found": True, "outcome": "applied",
+                                "owner": east.node, "epoch": 4, "revision": 25, "version": 8, "view_version": 6}])
+        http = (old, new, [{"ID": 23, "Position": after["position"]}])
+        audit = StoreAudit(Path(self.tmp.name) / "worldctl", {"https://192.0.2.3": ["192.0.2.3"]})
+        return mesh, workers, op_id, audit, http, before, after
+
+    def test_witness_binds_exact_store_reads_to_the_http_handoff(self):
+        mesh, workers, op_id, audit, http, before, after = self.witness_fixture()
+        receipt_id = "command:" + op_id
+        source = workers[0]
+        output = Path(self.tmp.name)
+        events = []
+        responses = dict(zip(("/v1/spawn", "/v2/command", "/v1/query"), http, strict=True))
+
+        def serve(endpoint, path, token, value):
+            self.assertEqual(endpoint, source.endpoint)
+            self.assertEqual(token, mesh["client_token"])
+            events.append(path)
+            if path == "/v2/command":
+                self.assertEqual(value, {"id": op_id, "command": {"Target": 23, "Kind": 1, "Vector": after["position"]}})
+            return json.dumps(responses[path]).encode()
+
+        def inspect(command, env, capture_output, timeout):
+            self.assertEqual(command, [
+                str(audit.worldctl), "inspect-operations", "-world", mesh["world"], "-space", mesh["space"],
+                "-store", "https://192.0.2.3", "-entity", "23", "-operation", receipt_id, "-timeout", "5s",
+            ])
+            self.assertTrue(capture_output)
+            self.assertEqual(timeout, 7)
+            self.assertFalse({key.lower() for key in env} & {"http_proxy", "https_proxy", "all_proxy", "no_proxy"})
+            phase = "after" if "/v1/query" in events else "before"
+            events.append(phase)
+            return subprocess.CompletedProcess(command, 0, json.dumps(before if phase == "before" else after).encode())
+
+        with (patch("remote_acceptance.uuid4", return_value=UUID(int=10)),
+              patch("remote_acceptance.request", side_effect=serve),
+              patch("remote_acceptance.subprocess.run", side_effect=inspect),
+              patch.dict(os.environ, {"HTTPS_PROXY": "http://127.0.0.1:1", "http_proxy": "http://127.0.0.1:2"})):
+            evidence = witness(mesh, workers, output, audit)
+        self.assertEqual(events, ["/v1/spawn", "before", "/v2/command", "/v1/query", "after"])
+        self.assertEqual(evidence["store_receipt"],
+                         {"world": mesh["world"], "space": mesh["space"], "before": before, "after": after})
+        self.assertEqual(json.loads((output / "witness.json").read_text()), evidence)
+
+    def test_witness_rejects_inconsistent_store_evidence_and_keeps_previous_proof(self):
+        mesh, workers, _, audit, http, before, after = self.witness_fixture()
+        output = Path(self.tmp.name)
+        ok_before = subprocess.CompletedProcess([], 0, json.dumps(before).encode())
+        for name, row, message in [
+            ("missed", {**after, "receipts": before["receipts"]}, "no matching applied"),
+            ("wrong ID", {**after, "receipts": [{"id": "another", "found": False}]}, "exact witness receipt"),
+            ("wrong entity", {**after, "entity": 24}, "live witness authority"),
+            ("wrong owner", {**after, "node": workers[0].node}, "live witness authority"),
+            ("wrong cell", {**after, "cell": workers[0].cell}, "live witness authority"),
+            ("wrong epoch", {**after, "epoch": 5}, "live witness authority"),
+            ("wrong position", {**after, "position": before["position"]}, "live witness authority"),
+            ("skipped", {**after, "receipts": [{**after["receipts"][0], "outcome": "skipped"}]}, "no matching applied"),
+            ("receipt stale", {**after, "receipts": [{**after["receipts"][0], "revision": 20}]}, "no matching applied"),
+            ("record stale", {**after, "record_revision": 24}, "no matching applied"),
+        ]:
+            third_party = subprocess.CompletedProcess([], 0, json.dumps(row).encode())
+            with (self.subTest(name=name), patch("remote_acceptance.uuid4", return_value=UUID(int=10)),
+                  patch("remote_acceptance.request", side_effect=[json.dumps(item).encode() for item in http]),
+                  patch("remote_acceptance.subprocess.run", side_effect=[ok_before, third_party]),
+                  self.assertRaisesRegex(ValueError, message)):
+                witness(mesh, workers, output, audit)
+            evidence = json.loads((output / "witness.json").read_text())
+            self.assertEqual(evidence["observed_from_source"], after["position"])
+            self.assertEqual(evidence["store_receipt"]["before"], before)
+            self.assertNotIn("after", evidence["store_receipt"])
+
+    def test_witness_stops_before_command_when_receipt_already_exists(self):
+        mesh, workers, op_id, audit, http, before, after = self.witness_fixture()
+        output = Path(self.tmp.name)
+        with (patch("remote_acceptance.uuid4", return_value=UUID(int=10)),
+              patch("remote_acceptance.request", return_value=json.dumps(http[0]).encode()) as req,
+              patch("remote_acceptance.subprocess.run", return_value=subprocess.CompletedProcess(
+                  [], 0, json.dumps({**before, "receipts": after["receipts"]}).encode())),
+              self.assertRaisesRegex(ValueError, "already exists")):
+            witness(mesh, workers, output, audit)
+        self.assertEqual(req.call_count, 1)
+        evidence = json.loads((output / "witness.json").read_text())
+        self.assertEqual(evidence["command_id"], op_id)
+        self.assertNotIn("target_epoch", evidence)
+
+    def test_store_origins_follow_the_scope_and_tls_policy(self):
+        self.write_workers()
+        _, _, workers = configured(self.mesh, self.manifest, local=False)
+        exe = Path(self.tmp.name) / "worldctl"
+        exe.touch()
+        exe.chmod(0o700)
+        output = Path(self.tmp.name) / "unused"
+        self.assertIsNone(configure_store_audit(self.options(output), workers))
+        cases = [
+            ({"worldctl": exe}, "supplied together"),
+            ({"store": "https://192.0.2.3"}, "supplied together"),
+            ({"worldctl": output, "store": "https://192.0.2.3"}, "executable"),
+            ({"worldctl": exe, "store": "http://192.0.2.3"}, "HTTPS is required"),
+            ({"worldctl": exe, "store": "https://127.0.0.1"}, "non-loopback"),
+            ({"worldctl": exe, "store": "https://192.0.2.3,https://192.0.2.3:443/"}, "distinct"),
+            ({"worldctl": exe, "store": "https://a.invalid:443"}, "distinct"),
+            ({"worldctl": exe, "store": "https://user:password@192.0.2.3"}, "without credentials"),
+            ({"worldctl": exe, "store": "http://192.0.2.3", "local_smoke": True}, "literal loopback"),
+        ]
+        for options, error in cases:
+            with self.subTest(options=options), self.assertRaisesRegex(ValueError, error):
+                configure_store_audit(self.options(output, **options), workers)
+        for origins, extra, expected in [
+            ("https://192.0.2.3:443/", {}, {"https://192.0.2.3": ["192.0.2.3"]}),
+            ("http://192.0.2.3:2379", {"allow_plaintext": True}, {"http://192.0.2.3:2379": ["192.0.2.3"]}),
+            ("http://127.0.0.1:2379", {"local_smoke": True}, {"http://127.0.0.1:2379": ["127.0.0.1"]}),
+        ]:
+            args = self.options(output, worldctl=exe, store=origins, **extra)
+            self.assertEqual(configure_store_audit(args, workers), StoreAudit(exe.resolve(), expected))
 
     def test_duplicate_hardware_id_normalized(self):
         self.write_workers(HOST_ONE.upper())
@@ -221,10 +384,11 @@ class RemoteAcceptanceTests(unittest.TestCase):
         self.assertEqual(scan.call_count, 2)
         self.assertEqual([call.args[2] for call in snapshots.call_args_list], ["before", "after"])
         request.assert_called_once_with("https://a.invalid:8443", "/metrics", limit=2 << 20, timeout=1)
-        handoff.assert_called_once_with(mesh, workers, output)
+        handoff.assert_called_once_with(mesh, workers, output, None)
         result = json.loads((output / "acceptance.json").read_text())
         self.assertEqual(result["status"], "failed")
         self.assertEqual(result["witness"], seen)
+        self.assertEqual(result["preflight"], result["postflight"])
         self.assertEqual(result["counter_deltas"], after[0])
         self.assertEqual(result["rounds_completed"], 9)
         self.assertEqual(result["worker_cadence"]["samples"], "worker-ticks.jsonl")
@@ -264,6 +428,30 @@ class RemoteAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["status"], "failed")
         self.assertIn("a", result["worker_cadence"]["identity_errors"])
         self.assertEqual(result["witness"], {"entity": 23})
+
+    def test_changed_final_preflight_retains_both_snapshots_and_the_witness(self):
+        mesh, workers, _, audit, _, before, after = self.witness_fixture()
+        output = Path(self.tmp.name) / "membership-changed"
+        first = membership(workers)
+        last = membership(workers)
+        last["members"][1]["incarnation"] = "replacement"
+        seen = {"entity": 23, "store_receipt": {"before": before, "after": after}}
+        with (patch("remote_acceptance.configure_store_audit", return_value=audit),
+              patch("remote_acceptance.verify_addresses", return_value={w.node: {} for w in workers}),
+              patch("remote_acceptance.scan_mesh", side_effect=[first, last]),
+              patch("remote_acceptance.sample_metrics", return_value=({}, [])),
+              patch("remote_acceptance.run_bot", return_value=0),
+              patch("remote_acceptance.validate_report", return_value={"rounds_completed": 3}),
+              patch("remote_acceptance.witness", return_value=seen) as called,
+              self.assertRaisesRegex(ValueError, "incarnation changed")):
+            accept(self.options(output), mesh, "asset register", workers)
+        called.assert_called_once_with(mesh, workers, output.resolve(), audit)
+        result = json.loads((output / "acceptance.json").read_text())
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["preflight"], first)
+        self.assertEqual(result["postflight"], last)
+        self.assertEqual(result["witness"], seen)
+        self.assertEqual(result["store_audit"]["resolved_origins"], audit.endpoints)
 
     def report(self, expected, completed, elapsed_ns):
         return {

@@ -78,6 +78,10 @@ type stickyMotionPageTopologyRecord struct {
 	Topology topologyRecord `json:"sticky_motion_page_topology"`
 }
 
+type stickyMotionPageStandbyTopologyRecord struct {
+	Topology topologyRecord `json:"sticky_motion_page_standby_topology"`
+}
+
 type compiledTopologyMotion struct {
 	world foundation.Bounds
 	boxes []foundation.Bounds
@@ -112,28 +116,31 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 	}
 	var stored struct {
 		topologyRecord
-		Kinematic             json.RawMessage `json:"kinematic_topology"`
-		Sticky                json.RawMessage `json:"sticky_topology"`
-		StickyGeometry        json.RawMessage `json:"sticky_geometry_topology"`
-		StickyGeometryStandby json.RawMessage `json:"sticky_geometry_standby_topology"`
-		StickyResize          json.RawMessage `json:"sticky_resize_topology"`
-		StickyResizeStandby   json.RawMessage `json:"sticky_resize_standby_topology"`
-		StickyBalance         json.RawMessage `json:"sticky_balance_topology"`
-		StickyBalanceStandby  json.RawMessage `json:"sticky_balance_standby_topology"`
-		StickyMotionPage      json.RawMessage `json:"sticky_motion_page_topology"`
+		Kinematic               json.RawMessage `json:"kinematic_topology"`
+		Sticky                  json.RawMessage `json:"sticky_topology"`
+		StickyGeometry          json.RawMessage `json:"sticky_geometry_topology"`
+		StickyGeometryStandby   json.RawMessage `json:"sticky_geometry_standby_topology"`
+		StickyResize            json.RawMessage `json:"sticky_resize_topology"`
+		StickyResizeStandby     json.RawMessage `json:"sticky_resize_standby_topology"`
+		StickyBalance           json.RawMessage `json:"sticky_balance_topology"`
+		StickyBalanceStandby    json.RawMessage `json:"sticky_balance_standby_topology"`
+		StickyMotionPage        json.RawMessage `json:"sticky_motion_page_topology"`
+		StickyMotionPageStandby json.RawMessage `json:"sticky_motion_page_standby_topology"`
 	}
 	if err := json.Unmarshal(row.Data, &stored); err != nil {
 		return topologySnapshot{}, fmt.Errorf("decode topology record: %w", err)
 	}
-	compact := stored.StickyMotionPage != nil
-	if compact != s.stickyMotionPage ||
-		(compact && s.placementWriteFence.Revision > 0 && row.Revision != s.placementWriteFence.Revision) {
+	compactStandby := stored.StickyMotionPageStandby != nil
+	compact := stored.StickyMotionPage != nil || compactStandby
+	if compact != s.stickyMotionPage || compactStandby != s.hasStickyMotionPageStandby() ||
+		(compact && !compactStandby && s.placementWriteFence.Revision > 0 && row.Revision != s.placementWriteFence.Revision) {
 		return topologySnapshot{}, ErrPlacementMode
 	}
 	live := stored.topologyRecord
 	var payload json.RawMessage
 	for _, candidate := range [...]json.RawMessage{stored.Kinematic, stored.Sticky, stored.StickyGeometry, stored.StickyGeometryStandby,
-		stored.StickyResize, stored.StickyResizeStandby, stored.StickyBalance, stored.StickyBalanceStandby, stored.StickyMotionPage} {
+		stored.StickyResize, stored.StickyResizeStandby, stored.StickyBalance, stored.StickyBalanceStandby,
+		stored.StickyMotionPage, stored.StickyMotionPageStandby} {
 		if candidate == nil {
 			continue
 		}
@@ -165,12 +172,21 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 		}
 		if !live.StickyOwnership || !validGeometry || live.Admission != nil ||
 			len(live.Assignments) > mesh.MaxStickyAssignments ||
-			(compact && live.Version != 1) ||
+			(compact && !compactStandby && live.Version != 1) ||
 			(live.Version == 1 && live.ChangeID != "") || (live.Version > 1 && !validName(live.ChangeID)) {
 			return topologySnapshot{}, errors.New("invalid stored sticky topology")
 		}
 	} else if live.StickyOwnership || (stored.Kinematic != nil) != (len(live.MotionBarriers) != 0) {
 		return topologySnapshot{}, errors.New("invalid stored motion barrier format")
+	}
+	if compactStandby {
+		// The descriptor is immutable. A published successor can change the
+		// active member of a Cell, and must retain the admitted geometry.
+		marker := s.placementWriteFence.Revision
+		if !s.stickyStandby.authorizes(live.Topology) ||
+			(marker > 0 && (row.Revision < marker || (row.Revision == marker) != (live.Version == 1))) {
+			return topologySnapshot{}, ErrPlacementMode
+		}
 	}
 	motion, err := s.compileStoredMotion(live.Topology)
 	if err != nil {
@@ -688,7 +704,13 @@ func (s *Store) topologyRecordWrite(t mesh.Topology, admission *topologyAdmissio
 	live := topologyRecord{Topology: t, Admission: admission}
 	var data []byte
 	var err error
-	if s.stickyMotionPage {
+	if s.hasStickyMotionPageStandby() {
+		if admission != nil || t.Version == 0 || !s.stickyStandby.authorizes(t) ||
+			(t.Version == 1 && t.ChangeID != "") || (t.Version > 1 && !validName(t.ChangeID)) {
+			return authoritykv.Write{}, ErrPlacementMode
+		}
+		data, err = json.Marshal(stickyMotionPageStandbyTopologyRecord{Topology: live})
+	} else if s.stickyMotionPage {
 		if !t.StickyOwnership || t.Version != 1 || t.EffectiveGeometryVersion() != 1 || admission != nil || t.ChangeID != "" {
 			return authoritykv.Write{}, ErrPlacementMode
 		}

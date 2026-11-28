@@ -48,8 +48,13 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	var cursorMode bool
 	var afterEntity, floor, id uint64
 	var migrationID string
+	var compact bool
 	var operationIDs []string
 	var receiptSelections []authority.ReceiptSelection
+	switch subcommand {
+	case "inspect-operations", "inspect-placement", "inspect-migration":
+		flags.BoolVar(&compact, "sticky-motion-pages", false, "inspect an existing compact motion page namespace")
+	}
 	switch subcommand {
 	case "journal":
 		flags.Int64Var(&after.Revision, "after", 0, "last successfully consumed KV revision")
@@ -123,12 +128,18 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	if err != nil {
 		return err
 	}
-	store, err := authority.New(kv, authority.Namespace(foundation.WorldID(*world), foundation.SpaceID(*space)))
+	ctx, cancel := context.WithTimeout(ctx, *timeout)
+	defer cancel()
+	namespace := authority.Namespace(foundation.WorldID(*world), foundation.SpaceID(*space))
+	var store *authority.Store
+	if compact {
+		store, err = authority.OpenExistingMotionPageTopology(ctx, kv, namespace)
+	} else {
+		store, err = authority.New(kv, namespace)
+	}
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, *timeout)
-	defer cancel()
 	encoder := json.NewEncoder(output)
 	switch subcommand {
 	case "inspect-placement":

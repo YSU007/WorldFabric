@@ -1,0 +1,81 @@
+package authority
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+
+	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
+)
+
+// OpenExistingMotionPageTopology opens a published compact namespace without
+// provisioning it. The returned Store pins the persisted write fence.
+func OpenExistingMotionPageTopology(ctx context.Context, kv authoritykv.Store, namespace string) (*Store, error) {
+	store, err := New(kv, namespace)
+	if err != nil {
+		return nil, err
+	}
+	modeKey := store.placementModeKey()
+	keys := []string{modeKey, store.topologyKey()}
+	reads := exactRead{kv: kv}
+	if err := reads.load(ctx, keys...); err != nil {
+		return nil, err
+	}
+	if len(reads.values) != len(keys) {
+		return nil, ErrPlacementSnapshot
+	}
+	marker := reads.values[modeKey]
+	var descriptor struct {
+		stickyStandbyPolicy
+		Initial mesh.Topology `json:"initial"`
+	}
+	if marker.Revision == 0 || json.Unmarshal(marker.Data, &descriptor) != nil {
+		return nil, ErrPlacementMode
+	}
+	var base mesh.Topology
+	var expected []byte
+	var standby *stickyStandbyPolicy
+	switch descriptor.Mode {
+	case stickyMotionPageMode:
+		base, err = initialTopology(descriptor.Initial)
+		if err == nil {
+			expected, err = stickyLayoutMarker(descriptor.Mode, base)
+		}
+	case stickyMotionPageStandbyMode:
+		shape := mesh.Topology{Bounds: descriptor.Bounds, Assignments: descriptor.Primaries,
+			MotionBarriers: descriptor.MotionBarriers, StickyOwnership: true}
+		base, err = initialTopology(shape)
+		if err != nil || len(descriptor.Standbys) == 0 {
+			return nil, ErrPlacementMode
+		}
+		standby, err = makeStickyStandbyPolicy(base, descriptor.Standbys)
+		if err == nil {
+			standby.Mode = descriptor.Mode
+			expected, err = standby.descriptor()
+		}
+	default:
+		return nil, ErrPlacementMode
+	}
+	if err != nil || marker.LeaseID != 0 || !bytes.Equal(marker.Data, expected) {
+		return nil, ErrPlacementMode
+	}
+	store, err = newStore(kv, namespace, marker.Revision)
+	if err != nil {
+		return nil, err
+	}
+	store.stickyMotionPage, store.stickyStandby = true, standby
+	live, err := store.readTopology(ctx, reads.get)
+	if err != nil {
+		return nil, err
+	}
+	if !store.matchesStickyLayout(live, marker.Revision, base) {
+		return nil, ErrPlacementMode
+	}
+	pages, err := newMotionPageStore(kv, store.prefix)
+	if err != nil {
+		return nil, err
+	}
+	store.motionPages, store.kv = pages, pages
+	return store, nil
+}

@@ -100,13 +100,13 @@ func run(ctx context.Context, args []string, input io.Reader, output io.Writer) 
 	if err != nil {
 		return errors.New("could not read fixture mesh configuration")
 	}
-	v, err := newVerifier(config, foundation.EntityID(*id), foundation.NodeID(*source), foundation.NodeID(*successor))
+	beforeCtx, cancel := context.WithTimeout(ctx, operationTimeout)
+	v, err := newVerifier(beforeCtx, config, foundation.EntityID(*id), foundation.NodeID(*source), foundation.NodeID(*successor))
 	if err != nil {
+		cancel()
 		return err
 	}
 	defer v.client.CloseIdleConnections()
-
-	beforeCtx, cancel := context.WithTimeout(ctx, operationTimeout)
 	before, standby, topologyVersion, err := v.capture(beforeCtx)
 	var armedPlacement *placementEvidence
 	var timer authority.Timer
@@ -178,7 +178,7 @@ func run(ctx context.Context, args []string, input io.Reader, output io.Writer) 
 	return encoder.Encode(settled)
 }
 
-func newVerifier(config mesh.Config, id foundation.EntityID, source, successor foundation.NodeID) (*verifier, error) {
+func newVerifier(ctx context.Context, config mesh.Config, id foundation.EntityID, source, successor foundation.NodeID) (*verifier, error) {
 	if !strings.HasPrefix(string(config.World), worldPrefix) || len(config.World) == len(worldPrefix) ||
 		config.MemberLeaseTTL <= 0 || len(config.StoreEndpoints) == 0 ||
 		!allLoopback(config.StoreEndpoints) {
@@ -202,7 +202,13 @@ func newVerifier(config mesh.Config, id foundation.EntityID, source, successor f
 	if err != nil {
 		return nil, errors.New("could not configure fixture coordination backend")
 	}
-	store, err := authority.New(kv, authority.Namespace(config.World, config.Space))
+	namespace := authority.Namespace(config.World, config.Space)
+	var store *authority.Store
+	if config.StickyMotionPages {
+		store, err = authority.OpenExistingMotionPageTopology(ctx, kv, namespace)
+	} else {
+		store, err = authority.New(kv, namespace)
+	}
 	if err != nil {
 		return nil, errors.New("could not select fixture authority namespace")
 	}

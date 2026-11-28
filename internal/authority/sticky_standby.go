@@ -10,14 +10,19 @@ import (
 )
 
 const (
-	stickyStandbyMode         = "sticky-standby-v1"
-	stickyGeometryStandbyMode = "sticky-geometry-standby-v1"
-	stickyResizeStandbyMode   = "sticky-resize-standby-v1"
-	stickyBalanceStandbyMode  = "sticky-balance-standby-v1"
+	stickyStandbyMode           = "sticky-standby-v1"
+	stickyGeometryStandbyMode   = "sticky-geometry-standby-v1"
+	stickyResizeStandbyMode     = "sticky-resize-standby-v1"
+	stickyBalanceStandbyMode    = "sticky-balance-standby-v1"
+	stickyMotionPageStandbyMode = "sticky-motion-page-standby-v1"
 )
 
 func (s *Store) hasStickyGeometryStandby() bool {
 	return s.stickyGeometry && s.stickyStandby != nil
+}
+
+func (s *Store) hasStickyMotionPageStandby() bool {
+	return s.stickyMotionPage && s.stickyStandby != nil
 }
 
 // stickyStandbyPolicy is the immutable namespace descriptor. Routing

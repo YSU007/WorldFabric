@@ -77,6 +77,17 @@ func OpenStickyMotionPageTopology(ctx context.Context, kv authoritykv.Store, nam
 	return openStickyTopology(ctx, kv, namespace, requested, nil, motionPageStickyTopology)
 }
 
+// OpenStickyMotionPageTopologyWithStandbys pins compact storage, the fixed
+// geometry and a leased same-Cell replacement cohort in a fresh namespace.
+func OpenStickyMotionPageTopologyWithStandbys(ctx context.Context, kv authoritykv.Store, namespace string,
+	requested mesh.Topology, standbys []mesh.Standby,
+) (*Store, error) {
+	if len(standbys) == 0 {
+		return nil, ErrConflict
+	}
+	return openStickyTopology(ctx, kv, namespace, requested, standbys, motionPageStickyTopology)
+}
+
 func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace string,
 	requested mesh.Topology, standbys []mesh.Standby, mode stickyTopologyMode,
 ) (*Store, error) {
@@ -90,9 +101,6 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 	s.stickyMotionPage = mode == motionPageStickyTopology
 	var motionPages *motionPageStore
 	if s.stickyMotionPage {
-		if len(standbys) != 0 {
-			return nil, ErrConflict
-		}
 		motionPages, err = newMotionPageStore(kv, s.prefix)
 		if err != nil {
 			return nil, err
@@ -113,7 +121,9 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 		if err != nil {
 			return nil, err
 		}
-		if s.stickyBalanceEnabled {
+		if s.stickyMotionPage {
+			policy.Mode = stickyMotionPageStandbyMode
+		} else if s.stickyBalanceEnabled {
 			policy.Mode = stickyBalanceStandbyMode
 		} else if s.stickyResize {
 			policy.Mode = stickyResizeStandbyMode

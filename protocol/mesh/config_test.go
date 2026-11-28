@@ -485,11 +485,11 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 			c.EventWorkMarkerDelta, c.EventTimerWorkCache, c.EventSettledWorkCache, c.EventDeadlineWorkIndex = true, true, true, true
 			c.DurableEventTimerTransfer, c.DurableEventTimerActivation = true, true
 		}},
-		{"fixed standby", func(c *Config) {
+		{"editable geometry with standby", func(c *Config) {
 			c.Standby = []Standby{{Cell: "cell", Node: "spare"}}
 			c.MemberLeaseTTL = 3 * time.Second
+			c.DurableStickyGeometry = true
 		}},
-		{"mutable sticky geometry", func(c *Config) { c.DurableStickyGeometry = true }},
 		{"sticky resize", func(c *Config) { c.DurableStickyGeometry, c.DurableStickyResize = true, true }},
 		{"sticky balance", func(c *Config) {
 			c.DurableStickyGeometry, c.DurableStickyResize, c.DurableStickyBalance = true, true, true
@@ -529,5 +529,54 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	}
 	if loaded, err := LoadConfig(path); err != nil || !loaded.StickyMotionPages {
 		t.Fatalf("sticky_motion_pages JSON failed to round-trip: enabled=%t err=%v", loaded.StickyMotionPages, err)
+	}
+}
+
+func TestStickyMotionPagesLeasedStandbyConfig(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
+	base := Config{
+		World: "world", Space: "space", Bounds: bounds,
+		Assignments: []Assignment{{Cell: "cell", Node: "primary", Bounds: bounds}},
+		Standby:     []Standby{{Cell: "cell", Node: "spare", Zone: "zone-b"}},
+		Secret:      "peer", ClientToken: "client", ChunkSize: 16, IndexSize: 16,
+		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
+		DurableStickyOwnership: true, ScopedWorkIndex: true, StickyMotionPages: true,
+	}
+	if _, err := base.Layout(); err == nil {
+		t.Fatal("accepted compact standby without member leases")
+	}
+	base.MemberLeaseTTL = 3 * time.Second
+	if _, err := base.Layout(); err != nil {
+		t.Fatalf("rejected fixed compact standby: %v", err)
+	}
+	base.RevisionedWorkIndex, base.StickyMotionMarkerDelta = true, true
+	path := filepath.Join(t.TempDir(), "mesh.json")
+	raw, err := json.Marshal(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := LoadConfig(path)
+	if err != nil || !loaded.StickyMotionPages || !loaded.RevisionedWorkIndex || !loaded.StickyMotionMarkerDelta ||
+		loaded.MemberLeaseTTL != base.MemberLeaseTTL || len(loaded.Standby) != 1 || loaded.Standby[0] != base.Standby[0] {
+		t.Fatalf("compact standby JSON lost the roster, lease or mode: %+v %v", loaded, err)
+	}
+
+	for _, tc := range []struct {
+		name    string
+		standby Standby
+	}{
+		{"unconfigured Cell", Standby{Cell: "unknown", Node: "spare"}},
+		{"active NodeID", Standby{Cell: "cell", Node: "primary"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			config := base
+			config.Standby = []Standby{tc.standby}
+			if _, err := config.Layout(); err == nil {
+				t.Fatalf("accepted invalid compact standby %+v", tc.standby)
+			}
+		})
 	}
 }

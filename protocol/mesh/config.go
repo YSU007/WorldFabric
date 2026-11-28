@@ -180,8 +180,8 @@ func (c Config) Layout() (*partition.Fixed, error) {
 		switch {
 		case !c.DurableStickyOwnership || !c.ScopedWorkIndex || c.SimulationMode == simulation.EventDriven:
 			return nil, errors.New("sticky_motion_pages requires fixed or hybrid motion, durable_sticky_ownership and scoped_work_index")
-		case len(c.Standby) != 0 || c.DurableStickyGeometry || c.DurableStickyResize || c.DurableStickyBalance || c.BalanceInterval != 0:
-			return nil, errors.New("sticky_motion_pages requires a fixed sticky layout without standbys or automatic balance")
+		case c.DurableStickyGeometry || c.DurableStickyResize || c.DurableStickyBalance || c.BalanceInterval != 0:
+			return nil, errors.New("sticky_motion_pages requires a fixed sticky layout without automatic balance")
 		case c.DurableMotionAckVelocity || c.FusedWorkTickRead || c.RevisionHintedWorkRead || c.StickyMotionMarkerPrefetch:
 			return nil, errors.New("sticky_motion_pages disallows motion acknowledgement, revision hints, fused reads and marker prefetch")
 		case c.EventWorkMarkerDelta || c.EventWorkMarkerDepartures || c.EventWorkMarkerWatch ||

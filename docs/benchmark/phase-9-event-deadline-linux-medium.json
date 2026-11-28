@@ -1,0 +1,281 @@
+{
+  "off": {
+    "acknowledged_timer_count": 0,
+    "acknowledged_timer_mean_ms": null,
+    "arrivals": 956,
+    "build": {
+      "commit": "0a2823ff0735eae44cea4c430ab3ecda6475260c",
+      "gomaxprocs": 4,
+      "images": {
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd",
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700"
+        },
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+      },
+      "sha256": {
+        "bot": "6fc4c077413321223da4417a764245ec6da9000b306ee09d0531c250496916ec",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+        "worldd": "8af8c6fe33c4d53b23dfee1754d691b98ec547b0b35cb6eca0cf8f81e8088723"
+      },
+      "versions": {
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104",
+        "go": "go version go1.27.1 darwin/arm64"
+      }
+    },
+    "command": [
+      "--output",
+      "/evidence/capacity",
+      "--scenarios",
+      "slg",
+      "--workers",
+      "8",
+      "--etcd-members",
+      "3",
+      "--etcd-wal-root",
+      "/bench-wal",
+      "--entities",
+      "11000",
+      "--observers",
+      "5000",
+      "--movers",
+      "1000",
+      "--duration",
+      "180s",
+      "--round-interval",
+      "60s",
+      "--max-bot-start-lag-ms",
+      "250",
+      "--batch-aoi",
+      "--revisioned-work-index",
+      "--fused-work-tick-read",
+      "--durable-tick-parallelism",
+      "8",
+      "--world-size",
+      "4096",
+      "--chunk-size",
+      "16",
+      "--tick-hz",
+      "20",
+      "--tick-sample-ms",
+      "250",
+      "--min-worker-tick-hz",
+      "18",
+      "--seed",
+      "42",
+      "--timeout",
+      "600",
+      "--slg-distribution",
+      "zoom",
+      "--etcd-sample-ms",
+      "2000",
+      "--process-sample-ms",
+      "2000",
+      "--work-cache-rows",
+      "16384",
+      "--event-work-marker-delta",
+      "--slg-troop-parallelism",
+      "8",
+      "--event-work-marker-departures",
+      "--event-timer-work-cache",
+      "--event-settled-work-cache",
+      "--durable-event-timer-transfer",
+      "--event-work-marker-watch",
+      "--event-anchored-plans"
+    ],
+    "entities": 11000,
+    "handoff_errors": 0,
+    "handoff_mean_ms": "29.003904977121067206863679694947569113441372735939",
+    "handoffs": 1049,
+    "hashes": {
+      "command.json": "3ee97f3ef0ecceb38a5c84518b162e55c0827554eac45b96c8cfc5e9286e1bb3",
+      "linux-deadline-off-stages.json": "ea974f8ef5b6e4ab30b48cdc808213e265ae49f7ece133b843e9786e36e1871c",
+      "linux-deadline-off-verified.json": "d8c514c580b28283430451e9db4b3d3ae60d016cce8036bffa92bbc130ad1673",
+      "report.json": "a9b646c7c9d3f6b631c1aa713fbbc33ad47bdab0c92eab2194d014abcaca399e",
+      "worker-cadence.json": "0ba75cd7ab0263afd847c064e4d058f055467a21aed29b587a6adb0124e1193c"
+    },
+    "highest_observed_oldest_due_ms": "0",
+    "issues": [],
+    "median_entity_jobs_ms": "1.11654246940194714881780250347705146036161335",
+    "median_sample_ms": "2.802265262447844228094575799721835883171070935",
+    "min_success_hz": "19.974336054362517182587321173131318121583905021997",
+    "offer": {
+      "arrival_poll": [
+        3000,
+        0
+      ],
+      "camera_lod0": [
+        5000,
+        0
+      ],
+      "camera_lod1": [
+        5000,
+        0
+      ],
+      "camera_lod2": [
+        5000,
+        0
+      ],
+      "camera_snapshot": [
+        3,
+        0
+      ],
+      "march": [
+        1427,
+        0
+      ]
+    },
+    "passed": true,
+    "pending": 471,
+    "rounds_completed": 3,
+    "rounds_requested": 3,
+    "setup_elapsed_ns": 56992421522,
+    "sparse": {},
+    "tick_errors": 0
+  },
+  "on": {
+    "acknowledged_timer_count": 1200,
+    "acknowledged_timer_mean_ms": "61.815889825",
+    "arrivals": 956,
+    "build": {
+      "commit": "0a2823ff0735eae44cea4c430ab3ecda6475260c",
+      "gomaxprocs": 4,
+      "images": {
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd",
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700"
+        },
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+      },
+      "sha256": {
+        "bot": "6fc4c077413321223da4417a764245ec6da9000b306ee09d0531c250496916ec",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+        "worldd": "8af8c6fe33c4d53b23dfee1754d691b98ec547b0b35cb6eca0cf8f81e8088723"
+      },
+      "versions": {
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104",
+        "go": "go version go1.27.1 darwin/arm64"
+      }
+    },
+    "command": [
+      "--output",
+      "/evidence/capacity",
+      "--scenarios",
+      "slg",
+      "--workers",
+      "8",
+      "--etcd-members",
+      "3",
+      "--etcd-wal-root",
+      "/bench-wal",
+      "--entities",
+      "11000",
+      "--observers",
+      "5000",
+      "--movers",
+      "1000",
+      "--duration",
+      "180s",
+      "--round-interval",
+      "60s",
+      "--max-bot-start-lag-ms",
+      "250",
+      "--batch-aoi",
+      "--revisioned-work-index",
+      "--fused-work-tick-read",
+      "--durable-tick-parallelism",
+      "8",
+      "--world-size",
+      "4096",
+      "--chunk-size",
+      "16",
+      "--tick-hz",
+      "20",
+      "--tick-sample-ms",
+      "250",
+      "--min-worker-tick-hz",
+      "18",
+      "--seed",
+      "42",
+      "--timeout",
+      "600",
+      "--slg-distribution",
+      "zoom",
+      "--etcd-sample-ms",
+      "2000",
+      "--process-sample-ms",
+      "2000",
+      "--work-cache-rows",
+      "16384",
+      "--event-work-marker-delta",
+      "--slg-troop-parallelism",
+      "8",
+      "--event-work-marker-departures",
+      "--event-timer-work-cache",
+      "--event-settled-work-cache",
+      "--durable-event-timer-transfer",
+      "--event-work-marker-watch",
+      "--event-anchored-plans",
+      "--event-deadline-work-index"
+    ],
+    "entities": 11000,
+    "handoff_errors": 0,
+    "handoff_mean_ms": "35.546995474737845567206863679694947569113441372736",
+    "handoffs": 1049,
+    "hashes": {
+      "command.json": "9391c9d32757259ea09d24c5929ee248815a189940d637d9991c3cd79a72fdf5",
+      "linux-deadline-on-stages.json": "30415435c8020ce7ed8c9cc6d7223f868e7583eda81c09df2173d218acb5cf5a",
+      "linux-deadline-on-verified.json": "f0248905d7f2c7f7981b2f54dad977223618f7255e387a9c6ad967c67a11164e",
+      "report.json": "9dbb2ae9a0f5ecb33f3a58576526075921a86fff45582ba0e634b19aa75101bc",
+      "worker-cadence.json": "fb8752f55023aa34fbfa5665d4a3c45c32639e1bbce26a1cb958e976c04cf1a4"
+    },
+    "highest_observed_oldest_due_ms": "87.408276000",
+    "issues": [],
+    "median_entity_jobs_ms": "1.36339139560247896256978513322905144287436181",
+    "median_sample_ms": "1.78371380928767683400912551768572410951860261",
+    "min_success_hz": "19.959098742215778148349222151621406023098226730617",
+    "offer": {
+      "arrival_poll": [
+        3000,
+        0
+      ],
+      "camera_lod0": [
+        5000,
+        0
+      ],
+      "camera_lod1": [
+        5000,
+        0
+      ],
+      "camera_lod2": [
+        5000,
+        0
+      ],
+      "camera_snapshot": [
+        3,
+        0
+      ],
+      "march": [
+        1427,
+        0
+      ]
+    },
+    "passed": true,
+    "pending": 471,
+    "rounds_completed": 3,
+    "rounds_requested": 3,
+    "setup_elapsed_ns": 52326922387,
+    "sparse": {
+      "attempt": 28747,
+      "canonical_rows": 1263,
+      "deadline_rows": 1200,
+      "projection_attempt": 1424,
+      "projection_success": 1424,
+      "recovery_rows": 89,
+      "success": 28746
+    },
+    "tick_errors": 0
+  }
+}

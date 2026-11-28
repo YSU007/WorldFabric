@@ -63,6 +63,12 @@ PATH=/usr/local/bin:/usr/bin:/bin
 */15 * * * * /srv/dwe/tools/checkpoint.sh save https://etcd-a.world.example:2379 "/srv/dwe-checkpoints/$(date -u +\%Y\%m\%dT\%H\%M\%SZ)"
 ```
 
+## SLG 到期索引离线切换
+
+持久 EventDriven 世界可在 V4 之上显式启用 `event_deadline_work_index`。停下全部 Worker、兼容写入工具和自动重启任务，保留已验证的存储快照，处理现有拓扑与备用接管计划。让一个新 Worker 以新设置开始清理与回填。发布 V5 后，以相同设置启动其余 Worker。若切换被打断，维持停写并用同一配置继续。V5 已发布后的降级使用离线快照恢复。 [期限索引契约](../../docs/architecture/event-deadline-work-index.md#v5-离线切换)
+
+当前到期队列、完整库存刷新、Bot 确认量和实际成功节拍分别观测。 [指标与本机对照](../../docs/benchmark/phase-9-event-deadline-linux.md)
+
 ## 离线恢复
 
 暂停旧集群所有 Worker、Gateway 和其他写入者，隔离旧 etcd 客户端与 Peer 地址。选择一次已验证备份，为新集群分配新的初始集群 token 和明确的 Peer 地址。在每个成员主机使用同一份快照，恢复到各自新目录。以下示例使用外部已配置的 TLS 和三个虚构 DNS 地址。每个节点替换 `name` 与 `peers`。

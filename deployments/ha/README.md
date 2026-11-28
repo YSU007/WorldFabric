@@ -109,7 +109,7 @@ python3 -B tools/reconcile_checkpoint_receipts.py \
 
 同一 Docker 主机上的三个容器共享主机、磁盘和网络故障域。跨主机部署应将各 etcd 成员放在独立持久磁盘和网络故障域，配置可互达的 Peer DNS 及独立的客户端地址。为 World 节点配置可互访的 `-advertise` 地址，以及指向多个私有 etcd HTTP 网关地址的 `-store`。隔离内网服务，并为 etcd 启用 Peer 和客户端 TLS。Peer 配置使用 `--peer-cert-file`、`--peer-key-file`、`--peer-trusted-ca-file` 和 `--peer-client-cert-auth`，客户端端点配置使用 `--cert-file`、`--key-file`、`--trusted-ca-file` 和 `--client-cert-auth`。 [etcd 传输安全配置](https://etcd.io/docs/v3.7/op-guide/security/)
 
-Worker 的 `-store` 支持使用系统信任根校验 HTTPS。需要客户端证书或其他 etcd 认证时，在 Worker 的私有网络或回环地址部署受控代理，由代理向私有 etcd 端点出示证书或服务身份。为 Mesh Peer 和 Gateway 客户端入口配置独立 TLS 代理或服务网格，并从部署配置注入凭据。内存目录模式由 Coordinator 负责成员注册和实体 ID 分配。持久模式由 etcd 保存权威拓扑和实体状态，默认 HA Compose 只启动持久模式用到的服务。Gateway 会话由 Gateway 进程持有。 [分层架构](../../docs/architecture/layered-architecture.md)
+跨主机可使用按角色分发的 Linux systemd 配置。`worldd` 和 `worldctl` 支持通过 `-store-ca-file`、`-store-cert-file`、`-store-key-file` 直连 etcd mTLS。Worker 和 Gateway 可直接在 API 与运维监听器启用 HTTPS，Mesh 连接通过独立的 `-peer-ca-file` 设置信任。持久模式由 etcd 保存权威拓扑和实体状态。Gateway 会话由 Gateway 进程持有。 [分主机部署步骤](multi-host/README.md) · [信任与凭据边界](../../docs/adr/0034-native-deployment-tls.md)
 
 正常多数派故障转移依赖 etcd 成员盘上的 `member/wal` 和 `member/snap`，保留副本存活的已提交事务。失去多数派时，端点无法形成新的线性化写入。离线快照恢复的 RPO 由最后成功且异地保存的快照 revision 与故障前的提交差决定。revision bump 仅用于客户端缓存一致性。RTO 依赖多数派选举，或重新备妥磁盘、恢复数据、启动成员、重启 Worker 和重建投影所需时间。通过本地实验可以验证恢复路径，实际多故障域的时间目标需使用目标环境演练和测量。 [etcd WAL 和持久文件](https://etcd.io/docs/v3.7/learning/persistent-storage-files/) · [持久化与恢复](../../docs/architecture/persistence-recovery.md)
 
@@ -202,7 +202,7 @@ tools/remote_acceptance.py --mesh /secure/mesh-test.json --manifest /secure/inve
 
 MMO 默认串行发压，`--parallelism` 调整每个输入或观察阶段的并发度，实际配置写入报告。SLG 可使用 `--scenario slg --distribution zoom` 和新的输出目录与测试命名空间。结果目录包含每个 Worker 的 Prometheus 前后采样、bot 的操作报告、跨 Cell 移交见证和验收摘要。验收先核对每个入口的 Cell、拓扑、注册端点及 incarnation，再运行指定负载。见证记录同一实体的源节点、目标节点及 Epoch 递增，并从原入口查询迁移后的位置。结果目录不复制 mesh 配置。验收期间发生 Worker 更替或布局变更时，摘要标记失败。
 
-本流程使用空间跟随权威的固定布局。固定独立权威走显式移交流程。可同时传入 `--worldctl /tmp/dwe-worldctl` 和 `--store https://etcd1.test.example:2379,https://etcd2.test.example:2379,https://etcd3.test.example:2379`，在相同 World、Space 只读核验见证。核验使用精确的 `command:<id>`，保存提交前的源记录、提交后的目标记录及已应用回执。存储地址沿用远端执行的 HTTPS 与地址策略。 [固定独立权威的显式移交](../../docs/protocols/authority-offload.md)
+本流程使用空间跟随权威的固定布局。固定独立权威走显式移交流程。可同时传入 `--worldctl /tmp/dwe-worldctl` 和 `--store https://etcd1.test.example:2379,https://etcd2.test.example:2379,https://etcd3.test.example:2379`，在相同 World、Space 只读核验见证。核验使用精确的 `command:<id>`，保存提交前的源记录、提交后的目标记录及已应用回执。使用原生存储 mTLS 时，传入 `--store-ca-file`、`--store-cert-file` 和 `--store-key-file`。这些参数传给 `worldctl`。验收机的系统信任需包含被测 Worker 和运维入口的签发 CA。 [固定独立权威的显式移交](../../docs/protocols/authority-offload.md)
 
 需要比较固定供给量时，同时设置 `--duration 30s --round-interval 500ms --max-bot-start-lag-ms 100`。Bot 轮次与 Worker Tick 独立。工具比较配置和实际报告的场景、随机种子、分布、规模、请求时长和操作计数。显式排期的缺发、中断、超时隙或超过启动滞后门槛都会失败。`bot-schedule.json` 保留预期和实发，原始 Bot 报告及已取得的迁移见证也保留。未配置排期时，报告用于记录当次实发量。
 
@@ -234,8 +234,12 @@ tools/gateway_recovery_acceptance.py --execute-remote \
   --source west --source-endpoint https://west.test.example \
   --successor spare-west --successor-endpoint https://spare.test.example \
   --store https://etcd1.test.example:2379,https://etcd2.test.example:2379,https://etcd3.test.example:2379 \
+  --store-ca-file /secure/store-ca.pem \
+  --store-cert-file /secure/receipt-reader.pem --store-key-file /secure/receipt-reader.key \
   --output /secure/gateway-fault-run --probe-ms 100 --recovery-timeout 30
 ```
+
+验收机的系统信任需包含 Gateway 和 Worker API 证书的签发 CA。使用仅服务端认证的存储配置时，可省略存储客户端证书和私钥参数。
 
 操作者等待输出目录出现 `armed.json`。将该文件的 `nonce` 值单行写入临时文件，再原子重命名为 `fault-request`。工具重新核对两个 Worker 实例、原权威、回执与 Gateway 会话，并写入 `fault-permit.json`。等待同一 nonce 的许可后，在获准的测试环境执行源 Worker 硬停。确认已执行后按相同方式写入 `fault-applied`。保持备用 Worker、Gateway 和存储多数派在线，等待工具结束后再启动源进程。所有故障动作由操作者执行。
 

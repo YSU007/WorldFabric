@@ -16,6 +16,8 @@
 
 灾难恢复演练使用实际备份和恢复脚本，在两组独立本机三成员 etcd 集群中记录快照前后确认的精确回执。普通恢复和带 revision bump 的恢复均在启动 Worker 前通过离线对账。 [快照切点实测](../benchmark/phase-9-live-recovery-evidence.md#精确回执对账)
 
+多主机 Linux 部署已提供 etcd、Worker、备用 Worker 和 Gateway 的原生 TLS 配置。本机使用部署示例通过三成员 mTLS 选主、跨 Cell 权威交接、原 HTTPS 会话连续性和精确回执复核。 [按主机分发配置](../../deployments/ha/multi-host/README.md) · [原生 TLS 故障验收](../benchmark/phase-9-native-multihost-tls.md)
+
 | 验收项 | 当前证据 |
 |---|---|
 | 1. 一张地图跨物理节点 | 本机独立 Worker 的同世界查询、迁移与节点矩阵已经验证。远端验收工具可核验运维提供的主机清单和真实交接见证。独立物理部署待运行。 |
@@ -35,7 +37,7 @@
 | 15. 可验证故障恢复 | 真实 etcd 多数派故障、离线快照、配额拒写。Coordinator 强制停机时，etcd 持久 Worker 继续跨区提交和查询。 [重启验收](../benchmark/phase-7-hybrid-navigation-and-coordinator.md#coordinator-硬重启) 原生投票成员 WAL 损坏后保持多数派写入，通过 learner 恢复投票人数。 [存储故障证据](../benchmark/phase-8-damaged-voter-results.md) 在途运动移交丢弃 Commit 响应并失去多数派，恢复后核对原迁移、单次位移、计时器、旧 Fence 和业务回执。租约模式验证 Kill 后接管、旧实例拒写、少数派禁止接管、源租约丢失后的 Ready 移交，以及候选分批扫描中和发布前被杀后按同一 ChangeID 恢复，含同 NodeID 重启与其他同 Cell 候选接替。操作员验收入口用原 Gateway 会话、线性一致回执和探测时钟验证硬停后的接管。 [演练证据](../benchmark/phase-9-operator-acceptance.md) |
 | 16. 两种 Profile 共用内核 | `make demo` 运行 World Kernel、MMO 和 SLG 示例。 |
 | 17. 自动测试、压测、故障注入 | 单元、集成、真实进程、竞态、模糊、故障测试与 pprof、Trace、场景工具可复现。固定 Tick 与跨 Worker 移交有原生 OTLP 因果链验证。 [追踪证据](../benchmark/phase-9-worker-handoff-traces.md) |
-| 18. 多节点部署配置 | Compose 可启动多个 Worker 和三成员 etcd。提供多主机配置、TLS 运维步骤和远端验收入口。工具已通过回环烟测，指标采样绑定预检 Worker 实例，交换同主机运维端口会使预检失败。验收比较请求和实发工作负载，显式排期保留缺发与超时隙证据。本机 Compose 已执行存储网络分区，CI 有独立入口。 [容器故障验收](../benchmark/phase-9-compose-partition-results.md) [排期证据](../benchmark/phase-9-operator-acceptance.md#固定供给量) [远端验收](../../deployments/ha/README.md#已部署多主机验收) · [指标身份验证](../benchmark/phase-9-live-recovery-evidence.md#远端验收的指标身份) |
+| 18. 多节点部署配置 | Compose 可启动多个 Worker 和三成员 etcd。Linux systemd 提供按主机角色分发的 TLS 配置，已通过 Linux 单元校验与本机原生端到端验收。远端负载工具绑定 Worker 实例，校验实际供给和持久回执。容器存储网络分区有 CI 入口。 [多主机配置](../../deployments/ha/multi-host/README.md) · [容器故障验收](../benchmark/phase-9-compose-partition-results.md) · [远端验收](../../deployments/ha/README.md#已部署多主机验收) |
 | 19. 许可与来源 | 独立 Go 实现，研究引用、第三方运行时依赖和发布许可边界已记录。 [来源与许可](../research/license-analysis.md) |
 | 20. 成熟度用实证约束 | 保留逐场景的分位数、原始测量、失败和容量条件。生产环境数据仍缺。 |
 

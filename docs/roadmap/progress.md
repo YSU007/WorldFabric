@@ -1913,3 +1913,16 @@
 | Known Limitations | 对账覆盖显式选择的回执。生产时间窗口及全量业务效果需部署观测。 |
 | Risks | 恢复时需维持旧集群隔离，并保留属于同次备份的外部证据。 |
 | Next Phase | 使用独立故障域恢复实际部署快照并记录现场指标。 |
+
+### Phase 9 · 多主机原生 TLS 部署
+
+| 项 | 结果 |
+|---|---|
+| Completed | 提供分主机 Linux systemd 单元、配置样本和启动步骤。 |
+| Code Changes | Worker 和 Gateway 的 API 与运维端口支持 HTTPS。Worker、`worldctl` 及验收工具支持存储 mTLS。 |
+| Architecture Decisions | 存储和 Mesh 使用独立信任和连接池。证书在启动时加载。 [ADR](../adr/0034-native-deployment-tls.md) |
+| Test Results | 本机三个真实 etcd 成员的 mTLS、两 Worker 的跨 Cell 移交、leader 硬停后原 Gateway 会话和回执均通过。 [原生回归](../benchmark/phase-9-native-multihost-tls.md) |
+| Benchmark Results | 本次验收覆盖功能、凭据边界和故障恢复。 |
+| Known Limitations | 本机验收使用回环地址与临时证书。 |
+| Risks | 生产证书、网络策略及独立故障域仍需站点验证。 |
+| Next Phase | 在授权物理主机部署这些配置并采集发布验收证据。 |

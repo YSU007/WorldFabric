@@ -1,0 +1,72 @@
+{
+  "cases": {
+    "shipped_assets_minimum_go": {
+      "race_in_processes": false,
+      "runs": [
+        {
+          "entity": 1,
+          "etcd_cluster_id": "7883715609946425050",
+          "etcd_leader_after": "7331789741598721006",
+          "etcd_leader_before": "8401407433314488840",
+          "fresh_input_receipt_revision": 13,
+          "original_gateway_position_sequence": 4,
+          "passed_at": "2026-11-28T22:57:17.52725+08:00",
+          "retained_receipt_revision": 11,
+          "source_epoch": 1,
+          "target_epoch": 2
+        }
+      ],
+      "toolchain": "go1.23.0"
+    },
+    "shipped_assets_race": {
+      "race_in_processes": true,
+      "runs": [
+        {
+          "entity": 1,
+          "etcd_cluster_id": "7099651979060431102",
+          "etcd_leader_after": "9063715403228830109",
+          "etcd_leader_before": "13553051503191544754",
+          "fresh_input_receipt_revision": 13,
+          "original_gateway_position_sequence": 4,
+          "passed_at": "2026-11-28T22:55:25.543107+08:00",
+          "retained_receipt_revision": 11,
+          "source_epoch": 1,
+          "target_epoch": 2
+        },
+        {
+          "entity": 1,
+          "etcd_cluster_id": "4310908368118433216",
+          "etcd_leader_after": "15159302940111335604",
+          "etcd_leader_before": "16884468993368208927",
+          "fresh_input_receipt_revision": 13,
+          "original_gateway_position_sequence": 5,
+          "passed_at": "2026-11-28T22:55:35.116904+08:00",
+          "retained_receipt_revision": 11,
+          "source_epoch": 1,
+          "target_epoch": 2
+        }
+      ],
+      "toolchain": "go1.27.1"
+    }
+  },
+  "environment": "darwin/arm64 local loopback",
+  "etcd_version": "3.7.1",
+  "initial_fixture_failure": "multi_host_tls_test.go:145: west ready through native HTTPS: Post \"https://127.0.0.1:60053/readyz\": context deadline exceeded",
+  "linux_unit_validation": {
+    "check": "systemd-analyze verify dwe-etcd.service dwe-worldd.service dwe-gatewayd.service",
+    "image": "docker.io/library/debian@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+    "initial_setup_failure": "install: cannot create regular file '/etc/sysusers.d/dwe.conf': No such file or directory",
+    "output": [
+      "Creating user 'dwe-etcd' (DWE etcd voter) with UID 997 and GID 997.",
+      "Creating user 'dwe-worker' (DWE world worker) with UID 996 and GID 996.",
+      "Creating user 'dwe-gateway' (DWE MMO gateway) with UID 995 and GID 995.",
+      "etcd Version: 3.7.1",
+      "Go OS/Arch: linux/arm64",
+      "Verified all deployed systemd units and both Linux application binaries."
+    ],
+    "scope": "disposable_local_container",
+    "systemd": "systemd 252 (252.39-1~deb12u2)"
+  },
+  "source_revision": "ec79a8e8b1d57fa52fed3ce20d16628e835c51eb",
+  "test_name": "TestNativeTLSMeshSurvivesEtcdLeaderLoss"
+}

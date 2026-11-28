@@ -69,9 +69,18 @@ PY
 
 ## 每机安装与启动
 
+从同一个引擎提交为目标 Linux 架构构建二进制。以下命令在仓库根目录构建 arm64 产物，amd64 主机使用 `GOARCH=amd64`。
+
+~~~sh
+install -d ./dwe-release-linux
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o ./dwe-release-linux/ \
+    ./cmd/worldd ./cmd/gatewayd ./cmd/worldctl ./cmd/bot
+~~~
+
 把该角色的二进制安装到 `/usr/local/bin`。在各目标机从本目录安装进程账户配置，再按该机角色安装以下相应的单元和配置。运行这些命令需要已获授权的主机访问。
 
 ~~~sh
+install -d -m 0755 /etc/sysusers.d
 install -m 0644 units/dwe.conf /etc/sysusers.d/dwe.conf
 systemd-sysusers /etc/sysusers.d/dwe.conf
 ~~~

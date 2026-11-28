@@ -38,30 +38,33 @@ const (
 )
 
 type armedEvidence struct {
-	Status         string            `json:"status"`
-	Node           foundation.NodeID `json:"node"`
-	Epoch          foundation.Epoch  `json:"epoch"`
-	RecordRevision int64             `json:"record_revision"`
+	Status         string             `json:"status"`
+	Node           foundation.NodeID  `json:"node"`
+	Epoch          foundation.Epoch   `json:"epoch"`
+	RecordRevision int64              `json:"record_revision"`
+	Placement      *placementEvidence `json:"placement,omitempty"`
 }
 
 type fenceEvidence struct {
-	Status                         string            `json:"status"`
-	Source                         foundation.NodeID `json:"source"`
-	Successor                      foundation.NodeID `json:"successor"`
-	Cell                           foundation.CellID `json:"cell"`
-	SourceEpoch                    foundation.Epoch  `json:"source_epoch"`
-	SuccessorEpoch                 foundation.Epoch  `json:"successor_epoch"`
-	SourceRecordRevision           int64             `json:"source_record_revision"`
-	SuccessorRecordRevision        int64             `json:"successor_record_revision"`
-	IncarnationChanged             bool              `json:"incarnation_changed"`
-	FenceChanged                   bool              `json:"fence_changed"`
-	SuccessorBoundToPrearmedMember bool              `json:"successor_bound_to_prearmed_member"`
-	HeldStatePreserved             bool              `json:"held_state_preserved"`
-	StaleStoreWriteFenced          bool              `json:"stale_store_write_fenced"`
-	StalePeerHTTPStatus            int               `json:"stale_peer_http_status"`
-	StalePeerErrorCode             string            `json:"stale_peer_error_code"`
-	StaleReceiptAbsent             bool              `json:"stale_receipt_absent"`
-	RecordUnchanged                bool              `json:"record_unchanged"`
+	Status                         string             `json:"status"`
+	Source                         foundation.NodeID  `json:"source"`
+	Successor                      foundation.NodeID  `json:"successor"`
+	Cell                           foundation.CellID  `json:"cell"`
+	SourceEpoch                    foundation.Epoch   `json:"source_epoch"`
+	SuccessorEpoch                 foundation.Epoch   `json:"successor_epoch"`
+	SourceRecordRevision           int64              `json:"source_record_revision"`
+	SuccessorRecordRevision        int64              `json:"successor_record_revision"`
+	IncarnationChanged             bool               `json:"incarnation_changed"`
+	FenceChanged                   bool               `json:"fence_changed"`
+	SuccessorBoundToPrearmedMember bool               `json:"successor_bound_to_prearmed_member"`
+	HeldStatePreserved             bool               `json:"held_state_preserved"`
+	StaleStoreWriteFenced          bool               `json:"stale_store_write_fenced"`
+	StalePeerHTTPStatus            int                `json:"stale_peer_http_status"`
+	StalePeerErrorCode             string             `json:"stale_peer_error_code"`
+	StaleReceiptAbsent             bool               `json:"stale_receipt_absent"`
+	RecordUnchanged                bool               `json:"record_unchanged"`
+	Placement                      *placementEvidence `json:"placement,omitempty"`
+	SourceMemberExpired            bool               `json:"source_member_expired,omitempty"`
 }
 
 type verifier struct {
@@ -89,6 +92,7 @@ func run(ctx context.Context, args []string, input io.Reader, output io.Writer) 
 	id := flags.Uint64("entity", 0, "held fixture player")
 	source := flags.String("source", "", "primary node")
 	successor := flags.String("successor", "", "configured standby node")
+	fixtureTimer := flags.String("fixture-timer", "", "optional original timer ID in the loaded placement drill")
 	if flags.Parse(args) != nil || flags.NArg() != 0 || *configPath == "" || *id == 0 || *source == "" || *successor == "" || *source == *successor {
 		return errors.New("usage: loadedrecovery -mesh PATH -entity ID -source NODE -successor NODE")
 	}
@@ -104,13 +108,27 @@ func run(ctx context.Context, args []string, input io.Reader, output io.Writer) 
 
 	beforeCtx, cancel := context.WithTimeout(ctx, operationTimeout)
 	before, standby, topologyVersion, err := v.capture(beforeCtx)
+	var armedPlacement *placementEvidence
+	var timer authority.Timer
+	if err == nil && *fixtureTimer != "" {
+		var row authority.Record
+		var placement placementEvidence
+		row, placement, err = v.inspectPlacement(beforeCtx, *fixtureTimer)
+		if err == nil {
+			timer, err = pendingPlacementTimer(row, placement, *fixtureTimer)
+		}
+		if err == nil && (!reflect.DeepEqual(row, before) || placement.RouteVersion != topologyVersion) {
+			err = errors.New("placement snapshot does not match the armed authority")
+		}
+		armedPlacement = &placement
+	}
 	cancel()
 	if err != nil {
 		return err
 	}
 	encoder := json.NewEncoder(output)
 	if err := encoder.Encode(armedEvidence{Status: "armed", Node: before.Authority.Node,
-		Epoch: before.Authority.Epoch, RecordRevision: before.Revision}); err != nil {
+		Epoch: before.Authority.Epoch, RecordRevision: before.Revision, Placement: armedPlacement}); err != nil {
 		return errors.New("could not publish arming evidence")
 	}
 
@@ -126,10 +144,38 @@ func run(ctx context.Context, args []string, input io.Reader, output io.Writer) 
 	if err != nil {
 		return err
 	}
+	var active authority.Record
+	if armedPlacement != nil {
+		var placement placementEvidence
+		active, placement, err = v.inspectPlacement(afterCtx, *fixtureTimer)
+		if err != nil {
+			return err
+		}
+		pending, err := pendingPlacementTimer(active, placement, *fixtureTimer)
+		if err != nil {
+			return err
+		}
+		if !reflect.DeepEqual(pending, timer) || active.Revision != evidence.SuccessorRecordRevision ||
+			placement.SpatialCell != armedPlacement.SpatialCell || placement.GeometryVersion != armedPlacement.GeometryVersion ||
+			placement.Operations.Receipts[0] != armedPlacement.Operations.Receipts[0] {
+			return errors.New("successor changed the original timer or spatial placement")
+		}
+		evidence.Placement = &placement
+		evidence.SourceMemberExpired = true
+	}
 	if err := encoder.Encode(evidence); err != nil {
 		return errors.New("could not publish fence evidence")
 	}
-	return nil
+	if armedPlacement == nil {
+		return nil
+	}
+	settlementCtx, stop := context.WithDeadline(ctx, timer.At.Add(12*time.Second))
+	defer stop()
+	settled, err := v.awaitSettlement(settlementCtx, timer, active)
+	if err != nil {
+		return err
+	}
+	return encoder.Encode(settled)
 }
 
 func newVerifier(config mesh.Config, id foundation.EntityID, source, successor foundation.NodeID) (*verifier, error) {
@@ -303,7 +349,8 @@ func (v *verifier) staleWrites(ctx context.Context, before, current authority.Re
 	}
 	actor := mesh.Identity{Node: before.Authority.Node, Incarnation: before.Authority.Incarnation}
 	change := authority.Update{State: retired.Snapshot(), Timers: before.Timers}
-	if _, err := v.store.Commit(ctx, actor, before, change); !errors.Is(err, authority.ErrFenced) {
+	if _, err := v.store.Commit(ctx, actor, before, change); !errors.Is(err, authority.ErrFenced) ||
+		errors.Is(err, authority.ErrPlacementMode) {
 		return nil, errors.New("retired storage writer did not receive a fencing rejection")
 	}
 

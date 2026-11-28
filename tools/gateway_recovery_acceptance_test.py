@@ -2,12 +2,14 @@ import copy
 import io
 import json
 from pathlib import Path
+from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest import mock
 
 from gateway_recovery_acceptance import (
-    AcceptanceHTTPStatus, Client, audit_counts, fault_marker, timed_probe, verify_cutover, verify_gateway_scope, verify_initial,
+    AcceptanceHTTPStatus, Client, audit_counts, fault_marker, fixture_held_actor, timed_probe, verify_cutover,
+    verify_gateway_scope, verify_initial,
 )
 
 
@@ -74,6 +76,28 @@ class RecoveryTests(unittest.TestCase):
                 timed_probe(lambda: client.observe({}, 1), "view", capture)
         conflict = json.loads(capture.getvalue().splitlines()[-1])
         self.assertEqual((conflict["outcome"], conflict["code"]), ("http_409", "resync_required"))
+
+    def test_local_fixture_moves_the_held_actor_then_registers_the_exact_deadline(self):
+        west = {"cell": "west", "bounds": {"Min": {"X": -10, "Y": 0}, "Max": {"X": 0, "Y": 10}}}
+        east = {"cell": "east", "bounds": {"Min": {"X": 0, "Y": 0}, "Max": {"X": 10, "Y": 10}}}
+        args = SimpleNamespace(local_smoke=True, fixture_placement="sticky", fixture_timer_at_ns=1_700_000_090_000_000_123,
+                               source_endpoint="http://127.0.0.1:9999", request_timeout=1)
+        config = {"world": "dwe-linux-recovery-fixture", "durable_sticky_ownership": True,
+                  "client_token": "fixture-client", "assignments": [west, east]}
+        with (mock.patch("gateway_recovery_acceptance.time.time_ns", return_value=0),
+              mock.patch("gateway_recovery_acceptance.request") as request):
+            result = fixture_held_actor(args, config, west, 7, "run")
+            self.assertEqual(result["spatial_cell"], "east")
+            self.assertEqual(result["position"], {"X": 5, "Y": 5})
+            move, timer = [call.args for call in request.call_args_list]
+            self.assertEqual((move[1], move[3]["command"]["Vector"]), ("/v2/command", result["position"]))
+            self.assertEqual((timer[1], timer[3]["id"], timer[3]["at"]),
+                             ("/v2/timer", result["timer_id"], "2023-11-14T22:14:50.000000123Z"))
+            for changes in ({"local_smoke": False}, {"fixture_placement": "coupled"}):
+                with self.subTest(changes=changes):
+                    with self.assertRaisesRegex(ValueError, "isolated Linux recovery fixture"):
+                        fixture_held_actor(SimpleNamespace(**(vars(args) | changes)), config, west, 7, "run")
+            self.assertEqual(request.call_count, 2)
 
     def test_validates_original_reliable_baseline_and_position(self):
         before, _ = self.snapshots()

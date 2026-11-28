@@ -29,7 +29,10 @@ MODES = {
     "cross-all": (8, 5000, 256, 120, 5, 40, "cross-all"),
     "hotspot": (8, 5000, 256, 120, 5, 40, "hotspot"),
 }
+PLACEMENT_MODES = {"coupled-cross-all": "coupled", "sticky-cross-all": "sticky"}
+MODES.update(dict.fromkeys(PLACEMENT_MODES, MODES["cross-all"]))
 LEASE_SECONDS = 3
+PLACEMENT_TIMER_SECONDS = 90
 
 
 @dataclass(frozen=True)
@@ -84,9 +87,11 @@ def mark(path, nonce):
 
 
 @contextmanager
-def fence_process(config, actor, source, successor, output):
+def fence_process(config, actor, source, successor, output, fixture):
     command = [str(BIN / "loadedrecovery"), "-mesh", str(config), "-entity", str(actor),
                "-source", source, "-successor", successor]
+    if fixture:
+        command.extend(("-fixture-timer", fixture["timer_id"]))
     with (output / "fence.log").open("w") as log:
         with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log) as proc:
             try:
@@ -97,8 +102,8 @@ def fence_process(config, actor, source, successor, output):
                     proc.wait(timeout=3)
 
 
-def fence_line(proc, expected):
-    if not select.select([proc.stdout], [], [], 10)[0]:
+def fence_line(proc, expected, timeout=10):
+    if not select.select([proc.stdout], [], [], timeout)[0]:
         raise ValueError(f"fence witness did not report {expected}")
     line = proc.stdout.readline(4097)
     if not line.endswith(b"\n") or len(line) > 4096:
@@ -115,7 +120,7 @@ def worker_command(config, node, public, metrics, stores):
             "-advertise", public, "-ops-listen", metrics, "-store", ",".join(stores)]
 
 
-def fixture_config(active_count, source, successor, cell, endpoints):
+def fixture_config(active_count, source, successor, cell, endpoints, sticky=False):
     config = capacity.mesh_config(active_count, "mmo", argparse.Namespace(world_size=4096, chunk_size=16, tick_hz=20))
     config.update({
         "world": "dwe-linux-recovery-" + secrets.token_hex(8),
@@ -125,6 +130,8 @@ def fixture_config(active_count, source, successor, cell, endpoints):
         "revision_hinted_work_tick_read": True, "durable_tick_parallelism": 8,
         "durable_handoff_batch": True, "durable_target_commit": True, "durable_motion_batch_size": 94,
     })
+    if sticky:
+        config["durable_sticky_ownership"] = True
     if not any(item["cell"] == cell and item["node"] == source for item in config["assignments"]):
         raise ValueError("configured source does not match the load fixture")
     return config
@@ -143,12 +150,20 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
     source, successor = operator["source"], operator["successor"]
     primary = workers[source].process
     rec_dir = output / "recovery"
+    placement_mode = PLACEMENT_MODES.get(operator["mode"])
+    if placement_mode:
+        timer_at = beginning + PLACEMENT_TIMER_SECONDS * 1_000_000_000
+        recovery = [*recovery, "--fixture-placement", placement_mode, "--fixture-timer-at-ns", str(timer_at)]
     with capacity.process(recovery, output / "recovery.log") as probe:
         armed = read_nonce(rec_dir / "armed.json", probe, source)
         actor = armed.get("player")
         if type(actor) is not int or actor < 1:
             raise ValueError("armed recovery marker omits the held player")
-        with fence_process(config, actor, source, successor, output) as fence:
+        fixture = armed.get("fixture_placement")
+        if placement_mode and (not isinstance(fixture, dict) or fixture.get("mode") != placement_mode
+                               or fixture.get("timer_at_unix_ns") != timer_at):
+            raise ValueError("armed placement does not match the fixture timer or policy")
+        with fence_process(config, actor, source, successor, output, fixture) as fence:
             operator["fence_before"] = fence_line(fence, "armed")
             fault_at = beginning + MODES[operator["mode"]][5] * 1_000_000_000
             while time.time_ns() < fault_at:
@@ -182,6 +197,13 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
             fence.stdin.write(b"after\n")
             fence.stdin.flush()
             operator["fence_evidence"] = fence_line(fence, "passed")
+            if fixture:
+                remaining = (timer_at - time.time_ns()) / 1_000_000_000
+                operator["timer_evidence"] = fence_line(fence, "settled", timeout=max(10, remaining + 15))
+                operator["timer_observed_monotonic_ns"] = time.monotonic_ns()
+                operator["bot_alive_at_timer"] = bot.poll() is None
+                if not operator["bot_alive_at_timer"]:
+                    raise ValueError("Bot ended before timer settlement was independently verified")
             if fence.wait(timeout=3) != 0:
                 raise ValueError("fence witness returned a failure")
 
@@ -242,7 +264,11 @@ def run(mode, output, operator):
         stores = capacity.start_etcd(services, str(BIN / "etcd"), data, output, ports[:3], ports[3:6],
                                      targets=targets, wal_dir=wal)
         config = data / "mesh.json"
-        settings = fixture_config(active_count, source, successor, cell, stores)
+        settings = fixture_config(active_count, source, successor, cell, stores, PLACEMENT_MODES.get(mode) == "sticky")
+        if mode in PLACEMENT_MODES:
+            operator["placement_fixture"] = {"mode": PLACEMENT_MODES[mode], "lease_seconds": LEASE_SECONDS,
+                                             "assignments": settings["assignments"], "bounds": settings["bounds"],
+                                             "sticky_geometry": settings.get("durable_sticky_geometry", False)}
         config.write_text(json.dumps(settings))
         workers = {}
         ready = []

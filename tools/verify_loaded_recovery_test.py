@@ -1,9 +1,11 @@
+import base64
+from copy import deepcopy
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
-from verify_loaded_recovery import verify_bot, verify_clock, verify_fence, worker_progress
+from verify_loaded_recovery import timer_unix_ns, verify_bot, verify_clock, verify_fence, verify_placement, worker_progress
 
 
 SECOND = 1_000_000_000
@@ -120,3 +122,85 @@ class LoadedRecoveryEvidenceTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PlacementRecoveryEvidenceTests(unittest.TestCase):
+    def placement(self, mode):
+        sticky = mode == 'sticky'
+        nonce = 'a' * 32
+        timer_id = nonce + '-placement-timer'
+        due = OFFSET + 90 * SECOND + 123
+        layout = [{'cell': str(i), 'node': f'node-{i}',
+                   'bounds': {'Min': {'X': 10 * i, 'Y': 0}, 'Max': {'X': 10 * (i + 1), 'Y': 10}}} for i in range(8)]
+        bounds = {'Min': {'X': 0, 'Y': 0}, 'Max': {'X': 80, 'Y': 10}}
+        updated = [row | {'node': 'standby'} if row['cell'] == '4' else row for row in layout]
+        spatial, position = ('5', {'X': 55, 'Y': 5}) if sticky else ('4', {'X': 45, 'Y': 5})
+        zero = {'X': 0, 'Y': 0}
+        request = {'mode': mode, 'timer_id': timer_id, 'timer_at_unix_ns': due,
+                   'spatial_cell': spatial, 'position': position}
+        component = {'Public': True, 'Data': base64.b64encode(timer_id.encode()).decode()}
+        timer = {'id': timer_id, 'at': '2023-11-14T22:14:50.000000123Z',
+                 'command': {'Target': 42, 'Kind': 3, 'Vector': zero,
+                             'Key': 'fixture-recovered-timer', 'Component': component}}
+        schedule = {'id': 'schedule:' + timer_id, 'found': True, 'owner': 'node-4',
+                    'epoch': 1, 'outcome': 'applied', 'revision': 5, 'version': 3, 'view_version': 2}
+        pending_fire = {'id': 'fire:' + timer_id, 'found': False}
+        settled_fire = {'id': pending_fire['id'], 'found': True, 'owner': 'standby', 'epoch': 2,
+                        'outcome': 'applied', 'revision': 13, 'version': 4, 'view_version': 3}
+
+        def snapshot(owner, epoch, revision, assignments, topology, route, fired):
+            operations = {'entity': 42, 'node': owner, 'cell': '4', 'epoch': epoch, 'record_revision': revision,
+                          'version': 4 if fired else 3, 'view_version': 3 if fired else 2,
+                          'deleted': False, 'position': position, 'velocity': zero,
+                          'receipts': [schedule, settled_fire if fired else pending_fire]}
+            return {'owner_node': owner, 'owner_cell': '4', 'spatial_cell': spatial, 'epoch': epoch,
+                    'record_revision': revision, 'topology_revision': topology, 'route_version': route,
+                    'geometry_version': 1, 'sticky_ownership': sticky, 'bounds': bounds, 'assignments': assignments,
+                    'motion_barriers': [], 'pending_timers': [] if fired else [timer], 'operations': operations}
+
+        before = snapshot('node-4', 1, 5, layout, 2, 1, False)
+        after = snapshot('standby', 2, 12, updated, 10, 2, False)
+        settled = snapshot('standby', 2, 13, updated, 10, 2, True)
+        operator = {'mode': mode + '-cross-all', 'source': 'node-4', 'successor': 'standby', 'cell': '4',
+                    'placement_fixture': {'mode': mode, 'lease_seconds': 3, 'bounds': bounds, 'assignments': layout,
+                                          'sticky_geometry': False},
+                    'fence_before': {'placement': before}, 'fence_evidence': {'placement': after,
+                                                                              'source_member_expired': True},
+                    'bot_alive_at_timer': True, 'timer_observed_monotonic_ns': 92 * SECOND}
+        recovery = {'fixture_placement': request, 'player': 42, 'before': before['operations'],
+                    'after': after['operations'], 'source_before': {'topology_version': 1},
+                    'successor_after': {'topology_version': 2}}
+        armed = {'fixture_placement': request, 'nonce': nonce}
+        evidence = {'status': 'settled', 'settled': settled, 'observed_unix_ns': due + SECOND,
+                    'component': component, 'schedule_replay': settled['operations'], 'replay_unchanged': True}
+        timing = {'offset_samples_ns': [OFFSET], 'recovery_wall_bounds_unix_ns': [OFFSET + 40 * SECOND, OFFSET + 45 * SECOND],
+                  'recovery_process_exited_ns': 45 * SECOND, 'bot_exited_ns': 121 * SECOND}
+        return deepcopy((operator, recovery, armed, evidence, timing, [OFFSET + 123, OFFSET + 120 * SECOND + 123]))
+
+    def test_both_modes_bind_placement_timing_and_durable_timer_receipts(self):
+        for mode in ('coupled', 'sticky'):
+            with self.subTest(mode=mode):
+                result = verify_placement(*self.placement(mode))
+                self.assertEqual(result['mode'], mode)
+                self.assertEqual(result['timer_observation_lateness_ns'], SECOND)
+        self.assertEqual(timer_unix_ns('2023-11-14T22:14:50.000000123Z'), OFFSET + 90 * SECOND + 123)
+        self.assertEqual(timer_unix_ns('2023-11-14T22:14:50Z'), OFFSET + 90 * SECOND)
+
+    def test_rejects_wrong_spatial_cell_geometry_owner_or_timer_epoch(self):
+        operator, recovery, armed, settled, timing, window = self.placement('sticky')
+        after = operator['fence_evidence']['placement']
+        for target, field, forged, issue in (
+            (after, 'spatial_cell', '4', 'expected placement'),
+            (after, 'geometry_version', 2, 'changed geometry'),
+            (after, 'owner_node', 'node-4', 'operations do not match'),
+            (settled['settled']['operations']['receipts'][1], 'epoch', 1, 'standby did not apply'),
+            (settled, 'observed_unix_ns', window[0] + 80 * SECOND, 'inside the original Bot window'),
+            (operator['fence_evidence'], 'source_member_expired', False, 'canonical membership'),
+        ):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, issue):
+                previous = target[field]
+                try:
+                    target[field] = forged
+                    verify_placement(operator, recovery, armed, settled, timing, window)
+                finally:
+                    target[field] = previous

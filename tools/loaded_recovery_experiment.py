@@ -105,7 +105,8 @@ def main():
     parser.add_argument("--source", type=Path, required=True, help="clean Git checkout for the Linux arm64 build")
     parser.add_argument("--output", type=Path, required=True, help="parent directory for a new mode evidence directory")
     parser.add_argument("--etcd", type=Path, required=True, help="Linux arm64 etcd extracted from the pinned image")
-    parser.add_argument("--mode", choices=("pilot", "cross-all", "hotspot"), required=True)
+    parser.add_argument("--mode", choices=("pilot", "cross-all", "hotspot", "coupled-cross-all", "sticky-cross-all"),
+                        required=True)
     args = parser.parse_args()
     src = args.source.resolve(strict=True)
     etcd = args.etcd.resolve(strict=True)
@@ -125,7 +126,8 @@ def main():
         stage_root = Path(staging)
         fixture = stage_fixture(src, stage_root, etcd, extra_commands=TOOLS)
         metadata = json.loads((stage_root / "build.json").read_text())
-        measured_scripts = (driver.name, host_tools[1].name, INNER, "gateway_recovery_acceptance.py", "remote_acceptance.py")
+        measured_scripts = (driver.name, host_tools[1].name, INNER, "gateway_recovery_acceptance.py", "remote_acceptance.py",
+                            "verify_loaded_recovery.py")
         metadata["fixture_sha256"] = {
             name: hashlib.sha256((fixture / "tools" / name).read_bytes()).hexdigest()
             for name in measured_scripts

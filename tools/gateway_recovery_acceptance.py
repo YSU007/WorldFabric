@@ -2,6 +2,8 @@
 """Measure client and durable state recovery after an operator stops a test Worker."""
 
 import argparse
+import base64
+from datetime import UTC, datetime
 import hashlib
 import json
 import math
@@ -268,6 +270,40 @@ def collect_cutover(args, output, nonce, client, before, fresh_input, samples, t
         time.sleep(min(args.probe_ms / 1000, timeout()))
 
 
+def fixture_held_actor(args, mesh, assignment, player, nonce):
+    mode = args.fixture_placement
+    expected_sticky = mode == "sticky"
+    if (not args.local_smoke or not mesh["world"].startswith("dwe-linux-recovery-")
+            or (mode not in ("coupled", "sticky"))
+            or mesh.get("durable_sticky_ownership", False) is not expected_sticky
+            or not isinstance(mesh.get("client_token"), str) or not mesh["client_token"]
+            or not positive_int(args.fixture_timer_at_ns) or args.fixture_timer_at_ns <= time.time_ns()):
+        raise ValueError("held placement and timer require a matching isolated Linux recovery fixture")
+    spatial = assignment
+    if expected_sticky:
+        center_y = cell_center(assignment["bounds"])["Y"]
+        east = [item for item in mesh["assignments"]
+                if item["bounds"]["Min"]["X"] == assignment["bounds"]["Max"]["X"]
+                and item["bounds"]["Min"]["Y"] <= center_y < item["bounds"]["Max"]["Y"]]
+        if len(east) != 1:
+            raise ValueError("held placement fixture needs one adjacent eastern Cell")
+        spatial = east[0]
+
+    destination = cell_center(spatial["bounds"])
+    request(args.source_endpoint, "/v2/command", mesh["client_token"],
+            {"id": nonce + "-placement", "command": {"Target": player, "Kind": 1, "Vector": destination}},
+            limit=4096, timeout=args.request_timeout)
+    timer_id = nonce + "-placement-timer"
+    seconds, nanos = divmod(args.fixture_timer_at_ns, 1_000_000_000)
+    at = datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%dT%H:%M:%S") + f".{nanos:09d}Z"
+    command = {"Target": player, "Kind": 3, "Key": "fixture-recovered-timer",
+               "Component": {"Public": True, "Data": base64.b64encode(timer_id.encode()).decode()}}
+    request(args.source_endpoint, "/v2/timer", mesh["client_token"],
+            {"id": timer_id, "at": at, "command": command}, limit=4096, timeout=args.request_timeout)
+    return {"mode": mode, "position": destination, "spatial_cell": spatial["cell"],
+            "timer_id": timer_id, "timer_at_unix_ns": args.fixture_timer_at_ns}
+
+
 def run(args, mesh, token, assignment):
     output = args.output.resolve()
     output.mkdir(mode=0o700)
@@ -299,6 +335,10 @@ def run(args, mesh, token, assignment):
             raise ValueError("source Cell has no interior displacement for the test actor")
         client.input(walk, velocity, args.request_timeout)
         client.input(hold, ZERO, args.request_timeout)
+        fixture = None
+        if args.fixture_placement:
+            fixture = fixture_held_actor(args, mesh, assignment, player, nonce)
+            summary["fixture_placement"] = fixture
         ids = (walk, hold, fresh)
         before = inspect(args, mesh, player, ids)
         summary["before"] = before
@@ -314,8 +354,11 @@ def run(args, mesh, token, assignment):
             status, _ = timed_probe(lambda: client.observe(before, args.request_timeout), "initial_view", samples)
             if status != "ok":
                 raise ValueError("gateway did not establish the initial authorized player position")
-            save_json(output / "armed.json", {"nonce": nonce, "source": args.source,
-                                              "source_endpoint": args.source_endpoint, "player": player})
+            armed = {"nonce": nonce, "source": args.source,
+                     "source_endpoint": args.source_endpoint, "player": player}
+            if fixture:
+                armed["fixture_placement"] = fixture
+            save_json(output / "armed.json", armed)
             print(output / "armed.json", flush=True)
             summary["timings"] = collect_cutover(
                 args, output, nonce, client, before, fresh, samples, summary["timeline"], verify_armed,
@@ -402,7 +445,12 @@ def main():
     parser.add_argument("--request-timeout", type=float, default=1, help="maximum seconds for a client or health request")
     parser.add_argument("--probe-ms", type=int, default=100)
     parser.add_argument("--max-recovery-ms", type=int, help="optional gate for the client recovery upper bound")
+    parser.add_argument("--fixture-placement", choices=("coupled", "sticky"), help=argparse.SUPPRESS)
+    parser.add_argument("--fixture-timer-at-ns", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if ((args.fixture_placement is None) != (args.fixture_timer_at_ns is None)
+            or (args.fixture_placement is not None and not args.local_smoke)):
+        parser.error("held placement and timer options require the local recovery fixture")
     token, mesh = "", {}
     try:
         if (not 1 <= args.arm_timeout <= 600 or not 1 <= args.recovery_timeout <= 300

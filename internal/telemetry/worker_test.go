@@ -148,6 +148,33 @@ func TestWorkerTraceContinuesThroughStageAndHTTPClient(t *testing.T) {
 	}
 }
 
+func TestWorkerEventPollTraceParentsStages(t *testing.T) {
+	telemetry, capture := workerTraceCollector(t)
+	ctx := telemetry.WithWorkerTracing(context.Background())
+	poll, endPoll := StartWorkerSpan(ctx, "world.event_poll")
+	stages := []string{"world.tick.sample", "world.tick.motion_batch", "world.tick.entity_jobs", "world.tick.publish"}
+	for _, name := range stages {
+		_, end := StartWorkerSpan(poll, name)
+		end(nil)
+	}
+	endPoll(nil)
+	closeTelemetry(t, telemetry)
+
+	spans := capture.byName(t)
+	root := spans["world.event_poll"]
+	if len(spans) != len(stages)+1 || root.Kind != internalSpan || root.TraceID == "" || root.SpanID == "" ||
+		root.ParentSpanID != "" || root.Flags != sampledFlag {
+		t.Fatalf("missing standalone event poll root: %+v", spans)
+	}
+	for _, name := range stages {
+		stage := spans[name]
+		if stage.Kind != internalSpan || stage.TraceID != root.TraceID || stage.ParentSpanID != root.SpanID ||
+			stage.SpanID == "" || stage.SpanID == root.SpanID {
+			t.Fatalf("stage %q did not continue the event poll trace: %+v", name, stage)
+		}
+	}
+}
+
 func TestWorkerTracePreservesTrustedParentSampling(t *testing.T) {
 	telemetry, capture := workerTraceCollector(t)
 	trust := func(r *http.Request) bool { return r.Header.Get("Authorization") == "peer" }

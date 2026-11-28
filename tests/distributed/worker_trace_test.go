@@ -16,7 +16,10 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/profilemesh"
+	"distributed_world_engine/profiles/slg"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -44,21 +47,7 @@ func TestWorkerTickTraceAcrossNativeHandoff(t *testing.T) {
 				config.RevisionedWorkIndex = true
 				config.Secret = secret
 			})
-			c.westProcess.stop()
-			c.eastProcess.stop()
-			collector := &workerTraceCollector{
-				spans:     make(map[workerTraceKey]workerTraceSpan),
-				instances: make(map[string]string),
-				private:   []string{secret, c.config.ClientToken, payload, base64.StdEncoding.EncodeToString([]byte(payload))},
-				ready:     "POST " + tc.ready,
-			}
-			mux := http.NewServeMux()
-			mux.HandleFunc("POST /west/v1/traces", collector.receive("west"))
-			mux.HandleFunc("POST /east/v1/traces", collector.receive("east"))
-			sink := httptest.NewServer(mux)
-			t.Cleanup(sink.Close)
-			c.startWorkerAtStore("west-otlp", "west", c.store, "-otlp-traces", sink.URL+"/west/v1/traces")
-			c.startWorkerAtStore("east-otlp", "east", c.store, "-otlp-traces", sink.URL+"/east/v1/traces")
+			collector := startTracedWorkers(t, c, tc.ready, []string{payload, base64.StdEncoding.EncodeToString([]byte(payload))})
 
 			var spawned mesh.Authority
 			if err := c.call(c.ctx, c.west, "/v1/spawn", entity.Spec{
@@ -97,13 +86,136 @@ func TestWorkerTickTraceAcrossNativeHandoff(t *testing.T) {
 			var traced string
 			waitFor(t, c.ctx, "causal OTLP chain from west Tick through east Ready", func(context.Context) error {
 				var err error
-				traced, err = collector.handoffTrace(tc.handoff)
+				traced, err = collector.handoffTrace("world.tick", tc.handoff)
 				return err
 			})
 			t.Logf("verified exported Tick → entity_jobs → %s → peer client → east %s in trace %s",
 				tc.handoff, tc.ready, traced)
 		})
 	}
+}
+
+func TestNativeHybridHandoffUsesCorrectTraceRoot(t *testing.T) {
+	const ready = "/internal/v2/ready"
+	for _, tc := range []struct {
+		name, root   string
+		motion, poll time.Duration
+		combined     bool
+	}{
+		{name: "event_only", root: "world.event_poll", motion: 4 * time.Second, poll: 125 * time.Millisecond},
+		{name: "combined", root: "world.tick", motion: 2 * time.Second, poll: 2 * time.Second, combined: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "")
+			c := startAuthorityCluster(t, func(config *mesh.Config) {
+				config.SimulationMode = simulation.Hybrid
+				config.TickInterval, config.HybridEventInterval = tc.motion, tc.poll
+				config.HybridCoalesceDue = tc.combined
+				config.ScopedWorkIndex = true
+				config.RevisionedWorkIndex = true
+			})
+			ops := authorityAddresses(t, 1)[0]
+			collector := startTracedWorkers(t, c, ready, nil, "-ops-listen", ops)
+			runtime, err := profilemesh.New(c.config, []string{c.west}, c.client)
+			if err != nil {
+				t.Fatal(err)
+			}
+			store := geometryAuthorityStore(c)
+			mover, err := runtime.Spawn(c.ctx, entity.Spec{
+				Kind: "trace-motion-witness", Position: foundation.Vec2{X: -16, Y: -2}, Velocity: foundation.Vec2{X: 1},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			beforeMotion := failoverRecord(t, c.ctx, store, mover)
+			config := slg.DefaultConfig()
+			config.Bounds, config.ChunkSize = c.config.Bounds, c.config.ChunkSize
+			strategy, err := slg.New(runtime, config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			const alliance = "blue"
+			troop, err := strategy.AddTroop(c.ctx, alliance, "traced timer", foundation.Vec2{X: -1, Y: 2}, 15)
+			if err != nil {
+				t.Fatal(err)
+			}
+			destination := foundation.Vec2{X: 1, Y: 2}
+			if err := strategy.March(c.ctx, alliance, slg.MarchRequest{
+				ID: "trace-hybrid-arrival", Troop: troop, Speed: 4, Waypoints: []foundation.Vec2{destination},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			pendingTroop := failoverRecord(t, c.ctx, store, troop)
+			if pendingTroop.Authority.Node != "west" || len(pendingTroop.Timers) != 1 {
+				t.Fatalf("fixture did not persist the source arrival timer: %+v", pendingTroop)
+			}
+			handoff := awaitHybridHandoff(t, c, store, pendingTroop, destination)
+			if len(handoff.Timers) != 0 || handoff.State.ViewVersion != pendingTroop.State.ViewVersion+1 {
+				t.Fatalf("traced event did not apply one durable arrival: %+v", handoff)
+			}
+			var trace string
+			waitFor(t, c.ctx, "exported Hybrid handoff anchored at "+tc.root, func(context.Context) error {
+				var err error
+				trace, err = collector.handoffTrace(tc.root, "world.handoff")
+				return err
+			})
+			var counts hybridCadenceCounts
+			waitFor(t, c.ctx, "finished Hybrid pass publishes its matching counters", func(ctx context.Context) error {
+				var err error
+				counts, err = scrapeHybridCadences(ctx, c.client, "http://"+ops)
+				if err != nil {
+					return err
+				}
+				if tc.combined {
+					if counts.ticks > 1 || counts.events > 1 || counts.combined > 1 {
+						t.Fatalf("Tick-rooted timer exceeded one combined pass: %+v", counts)
+					}
+					if counts != (hybridCadenceCounts{ticks: 1, events: 1, combined: 1, reportsCombined: true}) {
+						return fmt.Errorf("waiting for one completed combined pass: %+v", counts)
+					}
+				} else {
+					if counts.ticks != 0 || counts.reportsCombined {
+						t.Fatalf("event-rooted handoff escaped the event-only window: %+v", counts)
+					}
+					if counts.events == 0 {
+						return fmt.Errorf("event-only pass did not finish: %+v", counts)
+					}
+				}
+				return nil
+			})
+			afterMotion := failoverRecord(t, c.ctx, store, mover)
+			expectedPosition, expectedVersion := beforeMotion.State.Position, beforeMotion.State.ViewVersion
+			if tc.combined {
+				expectedPosition.X += tc.motion.Seconds()
+				expectedVersion++
+			}
+			if afterMotion.State.Position != expectedPosition || afterMotion.State.ViewVersion != expectedVersion {
+				t.Fatalf("traced pass did not match its expected motion effect: %+v", afterMotion)
+			}
+			verifyCadenceEvent(t, c.ctx, store, pendingTroop, handoff)
+			t.Logf("verified %s → entity_jobs → handoff → peer client → east Ready in trace %s, source counters %+v", tc.root, trace, counts)
+		})
+	}
+}
+
+func startTracedWorkers(t *testing.T, c *authorityCluster, ready string, markers []string, westArgs ...string) *workerTraceCollector {
+	t.Helper()
+	c.westProcess.stop()
+	c.eastProcess.stop()
+	collector := &workerTraceCollector{
+		spans:     make(map[workerTraceKey]workerTraceSpan),
+		instances: make(map[string]string),
+		private:   append([]string{c.config.Secret, c.config.ClientToken}, markers...),
+		ready:     "POST " + ready,
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /west/v1/traces", collector.receive("west"))
+	mux.HandleFunc("POST /east/v1/traces", collector.receive("east"))
+	sink := httptest.NewServer(mux)
+	t.Cleanup(sink.Close)
+	c.westProcess = c.startWorkerAtStore("west-otlp", "west", c.store, append([]string{"-otlp-traces", sink.URL + "/west/v1/traces"}, westArgs...)...)
+	c.eastProcess = c.startWorkerAtStore("east-otlp", "east", c.store, "-otlp-traces", sink.URL+"/east/v1/traces")
+	return collector
 }
 
 type workerTraceAttribute struct {
@@ -224,7 +336,7 @@ func (s workerTraceSpan) httpOK() bool {
 	return false
 }
 
-func (c *workerTraceCollector) handoffTrace(handoffName string) (string, error) {
+func (c *workerTraceCollector) handoffTrace(rootName, handoffName string) (string, error) {
 	const (
 		internalSpan = 1
 		serverSpan   = 2
@@ -244,22 +356,22 @@ func (c *workerTraceCollector) handoffTrace(handoffName string) (string, error) 
 		client := c.spans[workerTraceKey{ready.Trace, ready.Parent}]
 		handoff := c.spans[workerTraceKey{ready.Trace, client.Parent}]
 		jobs := c.spans[workerTraceKey{ready.Trace, handoff.Parent}]
-		tick := c.spans[workerTraceKey{ready.Trace, jobs.Parent}]
+		root := c.spans[workerTraceKey{ready.Trace, jobs.Parent}]
 		if client.worker != "west" || client.Name != "POST" || client.Kind != clientSpan || !client.httpOK() ||
 			handoff.worker != "west" || handoff.Name != handoffName || handoff.Kind != internalSpan ||
 			jobs.worker != "west" || jobs.Name != "world.tick.entity_jobs" || jobs.Kind != internalSpan ||
-			tick.worker != "west" || tick.Name != "world.tick" || tick.Kind != internalSpan || tick.Parent != "" {
+			root.worker != "west" || root.Name != rootName || root.Kind != internalSpan || root.Parent != "" {
 			continue
 		}
 		pending := map[string]bool{"world.tick.sample": true, "world.tick.motion_batch": true, "world.tick.publish": true}
 		for _, stage := range c.spans {
-			if stage.worker == "west" && stage.Trace == tick.Trace && stage.Parent == tick.ID && stage.Kind == internalSpan {
+			if stage.worker == "west" && stage.Trace == root.Trace && stage.Parent == root.ID && stage.Kind == internalSpan {
 				delete(pending, stage.Name)
 			}
 		}
 		if len(pending) == 0 {
-			return tick.Trace, nil
+			return root.Trace, nil
 		}
 	}
-	return "", fmt.Errorf("no complete %s chain in %d collected spans", handoffName, len(c.spans))
+	return "", fmt.Errorf("no complete %s → %s chain in %d collected spans", rootName, handoffName, len(c.spans))
 }

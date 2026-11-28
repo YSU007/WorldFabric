@@ -318,7 +318,7 @@ func (n *Node) Run(ctx context.Context) error {
 			}
 		})
 	}
-	if n.config.EventWorkMarkerWatch && n.workIndex != nil {
+	if (n.config.EventWorkMarkerWatch || n.config.StickyMotionMarkerWatch) && n.workIndex != nil {
 		budget := max(time.Millisecond, min(25*time.Millisecond, n.config.TickInterval/2))
 		stop := n.workIndex.StartEventMarkerWatch(background, n.member.Node, budget)
 		defer stop()

@@ -316,6 +316,23 @@ func TestFusedWorkTickReadRequiresRevisionedWorkIndex(t *testing.T) {
 	if _, err := config.Layout(); err != nil {
 		t.Fatal(err)
 	}
+	config.StickyMotionMarkerWatch = true
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("motion marker Watch was admitted without sticky authority")
+	}
+	config.DurableStickyOwnership = true
+	if _, err := config.Layout(); err != nil {
+		t.Fatalf("sticky motion marker Watch: %v", err)
+	}
+	config.SimulationMode = simulation.EventDriven
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("motion marker Watch admitted EventDriven simulation")
+	}
+	config.SimulationMode = simulation.Hybrid
+	config.RevisionHintedWorkRead = false
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("motion marker Watch was admitted without revision-hinted reads")
+	}
 }
 
 func TestBalanceFailoverRequiresAutomaticBalanceAndMemberLeases(t *testing.T) {

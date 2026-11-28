@@ -204,6 +204,7 @@ dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 2
             b'dwe_world_work_tick_sample_items_total{kind="canonical_values"} 2\n'
             b'dwe_world_work_tick_sample_items_total{kind="timer_rows_cached"} 5\n'
             b'dwe_world_work_tick_sample_items_total{kind="timer_rows_reused"} 9007199254740993\n'
+            b'dwe_world_work_tick_sample_items_total{kind="canonical_settled_stationary_rows"} 9007199254740995\n'
         )
         stop = Event()
         output = StringIO()
@@ -217,6 +218,7 @@ dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 2
             "marker_rows": 9007199254740993, "canonical_requests": None,
             "canonical_requested_keys": 3, "canonical_values": 2,
             "timer_rows_cached": 5, "timer_rows_reused": 9007199254740993,
+            "canonical_settled_stationary_rows": 9007199254740995,
         })
 
     def test_event_work_marker_transport_counters(self):

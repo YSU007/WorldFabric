@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -55,6 +56,22 @@ type WorkTickSampleStats struct {
 
 	MarkerDepartureChecks        int
 	MarkerDeparturesProvedAbsent int
+
+	// CanonicalSettledStationaryRows counts exact rows in V3 event
+	// samples. It includes only the sampling actor's terminal records
+	// with zero velocity and no remaining timers.
+	CanonicalSettledStationaryRows int
+}
+
+func (s *WorkTickSampleStats) observeCanonicalSettledStationary(row Record, actor mesh.Identity) {
+	if row.Deleted || row.Authority.Node != actor.Node || row.Authority.Incarnation != actor.Incarnation ||
+		row.State.Velocity != (foundation.Vec2{}) || len(row.Timers) != 0 || row.Migration == nil {
+		return
+	}
+	switch row.Migration.Stage {
+	case Committed, Forwarding, Aborted:
+		s.CanonicalSettledStationaryRows++
+	}
 }
 
 func (s *WorkTickSampleStats) observeCanonical(read readWorkBatch) readWorkBatch {

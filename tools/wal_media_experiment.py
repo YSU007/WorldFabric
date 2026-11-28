@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repeat a loopback capacity run while changing only the mounted WAL medium."""
+"""Run isolated Linux capacity fixtures on ordinary or in-memory WAL mounts."""
 
 import argparse
 import hashlib
@@ -16,6 +16,11 @@ ETCD = "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988b
 WAL = "/bench-wal"
 BACKEND = "/bench-data"
 WAL_BYTES = 2 * 1024**3
+SLG_SIZES = {"intermediate": (10_000, 1_000, 600), "standard": (100_000, 10_000, 3600)}
+SLG_CAMERAS = 5_000
+SLG_WORKERS = 8
+SLG_DURATION = 180
+SLG_ROUND_INTERVAL = 60
 
 GO_WRAPPER = """#!/usr/bin/env python3
 import pathlib
@@ -107,7 +112,21 @@ def stage_fixture(src, root, etcd, *, extra_commands=None):
     return fixture
 
 
-def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backend_bytes=None):
+def slg_capacity_args(size):
+    static, troops, timeout = SLG_SIZES[size]
+    return [
+        "--output", "/evidence/capacity", "--scenarios", "slg", "--workers", str(SLG_WORKERS),
+        "--etcd-members", "3", "--etcd-wal-root", WAL, "--entities", str(static + troops),
+        "--observers", str(SLG_CAMERAS), "--movers", str(troops), "--duration", f"{SLG_DURATION}s",
+        "--round-interval", f"{SLG_ROUND_INTERVAL}s", "--max-bot-start-lag-ms", "250",
+        "--batch-aoi", "--revisioned-work-index", "--fused-work-tick-read", "--durable-tick-parallelism", "8",
+        "--world-size", "4096", "--chunk-size", "16", "--tick-hz", "20", "--tick-sample-ms", "250",
+        "--min-worker-tick-hz", "18", "--seed", "42", "--timeout", str(timeout), "--slg-distribution", "zoom",
+        "--etcd-sample-ms", "2000", "--process-sample-ms", "2000",
+    ]
+
+
+def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backend_bytes=None, slg_size=None):
     evidence = root / label
     evidence.mkdir(mode=0o700)
     memory = label.startswith("B")
@@ -148,6 +167,11 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
         "--durable-handoff-batch", "--durable-target-commit", "--durable-motion-batch-size", "94",
         "--etcd-sample-ms", "2000",
     ]
+    scenario = "mmo"
+    if mode == "durable-slg":
+        scenario, workers = "slg", str(SLG_WORKERS)
+        args = slg_capacity_args(slg_size)
+        _, _, bot_timeout = SLG_SIZES[slg_size]
     if retention_seconds is not None:
         args.extend(("--etcd-retention-seconds", str(retention_seconds)))
     if quota_backend_bytes is not None:
@@ -167,7 +191,7 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                 raise
         (evidence / "capacity.exit").write_text(str(result.returncode) + "\n")
         print(f"{label} exited {result.returncode}", flush=True)
-        report = evidence / "capacity" / f"mmo-{workers}" / "report.json"
+        report = evidence / "capacity" / f"{scenario}-{workers}" / "report.json"
         if result.returncode not in (0, 1) or not report.is_file() or not report.stat().st_size:
             raise RuntimeError(f"{label} did not reach the workload window; see {evidence/'capacity.log'}")
     finally:
@@ -183,11 +207,16 @@ def main():
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--etcd", type=Path, required=True)
-    parser.add_argument("--mode", choices=("pilot", "formal", "durable-cross", "durable-hotspot", "durable-cross-10k"),
+    parser.add_argument("--mode", choices=("pilot", "formal", "durable-cross", "durable-hotspot", "durable-cross-10k",
+                                           "durable-slg"),
                         required=True)
+    parser.add_argument("--slg-size", choices=SLG_SIZES,
+                        help="required for durable-slg; 5,000 cameras and 10,000/1,000 or 100,000/10,000 static/troops")
     parser.add_argument("--etcd-retention-seconds", type=int, help="periodic history retention for every voter")
     parser.add_argument("--etcd-quota-backend-bytes", type=int, help="storage quota for each disposable voter")
     args = parser.parse_args()
+    if (args.mode == "durable-slg") != (args.slg_size is not None):
+        parser.error("--slg-size is required with and exclusive to --mode durable-slg")
     if args.etcd_retention_seconds is not None and args.etcd_retention_seconds <= 0:
         parser.error("--etcd-retention-seconds must be positive")
     if args.etcd_quota_backend_bytes is not None and args.etcd_quota_backend_bytes <= 0:
@@ -196,10 +225,11 @@ def main():
     root.mkdir(mode=0o700)
     fixture = stage_fixture(args.source.resolve(), root, args.etcd.resolve(strict=True))
     labels = {"pilot": ("A1", "B1"), "formal": ("A1", "B1", "B2", "A2"),
-              "durable-cross": ("A1",), "durable-hotspot": ("A1",), "durable-cross-10k": ("A1",)}
+              "durable-cross": ("A1",), "durable-hotspot": ("A1",), "durable-cross-10k": ("A1",),
+              "durable-slg": ("A1",)}
     for label in labels[args.mode]:
         run_case(fixture, root, label, args.mode, retention_seconds=args.etcd_retention_seconds,
-                 quota_backend_bytes=args.etcd_quota_backend_bytes)
+                 quota_backend_bytes=args.etcd_quota_backend_bytes, slg_size=args.slg_size)
 
 
 if __name__ == "__main__":

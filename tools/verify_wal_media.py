@@ -339,6 +339,20 @@ def command_shape(trial, arm, mounts, build):
     return prefix + workload
 
 
+def check_mounts(trial, arm, layout, membership, build):
+    mounts = read(trial / 'storage-layout.json')
+    require(type(mounts['wal_bytes']) is int and mounts['wal_bytes'] > 0 and
+            isinstance(mounts['wal_fs'], str) and isinstance(mounts['backend_fs'], str) and
+            mounts['wal_fs'] and mounts['backend_fs'], 'missing actual storage filesystem metadata')
+    require((mounts['wal_fs'] == 'tmpfs') == arm.startswith('B') and mounts['backend_fs'] != 'tmpfs',
+            'WAL or backend filesystem does not match treatment')
+    wal_mount, backend_mount = (PurePosixPath(mounts[key]) for key in ('wal_mount', 'backend_mount'))
+    require(wal_mount == PurePosixPath(layout['wal_root']) and wal_mount != backend_mount and
+            all(backend_mount in PurePosixPath(m['data_dir']).parents for m in membership['members'].values()),
+            'logged etcd data directories do not match the explicit WAL and backend mounts')
+    return mounts, command_shape(trial, arm, mounts, build)
+
+
 def read_trial(root, arm, build, fixture, worker_count):
     trial = root / arm
     capacity = trial / 'capacity' / f'mmo-{worker_count}'
@@ -356,20 +370,7 @@ def read_trial(root, arm, build, fixture, worker_count):
     layout = read(capacity / 'etcd-layout.json')
     membership = check_cluster(capacity, layout, fixture)
     storage = storage_samples(capacity, start, end)
-    mounts = None
-    command = None
-    if not fixture:
-        mounts = read(trial / 'storage-layout.json')
-        require(type(mounts['wal_bytes']) is int and mounts['wal_bytes'] > 0 and
-                isinstance(mounts['wal_fs'], str) and isinstance(mounts['backend_fs'], str) and
-                mounts['wal_fs'] and mounts['backend_fs'], 'missing actual storage filesystem metadata')
-        require((mounts['wal_fs'] == 'tmpfs') == arm.startswith('B') and mounts['backend_fs'] != 'tmpfs',
-                'WAL or backend filesystem does not match treatment')
-        wal_mount, backend_mount = (PurePosixPath(mounts[key]) for key in ('wal_mount', 'backend_mount'))
-        require(wal_mount == PurePosixPath(layout['wal_root']) and wal_mount != backend_mount and
-                all(backend_mount in PurePosixPath(m['data_dir']).parents for m in membership['members'].values()),
-                'logged etcd data directories do not match the explicit WAL and backend mounts')
-        command = command_shape(trial, arm, mounts, build)
+    mounts, command = (None, None) if fixture else check_mounts(trial, arm, layout, membership, build)
     slowest = min(stats, key=lambda name: stats[name]['success_hz'])
     motion_rows = sum(value['motion_rows_acknowledged'] for value in stats.values())
     require(motion_rows == sum(sample['samples'][-1][-1] for sample in stats.values()) -

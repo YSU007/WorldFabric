@@ -1,0 +1,31 @@
+[Unit]
+Description=Distributed World Engine MMO Gateway
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=dwe-gateway
+Group=dwe-gateway
+EnvironmentFile=/etc/dwe/gateway/gateway.env
+UnsetEnvironment=HTTP_PROXY HTTPS_PROXY http_proxy https_proxy
+ExecStart=/usr/local/bin/gatewayd \
+    -mesh /etc/dwe/gateway/mesh.json \
+    -worlds ${DWE_WORLD_ENDPOINTS} \
+    -listen ${DWE_LISTEN} \
+    -ops-listen ${DWE_OPS_LISTEN} \
+    -tls-cert-file /etc/dwe/gateway/tls/server.crt \
+    -tls-key-file /etc/dwe/gateway/tls/server.key \
+    -peer-ca-file /etc/dwe/gateway/tls/mesh-ca.crt \
+    -join-token-file /etc/dwe/gateway/join-token
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

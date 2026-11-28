@@ -1,0 +1,131 @@
+# 多主机 TLS 部署
+
+在支持 `Type=exec` 的 Linux systemd 主机上，每台主机安装其角色对应的服务。从包含原生 TLS 参数的同一引擎版本取得 `worldd`、`gatewayd` 和 `worldctl`。etcd、etcdctl 和 etcdutl 使用相同版本，示例与本项目的 etcd 3.7.1 版本对应。Worker 直连 etcd JSON Gateway，Gateway 直连 Worker HTTPS。 [systemd 服务](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html) · [etcd 配置](https://etcd.io/docs/v3.7/op-guide/configuration/)
+
+## 主机与网络
+
+示例使用保留地址，安装前替换各机器的地址和 DNS 名称。保留服务端口或同步修改对应的环境文件、成员列表、入口列表和证书。每个 etcd 投票成员、活动 Worker 和备用 Worker 分别部署在对应的独立主机。存储使用各主机自己的持久磁盘。
+
+| 角色 | 示例主机 | 示例 IPv4 | 环境文件 | systemd 单元 |
+|---|---|---|---|---|
+| 投票成员 A | `etcd-a.dwe.example` | `192.0.2.11` | [etcd-a.env](examples/etcd-a.env) | `dwe-etcd.service` |
+| 投票成员 B | `etcd-b.dwe.example` | `192.0.2.12` | [etcd-b.env](examples/etcd-b.env) | `dwe-etcd.service` |
+| 投票成员 C | `etcd-c.dwe.example` | `192.0.2.13` | [etcd-c.env](examples/etcd-c.env) | `dwe-etcd.service` |
+| 西区 Worker | `west.dwe.example` | `192.0.2.21` | [west.env](examples/west.env) | `dwe-worldd.service` |
+| 东区 Worker | `east.dwe.example` | `192.0.2.22` | [east.env](examples/east.env) | `dwe-worldd.service` |
+| 西区备用 Worker | `spare-west.dwe.example` | `192.0.2.23` | [spare-west.env](examples/spare-west.env) | `dwe-worldd.service` |
+| MMO Gateway | `gateway.dwe.example` | `192.0.2.31` | [gateway.env](examples/gateway.env) | `dwe-gatewayd.service` |
+
+允许 etcd 主机之间访问 TCP 2380。只允许 Worker 和受信运维机访问 etcd 的 TCP 2379。Worker 的 TCP 8443 仅向其他 Worker、Gateway 和获准的验收机开放。客户端访问 Gateway 的 TCP 8443。Worker 与 Gateway 的 TCP 9443 提供 HTTPS 指标，通过主机防火墙仅允许监控和验收机访问。服务以各自的私有地址监听。
+
+三个 etcd 环境文件使用相同的 `ETCD_INITIAL_CLUSTER` 及独立生成的同一个 `ETCD_INITIAL_CLUSTER_TOKEN`。三条成员地址应与各自公布的 Peer HTTPS 地址一致。首次部署使用全新的每机数据目录，后续重启保留目录及成员身份。新增、替换投票成员时使用 etcd 的成员变更流程。 [etcd 集群配置](https://etcd.io/docs/v3.7/op-guide/clustering/)
+
+## 证书和凭据
+
+| 文件位置 | 安装内容 |
+|---|---|
+| `/etc/dwe/etcd/tls/client-ca.crt` | etcd 客户端接口 CA |
+| `/etc/dwe/etcd/tls/client-listener.{crt,key}` | 单个 etcd 客户端接口的证书和私钥，含 `serverAuth` 与 `clientAuth`，后者供内置 JSON Gateway 自连接 |
+| `/etc/dwe/etcd/tls/peer-ca.crt` | etcd Peer 专用 CA |
+| `/etc/dwe/etcd/tls/peer.{crt,key}` | 单个投票成员的 Peer 证书和私钥，含 `serverAuth` 与 `clientAuth` |
+| `/etc/dwe/worker/tls/server.{crt,key}` | 当前 Worker 的 HTTPS 服务端证书和私钥，含 `serverAuth` |
+| `/etc/dwe/worker/tls/mesh-ca.crt` | 签发各 Worker 服务端证书的 CA |
+| `/etc/dwe/worker/tls/store-ca.crt` | etcd 客户端接口 CA，供 Worker 校验 etcd |
+| `/etc/dwe/worker/tls/store-client.{crt,key}` | 当前 Worker 的 etcd 客户端证书和私钥，含 `clientAuth` |
+| `/etc/dwe/gateway/tls/server.{crt,key}` | Gateway 的 HTTPS 服务端证书和私钥，含 `serverAuth` |
+| `/etc/dwe/gateway/tls/mesh-ca.crt` | 签发各 Worker 服务端证书的 CA |
+
+各服务端证书的 DNS SAN 对应客户端实际使用的 DNS 名称。若用 IP 访问，则证书需有该 IP SAN。etcd 客户端接口证书还需包含用于 JSON Gateway 自连接的监听 IP SAN。为每个 etcd Peer 加入其直接连接源地址的 IP SAN 和公布地址的 DNS SAN。Worker 和 Gateway 的服务端证书同时供各自的 HTTPS 指标端口使用。Peer CA、etcd 客户端接口 CA、Mesh 服务端 CA 与面向客户端的 Gateway 证书按用途管理，其私钥分别生成。此示例使用专用权威集群。受信的 etcd 客户端证书提供该集群的数据面访问权，签发和分发范围应与存储网络访问权限一致。 [etcd TLS 角色与 SAN](https://etcd.io/docs/v3.7/op-guide/security/)
+
+在受控运维机创建一次私有部署文件，再将同一个 `mesh.json` 分发到该 World 的 Worker 和 Gateway。该配置激活固定的东西两区，启用西区备用配置，使用 3 秒成员租约。按测试计划选择独立的 World/Space。纯 SLG 部署按 [SLG Profile](../../../docs/architecture/slg-profile.md) 选择模拟配置，使用 etcd 和 Worker 单元。
+
+~~~sh
+assets=deployments/ha/multi-host
+(
+    set -eu
+    umask 077
+    mkdir ./dwe-secrets
+    python3 - "$assets/examples/mesh.base.json" <<'PY'
+import json
+from pathlib import Path
+import secrets
+import sys
+
+mesh = json.loads(Path(sys.argv[1]).read_text())
+mesh["secret"] = secrets.token_urlsafe(32)
+mesh["client_token"] = secrets.token_urlsafe(32)
+root = Path("dwe-secrets")
+with (root / "mesh.json").open("x") as handle:
+    json.dump(mesh, handle, indent=2)
+with (root / "join-token").open("x") as handle:
+    handle.write(secrets.token_urlsafe(32) + "\n")
+with (root / "cluster-token").open("x") as handle:
+    handle.write(secrets.token_hex(24) + "\n")
+PY
+)
+~~~
+
+将 `cluster-token` 的单行内容填入三台 etcd 主机的 `ETCD_INITIAL_CLUSTER_TOKEN`。仅向 Gateway 分发 `join-token`，通过授权渠道向测试客户端提供同一令牌。示例环境文件仅包含地址、路径及启动参数。
+
+## 每机安装与启动
+
+把该角色的二进制安装到 `/usr/local/bin`。在各目标机从本目录安装进程账户配置，再按该机角色安装以下相应的单元和配置。运行这些命令需要已获授权的主机访问。
+
+~~~sh
+install -m 0644 units/dwe.conf /etc/sysusers.d/dwe.conf
+systemd-sysusers /etc/sysusers.d/dwe.conf
+~~~
+
+| 本机角色 | 单元与目标目录 | 所用环境文件 |
+|---|---|---|
+| etcd | `units/dwe-etcd.service` 安装到 `/etc/systemd/system/`，配置在 `/etc/dwe/etcd`，进程用户为 `dwe-etcd` | 对应成员的样本改名为 `etcd.env` |
+| Worker 或 standby | `units/dwe-worldd.service` 安装到 `/etc/systemd/system/`，配置在 `/etc/dwe/worker`，进程用户为 `dwe-worker` | 对应 Worker 的样本改名为 `worker.env` |
+| Gateway | `units/dwe-gatewayd.service` 安装到 `/etc/systemd/system/`，配置在 `/etc/dwe/gateway`，进程用户为 `dwe-gateway` | 样本 `gateway.env` |
+
+将 `/etc/dwe` 设为 `root:root 0755`，环境文件设为 `root:root 0600`。角色目录和 `tls` 子目录为 `root:角色组 0750`，各自的 `mesh.json`、`join-token`、CA、证书与私钥为 `root:角色组 0640`。运行服务的账户只能读其本机角色配置和证书。systemd 为 etcd 建立 `/var/lib/dwe-etcd`，所有权为 `dwe-etcd:dwe-etcd`，权限为 `0700`。将持久存储挂载到该目录，数据和 WAL 以默认目录结构一起保存。 [systemd 目录与凭据权限](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html)
+
+西区 Worker 的安装示例从本目录运行。先把 `./dwe-secrets/mesh.json` 和该主机的证书放入受控安装目录，地址调整后的 `examples/west.env` 用于本机。
+
+~~~sh
+install -d -o root -g root -m 0755 /etc/dwe
+install -d -o root -g dwe-worker -m 0750 /etc/dwe/worker /etc/dwe/worker/tls
+install -o root -g root -m 0644 units/dwe-worldd.service /etc/systemd/system/dwe-worldd.service
+install -o root -g root -m 0600 examples/west.env /etc/dwe/worker/worker.env
+install -o root -g dwe-worker -m 0640 ./dwe-secrets/mesh.json /etc/dwe/worker/mesh.json
+for file in server.crt server.key mesh-ca.crt store-ca.crt store-client.crt store-client.key
+do
+    install -o root -g dwe-worker -m 0640 "./private-worker-tls/$file" /etc/dwe/worker/tls/
+done
+~~~
+
+使用 `systemd-analyze verify /etc/systemd/system/<本机单元>` 核对单元，随后执行 `systemctl daemon-reload`，通过 `systemctl enable --now <本机单元>` 启动对应角色。先启动三个 etcd，再在运维机确认成员与多数派健康，随后启动两个活动 Worker，最后启动 Gateway。可在 Gateway 故障恢复演练前启动西区备用 Worker。分别用以下验收验证运行状态。 [systemd 服务核验](https://www.freedesktop.org/software/systemd/man/latest/systemd-analyze.html)
+
+## 运行验收
+
+在授权验收机使用单独颁发的 etcd 客户端证书，以实际域名及受信 CA 访问。示例以已在验收机准备好证书的 `/secure/dwe-audit` 为准。
+
+~~~sh
+stores=https://etcd-a.dwe.example:2379,https://etcd-b.dwe.example:2379,https://etcd-c.dwe.example:2379
+audit=/secure/dwe-audit
+etcdctl --endpoints="$stores" --cacert="$audit/store-ca.crt" \
+    --cert="$audit/store-client.crt" --key="$audit/store-client.key" member list -w table
+etcdctl --endpoints="$stores" --cacert="$audit/store-ca.crt" \
+    --cert="$audit/store-client.crt" --key="$audit/store-client.key" endpoint health
+curl --fail --cacert "$audit/mesh-ca.crt" https://west.dwe.example:8443/readyz
+curl --fail --cacert "$audit/mesh-ca.crt" https://east.dwe.example:8443/readyz
+curl --fail --cacert "$audit/mesh-ca.crt" https://west.dwe.example:9443/metrics
+curl --fail --cacert "$audit/gateway-ca.crt" https://gateway.dwe.example:8443/healthz
+~~~
+
+稳定多机负载使用所有活动 Worker 的独立物理主机资产清单。该验收阶段只启动活动成员。后续在同一个隔离测试世界启动备用 Worker，使用 Gateway 演练验证原会话与回执连续性。验收机上的 Worker 流量工具使用受信的 Mesh CA。私有读取凭据与原始结果目录按运维权限管理。 [稳定多机验收](../README.md#已部署多主机验收) · [Gateway 故障恢复](../README.md#gateway-原会话故障恢复验收)
+
+运维机可使用 `worldctl` 的存储 TLS 选项复核验收中的已确认命令。将示例实体和操作 ID 替换为当次验收取得的值。
+
+~~~sh
+worldctl inspect-operations -world isolated-multihost -space overworld \
+    -entity "$entity" -operation "command:$operation" -store "$stores" \
+    -store-ca-file "$audit/store-ca.crt" -store-cert-file "$audit/store-client.crt" \
+    -store-key-file "$audit/store-client.key"
+~~~
+
+灾难恢复使用经校验的快照和新的成员目录，恢复后按实际身份及回执对账。保持旧写入者隔离，安装恢复目录时核对 etcd 服务账户的所有权。 [快照及回执恢复](../README.md#离线恢复)

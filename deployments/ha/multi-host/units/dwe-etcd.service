@@ -1,0 +1,24 @@
+[Unit]
+Description=Distributed World Engine etcd voter
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=dwe-etcd
+Group=dwe-etcd
+EnvironmentFile=/etc/dwe/etcd/etcd.env
+ExecStart=/usr/local/bin/etcd
+StateDirectory=dwe-etcd
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

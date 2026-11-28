@@ -1,0 +1,27 @@
+{
+  "world": "isolated-multihost",
+  "space": "overworld",
+  "bounds": { "Min": { "X": -32, "Y": -32 }, "Max": { "X": 32, "Y": 32 } },
+  "assignments": [
+    {
+      "cell": "west",
+      "node": "west",
+      "bounds": { "Min": { "X": -32, "Y": -32 }, "Max": { "X": 0, "Y": 32 } }
+    },
+    {
+      "cell": "east",
+      "node": "east",
+      "bounds": { "Min": { "X": 0, "Y": -32 }, "Max": { "X": 32, "Y": 32 } }
+    }
+  ],
+  "standby": [{ "cell": "west", "node": "spare-west" }],
+  "member_lease_ttl": 3000000000,
+  "simulation_mode": "hybrid",
+  "chunk_size": 8,
+  "index_size": 2,
+  "tick_interval": 50000000,
+  "event_limit": 256,
+  "history_limit": 64,
+  "cache_limit": 64,
+  "cache_max_age": 100000000
+}

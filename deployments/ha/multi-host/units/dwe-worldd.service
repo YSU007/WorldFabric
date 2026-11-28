@@ -1,0 +1,35 @@
+[Unit]
+Description=Distributed World Engine Worker
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=dwe-worker
+Group=dwe-worker
+EnvironmentFile=/etc/dwe/worker/worker.env
+UnsetEnvironment=HTTP_PROXY HTTPS_PROXY http_proxy https_proxy
+ExecStart=/usr/local/bin/worldd \
+    -mesh /etc/dwe/worker/mesh.json \
+    -node ${DWE_NODE} \
+    -listen ${DWE_LISTEN} \
+    -advertise ${DWE_ADVERTISE} \
+    -ops-listen ${DWE_OPS_LISTEN} \
+    -tls-cert-file /etc/dwe/worker/tls/server.crt \
+    -tls-key-file /etc/dwe/worker/tls/server.key \
+    -peer-ca-file /etc/dwe/worker/tls/mesh-ca.crt \
+    -store ${DWE_STORE_ENDPOINTS} \
+    -store-ca-file /etc/dwe/worker/tls/store-ca.crt \
+    -store-cert-file /etc/dwe/worker/tls/store-client.crt \
+    -store-key-file /etc/dwe/worker/tls/store-client.key
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

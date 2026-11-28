@@ -82,12 +82,13 @@ func (s *Store) workUpdates(dst []authoritykv.Write, before workRecipients, afte
 // deployment changing the index format must stop older writers before opening
 // the new schema and leave only compatible writers running.
 type WorkIndex struct {
-	store        *Store
-	revisioned   bool
-	cacheRows    int
-	cached       atomic.Pointer[workCache]
-	motionHints  atomic.Pointer[motionHintBatch]
-	eventMarkers atomic.Pointer[eventWorkMarkers]
+	store          *Store
+	revisioned     bool
+	cacheRows      int
+	cached         atomic.Pointer[workCache]
+	motionHints    atomic.Pointer[motionHintBatch]
+	eventMarkers   atomic.Pointer[eventWorkMarkers]
+	departureHints eventMarkerDepartures
 }
 
 // WorkSnapshot contains the exact candidate membership at Revision. A

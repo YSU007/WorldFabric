@@ -209,7 +209,14 @@ class SLGCapacityTest(unittest.TestCase):
                                          work_cache_rows=16384, event_work_marker_delta=True)
                 with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
                     verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11, work_cache_rows=16384)
-                del command[-3:]
+                command.append('--event-work-marker-departures')
+                raw.write_text(json.dumps(command))
+                verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11, work_cache_rows=16384,
+                                         event_work_marker_delta=True, event_work_marker_departures=True)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11, work_cache_rows=16384,
+                                             event_work_marker_delta=True)
+                del command[-4:]
                 command[command.index('--entities') + 1] = '109999'
                 raw.write_text(json.dumps(command))
                 with self.assertRaisesRegex(ValueError, 'recorded process arguments'):

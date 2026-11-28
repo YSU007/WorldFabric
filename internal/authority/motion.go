@@ -7,6 +7,7 @@ import (
 	"errors"
 	"math"
 	"slices"
+	"sync"
 	"time"
 
 	"distributed_world_engine/engine/entity"
@@ -92,6 +93,9 @@ type MotionWriter struct {
 	motion        movement.Constraint
 	hinted        *WorkIndex
 	hintFloor     int64
+
+	compactMu   sync.Mutex
+	compactTail motionPageValue
 }
 
 // TopologyRevision is the topology key revision fenced by every motion write.

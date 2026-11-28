@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"slices"
 	"time"
 
@@ -12,7 +13,34 @@ import (
 	"distributed_world_engine/internal/authoritykv"
 )
 
+// FittingBatch returns the prefix that fits the known comparison budget.
+func (w *MotionWriter) FittingBatch(records []Record) int {
+	if w.store.motionPages == nil {
+		return len(records)
+	}
+	var previous uint64
+	cost := motionFenceChecks + 1 // Member, topology and placement mode.
+	for i, record := range records {
+		group := motionPageGroup(record.Authority.Entity)
+		cost++
+		// Scoped ticks pass sorted IDs. A repeated nonadjacent group
+		// can only reduce the actual comparison count.
+		if i == 0 || group != previous {
+			cost++
+		}
+		if cost > maxMotionOperationsPerList {
+			return i
+		}
+		previous = group
+	}
+	return len(records)
+}
+
 func (w *MotionWriter) commitCompactMotion(ctx context.Context, records []Record, now time.Time, step time.Duration) ([]Record, bool, error) {
+	// Serialize compact batches from one tick writer to publish only known
+	// page revisions. Other writers remain fenced by the physical CAS.
+	w.compactMu.Lock()
+	defer w.compactMu.Unlock()
 	store := w.store
 	backend := store.motionPages
 	keys := make([]string, len(records))
@@ -124,6 +152,16 @@ func (w *MotionWriter) commitCompactMotion(ctx context.Context, records []Record
 	if !applied || revision <= floor {
 		return nil, false, authoritykv.ErrResultUnknown
 	}
+	// Scoped work is in ID order. Only the trailing page can also hold
+	// rows from the next batch, so keep at most that acknowledged page.
+	tail := snapshot.records[keys[len(keys)-1]].page.check.Key
+	if touched[tail] {
+		page := snapshot.pages[tail]
+		page.check.Revision = revision
+		w.compactTail = page
+	} else if w.compactTail.check.Key != tail {
+		w.compactTail = motionPageValue{}
+	}
 	for i := range results {
 		results[i] = copyMotionRecord(results[i])
 		results[i].Revision = revision
@@ -143,6 +181,12 @@ func (w *MotionWriter) compactMotionSnapshot(ctx context.Context, records []Reco
 		page := base.compactPage
 		if base.physicalBase.Key == "" || page.check.Key == "" {
 			break
+		}
+		if latest := w.compactTail; latest.check.Key == page.check.Key && latest.check.Revision > page.check.Revision {
+			if !unchangedCompactEntry(base.record.Authority.Entity, base.physicalBase.Revision, page.page, latest.page) {
+				return motionPageSnapshot{}, w.failedCompare(ctx)
+			}
+			page = latest
 		}
 		if prev, found := snapshot.pages[page.check.Key]; found && prev.check != page.check {
 			break
@@ -173,4 +217,20 @@ func (w *MotionWriter) compactMotionSnapshot(ctx context.Context, records []Reco
 		return motionPageSnapshot{}, w.failedCompare(ctx)
 	}
 	return snapshot, err
+}
+
+// A locally acknowledged sibling write can advance the page revision while
+// leaving this entity's exact overlay entry and physical base untouched.
+func unchangedCompactEntry(id foundation.EntityID, baseRevision int64, before, after compactMotionPage) bool {
+	old, _ := before.lookup(id)
+	current, _ := after.lookup(id)
+	if old.baseRevision > baseRevision || current.baseRevision > baseRevision {
+		return false
+	}
+	if old.baseRevision == baseRevision || current.baseRevision == baseRevision {
+		return old == current &&
+			math.Float64bits(old.position.X) == math.Float64bits(current.position.X) &&
+			math.Float64bits(old.position.Y) == math.Float64bits(current.position.Y)
+	}
+	return true
 }

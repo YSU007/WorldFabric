@@ -509,6 +509,12 @@ func (n *Node) sampledTopology(ctx context.Context, before *meshTopology, revisi
 func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, records, pending []authority.Record,
 	indices []int, now time.Time, jobs *[]int,
 ) (bool, error) {
+	if fits := writer.FittingBatch(pending); fits < len(pending) {
+		n.load.motionBatches.splits.Add(1)
+		leftReadback, left := n.flushMotion(ctx, writer, records, pending[:fits], indices[:fits], now, jobs)
+		rightReadback, right := n.flushMotion(ctx, writer, records, pending[fits:], indices[fits:], now, jobs)
+		return leftReadback || rightReadback, errors.Join(left, right)
+	}
 	var remember func(foundation.EntityID, authority.MotionVelocityProof)
 	if n.config.DurableMotionAckVelocity {
 		remember = n.velocityProofs.remember

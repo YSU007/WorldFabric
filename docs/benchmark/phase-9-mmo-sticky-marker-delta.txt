@@ -1,0 +1,77 @@
+{
+  "source_sha": "af091a97befe031850f87bad036c0b40bfed5af7",
+  "source_clean": true,
+  "command": [
+    "go",
+    "test",
+    "-race",
+    "-count=1",
+    "-v",
+    "-run",
+    "StickyMotionMarkerDelta|TestEventMarkerDelta",
+    "./internal/authority"
+  ],
+  "go": "go version go1.27.1 darwin/arm64",
+  "etcd": "etcd Version: 3.7.1\nGit SHA: 5e7fd0de9\nGo Version: go1.26.5\nGo OS/Arch: darwin/arm64",
+  "exit_code": 0
+}
+=== RUN   TestEventMarkerDeltaRetainsCompleteInventoryBeyondOnePage
+--- PASS: TestEventMarkerDeltaRetainsCompleteInventoryBeyondOnePage (0.38s)
+=== RUN   TestEventMarkerDeltaOrdersMixedWidthTimerMarkersByEntity
+--- PASS: TestEventMarkerDeltaOrdersMixedWidthTimerMarkersByEntity (0.00s)
+=== RUN   TestEventMarkerDeltaRejectsDuplicateDecodedIDs
+--- PASS: TestEventMarkerDeltaRejectsDuplicateDecodedIDs (0.00s)
+=== RUN   TestEventMarkerDeltaRefreshesControlsAfterLaterCanonicalRead
+--- PASS: TestEventMarkerDeltaRefreshesControlsAfterLaterCanonicalRead (0.00s)
+=== RUN   TestEventMarkerDeltaFallbackRejectsAnOlderCompleteHorizon
+--- PASS: TestEventMarkerDeltaFallbackRejectsAnOlderCompleteHorizon (0.00s)
+=== RUN   TestEventMarkerDeltaNoExactFallbackRechecksIncarnation
+--- PASS: TestEventMarkerDeltaNoExactFallbackRechecksIncarnation (0.00s)
+=== RUN   TestStickyMotionMarkerDeltaBaseAndFallbackRevision
+--- PASS: TestStickyMotionMarkerDeltaBaseAndFallbackRevision (0.04s)
+=== RUN   TestStickyMotionMarkerDeltaRetainsSmallFusion
+--- PASS: TestStickyMotionMarkerDeltaRetainsSmallFusion (0.00s)
+=== RUN   TestNativeStickyMotionMarkerDeltaProvesMovementAndFallsBackForOffload
+--- PASS: TestNativeStickyMotionMarkerDeltaProvesMovementAndFallsBackForOffload (1.02s)
+PASS
+ok  	distributed_world_engine/internal/authority	2.969s
+
+Four formal windows and verifier exits
+control-a started 2026-11-28T21:21:38+0800
+control-a driver=0 verifier=1 ended=2026-11-28T21:24:39+0800
+delta-a started 2026-11-28T21:24:39+0800
+delta-a driver=0 verifier=0 ended=2026-11-28T21:27:41+0800
+delta-b started 2026-11-28T21:28:19+0800
+delta-b driver=0 verifier=1 ended=2026-11-28T21:31:22+0800
+control-b started 2026-11-28T21:31:22+0800
+control-b driver=0 verifier=1 ended=2026-11-28T21:34:26+0800
+
+Observed A/B samples in execution order
+control-a rounds=24/24 overran_slot=1 input=24000 errors=0 min_hz=17.060357341458 marker_range_mean_median_ms=9.807561765541
+  attempted_reads=0 changed_rows=0 failures=0 fallback_reads=0 full_rows=17907512 handoffs=0 motion_rows=2034492 proved_reads=0
+  input {'p50': 50949708, 'p95': 84352996, 'p99': 118713207, 'p99_9': 650475330, 'max': 1110503924}
+  observation_frame {'p50': 200174290, 'p95': 238390171, 'p99': 259725454, 'p99_9': 259725454, 'max': 259725454}
+delta-a rounds=24/24 overran_slot=0 input=24000 errors=0 min_hz=18.794145239700 marker_range_mean_median_ms=6.257321812279
+  attempted_reads=15606 changed_rows=337 failures=0 fallback_reads=0 full_rows=0 handoffs=0 motion_rows=2238260 proved_reads=15606
+  input {'p50': 44844545, 'p95': 72187250, 'p99': 93519700, 'p99_9': 182964037, 'max': 679194636}
+  observation_frame {'p50': 168177886, 'p95': 257851889, 'p99': 361201497, 'p99_9': 361201497, 'max': 361201497}
+delta-b rounds=24/24 overran_slot=0 input=24000 errors=0 min_hz=17.990124953294 marker_range_mean_median_ms=7.313622279167
+  attempted_reads=14931 changed_rows=333 failures=0 fallback_reads=0 full_rows=0 handoffs=0 motion_rows=2139689 proved_reads=14931
+  input {'p50': 44665501, 'p95': 80021974, 'p99': 118294317, 'p99_9': 551353942, 'max': 703382227}
+  observation_frame {'p50': 171472883, 'p95': 242321269, 'p99': 610366436, 'p99_9': 610366436, 'max': 610366436}
+control-b rounds=24/24 overran_slot=1 input=24000 errors=0 min_hz=15.798363229214 marker_range_mean_median_ms=11.002929659496
+  attempted_reads=0 changed_rows=0 failures=0 fallback_reads=0 full_rows=16537182 handoffs=0 motion_rows=1879281 proved_reads=0
+  input {'p50': 54898682, 'p95': 91435239, 'p99': 122842638, 'p99_9': 239980826, 'max': 487444676}
+  observation_frame {'p50': 228738460, 'p95': 270604994, 'p99': 274084546, 'p99_9': 274084546, 'max': 274084546}
+
+Strict driver verifier results
+ValueError: A1: fixed-offer rounds incomplete
+A1 node-0 18.794 Hz; inputs=24000; motion_rows=2238260; gate_exit=0; leader=capacity-1
+  capacity-0 follower wal_fsync: n=32473 mean=2.381 ms p99=(0.004, 0.008] s; backend_commit: n=1143 mean=8.005 ms p99=(0.032, 0.064] s
+  capacity-1 leader wal_fsync: n=35685 mean=2.061 ms p99=(0.004, 0.008] s; backend_commit: n=1148 mean=8.356 ms p99=(0.016, 0.032] s
+  capacity-2 follower wal_fsync: n=32433 mean=2.383 ms p99=(0.004, 0.008] s; backend_commit: n=1144 mean=7.886 ms p99=(0.016, 0.032] s
+A1 node-4 17.990 Hz; inputs=24000; motion_rows=2139689; gate_exit=1; leader=capacity-1
+  capacity-0 follower wal_fsync: n=32440 mean=2.469 ms p99=(0.004, 0.008] s; backend_commit: n=1134 mean=9.459 ms p99=(0.032, 0.064] s
+  capacity-1 leader wal_fsync: n=35288 mean=2.161 ms p99=(0.004, 0.008] s; backend_commit: n=1128 mean=9.618 ms p99=(0.032, 0.064] s
+  capacity-2 follower wal_fsync: n=32416 mean=2.490 ms p99=(0.004, 0.008] s; backend_commit: n=1135 mean=8.742 ms p99=(0.032, 0.064] s
+ValueError: A1: fixed-offer rounds incomplete

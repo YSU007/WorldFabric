@@ -1848,3 +1848,16 @@
 | Known Limitations | 本机单次对照。两组使用不同的持久探测实体位置，均保留配置相同的背景负载。 |
 | Risks | 物理网络、存储故障域和生产 RTO 需实测。 |
 | Next Phase | 对照标准 MMO 的有界标记增量，保留本机与物理部署的独立验收记录。 |
+
+### Phase 9 · 固定独立 MMO 的标记增量
+
+| 项 | 结果 |
+|---|---|
+| Completed | 标准 10,000 实体负载完成两次对照，其中一次反序。 |
+| Code Changes | 本地研究分支加入选择性的标记范围增量证明和对应核验工具。 |
+| Architecture Decisions | 标记清单有缺失或增量超预算时完整回读。规范行及提交围栏沿用现有路径。 |
+| Test Results | 原生 etcd 验证显式移交同时增删相同数量的工作项时回退，以及旧权威拒写。 |
+| Benchmark Results | 增量两组都通过固定供给。最慢 Worker 分别为 18.794145 Hz 和 17.990125 Hz。基线两组各一轮超时隙。数据已用两种方式验证。 [对照结果](../benchmark/phase-9-mmo-sticky-marker-delta.md) |
+| Known Limitations | 18 Hz 通过结果目前只出现在一个窗口。 |
+| Risks | 持久增量基线须证明存储集群身份连续。仍需独立物理故障域实测。 |
+| Next Phase | 对启用集群身份检查的路径运行原生回归和同负载容量检查。 |

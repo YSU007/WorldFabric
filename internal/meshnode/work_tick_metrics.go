@@ -23,6 +23,9 @@ type workTickSampleMetrics struct {
 	fullMarkerRows                               atomic.Uint64
 
 	markerDepartureChecks, markerDeparturesProvedAbsent atomic.Uint64
+	markerWatchAttempts, markerWatchProofs              atomic.Uint64
+	markerWatchFallbacks, markerWatchEvents             atomic.Uint64
+	markerWatchDeletes                                  atomic.Uint64
 }
 
 func (m *workTickSampleMetrics) observeFusion(stats authority.WorkTickSampleStats) {
@@ -71,6 +74,13 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 	m.markerDeltaFallbacks.Add(uint64(stats.MarkerDeltaFallbacks))
 	m.markerDeltaRows.Add(uint64(stats.MarkerDeltaRows))
 	m.fullMarkerRows.Add(uint64(stats.FullMarkerRows))
+	if stats.MarkerWatchAttempts != 0 {
+		m.markerWatchAttempts.Add(uint64(stats.MarkerWatchAttempts))
+		m.markerWatchProofs.Add(uint64(stats.MarkerWatchProofs))
+		m.markerWatchFallbacks.Add(uint64(stats.MarkerWatchFallbacks))
+		m.markerWatchEvents.Add(uint64(stats.MarkerWatchEvents))
+		m.markerWatchDeletes.Add(uint64(stats.MarkerWatchDeletes))
+	}
 	if stats.MarkerDepartureChecks > 0 {
 		m.markerDepartureChecks.Add(uint64(stats.MarkerDepartureChecks))
 		m.markerDeparturesProvedAbsent.Add(uint64(stats.MarkerDeparturesProvedAbsent))
@@ -92,6 +102,7 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 		fusion      = "dwe_world_work_tick_fusion_total"
 		hints       = "dwe_world_work_tick_revision_hint_total"
 		markerDelta = "dwe_world_work_tick_marker_delta_total"
+		markerWatch = "dwe_world_work_tick_marker_watch_total"
 	)
 	io.WriteString(out, "# HELP "+durations+" Store adapter and local processing time per revisioned work sample attempt. Canonical time sums the serial exact reads.\n# TYPE "+durations+" histogram\n")
 	writeDurationHistogram(out, durations, "stage", "marker_range", &m.marker)
@@ -135,4 +146,13 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 	fmt.Fprintf(out, "%s{kind=\"full_rows\"} %d\n", markerDelta, m.fullMarkerRows.Load())
 	fmt.Fprintf(out, "%s{kind=\"departure_checks\"} %d\n", markerDelta, m.markerDepartureChecks.Load())
 	fmt.Fprintf(out, "%s{kind=\"departures_proved_absent\"} %d\n", markerDelta, m.markerDeparturesProvedAbsent.Load())
+
+	if attempted := m.markerWatchAttempts.Load(); attempted != 0 {
+		io.WriteString(out, "# HELP "+markerWatch+" Event marker Watch proof outcomes and applied changes.\n# TYPE "+markerWatch+" counter\n")
+		fmt.Fprintf(out, "%s{kind=\"attempted_reads\"} %d\n", markerWatch, attempted)
+		fmt.Fprintf(out, "%s{kind=\"proved_reads\"} %d\n", markerWatch, m.markerWatchProofs.Load())
+		fmt.Fprintf(out, "%s{kind=\"fallback_reads\"} %d\n", markerWatch, m.markerWatchFallbacks.Load())
+		fmt.Fprintf(out, "%s{kind=\"events\"} %d\n", markerWatch, m.markerWatchEvents.Load())
+		fmt.Fprintf(out, "%s{kind=\"deletes\"} %d\n", markerWatch, m.markerWatchDeletes.Load())
+	}
 }

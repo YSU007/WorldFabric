@@ -1,0 +1,45 @@
+=== RUN   TestEtcdPrefixWatchNative
+--- PASS: TestEtcdPrefixWatchNative (0.57s)
+=== RUN   TestEtcdPrefixWatchRequiresActualProgressAndHidesFuture
+--- PASS: TestEtcdPrefixWatchRequiresActualProgressAndHidesFuture (0.52s)
+=== RUN   TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds
+=== RUN   TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/repeated_revision_split_across_frames
+=== RUN   TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/duplicate_key_within_same_transaction
+=== RUN   TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/fragment
+=== RUN   TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/unexpected_cancellation
+=== RUN   TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/wrong_watch_id
+=== RUN   TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/late_event_after_progress
+=== RUN   TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/decreasing_progress
+=== RUN   TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/oversized_frame
+=== RUN   TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/oversized_event_batch
+=== RUN   TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/oversized_accumulated_future_events
+--- PASS: TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds (4.65s)
+    --- PASS: TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/repeated_revision_split_across_frames (0.50s)
+    --- PASS: TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/duplicate_key_within_same_transaction (0.50s)
+    --- PASS: TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/fragment (0.50s)
+    --- PASS: TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/unexpected_cancellation (0.50s)
+    --- PASS: TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/wrong_watch_id (0.50s)
+    --- PASS: TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/late_event_after_progress (0.50s)
+    --- PASS: TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/decreasing_progress (0.00s)
+    --- PASS: TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/oversized_frame (0.50s)
+    --- PASS: TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/oversized_event_batch (0.51s)
+    --- PASS: TestEtcdPrefixWatchRejectsMalformedHistoryAndBounds/oversized_accumulated_future_events (0.59s)
+=== RUN   TestEtcdPrefixWatchDeadlineAndCloseJoin
+--- PASS: TestEtcdPrefixWatchDeadlineAndCloseJoin (0.50s)
+=== RUN   TestEtcdPrefixWatchClusterMismatchRequiresFreshOpen
+--- PASS: TestEtcdPrefixWatchClusterMismatchRequiresFreshOpen (0.50s)
+PASS
+ok  	distributed_world_engine/internal/authoritykv	8.320s
+
+=== RUN   TestNativeSLGArrivalUsesCompleteWatchInventory
+    event_marker_departure_test.go:92: source reused 1 persisted timer work row(s)
+    event_marker_departure_test.go:110: source proved 43 Watch samples and 1 marker deletions
+--- PASS: TestNativeSLGArrivalUsesCompleteWatchInventory (5.93s)
+PASS
+ok  	distributed_world_engine/tests/distributed	6.541s
+=== RUN   TestNativeSLGArrivalUsesCompleteWatchInventory
+    event_marker_departure_test.go:92: source reused 1 persisted timer work row(s)
+    event_marker_departure_test.go:110: source proved 43 Watch samples and 1 marker deletions
+--- PASS: TestNativeSLGArrivalUsesCompleteWatchInventory (4.57s)
+PASS
+ok  	distributed_world_engine/tests/distributed	6.225s

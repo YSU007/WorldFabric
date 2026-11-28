@@ -56,6 +56,11 @@ type WorkTickSampleStats struct {
 
 	MarkerDepartureChecks        int
 	MarkerDeparturesProvedAbsent int
+	MarkerWatchAttempts          int
+	MarkerWatchProofs            int
+	MarkerWatchFallbacks         int
+	MarkerWatchEvents            int
+	MarkerWatchDeletes           int
 
 	// CanonicalSettledStationaryRows counts exact rows in V3 event
 	// samples. It includes only the sampling actor's terminal records

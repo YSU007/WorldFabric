@@ -1,0 +1,202 @@
+c97432929d17442d12a114b3fb3430699a66bf8c
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+Short race suite
+ok  	distributed_world_engine/cmd/bot	1.819s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	2.132s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	2.490s
+ok  	distributed_world_engine/engine/entity	2.859s
+ok  	distributed_world_engine/engine/foundation	1.444s
+ok  	distributed_world_engine/engine/ghost	1.427s
+ok  	distributed_world_engine/engine/interest	1.397s
+ok  	distributed_world_engine/engine/movement	1.403s
+ok  	distributed_world_engine/engine/partition	1.451s
+ok  	distributed_world_engine/engine/profile	1.462s
+ok  	distributed_world_engine/engine/simulation	1.421s
+ok  	distributed_world_engine/engine/spatial	1.415s
+ok  	distributed_world_engine/engine/world	1.524s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.568s
+ok  	distributed_world_engine/internal/authority	3.527s
+ok  	distributed_world_engine/internal/authoritykv	4.484s
+ok  	distributed_world_engine/internal/gateway	2.262s
+ok  	distributed_world_engine/internal/meshdir	2.716s
+ok  	distributed_world_engine/internal/meshnode	6.648s
+ok  	distributed_world_engine/internal/meshreplica	1.424s
+ok  	distributed_world_engine/internal/ops	1.476s
+ok  	distributed_world_engine/internal/profilemesh	1.750s
+ok  	distributed_world_engine/internal/telemetry	1.526s
+ok  	distributed_world_engine/internal/workload	1.599s
+ok  	distributed_world_engine/profiles/mmo	1.433s
+ok  	distributed_world_engine/profiles/slg	1.657s
+ok  	distributed_world_engine/protocol/mesh	1.472s
+ok  	distributed_world_engine/tests/chaos	1.774s
+ok  	distributed_world_engine/tests/distributed	1.485s
+ok  	distributed_world_engine/tests/integration	1.453s
+Static checks
+Focused phase and Hybrid race regressions
+=== RUN   TestCoalescedHybridMotionUsesTimerVelocity
+--- PASS: TestCoalescedHybridMotionUsesTimerVelocity (0.01s)
+=== RUN   TestCoalescedHybridTimerHandoffStopsSourceMotion
+--- PASS: TestCoalescedHybridTimerHandoffStopsSourceMotion (0.02s)
+=== RUN   TestCoalescedHybridCountersPublishTogether
+--- PASS: TestCoalescedHybridCountersPublishTogether (0.00s)
+=== RUN   TestHybridCadenceAlignedAndIndependentDeadlines
+--- PASS: TestHybridCadenceAlignedAndIndependentDeadlines (0.00s)
+=== RUN   TestHybridCadenceOverrunSkipsMissedSlots
+--- PASS: TestHybridCadenceOverrunSkipsMissedSlots (0.00s)
+=== RUN   TestFirstTickPhaseDeadline
+=== RUN   TestFirstTickPhaseDeadline/zero_phase
+=== RUN   TestFirstTickPhaseDeadline/before_epoch
+=== RUN   TestFirstTickPhaseDeadline/before_negative_boundary
+=== RUN   TestFirstTickPhaseDeadline/on_negative_boundary
+=== RUN   TestFirstTickPhaseDeadline/positive_wrap
+--- PASS: TestFirstTickPhaseDeadline (0.00s)
+    --- PASS: TestFirstTickPhaseDeadline/zero_phase (0.00s)
+    --- PASS: TestFirstTickPhaseDeadline/before_epoch (0.00s)
+    --- PASS: TestFirstTickPhaseDeadline/before_negative_boundary (0.00s)
+    --- PASS: TestFirstTickPhaseDeadline/on_negative_boundary (0.00s)
+    --- PASS: TestFirstTickPhaseDeadline/positive_wrap (0.00s)
+=== RUN   TestFirstTickPhaseDeadlineExactEpochRemainder
+--- PASS: TestFirstTickPhaseDeadlineExactEpochRemainder (0.00s)
+=== RUN   TestTickPhaseLongPauseSkipsOverdueSlots
+--- PASS: TestTickPhaseLongPauseSkipsOverdueSlots (0.00s)
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/explicit_zero
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/last_valid_phase
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/negative
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/interval_endpoint
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/independent_events
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/ephemeral
+--- PASS: TestRunAtTickPhaseValidatesDurableCadence (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/explicit_zero (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/last_valid_phase (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/negative (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/interval_endpoint (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/independent_events (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/ephemeral (0.00s)
+=== RUN   TestRunAtTickPhasePreservesCombinedStep
+--- PASS: TestRunAtTickPhasePreservesCombinedStep (0.05s)
+=== RUN   TestCoalescedHybridMotionUsesTimerVelocity
+--- PASS: TestCoalescedHybridMotionUsesTimerVelocity (0.00s)
+=== RUN   TestCoalescedHybridTimerHandoffStopsSourceMotion
+--- PASS: TestCoalescedHybridTimerHandoffStopsSourceMotion (0.02s)
+=== RUN   TestCoalescedHybridCountersPublishTogether
+--- PASS: TestCoalescedHybridCountersPublishTogether (0.00s)
+=== RUN   TestHybridCadenceAlignedAndIndependentDeadlines
+--- PASS: TestHybridCadenceAlignedAndIndependentDeadlines (0.00s)
+=== RUN   TestHybridCadenceOverrunSkipsMissedSlots
+--- PASS: TestHybridCadenceOverrunSkipsMissedSlots (0.00s)
+=== RUN   TestFirstTickPhaseDeadline
+=== RUN   TestFirstTickPhaseDeadline/zero_phase
+=== RUN   TestFirstTickPhaseDeadline/before_epoch
+=== RUN   TestFirstTickPhaseDeadline/before_negative_boundary
+=== RUN   TestFirstTickPhaseDeadline/on_negative_boundary
+=== RUN   TestFirstTickPhaseDeadline/positive_wrap
+--- PASS: TestFirstTickPhaseDeadline (0.00s)
+    --- PASS: TestFirstTickPhaseDeadline/zero_phase (0.00s)
+    --- PASS: TestFirstTickPhaseDeadline/before_epoch (0.00s)
+    --- PASS: TestFirstTickPhaseDeadline/before_negative_boundary (0.00s)
+    --- PASS: TestFirstTickPhaseDeadline/on_negative_boundary (0.00s)
+    --- PASS: TestFirstTickPhaseDeadline/positive_wrap (0.00s)
+=== RUN   TestFirstTickPhaseDeadlineExactEpochRemainder
+--- PASS: TestFirstTickPhaseDeadlineExactEpochRemainder (0.00s)
+=== RUN   TestTickPhaseLongPauseSkipsOverdueSlots
+--- PASS: TestTickPhaseLongPauseSkipsOverdueSlots (0.00s)
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/explicit_zero
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/last_valid_phase
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/negative
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/interval_endpoint
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/independent_events
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/ephemeral
+--- PASS: TestRunAtTickPhaseValidatesDurableCadence (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/explicit_zero (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/last_valid_phase (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/negative (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/interval_endpoint (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/independent_events (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/ephemeral (0.00s)
+=== RUN   TestRunAtTickPhasePreservesCombinedStep
+--- PASS: TestRunAtTickPhasePreservesCombinedStep (0.10s)
+=== RUN   TestCoalescedHybridMotionUsesTimerVelocity
+--- PASS: TestCoalescedHybridMotionUsesTimerVelocity (0.00s)
+=== RUN   TestCoalescedHybridTimerHandoffStopsSourceMotion
+--- PASS: TestCoalescedHybridTimerHandoffStopsSourceMotion (0.02s)
+=== RUN   TestCoalescedHybridCountersPublishTogether
+--- PASS: TestCoalescedHybridCountersPublishTogether (0.00s)
+=== RUN   TestHybridCadenceAlignedAndIndependentDeadlines
+--- PASS: TestHybridCadenceAlignedAndIndependentDeadlines (0.00s)
+=== RUN   TestHybridCadenceOverrunSkipsMissedSlots
+--- PASS: TestHybridCadenceOverrunSkipsMissedSlots (0.00s)
+=== RUN   TestFirstTickPhaseDeadline
+=== RUN   TestFirstTickPhaseDeadline/zero_phase
+=== RUN   TestFirstTickPhaseDeadline/before_epoch
+=== RUN   TestFirstTickPhaseDeadline/before_negative_boundary
+=== RUN   TestFirstTickPhaseDeadline/on_negative_boundary
+=== RUN   TestFirstTickPhaseDeadline/positive_wrap
+--- PASS: TestFirstTickPhaseDeadline (0.00s)
+    --- PASS: TestFirstTickPhaseDeadline/zero_phase (0.00s)
+    --- PASS: TestFirstTickPhaseDeadline/before_epoch (0.00s)
+    --- PASS: TestFirstTickPhaseDeadline/before_negative_boundary (0.00s)
+    --- PASS: TestFirstTickPhaseDeadline/on_negative_boundary (0.00s)
+    --- PASS: TestFirstTickPhaseDeadline/positive_wrap (0.00s)
+=== RUN   TestFirstTickPhaseDeadlineExactEpochRemainder
+--- PASS: TestFirstTickPhaseDeadlineExactEpochRemainder (0.00s)
+=== RUN   TestTickPhaseLongPauseSkipsOverdueSlots
+--- PASS: TestTickPhaseLongPauseSkipsOverdueSlots (0.00s)
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/explicit_zero
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/last_valid_phase
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/negative
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/interval_endpoint
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/independent_events
+=== RUN   TestRunAtTickPhaseValidatesDurableCadence/ephemeral
+--- PASS: TestRunAtTickPhaseValidatesDurableCadence (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/explicit_zero (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/last_valid_phase (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/negative (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/interval_endpoint (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/independent_events (0.00s)
+    --- PASS: TestRunAtTickPhaseValidatesDurableCadence/ephemeral (0.00s)
+=== RUN   TestRunAtTickPhasePreservesCombinedStep
+--- PASS: TestRunAtTickPhasePreservesCombinedStep (0.10s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	1.640s
+Python capacity checks
+......................................................................
+----------------------------------------------------------------------
+Ran 70 tests in 0.089s
+
+OK
+
+Native Worker test
+=== RUN   TestNativeDurableWorkersKeepFixedMotionWithSeparatedTickPhases
+    tick_phase_test.go:92: verified four Tick starts per Worker at phases 100ms and 600ms, same-slot separations [497.977ms 499.999ms 500ms], fenced crossing trace 890992376ded04d1c378e512f16ccf3f and 3 fixed east steps
+--- PASS: TestNativeDurableWorkersKeepFixedMotionWithSeparatedTickPhases (5.70s)
+PASS
+ok  	distributed_world_engine/tests/distributed	6.407s
+
+Native Worker test with race-instrumented subprocesses
+=== RUN   TestNativeDurableWorkersKeepFixedMotionWithSeparatedTickPhases
+    tick_phase_test.go:92: verified four Tick starts per Worker at phases 100ms and 600ms, same-slot separations [499.184ms 500.156ms 501.103ms], fenced crossing trace 5e12c86aae26da421b5a7ccf817e940b and 3 fixed east steps
+--- PASS: TestNativeDurableWorkersKeepFixedMotionWithSeparatedTickPhases (6.49s)
+PASS
+ok  	distributed_world_engine/tests/distributed	7.993s
+
+Trace receiver source 89c2ba27cdc536ef85f8c585c6ae4024b680eb1b
+test_loopback_export_bounds_and_privacy (phase_probe_test.PhaseProbeTest.test_loopback_export_bounds_and_privacy) ... ok
+test_phase_and_interval_metrics (phase_probe_test.PhaseProbeTest.test_phase_and_interval_metrics) ... ok
+test_receiver_and_summary_cli (phase_probe_test.PhaseProbeTest.test_receiver_and_summary_cli) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 1.195s
+
+OK

@@ -1159,3 +1159,16 @@
 | Known Limitations | 测量覆盖同机 Worker 与投票进程。两个执行周期共用一个 Worker。 |
 | Risks | 真实定时事件密度和热点分布会影响两种轮次的尾延迟。 |
 | Next Phase | 验收部署拓扑中的持续热点节拍及分离故障域恢复。 |
+
+### Phase 9 · 持久 Worker 固定 Tick 相位试验
+
+| 项 | 结果 |
+|---|---|
+| Completed | 实测错开 Tick 起点对阶段重叠和 MMO 容量的影响。 |
+| Code Changes | 研究分支增加单节拍持久 Worker 的相位选项、容量对照选项、OTLP 接收和相位分析。 |
+| Architecture Decisions | 实验以 UTC 周期边界确定首个 Tick，后续沿本地单调时钟。发布调度沿用现有路径。 |
+| Test Results | 两个原生 Worker 核对实际相位、固定步长、跨区移交、旧 Fence 和唯一视图。竞态运行通过。 |
+| Benchmark Results | 八 Worker 的两次错峰样本节拍均小幅提高，输入 P99 变化方向不同，四个窗口均低于每 Worker 18 Hz。 [试验与原始数据](../benchmark/phase-9-worker-tick-phase-results.md) |
+| Known Limitations | 容量由同机三投票成员提供。追踪定位阶段重叠，覆盖单次四 Worker 诊断。 |
+| Risks | 同机存储与 CPU 争用影响节拍。启动时各节点壁钟偏差会改变实测相位。 |
+| Next Phase | 分离存储同步延迟与 Worker 调度开销并继续热点容量验收。 |

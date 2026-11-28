@@ -168,3 +168,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [投票成员 WAL 损坏补员](phase-8-damaged-voter-results.md)和[真实 Compose 存储链路分区](phase-9-compose-partition-results.md)。保留在线多数派、拒写、恢复和重放证据。
 
 - [持久 Hybrid 共用到期采样](phase-9-shared-hybrid-sampling.md)。原生用例验证同轮先结算再推进，四 Worker 对照记录相同发压量下的事件与运动节拍。
+
+- [持久 Worker 固定 Tick 错峰](phase-9-worker-tick-phase-results.md)。记录原生跨区验收、同计时器的相位诊断及八 Worker 等量发压。

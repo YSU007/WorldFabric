@@ -93,4 +93,6 @@
 
 - 使用相同 Go 运行时的两次本机十分钟发压各完成 15,360 次输入，应用和 Tick 失败为零。60 秒周期保留场景最后探测的最大后端文件及实际占用分别为 320,552,960 B 和 189,300,736 B，最慢 Worker 为 10.638 Hz。数据已用两种方式验证。 [存储保留对照](../benchmark/phase-9-retention-soak-results.md)
 
+- 持久 Worker 错峰的本机八 Worker 等量复测中，最慢节拍由 9.050 到 9.245 Hz、由 8.715 到 8.901 Hz。各组均低于每 Worker 18 Hz。四 Worker 追踪观察到近邻起点变少，采样阶段重叠时长高于发布调度。候选留在研究分支。 [错峰对照](../benchmark/phase-9-worker-tick-phase-results.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

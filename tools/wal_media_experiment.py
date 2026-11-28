@@ -117,7 +117,10 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
                       event_work_marker_departures=False, *, event_timer_work_cache=False, event_settled_work_cache=False,
                       durable_event_timer_transfer=False, event_work_marker_watch=False, event_anchored_plans=False,
                       event_deadline_work_index=False,
-                      durable_event_timer_activation=False):
+                      durable_event_timer_activation=False, event_deadline_pipeline_windows=0):
+    if event_deadline_pipeline_windows and (event_deadline_pipeline_windows not in range(2, 5) or
+                                            not event_deadline_work_index):
+        raise ValueError("--event-deadline-pipeline-windows requires V5 and a width of 2–4")
     if durable_event_timer_activation and not durable_event_timer_transfer:
         raise ValueError("--durable-event-timer-activation requires --durable-event-timer-transfer")
     if event_work_marker_watch and not event_work_marker_delta:
@@ -161,6 +164,8 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
         args.append("--event-anchored-plans")
     if event_deadline_work_index:
         args.append("--event-deadline-work-index")
+    if event_deadline_pipeline_windows:
+        args.extend(("--event-deadline-pipeline-windows", str(event_deadline_pipeline_windows)))
     return args
 
 
@@ -169,7 +174,9 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
              event_work_marker_departures=False, event_timer_work_cache=False, event_settled_work_cache=False,
              durable_event_timer_transfer=False, etcd_leader_read_preference=False, event_work_marker_watch=False,
              event_anchored_plans=False, durable_motion_ack_velocity=False, event_deadline_work_index=False,
-             durable_event_timer_activation=False):
+             durable_event_timer_activation=False, event_deadline_pipeline_windows=0):
+    if event_deadline_pipeline_windows and (mode != "durable-slg" or not event_deadline_work_index):
+        raise ValueError("--event-deadline-pipeline-windows requires V5 durable SLG")
     if event_timer_work_cache and (mode != "durable-slg" or not event_work_marker_delta):
         raise ValueError("--event-timer-work-cache requires durable-slg and --event-work-marker-delta")
     if event_settled_work_cache and (mode != "durable-slg" or not event_timer_work_cache):
@@ -235,7 +242,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                                  event_work_marker_watch=event_work_marker_watch,
                                  event_anchored_plans=event_anchored_plans,
                                  event_deadline_work_index=event_deadline_work_index,
-                                 durable_event_timer_activation=durable_event_timer_activation)
+                                 durable_event_timer_activation=durable_event_timer_activation,
+                                 event_deadline_pipeline_windows=event_deadline_pipeline_windows)
         _, _, bot_timeout = SLG_SIZES[slg_size]
     if retention_seconds is not None:
         args.extend(("--etcd-retention-seconds", str(retention_seconds)))
@@ -291,6 +299,8 @@ def main():
                         help="reuse verified timer rows for durable-slg with --event-work-marker-delta")
     parser.add_argument("--event-settled-work-cache", action="store_true",
                         help="reuse verified settled rows for durable-slg with --event-timer-work-cache")
+    parser.add_argument("--event-deadline-pipeline-windows", type=int, choices=range(2, 5), default=0,
+                        help="opt into overlapping V5 durable SLG Tick windows")
     parser.add_argument("--event-deadline-work-index", action="store_true",
                         help="enable the persistent deadline index for durable-slg with --event-settled-work-cache")
     parser.add_argument("--event-work-marker-watch", action="store_true",
@@ -327,6 +337,8 @@ def main():
     if args.event_deadline_work_index and (not args.slg_size or
                                             not args.event_settled_work_cache or not args.event_work_marker_delta):
         parser.error("--event-deadline-work-index requires durable-slg, --event-settled-work-cache and --event-work-marker-delta")
+    if args.event_deadline_pipeline_windows and not args.event_deadline_work_index:
+        parser.error("--event-deadline-pipeline-windows requires --event-deadline-work-index")
     if args.durable_event_timer_transfer and not args.slg_size:
         parser.error("--durable-event-timer-transfer requires durable-slg")
     if args.durable_event_timer_activation and not args.durable_event_timer_transfer:
@@ -363,7 +375,8 @@ def main():
                  event_anchored_plans=args.event_anchored_plans,
                  durable_motion_ack_velocity=args.durable_motion_ack_velocity,
                  event_deadline_work_index=args.event_deadline_work_index,
-                 durable_event_timer_activation=args.durable_event_timer_activation)
+                 durable_event_timer_activation=args.durable_event_timer_activation,
+                 event_deadline_pipeline_windows=args.event_deadline_pipeline_windows)
 
 
 if __name__ == "__main__":

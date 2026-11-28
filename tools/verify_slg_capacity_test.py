@@ -216,6 +216,47 @@ class SLGCapacityTest(unittest.TestCase):
                                                   event_settled_work_cache=True, event_deadline_work_index=expected)
                     self.assertEqual(issue in checked['issues'], mismatch, checked['issues'])
 
+    def test_deadline_pipeline_requires_v5_and_compares_live_bounds(self):
+        flag = "--event-deadline-pipeline-windows"
+        support = dict(event_work_marker_delta=True, event_timer_work_cache=True,
+                       event_settled_work_cache=True, event_deadline_work_index=True)
+        base = driver.slg_capacity_args('intermediate', **support)
+        self.assertEqual(driver.slg_capacity_args('intermediate', **support, event_deadline_pipeline_windows=2),
+                         [*base, flag, "2"])
+        with self.assertRaisesRegex(ValueError, f'{flag} requires V5'):
+            driver.slg_capacity_args('intermediate', event_deadline_pipeline_windows=2)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            capacity = Path(tmp)
+            worker = 'node-0'
+            workers = {worker: {'attempts': 11, 'failures': 0, 'covered_ns': 50}}
+            counts = dict.fromkeys(verify.DEADLINE_PIPELINE_KINDS, 0)
+
+            def sample(at, completed, active):
+                return {'worker': worker, 'started_unix_ns': at, 'ended_unix_ns': at,
+                        'event_deadline_pipeline': {**counts, 'pulses': completed + 4, 'completed': completed},
+                        'event_deadline_pipeline_capacity': {'windows': 2, 'jobs': 8},
+                        'event_deadline_pipeline_inflight': {'windows': active, 'jobs': 1}}
+
+            fixture = capacity / 'worker-ticks.jsonl'
+
+            def write(rows):
+                fixture.write_text(''.join(json.dumps(row) + chr(10) for row in rows))
+
+            valid = [sample(20, 100, 1), sample(70, 111, 2)]
+            write(valid)
+            evidence = verify.check_deadline_pipeline(capacity, 10, 110, workers, 2)['workers'][worker]
+            self.assertEqual(evidence['counters']['completed'], 11)
+            self.assertEqual(evidence['max_inflight'], {'windows': 2, 'jobs': 1})
+            with self.assertRaisesRegex(ValueError, 'pipeline metrics found in the control arm'):
+                verify.check_deadline_pipeline(capacity, 10, 110, workers, 0)
+            write([valid[0], sample(70, 111, 3)])
+            with self.assertRaisesRegex(ValueError, 'in-flight work exceeded'):
+                verify.check_deadline_pipeline(capacity, 10, 110, workers, 2)
+            write([valid[0], sample(70, 101, 1)])
+            with self.assertRaisesRegex(ValueError, 'pipeline completion disagrees'):
+                verify.check_deadline_pipeline(capacity, 10, 110, workers, 2)
+
     def test_exact_setup_cameras_and_march_conservation_for_both_presets(self):
         for size, static, troops in (('intermediate', 10000, 1000), ('standard', 100000, 10000)):
             with self.subTest(size=size):

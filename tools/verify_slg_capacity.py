@@ -10,7 +10,7 @@ from pathlib import Path
 import verify_wal_media as wal
 from wal_media_experiment import (MAX_SLG_WORK_CACHE_ROWS, SLG_CAMERAS, SLG_DURATION, SLG_ROUND_INTERVAL,
                                    SLG_SIZES, SLG_WORKERS, slg_capacity_args)
-from worker_cadence import DEADLINE_INDEX_KINDS
+from worker_cadence import DEADLINE_INDEX_KINDS, DEADLINE_PIPELINE_KINDS
 from workload_schedule import summarize_bot_schedule
 
 
@@ -235,12 +235,54 @@ def check_deadline_index(capacity, start, end, workers, enabled):
     return {'enabled': enabled, 'workers': stats, 'issues': issues}
 
 
+def check_deadline_pipeline(capacity, start, end, workers, windows):
+    samples = defaultdict(list)
+    for row in wal.rows(capacity / 'worker-ticks.jsonl'):
+        if wal.in_window(row, start, end):
+            samples[row['worker']].append(row)
+    wal.require(set(samples) == set(workers), 'pipeline evidence covers a different Worker set')
+
+    result = {}
+    family = 'event_deadline_pipeline'
+    capacity_key, inflight_key = family + '_capacity', family + '_inflight'
+    for worker, rows in samples.items():
+        if not windows:
+            wal.require(all(all(key not in row for key in (family, capacity_key, inflight_key)) for row in rows),
+                        f'{worker}: pipeline metrics found in the control arm')
+            continue
+        expected_limits = {'windows': windows, 'jobs': 8}
+        wal.require(len(rows) >= 2 and all(row.get(capacity_key) == expected_limits for row in rows),
+                    f'{worker}: pipeline bounds differ from the fixture')
+        for row in rows:
+            inflight, counts = row.get(inflight_key, {}), row.get(family, {})
+            wal.require(set(inflight) == set(expected_limits) and
+                        all(type(n) is int and 0 <= n <= expected_limits[kind] for kind, n in inflight.items()),
+                        f'{worker}: pipeline in-flight work exceeded its configured bounds')
+            wal.require(set(counts) == set(DEADLINE_PIPELINE_KINDS) and
+                        all(type(n) is int and n >= 0 for n in counts.values()),
+                        f'{worker}: invalid pipeline admission or work counters')
+        changes = {kind: wal.delta([row[family][kind] for row in rows], f'{worker} pipeline {kind}')
+                   for kind in DEADLINE_PIPELINE_KINDS}
+        cadence = workers[worker]
+        # The scrape reads general cadence and pipeline counters separately.
+        # At either sample edge up to a bounded window can be completing.
+        wal.require(abs(changes['completed'] - cadence['attempts']) <= 2 * windows and
+                    abs(changes['failed'] - cadence['failures']) <= 2 * windows and
+                    changes['completed'] > 0, f'{worker}: pipeline completion disagrees with the Worker Tick gate')
+        result[worker] = {
+            'covered_ns': cadence['covered_ns'],
+            'counters': changes,
+            'max_inflight': {kind: max(row[inflight_key][kind] for row in rows) for kind in expected_limits},
+        }
+    return {'windows': windows, 'workers': result}
+
+
 def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=0, event_work_marker_delta=False,
                       troop_parallelism=0, event_work_marker_departures=False, *, event_timer_work_cache=False,
                       event_settled_work_cache=False, durable_event_timer_transfer=False,
                       event_work_marker_watch=False, event_anchored_plans=False,
                       event_deadline_work_index=False,
-                      durable_event_timer_activation=False):
+                      durable_event_timer_activation=False, event_deadline_pipeline_windows=0):
     layout = wal.read(capacity / 'etcd-layout.json')
     membership = wal.check_cluster(capacity, layout, False)
     mounts, command = wal.check_mounts(trial, 'A1', layout, membership, build)
@@ -256,7 +298,8 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
                                  event_work_marker_watch=event_work_marker_watch,
                                  event_anchored_plans=event_anchored_plans,
                                  event_deadline_work_index=event_deadline_work_index,
-                                 durable_event_timer_activation=durable_event_timer_activation)
+                                 durable_event_timer_activation=durable_event_timer_activation,
+                                 event_deadline_pipeline_windows=event_deadline_pipeline_windows)
     if 'auto_compaction' in layout:
         expected.extend(('--etcd-retention-seconds', str(layout['auto_compaction']['retention_seconds'])))
     if 'quota_backend_bytes' in layout:
@@ -270,7 +313,7 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
 def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=False, event_settled_work_cache=False,
                  durable_event_timer_transfer=False, event_work_marker_watch=False, event_anchored_plans=False,
                  event_deadline_work_index=False,
-                 durable_event_timer_activation=False):
+                 durable_event_timer_activation=False, event_deadline_pipeline_windows=0):
     trial = root / 'A1'
     capacity = trial / 'capacity' / f'slg-{SLG_WORKERS}'
     result = {'size': size, 'raw_evidence': str(trial), 'issues': []}
@@ -297,6 +340,9 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
             result['issues'].append('reported event settled work cache setting differs from the verified offer')
         if run.get('event_deadline_work_index', False) is not event_deadline_work_index:
             result['issues'].append('SLG event deadline work index differs from the verified offer')
+        window_count = run.get('event_deadline_pipeline_windows', 0)
+        if type(window_count) is not int or window_count != event_deadline_pipeline_windows:
+            result['issues'].append('SLG deadline pipeline window count differs from the verified offer')
         if run.get('event_work_marker_watch', False) is not event_work_marker_watch:
             result['issues'].append('SLG event work Watch differs from the verified offer')
         if run.get('durable_event_timer_transfer', False) is not durable_event_timer_transfer:
@@ -321,6 +367,8 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                     capacity, start, end, cadence['workers'], event_deadline_work_index))
                 if deadline_index is not None:
                     result['issues'].extend(deadline_index['issues'])
+                capture('deadline_pipeline', lambda: check_deadline_pipeline(
+                    capacity, start, end, cadence['workers'], event_deadline_pipeline_windows))
             if build is not None:
                 capture('storage', lambda: check_slg_storage(trial, capacity, build, size, start, end,
                                                             run.get('work_cache_rows', 0),
@@ -332,7 +380,8 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                                                             event_work_marker_watch=event_work_marker_watch,
                                                             event_anchored_plans=event_anchored_plans,
                                                             event_deadline_work_index=event_deadline_work_index,
-                                                            durable_event_timer_activation=durable_event_timer_activation))
+                                                            durable_event_timer_activation=durable_event_timer_activation,
+                                                            event_deadline_pipeline_windows=event_deadline_pipeline_windows))
         else:
             result['issues'].append('the Bot did not start a measurable workload')
     result['passed'] = not result['issues']
@@ -350,6 +399,8 @@ def main():
                         help='require the experimental timer cache in the report and recorded command')
     parser.add_argument('--event-settled-work-cache', action='store_true',
                         help='require the settled cache in the report and recorded command')
+    parser.add_argument('--event-deadline-pipeline-windows', type=int, choices=range(2, 5), default=0,
+                        help='require the bounded pipeline setting and observed Worker counters')
     parser.add_argument('--event-deadline-work-index', action='store_true',
                         help='require the deadline index in the report and recorded command')
     parser.add_argument('--event-work-marker-watch', action='store_true',
@@ -365,6 +416,8 @@ def main():
         parser.error('--event-settled-work-cache requires --event-timer-work-cache')
     if args.event_deadline_work_index and not args.event_settled_work_cache:
         parser.error('--event-deadline-work-index requires --event-settled-work-cache')
+    if args.event_deadline_pipeline_windows and not args.event_deadline_work_index:
+        parser.error('--event-deadline-pipeline-windows requires --event-deadline-work-index')
     if args.durable_event_timer_activation and not args.durable_event_timer_transfer:
         parser.error('--durable-event-timer-activation requires --durable-event-timer-transfer')
     with localcontext() as exact:
@@ -376,7 +429,8 @@ def main():
                               event_work_marker_watch=args.event_work_marker_watch,
                               event_anchored_plans=args.event_anchored_plans,
                               event_deadline_work_index=args.event_deadline_work_index,
-                              durable_event_timer_activation=args.durable_event_timer_activation)
+                              durable_event_timer_activation=args.durable_event_timer_activation,
+                              event_deadline_pipeline_windows=args.event_deadline_pipeline_windows)
     with args.output.open('x') as stream:
         json.dump(result, stream, indent=2, default=str)
         stream.write('\n')

@@ -40,6 +40,10 @@ _FLOAT_OPTIONAL_COUNTS = frozenset((_HANDOFF_ELAPSED, _OLDEST_DUE))
 DEADLINE_INDEX_KINDS = (
     "attempt", "success", "deadline_rows", "recovery_rows", "canonical_rows", "projection_attempt", "projection_success",
 )
+DEADLINE_PIPELINE_KINDS = (
+    "pulses", "window_backpressure", "completed", "failed", "coalesced", "unavailable",
+    "accepted_jobs", "duplicate_rows", "started_jobs", "finished_jobs",
+)
 _OPTIONAL_HISTOGRAMS = {
     "guarded_velocity_lock_held": ("dwe_world_guarded_velocity_lock_held_seconds", "path", ("command",)),
     "motion_lock_wait": ("dwe_world_motion_lock_wait_seconds", "path", ("tick", "command")),
@@ -101,6 +105,15 @@ _OPTIONAL_COUNTS = {
     **{
         f'dwe_world_work_tick_marker_watch_total{{kind="{kind}"}}': ("work_tick_marker_watch", kind)
         for kind in ("attempted_reads", "proved_reads", "fallback_reads", "events", "deletes")
+    },
+    **{
+        f'dwe_world_event_deadline_pipeline_total{{kind="{kind}"}}': ("event_deadline_pipeline", kind)
+        for kind in DEADLINE_PIPELINE_KINDS
+    },
+    **{
+        f'dwe_world_event_deadline_pipeline_{family}{{kind="{kind}"}}': ("event_deadline_pipeline_" + family, kind)
+        for family in ("capacity", "inflight")
+        for kind in ("windows", "jobs")
     },
     **{
         f'dwe_world_work_tick_deadline_index_total{{kind="{kind}"}}': ("work_tick_deadline_index", kind)

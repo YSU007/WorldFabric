@@ -102,11 +102,14 @@ func (n *Node) Topology(ctx context.Context) (mesh.Topology, error) {
 }
 
 func (n *Node) ApplyTopology(ctx context.Context, request mesh.TopologyPlan) (mesh.Topology, error) {
-	if n.config.DurableStickyOwnership {
+	if n.config.DurableStickyOwnership && !n.config.DurableStickyGeometry {
 		return mesh.Topology{}, authority.ErrStickyFixedLayout
 	}
 	if err := n.checkTopologyAssignments(ctx, request); err != nil {
 		return mesh.Topology{}, err
+	}
+	if n.config.DurableStickyGeometry {
+		return n.store.ApplyStickyGeometry(ctx, request)
 	}
 	return n.store.ApplyTopology(ctx, request)
 }

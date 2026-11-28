@@ -114,6 +114,8 @@ type Config struct {
 
 	// DurableStickyOwnership configures authority to stay with its worker as entities move.
 	DurableStickyOwnership bool `json:"durable_sticky_ownership,omitempty"`
+	// DurableStickyGeometry opts a new sticky namespace into owner-preserving boundary edits.
+	DurableStickyGeometry bool `json:"durable_sticky_geometry,omitempty"`
 }
 
 func LoadConfig(path string) (Config, error) {
@@ -256,6 +258,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 		if err := c.BalancePolicy.Validate(); err != nil {
 			return nil, err
 		}
+	}
+	if c.DurableStickyGeometry && (!c.DurableStickyOwnership || len(c.Standby) != 0) {
+		return nil, errors.New("durable_sticky_geometry requires durable_sticky_ownership without standby nodes")
 	}
 	if c.DurableStickyOwnership {
 		if c.BoundaryGhostMargin != 0 || c.BalanceInterval != 0 {

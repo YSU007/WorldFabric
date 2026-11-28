@@ -371,3 +371,30 @@ func TestStickyStandbyConfigKeepsFixedLayout(t *testing.T) {
 		t.Fatalf("default standby configuration changed: %v", err)
 	}
 }
+
+func TestStickyGeometryConfigRequiresItsOwnExplicitMode(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
+	config := Config{
+		World: "world", Space: "space", Bounds: bounds,
+		Assignments: []Assignment{{Cell: "cell", Node: "primary", Bounds: bounds}},
+		Secret:      "peer", ClientToken: "client", ChunkSize: 16, IndexSize: 16,
+		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
+		DurableStickyGeometry: true,
+	}
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("boundary editing was enabled without sticky ownership")
+	}
+	config.DurableStickyOwnership = true
+	if _, err := config.Layout(); err != nil {
+		t.Fatalf("explicit sticky geometry configuration: %v", err)
+	}
+	config.MemberLeaseTTL = 3 * time.Second
+	config.Standby = []Standby{{Cell: "cell", Node: "spare"}}
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("boundary editing was combined with standby mode")
+	}
+	config.DurableStickyGeometry = false
+	if _, err := config.Layout(); err != nil {
+		t.Fatalf("sticky standby configuration changed: %v", err)
+	}
+}

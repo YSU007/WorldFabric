@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"distributed_world_engine/engine/foundation"
@@ -35,7 +36,12 @@ type eventMarkerRead struct {
 }
 
 func (w *WorkIndex) readEventMarkerDelta(ctx context.Context, prefix string, node foundation.NodeID, stats *WorkTickSampleStats) (eventMarkerRead, error) {
-	base := w.eventMarkers.Load()
+	return w.readWorkMarkerDelta(ctx, prefix, node, w.eventMarkers.Load(), stats, true)
+}
+
+func (w *WorkIndex) readWorkMarkerDelta(ctx context.Context, prefix string, node foundation.NodeID,
+	base *eventWorkMarkers, stats *WorkTickSampleStats, eventDepartures bool,
+) (eventMarkerRead, error) {
 	if base == nil || base.node != node {
 		return eventMarkerRead{}, nil
 	}
@@ -46,7 +52,10 @@ func (w *WorkIndex) readEventMarkerDelta(ctx context.Context, prefix string, nod
 	}
 	stats.MarkerDeltaAttempts++
 	keys := []string{w.store.memberKey(node), w.store.topologyKey()}
-	probes := w.takeEventDepartureProbes(base)
+	var probes []eventDepartureProbe
+	if eventDepartures {
+		probes = w.takeEventDepartureProbes(base)
+	}
 	for _, probe := range probes {
 		keys = append(keys, probe.key)
 	}
@@ -141,13 +150,13 @@ func unionWorkMarkers(prior, changes []eventWorkMarker, total int64) ([]eventWor
 	return result, int64(len(result)) == total
 }
 
-func (w *WorkIndex) publishEventMarkers(next *eventWorkMarkers) {
+func publishWorkMarkers(cache *atomic.Pointer[eventWorkMarkers], next *eventWorkMarkers) {
 	for {
-		old := w.eventMarkers.Load()
+		old := cache.Load()
 		if old != nil && old.revision >= next.revision {
 			return
 		}
-		if w.eventMarkers.CompareAndSwap(old, next) {
+		if cache.CompareAndSwap(old, next) {
 			return
 		}
 	}

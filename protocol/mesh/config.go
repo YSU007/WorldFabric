@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"slices"
 	"time"
 
 	"distributed_world_engine/engine/balance"
@@ -256,8 +257,18 @@ func (c Config) Layout() (*partition.Fixed, error) {
 			return nil, err
 		}
 	}
-	if c.DurableStickyOwnership && (c.BoundaryGhostMargin != 0 || c.BalanceInterval != 0 || len(c.Standby) != 0) {
-		return nil, errors.New("durable_sticky_ownership requires a fixed layout without boundary ghost prefetch or standby nodes")
+	if c.DurableStickyOwnership {
+		if c.BoundaryGhostMargin != 0 || c.BalanceInterval != 0 {
+			return nil, errors.New("durable_sticky_ownership requires a fixed layout without boundary ghost prefetch")
+		}
+		if len(c.Standby) != 0 && c.MemberLeaseTTL == 0 {
+			return nil, errors.New("durable sticky standby requires member leases")
+		}
+		for _, standby := range c.Standby {
+			if !slices.ContainsFunc(c.Assignments, func(active Assignment) bool { return active.Cell == standby.Cell }) {
+				return nil, errors.New("durable sticky standby must share a fixed primary Cell")
+			}
+		}
 	}
 	return (Topology{Version: 1, Bounds: c.Bounds, Assignments: c.Assignments, MotionBarriers: c.MotionBarriers,
 		StickyOwnership: c.DurableStickyOwnership}).Layout()

@@ -340,3 +340,34 @@ func TestBalanceFailoverRequiresAutomaticBalanceAndMemberLeases(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestStickyStandbyConfigKeepsFixedLayout(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
+	config := Config{
+		World: "world", Space: "space", Bounds: bounds,
+		Assignments: []Assignment{{Cell: "cell", Node: "primary", Bounds: bounds}},
+		Secret:      "peer", ClientToken: "client", ChunkSize: 16, IndexSize: 16,
+		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
+		DurableStickyOwnership: true,
+	}
+	if _, err := config.Layout(); err != nil {
+		t.Fatalf("legacy fixed sticky configuration: %v", err)
+	}
+	config.Standby = []Standby{{Cell: "cell", Node: "spare"}}
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("sticky standby without a lease was admitted")
+	}
+	config.MemberLeaseTTL = 3 * time.Second
+	if _, err := config.Layout(); err != nil {
+		t.Fatalf("leased fixed same-Cell standby: %v", err)
+	}
+	config.Standby[0].Cell = "unknown"
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("sticky standby with an unknown primary Cell was admitted")
+	}
+	config.DurableStickyOwnership = false
+	config.MemberLeaseTTL = 0
+	if _, err := config.Layout(); err != nil {
+		t.Fatalf("default standby configuration changed: %v", err)
+	}
+}

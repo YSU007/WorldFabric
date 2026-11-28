@@ -211,9 +211,13 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 			node.chunkCache = newChunkCache(config.ChunkCacheBytes)
 		}
 		node.known = make(map[foundation.EntityID]knownProjection)
-		if config.DurableStickyOwnership {
-			node.store, err = authority.OpenStickyTopology(ctx, kv, authority.Namespace(config.World, config.Space), initial.value)
-		} else {
+		namespace := authority.Namespace(config.World, config.Space)
+		switch {
+		case config.DurableStickyOwnership && len(config.Standby) != 0:
+			node.store, err = authority.OpenStickyTopologyWithStandbys(ctx, kv, namespace, initial.value, config.Standby)
+		case config.DurableStickyOwnership:
+			node.store, err = authority.OpenStickyTopology(ctx, kv, namespace, initial.value)
+		default:
 			_, err = store.EnsureTopologyWithMotion(ctx, config.Bounds, config.Assignments, config.MotionBarriers)
 		}
 		if err != nil {

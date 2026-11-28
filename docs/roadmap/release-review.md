@@ -141,7 +141,7 @@
 
 - 组合启用期限索引与只读激活后，标准 SLG 首次完成三轮固定供给，最慢 Worker 为 10.026 Hz。正式窗口记录标量 Ready 超时。逐实体移交和成功节拍仍需扩展。 [标准组合](../benchmark/phase-9-linux-slg-standard-deadline.md)
 
-- 进程内 Space 支持可注入的独立权威策略。跨 Cell 位置更新、显式转移、旧权威拒绝、同 Cell 查询去重及拓扑更替已有竞态测试。持久存储可在同一线性一致读中显式提供几何与空间归属信息。持久 Worker 继续按位置移交权威。 [权威契约](../architecture/ownership.md) · [原生验证](../benchmark/phase-9-durable-placement-verify.txt)
+- 进程内 Space 支持可注入的独立权威策略。跨 Cell 位置更新、显式转移、旧权威拒绝、同 Cell 查询去重及拓扑更替已有竞态测试。持久存储可在同一线性一致读中显式提供几何与空间归属信息。默认持久 Worker 继续按位置移交权威。 [权威契约](../architecture/ownership.md) · [原生验证](../benchmark/phase-9-durable-placement-verify.txt)
 
 - SLG 到期移交合批研究完成标准档固定供给，最慢 Worker 为 10.185 Hz。候选留在研究分支。 [标准档合批结果](../benchmark/phase-9-linux-slg-standard-cohort.md)
 
@@ -151,6 +151,8 @@
 
 - SLG 研究分支的有界期限流水线已通过同构建中档对照。三窗口组保持 19.922 Hz 和零应用错误，结算后的观察与排队情况单独采样。标准档有 47.358692% 定时信号遇到窗口上限，正式窗未通过。运行路径仍选用标量 V5。 [中档结果](../benchmark/phase-9-slg-deadline-pipeline-medium.md) · [标准档结果](../benchmark/phase-9-slg-deadline-pipeline-standard.md)
 
-- 持久空间候选目录原型在独立研究分支通过原生 etcd 分页、迁移和删除验证。目录显式刷新，当前持久 Worker 仍使用原权威路由。 [范围与升级条件](../architecture/durable-independent-placement.md)
+- 持久空间候选目录原型在独立研究分支通过原生 etcd 分页、迁移和删除验证。目录显式刷新，保留为后续缩小供应者范围的候选。 [范围与升级条件](../architecture/durable-independent-placement.md)
 
 - SLG 三窗口读前去重跳过 24,562 次规范行读取，标准档完成 2/3 轮，最慢 Worker 为 8.731939 Hz。候选保留研究分支。 [读前去重标准档](../benchmark/phase-9-slg-deadline-selective-standard.md)
+
+- 持久 Worker 可为新世界启用固定布局独立权威。原生测试覆盖跨界固定运动、其他 Worker 查询、远程 Gateway 观察、同 NodeID 换代、过期任务补执行和旧写拒绝。布局修改、备用节点接管与空间索引路由仍待实现。 [运行与部署约束](../architecture/durable-independent-placement.md)

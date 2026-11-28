@@ -1,0 +1,64 @@
+Source: c94997d5ca14cda9c5db79d225a1adbe7c907fd9
+Pre-bridge worldd: 2ed4f3bb6738cbb316eacfc105b45bd60d53fc6b
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+
+$ go version -m <pre-bridge binary>
+	build	vcs.revision=2ed4f3bb6738cbb316eacfc105b45bd60d53fc6b
+	build	vcs.modified=false
+
+$ DWE_TEST_LEGACY_WORLDD=<pre-bridge binary> GOFLAGS=-race go test -count=1 -v ./tests/distributed -run ^TestNativeStickyAuthorityCrossesGeometryAndRecovers$
+=== RUN   TestNativeStickyAuthorityCrossesGeometryAndRecovers
+=== RUN   TestNativeStickyAuthorityCrossesGeometryAndRecovers/coupled_worker
+    sticky_ownership_test.go:211: Worker rejected before registration or writes: 2026/11/28 19:54:59 entity authority fenced: namespace placement write mode changed
+=== RUN   TestNativeStickyAuthorityCrossesGeometryAndRecovers/pre_bridge_worker
+    sticky_ownership_test.go:214: Worker rejected before registration or writes: 2026/11/28 19:55:00 invalid stored topology
+--- PASS: TestNativeStickyAuthorityCrossesGeometryAndRecovers (6.63s)
+    --- PASS: TestNativeStickyAuthorityCrossesGeometryAndRecovers/coupled_worker (0.03s)
+    --- PASS: TestNativeStickyAuthorityCrossesGeometryAndRecovers/pre_bridge_worker (0.75s)
+PASS
+ok  	distributed_world_engine/tests/distributed	7.938s
+
+$ go test -race -short -count=1 ./...
+ok  	distributed_world_engine/cmd/bot	1.568s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	1.853s
+ok  	distributed_world_engine/cmd/worldd	2.461s
+ok  	distributed_world_engine/engine/balance	3.088s
+ok  	distributed_world_engine/engine/entity	3.709s
+ok  	distributed_world_engine/engine/foundation	4.112s
+ok  	distributed_world_engine/engine/ghost	4.622s
+ok  	distributed_world_engine/engine/interest	4.940s
+ok  	distributed_world_engine/engine/movement	4.406s
+ok  	distributed_world_engine/engine/partition	4.488s
+ok  	distributed_world_engine/engine/profile	4.557s
+ok  	distributed_world_engine/engine/simulation	4.580s
+ok  	distributed_world_engine/engine/spatial	4.761s
+ok  	distributed_world_engine/engine/world	4.219s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	4.160s
+ok  	distributed_world_engine/internal/authority	9.212s
+ok  	distributed_world_engine/internal/authoritykv	13.791s
+ok  	distributed_world_engine/internal/gateway	4.155s
+ok  	distributed_world_engine/internal/meshdir	4.385s
+ok  	distributed_world_engine/internal/meshnode	9.855s
+ok  	distributed_world_engine/internal/meshreplica	4.455s
+ok  	distributed_world_engine/internal/ops	4.421s
+ok  	distributed_world_engine/internal/profilemesh	4.528s
+ok  	distributed_world_engine/internal/telemetry	4.609s
+ok  	distributed_world_engine/internal/workload	4.719s
+ok  	distributed_world_engine/profiles/mmo	3.630s
+ok  	distributed_world_engine/profiles/slg	3.806s
+ok  	distributed_world_engine/protocol/mesh	3.210s
+ok  	distributed_world_engine/tests/chaos	3.540s
+ok  	distributed_world_engine/tests/distributed	3.268s
+ok  	distributed_world_engine/tests/integration	3.323s
+ok  	distributed_world_engine/tools/loadedrecovery	3.177s
+
+$ go vet ./...
+$ GOTOOLCHAIN=go1.23.0 go build ./...

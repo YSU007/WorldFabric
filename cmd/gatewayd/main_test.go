@@ -57,6 +57,9 @@ func TestResolveJoinTokenPrecedence(t *testing.T) {
 }
 
 func TestReadJoinTokenFileRejectsOversizedAndInvalidValues(t *testing.T) {
+	if got, err := readJoinTokenFile(t.TempDir()); err == nil || got != "" {
+		t.Fatal("a nonregular credential path was accepted")
+	}
 	for _, tc := range []struct {
 		name string
 		data string

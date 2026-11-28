@@ -8,8 +8,8 @@ import unittest
 from unittest import mock
 
 from gateway_recovery_acceptance import (
-    AcceptanceHTTPStatus, Client, audit_counts, fault_marker, fixture_held_actor, timed_probe, verify_cutover,
-    verify_gateway_scope, verify_initial,
+    AcceptanceHTTPStatus, Client, audit_counts, fault_marker, fixture_held_actor, inspect, operation_id,
+    timed_probe, verify_cutover, verify_gateway_scope, verify_initial,
 )
 
 
@@ -49,6 +49,24 @@ class RecoveryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "scope does not match"):
                 verify_gateway_scope(endpoint, token, scope, 1)
         request.assert_called_once_with(endpoint, "/v1/scope", token, limit=4096, timeout=1)
+
+    def test_receipt_capture_forwards_configured_authority_tls(self):
+        args = SimpleNamespace(worldctl=Path("/tools/worldctl"), store=["https://127.0.0.1:2379"],
+                               store_tls_args=("-store-ca-file", "/store/root.pem", "-store-cert-file", "/store/audit.pem",
+                                               "-store-key-file", "/store/audit.key"))
+        before, _ = self.snapshots()
+        inputs = ("hold", "resume")
+        receipt_ids = tuple(operation_id(before["entity"], input_id) for input_id in inputs)
+        for receipt, receipt_id in zip(before["receipts"], receipt_ids, strict=True):
+            receipt["id"] = receipt_id
+        result = SimpleNamespace(returncode=0, stdout=json.dumps(before).encode())
+        with mock.patch("gateway_recovery_acceptance.subprocess.run", return_value=result) as run:
+            self.assertEqual(inspect(args, {"world": "isolated", "space": "overworld"}, before["entity"], inputs), before)
+        run.assert_called_once_with([
+            str(args.worldctl), "inspect-operations", "-world", "isolated", "-space", "overworld",
+            "-store", args.store[0], "-entity", "7", "-timeout", "5s", *args.store_tls_args,
+            "-operation", receipt_ids[0], "-operation", receipt_ids[1],
+        ], capture_output=True, timeout=7, check=False)
 
     def test_nonce_must_belong_to_this_run(self):
         with tempfile.TemporaryDirectory() as folder:

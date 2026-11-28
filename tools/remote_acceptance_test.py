@@ -67,6 +67,7 @@ class RemoteAcceptanceTests(unittest.TestCase):
             "samples": None, "duration": "1s", "round_interval": None, "max_bot_start_lag_ms": None,
             "tick_sample_ms": 0, "min_worker_tick_hz": None, "bot": Path("bot"),
             "mesh": self.mesh, "timeout": 5, "worldctl": None, "store": None,
+            "store_ca_file": None, "store_cert_file": None, "store_key_file": None,
         } | overrides)
 
     def write_workers(self, second_host=HOST_TWO):
@@ -142,6 +143,7 @@ class RemoteAcceptanceTests(unittest.TestCase):
 
     def test_witness_binds_exact_store_reads_to_the_http_handoff(self):
         mesh, workers, op_id, audit, http, before, after = self.witness_fixture()
+        audit = StoreAudit(audit.worldctl, audit.endpoints, ("-store-cert-file", "/cert.pem", "-store-key-file", "/key.pem"))
         receipt_id = "command:" + op_id
         source = workers[0]
         output = Path(self.tmp.name)
@@ -160,6 +162,7 @@ class RemoteAcceptanceTests(unittest.TestCase):
             self.assertEqual(command, [
                 str(audit.worldctl), "inspect-operations", "-world", mesh["world"], "-space", mesh["space"],
                 "-store", "https://192.0.2.3", "-entity", "23", "-operation", receipt_id, "-timeout", "5s",
+                *audit.tls_args,
             ])
             self.assertTrue(capture_output)
             self.assertEqual(timeout, 7)
@@ -248,6 +251,26 @@ class RemoteAcceptanceTests(unittest.TestCase):
         ]:
             args = self.options(output, worldctl=exe, store=origins, **extra)
             self.assertEqual(configure_store_audit(args, workers), StoreAudit(exe.resolve(), expected))
+
+    def test_store_tls_args_only_apply_to_https_store_reads(self):
+        self.write_workers()
+        _, _, workers = configured(self.mesh, self.manifest, local=False)
+        root = Path(self.tmp.name)
+        worldctl, ca, cert, key = (root / filename for filename in ("worldctl", "store roots.pem", "approved.pem", "approved.key"))
+        for file in (worldctl, ca, cert, key):
+            file.touch(mode=0o700)
+        args = self.options(root, worldctl=worldctl, store="https://192.0.2.3", store_ca_file=ca,
+                            store_cert_file=cert, store_key_file=key)
+        audit = configure_store_audit(args, workers)
+        self.assertEqual(audit.tls_args, ("-store-ca-file", str(ca.resolve()), "-store-cert-file", str(cert.resolve()),
+                                         "-store-key-file", str(key.resolve())))
+        args.store_key_file = None
+        with self.assertRaisesRegex(ValueError, "provide both"):
+            configure_store_audit(args, workers)
+        args.store_key_file = key
+        args.store, args.allow_plaintext = "http://192.0.2.3", True
+        with self.assertRaisesRegex(ValueError, "TLS options require HTTPS"):
+            configure_store_audit(args, workers)
 
     def test_duplicate_hardware_id_normalized(self):
         self.write_workers(HOST_ONE.upper())

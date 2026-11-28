@@ -18,7 +18,8 @@ from urllib.error import URLError
 from uuid import uuid4
 
 from remote_acceptance import (
-    AcceptanceHTTPStatus, base_url, cell_center, endpoint_ips, request, save_json, scrub, utcnow,
+    AcceptanceHTTPStatus, add_store_tls_options, base_url, cell_center, endpoint_ips, request, save_json, scrub,
+    store_tls_arguments, utcnow,
 )
 
 
@@ -53,7 +54,7 @@ def positive_int(value):
 def inspect(args, mesh, player, ids):
     cmd = [str(args.worldctl), "inspect-operations", "-world", mesh["world"],
            "-space", mesh["space"], "-store", ",".join(args.store), "-entity", str(player),
-           "-timeout", "5s"]
+           "-timeout", "5s", *args.store_tls_args]
     for input_id in ids:
         cmd.extend(("-operation", operation_id(player, input_id)))
     try:
@@ -443,6 +444,7 @@ def configure(args, mesh):
         raise ValueError("expected an active source and its configured successor for the same Cell")
     args.gateway, args.source_endpoint, args.successor_endpoint = map(base_url, (args.gateway, args.source_endpoint, args.successor_endpoint))
     args.store = list(map(base_url, args.store.split(",")))
+    args.store_tls_args = store_tls_arguments(args, args.store)
     worker_urls = (args.source_endpoint, args.successor_endpoint)
     urls = [args.gateway, *worker_urls, *args.store]
     if len(set(urls)) != len(urls):
@@ -467,6 +469,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--worldctl", type=Path, required=True)
     parser.add_argument("--store", required=True, help="comma-separated store origins for read-only audit")
+    add_store_tls_options(parser)
     parser.add_argument("--gateway", required=True)
     parser.add_argument("--join-token-file", type=Path, required=True)
     parser.add_argument("--source", required=True)

@@ -79,6 +79,7 @@ class Worker:
 class StoreAudit:
     worldctl: Path
     endpoints: dict[str, list[str]]
+    tls_args: tuple[str, ...] = ()
 
 
 def utcnow():
@@ -208,10 +209,36 @@ def require_endpoint_tls(url, local, allow_plaintext):
         raise ValueError("HTTPS is required unless --allow-plaintext is explicit")
 
 
+def add_store_tls_options(parser):
+    parser.add_argument("--store-ca-file", type=Path, help="PEM roots for the worldctl store connection")
+    parser.add_argument("--store-cert-file", type=Path, help="PEM worldctl store client certificate")
+    parser.add_argument("--store-key-file", type=Path, help="PEM worldctl store client private key")
+
+
+def store_tls_arguments(args, origins):
+    files = {"store-ca-file": args.store_ca_file, "store-cert-file": args.store_cert_file,
+             "store-key-file": args.store_key_file}
+    if not any(files.values()):
+        return ()
+    if not origins or any(not origin.startswith("https://") for origin in origins):
+        raise ValueError("store TLS options require HTTPS authority origins")
+    if (args.store_cert_file is None) != (args.store_key_file is None):
+        raise ValueError("provide both --store-cert-file and --store-key-file")
+    cli = []
+    for flag, path in files.items():
+        if path is not None:
+            path = path.resolve()
+            if not path.is_file():
+                raise ValueError(f"--{flag} must identify a regular file")
+            cli.extend(("-" + flag, str(path)))
+    return tuple(cli)
+
+
 def configure_store_audit(args, workers):
     if (args.worldctl is None) != (args.store is None):
         raise ValueError("--worldctl and --store must be supplied together")
     if args.worldctl is None:
+        store_tls_arguments(args, ())
         return None
     worldctl = args.worldctl.resolve()
     if not worldctl.is_file() or not os.access(worldctl, os.X_OK):
@@ -224,7 +251,7 @@ def configure_store_audit(args, workers):
             raise ValueError("store origins must be distinct from each other and from Worker endpoints")
         require_endpoint_tls(url, args.local_smoke, args.allow_plaintext)
         endpoints[url] = sorted(map(str, endpoint_ips(url, args.local_smoke)))
-    return StoreAudit(worldctl, endpoints)
+    return StoreAudit(worldctl, endpoints, store_tls_arguments(args, endpoints))
 
 
 def request(endpoint, path, token=None, value=None, limit=HTTP_LIMIT, timeout=5, *, error_codes=()):
@@ -371,6 +398,7 @@ def inspect_witness(audit, mesh, entity, receipt_id, worker, epoch, position):
     command = [
         str(audit.worldctl), "inspect-operations", "-world", mesh["world"], "-space", mesh["space"],
         "-store", ",".join(audit.endpoints), "-entity", str(entity), "-operation", receipt_id, "-timeout", "5s",
+        *audit.tls_args,
     ]
     try:
         inspected = subprocess.run(command, env=proxyless_env(), capture_output=True, timeout=7)
@@ -728,6 +756,7 @@ def main():
     parser.add_argument("--bot", type=Path, help="built cmd/bot executable")
     parser.add_argument("--worldctl", type=Path, help="built cmd/worldctl executable for the optional read-only witness receipt audit")
     parser.add_argument("--store", help="comma-separated authority origins for the receipt audit, requires --worldctl")
+    add_store_tls_options(parser)
     parser.add_argument("--allow-plaintext", action="store_true", help="allow HTTP on explicitly trusted private links")
     parser.add_argument("--scenario", choices=("mmo", "slg"), default="mmo")
     parser.add_argument("--distribution",

@@ -34,6 +34,13 @@ func resolveJoinToken(flags *flag.FlagSet, token, path string) (string, error) {
 }
 
 func readJoinTokenFile(path string) (string, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", fmt.Errorf("locate join token file: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return "", errors.New("join token file must be a regular file")
+	}
 	file, err := os.Open(path)
 	if err != nil {
 		return "", fmt.Errorf("open join token file: %w", err)

@@ -26,6 +26,15 @@ import (
 )
 
 func TestSLGTimerHandoffSurvivesSourceKillBeforeCommitReply(t *testing.T) {
+	testSLGTimerHandoffSurvivesSourceKillBeforeCommitReply(t, false)
+}
+
+func TestNativeSLGDeadlineIndexSurvivesSourceKillWithUnknownCommit(t *testing.T) {
+	testSLGTimerHandoffSurvivesSourceKillBeforeCommitReply(t, true)
+}
+
+func testSLGTimerHandoffSurvivesSourceKillBeforeCommitReply(t *testing.T, useDeadlineIndex bool) {
+	t.Helper()
 	var gate *timerHandoffGate
 	var meshConfig mesh.Config
 	c := startAuthorityClusterWithWestStore(t, func(endpoint string) string {
@@ -35,7 +44,16 @@ func TestSLGTimerHandoffSurvivesSourceKillBeforeCommitReply(t *testing.T) {
 		config.SimulationMode = simulation.EventDriven
 		config.ScopedWorkIndex = true
 		config.RevisionedWorkIndex = true
-		config.FusedWorkTickRead = true
+		if useDeadlineIndex {
+			config.EventWorkMarkerDelta = true
+			config.EventWorkMarkerWatch = true
+			config.EventTimerWorkCache = true
+			config.EventSettledWorkCache = true
+			config.EventDeadlineWorkIndex = true
+			config.DurableEventTimerTransfer = true
+		} else {
+			config.FusedWorkTickRead = true
+		}
 		meshConfig = *config
 	})
 	c.eastProcess.stop()

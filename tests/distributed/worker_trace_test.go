@@ -200,6 +200,11 @@ func TestNativeHybridHandoffUsesCorrectTraceRoot(t *testing.T) {
 
 func startTracedWorkers(t *testing.T, c *authorityCluster, ready string, markers []string, westArgs ...string) *workerTraceCollector {
 	t.Helper()
+	return startTracedWorkerPair(t, c, ready, markers, westArgs, nil)
+}
+
+func startTracedWorkerPair(t *testing.T, c *authorityCluster, ready string, markers []string, westArgs, eastArgs []string) *workerTraceCollector {
+	t.Helper()
 	c.westProcess.stop()
 	c.eastProcess.stop()
 	collector := &workerTraceCollector{
@@ -214,7 +219,7 @@ func startTracedWorkers(t *testing.T, c *authorityCluster, ready string, markers
 	sink := httptest.NewServer(mux)
 	t.Cleanup(sink.Close)
 	c.westProcess = c.startWorkerAtStore("west-otlp", "west", c.store, append([]string{"-otlp-traces", sink.URL + "/west/v1/traces"}, westArgs...)...)
-	c.eastProcess = c.startWorkerAtStore("east-otlp", "east", c.store, "-otlp-traces", sink.URL+"/east/v1/traces")
+	c.eastProcess = c.startWorkerAtStore("east-otlp", "east", c.store, append([]string{"-otlp-traces", sink.URL + "/east/v1/traces"}, eastArgs...)...)
 	return collector
 }
 
@@ -236,6 +241,7 @@ type workerTraceSpan struct {
 	Name       string                 `json:"name"`
 	Kind       int                    `json:"kind"`
 	Flags      uint32                 `json:"flags"`
+	StartTime  int64                  `json:"startTimeUnixNano,string"`
 	Attributes []workerTraceAttribute `json:"attributes"`
 }
 

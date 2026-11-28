@@ -209,6 +209,23 @@ func (n *Node) Close(ctx context.Context) error {
 }
 
 func (n *Node) Run(ctx context.Context) error {
+	return n.run(ctx, nil)
+}
+
+// RunAtTickPhase runs the durable Worker's regular cadence at a phase relative
+// to the Unix epoch. It shares the lifecycle of Run and uses the same Tick
+// step, skipping missed slots. The phase must be in [0, TickInterval).
+func (n *Node) RunAtTickPhase(ctx context.Context, phase time.Duration) error {
+	if n.store == nil {
+		return fmt.Errorf("%w: a Tick phase requires an authority store", ErrPersistentMode)
+	}
+	if phase < 0 || phase >= n.config.TickInterval || n.config.HybridEventInterval != 0 {
+		return fmt.Errorf("%w: a Tick phase requires an offset in [0, tick_interval) and no independent event cadence", world.ErrConfig)
+	}
+	return n.run(ctx, &phase)
+}
+
+func (n *Node) run(ctx context.Context, tickPhase *time.Duration) error {
 	background, cancel := context.WithCancel(ctx)
 	var workers sync.WaitGroup
 	defer func() {
@@ -239,14 +256,17 @@ func (n *Node) Run(ctx context.Context) error {
 		}
 	}
 	var pulse, eventPulse <-chan time.Time
-	var hybridTimer *time.Timer
+	var cadenceTimer *time.Timer
 	var cadence hybridCadence
-	if n.config.HybridCoalesceDue {
+	var phaseDeadline time.Time
+	switch {
+	case tickPhase != nil:
+		phaseDeadline = firstTickPhaseDeadline(time.Now(), n.config.TickInterval, *tickPhase)
+		cadenceTimer = time.NewTimer(time.Until(phaseDeadline))
+	case n.config.HybridCoalesceDue:
 		cadence = newHybridCadence(time.Now(), n.config.TickInterval, n.config.HybridEventInterval)
-		hybridTimer = time.NewTimer(time.Until(cadence.next()))
-		defer hybridTimer.Stop()
-		pulse = hybridTimer.C
-	} else {
+		cadenceTimer = time.NewTimer(time.Until(cadence.next()))
+	default:
 		ticker := time.NewTicker(n.config.TickInterval)
 		defer ticker.Stop()
 		pulse = ticker.C
@@ -255,6 +275,10 @@ func (n *Node) Run(ctx context.Context) error {
 			defer eventTicker.Stop()
 			eventPulse = eventTicker.C
 		}
+	}
+	if cadenceTimer != nil {
+		defer cadenceTimer.Stop()
+		pulse = cadenceTimer.C
 	}
 	var warned, sweptObservations time.Time
 	for {
@@ -266,11 +290,16 @@ func (n *Node) Run(ctx context.Context) error {
 		case due.events = <-eventPulse:
 		}
 		started := time.Now()
-		if hybridTimer != nil {
+		if cadenceTimer != nil {
 			// Select all deadlines that have matured at dispatch. The timer
 			// token can predate dispatch if the Worker was still busy.
-			due = cadence.take(started)
-			hybridTimer.Reset(time.Until(cadence.next()))
+			if tickPhase != nil {
+				due.motion = takeDeadline(&phaseDeadline, started, n.config.TickInterval)
+				cadenceTimer.Reset(time.Until(phaseDeadline))
+			} else {
+				due = cadence.take(started)
+				cadenceTimer.Reset(time.Until(cadence.next()))
+			}
 			if due.motion.IsZero() && due.events.IsZero() {
 				continue
 			}

@@ -28,6 +28,18 @@ func run(args []string) error {
 	advertise := flags.String("advertise", "", "mesh URL reachable by peers")
 	storeURL := flags.String("store", "", "comma-separated etcd HTTP gateway URLs for durable authority")
 	directory := flags.String("directory", "http://127.0.0.1:8040", "directory URL")
+	var tickPhase *time.Duration
+	flags.Func("tick-phase-offset", "UTC epoch-relative Tick offset for a durable Worker with one cadence", func(value string) error {
+		offset, err := time.ParseDuration(value)
+		if err != nil {
+			return err
+		}
+		if offset < 0 {
+			return errors.New("Tick phase offset must be nonnegative")
+		}
+		tickPhase = &offset
+		return nil
+	})
 	var diagnostics ops.Config
 	diagnostics.Bind(flags)
 	if err := flags.Parse(args); err != nil {
@@ -39,6 +51,9 @@ func run(args []string) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	if *configPath == "" {
+		if tickPhase != nil {
+			return errors.New("tick-phase-offset requires mesh mode")
+		}
 		return demo(ctx, os.Stdout)
 	}
 
@@ -48,6 +63,9 @@ func run(args []string) error {
 	}
 	if *storeURL != "" {
 		config.StoreEndpoints = strings.Split(*storeURL, ",")
+	}
+	if tickPhase != nil && (*tickPhase >= config.TickInterval || len(config.StoreEndpoints) == 0 || config.HybridEventInterval != 0) {
+		return errors.New("tick-phase-offset requires durable authority, one Tick cadence, and an offset shorter than tick_interval")
 	}
 	listener, err := net.Listen("tcp", *listen)
 	if err != nil {
@@ -84,7 +102,14 @@ func run(args []string) error {
 	requests := make(chan error, 1)
 	tickCtx, stopTicks := context.WithCancel(ctx)
 	defer stopTicks()
-	go func() { ticks <- node.Run(capture.WithWorkerTracing(tickCtx)) }()
+	go func() {
+		ctx := capture.WithWorkerTracing(tickCtx)
+		if tickPhase != nil {
+			ticks <- node.RunAtTickPhase(ctx, *tickPhase)
+			return
+		}
+		ticks <- node.Run(ctx)
+	}()
 	go func() { requests <- server.Serve(listener) }()
 	slog.Info("mesh worker ready", "node", *nodeID, "address", listener.Addr().String())
 	var terminal error

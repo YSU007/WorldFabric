@@ -196,21 +196,29 @@ def run_case(args, scenario, workers, binaries):
             settings["durable_handoff_batch"] = True
         if args.durable_target_commit:
             settings["durable_target_commit"] = True
+        phase_policy = getattr(args, "worker_tick_phase", None)
+        phase_offsets = None if phase_policy is None else {
+            f"node-{i}": 0 if phase_policy == "aligned" else i * settings["tick_interval"] // workers
+            for i in range(workers)
+        }
         config.write_text(json.dumps(settings))
         config.chmod(0o600)
         checks = []
         for i, (address, ops) in enumerate(zip(clients, diagnostics)):
+            node = f"node-{i}"
             command = [
-                binaries["worldd"], "-mesh", str(config), "-node", f"node-{i}",
+                binaries["worldd"], "-mesh", str(config), "-node", node,
                 "-listen", address, "-advertise", "http://" + address, "-store", store_urls,
                 "-ops-listen", ops,
             ]
+            if phase_offsets is not None:
+                command.extend(("-tick-phase-offset", f"{phase_offsets[node]}ns"))
             if i == args.profile_worker:
                 command.append("-pprof")
             service = services.enter_context(process(command, dest / f"worker-{i}.log",
                                                      **role_env_options(args.worker_gomaxprocs)))
             if targets is not None:
-                targets.append(ResourceTarget(f"node-{i}", "worker", service))
+                targets.append(ResourceTarget(node, "worker", service))
             checks.append((service, "http://" + address + "/readyz"))
         wait_ready(checks)
         sample_metrics(dest, diagnostics, "before")
@@ -285,6 +293,10 @@ def run_case(args, scenario, workers, binaries):
                     report["hybrid_event_interval_ns"] = settings["hybrid_event_interval"]
                     if settings.get("hybrid_coalesce_due"):
                         report["hybrid_coalesce_due"] = True
+                if phase_offsets is not None:
+                    report["worker_tick_phase"] = phase_policy
+                    report["configured_worker_tick_phase_offsets_ns"] = phase_offsets
+                if "hybrid_event_interval" in settings or phase_offsets is not None:
                     (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
                 if completed.returncode != 0:
@@ -361,6 +373,9 @@ def main():
     parser.add_argument("--hybrid-event-ms", type=int, help="independent Hybrid event poll interval for MMO Workers (milliseconds)")
     parser.add_argument("--hybrid-coalesce-due", action="store_true",
                         help="share the authority sample for already due Hybrid deadlines (requires --hybrid-event-ms)")
+    parser.add_argument("--worker-tick-phase", choices=("aligned", "staggered"),
+                        help="configure Tick offsets for MMO without independent Hybrid event polls; "
+                             "omit to use the release scheduler")
     add_tick_arguments(parser)
     parser.add_argument("--profile-worker", type=int, help="zero-based local Worker to profile during the workload")
     parser.add_argument("--profile-seconds", type=int,
@@ -408,6 +423,8 @@ def main():
         parser.error("--hybrid-coalesce-due requires --hybrid-event-ms")
     if args.hybrid_event_ms is not None and "mmo" not in args.scenarios:
         parser.error("--hybrid-event-ms requires an MMO scenario")
+    if args.worker_tick_phase is not None and (args.scenarios != ["mmo"] or args.hybrid_event_ms is not None):
+        parser.error("--worker-tick-phase requires MMO only with no independent Hybrid event interval")
     if "slg" not in args.scenarios and args.slg_chunk_coverage:
         parser.error("slg-chunk-coverage requires an SLG scenario")
     if args.slg_retained_observation and ("slg" not in args.scenarios or not args.batch_aoi):

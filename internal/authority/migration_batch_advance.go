@@ -109,7 +109,10 @@ func (s *Store) advanceHandoffBatch(ctx context.Context, actor, source, target m
 		}
 		checks = append(checks, plan.checks...)
 		writes = append(writes, plan.writes...)
-		writes = s.workUpdates(writes, plan.before, plan.record)
+		writes, err = s.appendCanonicalWork(ctx, &checks, writes, plan.before, plan.record)
+		if err != nil {
+			return nil, err
+		}
 		writes = append(writes, authoritykv.Write{Key: s.recordKey(current.Authority.Entity), Data: data})
 		changed = append(changed, i)
 	}

@@ -439,7 +439,10 @@ func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, mem
 		if err != nil {
 			return err
 		}
-		writes = s.workUpdates(writes, before, r)
+		writes, err = s.appendCanonicalWork(ctx, &checks, writes, before, r)
+		if err != nil {
+			return err
+		}
 		writes = append(writes, authoritykv.Write{Key: value.Key, Data: raw})
 	}
 	if len(rows) != 0 {

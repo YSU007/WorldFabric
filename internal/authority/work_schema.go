@@ -14,27 +14,32 @@ const (
 	workSchemaV2        byte = 2
 	workSchemaV3        byte = 3
 	workSchemaV4        byte = 4
+	workSchemaV5        byte = 5
 	workSchemaRebuild   byte = 0x82
 	workSchemaV3Rebuild byte = 0x83
 	workSchemaV4Rebuild byte = 0x84
+	workSchemaV5Clean   byte = 0x85
+	workSchemaV5Rebuild byte = 0x95
 )
 
 var (
-	ErrWorkIndexUpgrade          = errors.New("revisioned work index upgrade is pending; finish it before starting a worker")
-	ErrWorkIndexOnline           = errors.New("revisioned work index upgrade requires all namespace members to stop")
-	ErrEventTimerIndexRequired   = errors.New("authority namespace requires the version 3 event timer work index")
-	ErrEventTimerIndexNotReady   = errors.New("version 3 event timer work index must be opened before attaching")
-	ErrEventSettledIndexRequired = errors.New("authority namespace requires the version 4 event settled work index")
-	ErrEventSettledIndexNotReady = errors.New("version 4 event settled work index must be opened before attaching")
-	errWorkSchemaChange          = errors.New("work index schema changed during backfill")
+	ErrWorkIndexUpgrade           = errors.New("revisioned work index upgrade is pending; finish it before starting a worker")
+	ErrWorkIndexOnline            = errors.New("revisioned work index upgrade requires all namespace members to stop")
+	ErrEventTimerIndexRequired    = errors.New("authority namespace requires the version 3 event timer work index")
+	ErrEventTimerIndexNotReady    = errors.New("version 3 event timer work index must be opened before attaching")
+	ErrEventSettledIndexRequired  = errors.New("authority namespace requires the version 4 event settled work index")
+	ErrEventSettledIndexNotReady  = errors.New("version 4 event settled work index must be opened before attaching")
+	ErrEventDeadlineIndexRequired = errors.New("authority namespace requires the version 5 event deadline work index")
+	ErrEventDeadlineIndexNotReady = errors.New("version 5 event deadline work index must be opened before attaching")
+	errWorkSchemaChange           = errors.New("work index schema changed during backfill")
 )
 
 func rebuildingWorkSchema(phase byte) bool {
-	return phase == workSchemaRebuild || phase == workSchemaV3Rebuild || phase == workSchemaV4Rebuild
+	return phase == workSchemaRebuild || phase == workSchemaV3Rebuild || phase == workSchemaV4Rebuild || phase == workSchemaV5Clean || phase == workSchemaV5Rebuild
 }
 
 func deployedWorkSchema(phase byte) bool {
-	return phase >= workSchemaV1 && phase <= workSchemaV4
+	return phase >= workSchemaV1 && phase <= workSchemaV5
 }
 
 // EnsureWorkIndex opens the deployed index and backfills a legacy namespace
@@ -78,9 +83,23 @@ func (s *Store) EnsureEventSettledWorkIndex(ctx context.Context, rows int) (*Wor
 	return s.ensureWorkIndex(ctx, workSchemaV4, rows)
 }
 
+// EnsureEventDeadlineWorkIndex activates or opens version 5. Activate it
+// with every canonical writer stopped and all topology plans resolved.
+func (s *Store) EnsureEventDeadlineWorkIndex(ctx context.Context, rows int) (*WorkIndex, error) {
+	if rows < 0 || rows > mesh.MaxWorkCacheRows {
+		return nil, errors.New("invalid revisioned work cache row limit")
+	}
+	return s.ensureWorkIndex(ctx, workSchemaV5, rows)
+}
+
 func (s *Store) ensureWorkIndex(ctx context.Context, desired byte, cacheRows int) (*WorkIndex, error) {
 	if _, ok := s.kv.(authoritykv.ScopedStore); !ok {
 		return nil, ErrWorkIndexBackend
+	}
+	if desired == workSchemaV5 {
+		if _, ok := s.kv.(authoritykv.WindowStore); !ok {
+			return nil, ErrWorkIndexBackend
+		}
 	}
 	pending := workSchemaRebuild
 	switch desired {
@@ -88,10 +107,13 @@ func (s *Store) ensureWorkIndex(ctx context.Context, desired byte, cacheRows int
 		pending = workSchemaV3Rebuild
 	case workSchemaV4:
 		pending = workSchemaV4Rebuild
+	case workSchemaV5:
+		pending = workSchemaV5Clean
 	}
-	open := func(phase byte) *WorkIndex {
+	open := func(check authoritykv.Check, phase byte) *WorkIndex {
+		s.rememberEventWriterSchema(check, phase)
 		return &WorkIndex{store: s, revisioned: phase != workSchemaV1,
-			timerRevisioned: phase >= workSchemaV3, settledRevisioned: phase == workSchemaV4, cacheRows: cacheRows}
+			timerRevisioned: phase >= workSchemaV3, settledRevisioned: phase >= workSchemaV4, deadlineRevisioned: phase == workSchemaV5, cacheRows: cacheRows}
 	}
 	for {
 		schema, phase, err := s.workSchema(ctx)
@@ -99,13 +121,22 @@ func (s *Store) ensureWorkIndex(ctx context.Context, desired byte, cacheRows int
 			return nil, err
 		}
 		if phase == desired || (desired == workSchemaV1 && phase == workSchemaV2) {
-			return open(phase), nil
+			return open(schema, phase), nil
 		}
-		if phase == workSchemaV4 {
+		if phase == workSchemaV5 {
+			return nil, ErrEventDeadlineIndexRequired
+		}
+		if phase == workSchemaV4 && desired < workSchemaV4 {
 			return nil, ErrEventSettledIndexRequired
 		}
 		if phase == workSchemaV3 && desired < workSchemaV3 {
 			return nil, ErrEventTimerIndexRequired
+		}
+		if desired == workSchemaV5 {
+			if err := s.upgradeEventDeadlineIndex(ctx, schema, phase); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		if rebuildingWorkSchema(phase) && (desired == workSchemaV1 || phase != pending) {
 			return nil, ErrWorkIndexUpgrade
@@ -125,12 +156,8 @@ func (s *Store) ensureWorkIndex(ctx context.Context, desired byte, cacheRows int
 				continue
 			}
 		}
-		done, err := s.rebuildWorkIndex(ctx, schema, desired)
-		if err != nil {
+		if _, err := s.rebuildWorkIndex(ctx, schema, desired); err != nil {
 			return nil, err
-		}
-		if done {
-			return open(desired), nil
 		}
 	}
 }
@@ -173,7 +200,7 @@ func (s *Store) workSchema(ctx context.Context) (authoritykv.Check, byte, error)
 		return check, 0, ErrWorkIndexSchema
 	}
 	switch value.Data[0] {
-	case workSchemaV1, workSchemaV2, workSchemaV3, workSchemaV4, workSchemaRebuild, workSchemaV3Rebuild, workSchemaV4Rebuild:
+	case workSchemaV1, workSchemaV2, workSchemaV3, workSchemaV4, workSchemaV5, workSchemaRebuild, workSchemaV3Rebuild, workSchemaV4Rebuild, workSchemaV5Clean, workSchemaV5Rebuild:
 		return check, value.Data[0], nil
 	default:
 		return check, 0, ErrWorkIndexSchema

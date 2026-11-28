@@ -60,7 +60,9 @@ type Config struct {
 	MaxHealth      uint64
 	// StrikeHistory bounds the retained operation ledger for one joined player.
 	StrikeHistory int
-	Visibility    Visibility
+	// RequireConditionedStrikes rejects runtimes without authoritative source settlement.
+	RequireConditionedStrikes bool
+	Visibility                Visibility
 }
 
 func DefaultConfig() Config {
@@ -74,9 +76,10 @@ func DefaultConfig() Config {
 }
 
 type Game struct {
-	runtime profile.Runtime
-	system  profile.SystemRuntime
-	config  Config
+	runtime     profile.Runtime
+	conditioned profile.ConditionedRuntime
+	system      profile.SystemRuntime
+	config      Config
 
 	mu      sync.RWMutex
 	players map[foundation.EntityID]*player
@@ -103,8 +106,12 @@ func New(runtime profile.Runtime, conf Config) (*Game, error) {
 	if conf.Visibility == nil {
 		conf.Visibility = defaultVisibility
 	}
+	conditioned, _ := runtime.(profile.ConditionedRuntime)
+	if conf.RequireConditionedStrikes && conditioned == nil {
+		return nil, profile.ErrConditionedUnsupported
+	}
 	system, _ := runtime.(profile.SystemRuntime)
-	return &Game{runtime: runtime, system: system, config: conf, players: make(map[foundation.EntityID]*player),
+	return &Game{runtime: runtime, conditioned: conditioned, system: system, config: conf, players: make(map[foundation.EntityID]*player),
 		npcs: make(map[foundation.EntityID]patrol)}, nil
 }
 

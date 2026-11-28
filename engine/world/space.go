@@ -3,6 +3,7 @@ package world
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"errors"
 	"math"
 	"slices"
@@ -19,9 +20,10 @@ import (
 )
 
 type Space struct {
-	world  *World
-	config SpaceConfig
-	chunks chunks
+	world          *World
+	config         SpaceConfig
+	chunks         chunks
+	conditionScope [32]byte
 
 	mu              sync.RWMutex
 	topology        topologyRevision
@@ -89,8 +91,12 @@ func newSpace(w *World, c SpaceConfig) (*Space, error) {
 		return nil, errors.Join(ErrConfig, err)
 	}
 	c.Cells = nil
+	var scope [32]byte
+	if _, err := rand.Read(scope[:]); err != nil {
+		return nil, err
+	}
 	return &Space{
-		world: w, config: c, events: queue,
+		world: w, config: c, events: queue, conditionScope: scope,
 		topology:        topologyRevision{version: 1, layout: topology},
 		topologyChanges: make(map[string]topologyChange),
 		chunks:          chunks{lo: chunkMin, hi: chunkMax, records: make(map[foundation.GridCoord]Chunk)},

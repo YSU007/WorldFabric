@@ -14,6 +14,7 @@ import (
 )
 
 func (n *Node) profileHandlers(mux *http.ServeMux) {
+	n.conditionedHandlers(mux)
 	mux.HandleFunc("POST /internal/v3/discover", func(w http.ResponseWriter, r *http.Request) {
 		var request mesh.Empty
 		if readRequest(w, r, n.config.Secret, &request) {

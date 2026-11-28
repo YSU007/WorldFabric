@@ -67,6 +67,10 @@ _OPTIONAL_COUNTS = {
         f'dwe_world_work_tick_revision_hint_total{{kind="{kind}"}}': ("work_tick_revision_hints", kind)
         for kind in ("attempted_reads", "fallback_reads", "candidate_rows", "verified_rows")
     },
+    **{
+        f'dwe_world_work_tick_sample_items_total{{kind="{kind}"}}': ("work_tick_items", kind)
+        for kind in ("marker_rows", "canonical_requests", "canonical_requested_keys", "canonical_values")
+    },
 }
 
 

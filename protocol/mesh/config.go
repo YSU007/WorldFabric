@@ -22,6 +22,8 @@ const (
 	DefaultDurableMotionBatchSize = 64
 	// MaxDurableMotionBatchSize leaves two shared fences in the 96-operation comparison list.
 	MaxDurableMotionBatchSize = 94
+	// MaxWorkCacheRows bounds the revisioned work index's optional cache limit.
+	MaxWorkCacheRows = 16_384
 )
 
 type Assignment struct {
@@ -79,6 +81,7 @@ type Config struct {
 	MemberLeaseTTL         time.Duration      `json:"member_lease_ttl,omitempty"` // Nanoseconds, in whole seconds.
 	ScopedWorkIndex        bool               `json:"scoped_work_index,omitempty"`
 	RevisionedWorkIndex    bool               `json:"revisioned_work_index,omitempty"`
+	WorkCacheRows          int                `json:"work_cache_rows,omitempty"` // Zero uses the default cold row limit.
 	FusedWorkTickRead      bool               `json:"fused_work_tick_read,omitempty"`
 	RevisionHintedWorkRead bool               `json:"revision_hinted_work_tick_read,omitempty"`
 	DurableTickParallelism int                `json:"durable_tick_parallelism,omitempty"`
@@ -141,6 +144,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.RevisionedWorkIndex && !c.ScopedWorkIndex {
 		return nil, errors.New("revisioned_work_index requires scoped_work_index")
+	}
+	if c.WorkCacheRows < 0 || c.WorkCacheRows > MaxWorkCacheRows || (c.WorkCacheRows != 0 && !c.RevisionedWorkIndex) {
+		return nil, fmt.Errorf("work_cache_rows must be zero or 1 to %d with revisioned_work_index enabled", MaxWorkCacheRows)
 	}
 	if c.FusedWorkTickRead && !c.RevisionedWorkIndex {
 		return nil, errors.New("fused_work_tick_read requires revisioned_work_index")

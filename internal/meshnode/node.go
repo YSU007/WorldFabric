@@ -158,7 +158,7 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		}
 		switch {
 		case config.RevisionedWorkIndex:
-			node.workIndex, err = node.store.EnsureRevisionedWorkIndex(ctx)
+			node.workIndex, err = node.store.EnsureRevisionedWorkIndexWithCacheRows(ctx, config.WorkCacheRows)
 		case config.ScopedWorkIndex:
 			node.workIndex, err = node.store.EnsureWorkIndex(ctx)
 		}

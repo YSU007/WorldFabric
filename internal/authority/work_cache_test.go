@@ -9,6 +9,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
 )
 
 func TestWorkIndexRevalidatesColdRowsAndCapturesNewMotion(t *testing.T) {
@@ -92,5 +93,82 @@ func TestWorkIndexCacheKeepsLatestRevisionAndBoundsRetainedPayload(t *testing.T)
 	index.publishCache(&workCache{node: "owner", revision: 9})
 	if current := index.cached.Load(); current != ascending {
 		t.Fatalf("older reader overwrote revision %d", ascending.revision)
+	}
+}
+
+func TestWorkIndexV2ExpandedColdRowsAndMarkerInvalidation(t *testing.T) {
+	ctx := context.Background()
+	store, defaults, owner, _ := tickWorkFixture(t, true)
+	expanded, err := store.EnsureRevisionedWorkIndexWithCacheRows(ctx, mesh.MaxWorkCacheRows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const count = maxWorkCacheRows + 1
+	spec := entity.Spec{Kind: "city", Position: foundation.Vec2{X: 1},
+		Components: map[string]entity.Component{"owner": {Data: []byte("original")}}}
+	var last Record
+	for range count {
+		last, err = store.Create(ctx, owner, spec)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	sample := func(index *WorkIndex, exactRequests int) WorkSnapshot {
+		t.Helper()
+		work, _, stats, err := index.ListForTick(ctx, owner, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(work.Records) != count || len(work.Indexed) != count || stats.MarkerRows != count ||
+			stats.CanonicalRequests != exactRequests {
+			t.Fatalf("records=%d indexed=%d markers=%d exact requests=%d, want %d/%d/%d/%d",
+				len(work.Records), len(work.Indexed), stats.MarkerRows, stats.CanonicalRequests,
+				count, count, count, exactRequests)
+		}
+		return work
+	}
+	const coldRequests = (count + authoritykv.MaxReadBatch - 1) / authoritykv.MaxReadBatch
+	sample(defaults, coldRequests)
+	sample(defaults, 1)
+	sample(expanded, coldRequests)
+	warm := sample(expanded, 0)
+	cached := warm.Records[count-1]
+	if cached.Authority != last.Authority || cached.Revision != last.Revision {
+		t.Fatal("record beyond the default limit was not retained under the same authority")
+	}
+	// Borrowers of a cache hit may mutate their copies.
+	cached.State.Components["owner"].Data[0] = 'x'
+	unchanged := sample(expanded, 0)
+	if got := string(unchanged.Records[count-1].State.Components["owner"].Data); got != "original" {
+		t.Fatalf("cache hit leaked a borrower mutation: %q", got)
+	}
+
+	updated, err := entity.Restore(last.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := updated.Apply(entity.Command{Target: last.Authority.Entity, Kind: entity.SetComponent,
+		Key: "owner", Component: entity.Component{Data: []byte("next")}}); err != nil {
+		t.Fatal(err)
+	}
+	committed, err := store.Commit(ctx, owner, last, Update{State: updated.Snapshot()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := sample(expanded, 1)
+	loaded := after.Records[count-1]
+	if loaded.Authority != last.Authority || loaded.Revision != committed.Revision || loaded.Revision <= cached.Revision ||
+		string(loaded.State.Components["owner"].Data) != "next" {
+		t.Fatal("new marker did not require a canonical refresh of the expanded cache")
+	}
+	sample(expanded, 0)
+}
+
+func TestWorkIndexV2ExpandedRowsKeepOriginalByteLimit(t *testing.T) {
+	cache := workCache{rowLimit: mesh.MaxWorkCacheRows}
+	if !cache.remember(1, cachedWorkRow{size: maxWorkCacheBytes}) ||
+		cache.remember(2, cachedWorkRow{size: 1}) {
+		t.Fatal("expanded row limit changed the byte budget")
 	}
 }

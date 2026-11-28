@@ -21,6 +21,7 @@ type workCache struct {
 	revision int64
 	rows     map[foundation.EntityID]cachedWorkRow
 	bytes    int
+	rowLimit int
 	trackHot bool
 	markers  int
 	hot      []foundation.EntityID
@@ -55,7 +56,11 @@ func copySnapshot(state entity.Snapshot) entity.Snapshot {
 }
 
 func (c *workCache) remember(id foundation.EntityID, entry cachedWorkRow) bool {
-	if len(c.rows) >= maxWorkCacheRows || entry.size > maxWorkCacheBytes-c.bytes {
+	rowLimit := c.rowLimit
+	if rowLimit == 0 {
+		rowLimit = maxWorkCacheRows
+	}
+	if len(c.rows) >= rowLimit || entry.size > maxWorkCacheBytes-c.bytes {
 		return false
 	}
 	if c.rows == nil {

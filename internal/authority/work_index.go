@@ -84,6 +84,7 @@ func (s *Store) workUpdates(dst []authoritykv.Write, before workRecipients, afte
 type WorkIndex struct {
 	store       *Store
 	revisioned  bool
+	cacheRows   int
 	cached      atomic.Pointer[workCache]
 	motionHints atomic.Pointer[motionHintBatch]
 }
@@ -188,7 +189,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		if old != nil && (old.node != node || old.revision > revision) {
 			old = nil
 		}
-		next = &workCache{node: node, revision: revision, trackHot: trackHot, markers: len(result.Indexed)}
+		next = &workCache{node: node, revision: revision, trackHot: trackHot, markers: len(result.Indexed), rowLimit: w.cacheRows}
 	}
 	exact := make([]int, 0, len(result.Indexed))
 	var retained []int

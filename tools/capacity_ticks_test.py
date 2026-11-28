@@ -183,6 +183,28 @@ dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 2
         })
         self.assertEqual(metrics["attempts"], 20)
 
+    def test_work_tick_items_serialize_exact_optional_counts(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        self.assertNotIn("work_tick_items", _worker_metrics(tick))
+        items = (
+            b'dwe_world_work_tick_sample_items_total{kind="marker_rows"} 9007199254740993\n'
+            b'dwe_world_work_tick_sample_items_total{kind="canonical_requests"} 18446744073709551616\n'
+            b'dwe_world_work_tick_sample_items_total{kind="canonical_requested_keys"} 3\n'
+            b'dwe_world_work_tick_sample_items_total{kind="canonical_values"} 2\n'
+        )
+        stop = Event()
+        output = StringIO()
+
+        def fetch(_worker):
+            stop.set()
+            return tick + items
+
+        _sample(output, ("node-0",), .1, stop, fetch, str)
+        self.assertEqual(json.loads(output.getvalue())["work_tick_items"], {
+            "marker_rows": 9007199254740993, "canonical_requests": None,
+            "canonical_requested_keys": 3, "canonical_values": 2,
+        })
+
     def test_replica_lease_gauges_are_optional_and_preserve_zero(self):
         tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
         self.assertNotIn("replica_leases", _worker_metrics(tick))

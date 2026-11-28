@@ -110,6 +110,9 @@ def mesh_config(count, scenario, args):
             config["hybrid_event_interval"] = interval
             if getattr(args, "hybrid_coalesce_due", False):
                 config["hybrid_coalesce_due"] = True
+    cache_rows = getattr(args, "work_cache_rows", 0)
+    if cache_rows:
+        config["work_cache_rows"] = cache_rows
     return config
 
 
@@ -300,6 +303,9 @@ def run_case(args, scenario, workers, binaries):
                     report["hybrid_event_interval_ns"] = settings["hybrid_event_interval"]
                     if settings.get("hybrid_coalesce_due"):
                         report["hybrid_coalesce_due"] = True
+                if "work_cache_rows" in settings:
+                    report["work_cache_rows"] = settings["work_cache_rows"]
+                if "hybrid_event_interval" in settings or "work_cache_rows" in settings:
                     (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
                 if completed.returncode != 0:
@@ -362,6 +368,8 @@ def main():
     parser.add_argument("--npc-patrol", action="store_true", help="enable patrol for background MMO NPCs")
     parser.add_argument("--scoped-work-index", action="store_true", help="read durable tick records by Worker ownership")
     parser.add_argument("--revisioned-work-index", action="store_true", help="enable revisioned cold record reuse in the temporary store")
+    parser.add_argument("--work-cache-rows", type=int, default=0,
+                        help="override the revisioned Worker cold cache row limit (1–16384, 0 uses the default)")
     parser.add_argument("--fused-work-tick-read", action="store_true",
                         help="combine bounded work-index and authority reads (requires --revisioned-work-index)")
     parser.add_argument("--revision-hinted-work-tick-read", action="store_true",
@@ -394,6 +402,8 @@ def main():
         parser.error("--etcd-retention-seconds must be positive")
     if args.etcd_quota_backend_bytes is not None and args.etcd_quota_backend_bytes <= 0:
         parser.error("--etcd-quota-backend-bytes must be positive")
+    if not 0 <= args.work_cache_rows <= 16384 or (args.work_cache_rows and not args.revisioned_work_index):
+        parser.error("--work-cache-rows must be zero or 1–16384 with --revisioned-work-index")
     if args.fused_work_tick_read and not args.revisioned_work_index:
         parser.error("--fused-work-tick-read requires --revisioned-work-index")
     if args.revision_hinted_work_tick_read and not args.fused_work_tick_read:

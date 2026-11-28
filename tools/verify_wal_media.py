@@ -2,7 +2,7 @@
 """Independently check fixed-offer WAL crossover evidence from capacity artifacts."""
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from decimal import Decimal, ROUND_CEILING, localcontext
 from fractions import Fraction
 import hashlib
@@ -183,13 +183,20 @@ def histogram(samples, stem):
             'last_count': snapshots[-1][2], 'first_sum_seconds': snapshots[0][3], 'last_sum_seconds': snapshots[-1][3]}
 
 
-def storage_samples(capacity, start, end):
+def storage_samples(capacity, start, end, *, allow_partial_process=False):
     manifest = read(capacity / 'resource-observation.json')
-    require(manifest['status'] == 'captured' and not manifest['memory_budget_exhausted'] and
+    status = manifest['status']
+    optional_process_loss = (allow_partial_process and status == 'partial' and
+                             'process' in manifest['periods_ms'])
+    require((status == 'captured' or optional_process_loss) and not manifest['memory_budget_exhausted'] and
             (manifest['workload_started_unix_ns'], manifest['workload_ended_unix_ns']) == (start, end) and
             manifest['marker_unix_ns'] == start, 'partial or inconsistent resource observation')
     by_voter = defaultdict(list)
+    process_samples = []
     for row in rows(capacity / 'resource-samples.jsonl'):
+        if allow_partial_process and row['kind'] == 'process':
+            require(in_window(row, start, end), 'process sampling outside workload')
+            process_samples.append(row)
         if row['kind'] != 'etcd':
             continue
         require('error' not in row and in_window(row, start, end), 'etcd scrape error or outside workload')
@@ -213,8 +220,27 @@ def storage_samples(capacity, start, end):
         }
     leaders = [voter for voter, value in result.items() if value['role'] == 'leader']
     require(len(leaders) == 1, 'role series lacks one stable leader')
-    return {'leader': leaders[0], 'voters': result, 'role_columns': list(ROLE_SERIES),
-            'process_limits': manifest['process_limits'], 'host': manifest['host']}
+    evidence = {'leader': leaders[0], 'voters': result, 'role_columns': list(ROLE_SERIES),
+                'process_limits': manifest['process_limits'], 'host': manifest['host']}
+    if allow_partial_process:
+        errors = Counter(row['error'] for row in process_samples if 'error' in row)
+        missing = sum(len(row.get('missing', ())) for row in process_samples)
+        present = Counter(
+            process['name'] for row in process_samples if 'error' not in row for process in row['processes'])
+        coverage = manifest['coverage']['process']
+        require(set(present) <= set(coverage) and all(present[name] == value for name, value in coverage.items()) and
+                sum(errors.values()) == manifest['in_window_errors'] and
+                missing == manifest['missing_process_observations'] and
+                sum(len(samples) for samples in by_voter.values()) + len(process_samples) == manifest['in_window'],
+                'process sampling differs from the resource manifest')
+        lost_process = bool(errors or missing or not all(coverage.values()))
+        require(lost_process == optional_process_loss, 'resource status differs from verified process coverage')
+        evidence['process_capture'] = {
+            'status': status, 'rows': len(process_samples), 'errors': dict(errors), 'coverage': coverage,
+            'missing_observations': missing,
+            'sources': dict(Counter(row.get('sample_source', 'ps') for row in process_samples if 'error' not in row)),
+        }
+    return evidence
 
 
 def check_cluster(capacity, layout, fixture):

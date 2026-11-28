@@ -81,6 +81,49 @@ class CapacityResourceTests(unittest.TestCase):
             {"name": "node-0", "role": "worker", "pid": 81, "cpu_time_ns": 86_402_000_000_000, "rss_bytes": 4096},
         ])
 
+    def test_linux_proc_fallback_handles_comm_ticks_pages_and_process_exit(self):
+        status = iter([None, 0])
+        snapshots = [
+            resources.ResourceTarget("capacity-0", "etcd", self.process(14)),
+            resources.ResourceTarget("node-0", "worker", SimpleNamespace(pid=81, poll=lambda: next(status))),
+            resources.ResourceTarget("bot", "bot", self.process(91)),
+        ]
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            for pid in (14, 81):
+                path = root / str(pid)
+                path.mkdir()
+                values = ["0"] * 27
+                values[0], values[11], values[12], values[21] = "S", "225", "75", "7"
+                (path / "stat").write_bytes(f"{pid} (odd name ) and (more) ".encode() + " ".join(values).encode())
+            with (patch.object(resources.subprocess, "run", return_value=subprocess.CompletedProcess(
+                    [], 1, "", "unsupported ps format")),
+                  patch.object(resources.platform, "system", return_value="Linux"),
+                  patch.object(resources, "_PROC_ROOT", root),
+                  patch.object(resources.os, "sysconf", side_effect={"SC_CLK_TCK": 250, "SC_PAGE_SIZE": 16384}.get)):
+                got = resources.process_metrics(snapshots)
+        self.assertEqual(got, {
+            "sample_source": "linux_proc", "missing": ["node-0", "bot"],
+            "processes": [{"name": "capacity-0", "role": "etcd", "pid": 14,
+                           "cpu_time_ns": 1_200_000_000, "rss_bytes": 114_688}],
+        })
+
+    def test_linux_proc_fallback_rejects_mismatched_pid_and_preserves_darwin_error(self):
+        targets = [resources.ResourceTarget("node-0", "worker", self.process(14))]
+        with (TemporaryDirectory() as temp,
+              patch.object(resources.subprocess, "run", side_effect=FileNotFoundError("ps")),
+              patch.object(resources.platform, "system", return_value="Linux") as system,
+              patch.object(resources.os, "sysconf", return_value=100)):
+            root = Path(temp)
+            path = root / "14"
+            path.mkdir()
+            (path / "stat").write_bytes(b"15 (other) R " + b"0 " * 27)
+            with patch.object(resources, "_PROC_ROOT", root), self.assertRaisesRegex(ValueError, "invalid Linux"):
+                resources.process_metrics(targets)
+            system.return_value = "Darwin"
+            with self.assertRaises(FileNotFoundError):
+                resources.process_metrics(targets)
+
     def test_etcd_probe_keeps_only_storage_and_process_series(self):
         body = (
             b"# HELP etcd_disk_wal_fsync_duration_seconds duration\n"

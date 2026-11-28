@@ -9,6 +9,7 @@ from http.client import HTTPException
 import json
 import math
 import os
+from pathlib import Path
 import platform
 import subprocess
 from threading import Event, Thread
@@ -23,6 +24,8 @@ _MAX_INTERVAL_MS = 60000
 _METRICS_BYTES = 512 << 10
 _EVIDENCE_BYTES = 16 << 20
 _PROBE_TIMEOUT = 0.3
+_PROC_ROOT = Path("/proc")
+_PROC_STAT_BYTES = 4096
 _ETCD_SERIES = {
     "etcd_server_has_leader",
     "etcd_server_is_leader",
@@ -163,10 +166,7 @@ def _cpu_time_ns(value):
         raise ValueError("invalid process CPU clock") from err
 
 
-def process_metrics(targets):
-    live = {target.process.pid: target for target in targets if target.process.poll() is None}
-    if not live:
-        return {"processes": [], "missing": [target.name for target in targets]}
+def _ps_process_records(live):
     selected = ",".join(map(str, live))
     output = subprocess.run(["ps", "-p", selected, "-o", "pid=", "-o", "time=", "-o", "rss="],
                             capture_output=True, text=True, timeout=_PROBE_TIMEOUT,
@@ -185,7 +185,51 @@ def process_metrics(targets):
             records.append({"name": target.name, "role": target.role, "pid": pid,
                             "cpu_time_ns": _cpu_time_ns(elapsed), "rss_bytes": rss * 1024})
             seen.add(pid)
-    return {"processes": records, "missing": [target.name for target in targets if target.process.pid not in seen]}
+    return records
+
+
+def _linux_process_records(live):
+    ticks = os.sysconf("SC_CLK_TCK")
+    pages = os.sysconf("SC_PAGE_SIZE")
+    if ticks <= 0 or pages <= 0:
+        raise ValueError("invalid Linux process clock or page size")
+    records = []
+    for pid, target in live.items():
+        try:
+            with (_PROC_ROOT / str(pid) / "stat").open("rb") as stream:
+                raw = stream.read(_PROC_STAT_BYTES + 1)
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+        if target.process.poll() is not None:
+            continue
+        # comm is enclosed in parentheses and can itself contain spaces and
+        # parentheses. The remaining stat fields start at field 3 (state).
+        command, marker, fields = raw.rpartition(b") ")
+        fields = fields.split()
+        if len(raw) > _PROC_STAT_BYTES or not marker or not command.startswith(f"{pid} (".encode()) or len(fields) < 22:
+            raise ValueError("invalid Linux process metrics row")
+        user, system, rss = int(fields[11]), int(fields[12]), int(fields[21])
+        if min(user, system, rss) < 0:
+            raise ValueError("negative Linux process metrics")
+        records.append({"name": target.name, "role": target.role, "pid": pid,
+                        "cpu_time_ns": (user + system) * 1_000_000_000 // ticks, "rss_bytes": rss * pages})
+    return records
+
+
+def process_metrics(targets):
+    live = {target.process.pid: target for target in targets if target.process.poll() is None}
+    result = {}
+    records = []
+    if live:
+        try:
+            records = _ps_process_records(live)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            if platform.system() != "Linux":
+                raise
+            records = _linux_process_records(live)
+            result["sample_source"] = "linux_proc"
+    seen = {record["pid"] for record in records}
+    return {**result, "processes": records, "missing": [target.name for target in targets if target.process.pid not in seen]}
 
 
 def _sample(capture, kind, probe, name=None):

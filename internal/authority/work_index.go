@@ -156,6 +156,10 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	} else if trackHot {
 		prior = w.cached.Load()
 		fused, err = w.readFusedWork(ctx, prefix, tickTopology, prior, stats)
+		if err == nil && fused.revision == 0 && tickTopology.stickyMotionWatch && prior != nil &&
+			prior.node == node && len(prior.hot) > maxFusedWorkHot {
+			markerDelta, err = w.readWorkMarkerWatch(ctx, prefix, node, stats, true)
+		}
 	}
 	values, revision := fused.markers, fused.revision
 	if markerDelta.proved {
@@ -304,7 +308,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		if tickTopology != nil && len(exact) != 0 {
 			lastKey := s.recordKey(result.Indexed[exact[len(exact)-1]])
 			readExact = tickTopology.captureFinalBatch(readExact, lastKey)
-		} else if markerDelta.proved {
+		} else if trackMarkers && markerDelta.proved {
 			if err := tickTopology.captureMarkerControls(markerDelta.snapshot.Exact, markerDelta.snapshot.Revision); err != nil {
 				return WorkSnapshot{}, err
 			}

@@ -159,7 +159,7 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 	fmt.Fprintf(out, "%s{kind=\"departures_proved_absent\"} %d\n", markerDelta, m.markerDeparturesProvedAbsent.Load())
 
 	if attempted := m.markerWatchAttempts.Load(); attempted != 0 {
-		io.WriteString(out, "# HELP "+markerWatch+" Event marker Watch proof outcomes and applied changes.\n# TYPE "+markerWatch+" counter\n")
+		io.WriteString(out, "# HELP "+markerWatch+" Work marker Watch proof outcomes and applied changes.\n# TYPE "+markerWatch+" counter\n")
 		fmt.Fprintf(out, "%s{kind=\"attempted_reads\"} %d\n", markerWatch, attempted)
 		fmt.Fprintf(out, "%s{kind=\"proved_reads\"} %d\n", markerWatch, m.markerWatchProofs.Load())
 		fmt.Fprintf(out, "%s{kind=\"fallback_reads\"} %d\n", markerWatch, m.markerWatchFallbacks.Load())

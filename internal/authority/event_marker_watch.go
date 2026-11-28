@@ -12,7 +12,14 @@ import (
 	"distributed_world_engine/internal/authoritykv"
 )
 
-const eventMarkerWatchRetry = 5 * time.Second
+const (
+	eventMarkerWatchRetry = 5 * time.Second
+
+	// Fixed motion holds the motion lock throughout sampling. Bound Watch
+	// overhead even when a replacement cursor needs to load its baseline.
+	stickyMotionWatchSeedBudget = 15 * time.Millisecond
+	stickyMotionWatchBudget     = 6 * time.Millisecond
+)
 
 var errEventMarkerWatchCluster = errors.New("event work watch cluster changed")
 
@@ -60,11 +67,23 @@ func (w *WorkIndex) StartEventMarkerWatch(ctx context.Context, node foundation.N
 }
 
 func (w *WorkIndex) readEventMarkerWatch(ctx context.Context, prefix string, node foundation.NodeID, stats *WorkTickSampleStats) (eventMarkerRead, error) {
+	return w.readWorkMarkerWatch(ctx, prefix, node, stats, false)
+}
+
+func (w *WorkIndex) readWorkMarkerWatch(ctx context.Context, prefix string, node foundation.NodeID, stats *WorkTickSampleStats,
+	stickyMotion bool,
+) (eventMarkerRead, error) {
 	state := w.markerWatch.Load()
 	if state == nil || state.node != node {
 		return eventMarkerRead{}, nil
 	}
-	state.mu.Lock()
+	if stickyMotion {
+		if !state.mu.TryLock() {
+			return eventMarkerRead{}, nil
+		}
+	} else {
+		state.mu.Lock()
+	}
 	defer state.mu.Unlock()
 	if state.clusterChanged {
 		return eventMarkerRead{}, errors.Join(ErrWorkIndexSchema, errEventMarkerWatchCluster)
@@ -74,7 +93,17 @@ func (w *WorkIndex) readEventMarkerWatch(ctx context.Context, prefix string, nod
 	}
 	stats.MarkerWatchAttempts++
 	started := time.Now()
-	snapshot, deletes, events, err := state.sample(ctx, prefix, []string{w.store.memberKey(node), w.store.topologyKey()})
+	proofCtx := ctx
+	if stickyMotion {
+		budget := stickyMotionWatchBudget
+		if state.stream == nil {
+			budget = stickyMotionWatchSeedBudget
+		}
+		var cancel context.CancelFunc
+		proofCtx, cancel = context.WithTimeout(ctx, budget)
+		defer cancel()
+	}
+	snapshot, deletes, events, err := state.sample(proofCtx, prefix, []string{w.store.memberKey(node), w.store.topologyKey()})
 	stats.MarkerRead += time.Since(started)
 	if err != nil {
 		state.close()

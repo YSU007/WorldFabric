@@ -50,7 +50,7 @@ def platform():
     return result
 
 
-def build_bins(staging, etcd_dir, docker_platform):
+def build_bins(staging, etcd_dir, docker_platform, *, extra_commands=()):
     arch = docker_platform.partition("/")[2]
     binary = staging / "bin"
     binary.mkdir(mode=0o700)
@@ -60,7 +60,7 @@ def build_bins(staging, etcd_dir, docker_platform):
         shutil.copy2(vendor, binary / name)
     env = {**os.environ, "GOOS": "linux", "GOARCH": arch, "CGO_ENABLED": "0"}
     run("go", "build", "-trimpath", "-o", str(binary) + os.sep, "./cmd/worldd", "./cmd/gatewayd", "./cmd/worldctl",
-        env=env, timeout=120)
+        *extra_commands, env=env, timeout=120)
     return binary
 
 
@@ -101,9 +101,9 @@ class Bridge:
         require(re.fullmatch(r"[0-9a-f]{64}", cid), f"{name} did not return a unique Docker container ID")
         self.ids[name] = cid
 
-    def start_audit(self, subnet, scratch, *, extra_mounts=()):
+    def start_audit(self, subnet, scratch, *, extra_mounts=(), lifetime=300):
         alias, address = "audit.dwe.example", str(subnet.network_address + 40)
-        self.start("audit", alias, address, ("/bin/sleep", "300"), mounts=(
+        self.start("audit", alias, address, ("/bin/sleep", str(lifetime)), mounts=(
             mount("bind", ROOT / "tools", "/tools", "readonly"), mount("bind", scratch / "audit", "/audit", "readonly"),
             *extra_mounts,
         ), options=("--env", "SSL_CERT_FILE=/audit/http-ca.pem", "--env", "PYTHONDONTWRITEBYTECODE=1"))
@@ -197,7 +197,7 @@ def write_marker(path, nonce):
     temporary.replace(path)
 
 
-def gateway_fault(bridge, roles, mesh, stores, output):
+def gateway_fault(bridge, roles, mesh, stores, output, *, observe=None):
     source, standby = roles["west"], roles["spare-west"]
     source_url, standby_url = f"https://{source.alias}:8443", f"https://{standby.alias}:8443"
     directory = output / "gateway-fault"
@@ -218,10 +218,16 @@ def gateway_fault(bridge, roles, mesh, stores, output):
             expected = {"nonce": nonce, "source": source.name, "successor": standby.name,
                         "source_endpoint": source_url, "successor_endpoint": standby_url}
             require(all(armed[key] == value for key, value in expected.items()), "Gateway armed a different fault")
+            if observe is not None:
+                observe("armed", armed)
             write_marker(directory / "fault-request", nonce)
             permit = marker(directory / "fault-permit.json", process)
             require(all(permit[key] == value for key, value in expected.items()), "Gateway permit covers a different fault")
+            if observe is not None:
+                observe("permitted", permit)
             fault = bridge.kill(source.name)
+            if observe is not None:
+                observe("killed", fault)
             write_marker(directory / "fault-applied", nonce)
             require(process.wait(timeout=50) == 0, "Gateway recovery probe failed; see gateway-probe.log")
         finally:
@@ -229,6 +235,8 @@ def gateway_fault(bridge, roles, mesh, stores, output):
                 process.kill()
     verified = verify_run(directory, world=mesh["world"], space=mesh["space"])
     save_json(output / "gateway-verification.json", verified)
+    if observe is not None:
+        observe("verified", verified)
     return {"fault": fault, "timings": verified["timings"], "receipt_evidence": verified["receipt_evidence"]}
 
 

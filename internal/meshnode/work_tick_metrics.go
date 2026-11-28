@@ -149,7 +149,7 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 	fmt.Fprintf(out, "%s{kind=\"candidate_rows\"} %d\n", hints, m.revisionHintCandidates.Load())
 	fmt.Fprintf(out, "%s{kind=\"verified_rows\"} %d\n", hints, m.revisionHintVerified.Load())
 
-	io.WriteString(out, "# HELP "+markerDelta+" Event marker proof outcomes, prefix rows and exact departure checks.\n# TYPE "+markerDelta+" counter\n")
+	io.WriteString(out, "# HELP "+markerDelta+" Work marker proof outcomes, prefix rows and exact departure checks.\n# TYPE "+markerDelta+" counter\n")
 	fmt.Fprintf(out, "%s{kind=\"attempted_reads\"} %d\n", markerDelta, m.markerDeltaAttempts.Load())
 	fmt.Fprintf(out, "%s{kind=\"proved_reads\"} %d\n", markerDelta, m.markerDeltaProofs.Load())
 	fmt.Fprintf(out, "%s{kind=\"fallback_reads\"} %d\n", markerDelta, m.markerDeltaFallbacks.Load())

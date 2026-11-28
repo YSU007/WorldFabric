@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -26,6 +27,7 @@ type eventDeadlinePipeline struct {
 	pulses, windowBackpressure                atomic.Uint64
 	completed, failed, coalesced, unavailable atomic.Uint64
 	acceptedJobs, duplicateRows               atomic.Uint64
+	suppressedBeforeRead                      atomic.Uint64
 	startedJobs, finishedJobs                 atomic.Uint64
 	jobWait                                   durationHistogram
 }
@@ -71,6 +73,18 @@ func (p *eventDeadlinePipeline) finishJob() {
 	<-p.jobSlots
 }
 
+// snapshotReservations copies the bounded set without holding the scheduler
+// mutex during storage reads. Completions may release a reservation after
+// this snapshot; those keys remain eligible on a later sample.
+func (p *eventDeadlinePipeline) snapshotReservations() map[foundation.EntityID]struct{} {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.inflight) == 0 {
+		return nil
+	}
+	return maps.Clone(p.inflight)
+}
+
 // reserve removes rows owned by earlier windows, even when a newer read
 // no longer needs to run their job. Reservations last through publication.
 // Only the serial sampler calls this method, so accepted work follows cutoff order.
@@ -79,7 +93,7 @@ func (p *eventDeadlinePipeline) reserve(sample *deadlineTickSample) ([]foundatio
 	defer p.mu.Unlock()
 	records, jobs := sample.records[:0], sample.jobs[:0]
 	ids := make([]foundation.EntityID, 0, len(sample.jobs))
-	nextJob, duplicates := 0, 0
+	nextJob, duplicates := 0, sample.reservedRows
 	for i, record := range sample.records {
 		isJob := nextJob < len(sample.jobs) && sample.jobs[nextJob] == i
 		if isJob {
@@ -100,6 +114,7 @@ func (p *eventDeadlinePipeline) reserve(sample *deadlineTickSample) ([]foundatio
 	sample.records, sample.jobs = records, jobs
 	p.acceptedJobs.Add(uint64(len(ids)))
 	p.duplicateRows.Add(uint64(duplicates))
+	p.suppressedBeforeRead.Add(uint64(sample.reservedRows))
 	return ids, duplicates != 0 && len(ids) == 0
 }
 
@@ -158,7 +173,11 @@ func (n *Node) runEventDeadlinePulses(ctx context.Context, pulses <-chan time.Ti
 			}
 			n.load.movementTick.lag.Store(int64(started.Sub(due)))
 			tickCtx, endTick := telemetry.StartWorkerSpan(ctx, "world.tick")
-			sample, err := n.sampleDeadlineTick(tickCtx, tickCombined)
+			var reserved map[foundation.EntityID]struct{}
+			if n.config.EventDeadlinePipelineSelective {
+				reserved = p.snapshotReservations()
+			}
+			sample, err := n.sampleDeadlineTick(tickCtx, tickCombined, reserved)
 			if err != nil {
 				endTick(err)
 				n.finishEventDeadlineWindow(ctx, started, false, err)
@@ -222,6 +241,7 @@ func (p *eventDeadlinePipeline) writeMetrics(out io.Writer) {
 		{"unavailable", &p.unavailable},
 		{"accepted_jobs", &p.acceptedJobs},
 		{"duplicate_rows", &p.duplicateRows},
+		{"canonical_rows_suppressed", &p.suppressedBeforeRead},
 		{"started_jobs", &p.startedJobs},
 		{"finished_jobs", &p.finishedJobs},
 	} {

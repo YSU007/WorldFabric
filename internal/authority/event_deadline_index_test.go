@@ -3,6 +3,7 @@ package authority
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ type deadlineIndexKV struct {
 	lose        func([]authoritykv.Write) bool
 	beforeExact func()
 	bounded     bool
+	exactKeys   []string
 }
 
 func (k *deadlineIndexKV) Transact(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, error) {
@@ -43,6 +45,7 @@ func (k *deadlineIndexKV) GetMany(ctx context.Context, keys []string) ([]authori
 		k.beforeExact = nil
 		hook()
 	}
+	k.exactKeys = append(k.exactKeys, keys...)
 	return k.Memory.GetMany(ctx, keys)
 }
 
@@ -290,5 +293,145 @@ func TestDeadlineIndexReassignsTimedRecordWithGeometry(t *testing.T) {
 	}
 	if _, err := store.Commit(ctx, west, old, Update{State: old.State}); !errors.Is(err, ErrFenced) {
 		t.Fatalf("former owner settled deadline: %v", err)
+	}
+}
+
+func TestDeadlineIndexSkipsReservedCanonicalReadsAndAdvancesRawPage(t *testing.T) {
+	ctx := context.Background()
+	kv := &deadlineIndexKV{Memory: authoritykv.NewMemory(), bounded: true}
+	store, index, source, _ := openDeadlineActors(t, kv)
+	due := time.Unix(920, 0)
+	var byCreation []Record
+	for _, seconds := range []int{2, 0, 1, 3} {
+		row := addTimer(t, store, source, createAt(t, store, source, 2))
+		timer := row.Timers[0]
+		timer.At = due.Add(time.Duration(seconds) * time.Second)
+		row, err := store.Commit(ctx, source, row, Update{State: row.State, Timers: []Timer{timer}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		byCreation = append(byCreation, row)
+	}
+	early := []foundation.EntityID{byCreation[1].Authority.Entity, byCreation[2].Authority.Entity}
+	late := []foundation.EntityID{byCreation[0].Authority.Entity, byCreation[3].Authority.Entity}
+	reserved := map[foundation.EntityID]struct{}{early[0]: {}, early[1]: {}}
+	next := func(clock time.Time, skip map[foundation.EntityID]struct{}) EventCandidates {
+		t.Helper()
+		kv.exactKeys = nil
+		var result EventCandidates
+		var err error
+		if skip == nil {
+			result, err = index.ListEventCandidates(ctx, source, clock)
+		} else {
+			result, err = index.ListUnreservedEventCandidates(ctx, source, clock, skip)
+		}
+		if err != nil || result.Topology == nil || result.Revision == 0 {
+			t.Fatalf("selected candidate page lacked valid control proof: %+v %v", result, err)
+		}
+		return result
+	}
+	expect := func(result EventCandidates, oldest time.Time, omitted int, ids []foundation.EntityID) {
+		t.Helper()
+		var actual []foundation.EntityID
+		var expectedReads []string
+		for _, row := range result.Records {
+			actual = append(actual, row.Authority.Entity)
+		}
+		for _, id := range ids {
+			expectedReads = append(expectedReads, store.recordKey(id))
+		}
+		if result.DeadlineRows != omitted+len(ids) || result.RecoveryRows != 0 || result.ReservedRows != omitted ||
+			!result.OldestDue.Equal(oldest) || !slices.Equal(actual, ids) || !slices.Equal(kv.exactKeys, expectedReads) {
+			t.Fatalf("deadlines=%d recovery=%d reserved=%d oldest=%s ids=%v keys=%v",
+				result.DeadlineRows, result.RecoveryRows, result.ReservedRows, result.OldestDue, actual, kv.exactKeys)
+		}
+	}
+
+	through := due.Add(5 * time.Second)
+	expect(next(through, reserved), due, 2, nil)
+	expect(next(through, reserved), due.Add(2*time.Second), 0, late)
+	expect(next(through, nil), due, 0, early)
+
+	// Use a fresh handle to prove that an empty due range is distinguishable
+	// from a nonempty page with no remaining canonical reads.
+	var err error
+	index, err = store.EnsureEventDeadlineWorkIndex(ctx, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expect(next(due.Add(-time.Nanosecond), reserved), time.Time{}, 0, nil)
+}
+
+func TestDeadlineIndexSelectiveReadPreservesReadyRecipientAndExpiredSourceFence(t *testing.T) {
+	ctx := context.Background()
+	kv := &deadlineIndexKV{Memory: authoritykv.NewMemory()}
+	store, index, source, target := openDeadlineActors(t, kv)
+	row := addTimer(t, store, source, createAt(t, store, source, 3))
+	id, cutoff := row.Authority.Entity, row.Timers[0].At
+	next := Timer{ID: "later", At: cutoff.Add(time.Minute), Command: entity.Command{
+		Kind: entity.Move, Target: id, Vector: foundation.Vec2{X: 17},
+	}}
+	row, err := store.Commit(ctx, source, row, Update{State: row.State, Timers: append(row.Timers, next)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := row.Timers[0].FiringKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	move := transfer(row, target, "selective-recover")
+	move.Timers, move.Key, move.Effect = []Timer{next}, &key, &row.Timers[0].Command
+	topology, err := store.TopologyState(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.BeginDueTimerTransfer(ctx, source, row, move, cutoff, topology.Revision); err != nil {
+		t.Fatal(err)
+	}
+	reserved := map[foundation.EntityID]struct{}{id: {}}
+	kv.exactKeys = nil
+	preparing, err := index.ListUnreservedEventCandidates(ctx, target, cutoff, reserved)
+	if err != nil || preparing.RecoveryRows != 0 || preparing.ReservedRows != 0 || len(kv.exactKeys) != 0 {
+		t.Fatalf("only the current owner may recover before Ready: %+v %v", preparing, err)
+	}
+	advance(t, store, target, id, move.ID, TargetReady)
+	kv.exactKeys = nil
+	suppressed, err := index.ListUnreservedEventCandidates(ctx, source, cutoff, reserved)
+	if err != nil || suppressed.RecoveryRows != 1 || suppressed.ReservedRows != 1 || len(kv.exactKeys) != 0 {
+		t.Fatalf("source reread an already reserved Ready record: %+v %v", suppressed, err)
+	}
+
+	// Model the committed effects of source lease expiry in the Memory
+	// fixture: its member key is gone and its original lease proof persists.
+	ok, err := kv.Transact(ctx, nil, []authoritykv.Write{
+		{Key: store.memberKey(source.Node), Delete: true},
+		{Key: store.leasedMemberKey(source.Node), Data: []byte(source.Incarnation)},
+	})
+	if err != nil || !ok {
+		t.Fatalf("expire source fixture: %t %v", ok, err)
+	}
+	kv.exactKeys = nil
+	if _, err := index.ListUnreservedEventCandidates(ctx, source, cutoff, reserved); !errors.Is(err, ErrNoMember) || len(kv.exactKeys) != 0 {
+		t.Fatalf("fully suppressed page bypassed source membership check: %v", err)
+	}
+	ready, err := index.ListUnreservedEventCandidates(ctx, target, cutoff, nil)
+	if err != nil || ready.RecoveryRows != 1 || ready.ReservedRows != 0 || len(ready.Records) != 1 ||
+		ready.Records[0].Authority != row.Authority || ready.Records[0].Migration.Stage != TargetReady ||
+		!slices.Equal(kv.exactKeys, []string{store.recordKey(id)}) {
+		t.Fatalf("the target could not observe its own Ready recovery: %+v %v keys=%v", ready, err, kv.exactKeys)
+	}
+	advance(t, store, target, id, move.ID, Recovering)
+	committed := advance(t, store, target, id, move.ID, Committed)
+	if committed.Authority.Node != target.Node || committed.Fencing == row.Fencing {
+		t.Fatal("lease expiry did not permit the fenced target ownership change")
+	}
+	kv.exactKeys = nil
+	remaining, err := index.ListUnreservedEventCandidates(ctx, target, next.At, nil)
+	if err != nil || remaining.DeadlineRows != 1 || remaining.RecoveryRows != 0 || len(remaining.Records) != 1 ||
+		!remaining.Records[0].Timers[0].At.Equal(next.At) || !slices.Equal(kv.exactKeys, []string{store.recordKey(id)}) {
+		t.Fatalf("remaining deadline was not selected after the Ready handoff: %+v %v", remaining, err)
+	}
+	if found, err := store.LookupReceipt(ctx, id, key); err != nil || !found {
+		t.Fatalf("the original timer receipt did not survive: %t %v", found, err)
 	}
 }

@@ -35,6 +35,7 @@ type EventCandidates struct {
 	Topology     *WorkTickTopology
 	DeadlineRows int
 	RecoveryRows int
+	ReservedRows int       // validated raw rows excluded before canonical reads
 	OldestDue    time.Time // earliest deadline in this page
 }
 
@@ -42,6 +43,22 @@ type EventCandidates struct {
 // after its last key next time so a blocked head cannot starve later work.
 // The cursors are process-local hints and reset after reaching each tail.
 func (w *WorkIndex) ListEventCandidates(ctx context.Context, actor mesh.Identity, cutoff time.Time) (EventCandidates, error) {
+	return w.listEventCandidates(ctx, actor, cutoff, nil)
+}
+
+// ListUnreservedEventCandidates may omit the canonical read for entities
+// already admitted by an earlier local scheduler window. The supplied map
+// must be an immutable snapshot from that scheduler. Control proof, raw
+// marker validation and page progression still cover the entire page.
+func (w *WorkIndex) ListUnreservedEventCandidates(ctx context.Context, actor mesh.Identity, cutoff time.Time,
+	reserved map[foundation.EntityID]struct{},
+) (EventCandidates, error) {
+	return w.listEventCandidates(ctx, actor, cutoff, reserved)
+}
+
+func (w *WorkIndex) listEventCandidates(ctx context.Context, actor mesh.Identity, cutoff time.Time,
+	reserved map[foundation.EntityID]struct{},
+) (EventCandidates, error) {
 	if !w.deadlineRevisioned {
 		return EventCandidates{}, ErrEventDeadlineIndexNotReady
 	}
@@ -87,6 +104,16 @@ func (w *WorkIndex) ListEventCandidates(ctx context.Context, actor mesh.Identity
 		return EventCandidates{}, err
 	}
 	result.OldestDue = oldest
+	if len(reserved) != 0 {
+		remaining := markers[:0]
+		for _, marker := range markers {
+			if _, found := reserved[marker.id]; !found {
+				remaining = append(remaining, marker)
+			}
+		}
+		result.ReservedRows = len(markers) - len(remaining)
+		markers = remaining
+	}
 	result.Records, err = s.readEventWorkRows(ctx, backend, markers, window.Revision)
 	if err != nil {
 		return EventCandidates{}, err

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/telemetry"
 )
@@ -21,24 +22,31 @@ const (
 type deadlineTickSample struct {
 	records          []authority.Record
 	jobs             []int
+	reservedRows     int
 	cutoff           time.Time
 	jobStarted       time.Time
 	topologyRevision int64
 }
 
 func (n *Node) durableDeadlineTick(ctx context.Context, pass tickPass) error {
-	sample, err := n.sampleDeadlineTick(ctx, pass)
+	sample, err := n.sampleDeadlineTick(ctx, pass, nil)
 	if err != nil {
 		return err
 	}
 	return n.completeDeadlineTick(ctx, pass, sample)
 }
 
-func (n *Node) sampleDeadlineTick(ctx context.Context, pass tickPass) (deadlineTickSample, error) {
+func (n *Node) sampleDeadlineTick(ctx context.Context, pass tickPass, reserved map[foundation.EntityID]struct{}) (deadlineTickSample, error) {
 	cutoff := time.Now()
 	sampleCtx, endSample := telemetry.StartWorkerSpan(ctx, "world.tick.sample")
 	n.load.deadlineIndex.attempt.Add(1)
-	candidates, err := n.workIndex.ListEventCandidates(sampleCtx, n.identity(), cutoff)
+	var candidates authority.EventCandidates
+	var err error
+	if len(reserved) == 0 {
+		candidates, err = n.workIndex.ListEventCandidates(sampleCtx, n.identity(), cutoff)
+	} else {
+		candidates, err = n.workIndex.ListUnreservedEventCandidates(sampleCtx, n.identity(), cutoff, reserved)
+	}
 	var top *meshTopology
 	if err == nil {
 		if candidates.Topology == nil {
@@ -54,7 +62,8 @@ func (n *Node) sampleDeadlineTick(ctx context.Context, pass tickPass) (deadlineT
 	}
 	n.load.deadlineIndex.observe(candidates, cutoff)
 	sample := deadlineTickSample{
-		records: candidates.Records, cutoff: cutoff, jobStarted: time.Now(), topologyRevision: top.revision,
+		records: candidates.Records, reservedRows: candidates.ReservedRows, cutoff: cutoff,
+		jobStarted: time.Now(), topologyRevision: top.revision,
 	}
 	for i, record := range sample.records {
 		if record.Deleted {

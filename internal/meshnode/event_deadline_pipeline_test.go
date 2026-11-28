@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,7 +25,8 @@ type pipelineRecordGate struct {
 
 type pipelineKV struct {
 	*authoritykv.Memory
-	gates sync.Map // record key suffix to *pipelineRecordGate
+	gates              sync.Map // record key suffix to *pipelineRecordGate
+	canonicalExactKeys atomic.Uint64
 }
 
 // The sparse reader uses exact batch reads. The gate independently waits on
@@ -42,6 +44,15 @@ func (kv *pipelineKV) Get(ctx context.Context, key string) (authoritykv.Value, b
 		}
 	}
 	return kv.Memory.Get(ctx, key)
+}
+
+func (kv *pipelineKV) GetMany(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
+	for _, key := range keys {
+		if strings.Contains(key, "/records/") {
+			kv.canonicalExactKeys.Add(1)
+		}
+	}
+	return kv.Memory.GetMany(ctx, keys)
 }
 
 func (kv *pipelineKV) gate(id foundation.EntityID) *pipelineRecordGate {
@@ -111,10 +122,17 @@ func expectPipelineSignal(t *testing.T, ctx context.Context, condition func() bo
 }
 
 func TestEventDeadlinePipelineJoinsWorkAndPublicationBeforeCompletion(t *testing.T) {
+	t.Run("ordinary", func(t *testing.T) { testDeadlinePipelineCompletions(t, false) })
+	t.Run("selective", func(t *testing.T) { testDeadlinePipelineCompletions(t, true) })
+}
+
+func testDeadlinePipelineCompletions(t *testing.T, selective bool) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 	kv := &pipelineKV{Memory: authoritykv.NewMemory()}
 	n := newDeadlinePipelineFixture(t, ctx, kv)
+	n.config.EventDeadlinePipelineSelective = selective
 	p := n.deadlinePipeline
 	first, firstKey := pipelineDueRecord(t, ctx, n)
 	firstGate := kv.gate(first.Authority.Entity)
@@ -151,17 +169,28 @@ func TestEventDeadlinePipelineJoinsWorkAndPublicationBeforeCompletion(t *testing
 		t.Fatal(ctx.Err())
 	}
 	assertNoCompletion()
+	readsBefore := kv.canonicalExactKeys.Load()
 	pulse()
 	expectPipelineSignal(t, ctx, func() bool { return p.coalesced.Load() == 1 && p.activeWindows.Load() == 1 }, "duplicate-only window did not coalesce")
-	if p.acceptedJobs.Load() != 1 || p.duplicateRows.Load() != 1 {
-		t.Fatal("duplicate-only sample was accepted as extra work")
+	var expectedDuplicateReads uint64 = 1
+	if selective {
+		expectedDuplicateReads = 0
+	}
+	if p.acceptedJobs.Load() != 1 || p.duplicateRows.Load() != 1 ||
+		kv.canonicalExactKeys.Load()-readsBefore != expectedDuplicateReads ||
+		p.suppressedBeforeRead.Load() != 1-expectedDuplicateReads {
+		t.Fatal("duplicate-only window miscounted work or performed the wrong canonical read")
 	}
 	assertNoCompletion()
 
 	second, secondKey := pipelineDueRecord(t, ctx, n)
 	secondGate := kv.gate(second.Authority.Entity)
+	readsBefore = kv.canonicalExactKeys.Load()
 	pulse()
 	expectPipelineSignal(t, ctx, func() bool { return p.acceptedJobs.Load() == 2 && p.activeWindows.Load() == 2 }, "mixed window did not reserve only its new job")
+	if kv.canonicalExactKeys.Load()-readsBefore != 1+expectedDuplicateReads {
+		t.Fatal("mixed window dropped its new read or reread its reserved entity")
+	}
 	select {
 	case <-secondGate.started:
 		t.Fatal("entity work exceeded the common one-job limit")
@@ -201,6 +230,35 @@ func TestEventDeadlinePipelineJoinsWorkAndPublicationBeforeCompletion(t *testing
 			t.Fatalf("entity %d lacks its settled receipt or publication: %t %v", id, ok, err)
 		}
 	}
+	// Arm a second due timer on the previously reserved entity. Once the
+	// old window publishes and releases the slot it is eligible again.
+	original, err := n.store.GetActive(ctx, first.Authority.Entity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	timer := first.Timers[0]
+	timer.ID = "follow-up"
+	timer.Command.Component.Data = []byte("settled again")
+	if _, err := n.store.Commit(ctx, n.identity(), original, authority.Update{State: original.State, Timers: []authority.Timer{timer}}); err != nil {
+		t.Fatal(err)
+	}
+	pulse()
+	expectPipelineSignal(t, ctx, func() bool { return p.completed.Load() == 3 && p.activeWindows.Load() == 0 }, "next due timer did not regain its released reservation")
+	key, err := timer.FiringKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ok, err := n.store.LookupReceipt(ctx, original.Authority.Entity, key)
+	if err != nil || !ok || p.acceptedJobs.Load() != 3 || p.duplicateRows.Load() != 2 ||
+		p.suppressedBeforeRead.Load() != 2*(1-expectedDuplicateReads) {
+		t.Fatalf("another deadline on the previously reserved entity did not settle: %t %v", ok, err)
+	}
+	pulse()
+	expectPipelineSignal(t, ctx, func() bool { return p.completed.Load() == 4 && p.activeWindows.Load() == 0 }, "a genuinely empty page did not complete its logical Tick")
+	if p.coalesced.Load() != 1 {
+		t.Fatal("a genuinely empty page was mistaken for suppressed in-flight work")
+	}
+
 	cancel()
 	if err := <-stopped; !errors.Is(err, context.Canceled) {
 		t.Fatalf("pipeline did not exit after cancellation: %v", err)

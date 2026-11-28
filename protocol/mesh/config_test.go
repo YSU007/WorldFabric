@@ -168,8 +168,18 @@ func TestConfigEventDeadlineIndexRequiresSettledEventCache(t *testing.T) {
 	if _, err := config.Layout(); err == nil {
 		t.Fatal("accepted the deadline pipeline without the deadline work index")
 	}
-	config.EventDeadlinePipelineWindows = 0
 	config.EventDeadlineWorkIndex = true
+	config.EventDeadlinePipelineWindows = 0
+	config.EventDeadlinePipelineSelective = true
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("accepted selective deadline sampling without pipelining")
+	}
+	config.EventDeadlinePipelineWindows = 3
+	if _, err := config.Layout(); err != nil {
+		t.Fatal(err)
+	}
+	config.EventDeadlinePipelineWindows = 0
+	config.EventDeadlinePipelineSelective = false
 	config.SimulationMode = simulation.Hybrid
 	if _, err := config.Layout(); err == nil {
 		t.Fatal("accepted deadline indexing in a motion-capable simulation")

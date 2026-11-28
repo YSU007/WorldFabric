@@ -434,6 +434,7 @@ type readyProxy struct {
 	rejectReady           atomic.Bool
 	dropNextReady         atomic.Bool
 	holdNextReady         atomic.Pointer[readyGate]
+	holdNextReadyRequest  atomic.Pointer[readyGate]
 	dropNextBatchReady    atomic.Bool
 	rejectBatchReady      atomic.Bool
 	rejectBatchActivation atomic.Bool
@@ -529,10 +530,20 @@ func startReadyProxy(t *testing.T, upstream string) *readyProxy {
 				http.Error(w, "test relay disconnected from batch activation", http.StatusServiceUnavailable)
 				return
 			}
-			if request.URL.Path == readyPath && fault.rejectReady.Load() {
-				fault.rejected.Add(1)
-				http.Error(w, "test relay disconnected from Ready", http.StatusServiceUnavailable)
-				return
+			if request.URL.Path == readyPath {
+				if fault.rejectReady.Load() {
+					fault.rejected.Add(1)
+					http.Error(w, "test relay disconnected from Ready", http.StatusServiceUnavailable)
+					return
+				}
+				if gate := fault.holdNextReadyRequest.Swap(nil); gate != nil {
+					close(gate.reached)
+					select {
+					case <-gate.release:
+					case <-request.Context().Done():
+						return
+					}
+				}
 			}
 			reverse.ServeHTTP(w, request)
 		}),

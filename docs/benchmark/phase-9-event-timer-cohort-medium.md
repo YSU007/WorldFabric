@@ -21,4 +21,4 @@
 | 合批尝试 / 参与实体 / 对账回退 | 0 / 0 / 0 | 7 / 14 / 0 |
 | 同窗目标 Ready / Activate 成功 | 0 / 0 | 7 / 7 |
 
-两组通过全部中档门槛。启用组仅有 14 个实体参与合批，整体移交均值未下降。同一原始计数按首尾及逐采样差值两种方式验证。原生 Worker 测试验证四个实体共享提交 revision，源在 Commit 应答被截留时退出，重启后仍可按原顺序读取四条独立回执。研究开关尚待标准档评估。 [摘要](phase-9-event-timer-cohort-medium.json) · [原始核验](phase-9-event-timer-cohort-verify.txt)
+两组通过全部中档门槛。启用组仅有 14 个实体参与合批，整体移交均值未下降。同一原始计数按首尾及逐采样差值两种方式验证。原生 Worker 测试验证四个实体共享提交 revision，源在 Commit 应答被截留时退出，重启后仍可按原顺序读取四条独立回执。标准档已验证。 [标准档](phase-9-linux-slg-standard-cohort.md) [摘要](phase-9-event-timer-cohort-medium.json) · [原始核验](phase-9-event-timer-cohort-verify.txt)

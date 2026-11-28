@@ -1,0 +1,32 @@
+spawned 110000 discover=1, spawn_city=50000, spawn_resource=50000, spawn_troop=10000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 13721 errors 0 arrivals 10507 pending 3214
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 30000
+node-0 11.147664685 Hz, 2004 successful ticks, 0 failed ticks
+node-1 10.185239603 Hz, 1831 successful ticks, 0 failed ticks
+node-2 10.274194071 Hz, 1847 successful ticks, 0 failed ticks
+node-3 10.329812268 Hz, 1857 successful ticks, 0 failed ticks
+node-4 10.324114557 Hz, 1856 successful ticks, 1 failed ticks
+node-5 10.318378402 Hz, 1855 successful ticks, 0 failed ticks
+node-6 10.457316072 Hz, 1880 successful ticks, 1 failed ticks
+node-7 10.790879031 Hz, 1940 successful ticks, 1 failed ticks
+slowest 10.185239603 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 3b9adb3dde94f9821fe2fe9c2d6ba3eb11ec092aba1a8b6105eea6b35f0ba24d
+bot-schedule.json 57419cdbfc09540b64a980d535bbcb22ac53347811a0d40289176b24bf9ed99b
+worker-cadence.json 8a3064e142792cf5ee9a22aed199210d7035a18e9c19cbf4986f7e273dda1df1
+worker-ticks.jsonl d23b1f0371ceaba66e382d474856589092909d236ce25cc4fc64266f89323f38
+etcd-layout.json f6bcebae716a5fdbb96c3dd192c42b4e62e9ce544d3cd7d6a00d198432a1be0d
+resource-samples.jsonl 4e92643ff678ba6fad5ce2af0962d7b6288f6fd3e072961193a9233ca25163c6
+resource-observation.json 034320faede839b0a9000919b42412bd43b4f832478ddc3a11199733be3701d8
+
+comparison, prior scalar candidate 4aedf2a1047d4d1bb7fd822565459539b845165c
+summary sources phase-9-linux-slg-standard-deadline.json and phase-9-linux-slg-standard-cohort.json
+handoff_mean_ms 160.309169815 141.512685380 -11.725146%
+acknowledged_timer_mean_ms 414.135748458 300.574297385 -27.421311%
+min_success_hz 10.025759337 10.185239603 +1.590705%
+median_entity_jobs_ms 51.785207769 51.398029120 -0.747663%
+median_sample_ms 9.985263961 12.872330415 +28.913271%
+Cross-comparisons verified with Decimal and Fraction. Offers verified through add and subtract.
+These were separate builds and actual completed march volumes differed.

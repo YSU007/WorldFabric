@@ -131,6 +131,7 @@ class CapacityResourceTests(unittest.TestCase):
             b"etcd_disk_wal_fsync_duration_seconds_sum 1.9e-4\n"
             b"etcd_disk_wal_fsync_duration_seconds_count 19\n"
             b"etcd_server_proposals_pending 0\n"
+            b"etcd_mvcc_put_total 12000\n"
             b"private_or_large_metric 22\n"
         )
         reply = SimpleNamespace(status=200)
@@ -143,6 +144,7 @@ class CapacityResourceTests(unittest.TestCase):
         with patch.object(resources, "urlopen", return_value=response()) as fetch:
             got = resources.fetch_etcd_metrics("http://127.0.0.1:1")
         self.assertEqual(got["series"]["etcd_disk_wal_fsync_duration_seconds_sum"], "1.9e-4")
+        self.assertEqual(got["series"]["etcd_mvcc_put_total"], "12000")
         self.assertNotIn("private_or_large_metric", got["series"])
         self.assertEqual(got["response_bytes"], len(body))
         fetch.assert_called_once_with("http://127.0.0.1:1/metrics", timeout=resources._PROBE_TIMEOUT)

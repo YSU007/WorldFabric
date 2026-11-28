@@ -148,6 +148,22 @@ func TestNativeStickyMotionPageAuthorityMaterializationAndUnknownCommit(t *testi
 		}
 	}
 
+	// A bounded canonical scan materializes motion at the exact raw base
+	// snapshot, including when the same physical page serves two cursors.
+	prefix, cursor := store.motionPages.recordPrefix, ""
+	for i, expected := range []Record{written[0], written[1], still} {
+		page, more, err := authoritykv.ReadPage(ctx, store.kv, prefix, cursor, 1)
+		if err != nil || len(page) != 1 || more != (i < 2) {
+			t.Fatalf("read authoritative cursor %d: %d %t %v", i, len(page), more, err)
+		}
+		record, err := decodeRecord(page[0])
+		if err != nil || !reflect.DeepEqual(record.State, expected.State) || record.Revision != expected.Revision ||
+			page[0].Key != store.recordKey(expected.Authority.Entity) {
+			t.Fatalf("read materialized row at cursor %d: %+v %v", i, record, err)
+		}
+		cursor = page[0].Key
+	}
+
 	// The legacy record namespace never exposes the stale physical base.
 	legacy, err := New(etcd, namespace)
 	if err != nil {

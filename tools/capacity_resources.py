@@ -37,6 +37,7 @@ _ETCD_SERIES = {
     "etcd_server_slow_apply_total",
     "etcd_server_read_indexes_failed_total",
     "etcd_server_slow_read_indexes_total",
+    "etcd_mvcc_put_total",
     "etcd_mvcc_db_total_size_in_bytes",
     "etcd_mvcc_db_total_size_in_use_in_bytes",
     "etcd_network_client_grpc_received_bytes_total",

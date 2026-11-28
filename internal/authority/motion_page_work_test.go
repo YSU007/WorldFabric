@@ -15,7 +15,8 @@ import (
 
 func TestCompactMotionWorkProofAndRoundedNoOp(t *testing.T) {
 	ctx := context.Background()
-	store, err := OpenStickyMotionPageTopology(ctx, authoritykv.NewMemory(), "compact-work-sample", stickyBoundaryShape())
+	kv := &revisionedWorkPageKV{observedWorkKV: &observedWorkKV{Memory: authoritykv.NewMemory()}}
+	store, err := OpenStickyMotionPageTopology(ctx, kv, "compact-work-sample", stickyBoundaryShape())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,6 +43,9 @@ func TestCompactMotionWorkProofAndRoundedNoOp(t *testing.T) {
 	_, writer, err := topology.Topology(ctx, true)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(kv.pageSizes) != 1 || kv.pageSizes[0] != workTickMarkerPage {
+		t.Fatalf("compact motion lost the scoped marker page budget: %v", kv.pageSizes)
 	}
 	if captured := sample.Records[0].tickBase; captured == nil || captured.physicalBase.Revision != mover.Revision ||
 		captured.compactPage.check.Key == "" || captured.compactPage.check.Revision != 0 {

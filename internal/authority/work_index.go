@@ -133,8 +133,14 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		return WorkSnapshot{}, ErrWorkIndexBackend
 	}
 	prefix := s.workPrefix(node)
-	readIndex := backend.ListRevision
-	if paged, ok := backend.(authoritykv.PagedStore); ok && w.revisioned {
+	markerStore := backend
+	if s.motionPages != nil {
+		// Work markers retain their physical keys and format. The compact
+		// record projection does not participate in this prefix scan.
+		markerStore = s.motionPages.raw
+	}
+	readIndex := markerStore.ListRevision
+	if paged, ok := markerStore.(authoritykv.PagedStore); ok && w.revisioned {
 		readIndex = func(ctx context.Context, prefix string) ([]authoritykv.Value, int64, error) {
 			// V2 reads compact markers. The backend pins the whole
 			// snapshot and can reduce the page size if a response is large.

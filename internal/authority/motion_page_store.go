@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -337,32 +338,49 @@ func (s *motionPageStore) ListRevision(ctx context.Context, prefix string) ([]au
 	for _, page := range pages {
 		rawPages[page.Key] = page
 	}
+	err = s.projectMotionBases(bases, func(key string) (authoritykv.Value, error) {
+		return rawPages[key], nil
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	return bases, revision, nil
+}
+
+func (s *motionPageStore) projectMotionBases(bases []authoritykv.Value, rawPage func(string) (authoritykv.Value, error)) error {
 	decoded := make(map[string]motionPageValue)
 	for i, row := range bases {
+		if !strings.HasPrefix(row.Key, s.basePrefix) {
+			return ErrPlacementSnapshot
+		}
 		key := s.recordPrefix + row.Key[len(s.basePrefix):]
 		base, err := s.readBase(key, row)
 		if err != nil {
-			return nil, 0, err
+			return err
 		}
 		pageKey := s.pageKey(base.Authority.Node, base.Authority.Entity)
 		page, found := decoded[pageKey]
 		if !found {
-			page, err = decodePageValue(pageKey, rawPages[pageKey], base.Authority.Entity)
+			raw, err := rawPage(pageKey)
 			if err != nil {
-				return nil, 0, err
+				return err
+			}
+			page, err = decodePageValue(pageKey, raw, base.Authority.Entity)
+			if err != nil {
+				return err
 			}
 			decoded[pageKey] = page
 		}
 		effective, err := s.applyPage(base, page)
 		if err != nil {
-			return nil, 0, err
+			return err
 		}
 		bases[i], err = virtualMotionValue(key, row, effective)
 		if err != nil {
-			return nil, 0, err
+			return err
 		}
 	}
-	return bases, revision, nil
+	return nil
 }
 
 func (s *motionPageStore) listMotionSnapshot(ctx context.Context, basePrefix string) ([]authoritykv.Value, []authoritykv.Value, int64, error) {
@@ -429,19 +447,63 @@ func (s *motionPageStore) ReadPage(ctx context.Context, prefix, after string, li
 	if !strings.HasPrefix(prefix, s.recordPrefix) {
 		return authoritykv.ReadPage(ctx, s.raw, prefix, after, limit)
 	}
+	if limit < 1 || (after != "" && !strings.HasPrefix(after, prefix)) {
+		return nil, false, authoritykv.ErrInvalid
+	}
+	if pager, ok := s.raw.(authoritykv.SnapshotPager); ok {
+		basePrefix := s.physicalRecordKey(prefix)
+		baseCursor := ""
+		if after != "" {
+			baseCursor = s.physicalRecordKey(after)
+		}
+		for {
+			page, err := pager.ReadSnapshotPage(ctx, basePrefix, baseCursor, 0, limit)
+			if err != nil {
+				return nil, false, err
+			}
+			err = s.projectMotionBases(page.Values, func(key string) (authoritykv.Value, error) {
+				return readMotionPageAt(ctx, pager, key, page.Revision, page.ClusterID)
+			})
+			if errors.Is(err, authoritykv.ErrSnapshotCompacted) {
+				continue
+			}
+			if err != nil {
+				return nil, false, err
+			}
+			return page.Values, page.More, nil
+		}
+	}
 	rows, err := s.List(ctx, prefix)
 	if err != nil {
 		return nil, false, err
 	}
-	start := 0
-	for start < len(rows) && rows[start].Key <= after {
-		start++
-	}
+	start := sort.Search(len(rows), func(i int) bool { return rows[i].Key > after })
 	rows = rows[start:]
 	if len(rows) > limit {
 		return rows[:limit], true, nil
 	}
 	return rows, false, nil
+}
+
+func readMotionPageAt(ctx context.Context, pager authoritykv.SnapshotPager, key string,
+	revision int64, identity uint64,
+) (authoritykv.Value, error) {
+	page, err := pager.ReadSnapshotPage(ctx, key, "", revision, 1)
+	if err != nil {
+		return authoritykv.Value{}, err
+	}
+	if identity != 0 && page.ClusterID != identity {
+		return authoritykv.Value{}, authoritykv.ErrClusterChanged
+	}
+	if revision <= 0 || page.Revision != revision {
+		return authoritykv.Value{}, ErrPlacementSnapshot
+	}
+	if len(page.Values) == 1 && page.Values[0].Key == key {
+		return page.Values[0], nil
+	}
+	// The snapshot pager is a prefix range. Longer group keys can share
+	// this prefix. An exact key, if present, sorts before every extension.
+	return authoritykv.Value{}, nil
 }
 
 func (s *motionPageStore) Transact(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, error) {

@@ -19,6 +19,7 @@ const (
 	legacyScanMember
 	eventTimerWorkMember
 	eventSettledWorkMember
+	eventDeadlineWorkMember
 )
 
 // Attach installs a process incarnation. Once replaced or detached, the same
@@ -54,6 +55,12 @@ func (s *Store) AttachWithEventSettledWorkIndex(ctx context.Context, member mesh
 	return s.attach(ctx, member, leaseID, eventSettledWorkMember)
 }
 
+// AttachWithEventDeadlineWorkIndex admits a V5 worker under the schema CAS.
+// A zero lease keeps the key permanent.
+func (s *Store) AttachWithEventDeadlineWorkIndex(ctx context.Context, member mesh.Member, leaseID int64) error {
+	return s.attach(ctx, member, leaseID, eventDeadlineWorkMember)
+}
+
 func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64, work memberWorkMode) error {
 	actor := memberIdentity(member)
 	if !validMember(member) {
@@ -74,6 +81,12 @@ func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64, w
 		}
 		if rebuildingWorkSchema(phase) {
 			return ErrWorkIndexUpgrade
+		}
+		if work == eventDeadlineWorkMember && phase != workSchemaV5 {
+			return ErrEventDeadlineIndexNotReady
+		}
+		if work != eventDeadlineWorkMember && phase == workSchemaV5 {
+			return ErrEventDeadlineIndexRequired
 		}
 		if work == eventSettledWorkMember && phase != workSchemaV4 {
 			return ErrEventSettledIndexNotReady
@@ -112,6 +125,7 @@ func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64, w
 			if value.LeaseID != leaseID {
 				return ErrFenced
 			}
+			s.rememberEventWriterSchema(schema, phase)
 			return nil
 		}
 		if value.Revision != 0 && (old.Cell != member.Cell || old.Incarnation == member.Incarnation) {
@@ -133,6 +147,9 @@ func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64, w
 			writes = append(writes, authoritykv.Write{Key: s.retiredKey(memberIdentity(old)), Data: []byte{1}})
 		}
 		ok, err := s.kv.Transact(ctx, checks, writes)
+		if ok && err == nil {
+			s.rememberEventWriterSchema(schema, phase)
+		}
 		if err != nil || ok {
 			return err
 		}

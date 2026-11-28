@@ -12,6 +12,7 @@ import (
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
 )
 
 var (
@@ -25,8 +26,10 @@ const workIndexBatch = 24
 var workIndexV1 = []byte{1}
 
 type workRecipients struct {
-	nodes   [2]foundation.NodeID
-	refresh bool
+	nodes    [2]foundation.NodeID
+	refresh  bool
+	event    eventWorkMembership
+	eventErr error
 }
 
 // workTargets follows the durable tick's ownership and ready-target rules.
@@ -46,6 +49,7 @@ func workTargets(r Record) workRecipients {
 			targets.nodes[1] = m.Target.Node
 		}
 	}
+	targets.event, targets.eventErr = classifyEventWork(r)
 	return targets
 }
 
@@ -62,15 +66,18 @@ func (s *Store) workKey(node foundation.NodeID, id foundation.EntityID) string {
 }
 
 func (s *Store) workUpdates(dst []authoritykv.Write, before workRecipients, after Record) []authoritykv.Write {
-	id := after.Authority.Entity
-	targets := workTargets(after)
+	return s.appendScopeWork(dst, before, workTargets(after), after.Authority)
+}
+
+func (s *Store) appendScopeWork(dst []authoritykv.Write, before, targets workRecipients, owner mesh.Authority) []authoritykv.Write {
+	id := owner.Entity
 	for _, node := range before.nodes {
 		if node != "" && !slices.Contains(targets.nodes[:], node) {
 			dst = append(dst, authoritykv.Write{Key: s.workKey(node, id), Delete: true})
 		}
 	}
 	for _, node := range targets.nodes {
-		refresh := node == after.Authority.Node && (before.refresh || targets.refresh)
+		refresh := node == owner.Node && (before.refresh || targets.refresh)
 		if node != "" && (refresh || !slices.Contains(before.nodes[:], node)) {
 			dst = append(dst, authoritykv.Write{Key: s.workKey(node, id), Data: workIndexV1})
 		}
@@ -82,16 +89,18 @@ func (s *Store) workUpdates(dst []authoritykv.Write, before workRecipients, afte
 // deployment changing the index format must stop older writers before opening
 // the new schema and leave only compatible writers running.
 type WorkIndex struct {
-	store             *Store
-	revisioned        bool
-	timerRevisioned   bool
-	settledRevisioned bool
-	cacheRows         int
-	cached            atomic.Pointer[workCache]
-	motionHints       atomic.Pointer[motionHintBatch]
-	markerWatch       atomic.Pointer[eventMarkerWatch]
-	eventMarkers      atomic.Pointer[eventWorkMarkers]
-	departureHints    eventMarkerDepartures
+	store              *Store
+	revisioned         bool
+	timerRevisioned    bool
+	settledRevisioned  bool
+	deadlineRevisioned bool
+	cacheRows          int
+	cached             atomic.Pointer[workCache]
+	motionHints        atomic.Pointer[motionHintBatch]
+	markerWatch        atomic.Pointer[eventMarkerWatch]
+	eventMarkers       atomic.Pointer[eventWorkMarkers]
+	departureHints     eventMarkerDepartures
+	eventCursor        eventWindowCursor
 }
 
 // WorkSnapshot contains the exact candidate membership at Revision. A

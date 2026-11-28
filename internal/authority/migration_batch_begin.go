@@ -161,7 +161,10 @@ func (s *Store) appendBatchPreparation(ctx context.Context, get readKey, plan *b
 	}
 	plan.recordBytes += len(data)
 	plan.checks = append(plan.checks, s.recordCheck(current), authoritykv.Check{Key: migrationKey})
-	plan.writes = s.workUpdates(plan.writes, before, current)
+	plan.writes, err = s.appendCanonicalWork(ctx, &plan.checks, plan.writes, before, current)
+	if err != nil {
+		return Record{}, err
+	}
 	plan.writes = append(plan.writes, authoritykv.Write{Key: migrationKey, Data: usedMigrationStamp},
 		authoritykv.Write{Key: s.recordKey(id), Data: data})
 	return current, nil

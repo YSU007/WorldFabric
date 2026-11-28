@@ -103,7 +103,10 @@ func (s *Store) commitSealedHandoff(ctx context.Context, proof *tickHandoffCommi
 			return nil, err
 		}
 		writes = append(writes, plan.writes...)
-		writes = s.workUpdates(writes, plan.before, plan.record)
+		writes, err = s.appendCanonicalWork(ctx, &checks, writes, plan.before, plan.record)
+		if err != nil {
+			return nil, err
+		}
 		writes = append(writes, authoritykv.Write{Key: key, Data: data})
 		rows = append(rows, plan.record)
 		changed = append(changed, i)

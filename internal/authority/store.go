@@ -68,6 +68,7 @@ type Store struct {
 	kv             authoritykv.Store
 	prefix         string
 	topologyMotion atomic.Pointer[compiledTopologyMotion]
+	eventWriter    atomic.Pointer[eventWriterSchema]
 }
 
 // Namespace is the stable, unambiguous world/space storage namespace.
@@ -243,7 +244,10 @@ func (s *Store) persistRecord(ctx context.Context, r Record, before workRecipien
 		return Record{}, false, err
 	}
 	id := r.Authority.Entity
-	writes = s.workUpdates(writes, before, r)
+	writes, err = s.appendCanonicalWork(ctx, &checks, writes, before, r)
+	if err != nil {
+		return Record{}, false, err
+	}
 	key := s.recordKey(id)
 	writes = append(writes, authoritykv.Write{Key: key, Data: data})
 	if backend, ok := s.kv.(authoritykv.RevisionStore); useWriteRevision && ok {

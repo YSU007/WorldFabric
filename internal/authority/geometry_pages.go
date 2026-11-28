@@ -230,7 +230,10 @@ func (s *Store) commitGeometryPage(ctx context.Context, live topologySnapshot, l
 			continue
 		}
 		checks = append(checks, check)
-		writes = s.workUpdates(writes, before, r)
+		writes, err = s.appendCanonicalWork(ctx, &checks, writes, before, r)
+		if err != nil {
+			return err
+		}
 		writes = append(writes, authoritykv.Write{Key: row.value.Key, Data: raw})
 		advanced.Written = true
 		if advanced.Processed == math.MaxUint64 {
@@ -262,9 +265,12 @@ func (s *Store) geometryRowBudget(ctx context.Context, base []authoritykv.Check,
 	if err != nil {
 		return err
 	}
-	writes := s.workUpdates(nil, before, r)
-	writes = append(writes, authoritykv.Write{Key: check.Key, Data: raw}, progress)
 	checks := append(slices.Clone(base), check)
+	writes, err := s.appendCanonicalWork(ctx, &checks, nil, before, r)
+	if err != nil {
+		return err
+	}
+	writes = append(writes, authoritykv.Write{Key: check.Key, Data: raw}, progress)
 	err = topologyBudget(checks, writes)
 	if err == nil || len(checks)+len(writes) > maxTopologyOperations {
 		return err

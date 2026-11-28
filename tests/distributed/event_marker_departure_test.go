@@ -14,17 +14,22 @@ import (
 )
 
 func TestNativeSLGArrivalProvesSourceMarkerDeparture(t *testing.T) {
-	testNativeSLGArrival(t, false)
+	testNativeSLGArrival(t, false, false)
 }
 
 func TestNativeSLGArrivalFromTimerWorkCache(t *testing.T) {
-	testNativeSLGArrival(t, true)
+	testNativeSLGArrival(t, true, false)
 }
 
-func testNativeSLGArrival(t *testing.T, timerCache bool) {
+func TestNativeSLGArrivalFromCacheAndDirectTransfer(t *testing.T) {
+	testNativeSLGArrival(t, true, true)
+}
+
+func testNativeSLGArrival(t *testing.T, timerCache, directTransfer bool) {
 	t.Helper()
 	c := startAuthorityCluster(t, func(config *mesh.Config) {
 		config.EventTimerWorkCache = timerCache
+		config.DurableEventTimerTransfer = directTransfer
 		config.SimulationMode = simulation.EventDriven
 		config.TickInterval = 50 * time.Millisecond
 		config.ScopedWorkIndex = true

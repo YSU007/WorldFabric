@@ -89,6 +89,31 @@ func TestConfigHybridEventInterval(t *testing.T) {
 	}
 }
 
+func TestConfigBoundsRevisionedCacheRows(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
+	config := Config{
+		World: "world", Space: "space", Bounds: bounds,
+		Assignments: []Assignment{{Cell: "cell", Node: "node", Bounds: bounds}},
+		Secret:      "peer", ClientToken: "client", ChunkSize: 16, IndexSize: 16,
+		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
+	}
+	for _, tc := range []struct {
+		rows       int
+		revisioned bool
+		valid      bool
+	}{
+		{0, false, true}, {1, false, false}, {-1, true, false}, {0, true, true},
+		{1, true, true}, {MaxWorkCacheRows, true, true}, {MaxWorkCacheRows + 1, true, false},
+	} {
+		checked := config
+		checked.ScopedWorkIndex, checked.RevisionedWorkIndex = tc.revisioned, tc.revisioned
+		checked.WorkCacheRows = tc.rows
+		if _, err := checked.Layout(); (err == nil) != tc.valid {
+			t.Errorf("rows=%d revisioned=%t: expected valid=%t, error=%v", tc.rows, tc.revisioned, tc.valid, err)
+		}
+	}
+}
+
 func TestConfigBoundsDurableTickParallelism(t *testing.T) {
 	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
 	config := Config{

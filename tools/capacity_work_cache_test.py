@@ -1,0 +1,35 @@
+from argparse import Namespace
+from contextlib import redirect_stderr
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import capacity
+
+
+class CapacityWorkCacheTests(unittest.TestCase):
+    def test_work_cache_ceiling_is_opt_in(self):
+        args = Namespace(world_size=64, chunk_size=16, tick_hz=20)
+        self.assertNotIn("work_cache_rows", capacity.mesh_config(2, "slg", args))
+        args.work_cache_rows = 0
+        self.assertNotIn("work_cache_rows", capacity.mesh_config(2, "slg", args))
+        args.work_cache_rows = 16384
+        self.assertEqual(capacity.mesh_config(2, "slg", args)["work_cache_rows"], 16384)
+
+    def test_cli_rejects_unsupported_option_before_launch(self):
+        for rows, options in (
+            (16384, []),
+            (16385, ["--revisioned-work-index"]),
+            (-1, ["--revisioned-work-index"]),
+        ):
+            with self.subTest(rows=rows, options=options), TemporaryDirectory() as tmp:
+                output = Path(tmp) / "out"
+                args = ["capacity", "--output", str(output), "--work-cache-rows", str(rows), *options]
+                stderr = StringIO()
+                with patch("sys.argv", args), redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+                    capacity.main()
+                self.assertEqual(raised.exception.code, 2)
+                self.assertIn("--work-cache-rows must be zero", stderr.getvalue())
+                self.assertFalse(output.exists())

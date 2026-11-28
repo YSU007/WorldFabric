@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
 )
 
 const (
@@ -23,17 +24,26 @@ var (
 // EnsureWorkIndex opens the deployed index and backfills a legacy namespace
 // at version 1. Version 2 activation is an explicit offline operation.
 func (s *Store) EnsureWorkIndex(ctx context.Context) (*WorkIndex, error) {
-	return s.ensureWorkIndex(ctx, false)
+	return s.ensureWorkIndex(ctx, false, 0)
 }
 
 // EnsureRevisionedWorkIndex upgrades a stopped namespace and opens the
 // resulting revisioned index. All legacy binaries must be stopped before
 // invoking this method and kept stopped throughout the upgrade.
 func (s *Store) EnsureRevisionedWorkIndex(ctx context.Context) (*WorkIndex, error) {
-	return s.ensureWorkIndex(ctx, true)
+	return s.EnsureRevisionedWorkIndexWithCacheRows(ctx, 0)
 }
 
-func (s *Store) ensureWorkIndex(ctx context.Context, wantRevisioned bool) (*WorkIndex, error) {
+// EnsureRevisionedWorkIndexWithCacheRows sets a cold-row limit on the new
+// handle. Zero uses the default and every handle keeps the same byte limit.
+func (s *Store) EnsureRevisionedWorkIndexWithCacheRows(ctx context.Context, rows int) (*WorkIndex, error) {
+	if rows < 0 || rows > mesh.MaxWorkCacheRows {
+		return nil, errors.New("invalid revisioned work cache row limit")
+	}
+	return s.ensureWorkIndex(ctx, true, rows)
+}
+
+func (s *Store) ensureWorkIndex(ctx context.Context, wantRevisioned bool, cacheRows int) (*WorkIndex, error) {
 	if _, ok := s.kv.(authoritykv.ScopedStore); !ok {
 		return nil, ErrWorkIndexBackend
 	}
@@ -43,7 +53,7 @@ func (s *Store) ensureWorkIndex(ctx context.Context, wantRevisioned bool) (*Work
 			return nil, err
 		}
 		if phase == workSchemaV2 || (phase == workSchemaV1 && !wantRevisioned) {
-			return &WorkIndex{store: s, revisioned: phase == workSchemaV2}, nil
+			return &WorkIndex{store: s, revisioned: phase == workSchemaV2, cacheRows: cacheRows}, nil
 		}
 		want := byte(workSchemaV1)
 		if wantRevisioned {
@@ -69,7 +79,7 @@ func (s *Store) ensureWorkIndex(ctx context.Context, wantRevisioned bool) (*Work
 			return nil, err
 		}
 		if done {
-			return &WorkIndex{store: s, revisioned: want == workSchemaV2}, nil
+			return &WorkIndex{store: s, revisioned: want == workSchemaV2, cacheRows: cacheRows}, nil
 		}
 	}
 }

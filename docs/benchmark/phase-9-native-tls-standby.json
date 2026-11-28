@@ -1,0 +1,114 @@
+{
+  "race_recovery_upper_ns": {
+    "max": 3780259333,
+    "median": 2804147083,
+    "min": 2545353334
+  },
+  "revision_under_test": "403f1a32a7300955e19d5b8d9351a5d8124e42fb",
+  "samples": {
+    "go1.23.0": {
+      "race_in_processes": false,
+      "runs": [
+        {
+          "cluster_id": "585910425541478685",
+          "entity": 1,
+          "former_leader": "18437191319857832342",
+          "leader_log": "native TLS cluster=585910425541478685 leader=18437191319857832342 -> 3355212902561865037, entity 1 west/1 -> east/2",
+          "passed": "2026-11-28T23:10:07.635296+08:00",
+          "standby_log": "native_tls_standby epoch=3->4 client_input_ns=3445956625 valid_view_ns=3455050583 view_after_input_ns=9093958 upper_bound_ns=3455050583 sequence=5->6 retained_receipts=5 timer_fires=1 stale_receipts=0 replay_writes=0",
+          "successor_leader": "3355212902561865037",
+          "values": {
+            "input_ns": 3445956625,
+            "new_epoch": 4,
+            "old_epoch": 3,
+            "prior_sequence": 5,
+            "replay_writes": 0,
+            "resumed_sequence": 6,
+            "retained": 5,
+            "stale_receipts": 0,
+            "timer_fires": 1,
+            "upper_ns": 3455050583,
+            "view_after_input_ns": 9093958,
+            "view_ns": 3455050583
+          }
+        }
+      ]
+    },
+    "go1.27.1": {
+      "race_in_processes": true,
+      "runs": [
+        {
+          "cluster_id": "1227582342565130457",
+          "entity": 1,
+          "former_leader": "16168443487814761832",
+          "leader_log": "native TLS cluster=1227582342565130457 leader=16168443487814761832 -> 11874929704319614156, entity 1 west/1 -> east/2",
+          "passed": "2026-11-28T23:09:27.69421+08:00",
+          "standby_log": "native_tls_standby epoch=3->4 client_input_ns=2534656417 valid_view_ns=2545353334 view_after_input_ns=10696917 upper_bound_ns=2545353334 sequence=4->5 retained_receipts=5 timer_fires=1 stale_receipts=0 replay_writes=0",
+          "successor_leader": "11874929704319614156",
+          "values": {
+            "input_ns": 2534656417,
+            "new_epoch": 4,
+            "old_epoch": 3,
+            "prior_sequence": 4,
+            "replay_writes": 0,
+            "resumed_sequence": 5,
+            "retained": 5,
+            "stale_receipts": 0,
+            "timer_fires": 1,
+            "upper_ns": 2545353334,
+            "view_after_input_ns": 10696917,
+            "view_ns": 2545353334
+          }
+        },
+        {
+          "cluster_id": "1280791661456171177",
+          "entity": 1,
+          "former_leader": "6965439914552850878",
+          "leader_log": "native TLS cluster=1280791661456171177 leader=6965439914552850878 -> 18366966713719168800, entity 1 west/1 -> east/2",
+          "passed": "2026-11-28T23:09:44.883297+08:00",
+          "standby_log": "native_tls_standby epoch=3->4 client_input_ns=2792779917 valid_view_ns=2804147083 view_after_input_ns=11367166 upper_bound_ns=2804147083 sequence=5->6 retained_receipts=5 timer_fires=1 stale_receipts=0 replay_writes=0",
+          "successor_leader": "18366966713719168800",
+          "values": {
+            "input_ns": 2792779917,
+            "new_epoch": 4,
+            "old_epoch": 3,
+            "prior_sequence": 5,
+            "replay_writes": 0,
+            "resumed_sequence": 6,
+            "retained": 5,
+            "stale_receipts": 0,
+            "timer_fires": 1,
+            "upper_ns": 2804147083,
+            "view_after_input_ns": 11367166,
+            "view_ns": 2804147083
+          }
+        },
+        {
+          "cluster_id": "4992319488537499454",
+          "entity": 1,
+          "former_leader": "18290476993521890215",
+          "leader_log": "native TLS cluster=4992319488537499454 leader=18290476993521890215 -> 8731171286895532374, entity 1 west/1 -> east/2",
+          "passed": "2026-11-28T23:10:01.95832+08:00",
+          "standby_log": "native_tls_standby epoch=3->4 client_input_ns=3773868583 valid_view_ns=3780259333 view_after_input_ns=6390750 upper_bound_ns=3780259333 sequence=5->6 retained_receipts=5 timer_fires=1 stale_receipts=0 replay_writes=0",
+          "successor_leader": "8731171286895532374",
+          "values": {
+            "input_ns": 3773868583,
+            "new_epoch": 4,
+            "old_epoch": 3,
+            "prior_sequence": 5,
+            "replay_writes": 0,
+            "resumed_sequence": 6,
+            "retained": 5,
+            "stale_receipts": 0,
+            "timer_fires": 1,
+            "upper_ns": 3780259333,
+            "view_after_input_ns": 6390750,
+            "view_ns": 3780259333
+          }
+        }
+      ]
+    }
+  },
+  "scope": "native_loopback_processes",
+  "suite": "TestNativeTLSMeshSurvivesEtcdLeaderLoss"
+}

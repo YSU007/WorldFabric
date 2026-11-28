@@ -1926,3 +1926,16 @@
 | Known Limitations | 本机验收使用回环地址与临时证书。 |
 | Risks | 生产证书、网络策略及独立故障域仍需站点验证。 |
 | Next Phase | 在授权物理主机部署这些配置并采集发布验收证据。 |
+
+### Phase 9 · 原生 TLS 连续故障中的备用接管
+
+| 项 | 结果 |
+|---|---|
+| Completed | 使用已交付的部署样本完成 mTLS 存储选主后的备用 Worker 接管。 |
+| Code Changes | 扩展原生 TLS 夹具启动预配备用实例，同一 HTTPS Gateway 会话连续经历存储 leader 与活动 Worker 硬停。 |
+| Architecture Decisions | 接管由存活多数派发布，保留西区几何并替换实体 Epoch 与 Fence。 |
+| Test Results | 原生竞态与最低 Go 版本通过。核对备用实例、原会话序号、旧围栏拒写、回执保留、重放和持久计时器。 |
+| Benchmark Results | 三轮本机竞态的客户端恢复上界为 2.545353334–3.780259333 秒。时间已用两种方式验证。 [原始证据](../benchmark/phase-9-native-tls-standby.json) |
+| Known Limitations | 结果覆盖本机独立进程及单个客户端会话。 |
+| Risks | 实际故障域、站点网络和工作负载会影响恢复时间。 |
+| Next Phase | 在授权的独立物理主机复现并记录现场恢复目标。 |

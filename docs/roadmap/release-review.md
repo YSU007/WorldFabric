@@ -18,6 +18,8 @@
 
 多主机 Linux 部署已提供 etcd、Worker、备用 Worker 和 Gateway 的原生 TLS 配置。本机使用部署示例通过三成员 mTLS 选主、跨 Cell 权威交接、原 HTTPS 会话连续性和精确回执复核。 [按主机分发配置](../../deployments/ha/multi-host/README.md) · [原生 TLS 故障验收](../benchmark/phase-9-native-multihost-tls.md)
 
+同一 TLS 部署样本已通过连续故障。本机在 etcd leader 硬停后维持多数派，再硬停活动 Worker。原 Gateway 会话在已注册备用实例接管后恢复，旧围栏、输入去重和计时器单次结算均有证据。 [连续故障](../benchmark/phase-9-native-multihost-tls.md#存储选主后的同-cell-接管)
+
 | 验收项 | 当前证据 |
 |---|---|
 | 1. 一张地图跨物理节点 | 本机独立 Worker 的同世界查询、迁移与节点矩阵已经验证。远端验收工具可核验运维提供的主机清单和真实交接见证。独立物理部署待运行。 |

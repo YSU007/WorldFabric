@@ -20,6 +20,24 @@ GOFLAGS=-race GORACE=halt_on_error=1 go test -json -count=2 \
   -run '^TestNativeTLSMeshSurvivesEtcdLeaderLoss$' ./tests/distributed
 ```
 
+### 存储选主后的同 Cell 接管
+
+测试源码 `403f1a3` 使用同一部署样本启动西区 standby。etcd leader 硬停并完成重新选主后，玩家沿用原 HTTPS Gateway 会话返回西区。原存储 leader 保持停机。西区主 Worker 被硬停后，预先注册的 standby 在剩余存储多数派上接管该 Cell，拓扑几何保持原样，玩家从 Epoch 3 进入 Epoch 4。
+
+原会话继续提交输入和读取有效位置帧。`worldctl` 经 mTLS 核对每轮保留的 5 条已确认回执，新输入由备用实例确认。旧围栏请求被拒绝且没有回执，历史输入重放保持原记录修订。接管前安排的计时器在备用实例结算一次，其精确回执与事件日志一致。
+
+| 本机回归 | 通过次数 | 从 Worker 硬停到原会话输入及有效位置均恢复的观测上界 |
+|---|---:|---:|
+| Go 1.27.1，测试和 Go 子进程竞态检测 | 3 | 2.545353334–3.780259333 秒，中位数 2.804147083 秒 |
+| Go 1.23.0 | 1 | 单独记录于原始证据 |
+
+观测上界包含接管确认、输入重试和位置探测。用两个成功时刻距硬停的最大值及分段耗时之和独立核算。中位数用排序及去除两端后求和复算，数据已用两种方式验证。全库短竞态、`go vet` 和 Python 工具回归通过。 [连续故障原始输出](phase-9-native-tls-standby.json)
+
+```sh
+GOMAXPROCS=3 GOFLAGS=-race GORACE=halt_on_error=1 go test -json -count=3 \
+  -run '^TestNativeTLSMeshSurvivesEtcdLeaderLoss$' ./tests/distributed
+```
+
 ## Linux 服务配置
 
 在临时 Debian 12 Linux arm64 容器中，安装 systemd 252、交叉构建的业务二进制及 etcd 3.7.1。实际执行 `systemd-sysusers` 建立角色账户，`systemd-analyze verify` 校验 etcd、Worker 与 Gateway 单元。容器还执行两个业务二进制的命令行帮助。首次安装发现最小镜像没有 `/etc/sysusers.d`，补上目录创建后复跑通过。 [镜像摘要、版本和输出](phase-9-native-multihost-tls.json) · [systemd 校验命令](https://www.freedesktop.org/software/systemd/man/latest/systemd-analyze.html)

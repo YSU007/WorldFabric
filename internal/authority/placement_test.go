@@ -168,7 +168,26 @@ func TestNativeActiveSpatialPlacementProof(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	store, _, target := setupTopology(t, kv)
+	store, err := New(kv, "test/native-placement")
+	if err != nil {
+		t.Fatal(err)
+	}
+	westMember := testMember("one", "west", "native-west")
+	eastMember := testMember("two", "east", "native-east")
+	source, target := memberIdentity(westMember), memberIdentity(eastMember)
+	sourceLease, err := kv.GrantLease(ctx, 45)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AttachLeased(ctx, westMember, sourceLease.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Attach(ctx, eastMember); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.EnsureTopology(ctx, topologyBounds, topologyAssignments(10, source.Node)); err != nil {
+		t.Fatal(err)
+	}
 	row := createAt(t, store, target, 10)
 	top, err := store.TopologyState(ctx)
 	if err != nil {
@@ -180,4 +199,36 @@ func TestNativeActiveSpatialPlacementProof(t *testing.T) {
 		t.Fatalf("native coherent placement = %+v %+v %v", captured, proof, err)
 	}
 	t.Logf("canonical revision %d and topology revision %d prove spatial Cell %q", captured.Revision, proof.TopologyRevision, proof.Cell)
+
+	started := createAt(t, store, source, 2)
+	original, west, err := store.GetActivePlacement(ctx, started.Authority.Entity)
+	if err != nil || west.Cell != "west" {
+		t.Fatalf("read original west placement: %+v %v", west, err)
+	}
+	spare := testMember("replacement", "west", "native-spare")
+	lease, err := kv.GrantLease(ctx, 45)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AttachLeased(ctx, spare, lease.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Detach(ctx, source); err != nil {
+		t.Fatal(err)
+	}
+	plan := mesh.TopologyPlan{ID: "native-owner-only", ExpectedVersion: 1, Assignments: topologyAssignments(10, spare.Node)}
+	if _, err := store.ApplyFailover(ctx, plan, source.Node, memberIdentity(spare)); err != nil {
+		t.Fatal(err)
+	}
+	current, placement, err := store.GetActivePlacement(ctx, started.Authority.Entity)
+	if err != nil || placement.Cell != west.Cell || placement.GeometryVersion != west.GeometryVersion ||
+		placement.TopologyRevision <= west.TopologyRevision || current.Authority.Node != spare.Node ||
+		current.Authority.Epoch != original.Authority.Epoch+1 || current.Fencing == original.Fencing {
+		t.Fatalf("native owner-only deployment did not retain spatial placement: %+v %+v %v", current, placement, err)
+	}
+	if _, err := store.Commit(ctx, source, original, Update{State: original.State}); !errors.Is(err, ErrFenced) {
+		t.Fatalf("retired owner kept access after native publication: %v", err)
+	}
+	t.Logf("native owner changed to %s at epoch %d while %s geometry remained %d", current.Authority.Node,
+		current.Authority.Epoch, placement.Cell, placement.GeometryVersion)
 }

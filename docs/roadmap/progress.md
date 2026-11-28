@@ -1497,3 +1497,16 @@
 | Known Limitations | 可选配置验证三个运行中的投票端点。容量证据来自一对本机样本。 |
 | Risks | 读取集中到 Leader 时，存储提交尾延迟、网络和 Leader 资源需要部署环境测量。 |
 | Next Phase | 继续分离 SLG 持久行军计划提交和移交阶段的成本。 |
+
+### Phase 9 · 从 Ready 直接提交对照
+
+| 项 | 结果 |
+|---|---|
+| Completed | 验证同一构建内的 Ready 直接提交开关及真实移交恢复。 |
+| Code Changes | 候选与开关保留在独立研究分支。 |
+| Architecture Decisions | 已持久化 Ready 和原始计时器命令证明是提交条件。现有 CAS 继续更新唯一权威、状态和回执。 |
+| Test Results | 定向、竞态与原生租约到期测试通过。 |
+| Benchmark Results | 两组均通过中档验收，逐实体移交均值由 26.604 ms 到 39.763 ms。 [完整数据](../benchmark/phase-9-event-timer-ready-contrast.md) |
+| Known Limitations | 单对本机样本，启用样本首轮行军提交也变慢。 |
+| Risks | 移交阶段变化与共享存储排队需要重复实测。 |
+| Next Phase | 核验能够独立减少完整读取和创建成本的候选。 |

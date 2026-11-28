@@ -1,0 +1,86 @@
+off 2026-11-28T15:25:56+0800
+A1 started (volume)
+A1 exited 0
+off gate 0 at 2026-11-28T15:30:02+0800
+on 2026-11-28T15:30:02+0800
+A1 started (volume)
+A1 exited 0
+on gate 0 at 2026-11-28T15:34:23+0800
+off passed True rounds 3 handoffs 1047 failed 0 mean_ms 26.604162
+on passed True rounds 3 handoffs 1047 failed 0 mean_ms 39.762538
+
+Independent control-arm reconstruction
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1423 errors 0 arrivals 958 pending 465
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 20.001805220 Hz, 3599 successful ticks, 0 failed ticks
+node-1 20.001783808 Hz, 3599 successful ticks, 0 failed ticks
+node-2 19.996289300 Hz, 3598 successful ticks, 0 failed ticks
+node-3 19.996376663 Hz, 3598 successful ticks, 0 failed ticks
+node-4 19.996471312 Hz, 3598 successful ticks, 0 failed ticks
+node-5 20.002101583 Hz, 3599 successful ticks, 0 failed ticks
+node-6 20.002151419 Hz, 3599 successful ticks, 0 failed ticks
+node-7 20.002185603 Hz, 3599 successful ticks, 0 failed ticks
+slowest 19.996289300 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json d57ec450735e4b6290f387e89392e1c0e9cdef95e16b5a933c049ae6e3260c72
+bot-schedule.json 7c6c3256533b193330a28d8d54f7857e1dfb2addcea016104e166231748b81b6
+worker-cadence.json a28c966849c28fe0f99ef9b7b81dc15c43ae11717d19699c7fbd031f86087e5e
+worker-ticks.jsonl 9fb938318a5116d70c0ccd193d8addc189c35b0986b84d72433026cb0505a545
+etcd-layout.json b731e4b435d29b293afb363fda77a80676e750a99ea893ece2db363ef20c93b0
+resource-samples.jsonl 9cfa3d74688d4a79c8ffe55a60e076e2e8047ffc807bab7f8c7770d8ae523dec
+resource-observation.json 405b98563fb15a63d5038397a2169caf28148939ea2d56fca28e99ef449567d0
+
+Independent direct-commit reconstruction
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1417 errors 0 arrivals 958 pending 459
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.690781691 Hz, 3537 successful ticks, 0 failed ticks
+node-1 19.707499980 Hz, 3540 successful ticks, 0 failed ticks
+node-2 19.662937551 Hz, 3532 successful ticks, 0 failed ticks
+node-3 19.701888743 Hz, 3539 successful ticks, 0 failed ticks
+node-4 19.713325973 Hz, 3541 successful ticks, 0 failed ticks
+node-5 19.691403774 Hz, 3537 successful ticks, 0 failed ticks
+node-6 19.713734150 Hz, 3541 successful ticks, 0 failed ticks
+node-7 19.702669515 Hz, 3539 successful ticks, 0 failed ticks
+slowest 19.662937551 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 6fde5fe1ca21d6a64c8421b37e41d758b4231335e636032b40db584d81ca5069
+bot-schedule.json b3aa8e9ce9aeaafc53d29e3b11e9bc274509c2e2ad943de5f11976077a4714db
+worker-cadence.json b619a589c9131f60561f6687b1797d303752dc861def6998aa6b13c3f8dcca9f
+worker-ticks.jsonl 5b9976c772d2b40e4b27a921c5e06aa951703716089d8db80dfbe9f6447686c8
+etcd-layout.json 413ddfedff90bb9b01ebae84ca70af6c81c58f11fe11ade318a2e352664c2476
+resource-samples.jsonl d56e90ad602c9fa7cd3682c0df6c2e5e24098682380603ff2f6cabff6a29330b
+resource-observation.json 6219c9b8717fd68113ee48e4b2231a127b8cd44f14dc134dc399f71fc01031af
+
+Native ambiguous acknowledgements and source lease expiry
+=== RUN   TestDueTimerTransferStagesAndReceipts
+=== RUN   TestDueTimerTransferStagesAndReceipts/legacy
+=== RUN   TestDueTimerTransferStagesAndReceipts/direct
+=== RUN   TestDueTimerTransferStagesAndReceipts/ambiguous_begin
+=== RUN   TestDueTimerTransferStagesAndReceipts/ambiguous_ready
+=== RUN   TestDueTimerTransferStagesAndReceipts/commit_ready
+=== RUN   TestDueTimerTransferStagesAndReceipts/commit_ready_ambiguous_commit
+=== RUN   TestDueTimerTransferStagesAndReceipts/commit_ready_ambiguous_ready
+=== RUN   TestDueTimerTransferStagesAndReceipts/native_ambiguous_begin_and_ready
+--- PASS: TestDueTimerTransferStagesAndReceipts (0.31s)
+    --- PASS: TestDueTimerTransferStagesAndReceipts/legacy (0.03s)
+    --- PASS: TestDueTimerTransferStagesAndReceipts/direct (0.02s)
+    --- PASS: TestDueTimerTransferStagesAndReceipts/ambiguous_begin (0.02s)
+    --- PASS: TestDueTimerTransferStagesAndReceipts/ambiguous_ready (0.02s)
+    --- PASS: TestDueTimerTransferStagesAndReceipts/commit_ready (0.02s)
+    --- PASS: TestDueTimerTransferStagesAndReceipts/commit_ready_ambiguous_commit (0.02s)
+    --- PASS: TestDueTimerTransferStagesAndReceipts/commit_ready_ambiguous_ready (0.02s)
+    --- PASS: TestDueTimerTransferStagesAndReceipts/native_ambiguous_begin_and_ready (0.16s)
+=== RUN   TestDueTimerReadyCommitPreservesSourceLeaseRecovery
+=== RUN   TestDueTimerReadyCommitPreservesSourceLeaseRecovery/controlled_lease_loss
+=== RUN   TestDueTimerReadyCommitPreservesSourceLeaseRecovery/native_lease_expiration
+--- PASS: TestDueTimerReadyCommitPreservesSourceLeaseRecovery (3.50s)
+    --- PASS: TestDueTimerReadyCommitPreservesSourceLeaseRecovery/controlled_lease_loss (0.02s)
+    --- PASS: TestDueTimerReadyCommitPreservesSourceLeaseRecovery/native_lease_expiration (3.48s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	5.204s

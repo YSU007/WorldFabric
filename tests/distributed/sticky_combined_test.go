@@ -14,9 +14,19 @@ import (
 )
 
 func TestNativeStickyGeometryStandbyKeepCurrentBoundariesAcrossRestart(t *testing.T) {
+	testNativeStickyGeometryStandby(t, false)
+}
+
+func TestNativeStickyResizeStandbyKeepsAddedCellAcrossTakeover(t *testing.T) {
+	testNativeStickyGeometryStandby(t, true)
+}
+
+func testNativeStickyGeometryStandby(t *testing.T, resize bool) {
+	t.Helper()
 	c := startAuthorityCluster(t, func(config *mesh.Config) {
 		configureLeaseFailover(config)
 		config.DurableStickyOwnership, config.DurableStickyGeometry = true, true
+		config.DurableStickyResize = resize
 		config.ScopedWorkIndex, config.RevisionedWorkIndex = true, true
 		config.AdminToken = "sticky-combined-native-admin"
 	})
@@ -51,8 +61,34 @@ func TestNativeStickyGeometryStandbyKeepCurrentBoundariesAcrossRestart(t *testin
 		return result
 	}
 	first := edit("first-edit", c.topology(c.east), -10)
+	spatialAfterEdit := foundation.CellID("east")
+	if resize {
+		admission := mesh.NodeAddRequest{Node: "east-north-node", Cell: "east-north"}
+		if err := mesh.Call(c.ctx, c.client, c.east, mesh.NodeAddPath, c.config.AdminToken, admission, nil); err != nil {
+			t.Fatalf("admit split worker: %v", err)
+		}
+		addr := authorityAddresses(t, 1)[0]
+		childEndpoint := "http://" + addr
+		child := startService(t, c.work, "combined-sticky-split-child", c.world, "-mesh", c.configPath,
+			"-node", string(admission.Node), "-listen", addr, "-advertise", childEndpoint, "-directory", c.directory, "-store", c.store)
+		waitHealthy(t, c.ctx, "combined-sticky-split-child", c.client, childEndpoint, child)
+		plan := mesh.TopologyPlan{ID: "split-east-before-standby", ExpectedVersion: first.Version, Assignments: slices.Clone(first.Assignments)}
+		for i, entry := range plan.Assignments {
+			if entry.Cell == "east" {
+				plan.Assignments[i].Bounds.Max.Y = 0
+				entry.Node, entry.Cell, entry.Bounds.Min.Y = admission.Node, admission.Cell, 0
+				plan.Assignments = append(plan.Assignments, entry)
+				break
+			}
+		}
+		first = c.applyPlan(c.east, plan)
+		if len(first.Assignments) != len(c.config.Assignments)+1 {
+			t.Fatalf("split did not reach the published standby layout: %+v", first)
+		}
+		spatialAfterEdit = admission.Cell
+	}
 	canonical, placement, err := store.GetActivePlacement(c.ctx, row.Entity)
-	if err != nil || placement.Cell != "east" || !reflect.DeepEqual(canonical, before) {
+	if err != nil || placement.Cell != spatialAfterEdit || !reflect.DeepEqual(canonical, before) {
 		t.Fatalf("initial edit rewrote anchored state: %+v %+v %v", canonical, placement, err)
 	}
 	c.westProcess.stop()
@@ -63,7 +99,7 @@ func TestNativeStickyGeometryStandbyKeepCurrentBoundariesAcrossRestart(t *testin
 			return err
 		}
 		if row.Authority.Node != "spare-west" || row.Authority.Epoch != before.Authority.Epoch+1 || row.Fencing == before.Fencing ||
-			current.Cell != "east" || current.GeometryVersion != first.EffectiveGeometryVersion() {
+			current.Cell != spatialAfterEdit || current.GeometryVersion != first.EffectiveGeometryVersion() {
 			return fmt.Errorf("waiting for observed standby and unchanged placement: %+v %+v", row.Authority, current)
 		}
 		promoted = row

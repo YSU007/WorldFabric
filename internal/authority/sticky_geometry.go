@@ -17,18 +17,22 @@ import (
 
 const stickyGeometryMode = "sticky-geometry-v1"
 
+// ErrStickyMergeNotDrained indicates that a Cell being removed still has
+// durable authority or recovery work assigned to its owner.
+var ErrStickyMergeNotDrained = errors.New("sticky merge requires the removed owner's work partition to be empty")
+
 // OpenStickyGeometryTopology opens an experimental, separately provisioned
 // namespace whose boundary edits preserve every Cell and assigned owner.
 func OpenStickyGeometryTopology(ctx context.Context, kv authoritykv.Store, namespace string, requested mesh.Topology) (*Store, error) {
-	return openStickyTopology(ctx, kv, namespace, requested, nil, true)
+	return openStickyTopology(ctx, kv, namespace, requested, nil, true, false)
 }
 
-func stickyGeometryMarker(base mesh.Topology) ([]byte, error) {
+func stickyLayoutMarker(mode string, base mesh.Topology) ([]byte, error) {
 	base.ChangedAt = time.Time{}
 	return json.Marshal(struct {
 		Mode    string        `json:"mode"`
 		Initial mesh.Topology `json:"initial"`
-	}{Mode: stickyGeometryMode, Initial: base})
+	}{Mode: mode, Initial: base})
 }
 
 func sameStickyOwners(a, b []mesh.Assignment) bool {
@@ -45,8 +49,9 @@ func sameStickyOwners(a, b []mesh.Assignment) bool {
 }
 
 // ApplyStickyGeometry atomically edits rectangular boundaries without
-// retargeting canonical records. The current member revision for every
-// assignment participates in the publication CAS.
+// retargeting canonical records. Resize namespaces also permit a split
+// or a drained merge. Member revisions of the proposed assignments
+// participate in the publication CAS.
 func (s *Store) ApplyStickyGeometry(ctx context.Context, plan mesh.TopologyPlan) (mesh.Topology, error) {
 	if !s.stickyGeometry {
 		return mesh.Topology{}, ErrStickyFixedLayout
@@ -61,6 +66,12 @@ func (s *Store) ApplyStickyGeometry(ctx context.Context, plan mesh.TopologyPlan)
 
 	slot, staged, standby := s.stickyOffloadKey(), s.geometryKey(), s.standbyRecoveryKey()
 	keys := []string{s.topologyKey(), slot, staged, standby}
+	barrier := s.migrationBarrierKey()
+	if s.stickyResize {
+		// The empty slot and the Begin generation must be from the same
+		// snapshot. An offload can reserve the slot and complete before CAS.
+		keys = append(keys, barrier)
+	}
 	owners := make(map[foundation.NodeID]struct{}, len(plan.Assignments))
 	for _, assignment := range plan.Assignments {
 		if _, duplicate := owners[assignment.Node]; duplicate {
@@ -83,8 +94,11 @@ func (s *Store) ApplyStickyGeometry(ctx context.Context, plan mesh.TopologyPlan)
 	if prior, found, err := s.replayTopology(ctx, plan, ""); err != nil || found {
 		return prior, err
 	}
-	if !live.stickyGeometry || live.Version != plan.ExpectedVersion ||
-		!sameStickyOwners(live.Assignments, proposed.Assignments) || slices.Equal(live.Assignments, proposed.Assignments) {
+	if !live.stickyGeometry || live.stickyResize != s.stickyResize || live.Version != plan.ExpectedVersion {
+		return mesh.Topology{}, ErrConflict
+	}
+	if !s.stickyResize && (!sameStickyOwners(live.Assignments, proposed.Assignments) ||
+		slices.Equal(live.Assignments, proposed.Assignments)) {
 		return mesh.Topology{}, ErrConflict
 	}
 	if reads.values[slot].Revision != 0 || reads.values[staged].Revision != 0 || reads.values[standby].Revision != 0 {
@@ -99,9 +113,19 @@ func (s *Store) ApplyStickyGeometry(ctx context.Context, plan mesh.TopologyPlan)
 	if _, err := proposed.Layout(); err != nil {
 		return mesh.Topology{}, fmt.Errorf("%w: %w", ErrConflict, err)
 	}
+	var added, removed *mesh.Assignment
+	if s.stickyResize {
+		added, removed, err = validateStickyResizeShape(live.Topology, proposed)
+		if err != nil {
+			return mesh.Topology{}, err
+		}
+		if s.stickyStandby != nil && !s.stickyStandby.authorizes(proposed) {
+			return mesh.Topology{}, ErrFenced
+		}
+	}
 	receiptKey := s.topologyReceiptKey(plan.ID)
 	checks := []authoritykv.Check{s.topologyCheck(live), {Key: slot}, {Key: staged}, {Key: standby}, {Key: receiptKey}}
-	for _, a := range live.Assignments {
+	for _, a := range proposed.Assignments {
 		member, value, err := s.readMemberValue(ctx, reads.get, a.Node)
 		if err != nil {
 			return mesh.Topology{}, err
@@ -110,6 +134,23 @@ func (s *Store) ApplyStickyGeometry(ctx context.Context, plan mesh.TopologyPlan)
 			return mesh.Topology{}, ErrNoMember
 		}
 		checks = append(checks, authoritykv.Check{Key: value.Key, Revision: value.Revision})
+	}
+	if added != nil {
+		admission, revision, err := s.readNodeAdmission(ctx, s.kv.Get, added.Node)
+		if err != nil {
+			return mesh.Topology{}, err
+		}
+		if revision == 0 || admission.Retired || admission.Cell != added.Cell || admission.Zone != added.Zone {
+			return mesh.Topology{}, ErrFenced
+		}
+		checks = append(checks, authoritykv.Check{Key: s.nodeAdmissionKey(added.Node), Revision: revision})
+	}
+	if removed != nil {
+		checks = append(checks, authoritykv.Check{Key: barrier, Revision: reads.values[barrier].Revision})
+		checks, err = s.checkStickyMergeDrained(ctx, checks, removed.Node)
+		if err != nil {
+			return mesh.Topology{}, err
+		}
 	}
 	topology, err := s.topologyWrite(proposed)
 	if err != nil {
@@ -136,6 +177,37 @@ func (s *Store) ApplyStickyGeometry(ctx context.Context, plan mesh.TopologyPlan)
 		}
 	}
 	return mesh.Topology{}, err
+}
+
+func (s *Store) checkStickyMergeDrained(ctx context.Context, checks []authoritykv.Check, node foundation.NodeID) ([]authoritykv.Check, error) {
+	schema, mode, err := s.workSchema(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if rebuildingWorkSchema(mode) {
+		return nil, ErrWorkIndexUpgrade
+	}
+	if !deployedWorkSchema(mode) {
+		return nil, ErrWorkIndexRequired
+	}
+	checks = append(checks, schema)
+	// Creation installs its sequence and owner key together.
+	sequence, err := s.checkAt(ctx, s.nextIDKey())
+	if err != nil {
+		return nil, err
+	}
+	checks = append(checks, sequence)
+	rows, more, err := authoritykv.ReadPage(ctx, s.kv, s.workPrefix(node), "", 1)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) != 0 {
+		return nil, ErrStickyMergeNotDrained
+	}
+	if more {
+		return nil, ErrPlacementSnapshot
+	}
+	return checks, nil
 }
 
 func (s *Store) stickyOffloadKey() string { return s.prefix + "sticky-geometry-offload" }

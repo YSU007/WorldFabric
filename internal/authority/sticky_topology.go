@@ -17,7 +17,7 @@ const stickyPlacementMode = "sticky-v1"
 // OpenStickyTopology installs an immutable layout and write admission marker
 // in a new namespace, or opens a writer for their existing paired revision.
 func OpenStickyTopology(ctx context.Context, kv authoritykv.Store, namespace string, requested mesh.Topology) (*Store, error) {
-	return openStickyTopology(ctx, kv, namespace, requested, nil, false)
+	return openStickyTopology(ctx, kv, namespace, requested, nil, false, false)
 }
 
 // OpenStickyTopologyWithStandbys provisions or opens a fixed layout with an
@@ -29,7 +29,7 @@ func OpenStickyTopologyWithStandbys(ctx context.Context, kv authoritykv.Store, n
 	if len(standbys) == 0 {
 		return nil, ErrConflict
 	}
-	return openStickyTopology(ctx, kv, namespace, requested, standbys, false)
+	return openStickyTopology(ctx, kv, namespace, requested, standbys, false, false)
 }
 
 // OpenStickyGeometryTopologyWithStandbys provisions or opens a fresh
@@ -40,17 +40,26 @@ func OpenStickyGeometryTopologyWithStandbys(ctx context.Context, kv authoritykv.
 	if len(standbys) == 0 {
 		return nil, ErrConflict
 	}
-	return openStickyTopology(ctx, kv, namespace, requested, standbys, true)
+	return openStickyTopology(ctx, kv, namespace, requested, standbys, true, false)
+}
+
+// OpenStickyResizeTopology provisions or opens a namespace that can split a
+// Cell and merge a drained Cell while preserving existing entity authority.
+// Optional standbys cover the configured primary Cells.
+func OpenStickyResizeTopology(ctx context.Context, kv authoritykv.Store, namespace string,
+	requested mesh.Topology, standbys []mesh.Standby,
+) (*Store, error) {
+	return openStickyTopology(ctx, kv, namespace, requested, standbys, true, true)
 }
 
 func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace string,
-	requested mesh.Topology, standbys []mesh.Standby, geometry bool,
+	requested mesh.Topology, standbys []mesh.Standby, geometry, resize bool,
 ) (*Store, error) {
 	s, err := New(kv, namespace)
 	if err != nil {
 		return nil, err
 	}
-	s.stickyGeometry = geometry
+	s.stickyGeometry, s.stickyResize = geometry, resize
 	requested.StickyOwnership = true
 	base, err := initialTopology(requested)
 	if err != nil {
@@ -66,12 +75,16 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 		if err != nil {
 			return nil, err
 		}
-		if geometry {
+		if resize {
+			policy.Mode = stickyResizeStandbyMode
+		} else if geometry {
 			policy.Mode = stickyGeometryStandbyMode
 		}
 		modeValue, err = policy.descriptor()
+	case resize:
+		modeValue, err = stickyLayoutMarker(stickyResizeMode, base)
 	case geometry:
-		modeValue, err = stickyGeometryMarker(base)
+		modeValue, err = stickyLayoutMarker(stickyGeometryMode, base)
 	}
 	if err != nil {
 		return nil, err
@@ -97,14 +110,14 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 		mode := reads.values[modeKey]
 		if mode.Revision != 0 || live.revision != 0 {
 			if mode.Revision == 0 || mode.LeaseID != 0 || !bytes.Equal(mode.Data, modeValue) ||
-				!matchesStickyLayout(live, mode.Revision, base, policy, geometry) {
+				!matchesStickyLayout(live, mode.Revision, base, policy, geometry, resize) {
 				return nil, ErrPlacementMode
 			}
 			pinned, err := newStore(kv, namespace, mode.Revision)
 			if err != nil {
 				return nil, err
 			}
-			pinned.stickyStandby, pinned.stickyGeometry = policy, geometry
+			pinned.stickyStandby, pinned.stickyGeometry, pinned.stickyResize = policy, geometry, resize
 			return pinned, nil
 		}
 		if reads.values[s.nextIDKey()].Revision != 0 {
@@ -135,9 +148,12 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 	}
 }
 
-func matchesStickyLayout(live topologySnapshot, modeRevision int64, base mesh.Topology, policy *stickyStandbyPolicy, geometry bool) bool {
+const stickyResizeMode = "sticky-resize-v1"
+
+func matchesStickyLayout(live topologySnapshot, modeRevision int64, base mesh.Topology, policy *stickyStandbyPolicy, geometry, resize bool) bool {
 	combined := geometry && policy != nil
-	if !live.StickyOwnership || live.stickyGeometry != geometry || live.stickyGeometryStandby != combined || live.revision < modeRevision {
+	if !live.StickyOwnership || live.stickyGeometry != geometry || live.stickyGeometryStandby != combined ||
+		live.stickyResize != resize || live.revision < modeRevision {
 		return false
 	}
 	if live.Version == 1 || (!geometry && policy == nil) {
@@ -152,5 +168,5 @@ func matchesStickyLayout(live topologySnapshot, modeRevision int64, base mesh.To
 	}
 	_, err := live.Layout()
 	return err == nil && live.Bounds == base.Bounds && slices.Equal(live.MotionBarriers, base.MotionBarriers) &&
-		(combined || sameStickyOwners(live.Assignments, base.Assignments))
+		(resize || combined || sameStickyOwners(live.Assignments, base.Assignments))
 }

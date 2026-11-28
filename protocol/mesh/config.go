@@ -120,6 +120,8 @@ type Config struct {
 	StickyMotionMarkerPrefetch bool `json:"sticky_motion_marker_prefetch,omitempty"`
 	// DurableStickyGeometry opts a new sticky namespace into owner-preserving boundary edits.
 	DurableStickyGeometry bool `json:"durable_sticky_geometry,omitempty"`
+	// DurableStickyResize enables owner-preserving split and drained merge plans in a fresh namespace.
+	DurableStickyResize bool `json:"durable_sticky_resize,omitempty"`
 }
 
 func LoadConfig(path string) (Config, error) {
@@ -271,6 +273,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.DurableStickyGeometry && !c.DurableStickyOwnership {
 		return nil, errors.New("durable_sticky_geometry requires durable_sticky_ownership")
+	}
+	if c.DurableStickyResize && (!c.DurableStickyGeometry || !c.ScopedWorkIndex) {
+		return nil, errors.New("durable_sticky_resize requires durable_sticky_geometry and scoped_work_index")
 	}
 	if c.DurableStickyOwnership {
 		if c.BoundaryGhostMargin != 0 || c.BalanceInterval != 0 {

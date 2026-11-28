@@ -12,6 +12,7 @@ import (
 const (
 	stickyStandbyMode         = "sticky-standby-v1"
 	stickyGeometryStandbyMode = "sticky-geometry-standby-v1"
+	stickyResizeStandbyMode   = "sticky-resize-standby-v1"
 )
 
 func (s *Store) hasStickyGeometryStandby() bool {
@@ -52,9 +53,16 @@ func (p *stickyStandbyPolicy) descriptor() ([]byte, error) {
 }
 
 func (p *stickyStandbyPolicy) authorizes(t mesh.Topology) bool {
-	mutable := p.Mode == stickyGeometryStandbyMode
+	resize := p.Mode == stickyResizeStandbyMode
+	mutable := resize || p.Mode == stickyGeometryStandbyMode
 	if !t.StickyOwnership || t.Bounds != p.Bounds || (!mutable && t.EffectiveGeometryVersion() != 1) ||
-		!slices.Equal(t.MotionBarriers, p.MotionBarriers) || len(t.Assignments) != len(p.Primaries) {
+		!slices.Equal(t.MotionBarriers, p.MotionBarriers) {
+		return false
+	}
+	if resize {
+		return p.authorizesResizedCells(t.Assignments)
+	}
+	if len(t.Assignments) != len(p.Primaries) {
 		return false
 	}
 	for i, current := range t.Assignments {
@@ -62,10 +70,33 @@ func (p *stickyStandbyPolicy) authorizes(t mesh.Topology) bool {
 		if current.Cell != primary.Cell || (!mutable && current.Bounds != primary.Bounds) {
 			return false
 		}
-		if current.Node == primary.Node && current.Zone == primary.Zone {
+		if !p.authorizesOwner(primary, current) {
+			return false
+		}
+	}
+	return true
+}
+
+func (p *stickyStandbyPolicy) authorizesOwner(primary, current mesh.Assignment) bool {
+	return (current.Node == primary.Node && current.Zone == primary.Zone) ||
+		slices.Contains(p.Standbys, mesh.Standby{Node: current.Node, Cell: current.Cell, Zone: current.Zone})
+}
+
+func (p *stickyStandbyPolicy) primaryCell(cell foundation.CellID) int {
+	return slices.IndexFunc(p.Primaries, func(primary mesh.Assignment) bool { return primary.Cell == cell })
+}
+
+func (p *stickyStandbyPolicy) authorizesResizedCells(assignments []mesh.Assignment) bool {
+	for _, current := range assignments {
+		if i := p.primaryCell(current.Cell); i >= 0 {
+			if !p.authorizesOwner(p.Primaries[i], current) {
+				return false
+			}
 			continue
 		}
-		if !slices.Contains(p.Standbys, mesh.Standby{Node: current.Node, Cell: current.Cell, Zone: current.Zone}) {
+		// New Cells have their own admission, outside the configured standby roster.
+		if slices.ContainsFunc(p.Primaries, func(a mesh.Assignment) bool { return a.Node == current.Node }) ||
+			slices.ContainsFunc(p.Standbys, func(a mesh.Standby) bool { return a.Node == current.Node }) {
 			return false
 		}
 	}
@@ -81,6 +112,13 @@ func (s *Store) checkStandbyPolicy(live, proposed mesh.Topology) error {
 	}
 	if !s.stickyStandby.authorizes(live) || !s.stickyStandby.authorizes(proposed) {
 		return ErrFenced
+	}
+	if s.stickyResize {
+		for _, current := range live.Assignments {
+			if s.stickyStandby.primaryCell(current.Cell) < 0 && !slices.Contains(proposed.Assignments, current) {
+				return ErrFenced
+			}
+		}
 	}
 	return nil
 }

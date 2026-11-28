@@ -178,6 +178,8 @@ func writeResult(w http.ResponseWriter, value any, err error) {
 		mesh.WriteError(w, http.StatusUnprocessableEntity, "topology_limit", err.Error())
 	case errors.Is(err, authority.ErrStickyOffloadRequired):
 		mesh.WriteError(w, http.StatusNotImplemented, "sticky_offload_required", err.Error())
+	case errors.Is(err, authority.ErrStickyMergeNotDrained):
+		mesh.WriteError(w, http.StatusConflict, "sticky_merge_not_drained", err.Error())
 	case errors.Is(err, authority.ErrStickyFixedLayout):
 		mesh.WriteError(w, http.StatusNotImplemented, "sticky_fixed_layout", err.Error())
 	case errors.Is(err, ErrTimerCapacity):

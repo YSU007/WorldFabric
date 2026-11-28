@@ -222,6 +222,8 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 		node.known = make(map[foundation.EntityID]knownProjection)
 		namespace := authority.Namespace(config.World, config.Space)
 		switch {
+		case config.DurableStickyResize:
+			node.store, err = authority.OpenStickyResizeTopology(ctx, kv, namespace, initial.value, config.Standby)
 		case config.DurableStickyGeometry && len(config.Standby) != 0:
 			node.store, err = authority.OpenStickyGeometryTopologyWithStandbys(ctx, kv, namespace, initial.value, config.Standby)
 		case config.DurableStickyGeometry:

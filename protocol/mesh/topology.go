@@ -22,7 +22,7 @@ type Topology struct {
 	StickyOwnership bool                `json:"durable_sticky_ownership,omitempty"`
 }
 
-// MaxStickyAssignments bounds authority-supplier fanout for the fixed layout.
+// MaxStickyAssignments bounds authority-supplier fanout for sticky layouts.
 const MaxStickyAssignments = 16
 
 // EffectiveGeometryVersion returns the generation referenced by migrations.

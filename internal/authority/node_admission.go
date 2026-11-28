@@ -123,7 +123,7 @@ func (s *Store) updateNodeAdmission(ctx context.Context, requested mesh.NodeAdmi
 		if err != nil {
 			return mesh.NodeAdmission{}, err
 		}
-		if top.StickyOwnership {
+		if top.StickyOwnership && (!top.stickyResize || !s.stickyResize) {
 			return mesh.NodeAdmission{}, ErrStickyFixedLayout
 		}
 		if top.revision == 0 {

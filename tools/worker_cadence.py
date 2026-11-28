@@ -57,6 +57,7 @@ _OPTIONAL_COUNTS = {
     "dwe_world_motion_batch_rows_acknowledged_total": ("motion_batches", "rows_acknowledged"),
     "dwe_world_motion_batch_splits_total": ("motion_batches", "splits"),
     "dwe_world_motion_batch_unknown_total": ("motion_batches", "unknown"),
+    "dwe_world_motion_batch_parallel_waves_total": ("motion_batches", "parallel_waves"),
     "dwe_world_event_polls_total": ("event_polls", "attempts"),
     "dwe_world_hybrid_coalesced_passes_total": ("hybrid_cadence", "coalesced_passes"),
     "dwe_world_event_poll_failures_total": ("event_polls", "failures"),

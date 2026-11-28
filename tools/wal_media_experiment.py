@@ -107,7 +107,7 @@ def stage_fixture(src, root, etcd, *, extra_commands=None):
     return fixture
 
 
-def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backend_bytes=None):
+def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backend_bytes=None, motion_parallelism=None):
     evidence = root / label
     evidence.mkdir(mode=0o700)
     memory = label.startswith("B")
@@ -152,6 +152,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
         args.extend(("--etcd-retention-seconds", str(retention_seconds)))
     if quota_backend_bytes is not None:
         args.extend(("--etcd-quota-backend-bytes", str(quota_backend_bytes)))
+    if motion_parallelism is not None:
+        args.extend(("--durable-motion-parallelism", str(motion_parallelism)))
     (evidence / "command.json").write_text(json.dumps([*command, *args], indent=2) + "\n")
     try:
         for name in volumes:
@@ -187,6 +189,8 @@ def main():
                         required=True)
     parser.add_argument("--etcd-retention-seconds", type=int, help="periodic history retention for every voter")
     parser.add_argument("--etcd-quota-backend-bytes", type=int, help="storage quota for each disposable voter")
+    parser.add_argument("--durable-motion-parallelism", type=int, choices=range(1, 5), metavar="1–4",
+                        help="maximum concurrent disjoint durable motion batches per Tick (default serial)")
     args = parser.parse_args()
     if args.etcd_retention_seconds is not None and args.etcd_retention_seconds <= 0:
         parser.error("--etcd-retention-seconds must be positive")
@@ -199,7 +203,7 @@ def main():
               "durable-cross": ("A1",), "durable-hotspot": ("A1",), "durable-cross-10k": ("A1",)}
     for label in labels[args.mode]:
         run_case(fixture, root, label, args.mode, retention_seconds=args.etcd_retention_seconds,
-                 quota_backend_bytes=args.etcd_quota_backend_bytes)
+                 quota_backend_bytes=args.etcd_quota_backend_bytes, motion_parallelism=args.durable_motion_parallelism)
 
 
 if __name__ == "__main__":

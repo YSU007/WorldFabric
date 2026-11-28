@@ -115,7 +115,11 @@ func TestConfigEventWorkMarkerDeltaRequiresRevisionedEventMode(t *testing.T) {
 	if _, err := config.Layout(); err == nil {
 		t.Fatal("accepted exact departure probes outside the event marker delta")
 	}
-	config.EventWorkMarkerDelta = true
+	config.EventWorkMarkerDepartures, config.EventTimerWorkCache = false, true
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("accepted timer work cache outside the event marker delta")
+	}
+	config.EventWorkMarkerDelta, config.EventWorkMarkerDepartures = true, true
 	if _, err := config.Layout(); err != nil {
 		t.Fatal(err)
 	}

@@ -14,7 +14,17 @@ import (
 )
 
 func TestNativeSLGArrivalProvesSourceMarkerDeparture(t *testing.T) {
+	testNativeSLGArrival(t, false)
+}
+
+func TestNativeSLGArrivalFromTimerWorkCache(t *testing.T) {
+	testNativeSLGArrival(t, true)
+}
+
+func testNativeSLGArrival(t *testing.T, timerCache bool) {
+	t.Helper()
 	c := startAuthorityCluster(t, func(config *mesh.Config) {
+		config.EventTimerWorkCache = timerCache
 		config.SimulationMode = simulation.EventDriven
 		config.TickInterval = 50 * time.Millisecond
 		config.ScopedWorkIndex = true
@@ -50,10 +60,24 @@ func TestNativeSLGArrivalProvesSourceMarkerDeparture(t *testing.T) {
 	store := geometryAuthorityStore(c)
 	before := failoverRecord(t, c.ctx, store, id)
 	goal := foundation.Vec2{X: 2, Y: 2}
+	speed := 16.0
+	if timerCache {
+		speed = 2
+	}
 	if err := game.March(c.ctx, "blue", slg.MarchRequest{
-		ID: "depart-cell", Troop: id, Waypoints: []foundation.Vec2{goal}, Speed: 16,
+		ID: "depart-cell", Troop: id, Waypoints: []foundation.Vec2{goal}, Speed: speed,
 	}); err != nil {
 		t.Fatal(err)
+	}
+	if timerCache {
+		waitFor(t, c.ctx, "source reuses the persisted timer before arrival", func(ctx context.Context) error {
+			cached, err := nativeMotionStat(ctx, c.client, ops, "dwe_world_work_tick_sample_items_total{kind=\"timer_rows_reused\"}")
+			if err != nil || cached == 0 {
+				return fmt.Errorf("source reused timer work rows = %d: %v", cached, err)
+			}
+			t.Logf("source reused %d persisted timer work row(s)", cached)
+			return nil
+		})
 	}
 	after := awaitHybridHandoff(t, c, store, before, goal)
 	if len(after.Timers) != 0 {

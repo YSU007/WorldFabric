@@ -27,6 +27,8 @@ func (n *Node) attach(ctx context.Context, kv *authoritykv.Etcd) error {
 		}
 	}
 	switch {
+	case n.config.EventTimerWorkCache:
+		err = n.store.AttachWithEventTimerWorkIndex(ctx, n.member, lease.ID)
 	case !n.config.ScopedWorkIndex:
 		err = n.store.AttachWithLegacyScan(ctx, n.member, lease.ID)
 	case lease.ID != 0:

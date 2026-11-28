@@ -25,8 +25,8 @@ const workIndexBatch = 24
 var workIndexV1 = []byte{1}
 
 type workRecipients struct {
-	nodes [2]foundation.NodeID
-	cold  bool
+	nodes   [2]foundation.NodeID
+	refresh bool
 }
 
 // workTargets follows the durable tick's ownership and ready-target rules.
@@ -37,8 +37,8 @@ func workTargets(r Record) workRecipients {
 		return workRecipients{}
 	}
 	targets := workRecipients{
-		nodes: [2]foundation.NodeID{r.Authority.Node},
-		cold:  stableWorkRow(r, r.Authority.Node),
+		nodes:   [2]foundation.NodeID{r.Authority.Node},
+		refresh: refreshWorkRow(r),
 	}
 	if m := r.Migration; m != nil && m.Target.Node != r.Authority.Node {
 		switch m.Stage {
@@ -70,7 +70,7 @@ func (s *Store) workUpdates(dst []authoritykv.Write, before workRecipients, afte
 		}
 	}
 	for _, node := range targets.nodes {
-		refresh := node == after.Authority.Node && (before.cold || targets.cold)
+		refresh := node == after.Authority.Node && (before.refresh || targets.refresh)
 		if node != "" && (refresh || !slices.Contains(before.nodes[:], node)) {
 			dst = append(dst, authoritykv.Write{Key: s.workKey(node, id), Data: workIndexV1})
 		}
@@ -82,13 +82,14 @@ func (s *Store) workUpdates(dst []authoritykv.Write, before workRecipients, afte
 // deployment changing the index format must stop older writers before opening
 // the new schema and leave only compatible writers running.
 type WorkIndex struct {
-	store          *Store
-	revisioned     bool
-	cacheRows      int
-	cached         atomic.Pointer[workCache]
-	motionHints    atomic.Pointer[motionHintBatch]
-	eventMarkers   atomic.Pointer[eventWorkMarkers]
-	departureHints eventMarkerDepartures
+	store           *Store
+	revisioned      bool
+	timerRevisioned bool
+	cacheRows       int
+	cached          atomic.Pointer[workCache]
+	motionHints     atomic.Pointer[motionHintBatch]
+	eventMarkers    atomic.Pointer[eventWorkMarkers]
+	departureHints  eventMarkerDepartures
 }
 
 // WorkSnapshot contains the exact candidate membership at Revision. A
@@ -226,6 +227,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			old = nil
 		}
 		next = &workCache{node: node, revision: revision, trackHot: trackHot, markers: len(result.Indexed), rowLimit: w.cacheRows}
+		next.timerProofs = w.timerRevisioned && trackMarkers && !forMotion
 	}
 	exact := make([]int, 0, len(result.Indexed))
 	var retained []int
@@ -236,9 +238,13 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 					retained = append(retained, i)
 					continue
 				}
-				if entry.marker == markers[id] {
+				timed := len(entry.record.Timers) != 0
+				if entry.marker == markers[id] && (!timed || next.timerProofs) {
 					result.Records[i] = entry.clone()
 					next.remember(id, entry)
+					if timed {
+						stats.TimerRowsReused++
+					}
 					continue
 				}
 			}
@@ -289,6 +295,9 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	if next != nil {
 		w.publishCache(next)
+		if next.timerProofs {
+			stats.TimerRowsCached = next.timerRows
+		}
 	}
 	if markerBaseline != nil {
 		w.publishEventMarkers(markerBaseline)
@@ -356,7 +365,7 @@ func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices 
 			}
 			marker := markers[id]
 			if next != nil {
-				if stableWorkRow(record, node) {
+				if stableWorkRow(record, node) || (next.timerProofs && markers != nil && stationaryTimerWorkRow(record, node)) {
 					if markers == nil || record.Revision <= marker {
 						entry := cachedWorkRow{record: record, size: len(value.Data), marker: marker}
 						if next.remember(id, entry) {

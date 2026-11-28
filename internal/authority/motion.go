@@ -217,7 +217,7 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 		encodedBytes += len(data) + 2*len(check.Key)
 		checks = append(checks, check)
 		writes = append(writes, authoritykv.Write{Key: check.Key, Data: data})
-		if stableWorkRow(result, result.Authority.Node) {
+		if refreshWorkRow(result) {
 			key := s.workKey(result.Authority.Node, id)
 			encodedBytes += len(key) + len(workIndexV1)
 			writes = append(writes, authoritykv.Write{Key: key, Data: workIndexV1})

@@ -11,6 +11,7 @@ import (
 type workTickSampleMetrics struct {
 	marker, canonical, local, fused              durationHistogram
 	markerRows, requests, requestedKeys, values  atomic.Uint64
+	timerRowsCached, timerRowsReused             atomic.Uint64
 	topologyProof, topologyStore                 atomic.Uint64
 	fusionAttempted, fusionUsed                  atomic.Uint64
 	fusionLimited, fusionMiss                    atomic.Uint64
@@ -55,6 +56,12 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 	m.requests.Add(uint64(stats.CanonicalRequests))
 	m.requestedKeys.Add(uint64(stats.CanonicalRequestedKeys))
 	m.values.Add(uint64(stats.CanonicalValues))
+	if stats.TimerRowsCached != 0 {
+		m.timerRowsCached.Add(uint64(stats.TimerRowsCached))
+	}
+	if stats.TimerRowsReused != 0 {
+		m.timerRowsReused.Add(uint64(stats.TimerRowsReused))
+	}
 	m.markerDeltaAttempts.Add(uint64(stats.MarkerDeltaAttempts))
 	m.markerDeltaProofs.Add(uint64(stats.MarkerDeltaProofs))
 	m.markerDeltaFallbacks.Add(uint64(stats.MarkerDeltaFallbacks))
@@ -93,6 +100,10 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 	fmt.Fprintf(out, "%s{kind=\"canonical_requests\"} %d\n", items, m.requests.Load())
 	fmt.Fprintf(out, "%s{kind=\"canonical_requested_keys\"} %d\n", items, m.requestedKeys.Load())
 	fmt.Fprintf(out, "%s{kind=\"canonical_values\"} %d\n", items, m.values.Load())
+	if cached := m.timerRowsCached.Load(); cached != 0 {
+		fmt.Fprintf(out, "%s{kind=\"timer_rows_cached\"} %d\n", items, cached)
+		fmt.Fprintf(out, "%s{kind=\"timer_rows_reused\"} %d\n", items, m.timerRowsReused.Load())
+	}
 
 	io.WriteString(out, "# HELP "+topology+" Post-sample topology validation attempts by proof or separate store read.\n# TYPE "+topology+" counter\n")
 	fmt.Fprintf(out, "%s{source=\"proof\"} %d\n", topology, m.topologyProof.Load())

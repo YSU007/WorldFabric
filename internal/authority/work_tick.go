@@ -22,7 +22,7 @@ type WorkTickTopology struct {
 	revision    int64
 }
 
-// WorkTickSampleStats describes one V2 work sample, including failed reads.
+// WorkTickSampleStats describes one revisioned work sample, including failed reads.
 // Durations are measured at the store adapter boundary. Exact request items
 // include the topology and member when the final canonical batch carries them.
 // RevisionHintVerified counts only rows used by an accepted fused inventory.
@@ -36,6 +36,8 @@ type WorkTickSampleStats struct {
 	CanonicalRequests      int
 	CanonicalRequestedKeys int
 	CanonicalValues        int
+	TimerRowsCached        int
+	TimerRowsReused        int
 	FusionAttempted        bool
 	FusionUsed             bool
 	FusionLimited          bool

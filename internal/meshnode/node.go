@@ -157,6 +157,8 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 			return nil, err
 		}
 		switch {
+		case config.EventTimerWorkCache:
+			node.workIndex, err = node.store.EnsureEventTimerWorkIndex(ctx, config.WorkCacheRows)
 		case config.RevisionedWorkIndex:
 			node.workIndex, err = node.store.EnsureRevisionedWorkIndexWithCacheRows(ctx, config.WorkCacheRows)
 		case config.ScopedWorkIndex:

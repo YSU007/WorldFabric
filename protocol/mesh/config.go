@@ -91,6 +91,7 @@ type Config struct {
 	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
 
+	EventTimerWorkCache       bool `json:"event_timer_work_cache,omitempty"`
 	EventWorkMarkerDepartures bool `json:"event_work_marker_departures,omitempty"`
 
 	// MotionBarriers fixes the velocity collision geometry of a new durable world.
@@ -156,6 +157,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.EventWorkMarkerDepartures && !c.EventWorkMarkerDelta {
 		return nil, errors.New("event_work_marker_departures requires event_work_marker_delta")
+	}
+	if c.EventTimerWorkCache && !c.EventWorkMarkerDelta {
+		return nil, errors.New("event_timer_work_cache requires event_work_marker_delta")
 	}
 	if c.FusedWorkTickRead && !c.RevisionedWorkIndex {
 		return nil, errors.New("fused_work_tick_read requires revisioned_work_index")

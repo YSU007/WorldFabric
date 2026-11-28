@@ -1,0 +1,978 @@
+{
+  "passed": true,
+  "issues": [],
+  "build": {
+    "commit": "f5d325bdcda8596cbf1d6bd5a581868f216a09b9",
+    "sha256": {
+      "worldd": "d39adc996358bfbc5310273cc38c22e38f8497df24ab86e9e054f5427adf7ae4",
+      "bot": "2f92b222972b13655fa95cb268d866aa4aaa1f7295a52c2812192c698dc6e51a",
+      "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+    },
+    "gomaxprocs": 4,
+    "versions": {
+      "go": "go version go1.27.1 darwin/arm64",
+      "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+    },
+    "images": {
+      "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+      "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+      "ids": {
+        "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+        "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+      }
+    }
+  },
+  "worker_cadence": {
+    "gate": {
+      "min_success_hz": "18.0",
+      "min_coverage": "0.8",
+      "failures": []
+    },
+    "workers": {
+      "node-0": {
+        "covered_ns": 179923374197,
+        "coverage": "0.99957430109444444444444444444444444444444444444444",
+        "attempts": 3572,
+        "failures": 0,
+        "successes": 3572,
+        "success_hz": "19.852895800458808244167401929106897583890024071990",
+        "motion_rows_acknowledged": 0
+      },
+      "node-1": {
+        "covered_ns": 179922574757,
+        "coverage": "0.99956985976111111111111111111111111111111111111111",
+        "attempts": 3571,
+        "failures": 0,
+        "successes": 3571,
+        "success_hz": "19.847426065478023165859868497902211798548556049997",
+        "motion_rows_acknowledged": 0
+      },
+      "node-2": {
+        "covered_ns": 179922586730,
+        "coverage": "0.99956992627777777777777777777777777777777777777778",
+        "attempts": 3580,
+        "failures": 0,
+        "successes": 3580,
+        "success_hz": "19.897446257663638915825407219566379118831380309602",
+        "motion_rows_acknowledged": 0
+      },
+      "node-3": {
+        "covered_ns": 179922597142,
+        "coverage": "0.99956998412222222222222222222222222222222222222222",
+        "attempts": 3577,
+        "failures": 0,
+        "successes": 3577,
+        "success_hz": "19.880771269530588643774725042369130787855309959341",
+        "motion_rows_acknowledged": 0
+      },
+      "node-4": {
+        "covered_ns": 179922557448,
+        "coverage": "0.9995697636",
+        "attempts": 3575,
+        "failures": 0,
+        "successes": 3575,
+        "success_hz": "19.869659761996337272072233289301460329918197928883",
+        "motion_rows_acknowledged": 0
+      },
+      "node-5": {
+        "covered_ns": 179922403522,
+        "coverage": "0.99956890845555555555555555555555555555555555555556",
+        "attempts": 3578,
+        "failures": 0,
+        "successes": 3578,
+        "success_hz": "19.886350615377924775564070624132088399258706296775",
+        "motion_rows_acknowledged": 0
+      },
+      "node-6": {
+        "covered_ns": 179922288390,
+        "coverage": "0.99956826883333333333333333333333333333333333333333",
+        "attempts": 3576,
+        "failures": 0,
+        "successes": 3576,
+        "success_hz": "19.875247430427593840587656389578671921203658496887",
+        "motion_rows_acknowledged": 0
+      },
+      "node-7": {
+        "covered_ns": 179922377615,
+        "coverage": "0.99956876452777777777777777777777777777777777777778",
+        "attempts": 3577,
+        "failures": 0,
+        "successes": 3577,
+        "success_hz": "19.880795526469232624808096747982717569313953065837",
+        "motion_rows_acknowledged": 0
+      }
+    }
+  },
+  "workload": {
+    "expected_shape": {
+      "scenario": "slg",
+      "backend": "mesh",
+      "distribution": "zoom",
+      "simulation_mode": "event",
+      "os": "linux",
+      "architecture": "arm64",
+      "gomaxprocs": 4,
+      "seed": 42,
+      "parallelism": 1,
+      "bounds": {
+        "Min": {
+          "X": 0,
+          "Y": 0
+        },
+        "Max": {
+          "X": 4096,
+          "Y": 4096
+        }
+      },
+      "chunk_size": 16,
+      "world_nodes": 8,
+      "cells": 8,
+      "ingress_endpoints": 8,
+      "entities_requested": 110000,
+      "movers": 10000,
+      "observers": 5000,
+      "batch_aoi": true,
+      "paced": true,
+      "tick_interval_ns": 50000000,
+      "round_interval_ns": 60000000000,
+      "duration_requested_ns": 180000000000,
+      "rounds_requested": 3
+    },
+    "setup_operations": {
+      "discover": [
+        1,
+        0
+      ],
+      "spawn_city": [
+        50000,
+        0
+      ],
+      "spawn_resource": [
+        50000,
+        0
+      ],
+      "spawn_troop": [
+        10000,
+        0
+      ]
+    },
+    "setup_elapsed_ns": 606546877878,
+    "entities_spawned": 110000,
+    "round_schedule": {
+      "round_interval_ns": 60000000000,
+      "duration_requested_ns": 180000000000,
+      "rounds_requested": 3,
+      "rounds_completed": 3,
+      "started": 3,
+      "missed": 0,
+      "interrupted": 0,
+      "overran_slot": 0,
+      "max_start_lag_ns": 24810520,
+      "max_allowed_start_lag_ms": 250,
+      "failures": []
+    },
+    "operations": {
+      "arrival_poll": [
+        30000,
+        0
+      ],
+      "camera_lod0": [
+        5000,
+        0
+      ],
+      "camera_lod1": [
+        5000,
+        0
+      ],
+      "camera_lod2": [
+        5000,
+        0
+      ],
+      "camera_snapshot": [
+        3,
+        0
+      ],
+      "march": [
+        13021,
+        0
+      ]
+    },
+    "expected_operations_for_complete_rounds": {
+      "camera_lod0": 5000,
+      "camera_lod1": 5000,
+      "camera_lod2": 5000,
+      "camera_snapshot": 3,
+      "arrival_poll": 30000
+    },
+    "window_unix_ns": [
+      1795869113365093788,
+      1795869293365093788
+    ],
+    "arrivals_observed": 9435,
+    "marches_pending_at_bot": 3586,
+    "latency_ns": {
+      "march": {
+        "p50": 29668569,
+        "p95": 47268522,
+        "p99": 57936018,
+        "p99_9": 213288677,
+        "max": 463174890
+      },
+      "arrival_poll": {
+        "p50": 773264,
+        "p95": 4198081,
+        "p99": 7032552,
+        "p99_9": 11051004,
+        "max": 17636589
+      },
+      "camera_snapshot": {
+        "p50": 998831712,
+        "p95": 1074660251,
+        "p99": 1074660251,
+        "p99_9": 1074660251,
+        "max": 1074660251
+      },
+      "camera_lod0": {
+        "p50": 4000,
+        "p95": 7167,
+        "p99": 10583,
+        "p99_9": 17792,
+        "max": 68127
+      },
+      "camera_lod1": {
+        "p50": 834,
+        "p95": 2042,
+        "p99": 3042,
+        "p99_9": 7459,
+        "max": 139043
+      },
+      "camera_lod2": {
+        "p50": 35167,
+        "p95": 48834,
+        "p99": 58376,
+        "p99_9": 179834,
+        "max": 619297
+      }
+    },
+    "issues": [],
+    "slg_troop_parallelism": 8,
+    "slg_phase_rounds": [
+      {
+        "round": 0,
+        "started_unix_ns": 1795869113365178581,
+        "elapsed_ns": 40184575762,
+        "launch": {
+          "started_unix_ns": 1795869113365466336,
+          "elapsed_ns": 37488380223,
+          "planned": 10000,
+          "attempts": 10000,
+          "confirmed": 10000,
+          "errors": 0
+        },
+        "poll": {
+          "started_unix_ns": 1795869150853858351,
+          "elapsed_ns": 1551627614,
+          "planned": 10000,
+          "attempts": 10000,
+          "confirmed": 10000,
+          "errors": 0,
+          "arrivals": 773,
+          "overdue_observed": 3
+        },
+        "cameras": {
+          "started_unix_ns": 1795869152405486215,
+          "elapsed_ns": 1144267587,
+          "planned": 5001,
+          "attempts": 5001,
+          "confirmed": 5001,
+          "errors": 0
+        }
+      },
+      {
+        "round": 1,
+        "started_unix_ns": 1795869173369783874,
+        "elapsed_ns": 6846192482,
+        "launch": {
+          "started_unix_ns": 1795869173370099088,
+          "elapsed_ns": 4016560674,
+          "planned": 773,
+          "attempts": 773,
+          "confirmed": 773,
+          "errors": 0
+        },
+        "poll": {
+          "started_unix_ns": 1795869177386668887,
+          "elapsed_ns": 1761762688,
+          "planned": 10000,
+          "attempts": 10000,
+          "confirmed": 10000,
+          "errors": 0,
+          "arrivals": 2248,
+          "overdue_observed": 5
+        },
+        "cameras": {
+          "started_unix_ns": 1795869179148431867,
+          "elapsed_ns": 1067544031,
+          "planned": 5001,
+          "attempts": 5001,
+          "confirmed": 5001,
+          "errors": 0
+        }
+      },
+      {
+        "round": 2,
+        "started_unix_ns": 1795869233389907141,
+        "elapsed_ns": 12008967799,
+        "launch": {
+          "started_unix_ns": 1795869233390378436,
+          "elapsed_ns": 9522138518,
+          "planned": 2248,
+          "attempts": 2248,
+          "confirmed": 2248,
+          "errors": 0
+        },
+        "poll": {
+          "started_unix_ns": 1795869242912541038,
+          "elapsed_ns": 1443336786,
+          "planned": 10000,
+          "attempts": 10000,
+          "confirmed": 10000,
+          "errors": 0,
+          "arrivals": 6414
+        },
+        "cameras": {
+          "started_unix_ns": 1795869244355877991,
+          "elapsed_ns": 1042989033,
+          "planned": 5001,
+          "attempts": 5001,
+          "confirmed": 5001,
+          "errors": 0
+        }
+      }
+    ]
+  },
+  "deadline_index": {
+    "enabled": true,
+    "workers": {
+      "node-0": {
+        "covered_ns": 179923374197,
+        "sparse": {
+          "attempt": 3572,
+          "success": 3572,
+          "deadline_rows": 1426,
+          "recovery_rows": 0,
+          "canonical_rows": 1426
+        },
+        "projection": {
+          "attempt": 176,
+          "success": 176
+        },
+        "oldest_due_seconds": {
+          "max": "0.292825835",
+          "last": "0.0"
+        },
+        "settlement_delay": {
+          "count": 1426,
+          "sum_seconds": "61.214891013",
+          "mean_seconds": "0.042927693557503506311360448807854137447405329593268"
+        }
+      },
+      "node-1": {
+        "covered_ns": 179922574757,
+        "sparse": {
+          "attempt": 3571,
+          "success": 3571,
+          "deadline_rows": 1469,
+          "recovery_rows": 0,
+          "canonical_rows": 1469
+        },
+        "projection": {
+          "attempt": 175,
+          "success": 175
+        },
+        "oldest_due_seconds": {
+          "max": "0.454937866",
+          "last": "0.0"
+        },
+        "settlement_delay": {
+          "count": 1469,
+          "sum_seconds": "62.528736738",
+          "mean_seconds": "0.042565511734513274336283185840707964601769911504425"
+        }
+      },
+      "node-2": {
+        "covered_ns": 179922586730,
+        "sparse": {
+          "attempt": 3580,
+          "success": 3580,
+          "deadline_rows": 1504,
+          "recovery_rows": 0,
+          "canonical_rows": 1504
+        },
+        "projection": {
+          "attempt": 175,
+          "success": 175
+        },
+        "oldest_due_seconds": {
+          "max": "0.405070746",
+          "last": "0.0"
+        },
+        "settlement_delay": {
+          "count": 1504,
+          "sum_seconds": "63.699627613",
+          "mean_seconds": "0.042353475806515957446808510638297872340425531914894"
+        }
+      },
+      "node-3": {
+        "covered_ns": 179922597142,
+        "sparse": {
+          "attempt": 3577,
+          "success": 3577,
+          "deadline_rows": 1466,
+          "recovery_rows": 0,
+          "canonical_rows": 1466
+        },
+        "projection": {
+          "attempt": 176,
+          "success": 176
+        },
+        "oldest_due_seconds": {
+          "max": "0.348356493",
+          "last": "0.0"
+        },
+        "settlement_delay": {
+          "count": 1466,
+          "sum_seconds": "63.963418397",
+          "mean_seconds": "0.043631254022510231923601637107776261937244201909959"
+        }
+      },
+      "node-4": {
+        "covered_ns": 179922557448,
+        "sparse": {
+          "attempt": 3576,
+          "success": 3576,
+          "deadline_rows": 1487,
+          "recovery_rows": 0,
+          "canonical_rows": 1487
+        },
+        "projection": {
+          "attempt": 176,
+          "success": 176
+        },
+        "oldest_due_seconds": {
+          "max": "0.447276149",
+          "last": "0.008245193"
+        },
+        "settlement_delay": {
+          "count": 1487,
+          "sum_seconds": "59.031568145",
+          "mean_seconds": "0.039698431839273705447209145931405514458641560188299"
+        }
+      },
+      "node-5": {
+        "covered_ns": 179922403522,
+        "sparse": {
+          "attempt": 3578,
+          "success": 3578,
+          "deadline_rows": 1438,
+          "recovery_rows": 0,
+          "canonical_rows": 1438
+        },
+        "projection": {
+          "attempt": 176,
+          "success": 176
+        },
+        "oldest_due_seconds": {
+          "max": "0.221746219",
+          "last": "0.0"
+        },
+        "settlement_delay": {
+          "count": 1438,
+          "sum_seconds": "58.905024875",
+          "mean_seconds": "0.040963160552851182197496522948539638386648122392211"
+        }
+      },
+      "node-6": {
+        "covered_ns": 179922288390,
+        "sparse": {
+          "attempt": 3576,
+          "success": 3576,
+          "deadline_rows": 1454,
+          "recovery_rows": 0,
+          "canonical_rows": 1454
+        },
+        "projection": {
+          "attempt": 175,
+          "success": 175
+        },
+        "oldest_due_seconds": {
+          "max": "0.39706312",
+          "last": "0.0"
+        },
+        "settlement_delay": {
+          "count": 1454,
+          "sum_seconds": "62.773418927",
+          "mean_seconds": "0.043172915355570839064649243466299862448418156808803"
+        }
+      },
+      "node-7": {
+        "covered_ns": 179922377615,
+        "sparse": {
+          "attempt": 3577,
+          "success": 3577,
+          "deadline_rows": 1437,
+          "recovery_rows": 0,
+          "canonical_rows": 1437
+        },
+        "projection": {
+          "attempt": 176,
+          "success": 176
+        },
+        "oldest_due_seconds": {
+          "max": "0.285114112",
+          "last": "0.0"
+        },
+        "settlement_delay": {
+          "count": 1437,
+          "sum_seconds": "57.469585998",
+          "mean_seconds": "0.039992752956158663883089770354906054279749478079332"
+        }
+      }
+    }
+  },
+  "resource_summary": {
+    "host": {
+      "system": "Linux",
+      "release": "7.2.12-orbstack-00394-gbecdd6130068",
+      "machine": "aarch64",
+      "logical_cpus": 10
+    },
+    "process_limits": {
+      "worker": {
+        "gomaxprocs": "4",
+        "source": "environment"
+      },
+      "etcd": {
+        "gomaxprocs": "4",
+        "source": "environment"
+      },
+      "bot": {
+        "gomaxprocs": "4",
+        "source": "environment"
+      }
+    },
+    "process_capture": {
+      "status": "captured",
+      "rows": 90,
+      "errors": {},
+      "coverage": {
+        "capacity-0": 90,
+        "capacity-1": 90,
+        "capacity-2": 90,
+        "node-0": 90,
+        "node-1": 90,
+        "node-2": 90,
+        "node-3": 90,
+        "node-4": 90,
+        "node-5": 90,
+        "node-6": 90,
+        "node-7": 90,
+        "bot": 90
+      },
+      "missing_observations": 0
+    }
+  },
+  "storage_mounts": {
+    "wal_mount": "/bench-wal",
+    "backend_mount": "/bench-data",
+    "wal_fs": "btrfs",
+    "backend_fs": "btrfs",
+    "wal_bytes": 246893510656,
+    "backend_bytes": 246893510656,
+    "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+    "system": "Linux",
+    "machine": "aarch64",
+    "python_version": "3.13.18",
+    "gomaxprocs": "4",
+    "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+  },
+  "membership": {
+    "cluster_id": "642ff1e9788b6e24",
+    "members": {
+      "capacity-0": {
+        "member_id": "fd5725bb131103d0",
+        "voters": {
+          "14b20ac8de74f03f": "http://127.0.0.1:53703",
+          "cac7c6cf451d12e2": "http://127.0.0.1:42295",
+          "fd5725bb131103d0": "http://127.0.0.1:38535"
+        },
+        "wal_dir": "/bench-wal/dwe-capacity-wal-9dht1gdx/capacity-0",
+        "data_dir": "/bench-data/dwe-capacity-fex6bj9l/capacity-0",
+        "etcd_version": "3.7.1",
+        "etcd_git_sha": "5e7fd0d",
+        "plain_log_rows": [
+          "2026/11/28 12:22:16 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:60040: read: connection reset by peer",
+          "2026/11/28 12:22:16 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:60040: read: connection reset by peer",
+          "2026/11/28 12:23:27 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:60024: read: connection reset by peer",
+          "2026/11/28 12:23:27 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:60024: read: connection reset by peer",
+          "2026/11/28 12:23:27 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:60054: read: connection reset by peer",
+          "2026/11/28 12:23:27 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:60054: read: connection reset by peer",
+          "2026/11/28 12:23:27 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:59958: read: connection reset by peer",
+          "2026/11/28 12:23:27 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:59958: read: connection reset by peer",
+          "2026/11/28 12:23:43 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:23:43 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:25:49 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:60064: read: connection reset by peer",
+          "2026/11/28 12:25:49 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:60064: read: connection reset by peer",
+          "2026/11/28 12:27:17 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:27:17 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:15 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:60082: read: connection reset by peer",
+          "2026/11/28 12:31:15 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:60082: read: connection reset by peer",
+          "2026/11/28 12:31:15 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:60060: read: connection reset by peer",
+          "2026/11/28 12:31:15 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:60060: read: connection reset by peer",
+          "2026/11/28 12:31:15 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:60122: read: connection reset by peer",
+          "2026/11/28 12:31:15 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:60122: read: connection reset by peer",
+          "2026/11/28 12:31:15 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:59932: read: connection reset by peer",
+          "2026/11/28 12:31:15 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:59932: read: connection reset by peer",
+          "2026/11/28 12:31:21 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:21 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:32 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:32 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:32:54 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:60078: read: connection reset by peer",
+          "2026/11/28 12:32:54 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:60078: read: connection reset by peer",
+          "2026/11/28 12:32:55 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:36612: read: connection reset by peer",
+          "2026/11/28 12:32:55 ERROR: Failed to decode request: read tcp 127.0.0.1:58625->127.0.0.1:36612: read: connection reset by peer",
+          "2026/11/28 12:34:53 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:34:53 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:34:53 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:34:53 ERROR: Failed to decode request: unexpected EOF"
+        ]
+      },
+      "capacity-1": {
+        "member_id": "14b20ac8de74f03f",
+        "voters": {
+          "14b20ac8de74f03f": "http://127.0.0.1:53703",
+          "cac7c6cf451d12e2": "http://127.0.0.1:42295",
+          "fd5725bb131103d0": "http://127.0.0.1:38535"
+        },
+        "wal_dir": "/bench-wal/dwe-capacity-wal-9dht1gdx/capacity-1",
+        "data_dir": "/bench-data/dwe-capacity-fex6bj9l/capacity-1",
+        "etcd_version": "3.7.1",
+        "etcd_git_sha": "5e7fd0d",
+        "plain_log_rows": [
+          "2026/11/28 12:23:27 ERROR: Failed to decode request: read tcp 127.0.0.1:40135->127.0.0.1:39926: read: connection reset by peer",
+          "2026/11/28 12:23:27 ERROR: Failed to decode request: read tcp 127.0.0.1:40135->127.0.0.1:39926: read: connection reset by peer",
+          "2026/11/28 12:23:32 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:23:32 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:23:32 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:23:32 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:23:32 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:23:32 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:23:48 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:23:48 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:27:22 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:27:22 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:15 ERROR: Failed to decode request: read tcp 127.0.0.1:40135->127.0.0.1:46102: read: connection reset by peer",
+          "2026/11/28 12:31:15 ERROR: Failed to decode request: read tcp 127.0.0.1:40135->127.0.0.1:46102: read: connection reset by peer",
+          "2026/11/28 12:31:20 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:20 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:20 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:20 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:20 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:20 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:20 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:20 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:37 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:37 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:33:00 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:33:00 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:34:53 ERROR: Failed to decode request: read tcp 127.0.0.1:40135->127.0.0.1:47864: read: connection reset by peer",
+          "2026/11/28 12:34:53 ERROR: Failed to decode request: read tcp 127.0.0.1:40135->127.0.0.1:47864: read: connection reset by peer",
+          "2026/11/28 12:34:53 ERROR: Failed to decode request: read tcp 127.0.0.1:40135->127.0.0.1:59932: read: connection reset by peer",
+          "2026/11/28 12:34:53 ERROR: Failed to decode request: read tcp 127.0.0.1:40135->127.0.0.1:59932: read: connection reset by peer"
+        ]
+      },
+      "capacity-2": {
+        "member_id": "cac7c6cf451d12e2",
+        "voters": {
+          "14b20ac8de74f03f": "http://127.0.0.1:53703",
+          "cac7c6cf451d12e2": "http://127.0.0.1:42295",
+          "fd5725bb131103d0": "http://127.0.0.1:38535"
+        },
+        "wal_dir": "/bench-wal/dwe-capacity-wal-9dht1gdx/capacity-2",
+        "data_dir": "/bench-data/dwe-capacity-fex6bj9l/capacity-2",
+        "etcd_version": "3.7.1",
+        "etcd_git_sha": "5e7fd0d",
+        "plain_log_rows": [
+          "2026/11/28 12:23:32 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:23:32 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:23:37 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:23:37 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:23:37 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:23:37 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:23:37 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:23:37 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:15 ERROR: Failed to decode request: read tcp 127.0.0.1:53471->127.0.0.1:59298: read: connection reset by peer",
+          "2026/11/28 12:31:15 ERROR: Failed to decode request: read tcp 127.0.0.1:53471->127.0.0.1:59298: read: connection reset by peer",
+          "2026/11/28 12:31:26 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:26 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:26 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:26 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:27 ERROR: Failed to decode request: read tcp 127.0.0.1:53471->127.0.0.1:35364: read: connection reset by peer",
+          "2026/11/28 12:31:27 ERROR: Failed to decode request: read tcp 127.0.0.1:53471->127.0.0.1:35364: read: connection reset by peer",
+          "2026/11/28 12:31:42 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:31:42 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:32:53 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:32:53 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:34:53 ERROR: Failed to decode request: read tcp 127.0.0.1:53471->127.0.0.1:56592: read: connection reset by peer",
+          "2026/11/28 12:34:53 ERROR: Failed to decode request: read tcp 127.0.0.1:53471->127.0.0.1:56592: read: connection reset by peer",
+          "2026/11/28 12:34:53 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:34:53 ERROR: Failed to decode request: unexpected EOF",
+          "2026/11/28 12:34:53 ERROR: Failed to decode request: read tcp 127.0.0.1:53471->127.0.0.1:52770: read: connection reset by peer",
+          "2026/11/28 12:34:53 ERROR: Failed to decode request: read tcp 127.0.0.1:53471->127.0.0.1:52770: read: connection reset by peer"
+        ]
+      }
+    }
+  },
+  "bot": {
+    "scenario": "slg",
+    "distribution": "zoom",
+    "backend": "mesh",
+    "simulation_mode": "event",
+    "bounds": {
+      "Min": {
+        "X": 0,
+        "Y": 0
+      },
+      "Max": {
+        "X": 4096,
+        "Y": 4096
+      }
+    },
+    "chunk_size": 16,
+    "cells": 8,
+    "world_nodes": 8,
+    "entities_requested": 110000,
+    "entities_spawned": 110000,
+    "observers": 5000,
+    "movers": 10000,
+    "batch_aoi": true,
+    "parallelism": 1,
+    "seed": 42,
+    "tick_interval_ns": 50000000,
+    "round_interval_ns": 60000000000,
+    "round_schedule": {
+      "started": 3,
+      "missed": 0,
+      "interrupted": 0,
+      "overran_slot": 0
+    },
+    "rounds_requested": 3,
+    "rounds_completed": 3,
+    "duration_requested_ns": 180000000000,
+    "paced": true,
+    "wall_started": "2026-11-28T12:21:46.818150909Z",
+    "workload_started_unix_ns": 1795869113365093788,
+    "workload_ended_unix_ns": 1795869293365093788,
+    "go_version": "go1.27.1",
+    "os": "linux",
+    "architecture": "arm64",
+    "logical_cpus": 10,
+    "gomaxprocs": 4,
+    "git_commit": "f5d325bdcda8596cbf1d6bd5a581868f216a09b9",
+    "git_modified": false,
+    "setup": {
+      "attempts": 110001,
+      "errors": 0,
+      "successful_per_second": "181.3561391740037",
+      "error_rate": 0,
+      "elapsed_ns": 606546877878,
+      "operations": {
+        "discover": {
+          "attempts": 1,
+          "errors": 0,
+          "successful_per_second": "0.0016486771863347034",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 1658553,
+            "p95": 1658553,
+            "p99": 1658553,
+            "p99_9": 1658553,
+            "max": 1658553
+          }
+        },
+        "spawn_city": {
+          "attempts": 50000,
+          "errors": 0,
+          "successful_per_second": "82.43385931673517",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 5031029,
+            "p95": 9136296,
+            "p99": 12697012,
+            "p99_9": 24080045,
+            "max": 380110575
+          }
+        },
+        "spawn_resource": {
+          "attempts": 50000,
+          "errors": 0,
+          "successful_per_second": "82.43385931673517",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 5033827,
+            "p95": 9172613,
+            "p99": 12803882,
+            "p99_9": 23270203,
+            "max": 235772246
+          }
+        },
+        "spawn_troop": {
+          "attempts": 10000,
+          "errors": 0,
+          "successful_per_second": "16.486771863347034",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 5199661,
+            "p95": 9396025,
+            "p99": 13115217,
+            "p99_9": 23596374,
+            "max": 189632167
+          }
+        }
+      }
+    },
+    "workload": {
+      "attempts": 58024,
+      "errors": 0,
+      "successful_per_second": "322.35555555555555",
+      "error_rate": 0,
+      "elapsed_ns": 180000000000,
+      "operations": {
+        "arrival_poll": {
+          "attempts": 30000,
+          "errors": 0,
+          "successful_per_second": "166.66666666666666",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 773264,
+            "p95": 4198081,
+            "p99": 7032552,
+            "p99_9": 11051004,
+            "max": 17636589
+          }
+        },
+        "camera_lod0": {
+          "attempts": 5000,
+          "errors": 0,
+          "successful_per_second": "27.77777777777778",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 4000,
+            "p95": 7167,
+            "p99": 10583,
+            "p99_9": 17792,
+            "max": 68127
+          }
+        },
+        "camera_lod1": {
+          "attempts": 5000,
+          "errors": 0,
+          "successful_per_second": "27.77777777777778",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 834,
+            "p95": 2042,
+            "p99": 3042,
+            "p99_9": 7459,
+            "max": 139043
+          }
+        },
+        "camera_lod2": {
+          "attempts": 5000,
+          "errors": 0,
+          "successful_per_second": "27.77777777777778",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 35167,
+            "p95": 48834,
+            "p99": 58376,
+            "p99_9": 179834,
+            "max": 619297
+          }
+        },
+        "camera_snapshot": {
+          "attempts": 3,
+          "errors": 0,
+          "successful_per_second": "0.016666666666666666",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 998831712,
+            "p95": 1074660251,
+            "p99": 1074660251,
+            "p99_9": 1074660251,
+            "max": 1074660251
+          }
+        },
+        "march": {
+          "attempts": 13021,
+          "errors": 0,
+          "successful_per_second": "72.33888888888889",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 29668569,
+            "p95": 47268522,
+            "p99": 57936018,
+            "p99_9": 213288677,
+            "max": 463174890
+          }
+        }
+      }
+    },
+    "runtime": {
+      "heap_alloc_bytes": 71976952,
+      "heap_in_use_bytes": 83820544,
+      "allocated_bytes": 1459866696,
+      "allocations": 9982473,
+      "gc_cycles": 148,
+      "gc_pause_ns": 79954769,
+      "go_user_cpu_seconds": "15.106451149000002"
+    },
+    "http": {
+      "requests": 56057,
+      "request_payload_bytes": 18810717,
+      "response_payload_bytes": 95990060,
+      "payload_bytes_per_second": "637782.0944444444"
+    },
+    "cadence_lag_ns": {
+      "p50": 4675878,
+      "p95": 24810520,
+      "p99": 24810520,
+      "p99_9": 24810520,
+      "max": 24810520
+    },
+    "visible_items": 256799,
+    "arrivals": 9435,
+    "marches_pending": 3586,
+    "slg_troop_parallelism": 8,
+    "work_cache_rows": 16384,
+    "event_work_marker_delta": true,
+    "event_work_marker_departures": true,
+    "event_timer_work_cache": true,
+    "event_settled_work_cache": true,
+    "event_work_marker_watch": true,
+    "event_deadline_work_index": true,
+    "durable_event_timer_transfer": true,
+    "durable_event_timer_activation": true,
+    "event_anchored_plans": true,
+    "durable_sticky_ownership": true
+  },
+  "evidence_sha256": {
+    "verified.json": "d3f35fe92aa1f8d80d266f2fbb0378a6174b7fcbed58c8e6ecb032766e07098f",
+    "experiment/build.json": "77847229b014970ebdb7c0bca268a7549cd43d9405147d289da855d0acc6c685",
+    "experiment/A1/command.json": "5085a6aca8deb7444fd68dae0d210a562baa7db142852985c6a1e1578bdd63d5",
+    "experiment/A1/capacity/slg-8/report.json": "f0a15f216d9ca041756cedc69a12de3a184d23572d2e6e8687a77f7442d0ad3b",
+    "experiment/A1/capacity/slg-8/worker-cadence.json": "52938dd280fd6b0a8c47f1f58552ad4c474bcaf19c65812b2d01818543cb3749",
+    "experiment/A1/capacity/slg-8/worker-ticks.jsonl": "c18cce8b23bcb927c423836a003efae160033a8a91e127f7d352417cd3450012",
+    "experiment/A1/capacity/slg-8/resource-samples.jsonl": "b9b93e72977fe6fc19aedb4d01c97349626701c330da6f084f2435d4b64c762c"
+  }
+}

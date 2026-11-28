@@ -1,0 +1,12 @@
+Build f5d325bdcda8596cbf1d6bd5a581868f216a09b9
+Independent result from operation records, raw Worker samples and the recorded placement mode.
+driver=0 verifier=0
+spawned=110000/110000 seed_seconds=606.546878 rounds=3/3 Bot_errors=0
+march_attempts=13021 march_errors=0 arrivals=9435 pending=3586 scalar_handoffs=0
+min_success_hz=19.847426065478 Worker_tick_failures=0 median_publish_stage_ms=3.127001518 verifier=True issues=[]
+arrival_poll attempts=30000 errors=0 p50=0.773264 ms p95=4.198081 ms p99=7.032552 ms p99_9=11.051004 ms max=17.636589 ms
+camera_lod0 attempts=5000 errors=0 p50=0.004 ms p95=0.007167 ms p99=0.010583 ms p99_9=0.017792 ms max=0.068127 ms
+camera_lod1 attempts=5000 errors=0 p50=0.000834 ms p95=0.002042 ms p99=0.003042 ms p99_9=0.007459 ms max=0.139043 ms
+camera_lod2 attempts=5000 errors=0 p50=0.035167 ms p95=0.048834 ms p99=0.058376 ms p99_9=0.179834 ms max=0.619297 ms
+camera_snapshot attempts=3 errors=0 p50=998.831712 ms p95=1074.660251 ms p99=1074.660251 ms p99_9=1074.660251 ms max=1074.660251 ms
+march attempts=13021 errors=0 p50=29.668569 ms p95=47.268522 ms p99=57.936018 ms p99_9=213.288677 ms max=463.17489 ms

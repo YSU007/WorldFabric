@@ -1796,3 +1796,16 @@
 | Known Limitations | 该模式支持现有矩形边界调整。Cell 拆合、备用接管组合和空间目录换代待实现。 |
 | Risks | 在途移交需要先有合法终态，才能发布边界。 |
 | Next Phase | 验证更大范围的独立布局操作，以及新的标准 SLG 容量窗口。 |
+
+### Phase 9 · 固定独立权威的标准 SLG
+
+| 项 | 结果 |
+|---|---|
+| Completed | 本机标准 SLG 的固定供给和 18 Hz 节拍通过。 |
+| Code Changes | 压测工具将独立权威模式写入 Worker 配置、进程清单和校验报告。 |
+| Architecture Decisions | 标准窗使用固定布局的独立权威。行军跨区沿用原权威与期限定时器。 |
+| Test Results | 正式窗 Worker Tick 和 Bot 均无失败。匹配的原生回归覆盖真实权威围栏与 SLG 单次结算。 |
+| Benchmark Results | 建档 110,000 实体，完成 3/3 轮，最慢成功 Tick 为 19.847426 Hz。数据已用两种方式验证。 [标准档结果](../benchmark/phase-9-slg-standard-sticky.md) |
+| Known Limitations | 数据来自单机容器。窗结束时还有 3,586 支在途行军。 |
+| Risks | 物理故障域的带载表现和恢复时间仍需复测。 |
+| Next Phase | 复测标准 MMO 和独立物理节点部署。 |

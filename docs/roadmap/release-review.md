@@ -164,3 +164,5 @@
 - 所有 Worker 使用同一固定布局和备用名单的新世界，支持独立权威的同 Cell 备用接管。真实 etcd 验证阶段事务中断、备用改派和发布应答丢失。独立 Worker 验证原权威租约确实到期，几何外实体与持久 SLG 定时任务由备用权威继续处理。 [接管契约](../architecture/sticky-standby-storage.md) · [证据](../benchmark/phase-9-durable-sticky-standby.txt)
 
 - 独立权威新世界可显式启用矩形边界发布，保持现有权威映射。原生 Worker 验证边界版本更新、跨 Cell AOI、旧版复制请求失效、新实体按布局路由以及固定 Chunk 数据连续性。Cell 拆合与该模式的备用接管组合待验收。 [边界发布协议](../architecture/sticky-boundary-edit.md) · [验收日志](../benchmark/phase-9-sticky-boundary-membership-research.txt)
+
+- 固定独立权威的标准 SLG 本机完成 110,000 实体及全部计划轮次，最慢成功 Tick 为 19.847426 Hz，Worker Tick 与 Bot 均无失败。数据已用两种方式验证。物理多机、生产故障域及标准 MMO 仍是独立验收项。 [标准 SLG 实测](../benchmark/phase-9-slg-standard-sticky.md)

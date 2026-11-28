@@ -27,7 +27,9 @@ func TestNativeSLGArrivalFromCacheAndDirectTransfer(t *testing.T) {
 }
 
 func TestNativeSLGArrivalUsesCompleteWatchInventory(t *testing.T) {
-	testNativeSLGArrival(t, markerArrivalOptions{timerCache: true, directTransfer: true, watch: true})
+	testNativeSLGArrival(t, markerArrivalOptions{
+		timerCache: true, directTransfer: true, watch: true, watchDelete: true,
+	})
 }
 
 func TestNativeSLGCombinedEventWorkAndAnchoredPlan(t *testing.T) {
@@ -50,7 +52,7 @@ func TestNativeSLGDeadlineAndReadOnlyTimerActivation(t *testing.T) {
 }
 
 type markerArrivalOptions struct {
-	timerCache, directTransfer, watch, settledCache, anchoredPlan, readOnlyActivation, deadlineIndex bool
+	timerCache, directTransfer, watch, watchDelete, settledCache, anchoredPlan, readOnlyActivation, deadlineIndex bool
 }
 
 func testNativeSLGArrival(t *testing.T, options markerArrivalOptions) {
@@ -95,10 +97,15 @@ func testNativeSLGArrival(t *testing.T, options markerArrivalOptions) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, c.ctx, "source Tick samples the troop before crossing", func(ctx context.Context) error {
+	const localReals = "dwe_world_real_entities"
+	waitFor(t, c.ctx, "source Tick samples and projects the troop before crossing", func(ctx context.Context) error {
 		count, err := nativeMotionStat(ctx, c.client, ops, `dwe_world_work_tick_sample_items_total{kind="marker_rows"}`)
 		if err != nil || count < 1 {
 			return fmt.Errorf("source work marker metric = %d: %v", count, err)
+		}
+		reals, err := nativeMotionStat(ctx, c.client, ops, localReals)
+		if err != nil || reals != 1 {
+			return fmt.Errorf("source projected %d Reals before departure: %v", reals, err)
 		}
 		return nil
 	})
@@ -183,16 +190,30 @@ func testNativeSLGArrival(t *testing.T, options markerArrivalOptions) {
 		t.Fatal("committed departure retained the fired timer")
 	}
 	if options.watch {
-		waitFor(t, c.ctx, "source Watch proves the marker deletion", func(ctx context.Context) error {
-			proved, err := nativeMotionStat(ctx, c.client, ops, "dwe_world_work_tick_marker_watch_total{kind=\"proved_reads\"}")
-			if err != nil || proved == 0 {
-				return fmt.Errorf("Watch inventory proofs = %d: %v", proved, err)
+		const proofs = `dwe_world_work_tick_marker_watch_total{kind="proved_reads"}`
+		var observed uint64
+		if got, err := nativeMotionStat(c.ctx, c.client, ops, proofs); err == nil {
+			observed = got
+		} else {
+			t.Fatal(err)
+		}
+		waitFor(t, c.ctx, "source Watch proves a complete projection after departure", func(ctx context.Context) error {
+			proved, err := nativeMotionStat(ctx, c.client, ops, proofs)
+			if err != nil || proved <= observed {
+				return fmt.Errorf("Watch inventory proofs = %d after baseline %d: %v", proved, observed, err)
 			}
-			deleted, err := nativeMotionStat(ctx, c.client, ops, "dwe_world_work_tick_marker_watch_total{kind=\"deletes\"}")
-			if err != nil || deleted == 0 {
-				return fmt.Errorf("Watch deletion proofs = %d: %v", deleted, err)
+			reals, err := nativeMotionStat(ctx, c.client, ops, localReals)
+			if err != nil || reals != 0 {
+				return fmt.Errorf("source projected %d Reals after departure: %v", reals, err)
 			}
-			t.Logf("source proved %d Watch samples and %d marker deletions", proved, deleted)
+			deleted, err := nativeMotionStat(ctx, c.client, ops, `dwe_world_work_tick_marker_watch_total{kind="deletes"}`)
+			// A Watch that reconnects around the move can prove the same complete empty
+			// inventory from a fresh snapshot. The dedicated uninterrupted Watch
+			// test also requires an incremental deletion.
+			if err != nil || (options.watchDelete && deleted == 0) {
+				return fmt.Errorf("Watch incremental deletes = %d: %v", deleted, err)
+			}
+			t.Logf("source proved %d Watch samples, %d incremental deletes and no retained Real", proved, deleted)
 			return nil
 		})
 		return

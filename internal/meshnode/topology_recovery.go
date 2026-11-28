@@ -53,9 +53,15 @@ func (n *Node) retargetTopology(ctx context.Context, request mesh.TopologyRetarg
 	if n.store == nil {
 		return ErrPersistentMode
 	}
-	old, found := configuredAssignment(n.config, request.FailedNode)
-	next, configured := configuredAssignment(n.config, request.ReplacementNode)
-	if !found || !configured || old.Cell != next.Cell {
+	old, _, err := n.topologyAssignment(ctx, request.FailedNode)
+	if err != nil {
+		return err
+	}
+	next, _, err := n.topologyAssignment(ctx, request.ReplacementNode)
+	if err != nil {
+		return err
+	}
+	if old.Cell != next.Cell {
 		return ErrInactiveCell
 	}
 	return n.store.RetargetTopology(ctx, request.ID, request.FailedNode, request.ReplacementNode, next.Zone)

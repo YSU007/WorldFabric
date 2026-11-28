@@ -1,0 +1,43 @@
+4f8e4a61d75f09e6473f72a62319c7de51519273
+go run ./cmd/worldd
+{"tick":0,"simulation_time":"0s","aoi":{"reset":true,"changes":[{"kind":"enter","id":2,"version":1,"view":{"ID":2,"Kind":"landmark","Position":{"X":0,"Y":1},"Version":1,"Components":null}}]}}
+{"tick":1,"simulation_time":"1s","aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":2,"view":{"ID":1,"Kind":"rover","Position":{"X":-1,"Y":0},"Version":2,"Components":null}}]}}
+{"tick":2,"simulation_time":"2s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":3,"view":{"ID":1,"Kind":"rover","Position":{"X":1,"Y":0},"Version":3,"Components":null}}]}}
+{"tick":3,"simulation_time":"3s","aoi":{"reset":false,"changes":[{"kind":"leave","id":1,"version":3}]}}
+{"tick":4,"simulation_time":"4s","events":[1],"aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":6,"view":{"ID":1,"Kind":"rover","Position":{"X":0,"Y":0},"Version":6,"Components":null}}]}}
+{"tick":5,"simulation_time":"5s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":7,"view":{"ID":1,"Kind":"rover","Position":{"X":2,"Y":0},"Version":7,"Components":null}}]}}
+go run ./examples/mmo_world
+strike source=west target=east guard-health=90
+tick=0 player=2 x=-1.00 cell=west epoch=1 visible=2
+tick=1 player=2 x=-0.60 cell=west epoch=1 visible=2
+tick=2 player=2 x=-0.20 cell=west epoch=1 visible=2
+tick=3 player=2 x=0.20 cell=east epoch=2 visible=2
+tick=4 player=2 x=0.60 cell=east epoch=2 visible=2
+tick=5 player=2 x=1.00 cell=east epoch=2 visible=2
+go run ./examples/slg_world
+elapsed=0s troop=4 status=marching position=-4.0 committed=-4.0 cell=west epoch=1
+elapsed=500ms troop=4 status=marching position=-3.0 committed=-4.0 cell=west epoch=1
+elapsed=1s troop=4 status=marching position=-2.0 committed=-4.0 cell=west epoch=1
+elapsed=1.5s troop=4 status=marching position=-1.0 committed=-4.0 cell=west epoch=1
+elapsed=2s troop=4 status=marching position=0.0 committed=0.0 cell=east epoch=2
+elapsed=2.5s troop=4 status=marching position=1.0 committed=0.0 cell=east epoch=2
+elapsed=3s troop=4 status=marching position=2.0 committed=0.0 cell=east epoch=2
+elapsed=3.5s troop=4 status=marching position=3.0 committed=0.0 cell=east epoch=2
+elapsed=4s troop=4 status=arrived position=4.0 committed=4.0 cell=east epoch=2
+camera detailed=3 eastern-overview=2
+chunk=(-1,0) cities=1 resources=0 troops=0
+chunk=(0,0) cities=0 resources=1 troops=1
+battle source=east target=west defender-units=20
+elapsed=0s troop=4 status=marching waypoint=(-4.0,1.0) cell=west epoch=1
+elapsed=1.457737974s troop=4 status=marching waypoint=(-1.5,-0.5) cell=west epoch=1
+elapsed=2.957737975s troop=4 status=marching waypoint=(1.5,-0.5) cell=east epoch=2
+elapsed=4.415475949s troop=4 status=arrived waypoint=(4.0,1.0) cell=east epoch=2
+camera detailed=3 eastern-overview=2
+chunk=(-1,0) cities=1 resources=0 troops=0
+chunk=(0,0) cities=0 resources=1 troops=1
+battle source=east target=west defender-units=20
+=== RUN   TestNativeSLGBattleSettlesAtRemoteTargetAuthority
+    slg_cross_cell_battle_test.go:84: west ingress routed a cross-cell battle to east and the durable journal held one target settlement
+--- PASS: TestNativeSLGBattleSettlesAtRemoteTargetAuthority (3.39s)
+PASS
+ok  	distributed_world_engine/tests/distributed	4.908s

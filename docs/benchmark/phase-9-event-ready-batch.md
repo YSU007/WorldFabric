@@ -1,0 +1,43 @@
+# 到期计时器移交的 Ready 合批
+
+研究分支 `research/event-timer-ready-batch` 的固定构建为 `1cb669640c10a96ded69fe678588d89a1a59efd5`。候选通过保留的 Tick 工作槽收集同目标 incarnation 和几何版本的 Ready 通知。目标事务验证源、目标成员及各条规范记录。丢失或畸形确认时，源核对原 MigrationID 的当前规范阶段再恢复。普通移交事务承担权威切换、投影和收据提交。
+
+真实 etcd 的四条并发同目标微基准只计目标 Ready 阶段。每批平均耗时从 13.700 ms 到 9.177 ms。存储 HTTP 请求从 16 次到 2 次，节点间请求从 4 次到 1 次。原生故障测试验证批量确认丢失后每条计时器保留原迁移和一条回执。 [原生及窗口核验](phase-9-event-ready-batch-verify.txt)
+
+## Linux 中档固定供给
+
+Apple M4 上的 OrbStack Linux arm64，八个 Worker、三个 etcd 3.7.1 投票成员及普通 Btrfs WAL 与后端卷。两组共用同一构建，每组建档 11,000 实体，每轮 5,000 个摄像机，三轮间隔 60 秒，正式窗口 180 秒。两组均启用 V3 定时器缓存和快速移交准备。
+
+| 指标 | 逐实体 Ready | 启用 Ready 合批 |
+|---|---:|---:|
+| 完整轮次 | 3 | 3 |
+| Bot 行军尝试 / 错误 | 1,422 / 0 | 1,423 / 0 |
+| Bot 观察到的抵达 | 957 | 958 |
+| 逐实体移交尝试 / 错误 | 1,047 / 0 | 1,047 / 0 |
+| 逐实体移交平均耗时 | 27.319 ms | 26.857 ms |
+| 最慢 Worker 成功 Tick | 19.997882 Hz | 19.999172 Hz |
+| 收集到的单条 / 两条批次 | — | 49 / 1 |
+| 获批的多条批次 / 实体 | — | 1 / 2 |
+| 平均形成等待 | — | 2.127 ms |
+
+两组完成固定供给并通过 18 Hz。候选在该负载只形成一个多实体批次，逐实体移交均值差为 1.690955%。这对样本不足以确定整链路收益。次数、节拍与均值差已用两种方式验证。候选保留在研究分支。 [双组摘要](phase-9-event-ready-batch.json)
+
+## 复现
+
+~~~sh
+git switch --detach 1cb669640c10a96ded69fe678588d89a1a59efd5
+for arm in off on; do
+    if [ "$arm" = on ]; then
+        set -- --durable-event-timer-ready-batch
+    else
+        set --
+    fi
+    python3 -B tools/wal_media_experiment.py --source "$PWD" --etcd "$test_dir/etcd" \
+        --output "$test_dir/ready-source-$arm" --mode durable-slg --slg-size intermediate \
+        --work-cache-rows 16384 --event-work-marker-delta --event-work-marker-departures \
+        --slg-troop-parallelism 8 --event-timer-work-cache --durable-event-timer-transfer "$@" || break
+    python3 -B tools/verify_slg_capacity.py "$test_dir/ready-source-$arm" "$test_dir/ready-source-$arm.json" \
+        --slg-size intermediate --slg-troop-parallelism 8 \
+        --event-timer-work-cache --durable-event-timer-transfer "$@" || break
+done
+~~~

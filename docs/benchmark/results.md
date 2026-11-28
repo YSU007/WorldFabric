@@ -218,3 +218,7 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [V4 已结算 SLG 事件工作缓存](phase-9-event-settled-work-cache.md)。中档两组通过固定供给，启用组规范键精确读取由 1,663,752 次降至 6,053 次。
 
 - [SLG 锚点计划入口](phase-9-event-anchored-plans.md)。中档首轮 1,000 次提交耗时由 2.539 秒降到 1.894 秒，两组完成三轮。
+
+- [计时器移交 Ready 合批对照](phase-9-event-ready-batch.md)。中档只确认一个两实体批次，候选保留在研究分支。
+
+- [标准 SLG 的 V4、Watch 与锚点计划组合](phase-9-linux-slg-standard-v4-watch.md)。完成 110,000 实体建档和三轮中的两轮，最慢 Worker 为 3.054 Hz，仍未通过固定供给及节拍。

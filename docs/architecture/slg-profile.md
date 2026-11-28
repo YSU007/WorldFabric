@@ -41,3 +41,5 @@ go run ./examples/slg_world
 持久 EventDriven Worker 可显式启用 `event_anchored_plans`。本地副本提供位置提示，Worker 在实体写锁内使用一次批读取核对规范记录、回执、当前成员与拓扑。规范位置和目标 Cell 符合条件时，提交事务同时比较这些修订与缺席回执，原子写入同一实体状态及计时器组。计划命令、时间、版本和回执仍来自原协议。
 
 锚点变化、实体当前由其他 Worker 持有或不具备批读取能力时走原入口。守卫拒绝和明确未写入的比较失败，根据现有入口规则处理。未知提交结果保留原错误，客户端可按同一计划 ID 重放，以持久回执决定结果。 [中档证据与复现](../benchmark/phase-9-event-anchored-plans.md)
+
+SLG 示例在行军完成后从目标 Cell 向另一 Cell 的对手提交战斗，并以同一请求 ID 重放。原生竞态用例通过西侧入口路由到东侧权威，核对目标状态和唯一持久回执。示例只修改目标部队。 [示例与原生验证](../benchmark/phase-9-cross-cell-profile-demos.txt)

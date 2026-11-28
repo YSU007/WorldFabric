@@ -11,7 +11,7 @@
 | 5. 跨 Cell 与跨节点 AOI | 回环多 Worker 查询、迁移期间去重、丢包与重同步，以及大于单帧的分页通过测试。MMO Gateway 的回环用例验证两个会话共享同一远端区域及逐级释放。 [进程证据](../benchmark/phase-9-gateway-retained-regions.md) |
 | 6. 迁移期间客户端会话连续 | 真实 Worker 换主时，存活的 MMO Gateway 保持原会话和路由。可按空闲租期从目标权威回收实体与会话容量。 可恢复 Join 支持 Gateway 重启后找回未领取实体，未领取定时器随权威处理。 仅配置一个入口的网关在权威移交后仍通过当前所有者验证业务条件。 [恢复用例](../benchmark/phase-9-pending-join-and-stage-window-results.md#gateway-故障测试) · [守卫路由验收](../benchmark/phase-9-guarded-ingress-native.txt) · [未确认可靠帧跨区重传](../benchmark/phase-9-handoff-projection-results.md#gateway-帧重传) |
 | 7. 防止双权威写入 | 持久事务比较实体、成员和拓扑修订。迁移随机序列及真实进程故障测试覆盖旧实例、丢响应和重复结算。固定 Tick 合批覆盖源在 Ready 前后宕机，及目标在 Commit 后、激活前宕机。Ready 后在线目标接续原迁移。进程重启后旧权威仍被拒绝。 |
-| 8. 拆分、合并和重分配 | 小事务支持 Split、Merge、Reassign 和 Drain。真实 etcd 与独立 Worker 已验证 128 实体的分批 Split→Merge，以及同 NodeID 目标换代和不同 NodeID 改派。四 Worker 验证四象限拆分、同 ChangeID 恢复和合回。两个保持 CellID 的 Worker 验证了连续移动 Chunk 对齐边界、并发计划拒绝及围栏。 [移动边界证据](../benchmark/phase-5-native-chunk-boundary.md) [四象限证据](../benchmark/phase-5-native-quad-results.md) [执行证据](../benchmark/phase-5-bounded-topology-results.md) |
+| 8. 拆分、合并和重分配 | 小事务支持 Split、Merge、Reassign 和 Drain。真实 etcd 与独立 Worker 已验证 128 实体的分批 Split→Merge，以及同 NodeID 目标换代和不同 NodeID 改派。四 Worker 验证四象限拆分、同 ChangeID 恢复和合回。两个保持 CellID 的 Worker 验证了连续移动 Chunk 对齐边界、并发计划拒绝及围栏。 持久管理员可新增 NodeID，并在排空注销后永久退役动态或预配置节点。原生进程验证原配置扩容、接管、排空和旧节点拒绝重新加入。 [生命周期](../../deployments/ha/README.md#动态-worker-注册与退役) [移动边界证据](../benchmark/phase-5-native-chunk-boundary.md) [四象限证据](../benchmark/phase-5-native-quad-results.md) [执行证据](../benchmark/phase-5-bounded-topology-results.md) |
 | 9. 按实际负载调度 | 真实 Worker 的待处理事件采样在实体数固定时触发超限 Split，按照持久分批发布。 随后真实 Worker 验证待处理事件消退后的合并，及三投票成员 Leader 故障后延续分批拆分。 启用租约调度角色时，备用 Worker 在首选 Worker 强制退出后以实时负载发起并完成新的拆分。自动拓扑提交核对负载报告实例与采样拓扑修订，独立 Hybrid 事件轮次参与压力评估。 [负载与拆分证据](../benchmark/phase-5-bounded-topology-results.md#实际负载驱动的拆分) · [拆分故障与合并](../benchmark/phase-9-measured-topology-results.md) · [调度者接管](../benchmark/phase-9-balancer-failover-results.md) |
 | 10. MMO Fixed Tick | 玩家移动、巡逻、跨区授权和 Gateway 示例使用固定 Tick。可选静态障碍在本地与原生 Worker 验证同 Cell 停速和跨界权威。 [运动约束证据](../benchmark/phase-6-motion-constraints.md) |
 | 11. SLG Event-driven | 轨迹、关键点、计划替换与到期后提交在共享内核上执行。可选静态矩形导航生成由同一持久计划执行的途经点。 [绕行验收](../benchmark/phase-7-hybrid-navigation-and-coordinator.md#静态绕行) |
@@ -124,3 +124,5 @@
 - 可选 V4 工作缓存按完整标记证明复用已结算静止行，离线升级验证原定时器单次结算和旧围栏拒写。中档两组完成固定供给，规范键读取下降 99.636184%，已用两种方式验证。 [V4 验收](../benchmark/phase-9-event-settled-work-cache.md)
 
 - 可选锚点计划入口使用单次线性一致批读取与原子提交。中档两组完成固定供给，首轮相同 1,000 个计划的提交阶段缩短 25.391270%，全窗提交 P99 由 37.053 ms 至 39.605 ms。 [锚点入口验收](../benchmark/phase-9-event-anchored-plans.md)
+
+- 标准 SLG 的 V4、Watch 与锚点计划复测确认 110,000 条建档，完成三轮中的两轮。首轮 10,000 次提交从前次 140.614 s 到 88.958 s，最慢成功 Tick 为 3.054 Hz。计数及节拍已用两种方式验证。固定供给和 18 Hz 仍待达到。 [标准组合实测](../benchmark/phase-9-linux-slg-standard-v4-watch.md)

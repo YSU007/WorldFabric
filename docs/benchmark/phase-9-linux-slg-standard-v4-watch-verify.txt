@@ -1,0 +1,79 @@
+## research/event-frontier-standard
+formal standard SLG start 2026-11-28T16:09:30+0800 source 7efe12bb0ef88337f56db2ec81bc57bbcaee45d5
+A1 started (volume)
+A1 exited 1
+spawned 110000 discover=1, spawn_city=50000, spawn_resource=50000, spawn_troop=10000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 1, "overran_slot": 3} completed 2
+march attempts 15014 errors 8 arrivals 8827 pending 6179
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 3333, 1: 3334, 2: 3333} captures 2
+arrival polls 20000
+node-0 3.576412458 Hz, 643 successful ticks, 0 failed ticks
+node-1 3.086955552 Hz, 555 successful ticks, 0 failed ticks
+node-2 3.053658434 Hz, 549 successful ticks, 0 failed ticks
+node-3 3.114912841 Hz, 560 successful ticks, 0 failed ticks
+node-4 3.242877532 Hz, 583 successful ticks, 0 failed ticks
+node-5 3.215105099 Hz, 578 successful ticks, 0 failed ticks
+node-6 3.220717613 Hz, 579 successful ticks, 0 failed ticks
+node-7 3.704722524 Hz, 666 successful ticks, 0 failed ticks
+slowest 3.053658434 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 967620dbff2b06e272e573a21726df7dee192ab3d35eefcc2686c3c0076fda6a
+bot-schedule.json 339e835b14ae518b5222d3d22e5572afe864be59d566f34657f14323531a4a38
+worker-cadence.json 28fc0810c2769a20b6a2ca7098831a43fcc4cb9789a470c34c12e75c8ece8662
+worker-ticks.jsonl 98e279b16404fa19225d8811eec997378c686c6952fd24ddef87b244510c493d
+etcd-layout.json 772ccffa6601cee9c53f38166b74311820203d5a4e2e9e258b67df06f74e0267
+resource-samples.jsonl 8d016302c08bc5f9f9aaddc1ce591428ade3a8d446ab3c5704d6af5e58065124
+resource-observation.json f830c8154705807548d5c6c51b4bb7439776901ebad39002a94e5c73566bb4b9
+same-window worker marker totals
+work_tick_items:canonical_requested_keys 36335
+work_tick_items:canonical_requests 4132
+work_tick_items:canonical_settled_stationary_rows 11624
+work_tick_items:canonical_values 36335
+work_tick_items:marker_rows 64863428
+work_tick_items:settled_rows_cached 797128
+work_tick_items:settled_rows_reused 786634
+work_tick_items:timer_rows_cached 2167284
+work_tick_items:timer_rows_reused 2152336
+work_tick_marker_delta:attempted_reads 4372
+work_tick_marker_delta:changed_rows 25434
+work_tick_marker_delta:departure_checks 7985
+work_tick_marker_delta:departures_proved_absent 7985
+work_tick_marker_delta:fallback_reads 3
+work_tick_marker_delta:full_rows 41243
+work_tick_marker_delta:proved_reads 4369
+work_tick_marker_watch:attempted_reads 583
+work_tick_marker_watch:deletes 1053
+work_tick_marker_watch:events 6245
+work_tick_marker_watch:fallback_reads 238
+work_tick_marker_watch:proved_reads 345
+process sample status captured recorded 12 targets
+bot {'max_rss_bytes': 148062208, 'observed_cpu_ns': 9240000000, 'samples': 90}
+capacity-0 {'max_rss_bytes': 504532992, 'observed_cpu_ns': 147150000000, 'samples': 90}
+capacity-1 {'max_rss_bytes': 500903936, 'observed_cpu_ns': 133080000000, 'samples': 90}
+capacity-2 {'max_rss_bytes': 500551680, 'observed_cpu_ns': 140420000000, 'samples': 90}
+node-0 {'max_rss_bytes': 381304832, 'observed_cpu_ns': 92670000000, 'samples': 90}
+node-1 {'max_rss_bytes': 131375104, 'observed_cpu_ns': 84070000000, 'samples': 90}
+node-2 {'max_rss_bytes': 125001728, 'observed_cpu_ns': 81670000000, 'samples': 90}
+node-3 {'max_rss_bytes': 142811136, 'observed_cpu_ns': 84140000000, 'samples': 90}
+node-4 {'max_rss_bytes': 131059712, 'observed_cpu_ns': 83560000000, 'samples': 90}
+node-5 {'max_rss_bytes': 127574016, 'observed_cpu_ns': 80960000000, 'samples': 90}
+node-6 {'max_rss_bytes': 130129920, 'observed_cpu_ns': 83720000000, 'samples': 90}
+node-7 {'max_rss_bytes': 132542464, 'observed_cpu_ns': 83180000000, 'samples': 90}
+round=0 start_delay_ms=0.822322 elapsed_ms=107232.340314
+  launch elapsed_ms=88957.810156 planned=10000 attempts=10000 confirmed=10000 errors=0 arrivals=0 overdue_observed=0
+  poll elapsed_ms=15826.301416 planned=10000 attempts=10000 confirmed=10000 errors=0 arrivals=3535 overdue_observed=30
+  cameras elapsed_ms=2447.487043 planned=5001 attempts=5001 confirmed=5001 errors=0 arrivals=0 overdue_observed=0
+round=1 start_delay_ms=47233.164969 elapsed_ms=55774.772658
+  launch elapsed_ms=37847.527859 planned=3535 attempts=3535 confirmed=3535 errors=0 arrivals=0 overdue_observed=0
+  poll elapsed_ms=15372.322441 planned=10000 attempts=10000 confirmed=10000 errors=0 arrivals=5292 overdue_observed=33
+  cameras elapsed_ms=2554.296655 planned=5001 attempts=5001 confirmed=5001 errors=0 arrivals=0 overdue_observed=0
+round=2 start_delay_ms=43007.944502 elapsed_ms=16994.006528
+  launch elapsed_ms=16993.434365 planned=5292 attempts=1479 confirmed=1471 errors=8 arrivals=0 overdue_observed=0
+observed arrivals=8827; pending=6179; overdue=63
+official standard SLG gate 1 at 2026-11-28T16:33:39+0800
+
+Independent comparison with 6da1948b6f50b9b628859e7f9a91b20e7d1ef27f.
+Setup: 1899487778707 -> 1257501544741 ns, 33.797860727% reduction.
+First launch of 10000 confirmed plans: 140613834890 -> 88957810156 ns, 36.736089855% reduction.
+Canonical exact key reads including controls: 735518 -> 36335, 95.059944148% reduction.
+Each ratio verified by direct Decimal difference and exact integer rational normalization.

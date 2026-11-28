@@ -98,6 +98,43 @@ Worker 临时二进制通过 Go 构建 overlay 将私有 CA 安装在进程信�
 
 查看 `GET /v3/topology/progress` 获取当前 ChangeID 和阶段。管理请求断开后，Worker 会继续处理计划。目标成员键消失后，可通过 `POST /v3/topology/retarget` 选择已配置、已注册的同 Cell 备用。原 ChangeID 重放返回发布结果。 [请求字段与取消条件](../../docs/protocols/topology-update.md)
 
+### 动态 Worker 注册与退役
+
+在持久 Mesh 的管理入口配置 `admin_token`。选取命名空间内未使用的 NodeID，为它注册固定 CellID 和可选 Zone。相同注册请求可以重放。已持有成员记录、已出现在布局或已永久退役的 NodeID 无法成为新注册。Cell 和 Zone 随注册持久化。
+
+~~~sh
+curl -fsS -X POST "$DWE_ADMIN_WORKER/v3/nodes/add" \
+  -H "Authorization: Bearer $DWE_ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"node":"extra-worker","cell":"middle","zone":"zone-c"}'
+
+go run ./cmd/worldd -mesh "$DWE_MESH_CONFIG" -store "$DWE_STORE_ENDPOINTS" \
+  -node extra-worker -listen "$DWE_EXTRA_LISTEN" -advertise "$DWE_EXTRA_ENDPOINT"
+~~~
+
+额外进程使用原来的公共配置文件。注册后 `/healthz` 可用，`/readyz` 待实际分配并加载该 Cell 后可用。读取当前布局，再准备 `split.json`，其中包含唯一 `id`、当前 `expected_version` 和覆盖完整世界的新 `assignments`。给 `extra-worker` 的 assignment 必须使用注册时的 `middle` 和 `zone-c`。拓扑提交仍比较目标的实时成员与布局修订。
+
+~~~sh
+curl -fsS "$DWE_ADMIN_WORKER/v3/topology" -H "Authorization: Bearer $DWE_ADMIN_TOKEN"
+curl -fsS -X POST "$DWE_ADMIN_WORKER/v3/topology" \
+  -H "Authorization: Bearer $DWE_ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  --data-binary @split.json
+curl -fsS "$DWE_EXTRA_ENDPOINT/readyz"
+~~~
+
+清退时用新的 ChangeID 和当前拓扑版本提交 `drain.json`，将动态节点及其计算区域交给其他活跃 Worker。完成布局发布后以 SIGTERM 停止已清退进程，让 Worker 注销成员。配置了成员租约的进程意外退出后，可以等待租约到期。发生正在执行的几何变更或备用接管时，先等待其发布或按原协议处理，再调用退役入口。
+
+~~~sh
+curl -fsS -X POST "$DWE_ADMIN_WORKER/v3/topology" \
+  -H "Authorization: Bearer $DWE_ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  --data-binary @drain.json
+kill -TERM "$DWE_EXTRA_PID"
+curl -fsS -X POST "$DWE_ADMIN_WORKER/v3/nodes/retire" \
+  -H "Authorization: Bearer $DWE_ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"node":"extra-worker"}'
+~~~
+
+退役入口适用于动态注册与预配置 NodeID。预配置节点的 Cell 和 Zone 取自受信管理 Worker 的配置。退役要求 NodeID 不在现有布局中、无成员记录、无在途几何计划或备用接管。成功响应携带 `"retired":true`。同一退役可重放，节点以新 incarnation 重启也会被持久围栏拒绝。历史拓扑计划仍可重放查询原发布结果。退役状态由权威存储快照保留。自动均衡与自动备用接管的候选仍来自原配置。 [拓扑协议](../../docs/protocols/topology-update.md)
+
 ## 已部署多主机验收
 
 为验收创建独立测试 World 和 Space，使用专用 mesh 凭据和新的存储命名空间。验收会创建负载实体、提交命令并保留测试状态。现有负载工具会使用目录返回的 Worker 地址创建实体，因此各直连地址需要同时可供 Worker 和验收机访问。测试期间保持配置、活动拓扑及节点代数稳定，测试网只开放 manifest 列出的 Worker 和各自的受控运维入口。

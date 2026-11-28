@@ -1549,3 +1549,42 @@
 | Known Limitations | 默认关闭。跨区和失效锚点走原入口。标准档全链路待验证。 |
 | Risks | 行军与提交尾延迟仍受存储并发与实际工作集限制。 |
 | Next Phase | 复测标准档固定供给、尾延迟和实际成功节拍。 |
+
+### Phase 9 · 交互验收与 Ready 合批
+
+| 项 | 结果 |
+|---|---|
+| Completed | 两 Profile 示例展示跨 Cell 交互，真实 etcd 和独立 Worker 验证 SLG 目标权威及单条持久结算。 |
+| Code Changes | 增加 MMO 及 SLG 示例的交互与结果断言。Ready 合批保存在本地研究分支。 |
+| Architecture Decisions | 示例通过现有 Profile 和权威命令提交。Ready 合批仍以规范记录、现有移交与回执完成结算。 |
+| Test Results | 两例与绕行变体执行成功。原生竞态覆盖 SLG 跨节点结算、丢失合批确认和原迁移恢复。 |
+| Benchmark Results | 两组中档均通过，启用组观察到一个双实体 Ready 批次。 [对照](../benchmark/phase-9-event-ready-batch.md) |
+| Known Limitations | SLG 交互采用单目标权威，合批整链路收益仍待证实。 |
+| Risks | 稀疏到期任务形成同目标批次的机会有限。 |
+| Next Phase | 验证标准 SLG 组合和节点生命周期。 |
+
+### Phase 5 补充 · 线上 Worker 生命周期
+
+| 项 | 结果 |
+|---|---|
+| Completed | 持久 Worker 新增、挂接、拓扑接管、排空、注销与永久退役。退役覆盖动态和预配置 NodeID。 |
+| Code Changes | 新增管理接口、持久预留记录、启动读取、拓扑成员约束与退役围栏。 |
+| Architecture Decisions | Cell 和 Zone 随动态预留固化。退役时比较拓扑、当前成员、几何计划与备用接管，持久围栏覆盖旧准入。 |
+| Test Results | 真实 etcd 与原生竞态 Worker 验证动态第三节点拆分与排空、两种退役、旧进程拒绝和有历史 Zone 的拓扑重放。定向测试覆盖丢响应与并发。 [原始结果](../benchmark/phase-5-durable-node-lifecycle-native.txt) |
+| Benchmark Results | 生命周期以正确性和原生运维闭环为验收。 |
+| Known Limitations | 自动均衡与自动备用接管仍使用预配置候选。动态节点使用手动版本化拓扑入口。 |
+| Risks | 多主机运维与独立故障域验收需要对应部署环境。 |
+| Next Phase | 持续复测存储、容量与持久运行时。 |
+
+### Phase 9 · 标准 SLG 三项组合复测
+
+| 项 | 结果 |
+|---|---|
+| Completed | 本机八 Worker 与三投票成员完成 110,000 实体建档及正式窗口。 |
+| Code Changes | 归档 V4、Watch、锚点入口组合的实测和原始数据哈希。 |
+| Architecture Decisions | 保留带验证的增量回退、正式窗口的固定供给预算，以及独立 Worker 节拍判定。 |
+| Test Results | 9,298 次逐实体移交和 Worker Tick 均记录零失败。Bot 第三轮截止时记录 8 个应用错误。 |
+| Benchmark Results | 规范键读取 36,335 次。首轮相同 10,000 次提交用时 88.958 s。最慢成功 Tick 为 3.054 Hz。 [完整结果](../benchmark/phase-9-linux-slg-standard-v4-watch.md) |
+| Known Limitations | 中断时仅完成两轮。18 Hz 与固定供给未通过。 |
+| Risks | 满负载下实体任务开销和 Watch 回退限制节拍，物理节点的独立资源与网络仍待实测。 |
+| Next Phase | 核对到期任务分区、交接事务与完整状态投影的成本。 |

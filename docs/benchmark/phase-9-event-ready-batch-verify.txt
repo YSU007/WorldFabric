@@ -1,0 +1,75 @@
+off 2026-11-28T16:00:54+0800
+A1 started (volume)
+A1 exited 0
+off gate 0 at 2026-11-28T16:04:59+0800
+on 2026-11-28T16:04:59+0800
+A1 started (volume)
+A1 exited 0
+on gate 0 at 2026-11-28T16:09:08+0800
+
+off
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1422 errors 0 arrivals 957 pending 465
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 20.003452057 Hz, 3594 successful ticks, 0 failed ticks
+node-1 20.003421449 Hz, 3594 successful ticks, 0 failed ticks
+node-2 19.997881615 Hz, 3593 successful ticks, 0 failed ticks
+node-3 20.003499333 Hz, 3594 successful ticks, 0 failed ticks
+node-4 20.003610484 Hz, 3594 successful ticks, 0 failed ticks
+node-5 20.003695435 Hz, 3594 successful ticks, 0 failed ticks
+node-6 19.998139397 Hz, 3593 successful ticks, 0 failed ticks
+node-7 20.003707868 Hz, 3594 successful ticks, 0 failed ticks
+slowest 19.997881615 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json b2787bb7877736154f276c6a6cfa2b9b0f92c1bd78db118eaee21c4c66c2f369
+bot-schedule.json 979fa4d29807e19fd75029a64f21aed5055df1bd0ab04fe44d207f4801547b0c
+worker-cadence.json 255d12ee6f0c0cc9e6a3a1324c562765285ba3b052e1e560b6a52dce25b13a77
+worker-ticks.jsonl 3c7a7ce80aa0e0dcca0643c95149f22060264472aff0300844f73dd392fb391c
+etcd-layout.json 2b864302387aeb9230da3b7abd644ff38fad354f76d7ee0ca064f9ce4d18209b
+resource-samples.jsonl b98268d0db5267c93398e79880524679b19bb078bc8a9e262be7b7e89ffd1119
+resource-observation.json d0ef5dd52a242b7dd882c50bc60fd1767724eea1c5c1eabe467187b53fbb339c
+
+on
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1423 errors 0 arrivals 958 pending 465
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 20.004774709 Hz, 3595 successful ticks, 0 failed ticks
+node-1 20.004744242 Hz, 3595 successful ticks, 0 failed ticks
+node-2 20.004729167 Hz, 3595 successful ticks, 0 failed ticks
+node-3 19.999172158 Hz, 3594 successful ticks, 0 failed ticks
+node-4 19.999222331 Hz, 3594 successful ticks, 0 failed ticks
+node-5 20.004838679 Hz, 3595 successful ticks, 0 failed ticks
+node-6 19.999303101 Hz, 3594 successful ticks, 0 failed ticks
+node-7 19.999322634 Hz, 3594 successful ticks, 0 failed ticks
+slowest 19.999172158 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 8871730d716b538b6d55cd58496db189d74b9c2e07221dcad7acb4a97bfccf86
+bot-schedule.json a6828ec762a029a7c84a66a8a33c46b8c62d42d3149a19dbd04009a9ceafaef8
+worker-cadence.json 6bbe68e36a1be3af8638ad992ad46e3d6a2b974b5d29d996bb779e6e6b7719fa
+worker-ticks.jsonl f59391330f3af4f9fa39e530a5e92bf585ff03c4b33cdb06375203e710679a40
+etcd-layout.json 4becdbd00d120dd86e8cbd7236a03b94aab062b822c0956dc09900bafe8ce40b
+resource-samples.jsonl c48a240403c1475fe568d82a129150505815a2c26ac13584af626491a82a8a18
+resource-observation.json 4486baf57e9940a73652420912623de0cfbbf19dcd1a276294c707562ab18941
+
+Control and treatment each recorded 1047 attempted scalar handoffs, no failures.
+
+Mean 27.3188558471824 -> 26.8569062664756 ms. Reduction 1.690955080%, verified by decimal and rational calculation.
+
+Candidate attempted 49 width-one and 1 width-two cohorts. Weighted acknowledgement covers 2 of 51 submitted items, with 2.127459340 ms average formation wait.
+waiting for Anchored-on capacity cleanup
+started 2026-11-28 15:59:26 CST
+finished 2026-11-28 15:59:38 CST
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkNativeDueTimerReadyCohort/scalar_parallel-2         	       6	  15218910 ns/op	        16.00 kv_http/op	         4.000 peer_http/op	         4.000 ready_rows/op	  383824 B/op	    3005 allocs/op
+BenchmarkNativeDueTimerReadyCohort/scalar_parallel-2         	       6	  12180368 ns/op	        16.00 kv_http/op	         4.000 peer_http/op	         4.000 ready_rows/op	  381410 B/op	    2998 allocs/op
+BenchmarkNativeDueTimerReadyCohort/batch-2                   	       6	  10406278 ns/op	         2.000 kv_http/op	         1.000 peer_http/op	         4.000 ready_rows/op	  171950 B/op	     799 allocs/op
+BenchmarkNativeDueTimerReadyCohort/batch-2                   	       6	   7948118 ns/op	         2.000 kv_http/op	         1.000 peer_http/op	         4.000 ready_rows/op	  174392 B/op	     800 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	1.862s

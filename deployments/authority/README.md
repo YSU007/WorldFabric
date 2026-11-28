@@ -44,4 +44,6 @@ docker compose -f deployments/mesh/compose.yaml -f deployments/authority/compose
 
 在所有 Worker 的 Mesh 配置中设置 `"durable_sticky_ownership": true`，使用全新的 World/Space 存储前缀。如果复用本例已有的 etcd 卷，选择与原示例不同的 World/Space 标识。跨区移动后权威仍在初始 Worker。区域查询按当前位置显示实体。 [配置与边界](../../docs/architecture/durable-independent-placement.md)
 
+新的独立权威世界可配置 `standby` 和 `member_lease_ttl` 启用同 Cell 备用接管。所有 Worker 使用相同的初始布局及备用名单，既有独立权威世界继续使用原配置。 [部署约束和接管行为](../../docs/architecture/sticky-standby-storage.md)
+
 镜像和启动参数基于 [etcd 容器运维说明](https://etcd.io/docs/v3.7/op-guide/container/)。

@@ -1,0 +1,79 @@
+Composed source: 82742ce95e6cacf9ee9391fe6ad9cfe19f1c2b48
+Storage denial, interrupted staging, standby retarget and publish ACK loss on native etcd.
+82742ce95e6cacf9ee9391fe6ad9cfe19f1c2b48
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+{"health":"true","reason":""}
+=== RUN   TestNativeStickyStandbyRecoversAnchoredRecordsAfterInterruptedPublication
+--- PASS: TestNativeStickyStandbyRecoversAnchoredRecordsAfterInterruptedPublication (3.31s)
+PASS
+ok  	distributed_world_engine/internal/authority	4.960s
+
+Native Worker race test and core regressions. Checked with separate pre-barrier and pre-sticky binary paths.
+$ GOFLAGS=-race go test -count=1 -v ./tests/distributed -run ^(TestNativeStickyStandbyTakesOverRemotePositionAndSLGTimer|TestNativeStickyAuthorityCrossesGeometryAndRecovers|TestNativeStickySLGMarchAndRetainedCamera|TestNativeStickyAuthorityOffloadPreservesGeometryAndTimers|TestAutomaticStandbyPromotesAfterWorkerKill|TestAutomaticStandbyFencesTheOriginalPausedProcess)$
+=== RUN   TestAutomaticStandbyPromotesAfterWorkerKill
+    standby_failover_test.go:85: worker kill to observed committed standby authority: 2.985367542s
+--- PASS: TestAutomaticStandbyPromotesAfterWorkerKill (12.99s)
+=== RUN   TestAutomaticStandbyFencesTheOriginalPausedProcess
+--- PASS: TestAutomaticStandbyFencesTheOriginalPausedProcess (5.52s)
+=== RUN   TestNativeStickyAuthorityOffloadPreservesGeometryAndTimers
+--- PASS: TestNativeStickyAuthorityOffloadPreservesGeometryAndTimers (2.14s)
+=== RUN   TestNativeStickyAuthorityCrossesGeometryAndRecovers
+=== RUN   TestNativeStickyAuthorityCrossesGeometryAndRecovers/coupled_worker
+    sticky_ownership_test.go:211: Worker rejected before registration or writes: 2026/11/28 20:05:46 entity authority fenced: namespace placement write mode changed
+=== RUN   TestNativeStickyAuthorityCrossesGeometryAndRecovers/pre_bridge_worker
+    sticky_ownership_test.go:218: Worker rejected before registration or writes: 2026/11/28 20:05:46 invalid stored topology
+--- PASS: TestNativeStickyAuthorityCrossesGeometryAndRecovers (4.90s)
+    --- PASS: TestNativeStickyAuthorityCrossesGeometryAndRecovers/coupled_worker (0.03s)
+    --- PASS: TestNativeStickyAuthorityCrossesGeometryAndRecovers/pre_bridge_worker (0.01s)
+=== RUN   TestNativeStickySLGMarchAndRetainedCamera
+--- PASS: TestNativeStickySLGMarchAndRetainedCamera (3.80s)
+=== RUN   TestNativeStickyStandbyTakesOverRemotePositionAndSLGTimer
+--- PASS: TestNativeStickyStandbyTakesOverRemotePositionAndSLGTimer (11.64s)
+PASS
+ok  	distributed_world_engine/tests/distributed	42.501s
+
+$ go test -race -short -count=1 ./...
+ok  	distributed_world_engine/cmd/bot	1.550s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	1.859s
+ok  	distributed_world_engine/cmd/worldd	2.304s
+ok  	distributed_world_engine/engine/balance	2.680s
+ok  	distributed_world_engine/engine/entity	3.039s
+ok  	distributed_world_engine/engine/foundation	3.410s
+ok  	distributed_world_engine/engine/ghost	3.745s
+ok  	distributed_world_engine/engine/interest	4.131s
+ok  	distributed_world_engine/engine/movement	4.399s
+ok  	distributed_world_engine/engine/partition	3.925s
+ok  	distributed_world_engine/engine/profile	3.896s
+ok  	distributed_world_engine/engine/simulation	3.980s
+ok  	distributed_world_engine/engine/spatial	4.042s
+ok  	distributed_world_engine/engine/world	3.714s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	3.940s
+ok  	distributed_world_engine/internal/authority	8.846s
+ok  	distributed_world_engine/internal/authoritykv	13.393s
+ok  	distributed_world_engine/internal/gateway	3.998s
+ok  	distributed_world_engine/internal/meshdir	4.217s
+ok  	distributed_world_engine/internal/meshnode	9.341s
+ok  	distributed_world_engine/internal/meshreplica	4.011s
+ok  	distributed_world_engine/internal/ops	4.223s
+ok  	distributed_world_engine/internal/profilemesh	4.330s
+ok  	distributed_world_engine/internal/telemetry	4.266s
+ok  	distributed_world_engine/internal/workload	4.440s
+ok  	distributed_world_engine/profiles/mmo	3.322s
+ok  	distributed_world_engine/profiles/slg	3.464s
+ok  	distributed_world_engine/protocol/mesh	3.217s
+ok  	distributed_world_engine/tests/chaos	3.318s
+ok  	distributed_world_engine/tests/distributed	2.412s
+ok  	distributed_world_engine/tests/integration	2.645s
+ok  	distributed_world_engine/tools/loadedrecovery	2.480s
+
+$ go vet ./...
+$ GOTOOLCHAIN=go1.23.0 go build ./...
+Both commands exited successfully.

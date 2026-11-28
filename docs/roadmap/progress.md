@@ -1744,3 +1744,16 @@
 | Known Limitations | 固定布局中的已分配 Worker 可以接收显式移交。自动移交、独立空间目录和备用节点待验收。 |
 | Risks | 跨 Worker AOI 查询依赖全部权威供应者的可用性。 |
 | Next Phase | 验证同 Cell 备用接管，并对期限投影做相同构建的本机容量对照。 |
+
+### Phase 9 · 持久独立权威的备用接管
+
+| 项 | 结果 |
+|---|---|
+| Completed | 固定布局的独立世界支持基于租约的同 Cell 备用接管。重新接管按权威归属处理已跨出其空间 Cell 的实体。 |
+| Code Changes | 持久模式描述符固定初始布局及接管名单。分阶段接管和发布复用原接管协议，保留几何版本。 |
+| Architecture Decisions | 备用名单和初始布局在新世界引导时锁定。接管只更新路由版本及受影响实体的 Epoch 和 Fence。 [接管契约](../architecture/sticky-standby-storage.md) |
+| Test Results | 原生 etcd 验证阶段写入前后故障、备用改派、结果不明及回执延续。独立 Worker 验证真实租约到期、旧实例隔离、跨区 AOI 与定时器执行。 [复测日志](../benchmark/phase-9-durable-sticky-standby.txt) |
+| Benchmark Results | 本机故障用例验证状态与路由连续性。 |
+| Known Limitations | 带备用名单的模式适用于新命名空间。动态几何及空间目录路由待实现。 |
+| Risks | 全供应者查询在故障期间可能暂时不可用。生产多故障域及 RPO/RTO 待验收。 |
+| Next Phase | 核对几何边界变化的无迁移发布及事务维护的空间目录，并压测 V5 投影分页。 |

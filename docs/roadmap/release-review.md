@@ -155,6 +155,8 @@
 
 - SLG 三窗口读前去重跳过 24,562 次规范行读取，标准档完成 2/3 轮，最慢 Worker 为 8.731939 Hz。候选保留研究分支。 [读前去重标准档](../benchmark/phase-9-slg-deadline-selective-standard.md)
 
-- 持久 Worker 可为新世界启用固定布局独立权威。原生测试覆盖跨界固定运动、其他 Worker 查询、远程 Gateway 观察、同 NodeID 换代、过期任务补执行和旧写拒绝。布局修改、备用节点接管与空间索引路由仍待实现。 [运行与部署约束](../architecture/durable-independent-placement.md)
+- 持久 Worker 可为新世界启用固定布局独立权威。原生测试覆盖跨界固定运动、其他 Worker 查询、远程 Gateway 观察、同 NodeID 换代、过期任务补执行和旧写拒绝。固定布局的空间索引路由与动态几何仍待实现。 [运行与部署约束](../architecture/durable-independent-placement.md)
 
 - 持久独立模式支持管理员显式移交权威。真实进程验证空间坐标保持、旧权威拒写、失去回复后重放、后续移交后重放，以及未就绪时保留 ABORTED 证据。 [显式移交协议](../protocols/authority-offload.md) · [组合复测](../benchmark/phase-9-durable-sticky-native.txt)
+
+- 所有 Worker 使用同一固定布局和备用名单的新世界，支持独立权威的同 Cell 备用接管。真实 etcd 验证阶段事务中断、备用改派和发布应答丢失。独立 Worker 验证原权威租约确实到期，几何外实体与持久 SLG 定时任务由备用权威继续处理。 [接管契约](../architecture/sticky-standby-storage.md) · [证据](../benchmark/phase-9-durable-sticky-standby.txt)

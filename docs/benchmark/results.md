@@ -180,3 +180,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [超出融合预算的同修订补读](phase-9-oversized-fused-work.md)。同修订补读扩大可融合范围。两组固定供给验收未通过，候选在研究分支。
 
 - [Linux 普通卷的双批运动提交复测](phase-9-linux-parallel-motion.md)。同一构建下并行组缩短同 Cell 提交阶段。两组 10,000 实体样本仍低于 18 Hz。
+
+- [扩大单次融合读取预算](phase-9-linux-wide-fused-work.md)。192 操作组在 10,000 实体场景缩短工作采样，保留外层写入围栏。两组均低于容量门槛。

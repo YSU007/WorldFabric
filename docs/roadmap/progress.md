@@ -1237,3 +1237,16 @@
 | Known Limitations | 结果覆盖本机单次对照。实发量不同，发布版继续串行。 |
 | Risks | 活跃 Worker 的 work sampling 和存储同步仍占据 Tick 预算。 |
 | Next Phase | 继续定位工作采样与跨区负载下的延迟，独立物理故障域仍待验收。 |
+
+### Phase 9 · 扩大单次融合读取预算
+
+| 项 | 结果 |
+|---|---|
+| Completed | 隔离试验将 192 操作融合读取用于 10,000 实体 MMO 场景，完成原生验证与普通卷对照。 |
+| Code Changes | 研究分支增加融合操作预算、临时 etcd 上限和逐 Worker 的融合使用计数。 |
+| Architecture Decisions | 标记、热行和两个控制键来自同一线性一致事务。服务端拒绝或数据超出预算时按原分批读取。 |
+| Test Results | 原生 etcd 验证服务端限制及扩大后的普通与修订提示读取。权威、Worker、协议的普通及竞态回归和 78 个 Python 测试通过。 |
+| Benchmark Results | 最慢 Worker 从 13.684 Hz 变为 14.555 Hz。两组均中断末轮，保留实发差异与尾延迟。 [原始观察](../benchmark/phase-9-linux-wide-fused-work.md) |
+| Known Limitations | 对照限于本机和单次试验。候选需要显式配置临时后端操作上限。 |
+| Risks | 较宽读取增加事务请求量，运动阶段依然占用 Tick 预算。 |
+| Next Phase | 验证复用同一 Tick 内多批已经确认的热行。 |

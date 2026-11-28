@@ -1,0 +1,85 @@
+Authority, Worker and protocol ordinary, race and vet
+ok  	distributed_world_engine/internal/authority	1.310s
+ok  	distributed_world_engine/internal/meshnode	1.009s
+ok  	distributed_world_engine/protocol/mesh	0.266s
+ok  	distributed_world_engine/internal/authority	4.395s
+ok  	distributed_world_engine/internal/meshnode	6.986s
+ok  	distributed_world_engine/protocol/mesh	1.922s
+
+Focused etcd race and native tests
+=== RUN   TestEtcdFusedReadBudgetConfiguration
+--- PASS: TestEtcdFusedReadBudgetConfiguration (0.00s)
+=== RUN   TestEtcdFusedReadBudgetDoesNotWidenOrdinaryReads
+--- PASS: TestEtcdFusedReadBudgetDoesNotWidenOrdinaryReads (0.01s)
+=== RUN   TestNativeEtcdFusedReadBudgetRequiresServerWidth
+=== RUN   TestNativeEtcdFusedReadBudgetRequiresServerWidth/default
+=== RUN   TestNativeEtcdFusedReadBudgetRequiresServerWidth/wide
+--- PASS: TestNativeEtcdFusedReadBudgetRequiresServerWidth (2.10s)
+    --- PASS: TestNativeEtcdFusedReadBudgetRequiresServerWidth/default (0.96s)
+    --- PASS: TestNativeEtcdFusedReadBudgetRequiresServerWidth/wide (1.15s)
+=== RUN   TestEtcdListWithExactUsesOneUnconditionalRead
+--- PASS: TestEtcdListWithExactUsesOneUnconditionalRead (0.00s)
+=== RUN   TestEtcdListWithExactReadLimitsDoNotReturnPartialResultsOrRetry
+=== RUN   TestEtcdListWithExactReadLimitsDoNotReturnPartialResultsOrRetry/more
+=== RUN   TestEtcdListWithExactReadLimitsDoNotReturnPartialResultsOrRetry/response_budget
+=== RUN   TestEtcdListWithExactReadLimitsDoNotReturnPartialResultsOrRetry/backend_op_limit
+--- PASS: TestEtcdListWithExactReadLimitsDoNotReturnPartialResultsOrRetry (0.00s)
+    --- PASS: TestEtcdListWithExactReadLimitsDoNotReturnPartialResultsOrRetry/more (0.00s)
+    --- PASS: TestEtcdListWithExactReadLimitsDoNotReturnPartialResultsOrRetry/response_budget (0.00s)
+    --- PASS: TestEtcdListWithExactReadLimitsDoNotReturnPartialResultsOrRetry/backend_op_limit (0.00s)
+=== RUN   TestEtcdListWithExactRetriesMalformedReadOnlyResponses
+=== RUN   TestEtcdListWithExactRetriesMalformedReadOnlyResponses/unsuccessful
+=== RUN   TestEtcdListWithExactRetriesMalformedReadOnlyResponses/absent_horizon
+=== RUN   TestEtcdListWithExactRetriesMalformedReadOnlyResponses/missing_operation
+=== RUN   TestEtcdListWithExactRetriesMalformedReadOnlyResponses/nil_prefix_operation
+=== RUN   TestEtcdListWithExactRetriesMalformedReadOnlyResponses/out_of_prefix
+=== RUN   TestEtcdListWithExactRetriesMalformedReadOnlyResponses/duplicate_prefix
+=== RUN   TestEtcdListWithExactRetriesMalformedReadOnlyResponses/unordered_prefix
+=== RUN   TestEtcdListWithExactRetriesMalformedReadOnlyResponses/revision_beyond_horizon
+=== RUN   TestEtcdListWithExactRetriesMalformedReadOnlyResponses/unexpected_exact_key
+=== RUN   TestEtcdListWithExactRetriesMalformedReadOnlyResponses/unrevisioned_exact_row
+=== RUN   TestEtcdListWithExactRetriesMalformedReadOnlyResponses/unexpected_exact_continuation
+--- PASS: TestEtcdListWithExactRetriesMalformedReadOnlyResponses (0.01s)
+    --- PASS: TestEtcdListWithExactRetriesMalformedReadOnlyResponses/unsuccessful (0.00s)
+    --- PASS: TestEtcdListWithExactRetriesMalformedReadOnlyResponses/absent_horizon (0.00s)
+    --- PASS: TestEtcdListWithExactRetriesMalformedReadOnlyResponses/missing_operation (0.00s)
+    --- PASS: TestEtcdListWithExactRetriesMalformedReadOnlyResponses/nil_prefix_operation (0.00s)
+    --- PASS: TestEtcdListWithExactRetriesMalformedReadOnlyResponses/out_of_prefix (0.00s)
+    --- PASS: TestEtcdListWithExactRetriesMalformedReadOnlyResponses/duplicate_prefix (0.00s)
+    --- PASS: TestEtcdListWithExactRetriesMalformedReadOnlyResponses/unordered_prefix (0.00s)
+    --- PASS: TestEtcdListWithExactRetriesMalformedReadOnlyResponses/revision_beyond_horizon (0.00s)
+    --- PASS: TestEtcdListWithExactRetriesMalformedReadOnlyResponses/unexpected_exact_key (0.00s)
+    --- PASS: TestEtcdListWithExactRetriesMalformedReadOnlyResponses/unrevisioned_exact_row (0.00s)
+    --- PASS: TestEtcdListWithExactRetriesMalformedReadOnlyResponses/unexpected_exact_continuation (0.00s)
+=== RUN   TestPrefixExactReadCountsRangeAgainstTransactionLimit
+--- PASS: TestPrefixExactReadCountsRangeAgainstTransactionLimit (0.00s)
+=== RUN   TestMemoryListWithExactSnapshotOrderAndIsolation
+--- PASS: TestMemoryListWithExactSnapshotOrderAndIsolation (0.00s)
+=== RUN   TestMemoryListWithExactUsesTheSameRevisionDuringWrites
+--- PASS: TestMemoryListWithExactUsesTheSameRevisionDuringWrites (0.00s)
+=== RUN   TestRevisionHintedExactReadUsesOneCurrentTransaction
+=== RUN   TestRevisionHintedExactReadUsesOneCurrentTransaction/one_unchanged_and_one_changed
+=== RUN   TestRevisionHintedExactReadUsesOneCurrentTransaction/missing_or_regressed_key_uses_unfiltered_branch
+=== RUN   TestRevisionHintedExactReadUsesOneCurrentTransaction/ordinary_cold_start
+=== RUN   TestRevisionHintedExactReadUsesOneCurrentTransaction/malformed_omission_without_live_count
+=== RUN   TestRevisionHintedExactReadUsesOneCurrentTransaction/successful_branch_with_omitted_exact_operation
+=== RUN   TestRevisionHintedExactReadUsesOneCurrentTransaction/malformed_old_filtered_row
+--- PASS: TestRevisionHintedExactReadUsesOneCurrentTransaction (0.00s)
+    --- PASS: TestRevisionHintedExactReadUsesOneCurrentTransaction/one_unchanged_and_one_changed (0.00s)
+    --- PASS: TestRevisionHintedExactReadUsesOneCurrentTransaction/missing_or_regressed_key_uses_unfiltered_branch (0.00s)
+    --- PASS: TestRevisionHintedExactReadUsesOneCurrentTransaction/ordinary_cold_start (0.00s)
+    --- PASS: TestRevisionHintedExactReadUsesOneCurrentTransaction/malformed_omission_without_live_count (0.00s)
+    --- PASS: TestRevisionHintedExactReadUsesOneCurrentTransaction/successful_branch_with_omitted_exact_operation (0.00s)
+    --- PASS: TestRevisionHintedExactReadUsesOneCurrentTransaction/malformed_old_filtered_row (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authoritykv	3.628s
+
+Independent proof counters and stage means
+normal sample 51.459028–52.269255 ms
+normal motion_batch 18.252170–18.841193 ms
+normal used 13
+normal verified_rows 609
+wide sample 38.127593–40.168205 ms
+wide motion_batch 22.803286–23.637420 ms
+wide used 11931
+wide verified_rows 913152

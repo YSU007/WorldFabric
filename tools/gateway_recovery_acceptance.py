@@ -3,6 +3,7 @@
 
 import argparse
 import base64
+from dataclasses import dataclass
 from datetime import UTC, datetime
 import hashlib
 import json
@@ -146,12 +147,23 @@ def fault_marker(path, nonce):
     return True
 
 
+@dataclass(frozen=True)
+class ViewProbe:
+    complete: bool
+    frame: dict
+
+
 def timed_probe(call, phase, samples):
     start = time.monotonic_ns()
     code = None
+    frame = None
     rejection = None
     try:
-        outcome = "ok" if call() is not False else "incomplete"
+        result = call()
+        if isinstance(result, ViewProbe):
+            frame = result.frame
+            result = result.complete
+        outcome = "ok" if result is not False else "incomplete"
     except AcceptanceHTTPStatus as err:
         outcome = f"http_{err.status}"
         code = err.code
@@ -167,6 +179,8 @@ def timed_probe(call, phase, samples):
     sample = {"phase": phase, "start_ns": start, "end_ns": end, "outcome": outcome}
     if code is not None:
         sample["code"] = code
+    if frame is not None:
+        sample["frame"] = frame
     print(json.dumps(sample), file=samples, flush=True)
     if rejection is not None:
         raise rejection
@@ -193,21 +207,24 @@ class Client:
             raise ValueError("original session position sequence reset or did not advance")
         self.sequence = sequence
         reliable = frame.get("reliable")
+        safe_frame = {"position_sequence": sequence, "reliable": None, "actor_update": None}
         if reliable is not None:
             ack = reliable["sequence"]
-            if not positive_int(ack) or ack <= self.ack or (self.ack != 0 and reliable["reset"]):
+            reset = reliable["reset"]
+            if not positive_int(ack) or ack <= self.ack or type(reset) is not bool or (self.ack != 0 and reset):
                 raise ValueError("original session reset its acknowledged reliable stream")
             self.ack = ack
+            safe_frame["reliable"] = {"sequence": ack, "reset": reset}
         matching = [update for update in frame["positions"] if update["entity"] == self.actor]
         if len(matching) > 1:
             raise ValueError("gateway returned duplicate actor positions")
-        if not matching or self.ack == 0:
-            return False
-        update = matching[0]
-        point = {"X": update["position"]["x"], "Y": update["position"]["y"]}
-        if update["version"] != row["view_version"] or point != row["position"]:
-            raise ValueError("gateway did not preserve the held actor version and position")
-        return True
+        if matching:
+            update = matching[0]
+            point = {"X": update["position"]["x"], "Y": update["position"]["y"]}
+            if update["version"] != row["view_version"] or point != row["position"]:
+                raise ValueError("gateway did not preserve the held actor version and position")
+            safe_frame["actor_update"] = {"entity": update["entity"], "version": update["version"], "position": point}
+        return ViewProbe(bool(matching) and self.ack > 0, safe_frame)
 
 
 def collect_cutover(args, output, nonce, client, before, fresh_input, samples, timeline, verify_armed):
@@ -219,13 +236,15 @@ def collect_cutover(args, output, nonce, client, before, fresh_input, samples, t
     if (output / "fault-applied").exists():
         raise ValueError("fault-applied was written before the permit")
     # A delayed operator response must not use evidence from a prior topology.
-    verify_armed()
+    source_state, successor_state = verify_armed()
     status, last_view = timed_probe(lambda: client.observe(before, args.request_timeout), "view_before_permit", samples)
     if status != "ok":
         raise ValueError("the established session was not healthy at the fault boundary")
     permit = time.monotonic_ns()
     timeline.update(fault_permit_ns=permit, last_healthy_view_ns=last_view)
-    save_json(output / "fault-permit.json", {"nonce": nonce, "source": args.source, "permit_monotonic_ns": permit})
+    save_json(output / "fault-permit.json", {"nonce": nonce, "source": args.source, "successor": args.successor,
+              "source_endpoint": args.source_endpoint, "successor_endpoint": args.successor_endpoint,
+              "source_state": source_state, "successor_state": successor_state, "permit_monotonic_ns": permit})
 
     deadline = permit + args.recovery_timeout * 1_000_000_000
     def timeout():
@@ -308,16 +327,23 @@ def run(args, mesh, token, assignment):
     output = args.output.resolve()
     output.mkdir(mode=0o700)
     cell = assignment["cell"]
-    summary = {"status": "started", "started_at": utcnow(), "world": mesh["world"], "space": mesh["space"],
+    summary = {"evidence_version": 1, "status": "started", "started_at": utcnow(),
+               "world": mesh["world"], "space": mesh["space"],
                "mode": "loopback_smoke" if args.local_smoke else "operator_observed_endpoint_fault",
                "source": args.source, "successor": args.successor, "cell": cell,
                "endpoints": {"gateway": args.gateway, "source": args.source_endpoint, "successor": args.successor_endpoint},
-               "allowed_client_recovery_ms": args.max_recovery_ms, "timeline": {}}
+               "allowed_client_recovery_ms": args.max_recovery_ms,
+               "recovery_timeout_ns": args.recovery_timeout * 1_000_000_000, "timeline": {}}
     path = output / "recovery.json"
     save_json(path, summary)
     try:
         summary["gateway_scope"] = verify_gateway_scope(args.gateway, token, mesh, args.request_timeout)
         summary["source_before"] = preflight(args.source_endpoint, mesh, args.source, cell, args.source, args.request_timeout)
+        summary["successor_before"] = preflight(args.successor_endpoint, mesh, args.successor, cell, args.source,
+                                                 args.request_timeout)
+        if (summary["successor_before"]["topology_version"] != summary["source_before"]["topology_version"]
+                or summary["successor_before"]["incarnation"] == summary["source_before"]["incarnation"]):
+            raise ValueError("source and standby did not establish distinct incarnations on the same topology")
         nonce = uuid4().hex
         center = cell_center(assignment["bounds"])
         join = json.loads(request(args.gateway, "/v1/join", token,
@@ -346,16 +372,21 @@ def run(args, mesh, token, assignment):
 
         def verify_armed():
             direct_source = preflight(args.source_endpoint, mesh, args.source, cell, args.source, args.request_timeout)
-            if direct_source != summary["source_before"] or inspect(args, mesh, player, ids) != before:
-                raise ValueError("the armed source, actor or receipts changed before the fault permit")
+            direct_standby = preflight(args.successor_endpoint, mesh, args.successor, cell, args.source, args.request_timeout)
+            if (direct_source != summary["source_before"] or direct_standby != summary["successor_before"]
+                    or inspect(args, mesh, player, ids) != before):
+                raise ValueError("the armed source, standby, actor or receipts changed before the fault permit")
             summary["armed_source_rechecked"] = True
+            summary["armed_standby_rechecked"] = True
+            return direct_source, direct_standby
 
         with (output / "client-probes.jsonl").open("w") as samples:
             status, _ = timed_probe(lambda: client.observe(before, args.request_timeout), "initial_view", samples)
             if status != "ok":
                 raise ValueError("gateway did not establish the initial authorized player position")
             armed = {"nonce": nonce, "source": args.source,
-                     "source_endpoint": args.source_endpoint, "player": player}
+                     "source_endpoint": args.source_endpoint, "player": player, "successor": args.successor,
+                     "successor_endpoint": args.successor_endpoint}
             if fixture:
                 armed["fixture_placement"] = fixture
             save_json(output / "armed.json", armed)
@@ -371,6 +402,8 @@ def run(args, mesh, token, assignment):
                                                args.request_timeout)
         if summary["successor_after"]["topology_version"] <= summary["source_before"]["topology_version"]:
             raise ValueError("successor did not publish a newer topology")
+        if summary["successor_after"]["incarnation"] != summary["successor_before"]["incarnation"]:
+            raise ValueError("configured standby incarnation changed before the successor check")
         client.input(walk, velocity, args.request_timeout)
         after_replay = inspect(args, mesh, player, ids)
         summary["after_replay"] = after_replay

@@ -69,6 +69,7 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(outcome, "http_503")
         row = json.loads(capture.getvalue())
         self.assertGreaterEqual(end, row["start_ns"])
+        self.assertNotIn("frame", row)
         self.assertNotIn("session", capture.getvalue())
         with mock.patch("gateway_recovery_acceptance.request",
                         side_effect=AcceptanceHTTPStatus("http://localhost", "/v1/observe", 409, "resync_required")):
@@ -104,14 +105,26 @@ class RecoveryTests(unittest.TestCase):
         client = Client("http://localhost", "session", before["entity"])
         response = {"position_sequence": 1, "reliable": {"sequence": 1, "reset": True}, "positions": [
             {"entity": 7, "version": before["view_version"], "position": {"x": -8, "y": 0}},
+            {"entity": 8, "version": 12, "position": {"x": -3, "y": 2}},
         ]}
+        capture = io.StringIO()
         with mock.patch("gateway_recovery_acceptance.request", return_value=json.dumps(response).encode()):
-            self.assertTrue(client.observe(before, 1))
+            self.assertEqual(timed_probe(lambda: client.observe(before, 1), "initial_view", capture)[0], "ok")
+        self.assertEqual(json.loads(capture.getvalue())["frame"], {
+            "position_sequence": 1, "reliable": {"sequence": 1, "reset": True},
+            "actor_update": {"entity": 7, "version": before["view_version"], "position": before["position"]},
+        })
         response["position_sequence"] += 1
         response["reliable"]["sequence"] += 1
         with mock.patch("gateway_recovery_acceptance.request", return_value=json.dumps(response).encode()):
             with self.assertRaisesRegex(ValueError, "reset its acknowledged reliable stream"):
                 client.observe(before, 1)
+        response.update(position_sequence=3, reliable=None, positions=[])
+        capture = io.StringIO()
+        with mock.patch("gateway_recovery_acceptance.request", return_value=json.dumps(response).encode()):
+            self.assertEqual(timed_probe(lambda: client.observe(before, 1), "view", capture)[0], "incomplete")
+        self.assertEqual(json.loads(capture.getvalue())["frame"],
+                         {"position_sequence": 3, "reliable": None, "actor_update": None})
 
 
 if __name__ == "__main__":

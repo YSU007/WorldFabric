@@ -51,7 +51,7 @@ func TestGatewayRecoveryAcceptanceRunner(t *testing.T) {
 		"--mesh", ha.configPath, "--test-world", string(ha.config.World), "--output", output,
 		"--worldctl", filepath.Join(ha.work, "worldctl"), "--store", ha.store, "--gateway", gatewayURL,
 		"--join-token-file", tokenPath, "--source", "west", "--source-endpoint", ha.west, "--successor", "spare-west",
-		"--successor-endpoint", spare, "--arm-timeout", "10", "--recovery-timeout", "20", "--probe-ms", "100")
+		"--successor-endpoint", spare, "--arm-timeout", "10", "--recovery-timeout", "20", "--max-recovery-ms", "20000", "--probe-ms", "100")
 	readMarker := func(name string) string {
 		t.Helper()
 		var notice struct {
@@ -107,10 +107,30 @@ func TestGatewayRecoveryAcceptanceRunner(t *testing.T) {
 	case <-ha.ctx.Done():
 		t.Fatal(ha.ctx.Err())
 	}
-	verifyGatewayRecoveryAcceptanceOutput(t, output, joinToken, ha.config.Secret)
+	timings := verifyGatewayRecoveryAcceptanceOutput(t, output, joinToken, ha.config.Secret)
+	audit := exec.CommandContext(ha.ctx, python, "-B", filepath.Join(root, "tools", "verify_gateway_recovery.py"), output)
+	raw, err := audit.CombinedOutput()
+	if err != nil {
+		t.Fatalf("verify captured recovery offline: %v\n%s", err, raw)
+	}
+	if bytes.Contains(raw, []byte(joinToken)) || bytes.Contains(raw, []byte(ha.config.Secret)) {
+		t.Fatal("offline verification output includes a credential")
+	}
+	var checked struct {
+		Status   string           `json:"status"`
+		Mode     string           `json:"mode"`
+		Timings  map[string]int64 `json:"timings"`
+		Receipts map[string]int   `json:"receipt_evidence"`
+	}
+	if err = json.Unmarshal(raw, &checked); err != nil || checked.Status != "verified" || checked.Mode != "loopback_smoke" ||
+		!reflect.DeepEqual(checked.Timings, timings) ||
+		!reflect.DeepEqual(checked.Receipts, map[string]int{"acknowledged_before": 2, "retained": 2, "lost": 0, "changed": 0}) {
+		t.Fatalf("unexpected offline verification: %v\n%s", err, raw)
+	}
+	t.Logf("offline evidence: %s", raw)
 }
 
-func verifyGatewayRecoveryAcceptanceOutput(t *testing.T, output string, private ...string) {
+func verifyGatewayRecoveryAcceptanceOutput(t *testing.T, output string, private ...string) map[string]int64 {
 	t.Helper()
 	read := func(name string) []byte {
 		t.Helper()
@@ -210,11 +230,16 @@ func verifyGatewayRecoveryAcceptanceOutput(t *testing.T, output string, private 
 	if err := samples.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if sourceDown < grant.At || lastHealthy == 0 || min(input, view) < sourceDown ||
-		report.Timings["client_recovery_upper_bound_ns"] != max(input, view)-grant.At ||
-		report.Timings["observed_view_gap_ns"] != view-lastHealthy {
+	expected := map[string]int64{
+		"client_recovery_upper_bound_ns": max(input, view) - grant.At,
+		"fresh_input_from_permit_ns":     input - grant.At,
+		"fresh_view_from_permit_ns":      view - grant.At,
+		"observed_view_gap_ns":           view - lastHealthy,
+	}
+	if sourceDown < grant.At || lastHealthy == 0 || min(input, view) < sourceDown || !reflect.DeepEqual(report.Timings, expected) {
 		t.Fatalf("monotonic timing report does not match raw samples:\n%s\n%s", summary, probes)
 	}
 	t.Logf("operator recovery evidence: %s", summary)
 	t.Logf("raw probes: %s", probes)
+	return expected
 }

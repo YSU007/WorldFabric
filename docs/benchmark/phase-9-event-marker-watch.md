@@ -1,6 +1,6 @@
 # 事件工作标记 Watch
 
-以固定修订的完整集合、线性控制键及 Watch 显式进度证明同一个目标修订上的 PUT 和 DELETE。该实验保持原有标记格式、规范行读取和权威围栏。启用时仍保留范围计数和精确迁出检查作为回退。 [采样契约](../architecture/durable-worker-index.md#事件-watch-实验)
+以固定修订的完整集合、线性控制键及 Watch 显式进度证明同一个目标修订上的 PUT 和 DELETE。该实验保持原有标记格式、规范行读取和权威围栏。启用时仍保留范围计数和精确迁出检查作为回退。 [采样契约](../architecture/durable-worker-index.md#事件-watch-工作集)
 
 ## 本机微基准
 

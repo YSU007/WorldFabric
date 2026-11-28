@@ -1,0 +1,18 @@
+Isolated authority, Mesh Worker and profile integration race/vet
+ok  	distributed_world_engine/internal/authority	7.166s
+ok  	distributed_world_engine/internal/meshnode	7.131s
+ok  	distributed_world_engine/internal/profilemesh	2.877s
+
+Native etcd coherent snapshot
+9ff21452aaa4f8f03699111b2f66ef57d4a39f76
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+{"health":"true","reason":""}
+=== RUN   TestNativeActiveSpatialPlacementProof
+    placement_test.go:182: canonical revision 5 and topology revision 4 prove spatial Cell "east"
+--- PASS: TestNativeActiveSpatialPlacementProof (0.04s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.354s

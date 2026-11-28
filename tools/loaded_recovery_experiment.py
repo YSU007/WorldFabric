@@ -127,7 +127,7 @@ def main():
         fixture = stage_fixture(src, stage_root, etcd, extra_commands=TOOLS)
         metadata = json.loads((stage_root / "build.json").read_text())
         measured_scripts = (driver.name, host_tools[1].name, INNER, "gateway_recovery_acceptance.py", "remote_acceptance.py",
-                            "verify_loaded_recovery.py")
+                            "verify_loaded_recovery.py", "verify_gateway_recovery.py")
         metadata["fixture_sha256"] = {
             name: hashlib.sha256((fixture / "tools" / name).read_bytes()).hexdigest()
             for name in measured_scripts

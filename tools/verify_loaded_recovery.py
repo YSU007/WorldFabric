@@ -12,12 +12,11 @@ from pathlib import Path
 import re
 import time
 
+from verify_gateway_recovery import ZERO, verify_probes, verify_run as verify_gateway_run, verify_snapshots
+
 
 NS_PER_MS = 1_000_000
 CLOCK_TOLERANCE_NS = 25 * NS_PER_MS
-STATE = ('entity', 'deleted', 'version', 'view_version', 'position', 'velocity')
-ZERO = {'X': 0, 'Y': 0}
-UNAVAILABLE = {'http_502', 'http_503', 'http_504', 'transport_unavailable'}
 PLACEMENT_MODES = {'coupled-cross-all': 'coupled', 'sticky-cross-all': 'sticky'}
 PLACEMENT_TIMER_SECONDS = 90
 
@@ -113,95 +112,6 @@ def verify_bot(bot, build, operator, offered):
         'schedule': schedule, 'input_target': planned, 'operations': counters, 'errors': workload['errors'],
         'max_round_start_lag_ns': bot.get('cadence_lag_ns', {}).get('max'), 'issues': issues,
         'reported_schedule_failures': offered['failures'], 'aggregate_error_scope': 'entire workload window'}
-
-
-def verify_snapshots(recovery, nonce):
-    before, after, replay = (recovery[k] for k in ('before', 'after', 'after_replay'))
-    player = recovery['player']
-    require(positive(player) and recovery['gateway_scope'] == {k: recovery[k] for k in ('world', 'space')} and
-            recovery['armed_source_rechecked'] is True, 'missing original session scope or fault boundary check')
-    ids = ['command:mmo:' + hashlib.sha256(f'input:{player}:{nonce}-{suffix}'.encode()).hexdigest()
-           for suffix in ('walk', 'hold', 'resumed')]
-    for row in (before, after, replay):
-        require(row['entity'] == player and row['deleted'] is False and row['velocity'] == ZERO and
-                row['position'].keys() == ZERO.keys() and row['cell'] == recovery['cell'] and
-                all(positive(row[key]) for key in ('epoch', 'version', 'view_version', 'record_revision')) and
-                [item['id'] for item in row['receipts']] == ids, 'canonical actor/incarnation audit does not match the armed entity')
-    require(before['node'] == recovery['source'] and after['node'] == recovery['successor'] and
-            after['epoch'] - before['epoch'] == 1 and after['record_revision'] > before['record_revision'] and
-            tuple(before[key] for key in STATE) == tuple(after[key] for key in STATE), 'authority cutover changed held state or skipped an Epoch')
-    original = before['receipts'][:2]
-    require(original == after['receipts'][:2] and before['receipts'][2] == {'id': ids[2], 'found': False},
-            'original receipts changed or the resumed input was already committed')
-    for receipt, record in [(receipt, before) for receipt in original] + [(after['receipts'][2], after)]:
-        require(receipt['found'] is True and receipt['outcome'] == 'applied' and receipt['owner'] == record['node'] and
-                receipt['epoch'] == record['epoch'] and positive(receipt['revision']) and receipt['revision'] <= record['record_revision'] and
-                positive(receipt['version']) and receipt['version'] <= record['version'] and
-                positive(receipt['view_version']) and receipt['view_version'] <= record['view_version'], 'unproved applied receipt')
-    revisions = [old['revision'] for old in original] + [after['receipts'][2]['revision']]
-    require(revisions[0] < revisions[1] <= before['record_revision'] < revisions[2] and
-            replay == after and recovery['original_input_replay_unchanged'] is True and
-            recovery['receipt_evidence'] == {'acknowledged_before': 2, 'retained': 2, 'lost': 0, 'changed': 0},
-            'pre-fault replay changed canonical state or receipt order')
-    require(all(positive(recovery['client_stream'][k]) for k in ('ack', 'position_sequence')) and
-            recovery['successor_after']['topology_version'] > recovery['source_before']['topology_version'],
-            'missing resumed client stream or successor topology advance')
-    return {'before': before, 'after': after, 'replay_unchanged': True,
-            'retained_receipts': len(original), 'fresh_receipt_revision': revisions[-1]}
-
-
-def verify_probes(probes, timeline):
-    permit, operator_seen = (timeline[k] for k in ('fault_permit_ns', 'operator_applied_observed_ns'))
-    require([row['phase'] for row in probes[:2]] == ['initial_view', 'view_before_permit'] and
-            all(row['outcome'] == 'ok' and row['end_ns'] <= permit for row in probes[:2]), 'no successful initial or pre-permit view')
-    result = {'last_healthy_view_ns': probes[1]['end_ns']}
-    counts = defaultdict(Counter)
-    prev = 0
-    for i, row in enumerate(probes):
-        phase, outcome = row['phase'], row['outcome']
-        start, end = row['start_ns'], row['end_ns']
-        require(positive(start) and prev <= start <= end, 'client probe timestamps are not serial')
-        prev = end
-        if i < 2:
-            continue
-        require(start >= permit and phase in ('source_health', 'view', 'fresh_input') and
-                (outcome in UNAVAILABLE or outcome == 'ok' or outcome == 'incomplete' and phase == 'view'), 'invalid post-permit probe')
-        counts[phase][outcome] += 1
-        if phase == 'source_health':
-            require(start >= operator_seen and 'source_unavailable_ns' not in result, 'direct source probe is outside fault phase')
-            if outcome != 'ok':
-                result.update(source_unavailable_ns=end, source_probe_outcome=outcome)
-        elif phase == 'view':
-            require('first_recovered_view_ns' not in result, 'view probe continued after recovery')
-            if outcome != 'ok':
-                result.setdefault('first_unavailable_view_ns', end)
-            elif 'source_unavailable_ns' in result:
-                result['first_recovered_view_ns'] = end
-            else:
-                result['last_healthy_view_ns'] = end
-        else:
-            require('source_unavailable_ns' in result and 'first_recovered_input_ns' not in result, 'input probe is outside source loss phase')
-            if outcome == 'ok':
-                result['first_recovered_input_ns'] = end
-            else:
-                result.setdefault('first_unavailable_input_ns', end)
-    for key in ('first_unavailable_view_ns', 'first_unavailable_input_ns'):
-        require(result.get(key) == timeline.get(key), f'raw probe disagrees with {key}')
-    require(all(timeline[k] == v for k, v in result.items()), 'raw probes disagree with reported recovery timeline')
-    recovered_input, recovered_view = (result[key] for key in ('first_recovered_input_ns', 'first_recovered_view_ns'))
-    finish = max(recovered_input, recovered_view)
-    durations = {'client_recovery_upper_bound_ns': finish - permit, 'fresh_input_from_permit_ns': recovered_input - permit,
-                 'fresh_view_from_permit_ns': recovered_view - permit,
-                 'observed_view_gap_ns': recovered_view - result['last_healthy_view_ns']}
-    require(durations['client_recovery_upper_bound_ns'] == max(durations['fresh_input_from_permit_ns'], durations['fresh_view_from_permit_ns']),
-            'independent duration computation disagrees')
-    reduced = sum(row['outcome'] == 'incomplete' for row in probes[2:])
-    unavailable = sum(row['outcome'] in UNAVAILABLE for row in probes[2:])
-    require(reduced == sum(values['incomplete'] for values in counts.values()) and
-            unavailable == sum(values[status] for values in counts.values() for status in UNAVAILABLE), 'probe outcome counts disagree')
-    return result, durations, {'counts_by_phase': {k: dict(v) for k, v in counts.items()},
-                              'reduced_probes': reduced, 'unavailable_probes': unavailable,
-                              'observation_scope': 'each client phase through its first recovered probe', 'raw_samples': probes}
 
 
 def clock_offset(pair):
@@ -533,6 +443,9 @@ def verify_case(directory, build):
     require(recovery['status'] == 'passed' and operator['recovery_exit_code'] == 0 and
             recovery['source'] == operator['source'] and recovery['successor'] == operator['successor'] and
             recovery['source'] != recovery['successor'], 'stock session recovery acceptance did not pass for the faulted Worker')
+    gateway_proof = {}
+    if 'evidence_version' in recovery:
+        gateway_proof['gateway_evidence'] = verify_gateway_run(evidence)
     armed, permission = (read(evidence / path) for path in ('armed.json', 'fault-permit.json'))
     nonce = armed['nonce']
     require(re.fullmatch('[0-9a-f]{32}', nonce) and permission['nonce'] == nonce and
@@ -582,7 +495,7 @@ def verify_case(directory, build):
             'recovery_durations_ns': durations, 'client_probe_evidence': observation, 'authority': snapshots, 'fence': fence,
             'source_real_entities_at_fault': source_real[0],
             'worker_progress': workers, 'membership': membership, 'resources': resources,
-            'raw_sha256': evidence_digests(directory, membership['voters'], bool(placement)), **placement}
+            'raw_sha256': evidence_digests(directory, membership['voters'], bool(placement)), **placement, **gateway_proof}
 
 
 def main():

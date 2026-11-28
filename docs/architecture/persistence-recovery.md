@@ -51,6 +51,8 @@ go run ./cmd/worldctl reserve-entity-ids -world example -space overworld \
 
 启用 V2 工作索引、融合读取和热行证明的配置已通过恢复到新三成员 etcd 集群的本机测试。备份前与恢复后分别观察到热行复用，恢复值符合备份切点。新实例取得新的 Epoch 和 Fence 后继续运动。 [快照回归](../benchmark/phase-9-live-recovery-evidence.md#快照恢复)
 
+固定独立权威的紧凑页通过本机新三成员集群的离线恢复。验证包含仅存在于运动页的最新状态、修订抬升、精确回执对账、启动前 ID 预留及 Worker 换代。紧凑命名空间的 ID 预留使用 `worldctl reserve-entity-ids -sticky-motion-pages`。重复预留同时核对序列和模式标记。 [紧凑页快照回归](../benchmark/phase-9-compact-motion-checkpoint.md)
+
 ### 查询历史迁移结果
 
 在可访问权威后端的运维节点运行以下命令，将示例实体和迁移 ID 换成事故记录中的值。

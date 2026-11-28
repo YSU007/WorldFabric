@@ -1,0 +1,28 @@
+=== RUN   TestNativeCompactMotionCheckpointRestore
+    sticky_motion_page_checkpoint_test.go:173: compact-source-receipts.json: {"world":"testnativecompactmotioncheckpointrestore","space":"overworld","cluster_id":"4460052010979575659","snapshot_revision":14,"receipts":[{"entity":1,"id":"command:compact-checkpoint-private","found":true,"revision":8,"outcome":"applied","owner":"west","epoch":1,"version":2,"view_version":1,"digest":"1519d5a430d7d8918c2b419bb1c6c099427347aaa187b84cfd9893f63d958b28"},{"entity":1,"id":"command:compact-checkpoint-velocity","found":true,"revision":10,"outcome":"applied","owner":"west","epoch":1,"version":3,"view_version":1,"digest":"c591e22f21b150c73d420bc313c0b4017b1734da2de5b3b4315eb5d3a85d520c"},{"entity":2,"id":"command:compact-checkpoint-post-cut","found":true,"revision":14,"outcome":"applied","owner":"east","epoch":1,"version":2,"view_version":2,"digest":"61efa98b295944ad9ae9f5ae8b1a503dbc726cd404552ce1f4f8e5950ac55405"}]}
+    sticky_motion_page_checkpoint_test.go:193: compact-restored-receipts.json: {"world":"testnativecompactmotioncheckpointrestore","space":"overworld","cluster_id":"4658743028723908536","snapshot_revision":1000012,"receipts":[{"entity":1,"id":"command:compact-checkpoint-private","found":true,"revision":8,"outcome":"applied","owner":"west","epoch":1,"version":2,"view_version":1,"digest":"1519d5a430d7d8918c2b419bb1c6c099427347aaa187b84cfd9893f63d958b28"},{"entity":1,"id":"command:compact-checkpoint-velocity","found":true,"revision":10,"outcome":"applied","owner":"west","epoch":1,"version":3,"view_version":1,"digest":"c591e22f21b150c73d420bc313c0b4017b1734da2de5b3b4315eb5d3a85d520c"},{"entity":2,"id":"command:compact-checkpoint-post-cut","found":false}]}
+    sticky_motion_page_checkpoint_test.go:194: checkpoint status.json: {"hash":2726005524,"revision":12,"totalKey":12,"totalSize":131072,"version":"3.7.0"}
+    sticky_motion_page_checkpoint_test.go:194: snapshot cut revision 12: 2 retained and 1 acknowledged after the cut
+    sticky_motion_page_checkpoint_test.go:194: offline checkpoint reconciliation: {
+          "acknowledged_before_restore": 3,
+          "checkpoint_revision": 12,
+          "evidence_scope": "selected_receipts",
+          "missing_after_cut": 1,
+          "post_cut_receipts": [
+            {
+              "entity": 2,
+              "id": "command:compact-checkpoint-post-cut",
+              "revision": 14
+            }
+          ],
+          "restored_cluster_id": "4658743028723908536",
+          "retained": 2,
+          "source_cluster_id": "4460052010979575659",
+          "space": "overworld",
+          "status": "verified",
+          "world": "testnativecompactmotioncheckpointrestore"
+        }
+    sticky_motion_page_checkpoint_test.go:303: compact checkpoint clusters=4460052010979575659/4658743028723908536 source_base_revision=10 source_page_revision=12 held_x=0.060000000000000005 resumed_x=0.16000000000000003 resumed_revision=1000019 fire_revision=1000017 epoch=1/2 allocated_before_cut=1 allocated_after_cut=2 allocated_after_recovery=3
+--- PASS: TestNativeCompactMotionCheckpointRestore (16.87s)
+PASS
+ok  	distributed_world_engine/tests/distributed	18.526s

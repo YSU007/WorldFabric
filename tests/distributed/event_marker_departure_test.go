@@ -30,14 +30,22 @@ func TestNativeSLGArrivalUsesCompleteWatchInventory(t *testing.T) {
 	testNativeSLGArrival(t, markerArrivalOptions{timerCache: true, directTransfer: true, watch: true})
 }
 
+func TestNativeSLGCombinedEventWorkAndAnchoredPlan(t *testing.T) {
+	testNativeSLGArrival(t, markerArrivalOptions{
+		timerCache: true, directTransfer: true, watch: true, settledCache: true, anchoredPlan: true,
+	})
+}
+
 type markerArrivalOptions struct {
-	timerCache, directTransfer, watch bool
+	timerCache, directTransfer, watch, settledCache, anchoredPlan bool
 }
 
 func testNativeSLGArrival(t *testing.T, options markerArrivalOptions) {
 	t.Helper()
 	c := startAuthorityCluster(t, func(config *mesh.Config) {
 		config.EventTimerWorkCache = options.timerCache
+		config.EventSettledWorkCache = options.settledCache
+		config.EventAnchoredPlans = options.anchoredPlan
 		config.DurableEventTimerTransfer = options.directTransfer
 		config.SimulationMode = simulation.EventDriven
 		config.TickInterval = 50 * time.Millisecond
@@ -83,6 +91,13 @@ func testNativeSLGArrival(t *testing.T, options markerArrivalOptions) {
 		ID: "depart-cell", Troop: id, Waypoints: []foundation.Vec2{goal}, Speed: speed,
 	}); err != nil {
 		t.Fatal(err)
+	}
+	if options.anchoredPlan {
+		const commits = "dwe_world_anchored_plans_total{outcome=\"committed\"}"
+		count, err := nativeMotionStat(c.ctx, c.client, ops, commits)
+		if err != nil || count != 1 {
+			t.Fatalf("anchored plan commits = %d: %v", count, err)
+		}
 	}
 	if options.timerCache {
 		waitFor(t, c.ctx, "source reuses the persisted timer before arrival", func(ctx context.Context) error {

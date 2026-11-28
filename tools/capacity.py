@@ -128,7 +128,7 @@ def fetch_worker_metrics(address):
 
 
 def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_seconds=None, gomaxprocs=None,
-               targets=None, wal_dir=None, quota_backend_bytes=None):
+               targets=None, wal_dir=None, quota_backend_bytes=None, max_txn_ops=None):
     endpoints = ["http://" + client for client in clients]
     peer_endpoints = ["http://" + peer for peer in peers]
     names = ["capacity"] if len(endpoints) == 1 else [f"capacity-{i}" for i in range(len(endpoints))]
@@ -139,6 +139,8 @@ def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_se
         storage.extend(("--auto-compaction-mode", "periodic", "--auto-compaction-retention", f"{retention_seconds}s"))
     if quota_backend_bytes is not None:
         storage.extend(("--quota-backend-bytes", str(quota_backend_bytes)))
+    if max_txn_ops is not None:
+        storage.extend(("--max-txn-ops", str(max_txn_ops)))
     for name, endpoint, peer in zip(names, endpoints, peer_endpoints, strict=True):
         log_name = "etcd.log" if len(names) == 1 else f"etcd-{name}.log"
         wal = ["--wal-dir", str(wal_dir / name)] if wal_dir is not None else []
@@ -161,6 +163,8 @@ def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_se
         layout["auto_compaction"] = {"mode": "periodic", "retention_seconds": retention_seconds}
     if quota_backend_bytes is not None:
         layout["quota_backend_bytes"] = quota_backend_bytes
+    if max_txn_ops is not None:
+        layout["max_txn_ops"] = max_txn_ops
     if wal_dir is not None:
         layout["wal_root"] = str(wal_dir.parent)
         for member in layout["configured_members"]:
@@ -188,7 +192,8 @@ def run_case(args, scenario, workers, binaries):
         endpoints = start_etcd(services, binaries["etcd"], data, dest, store_clients, store_peers,
                                retention_seconds=args.etcd_retention_seconds, gomaxprocs=args.etcd_gomaxprocs,
                                targets=targets, wal_dir=wal_dir,
-                               quota_backend_bytes=getattr(args, "etcd_quota_backend_bytes", None))
+                               quota_backend_bytes=getattr(args, "etcd_quota_backend_bytes", None),
+                               max_txn_ops=getattr(args, "etcd_max_txn_ops", None))
         if any(getattr(args, f"{role}_gomaxprocs") is not None for role in ("etcd", "worker", "bot")):
             (dest / "process-limits.json").write_text(json.dumps({"profile": scenario, "roles": role_limits(args)}, indent=2) + "\n")
         store_urls = ",".join(endpoints)
@@ -201,6 +206,9 @@ def run_case(args, scenario, workers, binaries):
             settings["revisioned_work_index"] = True
         if args.fused_work_tick_read:
             settings["fused_work_tick_read"] = True
+            read_budget = getattr(args, "fused_work_read_budget", None)
+            if read_budget:
+                settings["fused_work_read_budget"] = read_budget
         if args.revision_hinted_work_tick_read:
             settings["revision_hinted_work_tick_read"] = True
         if args.durable_tick_parallelism is not None:
@@ -303,6 +311,9 @@ def run_case(args, scenario, workers, binaries):
                     report["hybrid_event_interval_ns"] = settings["hybrid_event_interval"]
                     if settings.get("hybrid_coalesce_due"):
                         report["hybrid_coalesce_due"] = True
+                if "fused_work_read_budget" in settings:
+                    report["fused_work_read_budget"] = settings["fused_work_read_budget"]
+                if "hybrid_event_interval" in settings or "fused_work_read_budget" in settings:
                     (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
                 if completed.returncode != 0:
@@ -343,6 +354,8 @@ def main():
                         help="enable periodic etcd compaction in the temporary cluster with this history window")
     parser.add_argument("--etcd-quota-backend-bytes", type=int,
                         help="override the backend quota in bytes for each disposable etcd process")
+    parser.add_argument("--etcd-max-txn-ops", type=int, choices=range(128, 257), metavar="128–256",
+                        help="maximum operations per transaction for each disposable etcd voter")
     parser.add_argument("--etcd-wal-root", type=Path,
                         help="existing directory for disposable per-member etcd WALs; backend data stays in its usual directory")
     add_resource_arguments(parser)
@@ -367,6 +380,8 @@ def main():
     parser.add_argument("--revisioned-work-index", action="store_true", help="enable revisioned cold record reuse in the temporary store")
     parser.add_argument("--fused-work-tick-read", action="store_true",
                         help="combine bounded work-index and authority reads (requires --revisioned-work-index)")
+    parser.add_argument("--fused-work-read-budget", type=int, choices=range(96, 193), metavar="96–192",
+                        help="maximum operations in the fused Tick read (requires --fused-work-tick-read)")
     parser.add_argument("--revision-hinted-work-tick-read", action="store_true",
                         help="reuse acknowledged motion rows under a current revision proof (requires --fused-work-tick-read)")
     parser.add_argument("--durable-tick-parallelism", type=int, choices=range(1, 33), metavar="1–32",
@@ -401,6 +416,8 @@ def main():
         parser.error("--etcd-quota-backend-bytes must be positive")
     if args.fused_work_tick_read and not args.revisioned_work_index:
         parser.error("--fused-work-tick-read requires --revisioned-work-index")
+    if args.fused_work_read_budget is not None and not args.fused_work_tick_read:
+        parser.error("--fused-work-read-budget requires --fused-work-tick-read")
     if args.revision_hinted_work_tick_read and not args.fused_work_tick_read:
         parser.error("--revision-hinted-work-tick-read requires --fused-work-tick-read")
     if args.durable_target_commit and not args.durable_handoff_batch:

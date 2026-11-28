@@ -13,8 +13,8 @@ import capacity
 
 class CapacityEtcdTests(unittest.TestCase):
     def test_store_processes_use_the_same_bootstrap_and_distinct_data(self):
-        for count, retention in ((1, None), (3, None), (3, 15)):
-            with self.subTest(count=count, retention=retention), TemporaryDirectory() as temp, ExitStack() as stack:
+        for count, retention, max_ops in ((1, None, None), (3, None, None), (3, 15, 128), (3, None, 256)):
+            with self.subTest(count=count, retention=retention, max_ops=max_ops), TemporaryDirectory() as temp, ExitStack() as stack:
                 root = Path(temp)
                 clients = [f"127.0.0.1:{2400 + i}" for i in range(count)]
                 peers = [f"127.0.0.1:{2500 + i}" for i in range(count)]
@@ -28,7 +28,7 @@ class CapacityEtcdTests(unittest.TestCase):
 
                 with patch.object(capacity, "process", start), patch.object(capacity, "wait_ready") as ready:
                     urls = capacity.start_etcd(stack, "etcd", root, root, clients, peers,
-                                               retention_seconds=retention)
+                                               retention_seconds=retention, max_txn_ops=max_ops)
 
                 names = [args["--name"] for args, _ in commands]
                 peer_urls = ["http://" + address for address in peers]
@@ -49,13 +49,39 @@ class CapacityEtcdTests(unittest.TestCase):
                     else:
                         self.assertEqual(args["--auto-compaction-mode"], "periodic")
                         self.assertEqual(args["--auto-compaction-retention"], f"{retention}s")
+                    if max_ops is None:
+                        self.assertNotIn("--max-txn-ops", args)
+                    else:
+                        self.assertEqual(args["--max-txn-ops"], str(max_ops))
                 expected = {"configured_members": [
                     {"name": name, "client": client, "peer": peer}
                     for name, client, peer in zip(names, urls, peer_urls)
                 ]}
                 if retention is not None:
                     expected["auto_compaction"] = {"mode": "periodic", "retention_seconds": retention}
+                if max_ops is not None:
+                    expected["max_txn_ops"] = max_ops
                 self.assertEqual((root / "etcd-layout.json").read_text(), json.dumps(expected, indent=2) + "\n")
+
+    def test_invalid_budgets_fail_before_build(self):
+        for flags, error in (
+            (["--fused-work-read-budget", "96"], "requires --fused-work-tick-read"),
+            (["--fused-work-read-budget", "95"], "invalid choice"),
+            (["--fused-work-read-budget", "193"], "invalid choice"),
+            (["--etcd-max-txn-ops", "127"], "invalid choice"),
+            (["--etcd-max-txn-ops", "257"], "invalid choice"),
+        ):
+            with self.subTest(flags=flags), TemporaryDirectory() as temp:
+                output = Path(temp) / "output"
+                stderr = StringIO()
+                with (patch.object(sys, "argv", ["capacity.py", "--output", str(output), *flags]),
+                      patch.object(capacity.shutil, "which") as find_binary, redirect_stderr(stderr),
+                      self.assertRaises(SystemExit) as failed):
+                    capacity.main()
+                self.assertEqual(failed.exception.code, 2)
+                self.assertIn(error, stderr.getvalue())
+                find_binary.assert_not_called()
+                self.assertFalse(output.exists())
 
     def test_wal_root_must_exist_before_build_or_service_start(self):
         with TemporaryDirectory() as temp:
@@ -92,7 +118,8 @@ class CapacityEtcdTests(unittest.TestCase):
             alias.symlink_to(wal_root, target_is_directory=True)
             output = root / "out"
             argv = ["capacity.py", "--output", str(output), "--scenarios", "mmo", "--workers", "1", "2",
-                    "--etcd-members", "3", "--etcd-wal-root", str(alias)]
+                    "--etcd-members", "3", "--etcd-wal-root", str(alias), "--etcd-max-txn-ops", "192",
+                    "--revisioned-work-index", "--fused-work-tick-read", "--fused-work-read-budget", "192"]
             started = {"mmo-1": {}, "mmo-2": {}}
             stopped = {"mmo-1": [], "mmo-2": []}
 
@@ -102,9 +129,11 @@ class CapacityEtcdTests(unittest.TestCase):
                     self.assertNotIn("--wal-dir", command)
                     config = Path(command[command.index("-mesh") + 1])
                     self.assertNotIn("wal", config.read_text())
+                    self.assertEqual(json.loads(config.read_text())["fused_work_read_budget"], 192)
                     yield log
                     return
                 args = dict(zip(command[1::2], command[2::2]))
+                self.assertEqual(args["--max-txn-ops"], "192")
                 name, path = args["--name"], Path(args["--wal-dir"])
                 self.assertTrue(path.is_absolute())
                 self.assertEqual(path.parent.parent, wal_root)
@@ -152,3 +181,5 @@ class CapacityEtcdTests(unittest.TestCase):
             layout = json.loads((output / "mmo-1" / "etcd-layout.json").read_text())
             self.assertEqual(layout["wal_root"], str(wal_root))
             self.assertEqual({row["name"]: Path(row["wal_dir"]) for row in layout["configured_members"]}, started["mmo-1"])
+            self.assertEqual(layout["max_txn_ops"], 192)
+            self.assertEqual(json.loads((output / "mmo-1" / "report.json").read_text())["fused_work_read_budget"], 192)

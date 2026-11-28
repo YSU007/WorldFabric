@@ -3,6 +3,7 @@ package workload
 import (
 	"cmp"
 	"context"
+	"errors"
 	"math"
 	"slices"
 	"strconv"
@@ -42,6 +43,9 @@ func newMMO(e *environment, owners map[foundation.CellID]foundation.NodeID) (*mm
 	}
 	var baseEdge crossingEdge
 	if len(edges) == 0 {
+		if e.config.BalancedCrossing {
+			return nil, errors.New("balanced-crossing requires at least one shared Cell edge")
+		}
 		baseEdge.center, baseEdge.alongX, baseEdge.span = crossing(conf.Bounds, e.config.cells)
 	}
 	return &mmoScenario{
@@ -123,11 +127,16 @@ func allCrossings(cells []partition.Cell, owners map[foundation.CellID]foundatio
 }
 
 func (s *mmoScenario) crossingAt(player int) (crossingEdge, float64) {
-	if len(s.crossings) != 0 {
-		edge := s.crossings[player%len(s.crossings)]
+	if count := len(s.crossings); count != 0 {
+		edge := s.crossings[player%count]
 		// A fixed step should land within the intended adjacent cell
 		// even if either side of its boundary is narrow.
-		return edge, min(s.velocity, edge.depth/s.config.tick.Seconds())
+		speed := min(s.velocity, edge.depth/s.config.tick.Seconds())
+		// Each full pass over the edges reverses the starting side.
+		if s.config.BalancedCrossing && (player/count)%2 != 0 {
+			speed = -speed
+		}
+		return edge, speed
 	}
 	return s.baseEdge, s.velocity
 }

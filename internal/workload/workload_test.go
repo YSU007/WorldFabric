@@ -298,6 +298,52 @@ func TestMMOCrossAllDistributesMoversAndObservers(t *testing.T) {
 	}
 }
 
+func TestMMOBalancedCrossingAlternatesEachSharedEdge(t *testing.T) {
+	c := baseConfig()
+	c.Distribution, c.Cells, c.BalancedCrossing = "cross-all", 4, true
+	c.Observers, c.Movers = 12, 8
+	ctx := context.Background()
+	s := seededMMO(t, ctx, c)
+
+	first := []foundation.CellID{"cell-0", "cell-0", "cell-1", "cell-2"}
+	second := []foundation.CellID{"cell-1", "cell-2", "cell-3", "cell-3"}
+	for phase := range 3 {
+		if phase != 0 {
+			s.step(ctx, phase-1)
+			if s.work.first != nil {
+				t.Fatal(s.work.first)
+			}
+		}
+		for i, player := range s.players {
+			edge := i % len(first)
+			from, to := first[edge], second[edge]
+			if (i/len(first))%2 != 0 {
+				from, to = to, from
+			}
+			want, epoch := from, foundation.Epoch(1)
+			if i < c.Movers {
+				epoch += foundation.Epoch(phase)
+				if phase%2 != 0 {
+					want = to
+				}
+			}
+			got, ok := s.space.Owner(player)
+			if !ok || got.Cell != want || got.Epoch != epoch {
+				t.Fatalf("phase %d player %d: authority=%+v want cell=%s epoch=%d", phase, i, got, want, epoch)
+			}
+		}
+	}
+}
+
+func TestMMOBalancedCrossingRejectsSingleCell(t *testing.T) {
+	c := baseConfig()
+	c.Distribution, c.Cells, c.BalancedCrossing = "cross-all", 1, true
+	report, err := Run(context.Background(), c)
+	if err == nil || err.Error() != "balanced-crossing requires at least one shared Cell edge" || report.Spawned != 0 {
+		t.Fatalf("single Cell balanced crossing: spawned=%d error=%v", report.Spawned, err)
+	}
+}
+
 func TestMMOCrossAllSingleCell(t *testing.T) {
 	c := baseConfig()
 	c.Distribution, c.Cells = "cross-all", 1

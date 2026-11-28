@@ -33,6 +33,7 @@ type Report struct {
 	Spawned                   int               `json:"entities_spawned"`
 	Observers                 int               `json:"observers"`
 	Movers                    int               `json:"movers"`
+	BalancedCrossing          bool              `json:"balanced_crossing,omitempty"`
 	NPCPatrol                 bool              `json:"npc_patrol,omitempty"`
 	BatchAOI                  bool              `json:"batch_aoi,omitempty"`
 	SLGChunkCoverage          bool              `json:"slg_chunk_coverage,omitempty"`
@@ -117,8 +118,9 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 	report := Report{
 		Scenario: config.Scenario, Distribution: config.Distribution, Backend: "local",
 		SimulationMode: string(config.mode), Bounds: config.bounds, ChunkSize: config.ChunkSize, Cells: config.Cells, WorldNodes: 1,
-		Entities: config.Entities, Observers: config.Observers, Movers: config.Movers, NPCPatrol: config.NPCPatrol,
-		BatchAOI: config.BatchAOI, SLGChunkCoverage: config.SLGChunkCoverage, AOILimit: config.AOILimit, Parallelism: config.Parallelism,
+		Entities: config.Entities, Observers: config.Observers, Movers: config.Movers, BalancedCrossing: config.BalancedCrossing,
+		NPCPatrol: config.NPCPatrol, BatchAOI: config.BatchAOI, AOILimit: config.AOILimit, Parallelism: config.Parallelism,
+		SLGChunkCoverage:       config.SLGChunkCoverage,
 		SLGRetainedObservation: config.SLGRetainedObservation,
 		SLGTroopParallelism:    config.SLGTroopParallelism,
 		Seed:                   config.Seed, TickIntervalNS: int64(config.tick),

@@ -43,6 +43,9 @@ type Config struct {
 	MeshPath      string
 	Worlds        []string
 
+	// BalancedCrossing alternates starting sides per shared edge for MMO cross-all.
+	BalancedCrossing bool
+
 	// SLGChunkCoverage enables coarse candidates for large SLG camera batches.
 	SLGChunkCoverage bool
 	// SLGRetainedObservation retains remote candidates across SLG mesh batches.
@@ -99,6 +102,9 @@ func (c Config) prepare() (runConfig, error) {
 	}
 	if p.Distribution == "" {
 		p.Distribution = profiles[0]
+	}
+	if p.BalancedCrossing && (p.Scenario != "mmo" || p.Distribution != "cross-all") {
+		return p, fmt.Errorf("balanced-crossing requires the mmo scenario and cross-all distribution")
 	}
 	if !slices.Contains(profiles, p.Distribution) {
 		return p, fmt.Errorf("%s distribution must be one of %s", p.Scenario, strings.Join(profiles, ", "))

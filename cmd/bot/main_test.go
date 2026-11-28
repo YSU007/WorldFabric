@@ -71,6 +71,32 @@ func TestParallelismFlagAndMetrics(t *testing.T) {
 	}
 }
 
+func TestBalancedCrossingFlag(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	args := []string{"-entities", "8", "-movers", "4", "-observers", "2", "-samples", "1",
+		"-cells", "2", "-distribution", "cross-all", "-balanced-crossing"}
+	if code := run(context.Background(), args, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr.String())
+	}
+	var report workload.Report
+	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil || !report.BalancedCrossing ||
+		report.RoundsCompleted != 1 || report.Workload.Errors != 0 {
+		t.Fatalf("invalid balanced crossing report: %+v: %v", report, err)
+	}
+	for _, invalid := range [][]string{
+		{"-balanced-crossing"},
+		{"-balanced-crossing", "-distribution", "cross"},
+		{"-balanced-crossing", "-scenario", "slg"},
+	} {
+		stdout.Reset()
+		stderr.Reset()
+		if code := run(context.Background(), invalid, &stdout, &stderr); code != 2 ||
+			stdout.Len() != 0 || !strings.Contains(stderr.String(), "balanced-crossing requires") {
+			t.Fatalf("invalid %v: exit=%d out=%s err=%s", invalid, code, &stdout, &stderr)
+		}
+	}
+}
+
 func TestSLGChunkCoverageFlag(t *testing.T) {
 	for _, tc := range []struct {
 		name    string

@@ -179,10 +179,28 @@ def mmo_duration_seconds(mode, requested):
     return requested
 
 
+def validate_mmo_motion_pages(mode, *, sticky, compare, pages, marker_delta=False, marker_prefetch=False,
+                              motion_ack_velocity=False):
+    if pages and not compare:
+        raise ValueError("--sticky-motion-pages requires --compare-motion-pages")
+    if not compare:
+        return
+    if mode != "durable-cross-10k" or not sticky:
+        raise ValueError("--compare-motion-pages requires --mode durable-cross-10k and --durable-sticky-ownership")
+    for enabled, flag in ((marker_delta, "--sticky-motion-marker-delta"), (marker_prefetch, "--sticky-motion-marker-prefetch"),
+                          (motion_ack_velocity, "--durable-motion-ack-velocity")):
+        if enabled:
+            raise ValueError(f"--compare-motion-pages is incompatible with {flag}")
+
+
 def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
                       etcd_leader_read_preference=False, durable_motion_ack_velocity=False,
                       durable_sticky_ownership=False, sticky_motion_marker_delta=False,
-                      sticky_motion_marker_prefetch=False, duration_seconds=None):
+                      sticky_motion_marker_prefetch=False, duration_seconds=None,
+                      compare_motion_pages=False, sticky_motion_pages=False):
+    validate_mmo_motion_pages(mode, sticky=durable_sticky_ownership, compare=compare_motion_pages, pages=sticky_motion_pages,
+                              marker_delta=sticky_motion_marker_delta, marker_prefetch=sticky_motion_marker_prefetch,
+                              motion_ack_velocity=durable_motion_ack_velocity)
     duration = mmo_duration_seconds(mode, duration_seconds)
     workers, entities, movers, length, rounds, parallelism = (
         ("4", "512", "32", "20s", "2s", "8") if mode == "pilot"
@@ -206,6 +224,10 @@ def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
         "--durable-handoff-batch", "--durable-target-commit", "--durable-motion-batch-size", "94",
         "--etcd-sample-ms", "2000",
     ]
+    if compare_motion_pages:
+        shortcuts = {"--fused-work-tick-read", "--revision-hinted-work-tick-read",
+                     "--durable-handoff-batch", "--durable-target-commit"}
+        args = [option for option in args if option not in shortcuts]
     if retention_seconds is not None:
         args.extend(("--etcd-retention-seconds", str(retention_seconds)))
     if quota_backend_bytes is not None:
@@ -220,6 +242,10 @@ def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
         args.append("--sticky-motion-marker-delta")
     if sticky_motion_marker_prefetch:
         args.append("--sticky-motion-marker-prefetch")
+    if compare_motion_pages:
+        args.append("--compare-motion-pages")
+    if sticky_motion_pages:
+        args.append("--sticky-motion-pages")
     return args
 
 
@@ -229,7 +255,10 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
              durable_event_timer_transfer=False, etcd_leader_read_preference=False, event_work_marker_watch=False,
              event_anchored_plans=False, durable_motion_ack_velocity=False, event_deadline_work_index=False,
              durable_event_timer_activation=False, durable_sticky_ownership=False, sticky_motion_marker_delta=False,
-             sticky_motion_marker_prefetch=False, mmo_duration=None):
+             sticky_motion_marker_prefetch=False, mmo_duration=None, compare_motion_pages=False, sticky_motion_pages=False):
+    validate_mmo_motion_pages(mode, sticky=durable_sticky_ownership, compare=compare_motion_pages, pages=sticky_motion_pages,
+                              marker_delta=sticky_motion_marker_delta, marker_prefetch=sticky_motion_marker_prefetch,
+                              motion_ack_velocity=durable_motion_ack_velocity)
     mmo_duration_seconds(mode, mmo_duration)
     if durable_sticky_ownership and mode not in ("durable-slg", "durable-cross-10k"):
         raise ValueError("--durable-sticky-ownership requires durable-slg or durable-cross-10k")
@@ -294,7 +323,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                                  durable_motion_ack_velocity=durable_motion_ack_velocity,
                                  durable_sticky_ownership=durable_sticky_ownership,
                                  sticky_motion_marker_delta=sticky_motion_marker_delta,
-                                 sticky_motion_marker_prefetch=sticky_motion_marker_prefetch, duration_seconds=mmo_duration)
+                                 sticky_motion_marker_prefetch=sticky_motion_marker_prefetch, duration_seconds=mmo_duration,
+                                 compare_motion_pages=compare_motion_pages, sticky_motion_pages=sticky_motion_pages)
         workers = args[args.index("--workers") + 1]
         bot_timeout = int(args[args.index("--timeout") + 1])
     (evidence / "command.json").write_text(json.dumps([*command, *args], indent=2) + "\n")
@@ -359,6 +389,10 @@ def main():
                         help="prove 10k sticky MMO motion markers from a bounded delta")
     parser.add_argument("--sticky-motion-marker-prefetch", action="store_true",
                         help="prefetch bounded canonical rows during the 10k sticky marker delta read")
+    parser.add_argument("--compare-motion-pages", action="store_true",
+                        help="run the shared sticky 10k MMO configuration without motion shortcuts")
+    parser.add_argument("--sticky-motion-pages", action="store_true",
+                        help="enable compact motion pages in the comparison treatment")
     parser.add_argument("--event-anchored-plans", action="store_true",
                         help="enable the anchored plan fast path for durable-slg")
     parser.add_argument("--slg-troop-parallelism", type=int, choices=range(1, 33), default=0, metavar="1–32",
@@ -372,6 +406,10 @@ def main():
     args = parser.parse_args()
     try:
         mmo_duration_seconds(args.mode, args.mmo_duration_seconds)
+        validate_mmo_motion_pages(args.mode, sticky=args.durable_sticky_ownership, compare=args.compare_motion_pages,
+                                  pages=args.sticky_motion_pages, marker_delta=args.sticky_motion_marker_delta,
+                                  marker_prefetch=args.sticky_motion_marker_prefetch,
+                                  motion_ack_velocity=args.durable_motion_ack_velocity)
     except ValueError as err:
         parser.error(str(err))
     if (args.mode == "durable-slg") != (args.slg_size is not None):
@@ -437,7 +475,8 @@ def main():
                  durable_sticky_ownership=args.durable_sticky_ownership,
                  sticky_motion_marker_delta=args.sticky_motion_marker_delta,
                  sticky_motion_marker_prefetch=args.sticky_motion_marker_prefetch,
-                 mmo_duration=args.mmo_duration_seconds)
+                 mmo_duration=args.mmo_duration_seconds, compare_motion_pages=args.compare_motion_pages,
+                 sticky_motion_pages=args.sticky_motion_pages)
 
 
 if __name__ == "__main__":

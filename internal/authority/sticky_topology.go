@@ -21,6 +21,7 @@ const (
 	editableStickyTopology
 	resizableStickyTopology
 	balancedStickyTopology
+	motionPageStickyTopology
 )
 
 // OpenStickyTopology installs an immutable layout and write admission marker
@@ -69,6 +70,13 @@ func OpenStickyBalanceTopology(ctx context.Context, kv authoritykv.Store, namesp
 	return openStickyTopology(ctx, kv, namespace, requested, standbys, balancedStickyTopology)
 }
 
+// OpenStickyMotionPageTopology opens a dedicated compact-record namespace
+// with fixed sticky ownership. The initial layout and record format are
+// pinned together, and a legacy namespace cannot be adopted.
+func OpenStickyMotionPageTopology(ctx context.Context, kv authoritykv.Store, namespace string, requested mesh.Topology) (*Store, error) {
+	return openStickyTopology(ctx, kv, namespace, requested, nil, motionPageStickyTopology)
+}
+
 func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace string,
 	requested mesh.Topology, standbys []mesh.Standby, mode stickyTopologyMode,
 ) (*Store, error) {
@@ -76,9 +84,20 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 	if err != nil {
 		return nil, err
 	}
-	s.stickyGeometry = mode >= editableStickyTopology
-	s.stickyResize = mode >= resizableStickyTopology
+	s.stickyGeometry = mode == editableStickyTopology || mode == resizableStickyTopology || mode == balancedStickyTopology
+	s.stickyResize = mode == resizableStickyTopology || mode == balancedStickyTopology
 	s.stickyBalanceEnabled = mode == balancedStickyTopology
+	s.stickyMotionPage = mode == motionPageStickyTopology
+	var motionPages *motionPageStore
+	if s.stickyMotionPage {
+		if len(standbys) != 0 {
+			return nil, ErrConflict
+		}
+		motionPages, err = newMotionPageStore(kv, s.prefix)
+		if err != nil {
+			return nil, err
+		}
+	}
 	requested.StickyOwnership = true
 	base, err := initialTopology(requested)
 	if err != nil {
@@ -108,6 +127,8 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 		modeValue, err = stickyLayoutMarker(stickyResizeMode, base)
 	case s.stickyGeometry:
 		modeValue, err = stickyLayoutMarker(stickyGeometryMode, base)
+	case s.stickyMotionPage:
+		modeValue, err = stickyLayoutMarker(stickyMotionPageMode, base)
 	}
 	if err != nil {
 		return nil, err
@@ -142,6 +163,10 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 			}
 			pinned.stickyStandby, pinned.stickyGeometry = policy, s.stickyGeometry
 			pinned.stickyResize, pinned.stickyBalanceEnabled = s.stickyResize, s.stickyBalanceEnabled
+			if motionPages != nil {
+				pinned.stickyMotionPage = true
+				pinned.motionPages, pinned.kv = motionPages, motionPages
+			}
 			return pinned, nil
 		}
 		if reads.values[s.nextIDKey()].Revision != 0 {
@@ -173,15 +198,17 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 }
 
 const (
-	stickyResizeMode  = "sticky-resize-v1"
-	stickyBalanceMode = "sticky-balance-v1"
+	stickyResizeMode     = "sticky-resize-v1"
+	stickyBalanceMode    = "sticky-balance-v1"
+	stickyMotionPageMode = "sticky-motion-page-v1"
 )
 
 func (s *Store) matchesStickyLayout(live topologySnapshot, modeRevision int64, base mesh.Topology) bool {
 	policy := s.stickyStandby
 	combined := s.hasStickyGeometryStandby()
 	if !live.StickyOwnership || live.stickyGeometry != s.stickyGeometry || live.stickyGeometryStandby != combined ||
-		live.stickyResize != s.stickyResize || live.stickyBalance != s.stickyBalanceEnabled || live.revision < modeRevision {
+		live.stickyResize != s.stickyResize || live.stickyBalance != s.stickyBalanceEnabled ||
+		live.stickyMotionPage != s.stickyMotionPage || live.revision < modeRevision {
 		return false
 	}
 	if live.Version == 1 || (!s.stickyGeometry && policy == nil) {

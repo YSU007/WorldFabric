@@ -87,6 +87,9 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 	if !mesh.ValidEndpoint(endpoint) {
 		return nil, world.ErrConfig
 	}
+	if config.StickyMotionPages && len(config.StoreEndpoints) == 0 {
+		return nil, fmt.Errorf("%w: sticky_motion_pages requires an authority store", ErrPersistentMode)
+	}
 	local, found := configuredAssignment(config, id)
 	if !found && len(config.StoreEndpoints) == 0 {
 		return nil, world.ErrConfig
@@ -222,6 +225,8 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 		node.known = make(map[foundation.EntityID]knownProjection)
 		namespace := authority.Namespace(config.World, config.Space)
 		switch {
+		case config.StickyMotionPages:
+			node.store, err = authority.OpenStickyMotionPageTopology(ctx, kv, namespace, initial.value)
 		case config.DurableStickyBalance:
 			node.store, err = authority.OpenStickyBalanceTopology(ctx, kv, namespace, initial.value, config.Standby)
 		case config.DurableStickyResize:

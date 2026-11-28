@@ -33,6 +33,7 @@ type topologySnapshot struct {
 	stickyGeometryStandby bool
 	stickyResize          bool
 	stickyBalance         bool
+	stickyMotionPage      bool
 }
 
 type topologyAdmission struct {
@@ -73,6 +74,9 @@ type stickyBalanceTopologyRecord struct {
 type stickyBalanceStandbyTopologyRecord struct {
 	Topology topologyRecord `json:"sticky_balance_standby_topology"`
 }
+type stickyMotionPageTopologyRecord struct {
+	Topology topologyRecord `json:"sticky_motion_page_topology"`
+}
 
 type compiledTopologyMotion struct {
 	world foundation.Bounds
@@ -97,8 +101,14 @@ func (s *Store) topologyAt(ctx context.Context) (topologySnapshot, error) {
 
 func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot, error) {
 	row, exists, err := get(ctx, s.topologyKey())
-	if err != nil || !exists {
+	if err != nil {
 		return topologySnapshot{}, err
+	}
+	if !exists {
+		if s.stickyMotionPage && s.placementWriteFence.Revision > 0 {
+			return topologySnapshot{}, ErrPlacementMode
+		}
+		return topologySnapshot{}, nil
 	}
 	var stored struct {
 		topologyRecord
@@ -110,14 +120,20 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 		StickyResizeStandby   json.RawMessage `json:"sticky_resize_standby_topology"`
 		StickyBalance         json.RawMessage `json:"sticky_balance_topology"`
 		StickyBalanceStandby  json.RawMessage `json:"sticky_balance_standby_topology"`
+		StickyMotionPage      json.RawMessage `json:"sticky_motion_page_topology"`
 	}
 	if err := json.Unmarshal(row.Data, &stored); err != nil {
 		return topologySnapshot{}, fmt.Errorf("decode topology record: %w", err)
 	}
+	compact := stored.StickyMotionPage != nil
+	if compact != s.stickyMotionPage ||
+		(compact && s.placementWriteFence.Revision > 0 && row.Revision != s.placementWriteFence.Revision) {
+		return topologySnapshot{}, ErrPlacementMode
+	}
 	live := stored.topologyRecord
 	var payload json.RawMessage
 	for _, candidate := range [...]json.RawMessage{stored.Kinematic, stored.Sticky, stored.StickyGeometry, stored.StickyGeometryStandby,
-		stored.StickyResize, stored.StickyResizeStandby, stored.StickyBalance, stored.StickyBalanceStandby} {
+		stored.StickyResize, stored.StickyResizeStandby, stored.StickyBalance, stored.StickyBalanceStandby, stored.StickyMotionPage} {
 		if candidate == nil {
 			continue
 		}
@@ -142,13 +158,14 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 	balance := stored.StickyBalance != nil || stored.StickyBalanceStandby != nil
 	resize := balance || stored.StickyResize != nil || stored.StickyResizeStandby != nil
 	mutable := combined || resize || stored.StickyGeometry != nil
-	if stored.Sticky != nil || mutable {
+	if stored.Sticky != nil || mutable || compact {
 		validGeometry := live.EffectiveGeometryVersion() == 1
 		if mutable {
 			validGeometry = live.GeometryVersion > 0 && (combined || live.GeometryVersion == live.Version)
 		}
 		if !live.StickyOwnership || !validGeometry || live.Admission != nil ||
 			len(live.Assignments) > mesh.MaxStickyAssignments ||
+			(compact && live.Version != 1) ||
 			(live.Version == 1 && live.ChangeID != "") || (live.Version > 1 && !validName(live.ChangeID)) {
 			return topologySnapshot{}, errors.New("invalid stored sticky topology")
 		}
@@ -170,7 +187,7 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 		}
 	}
 	return topologySnapshot{Topology: live.Topology, revision: row.Revision, admission: live.Admission, motion: motion,
-		stickyGeometry: mutable, stickyGeometryStandby: combined, stickyResize: resize, stickyBalance: balance}, nil
+		stickyGeometry: mutable, stickyGeometryStandby: combined, stickyResize: resize, stickyBalance: balance, stickyMotionPage: compact}, nil
 }
 
 func (s *Store) compileStoredMotion(topology mesh.Topology) (movement.Constraint, error) {
@@ -671,7 +688,12 @@ func (s *Store) topologyRecordWrite(t mesh.Topology, admission *topologyAdmissio
 	live := topologyRecord{Topology: t, Admission: admission}
 	var data []byte
 	var err error
-	if t.StickyOwnership && s.stickyBalanceEnabled && s.hasStickyGeometryStandby() {
+	if s.stickyMotionPage {
+		if !t.StickyOwnership || t.Version != 1 || t.EffectiveGeometryVersion() != 1 || admission != nil || t.ChangeID != "" {
+			return authoritykv.Write{}, ErrPlacementMode
+		}
+		data, err = json.Marshal(stickyMotionPageTopologyRecord{Topology: live})
+	} else if t.StickyOwnership && s.stickyBalanceEnabled && s.hasStickyGeometryStandby() {
 		data, err = json.Marshal(stickyBalanceStandbyTopologyRecord{Topology: live})
 	} else if t.StickyOwnership && s.stickyBalanceEnabled {
 		data, err = json.Marshal(stickyBalanceTopologyRecord{Topology: live})

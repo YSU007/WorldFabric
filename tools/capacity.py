@@ -84,6 +84,28 @@ def hybrid_event_interval_ns(interval_ms):
     return interval_ms * NANOSECONDS_PER_MILLISECOND
 
 
+def validate_motion_page_arguments(args):
+    if args.sticky_motion_pages and not args.compare_motion_pages:
+        raise ValueError("--sticky-motion-pages requires --compare-motion-pages")
+    if not args.compare_motion_pages:
+        return
+    if (args.scenarios != ["mmo"] or args.workers != [8] or args.etcd_members != 3 or args.entities != 10_000 or
+            args.observers != 1_000 or args.movers != 1_000 or args.mmo_distribution != "cross-all" or
+            not args.durable_sticky_ownership or not (args.scoped_work_index or args.revisioned_work_index)):
+        raise ValueError("--compare-motion-pages requires the 10k cross-all MMO, eight Workers, three etcd voters, "
+                         "--durable-sticky-ownership and scoped work indexing")
+    for option in ("sticky_motion_marker_delta", "sticky_motion_marker_prefetch", "durable_motion_ack_velocity",
+                   "fused_work_tick_read", "revision_hinted_work_tick_read", "durable_handoff_batch", "durable_target_commit"):
+        if getattr(args, option):
+            raise ValueError("--compare-motion-pages is incompatible with --" + option.replace("_", "-"))
+
+
+def motion_page_report(args, settings):
+    if not getattr(args, "compare_motion_pages", False):
+        return {}
+    return {"compare_motion_pages": True, "sticky_motion_pages": settings.get("sticky_motion_pages", False)}
+
+
 def mesh_config(count, scenario, args):
     def point(x, y):
         return {"X": x, "Y": y}
@@ -107,6 +129,8 @@ def mesh_config(count, scenario, args):
     if getattr(args, "durable_sticky_ownership", False):
         config["durable_sticky_ownership"] = True
     if scenario == "mmo":
+        if getattr(args, "sticky_motion_pages", False):
+            config["sticky_motion_pages"] = True
         if getattr(args, "sticky_motion_marker_delta", False):
             config["sticky_motion_marker_delta"] = True
         if getattr(args, "sticky_motion_marker_prefetch", False):
@@ -363,11 +387,13 @@ def run_case(args, scenario, workers, binaries):
                     report["sticky_motion_marker_delta"] = True
                 if settings.get("sticky_motion_marker_prefetch"):
                     report["sticky_motion_marker_prefetch"] = True
-                if any(key in settings for key in ("hybrid_event_interval", "work_cache_rows", "event_work_marker_delta",
-                                                   "durable_event_timer_transfer", "event_anchored_plans",
-                                                   "etcd_leader_read_preference", "durable_sticky_ownership",
-                                                   "durable_motion_ack_velocity", "sticky_motion_marker_delta",
-                                                   "sticky_motion_marker_prefetch")):
+                motion_settings = motion_page_report(args, settings)
+                report.update(motion_settings)
+                if motion_settings or any(key in settings for key in (
+                        "hybrid_event_interval", "work_cache_rows", "event_work_marker_delta",
+                        "durable_event_timer_transfer", "event_anchored_plans", "etcd_leader_read_preference",
+                        "durable_sticky_ownership", "durable_motion_ack_velocity", "sticky_motion_marker_delta",
+                        "sticky_motion_marker_prefetch")):
                     (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
                 if completed.returncode != 0:
@@ -456,6 +482,10 @@ def main():
                         help="prove fixed-ownership MMO motion markers from a bounded delta")
     parser.add_argument("--sticky-motion-marker-prefetch", action="store_true",
                         help="read bounded canonical rows in the fixed-ownership marker delta transaction")
+    parser.add_argument("--compare-motion-pages", action="store_true",
+                        help="record the shared sticky 10k MMO configuration for the motion-page comparison")
+    parser.add_argument("--sticky-motion-pages", action="store_true",
+                        help="use the durable compact motion-page format for the comparison treatment")
     parser.add_argument("--durable-tick-parallelism", type=int, choices=range(1, 33), metavar="1–32",
                         help="maximum concurrent slow jobs per durable Worker tick (engine default 4)")
     parser.add_argument("--durable-motion-batch-size", type=int, choices=range(64, 95), metavar="64–94",
@@ -490,6 +520,10 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--timeout", type=int, default=180, help="maximum seconds per bot process")
     args = parser.parse_args()
+    try:
+        validate_motion_page_arguments(args)
+    except ValueError as err:
+        parser.error(str(err))
     if args.etcd_retention_seconds is not None and args.etcd_retention_seconds <= 0:
         parser.error("--etcd-retention-seconds must be positive")
     if args.etcd_quota_backend_bytes is not None and args.etcd_quota_backend_bytes <= 0:

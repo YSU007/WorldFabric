@@ -19,6 +19,8 @@ MODE = "durable-cross-10k"
 FLAG = "--durable-sticky-ownership"
 DELTA = "--sticky-motion-marker-delta"
 PREFETCH = "--sticky-motion-marker-prefetch"
+COMPARE_PAGES = "--compare-motion-pages"
+PAGES = "--sticky-motion-pages"
 
 
 def standard_mmo_report(seconds):
@@ -47,6 +49,84 @@ def standard_mmo_report(seconds):
 
 
 class StickyMMOCapacityTests(unittest.TestCase):
+    def test_motion_page_arms_share_the_fixed_offer_and_compatible_tuning(self):
+        settings = dict(durable_sticky_ownership=True, etcd_leader_read_preference=True, duration_seconds=600,
+                        retention_seconds=30, quota_backend_bytes=6 << 30)
+        legacy = driver.mmo_capacity_args(MODE, **settings)
+        control = driver.mmo_capacity_args(MODE, compare_motion_pages=True, **settings)
+        treatment = driver.mmo_capacity_args(MODE, compare_motion_pages=True, sticky_motion_pages=True, **settings)
+        removed = {'--fused-work-tick-read', '--revision-hinted-work-tick-read',
+                   '--durable-handoff-batch', '--durable-target-commit'}
+        self.assertTrue(removed <= set(legacy))
+        self.assertEqual(control, [flag for flag in legacy if flag not in removed] + [COMPARE_PAGES])
+        self.assertEqual(treatment, [*control, PAGES])
+        self.assertIn('--revisioned-work-index', control)
+        layout = {'auto_compaction': {'retention_seconds': 30}, 'quota_backend_bytes': 6 << 30}
+        for command, active in ((control, False), (treatment, True)):
+            report = {'etcd_leader_read_preference': True, 'compare_motion_pages': True, 'sticky_motion_pages': active}
+            with self.subTest(active=active):
+                verify.check_cross_10k_command(command, layout, report, True, duration_seconds=600,
+                                               compare_motion_pages=True, sticky_motion_pages=active)
+                for bad in (legacy, (control if active else treatment), [*command, COMPARE_PAGES],
+                            [*command, '--fused-work-tick-read'], [*command, '--durable-motion-ack-velocity']):
+                    with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                        verify.check_cross_10k_command(bad, layout, report, True, duration_seconds=600,
+                                                       compare_motion_pages=True, sticky_motion_pages=active)
+
+    def test_motion_page_report_is_typed_and_required_in_both_arms(self):
+        args = Namespace(world_size=64, chunk_size=16, tick_hz=20, compare_motion_pages=True)
+        for wanted in (False, True):
+            with self.subTest(wanted=wanted):
+                args.sticky_motion_pages = wanted
+                config = capacity.mesh_config(8, 'mmo', args)
+                self.assertIs(config.get('sticky_motion_pages', False), wanted)
+                self.assertNotIn('sticky_motion_pages', capacity.mesh_config(8, 'slg', args))
+                report = capacity.motion_page_report(args, config)
+                self.assertEqual(report, {'compare_motion_pages': True, 'sticky_motion_pages': wanted})
+                verify.check_motion_page_report(report, True, wanted)
+                for data in ({}, {'compare_motion_pages': 1}, {'compare_motion_pages': True},
+                             {**report, 'sticky_motion_pages': int(wanted)},
+                             {**report, 'sticky_motion_pages': not wanted},
+                             {**report, 'durable_handoff_batch': True},
+                             {**report, 'durable_motion_ack_velocity': True}):
+                    with self.assertRaisesRegex(ValueError, 'motion page'):
+                        verify.check_motion_page_report(data, True, wanted)
+        self.assertNotIn('sticky_motion_pages', capacity.mesh_config(8, 'mmo', Namespace(
+            world_size=64, chunk_size=16, tick_hz=20)))
+        self.assertEqual(capacity.motion_page_report(Namespace(), {}), {})
+        verify.check_motion_page_report({}, False, False)
+        with self.assertRaisesRegex(ValueError, 'comparison mode'):
+            verify.check_motion_page_report({'compare_motion_pages': True, 'sticky_motion_pages': False}, False, False)
+
+    def test_motion_page_cli_rejects_invalid_comparison_before_any_setup(self):
+        with TemporaryDirectory() as tmp:
+            output = Path(tmp) / 'out'
+            base = ['capacity', '--output', str(output)]
+            fixture = ['driver', '--source', tmp, '--etcd', str(output), '--output', str(output), '--mode', MODE]
+            replay = ['verify', tmp, str(output), 'A1', '--mode', MODE]
+            capacity_args = driver.mmo_capacity_args(MODE, durable_sticky_ownership=True, compare_motion_pages=True)
+            capacity_args[1] = str(output)
+            cases = [
+                (capacity.main, base + [FLAG, PAGES], PAGES + ' requires'),
+                (capacity.main, base + [FLAG, COMPARE_PAGES], 'requires the 10k cross-all MMO'),
+                (capacity.main, ['capacity', *capacity_args, '--durable-target-commit'], 'incompatible with --durable-target-commit'),
+                (capacity.main, ['capacity', *capacity_args, DELTA], 'incompatible with ' + DELTA),
+                (driver.main, fixture + [FLAG, PAGES], PAGES + ' requires'),
+                (driver.main, fixture + [COMPARE_PAGES], 'requires --mode durable-cross-10k and ' + FLAG),
+                (driver.main, fixture + [FLAG, COMPARE_PAGES, '--durable-motion-ack-velocity'],
+                 'incompatible with --durable-motion-ack-velocity'),
+                (verify.main, replay + [FLAG, PAGES], PAGES + ' requires'),
+                (verify.main, replay + [FLAG, COMPARE_PAGES, PREFETCH], 'incompatible with ' + PREFETCH),
+            ]
+            for entry, command, detail in cases:
+                with self.subTest(command=command):
+                    with (patch('sys.argv', command), redirect_stderr(StringIO()) as stderr,
+                          self.assertRaises(SystemExit) as raised):
+                        entry()
+                    self.assertEqual(raised.exception.code, 2)
+                    self.assertIn(detail, stderr.getvalue())
+                    self.assertFalse(output.exists())
+
     def test_marker_prefetch_does_not_change_the_delta_control_path(self):
         args = Namespace(world_size=64, chunk_size=16, tick_hz=20, durable_sticky_ownership=True,
                          sticky_motion_marker_delta=True)

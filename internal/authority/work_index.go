@@ -324,7 +324,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			}
 			return rows, err
 		}
-		if err := s.loadWorkRows(ctx, &result, retained, read, old, next, nil, node, forMotion); err != nil {
+		if err := s.loadWorkRows(ctx, &result, retained, read, old, next, nil, node, forMotion, nil); err != nil {
 			return WorkSnapshot{}, err
 		}
 	}
@@ -338,6 +338,13 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		stats.MarkerPrefetchReused = reused
 	}
 	readExact := backend.GetMany
+	var compact map[string]motionRecordValue
+	if s.motionPages != nil {
+		compact = make(map[string]motionRecordValue)
+		readExact = func(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
+			return s.motionPages.readWorkRows(ctx, node, keys, compact)
+		}
+	}
 	if clusterID != 0 {
 		readExact = func(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
 			return w.readStickyExact(ctx, identified, keys, revision)
@@ -367,7 +374,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			}
 		}
 	}
-	if err := s.loadWorkRows(ctx, &result, exact, readExact, nil, next, markers, node, forMotion); err != nil {
+	if err := s.loadWorkRows(ctx, &result, exact, readExact, nil, next, markers, node, forMotion, compact); err != nil {
 		return WorkSnapshot{}, err
 	}
 	if clusterID != 0 && tickTopology.reads.values == nil {
@@ -433,8 +440,18 @@ func decodeWorkMarker(prefix string, value authoritykv.Value, revision int64) (e
 
 type readWorkBatch func(context.Context, []string) ([]authoritykv.Value, error)
 
-func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices []int, read readWorkBatch, old, next *workCache, markers map[foundation.EntityID]int64, node foundation.NodeID, forMotion bool) error {
-	for chunk := range slices.Chunk(indices, authoritykv.MaxReadBatch) {
+func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices []int, read readWorkBatch, old, next *workCache,
+	markers map[foundation.EntityID]int64, node foundation.NodeID, forMotion bool, compact map[string]motionRecordValue,
+) error {
+	for len(indices) != 0 {
+		n := min(len(indices), authoritykv.MaxReadBatch)
+		if compact != nil {
+			// Sorted entity IDs group page selectors. Reserve two slots for
+			// the member and topology controls in the last batch.
+			n = compactWorkBatchSize(result.Indexed, indices)
+		}
+		chunk := indices[:n]
+		indices = indices[n:]
 		var batch [authoritykv.MaxReadBatch]string
 		keys := batch[:len(chunk)]
 		for i, idx := range chunk {
@@ -460,20 +477,46 @@ func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices 
 			}
 			value := rows[cursor]
 			cursor++
-			record, err := decodeRecord(value)
-			if err != nil {
-				return err
+			physical, compactRow := compact[value.Key]
+			record := physical.effective
+			if !compactRow {
+				record, err = decodeRecord(value)
+				if err != nil {
+					return err
+				}
 			}
 			if record.Authority.Entity != id || (old != nil && record.Revision <= old.revision) {
 				return ErrWorkIndexSchema
 			}
-			result.Records[idx] = s.admitWorkRecord(record, value, next, markers, node, forMotion)
+			record = s.admitWorkRecord(record, value, next, markers, node, forMotion)
+			if compactRow && record.tickBase != nil {
+				record.tickBase.physicalBase = physical.base
+				record.tickBase.compactPage = physical.page
+			}
+			delete(compact, value.Key)
+			result.Records[idx] = record
 		}
 		if cursor != len(rows) {
 			return ErrWorkIndexSchema
 		}
 	}
 	return nil
+}
+
+func compactWorkBatchSize(ids []foundation.EntityID, indices []int) int {
+	var previous uint64
+	pages := 0
+	for i, index := range indices {
+		page := motionPageGroup(ids[index])
+		if i == 0 || page != previous {
+			pages++
+		}
+		if i+1+pages > authoritykv.MaxReadBatch-2 {
+			return i
+		}
+		previous = page
+	}
+	return len(indices)
 }
 
 func (s *Store) admitWorkRecord(record Record, row authoritykv.Value, next *workCache,

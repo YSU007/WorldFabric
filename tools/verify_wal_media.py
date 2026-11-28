@@ -10,7 +10,7 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 
-from wal_media_experiment import mmo_capacity_args, mmo_duration_seconds
+from wal_media_experiment import mmo_capacity_args, mmo_duration_seconds, validate_mmo_motion_pages
 
 
 ARMS = ('A1', 'B1', 'B2', 'A2')
@@ -393,8 +393,21 @@ def check_cross_10k_workload(run, workload, schedule, *, duration_seconds=None):
     }, 'MMO input or observation operations differ from the exact 10k fixed offer')
 
 
+def check_motion_page_report(run, compare, pages):
+    require(run.get('compare_motion_pages', False) is compare,
+            'MMO motion page comparison mode differs from the verified offer')
+    require(run.get('sticky_motion_pages', None if compare else False) is pages,
+            'MMO compact motion page policy differs from the verified offer')
+    if compare:
+        shortcuts = ('sticky_motion_marker_delta', 'sticky_motion_marker_prefetch', 'durable_motion_ack_velocity',
+                     'fused_work_tick_read', 'revision_hinted_work_tick_read', 'durable_handoff_batch', 'durable_target_commit')
+        require(all(run.get(option, False) is False for option in shortcuts),
+                'MMO motion page comparison reported an incompatible shortcut')
+
+
 def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False, marker_prefetch=False,
-                            duration_seconds=None):
+                            duration_seconds=None, compare_motion_pages=False, sticky_motion_pages=False):
+    check_motion_page_report(run, compare_motion_pages, sticky_motion_pages)
     leader_preference = run.get('etcd_leader_read_preference', False)
     motion_proof = run.get('durable_motion_ack_velocity', False)
     require(type(leader_preference) is bool and type(motion_proof) is bool,
@@ -409,6 +422,8 @@ def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False,
         sticky_motion_marker_delta=marker_delta,
         sticky_motion_marker_prefetch=marker_prefetch,
         duration_seconds=duration_seconds,
+        compare_motion_pages=compare_motion_pages,
+        sticky_motion_pages=sticky_motion_pages,
     )
     require(command.count('--output') == 1 and command[command.index('--output'):] == expected,
             'recorded process arguments differ from the selected 10k MMO fixture')
@@ -481,8 +496,12 @@ def check_mounts(trial, arm, layout, membership, build):
 
 
 def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, durable_sticky_ownership=False,
-               sticky_motion_marker_delta=False, sticky_motion_marker_prefetch=False, mmo_duration=None):
-    expected_duration = mmo_duration_seconds('durable-cross-10k' if cross_10k else None, mmo_duration)
+               sticky_motion_marker_delta=False, sticky_motion_marker_prefetch=False, mmo_duration=None,
+               compare_motion_pages=False, sticky_motion_pages=False):
+    mode = 'durable-cross-10k' if cross_10k else None
+    expected_duration = mmo_duration_seconds(mode, mmo_duration)
+    validate_mmo_motion_pages(mode, sticky=durable_sticky_ownership, compare=compare_motion_pages, pages=sticky_motion_pages,
+                              marker_delta=sticky_motion_marker_delta, marker_prefetch=sticky_motion_marker_prefetch)
     if cross_10k:
         require(not fixture and worker_count == 8, '10k MMO verification requires a native fixture with eight Workers')
     trial = root / arm
@@ -496,6 +515,7 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
             'MMO marker delta mode differs from the verified offer')
     require(run.get('sticky_motion_marker_prefetch', False) is sticky_motion_marker_prefetch,
             'MMO marker prefetch mode differs from the verified offer')
+    check_motion_page_report(run, compare_motion_pages, sticky_motion_pages)
     schedule = read(capacity / 'bot-schedule.json')
     workload = check_workload(run, schedule, worker_count)
     if cross_10k:
@@ -517,9 +537,11 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
     mounts, command = (None, None) if fixture else check_mounts(trial, arm, layout, membership, build)
     if cross_10k:
         check_cross_10k_command(command, layout, run, durable_sticky_ownership, marker_delta=sticky_motion_marker_delta,
-                               marker_prefetch=sticky_motion_marker_prefetch, duration_seconds=expected_duration)
+                               marker_prefetch=sticky_motion_marker_prefetch, duration_seconds=expected_duration,
+                               compare_motion_pages=compare_motion_pages, sticky_motion_pages=sticky_motion_pages)
     elif command is not None:
-        sticky_flags = {'--durable-sticky-ownership', '--sticky-motion-marker-delta', '--sticky-motion-marker-prefetch'}
+        sticky_flags = {'--durable-sticky-ownership', '--sticky-motion-marker-delta', '--sticky-motion-marker-prefetch',
+                        '--compare-motion-pages', '--sticky-motion-pages'}
         require(not sticky_flags.intersection(command),
                 'sticky MMO command requires durable-cross-10k verification')
     slowest = min(stats, key=lambda name: stats[name]['success_hz'])
@@ -540,6 +562,8 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
                     'sticky_motion_marker_delta': sticky_motion_marker_delta,
                     'sticky_motion_marker_prefetch': sticky_motion_marker_prefetch,
                     'automatic_handoff_attempts': check_cross_10k_movement(stats, motion_rows, durable_sticky_ownership)}
+        if compare_motion_pages:
+            movement.update(compare_motion_pages=True, sticky_motion_pages=sticky_motion_pages)
     else:
         movement = {}
     input_latency = run['workload']['operations']['input']['latency_ns']
@@ -630,10 +654,17 @@ def main():
                         help='verify the optional fixed-ownership marker delta in the 10k MMO fixture')
     parser.add_argument('--sticky-motion-marker-prefetch', action='store_true',
                         help='verify bounded canonical row prefetch for sticky marker delta')
+    parser.add_argument('--compare-motion-pages', action='store_true',
+                        help='verify the shared sticky 10k MMO configuration without motion shortcuts')
+    parser.add_argument('--sticky-motion-pages', action='store_true',
+                        help='require compact motion pages in the comparison treatment')
     args = parser.parse_args()
     cross_10k = args.mode == 'durable-cross-10k'
     try:
         mmo_duration_seconds(args.mode, args.mmo_duration_seconds)
+        validate_mmo_motion_pages(args.mode, sticky=args.durable_sticky_ownership, compare=args.compare_motion_pages,
+                                  pages=args.sticky_motion_pages, marker_delta=args.sticky_motion_marker_delta,
+                                  marker_prefetch=args.sticky_motion_marker_prefetch)
     except ValueError as err:
         parser.error(str(err))
     if args.durable_sticky_ownership and not cross_10k:
@@ -657,7 +688,8 @@ def main():
                                          cross_10k=cross_10k, durable_sticky_ownership=args.durable_sticky_ownership,
                                          sticky_motion_marker_delta=args.sticky_motion_marker_delta,
                                          sticky_motion_marker_prefetch=args.sticky_motion_marker_prefetch,
-                                         mmo_duration=args.mmo_duration_seconds)
+                                         mmo_duration=args.mmo_duration_seconds, compare_motion_pages=args.compare_motion_pages,
+                                         sticky_motion_pages=args.sticky_motion_pages)
             except (ValueError, KeyError, OSError, ArithmeticError, TypeError) as err:
                 raise ValueError(f'{arm}: {err}') from err
             brief(arm, trials[arm])

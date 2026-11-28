@@ -33,9 +33,11 @@ var (
 )
 
 type tickBase struct {
-	store  *Store
-	key    string
-	record Record
+	store        *Store
+	key          string
+	record       Record
+	physicalBase authoritykv.Check
+	compactPage  motionPageValue
 }
 
 // captureMotion retains the decoded canonical record. Callers see an
@@ -208,6 +210,11 @@ func (w *MotionWriter) CommitWithVelocityProofs(ctx context.Context, records []R
 		return nil, false, ErrMotionLimit
 	}
 	s := w.store
+	if s.motionPages != nil {
+		// Velocity and revision-hint proofs currently describe a single
+		// canonical row. Compact motion publishes no such proof.
+		return w.commitCompactMotion(ctx, records, now, step)
+	}
 	checks := make([]authoritykv.Check, motionFenceChecks, len(records)+motionFenceChecks+1) // Reserve room for the namespace write fence.
 	checks[0], checks[1] = w.memberCheck, w.topologyCheck
 	writes := make([]authoritykv.Write, 0, len(records))
@@ -318,27 +325,35 @@ func (w *MotionWriter) CommitWithVelocityProofs(ctx context.Context, records []R
 }
 
 func (w *MotionWriter) prepare(expected Record, now time.Time, step time.Duration) (Record, []byte, error) {
+	record, _, err := w.prepareMotionRecord(expected, now, step)
+	if err != nil {
+		return Record{}, nil, err
+	}
+	encoded, err := json.Marshal(record)
+	return record, encoded, err
+}
+
+func (w *MotionWriter) prepareMotionRecord(expected Record, now time.Time, step time.Duration) (Record, entity.CommandKind, error) {
 	if expected.tickBase == nil || expected.tickBase.store != w.store {
-		return Record{}, nil, ErrMotionRecord
+		return Record{}, 0, ErrMotionRecord
 	}
 	base := expected.tickBase
 	r := base.record
 	if r.Revision != expected.Revision || r.Authority != expected.Authority || r.Fencing != expected.Fencing ||
 		base.key != w.store.recordKey(r.Authority.Entity) {
-		return Record{}, nil, ErrMotionRecord
+		return Record{}, 0, ErrMotionRecord
 	}
 	command, accepted := w.plan(r, now, step)
 	if !accepted {
-		return Record{}, nil, ErrMotionRecord
+		return Record{}, 0, ErrMotionRecord
 	}
 	if err := r.State.ApplyKinematics(command); err != nil {
-		return Record{}, nil, err
+		return Record{}, 0, err
 	}
 	if len(r.State.Components) == 0 {
 		r.State.Components = nil
 	}
-	encoded, err := json.Marshal(r)
-	return r, encoded, err
+	return r, command.Kind, nil
 }
 
 func (w *MotionWriter) failedCompare(ctx context.Context) error {

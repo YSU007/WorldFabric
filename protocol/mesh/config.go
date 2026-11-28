@@ -118,6 +118,8 @@ type Config struct {
 	StickyMotionMarkerDelta bool `json:"sticky_motion_marker_delta,omitempty"`
 	// StickyMotionMarkerPrefetch adds bounded canonical reads to an identified marker delta.
 	StickyMotionMarkerPrefetch bool `json:"sticky_motion_marker_prefetch,omitempty"`
+	// StickyMotionPages opts a new fixed sticky namespace into compact durable motion records.
+	StickyMotionPages bool `json:"sticky_motion_pages,omitempty"`
 	// DurableStickyGeometry opts a new sticky namespace into owner-preserving boundary edits.
 	DurableStickyGeometry bool `json:"durable_sticky_geometry,omitempty"`
 	// DurableStickyResize enables owner-preserving split and drained merge plans in a fresh namespace.
@@ -173,6 +175,22 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.HybridCoalesceDue && c.HybridEventInterval == 0 {
 		return nil, errors.New("hybrid_coalesce_due requires a positive hybrid_event_interval")
+	}
+	if c.StickyMotionPages {
+		switch {
+		case !c.DurableStickyOwnership || !c.ScopedWorkIndex || c.SimulationMode == simulation.EventDriven:
+			return nil, errors.New("sticky_motion_pages requires fixed or hybrid motion, durable_sticky_ownership and scoped_work_index")
+		case len(c.Standby) != 0 || c.DurableStickyGeometry || c.DurableStickyResize || c.DurableStickyBalance || c.BalanceInterval != 0:
+			return nil, errors.New("sticky_motion_pages requires a fixed sticky layout without standbys or automatic balance")
+		case c.DurableMotionAckVelocity || c.FusedWorkTickRead || c.RevisionHintedWorkRead ||
+			c.StickyMotionMarkerDelta || c.StickyMotionMarkerPrefetch:
+			return nil, errors.New("sticky_motion_pages requires standard scoped reads and the ordinary velocity acknowledgement")
+		case c.EventWorkMarkerDelta || c.EventWorkMarkerDepartures || c.EventWorkMarkerWatch ||
+			c.EventTimerWorkCache || c.EventSettledWorkCache || c.EventDeadlineWorkIndex || c.EventAnchoredPlans:
+			return nil, errors.New("sticky_motion_pages does not support specialized event-driven work or plan modes")
+		case c.DurableHandoffBatch || c.DurableTargetCommit || c.DurableEventTimerTransfer || c.DurableEventTimerActivation:
+			return nil, errors.New("sticky_motion_pages requires scalar authority handoff")
+		}
 	}
 	if c.DurableMotionAckVelocity && c.SimulationMode == simulation.EventDriven {
 		return nil, errors.New("durable_motion_ack_velocity requires fixed or hybrid motion")

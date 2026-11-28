@@ -429,3 +429,92 @@ func TestStickyGeometryConfigRequiresItsOwnExplicitMode(t *testing.T) {
 		t.Fatalf("sticky standby configuration changed: %v", err)
 	}
 }
+
+func TestStickyMotionPagesConfigModes(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
+	base := Config{
+		World: "world", Space: "space", Bounds: bounds,
+		Assignments: []Assignment{{Cell: "cell", Node: "primary", Bounds: bounds}},
+		Secret:      "peer", ClientToken: "client", ChunkSize: 16, IndexSize: 16,
+		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
+		DurableStickyOwnership: true, ScopedWorkIndex: true, StickyMotionPages: true,
+	}
+	for _, mode := range []simulation.Mode{"", simulation.FixedTick, simulation.Hybrid} {
+		name := string(mode)
+		if name == "" {
+			name = "default"
+		}
+		t.Run("accept/"+name, func(t *testing.T) {
+			for _, revised := range []bool{false, true} {
+				config := base
+				config.SimulationMode, config.RevisionedWorkIndex = mode, revised
+				if mode == simulation.Hybrid {
+					config.HybridEventInterval = time.Millisecond
+					config.HybridCoalesceDue = true
+				}
+				// Config files can omit endpoints supplied by worldd -store.
+				if _, err := config.Layout(); err != nil {
+					t.Fatalf("compact mode %q with revisioned_work_index=%t: %v", mode, revised, err)
+				}
+			}
+		})
+	}
+
+	for _, tc := range []struct {
+		name   string
+		change func(*Config)
+	}{
+		{"coupled authority", func(c *Config) { c.DurableStickyOwnership = false }},
+		{"full-scanning work", func(c *Config) { c.ScopedWorkIndex = false }},
+		{"event-driven", func(c *Config) { c.SimulationMode = simulation.EventDriven }},
+		{"event deadline work and transfer", func(c *Config) {
+			c.SimulationMode, c.RevisionedWorkIndex = simulation.EventDriven, true
+			c.EventWorkMarkerDelta, c.EventTimerWorkCache, c.EventSettledWorkCache, c.EventDeadlineWorkIndex = true, true, true, true
+			c.DurableEventTimerTransfer, c.DurableEventTimerActivation = true, true
+		}},
+		{"fixed standby", func(c *Config) {
+			c.Standby = []Standby{{Cell: "cell", Node: "spare"}}
+			c.MemberLeaseTTL = 3 * time.Second
+		}},
+		{"mutable sticky geometry", func(c *Config) { c.DurableStickyGeometry = true }},
+		{"sticky resize", func(c *Config) { c.DurableStickyGeometry, c.DurableStickyResize = true, true }},
+		{"sticky balance", func(c *Config) {
+			c.DurableStickyGeometry, c.DurableStickyResize, c.DurableStickyBalance = true, true, true
+		}},
+		{"motion acknowledgement", func(c *Config) { c.DurableMotionAckVelocity = true }},
+		{"fused read", func(c *Config) { c.RevisionedWorkIndex, c.FusedWorkTickRead = true, true }},
+		{"revision hints", func(c *Config) {
+			c.RevisionedWorkIndex, c.FusedWorkTickRead, c.RevisionHintedWorkRead = true, true, true
+		}},
+		{"sticky marker delta and prefetch", func(c *Config) {
+			c.RevisionedWorkIndex, c.FusedWorkTickRead, c.RevisionHintedWorkRead = true, true, true
+			c.StickyMotionMarkerDelta, c.StickyMotionMarkerPrefetch = true, true
+		}},
+		{"batched handoff", func(c *Config) { c.DurableHandoffBatch = true }},
+		{"target commit", func(c *Config) { c.DurableHandoffBatch, c.DurableTargetCommit = true, true }},
+	} {
+		t.Run("reject/"+tc.name, func(t *testing.T) {
+			config := base
+			tc.change(&config)
+			if _, err := config.Layout(); err == nil {
+				t.Fatal("incompatible configuration was accepted")
+			}
+			config.StickyMotionPages = false
+			if _, err := config.Layout(); err != nil {
+				t.Fatalf("existing behavior with compact mode disabled changed: %v", err)
+			}
+		})
+	}
+
+	path := filepath.Join(t.TempDir(), "mesh.json")
+	raw, err := json.Marshal(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if loaded, err := LoadConfig(path); err != nil || !loaded.StickyMotionPages {
+		t.Fatalf("sticky_motion_pages JSON failed to round-trip: enabled=%t err=%v", loaded.StickyMotionPages, err)
+	}
+}

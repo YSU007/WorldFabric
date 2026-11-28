@@ -1,0 +1,196 @@
+testing: warning: no tests to run
+PASS
+ok  	distributed_world_engine/protocol/mesh	0.681s [no tests to run]
+=== RUN   TestFeedAddMaintainsSnapshotAndHistory
+--- PASS: TestFeedAddMaintainsSnapshotAndHistory (0.00s)
+=== RUN   TestFeedAddAndPublishRejectSequenceExhaustion
+--- PASS: TestFeedAddAndPublishRejectSequenceExhaustion (0.00s)
+=== RUN   TestFeedUpdateMatchesFullPublication
+--- PASS: TestFeedUpdateMatchesFullPublication (0.00s)
+=== RUN   TestFeedUpdateRejectsSequenceExhaustionWithoutChange
+--- PASS: TestFeedUpdateRejectsSequenceExhaustionWithoutChange (0.00s)
+=== RUN   TestFeedAddMaintainsSnapshotAndHistory
+--- PASS: TestFeedAddMaintainsSnapshotAndHistory (0.00s)
+=== RUN   TestFeedAddAndPublishRejectSequenceExhaustion
+--- PASS: TestFeedAddAndPublishRejectSequenceExhaustion (0.00s)
+=== RUN   TestFeedUpdateMatchesFullPublication
+--- PASS: TestFeedUpdateMatchesFullPublication (0.00s)
+=== RUN   TestFeedUpdateRejectsSequenceExhaustionWithoutChange
+--- PASS: TestFeedUpdateRejectsSequenceExhaustionWithoutChange (0.00s)
+=== RUN   TestFeedAddMaintainsSnapshotAndHistory
+--- PASS: TestFeedAddMaintainsSnapshotAndHistory (0.00s)
+=== RUN   TestFeedAddAndPublishRejectSequenceExhaustion
+--- PASS: TestFeedAddAndPublishRejectSequenceExhaustion (0.00s)
+=== RUN   TestFeedUpdateMatchesFullPublication
+--- PASS: TestFeedUpdateMatchesFullPublication (0.00s)
+=== RUN   TestFeedUpdateRejectsSequenceExhaustionWithoutChange
+--- PASS: TestFeedUpdateRejectsSequenceExhaustionWithoutChange (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshreplica	0.866s
+=== RUN   TestInstallFreshProjectionAppendsWithConcurrentReaders
+--- PASS: TestInstallFreshProjectionAppendsWithConcurrentReaders (0.01s)
+=== RUN   TestInstallFreshProjectionRejectsBeforeMutation
+--- PASS: TestInstallFreshProjectionRejectsBeforeMutation (0.00s)
+=== RUN   TestInstallFreshProjectionPreservesOrderAndScopedOmission
+--- PASS: TestInstallFreshProjectionPreservesOrderAndScopedOmission (0.00s)
+=== RUN   TestInstallPrivateRevisionReusesPublishedView
+--- PASS: TestInstallPrivateRevisionReusesPublishedView (0.00s)
+=== RUN   TestInstallChangedPublicPreservesDetachedProjectionAndRevision
+--- PASS: TestInstallChangedPublicPreservesDetachedProjectionAndRevision (0.00s)
+=== RUN   TestSingleProjectionUpdatePreservesConcurrentSnapshots
+--- PASS: TestSingleProjectionUpdatePreservesConcurrentSnapshots (0.00s)
+=== RUN   TestSingleProjectionUpdateFallbackAndRejection
+--- PASS: TestSingleProjectionUpdateFallbackAndRejection (0.00s)
+=== RUN   TestSingleProjectionUpdateDurablePlanKeepsTimerAndReceipt
+--- PASS: TestSingleProjectionUpdateDurablePlanKeepsTimerAndReceipt (0.00s)
+=== RUN   TestWorkHorizonDiscardsStaleProjectionAndKeepsFutureWrites
+--- PASS: TestWorkHorizonDiscardsStaleProjectionAndKeepsFutureWrites (0.00s)
+=== RUN   TestInstallFreshProjectionAppendsWithConcurrentReaders
+--- PASS: TestInstallFreshProjectionAppendsWithConcurrentReaders (0.00s)
+=== RUN   TestInstallFreshProjectionRejectsBeforeMutation
+--- PASS: TestInstallFreshProjectionRejectsBeforeMutation (0.00s)
+=== RUN   TestInstallFreshProjectionPreservesOrderAndScopedOmission
+--- PASS: TestInstallFreshProjectionPreservesOrderAndScopedOmission (0.00s)
+=== RUN   TestInstallPrivateRevisionReusesPublishedView
+--- PASS: TestInstallPrivateRevisionReusesPublishedView (0.00s)
+=== RUN   TestInstallChangedPublicPreservesDetachedProjectionAndRevision
+--- PASS: TestInstallChangedPublicPreservesDetachedProjectionAndRevision (0.00s)
+=== RUN   TestSingleProjectionUpdatePreservesConcurrentSnapshots
+--- PASS: TestSingleProjectionUpdatePreservesConcurrentSnapshots (0.00s)
+=== RUN   TestSingleProjectionUpdateFallbackAndRejection
+--- PASS: TestSingleProjectionUpdateFallbackAndRejection (0.00s)
+=== RUN   TestSingleProjectionUpdateDurablePlanKeepsTimerAndReceipt
+--- PASS: TestSingleProjectionUpdateDurablePlanKeepsTimerAndReceipt (0.00s)
+=== RUN   TestWorkHorizonDiscardsStaleProjectionAndKeepsFutureWrites
+--- PASS: TestWorkHorizonDiscardsStaleProjectionAndKeepsFutureWrites (0.00s)
+=== RUN   TestInstallFreshProjectionAppendsWithConcurrentReaders
+--- PASS: TestInstallFreshProjectionAppendsWithConcurrentReaders (0.00s)
+=== RUN   TestInstallFreshProjectionRejectsBeforeMutation
+--- PASS: TestInstallFreshProjectionRejectsBeforeMutation (0.00s)
+=== RUN   TestInstallFreshProjectionPreservesOrderAndScopedOmission
+--- PASS: TestInstallFreshProjectionPreservesOrderAndScopedOmission (0.00s)
+=== RUN   TestInstallPrivateRevisionReusesPublishedView
+--- PASS: TestInstallPrivateRevisionReusesPublishedView (0.00s)
+=== RUN   TestInstallChangedPublicPreservesDetachedProjectionAndRevision
+--- PASS: TestInstallChangedPublicPreservesDetachedProjectionAndRevision (0.00s)
+=== RUN   TestSingleProjectionUpdatePreservesConcurrentSnapshots
+--- PASS: TestSingleProjectionUpdatePreservesConcurrentSnapshots (0.00s)
+=== RUN   TestSingleProjectionUpdateFallbackAndRejection
+--- PASS: TestSingleProjectionUpdateFallbackAndRejection (0.00s)
+=== RUN   TestSingleProjectionUpdateDurablePlanKeepsTimerAndReceipt
+--- PASS: TestSingleProjectionUpdateDurablePlanKeepsTimerAndReceipt (0.00s)
+=== RUN   TestWorkHorizonDiscardsStaleProjectionAndKeepsFutureWrites
+--- PASS: TestWorkHorizonDiscardsStaleProjectionAndKeepsFutureWrites (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	0.488s
+ok  	distributed_world_engine/protocol/mesh	1.537s
+ok  	distributed_world_engine/internal/meshreplica	1.875s
+ok  	distributed_world_engine/internal/meshnode	16.418s
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkInstallExistingProjectionUpdate/1375/incremental=false-2         	      64	    597725 ns/op	  312889 B/op	      18 allocs/op
+BenchmarkInstallExistingProjectionUpdate/1375/incremental=false-2         	      64	    371800 ns/op	  312888 B/op	      18 allocs/op
+BenchmarkInstallExistingProjectionUpdate/1375/incremental=false-2         	      64	    342546 ns/op	  312888 B/op	      18 allocs/op
+BenchmarkInstallExistingProjectionUpdate/1375/incremental=false-2         	      64	    345938 ns/op	  312888 B/op	      18 allocs/op
+BenchmarkInstallExistingProjectionUpdate/1375/incremental=false-2         	      64	    341388 ns/op	  312888 B/op	      18 allocs/op
+BenchmarkInstallExistingProjectionUpdate/1375/incremental=true-2          	      64	     14432 ns/op	  116152 B/op	      12 allocs/op
+BenchmarkInstallExistingProjectionUpdate/1375/incremental=true-2          	      64	     16203 ns/op	  116152 B/op	      12 allocs/op
+BenchmarkInstallExistingProjectionUpdate/1375/incremental=true-2          	      64	     14941 ns/op	  116152 B/op	      12 allocs/op
+BenchmarkInstallExistingProjectionUpdate/1375/incremental=true-2          	      64	     15690 ns/op	  116152 B/op	      12 allocs/op
+BenchmarkInstallExistingProjectionUpdate/1375/incremental=true-2          	      64	     15034 ns/op	  116152 B/op	      12 allocs/op
+BenchmarkInstallExistingProjectionUpdate/13750/incremental=false-2        	      64	   4005701 ns/op	 2680936 B/op	      46 allocs/op
+BenchmarkInstallExistingProjectionUpdate/13750/incremental=false-2        	      64	   4019880 ns/op	 2680937 B/op	      46 allocs/op
+BenchmarkInstallExistingProjectionUpdate/13750/incremental=false-2        	      64	   4038613 ns/op	 2680936 B/op	      46 allocs/op
+BenchmarkInstallExistingProjectionUpdate/13750/incremental=false-2        	      64	   4031233 ns/op	 2680936 B/op	      46 allocs/op
+BenchmarkInstallExistingProjectionUpdate/13750/incremental=false-2        	      64	   4062040 ns/op	 2680936 B/op	      46 allocs/op
+BenchmarkInstallExistingProjectionUpdate/13750/incremental=true-2         	      64	    124772 ns/op	 1107384 B/op	      12 allocs/op
+BenchmarkInstallExistingProjectionUpdate/13750/incremental=true-2         	      64	    139133 ns/op	 1107385 B/op	      12 allocs/op
+BenchmarkInstallExistingProjectionUpdate/13750/incremental=true-2         	      64	    134520 ns/op	 1107384 B/op	      12 allocs/op
+BenchmarkInstallExistingProjectionUpdate/13750/incremental=true-2         	      64	    141169 ns/op	 1107384 B/op	      12 allocs/op
+BenchmarkInstallExistingProjectionUpdate/13750/incremental=true-2         	      64	    134436 ns/op	 1107384 B/op	      12 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	2.037s
+..................................................................................A1 started (volume)
+A1 exited 1
+..........
+----------------------------------------------------------------------
+Ran 92 tests in 0.106s
+
+OK
+same staged binary hashes and effective arguments, one deliberate treatment flag
+off pass True rounds 3 min_Hz 19.965816290 first {'launch': (1000, 0, 2876002666), 'poll': (1000, 0, 164106771), 'cameras': (5001, 0, 103083124)}
+off launch_total {'attempts': 1423, 'errors': 0, 'successful_per_second': '7.905555555555556', 'error_rate': 0, 'latency_ns': {'p50': 23378401, 'p95': 34681782, 'p99': 40490913, 'p99_9': 47142473, 'max': 54447670}} arrivals 958 pending 465
+on pass True rounds 3 min_Hz 19.971636150 first {'launch': (1000, 0, 2754738939), 'poll': (1000, 0, 148974536), 'cameras': (5001, 0, 101348147)}
+on launch_total {'attempts': 1423, 'errors': 0, 'successful_per_second': '7.905555555555556', 'error_rate': 0, 'latency_ns': {'p50': 21883747, 'p95': 34024897, 'p99': 39909100, 'p99_9': 49475900, 'max': 55140598}} arrivals 957 pending 466
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1423 errors 0 arrivals 958 pending 465
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.993608950 Hz, 3594 successful ticks, 0 failed ticks
+node-1 19.971381623 Hz, 3590 successful ticks, 0 failed ticks
+node-2 19.965816290 Hz, 3589 successful ticks, 0 failed ticks
+node-3 19.971379219 Hz, 3590 successful ticks, 0 failed ticks
+node-4 19.982500098 Hz, 3592 successful ticks, 0 failed ticks
+node-5 19.993622636 Hz, 3594 successful ticks, 0 failed ticks
+node-6 19.988058112 Hz, 3593 successful ticks, 0 failed ticks
+node-7 19.982467868 Hz, 3592 successful ticks, 0 failed ticks
+slowest 19.965816290 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json b93027f5fa2ba647e76333ced45deb55df854a1e99550f23094f6389d73d81a8
+bot-schedule.json 4519ec350354f140868c1dcb9efd575f8940eaf6e52921d3d961d046d8bf80ea
+worker-cadence.json 7d32784e71979b0c16bc1b226829ba89712741a977dde208a469f307db6403f4
+worker-ticks.jsonl 615cf558d99ff74942ca688370cffa0d900b60aa9624dce0f7cf54bddb6291c7
+etcd-layout.json f6467895e08b1c2c96c3a7571e71239f7e6c10acbb9e1615a4bb9a2a92f21bc5
+resource-samples.jsonl 788a65e3e2d301669e4df1f4196a3527a0ed9dca3898131b313a94aca372c7c3
+resource-observation.json 7bfa1ebd2186857864031a32b3dde3b7b4a3f201f9ddf141fffcfa2ee4c52c2b
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1423 errors 0 arrivals 957 pending 466
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.999446551 Hz, 3596 successful ticks, 0 failed ticks
+node-1 19.982755498 Hz, 3593 successful ticks, 0 failed ticks
+node-2 19.971636150 Hz, 3591 successful ticks, 0 failed ticks
+node-3 19.999449299 Hz, 3596 successful ticks, 0 failed ticks
+node-4 19.999462851 Hz, 3596 successful ticks, 0 failed ticks
+node-5 19.993918257 Hz, 3595 successful ticks, 0 failed ticks
+node-6 19.999482564 Hz, 3596 successful ticks, 0 failed ticks
+node-7 19.977234738 Hz, 3592 successful ticks, 0 failed ticks
+slowest 19.971636150 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 6a68a66a321b8d4648fcd48ada222269827bf4b4b9e17a539d51c026f67d47a6
+bot-schedule.json 220a6b6f8dad14a423ca2ea019c937e0f49819a6147699718131caabd01f609f
+worker-cadence.json b194cc0d99cf0d12021feb81f8ac0d745ccc2e58d2cad244ec876c0919ecf7f7
+worker-ticks.jsonl d92e0f093019c8d2153cd4c4b12f01e4f539a94f689cce33ff9fa8961c833a97
+etcd-layout.json 16b5c331584efcbac0b0158e488a421891e526447f13a2dde47e4dcf0fd1828d
+resource-samples.jsonl ebb2428b641f0844101eba728bf6c368cfec3e6b9b805f9ed576428d28254ab2
+resource-observation.json 10fe04a64d82e7088c38fe44e83575b42a64673369b1d6d39cf1d9f688853a58
+round=0 start_delay_ms=0.036750 elapsed_ms=3143.398940
+  launch elapsed_ms=2876.002666 planned=1000 attempts=1000 confirmed=1000 errors=0 arrivals=0 overdue_observed=0
+  poll elapsed_ms=164.106771 planned=1000 attempts=1000 confirmed=1000 errors=0 arrivals=1 overdue_observed=0
+  cameras elapsed_ms=103.083124 planned=5001 attempts=5001 confirmed=5001 errors=0 arrivals=0 overdue_observed=0
+round=1 start_delay_ms=25.460731 elapsed_ms=243.988842
+  launch elapsed_ms=11.680224 planned=1 attempts=1 confirmed=1 errors=0 arrivals=0 overdue_observed=0
+  poll elapsed_ms=166.864364 planned=1000 attempts=1000 confirmed=1000 errors=0 arrivals=422 overdue_observed=1
+  cameras elapsed_ms=64.986995 planned=5001 attempts=5001 confirmed=5001 errors=0 arrivals=0 overdue_observed=0
+round=2 start_delay_ms=30.422033 elapsed_ms=1655.953937
+  launch elapsed_ms=1377.556561 planned=422 attempts=422 confirmed=422 errors=0 arrivals=0 overdue_observed=0
+  poll elapsed_ms=186.631076 planned=1000 attempts=1000 confirmed=1000 errors=0 arrivals=535 overdue_observed=0
+  cameras elapsed_ms=91.559921 planned=5001 attempts=5001 confirmed=5001 errors=0 arrivals=0 overdue_observed=0
+observed arrivals=958; pending=465; overdue=1
+round=0 start_delay_ms=0.072333 elapsed_ms=3005.274082
+  launch elapsed_ms=2754.738939 planned=1000 attempts=1000 confirmed=1000 errors=0 arrivals=0 overdue_observed=0
+  poll elapsed_ms=148.974536 planned=1000 attempts=1000 confirmed=1000 errors=0 arrivals=1 overdue_observed=0
+  cameras elapsed_ms=101.348147 planned=5001 attempts=5001 confirmed=5001 errors=0 arrivals=0 overdue_observed=0
+round=1 start_delay_ms=29.860510 elapsed_ms=213.370459
+  launch elapsed_ms=6.444699 planned=1 attempts=1 confirmed=1 errors=0 arrivals=0 overdue_observed=0
+  poll elapsed_ms=147.167060 planned=1000 attempts=1000 confirmed=1000 errors=0 arrivals=422 overdue_observed=0
+  cameras elapsed_ms=59.542331 planned=5001 attempts=5001 confirmed=5001 errors=0 arrivals=0 overdue_observed=0
+round=2 start_delay_ms=30.199509 elapsed_ms=1500.373397
+  launch elapsed_ms=1258.261909 planned=422 attempts=422 confirmed=422 errors=0 arrivals=0 overdue_observed=0
+  poll elapsed_ms=176.183685 planned=1000 attempts=1000 confirmed=1000 errors=0 arrivals=534 overdue_observed=1
+  cameras elapsed_ms=65.726677 planned=5001 attempts=5001 confirmed=5001 errors=0 arrivals=0 overdue_observed=0
+observed arrivals=957; pending=466; overdue=1

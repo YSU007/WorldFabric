@@ -73,7 +73,7 @@ func (s *Store) CommitAnchoredPlan(ctx context.Context, actor mesh.Identity, cel
 		if err != nil {
 			return current, false, err
 		}
-		topology, err := s.readActiveRecordTopology(ctx, reads.get, current)
+		topology, _, err := s.readActiveRecordPlacement(ctx, reads.get, current)
 		if err != nil {
 			return Record{}, false, err
 		}
@@ -111,7 +111,10 @@ func (s *Store) CommitAnchoredPlan(ctx context.Context, actor mesh.Identity, cel
 			return Record{}, false, err
 		}
 		update := Update{State: state.Snapshot(), Timers: timers, Key: &key, Effect: &plan.Command}
-		next, committed, err := s.commitResolved(ctx, reads.get, current, memberCheck, update, receipt)
+		if err := validateResolvedUpdate(current, update); err != nil {
+			return Record{}, false, err
+		}
+		next, committed, err := s.commitResolvedAtTopology(ctx, current, memberCheck, update, receipt, topology)
 		if err != nil || committed {
 			return next, false, err
 		}

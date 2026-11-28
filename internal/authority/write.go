@@ -54,11 +54,8 @@ func (s *Store) create(ctx context.Context, actor mesh.Identity, spec entity.Spe
 		if err != nil {
 			return Record{}, false, err
 		}
-		if topology.frozen(member.Cell) {
-			return Record{}, false, ErrFrozen
-		}
-		if !topology.allows(member.Node, member.Cell, spec.Position) {
-			return Record{}, false, ErrFenced
+		if _, err := topology.checkCoupledPlacement(member.Node, member.Cell, spec.Position); err != nil {
+			return Record{}, false, err
 		}
 		sequence, revision, err := s.entitySequenceAt(ctx, reads.get)
 		if err != nil {
@@ -191,11 +188,8 @@ func validateResolvedUpdate(current Record, change Update) error {
 func (s *Store) commitResolvedAtTopology(ctx context.Context, current Record, memberCheck authoritykv.Check, change Update,
 	receipt authoritykv.Write, topology topologySnapshot,
 ) (Record, bool, error) {
-	if topology.frozen(current.Authority.Cell) {
-		return Record{}, false, ErrFrozen
-	}
-	if !topology.allows(current.Authority.Node, current.Authority.Cell, change.State.Position) {
-		return Record{}, false, ErrFenced
+	if _, err := topology.checkCoupledPlacement(current.Authority.Node, current.Authority.Cell, change.State.Position); err != nil {
+		return Record{}, false, err
 	}
 	checks := []authoritykv.Check{s.recordCheck(current), memberCheck, s.topologyCheck(topology)}
 	before := workTargets(current)

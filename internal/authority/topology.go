@@ -174,16 +174,18 @@ func (s *Store) topologyCheck(live topologySnapshot) authoritykv.Check {
 	return authoritykv.Check{Key: s.topologyKey(), Revision: live.revision}
 }
 
-func (live topologySnapshot) allows(node foundation.NodeID, cell foundation.CellID, position foundation.Vec2) bool {
-	if live.revision == 0 {
-		return true
-	}
+func (live topologySnapshot) authorityAssignment(node foundation.NodeID, cell foundation.CellID) (mesh.Assignment, bool) {
 	for _, a := range live.Assignments {
 		if a.Cell == cell && a.Node == node {
-			return a.Bounds.Owns(position)
+			return a, true
 		}
 	}
-	return false
+	return mesh.Assignment{}, false
+}
+
+func (live topologySnapshot) allows(node foundation.NodeID, cell foundation.CellID, position foundation.Vec2) bool {
+	_, matches := live.coupledPlacement(node, cell, position)
+	return matches
 }
 
 func (live topologySnapshot) allowsMigration(record Record, migration Migration) bool {

@@ -127,13 +127,11 @@ func (s *Store) prepareMotionFromRead(ctx context.Context, actor mesh.Identity, 
 	if topology.frozen(member.Cell) {
 		return state, nil, ErrFrozen
 	}
-	for _, a := range topology.Assignments {
-		if a.Node == member.Node && a.Cell == member.Cell {
-			return state, &MotionWriter{
-				store: s, member: member, memberCheck: check, topologyCheck: s.topologyCheck(topology), topology: topology,
-				worldBounds: topology.Bounds, bounds: a.Bounds, motion: topology.motion,
-			}, nil
-		}
+	if a, assigned := topology.authorityAssignment(member.Node, member.Cell); assigned {
+		return state, &MotionWriter{
+			store: s, member: member, memberCheck: check, topologyCheck: s.topologyCheck(topology), topology: topology,
+			worldBounds: topology.Bounds, bounds: a.Bounds, motion: topology.motion,
+		}, nil
 	}
 	return state, nil, ErrFenced
 }

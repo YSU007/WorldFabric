@@ -16,7 +16,8 @@ import (
 )
 
 const (
-	maxDurableTickParallelism = 32
+	maxDurableTickParallelism   = 32
+	maxDurableMotionParallelism = 4
 
 	// DefaultDurableMotionBatchSize preserves the original same-cell batch size.
 	DefaultDurableMotionBatchSize = 64
@@ -87,6 +88,8 @@ type Config struct {
 	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
 
+	DurableMotionParallelism int `json:"durable_motion_parallelism,omitempty"` // Zero uses serial batches.
+
 	// MotionBarriers fixes the velocity collision geometry of a new durable world.
 	MotionBarriers []foundation.Bounds `json:"motion_barriers,omitempty"`
 }
@@ -153,6 +156,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.DurableTickParallelism < 0 || c.DurableTickParallelism > maxDurableTickParallelism {
 		return nil, fmt.Errorf("durable tick parallelism must be between 1 and %d or zero", maxDurableTickParallelism)
+	}
+	if c.DurableMotionParallelism < 0 || c.DurableMotionParallelism > maxDurableMotionParallelism {
+		return nil, fmt.Errorf("durable motion parallelism must be between 1 and %d or zero", maxDurableMotionParallelism)
 	}
 	if size := c.MotionBatchSize(); size < DefaultDurableMotionBatchSize || size > MaxDurableMotionBatchSize {
 		return nil, fmt.Errorf("durable motion batch size must be between %d and %d or zero",

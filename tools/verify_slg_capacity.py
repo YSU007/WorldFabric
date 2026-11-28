@@ -187,14 +187,15 @@ def check_slg_cadence(capacity, start, end):
 
 
 def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=0, event_work_marker_delta=False,
-                      troop_parallelism=0):
+                      troop_parallelism=0, *, single_projection_update=False):
     layout = wal.read(capacity / 'etcd-layout.json')
     membership = wal.check_cluster(capacity, layout, False)
     mounts, command = wal.check_mounts(trial, 'A1', layout, membership, build)
     wal.require(type(work_cache_rows) is int and 0 <= work_cache_rows <= MAX_SLG_WORK_CACHE_ROWS,
                 'invalid reported revisioned work cache bound')
     wal.require(type(event_work_marker_delta) is bool, 'invalid reported event marker proof setting')
-    expected = slg_capacity_args(size, work_cache_rows, event_work_marker_delta, troop_parallelism)
+    expected = slg_capacity_args(size, work_cache_rows, event_work_marker_delta, troop_parallelism,
+                                 single_projection_update=single_projection_update)
     if 'auto_compaction' in layout:
         expected.extend(('--etcd-retention-seconds', str(layout['auto_compaction']['retention_seconds'])))
     if 'quota_backend_bytes' in layout:
@@ -205,7 +206,7 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
             'resources': wal.storage_samples(capacity, start, end, allow_partial_process=True)}
 
 
-def verify_trial(root, size, troop_parallelism=0):
+def verify_trial(root, size, troop_parallelism=0, *, single_projection_update=False):
     trial = root / 'A1'
     capacity = trial / 'capacity' / f'slg-{SLG_WORKERS}'
     result = {'size': size, 'raw_evidence': str(trial), 'issues': []}
@@ -225,6 +226,9 @@ def verify_trial(root, size, troop_parallelism=0):
         result['issues'].append(f'capacity exited {exit_code}')
     run = capture('bot', lambda: read_object(capacity / 'report.json'))
     if run is not None:
+        observed = run.get('single_projection_update', False)
+        if type(observed) is not bool or observed != single_projection_update:
+            result['issues'].append('reported single projection update setting differs from the verified offer')
         if build is not None and (run.get('git_commit') != build.get('commit') or run.get('git_modified') is not False):
             result['issues'].append('Bot report does not identify the staged source')
         workload = capture('workload', lambda: check_slg_workload(run, wal.read(capacity / 'bot-schedule.json'), size,
@@ -240,7 +244,8 @@ def verify_trial(root, size, troop_parallelism=0):
             if build is not None:
                 capture('storage', lambda: check_slg_storage(trial, capacity, build, size, start, end,
                                                             run.get('work_cache_rows', 0),
-                                                            run.get('event_work_marker_delta', False), troop_parallelism))
+                                                            run.get('event_work_marker_delta', False), troop_parallelism,
+                                                            single_projection_update=single_projection_update))
         else:
             result['issues'].append('the Bot did not start a measurable workload')
     result['passed'] = not result['issues']
@@ -254,10 +259,13 @@ def main():
     parser.add_argument('--slg-size', choices=SLG_SIZES, required=True)
     parser.add_argument('--slg-troop-parallelism', type=int, choices=range(1, 33), default=0, metavar='1–32',
                         help='require the phased troop dispatch policy and width in the evidence')
+    parser.add_argument('--single-projection-update', action='store_true',
+                        help='require the experimental single-row projection setting in the evidence')
     args = parser.parse_args()
     with localcontext() as exact:
         exact.prec = 50
-        result = verify_trial(args.root, args.slg_size, args.slg_troop_parallelism)
+        result = verify_trial(args.root, args.slg_size, args.slg_troop_parallelism,
+                              single_projection_update=args.single_projection_update)
     with args.output.open('x') as stream:
         json.dump(result, stream, indent=2, default=str)
         stream.write('\n')

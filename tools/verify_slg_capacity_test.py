@@ -1,3 +1,5 @@
+from contextlib import redirect_stderr
+from io import StringIO
 import json
 from pathlib import Path
 import tempfile
@@ -38,6 +40,34 @@ def workload_report(static=100000, troops=10000):
 
 
 class SLGCapacityTest(unittest.TestCase):
+    def test_projection_option_requires_durable_slg_and_report_matches_arm(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            output = root / 'run'
+            args = ['driver', '--source', temp, '--output', str(output), '--etcd', '/unused',
+                    '--mode', 'formal', '--single-projection-update']
+            stderr = StringIO()
+            with patch('sys.argv', args), redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+                driver.main()
+            self.assertEqual(raised.exception.code, 2)
+            self.assertIn('--single-projection-update requires durable-slg', stderr.getvalue())
+            self.assertFalse(output.exists())
+
+            capacity = root / 'A1' / 'capacity' / 'slg-8'
+            capacity.mkdir(parents=True)
+            report = capacity / 'report.json'
+            run = workload_report()
+            (capacity / 'bot-schedule.json').write_text(json.dumps(summarize_bot_schedule(run, None, 250)))
+            issue = 'reported single projection update setting differs from the verified offer'
+            for fields, expected, mismatch in (({}, False, False), ({}, True, True),
+                                               ({'single_projection_update': True}, False, True),
+                                               ({'single_projection_update': True}, True, False),
+                                               ({'single_projection_update': 1}, True, True)):
+                with self.subTest(fields=fields, expected=expected):
+                    report.write_text(json.dumps({**run, **fields}))
+                    checked = verify.verify_trial(root, 'standard', single_projection_update=expected)
+                    self.assertEqual(issue in checked['issues'], mismatch, checked['issues'])
+
     def test_linux_presets_offer_explicit_total_and_three_round_slots(self):
         for size, static, troops in (('intermediate', 10000, 1000), ('standard', 100000, 10000)):
             with self.subTest(size=size):
@@ -52,6 +82,7 @@ class SLGCapacityTest(unittest.TestCase):
                     self.assertEqual(args.count(flag), 1)
                     self.assertEqual(args[args.index(flag) + 1], value)
                 self.assertIn('--batch-aoi', args)
+                self.assertNotIn('--single-projection-update', args)
                 self.assertNotIn('--mmo-distribution', args)
                 self.assertNotIn('--parallelism', args)
 
@@ -157,6 +188,7 @@ class SLGCapacityTest(unittest.TestCase):
                 self.assertEqual(args[args.index('--network') + 1], 'none')
                 self.assertTrue(all('type=tmpfs' not in arg for arg in args))
                 self.assertIn('--batch-aoi', args)
+                self.assertIn('--single-projection-update', args)
                 self.assertEqual(kwargs['timeout'], 680)
                 report.parent.mkdir(parents=True)
                 report.write_text('{"entities_spawned":123}\n')
@@ -164,7 +196,8 @@ class SLGCapacityTest(unittest.TestCase):
 
             with (patch.object(driver, 'check', side_effect=docker_volume),
                   patch.object(driver.subprocess, 'run', side_effect=docker_run)):
-                driver.run_case(root / 'fixture', root, 'A1', 'durable-slg', slg_size='intermediate')
+                driver.run_case(root / 'fixture', root, 'A1', 'durable-slg', slg_size='intermediate',
+                                single_projection_update=True)
             self.assertEqual(len(volumes), 2)
             self.assertEqual(json.loads(report.read_text()), {'entities_spawned': 123})
             self.assertEqual((root / 'A1' / 'capacity.exit').read_text(), '1\n')
@@ -209,6 +242,25 @@ class SLGCapacityTest(unittest.TestCase):
                                          work_cache_rows=16384, event_work_marker_delta=True)
                 with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
                     verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11, work_cache_rows=16384)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11,
+                                             work_cache_rows=16384, event_work_marker_delta=True,
+                                             single_projection_update=True)
+                command.append('--single-projection-update')
+                raw.write_text(json.dumps(command))
+                verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11,
+                                         work_cache_rows=16384, event_work_marker_delta=True,
+                                         single_projection_update=True)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11,
+                                             work_cache_rows=16384, event_work_marker_delta=True)
+                command.append('--single-projection-update')
+                raw.write_text(json.dumps(command))
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11,
+                                             work_cache_rows=16384, event_work_marker_delta=True,
+                                             single_projection_update=True)
+                del command[-2:]
                 del command[-3:]
                 command[command.index('--entities') + 1] = '109999'
                 raw.write_text(json.dumps(command))

@@ -1,5 +1,6 @@
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from io import StringIO
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -9,6 +10,58 @@ import capacity
 
 
 class CapacitySLGPolicyTests(unittest.TestCase):
+    def test_projection_flag_reaches_worker_configuration_and_run_report(self):
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled), TemporaryDirectory() as tmp:
+                settings = []
+                output = Path(tmp) / "out"
+                args = ["capacity", "--output", str(output), "--workers", "1", "--scenarios", "slg",
+                        "--revisioned-work-index"]
+                if enabled:
+                    args.append("--single-projection-update")
+
+                @contextmanager
+                def worker(command, _log):
+                    settings.append(json.loads(Path(command[command.index("-mesh") + 1]).read_text()))
+                    yield object()
+
+                def run(command, **kwargs):
+                    if "stdout" in kwargs:
+                        kwargs["stdout"].write('{"existing": true}\n')
+                    return capacity.subprocess.CompletedProcess(command, 0)
+
+                with (patch("sys.argv", args), patch.object(capacity.shutil, "which", return_value="etcd"),
+                      patch.object(capacity, "addresses", return_value=[f"127.0.0.1:{9100+i}" for i in range(4)]),
+                      patch.object(capacity, "start_etcd", return_value=["http://127.0.0.1:9100"]),
+                      patch.object(capacity, "process", worker), patch.object(capacity, "wait_ready"),
+                      patch.object(capacity, "sample_metrics"), patch.object(capacity.subprocess, "run", side_effect=run),
+                      redirect_stdout(StringIO())):
+                    capacity.main()
+
+                self.assertEqual(len(settings), 1)
+                self.assertIs(settings[0]["revisioned_work_index"], True)
+                raw_report = (output / "slg-1" / "report.json").read_text()
+                if enabled:
+                    self.assertIs(settings[0]["single_projection_update"], True)
+                    self.assertEqual(json.loads(raw_report), {"existing": True, "single_projection_update": True})
+                else:
+                    self.assertNotIn("single_projection_update", settings[0])
+                    self.assertEqual(raw_report, '{"existing": true}\n')
+
+    def test_projection_flag_requires_only_revisioned_durable_slg(self):
+        for options in (("--scenarios", "slg"), ("--scenarios", "mmo", "--revisioned-work-index"),
+                        ("--scenarios", "mmo", "slg", "--revisioned-work-index")):
+            with self.subTest(options=options), TemporaryDirectory() as tmp:
+                output = Path(tmp) / "out"
+                args = ["capacity", "--output", str(output), "--single-projection-update", *options]
+                stderr = StringIO()
+                with patch("sys.argv", args), redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+                    capacity.main()
+                self.assertEqual(raised.exception.code, 2)
+                self.assertIn("--single-projection-update requires --scenarios slg and --revisioned-work-index",
+                              stderr.getvalue())
+                self.assertFalse(output.exists())
+
     def test_bitmap_flag_reaches_only_the_slg_bot(self):
         @contextmanager
         def worker(_command, _log):

@@ -72,6 +72,35 @@ class SLGCapacityTest(unittest.TestCase):
                 self.assertEqual(offer['arrivals_observed'] + offer['marches_pending_at_bot'],
                                  offer['operations']['march'][0])
 
+    def test_phased_offer_and_command_require_the_selected_width_and_observed_counts(self):
+        for width in (1, 8):
+            with self.subTest(width=width):
+                arg = '--slg-troop-parallelism'
+                self.assertNotIn(arg, driver.slg_capacity_args('standard'))
+                self.assertEqual(driver.slg_capacity_args('standard', troop_parallelism=width)[-2:], [arg, str(width)])
+
+                run = workload_report()
+                run['slg_troop_parallelism'] = width
+                run['slg_phase_rounds'] = []
+                for i, launch in enumerate((10000, 1, 0)):
+                    begin = run['workload_started_unix_ns'] + i * run['round_interval_ns']
+                    def phase(start, planned, arrived=0):
+                        return {'started_unix_ns': begin + start, 'elapsed_ns': 20, 'planned': planned,
+                                'attempts': planned, 'confirmed': planned, 'errors': 0, 'arrivals': arrived}
+                    run['slg_phase_rounds'].append({
+                        'round': i, 'started_unix_ns': begin, 'elapsed_ns': 100,
+                        'launch': phase(1, launch), 'poll': phase(30, 10000, arrived=int(i != 1)),
+                        'cameras': phase(60, 5001),
+                    })
+                schedule = summarize_bot_schedule(run, None, 250)
+                self.assertEqual(verify.check_slg_workload(run, schedule, 'standard', width)['issues'], [])
+                other_width = 8 if width == 1 else 1
+                wrong = verify.check_slg_workload(run, schedule, 'standard', other_width)
+                self.assertIn('SLG troop dispatch width differs from the verified offer', wrong['issues'])
+                run['slg_phase_rounds'][1]['poll']['attempts'] -= 1
+                forged = verify.check_slg_workload(run, schedule, 'standard', width)
+                self.assertIn('phased SLG operation totals disagree with the Bot report', forged['issues'])
+
     def test_preserves_and_fails_under_offer_application_errors_or_bad_shape(self):
         def counts(run, name, count):
             old = run['workload']['operations'][name]['attempts']

@@ -15,10 +15,11 @@ import (
 )
 
 const (
-	maxEntities     = 2_000_000
-	maxRounds       = 1_000_000
-	maxMeasurements = 32_000_000
-	maxParallelism  = 256
+	maxEntities            = 2_000_000
+	maxRounds              = 1_000_000
+	maxMeasurements        = 32_000_000
+	maxParallelism         = 256
+	maxSLGTroopParallelism = 32
 )
 
 type Config struct {
@@ -46,6 +47,9 @@ type Config struct {
 	SLGChunkCoverage bool
 	// SLGRetainedObservation retains remote candidates across SLG mesh batches.
 	SLGRetainedObservation bool
+	// SLGTroopParallelism opts into phased dispatch for mesh pan and zoom runs.
+	// Zero preserves the original serial SLG workload.
+	SLGTroopParallelism int
 
 	// WorkloadStarted runs after setup and marks entry into the measured
 	// workload. A callback error aborts before the first round.
@@ -98,6 +102,11 @@ func (c Config) prepare() (runConfig, error) {
 	}
 	if !slices.Contains(profiles, p.Distribution) {
 		return p, fmt.Errorf("%s distribution must be one of %s", p.Scenario, strings.Join(profiles, ", "))
+	}
+	if p.SLGTroopParallelism < 0 || p.SLGTroopParallelism > maxSLGTroopParallelism ||
+		(p.SLGTroopParallelism > 0 && (p.Scenario != "slg" || p.MeshPath == "" ||
+			(p.Distribution != "pan" && p.Distribution != "zoom"))) {
+		return p, fmt.Errorf("slg-troop-parallelism must be 0 or 1–%d with mesh SLG pan or zoom", maxSLGTroopParallelism)
 	}
 	if p.Entities < 1 || p.Entities > maxEntities || p.Observers < 0 || p.Observers > maxEntities ||
 		p.Movers < 0 || p.Movers > p.Entities || (p.Scenario == "mmo" && p.Observers > p.Entities) {

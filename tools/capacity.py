@@ -260,6 +260,8 @@ def run_case(args, scenario, workers, binaries):
                 bot.append("-slg-chunk-coverage")
             if args.slg_retained_observation:
                 bot.append("-slg-retained-observation")
+            if troop_parallelism := getattr(args, "slg_troop_parallelism", 0):
+                bot.extend(("-slg-troop-parallelism", str(troop_parallelism)))
         worker_diagnostics = {f"node-{i}": address for i, address in enumerate(diagnostics)}
         profile = None
         resource_capture = None
@@ -401,6 +403,8 @@ def main():
     parser.add_argument("--mmo-distribution", default="walk",
                         help="uniform, walk, cross (one edge), cross-all (shared edges), or hotspot")
     parser.add_argument("--slg-distribution", default="pan")
+    parser.add_argument("--slg-troop-parallelism", type=int, choices=range(1, 33), default=0, metavar="1–32",
+                        help="opt into phased SLG pan/zoom dispatch at this width")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--timeout", type=int, default=180, help="maximum seconds per bot process")
     args = parser.parse_args()
@@ -451,6 +455,8 @@ def main():
         parser.error("slg-chunk-coverage requires an SLG scenario")
     if args.slg_retained_observation and ("slg" not in args.scenarios or not args.batch_aoi):
         parser.error("--slg-retained-observation requires an SLG scenario and --batch-aoi")
+    if args.slg_troop_parallelism and ("slg" not in args.scenarios or args.slg_distribution not in ("pan", "zoom")):
+        parser.error("--slg-troop-parallelism requires an SLG pan or zoom scenario")
     if min(args.entities, args.observers, args.world_size, args.chunk_size, args.timeout) < 1 or not 1 <= args.tick_hz <= 1000:
         parser.error("entities, observers, sizes and timeout must be positive and tick-hz must be 1–1000")
     if args.movers < 0 or args.movers > args.entities:

@@ -33,7 +33,7 @@ def phase_counters(phase):
     return counters
 
 
-def check_slg_workload(run, schedule, size):
+def check_slg_workload(run, schedule, size, troop_parallelism=0):
     static, troops, _ = SLG_SIZES[size]
     interval, duration = SLG_ROUND_INTERVAL * wal.NS, SLG_DURATION * wal.NS
     rounds = len(range(0, duration, interval))
@@ -47,6 +47,9 @@ def check_slg_workload(run, schedule, size):
         'duration_requested_ns': duration, 'rounds_requested': rounds,
     }
     issues = [f'unexpected Bot {key}' for key, value in expected.items() if run.get(key) != value]
+    width = run.get('slg_troop_parallelism', 0)
+    if type(width) is not int or width != troop_parallelism:
+        issues.append('SLG troop dispatch width differs from the verified offer')
 
     expected_setup = {'discover': (1, 0), 'spawn_city': (static // 2, 0),
                       'spawn_resource': (static // 2, 0), 'spawn_troop': (troops, 0)}
@@ -64,6 +67,11 @@ def check_slg_workload(run, schedule, size):
     operations = phase_counters(run['workload'])
     if run['workload']['errors'] != 0:
         issues.append('workload returned application errors')
+    phase_rounds = run.get('slg_phase_rounds', [])
+    if troop_parallelism:
+        issues.extend(check_slg_phases(run, operations, phase_rounds, troops))
+    elif phase_rounds or run.get('slg_phase_rounds_omitted', 0):
+        issues.append('legacy SLG offer unexpectedly contains phased dispatch')
 
     arrival, pending = run['arrivals'], run['marches_pending']
     march_attempts, march_errors = operations.get('march', (0, 0))
@@ -97,12 +105,68 @@ def check_slg_workload(run, schedule, size):
             wal.require(all(type(v) is int and v >= 0 for v in quantiles) and quantiles == sorted(quantiles),
                         f'invalid latency quantiles for {name}')
             latencies[name] = latency
-    return {
+    result = {
         'expected_shape': expected, 'setup_operations': setup, 'setup_elapsed_ns': run['setup']['elapsed_ns'],
         'entities_spawned': run['entities_spawned'], 'round_schedule': computed, 'operations': operations,
         'expected_operations_for_complete_rounds': offered, 'window_unix_ns': [start, end],
         'arrivals_observed': arrival, 'marches_pending_at_bot': pending, 'latency_ns': latencies, 'issues': issues,
     }
+    if troop_parallelism:
+        result['slg_troop_parallelism'] = width
+        result['slg_phase_rounds'] = phase_rounds
+    return result
+
+
+def check_slg_phases(run, operations, phase_rounds, troops):
+    started = run['round_schedule']['started']
+    if not isinstance(phase_rounds, list) or len(phase_rounds) != started or run.get('slg_phase_rounds_omitted', 0):
+        return ['phased SLG evidence does not cover each started round']
+    issues = []
+    partial = run['round_schedule']['interrupted'] != 0 or run['workload']['errors'] != 0
+    window_start, window_end = run['workload_started_unix_ns'], run['workload_ended_unix_ns']
+    aggregate = {name: [0, 0] for name in ('launch', 'poll', 'cameras')}
+    arrivals = 0
+    pending = 0
+    prior_round_end = window_start
+    for index, round_ in enumerate(phase_rounds):
+        begin, elapsed = round_['started_unix_ns'], round_['elapsed_ns']
+        if round_['round'] != index or not prior_round_end <= begin < window_end or elapsed < 0:
+            issues.append(f'phased SLG round {index} has invalid ordering or timing')
+        last_end = begin
+        absent = False
+        for name in aggregate:
+            phase = round_.get(name)
+            if phase is None:
+                if not partial or index < run['rounds_completed']:
+                    issues.append(f'phased SLG round {index} omitted {name}')
+                absent = True
+                continue
+            start, elapsed_ns = phase['started_unix_ns'], phase['elapsed_ns']
+            planned, attempts, errors, confirmed = (phase[key] for key in ('planned', 'attempts', 'errors', 'confirmed'))
+            arrived, overdue = (phase.get(key, 0) for key in ('arrivals', 'overdue_observed'))
+            expected = troops - pending if name == 'launch' else pending if name == 'poll' else SLG_CAMERAS + 1
+            if (absent or not last_end <= start <= begin + elapsed or (start >= window_end and attempts != 0) or
+                    elapsed_ns < 0 or start + elapsed_ns > begin + elapsed or
+                    planned != expected or not 0 <= errors <= attempts <= planned or confirmed != attempts - errors or
+                    not 0 <= arrived + overdue <= confirmed or (name != 'poll' and (arrived or overdue))):
+                issues.append(f'phased SLG round {index} has inconsistent {name} evidence')
+            if not partial and attempts != planned:
+                issues.append(f'phased SLG round {index} did not complete the {name} offer')
+            aggregate[name][0] += attempts
+            aggregate[name][1] += errors
+            arrivals += arrived
+            if name == 'launch':
+                pending += confirmed
+            elif name == 'poll':
+                pending -= arrived
+            last_end = start + elapsed_ns
+        prior_round_end = begin + elapsed
+    expected_camera = [sum(value[i] for name, value in operations.items() if name.startswith('camera_')) for i in range(2)]
+    if (tuple(aggregate['launch']) != operations.get('march', (0, 0)) or
+            tuple(aggregate['poll']) != operations.get('arrival_poll', (0, 0)) or
+            aggregate['cameras'] != expected_camera or arrivals != run['arrivals'] or pending != run['marches_pending']):
+        issues.append('phased SLG operation totals disagree with the Bot report')
+    return issues
 
 
 def check_slg_cadence(capacity, start, end):
@@ -122,14 +186,15 @@ def check_slg_cadence(capacity, start, end):
     return {'workers': stats, 'gate': gate, 'issues': issues}
 
 
-def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=0, event_work_marker_delta=False):
+def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=0, event_work_marker_delta=False,
+                      troop_parallelism=0):
     layout = wal.read(capacity / 'etcd-layout.json')
     membership = wal.check_cluster(capacity, layout, False)
     mounts, command = wal.check_mounts(trial, 'A1', layout, membership, build)
     wal.require(type(work_cache_rows) is int and 0 <= work_cache_rows <= MAX_SLG_WORK_CACHE_ROWS,
                 'invalid reported revisioned work cache bound')
     wal.require(type(event_work_marker_delta) is bool, 'invalid reported event marker proof setting')
-    expected = slg_capacity_args(size, work_cache_rows, event_work_marker_delta)
+    expected = slg_capacity_args(size, work_cache_rows, event_work_marker_delta, troop_parallelism)
     if 'auto_compaction' in layout:
         expected.extend(('--etcd-retention-seconds', str(layout['auto_compaction']['retention_seconds'])))
     if 'quota_backend_bytes' in layout:
@@ -140,7 +205,7 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
             'resources': wal.storage_samples(capacity, start, end, allow_partial_process=True)}
 
 
-def verify_trial(root, size):
+def verify_trial(root, size, troop_parallelism=0):
     trial = root / 'A1'
     capacity = trial / 'capacity' / f'slg-{SLG_WORKERS}'
     result = {'size': size, 'raw_evidence': str(trial), 'issues': []}
@@ -162,7 +227,8 @@ def verify_trial(root, size):
     if run is not None:
         if build is not None and (run.get('git_commit') != build.get('commit') or run.get('git_modified') is not False):
             result['issues'].append('Bot report does not identify the staged source')
-        workload = capture('workload', lambda: check_slg_workload(run, wal.read(capacity / 'bot-schedule.json'), size))
+        workload = capture('workload', lambda: check_slg_workload(run, wal.read(capacity / 'bot-schedule.json'), size,
+                                                                 troop_parallelism))
         if workload is not None:
             result['issues'].extend(workload['issues'])
         start = run.get('workload_started_unix_ns')
@@ -174,7 +240,7 @@ def verify_trial(root, size):
             if build is not None:
                 capture('storage', lambda: check_slg_storage(trial, capacity, build, size, start, end,
                                                             run.get('work_cache_rows', 0),
-                                                            run.get('event_work_marker_delta', False)))
+                                                            run.get('event_work_marker_delta', False), troop_parallelism))
         else:
             result['issues'].append('the Bot did not start a measurable workload')
     result['passed'] = not result['issues']
@@ -186,10 +252,12 @@ def main():
     parser.add_argument('root', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--slg-size', choices=SLG_SIZES, required=True)
+    parser.add_argument('--slg-troop-parallelism', type=int, choices=range(1, 33), default=0, metavar='1–32',
+                        help='require the phased troop dispatch policy and width in the evidence')
     args = parser.parse_args()
     with localcontext() as exact:
         exact.prec = 50
-        result = verify_trial(args.root, args.slg_size)
+        result = verify_trial(args.root, args.slg_size, args.slg_troop_parallelism)
     with args.output.open('x') as stream:
         json.dump(result, stream, indent=2, default=str)
         stream.write('\n')

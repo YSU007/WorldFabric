@@ -1991,3 +1991,16 @@
 | Known Limitations | 独立权威按显式计划拆合，扩出的 Cell 通过同 NodeID 重启恢复。配置备用名单仍基于初始 Cell。 |
 | Risks | 持续创建或移交会导致排空证明保守冲突。真实负载下的发布延迟及物理故障域待测。 |
 | Next Phase | 在设计负载及独立物理故障域重复验证，评估独立权威的自动规划。 |
+
+### Phase 9 · 独立权威的实测负载调度
+
+| 项 | 结果 |
+|---|---|
+| Completed | 新命名空间按实测负载拆分及合并。已有实体权威可自动迁入子 Cell，合并前迁出。 |
+| Code Changes | 增加测量规划、持久调度游标、迁入及创建围栏、拓扑进度及取消。 |
+| Architecture Decisions | 拆分原子发布几何、回执和持久任务。合并先守住待移除权威的入口，确认工作索引为空后发布几何。 |
+| Test Results | 原生多 Worker 验证自动拆分、真实权威转移、调度器进程重启及排空合并。竞态回归验证进程换代、丢回执、创建与迁入竞争和旧围栏拒绝。 |
+| Benchmark Results | 本轮记录功能与一致性。 [验收日志](../benchmark/phase-9-sticky-measured-balance.md) |
+| Known Limitations | 每个命名空间逐个执行标量移交。动态 Cell 重启沿用原 NodeID。 |
+| Risks | 待移除 Worker 的入站请求暂缓。热点吞吐、排空恢复及物理故障域需在正式工作负载下验证。 |
+| Next Phase | 继续核对 MMO 设计负载的成功 Tick 和尾延迟门槛。 |

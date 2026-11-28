@@ -1,0 +1,134 @@
+Source: 92842c18c7e0104689869ddf19d1cc9717d54ce6
+
+Environment: macOS 26.5 (25F71), arm64, Go 1.27.1, etcd 3.7.1
+
+$ GOFLAGS=-race GORACE=halt_on_error=1 go test -v -count=2 -run "^TestNativeSticky(Balance|Resize|Geometry)" ./tests/distributed
+=== RUN   TestNativeStickyBalanceSplitsOffloadsAndDrainsAfterSchedulerRestart
+    sticky_balance_test.go:232: automatic sticky balance geometry 1 -> 2 -> 3, Epoch 1 -> 2 -> 3, transfer revisions 36 and 60
+--- PASS: TestNativeStickyBalanceSplitsOffloadsAndDrainsAfterSchedulerRestart (6.43s)
+=== RUN   TestNativeStickyGeometryStandbyKeepCurrentBoundariesAcrossRestart
+--- PASS: TestNativeStickyGeometryStandbyKeepCurrentBoundariesAcrossRestart (5.95s)
+=== RUN   TestNativeStickyResizeStandbyKeepsAddedCellAcrossTakeover
+--- PASS: TestNativeStickyResizeStandbyKeepsAddedCellAcrossTakeover (5.85s)
+=== RUN   TestNativeStickyResizeSplitAndDrainedMergePreserveAuthority
+    sticky_resize_test.go:267: sticky resize geometry 1 -> 2 -> 3, unchanged anchor revision 8, child authority Epoch 1 -> 2 -> 3 -> 4, chunk version 2
+--- PASS: TestNativeStickyResizeSplitAndDrainedMergePreserveAuthority (5.74s)
+=== RUN   TestNativeStickyBalanceSplitsOffloadsAndDrainsAfterSchedulerRestart
+    sticky_balance_test.go:232: automatic sticky balance geometry 1 -> 2 -> 3, Epoch 1 -> 2 -> 3, transfer revisions 36 and 60
+--- PASS: TestNativeStickyBalanceSplitsOffloadsAndDrainsAfterSchedulerRestart (5.43s)
+=== RUN   TestNativeStickyGeometryStandbyKeepCurrentBoundariesAcrossRestart
+--- PASS: TestNativeStickyGeometryStandbyKeepCurrentBoundariesAcrossRestart (6.16s)
+=== RUN   TestNativeStickyResizeStandbyKeepsAddedCellAcrossTakeover
+--- PASS: TestNativeStickyResizeStandbyKeepsAddedCellAcrossTakeover (5.86s)
+=== RUN   TestNativeStickyResizeSplitAndDrainedMergePreserveAuthority
+    sticky_resize_test.go:267: sticky resize geometry 1 -> 2 -> 3, unchanged anchor revision 8, child authority Epoch 1 -> 2 -> 3 -> 4, chunk version 2
+--- PASS: TestNativeStickyResizeSplitAndDrainedMergePreserveAuthority (5.26s)
+PASS
+ok  	distributed_world_engine/tests/distributed	47.963s
+
+$ go test -race -count=2 -v ./engine/balance ./internal/authority ./internal/meshnode -run "StickyBalance|MeasuredSplit|MeasuredPlacement"
+=== RUN   TestMeasuredSplitTargetsRetainMeasuredAndMergeAlternatives
+--- PASS: TestMeasuredSplitTargetsRetainMeasuredAndMergeAlternatives (0.00s)
+=== RUN   TestMeasuredSplitTargetsRetainMeasuredAndMergeAlternatives
+--- PASS: TestMeasuredSplitTargetsRetainMeasuredAndMergeAlternatives (0.00s)
+PASS
+ok  	distributed_world_engine/engine/balance	1.201s
+=== RUN   TestStickyBalanceOffloadFencesPositionJobAndWorldWriters
+--- PASS: TestStickyBalanceOffloadFencesPositionJobAndWorldWriters (0.01s)
+=== RUN   TestStickyBalanceDrainAdmissionRacesBirthAndIncomingOffload
+=== RUN   TestStickyBalanceDrainAdmissionRacesBirthAndIncomingOffload/birth
+=== RUN   TestStickyBalanceDrainAdmissionRacesBirthAndIncomingOffload/incoming
+--- PASS: TestStickyBalanceDrainAdmissionRacesBirthAndIncomingOffload (0.01s)
+    --- PASS: TestStickyBalanceDrainAdmissionRacesBirthAndIncomingOffload/birth (0.00s)
+    --- PASS: TestStickyBalanceDrainAdmissionRacesBirthAndIncomingOffload/incoming (0.00s)
+=== RUN   TestStickyBalanceSplitPublishesJobAndUsesKeyOrder
+--- PASS: TestStickyBalanceSplitPublishesJobAndUsesKeyOrder (0.01s)
+=== RUN   TestStickyBalanceMergePersistsDrainAndCertifiesCompletion
+--- PASS: TestStickyBalanceMergePersistsDrainAndCertifiesCompletion (0.00s)
+=== RUN   TestStickyBalanceNewRoleResumesAfterStaleRoleIsFenced
+--- PASS: TestStickyBalanceNewRoleResumesAfterStaleRoleIsFenced (0.00s)
+=== RUN   TestStickyBalanceStandbyPublicationInvalidatesObsoleteDrain
+=== RUN   TestStickyBalanceStandbyPublicationInvalidatesObsoleteDrain/split
+=== RUN   TestStickyBalanceStandbyPublicationInvalidatesObsoleteDrain/merge
+--- PASS: TestStickyBalanceStandbyPublicationInvalidatesObsoleteDrain (0.01s)
+    --- PASS: TestStickyBalanceStandbyPublicationInvalidatesObsoleteDrain/split (0.00s)
+    --- PASS: TestStickyBalanceStandbyPublicationInvalidatesObsoleteDrain/merge (0.00s)
+=== RUN   TestStickyBalanceOffloadFencesPositionJobAndWorldWriters
+--- PASS: TestStickyBalanceOffloadFencesPositionJobAndWorldWriters (0.01s)
+=== RUN   TestStickyBalanceDrainAdmissionRacesBirthAndIncomingOffload
+=== RUN   TestStickyBalanceDrainAdmissionRacesBirthAndIncomingOffload/birth
+=== RUN   TestStickyBalanceDrainAdmissionRacesBirthAndIncomingOffload/incoming
+--- PASS: TestStickyBalanceDrainAdmissionRacesBirthAndIncomingOffload (0.01s)
+    --- PASS: TestStickyBalanceDrainAdmissionRacesBirthAndIncomingOffload/birth (0.00s)
+    --- PASS: TestStickyBalanceDrainAdmissionRacesBirthAndIncomingOffload/incoming (0.00s)
+=== RUN   TestStickyBalanceSplitPublishesJobAndUsesKeyOrder
+--- PASS: TestStickyBalanceSplitPublishesJobAndUsesKeyOrder (0.01s)
+=== RUN   TestStickyBalanceMergePersistsDrainAndCertifiesCompletion
+--- PASS: TestStickyBalanceMergePersistsDrainAndCertifiesCompletion (0.00s)
+=== RUN   TestStickyBalanceNewRoleResumesAfterStaleRoleIsFenced
+--- PASS: TestStickyBalanceNewRoleResumesAfterStaleRoleIsFenced (0.00s)
+=== RUN   TestStickyBalanceStandbyPublicationInvalidatesObsoleteDrain
+=== RUN   TestStickyBalanceStandbyPublicationInvalidatesObsoleteDrain/split
+=== RUN   TestStickyBalanceStandbyPublicationInvalidatesObsoleteDrain/merge
+--- PASS: TestStickyBalanceStandbyPublicationInvalidatesObsoleteDrain (0.01s)
+    --- PASS: TestStickyBalanceStandbyPublicationInvalidatesObsoleteDrain/split (0.00s)
+    --- PASS: TestStickyBalanceStandbyPublicationInvalidatesObsoleteDrain/merge (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.352s
+=== RUN   TestStickyBalanceSplitAndMergeResumeWithoutLoad
+--- PASS: TestStickyBalanceSplitAndMergeResumeWithoutLoad (0.03s)
+=== RUN   TestStickyBalanceSplitAndMergeResumeWithoutLoad
+--- PASS: TestStickyBalanceSplitAndMergeResumeWithoutLoad (0.02s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	1.500s
+
+$ go test -short -race ./...
+ok  	distributed_world_engine/cmd/bot	(cached)
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+ok  	distributed_world_engine/cmd/gatewayd	(cached)
+ok  	distributed_world_engine/cmd/worldctl	(cached)
+ok  	distributed_world_engine/cmd/worldd	1.527s
+ok  	distributed_world_engine/engine/balance	(cached)
+ok  	distributed_world_engine/engine/entity	(cached)
+ok  	distributed_world_engine/engine/foundation	(cached)
+ok  	distributed_world_engine/engine/ghost	(cached)
+ok  	distributed_world_engine/engine/interest	(cached)
+ok  	distributed_world_engine/engine/movement	(cached)
+ok  	distributed_world_engine/engine/partition	(cached)
+ok  	distributed_world_engine/engine/profile	(cached)
+ok  	distributed_world_engine/engine/simulation	(cached)
+ok  	distributed_world_engine/engine/spatial	(cached)
+ok  	distributed_world_engine/engine/world	(cached)
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	(cached)
+ok  	distributed_world_engine/internal/authority	(cached)
+ok  	distributed_world_engine/internal/authoritykv	(cached)
+ok  	distributed_world_engine/internal/gateway	(cached)
+ok  	distributed_world_engine/internal/meshdir	(cached)
+ok  	distributed_world_engine/internal/meshnode	7.136s
+ok  	distributed_world_engine/internal/meshreplica	(cached)
+ok  	distributed_world_engine/internal/ops	(cached)
+ok  	distributed_world_engine/internal/profilemesh	(cached)
+ok  	distributed_world_engine/internal/telemetry	(cached)
+ok  	distributed_world_engine/internal/transporttls	(cached)
+ok  	distributed_world_engine/internal/workload	(cached)
+ok  	distributed_world_engine/profiles/mmo	(cached)
+ok  	distributed_world_engine/profiles/slg	(cached)
+ok  	distributed_world_engine/protocol/mesh	(cached)
+ok  	distributed_world_engine/tests/chaos	2.354s
+ok  	distributed_world_engine/tests/distributed	1.259s
+ok  	distributed_world_engine/tests/integration	(cached)
+ok  	distributed_world_engine/tools/loadedrecovery	(cached)
+
+$ go vet ./...
+
+exit status 0
+
+$ GOTOOLCHAIN=go1.23.0 go build ./...
+
+exit status 0
+
+python native_cases=4 repetitions=8 geometry=1,2,3 epoch=1,2,3 revisions=36,60
+
+awk native_cases=4 repetitions=8 geometry=1,2,3 epoch=1,2,3 revisions=36,60

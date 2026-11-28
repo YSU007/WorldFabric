@@ -107,7 +107,7 @@ def stage_fixture(src, root, etcd, *, extra_commands=None):
     return fixture
 
 
-def run_case(fixture, root, label, mode):
+def run_case(fixture, root, label, mode, *, retention_seconds=None):
     evidence = root / label
     evidence.mkdir(mode=0o700)
     memory = label.startswith("B")
@@ -148,6 +148,8 @@ def run_case(fixture, root, label, mode):
         "--durable-handoff-batch", "--durable-target-commit", "--durable-motion-batch-size", "94",
         "--etcd-sample-ms", "2000",
     ]
+    if retention_seconds is not None:
+        args.extend(("--etcd-retention-seconds", str(retention_seconds)))
     (evidence / "command.json").write_text(json.dumps([*command, *args], indent=2) + "\n")
     try:
         for name in volumes:
@@ -181,14 +183,17 @@ def main():
     parser.add_argument("--etcd", type=Path, required=True)
     parser.add_argument("--mode", choices=("pilot", "formal", "durable-cross", "durable-hotspot", "durable-cross-10k"),
                         required=True)
+    parser.add_argument("--etcd-retention-seconds", type=int, help="periodic history retention for every voter")
     args = parser.parse_args()
+    if args.etcd_retention_seconds is not None and args.etcd_retention_seconds <= 0:
+        parser.error("--etcd-retention-seconds must be positive")
     root = args.output.resolve()
     root.mkdir(mode=0o700)
     fixture = stage_fixture(args.source.resolve(), root, args.etcd.resolve(strict=True))
     labels = {"pilot": ("A1", "B1"), "formal": ("A1", "B1", "B2", "A2"),
               "durable-cross": ("A1",), "durable-hotspot": ("A1",), "durable-cross-10k": ("A1",)}
     for label in labels[args.mode]:
-        run_case(fixture, root, label, args.mode)
+        run_case(fixture, root, label, args.mode, retention_seconds=args.etcd_retention_seconds)
 
 
 if __name__ == "__main__":

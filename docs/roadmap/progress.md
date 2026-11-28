@@ -1874,3 +1874,16 @@
 | Known Limitations | 两次增量仅一次达到 18 Hz。候选保留研究分支。 |
 | Risks | 单机存储调度和请求尾延迟影响稳定节拍。多物理故障域仍待验收。 |
 | Next Phase | 验证把部分规范行读取纳入已有标记增量事务的收益。 |
+
+### Phase 9 · 持久独立 MMO 的规范行预读
+
+| 项 | 结果 |
+|---|---|
+| Completed | 独立权威固定或混合模拟具备带集群身份校验的标记增量和有界规范行预读。 |
+| Code Changes | 使用已有增量事务预读热行，增加工作标记证明与实际复用计数，补充运行和校验入口。 |
+| Architecture Decisions | 仅在完整的当前标记集合与集群身份已证明时采用预读。后续读取当值成员与拓扑，写入检查规范版本及围栏。 [ADR](../adr/0033-identified-sticky-canonical-prefetch.md) |
+| Test Results | 原生 etcd 竞态覆盖等量增删后回退、过期权威拒写及晚到的成员变化。全库多进程、短竞态、最低 Go 版本构建、静态检查和工具测试通过。 [日志](../benchmark/phase-9-mmo-sticky-marker-prefetch.txt) |
+| Benchmark Results | 10,000 实体配置的两个预读窗均完成 24/24 轮与 24,000 次输入，最慢成功 Tick 分别为 18.824383 Hz 和 18.161851 Hz，输入错误与 Tick 失败为零。数据已用两种方式验证。 [实测](../benchmark/phase-9-mmo-sticky-marker-prefetch.md) |
+| Known Limitations | 启用预读的样本来自一台机器，固定独立权威限定固定 Cell 集合。 |
+| Risks | 批量观察尾延迟随窗口变化。生产容量与多故障域 RPO/RTO 尚待授权环境验收。 |
+| Next Phase | 核验独立物理节点部署、部署目标的固定供给及故障恢复。 |

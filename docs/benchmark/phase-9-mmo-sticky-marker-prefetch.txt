@@ -1,0 +1,261 @@
+Integrated release test source d1d130a03ae2edc1cf97faffd7409d9857304be1
+Formal capacity source 493814bf396a82d589776ed15a6a310783fc4038.
+The runtime, Go test, tooling and module trees compare equal after integration.
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+
+Full go test -count=1 ./... (exit 0)
+
+Compatibility binaries: f9bfa973532883c27414384cb9e1da281ca96e8b before motion barriers and 2ed4f3bb6738cbb316eacfc105b45bd60d53fc6b before sticky mode.
+ok  	distributed_world_engine/cmd/bot	0.838s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	0.596s
+ok  	distributed_world_engine/cmd/worldd	0.596s
+ok  	distributed_world_engine/engine/balance	1.955s
+ok  	distributed_world_engine/engine/entity	1.036s
+ok  	distributed_world_engine/engine/foundation	1.491s
+ok  	distributed_world_engine/engine/ghost	2.397s
+ok  	distributed_world_engine/engine/interest	2.861s
+ok  	distributed_world_engine/engine/movement	3.245s
+ok  	distributed_world_engine/engine/partition	3.584s
+ok  	distributed_world_engine/engine/profile	3.653s
+ok  	distributed_world_engine/engine/simulation	4.085s
+ok  	distributed_world_engine/engine/spatial	4.479s
+ok  	distributed_world_engine/engine/world	4.675s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	4.601s
+ok  	distributed_world_engine/internal/authority	4.664s
+ok  	distributed_world_engine/internal/authoritykv	29.374s
+ok  	distributed_world_engine/internal/gateway	4.864s
+ok  	distributed_world_engine/internal/meshdir	4.897s
+ok  	distributed_world_engine/internal/meshnode	5.060s
+ok  	distributed_world_engine/internal/meshreplica	4.800s
+ok  	distributed_world_engine/internal/ops	4.809s
+ok  	distributed_world_engine/internal/profilemesh	5.107s
+ok  	distributed_world_engine/internal/telemetry	4.777s
+ok  	distributed_world_engine/internal/workload	5.013s
+ok  	distributed_world_engine/profiles/mmo	4.545s
+ok  	distributed_world_engine/profiles/slg	4.199s
+ok  	distributed_world_engine/protocol/mesh	4.186s
+ok  	distributed_world_engine/tests/chaos	5.072s
+ok  	distributed_world_engine/tests/distributed	562.352s
+ok  	distributed_world_engine/tests/integration	4.326s
+ok  	distributed_world_engine/tools/loadedrecovery	3.968s
+
+Runtime-equivalent go test -race -short -count=1 ./... (exit 0)
+ok  	distributed_world_engine/cmd/bot	1.570s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	1.463s
+ok  	distributed_world_engine/cmd/worldd	1.469s
+ok  	distributed_world_engine/engine/balance	2.209s
+ok  	distributed_world_engine/engine/entity	1.849s
+ok  	distributed_world_engine/engine/foundation	2.608s
+ok  	distributed_world_engine/engine/ghost	3.394s
+ok  	distributed_world_engine/engine/interest	3.070s
+ok  	distributed_world_engine/engine/movement	3.498s
+ok  	distributed_world_engine/engine/partition	3.463s
+ok  	distributed_world_engine/engine/profile	3.680s
+ok  	distributed_world_engine/engine/simulation	3.998s
+ok  	distributed_world_engine/engine/spatial	4.455s
+ok  	distributed_world_engine/engine/world	4.441s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	4.348s
+ok  	distributed_world_engine/internal/authority	9.463s
+ok  	distributed_world_engine/internal/authoritykv	14.326s
+ok  	distributed_world_engine/internal/gateway	4.577s
+ok  	distributed_world_engine/internal/meshdir	4.548s
+ok  	distributed_world_engine/internal/meshnode	9.703s
+ok  	distributed_world_engine/internal/meshreplica	4.478s
+ok  	distributed_world_engine/internal/ops	4.117s
+ok  	distributed_world_engine/internal/profilemesh	4.289s
+ok  	distributed_world_engine/internal/telemetry	4.083s
+ok  	distributed_world_engine/internal/workload	4.334s
+ok  	distributed_world_engine/profiles/mmo	3.224s
+ok  	distributed_world_engine/profiles/slg	3.355s
+ok  	distributed_world_engine/protocol/mesh	2.910s
+ok  	distributed_world_engine/tests/chaos	3.223s
+ok  	distributed_world_engine/tests/distributed	2.345s
+ok  	distributed_world_engine/tests/integration	2.743s
+ok  	distributed_world_engine/tools/loadedrecovery	2.724s
+
+go vet ./... (exit 0), Go 1.23.0 build (exit 0)
+go version go1.23.0 darwin/arm64
+
+Python fixture and verifier tests (exit 0)
+......................................................................................................A1 started (volume)
+A1 exited 1
+.............................
+----------------------------------------------------------------------
+Ran 131 tests in 0.425s
+
+OK
+
+make demo (exit 0)
+go run ./cmd/worldd
+{"tick":0,"simulation_time":"0s","aoi":{"reset":true,"changes":[{"kind":"enter","id":2,"version":1,"view":{"ID":2,"Kind":"landmark","Position":{"X":0,"Y":1},"Version":1,"Components":null}}]}}
+{"tick":1,"simulation_time":"1s","aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":2,"view":{"ID":1,"Kind":"rover","Position":{"X":-1,"Y":0},"Version":2,"Components":null}}]}}
+{"tick":2,"simulation_time":"2s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":3,"view":{"ID":1,"Kind":"rover","Position":{"X":1,"Y":0},"Version":3,"Components":null}}]}}
+{"tick":3,"simulation_time":"3s","aoi":{"reset":false,"changes":[{"kind":"leave","id":1,"version":3}]}}
+{"tick":4,"simulation_time":"4s","events":[1],"aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":6,"view":{"ID":1,"Kind":"rover","Position":{"X":0,"Y":0},"Version":6,"Components":null}}]}}
+{"tick":5,"simulation_time":"5s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":7,"view":{"ID":1,"Kind":"rover","Position":{"X":2,"Y":0},"Version":7,"Components":null}}]}}
+go run ./examples/mmo_world
+strike source=west target=east guard-health=90
+tick=0 player=2 x=-1.00 cell=west epoch=1 visible=2
+tick=1 player=2 x=-0.60 cell=west epoch=1 visible=2
+tick=2 player=2 x=-0.20 cell=west epoch=1 visible=2
+tick=3 player=2 x=0.20 cell=east epoch=2 visible=2
+tick=4 player=2 x=0.60 cell=east epoch=2 visible=2
+tick=5 player=2 x=1.00 cell=east epoch=2 visible=2
+go run ./examples/slg_world
+elapsed=0s troop=4 status=marching position=-4.0 committed=-4.0 cell=west epoch=1
+elapsed=500ms troop=4 status=marching position=-3.0 committed=-4.0 cell=west epoch=1
+elapsed=1s troop=4 status=marching position=-2.0 committed=-4.0 cell=west epoch=1
+elapsed=1.5s troop=4 status=marching position=-1.0 committed=-4.0 cell=west epoch=1
+elapsed=2s troop=4 status=marching position=0.0 committed=0.0 cell=east epoch=2
+elapsed=2.5s troop=4 status=marching position=1.0 committed=0.0 cell=east epoch=2
+elapsed=3s troop=4 status=marching position=2.0 committed=0.0 cell=east epoch=2
+elapsed=3.5s troop=4 status=marching position=3.0 committed=0.0 cell=east epoch=2
+elapsed=4s troop=4 status=arrived position=4.0 committed=4.0 cell=east epoch=2
+camera detailed=3 eastern-overview=2
+chunk=(-1,0) cities=1 resources=0 troops=0
+chunk=(0,0) cities=0 resources=1 troops=1
+battle source=east target=west defender-units=20
+
+Directed native prefetch race (exit 0)
+{
+  "source_sha": "9d159274536934279bdd6aa190ebfab707e1337a",
+  "source_clean": true,
+  "command": [
+    "go",
+    "test",
+    "-race",
+    "-count=1",
+    "-v",
+    "-run",
+    "StickyMotionMarkerPrefetch|StickyMotionMarkerDelta",
+    "./internal/authority"
+  ],
+  "go": "go version go1.27.1 darwin/arm64",
+  "etcd": "etcd Version: 3.7.1\nGit SHA: 5e7fd0de9\nGo Version: go1.26.5\nGo OS/Arch: darwin/arm64",
+  "exit_code": 0
+}
+=== RUN   TestStickyMotionMarkerDeltaBaseAndFallbackRevision
+--- PASS: TestStickyMotionMarkerDeltaBaseAndFallbackRevision (0.06s)
+=== RUN   TestStickyMotionMarkerDeltaRetainsSmallFusion
+--- PASS: TestStickyMotionMarkerDeltaRetainsSmallFusion (0.00s)
+=== RUN   TestStickyMotionMarkerDeltaRejectsEqualCountAfterClusterChange
+--- PASS: TestStickyMotionMarkerDeltaRejectsEqualCountAfterClusterChange (0.00s)
+=== RUN   TestStickyMotionMarkerDeltaRejectsLaterExactProofFromAnotherCluster
+--- PASS: TestStickyMotionMarkerDeltaRejectsLaterExactProofFromAnotherCluster (0.02s)
+=== RUN   TestStickyMotionMarkerDeltaUnidentifiedBackendKeepsOrdinaryScope
+--- PASS: TestStickyMotionMarkerDeltaUnidentifiedBackendKeepsOrdinaryScope (0.03s)
+=== RUN   TestNativeStickyMotionMarkerDeltaProvesMovementAndFallsBackForOffload
+--- PASS: TestNativeStickyMotionMarkerDeltaProvesMovementAndFallsBackForOffload (1.08s)
+=== RUN   TestStickyMotionMarkerPrefetchReducesExactRequests
+--- PASS: TestStickyMotionMarkerPrefetchReducesExactRequests (0.07s)
+=== RUN   TestStickyMotionMarkerPrefetchComparesCurrentFences
+--- PASS: TestStickyMotionMarkerPrefetchComparesCurrentFences (0.06s)
+=== RUN   TestStickyMotionMarkerPrefetchKeepsUnidentifiedBackendOnNormalPath
+--- PASS: TestStickyMotionMarkerPrefetchKeepsUnidentifiedBackendOnNormalPath (0.05s)
+=== RUN   TestNativeStickyMotionMarkerPrefetchDiscardsAllRowsOnOffload
+--- PASS: TestNativeStickyMotionMarkerPrefetchDiscardsAllRowsOnOffload (1.35s)
+PASS
+ok  	distributed_world_engine/internal/authority	4.238s
+
+Directed native cluster identity race (exit 0)
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/restart
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/second_compaction
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/unpinned_compaction
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/cancel
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/stale_restart
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/short_header
+=== RUN   TestEtcdListRestartsOnlyCompactedContinuation/oversized_page
+--- PASS: TestEtcdListRestartsOnlyCompactedContinuation (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/restart (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/second_compaction (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/unpinned_compaction (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/cancel (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/stale_restart (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/short_header (0.00s)
+    --- PASS: TestEtcdListRestartsOnlyCompactedContinuation/oversized_page (0.00s)
+=== RUN   TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart
+=== RUN   TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart/continuation
+=== RUN   TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart/after_restart
+=== RUN   TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart/missing
+=== RUN   TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart/same_cluster_restart
+--- PASS: TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart (0.00s)
+    --- PASS: TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart/continuation (0.00s)
+    --- PASS: TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart/after_restart (0.00s)
+    --- PASS: TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart/missing (0.00s)
+    --- PASS: TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart/same_cluster_restart (0.00s)
+=== RUN   TestEtcdIdentifiedExactUsesSameTxnAndReturnsUnsignedCluster
+--- PASS: TestEtcdIdentifiedExactUsesSameTxnAndReturnsUnsignedCluster (0.00s)
+=== RUN   TestEtcdPrefixChangesUsesAtomicUnfilteredCountAndControls
+--- PASS: TestEtcdPrefixChangesUsesAtomicUnfilteredCountAndControls (0.00s)
+=== RUN   TestEtcdPrefixChangesNativeWideStableAndLimited
+--- PASS: TestEtcdPrefixChangesNativeWideStableAndLimited (0.62s)
+PASS
+ok  	distributed_world_engine/internal/authoritykv	2.073s
+=== RUN   TestStickyMotionMarkerDeltaBaseAndFallbackRevision
+--- PASS: TestStickyMotionMarkerDeltaBaseAndFallbackRevision (0.06s)
+=== RUN   TestStickyMotionMarkerDeltaRetainsSmallFusion
+--- PASS: TestStickyMotionMarkerDeltaRetainsSmallFusion (0.00s)
+=== RUN   TestStickyMotionMarkerDeltaRejectsEqualCountAfterClusterChange
+--- PASS: TestStickyMotionMarkerDeltaRejectsEqualCountAfterClusterChange (0.00s)
+=== RUN   TestStickyMotionMarkerDeltaRejectsLaterExactProofFromAnotherCluster
+--- PASS: TestStickyMotionMarkerDeltaRejectsLaterExactProofFromAnotherCluster (0.03s)
+=== RUN   TestStickyMotionMarkerDeltaUnidentifiedBackendKeepsOrdinaryScope
+--- PASS: TestStickyMotionMarkerDeltaUnidentifiedBackendKeepsOrdinaryScope (0.03s)
+=== RUN   TestNativeStickyMotionMarkerDeltaProvesMovementAndFallsBackForOffload
+--- PASS: TestNativeStickyMotionMarkerDeltaProvesMovementAndFallsBackForOffload (1.10s)
+PASS
+ok  	distributed_world_engine/internal/authority	2.739s
+
+Formal three-voter windows and gate exits
+control-a started 2026-11-28T21:54:50+0800
+control-a driver=0 verifier=1 ended=2026-11-28T21:57:55+0800
+prefetch-a started 2026-11-28T21:57:55+0800
+prefetch-a driver=0 verifier=0 ended=2026-11-28T22:00:59+0800
+prefetch-b started 2026-11-28T22:00:59+0800
+prefetch-b driver=0 verifier=0 ended=2026-11-28T22:04:01+0800
+control-b started 2026-11-28T22:04:01+0800
+control-b driver=0 verifier=1 ended=2026-11-28T22:07:03+0800
+ValueError: A1: fixed-offer rounds incomplete
+A1 node-6 18.824 Hz; inputs=24000; motion_rows=2239471; gate_exit=0; leader=capacity-1
+  capacity-0 follower wal_fsync: n=32162 mean=2.544 ms p99=(0.004, 0.008] s; backend_commit: n=1134 mean=8.634 ms p99=(0.016, 0.032] s
+  capacity-1 leader wal_fsync: n=35444 mean=2.216 ms p99=(0.004, 0.008] s; backend_commit: n=1138 mean=8.497 ms p99=(0.016, 0.032] s
+  capacity-2 follower wal_fsync: n=32159 mean=2.555 ms p99=(0.004, 0.008] s; backend_commit: n=1138 mean=8.854 ms p99=(0.032, 0.064] s
+A1 node-6 18.162 Hz; inputs=24000; motion_rows=2158226; gate_exit=0; leader=capacity-1
+  capacity-0 follower wal_fsync: n=30787 mean=2.596 ms p99=(0.004, 0.008] s; backend_commit: n=1137 mean=9.267 ms p99=(0.032, 0.064] s
+  capacity-1 leader wal_fsync: n=34070 mean=2.255 ms p99=(0.004, 0.008] s; backend_commit: n=1132 mean=9.925 ms p99=(0.032, 0.064] s
+  capacity-2 follower wal_fsync: n=30885 mean=2.595 ms p99=(0.004, 0.008] s; backend_commit: n=1132 mean=9.958 ms p99=(0.032, 0.064] s
+A1 node-2 17.682 Hz; inputs=24000; motion_rows=2104780; gate_exit=1; leader=capacity-0
+  capacity-0 leader wal_fsync: n=34592 mean=2.239 ms p99=(0.004, 0.008] s; backend_commit: n=1140 mean=9.194 ms p99=(0.016, 0.032] s
+  capacity-1 follower wal_fsync: n=31591 mean=2.564 ms p99=(0.004, 0.008] s; backend_commit: n=1138 mean=8.871 ms p99=(0.016, 0.032] s
+  capacity-2 follower wal_fsync: n=31573 mean=2.570 ms p99=(0.004, 0.008] s; backend_commit: n=1138 mean=8.604 ms p99=(0.016, 0.032] s
+
+Independent raw cadence and count reconciliation
+control-a rounds=24/24 overran_slot=1 input=24000 errors=0 min_hz=17.974088091493 marker_range_mean_median_ms=7.026159827315
+  attempted_reads=14908 canonical_requests=30111 changed_rows=318 failures=0 fallback_reads=7 full_rows=8832 handoffs=0 motion_rows=2138739 prefetch_attempted_reads=0 prefetch_requested_rows=0 prefetch_reused_rows=0 proved_reads=14901
+  input {'p50': 47188229, 'p95': 82095681, 'p99': 120902934, 'p99_9': 583966579, 'max': 659457288}
+  observation_frame {'p50': 193140607, 'p95': 237234023, 'p99': 269328261, 'p99_9': 269328261, 'max': 269328261}
+prefetch-a rounds=24/24 overran_slot=0 input=24000 errors=0 min_hz=18.824383463244 marker_range_mean_median_ms=8.113219556244
+  attempted_reads=15632 canonical_requests=15895 changed_rows=318 failures=0 fallback_reads=7 full_rows=8832 handoffs=0 motion_rows=2239471 prefetch_attempted_reads=15625 prefetch_requested_rows=1000000 prefetch_reused_rows=1000000 proved_reads=15625
+  input {'p50': 42278344, 'p95': 72518828, 'p99': 102604395, 'p99_9': 351425364, 'max': 689669616}
+  observation_frame {'p50': 168380374, 'p95': 269628307, 'p99': 286313802, 'p99_9': 286313802, 'max': 286313802}
+prefetch-b rounds=24/24 overran_slot=0 input=24000 errors=0 min_hz=18.161850991043 marker_range_mean_median_ms=8.652975013278
+  attempted_reads=15065 canonical_requests=15347 changed_rows=315 failures=0 fallback_reads=7 full_rows=8832 handoffs=0 motion_rows=2158226 prefetch_attempted_reads=15058 prefetch_requested_rows=963712 prefetch_reused_rows=963712 proved_reads=15058
+  input {'p50': 45197290, 'p95': 79787135, 'p99': 115140296, 'p99_9': 411779954, 'max': 660250375}
+  observation_frame {'p50': 192899178, 'p95': 661498342, 'p99': 796947841, 'p99_9': 796947841, 'max': 796947841}
+control-b rounds=24/24 overran_slot=0 input=24000 errors=0 min_hz=17.681730527380 marker_range_mean_median_ms=7.305913248000
+  attempted_reads=14689 canonical_requests=29640 changed_rows=314 failures=0 fallback_reads=7 full_rows=8832 handoffs=0 motion_rows=2104780 prefetch_attempted_reads=0 prefetch_requested_rows=0 prefetch_reused_rows=0 proved_reads=14682
+  input {'p50': 48918975, 'p95': 78998110, 'p99': 101252288, 'p99_9': 573489928, 'max': 746798360}
+  observation_frame {'p50': 210980610, 'p95': 344335304, 'p99': 409793852, 'p99_9': 409793852, 'max': 409793852}

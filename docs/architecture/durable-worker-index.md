@@ -139,3 +139,25 @@ Etcd 测试使用原生进程验证精确多 Key 读取顺序、缺失 Key 和�
 游标在证实集合后推进。后续规范行读取及投影发布仍沿用版本、成员、拓扑与修改边界。Watch 断连、压缩、超时或耗尽预算时，当前轮使用现有的标记增量和全量回读路径。后续从完整的线性一致初态重建游标。发现真实集群标识变化时停止该 Worker 的工作集采样，避免沿用旧集群缓存。可通过 `dwe_world_work_tick_marker_watch_total` 核对尝试、证明、回退及实际观察到的删除。
 
 该选项依赖存储到 Worker 的双向流。回环直连测到了可重复的 HTTP/1.1 显式进度，代理和跨主机环境仍需验证。 [实测与复现](../benchmark/phase-9-event-marker-watch.md)
+
+## 独立权威的运动标记增量与预读
+
+使用持久固定独立权威的 Fixed Tick 或 Hybrid 世界，可以在 Mesh JSON 中启用下列开关。两项运动标记选项的默认值为 false。
+
+```json
+{
+  "durable_sticky_ownership": true,
+  "scoped_work_index": true,
+  "revisioned_work_index": true,
+  "fused_work_tick_read": true,
+  "revision_hinted_work_tick_read": true,
+  "sticky_motion_marker_delta": true,
+  "sticky_motion_marker_prefetch": true
+}
+```
+
+当热行超出融合预算，Worker 可使用一次一致事务读取标记总数与有界的新增或修改集合。当前集合包含在完整基线与增量键的并集中，实时总数证明是否相等。离开、超预算或缺少证明时完整重读。只有同一集群的全量页、增量和精确读取可以组合。观测到不同集群身份时停止该采样句柄，未消费的拓扑证明也失效。集群切换按离线恢复步骤执行。 [部署恢复](../../deployments/ha/README.md)
+
+开启预读后，Worker 在同一标记增量事务中携带最多 64 个已知热行的规范键。标记证明通过后，仅重用仍在已证明工作集、匹配当前实体权威的有效行。缺失或不可用的候选按普通精确读取执行。成员和拓扑在后续精确事务中读取。持久提交比较当前规范记录、成员、拓扑及模式围栏。存储后端需要声明带集群身份的快照读取能力，缺少此能力时执行常规路径。
+
+`dwe_world_work_tick_marker_delta_total` 记录标记证明与全量回读，`dwe_world_work_tick_marker_prefetch_total` 记录尝试、请求行和复用行，`dwe_world_work_tick_sample_items_total` 的 `canonical_requests` 记录证明之后的独立精确读取事务。监测时同时观察批量帧和输入尾延迟。 [ADR](../adr/0033-identified-sticky-canonical-prefetch.md) · [正式对照](../benchmark/phase-9-mmo-sticky-marker-prefetch.md)

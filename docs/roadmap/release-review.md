@@ -8,6 +8,8 @@
 
 固定独立权威的本机标准 SLG 建档 110,000 实体，完成计划轮次，最慢成功 Tick 为 19.847426 Hz，通过 18 Hz 门槛。同一构建的标准 MMO 对照完成各组的固定供给，空间跟随和固定独立权威的最慢成功 Tick 分别为 13.020910 Hz 和 17.494647 Hz，均低于 18 Hz。计数及节拍已用两种方式验证。独立物理节点、多故障域和生产 RPO/RTO 待部署环境验收。 [标准 SLG](../benchmark/phase-9-slg-standard-sticky.md) · [标准 MMO](../benchmark/phase-9-mmo-sticky-pair.md)
 
+显式启用标记增量和规范行预读后，10,000 实体 MMO 的两个本机窗口均按时完成固定供给，最慢成功 Tick 为 18.824383 Hz 和 18.161851 Hz，通过 18 Hz 门槛。第二个预读窗口的批量观察帧尾延迟较高。两次结果已用两种方式验证。 [预读对照](../benchmark/phase-9-mmo-sticky-marker-prefetch.md)
+
 独立权威、显式移交、备用接管与可选边界发布的组合通过全库原生进程回归。测试分别加载静态障碍前和独立权威前的旧 Worker。短竞态、定向原生竞态、静态检查及最低 Go 版本构建通过。 [组合回归](../benchmark/phase-9-sticky-composed-regression.txt) · [备用接管](../benchmark/phase-9-durable-sticky-standby.txt)
 
 | 验收项 | 当前证据 |
@@ -178,3 +180,5 @@
 - 标准 MMO 的固定独立权威标记增量对照中，两次增量运行按时完成 24 轮和 24,000 次输入。最慢成功 Tick 为 18.794145 Hz 与 17.990125 Hz。研究分支保留同一集群的容量证据。两次基线各有一轮超出时隙，固定供给门槛未通过。数据已用两种方式验证。 [正反序对照](../benchmark/phase-9-mmo-sticky-marker-delta.md)
 
 - 存储集群身份校验后的 MMO 增量对照中，三个窗口均完成按时供给，最慢成功 Tick 依次为 18.007376 Hz、16.099068 Hz 和 17.579348 Hz。受控响应验证更换存储集群后的基线失效。候选保留研究分支，数据已用两种方式验证。 [补强后的对照](../benchmark/phase-9-mmo-sticky-cluster-guard.md)
+
+- 标记增量及有界规范行预读随发布分支提供显式开关。正反序固定供给、原生 etcd 竞态、旧 Worker 兼容和全库进程回归已核对。跨物理节点及生产尾延迟须按实际部署验证。 [运行契约](../architecture/durable-worker-index.md#独立权威的运动标记增量与预读) · [过程证据](../benchmark/phase-9-mmo-sticky-marker-prefetch.txt)

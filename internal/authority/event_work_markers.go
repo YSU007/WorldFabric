@@ -46,6 +46,11 @@ func (w *WorkIndex) readEventMarkerDelta(ctx context.Context, prefix string, nod
 	}
 	stats.MarkerDeltaAttempts++
 	keys := []string{w.store.memberKey(node), w.store.topologyKey()}
+	probes := w.takeEventDepartureProbes(base)
+	for _, probe := range probes {
+		keys = append(keys, probe.key)
+	}
+	stats.MarkerDepartureChecks += len(probes)
 	started := time.Now()
 	snapshot, err := backend.ListPrefixChanges(ctx, prefix, base.revision, maxEventMarkerChanges, keys)
 	stats.MarkerRead += time.Since(started)
@@ -85,7 +90,16 @@ func (w *WorkIndex) readEventMarkerDelta(ctx context.Context, prefix string, nod
 		stats.MarkerDeltaFallbacks++
 		return result, nil
 	}
-	rows, proved := unionWorkMarkers(base.rows, changes, snapshot.Total)
+	prior := base.rows
+	if len(probes) != 0 {
+		var removed int
+		prior, snapshot.Exact, removed, err = proveEventMarkerDepartures(prefix, base, changes, snapshot, probes, keys[:2])
+		if err != nil {
+			return result, err
+		}
+		stats.MarkerDeparturesProvedAbsent += removed
+	}
+	rows, proved := unionWorkMarkers(prior, changes, snapshot.Total)
 	if !proved {
 		stats.MarkerDeltaFallbacks++
 		return result, nil

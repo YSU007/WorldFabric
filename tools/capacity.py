@@ -115,6 +115,8 @@ def mesh_config(count, scenario, args):
         config["work_cache_rows"] = cache_rows
     if scenario == "slg" and getattr(args, "event_work_marker_delta", False):
         config["event_work_marker_delta"] = True
+        if getattr(args, "event_work_marker_departures", False):
+            config["event_work_marker_departures"] = True
     return config
 
 
@@ -311,6 +313,8 @@ def run_case(args, scenario, workers, binaries):
                     report["work_cache_rows"] = settings["work_cache_rows"]
                 if settings.get("event_work_marker_delta"):
                     report["event_work_marker_delta"] = True
+                if settings.get("event_work_marker_departures"):
+                    report["event_work_marker_departures"] = True
                 if "hybrid_event_interval" in settings or "work_cache_rows" in settings or "event_work_marker_delta" in settings:
                     (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
@@ -378,6 +382,8 @@ def main():
                         help="override the revisioned Worker cold cache row limit (1–16384, 0 uses the default)")
     parser.add_argument("--event-work-marker-delta", action="store_true",
                         help="prove complete SLG work markers using bounded deltas (requires --revisioned-work-index)")
+    parser.add_argument("--event-work-marker-departures", action="store_true",
+                        help="prove absent SLG departure markers (requires --event-work-marker-delta)")
     parser.add_argument("--fused-work-tick-read", action="store_true",
                         help="combine bounded work-index and authority reads (requires --revisioned-work-index)")
     parser.add_argument("--revision-hinted-work-tick-read", action="store_true",
@@ -416,6 +422,8 @@ def main():
         parser.error("--work-cache-rows must be zero or 1–16384 with --revisioned-work-index")
     if args.event_work_marker_delta and ("slg" not in args.scenarios or not args.revisioned_work_index):
         parser.error("--event-work-marker-delta requires an SLG scenario with --revisioned-work-index")
+    if args.event_work_marker_departures and not args.event_work_marker_delta:
+        parser.error("--event-work-marker-departures requires --event-work-marker-delta")
     if args.fused_work_tick_read and not args.revisioned_work_index:
         parser.error("--fused-work-tick-read requires --revisioned-work-index")
     if args.revision_hinted_work_tick_read and not args.fused_work_tick_read:

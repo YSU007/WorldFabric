@@ -110,6 +110,15 @@ func TestConfigEventWorkMarkerDeltaRequiresRevisionedEventMode(t *testing.T) {
 	if _, err := config.Layout(); err == nil {
 		t.Fatal("accepted the event-only marker delta in a motion-capable mode")
 	}
+	config.SimulationMode = simulation.EventDriven
+	config.EventWorkMarkerDelta, config.EventWorkMarkerDepartures = false, true
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("accepted exact departure probes outside the event marker delta")
+	}
+	config.EventWorkMarkerDelta = true
+	if _, err := config.Layout(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestConfigBoundsRevisionedCacheRows(t *testing.T) {

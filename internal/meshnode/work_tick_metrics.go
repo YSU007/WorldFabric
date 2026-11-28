@@ -19,6 +19,8 @@ type workTickSampleMetrics struct {
 	markerDeltaAttempts, markerDeltaProofs       atomic.Uint64
 	markerDeltaFallbacks, markerDeltaRows        atomic.Uint64
 	fullMarkerRows                               atomic.Uint64
+
+	markerDepartureChecks, markerDeparturesProvedAbsent atomic.Uint64
 }
 
 func (m *workTickSampleMetrics) observeFusion(stats authority.WorkTickSampleStats) {
@@ -58,6 +60,10 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 	m.markerDeltaFallbacks.Add(uint64(stats.MarkerDeltaFallbacks))
 	m.markerDeltaRows.Add(uint64(stats.MarkerDeltaRows))
 	m.fullMarkerRows.Add(uint64(stats.FullMarkerRows))
+	if stats.MarkerDepartureChecks > 0 {
+		m.markerDepartureChecks.Add(uint64(stats.MarkerDepartureChecks))
+		m.markerDeparturesProvedAbsent.Add(uint64(stats.MarkerDeparturesProvedAbsent))
+	}
 	if topologyAttempted {
 		if topologyFromProof {
 			m.topologyProof.Add(1)
@@ -105,10 +111,12 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 	fmt.Fprintf(out, "%s{kind=\"candidate_rows\"} %d\n", hints, m.revisionHintCandidates.Load())
 	fmt.Fprintf(out, "%s{kind=\"verified_rows\"} %d\n", hints, m.revisionHintVerified.Load())
 
-	io.WriteString(out, "# HELP "+markerDelta+" Event marker proof outcomes and marker rows returned by delta and ordinary prefix reads.\n# TYPE "+markerDelta+" counter\n")
+	io.WriteString(out, "# HELP "+markerDelta+" Event marker proof outcomes, prefix rows and exact departure checks.\n# TYPE "+markerDelta+" counter\n")
 	fmt.Fprintf(out, "%s{kind=\"attempted_reads\"} %d\n", markerDelta, m.markerDeltaAttempts.Load())
 	fmt.Fprintf(out, "%s{kind=\"proved_reads\"} %d\n", markerDelta, m.markerDeltaProofs.Load())
 	fmt.Fprintf(out, "%s{kind=\"fallback_reads\"} %d\n", markerDelta, m.markerDeltaFallbacks.Load())
 	fmt.Fprintf(out, "%s{kind=\"changed_rows\"} %d\n", markerDelta, m.markerDeltaRows.Load())
 	fmt.Fprintf(out, "%s{kind=\"full_rows\"} %d\n", markerDelta, m.fullMarkerRows.Load())
+	fmt.Fprintf(out, "%s{kind=\"departure_checks\"} %d\n", markerDelta, m.markerDepartureChecks.Load())
+	fmt.Fprintf(out, "%s{kind=\"departures_proved_absent\"} %d\n", markerDelta, m.markerDeparturesProvedAbsent.Load())
 }

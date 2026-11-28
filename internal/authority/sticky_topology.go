@@ -32,6 +32,17 @@ func OpenStickyTopologyWithStandbys(ctx context.Context, kv authoritykv.Store, n
 	return openStickyTopology(ctx, kv, namespace, requested, standbys, false)
 }
 
+// OpenStickyGeometryTopologyWithStandbys provisions or opens a fresh
+// namespace with owner-preserving boundary edits and same-Cell failover.
+func OpenStickyGeometryTopologyWithStandbys(ctx context.Context, kv authoritykv.Store, namespace string,
+	requested mesh.Topology, standbys []mesh.Standby,
+) (*Store, error) {
+	if len(standbys) == 0 {
+		return nil, ErrConflict
+	}
+	return openStickyTopology(ctx, kv, namespace, requested, standbys, true)
+}
+
 func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace string,
 	requested mesh.Topology, standbys []mesh.Standby, geometry bool,
 ) (*Store, error) {
@@ -45,28 +56,30 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 	if err != nil {
 		return nil, err
 	}
-	topologyWrite, err := s.topologyWrite(base)
-	if err != nil {
-		return nil, err
-	}
 	modeKey := s.placementModeKey()
 	keys := []string{modeKey, s.topologyKey(), s.nextIDKey()}
 	modeValue := []byte(stickyPlacementMode)
 	var policy *stickyStandbyPolicy
-	if geometry {
-		modeValue, err = stickyGeometryMarker(base)
-		if err != nil {
-			return nil, err
-		}
-	} else if len(standbys) != 0 {
+	switch {
+	case len(standbys) != 0:
 		policy, err = makeStickyStandbyPolicy(base, standbys)
 		if err != nil {
 			return nil, err
 		}
-		modeValue, err = policy.descriptor()
-		if err != nil {
-			return nil, err
+		if geometry {
+			policy.Mode = stickyGeometryStandbyMode
 		}
+		modeValue, err = policy.descriptor()
+	case geometry:
+		modeValue, err = stickyGeometryMarker(base)
+	}
+	if err != nil {
+		return nil, err
+	}
+	s.stickyStandby = policy
+	topologyWrite, err := s.topologyWrite(base)
+	if err != nil {
+		return nil, err
 	}
 	writes := []authoritykv.Write{topologyWrite, {Key: modeKey, Data: modeValue}}
 	for {
@@ -123,17 +136,21 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 }
 
 func matchesStickyLayout(live topologySnapshot, modeRevision int64, base mesh.Topology, policy *stickyStandbyPolicy, geometry bool) bool {
-	if !live.StickyOwnership || live.stickyGeometry != geometry || live.revision < modeRevision {
+	combined := geometry && policy != nil
+	if !live.StickyOwnership || live.stickyGeometry != geometry || live.stickyGeometryStandby != combined || live.revision < modeRevision {
 		return false
 	}
-	if geometry && live.Version > 1 {
-		_, err := live.Layout()
-		return err == nil && live.revision > modeRevision && live.Bounds == base.Bounds &&
-			slices.Equal(live.MotionBarriers, base.MotionBarriers) && sameStickyOwners(live.Assignments, base.Assignments)
-	}
-	if policy == nil || live.Version == 1 {
+	if live.Version == 1 || (!geometry && policy == nil) {
 		return live.revision == modeRevision && live.Version == 1 && live.Bounds == base.Bounds &&
 			slices.Equal(live.Assignments, base.Assignments) && slices.Equal(live.MotionBarriers, base.MotionBarriers)
 	}
-	return live.revision > modeRevision && policy.authorizes(live.Topology)
+	if live.revision <= modeRevision || (policy != nil && !policy.authorizes(live.Topology)) {
+		return false
+	}
+	if !geometry {
+		return true
+	}
+	_, err := live.Layout()
+	return err == nil && live.Bounds == base.Bounds && slices.Equal(live.MotionBarriers, base.MotionBarriers) &&
+		(combined || sameStickyOwners(live.Assignments, base.Assignments))
 }

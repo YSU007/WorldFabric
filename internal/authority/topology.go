@@ -26,10 +26,11 @@ const (
 
 type topologySnapshot struct {
 	mesh.Topology
-	revision       int64
-	admission      *topologyAdmission
-	motion         movement.Constraint
-	stickyGeometry bool
+	revision              int64
+	admission             *topologyAdmission
+	motion                movement.Constraint
+	stickyGeometry        bool
+	stickyGeometryStandby bool
 }
 
 type topologyAdmission struct {
@@ -52,6 +53,10 @@ type stickyTopologyRecord struct {
 
 type stickyGeometryTopologyRecord struct {
 	Topology topologyRecord `json:"sticky_geometry_topology"`
+}
+
+type stickyGeometryStandbyTopologyRecord struct {
+	Topology topologyRecord `json:"sticky_geometry_standby_topology"`
 }
 
 type compiledTopologyMotion struct {
@@ -82,16 +87,17 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 	}
 	var stored struct {
 		topologyRecord
-		Kinematic      json.RawMessage `json:"kinematic_topology"`
-		Sticky         json.RawMessage `json:"sticky_topology"`
-		StickyGeometry json.RawMessage `json:"sticky_geometry_topology"`
+		Kinematic             json.RawMessage `json:"kinematic_topology"`
+		Sticky                json.RawMessage `json:"sticky_topology"`
+		StickyGeometry        json.RawMessage `json:"sticky_geometry_topology"`
+		StickyGeometryStandby json.RawMessage `json:"sticky_geometry_standby_topology"`
 	}
 	if err := json.Unmarshal(row.Data, &stored); err != nil {
 		return topologySnapshot{}, fmt.Errorf("decode topology record: %w", err)
 	}
 	live := stored.topologyRecord
 	var payload json.RawMessage
-	for _, candidate := range [...]json.RawMessage{stored.Kinematic, stored.Sticky, stored.StickyGeometry} {
+	for _, candidate := range [...]json.RawMessage{stored.Kinematic, stored.Sticky, stored.StickyGeometry, stored.StickyGeometryStandby} {
 		if candidate == nil {
 			continue
 		}
@@ -112,13 +118,14 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 	if live.Version == 0 || live.GeometryVersion > live.Version || row.Revision <= 0 || len(live.Assignments) == 0 || !live.Bounds.Valid() {
 		return topologySnapshot{}, errors.New("invalid stored topology")
 	}
-	if stored.Sticky != nil || stored.StickyGeometry != nil {
-		geometry := uint64(1)
-		if stored.StickyGeometry != nil {
-			geometry = live.Version
+	combined := stored.StickyGeometryStandby != nil
+	mutable := combined || stored.StickyGeometry != nil
+	if stored.Sticky != nil || mutable {
+		validGeometry := live.EffectiveGeometryVersion() == 1
+		if mutable {
+			validGeometry = live.GeometryVersion > 0 && (combined || live.GeometryVersion == live.Version)
 		}
-		if !live.StickyOwnership || live.EffectiveGeometryVersion() != geometry ||
-			(stored.StickyGeometry != nil && live.GeometryVersion == 0) || live.Admission != nil ||
+		if !live.StickyOwnership || !validGeometry || live.Admission != nil ||
 			len(live.Assignments) > mesh.MaxStickyAssignments ||
 			(live.Version == 1 && live.ChangeID != "") || (live.Version > 1 && !validName(live.ChangeID)) {
 			return topologySnapshot{}, errors.New("invalid stored sticky topology")
@@ -141,7 +148,7 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 		}
 	}
 	return topologySnapshot{Topology: live.Topology, revision: row.Revision, admission: live.Admission, motion: motion,
-		stickyGeometry: stored.StickyGeometry != nil}, nil
+		stickyGeometry: mutable, stickyGeometryStandby: combined}, nil
 }
 
 func (s *Store) compileStoredMotion(topology mesh.Topology) (movement.Constraint, error) {
@@ -642,7 +649,9 @@ func (s *Store) topologyRecordWrite(t mesh.Topology, admission *topologyAdmissio
 	live := topologyRecord{Topology: t, Admission: admission}
 	var data []byte
 	var err error
-	if t.StickyOwnership && s.stickyGeometry {
+	if t.StickyOwnership && s.hasStickyGeometryStandby() {
+		data, err = json.Marshal(stickyGeometryStandbyTopologyRecord{Topology: live})
+	} else if t.StickyOwnership && s.stickyGeometry {
 		data, err = json.Marshal(stickyGeometryTopologyRecord{Topology: live})
 	} else if t.StickyOwnership {
 		data, err = json.Marshal(stickyTopologyRecord{Topology: live})

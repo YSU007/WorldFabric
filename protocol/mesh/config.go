@@ -259,8 +259,8 @@ func (c Config) Layout() (*partition.Fixed, error) {
 			return nil, err
 		}
 	}
-	if c.DurableStickyGeometry && (!c.DurableStickyOwnership || len(c.Standby) != 0) {
-		return nil, errors.New("durable_sticky_geometry requires durable_sticky_ownership without standby nodes")
+	if c.DurableStickyGeometry && !c.DurableStickyOwnership {
+		return nil, errors.New("durable_sticky_geometry requires durable_sticky_ownership")
 	}
 	if c.DurableStickyOwnership {
 		if c.BoundaryGhostMargin != 0 || c.BalanceInterval != 0 {

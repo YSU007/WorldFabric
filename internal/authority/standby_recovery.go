@@ -209,7 +209,11 @@ func (s *Store) prepareStandbyRecovery(ctx context.Context, plan mesh.TopologyPl
 	}
 	sourceKey, leaseKey, targetKey := s.memberKey(failed), s.leasedMemberKey(failed), s.memberKey(target.Node)
 	reads := exactRead{kv: s.kv}
-	if err := reads.load(ctx, sourceKey, leaseKey, targetKey); err != nil {
+	keys := []string{sourceKey, leaseKey, targetKey}
+	if s.hasStickyGeometryStandby() {
+		keys = append(keys, s.stickyOffloadKey(), s.geometryKey())
+	}
+	if err := reads.load(ctx, keys...); err != nil {
 		return err
 	}
 	_, present, err := reads.get(ctx, sourceKey)
@@ -251,6 +255,21 @@ func (s *Store) prepareStandbyRecovery(ctx context.Context, plan mesh.TopologyPl
 	checks := []authoritykv.Check{
 		s.topologyCheck(live), {Key: s.standbyRecoveryKey()}, {Key: fence}, {Key: s.topologyReceiptKey(plan.ID)},
 		{Key: sourceKey}, {Key: leaseKey, Revision: sourceLease.Revision}, {Key: targetKey, Revision: memberValue.Revision}, schema,
+	}
+	if s.hasStickyGeometryStandby() {
+		// Reserving blocks new offloads. A pre-existing offload still
+		// has to settle or be aborted by the failed source's page.
+		slot, _, err := reads.get(ctx, s.stickyOffloadKey())
+		if err != nil {
+			return err
+		}
+		if _, staged, err := reads.get(ctx, s.geometryKey()); err != nil {
+			return err
+		} else if staged {
+			return ErrFrozen
+		}
+		checks = append(checks, authoritykv.Check{Key: s.stickyOffloadKey(), Revision: slot.Revision},
+			authoritykv.Check{Key: s.geometryKey()})
 	}
 	return s.commitStandby(ctx, checks, []authoritykv.Write{progress, {Key: fence, Data: []byte(plan.ID)}})
 }
@@ -302,6 +321,9 @@ func (s *Store) standbyStepState(ctx context.Context, recovery standbyRecovery, 
 		{Key: s.memberKey(recovery.Failed)},
 		{Key: s.leasedMemberKey(recovery.Failed), Revision: recovery.SourceLease},
 		{Key: targetKey, Revision: value.Revision},
+	}
+	if s.hasStickyGeometryStandby() {
+		checks = append(checks, authoritykv.Check{Key: s.geometryKey()})
 	}
 	if recovery.Scan != standbyScanLegacy {
 		schema, phase, err := s.workSchema(ctx)
@@ -439,6 +461,11 @@ func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, mem
 			return err
 		}
 		if inProgress(r.Migration) {
+			if s.hasStickyGeometryStandby() {
+				if err := s.releaseStickyOffload(ctx, s.kv.Get, r.Authority.Entity, r.Migration.ID, &checks, &writes); err != nil {
+					return err
+				}
+			}
 			r.Migration.Stage = Aborted
 			writes, err = s.addMigrationOutcome(writes, r)
 			if err != nil {

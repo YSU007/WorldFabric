@@ -92,6 +92,9 @@ func (s *Store) begin(ctx context.Context, actor mesh.Identity, expected Record,
 	if s.stickyGeometry {
 		keys = append(keys, s.stickyOffloadKey())
 	}
+	if s.hasStickyGeometryStandby() {
+		keys = append(keys, s.standbyRecoveryKey(), s.geometryKey())
+	}
 	if request.Key != nil {
 		keys = append(keys, s.receiptKey(id, request.Key.ID))
 	}
@@ -164,6 +167,16 @@ func (s *Store) begin(ctx context.Context, actor mesh.Identity, expected Record,
 
 		checks := []authoritykv.Check{
 			s.recordCheck(current), sourceCheck, targetCheck, {Key: migrationKey, Revision: 0}, s.topologyCheck(topology),
+		}
+		if s.hasStickyGeometryStandby() {
+			for _, key := range [...]string{s.standbyRecoveryKey(), s.geometryKey()} {
+				if _, found, err := reads.get(ctx, key); err != nil {
+					return Record{}, err
+				} else if found {
+					return Record{}, ErrFrozen
+				}
+				checks = append(checks, authoritykv.Check{Key: key})
+			}
 		}
 		if request.Key != nil {
 			receipt, found, err := s.readOperationReceipt(ctx, reads.get, id, *request.Key)

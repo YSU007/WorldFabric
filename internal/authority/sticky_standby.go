@@ -9,7 +9,14 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
-const stickyStandbyMode = "sticky-standby-v1"
+const (
+	stickyStandbyMode         = "sticky-standby-v1"
+	stickyGeometryStandbyMode = "sticky-geometry-standby-v1"
+)
+
+func (s *Store) hasStickyGeometryStandby() bool {
+	return s.stickyGeometry && s.stickyStandby != nil
+}
 
 // stickyStandbyPolicy is the immutable namespace descriptor. Routing
 // publications may select another member of a Cell's configured cohort.
@@ -45,13 +52,14 @@ func (p *stickyStandbyPolicy) descriptor() ([]byte, error) {
 }
 
 func (p *stickyStandbyPolicy) authorizes(t mesh.Topology) bool {
-	if !t.StickyOwnership || t.Bounds != p.Bounds || t.EffectiveGeometryVersion() != 1 ||
+	mutable := p.Mode == stickyGeometryStandbyMode
+	if !t.StickyOwnership || t.Bounds != p.Bounds || (!mutable && t.EffectiveGeometryVersion() != 1) ||
 		!slices.Equal(t.MotionBarriers, p.MotionBarriers) || len(t.Assignments) != len(p.Primaries) {
 		return false
 	}
 	for i, current := range t.Assignments {
 		primary := p.Primaries[i]
-		if current.Cell != primary.Cell || current.Bounds != primary.Bounds {
+		if current.Cell != primary.Cell || (!mutable && current.Bounds != primary.Bounds) {
 			return false
 		}
 		if current.Node == primary.Node && current.Zone == primary.Zone {

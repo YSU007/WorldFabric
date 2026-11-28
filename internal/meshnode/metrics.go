@@ -99,6 +99,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	if n.config.DurableEventTimerTargetFinalize {
 		c.timerTargetFinalize.writeMetrics(out)
 	}
+	if n.config.EventDeadlinePagedProjection {
+		c.eventProjection.writeMetrics(out)
+	}
 	if n.config.DurableHandoffBatch {
 		c.writeHandoffBatchStageMetrics(out)
 	}

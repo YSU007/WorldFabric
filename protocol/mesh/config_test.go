@@ -157,6 +157,7 @@ func TestConfigEventDeadlineIndexRequiresSettledEventCache(t *testing.T) {
 	if _, err := config.Layout(); err != nil {
 		t.Fatal(err)
 	}
+	config.EventDeadlinePagedProjection = true
 	config.WorkerTickCatchup = true
 	if _, err := config.Layout(); err != nil {
 		t.Fatal(err)
@@ -165,7 +166,14 @@ func TestConfigEventDeadlineIndexRequiresSettledEventCache(t *testing.T) {
 	if _, err := config.Layout(); err == nil || !strings.Contains(err.Error(), "worker_tick_catchup") {
 		t.Fatalf("catch-up without the V5 deadline index: %v", err)
 	}
+	config.WorkerTickCatchup = false
+	if _, err := config.Layout(); err == nil || !strings.Contains(err.Error(), "event_deadline_paged_projection") {
+		t.Fatalf("paged projection without the V5 deadline index: %v", err)
+	}
 	config.EventDeadlineWorkIndex = true
+	if _, err := config.Layout(); err != nil {
+		t.Fatal(err)
+	}
 	config.SimulationMode = simulation.Hybrid
 	if _, err := config.Layout(); err == nil {
 		t.Fatal("accepted deadline indexing in a motion-capable simulation")

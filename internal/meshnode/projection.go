@@ -91,7 +91,7 @@ func (n *Node) installAt(records []authority.Record, indexed []foundation.Entity
 			return err
 		}
 	}
-	if n.config.EventDeadlineWorkIndex && indexed == nil && horizon == 0 {
+	if n.config.EventDeadlinePagedProjection && indexed == nil && horizon == 0 {
 		return n.installProjectionPatch(records)
 	}
 	changed := false
@@ -205,10 +205,12 @@ func (n *Node) installProjectionPatch(records []authority.Record) error {
 				previous = makeProjectionPages(snapshot.replicas)
 			}
 		}
-		next = &publishedProjection{pages: patchProjectionPages(previous, patch)}
+		pages, rebuiltPages, copiedRows := patchProjectionPages(previous, patch)
+		next = &publishedProjection{pages: pages}
 		if err := n.feed.ApplyChanges(patch); err != nil {
 			return err
 		}
+		n.load.eventProjection.observe(len(patch), rebuiltPages, copiedRows)
 	}
 	for id, projection := range pending {
 		n.known[id] = projection
@@ -233,8 +235,9 @@ func makeProjectionPages(replicas []ghost.Replica) []projectionPage {
 	return pages
 }
 
-func patchProjectionPages(previous []projectionPage, patch []mesh.ReplicaChange) []projectionPage {
+func patchProjectionPages(previous []projectionPage, patch []mesh.ReplicaChange) ([]projectionPage, int, int) {
 	next := make([]projectionPage, 0, len(previous))
+	var rebuiltPages, copiedRows int
 	for len(patch) != 0 {
 		number := projectionPageNumber(patch[0].ID)
 		end := 1
@@ -249,12 +252,14 @@ func patchProjectionPages(previous []projectionPage, patch []mesh.ReplicaChange)
 			at++
 		}
 		merged := patchProjectionPage(rows, patch[:end])
+		rebuiltPages++
+		copiedRows += len(merged)
 		if len(merged) != 0 {
 			next = append(next, projectionPage{number: number, replicas: merged})
 		}
 		previous, patch = previous[at:], patch[end:]
 	}
-	return append(next, previous...)
+	return append(next, previous...), rebuiltPages, copiedRows
 }
 
 func patchProjectionPage(previous []ghost.Replica, patch []mesh.ReplicaChange) []ghost.Replica {

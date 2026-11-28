@@ -11,13 +11,21 @@ import capacity
 
 class CapacitySLGPolicyTests(unittest.TestCase):
     def test_cache_flags_reach_durable_slg_configuration_and_report(self):
-        options = ((False, False, False, False, False, False, False), (True, False, False, False, False, False, False),
-                   (True, True, False, False, False, False, False), (True, True, True, False, False, False, False),
-                   (True, True, True, True, False, False, False), (True, True, True, True, True, False, False),
-                   (True, True, True, True, False, True, False), (True, True, True, True, False, True, True))
-        for timer, settled, deadline, watch, sticky, finalize, catchup in options:
+        options = (
+            (False, False, False, False, False, False, False, False),
+            (True, False, False, False, False, False, False, False),
+            (True, True, False, False, False, False, False, False),
+            (True, True, True, False, False, False, False, False),
+            (True, True, True, True, False, False, False, False),
+            (True, True, True, True, True, False, False, False),
+            (True, True, True, True, False, True, False, False),
+            (True, True, True, True, False, True, True, False),
+            (True, True, True, True, False, False, False, True),
+            (True, True, True, True, False, True, True, True),
+        )
+        for timer, settled, deadline, watch, sticky, finalize, catchup, pages in options:
             with (self.subTest(timer=timer, settled=settled, deadline=deadline, watch=watch, sticky=sticky,
-                               finalize=finalize, catchup=catchup),
+                               finalize=finalize, catchup=catchup, pages=pages),
                   TemporaryDirectory() as tmp):
                 settings = []
                 output = Path(tmp) / "out"
@@ -37,6 +45,8 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                     args.extend(("--durable-event-timer-transfer", "--durable-event-timer-target-finalize"))
                 if catchup:
                     args.append("--worker-tick-catchup")
+                if pages:
+                    args.append("--event-deadline-paged-projection")
 
                 @contextmanager
                 def worker(command, _log):
@@ -64,7 +74,8 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                                       ("durable_sticky_ownership", sticky),
                                       ("worker_tick_catchup", catchup),
                                       ("durable_event_timer_target_finalize", finalize),
-                                      ("durable_event_timer_transfer", finalize)):
+                                      ("durable_event_timer_transfer", finalize),
+                                      ("event_deadline_paged_projection", pages)):
                     if enabled:
                         self.assertIs(settings[0][flag], True)
                         expected[flag] = True

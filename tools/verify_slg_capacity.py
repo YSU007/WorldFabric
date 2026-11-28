@@ -10,7 +10,8 @@ from pathlib import Path
 import verify_wal_media as wal
 from wal_media_experiment import (MAX_SLG_WORK_CACHE_ROWS, SLG_CAMERAS, SLG_DURATION, SLG_ROUND_INTERVAL,
                                    SLG_SIZES, SLG_WORKERS, slg_capacity_args)
-from worker_cadence import DEADLINE_INDEX_KINDS, TICK_CATCHUP_OUTCOMES, TIMER_TARGET_FINALIZE_KINDS
+from worker_cadence import (DEADLINE_INDEX_KINDS, EVENT_PROJECTION_PATCH_KINDS,
+                            TICK_CATCHUP_OUTCOMES, TIMER_TARGET_FINALIZE_KINDS)
 from workload_schedule import summarize_bot_schedule
 
 
@@ -287,13 +288,39 @@ def check_worker_tick_catchup(capacity, start, end, workers, enabled):
     return {'enabled': enabled, 'workers': stats}
 
 
+def check_paged_projection(capacity, start, end, workers, enabled):
+    by_worker = defaultdict(list)
+    for row in wal.rows(capacity / 'worker-ticks.jsonl'):
+        if wal.in_window(row, start, end):
+            by_worker[row['worker']].append(row.get('event_projection_patch'))
+    wal.require(set(by_worker) == set(workers), 'paged projection evidence covers a different Worker set')
+
+    stats = {}
+    issues = []
+    for worker, counters in by_worker.items():
+        if not enabled and all(row is None for row in counters):
+            continue
+        wal.require(len(counters) >= 2 and all(isinstance(row, dict) and set(row) == set(EVENT_PROJECTION_PATCH_KINDS)
+                                              for row in counters), f'{worker}: incomplete paged projection counters')
+        for row in counters:
+            wal.require(all(type(n) is int and n >= 0 for n in row.values()), f'{worker}: invalid paged projection counters')
+        if not enabled:
+            issues.append(f'{worker}: paged projection metrics present in the control arm')
+            continue
+        stats[worker] = {kind: wal.delta([row[kind] for row in counters], f'{worker} paged projection {kind}')
+                         for kind in EVENT_PROJECTION_PATCH_KINDS}
+    if enabled and not any(values['publications'] for values in stats.values()):
+        issues.append('paged projection published no sparse mutations during the workload')
+    return {'enabled': enabled, 'workers': stats, 'issues': issues}
+
+
 def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=0, event_work_marker_delta=False,
                       troop_parallelism=0, event_work_marker_departures=False, *, event_timer_work_cache=False,
                       event_settled_work_cache=False, durable_event_timer_transfer=False,
                       event_work_marker_watch=False, event_anchored_plans=False,
                       event_deadline_work_index=False,
                       durable_event_timer_activation=False, durable_sticky_ownership=False,
-                      durable_event_timer_target_finalize=False, worker_tick_catchup=False):
+                      durable_event_timer_target_finalize=False, worker_tick_catchup=False, event_deadline_paged_projection=False):
     layout = wal.read(capacity / 'etcd-layout.json')
     membership = wal.check_cluster(capacity, layout, False)
     mounts, command = wal.check_mounts(trial, 'A1', layout, membership, build)
@@ -312,7 +339,8 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
                                  worker_tick_catchup=worker_tick_catchup,
                                  durable_event_timer_activation=durable_event_timer_activation,
                                  durable_event_timer_target_finalize=durable_event_timer_target_finalize,
-                                 durable_sticky_ownership=durable_sticky_ownership)
+                                 durable_sticky_ownership=durable_sticky_ownership,
+                                 event_deadline_paged_projection=event_deadline_paged_projection)
     if 'auto_compaction' in layout:
         expected.extend(('--etcd-retention-seconds', str(layout['auto_compaction']['retention_seconds'])))
     if 'quota_backend_bytes' in layout:
@@ -327,7 +355,7 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                  durable_event_timer_transfer=False, event_work_marker_watch=False, event_anchored_plans=False,
                  event_deadline_work_index=False,
                  durable_event_timer_activation=False, durable_sticky_ownership=False,
-                 durable_event_timer_target_finalize=False, worker_tick_catchup=False):
+                 durable_event_timer_target_finalize=False, worker_tick_catchup=False, event_deadline_paged_projection=False):
     trial = root / 'A1'
     capacity = trial / 'capacity' / f'slg-{SLG_WORKERS}'
     result = {'size': size, 'raw_evidence': str(trial), 'issues': []}
@@ -356,6 +384,8 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
             result['issues'].append('SLG event deadline work index differs from the verified offer')
         if run.get('worker_tick_catchup', False) is not worker_tick_catchup:
             result['issues'].append('SLG Worker Tick catch-up differs from the verified offer')
+        if run.get('event_deadline_paged_projection', False) is not event_deadline_paged_projection:
+            result['issues'].append('SLG paged projection differs from the verified offer')
         if run.get('event_work_marker_watch', False) is not event_work_marker_watch:
             result['issues'].append('SLG event work Watch differs from the verified offer')
         if run.get('durable_event_timer_transfer', False) is not durable_event_timer_transfer:
@@ -390,6 +420,10 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                     result['issues'].extend(target_finalize['issues'])
                 capture('worker_tick_catchup', lambda: check_worker_tick_catchup(
                     capacity, start, end, cadence['workers'], worker_tick_catchup))
+                paged_projection = capture('paged_projection', lambda: check_paged_projection(
+                    capacity, start, end, cadence['workers'], event_deadline_paged_projection))
+                if paged_projection is not None:
+                    result['issues'].extend(paged_projection['issues'])
             if build is not None:
                 capture('storage', lambda: check_slg_storage(trial, capacity, build, size, start, end,
                                                             run.get('work_cache_rows', 0),
@@ -404,7 +438,8 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                                                             worker_tick_catchup=worker_tick_catchup,
                                                             durable_event_timer_activation=durable_event_timer_activation,
                                                             durable_event_timer_target_finalize=durable_event_timer_target_finalize,
-                                                            durable_sticky_ownership=durable_sticky_ownership))
+                                                            durable_sticky_ownership=durable_sticky_ownership,
+                                                            event_deadline_paged_projection=event_deadline_paged_projection))
         else:
             result['issues'].append('the Bot did not start a measurable workload')
     result['passed'] = not result['issues']
@@ -426,6 +461,8 @@ def main():
                         help='require the deadline index in the report and recorded command')
     parser.add_argument('--worker-tick-catchup', action='store_true',
                         help='require bounded Tick catch-up in the report, command and per-Worker metrics')
+    parser.add_argument('--event-deadline-paged-projection', action='store_true',
+                        help='require sparse paged projection in the report, command and Worker metrics')
     parser.add_argument('--event-work-marker-watch', action='store_true',
                         help='require the Watch setting in the report and fixture command')
     parser.add_argument('--durable-event-timer-transfer', action='store_true',
@@ -448,6 +485,8 @@ def main():
     if args.durable_event_timer_target_finalize and (not args.durable_event_timer_transfer or
                                                not args.event_deadline_work_index or args.durable_sticky_ownership):
         parser.error("--durable-event-timer-target-finalize requires --durable-event-timer-transfer and --event-deadline-work-index with spatially coupled ownership")
+    if args.event_deadline_paged_projection and not args.event_deadline_work_index:
+        parser.error("--event-deadline-paged-projection requires --event-deadline-work-index")
     if args.durable_event_timer_activation and not args.durable_event_timer_transfer:
         parser.error('--durable-event-timer-activation requires --durable-event-timer-transfer')
     with localcontext() as exact:
@@ -462,7 +501,8 @@ def main():
                               worker_tick_catchup=args.worker_tick_catchup,
                               durable_event_timer_activation=args.durable_event_timer_activation,
                               durable_event_timer_target_finalize=args.durable_event_timer_target_finalize,
-                              durable_sticky_ownership=args.durable_sticky_ownership)
+                              durable_sticky_ownership=args.durable_sticky_ownership,
+                              event_deadline_paged_projection=args.event_deadline_paged_projection)
     with args.output.open('x') as stream:
         json.dump(result, stream, indent=2, default=str)
         stream.write('\n')

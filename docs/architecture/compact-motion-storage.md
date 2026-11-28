@@ -1,6 +1,6 @@
 # 紧凑持久运动
 
-Worker 配置 `sticky_motion_pages` 选择固定 Sticky 权威实验模式。命名空间在引导时以相同 etcd 修订发布模式标记和固定拓扑。Worker 使用相同初始布局和模式重开。采用 `durable_sticky_ownership`、`scoped_work_index` 及持久 etcd 后端，支持 Fixed Tick 和 Hybrid。旧格式的权威键与新格式分离。 [模式验证](../../protocol/mesh/config.go) · [引导](../../internal/authority/sticky_topology.go)
+Worker 配置 `sticky_motion_pages` 选择固定 Sticky 权威存储。命名空间在引导时以相同 etcd 修订发布模式标记和固定几何拓扑。Worker 使用相同初始布局、模式及适用的备用名单重开。采用 `durable_sticky_ownership`、`scoped_work_index` 及持久 etcd 后端，支持 Fixed Tick 和 Hybrid。旧格式的权威键与新格式分离。 [模式验证](../../protocol/mesh/config.go) · [引导](../../internal/authority/sticky_topology.go)
 
 ```mermaid
 flowchart LR
@@ -26,6 +26,14 @@ flowchart LR
 - 启用修订版索引时可另选 `sticky_motion_marker_delta`。完整性证明使用当前标记数量、增量和可核验离开项。后续基行、页及控制读取校验相同集群身份和最低修订。证明不完整时重新读取完整标记集合。
 - 速度命令用请求的当前成员定位页，并由原始基行确认命中。基行、页、接收成员、拓扑和命令回执在同次读取取得。命中当前权威时直接使用该读取的物理比较项提交。权威已经迁移时重新读取完整快照并沿用原路由与回执处理。
 
+## 固定 Cell 备用接管
+
+初始配置含有 `standbys` 时使用 `sticky-motion-page-standby-v1`。每个 Worker 必须使用相同的初始位置、屏障、主节点及备用名单。备用租约必须保留至接管事务完成。模式标记由引导事务发布，备用授权由名单限定在同一 Cell。权威路由发布可递增 TopologyVersion，GeometryVersion 维持初始值。
+
+备用恢复从一致快照读取源物理基行和运动页，逐页将合成的最新完整状态写入新权威。新基行保留空间位置、状态版本、组件及未完成计时器。阶段事务比较原基行、源运动页和恢复围栏，并为目标生成新 Epoch 及 Fence。发布事务切换路由。暂存后至发布前，目标记录不可处理权威命令。发布状态未知时读取原接管回执。备用 Worker 从新基行继续写自身的运动页。 [备用模式](../../internal/authority/sticky_topology.go) · [恢复事务](../../internal/authority/standby_recovery.go)
+
+可用 `worldctl inspect-placement`、`inspect-operations` 或 `inspect-migration` 加 `-sticky-motion-pages` 读取已发布的紧凑命名空间。检查命令使用已持久化的格式和备用名单，读取失败时返回错误，无须启动 Worker。
+
 ## 当前适用范围
 
-使用全新命名空间开展实验。跨格式切换工具、滚动混用、独立拓扑拆合和备用接管尚未接入该存储模式。显式权威移交使用已有标量事务。现有规范行的 fused、revision hint、marker prefetch、velocity ACK 和批量移交加速路径维持在兼容模式。运行期按稳定 ID 格式限制单页尺寸，长期跨 Node 流动留下的失效条目清理仍待验证。 [配置声明](../../protocol/mesh/config.go) · [读取与 CAS](../../internal/authority/motion_page_store.go) · [运动写入](../../internal/authority/motion_page_commit.go)
+使用全新命名空间。跨格式切换、跨版本滚动混用、几何编辑和独立拓扑拆合仍待接入该存储模式。显式权威移交使用已有标量事务。现有规范行的 fused、revision hint、marker prefetch、velocity ACK 和批量移交加速路径维持在兼容模式。运行期按稳定 ID 格式限制单页尺寸，长期跨 Node 流动留下的失效条目清理仍待验证。 [配置声明](../../protocol/mesh/config.go) · [读取与 CAS](../../internal/authority/motion_page_store.go) · [运动写入](../../internal/authority/motion_page_commit.go)

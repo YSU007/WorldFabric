@@ -2032,3 +2032,16 @@
 | Next Phase | 已复测分页、标记增量和合批余量。合批构建满足短窗固定供给，17.611908 Hz 仍低于门槛。继续减少输入占用和存储压力。 [短窗数据](../benchmark/phase-9-compact-motion-tuning.md) |
 
 速度输入复用同一份精确读取及 CAS 围栏。标准 120 秒窗口通过。60 秒 MVCC 保留组的十分钟窗口未通过。改为 30 秒后在同一构建完成 120/120 轮，最慢 Worker 为 18.005820 Hz。最后一分钟低于全窗阈值。 [短窗和长窗复验](../benchmark/phase-9-compact-velocity-capacity.md)
+
+### Phase 9 · 紧凑运动存储的带载备用接管
+
+| 项 | 结果 |
+|---|---|
+| Completed | 固定独立权威的紧凑页支持租约备用，接管保留原 Gateway 会话、跨区 AOI 和原计时器。 |
+| Code Changes | 增加独立持久模式、接管下的同快照运动页合成、诊断入口及带载工具选项。 |
+| Architecture Decisions | 同 Cell 备用名单与几何固定。每批暂存物化最新完整状态，路由发布切换权威可用性。 [ADR](../adr/0038-compact-motion-standby.md) |
+| Test Results | 三成员原生进程验证硬停、发布前冻结、发布确认丢失、原会话续用和旧写拒绝。Linux 普通卷离线复核通过，计时器保留原截止时间且结算回执唯一。 |
+| Benchmark Results | 5,000 实体样本完成 24/24 轮和 6,144 次输入。记录 12 个应用错误，原会话恢复观测上界为 4.061545537 秒。结果已用两种方式验证。 [验证记录](../benchmark/phase-9-compact-motion-standby.md) |
+| Known Limitations | 紧凑备用接管使用固定几何。带载证据来自一台主机及一次故障。 |
+| Risks | 混合操作的阶段写入预算、长时间历史运动页占用及跨物理故障域恢复仍需验证。 |
+| Next Phase | 复核长窗节拍及持久页保留，使用获授权的独立故障域验收主机级故障。 |

@@ -1,0 +1,6 @@
+Independent raw recovery upper bound (ns) 4061545537
+Independent completed rounds and input count 24 6144
+Independent application errors per operation {'input': 11, 'observation_frame': 1, 'observe': 0, 'profile_tick': 0}
+Independent timer observation offset (ns) 174913039
+Source process SIGKILL, Epoch 1 -> 2, GeometryVersion 1, Fence rejected, schedule replay unchanged
+Source marker delta proof counters {'attempted_reads': 1386, 'proved_reads': 1386, 'fallback_reads': 0}

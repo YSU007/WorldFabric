@@ -1,0 +1,9 @@
+=== RUN   TestNativeStickyMotionPageStandbyRecoversLatestPageAndGatewaySessions
+=== RUN   TestNativeStickyMotionPageStandbyRecoversLatestPageAndGatewaySessions/earlier_compact_worker
+    sticky_motion_page_standby_test.go:124: Worker rejected before registration or writes: 2026/11/29 02:52:56 entity authority fenced: namespace placement write mode changed
+=== NAME  TestNativeStickyMotionPageStandbyRecoversLatestPageAndGatewaySessions
+    sticky_motion_page_standby_test.go:358: compact sticky standby ChangeID=f442624566b5910da214bd045b775c0d source_page=15 staged_base=19 published_receipt=20 target_page=21 epochs=1->2 gateway_self=1->2 observer=1->2 new_input_receipt=23
+--- PASS: TestNativeStickyMotionPageStandbyRecoversLatestPageAndGatewaySessions (10.45s)
+    --- PASS: TestNativeStickyMotionPageStandbyRecoversLatestPageAndGatewaySessions/earlier_compact_worker (0.04s)
+PASS
+ok  	distributed_world_engine/tests/distributed	12.648s

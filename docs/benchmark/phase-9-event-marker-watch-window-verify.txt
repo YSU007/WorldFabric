@@ -1,0 +1,64 @@
+off 2026-11-28T15:34:31+0800
+A1 started (volume)
+A1 exited 0
+off gate 0 at 2026-11-28T15:38:38+0800
+on 2026-11-28T15:38:38+0800
+A1 started (volume)
+A1 exited 0
+on gate 0 at 2026-11-28T15:42:44+0800
+off watch_window_totals {}
+off passed True rounds 3 handoffs 1047 failed 0 mean_ms 26.898435
+on watch_window_totals {'attempted_reads': 28181, 'proved_reads': 28180, 'fallback_reads': 1, 'events': 4046, 'deletes': 1046}
+on passed True rounds 3 handoffs 1047 failed 0 mean_ms 27.267692
+
+off
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1423 errors 0 arrivals 958 pending 465
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.997963097 Hz, 3594 successful ticks, 0 failed ticks
+node-1 19.997971639 Hz, 3594 successful ticks, 0 failed ticks
+node-2 19.997934648 Hz, 3594 successful ticks, 0 failed ticks
+node-3 19.997863328 Hz, 3594 successful ticks, 0 failed ticks
+node-4 20.003487562 Hz, 3595 successful ticks, 0 failed ticks
+node-5 20.003556017 Hz, 3595 successful ticks, 0 failed ticks
+node-6 20.003499539 Hz, 3595 successful ticks, 0 failed ticks
+node-7 19.992309779 Hz, 3593 successful ticks, 0 failed ticks
+slowest 19.992309779 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json d90c5a145f765a109bfecf27a1b2815241d74ae88629d0b073144660588912e5
+bot-schedule.json 28899636a1d1bb8cea61633f7613db126a2af7309a44dacd9485b24dc548a6a0
+worker-cadence.json b6a1eb9c1cfdb9c70542addcc58b416f2450fdc2128140a2b14a389272d64ba6
+worker-ticks.jsonl 382f75233a014cba89d4926f8b30cdbd0a4d9da02f4f43a1379226b3b99a30c1
+etcd-layout.json 33bd8307b65a6d6129019d124a03f923ca21f4fbeef2af90c84df110a87e3dab
+resource-samples.jsonl 061c0a205d80f636b447991ff1cd6322070d87bfddb2b308446f27aeecc33d34
+resource-observation.json b8e383b48dd86de7fad58bccb206d3d69bfe74ac6fad1c2f865d44e658f8f749
+
+on
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1424 errors 0 arrivals 958 pending 466
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.998182140 Hz, 3593 successful ticks, 0 failed ticks
+node-1 19.998182163 Hz, 3593 successful ticks, 0 failed ticks
+node-2 19.992626203 Hz, 3592 successful ticks, 0 failed ticks
+node-3 19.998198597 Hz, 3593 successful ticks, 0 failed ticks
+node-4 20.003752065 Hz, 3594 successful ticks, 0 failed ticks
+node-5 20.003711363 Hz, 3594 successful ticks, 0 failed ticks
+node-6 19.998153174 Hz, 3593 successful ticks, 0 failed ticks
+node-7 19.998163783 Hz, 3593 successful ticks, 0 failed ticks
+slowest 19.992626203 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 65a89fb4fde117442d961b588fb0850e49afc125b2ed18239788336bafa689dc
+bot-schedule.json c8c225eb1efee73f96b77c2af677947a0cfa135c1d0d12f90f79ed5b4d5c12c0
+worker-cadence.json 114ea6d41dfb7d5127823f9b0d8b020f11b8bdf5a7b3915fa2f847d90f1762cc
+worker-ticks.jsonl 8f6286b959b26ce549d0196312ea3ef10c76a4c7f474828587880fc415dba5e9
+etcd-layout.json 5cb4c111f3698fc327b2fd6555f39332758c16b476ae4dadef1dd812950f12b7
+resource-samples.jsonl 876d779923418f73a2119e345431d13d2f2a2389010bd60817b831f1a54e2521
+resource-observation.json c510849374bedd0e9fa739cc124af95358ceeba7eb03073f4e1a3de1ce6a96c9
+
+Per-worker marker range mean improved on all 8 Workers.
+Median of per-worker marker range means: 2.578352576 -> 1.274052942 ms; decrease 50.586550749%.
+Second check: sorted middle pair for median; exact rational difference divided by baseline.

@@ -1510,3 +1510,16 @@
 | Known Limitations | 单对本机样本，启用样本首轮行军提交也变慢。 |
 | Risks | 移交阶段变化与共享存储排队需要重复实测。 |
 | Next Phase | 核验能够独立减少完整读取和创建成本的候选。 |
+
+### Phase 9 · 事件工作标记 Watch
+
+| 项 | 结果 |
+|---|---|
+| Completed | 本机原生 etcd 验证进度证明和端点故障恢复，Linux 八 Worker 中档通过固定供给。 |
+| Code Changes | 增加 Worker 绑定的有界 Watch 游标、线性控制键核验、断连回退和按窗口的 Watch 指标。 |
+| Architecture Decisions | 固定完整初态与显式进度证明当前集合，权威写入沿用规范行 CAS。存储集群标识改变后停止采样。 |
+| Test Results | 定向原生与竞态测试覆盖静默前缀、压缩、断连、跨 Worker 迁出和三投票成员故障。 |
+| Benchmark Results | 两组均完成三轮。八 Worker 标记阶段均值的中位数由 2.578 ms 到 1.274 ms。 [对照证据](../benchmark/phase-9-event-marker-watch.md) |
+| Known Limitations | 默认关闭。标准档、跨机代理和独立物理故障域仍待验证。 |
+| Risks | 不兼容双向流的代理可触发重建和增量回退。 |
+| Next Phase | 合并通过验证的事件采样优化，复测标准 SLG。 |

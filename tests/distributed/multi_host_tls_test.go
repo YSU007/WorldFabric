@@ -50,16 +50,24 @@ func TestNativeTLSMeshSurvivesEtcdLeaderLoss(t *testing.T) {
 	if raw, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build native TLS binaries: %v\n%s", err, raw)
 	}
-	config, err := mesh.LoadConfig(filepath.Join(root, "deployments", "mesh", "config.json"))
+	base, err := os.ReadFile(filepath.Join(root, "deployments", "ha", "multi-host", "examples", "mesh.base.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	var config mesh.Config
+	if err := json.Unmarshal(base, &config); err != nil {
+		t.Fatal(err)
+	}
 	config.World = "native-tls-quorum"
+	config.Secret, config.ClientToken = "isolated-native-https-peer", "isolated-native-https-client"
 	configData, err := json.Marshal(config)
 	if err != nil {
 		t.Fatal(err)
 	}
 	configPath := writeDeploymentFile(t, work, "mesh.json", configData)
+	if _, err := mesh.LoadConfig(configPath); err != nil {
+		t.Fatalf("multi-host sample mesh is not loadable: %v", err)
+	}
 
 	addresses := authorityAddresses(t, 12)
 	authorityCA := newDeploymentCA(t, "native-authority-api")
@@ -95,7 +103,7 @@ func TestNativeTLSMeshSurvivesEtcdLeaderLoss(t *testing.T) {
 			"--initial-cluster", strings.Join(bootstrap, ","), "--initial-cluster-token", filepath.Base(work),
 			"--cert-file", cert, "--key-file", key, "--trusted-ca-file", authorityCAFile, "--client-cert-auth",
 			"--peer-cert-file", peerCert, "--peer-key-file", peerKey, "--peer-trusted-ca-file", raftCAFile,
-			"--peer-client-cert-auth", "--log-level", "warn")
+			"--peer-client-cert-auth", "--enable-grpc-gateway=true", "--log-level", "warn")
 	}
 	requireLinearizable := func(endpoint string) {
 		t.Helper()
@@ -134,6 +142,9 @@ func TestNativeTLSMeshSurvivesEtcdLeaderLoss(t *testing.T) {
 			"-tls-cert-file", cert, "-tls-key-file", key, "-peer-ca-file", meshCAFile,
 			"-store", storeURLs, "-store-ca-file", authorityCAFile, "-store-cert-file", storeCert, "-store-key-file", storeKey)
 		waitHealthy(t, ctx, name+" native HTTPS", apiClient, workerURL[name], worker)
+		waitFor(t, ctx, name+" ready through native HTTPS", func(probeCtx context.Context) error {
+			return mesh.Call(probeCtx, apiClient, workerURL[name], "/readyz", "", nil, &mesh.Empty{})
+		})
 		requireNativeTLSMetrics(t, ctx, apiClient, "https://"+ops, "dwe_world_ticks_total")
 		requireWrongTLSName(t, ctx, apiClient, workerURL[name])
 	}

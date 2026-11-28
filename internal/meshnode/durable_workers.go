@@ -52,6 +52,12 @@ func (n *Node) durableTickParallelism() int {
 func (n *Node) runTickJobs(ctx context.Context, records []authority.Record, jobs []int, now time.Time, pass tickPass) (int64, error) {
 	countJobs := len(jobs)
 	runSingle := func(i int) error {
+		if pipeline := n.deadlinePipeline; pipeline != nil {
+			if err := pipeline.startJob(ctx); err != nil {
+				return err
+			}
+			defer pipeline.finishJob()
+		}
 		next, err := n.runTickJob(ctx, records[i], now, pass)
 		records[i] = next
 		return err

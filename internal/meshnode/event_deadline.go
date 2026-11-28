@@ -16,9 +16,25 @@ const (
 	eventInventoryRecoveryLimit = 128
 )
 
-// durableDeadlineTick runs only timely candidates and unfinished handoffs.
-// Its result is a set of independent updates, never a complete projection.
+// deadlineTickSample contains ordered candidate records and selected jobs for
+// one cutoff. It carries topology evidence, never a complete inventory.
+type deadlineTickSample struct {
+	records          []authority.Record
+	jobs             []int
+	cutoff           time.Time
+	jobStarted       time.Time
+	topologyRevision int64
+}
+
 func (n *Node) durableDeadlineTick(ctx context.Context, pass tickPass) error {
+	sample, err := n.sampleDeadlineTick(ctx, pass)
+	if err != nil {
+		return err
+	}
+	return n.completeDeadlineTick(ctx, pass, sample)
+}
+
+func (n *Node) sampleDeadlineTick(ctx context.Context, pass tickPass) (deadlineTickSample, error) {
 	cutoff := time.Now()
 	sampleCtx, endSample := telemetry.StartWorkerSpan(ctx, "world.tick.sample")
 	n.load.deadlineIndex.attempt.Add(1)
@@ -34,41 +50,44 @@ func (n *Node) durableDeadlineTick(ctx context.Context, pass tickPass) error {
 	endSample(err)
 	n.observePassStage(pass, tickStageSample, cutoff, err)
 	if err != nil {
-		return err
+		return deadlineTickSample{}, err
 	}
 	n.load.deadlineIndex.observe(candidates, cutoff)
-
-	jobStart := time.Now()
-	jobCtx, endJobs := telemetry.StartWorkerSpan(ctx, "world.tick.entity_jobs")
-	records := candidates.Records
-	jobs := make([]int, 0, len(records))
-	for i, record := range records {
+	sample := deadlineTickSample{
+		records: candidates.Records, cutoff: cutoff, jobStarted: time.Now(), topologyRevision: top.revision,
+	}
+	for i, record := range sample.records {
 		if record.Deleted {
 			continue
 		}
 		if record.Authority.Node != n.member.Node {
 			if n.canResumeIncoming(record) {
-				jobs = append(jobs, i)
+				sample.jobs = append(sample.jobs, i)
 			}
 			continue
 		}
 		if !n.owns(record) || (record.Migration != nil && unfinished(record.Migration.Stage)) ||
 			(pass&tickEvents != 0 && record.HasDueTimer(cutoff)) {
-			jobs = append(jobs, i)
+			sample.jobs = append(sample.jobs, i)
 		}
 	}
+	return sample, nil
+}
+
+func (n *Node) completeDeadlineTick(ctx context.Context, pass tickPass, sample deadlineTickSample) error {
+	jobCtx, endJobs := telemetry.StartWorkerSpan(ctx, "world.tick.entity_jobs")
 	// Do not enter motion-related handoff grouping for an event-only world.
-	witness, jobErr := n.runTickJobs(jobCtx, records, jobs, cutoff, pass&tickEvents)
+	witness, jobErr := n.runTickJobs(jobCtx, sample.records, sample.jobs, sample.cutoff, pass&tickEvents)
 	endJobs(jobErr)
-	n.observePassStage(pass, tickStageEntityJobs, jobStart, jobErr)
+	n.observePassStage(pass, tickStageEntityJobs, sample.jobStarted, jobErr)
 
 	publishStart := time.Now()
 	publishCtx, endPublish := telemetry.StartWorkerSpan(ctx, "world.tick.publish")
 	var publishErr error
-	if len(records) != 0 {
-		publishErr = n.checkTickProjectionTopology(publishCtx, top.revision, witness)
+	if len(sample.records) != 0 {
+		publishErr = n.checkTickProjectionTopology(publishCtx, sample.topologyRevision, witness)
 		if publishErr == nil {
-			publishErr = n.install(records...)
+			publishErr = n.install(sample.records...)
 		}
 	}
 	endPublish(publishErr)

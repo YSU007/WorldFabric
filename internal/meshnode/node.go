@@ -63,6 +63,7 @@ type Node struct {
 	chunkCache        *chunkCache
 	membership        *leaseMembership
 	workIndex         *authority.WorkIndex
+	deadlinePipeline  *eventDeadlinePipeline
 	scopeRevision     int64 // protected by projectionMu
 	projectionMu      sync.Mutex
 	known             map[foundation.EntityID]knownProjection
@@ -190,6 +191,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		supplierReleases: make(chan supplierRelease, 64),
 		feed:             meshreplica.NewFeed(member.Incarnation, config.HistoryLimit),
 		cache:            meshreplica.NewCache(config.CacheLimit, config.CacheMaxAge),
+	}
+	if limit := config.EventDeadlinePipelineWindows; limit != 0 {
+		node.deadlinePipeline = newEventDeadlinePipeline(limit, node.durableTickParallelism())
 	}
 	if config.BoundaryGhostMargin != 0 {
 		node.boundaryGhosts = newBoundaryGhosts(config.CacheMaxAge, node.enqueueSupplierRelease)
@@ -327,6 +331,9 @@ func (n *Node) Run(ctx context.Context) error {
 			start(n.runStandby)
 		}
 	}
+	if n.deadlinePipeline != nil {
+		return n.runEventDeadlinePipeline(background)
+	}
 	var pulse, eventPulse <-chan time.Time
 	var hybridTimer *time.Timer
 	var cadence hybridCadence
@@ -372,14 +379,7 @@ func (n *Node) Run(ctx context.Context) error {
 		case !events && n.config.HybridEventInterval > 0:
 			pass = tickMotion
 		}
-		supplier := n.supplierLeases.Load()
-		if (supplier != nil || n.observed.Load() != nil) && started.Sub(sweptObservations) >= time.Second {
-			n.sweepObservations()
-			if supplier != nil {
-				supplier.sweep(n.topology.Load())
-			}
-			sweptObservations = started
-		}
+		n.sweepTickObservations(started, &sweptObservations)
 		span := "world.tick"
 		if motion {
 			n.load.movementTick.lag.Store(int64(started.Sub(due.motion)))
@@ -410,6 +410,17 @@ func (n *Node) Run(ctx context.Context) error {
 			slog.Warn("durable tick deferred", "node", n.member.Node, "pass", span, "error", err)
 			warned = time.Now()
 		}
+	}
+}
+
+func (n *Node) sweepTickObservations(started time.Time, last *time.Time) {
+	supplier := n.supplierLeases.Load()
+	if (supplier != nil || n.observed.Load() != nil) && started.Sub(*last) >= time.Second {
+		n.sweepObservations()
+		if supplier != nil {
+			supplier.sweep(n.topology.Load())
+		}
+		*last = started
 	}
 }
 

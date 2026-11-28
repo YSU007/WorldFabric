@@ -18,6 +18,15 @@ import (
 )
 
 func TestNativeSLGDeadlineIndexUpholdsTimerAndInventoryAcrossUpgrade(t *testing.T) {
+	testNativeSLGDeadlineIndexUpgrade(t, 0)
+}
+
+func TestNativeSLGDeadlinePipelineUpholdsTimerAndInventoryAcrossUpgrade(t *testing.T) {
+	testNativeSLGDeadlineIndexUpgrade(t, 2)
+}
+
+func testNativeSLGDeadlineIndexUpgrade(t *testing.T, pipelineWindows int) {
+	t.Helper()
 	c := startAuthorityCluster(t, func(config *mesh.Config) {
 		config.SimulationMode = simulation.EventDriven
 		config.TickInterval = 50 * time.Millisecond
@@ -57,6 +66,7 @@ func TestNativeSLGDeadlineIndexUpholdsTimerAndInventoryAcrossUpgrade(t *testing.
 		}
 	}
 	c.config.EventDeadlineWorkIndex = true
+	c.config.EventDeadlinePipelineWindows = pipelineWindows
 	raw, err := json.Marshal(c.config)
 	if err != nil {
 		t.Fatal(err)
@@ -106,6 +116,20 @@ func TestNativeSLGDeadlineIndexUpholdsTimerAndInventoryAcrossUpgrade(t *testing.
 		}
 		return nil
 	})
+	if pipelineWindows != 0 {
+		waitFor(t, c.ctx, "source completed its accepted pipeline entity work", func(ctx context.Context) error {
+			const family = "dwe_world_event_deadline_pipeline_total"
+			accepted, err := nativeMotionStat(ctx, c.client, ops, family+`{kind="accepted_jobs"}`)
+			if err != nil || accepted != 1 {
+				return fmt.Errorf("accepted pipeline jobs: %d %v", accepted, err)
+			}
+			completed, err := nativeMotionStat(ctx, c.client, ops, family+`{kind="completed"}`)
+			if err != nil || completed == 0 {
+				return fmt.Errorf("completed pipeline windows: %d %v", completed, err)
+			}
+			return nil
+		})
+	}
 	if len(arrived.Timers) != 0 {
 		t.Fatalf("canonical settlement retained the consumed deadline: %+v", arrived.Timers)
 	}

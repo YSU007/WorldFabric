@@ -15,7 +15,6 @@ import (
 
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
-	"distributed_world_engine/protocol/mesh"
 )
 
 func TestDueReadySourceReconcilesOriginalMigrations(t *testing.T) {
@@ -115,10 +114,10 @@ func verifyDueReadySource(t *testing.T, kv authoritykv.Store, test string, resul
 	if len(cohorts.open) != 0 || batch.Load() != 1 || int(scalar.Load()) != wantScalar {
 		t.Fatalf("Ready requests batch=%d scalar=%d want scalar=%d, open=%d", batch.Load(), scalar.Load(), wantScalar, len(cohorts.open))
 	}
-	metrics := &source.load.dueReadyBatch
-	if metrics.attempted[width].Load() != 1 || metrics.results[result].Load() != 1 ||
-		(metrics.acknowledged[width].Load() == 1) != (result == dueReadyAcknowledged) ||
-		metrics.waitCount.Load() != 1 || metrics.waitNanos.Load() < 0 {
+	totals := source.load.dueReadyBatch.snapshot()
+	if totals.attempted[width] != 1 || totals.results[result] != 1 ||
+		(totals.acknowledged[width] == 1) != (result == dueReadyAcknowledged) ||
+		totals.waitCount != 1 || totals.waitNanos < 0 {
 		t.Fatal("coalescing widths, wait or result were not reported")
 	}
 	for _, row := range before {
@@ -152,9 +151,10 @@ func TestDueReadySourceTickCreatesAndReleasesCohorts(t *testing.T) {
 		assertReadySourceSettled(t, ctx, target, row)
 	}
 	metrics := &source.load.dueReadyBatch
+	totals := metrics.snapshot()
 	var offered uint64
 	for width := 1; width <= authority.MaxHandoffBatch; width++ {
-		offered += uint64(width) * metrics.attempted[width].Load()
+		offered += uint64(width) * totals.attempted[width]
 	}
 	if offered != uint64(len(before)) {
 		t.Fatalf("full Tick offered %d gated Ready rows", offered)

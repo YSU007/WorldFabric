@@ -17,16 +17,19 @@ const (
 // completed index snapshot. Every cached row has been read at or after that
 // snapshot and might already describe a later modification.
 type workCache struct {
-	node        foundation.NodeID
-	revision    int64
-	rows        map[foundation.EntityID]cachedWorkRow
-	bytes       int
-	rowLimit    int
-	timerRows   int
-	trackHot    bool
-	timerProofs bool
-	markers     int
-	hot         []foundation.EntityID
+	node          foundation.NodeID
+	incarnation   string
+	revision      int64
+	rows          map[foundation.EntityID]cachedWorkRow
+	bytes         int
+	rowLimit      int
+	timerRows     int
+	settledRows   int
+	trackHot      bool
+	timerProofs   bool
+	settledProofs bool
+	markers       int
+	hot           []foundation.EntityID
 }
 
 type cachedWorkRow struct {
@@ -40,9 +43,9 @@ func stableWorkRow(row Record, node foundation.NodeID) bool {
 		len(row.Timers) == 0 && row.Migration == nil
 }
 
-// Snapshot callers cannot mutate cached state or persisted timer commands.
+// Snapshot callers cannot mutate cached state, timers, or terminal handoffs.
 func (e cachedWorkRow) clone() Record {
-	if len(e.record.Timers) != 0 {
+	if len(e.record.Timers) != 0 || e.record.Migration != nil {
 		return copyMotionRecord(e.record)
 	}
 	record := e.record
@@ -69,7 +72,17 @@ func stationaryTimerWorkRow(row Record, node foundation.NodeID) bool {
 	if row.Migration == nil {
 		return true
 	}
-	switch row.Migration.Stage {
+	return settledWorkStage(row.Migration.Stage)
+}
+
+func settledStationaryWorkRow(row Record, node foundation.NodeID) bool {
+	return !row.Deleted && row.Authority.Node == node && len(row.Timers) == 0 &&
+		row.State.Velocity == (foundation.Vec2{}) && row.Migration != nil &&
+		settledWorkStage(row.Migration.Stage)
+}
+
+func settledWorkStage(stage Stage) bool {
+	switch stage {
 	case Committed, Forwarding, Aborted:
 		return true
 	default:
@@ -77,11 +90,11 @@ func stationaryTimerWorkRow(row Record, node foundation.NodeID) bool {
 	}
 }
 
-// Every canonical writer in this binary follows the V3 marker contract,
+// Every canonical writer in this binary follows the V4 marker contract,
 // including administrative paths that do not open a Worker WorkIndex.
 func refreshWorkRow(row Record) bool {
-	node := row.Authority.Node
-	return stableWorkRow(row, node) || stationaryTimerWorkRow(row, node)
+	return !row.Deleted && row.State.Velocity == (foundation.Vec2{}) &&
+		(row.Migration == nil || settledWorkStage(row.Migration.Stage))
 }
 
 func (c *workCache) remember(id foundation.EntityID, entry cachedWorkRow) bool {
@@ -99,6 +112,8 @@ func (c *workCache) remember(id foundation.EntityID, entry cachedWorkRow) bool {
 	c.bytes += entry.size
 	if len(entry.record.Timers) != 0 {
 		c.timerRows++
+	} else if entry.record.Migration != nil {
+		c.settledRows++
 	}
 	return true
 }

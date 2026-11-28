@@ -82,14 +82,15 @@ func (s *Store) workUpdates(dst []authoritykv.Write, before workRecipients, afte
 // deployment changing the index format must stop older writers before opening
 // the new schema and leave only compatible writers running.
 type WorkIndex struct {
-	store           *Store
-	revisioned      bool
-	timerRevisioned bool
-	cacheRows       int
-	cached          atomic.Pointer[workCache]
-	motionHints     atomic.Pointer[motionHintBatch]
-	eventMarkers    atomic.Pointer[eventWorkMarkers]
-	departureHints  eventMarkerDepartures
+	store             *Store
+	revisioned        bool
+	timerRevisioned   bool
+	settledRevisioned bool
+	cacheRows         int
+	cached            atomic.Pointer[workCache]
+	motionHints       atomic.Pointer[motionHintBatch]
+	eventMarkers      atomic.Pointer[eventWorkMarkers]
+	departureHints    eventMarkerDepartures
 }
 
 // WorkSnapshot contains the exact candidate membership at Revision. A
@@ -228,6 +229,10 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		}
 		next = &workCache{node: node, revision: revision, trackHot: trackHot, markers: len(result.Indexed), rowLimit: w.cacheRows}
 		next.timerProofs = w.timerRevisioned && trackMarkers && !forMotion
+		next.settledProofs = w.settledRevisioned && next.timerProofs
+		if next.settledProofs {
+			next.incarnation = tickTopology.actor.Incarnation
+		}
 	}
 	exact := make([]int, 0, len(result.Indexed))
 	var retained []int
@@ -239,11 +244,16 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 					continue
 				}
 				timed := len(entry.record.Timers) != 0
-				if entry.marker == markers[id] && (!timed || next.timerProofs) {
+				settled := !timed && entry.record.Migration != nil
+				if entry.marker == markers[id] && (!timed || next.timerProofs) &&
+					(!settled || next.settledProofs && entry.record.Authority.Incarnation == next.incarnation &&
+						settledStationaryWorkRow(entry.record, node)) {
 					result.Records[i] = entry.clone()
 					next.remember(id, entry)
 					if timed {
 						stats.TimerRowsReused++
+					} else if settled {
+						stats.SettledRowsReused++
 					}
 					continue
 				}
@@ -302,6 +312,9 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		w.publishCache(next)
 		if next.timerProofs {
 			stats.TimerRowsCached = next.timerRows
+		}
+		if next.settledProofs {
+			stats.SettledRowsCached = next.settledRows
 		}
 	}
 	if markerBaseline != nil {
@@ -370,7 +383,9 @@ func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices 
 			}
 			marker := markers[id]
 			if next != nil {
-				if stableWorkRow(record, node) || (next.timerProofs && markers != nil && stationaryTimerWorkRow(record, node)) {
+				if stableWorkRow(record, node) ||
+					(next.timerProofs && stationaryTimerWorkRow(record, node)) ||
+					(next.settledProofs && record.Authority.Incarnation == next.incarnation && settledStationaryWorkRow(record, node)) {
 					if markers == nil || record.Revision <= marker {
 						entry := cachedWorkRow{record: record, size: len(value.Data), marker: marker}
 						if next.remember(id, entry) {

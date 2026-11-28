@@ -123,6 +123,15 @@ func TestConfigEventWorkMarkerDeltaRequiresRevisionedEventMode(t *testing.T) {
 	if _, err := config.Layout(); err != nil {
 		t.Fatal(err)
 	}
+	config.EventSettledWorkCache = true
+	config.EventTimerWorkCache = false
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("accepted settled work cache without timer cache")
+	}
+	config.EventTimerWorkCache = true
+	if _, err := config.Layout(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestConfigDurableEventTimerTransferIsExplicitAndEventOnly(t *testing.T) {

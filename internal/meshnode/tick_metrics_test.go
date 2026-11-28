@@ -26,6 +26,28 @@ func TestWorkTickMetricsCountCanonicalSettledStationaryRows(t *testing.T) {
 	}
 }
 
+func TestWorkTickMetricsSeparateSettledAndTimerRows(t *testing.T) {
+	var counters workTickSampleMetrics
+	var output strings.Builder
+	counters.writeMetrics(&output)
+	if strings.Contains(output.String(), "settled_rows_cached") || strings.Contains(output.String(), "settled_rows_reused") {
+		t.Fatal("inactive settled counters appeared")
+	}
+	counters.observe(authority.WorkTickSampleStats{
+		TimerRowsCached: 3, TimerRowsReused: 1, SettledRowsCached: 7, SettledRowsReused: 5,
+	}, false, false)
+	output.Reset()
+	counters.writeMetrics(&output)
+	for _, label := range []string{
+		`{kind="timer_rows_cached"} 3`, `{kind="timer_rows_reused"} 1`,
+		`{kind="settled_rows_cached"} 7`, `{kind="settled_rows_reused"} 5`,
+	} {
+		if !strings.Contains(output.String(), "dwe_world_work_tick_sample_items_total"+label+"\n") {
+			t.Fatalf("missing counter %s", label)
+		}
+	}
+}
+
 func TestDurableTickStageMetrics(t *testing.T) {
 	const (
 		duration = "dwe_world_durable_tick_stage_duration_seconds"

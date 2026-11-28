@@ -13,24 +13,28 @@ const (
 	workSchemaV1        byte = 1
 	workSchemaV2        byte = 2
 	workSchemaV3        byte = 3
+	workSchemaV4        byte = 4
 	workSchemaRebuild   byte = 0x82
 	workSchemaV3Rebuild byte = 0x83
+	workSchemaV4Rebuild byte = 0x84
 )
 
 var (
-	ErrWorkIndexUpgrade        = errors.New("revisioned work index upgrade is pending; finish it before starting a worker")
-	ErrWorkIndexOnline         = errors.New("revisioned work index upgrade requires all namespace members to stop")
-	ErrEventTimerIndexRequired = errors.New("authority namespace requires the version 3 event timer work index")
-	ErrEventTimerIndexNotReady = errors.New("version 3 event timer work index must be opened before attaching")
-	errWorkSchemaChange        = errors.New("work index schema changed during backfill")
+	ErrWorkIndexUpgrade          = errors.New("revisioned work index upgrade is pending; finish it before starting a worker")
+	ErrWorkIndexOnline           = errors.New("revisioned work index upgrade requires all namespace members to stop")
+	ErrEventTimerIndexRequired   = errors.New("authority namespace requires the version 3 event timer work index")
+	ErrEventTimerIndexNotReady   = errors.New("version 3 event timer work index must be opened before attaching")
+	ErrEventSettledIndexRequired = errors.New("authority namespace requires the version 4 event settled work index")
+	ErrEventSettledIndexNotReady = errors.New("version 4 event settled work index must be opened before attaching")
+	errWorkSchemaChange          = errors.New("work index schema changed during backfill")
 )
 
 func rebuildingWorkSchema(phase byte) bool {
-	return phase == workSchemaRebuild || phase == workSchemaV3Rebuild
+	return phase == workSchemaRebuild || phase == workSchemaV3Rebuild || phase == workSchemaV4Rebuild
 }
 
 func deployedWorkSchema(phase byte) bool {
-	return phase == workSchemaV1 || phase == workSchemaV2 || phase == workSchemaV3
+	return phase >= workSchemaV1 && phase <= workSchemaV4
 }
 
 // EnsureWorkIndex opens the deployed index and backfills a legacy namespace
@@ -64,16 +68,30 @@ func (s *Store) EnsureEventTimerWorkIndex(ctx context.Context, rows int) (*WorkI
 	return s.ensureWorkIndex(ctx, workSchemaV3, rows)
 }
 
+// EnsureEventSettledWorkIndex activates or opens version 4. Stop namespace
+// workers and incompatible maintenance writers before activation and keep
+// incompatible binaries stopped after activation.
+func (s *Store) EnsureEventSettledWorkIndex(ctx context.Context, rows int) (*WorkIndex, error) {
+	if rows < 0 || rows > mesh.MaxWorkCacheRows {
+		return nil, errors.New("invalid revisioned work cache row limit")
+	}
+	return s.ensureWorkIndex(ctx, workSchemaV4, rows)
+}
+
 func (s *Store) ensureWorkIndex(ctx context.Context, desired byte, cacheRows int) (*WorkIndex, error) {
 	if _, ok := s.kv.(authoritykv.ScopedStore); !ok {
 		return nil, ErrWorkIndexBackend
 	}
 	pending := workSchemaRebuild
-	if desired == workSchemaV3 {
+	switch desired {
+	case workSchemaV3:
 		pending = workSchemaV3Rebuild
+	case workSchemaV4:
+		pending = workSchemaV4Rebuild
 	}
 	open := func(phase byte) *WorkIndex {
-		return &WorkIndex{store: s, revisioned: phase != workSchemaV1, timerRevisioned: phase == workSchemaV3, cacheRows: cacheRows}
+		return &WorkIndex{store: s, revisioned: phase != workSchemaV1,
+			timerRevisioned: phase >= workSchemaV3, settledRevisioned: phase == workSchemaV4, cacheRows: cacheRows}
 	}
 	for {
 		schema, phase, err := s.workSchema(ctx)
@@ -83,7 +101,10 @@ func (s *Store) ensureWorkIndex(ctx context.Context, desired byte, cacheRows int
 		if phase == desired || (desired == workSchemaV1 && phase == workSchemaV2) {
 			return open(phase), nil
 		}
-		if phase == workSchemaV3 {
+		if phase == workSchemaV4 {
+			return nil, ErrEventSettledIndexRequired
+		}
+		if phase == workSchemaV3 && desired < workSchemaV3 {
 			return nil, ErrEventTimerIndexRequired
 		}
 		if rebuildingWorkSchema(phase) && (desired == workSchemaV1 || phase != pending) {
@@ -152,7 +173,7 @@ func (s *Store) workSchema(ctx context.Context) (authoritykv.Check, byte, error)
 		return check, 0, ErrWorkIndexSchema
 	}
 	switch value.Data[0] {
-	case workSchemaV1, workSchemaV2, workSchemaV3, workSchemaRebuild, workSchemaV3Rebuild:
+	case workSchemaV1, workSchemaV2, workSchemaV3, workSchemaV4, workSchemaRebuild, workSchemaV3Rebuild, workSchemaV4Rebuild:
 		return check, value.Data[0], nil
 	default:
 		return check, 0, ErrWorkIndexSchema
@@ -161,8 +182,8 @@ func (s *Store) workSchema(ctx context.Context) (authoritykv.Check, byte, error)
 
 func (s *Store) rebuildWorkIndex(ctx context.Context, check authoritykv.Check, desired byte) (bool, error) {
 	var err error
-	if desired == workSchemaV3 {
-		err = s.backfillEventTimerWorkIndex(ctx, check)
+	if desired >= workSchemaV3 {
+		err = s.backfillEventWorkIndex(ctx, check)
 	} else {
 		err = s.backfillLegacyWorkIndex(ctx, check)
 	}
@@ -204,7 +225,7 @@ func (s *Store) backfillLegacyWorkIndex(ctx context.Context, check authoritykv.C
 	return nil
 }
 
-func (s *Store) backfillEventTimerWorkIndex(ctx context.Context, check authoritykv.Check) error {
+func (s *Store) backfillEventWorkIndex(ctx context.Context, check authoritykv.Check) error {
 	const pageRows = 256
 	cursor := ""
 	for {

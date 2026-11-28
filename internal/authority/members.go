@@ -18,6 +18,7 @@ const (
 	scopedWorkMember memberWorkMode = iota
 	legacyScanMember
 	eventTimerWorkMember
+	eventSettledWorkMember
 )
 
 // Attach installs a process incarnation. Once replaced or detached, the same
@@ -47,6 +48,12 @@ func (s *Store) AttachWithEventTimerWorkIndex(ctx context.Context, member mesh.M
 	return s.attach(ctx, member, leaseID, eventTimerWorkMember)
 }
 
+// AttachWithEventSettledWorkIndex admits a V4 worker under the schema CAS.
+// A zero lease keeps the member key permanent.
+func (s *Store) AttachWithEventSettledWorkIndex(ctx context.Context, member mesh.Member, leaseID int64) error {
+	return s.attach(ctx, member, leaseID, eventSettledWorkMember)
+}
+
 func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64, work memberWorkMode) error {
 	actor := memberIdentity(member)
 	if !validMember(member) {
@@ -67,6 +74,12 @@ func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64, w
 		}
 		if rebuildingWorkSchema(phase) {
 			return ErrWorkIndexUpgrade
+		}
+		if work == eventSettledWorkMember && phase != workSchemaV4 {
+			return ErrEventSettledIndexNotReady
+		}
+		if work != eventSettledWorkMember && phase == workSchemaV4 {
+			return ErrEventSettledIndexRequired
 		}
 		if work == eventTimerWorkMember && phase != workSchemaV3 {
 			return ErrEventTimerIndexNotReady

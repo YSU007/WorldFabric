@@ -7,7 +7,7 @@
 | 1. 一张地图跨物理节点 | 本机独立 Worker 的同世界查询、迁移与节点矩阵已经验证。远端验收工具可核验运维提供的主机清单和真实交接见证。独立物理部署待运行。 |
 | 2. Chunk 与 Cell 解耦 | 固定 Chunk、动态 Cell、拓扑改派和快照恢复均有集成测试。持久 Chunk 加载可按预算保留载荷，并用集群身份及当前键修订重验证。 [原生缓存证据](../benchmark/phase-9-proved-chunk-cache.md) |
 | 3. 独立可迁移权威 | 权威目录持有 Node、Cell、Epoch 和 Fence。真实 Worker 完成跨区、目标就绪及恢复提交。 |
-| 4. 自动 Real/Ghost 生命周期 | 进程内边界、显式句柄、区域订阅及路径预测共享 Ghost 生命周期。远端区域快照、版本化差量及区域缓存淘汰有程序化测试。原生进程测试验证供应端租约的共享、主动释放和失联回收。 [供应端验收](../benchmark/phase-9-supplier-replica-leases.md) [本地来源与拓扑回归](../benchmark/phase-9-local-ghost-interest.md) |
+| 4. 自动 Real/Ghost 生命周期 | 进程内边界、显式句柄、区域订阅及路径预测共享 Ghost 生命周期。远端区域快照、版本化差量及区域缓存淘汰有程序化测试。原生进程测试验证供应端租约的共享、主动释放和失联回收。 可选边界 Ghost 在客户端订阅前主动建立远端快照。真实网关消费、版本化移除与 Worker 换代已验证。 [边界 Ghost](../architecture/real-ghost.md#worker-主动维护边界-ghost) [供应端验收](../benchmark/phase-9-supplier-replica-leases.md) [本地来源与拓扑回归](../benchmark/phase-9-local-ghost-interest.md) |
 | 5. 跨 Cell 与跨节点 AOI | 回环多 Worker 查询、迁移期间去重、丢包与重同步，以及大于单帧的分页通过测试。MMO Gateway 的回环用例验证两个会话共享同一远端区域及逐级释放。 [进程证据](../benchmark/phase-9-gateway-retained-regions.md) |
 | 6. 迁移期间客户端会话连续 | 真实 Worker 换主时，存活的 MMO Gateway 保持原会话和路由。可按空闲租期从目标权威回收实体与会话容量。 可恢复 Join 支持 Gateway 重启后找回未领取实体，未领取定时器随权威处理。 仅配置一个入口的网关在权威移交后仍通过当前所有者验证业务条件。 [恢复用例](../benchmark/phase-9-pending-join-and-stage-window-results.md#gateway-故障测试) · [守卫路由验收](../benchmark/phase-9-guarded-ingress-native.txt) · [未确认可靠帧跨区重传](../benchmark/phase-9-handoff-projection-results.md#gateway-帧重传) |
 | 7. 防止双权威写入 | 持久事务比较实体、成员和拓扑修订。迁移随机序列及真实进程故障测试覆盖旧实例、丢响应和重复结算。固定 Tick 合批覆盖源在 Ready 前后宕机，及目标在 Commit 后、激活前宕机。Ready 后在线目标接续原迁移。进程重启后旧权威仍被拒绝。 |

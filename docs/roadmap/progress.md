@@ -1601,3 +1601,16 @@
 | Known Limitations | 功能默认关闭。两组未完成全部固定轮次，18 Hz 仍待达到。 |
 | Risks | 存储采样和运动提交仍消耗节拍预算，独立物理节点需实测。 |
 | Next Phase | 验证当前组合回归与独立物理部署。 |
+
+### Phase 9 · Worker 自动边界 Ghost
+
+| 项 | 结果 |
+|---|---|
+| Completed | 可选持久 Worker 自动边界快照、差量与清理，保留网关消费覆盖范围内的结果。 |
+| Code Changes | 加入边界区域选择、受限刷新协程、供应租约、完整范围与实例验证、查询命中及失败指标。 |
+| Architecture Decisions | 远端公开影像使用独立租约缓存，规范投影和实体写入继续由原权威路径管理。 |
+| Test Results | 原生普通与竞态验证先于观察建立 Ghost、实际网关命中、差量、移除、拓扑换主、进程换代和退出释放。 [日志](../benchmark/phase-9-worker-boundary-ghosts-native.txt) |
+| Benchmark Results | 本轮使用真实本机进程验证行为。 |
+| Known Limitations | 默认关闭。保留读取适用于完全覆盖的普通矩形，受刷新及容量限制。 |
+| Risks | 活跃邻域增加副本内存和供应带宽。容量及跨机实测尚缺。 |
+| Next Phase | 执行当前组合的全库回归。 |

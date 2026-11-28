@@ -27,7 +27,7 @@ sequenceDiagram
 
 ## Worker 配置与操作
 
-在专用新命名空间中，所有 Worker 同时设置 `durable_sticky_ownership` 和 `durable_sticky_geometry`。配置保持初始矩形和权威分配，后续重启读取已发布的新边界。单独开启边界编辑时使用本文模式。带备用节点的新命名空间使用单独的联合模式。现有权威工作索引可用于本地调度。 [边界编辑与备用接管联合模式](sticky-geometry-standby.md)只有管理员凭据可通过 `POST /v3/topology` 提交同一组 Cell 与权威节点的矩形计划。
+在专用新命名空间中，所有 Worker 同时设置 `durable_sticky_ownership` 和 `durable_sticky_geometry`。配置保持初始矩形和权威分配，后续重启读取已发布的新边界。单独开启边界编辑时使用本文模式。带备用节点的新命名空间使用单独的联合模式。现有权威工作索引可用于本地调度。只有管理员凭据可通过 `POST /v3/topology` 提交同一组 Cell 与权威节点的矩形计划。 [边界编辑与备用接管联合模式](sticky-geometry-standby.md)
 
 副本读取与分页继续校验拓扑版本。新订阅和空间查询从当前布局计算候选，发布前按旧拓扑采样的帧需重新读取。命令仍按规范权威校验，若调用方在提交前重新读取了现有权威，可在边界改变后继续操作同一个实体。
 

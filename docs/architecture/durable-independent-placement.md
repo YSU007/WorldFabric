@@ -18,7 +18,7 @@
 
 ## 保持权威的矩形边界调整
 
-新世界可同时启用 `durable_sticky_ownership` 和 `durable_sticky_geometry`。管理员能修改现有 Cell 的矩形边界，保留 CellID、权威 Worker、实体状态和定时器。成功发布推进几何和路由版本，Chunk 寻址与数据保持稳定。该模式与固定布局的备用接管分别配置。 [配置与发布协议](sticky-boundary-edit.md)
+新世界可同时启用 `durable_sticky_ownership` 和 `durable_sticky_geometry`。管理员能修改现有 Cell 的矩形边界，保留 CellID、权威 Worker、实体状态和定时器。成功发布推进几何和路由版本，Chunk 寻址与数据保持稳定。同时配置同 Cell 备用节点与成员租约时，使用支持两种变更的联合模式。 [边界发布协议](sticky-boundary-edit.md) · [联合模式](sticky-geometry-standby.md)
 
 ## 空间目录研究
 

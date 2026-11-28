@@ -85,6 +85,11 @@ class SLGCapacityTest(unittest.TestCase):
                 self.assertNotIn('--parallelism', args)
                 self.assertEqual(driver.slg_capacity_args(size, durable_event_timer_transfer=True),
                                  [*args, '--durable-event-timer-transfer'])
+                self.assertEqual(driver.slg_capacity_args(size, durable_event_timer_transfer=True,
+                                                         durable_event_timer_ready_batch=True),
+                                 [*args, '--durable-event-timer-transfer', '--durable-event-timer-ready-batch'])
+                with self.assertRaisesRegex(ValueError, 'requires --durable-event-timer-transfer'):
+                    driver.slg_capacity_args(size, durable_event_timer_ready_batch=True)
 
     def test_exact_setup_cameras_and_march_conservation_for_both_presets(self):
         for size, static, troops in (('intermediate', 10000, 1000), ('standard', 100000, 10000)):
@@ -191,19 +196,25 @@ class SLGCapacityTest(unittest.TestCase):
                 self.assertEqual(args.count('--event-timer-work-cache'), 1)
                 self.assertEqual(args.count('--event-work-marker-delta'), 1)
                 self.assertIn('--durable-event-timer-transfer', args)
+                self.assertIn('--durable-event-timer-ready-batch', args)
                 self.assertEqual(kwargs['timeout'], 680)
                 report.parent.mkdir(parents=True)
-                report.write_text('{"entities_spawned":123,"durable_event_timer_transfer":true,"event_timer_work_cache":true,"event_work_marker_delta":true}\n')
+                report.write_text(json.dumps({
+                    'entities_spawned': 123,
+                    'durable_event_timer_transfer': True, 'durable_event_timer_ready_batch': True,
+                    'event_timer_work_cache': True, 'event_work_marker_delta': True,
+                }) + '\n')
                 return SimpleNamespace(returncode=1)
 
             with (patch.object(driver, 'check', side_effect=docker_volume),
                   patch.object(driver.subprocess, 'run', side_effect=docker_run)):
                 driver.run_case(root / 'fixture', root, 'A1', 'durable-slg', slg_size='intermediate',
                                 event_work_marker_delta=True, event_timer_work_cache=True,
-                                durable_event_timer_transfer=True)
+                                durable_event_timer_transfer=True, durable_event_timer_ready_batch=True)
             self.assertEqual(len(volumes), 2)
             self.assertEqual(json.loads(report.read_text()), {'entities_spawned': 123, 'durable_event_timer_transfer': True,
-                            'event_timer_work_cache': True, 'event_work_marker_delta': True})
+                            'durable_event_timer_ready_batch': True, 'event_timer_work_cache': True,
+                            'event_work_marker_delta': True})
             self.assertEqual((root / 'A1' / 'capacity.exit').read_text(), '1\n')
             rejected = verify.verify_trial(root, 'intermediate')
             self.assertFalse(rejected['passed'])
@@ -212,13 +223,21 @@ class SLGCapacityTest(unittest.TestCase):
             self.assertEqual(rejected['raw_evidence'], str(root / 'A1'))
             message = 'SLG durable due timer transfer differs from the verified offer'
             self.assertIn(message, rejected['issues'])
+            ready_message = 'SLG durable Ready batching differs from the verified offer'
+            self.assertIn(ready_message, rejected['issues'])
             matched = verify.verify_trial(root, 'intermediate', event_timer_work_cache=True,
-                                          durable_event_timer_transfer=True)
+                                          durable_event_timer_transfer=True, durable_event_timer_ready_batch=True)
             self.assertNotIn(message, matched['issues'])
+            self.assertNotIn(ready_message, matched['issues'])
             for field in ({}, {'durable_event_timer_transfer': 1}):
                 report.write_text(json.dumps(field))
                 rejected = verify.verify_trial(root, 'intermediate', durable_event_timer_transfer=True)
                 self.assertIn(message, rejected['issues'])
+            for field in ({}, {'durable_event_timer_ready_batch': 1}):
+                report.write_text(json.dumps({'durable_event_timer_transfer': True, **field}))
+                rejected = verify.verify_trial(root, 'intermediate', durable_event_timer_transfer=True,
+                                               durable_event_timer_ready_batch=True)
+                self.assertIn(ready_message, rejected['issues'])
 
     def test_driver_rejects_event_timer_transfer_for_mmo_before_staging(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -231,6 +250,24 @@ class SLGCapacityTest(unittest.TestCase):
             self.assertEqual(raised.exception.code, 2)
             self.assertIn('--durable-event-timer-transfer requires durable-slg', stderr.getvalue())
             self.assertFalse(output.exists())
+
+    def test_ready_batch_tools_reject_missing_direct_transfer_before_output(self):
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / 'out'
+            for module, argv in (
+                (driver, ['experiment', '--source', temp, '--output', str(output), '--etcd', temp,
+                          '--mode', 'durable-slg']),
+                (verify, ['verify', temp, str(output)]),
+            ):
+                with self.subTest(tool=module.__name__):
+                    stderr = StringIO()
+                    with (patch('sys.argv', [*argv, '--slg-size', 'standard', '--durable-event-timer-ready-batch']),
+                          redirect_stderr(stderr), self.assertRaises(SystemExit) as raised):
+                        module.main()
+                    self.assertEqual(raised.exception.code, 2)
+                    self.assertIn('--durable-event-timer-ready-batch requires --durable-event-timer-transfer',
+                                  stderr.getvalue())
+                    self.assertFalse(output.exists())
 
     def test_verify_normalized_docker_command_and_exact_offer(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -299,7 +336,19 @@ class SLGCapacityTest(unittest.TestCase):
                     verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11, work_cache_rows=16384,
                                              event_work_marker_delta=True, event_work_marker_departures=True,
                                              durable_event_timer_transfer=True)
-                del command[-6:]
+                ready_settings = dict(work_cache_rows=16384, event_work_marker_delta=True,
+                                      event_work_marker_departures=True, event_timer_work_cache=True,
+                                      durable_event_timer_transfer=True)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11, **ready_settings,
+                                             durable_event_timer_ready_batch=True)
+                command.append('--durable-event-timer-ready-batch')
+                raw.write_text(json.dumps(command))
+                verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11, **ready_settings,
+                                         durable_event_timer_ready_batch=True)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11, **ready_settings)
+                del command[-7:]
                 command[command.index('--entities') + 1] = '109999'
                 raw.write_text(json.dumps(command))
                 with self.assertRaisesRegex(ValueError, 'recorded process arguments'):

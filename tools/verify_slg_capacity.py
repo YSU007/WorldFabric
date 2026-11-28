@@ -188,7 +188,7 @@ def check_slg_cadence(capacity, start, end):
 
 def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=0, event_work_marker_delta=False,
                       troop_parallelism=0, event_work_marker_departures=False, *, event_timer_work_cache=False,
-                      durable_event_timer_transfer=False):
+                      durable_event_timer_transfer=False, durable_event_timer_ready_batch=False):
     layout = wal.read(capacity / 'etcd-layout.json')
     membership = wal.check_cluster(capacity, layout, False)
     mounts, command = wal.check_mounts(trial, 'A1', layout, membership, build)
@@ -199,7 +199,8 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
                 'invalid reported event departure proof setting')
     expected = slg_capacity_args(size, work_cache_rows, event_work_marker_delta, troop_parallelism,
                                  event_work_marker_departures, event_timer_work_cache=event_timer_work_cache,
-                                 durable_event_timer_transfer=durable_event_timer_transfer)
+                                 durable_event_timer_transfer=durable_event_timer_transfer,
+                                 durable_event_timer_ready_batch=durable_event_timer_ready_batch)
     if 'auto_compaction' in layout:
         expected.extend(('--etcd-retention-seconds', str(layout['auto_compaction']['retention_seconds'])))
     if 'quota_backend_bytes' in layout:
@@ -210,7 +211,8 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
             'resources': wal.storage_samples(capacity, start, end, allow_partial_process=True)}
 
 
-def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=False, durable_event_timer_transfer=False):
+def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=False, durable_event_timer_transfer=False,
+                 durable_event_timer_ready_batch=False):
     trial = root / 'A1'
     capacity = trial / 'capacity' / f'slg-{SLG_WORKERS}'
     result = {'size': size, 'raw_evidence': str(trial), 'issues': []}
@@ -235,6 +237,8 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
             result['issues'].append('reported event timer work cache setting differs from the verified offer')
         if run.get('durable_event_timer_transfer', False) is not durable_event_timer_transfer:
             result['issues'].append('SLG durable due timer transfer differs from the verified offer')
+        if run.get('durable_event_timer_ready_batch', False) is not durable_event_timer_ready_batch:
+            result['issues'].append('SLG durable Ready batching differs from the verified offer')
         if build is not None and (run.get('git_commit') != build.get('commit') or run.get('git_modified') is not False):
             result['issues'].append('Bot report does not identify the staged source')
         workload = capture('workload', lambda: check_slg_workload(run, wal.read(capacity / 'bot-schedule.json'), size,
@@ -253,7 +257,8 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                                                             run.get('event_work_marker_delta', False), troop_parallelism,
                                                             run.get('event_work_marker_departures', False),
                                                             event_timer_work_cache=event_timer_work_cache,
-                                                            durable_event_timer_transfer=durable_event_timer_transfer))
+                                                            durable_event_timer_transfer=durable_event_timer_transfer,
+                                                            durable_event_timer_ready_batch=durable_event_timer_ready_batch))
         else:
             result['issues'].append('the Bot did not start a measurable workload')
     result['passed'] = not result['issues']
@@ -271,12 +276,17 @@ def main():
                         help='require the experimental timer cache in the report and recorded command')
     parser.add_argument('--durable-event-timer-transfer', action='store_true',
                         help='require direct due timer transfers in the experiment command and Worker settings')
+    parser.add_argument('--durable-event-timer-ready-batch', action='store_true',
+                        help='require due timer Ready batching in the experiment')
     args = parser.parse_args()
+    if args.durable_event_timer_ready_batch and not args.durable_event_timer_transfer:
+        parser.error('--durable-event-timer-ready-batch requires --durable-event-timer-transfer')
     with localcontext() as exact:
         exact.prec = 50
         result = verify_trial(args.root, args.slg_size, args.slg_troop_parallelism,
                               event_timer_work_cache=args.event_timer_work_cache,
-                              durable_event_timer_transfer=args.durable_event_timer_transfer)
+                              durable_event_timer_transfer=args.durable_event_timer_transfer,
+                              durable_event_timer_ready_batch=args.durable_event_timer_ready_batch)
     with args.output.open('x') as stream:
         json.dump(result, stream, indent=2, default=str)
         stream.write('\n')

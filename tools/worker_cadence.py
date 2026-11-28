@@ -33,6 +33,7 @@ def validate_tick_arguments(args):
 _ATTEMPTS = "dwe_world_ticks_total"
 _FAILURES = "dwe_world_tick_failures_total"
 _HANDOFF_ELAPSED = "dwe_world_handoff_seconds_total"
+_DUE_READY_FORMATION = "dwe_world_due_ready_formation_seconds_sum"
 _MIN_GATE_COVERAGE = 0.8
 _MAX_UINT64 = (1 << 64) - 1
 _OPTIONAL_HISTOGRAMS = {
@@ -57,6 +58,17 @@ _OPTIONAL_COUNTS = {
     "dwe_world_handoffs_total": ("scalar_handoffs", "attempts"),
     "dwe_world_handoff_failures_total": ("scalar_handoffs", "failures"),
     _HANDOFF_ELAPSED: ("scalar_handoffs", "sum_seconds"),
+    _DUE_READY_FORMATION: ("due_ready_formation", "sum_seconds"),
+    "dwe_world_due_ready_formation_seconds_count": ("due_ready_formation", "count"),
+    **{
+        f'dwe_world_due_ready_cohort_width_total{{stage="{stage}",width="{width}"}}': ("due_ready_widths", f"{stage}_{width}")
+        for width in range(1, 13)
+        for stage in ("attempted", "acknowledged")
+    },
+    **{
+        f'dwe_world_due_ready_cohort_result_total{{outcome="{outcome}"}}': ("due_ready_results", outcome)
+        for outcome in ("singleton", "acknowledged", "unsupported", "reconcile", "canceled")
+    },
     "dwe_world_motion_batch_acknowledged_total": ("motion_batches", "acknowledged"),
     "dwe_world_motion_batch_rows_acknowledged_total": ("motion_batches", "rows_acknowledged"),
     "dwe_world_motion_batch_splits_total": ("motion_batches", "splits"),
@@ -108,7 +120,7 @@ def _worker_metrics(body):
             value = None
             if len(fields) == 2 and label not in values:
                 try:
-                    parse = float if name == _HANDOFF_ELAPSED else int
+                    parse = float if name in (_HANDOFF_ELAPSED, _DUE_READY_FORMATION) else int
                     number = parse(fields[1])
                     if number >= 0 and (_MAX_UINT64 >= number if parse is int else math.isfinite(number)):
                         value = number

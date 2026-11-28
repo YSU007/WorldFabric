@@ -61,14 +61,16 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                 self.assertFalse(output.exists())
 
     def test_flags_reach_only_the_slg_bot_and_worker(self):
-        for enabled in (False, True):
-            with self.subTest(enabled=enabled), TemporaryDirectory() as tmp:
+        for enabled, ready in ((False, False), (True, False), (True, True)):
+            with self.subTest(direct=enabled, ready=ready), TemporaryDirectory() as tmp:
                 commands = []
                 configs = []
                 output = Path(tmp) / "out"
                 args = ["capacity", "--output", str(output), "--workers", "1", "--scenarios", "mmo", "slg"]
                 if enabled:
                     args.extend(("--slg-chunk-coverage", "--durable-event-timer-transfer"))
+                if ready:
+                    args.append("--durable-event-timer-ready-batch")
 
                 @contextmanager
                 def worker(command, _log):
@@ -95,16 +97,30 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                 self.assertNotIn("-slg-chunk-coverage", commands[0])
                 self.assertEqual("-slg-chunk-coverage" in commands[1], enabled)
                 flag = "durable_event_timer_transfer"
+                commit = "durable_event_timer_ready_batch"
                 self.assertEqual([config["simulation_mode"] for config in configs], ["hybrid", "event"])
                 self.assertNotIn(flag, configs[0])
+                self.assertNotIn(commit, configs[0])
                 self.assertEqual(flag in configs[1], enabled)
+                self.assertEqual(commit in configs[1], ready)
                 mmo = (output / "mmo-1" / "report.json").read_text()
                 slg = (output / "slg-1" / "report.json").read_text()
                 self.assertEqual(mmo, "{}\n")
                 if enabled:
-                    self.assertEqual(json.loads(slg), {flag: True})
+                    self.assertEqual(json.loads(slg), {flag: True, **({commit: True} if ready else {})})
                 else:
                     self.assertEqual(slg, "{}\n")
+
+    def test_ready_batch_requires_direct_timer_transfer_before_output(self):
+        with TemporaryDirectory() as tmp:
+            output = Path(tmp) / "out"
+            args = ["capacity", "--output", str(output), "--scenarios", "slg", "--durable-event-timer-ready-batch"]
+            stderr = StringIO()
+            with patch("sys.argv", args), redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+                capacity.main()
+            self.assertEqual(raised.exception.code, 2)
+            self.assertIn("--durable-event-timer-ready-batch requires --durable-event-timer-transfer", stderr.getvalue())
+            self.assertFalse(output.exists())
 
     def test_flags_require_an_slg_scenario(self):
         for flag in ("--slg-chunk-coverage", "--durable-event-timer-transfer"):

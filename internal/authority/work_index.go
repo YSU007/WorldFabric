@@ -100,6 +100,7 @@ type WorkIndex struct {
 	markerWatch        atomic.Pointer[eventMarkerWatch]
 	eventMarkers       atomic.Pointer[eventWorkMarkers]
 	stickyMarkers      atomic.Pointer[eventWorkMarkers]
+	stickyLineage      stickyWorkLineage
 	departureHints     eventMarkerDepartures
 	eventCursor        eventWindowCursor
 }
@@ -122,6 +123,9 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 ) (WorkSnapshot, error) {
 	if !validName(string(node)) {
 		return WorkSnapshot{}, ErrNoMember
+	}
+	if err := w.stickyLineage.err(); err != nil {
+		return WorkSnapshot{}, err
 	}
 	s := w.store
 	backend, ok := s.kv.(authoritykv.ScopedStore)
@@ -146,7 +150,8 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	var err error
 	trackHot := tickTopology != nil && tickTopology.fuse
 	trackMarkers := tickTopology != nil && tickTopology.markerDelta
-	trackStickyMarkers := tickTopology != nil && tickTopology.stickyMarkerDelta
+	identified, hasIdentity := backend.(authoritykv.IdentifiedStore)
+	trackStickyMarkers := tickTopology != nil && tickTopology.stickyMarkerDelta && hasIdentity
 	if trackMarkers || trackStickyMarkers {
 		_, supported := backend.(authoritykv.PrefixChangesStore)
 		trackMarkers = trackMarkers && supported
@@ -173,14 +178,24 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		}
 	}
 	values, revision := fused.markers, fused.revision
+	var clusterID uint64
 	if markerDelta.proved {
 		revision = markerDelta.snapshot.Revision
+		if trackStickyMarkers {
+			clusterID = markerDelta.snapshot.ClusterID
+		}
 	} else if err == nil && revision == 0 {
 		var started time.Time
 		if stats != nil {
 			started = time.Now()
 		}
-		values, revision, err = readIndex(ctx, prefix)
+		if trackStickyMarkers {
+			var snapshot authoritykv.IdentifiedSnapshot
+			snapshot, err = w.readStickyFull(ctx, identified, prefix)
+			values, revision, clusterID = snapshot.Values, snapshot.Revision, snapshot.ClusterID
+		} else {
+			values, revision, err = readIndex(ctx, prefix)
+		}
 		if stats != nil {
 			stats.MarkerRead += time.Since(started)
 			stats.FullMarkerRows += len(values)
@@ -234,8 +249,8 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		slices.Sort(result.Indexed)
 	}
 	var markerBaseline *eventWorkMarkers
-	if trackMarkers || trackStickyMarkers {
-		markerBaseline = &eventWorkMarkers{node: node, revision: revision, rows: markerDelta.rows}
+	if trackMarkers || clusterID != 0 {
+		markerBaseline = &eventWorkMarkers{node: node, revision: revision, clusterID: clusterID, rows: markerDelta.rows}
 		if !markerDelta.proved && markerCount <= maxRetainedWorkMarkers {
 			markerBaseline.rows = make([]eventWorkMarker, markerCount)
 			for i, id := range result.Indexed {
@@ -255,10 +270,10 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		if !trackHot {
 			old = w.cached.Load()
 		}
-		if old != nil && (old.node != node || old.revision > revision) {
+		if old != nil && (old.node != node || old.revision > revision || old.clusterID != clusterID) {
 			old = nil
 		}
-		next = &workCache{node: node, revision: revision, trackHot: trackHot, markers: len(result.Indexed), rowLimit: w.cacheRows}
+		next = &workCache{node: node, revision: revision, clusterID: clusterID, trackHot: trackHot, markers: len(result.Indexed), rowLimit: w.cacheRows}
 		next.timerProofs = w.timerRevisioned && trackMarkers && !forMotion
 		next.settledProofs = w.settledRevisioned && next.timerProofs
 		if next.settledProofs {
@@ -305,6 +320,11 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		}
 	}
 	readExact := backend.GetMany
+	if clusterID != 0 {
+		readExact = func(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
+			return w.readStickyExact(ctx, identified, keys, revision)
+		}
+	}
 	usedFusion, err := fused.covers(s, result.Indexed, exact)
 	if err != nil {
 		return WorkSnapshot{}, err
@@ -322,8 +342,8 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		if tickTopology != nil && len(exact) != 0 {
 			lastKey := s.recordKey(result.Indexed[exact[len(exact)-1]])
 			readExact = tickTopology.captureFinalBatch(readExact, lastKey)
-		} else if trackMarkers && markerDelta.proved {
-			// Only the event-poll contract accepts controls from the marker proof.
+		} else if (trackMarkers || clusterID != 0) && markerDelta.proved {
+			// With no exact rows needed, the marker proof already has both controls.
 			if err := tickTopology.captureMarkerControls(markerDelta.snapshot.Exact, markerDelta.snapshot.Revision); err != nil {
 				return WorkSnapshot{}, err
 			}
@@ -332,8 +352,23 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	if err := s.loadWorkRows(ctx, &result, exact, readExact, nil, next, markers, node, forMotion); err != nil {
 		return WorkSnapshot{}, err
 	}
+	if clusterID != 0 && tickTopology.reads.values == nil {
+		rows, err := readExact(ctx, []string{s.memberKey(node), s.topologyKey()})
+		if err != nil {
+			return WorkSnapshot{}, err
+		}
+		if err := tickTopology.captureMarkerControls(rows, 0); err != nil {
+			return WorkSnapshot{}, err
+		}
+	}
 	if err := ctx.Err(); err != nil {
 		return WorkSnapshot{}, err
+	}
+	if err := w.stickyLineage.err(); err != nil {
+		return WorkSnapshot{}, err
+	}
+	if clusterID != 0 {
+		tickTopology.stickyLineage = &w.stickyLineage
 	}
 	if stats != nil && next != nil && next.timerProofs {
 		for _, i := range exact {
@@ -350,7 +385,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		}
 	}
 	if markerBaseline != nil {
-		if trackStickyMarkers {
+		if clusterID != 0 {
 			publishWorkMarkers(&w.stickyMarkers, markerBaseline)
 		} else {
 			publishWorkMarkers(&w.eventMarkers, markerBaseline)

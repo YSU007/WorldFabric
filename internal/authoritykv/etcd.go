@@ -73,10 +73,22 @@ func NewEtcd(endpoints []string, client *http.Client) (*Etcd, error) {
 var _ ValueRevisionStore = (*Etcd)(nil)
 var _ ChangedStore = (*Etcd)(nil)
 var _ PagedStore = (*Etcd)(nil)
+var _ IdentifiedStore = (*Etcd)(nil)
 
 type responseHeader struct {
 	Revision  int64       `json:"revision,string"`
 	ClusterID json.Number `json:"cluster_id,omitempty"`
+}
+
+func (h responseHeader) clusterIdentity() (uint64, error) {
+	if h.ClusterID == "" {
+		return 0, nil
+	}
+	id, err := strconv.ParseUint(h.ClusterID.String(), 10, 64)
+	if err != nil || id == 0 {
+		return 0, fmt.Errorf("%w: invalid etcd cluster identity", ErrUnavailable)
+	}
+	return id, nil
 }
 
 type rangeRequest struct {
@@ -135,8 +147,17 @@ func (e *Etcd) ListRevision(ctx context.Context, prefix string) ([]Value, int64,
 }
 
 func (e *Etcd) ListRevisionWithPageSize(ctx context.Context, prefix string, pageSize int) ([]Value, int64, error) {
+	snapshot, err := e.listRevisionWithPageSize(ctx, prefix, pageSize, false)
+	return snapshot.Values, snapshot.Revision, err
+}
+
+func (e *Etcd) ListIdentifiedPrefix(ctx context.Context, prefix string, pageSize int) (IdentifiedSnapshot, error) {
+	return e.listRevisionWithPageSize(ctx, prefix, pageSize, true)
+}
+
+func (e *Etcd) listRevisionWithPageSize(ctx context.Context, prefix string, pageSize int, requireIdentity bool) (IdentifiedSnapshot, error) {
 	if pageSize < 1 || pageSize > maxRangePageSize {
-		return nil, 0, fmt.Errorf("%w: invalid prefix page size", ErrInvalid)
+		return IdentifiedSnapshot{}, fmt.Errorf("%w: invalid prefix page size", ErrInvalid)
 	}
 	start := []byte(prefix)
 	if len(start) == 0 {
@@ -146,6 +167,7 @@ func (e *Etcd) ListRevisionWithPageSize(ctx context.Context, prefix string, page
 	var result []Value
 	var previous string
 	var floor int64
+	var clusterID uint64
 	restarted := false
 	for {
 		page, err := e.readRange(ctx, request)
@@ -162,10 +184,20 @@ func (e *Etcd) ListRevisionWithPageSize(ctx context.Context, prefix string, page
 			continue
 		}
 		if err != nil {
-			return nil, 0, err
+			return IdentifiedSnapshot{}, err
+		}
+		if requireIdentity {
+			id, err := page.Header.clusterIdentity()
+			if err != nil || id == 0 {
+				return IdentifiedSnapshot{}, fmt.Errorf("%w: identified prefix page lacks a valid cluster identity", ErrUnavailable)
+			}
+			if clusterID != 0 && clusterID != id {
+				return IdentifiedSnapshot{}, ErrClusterChanged
+			}
+			clusterID = id
 		}
 		if page.Header.Revision < floor || len(page.Values) > request.Limit {
-			return nil, 0, fmt.Errorf("%w: invalid etcd prefix page", ErrUnavailable)
+			return IdentifiedSnapshot{}, fmt.Errorf("%w: invalid etcd prefix page", ErrUnavailable)
 		}
 		if request.Revision == 0 {
 			request.Revision = page.Header.Revision
@@ -174,16 +206,16 @@ func (e *Etcd) ListRevisionWithPageSize(ctx context.Context, prefix string, page
 		for _, value := range page.Values {
 			key := string(value.Key)
 			if key <= previous || !strings.HasPrefix(key, prefix) || value.Revision > request.Revision {
-				return nil, 0, fmt.Errorf("%w: invalid etcd prefix response", ErrUnavailable)
+				return IdentifiedSnapshot{}, fmt.Errorf("%w: invalid etcd prefix response", ErrUnavailable)
 			}
 			result = append(result, Value{Key: key, Data: value.Data, Revision: value.Revision, LeaseID: value.LeaseID})
 			previous = key
 		}
 		if !page.More {
-			return result, request.Revision, nil
+			return IdentifiedSnapshot{Values: result, Revision: request.Revision, ClusterID: clusterID}, nil
 		}
 		if len(page.Values) == 0 {
-			return nil, 0, fmt.Errorf("%w: empty partial etcd response", ErrUnavailable)
+			return IdentifiedSnapshot{}, fmt.Errorf("%w: empty partial etcd response", ErrUnavailable)
 		}
 		request.Key = append([]byte(previous), 0)
 	}
@@ -364,20 +396,25 @@ func (e *Etcd) TransactValueRevision(ctx context.Context, checks []Check, values
 // GetMany uses an unconditional, read-only transaction so the exact keys
 // share one etcd revision. Retrying this operation cannot repeat a write.
 func (e *Etcd) GetMany(ctx context.Context, keys []string) ([]Value, error) {
-	rows, _, err := e.getMany(ctx, keys, 0)
-	return rows, err
+	snapshot, err := e.getMany(ctx, keys, 0, false)
+	return snapshot.Values, err
+}
+
+func (e *Etcd) GetManyWithIdentity(ctx context.Context, keys []string) (IdentifiedSnapshot, error) {
+	return e.getMany(ctx, keys, 0, true)
 }
 
 func (e *Etcd) GetManyAfter(ctx context.Context, keys []string, after int64) ([]Value, int64, error) {
 	if after < 1 {
 		return nil, 0, fmt.Errorf("%w: invalid changed read revision", ErrInvalid)
 	}
-	return e.getMany(ctx, keys, after)
+	snapshot, err := e.getMany(ctx, keys, after, false)
+	return snapshot.Values, snapshot.Revision, err
 }
 
-func (e *Etcd) getMany(ctx context.Context, keys []string, after int64) ([]Value, int64, error) {
+func (e *Etcd) getMany(ctx context.Context, keys []string, after int64, requireIdentity bool) (IdentifiedSnapshot, error) {
 	if err := validateReadBatch(keys); err != nil {
-		return nil, 0, err
+		return IdentifiedSnapshot{}, err
 	}
 	request := txnRequest{Success: make([]wireOperation, len(keys))}
 	if after > 0 {
@@ -391,14 +428,13 @@ func (e *Etcd) getMany(ctx context.Context, keys []string, after int64) ([]Value
 			request.Compare[i] = wireCompare{Key: wireKey, Target: "VERSION", Result: "GREATER", Version: "0"}
 		}
 	}
-	var rows []Value
-	var revision int64
+	var snapshot IdentifiedSnapshot
 	err := e.readTxn(ctx, request, func(raw []byte) error {
 		var err error
-		rows, revision, err = decodeExactRead(raw, keys, after)
+		snapshot, err = decodeExactRead(raw, keys, after, requireIdentity)
 		return err
 	})
-	return rows, revision, err
+	return snapshot, err
 }
 
 // Both exact and mixed reads can safely try another endpoint after a failed
@@ -446,26 +482,34 @@ type readTxnResponse struct {
 	Responses []wireReadResult `json:"responses"`
 }
 
-func decodeExactRead(raw []byte, keys []string, after int64) ([]Value, int64, error) {
+func decodeExactRead(raw []byte, keys []string, after int64, requireIdentity bool) (IdentifiedSnapshot, error) {
 	var reply readTxnResponse
 	if err := json.Unmarshal(raw, &reply); err != nil {
-		return nil, 0, err
+		return IdentifiedSnapshot{}, err
 	}
 	revision := reply.Header.Revision
 	if revision <= 0 || revision < after {
-		return nil, 0, fmt.Errorf("%w: invalid exact read revision", ErrUnavailable)
+		return IdentifiedSnapshot{}, fmt.Errorf("%w: invalid exact read revision", ErrUnavailable)
 	}
 	if !reply.Succeeded && after > 0 && len(reply.Responses) == 0 {
-		return nil, 0, ErrReadMissing
+		return IdentifiedSnapshot{}, ErrReadMissing
 	}
 	if !reply.Succeeded || len(reply.Responses) != len(keys) {
-		return nil, 0, fmt.Errorf("%w: invalid exact read acknowledgement", ErrUnavailable)
+		return IdentifiedSnapshot{}, fmt.Errorf("%w: invalid exact read acknowledgement", ErrUnavailable)
+	}
+	var clusterID uint64
+	if requireIdentity {
+		id, err := reply.Header.clusterIdentity()
+		if err != nil || id == 0 {
+			return IdentifiedSnapshot{}, fmt.Errorf("%w: identified exact read lacks a valid cluster identity", ErrUnavailable)
+		}
+		clusterID = id
 	}
 	rows, err := decodeExactRows(reply.Responses, keys, revision, after)
 	if err != nil {
-		return nil, 0, err
+		return IdentifiedSnapshot{}, err
 	}
-	return rows, revision, nil
+	return IdentifiedSnapshot{Values: rows, Revision: revision, ClusterID: clusterID}, nil
 }
 
 func decodeExactRows(responses []wireReadResult, keys []string, revision, after int64) ([]Value, error) {

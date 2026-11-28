@@ -23,9 +23,10 @@ type eventWorkMarker struct {
 }
 
 type eventWorkMarkers struct {
-	node     foundation.NodeID
-	revision int64
-	rows     []eventWorkMarker // nil means the complete set exceeded the retention budget
+	node      foundation.NodeID
+	revision  int64
+	clusterID uint64            // Only an identified sticky baseline carries a cluster identity.
+	rows      []eventWorkMarker // nil means the complete set exceeded the retention budget
 }
 
 type eventMarkerRead struct {
@@ -64,6 +65,14 @@ func (w *WorkIndex) readWorkMarkerDelta(ctx context.Context, prefix string, node
 	snapshot, err := backend.ListPrefixChanges(ctx, prefix, base.revision, maxEventMarkerChanges, keys)
 	stats.MarkerRead += time.Since(started)
 	result.minimum = max(base.revision, snapshot.Revision)
+	if base.clusterID != 0 && (err == nil || snapshot.ClusterID != 0) {
+		if err := w.stickyLineage.check(snapshot.ClusterID); err != nil {
+			return result, err
+		}
+		if snapshot.ClusterID != base.clusterID {
+			return result, w.stickyLineage.reject()
+		}
+	}
 	if errors.Is(err, authoritykv.ErrReadLimit) || errors.Is(err, authoritykv.ErrTransactionLimit) ||
 		errors.Is(err, authoritykv.ErrSnapshotCompacted) {
 		stats.MarkerDeltaFallbacks++

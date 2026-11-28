@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -59,14 +60,46 @@ func assertStickyMotionDeltaSample(t *testing.T, index *WorkIndex, actor mesh.Id
 
 type stickyDeltaTestBackend struct {
 	*authoritykv.Memory
-	minimum int64
+	minimum       int64
+	deltaOverride *authoritykv.PrefixChangesSnapshot
+	exactOverride *authoritykv.IdentifiedSnapshot
+	fullReads     int
+	deltaReads    int
+	exactReads    int
 }
 
+const testStickyCluster uint64 = 111
+
 func (b *stickyDeltaTestBackend) ListPrefixChanges(ctx context.Context, prefix string, after int64, limit int, keys []string) (authoritykv.PrefixChangesSnapshot, error) {
-	if b.minimum != 0 {
-		return authoritykv.PrefixChangesSnapshot{Revision: b.minimum}, authoritykv.ErrReadLimit
+	b.deltaReads++
+	if b.deltaOverride != nil {
+		return *b.deltaOverride, nil
 	}
-	return b.Memory.ListPrefixChanges(ctx, prefix, after, limit, keys)
+	if b.minimum != 0 {
+		return authoritykv.PrefixChangesSnapshot{Revision: b.minimum, ClusterID: testStickyCluster}, authoritykv.ErrReadLimit
+	}
+	snapshot, err := b.Memory.ListPrefixChanges(ctx, prefix, after, limit, keys)
+	snapshot.ClusterID = testStickyCluster
+	return snapshot, err
+}
+
+func (b *stickyDeltaTestBackend) ListIdentifiedPrefix(ctx context.Context, prefix string, _ int) (authoritykv.IdentifiedSnapshot, error) {
+	b.fullReads++
+	rows, revision, err := b.Memory.ListRevision(ctx, prefix)
+	return authoritykv.IdentifiedSnapshot{Values: rows, Revision: revision, ClusterID: testStickyCluster}, err
+}
+
+func (b *stickyDeltaTestBackend) GetManyWithIdentity(ctx context.Context, keys []string) (authoritykv.IdentifiedSnapshot, error) {
+	b.exactReads++
+	if b.exactOverride != nil {
+		return *b.exactOverride, nil
+	}
+	rows, err := b.Memory.GetMany(ctx, keys)
+	if err != nil {
+		return authoritykv.IdentifiedSnapshot{}, err
+	}
+	_, revision, err := b.Memory.ListRevision(ctx, "")
+	return authoritykv.IdentifiedSnapshot{Values: rows, Revision: revision, ClusterID: testStickyCluster}, err
 }
 
 func TestStickyMotionMarkerDeltaBaseAndFallbackRevision(t *testing.T) {
@@ -80,6 +113,7 @@ func TestStickyMotionMarkerDeltaBaseAndFallbackRevision(t *testing.T) {
 	first, _, firstStats := assertStickyMotionDeltaSample(t, w, west, false, count)
 	base := w.stickyMarkers.Load()
 	if firstStats.MarkerDeltaAttempts != 0 || base == nil || base.node != west.Node || base.revision != first.Revision ||
+		base.clusterID != testStickyCluster || w.cached.Load().clusterID != testStickyCluster ||
 		len(base.rows) != count || w.eventMarkers.Load() != eventBase {
 		t.Fatalf("initial full scan was not admitted into the separate marker cache: %+v", firstStats)
 	}
@@ -113,7 +147,8 @@ func TestStickyMotionMarkerDeltaBaseAndFallbackRevision(t *testing.T) {
 
 func TestStickyMotionMarkerDeltaRetainsSmallFusion(t *testing.T) {
 	ctx := context.Background()
-	s, w, actor, _ := stickyMotionDeltaFixture(t, authoritykv.NewMemory(), 0)
+	backend := &stickyDeltaTestBackend{Memory: authoritykv.NewMemory()}
+	s, w, actor, _ := stickyMotionDeltaFixture(t, backend, 0)
 	empty, _, first, err := w.ListForStickyMotionMarkerDelta(ctx, actor)
 	base := w.stickyMarkers.Load()
 	if err != nil || first.MarkerDeltaAttempts != 0 || base == nil || base.rows == nil || len(base.rows) != 0 ||
@@ -128,6 +163,87 @@ func TestStickyMotionMarkerDeltaRetainsSmallFusion(t *testing.T) {
 	if err != nil || !stats.FusionAttempted || !stats.FusionUsed || stats.MarkerDeltaAttempts != 0 ||
 		len(work.Indexed) != 1 || work.Indexed[0] != mover.Authority.Entity {
 		t.Fatalf("normal fitting path skipped the fused attempt: %+v %v", stats, err)
+	}
+	if w.stickyMarkers.Load() != base || w.cached.Load().clusterID != 0 ||
+		backend.fullReads != 1 || backend.exactReads != 1 || backend.deltaReads != 0 {
+		t.Fatal("small fused read attached or republished an identified proof")
+	}
+}
+
+func TestStickyMotionMarkerDeltaRejectsEqualCountAfterClusterChange(t *testing.T) {
+	ctx := context.Background()
+	backend := &stickyDeltaTestBackend{Memory: authoritykv.NewMemory()}
+	store, w, actor, east := stickyMotionDeltaFixture(t, backend, 0)
+	common := createMover(t, store, actor, 8).Authority.Entity
+	departed := createMover(t, store, east, 11).Authority.Entity
+	replacement := createMover(t, store, actor, 9).Authority.Entity
+	a := []eventWorkMarker{{id: common, revision: 90}, {id: departed, revision: 90}}
+	b := []eventWorkMarker{{id: common, revision: 90}, {id: replacement, revision: 90}}
+	base := &eventWorkMarkers{node: actor.Node, clusterID: testStickyCluster, revision: 100, rows: a}
+	if err := w.stickyLineage.check(base.clusterID); err != nil {
+		t.Fatal(err)
+	}
+	w.stickyMarkers.Store(base)
+	// Cluster B was restored from older rows and advanced its global revision.
+	// The departed canonical key exists under a different owner,
+	// so the per-owner exact membership cannot be inferred from missing data.
+	departedKey := store.recordKey(departed)
+	exact, err := backend.Memory.GetMany(ctx, []string{departedKey})
+	if err != nil || len(exact) != 1 || exact[0].Key != departedKey {
+		t.Fatalf("fixture omitted the departed canonical key: %+v %v", exact, err)
+	}
+	backend.deltaOverride = &authoritykv.PrefixChangesSnapshot{ClusterID: 222, Revision: 130, Total: int64(len(b))}
+	old := &workCache{node: actor.Node, clusterID: base.clusterID, revision: base.revision, trackHot: true,
+		hot: make([]foundation.EntityID, maxFusedWorkHot+1)}
+	w.cached.Store(old)
+	legacyUnion, proved := unionWorkMarkers(a, nil, backend.deltaOverride.Total)
+	if !proved || slices.Equal(legacyUnion, b) {
+		t.Fatal("fixture does not reproduce an equal-count, stale-membership proof")
+	}
+	got, proof, stats, err := w.ListForStickyMotionMarkerDelta(ctx, actor)
+	if !errors.Is(err, authoritykv.ErrClusterChanged) || got.Revision != 0 || proof != nil ||
+		stats.MarkerDeltaAttempts != 1 || stats.MarkerDeltaProofs != 0 ||
+		w.stickyMarkers.Load() != base || w.cached.Load() != old ||
+		backend.deltaReads != 1 || backend.exactReads != 0 || backend.fullReads != 0 {
+		t.Fatalf("mixed cluster proof did not fail closed: %+v %+v %v", got, stats, err)
+	}
+	backend.deltaOverride.ClusterID = testStickyCluster
+	if _, _, _, err := w.ListForStickyMotionMarkerDelta(ctx, actor); !errors.Is(err, authoritykv.ErrClusterChanged) || backend.deltaReads != 1 {
+		t.Fatalf("mismatch did not stop further sampling on this handle: %v", err)
+	}
+}
+
+func TestStickyMotionMarkerDeltaRejectsLaterExactProofFromAnotherCluster(t *testing.T) {
+	ctx := context.Background()
+	const count = maxFusedWorkHot + 1
+	backend := &stickyDeltaTestBackend{Memory: authoritykv.NewMemory()}
+	_, w, actor, _ := stickyMotionDeltaFixture(t, backend, count)
+	initial, oldProof, _ := assertStickyMotionDeltaSample(t, w, actor, false, count)
+	base := w.stickyMarkers.Load()
+	backend.exactOverride = &authoritykv.IdentifiedSnapshot{ClusterID: testStickyCluster, Revision: initial.Revision - 1}
+	if got, _, _, err := w.ListForStickyMotionMarkerDelta(ctx, actor); len(got.Records) != 0 ||
+		!errors.Is(err, ErrWorkIndexSchema) || errors.Is(err, authoritykv.ErrClusterChanged) || w.stickyMarkers.Load() != base {
+		t.Fatalf("regressed exact read advanced the proof: %+v %v", got, err)
+	}
+	backend.exactOverride.ClusterID = 222
+	backend.exactOverride.Revision = initial.Revision + 1
+	if got, proof, _, err := w.ListForStickyMotionMarkerDelta(ctx, actor); len(got.Records) != 0 || proof != nil ||
+		!errors.Is(err, authoritykv.ErrClusterChanged) || w.stickyMarkers.Load() != base {
+		t.Fatalf("mixed-cluster exact read advanced the proof: %+v %v", got, err)
+	}
+	if _, writer, err := oldProof.Topology(ctx, true); writer != nil || !errors.Is(err, authoritykv.ErrClusterChanged) {
+		t.Fatalf("observed mismatch left an unconsumed old topology proof usable: %v", err)
+	}
+}
+
+func TestStickyMotionMarkerDeltaUnidentifiedBackendKeepsOrdinaryScope(t *testing.T) {
+	const count = maxFusedWorkHot + 1
+	_, w, actor, _ := stickyMotionDeltaFixture(t, authoritykv.NewMemory(), count)
+	for range 2 {
+		_, _, stats := assertStickyMotionDeltaSample(t, w, actor, false, count)
+		if stats.MarkerDeltaAttempts != 0 || w.stickyMarkers.Load() != nil || w.cached.Load().clusterID != 0 {
+			t.Fatalf("unidentified backend published an optimized proof: %+v", stats)
+		}
 	}
 }
 

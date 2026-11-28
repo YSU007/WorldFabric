@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 import capacity
+import etcd_compaction
 import verify_wal_media as verify
 import wal_media_experiment as driver
 from worker_cadence import _worker_metrics
@@ -46,6 +47,98 @@ def standard_mmo_report(seconds):
                                                                       ('spawn_npc', 9_000))}}
     return run, dict(max_allowed_start_lag_ms=250, max_start_lag_ns=83_000_000, failures=[],
                      expected_input_attempts=inputs, input_attempts=inputs, **schedule, **pacing)
+
+
+class NativeCompactionTuningTests(unittest.TestCase):
+    def test_exact_capacity_command_and_manifest_include_only_requested_overrides(self):
+        control = driver.mmo_capacity_args(MODE, retention_seconds=60)
+        base = {'auto_compaction': {'retention_seconds': 60}}
+        for keys, settings, extra in (
+            ({'compaction_batch_limit': 650}, {'batch_limit': 650}, ['--etcd-compaction-batch-limit', '650']),
+            ({'compaction_sleep_ms': 5}, {'sleep_ms': 5}, ['--etcd-compaction-sleep-ms', '5']),
+            ({'compaction_batch_limit': 650, 'compaction_sleep_ms': 5}, {'batch_limit': 650, 'sleep_ms': 5},
+             ['--etcd-compaction-batch-limit', '650', '--etcd-compaction-sleep-ms', '5']),
+        ):
+            with self.subTest(settings=settings):
+                command = driver.mmo_capacity_args(MODE, retention_seconds=60, **keys)
+                self.assertEqual(command, [*control, *extra])
+                layout = {**base, 'compaction_tuning': settings}
+                verify.check_cross_10k_command(command, layout, {}, False, **keys)
+                with self.assertRaisesRegex(ValueError, 'manifest differ'):
+                    verify.check_cross_10k_command(command, base, {}, False, **keys)
+                with self.assertRaisesRegex(ValueError, 'manifest differ'):
+                    verify.check_cross_10k_command(command, layout, {}, False)
+                for forged in (control, [*command, *extra], [*command[:-1], '99']):
+                    with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                        verify.check_cross_10k_command(forged, layout, {}, False, **keys)
+        with self.assertRaisesRegex(ValueError, 'manifest differ'):
+            verify.check_cross_10k_command(control, {**base, 'compaction_tuning': {'sleep_ms': True}}, {}, False,
+                                           compaction_sleep_ms=1)
+        with self.assertRaisesRegex(ValueError, 'manifest differ'):
+            verify.check_cross_10k_command(control, {**base, 'compaction_tuning': {}}, {}, False)
+
+    def test_exact_native_launch_rejects_missing_duplicates_aliases_and_wrong_values(self):
+        flags = ['--compaction-batch-limit', '650', '--compaction-sleep-interval', '5ms']
+        config = {'batch_limit': 650, 'sleep_ms': 5}
+        etcd_compaction.check_native_launch(['etcd', *flags], config)
+        etcd_compaction.check_native_launch(['etcd', '--enable-grpc-gateway=true'], {})
+        for forged in ([], ['--compaction-batch-limit', '650'], [*flags, '--compaction-sleep-interval', '5ms'],
+                       ['--compaction-batch-limit=650', *flags[2:]],
+                       [*flags, '--experimental-compaction-sleep-interval', '1ms'],
+                       [*flags[:3], '6ms']):
+            with self.assertRaisesRegex(ValueError, 'native etcd launch disagrees'):
+                etcd_compaction.check_native_launch(['etcd', *forged], config)
+        with self.assertRaisesRegex(ValueError, 'native etcd launch disagrees'):
+            etcd_compaction.check_native_launch(['etcd', *flags], {})
+
+    def test_cluster_requires_matching_compaction_settings_in_every_logged_launch(self):
+        members = [{'name': f'capacity-{i}', 'client': f'client-{i}', 'peer': f'peer-{i}',
+                    'wal_dir': f'/wal/fixture/capacity-{i}'} for i in range(3)]
+        layout = {'configured_members': members, 'compaction_tuning': {'sleep_ms': 5}, 'wal_root': '/wal'}
+        with TemporaryDirectory() as width:
+            root = Path(width)
+            for i, member in enumerate(members):
+                name, local = member['name'], str(i)
+                data = f'/data/{name}'
+                identity = {'cluster-id': 'cluster', 'local-member-id': local}
+                startup = {'msg': 'starting an etcd server', 'name': name, 'advertise-client-urls': [member['client']],
+                           'initial-cluster-state': 'new', 'member-initialized': False, 'wal-dir': member['wal_dir'],
+                           'data-dir': data, 'etcd-version': '3.7.1', 'git-sha': 'fixture'}
+                added = [{'msg': 'added member', **identity, 'added-peer-is-learner': False,
+                          'added-peer-id': str(index), 'added-peer-peer-urls': [peer['peer']]}
+                         for index, peer in enumerate(members)]
+                journal = [{'msg': 'starting local member', **identity}, startup, *added,
+                           {'msg': 'Running: ', 'args': ['etcd', '--wal-dir', member['wal_dir'],
+                                                         '--compaction-sleep-interval', '5ms']},
+                           {'msg': 'opened backend db', 'path': f'{data}/member/snap/db'}]
+                log = root / f'etcd-{name}.log'
+                log.write_text(''.join(json.dumps(row) + '\n' for row in journal))
+            self.assertEqual(verify.check_cluster(root, layout, False)['cluster_id'], 'cluster')
+            log.write_text(log.read_text().replace('"5ms"', '"10ms"'))
+            with self.assertRaisesRegex(ValueError, 'capacity-2: native etcd launch disagrees'):
+                verify.check_cluster(root, layout, False)
+
+    def test_invalid_tuning_fails_before_fixture_setup(self):
+        with TemporaryDirectory() as temp:
+            output = str(Path(temp) / 'out')
+            entrances = (
+                (capacity.main, ['capacity', '--output', output]),
+                (driver.main, ['driver', '--source', temp, '--etcd', output, '--output', output, '--mode', 'pilot']),
+                (verify.main, ['verify', temp, output, 'A1']),
+            )
+            for entry, command in entrances:
+                for flags, detail in (
+                    (['--etcd-compaction-batch-limit', '0'], 'must be a positive integer'),
+                    (['--etcd-compaction-sleep-ms', '0'], 'must be a positive integer'),
+                    (['--etcd-compaction-sleep-ms', '9999999999999'], 'must be a positive integer'),
+                    (['--etcd-compaction-batch-limit', '650'], 'etcd compaction tuning requires'),
+                ):
+                    with (self.subTest(flags=flags, entry=entry), patch('sys.argv', command + flags),
+                          redirect_stderr(StringIO()) as stderr, self.assertRaises(SystemExit) as failed):
+                        entry()
+                    self.assertEqual(failed.exception.code, 2)
+                    self.assertIn(detail, stderr.getvalue())
+                    self.assertFalse(Path(output).exists())
 
 
 class StickyMMOCapacityTests(unittest.TestCase):

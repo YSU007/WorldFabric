@@ -57,6 +57,37 @@ class CapacityEtcdTests(unittest.TestCase):
                     expected["auto_compaction"] = {"mode": "periodic", "retention_seconds": retention}
                 self.assertEqual((root / "etcd-layout.json").read_text(), json.dumps(expected, indent=2) + "\n")
 
+    def test_compaction_tuning_is_recorded_and_applied_to_every_native_voter(self):
+        for batch, sleep in ((650, None), (None, 5), (650, 5)):
+            with self.subTest(batch=batch, sleep=sleep), TemporaryDirectory() as temp, ExitStack() as stack:
+                root = Path(temp)
+                clients = [f"127.0.0.1:{2400 + i}" for i in range(3)]
+                peers = [f"127.0.0.1:{2500 + i}" for i in range(3)]
+                commands = []
+
+                @contextmanager
+                def start(command, _):
+                    commands.append(command)
+                    yield command[2]
+
+                with patch.object(capacity, "process", start), patch.object(capacity, "wait_ready"):
+                    capacity.start_etcd(stack, "etcd", root, root, clients, peers, retention_seconds=60,
+                                        compaction_batch_limit=batch, compaction_sleep_ms=sleep)
+                layout = json.loads((root / "etcd-layout.json").read_text())
+                expected = {}
+                native = ["--auto-compaction-mode", "periodic", "--auto-compaction-retention", "60s"]
+                if batch is not None:
+                    expected["batch_limit"] = batch
+                    native.extend(("--compaction-batch-limit", "650"))
+                if sleep is not None:
+                    expected["sleep_ms"] = sleep
+                    native.extend(("--compaction-sleep-interval", "5ms"))
+                self.assertEqual(layout["auto_compaction"], {"mode": "periodic", "retention_seconds": 60})
+                self.assertEqual(layout["compaction_tuning"], expected)
+                self.assertEqual(len(commands), 3)
+                for command in commands:
+                    self.assertEqual(command[command.index("--auto-compaction-mode"):-1], native)
+
     def test_wal_root_must_exist_before_build_or_service_start(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)

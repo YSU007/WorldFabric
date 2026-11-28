@@ -16,6 +16,7 @@ import time
 from urllib.error import URLError
 from urllib.request import urlopen
 
+import etcd_compaction
 from capacity_resources import (
     ResourceTarget, add_resource_arguments, collect_resources, role_env_options, role_limits,
     validate_resource_arguments, write_resource_observation,
@@ -84,14 +85,18 @@ def hybrid_event_interval_ns(interval_ms):
     return interval_ms * NANOSECONDS_PER_MILLISECOND
 
 
+def is_standard_cross_10k(args):
+    return (args.scenarios == ["mmo"] and args.workers == [8] and args.etcd_members == 3 and args.entities == 10_000 and
+            args.observers == args.movers == 1_000 and args.mmo_distribution == "cross-all")
+
+
 def validate_motion_page_arguments(args):
     if args.sticky_motion_pages and not args.compare_motion_pages:
         raise ValueError("--sticky-motion-pages requires --compare-motion-pages")
     if not args.compare_motion_pages:
         return
-    if (args.scenarios != ["mmo"] or args.workers != [8] or args.etcd_members != 3 or args.entities != 10_000 or
-            args.observers != 1_000 or args.movers != 1_000 or args.mmo_distribution != "cross-all" or
-            not args.durable_sticky_ownership or not (args.scoped_work_index or args.revisioned_work_index)):
+    if (not is_standard_cross_10k(args) or not args.durable_sticky_ownership or
+            not (args.scoped_work_index or args.revisioned_work_index)):
         raise ValueError("--compare-motion-pages requires the 10k cross-all MMO, eight Workers, three etcd voters, "
                          "--durable-sticky-ownership and scoped work indexing")
     if args.sticky_motion_marker_delta and not args.sticky_motion_pages:
@@ -185,7 +190,8 @@ def fetch_worker_metrics(address):
 
 
 def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_seconds=None, gomaxprocs=None,
-               targets=None, wal_dir=None, quota_backend_bytes=None):
+               targets=None, wal_dir=None, quota_backend_bytes=None, compaction_batch_limit=None, compaction_sleep_ms=None):
+    compaction = etcd_compaction.tuning(compaction_batch_limit, compaction_sleep_ms)
     endpoints = ["http://" + client for client in clients]
     peer_endpoints = ["http://" + peer for peer in peers]
     names = ["capacity"] if len(endpoints) == 1 else [f"capacity-{i}" for i in range(len(endpoints))]
@@ -196,6 +202,7 @@ def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_se
         storage.extend(("--auto-compaction-mode", "periodic", "--auto-compaction-retention", f"{retention_seconds}s"))
     if quota_backend_bytes is not None:
         storage.extend(("--quota-backend-bytes", str(quota_backend_bytes)))
+    storage.extend(etcd_compaction.native_args(compaction))
     for name, endpoint, peer in zip(names, endpoints, peer_endpoints, strict=True):
         log_name = "etcd.log" if len(names) == 1 else f"etcd-{name}.log"
         wal = ["--wal-dir", str(wal_dir / name)] if wal_dir is not None else []
@@ -218,6 +225,8 @@ def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_se
         layout["auto_compaction"] = {"mode": "periodic", "retention_seconds": retention_seconds}
     if quota_backend_bytes is not None:
         layout["quota_backend_bytes"] = quota_backend_bytes
+    if compaction:
+        layout["compaction_tuning"] = compaction
     if wal_dir is not None:
         layout["wal_root"] = str(wal_dir.parent)
         for member in layout["configured_members"]:
@@ -245,7 +254,9 @@ def run_case(args, scenario, workers, binaries):
         endpoints = start_etcd(services, binaries["etcd"], data, dest, store_clients, store_peers,
                                retention_seconds=args.etcd_retention_seconds, gomaxprocs=args.etcd_gomaxprocs,
                                targets=targets, wal_dir=wal_dir,
-                               quota_backend_bytes=getattr(args, "etcd_quota_backend_bytes", None))
+                               quota_backend_bytes=getattr(args, "etcd_quota_backend_bytes", None),
+                               compaction_batch_limit=getattr(args, "etcd_compaction_batch_limit", None),
+                               compaction_sleep_ms=getattr(args, "etcd_compaction_sleep_ms", None))
         if any(getattr(args, f"{role}_gomaxprocs") is not None for role in ("etcd", "worker", "bot")):
             (dest / "process-limits.json").write_text(json.dumps({"profile": scenario, "roles": role_limits(args)}, indent=2) + "\n")
         store_urls = ",".join(endpoints)
@@ -436,6 +447,7 @@ def main():
                         help="enable periodic etcd compaction in the temporary cluster with this history window")
     parser.add_argument("--etcd-quota-backend-bytes", type=int,
                         help="override the backend quota in bytes for each disposable etcd process")
+    etcd_compaction.add_arguments(parser)
     parser.add_argument("--etcd-wal-root", type=Path,
                         help="existing directory for disposable per-member etcd WALs; backend data stays in its usual directory")
     add_resource_arguments(parser)
@@ -524,6 +536,9 @@ def main():
     args = parser.parse_args()
     try:
         validate_motion_page_arguments(args)
+        compaction = etcd_compaction.tuning(args.etcd_compaction_batch_limit, args.etcd_compaction_sleep_ms)
+        if compaction and not is_standard_cross_10k(args):
+            raise ValueError("etcd compaction tuning requires the 10k cross-all MMO with eight Workers and three voters")
     except ValueError as err:
         parser.error(str(err))
     if args.etcd_retention_seconds is not None and args.etcd_retention_seconds <= 0:

@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import uuid
 
+import etcd_compaction
+
 
 PYTHON = "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
 ETCD = "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5"
@@ -194,11 +196,20 @@ def validate_mmo_motion_pages(mode, *, sticky, compare, pages, marker_delta=Fals
             raise ValueError(f"--compare-motion-pages is incompatible with {flag}")
 
 
+def mmo_compaction_tuning(mode, batch_limit, sleep_ms):
+    values = etcd_compaction.tuning(batch_limit, sleep_ms)
+    if values and mode != "durable-cross-10k":
+        raise ValueError("etcd compaction tuning requires --mode durable-cross-10k")
+    return values
+
+
 def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
                       etcd_leader_read_preference=False, durable_motion_ack_velocity=False,
                       durable_sticky_ownership=False, sticky_motion_marker_delta=False,
                       sticky_motion_marker_prefetch=False, duration_seconds=None,
-                      compare_motion_pages=False, sticky_motion_pages=False):
+                      compare_motion_pages=False, sticky_motion_pages=False, compaction_batch_limit=None,
+                      compaction_sleep_ms=None):
+    compaction = mmo_compaction_tuning(mode, compaction_batch_limit, compaction_sleep_ms)
     validate_mmo_motion_pages(mode, sticky=durable_sticky_ownership, compare=compare_motion_pages, pages=sticky_motion_pages,
                               marker_delta=sticky_motion_marker_delta, marker_prefetch=sticky_motion_marker_prefetch,
                               motion_ack_velocity=durable_motion_ack_velocity)
@@ -233,6 +244,7 @@ def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
         args.extend(("--etcd-retention-seconds", str(retention_seconds)))
     if quota_backend_bytes is not None:
         args.extend(("--etcd-quota-backend-bytes", str(quota_backend_bytes)))
+    args.extend(etcd_compaction.capacity_args(compaction))
     if etcd_leader_read_preference:
         args.append("--etcd-leader-read-preference")
     if durable_motion_ack_velocity:
@@ -256,7 +268,9 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
              durable_event_timer_transfer=False, etcd_leader_read_preference=False, event_work_marker_watch=False,
              event_anchored_plans=False, durable_motion_ack_velocity=False, event_deadline_work_index=False,
              durable_event_timer_activation=False, durable_sticky_ownership=False, sticky_motion_marker_delta=False,
-             sticky_motion_marker_prefetch=False, mmo_duration=None, compare_motion_pages=False, sticky_motion_pages=False):
+             sticky_motion_marker_prefetch=False, mmo_duration=None, compare_motion_pages=False, sticky_motion_pages=False,
+             compaction_batch_limit=None, compaction_sleep_ms=None):
+    mmo_compaction_tuning(mode, compaction_batch_limit, compaction_sleep_ms)
     validate_mmo_motion_pages(mode, sticky=durable_sticky_ownership, compare=compare_motion_pages, pages=sticky_motion_pages,
                               marker_delta=sticky_motion_marker_delta, marker_prefetch=sticky_motion_marker_prefetch,
                               motion_ack_velocity=durable_motion_ack_velocity)
@@ -325,7 +339,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                                  durable_sticky_ownership=durable_sticky_ownership,
                                  sticky_motion_marker_delta=sticky_motion_marker_delta,
                                  sticky_motion_marker_prefetch=sticky_motion_marker_prefetch, duration_seconds=mmo_duration,
-                                 compare_motion_pages=compare_motion_pages, sticky_motion_pages=sticky_motion_pages)
+                                 compare_motion_pages=compare_motion_pages, sticky_motion_pages=sticky_motion_pages,
+                                 compaction_batch_limit=compaction_batch_limit, compaction_sleep_ms=compaction_sleep_ms)
         workers = args[args.index("--workers") + 1]
         bot_timeout = int(args[args.index("--timeout") + 1])
     (evidence / "command.json").write_text(json.dumps([*command, *args], indent=2) + "\n")
@@ -400,6 +415,7 @@ def main():
                         help="opt into phased troop dispatch at this width for durable-slg")
     parser.add_argument("--etcd-retention-seconds", type=int, help="periodic history retention for every voter")
     parser.add_argument("--etcd-quota-backend-bytes", type=int, help="storage quota for each disposable voter")
+    etcd_compaction.add_arguments(parser)
     parser.add_argument("--etcd-leader-read-preference", action="store_true",
                         help="prefer current etcd leader for linearizable readings in durable-cross-10k")
     parser.add_argument("--durable-motion-ack-velocity", action="store_true",
@@ -407,6 +423,7 @@ def main():
     args = parser.parse_args()
     try:
         mmo_duration_seconds(args.mode, args.mmo_duration_seconds)
+        mmo_compaction_tuning(args.mode, args.etcd_compaction_batch_limit, args.etcd_compaction_sleep_ms)
         validate_mmo_motion_pages(args.mode, sticky=args.durable_sticky_ownership, compare=args.compare_motion_pages,
                                   pages=args.sticky_motion_pages, marker_delta=args.sticky_motion_marker_delta,
                                   marker_prefetch=args.sticky_motion_marker_prefetch,
@@ -477,7 +494,8 @@ def main():
                  sticky_motion_marker_delta=args.sticky_motion_marker_delta,
                  sticky_motion_marker_prefetch=args.sticky_motion_marker_prefetch,
                  mmo_duration=args.mmo_duration_seconds, compare_motion_pages=args.compare_motion_pages,
-                 sticky_motion_pages=args.sticky_motion_pages)
+                 sticky_motion_pages=args.sticky_motion_pages, compaction_batch_limit=args.etcd_compaction_batch_limit,
+                 compaction_sleep_ms=args.etcd_compaction_sleep_ms)
 
 
 if __name__ == "__main__":

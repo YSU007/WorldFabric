@@ -10,7 +10,8 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 
-from wal_media_experiment import mmo_capacity_args, mmo_duration_seconds, validate_mmo_motion_pages
+import etcd_compaction
+from wal_media_experiment import mmo_capacity_args, mmo_compaction_tuning, mmo_duration_seconds, validate_mmo_motion_pages
 
 
 ARMS = ('A1', 'B1', 'B2', 'A2')
@@ -323,6 +324,10 @@ def check_cluster(capacity, layout, fixture):
             require(len(launch) == 1 and launch[0][launch[0].index('--wal-dir') + 1] == wal and
                     not any(arg.split('=', 1)[0] in ('--unsafe-no-fsync', '--config-file') for arg in launch[0]),
                     f'{name} launch did not retain the native WAL sync configuration')
+            try:
+                etcd_compaction.check_native_launch(launch[0], layout.get('compaction_tuning', {}))
+            except ValueError as err:
+                raise ValueError(f'{name}: {err}') from err
             backends = [r['path'] for r in log if r['msg'] == 'opened backend db']
             require(backends == [str(PurePosixPath(config['data-dir']) / 'member/snap/db')],
                     f'{name} actual backend file differs from the logged data directory')
@@ -408,7 +413,9 @@ def check_motion_page_report(run, compare, pages, marker_delta=False):
 
 
 def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False, marker_prefetch=False,
-                            duration_seconds=None, compare_motion_pages=False, sticky_motion_pages=False):
+                            duration_seconds=None, compare_motion_pages=False, sticky_motion_pages=False,
+                            compaction_batch_limit=None, compaction_sleep_ms=None):
+    etcd_compaction.check_manifest(layout, etcd_compaction.tuning(compaction_batch_limit, compaction_sleep_ms))
     check_motion_page_report(run, compare_motion_pages, sticky_motion_pages, marker_delta)
     leader_preference = run.get('etcd_leader_read_preference', False)
     motion_proof = run.get('durable_motion_ack_velocity', False)
@@ -426,6 +433,8 @@ def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False,
         duration_seconds=duration_seconds,
         compare_motion_pages=compare_motion_pages,
         sticky_motion_pages=sticky_motion_pages,
+        compaction_batch_limit=compaction_batch_limit,
+        compaction_sleep_ms=compaction_sleep_ms,
     )
     require(command.count('--output') == 1 and command[command.index('--output'):] == expected,
             'recorded process arguments differ from the selected 10k MMO fixture')
@@ -499,9 +508,10 @@ def check_mounts(trial, arm, layout, membership, build):
 
 def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, durable_sticky_ownership=False,
                sticky_motion_marker_delta=False, sticky_motion_marker_prefetch=False, mmo_duration=None,
-               compare_motion_pages=False, sticky_motion_pages=False):
+               compare_motion_pages=False, sticky_motion_pages=False, compaction_batch_limit=None, compaction_sleep_ms=None):
     mode = 'durable-cross-10k' if cross_10k else None
     expected_duration = mmo_duration_seconds(mode, mmo_duration)
+    compaction = mmo_compaction_tuning(mode, compaction_batch_limit, compaction_sleep_ms)
     validate_mmo_motion_pages(mode, sticky=durable_sticky_ownership, compare=compare_motion_pages, pages=sticky_motion_pages,
                               marker_delta=sticky_motion_marker_delta, marker_prefetch=sticky_motion_marker_prefetch)
     if cross_10k:
@@ -534,18 +544,22 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
     stats = worker_samples(capacity, start, end, cadence, worker_count, verify_handoffs=cross_10k)
     gate = check_gate(stats, cadence['gate'], int((trial / 'capacity.exit').read_text()))
     layout = read(capacity / 'etcd-layout.json')
+    etcd_compaction.check_manifest(layout, compaction)
     membership = check_cluster(capacity, layout, fixture)
     storage = storage_samples(capacity, start, end)
     mounts, command = (None, None) if fixture else check_mounts(trial, arm, layout, membership, build)
     if cross_10k:
         check_cross_10k_command(command, layout, run, durable_sticky_ownership, marker_delta=sticky_motion_marker_delta,
                                marker_prefetch=sticky_motion_marker_prefetch, duration_seconds=expected_duration,
-                               compare_motion_pages=compare_motion_pages, sticky_motion_pages=sticky_motion_pages)
+                               compare_motion_pages=compare_motion_pages, sticky_motion_pages=sticky_motion_pages,
+                               compaction_batch_limit=compaction_batch_limit, compaction_sleep_ms=compaction_sleep_ms)
     elif command is not None:
         sticky_flags = {'--durable-sticky-ownership', '--sticky-motion-marker-delta', '--sticky-motion-marker-prefetch',
                         '--compare-motion-pages', '--sticky-motion-pages'}
         require(not sticky_flags.intersection(command),
                 'sticky MMO command requires durable-cross-10k verification')
+        require(not etcd_compaction.has_capacity_args(command),
+                'etcd compaction tuning requires durable-cross-10k verification')
     slowest = min(stats, key=lambda name: stats[name]['success_hz'])
     motion_rows = sum(value['motion_rows_acknowledged'] for value in stats.values())
     require(motion_rows == sum(sample['samples'][-1][-1] for sample in stats.values()) -
@@ -566,6 +580,8 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
                     'automatic_handoff_attempts': check_cross_10k_movement(stats, motion_rows, durable_sticky_ownership)}
         if compare_motion_pages:
             movement.update(compare_motion_pages=True, sticky_motion_pages=sticky_motion_pages)
+        if compaction:
+            movement['etcd_compaction_tuning'] = compaction
     else:
         movement = {}
     input_latency = run['workload']['operations']['input']['latency_ns']
@@ -660,10 +676,12 @@ def main():
                         help='verify the shared sticky 10k MMO configuration without motion shortcuts')
     parser.add_argument('--sticky-motion-pages', action='store_true',
                         help='require compact motion pages in the comparison treatment')
+    etcd_compaction.add_arguments(parser)
     args = parser.parse_args()
     cross_10k = args.mode == 'durable-cross-10k'
     try:
         mmo_duration_seconds(args.mode, args.mmo_duration_seconds)
+        mmo_compaction_tuning(args.mode, args.etcd_compaction_batch_limit, args.etcd_compaction_sleep_ms)
         validate_mmo_motion_pages(args.mode, sticky=args.durable_sticky_ownership, compare=args.compare_motion_pages,
                                   pages=args.sticky_motion_pages, marker_delta=args.sticky_motion_marker_delta,
                                   marker_prefetch=args.sticky_motion_marker_prefetch)
@@ -691,7 +709,9 @@ def main():
                                          sticky_motion_marker_delta=args.sticky_motion_marker_delta,
                                          sticky_motion_marker_prefetch=args.sticky_motion_marker_prefetch,
                                          mmo_duration=args.mmo_duration_seconds, compare_motion_pages=args.compare_motion_pages,
-                                         sticky_motion_pages=args.sticky_motion_pages)
+                                         sticky_motion_pages=args.sticky_motion_pages,
+                                         compaction_batch_limit=args.etcd_compaction_batch_limit,
+                                         compaction_sleep_ms=args.etcd_compaction_sleep_ms)
             except (ValueError, KeyError, OSError, ArithmeticError, TypeError) as err:
                 raise ValueError(f'{arm}: {err}') from err
             brief(arm, trials[arm])

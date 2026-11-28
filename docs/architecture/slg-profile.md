@@ -18,6 +18,10 @@ SLG 以共享 Runtime 创建城池、资源点和部队。部队的位置可以�
 go run ./examples/slg_world -plan-route
 ~~~
 
+## 可选进程内权威策略
+
+在本地 Space 注入 [StickyOwnership](ownership.md) 后，部队抵达东侧，原西侧权威和 Epoch 保持。摄像机继续按空间位置发现部队。运行 `go run ./examples/slg_world -sticky-authority` 可查看位置 Cell、权威 Cell 及跨权威战斗示例。持久 Worker 仍以位置触发权威移交。
+
 ## 视野与缩放
 
 摄像机可以使用矩形和 Chunk 集合订阅。战争迷雾谓词在实体投影及 Chunk 聚合前执行。配置为不同缩放层级指定允许显示的实体、细节字段和聚合方式。轨迹中的当前位置由读取时的时钟计算，摄像机在调度事件之间仍可发现移动部队。

@@ -20,23 +20,28 @@ import (
 
 func main() {
 	planned := flag.Bool("plan-route", false, "plan a detour around a static wall")
+	sticky := flag.Bool("sticky-authority", false, "keep authority in the original cell after movement")
 	flag.Parse()
-	if err := example(context.Background(), *planned); err != nil {
+	if err := example(context.Background(), *planned, *sticky); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func example(ctx context.Context, planned bool) error {
+func example(ctx context.Context, planned, sticky bool) error {
 	const step = 500 * time.Millisecond
 	bounds := foundation.Bounds{Min: foundation.Vec2{X: -16, Y: -16}, Max: foundation.Vec2{X: 16, Y: 16}}
-	kernel, err := world.New(world.Config{ID: "slg", Spaces: []world.SpaceConfig{{
+	spaceConfig := world.SpaceConfig{
 		ID: "overworld", Bounds: bounds, GhostMargin: 4, ChunkSize: 8, IndexSize: 2,
 		Mode: simulation.EventDriven, TickInterval: step, EventLimit: 64,
 		Cells: []partition.Cell{
 			{ID: "west", Bounds: foundation.Bounds{Min: bounds.Min, Max: foundation.Vec2{Y: 16}}},
 			{ID: "east", Bounds: foundation.Bounds{Min: foundation.Vec2{Y: -16}, Max: bounds.Max}},
 		},
-	}}})
+	}
+	if sticky {
+		spaceConfig.OwnershipPolicy = world.StickyOwnership{}
+	}
+	kernel, err := world.New(world.Config{ID: "slg", Spaces: []world.SpaceConfig{spaceConfig}})
 	if err != nil {
 		return err
 	}
@@ -136,6 +141,16 @@ func example(ctx context.Context, planned bool) error {
 		}
 	}
 
+	if sticky {
+		positionCell, positionFound := space.SpatialCell(troop)
+		authority, authorityFound := space.Owner(troop)
+		if !positionFound || !authorityFound || positionCell != "east" || authority != (world.Authority{Cell: "west", Epoch: 1}) {
+			return fmt.Errorf("expected independent placement for troop %d, got spatial Cell %q and authority %+v",
+				troop, positionCell, authority)
+		}
+		fmt.Printf("troop=%d spatial-cell=%s authority-cell=%s epoch=%d\n", troop, positionCell, authority.Cell, authority.Epoch)
+	}
+
 	detail, err := game.Camera(ctx, alliance, slg.Camera{Bounds: bounds, Zoom: 0})
 	if err != nil {
 		return err
@@ -156,7 +171,11 @@ func example(ctx context.Context, planned bool) error {
 			chunk.Coord.X, chunk.Coord.Y, chunk.Cities, chunk.Resources, chunk.Troops)
 	}
 	const defendingAlliance, initialUnits = "south", 30
-	defender, err := game.AddTroop(ctx, defendingAlliance, "Border patrol", foundation.Vec2{X: -0.5, Y: 2.5}, initialUnits)
+	defenderPosition := foundation.Vec2{X: -0.5, Y: 2.5}
+	if sticky {
+		defenderPosition.X = 5
+	}
+	defender, err := game.AddTroop(ctx, defendingAlliance, "Border patrol", defenderPosition, initialUnits)
 	if err != nil {
 		return err
 	}

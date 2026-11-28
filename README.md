@@ -15,6 +15,8 @@ make bench
 
 Go 1.23 或更高版本。默认 `worldd` 以内存模式输出 JSON Lines，包含初始快照、实体进出视野、移动与定时迁回。MMO 和 SLG 示例同时演示跨 Cell 交互，SLG 示例输出战斗重放后的单次目标结算。示例运行结束后自动退出。
 
+运行 `go run ./examples/slg_world -sticky-authority` 可查看同一部队的位置 Cell 与权威 Cell 如何独立变化。 [权威策略](docs/architecture/ownership.md)
+
 | 包 | 入口 |
 |---|---|
 | `engine/world` | `New`、`Space.Spawn`、`Apply`、`Step`、`Run`、`Schedule`、`ChunkAt`、`ReadChunk`、`WriteChunk` |

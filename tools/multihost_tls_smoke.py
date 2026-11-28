@@ -197,7 +197,7 @@ def write_marker(path, nonce):
     temporary.replace(path)
 
 
-def gateway_fault(bridge, roles, mesh, stores, output, *, observe=None):
+def gateway_fault(bridge, roles, mesh, stores, output, *, observe=None, arm_timeout=35):
     source, standby = roles["west"], roles["spare-west"]
     source_url, standby_url = f"https://{source.alias}:8443", f"https://{standby.alias}:8443"
     directory = output / "gateway-fault"
@@ -207,7 +207,7 @@ def gateway_fault(bridge, roles, mesh, stores, output, *, observe=None):
         "--store", ",".join(stores), "--store-ca-file", "/audit/store-ca.pem", "--store-cert-file", "/audit/store-client.pem",
         "--store-key-file", "/audit/store-client.key", "--gateway", f"https://{roles['gateway'].alias}:8443",
         "--join-token-file", "/audit/join-token", "--source", source.name, "--source-endpoint", source_url,
-        "--successor", standby.name, "--successor-endpoint", standby_url, "--arm-timeout", "35", "--recovery-timeout", "30",
+        "--successor", standby.name, "--successor-endpoint", standby_url, "--arm-timeout", str(arm_timeout), "--recovery-timeout", "30",
         "--request-timeout", "4",
     )
     with (output / "gateway-probe.log").open("w") as log, subprocess.Popen(argv, stdout=log, stderr=subprocess.STDOUT) as process:

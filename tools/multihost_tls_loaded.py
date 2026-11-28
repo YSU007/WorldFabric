@@ -99,26 +99,37 @@ def worker_load(bridge, role, mesh, incarnation, path):
         rows = re.findall(rf"^dwe_world_{label} ([0-9]+)$", metrics, flags=re.MULTILINE)
         require(len(rows) == 1, f"{role.name} lacks a unique {label} gauge")
         counts[label] = int(rows[0])
-    require(counts["real_entities"] >= 2 and 0 < counts["active_entities"] <= counts["real_entities"],
-            f"{role.name} is missing active background entities")
+    require(counts["active_entities"] <= counts["real_entities"], f"{role.name} has inconsistent load gauges")
     path.write_text(metrics + "\n")
     return counts
 
 
 def observe_fault(bridge, roles, mesh, output, operator, hold_until):
+    incumbent = operator["mesh_before"]["preflight"]["mesh"]["members"]["west"]["incarnation"]
+
     def observe(event, evidence):
         if event == "armed":
             while time.monotonic() < hold_until:
                 assert_live_bot(bridge)
                 time.sleep(min(0.15, max(0, hold_until - time.monotonic())))
-        elif event == "permitted":
-            incumbent = evidence["source_state"]["incarnation"]
-            counts = worker_load(bridge, roles["west"], mesh, incumbent, output / "source-at-permit.prom")
+            deadline = time.monotonic() + 12
+            while True:
+                assert_live_bot(bridge)
+                observed = clock(bridge)["monotonic_ns"]
+                counts = worker_load(bridge, roles["west"], mesh, incumbent, output / "source-at-permit.prom")
+                if counts["real_entities"] >= 2 and counts["active_entities"] > 0:
+                    break
+                require(time.monotonic() < deadline, "west did not expose active background entities before the fault")
+                time.sleep(0.10)
             operator.update(source_worker_incarnation=incumbent, source_real_entities_at_fault=counts["real_entities"],
-                            source_active_entities_at_fault=counts["active_entities"])
+                            source_active_entities_at_fault=counts["active_entities"], source_metrics_observed_monotonic_ns=observed)
+        elif event == "permitted":
+            require(evidence["source_state"]["incarnation"] == incumbent, "source incarnation changed after sampling its load")
             operator["bot_container_id"] = assert_live_bot(bridge)
             operator["bot_alive_at_fault"] = True
             operator["fault_requested_monotonic_ns"] = clock(bridge)["monotonic_ns"]
+            require(0 <= operator["fault_requested_monotonic_ns"] - operator["source_metrics_observed_monotonic_ns"] <= 3 * NS,
+                    "source load evidence became stale before fault execution")
         elif event == "killed":
             operator.update(source_exit_code=evidence["exit_code"], source_container_id=evidence["container_id"],
                             source_exit_observed_monotonic_ns=clock(bridge)["monotonic_ns"])
@@ -162,7 +173,7 @@ def exercise(bridge, output, scratch, workload, hold_seconds, operator):
     hold_until = time.monotonic() + hold_seconds
     try:
         operator["gateway_recovery"] = gateway_fault(bridge, services, mesh, stores, output,
-            observe=observe_fault(bridge, services, mesh, output, operator, hold_until))
+            observe=observe_fault(bridge, services, mesh, output, operator, hold_until), arm_timeout=60)
     finally:
         operator["bot_exit_code"] = collect_bot(bridge, output, mesh, workload)
         operator["clock_after"] = clock(bridge)

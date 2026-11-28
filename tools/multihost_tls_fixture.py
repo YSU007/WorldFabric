@@ -69,6 +69,7 @@ def _new_issuer(directory: Path, name: str) -> _Issuer:
         "-config", os.devnull, "-key", issuer.key, "-subj", f"/CN=DWE fixture {name}",
         "-addext", "basicConstraints=critical,CA:TRUE,pathlen:0",
         "-addext", "keyUsage=critical,keyCertSign,cRLSign",
+        "-addext", "subjectKeyIdentifier=hash",
     )
     return issuer
 
@@ -83,6 +84,8 @@ def _issue(certificate: Path, key: Path, issuer: _Issuer, name: str, purpose: st
             "[leaf]\n"
             "basicConstraints=critical,CA:FALSE\n"
             "keyUsage=critical,digitalSignature\n"
+            "subjectKeyIdentifier=hash\n"
+            "authorityKeyIdentifier=keyid:always\n"
             f"extendedKeyUsage={purpose}\n"
         )
         if names:

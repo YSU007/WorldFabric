@@ -235,6 +235,9 @@ def exercise(bridge, roles, mesh, scratch, output, subnet, result):
     expected["audit"] = (audit_alias, audit_ip)
     result["namespaces"] = bridge.namespaces(expected)
     result["mesh"] = bridge.probe("mesh")
+    endpoint_ips = {role.alias: role.address for role in roles}
+    mesh_ips = {url.removeprefix("https://").partition(":")[0]: ip for url, ip in result["mesh"]["resolved"].items()}
+    require(mesh_ips == endpoint_ips, "DNS resolutions differ from the inspected container addresses")
 
     matches = [name for name, url in store_urls.items() if url == before["leader_endpoint"]]
     require(len(matches) == 1, "reported leader is outside the fixture")
@@ -272,7 +275,8 @@ def main():
         docker_platform = platform()
         result.update(platform=docker_platform, commit=run("git", "rev-parse", "HEAD"),
                       tracked_dirty=bool(run("git", "status", "--porcelain", "--untracked-files=no")),
-                      python_image=PYTHON, go_version=run("go", "version"))
+                      python_image=PYTHON, go_version=run("go", "version"),
+                      docker_version=run("docker", "version", "--format", "{{.Server.Version}}"))
         # Credentials and per-voter stores live outside the retained evidence mount.
         with TemporaryDirectory(prefix="dwe-multihost-tls-", dir=output.parent) as temporary:
             scratch = Path(temporary)

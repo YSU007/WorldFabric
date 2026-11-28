@@ -41,6 +41,12 @@ class ProbeError(ValueError):
 
 
 def diagnostic(error):
+    if isinstance(error, URLError):
+        reason = error.reason
+        if isinstance(reason, ssl.SSLCertVerificationError):
+            return f"TLS certificate verification code {reason.verify_code}"
+        if isinstance(reason, OSError):
+            return type(reason).__name__
     return str(error) if isinstance(error, ProbeError) else type(error).__name__
 
 

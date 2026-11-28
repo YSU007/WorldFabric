@@ -81,7 +81,7 @@ class MultihostTLSFixtureTest(unittest.TestCase):
 
     def verify(self, leaf, ca, *options, valid=True):
         result = subprocess.run(
-            ["openssl", "verify", "-CAfile", ca, *options, leaf],
+            ["openssl", "verify", "-x509_strict", "-CAfile", ca, *options, leaf],
             stdin=subprocess.DEVNULL, capture_output=True, timeout=10,
         )
         self.assertEqual(result.returncode == 0, valid, result.stderr.decode(errors="replace"))

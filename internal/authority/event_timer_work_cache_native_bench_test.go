@@ -81,7 +81,8 @@ func benchmarkTimerWorkCache(b *testing.B, endpoint string, cached bool) {
 	if err != nil || proof == nil || len(warm.Records) != total {
 		b.Fatalf("failed to warm complete inventory: rows=%d, proof=%t, err=%v", len(warm.Records), proof != nil, err)
 	}
-	wantExact, wantReused := timers, 0
+	// The final canonical transaction also refreshes both controls.
+	wantExact, wantReused := timers+2, 0
 	if cached {
 		wantExact, wantReused = 0, timers
 	}
@@ -101,7 +102,7 @@ func benchmarkTimerWorkCache(b *testing.B, endpoint string, cached bool) {
 		reused += stats.TimerRowsReused
 	}
 	b.StopTimer()
-	b.ReportMetric(float64(exact)/float64(b.N), "canonical_keys/op")
+	b.ReportMetric(float64(exact)/float64(b.N), "canonical_keys_with_controls/op")
 	b.ReportMetric(float64(reused)/float64(b.N), "timer_reuses/op")
 	b.ReportMetric(float64(transport.transactions)/float64(b.N), "txn/op")
 	b.ReportMetric(float64(transport.bytes)/float64(b.N), "response_B/op")

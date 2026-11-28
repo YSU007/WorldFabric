@@ -47,6 +47,7 @@ type Node struct {
 	cache             *meshreplica.Cache
 	observed          atomic.Pointer[meshreplica.ObservationCache]
 	observationsClose atomic.Bool
+	boundaryGhosts    *boundaryGhosts
 	supplierLeases    atomic.Pointer[supplierLeaseTable]
 	supplierReleases  chan supplierRelease
 	pages             observationPages
@@ -84,6 +85,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		return nil, world.ErrConfig
 	}
 	if len(config.StoreEndpoints) == 0 {
+		if config.BoundaryGhostMargin != 0 {
+			return nil, fmt.Errorf("%w: boundary_ghost_margin requires an authority store", ErrPersistentMode)
+		}
 		if config.EtcdLeaderReadPreference {
 			return nil, fmt.Errorf("%w: etcd_leader_read_preference requires an authority store", ErrPersistentMode)
 		}
@@ -180,6 +184,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		feed:             meshreplica.NewFeed(member.Incarnation, config.HistoryLimit),
 		cache:            meshreplica.NewCache(config.CacheLimit, config.CacheMaxAge),
 	}
+	if config.BoundaryGhostMargin != 0 {
+		node.boundaryGhosts = newBoundaryGhosts(config.CacheMaxAge, node.enqueueSupplierRelease)
+	}
 	initial, err := newTopology(mesh.Topology{Version: 1, Bounds: config.Bounds, Assignments: config.Assignments, MotionBarriers: config.MotionBarriers})
 	if err != nil {
 		return nil, err
@@ -241,6 +248,9 @@ func (n *Node) identity() mesh.Identity {
 
 func (n *Node) Close(ctx context.Context) error {
 	n.pages.clear()
+	if n.boundaryGhosts != nil {
+		n.boundaryGhosts.close()
+	}
 	n.observationsClose.Store(true)
 	if observed := n.observed.Load(); observed != nil {
 		observed.Close()
@@ -261,6 +271,11 @@ func (n *Node) Run(ctx context.Context) error {
 	defer func() {
 		cancel()
 		workers.Wait()
+		// Close flushes these releases with its shutdown context, after
+		// the canceled release consumer can no longer drain the queue.
+		if n.boundaryGhosts != nil {
+			n.boundaryGhosts.close()
+		}
 	}()
 	start := func(run func(context.Context)) {
 		workers.Add(1)
@@ -286,6 +301,9 @@ func (n *Node) Run(ctx context.Context) error {
 	}
 	if n.supplierReleases != nil {
 		start(n.runSupplierReleases)
+	}
+	if n.boundaryGhosts != nil {
+		start(n.runBoundaryGhosts)
 	}
 	if n.store != nil && n.config.BalanceInterval > 0 &&
 		(n.member.Node == n.config.BalanceLeader || n.config.BalanceFailover) {

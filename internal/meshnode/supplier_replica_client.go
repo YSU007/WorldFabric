@@ -29,11 +29,7 @@ func (n *Node) supplierLeaseScope(source meshreplica.RegionSource, id string, va
 func (n *Node) remoteLeasedReplicaFrame(ctx context.Context, peer mesh.Member, source meshreplica.RegionSource,
 	leaseID string, validUntil int64, request mesh.ReplicaRequest,
 ) (mesh.ReplicaFrame, error) {
-	var frame mesh.ReplicaFrame
-	leased := mesh.LeasedReplicaRequest{
-		ReplicaLeaseScope: n.supplierLeaseScope(source, leaseID, validUntil), Replica: request,
-	}
-	err := mesh.Call(ctx, n.http, peer.Endpoint, mesh.LeasedReplicaPath, n.config.Secret, leased, &frame)
+	frame, err := n.requestLeasedReplicaFrame(ctx, peer, source, leaseID, validUntil, request)
 	if mesh.ResponseLimited(err) {
 		return n.remoteReplicaPages(ctx, peer, request, err)
 	}
@@ -42,9 +38,24 @@ func (n *Node) remoteLeasedReplicaFrame(ctx context.Context, peer mesh.Member, s
 		switch {
 		case status.MissingRoute(), status.Status == http.StatusTooManyRequests && status.Code == mesh.ReplicaLeaseLimitCode:
 			return n.remoteReplicaFrame(ctx, peer, request)
-		case status.Status == http.StatusConflict && status.Code == mesh.ReplicaLeaseStaleCode:
-			return mesh.ReplicaFrame{}, meshreplica.ErrObservationStale
 		}
+	}
+	return frame, err
+}
+
+// A Worker-owned boundary strip may only be installed from a real supplier
+// hold. Foreground observed queries may explicitly downgrade this request.
+func (n *Node) requestLeasedReplicaFrame(ctx context.Context, peer mesh.Member, source meshreplica.RegionSource,
+	leaseID string, validUntil int64, request mesh.ReplicaRequest,
+) (mesh.ReplicaFrame, error) {
+	var frame mesh.ReplicaFrame
+	leased := mesh.LeasedReplicaRequest{
+		ReplicaLeaseScope: n.supplierLeaseScope(source, leaseID, validUntil), Replica: request,
+	}
+	err := mesh.Call(ctx, n.http, peer.Endpoint, mesh.LeasedReplicaPath, n.config.Secret, leased, &frame)
+	var status *mesh.HTTPError
+	if errors.As(err, &status) && status.Status == http.StatusConflict && status.Code == mesh.ReplicaLeaseStaleCode {
+		return mesh.ReplicaFrame{}, meshreplica.ErrObservationStale
 	}
 	return frame, err
 }

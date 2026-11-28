@@ -113,14 +113,15 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 		if !ok || peer.Cell != cell {
 			return nil, fmt.Errorf("%w: cell %s", ErrPeerUnavailable, cell)
 		}
-		source := string(peer.Node) + "\x00" + string(peer.Cell) + "\x00" + peer.Incarnation + "\x00" +
-			strconv.FormatUint(top.value.Version, 10) + "\x00" + strconv.FormatInt(top.revision, 10)
-		regionSource := meshreplica.RegionSource{
-			Key: source, Peer: mesh.Identity{Node: peer.Node, Incarnation: peer.Incarnation},
-			Version: top.value.Version, Revision: top.revision,
-		}
-		if leaseSupplier {
-			regionSource.SupplierEndpoint = peer.Endpoint
+		regionSource := replicaRegionSource(top, peer, leaseSupplier)
+		if leaseSupplier && n.boundaryGhosts != nil {
+			if strip, ok := n.boundaryGhosts.read(peer, top.byCell[cell].Bounds, regionSource, selection); ok {
+				for _, replica := range strip {
+					merge(replica)
+				}
+				n.boundaryGhosts.hits.Add(1)
+				continue
+			}
 		}
 		fetch := func(ctx context.Context, leaseID string, validUntil int64, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
 			request.TopologyVersion = top.value.Version
@@ -134,19 +135,11 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 			if err != nil {
 				return mesh.ReplicaFrame{}, err
 			}
-			if frame.Generation != peer.Incarnation {
-				return mesh.ReplicaFrame{}, ErrStaleAuthority
-			}
-			for _, change := range frame.Changes {
-				if change.Replica != nil && change.Replica.Owner != peer.Cell {
-					return mesh.ReplicaFrame{}, ErrStaleAuthority
-				}
-			}
-			return frame, nil
+			return checkReplicaSource(peer, frame)
 		}
 		var replicas []ghost.Replica
 		if observed == nil {
-			replicas, err = n.cache.PullSelected(ctx, source, selection, func(ctx context.Context, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
+			replicas, err = n.cache.PullSelected(ctx, regionSource.Key, selection, func(ctx context.Context, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
 				return fetch(ctx, "", 0, request)
 			})
 		} else {
@@ -190,6 +183,31 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 	slices.SortFunc(results, func(a, b entity.View) int { return cmp.Compare(a.ID, b.ID) })
 	n.load.aoiPairs.Store(int64(len(results)))
 	return results, nil
+}
+
+func replicaRegionSource(top *meshTopology, peer mesh.Member, leased bool) meshreplica.RegionSource {
+	key := string(peer.Node) + "\x00" + string(peer.Cell) + "\x00" + peer.Incarnation + "\x00" +
+		strconv.FormatUint(top.value.Version, 10) + "\x00" + strconv.FormatInt(top.revision, 10)
+	source := meshreplica.RegionSource{
+		Key: key, Peer: mesh.Identity{Node: peer.Node, Incarnation: peer.Incarnation},
+		Version: top.value.Version, Revision: top.revision,
+	}
+	if leased {
+		source.SupplierEndpoint = peer.Endpoint
+	}
+	return source
+}
+
+func checkReplicaSource(peer mesh.Member, frame mesh.ReplicaFrame) (mesh.ReplicaFrame, error) {
+	if frame.Generation != peer.Incarnation {
+		return mesh.ReplicaFrame{}, ErrStaleAuthority
+	}
+	for _, change := range frame.Changes {
+		if change.Replica != nil && change.Replica.Owner != peer.Cell {
+			return mesh.ReplicaFrame{}, ErrStaleAuthority
+		}
+	}
+	return frame, nil
 }
 
 func (n *Node) remoteReplicaFrame(ctx context.Context, peer mesh.Member, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {

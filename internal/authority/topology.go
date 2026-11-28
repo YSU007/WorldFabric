@@ -26,9 +26,10 @@ const (
 
 type topologySnapshot struct {
 	mesh.Topology
-	revision  int64
-	admission *topologyAdmission
-	motion    movement.Constraint
+	revision       int64
+	admission      *topologyAdmission
+	motion         movement.Constraint
+	stickyGeometry bool
 }
 
 type topologyAdmission struct {
@@ -47,6 +48,10 @@ type kinematicTopologyRecord struct {
 
 type stickyTopologyRecord struct {
 	Topology topologyRecord `json:"sticky_topology"`
+}
+
+type stickyGeometryTopologyRecord struct {
+	Topology topologyRecord `json:"sticky_geometry_topology"`
 }
 
 type compiledTopologyMotion struct {
@@ -77,21 +82,27 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 	}
 	var stored struct {
 		topologyRecord
-		Kinematic json.RawMessage `json:"kinematic_topology"`
-		Sticky    json.RawMessage `json:"sticky_topology"`
+		Kinematic      json.RawMessage `json:"kinematic_topology"`
+		Sticky         json.RawMessage `json:"sticky_topology"`
+		StickyGeometry json.RawMessage `json:"sticky_geometry_topology"`
 	}
 	if err := json.Unmarshal(row.Data, &stored); err != nil {
 		return topologySnapshot{}, fmt.Errorf("decode topology record: %w", err)
 	}
 	live := stored.topologyRecord
-	if stored.Kinematic != nil || stored.Sticky != nil {
-		if live.Version != 0 || live.Admission != nil || len(live.MotionBarriers) != 0 || live.StickyOwnership ||
-			(stored.Kinematic != nil && stored.Sticky != nil) {
+	var payload json.RawMessage
+	for _, candidate := range [...]json.RawMessage{stored.Kinematic, stored.Sticky, stored.StickyGeometry} {
+		if candidate == nil {
+			continue
+		}
+		if payload != nil {
 			return topologySnapshot{}, errors.New("mixed stored topology formats")
 		}
-		payload := stored.Kinematic
-		if stored.Sticky != nil {
-			payload = stored.Sticky
+		payload = candidate
+	}
+	if payload != nil {
+		if live.Version != 0 || live.Admission != nil || len(live.MotionBarriers) != 0 || live.StickyOwnership {
+			return topologySnapshot{}, errors.New("mixed stored topology formats")
 		}
 		live = topologyRecord{}
 		if err := json.Unmarshal(payload, &live); err != nil {
@@ -101,8 +112,13 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 	if live.Version == 0 || live.GeometryVersion > live.Version || row.Revision <= 0 || len(live.Assignments) == 0 || !live.Bounds.Valid() {
 		return topologySnapshot{}, errors.New("invalid stored topology")
 	}
-	if stored.Sticky != nil {
-		if !live.StickyOwnership || live.EffectiveGeometryVersion() != 1 || live.Admission != nil ||
+	if stored.Sticky != nil || stored.StickyGeometry != nil {
+		geometry := uint64(1)
+		if stored.StickyGeometry != nil {
+			geometry = live.Version
+		}
+		if !live.StickyOwnership || live.EffectiveGeometryVersion() != geometry ||
+			(stored.StickyGeometry != nil && live.GeometryVersion == 0) || live.Admission != nil ||
 			len(live.Assignments) > mesh.MaxStickyAssignments ||
 			(live.Version == 1 && live.ChangeID != "") || (live.Version > 1 && !validName(live.ChangeID)) {
 			return topologySnapshot{}, errors.New("invalid stored sticky topology")
@@ -124,7 +140,8 @@ func (s *Store) readTopology(ctx context.Context, get readKey) (topologySnapshot
 			}
 		}
 	}
-	return topologySnapshot{Topology: live.Topology, revision: row.Revision, admission: live.Admission, motion: motion}, nil
+	return topologySnapshot{Topology: live.Topology, revision: row.Revision, admission: live.Admission, motion: motion,
+		stickyGeometry: stored.StickyGeometry != nil}, nil
 }
 
 func (s *Store) compileStoredMotion(topology mesh.Topology) (movement.Constraint, error) {
@@ -625,7 +642,9 @@ func (s *Store) topologyRecordWrite(t mesh.Topology, admission *topologyAdmissio
 	live := topologyRecord{Topology: t, Admission: admission}
 	var data []byte
 	var err error
-	if t.StickyOwnership {
+	if t.StickyOwnership && s.stickyGeometry {
+		data, err = json.Marshal(stickyGeometryTopologyRecord{Topology: live})
+	} else if t.StickyOwnership {
 		data, err = json.Marshal(stickyTopologyRecord{Topology: live})
 	} else if len(t.MotionBarriers) == 0 {
 		data, err = json.Marshal(live)

@@ -21,6 +21,9 @@ func (s *Store) planAdvance(ctx context.Context, reads *exactRead, actor mesh.Id
 	topology topologySnapshot,
 ) (migrationAdvancePlan, error) {
 	id, m := r.Authority.Entity, r.Migration
+	if topology.stickyGeometry && m.GeometryVersion != topology.EffectiveGeometryVersion() {
+		return migrationAdvancePlan{}, ErrConflict
+	}
 	if next == Aborted {
 		// A vanished destination must not prevent the still-assigned
 		// source from recovering its own frozen row.
@@ -116,6 +119,11 @@ func (s *Store) planAdvance(ctx context.Context, reads *exactRead, actor mesh.Id
 	}
 	m.Stage = next
 	if next == Committed || next == Aborted {
+		if s.stickyGeometry {
+			if err := s.releaseStickyOffload(ctx, reads.get, id, m.ID, &checks, &writes); err != nil {
+				return migrationAdvancePlan{}, err
+			}
+		}
 		var err error
 		writes, err = s.addMigrationOutcome(writes, r)
 		if err != nil {

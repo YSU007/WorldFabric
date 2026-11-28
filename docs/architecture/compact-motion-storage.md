@@ -1,0 +1,27 @@
+# 紧凑持久运动
+
+Worker 配置 `sticky_motion_pages` 选择固定 Sticky 权威实验模式。命名空间在引导时以相同 etcd 修订发布模式标记和固定拓扑。Worker 使用相同初始布局和模式重开。采用 `durable_sticky_ownership`、`scoped_work_index` 及持久 etcd 后端，支持 Fixed Tick 和 Hybrid。旧格式的权威键与新格式分离。 [模式验证](../../protocol/mesh/config.go) · [引导](../../internal/authority/sticky_topology.go)
+
+```mermaid
+flowchart LR
+    W[Worker 采样] --> R[同次读取基行和运动页]
+    R --> K[推演绝对位置及版本]
+    K --> T[比较成员 拓扑 模式 基行及页修订]
+    T --> P[每个受影响组写入一个页]
+    T --> F[停止或舍入后无变化时写基行]
+    C[命令 定时器 迁移 恢复] --> R
+    C --> T
+    T --> B[将完整状态写入基行]
+```
+
+## 物理与逻辑状态
+
+- 完整状态存放于 `motion-records/v1/`。成员、工作索引、拓扑、迁移日志和命令回执继续使用各自的键空间。
+- `motion-pages/v1/` 按权威 Node 和 `(EntityID - 1) / 128` 分组。每页最多 128 个条目，使用有序二进制编码。每条保存 EntityID、Epoch、fence、物理基行修订、绝对位置及两个状态版本。
+- 当前基行修订匹配时应用对应条目，并校验 Epoch、fence 和运动版本。基行修订领先时该条目失效。定时器、组件及其可见性由完整状态提供。
+- 活跃覆盖的逻辑修订采用页修订。页中另一个实体移动可增加该逻辑修订，实体自身的公开状态与实体版本按实际变化推进。
+- 读路径以同一个 etcd 快照合成基行与对应页。工作索引使用已知权威 Node 定位页，必要时按基行重新定位。写入时比较受影响的物理基行和页修订，保持单写入者和批原子性。失去回执后仅按当前已提交状态继续。
+
+## 当前适用范围
+
+使用全新命名空间开展实验。跨格式切换工具、滚动混用、独立拓扑拆合和备用接管尚未接入该存储模式。显式权威移交使用已有标量事务。现有规范行的 fused、revision hint、marker prefetch、velocity ACK 和批量移交加速路径维持在兼容模式。运行期按稳定 ID 格式限制单页尺寸，长期跨 Node 流动留下的失效条目清理仍待验证。 [配置声明](../../protocol/mesh/config.go) · [读取与 CAS](../../internal/authority/motion_page_store.go) · [运动写入](../../internal/authority/motion_page_commit.go)

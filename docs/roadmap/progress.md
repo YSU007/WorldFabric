@@ -1562,3 +1562,16 @@
 | Known Limitations | SLG 交互采用单目标权威，合批整链路收益仍待证实。 |
 | Risks | 稀疏到期任务形成同目标批次的机会有限。 |
 | Next Phase | 验证标准 SLG 组合和节点生命周期。 |
+
+### Phase 5 补充 · 线上 Worker 生命周期
+
+| 项 | 结果 |
+|---|---|
+| Completed | 持久 Worker 新增、挂接、拓扑接管、排空、注销与永久退役。退役覆盖动态和预配置 NodeID。 |
+| Code Changes | 新增管理接口、持久预留记录、启动读取、拓扑成员约束与退役围栏。 |
+| Architecture Decisions | Cell 和 Zone 随动态预留固化。退役时比较拓扑、当前成员、几何计划与备用接管，持久围栏覆盖旧准入。 |
+| Test Results | 真实 etcd 与原生竞态 Worker 验证动态第三节点拆分与排空、两种退役、旧进程拒绝和有历史 Zone 的拓扑重放。定向测试覆盖丢响应与并发。 [原始结果](../benchmark/phase-5-durable-node-lifecycle-native.txt) |
+| Benchmark Results | 生命周期以正确性和原生运维闭环为验收。 |
+| Known Limitations | 自动均衡与自动备用接管仍使用预配置候选。动态节点使用手动版本化拓扑入口。 |
+| Risks | 多主机运维与独立故障域验收需要对应部署环境。 |
+| Next Phase | 持续复测存储、容量与持久运行时。 |

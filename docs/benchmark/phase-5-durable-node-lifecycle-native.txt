@@ -1,0 +1,28 @@
+a06f5dc569cad267b658de64d0b3d8626bcc0fa4
+=== RUN   TestDynamicNodeAdmissionReplaysAndRetires
+--- PASS: TestDynamicNodeAdmissionReplaysAndRetires (0.00s)
+=== RUN   TestDynamicNodeAdmissionRacesBlockUnsafeMutation
+=== RUN   TestDynamicNodeAdmissionRacesBlockUnsafeMutation/retire_before_attach
+=== RUN   TestDynamicNodeAdmissionRacesBlockUnsafeMutation/attach_before_retire
+=== RUN   TestDynamicNodeAdmissionRacesBlockUnsafeMutation/geometry_begins_before_retire
+=== RUN   TestDynamicNodeAdmissionRacesBlockUnsafeMutation/standby_begins_before_retire
+--- PASS: TestDynamicNodeAdmissionRacesBlockUnsafeMutation (0.00s)
+    --- PASS: TestDynamicNodeAdmissionRacesBlockUnsafeMutation/retire_before_attach (0.00s)
+    --- PASS: TestDynamicNodeAdmissionRacesBlockUnsafeMutation/attach_before_retire (0.00s)
+    --- PASS: TestDynamicNodeAdmissionRacesBlockUnsafeMutation/geometry_begins_before_retire (0.00s)
+    --- PASS: TestDynamicNodeAdmissionRacesBlockUnsafeMutation/standby_begins_before_retire (0.00s)
+=== RUN   TestRetiredDynamicNodeCannotClaimAnEmptyCellButReplaysLayout
+--- PASS: TestRetiredDynamicNodeCannotClaimAnEmptyCellButReplaysLayout (0.01s)
+=== RUN   TestConfiguredNodeRetirementReconcilesWithoutAnAdmission
+--- PASS: TestConfiguredNodeRetirementReconcilesWithoutAnAdmission (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.683s
+=== RUN   TestNativeDynamicWorkerAddSplitDrainAndRetire
+    node_admission_test.go:180: one unchanged startup config admitted an extra process, split and drained its placement, then permanently retired "extra-worker"
+--- PASS: TestNativeDynamicWorkerAddSplitDrainAndRetire (6.26s)
+=== RUN   TestNativeConfiguredWorkerRetirementPreservesHistoricalZone
+--- PASS: TestNativeConfiguredWorkerRetirementPreservesHistoricalZone (3.47s)
+=== RUN   TestLiveTopologySplitDrainMerge
+--- PASS: TestLiveTopologySplitDrainMerge (2.64s)
+PASS
+ok  	distributed_world_engine/tests/distributed	14.033s

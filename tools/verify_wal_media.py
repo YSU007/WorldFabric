@@ -10,6 +10,8 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 
+from wal_media_experiment import mmo_capacity_args
+
 
 ARMS = ('A1', 'B1', 'B2', 'A2')
 NS = 1_000_000_000
@@ -76,7 +78,7 @@ def in_window(sample, start, end):
     return start <= sample['started_unix_ns'] <= sample['ended_unix_ns'] <= end
 
 
-def worker_samples(capacity, start, end, cadence, worker_count):
+def worker_samples(capacity, start, end, cadence, worker_count, *, verify_handoffs=False):
     recorded = cadence['workers']
     expected = {f'node-{i}' for i in range(worker_count)}
     require(set(recorded) == expected, 'cadence summary is missing expected Workers')
@@ -106,13 +108,19 @@ def worker_samples(capacity, start, end, cadence, worker_count):
                 (reference['attempts'], reference['failures'], reference['successes']), f'{worker} counter disagreement')
         hz = checked_ratio(successes * NS, elapsed)
         require(abs(hz - reference['success_hz']) <= Decimal('1e-12'), f'{worker} Tick rate disagrees with recorded summary')
-        identities = []
+        identities, handoff_bounds = [], []
         for when in ('before', 'after'):
             file = capacity / f"worker-{worker.removeprefix('node-')}-{when}.prom"
-            matches = [line for line in file.read_text().splitlines() if line.startswith('dwe_world_worker_info{')]
+            metrics = file.read_text().splitlines()
+            matches = [line for line in metrics if line.startswith('dwe_world_worker_info{')]
             require(len(matches) == 1 and f'node="{worker}"' in matches[0] and 'incarnation="' in matches[0],
                     f'{worker} missing incarnation in {when} scrape')
             identities.append(matches[0])
+            if verify_handoffs:
+                prefix = 'dwe_world_handoffs_total '
+                samples = [line.removeprefix(prefix) for line in metrics if line.startswith(prefix)]
+                require(len(samples) == 1, f'{worker} missing or duplicate automatic handoff counter in {when} scrape')
+                handoff_bounds.append(count(samples[0]))
         require(identities[0] == identities[1], f'{worker} reattached during workload')
         stats[worker] = {
             'covered_ns': elapsed, 'coverage': checked_ratio(elapsed, end - start),
@@ -122,6 +130,15 @@ def worker_samples(capacity, start, end, cadence, worker_count):
             'samples': [[r['started_unix_ns'] - start, r['ended_unix_ns'] - start, mids[i] - mids[0],
                          attempts[i], failures[i], motion[i]] for i, r in enumerate(selected)],
         }
+        if verify_handoffs:
+            handoffs = [row.get('scalar_handoffs', {}).get('attempts') for row in selected]
+            require(all(type(value) is int and value >= 0 for value in handoffs),
+                    f'{worker} missing or invalid automatic handoff counter')
+            # This source counter already includes every participant of a
+            # batched handoff as well as individual handoff attempts.
+            stats[worker]['automatic_handoff_attempts_in_window'] = delta(handoffs, worker + ' in-window handoffs')
+            stats[worker]['automatic_handoff_attempts'] = delta(
+                [handoff_bounds[0], *handoffs, handoff_bounds[1]], worker + ' bracketed automatic handoffs')
     return stats
 
 
@@ -323,6 +340,58 @@ def check_workload(run, schedule, worker_count):
             'operations': operations, 'duration_ns': workload['elapsed_ns']}
 
 
+def check_cross_10k_workload(run, workload, schedule):
+    expected = {
+        'scenario': 'mmo', 'backend': 'mesh', 'distribution': 'cross-all', 'simulation_mode': 'hybrid',
+        'bounds': {'Min': {'X': 0, 'Y': 0}, 'Max': {'X': 4096, 'Y': 4096}}, 'chunk_size': 16,
+        'cells': 8, 'world_nodes': 8, 'ingress_endpoints': 8, 'entities_requested': 10_000,
+        'entities_spawned': 10_000, 'observers': 1_000, 'movers': 1_000, 'batch_aoi': True,
+        'aoi_limit': 512, 'parallelism': 16, 'seed': 42, 'tick_interval_ns': 50_000_000,
+        'round_interval_ns': 5 * NS, 'rounds_requested': 24, 'rounds_completed': 24,
+        'duration_requested_ns': 120 * NS, 'paced': True,
+    }
+    require(all(type(workload[key]) is type(value) and workload[key] == value for key, value in expected.items()) and
+            workload['duration_ns'] == expected['duration_requested_ns'] and
+            schedule['max_allowed_start_lag_ms'] == 250 and
+            0 <= schedule['max_start_lag_ns'] <= 250_000_000,
+            'MMO report differs from the exact 10k fixed offer')
+    setup = run['setup']['operations']
+    require({name: (row['attempts'], row['errors']) for name, row in setup.items()} ==
+            {'discover': (1, 0), 'join_player': (1_000, 0), 'spawn_npc': (9_000, 0)},
+            'MMO setup operations differ from the exact 10k fixed offer')
+    require(workload['operations'] == {
+        'input': {'attempts': 24_000, 'errors': 0}, 'observe': {'attempts': 24_000, 'errors': 0},
+        'profile_tick': {'attempts': 24, 'errors': 0}, 'observation_frame': {'attempts': 24, 'errors': 0},
+    }, 'MMO input or observation operations differ from the exact 10k fixed offer')
+
+
+def check_cross_10k_command(command, layout, run, sticky):
+    leader_preference = run.get('etcd_leader_read_preference', False)
+    motion_proof = run.get('durable_motion_ack_velocity', False)
+    require(type(leader_preference) is bool and type(motion_proof) is bool,
+            'invalid MMO leader-read or motion proof policy in the report')
+    expected = mmo_capacity_args(
+        'durable-cross-10k',
+        retention_seconds=layout.get('auto_compaction', {}).get('retention_seconds'),
+        quota_backend_bytes=layout.get('quota_backend_bytes'),
+        etcd_leader_read_preference=leader_preference,
+        durable_motion_ack_velocity=motion_proof,
+        durable_sticky_ownership=sticky,
+    )
+    require(command.count('--output') == 1 and command[command.index('--output'):] == expected,
+            'recorded process arguments differ from the selected 10k MMO fixture')
+
+
+def check_cross_10k_movement(stats, motion_rows, sticky):
+    require(motion_rows > 0, 'MMO workload acknowledged no canonical motion')
+    handoffs = sum(worker['automatic_handoff_attempts'] for worker in stats.values())
+    if sticky:
+        require(handoffs == 0, 'sticky MMO performed an automatic authority handoff')
+    else:
+        require(handoffs > 0, 'coupled MMO attempted no automatic authority handoffs')
+    return handoffs
+
+
 def check_gate(stats, gate, exit_code):
     threshold = decimal(gate['min_success_hz'])
     coverage = decimal(gate['min_coverage'])
@@ -379,28 +448,46 @@ def check_mounts(trial, arm, layout, membership, build):
     return mounts, command_shape(trial, arm, mounts, build)
 
 
-def read_trial(root, arm, build, fixture, worker_count):
+def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, durable_sticky_ownership=False):
     trial = root / arm
     capacity = trial / 'capacity' / f'mmo-{worker_count}'
     run = read(capacity / 'report.json')
     require(run['git_commit'] == build['commit'] and run['git_modified'] is False and
             (fixture or run['os'] == 'linux'), 'run differs from the identified build or target OS')
-    workload = check_workload(run, read(capacity / 'bot-schedule.json'), worker_count)
+    require(run.get('durable_sticky_ownership', False) is durable_sticky_ownership,
+            'MMO authority placement mode differs from the verified offer')
+    schedule = read(capacity / 'bot-schedule.json')
+    workload = check_workload(run, schedule, worker_count)
+    if cross_10k:
+        check_cross_10k_workload(run, workload, schedule)
     start, end = run['workload_started_unix_ns'], run['workload_ended_unix_ns']
     require(0 < start < end and workload['duration_ns'] == end - start, 'workload wall window disagrees with duration')
     cadence = read(capacity / 'worker-cadence.json')
     require((cadence['workload_started_unix_ns'], cadence['workload_ended_unix_ns'], cadence['workload_ns']) ==
             (start, end, end - start), 'Worker cadence belongs to a different workload window')
-    stats = worker_samples(capacity, start, end, cadence, worker_count)
+    if cross_10k:
+        require(cadence['gate']['min_coverage'] == Decimal('0.8') and cadence['sample_interval_ms'] == 250,
+                'standard MMO cadence sampling configuration changed')
+    stats = worker_samples(capacity, start, end, cadence, worker_count, verify_handoffs=cross_10k)
     gate = check_gate(stats, cadence['gate'], int((trial / 'capacity.exit').read_text()))
     layout = read(capacity / 'etcd-layout.json')
     membership = check_cluster(capacity, layout, fixture)
     storage = storage_samples(capacity, start, end)
     mounts, command = (None, None) if fixture else check_mounts(trial, arm, layout, membership, build)
+    if cross_10k:
+        check_cross_10k_command(command, layout, run, durable_sticky_ownership)
+    elif command is not None:
+        require('--durable-sticky-ownership' not in command,
+                'sticky MMO command requires durable-cross-10k verification')
     slowest = min(stats, key=lambda name: stats[name]['success_hz'])
     motion_rows = sum(value['motion_rows_acknowledged'] for value in stats.values())
     require(motion_rows == sum(sample['samples'][-1][-1] for sample in stats.values()) -
             sum(sample['samples'][0][-1] for sample in stats.values()), 'aggregate acknowledged motion rows disagree')
+    if cross_10k:
+        movement = {'durable_sticky_ownership': durable_sticky_ownership,
+                    'automatic_handoff_attempts': check_cross_10k_movement(stats, motion_rows, durable_sticky_ownership)}
+    else:
+        movement = {}
     input_latency = run['workload']['operations']['input']['latency_ns']
     quantiles = [input_latency[key] for key in ('p50', 'p95', 'p99', 'p99_9', 'max')]
     require(all(type(value) is int and value >= 0 for value in quantiles) and quantiles == sorted(quantiles),
@@ -409,7 +496,7 @@ def read_trial(root, arm, build, fixture, worker_count):
             'slowest_worker': slowest, 'slowest_hz': stats[slowest]['success_hz'], 'motion_rows_acknowledged': motion_rows,
             'input_latency_ns': input_latency, 'input_p99_ns': input_latency['p99'], 'gate': gate,
             'membership': membership, 'storage': storage, 'mounts': mounts, 'sample_interval_ms': cadence['sample_interval_ms'],
-            'command': command,
+            'command': command, **movement,
             'runtime': {key: run[key] for key in ('go_version', 'os', 'architecture', 'logical_cpus', 'gomaxprocs')}}
 
 
@@ -479,7 +566,16 @@ def main():
     parser.add_argument('arms', nargs='*', default=ARMS)
     parser.add_argument('--workers', type=int, choices=(4, 8), default=8)
     parser.add_argument('--fixture', action='store_true', help='replay archived data without WAL treatment metadata')
+    parser.add_argument('--mode', choices=('durable-cross-10k',),
+                        help='verify the exact 10k MMO fixed offer and authority placement')
+    parser.add_argument('--durable-sticky-ownership', action='store_true',
+                        help='require fixed authority placement in the 10k MMO command and report')
     args = parser.parse_args()
+    cross_10k = args.mode == 'durable-cross-10k'
+    if args.durable_sticky_ownership and not cross_10k:
+        parser.error('--durable-sticky-ownership requires --mode durable-cross-10k')
+    if cross_10k and (args.fixture or args.workers != 8):
+        parser.error('--mode durable-cross-10k requires a native WAL fixture with eight Workers')
     if any(arm not in ARMS for arm in args.arms) or sorted(set(args.arms), key=ARMS.index) != list(args.arms):
         parser.error('arms must be unique and in A1 B1 B2 A2 order')
     with localcontext() as exact:
@@ -489,8 +585,9 @@ def main():
         trials = {}
         for arm in args.arms:
             try:
-                trials[arm] = read_trial(args.root, arm, build, args.fixture, args.workers)
-            except (ValueError, KeyError, OSError) as err:
+                trials[arm] = read_trial(args.root, arm, build, args.fixture, args.workers,
+                                         cross_10k=cross_10k, durable_sticky_ownership=args.durable_sticky_ownership)
+            except (ValueError, KeyError, OSError, ArithmeticError, TypeError) as err:
                 raise ValueError(f'{arm}: {err}') from err
             brief(arm, trials[arm])
         pairs = compare(trials, args.fixture)
@@ -501,7 +598,8 @@ def main():
             json.dump({'build': build, 'verified_binary_sha256': binaries, 'fixture': args.fixture, 'trials': trials,
                        'pairs': pairs}, sink, separators=(',', ':'), default=str)
             sink.write('\n')
+    return int(cross_10k and any(case['gate']['exit'] for case in trials.values()))
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

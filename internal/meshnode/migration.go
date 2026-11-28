@@ -213,6 +213,10 @@ func (n *Node) activateAfterCommit(ctx context.Context, record authority.Record)
 	notice := mesh.MigrationNotice{Entity: record.Authority.Entity, MigrationID: record.Migration.ID}
 	attempt, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
+	if n.config.DurableEventTimerActivation && record.Migration.IsTimerTransfer() &&
+		n.callTimerActivation(attempt, record.Authority.Endpoint, notice) {
+		return
+	}
 	_ = mesh.Call(attempt, n.http, record.Authority.Endpoint, "/internal/v2/activate", n.config.Secret, notice, nil)
 }
 

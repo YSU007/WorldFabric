@@ -117,6 +117,26 @@ class SLGCapacityTest(unittest.TestCase):
                 self.assertEqual(driver.slg_capacity_args(size, durable_event_timer_transfer=True),
                                  [*args, '--durable-event-timer-transfer'])
 
+    def test_read_only_timer_activation_requires_selected_offer(self):
+        flag = '--durable-event-timer-activation'
+        with self.assertRaisesRegex(ValueError, flag + ' requires'):
+            driver.slg_capacity_args('intermediate', durable_event_timer_activation=True)
+        baseline = driver.slg_capacity_args('intermediate', durable_event_timer_transfer=True)
+        enabled = driver.slg_capacity_args('intermediate', durable_event_timer_transfer=True,
+                                           durable_event_timer_activation=True)
+        self.assertEqual(enabled, [*baseline, flag])
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report = root / 'A1' / 'capacity' / 'slg-8' / 'report.json'
+            report.parent.mkdir(parents=True)
+            for setting in (True, False, 1):
+                report.write_text(json.dumps({'durable_event_timer_transfer': True,
+                                              'durable_event_timer_activation': setting}))
+                issues = verify.verify_trial(root, 'intermediate', durable_event_timer_transfer=True,
+                                             durable_event_timer_activation=True)['issues']
+                self.assertEqual('SLG read-only timer activation differs from the verified offer' in issues,
+                                 setting is not True)
+
     def test_anchored_plan_driver_and_verifier_bind_the_selected_arm(self):
         flag = '--event-anchored-plans'
         baseline = driver.slg_capacity_args('intermediate')

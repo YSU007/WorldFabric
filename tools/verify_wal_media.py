@@ -10,7 +10,7 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 
-from wal_media_experiment import mmo_capacity_args
+from wal_media_experiment import mmo_capacity_args, mmo_duration_seconds
 
 
 ARMS = ('A1', 'B1', 'B2', 'A2')
@@ -364,18 +364,22 @@ def check_workload(run, schedule, worker_count):
             'operations': operations, 'duration_ns': workload['elapsed_ns']}
 
 
-def check_cross_10k_workload(run, workload, schedule):
+def check_cross_10k_workload(run, workload, schedule, *, duration_seconds=None):
+    duration = mmo_duration_seconds('durable-cross-10k', duration_seconds) * NS
+    interval = 5 * NS
+    rounds, partial = divmod(duration, interval)
+    require(partial == 0, '10k MMO duration contains a partial offer slot')
+    attempts = rounds * 1_000
     expected = {
         'scenario': 'mmo', 'backend': 'mesh', 'distribution': 'cross-all', 'simulation_mode': 'hybrid',
         'bounds': {'Min': {'X': 0, 'Y': 0}, 'Max': {'X': 4096, 'Y': 4096}}, 'chunk_size': 16,
         'cells': 8, 'world_nodes': 8, 'ingress_endpoints': 8, 'entities_requested': 10_000,
         'entities_spawned': 10_000, 'observers': 1_000, 'movers': 1_000, 'batch_aoi': True,
         'aoi_limit': 512, 'parallelism': 16, 'seed': 42, 'tick_interval_ns': 50_000_000,
-        'round_interval_ns': 5 * NS, 'rounds_requested': 24, 'rounds_completed': 24,
-        'duration_requested_ns': 120 * NS, 'paced': True,
+        'round_interval_ns': interval, 'rounds_requested': rounds, 'rounds_completed': rounds,
+        'duration_requested_ns': duration, 'duration_ns': duration, 'paced': True,
     }
     require(all(type(workload[key]) is type(value) and workload[key] == value for key, value in expected.items()) and
-            workload['duration_ns'] == expected['duration_requested_ns'] and
             schedule['max_allowed_start_lag_ms'] == 250 and
             0 <= schedule['max_start_lag_ns'] <= 250_000_000,
             'MMO report differs from the exact 10k fixed offer')
@@ -384,12 +388,13 @@ def check_cross_10k_workload(run, workload, schedule):
             {'discover': (1, 0), 'join_player': (1_000, 0), 'spawn_npc': (9_000, 0)},
             'MMO setup operations differ from the exact 10k fixed offer')
     require(workload['operations'] == {
-        'input': {'attempts': 24_000, 'errors': 0}, 'observe': {'attempts': 24_000, 'errors': 0},
-        'profile_tick': {'attempts': 24, 'errors': 0}, 'observation_frame': {'attempts': 24, 'errors': 0},
+        'input': {'attempts': attempts, 'errors': 0}, 'observe': {'attempts': attempts, 'errors': 0},
+        'profile_tick': {'attempts': rounds, 'errors': 0}, 'observation_frame': {'attempts': rounds, 'errors': 0},
     }, 'MMO input or observation operations differ from the exact 10k fixed offer')
 
 
-def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False, marker_prefetch=False):
+def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False, marker_prefetch=False,
+                            duration_seconds=None):
     leader_preference = run.get('etcd_leader_read_preference', False)
     motion_proof = run.get('durable_motion_ack_velocity', False)
     require(type(leader_preference) is bool and type(motion_proof) is bool,
@@ -403,6 +408,7 @@ def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False,
         durable_sticky_ownership=sticky,
         sticky_motion_marker_delta=marker_delta,
         sticky_motion_marker_prefetch=marker_prefetch,
+        duration_seconds=duration_seconds,
     )
     require(command.count('--output') == 1 and command[command.index('--output'):] == expected,
             'recorded process arguments differ from the selected 10k MMO fixture')
@@ -475,7 +481,10 @@ def check_mounts(trial, arm, layout, membership, build):
 
 
 def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, durable_sticky_ownership=False,
-               sticky_motion_marker_delta=False, sticky_motion_marker_prefetch=False):
+               sticky_motion_marker_delta=False, sticky_motion_marker_prefetch=False, mmo_duration=None):
+    expected_duration = mmo_duration_seconds('durable-cross-10k' if cross_10k else None, mmo_duration)
+    if cross_10k:
+        require(not fixture and worker_count == 8, '10k MMO verification requires a native fixture with eight Workers')
     trial = root / arm
     capacity = trial / 'capacity' / f'mmo-{worker_count}'
     run = read(capacity / 'report.json')
@@ -490,9 +499,10 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
     schedule = read(capacity / 'bot-schedule.json')
     workload = check_workload(run, schedule, worker_count)
     if cross_10k:
-        check_cross_10k_workload(run, workload, schedule)
+        check_cross_10k_workload(run, workload, schedule, duration_seconds=expected_duration)
     start, end = run['workload_started_unix_ns'], run['workload_ended_unix_ns']
-    require(0 < start < end and workload['duration_ns'] == end - start, 'workload wall window disagrees with duration')
+    expected_window = expected_duration * NS if cross_10k else workload['duration_ns']
+    require(0 < start < end and expected_window == end - start, 'workload wall window disagrees with duration')
     cadence = read(capacity / 'worker-cadence.json')
     require((cadence['workload_started_unix_ns'], cadence['workload_ended_unix_ns'], cadence['workload_ns']) ==
             (start, end, end - start), 'Worker cadence belongs to a different workload window')
@@ -507,7 +517,7 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
     mounts, command = (None, None) if fixture else check_mounts(trial, arm, layout, membership, build)
     if cross_10k:
         check_cross_10k_command(command, layout, run, durable_sticky_ownership, marker_delta=sticky_motion_marker_delta,
-                               marker_prefetch=sticky_motion_marker_prefetch)
+                               marker_prefetch=sticky_motion_marker_prefetch, duration_seconds=expected_duration)
     elif command is not None:
         sticky_flags = {'--durable-sticky-ownership', '--sticky-motion-marker-delta', '--sticky-motion-marker-prefetch'}
         require(not sticky_flags.intersection(command),
@@ -612,6 +622,8 @@ def main():
     parser.add_argument('--fixture', action='store_true', help='replay archived data without WAL treatment metadata')
     parser.add_argument('--mode', choices=('durable-cross-10k',),
                         help='verify the exact 10k MMO fixed offer and authority placement')
+    parser.add_argument('--mmo-duration-seconds', type=int,
+                        help='verify the explicitly selected 10k MMO duration, 120–1800 in steps of 5 (default 120)')
     parser.add_argument('--durable-sticky-ownership', action='store_true',
                         help='require fixed authority placement in the 10k MMO command and report')
     parser.add_argument('--sticky-motion-marker-delta', action='store_true',
@@ -620,6 +632,10 @@ def main():
                         help='verify bounded canonical row prefetch for sticky marker delta')
     args = parser.parse_args()
     cross_10k = args.mode == 'durable-cross-10k'
+    try:
+        mmo_duration_seconds(args.mode, args.mmo_duration_seconds)
+    except ValueError as err:
+        parser.error(str(err))
     if args.durable_sticky_ownership and not cross_10k:
         parser.error('--durable-sticky-ownership requires --mode durable-cross-10k')
     if args.sticky_motion_marker_delta and (not cross_10k or not args.durable_sticky_ownership):
@@ -640,7 +656,8 @@ def main():
                 trials[arm] = read_trial(args.root, arm, build, args.fixture, args.workers,
                                          cross_10k=cross_10k, durable_sticky_ownership=args.durable_sticky_ownership,
                                          sticky_motion_marker_delta=args.sticky_motion_marker_delta,
-                                         sticky_motion_marker_prefetch=args.sticky_motion_marker_prefetch)
+                                         sticky_motion_marker_prefetch=args.sticky_motion_marker_prefetch,
+                                         mmo_duration=args.mmo_duration_seconds)
             except (ValueError, KeyError, OSError, ArithmeticError, TypeError) as err:
                 raise ValueError(f'{arm}: {err}') from err
             brief(arm, trials[arm])
@@ -648,9 +665,11 @@ def main():
         if args.fixture:
             pairs = {key: {field.replace('tmpfs_minus_volume', 'B_minus_A'): val for field, val in value.items()}
                      for key, value in pairs.items()}
+        result = {'build': build, 'verified_binary_sha256': binaries, 'fixture': args.fixture, 'trials': trials, 'pairs': pairs}
+        if args.mmo_duration_seconds is not None:
+            result['mmo_duration_seconds'] = args.mmo_duration_seconds
         with args.output.open('w') as sink:
-            json.dump({'build': build, 'verified_binary_sha256': binaries, 'fixture': args.fixture, 'trials': trials,
-                       'pairs': pairs}, sink, separators=(',', ':'), default=str)
+            json.dump(result, sink, separators=(',', ':'), default=str)
             sink.write('\n')
     return int(cross_10k and any(case['gate']['exit'] for case in trials.values()))
 

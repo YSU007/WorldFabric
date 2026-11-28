@@ -21,6 +21,31 @@ DELTA = "--sticky-motion-marker-delta"
 PREFETCH = "--sticky-motion-marker-prefetch"
 
 
+def standard_mmo_report(seconds):
+    duration = seconds * verify.NS
+    rounds = len(range(0, seconds, 5))
+    inputs = sum(1_000 for _ in range(rounds))
+    operations = {kind: {'attempts': attempts, 'errors': 0}
+                  for kind, attempts in (('input', inputs), ('observe', inputs),
+                                         ('profile_tick', rounds), ('observation_frame', rounds))}
+    schedule = {'started': rounds, 'missed': 0, 'interrupted': 0, 'overran_slot': 0}
+    pacing = dict(round_interval_ns=5 * verify.NS, rounds_requested=rounds,
+                  rounds_completed=rounds, duration_requested_ns=duration)
+    run = dict(scenario='mmo', backend='mesh', distribution='cross-all', simulation_mode='hybrid',
+               bounds={'Min': {'X': 0, 'Y': 0}, 'Max': {'X': 4096, 'Y': 4096}}, chunk_size=16,
+               cells=8, world_nodes=8, ingress_endpoints=8, entities_requested=10_000,
+               entities_spawned=10_000, observers=1_000, movers=1_000, batch_aoi=True,
+               aoi_limit=512, parallelism=16, seed=42, tick_interval_ns=50_000_000,
+               paced=True, round_schedule=schedule, **pacing)
+    run['workload'] = dict(errors=0, elapsed_ns=duration, operations=operations,
+                           attempts=sum(row['attempts'] for row in operations.values()))
+    run['setup'] = {'errors': 0, 'operations': {kind: {'attempts': attempts, 'errors': 0}
+                                               for kind, attempts in (('discover', 1), ('join_player', 1_000),
+                                                                      ('spawn_npc', 9_000))}}
+    return run, dict(max_allowed_start_lag_ms=250, max_start_lag_ns=83_000_000, failures=[],
+                     expected_input_attempts=inputs, input_attempts=inputs, **schedule, **pacing)
+
+
 class StickyMMOCapacityTests(unittest.TestCase):
     def test_marker_prefetch_does_not_change_the_delta_control_path(self):
         args = Namespace(world_size=64, chunk_size=16, tick_hz=20, durable_sticky_ownership=True,
@@ -117,18 +142,19 @@ class StickyMMOCapacityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'motion marker attempted_reads reset'):
             verify.motion_marker_samples(samples, 'node-0')
 
-    def test_launch_changes_only_sticky_option(self):
+    def test_launch_changes_only_requested_policy_and_duration(self):
         with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
-            arms = []
-            for sticky in (False, True):
-                root = Path(tmp) / str(sticky)
+            arms, timeouts = [], []
+            for sticky, duration in ((False, None), (True, None), (True, 600)):
+                root = Path(tmp) / f"{sticky}-{duration}"
                 root.mkdir()
 
                 def docker_volume(command, **_):
                     return command[-1] if command[2] == "create" else "\n".join(command[3:])
 
-                def docker_run(command, **_):
+                def docker_run(command, *, timeout, **_):
                     trial = root / "A1"
+                    timeouts.append(timeout)
                     self.assertEqual(command, json.loads((trial / "command.json").read_text()))
                     arms.append(command[command.index("--output"):])
                     report = trial / "capacity" / "mmo-8" / "report.json"
@@ -140,12 +166,18 @@ class StickyMMOCapacityTests(unittest.TestCase):
                       patch.object(driver.subprocess, "run", side_effect=docker_run)):
                     driver.run_case(root / "fixture", root, "A1", MODE, retention_seconds=60,
                                     quota_backend_bytes=6 << 30, etcd_leader_read_preference=True,
-                                    durable_motion_ack_velocity=True, durable_sticky_ownership=sticky)
+                                    durable_motion_ack_velocity=True, durable_sticky_ownership=sticky, mmo_duration=duration)
             self.assertEqual(arms[1], arms[0] + [FLAG])
             self.assertEqual(arms[0][arms[0].index("--duration") + 1], "120s")
             self.assertEqual(arms[0][arms[0].index("--round-interval") + 1], "5s")
             self.assertEqual(arms[0][arms[0].index("--movers") + 1], "1000")
             self.assertEqual(arms[0][arms[0].index("--min-worker-tick-hz") + 1], "18")
+            self.assertEqual(arms[0][arms[0].index("--timeout") + 1], "240")
+            soak = arms[1][:]
+            soak[soak.index("--duration") + 1] = "600s"
+            soak[soak.index("--timeout") + 1] = "720"
+            self.assertEqual(arms[2], soak)
+            self.assertEqual(timeouts, [320, 320, 800])
 
     def test_wrong_driver_mode_rejected_before_staging(self):
         with TemporaryDirectory() as tmp:
@@ -173,6 +205,48 @@ class StickyMMOCapacityTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "recorded process arguments"):
                     verify.check_cross_10k_command(command, layout, report, requested)
 
+    def test_duration_requires_the_native_eight_worker_10k_offer(self):
+        with TemporaryDirectory() as tmp:
+            output = Path(tmp) / 'out'
+            capture = ['driver', '--source', tmp, '--etcd', str(output), '--output', str(output)]
+            replay = ['verify', tmp, str(output), 'A1']
+            duration = '--mmo-duration-seconds'
+            invalid = (
+                (driver.main, capture + ['--mode', 'formal', duration, '600'], 'requires --mode'),
+                (driver.main, capture + ['--mode', MODE, duration, '115'], 'multiple of 5'),
+                (driver.main, capture + ['--mode', MODE, duration, '601'], 'multiple of 5'),
+                (driver.main, capture + ['--mode', MODE, duration, '1805'], 'multiple of 5'),
+                (verify.main, replay + [duration, '600'], 'requires --mode'),
+                (verify.main, replay + ['--mode', MODE, duration, '600', '--fixture'], 'native WAL fixture'),
+                (verify.main, replay + ['--mode', MODE, duration, '600', '--workers', '4'], 'native WAL fixture'),
+                (verify.main, replay + ['--mode', MODE, duration, '605.5'], 'invalid int'),
+            )
+            for entry, args, message in invalid:
+                with self.subTest(args=args):
+                    with (patch('sys.argv', args), redirect_stderr(StringIO()) as stderr,
+                          self.assertRaises(SystemExit) as raised):
+                        entry()
+                    self.assertEqual(raised.exception.code, 2)
+                    self.assertIn(message, stderr.getvalue())
+                    self.assertFalse(output.exists())
+            self.assertEqual(driver.mmo_capacity_args(MODE, duration_seconds=120), driver.mmo_capacity_args(MODE))
+
+    def test_soak_manifest_binds_duration_and_limits(self):
+        run = {'etcd_leader_read_preference': True}
+        layout = {'auto_compaction': {'mode': 'periodic', 'retention_seconds': 60}, 'quota_backend_bytes': 6 << 30}
+        command = driver.mmo_capacity_args(MODE, retention_seconds=60, quota_backend_bytes=6 << 30,
+                                           duration_seconds=600, **run)
+        verify.check_cross_10k_command(command, layout, run, False, duration_seconds=600)
+        with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+            verify.check_cross_10k_command(command, layout, run, False)
+        for flag, forged in (('--duration', '595s'), ('--timeout', '240'),
+                             ('--min-worker-tick-hz', '0'), ('--etcd-retention-seconds', '30')):
+            changed = command[:]
+            changed[changed.index(flag) + 1] = forged
+            with self.subTest(flag=flag):
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_cross_10k_command(changed, layout, run, False, duration_seconds=600)
+
     def test_report_requires_the_selected_authority_flag(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -187,20 +261,8 @@ class StickyMMOCapacityTests(unittest.TestCase):
                     verify.read_trial(root, "A1", build, False, 8, cross_10k=True, durable_sticky_ownership=expected)
 
     def test_fixed_offer_includes_all_observations_and_original_start_lag(self):
-        duration = 120 * verify.NS
-        work = dict(scenario='mmo', backend='mesh', distribution='cross-all', simulation_mode='hybrid',
-                    bounds={'Min': {'X': 0, 'Y': 0}, 'Max': {'X': 4096, 'Y': 4096}}, chunk_size=16,
-                    cells=8, world_nodes=8, ingress_endpoints=8, entities_requested=10_000, entities_spawned=10_000,
-                    observers=1_000, movers=1_000, batch_aoi=True, aoi_limit=512, parallelism=16, seed=42,
-                    tick_interval_ns=50_000_000, round_interval_ns=5 * verify.NS, rounds_requested=24,
-                    rounds_completed=24, duration_requested_ns=duration, paced=True, duration_ns=duration)
-        work['operations'] = {kind: {'attempts': attempts, 'errors': 0}
-                              for kind, attempts in (('input', 24_000), ('observe', 24_000),
-                                                     ('profile_tick', 24), ('observation_frame', 24))}
-        run = {'setup': {'operations': {kind: {'attempts': attempts, 'errors': 0}
-                                        for kind, attempts in (('discover', 1), ('join_player', 1_000),
-                                                               ('spawn_npc', 9_000))}}}
-        schedule = {'max_allowed_start_lag_ms': 250, 'max_start_lag_ns': 83_000_000}
+        run, schedule = standard_mmo_report(120)
+        work = verify.check_workload(run, schedule, 8)
         verify.check_cross_10k_workload(run, work, schedule)
         with self.assertRaisesRegex(ValueError, 'differs from the exact 10k'):
             verify.check_cross_10k_workload(run, {**work, 'rounds_completed': 23}, schedule)
@@ -208,6 +270,61 @@ class StickyMMOCapacityTests(unittest.TestCase):
         incomplete['operations']['observe']['attempts'] -= 1
         with self.assertRaisesRegex(ValueError, 'input or observation operations'):
             verify.check_cross_10k_workload(run, incomplete, schedule)
+
+    def test_soak_rejects_self_consistent_shorter_offer_or_elapsed_window(self):
+        full, schedule = standard_mmo_report(600)
+        full_work = verify.check_workload(full, schedule, 8)
+        verify.check_cross_10k_workload(full, full_work, schedule, duration_seconds=600)
+        self.assertEqual(full_work['rounds_completed'], 120)
+        self.assertEqual(full_work['operations']['input']['attempts'], 120_000)
+        shorter, shorter_schedule = standard_mmo_report(120)
+        short_work = verify.check_workload(shorter, shorter_schedule, 8)
+        with self.assertRaisesRegex(ValueError, 'differs from the exact 10k'):
+            verify.check_cross_10k_workload(shorter, short_work, shorter_schedule, duration_seconds=600)
+        with self.assertRaisesRegex(ValueError, 'differs from the exact 10k'):
+            verify.check_cross_10k_workload(full, {**full_work, 'duration_ns': 120 * verify.NS}, schedule,
+                                           duration_seconds=600)
+        partial = deepcopy(full_work)
+        partial['operations']['observation_frame']['attempts'] -= 1
+        with self.assertRaisesRegex(ValueError, 'input or observation operations'):
+            verify.check_cross_10k_workload(full, partial, schedule, duration_seconds=600)
+
+    def test_soak_rejects_forged_wall_window_and_disabled_gate(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            capacity = root / 'A1/capacity/mmo-8'
+            capacity.mkdir(parents=True)
+            build = {'commit': 'a' * 40}
+            run, schedule = standard_mmo_report(600)
+            start = 1_000 * verify.NS
+            run.update(git_commit=build['commit'], git_modified=False, os='linux', workload_started_unix_ns=start,
+                       workload_ended_unix_ns=start + 120 * verify.NS)
+            report = capacity / 'report.json'
+            report.write_text(json.dumps(run))
+            (capacity / 'bot-schedule.json').write_text(json.dumps(schedule))
+            with self.assertRaisesRegex(ValueError, 'wall window disagrees with duration'):
+                verify.read_trial(root, 'A1', build, False, 8, cross_10k=True, mmo_duration=600)
+
+            end = start + 600 * verify.NS
+            run['workload_ended_unix_ns'] = end
+            report.write_text(json.dumps(run))
+            cadence = dict(workload_started_unix_ns=start, workload_ended_unix_ns=end, workload_ns=end - start,
+                           sample_interval_ms=250, gate={'min_coverage': 0.8, 'min_success_hz': 0, 'failures': []})
+            (capacity / 'worker-cadence.json').write_text(json.dumps(cadence))
+            (root / 'A1/capacity.exit').write_text('0\n')
+            with patch.object(verify, 'worker_samples', return_value={
+                'node-0': {'coverage': Decimal('0.99'), 'success_hz': Decimal(20)},
+            }):
+                with self.assertRaisesRegex(ValueError, 'gate changed'):
+                    verify.read_trial(root, 'A1', build, False, 8, cross_10k=True, mmo_duration=600)
+
+            cadence['gate']['min_success_hz'] = 18
+            (capacity / 'worker-cadence.json').write_text(json.dumps(cadence))
+            with patch.object(verify, 'worker_samples', return_value={
+                'node-0': {'coverage': Decimal('0.2'), 'success_hz': Decimal(20)},
+            }):
+                with self.assertRaisesRegex(ValueError, 'evidence is incomplete'):
+                    verify.read_trial(root, 'A1', build, False, 8, cross_10k=True, mmo_duration=600)
 
     def test_zero_handoff_evidence_does_not_replace_motion_or_cadence(self):
         stationary = {'node-0': {'automatic_handoff_attempts': 0}}

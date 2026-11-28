@@ -22,6 +22,9 @@ SLG_WORKERS = 8
 MAX_SLG_WORK_CACHE_ROWS = 16_384
 SLG_DURATION = 180
 SLG_ROUND_INTERVAL = 60
+MMO_DURATION = 120
+MMO_ROUND_INTERVAL = 5
+MAX_MMO_DURATION = 1800
 
 GO_WRAPPER = """#!/usr/bin/env python3
 import pathlib
@@ -166,18 +169,30 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
     return args
 
 
+def mmo_duration_seconds(mode, requested):
+    if requested is None:
+        return MMO_DURATION
+    if mode != "durable-cross-10k":
+        raise ValueError("--mmo-duration-seconds requires --mode durable-cross-10k")
+    if type(requested) is not int or not MMO_DURATION <= requested <= MAX_MMO_DURATION or requested % MMO_ROUND_INTERVAL:
+        raise ValueError(f"--mmo-duration-seconds requires a multiple of {MMO_ROUND_INTERVAL} from {MMO_DURATION} to {MAX_MMO_DURATION}")
+    return requested
+
+
 def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
                       etcd_leader_read_preference=False, durable_motion_ack_velocity=False,
                       durable_sticky_ownership=False, sticky_motion_marker_delta=False,
-                      sticky_motion_marker_prefetch=False):
+                      sticky_motion_marker_prefetch=False, duration_seconds=None):
+    duration = mmo_duration_seconds(mode, duration_seconds)
     workers, entities, movers, length, rounds, parallelism = (
         ("4", "512", "32", "20s", "2s", "8") if mode == "pilot"
         else ("8", "5000", "256", "60s" if mode == "formal" else "120s", "5s", "16"))
     bot_timeout = 180
     if mode == "durable-cross-10k":
         entities, movers = "10000", "1000"
-        # The process timeout covers serial seeding before the measured window.
-        bot_timeout = 240
+        length, rounds = f"{duration}s", f"{MMO_ROUND_INTERVAL}s"
+        # Add the same serial seeding allowance as the standard 120-second run.
+        bot_timeout = duration + 120
     distribution = "hotspot" if mode == "durable-hotspot" else "cross-all"
     args = [
         "--output", "/evidence/capacity", "--scenarios", "mmo", "--workers", workers,
@@ -214,7 +229,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
              durable_event_timer_transfer=False, etcd_leader_read_preference=False, event_work_marker_watch=False,
              event_anchored_plans=False, durable_motion_ack_velocity=False, event_deadline_work_index=False,
              durable_event_timer_activation=False, durable_sticky_ownership=False, sticky_motion_marker_delta=False,
-             sticky_motion_marker_prefetch=False):
+             sticky_motion_marker_prefetch=False, mmo_duration=None):
+    mmo_duration_seconds(mode, mmo_duration)
     if durable_sticky_ownership and mode not in ("durable-slg", "durable-cross-10k"):
         raise ValueError("--durable-sticky-ownership requires durable-slg or durable-cross-10k")
     if sticky_motion_marker_delta and (mode != "durable-cross-10k" or not durable_sticky_ownership):
@@ -278,7 +294,7 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                                  durable_motion_ack_velocity=durable_motion_ack_velocity,
                                  durable_sticky_ownership=durable_sticky_ownership,
                                  sticky_motion_marker_delta=sticky_motion_marker_delta,
-                                 sticky_motion_marker_prefetch=sticky_motion_marker_prefetch)
+                                 sticky_motion_marker_prefetch=sticky_motion_marker_prefetch, duration_seconds=mmo_duration)
         workers = args[args.index("--workers") + 1]
         bot_timeout = int(args[args.index("--timeout") + 1])
     (evidence / "command.json").write_text(json.dumps([*command, *args], indent=2) + "\n")
@@ -315,6 +331,8 @@ def main():
     parser.add_argument("--mode", choices=("pilot", "formal", "durable-cross", "durable-hotspot", "durable-cross-10k",
                                            "durable-slg"),
                         required=True)
+    parser.add_argument("--mmo-duration-seconds", type=int,
+                        help="duration for durable-cross-10k in seconds, 120–1800 in steps of 5 (default 120)")
     parser.add_argument("--slg-size", choices=SLG_SIZES,
                         help="required for durable-slg; 5,000 cameras and 10,000/1,000 or 100,000/10,000 static/troops")
     parser.add_argument("--work-cache-rows", type=int, default=0,
@@ -352,6 +370,10 @@ def main():
     parser.add_argument("--durable-motion-ack-velocity", action="store_true",
                         help="enable guarded inputs from acknowledged motion proofs in durable-cross-10k")
     args = parser.parse_args()
+    try:
+        mmo_duration_seconds(args.mode, args.mmo_duration_seconds)
+    except ValueError as err:
+        parser.error(str(err))
     if (args.mode == "durable-slg") != (args.slg_size is not None):
         parser.error("--slg-size is required with and exclusive to --mode durable-slg")
     if not 0 <= args.work_cache_rows <= MAX_SLG_WORK_CACHE_ROWS or (args.work_cache_rows and not args.slg_size):
@@ -414,7 +436,8 @@ def main():
                  durable_event_timer_activation=args.durable_event_timer_activation,
                  durable_sticky_ownership=args.durable_sticky_ownership,
                  sticky_motion_marker_delta=args.sticky_motion_marker_delta,
-                 sticky_motion_marker_prefetch=args.sticky_motion_marker_prefetch)
+                 sticky_motion_marker_prefetch=args.sticky_motion_marker_prefetch,
+                 mmo_duration=args.mmo_duration_seconds)
 
 
 if __name__ == "__main__":

@@ -17,7 +17,7 @@ import (
 func TestV5SparseProjectionRetainsPagesAndFullInventorySemantics(t *testing.T) {
 	base, template := projectionFixture(t)
 	paged, _ := projectionFixture(t)
-	paged.config.EventDeadlineWorkIndex = true
+	paged.config.EventDeadlineWorkIndex, paged.config.EventDeadlinePagedProjection = true, true
 	var seed authority.WorkSnapshot
 	seed.Revision = 10
 	for _, id := range []foundation.EntityID{1, 200, 257, 513, 700} {
@@ -57,6 +57,10 @@ func TestV5SparseProjectionRetainsPagesAndFullInventorySemantics(t *testing.T) {
 	removed.Revision, removed.Authority.Node, removed.Authority.Epoch = 12, "remote", 2
 	install(removed, first)
 	before := paged.projection.Load()
+	m := &paged.load.eventProjection
+	if m.publications.Load() != 1 || m.changes.Load() != 2 || m.rebuiltPages.Load() != 2 || m.copiedRows.Load() != 2 {
+		t.Fatal("the first patch did not attribute exactly its touched pages and copied replicas")
+	}
 	if before.pages == nil || len(before.pages) != 2 || paged.hasLocalReplica(257) {
 		t.Fatal("the sparse patch did not drop an empty page")
 	}
@@ -105,7 +109,7 @@ func TestV5SparseProjectionRetainsPagesAndFullInventorySemantics(t *testing.T) {
 
 func TestV5ProjectionPagesRemainImmutableUnderConcurrentPatchesAndAppends(t *testing.T) {
 	n, template := projectionFixture(t)
-	n.config.EventDeadlineWorkIndex = true
+	n.config.EventDeadlineWorkIndex, n.config.EventDeadlinePagedProjection = true, true
 	initial := []authority.Record{projectionSeed(template, 1, 1), projectionSeed(template, 300, 2)}
 	if err := n.install(initial...); err != nil {
 		t.Fatal(err)
@@ -171,7 +175,7 @@ func BenchmarkInstallV5SparseProjection(b *testing.B) {
 					if err := n.install(initial...); err != nil {
 						b.Fatal(err)
 					}
-					n.config.EventDeadlineWorkIndex = paged
+					n.config.EventDeadlineWorkIndex, n.config.EventDeadlinePagedProjection = true, paged
 					dirty := make([]authority.Record, changes)
 					for i := range dirty {
 						dirty[i] = initial[(i+1)*entities/(len(dirty)+1)]

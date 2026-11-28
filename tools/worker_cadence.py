@@ -46,6 +46,7 @@ TIMER_TARGET_FINALIZE_KINDS = ("requested", "confirmed", "unsupported", "unresol
 TICK_CATCHUP_OUTCOMES = ("retained", "skipped")
 COMPACT_GUARD_REUSE_KINDS = ("attempted_reads", "reused_rows", "miss_rows", "full_samples")
 MOTION_TICK_VELOCITY_OUTCOMES = ("queued", "committed", "fallback", "unknown")
+EVENT_PROJECTION_PATCH_KINDS = ("publications", "changes", "rebuilt_pages", "copied_rows")
 _OPTIONAL_HISTOGRAMS = {
     "guarded_velocity_lock_held": ("dwe_world_guarded_velocity_lock_held_seconds", "path", ("command",)),
     "motion_lock_wait": ("dwe_world_motion_lock_wait_seconds", "path", ("tick", "command")),
@@ -148,6 +149,10 @@ _OPTIONAL_COUNTS = {
     **{
         f'dwe_world_tick_catchup_deadlines_total{{outcome="{outcome}"}}': ("worker_tick_catchup", outcome)
         for outcome in TICK_CATCHUP_OUTCOMES
+    },
+    **{
+        f'dwe_world_event_projection_patch_total{{kind="{kind}"}}': ("event_projection_patch", kind)
+        for kind in EVENT_PROJECTION_PATCH_KINDS
     },
 }
 

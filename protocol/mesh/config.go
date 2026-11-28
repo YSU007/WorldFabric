@@ -104,6 +104,9 @@ type Config struct {
 	EventAnchoredPlans        bool `json:"event_anchored_plans,omitempty"`
 	DurableMotionAckVelocity  bool `json:"durable_motion_ack_velocity,omitempty"`
 
+	// EventDeadlinePagedProjection reuses unchanged public projection pages during sparse V5 publications.
+	EventDeadlinePagedProjection bool `json:"event_deadline_paged_projection,omitempty"`
+
 	// BoundaryGhostMargin extends each durable Worker's replica interest outside its Cell.
 	BoundaryGhostMargin float64 `json:"boundary_ghost_margin,omitempty"`
 
@@ -247,6 +250,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.WorkerTickCatchup && (!c.EventDeadlineWorkIndex || c.SimulationMode != simulation.EventDriven || c.HybridEventInterval != 0) {
 		return nil, errors.New("worker_tick_catchup requires a single V5 EventDriven Tick cadence")
+	}
+	if c.EventDeadlinePagedProjection && !c.EventDeadlineWorkIndex {
+		return nil, errors.New("event_deadline_paged_projection requires event_deadline_work_index")
 	}
 	if c.DurableEventTimerTransfer && c.SimulationMode != simulation.EventDriven {
 		return nil, errors.New("durable_event_timer_transfer requires EventDriven simulation")

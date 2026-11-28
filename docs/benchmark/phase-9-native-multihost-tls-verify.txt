@@ -1,0 +1,91 @@
+Full runtime regression source 91ced1cfb3afaf2880b261d73ce313256cbab0cd
+Shipped assets and targeted acceptance source ec79a8e8b1d57fa52fed3ce20d16628e835c51eb
+Motion barrier compatibility source f9bfa973532883c27414384cb9e1da281ca96e8b
+Sticky compatibility source 2ed4f3bb6738cbb316eacfc105b45bd60d53fc6b
+
+$ DWE_TEST_LEGACY_WORLDD=<pre-barrier binary> DWE_TEST_PRE_STICKY_WORLDD=<pre-sticky binary> go test -count=1 -timeout=20m ./...
+ok  	distributed_world_engine/cmd/bot	0.626s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+ok  	distributed_world_engine/cmd/gatewayd	0.910s
+ok  	distributed_world_engine/cmd/worldctl	0.550s
+ok  	distributed_world_engine/cmd/worldd	0.557s
+ok  	distributed_world_engine/engine/balance	1.939s
+ok  	distributed_world_engine/engine/entity	2.374s
+ok  	distributed_world_engine/engine/foundation	1.042s
+ok  	distributed_world_engine/engine/ghost	3.280s
+ok  	distributed_world_engine/engine/interest	1.497s
+ok  	distributed_world_engine/engine/movement	2.844s
+ok  	distributed_world_engine/engine/partition	3.443s
+ok  	distributed_world_engine/engine/profile	3.653s
+ok  	distributed_world_engine/engine/simulation	3.653s
+ok  	distributed_world_engine/engine/spatial	4.153s
+ok  	distributed_world_engine/engine/world	4.629s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	4.564s
+ok  	distributed_world_engine/internal/authority	4.618s
+ok  	distributed_world_engine/internal/authoritykv	28.781s
+ok  	distributed_world_engine/internal/gateway	4.878s
+ok  	distributed_world_engine/internal/meshdir	4.942s
+ok  	distributed_world_engine/internal/meshnode	5.096s
+ok  	distributed_world_engine/internal/meshreplica	4.880s
+ok  	distributed_world_engine/internal/ops	4.975s
+ok  	distributed_world_engine/internal/profilemesh	5.206s
+ok  	distributed_world_engine/internal/telemetry	4.940s
+ok  	distributed_world_engine/internal/transporttls	5.012s
+ok  	distributed_world_engine/internal/workload	4.786s
+ok  	distributed_world_engine/profiles/mmo	4.265s
+ok  	distributed_world_engine/profiles/slg	4.219s
+ok  	distributed_world_engine/protocol/mesh	3.815s
+ok  	distributed_world_engine/tests/chaos	5.516s
+ok  	distributed_world_engine/tests/distributed	579.820s
+ok  	distributed_world_engine/tests/integration	3.926s
+ok  	distributed_world_engine/tools/loadedrecovery	4.131s
+
+$ go test -short -race -count=1 ./...
+ok  	distributed_world_engine/cmd/bot	1.716s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+ok  	distributed_world_engine/cmd/gatewayd	2.077s
+ok  	distributed_world_engine/cmd/worldctl	1.586s
+ok  	distributed_world_engine/cmd/worldd	2.028s
+ok  	distributed_world_engine/engine/balance	1.484s
+ok  	distributed_world_engine/engine/entity	2.690s
+ok  	distributed_world_engine/engine/foundation	3.236s
+ok  	distributed_world_engine/engine/ghost	4.169s
+ok  	distributed_world_engine/engine/interest	3.754s
+ok  	distributed_world_engine/engine/movement	4.635s
+ok  	distributed_world_engine/engine/partition	5.003s
+ok  	distributed_world_engine/engine/profile	5.470s
+ok  	distributed_world_engine/engine/simulation	5.446s
+ok  	distributed_world_engine/engine/spatial	6.073s
+ok  	distributed_world_engine/engine/world	5.960s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	5.948s
+ok  	distributed_world_engine/internal/authority	10.970s
+ok  	distributed_world_engine/internal/authoritykv	16.394s
+ok  	distributed_world_engine/internal/gateway	6.647s
+ok  	distributed_world_engine/internal/meshdir	6.300s
+ok  	distributed_world_engine/internal/meshnode	11.274s
+ok  	distributed_world_engine/internal/meshreplica	5.670s
+ok  	distributed_world_engine/internal/ops	5.695s
+ok  	distributed_world_engine/internal/profilemesh	6.181s
+ok  	distributed_world_engine/internal/telemetry	5.965s
+ok  	distributed_world_engine/internal/transporttls	6.274s
+ok  	distributed_world_engine/internal/workload	4.722s
+ok  	distributed_world_engine/profiles/mmo	4.470s
+ok  	distributed_world_engine/profiles/slg	4.288s
+ok  	distributed_world_engine/protocol/mesh	4.168s
+ok  	distributed_world_engine/tests/chaos	4.487s
+ok  	distributed_world_engine/tests/distributed	4.168s
+ok  	distributed_world_engine/tests/integration	4.361s
+ok  	distributed_world_engine/tools/loadedrecovery	4.512s
+
+$ python3 -B -m unittest discover -s tools -p '*_test.py'
+.............................................................................................................................A1 started (volume)
+A1 exited 1
+.............................
+----------------------------------------------------------------------
+Ran 154 tests in 3.478s
+
+OK

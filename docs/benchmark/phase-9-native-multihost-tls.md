@@ -24,4 +24,8 @@ GOFLAGS=-race GORACE=halt_on_error=1 go test -json -count=2 \
 
 在临时 Debian 12 Linux arm64 容器中，安装 systemd 252、交叉构建的业务二进制及 etcd 3.7.1。实际执行 `systemd-sysusers` 建立角色账户，`systemd-analyze verify` 校验 etcd、Worker 与 Gateway 单元。容器还执行两个业务二进制的命令行帮助。首次安装发现最小镜像没有 `/etc/sysusers.d`，补上目录创建后复跑通过。 [镜像摘要、版本和输出](phase-9-native-multihost-tls.json) · [systemd 校验命令](https://www.freedesktop.org/software/systemd/man/latest/systemd-analyze.html)
 
+## 兼容回归
+
+运行路径 `91ced1c` 通过全库多进程回归，分别加载静态障碍前和固定独立权威前的旧 Worker 验证兼容。部署样本 `ec79a8e` 另通过全库短竞态、Python 工具测试、`go vet`、Go 1.23.0 构建及 Linux amd64 和 arm64 构建。共享内核示例正常运行。 [回归输出](phase-9-native-multihost-tls-verify.txt)
+
 上述结果覆盖本机的独立进程、真实 TLS 和真实存储多数派。独立物理故障域、站点 CA 和生产 RPO/RTO 仍需在部署环境验收。

@@ -1,0 +1,84 @@
+Source 18892d0156b5921e6fe2f2b981cccd41f048b83e
+off 2026-11-28T17:51:53+0800
+A1 started (volume)
+A1 exited 1
+on 2026-11-28T17:54:55+0800
+A1 started (volume)
+A1 exited 1
+both native Linux runs completed at 2026-11-28T17:57:56+0800
+source 18892d0156b5921e6fe2f2b981cccd41f048b83e
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+=== RUN   TestFusedWorkTickUsesConfiguredWidthAndFallsBackOnServerLimit
+--- PASS: TestFusedWorkTickUsesConfiguredWidthAndFallsBackOnServerLimit (0.03s)
+PASS
+ok  	distributed_world_engine/internal/authority	2.160s
+=== RUN   TestEtcdFusedReadBudgetConfiguration
+--- PASS: TestEtcdFusedReadBudgetConfiguration (0.00s)
+=== RUN   TestEtcdFusedReadBudgetDoesNotWidenOrdinaryReads
+--- PASS: TestEtcdFusedReadBudgetDoesNotWidenOrdinaryReads (0.01s)
+=== RUN   TestNativeEtcdFusedReadBudgetRequiresServerWidth
+=== RUN   TestNativeEtcdFusedReadBudgetRequiresServerWidth/default
+=== RUN   TestNativeEtcdFusedReadBudgetRequiresServerWidth/wide
+--- PASS: TestNativeEtcdFusedReadBudgetRequiresServerWidth (2.03s)
+    --- PASS: TestNativeEtcdFusedReadBudgetRequiresServerWidth/default (1.07s)
+    --- PASS: TestNativeEtcdFusedReadBudgetRequiresServerWidth/wide (0.96s)
+PASS
+ok  	distributed_world_engine/internal/authoritykv	5.032s
+=== RUN   TestDurableTickConfiguredMotionBatchSize
+=== RUN   TestDurableTickConfiguredMotionBatchSize/hot-cell
+=== RUN   TestDurableTickConfiguredMotionBatchSize/standard-bound
+=== RUN   TestDurableTickConfiguredMotionBatchSize/standard-143
+=== RUN   TestDurableTickConfiguredMotionBatchSize/wide-143
+=== RUN   TestDurableTickConfiguredMotionBatchSize/wide-bound
+--- PASS: TestDurableTickConfiguredMotionBatchSize (0.18s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/hot-cell (0.02s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/standard-bound (0.03s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/standard-143 (0.04s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/wide-143 (0.04s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/wide-bound (0.05s)
+=== RUN   TestDurableTickWideBatchKeepsPayloadLimit
+--- PASS: TestDurableTickWideBatchKeepsPayloadLimit (0.17s)
+=== RUN   TestNativeWideMotionTick
+=== RUN   TestNativeWideMotionTick/control
+    durable_wide_motion_native_test.go:97: native transactions checked [96 51] and wrote [94 49] rows, rejections=0 fused=false
+=== RUN   TestNativeWideMotionTick/wide
+    durable_wide_motion_native_test.go:97: native transactions checked [145] and wrote [143] rows, rejections=0 fused=true
+=== RUN   TestNativeWideMotionTick/default_server_fallback
+    durable_wide_motion_native_test.go:97: native transactions checked [145 73 74] and wrote [143 71 72] rows, rejections=1 fused=false
+--- PASS: TestNativeWideMotionTick (4.82s)
+    --- PASS: TestNativeWideMotionTick/control (1.68s)
+    --- PASS: TestNativeWideMotionTick/wide (1.72s)
+    --- PASS: TestNativeWideMotionTick/default_server_fallback (1.43s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	7.752s
+=== RUN   TestConfigBoundsDurableMotionBatchSize
+=== RUN   TestConfigBoundsDurableMotionBatchSize/-1
+=== RUN   TestConfigBoundsDurableMotionBatchSize/0
+=== RUN   TestConfigBoundsDurableMotionBatchSize/63
+=== RUN   TestConfigBoundsDurableMotionBatchSize/64
+=== RUN   TestConfigBoundsDurableMotionBatchSize/80
+=== RUN   TestConfigBoundsDurableMotionBatchSize/94
+=== RUN   TestConfigBoundsDurableMotionBatchSize/95
+=== RUN   TestConfigBoundsDurableMotionBatchSize/190
+=== RUN   TestConfigBoundsDurableMotionBatchSize/191
+--- PASS: TestConfigBoundsDurableMotionBatchSize (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/-1 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/0 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/63 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/64 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/80 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/94 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/95 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/190 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/191 (0.00s)
+PASS
+ok  	distributed_world_engine/protocol/mesh	1.697s
+
+Verified workload and motion aggregation
+control 13.9845684155371759034845015515434278976345055971 {'duration_requested_ns': 120000000000, 'expected_input_attempts': 24000, 'failures': [], 'input_attempts': 24000, 'interrupted': 0, 'max_allowed_start_lag_ms': 250, 'max_start_lag_ns': 4349199, 'missed': 0, 'overran_slot': 0, 'round_interval_ns': 5000000000, 'rounds_completed': 24, 'rounds_requested': 24, 'started': 24} 0
+wide 14.1926131242501574742120133282386111393464173836 {'duration_requested_ns': 120000000000, 'expected_input_attempts': 24000, 'failures': ['2 unstarted and 1 interrupted of 24 rounds', '4 of 22 rounds overran their assigned slots', 'maximum start lag 6157590946 ns exceeds 250 ms', 'recorded 21936 MMO inputs, expected 24000'], 'input_attempts': 21936, 'interrupted': 1, 'max_allowed_start_lag_ms': 250, 'max_start_lag_ns': 6157590946, 'missed': 2, 'overran_slot': 4, 'round_interval_ns': 5000000000, 'rounds_completed': 21, 'rounds_requested': 24, 'started': 22} 16
+acknowledged_batches_per_100_rows -48.42090471967630458703520536
+separate_canonical_requests_per_tick_attempt -90.22289525291059313272413297

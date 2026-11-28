@@ -144,3 +144,5 @@
 - 进程内 Space 支持可注入的独立权威策略。跨 Cell 位置更新、显式转移、旧权威拒绝、同 Cell 查询去重及拓扑更替已有竞态测试。持久 Worker 继续沿用现有跨区移交。 [权威契约](../architecture/ownership.md)
 
 - SLG 到期移交合批研究完成标准档固定供给，最慢 Worker 为 10.185 Hz。候选留在研究分支。 [标准档合批结果](../benchmark/phase-9-linux-slg-standard-cohort.md)
+
+- MMO 宽读取、宽写入及两者组合均未完成全部 24 轮或 18 Hz 门槛。三个候选的输入 P99 高于控制组，方案留在研究分支。 [四组隔离对照](../benchmark/phase-9-mmo-width-factorial.md)

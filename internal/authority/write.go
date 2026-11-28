@@ -163,22 +163,34 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 func (s *Store) commitResolved(ctx context.Context, get readKey, current Record, memberCheck authoritykv.Check, change Update,
 	receipt authoritykv.Write,
 ) (Record, bool, error) {
-	if current.Deleted {
-		return Record{}, false, ErrNotFound
-	}
-	if inProgress(current.Migration) {
-		return Record{}, false, ErrFrozen
-	}
-	id := current.Authority.Entity
-	if !stateAdvances(current.State, change.State) || !validTimers(id, change.Timers) ||
-		(change.Deleted && len(change.Timers) != 0) ||
-		(!change.Deleted && !preservesJoinExpiry(current.Timers, change.Timers)) {
-		return Record{}, false, ErrConflict
+	if err := validateResolvedUpdate(current, change); err != nil {
+		return Record{}, false, err
 	}
 	topology, err := s.readTopology(ctx, get)
 	if err != nil {
 		return Record{}, false, err
 	}
+	return s.commitResolvedAtTopology(ctx, current, memberCheck, change, receipt, topology)
+}
+
+func validateResolvedUpdate(current Record, change Update) error {
+	if current.Deleted {
+		return ErrNotFound
+	}
+	if inProgress(current.Migration) {
+		return ErrFrozen
+	}
+	if !stateAdvances(current.State, change.State) || !validTimers(current.Authority.Entity, change.Timers) ||
+		(change.Deleted && len(change.Timers) != 0) ||
+		(!change.Deleted && !preservesJoinExpiry(current.Timers, change.Timers)) {
+		return ErrConflict
+	}
+	return nil
+}
+
+func (s *Store) commitResolvedAtTopology(ctx context.Context, current Record, memberCheck authoritykv.Check, change Update,
+	receipt authoritykv.Write, topology topologySnapshot,
+) (Record, bool, error) {
 	if topology.frozen(current.Authority.Cell) {
 		return Record{}, false, ErrFrozen
 	}
@@ -194,7 +206,7 @@ func (s *Store) commitResolved(ctx context.Context, get readKey, current Record,
 	if change.Key != nil {
 		checks = append(checks, authoritykv.Check{Key: receipt.Key})
 		key, _ := canonicalKey(*change.Key) // Already validated in the receipt lookup.
-		receipt, err = completeReceipt(receipt, key, current, change.Outcome, change.Effect)
+		receipt, err := completeReceipt(receipt, key, current, change.Outcome, change.Effect)
 		if err != nil {
 			return Record{}, false, err
 		}

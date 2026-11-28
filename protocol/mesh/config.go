@@ -95,6 +95,7 @@ type Config struct {
 	EventWorkMarkerDepartures bool `json:"event_work_marker_departures,omitempty"`
 	DurableEventTimerTransfer bool `json:"durable_event_timer_transfer,omitempty"`
 	EtcdLeaderReadPreference  bool `json:"etcd_leader_read_preference,omitempty"`
+	DurableMotionAckVelocity  bool `json:"durable_motion_ack_velocity,omitempty"`
 
 	// MotionBarriers fixes the velocity collision geometry of a new durable world.
 	MotionBarriers []foundation.Bounds `json:"motion_barriers,omitempty"`
@@ -144,6 +145,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.HybridCoalesceDue && c.HybridEventInterval == 0 {
 		return nil, errors.New("hybrid_coalesce_due requires a positive hybrid_event_interval")
+	}
+	if c.DurableMotionAckVelocity && c.SimulationMode == simulation.EventDriven {
+		return nil, errors.New("durable_motion_ack_velocity requires fixed or hybrid motion")
 	}
 	if c.DurableTargetCommit && !c.DurableHandoffBatch {
 		return nil, errors.New("durable_target_commit requires durable_handoff_batch")

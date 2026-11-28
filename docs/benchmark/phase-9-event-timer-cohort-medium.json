@@ -1,0 +1,308 @@
+{
+  "off": {
+    "acknowledged_timer_count": 1200,
+    "acknowledged_timer_mean_ms": "56.719568344166666666666666666666666666666666666667",
+    "arrivals": 956,
+    "build": {
+      "commit": "6ecbc53de44aeb1e0ac4f60c6fabed115319c827",
+      "gomaxprocs": 4,
+      "images": {
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd",
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700"
+        },
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+      },
+      "sha256": {
+        "bot": "c811c7dcb75c93fbf515aba5745b5aae432e24945daca26a056a10bb19acb20c",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+        "worldd": "29ebfb13bbbf90bcfd028f158a439b1810527179552bf2205b8956bd678e2cb3"
+      },
+      "versions": {
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104",
+        "go": "go version go1.27.1 darwin/arm64"
+      }
+    },
+    "cohorts": {
+      "batched_entities": 0,
+      "batches": 0,
+      "recoveries": 0
+    },
+    "command": [
+      "--output",
+      "/evidence/capacity",
+      "--scenarios",
+      "slg",
+      "--workers",
+      "8",
+      "--etcd-members",
+      "3",
+      "--etcd-wal-root",
+      "/bench-wal",
+      "--entities",
+      "11000",
+      "--observers",
+      "5000",
+      "--movers",
+      "1000",
+      "--duration",
+      "180s",
+      "--round-interval",
+      "60s",
+      "--max-bot-start-lag-ms",
+      "250",
+      "--batch-aoi",
+      "--revisioned-work-index",
+      "--fused-work-tick-read",
+      "--durable-tick-parallelism",
+      "8",
+      "--world-size",
+      "4096",
+      "--chunk-size",
+      "16",
+      "--tick-hz",
+      "20",
+      "--tick-sample-ms",
+      "250",
+      "--min-worker-tick-hz",
+      "18",
+      "--seed",
+      "42",
+      "--timeout",
+      "600",
+      "--slg-distribution",
+      "zoom",
+      "--etcd-sample-ms",
+      "2000",
+      "--process-sample-ms",
+      "2000",
+      "--work-cache-rows",
+      "16384",
+      "--event-work-marker-delta",
+      "--slg-troop-parallelism",
+      "8",
+      "--event-work-marker-departures",
+      "--event-timer-work-cache",
+      "--event-settled-work-cache",
+      "--durable-event-timer-transfer",
+      "--durable-event-timer-activation",
+      "--event-work-marker-watch",
+      "--event-anchored-plans",
+      "--event-deadline-work-index"
+    ],
+    "entities": 11000,
+    "handoff_errors": 0,
+    "handoff_mean_ms": "29.895416492850333937082936129647283126787416587226",
+    "handoffs": 1049,
+    "hashes": {
+      "command.json": "d4537acdc3d5d35c3f19d0eedaadab25e19364743541c848eb0dbb0008903e24",
+      "linux-cohort-off-stages.json": "8129674439f414a525f14e31005333897b0451d353b2cd38a71ebd6c4779e4bc",
+      "linux-cohort-off-verified.json": "8e098bb186c9f6c5621e26b16ed985132d4d34b68828e7823b880c4737a0b233",
+      "report.json": "abf5150d0eb3549fb50bace4d81ff38ffea2edca43c4658228fb8a2cf0399b44",
+      "worker-cadence.json": "7c15f51e32c40f22df5a93679ffe6540345a65e55572c16bb3c0340da0d89334"
+    },
+    "highest_observed_oldest_due_ms": "110.531391000",
+    "issues": [],
+    "median_entity_jobs_ms": "1.167551875591427776231561369329251322015029225",
+    "median_sample_ms": "1.763336972201171479633077425483081630468940335",
+    "min_success_hz": "19.978545929909187322026810528521723774699857175917",
+    "offer": {
+      "arrival_poll": [
+        3000,
+        0
+      ],
+      "camera_lod0": [
+        5000,
+        0
+      ],
+      "camera_lod1": [
+        5000,
+        0
+      ],
+      "camera_lod2": [
+        5000,
+        0
+      ],
+      "camera_snapshot": [
+        3,
+        0
+      ],
+      "march": [
+        1427,
+        0
+      ]
+    },
+    "passed": true,
+    "pending": 471,
+    "rounds_completed": 3,
+    "rounds_requested": 3,
+    "setup_elapsed_ns": 58876873862,
+    "sparse": {
+      "attempt": 28745,
+      "canonical_rows": 1240,
+      "deadline_rows": 1200,
+      "projection_attempt": 1424,
+      "projection_success": 1424,
+      "recovery_rows": 51,
+      "success": 28745
+    },
+    "target_cohort_http": {},
+    "tick_errors": 0
+  },
+  "on": {
+    "acknowledged_timer_count": 1200,
+    "acknowledged_timer_mean_ms": "56.939591760833333333333333333333333333333333333333",
+    "arrivals": 956,
+    "build": {
+      "commit": "6ecbc53de44aeb1e0ac4f60c6fabed115319c827",
+      "gomaxprocs": 4,
+      "images": {
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd",
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700"
+        },
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+      },
+      "sha256": {
+        "bot": "c811c7dcb75c93fbf515aba5745b5aae432e24945daca26a056a10bb19acb20c",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+        "worldd": "29ebfb13bbbf90bcfd028f158a439b1810527179552bf2205b8956bd678e2cb3"
+      },
+      "versions": {
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104",
+        "go": "go version go1.27.1 darwin/arm64"
+      }
+    },
+    "cohorts": {
+      "batched_entities": 14,
+      "batches": 7,
+      "recoveries": 0
+    },
+    "command": [
+      "--output",
+      "/evidence/capacity",
+      "--scenarios",
+      "slg",
+      "--workers",
+      "8",
+      "--etcd-members",
+      "3",
+      "--etcd-wal-root",
+      "/bench-wal",
+      "--entities",
+      "11000",
+      "--observers",
+      "5000",
+      "--movers",
+      "1000",
+      "--duration",
+      "180s",
+      "--round-interval",
+      "60s",
+      "--max-bot-start-lag-ms",
+      "250",
+      "--batch-aoi",
+      "--revisioned-work-index",
+      "--fused-work-tick-read",
+      "--durable-tick-parallelism",
+      "8",
+      "--world-size",
+      "4096",
+      "--chunk-size",
+      "16",
+      "--tick-hz",
+      "20",
+      "--tick-sample-ms",
+      "250",
+      "--min-worker-tick-hz",
+      "18",
+      "--seed",
+      "42",
+      "--timeout",
+      "600",
+      "--slg-distribution",
+      "zoom",
+      "--etcd-sample-ms",
+      "2000",
+      "--process-sample-ms",
+      "2000",
+      "--work-cache-rows",
+      "16384",
+      "--event-work-marker-delta",
+      "--slg-troop-parallelism",
+      "8",
+      "--event-work-marker-departures",
+      "--event-timer-work-cache",
+      "--event-settled-work-cache",
+      "--durable-event-timer-transfer",
+      "--durable-event-timer-activation",
+      "--event-work-marker-watch",
+      "--event-anchored-plans",
+      "--event-deadline-work-index",
+      "--durable-event-timer-cohorts"
+    ],
+    "entities": 11000,
+    "handoff_errors": 0,
+    "handoff_mean_ms": "30.535685130600571496663489037178265014299332697807",
+    "handoffs": 1049,
+    "hashes": {
+      "command.json": "e92b700d6e0f708f610084362e858392eb70d91fdbb57a315aa347cfb63df98f",
+      "linux-cohort-on-stages.json": "2b7d1bc54f49ea674515ddc7881fb14b2ce14c10d084e5f7b5806cbf05e91b91",
+      "linux-cohort-on-verified.json": "a8bb7bf3d921328b811742f9735266566b5926a05b6b8fb23246caab79c22825",
+      "report.json": "07c2c1e8f3ee718d326a1b2941fc8f06bf060f8d9613ae15a52e7a0531be36d2",
+      "worker-cadence.json": "96323cf6d21b489b6e99aa511ccf184801e60b17f0788b931eba8fa4bc58c81a"
+    },
+    "highest_observed_oldest_due_ms": "51.343573000",
+    "issues": [],
+    "median_entity_jobs_ms": "1.17904698748609566184649610678531701890989989",
+    "median_sample_ms": "1.698319795050055617352614015572858731924360405",
+    "min_success_hz": "19.991257211357730012203142324251795099658606280220",
+    "offer": {
+      "arrival_poll": [
+        3000,
+        0
+      ],
+      "camera_lod0": [
+        5000,
+        0
+      ],
+      "camera_lod1": [
+        5000,
+        0
+      ],
+      "camera_lod2": [
+        5000,
+        0
+      ],
+      "camera_snapshot": [
+        3,
+        0
+      ],
+      "march": [
+        1427,
+        0
+      ]
+    },
+    "passed": true,
+    "pending": 471,
+    "rounds_completed": 3,
+    "rounds_requested": 3,
+    "setup_elapsed_ns": 56812173487,
+    "sparse": {
+      "attempt": 28765,
+      "canonical_rows": 1261,
+      "deadline_rows": 1200,
+      "projection_attempt": 1424,
+      "projection_success": 1424,
+      "recovery_rows": 79,
+      "success": 28765
+    },
+    "target_cohort_http": {
+      "activate_2xx": 7,
+      "ready_2xx": 7
+    },
+    "tick_errors": 0
+  }
+}

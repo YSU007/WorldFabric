@@ -148,6 +148,53 @@ class SLGCapacityTest(unittest.TestCase):
                     checked = verify.verify_trial(root, 'intermediate', event_anchored_plans=expected)
                     self.assertEqual(issue in checked['issues'], mismatch, checked['issues'])
 
+    def test_deadline_driver_and_verifier_require_selecting_the_same_arm(self):
+        flag = '--event-deadline-work-index'
+        support = {'event_work_marker_delta': True, 'event_timer_work_cache': True,
+                   'event_settled_work_cache': True}
+        for watch in (False, True):
+            args = driver.slg_capacity_args('intermediate', **support, event_work_marker_watch=watch)
+            self.assertNotIn(flag, args)
+            self.assertEqual(driver.slg_capacity_args('intermediate', **support, event_work_marker_watch=watch,
+                                                       event_deadline_work_index=True), [*args, flag])
+        with self.assertRaisesRegex(ValueError, f'{flag} requires'):
+            driver.slg_capacity_args('intermediate', event_deadline_work_index=True)
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            output = root / 'out'
+            args = ['driver', '--source', temp, '--output', str(output), '--etcd', '/unused',
+                    '--mode', 'durable-slg', '--slg-size', 'intermediate', '--event-work-marker-delta',
+                    '--event-timer-work-cache', flag]
+            stderr = StringIO()
+            with patch('sys.argv', args), redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+                driver.main()
+            self.assertEqual(raised.exception.code, 2)
+            self.assertIn(f'{flag} requires', stderr.getvalue())
+            self.assertFalse(output.exists())
+
+            args = ['verify', str(root), str(output), '--slg-size', 'intermediate', '--event-timer-work-cache', flag]
+            stderr = StringIO()
+            with patch('sys.argv', args), redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+                verify.main()
+            self.assertEqual(raised.exception.code, 2)
+            self.assertIn(f'{flag} requires --event-settled-work-cache', stderr.getvalue())
+            self.assertFalse(output.exists())
+
+            capacity = root / 'A1' / 'capacity' / 'slg-8'
+            capacity.mkdir(parents=True)
+            report = capacity / 'report.json'
+            issue = 'SLG event deadline work index differs from the verified offer'
+            for fields, expected, mismatch in (({}, False, False), ({}, True, True),
+                                               ({'event_deadline_work_index': True}, False, True),
+                                               ({'event_deadline_work_index': True}, True, False),
+                                               ({'event_deadline_work_index': 1}, True, True)):
+                with self.subTest(fields=fields, expected=expected):
+                    report.write_text(json.dumps({**support, **fields}))
+                    checked = verify.verify_trial(root, 'intermediate', event_timer_work_cache=True,
+                                                  event_settled_work_cache=True, event_deadline_work_index=expected)
+                    self.assertEqual(issue in checked['issues'], mismatch, checked['issues'])
+
     def test_exact_setup_cameras_and_march_conservation_for_both_presets(self):
         for size, static, troops in (('intermediate', 10000, 1000), ('standard', 100000, 10000)):
             with self.subTest(size=size):
@@ -393,6 +440,26 @@ class SLGCapacityTest(unittest.TestCase):
                 raw.write_text(json.dumps(command))
                 with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
                     verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11)
+
+    def test_normalized_command_binds_deadline_index_alongside_watch(self):
+        with tempfile.TemporaryDirectory() as temp:
+            trial = Path(temp)
+            layout = {'wal_root': '/bench-wal'}
+            (trial / 'etcd-layout.json').write_text(json.dumps(layout))
+            arm = {'event_work_marker_delta': True, 'event_timer_work_cache': True,
+                   'event_settled_work_cache': True, 'event_work_marker_watch': True}
+            command = driver.slg_capacity_args('intermediate', **arm, event_deadline_work_index=True)
+            with (patch.object(verify.wal, 'check_cluster', return_value={}),
+                  patch.object(verify.wal, 'check_mounts', return_value=({}, command)),
+                  patch.object(verify.wal, 'storage_samples', return_value={})):
+                verify.check_slg_storage(trial, trial, {}, 'intermediate', 10, 11,
+                                         **arm, event_deadline_work_index=True)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(trial, trial, {}, 'intermediate', 10, 11, **arm)
+                command.pop()
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(trial, trial, {}, 'intermediate', 10, 11,
+                                             **arm, event_deadline_work_index=True)
 
     def test_optional_process_loss_keeps_exact_etcd_proof(self):
         def etcd_rows(voter, index):

@@ -11,8 +11,10 @@ import capacity
 
 class CapacitySLGPolicyTests(unittest.TestCase):
     def test_cache_flags_reach_durable_slg_configuration_and_report(self):
-        for timer, settled in ((False, False), (True, False), (True, True)):
-            with self.subTest(timer=timer, settled=settled), TemporaryDirectory() as tmp:
+        options = ((False, False, False, False), (True, False, False, False),
+                   (True, True, False, False), (True, True, True, False), (True, True, True, True))
+        for timer, settled, deadline, watch in options:
+            with self.subTest(timer=timer, settled=settled, deadline=deadline, watch=watch), TemporaryDirectory() as tmp:
                 settings = []
                 output = Path(tmp) / "out"
                 args = ["capacity", "--output", str(output), "--workers", "1", "--scenarios", "slg",
@@ -21,6 +23,10 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                     args.append("--event-timer-work-cache")
                 if settled:
                     args.append("--event-settled-work-cache")
+                if deadline:
+                    args.append("--event-deadline-work-index")
+                if watch:
+                    args.append("--event-work-marker-watch")
 
                 @contextmanager
                 def worker(command, _log):
@@ -42,20 +48,28 @@ class CapacitySLGPolicyTests(unittest.TestCase):
 
                 self.assertEqual(len(settings), 1)
                 self.assertIs(settings[0]["revisioned_work_index"], True)
-                report = (output / "slg-1" / "report.json").read_text()
-                if timer:
-                    self.assertIs(settings[0]["event_timer_work_cache"], True)
-                    expected = {"event_work_marker_delta": True, "event_timer_work_cache": True}
-                    if settled:
-                        self.assertIs(settings[0]["event_settled_work_cache"], True)
-                        expected["event_settled_work_cache"] = True
+                expected = {"event_work_marker_delta": True}
+                for flag, enabled in (("event_timer_work_cache", timer), ("event_settled_work_cache", settled),
+                                      ("event_deadline_work_index", deadline), ("event_work_marker_watch", watch)):
+                    if enabled:
+                        self.assertIs(settings[0][flag], True)
+                        expected[flag] = True
                     else:
-                        self.assertNotIn("event_settled_work_cache", settings[0])
-                    self.assertEqual(json.loads(report), expected)
-                else:
-                    self.assertNotIn("event_timer_work_cache", settings[0])
-                    self.assertNotIn("event_settled_work_cache", settings[0])
-                    self.assertEqual(report, '{\n  "event_work_marker_delta": true\n}\n')
+                        self.assertNotIn(flag, settings[0])
+                report = (output / "slg-1" / "report.json").read_text()
+                self.assertEqual(json.loads(report), expected)
+
+    def test_deadline_index_requires_settled_cache_before_starting(self):
+        with TemporaryDirectory() as tmp:
+            output = Path(tmp) / "out"
+            args = ["capacity", "--output", str(output), "--scenarios", "slg", "--revisioned-work-index",
+                    "--event-work-marker-delta", "--event-timer-work-cache", "--event-deadline-work-index"]
+            stderr = StringIO()
+            with patch("sys.argv", args), redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+                capacity.main()
+            self.assertEqual(raised.exception.code, 2)
+            self.assertIn("--event-deadline-work-index requires", stderr.getvalue())
+            self.assertFalse(output.exists())
 
     def test_settled_cache_requires_timer_cache_before_starting(self):
         with TemporaryDirectory() as tmp:

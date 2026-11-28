@@ -63,7 +63,7 @@ def check(command, **kwargs):
     return subprocess.check_output(command, text=True, **kwargs).strip()
 
 
-def stage_fixture(src, root, etcd):
+def stage_fixture(src, root, etcd, *, extra_commands=None):
     if check(["git", "status", "--porcelain"], cwd=src):
         raise ValueError("a clean Git checkout is required")
     revision = check(["git", "rev-parse", "HEAD"], cwd=src)
@@ -76,13 +76,18 @@ def stage_fixture(src, root, etcd):
     wrapper = binary / "go"
     wrapper.write_text(GO_WRAPPER)
     wrapper.chmod(0o700)
-    env = dict(os.environ, CGO_ENABLED="0", GOOS="linux", GOARCH="arm64",
-               GOMAXPROCS="4", GOTOOLCHAIN="local")
-    for command in ("worldd", "bot"):
-        subprocess.run(["go", "build", "-trimpath", "-o", str(binary / command), f"./cmd/{command}"],
-                       cwd=src, env=env, check=True, timeout=90)
+    build_env = {"CGO_ENABLED": "0", "GOOS": "linux", "GOARCH": "arm64",
+                 "GOMAXPROCS": "4", "GOTOOLCHAIN": "local"}
+    env = dict(os.environ, **build_env)
+    commands = {"worldd": "./cmd/worldd", "bot": "./cmd/bot"}
+    if extra_commands:
+        commands.update(extra_commands)
+    builds = [["go", "build", "-trimpath", "-o", str(binary / name), package]
+              for name, package in commands.items()]
+    for argv in builds:
+        subprocess.run(argv, cwd=src, env=env, check=True, timeout=90)
     digests = {}
-    for command in ("worldd", "bot", "etcd"):
+    for command in (*commands, "etcd"):
         with (binary / command).open("rb") as stream:
             digests[command] = hashlib.file_digest(stream, "sha256").hexdigest()
     image_ids = {name: check(["docker", "image", "inspect", "--format", "{{.Id}}", image], timeout=15)
@@ -93,6 +98,11 @@ def stage_fixture(src, root, etcd):
                                 "{{.ServerVersion}} {{.OSType}} {{.Architecture}} {{.OperatingSystem}} {{.KernelVersion}} {{.NCPU}} {{.MemTotal}}"],
                                 timeout=20)},
                 "images": {"python": PYTHON, "etcd": ETCD, "ids": image_ids}}
+    if extra_commands:
+        if (check(["git", "rev-parse", "HEAD"], cwd=src) != revision
+                or check(["git", "status", "--porcelain"], cwd=src)):
+            raise ValueError("the Git checkout changed while staging the fixture")
+        metadata["build"] = {"cwd": str(src), "env_overrides": build_env, "commands": builds}
     (root / "build.json").write_text(json.dumps(metadata, indent=2) + "\n")
     return fixture
 

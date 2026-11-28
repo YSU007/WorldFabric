@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Run a Linux arm64 recovery workload in a disposable loopback-only container."""
+
+import argparse
+import csv
+import hashlib
+from io import StringIO
+import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+import uuid
+
+import wal_media_experiment
+from wal_media_experiment import BACKEND, PYTHON, WAL, check, stage_fixture
+
+
+OWNER = "dwe.loaded-recovery"
+INNER = "loaded_recovery_fixture.py"
+TOOLS = {"gatewayd": "./cmd/gatewayd", "worldctl": "./cmd/worldctl", "loadedrecovery": "./tools/loadedrecovery"}
+ENTRYPOINT = """python3 -B /fixture/mounts.py disk
+exec python3 -B /fixture/tools/loaded_recovery_fixture.py "$@"
+"""
+
+
+def mount(kind, source, target, *options):
+    out = StringIO()
+    csv.writer(out, lineterminator="\n").writerow((f"type={kind}", f"src={source}", f"dst={target}", *options))
+    return out.getvalue().removesuffix("\n")
+
+
+def cleanup(token, volumes, evidence):
+    steps = []
+
+    def run(*args, required=True):
+        argv = ["docker", *args]
+        step = {"argv": argv}
+        steps.append(step)
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=20)
+        step.update(exit_code=done.returncode, stdout=done.stdout, stderr=done.stderr)
+        if required and done.returncode != 0:
+            raise RuntimeError(f"Docker cleanup failed; see {evidence / 'cleanup.json'}")
+        return done.stdout.splitlines()
+
+    label = f"label={OWNER}={token}"
+    containers = ("container", "ls", "--all", "--filter", label, "--format", "{{.Names}}")
+    volumes_list = ("volume", "ls", "--filter", label, "--format", "{{.Name}}")
+    try:
+        if token in run(*containers):
+            # On normal exit --rm does this, including a possible race with this probe.
+            run("container", "rm", "-f", token, required=False)
+            if token in run(*containers):
+                raise RuntimeError(f"Recovery container remains; see {evidence / 'cleanup.json'}")
+        owned = set(run(*volumes_list))
+        remaining = [name for name in volumes if name in owned]
+        if remaining:
+            run("volume", "rm", *remaining)
+            if set(volumes).intersection(run(*volumes_list)):
+                raise RuntimeError(f"Recovery volume remains; see {evidence / 'cleanup.json'}")
+    finally:
+        (evidence / "cleanup.json").write_text(json.dumps(steps, indent=2) + "\n")
+
+
+def run_case(fixture, evidence, mode):
+    token = "dwe-loaded-recovery-" + uuid.uuid4().hex
+    owner = f"{OWNER}={token}"
+    data_volume, wal_volume = token + "-data", token + "-wal"
+    volumes = (data_volume, wal_volume)
+    argv = [
+        "docker", "run", "--rm", "--pull", "never", "--platform", "linux/arm64",
+        "--name", token, "--label", owner,
+        "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--init",
+        "--mount", mount("bind", fixture, "/fixture", "readonly"),
+        "--mount", mount("bind", evidence, "/evidence"),
+        "--mount", mount("volume", data_volume, BACKEND, "volume-nocopy"),
+        "--mount", mount("volume", wal_volume, WAL, "volume-nocopy"),
+        "-e", f"TMPDIR={BACKEND}", "-e", "GOMAXPROCS=4",
+        "-e", "PATH=/fixture/bin:/usr/local/bin:/usr/bin:/bin", "-e", "PYTHONDONTWRITEBYTECODE=1",
+        "--entrypoint", "/bin/sh", PYTHON, "-ec", ENTRYPOINT, "loaded-recovery",
+        "--mode", mode, "--output", "/evidence",
+    ]
+    (evidence / "command.json").write_text(json.dumps(argv, indent=2) + "\n")
+    try:
+        for name in volumes:
+            created = check(["docker", "volume", "create", "--driver", "local", "--label", owner, name],
+                            timeout=20)
+            actual_owner = check(["docker", "volume", "inspect", "--format",
+                                  '{{index .Labels "' + OWNER + '"}}', name], timeout=20)
+            if created != name or actual_owner != token:
+                raise RuntimeError("unexpected recovery volume identity")
+        with (evidence / "fixture.log").open("w") as log:
+            try:
+                done = subprocess.run(argv, stdout=log, stderr=subprocess.STDOUT, timeout=330)
+            except subprocess.TimeoutExpired:
+                (evidence / "fixture.exit").write_text("timeout\n")
+                raise
+        (evidence / "fixture.exit").write_text(str(done.returncode) + "\n")
+        return done.returncode
+    finally:
+        cleanup(token, volumes, evidence)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, required=True, help="clean Git checkout for the Linux arm64 build")
+    parser.add_argument("--output", type=Path, required=True, help="parent directory for a new mode evidence directory")
+    parser.add_argument("--etcd", type=Path, required=True, help="Linux arm64 etcd extracted from the pinned image")
+    parser.add_argument("--mode", choices=("pilot", "cross-all", "hotspot"), required=True)
+    args = parser.parse_args()
+    src = args.source.resolve(strict=True)
+    etcd = args.etcd.resolve(strict=True)
+    driver = Path(__file__).resolve()
+    host_tools = (driver, Path(wal_media_experiment.__file__).resolve())
+    if not (src / "tools" / INNER).is_file():
+        parser.error(f"--source checkout must contain tools/{INNER}")
+    for tool in host_tools:
+        source_tool = src / "tools" / tool.name
+        if not source_tool.is_file() or tool.read_bytes() != source_tool.read_bytes():
+            parser.error(f"--source checkout must contain the matching tools/{tool.name}")
+    root = args.output.resolve()
+    root.mkdir(mode=0o700, exist_ok=True)
+    evidence = root / args.mode
+    evidence.mkdir(mode=0o700)
+    with TemporaryDirectory(prefix=".fixture-", dir=root) as staging:
+        stage_root = Path(staging)
+        fixture = stage_fixture(src, stage_root, etcd, extra_commands=TOOLS)
+        metadata = json.loads((stage_root / "build.json").read_text())
+        metadata["fixture_sha256"] = {
+            name: hashlib.sha256((fixture / "tools" / name).read_bytes()).hexdigest()
+            for name in (driver.name, host_tools[1].name, INNER)
+        }
+        (evidence / "build.json").write_text(json.dumps(metadata, indent=2) + "\n")
+        return run_case(fixture, evidence, args.mode)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

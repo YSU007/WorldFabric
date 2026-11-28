@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""Run one loaded primary Worker failure against a fresh local Linux fixture."""
+
+import argparse
+from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import select
+import signal
+import subprocess
+from tempfile import TemporaryDirectory
+import time
+
+import capacity
+from capacity_resources import ResourceTarget, collect_resources, write_resource_observation
+from gateway_recovery_acceptance import preflight
+from remote_acceptance import save_json
+from worker_cadence import collect_worker_ticks
+from workload_schedule import summarize_bot_schedule
+
+
+BIN = Path("/fixture/bin")
+MODES = {
+    "pilot": (4, 512, 32, 36, 2, 10, "cross-all"),
+    "cross-all": (8, 5000, 256, 120, 5, 40, "cross-all"),
+    "hotspot": (8, 5000, 256, 120, 5, 40, "hotspot"),
+}
+LEASE_SECONDS = 3
+
+
+@dataclass(frozen=True)
+class Worker:
+    process: subprocess.Popen
+    public: str
+    metrics: str
+
+
+def clock_pair():
+    start = time.monotonic_ns()
+    wall = time.time_ns()
+    return {"monotonic_ns": (start + time.monotonic_ns()) // 2, "unix_ns": wall}
+
+
+@contextmanager
+def bot_process(command, output):
+    with (output / "bot-report.json").open("w") as report, (output / "bot.log").open("w") as log:
+        with subprocess.Popen(command, stdout=report, stderr=log) as bot:
+            try:
+                yield bot
+            finally:
+                if bot.poll() is None:
+                    bot.kill()
+                    bot.wait(timeout=3)
+
+
+def wait_file(path, child, decode, timeout):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if child.poll() is not None:
+            raise ValueError(f"fixture subprocess exited {child.returncode} before {path.name}")
+        try:
+            return decode(path.read_text())
+        except (FileNotFoundError, ValueError):
+            time.sleep(.025)
+    raise ValueError(f"timeout waiting for {path.name}")
+
+
+def read_nonce(path, probe, source):
+    row = wait_file(path, probe, json.loads, 35)
+    nonce = row.get("nonce")
+    if row.get("source") != source or not isinstance(nonce, str) or len(nonce) != 32:
+        raise ValueError("fault nonce does not identify the fixture source")
+    return row
+
+
+def mark(path, nonce):
+    pending = path.with_suffix(".pending")
+    pending.write_text(nonce + "\n")
+    pending.replace(path)
+
+
+@contextmanager
+def fence_process(config, actor, source, successor, output):
+    command = [str(BIN / "loadedrecovery"), "-mesh", str(config), "-entity", str(actor),
+               "-source", source, "-successor", successor]
+    with (output / "fence.log").open("w") as log:
+        with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log) as proc:
+            try:
+                yield proc
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait(timeout=3)
+
+
+def fence_line(proc, expected):
+    if not select.select([proc.stdout], [], [], 10)[0]:
+        raise ValueError(f"fence witness did not report {expected}")
+    line = proc.stdout.readline(4097)
+    if not line.endswith(b"\n") or len(line) > 4096:
+        raise ValueError(f"fence witness did not provide bounded {expected} evidence")
+    row = json.loads(line)
+    if row.get("status") != expected:
+        raise ValueError(f"fence witness did not confirm {expected}")
+    return row
+
+
+def worker_command(config, node, public, metrics, stores):
+    address = public.removeprefix("http://")
+    return [str(BIN / "worldd"), "-mesh", str(config), "-node", node, "-listen", address,
+            "-advertise", public, "-ops-listen", metrics, "-store", ",".join(stores)]
+
+
+def fixture_config(active_count, source, successor, cell, endpoints):
+    config = capacity.mesh_config(active_count, "mmo", argparse.Namespace(world_size=4096, chunk_size=16, tick_hz=20))
+    config.update({
+        "world": "dwe-linux-recovery-" + secrets.token_hex(8),
+        "store_endpoints": endpoints, "member_lease_ttl": LEASE_SECONDS * 1_000_000_000,
+        "standby": [{"cell": cell, "node": successor}], "scoped_work_index": True,
+        "revisioned_work_index": True, "fused_work_tick_read": True,
+        "revision_hinted_work_tick_read": True, "durable_tick_parallelism": 8,
+        "durable_handoff_batch": True, "durable_target_commit": True, "durable_motion_batch_size": 94,
+    })
+    if config["assignments"][active_count // 2]["node"] != source:
+        raise ValueError("configured source does not match the load fixture")
+    return config
+
+
+def recovery_command(config, settings, output, stores, gateway, token, source, successor, addresses):
+    return ["python3", "-B", "/fixture/tools/gateway_recovery_acceptance.py", "--local-smoke",
+            "--mesh", str(config), "--test-world", settings["world"], "--output", str(output),
+            "--worldctl", str(BIN / "worldctl"), "--store", ",".join(stores), "--gateway", gateway,
+            "--join-token-file", str(token), "--source", source, "--source-endpoint", addresses[source],
+            "--successor", successor, "--successor-endpoint", addresses[successor],
+            "--arm-timeout", "90", "--recovery-timeout", "45", "--request-timeout", "2", "--probe-ms", "100"]
+
+
+def inject_fault(output, operator, workers, config, settings, recovery, bot, beginning):
+    source, successor = operator["source"], operator["successor"]
+    primary = workers[source].process
+    rec_dir = output / "recovery"
+    with capacity.process(recovery, output / "recovery.log") as probe:
+        armed = read_nonce(rec_dir / "armed.json", probe, source)
+        actor = armed.get("player")
+        if type(actor) is not int or actor < 1:
+            raise ValueError("armed recovery marker omits the held player")
+        with fence_process(config, actor, source, successor, output) as fence:
+            operator["fence_before"] = fence_line(fence, "armed")
+            fault_at = beginning + MODES[operator["mode"]][5] * 1_000_000_000
+            while time.time_ns() < fault_at:
+                if bot.poll() is not None or probe.poll() is not None:
+                    raise ValueError("background load or the armed probe ended before the planned fault")
+                time.sleep(.025)
+            operator["standby_before"] = preflight(workers[successor].public, settings, successor, operator["cell"], source, 2)
+            source_metrics = capacity.fetch_worker_metrics(workers[source].metrics)
+            (output / "source-at-permit.prom").write_bytes(source_metrics)
+            values = [line.split()[1] for line in source_metrics.decode().splitlines() if line.startswith("dwe_world_real_entities ")]
+            if len(values) != 1 or int(values[0]) < 2:
+                raise ValueError("source Worker did not own the held player and background entities")
+            operator["source_real_entities_at_fault"] = int(values[0])
+            mark(rec_dir / "fault-request", armed["nonce"])
+            permit = read_nonce(rec_dir / "fault-permit.json", probe, source)
+            if permit["nonce"] != armed["nonce"] or bot.poll() is not None or primary.poll() is not None:
+                raise ValueError("fault permit does not cover the live background load and source")
+            operator.update(bot_alive_at_fault=True, fault_started_monotonic_ns=time.monotonic_ns())
+            primary.kill()
+            operator["source_exit_code"] = primary.wait(timeout=3)
+            done = clock_pair()
+            operator.update(fault_completed_monotonic_ns=done["monotonic_ns"], fault_wall_unix_ns=done["unix_ns"])
+            if operator["source_exit_code"] != -signal.SIGKILL:
+                raise ValueError("source did not exit from the commanded SIGKILL")
+            mark(rec_dir / "fault-applied", armed["nonce"])
+            operator["recovery_exit_code"] = probe.wait(timeout=50)
+            operator["recovery_exited_monotonic_ns"] = time.monotonic_ns()
+            operator["bot_alive_at_recovery"] = bot.poll() is None
+            if operator["recovery_exit_code"] != 0 or not operator["bot_alive_at_recovery"]:
+                raise ValueError("original Gateway session did not recover within the live workload")
+            fence.stdin.write(b"after\n")
+            fence.stdin.flush()
+            operator["fence_evidence"] = fence_line(fence, "passed")
+            if fence.wait(timeout=3) != 0:
+                raise ValueError("fence witness returned a failure")
+
+
+def measure(output, operator, workers, config, recovery, marker, targets, bot_args):
+    settings = json.loads(config.read_text())
+    operator["clock_before"] = clock_pair()
+    failure = None
+    with bot_process(bot_args, output) as bot, collect_worker_ticks(
+        output / "worker-ticks.jsonl", workers, 250, lambda member: capacity.fetch_worker_metrics(workers[member].metrics)
+    ), collect_resources(marker, targets, 2000, 0) as capture:
+        operator["bot_pid"] = bot.pid
+        beginning = wait_file(marker, bot, lambda text: int(text.strip()), 80)
+        operator["bot_start_marker_unix_ns"] = beginning
+        try:
+            inject_fault(output, operator, workers, config, settings, recovery, bot, beginning)
+        except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as err:
+            failure = err
+        operator["bot_exit_code"] = bot.wait(timeout=MODES[operator["mode"]][3] + 15)
+        operator["bot_exited_monotonic_ns"] = time.monotonic_ns()
+    operator["clock_after"] = clock_pair()
+    report = json.loads((output / "bot-report.json").read_text())
+    save_json(output / "bot-schedule.json", summarize_bot_schedule(report, None, 250))
+    write_resource_observation(output, capture, report, "mmo", argparse.Namespace(
+        profile_worker=None, worker_gomaxprocs=None, etcd_gomaxprocs=None, bot_gomaxprocs=None))
+    if failure is not None:
+        raise failure
+
+
+def run(mode, output, operator):
+    active_count, entities, movers, duration, pace, _, distribution = MODES[mode]
+    active = [f"node-{i}" for i in range(active_count)]
+    source, successor = active[active_count // 2], "standby"
+    cell = f"cell-{active_count // 2}"
+    operator.update(mode=mode, fault_kind="SIGKILL", source=source, successor=successor, cell=cell,
+                    unaffected_workers=[member for member in active if member != source],
+                    boot_id=Path("/proc/sys/kernel/random/boot_id").read_text().strip())
+    mounts = json.loads((output / "storage-layout.json").read_text())
+    if mounts["wal_fs"] == "tmpfs" or mounts["backend_fs"] == "tmpfs":
+        raise ValueError("the loaded recovery fixture requires ordinary storage volumes")
+    hashes = {}
+    for command in ("worldd", "bot", "gatewayd", "worldctl", "loadedrecovery", "etcd"):
+        with (BIN / command).open("rb") as binary:
+            hashes[command] = hashlib.file_digest(binary, "sha256").hexdigest()
+    save_json(output / "binary-sha256.json", hashes)
+    nodes = [*active, successor]
+    ports = capacity.addresses(7 + 2 * len(nodes))
+    publics = {node: "http://" + addr for node, addr in zip(nodes, ports[7:7+len(nodes)], strict=True)}
+    metrics = dict(zip(nodes, ports[7+len(nodes):], strict=True))
+    gateway = "http://" + ports[6]
+    with TemporaryDirectory(prefix="dwe-recovery-", dir=mounts["backend_mount"]) as temp, ExitStack() as services:
+        data = Path(temp)
+        wal = Path(services.enter_context(TemporaryDirectory(prefix="dwe-recovery-wal-", dir=mounts["wal_mount"])))
+        targets = []
+        stores = capacity.start_etcd(services, str(BIN / "etcd"), data, output, ports[:3], ports[3:6],
+                                     targets=targets, wal_dir=wal)
+        config = data / "mesh.json"
+        settings = fixture_config(active_count, source, successor, cell, stores)
+        config.write_text(json.dumps(settings))
+        workers = {}
+        ready = []
+        for node in nodes:
+            command = worker_command(config, node, publics[node], metrics[node], stores)
+            process = services.enter_context(capacity.process(command, output / f"{node}.log"))
+            workers[node] = Worker(process, publics[node], metrics[node])
+            ready.append((process, publics[node] + "/readyz"))
+        join = secrets.token_urlsafe(32)
+        token = data / "join-token"
+        token.write_text(join)
+        ingress = ",".join(publics[node] for node in active)
+        gateway_proc = services.enter_context(capacity.process(
+            [str(BIN / "gatewayd"), "-mesh", str(config), "-worlds", ingress, "-listen", ports[6],
+             "-join-token", join], output / "gateway.log"))
+        ready.append((gateway_proc, gateway + "/readyz"))
+        capacity.wait_ready(ready)
+        operator["source_pid"] = workers[source].process.pid
+        marker = data / "load-start"
+        bot_args = [str(BIN / "bot"), "-mesh", str(config), "-worlds", ingress,
+                    "-scenario", "mmo", "-distribution", distribution, "-entities", str(entities),
+                    "-observers", str(movers), "-movers", str(movers), "-duration", f"{duration}s",
+                    "-round-interval", f"{pace}s", "-seed", "42", "-aoi-limit", "512",
+                    "-parallelism", "8" if mode == "pilot" else "16", "-batch-aoi", "-workload-start-file", str(marker)]
+        recovery = recovery_command(config, settings, output / "recovery", stores, gateway, token, source, successor, publics)
+        measure(output, operator, workers, config, recovery, marker, targets, bot_args)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--mode", choices=tuple(MODES), required=True)
+    args = parser.parse_args()
+    os.umask(0o077)
+    operator = {"status": "failed"}
+    try:
+        run(args.mode, args.output, operator)
+        operator["status"] = "passed"
+    finally:
+        save_json(args.output / "operator.json", operator)
+
+
+if __name__ == "__main__":
+    main()

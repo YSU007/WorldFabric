@@ -304,7 +304,8 @@ def run(args, mesh, token, assignment):
             status, _ = timed_probe(lambda: client.observe(before, args.request_timeout), "initial_view", samples)
             if status != "ok":
                 raise ValueError("gateway did not establish the initial authorized player position")
-            save_json(output / "armed.json", {"nonce": nonce, "source": args.source, "source_endpoint": args.source_endpoint})
+            save_json(output / "armed.json", {"nonce": nonce, "source": args.source,
+                                              "source_endpoint": args.source_endpoint, "player": player})
             print(output / "armed.json", flush=True)
             summary["timings"] = collect_cutover(
                 args, output, nonce, client, before, fresh, samples, summary["timeline"], verify_armed,

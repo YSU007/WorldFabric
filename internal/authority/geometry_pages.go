@@ -49,7 +49,7 @@ func (s *Store) geometryStep(ctx context.Context, change geometryTransition, rev
 		if err != nil {
 			return mesh.Topology{}, false, err
 		}
-		if mode != workSchemaV1 && mode != workSchemaV2 {
+		if !deployedWorkSchema(mode) {
 			return mesh.Topology{}, false, ErrWorkIndexUpgrade
 		}
 		checks = append(checks, schema)

@@ -10,21 +10,33 @@ import (
 )
 
 const (
-	workSchemaV1      = 1
-	workSchemaV2      = 2
-	workSchemaRebuild = 0x82
+	workSchemaV1        byte = 1
+	workSchemaV2        byte = 2
+	workSchemaV3        byte = 3
+	workSchemaRebuild   byte = 0x82
+	workSchemaV3Rebuild byte = 0x83
 )
 
 var (
-	ErrWorkIndexUpgrade = errors.New("revisioned work index upgrade is pending; finish it before starting a worker")
-	ErrWorkIndexOnline  = errors.New("revisioned work index upgrade requires all namespace members to stop")
-	errWorkSchemaChange = errors.New("work index schema changed during backfill")
+	ErrWorkIndexUpgrade        = errors.New("revisioned work index upgrade is pending; finish it before starting a worker")
+	ErrWorkIndexOnline         = errors.New("revisioned work index upgrade requires all namespace members to stop")
+	ErrEventTimerIndexRequired = errors.New("authority namespace requires the version 3 event timer work index")
+	ErrEventTimerIndexNotReady = errors.New("version 3 event timer work index must be opened before attaching")
+	errWorkSchemaChange        = errors.New("work index schema changed during backfill")
 )
+
+func rebuildingWorkSchema(phase byte) bool {
+	return phase == workSchemaRebuild || phase == workSchemaV3Rebuild
+}
+
+func deployedWorkSchema(phase byte) bool {
+	return phase == workSchemaV1 || phase == workSchemaV2 || phase == workSchemaV3
+}
 
 // EnsureWorkIndex opens the deployed index and backfills a legacy namespace
 // at version 1. Version 2 activation is an explicit offline operation.
 func (s *Store) EnsureWorkIndex(ctx context.Context) (*WorkIndex, error) {
-	return s.ensureWorkIndex(ctx, false, 0)
+	return s.ensureWorkIndex(ctx, workSchemaV1, 0)
 }
 
 // EnsureRevisionedWorkIndex upgrades a stopped namespace and opens the
@@ -40,55 +52,73 @@ func (s *Store) EnsureRevisionedWorkIndexWithCacheRows(ctx context.Context, rows
 	if rows < 0 || rows > mesh.MaxWorkCacheRows {
 		return nil, errors.New("invalid revisioned work cache row limit")
 	}
-	return s.ensureWorkIndex(ctx, true, rows)
+	return s.ensureWorkIndex(ctx, workSchemaV2, rows)
 }
 
-func (s *Store) ensureWorkIndex(ctx context.Context, wantRevisioned bool, cacheRows int) (*WorkIndex, error) {
+// EnsureEventTimerWorkIndex activates or opens version 3. Activation requires
+// stopping all existing workers and keeping incompatible writers stopped.
+func (s *Store) EnsureEventTimerWorkIndex(ctx context.Context, rows int) (*WorkIndex, error) {
+	if rows < 0 || rows > mesh.MaxWorkCacheRows {
+		return nil, errors.New("invalid revisioned work cache row limit")
+	}
+	return s.ensureWorkIndex(ctx, workSchemaV3, rows)
+}
+
+func (s *Store) ensureWorkIndex(ctx context.Context, desired byte, cacheRows int) (*WorkIndex, error) {
 	if _, ok := s.kv.(authoritykv.ScopedStore); !ok {
 		return nil, ErrWorkIndexBackend
+	}
+	pending := workSchemaRebuild
+	if desired == workSchemaV3 {
+		pending = workSchemaV3Rebuild
+	}
+	open := func(phase byte) *WorkIndex {
+		return &WorkIndex{store: s, revisioned: phase != workSchemaV1, timerRevisioned: phase == workSchemaV3, cacheRows: cacheRows}
 	}
 	for {
 		schema, phase, err := s.workSchema(ctx)
 		if err != nil {
 			return nil, err
 		}
-		if phase == workSchemaV2 || (phase == workSchemaV1 && !wantRevisioned) {
-			return &WorkIndex{store: s, revisioned: phase == workSchemaV2, cacheRows: cacheRows}, nil
+		if phase == desired || (desired == workSchemaV1 && phase == workSchemaV2) {
+			return open(phase), nil
 		}
-		want := byte(workSchemaV1)
-		if wantRevisioned {
+		if phase == workSchemaV3 {
+			return nil, ErrEventTimerIndexRequired
+		}
+		if rebuildingWorkSchema(phase) && (desired == workSchemaV1 || phase != pending) {
+			return nil, ErrWorkIndexUpgrade
+		}
+		if desired != workSchemaV1 {
 			if err := s.checkIndexOffline(ctx, schema); err != nil {
 				if errors.Is(err, errWorkSchemaChange) {
 					continue
 				}
 				return nil, err
 			}
-			if phase != workSchemaRebuild {
-				if err := s.beginWorkIndexUpgrade(ctx, schema); err != nil {
+			if phase != pending {
+				if err := s.beginWorkIndexUpgrade(ctx, schema, pending, desired); err != nil {
 					return nil, err
 				}
 				// Recheck members after fencing new admissions.
 				continue
 			}
-			want = workSchemaV2
-		} else if phase == workSchemaRebuild {
-			return nil, ErrWorkIndexUpgrade
 		}
-		done, err := s.rebuildWorkIndex(ctx, schema, want)
+		done, err := s.rebuildWorkIndex(ctx, schema, desired)
 		if err != nil {
 			return nil, err
 		}
 		if done {
-			return &WorkIndex{store: s, revisioned: want == workSchemaV2, cacheRows: cacheRows}, nil
+			return open(desired), nil
 		}
 	}
 }
 
-func (s *Store) beginWorkIndexUpgrade(ctx context.Context, old authoritykv.Check) error {
-	_, err := s.kv.Transact(ctx, []authoritykv.Check{old}, []authoritykv.Write{{Key: old.Key, Data: []byte{workSchemaRebuild}}})
+func (s *Store) beginWorkIndexUpgrade(ctx context.Context, old authoritykv.Check, pending, desired byte) error {
+	_, err := s.kv.Transact(ctx, []authoritykv.Check{old}, []authoritykv.Write{{Key: old.Key, Data: []byte{pending}}})
 	if errors.Is(err, authoritykv.ErrResultUnknown) {
 		_, phase, readErr := s.workSchema(ctx)
-		if readErr == nil && (phase == workSchemaRebuild || phase == workSchemaV2) {
+		if readErr == nil && (phase == pending || phase == desired) {
 			return nil
 		}
 		return errors.Join(err, readErr)
@@ -122,7 +152,7 @@ func (s *Store) workSchema(ctx context.Context) (authoritykv.Check, byte, error)
 		return check, 0, ErrWorkIndexSchema
 	}
 	switch value.Data[0] {
-	case workSchemaV1, workSchemaV2, workSchemaRebuild:
+	case workSchemaV1, workSchemaV2, workSchemaV3, workSchemaRebuild, workSchemaV3Rebuild:
 		return check, value.Data[0], nil
 	default:
 		return check, 0, ErrWorkIndexSchema
@@ -130,19 +160,19 @@ func (s *Store) workSchema(ctx context.Context) (authoritykv.Check, byte, error)
 }
 
 func (s *Store) rebuildWorkIndex(ctx context.Context, check authoritykv.Check, desired byte) (bool, error) {
-	records, err := s.List(ctx)
+	var err error
+	if desired == workSchemaV3 {
+		err = s.backfillEventTimerWorkIndex(ctx, check)
+	} else {
+		err = s.backfillLegacyWorkIndex(ctx, check)
+	}
+	if errors.Is(err, errWorkSchemaChange) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}
-	for batch := range slices.Chunk(records, workIndexBatch) {
-		if err := s.fillWorkIndex(ctx, check, batch); err != nil {
-			if errors.Is(err, errWorkSchemaChange) {
-				return false, nil
-			}
-			return false, err
-		}
-	}
-	if desired == workSchemaV2 {
+	if desired != workSchemaV1 {
 		if err := s.checkIndexOffline(ctx, check); err != nil {
 			if errors.Is(err, errWorkSchemaChange) {
 				return false, nil
@@ -159,6 +189,46 @@ func (s *Store) rebuildWorkIndex(ctx context.Context, check authoritykv.Check, d
 		return false, errors.Join(err, readErr)
 	}
 	return ok, err
+}
+
+func (s *Store) backfillLegacyWorkIndex(ctx context.Context, check authoritykv.Check) error {
+	records, err := s.List(ctx)
+	if err != nil {
+		return err
+	}
+	for batch := range slices.Chunk(records, workIndexBatch) {
+		if err := s.fillWorkIndex(ctx, check, batch); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) backfillEventTimerWorkIndex(ctx context.Context, check authoritykv.Check) error {
+	const pageRows = 256
+	cursor := ""
+	for {
+		values, more, err := authoritykv.ReadPage(ctx, s.kv, s.prefix+"records/", cursor, pageRows)
+		if err != nil {
+			return err
+		}
+		if more && (len(values) == 0 || values[len(values)-1].Key <= cursor) {
+			return ErrWorkIndexSchema
+		}
+		records, err := s.decodeList(values, false)
+		if err != nil {
+			return err
+		}
+		for batch := range slices.Chunk(records, workIndexBatch) {
+			if err := s.fillWorkIndex(ctx, check, batch); err != nil {
+				return err
+			}
+		}
+		if !more {
+			return nil
+		}
+		cursor = values[len(values)-1].Key
+	}
 }
 
 func (s *Store) fillWorkIndex(ctx context.Context, schema authoritykv.Check, rows []Record) error {

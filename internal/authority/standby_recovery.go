@@ -227,7 +227,7 @@ func (s *Store) prepareStandbyRecovery(ctx context.Context, plan mesh.TopologyPl
 	if err != nil {
 		return err
 	}
-	if phase == workSchemaRebuild {
+	if rebuildingWorkSchema(phase) {
 		return ErrWorkIndexUpgrade
 	}
 	recovery := standbyRecovery{Plan: plan, Failed: failed, Cell: cell,
@@ -298,7 +298,7 @@ func (s *Store) standbyStepState(ctx context.Context, recovery standbyRecovery, 
 		if err != nil {
 			return topologySnapshot{}, mesh.Member{}, nil, err
 		}
-		if phase != workSchemaV1 && phase != workSchemaV2 {
+		if !deployedWorkSchema(phase) {
 			return topologySnapshot{}, mesh.Member{}, nil, ErrWorkIndexUpgrade
 		}
 		checks = append(checks, schema)

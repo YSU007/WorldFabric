@@ -12,10 +12,18 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
+type memberWorkMode uint8
+
+const (
+	scopedWorkMember memberWorkMode = iota
+	legacyScanMember
+	eventTimerWorkMember
+)
+
 // Attach installs a process incarnation. Once replaced or detached, the same
 // incarnation can never become current again in this namespace.
 func (s *Store) Attach(ctx context.Context, member mesh.Member) error {
-	return s.attach(ctx, member, 0, false)
+	return s.attach(ctx, member, 0, scopedWorkMember)
 }
 
 // AttachLeased installs the member key on the etcd lease. A permanent
@@ -24,16 +32,22 @@ func (s *Store) AttachLeased(ctx context.Context, member mesh.Member, leaseID in
 	if leaseID == 0 {
 		return authoritykv.ErrInvalid
 	}
-	return s.attach(ctx, member, leaseID, false)
+	return s.attach(ctx, member, leaseID, scopedWorkMember)
 }
 
 // AttachWithLegacyScan atomically admits a Worker only while the namespace
 // allows its legacy scan configuration. A zero lease keeps the key permanent.
 func (s *Store) AttachWithLegacyScan(ctx context.Context, member mesh.Member, leaseID int64) error {
-	return s.attach(ctx, member, leaseID, true)
+	return s.attach(ctx, member, leaseID, legacyScanMember)
 }
 
-func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64, legacyScan bool) error {
+// AttachWithEventTimerWorkIndex admits a V3 worker under the schema CAS. A
+// zero lease keeps the member key permanent.
+func (s *Store) AttachWithEventTimerWorkIndex(ctx context.Context, member mesh.Member, leaseID int64) error {
+	return s.attach(ctx, member, leaseID, eventTimerWorkMember)
+}
+
+func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64, work memberWorkMode) error {
 	actor := memberIdentity(member)
 	if !validMember(member) {
 		return ErrNoMember
@@ -51,10 +65,16 @@ func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64, l
 		if err != nil {
 			return err
 		}
-		if phase == workSchemaRebuild {
+		if rebuildingWorkSchema(phase) {
 			return ErrWorkIndexUpgrade
 		}
-		if legacyScan && phase != 0 {
+		if work == eventTimerWorkMember && phase != workSchemaV3 {
+			return ErrEventTimerIndexNotReady
+		}
+		if work != eventTimerWorkMember && phase == workSchemaV3 {
+			return ErrEventTimerIndexRequired
+		}
+		if work == legacyScanMember && phase != 0 {
 			return ErrWorkIndexRequired
 		}
 		fence, err := s.checkAt(ctx, s.standbyFenceKey(actor.Node))

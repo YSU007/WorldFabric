@@ -234,7 +234,7 @@ func (s *Store) reserveGeometry(ctx context.Context, plan mesh.TopologyPlan, bal
 	if err != nil {
 		return err
 	}
-	if mode == workSchemaRebuild {
+	if rebuildingWorkSchema(mode) {
 		return ErrWorkIndexUpgrade
 	}
 	members, memberChecks, err := s.geometryMembers(ctx, layout.targets)

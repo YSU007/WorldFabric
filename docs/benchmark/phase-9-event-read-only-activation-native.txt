@@ -1,0 +1,55 @@
+Source checkout must be clean and on the recorded commit.
+Native fault tests ran with go test -race and Worker children built with GOFLAGS=-race.
+Microbenchmark ran with real DWE_BENCH_ETCD and GOMAXPROCS=4.
+0690737b9e186e9a2656eae988f451721c6cc70e
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+{"health":"true","reason":""}
+=== RUN   TestDueTimerReadOnlyActivation
+=== RUN   TestDueTimerReadOnlyActivation/delivered
+=== RUN   TestDueTimerReadOnlyActivation/missing_route
+=== RUN   TestDueTimerReadOnlyActivation/application_404
+=== RUN   TestDueTimerReadOnlyActivation/lost_notice
+=== RUN   TestDueTimerReadOnlyActivation/lost_ack
+=== RUN   TestDueTimerReadOnlyActivation/native_lost_ack
+--- PASS: TestDueTimerReadOnlyActivation (0.19s)
+    --- PASS: TestDueTimerReadOnlyActivation/delivered (0.02s)
+    --- PASS: TestDueTimerReadOnlyActivation/missing_route (0.01s)
+    --- PASS: TestDueTimerReadOnlyActivation/application_404 (0.01s)
+    --- PASS: TestDueTimerReadOnlyActivation/lost_notice (0.01s)
+    --- PASS: TestDueTimerReadOnlyActivation/lost_ack (0.01s)
+    --- PASS: TestDueTimerReadOnlyActivation/native_lost_ack (0.13s)
+=== RUN   TestDueTimerReadOnlyActivationRejectsPrematureNotice
+--- PASS: TestDueTimerReadOnlyActivationRejectsPrematureNotice (0.01s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	1.688s
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkNativeDueTimerActivation/read-only=false-4         	      12	  79642309 ns/op	         4.000 crossings/op	        71.00 kv_http/op	         8.000 peer_http/op	 1428361 B/op	   11944 allocs/op
+BenchmarkNativeDueTimerActivation/read-only=false-4         	      12	  80753750 ns/op	         4.000 crossings/op	        71.00 kv_http/op	         8.000 peer_http/op	 1434971 B/op	   12010 allocs/op
+BenchmarkNativeDueTimerActivation/read-only=false-4         	      12	  84283861 ns/op	         4.000 crossings/op	        71.00 kv_http/op	         8.000 peer_http/op	 1433626 B/op	   11944 allocs/op
+BenchmarkNativeDueTimerActivation/read-only=false-4         	      12	  75778434 ns/op	         4.000 crossings/op	        71.00 kv_http/op	         8.000 peer_http/op	 1430090 B/op	   11985 allocs/op
+BenchmarkNativeDueTimerActivation/read-only=false-4         	      12	  72481962 ns/op	         4.000 crossings/op	        71.00 kv_http/op	         8.000 peer_http/op	 1429044 B/op	   11981 allocs/op
+BenchmarkNativeDueTimerActivation/read-only=true-4          	      12	  66590774 ns/op	         4.000 crossings/op	        63.00 kv_http/op	         8.000 peer_http/op	 1296455 B/op	   10847 allocs/op
+BenchmarkNativeDueTimerActivation/read-only=true-4          	      12	  63954896 ns/op	         4.000 crossings/op	        63.00 kv_http/op	         8.000 peer_http/op	 1296396 B/op	   10860 allocs/op
+BenchmarkNativeDueTimerActivation/read-only=true-4          	      12	  66628323 ns/op	         4.000 crossings/op	        63.00 kv_http/op	         8.000 peer_http/op	 1300834 B/op	   10906 allocs/op
+BenchmarkNativeDueTimerActivation/read-only=true-4          	      12	  67167358 ns/op	         4.000 crossings/op	        63.00 kv_http/op	         8.000 peer_http/op	 1298115 B/op	   10929 allocs/op
+BenchmarkNativeDueTimerActivation/read-only=true-4          	      12	  60894323 ns/op	         4.000 crossings/op	        63.00 kv_http/op	         8.000 peer_http/op	 1299838 B/op	   10898 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	16.126s
+=== RUN   TestNativeSLGCombinedEventWorkAndAnchoredPlan
+    event_marker_departure_test.go:122: source reused 1 persisted timer work row(s)
+    event_marker_departure_test.go:171: source proved 44 Watch samples and 1 marker deletions
+--- PASS: TestNativeSLGCombinedEventWorkAndAnchoredPlan (4.86s)
+=== RUN   TestNativeSLGReadOnlyTimerActivation
+    event_marker_departure_test.go:122: source reused 1 persisted timer work row(s)
+    event_marker_departure_test.go:40: read-only native target activation preserved committed revision 14 and one original timer receipt
+    event_marker_departure_test.go:171: source proved 44 Watch samples and 1 marker deletions
+--- PASS: TestNativeSLGReadOnlyTimerActivation (4.40s)
+PASS
+ok  	distributed_world_engine/tests/distributed	10.545s

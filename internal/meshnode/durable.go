@@ -387,9 +387,19 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	motionCtx, endMotion := telemetry.StartWorkerSpan(ctx, "world.tick.motion_batch")
 	var failures error
 	var motionReadback bool
-	var pending [authority.MaxMotionBatch]authority.Record
-	var indices [authority.MaxMotionBatch]int
+	var standardRecords [authority.MaxMotionBatch]authority.Record
+	var standardIndices [authority.MaxMotionBatch]int
+	pending, indices := standardRecords[:], standardIndices[:]
 	batchSize := n.config.MotionBatchSize()
+	if writer != nil && batchSize > len(pending) {
+		writer, err = writer.WithBatchLimit(batchSize)
+		if err != nil {
+			endMotion(err)
+			n.observePassStage(pass, tickStageMotionBatch, motionStart, err)
+			return nil, err
+		}
+		pending, indices = make([]authority.Record, batchSize), make([]int, batchSize)
+	}
 	var jobs []int
 	size := 0
 	flush := func() {

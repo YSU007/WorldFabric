@@ -49,6 +49,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 			time.Duration(c.eventPoll.lag.Load()).Seconds())
 	}
 	if n.store != nil {
+		if n.config.FusedWorkTickRead {
+			fmt.Fprintf(out, "# HELP dwe_world_fused_work_read_budget Maximum operations in a fused durable work read.\n# TYPE dwe_world_fused_work_read_budget gauge\ndwe_world_fused_work_read_budget %d\n", n.config.EffectiveFusedWorkReadBudget())
+		}
 		fmt.Fprintf(out, "# HELP dwe_world_durable_tick_job_parallelism Maximum concurrent slow jobs in a durable tick.\n# TYPE dwe_world_durable_tick_job_parallelism gauge\ndwe_world_durable_tick_job_parallelism %d\n", n.durableTickParallelism())
 		fmt.Fprintf(out, "# HELP dwe_world_durable_motion_batch_size Maximum entities per durable same-cell motion batch.\n# TYPE dwe_world_durable_motion_batch_size gauge\ndwe_world_durable_motion_batch_size %d\n", n.config.MotionBatchSize())
 		c.writeMotionLockWaitMetrics(out)

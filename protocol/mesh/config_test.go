@@ -234,7 +234,7 @@ func TestConfigBoundsDurableMotionBatchSize(t *testing.T) {
 	for _, tc := range []struct {
 		value, effective int
 	}{
-		{-1, 0}, {0, 64}, {63, 0}, {64, 64}, {80, 80}, {94, 94}, {95, 0},
+		{-1, 0}, {0, 64}, {63, 0}, {64, 64}, {80, 80}, {94, 94}, {95, 95}, {190, 190}, {191, 0},
 	} {
 		t.Run(fmt.Sprint(tc.value), func(t *testing.T) {
 			config.DurableMotionBatchSize = tc.value

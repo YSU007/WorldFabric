@@ -229,7 +229,10 @@ func TestDurableTickConfiguredMotionBatchSize(t *testing.T) {
 		writes, checks []int
 	}{
 		{"hot-cell", 80, 80, []int{80}, []int{82}},
-		{"absolute-bound", mesh.MaxDurableMotionBatchSize, mesh.MaxDurableMotionBatchSize + 1, []int{94, 1}, []int{96, 3}},
+		{"standard-bound", mesh.MaxDurableMotionBatchSize, mesh.MaxDurableMotionBatchSize + 1, []int{94, 1}, []int{96, 3}},
+		{"standard-143", mesh.MaxDurableMotionBatchSize, 143, []int{94, 49}, []int{96, 51}},
+		{"wide-143", mesh.MaxWideDurableMotionBatchSize, 143, []int{143}, []int{145}},
+		{"wide-bound", mesh.MaxWideDurableMotionBatchSize, mesh.MaxWideDurableMotionBatchSize + 1, []int{190, 1}, []int{192, 3}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			kv := &tickTransactionCounter{revisionedTickBackend: authoritykv.NewMemory()}
@@ -261,6 +264,36 @@ func TestDurableTickConfiguredMotionBatchSize(t *testing.T) {
 				t.Fatal("configured batch counters did not match canonical results")
 			}
 		})
+	}
+}
+
+func TestDurableTickWideBatchKeepsPayloadLimit(t *testing.T) {
+	ctx := context.Background()
+	kv := &tickTransactionCounter{revisionedTickBackend: authoritykv.NewMemory()}
+	n := newTickFixtureWithWorkIndex(t, kv, true)
+	n.config.DurableMotionBatchSize = mesh.MaxWideDurableMotionBatchSize
+	const movers = 143
+	payload := make([]byte, 4608)
+	for range movers {
+		if _, err := n.store.Create(ctx, n.identity(), entity.Spec{
+			Kind: "large-mover", Velocity: foundation.Vec2{X: 1},
+			Components: map[string]entity.Component{"state": {Data: payload}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	kv.checks, kv.writes = nil, nil
+	if err := n.tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(kv.writes, []int{71, 72}) || !slices.Equal(kv.checks, []int{73, 74}) ||
+		n.load.motionBatches.splits.Load() != 1 {
+		t.Fatalf("oversized planned batch reached storage: checks=%v, writes=%v", kv.checks, kv.writes)
+	}
+	for id := foundation.EntityID(1); id <= movers; id++ {
+		if row := readTickMover(t, n, id); row.State.Version != 2 || row.State.Position.X != .001 {
+			t.Fatalf("expected one durable step after payload split: %+v", row)
+		}
 	}
 }
 

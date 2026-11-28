@@ -163,7 +163,11 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
              slg_size=None, work_cache_rows=0, event_work_marker_delta=False, troop_parallelism=0,
              event_work_marker_departures=False, event_timer_work_cache=False, event_settled_work_cache=False,
              durable_event_timer_transfer=False, etcd_leader_read_preference=False, event_work_marker_watch=False,
-             event_anchored_plans=False, durable_motion_ack_velocity=False, durable_event_timer_activation=False):
+             event_anchored_plans=False, durable_motion_ack_velocity=False, durable_event_timer_activation=False,
+             fused_work_read_budget=None, durable_motion_batch_size=None, etcd_max_txn_ops=None):
+    if mode != "durable-cross-10k" and any(
+            option is not None for option in (fused_work_read_budget, durable_motion_batch_size, etcd_max_txn_ops)):
+        raise ValueError("transaction budget overrides require --mode durable-cross-10k")
     if event_timer_work_cache and (mode != "durable-slg" or not event_work_marker_delta):
         raise ValueError("--event-timer-work-cache requires durable-slg and --event-work-marker-delta")
     if event_settled_work_cache and (mode != "durable-slg" or not event_timer_work_cache):
@@ -213,7 +217,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
         "--world-size", "4096", "--chunk-size", "16", "--tick-hz", "20", "--tick-sample-ms", "250",
         "--min-worker-tick-hz", "18", "--seed", "42", "--timeout", str(bot_timeout),
         "--mmo-distribution", distribution, "--parallelism", parallelism, "--aoi-limit", "512",
-        "--durable-handoff-batch", "--durable-target-commit", "--durable-motion-batch-size", "94",
+        "--durable-handoff-batch", "--durable-target-commit", "--durable-motion-batch-size",
+        str(durable_motion_batch_size if durable_motion_batch_size is not None else 94),
         "--etcd-sample-ms", "2000",
     ]
     scenario = "mmo"
@@ -231,6 +236,10 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
         args.extend(("--etcd-retention-seconds", str(retention_seconds)))
     if quota_backend_bytes is not None:
         args.extend(("--etcd-quota-backend-bytes", str(quota_backend_bytes)))
+    if etcd_max_txn_ops is not None:
+        args.extend(("--etcd-max-txn-ops", str(etcd_max_txn_ops)))
+    if fused_work_read_budget is not None:
+        args.extend(("--fused-work-read-budget", str(fused_work_read_budget)))
     if etcd_leader_read_preference:
         args.append("--etcd-leader-read-preference")
     if durable_motion_ack_velocity:
@@ -293,6 +302,12 @@ def main():
                         help="opt into phased troop dispatch at this width for durable-slg")
     parser.add_argument("--etcd-retention-seconds", type=int, help="periodic history retention for every voter")
     parser.add_argument("--etcd-quota-backend-bytes", type=int, help="storage quota for each disposable voter")
+    parser.add_argument("--etcd-max-txn-ops", type=int, choices=range(128, 257), metavar="128–256",
+                        help="set transaction operation limit for disposable voters in durable-cross-10k")
+    parser.add_argument("--fused-work-read-budget", type=int, choices=range(96, 193), metavar="96–192",
+                        help="set Worker fused read operations in durable-cross-10k")
+    parser.add_argument("--durable-motion-batch-size", type=int, choices=range(64, 191), metavar="64–190",
+                        help="set same-cell motion rows in durable-cross-10k (fixture default 94)")
     parser.add_argument("--etcd-leader-read-preference", action="store_true",
                         help="prefer current etcd leader for linearizable readings in durable-cross-10k")
     parser.add_argument("--durable-motion-ack-velocity", action="store_true",
@@ -324,6 +339,9 @@ def main():
         parser.error("--etcd-retention-seconds must be positive")
     if args.etcd_quota_backend_bytes is not None and args.etcd_quota_backend_bytes <= 0:
         parser.error("--etcd-quota-backend-bytes must be positive")
+    if args.mode != "durable-cross-10k" and any(
+            option is not None for option in (args.fused_work_read_budget, args.durable_motion_batch_size, args.etcd_max_txn_ops)):
+        parser.error("transaction budget overrides require --mode durable-cross-10k")
     if args.etcd_leader_read_preference and args.mode != "durable-cross-10k":
         parser.error("--etcd-leader-read-preference requires --mode durable-cross-10k")
     if args.durable_motion_ack_velocity and args.mode != "durable-cross-10k":
@@ -347,7 +365,10 @@ def main():
                  event_work_marker_watch=args.event_work_marker_watch,
                  event_anchored_plans=args.event_anchored_plans,
                  durable_motion_ack_velocity=args.durable_motion_ack_velocity,
-                 durable_event_timer_activation=args.durable_event_timer_activation)
+                 durable_event_timer_activation=args.durable_event_timer_activation,
+                 fused_work_read_budget=args.fused_work_read_budget,
+                 durable_motion_batch_size=args.durable_motion_batch_size,
+                 etcd_max_txn_ops=args.etcd_max_txn_ops)
 
 
 if __name__ == "__main__":

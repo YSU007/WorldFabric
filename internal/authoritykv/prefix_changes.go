@@ -21,7 +21,10 @@ func validatePrefixChanges(prefix string, after int64, limit int, keys []string)
 	if prefix == "" || after <= 0 || after == math.MaxInt64 || len(keys) > MaxReadBatch-2 {
 		return fmt.Errorf("%w: invalid live prefix change request", ErrInvalid)
 	}
-	return validatePrefixExact(limit, keys)
+	if err := validatePrefixExact(limit, len(keys), MaxReadBatch); err != nil {
+		return err
+	}
+	return validateReadKeys(keys)
 }
 
 func (e *Etcd) ListPrefixChanges(ctx context.Context, prefix string, after int64, limit int, keys []string) (PrefixChangesSnapshot, error) {

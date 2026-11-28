@@ -23,7 +23,7 @@ const (
 	maxMotionBytes             = 768 << 10
 	motionFenceChecks          = 2
 
-	// MaxMotionBatch is the absolute entity limit after member and topology checks.
+	// MaxMotionBatch is the standard entity limit after member and topology checks.
 	MaxMotionBatch = maxMotionOperationsPerList - motionFenceChecks
 )
 
@@ -90,6 +90,19 @@ type MotionWriter struct {
 	motion        movement.Constraint
 	hinted        *WorkIndex
 	hintFloor     int64
+	batchLimit    int
+}
+
+// WithBatchLimit permits a wider batch on the same member and Topology proof.
+// It does not change the payload budget. A backend may still reject an
+// operation count below this local limit without applying the transaction.
+func (w *MotionWriter) WithBatchLimit(limit int) (*MotionWriter, error) {
+	if limit < 1 || limit > mesh.MaxWideDurableMotionBatchSize {
+		return nil, ErrMotionLimit
+	}
+	sized := *w
+	sized.batchLimit = limit
+	return &sized, nil
 }
 
 // TopologyRevision is the topology key revision fenced by every motion write.
@@ -202,9 +215,14 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 func (w *MotionWriter) CommitWithVelocityProofs(ctx context.Context, records []Record, now time.Time, step time.Duration,
 	remember func(foundation.EntityID, MotionVelocityProof),
 ) ([]Record, bool, error) {
-	if len(records) == 0 || len(records) > MaxMotionBatch {
+	limit := w.batchLimit
+	if limit == 0 {
+		limit = MaxMotionBatch
+	}
+	if len(records) == 0 || len(records) > limit {
 		return nil, false, ErrMotionLimit
 	}
+	operationLimit := max(maxMotionOperationsPerList, limit+motionFenceChecks)
 	s := w.store
 	checks := make([]authoritykv.Check, motionFenceChecks, len(records)+motionFenceChecks)
 	checks[0], checks[1] = w.memberCheck, w.topologyCheck
@@ -239,7 +257,7 @@ func (w *MotionWriter) CommitWithVelocityProofs(ctx context.Context, records []R
 			encodedBytes += len(key) + len(workIndexV1)
 			writes = append(writes, authoritykv.Write{Key: key, Data: workIndexV1})
 		}
-		if len(checks) > maxMotionOperationsPerList || len(writes) > maxMotionOperationsPerList || encodedBytes > maxMotionBytes {
+		if len(checks) > operationLimit || len(writes) > operationLimit || encodedBytes > maxMotionBytes {
 			return nil, false, ErrMotionLimit
 		}
 		results = append(results, result)

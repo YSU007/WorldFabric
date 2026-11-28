@@ -285,6 +285,10 @@ def check_cluster(capacity, layout, fixture):
             backends = [r['path'] for r in log if r['msg'] == 'opened backend db']
             require(backends == [str(PurePosixPath(config['data-dir']) / 'member/snap/db')],
                     f'{name} actual backend file differs from the logged data directory')
+        if not fixture and 'max_txn_ops' in layout:
+            settings = [value for flag, value in zip(launch[0], launch[0][1:]) if flag == '--max-txn-ops']
+            require(type(layout['max_txn_ops']) is int and 128 <= layout['max_txn_ops'] <= 256 and
+                    settings == [str(layout['max_txn_ops'])], f'{name} transaction operation limit disagrees with layout')
         details[name] = {'member_id': local, 'voters': voters, 'wal_dir': wal, 'data_dir': config['data-dir'],
                          'etcd_version': config['etcd-version'], 'etcd_git_sha': config['git-sha'],
                          'plain_log_rows': plain}

@@ -23,8 +23,10 @@ const (
 
 	// DefaultDurableMotionBatchSize preserves the original same-cell batch size.
 	DefaultDurableMotionBatchSize = 64
-	// MaxDurableMotionBatchSize leaves two shared fences in the 96-operation comparison list.
+	// MaxDurableMotionBatchSize leaves two shared fences in the legacy 96-operation comparison list.
 	MaxDurableMotionBatchSize = 94
+	// MaxWideDurableMotionBatchSize leaves two shared fences in the opt-in 192-operation comparison list.
+	MaxWideDurableMotionBatchSize = 190
 	// MaxWorkCacheRows bounds the revisioned work index's optional cache limit.
 	MaxWorkCacheRows = 16_384
 )
@@ -138,7 +140,15 @@ func LoadConfig(path string) (Config, error) {
 	return config, nil
 }
 
-// MotionBatchSize returns the effective same-cell durable motion limit in a valid configuration.
+// EffectiveFusedWorkReadBudget includes the marker range and authority controls.
+func (c Config) EffectiveFusedWorkReadBudget() int {
+	if c.FusedWorkReadBudget == 0 {
+		return minFusedWorkReadBudget
+	}
+	return c.FusedWorkReadBudget
+}
+
+// MotionBatchSize returns the effective same-cell durable motion limit.
 func (c Config) MotionBatchSize() int {
 	if c.DurableMotionBatchSize == 0 {
 		return DefaultDurableMotionBatchSize
@@ -218,9 +228,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	if c.DurableTickParallelism < 0 || c.DurableTickParallelism > maxDurableTickParallelism {
 		return nil, fmt.Errorf("durable tick parallelism must be between 1 and %d or zero", maxDurableTickParallelism)
 	}
-	if size := c.MotionBatchSize(); size < DefaultDurableMotionBatchSize || size > MaxDurableMotionBatchSize {
+	if size := c.MotionBatchSize(); size < DefaultDurableMotionBatchSize || size > MaxWideDurableMotionBatchSize {
 		return nil, fmt.Errorf("durable motion batch size must be between %d and %d or zero",
-			DefaultDurableMotionBatchSize, MaxDurableMotionBatchSize)
+			DefaultDurableMotionBatchSize, MaxWideDurableMotionBatchSize)
 	}
 	for _, endpoint := range c.StoreEndpoints {
 		if !ValidEndpoint(endpoint) {

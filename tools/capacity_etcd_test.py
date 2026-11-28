@@ -13,7 +13,7 @@ import capacity
 
 class CapacityEtcdTests(unittest.TestCase):
     def test_store_processes_use_the_same_bootstrap_and_distinct_data(self):
-        for count, retention in ((1, None), (3, None), (3, 15)):
+        for count, retention, max_ops in ((1, None, None), (3, None, None), (3, 15, 256)):
             with self.subTest(count=count, retention=retention), TemporaryDirectory() as temp, ExitStack() as stack:
                 root = Path(temp)
                 clients = [f"127.0.0.1:{2400 + i}" for i in range(count)]
@@ -28,7 +28,7 @@ class CapacityEtcdTests(unittest.TestCase):
 
                 with patch.object(capacity, "process", start), patch.object(capacity, "wait_ready") as ready:
                     urls = capacity.start_etcd(stack, "etcd", root, root, clients, peers,
-                                               retention_seconds=retention)
+                                               retention_seconds=retention, max_txn_ops=max_ops)
 
                 names = [args["--name"] for args, _ in commands]
                 peer_urls = ["http://" + address for address in peers]
@@ -42,6 +42,10 @@ class CapacityEtcdTests(unittest.TestCase):
                     self.assertEqual(args["--advertise-client-urls"], urls[index])
                     self.assertEqual(Path(args["--data-dir"]), root / names[index])
                     self.assertNotIn("--wal-dir", args)
+                    if max_ops is None:
+                        self.assertNotIn("--max-txn-ops", args)
+                    else:
+                        self.assertEqual(args["--max-txn-ops"], str(max_ops))
                     self.assertEqual(log, "etcd.log" if count == 1 else f"etcd-{names[index]}.log")
                     if retention is None:
                         self.assertNotIn("--auto-compaction-mode", args)
@@ -53,9 +57,11 @@ class CapacityEtcdTests(unittest.TestCase):
                     {"name": name, "client": client, "peer": peer}
                     for name, client, peer in zip(names, urls, peer_urls)
                 ]}
+                if max_ops is not None:
+                    expected["max_txn_ops"] = max_ops
                 if retention is not None:
                     expected["auto_compaction"] = {"mode": "periodic", "retention_seconds": retention}
-                self.assertEqual((root / "etcd-layout.json").read_text(), json.dumps(expected, indent=2) + "\n")
+                self.assertEqual(json.loads((root / "etcd-layout.json").read_text()), expected)
 
     def test_wal_root_must_exist_before_build_or_service_start(self):
         with TemporaryDirectory() as temp:

@@ -242,3 +242,43 @@ func TestEventDeadlinePipelineShutdownJoinsInFlightWork(t *testing.T) {
 		t.Fatalf("canceled job published or committed an outcome: %t %v", ok, err)
 	}
 }
+
+func TestEventDeadlinePipelineAdmitsLaterPageWhileEarlierPageHasAnOutstandingJob(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	kv := &pipelineKV{Memory: authoritykv.NewMemory()}
+	n := newDeadlinePipelineFixture(t, ctx, kv)
+	first, _ := pipelineDueRecord(t, ctx, n)
+	gate := kv.gate(first.Authority.Entity)
+	const size = 513
+	for range size - 1 {
+		pipelineDueRecord(t, ctx, n)
+	}
+	pulses := make(chan time.Time, 2)
+	stopped := make(chan error, 1)
+	go func() { stopped <- n.runEventDeadlinePulses(ctx, pulses) }()
+	pulses <- time.Now()
+	select {
+	case <-gate.started:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	p := n.deadlinePipeline
+	if count := p.acceptedJobs.Load(); count == 0 || count >= size {
+		t.Fatalf("the test did not stop after the first bounded page: %d", count)
+	}
+	pulses <- time.Now()
+	expectPipelineSignal(t, ctx, func() bool { return p.acceptedJobs.Load() == size }, "outstanding first page prevented later candidate admission")
+	if p.completed.Load() != 0 || p.activeJobs.Load() != 1 || p.activeWindows.Load() != 2 || p.duplicateRows.Load() != 0 {
+		t.Fatal("later page admission under backlog ran or acknowledged jobs before a shared work slot was free")
+	}
+	cancel()
+	select {
+	case err := <-stopped:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("pipelines did not withdraw a full canceled backlog")
+	}
+}

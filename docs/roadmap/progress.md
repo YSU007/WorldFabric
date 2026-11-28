@@ -1184,4 +1184,17 @@
 | Benchmark Results | 5,000 实体的两组普通卷 120 秒窗口均通过 18 Hz，最慢 Worker 分别为 19.271 和 19.646 Hz。 [实测和复现](../benchmark/phase-9-wal-media-results.md) |
 | Known Limitations | 三投票成员位于同一台机器的 Linux 环境。容量样本采用固定 Cell 布局。 |
 | Risks | 目标部署的磁盘同步延迟、跨机投票和负载集中度需按实际故障域测量。 |
-| Next Phase | 扩展 Linux 普通卷发压规模，核验带压恢复及独立物理故障域。 |
+| Next Phase | 扩展 Linux 普通卷发压规模并核验带压恢复。 |
+
+### Phase 9 · Linux 普通卷带压恢复
+
+| 项 | 结果 |
+|---|---|
+| Completed | 在两个 5,000 实体、八 Worker 的 120 秒 MMO 场景中执行主 Worker SIGKILL，同时核对原 Gateway 会话、接管和持续发压。 |
+| Code Changes | Gateway 将耗尽的内部路由重试映射为 503。增加隔离发压夹具、旧权威双路径写入验证和原始证据校验器。 |
+| Architecture Decisions | 保留真实业务冲突和坏 ACK 的 409。故障区间使用同一 Linux 单调时钟。分别核算完整 Tick、同 Cell 运动确认和 Bot 请求。 |
+| Test Results | 两组均验证 Epoch 递增、旧 Fence 拒写、原有回执保留、新输入仅由接班者确认和重复请求幂等。 |
+| Benchmark Results | 多边界和集中热点的会话恢复上界分别为 4.501 秒和 4.964 秒。Bot 分别记录 19 和 95 个操作错误。 [实测和复现](../benchmark/phase-9-linux-loaded-recovery-results.md) |
+| Known Limitations | 样本限于同一物理主机。故障源的邻接 Worker 继续提交本地运动，部分 Tick 的跨区移交失败。 |
+| Risks | 失联目标的移交重试拖延邻接 Cell 的完整 Tick。备用容量、真实网络和磁盘延迟会影响恢复。 |
+| Next Phase | 扩大本机容量档位，保留独立物理故障域验收。 |

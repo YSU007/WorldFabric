@@ -95,6 +95,8 @@
 
 - 持久 Worker 错峰的本机八 Worker 等量复测中，最慢节拍由 9.050 到 9.245 Hz、由 8.715 到 8.901 Hz。各组均低于每 Worker 18 Hz。四 Worker 追踪观察到近邻起点变少，采样阶段重叠时长高于发布调度。候选留在研究分支。 [错峰对照](../benchmark/phase-9-worker-tick-phase-results.md)
 
-- 同一台机器的 Linux 容器中，普通 Btrfs WAL 和后端卷支撑三个 etcd 投票成员。八 Worker、5,000 实体、256 运动实体与 256 观察者的 120 秒多边界和集中热点场景各完成 6,144 次输入，应用错误为零，最慢节拍分别为 19.271 和 19.646 Hz。两个窗口内各四个 30 秒段均超过 18 Hz，节拍和输入计数已双重核验。实际跨物理故障域和带压恢复仍需验收。 [Linux 普通卷与 WAL 介质对照](../benchmark/phase-9-wal-media-results.md)
+- 同一台机器的 Linux 容器中，普通 Btrfs WAL 和后端卷支撑三个 etcd 投票成员。八 Worker、5,000 实体、256 运动实体与 256 观察者的 120 秒多边界和集中热点场景各完成 6,144 次输入，应用错误为零，最慢节拍分别为 19.271 和 19.646 Hz。两个窗口内各四个 30 秒段均超过 18 Hz，节拍和输入计数已双重核验。 [Linux 普通卷与 WAL 介质对照](../benchmark/phase-9-wal-media-results.md)
+
+- 同一规模的 Linux 普通卷故障场景验证真实 Worker 强制终止后保留原 Gateway 会话，两组恢复上界分别为 4.501 秒和 4.964 秒。故障前回执均保留，旧写入被拒绝。Bot 分别记录 19 和 95 个错误。相邻 Worker 的跨区移交受阻，同 Cell 运动持续。独立物理故障域和部署环境的恢复目标仍待验收。 [带压恢复证据](../benchmark/phase-9-linux-loaded-recovery-results.md)
 
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

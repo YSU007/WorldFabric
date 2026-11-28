@@ -1,0 +1,24 @@
+2e53f2716ee3cd0305d238db0587438ce7a97a93
+go version go1.27.1 darwin/arm64
+Python 3.14.7
+go test -count=1 ./internal/gateway ./internal/profilemesh ./tools/loadedrecovery
+ok  	distributed_world_engine/internal/gateway	0.642s
+ok  	distributed_world_engine/internal/profilemesh	1.271s
+ok  	distributed_world_engine/tools/loadedrecovery	1.416s
+go test -count=1 -race ./internal/gateway ./internal/profilemesh ./tools/loadedrecovery
+ok  	distributed_world_engine/internal/gateway	1.695s
+ok  	distributed_world_engine/internal/profilemesh	2.407s
+ok  	distributed_world_engine/tools/loadedrecovery	2.105s
+python3 -B -m unittest discover -s tools -p *_test.py
+...........................................................................
+----------------------------------------------------------------------
+Ran 75 tests in 0.089s
+
+OK
+python3 -B tools/verify_loaded_recovery.py [raw] [verified] cross-all hotspot
+cross-all: 4501.381 ms, ticks_and_motion_during_outage, 19 workload errors, 24/24 rounds
+hotspot: 4963.502 ms, ticks_and_motion_during_outage, 95 workload errors, 24/24 rounds
+Independent adjacent-counter and raw probe timeline check
+cross-all durations_ms={'permit_view_ms': Decimal('4465.404166'), 'permit_new_input_ms': Decimal('4501.381256'), 'permit_both_ms': Decimal('4501.381256'), 'exited_both_ms': Decimal('4482.484326'), 'observed_view_gap_ms': Decimal('4431.592935')} ticks=486 motion_rows=14626 errors={'input': 18, 'observation_frame': 1, 'observe': 0, 'profile_tick': 0} new_receipt_revision=14858
+hotspot durations_ms={'permit_view_ms': Decimal('104.181227'), 'permit_new_input_ms': Decimal('4963.50188'), 'permit_both_ms': Decimal('4963.50188'), 'exited_both_ms': Decimal('4941.770709'), 'observed_view_gap_ms': Decimal('102.129999')} ticks=548 motion_rows=8990 errors={'input': 94, 'observation_frame': 1, 'observe': 0, 'profile_tick': 0} new_receipt_revision=11650
+all focused checks exited 0

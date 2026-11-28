@@ -172,3 +172,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [持久 Worker 固定 Tick 错峰](phase-9-worker-tick-phase-results.md)。记录原生跨区验收、同计时器的相位诊断及八 Worker 等量发压。
 
 - [Linux 回环 WAL 介质与普通卷长窗口](phase-9-wal-media-results.md)。三投票成员全程同一后端卷类型，比较 Btrfs 与 tmpfs 的 WAL，同步记录等量发压与普通卷的多边界、集中热点容量。
+
+- [Linux 普通卷的带压原会话恢复](phase-9-linux-loaded-recovery-results.md)。八 Worker 的两组 MMO 故障试验记录 4.501 秒和 4.964 秒的原会话恢复上界，以及背景请求错误、权威回执和旧写入围栏。

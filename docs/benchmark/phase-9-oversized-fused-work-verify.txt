@@ -1,0 +1,53 @@
+Authority and Worker packages. Ordinary, race, and vet.
+ok  	distributed_world_engine/internal/authority	1.385s
+ok  	distributed_world_engine/internal/meshnode	1.101s
+ok  	distributed_world_engine/internal/authority	4.161s
+ok  	distributed_world_engine/internal/meshnode	6.511s
+
+Focused authoritykv race with a native etcd fixture
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction/old
+=== RUN   TestEtcdSnapshotPageDistinguishesCompaction/future
+--- PASS: TestEtcdSnapshotPageDistinguishesCompaction (0.00s)
+    --- PASS: TestEtcdSnapshotPageDistinguishesCompaction/old (0.00s)
+    --- PASS: TestEtcdSnapshotPageDistinguishesCompaction/future (0.00s)
+=== RUN   TestNativeEtcdSnapshotPageReportsCompaction
+--- PASS: TestNativeEtcdSnapshotPageReportsCompaction (1.05s)
+=== RUN   TestEtcdPinnedExactReadKeepsOneHistoricalRevision
+--- PASS: TestEtcdPinnedExactReadKeepsOneHistoricalRevision (0.00s)
+=== RUN   TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence
+=== RUN   TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/regressed_head
+=== RUN   TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/false_transaction
+=== RUN   TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/missing_range_operation
+=== RUN   TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/contradictory_absence
+=== RUN   TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/partial_page
+=== RUN   TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/later_row
+=== RUN   TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/wrong_row
+=== RUN   TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/bad_range_header
+=== RUN   TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/mixed_operation
+--- PASS: TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence (0.00s)
+    --- PASS: TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/regressed_head (0.00s)
+    --- PASS: TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/false_transaction (0.00s)
+    --- PASS: TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/missing_range_operation (0.00s)
+    --- PASS: TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/contradictory_absence (0.00s)
+    --- PASS: TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/partial_page (0.00s)
+    --- PASS: TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/later_row (0.00s)
+    --- PASS: TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/wrong_row (0.00s)
+    --- PASS: TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/bad_range_header (0.00s)
+    --- PASS: TestEtcdPinnedExactReadRejectsPartialOrInvalidEvidence/mixed_operation (0.00s)
+=== RUN   TestEtcdPinnedExactReadDistinguishesRejectedSnapshot
+=== RUN   TestEtcdPinnedExactReadDistinguishesRejectedSnapshot/compacted
+=== RUN   TestEtcdPinnedExactReadDistinguishesRejectedSnapshot/future
+=== RUN   TestEtcdPinnedExactReadDistinguishesRejectedSnapshot/operation_limit
+=== RUN   TestEtcdPinnedExactReadDistinguishesRejectedSnapshot/unrelated_rejection
+=== RUN   TestEtcdPinnedExactReadDistinguishesRejectedSnapshot/unavailable
+--- PASS: TestEtcdPinnedExactReadDistinguishesRejectedSnapshot (0.00s)
+    --- PASS: TestEtcdPinnedExactReadDistinguishesRejectedSnapshot/compacted (0.00s)
+    --- PASS: TestEtcdPinnedExactReadDistinguishesRejectedSnapshot/future (0.00s)
+    --- PASS: TestEtcdPinnedExactReadDistinguishesRejectedSnapshot/operation_limit (0.00s)
+    --- PASS: TestEtcdPinnedExactReadDistinguishesRejectedSnapshot/unrelated_rejection (0.00s)
+    --- PASS: TestEtcdPinnedExactReadDistinguishesRejectedSnapshot/unavailable (0.00s)
+=== RUN   TestEtcdPinnedExactReadHonorsBoundsAndContext
+--- PASS: TestEtcdPinnedExactReadHonorsBoundsAndContext (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authoritykv	2.572s

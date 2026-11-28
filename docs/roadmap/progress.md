@@ -1211,3 +1211,16 @@
 | Known Limitations | 本机三投票进程共享物理故障域。较大规模出现超时隙及未发请求。 |
 | Risks | 热记录超出融合读取预算时需要多次串行读。默认历史增长可耗尽后端配额。 |
 | Next Phase | 在隔离分支验证超过融合预算的同修订补读。 |
+
+### Phase 9 · 热记录同修订补读
+
+| 项 | 结果 |
+|---|---|
+| Completed | 在隔离分支实现有界补读。完成原生 etcd 快照、并发拓扑围栏测试和 10,000 实体复测。 |
+| Code Changes | 增加按固定修订批读及大于 93 行时的融合补读。 |
+| Architecture Decisions | 两次读取使用同一存储修订。写入继续比较当前权威，错误证明终止该轮采样。 |
+| Test Results | 原生 etcd 覆盖删除、插入与压缩。权威和 Worker 的定向普通、竞态与静态检查通过。 |
+| Benchmark Results | 最慢 Worker 为 12.690 Hz，低于门槛。采样耗时下降，发压超时隙增加。 [压力样本](../benchmark/phase-9-oversized-fused-work.md) |
+| Known Limitations | 两组实发不同，只有单机单次对照。固定修订适用于同一集群实例。 |
+| Risks | 活跃节点的运动批耗时继续占据 Tick 预算。 |
+| Next Phase | 保留候选证据，隔离测量活跃 Worker 的多批运动提交。 |

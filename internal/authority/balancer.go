@@ -3,6 +3,7 @@ package authority
 import (
 	"context"
 	"encoding/json"
+	"slices"
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
@@ -99,6 +100,46 @@ func (s *Store) ApplyBalancedTopology(ctx context.Context, token *BalanceAuthori
 		return mesh.Topology{}, ErrFenced
 	}
 	return s.applyTopologyPlan(ctx, plan, []authoritykv.Check{token.role, token.member})
+}
+
+// ApplyMeasuredTopology admits a new load-based proposal against the observed
+// topology and the members whose load justifies the chosen Split or Merge.
+// After staged admission recovery uses the persisted plan and geometry fences.
+func (s *Store) ApplyMeasuredTopology(ctx context.Context, token *BalanceAuthority, plan mesh.TopologyPlan,
+	topologyRevision int64, measured []mesh.Member,
+) (mesh.Topology, error) {
+	if topologyRevision <= 0 || len(measured) < 1 || len(measured) > 2 || (token != nil && token.store != s) {
+		return mesh.Topology{}, ErrFenced
+	}
+	checks := []authoritykv.Check{{Key: s.topologyKey(), Revision: topologyRevision}}
+	if token != nil {
+		checks = append(checks, token.role, token.member)
+	}
+	for _, expected := range measured {
+		observed, check, err := s.currentMember(ctx, memberIdentity(expected))
+		if err != nil {
+			return mesh.Topology{}, asFenced(err)
+		}
+		if observed != expected {
+			return mesh.Topology{}, ErrFenced
+		}
+		checks = append(checks, check)
+	}
+	return s.applyTopologyPlan(ctx, plan, checks)
+}
+
+// addTopologyAdmissionChecks shares guards already present in a topology
+// transaction and detects a stale observation before a proposal can write.
+func addTopologyAdmissionChecks(checks, admission []authoritykv.Check) ([]authoritykv.Check, error) {
+	for _, expected := range admission {
+		i := slices.IndexFunc(checks, func(check authoritykv.Check) bool { return check.Key == expected.Key })
+		if i < 0 {
+			checks = append(checks, expected)
+		} else if checks[i] != expected {
+			return nil, ErrFenced
+		}
+	}
+	return checks, nil
 }
 
 func (s *Store) checkBalanceAdmission(ctx context.Context, admission []authoritykv.Check) error {

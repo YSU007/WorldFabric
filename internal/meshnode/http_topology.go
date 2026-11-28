@@ -78,6 +78,14 @@ func (n *Node) topologyHandlers(mux *http.ServeMux) {
 		}
 		writeResult(w, n.loadReport(), nil)
 	})
+	mux.HandleFunc("POST "+provedLoadPath, func(w http.ResponseWriter, r *http.Request) {
+		var empty mesh.Empty
+		if !readRequest(w, r, n.config.Secret, &empty) {
+			return
+		}
+		report, err := n.provedLoad(r.Context())
+		writeResult(w, report, err)
+	})
 }
 
 func writeTopologyControlResult(w http.ResponseWriter, value any, err error) {

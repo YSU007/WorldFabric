@@ -99,23 +99,23 @@ func (n *Node) Topology(ctx context.Context) (mesh.Topology, error) {
 }
 
 func (n *Node) ApplyTopology(ctx context.Context, request mesh.TopologyPlan) (mesh.Topology, error) {
-	return n.applyTopology(ctx, request, nil)
+	if err := n.checkTopologyAssignments(request); err != nil {
+		return mesh.Topology{}, err
+	}
+	return n.store.ApplyTopology(ctx, request)
 }
 
-func (n *Node) applyTopology(ctx context.Context, request mesh.TopologyPlan, balancer *authority.BalanceAuthority) (mesh.Topology, error) {
+func (n *Node) checkTopologyAssignments(request mesh.TopologyPlan) error {
 	if n.store == nil {
-		return mesh.Topology{}, ErrPersistentMode
+		return ErrPersistentMode
 	}
 	for _, assignment := range request.Assignments {
 		node, found := configuredAssignment(n.config, assignment.Node)
 		if !found || node.Cell != assignment.Cell {
-			return mesh.Topology{}, ErrInactiveCell
+			return ErrInactiveCell
 		}
 	}
-	if balancer != nil {
-		return n.store.ApplyBalancedTopology(ctx, balancer, request)
-	}
-	return n.store.ApplyTopology(ctx, request)
+	return nil
 }
 
 func (n *Node) activeAssignment(top *meshTopology) (mesh.Assignment, error) {

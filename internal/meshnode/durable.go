@@ -235,7 +235,6 @@ func (n *Node) durableTick(ctx context.Context, pass tickPass) error {
 			return errors.Join(failures, jobFailures, err)
 		}
 	}
-	n.collectCosts(sample.records)
 	var publishErr error
 	if n.workIndex != nil {
 		publishErr = n.installWork(sample.work)
@@ -243,6 +242,7 @@ func (n *Node) durableTick(ctx context.Context, pass tickPass) error {
 		publishErr = n.install(sample.records...)
 	}
 	if publishErr == nil {
+		n.collectCosts(sample.records, sample.topologyRevision)
 		n.markProjectedTopology(sample.topologyRevision)
 	}
 	endPublish(publishErr)

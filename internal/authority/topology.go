@@ -394,7 +394,10 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan, balan
 		return mesh.Topology{}, err
 	}
 	checks = append(checks, memberChecks...)
-	checks = append(checks, balanceAdmission...)
+	checks, err = addTopologyAdmissionChecks(checks, balanceAdmission)
+	if err != nil {
+		return mesh.Topology{}, err
+	}
 	members := make(map[foundation.CellID]mesh.Member, len(currentMembers))
 	for _, member := range currentMembers {
 		members[member.Cell] = member

@@ -137,6 +137,53 @@ func TestBalancerAdmittedTopologyOutlivesRole(t *testing.T) {
 	}
 }
 
+func TestMeasuredStagedTopologyRequiresOriginalStorageRevision(t *testing.T) {
+	ctx := context.Background()
+	kv := &testKV{Store: newBalanceTestKV()}
+	s, source, _ := setupTopology(t, kv)
+	member, err := s.Member(ctx, source.Node)
+	if err != nil {
+		t.Fatal(err)
+	}
+	initial, err := s.TopologyState(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row, found, err := kv.Get(ctx, s.topologyKey())
+	if err != nil || !found || row.Revision != initial.Revision {
+		t.Fatalf("topology proof fixture: row=%+v found=%t err=%v", row, found, err)
+	}
+	plan := mesh.TopologyPlan{
+		ID: "same-layout-new-revision", ExpectedVersion: initial.Topology.Version, Staged: true,
+		Assignments: topologyAssignments(8, source.Node),
+	}
+	kv.arm(func() {
+		// A completed admission and cancellation can leave the layout
+		// unchanged but invalidate the exact observation used for planning.
+		ok, err := kv.Store.Transact(ctx, []authoritykv.Check{{Key: row.Key, Revision: row.Revision}},
+			[]authoritykv.Write{{Key: row.Key, Data: row.Data}})
+		if err != nil || !ok {
+			t.Fatalf("republish topology fixture: ok=%t err=%v", ok, err)
+		}
+	}, nil)
+	if _, err := s.ApplyMeasuredTopology(ctx, nil, plan, initial.Revision, []mesh.Member{member}); !errors.Is(err, ErrFenced) {
+		t.Fatalf("stale measured proposal admitted: %v", err)
+	}
+	revised, err := s.TopologyState(ctx)
+	if err != nil || revised.Revision <= initial.Revision || revised.Topology.Version != initial.Topology.Version {
+		t.Fatalf("stale proposal changed public layout: state=%+v err=%v", revised, err)
+	}
+	if _, err := s.TopologyProgress(ctx); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("stale report left a durable reservation: %v", err)
+	}
+	if _, found, err := s.readTopologyReceipt(ctx, plan.ID); err != nil || found {
+		t.Fatalf("stale report left a receipt: found=%t err=%v", found, err)
+	}
+	if live, err := s.ApplyMeasuredTopology(ctx, nil, plan, revised.Revision, []mesh.Member{member}); err != nil || live.Version != revised.Topology.Version+1 {
+		t.Fatalf("current proof failed to admit staged plan: layout=%+v err=%v", live, err)
+	}
+}
+
 func attachBalanceMember(t *testing.T, s *Store, member mesh.Member, lease int64) {
 	t.Helper()
 	if err := s.AttachLeased(context.Background(), member, lease); err != nil {

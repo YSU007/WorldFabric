@@ -13,6 +13,37 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
+const provedLoadPath = "/internal/v4/load"
+
+type provedLoadReport struct {
+	Actor            mesh.Identity
+	TopologyRevision int64
+	SampledAt        time.Time
+	Load             loadReport
+}
+
+func (n *Node) provedLoad(ctx context.Context) (provedLoadReport, error) {
+	if n.store == nil {
+		return provedLoadReport{}, ErrPersistentMode
+	}
+	top, err := n.currentTopology(ctx)
+	if err != nil {
+		return provedLoadReport{}, err
+	}
+	if _, err := n.activeAssignment(top); err != nil {
+		return provedLoadReport{}, err
+	}
+	actor := n.identity()
+	if err := n.store.CheckMember(ctx, actor); err != nil {
+		return provedLoadReport{}, err
+	}
+	load := n.loadReport()
+	if load.Entities.topologyRevision != top.revision || top.revision <= 0 || load.Entities.sampledAt.IsZero() {
+		return provedLoadReport{}, ErrTopologyChanging
+	}
+	return provedLoadReport{Actor: actor, TopologyRevision: top.revision, SampledAt: load.Entities.sampledAt, Load: load}, nil
+}
+
 // Rebalance proposes and applies a single change using live worker telemetry.
 func (n *Node) Rebalance(ctx context.Context) (mesh.Topology, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -37,22 +68,27 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 		live[member.Node] = member
 	}
 	loads := make([]balance.Load, 0, len(top.value.Assignments)+len(n.config.Standby))
+	measured := make(map[foundation.CellID]mesh.Member, len(top.value.Assignments))
 	for _, assignment := range top.value.Assignments {
 		member, found := live[assignment.Node]
 		if !found || member.Cell != assignment.Cell {
 			return mesh.Topology{}, ErrPeerUnavailable
 		}
-		var observed loadReport
+		var observed provedLoadReport
 		if member == n.member {
-			observed = n.loadReport()
-		} else if err := mesh.Call(ctx, n.http, member.Endpoint, "/internal/v3/load", n.config.Secret,
-			mesh.Empty{}, &observed); err != nil {
+			observed, err = n.provedLoad(ctx)
+		} else {
+			err = mesh.Call(ctx, n.http, member.Endpoint, provedLoadPath, n.config.Secret, mesh.Empty{}, &observed)
+		}
+		if err != nil {
 			return mesh.Topology{}, peerCommandError(err)
 		}
-		if observed.Cell != assignment.Cell {
+		if observed.Actor.Node != member.Node || observed.Actor.Incarnation != member.Incarnation ||
+			observed.TopologyRevision != top.revision || observed.Load.Cell != assignment.Cell || observed.SampledAt.IsZero() {
 			return mesh.Topology{}, ErrTopologyChanging
 		}
-		loads = append(loads, observed.balanceLoad(assignment, top.value.ChangedAt))
+		measured[assignment.Cell] = member
+		loads = append(loads, observed.Load.balanceLoad(assignment, top.value.ChangedAt))
 	}
 	idle, available := n.idleCells(top, live)
 	for _, cell := range idle {
@@ -91,7 +127,14 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 		assignment.Bounds = cell.Bounds
 		request.Assignments = append(request.Assignments, assignment)
 	}
-	return n.applyTopology(ctx, request, balancer)
+	if err := n.checkTopologyAssignments(request); err != nil {
+		return mesh.Topology{}, err
+	}
+	participants := []mesh.Member{measured[plan.Cell]}
+	if plan.Kind == balance.Merge {
+		participants = append(participants, measured[plan.Other])
+	}
+	return n.store.ApplyMeasuredTopology(ctx, balancer, request, top.revision, participants)
 }
 
 func (n *Node) idleCells(top *meshTopology, members map[foundation.NodeID]mesh.Member) ([]foundation.CellID, map[foundation.CellID]mesh.Assignment) {

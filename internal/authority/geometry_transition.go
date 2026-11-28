@@ -246,6 +246,10 @@ func (s *Store) reserveGeometry(ctx context.Context, plan mesh.TopologyPlan, bal
 	base := []authoritykv.Check{s.topologyCheck(live), {Key: s.geometryKey()}, reservation,
 		{Key: s.topologyReceiptKey(plan.ID)}, schema}
 	checks := append(base, memberChecks...)
+	checks, err = addTopologyAdmissionChecks(checks, balanceAdmission)
+	if err != nil {
+		return err
+	}
 	admission, err := s.geometryAdmission(live.Topology, &topologyAdmission{ChangeID: plan.ID})
 	if err != nil {
 		return err
@@ -276,7 +280,7 @@ func (s *Store) reserveGeometry(ctx context.Context, plan mesh.TopologyPlan, bal
 	if err := topologyBudget(checks, final); err != nil {
 		return err
 	}
-	return s.writeGeometryProgress(ctx, append(checks, balanceAdmission...), []authoritykv.Write{admission}, change)
+	return s.writeGeometryProgress(ctx, checks, []authoritykv.Write{admission}, change)
 }
 
 func makeGeometryLayout(live mesh.Topology, plan mesh.TopologyPlan) (geometryLayout, error) {

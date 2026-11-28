@@ -91,6 +91,9 @@ type entityCosts struct {
 	Pending      int
 	Histogram    []spatialCost
 	MailboxDepth int
+
+	topologyRevision int64
+	sampledAt        time.Time
 }
 
 type loadSample struct {
@@ -131,8 +134,8 @@ func (c *loadCounters) noteCross(peer foundation.CellID) {
 	counter.(*atomic.Uint64).Add(1)
 }
 
-func (n *Node) collectCosts(records []authority.Record) {
-	costs := &entityCosts{}
+func (n *Node) collectCosts(records []authority.Record, topologyRevision int64) {
+	costs := &entityCosts{topologyRevision: topologyRevision, sampledAt: time.Now().UTC()}
 	const maxSamples = 128
 	stride := max(1, (len(records)+maxSamples-1)/maxSamples)
 	for _, record := range records {

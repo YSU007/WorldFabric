@@ -11,6 +11,8 @@
 
 普通固定紧凑模式的离线快照保留只存在于运动页的最新位置和版本。新三成员集群恢复后，切点回执对账、旧实体 ID 高水位预留和 Worker 换代后的计时器结算通过原生与竞态测试。 [快照恢复](../benchmark/phase-9-compact-motion-checkpoint.md)
 
+本机十分钟复测固定 30 秒 MVCC 保留。默认压缩批量的全窗节拍通过，发压时隙失败。250 批量同时触发时隙与节拍门槛。容量基线仍需多次复现并保留分段结果。 [压缩批量对照](../benchmark/phase-9-compact-motion-compaction-batch.md)
+
 标准 MMO 十分钟持续压测完成两轮，均未达到固定供给和 18 Hz 门槛。60 秒、30 秒 MVCC 保留组的全窗最慢 Worker分别为 12.988680 Hz 和 13.123781 Hz。逐分钟节拍、实际完成量及压缩记录已用两种方式核对。独立权威的原生故障测试另证实在途排空占用迁移槽时，调度租约丢失后可继续完成原 ChangeID。 [持续压测](../benchmark/phase-9-mmo-soak.md) · [在途排空硬停](../benchmark/phase-9-sticky-measured-balance.md#在途排空中的调度器硬停)
 
 发布构建 `2fbba30` 的标准 MMO 复验沿用固定独立权威和规范行预读。两轮均通过固定供给和 18 Hz 门槛。最慢 Worker 分别为 18.951186 Hz 和 18.840695 Hz，计数与节拍已用两种方式验证。独立权威自动拆合、排空和调度重启通过原生进程验收，全库常规及短竞态回归通过。 [标准 MMO 复验](../benchmark/phase-9-mmo-release-recheck.md) · [自动均衡与全库回归](../benchmark/phase-9-sticky-measured-balance.md)

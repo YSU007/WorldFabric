@@ -107,4 +107,6 @@
 
 - 标准 SLG 档首轮在确认建档 46,430 个实体后主动结束。增量候选随后完成 110,000 个实体建档，并暴露十六进制键排序缺陷。正式窗口未通过，排序已修复并通过定向验证。 [首轮准备指标](../benchmark/phase-9-linux-slg-setup.md) · [标准档实测](../benchmark/phase-9-linux-slg-standard-results.md)
 
+- 排序修复后重新运行标准 SLG，首轮完整，正式窗口 Worker Tick 失败为零。最慢成功节拍为 1.837 Hz，固定供给与节拍门槛仍未通过。 [修复复测](../benchmark/phase-9-linux-slg-standard-corrected.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

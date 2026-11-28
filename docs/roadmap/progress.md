@@ -1302,3 +1302,16 @@
 | Known Limitations | 标准档的修复后节拍及实际行军供给仍待验证。 |
 | Risks | 后端仍需处理计数和范围过滤。活跃行军增加实体精确读、事件和投影的负载。 |
 | Next Phase | 使用修复构建在相同标准档复测，并核对有界发压的逐阶段结果。 |
+
+### Phase 9 · 标准 SLG 排序修复复测
+
+| 项 | 结果 |
+|---|---|
+| Completed | 修复构建完成 110,000 实体建档和一个完整的标准发压轮次。 |
+| Code Changes | 本轮用已经提交的排序修复、有界 Bot 调度和进程遥测复测。 |
+| Architecture Decisions | 按 Worker 成功节拍、Bot 固定供给和观察到的逾期行军分别核验。 |
+| Test Results | 正式采样 Worker Tick 失败为零，增量尝试全部证明或回退。 |
+| Benchmark Results | 首轮完成 10,000 次行军提交、10,000 次抵达轮询和 5,000 次摄像机投影。首轮耗时 146.647 秒，最慢 Worker 为 1.837 Hz。 [正式结果](../benchmark/phase-9-linux-slg-standard-corrected.md) |
+| Known Limitations | 标准档只完成计划三轮中的一轮，次轮被窗口截止，未通过供给和 18 Hz 门槛。独立物理测试仍未执行。 |
+| Risks | 标记回退、规范行读取和到期实体的提交分别占用大量 Worker 时间。 |
+| Next Phase | 验证单条现有公开状态更新的发布成本。后续继续核验事件工作集、调度和引擎容量。 |

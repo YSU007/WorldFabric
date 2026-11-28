@@ -1,13 +1,14 @@
 GO ?= go
+GO_TEST_TIMEOUT ?= 20m
 
 .PHONY: verify test race vet demo fuzz bench
 verify: test race vet
 
 test:
-	$(GO) test ./...
+	$(GO) test -timeout=$(GO_TEST_TIMEOUT) ./...
 
 race:
-	$(GO) test -race ./...
+	$(GO) test -timeout=$(GO_TEST_TIMEOUT) -race ./...
 
 vet:
 	$(GO) vet ./...

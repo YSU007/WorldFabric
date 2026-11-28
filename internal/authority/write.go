@@ -31,17 +31,26 @@ func (s *Store) create(ctx context.Context, actor mesh.Identity, spec entity.Spe
 		if err := ctx.Err(); err != nil {
 			return Record{}, false, err
 		}
+		// A committed receipt can be replayed after the caller loses the
+		// original allocation identity.
 		if operation != nil {
 			replay, found, err := s.replaySpawn(ctx, *operation)
 			if err != nil || found {
 				return replay, found, err
 			}
 		}
-		member, memberCheck, err := s.currentMember(ctx, actor)
+		if !validIdentity(actor) {
+			return Record{}, false, ErrNoMember
+		}
+		reads := exactRead{kv: s.kv}
+		if err := reads.load(ctx, s.memberKey(actor.Node), s.topologyKey(), key); err != nil {
+			return Record{}, false, err
+		}
+		member, memberCheck, err := s.readCurrentMember(ctx, reads.get, actor)
 		if err != nil {
 			return Record{}, false, err
 		}
-		topology, err := s.topologyAt(ctx)
+		topology, err := s.readTopology(ctx, reads.get)
 		if err != nil {
 			return Record{}, false, err
 		}
@@ -51,7 +60,7 @@ func (s *Store) create(ctx context.Context, actor mesh.Identity, spec entity.Spe
 		if !topology.allows(member.Node, member.Cell, spec.Position) {
 			return Record{}, false, ErrFenced
 		}
-		sequence, revision, err := s.readEntitySequence(ctx)
+		sequence, revision, err := s.entitySequenceAt(ctx, reads.get)
 		if err != nil {
 			return Record{}, false, err
 		}

@@ -38,7 +38,11 @@ func (s *Store) RaiseEntityIDFloor(ctx context.Context, floor foundation.EntityI
 }
 
 func (s *Store) readEntitySequence(ctx context.Context) (uint64, int64, error) {
-	value, found, err := s.kv.Get(ctx, s.nextIDKey())
+	return s.entitySequenceAt(ctx, s.kv.Get)
+}
+
+func (s *Store) entitySequenceAt(ctx context.Context, get readKey) (uint64, int64, error) {
+	value, found, err := get(ctx, s.nextIDKey())
 	if err != nil || !found {
 		return 0, 0, err
 	}

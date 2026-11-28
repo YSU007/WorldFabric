@@ -16,6 +16,12 @@ import (
 )
 
 func TestNativeStickySLGMarchAndRetainedCamera(t *testing.T) {
+	t.Run("flat", func(t *testing.T) { testNativeStickySLGMarchAndRetainedCamera(t, false) })
+	t.Run("paged", func(t *testing.T) { testNativeStickySLGMarchAndRetainedCamera(t, true) })
+}
+
+func testNativeStickySLGMarchAndRetainedCamera(t *testing.T, paged bool) {
+	t.Helper()
 	c := startAuthorityCluster(t, func(config *mesh.Config) {
 		config.DurableStickyOwnership = true
 		config.SimulationMode = simulation.EventDriven
@@ -25,6 +31,7 @@ func TestNativeStickySLGMarchAndRetainedCamera(t *testing.T) {
 		config.EventTimerWorkCache = true
 		config.EventSettledWorkCache = true
 		config.EventDeadlineWorkIndex = true
+		config.EventDeadlinePagedProjection = paged
 		config.EventAnchoredPlans = true
 	})
 	_, store := failoverStore(t, c.config, []string{c.store})

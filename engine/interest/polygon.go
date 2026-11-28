@@ -8,10 +8,6 @@ import (
 	"distributed_world_engine/engine/foundation"
 )
 
-type polygonRing struct {
-	vertices []foundation.Vec2
-}
-
 // Polygon copies a ring of finite points. The boundary is included and the
 // interior uses the even-odd rule. The closing edge is implicit, and a repeated
 // final copy of the first vertex is accepted.
@@ -44,10 +40,10 @@ func Polygon(vertices []foundation.Vec2) (Region, error) {
 	if !hasArea {
 		return Region{}, ErrRegion
 	}
-	return Region{shape: polygon, bounds: bounds, ring: &polygonRing{vertices: slices.Clone(vertices)}}, nil
+	return Region{shape: polygon, bounds: bounds, detail: &regionDetail{vertices: slices.Clone(vertices)}}, nil
 }
 
-func (r *polygonRing) contains(p foundation.Vec2) bool {
+func (r *regionDetail) containsPolygon(p foundation.Vec2) bool {
 	inside := false
 	a := r.vertices[len(r.vertices)-1]
 	for _, b := range r.vertices {

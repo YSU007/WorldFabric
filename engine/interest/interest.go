@@ -19,6 +19,7 @@ const (
 	rectangle shape = iota + 1
 	circle
 	polygon
+	planarSlice
 )
 
 type Region struct {
@@ -26,7 +27,14 @@ type Region struct {
 	bounds foundation.Bounds
 	center foundation.Vec2
 	radius float64
-	ring   *polygonRing
+	detail *regionDetail
+}
+
+// Polygon and volume sections share this optional storage. Rectangles and
+// circles have no detail, and the Region value carries a single pointer.
+type regionDetail struct {
+	vertices []foundation.Vec2
+	section  func(foundation.Vec2) bool
 }
 
 func Rectangle(bounds foundation.Bounds) (Region, error) {
@@ -58,7 +66,9 @@ func (r Region) Contains(p foundation.Vec2) bool {
 	case circle:
 		return math.Hypot(p.X-r.center.X, p.Y-r.center.Y) <= r.radius
 	case polygon:
-		return r.ring.contains(p)
+		return r.detail.containsPolygon(p)
+	case planarSlice:
+		return r.detail.section(p)
 	default:
 		return true
 	}

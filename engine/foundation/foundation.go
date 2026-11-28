@@ -1,4 +1,4 @@
-// Package foundation defines identities, logical time, and two-dimensional geometry.
+// Package foundation defines identities, logical time, and spatial geometry.
 package foundation
 
 import (

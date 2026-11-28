@@ -255,7 +255,7 @@ def run(mode, output, operator):
         gateway_proc = services.enter_context(capacity.process(
             [str(BIN / "gatewayd"), "-mesh", str(config), "-worlds", ingress, "-listen", ports[6],
              "-join-token", join], output / "gateway.log"))
-        ready.append((gateway_proc, gateway + "/readyz"))
+        ready.append((gateway_proc, gateway + "/healthz"))
         capacity.wait_ready(ready)
         operator["source_pid"] = workers[source].process.pid
         marker = data / "load-start"

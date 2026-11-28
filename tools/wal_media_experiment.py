@@ -19,6 +19,7 @@ WAL_BYTES = 2 * 1024**3
 SLG_SIZES = {"intermediate": (10_000, 1_000, 600), "standard": (100_000, 10_000, 3600)}
 SLG_CAMERAS = 5_000
 SLG_WORKERS = 8
+MAX_SLG_WORK_CACHE_ROWS = 16_384
 SLG_DURATION = 180
 SLG_ROUND_INTERVAL = 60
 
@@ -112,9 +113,9 @@ def stage_fixture(src, root, etcd, *, extra_commands=None):
     return fixture
 
 
-def slg_capacity_args(size):
+def slg_capacity_args(size, work_cache_rows=0):
     static, troops, timeout = SLG_SIZES[size]
-    return [
+    args = [
         "--output", "/evidence/capacity", "--scenarios", "slg", "--workers", str(SLG_WORKERS),
         "--etcd-members", "3", "--etcd-wal-root", WAL, "--entities", str(static + troops),
         "--observers", str(SLG_CAMERAS), "--movers", str(troops), "--duration", f"{SLG_DURATION}s",
@@ -124,9 +125,13 @@ def slg_capacity_args(size):
         "--min-worker-tick-hz", "18", "--seed", "42", "--timeout", str(timeout), "--slg-distribution", "zoom",
         "--etcd-sample-ms", "2000", "--process-sample-ms", "2000",
     ]
+    if work_cache_rows:
+        args.extend(("--work-cache-rows", str(work_cache_rows)))
+    return args
 
 
-def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backend_bytes=None, slg_size=None):
+def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backend_bytes=None,
+             slg_size=None, work_cache_rows=0):
     evidence = root / label
     evidence.mkdir(mode=0o700)
     memory = label.startswith("B")
@@ -170,7 +175,7 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
     scenario = "mmo"
     if mode == "durable-slg":
         scenario, workers = "slg", str(SLG_WORKERS)
-        args = slg_capacity_args(slg_size)
+        args = slg_capacity_args(slg_size, work_cache_rows)
         _, _, bot_timeout = SLG_SIZES[slg_size]
     if retention_seconds is not None:
         args.extend(("--etcd-retention-seconds", str(retention_seconds)))
@@ -212,11 +217,15 @@ def main():
                         required=True)
     parser.add_argument("--slg-size", choices=SLG_SIZES,
                         help="required for durable-slg; 5,000 cameras and 10,000/1,000 or 100,000/10,000 static/troops")
+    parser.add_argument("--work-cache-rows", type=int, default=0,
+                        help="optional revisioned Worker cache limit for durable-slg")
     parser.add_argument("--etcd-retention-seconds", type=int, help="periodic history retention for every voter")
     parser.add_argument("--etcd-quota-backend-bytes", type=int, help="storage quota for each disposable voter")
     args = parser.parse_args()
     if (args.mode == "durable-slg") != (args.slg_size is not None):
         parser.error("--slg-size is required with and exclusive to --mode durable-slg")
+    if not 0 <= args.work_cache_rows <= MAX_SLG_WORK_CACHE_ROWS or (args.work_cache_rows and not args.slg_size):
+        parser.error("--work-cache-rows requires durable-slg and must be between 0 and 16384")
     if args.etcd_retention_seconds is not None and args.etcd_retention_seconds <= 0:
         parser.error("--etcd-retention-seconds must be positive")
     if args.etcd_quota_backend_bytes is not None and args.etcd_quota_backend_bytes <= 0:
@@ -229,7 +238,8 @@ def main():
               "durable-slg": ("A1",)}
     for label in labels[args.mode]:
         run_case(fixture, root, label, args.mode, retention_seconds=args.etcd_retention_seconds,
-                 quota_backend_bytes=args.etcd_quota_backend_bytes, slg_size=args.slg_size)
+                 quota_backend_bytes=args.etcd_quota_backend_bytes, slg_size=args.slg_size,
+                 work_cache_rows=args.work_cache_rows)
 
 
 if __name__ == "__main__":

@@ -168,7 +168,7 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
 
 def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
                       etcd_leader_read_preference=False, durable_motion_ack_velocity=False,
-                      durable_sticky_ownership=False):
+                      durable_sticky_ownership=False, sticky_motion_marker_watch=False):
     workers, entities, movers, length, rounds, parallelism = (
         ("4", "512", "32", "20s", "2s", "8") if mode == "pilot"
         else ("8", "5000", "256", "60s" if mode == "formal" else "120s", "5s", "16"))
@@ -200,6 +200,8 @@ def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
         args.append("--durable-motion-ack-velocity")
     if durable_sticky_ownership:
         args.append("--durable-sticky-ownership")
+    if sticky_motion_marker_watch:
+        args.append("--sticky-motion-marker-watch")
     return args
 
 
@@ -208,9 +210,11 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
              event_work_marker_departures=False, event_timer_work_cache=False, event_settled_work_cache=False,
              durable_event_timer_transfer=False, etcd_leader_read_preference=False, event_work_marker_watch=False,
              event_anchored_plans=False, durable_motion_ack_velocity=False, event_deadline_work_index=False,
-             durable_event_timer_activation=False, durable_sticky_ownership=False):
+             durable_event_timer_activation=False, durable_sticky_ownership=False, sticky_motion_marker_watch=False):
     if durable_sticky_ownership and mode not in ("durable-slg", "durable-cross-10k"):
         raise ValueError("--durable-sticky-ownership requires durable-slg or durable-cross-10k")
+    if sticky_motion_marker_watch and (mode != "durable-cross-10k" or not durable_sticky_ownership):
+        raise ValueError("--sticky-motion-marker-watch requires durable-cross-10k and --durable-sticky-ownership")
     if event_timer_work_cache and (mode != "durable-slg" or not event_work_marker_delta):
         raise ValueError("--event-timer-work-cache requires durable-slg and --event-work-marker-delta")
     if event_settled_work_cache and (mode != "durable-slg" or not event_timer_work_cache):
@@ -266,7 +270,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
         args = mmo_capacity_args(mode, retention_seconds=retention_seconds, quota_backend_bytes=quota_backend_bytes,
                                  etcd_leader_read_preference=etcd_leader_read_preference,
                                  durable_motion_ack_velocity=durable_motion_ack_velocity,
-                                 durable_sticky_ownership=durable_sticky_ownership)
+                                 durable_sticky_ownership=durable_sticky_ownership,
+                                 sticky_motion_marker_watch=sticky_motion_marker_watch)
         workers = args[args.index("--workers") + 1]
         bot_timeout = int(args[args.index("--timeout") + 1])
     (evidence / "command.json").write_text(json.dumps([*command, *args], indent=2) + "\n")
@@ -325,6 +330,8 @@ def main():
                         help="enable read-only timer handoff notification for durable-slg")
     parser.add_argument("--durable-sticky-ownership", action="store_true",
                         help="retain authority during movement for durable-slg or durable-cross-10k")
+    parser.add_argument("--sticky-motion-marker-watch", action="store_true",
+                        help="prove 10k sticky MMO motion markers from a bounded etcd Watch")
     parser.add_argument("--event-anchored-plans", action="store_true",
                         help="enable the anchored plan fast path for durable-slg")
     parser.add_argument("--slg-troop-parallelism", type=int, choices=range(1, 33), default=0, metavar="1–32",
@@ -359,6 +366,8 @@ def main():
         parser.error("--durable-event-timer-activation requires --durable-event-timer-transfer")
     if args.durable_sticky_ownership and args.mode not in ("durable-slg", "durable-cross-10k"):
         parser.error("--durable-sticky-ownership requires durable-slg or durable-cross-10k")
+    if args.sticky_motion_marker_watch and (args.mode != "durable-cross-10k" or not args.durable_sticky_ownership):
+        parser.error("--sticky-motion-marker-watch requires durable-cross-10k and --durable-sticky-ownership")
     if args.event_anchored_plans and not args.slg_size:
         parser.error("--event-anchored-plans requires durable-slg")
     if args.slg_troop_parallelism and not args.slg_size:
@@ -392,7 +401,8 @@ def main():
                  durable_motion_ack_velocity=args.durable_motion_ack_velocity,
                  event_deadline_work_index=args.event_deadline_work_index,
                  durable_event_timer_activation=args.durable_event_timer_activation,
-                 durable_sticky_ownership=args.durable_sticky_ownership)
+                 durable_sticky_ownership=args.durable_sticky_ownership,
+                 sticky_motion_marker_watch=args.sticky_motion_marker_watch)
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+from argparse import Namespace
 from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 from decimal import Decimal
@@ -8,15 +9,68 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import capacity
 import verify_wal_media as verify
 import wal_media_experiment as driver
 
 
 MODE = "durable-cross-10k"
 FLAG = "--durable-sticky-ownership"
+WATCH = "--sticky-motion-marker-watch"
 
 
 class StickyMMOCapacityTests(unittest.TestCase):
+    def test_marker_watch_changes_only_the_requested_policy(self):
+        settings = Namespace(world_size=64, chunk_size=16, tick_hz=20, durable_sticky_ownership=True)
+        self.assertNotIn('sticky_motion_marker_watch', capacity.mesh_config(2, 'mmo', settings))
+        settings.sticky_motion_marker_watch = True
+        self.assertIs(capacity.mesh_config(2, 'mmo', settings)['sticky_motion_marker_watch'], True)
+        self.assertNotIn('sticky_motion_marker_watch', capacity.mesh_config(2, 'slg', settings))
+
+        control = driver.mmo_capacity_args(MODE, durable_sticky_ownership=True)
+        watch = driver.mmo_capacity_args(MODE, durable_sticky_ownership=True, sticky_motion_marker_watch=True)
+        self.assertEqual(watch, [*control, WATCH])
+        verify.check_cross_10k_command(watch, {}, {}, True, marker_watch=True)
+        for bad in (control, [*watch, WATCH]):
+            with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                verify.check_cross_10k_command(bad, {}, {}, True, marker_watch=True)
+
+    def test_marker_watch_requires_sticky_modes_before_loading_evidence(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'out'
+            cases = (
+                (capacity.main, ['capacity', '--output', str(root), '--scenarios', 'slg', WATCH]),
+                (driver.main, ['driver', '--source', tmp, '--etcd', str(root), '--output', str(root), '--mode', MODE, WATCH]),
+                (verify.main, ['verify', tmp, str(root), 'A1', '--mode', MODE, WATCH]),
+            )
+            for entry, args in cases:
+                with self.subTest(entry=entry.__module__):
+                    with (patch('sys.argv', args), redirect_stderr(StringIO()) as stderr,
+                          self.assertRaises(SystemExit) as raised):
+                        entry()
+                    self.assertEqual(raised.exception.code, 2)
+                    self.assertIn(WATCH + ' requires', stderr.getvalue())
+                    self.assertFalse(root.exists())
+
+    def test_watch_counters_start_late_and_never_reset(self):
+        samples = [
+            {'work_tick_marker_delta': {'full_rows': 90}},
+            {'work_tick_marker_delta': {'full_rows': 180}, 'work_tick_marker_watch': {
+                'attempted_reads': 1, 'proved_reads': 0, 'fallback_reads': 1, 'events': 0, 'deletes': 0}},
+            {'work_tick_marker_delta': {'full_rows': 180}, 'work_tick_marker_watch': {
+                'attempted_reads': 2, 'proved_reads': 1, 'fallback_reads': 1, 'events': 3, 'deletes': 1}},
+        ]
+        self.assertEqual(verify.motion_marker_samples(samples, 'node-0'), {
+            'full_rows': 90, 'watch': {'attempted_reads': 2, 'proved_reads': 1, 'fallback_reads': 1,
+                                       'events': 3, 'deletes': 1}})
+        gone = deepcopy(samples)
+        del gone[-1]['work_tick_marker_watch']
+        with self.assertRaisesRegex(ValueError, 'missing or invalid Watch counter'):
+            verify.motion_marker_samples(gone, 'node-0')
+        samples[-1]['work_tick_marker_watch']['attempted_reads'] = 0
+        with self.assertRaisesRegex(ValueError, 'Watch attempted_reads reset'):
+            verify.motion_marker_samples(samples, 'node-0')
+
     def test_launch_changes_only_sticky_option(self):
         with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
             arms = []

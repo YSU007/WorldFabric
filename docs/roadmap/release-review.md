@@ -109,4 +109,6 @@
 
 - 排序修复后重新运行标准 SLG，首轮完整，正式窗口 Worker Tick 失败为零。最慢成功节拍为 1.837 Hz，固定供给与节拍门槛仍未通过。 [修复复测](../benchmark/phase-9-linux-slg-standard-corrected.md)
 
+- 迁出标记缺席证明在中档 Linux SLG 对照中减少完整回读，两组均通过节拍和固定供给。该开关保留精确规范行读取，规模扩大后的收益待核验。 [迁出证明对照](../benchmark/phase-9-linux-event-marker-departures.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

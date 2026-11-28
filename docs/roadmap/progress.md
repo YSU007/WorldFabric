@@ -1328,3 +1328,16 @@
 | Known Limitations | 中档容量仅一对样本，候选留在研究分支。 |
 | Risks | 复制切片的成本随 Worker 投影大小增长。全尺寸主要 Worker 成本仍为工作采样与实体任务。 |
 | Next Phase | 在同一存储修订显式证明预计迁出标记的缺席，复测完整回退比例。 |
+
+### Phase 9 · 跨区迁出标记缺席证明
+
+| 项 | 结果 |
+|---|---|
+| Completed | 原生跨区 SLG 抵达和 Linux 中档对照通过。 |
+| Code Changes | 增加显式迁出探测及完整回读指标。 |
+| Architecture Decisions | 确认移交提供候选，只有同修订精确键缺席才能移除，原有总数和权威校验仍应用。 |
+| Test Results | 跨区抵达、复入、未知等量删增、探测上限及竞态通过。 发布树的全量普通、竞态、静态检查、模糊测试、示例、Go 1.23 定向回归和 89 项 Python 测试通过。 |
+| Benchmark Results | 两组均完成三轮。完整回读由 1,030 次变为零，启用组证明 1,047 个候选键确实缺席。 [完整结果](../benchmark/phase-9-linux-event-marker-departures.md) |
+| Known Limitations | 执行的是本机中档对照。110,000 实体与独立物理故障域仍需验证。 |
+| Risks | 精确规范记录读取仍随事件负载增长，未知删除保留完整回退。 |
+| Next Phase | 核验事件到期工作集和规范记录读取成本，保持现有供给与节拍门槛。 |

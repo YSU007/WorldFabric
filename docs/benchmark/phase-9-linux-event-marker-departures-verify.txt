@@ -1,0 +1,227 @@
+=== RUN   TestEventMarkerDepartureProbeBudget
+--- PASS: TestEventMarkerDepartureProbeBudget (0.02s)
+=== RUN   TestEventMarkerDepartureProofAndUnknownReplacement
+=== RUN   TestEventMarkerDepartureProofAndUnknownReplacement/confirmed_departure
+=== RUN   TestEventMarkerDepartureProofAndUnknownReplacement/departed_and_returned_before_sampling
+=== RUN   TestEventMarkerDepartureProofAndUnknownReplacement/unwitnessed_deletion_balanced_by_creation
+--- PASS: TestEventMarkerDepartureProofAndUnknownReplacement (0.00s)
+    --- PASS: TestEventMarkerDepartureProofAndUnknownReplacement/confirmed_departure (0.00s)
+    --- PASS: TestEventMarkerDepartureProofAndUnknownReplacement/departed_and_returned_before_sampling (0.00s)
+    --- PASS: TestEventMarkerDepartureProofAndUnknownReplacement/unwitnessed_deletion_balanced_by_creation (0.00s)
+=== RUN   TestEventMarkerUnionMatchesCurrentSet
+--- PASS: TestEventMarkerUnionMatchesCurrentSet (0.00s)
+=== RUN   TestEventMarkerDeltaRetainsCompleteInventoryBeyondOnePage
+--- PASS: TestEventMarkerDeltaRetainsCompleteInventoryBeyondOnePage (0.03s)
+=== RUN   TestEventMarkerDeltaOrdersMixedWidthTimerMarkersByEntity
+--- PASS: TestEventMarkerDeltaOrdersMixedWidthTimerMarkersByEntity (0.00s)
+=== RUN   TestEventMarkerDeltaRejectsDuplicateDecodedIDs
+--- PASS: TestEventMarkerDeltaRejectsDuplicateDecodedIDs (0.00s)
+=== RUN   TestEventMarkerDeltaRefreshesControlsAfterLaterCanonicalRead
+--- PASS: TestEventMarkerDeltaRefreshesControlsAfterLaterCanonicalRead (0.00s)
+=== RUN   TestEventMarkerDeltaFallbackRejectsAnOlderCompleteHorizon
+--- PASS: TestEventMarkerDeltaFallbackRejectsAnOlderCompleteHorizon (0.00s)
+=== RUN   TestEventMarkerDeltaNoExactFallbackRechecksIncarnation
+--- PASS: TestEventMarkerDeltaNoExactFallbackRechecksIncarnation (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	0.732s
+=== RUN   TestEtcdPrefixChangesNativeWideStableAndLimited
+--- PASS: TestEtcdPrefixChangesNativeWideStableAndLimited (0.95s)
+PASS
+ok  	distributed_world_engine/internal/authoritykv	1.204s
+=== RUN   TestDurableTickSkipsFutureTimerUntilDue
+--- PASS: TestDurableTickSkipsFutureTimerUntilDue (0.00s)
+=== RUN   TestTickHandoffReconcilesACommittedMoveReplacedByItsReturn
+--- PASS: TestTickHandoffReconcilesACommittedMoveReplacedByItsReturn (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	1.105s
+=== RUN   TestConfigEventWorkMarkerDeltaRequiresRevisionedEventMode
+--- PASS: TestConfigEventWorkMarkerDeltaRequiresRevisionedEventMode (0.00s)
+PASS
+ok  	distributed_world_engine/protocol/mesh	1.927s
+=== RUN   TestNativeSLGArrivalProvesSourceMarkerDeparture
+    event_marker_departure_test.go:78: durable SLG handoff retired the source marker with 1 exact probe(s), 1 absence(s), 0 complete fallbacks
+--- PASS: TestNativeSLGArrivalProvesSourceMarkerDeparture (2.88s)
+PASS
+ok  	distributed_world_engine/tests/distributed	4.417s
+=== RUN   TestEventMarkerDepartureProbeBudget
+--- PASS: TestEventMarkerDepartureProbeBudget (0.22s)
+=== RUN   TestEventMarkerDepartureProofAndUnknownReplacement
+=== RUN   TestEventMarkerDepartureProofAndUnknownReplacement/confirmed_departure
+=== RUN   TestEventMarkerDepartureProofAndUnknownReplacement/departed_and_returned_before_sampling
+=== RUN   TestEventMarkerDepartureProofAndUnknownReplacement/unwitnessed_deletion_balanced_by_creation
+--- PASS: TestEventMarkerDepartureProofAndUnknownReplacement (0.01s)
+    --- PASS: TestEventMarkerDepartureProofAndUnknownReplacement/confirmed_departure (0.00s)
+    --- PASS: TestEventMarkerDepartureProofAndUnknownReplacement/departed_and_returned_before_sampling (0.00s)
+    --- PASS: TestEventMarkerDepartureProofAndUnknownReplacement/unwitnessed_deletion_balanced_by_creation (0.00s)
+=== RUN   TestEventMarkerUnionMatchesCurrentSet
+--- PASS: TestEventMarkerUnionMatchesCurrentSet (0.00s)
+=== RUN   TestEventMarkerDeltaRetainsCompleteInventoryBeyondOnePage
+--- PASS: TestEventMarkerDeltaRetainsCompleteInventoryBeyondOnePage (0.36s)
+=== RUN   TestEventMarkerDeltaOrdersMixedWidthTimerMarkersByEntity
+--- PASS: TestEventMarkerDeltaOrdersMixedWidthTimerMarkersByEntity (0.00s)
+=== RUN   TestEventMarkerDeltaRejectsDuplicateDecodedIDs
+--- PASS: TestEventMarkerDeltaRejectsDuplicateDecodedIDs (0.00s)
+=== RUN   TestEventMarkerDeltaRefreshesControlsAfterLaterCanonicalRead
+--- PASS: TestEventMarkerDeltaRefreshesControlsAfterLaterCanonicalRead (0.00s)
+=== RUN   TestEventMarkerDeltaFallbackRejectsAnOlderCompleteHorizon
+--- PASS: TestEventMarkerDeltaFallbackRejectsAnOlderCompleteHorizon (0.00s)
+=== RUN   TestEventMarkerDeltaNoExactFallbackRechecksIncarnation
+--- PASS: TestEventMarkerDeltaNoExactFallbackRechecksIncarnation (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	2.121s
+=== RUN   TestEtcdPrefixChangesNativeWideStableAndLimited
+--- PASS: TestEtcdPrefixChangesNativeWideStableAndLimited (1.04s)
+PASS
+ok  	distributed_world_engine/internal/authoritykv	3.434s
+testing: warning: no tests to run
+PASS
+ok  	distributed_world_engine/internal/meshnode	1.930s [no tests to run]
+=== RUN   TestConfigEventWorkMarkerDeltaRequiresRevisionedEventMode
+--- PASS: TestConfigEventWorkMarkerDeltaRequiresRevisionedEventMode (0.00s)
+PASS
+ok  	distributed_world_engine/protocol/mesh	3.222s
+=== RUN   TestNativeSLGArrivalProvesSourceMarkerDeparture
+    event_marker_departure_test.go:78: durable SLG handoff retired the source marker with 1 exact probe(s), 1 absence(s), 0 complete fallbacks
+--- PASS: TestNativeSLGArrivalProvesSourceMarkerDeparture (3.02s)
+PASS
+ok  	distributed_world_engine/tests/distributed	5.848s
+................................................................................A1 started (volume)
+A1 exited 1
+.........
+----------------------------------------------------------------------
+Ran 89 tests in 0.095s
+
+OK
+same staged binary hashes and effective arguments, one deliberate treatment flag
+off attempted 28771 proved 27741 fallbacks 1030 full rows 1413155 checked 0 proved absent 0
+off pass True rounds 3 min_Hz 19.981494436 first {'launch': (1000, 0, 3033524202), 'poll': (1000, 0, 155530425), 'cameras': (5001, 0, 104442056)}
+off launch_total {'attempts': 1422, 'errors': 0, 'successful_per_second': '7.9', 'error_rate': 0, 'latency_ns': {'p50': 24159246, 'p95': 39531970, 'p99': 48532105, 'p99_9': 119512688, 'max': 123835905}} arrivals 958 pending 464
+on attempted 28732 proved 28732 fallbacks 0 full rows 0 checked 1047 proved absent 1047
+on pass True rounds 3 min_Hz 19.988868580 first {'launch': (1000, 0, 2760655096), 'poll': (1000, 0, 148173718), 'cameras': (5001, 0, 108244417)}
+on launch_total {'attempts': 1423, 'errors': 0, 'successful_per_second': '7.905555555555556', 'error_rate': 0, 'latency_ns': {'p50': 22724801, 'p95': 34303895, 'p99': 39454720, 'p99_9': 43356359, 'max': 47425190}} arrivals 958 pending 465
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1422 errors 0 arrivals 958 pending 464
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.997983032 Hz, 3597 successful ticks, 0 failed ticks
+node-1 19.997991726 Hz, 3597 successful ticks, 0 failed ticks
+node-2 19.992481900 Hz, 3596 successful ticks, 0 failed ticks
+node-3 19.998104282 Hz, 3597 successful ticks, 0 failed ticks
+node-4 20.003677597 Hz, 3598 successful ticks, 0 failed ticks
+node-5 19.992572744 Hz, 3596 successful ticks, 0 failed ticks
+node-6 19.992599500 Hz, 3596 successful ticks, 0 failed ticks
+node-7 19.981494436 Hz, 3594 successful ticks, 0 failed ticks
+slowest 19.981494436 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 39b3e7f3158a6e6d7a5f76463b1706fed2f83f9a657bd816598bc0461f663e4a
+bot-schedule.json 5b138b5525d8a5ee405aa13dad5202a57c0bf610b3101cf06bd23e12ddfd8082
+worker-cadence.json 5aed4db0aaa5d50941a80866989d0f58afed19b501b024c82915063afccfa435
+worker-ticks.jsonl b16731e82986b325f7057a70ad3dd275ec081fde0370a416708e4fe26eb10b42
+etcd-layout.json a5f1575ba24b8128dabeee3181f642d6f59cd6d60470708f41bba95310ea448b
+resource-samples.jsonl d0af6b278ad21f8ce2b0f9b32d8a47b56ba4a18820ad866c57cf175eabe1f2ae
+resource-observation.json 4db0166bdf6a4dd9d3bd8355a45e9af338b3c1ec110849da749753b82e68c121
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1423 errors 0 arrivals 958 pending 465
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.994426511 Hz, 3591 successful ticks, 0 failed ticks
+node-1 19.999997671 Hz, 3592 successful ticks, 0 failed ticks
+node-2 19.988914490 Hz, 3590 successful ticks, 0 failed ticks
+node-3 20.000082585 Hz, 3592 successful ticks, 0 failed ticks
+node-4 20.000032694 Hz, 3592 successful ticks, 0 failed ticks
+node-5 20.000000483 Hz, 3592 successful ticks, 0 failed ticks
+node-6 19.999997180 Hz, 3592 successful ticks, 0 failed ticks
+node-7 19.988868580 Hz, 3590 successful ticks, 0 failed ticks
+slowest 19.988868580 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 080b1d6f956b771ee865ff89424e3e7040264c8c3cdeb708348587f2907b60e3
+bot-schedule.json d3785dd1b1a0c3eca5599c9009c40c1dd7a61bbe1299dd6ef52ed51cee943014
+worker-cadence.json 890132250e2d5d4eea170fcc5e4b727e6e29b37c0471aa6c0fd1d7000e21ddb4
+worker-ticks.jsonl eacd633d6502d63a4256ee97dc1d7433c7950780873ce1639f58b90c7de01c50
+etcd-layout.json 5a720138d6d4eacdec246fe0b2307a79443592a9efbb1419f2909c70418fdf8e
+resource-samples.jsonl 835106f4db69edb05c5f57d2927c6b2a962a41acceafa6ee0200683f150fa8eb
+resource-observation.json f0fb86ec5b986035473a0ba5310ca771129100788553b87411d8976ebeca128b
+same-window worker marker totals
+work_tick_items:canonical_requested_keys 3404281
+work_tick_items:canonical_requests 56004
+work_tick_items:canonical_values 3404281
+work_tick_items:marker_rows 39559971
+work_tick_marker_delta:attempted_reads 28771
+work_tick_marker_delta:changed_rows 2236
+work_tick_marker_delta:departure_checks 0
+work_tick_marker_delta:departures_proved_absent 0
+work_tick_marker_delta:fallback_reads 1030
+work_tick_marker_delta:full_rows 1413155
+work_tick_marker_delta:proved_reads 27741
+process sample status captured recorded 12 targets
+bot {'max_rss_bytes': 34463744, 'observed_cpu_ns': 470000000, 'samples': 90}
+capacity-0 {'max_rss_bytes': 154505216, 'observed_cpu_ns': 55710000000, 'samples': 90}
+capacity-1 {'max_rss_bytes': 158990336, 'observed_cpu_ns': 57880000000, 'samples': 90}
+capacity-2 {'max_rss_bytes': 163602432, 'observed_cpu_ns': 55860000000, 'samples': 90}
+node-0 {'max_rss_bytes': 51232768, 'observed_cpu_ns': 14610000000, 'samples': 90}
+node-1 {'max_rss_bytes': 25505792, 'observed_cpu_ns': 19510000000, 'samples': 90}
+node-2 {'max_rss_bytes': 26427392, 'observed_cpu_ns': 19990000000, 'samples': 90}
+node-3 {'max_rss_bytes': 25640960, 'observed_cpu_ns': 18260000000, 'samples': 90}
+node-4 {'max_rss_bytes': 25755648, 'observed_cpu_ns': 19640000000, 'samples': 90}
+node-5 {'max_rss_bytes': 25473024, 'observed_cpu_ns': 18100000000, 'samples': 90}
+node-6 {'max_rss_bytes': 25772032, 'observed_cpu_ns': 18860000000, 'samples': 90}
+node-7 {'max_rss_bytes': 26005504, 'observed_cpu_ns': 18140000000, 'samples': 90}
+same-window worker marker totals
+work_tick_items:canonical_requested_keys 3404361
+work_tick_items:canonical_requests 55968
+work_tick_items:canonical_values 3404361
+work_tick_items:marker_rows 39506312
+work_tick_marker_delta:attempted_reads 28732
+work_tick_marker_delta:changed_rows 2197
+work_tick_marker_delta:departure_checks 1047
+work_tick_marker_delta:departures_proved_absent 1047
+work_tick_marker_delta:fallback_reads 0
+work_tick_marker_delta:full_rows 0
+work_tick_marker_delta:proved_reads 28732
+process sample status captured recorded 12 targets
+bot {'max_rss_bytes': 33542144, 'observed_cpu_ns': 470000000, 'samples': 90}
+capacity-0 {'max_rss_bytes': 153772032, 'observed_cpu_ns': 55700000000, 'samples': 90}
+capacity-1 {'max_rss_bytes': 148262912, 'observed_cpu_ns': 52820000000, 'samples': 90}
+capacity-2 {'max_rss_bytes': 152772608, 'observed_cpu_ns': 53800000000, 'samples': 90}
+node-0 {'max_rss_bytes': 53649408, 'observed_cpu_ns': 14850000000, 'samples': 90}
+node-1 {'max_rss_bytes': 26578944, 'observed_cpu_ns': 17720000000, 'samples': 90}
+node-2 {'max_rss_bytes': 26210304, 'observed_cpu_ns': 19840000000, 'samples': 90}
+node-3 {'max_rss_bytes': 26333184, 'observed_cpu_ns': 18330000000, 'samples': 90}
+node-4 {'max_rss_bytes': 26456064, 'observed_cpu_ns': 18440000000, 'samples': 90}
+node-5 {'max_rss_bytes': 26607616, 'observed_cpu_ns': 17810000000, 'samples': 90}
+node-6 {'max_rss_bytes': 26796032, 'observed_cpu_ns': 17230000000, 'samples': 90}
+node-7 {'max_rss_bytes': 26624000, 'observed_cpu_ns': 17940000000, 'samples': 90}
+
+Release tree full tests and compatibility
+go version go1.27.1 darwin/arm64
+go test ./...
+ok  	distributed_world_engine/tests/distributed	429.182s
+ok  	distributed_world_engine/tests/integration	(cached)
+go test -race ./...
+ok  	distributed_world_engine/tests/distributed	429.421s
+ok  	distributed_world_engine/tests/integration	(cached)
+go vet ./...
+Ran 89 tests in 0.093s
+OK
+go version go1.23.11 darwin/arm64
+ok  	distributed_world_engine/internal/authoritykv	8.542s
+ok  	distributed_world_engine/internal/authority	0.859s
+ok  	distributed_world_engine/internal/meshnode	1.399s
+ok  	distributed_world_engine/protocol/mesh	1.268s
+go run ./cmd/worldd
+go run ./examples/mmo_world
+go run ./examples/slg_world
+PASS
+ok  	distributed_world_engine/engine/movement	10.575s
+PASS
+ok  	distributed_world_engine/engine/spatial	11.471s
+PASS
+ok  	distributed_world_engine/engine/partition	10.586s
+PASS
+ok  	distributed_world_engine/engine/partition	10.308s
+PASS
+ok  	distributed_world_engine/internal/meshreplica	10.582s
+PASS
+ok  	distributed_world_engine/internal/authority	11.702s

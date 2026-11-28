@@ -67,6 +67,8 @@ Mesh 配置示例
 
 `work_cache_rows` 可在索引版本 2 上设为每 Worker 的冷记录行数上限。省略后使用 8,192 行，允许显式配置到 16,384 行，编码载荷仍限 16 MiB。运行时会继续完整处理候选集合和到期事件。标记返回量按范围键计数。后端树遍历成本需要单独测量。 [Linux 采样和容量证据](../benchmark/phase-9-linux-slg-standard-results.md)
 
+启用 `event_work_marker_delta` 后可以同时设置 `event_work_marker_departures`。每次最多探测 92 个刚确认迁出的标记。探测结果与范围、完整计数、成员和拓扑来自同一存储修订。候选只有在该快照中的工作键确实缺席时才从旧集合扣除，复入保留当前键。未知删除仍需完整分页采样。 [原生验证与容量对照](../benchmark/phase-9-linux-event-marker-departures.md)
+
 ## 回环存储读取基线
 
 在 Apple M4、darwin/arm64、Go 1.27.1 和原生 etcd 3.7.1 上测量一个活跃 owner 的读取。固定 128 条活跃和 4096 条冷记录，每条记录含 128 字节公开组件及 1024 字节私有组件。远程 owner 存在时，冷记录由其他 owner 分担。每项执行 5 次读取，独立运行 3 轮。下表为各轮平均耗时的中位数。 [原始基准输出](../benchmark/scoped-worker-scan-native.txt)

@@ -6,7 +6,7 @@
 
 本机当前组合以 `1011923af6431e4539af3b5fe941af6bfc3df838` 为验证源，已通过全库普通、竞态、静态检查、示例、模糊测试和 Go 1.23.0 构建。真实 Worker、网关和 etcd 的定向竞态验收覆盖边界 Ghost、动态节点生命周期、确认运动守卫及带原期限的 SLG 迁移。 [全库验证日志](../benchmark/phase-9-composed-release-verify.txt) · [原生组合](../benchmark/phase-9-worker-boundary-ghosts-native.txt)
 
-本机标准 SLG 完成 110,000 实体建档，固定发压完成两轮，最慢成功 Tick 为 3.054 Hz。10,000 实体 MMO 的运动确认守卫组完成计划输入，最慢成功 Tick 为 12.549 Hz。两类场景均未完成全部计划轮次，最慢 Worker 均低于 18 Hz 门槛。数值已用两种方式验证。独立物理节点、多故障域和生产 RPO/RTO 待部署环境验收。 [标准 SLG](../benchmark/phase-9-linux-slg-standard-v4-watch.md) · [10,000 实体 MMO](../benchmark/phase-9-mmo-motion-ack-velocity.md)
+本机标准 SLG 完成 110,000 实体建档及全部计划轮次，最慢成功 Tick 为 10.026 Hz，并记录 9 次 Worker Tick 失败。10,000 实体 MMO 的运动确认守卫组发满计划输入，最慢成功 Tick 为 12.549 Hz，完整轮次为 23/24。两类场景均低于 18 Hz 门槛。数值已用两种方式验证。独立物理节点、多故障域和生产 RPO/RTO 待部署环境验收。 [标准 SLG](../benchmark/phase-9-linux-slg-standard-deadline.md) · [10,000 实体 MMO](../benchmark/phase-9-mmo-motion-ack-velocity.md)
 
 | 验收项 | 当前证据 |
 |---|---|
@@ -138,3 +138,5 @@
 - 持久 EventDriven Worker 可显式启用只读目标激活。本机中档两组均通过固定供给和节拍，逐实体移交均值从 27.949 ms 降至 25.164 ms。真实 Worker 和 etcd 验证原回执与 Committed 修订保持一致。 [只读激活实测](../benchmark/phase-9-event-read-only-activation.md)
 
 - 持久 EventDriven Worker 可显式启用 V5 期限索引。直接读取到期和恢复候选，独立维护完整投影；原生竞态 Worker 验证离线升级与丢 Commit 应答后单次结算。本机中档两组完成固定发压，启用组轮次采样均值的中位数下降 36.347432%，逐实体移交均值增加 22.559343%。 [索引、窗口与故障证据](../benchmark/phase-9-event-deadline-linux.md)
+
+- 组合启用期限索引与只读激活后，标准 SLG 首次完成三轮固定供给，最慢 Worker 为 10.026 Hz。正式窗口记录标量 Ready 超时。逐实体移交和成功节拍仍需扩展。 [标准组合](../benchmark/phase-9-linux-slg-standard-deadline.md)

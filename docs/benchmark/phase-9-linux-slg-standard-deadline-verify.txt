@@ -1,0 +1,38 @@
+Composed standard source 4aedf2a1047d4d1bb7fd822565459539b845165c. Fixed-offer acceptance and strict successful-Tick acceptance are separately recorded.
+composed race started at 2026-11-28T17:29:57+0800
+standard started at 2026-11-28T17:30:27+0800
+A1 started (volume)
+A1 exited 1
+standard gate 1 at 2026-11-28T17:43:22+0800
+spawned 110000 discover=1, spawn_city=50000, spawn_resource=50000, spawn_troop=10000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 14043 errors 0 arrivals 10662 pending 3381
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 30000
+node-0 10.582364230 Hz, 1901 successful ticks, 0 failed ticks
+node-1 10.025759337 Hz, 1801 successful ticks, 3 failed ticks
+node-2 10.354259674 Hz, 1860 successful ticks, 1 failed ticks
+node-3 10.370985107 Hz, 1863 successful ticks, 1 failed ticks
+node-4 10.343150366 Hz, 1858 successful ticks, 2 failed ticks
+node-5 10.215118188 Hz, 1835 successful ticks, 0 failed ticks
+node-6 10.348725384 Hz, 1859 successful ticks, 1 failed ticks
+node-7 10.521337854 Hz, 1890 successful ticks, 1 failed ticks
+slowest 10.025759337 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json fe27131c2e675a22ac5adb27d9c78179bf09ac12016090f0cae2e4ba78b834a6
+bot-schedule.json 9b7389c98d10db5802ce2fff3a001d5ba1eda454550d47dd00c4a2eca1935dbe
+worker-cadence.json 263bf5c94fae6658e3f0a04d5c151f6b9491ac7257fd97195109a390c7fad0fd
+worker-ticks.jsonl 82f0733590dc2c68c7319b8710041d8858867e31c32b0401fba50fd39e58ea9d
+etcd-layout.json 87ce622550d7b6bb1d1b7808a1d2c63b5e702a1b8d65cd039f92438c80e335e6
+resource-samples.jsonl a46a0f0ce63fc1125f18330c46fc78d97e745924b57dd3eed1aa0e02095269e7
+resource-observation.json b90215eefc844e9db2f3e6fcdca528683891b9625cf00c68973b0974dea6d3e9
+Workload and deadline-index issues [] []
+Overall passed False observed Tick errors 9
+Min successful tick comparison 3.0536584336372592892333478872895065282152604506970 versus 10.025759337107783668320731750730236326763215928166; proportional change 2.283196059739
+Independent typed stage aggregation uses both adjacent deltas and endpoint deltas; fixture binary hashes recomputed from bytes.
+Bot latency march {'p50': 38494570, 'p95': 78819812, 'p99': 111582356, 'p99_9': 1085651001, 'max': 2026897520}
+Bot latency arrival_poll {'p50': 5141433, 'p95': 16031003, 'p99': 24694543, 'p99_9': 160589818, 'max': 1950084156}
+Bot latency camera_snapshot {'p50': 2021197616, 'p95': 2178912589, 'p99': 2178912589, 'p99_9': 2178912589, 'max': 2178912589}
+Bot latency camera_lod0 {'p50': 6125, 'p95': 15417, 'p99': 28583, 'p99_9': 86082, 'max': 1235285}
+Bot latency camera_lod1 {'p50': 1333, 'p95': 3959, 'p99': 8833, 'p99_9': 21083, 'max': 418998}
+Bot latency camera_lod2 {'p50': 51583, 'p95': 105624, 'p99': 167624, 'p99_9': 376832, 'max': 1125245}

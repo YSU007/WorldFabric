@@ -1653,3 +1653,16 @@
 | Known Limitations | 仅适用于持久 EventDriven。当前固定 18 Hz 与标准档生产容量仍需各自验收。 |
 | Risks | V5 增加计时器与迁移索引写入。需要停写升级。到期并发密度及逐实体移交耗时仍限制峰值。 |
 | Next Phase | 标准档验证时区分到期采样、实体任务和完整投影的负载。 |
+
+### Phase 9 · 期限调度和只读激活的标准 SLG
+
+| 项 | 结果 |
+|---|---|
+| Completed | 110,000 实体验证跨八个 Worker 的三轮固定供给。 |
+| Code Changes | 归档脚本、源码版本、正式窗口及独立验收证据。 |
+| Architecture Decisions | 候选、投影、业务交付和节拍分别测量。 |
+| Test Results | 精确组合通过原生竞态回归和 Go 静态检查。 |
+| Benchmark Results | 固定供给通过，最慢成功 Tick 为 10.026 Hz，18 Hz 未通过。 [标准档实测](../benchmark/phase-9-linux-slg-standard-deadline.md) |
+| Known Limitations | 正式窗口仍有 Ready 超时；物理多机验收待执行。 |
+| Risks | 逐实体移交成本限制热点处理。 |
+| Next Phase | 对比明确按目标成组的到期移交。 |

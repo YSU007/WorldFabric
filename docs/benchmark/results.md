@@ -228,3 +228,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 到期计时器只读激活的原生与中档 Linux 对照](phase-9-event-read-only-activation.md)
 
 [Phase 9 持久事件期限索引、库存刷新及结算延迟](phase-9-event-deadline-linux.md)
+
+[Phase 9 期限调度与只读激活的 Linux 标准 SLG](phase-9-linux-slg-standard-deadline.md)

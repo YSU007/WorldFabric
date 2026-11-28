@@ -17,9 +17,28 @@ type knownProjection struct {
 }
 
 type publishedProjection struct {
-	// Only the prefix within this length is published. An append may reuse
-	// unused capacity. Replacing or removing rows allocates fresh storage.
+	// Only the published slice lengths are visible. Appends may reuse
+	// spare capacity. Replacing or removing rows allocates fresh storage.
 	replicas []ghost.Replica
+	pages    []projectionPage
+}
+
+type projectionPage struct {
+	number   uint64
+	replicas []ghost.Replica
+}
+
+// A sparse V5 publication copies only the occupied ID ranges being changed.
+const projectionIDsPerPage = 256
+
+func projectionPageNumber(id foundation.EntityID) uint64 {
+	return uint64(id) / projectionIDsPerPage
+}
+
+func findProjectionPage(pages []projectionPage, number uint64) (int, bool) {
+	return slices.BinarySearchFunc(pages, number, func(page projectionPage, target uint64) int {
+		return cmp.Compare(page.number, target)
+	})
 }
 
 // hasLocalReplica is a routing hint from the last published projection.
@@ -29,7 +48,15 @@ func (n *Node) hasLocalReplica(id foundation.EntityID) bool {
 	if projected == nil {
 		return false
 	}
-	_, found := slices.BinarySearchFunc(projected.replicas, id, func(replica ghost.Replica, target foundation.EntityID) int {
+	replicas := projected.replicas
+	if projected.pages != nil {
+		position, found := findProjectionPage(projected.pages, projectionPageNumber(id))
+		if !found {
+			return false
+		}
+		replicas = projected.pages[position].replicas
+	}
+	_, found := slices.BinarySearchFunc(replicas, id, func(replica ghost.Replica, target foundation.EntityID) int {
 		return cmp.Compare(replica.View.ID, target)
 	})
 	return found
@@ -64,34 +91,21 @@ func (n *Node) installAt(records []authority.Record, indexed []foundation.Entity
 			return err
 		}
 	}
+	if n.config.EventDeadlinePagedProjection && indexed == nil && horizon == 0 {
+		return n.installProjectionPatch(records)
+	}
 	changed := false
 	for _, record := range records {
 		id := record.Authority.Entity
 		previous, found := n.known[id]
-		if record.Revision <= previous.revision || (!found && record.Revision <= n.scopeRevision) {
-			continue
+		next, accepted, err := n.nextKnownProjection(record, previous, found, horizon)
+		if err != nil {
+			return err
 		}
-		next := knownProjection{revision: record.Revision}
-		if n.owns(record) && !record.Deleted {
-			// Authority reads already validated the snapshot. A matching
-			// epoch and public version need no component copies.
-			if previous.replica != nil && previous.replica.Epoch == record.Authority.Epoch &&
-				previous.replica.View.Version == record.State.ViewVersion {
-				next.replica = previous.replica
-			} else {
-				view, err := record.State.PublicView()
-				if err != nil {
-					return err
-				}
-				next.replica = &ghost.Replica{Owner: n.member.Cell, Epoch: record.Authority.Epoch, View: view}
-				changed = true
-			}
-		} else if previous.replica != nil {
-			changed = true
-		} else if !found && horizon == 0 {
-			continue
+		if accepted {
+			n.known[id] = next
+			changed = changed || next.replica != previous.replica
 		}
-		n.known[id] = next
 	}
 	if horizon > n.scopeRevision {
 		// The complete indexed keyset excludes any prior owners already
@@ -122,8 +136,148 @@ func (n *Node) installAt(records []authority.Record, indexed []foundation.Entity
 	if err := n.feed.Publish(next.replicas); err != nil {
 		return err
 	}
+	if previous := n.projection.Load(); previous != nil && previous.pages != nil {
+		next.pages = makeProjectionPages(next.replicas)
+		next.replicas = nil
+	}
 	n.projection.Store(next)
 	return nil
+}
+
+func (n *Node) nextKnownProjection(record authority.Record, previous knownProjection, found bool, horizon int64) (knownProjection, bool, error) {
+	if record.Revision <= previous.revision || (!found && record.Revision <= n.scopeRevision) {
+		return knownProjection{}, false, nil
+	}
+	next := knownProjection{revision: record.Revision}
+	if !n.owns(record) || record.Deleted {
+		return next, found || horizon != 0, nil
+	}
+	// Authority reads already validated the snapshot. A matching epoch
+	// and public version need no component copies.
+	if previous.replica != nil && previous.replica.Epoch == record.Authority.Epoch &&
+		previous.replica.View.Version == record.State.ViewVersion {
+		next.replica = previous.replica
+		return next, true, nil
+	}
+	view, err := record.State.PublicView()
+	if err != nil {
+		return knownProjection{}, false, err
+	}
+	next.replica = &ghost.Replica{Owner: n.member.Cell, Epoch: record.Authority.Epoch, View: view}
+	return next, true, nil
+}
+
+// installProjectionPatch requires projectionMu. Sparse records have no
+// complete inventory horizon. Stage their net effects before changing either
+// the public feed or the local projection, preserving per-record revision order.
+func (n *Node) installProjectionPatch(records []authority.Record) error {
+	if len(records) == 0 {
+		return nil
+	}
+	pending := make(map[foundation.EntityID]knownProjection, len(records))
+	for _, record := range records {
+		id := record.Authority.Entity
+		previous, found := pending[id]
+		if !found {
+			previous, found = n.known[id]
+		}
+		next, accepted, err := n.nextKnownProjection(record, previous, found, 0)
+		if err != nil {
+			return err
+		}
+		if accepted {
+			pending[id] = next
+		}
+	}
+	var patch []mesh.ReplicaChange
+	for id, next := range pending {
+		if next.replica != n.known[id].replica {
+			patch = append(patch, mesh.ReplicaChange{ID: id, Replica: next.replica})
+		}
+	}
+	var next *publishedProjection
+	if len(patch) != 0 {
+		slices.SortFunc(patch, func(a, b mesh.ReplicaChange) int { return cmp.Compare(a.ID, b.ID) })
+		var previous []projectionPage
+		if snapshot := n.projection.Load(); snapshot != nil {
+			previous = snapshot.pages
+			if previous == nil {
+				previous = makeProjectionPages(snapshot.replicas)
+			}
+		}
+		pages, rebuiltPages, copiedRows := patchProjectionPages(previous, patch)
+		next = &publishedProjection{pages: pages}
+		if err := n.feed.ApplyChanges(patch); err != nil {
+			return err
+		}
+		n.load.eventProjection.observe(len(patch), rebuiltPages, copiedRows)
+	}
+	for id, projection := range pending {
+		n.known[id] = projection
+	}
+	if next != nil {
+		n.projection.Store(next)
+	}
+	return nil
+}
+
+func makeProjectionPages(replicas []ghost.Replica) []projectionPage {
+	pages := make([]projectionPage, 0, (len(replicas)+projectionIDsPerPage-1)/projectionIDsPerPage)
+	for len(replicas) != 0 {
+		number := projectionPageNumber(replicas[0].View.ID)
+		end := 1
+		for end < len(replicas) && projectionPageNumber(replicas[end].View.ID) == number {
+			end++
+		}
+		pages = append(pages, projectionPage{number: number, replicas: slices.Clone(replicas[:end])})
+		replicas = replicas[end:]
+	}
+	return pages
+}
+
+func patchProjectionPages(previous []projectionPage, patch []mesh.ReplicaChange) ([]projectionPage, int, int) {
+	next := make([]projectionPage, 0, len(previous))
+	var rebuiltPages, copiedRows int
+	for len(patch) != 0 {
+		number := projectionPageNumber(patch[0].ID)
+		end := 1
+		for end < len(patch) && projectionPageNumber(patch[end].ID) == number {
+			end++
+		}
+		at, found := findProjectionPage(previous, number)
+		next = append(next, previous[:at]...)
+		var rows []ghost.Replica
+		if found {
+			rows = previous[at].replicas
+			at++
+		}
+		merged := patchProjectionPage(rows, patch[:end])
+		rebuiltPages++
+		copiedRows += len(merged)
+		if len(merged) != 0 {
+			next = append(next, projectionPage{number: number, replicas: merged})
+		}
+		previous, patch = previous[at:], patch[end:]
+	}
+	return append(next, previous...), rebuiltPages, copiedRows
+}
+
+func patchProjectionPage(previous []ghost.Replica, patch []mesh.ReplicaChange) []ghost.Replica {
+	next := make([]ghost.Replica, 0, min(projectionIDsPerPage, len(previous)+len(patch)))
+	for _, change := range patch {
+		at, found := slices.BinarySearchFunc(previous, change.ID, func(replica ghost.Replica, id foundation.EntityID) int {
+			return cmp.Compare(replica.View.ID, id)
+		})
+		next = append(next, previous[:at]...)
+		if change.Replica != nil {
+			next = append(next, *change.Replica)
+		}
+		if found {
+			at++
+		}
+		previous = previous[at:]
+	}
+	return append(next, previous...)
 }
 
 // appendFreshProjection requires projectionMu. A fresh ID above the visible
@@ -133,12 +287,16 @@ func (n *Node) appendFreshProjection(record authority.Record) (bool, error) {
 	if _, known := n.known[id]; known || record.Revision <= n.scopeRevision || record.Deleted || !n.owns(record) {
 		return false, nil
 	}
-	var previous []ghost.Replica
-	if current := n.projection.Load(); current != nil {
-		previous = current.replicas
-		if len(previous) > 0 && id <= previous[len(previous)-1].View.ID {
-			return false, nil
+	current := n.projection.Load()
+	var tail []ghost.Replica
+	if current != nil {
+		tail = current.replicas
+		if len(current.pages) > 0 {
+			tail = current.pages[len(current.pages)-1].replicas
 		}
+	}
+	if len(tail) > 0 && id <= tail[len(tail)-1].View.ID {
+		return false, nil
 	}
 	view, err := record.State.PublicView()
 	if err != nil {
@@ -152,7 +310,18 @@ func (n *Node) appendFreshProjection(record authority.Record) (bool, error) {
 		return true, err
 	}
 	n.known[id] = knownProjection{revision: record.Revision, replica: &replica}
-	n.projection.Store(&publishedProjection{replicas: append(previous, replica)})
+	if current == nil || current.pages == nil {
+		n.projection.Store(&publishedProjection{replicas: append(tail, replica)})
+		return true, nil
+	}
+	pages := slices.Clone(current.pages)
+	number := projectionPageNumber(id)
+	if last := len(pages) - 1; last >= 0 && pages[last].number == number {
+		pages[last].replicas = append(pages[last].replicas, replica)
+	} else {
+		pages = append(pages, projectionPage{number: number, replicas: []ghost.Replica{replica}})
+	}
+	n.projection.Store(&publishedProjection{pages: pages})
 	return true, nil
 }
 
@@ -165,8 +334,18 @@ func (n *Node) localSelectedReplicas(selection mesh.ReplicaRequest) []ghost.Repl
 	if published == nil {
 		return nil
 	}
+	if published.pages == nil {
+		return appendMatchingReplicas(nil, published.replicas, selection)
+	}
 	var matches []ghost.Replica
-	for _, replica := range published.replicas {
+	for _, page := range published.pages {
+		matches = appendMatchingReplicas(matches, page.replicas, selection)
+	}
+	return matches
+}
+
+func appendMatchingReplicas(matches, rows []ghost.Replica, selection mesh.ReplicaRequest) []ghost.Replica {
+	for _, replica := range rows {
 		if selection.Matches(replica.View.Position, replica.View.Kind) {
 			matches = append(matches, replica.Clone())
 		}

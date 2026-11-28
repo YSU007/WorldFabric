@@ -93,15 +93,16 @@ type Config struct {
 	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
 
-	EventTimerWorkCache       bool `json:"event_timer_work_cache,omitempty"`
-	EventSettledWorkCache     bool `json:"event_settled_work_cache,omitempty"`
-	EventDeadlineWorkIndex    bool `json:"event_deadline_work_index,omitempty"`
-	EventWorkMarkerDepartures bool `json:"event_work_marker_departures,omitempty"`
-	EventWorkMarkerWatch      bool `json:"event_work_marker_watch,omitempty"`
-	DurableEventTimerTransfer bool `json:"durable_event_timer_transfer,omitempty"`
-	EtcdLeaderReadPreference  bool `json:"etcd_leader_read_preference,omitempty"`
-	EventAnchoredPlans        bool `json:"event_anchored_plans,omitempty"`
-	DurableMotionAckVelocity  bool `json:"durable_motion_ack_velocity,omitempty"`
+	EventTimerWorkCache          bool `json:"event_timer_work_cache,omitempty"`
+	EventSettledWorkCache        bool `json:"event_settled_work_cache,omitempty"`
+	EventDeadlineWorkIndex       bool `json:"event_deadline_work_index,omitempty"`
+	EventDeadlinePagedProjection bool `json:"event_deadline_paged_projection,omitempty"`
+	EventWorkMarkerDepartures    bool `json:"event_work_marker_departures,omitempty"`
+	EventWorkMarkerWatch         bool `json:"event_work_marker_watch,omitempty"`
+	DurableEventTimerTransfer    bool `json:"durable_event_timer_transfer,omitempty"`
+	EtcdLeaderReadPreference     bool `json:"etcd_leader_read_preference,omitempty"`
+	EventAnchoredPlans           bool `json:"event_anchored_plans,omitempty"`
+	DurableMotionAckVelocity     bool `json:"durable_motion_ack_velocity,omitempty"`
 
 	// BoundaryGhostMargin extends each durable Worker's replica interest outside its Cell.
 	BoundaryGhostMargin float64 `json:"boundary_ghost_margin,omitempty"`
@@ -195,6 +196,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.EventDeadlineWorkIndex && (!c.EventSettledWorkCache || c.SimulationMode != simulation.EventDriven) {
 		return nil, errors.New("event_deadline_work_index requires EventDriven simulation and event_settled_work_cache")
+	}
+	if c.EventDeadlinePagedProjection && !c.EventDeadlineWorkIndex {
+		return nil, errors.New("event_deadline_paged_projection requires event_deadline_work_index")
 	}
 	if c.DurableEventTimerTransfer && c.SimulationMode != simulation.EventDriven {
 		return nil, errors.New("durable_event_timer_transfer requires EventDriven simulation")

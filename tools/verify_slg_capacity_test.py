@@ -499,6 +499,76 @@ class SLGCapacityTest(unittest.TestCase):
                     verify.check_slg_storage(trial, trial, {}, 'intermediate', 10, 11,
                                              **arm, event_deadline_work_index=True)
 
+    def test_sticky_and_paged_policies_are_bound_independently(self):
+        v5 = {'event_work_marker_delta': True, 'event_timer_work_cache': True,
+              'event_settled_work_cache': True, 'event_deadline_work_index': True}
+        sticky = '--durable-sticky-ownership'
+        paged = '--event-deadline-paged-projection'
+        common = driver.slg_capacity_args('standard', **v5)
+        with tempfile.TemporaryDirectory() as temp:
+            trial = Path(temp)
+            (trial / 'etcd-layout.json').write_text('{}')
+            command = []
+            with (patch.object(verify.wal, 'check_cluster', return_value={}),
+                  patch.object(verify.wal, 'check_mounts', return_value=({}, command)),
+                  patch.object(verify.wal, 'storage_samples', return_value={})):
+                for sticky_on, paged_on in ((False, False), (True, False), (False, True), (True, True)):
+                    with self.subTest(sticky=sticky_on, paged=paged_on):
+                        settings = {'durable_sticky_ownership': sticky_on,
+                                    'event_deadline_paged_projection': paged_on}
+                        command[:] = driver.slg_capacity_args('standard', **v5, **settings)
+                        self.assertEqual(command, common + [flag for flag, enabled in
+                                                            ((sticky, sticky_on), (paged, paged_on)) if enabled])
+                        verify.check_slg_storage(trial, trial, {}, 'standard', 10, 11, **v5, **settings)
+                        for option in settings:
+                            wrong = {**settings, option: not settings[option]}
+                            with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                                verify.check_slg_storage(trial, trial, {}, 'standard', 10, 11, **v5, **wrong)
+
+    def test_paged_projection_binds_only_its_flag_and_in_window_metrics(self):
+        enabled = {'event_work_marker_delta': True, 'event_timer_work_cache': True,
+                   'event_settled_work_cache': True, 'event_deadline_work_index': True}
+        flag = '--event-deadline-paged-projection'
+        control = driver.slg_capacity_args('intermediate', **enabled)
+        treatment = driver.slg_capacity_args('intermediate', **enabled, event_deadline_paged_projection=True)
+        self.assertEqual(treatment, control + [flag])
+        with self.assertRaisesRegex(ValueError, f'{flag} requires'):
+            driver.slg_capacity_args('intermediate', event_deadline_paged_projection=True)
+        with tempfile.TemporaryDirectory() as temp:
+            capacity = Path(temp)
+            (capacity / 'etcd-layout.json').write_text('{}')
+            with (patch.object(verify.wal, 'check_cluster', return_value={}),
+                  patch.object(verify.wal, 'check_mounts', return_value=({}, treatment)),
+                  patch.object(verify.wal, 'storage_samples', return_value={})):
+                verify.check_slg_storage(capacity, capacity, {}, 'intermediate', 10, 11,
+                                         **enabled, event_deadline_paged_projection=True)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(capacity, capacity, {}, 'intermediate', 10, 11, **enabled)
+            samples = capacity / 'worker-ticks.jsonl'
+            counts = [
+                {'publications': 3, 'changes': 9, 'rebuilt_pages': 5, 'copied_rows': 100},
+                {'publications': 5, 'changes': 15, 'rebuilt_pages': 10, 'copied_rows': 213},
+            ]
+            rows = [{'worker': 'node-0', 'started_unix_ns': at, 'ended_unix_ns': at + 1,
+                     'event_projection_patch': value}
+                    for at, value in ((1, {}), (20, counts[0]), (80, counts[1]), (120, {}))]
+            def publish():
+                samples.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+            publish()
+            observed = verify.check_paged_projection(capacity, 10, 110, ['node-0'], True)
+            self.assertEqual(observed['workers']['node-0'],
+                             {'publications': 2, 'changes': 6, 'rebuilt_pages': 5, 'copied_rows': 113})
+            self.assertEqual(observed['issues'], [])
+            control_stats = verify.check_paged_projection(capacity, 10, 110, ['node-0'], False)
+            self.assertIn('node-0: paged projection metrics present in the control arm', control_stats['issues'])
+            rows[1].pop('event_projection_patch')
+            publish()
+            with self.assertRaisesRegex(ValueError, 'incomplete paged projection counters'):
+                verify.check_paged_projection(capacity, 10, 110, ['node-0'], True)
+            rows[2].pop('event_projection_patch')
+            publish()
+            self.assertEqual(verify.check_paged_projection(capacity, 10, 110, ['node-0'], False)['issues'], [])
+
     def test_deadline_attribution_uses_only_window_and_detects_wrong_arm(self):
         base = {'attempt': 4, 'success': 3, 'deadline_rows': 5, 'recovery_rows': 2,
                 'canonical_rows': 7, 'projection_attempt': 2, 'projection_success': 2}

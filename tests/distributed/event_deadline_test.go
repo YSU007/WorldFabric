@@ -18,6 +18,15 @@ import (
 )
 
 func TestNativeSLGDeadlineIndexUpholdsTimerAndInventoryAcrossUpgrade(t *testing.T) {
+	testNativeSLGDeadlineIndexAndProjection(t, false)
+}
+
+func TestNativeSLGDeadlinePagedProjectionPublishesCrossCellArrival(t *testing.T) {
+	testNativeSLGDeadlineIndexAndProjection(t, true)
+}
+
+func testNativeSLGDeadlineIndexAndProjection(t *testing.T, pages bool) {
+	t.Helper()
 	c := startAuthorityCluster(t, func(config *mesh.Config) {
 		config.SimulationMode = simulation.EventDriven
 		config.TickInterval = 50 * time.Millisecond
@@ -57,6 +66,7 @@ func TestNativeSLGDeadlineIndexUpholdsTimerAndInventoryAcrossUpgrade(t *testing.
 		}
 	}
 	c.config.EventDeadlineWorkIndex = true
+	c.config.EventDeadlinePagedProjection = pages
 	raw, err := json.Marshal(c.config)
 	if err != nil {
 		t.Fatal(err)
@@ -106,6 +116,17 @@ func TestNativeSLGDeadlineIndexUpholdsTimerAndInventoryAcrossUpgrade(t *testing.
 		}
 		return nil
 	})
+	if pages {
+		waitFor(t, c.ctx, "source publishes a sparse page patch after authority handoff", func(ctx context.Context) error {
+			const metric = "dwe_world_event_projection_patch_total"
+			published, err := nativeMotionStat(ctx, c.client, ops, metric+`{kind="publications"}`)
+			if err != nil || published == 0 {
+				return fmt.Errorf("paged publications: %d %v", published, err)
+			}
+			t.Logf("source published %d sparse page patch(es) after the handoff", published)
+			return nil
+		})
+	}
 	if len(arrived.Timers) != 0 {
 		t.Fatalf("canonical settlement retained the consumed deadline: %+v", arrived.Timers)
 	}

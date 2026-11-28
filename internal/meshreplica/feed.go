@@ -110,6 +110,66 @@ func (f *Feed) Publish(views []ghost.Replica) error {
 	return nil
 }
 
+// ApplyChanges publishes a sparse set of replacements and removals. IDs
+// must be strictly increasing. Unlisted views keep their previous values.
+// All changes share one sequence, and a rejected patch leaves no effects.
+func (f *Feed) ApplyChanges(patch []mesh.ReplicaChange) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.generation == "" {
+		return ErrInvalidFeed
+	}
+	changes := make([]revision, 0, len(patch))
+	var last foundation.EntityID
+	for _, item := range patch {
+		id := item.ID
+		if id <= last {
+			return fmt.Errorf("%w: unordered or duplicate entity %d", ErrInvalidFeed, id)
+		}
+		last = id
+		previous, exists := f.views[id]
+		change := revision{id: id, before: previous.View.Position, beforeKind: previous.View.Kind, hadBefore: exists}
+		if item.Replica == nil {
+			if exists {
+				changes = append(changes, change)
+			}
+			continue
+		}
+		incoming := *item.Replica
+		if incoming.View.ID != id || !incoming.Valid() {
+			return fmt.Errorf("%w: invalid entity %d", ErrInvalidFeed, id)
+		}
+		if exists {
+			advance, err := advances(previous, incoming)
+			if err != nil {
+				return fmt.Errorf("%w: entity %d: %w", ErrInvalidFeed, id, err)
+			}
+			if !advance {
+				continue
+			}
+		}
+		change.after, change.hasAfter = incoming.Clone(), true
+		changes = append(changes, change)
+	}
+	if len(changes) == 0 {
+		return nil
+	}
+	if f.sequence == math.MaxUint64 {
+		return fmt.Errorf("%w: sequence exhausted", ErrInvalidFeed)
+	}
+	for _, change := range changes {
+		if change.hasAfter {
+			f.views[change.id] = change.after
+		} else {
+			delete(f.views, change.id)
+		}
+	}
+	f.sequence++
+	f.remember(publication{sequence: f.sequence, changes: changes})
+	return nil
+}
+
 // Add publishes one previously absent replica without changing the rest of the
 // feed. It owns the added view and retains one changing publication.
 func (f *Feed) Add(view ghost.Replica) error {

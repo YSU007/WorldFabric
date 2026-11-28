@@ -11,11 +11,20 @@ import capacity
 
 class CapacitySLGPolicyTests(unittest.TestCase):
     def test_cache_flags_reach_durable_slg_configuration_and_report(self):
-        options = ((False, False, False, False, False), (True, False, False, False, False),
-                   (True, True, False, False, False), (True, True, True, False, False),
-                   (True, True, True, True, False), (True, True, True, True, True))
-        for timer, settled, deadline, watch, sticky in options:
-            with self.subTest(timer=timer, settled=settled, deadline=deadline, watch=watch, sticky=sticky), TemporaryDirectory() as tmp:
+        options = (
+            (False, False, False, False, False, False),
+            (False, False, False, False, True, False),
+            (True, False, False, False, False, False),
+            (True, True, False, False, False, False),
+            (True, True, True, False, False, False),
+            (True, True, True, True, False, False),
+            (True, True, True, True, True, False),
+            (True, True, True, True, False, True),
+            (True, True, True, True, True, True),
+        )
+        for timer, settled, deadline, watch, sticky, pages in options:
+            with (self.subTest(timer=timer, settled=settled, deadline=deadline, watch=watch,
+                               sticky=sticky, pages=pages), TemporaryDirectory() as tmp):
                 settings = []
                 output = Path(tmp) / "out"
                 args = ["capacity", "--output", str(output), "--workers", "1", "--scenarios", "slg",
@@ -30,6 +39,8 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                     args.append("--event-work-marker-watch")
                 if sticky:
                     args.append("--durable-sticky-ownership")
+                if pages:
+                    args.append("--event-deadline-paged-projection")
 
                 @contextmanager
                 def worker(command, _log):
@@ -54,7 +65,8 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                 expected = {"event_work_marker_delta": True}
                 for flag, enabled in (("event_timer_work_cache", timer), ("event_settled_work_cache", settled),
                                       ("event_deadline_work_index", deadline), ("event_work_marker_watch", watch),
-                                      ("durable_sticky_ownership", sticky)):
+                                      ("durable_sticky_ownership", sticky),
+                                      ("event_deadline_paged_projection", pages)):
                     if enabled:
                         self.assertIs(settings[0][flag], True)
                         expected[flag] = True

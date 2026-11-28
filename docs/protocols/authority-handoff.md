@@ -74,4 +74,6 @@ stateDiagram-v2
 
 目标仍持久化 Ready，提交继续在同一事务更新所有权、Epoch、新 Fence、状态、剩余计时器与业务回执。未知结果按原 MigrationID 查证，重复响应及恢复沿用原事务规则。该路径使用既有阶段编码。 [原生回归和容量对照](../benchmark/phase-9-direct-event-timer-transfer.md)
 
-`durable_event_timer_ready_batch` 是目标端 Ready 批处理实验开关，要求启用 `durable_event_timer_transfer`。受集群密钥保护的请求携带源身份和一组实体与 MigrationID。目标从同一线性一致快照校验当前成员、拓扑和每条封存的到期移交，再用一次有界事务持久化 Ready。一条陈旧记录会拒绝本批。协议支持按原 MigrationID 重试。结算、权威切换与激活仍由原流程完成，生产源端尚未接入批量请求。
+`durable_event_timer_ready_batch` 是默认关闭的实验开关，要求启用 `durable_event_timer_transfer`。每个源 Tick 按目标 incarnation 和几何版本聚合同一轮已封存的到期移交。成批窗口为 1 ms，组宽受原有并行工作槽和批处理上限限制。单条或已证实旧节点缺少端点时走逐实体 Ready。目标从同一线性一致快照校验当前成员、拓扑和每条移交，再用一次事务持久化 Ready。一条陈旧记录会拒绝本批。
+
+源端收到错误、丢失或格式无效的响应时核实各原 MigrationID。只有仍在 `Transferring` 且权威匹配的记录才逐条重发同一 ID。其余记录按持久阶段处理。Ready 批处理沿用已有结算、权威切换与激活。容量工具用 `--durable-event-timer-ready-batch` 选择实验并记录原始宽度、响应类别和成批等待。合法响应计数只代表已收到对端 ACK。

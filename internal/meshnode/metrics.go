@@ -61,6 +61,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	if n.config.DurableHandoffBatch {
 		c.writeHandoffBatchStageMetrics(out)
 	}
+	if n.config.DurableEventTimerReadyBatch {
+		c.dueReadyBatch.writeMetrics(out)
+	}
 	fmt.Fprintf(out, "# HELP dwe_world_latest_tick_seconds Wall time of the latest worker tick in seconds.\n# TYPE dwe_world_latest_tick_seconds gauge\ndwe_world_latest_tick_seconds %g\n",
 		time.Duration(c.movementTick.length.Load()).Seconds())
 	fmt.Fprintf(out, "# HELP dwe_world_latest_tick_lag_seconds Scheduling lag of the latest tick in seconds.\n# TYPE dwe_world_latest_tick_lag_seconds gauge\ndwe_world_latest_tick_lag_seconds %g\n",

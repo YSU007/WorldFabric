@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/internal/authority"
 )
 
@@ -80,6 +81,11 @@ func (n *Node) runTickJobs(ctx context.Context, records []authority.Record, jobs
 	}
 	outcomes := make([]outcome, countJobs)
 	count := min(n.durableTickParallelism(), countJobs)
+	if count > 1 && pass&tickEvents != 0 && n.config.SimulationMode == simulation.EventDriven && n.config.DurableEventTimerReadyBatch {
+		ctx = context.WithValue(ctx, dueReadyTickKey{}, &dueReadyCohorts{
+			width: min(count, authority.MaxHandoffBatch), window: dueReadyBatchWindow,
+		})
+	}
 	var workers sync.WaitGroup
 	var next atomic.Int64
 	workers.Add(count)

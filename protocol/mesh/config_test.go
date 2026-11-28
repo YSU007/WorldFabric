@@ -222,6 +222,14 @@ func TestFusedWorkTickReadRequiresRevisionedWorkIndex(t *testing.T) {
 			t.Fatalf("fused read budget %d: %v", budget, err)
 		}
 	}
+	config.DurableCollectMotionHints = true
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("motion hint collection was admitted without revision hints")
+	}
+	config.RevisionHintedWorkRead = true
+	if _, err := config.Layout(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestBalanceFailoverRequiresAutomaticBalanceAndMemberLeases(t *testing.T) {

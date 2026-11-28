@@ -91,7 +91,8 @@ type Config struct {
 	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
 
-	DurableMotionParallelism int `json:"durable_motion_parallelism,omitempty"` // Zero uses serial batches.
+	DurableMotionParallelism  int  `json:"durable_motion_parallelism,omitempty"` // Zero uses serial batches.
+	DurableCollectMotionHints bool `json:"durable_collect_motion_hints,omitempty"`
 
 	// MotionBarriers fixes the velocity collision geometry of a new durable world.
 	MotionBarriers []foundation.Bounds `json:"motion_barriers,omitempty"`
@@ -162,6 +163,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.RevisionHintedWorkRead && !c.FusedWorkTickRead {
 		return nil, errors.New("revision_hinted_work_tick_read requires fused_work_tick_read")
+	}
+	if c.DurableCollectMotionHints && !c.RevisionHintedWorkRead {
+		return nil, errors.New("durable_collect_motion_hints requires revision_hinted_work_tick_read")
 	}
 	if c.MemberLeaseTTL < 0 || c.MemberLeaseTTL%time.Second != 0 {
 		return nil, errors.New("membership lease TTL must be a positive whole number of seconds or zero")

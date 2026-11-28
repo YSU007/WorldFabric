@@ -108,7 +108,7 @@ def stage_fixture(src, root, etcd, *, extra_commands=None):
 
 
 def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backend_bytes=None, motion_parallelism=None,
-             fused_work_read_budget=None, etcd_max_txn_ops=None):
+             fused_work_read_budget=None, etcd_max_txn_ops=None, collect_motion_hints=False):
     evidence = root / label
     evidence.mkdir(mode=0o700)
     memory = label.startswith("B")
@@ -159,6 +159,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
         args.extend(("--fused-work-read-budget", str(fused_work_read_budget)))
     if etcd_max_txn_ops is not None:
         args.extend(("--etcd-max-txn-ops", str(etcd_max_txn_ops)))
+    if collect_motion_hints:
+        args.append("--durable-collect-motion-hints")
     (evidence / "command.json").write_text(json.dumps([*command, *args], indent=2) + "\n")
     try:
         for name in volumes:
@@ -198,6 +200,8 @@ def main():
                         help="maximum operations per transaction for each disposable voter")
     parser.add_argument("--fused-work-read-budget", type=int, choices=range(96, 193), metavar="96–192",
                         help="maximum operations in the fused Tick read")
+    parser.add_argument("--durable-collect-motion-hints", action="store_true",
+                        help="retain acknowledged rows across all motion batches in a Tick")
     parser.add_argument("--durable-motion-parallelism", type=int, choices=range(1, 5), metavar="1–4",
                         help="maximum concurrent disjoint durable motion batches per Tick (default serial)")
     args = parser.parse_args()
@@ -213,7 +217,8 @@ def main():
     for label in labels[args.mode]:
         run_case(fixture, root, label, args.mode, retention_seconds=args.etcd_retention_seconds,
                  quota_backend_bytes=args.etcd_quota_backend_bytes, motion_parallelism=args.durable_motion_parallelism,
-                 fused_work_read_budget=args.fused_work_read_budget, etcd_max_txn_ops=args.etcd_max_txn_ops)
+                 fused_work_read_budget=args.fused_work_read_budget, etcd_max_txn_ops=args.etcd_max_txn_ops,
+                 collect_motion_hints=args.durable_collect_motion_hints)
 
 
 if __name__ == "__main__":

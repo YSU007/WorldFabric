@@ -211,6 +211,8 @@ def run_case(args, scenario, workers, binaries):
                 settings["fused_work_read_budget"] = read_budget
         if args.revision_hinted_work_tick_read:
             settings["revision_hinted_work_tick_read"] = True
+        if getattr(args, "durable_collect_motion_hints", False):
+            settings["durable_collect_motion_hints"] = True
         if args.durable_tick_parallelism is not None:
             settings["durable_tick_parallelism"] = args.durable_tick_parallelism
         if args.durable_motion_batch_size is not None:
@@ -313,7 +315,9 @@ def run_case(args, scenario, workers, binaries):
                         report["hybrid_coalesce_due"] = True
                 if "fused_work_read_budget" in settings:
                     report["fused_work_read_budget"] = settings["fused_work_read_budget"]
-                if "hybrid_event_interval" in settings or "fused_work_read_budget" in settings:
+                if "durable_collect_motion_hints" in settings:
+                    report["durable_collect_motion_hints"] = True
+                if any(key in settings for key in ("hybrid_event_interval", "fused_work_read_budget", "durable_collect_motion_hints")):
                     (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
                 if completed.returncode != 0:
@@ -384,6 +388,8 @@ def main():
                         help="maximum operations in the fused Tick read (requires --fused-work-tick-read)")
     parser.add_argument("--revision-hinted-work-tick-read", action="store_true",
                         help="reuse acknowledged motion rows under a current revision proof (requires --fused-work-tick-read)")
+    parser.add_argument("--durable-collect-motion-hints", action="store_true",
+                        help="retain acknowledged rows from all motion batches in a Tick (requires revision-hinted work reads)")
     parser.add_argument("--durable-tick-parallelism", type=int, choices=range(1, 33), metavar="1–32",
                         help="maximum concurrent slow jobs per durable Worker tick (engine default 4)")
     parser.add_argument("--durable-motion-batch-size", type=int, choices=range(64, 95), metavar="64–94",
@@ -420,6 +426,8 @@ def main():
         parser.error("--fused-work-read-budget requires --fused-work-tick-read")
     if args.revision_hinted_work_tick_read and not args.fused_work_tick_read:
         parser.error("--revision-hinted-work-tick-read requires --fused-work-tick-read")
+    if args.durable_collect_motion_hints and not args.revision_hinted_work_tick_read:
+        parser.error("--durable-collect-motion-hints requires --revision-hinted-work-tick-read")
     if args.durable_target_commit and not args.durable_handoff_batch:
         parser.error("--durable-target-commit requires --durable-handoff-batch")
     if args.duration is None:

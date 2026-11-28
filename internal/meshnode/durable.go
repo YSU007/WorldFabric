@@ -338,6 +338,11 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	if err != nil {
 		return nil, err
 	}
+	if writer != nil && n.config.DurableCollectMotionHints {
+		if finish := writer.BeginTickHintCollection(); finish != nil {
+			defer finish()
+		}
+	}
 	motionStart := time.Now()
 	motionCtx, endMotion := telemetry.StartWorkerSpan(ctx, "world.tick.motion_batch")
 	var failures error

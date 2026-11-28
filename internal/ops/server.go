@@ -3,6 +3,7 @@ package ops
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
@@ -13,12 +14,15 @@ import (
 	"net/http/pprof"
 	"os"
 	"time"
+
+	"distributed_world_engine/internal/transporttls"
 )
 
 type Config struct {
 	Address       string
 	TraceEndpoint string
 	Profiling     bool
+	TLS           *tls.Config
 }
 
 func (c *Config) Bind(flags *flag.FlagSet) {
@@ -62,8 +66,11 @@ func Open(c Config, metrics http.HandlerFunc, extras func(io.Writer)) (*Server, 
 		Handler: mux, ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 5 * time.Second,
 		IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8 << 10,
 	}, addr: listener.Addr(), done: make(chan error, 1)}
+	if c.TLS != nil {
+		server.http.TLSConfig = c.TLS.Clone()
+	}
 	slog.Info("operations listener ready", "address", listener.Addr().String())
-	go func() { server.done <- server.http.Serve(listener) }()
+	go func() { server.done <- transporttls.Serve(server.http, listener) }()
 	return server, nil
 }
 

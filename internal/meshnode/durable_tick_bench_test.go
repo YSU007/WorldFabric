@@ -63,6 +63,11 @@ func newTickFixture(tb testing.TB, kv authoritykv.Store) *Node {
 
 func newTickFixtureWithWorkIndex(tb testing.TB, kv authoritykv.Store, scoped bool) *Node {
 	tb.Helper()
+	return newTickFixtureWithStorage(tb, kv, scoped, false)
+}
+
+func newTickFixtureWithStorage(tb testing.TB, kv authoritykv.Store, scoped, compact bool) *Node {
+	tb.Helper()
 	ctx := context.Background()
 	bounds := foundation.Bounds{
 		Min: foundation.Vec2{X: -1e6, Y: -1e6}, Max: foundation.Vec2{X: 1e6, Y: 1e6},
@@ -73,7 +78,13 @@ func newTickFixtureWithWorkIndex(tb testing.TB, kv authoritykv.Store, scoped boo
 	if err != nil {
 		tb.Fatal(err)
 	}
-	store, err := authority.New(kv, "tick-fixture-"+namespace)
+	var store *authority.Store
+	if compact {
+		layout := mesh.Topology{Bounds: bounds, Assignments: owner}
+		store, err = authority.OpenStickyMotionPageTopology(ctx, kv, "tick-fixture-"+namespace, layout)
+	} else {
+		store, err = authority.New(kv, "tick-fixture-"+namespace)
+	}
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -87,7 +98,12 @@ func newTickFixtureWithWorkIndex(tb testing.TB, kv authoritykv.Store, scoped boo
 	if err := store.Attach(ctx, member); err != nil {
 		tb.Fatal(err)
 	}
-	topo, err := store.EnsureTopology(ctx, bounds, owner)
+	var topo mesh.Topology
+	if compact {
+		topo, err = store.Topology(ctx)
+	} else {
+		topo, err = store.EnsureTopology(ctx, bounds, owner)
+	}
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -96,7 +112,8 @@ func newTickFixtureWithWorkIndex(tb testing.TB, kv authoritykv.Store, scoped boo
 		tb.Fatal(err)
 	}
 	node := &Node{
-		config: mesh.Config{Bounds: bounds, TickInterval: time.Millisecond}, member: member, store: store, workIndex: workIndex,
+		config: mesh.Config{Bounds: bounds, TickInterval: time.Millisecond, DurableStickyOwnership: compact, StickyMotionPages: compact},
+		member: member, store: store, workIndex: workIndex,
 		known: make(map[foundation.EntityID]knownProjection), feed: meshreplica.NewFeed(member.Incarnation, 64),
 	}
 	node.topology.Store(top)

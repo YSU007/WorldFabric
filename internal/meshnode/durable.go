@@ -403,15 +403,23 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	batchSize := n.config.MotionBatchSize()
 	var jobs []int
 	size := 0
-	flush := func() {
-		if size != 0 {
-			readback, err := n.flushMotion(motionCtx, writer, records, pending[:size], indices[:size], now, &jobs)
-			motionReadback = motionReadback || readback
-			if err != nil {
-				failures = errors.Join(failures, err)
-			}
-			size = 0
+	flush := func(count int) {
+		if count == 0 {
+			return
 		}
+		readback, err := n.flushMotion(motionCtx, writer, records, pending[:count], indices[:count], now, &jobs)
+		motionReadback = motionReadback || readback
+		if err != nil {
+			failures = errors.Join(failures, err)
+		}
+		if count < size {
+			// Carry rows beyond the physical compare budget into the next
+			// batch so new rows can fill it before another transaction.
+			n.load.motionBatches.splits.Add(1)
+			copy(pending[:], pending[count:size])
+			copy(indices[:], indices[count:size])
+		}
+		size -= count
 	}
 	for i, record := range records {
 		if err := ctx.Err(); err != nil {
@@ -433,7 +441,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			pending[size], indices[size] = record, i
 			size++
 			if size == batchSize {
-				flush()
+				flush(writer.FittingBatch(pending[:size]))
 			}
 			continue
 		}
@@ -449,7 +457,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			jobs = append(jobs, i)
 		}
 	}
-	flush()
+	flush(size)
 	keepVelocityProofs = failures == nil
 	endMotion(failures)
 	n.observePassStage(pass, tickStageMotionBatch, motionStart, failures)

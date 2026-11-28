@@ -137,6 +137,30 @@ func TestDurableTickSplitsStaleRows(t *testing.T) {
 	}
 }
 
+func TestDurableTickFillsCompactMotionRemainder(t *testing.T) {
+	ctx := context.Background()
+	node := newTickFixtureWithStorage(t, authoritykv.NewMemory(), true, true)
+	node.config.DurableMotionBatchSize = authority.MaxMotionBatch
+
+	const count = authority.MaxMotionBatch + 8
+	ids := make([]foundation.EntityID, count)
+	for i := range ids {
+		ids[i] = tickMover(t, node).Authority.Entity
+	}
+	if err := node.tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if node.load.motionBatches.acknowledged.Load() != 2 || node.load.motionBatches.rows.Load() != count {
+		t.Fatalf("compact motion filled %d writes for %d rows", node.load.motionBatches.acknowledged.Load(), node.load.motionBatches.rows.Load())
+	}
+	for _, id := range ids {
+		row := readTickMover(t, node, id)
+		if row.State.Position.X != .001 || row.State.Version != 2 || row.State.ViewVersion != 2 {
+			t.Fatalf("entity %d did not move exactly once: %+v", id, row)
+		}
+	}
+}
+
 func TestDurableTickFiresTimersBeforeMotion(t *testing.T) {
 	ctx := context.Background()
 	n := newTickFixture(t, authoritykv.NewMemory())

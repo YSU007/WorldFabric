@@ -1614,3 +1614,16 @@
 | Known Limitations | 默认关闭。保留读取适用于完全覆盖的普通矩形，受刷新及容量限制。 |
 | Risks | 活跃邻域增加副本内存和供应带宽。容量及跨机实测尚缺。 |
 | Next Phase | 执行当前组合的全库回归。 |
+
+### Phase 9 · 最终本机组合回归
+
+| 项 | 结果 |
+|---|---|
+| Completed | 当前引擎组合完成本机全库、真实进程与工具测试。 |
+| Code Changes | 归档精确源码版本、构建与自动测试输出。 |
+| Architecture Decisions | 边界 Ghost、运动确认守卫与事件缓存保持独立的显式开关。 |
+| Test Results | 普通、竞态、静态检查、示例、模糊测试和最低 Go 版本构建通过。 [原始日志](../benchmark/phase-9-composed-release-verify.txt) |
+| Benchmark Results | 保留两类正式窗口的实际供给和未通过结论。 [标准 SLG](../benchmark/phase-9-linux-slg-standard-v4-watch.md) · [10,000 实体 MMO](../benchmark/phase-9-mmo-motion-ack-velocity.md) |
+| Known Limitations | 标准容量门槛及独立物理节点条件仍待通过。 |
+| Risks | 实体任务与持久运动写入限制本机节拍，生产恢复目标需测量。 |
+| Next Phase | 容量复测与物理部署验收。 |

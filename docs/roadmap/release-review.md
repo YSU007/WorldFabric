@@ -2,6 +2,12 @@
 
 本页记录 Phase 0–9 的可验证交付与部署边界。常规入口见 [README](../../README.md)，过程证据见[阶段进度](progress.md)。
 
+## 当前组合验证
+
+本机当前组合以 `1011923af6431e4539af3b5fe941af6bfc3df838` 为验证源，已通过全库普通、竞态、静态检查、示例、模糊测试和 Go 1.23.0 构建。真实 Worker、网关和 etcd 的定向竞态验收覆盖边界 Ghost、动态节点生命周期、确认运动守卫及带原期限的 SLG 迁移。 [全库验证日志](../benchmark/phase-9-composed-release-verify.txt) · [原生组合](../benchmark/phase-9-worker-boundary-ghosts-native.txt)
+
+本机标准 SLG 完成 110,000 实体建档，固定发压完成两轮，最慢成功 Tick 为 3.054 Hz。10,000 实体 MMO 的运动确认守卫组完成计划输入，最慢成功 Tick 为 12.549 Hz。两类场景均未完成全部计划轮次，最慢 Worker 均低于 18 Hz 门槛。数值已用两种方式验证。独立物理节点、多故障域和生产 RPO/RTO 待部署环境验收。 [标准 SLG](../benchmark/phase-9-linux-slg-standard-v4-watch.md) · [10,000 实体 MMO](../benchmark/phase-9-mmo-motion-ack-velocity.md)
+
 | 验收项 | 当前证据 |
 |---|---|
 | 1. 一张地图跨物理节点 | 本机独立 Worker 的同世界查询、迁移与节点矩阵已经验证。远端验收工具可核验运维提供的主机清单和真实交接见证。独立物理部署待运行。 |

@@ -516,6 +516,8 @@ def run_bot(args, workers, mesh, output):
         command.extend(("-round-interval", f"{go_duration_ns(args.round_interval)}ns"))
     if args.batch_aoi:
         command.append("-batch-aoi")
+    if getattr(args, "balanced_crossing", False):
+        command.append("-balanced-crossing")
     if args.scenario == "mmo":
         command.extend(("-parallelism", str(args.parallelism)))
     try:
@@ -547,6 +549,7 @@ def requested_workload(args, mesh):
         "movers": args.movers,
         "seed": args.seed,
         "batch_aoi": args.batch_aoi,
+        "balanced_crossing": getattr(args, "balanced_crossing", False),
         "parallelism": args.parallelism,
         "tick_interval_ns": tick,
         "duration_requested_ns": duration,
@@ -569,7 +572,8 @@ def validate_report(expected, workers, output, code):
     report = json.loads((output / "report.json").read_text())
     if not isinstance(report, dict):
         raise ValueError("bot report must be a JSON object")
-    defaults = {"parallelism": 1, "batch_aoi": False, "round_interval_ns": 0, "duration_requested_ns": 0}
+    defaults = {"parallelism": 1, "batch_aoi": False, "balanced_crossing": False,
+                "round_interval_ns": 0, "duration_requested_ns": 0}
     fields = {**expected, "backend": "mesh", "world_nodes": len(workers), "ingress_endpoints": len(workers)}
     for field, wanted in fields.items():
         observed = report.get(field, defaults.get(field))
@@ -766,6 +770,7 @@ def main():
     parser.add_argument("--movers", type=int, default=8)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--batch-aoi", action="store_true")
+    parser.add_argument("--balanced-crossing", action="store_true", help="offer MMO cross-all crossings in both directions")
     parser.add_argument("--parallelism", type=int, default=1,
                         help="maximum concurrent MMO inputs or observations per phase (1–256)")
     schedule = parser.add_mutually_exclusive_group()
@@ -787,6 +792,8 @@ def main():
     args.mesh = args.mesh.resolve()
     if args.distribution is None:
         args.distribution = "cross" if args.scenario == "mmo" else "pan"
+    if args.balanced_crossing and (args.scenario, args.distribution) != ("mmo", "cross-all"):
+        parser.error("--balanced-crossing requires --scenario mmo --distribution cross-all")
     mesh = {}
     try:
         mesh, reference, workers = configured(args.mesh, args.manifest, args.local_smoke)

@@ -502,6 +502,7 @@ class RemoteAcceptanceTests(unittest.TestCase):
             "backend": "local", "world_nodes": 1, "ingress_endpoints": 1, "scenario": "slg",
             "distribution": "walk", "entities_requested": 47, "entities_spawned": 47,
             "observers": 1, "movers": 1, "seed": 7, "batch_aoi": False, "parallelism": 1,
+            "balanced_crossing": True,
             "duration_requested_ns": 333 * 10**6, "rounds_requested": 1, "tick_interval_ns": 2 * TICK,
         }.items():
             with self.subTest(key=key):
@@ -524,12 +525,25 @@ class RemoteAcceptanceTests(unittest.TestCase):
         for completed, elapsed in ((20, 960 * 10**6), (2, 1050 * 10**6)):
             with self.subTest(completed=completed):
                 report = self.report(expected, completed, elapsed)
-                for key in ("batch_aoi", "round_interval_ns"):
+                for key in ("batch_aoi", "balanced_crossing", "round_interval_ns"):
                     del report[key]  # Go omits zero-valued optional fields.
                 path.write_text(json.dumps(report))
                 self.assertEqual(validate_report(expected, [None, None], output, 0), report)
         path.write_text(json.dumps(self.report(expected, 2, 333 * 10**6)))
         with self.assertRaisesRegex(ValueError, "ended before"):
+            validate_report(expected, [None, None], output, 0)
+
+    def test_balanced_crossing_requires_matching_bot_report(self):
+        output = Path(self.tmp.name)
+        args = self.options(output, distribution="cross-all", balanced_crossing=True)
+        expected = requested_workload(args, json.loads(self.mesh.read_text()))
+        report = self.report(expected, 20, 960 * 10**6)
+        path = output / "report.json"
+        path.write_text(json.dumps(report))
+        self.assertEqual(validate_report(expected, [None, None], output, 0), report)
+        del report["balanced_crossing"]
+        path.write_text(json.dumps(report))
+        with self.assertRaisesRegex(ValueError, "balanced_crossing"):
             validate_report(expected, [None, None], output, 0)
 
     def test_slg_binds_camera_offers_and_allows_state_driven_march_counts(self):

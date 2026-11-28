@@ -42,6 +42,7 @@ class Workload:
     duration_ns: int
     round_interval_ns: int
     distribution: str = "cross-all"
+    balanced_crossing: bool = True
 
 
 MODES = {
@@ -83,6 +84,8 @@ def start_bot(bridge, mesh_dir, output, roles, subnet, workload):
             "-observers", str(workload.observers), "-movers", str(workload.movers), "-duration", f"{workload.duration_ns}ns",
             "-round-interval", f"{workload.round_interval_ns}ns", "-seed", "42", "-aoi-limit", "512", "-batch-aoi",
             "-parallelism", str(workload.parallelism), "-workload-start-file", "/evidence/bot-start")
+    if workload.balanced_crossing:
+        argv += ("-balanced-crossing",)
     bridge.start("bot", alias, address, argv, mounts=(mount("bind", output, "/evidence"),
                  mount("bind", mesh_dir / "audit", "/audit", "readonly")),
                  options=("--env", "SSL_CERT_FILE=/audit/http-ca.pem", "--env", "GOMAXPROCS=4"))

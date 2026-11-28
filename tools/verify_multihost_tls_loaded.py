@@ -67,6 +67,9 @@ def verify_workload(bot, operator):
     require(requested["distribution"] == bot["distribution"] == "cross-all"
             and 1 <= requested["parallelism"] <= 256,
             "fixture request must specify cross-all and bounded Bot dispatch")
+    balanced = requested.get("balanced_crossing", False)
+    require(type(balanced) is bool and bot.get("balanced_crossing", False) is balanced,
+            "Bot report does not match the requested crossing directions")
     for name, key in (("entities", "entities_requested"), ("movers", "movers"), ("observers", "observers"),
                       ("duration_ns", "duration_requested_ns"), ("round_interval_ns", "round_interval_ns"),
                       ("parallelism", "parallelism")):

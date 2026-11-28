@@ -179,3 +179,84 @@ func TestEventTimerWorkCacheTracksMotionStopAndTerminalHandoff(t *testing.T) {
 		t.Fatalf("source still indexes authority after handoff: %v", leaving.Indexed)
 	}
 }
+
+func TestEventTimerSampleCountsExactStationarySettledOwnerRows(t *testing.T) {
+	ctx := context.Background()
+	store, source, target := setupTopology(t, authoritykv.NewMemory())
+	index := attachEventTimerIndex(t, store, &source, &target)
+	start := createAt(t, store, source, 3)
+	id := start.Authority.Entity
+	assertSample := func(actor mesh.Identity, wantStage Stage, wantCount int) {
+		t.Helper()
+		snapshot, proof, stats, err := index.ListForMarkerDeltaEventTick(ctx, actor)
+		if err != nil || proof == nil || len(snapshot.Records) != 1 || snapshot.Records[0].Authority.Entity != id ||
+			stats.CanonicalSettledStationaryRows != wantCount || stats.CanonicalValues == 0 {
+			t.Fatalf("owner=%s stage=%s want=%d rows=%+v stats=%+v error=%v", actor.Node, wantStage, wantCount, snapshot.Records, stats, err)
+		}
+		if migration := snapshot.Records[0].Migration; (migration == nil && wantStage != Active) ||
+			(migration != nil && migration.Stage != wantStage) {
+			t.Fatalf("unexpected migration at %s: %+v", actor.Node, migration)
+		}
+	}
+	assertSample(source, Active, 0)
+	move := transfer(start, target, "settled-abort")
+	if _, err := store.Begin(ctx, source, start, move); err != nil {
+		t.Fatal(err)
+	}
+	assertSample(source, Preparing, 0)
+	start = advance(t, store, source, id, move.ID, Aborted)
+	assertSample(source, Aborted, 1)
+	move.ID = "settled-sampling"
+	if _, err := store.Begin(ctx, source, start, move); err != nil {
+		t.Fatal(err)
+	}
+	for _, stage := range []Stage{Frozen, Transferring} {
+		advance(t, store, source, id, move.ID, stage)
+	}
+	advance(t, store, target, id, move.ID, TargetReady)
+	assertSample(target, TargetReady, 0)
+	advance(t, store, source, id, move.ID, Committed)
+	assertSample(target, Committed, 1)
+	row := advance(t, store, target, id, move.ID, Forwarding)
+	assertSample(target, Forwarding, 1)
+	assertSample(target, Forwarding, 1)
+
+	if _, _, stats, err := index.ListForFusedEventPoll(ctx, target); err != nil || stats.CanonicalSettledStationaryRows != 0 {
+		t.Fatalf("unconfigured sampling observed settled rows: stats=%+v err=%v", stats, err)
+	}
+	timer := Timer{ID: "later", At: time.Unix(2_000, 0).UTC(),
+		Command: entity.Command{Target: id, Kind: entity.SetVelocity}}
+	row, err := store.Commit(ctx, target, row, Update{State: row.State, Timers: []Timer{timer}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertSample(target, Forwarding, 0)
+	moving, err := entity.Restore(row.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := moving.Apply(entity.Command{Target: id, Kind: entity.SetVelocity, Vector: foundation.Vec2{X: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	row, err = store.Commit(ctx, target, row, Update{State: moving.Snapshot()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertSample(target, Forwarding, 0)
+	if err := moving.Apply(entity.Command{Target: id, Kind: entity.SetVelocity}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Commit(ctx, target, row, Update{State: moving.Snapshot()}); err != nil {
+		t.Fatal(err)
+	}
+	assertSample(target, Forwarding, 1)
+	member, err := store.Member(ctx, target.Node)
+	if err != nil {
+		t.Fatal(err)
+	}
+	member.Incarnation += "-restart"
+	if err := store.AttachWithEventTimerWorkIndex(ctx, member, 0); err != nil {
+		t.Fatal(err)
+	}
+	assertSample(memberIdentity(member), Forwarding, 0)
+}

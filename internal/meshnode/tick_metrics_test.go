@@ -13,6 +13,19 @@ import (
 	"distributed_world_engine/internal/authoritykv"
 )
 
+func TestWorkTickMetricsCountCanonicalSettledStationaryRows(t *testing.T) {
+	var counters workTickSampleMetrics
+	for _, rows := range []int{2, 0, 3} {
+		counters.observe(authority.WorkTickSampleStats{CanonicalSettledStationaryRows: rows}, false, false)
+	}
+	var output strings.Builder
+	counters.writeMetrics(&output)
+	want := "dwe_world_work_tick_sample_items_total{kind=\"canonical_settled_stationary_rows\"} 5\n"
+	if !strings.Contains(output.String(), want) {
+		t.Fatalf("missing settled canonical counter %q", want)
+	}
+}
+
 func TestDurableTickStageMetrics(t *testing.T) {
 	const (
 		duration = "dwe_world_durable_tick_stage_duration_seconds"

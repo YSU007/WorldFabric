@@ -12,6 +12,7 @@ type workTickSampleMetrics struct {
 	marker, canonical, local, fused              durationHistogram
 	markerRows, requests, requestedKeys, values  atomic.Uint64
 	timerRowsCached, timerRowsReused             atomic.Uint64
+	canonicalSettledStationary                   atomic.Uint64
 	topologyProof, topologyStore                 atomic.Uint64
 	fusionAttempted, fusionUsed                  atomic.Uint64
 	fusionLimited, fusionMiss                    atomic.Uint64
@@ -56,6 +57,9 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 	m.requests.Add(uint64(stats.CanonicalRequests))
 	m.requestedKeys.Add(uint64(stats.CanonicalRequestedKeys))
 	m.values.Add(uint64(stats.CanonicalValues))
+	if stats.CanonicalSettledStationaryRows != 0 {
+		m.canonicalSettledStationary.Add(uint64(stats.CanonicalSettledStationaryRows))
+	}
 	if stats.TimerRowsCached != 0 {
 		m.timerRowsCached.Add(uint64(stats.TimerRowsCached))
 	}
@@ -100,6 +104,7 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 	fmt.Fprintf(out, "%s{kind=\"canonical_requests\"} %d\n", items, m.requests.Load())
 	fmt.Fprintf(out, "%s{kind=\"canonical_requested_keys\"} %d\n", items, m.requestedKeys.Load())
 	fmt.Fprintf(out, "%s{kind=\"canonical_values\"} %d\n", items, m.values.Load())
+	fmt.Fprintf(out, "%s{kind=\"canonical_settled_stationary_rows\"} %d\n", items, m.canonicalSettledStationary.Load())
 	if cached := m.timerRowsCached.Load(); cached != 0 {
 		fmt.Fprintf(out, "%s{kind=\"timer_rows_cached\"} %d\n", items, cached)
 		fmt.Fprintf(out, "%s{kind=\"timer_rows_reused\"} %d\n", items, m.timerRowsReused.Load())

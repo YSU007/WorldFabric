@@ -130,6 +130,11 @@ def run_case(fixture, root, label, mode):
     workers, entities, movers, length, rounds, parallelism = (
         ("4", "512", "32", "20s", "2s", "8") if mode == "pilot"
         else ("8", "5000", "256", "60s" if mode == "formal" else "120s", "5s", "16"))
+    bot_timeout = 180
+    if mode == "durable-cross-10k":
+        entities, movers = "10000", "1000"
+        # The process timeout covers serial seeding before the measured window.
+        bot_timeout = 240
     distribution = "hotspot" if mode == "durable-hotspot" else "cross-all"
     args = [
         "--output", "/evidence/capacity", "--scenarios", "mmo", "--workers", workers,
@@ -138,7 +143,7 @@ def run_case(fixture, root, label, mode):
         "--max-bot-start-lag-ms", "250", "--batch-aoi", "--revisioned-work-index",
         "--fused-work-tick-read", "--revision-hinted-work-tick-read", "--durable-tick-parallelism", "8",
         "--world-size", "4096", "--chunk-size", "16", "--tick-hz", "20", "--tick-sample-ms", "250",
-        "--min-worker-tick-hz", "18", "--seed", "42", "--timeout", "180",
+        "--min-worker-tick-hz", "18", "--seed", "42", "--timeout", str(bot_timeout),
         "--mmo-distribution", distribution, "--parallelism", parallelism, "--aoi-limit", "512",
         "--durable-handoff-batch", "--durable-target-commit", "--durable-motion-batch-size", "94",
         "--etcd-sample-ms", "2000",
@@ -152,7 +157,7 @@ def run_case(fixture, root, label, mode):
         print(f"{label} started ({'tmpfs' if memory else 'volume'})", flush=True)
         with (evidence / "capacity.log").open("w") as log:
             try:
-                result = subprocess.run([*command, *args], stdout=log, stderr=subprocess.STDOUT, timeout=260)
+                result = subprocess.run([*command, *args], stdout=log, stderr=subprocess.STDOUT, timeout=bot_timeout + 80)
             except (subprocess.TimeoutExpired, KeyboardInterrupt):
                 subprocess.run(["docker", "rm", "-f", token], capture_output=True, timeout=20)
                 raise
@@ -174,13 +179,14 @@ def main():
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--etcd", type=Path, required=True)
-    parser.add_argument("--mode", choices=("pilot", "formal", "durable-cross", "durable-hotspot"), required=True)
+    parser.add_argument("--mode", choices=("pilot", "formal", "durable-cross", "durable-hotspot", "durable-cross-10k"),
+                        required=True)
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(mode=0o700)
     fixture = stage_fixture(args.source.resolve(), root, args.etcd.resolve(strict=True))
     labels = {"pilot": ("A1", "B1"), "formal": ("A1", "B1", "B2", "A2"),
-              "durable-cross": ("A1",), "durable-hotspot": ("A1",)}
+              "durable-cross": ("A1",), "durable-hotspot": ("A1",), "durable-cross-10k": ("A1",)}
     for label in labels[args.mode]:
         run_case(fixture, root, label, args.mode)
 

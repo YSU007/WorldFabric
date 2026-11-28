@@ -30,7 +30,7 @@ def workload_report(static=100000, troops=10000):
         'round_schedule': {'started': 3, 'missed': 0, 'interrupted': 0, 'overran_slot': 0},
         'workload_started_unix_ns': 1_800_000_000_000_000_000,
         'workload_ended_unix_ns': 1_800_000_180_000_000_000,
-        'setup': phase({'spawn_city': static // 2, 'spawn_resource': static // 2, 'spawn_troop': troops}),
+        'setup': phase({'discover': 1, 'spawn_city': static // 2, 'spawn_resource': static // 2, 'spawn_troop': troops}),
         'workload': phase({'camera_snapshot': 3, 'camera_lod0': 5000, 'camera_lod1': 5000, 'camera_lod2': 5000,
                            'arrival_poll': 3 * troops, 'march': troops + 1}, latency=True),
         'arrivals': 2, 'marches_pending': troops - 1,
@@ -62,6 +62,7 @@ class SLGCapacityTest(unittest.TestCase):
                 schedule = summarize_bot_schedule(run, None, 250)
                 offer = verify.check_slg_workload(run, schedule, size)
                 self.assertEqual(offer['issues'], [])
+                self.assertEqual(offer['setup_operations']['discover'], (1, 0))
                 self.assertEqual(offer['setup_operations']['spawn_troop'], (troops, 0))
                 self.assertEqual(offer['expected_operations_for_complete_rounds']['arrival_poll'], 3 * troops)
                 for lod in range(3):
@@ -172,6 +173,36 @@ class SLGCapacityTest(unittest.TestCase):
                 raw.write_text(json.dumps(command))
                 with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
                     verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11)
+
+    def test_optional_process_loss_keeps_exact_etcd_proof(self):
+        def etcd_rows(voter, index):
+            return [{
+                'kind': 'etcd', 'name': voter, 'started_unix_ns': when, 'ended_unix_ns': when,
+                'started_monotonic_ns': when, 'ended_monotonic_ns': when,
+                'series': dict(zip(verify.wal.ROLE_SERIES, (1, int(index == 0), 1, 1))),
+            } for when in (101, 199)]
+
+        voters = sorted(verify.wal.VOTERS)
+        manifest = {
+            'status': 'partial', 'periods_ms': {'etcd': 2000, 'process': 2000}, 'memory_budget_exhausted': False,
+            'workload_started_unix_ns': 100, 'workload_ended_unix_ns': 200, 'marker_unix_ns': 100,
+            'coverage': {'etcd': {voter: 2 for voter in voters}, 'process': {'bot': 0}},
+            'in_window': 7, 'in_window_errors': 1, 'missing_process_observations': 0, 'process_limits': {}, 'host': {},
+        }
+        row = {'kind': 'process', 'started_unix_ns': 199, 'ended_unix_ns': 199, 'error': 'optional CPU probe missing'}
+        samples = [item for index, voter in enumerate(voters) for item in etcd_rows(voter, index)] + [row]
+        with (patch.object(verify.wal, 'read', return_value=manifest),
+              patch.object(verify.wal, 'rows', return_value=samples),
+              patch.object(verify.wal, 'histogram')):
+            capacity = Path('/synthetic-slg')
+            result = verify.wal.storage_samples(capacity, 100, 200, allow_partial_process=True)
+            self.assertEqual(result['leader'], voters[0])
+            self.assertEqual(result['process_capture']['errors'], {'optional CPU probe missing': 1})
+            with self.assertRaisesRegex(ValueError, 'partial or inconsistent'):
+                verify.wal.storage_samples(capacity, 100, 200)
+            samples[0]['error'] = 'etcd scrape failure'
+            with self.assertRaisesRegex(ValueError, 'etcd scrape error'):
+                verify.wal.storage_samples(capacity, 100, 200, allow_partial_process=True)
 
 
 if __name__ == '__main__':

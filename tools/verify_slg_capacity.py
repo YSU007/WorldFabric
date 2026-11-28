@@ -47,7 +47,8 @@ def check_slg_workload(run, schedule, size):
     }
     issues = [f'unexpected Bot {key}' for key, value in expected.items() if run.get(key) != value]
 
-    expected_setup = {'spawn_city': (static // 2, 0), 'spawn_resource': (static // 2, 0), 'spawn_troop': (troops, 0)}
+    expected_setup = {'discover': (1, 0), 'spawn_city': (static // 2, 0),
+                      'spawn_resource': (static // 2, 0), 'spawn_troop': (troops, 0)}
     setup = phase_counters(run['setup'])
     if setup != expected_setup or run['entities_spawned'] != static + troops:
         issues.append('static and troop setup differs from the configured offer')
@@ -132,7 +133,7 @@ def check_slg_storage(trial, capacity, build, size, start, end):
     wal.require(command.count('--output') == 1 and command[command.index('--output'):] == expected,
                 'recorded process arguments differ from the selected SLG fixture')
     return {'mounts': mounts, 'membership': membership, 'layout': layout,
-            'resources': wal.storage_samples(capacity, start, end)}
+            'resources': wal.storage_samples(capacity, start, end, allow_partial_process=True)}
 
 
 def verify_trial(root, size):

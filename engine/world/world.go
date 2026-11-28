@@ -13,6 +13,7 @@ import (
 	"distributed_world_engine/engine/movement"
 	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/engine/simulation"
+	"distributed_world_engine/engine/spatial"
 )
 
 var (
@@ -46,6 +47,11 @@ type SpaceConfig struct {
 	// MotionConstraint is an optional pure, deterministic velocity policy.
 	// It runs under the Space write lock and must not call back into Space.
 	MotionConstraint movement.Constraint
+	// IndexFactory creates a fresh, empty, independently mutable index for
+	// each Real or Ghost table, including staged topology replacements. Both
+	// tables can contain any point within the full Space bounds passed here.
+	// The factory must not call back into Space. Nil uses Grid and IndexSize.
+	IndexFactory func(bounds foundation.Bounds) (spatial.Index, error) `json:"-"`
 }
 
 type World struct {

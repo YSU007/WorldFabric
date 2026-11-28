@@ -12,8 +12,10 @@ var (
 	ErrMissing = errors.New("point is missing from index")
 )
 
-// Index stores the positions of point entities. Query appends matching IDs in
-// unspecified order to dst. Index operations require caller synchronization.
+// Index stores the positions of point entities. Mutations leave the index
+// unchanged on error. Query appends each ID within the closed bounds once, in
+// unspecified order, and ignores invalid bounds. Callers exclude mutations
+// from other operations. Concurrent queries are allowed.
 type Index interface {
 	Insert(foundation.EntityID, foundation.Vec2) error
 	Move(foundation.EntityID, foundation.Vec2) error

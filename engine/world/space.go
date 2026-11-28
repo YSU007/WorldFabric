@@ -15,6 +15,7 @@ import (
 	"distributed_world_engine/engine/movement"
 	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/engine/simulation"
+	"distributed_world_engine/engine/spatial"
 )
 
 type Space struct {
@@ -66,16 +67,20 @@ func newSpace(w *World, c SpaceConfig) (*Space, error) {
 	if err != nil {
 		return nil, errors.Join(ErrConfig, err)
 	}
-	for _, corner := range []foundation.Vec2{c.Bounds.Min, maxOwned} {
-		if _, err := foundation.LocateGrid(corner, c.IndexSize); err != nil {
-			return nil, errors.Join(ErrConfig, err)
+	if c.IndexFactory == nil {
+		for _, corner := range []foundation.Vec2{c.Bounds.Min, maxOwned} {
+			if _, err := foundation.LocateGrid(corner, c.IndexSize); err != nil {
+				return nil, errors.Join(ErrConfig, err)
+			}
 		}
+		size := c.IndexSize
+		c.IndexFactory = func(foundation.Bounds) (spatial.Index, error) { return spatial.NewGrid(size) }
 	}
 	queue, err := simulation.NewQueue[scheduledCommand](c.EventLimit)
 	if err != nil {
 		return nil, errors.Join(ErrConfig, err)
 	}
-	cells, single, err := buildCells(topology.Cells(), c.IndexSize, c.GhostMargin > 0 || c.GhostInterestLimit > 0)
+	cells, single, err := buildCells(topology.Cells(), c)
 	if err != nil {
 		return nil, err
 	}

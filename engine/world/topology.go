@@ -96,7 +96,7 @@ func (s *Space) ApplyTopology(ctx context.Context, plan TopologyPlan) (Topology,
 		return Topology{}, ErrExhausted
 	}
 
-	cells, single, err := buildCells(specs, s.config.IndexSize, s.config.GhostMargin > 0 || s.ghostInterest != nil)
+	cells, single, err := buildCells(specs, s.config)
 	if err != nil {
 		return Topology{}, err
 	}

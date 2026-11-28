@@ -2,6 +2,7 @@ package world
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 
@@ -161,7 +162,7 @@ func (s *Space) hauntTargets(layout *partition.Fixed, p *placement) []foundation
 
 func (s *Space) updateHauntsLocked(p *placement) {
 	if err := updateHaunts(s.cells, p); err != nil {
-		// Live projections use validated Reals and Space-sized indexes.
+		// Live projections use validated Reals and indexes that support the full Space.
 		// An error means the internal ownership/index invariant failed.
 		panic(err)
 	}
@@ -180,11 +181,12 @@ func updateHaunts(cells map[foundation.CellID]*cell, p *placement) error {
 	return nil
 }
 
-func buildCells(specs []partition.Cell, indexSize float64, replicas bool) (map[foundation.CellID]*cell, *cell, error) {
+func buildCells(specs []partition.Cell, config SpaceConfig) (map[foundation.CellID]*cell, *cell, error) {
 	cells := make(map[foundation.CellID]*cell, len(specs))
+	replicas := len(specs) > 1 && (config.GhostMargin > 0 || config.GhostInterestLimit > 0)
 	var single *cell
 	for _, spec := range specs {
-		index, err := spatial.NewGrid(indexSize)
+		index, err := makeCellIndex(config, spec.ID, "Real")
 		if err != nil {
 			return nil, nil, err
 		}
@@ -192,7 +194,7 @@ func buildCells(specs []partition.Cell, indexSize float64, replicas bool) (map[f
 		if len(specs) == 1 {
 			single = worker
 		} else if replicas {
-			index, err := spatial.NewGrid(indexSize)
+			index, err := makeCellIndex(config, spec.ID, "Ghost")
 			if err != nil {
 				return nil, nil, err
 			}
@@ -201,6 +203,17 @@ func buildCells(specs []partition.Cell, indexSize float64, replicas bool) (map[f
 		cells[spec.ID] = worker
 	}
 	return cells, single, nil
+}
+
+func makeCellIndex(config SpaceConfig, id foundation.CellID, role string) (spatial.Index, error) {
+	index, err := config.IndexFactory(config.Bounds)
+	if err != nil {
+		return nil, fmt.Errorf("%w: cell %q %s index: %w", ErrConfig, id, role, err)
+	}
+	if index == nil {
+		return nil, fmt.Errorf("%w: cell %q %s index factory returned nil", ErrConfig, id, role)
+	}
+	return index, nil
 }
 
 func (s *Space) removeGhost(id foundation.EntityID, target foundation.CellID, source Authority) {

@@ -1393,3 +1393,16 @@
 | Known Limitations | V4 报告包括采样时间。相同实例及布局停 Tick 时，仍可保留最后一次采样。 |
 | Risks | 混合版本部署时，自动规划等待活动 Worker 都支持 V4。 |
 | Next Phase | 验证同一备用 Cell 的多个故障域候选均进入评分。 |
+
+### Phase 9 · 持久 SLG 定时器工作缓存
+
+| 项 | 结果 |
+|---|---|
+| Completed | V3 命名空间切换、定时器复用和跨区到期执行均有原生证据。 |
+| Code Changes | 工作索引在已核对的相同 Marker 修订复用定时器行。保留原实体写入、Epoch 与收据围栏。 |
+| Architecture Decisions | 离线回填后发布 V3，环境内所有 Worker 使用同一 V3 配置。到期执行刷新当前规范行。 |
+| Test Results | 定向普通、竞态、V2 到 V3 的在途行军接管和跨区单次结算通过。 |
+| Benchmark Results | Linux 中档两组均通过固定供给。规范读取键从 3,403,519 降至 1,665,638。 [容量对照](../benchmark/phase-9-event-timer-work-cache.md) |
+| Known Limitations | V3 需要停旧 Worker 和旧版管理进程后切换。标准档改善尚未测量。 |
+| Risks | 缓存命中依赖工作集容量，达到预算时保留精确读取。 |
+| Next Phase | 复测持久到期任务的跨区移交耗时，随后验证标准档组合配置。 |

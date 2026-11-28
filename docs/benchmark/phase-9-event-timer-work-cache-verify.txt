@@ -1,0 +1,111 @@
+cache disabled: fixed offer and resource proof
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1423 errors 0 arrivals 958 pending 465
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.995003108 Hz, 3591 successful ticks, 0 failed ticks
+node-1 20.000587727 Hz, 3592 successful ticks, 0 failed ticks
+node-2 19.989462656 Hz, 3590 successful ticks, 0 failed ticks
+node-3 20.000634629 Hz, 3592 successful ticks, 0 failed ticks
+node-4 20.000668350 Hz, 3592 successful ticks, 0 failed ticks
+node-5 19.995135295 Hz, 3591 successful ticks, 0 failed ticks
+node-6 19.989600981 Hz, 3590 successful ticks, 0 failed ticks
+node-7 19.989604604 Hz, 3590 successful ticks, 0 failed ticks
+slowest 19.989462656 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 06050bfd8575c2b7a1073200c242c69c3b96fc38f45421913c8e1774f004379c
+bot-schedule.json e17c52edf93156fb706780916f4d3ce4821e04504d544fa037a0dd28bfceff47
+worker-cadence.json e12f93c9ac90f622fe5be5685fc8c6483e731132e45c2358daeea3a0594d86d7
+worker-ticks.jsonl 1c6039556c59d4ea5968b79444a028dbd0a9636daa671038d4b1e5a9a0d6cdc0
+etcd-layout.json fd95a0be17ce5712bd45013f7af8f6cee3fdc899e75d037d635feecb8021fb5d
+resource-samples.jsonl 23d431c64f7c4c910ac7555bface8528f05dada0495301dfd2bca6ac181cf361
+resource-observation.json a63bf36cdc41edc6b6a0c5325ffd4fa91ec9755eb9ac9d332960a3db2538a370
+same-window worker marker totals
+work_tick_items:canonical_requested_keys 3403519
+work_tick_items:canonical_requests 55954
+work_tick_items:canonical_values 3403519
+work_tick_items:marker_rows 39500871
+work_tick_marker_delta:attempted_reads 28728
+work_tick_marker_delta:changed_rows 2563
+work_tick_marker_delta:departure_checks 1047
+work_tick_marker_delta:departures_proved_absent 1047
+work_tick_marker_delta:fallback_reads 0
+work_tick_marker_delta:full_rows 0
+work_tick_marker_delta:proved_reads 28728
+process sample status captured recorded 12 targets
+bot {'max_rss_bytes': 35180544, 'observed_cpu_ns': 470000000, 'samples': 90}
+capacity-0 {'max_rss_bytes': 148570112, 'observed_cpu_ns': 53870000000, 'samples': 90}
+capacity-1 {'max_rss_bytes': 152760320, 'observed_cpu_ns': 56090000000, 'samples': 90}
+capacity-2 {'max_rss_bytes': 147644416, 'observed_cpu_ns': 54440000000, 'samples': 90}
+node-0 {'max_rss_bytes': 45514752, 'observed_cpu_ns': 14920000000, 'samples': 90}
+node-1 {'max_rss_bytes': 25620480, 'observed_cpu_ns': 19070000000, 'samples': 90}
+node-2 {'max_rss_bytes': 26533888, 'observed_cpu_ns': 19100000000, 'samples': 90}
+node-3 {'max_rss_bytes': 26157056, 'observed_cpu_ns': 18430000000, 'samples': 90}
+node-4 {'max_rss_bytes': 26255360, 'observed_cpu_ns': 19860000000, 'samples': 90}
+node-5 {'max_rss_bytes': 25829376, 'observed_cpu_ns': 18350000000, 'samples': 90}
+node-6 {'max_rss_bytes': 25915392, 'observed_cpu_ns': 18610000000, 'samples': 90}
+node-7 {'max_rss_bytes': 26693632, 'observed_cpu_ns': 18280000000, 'samples': 90}
+
+cache enabled: fixed offer and resource proof
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1423 errors 0 arrivals 958 pending 465
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.998834417 Hz, 3594 successful ticks, 0 failed ticks
+node-1 19.987670585 Hz, 3592 successful ticks, 0 failed ticks
+node-2 19.970888014 Hz, 3589 successful ticks, 0 failed ticks
+node-3 19.987424360 Hz, 3592 successful ticks, 0 failed ticks
+node-4 19.998453173 Hz, 3594 successful ticks, 0 failed ticks
+node-5 19.987319739 Hz, 3592 successful ticks, 0 failed ticks
+node-6 19.992967183 Hz, 3593 successful ticks, 0 failed ticks
+node-7 19.987451040 Hz, 3592 successful ticks, 0 failed ticks
+slowest 19.970888014 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 524ef22e68d9cd6b76b87f320921dcf5732815595f2dae2cdcf15edcbe8266d7
+bot-schedule.json 9d8fe02d85687ab612a427a9ecff25501d5475b62bca45976bfca00f0a930b26
+worker-cadence.json 724fad38ceeb7c117c967c948cdeaef9626b735b498180740d32be626896a966
+worker-ticks.jsonl 24d28d45d8e2a5f895b40c0b7a4c8ec70d9fa56c1e753ef4d343721c4b6f1f18
+etcd-layout.json ab36a83d4cfb489c2d5117ff44bc6f44ea4cec3b8a223a3d63d0bc39d64c995e
+resource-samples.jsonl c8e6ee0abb356ed93680af91fa32aba8f484297142652315635d658ef795ef77
+resource-observation.json 92daac5d291c1a6d7c9b6b47bd6889ee5462d5a913d853dc4e9d7a258df59e02
+same-window worker marker totals
+work_tick_items:canonical_requested_keys 1665638
+work_tick_items:canonical_requests 30059
+work_tick_items:canonical_values 1665638
+work_tick_items:marker_rows 39514850
+work_tick_items:timer_rows_cached 1738401
+work_tick_items:timer_rows_reused 1737043
+work_tick_marker_delta:attempted_reads 28738
+work_tick_marker_delta:changed_rows 2556
+work_tick_marker_delta:departure_checks 1047
+work_tick_marker_delta:departures_proved_absent 1047
+work_tick_marker_delta:fallback_reads 0
+work_tick_marker_delta:full_rows 0
+work_tick_marker_delta:proved_reads 28738
+process sample status captured recorded 12 targets
+bot {'max_rss_bytes': 31641600, 'observed_cpu_ns': 480000000, 'samples': 90}
+capacity-0 {'max_rss_bytes': 141983744, 'observed_cpu_ns': 41420000000, 'samples': 90}
+capacity-1 {'max_rss_bytes': 145235968, 'observed_cpu_ns': 43020000000, 'samples': 90}
+capacity-2 {'max_rss_bytes': 142221312, 'observed_cpu_ns': 41290000000, 'samples': 90}
+node-0 {'max_rss_bytes': 47738880, 'observed_cpu_ns': 11940000000, 'samples': 90}
+node-1 {'max_rss_bytes': 26181632, 'observed_cpu_ns': 14640000000, 'samples': 90}
+node-2 {'max_rss_bytes': 26447872, 'observed_cpu_ns': 15710000000, 'samples': 90}
+node-3 {'max_rss_bytes': 25825280, 'observed_cpu_ns': 13840000000, 'samples': 90}
+node-4 {'max_rss_bytes': 25845760, 'observed_cpu_ns': 15810000000, 'samples': 90}
+node-5 {'max_rss_bytes': 26095616, 'observed_cpu_ns': 14790000000, 'samples': 90}
+node-6 {'max_rss_bytes': 26148864, 'observed_cpu_ns': 14100000000, 'samples': 90}
+node-7 {'max_rss_bytes': 26255360, 'observed_cpu_ns': 14300000000, 'samples': 90}
+
+native V2 to V3 persisted timer cutover
+=== RUN   TestNativeSLGTimerCacheUpgradeRecoversPersistedMarch
+    event_timer_cache_upgrade_test.go:116: persisted V2 timer recovered by new V3 owner, reused before expiry, then settled once
+--- PASS: TestNativeSLGTimerCacheUpgradeRecoversPersistedMarch (11.71s)
+PASS
+ok  	distributed_world_engine/tests/distributed	12.280s
+=== RUN   TestNativeSLGTimerCacheUpgradeRecoversPersistedMarch
+    event_timer_cache_upgrade_test.go:116: persisted V2 timer recovered by new V3 owner, reused before expiry, then settled once
+--- PASS: TestNativeSLGTimerCacheUpgradeRecoversPersistedMarch (10.51s)
+PASS
+ok  	distributed_world_engine/tests/distributed	12.102s

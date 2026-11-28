@@ -4,7 +4,7 @@
 
 ## 当前组合验证
 
-固定独立权威可选用紧凑持久运动页。原生 etcd 与双 Worker 竞态验证覆盖共享页分批、围栏、进程重启、跨区 AOI 和显式移交。同一候选的两组十分钟对照均未通过固定供给与 18 Hz，实际 PUT 速率降幅按同一投票成员独立核算。 [长窗对照](../benchmark/phase-9-compact-motion-soak.md) 合批优化达到完整短窗供给，最慢 Worker 为 17.611908 Hz。 [短窗调优](../benchmark/phase-9-compact-motion-tuning.md) 速度输入优化后，120 秒窗口通过，600 秒完整窗口仍未达到双门槛。 [最新容量](../benchmark/phase-9-compact-velocity-capacity.md)
+固定独立权威可选用紧凑持久运动页。原生 etcd 与双 Worker 竞态验证覆盖共享页分批、围栏、进程重启、跨区 AOI 和显式移交。同一候选的两组十分钟对照均未通过固定供给与 18 Hz，实际 PUT 速率降幅按同一投票成员独立核算。 [长窗对照](../benchmark/phase-9-compact-motion-soak.md) 合批优化达到完整短窗供给，最慢 Worker 为 17.611908 Hz。 [短窗调优](../benchmark/phase-9-compact-motion-tuning.md) 速度输入优化后，120 秒窗口通过。十分钟配置采用 30 秒 MVCC 保留时通过固定供给和全窗节拍，最慢 Worker 为 18.005820 Hz。60 秒保留组及部分一分钟分段仍低于门槛。 [最新容量](../benchmark/phase-9-compact-velocity-capacity.md)
 
 标准 MMO 十分钟持续压测完成两轮，均未达到固定供给和 18 Hz 门槛。60 秒、30 秒 MVCC 保留组的全窗最慢 Worker分别为 12.988680 Hz 和 13.123781 Hz。逐分钟节拍、实际完成量及压缩记录已用两种方式核对。独立权威的原生故障测试另证实在途排空占用迁移槽时，调度租约丢失后可继续完成原 ChangeID。 [持续压测](../benchmark/phase-9-mmo-soak.md) · [在途排空硬停](../benchmark/phase-9-sticky-measured-balance.md#在途排空中的调度器硬停)
 

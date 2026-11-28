@@ -2031,4 +2031,4 @@
 | Risks | 同页共享修订可放大并发标量冲突。页合成及 MVCC 成本需通过持续负载判断。 |
 | Next Phase | 已复测分页、标记增量和合批余量。合批构建满足短窗固定供给，17.611908 Hz 仍低于门槛。继续减少输入占用和存储压力。 [短窗数据](../benchmark/phase-9-compact-motion-tuning.md) |
 
-速度输入复用同一份精确读取及 CAS 围栏。最新构建的标准 120 秒窗口通过，600 秒窗口只完成 119/120 轮，最慢 Worker 为 16.642302 Hz。 [短窗和长窗复验](../benchmark/phase-9-compact-velocity-capacity.md)
+速度输入复用同一份精确读取及 CAS 围栏。标准 120 秒窗口通过。60 秒 MVCC 保留组的十分钟窗口未通过。改为 30 秒后在同一构建完成 120/120 轮，最慢 Worker 为 18.005820 Hz。最后一分钟低于全窗阈值。 [短窗和长窗复验](../benchmark/phase-9-compact-velocity-capacity.md)

@@ -20,6 +20,7 @@ type workCache struct {
 	node          foundation.NodeID
 	incarnation   string
 	revision      int64
+	clusterID     uint64 // Zero for an older, untagged sampling path.
 	rows          map[foundation.EntityID]cachedWorkRow
 	bytes         int
 	rowLimit      int

@@ -58,6 +58,10 @@ func decodePrefixChanges(raw []byte, prefix string, after int64, limit int, keys
 	if revision < after || !reply.Succeeded || len(reply.Responses) != 2+len(keys) {
 		return PrefixChangesSnapshot{}, fmt.Errorf("%w: invalid prefix changes acknowledgement", ErrUnavailable)
 	}
+	clusterID, err := reply.Header.clusterIdentity()
+	if err != nil {
+		return PrefixChangesSnapshot{}, err
+	}
 	count, changes := reply.Responses[0].Range, reply.Responses[1].Range
 	if count == nil || count.More || len(count.Values) != 0 || changes == nil || len(changes.Values) > limit ||
 		count.Count < int64(len(changes.Values)) || (changes.More && (len(changes.Values) != limit || count.Count <= int64(len(changes.Values)))) {
@@ -72,9 +76,9 @@ func decodePrefixChanges(raw []byte, prefix string, after int64, limit int, keys
 		return PrefixChangesSnapshot{}, err
 	}
 	if changes.More {
-		return PrefixChangesSnapshot{Revision: revision}, ErrReadLimit
+		return PrefixChangesSnapshot{Revision: revision, ClusterID: clusterID}, ErrReadLimit
 	}
-	return PrefixChangesSnapshot{Revision: revision, Total: count.Count, Changes: rows, Exact: exact}, nil
+	return PrefixChangesSnapshot{Revision: revision, ClusterID: clusterID, Total: count.Count, Changes: rows, Exact: exact}, nil
 }
 
 func (m *Memory) ListPrefixChanges(ctx context.Context, prefix string, after int64, limit int, keys []string) (PrefixChangesSnapshot, error) {

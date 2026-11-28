@@ -13,13 +13,17 @@ import (
 // canonical read of a revisioned work snapshot. A topology modification at or
 // before the index revision proves that all of those reads used the same layout.
 type WorkTickTopology struct {
-	store       *Store
-	actor       mesh.Identity
-	reads       exactRead
-	fuse        bool
-	markerDelta bool
-	hinted      *WorkIndex
-	revision    int64
+	store             *Store
+	actor             mesh.Identity
+	reads             exactRead
+	fuse              bool
+	markerDelta       bool
+	stickyMarkerDelta bool
+	stickyLineage     *stickyWorkLineage
+	hinted            *WorkIndex
+	revision          int64
+
+	stickyMarkerPrefetch bool
 }
 
 // WorkTickSampleStats describes one revisioned work sample, including failed reads.
@@ -54,6 +58,10 @@ type WorkTickSampleStats struct {
 	MarkerDeltaAttempts    int
 	MarkerDeltaProofs      int
 	MarkerDeltaFallbacks   int
+
+	MarkerPrefetchAttempts  int
+	MarkerPrefetchRequested int
+	MarkerPrefetchReused    int
 
 	MarkerDepartureChecks        int
 	MarkerDeparturesProvedAbsent int
@@ -117,6 +125,22 @@ func (w *WorkIndex) ListForRevisionHintedFusedTick(ctx context.Context, actor me
 	return w.listForTick(ctx, actor, forMotion, forMotion, forMotion)
 }
 
+// ListForStickyMotionMarkerDelta preserves fused sampling for fitting cohorts.
+// Above its hot-set budget, a complete prefix delta may replace the marker
+// scan. The wide proof requires one identified cluster throughout its reads.
+func (w *WorkIndex) ListForStickyMotionMarkerDelta(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	return w.ListForStickyMotionMarkerDeltaWithPrefetch(ctx, actor, false)
+}
+
+// ListForStickyMotionMarkerDeltaWithPrefetch can reuse eligible canonical
+// rows read at the same identified revision as the accepted marker proof.
+func (w *WorkIndex) ListForStickyMotionMarkerDeltaWithPrefetch(ctx context.Context, actor mesh.Identity,
+	prefetch bool,
+) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	return w.sampleWorkTick(ctx, &WorkTickTopology{store: w.store, actor: actor, fuse: true, hinted: w,
+		stickyMarkerDelta: true, stickyMarkerPrefetch: prefetch}, true)
+}
+
 func (w *WorkIndex) listForTick(ctx context.Context, actor mesh.Identity, forMotion, fuse, hinted bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
 	tickTopology := &WorkTickTopology{store: w.store, actor: actor, fuse: fuse}
 	if hinted {
@@ -156,6 +180,11 @@ func (w *WorkIndex) sampleWorkTick(ctx context.Context, tickTopology *WorkTickTo
 
 // Topology decodes the captured values without another backend read.
 func (p *WorkTickTopology) Topology(ctx context.Context, withMotion bool) (TopologyState, *MotionWriter, error) {
+	if p.stickyLineage != nil {
+		if err := p.stickyLineage.err(); err != nil {
+			return TopologyState{}, nil, err
+		}
+	}
 	if withMotion {
 		topology, writer, err := p.store.prepareMotionFromRead(ctx, p.actor, p.reads.get)
 		if err == nil && p.hinted != nil {
@@ -164,7 +193,7 @@ func (p *WorkTickTopology) Topology(ctx context.Context, withMotion bool) (Topol
 		}
 		return topology, writer, err
 	}
-	if p.markerDelta {
+	if p.markerDelta || p.stickyLineage != nil {
 		if _, _, err := p.store.readCurrentMember(ctx, p.reads.get, p.actor); err != nil {
 			return TopologyState{}, nil, err
 		}

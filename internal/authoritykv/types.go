@@ -17,6 +17,8 @@ var (
 	ErrResultUnknown    = errors.New("authority transaction result unknown")
 	ErrReadLimit        = errors.New("authority read exceeds backend response size")
 	ErrReadMissing      = errors.New("authority changed read requires all requested keys")
+	// ErrClusterChanged means a paged proof encountered a different live cluster.
+	ErrClusterChanged = fmt.Errorf("%w: authority store cluster changed", ErrUnavailable)
 	// ErrSnapshotCompacted means the pinned historical read must select a new snapshot.
 	ErrSnapshotCompacted = fmt.Errorf("%w: snapshot revision was compacted", ErrRejected)
 )
@@ -96,12 +98,13 @@ type PrefixExactStore interface {
 
 // PrefixChangesSnapshot contains the complete live modifications after a
 // cursor, the unfiltered live count, and exact keys at one current revision.
-// Deleted keys are omitted. On ErrReadLimit only Revision may be available.
+// Deleted keys are omitted. On ErrReadLimit only the snapshot position may be available.
 type PrefixChangesSnapshot struct {
-	Revision int64
-	Total    int64
-	Changes  []Value
-	Exact    []Value
+	Revision  int64
+	ClusterID uint64 // Zero if the response does not identify the cluster.
+	Total     int64
+	Changes   []Value
+	Exact     []Value
 }
 
 type PrefixChangesStore interface {
@@ -115,6 +118,21 @@ type PrefixChangesStore interface {
 type PagedStore interface {
 	ScopedStore
 	ListRevisionWithPageSize(context.Context, string, int) ([]Value, int64, error)
+}
+
+// IdentifiedSnapshot carries values and the cluster identity of the same read.
+type IdentifiedSnapshot struct {
+	Values    []Value
+	Revision  int64
+	ClusterID uint64
+}
+
+// IdentifiedStore is an optional reader for proofs spanning multiple snapshots.
+// Successful reads have a nonzero ClusterID. All pages of a prefix agree on
+// that identity even when a compacted continuation requires restarting.
+type IdentifiedStore interface {
+	ListIdentifiedPrefix(context.Context, string, int) (IdentifiedSnapshot, error)
+	GetManyWithIdentity(context.Context, []string) (IdentifiedSnapshot, error)
 }
 
 // ChangedStore reads keys whose modification revision exceeds after. Success

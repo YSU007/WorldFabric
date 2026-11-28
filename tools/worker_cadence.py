@@ -103,6 +103,10 @@ _OPTIONAL_COUNTS = {
         for kind in ("attempted_reads", "proved_reads", "fallback_reads", "events", "deletes")
     },
     **{
+        f'dwe_world_work_tick_marker_prefetch_total{{kind="{kind}"}}': ("work_tick_marker_prefetch", kind)
+        for kind in ("attempted_reads", "requested_rows", "reused_rows")
+    },
+    **{
         f'dwe_world_work_tick_deadline_index_total{{kind="{kind}"}}': ("work_tick_deadline_index", kind)
         for kind in DEADLINE_INDEX_KINDS
     },

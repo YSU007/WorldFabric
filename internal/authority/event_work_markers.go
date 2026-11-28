@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"distributed_world_engine/engine/foundation"
@@ -22,9 +23,10 @@ type eventWorkMarker struct {
 }
 
 type eventWorkMarkers struct {
-	node     foundation.NodeID
-	revision int64
-	rows     []eventWorkMarker // nil means the complete set exceeded the retention budget
+	node      foundation.NodeID
+	revision  int64
+	clusterID uint64            // Only an identified sticky baseline carries a cluster identity.
+	rows      []eventWorkMarker // nil means the complete set exceeded the retention budget
 }
 
 type eventMarkerRead struct {
@@ -35,7 +37,12 @@ type eventMarkerRead struct {
 }
 
 func (w *WorkIndex) readEventMarkerDelta(ctx context.Context, prefix string, node foundation.NodeID, stats *WorkTickSampleStats) (eventMarkerRead, error) {
-	base := w.eventMarkers.Load()
+	return w.readWorkMarkerDelta(ctx, prefix, node, w.eventMarkers.Load(), stats, true, nil)
+}
+
+func (w *WorkIndex) readWorkMarkerDelta(ctx context.Context, prefix string, node foundation.NodeID,
+	base *eventWorkMarkers, stats *WorkTickSampleStats, eventDepartures bool, prefetch []string,
+) (eventMarkerRead, error) {
 	if base == nil || base.node != node {
 		return eventMarkerRead{}, nil
 	}
@@ -46,15 +53,31 @@ func (w *WorkIndex) readEventMarkerDelta(ctx context.Context, prefix string, nod
 	}
 	stats.MarkerDeltaAttempts++
 	keys := []string{w.store.memberKey(node), w.store.topologyKey()}
-	probes := w.takeEventDepartureProbes(base)
+	var probes []eventDepartureProbe
+	if eventDepartures {
+		probes = w.takeEventDepartureProbes(base)
+	}
 	for _, probe := range probes {
 		keys = append(keys, probe.key)
 	}
 	stats.MarkerDepartureChecks += len(probes)
+	if len(prefetch) != 0 {
+		keys = append(keys, prefetch...)
+		stats.MarkerPrefetchAttempts++
+		stats.MarkerPrefetchRequested += len(prefetch)
+	}
 	started := time.Now()
 	snapshot, err := backend.ListPrefixChanges(ctx, prefix, base.revision, maxEventMarkerChanges, keys)
 	stats.MarkerRead += time.Since(started)
 	result.minimum = max(base.revision, snapshot.Revision)
+	if base.clusterID != 0 && (err == nil || snapshot.ClusterID != 0) {
+		if err := w.stickyLineage.check(snapshot.ClusterID); err != nil {
+			return result, err
+		}
+		if snapshot.ClusterID != base.clusterID {
+			return result, w.stickyLineage.reject()
+		}
+	}
 	if errors.Is(err, authoritykv.ErrReadLimit) || errors.Is(err, authoritykv.ErrTransactionLimit) ||
 		errors.Is(err, authoritykv.ErrSnapshotCompacted) {
 		stats.MarkerDeltaFallbacks++
@@ -141,13 +164,13 @@ func unionWorkMarkers(prior, changes []eventWorkMarker, total int64) ([]eventWor
 	return result, int64(len(result)) == total
 }
 
-func (w *WorkIndex) publishEventMarkers(next *eventWorkMarkers) {
+func publishWorkMarkers(cache *atomic.Pointer[eventWorkMarkers], next *eventWorkMarkers) {
 	for {
-		old := w.eventMarkers.Load()
+		old := cache.Load()
 		if old != nil && old.revision >= next.revision {
 			return
 		}
-		if w.eventMarkers.CompareAndSwap(old, next) {
+		if cache.CompareAndSwap(old, next) {
 			return
 		}
 	}

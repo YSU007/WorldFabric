@@ -23,6 +23,8 @@ type workTickSampleMetrics struct {
 	markerDeltaFallbacks, markerDeltaRows        atomic.Uint64
 	fullMarkerRows                               atomic.Uint64
 
+	markerPrefetchAttempts, markerPrefetchRequested, markerPrefetchReused atomic.Uint64
+
 	markerDepartureChecks, markerDeparturesProvedAbsent atomic.Uint64
 	markerWatchAttempts, markerWatchProofs              atomic.Uint64
 	markerWatchFallbacks, markerWatchEvents             atomic.Uint64
@@ -81,6 +83,11 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 	m.markerDeltaFallbacks.Add(uint64(stats.MarkerDeltaFallbacks))
 	m.markerDeltaRows.Add(uint64(stats.MarkerDeltaRows))
 	m.fullMarkerRows.Add(uint64(stats.FullMarkerRows))
+	if stats.MarkerPrefetchAttempts != 0 {
+		m.markerPrefetchAttempts.Add(uint64(stats.MarkerPrefetchAttempts))
+		m.markerPrefetchRequested.Add(uint64(stats.MarkerPrefetchRequested))
+		m.markerPrefetchReused.Add(uint64(stats.MarkerPrefetchReused))
+	}
 	if stats.MarkerWatchAttempts != 0 {
 		m.markerWatchAttempts.Add(uint64(stats.MarkerWatchAttempts))
 		m.markerWatchProofs.Add(uint64(stats.MarkerWatchProofs))
@@ -103,13 +110,14 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 
 func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 	const (
-		durations   = "dwe_world_work_tick_sample_stage_duration_seconds"
-		items       = "dwe_world_work_tick_sample_items_total"
-		topology    = "dwe_world_work_tick_sample_topology_total"
-		fusion      = "dwe_world_work_tick_fusion_total"
-		hints       = "dwe_world_work_tick_revision_hint_total"
-		markerDelta = "dwe_world_work_tick_marker_delta_total"
-		markerWatch = "dwe_world_work_tick_marker_watch_total"
+		durations      = "dwe_world_work_tick_sample_stage_duration_seconds"
+		items          = "dwe_world_work_tick_sample_items_total"
+		topology       = "dwe_world_work_tick_sample_topology_total"
+		fusion         = "dwe_world_work_tick_fusion_total"
+		hints          = "dwe_world_work_tick_revision_hint_total"
+		markerDelta    = "dwe_world_work_tick_marker_delta_total"
+		markerWatch    = "dwe_world_work_tick_marker_watch_total"
+		markerPrefetch = "dwe_world_work_tick_marker_prefetch_total"
 	)
 	io.WriteString(out, "# HELP "+durations+" Store adapter and local processing time per revisioned work sample attempt. Canonical time sums the serial exact reads.\n# TYPE "+durations+" histogram\n")
 	writeDurationHistogram(out, durations, "stage", "marker_range", &m.marker)
@@ -149,7 +157,7 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 	fmt.Fprintf(out, "%s{kind=\"candidate_rows\"} %d\n", hints, m.revisionHintCandidates.Load())
 	fmt.Fprintf(out, "%s{kind=\"verified_rows\"} %d\n", hints, m.revisionHintVerified.Load())
 
-	io.WriteString(out, "# HELP "+markerDelta+" Event marker proof outcomes, prefix rows and exact departure checks.\n# TYPE "+markerDelta+" counter\n")
+	io.WriteString(out, "# HELP "+markerDelta+" Work marker proof outcomes, prefix rows and exact departure checks.\n# TYPE "+markerDelta+" counter\n")
 	fmt.Fprintf(out, "%s{kind=\"attempted_reads\"} %d\n", markerDelta, m.markerDeltaAttempts.Load())
 	fmt.Fprintf(out, "%s{kind=\"proved_reads\"} %d\n", markerDelta, m.markerDeltaProofs.Load())
 	fmt.Fprintf(out, "%s{kind=\"fallback_reads\"} %d\n", markerDelta, m.markerDeltaFallbacks.Load())
@@ -158,6 +166,12 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 	fmt.Fprintf(out, "%s{kind=\"departure_checks\"} %d\n", markerDelta, m.markerDepartureChecks.Load())
 	fmt.Fprintf(out, "%s{kind=\"departures_proved_absent\"} %d\n", markerDelta, m.markerDeparturesProvedAbsent.Load())
 
+	if attempted := m.markerPrefetchAttempts.Load(); attempted != 0 {
+		io.WriteString(out, "# HELP "+markerPrefetch+" Bounded canonical prefetch attempted, requested, and reused under accepted marker proofs.\n# TYPE "+markerPrefetch+" counter\n")
+		fmt.Fprintf(out, "%s{kind=%q} %d\n", markerPrefetch, "attempted_reads", attempted)
+		fmt.Fprintf(out, "%s{kind=%q} %d\n", markerPrefetch, "requested_rows", m.markerPrefetchRequested.Load())
+		fmt.Fprintf(out, "%s{kind=%q} %d\n", markerPrefetch, "reused_rows", m.markerPrefetchReused.Load())
+	}
 	if attempted := m.markerWatchAttempts.Load(); attempted != 0 {
 		io.WriteString(out, "# HELP "+markerWatch+" Event marker Watch proof outcomes and applied changes.\n# TYPE "+markerWatch+" counter\n")
 		fmt.Fprintf(out, "%s{kind=\"attempted_reads\"} %d\n", markerWatch, attempted)

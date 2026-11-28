@@ -1,3 +1,4 @@
+from argparse import Namespace
 from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 from decimal import Decimal
@@ -8,15 +9,114 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import capacity
 import verify_wal_media as verify
 import wal_media_experiment as driver
+from worker_cadence import _worker_metrics
 
 
 MODE = "durable-cross-10k"
 FLAG = "--durable-sticky-ownership"
+DELTA = "--sticky-motion-marker-delta"
+PREFETCH = "--sticky-motion-marker-prefetch"
 
 
 class StickyMMOCapacityTests(unittest.TestCase):
+    def test_marker_prefetch_does_not_change_the_delta_control_path(self):
+        args = Namespace(world_size=64, chunk_size=16, tick_hz=20, durable_sticky_ownership=True,
+                         sticky_motion_marker_delta=True)
+        self.assertNotIn('sticky_motion_marker_prefetch', capacity.mesh_config(2, 'mmo', args))
+        args.sticky_motion_marker_prefetch = True
+        self.assertIs(capacity.mesh_config(2, 'mmo', args)['sticky_motion_marker_prefetch'], True)
+        self.assertNotIn('sticky_motion_marker_prefetch', capacity.mesh_config(2, 'slg', args))
+        settings = {'durable_sticky_ownership': True, 'sticky_motion_marker_delta': True}
+        control = driver.mmo_capacity_args(MODE, **settings)
+        candidate = driver.mmo_capacity_args(MODE, sticky_motion_marker_prefetch=True, **settings)
+        self.assertEqual(candidate, [*control, PREFETCH])
+        verify.check_cross_10k_command(candidate, {}, {}, True, marker_delta=True, marker_prefetch=True)
+        for bad in (control, [*candidate, PREFETCH]):
+            with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                verify.check_cross_10k_command(bad, {}, {}, True, marker_delta=True, marker_prefetch=True)
+
+    def test_marker_prefetch_requires_delta_before_fixture_operations(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'out'
+            cases = (
+                (capacity.main, ['capacity', '--output', str(root), '--scenarios', 'mmo', PREFETCH]),
+                (driver.main, ['driver', '--source', tmp, '--etcd', str(root), '--output', str(root), '--mode', MODE, PREFETCH]),
+                (verify.main, ['verify', tmp, str(root), 'A1', '--mode', MODE, PREFETCH]),
+            )
+            for entry, args in cases:
+                with self.subTest(entry=entry.__module__):
+                    with (patch('sys.argv', args), redirect_stderr(StringIO()) as stderr,
+                          self.assertRaises(SystemExit) as raised):
+                        entry()
+                    self.assertEqual(raised.exception.code, 2)
+                    self.assertIn(PREFETCH + ' requires ' + DELTA, stderr.getvalue())
+                    self.assertFalse(root.exists())
+
+    def test_prefetch_counters_match_raw_worker_scrapes(self):
+        tick = b'dwe_world_ticks_total 4\ndwe_world_tick_failures_total 0\n'
+        before = _worker_metrics(tick)
+        expected = {'attempted_reads': 2, 'requested_rows': 128, 'reused_rows': 125}
+        lines = ''.join(f'dwe_world_work_tick_marker_prefetch_total{{kind="{name}"}} {n}\n'
+                        for name, n in expected.items())
+        after = _worker_metrics(tick + lines.encode())
+        self.assertEqual(verify.motion_prefetch_samples([before, after], 'node-0'), expected)
+        with self.assertRaisesRegex(ValueError, 'missing or invalid motion prefetch'):
+            verify.motion_prefetch_samples([after, before], 'node-0')
+
+    def test_marker_delta_changes_only_the_requested_policy(self):
+        settings = Namespace(world_size=64, chunk_size=16, tick_hz=20, durable_sticky_ownership=True)
+        self.assertNotIn('sticky_motion_marker_delta', capacity.mesh_config(2, 'mmo', settings))
+        settings.sticky_motion_marker_delta = True
+        self.assertIs(capacity.mesh_config(2, 'mmo', settings)['sticky_motion_marker_delta'], True)
+        self.assertNotIn('sticky_motion_marker_delta', capacity.mesh_config(2, 'slg', settings))
+
+        control = driver.mmo_capacity_args(MODE, durable_sticky_ownership=True)
+        candidate = driver.mmo_capacity_args(MODE, durable_sticky_ownership=True, sticky_motion_marker_delta=True)
+        self.assertEqual(candidate, [*control, DELTA])
+        verify.check_cross_10k_command(candidate, {}, {}, True, marker_delta=True)
+        for bad in (control, [*candidate, DELTA]):
+            with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                verify.check_cross_10k_command(bad, {}, {}, True, marker_delta=True)
+
+    def test_marker_delta_requires_sticky_modes_before_loading_evidence(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'out'
+            cases = (
+                (capacity.main, ['capacity', '--output', str(root), '--scenarios', 'slg', DELTA]),
+                (driver.main, ['driver', '--source', tmp, '--etcd', str(root), '--output', str(root), '--mode', MODE, DELTA]),
+                (verify.main, ['verify', tmp, str(root), 'A1', '--mode', MODE, DELTA]),
+            )
+            for entry, args in cases:
+                with self.subTest(entry=entry.__module__):
+                    with (patch('sys.argv', args), redirect_stderr(StringIO()) as stderr,
+                          self.assertRaises(SystemExit) as raised):
+                        entry()
+                    self.assertEqual(raised.exception.code, 2)
+                    self.assertIn(DELTA + ' requires', stderr.getvalue())
+                    self.assertFalse(root.exists())
+
+    def test_delta_counters_are_complete_and_never_reset(self):
+        samples = [
+            {'work_tick_marker_delta': {'full_rows': 90, 'attempted_reads': 0, 'proved_reads': 0,
+                                       'fallback_reads': 0, 'changed_rows': 0}},
+            {'work_tick_marker_delta': {'full_rows': 180, 'attempted_reads': 1, 'proved_reads': 0,
+                                       'fallback_reads': 1, 'changed_rows': 0}},
+            {'work_tick_marker_delta': {'full_rows': 180, 'attempted_reads': 2, 'proved_reads': 1,
+                                       'fallback_reads': 1, 'changed_rows': 3}},
+        ]
+        self.assertEqual(verify.motion_marker_samples(samples, 'node-0'), {
+            'full_rows': 90, 'attempted_reads': 2, 'proved_reads': 1, 'fallback_reads': 1, 'changed_rows': 3})
+        missing = deepcopy(samples)
+        del missing[-1]['work_tick_marker_delta']
+        with self.assertRaisesRegex(ValueError, 'missing or invalid motion marker counter'):
+            verify.motion_marker_samples(missing, 'node-0')
+        samples[-1]['work_tick_marker_delta']['attempted_reads'] = 0
+        with self.assertRaisesRegex(ValueError, 'motion marker attempted_reads reset'):
+            verify.motion_marker_samples(samples, 'node-0')
+
     def test_launch_changes_only_sticky_option(self):
         with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
             arms = []

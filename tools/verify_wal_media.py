@@ -78,6 +78,28 @@ def in_window(sample, start, end):
     return start <= sample['started_unix_ns'] <= sample['ended_unix_ns'] <= end
 
 
+def motion_marker_samples(selected, worker):
+    counts = ('attempted_reads', 'proved_reads', 'fallback_reads', 'changed_rows', 'full_rows')
+    groups = [row.get('work_tick_marker_delta') for row in selected]
+    if all(group is None for group in groups):
+        return {}
+    require(all(isinstance(group, dict) and all(type(group.get(key)) is int and group[key] >= 0
+                                                for key in counts) for group in groups),
+            f'{worker} missing or invalid motion marker counter')
+    return {key: delta([group[key] for group in groups], f'{worker} motion marker {key}') for key in counts}
+
+
+def motion_prefetch_samples(selected, worker):
+    counts = ('attempted_reads', 'requested_rows', 'reused_rows')
+    groups = [row.get('work_tick_marker_prefetch') for row in selected]
+    first = next((i for i, group in enumerate(groups) if group is not None), len(groups))
+    require(all(isinstance(group, dict) and all(type(group.get(key)) is int and group[key] >= 0
+                                                for key in counts) for group in groups[first:]),
+            f'{worker} missing or invalid motion prefetch counter')
+    return {key: delta([0] * first + [group[key] for group in groups[first:]], f'{worker} motion prefetch {key}')
+            for key in counts}
+
+
 def worker_samples(capacity, start, end, cadence, worker_count, *, verify_handoffs=False):
     recorded = cadence['workers']
     expected = {f'node-{i}' for i in range(worker_count)}
@@ -139,6 +161,8 @@ def worker_samples(capacity, start, end, cadence, worker_count, *, verify_handof
             stats[worker]['automatic_handoff_attempts_in_window'] = delta(handoffs, worker + ' in-window handoffs')
             stats[worker]['automatic_handoff_attempts'] = delta(
                 [handoff_bounds[0], *handoffs, handoff_bounds[1]], worker + ' bracketed automatic handoffs')
+            stats[worker]['motion_markers'] = motion_marker_samples(selected, worker)
+            stats[worker]['motion_prefetch'] = motion_prefetch_samples(selected, worker)
     return stats
 
 
@@ -365,7 +389,7 @@ def check_cross_10k_workload(run, workload, schedule):
     }, 'MMO input or observation operations differ from the exact 10k fixed offer')
 
 
-def check_cross_10k_command(command, layout, run, sticky):
+def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False, marker_prefetch=False):
     leader_preference = run.get('etcd_leader_read_preference', False)
     motion_proof = run.get('durable_motion_ack_velocity', False)
     require(type(leader_preference) is bool and type(motion_proof) is bool,
@@ -377,6 +401,8 @@ def check_cross_10k_command(command, layout, run, sticky):
         etcd_leader_read_preference=leader_preference,
         durable_motion_ack_velocity=motion_proof,
         durable_sticky_ownership=sticky,
+        sticky_motion_marker_delta=marker_delta,
+        sticky_motion_marker_prefetch=marker_prefetch,
     )
     require(command.count('--output') == 1 and command[command.index('--output'):] == expected,
             'recorded process arguments differ from the selected 10k MMO fixture')
@@ -448,7 +474,8 @@ def check_mounts(trial, arm, layout, membership, build):
     return mounts, command_shape(trial, arm, mounts, build)
 
 
-def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, durable_sticky_ownership=False):
+def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, durable_sticky_ownership=False,
+               sticky_motion_marker_delta=False, sticky_motion_marker_prefetch=False):
     trial = root / arm
     capacity = trial / 'capacity' / f'mmo-{worker_count}'
     run = read(capacity / 'report.json')
@@ -456,6 +483,10 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
             (fixture or run['os'] == 'linux'), 'run differs from the identified build or target OS')
     require(run.get('durable_sticky_ownership', False) is durable_sticky_ownership,
             'MMO authority placement mode differs from the verified offer')
+    require(run.get('sticky_motion_marker_delta', False) is sticky_motion_marker_delta,
+            'MMO marker delta mode differs from the verified offer')
+    require(run.get('sticky_motion_marker_prefetch', False) is sticky_motion_marker_prefetch,
+            'MMO marker prefetch mode differs from the verified offer')
     schedule = read(capacity / 'bot-schedule.json')
     workload = check_workload(run, schedule, worker_count)
     if cross_10k:
@@ -475,16 +506,29 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
     storage = storage_samples(capacity, start, end)
     mounts, command = (None, None) if fixture else check_mounts(trial, arm, layout, membership, build)
     if cross_10k:
-        check_cross_10k_command(command, layout, run, durable_sticky_ownership)
+        check_cross_10k_command(command, layout, run, durable_sticky_ownership, marker_delta=sticky_motion_marker_delta,
+                               marker_prefetch=sticky_motion_marker_prefetch)
     elif command is not None:
-        require('--durable-sticky-ownership' not in command,
+        sticky_flags = {'--durable-sticky-ownership', '--sticky-motion-marker-delta', '--sticky-motion-marker-prefetch'}
+        require(not sticky_flags.intersection(command),
                 'sticky MMO command requires durable-cross-10k verification')
     slowest = min(stats, key=lambda name: stats[name]['success_hz'])
     motion_rows = sum(value['motion_rows_acknowledged'] for value in stats.values())
     require(motion_rows == sum(sample['samples'][-1][-1] for sample in stats.values()) -
             sum(sample['samples'][0][-1] for sample in stats.values()), 'aggregate acknowledged motion rows disagree')
     if cross_10k:
+        marker_attempts = sum(value['motion_markers'].get('attempted_reads', 0) for value in stats.values())
+        require((marker_attempts > 0) == sticky_motion_marker_delta and
+                (not sticky_motion_marker_delta or all('full_rows' in value['motion_markers'] for value in stats.values())),
+                'Worker marker delta counters do not corroborate the selected marker policy')
+        prefetch_attempts = sum(value['motion_prefetch']['attempted_reads'] for value in stats.values())
+        reused = sum(value['motion_prefetch']['reused_rows'] for value in stats.values())
+        require((prefetch_attempts > 0) == sticky_motion_marker_prefetch and
+                (reused > 0) == sticky_motion_marker_prefetch,
+                'Worker counters do not corroborate the selected marker prefetch policy')
         movement = {'durable_sticky_ownership': durable_sticky_ownership,
+                    'sticky_motion_marker_delta': sticky_motion_marker_delta,
+                    'sticky_motion_marker_prefetch': sticky_motion_marker_prefetch,
                     'automatic_handoff_attempts': check_cross_10k_movement(stats, motion_rows, durable_sticky_ownership)}
     else:
         movement = {}
@@ -570,10 +614,18 @@ def main():
                         help='verify the exact 10k MMO fixed offer and authority placement')
     parser.add_argument('--durable-sticky-ownership', action='store_true',
                         help='require fixed authority placement in the 10k MMO command and report')
+    parser.add_argument('--sticky-motion-marker-delta', action='store_true',
+                        help='verify the optional fixed-ownership marker delta in the 10k MMO fixture')
+    parser.add_argument('--sticky-motion-marker-prefetch', action='store_true',
+                        help='verify bounded canonical row prefetch for sticky marker delta')
     args = parser.parse_args()
     cross_10k = args.mode == 'durable-cross-10k'
     if args.durable_sticky_ownership and not cross_10k:
         parser.error('--durable-sticky-ownership requires --mode durable-cross-10k')
+    if args.sticky_motion_marker_delta and (not cross_10k or not args.durable_sticky_ownership):
+        parser.error('--sticky-motion-marker-delta requires --mode durable-cross-10k and --durable-sticky-ownership')
+    if args.sticky_motion_marker_prefetch and not args.sticky_motion_marker_delta:
+        parser.error('--sticky-motion-marker-prefetch requires --sticky-motion-marker-delta')
     if cross_10k and (args.fixture or args.workers != 8):
         parser.error('--mode durable-cross-10k requires a native WAL fixture with eight Workers')
     if any(arm not in ARMS for arm in args.arms) or sorted(set(args.arms), key=ARMS.index) != list(args.arms):
@@ -586,7 +638,9 @@ def main():
         for arm in args.arms:
             try:
                 trials[arm] = read_trial(args.root, arm, build, args.fixture, args.workers,
-                                         cross_10k=cross_10k, durable_sticky_ownership=args.durable_sticky_ownership)
+                                         cross_10k=cross_10k, durable_sticky_ownership=args.durable_sticky_ownership,
+                                         sticky_motion_marker_delta=args.sticky_motion_marker_delta,
+                                         sticky_motion_marker_prefetch=args.sticky_motion_marker_prefetch)
             except (ValueError, KeyError, OSError, ArithmeticError, TypeError) as err:
                 raise ValueError(f'{arm}: {err}') from err
             brief(arm, trials[arm])

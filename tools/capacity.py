@@ -117,6 +117,8 @@ def mesh_config(count, scenario, args):
         config["event_work_marker_delta"] = True
         if getattr(args, "event_work_marker_departures", False):
             config["event_work_marker_departures"] = True
+        if getattr(args, "event_timer_work_cache", False):
+            config["event_timer_work_cache"] = True
     return config
 
 
@@ -315,6 +317,8 @@ def run_case(args, scenario, workers, binaries):
                     report["event_work_marker_delta"] = True
                 if settings.get("event_work_marker_departures"):
                     report["event_work_marker_departures"] = True
+                if settings.get("event_timer_work_cache"):
+                    report["event_timer_work_cache"] = True
                 if "hybrid_event_interval" in settings or "work_cache_rows" in settings or "event_work_marker_delta" in settings:
                     (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
@@ -384,6 +388,8 @@ def main():
                         help="prove complete SLG work markers using bounded deltas (requires --revisioned-work-index)")
     parser.add_argument("--event-work-marker-departures", action="store_true",
                         help="prove absent SLG departure markers (requires --event-work-marker-delta)")
+    parser.add_argument("--event-timer-work-cache", action="store_true",
+                        help="reuse verified SLG timer rows (requires --event-work-marker-delta)")
     parser.add_argument("--fused-work-tick-read", action="store_true",
                         help="combine bounded work-index and authority reads (requires --revisioned-work-index)")
     parser.add_argument("--revision-hinted-work-tick-read", action="store_true",
@@ -424,6 +430,8 @@ def main():
         parser.error("--event-work-marker-delta requires an SLG scenario with --revisioned-work-index")
     if args.event_work_marker_departures and not args.event_work_marker_delta:
         parser.error("--event-work-marker-departures requires --event-work-marker-delta")
+    if args.event_timer_work_cache and (args.scenarios != ["slg"] or not args.event_work_marker_delta):
+        parser.error("--event-timer-work-cache requires --scenarios slg and --event-work-marker-delta")
     if args.fused_work_tick_read and not args.revisioned_work_index:
         parser.error("--fused-work-tick-read requires --revisioned-work-index")
     if args.revision_hinted_work_tick_read and not args.fused_work_tick_read:

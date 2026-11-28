@@ -40,6 +40,36 @@ def workload_report(static=100000, troops=10000):
 
 
 class SLGCapacityTest(unittest.TestCase):
+    def test_settled_cache_requires_v3_and_report_matches_expected_arm(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for program, run, argv in (
+                ('driver', driver.main, ['--source', temp, '--output', str(root / 'run'), '--etcd', '/unused',
+                                         '--mode', 'durable-slg', '--slg-size', 'intermediate']),
+                ('verify', verify.main, [temp, str(root / 'verification.json'), '--slg-size', 'intermediate']),
+            ):
+                with self.subTest(program=program):
+                    stderr = StringIO()
+                    with (patch('sys.argv', [program, *argv, '--event-settled-work-cache']),
+                          redirect_stderr(stderr), self.assertRaises(SystemExit) as raised):
+                        run()
+                    self.assertEqual(raised.exception.code, 2)
+                    self.assertIn('--event-timer-work-cache', stderr.getvalue())
+
+            capacity = root / 'A1' / 'capacity' / 'slg-8'
+            capacity.mkdir(parents=True)
+            report = capacity / 'report.json'
+            issue = 'reported event settled work cache setting differs from the verified offer'
+            for fields, expected, mismatch in (({}, False, False), ({}, True, True),
+                                               ({'event_settled_work_cache': True}, True, False),
+                                               ({'event_settled_work_cache': True}, False, True),
+                                               ({'event_settled_work_cache': 1}, True, True)):
+                with self.subTest(fields=fields, expected=expected):
+                    report.write_text(json.dumps({'event_timer_work_cache': True, **fields}))
+                    checked = verify.verify_trial(root, 'intermediate', event_timer_work_cache=True,
+                                                  event_settled_work_cache=expected)
+                    self.assertEqual(issue in checked['issues'], mismatch, checked['issues'])
+
     def test_timer_cache_driver_requires_marker_delta_and_verifier_binds_report_to_arm(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -81,6 +111,7 @@ class SLGCapacityTest(unittest.TestCase):
                     self.assertEqual(args[args.index(flag) + 1], value)
                 self.assertIn('--batch-aoi', args)
                 self.assertNotIn('--event-timer-work-cache', args)
+                self.assertNotIn('--event-settled-work-cache', args)
                 self.assertNotIn('--mmo-distribution', args)
                 self.assertNotIn('--parallelism', args)
                 self.assertEqual(driver.slg_capacity_args(size, durable_event_timer_transfer=True),
@@ -283,6 +314,17 @@ class SLGCapacityTest(unittest.TestCase):
                 verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11, work_cache_rows=16384,
                                          event_work_marker_delta=True, event_work_marker_departures=True,
                                          event_timer_work_cache=True)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11, work_cache_rows=16384,
+                                             event_work_marker_delta=True, event_work_marker_departures=True,
+                                             event_timer_work_cache=True, event_settled_work_cache=True)
+                command.append('--event-settled-work-cache')
+                raw.write_text(json.dumps(command))
+                verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11, work_cache_rows=16384,
+                                         event_work_marker_delta=True, event_work_marker_departures=True,
+                                         event_timer_work_cache=True, event_settled_work_cache=True)
+                command.pop()
+                raw.write_text(json.dumps(command))
                 with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
                     verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11, work_cache_rows=16384,
                                              event_work_marker_delta=True, event_work_marker_departures=True)

@@ -168,7 +168,7 @@ func TestNativeActiveSpatialPlacementProof(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	store, err := New(kv, "test/native-placement")
+	store, err := New(kv, Namespace("test", "native-placement"))
 	if err != nil {
 		t.Fatal(err)
 	}

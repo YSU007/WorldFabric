@@ -280,10 +280,18 @@ def worker_progress(directory, operator, timing):
         if all(x[4] is not None for x in interior):
             require(motion == sum(b[4] - a[4] for a, b in zip(interior, interior[1:])), f'{worker} motion counter disagreement')
         progress[worker] = {'successful_ticks': successful, 'motion_rows_acknowledged': motion, 'samples': interior}
-    moving = [worker for worker, value in progress.items() if value['successful_ticks'] > 0 and (value['motion_rows_acknowledged'] or 0) > 0]
+    moving = [worker for worker, value in progress.items() if (value['motion_rows_acknowledged'] or 0) > 0]
     ticking = [worker for worker, value in progress.items() if value['successful_ticks'] > 0]
-    require(ticking or overlap, 'no unaffected samples establish activity during or around the confirmed outage')
-    return {'proof': 'ticks_and_motion_during_outage' if moving else 'ticks_during_outage' if ticking else 'bot_overlap_only',
+    require(ticking or moving or overlap, 'no unaffected samples establish activity during or around the confirmed outage')
+    if ticking and moving:
+        proof = 'ticks_and_motion_during_outage'
+    elif ticking:
+        proof = 'ticks_during_outage'
+    elif moving:
+        proof = 'motion_during_outage'
+    else:
+        proof = 'bot_overlap_only'
+    return {'proof': proof,
             'sample_window_ns': [timing['source_unavailable_ns'], timing['recovered_ns']],
             'progress_by_worker': progress, 'motion_workers': moving, 'tick_workers': ticking,
             'workers_with_samples_on_both_sides': overlap, 'scrape_errors_during_outage': {k: dict(v) for k, v in errors.items()}}

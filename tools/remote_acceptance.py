@@ -5,6 +5,7 @@ import argparse
 from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from http.client import HTTPException
 import ipaddress
 import json
 import math
@@ -213,9 +214,10 @@ def request(endpoint, path, token=None, value=None, limit=HTTP_LIMIT, timeout=5,
                 raw = err.read(4097)
                 if len(raw) <= 4096:
                     payload = json.loads(raw)
-                    if isinstance(payload, dict) and payload.get("code") in error_codes:
-                        code = payload["code"]
-        except (OSError, ValueError):
+                    candidate = payload.get("code") if isinstance(payload, dict) else None
+                    if isinstance(candidate, str) and candidate in error_codes:
+                        code = candidate
+        except (HTTPException, OSError, ValueError):
             pass
         finally:
             err.close()

@@ -43,6 +43,11 @@ class LoadedRecoveryEvidenceTests(unittest.TestCase):
             tick_only = verify([*captures[:-1], no_motion_counter, captures[-1]])
             self.assertEqual(tick_only['proof'], 'ticks_during_outage')
             self.assertIsNone(tick_only['progress_by_worker']['other']['motion_rows_acknowledged'])
+            result = verify([*captures[:-1], sample('other', 35, 36, 35, 6, 76),
+                             sample('other', 41, 42, 50, 6, 85)])
+            self.assertEqual(result['proof'], 'motion_during_outage')
+            self.assertEqual(result['motion_workers'], ['other'])
+            self.assertEqual(result['tick_workers'], [])
             second['motion_batches']['rows_acknowledged'] = 2
             with self.assertRaisesRegex(ValueError, 'counters reset'):
                 verify([*captures[:-1], second, captures[-1]])

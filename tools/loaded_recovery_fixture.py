@@ -125,7 +125,7 @@ def fixture_config(active_count, source, successor, cell, endpoints):
         "revision_hinted_work_tick_read": True, "durable_tick_parallelism": 8,
         "durable_handoff_batch": True, "durable_target_commit": True, "durable_motion_batch_size": 94,
     })
-    if config["assignments"][active_count // 2]["node"] != source:
+    if not any(item["cell"] == cell and item["node"] == source for item in config["assignments"]):
         raise ValueError("configured source does not match the load fixture")
     return config
 
@@ -214,8 +214,11 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
 def run(mode, output, operator):
     active_count, entities, movers, duration, pace, _, distribution = MODES[mode]
     active = [f"node-{i}" for i in range(active_count)]
-    source, successor = active[active_count // 2], "standby"
-    cell = f"cell-{active_count // 2}"
+    # These strips share edges of equal length. The hotspot workload chooses
+    # the first shared edge, between node-0 and node-1.
+    source_index = 1 if distribution == "hotspot" else active_count // 2
+    source, successor = active[source_index], "standby"
+    cell = f"cell-{source_index}"
     operator.update(mode=mode, fault_kind="SIGKILL", source=source, successor=successor, cell=cell,
                     unaffected_workers=[member for member in active if member != source],
                     boot_id=Path("/proc/sys/kernel/random/boot_id").read_text().strip())

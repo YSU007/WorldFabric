@@ -1,6 +1,17 @@
 # 独立权威世界的边界调整与备用接管
 
 在专用新命名空间中，同时配置 `durable_sticky_ownership`、`durable_sticky_geometry`、同 Cell 的 `standby` 和正数 `member_lease_ttl`。联合模式保存单独的 `sticky-geometry-standby-v1` 标记和拓扑存储格式。所有进程以相同的初始布局、运动约束和候选名单启动。重新打开时验证原始描述和当前发布布局。已调整的矩形边界及符合候选名单的当前权威分配可在重启后继续使用。既有固定、可编辑和备用接管模式沿用各自的存储契约。
+在已有 mesh 配置中加入以下字段。`west` 必须是初始 Cell，备用 NodeID 在所有进程的配置中一致。以该 NodeID 运行备用 Worker，可由它在原权威租约到期后发起接管。示例租约单位为纳秒。
+
+```json
+{
+  "durable_sticky_ownership": true,
+  "durable_sticky_geometry": true,
+  "member_lease_ttl": 3000000000,
+  "standby": [{"node": "spare-west", "cell": "west", "zone": "spare-zone"}]
+}
+```
+
 
 | 操作 | 允许变化 | 版本推进 |
 |---|---|---|

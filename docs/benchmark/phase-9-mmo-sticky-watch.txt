@@ -1,0 +1,59 @@
+Candidate and native proof scope
+{
+  "source_sha": "12a4b6e5f68ac8b19f4a404ff6ad3badeed84f3a",
+  "source_clean": true,
+  "command": [
+    "go",
+    "test",
+    "-race",
+    "-count=1",
+    "-v",
+    "-run",
+    "StickyMotionWatch|TestMarkerWatch",
+    "./internal/authority"
+  ],
+  "go": "go version go1.27.1 darwin/arm64",
+  "etcd": "etcd Version: 3.7.1\nGit SHA: 5e7fd0de9\nGo Version: go1.26.5\nGo OS/Arch: darwin/arm64",
+  "exit_code": 0
+}
+=== RUN   TestMarkerWatchAppliesExactMixedPutAndDeleteInventory
+--- PASS: TestMarkerWatchAppliesExactMixedPutAndDeleteInventory (0.00s)
+=== RUN   TestMarkerWatchPinsCompleteSeedAndIndependentCursor
+--- PASS: TestMarkerWatchPinsCompleteSeedAndIndependentCursor (0.00s)
+=== RUN   TestMarkerWatchFallsBackOnTimeoutAndFencesChangedCluster
+=== RUN   TestMarkerWatchFallsBackOnTimeoutAndFencesChangedCluster/progress_unavailable
+=== RUN   TestMarkerWatchFallsBackOnTimeoutAndFencesChangedCluster/different_control_cluster
+--- PASS: TestMarkerWatchFallsBackOnTimeoutAndFencesChangedCluster (0.00s)
+    --- PASS: TestMarkerWatchFallsBackOnTimeoutAndFencesChangedCluster/progress_unavailable (0.00s)
+    --- PASS: TestMarkerWatchFallsBackOnTimeoutAndFencesChangedCluster/different_control_cluster (0.00s)
+=== RUN   TestStickyMotionWatchFallsBackAndResumes
+--- PASS: TestStickyMotionWatchFallsBackAndResumes (0.08s)
+=== RUN   TestNativeStickyMotionWatchFencesOldOwnerAndAppliesOffloadDelete
+--- PASS: TestNativeStickyMotionWatchFencesOldOwnerAndAppliesOffloadDelete (1.06s)
+=== RUN   TestStickyMotionWatchRetainsFusedPriority
+--- PASS: TestStickyMotionWatchRetainsFusedPriority (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	2.658s
+
+Formal windows
+control-a started 2026-11-28T20:58:08+0800
+control-a driver=0 verifier=1 ended=2026-11-28T21:01:10+0800
+watch-a started 2026-11-28T21:01:10+0800
+watch-a driver=0 verifier=1 ended=2026-11-28T21:04:14+0800
+A1 node-3 17.302 Hz; inputs=24000; motion_rows=2059950; gate_exit=1; leader=capacity-0
+  capacity-0 leader wal_fsync: n=34251 mean=2.231 ms p99=(0.004, 0.008] s; backend_commit: n=1131 mean=10.494 ms p99=(0.032, 0.064] s
+  capacity-1 follower wal_fsync: n=31339 mean=2.542 ms p99=(0.004, 0.008] s; backend_commit: n=1131 mean=10.153 ms p99=(0.032, 0.064] s
+  capacity-2 follower wal_fsync: n=31277 mean=2.517 ms p99=(0.004, 0.008] s; backend_commit: n=1131 mean=10.254 ms p99=(0.032, 0.064] s
+A1 node-0 17.108 Hz; inputs=24000; motion_rows=2038936; gate_exit=1; leader=capacity-1
+  capacity-0 follower wal_fsync: n=31321 mean=2.555 ms p99=(0.004, 0.008] s; backend_commit: n=1142 mean=8.388 ms p99=(0.016, 0.032] s
+  capacity-1 leader wal_fsync: n=34136 mean=2.251 ms p99=(0.004, 0.008] s; backend_commit: n=1148 mean=8.203 ms p99=(0.016, 0.032] s
+  capacity-2 follower wal_fsync: n=31085 mean=2.567 ms p99=(0.004, 0.008] s; backend_commit: n=1147 mean=8.282 ms p99=(0.016, 0.032] s
+
+Independent raw replay
+control-a: 24/24 slots, 24000 inputs, 0 errors, slowest 17.302350884976 Hz, gate=1
+  attempted_reads=0 deletes=0 events=0 fallback_reads=0 full_rows=18139242 motion_rows=2059950 proved_reads=0
+  Input p50=48.956465ms p95=83.623043ms p99=127.729111ms p99_9=532.668139ms
+watch-a: 24/24 slots, 24000 inputs, 0 errors, slowest 17.108165945002 Hz, gate=1
+  attempted_reads=243 deletes=0 events=3 fallback_reads=168 full_rows=17838761 motion_rows=2038936 proved_reads=75
+  Input p50=50.988133ms p95=82.179504ms p99=105.99083ms p99_9=521.648442ms
+Recorded launch, binary digests and all work counters match the independently recomputed evidence.

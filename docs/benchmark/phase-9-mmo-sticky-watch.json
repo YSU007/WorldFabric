@@ -1,0 +1,821 @@
+{
+  "source": "360ecdb8405727ac779ea88b8191ec7604a14df8",
+  "order": [
+    "control-a",
+    "watch-a"
+  ],
+  "trials": {
+    "control-a": {
+      "window_unix_ns": [
+        1795870747349323868,
+        1795870867349323868
+      ],
+      "workload": {
+        "scenario": "mmo",
+        "backend": "mesh",
+        "distribution": "cross-all",
+        "simulation_mode": "hybrid",
+        "bounds": {
+          "Min": {
+            "X": 0,
+            "Y": 0
+          },
+          "Max": {
+            "X": 4096,
+            "Y": 4096
+          }
+        },
+        "chunk_size": 16,
+        "cells": 8,
+        "world_nodes": 8,
+        "ingress_endpoints": 8,
+        "entities_requested": 10000,
+        "entities_spawned": 10000,
+        "observers": 1000,
+        "movers": 1000,
+        "batch_aoi": true,
+        "aoi_limit": 512,
+        "parallelism": 16,
+        "seed": 42,
+        "tick_interval_ns": 50000000,
+        "round_interval_ns": 5000000000,
+        "rounds_requested": 24,
+        "rounds_completed": 24,
+        "duration_requested_ns": 120000000000,
+        "paced": true,
+        "round_schedule": {
+          "started": 24,
+          "missed": 0,
+          "interrupted": 0,
+          "overran_slot": 0
+        },
+        "operations": {
+          "input": {
+            "attempts": 24000,
+            "errors": 0
+          },
+          "observation_frame": {
+            "attempts": 24,
+            "errors": 0
+          },
+          "observe": {
+            "attempts": 24000,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 24,
+            "errors": 0
+          }
+        },
+        "duration_ns": 120000000000
+      },
+      "slowest_worker": "node-3",
+      "slowest_hz": "17.302350884975952381551379022664476973718633983003",
+      "motion_rows_acknowledged": 2059950,
+      "input_latency_ns": {
+        "p50": 48956465,
+        "p95": 83623043,
+        "p99": 127729111,
+        "p99_9": 532668139,
+        "max": 683303269
+      },
+      "gate": {
+        "exit": 1,
+        "minimum_hz": "18.0",
+        "below_minimum": [
+          "node-0",
+          "node-1",
+          "node-2",
+          "node-3",
+          "node-4",
+          "node-5",
+          "node-6"
+        ],
+        "reported_failures": [
+          "node-0: 17.344 successful Tick Hz below 18",
+          "node-1: 17.319 successful Tick Hz below 18",
+          "node-2: 17.386 successful Tick Hz below 18",
+          "node-3: 17.302 successful Tick Hz below 18",
+          "node-4: 17.344 successful Tick Hz below 18",
+          "node-5: 17.403 successful Tick Hz below 18",
+          "node-6: 17.311 successful Tick Hz below 18"
+        ]
+      },
+      "automatic_handoff_attempts": 0,
+      "sticky_motion_marker_watch": false,
+      "operations": {
+        "input": {
+          "attempts": 24000,
+          "errors": 0,
+          "successful_per_second": 200,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 48956465,
+            "p95": 83623043,
+            "p99": 127729111,
+            "p99_9": 532668139,
+            "max": 683303269
+          }
+        },
+        "observation_frame": {
+          "attempts": 24,
+          "errors": 0,
+          "successful_per_second": 0.2,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 189077113,
+            "p95": 247604030,
+            "p99": 250305402,
+            "p99_9": 250305402,
+            "max": 250305402
+          }
+        },
+        "observe": {
+          "attempts": 24000,
+          "errors": 0,
+          "successful_per_second": 200,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 67085,
+            "p95": 2118387,
+            "p99": 19405205,
+            "p99_9": 37598500,
+            "max": 52849011
+          }
+        },
+        "profile_tick": {
+          "attempts": 24,
+          "errors": 0,
+          "successful_per_second": 0.2,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 1250,
+            "p95": 2209,
+            "p99": 2250,
+            "p99_9": 2250,
+            "max": 2250
+          }
+        }
+      },
+      "command_options": [
+        "--output",
+        "/evidence/capacity",
+        "--scenarios",
+        "mmo",
+        "--workers",
+        "8",
+        "--etcd-members",
+        "3",
+        "--etcd-wal-root",
+        "/bench-wal",
+        "--entities",
+        "10000",
+        "--observers",
+        "1000",
+        "--movers",
+        "1000",
+        "--duration",
+        "120s",
+        "--round-interval",
+        "5s",
+        "--max-bot-start-lag-ms",
+        "250",
+        "--batch-aoi",
+        "--revisioned-work-index",
+        "--fused-work-tick-read",
+        "--revision-hinted-work-tick-read",
+        "--durable-tick-parallelism",
+        "8",
+        "--world-size",
+        "4096",
+        "--chunk-size",
+        "16",
+        "--tick-hz",
+        "20",
+        "--tick-sample-ms",
+        "250",
+        "--min-worker-tick-hz",
+        "18",
+        "--seed",
+        "42",
+        "--timeout",
+        "240",
+        "--mmo-distribution",
+        "cross-all",
+        "--parallelism",
+        "16",
+        "--aoi-limit",
+        "512",
+        "--durable-handoff-batch",
+        "--durable-target-commit",
+        "--durable-motion-batch-size",
+        "94",
+        "--etcd-sample-ms",
+        "2000",
+        "--etcd-retention-seconds",
+        "60",
+        "--etcd-quota-backend-bytes",
+        "6442450944",
+        "--etcd-leader-read-preference",
+        "--durable-motion-ack-velocity",
+        "--durable-sticky-ownership"
+      ],
+      "workers": {
+        "node-0": {
+          "success_hz": "17.343875228982345621282684131019114285212120135539",
+          "covered_ns": 119696433040,
+          "successes": 2076,
+          "failures": 0,
+          "motion_markers": {
+            "full_rows": 2657115,
+            "watch": {
+              "attempted_reads": 0,
+              "proved_reads": 0,
+              "fallback_reads": 0,
+              "events": 0,
+              "deletes": 0
+            }
+          },
+          "sample_marker_range": {
+            "status": "measured",
+            "count": 2077,
+            "sum_seconds": 19.244311302,
+            "mean_seconds": 0.009265436351468464
+          }
+        },
+        "node-1": {
+          "success_hz": "17.318867398700428557516708718499571296062418136482",
+          "covered_ns": 119696048955,
+          "successes": 2073,
+          "failures": 0,
+          "motion_markers": {
+            "full_rows": 2545291,
+            "watch": {
+              "attempted_reads": 0,
+              "proved_reads": 0,
+              "fallback_reads": 0,
+              "events": 0,
+              "deletes": 0
+            }
+          },
+          "sample_marker_range": {
+            "status": "measured",
+            "count": 2073,
+            "sum_seconds": 19.617340689000002,
+            "mean_seconds": 0.009463261306801737
+          }
+        },
+        "node-2": {
+          "success_hz": "17.385778634843629913928181182830374822622989728971",
+          "covered_ns": 119695530681,
+          "successes": 2081,
+          "failures": 0,
+          "motion_markers": {
+            "full_rows": 2558094,
+            "watch": {
+              "attempted_reads": 0,
+              "proved_reads": 0,
+              "fallback_reads": 0,
+              "events": 0,
+              "deletes": 0
+            }
+          },
+          "sample_marker_range": {
+            "status": "measured",
+            "count": 2080,
+            "sum_seconds": 19.376598801,
+            "mean_seconds": 0.009315672500480768
+          }
+        },
+        "node-3": {
+          "success_hz": "17.302350884975952381551379022664476973718633983003",
+          "covered_ns": 119694717427,
+          "successes": 2071,
+          "failures": 0,
+          "motion_markers": {
+            "full_rows": 2572750,
+            "watch": {
+              "attempted_reads": 0,
+              "proved_reads": 0,
+              "fallback_reads": 0,
+              "events": 0,
+              "deletes": 0
+            }
+          },
+          "sample_marker_range": {
+            "status": "measured",
+            "count": 2072,
+            "sum_seconds": 19.549945189,
+            "mean_seconds": 0.009435301732142857
+          }
+        },
+        "node-4": {
+          "success_hz": "17.344249781610607817910458214504989807994532374236",
+          "covered_ns": 119693848171,
+          "successes": 2076,
+          "failures": 0,
+          "motion_markers": {
+            "full_rows": 2662741,
+            "watch": {
+              "attempted_reads": 0,
+              "proved_reads": 0,
+              "fallback_reads": 0,
+              "events": 0,
+              "deletes": 0
+            }
+          },
+          "sample_marker_range": {
+            "status": "measured",
+            "count": 2076,
+            "sum_seconds": 19.725558201000002,
+            "mean_seconds": 0.00950171396965318
+          }
+        },
+        "node-5": {
+          "success_hz": "17.402741948695037750785685672005666668435029204518",
+          "covered_ns": 119693781942,
+          "successes": 2083,
+          "failures": 0,
+          "motion_markers": {
+            "full_rows": 2508237,
+            "watch": {
+              "attempted_reads": 0,
+              "proved_reads": 0,
+              "fallback_reads": 0,
+              "events": 0,
+              "deletes": 0
+            }
+          },
+          "sample_marker_range": {
+            "status": "measured",
+            "count": 2083,
+            "sum_seconds": 19.336318493,
+            "mean_seconds": 0.009282918143542967
+          }
+        },
+        "node-6": {
+          "success_hz": "17.310836425198831061812591859695018308955818680346",
+          "covered_ns": 119693811963,
+          "successes": 2072,
+          "failures": 0,
+          "motion_markers": {
+            "full_rows": 2635014,
+            "watch": {
+              "attempted_reads": 0,
+              "proved_reads": 0,
+              "fallback_reads": 0,
+              "events": 0,
+              "deletes": 0
+            }
+          },
+          "sample_marker_range": {
+            "status": "measured",
+            "count": 2071,
+            "sum_seconds": 19.270536072000002,
+            "mean_seconds": 0.009304942574601642
+          }
+        },
+        "node-7": {
+          "success_hz": "19.800509586701730951978709683429541203507461055094",
+          "covered_ns": 119693889171,
+          "successes": 2370,
+          "failures": 0,
+          "motion_markers": {
+            "full_rows": 0,
+            "watch": {
+              "attempted_reads": 0,
+              "proved_reads": 0,
+              "fallback_reads": 0,
+              "events": 0,
+              "deletes": 0
+            }
+          },
+          "sample_marker_range": {
+            "status": "measured",
+            "count": 2370,
+            "sum_seconds": 0.0,
+            "mean_seconds": 0.0
+          }
+        }
+      },
+      "etcd_leader": "capacity-0"
+    },
+    "watch-a": {
+      "window_unix_ns": [
+        1795870931305385112,
+        1795871051305385112
+      ],
+      "workload": {
+        "scenario": "mmo",
+        "backend": "mesh",
+        "distribution": "cross-all",
+        "simulation_mode": "hybrid",
+        "bounds": {
+          "Min": {
+            "X": 0,
+            "Y": 0
+          },
+          "Max": {
+            "X": 4096,
+            "Y": 4096
+          }
+        },
+        "chunk_size": 16,
+        "cells": 8,
+        "world_nodes": 8,
+        "ingress_endpoints": 8,
+        "entities_requested": 10000,
+        "entities_spawned": 10000,
+        "observers": 1000,
+        "movers": 1000,
+        "batch_aoi": true,
+        "aoi_limit": 512,
+        "parallelism": 16,
+        "seed": 42,
+        "tick_interval_ns": 50000000,
+        "round_interval_ns": 5000000000,
+        "rounds_requested": 24,
+        "rounds_completed": 24,
+        "duration_requested_ns": 120000000000,
+        "paced": true,
+        "round_schedule": {
+          "started": 24,
+          "missed": 0,
+          "interrupted": 0,
+          "overran_slot": 0
+        },
+        "operations": {
+          "input": {
+            "attempts": 24000,
+            "errors": 0
+          },
+          "observation_frame": {
+            "attempts": 24,
+            "errors": 0
+          },
+          "observe": {
+            "attempts": 24000,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 24,
+            "errors": 0
+          }
+        },
+        "duration_ns": 120000000000
+      },
+      "slowest_worker": "node-0",
+      "slowest_hz": "17.108165945001875150746589781636232567620296825572",
+      "motion_rows_acknowledged": 2038936,
+      "input_latency_ns": {
+        "p50": 50988133,
+        "p95": 82179504,
+        "p99": 105990830,
+        "p99_9": 521648442,
+        "max": 646907261
+      },
+      "gate": {
+        "exit": 1,
+        "minimum_hz": "18.0",
+        "below_minimum": [
+          "node-0",
+          "node-1",
+          "node-2",
+          "node-3",
+          "node-4",
+          "node-5",
+          "node-6"
+        ],
+        "reported_failures": [
+          "node-0: 17.108 successful Tick Hz below 18",
+          "node-1: 17.308 successful Tick Hz below 18",
+          "node-2: 17.192 successful Tick Hz below 18",
+          "node-3: 17.275 successful Tick Hz below 18",
+          "node-4: 17.175 successful Tick Hz below 18",
+          "node-5: 17.200 successful Tick Hz below 18",
+          "node-6: 17.234 successful Tick Hz below 18"
+        ]
+      },
+      "automatic_handoff_attempts": 0,
+      "sticky_motion_marker_watch": true,
+      "operations": {
+        "input": {
+          "attempts": 24000,
+          "errors": 0,
+          "successful_per_second": 200,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 50988133,
+            "p95": 82179504,
+            "p99": 105990830,
+            "p99_9": 521648442,
+            "max": 646907261
+          }
+        },
+        "observation_frame": {
+          "attempts": 24,
+          "errors": 0,
+          "successful_per_second": 0.2,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 192221580,
+            "p95": 302027120,
+            "p99": 324425348,
+            "p99_9": 324425348,
+            "max": 324425348
+          }
+        },
+        "observe": {
+          "attempts": 24000,
+          "errors": 0,
+          "successful_per_second": 200,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 76251,
+            "p95": 2757006,
+            "p99": 19684325,
+            "p99_9": 41556303,
+            "max": 60875472
+          }
+        },
+        "profile_tick": {
+          "attempts": 24,
+          "errors": 0,
+          "successful_per_second": 0.2,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 1583,
+            "p95": 1958,
+            "p99": 2875,
+            "p99_9": 2875,
+            "max": 2875
+          }
+        }
+      },
+      "command_options": [
+        "--output",
+        "/evidence/capacity",
+        "--scenarios",
+        "mmo",
+        "--workers",
+        "8",
+        "--etcd-members",
+        "3",
+        "--etcd-wal-root",
+        "/bench-wal",
+        "--entities",
+        "10000",
+        "--observers",
+        "1000",
+        "--movers",
+        "1000",
+        "--duration",
+        "120s",
+        "--round-interval",
+        "5s",
+        "--max-bot-start-lag-ms",
+        "250",
+        "--batch-aoi",
+        "--revisioned-work-index",
+        "--fused-work-tick-read",
+        "--revision-hinted-work-tick-read",
+        "--durable-tick-parallelism",
+        "8",
+        "--world-size",
+        "4096",
+        "--chunk-size",
+        "16",
+        "--tick-hz",
+        "20",
+        "--tick-sample-ms",
+        "250",
+        "--min-worker-tick-hz",
+        "18",
+        "--seed",
+        "42",
+        "--timeout",
+        "240",
+        "--mmo-distribution",
+        "cross-all",
+        "--parallelism",
+        "16",
+        "--aoi-limit",
+        "512",
+        "--durable-handoff-batch",
+        "--durable-target-commit",
+        "--durable-motion-batch-size",
+        "94",
+        "--etcd-sample-ms",
+        "2000",
+        "--etcd-retention-seconds",
+        "60",
+        "--etcd-quota-backend-bytes",
+        "6442450944",
+        "--etcd-leader-read-preference",
+        "--durable-motion-ack-velocity",
+        "--durable-sticky-ownership",
+        "--sticky-motion-marker-watch"
+      ],
+      "workers": {
+        "node-0": {
+          "success_hz": "17.108165945001875150746589781636232567620296825572",
+          "covered_ns": 119884270856,
+          "successes": 2051,
+          "failures": 0,
+          "motion_markers": {
+            "full_rows": 2596344,
+            "watch": {
+              "attempted_reads": 34,
+              "proved_reads": 10,
+              "fallback_reads": 24,
+              "events": 0,
+              "deletes": 0
+            }
+          },
+          "sample_marker_range": {
+            "status": "measured",
+            "count": 2051,
+            "sum_seconds": 20.62164534,
+            "mean_seconds": 0.010054434588005852
+          }
+        },
+        "node-1": {
+          "success_hz": "17.308366220913834048453638575962781817345830387299",
+          "covered_ns": 119884220932,
+          "successes": 2075,
+          "failures": 0,
+          "motion_markers": {
+            "full_rows": 2513025,
+            "watch": {
+              "attempted_reads": 41,
+              "proved_reads": 17,
+              "fallback_reads": 24,
+              "events": 3,
+              "deletes": 0
+            }
+          },
+          "sample_marker_range": {
+            "status": "measured",
+            "count": 2076,
+            "sum_seconds": 21.361430294999998,
+            "mean_seconds": 0.010289706307803468
+          }
+        },
+        "node-2": {
+          "success_hz": "17.191740195701112984111361079358336774187145765545",
+          "covered_ns": 119883151824,
+          "successes": 2061,
+          "failures": 0,
+          "motion_markers": {
+            "full_rows": 2515832,
+            "watch": {
+              "attempted_reads": 29,
+              "proved_reads": 5,
+              "fallback_reads": 24,
+              "events": 0,
+              "deletes": 0
+            }
+          },
+          "sample_marker_range": {
+            "status": "measured",
+            "count": 2062,
+            "sum_seconds": 20.398071127999998,
+            "mean_seconds": 0.009892372031037827
+          }
+        },
+        "node-3": {
+          "success_hz": "17.275325480526895066167116167054369603239745466009",
+          "covered_ns": 119881967048,
+          "successes": 2071,
+          "failures": 0,
+          "motion_markers": {
+            "full_rows": 2543885,
+            "watch": {
+              "attempted_reads": 36,
+              "proved_reads": 12,
+              "fallback_reads": 24,
+              "events": 0,
+              "deletes": 0
+            }
+          },
+          "sample_marker_range": {
+            "status": "measured",
+            "count": 2072,
+            "sum_seconds": 20.364855731000002,
+            "mean_seconds": 0.009828598325772202
+          }
+        },
+        "node-4": {
+          "success_hz": "17.175206712122807541120223265058851114896790855932",
+          "covered_ns": 119882108816,
+          "successes": 2059,
+          "failures": 0,
+          "motion_markers": {
+            "full_rows": 2616049,
+            "watch": {
+              "attempted_reads": 32,
+              "proved_reads": 8,
+              "fallback_reads": 24,
+              "events": 0,
+              "deletes": 0
+            }
+          },
+          "sample_marker_range": {
+            "status": "measured",
+            "count": 2059,
+            "sum_seconds": 20.219286703,
+            "mean_seconds": 0.009819954688198155
+          }
+        },
+        "node-5": {
+          "success_hz": "17.200204213119811470787136232379041786780750077997",
+          "covered_ns": 119882297585,
+          "successes": 2062,
+          "failures": 0,
+          "motion_markers": {
+            "full_rows": 2455906,
+            "watch": {
+              "attempted_reads": 35,
+              "proved_reads": 11,
+              "fallback_reads": 24,
+              "events": 0,
+              "deletes": 0
+            }
+          },
+          "sample_marker_range": {
+            "status": "measured",
+            "count": 2063,
+            "sum_seconds": 20.517332219,
+            "mean_seconds": 0.009945386436742608
+          }
+        },
+        "node-6": {
+          "success_hz": "17.233560226414212959278827205872565252225845479747",
+          "covered_ns": 119882367477,
+          "successes": 2066,
+          "failures": 0,
+          "motion_markers": {
+            "full_rows": 2597720,
+            "watch": {
+              "attempted_reads": 36,
+              "proved_reads": 12,
+              "fallback_reads": 24,
+              "events": 0,
+              "deletes": 0
+            }
+          },
+          "sample_marker_range": {
+            "status": "measured",
+            "count": 2066,
+            "sum_seconds": 20.721293838999998,
+            "mean_seconds": 0.010029667879477249
+          }
+        },
+        "node-7": {
+          "success_hz": "19.836136662794604103412265421778454700691058238340",
+          "covered_ns": 119882214991,
+          "successes": 2378,
+          "failures": 0,
+          "motion_markers": {
+            "full_rows": 0,
+            "watch": {
+              "attempted_reads": 0,
+              "proved_reads": 0,
+              "fallback_reads": 0,
+              "events": 0,
+              "deletes": 0
+            }
+          },
+          "sample_marker_range": {
+            "status": "measured",
+            "count": 2378,
+            "sum_seconds": 0.0,
+            "mean_seconds": 0.0
+          }
+        }
+      },
+      "etcd_leader": "capacity-1"
+    }
+  },
+  "build": {
+    "commit": "360ecdb8405727ac779ea88b8191ec7604a14df8",
+    "sha256": {
+      "worldd": "5806f5bbd297fed0ad8213b3f750543770f387e3700152a45586535e9fb83fa4",
+      "bot": "69da4c0ef4de542303e22e8b268e3b3023147f566ce51fd293c2418eef2b61c1",
+      "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+    },
+    "gomaxprocs": 4,
+    "versions": {
+      "go": "go version go1.27.1 darwin/arm64",
+      "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+    },
+    "images": {
+      "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+      "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+      "ids": {
+        "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+        "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+      }
+    }
+  }
+}

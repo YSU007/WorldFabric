@@ -29,7 +29,7 @@ Go 1.23 或更高版本。默认 `worldd` 以内存模式输出 JSON Lines，包
 
 内存 mesh 由独立协调器和 Worker 运行。Durable mesh 使用 etcd 事务验证和切换权威，并移交实体、回执与定时器。[持久权威](docs/architecture/durable-mesh.md) · [持久部署](deployments/authority/README.md) · [三成员 HA 与快照恢复](deployments/ha/README.md)。[多进程部署](deployments/mesh/README.md)。本地多 Cell 示例演示同一实体的权威迁移和双侧 AOI 连续性。[进程内多 Cell 契约](docs/architecture/local-multi-cell.md) · [动态拓扑与管理接口](docs/architecture/runtime-topology.md)。
 
-新的持久世界可选用固定布局的独立权威模式。跨 Cell 移动后原 Worker 继续写入，AOI 按实际位置返回实体。 [启用条件和运行边界](docs/architecture/durable-independent-placement.md)
+新的持久世界可选用独立权威。跨 Cell 移动后原 Worker 继续写入，AOI 按实际位置返回实体。固定 Cell 集合支持矩形边界调整与租约备用接管。 [启用条件](docs/architecture/durable-independent-placement.md) · [联合模式](docs/architecture/sticky-geometry-standby.md)
 
 [MMO Profile](docs/architecture/mmo-profile.md) · [SLG Profile](docs/architecture/slg-profile.md) · [MMO 网关部署](deployments/mmo/README.md)。
 

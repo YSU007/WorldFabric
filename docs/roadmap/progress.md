@@ -1822,3 +1822,16 @@
 | Known Limitations | 实测为单次本机串行对照，固定独立组输入 P99.9 上升。 |
 | Risks | 单机容量会受本地投票成员调度和存储尾延迟影响，物理故障域与生产恢复目标待验收。 |
 | Next Phase | 验证固定独立模式的标记读取成本及动态边界与备用接管的组合。 |
+
+### Phase 9 · 独立权威的边界与备用接管组合
+
+| 项 | 结果 |
+|---|---|
+| Completed | 专用新命名空间可以同时启用矩形边界调整与同 Cell 备用接管。 |
+| Code Changes | 增加独立模式标记与拓扑封套，复用已有备用续接、权威围栏及几何发布事务。 |
+| Architecture Decisions | 边界发布同时推进几何和路由版本，备用接管推进路由版本。准备中的旧移交可释放匹配的在途键，保留已 Ready 目标的合法恢复路径。 [组合契约](../architecture/sticky-geometry-standby.md) |
+| Test Results | 原生 etcd 丢回复、真实 Worker 进程故障、重开接管、旧权威拒写和跨 Cell AOI 验证通过。全库多进程、短竞态、Go 1.23 构建及静态检查通过。 [原始验证输出](../benchmark/phase-9-sticky-combined-standby.txt) |
+| Benchmark Results | 单机标准 MMO Watch 对照两组均完成计划，仍低于 18 Hz。该候选保留在研究分支。 [正式窗口](../benchmark/phase-9-mmo-sticky-watch.md) |
+| Known Limitations | 联合模式使用固定 Cell 集合和单个在途显式移交。 |
+| Risks | 多物理故障域恢复及发行阶段 RPO/RTO 仍需实测。 |
+| Next Phase | 执行位置跟随与独立权威的带载备用接管对照，以及保持规范结果校验的 10,000 实体标记增量对照。 |

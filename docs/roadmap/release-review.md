@@ -6,7 +6,7 @@
 
 本机组合以 `6983aba8630b1ce4aab495e0386c57484b67c6df` 为验证源，已通过全库普通、竞态、静态检查、示例、模糊测试、Python 工具测试和 Go 1.23.0 构建。真实 Worker、网关和 etcd 的定向竞态验收覆盖 SLG 期限与只读激活、持久空间归属、旧围栏拒绝和跨权威读条件结算。随后提交的 `worldctl inspect-placement` 单独通过命令包竞态测试和原生 etcd 换代检查。 [全库验证日志](../benchmark/phase-9-v5-placement-settlement-composed.txt) · [命令验证](../benchmark/phase-9-durable-placement-verify.txt) · [随后提交的短测与最低版本构建](../benchmark/phase-9-placement-cli-head-verify.txt)
 
-本机 110,000 实体 SLG 的 V5 标量路径完成全部计划轮次，最慢成功 Tick 为 10.025759 Hz。10,000 实体 MMO 的事务宽度对照基线完成 24/24 轮，最慢成功 Tick 为 13.984568 Hz。两类场景在当前本机均低于 18 Hz。SLG 三窗口候选仅完成 1/3 轮，最慢为 8.015946 Hz，仍保留研究分支。计数及节拍已用两种方式验证。独立物理节点、多故障域和生产 RPO/RTO 待部署环境验收。 [SLG 标量](../benchmark/phase-9-linux-slg-standard-deadline.md) · [SLG 流水线](../benchmark/phase-9-slg-deadline-pipeline-standard.md) · [MMO 对照](../benchmark/phase-9-mmo-width-factorial.md)
+固定独立权威的本机标准 SLG 建档 110,000 实体，完成计划轮次，最慢成功 Tick 为 19.847426 Hz，通过 18 Hz 门槛。同一构建的标准 MMO 对照完成各组的固定供给，空间跟随和固定独立权威的最慢成功 Tick 分别为 13.020910 Hz 和 17.494647 Hz，均低于 18 Hz。计数及节拍已用两种方式验证。独立物理节点、多故障域和生产 RPO/RTO 待部署环境验收。 [标准 SLG](../benchmark/phase-9-slg-standard-sticky.md) · [标准 MMO](../benchmark/phase-9-mmo-sticky-pair.md)
 
 独立权威、显式移交、备用接管与可选边界发布的组合通过全库原生进程回归。测试分别加载静态障碍前和独立权威前的旧 Worker。短竞态、定向原生竞态、静态检查及最低 Go 版本构建通过。 [组合回归](../benchmark/phase-9-sticky-composed-regression.txt) · [备用接管](../benchmark/phase-9-durable-sticky-standby.txt)
 
@@ -163,8 +163,12 @@
 
 - 所有 Worker 使用同一固定布局和备用名单的新世界，支持独立权威的同 Cell 备用接管。真实 etcd 验证阶段事务中断、备用改派和发布应答丢失。独立 Worker 验证原权威租约确实到期，几何外实体与持久 SLG 定时任务由备用权威继续处理。 [接管契约](../architecture/sticky-standby-storage.md) · [证据](../benchmark/phase-9-durable-sticky-standby.txt)
 
-- 独立权威新世界可显式启用矩形边界发布，保持现有权威映射。原生 Worker 验证边界版本更新、跨 Cell AOI、旧版复制请求失效、新实体按布局路由以及固定 Chunk 数据连续性。Cell 拆合与该模式的备用接管组合待验收。 [边界发布协议](../architecture/sticky-boundary-edit.md) · [验收日志](../benchmark/phase-9-sticky-boundary-membership-research.txt)
+- 独立权威新世界可显式启用矩形边界发布，保持现有权威映射。原生 Worker 验证边界版本更新、跨 Cell AOI、旧版复制请求失效、新实体按布局路由以及固定 Chunk 数据连续性。独立权威模式的 Cell 拆合待验收。 [边界发布协议](../architecture/sticky-boundary-edit.md) · [验收日志](../benchmark/phase-9-sticky-boundary-membership-research.txt)
 
 - 固定独立权威的标准 SLG 本机完成 110,000 实体及全部计划轮次，最慢成功 Tick 为 19.847426 Hz，Worker Tick 与 Bot 均无失败。数据已用两种方式验证。物理多机、生产故障域及标准 MMO 仍是独立验收项。 [标准 SLG 实测](../benchmark/phase-9-slg-standard-sticky.md)
 
 - 同一构建的 10,000 实体 MMO 位置跟随与固定独立权威样本均完成计划的 24,000 次输入，应用错误为零。最慢成功 Tick 分别为 13.020910 Hz 与 17.494647 Hz，均低于 18 Hz。两组输入 P99 分别为 150.058424 ms 和 106.974788 ms，P99.9 分别为 345.069763 ms 和 438.695197 ms。数据已用两种方式验证。 [标准 MMO 同构建对照](../benchmark/phase-9-mmo-sticky-pair.md)
+
+- 独立权威新世界可在同一配置组合边界调整与同 Cell 备用接管。真实进程完成边界调整、Primary 强制终止、备用接管、备用进程重启和再次改边界。旧实例写入被拒绝，跨 Cell AOI 及新实体路由使用当前几何。真 etcd 的故障注入复验丢回执、未就绪移交终止及后续几何改动。 [运行契约](../architecture/sticky-geometry-standby.md) · [原生及全库回归](../benchmark/phase-9-sticky-combined-standby.txt)
+
+- 固定独立 MMO 的工作标记 Watch 通过定向故障回归。同构建正式对照的两组均完成计划，启用组最慢成功 Tick 为 17.108166 Hz。候选及证据保留于本地研究分支。 [对照及失败门槛](../benchmark/phase-9-mmo-sticky-watch.md)

@@ -189,3 +189,7 @@ $ GOFLAGS=-race GORACE=halt_on_error=1 go test -v -count=2 -run "^TestNativeStic
 --- PASS: TestNativeStickyBalanceSplitsOffloadsAndDrainsAfterSchedulerRestart (5.68s)
 PASS
 ok  	distributed_world_engine/tests/distributed	25.650s
+
+Initial fixture outcome before correcting the configured standby readiness check
+    sticky_balance_failover_test.go:144: resize Worker ready status 503: unexpected readiness status 200 OK
+--- FAIL: TestNativeStickyBalanceResumesOccupiedDrainAfterCoordinatorKill (15.02s)

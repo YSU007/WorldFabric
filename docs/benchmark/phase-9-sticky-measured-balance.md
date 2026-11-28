@@ -22,7 +22,7 @@ GOTOOLCHAIN=go1.23.0 go build ./...
 
 以 `SIGKILL` 停止独立的租约调度器。故障窗口内，经西区发往东区的业务命令成功提交，权威和围栏保持原值。继任调度器取得新租约后，同一任务、游标和迁移槽仍在。放行后出现原迁移终态及原 ChangeID 的合并回执，前者的修订严格早于后者。状态、定时器及已提交的业务回执保留，仍在线的旧实体权威使用失效围栏写入时被拒绝。
 
-定向原生竞态运行两次通过，包含旧的调度器重启用例。原角色、东区命令、新角色、迁移提交和合并回执的顺序已用两种方式验证。故障注入期间 etcd 保持在线。 [原始进程测试输出](phase-9-sticky-measured-balance.txt)
+首轮夹具误判了备用 Worker 的就绪状态，预期 503，实际返回 200。修正后通过实际租约和布局确认该 Worker 处于未分配状态。定向原生竞态运行两次通过，包含旧的调度器重启用例。原角色、东区命令、新角色、迁移提交和合并回执的顺序已用两种方式验证。故障注入期间 etcd 保持在线。 [原始进程测试输出](phase-9-sticky-measured-balance.txt)
 
 ```sh
 GOFLAGS=-race GORACE=halt_on_error=1 go test -v -count=2 -run '^TestNativeStickyBalance' ./tests/distributed

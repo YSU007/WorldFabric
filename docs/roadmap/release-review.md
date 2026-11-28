@@ -4,6 +4,8 @@
 
 ## 当前组合验证
 
+标准 MMO 十分钟持续压测完成两轮，均未达到固定供给和 18 Hz 门槛。60 秒、30 秒 MVCC 保留组的全窗最慢 Worker分别为 12.988680 Hz 和 13.123781 Hz。逐分钟节拍、实际完成量及压缩记录已用两种方式核对。独立权威的原生故障测试另证实在途排空占用迁移槽时，调度租约丢失后可继续完成原 ChangeID。 [持续压测](../benchmark/phase-9-mmo-soak.md) · [在途排空硬停](../benchmark/phase-9-sticky-measured-balance.md#在途排空中的调度器硬停)
+
 发布构建 `2fbba30` 的标准 MMO 复验沿用固定独立权威和规范行预读。两轮均通过固定供给和 18 Hz 门槛。最慢 Worker 分别为 18.951186 Hz 和 18.840695 Hz，计数与节拍已用两种方式验证。独立权威自动拆合、排空和调度重启通过原生进程验收，全库常规及短竞态回归通过。 [标准 MMO 复验](../benchmark/phase-9-mmo-release-recheck.md) · [自动均衡与全库回归](../benchmark/phase-9-sticky-measured-balance.md)
 
 本机组合以 `6983aba8630b1ce4aab495e0386c57484b67c6df` 为验证源，已通过全库普通、竞态、静态检查、示例、模糊测试、Python 工具测试和 Go 1.23.0 构建。真实 Worker、网关和 etcd 的定向竞态验收覆盖 SLG 期限与只读激活、持久空间归属、旧围栏拒绝和跨权威读条件结算。随后提交的 `worldctl inspect-placement` 单独通过命令包竞态测试和原生 etcd 换代检查。 [全库验证日志](../benchmark/phase-9-v5-placement-settlement-composed.txt) · [命令验证](../benchmark/phase-9-durable-placement-verify.txt) · [随后提交的短测与最低版本构建](../benchmark/phase-9-placement-cli-head-verify.txt)

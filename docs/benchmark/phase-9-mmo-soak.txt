@@ -1,0 +1,90 @@
+Runtime baseline 52128f91b34475b771ea9e4b291b155cc42c4fa9
+
+mmo-600
+A1 started (volume)
+A1 exited 1
+ValueError: A1: fixed-offer rounds incomplete
+minute=1 lowest_success_hz=19.603074350217 tick_failures=0 min_coverage=0.994741929333 gate_failures=0
+minute=2 lowest_success_hz=18.498235695992 tick_failures=0 min_coverage=0.995572041467 gate_failures=0
+minute=3 lowest_success_hz=14.088515067769 tick_failures=0 min_coverage=0.994875106533 gate_failures=7
+minute=4 lowest_success_hz=12.872648918301 tick_failures=0 min_coverage=0.995645665467 gate_failures=7
+minute=5 lowest_success_hz=11.078723614010 tick_failures=0 min_coverage=0.995866132250 gate_failures=7
+minute=6 lowest_success_hz=11.301463204396 tick_failures=0 min_coverage=0.995440340233 gate_failures=7
+minute=7 lowest_success_hz=11.654909194829 tick_failures=0 min_coverage=0.995242374283 gate_failures=7
+minute=8 lowest_success_hz=10.905390907145 tick_failures=0 min_coverage=0.999502710517 gate_failures=7
+minute=9 lowest_success_hz=10.089610473684 tick_failures=0 min_coverage=0.992770194717 gate_failures=7
+minute=10 lowest_success_hz=9.059013377393 tick_failures=0 min_coverage=0.997138186183 gate_failures=8
+whole_worker_min_hz=12.988680048568 failures=0 min_coverage=0.999458496913
+rounds=111/120 input=111458 overran_slot=80 application_errors=19
+
+mmo-600-ret30
+A1 started (volume)
+A1 exited 1
+ValueError: A1: fixed-offer rounds incomplete
+minute=1 lowest_success_hz=19.065367755978 tick_failures=0 min_coverage=0.999181326217 gate_failures=0
+minute=2 lowest_success_hz=12.901377795197 tick_failures=0 min_coverage=0.995986122800 gate_failures=7
+minute=3 lowest_success_hz=13.597324265120 tick_failures=0 min_coverage=0.995268302667 gate_failures=7
+minute=4 lowest_success_hz=12.335793779576 tick_failures=0 min_coverage=0.995707900283 gate_failures=7
+minute=5 lowest_success_hz=13.130359619725 tick_failures=0 min_coverage=0.995128398700 gate_failures=7
+minute=6 lowest_success_hz=11.544399383296 tick_failures=0 min_coverage=0.996131499550 gate_failures=7
+minute=7 lowest_success_hz=12.274174904169 tick_failures=0 min_coverage=0.995249962533 gate_failures=7
+minute=8 lowest_success_hz=12.476442976185 tick_failures=0 min_coverage=0.995207554867 gate_failures=7
+minute=9 lowest_success_hz=11.732013976735 tick_failures=0 min_coverage=0.995823255750 gate_failures=7
+minute=10 lowest_success_hz=11.652252608652 tick_failures=0 min_coverage=0.996930977967 gate_failures=8
+whole_worker_min_hz=13.123780992674 failures=0 min_coverage=0.999838150198
+rounds=118/120 input=119000 overran_slot=83 application_errors=5
+
+Python tooling regression
+$ python3 -B -m unittest discover -s tools -p "*_test.py"
+......................................................................................................................................................A1 started (volume)
+A1 exited 1
+.................................
+----------------------------------------------------------------------
+Ran 183 tests in 2.870s
+
+OK
+
+$ go test -short -race ./...
+ok  	distributed_world_engine/cmd/bot	1.780s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+ok  	distributed_world_engine/cmd/gatewayd	1.962s
+ok  	distributed_world_engine/cmd/worldctl	2.370s
+ok  	distributed_world_engine/cmd/worldd	1.508s
+ok  	distributed_world_engine/engine/balance	1.732s
+ok  	distributed_world_engine/engine/entity	1.636s
+ok  	distributed_world_engine/engine/foundation	1.420s
+ok  	distributed_world_engine/engine/ghost	1.400s
+ok  	distributed_world_engine/engine/interest	1.488s
+ok  	distributed_world_engine/engine/movement	1.418s
+ok  	distributed_world_engine/engine/partition	1.432s
+ok  	distributed_world_engine/engine/profile	1.444s
+ok  	distributed_world_engine/engine/simulation	1.404s
+ok  	distributed_world_engine/engine/spatial	1.551s
+ok  	distributed_world_engine/engine/world	1.514s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.426s
+ok  	distributed_world_engine/internal/authority	6.870s
+ok  	distributed_world_engine/internal/authoritykv	11.431s
+ok  	distributed_world_engine/internal/gateway	2.308s
+ok  	distributed_world_engine/internal/meshdir	1.590s
+ok  	distributed_world_engine/internal/meshnode	6.729s
+ok  	distributed_world_engine/internal/meshreplica	1.441s
+ok  	distributed_world_engine/internal/ops	1.444s
+ok  	distributed_world_engine/internal/profilemesh	1.790s
+ok  	distributed_world_engine/internal/telemetry	1.493s
+ok  	distributed_world_engine/internal/transporttls	1.630s
+ok  	distributed_world_engine/internal/workload	1.975s
+ok  	distributed_world_engine/profiles/mmo	1.443s
+ok  	distributed_world_engine/profiles/slg	1.656s
+ok  	distributed_world_engine/protocol/mesh	1.548s
+ok  	distributed_world_engine/tests/chaos	1.790s
+ok  	distributed_world_engine/tests/distributed	1.531s
+ok  	distributed_world_engine/tests/integration	1.454s
+ok  	distributed_world_engine/tools/loadedrecovery	1.459s
+
+First finished batch containing at least 500000 compacted versions
+archive parser 60 first heavy compaction minute 3
+archive parser 30 first heavy compaction minute 2
+raw awk mmo-600 first heavy compaction minute 3
+raw awk mmo-600-ret30 first heavy compaction minute 2

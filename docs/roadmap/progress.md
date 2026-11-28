@@ -2004,3 +2004,16 @@
 | Known Limitations | 每个命名空间逐个执行标量移交。动态 Cell 重启沿用原 NodeID。 |
 | Risks | 待移除 Worker 的入站请求暂缓。热点吞吐、排空恢复及物理故障域需在正式工作负载下验证。 |
 | Next Phase | 在实际部署配置下复核持续工作负载、物理故障域及应用尾延迟。 |
+
+### Phase 9 · 持续容量与在途调度者故障
+
+| 项 | 结果 |
+|---|---|
+| Completed | 发布可复现的标准 MMO 长窗驱动与严格离线核验。完成独立调度者在排空占用移交槽时硬停的真实进程验收。 |
+| Code Changes | 增加显式持续时间、分段节拍复算和原生租约接管回归。 |
+| Architecture Decisions | 保留原固定供给及成功 Tick 门槛。用精确迁移槽、调度租约和原 ChangeID 验证故障恢复。 |
+| Test Results | Python 单元、全库短竞态和定向原生子进程竞态通过。正常业务命令在被阻住的移交窗口中仍可提交。 [进程证据](../benchmark/phase-9-sticky-measured-balance.md#在途排空中的调度器硬停) |
+| Benchmark Results | 两次十分钟标准 MMO 均未通过固定供给及节拍。保留 30 秒的样本其后端文件峰值更低，长窗仍降速。 [原始结果](../benchmark/phase-9-mmo-soak.md) |
+| Known Limitations | 数据来自同一台主机的两个串行样本。调度者故障用例的 etcd 保持在线。 |
+| Risks | 运动采样与提交在长窗同时变慢。现场故障域、生产恢复目标和持续容量仍需验证。 |
+| Next Phase | 减少每 Tick 持久写入及 MVCC 版本开销，按同一套长窗门槛复测。 |

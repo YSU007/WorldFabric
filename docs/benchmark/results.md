@@ -232,3 +232,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 期限调度与只读激活的 Linux 标准 SLG](phase-9-linux-slg-standard-deadline.md)
 
 [Phase 9 发布构建的标准 MMO 复验](phase-9-mmo-release-recheck.md)
+
+[Phase 9 标准 MMO 十分钟持续压测](phase-9-mmo-soak.md)

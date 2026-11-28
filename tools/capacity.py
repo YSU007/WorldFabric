@@ -121,6 +121,8 @@ def mesh_config(count, scenario, args):
             config["event_timer_work_cache"] = True
     if scenario == "slg" and getattr(args, "durable_event_timer_transfer", False):
         config["durable_event_timer_transfer"] = True
+    if scenario == "slg" and getattr(args, "event_anchored_plans", False):
+        config["event_anchored_plans"] = True
     return config
 
 
@@ -323,8 +325,10 @@ def run_case(args, scenario, workers, binaries):
                     report["event_timer_work_cache"] = True
                 if settings.get("durable_event_timer_transfer"):
                     report["durable_event_timer_transfer"] = True
+                if settings.get("event_anchored_plans"):
+                    report["event_anchored_plans"] = True
                 if any(key in settings for key in ("hybrid_event_interval", "work_cache_rows", "event_work_marker_delta",
-                                                   "durable_event_timer_transfer")):
+                                                   "durable_event_timer_transfer", "event_anchored_plans")):
                     (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
                 if completed.returncode != 0:
@@ -409,6 +413,8 @@ def main():
                         help="let the target finalize prepared pure motion batches (requires --durable-handoff-batch)")
     parser.add_argument("--durable-event-timer-transfer", action="store_true",
                         help="seal due timer handoffs directly in Transferring for durable SLG Workers")
+    parser.add_argument("--event-anchored-plans", action="store_true",
+                        help="commit anchored plans on the durable SLG ingress without a second authority read")
     parser.add_argument("--world-size", type=int, default=4096)
     parser.add_argument("--chunk-size", type=int, default=16)
     parser.add_argument("--tick-hz", type=int, default=20)
@@ -447,6 +453,8 @@ def main():
         parser.error("--durable-target-commit requires --durable-handoff-batch")
     if args.durable_event_timer_transfer and "slg" not in args.scenarios:
         parser.error("--durable-event-timer-transfer requires an SLG scenario")
+    if args.event_anchored_plans and "slg" not in args.scenarios:
+        parser.error("--event-anchored-plans requires an SLG scenario")
     if args.duration is None:
         args.duration = "3s"
     if args.max_bot_start_lag_ms is not None and (

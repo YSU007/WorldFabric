@@ -12,13 +12,25 @@ import (
 )
 
 func TestDurablePlanAdmissionKeepsElapsedTimersExactlyOnce(t *testing.T) {
+	t.Run("original", func(t *testing.T) { assertDurablePlanAdmissionKeepsElapsedTimers(t, false) })
+	t.Run("anchored", func(t *testing.T) { assertDurablePlanAdmissionKeepsElapsedTimers(t, true) })
+}
+
+func assertDurablePlanAdmissionKeepsElapsedTimers(t *testing.T, anchored bool) {
+	t.Helper()
 	ctx := context.Background()
 	n := newTickFixture(t, authoritykv.NewMemory())
 	n.config.SimulationMode = simulation.EventDriven
+	n.config.EventAnchoredPlans = anchored
 	n.config.EventLimit = 4
 	start, err := n.store.Create(ctx, n.identity(), entity.Spec{Kind: "army"})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if anchored {
+		if err := n.install(start); err != nil {
+			t.Fatal(err)
+		}
 	}
 	patch := func(value string) entity.Command {
 		return entity.Command{Target: start.Authority.Entity, Kind: entity.SetComponent, Key: "march",
@@ -53,6 +65,9 @@ func TestDurablePlanAdmissionKeepsElapsedTimersExactlyOnce(t *testing.T) {
 	end := readTickMover(t, n, start.Authority.Entity)
 	if end.State.Version != start.State.Version+3 || len(end.Timers) != 0 || string(end.State.Components["march"].Data) != "arrived" {
 		t.Fatalf("elapsed events settled out of order or repeated: %+v", end)
+	}
+	if anchored && (n.load.anchoredPlanWrites.Load() != 1 || n.load.anchoredPlanReplays.Load() != 2) {
+		t.Fatal("the anchored path did not commit and replay the original plan")
 	}
 	var entries int
 	if _, err := n.store.ReplayJournal(ctx, 0, func(entry authority.JournalEntry) error {

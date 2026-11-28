@@ -24,7 +24,7 @@ import (
 
 var (
 	ErrPersistentMode = errors.New("operation requires durable mesh authority")
-	ErrTimerCapacity  = errors.New("entity timer queue full")
+	ErrTimerCapacity  = authority.ErrTimerCapacity
 )
 
 func operationKey(prefix, id string, value any) (*authority.CommandKey, error) {

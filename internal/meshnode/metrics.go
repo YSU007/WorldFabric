@@ -61,6 +61,12 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	if n.config.DurableHandoffBatch {
 		c.writeHandoffBatchStageMetrics(out)
 	}
+	if n.config.EventAnchoredPlans {
+		fmt.Fprintf(out, "# HELP dwe_world_anchored_plans_total Anchored plan storage attempts by outcome.\n# TYPE dwe_world_anchored_plans_total counter\n"+
+			"dwe_world_anchored_plans_total{outcome=\"committed\"} %d\ndwe_world_anchored_plans_total{outcome=\"replayed\"} %d\n"+
+			"dwe_world_anchored_plans_total{outcome=\"fallback\"} %d\ndwe_world_anchored_plans_total{outcome=\"error\"} %d\n",
+			c.anchoredPlanWrites.Load(), c.anchoredPlanReplays.Load(), c.anchoredPlanFallbacks.Load(), c.anchoredPlanErrors.Load())
+	}
 	fmt.Fprintf(out, "# HELP dwe_world_latest_tick_seconds Wall time of the latest worker tick in seconds.\n# TYPE dwe_world_latest_tick_seconds gauge\ndwe_world_latest_tick_seconds %g\n",
 		time.Duration(c.movementTick.length.Load()).Seconds())
 	fmt.Fprintf(out, "# HELP dwe_world_latest_tick_lag_seconds Scheduling lag of the latest tick in seconds.\n# TYPE dwe_world_latest_tick_lag_seconds gauge\ndwe_world_latest_tick_lag_seconds %g\n",

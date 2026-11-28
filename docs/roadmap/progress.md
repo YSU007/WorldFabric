@@ -1458,3 +1458,16 @@
 | Known Limitations | 自动均衡依赖活动 Worker 近期完成采样，并容忍最多约定的时钟偏差。 |
 | Risks | 报告不再更新的故障可能延迟下一次自动变更。已提交计划继续恢复。 |
 | Next Phase | 核验标准 SLG 下到期任务和读取的相对成本。 |
+
+### Phase 9 · 行军计划权威入口
+
+| 项 | 结果 |
+|---|---|
+| Completed | Mesh Runtime 优先向刚读取到的已配置权威入口提交原行军计划。 |
+| Code Changes | 复用现有的有界实体路由提示与原入口回退。 |
+| Architecture Decisions | 路由提示只改变尝试顺序。权威 Worker 继续验证计划版本、Epoch、Fence、拓扑与原回执。 |
+| Test Results | Profile 普通和竞态测试各重复通过三次。真实 etcd 和 Worker 的改道及重启、跨区到期、导航与回执复查均通过普通和竞态；路由回归逐字节验证回退重放。 |
+| Benchmark Results | 本轮记录路径和正确性。 |
+| Known Limitations | 提示在现有缓存有效期内且目标属于配置入口列表时可被使用。 |
+| Risks | 提示失效会增加一次入口尝试，原路由重试继续生效。 |
+| Next Phase | 用本机正式窗口测量提交、工作读和到期移交。 |

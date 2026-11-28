@@ -1445,3 +1445,16 @@
 | Known Limitations | 中档实验各自切换单项配置。标准档组合和独立物理部署仍需验证。 |
 | Risks | V3 的读取证明依赖命名空间中所有写者遵守标记契约。组合设置需要另行核验标准档供给、Worker 节拍和事件积压。 |
 | Next Phase | 记录标准档组合运行，并定位仍需从存储读取的迁移终态行。 |
+
+### Phase 9 · 均衡报告有效期
+
+| 项 | 结果 |
+|---|---|
+| Completed | 调度只使用有效期内的来源证明负载，新拓扑未完成首轮采样时保持待定。 |
+| Code Changes | Worker 用单调时钟记录采样，协调者在规划和提交前核验活动成员的报告区间。 |
+| Architecture Decisions | 最新实体成本采样的有效期由配置节拍约束。有效期只影响新规划，已接纳计划按原权威围栏恢复。 [负载契约](../architecture/load-balancing.md) |
+| Test Results | 本地普通和竞态覆盖过期、未来报告、同一实例和固定时间戳。五项原生拓扑用例均通过普通和竞态，包括合并、分批拆分、备用接管和 etcd Leader 退出。组合构建的六项模糊目标通过。 [原生日志](../benchmark/phase-9-measured-load-freshness-native.txt) · [模糊日志](../benchmark/phase-9-event-timer-combined-fuzz.txt) |
+| Benchmark Results | 本轮为正确性验收。 |
+| Known Limitations | 自动均衡依赖活动 Worker 近期完成采样，并容忍最多约定的时钟偏差。 |
+| Risks | 报告不再更新的故障可能延迟下一次自动变更。已提交计划继续恢复。 |
+| Next Phase | 核验标准 SLG 下到期任务和读取的相对成本。 |

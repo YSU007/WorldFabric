@@ -1,0 +1,44 @@
+Focused ordinary/race runs (three repetitions each)
+ok  	distributed_world_engine/internal/meshnode	0.610s
+ok  	distributed_world_engine/internal/authority	0.557s
+
+ok  	distributed_world_engine/internal/meshnode	2.377s
+ok  	distributed_world_engine/internal/authority	1.656s
+
+Native acceptance, ordinary followed by race and go vet
+From /private/tmp/dwe-balance-freshness.cnKzV1/work
+ * branch            d03d8d61ce2b997144229478df6d2795f8576117 -> FETCH_HEAD
+[research/combined-event-sampling b0d5c60] Bound V4 load samples used by measured topology planning
+ Date: Sat Nov 28 14:53:16 2026 +0800
+ 4 files changed, 153 insertions(+), 9 deletions(-)
+b0d5c606ca863349068a1a495199d3340ca21a60
+=== RUN   TestAutomaticBalancerResumesAfterWorkerKill
+    balancer_failover_test.go:147: automatic balancer west to spare-west, topology 1 to 2 to 3, committed change af63a410111965f3c39f8c9d2d9e338a
+--- PASS: TestAutomaticBalancerResumesAfterWorkerKill (9.89s)
+=== RUN   TestMeasuredRebalanceMergesAfterPendingWorkSettles
+--- PASS: TestMeasuredRebalanceMergesAfterPendingWorkSettles (6.75s)
+=== RUN   TestMeasuredRebalanceStagesOverAtomicLimit
+--- PASS: TestMeasuredRebalanceStagesOverAtomicLimit (4.12s)
+=== RUN   TestMeasuredStagedRebalanceSurvivesEtcdLeaderLoss
+    measured_staged_rebalance_test.go:141: staged change aff23ce271594342ab73d7f1b81eee27 retained revision 170 and 72 processed rows after losing original-3
+    measured_staged_rebalance_test.go:193: the two remaining voters published the same change at revision 192
+--- PASS: TestMeasuredStagedRebalanceSurvivesEtcdLeaderLoss (8.85s)
+=== RUN   TestMeasuredRebalancePromotesStandby
+--- PASS: TestMeasuredRebalancePromotesStandby (1.96s)
+PASS
+ok  	distributed_world_engine/tests/distributed	32.106s
+=== RUN   TestAutomaticBalancerResumesAfterWorkerKill
+    balancer_failover_test.go:147: automatic balancer west to spare-west, topology 1 to 2 to 3, committed change db3b1c93006a0d685b3cd4eea22d00f5
+--- PASS: TestAutomaticBalancerResumesAfterWorkerKill (8.39s)
+=== RUN   TestMeasuredRebalanceMergesAfterPendingWorkSettles
+--- PASS: TestMeasuredRebalanceMergesAfterPendingWorkSettles (7.37s)
+=== RUN   TestMeasuredRebalanceStagesOverAtomicLimit
+--- PASS: TestMeasuredRebalanceStagesOverAtomicLimit (4.76s)
+=== RUN   TestMeasuredStagedRebalanceSurvivesEtcdLeaderLoss
+    measured_staged_rebalance_test.go:141: staged change 0918a6033bd671b1f6d76daffbba30c8 retained revision 170 and 72 processed rows after losing original-2
+    measured_staged_rebalance_test.go:193: the two remaining voters published the same change at revision 192
+--- PASS: TestMeasuredStagedRebalanceSurvivesEtcdLeaderLoss (8.77s)
+=== RUN   TestMeasuredRebalancePromotesStandby
+--- PASS: TestMeasuredRebalancePromotesStandby (2.69s)
+PASS
+ok  	distributed_world_engine/tests/distributed	33.559s

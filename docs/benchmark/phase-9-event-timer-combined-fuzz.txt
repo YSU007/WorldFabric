@@ -1,0 +1,54 @@
+go test ./engine/movement -run='^$' -fuzz=FuzzBarriersAgreeWithExactEdges -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/263 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 263/263 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 110852 (36947/sec), new interesting: 1 (total: 264)
+fuzz: elapsed: 6s, execs: 216693 (35268/sec), new interesting: 3 (total: 266)
+fuzz: elapsed: 9s, execs: 322954 (35418/sec), new interesting: 3 (total: 266)
+fuzz: elapsed: 10s, execs: 358013 (33125/sec), new interesting: 3 (total: 266)
+PASS
+ok  	distributed_world_engine/engine/movement	10.601s
+go test ./engine/spatial -run='^$' -fuzz=FuzzGridQuery -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/118 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 118/118 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 102429 (34088/sec), new interesting: 1 (total: 119)
+fuzz: elapsed: 6s, execs: 224066 (40600/sec), new interesting: 1 (total: 119)
+fuzz: elapsed: 9s, execs: 325639 (33843/sec), new interesting: 1 (total: 119)
+fuzz: elapsed: 11s, execs: 325639 (0/sec), new interesting: 1 (total: 119)
+PASS
+ok  	distributed_world_engine/engine/spatial	11.553s
+go test ./engine/partition -run='^$' -fuzz=FuzzFixedCoverage -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/217 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 217/217 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 223410 (74451/sec), new interesting: 2 (total: 219)
+fuzz: elapsed: 6s, execs: 439888 (72103/sec), new interesting: 3 (total: 220)
+fuzz: elapsed: 9s, execs: 649799 (70014/sec), new interesting: 4 (total: 221)
+fuzz: elapsed: 10s, execs: 717585 (66178/sec), new interesting: 4 (total: 221)
+PASS
+ok  	distributed_world_engine/engine/partition	10.578s
+go test ./engine/partition -run='^$' -fuzz=FuzzPartitionSplitMerge -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/15 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 15/15 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 65196 (21726/sec), new interesting: 0 (total: 15)
+fuzz: elapsed: 6s, execs: 133663 (22813/sec), new interesting: 0 (total: 15)
+fuzz: elapsed: 9s, execs: 191070 (19123/sec), new interesting: 0 (total: 15)
+fuzz: elapsed: 10s, execs: 211201 (19179/sec), new interesting: 0 (total: 15)
+PASS
+ok  	distributed_world_engine/engine/partition	10.643s
+go test ./internal/meshreplica -run='^$' -fuzz=FuzzFeedAndCacheConverge -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/126 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 126/126 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 57851 (19263/sec), new interesting: 2 (total: 128)
+fuzz: elapsed: 6s, execs: 121395 (21197/sec), new interesting: 2 (total: 128)
+fuzz: elapsed: 9s, execs: 186448 (21683/sec), new interesting: 2 (total: 128)
+fuzz: elapsed: 10s, execs: 208262 (21560/sec), new interesting: 2 (total: 128)
+PASS
+ok  	distributed_world_engine/internal/meshreplica	10.600s
+go test ./internal/authority -run='^$' -fuzz=FuzzHandoffHistory -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/485 completed
+fuzz: elapsed: 2s, gathering baseline coverage: 485/485 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 1542 (514/sec), new interesting: 0 (total: 485)
+fuzz: elapsed: 6s, execs: 3257 (571/sec), new interesting: 0 (total: 485)
+fuzz: elapsed: 9s, execs: 5334 (693/sec), new interesting: 1 (total: 486)
+fuzz: elapsed: 11s, execs: 5788 (226/sec), new interesting: 1 (total: 486)
+PASS
+ok  	distributed_world_engine/internal/authority	11.780s

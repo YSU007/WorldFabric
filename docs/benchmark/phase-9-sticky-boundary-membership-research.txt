@@ -17,3 +17,61 @@ The native test predates the final transaction budget refinement. The final refi
 --- PASS: TestNativeIndexedStickySpatialLifecycle (0.15s)
 PASS
 ok  	distributed_world_engine/internal/authority	0.415s
+
+Exact experimental indexed Store source 52a872aaa32ac617d4fab688af504275414aef88 after all budget edits
+=== RUN   TestNativeIndexedStickySpatialLifecycle
+--- PASS: TestNativeIndexedStickySpatialLifecycle (0.20s)
+PASS
+ok  	distributed_world_engine/internal/authority	0.675s
+=== RUN   TestIndexedStickySpatialLifecycle
+--- PASS: TestIndexedStickySpatialLifecycle (0.02s)
+=== RUN   TestNativeIndexedStickySpatialLifecycle
+--- PASS: TestNativeIndexedStickySpatialLifecycle (0.20s)
+=== RUN   TestIndexedStickySpatialMotionCountsDirectoryWritesInBatchBudget
+--- PASS: TestIndexedStickySpatialMotionCountsDirectoryWritesInBatchBudget (0.02s)
+=== RUN   TestIndexedStickySpatialModeAndCorruption
+--- PASS: TestIndexedStickySpatialModeAndCorruption (0.00s)
+=== RUN   TestIndexedStickySpatialWritesUseCanonicalReadsAndResolveLostReply
+--- PASS: TestIndexedStickySpatialWritesUseCanonicalReadsAndResolveLostReply (0.00s)
+=== RUN   TestIndexedStickySpatialMotionReservesPlacementCompare
+--- PASS: TestIndexedStickySpatialMotionReservesPlacementCompare (0.03s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.794s
+
+Boundary Worker Go source acee990701bb28be49a161985d0b513aa60895d8, identical runtime and Go test tree in composed df8f8c65294e52573b541a3ff2a733f5562b53e1.
+acee990701bb28be49a161985d0b513aa60895d8
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+=== RUN   TestNativeStickyBoundaryKeepsAuthorityAndRefreshesSpatialRouting
+--- PASS: TestNativeStickyBoundaryKeepsAuthorityAndRefreshesSpatialRouting (2.92s)
+PASS
+ok  	distributed_world_engine/tests/distributed	4.659s
+acee990701bb28be49a161985d0b513aa60895d8
+=== RUN   TestCoupledAuthorityRejectsExplicitOffloadID
+--- PASS: TestCoupledAuthorityRejectsExplicitOffloadID (0.00s)
+=== RUN   TestStickyBoundaryPublishesOnlyLayoutAndReceipt
+--- PASS: TestStickyBoundaryPublishesOnlyLayoutAndReceipt (0.00s)
+=== RUN   TestStickyBoundaryInterlocksBothSidesOfOffload
+--- PASS: TestStickyBoundaryInterlocksBothSidesOfOffload (0.00s)
+=== RUN   TestStickyBoundaryOffloadReleasesOnCommitAndIncarnationRecovery
+=== RUN   TestStickyBoundaryOffloadReleasesOnCommitAndIncarnationRecovery/commit
+=== RUN   TestStickyBoundaryOffloadReleasesOnCommitAndIncarnationRecovery/recover
+--- PASS: TestStickyBoundaryOffloadReleasesOnCommitAndIncarnationRecovery (0.00s)
+    --- PASS: TestStickyBoundaryOffloadReleasesOnCommitAndIncarnationRecovery/commit (0.00s)
+    --- PASS: TestStickyBoundaryOffloadReleasesOnCommitAndIncarnationRecovery/recover (0.00s)
+=== RUN   TestStickyBoundaryRejectsOwnerChangeAndFencesMemberRestart
+--- PASS: TestStickyBoundaryRejectsOwnerChangeAndFencesMemberRestart (0.00s)
+=== RUN   TestStickyBoundaryCannotOpenExistingPlacementModes
+--- PASS: TestStickyBoundaryCannotOpenExistingPlacementModes (0.00s)
+=== RUN   TestStickyStandbyDescriptorDoesNotAdoptExistingWorlds
+--- PASS: TestStickyStandbyDescriptorDoesNotAdoptExistingWorlds (0.00s)
+=== RUN   TestStickyPlacementFencesCoupledWriterAndOldIncarnation
+--- PASS: TestStickyPlacementFencesCoupledWriterAndOldIncarnation (0.00s)
+=== RUN   TestStickyTopologyReconcilesLostBootstrapAndRejectsLayoutChanges
+--- PASS: TestStickyTopologyReconcilesLostBootstrapAndRejectsLayoutChanges (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	0.479s
+ok  	distributed_world_engine/protocol/mesh	0.437s

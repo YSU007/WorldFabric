@@ -16,6 +16,10 @@
 
 模式标记与初始拓扑在一次 CAS 安装。每笔 Store 写事务比较当前模式标记的存储修订。默认写者要求标记缺席。旧 `worldd` 读取新拓扑时会在注册前拒绝启动。启用时使用全新、隔离的 World/Space，撤销旧二进制和通用存储客户端对该前缀的写入权限。已有世界的在线转换仍需单独设计。 [ADR](../adr/0031-durable-sticky-ownership.md) · [权威与故障恢复](ownership.md) · [区域复制](../protocols/ghost-replication.md)
 
+## 保持权威的矩形边界调整
+
+新世界可同时启用 `durable_sticky_ownership` 和 `durable_sticky_geometry`。管理员能修改现有 Cell 的矩形边界，保留 CellID、权威 Worker、实体状态和定时器。成功发布推进几何和路由版本，Chunk 寻址与数据保持稳定。该模式与固定布局的备用接管分别配置。 [配置与发布协议](sticky-boundary-edit.md)
+
 ## 空间目录研究
 
 `research/durable-spatial-catalog` 使用按几何版本分页的空间目录。它在独立键前缀中以同一 CAS 更新空间键和反向凭证，并在读取时重新核对规范记录与拓扑。旧规范行可作为输入，候选覆盖率取决于显式刷新。原生 etcd 测试覆盖分页、跨 Cell 迁移后更新、删除和旧记录读取。 [实验验证](../benchmark/phase-9-durable-spatial-catalog-verify.txt)
@@ -24,4 +28,4 @@
 
 `research/sticky-spatial-membership` 在专用命名空间中维护与规范写事务一致的空间成员键。创建、删除、跨界运动和显式移交可更新索引。同一次有界读能证明当前存储修订的成员范围。Worker 复制还需证明供应者投影达到相应范围和修订，接入前继续查询全部权威供应者。
 
-`research/sticky-boundary-publication` 实验允许现有 Cell 移动矩形边界，并使用单次 CAS 比较模式、成员、现有布局和在途移交。发布拓扑与回执后，空间 Cell 由新几何重新推导，规范行保留原版本和权威。原生 etcd 测试核对了发布应答丢失和恢复。 [原型证据](../benchmark/phase-9-sticky-boundary-membership-research.txt)
+边界发布的原始 Store 原型保存在 `research/sticky-boundary-publication`。空间目录原型需要独立验证几何换代。 [原型证据](../benchmark/phase-9-sticky-boundary-membership-research.txt)

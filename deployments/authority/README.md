@@ -46,4 +46,6 @@ docker compose -f deployments/mesh/compose.yaml -f deployments/authority/compose
 
 新的独立权威世界可配置 `standby` 和 `member_lease_ttl` 启用同 Cell 备用接管。所有 Worker 使用相同的初始布局及备用名单，既有独立权威世界继续使用原配置。 [部署约束和接管行为](../../docs/architecture/sticky-standby-storage.md)
 
+另一个新世界可启用 `durable_sticky_geometry`，通过管理接口改变现有 Cell 的矩形边界，保留原权威分配。该布局使用独立命名空间，配置中省略备用节点。 [配置与边界发布](../../docs/architecture/sticky-boundary-edit.md)
+
 镜像和启动参数基于 [etcd 容器运维说明](https://etcd.io/docs/v3.7/op-guide/container/)。

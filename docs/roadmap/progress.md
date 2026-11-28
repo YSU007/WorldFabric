@@ -1783,3 +1783,16 @@
 | Known Limitations | 本机单组串行对照。标准档及多物理节点待测。 |
 | Risks | 局部发布开销下降与端到端节拍可能有不同变化。 |
 | Next Phase | 验证独立权威在标准 SLG 工作负载下的行为和容量。 |
+
+### Phase 9 · 独立权威的矩形边界发布
+
+| 项 | 结果 |
+|---|---|
+| Completed | 新世界可选用保留权威分配的矩形边界调整。 |
+| Code Changes | Worker 根据新模式打开持久存储，管理接口提交边界和回执，复制使用更新后的版本。 |
+| Architecture Decisions | 发布比较旧布局、成员和在途移交凭证。权威映射保持稳定，每个命名空间同一时刻允许一个显式移交。 [协议](../architecture/sticky-boundary-edit.md) |
+| Test Results | 原生竞态测试验证实际 Worker 查询、旧拓扑复制拒绝、Chunk 数据和按新边界创建。定向 Store 回归和静态检查通过。 [证据](../benchmark/phase-9-sticky-boundary-membership-research.txt) |
+| Benchmark Results | 当前验证变更正确性。 |
+| Known Limitations | 该模式支持现有矩形边界调整。Cell 拆合、备用接管组合和空间目录换代待实现。 |
+| Risks | 在途移交需要先有合法终态，才能发布边界。 |
+| Next Phase | 验证更大范围的独立布局操作，以及新的标准 SLG 容量窗口。 |

@@ -1,0 +1,55 @@
+spawned 110000 discover=1, spawn_city=50000, spawn_resource=50000, spawn_troop=10000
+aggregate schedule {"started": 2, "missed": 1, "interrupted": 1, "overran_slot": 2} completed 1
+march attempts 12215 errors 8 arrivals 5781 pending 6426
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 1667, 1: 1667, 2: 1666} captures 1
+arrival polls 10000
+node-0 2.829386422 Hz, 509 successful ticks, 0 failed ticks
+node-1 2.418017159 Hz, 435 successful ticks, 0 failed ticks
+node-2 2.523605903 Hz, 454 successful ticks, 0 failed ticks
+node-3 2.518047445 Hz, 453 successful ticks, 0 failed ticks
+node-4 2.529169646 Hz, 455 successful ticks, 0 failed ticks
+node-5 2.601457399 Hz, 468 successful ticks, 0 failed ticks
+node-6 2.607043288 Hz, 469 successful ticks, 0 failed ticks
+node-7 2.746172013 Hz, 494 successful ticks, 0 failed ticks
+slowest 2.418017159 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json b2444035c27227e99e052dbb3c20dc3cc7c6d2f92139d1bcfe0ece352df27daf
+bot-schedule.json e3b34a5500f874a759887771e06a928c76434a3400d39129b7a04f8b3797e7ce
+worker-cadence.json 51481098aaf8037e742c711cb0e023b036f0c44bccc5ac63b46980736ecb4c28
+worker-ticks.jsonl cd4c09914c18e48214d80a8ce6321f004fb11cba91de2da17ec80253d40a37fc
+etcd-layout.json 1da66db449c23239abbf5f3fed0f05a78eceaad7b18247f5335c7627bde228c7
+resource-samples.jsonl 7168fa8cc1af5b86ff3fc974d0b4813072d076c6cb5b0d3b9f7de770f514d4f1
+resource-observation.json 9ba87e32a7d80cf4ea09d459134c4428393690b12a7b4a20a5347c54963227bf
+same-window worker marker totals
+work_tick_items:canonical_requested_keys 1696305
+work_tick_items:canonical_requests 19478
+work_tick_items:canonical_values 1696305
+work_tick_items:marker_rows 51426147
+work_tick_marker_delta:attempted_reads 3740
+work_tick_marker_delta:changed_rows 18717
+work_tick_marker_delta:departure_checks 7284
+work_tick_marker_delta:departures_proved_absent 7284
+work_tick_marker_delta:fallback_reads 0
+work_tick_marker_delta:full_rows 0
+work_tick_marker_delta:proved_reads 3740
+process sample status captured recorded 12 targets
+bot {'max_rss_bytes': 145543168, 'observed_cpu_ns': 6170000000, 'samples': 90}
+capacity-0 {'max_rss_bytes': 518979584, 'observed_cpu_ns': 153520000000, 'samples': 90}
+capacity-1 {'max_rss_bytes': 520908800, 'observed_cpu_ns': 162930000000, 'samples': 90}
+capacity-2 {'max_rss_bytes': 509947904, 'observed_cpu_ns': 150000000000, 'samples': 90}
+node-0 {'max_rss_bytes': 385437696, 'observed_cpu_ns': 82180000000, 'samples': 90}
+node-1 {'max_rss_bytes': 126844928, 'observed_cpu_ns': 69660000000, 'samples': 90}
+node-2 {'max_rss_bytes': 127303680, 'observed_cpu_ns': 68520000000, 'samples': 90}
+node-3 {'max_rss_bytes': 127328256, 'observed_cpu_ns': 70610000000, 'samples': 90}
+node-4 {'max_rss_bytes': 125153280, 'observed_cpu_ns': 69380000000, 'samples': 90}
+node-5 {'max_rss_bytes': 127381504, 'observed_cpu_ns': 68900000000, 'samples': 90}
+node-6 {'max_rss_bytes': 135868416, 'observed_cpu_ns': 69840000000, 'samples': 90}
+node-7 {'max_rss_bytes': 127684608, 'observed_cpu_ns': 70440000000, 'samples': 90}
+round=0 start_delay_ms=1.950304 elapsed_ms=146380.793103
+  launch elapsed_ms=128282.227451 planned=10000 attempts=10000 confirmed=10000 errors=0 arrivals=0 overdue_observed=0
+  poll elapsed_ms=15346.172415 planned=10000 attempts=10000 confirmed=10000 errors=0 arrivals=5781 overdue_observed=40
+  cameras elapsed_ms=2751.642071 planned=5001 attempts=5001 confirmed=5001 errors=0 arrivals=0 overdue_observed=0
+round=1 start_delay_ms=86382.745365 elapsed_ms=33618.190629
+  launch elapsed_ms=33617.616439 planned=5781 attempts=2215 confirmed=2207 errors=8 arrivals=0 overdue_observed=0
+observed arrivals=5781; pending=6426; overdue=40
+official gate exit 1

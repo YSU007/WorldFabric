@@ -1367,3 +1367,16 @@
 | Known Limitations | 索引工厂由 Go 代码选择。体积截面用于平面世界，模拟坐标为 XY。 |
 | Risks | 大查询或超出快速分桶范围会扫描有限点集。体积精确过滤的成本随候选数增长。 |
 | Next Phase | 继续标准 SLG 容量和部署故障域验证。 |
+
+### Phase 9 · 标准 SLG 迁出证明
+
+| 项 | 结果 |
+|---|---|
+| Completed | 标准 110,000 实体建档完成，迁出探测进入正式窗口。 |
+| Code Changes | 本轮使用已提交的事件增量索引、迁出缺席探测和有界供给工具。 |
+| Architecture Decisions | 同一存储修订核对迁出键缺席、当前完整标记计数、成员与布局。 |
+| Test Results | 正式窗口 Worker Tick 失败为零，3,740 次标记增量尝试均有完整性证明。 |
+| Benchmark Results | 迁出探测 7,284 次且全量回读为零。最慢成功 Tick 2.418 Hz。 [标准档证据](../benchmark/phase-9-linux-slg-standard-departures.md) |
+| Known Limitations | 三个计划轮次只完成一轮，容量及供给仍未达标。独立物理故障域待验证。 |
+| Risks | 规范记录读取与实体任务仍主导 Worker 成本。 |
+| Next Phase | 固定中档负载下隔离验证 V3 定时器缓存和到期跨区移交缩短路径。 |

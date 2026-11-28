@@ -200,3 +200,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [持久实体创建的守卫读取](phase-9-coherent-create-read.md)。原生 etcd 基准中成功创建的总存储请求从五次减至三次。
 
 - [本地 HexGrid 查询](phase-9-local-hex-grid.md)。同一闭矩形负载下 Grid 和 HexGrid 均零分配，保留实际耗时。
+
+- [Linux 标准 SLG 迁出证明](phase-9-linux-slg-standard-departures.md)。完成 110,000 实体建档，正式窗口的迁出全量回读为零，固定供给和节拍门槛仍未通过。

@@ -3,6 +3,7 @@ package meshnode
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -41,6 +42,81 @@ func (kv *rebalanceProofKV) Transact(ctx context.Context, checks []authoritykv.C
 		}
 	}
 	return kv.Memory.Transact(ctx, checks, writes)
+}
+
+func TestBalanceSampleFreshnessBoundaries(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		config mesh.Config
+		want   time.Duration
+	}{
+		{name: "minimum headroom", config: mesh.Config{TickInterval: 50 * time.Millisecond}, want: 10 * time.Second},
+		{name: "multiple slow ticks", config: mesh.Config{TickInterval: 3 * time.Second}, want: 12 * time.Second},
+		{name: "hybrid event cadence", config: mesh.Config{SimulationMode: simulation.Hybrid, TickInterval: time.Second,
+			HybridEventInterval: 11 * time.Second}, want: 44 * time.Second},
+		{name: "hard cap", config: mesh.Config{TickInterval: 65 * time.Second}, want: time.Minute},
+		{name: "no overflow", config: mesh.Config{TickInterval: time.Duration(math.MaxInt64)}, want: time.Minute},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := balanceSampleAgeLimit(test.config); got != test.want {
+				t.Fatalf("sample age limit = %s, want %s", got, test.want)
+			}
+		})
+	}
+	now := time.Unix(1000, 0)
+	for _, test := range []struct {
+		name    string
+		sampled time.Time
+		want    bool
+	}{
+		{name: "missing"},
+		{name: "current", sampled: now, want: true},
+		{name: "old boundary", sampled: now.Add(-11 * time.Second), want: true},
+		{name: "expired", sampled: now.Add(-11*time.Second - time.Nanosecond)},
+		{name: "future boundary", sampled: now.Add(time.Second), want: true},
+		{name: "implausibly future", sampled: now.Add(time.Second + time.Nanosecond)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := freshBalanceSample(test.sampled, now, 10*time.Second, time.Second); got != test.want {
+				t.Fatalf("sample %v freshness = %t, want %t", test.sampled, got, test.want)
+			}
+		})
+	}
+}
+
+func TestProvedLoadKeepsOriginalSampleUntilTickProgress(t *testing.T) {
+	ctx := context.Background()
+	node := newTickFixture(t, authoritykv.NewMemory())
+	node.cache = meshreplica.NewCache(8, time.Second)
+	if err := node.durableTick(ctx, tickCombined); err != nil {
+		t.Fatal(err)
+	}
+	node.load.finishCadence(true, true, 20*time.Millisecond, nil)
+	first, err := node.provedLoad(ctx)
+	if err != nil || first.SampledAt.IsZero() || first.Load.TickDuration != 20*time.Millisecond {
+		t.Fatalf("initial load proof = %+v, %v", first, err)
+	}
+	duplicate, err := node.provedLoad(ctx)
+	if err != nil || duplicate.SampledAt != first.SampledAt || duplicate.Actor != first.Actor ||
+		duplicate.TopologyRevision != first.TopologyRevision {
+		t.Fatalf("another read refreshed or invalidated the cached proof: %+v, %v", duplicate, err)
+	}
+	// Age the otherwise current incarnation and topology without sleeping.
+	aged := *node.load.entities.Load()
+	aged.sampledAt = aged.sampledAt.Add(-2 * time.Minute)
+	node.load.entities.Store(&aged)
+	stale, err := node.provedLoad(ctx)
+	if err != nil || !stale.SampledAt.IsZero() || stale.Actor != first.Actor || stale.TopologyRevision != first.TopologyRevision ||
+		stale.Load.Cell != first.Load.Cell || stale.Load.TickDuration != 0 {
+		t.Fatalf("current Worker published expired costs: %+v, %v", stale, err)
+	}
+	if err := node.durableTick(ctx, tickCombined); err != nil {
+		t.Fatal(err)
+	}
+	resumed, err := node.provedLoad(ctx)
+	if err != nil || resumed.SampledAt.IsZero() || resumed.TopologyRevision != first.TopologyRevision || resumed.Actor != first.Actor {
+		t.Fatalf("Tick progress did not restore the load proof: %+v, %v", resumed, err)
+	}
 }
 
 func TestRebalanceFencesLoadReporterAcrossReplacement(t *testing.T) {
@@ -151,6 +227,30 @@ func TestRebalanceFencesLoadReporterAcrossReplacement(t *testing.T) {
 	if err := newWorker.runTick(ctx, tickEvents); err != nil {
 		t.Fatal(err)
 	}
+	var currentSample provedLoadReport
+	if err := mesh.Call(ctx, source.http, address.URL, provedLoadPath, source.config.Secret, mesh.Empty{}, &currentSample); err != nil ||
+		currentSample.Actor != newWorker.identity() || currentSample.TopologyRevision != initial.Revision || currentSample.SampledAt.IsZero() {
+		t.Fatalf("could not read current load report: %+v, %v", currentSample, err)
+	}
+	for _, offset := range []time.Duration{-2 * time.Minute, 2 * time.Minute} {
+		// A valid identity and topology can accompany an old or skewed wire
+		// sample, for example during a rolling deployment. Check the receiver.
+		stale := currentSample
+		stale.SampledAt = stale.SampledAt.Add(offset)
+		serve(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPost && r.URL.Path == provedLoadPath && mesh.Authorized(r, source.config.Secret) {
+				mesh.WriteJSON(w, http.StatusOK, stale)
+				return
+			}
+			http.NotFound(w, r)
+		}))
+		deferred, err := source.Rebalance(ctx)
+		if err != nil || deferred.Version != initial.Topology.Version || kv.topologyWrites != writesBefore {
+			t.Fatalf("sample offset %s did not defer planning: %+v, %v", offset, deferred, err)
+		}
+		checkUnchanged()
+	}
+	serve(newWorker.Handler())
 
 	var nextMember mesh.Member
 	kv.beforeTopology = func(ctx context.Context) error {

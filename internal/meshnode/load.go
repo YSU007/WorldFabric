@@ -135,7 +135,7 @@ func (c *loadCounters) noteCross(peer foundation.CellID) {
 }
 
 func (n *Node) collectCosts(records []authority.Record, topologyRevision int64) {
-	costs := &entityCosts{topologyRevision: topologyRevision, sampledAt: time.Now().UTC()}
+	costs := &entityCosts{topologyRevision: topologyRevision}
 	const maxSamples = 128
 	stride := max(1, (len(records)+maxSamples-1)/maxSamples)
 	for _, record := range records {
@@ -157,6 +157,9 @@ func (n *Node) collectCosts(records []authority.Record, topologyRevision int64) 
 			costs.Histogram = append(costs.Histogram, spatialCost{Position: record.State.Position, Cost: cost})
 		}
 	}
+	// Retain the monotonic clock for measuring age in this process. The
+	// receiver of the V4 response checks the serialized wall time separately.
+	costs.sampledAt = time.Now()
 	n.load.entities.Store(costs)
 }
 

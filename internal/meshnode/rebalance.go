@@ -14,13 +14,34 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
-const provedLoadPath = "/internal/v4/load"
+const (
+	provedLoadPath        = "/internal/v4/load"
+	balanceMinSampleAge   = 10 * time.Second
+	balanceMaxSampleAge   = time.Minute
+	balanceSampleCadences = 4
+	balanceClockSkew      = time.Second
+)
 
 type provedLoadReport struct {
 	Actor            mesh.Identity
 	TopologyRevision int64
 	SampledAt        time.Time
-	Load             loadReport // Only the Cell is available before the first sample of this layout.
+	Load             loadReport // Only the Cell is available without a current sample of this layout.
+}
+
+func balanceSampleAgeLimit(config mesh.Config) time.Duration {
+	cadence := config.TickInterval
+	if config.SimulationMode == simulation.Hybrid {
+		cadence = max(cadence, config.HybridEventInterval)
+	}
+	// Clamp before multiplying, even for very long configured cadences.
+	cadence = max(0, min(cadence, balanceMaxSampleAge/balanceSampleCadences))
+	return max(balanceMinSampleAge, balanceSampleCadences*cadence)
+}
+
+func freshBalanceSample(sampledAt, now time.Time, limit, skew time.Duration) bool {
+	age := now.Sub(sampledAt)
+	return !sampledAt.IsZero() && age >= -skew && age <= limit+skew
 }
 
 func (n *Node) provedLoad(ctx context.Context) (provedLoadReport, error) {
@@ -43,7 +64,8 @@ func (n *Node) provedLoad(ctx context.Context) (provedLoadReport, error) {
 	}
 	load := n.loadReport()
 	proof := provedLoadReport{Actor: actor, TopologyRevision: top.revision, Load: loadReport{Cell: load.Cell}}
-	if load.Entities.topologyRevision != top.revision || load.Entities.sampledAt.IsZero() {
+	sampledAt := load.Entities.sampledAt
+	if load.Entities.topologyRevision != top.revision || !freshBalanceSample(sampledAt, time.Now(), balanceSampleAgeLimit(n.config), 0) {
 		return proof, nil
 	}
 	if n.config.SimulationMode == simulation.Hybrid && n.config.HybridEventInterval > 0 {
@@ -52,7 +74,7 @@ func (n *Node) provedLoad(ctx context.Context) (provedLoadReport, error) {
 		load.TickDuration = max(load.TickDuration, time.Duration(n.load.eventPoll.length.Load()))
 		load.TickLag = max(load.TickLag, time.Duration(n.load.eventPoll.lag.Load()))
 	}
-	proof.SampledAt, proof.Load = load.Entities.sampledAt, load
+	proof.SampledAt, proof.Load = sampledAt.UTC(), load
 	return proof, nil
 }
 
@@ -81,6 +103,7 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 	}
 	loads := make([]balance.Load, 0, len(top.value.Assignments))
 	measured := make(map[foundation.CellID]mesh.Member, len(top.value.Assignments))
+	var oldest, newest time.Time
 	for _, assignment := range top.value.Assignments {
 		member, found := live[assignment.Node]
 		if !found || member.Cell != assignment.Cell {
@@ -100,18 +123,28 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 			return mesh.Topology{}, ErrTopologyChanging
 		}
 		if observed.SampledAt.IsZero() {
-			// A current Worker can start serving before its first sample for
-			// this layout. Defer planning without replaying the old pressure.
+			// The current Worker has no fresh sample for this layout.
 			return top.value, nil
+		}
+		if oldest.IsZero() || observed.SampledAt.Before(oldest) {
+			oldest = observed.SampledAt
+		}
+		if newest.IsZero() || observed.SampledAt.After(newest) {
+			newest = observed.SampledAt
 		}
 		measured[assignment.Cell] = member
 		loads = append(loads, observed.Load.balanceLoad(assignment, top.value.ChangedAt))
+	}
+	limit := balanceSampleAgeLimit(n.config)
+	now := time.Now()
+	if !freshBalanceSample(oldest, now, limit, balanceClockSkew) || !freshBalanceSample(newest, now, limit, balanceClockSkew) {
+		return top.value, nil
 	}
 	policy := balance.DefaultPolicy()
 	if n.config.BalancePolicy != nil {
 		policy = *n.config.BalancePolicy
 	}
-	plan, ok, err := policy.PlanWithSplitTargets(top.partition, loads, n.idleSplitTargets(top, live), time.Now())
+	plan, ok, err := policy.PlanWithSplitTargets(top.partition, loads, n.idleSplitTargets(top, live), now)
 	if err != nil || !ok {
 		return top.value, err
 	}
@@ -148,6 +181,12 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 		participants = append(participants, measured[plan.Other])
 	} else {
 		participants = append(participants, live[plan.Target.Node])
+	}
+	// Freshness gates new proposals. Once admitted, a staged plan continues
+	// using the existing durable topology and member fences.
+	now = time.Now()
+	if !freshBalanceSample(oldest, now, limit, balanceClockSkew) || !freshBalanceSample(newest, now, limit, balanceClockSkew) {
+		return top.value, nil
 	}
 	return n.store.ApplyMeasuredTopology(ctx, balancer, request, top.revision, participants)
 }

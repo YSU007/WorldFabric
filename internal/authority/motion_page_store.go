@@ -507,7 +507,7 @@ func readMotionPageAt(ctx context.Context, pager authoritykv.SnapshotPager, key 
 }
 
 func (s *motionPageStore) Transact(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, error) {
-	physicalChecks, physicalWrites, valid, err := s.physicalTransaction(ctx, checks, writes)
+	physicalChecks, physicalWrites, valid, err := s.physicalTransaction(ctx, checks, writes, nil)
 	if !valid || err != nil {
 		return false, err
 	}
@@ -515,16 +515,16 @@ func (s *motionPageStore) Transact(ctx context.Context, checks []authoritykv.Che
 }
 
 func (s *motionPageStore) TransactRevision(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, int64, error) {
-	physicalChecks, physicalWrites, valid, err := s.physicalTransaction(ctx, checks, writes)
+	physicalChecks, physicalWrites, valid, err := s.physicalTransaction(ctx, checks, writes, nil)
 	if !valid || err != nil {
 		return false, 0, err
 	}
 	return s.revisions.TransactRevision(ctx, physicalChecks, physicalWrites)
 }
 
-func (s *motionPageStore) physicalTransaction(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (
-	[]authoritykv.Check, []authoritykv.Write, bool, error,
-) {
+func (s *motionPageStore) physicalTransaction(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write,
+	proof *motionRecordValue,
+) ([]authoritykv.Check, []authoritykv.Write, bool, error) {
 	var keys []string
 	expected := make(map[string]int64)
 	for _, check := range checks {
@@ -550,18 +550,28 @@ func (s *motionPageStore) physicalTransaction(ctx context.Context, checks []auth
 	if len(keys) == 0 {
 		return checks, writes, true, nil
 	}
-	snapshot, err := s.readMany(ctx, keys, s.raw.GetMany)
-	if err != nil {
-		return nil, nil, false, err
+	var records map[string]motionRecordValue
+	if proof != nil {
+		if len(keys) != 1 || proof.base.Key != s.physicalRecordKey(keys[0]) ||
+			proof.page.check.Key != s.pageKey(proof.effective.Authority.Node, proof.effective.Authority.Entity) {
+			return nil, nil, false, ErrMotionRecord
+		}
+		records = map[string]motionRecordValue{keys[0]: *proof}
+	} else {
+		snapshot, err := s.readMany(ctx, keys, s.raw.GetMany)
+		if err != nil {
+			return nil, nil, false, err
+		}
+		records = snapshot.records
 	}
-	guardedPages := make(map[string]struct{}, len(snapshot.pages))
-	physical := make([]authoritykv.Check, 0, len(checks)+len(snapshot.pages))
+	guardedPages := make(map[string]struct{}, len(records))
+	physical := make([]authoritykv.Check, 0, len(checks)+len(records))
 	for _, check := range checks {
 		if !strings.HasPrefix(check.Key, s.recordPrefix) {
 			physical = append(physical, check)
 			continue
 		}
-		current, found := snapshot.records[check.Key]
+		current, found := records[check.Key]
 		if current.effective.Revision != check.Revision {
 			return nil, nil, false, nil
 		}

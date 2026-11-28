@@ -48,20 +48,28 @@ func (s *Store) transactRevision(ctx context.Context, checks []authoritykv.Check
 func (s *Store) transactAuthority(ctx context.Context, checks []authoritykv.Check, values []authoritykv.ValueCheck,
 	writes []authoritykv.Write, wantRevision bool,
 ) (bool, int64, error) {
+	return s.transactAuthorityUsing(ctx, s.kv, checks, values, writes, wantRevision)
+}
+
+// transactAuthorityUsing also admits already translated compact-record
+// transactions to the raw backend. The namespace fence is always here.
+func (s *Store) transactAuthorityUsing(ctx context.Context, store authoritykv.Store, checks []authoritykv.Check,
+	values []authoritykv.ValueCheck, writes []authoritykv.Write, wantRevision bool,
+) (bool, int64, error) {
 	checks = append(checks, s.placementWriteFence)
 	var applied bool
 	var revision int64
 	var err error
 	if len(values) != 0 {
-		backend, ok := s.kv.(authoritykv.ValueRevisionStore)
+		backend, ok := store.(authoritykv.ValueRevisionStore)
 		if !ok {
 			return false, 0, authoritykv.ErrInvalid
 		}
 		applied, revision, err = backend.TransactValueRevision(ctx, checks, values, writes)
-	} else if backend, ok := s.kv.(authoritykv.RevisionStore); wantRevision && ok {
+	} else if backend, ok := store.(authoritykv.RevisionStore); wantRevision && ok {
 		applied, revision, err = backend.TransactRevision(ctx, checks, writes)
 	} else {
-		applied, err = s.kv.Transact(ctx, checks, writes)
+		applied, err = store.Transact(ctx, checks, writes)
 	}
 	// Only a known comparison rejection can be classified by reading the
 	// marker. Preserve backend acknowledgements and ambiguous results.

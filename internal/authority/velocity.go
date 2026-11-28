@@ -57,7 +57,8 @@ func (s *Store) commitVelocity(ctx context.Context, actor mesh.Identity, cell fo
 			return Record{}, false, err
 		}
 		reads := exactRead{kv: s.kv}
-		if err := reads.load(ctx, keys...); err != nil {
+		proof, err := s.loadVelocityRead(ctx, &reads, actor, id, keys)
+		if err != nil {
 			return Record{}, false, err
 		}
 		current, receipt, replayed, err := s.resolveCommandAt(ctx, &reads, id, key, condition)
@@ -95,7 +96,7 @@ func (s *Store) commitVelocity(ctx context.Context, actor mesh.Identity, cell fo
 			return Record{}, false, err
 		}
 		change := Update{State: state, Timers: current.Timers, Key: &key, Effect: &command}
-		next, applied, err := s.commitResolved(ctx, reads.get, current, memberCheck, change, receipt)
+		next, applied, err := s.commitResolved(ctx, reads.get, current, memberCheck, change, receipt, proof)
 		if err != nil || applied {
 			return next, false, err
 		}

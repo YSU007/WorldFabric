@@ -166,7 +166,7 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 		if current.Revision != expected.Revision {
 			return Record{}, ErrConflict
 		}
-		r, ok, err := s.commitResolved(ctx, reads.get, current, memberCheck, change, receipt)
+		r, ok, err := s.commitResolved(ctx, reads.get, current, memberCheck, change, receipt, nil)
 		if err != nil || ok {
 			return r, err
 		}
@@ -176,7 +176,7 @@ func (s *Store) Commit(ctx context.Context, actor mesh.Identity, expected Record
 // commitResolved validates a change derived from current and writes the
 // canonical state, index changes and receipt with the same revision fences.
 func (s *Store) commitResolved(ctx context.Context, get readKey, current Record, memberCheck authoritykv.Check, change Update,
-	receipt authoritykv.Write,
+	receipt authoritykv.Write, proof *motionRecordValue,
 ) (Record, bool, error) {
 	if err := validateResolvedUpdate(current, change); err != nil {
 		return Record{}, false, err
@@ -185,7 +185,7 @@ func (s *Store) commitResolved(ctx context.Context, get readKey, current Record,
 	if err != nil {
 		return Record{}, false, err
 	}
-	return s.commitResolvedAtTopology(ctx, current, memberCheck, change, receipt, topology)
+	return s.commitResolvedWithRecordProof(ctx, current, memberCheck, change, receipt, topology, proof)
 }
 
 func validateResolvedUpdate(current Record, change Update) error {
@@ -206,6 +206,12 @@ func validateResolvedUpdate(current Record, change Update) error {
 func (s *Store) commitResolvedAtTopology(ctx context.Context, current Record, memberCheck authoritykv.Check, change Update,
 	receipt authoritykv.Write, topology topologySnapshot, conditions ...authoritykv.Check,
 ) (Record, bool, error) {
+	return s.commitResolvedWithRecordProof(ctx, current, memberCheck, change, receipt, topology, nil, conditions...)
+}
+
+func (s *Store) commitResolvedWithRecordProof(ctx context.Context, current Record, memberCheck authoritykv.Check, change Update,
+	receipt authoritykv.Write, topology topologySnapshot, proof *motionRecordValue, conditions ...authoritykv.Check,
+) (Record, bool, error) {
 	if _, err := topology.checkActivePlacement(current.Authority.Node, current.Authority.Cell, change.State.Position); err != nil {
 		return Record{}, false, err
 	}
@@ -225,7 +231,7 @@ func (s *Store) commitResolvedAtTopology(ctx context.Context, current Record, me
 		}
 		writes = append(writes, receipt)
 	}
-	return s.writeRecordAtRevision(ctx, current, before, checks, writes)
+	return s.persistRecord(ctx, current, before, checks, writes, true, proof)
 }
 
 // ResolveCommand reads the published authority and the receipt for routing a

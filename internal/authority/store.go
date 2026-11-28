@@ -216,14 +216,16 @@ func decodeRecord(value authoritykv.Value) (Record, error) {
 }
 
 func (s *Store) writeRecord(ctx context.Context, r Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write) (Record, bool, error) {
-	return s.persistRecord(ctx, r, before, checks, writes, false)
+	return s.persistRecord(ctx, r, before, checks, writes, false, nil)
 }
 
 func (s *Store) writeRecordAtRevision(ctx context.Context, r Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write) (Record, bool, error) {
-	return s.persistRecord(ctx, r, before, checks, writes, true)
+	return s.persistRecord(ctx, r, before, checks, writes, true, nil)
 }
 
-func (s *Store) persistRecord(ctx context.Context, r Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write, useWriteRevision bool) (Record, bool, error) {
+func (s *Store) persistRecord(ctx context.Context, r Record, before workRecipients, checks []authoritykv.Check,
+	writes []authoritykv.Write, useWriteRevision bool, proof *motionRecordValue,
+) (Record, bool, error) {
 	data, err := json.Marshal(r)
 	if err != nil {
 		return Record{}, false, err
@@ -235,7 +237,18 @@ func (s *Store) persistRecord(ctx context.Context, r Record, before workRecipien
 	}
 	key := s.recordKey(id)
 	writes = append(writes, authoritykv.Write{Key: key, Data: data})
-	applied, revision, err := s.transactAuthority(ctx, checks, nil, writes, useWriteRevision)
+	backend := s.kv
+	if proof != nil {
+		physicalChecks, physicalWrites, valid, err := s.motionPages.physicalTransaction(ctx, checks, writes, proof)
+		if err != nil {
+			return Record{}, false, err
+		}
+		if !valid {
+			return Record{}, false, ErrMotionRecord
+		}
+		backend, checks, writes = s.motionPages.revisions, physicalChecks, physicalWrites
+	}
+	applied, revision, err := s.transactAuthorityUsing(ctx, backend, checks, nil, writes, useWriteRevision)
 	if err != nil {
 		return Record{}, false, err
 	}

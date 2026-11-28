@@ -469,7 +469,10 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan, balan
 			if err != nil {
 				return mesh.Topology{}, err
 			}
-			writes = s.workUpdates(writes, before, r)
+			writes, err = s.appendCanonicalWork(ctx, &checks, writes, before, r)
+			if err != nil {
+				return mesh.Topology{}, err
+			}
 			writes = append(writes, authoritykv.Write{Key: s.recordKey(r.Authority.Entity), Data: data})
 		}
 		if len(checks)+len(writes) > maxTopologyOperations {

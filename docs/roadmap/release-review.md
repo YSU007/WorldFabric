@@ -136,3 +136,5 @@
 - 持久 MMO 可显式复用已确认运动写入打开速度守卫快路径。10,000 实体启用组发满计划输入，最慢 Worker 为 12.549 Hz，固定轮次及 18 Hz 仍待达到。 [守卫实测](../benchmark/phase-9-mmo-motion-ack-velocity.md)
 
 - 持久 EventDriven Worker 可显式启用只读目标激活。本机中档两组均通过固定供给和节拍，逐实体移交均值从 27.949 ms 降至 25.164 ms。真实 Worker 和 etcd 验证原回执与 Committed 修订保持一致。 [只读激活实测](../benchmark/phase-9-event-read-only-activation.md)
+
+- 持久 EventDriven Worker 可显式启用 V5 期限索引。直接读取到期和恢复候选，独立维护完整投影；原生竞态 Worker 验证离线升级与丢 Commit 应答后单次结算。本机中档两组完成固定发压，启用组轮次采样均值的中位数下降 36.347432%，逐实体移交均值增加 22.559343%。 [索引、窗口与故障证据](../benchmark/phase-9-event-deadline-linux.md)

@@ -247,6 +247,9 @@ type motionTick struct {
 }
 
 func (n *Node) durableTick(ctx context.Context, pass tickPass) error {
+	if n.config.EventDeadlineWorkIndex {
+		return n.durableDeadlineTick(ctx, pass)
+	}
 	sample, failures := n.sampleAndMove(ctx, pass)
 	if sample == nil {
 		return failures
@@ -594,6 +597,9 @@ func (n *Node) fireDueTimers(ctx context.Context, current authority.Record, now 
 		}
 		if err != nil {
 			return current, err
+		}
+		if n.config.EventDeadlineWorkIndex {
+			n.load.deadlineIndex.settlementDelay.observe(max(0, time.Since(timer.At)))
 		}
 		current = next
 	}

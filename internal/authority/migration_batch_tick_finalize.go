@@ -77,7 +77,10 @@ func (s *Store) FinalizeTickHandoffBatch(ctx context.Context, target, source mes
 		writes = append(writes, committed.writes...)
 		// The target index entry of the planned intermediate Ready state
 		// was never written. Diff work recipients from actual Transferring.
-		writes = s.workUpdates(writes, ready.before, committed.record)
+		writes, err = s.appendCanonicalWork(ctx, &checks, writes, ready.before, committed.record)
+		if err != nil {
+			return err
+		}
 		writes = append(writes, authoritykv.Write{Key: s.recordKey(current.Authority.Entity), Data: data})
 		changed = append(changed, i)
 	}

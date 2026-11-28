@@ -1,0 +1,96 @@
+Intermediate Linux source 0a2823ff0735eae44cea4c430ab3ecda6475260c.
+Composed native and standard-capacity source 4aedf2a1047d4d1bb7fd822565459539b845165c.
+The native distributed command used GOFLAGS=-race for both test process and child Workers.
+
+Intermediate driver
+native verification started at 2026-11-28T17:20:53+0800
+off 2026-11-28T17:21:41+0800
+A1 started (volume)
+A1 exited 0
+off gate 0 at 2026-11-28T17:25:47+0800
+on 2026-11-28T17:25:47+0800
+A1 started (volume)
+A1 exited 0
+on gate 0 at 2026-11-28T17:29:47+0800
+
+Independent off arm verification
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1427 errors 0 arrivals 956 pending 471
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.996592405 Hz, 3595 successful ticks, 0 failed ticks
+node-1 19.996593949 Hz, 3595 successful ticks, 0 failed ticks
+node-2 19.974336054 Hz, 3591 successful ticks, 0 failed ticks
+node-3 19.996539937 Hz, 3595 successful ticks, 0 failed ticks
+node-4 19.996481293 Hz, 3595 successful ticks, 0 failed ticks
+node-5 19.996463459 Hz, 3595 successful ticks, 0 failed ticks
+node-6 20.002013907 Hz, 3596 successful ticks, 0 failed ticks
+node-7 19.996440756 Hz, 3595 successful ticks, 0 failed ticks
+slowest 19.974336054 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json a9b646c7c9d3f6b631c1aa713fbbc33ad47bdab0c92eab2194d014abcaca399e
+bot-schedule.json b0db58831c90d97b4e039616f49b1febf1a2c420e7572a1865f5bc2e2701c907
+worker-cadence.json 0ba75cd7ab0263afd847c064e4d058f055467a21aed29b587a6adb0124e1193c
+worker-ticks.jsonl 67de29f8dce8caa5d487a45f88b7fb2739b12ab1fc670263e4ccc0552a3ec347
+etcd-layout.json 19403c23e771a6774413d7cd23b50a2e030b3acda75c685908fc71865898f39c
+resource-samples.jsonl aeaeedb63c63af996539978686d06529995868f5ba5ed1ff8464c013a545428e
+resource-observation.json fda7fbcb465b80f81a930c172fb9c5fa91f349c7b3485c25450e84cad36ca36d
+
+Independent on arm verification
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1427 errors 0 arrivals 956 pending 471
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.987569069 Hz, 3594 successful ticks, 0 failed ticks
+node-1 19.993067355 Hz, 3595 successful ticks, 0 failed ticks
+node-2 19.970793257 Hz, 3591 successful ticks, 0 failed ticks
+node-3 19.992958095 Hz, 3595 successful ticks, 0 failed ticks
+node-4 19.998398562 Hz, 3596 successful ticks, 0 failed ticks
+node-5 19.976030100 Hz, 3592 successful ticks, 0 failed ticks
+node-6 19.987027152 Hz, 3594 successful ticks, 0 failed ticks
+node-7 19.959098742 Hz, 3589 successful ticks, 0 failed ticks
+slowest 19.959098742 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 9dbb2ae9a0f5ecb33f3a58576526075921a86fff45582ba0e634b19aa75101bc
+bot-schedule.json 17f9e6f8116d8fde42277f54b5e6bba46656b0a3a5454c01cb724f3b0c9cc0eb
+worker-cadence.json fb8752f55023aa34fbfa5665d4a3c45c32639e1bbce26a1cb958e976c04cf1a4
+worker-ticks.jsonl fb604df0c5b750d225bda3e0fd539d7d5b52f917948c11bb01cea489a0084dbe
+etcd-layout.json 774212516491cf475f5bf6997ecca733e9291d1393253e2856b4dc7e0d42c296
+resource-samples.jsonl 47de76957ebabe64cb4eefe58a1acf8d1fb906a23c0d373c435c24eab4c1150f
+resource-observation.json f89e3d81c91396b1aad6a2cfa4077d48661ddb6dec8789f8fc1ba547c5408bdb
+
+Combined native fault and Linux option wiring
+=== RUN   TestNativeSLGDeadlineIndexUpholdsTimerAndInventoryAcrossUpgrade
+    event_deadline_test.go:131: V5 recovered timerless and scheduled rows, used 1 due candidates and 7 complete inventory refreshes, and acknowledged 1 canonical cross-cell settlement
+--- PASS: TestNativeSLGDeadlineIndexUpholdsTimerAndInventoryAcrossUpgrade (10.45s)
+=== RUN   TestNativeSLGReadOnlyTimerActivation
+    event_marker_departure_test.go:130: source reused 1 persisted timer work row(s)
+    event_marker_departure_test.go:40: read-only native target activation preserved committed revision 14 and one original timer receipt
+    event_marker_departure_test.go:195: source proved 43 Watch samples and 1 marker deletions
+--- PASS: TestNativeSLGReadOnlyTimerActivation (4.01s)
+=== RUN   TestNativeSLGDeadlineAndReadOnlyTimerActivation
+    event_marker_departure_test.go:46: read-only native target activation preserved committed revision 15 and one original timer receipt
+    event_marker_departure_test.go:177: sparse scheduler selected 1 due candidates and acknowledged 1 settlement
+    event_marker_departure_test.go:195: source proved 4 Watch samples and 1 marker deletions
+--- PASS: TestNativeSLGDeadlineAndReadOnlyTimerActivation (5.63s)
+=== RUN   TestNativeSLGDeadlineIndexSurvivesSourceKillWithUnknownCommit
+2026/11/28 17:30:23 http: proxy error: context canceled
+2026/11/28 17:30:23 http: proxy error: context canceled
+    slg_timer_handoff_test.go:33: native etcd committed timer fire-plan:slg.march:2169207e0eac70080b30affcd3035412b38b3a185ecf9b55185c3898a531b128-0 and migration 82f090001eeed2191a581914f86f1f35 at revision 14; source was killed while its Commit reply was withheld
+    slg_timer_handoff_test.go:33: recovered source and target; stored effect, journal revision, and empty timer queue remained unchanged
+--- PASS: TestNativeSLGDeadlineIndexSurvivesSourceKillWithUnknownCommit (4.51s)
+PASS
+ok  	distributed_world_engine/tests/distributed	26.154s
+ok  	distributed_world_engine/internal/authority	7.786s
+ok  	distributed_world_engine/internal/authoritykv	25.452s
+ok  	distributed_world_engine/internal/meshnode	6.853s
+ok  	distributed_world_engine/protocol/mesh	1.927s
+...................................................................................................A1 started (volume)
+A1 exited 1
+..............
+----------------------------------------------------------------------
+Ran 113 tests in 0.135s
+
+OK

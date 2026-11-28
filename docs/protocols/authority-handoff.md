@@ -73,3 +73,5 @@ stateDiagram-v2
 `durable_event_timer_transfer` 只影响使用同一权威存储的 EventDriven Worker。源端以 Tick 截止时间重新查验最早到期项，复算命令结果并核对待保留的计时器。首次持久事务比较拓扑存储修订、源和目标成员、规范行、未使用的 MigrationID 与未结算业务回执，写入冻结后的 `Transferring` 与迁移屏障。
 
 目标仍持久化 Ready，提交继续在同一事务更新所有权、Epoch、新 Fence、状态、剩余计时器与业务回执。未知结果按原 MigrationID 查证，重复响应及恢复沿用原事务规则。该路径使用既有阶段编码。 [原生回归和容量对照](../benchmark/phase-9-direct-event-timer-transfer.md)
+
+`durable_event_timer_ready_batch` 是目标端 Ready 批处理实验开关，要求启用 `durable_event_timer_transfer`。受集群密钥保护的请求携带源身份和一组实体与 MigrationID。目标从同一线性一致快照校验当前成员、拓扑和每条封存的到期移交，再用一次有界事务持久化 Ready。一条陈旧记录会拒绝本批。协议支持按原 MigrationID 重试。结算、权威切换与激活仍由原流程完成，生产源端尚未接入批量请求。

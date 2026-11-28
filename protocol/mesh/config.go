@@ -91,9 +91,10 @@ type Config struct {
 	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
 
-	EventTimerWorkCache       bool `json:"event_timer_work_cache,omitempty"`
-	EventWorkMarkerDepartures bool `json:"event_work_marker_departures,omitempty"`
-	DurableEventTimerTransfer bool `json:"durable_event_timer_transfer,omitempty"`
+	EventTimerWorkCache         bool `json:"event_timer_work_cache,omitempty"`
+	EventWorkMarkerDepartures   bool `json:"event_work_marker_departures,omitempty"`
+	DurableEventTimerTransfer   bool `json:"durable_event_timer_transfer,omitempty"`
+	DurableEventTimerReadyBatch bool `json:"durable_event_timer_ready_batch,omitempty"`
 
 	// MotionBarriers fixes the velocity collision geometry of a new durable world.
 	MotionBarriers []foundation.Bounds `json:"motion_barriers,omitempty"`
@@ -164,6 +165,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.DurableEventTimerTransfer && c.SimulationMode != simulation.EventDriven {
 		return nil, errors.New("durable_event_timer_transfer requires EventDriven simulation")
+	}
+	if c.DurableEventTimerReadyBatch && !c.DurableEventTimerTransfer {
+		return nil, errors.New("durable_event_timer_ready_batch requires durable_event_timer_transfer")
 	}
 	if c.FusedWorkTickRead && !c.RevisionedWorkIndex {
 		return nil, errors.New("fused_work_tick_read requires revisioned_work_index")

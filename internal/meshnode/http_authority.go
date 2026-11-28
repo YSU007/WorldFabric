@@ -7,6 +7,8 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
+const readyDueTimersPath = "/internal/v2/ready-due-timers"
+
 func (n *Node) authorityHandlers(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v2/command", func(w http.ResponseWriter, r *http.Request) {
 		var request mesh.CommandRequest
@@ -72,6 +74,22 @@ func (n *Node) authorityHandlers(mux *http.ServeMux) {
 		if readRequest(w, r, n.config.Secret, &request) {
 			writeResult(w, mesh.Empty{}, n.acceptHandoffBatch(r.Context(), request, authority.TargetReady))
 		}
+	})
+	mux.HandleFunc("POST "+readyDueTimersPath, func(w http.ResponseWriter, r *http.Request) {
+		if !n.config.DurableEventTimerReadyBatch {
+			http.NotFound(w, r)
+			return
+		}
+		var request mesh.MigrationBatchNotice
+		if !readRequest(w, r, n.config.Secret, &request) {
+			return
+		}
+		if n.store == nil {
+			writeResult(w, mesh.Empty{}, ErrPersistentMode)
+			return
+		}
+		err := n.store.MarkDueTimerHandoffBatchReady(r.Context(), n.identity(), request.Source, batchRefs(request.Moves))
+		writeResult(w, mesh.Empty{}, err)
 	})
 	mux.HandleFunc("POST "+finalizeMotionBatchPath, func(w http.ResponseWriter, r *http.Request) {
 		var request mesh.FinalizeMotionBatchNotice

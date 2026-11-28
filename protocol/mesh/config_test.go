@@ -153,6 +153,20 @@ func TestConfigDurableEventTimerTransferIsExplicitAndEventOnly(t *testing.T) {
 			}
 		}
 	}
+	config.SimulationMode = simulation.EventDriven
+	config.DurableEventTimerTransfer = false
+	config.DurableEventTimerReadyBatch = true
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("Ready batching was admitted without direct timer transfer")
+	}
+	config.DurableEventTimerTransfer = true
+	if _, err := config.Layout(); err != nil {
+		t.Fatal(err)
+	}
+	config.SimulationMode = simulation.Hybrid
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("Ready batching was admitted for Hybrid")
+	}
 }
 
 func TestConfigBoundsRevisionedCacheRows(t *testing.T) {

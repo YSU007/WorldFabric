@@ -123,6 +123,8 @@ def mesh_config(count, scenario, args):
             config["event_timer_work_cache"] = True
             if getattr(args, "event_settled_work_cache", False):
                 config["event_settled_work_cache"] = True
+        if getattr(args, "event_work_marker_watch", False):
+            config["event_work_marker_watch"] = True
     if scenario == "slg" and getattr(args, "durable_event_timer_transfer", False):
         config["durable_event_timer_transfer"] = True
     return config
@@ -327,6 +329,8 @@ def run_case(args, scenario, workers, binaries):
                     report["event_timer_work_cache"] = True
                 if settings.get("event_settled_work_cache"):
                     report["event_settled_work_cache"] = True
+                if settings.get("event_work_marker_watch"):
+                    report["event_work_marker_watch"] = True
                 if settings.get("durable_event_timer_transfer"):
                     report["durable_event_timer_transfer"] = True
                 if settings.get("etcd_leader_read_preference"):
@@ -419,6 +423,8 @@ def main():
                         help="batch pure fixed-tick handoffs in the durable Worker")
     parser.add_argument("--durable-target-commit", action="store_true",
                         help="let the target finalize prepared pure motion batches (requires --durable-handoff-batch)")
+    parser.add_argument("--event-work-marker-watch", action="store_true",
+                        help="use proved Watch inventory with existing SLG marker fallback")
     parser.add_argument("--durable-event-timer-transfer", action="store_true",
                         help="seal due timer handoffs directly in Transferring for durable SLG Workers")
     parser.add_argument("--world-size", type=int, default=4096)
@@ -451,6 +457,8 @@ def main():
         parser.error("--event-work-marker-delta requires an SLG scenario with --revisioned-work-index")
     if args.event_work_marker_departures and not args.event_work_marker_delta:
         parser.error("--event-work-marker-departures requires --event-work-marker-delta")
+    if args.event_work_marker_watch and not args.event_work_marker_delta:
+        parser.error("--event-work-marker-watch requires --event-work-marker-delta")
     if args.event_timer_work_cache and (args.scenarios != ["slg"] or not args.event_work_marker_delta):
         parser.error("--event-timer-work-cache requires --scenarios slg and --event-work-marker-delta")
     if args.event_settled_work_cache and (args.scenarios != ["slg"] or not args.event_timer_work_cache):

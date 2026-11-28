@@ -83,6 +83,10 @@ _OPTIONAL_COUNTS = {
         for kind in ("attempted_reads", "proved_reads", "fallback_reads", "changed_rows", "full_rows",
                      "departure_checks", "departures_proved_absent")
     },
+    **{
+        f'dwe_world_work_tick_marker_watch_total{{kind="{kind}"}}': ("work_tick_marker_watch", kind)
+        for kind in ("attempted_reads", "proved_reads", "fallback_reads", "events", "deletes")
+    },
 }
 
 

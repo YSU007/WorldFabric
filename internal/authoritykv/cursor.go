@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -46,9 +47,10 @@ func validatePage(prefix, after string, limit int) error {
 // SnapshotPage returns a bounded page and its selected snapshot revision.
 // Values are ordered by key and independently owned by the caller.
 type SnapshotPage struct {
-	Values   []Value
-	Revision int64
-	More     bool
+	Values    []Value
+	Revision  int64
+	ClusterID uint64 // Zero if the backend cannot identify the cluster.
+	More      bool
 }
 
 // SnapshotPager reads an ordered prefix page at a fixed revision. The first
@@ -103,6 +105,7 @@ func (e *Etcd) ReadSnapshotPage(ctx context.Context, prefix, after string, revis
 			result = append(result, Value{Key: key, Data: value.Data, Revision: value.Revision, LeaseID: value.LeaseID})
 			previous = key
 		}
-		return SnapshotPage{Values: result, Revision: revision, More: page.More}, nil
+		clusterID, _ := strconv.ParseUint(page.Header.ClusterID.String(), 10, 64)
+		return SnapshotPage{Values: result, Revision: revision, ClusterID: clusterID, More: page.More}, nil
 	}
 }

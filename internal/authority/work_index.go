@@ -89,6 +89,7 @@ type WorkIndex struct {
 	cacheRows         int
 	cached            atomic.Pointer[workCache]
 	motionHints       atomic.Pointer[motionHintBatch]
+	markerWatch       atomic.Pointer[eventMarkerWatch]
 	eventMarkers      atomic.Pointer[eventWorkMarkers]
 	departureHints    eventMarkerDepartures
 }
@@ -139,7 +140,10 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		_, trackMarkers = backend.(authoritykv.PrefixChangesStore)
 	}
 	if trackMarkers {
-		markerDelta, err = w.readEventMarkerDelta(ctx, prefix, node, stats)
+		markerDelta, err = w.readEventMarkerWatch(ctx, prefix, node, stats)
+		if err == nil && !markerDelta.proved {
+			markerDelta, err = w.readEventMarkerDelta(ctx, prefix, node, stats)
+		}
 	} else if trackHot {
 		prior = w.cached.Load()
 		fused, err = w.readFusedWork(ctx, prefix, tickTopology, prior, stats)

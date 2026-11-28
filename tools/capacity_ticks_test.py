@@ -236,6 +236,15 @@ dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 2
                               for name, value in counters.items()).encode()
         self.assertEqual(_worker_metrics(body)["work_tick_marker_delta"], counters)
 
+    def test_event_marker_watch_counters_are_optional(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        self.assertNotIn("work_tick_marker_watch", _worker_metrics(tick))
+        counters = {"attempted_reads": 20, "proved_reads": 18, "fallback_reads": 2,
+                    "events": 9007199254740993, "deletes": 7}
+        body = tick + "".join(f'dwe_world_work_tick_marker_watch_total{{kind="{name}"}} {value}\n'
+                              for name, value in counters.items()).encode()
+        self.assertEqual(_worker_metrics(body)["work_tick_marker_watch"], counters)
+
     def test_replica_lease_gauges_are_optional_and_preserve_zero(self):
         tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
         self.assertNotIn("replica_leases", _worker_metrics(tick))

@@ -1,0 +1,23 @@
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authoritykv
+cpu: Apple M4
+BenchmarkNativeMarkerWatch/1375/range-2         	      32	   2002707 ns/op	   14473 B/op	     144 allocs/op
+BenchmarkNativeMarkerWatch/1375/range-2         	      32	   2352103 ns/op	   14494 B/op	     144 allocs/op
+BenchmarkNativeMarkerWatch/1375/range-2         	      32	   2040577 ns/op	   14485 B/op	     144 allocs/op
+BenchmarkNativeMarkerWatch/1375/watch-2         	      32	    866040 ns/op	   13225 B/op	     136 allocs/op
+BenchmarkNativeMarkerWatch/1375/watch-2         	      32	    824766 ns/op	   13053 B/op	     135 allocs/op
+BenchmarkNativeMarkerWatch/1375/watch-2         	      32	    791439 ns/op	   11953 B/op	     135 allocs/op
+BenchmarkNativeMarkerWatch/13750/range-2        	      32	  12454853 ns/op	   14473 B/op	     144 allocs/op
+BenchmarkNativeMarkerWatch/13750/range-2        	      32	  12748413 ns/op	   14473 B/op	     144 allocs/op
+BenchmarkNativeMarkerWatch/13750/range-2        	      32	  13260760 ns/op	   14472 B/op	     144 allocs/op
+BenchmarkNativeMarkerWatch/13750/watch-2        	      32	    821003 ns/op	   12007 B/op	     135 allocs/op
+BenchmarkNativeMarkerWatch/13750/watch-2        	      32	   1050824 ns/op	   12202 B/op	     137 allocs/op
+BenchmarkNativeMarkerWatch/13750/watch-2        	      32	    863745 ns/op	   12126 B/op	     135 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authoritykv	18.648s

@@ -37,6 +37,7 @@ type Etcd struct {
 	client     *http.Client
 	next       atomic.Uint64
 	readLeader atomic.Pointer[leaderReadPreference]
+	watchNext  atomic.Uint64
 }
 
 func NewEtcd(endpoints []string, client *http.Client) (*Etcd, error) {
@@ -74,7 +75,8 @@ var _ ChangedStore = (*Etcd)(nil)
 var _ PagedStore = (*Etcd)(nil)
 
 type responseHeader struct {
-	Revision int64 `json:"revision,string"`
+	Revision  int64       `json:"revision,string"`
+	ClusterID json.Number `json:"cluster_id,omitempty"`
 }
 
 type rangeRequest struct {

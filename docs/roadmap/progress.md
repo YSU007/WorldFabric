@@ -1575,3 +1575,16 @@
 | Known Limitations | 自动均衡与自动备用接管仍使用预配置候选。动态节点使用手动版本化拓扑入口。 |
 | Risks | 多主机运维与独立故障域验收需要对应部署环境。 |
 | Next Phase | 持续复测存储、容量与持久运行时。 |
+
+### Phase 9 · 标准 SLG 三项组合复测
+
+| 项 | 结果 |
+|---|---|
+| Completed | 本机八 Worker 与三投票成员完成 110,000 实体建档及正式窗口。 |
+| Code Changes | 归档 V4、Watch、锚点入口组合的实测和原始数据哈希。 |
+| Architecture Decisions | 保留带验证的增量回退、正式窗口的固定供给预算，以及独立 Worker 节拍判定。 |
+| Test Results | 9,298 次逐实体移交和 Worker Tick 均记录零失败。Bot 第三轮截止时记录 8 个应用错误。 |
+| Benchmark Results | 规范键读取 36,335 次。首轮相同 10,000 次提交用时 88.958 s。最慢成功 Tick 为 3.054 Hz。 [完整结果](../benchmark/phase-9-linux-slg-standard-v4-watch.md) |
+| Known Limitations | 中断时仅完成两轮。18 Hz 与固定供给未通过。 |
+| Risks | 满负载下实体任务开销和 Watch 回退限制节拍，物理节点的独立资源与网络仍待实测。 |
+| Next Phase | 核对到期任务分区、交接事务与完整状态投影的成本。 |

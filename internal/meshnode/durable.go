@@ -346,16 +346,50 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	var indices [authority.MaxMotionBatch]int
 	batchSize := n.config.MotionBatchSize()
 	var jobs []int
+	var groups []tickMotionGroup
+	if parallelism := n.durableMotionParallelism(); parallelism > 1 && writer != nil && len(records) > batchSize {
+		// Store snapshots are sorted by EntityID. A malformed inventory
+		// must not submit the same entity in two independent groups.
+		for i := 1; i < len(records); i++ {
+			if records[i-1].Authority.Entity >= records[i].Authority.Entity {
+				endMotion(authority.ErrWorkIndexSchema)
+				n.observePassStage(pass, tickStageMotionBatch, motionStart, authority.ErrWorkIndexSchema)
+				return nil, authority.ErrWorkIndexSchema
+			}
+		}
+		groups = make([]tickMotionGroup, 0, parallelism)
+	}
+	observeResult := func(readback bool, err error) {
+		motionReadback = motionReadback || readback
+		if err != nil {
+			failures = errors.Join(failures, err)
+		}
+	}
+	flushWave := func() {
+		if len(groups) == 0 {
+			return
+		}
+		var readback bool
+		var err error
+		jobs, readback, err = n.runMotionGroups(motionCtx, writer, records, groups, jobs, now)
+		observeResult(readback, err)
+		clear(groups)
+		groups = groups[:0]
+	}
 	size := 0
 	flush := func() {
-		if size != 0 {
-			readback, err := n.flushMotion(motionCtx, writer, records, pending[:size], indices[:size], now, &jobs)
-			motionReadback = motionReadback || readback
-			if err != nil {
-				failures = errors.Join(failures, err)
-			}
-			size = 0
+		if size == 0 {
+			return
 		}
+		if groups == nil {
+			observeResult(n.flushMotion(motionCtx, writer, records, pending[:size], indices[:size], now, &jobs))
+		} else {
+			groups = append(groups, captureMotionGroup(indices[:size], len(jobs)))
+			if len(groups) == cap(groups) {
+				flushWave()
+			}
+		}
+		size = 0
 	}
 	for i, record := range records {
 		if err := ctx.Err(); err != nil {
@@ -374,7 +408,10 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			continue
 		}
 		if writer != nil && writer.Accepts(record, now, n.config.TickInterval) {
-			pending[size], indices[size] = record, i
+			if groups == nil {
+				pending[size] = record
+			}
+			indices[size] = i
 			size++
 			if size == batchSize {
 				flush()
@@ -394,6 +431,13 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 		}
 	}
 	flush()
+	flushWave()
+	if err := ctx.Err(); groups != nil && err != nil {
+		failures = errors.Join(failures, err)
+		endMotion(failures)
+		n.observePassStage(pass, tickStageMotionBatch, motionStart, failures)
+		return nil, failures
+	}
 	endMotion(failures)
 	n.observePassStage(pass, tickStageMotionBatch, motionStart, failures)
 	return &motionTick{
@@ -452,6 +496,9 @@ func (n *Node) sampledTopology(ctx context.Context, before *meshTopology, revisi
 func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, records, pending []authority.Record,
 	indices []int, now time.Time, jobs *[]int,
 ) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	updated, readback, err := writer.CommitWithReadback(ctx, pending, now, n.config.TickInterval)
 	if err == nil {
 		n.load.motionBatches.acknowledged.Add(1)

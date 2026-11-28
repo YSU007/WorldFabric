@@ -116,6 +116,8 @@ type Config struct {
 	DurableStickyOwnership bool `json:"durable_sticky_ownership,omitempty"`
 	// StickyMotionMarkerDelta opts oversized sticky motion samples into a proved work inventory.
 	StickyMotionMarkerDelta bool `json:"sticky_motion_marker_delta,omitempty"`
+	// StickyMotionMarkerPrefetch adds bounded canonical reads to an identified marker delta.
+	StickyMotionMarkerPrefetch bool `json:"sticky_motion_marker_prefetch,omitempty"`
 	// DurableStickyGeometry opts a new sticky namespace into owner-preserving boundary edits.
 	DurableStickyGeometry bool `json:"durable_sticky_geometry,omitempty"`
 }
@@ -215,6 +217,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionMarkerDelta && (!c.DurableStickyOwnership || !c.RevisionHintedWorkRead || c.SimulationMode == simulation.EventDriven) {
 		return nil, errors.New("sticky_motion_marker_delta requires sticky authority, revision_hinted_work_tick_read, and fixed or hybrid motion")
+	}
+	if c.StickyMotionMarkerPrefetch && !c.StickyMotionMarkerDelta {
+		return nil, errors.New("sticky_motion_marker_prefetch requires sticky_motion_marker_delta")
 	}
 	if c.MemberLeaseTTL < 0 || c.MemberLeaseTTL%time.Second != 0 {
 		return nil, errors.New("membership lease TTL must be a positive whole number of seconds or zero")

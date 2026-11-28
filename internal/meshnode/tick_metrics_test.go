@@ -48,6 +48,30 @@ func TestWorkTickMetricsSeparateSettledAndTimerRows(t *testing.T) {
 	}
 }
 
+func TestWorkTickMetricsExposeMarkerPrefetchEvidence(t *testing.T) {
+	var counters workTickSampleMetrics
+	var output strings.Builder
+	counters.writeMetrics(&output)
+	if strings.Contains(output.String(), "dwe_world_work_tick_marker_prefetch_total") {
+		t.Fatal("inactive prefetch series appeared")
+	}
+	counters.observe(authority.WorkTickSampleStats{
+		MarkerPrefetchAttempts: 1, MarkerPrefetchRequested: 64, MarkerPrefetchReused: 63,
+	}, false, false)
+	counters.observe(authority.WorkTickSampleStats{
+		MarkerPrefetchAttempts: 1, MarkerPrefetchRequested: 64,
+	}, false, false)
+	output.Reset()
+	counters.writeMetrics(&output)
+	for _, label := range []string{
+		`{kind="attempted_reads"} 2`, `{kind="requested_rows"} 128`, `{kind="reused_rows"} 63`,
+	} {
+		if !strings.Contains(output.String(), "dwe_world_work_tick_marker_prefetch_total"+label+"\n") {
+			t.Fatalf("missing prefetch counter %s", label)
+		}
+	}
+}
+
 func TestDurableTickStageMetrics(t *testing.T) {
 	const (
 		duration = "dwe_world_durable_tick_stage_duration_seconds"

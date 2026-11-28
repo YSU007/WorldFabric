@@ -22,6 +22,8 @@ type WorkTickTopology struct {
 	stickyLineage     *stickyWorkLineage
 	hinted            *WorkIndex
 	revision          int64
+
+	stickyMarkerPrefetch bool
 }
 
 // WorkTickSampleStats describes one revisioned work sample, including failed reads.
@@ -56,6 +58,10 @@ type WorkTickSampleStats struct {
 	MarkerDeltaAttempts    int
 	MarkerDeltaProofs      int
 	MarkerDeltaFallbacks   int
+
+	MarkerPrefetchAttempts  int
+	MarkerPrefetchRequested int
+	MarkerPrefetchReused    int
 
 	MarkerDepartureChecks        int
 	MarkerDeparturesProvedAbsent int
@@ -123,7 +129,16 @@ func (w *WorkIndex) ListForRevisionHintedFusedTick(ctx context.Context, actor me
 // Above its hot-set budget, a complete prefix delta may replace the marker
 // scan. The wide proof requires one identified cluster throughout its reads.
 func (w *WorkIndex) ListForStickyMotionMarkerDelta(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
-	return w.sampleWorkTick(ctx, &WorkTickTopology{store: w.store, actor: actor, fuse: true, hinted: w, stickyMarkerDelta: true}, true)
+	return w.ListForStickyMotionMarkerDeltaWithPrefetch(ctx, actor, false)
+}
+
+// ListForStickyMotionMarkerDeltaWithPrefetch can reuse eligible canonical
+// rows read at the same identified revision as the accepted marker proof.
+func (w *WorkIndex) ListForStickyMotionMarkerDeltaWithPrefetch(ctx context.Context, actor mesh.Identity,
+	prefetch bool,
+) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	return w.sampleWorkTick(ctx, &WorkTickTopology{store: w.store, actor: actor, fuse: true, hinted: w,
+		stickyMarkerDelta: true, stickyMarkerPrefetch: prefetch}, true)
 }
 
 func (w *WorkIndex) listForTick(ctx context.Context, actor mesh.Identity, forMotion, fuse, hinted bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {

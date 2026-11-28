@@ -333,6 +333,15 @@ func TestFusedWorkTickReadRequiresRevisionedWorkIndex(t *testing.T) {
 	if _, err := config.Layout(); err == nil {
 		t.Fatal("motion marker delta was admitted without revision-hinted reads")
 	}
+	config.RevisionHintedWorkRead = true
+	config.StickyMotionMarkerPrefetch = true
+	if _, err := config.Layout(); err != nil {
+		t.Fatalf("sticky motion marker prefetch: %v", err)
+	}
+	config.StickyMotionMarkerDelta = false
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("motion marker prefetch was admitted without identified marker delta")
+	}
 }
 
 func TestBalanceFailoverRequiresAutomaticBalanceAndMemberLeases(t *testing.T) {

@@ -80,7 +80,7 @@ func BenchmarkWorkerScope(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			exactStore := &Store{kv: exactWorkBenchmarkStore{kv}, prefix: s.prefix}
+			exactStore := &Store{kv: exactWorkBenchmarkStore{kv}, prefix: s.prefix, placementWriteFence: s.placementWriteFence}
 			exact := &WorkIndex{store: exactStore}
 			warmLoader := func() ([]Record, error) {
 				got, err := work.List(ctx, "owner-0", true)

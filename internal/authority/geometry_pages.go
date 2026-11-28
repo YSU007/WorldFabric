@@ -278,7 +278,7 @@ func (s *Store) geometryRowBudget(ctx context.Context, base []authoritykv.Check,
 	// The base checks require the current positive plan revision. Requiring
 	// absence too makes this exact payload a non-mutating backend size probe.
 	checks = append(checks, authoritykv.Check{Key: s.geometryKey()})
-	ok, err := s.kv.Transact(ctx, checks, writes)
+	ok, err := s.transact(ctx, checks, writes)
 	if ok {
 		return fmt.Errorf("%w: incompatible transaction comparison result", authoritykv.ErrUnavailable)
 	}

@@ -98,7 +98,7 @@ func TestTickCommitRefusesReadyAcknowledgementWithoutDurableReady(t *testing.T) 
 	if rows, err := s.CommitTickHandoffBatch(ctx, source, source, target, request.Moves, prepared); len(rows) != 0 || !errors.Is(err, ErrConflict) {
 		t.Fatalf("accepted Ready without target write: %+v, %v", rows, err)
 	}
-	assertReadCounts(t, &kv.handoffKV, 1, 0)
+	assertReadCountsWithPoints(t, &kv.handoffKV, 1, 1, 0)
 	if kv.valueAttempts != 1 {
 		t.Fatalf("expected known exact value mismatch, got %d attempts", kv.valueAttempts)
 	}
@@ -138,7 +138,7 @@ func TestTickCommitByteMismatchUsesCanonicalSemanticPath(t *testing.T) {
 	if err != nil || len(rows) != len(request.Moves) || kv.valueAttempts != 1 || rows[0].Migration.Stage != Committed || rows[1].Revision != rows[0].Revision {
 		t.Fatalf("whole-cohort compare fallback: %+v, %d attempts, %v", rows, kv.valueAttempts, err)
 	}
-	assertReadCounts(t, &kv.handoffKV, 1, 1)
+	assertReadCountsWithPoints(t, &kv.handoffKV, 1, 1, 1)
 }
 
 func TestTickCommitUnknownAppliedComparisonNeverFallsBack(t *testing.T) {

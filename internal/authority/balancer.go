@@ -86,7 +86,7 @@ func (s *Store) TryAcquireBalancer(ctx context.Context, actor mesh.Identity, pre
 		}
 		// Re-read the stored role to obtain its revision. A failed comparison
 		// may mean that a better candidate joined during this attempt.
-		_, err = s.kv.Transact(ctx, checks, []authoritykv.Write{{Key: roleCheck.Key, Data: data, LeaseID: value.LeaseID}})
+		_, err = s.transact(ctx, checks, []authoritykv.Write{{Key: roleCheck.Key, Data: data, LeaseID: value.LeaseID}})
 		if err != nil {
 			return nil, err
 		}

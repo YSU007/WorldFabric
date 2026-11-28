@@ -163,7 +163,7 @@ func (s *Store) ensureWorkIndex(ctx context.Context, desired byte, cacheRows int
 }
 
 func (s *Store) beginWorkIndexUpgrade(ctx context.Context, old authoritykv.Check, pending, desired byte) error {
-	_, err := s.kv.Transact(ctx, []authoritykv.Check{old}, []authoritykv.Write{{Key: old.Key, Data: []byte{pending}}})
+	_, err := s.transact(ctx, []authoritykv.Check{old}, []authoritykv.Write{{Key: old.Key, Data: []byte{pending}}})
 	if errors.Is(err, authoritykv.ErrResultUnknown) {
 		_, phase, readErr := s.workSchema(ctx)
 		if readErr == nil && (phase == pending || phase == desired) {
@@ -228,7 +228,7 @@ func (s *Store) rebuildWorkIndex(ctx context.Context, check authoritykv.Check, d
 			return false, err
 		}
 	}
-	ok, err := s.kv.Transact(ctx, []authoritykv.Check{check}, []authoritykv.Write{{Key: check.Key, Data: []byte{desired}}})
+	ok, err := s.transact(ctx, []authoritykv.Check{check}, []authoritykv.Write{{Key: check.Key, Data: []byte{desired}}})
 	if errors.Is(err, authoritykv.ErrResultUnknown) {
 		_, phase, readErr := s.workSchema(ctx)
 		if phase == desired && readErr == nil {
@@ -296,7 +296,7 @@ func (s *Store) fillWorkIndex(ctx context.Context, schema authoritykv.Check, row
 		if len(writes) == 0 {
 			return nil
 		}
-		ok, err := s.kv.Transact(ctx, checks, writes)
+		ok, err := s.transact(ctx, checks, writes)
 		if ok || err != nil {
 			return err
 		}

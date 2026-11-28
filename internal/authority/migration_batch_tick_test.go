@@ -148,7 +148,7 @@ func TestBeginTickHandoffBatchFencesSnapshot(t *testing.T) {
 			if scenario == "stale geometry" {
 				cas = 0
 			}
-			assertReadCounts(t, kv, 1, cas)
+			assertReadCountsWithPoints(t, kv, 1, cas, cas)
 			for i, ref := range request.Moves {
 				if r := storedRecord(t, s, ref.Entity); r.Migration != nil {
 					t.Fatalf("conflicting CAS prepared row %d: %+v", i, r.Migration)

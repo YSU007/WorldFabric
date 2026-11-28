@@ -53,19 +53,11 @@ func (s *Store) writeHandoffBatchWithValues(ctx context.Context, checks []author
 	if len(changed) == 0 {
 		return records, nil
 	}
-	backend, ok := s.kv.(authoritykv.RevisionStore)
-	if !ok {
+	if _, ok := s.kv.(authoritykv.RevisionStore); !ok {
 		return nil, ErrHandoffBatchLimit
 	}
-	transact := backend.TransactRevision
-	if len(values) != 0 {
-		if valueBackend, ok := backend.(authoritykv.ValueRevisionStore); ok {
-			transact = func(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, int64, error) {
-				return valueBackend.TransactValueRevision(ctx, checks, values, writes)
-			}
-		} else {
-			return nil, ErrHandoffBatchLimit
-		}
+	if _, ok := s.kv.(authoritykv.ValueRevisionStore); len(values) != 0 && !ok {
+		return nil, ErrHandoffBatchLimit
 	}
 	// Members and topology share a fence across the batch. Every record
 	// revision must still participate in the same transaction.
@@ -111,7 +103,7 @@ func (s *Store) writeHandoffBatchWithValues(ctx context.Context, checks []author
 			records[i] = record
 		}
 	}
-	applied, revision, err := transact(ctx, distinct, writes)
+	applied, revision, err := s.transactRevision(ctx, distinct, values, writes)
 	if err != nil {
 		return nil, err
 	}

@@ -44,7 +44,7 @@ func TestCreateReadsGuardsTogetherAndRetriesOnSequenceChange(t *testing.T) {
 	store, source, _ := setupTopology(t, kv)
 	guards := []string{store.memberKey(source.Node), store.topologyKey(), store.nextIDKey()}
 	firstID := foundation.EntityID(1)
-	expectChecks := []authoritykv.Check{{Key: store.recordKey(firstID)}}
+	expectChecks := []authoritykv.Check{{Key: store.recordKey(firstID)}, {Key: store.placementModeKey()}}
 	for _, key := range guards {
 		value, _, err := kv.Memory.Get(ctx, key)
 		if err != nil {
@@ -83,6 +83,9 @@ func TestCreateReadsGuardsTogetherAndRetriesOnSequenceChange(t *testing.T) {
 		if !slices.Equal(batch, guards) {
 			t.Fatalf("allocation guards used different snapshots: %v", kv.batches)
 		}
+	}
+	if !slices.Contains(kv.probes, store.placementModeKey()) {
+		t.Fatalf("retry omitted the mode probe after a rejected comparison: %v", kv.probes)
 	}
 	for _, guard := range guards {
 		if slices.Contains(kv.probes, guard) {

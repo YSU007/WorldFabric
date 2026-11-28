@@ -88,7 +88,7 @@ func TestCommitVelocityRetriesOnlyKnownCompareFailure(t *testing.T) {
 	if err != nil || replayed || next.State.Version != start.State.Version+1 {
 		t.Fatalf("retry = %+v replayed=%t err=%v", next, replayed, err)
 	}
-	assertReadCounts(t, kv, 2, 2)
+	assertReadCountsWithPoints(t, kv, 2, 1, 2)
 
 	key := commandKey("lost-result", "second")
 	command.Vector.X = 6
@@ -101,12 +101,12 @@ func TestCommitVelocityRetriesOnlyKnownCompareFailure(t *testing.T) {
 	if _, _, err := s.CommitVelocity(ctx, owner, next, key, command); !errors.Is(err, authoritykv.ErrResultUnknown) {
 		t.Fatalf("unknown result = %v", err)
 	}
-	assertReadCounts(t, kv, 3, 3)
+	assertReadCountsWithPoints(t, kv, 3, 1, 3)
 	got, replayed, err := s.CommitVelocity(ctx, owner, next, key, command)
 	if err != nil || !replayed || got.State.Version != next.State.Version+1 || got.State.Velocity != command.Vector {
 		t.Fatalf("replayed unknown result = %+v replayed=%t err=%v", got, replayed, err)
 	}
-	assertReadCounts(t, kv, 4, 3)
+	assertReadCountsWithPoints(t, kv, 4, 1, 3)
 }
 
 func TestCommitVelocityPreservesRouteVersionAndHandoffPrecedence(t *testing.T) {

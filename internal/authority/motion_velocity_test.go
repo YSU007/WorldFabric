@@ -134,7 +134,7 @@ func TestMotionVelocityProofComparesEveryFenceAndMissingReceipt(t *testing.T) {
 			if _, err := s.CommitGuardedVelocityFromMotionProof(ctx, owner, "west", key, input, condition, proof); !errors.Is(err, ErrMotionVelocityCompare) {
 				t.Fatalf("did not detect %s change: %v", mutated, err)
 			}
-			assertReadCounts(t, kv, 0, 1)
+			assertReadCountsWithPoints(t, kv, 0, 1, 1)
 			if storedRecord(t, s, id).State.Version != before.State.Version {
 				t.Fatal("known failed comparison advanced canonical state")
 			}

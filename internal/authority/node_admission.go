@@ -151,7 +151,7 @@ func (s *Store) updateNodeAdmission(ctx context.Context, requested mesh.NodeAdmi
 		if requested.Retired {
 			writes = append(writes, authoritykv.Write{Key: fence, Data: []byte(retiredNodeFence)})
 		}
-		ok, err := s.kv.Transact(ctx, checks, writes)
+		ok, err := s.transact(ctx, checks, writes)
 		if errors.Is(err, authoritykv.ErrResultUnknown) {
 			observed, readErr := s.NodeAdmission(ctx, node)
 			if readErr == nil && observed == next {

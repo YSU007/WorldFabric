@@ -488,7 +488,7 @@ func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan, balan
 	if pending {
 		return mesh.Topology{}, ErrFrozen
 	}
-	ok, err := s.kv.Transact(ctx, checks, writes)
+	ok, err := s.transact(ctx, checks, writes)
 	if ok && err == nil {
 		return proposed, nil
 	}
@@ -600,7 +600,7 @@ func (s *Store) commitTopology(ctx context.Context, checks []authoritykv.Check, 
 	if err := topologyBudget(checks, writes); err != nil {
 		return false, err
 	}
-	return s.kv.Transact(ctx, checks, writes)
+	return s.transact(ctx, checks, writes)
 }
 
 func topologyBudget(checks []authoritykv.Check, writes []authoritykv.Write) error {
@@ -631,7 +631,7 @@ func (s *Store) commitTopologyPage(ctx context.Context, checks []authoritykv.Che
 ) (bool, error) {
 	ok, err := s.commitTopology(ctx, checks, writes)
 	if singleRecord && errors.Is(err, ErrTopologyLimit) && len(checks)+len(writes) <= maxTopologyOperations {
-		return s.kv.Transact(ctx, checks, writes)
+		return s.transact(ctx, checks, writes)
 	}
 	return ok, err
 }

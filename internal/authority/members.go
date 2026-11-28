@@ -125,6 +125,9 @@ func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64, w
 			if value.LeaseID != leaseID {
 				return ErrFenced
 			}
+			if err := s.checkPlacementMode(ctx); err != nil {
+				return err
+			}
 			s.rememberEventWriterSchema(schema, phase)
 			return nil
 		}
@@ -146,7 +149,7 @@ func (s *Store) attach(ctx context.Context, member mesh.Member, leaseID int64, w
 		if value.Revision != 0 {
 			writes = append(writes, authoritykv.Write{Key: s.retiredKey(memberIdentity(old)), Data: []byte{1}})
 		}
-		ok, err := s.kv.Transact(ctx, checks, writes)
+		ok, err := s.transact(ctx, checks, writes)
 		if ok && err == nil {
 			s.rememberEventWriterSchema(schema, phase)
 		}
@@ -172,7 +175,7 @@ func (s *Store) Detach(ctx context.Context, actor mesh.Identity) error {
 		if rev == 0 || memberIdentity(current) != actor {
 			return nil
 		}
-		ok, err := s.kv.Transact(ctx, []authoritykv.Check{{Key: key, Revision: rev}}, []authoritykv.Write{
+		ok, err := s.transact(ctx, []authoritykv.Check{{Key: key, Revision: rev}}, []authoritykv.Write{
 			{Key: key, Delete: true}, {Key: s.retiredKey(actor), Data: []byte{1}},
 		})
 		if err != nil || ok {

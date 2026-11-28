@@ -210,7 +210,7 @@ func TestDurableTickSubmitsOnlyBoundedTransactions(t *testing.T) {
 	if err := n.tick(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(kv.writes, []int{64, 64}) || !slices.Equal(kv.checks, []int{66, 66}) {
+	if !slices.Equal(kv.writes, []int{64, 64}) || !slices.Equal(kv.checks, []int{67, 67}) {
 		t.Fatalf("batch comparisons %v, writes %v", kv.checks, kv.writes)
 	}
 	for id := foundation.EntityID(1); id <= movers; id++ {
@@ -228,8 +228,8 @@ func TestDurableTickConfiguredMotionBatchSize(t *testing.T) {
 		size, movers   int
 		writes, checks []int
 	}{
-		{"hot-cell", 80, 80, []int{80}, []int{82}},
-		{"absolute-bound", mesh.MaxDurableMotionBatchSize, mesh.MaxDurableMotionBatchSize + 1, []int{94, 1}, []int{96, 3}},
+		{"hot-cell", 80, 80, []int{80}, []int{83}},
+		{"absolute-bound", mesh.MaxDurableMotionBatchSize, mesh.MaxDurableMotionBatchSize + 1, []int{94, 1}, []int{97, 4}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			kv := &tickTransactionCounter{revisionedTickBackend: authoritykv.NewMemory()}
@@ -282,7 +282,7 @@ func TestDurableTickSplitsBatchesWithWorkIndexWrites(t *testing.T) {
 	}
 	// Each successful write set includes one record and one work-index key
 	// per entity. The write list for the full cohort exceeds its own budget.
-	if !slices.Equal(kv.writes, []int{64, 64}) || !slices.Equal(kv.checks, []int{34, 34}) {
+	if !slices.Equal(kv.writes, []int{64, 64}) || !slices.Equal(kv.checks, []int{35, 35}) {
 		t.Fatalf("batch comparisons %v, writes %v", kv.checks, kv.writes)
 	}
 	for id := foundation.EntityID(1); id <= mesh.DefaultDurableMotionBatchSize; id++ {

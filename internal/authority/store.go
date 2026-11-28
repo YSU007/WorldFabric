@@ -65,10 +65,11 @@ type Update struct {
 }
 
 type Store struct {
-	kv             authoritykv.Store
-	prefix         string
-	topologyMotion atomic.Pointer[compiledTopologyMotion]
-	eventWriter    atomic.Pointer[eventWriterSchema]
+	kv                  authoritykv.Store
+	prefix              string
+	placementWriteFence authoritykv.Check
+	topologyMotion      atomic.Pointer[compiledTopologyMotion]
+	eventWriter         atomic.Pointer[eventWriterSchema]
 }
 
 // Namespace is the stable, unambiguous world/space storage namespace.
@@ -77,10 +78,20 @@ func Namespace(world foundation.WorldID, space foundation.SpaceID) string {
 }
 
 func New(kv authoritykv.Store, namespace string) (*Store, error) {
-	if kv == nil || !validName(namespace) {
+	return newStore(kv, namespace, 0)
+}
+
+// newStore pins one placement marker modification revision for writes.
+// Zero selects coupled mode, which requires an absent marker. A future
+// mode opener must validate its descriptor before passing its revision.
+func newStore(kv authoritykv.Store, namespace string, placementModeRevision int64) (*Store, error) {
+	if kv == nil || !validName(namespace) || placementModeRevision < 0 {
 		return nil, ErrConflict
 	}
-	return &Store{kv: kv, prefix: "authority/" + part(namespace) + "/"}, nil
+	prefix := "authority/" + part(namespace) + "/"
+	return &Store{kv: kv, prefix: prefix, placementWriteFence: authoritykv.Check{
+		Key: prefix + placementModeKeySuffix, Revision: placementModeRevision,
+	}}, nil
 }
 
 // Get includes deleted records so callers can resolve ambiguous prior commits.
@@ -218,27 +229,17 @@ func (s *Store) persistRecord(ctx context.Context, r Record, before workRecipien
 	}
 	key := s.recordKey(id)
 	writes = append(writes, authoritykv.Write{Key: key, Data: data})
-	if backend, ok := s.kv.(authoritykv.RevisionStore); useWriteRevision && ok {
-		committed, revision, err := backend.TransactRevision(ctx, checks, writes)
-		if err != nil {
-			return Record{}, false, err
-		}
-		if !committed {
-			return Record{}, false, s.rejectedEventWrite(ctx, checks)
-		}
-		if revision > 0 {
-			// Decode the committed bytes to preserve copies and normalization.
-			stored, err := decodeRecord(authoritykv.Value{Key: key, Revision: revision, Data: data})
-			return stored, true, err
-		}
-	} else {
-		committed, err := s.kv.Transact(ctx, checks, writes)
-		if err != nil {
-			return Record{}, false, err
-		}
-		if !committed {
-			return Record{}, false, s.rejectedEventWrite(ctx, checks)
-		}
+	applied, revision, err := s.transactAuthority(ctx, checks, nil, writes, useWriteRevision)
+	if err != nil {
+		return Record{}, false, err
+	}
+	if !applied {
+		return Record{}, false, s.rejectedEventWrite(ctx, checks)
+	}
+	if revision > 0 {
+		// Decode the committed bytes to preserve copies and normalization.
+		stored, err := decodeRecord(authoritykv.Value{Key: key, Revision: revision, Data: data})
+		return stored, true, err
 	}
 	// Read back the committed row when the caller or backend does not use write revisions.
 	current, err := s.Get(ctx, id)

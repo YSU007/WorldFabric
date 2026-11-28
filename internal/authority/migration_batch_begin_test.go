@@ -178,7 +178,7 @@ func TestBeginBatchCASConflictLeavesAllIntentsUnwritten(t *testing.T) {
 			if _, err := s.BeginBatch(ctx, source, entries); !errors.Is(err, ErrConflict) {
 				t.Fatalf("begin raced %s = %v", conflict, err)
 			}
-			assertReadCounts(t, kv, 1, 1)
+			assertReadCountsWithPoints(t, kv, 1, 1, 1)
 			expectNoBatchBegun(t, s, kv, entries)
 		})
 	}

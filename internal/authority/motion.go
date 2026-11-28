@@ -204,7 +204,7 @@ func (w *MotionWriter) CommitWithVelocityProofs(ctx context.Context, records []R
 		return nil, false, ErrMotionLimit
 	}
 	s := w.store
-	checks := make([]authoritykv.Check, motionFenceChecks, len(records)+motionFenceChecks)
+	checks := make([]authoritykv.Check, motionFenceChecks, len(records)+motionFenceChecks+1) // Reserve room for the namespace write fence.
 	checks[0], checks[1] = w.memberCheck, w.topologyCheck
 	writes := make([]authoritykv.Write, 0, len(records))
 	results := make([]Record, 0, len(records))
@@ -242,18 +242,11 @@ func (w *MotionWriter) CommitWithVelocityProofs(ctx context.Context, records []R
 		}
 		results = append(results, result)
 	}
-	var ok bool
-	var revision int64
-	var err error
 	var previousHint *motionHintBatch
 	if w.hinted != nil {
 		previousHint = w.hinted.motionHints.Load()
 	}
-	if backend, exposesRevision := s.kv.(authoritykv.RevisionStore); exposesRevision {
-		ok, revision, err = backend.TransactRevision(ctx, checks, writes)
-	} else {
-		ok, err = s.kv.Transact(ctx, checks, writes)
-	}
+	ok, revision, err := s.transactRevision(ctx, checks, nil, writes)
 	if err != nil {
 		if w.hinted != nil {
 			if ok || revision != 0 {

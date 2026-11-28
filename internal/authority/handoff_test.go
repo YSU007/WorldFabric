@@ -51,8 +51,13 @@ func (k *handoffKV) TransactRevision(ctx context.Context, checks []authoritykv.C
 
 func assertReadCounts(t *testing.T, kv *handoffKV, batches, writes int) {
 	t.Helper()
-	if kv.batchReads != batches || kv.pointReads != 0 || kv.writes != writes {
-		t.Fatalf("calls batches=%d point=%d writes=%d, want %d/0/%d", kv.batchReads, kv.pointReads, kv.writes, batches, writes)
+	assertReadCountsWithPoints(t, kv, batches, 0, writes)
+}
+
+func assertReadCountsWithPoints(t *testing.T, kv *handoffKV, batches, points, writes int) {
+	t.Helper()
+	if kv.batchReads != batches || kv.pointReads != points || kv.writes != writes {
+		t.Fatalf("calls batches=%d point=%d writes=%d, want %d/%d/%d", kv.batchReads, kv.pointReads, kv.writes, batches, points, writes)
 	}
 }
 

@@ -68,7 +68,7 @@ func (s *Store) WriteChunk(ctx context.Context, config mesh.Config, id world.Chu
 		if layoutRevision == 0 {
 			writes = append(writes, authoritykv.Write{Key: layoutKey, Data: layout})
 		}
-		applied, err := s.kv.Transact(ctx, checks, writes)
+		applied, err := s.transact(ctx, checks, writes)
 		if err != nil {
 			return 0, err
 		}

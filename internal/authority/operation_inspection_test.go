@@ -98,7 +98,7 @@ func TestInspectOperationsKeepsCanonicalStateAndReceiptsInOneSnapshot(t *testing
 		t.Fatalf("read legacy fixture: %t %v", found, err)
 	}
 	kv.after = func() {
-		other := &Store{kv: kv.Memory, prefix: s.prefix}
+		other := &Store{kv: kv.Memory, prefix: s.prefix, placementWriteFence: s.placementWriteFence}
 		next, err := other.Commit(ctx, owner, latest, Update{State: moving(latest.State, 3), Key: &concurrent})
 		if err != nil || next.Revision <= latest.Revision {
 			t.Fatalf("commit between exact snapshot and result: %+v %v", next, err)
@@ -176,7 +176,7 @@ func TestInspectOperationsRejectsUnboundedAndUnprovenEvidence(t *testing.T) {
 			t.Errorf("invalid selection accepted: %v", err)
 		}
 	}
-	unscoped := &Store{kv: struct{ authoritykv.Store }{kv}, prefix: s.prefix}
+	unscoped := &Store{kv: struct{ authoritykv.Store }{kv}, prefix: s.prefix, placementWriteFence: s.placementWriteFence}
 	if _, err := unscoped.InspectOperations(ctx, id, []string{"present"}); !errors.Is(err, ErrOperationInspectionUnsupported) {
 		t.Errorf("unscoped store: %v", err)
 	}

@@ -71,7 +71,7 @@ func (s *Store) upgradeEventDeadlineIndex(ctx context.Context, schema authorityk
 		checks = append(checks, existing)
 		writes = append(writes, authoritykv.Write{Key: fence, Data: eventWorkIndexV1})
 	}
-	ok, err := s.kv.Transact(ctx, checks, writes)
+	ok, err := s.transact(ctx, checks, writes)
 	if !ok && errors.Is(err, authoritykv.ErrResultUnknown) {
 		current, _, readErr := s.workSchema(ctx)
 		if readErr == nil && current.Revision != schema.Revision {
@@ -155,7 +155,7 @@ func (s *Store) fillEventDeadlines(ctx context.Context, schema authoritykv.Check
 }
 
 func (s *Store) commitEventIndexPage(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) error {
-	ok, err := s.kv.Transact(ctx, checks, writes)
+	ok, err := s.transact(ctx, checks, writes)
 	if ok || err != nil {
 		// Unknown outcomes leave the phase unchanged. The next offline
 		// opener repeats equivalent deletions or reconstructs the same keys.

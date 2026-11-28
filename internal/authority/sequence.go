@@ -26,7 +26,7 @@ func (s *Store) RaiseEntityIDFloor(ctx context.Context, floor foundation.EntityI
 		if err != nil || current >= uint64(floor) {
 			return foundation.EntityID(current), err
 		}
-		applied, err := s.kv.Transact(ctx, []authoritykv.Check{{Key: key, Revision: revision}},
+		applied, err := s.transact(ctx, []authoritykv.Check{{Key: key, Revision: revision}},
 			[]authoritykv.Write{{Key: key, Data: strconv.AppendUint(nil, uint64(floor), 10)}})
 		if err != nil {
 			return 0, err

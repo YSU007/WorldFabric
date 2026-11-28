@@ -90,7 +90,7 @@ func TestAnchoredPlanUsesOneProofAndPreservesTimerAndReceipt(t *testing.T) {
 	for _, check := range kv.checks {
 		got[check.Key] = check.Revision
 	}
-	if !reflect.DeepEqual(kv.keys, expected) || len(got) != len(expected)+1 || got[expected[0]] != saved.Revision ||
+	if !reflect.DeepEqual(kv.keys, expected) || len(got) != len(expected)+2 || got[expected[0]] != saved.Revision ||
 		got[expected[1]] != 0 || got[expected[2]] <= 0 || got[expected[3]] <= 0 {
 		t.Fatalf("snapshot or CAS lacks the state, receipt, topology or member fence: keys=%v checks=%v", kv.keys, kv.checks)
 	}
@@ -99,6 +99,9 @@ func TestAnchoredPlanUsesOneProofAndPreservesTimerAndReceipt(t *testing.T) {
 	}
 	if revision, found := got[store.eventDeadlineFenceKey()]; !found || revision != 0 {
 		t.Fatal("missing deadline schema activation guard")
+	}
+	if revision, found := got[store.placementModeKey()]; !found || revision != 0 {
+		t.Fatal("missing placement mode absence guard")
 	}
 
 	echo, replayed, err := apply(key, plan, 1)

@@ -21,6 +21,15 @@ type fusedTickReads struct {
 	omit      string
 }
 
+type overflowTickReads struct {
+	*fusedTickReads
+	pinned func(context.Context, []string, int64) ([]authoritykv.Value, error)
+}
+
+func (k *overflowTickReads) GetManyAtRevision(ctx context.Context, keys []string, revision int64) ([]authoritykv.Value, error) {
+	return k.pinned(ctx, keys, revision)
+}
+
 func (k *fusedTickReads) ListWithExact(ctx context.Context, prefix string, limit int, keys []string) ([]authoritykv.Value, []authoritykv.Value, int64, error) {
 	k.fused = append(k.fused, slices.Clone(keys))
 	if k.limit != nil {
@@ -193,6 +202,96 @@ func TestFusedWorkTickOnlyFallsBackForKnownLimits(t *testing.T) {
 			} else if err != nil || !stats.FusionAttempted || !stats.FusionLimited || stats.FusionUsed ||
 				len(kv.exact) != 1 || len(work.Records) != 2 {
 				t.Fatalf("known fused limit omitted a complete legacy sample: %+v, %v", stats, err)
+			}
+		})
+	}
+}
+
+func TestOversizedFusedWorkPinsOverflowAndControls(t *testing.T) {
+	const overflowRows = 5
+	ctx := context.Background()
+	for _, mode := range []string{"pinned", "compacted", "future", "malformed"} {
+		t.Run(mode, func(t *testing.T) {
+			s, index, actor, base := tickWorkFixture(t, true)
+			kv := &overflowTickReads{fusedTickReads: &fusedTickReads{recordedTickWorkReads: base}}
+			s.kv = kv
+			seedTickWork(t, s, actor, maxFusedWorkHot+overflowRows)
+			warm, _, _, err := index.ListForFusedTick(ctx, actor, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			missing := make([]string, 0, overflowRows)
+			for _, id := range warm.Indexed[:overflowRows] {
+				missing = append(missing, s.recordKey(id))
+			}
+			prior, found, err := base.Memory.Get(ctx, s.topologyKey())
+			if err != nil || !found {
+				t.Fatalf("read initial topology: %v, %v", found, err)
+			}
+			var captured []authoritykv.Value
+			kv.afterRead = func() {
+				captured, err = base.Memory.GetMany(ctx, missing)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if ok, err := base.Memory.Transact(ctx, nil, []authoritykv.Write{
+					{Key: s.topologyKey(), Data: prior.Data},
+				}); err != nil || !ok {
+					t.Fatalf("advance topology after fusion: %v, %v", ok, err)
+				}
+			}
+			pinnedCalls := 0
+			kv.pinned = func(_ context.Context, keys []string, revision int64) ([]authoritykv.Value, error) {
+				pinnedCalls++
+				if !slices.Equal(missing, keys) || revision != warm.Revision {
+					t.Fatalf("overflow fetched at the wrong revision or duplicated earlier rows: %v @ %d", keys, revision)
+				}
+				switch mode {
+				case "compacted":
+					return nil, authoritykv.ErrSnapshotCompacted
+				case "future":
+					return nil, authoritykv.ErrSnapshotFuture
+				case "malformed":
+					captured[0].Revision = revision + 1
+				}
+				return captured, nil
+			}
+			base.exact = nil
+			work, proof, stats, err := index.ListForFusedTick(ctx, actor, true)
+			if pinnedCalls != 1 || len(kv.fused) != 1 || len(kv.fused[0]) != maxFusedWorkHot+2 {
+				t.Fatalf("wrong fusion request budget: pinned=%d, fused=%v", pinnedCalls, kv.fused)
+			}
+			if mode == "malformed" {
+				if !errors.Is(err, ErrWorkIndexSchema) || len(base.exact) != 0 {
+					t.Fatalf("malformed historical proof was accepted or retried: %+v, %v", stats, err)
+				}
+				return
+			}
+			if mode == "future" {
+				if !errors.Is(err, authoritykv.ErrSnapshotFuture) || len(base.exact) != 0 {
+					t.Fatalf("unavailable revision was combined with a later snapshot: %+v, %v", stats, err)
+				}
+				return
+			}
+			if err != nil || proof == nil || len(work.Records) != len(warm.Records) {
+				t.Fatalf("incomplete overflow sample: %+v, %v", stats, err)
+			}
+			topology, writer, err := proof.Topology(ctx, true)
+			if err != nil || writer == nil {
+				t.Fatalf("overflow produced invalid topology proof: %+v, %v", topology, err)
+			}
+			if mode == "compacted" {
+				if !stats.FusionMiss || stats.FusionUsed || topology.Revision <= work.Revision || len(base.exact) != 2 {
+					t.Fatalf("compaction must refresh canonical rows and both controls: %+v, %+v", stats, topology)
+				}
+				return
+			}
+			if !stats.FusionUsed || stats.FusionMiss || stats.CanonicalRequests != 1 || len(base.exact) != 0 ||
+				topology.Revision != prior.Revision {
+				t.Fatalf("hot overflow lost the original coherent snapshot: %+v, %+v", stats, topology)
+			}
+			if _, err := writer.Commit(ctx, work.Records[:1], time.Unix(100, 0), time.Second); !errors.Is(err, ErrFenced) {
+				t.Fatalf("a stale topology write was not rejected: %v", err)
 			}
 		})
 	}

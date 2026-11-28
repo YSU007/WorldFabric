@@ -13,6 +13,8 @@ const (
 	workTickMarkerPage = 2048
 	// The remaining operations hold the marker range and both control keys.
 	maxFusedWorkHot = authoritykv.MaxReadBatch - 3
+	// The overflow read must fit in one bounded exact transaction.
+	maxOverflowFusedWorkHot = maxFusedWorkHot + authoritykv.MaxReadBatch
 )
 
 type fusedWorkSnapshot struct {
@@ -20,18 +22,30 @@ type fusedWorkSnapshot struct {
 	markers  []authoritykv.Value
 	exact    map[string]authoritykv.Value
 	reused   map[string]struct{}
+	overflow authoritykv.RevisionExactReader
 }
 
 func (w *WorkIndex) readFusedWork(ctx context.Context, prefix string, topology *WorkTickTopology,
 	prior *workCache, stats *WorkTickSampleStats,
 ) (fusedWorkSnapshot, error) {
 	backend, ok := w.store.kv.(authoritykv.PrefixExactStore)
-	if !ok || prior == nil || !prior.trackHot || prior.node != topology.actor.Node ||
-		prior.markers > workTickMarkerPage || len(prior.hot) > maxFusedWorkHot {
+	if !ok || prior == nil || prior.hotLimit == 0 || prior.node != topology.actor.Node ||
+		prior.markers > workTickMarkerPage {
 		return fusedWorkSnapshot{}, nil
 	}
-	request := make([]string, 0, len(prior.hot)+2)
-	for _, id := range prior.hot {
+	hot := prior.hot
+	var overflow authoritykv.RevisionExactReader
+	if len(hot) > maxFusedWorkHot {
+		overflow, ok = backend.(authoritykv.RevisionExactReader)
+		if !ok || len(hot) > maxOverflowFusedWorkHot {
+			return fusedWorkSnapshot{}, nil
+		}
+		// The inventory is ordered by entity ID. Start with the final
+		// segment, which may include the latest acknowledged motion batch.
+		hot = hot[len(hot)-maxFusedWorkHot:]
+	}
+	request := make([]string, 0, len(hot)+2)
+	for _, id := range hot {
 		request = append(request, w.store.recordKey(id))
 	}
 	request = append(request, w.store.memberKey(topology.actor.Node), w.store.topologyKey())
@@ -65,25 +79,54 @@ func (w *WorkIndex) readFusedWork(ctx context.Context, prefix string, topology *
 		}
 		rows[value.Key] = value
 	}
-	return fusedWorkSnapshot{revision: revision, markers: markers, exact: rows, reused: reused}, nil
+	return fusedWorkSnapshot{revision: revision, markers: markers, exact: rows, reused: reused, overflow: overflow}, nil
 }
 
-func (f fusedWorkSnapshot) covers(s *Store, indexed []foundation.EntityID, needed []int) (bool, error) {
+func (f fusedWorkSnapshot) complete(ctx context.Context, s *Store, indexed []foundation.EntityID,
+	needed []int, stats *WorkTickSampleStats,
+) (bool, error) {
 	if f.revision == 0 {
 		return false, nil
 	}
 	covered := true
+	var missing []string
 	for _, idx := range needed {
-		value, requested := f.exact[s.recordKey(indexed[idx])]
+		key := s.recordKey(indexed[idx])
+		value, requested := f.exact[key]
 		if !requested {
 			covered = false
+			if f.overflow != nil {
+				missing = append(missing, key)
+			}
 		} else if value.Revision == 0 {
 			// A current marker and absent canonical key at the same
 			// store revision violate the work index's write contract.
 			return false, ErrWorkIndexSchema
 		}
 	}
-	return covered, nil
+	if covered || len(missing) == 0 || len(missing) > authoritykv.MaxReadBatch {
+		return covered, nil
+	}
+	read := stats.observeCanonical(func(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
+		return f.overflow.GetManyAtRevision(ctx, keys, f.revision)
+	})
+	rows, err := read(ctx, missing)
+	switch {
+	case errors.Is(err, authoritykv.ErrReadLimit), errors.Is(err, authoritykv.ErrTransactionLimit),
+		errors.Is(err, authoritykv.ErrSnapshotCompacted):
+		return false, nil
+	case err != nil:
+		return false, err
+	case len(rows) != len(missing):
+		return false, ErrWorkIndexSchema
+	}
+	for i, row := range rows {
+		if row.Key != missing[i] || row.Revision < 1 || row.Revision > f.revision {
+			return false, ErrWorkIndexSchema
+		}
+		f.exact[row.Key] = row
+	}
+	return true, nil
 }
 
 func (f fusedWorkSnapshot) readExact(ctx context.Context, keys []string) ([]authoritykv.Value, error) {

@@ -188,7 +188,13 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		if old != nil && (old.node != node || old.revision > revision) {
 			old = nil
 		}
-		next = &workCache{node: node, revision: revision, trackHot: trackHot, markers: len(result.Indexed)}
+		next = &workCache{node: node, revision: revision, markers: len(result.Indexed)}
+		if trackHot {
+			next.hotLimit = maxFusedWorkHot
+			if _, supported := backend.(authoritykv.RevisionExactReader); supported {
+				next.hotLimit = maxOverflowFusedWorkHot
+			}
+		}
 	}
 	exact := make([]int, 0, len(result.Indexed))
 	var retained []int
@@ -221,7 +227,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		}
 	}
 	readExact := backend.GetMany
-	usedFusion, err := fused.covers(s, result.Indexed, exact)
+	usedFusion, err := fused.complete(ctx, s, result.Indexed, exact, stats)
 	if err != nil {
 		return WorkSnapshot{}, err
 	}
@@ -310,7 +316,7 @@ func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices 
 							record = entry.clone()
 						}
 					}
-				} else if next.trackHot && len(next.hot) <= maxFusedWorkHot {
+				} else if next.hotLimit > 0 && len(next.hot) <= next.hotLimit {
 					next.hot = append(next.hot, id)
 				}
 			}

@@ -9,9 +9,9 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
-// WorkTickTopology holds the topology and member observed in the final
-// canonical read of a revisioned work snapshot. A topology modification at or
-// before the index revision proves that all of those reads used the same layout.
+// WorkTickTopology holds the topology and member captured by a revisioned work
+// sample. A topology modification at or before the index revision proves that
+// the sampled canonical rows used the same layout.
 type WorkTickTopology struct {
 	store    *Store
 	actor    mesh.Identity

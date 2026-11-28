@@ -33,20 +33,11 @@ type ProvenReadStore interface {
 
 var _ ProvenReadStore = (*Etcd)(nil)
 
-const maxProvenReadKeyBytes = 64 << 10
-
 // ReadProven reads exact keys from the current quorum snapshot. Comparisons
 // and their range witnesses are part of a single read-only transaction.
 func (e *Etcd) ReadProven(ctx context.Context, keys []string, previous ReadProof) (ProvenRead, error) {
-	if err := validateReadBatch(keys); err != nil {
+	if err := validateBoundedReadBatch(keys); err != nil {
 		return ProvenRead{}, err
-	}
-	keyBudget := maxProvenReadKeyBytes
-	for _, key := range keys {
-		if len(key) > keyBudget {
-			return ProvenRead{}, ErrReadLimit
-		}
-		keyBudget -= len(key)
 	}
 	if (previous.ClusterID == 0 && len(previous.Revisions) != 0) ||
 		(previous.ClusterID != 0 && len(previous.Revisions) != len(keys)) {

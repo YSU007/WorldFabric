@@ -529,9 +529,15 @@ func (e *Etcd) postReading(ctx context.Context, endpoint, path string, data []by
 		decodeErr := json.Unmarshal(raw, &status)
 		failure := fmt.Errorf("etcd HTTP %d: %s", response.StatusCode, status.Message)
 		const outOfRange = 11 // gRPC OutOfRange in the etcd v3 gateway.
-		if path == rangePath && decodeErr == nil && status.Code == outOfRange &&
-			status.Message == "etcdserver: mvcc: required revision has been compacted" {
-			return nil, errors.Join(ErrSnapshotCompacted, failure)
+		if decodeErr == nil && status.Code == outOfRange {
+			txnBadRequest := path == txnPath && response.StatusCode == http.StatusBadRequest
+			if (path == rangePath || txnBadRequest) &&
+				status.Message == "etcdserver: mvcc: required revision has been compacted" {
+				return nil, errors.Join(ErrSnapshotCompacted, failure)
+			}
+			if txnBadRequest && status.Message == "etcdserver: mvcc: required revision is a future revision" {
+				return nil, errors.Join(ErrSnapshotFuture, failure)
+			}
 		}
 		const invalidArgument = 3 // gRPC InvalidArgument in the etcd v3 gateway.
 		if path == txnPath && response.StatusCode == http.StatusBadRequest && decodeErr == nil && status.Code == invalidArgument {

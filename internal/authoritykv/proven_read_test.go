@@ -226,7 +226,7 @@ func TestEtcdReadProvenBoundsAndCancellation(t *testing.T) {
 		{nil, ReadProof{}, ErrInvalid},
 		{[]string{"a", "a"}, ReadProof{}, ErrInvalid},
 		{make([]string, MaxReadBatch+1), ReadProof{}, ErrInvalid},
-		{[]string{"a", strings.Repeat("b", maxProvenReadKeyBytes)}, ReadProof{}, ErrReadLimit},
+		{[]string{"a", strings.Repeat("b", maxBoundedReadKeyBytes)}, ReadProof{}, ErrReadLimit},
 		{[]string{"a"}, ReadProof{Revisions: []int64{0}}, ErrInvalid},
 		{[]string{"a"}, ReadProof{ClusterID: 1}, ErrInvalid},
 		{[]string{"a"}, ReadProof{ClusterID: 1, Revisions: []int64{-1}}, ErrInvalid},

@@ -19,6 +19,8 @@ var (
 	ErrReadMissing      = errors.New("authority changed read requires all requested keys")
 	// ErrSnapshotCompacted means the pinned historical read must select a new snapshot.
 	ErrSnapshotCompacted = fmt.Errorf("%w: snapshot revision was compacted", ErrRejected)
+	// ErrSnapshotFuture means the consulted store has not reached the pinned revision.
+	ErrSnapshotFuture = fmt.Errorf("%w: snapshot revision is not available yet", ErrRejected)
 )
 
 type Value struct {
@@ -84,6 +86,14 @@ type ScopedStore interface {
 	GetMany(context.Context, []string) ([]Value, error)
 }
 
+// RevisionExactReader retrieves exact keys at a previously selected revision
+// of this store. Present keys are returned in request order, missing keys
+// are omitted, and an unavailable revision returns no partial results. A
+// numeric revision only identifies a snapshot within one cluster incarnation.
+type RevisionExactReader interface {
+	GetManyAtRevision(ctx context.Context, keys []string, revision int64) ([]Value, error)
+}
+
 // PrefixExactStore retrieves a complete bounded prefix and exact keys from one
 // linearizable revision. Prefix rows are sorted by key and absent exact keys are
 // omitted in request order. An empty prefix selects all keys. The range counts
@@ -112,6 +122,22 @@ type ChangedStore interface {
 
 // MaxReadBatch bounds read-only transactions below the default etcd operation limit.
 const MaxReadBatch = 96
+
+const maxBoundedReadKeyBytes = 64 << 10
+
+func validateBoundedReadBatch(keys []string) error {
+	if err := validateReadBatch(keys); err != nil {
+		return err
+	}
+	remaining := maxBoundedReadKeyBytes
+	for _, key := range keys {
+		if len(key) > remaining {
+			return ErrReadLimit
+		}
+		remaining -= len(key)
+	}
+	return nil
+}
 
 func validateReadBatch(keys []string) error {
 	if len(keys) == 0 || len(keys) > MaxReadBatch {

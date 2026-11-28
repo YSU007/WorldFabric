@@ -102,7 +102,7 @@ func TestNativeEtcdSnapshotPageReportsCompaction(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	writes := []Write{{Key: "p/a"}, {Key: "p/b"}}
+	writes := []Write{{Key: "p/a", Data: []byte("before")}, {Key: "p/b"}}
 	if ok, err := client.Transact(ctx, nil, writes); !ok || err != nil {
 		t.Fatalf("initial native write = %v, %v", ok, err)
 	}
@@ -110,9 +110,20 @@ func TestNativeEtcdSnapshotPageReportsCompaction(t *testing.T) {
 	if err != nil || !page.More || len(page.Values) != 1 {
 		t.Fatalf("pin native snapshot = %+v, %v", page, err)
 	}
-	ok, later, err := client.TransactRevision(ctx, nil, []Write{{Key: "p/c"}})
+	ok, later, err := client.TransactRevision(ctx, nil, []Write{
+		{Key: "p/a", Data: []byte("after")}, {Key: "p/b", Delete: true}, {Key: "p/c"},
+	})
 	if !ok || later <= page.Revision || err != nil {
 		t.Fatalf("advance native revision = %v, %d, %v", ok, later, err)
+	}
+	keys := []string{"p/c", "p/b", "p/a"}
+	old, err := client.GetManyAtRevision(ctx, keys, page.Revision)
+	if err != nil || len(old) != 2 || old[0].Key != "p/b" || old[0].Revision != page.Revision ||
+		old[1].Key != "p/a" || old[1].Revision != page.Revision || string(old[1].Data) != "before" {
+		t.Fatalf("pinned native read at %d after %d = %+v, %v", page.Revision, later, old, err)
+	}
+	if rows, err := client.GetManyAtRevision(ctx, keys, later+1); !errors.Is(err, ErrSnapshotFuture) || rows != nil {
+		t.Fatalf("future native revision %d = %+v, %v", later+1, rows, err)
 	}
 	body := fmt.Appendf(nil, "{\"revision\":\"%d\"}", later)
 	if _, err := client.post(ctx, endpoint, "/v3/kv/compaction", body); err != nil {
@@ -120,5 +131,8 @@ func TestNativeEtcdSnapshotPageReportsCompaction(t *testing.T) {
 	}
 	if _, err := client.ReadSnapshotPage(ctx, "p/", page.Values[0].Key, page.Revision, 1); !errors.Is(err, ErrSnapshotCompacted) {
 		t.Fatalf("compacted revision %d returned %v", page.Revision, err)
+	}
+	if rows, err := client.GetManyAtRevision(ctx, keys, page.Revision); !errors.Is(err, ErrSnapshotCompacted) || rows != nil {
+		t.Fatalf("compacted native revision %d = %+v, %v", page.Revision, rows, err)
 	}
 }

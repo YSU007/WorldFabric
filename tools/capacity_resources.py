@@ -22,7 +22,8 @@ from worker_profile import wait_for_workload_start
 _MIN_INTERVAL_MS = 1000
 _MAX_INTERVAL_MS = 60000
 _METRICS_BYTES = 512 << 10
-_EVIDENCE_BYTES = 16 << 20
+# Raw compaction buckets add several KiB per etcd scrape to the 600s fixture.
+_EVIDENCE_BYTES = 24 << 20
 _PROBE_TIMEOUT = 0.3
 _PROC_ROOT = Path("/proc")
 _PROC_STAT_BYTES = 4096
@@ -47,7 +48,13 @@ _ETCD_SERIES = {
     "process_resident_memory_bytes",
     "process_start_time_seconds",
 }
+ETCD_COMPACTION_HISTOGRAMS = {
+    "db_pause": "etcd_debugging_mvcc_db_compaction_pause_duration_milliseconds",
+    "index_pause": "etcd_debugging_mvcc_index_compaction_pause_duration_milliseconds",
+    "db_total": "etcd_debugging_mvcc_db_compaction_total_duration_milliseconds",
+}
 _ETCD_HISTOGRAMS = {
+    *ETCD_COMPACTION_HISTOGRAMS.values(),
     "etcd_disk_wal_fsync_duration_seconds",
     "etcd_disk_backend_commit_duration_seconds",
     "etcd_server_apply_duration_seconds",

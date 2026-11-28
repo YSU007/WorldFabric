@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 import re
 
 import etcd_compaction
+from capacity_resources import ETCD_COMPACTION_HISTOGRAMS
 from wal_media_experiment import mmo_capacity_args, mmo_compaction_tuning, mmo_duration_seconds, validate_mmo_motion_pages
 
 
@@ -23,6 +24,10 @@ HISTOGRAMS = {
 }
 ROLE_SERIES = ('etcd_server_has_leader', 'etcd_server_is_leader',
                'etcd_server_leader_changes_seen_total', 'process_start_time_seconds')
+P99 = ('p99', 99, 100)
+COMPACTION_QUANTILES = (('p50', 1, 2), P99, ('p99_9', 999, 1000))
+COMPACTION_SLICE_NS = 60 * NS
+COMPACTION_MAX_SLICES = 30
 
 
 def require(condition, detail):
@@ -186,32 +191,37 @@ def hist_snapshot(series, stem):
     return bounds, counts, events, total
 
 
-def hist_summary(bounds, cumulative, events, total):
+def percentile_bucket(bounds, cumulative, events, numerator, denominator):
+    if not events:
+        return None
+    rank = (numerator * events + denominator - 1) // denominator
+    independent = (Decimal(numerator * events) / denominator).to_integral_value(rounding=ROUND_CEILING)
+    require(rank == independent, 'independent percentile rank calculation disagrees')
+    selected = next(i for i, seen in enumerate(cumulative) if seen >= rank)
+    remaining, previous = rank, 0
+    for i, seen in enumerate(cumulative):
+        remaining -= seen - previous
+        previous = seen
+        if remaining <= 0:
+            require(i == selected, 'independent percentile bucket disagrees')
+            break
+    lower = bounds[selected - 1] if selected else Decimal(0)
+    upper = bounds[selected] if bounds[selected].is_finite() else '+Inf'
+    return [lower, upper]
+
+
+def hist_summary(bounds, cumulative, events, total, *, unit='seconds', percentiles=(P99,)):
     require(cumulative == sorted(cumulative) and cumulative[-1] == events and (events > 0 or total == 0),
             'invalid histogram delta')
-    lower, upper = None, None
-    if events:
-        rank = (99 * events + 99) // 100
-        require(rank == (events * Decimal('0.99')).to_integral_value(rounding=ROUND_CEILING),
-                'independent p99 rank calculation disagrees')
-        selected = next(i for i, seen in enumerate(cumulative) if seen >= rank)
-        remaining, previous = rank, 0
-        for i, seen in enumerate(cumulative):
-            remaining -= seen - previous
-            previous = seen
-            if remaining <= 0:
-                require(i == selected, 'independent p99 rank disagrees')
-                break
-        lower = bounds[selected - 1] if selected else Decimal(0)
-        upper = bounds[selected] if bounds[selected].is_finite() else '+Inf'
-    return {'count': events, 'sum_seconds': total,
-            'mean_seconds': checked_ratio(total, events) if events else None,
-            'p99_bucket_seconds': [lower, upper] if events else None,
+    return {'count': events, f'sum_{unit}': total,
+            f'mean_{unit}': checked_ratio(total, events) if events else None,
+            **{f'{label}_bucket_{unit}': percentile_bucket(bounds, cumulative, events, n, d)
+               for label, n, d in percentiles},
             'bucket_deltas': [[str(bound) if bound.is_finite() else '+Inf', n]
                               for bound, n in zip(bounds, cumulative, strict=True)]}
 
 
-def histogram(samples, stem):
+def histogram(samples, stem, *, unit='seconds', percentiles=(P99,)):
     snapshots = [hist_snapshot(row['series'], stem) for row in samples]
     bounds = snapshots[0][0]
     require(all(item[0] == bounds for item in snapshots), f'{stem} changed bucket boundaries')
@@ -221,8 +231,58 @@ def histogram(samples, stem):
     cumulative = [delta([row[1][i] for row in snapshots], stem) for i in range(len(bounds))]
     events = delta([row[2] for row in snapshots], stem + ' count')
     total = delta([row[3] for row in snapshots], stem + ' sum')
-    return {**hist_summary(bounds, cumulative, events, total), 'first_count': snapshots[0][2],
-            'last_count': snapshots[-1][2], 'first_sum_seconds': snapshots[0][3], 'last_sum_seconds': snapshots[-1][3]}
+    return {**hist_summary(bounds, cumulative, events, total, unit=unit, percentiles=percentiles),
+            'first_count': snapshots[0][2], 'last_count': snapshots[-1][2],
+            f'first_sum_{unit}': snapshots[0][3], f'last_sum_{unit}': snapshots[-1][3]}
+
+
+def has_histogram(sample, stem):
+    return any(key.startswith(stem + '_') for key in sample['series'])
+
+
+def compaction_window(samples, start, end):
+    selected = [sample for sample in samples if in_window(sample, start, end) and sample['started_unix_ns'] < end]
+    covered = midpoint(selected[-1]) - midpoint(selected[0]) if len(selected) >= 2 else 0
+    cursors = [{key: row[key] for key in ('started_unix_ns', 'ended_unix_ns',
+                                         'started_monotonic_ns', 'ended_monotonic_ns')}
+               for row in (selected[0], selected[-1])] if selected else []
+    metrics = {}
+    for name, stem in ETCD_COMPACTION_HISTOGRAMS.items():
+        present = sum(has_histogram(sample, stem) for sample in selected)
+        if not present:
+            metrics[name] = {'status': 'not_captured'}
+        elif present != len(selected):
+            metrics[name] = {'status': 'incomplete', 'samples_with_histogram': present}
+        elif covered <= 0 or covered > end - start:
+            metrics[name] = {'status': 'insufficient_coverage'}
+        else:
+            try:
+                metrics[name] = {'status': 'measured', **histogram(
+                    selected, stem, unit='milliseconds', percentiles=COMPACTION_QUANTILES)}
+            except (ValueError, KeyError, ArithmeticError, TypeError) as err:
+                metrics[name] = {'status': 'invalid', 'issue': str(err)}
+    return {'window_unix_ns': [start, end], 'samples': len(selected), 'covered_ns': covered,
+            'coverage': checked_ratio(covered, end - start), 'scrape_cursors': cursors, 'histograms': metrics}
+
+
+def compaction_evidence(by_voter, start, end):
+    stems = ETCD_COMPACTION_HISTOGRAMS.values()
+    if not any(has_histogram(sample, stem) for samples in by_voter.values() for sample in samples for stem in stems):
+        return None
+    slice_starts = range(start, end, COMPACTION_SLICE_NS)
+    sliced = end - start <= COMPACTION_MAX_SLICES * COMPACTION_SLICE_NS
+    return {
+        'unit': 'milliseconds',
+        'basis': 'first_to_last_fully_contained_scrape_per_voter',
+        'event_scope': 'histogram observations between scrape cursors; compaction may begin earlier',
+        'slice_ns': COMPACTION_SLICE_NS,
+        'slice_status': 'available' if sliced else 'window_exceeds_slice_limit',
+        'voters': {voter: {
+            'full_window': compaction_window(samples, start, end),
+            'slices': [compaction_window(samples, left, min(left + COMPACTION_SLICE_NS, end))
+                       for left in slice_starts] if sliced else [],
+        } for voter, samples in sorted(by_voter.items())},
+    }
 
 
 def storage_samples(capacity, start, end, *, allow_partial_process=False):
@@ -264,6 +324,9 @@ def storage_samples(capacity, start, end, *, allow_partial_process=False):
     require(len(leaders) == 1, 'role series lacks one stable leader')
     evidence = {'leader': leaders[0], 'voters': result, 'role_columns': list(ROLE_SERIES),
                 'process_limits': manifest['process_limits'], 'host': manifest['host']}
+    compaction = compaction_evidence(by_voter, start, end)
+    if compaction is not None:
+        evidence['compaction'] = compaction
     if allow_partial_process:
         errors = Counter(row['error'] for row in process_samples if 'error' in row)
         missing = sum(len(row.get('missing', ())) for row in process_samples)
@@ -652,6 +715,15 @@ def brief(arm, case):
                 values.append(f'{what}: n={metric["count"]} mean={mean * 1000:.3f} ms p99=({p99[0]}, {p99[1]}] s')
             else:
                 values.append(f'{what}: n=0')
+        for what, metric in store.get('compaction', {}).get('voters', {}).get(name, {}).get(
+                'full_window', {}).get('histograms', {}).items():
+            if metric['status'] != 'measured':
+                values.append(f'compaction_{what}: {metric["status"]}')
+            elif bound := metric['p99_bucket_milliseconds']:
+                values.append(f'compaction_{what}: n={metric["count"]} mean={metric["mean_milliseconds"]:.3f} ms '
+                              f'p99=({bound[0]}, {bound[1]}] ms')
+            else:
+                values.append(f'compaction_{what}: n=0')
         print(f'  {name} {voter["role"]} ' + '; '.join(values))
 
 

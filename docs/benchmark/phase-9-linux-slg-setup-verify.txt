@@ -1,0 +1,53 @@
+46ed22a5463065110205b089c0ee3b2c024985e7
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkInstallFreshProjection/1375/full-2         	      64	    598883 ns/op	  313288 B/op	      18 allocs/op
+BenchmarkInstallFreshProjection/1375/full-2         	      64	    381436 ns/op	  313288 B/op	      18 allocs/op
+BenchmarkInstallFreshProjection/1375/full-2         	      64	    342604 ns/op	  313288 B/op	      18 allocs/op
+BenchmarkInstallFreshProjection/1375/full-2         	      64	    348011 ns/op	  313288 B/op	      18 allocs/op
+BenchmarkInstallFreshProjection/1375/full-2         	      64	    354833 ns/op	  313290 B/op	      18 allocs/op
+BenchmarkInstallFreshProjection/1375/append-2       	      64	       633.5 ns/op	    3528 B/op	      11 allocs/op
+BenchmarkInstallFreshProjection/1375/append-2       	      64	       586.6 ns/op	    3528 B/op	      11 allocs/op
+BenchmarkInstallFreshProjection/1375/append-2       	      64	       517.6 ns/op	    3528 B/op	      11 allocs/op
+BenchmarkInstallFreshProjection/1375/append-2       	      64	       474.0 ns/op	    3528 B/op	      11 allocs/op
+BenchmarkInstallFreshProjection/1375/append-2       	      64	       532.5 ns/op	    3528 B/op	      11 allocs/op
+BenchmarkInstallFreshProjection/13750/full-2        	      64	   3959939 ns/op	 2680568 B/op	      46 allocs/op
+BenchmarkInstallFreshProjection/13750/full-2        	      64	   3964829 ns/op	 2680651 B/op	      46 allocs/op
+BenchmarkInstallFreshProjection/13750/full-2        	      64	   3976781 ns/op	 2680568 B/op	      46 allocs/op
+BenchmarkInstallFreshProjection/13750/full-2        	      64	   3970189 ns/op	 2680568 B/op	      46 allocs/op
+BenchmarkInstallFreshProjection/13750/full-2        	      64	   3960208 ns/op	 2680568 B/op	      46 allocs/op
+BenchmarkInstallFreshProjection/13750/append-2      	      64	      7344 ns/op	   22856 B/op	      11 allocs/op
+BenchmarkInstallFreshProjection/13750/append-2      	      64	      7195 ns/op	   22856 B/op	      11 allocs/op
+BenchmarkInstallFreshProjection/13750/append-2      	      64	      7055 ns/op	   22856 B/op	      11 allocs/op
+BenchmarkInstallFreshProjection/13750/append-2      	      64	      7199 ns/op	   22856 B/op	      11 allocs/op
+BenchmarkInstallFreshProjection/13750/append-2      	      64	      6781 ns/op	   22856 B/op	      11 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	2.167s
+
+Assembled standard-trial sources, focused normal, race, and tooling
+..............................................................................A1 started (volume)
+A1 exited 1
+........
+----------------------------------------------------------------------
+Ran 86 tests in 0.090s
+
+OK
+ok  	distributed_world_engine/internal/authority	1.992s
+ok  	distributed_world_engine/internal/meshnode	0.839s
+ok  	distributed_world_engine/internal/meshreplica	1.304s
+ok  	distributed_world_engine/protocol/mesh	0.879s
+ok  	distributed_world_engine/internal/authority	5.688s
+ok  	distributed_world_engine/internal/meshnode	7.023s
+ok  	distributed_world_engine/internal/meshreplica	2.764s
+ok  	distributed_world_engine/protocol/mesh	2.371s
+
+Setup-only raw counter and report verification
+46430 acknowledged spawns in 998.599812921s, last projection count=46421, 26.253405091/s needed for remaining setup with formal time reserved
+100.717737s, projection 33196 to 34812, 16.044840/s, 8560 Tick attempts, 36365955 marker rows, 4710 exact canonical keys, range stage 70.905461–74.359578 ms/attempt among Workers
+121.240185s, projection 34812 to 37521, 22.344077/s, 14835 Tick attempts, 67050443 marker rows, 7901 exact canonical keys, range stage 51.177821–52.460659 ms/attempt among Workers
+195.048000s, projection 37521 to 42283, 24.414503/s, 24204 Tick attempts, 120573155 marker rows, 13850 exact canonical keys, range stage 50.660011–51.680554 ms/attempt among Workers
+152.393741s, projection 42283 to 46001, 24.397328/s, 17354 Tick attempts, 95698592 marker rows, 10750 exact canonical keys, range stage 54.876081–56.349835 ms/attempt among Workers
+16.945537s, projection 46001 to 46421, 24.785287/s, 1854 Tick attempts, 10702760 marker rows, 1196 exact canonical keys, range stage 57.144061–59.214650 ms/attempt among Workers
+Sent SIGTERM to isolated standard SLG Bot PID 110 at 1795835070040161490

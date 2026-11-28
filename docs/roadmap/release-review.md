@@ -105,4 +105,6 @@
 
 - Linux 普通卷的 11,000 实体 SLG 场景完成三个固定供给轮次，覆盖 5,000 个摄像机和三个 etcd 投票成员。最慢成功 Tick 为 19.980 Hz，应用错误为零。 [SLG 固定供给证据](../benchmark/phase-9-linux-slg-capacity.md)
 
+- 标准 SLG 档第一次在确认建档 46,430 个实体后主动结束。重复扫描工作标记占用准备阶段预算，正式发压待执行。 [首轮准备指标](../benchmark/phase-9-linux-slg-setup.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

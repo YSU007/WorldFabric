@@ -33,6 +33,11 @@ PLACEMENT_MODES = {"coupled-cross-all": "coupled", "sticky-cross-all": "sticky"}
 MODES.update(dict.fromkeys(PLACEMENT_MODES, MODES["cross-all"]))
 LEASE_SECONDS = 3
 PLACEMENT_TIMER_SECONDS = 90
+COMPACT_MOTION_POLICY_KEYS = (
+    "durable_sticky_ownership", "sticky_motion_pages", "sticky_motion_marker_delta",
+    "scoped_work_index", "revisioned_work_index", "fused_work_tick_read", "revision_hinted_work_tick_read",
+    "durable_handoff_batch", "durable_target_commit", "durable_motion_ack_velocity", "sticky_motion_marker_prefetch",
+)
 
 
 @dataclass(frozen=True)
@@ -120,7 +125,9 @@ def worker_command(config, node, public, metrics, stores):
             "-advertise", public, "-ops-listen", metrics, "-store", ",".join(stores)]
 
 
-def fixture_config(active_count, source, successor, cell, endpoints, sticky=False):
+def fixture_config(active_count, source, successor, cell, endpoints, sticky=False, *, sticky_motion_pages=False):
+    if sticky_motion_pages and not sticky:
+        raise ValueError("compact motion pages require the sticky standby configuration")
     config = capacity.mesh_config(active_count, "mmo", argparse.Namespace(world_size=4096, chunk_size=16, tick_hz=20))
     config.update({
         "world": "dwe-linux-recovery-" + secrets.token_hex(8),
@@ -132,6 +139,10 @@ def fixture_config(active_count, source, successor, cell, endpoints, sticky=Fals
     })
     if sticky:
         config["durable_sticky_ownership"] = True
+    if sticky_motion_pages:
+        config.update(sticky_motion_pages=True, sticky_motion_marker_delta=True)
+        for shortcut in ("fused_work_tick_read", "revision_hinted_work_tick_read", "durable_handoff_batch", "durable_target_commit"):
+            config.pop(shortcut)
     if not any(item["cell"] == cell and item["node"] == source for item in config["assignments"]):
         raise ValueError("configured source does not match the load fixture")
     return config
@@ -233,7 +244,9 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
         raise failure
 
 
-def run(mode, output, operator):
+def run(mode, output, operator, *, sticky_motion_pages=False):
+    if sticky_motion_pages and mode != "sticky-cross-all":
+        raise ValueError("--sticky-motion-pages requires --mode sticky-cross-all")
     active_count, entities, movers, duration, pace, _, distribution = MODES[mode]
     active = [f"node-{i}" for i in range(active_count)]
     # These strips share edges of equal length. The hotspot workload chooses
@@ -264,7 +277,10 @@ def run(mode, output, operator):
         stores = capacity.start_etcd(services, str(BIN / "etcd"), data, output, ports[:3], ports[3:6],
                                      targets=targets, wal_dir=wal)
         config = data / "mesh.json"
-        settings = fixture_config(active_count, source, successor, cell, stores, PLACEMENT_MODES.get(mode) == "sticky")
+        settings = fixture_config(active_count, source, successor, cell, stores, PLACEMENT_MODES.get(mode) == "sticky",
+                                  sticky_motion_pages=sticky_motion_pages)
+        if sticky_motion_pages:
+            operator["compact_motion_policy"] = {key: settings.get(key, False) for key in COMPACT_MOTION_POLICY_KEYS}
         if mode in PLACEMENT_MODES:
             operator["placement_fixture"] = {"mode": PLACEMENT_MODES[mode], "lease_seconds": LEASE_SECONDS,
                                              "assignments": settings["assignments"], "bounds": settings["bounds"],
@@ -301,11 +317,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--mode", choices=tuple(MODES), required=True)
+    parser.add_argument("--sticky-motion-pages", action="store_true")
     args = parser.parse_args()
+    if args.sticky_motion_pages and args.mode != "sticky-cross-all":
+        parser.error("--sticky-motion-pages requires --mode sticky-cross-all")
     os.umask(0o077)
     operator = {"status": "failed"}
     try:
-        run(args.mode, args.output, operator)
+        run(args.mode, args.output, operator, sticky_motion_pages=args.sticky_motion_pages)
         operator["status"] = "passed"
     finally:
         save_json(args.output / "operator.json", operator)

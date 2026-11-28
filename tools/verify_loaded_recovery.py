@@ -411,6 +411,43 @@ def verify_placement(operator, recovery, armed, schedule, timing, bot_window):
             'timer_deadline_unix_ns': due, 'timer_observation_lateness_ns': observed - due}
 
 
+def verify_placement_command(command, mode, sticky_motion_pages):
+    expected = ['--mode', mode, '--output', '/evidence']
+    if sticky_motion_pages:
+        require(mode == 'sticky-cross-all', '--sticky-motion-pages requires the sticky-cross-all fixture')
+        expected.append('--sticky-motion-pages')
+    require(command.count('--mode') == 1 and command.count('--output') == 1 and
+            sum(arg.split('=', 1)[0] == '--sticky-motion-pages' for arg in command) == int(sticky_motion_pages) and
+            command[-len(expected):] == expected, 'recorded command does not select the expected placement arm and storage policy')
+
+
+def verify_compact_motion_policy(operator, source_metrics, enabled):
+    if not enabled:
+        require('compact_motion_policy' not in operator, 'compact motion evidence requires --sticky-motion-pages')
+        return {}
+    expected = {
+        'durable_sticky_ownership': True, 'sticky_motion_pages': True, 'sticky_motion_marker_delta': True,
+        'scoped_work_index': True, 'revisioned_work_index': True, 'fused_work_tick_read': False,
+        'revision_hinted_work_tick_read': False, 'durable_handoff_batch': False, 'durable_target_commit': False,
+        'durable_motion_ack_velocity': False, 'sticky_motion_marker_prefetch': False,
+    }
+    actual = operator.get('compact_motion_policy')
+    require(isinstance(actual, dict) and actual.keys() == expected.keys() and
+            all(actual[key] is value for key, value in expected.items()),
+            'operator compact motion policy does not match the leased sticky fixture')
+    marker = {}
+    for name in ('attempted_reads', 'proved_reads', 'fallback_reads'):
+        prefix = f'dwe_world_work_tick_marker_delta_total{{kind="{name}"}} '
+        found = [line.removeprefix(prefix) for line in source_metrics if line.startswith(prefix)]
+        require(len(found) == 1 and re.fullmatch('[0-9]{1,20}', found[0]) is not None,
+                f'source does not expose a unique marker delta {name} counter')
+        marker[name] = int(found[0])
+    require(0 < marker['proved_reads'] <= marker['attempted_reads'] < 1 << 64 and
+            marker['proved_reads'] + marker['fallback_reads'] <= marker['attempted_reads'],
+            'source did not prove marker delta reads before the fault or its counters disagree')
+    return {'configuration': actual, 'source_marker_delta_at_permit': marker}
+
+
 def evidence_digests(directory, members, placement=False):
     required = ('storage-layout.json', 'operator.json', 'fixture.exit', 'bot-report.json', 'bot-schedule.json',
                 'source-at-permit.prom', 'worker-ticks.jsonl', 'etcd-layout.json', 'recovery/recovery.json',
@@ -424,9 +461,11 @@ def evidence_digests(directory, members, placement=False):
     return {name: sha256(directory / name) for name in sorted(names)}
 
 
-def verify_case(directory, build):
+def verify_case(directory, build, *, sticky_motion_pages=False):
     operator = read(directory / 'operator.json')
     require(operator['mode'] == directory.name, 'operator evidence belongs to a different mode')
+    require(not sticky_motion_pages or operator['mode'] == 'sticky-cross-all',
+            '--sticky-motion-pages requires the sticky-cross-all fixture')
     exit_code = (directory / 'fixture.exit').read_text().strip()
     if exit_code != '0' or operator['status'] != 'passed':
         raise ValueError(f'fixture did not pass (exit {exit_code}, recovery exit {operator.get("recovery_exit_code")}); '
@@ -474,14 +513,14 @@ def verify_case(directory, build):
             'source scrape did not prove background entities alongside the held actor')
     require(len(label_values) == 1 and all(f'{key}="{value}"' in label_values[0] for key, value in source_labels.items()),
             'source metrics did not belong to the armed Worker incarnation')
+    compact = verify_compact_motion_policy(operator, metrics, sticky_motion_pages)
     limit = recovery['allowed_client_recovery_ms']
     require(limit is None or durations['client_recovery_upper_bound_ns'] <= limit * NS_PER_MS, 'raw recovery duration exceeds its gate')
     workers = worker_progress(directory, operator, timing)
     placement = {}
     if operator['mode'] in PLACEMENT_MODES:
         command = read(directory / 'command.json')
-        require(command.count('--mode') == 1 and command[-4:] == ['--mode', operator['mode'], '--output', '/evidence'],
-                'recorded experiment command does not select the expected placement arm')
+        verify_placement_command(command, operator['mode'], sticky_motion_pages)
         require(bot['config'] == {
             'entities_spawned': 5000, 'world_nodes': 8, 'movers': 256, 'observers': 256,
             'round_interval_ns': 5_000_000_000, 'duration_requested_ns': 120_000_000_000, 'seed': 42,
@@ -489,6 +528,8 @@ def verify_case(directory, build):
         } and workers['proof'] != 'bot_overlap_only', 'placement arm did not use the fixed live MMO offer')
         placement['placement'] = verify_placement(operator, recovery, armed, operator['timer_evidence'],
                                                    timing, bot['window_unix_ns'])
+        if compact:
+            placement['compact_motion'] = compact
     membership = verify_membership(directory, storage)
     resources = optional_resources(directory, membership, timing, bot['window_unix_ns'])
     return {'mode': operator['mode'], 'storage': storage, 'bot': bot, 'clock': timing, 'client': client,
@@ -503,8 +544,14 @@ def main():
     parser.add_argument('root', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('modes', nargs='*')
+    parser.add_argument('--sticky-motion-pages', action='store_true',
+                        help='verify explicit compact motion storage and marker delta in the sticky-cross-all fixture')
     args = parser.parse_args()
+    if args.sticky_motion_pages and args.modes and args.modes != ['sticky-cross-all']:
+        parser.error('--sticky-motion-pages requires the sticky-cross-all fixture')
     modes = args.modes or sorted(p.name for p in args.root.iterdir() if (p / 'operator.json').is_file())
+    if args.sticky_motion_pages and modes != ['sticky-cross-all']:
+        parser.error('--sticky-motion-pages requires the sticky-cross-all fixture')
     require(modes and len(set(modes)) == len(modes) and all(re.fullmatch('[a-z0-9_-]+', mode) for mode in modes),
             'no unique loaded recovery cases selected')
     cases, builds = {}, {}
@@ -512,7 +559,7 @@ def main():
         try:
             directory = args.root / mode
             builds[mode] = verify_build(args.root, directory)
-            result = verify_case(directory, builds[mode])
+            result = verify_case(directory, builds[mode], sticky_motion_pages=args.sticky_motion_pages)
         except (OSError, KeyError, TypeError, ValueError) as err:
             raise ValueError(f'{mode}: {err}') from err
         cases[mode] = result

@@ -68,6 +68,23 @@ class RecoveryTests(unittest.TestCase):
             "-operation", receipt_ids[0], "-operation", receipt_ids[1],
         ], capture_output=True, timeout=7, check=False)
 
+    def test_compact_receipt_capture_explicitly_selects_the_compact_reader(self):
+        args = SimpleNamespace(worldctl=Path("/tools/worldctl"), store=["http://127.0.0.1:2379"], store_tls_args=())
+        before, _ = self.snapshots()
+        inputs = ("hold", "resume")
+        receipt_ids = tuple(operation_id(before["entity"], input_id) for input_id in inputs)
+        for receipt, receipt_id in zip(before["receipts"], receipt_ids, strict=True):
+            receipt["id"] = receipt_id
+        result = SimpleNamespace(returncode=0, stdout=json.dumps(before).encode())
+        mesh = {"world": "isolated", "space": "overworld", "sticky_motion_pages": True}
+        with mock.patch("gateway_recovery_acceptance.subprocess.run", return_value=result) as run:
+            self.assertEqual(inspect(args, mesh, 7, inputs), before)
+        run.assert_called_once_with([
+            str(args.worldctl), "inspect-operations", "-world", "isolated", "-space", "overworld",
+            "-store", args.store[0], "-entity", "7", "-timeout", "5s", "-sticky-motion-pages",
+            "-operation", receipt_ids[0], "-operation", receipt_ids[1],
+        ], capture_output=True, timeout=7, check=False)
+
     def test_nonce_must_belong_to_this_run(self):
         with tempfile.TemporaryDirectory() as folder:
             marker = Path(folder, "fault-applied")

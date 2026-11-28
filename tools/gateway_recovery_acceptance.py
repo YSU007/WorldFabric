@@ -55,6 +55,8 @@ def inspect(args, mesh, player, ids):
     cmd = [str(args.worldctl), "inspect-operations", "-world", mesh["world"],
            "-space", mesh["space"], "-store", ",".join(args.store), "-entity", str(player),
            "-timeout", "5s", *args.store_tls_args]
+    if mesh.get("sticky_motion_pages") is True:
+        cmd.append("-sticky-motion-pages")
     for input_id in ids:
         cmd.extend(("-operation", operation_id(player, input_id)))
     try:
@@ -438,6 +440,8 @@ def configure(args, mesh):
         raise ValueError("--test-world must match the isolated mesh configuration")
     if not positive_int(mesh.get("member_lease_ttl")):
         raise ValueError("source stop acceptance needs a mesh with membership leases")
+    if type(mesh.get("sticky_motion_pages", False)) is not bool:
+        raise ValueError("sticky_motion_pages must be a boolean in the mesh configuration")
     assigned = [item for item in mesh["assignments"] if item["node"] == args.source]
     standby = [item for item in mesh.get("standby", []) if item["node"] == args.successor]
     if len(assigned) != 1 or len(standby) != 1 or assigned[0]["cell"] != standby[0]["cell"]:

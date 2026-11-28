@@ -61,7 +61,9 @@ def cleanup(token, volumes, evidence):
         (evidence / "cleanup.json").write_text(json.dumps(steps, indent=2) + "\n")
 
 
-def run_case(fixture, evidence, mode):
+def run_case(fixture, evidence, mode, *, sticky_motion_pages=False):
+    if sticky_motion_pages and mode != "sticky-cross-all":
+        raise ValueError("--sticky-motion-pages requires --mode sticky-cross-all")
     token = "dwe-loaded-recovery-" + uuid.uuid4().hex
     owner = f"{OWNER}={token}"
     data_volume, wal_volume = token + "-data", token + "-wal"
@@ -79,6 +81,8 @@ def run_case(fixture, evidence, mode):
         "--entrypoint", "/bin/sh", PYTHON, "-ec", ENTRYPOINT, "loaded-recovery",
         "--mode", mode, "--output", "/evidence",
     ]
+    if sticky_motion_pages:
+        argv.append("--sticky-motion-pages")
     (evidence / "command.json").write_text(json.dumps(argv, indent=2) + "\n")
     try:
         for name in volumes:
@@ -107,7 +111,11 @@ def main():
     parser.add_argument("--etcd", type=Path, required=True, help="Linux arm64 etcd extracted from the pinned image")
     parser.add_argument("--mode", choices=("pilot", "cross-all", "hotspot", "coupled-cross-all", "sticky-cross-all"),
                         required=True)
+    parser.add_argument("--sticky-motion-pages", action="store_true",
+                        help="use compact motion storage and marker delta in the sticky standby fixture")
     args = parser.parse_args()
+    if args.sticky_motion_pages and args.mode != "sticky-cross-all":
+        parser.error("--sticky-motion-pages requires --mode sticky-cross-all")
     src = args.source.resolve(strict=True)
     etcd = args.etcd.resolve(strict=True)
     driver = Path(__file__).resolve()
@@ -133,7 +141,7 @@ def main():
             for name in measured_scripts
         }
         (evidence / "build.json").write_text(json.dumps(metadata, indent=2) + "\n")
-        return run_case(fixture, evidence, args.mode)
+        return run_case(fixture, evidence, args.mode, sticky_motion_pages=args.sticky_motion_pages)
 
 
 if __name__ == "__main__":

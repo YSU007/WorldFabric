@@ -110,15 +110,20 @@ func (s *Store) InspectOperations(ctx context.Context, entityID foundation.Entit
 			if err != nil || (entry.Outcome != Legacy && !validName(string(entry.Owner))) {
 				return OperationInspection{}, fmt.Errorf("invalid stored operation receipt at selection %d", i+1)
 			}
-			receipt.Found, receipt.Revision, receipt.Outcome = true, entry.Revision, entry.Outcome
-			if entry.Outcome != Legacy {
-				receipt.Owner, receipt.Epoch = entry.Owner, entry.Epoch
-				receipt.Version, receipt.ViewVersion = entry.Version, entry.ViewVersion
-			}
+			receipt = receiptMetadata(entry)
 		}
 		inspection.Receipts[i] = receipt
 	}
 	return inspection, nil
+}
+
+func receiptMetadata(entry JournalEntry) InspectedReceipt {
+	receipt := InspectedReceipt{ID: entry.ID, Found: true, Revision: entry.Revision, Outcome: entry.Outcome}
+	if entry.Outcome != Legacy {
+		receipt.Owner, receipt.Epoch = entry.Owner, entry.Epoch
+		receipt.Version, receipt.ViewVersion = entry.Version, entry.ViewVersion
+	}
+	return receipt
 }
 
 func operationInspectionReadError(err error) error {

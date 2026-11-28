@@ -103,6 +103,24 @@ func testAuthorityEtcdSnapshotRestore(t *testing.T, verifiedWorkRows bool) {
 			config.RevisionHintedWorkRead = true
 		}
 	})
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	worldctl := filepath.Join(ha.work, "worldctl")
+	build := exec.CommandContext(ha.ctx, "go", "build", "-o", worldctl, "./cmd/worldctl")
+	build.Dir = root
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build worldctl: %v\n%s", err, output)
+	}
+	runCheckpoint := func(args ...string) {
+		t.Helper()
+		command := exec.CommandContext(ha.ctx, filepath.Join(root, "tools", "checkpoint.sh"), args...)
+		command.Env = append(os.Environ(), "ETCDCTL="+ha.etcdctl, "ETCDUTL="+etcdutl)
+		if output, err := command.CombinedOutput(); err != nil {
+			t.Fatalf("checkpoint %s: %v\n%s", args[0], err, output)
+		}
+	}
 	clusterID := ha.snapshotClusterID()
 	initial := ha.spawn(ha.west, "snapshot", -8)
 	initialView := ha.awaitView(ha.east, authorityRegion(-8), initial.Entity, -8, "", "")
@@ -142,11 +160,11 @@ func testAuthorityEtcdSnapshotRestore(t *testing.T, verifiedWorkRows bool) {
 	if verifiedWorkRows {
 		beforeBackup = failoverRecord(t, ha.ctx, originalStore, velocityRequest.Command.Target)
 	}
-	snapshot := filepath.Join(ha.work, "authority.db")
+	backup := filepath.Join(ha.work, "checkpoint")
+	snapshot := filepath.Join(backup, "snapshot.db")
+	checkpointStatus := filepath.Join(backup, "status.json")
 	saving := time.Now()
-	if _, err := ha.ctl(ha.ctx, ha.members[ha.leader()].clientURL, "snapshot", "save", snapshot); err != nil {
-		t.Fatal(err)
-	}
+	runCheckpoint("save", ha.members[ha.leader()].clientURL, backup)
 	if !time.Now().Before(due) {
 		t.Fatal("snapshot did not finish before the timer deadline")
 	}
@@ -169,6 +187,16 @@ func testAuthorityEtcdSnapshotRestore(t *testing.T, verifiedWorkRows bool) {
 	}
 
 	lost := ha.spawn(ha.west, "allocated-after-cut", -9)
+	lostEffect := haCommand(lost.Entity, "after-snapshot-new-entity", "after-cut", "acknowledged-after-new-entity")
+	requireAuthority(t, ha.awaitCommand(ha.west, lostEffect), lost.Entity, "west", lost.Epoch)
+	selections := []mesh.CommandRequest{movement, checkpoint, afterCut, lostEffect}
+	retained, missing := 2, 2
+	if verifiedWorkRows {
+		selections = append(selections, velocityRequest, stopRequest)
+		retained++
+		missing++
+	}
+	sourceReceipts := ha.readCheckpointReceipts(worldctl, "source-receipts.json", selections)
 
 	// Allocate new peer and client ports while the old cluster is still bound.
 	replacement := ha.reserveMembers("restore")
@@ -185,13 +213,11 @@ func testAuthorityEtcdSnapshotRestore(t *testing.T, verifiedWorkRows bool) {
 		if _, err := os.Stat(member.dataDir); !os.IsNotExist(err) {
 			t.Fatalf("restore target must be absent: %s: %v", member.dataDir, err)
 		}
-		command := exec.CommandContext(ha.ctx, etcdutl, "snapshot", "restore", snapshot,
-			"--data-dir", member.dataDir, "--name", member.name,
-			"--initial-advertise-peer-urls", member.peerURL,
-			"--initial-cluster", ha.bootstrap(), "--initial-cluster-token", ha.clusterToken())
-		if output, err := command.CombinedOutput(); err != nil {
-			t.Fatalf("restore %s: %v\n%s", member.name, err, output)
+		args := []string{"restore", snapshot, member.dataDir, member.name, member.peerURL, ha.bootstrap(), ha.clusterToken()}
+		if verifiedWorkRows {
+			args = append(args, "--bump-revision", "1000000")
 		}
+		runCheckpoint(args...)
 	}
 	for i := range ha.members {
 		ha.startMember(i, "restored")
@@ -200,7 +226,12 @@ func testAuthorityEtcdSnapshotRestore(t *testing.T, verifiedWorkRows bool) {
 	if restoredClusterID := ha.snapshotClusterID(); restoredClusterID == clusterID {
 		t.Fatal("snapshot restore reused the old etcd cluster identity")
 	}
+	restoredReceipts := ha.readCheckpointReceipts(worldctl, "restored-receipts.json", selections)
+	ha.checkCheckpointReceipts(root, checkpointStatus, sourceReceipts, restoredReceipts, retained, missing, verifiedWorkRows)
 	store := ha.authorityStore()
+	if _, err := store.Get(ha.ctx, lost.Entity); !errors.Is(err, authority.ErrNotFound) {
+		t.Fatalf("entity created after the snapshot exists in the restored timeline: %v", err)
+	}
 	if verifiedWorkRows {
 		// Neither Worker has attached to the restored cluster at this point.
 		restoredMotion = failoverRecord(t, ha.ctx, store, velocityRequest.Command.Target)
@@ -262,7 +293,7 @@ func testAuthorityEtcdSnapshotRestore(t *testing.T, verifiedWorkRows bool) {
 			checkpointEntries++
 		case "command:" + movement.ID:
 			movementEntries++
-		case "command:" + afterCut.ID:
+		case "command:" + afterCut.ID, "command:" + lostEffect.ID:
 			return fmt.Errorf("journal exposed a command after the restored cut")
 		}
 		if verifiedWorkRows && entry.Entity == restoredMotion.Authority.Entity {

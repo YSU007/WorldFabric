@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -29,7 +30,7 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, output, diagnostics io.Writer) error {
-	const usage = "usage: worldctl (journal | reserve-entity-ids | inspect-migration | inspect-operations | inspect-placement) -world WORLD -space SPACE -store URL[,URL]"
+	const usage = "usage: worldctl (journal | reserve-entity-ids | inspect-migration | inspect-operations | inspect-placement | inspect-receipts) -world WORLD -space SPACE -store URL[,URL]"
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
@@ -45,6 +46,7 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	var afterEntity, floor, id uint64
 	var migrationID string
 	var operationIDs []string
+	var receiptSelections []authority.ReceiptSelection
 	switch subcommand {
 	case "journal":
 		flags.Int64Var(&after.Revision, "after", 0, "last successfully consumed KV revision")
@@ -65,6 +67,19 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 				return fmt.Errorf("operation inspection supports up to %d command IDs", authority.MaxInspectedOperations)
 			}
 			operationIDs = append(operationIDs, value)
+			return nil
+		})
+	case "inspect-receipts":
+		flags.Func("receipt", "exact ENTITY:OPERATION_ID (repeatable)", func(value string) error {
+			if len(receiptSelections) == authority.MaxInspectedOperations {
+				return fmt.Errorf("receipt inspection supports up to %d selections", authority.MaxInspectedOperations)
+			}
+			entityID, operationID, separated := strings.Cut(value, ":")
+			parsed, err := strconv.ParseUint(entityID, 10, 64)
+			if !separated || err != nil || parsed == 0 || operationID == "" {
+				return errors.New("receipt selection must be ENTITY:OPERATION_ID")
+			}
+			receiptSelections = append(receiptSelections, authority.ReceiptSelection{Entity: foundation.EntityID(parsed), ID: operationID})
 			return nil
 		})
 	default:
@@ -89,6 +104,7 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 		(subcommand == "reserve-entity-ids" && floor == 0) ||
 		(subcommand == "inspect-migration" && (id == 0 || migrationID == "")) ||
 		(subcommand == "inspect-operations" && (id == 0 || len(operationIDs) == 0)) ||
+		(subcommand == "inspect-receipts" && len(receiptSelections) == 0) ||
 		(subcommand == "inspect-placement" && id == 0) {
 		return errors.New("invalid worldctl arguments")
 	}
@@ -130,6 +146,16 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 			return err
 		}
 		return encoder.Encode(status)
+	case "inspect-receipts":
+		status, err := store.InspectReceipts(ctx, receiptSelections)
+		if err != nil {
+			return err
+		}
+		return encoder.Encode(struct {
+			World string `json:"world"`
+			Space string `json:"space"`
+			authority.ReceiptInspection
+		}{World: *world, Space: *space, ReceiptInspection: status})
 	case "inspect-migration":
 		status, err := store.InspectMigration(ctx, foundation.EntityID(id), migrationID)
 		if err != nil {

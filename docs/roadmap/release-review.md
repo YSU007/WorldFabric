@@ -114,3 +114,5 @@
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)
 
 - SLG 可选择 V3 事件工作缓存和到期跨区移交的快速准备路径。真实进程验证离线切换后继续执行原持久行军，组合构建通过全量普通和竞态回归。独立中档对照记录了读取、移交和可见抵达量。两项配置默认关闭。 [缓存](../benchmark/phase-9-event-timer-work-cache.md) · [移交](../benchmark/phase-9-direct-event-timer-transfer.md) · [组合回归](../benchmark/phase-9-event-timer-combined-native.txt)
+
+- V3 缓存与快速移交的标准 SLG 组合建档完成。最慢 Worker 为 3.216 Hz，固定供给只完成首轮。精确返回中的终态静止行占 97.0259%，这一读取类别及逐实体移交成本仍待降低。 [标准档证据](../benchmark/phase-9-linux-slg-standard-combined.md)

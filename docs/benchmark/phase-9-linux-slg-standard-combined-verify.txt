@@ -1,0 +1,61 @@
+spawned 110000 discover=1, spawn_city=50000, spawn_resource=50000, spawn_troop=10000
+aggregate schedule {"started": 2, "missed": 1, "interrupted": 1, "overran_slot": 2} completed 1
+march attempts 11498 errors 8 arrivals 6119 pending 5371
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 1667, 1: 1667, 2: 1666} captures 1
+arrival polls 10000
+node-0 3.883113110 Hz, 698 successful ticks, 0 failed ticks
+node-1 3.215525086 Hz, 578 successful ticks, 0 failed ticks
+node-2 3.426972958 Hz, 616 successful ticks, 0 failed ticks
+node-3 3.243429184 Hz, 583 successful ticks, 0 failed ticks
+node-4 3.349082662 Hz, 602 successful ticks, 0 failed ticks
+node-5 3.393576635 Hz, 610 successful ticks, 0 failed ticks
+node-6 3.454847630 Hz, 621 successful ticks, 0 failed ticks
+node-7 3.861047962 Hz, 694 successful ticks, 0 failed ticks
+slowest 3.215525086 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 97af00b6c20eda76cc1cac268686c8e79cdc270c28344dd1dcd484925e6c6032
+bot-schedule.json 1380cecae18bb503bb9f32370836583b57826a15a84fd0d9a8f31572f56d6840
+worker-cadence.json 6431fabe42ea7c5566a44cabf7c86af2a750d0be756082dac8b153b4665b4546
+worker-ticks.jsonl f90f35d6d6ff85fc8429edfe15b8d964a53af0b935420b98683a82401950a2d6
+etcd-layout.json 780ba22f5770301facf819021760d54ecbad188d1953edc4acae10aee1d4f6c9
+resource-samples.jsonl 4ba708f72f01a9271ce0abe83c32b725c3c6ae7084e3ddeb9c8e801b6bdc1cdf
+resource-observation.json 32b2a503317042716b90b635c33ea77f95d2e1590183dd83b63491babd351fc1
+same-window worker marker totals
+work_tick_items:canonical_requested_keys 735518
+work_tick_items:canonical_requests 10909
+work_tick_items:canonical_settled_stationary_rows 713643
+work_tick_items:canonical_values 735518
+work_tick_items:marker_rows 68839199
+work_tick_items:timer_rows_cached 1672636
+work_tick_items:timer_rows_reused 1661202
+work_tick_marker_delta:attempted_reads 5006
+work_tick_marker_delta:changed_rows 19309
+work_tick_marker_delta:departure_checks 6714
+work_tick_marker_delta:departures_proved_absent 6714
+work_tick_marker_delta:fallback_reads 0
+work_tick_marker_delta:full_rows 0
+work_tick_marker_delta:proved_reads 5006
+process sample status captured recorded 12 targets
+bot {'max_rss_bytes': 143785984, 'observed_cpu_ns': 6060000000, 'samples': 89}
+capacity-0 {'max_rss_bytes': 480550912, 'observed_cpu_ns': 137440000000, 'samples': 89}
+capacity-1 {'max_rss_bytes': 486297600, 'observed_cpu_ns': 140210000000, 'samples': 89}
+capacity-2 {'max_rss_bytes': 487706624, 'observed_cpu_ns': 151380000000, 'samples': 89}
+node-0 {'max_rss_bytes': 348377088, 'observed_cpu_ns': 83230000000, 'samples': 89}
+node-1 {'max_rss_bytes': 125083648, 'observed_cpu_ns': 69970000000, 'samples': 89}
+node-2 {'max_rss_bytes': 122167296, 'observed_cpu_ns': 70090000000, 'samples': 89}
+node-3 {'max_rss_bytes': 122384384, 'observed_cpu_ns': 70820000000, 'samples': 89}
+node-4 {'max_rss_bytes': 119791616, 'observed_cpu_ns': 70250000000, 'samples': 89}
+node-5 {'max_rss_bytes': 128077824, 'observed_cpu_ns': 69680000000, 'samples': 89}
+node-6 {'max_rss_bytes': 127922176, 'observed_cpu_ns': 71040000000, 'samples': 89}
+node-7 {'max_rss_bytes': 123604992, 'observed_cpu_ns': 72460000000, 'samples': 89}
+round=0 start_delay_ms=0.181292 elapsed_ms=159303.147081
+  launch elapsed_ms=140613.834890 planned=10000 attempts=10000 confirmed=10000 errors=0 arrivals=0 overdue_observed=0
+  poll elapsed_ms=16136.515506 planned=10000 attempts=10000 confirmed=10000 errors=0 arrivals=6119 overdue_observed=37
+  cameras elapsed_ms=2551.924059 planned=5001 attempts=5001 confirmed=5001 errors=0 arrivals=0 overdue_observed=0
+round=1 start_delay_ms=99303.330748 elapsed_ms=20697.594597
+  launch elapsed_ms=20696.988597 planned=6119 attempts=1498 confirmed=1490 errors=8 arrivals=0 overdue_observed=0
+observed arrivals=6119; pending=5371; overdue=37
+official combined gate exit 1
+independent exact value and marker recheck {'canonical_settled_stationary_rows': 713643, 'canonical_values': 735518, 'timer_rows_reused': 1661202}
+terminal stationary exact value percentage 97.02590555
+scalar handoffs 6740, mean milliseconds 287.411681

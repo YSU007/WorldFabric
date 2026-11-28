@@ -1471,3 +1471,16 @@
 | Known Limitations | 提示在现有缓存有效期内且目标属于配置入口列表时可被使用。 |
 | Risks | 提示失效会增加一次入口尝试，原路由重试继续生效。 |
 | Next Phase | 用本机正式窗口测量提交、工作读和到期移交。 |
+
+### Phase 9 · 标准 SLG 组合容量
+
+| 项 | 结果 |
+|---|---|
+| Completed | 本机建档 110,000 实体并完成正式 180 秒窗口。 |
+| Code Changes | 新增终态、静止、无计时器的规范行精确读取计数，保留实际构建提交。 |
+| Architecture Decisions | 该统计每次读取，不改变缓存许可或规范记录的写入。 |
+| Test Results | 窗口内 Worker Tick 失败为零，标记尝试全部获得同修订证明。 |
+| Benchmark Results | 最慢 Worker 为 3.216 Hz。735,518 个返回值中 713,643 次命中终态静止记录。 [标准档](../benchmark/phase-9-linux-slg-standard-combined.md) |
+| Known Limitations | 固定供给完成三轮中的一轮，频率低于 18 Hz。物理节点未运行。 |
+| Risks | 实体任务和 Bot 行军提交仍有显著延迟。终态静止行的 marker 写入契约需要新版本。 |
+| Next Phase | 分别验证终态缓存、标记 Watch 和权威移交事务的改进。 |

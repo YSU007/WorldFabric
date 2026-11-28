@@ -206,3 +206,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [持久 SLG 定时器工作缓存](phase-9-event-timer-work-cache.md)。中档样本两组均完成固定供给，启用组规范读取键降至 1,665,638。
 
 - [到期定时器直接准备移交](phase-9-direct-event-timer-transfer.md)。中档两组移交次数相同，启用组移交均值降至 28.127 ms。
+
+- [标准 SLG 的 V3 定时器缓存与快速移交组合](phase-9-linux-slg-standard-combined.md)

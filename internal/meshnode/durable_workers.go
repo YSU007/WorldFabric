@@ -57,7 +57,17 @@ func (n *Node) runTickJobs(ctx context.Context, records []authority.Record, jobs
 		return err
 	}
 	run := func(job int) (int64, error) { return 0, runSingle(jobs[job]) }
-	if pass&tickMotion != 0 && n.config.DurableHandoffBatch && countJobs != 0 {
+	if pass&tickEvents != 0 && n.config.DurableEventTimerCohorts && countJobs != 0 {
+		tasks := n.groupDueTimerHandoffs(records, jobs, now)
+		countJobs = len(tasks)
+		run = func(job int) (int64, error) {
+			task := tasks[job]
+			if task.cell != "" {
+				return 0, n.runDueTimerCohort(ctx, records, task, now)
+			}
+			return 0, runSingle(task.indices[0])
+		}
+	} else if pass&tickMotion != 0 && n.config.DurableHandoffBatch && countJobs != 0 {
 		tasks := n.groupTickHandoffs(records, jobs, now)
 		countJobs = len(tasks)
 		run = func(job int) (int64, error) {

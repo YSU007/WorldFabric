@@ -79,6 +79,16 @@ func (n *Node) authorityHandlers(mux *http.ServeMux) {
 			writeResult(w, mesh.Empty{}, n.acceptFinalizeMotionBatch(r.Context(), request))
 		}
 	})
+	serveCohort := func(path string, stage authority.Stage) {
+		mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
+			var request mesh.TimerHandoffCohortNotice
+			if readRequest(w, r, n.config.Secret, &request) {
+				writeResult(w, mesh.Empty{}, n.acceptDueTimerCohort(r.Context(), request, stage))
+			}
+		})
+	}
+	serveCohort(dueTimerCohortReadyPath, authority.TargetReady)
+	serveCohort(dueTimerCohortActivatePath, authority.Committed)
 	mux.HandleFunc("POST "+activateBatchPath, func(w http.ResponseWriter, r *http.Request) {
 		var request mesh.MigrationBatchNotice
 		if readRequest(w, r, n.config.Secret, &request) {

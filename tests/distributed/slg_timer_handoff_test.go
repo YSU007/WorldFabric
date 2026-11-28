@@ -231,6 +231,7 @@ func assertTimerHandoffWriterFenced(t *testing.T, ctx context.Context, store *au
 type timerHandoffMatch struct {
 	entity    foundation.EntityID
 	operation string
+	width     int // zero uses the scalar case
 }
 
 type timerHandoffProof struct {
@@ -277,8 +278,20 @@ func startTimerHandoffGate(t *testing.T, upstream string, config mesh.Config) *t
 				http.Error(w, "invalid etcd transaction in timer fixture", http.StatusBadRequest)
 				return
 			}
-			if len(records) != 1 || records[0].Authority.Entity != match.entity || records[0].Migration.Stage != authority.Committed ||
-				records[0].Migration.Key == nil || records[0].Migration.Key.ID != match.operation {
+			width := max(1, match.width)
+			var matched *authority.Record
+			if len(records) == width {
+				for i := range records {
+					record := &records[i]
+					if record.Authority.Entity == match.entity && record.Migration != nil &&
+						record.Migration.Stage == authority.Committed && record.Migration.Key != nil &&
+						record.Migration.Key.ID == match.operation {
+						matched = record
+						break
+					}
+				}
+			}
+			if matched == nil {
 				reverse.ServeHTTP(w, r)
 				return
 			}
@@ -298,7 +311,7 @@ func startTimerHandoffGate(t *testing.T, upstream string, config mesh.Config) *t
 			}
 			if response.Code == http.StatusOK && json.Unmarshal(response.Body.Bytes(), &result) == nil && result.Succeeded &&
 				result.Header.Revision > 0 && confirmed.CompareAndSwap(false, true) {
-				gate.committed <- timerHandoffProof{record: records[0], revision: result.Header.Revision, at: time.Now()}
+				gate.committed <- timerHandoffProof{record: *matched, revision: result.Header.Revision, at: time.Now()}
 				select {
 				case <-r.Context().Done():
 					close(gate.abandoned)

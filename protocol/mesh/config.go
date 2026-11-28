@@ -98,6 +98,7 @@ type Config struct {
 	EventWorkMarkerDepartures bool `json:"event_work_marker_departures,omitempty"`
 	EventWorkMarkerWatch      bool `json:"event_work_marker_watch,omitempty"`
 	DurableEventTimerTransfer bool `json:"durable_event_timer_transfer,omitempty"`
+	DurableEventTimerCohorts  bool `json:"durable_event_timer_cohorts,omitempty"`
 	EtcdLeaderReadPreference  bool `json:"etcd_leader_read_preference,omitempty"`
 	EventAnchoredPlans        bool `json:"event_anchored_plans,omitempty"`
 	DurableMotionAckVelocity  bool `json:"durable_motion_ack_velocity,omitempty"`
@@ -189,6 +190,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.DurableEventTimerTransfer && c.SimulationMode != simulation.EventDriven {
 		return nil, errors.New("durable_event_timer_transfer requires EventDriven simulation")
+	}
+	if c.DurableEventTimerCohorts && (!c.DurableEventTimerTransfer || !c.EventDeadlineWorkIndex) {
+		return nil, errors.New("durable_event_timer_cohorts requires durable_event_timer_transfer and event_deadline_work_index")
 	}
 	if c.EventAnchoredPlans && c.SimulationMode != simulation.EventDriven {
 		return nil, errors.New("event_anchored_plans requires EventDriven simulation")

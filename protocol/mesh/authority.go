@@ -48,3 +48,16 @@ type FinalizeMotionBatchNotice struct {
 	MigrationBatchNotice
 	PrepareRevision int64 `json:"prepare_revision"`
 }
+
+// TimerHandoffCohortNotice identifies original timer operations staged by one
+// source. Peer input is checked against durable timer and migration proofs.
+type TimerHandoffCohortNotice struct {
+	Source Identity             `json:"source"`
+	Moves  []TimerHandoffNotice `json:"moves"`
+}
+
+type TimerHandoffNotice struct {
+	MigrationNotice
+	OperationID string `json:"operation_id"`
+	Digest      string `json:"digest"`
+}

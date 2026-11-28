@@ -37,11 +37,11 @@ type eventMarkerRead struct {
 }
 
 func (w *WorkIndex) readEventMarkerDelta(ctx context.Context, prefix string, node foundation.NodeID, stats *WorkTickSampleStats) (eventMarkerRead, error) {
-	return w.readWorkMarkerDelta(ctx, prefix, node, w.eventMarkers.Load(), stats, true)
+	return w.readWorkMarkerDelta(ctx, prefix, node, w.eventMarkers.Load(), stats, true, nil)
 }
 
 func (w *WorkIndex) readWorkMarkerDelta(ctx context.Context, prefix string, node foundation.NodeID,
-	base *eventWorkMarkers, stats *WorkTickSampleStats, eventDepartures bool,
+	base *eventWorkMarkers, stats *WorkTickSampleStats, eventDepartures bool, prefetch []string,
 ) (eventMarkerRead, error) {
 	if base == nil || base.node != node {
 		return eventMarkerRead{}, nil
@@ -61,6 +61,11 @@ func (w *WorkIndex) readWorkMarkerDelta(ctx context.Context, prefix string, node
 		keys = append(keys, probe.key)
 	}
 	stats.MarkerDepartureChecks += len(probes)
+	if len(prefetch) != 0 {
+		keys = append(keys, prefetch...)
+		stats.MarkerPrefetchAttempts++
+		stats.MarkerPrefetchRequested += len(prefetch)
+	}
 	started := time.Now()
 	snapshot, err := backend.ListPrefixChanges(ctx, prefix, base.revision, maxEventMarkerChanges, keys)
 	stats.MarkerRead += time.Since(started)

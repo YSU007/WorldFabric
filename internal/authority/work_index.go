@@ -146,6 +146,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	var fused fusedWorkSnapshot
 	var markerDelta eventMarkerRead
+	var prefetchKeys []string
 	var prior *workCache
 	var err error
 	trackHot := tickTopology != nil && tickTopology.fuse
@@ -174,7 +175,15 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		fused, err = w.readFusedWork(ctx, prefix, tickTopology, prior, stats)
 		if err == nil && fused.revision == 0 && stickyBase != nil && prior != nil &&
 			prior.node == node && len(prior.hot) > maxFusedWorkHot {
-			markerDelta, err = w.readWorkMarkerDelta(ctx, prefix, node, stickyBase, stats, false)
+			if tickTopology.stickyMarkerPrefetch && stickyBase.rows != nil && stickyBase.clusterID != 0 &&
+				stickyBase.clusterID == prior.clusterID {
+				hot := prior.hot[:min(maxStickyMarkerPrefetch, len(prior.hot))]
+				prefetchKeys = make([]string, len(hot))
+				for i, id := range hot {
+					prefetchKeys[i] = s.recordKey(id)
+				}
+			}
+			markerDelta, err = w.readWorkMarkerDelta(ctx, prefix, node, stickyBase, stats, false, prefetchKeys)
 		}
 	}
 	values, revision := fused.markers, fused.revision
@@ -319,6 +328,15 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			return WorkSnapshot{}, err
 		}
 	}
+	prefetchProved := markerDelta.proved && clusterID != 0 && len(prefetchKeys) != 0
+	if prefetchProved {
+		var reused int
+		exact, reused, err = s.loadStickyPrefetchedRows(&result, exact, markerDelta.snapshot, prefetchKeys, next, markers, tickTopology.actor)
+		if err != nil {
+			return WorkSnapshot{}, err
+		}
+		stats.MarkerPrefetchReused = reused
+	}
 	readExact := backend.GetMany
 	if clusterID != 0 {
 		readExact = func(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
@@ -342,7 +360,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		if tickTopology != nil && len(exact) != 0 {
 			lastKey := s.recordKey(result.Indexed[exact[len(exact)-1]])
 			readExact = tickTopology.captureFinalBatch(readExact, lastKey)
-		} else if (trackMarkers || clusterID != 0) && markerDelta.proved {
+		} else if !prefetchProved && (trackMarkers || clusterID != 0) && markerDelta.proved {
 			// With no exact rows needed, the marker proof already has both controls.
 			if err := tickTopology.captureMarkerControls(markerDelta.snapshot.Exact, markerDelta.snapshot.Revision); err != nil {
 				return WorkSnapshot{}, err
@@ -449,31 +467,39 @@ func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices 
 			if record.Authority.Entity != id || (old != nil && record.Revision <= old.revision) {
 				return ErrWorkIndexSchema
 			}
-			if forMotion && !record.Deleted && record.Authority.Node == node && record.State.Velocity != (foundation.Vec2{}) {
-				record = s.captureMotion(record, value.Key)
-			}
-			marker := markers[id]
-			if next != nil {
-				if stableWorkRow(record, node) ||
-					(next.timerProofs && stationaryTimerWorkRow(record, node)) ||
-					(next.settledProofs && record.Authority.Incarnation == next.incarnation && settledStationaryWorkRow(record, node)) {
-					if markers == nil || record.Revision <= marker {
-						entry := cachedWorkRow{record: record, size: len(value.Data), marker: marker}
-						if next.remember(id, entry) {
-							record = entry.clone()
-						}
-					}
-				} else if next.trackHot && len(next.hot) <= maxFusedWorkHot {
-					next.hot = append(next.hot, id)
-				}
-			}
-			result.Records[idx] = record
+			result.Records[idx] = s.admitWorkRecord(record, value, next, markers, node, forMotion)
 		}
 		if cursor != len(rows) {
 			return ErrWorkIndexSchema
 		}
 	}
 	return nil
+}
+
+func (s *Store) admitWorkRecord(record Record, row authoritykv.Value, next *workCache,
+	markers map[foundation.EntityID]int64, node foundation.NodeID, forMotion bool,
+) Record {
+	if forMotion && !record.Deleted && record.Authority.Node == node && record.State.Velocity != (foundation.Vec2{}) {
+		record = s.captureMotion(record, row.Key)
+	}
+	if next == nil {
+		return record
+	}
+	id := record.Authority.Entity
+	if stableWorkRow(record, node) ||
+		(next.timerProofs && stationaryTimerWorkRow(record, node)) ||
+		(next.settledProofs && record.Authority.Incarnation == next.incarnation && settledStationaryWorkRow(record, node)) {
+		marker := markers[id]
+		if markers == nil || record.Revision <= marker {
+			entry := cachedWorkRow{record: record, size: len(row.Data), marker: marker}
+			if next.remember(id, entry) {
+				return entry.clone()
+			}
+		}
+	} else if next.trackHot && len(next.hot) <= maxFusedWorkHot {
+		next.hot = append(next.hot, id)
+	}
+	return record
 }
 
 func readWorkRows(ctx context.Context, read readWorkBatch, keys []string) ([]authoritykv.Value, error) {

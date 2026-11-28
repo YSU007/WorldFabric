@@ -1,0 +1,23 @@
+Exact commit 1fc11c1895fca794e3a9fc4a5fe63bef354bccc7
+
+1fc11c1895fca794e3a9fc4a5fe63bef354bccc7
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+{"health":"true","reason":""}
+=== RUN   TestNativeActiveSpatialPlacementProof
+    placement_test.go:201: canonical revision 5 and topology revision 4 prove spatial Cell "east"
+    placement_test.go:232: native owner changed to replacement at epoch 2 while west geometry remained 1
+=== RUN   TestNativeActiveSpatialPlacementProof/catalog
+--- PASS: TestNativeActiveSpatialPlacementProof (0.23s)
+    --- PASS: TestNativeActiveSpatialPlacementProof/catalog (0.13s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.490s
+
+Package race and vet
+ok  	distributed_world_engine/internal/authority	7.451s
+ok  	distributed_world_engine/internal/authoritykv	24.722s
+ok  	distributed_world_engine/internal/meshnode	8.633s
+ok  	distributed_world_engine/internal/profilemesh	2.670s

@@ -150,3 +150,5 @@
 - MMO Gateway 可显式启用读条件结算。真实进程覆盖仅西侧入口、提交到东侧权威、攻击者迁移后回执重放。原生 etcd 覆盖成功响应丢失及目标仅更新一次。 [跨权威结算](../protocols/conditioned-settlement.md)
 
 - SLG 研究分支的有界期限流水线已通过同构建中档对照。三窗口组保持 19.922 Hz 和零应用错误，结算后的观察与排队情况单独采样。标准档有 47.358692% 定时信号遇到窗口上限，正式窗未通过。运行路径仍选用标量 V5。 [中档结果](../benchmark/phase-9-slg-deadline-pipeline-medium.md) · [标准档结果](../benchmark/phase-9-slg-deadline-pipeline-standard.md)
+
+- 持久空间候选目录原型在独立研究分支通过原生 etcd 分页、迁移和删除验证。目录显式刷新，当前持久 Worker 仍使用原权威路由。 [范围与升级条件](../architecture/durable-independent-placement.md)

@@ -59,4 +59,4 @@ done
 python3 -B "$source_dir/tools/verify_loaded_recovery.py" "$test_dir/raw" "$test_dir/verified.json" cross-all hotspot
 ~~~
 
-`internal/gateway`、`internal/profilemesh` 和围栏验证工具均通过普通与竞态测试。75 个 Python 工具测试通过。 [实际输出](phase-9-linux-loaded-recovery-verify.txt)
+全库普通与竞态测试、`go vet`、75 个 Python 工具测试以及 Go 1.23 短测试均通过。首次 Go 1.23 检查继承了 Go 1.27 的工具链目录，重跑使用对应版本的工具目录。 [实际输出](phase-9-linux-loaded-recovery-verify.txt)

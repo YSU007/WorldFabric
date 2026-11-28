@@ -99,4 +99,6 @@
 
 - 同一规模的 Linux 普通卷故障场景验证真实 Worker 强制终止后保留原 Gateway 会话，两组恢复上界分别为 4.501 秒和 4.964 秒。故障前回执均保留，旧写入被拒绝。Bot 分别记录 19 和 95 个错误。相邻 Worker 的跨区移交受阻，同 Cell 运动持续。独立物理故障域和部署环境的恢复目标仍待验收。 [带压恢复证据](../benchmark/phase-9-linux-loaded-recovery-results.md)
 
+- Linux 普通卷的 10,000 实体 MMO 档未通过容量门槛。两个 2 GiB 配额窗口均出现拒写，4 GiB 的临时配额窗口仍有 7 个超时隙，最慢 Worker 为 12.616 Hz。 [10,000 实体档容量](../benchmark/phase-9-linux-10k-mmo.md)
+
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)

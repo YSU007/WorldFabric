@@ -174,3 +174,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [Linux 回环 WAL 介质与普通卷长窗口](phase-9-wal-media-results.md)。三投票成员全程同一后端卷类型，比较 Btrfs 与 tmpfs 的 WAL，同步记录等量发压与普通卷的多边界、集中热点容量。
 
 - [Linux 普通卷的带压原会话恢复](phase-9-linux-loaded-recovery-results.md)。八 Worker 的两组 MMO 故障试验记录 4.501 秒和 4.964 秒的原会话恢复上界，以及背景请求错误、权威回执和旧写入围栏。
+
+- [Linux 普通卷 10,000 实体 MMO 容量](phase-9-linux-10k-mmo.md)。三个 120 秒窗口记录默认配额拒写、历史保留及放宽临时配额后的持续 Tick 瓶颈，保留缺发和失败结果。

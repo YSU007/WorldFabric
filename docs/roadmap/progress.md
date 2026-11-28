@@ -1198,3 +1198,16 @@
 | Known Limitations | 样本限于同一物理主机。故障源的邻接 Worker 继续提交本地运动，部分 Tick 的跨区移交失败。 |
 | Risks | 失联目标的移交重试拖延邻接 Cell 的完整 Tick。备用容量、真实网络和磁盘延迟会影响恢复。 |
 | Next Phase | 扩大本机容量档位，保留独立物理故障域验收。 |
+
+### Phase 9 · Linux 普通卷 10,000 实体 MMO
+
+| 项 | 结果 |
+|---|---|
+| Completed | 在八 Worker、三投票成员上执行三组 10,000 实体、1,000 玩家和 1,000 观察者的持久 MMO 窗口。 |
+| Code Changes | 容量工具增加固定档位和显式临时配额。更新 Go 1.23、全库竞态与原生分布式回归证据。 |
+| Architecture Decisions | 保留 120 秒、5 秒间距、18 Hz 与 250 ms 的门槛。单独控制历史保留和后端配额。 |
+| Test Results | 全量普通、竞态、静态检查、最低工具链短测试和 75 个 Python 工具测试通过。 |
+| Benchmark Results | 三组均低于门槛。两组 2 GiB 触发拒写，4 GiB 组无配额告警，最慢 Worker 仍为 12.616 Hz。 [原始观察和命令](../benchmark/phase-9-linux-10k-mmo.md) |
+| Known Limitations | 本机三投票进程共享物理故障域。较大规模出现超时隙及未发请求。 |
+| Risks | 热记录超出融合读取预算时需要多次串行读。默认历史增长可耗尽后端配额。 |
+| Next Phase | 在隔离分支验证超过融合预算的同修订补读。 |

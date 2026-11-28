@@ -42,12 +42,17 @@ class CapacityResourceTests(unittest.TestCase):
                 urls = capacity.start_etcd(stack, "etcd", root, root,
                                            [f"127.0.0.1:{2400+i}" for i in range(3)],
                                            [f"127.0.0.1:{2500+i}" for i in range(3)],
-                                           retention_seconds=60, gomaxprocs=2, targets=targets)
+                                           retention_seconds=60, gomaxprocs=2, targets=targets,
+                                           quota_backend_bytes=4 << 30)
             self.assertEqual([limit for _, limit in invocations], ["2"] * 3)
             self.assertTrue(all("--auto-compaction-retention" in command for command, _ in invocations))
+            self.assertEqual([command[command.index("--quota-backend-bytes") + 1] for command, _ in invocations],
+                             [str(4 << 30)] * 3)
             self.assertEqual([target.endpoint for target in targets], urls)
             self.assertEqual([target.process.pid for target in targets], [11, 12, 13])
-            self.assertEqual(len(json.loads((root / "etcd-layout.json").read_text())["configured_members"]), 3)
+            layout = json.loads((root / "etcd-layout.json").read_text())
+            self.assertEqual(len(layout["configured_members"]), 3)
+            self.assertEqual(layout["quota_backend_bytes"], 4 << 30)
 
     def test_sample_arguments_are_opt_in_with_a_low_rate_floor(self):
         parser = argparse.ArgumentParser()

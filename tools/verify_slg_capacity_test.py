@@ -225,6 +225,12 @@ class SLGCapacityTest(unittest.TestCase):
                          [*base, flag, "2"])
         with self.assertRaisesRegex(ValueError, f'{flag} requires V5'):
             driver.slg_capacity_args('intermediate', event_deadline_pipeline_windows=2)
+        selective = "--event-deadline-pipeline-selective"
+        self.assertEqual(driver.slg_capacity_args('intermediate', **support, event_deadline_pipeline_windows=2,
+                                                   event_deadline_pipeline_selective=True),
+                         [*base, flag, "2", selective])
+        with self.assertRaisesRegex(ValueError, f'{selective} requires'):
+            driver.slg_capacity_args('intermediate', **support, event_deadline_pipeline_selective=True)
 
         with tempfile.TemporaryDirectory() as tmp:
             capacity = Path(tmp)
@@ -256,6 +262,17 @@ class SLGCapacityTest(unittest.TestCase):
             write([valid[0], sample(70, 101, 1)])
             with self.assertRaisesRegex(ValueError, 'pipeline completion disagrees'):
                 verify.check_deadline_pipeline(capacity, 10, 110, workers, 2)
+
+            write(valid)
+            with self.assertRaisesRegex(ValueError, 'invalid pipeline admission'):
+                verify.check_deadline_pipeline(capacity, 10, 110, workers, 2, selective=True)
+            for index, row in enumerate(valid):
+                row['event_deadline_pipeline']['canonical_rows_suppressed'] = index * 7
+            write(valid)
+            with self.assertRaisesRegex(ValueError, 'selective omissions observed'):
+                verify.check_deadline_pipeline(capacity, 10, 110, workers, 2)
+            counts = verify.check_deadline_pipeline(capacity, 10, 110, workers, 2, selective=True)['workers'][worker]['counters']
+            self.assertEqual(counts['canonical_rows_suppressed'], 7)
 
     def test_exact_setup_cameras_and_march_conservation_for_both_presets(self):
         for size, static, troops in (('intermediate', 10000, 1000), ('standard', 100000, 10000)):

@@ -108,7 +108,7 @@ _OPTIONAL_COUNTS = {
     },
     **{
         f'dwe_world_event_deadline_pipeline_total{{kind="{kind}"}}': ("event_deadline_pipeline", kind)
-        for kind in DEADLINE_PIPELINE_KINDS
+        for kind in DEADLINE_PIPELINE_KINDS + ("canonical_rows_suppressed",)
     },
     **{
         f'dwe_world_event_deadline_pipeline_{family}{{kind="{kind}"}}': ("event_deadline_pipeline_" + family, kind)

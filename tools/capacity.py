@@ -129,6 +129,8 @@ def mesh_config(count, scenario, args):
                     config["event_deadline_work_index"] = True
                     if pipeline_windows := getattr(args, "event_deadline_pipeline_windows", 0):
                         config["event_deadline_pipeline_windows"] = pipeline_windows
+                        if getattr(args, "event_deadline_pipeline_selective", False):
+                            config["event_deadline_pipeline_selective"] = True
         if getattr(args, "event_work_marker_watch", False):
             config["event_work_marker_watch"] = True
     if scenario == "slg" and getattr(args, "durable_event_timer_transfer", False):
@@ -345,6 +347,8 @@ def run_case(args, scenario, workers, binaries):
                     report["event_deadline_work_index"] = True
                     if pipeline_windows := settings.get("event_deadline_pipeline_windows"):
                         report["event_deadline_pipeline_windows"] = pipeline_windows
+                        if settings.get("event_deadline_pipeline_selective"):
+                            report["event_deadline_pipeline_selective"] = True
                 if settings.get("durable_event_timer_transfer"):
                     report["durable_event_timer_transfer"] = True
                     if settings.get("durable_event_timer_activation"):
@@ -431,6 +435,8 @@ def main():
                         help="reuse verified SLG timer rows (requires --event-work-marker-delta)")
     parser.add_argument("--event-settled-work-cache", action="store_true",
                         help="reuse verified settled SLG rows (requires --event-timer-work-cache)")
+    parser.add_argument("--event-deadline-pipeline-selective", action="store_true",
+                        help="avoid reading canonical rows already reserved by another Tick window")
     parser.add_argument("--event-deadline-pipeline-windows", type=int, choices=range(2, 5), default=0,
                         help="admit up to this many unfinished V5 SLG Tick windows")
     parser.add_argument("--event-deadline-work-index", action="store_true",
@@ -500,6 +506,8 @@ def main():
     if args.event_deadline_work_index and (args.scenarios != ["slg"] or
                                             not args.event_settled_work_cache or not args.event_work_marker_delta):
         parser.error("--event-deadline-work-index requires --scenarios slg, --event-settled-work-cache and --event-work-marker-delta")
+    if args.event_deadline_pipeline_selective and not args.event_deadline_pipeline_windows:
+        parser.error("--event-deadline-pipeline-selective requires --event-deadline-pipeline-windows")
     if args.event_deadline_pipeline_windows and not args.event_deadline_work_index:
         parser.error("--event-deadline-pipeline-windows requires --event-deadline-work-index")
     if args.fused_work_tick_read and not args.revisioned_work_index:

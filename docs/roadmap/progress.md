@@ -1939,3 +1939,16 @@
 | Known Limitations | 结果覆盖本机独立进程及单个客户端会话。 |
 | Risks | 实际故障域、站点网络和工作负载会影响恢复时间。 |
 | Next Phase | 在授权的独立物理主机复现并记录现场恢复目标。 |
+
+### Phase 9 · 独立 Linux 网络命名空间的原生 TLS
+
+| 项 | 结果 |
+|---|---|
+| Completed | 本机内部网桥的八个 Linux 网络命名空间验证独立地址、DNS 证书、跨地址 Raft 和 Gateway 会话接管。 |
+| Code Changes | 增加复用生产配置的容器夹具、精确 TLS 探针和 CI 入口。 |
+| Architecture Decisions | 按流量角色签发临时证书。容器启动沿用仓库服务单元的参数，按内核命名空间和 Docker 网络双重核验。 |
+| Test Results | 三轮跨 Cell 移交、etcd leader 硬停后重新选主、活动 Worker 硬停后的原会话恢复、持久回执与重放核验通过。Python 单测与 Go 短竞态通过。 |
+| Benchmark Results | 三轮原会话恢复观测上界为 5.375523032–8.286379837 秒，含探测源 Worker 不可达的等待。时间及回执已用两种方式验证。 [实测证据](../benchmark/phase-9-tls-distinct-network-results.md) |
+| Known Limitations | 三轮样本在同一物理宿主，GitHub Actions 托管执行待远端运行。每请求 1 秒的先导运行在选主后准备会话时超时。 |
+| Risks | 站点 DNS、网络路径、Host 级故障、真实负载和证书策略影响恢复行为。 |
+| Next Phase | 在受授权的独立物理故障域运行稳定负载及故障演练，记录现场 RPO/RTO。 |

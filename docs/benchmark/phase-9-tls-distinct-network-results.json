@@ -1,0 +1,1300 @@
+{
+  "runs": [
+    {
+      "bridge": {
+        "binary_sha256": {
+          "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+          "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c",
+          "gatewayd": "4163f1916df381918c67382c29217a9bde1438c74590c32f2e9974f0731835e5",
+          "worldctl": "b7730f17e856422aee371dc42d08c4defa646ad0350250d31a8c6cf179b27e5b",
+          "worldd": "434ef6df2ac54652c77b0d8d0d835ceee760fc7ad53bf74eb1447972232aa8ff"
+        },
+        "cleaned": true,
+        "commit": "fc8baff0704665af056ae2b4f9aed5ecb960f854",
+        "docker_version": "29.8.2",
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64",
+        "fixture": "dwe-multihost-tls-c978dd6067234c558c356904e157d146",
+        "gateway_recovery": {
+          "fault": {
+            "container_id": "62d1b4a14c423a8c3037e3aef3e2d62d0cd48bcfff8c379480c7a3332ba3f1d7",
+            "exit_code": 137,
+            "role": "west"
+          },
+          "receipt_evidence": {
+            "acknowledged_before": 2,
+            "changed": 0,
+            "lost": 0,
+            "retained": 2
+          },
+          "timings": {
+            "client_recovery_upper_bound_ns": 8286379837,
+            "fresh_input_from_permit_ns": 8286379837,
+            "fresh_view_from_permit_ns": 8274916861,
+            "observed_view_gap_ns": 8272098570
+          }
+        },
+        "go_version": "go version go1.27.1 darwin/arm64",
+        "leader_fault": {
+          "container_id": "493b0178f9be1861b87a86ec3adedf1099cef463dad9718a0254eacf4ad752b0",
+          "exit_code": 137,
+          "role": "etcd-b"
+        },
+        "mesh": {
+          "absent_client_certificate": {
+            "https://etcd-a.dwe.example:2379": "SSLV3_ALERT_HANDSHAKE_FAILURE",
+            "https://etcd-a.dwe.example:2380": "SSLV3_ALERT_HANDSHAKE_FAILURE",
+            "https://etcd-b.dwe.example:2379": "SSLV3_ALERT_HANDSHAKE_FAILURE",
+            "https://etcd-b.dwe.example:2380": "SSLV3_ALERT_HANDSHAKE_FAILURE",
+            "https://etcd-c.dwe.example:2379": "SSLV3_ALERT_HANDSHAKE_FAILURE",
+            "https://etcd-c.dwe.example:2380": "SSLV3_ALERT_HANDSHAKE_FAILURE"
+          },
+          "postflight": {
+            "gateway_scope": {
+              "space": "overworld",
+              "world": "dwe-multihost-tls-c978dd6067234c558c356904e157d146"
+            },
+            "gateway_sessions": 0,
+            "mesh": {
+              "members": {
+                "east": {
+                  "cell": "east",
+                  "endpoint": "https://east.dwe.example:8443",
+                  "incarnation": "96ccdcd8f2de71213f51a97288153b83"
+                },
+                "spare-west": {
+                  "cell": "west",
+                  "endpoint": "https://spare-west.dwe.example:8443",
+                  "incarnation": "3eae75299bd823ca68f41ee82daa8d8f"
+                },
+                "west": {
+                  "cell": "west",
+                  "endpoint": "https://west.dwe.example:8443",
+                  "incarnation": "209efd83f7a34d21f63d5aa830a23d71"
+                }
+              },
+              "topology_version": 1
+            }
+          },
+          "preflight": {
+            "gateway_scope": {
+              "space": "overworld",
+              "world": "dwe-multihost-tls-c978dd6067234c558c356904e157d146"
+            },
+            "gateway_sessions": 0,
+            "mesh": {
+              "members": {
+                "east": {
+                  "cell": "east",
+                  "endpoint": "https://east.dwe.example:8443",
+                  "incarnation": "96ccdcd8f2de71213f51a97288153b83"
+                },
+                "spare-west": {
+                  "cell": "west",
+                  "endpoint": "https://spare-west.dwe.example:8443",
+                  "incarnation": "3eae75299bd823ca68f41ee82daa8d8f"
+                },
+                "west": {
+                  "cell": "west",
+                  "endpoint": "https://west.dwe.example:8443",
+                  "incarnation": "209efd83f7a34d21f63d5aa830a23d71"
+                }
+              },
+              "topology_version": 1
+            }
+          },
+          "quorum": {
+            "cluster_id": "10608563972973829873",
+            "endpoints": [
+              "https://etcd-a.dwe.example:2379",
+              "https://etcd-b.dwe.example:2379",
+              "https://etcd-c.dwe.example:2379"
+            ],
+            "leader_endpoint": "https://etcd-b.dwe.example:2379",
+            "leader_id": "11540965938030121183",
+            "linearizable_health": [
+              "https://etcd-a.dwe.example:2379",
+              "https://etcd-b.dwe.example:2379",
+              "https://etcd-c.dwe.example:2379"
+            ],
+            "member_ids": {
+              "https://etcd-a.dwe.example:2379": "6205113987204764342",
+              "https://etcd-b.dwe.example:2379": "11540965938030121183",
+              "https://etcd-c.dwe.example:2379": "1503283426320662293"
+            },
+            "resolved": {
+              "https://etcd-a.dwe.example:2379": "192.0.2.11",
+              "https://etcd-b.dwe.example:2379": "192.0.2.12",
+              "https://etcd-c.dwe.example:2379": "192.0.2.13"
+            }
+          },
+          "resolved": {
+            "https://east.dwe.example:8443": "192.0.2.22",
+            "https://etcd-a.dwe.example:2379": "192.0.2.11",
+            "https://etcd-b.dwe.example:2379": "192.0.2.12",
+            "https://etcd-c.dwe.example:2379": "192.0.2.13",
+            "https://gateway.dwe.example:8443": "192.0.2.31",
+            "https://spare-west.dwe.example:8443": "192.0.2.23",
+            "https://west.dwe.example:8443": "192.0.2.21"
+          },
+          "witness": {
+            "command_id": "acceptance-e92f6622fef943568e1a4ad6d9ede4aa",
+            "entity": 1,
+            "handoff_round_trip_ns": 25067038,
+            "observed_from_source": {
+              "X": 16.0,
+              "Y": 0.0
+            },
+            "source_cell": "west",
+            "source_epoch": 1,
+            "source_node": "west",
+            "store_receipt": {
+              "after": {
+                "cell": "east",
+                "deleted": false,
+                "entity": 1,
+                "epoch": 2,
+                "node": "east",
+                "position": {
+                  "X": 16,
+                  "Y": 0
+                },
+                "receipts": [
+                  {
+                    "epoch": 2,
+                    "found": true,
+                    "id": "command:acceptance-e92f6622fef943568e1a4ad6d9ede4aa",
+                    "outcome": "applied",
+                    "owner": "east",
+                    "revision": 12,
+                    "version": 2,
+                    "view_version": 2
+                  }
+                ],
+                "record_revision": 13,
+                "velocity": {
+                  "X": 0,
+                  "Y": 0
+                },
+                "version": 2,
+                "view_version": 2
+              },
+              "before": {
+                "cell": "west",
+                "deleted": false,
+                "entity": 1,
+                "epoch": 1,
+                "node": "west",
+                "position": {
+                  "X": -16,
+                  "Y": 0
+                },
+                "receipts": [
+                  {
+                    "found": false,
+                    "id": "command:acceptance-e92f6622fef943568e1a4ad6d9ede4aa"
+                  }
+                ],
+                "record_revision": 6,
+                "velocity": {
+                  "X": 0,
+                  "Y": 0
+                },
+                "version": 1,
+                "view_version": 1
+              },
+              "space": "overworld",
+              "world": "dwe-multihost-tls-c978dd6067234c558c356904e157d146"
+            },
+            "target_cell": "east",
+            "target_epoch": 2,
+            "target_node": "east"
+          },
+          "wrong_hostname_rejected": {
+            "https://east.dwe.example:8443": true,
+            "https://gateway.dwe.example:8443": true,
+            "https://spare-west.dwe.example:8443": true,
+            "https://west.dwe.example:8443": true
+          }
+        },
+        "namespaces": {
+          "audit": {
+            "address": "192.0.2.40",
+            "alias": "audit.dwe.example",
+            "container_id": "b54f75e016b7f5676540c4dc560120f8702fed86c3d40fe1936992a8b5fe9b17",
+            "network_namespace": "net:[4026532511]",
+            "pid": 177461,
+            "sandbox_id": "275d74a9a043a6ffda4bd9b12d44279348ff0be5028e38f9b132325cf75dde49"
+          },
+          "east": {
+            "address": "192.0.2.22",
+            "alias": "east.dwe.example",
+            "container_id": "0508814178cd07b6e0fb99c454f8aa5082595755271a2895844c00c029924c66",
+            "network_namespace": "net:[4026533630]",
+            "pid": 177792,
+            "sandbox_id": "f9e04e5f1d14964b66297b69e39154b87aa9b6a8ccd41c58b6e276e3f20928bd"
+          },
+          "etcd-a": {
+            "address": "192.0.2.11",
+            "alias": "etcd-a.dwe.example",
+            "container_id": "e057a6eb159e56d541a4fc9b569b8a38e297a91a02c613364bdb2b96cb492d2d",
+            "network_namespace": "net:[4026533010]",
+            "pid": 177528,
+            "sandbox_id": "bc7f1451f854011d91e44a1510f99d10a5d14f0d407f3efea7bd279785ee6097"
+          },
+          "etcd-b": {
+            "address": "192.0.2.12",
+            "alias": "etcd-b.dwe.example",
+            "container_id": "493b0178f9be1861b87a86ec3adedf1099cef463dad9718a0254eacf4ad752b0",
+            "network_namespace": "net:[4026533312]",
+            "pid": 177584,
+            "sandbox_id": "d9d5fd20b0bca8c67853016f02089a51100adecc5adae3cdf58973f41bff27b3"
+          },
+          "etcd-c": {
+            "address": "192.0.2.13",
+            "alias": "etcd-c.dwe.example",
+            "container_id": "8019c34ced842651ba9fb29e341648508c602a94a735c97a6e801344c7edd0c8",
+            "network_namespace": "net:[4026533418]",
+            "pid": 177641,
+            "sandbox_id": "e5192bb84e2f790e11423b7c0077cdf2a3ebebab644b48566005499392f212b7"
+          },
+          "gateway": {
+            "address": "192.0.2.31",
+            "alias": "gateway.dwe.example",
+            "container_id": "12855e28dffd6dc08b4af7c9674ce6f8d27018ee8fc76c1c83c0f07de69dae76",
+            "network_namespace": "net:[4026533842]",
+            "pid": 177900,
+            "sandbox_id": "4c07e9615948a152ed3aaa055ecfa5bfba76ba238455e846f4f70df3144fd31a"
+          },
+          "spare-west": {
+            "address": "192.0.2.23",
+            "alias": "spare-west.dwe.example",
+            "container_id": "07b119866dc540cd7f201354118753fde17f74381ec23abf866f1ec0847fdaa3",
+            "network_namespace": "net:[4026533736]",
+            "pid": 177846,
+            "sandbox_id": "cb278b45b79c09b7cb220728ac40188f585003891cc43772d67def4bd909eea7"
+          },
+          "west": {
+            "address": "192.0.2.21",
+            "alias": "west.dwe.example",
+            "container_id": "62d1b4a14c423a8c3037e3aef3e2d62d0cd48bcfff8c379480c7a3332ba3f1d7",
+            "network_namespace": "net:[4026533524]",
+            "pid": 177737,
+            "sandbox_id": "169bf20938ee316417f05e569706eff0d9d83e8fdcdf996d59d725fde9be7ce4"
+          }
+        },
+        "network": {
+          "id": "97a73d5d0b13b866c04f6acb5ed234ec100e204e1c8ebe760df4ddb3066ec8cb",
+          "internal": true,
+          "subnet": "192.0.2.0/24"
+        },
+        "platform": "linux/arm64",
+        "python_image": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+        "quorum_after": {
+          "cluster_id": "10608563972973829873",
+          "endpoints": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "leader_endpoint": "https://etcd-c.dwe.example:2379",
+          "leader_id": "1503283426320662293",
+          "linearizable_health": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "member_ids": {
+            "https://etcd-a.dwe.example:2379": "6205113987204764342",
+            "https://etcd-c.dwe.example:2379": "1503283426320662293"
+          },
+          "resolved": {
+            "https://etcd-a.dwe.example:2379": "192.0.2.11",
+            "https://etcd-c.dwe.example:2379": "192.0.2.13"
+          }
+        },
+        "quorum_after_worker_loss": {
+          "cluster_id": "10608563972973829873",
+          "endpoints": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "leader_endpoint": "https://etcd-c.dwe.example:2379",
+          "leader_id": "1503283426320662293",
+          "linearizable_health": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "member_ids": {
+            "https://etcd-a.dwe.example:2379": "6205113987204764342",
+            "https://etcd-c.dwe.example:2379": "1503283426320662293"
+          },
+          "resolved": {
+            "https://etcd-a.dwe.example:2379": "192.0.2.11",
+            "https://etcd-c.dwe.example:2379": "192.0.2.13"
+          }
+        },
+        "quorum_before": {
+          "cluster_id": "10608563972973829873",
+          "endpoints": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "leader_endpoint": "https://etcd-b.dwe.example:2379",
+          "leader_id": "11540965938030121183",
+          "linearizable_health": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "member_ids": {
+            "https://etcd-a.dwe.example:2379": "6205113987204764342",
+            "https://etcd-b.dwe.example:2379": "11540965938030121183",
+            "https://etcd-c.dwe.example:2379": "1503283426320662293"
+          },
+          "resolved": {
+            "https://etcd-a.dwe.example:2379": "192.0.2.11",
+            "https://etcd-b.dwe.example:2379": "192.0.2.12",
+            "https://etcd-c.dwe.example:2379": "192.0.2.13"
+          }
+        },
+        "scope": "local_distinct_docker_network_namespaces",
+        "status": "passed",
+        "tracked_dirty": false
+      },
+      "gateway_offline_evidence": {
+        "armed.json": "{\n  \"nonce\": \"1eea4c44e12c4ba9987a3b19cea07ccb\",\n  \"player\": 2,\n  \"source\": \"west\",\n  \"source_endpoint\": \"https://west.dwe.example:8443\",\n  \"successor\": \"spare-west\",\n  \"successor_endpoint\": \"https://spare-west.dwe.example:8443\"\n}\n",
+        "client-probes.jsonl": "{\"phase\": \"initial_view\", \"start_ns\": 2090243271988866, \"end_ns\": 2090243276333032, \"outcome\": \"ok\", \"frame\": {\"position_sequence\": 1, \"reliable\": {\"sequence\": 1, \"reset\": true}, \"actor_update\": {\"entity\": 2, \"version\": 1, \"position\": {\"X\": -16, \"Y\": 0}}}}\n{\"phase\": \"view_before_permit\", \"start_ns\": 2090243395210556, \"end_ns\": 2090243400022055, \"outcome\": \"ok\", \"frame\": {\"position_sequence\": 2, \"reliable\": null, \"actor_update\": {\"entity\": 2, \"version\": 1, \"position\": {\"X\": -16, \"Y\": 0}}}}\n{\"phase\": \"view\", \"start_ns\": 2090243400425722, \"end_ns\": 2090243402898388, \"outcome\": \"ok\", \"frame\": {\"position_sequence\": 3, \"reliable\": null, \"actor_update\": {\"entity\": 2, \"version\": 1, \"position\": {\"X\": -16, \"Y\": 0}}}}\n{\"phase\": \"view\", \"start_ns\": 2090243503274207, \"end_ns\": 2090246524675837, \"outcome\": \"http_503\", \"code\": \"unavailable\"}\n{\"phase\": \"source_health\", \"start_ns\": 2090246632722626, \"end_ns\": 2090251644967083, \"outcome\": \"transport_unavailable\"}\n{\"phase\": \"view\", \"start_ns\": 2090251645464019, \"end_ns\": 2090251674996958, \"outcome\": \"ok\", \"frame\": {\"position_sequence\": 4, \"reliable\": null, \"actor_update\": {\"entity\": 2, \"version\": 1, \"position\": {\"X\": -16, \"Y\": 0}}}}\n{\"phase\": \"fresh_input\", \"start_ns\": 2090251675197699, \"end_ns\": 2090251686459934, \"outcome\": \"ok\"}\n",
+        "fault-applied": "1eea4c44e12c4ba9987a3b19cea07ccb\n",
+        "fault-permit.json": "{\n  \"nonce\": \"1eea4c44e12c4ba9987a3b19cea07ccb\",\n  \"permit_monotonic_ns\": 2090243400080097,\n  \"source\": \"west\",\n  \"source_endpoint\": \"https://west.dwe.example:8443\",\n  \"source_state\": {\n    \"incarnation\": \"209efd83f7a34d21f63d5aa830a23d71\",\n    \"topology_version\": 1\n  },\n  \"successor\": \"spare-west\",\n  \"successor_endpoint\": \"https://spare-west.dwe.example:8443\",\n  \"successor_state\": {\n    \"incarnation\": \"3eae75299bd823ca68f41ee82daa8d8f\",\n    \"topology_version\": 1\n  }\n}\n",
+        "fault-request": "1eea4c44e12c4ba9987a3b19cea07ccb\n",
+        "recovery.json": "{\n  \"after\": {\n    \"cell\": \"west\",\n    \"deleted\": false,\n    \"entity\": 2,\n    \"epoch\": 2,\n    \"node\": \"spare-west\",\n    \"position\": {\n      \"X\": -16,\n      \"Y\": 0\n    },\n    \"receipts\": [\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:cf98930577d59d5e3425b412ef563c01815f1ee4a703803142c949547d20f441\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 15,\n        \"version\": 2,\n        \"view_version\": 1\n      },\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:b4bfe2f721461c5866e78b1d3934effac0f5c58b8188703753400e8bb41bebb8\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 16,\n        \"version\": 3,\n        \"view_version\": 1\n      },\n      {\n        \"epoch\": 2,\n        \"found\": true,\n        \"id\": \"command:mmo:e3b03f777c444cce156a8c19d6aece0609e249075b3d72eba62c787e490f7726\",\n        \"outcome\": \"applied\",\n        \"owner\": \"spare-west\",\n        \"revision\": 21,\n        \"version\": 3,\n        \"view_version\": 1\n      }\n    ],\n    \"record_revision\": 21,\n    \"velocity\": {\n      \"X\": 0,\n      \"Y\": 0\n    },\n    \"version\": 3,\n    \"view_version\": 1\n  },\n  \"after_replay\": {\n    \"cell\": \"west\",\n    \"deleted\": false,\n    \"entity\": 2,\n    \"epoch\": 2,\n    \"node\": \"spare-west\",\n    \"position\": {\n      \"X\": -16,\n      \"Y\": 0\n    },\n    \"receipts\": [\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:cf98930577d59d5e3425b412ef563c01815f1ee4a703803142c949547d20f441\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 15,\n        \"version\": 2,\n        \"view_version\": 1\n      },\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:b4bfe2f721461c5866e78b1d3934effac0f5c58b8188703753400e8bb41bebb8\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 16,\n        \"version\": 3,\n        \"view_version\": 1\n      },\n      {\n        \"epoch\": 2,\n        \"found\": true,\n        \"id\": \"command:mmo:e3b03f777c444cce156a8c19d6aece0609e249075b3d72eba62c787e490f7726\",\n        \"outcome\": \"applied\",\n        \"owner\": \"spare-west\",\n        \"revision\": 21,\n        \"version\": 3,\n        \"view_version\": 1\n      }\n    ],\n    \"record_revision\": 21,\n    \"velocity\": {\n      \"X\": 0,\n      \"Y\": 0\n    },\n    \"version\": 3,\n    \"view_version\": 1\n  },\n  \"allowed_client_recovery_ms\": null,\n  \"armed_source_rechecked\": true,\n  \"armed_standby_rechecked\": true,\n  \"before\": {\n    \"cell\": \"west\",\n    \"deleted\": false,\n    \"entity\": 2,\n    \"epoch\": 1,\n    \"node\": \"west\",\n    \"position\": {\n      \"X\": -16,\n      \"Y\": 0\n    },\n    \"receipts\": [\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:cf98930577d59d5e3425b412ef563c01815f1ee4a703803142c949547d20f441\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 15,\n        \"version\": 2,\n        \"view_version\": 1\n      },\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:b4bfe2f721461c5866e78b1d3934effac0f5c58b8188703753400e8bb41bebb8\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 16,\n        \"version\": 3,\n        \"view_version\": 1\n      },\n      {\n        \"found\": false,\n        \"id\": \"command:mmo:e3b03f777c444cce156a8c19d6aece0609e249075b3d72eba62c787e490f7726\"\n      }\n    ],\n    \"record_revision\": 16,\n    \"velocity\": {\n      \"X\": 0,\n      \"Y\": 0\n    },\n    \"version\": 3,\n    \"view_version\": 1\n  },\n  \"cell\": \"west\",\n  \"client_stream\": {\n    \"ack\": 1,\n    \"position_sequence\": 4\n  },\n  \"endpoints\": {\n    \"gateway\": \"https://gateway.dwe.example:8443\",\n    \"source\": \"https://west.dwe.example:8443\",\n    \"successor\": \"https://spare-west.dwe.example:8443\"\n  },\n  \"evidence_version\": 1,\n  \"finished_at\": \"2026-11-28T15:22:13.641116+00:00\",\n  \"gateway_scope\": {\n    \"space\": \"overworld\",\n    \"world\": \"dwe-multihost-tls-c978dd6067234c558c356904e157d146\"\n  },\n  \"mode\": \"operator_observed_endpoint_fault\",\n  \"original_input_replay_unchanged\": true,\n  \"player\": 2,\n  \"receipt_evidence\": {\n    \"acknowledged_before\": 2,\n    \"changed\": 0,\n    \"lost\": 0,\n    \"retained\": 2\n  },\n  \"recovery_timeout_ns\": 30000000000,\n  \"source\": \"west\",\n  \"source_before\": {\n    \"incarnation\": \"209efd83f7a34d21f63d5aa830a23d71\",\n    \"topology_version\": 1\n  },\n  \"space\": \"overworld\",\n  \"started_at\": \"2026-11-28T15:22:05.160917+00:00\",\n  \"status\": \"passed\",\n  \"successor\": \"spare-west\",\n  \"successor_after\": {\n    \"incarnation\": \"3eae75299bd823ca68f41ee82daa8d8f\",\n    \"topology_version\": 2\n  },\n  \"successor_before\": {\n    \"incarnation\": \"3eae75299bd823ca68f41ee82daa8d8f\",\n    \"topology_version\": 1\n  },\n  \"timeline\": {\n    \"fault_permit_ns\": 2090243400080097,\n    \"first_recovered_input_ns\": 2090251686459934,\n    \"first_recovered_view_ns\": 2090251674996958,\n    \"first_unavailable_view_ns\": 2090246524675837,\n    \"last_healthy_view_ns\": 2090243402898388,\n    \"operator_applied_observed_ns\": 2090246632711710,\n    \"source_probe_outcome\": \"transport_unavailable\",\n    \"source_unavailable_ns\": 2090251644967083\n  },\n  \"timings\": {\n    \"client_recovery_upper_bound_ns\": 8286379837,\n    \"fresh_input_from_permit_ns\": 8286379837,\n    \"fresh_view_from_permit_ns\": 8274916861,\n    \"observed_view_gap_ns\": 8272098570\n  },\n  \"world\": \"dwe-multihost-tls-c978dd6067234c558c356904e157d146\"\n}\n"
+      },
+      "gateway_offline_verification": {
+        "allowed_client_recovery_ms": null,
+        "cell": "west",
+        "client_stream": {
+          "ack": 1,
+          "position_sequence": 4
+        },
+        "evidence_version": 1,
+        "fault_evidence": "nonce_bound_operator_marker_and_source_endpoint_unavailability",
+        "fresh_successor_revision": 21,
+        "mode": "operator_observed_endpoint_fault",
+        "original_input_replay_unchanged": true,
+        "physical_host_verification": "external",
+        "player": 2,
+        "probe_counts": {
+          "fresh_input": {
+            "ok": 1
+          },
+          "source_health": {
+            "transport_unavailable": 1
+          },
+          "view": {
+            "http_503": 1,
+            "ok": 2
+          }
+        },
+        "receipt_evidence": {
+          "acknowledged_before": 2,
+          "changed": 0,
+          "lost": 0,
+          "retained": 2
+        },
+        "receipt_scope": "acknowledged_test_inputs",
+        "recovery_timeout_ns": 30000000000,
+        "sha256": {
+          "armed.json": "264b89e9cdf30f5b635b4cb192e4f6da9beba3fe6189277226d75cb7807f3230",
+          "client-probes.jsonl": "7e1c375fc8bafe33b90ff245fac635a625075e0e18b9f035da078cb56f1ab58f",
+          "fault-applied": "263b8092a2a2fc4ee6941a26d3efb00f3bf27c804c7cc4b9c42fe7f858114f0a",
+          "fault-permit.json": "cf65bc6596b01f0f2d7693a24f9cbd476bbd55dd23fc7caf6d1db7ec112e6f4b",
+          "fault-request": "263b8092a2a2fc4ee6941a26d3efb00f3bf27c804c7cc4b9c42fe7f858114f0a",
+          "recovery.json": "b4c94cf90ea4eb450121c219a45192eedfdd74279fbd14f84d887e68ba64ef02"
+        },
+        "source": {
+          "incarnation": "209efd83f7a34d21f63d5aa830a23d71",
+          "node": "west",
+          "topology_version": 1
+        },
+        "space": "overworld",
+        "status": "verified",
+        "successor": {
+          "incarnation": "3eae75299bd823ca68f41ee82daa8d8f",
+          "node": "spare-west",
+          "topology_version": 2
+        },
+        "timings": {
+          "client_recovery_upper_bound_ns": 8286379837,
+          "fresh_input_from_permit_ns": 8286379837,
+          "fresh_view_from_permit_ns": 8274916861,
+          "observed_view_gap_ns": 8272098570
+        },
+        "world": "dwe-multihost-tls-c978dd6067234c558c356904e157d146"
+      },
+      "run": "verified-a"
+    },
+    {
+      "bridge": {
+        "binary_sha256": {
+          "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+          "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c",
+          "gatewayd": "4163f1916df381918c67382c29217a9bde1438c74590c32f2e9974f0731835e5",
+          "worldctl": "b7730f17e856422aee371dc42d08c4defa646ad0350250d31a8c6cf179b27e5b",
+          "worldd": "434ef6df2ac54652c77b0d8d0d835ceee760fc7ad53bf74eb1447972232aa8ff"
+        },
+        "cleaned": true,
+        "commit": "fc8baff0704665af056ae2b4f9aed5ecb960f854",
+        "docker_version": "29.8.2",
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64",
+        "fixture": "dwe-multihost-tls-cd87aafd1a39444db19cf03e91dd85a3",
+        "gateway_recovery": {
+          "fault": {
+            "container_id": "02bc2efd6a4c4d22205647153e35ad163923d04efb122abfae381ac30be9f76a",
+            "exit_code": 137,
+            "role": "west"
+          },
+          "receipt_evidence": {
+            "acknowledged_before": 2,
+            "changed": 0,
+            "lost": 0,
+            "retained": 2
+          },
+          "timings": {
+            "client_recovery_upper_bound_ns": 5375523032,
+            "fresh_input_from_permit_ns": 5375523032,
+            "fresh_view_from_permit_ns": 5364430665,
+            "observed_view_gap_ns": 5255570108
+          }
+        },
+        "go_version": "go version go1.27.1 darwin/arm64",
+        "leader_fault": {
+          "container_id": "26c1b13a35a9bfc13a9d279a97873cc208c7fab9eb83b3e2eff6a74ec9cd2721",
+          "exit_code": 137,
+          "role": "etcd-a"
+        },
+        "mesh": {
+          "absent_client_certificate": {
+            "https://etcd-a.dwe.example:2379": "SSLV3_ALERT_HANDSHAKE_FAILURE",
+            "https://etcd-a.dwe.example:2380": "SSLV3_ALERT_HANDSHAKE_FAILURE",
+            "https://etcd-b.dwe.example:2379": "SSLV3_ALERT_HANDSHAKE_FAILURE",
+            "https://etcd-b.dwe.example:2380": "SSLV3_ALERT_HANDSHAKE_FAILURE",
+            "https://etcd-c.dwe.example:2379": "SSLV3_ALERT_HANDSHAKE_FAILURE",
+            "https://etcd-c.dwe.example:2380": "SSLV3_ALERT_HANDSHAKE_FAILURE"
+          },
+          "postflight": {
+            "gateway_scope": {
+              "space": "overworld",
+              "world": "dwe-multihost-tls-cd87aafd1a39444db19cf03e91dd85a3"
+            },
+            "gateway_sessions": 0,
+            "mesh": {
+              "members": {
+                "east": {
+                  "cell": "east",
+                  "endpoint": "https://east.dwe.example:8443",
+                  "incarnation": "1dd7eb27cf1f6e10bade95418d812ec4"
+                },
+                "spare-west": {
+                  "cell": "west",
+                  "endpoint": "https://spare-west.dwe.example:8443",
+                  "incarnation": "e72928fa9047eb37f957fbeea0a8c0b3"
+                },
+                "west": {
+                  "cell": "west",
+                  "endpoint": "https://west.dwe.example:8443",
+                  "incarnation": "39dd03a42cabe43346581bc802bf95b6"
+                }
+              },
+              "topology_version": 1
+            }
+          },
+          "preflight": {
+            "gateway_scope": {
+              "space": "overworld",
+              "world": "dwe-multihost-tls-cd87aafd1a39444db19cf03e91dd85a3"
+            },
+            "gateway_sessions": 0,
+            "mesh": {
+              "members": {
+                "east": {
+                  "cell": "east",
+                  "endpoint": "https://east.dwe.example:8443",
+                  "incarnation": "1dd7eb27cf1f6e10bade95418d812ec4"
+                },
+                "spare-west": {
+                  "cell": "west",
+                  "endpoint": "https://spare-west.dwe.example:8443",
+                  "incarnation": "e72928fa9047eb37f957fbeea0a8c0b3"
+                },
+                "west": {
+                  "cell": "west",
+                  "endpoint": "https://west.dwe.example:8443",
+                  "incarnation": "39dd03a42cabe43346581bc802bf95b6"
+                }
+              },
+              "topology_version": 1
+            }
+          },
+          "quorum": {
+            "cluster_id": "5208784821253362627",
+            "endpoints": [
+              "https://etcd-a.dwe.example:2379",
+              "https://etcd-b.dwe.example:2379",
+              "https://etcd-c.dwe.example:2379"
+            ],
+            "leader_endpoint": "https://etcd-a.dwe.example:2379",
+            "leader_id": "2867859023339410201",
+            "linearizable_health": [
+              "https://etcd-a.dwe.example:2379",
+              "https://etcd-b.dwe.example:2379",
+              "https://etcd-c.dwe.example:2379"
+            ],
+            "member_ids": {
+              "https://etcd-a.dwe.example:2379": "2867859023339410201",
+              "https://etcd-b.dwe.example:2379": "9896797111184386903",
+              "https://etcd-c.dwe.example:2379": "1861328631924209850"
+            },
+            "resolved": {
+              "https://etcd-a.dwe.example:2379": "192.0.2.11",
+              "https://etcd-b.dwe.example:2379": "192.0.2.12",
+              "https://etcd-c.dwe.example:2379": "192.0.2.13"
+            }
+          },
+          "resolved": {
+            "https://east.dwe.example:8443": "192.0.2.22",
+            "https://etcd-a.dwe.example:2379": "192.0.2.11",
+            "https://etcd-b.dwe.example:2379": "192.0.2.12",
+            "https://etcd-c.dwe.example:2379": "192.0.2.13",
+            "https://gateway.dwe.example:8443": "192.0.2.31",
+            "https://spare-west.dwe.example:8443": "192.0.2.23",
+            "https://west.dwe.example:8443": "192.0.2.21"
+          },
+          "witness": {
+            "command_id": "acceptance-fc33fc2f004c4c8aa9f83b557745241b",
+            "entity": 1,
+            "handoff_round_trip_ns": 21725047,
+            "observed_from_source": {
+              "X": 16.0,
+              "Y": 0.0
+            },
+            "source_cell": "west",
+            "source_epoch": 1,
+            "source_node": "west",
+            "store_receipt": {
+              "after": {
+                "cell": "east",
+                "deleted": false,
+                "entity": 1,
+                "epoch": 2,
+                "node": "east",
+                "position": {
+                  "X": 16,
+                  "Y": 0
+                },
+                "receipts": [
+                  {
+                    "epoch": 2,
+                    "found": true,
+                    "id": "command:acceptance-fc33fc2f004c4c8aa9f83b557745241b",
+                    "outcome": "applied",
+                    "owner": "east",
+                    "revision": 12,
+                    "version": 2,
+                    "view_version": 2
+                  }
+                ],
+                "record_revision": 13,
+                "velocity": {
+                  "X": 0,
+                  "Y": 0
+                },
+                "version": 2,
+                "view_version": 2
+              },
+              "before": {
+                "cell": "west",
+                "deleted": false,
+                "entity": 1,
+                "epoch": 1,
+                "node": "west",
+                "position": {
+                  "X": -16,
+                  "Y": 0
+                },
+                "receipts": [
+                  {
+                    "found": false,
+                    "id": "command:acceptance-fc33fc2f004c4c8aa9f83b557745241b"
+                  }
+                ],
+                "record_revision": 6,
+                "velocity": {
+                  "X": 0,
+                  "Y": 0
+                },
+                "version": 1,
+                "view_version": 1
+              },
+              "space": "overworld",
+              "world": "dwe-multihost-tls-cd87aafd1a39444db19cf03e91dd85a3"
+            },
+            "target_cell": "east",
+            "target_epoch": 2,
+            "target_node": "east"
+          },
+          "wrong_hostname_rejected": {
+            "https://east.dwe.example:8443": true,
+            "https://gateway.dwe.example:8443": true,
+            "https://spare-west.dwe.example:8443": true,
+            "https://west.dwe.example:8443": true
+          }
+        },
+        "namespaces": {
+          "audit": {
+            "address": "192.0.2.40",
+            "alias": "audit.dwe.example",
+            "container_id": "f34a141f71b509f1ad6041c44ef93ecb8a2fb4fdbdc3e9eb5fc22f3371e47dde",
+            "network_namespace": "net:[4026532511]",
+            "pid": 178487,
+            "sandbox_id": "0eb9347a15b55f95b06f3a4ba5cec177d8157b45ab297dd1fc25de1210b4a2f6"
+          },
+          "east": {
+            "address": "192.0.2.22",
+            "alias": "east.dwe.example",
+            "container_id": "718faee3f5c283649fe932afa013e4f2d9a0a60014ceab6dde83f17a982f5077",
+            "network_namespace": "net:[4026533826]",
+            "pid": 178828,
+            "sandbox_id": "3fc523c31ff3e938fd2f29e978a7058422c49d55a37d766a57d9b5ad8a410be6"
+          },
+          "etcd-a": {
+            "address": "192.0.2.11",
+            "alias": "etcd-a.dwe.example",
+            "container_id": "26c1b13a35a9bfc13a9d279a97873cc208c7fab9eb83b3e2eff6a74ec9cd2721",
+            "network_namespace": "net:[4026533304]",
+            "pid": 178554,
+            "sandbox_id": "7bc7fcb3825dcd8036e48a808b006745ae27780cacfcff39dbbe083810636463"
+          },
+          "etcd-b": {
+            "address": "192.0.2.12",
+            "alias": "etcd-b.dwe.example",
+            "container_id": "5bfaacbd20734ebc27934fe6f323bfc84058ddb75b4bbfd31e6048584ac38d4d",
+            "network_namespace": "net:[4026533508]",
+            "pid": 178610,
+            "sandbox_id": "1ccc3c71813293bdd4335c7d9044335e694efa190dacea97bb4afec2af2c8115"
+          },
+          "etcd-c": {
+            "address": "192.0.2.13",
+            "alias": "etcd-c.dwe.example",
+            "container_id": "814645a9e70f5e17866774f5250e2ae93200e76f27436799d1b46a5fbc622352",
+            "network_namespace": "net:[4026533614]",
+            "pid": 178669,
+            "sandbox_id": "9c58b77f8cf1b3b5e7da977f27f3131984c757a7ecaa07e1da63493a91e69a41"
+          },
+          "gateway": {
+            "address": "192.0.2.31",
+            "alias": "gateway.dwe.example",
+            "container_id": "e161e64cd5c5380092ecd38517d5680b293d433da5623f3467cf719b43be206a",
+            "network_namespace": "net:[4026532631]",
+            "pid": 178946,
+            "sandbox_id": "064b7c1e3892dbcc83b478bd03d288b91c59ab8639458e5c073177b1841ff8fb"
+          },
+          "spare-west": {
+            "address": "192.0.2.23",
+            "alias": "spare-west.dwe.example",
+            "container_id": "217b6e1c13b28e102156a6c60329f6661d151dfdf2e18d29efe580e8dc36167f",
+            "network_namespace": "net:[4026533932]",
+            "pid": 178887,
+            "sandbox_id": "b0b5ac0e5eb066c43c4e020ee060520718422209ce232419d9a5dac9ced4ff69"
+          },
+          "west": {
+            "address": "192.0.2.21",
+            "alias": "west.dwe.example",
+            "container_id": "02bc2efd6a4c4d22205647153e35ad163923d04efb122abfae381ac30be9f76a",
+            "network_namespace": "net:[4026533720]",
+            "pid": 178771,
+            "sandbox_id": "08b6dbf44472b797a881138c726045663a4e4cc1207221b693d084f448085b21"
+          }
+        },
+        "network": {
+          "id": "695f2e43215033813f68e8dd230b1d16a335ac53fad522392cae4895c9774cd3",
+          "internal": true,
+          "subnet": "192.0.2.0/24"
+        },
+        "platform": "linux/arm64",
+        "python_image": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+        "quorum_after": {
+          "cluster_id": "5208784821253362627",
+          "endpoints": [
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "leader_endpoint": "https://etcd-c.dwe.example:2379",
+          "leader_id": "1861328631924209850",
+          "linearizable_health": [
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "member_ids": {
+            "https://etcd-b.dwe.example:2379": "9896797111184386903",
+            "https://etcd-c.dwe.example:2379": "1861328631924209850"
+          },
+          "resolved": {
+            "https://etcd-b.dwe.example:2379": "192.0.2.12",
+            "https://etcd-c.dwe.example:2379": "192.0.2.13"
+          }
+        },
+        "quorum_after_worker_loss": {
+          "cluster_id": "5208784821253362627",
+          "endpoints": [
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "leader_endpoint": "https://etcd-c.dwe.example:2379",
+          "leader_id": "1861328631924209850",
+          "linearizable_health": [
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "member_ids": {
+            "https://etcd-b.dwe.example:2379": "9896797111184386903",
+            "https://etcd-c.dwe.example:2379": "1861328631924209850"
+          },
+          "resolved": {
+            "https://etcd-b.dwe.example:2379": "192.0.2.12",
+            "https://etcd-c.dwe.example:2379": "192.0.2.13"
+          }
+        },
+        "quorum_before": {
+          "cluster_id": "5208784821253362627",
+          "endpoints": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "leader_endpoint": "https://etcd-a.dwe.example:2379",
+          "leader_id": "2867859023339410201",
+          "linearizable_health": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "member_ids": {
+            "https://etcd-a.dwe.example:2379": "2867859023339410201",
+            "https://etcd-b.dwe.example:2379": "9896797111184386903",
+            "https://etcd-c.dwe.example:2379": "1861328631924209850"
+          },
+          "resolved": {
+            "https://etcd-a.dwe.example:2379": "192.0.2.11",
+            "https://etcd-b.dwe.example:2379": "192.0.2.12",
+            "https://etcd-c.dwe.example:2379": "192.0.2.13"
+          }
+        },
+        "scope": "local_distinct_docker_network_namespaces",
+        "status": "passed",
+        "tracked_dirty": false
+      },
+      "gateway_offline_evidence": {
+        "armed.json": "{\n  \"nonce\": \"bc8565a235fc4904a06098cc2252fe75\",\n  \"player\": 2,\n  \"source\": \"west\",\n  \"source_endpoint\": \"https://west.dwe.example:8443\",\n  \"successor\": \"spare-west\",\n  \"successor_endpoint\": \"https://spare-west.dwe.example:8443\"\n}\n",
+        "client-probes.jsonl": "{\"phase\": \"initial_view\", \"start_ns\": 2090258010034056, \"end_ns\": 2090258014358483, \"outcome\": \"ok\", \"frame\": {\"position_sequence\": 1, \"reliable\": {\"sequence\": 1, \"reset\": true}, \"actor_update\": {\"entity\": 2, \"version\": 1, \"position\": {\"X\": -16, \"Y\": 0}}}}\n{\"phase\": \"view_before_permit\", \"start_ns\": 2090258140037354, \"end_ns\": 2090258144333199, \"outcome\": \"ok\", \"frame\": {\"position_sequence\": 2, \"reliable\": null, \"actor_update\": {\"entity\": 2, \"version\": 1, \"position\": {\"X\": -16, \"Y\": 0}}}}\n{\"phase\": \"view\", \"start_ns\": 2090258144786928, \"end_ns\": 2090258147515136, \"outcome\": \"ok\", \"frame\": {\"position_sequence\": 3, \"reliable\": null, \"actor_update\": {\"entity\": 2, \"version\": 1, \"position\": {\"X\": -16, \"Y\": 0}}}}\n{\"phase\": \"view\", \"start_ns\": 2090258248497179, \"end_ns\": 2090258253255545, \"outcome\": \"ok\", \"frame\": {\"position_sequence\": 4, \"reliable\": null, \"actor_update\": {\"entity\": 2, \"version\": 1, \"position\": {\"X\": -16, \"Y\": 0}}}}\n{\"phase\": \"view\", \"start_ns\": 2090258354121593, \"end_ns\": 2090258362874650, \"outcome\": \"http_503\", \"code\": \"unavailable\"}\n{\"phase\": \"source_health\", \"start_ns\": 2090258464920020, \"end_ns\": 2090263479263423, \"outcome\": \"transport_unavailable\"}\n{\"phase\": \"view\", \"start_ns\": 2090263479570867, \"end_ns\": 2090263508825653, \"outcome\": \"ok\", \"frame\": {\"position_sequence\": 5, \"reliable\": null, \"actor_update\": {\"entity\": 2, \"version\": 1, \"position\": {\"X\": -16, \"Y\": 0}}}}\n{\"phase\": \"fresh_input\", \"start_ns\": 2090263508985479, \"end_ns\": 2090263519918020, \"outcome\": \"ok\"}\n",
+        "fault-applied": "bc8565a235fc4904a06098cc2252fe75\n",
+        "fault-permit.json": "{\n  \"nonce\": \"bc8565a235fc4904a06098cc2252fe75\",\n  \"permit_monotonic_ns\": 2090258144394988,\n  \"source\": \"west\",\n  \"source_endpoint\": \"https://west.dwe.example:8443\",\n  \"source_state\": {\n    \"incarnation\": \"39dd03a42cabe43346581bc802bf95b6\",\n    \"topology_version\": 1\n  },\n  \"successor\": \"spare-west\",\n  \"successor_endpoint\": \"https://spare-west.dwe.example:8443\",\n  \"successor_state\": {\n    \"incarnation\": \"e72928fa9047eb37f957fbeea0a8c0b3\",\n    \"topology_version\": 1\n  }\n}\n",
+        "fault-request": "bc8565a235fc4904a06098cc2252fe75\n",
+        "recovery.json": "{\n  \"after\": {\n    \"cell\": \"west\",\n    \"deleted\": false,\n    \"entity\": 2,\n    \"epoch\": 2,\n    \"node\": \"spare-west\",\n    \"position\": {\n      \"X\": -16,\n      \"Y\": 0\n    },\n    \"receipts\": [\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:d2a3fcf419d5e89f50e0d2e3f09b9fd0ff57c9b72fd222073f3dde6e6314ddb7\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 15,\n        \"version\": 2,\n        \"view_version\": 1\n      },\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:29b419f80b282aa27cc372468ad55445925907f52f6a8c91ea6d7899c591305a\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 16,\n        \"version\": 3,\n        \"view_version\": 1\n      },\n      {\n        \"epoch\": 2,\n        \"found\": true,\n        \"id\": \"command:mmo:b48bad6e295c53ce225473998eee9ced83cdce4f319a7d8eb46011cdbb118e3f\",\n        \"outcome\": \"applied\",\n        \"owner\": \"spare-west\",\n        \"revision\": 21,\n        \"version\": 3,\n        \"view_version\": 1\n      }\n    ],\n    \"record_revision\": 21,\n    \"velocity\": {\n      \"X\": 0,\n      \"Y\": 0\n    },\n    \"version\": 3,\n    \"view_version\": 1\n  },\n  \"after_replay\": {\n    \"cell\": \"west\",\n    \"deleted\": false,\n    \"entity\": 2,\n    \"epoch\": 2,\n    \"node\": \"spare-west\",\n    \"position\": {\n      \"X\": -16,\n      \"Y\": 0\n    },\n    \"receipts\": [\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:d2a3fcf419d5e89f50e0d2e3f09b9fd0ff57c9b72fd222073f3dde6e6314ddb7\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 15,\n        \"version\": 2,\n        \"view_version\": 1\n      },\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:29b419f80b282aa27cc372468ad55445925907f52f6a8c91ea6d7899c591305a\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 16,\n        \"version\": 3,\n        \"view_version\": 1\n      },\n      {\n        \"epoch\": 2,\n        \"found\": true,\n        \"id\": \"command:mmo:b48bad6e295c53ce225473998eee9ced83cdce4f319a7d8eb46011cdbb118e3f\",\n        \"outcome\": \"applied\",\n        \"owner\": \"spare-west\",\n        \"revision\": 21,\n        \"version\": 3,\n        \"view_version\": 1\n      }\n    ],\n    \"record_revision\": 21,\n    \"velocity\": {\n      \"X\": 0,\n      \"Y\": 0\n    },\n    \"version\": 3,\n    \"view_version\": 1\n  },\n  \"allowed_client_recovery_ms\": null,\n  \"armed_source_rechecked\": true,\n  \"armed_standby_rechecked\": true,\n  \"before\": {\n    \"cell\": \"west\",\n    \"deleted\": false,\n    \"entity\": 2,\n    \"epoch\": 1,\n    \"node\": \"west\",\n    \"position\": {\n      \"X\": -16,\n      \"Y\": 0\n    },\n    \"receipts\": [\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:d2a3fcf419d5e89f50e0d2e3f09b9fd0ff57c9b72fd222073f3dde6e6314ddb7\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 15,\n        \"version\": 2,\n        \"view_version\": 1\n      },\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:29b419f80b282aa27cc372468ad55445925907f52f6a8c91ea6d7899c591305a\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 16,\n        \"version\": 3,\n        \"view_version\": 1\n      },\n      {\n        \"found\": false,\n        \"id\": \"command:mmo:b48bad6e295c53ce225473998eee9ced83cdce4f319a7d8eb46011cdbb118e3f\"\n      }\n    ],\n    \"record_revision\": 16,\n    \"velocity\": {\n      \"X\": 0,\n      \"Y\": 0\n    },\n    \"version\": 3,\n    \"view_version\": 1\n  },\n  \"cell\": \"west\",\n  \"client_stream\": {\n    \"ack\": 1,\n    \"position_sequence\": 5\n  },\n  \"endpoints\": {\n    \"gateway\": \"https://gateway.dwe.example:8443\",\n    \"source\": \"https://west.dwe.example:8443\",\n    \"successor\": \"https://spare-west.dwe.example:8443\"\n  },\n  \"evidence_version\": 1,\n  \"finished_at\": \"2026-11-28T15:22:25.475965+00:00\",\n  \"gateway_scope\": {\n    \"space\": \"overworld\",\n    \"world\": \"dwe-multihost-tls-cd87aafd1a39444db19cf03e91dd85a3\"\n  },\n  \"mode\": \"operator_observed_endpoint_fault\",\n  \"original_input_replay_unchanged\": true,\n  \"player\": 2,\n  \"receipt_evidence\": {\n    \"acknowledged_before\": 2,\n    \"changed\": 0,\n    \"lost\": 0,\n    \"retained\": 2\n  },\n  \"recovery_timeout_ns\": 30000000000,\n  \"source\": \"west\",\n  \"source_before\": {\n    \"incarnation\": \"39dd03a42cabe43346581bc802bf95b6\",\n    \"topology_version\": 1\n  },\n  \"space\": \"overworld\",\n  \"started_at\": \"2026-11-28T15:22:19.905764+00:00\",\n  \"status\": \"passed\",\n  \"successor\": \"spare-west\",\n  \"successor_after\": {\n    \"incarnation\": \"e72928fa9047eb37f957fbeea0a8c0b3\",\n    \"topology_version\": 2\n  },\n  \"successor_before\": {\n    \"incarnation\": \"e72928fa9047eb37f957fbeea0a8c0b3\",\n    \"topology_version\": 1\n  },\n  \"timeline\": {\n    \"fault_permit_ns\": 2090258144394988,\n    \"first_recovered_input_ns\": 2090263519918020,\n    \"first_recovered_view_ns\": 2090263508825653,\n    \"first_unavailable_view_ns\": 2090258362874650,\n    \"last_healthy_view_ns\": 2090258253255545,\n    \"operator_applied_observed_ns\": 2090258464911728,\n    \"source_probe_outcome\": \"transport_unavailable\",\n    \"source_unavailable_ns\": 2090263479263423\n  },\n  \"timings\": {\n    \"client_recovery_upper_bound_ns\": 5375523032,\n    \"fresh_input_from_permit_ns\": 5375523032,\n    \"fresh_view_from_permit_ns\": 5364430665,\n    \"observed_view_gap_ns\": 5255570108\n  },\n  \"world\": \"dwe-multihost-tls-cd87aafd1a39444db19cf03e91dd85a3\"\n}\n"
+      },
+      "gateway_offline_verification": {
+        "allowed_client_recovery_ms": null,
+        "cell": "west",
+        "client_stream": {
+          "ack": 1,
+          "position_sequence": 5
+        },
+        "evidence_version": 1,
+        "fault_evidence": "nonce_bound_operator_marker_and_source_endpoint_unavailability",
+        "fresh_successor_revision": 21,
+        "mode": "operator_observed_endpoint_fault",
+        "original_input_replay_unchanged": true,
+        "physical_host_verification": "external",
+        "player": 2,
+        "probe_counts": {
+          "fresh_input": {
+            "ok": 1
+          },
+          "source_health": {
+            "transport_unavailable": 1
+          },
+          "view": {
+            "http_503": 1,
+            "ok": 3
+          }
+        },
+        "receipt_evidence": {
+          "acknowledged_before": 2,
+          "changed": 0,
+          "lost": 0,
+          "retained": 2
+        },
+        "receipt_scope": "acknowledged_test_inputs",
+        "recovery_timeout_ns": 30000000000,
+        "sha256": {
+          "armed.json": "5905083514a4fad46c2b19e0cdfc97969906696efbce6744a66293b89933afb4",
+          "client-probes.jsonl": "8ea4fba871f4ac5bf53f6f9d2f90f132faaf015e61648d6e2776c782d780e789",
+          "fault-applied": "0880905eaa579cad02377cebc50c3168b53f0a307a56e68dc34ffdfbc0e49e8c",
+          "fault-permit.json": "7b9b592f43d6fbfb4eefafd29da27c110642f848abc069178f9a643546a4c8d3",
+          "fault-request": "0880905eaa579cad02377cebc50c3168b53f0a307a56e68dc34ffdfbc0e49e8c",
+          "recovery.json": "1caec559c68595b540d5852db6adfcc115349163ffd44118c89da0d480d5d92a"
+        },
+        "source": {
+          "incarnation": "39dd03a42cabe43346581bc802bf95b6",
+          "node": "west",
+          "topology_version": 1
+        },
+        "space": "overworld",
+        "status": "verified",
+        "successor": {
+          "incarnation": "e72928fa9047eb37f957fbeea0a8c0b3",
+          "node": "spare-west",
+          "topology_version": 2
+        },
+        "timings": {
+          "client_recovery_upper_bound_ns": 5375523032,
+          "fresh_input_from_permit_ns": 5375523032,
+          "fresh_view_from_permit_ns": 5364430665,
+          "observed_view_gap_ns": 5255570108
+        },
+        "world": "dwe-multihost-tls-cd87aafd1a39444db19cf03e91dd85a3"
+      },
+      "run": "verified-b"
+    },
+    {
+      "bridge": {
+        "binary_sha256": {
+          "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+          "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c",
+          "gatewayd": "4163f1916df381918c67382c29217a9bde1438c74590c32f2e9974f0731835e5",
+          "worldctl": "b7730f17e856422aee371dc42d08c4defa646ad0350250d31a8c6cf179b27e5b",
+          "worldd": "434ef6df2ac54652c77b0d8d0d835ceee760fc7ad53bf74eb1447972232aa8ff"
+        },
+        "cleaned": true,
+        "commit": "fc8baff0704665af056ae2b4f9aed5ecb960f854",
+        "docker_version": "29.8.2",
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64",
+        "fixture": "dwe-multihost-tls-ede28f3fad0e428283884e40bf62963d",
+        "gateway_recovery": {
+          "fault": {
+            "container_id": "baf1e6070ea52f18123dc4165da40f19fb81f41dea909680321622e594fd08de",
+            "exit_code": 137,
+            "role": "west"
+          },
+          "receipt_evidence": {
+            "acknowledged_before": 2,
+            "changed": 0,
+            "lost": 0,
+            "retained": 2
+          },
+          "timings": {
+            "client_recovery_upper_bound_ns": 8249335446,
+            "fresh_input_from_permit_ns": 8249335446,
+            "fresh_view_from_permit_ns": 8240172032,
+            "observed_view_gap_ns": 8235483789
+          }
+        },
+        "go_version": "go version go1.27.1 darwin/arm64",
+        "leader_fault": {
+          "container_id": "e1c56940838b5b96a9db982d8c34fb43cb46e952058c07c879e66cfe542efcaf",
+          "exit_code": 137,
+          "role": "etcd-c"
+        },
+        "mesh": {
+          "absent_client_certificate": {
+            "https://etcd-a.dwe.example:2379": "SSLV3_ALERT_HANDSHAKE_FAILURE",
+            "https://etcd-a.dwe.example:2380": "SSLV3_ALERT_HANDSHAKE_FAILURE",
+            "https://etcd-b.dwe.example:2379": "SSLV3_ALERT_HANDSHAKE_FAILURE",
+            "https://etcd-b.dwe.example:2380": "SSLV3_ALERT_HANDSHAKE_FAILURE",
+            "https://etcd-c.dwe.example:2379": "SSLV3_ALERT_HANDSHAKE_FAILURE",
+            "https://etcd-c.dwe.example:2380": "SSLV3_ALERT_HANDSHAKE_FAILURE"
+          },
+          "postflight": {
+            "gateway_scope": {
+              "space": "overworld",
+              "world": "dwe-multihost-tls-ede28f3fad0e428283884e40bf62963d"
+            },
+            "gateway_sessions": 0,
+            "mesh": {
+              "members": {
+                "east": {
+                  "cell": "east",
+                  "endpoint": "https://east.dwe.example:8443",
+                  "incarnation": "7cec050cb0ebd00292d1f2178e05aa32"
+                },
+                "spare-west": {
+                  "cell": "west",
+                  "endpoint": "https://spare-west.dwe.example:8443",
+                  "incarnation": "36c3320ca105b57f39ac693d74145fa3"
+                },
+                "west": {
+                  "cell": "west",
+                  "endpoint": "https://west.dwe.example:8443",
+                  "incarnation": "775f9436f1fabdeebe7f3892c5499b67"
+                }
+              },
+              "topology_version": 1
+            }
+          },
+          "preflight": {
+            "gateway_scope": {
+              "space": "overworld",
+              "world": "dwe-multihost-tls-ede28f3fad0e428283884e40bf62963d"
+            },
+            "gateway_sessions": 0,
+            "mesh": {
+              "members": {
+                "east": {
+                  "cell": "east",
+                  "endpoint": "https://east.dwe.example:8443",
+                  "incarnation": "7cec050cb0ebd00292d1f2178e05aa32"
+                },
+                "spare-west": {
+                  "cell": "west",
+                  "endpoint": "https://spare-west.dwe.example:8443",
+                  "incarnation": "36c3320ca105b57f39ac693d74145fa3"
+                },
+                "west": {
+                  "cell": "west",
+                  "endpoint": "https://west.dwe.example:8443",
+                  "incarnation": "775f9436f1fabdeebe7f3892c5499b67"
+                }
+              },
+              "topology_version": 1
+            }
+          },
+          "quorum": {
+            "cluster_id": "18264098946213961818",
+            "endpoints": [
+              "https://etcd-a.dwe.example:2379",
+              "https://etcd-b.dwe.example:2379",
+              "https://etcd-c.dwe.example:2379"
+            ],
+            "leader_endpoint": "https://etcd-c.dwe.example:2379",
+            "leader_id": "7177428899216046935",
+            "linearizable_health": [
+              "https://etcd-a.dwe.example:2379",
+              "https://etcd-b.dwe.example:2379",
+              "https://etcd-c.dwe.example:2379"
+            ],
+            "member_ids": {
+              "https://etcd-a.dwe.example:2379": "10351563334408889287",
+              "https://etcd-b.dwe.example:2379": "17143158445773860260",
+              "https://etcd-c.dwe.example:2379": "7177428899216046935"
+            },
+            "resolved": {
+              "https://etcd-a.dwe.example:2379": "192.0.2.11",
+              "https://etcd-b.dwe.example:2379": "192.0.2.12",
+              "https://etcd-c.dwe.example:2379": "192.0.2.13"
+            }
+          },
+          "resolved": {
+            "https://east.dwe.example:8443": "192.0.2.22",
+            "https://etcd-a.dwe.example:2379": "192.0.2.11",
+            "https://etcd-b.dwe.example:2379": "192.0.2.12",
+            "https://etcd-c.dwe.example:2379": "192.0.2.13",
+            "https://gateway.dwe.example:8443": "192.0.2.31",
+            "https://spare-west.dwe.example:8443": "192.0.2.23",
+            "https://west.dwe.example:8443": "192.0.2.21"
+          },
+          "witness": {
+            "command_id": "acceptance-71f8f58709974f6b84d2938baffa1bdc",
+            "entity": 1,
+            "handoff_round_trip_ns": 23530839,
+            "observed_from_source": {
+              "X": 16.0,
+              "Y": 0.0
+            },
+            "source_cell": "west",
+            "source_epoch": 1,
+            "source_node": "west",
+            "store_receipt": {
+              "after": {
+                "cell": "east",
+                "deleted": false,
+                "entity": 1,
+                "epoch": 2,
+                "node": "east",
+                "position": {
+                  "X": 16,
+                  "Y": 0
+                },
+                "receipts": [
+                  {
+                    "epoch": 2,
+                    "found": true,
+                    "id": "command:acceptance-71f8f58709974f6b84d2938baffa1bdc",
+                    "outcome": "applied",
+                    "owner": "east",
+                    "revision": 12,
+                    "version": 2,
+                    "view_version": 2
+                  }
+                ],
+                "record_revision": 13,
+                "velocity": {
+                  "X": 0,
+                  "Y": 0
+                },
+                "version": 2,
+                "view_version": 2
+              },
+              "before": {
+                "cell": "west",
+                "deleted": false,
+                "entity": 1,
+                "epoch": 1,
+                "node": "west",
+                "position": {
+                  "X": -16,
+                  "Y": 0
+                },
+                "receipts": [
+                  {
+                    "found": false,
+                    "id": "command:acceptance-71f8f58709974f6b84d2938baffa1bdc"
+                  }
+                ],
+                "record_revision": 6,
+                "velocity": {
+                  "X": 0,
+                  "Y": 0
+                },
+                "version": 1,
+                "view_version": 1
+              },
+              "space": "overworld",
+              "world": "dwe-multihost-tls-ede28f3fad0e428283884e40bf62963d"
+            },
+            "target_cell": "east",
+            "target_epoch": 2,
+            "target_node": "east"
+          },
+          "wrong_hostname_rejected": {
+            "https://east.dwe.example:8443": true,
+            "https://gateway.dwe.example:8443": true,
+            "https://spare-west.dwe.example:8443": true,
+            "https://west.dwe.example:8443": true
+          }
+        },
+        "namespaces": {
+          "audit": {
+            "address": "192.0.2.40",
+            "alias": "audit.dwe.example",
+            "container_id": "1aebd731e4e4f46525df617fb23bcf0072c1d5a4caa542b603605fd14832b7a5",
+            "network_namespace": "net:[4026532511]",
+            "pid": 179520,
+            "sandbox_id": "484e62e9d05dcbffc74c616359597522204ecc527ddc442f33b2f56e44fcf3eb"
+          },
+          "east": {
+            "address": "192.0.2.22",
+            "alias": "east.dwe.example",
+            "container_id": "3e16626013cdf5d08c8aa201dc8e07fc5e8a009bc6306cb8165a47b6a61d73ac",
+            "network_namespace": "net:[4026533826]",
+            "pid": 179853,
+            "sandbox_id": "fdcf15e51e2219fe09ccc820b54a75b667b7bb9c26b5570f6ad01088282a70d8"
+          },
+          "etcd-a": {
+            "address": "192.0.2.11",
+            "alias": "etcd-a.dwe.example",
+            "container_id": "c1f8e70fd8c8b5ba2dda074de8d27715281d93bc79bf89dd7e3a38feae014f58",
+            "network_namespace": "net:[4026532618]",
+            "pid": 179584,
+            "sandbox_id": "36bf5ad4e7b85828397962892afe7cc67d2f4f2fd4dfe66c855d859cf11a10e2"
+          },
+          "etcd-b": {
+            "address": "192.0.2.12",
+            "alias": "etcd-b.dwe.example",
+            "container_id": "8978e65fbb8b6c0a96d35b9a8f715087471363579b7361d8ed57bef0d4c288c4",
+            "network_namespace": "net:[4026532724]",
+            "pid": 179644,
+            "sandbox_id": "25deeb7771802d7883aee4014684b541858d6d0f42feb1ae1a4aa7145ee62cc7"
+          },
+          "etcd-c": {
+            "address": "192.0.2.13",
+            "alias": "etcd-c.dwe.example",
+            "container_id": "e1c56940838b5b96a9db982d8c34fb43cb46e952058c07c879e66cfe542efcaf",
+            "network_namespace": "net:[4026532830]",
+            "pid": 179700,
+            "sandbox_id": "c1e95e536612e129025a472fe4f95d5f38fa7242975219f9804d36428ade4428"
+          },
+          "gateway": {
+            "address": "192.0.2.31",
+            "alias": "gateway.dwe.example",
+            "container_id": "66683821f79c3a1d161ba75aac9626e180b2f05b0d3c4401b242f36026701b0d",
+            "network_namespace": "net:[4026534038]",
+            "pid": 179963,
+            "sandbox_id": "daccd2c1bf59f64f3425c751ae0805987c151bd8f2186ea738dd0b13b8dfed66"
+          },
+          "spare-west": {
+            "address": "192.0.2.23",
+            "alias": "spare-west.dwe.example",
+            "container_id": "125e9a06bb807b9cebc624f679626fe6e3921a4a004c831775923f5e4460302f",
+            "network_namespace": "net:[4026533932]",
+            "pid": 179907,
+            "sandbox_id": "6f666f35aadd54eabb62d66b0909a5a7a3de2569e659c2745be7202686cea240"
+          },
+          "west": {
+            "address": "192.0.2.21",
+            "alias": "west.dwe.example",
+            "container_id": "baf1e6070ea52f18123dc4165da40f19fb81f41dea909680321622e594fd08de",
+            "network_namespace": "net:[4026533720]",
+            "pid": 179797,
+            "sandbox_id": "28cdfc4f30c7c0085d64dc374130fab411fcda56058ba8c87850891bc53d04ee"
+          }
+        },
+        "network": {
+          "id": "0c1aa4009461829962f20b98d1c24a3fa0b754bca1f47f08118d49701437a1b1",
+          "internal": true,
+          "subnet": "192.0.2.0/24"
+        },
+        "platform": "linux/arm64",
+        "python_image": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+        "quorum_after": {
+          "cluster_id": "18264098946213961818",
+          "endpoints": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379"
+          ],
+          "leader_endpoint": "https://etcd-a.dwe.example:2379",
+          "leader_id": "10351563334408889287",
+          "linearizable_health": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379"
+          ],
+          "member_ids": {
+            "https://etcd-a.dwe.example:2379": "10351563334408889287",
+            "https://etcd-b.dwe.example:2379": "17143158445773860260"
+          },
+          "resolved": {
+            "https://etcd-a.dwe.example:2379": "192.0.2.11",
+            "https://etcd-b.dwe.example:2379": "192.0.2.12"
+          }
+        },
+        "quorum_after_worker_loss": {
+          "cluster_id": "18264098946213961818",
+          "endpoints": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379"
+          ],
+          "leader_endpoint": "https://etcd-a.dwe.example:2379",
+          "leader_id": "10351563334408889287",
+          "linearizable_health": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379"
+          ],
+          "member_ids": {
+            "https://etcd-a.dwe.example:2379": "10351563334408889287",
+            "https://etcd-b.dwe.example:2379": "17143158445773860260"
+          },
+          "resolved": {
+            "https://etcd-a.dwe.example:2379": "192.0.2.11",
+            "https://etcd-b.dwe.example:2379": "192.0.2.12"
+          }
+        },
+        "quorum_before": {
+          "cluster_id": "18264098946213961818",
+          "endpoints": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "leader_endpoint": "https://etcd-c.dwe.example:2379",
+          "leader_id": "7177428899216046935",
+          "linearizable_health": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ],
+          "member_ids": {
+            "https://etcd-a.dwe.example:2379": "10351563334408889287",
+            "https://etcd-b.dwe.example:2379": "17143158445773860260",
+            "https://etcd-c.dwe.example:2379": "7177428899216046935"
+          },
+          "resolved": {
+            "https://etcd-a.dwe.example:2379": "192.0.2.11",
+            "https://etcd-b.dwe.example:2379": "192.0.2.12",
+            "https://etcd-c.dwe.example:2379": "192.0.2.13"
+          }
+        },
+        "scope": "local_distinct_docker_network_namespaces",
+        "status": "passed",
+        "tracked_dirty": false
+      },
+      "gateway_offline_evidence": {
+        "armed.json": "{\n  \"nonce\": \"d0c7fdd3723f4a1e826ff85ed3c6a719\",\n  \"player\": 2,\n  \"source\": \"west\",\n  \"source_endpoint\": \"https://west.dwe.example:8443\",\n  \"successor\": \"spare-west\",\n  \"successor_endpoint\": \"https://spare-west.dwe.example:8443\"\n}\n",
+        "client-probes.jsonl": "{\"phase\": \"initial_view\", \"start_ns\": 2090271092186092, \"end_ns\": 2090271102099805, \"outcome\": \"ok\", \"frame\": {\"position_sequence\": 1, \"reliable\": {\"sequence\": 1, \"reset\": true}, \"actor_update\": {\"entity\": 2, \"version\": 2, \"position\": {\"X\": -15.95, \"Y\": 0}}}}\n{\"phase\": \"view_before_permit\", \"start_ns\": 2090271229846956, \"end_ns\": 2090271237471940, \"outcome\": \"ok\", \"frame\": {\"position_sequence\": 2, \"reliable\": null, \"actor_update\": {\"entity\": 2, \"version\": 2, \"position\": {\"X\": -15.95, \"Y\": 0}}}}\n{\"phase\": \"view\", \"start_ns\": 2090271238243280, \"end_ns\": 2090271242286511, \"outcome\": \"ok\", \"frame\": {\"position_sequence\": 3, \"reliable\": null, \"actor_update\": {\"entity\": 2, \"version\": 2, \"position\": {\"X\": -15.95, \"Y\": 0}}}}\n{\"phase\": \"view\", \"start_ns\": 2090271342611501, \"end_ns\": 2090274350395906, \"outcome\": \"http_503\", \"code\": \"unavailable\"}\n{\"phase\": \"source_health\", \"start_ns\": 2090274456266266, \"end_ns\": 2090279465515069, \"outcome\": \"transport_unavailable\"}\n{\"phase\": \"view\", \"start_ns\": 2090279465713352, \"end_ns\": 2090279477770300, \"outcome\": \"ok\", \"frame\": {\"position_sequence\": 4, \"reliable\": null, \"actor_update\": {\"entity\": 2, \"version\": 2, \"position\": {\"X\": -15.95, \"Y\": 0}}}}\n{\"phase\": \"fresh_input\", \"start_ns\": 2090279477894878, \"end_ns\": 2090279486933714, \"outcome\": \"ok\"}\n",
+        "fault-applied": "d0c7fdd3723f4a1e826ff85ed3c6a719\n",
+        "fault-permit.json": "{\n  \"nonce\": \"d0c7fdd3723f4a1e826ff85ed3c6a719\",\n  \"permit_monotonic_ns\": 2090271237598268,\n  \"source\": \"west\",\n  \"source_endpoint\": \"https://west.dwe.example:8443\",\n  \"source_state\": {\n    \"incarnation\": \"775f9436f1fabdeebe7f3892c5499b67\",\n    \"topology_version\": 1\n  },\n  \"successor\": \"spare-west\",\n  \"successor_endpoint\": \"https://spare-west.dwe.example:8443\",\n  \"successor_state\": {\n    \"incarnation\": \"36c3320ca105b57f39ac693d74145fa3\",\n    \"topology_version\": 1\n  }\n}\n",
+        "fault-request": "d0c7fdd3723f4a1e826ff85ed3c6a719\n",
+        "recovery.json": "{\n  \"after\": {\n    \"cell\": \"west\",\n    \"deleted\": false,\n    \"entity\": 2,\n    \"epoch\": 2,\n    \"node\": \"spare-west\",\n    \"position\": {\n      \"X\": -15.95,\n      \"Y\": 0\n    },\n    \"receipts\": [\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:ac1332c21db0eb249d55f790a9b5d6d32a6d0be4b9cfd3b5dd25b83d9129082f\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 15,\n        \"version\": 2,\n        \"view_version\": 1\n      },\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:934351f3b5b27202be2fceae11edb80dfdf29f2de8b25e5022398e28940f764f\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 17,\n        \"version\": 4,\n        \"view_version\": 2\n      },\n      {\n        \"epoch\": 2,\n        \"found\": true,\n        \"id\": \"command:mmo:247e22f2df8f428e9dd64695363a8cc9d957218eea14b10d4bc87ed64891456c\",\n        \"outcome\": \"applied\",\n        \"owner\": \"spare-west\",\n        \"revision\": 22,\n        \"version\": 4,\n        \"view_version\": 2\n      }\n    ],\n    \"record_revision\": 22,\n    \"velocity\": {\n      \"X\": 0,\n      \"Y\": 0\n    },\n    \"version\": 4,\n    \"view_version\": 2\n  },\n  \"after_replay\": {\n    \"cell\": \"west\",\n    \"deleted\": false,\n    \"entity\": 2,\n    \"epoch\": 2,\n    \"node\": \"spare-west\",\n    \"position\": {\n      \"X\": -15.95,\n      \"Y\": 0\n    },\n    \"receipts\": [\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:ac1332c21db0eb249d55f790a9b5d6d32a6d0be4b9cfd3b5dd25b83d9129082f\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 15,\n        \"version\": 2,\n        \"view_version\": 1\n      },\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:934351f3b5b27202be2fceae11edb80dfdf29f2de8b25e5022398e28940f764f\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 17,\n        \"version\": 4,\n        \"view_version\": 2\n      },\n      {\n        \"epoch\": 2,\n        \"found\": true,\n        \"id\": \"command:mmo:247e22f2df8f428e9dd64695363a8cc9d957218eea14b10d4bc87ed64891456c\",\n        \"outcome\": \"applied\",\n        \"owner\": \"spare-west\",\n        \"revision\": 22,\n        \"version\": 4,\n        \"view_version\": 2\n      }\n    ],\n    \"record_revision\": 22,\n    \"velocity\": {\n      \"X\": 0,\n      \"Y\": 0\n    },\n    \"version\": 4,\n    \"view_version\": 2\n  },\n  \"allowed_client_recovery_ms\": null,\n  \"armed_source_rechecked\": true,\n  \"armed_standby_rechecked\": true,\n  \"before\": {\n    \"cell\": \"west\",\n    \"deleted\": false,\n    \"entity\": 2,\n    \"epoch\": 1,\n    \"node\": \"west\",\n    \"position\": {\n      \"X\": -15.95,\n      \"Y\": 0\n    },\n    \"receipts\": [\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:ac1332c21db0eb249d55f790a9b5d6d32a6d0be4b9cfd3b5dd25b83d9129082f\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 15,\n        \"version\": 2,\n        \"view_version\": 1\n      },\n      {\n        \"epoch\": 1,\n        \"found\": true,\n        \"id\": \"command:mmo:934351f3b5b27202be2fceae11edb80dfdf29f2de8b25e5022398e28940f764f\",\n        \"outcome\": \"applied\",\n        \"owner\": \"west\",\n        \"revision\": 17,\n        \"version\": 4,\n        \"view_version\": 2\n      },\n      {\n        \"found\": false,\n        \"id\": \"command:mmo:247e22f2df8f428e9dd64695363a8cc9d957218eea14b10d4bc87ed64891456c\"\n      }\n    ],\n    \"record_revision\": 17,\n    \"velocity\": {\n      \"X\": 0,\n      \"Y\": 0\n    },\n    \"version\": 4,\n    \"view_version\": 2\n  },\n  \"cell\": \"west\",\n  \"client_stream\": {\n    \"ack\": 1,\n    \"position_sequence\": 4\n  },\n  \"endpoints\": {\n    \"gateway\": \"https://gateway.dwe.example:8443\",\n    \"source\": \"https://west.dwe.example:8443\",\n    \"successor\": \"https://spare-west.dwe.example:8443\"\n  },\n  \"evidence_version\": 1,\n  \"finished_at\": \"2026-11-28T15:22:41.434126+00:00\",\n  \"gateway_scope\": {\n    \"space\": \"overworld\",\n    \"world\": \"dwe-multihost-tls-ede28f3fad0e428283884e40bf62963d\"\n  },\n  \"mode\": \"operator_observed_endpoint_fault\",\n  \"original_input_replay_unchanged\": true,\n  \"player\": 2,\n  \"receipt_evidence\": {\n    \"acknowledged_before\": 2,\n    \"changed\": 0,\n    \"lost\": 0,\n    \"retained\": 2\n  },\n  \"recovery_timeout_ns\": 30000000000,\n  \"source\": \"west\",\n  \"source_before\": {\n    \"incarnation\": \"775f9436f1fabdeebe7f3892c5499b67\",\n    \"topology_version\": 1\n  },\n  \"space\": \"overworld\",\n  \"started_at\": \"2026-11-28T15:22:31.666967+00:00\",\n  \"status\": \"passed\",\n  \"successor\": \"spare-west\",\n  \"successor_after\": {\n    \"incarnation\": \"36c3320ca105b57f39ac693d74145fa3\",\n    \"topology_version\": 2\n  },\n  \"successor_before\": {\n    \"incarnation\": \"36c3320ca105b57f39ac693d74145fa3\",\n    \"topology_version\": 1\n  },\n  \"timeline\": {\n    \"fault_permit_ns\": 2090271237598268,\n    \"first_recovered_input_ns\": 2090279486933714,\n    \"first_recovered_view_ns\": 2090279477770300,\n    \"first_unavailable_view_ns\": 2090274350395906,\n    \"last_healthy_view_ns\": 2090271242286511,\n    \"operator_applied_observed_ns\": 2090274456254267,\n    \"source_probe_outcome\": \"transport_unavailable\",\n    \"source_unavailable_ns\": 2090279465515069\n  },\n  \"timings\": {\n    \"client_recovery_upper_bound_ns\": 8249335446,\n    \"fresh_input_from_permit_ns\": 8249335446,\n    \"fresh_view_from_permit_ns\": 8240172032,\n    \"observed_view_gap_ns\": 8235483789\n  },\n  \"world\": \"dwe-multihost-tls-ede28f3fad0e428283884e40bf62963d\"\n}\n"
+      },
+      "gateway_offline_verification": {
+        "allowed_client_recovery_ms": null,
+        "cell": "west",
+        "client_stream": {
+          "ack": 1,
+          "position_sequence": 4
+        },
+        "evidence_version": 1,
+        "fault_evidence": "nonce_bound_operator_marker_and_source_endpoint_unavailability",
+        "fresh_successor_revision": 22,
+        "mode": "operator_observed_endpoint_fault",
+        "original_input_replay_unchanged": true,
+        "physical_host_verification": "external",
+        "player": 2,
+        "probe_counts": {
+          "fresh_input": {
+            "ok": 1
+          },
+          "source_health": {
+            "transport_unavailable": 1
+          },
+          "view": {
+            "http_503": 1,
+            "ok": 2
+          }
+        },
+        "receipt_evidence": {
+          "acknowledged_before": 2,
+          "changed": 0,
+          "lost": 0,
+          "retained": 2
+        },
+        "receipt_scope": "acknowledged_test_inputs",
+        "recovery_timeout_ns": 30000000000,
+        "sha256": {
+          "armed.json": "25aafe02877295141b1e9f111ec81cc996366a189d9507765ba8fe26276642ea",
+          "client-probes.jsonl": "13b5fa97e2d15d3e1a2209c494ba35598788f8847984daaa0ae5d9a3bbbaaf04",
+          "fault-applied": "b742da96148072f073ef5782dd59bdfeb83e853c76de9817e37624404cb98141",
+          "fault-permit.json": "b04ea6c4d6562f100db635ecc0ae0f14b97edf4c1c96ff8cf7b2dc52e99afd05",
+          "fault-request": "b742da96148072f073ef5782dd59bdfeb83e853c76de9817e37624404cb98141",
+          "recovery.json": "e5e488f1da8f2de5f0c76daedb9517412265fdc0af3a04a02cfdd5f084e8d43d"
+        },
+        "source": {
+          "incarnation": "775f9436f1fabdeebe7f3892c5499b67",
+          "node": "west",
+          "topology_version": 1
+        },
+        "space": "overworld",
+        "status": "verified",
+        "successor": {
+          "incarnation": "36c3320ca105b57f39ac693d74145fa3",
+          "node": "spare-west",
+          "topology_version": 2
+        },
+        "timings": {
+          "client_recovery_upper_bound_ns": 8249335446,
+          "fresh_input_from_permit_ns": 8249335446,
+          "fresh_view_from_permit_ns": 8240172032,
+          "observed_view_gap_ns": 8235483789
+        },
+        "world": "dwe-multihost-tls-ede28f3fad0e428283884e40bf62963d"
+      },
+      "run": "verified-c"
+    }
+  ]
+}

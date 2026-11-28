@@ -45,3 +45,37 @@ jobs:
           if [ -f "$RUNNER_TEMP/dwe-compose-partition/partition.json" ]; then
             cat "$RUNNER_TEMP/dwe-compose-partition/partition.json"
           fi
+
+  native-tls-deployment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Supply the pinned images and Linux etcd binaries
+        run: |
+          python_image=$(PYTHONPATH=tools python3 -B -c 'from wal_media_experiment import PYTHON; print(PYTHON)')
+          etcd_image=$(PYTHONPATH=tools python3 -B -c 'from wal_media_experiment import ETCD; print(ETCD)')
+          docker pull "$python_image"
+          container=$(docker create "$etcd_image")
+          trap 'docker rm "$container" >/dev/null' EXIT
+          mkdir "$RUNNER_TEMP/dwe-tls-tools"
+          for tool in etcd etcdctl; do
+            docker cp "$container:/usr/local/bin/$tool" "$RUNNER_TEMP/dwe-tls-tools/$tool"
+          done
+      - name: Exercise the native TLS roles and consecutive process faults
+        run: >-
+          python3 -B tools/multihost_tls_smoke.py
+          --etcd-bin-dir "$RUNNER_TEMP/dwe-tls-tools"
+          --output "$RUNNER_TEMP/dwe-tls-deployment"
+      - name: Report local deployment evidence
+        if: always()
+        run: |
+          for name in multihost-tls.json gateway-probe.log; do
+            path="$RUNNER_TEMP/dwe-tls-deployment/$name"
+            if [ -f "$path" ]; then
+              cat "$path"
+            fi
+          done

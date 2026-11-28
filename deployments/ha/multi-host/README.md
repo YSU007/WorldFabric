@@ -138,3 +138,25 @@ worldctl inspect-operations -world isolated-multihost -space overworld \
 ~~~
 
 灾难恢复使用经校验的快照和新的成员目录，恢复后按实际身份及回执对账。保持旧写入者隔离，安装恢复目录时核对 etcd 服务账户的所有权。 [快照及回执恢复](../README.md#离线恢复)
+
+## 本机 TLS 演练
+
+从仓库根目录在本地 Docker Linux amd64 或 arm64 执行。宿主需安装 Go、Python 3.11 或更高版本，以及支持 `req -addext` 的 OpenSSL。脚本展开本页服务单元的 `ExecStart` 和配置样例，在同一宿主的独立 Linux 网络命名空间运行进程，通过容器 DNS 验证独立地址上的 TLS。容器仅加入自动创建的内部网桥，故障动作仅作用于本次创建的两个容器，证据输出目录保留供离线核验。 [本机实测](../../../docs/benchmark/phase-9-tls-distinct-network-results.md)
+
+~~~sh
+scratch=$(mktemp -d)
+mkdir "$scratch/bin"
+python_image=$(PYTHONPATH=tools python3 -B -c 'from wal_media_experiment import PYTHON; print(PYTHON)')
+etcd_image=$(PYTHONPATH=tools python3 -B -c 'from wal_media_experiment import ETCD; print(ETCD)')
+docker pull "$python_image"
+(
+    set -eu
+    container=$(docker create "$etcd_image")
+    trap 'docker rm "$container" >/dev/null' EXIT
+    for tool in etcd etcdctl; do
+        docker cp "$container:/usr/local/bin/$tool" "$scratch/bin/$tool"
+    done
+)
+python3 -B tools/multihost_tls_smoke.py --etcd-bin-dir "$scratch/bin" --output "$scratch/evidence"
+python3 -B tools/verify_gateway_recovery.py "$scratch/evidence/gateway-fault"
+~~~

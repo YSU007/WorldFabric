@@ -231,4 +231,7 @@ func TestNativeActiveSpatialPlacementProof(t *testing.T) {
 	}
 	t.Logf("native owner changed to %s at epoch %d while %s geometry remained %d", current.Authority.Node,
 		current.Authority.Epoch, placement.Cell, placement.GeometryVersion)
+	t.Run("catalog", func(t *testing.T) {
+		exerciseSpatialCatalog(t, store, memberIdentity(spare), target)
+	})
 }

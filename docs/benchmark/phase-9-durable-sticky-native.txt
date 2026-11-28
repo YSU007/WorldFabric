@@ -75,3 +75,79 @@ $ GOFLAGS=-race go test -count=1 -v ./tests/distributed -run ^TestNativeStickySL
 --- PASS: TestNativeStickySLGMarchAndRetainedCamera (4.49s)
 PASS
 ok  	distributed_world_engine/tests/distributed	5.790s
+
+Composed offload and compatibility source: b539aace5fb8a9756edf7c21cf3f1b90f9162a90
+The first full run failed only TestDurableMotionBarriersAcrossNativeWorkers/legacy_worker because DWE_TEST_LEGACY_WORLDD selected the pre-sticky binary, which already understood motion barriers. The Worker exited before writing but reported a configuration mismatch. The fixtures now use separate variables and exact historical builds.
+Motion barriers baseline DWE_TEST_LEGACY_WORLDD: f9bfa973532883c27414384cb9e1da281ca96e8b
+Sticky baseline DWE_TEST_PRE_STICKY_WORLDD: 2ed4f3bb6738cbb316eacfc105b45bd60d53fc6b
+$ GOFLAGS=-race go test -count=1 -v ./tests/distributed -run ^(TestNativeStickyAuthorityCrossesGeometryAndRecovers|TestNativeStickySLGMarchAndRetainedCamera|TestNativeStickyAuthorityOffloadPreservesGeometryAndTimers|TestDurableHandoffAndTimer|TestDurableMotionBarriersAcrossNativeWorkers)$
+=== RUN   TestDurableHandoffAndTimer
+--- PASS: TestDurableHandoffAndTimer (9.17s)
+=== RUN   TestDurableMotionBarriersAcrossNativeWorkers
+    motion_barrier_test.go:42: v3 routing kept its strict legacy shape; administrative topology exposes the motion barriers
+    motion_barrier_test.go:128: both swept blockers stopped in west motion batches; the clear lane reached east through one Ready-batch call
+=== RUN   TestDurableMotionBarriersAcrossNativeWorkers/missing_policy
+    motion_barrier_test.go:318: Worker rejected before registration or writes: 2026/11/28 20:02:42 authority revision or operation conflict: motion barriers differ from durable topology
+=== RUN   TestDurableMotionBarriersAcrossNativeWorkers/legacy_worker
+    motion_barrier_test.go:318: Worker rejected before registration or writes: 2026/11/28 20:02:42 invalid stored topology
+=== NAME  TestDurableMotionBarriersAcrossNativeWorkers
+    motion_barrier_test.go:180: barrier still stopped Tick motion after Worker restart; explicit local Move and durable cross-Cell timer teleported
+--- PASS: TestDurableMotionBarriersAcrossNativeWorkers (5.60s)
+    --- PASS: TestDurableMotionBarriersAcrossNativeWorkers/missing_policy (0.03s)
+    --- PASS: TestDurableMotionBarriersAcrossNativeWorkers/legacy_worker (0.03s)
+=== RUN   TestNativeStickyAuthorityOffloadPreservesGeometryAndTimers
+--- PASS: TestNativeStickyAuthorityOffloadPreservesGeometryAndTimers (2.11s)
+=== RUN   TestNativeStickyAuthorityCrossesGeometryAndRecovers
+=== RUN   TestNativeStickyAuthorityCrossesGeometryAndRecovers/coupled_worker
+    sticky_ownership_test.go:211: Worker rejected before registration or writes: 2026/11/28 20:02:52 entity authority fenced: namespace placement write mode changed
+=== RUN   TestNativeStickyAuthorityCrossesGeometryAndRecovers/pre_bridge_worker
+    sticky_ownership_test.go:218: Worker rejected before registration or writes: 2026/11/28 20:02:52 invalid stored topology
+--- PASS: TestNativeStickyAuthorityCrossesGeometryAndRecovers (4.74s)
+    --- PASS: TestNativeStickyAuthorityCrossesGeometryAndRecovers/coupled_worker (0.02s)
+    --- PASS: TestNativeStickyAuthorityCrossesGeometryAndRecovers/pre_bridge_worker (0.03s)
+=== RUN   TestNativeStickySLGMarchAndRetainedCamera
+--- PASS: TestNativeStickySLGMarchAndRetainedCamera (4.31s)
+PASS
+ok  	distributed_world_engine/tests/distributed	30.461s
+
+$ go test -race -short -count=1 ./...
+ok  	distributed_world_engine/cmd/bot	1.829s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	1.896s
+ok  	distributed_world_engine/cmd/worldd	2.200s
+ok  	distributed_world_engine/engine/balance	2.544s
+ok  	distributed_world_engine/engine/entity	3.191s
+ok  	distributed_world_engine/engine/foundation	3.580s
+ok  	distributed_world_engine/engine/ghost	4.236s
+ok  	distributed_world_engine/engine/interest	4.692s
+ok  	distributed_world_engine/engine/movement	5.051s
+ok  	distributed_world_engine/engine/partition	4.205s
+ok  	distributed_world_engine/engine/profile	4.721s
+ok  	distributed_world_engine/engine/simulation	4.982s
+ok  	distributed_world_engine/engine/spatial	5.010s
+ok  	distributed_world_engine/engine/world	4.867s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	4.674s
+ok  	distributed_world_engine/internal/authority	10.215s
+ok  	distributed_world_engine/internal/authoritykv	13.540s
+ok  	distributed_world_engine/internal/gateway	5.267s
+ok  	distributed_world_engine/internal/meshdir	5.343s
+ok  	distributed_world_engine/internal/meshnode	9.601s
+ok  	distributed_world_engine/internal/meshreplica	4.365s
+ok  	distributed_world_engine/internal/ops	4.718s
+ok  	distributed_world_engine/internal/profilemesh	5.240s
+ok  	distributed_world_engine/internal/telemetry	4.983s
+ok  	distributed_world_engine/internal/workload	5.074s
+ok  	distributed_world_engine/profiles/mmo	3.085s
+ok  	distributed_world_engine/profiles/slg	3.218s
+ok  	distributed_world_engine/protocol/mesh	2.783s
+ok  	distributed_world_engine/tests/chaos	3.022s
+ok  	distributed_world_engine/tests/distributed	2.353s
+ok  	distributed_world_engine/tests/integration	2.369s
+ok  	distributed_world_engine/tools/loadedrecovery	2.435s
+
+$ go vet ./...
+$ GOTOOLCHAIN=go1.23.0 go build ./...
+Both commands exited successfully.

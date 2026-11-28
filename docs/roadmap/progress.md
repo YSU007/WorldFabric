@@ -1731,3 +1731,16 @@
 | Known Limitations | 固定布局最多 16 个 Cell。独立模式的空间目录选路、动态边界和备用节点接管仍待实现。 |
 | Risks | 查询可用性依赖所有权威供应者，布局越大请求分发成本越高。 |
 | Next Phase | 验证位置保持的显式权威转移，以及实体写事务内的空间目录维护。 |
+
+### Phase 9 · 持久独立权威的显式移交
+
+| 项 | 结果 |
+|---|---|
+| Completed | 管理员可跨已分配 Worker 迁移实体权威，位置、状态版本和定时器保持原值。 |
+| Code Changes | 增加管理入口、权威路由和专用 Ready 握手，复用原子移交及终态记录。 |
+| Architecture Decisions | 规范行与终态编码保持兼容。独立移交使用保留的存储 ID，以请求内容和源 Epoch 核对重放。 [协议](../protocols/authority-offload.md) |
+| Test Results | 原生竞态测试覆盖丢回复、反向移交后重放、几何外接管、旧写隔离和对端缺少新协议。 [组合复测](../benchmark/phase-9-durable-sticky-native.txt) |
+| Benchmark Results | 当前验证权威行为及回归兼容性。 |
+| Known Limitations | 固定布局中的已分配 Worker 可以接收显式移交。自动移交、独立空间目录和备用节点待验收。 |
+| Risks | 跨 Worker AOI 查询依赖全部权威供应者的可用性。 |
+| Next Phase | 验证同 Cell 备用接管，并对期限投影做相同构建的本机容量对照。 |

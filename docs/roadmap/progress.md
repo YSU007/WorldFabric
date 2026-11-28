@@ -1588,3 +1588,16 @@
 | Known Limitations | 中断时仅完成两轮。18 Hz 与固定供给未通过。 |
 | Risks | 满负载下实体任务开销和 Watch 回退限制节拍，物理节点的独立资源与网络仍待实测。 |
 | Next Phase | 核对到期任务分区、交接事务与完整状态投影的成本。 |
+
+### Phase 9 · MMO 运动确认守卫
+
+| 项 | 结果 |
+|---|---|
+| Completed | 可选持久速度守卫减少持锁读取，保留原回执和未知结果语义。 |
+| Code Changes | 增加有界确认记录缓存、精确 CAS 和证明及持锁指标。 |
+| Architecture Decisions | 只有完整规范写入的有效确认能证明记录。成员、拓扑、版本和回执仍由同事务比较。 |
+| Test Results | 普通、竞态与真实 etcd Worker 验证已确认命中、过期、围栏竞争、未知结果及回执重放。 |
+| Benchmark Results | 两组最慢成功 Tick 为 11.936 Hz 和 12.549 Hz。启用组发满计划输入。 [数据与复现](../benchmark/phase-9-mmo-motion-ack-velocity.md) |
+| Known Limitations | 功能默认关闭。两组未完成全部固定轮次，18 Hz 仍待达到。 |
+| Risks | 存储采样和运动提交仍消耗节拍预算，独立物理节点需实测。 |
+| Next Phase | 验证当前组合回归与独立物理部署。 |

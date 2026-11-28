@@ -1,0 +1,2053 @@
+{
+  "gateway_recovery": {
+    "capture": {
+      "after": {
+        "cell": "west",
+        "deleted": false,
+        "entity": 1,
+        "epoch": 2,
+        "node": "spare-west",
+        "position": {
+          "X": -15.95,
+          "Y": 0
+        },
+        "receipts": [
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:e96cb38887b4032aa4d1678ac61ed355d7505adeaf3358bfcad8e478d242744c",
+            "outcome": "applied",
+            "owner": "west",
+            "revision": 7,
+            "version": 2,
+            "view_version": 1
+          },
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:adec8e9f3d1bc9963246cd544da45cc13e6db61eb52c3b0f83d214ea54bcd36d",
+            "outcome": "applied",
+            "owner": "west",
+            "revision": 9,
+            "version": 4,
+            "view_version": 2
+          },
+          {
+            "epoch": 2,
+            "found": true,
+            "id": "command:mmo:2635e53f805e2bc681b7823caa6761de3cdb6ad460b83929192ced6eba304364",
+            "outcome": "applied",
+            "owner": "spare-west",
+            "revision": 14,
+            "version": 4,
+            "view_version": 2
+          }
+        ],
+        "record_revision": 14,
+        "velocity": {
+          "X": 0,
+          "Y": 0
+        },
+        "version": 4,
+        "view_version": 2
+      },
+      "after_replay": {
+        "cell": "west",
+        "deleted": false,
+        "entity": 1,
+        "epoch": 2,
+        "node": "spare-west",
+        "position": {
+          "X": -15.95,
+          "Y": 0
+        },
+        "receipts": [
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:e96cb38887b4032aa4d1678ac61ed355d7505adeaf3358bfcad8e478d242744c",
+            "outcome": "applied",
+            "owner": "west",
+            "revision": 7,
+            "version": 2,
+            "view_version": 1
+          },
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:adec8e9f3d1bc9963246cd544da45cc13e6db61eb52c3b0f83d214ea54bcd36d",
+            "outcome": "applied",
+            "owner": "west",
+            "revision": 9,
+            "version": 4,
+            "view_version": 2
+          },
+          {
+            "epoch": 2,
+            "found": true,
+            "id": "command:mmo:2635e53f805e2bc681b7823caa6761de3cdb6ad460b83929192ced6eba304364",
+            "outcome": "applied",
+            "owner": "spare-west",
+            "revision": 14,
+            "version": 4,
+            "view_version": 2
+          }
+        ],
+        "record_revision": 14,
+        "velocity": {
+          "X": 0,
+          "Y": 0
+        },
+        "version": 4,
+        "view_version": 2
+      },
+      "allowed_client_recovery_ms": 20000,
+      "armed_source_rechecked": true,
+      "armed_standby_rechecked": true,
+      "before": {
+        "cell": "west",
+        "deleted": false,
+        "entity": 1,
+        "epoch": 1,
+        "node": "west",
+        "position": {
+          "X": -15.95,
+          "Y": 0
+        },
+        "receipts": [
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:e96cb38887b4032aa4d1678ac61ed355d7505adeaf3358bfcad8e478d242744c",
+            "outcome": "applied",
+            "owner": "west",
+            "revision": 7,
+            "version": 2,
+            "view_version": 1
+          },
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:adec8e9f3d1bc9963246cd544da45cc13e6db61eb52c3b0f83d214ea54bcd36d",
+            "outcome": "applied",
+            "owner": "west",
+            "revision": 9,
+            "version": 4,
+            "view_version": 2
+          },
+          {
+            "found": false,
+            "id": "command:mmo:2635e53f805e2bc681b7823caa6761de3cdb6ad460b83929192ced6eba304364"
+          }
+        ],
+        "record_revision": 9,
+        "velocity": {
+          "X": 0,
+          "Y": 0
+        },
+        "version": 4,
+        "view_version": 2
+      },
+      "cell": "west",
+      "client_stream": {
+        "ack": 1,
+        "position_sequence": 4
+      },
+      "endpoints": {
+        "gateway": "http://127.0.0.1:52289",
+        "source": "http://127.0.0.1:52130",
+        "successor": "http://127.0.0.1:52272"
+      },
+      "evidence_version": 1,
+      "finished_at": "2026-11-28T14:27:51.627795+00:00",
+      "gateway_scope": {
+        "space": "overworld",
+        "world": "testgatewayrecoveryacceptancerunner"
+      },
+      "mode": "loopback_smoke",
+      "original_input_replay_unchanged": true,
+      "player": 1,
+      "receipt_evidence": {
+        "acknowledged_before": 2,
+        "changed": 0,
+        "lost": 0,
+        "retained": 2
+      },
+      "recovery_timeout_ns": 20000000000,
+      "source": "west",
+      "source_before": {
+        "incarnation": "1fec0d163641cf4b0de692f74c4a01fa",
+        "topology_version": 1
+      },
+      "space": "overworld",
+      "started_at": "2026-11-28T14:27:42.450303+00:00",
+      "status": "passed",
+      "successor": "spare-west",
+      "successor_after": {
+        "incarnation": "726e0f4a775982ff220ce58529f4bf17",
+        "topology_version": 2
+      },
+      "successor_before": {
+        "incarnation": "726e0f4a775982ff220ce58529f4bf17",
+        "topology_version": 1
+      },
+      "timeline": {
+        "fault_permit_ns": 4433161000075083,
+        "first_recovered_input_ns": 4433165331427458,
+        "first_recovered_view_ns": 4433165289139250,
+        "first_unavailable_input_ns": 4433161109817833,
+        "first_unavailable_view_ns": 4433161109200416,
+        "last_healthy_view_ns": 4433161003846500,
+        "operator_applied_observed_ns": 4433161104362750,
+        "source_probe_outcome": "transport_unavailable",
+        "source_unavailable_ns": 4433161104555208
+      },
+      "timings": {
+        "client_recovery_upper_bound_ns": 4331352375,
+        "fresh_input_from_permit_ns": 4331352375,
+        "fresh_view_from_permit_ns": 4289064167,
+        "observed_view_gap_ns": 4285292750
+      },
+      "world": "testgatewayrecoveryacceptancerunner"
+    },
+    "commit": "cc2d1623a171335cd5e1db86616b168414b71615",
+    "go_test": "GOFLAGS=-race go test -json -count=1 -run ^TestGatewayRecoveryAcceptanceRunner$ ./tests/distributed",
+    "offline_audit": {
+      "allowed_client_recovery_ms": 20000,
+      "cell": "west",
+      "client_stream": {
+        "ack": 1,
+        "position_sequence": 4
+      },
+      "evidence_version": 1,
+      "fault_evidence": "nonce_bound_operator_marker_and_source_endpoint_unavailability",
+      "fresh_successor_revision": 14,
+      "mode": "loopback_smoke",
+      "original_input_replay_unchanged": true,
+      "physical_host_verification": "external",
+      "player": 1,
+      "probe_counts": {
+        "fresh_input": {
+          "http_503": 35,
+          "ok": 1
+        },
+        "source_health": {
+          "transport_unavailable": 1
+        },
+        "view": {
+          "http_503": 35,
+          "ok": 2
+        }
+      },
+      "receipt_evidence": {
+        "acknowledged_before": 2,
+        "changed": 0,
+        "lost": 0,
+        "retained": 2
+      },
+      "receipt_scope": "acknowledged_test_inputs",
+      "recovery_timeout_ns": 20000000000,
+      "sha256": {
+        "armed.json": "99b92b51f88858ce241295b3a3391334c261cd67d98b4413ae1add3c08b3d53e",
+        "client-probes.jsonl": "4439e0262796eb1989a6b5c65d45cd82f704a6cb60d31bd0f726b8fb58e26cea",
+        "fault-applied": "8168b0a56531b46c5f69f3ddb7077e40af09a75b45f84a3a4e82e38688295c75",
+        "fault-permit.json": "9f446c47b2451f934e9bd1d902e1690d81c99eaca3ba8ecafa791a3d50dd8eba",
+        "fault-request": "8168b0a56531b46c5f69f3ddb7077e40af09a75b45f84a3a4e82e38688295c75",
+        "recovery.json": "ea4575dbdf02738719085e5baf0a932390d8cbe0c54e79d9890000d4dd0033a3"
+      },
+      "source": {
+        "incarnation": "1fec0d163641cf4b0de692f74c4a01fa",
+        "node": "west",
+        "topology_version": 1
+      },
+      "space": "overworld",
+      "status": "verified",
+      "successor": {
+        "incarnation": "726e0f4a775982ff220ce58529f4bf17",
+        "node": "spare-west",
+        "topology_version": 2
+      },
+      "timings": {
+        "client_recovery_upper_bound_ns": 4331352375,
+        "fresh_input_from_permit_ns": 4331352375,
+        "fresh_view_from_permit_ns": 4289064167,
+        "observed_view_gap_ns": 4285292750
+      },
+      "world": "testgatewayrecoveryacceptancerunner"
+    },
+    "raw_probes": [
+      {
+        "end_ns": 4433159873713583,
+        "frame": {
+          "actor_update": {
+            "entity": 1,
+            "position": {
+              "X": -15.95,
+              "Y": 0
+            },
+            "version": 2
+          },
+          "position_sequence": 1,
+          "reliable": {
+            "reset": true,
+            "sequence": 1
+          }
+        },
+        "outcome": "ok",
+        "phase": "initial_view",
+        "start_ns": 4433159867477166
+      },
+      {
+        "end_ns": 4433161000027333,
+        "frame": {
+          "actor_update": {
+            "entity": 1,
+            "position": {
+              "X": -15.95,
+              "Y": 0
+            },
+            "version": 2
+          },
+          "position_sequence": 2,
+          "reliable": null
+        },
+        "outcome": "ok",
+        "phase": "view_before_permit",
+        "start_ns": 4433160993694916
+      },
+      {
+        "end_ns": 4433161003846500,
+        "frame": {
+          "actor_update": {
+            "entity": 1,
+            "position": {
+              "X": -15.95,
+              "Y": 0
+            },
+            "version": 2
+          },
+          "position_sequence": 3,
+          "reliable": null
+        },
+        "outcome": "ok",
+        "phase": "view",
+        "start_ns": 4433161000341208
+      },
+      {
+        "end_ns": 4433161104555208,
+        "outcome": "transport_unavailable",
+        "phase": "source_health",
+        "start_ns": 4433161104364375
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433161109200416,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433161104591125
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433161109817833,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433161109234708
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433161221427541,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433161216757166
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433161222076791,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433161221482208
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433161332973416,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433161328750708
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433161333593958,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433161333012125
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433161440146791,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433161435695416
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433161442138541,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433161441414333
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433161562211250,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433161555807750
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433161563275791,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433161562252666
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433161689388833,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433161673354875
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433161691602333,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433161689607916
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433161818755500,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433161800840833
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433161821026500,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433161818978083
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433161944554750,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433161929651416
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433161948047125,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433161945886041
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433162067267833,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433162050657083
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433162069723666,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433162067491125
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433162189416916,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433162174150208
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433162191488000,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433162189635166
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433162308326750,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433162295976250
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433162310638041,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433162308517166
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433162428596125,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433162417216500
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433162429969166,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433162428687583
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433162543990458,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433162535873875
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433162544751000,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433162544026333
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433162656055041,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433162651021791
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433162656966541,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433162656095666
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433162762466583,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433162757949541
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433162763211333,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433162762507333
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433162873324625,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433162866326583
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433162874524666,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433162873407208
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163000598750,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433162984605958
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163003363791,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433163000752750
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163117938000,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433163104152916
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163120312083,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433163118045375
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163234158333,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433163223549291
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163235447875,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433163234228000
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163346459791,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433163338792708
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163347701250,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433163346536958
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163474504958,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433163461591291
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163476807875,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433163474878625
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163599918458,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433163588680041
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163604365666,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433163602493375
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163728270708,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433163716835416
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163729719125,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433163728332208
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163846068333,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433163834530375
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163850147000,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433163848539291
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163974773791,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433163960248541
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433163977032125,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433163974978708
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433164098351916,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433164084467708
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433164100433750,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433164098538416
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433164214349291,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433164205077750
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433164215842458,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433164214467125
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433164323765958,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433164317490916
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433164324434125,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433164323802708
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433164442143791,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433164433920083
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433164443324833,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433164442203458
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433164562563625,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433164555660291
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433164563478875,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433164562616250
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433164677152666,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433164672693666
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433164677779791,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433164677192333
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433164791948041,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433164787856666
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433164816764208,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433164816017083
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433164934023166,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433164928018708
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433164936771958,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433164935683166
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433165061338250,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433165049802291
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433165062836833,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433165061405458
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433165176517416,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 4433165172638583
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 4433165179111666,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 4433165178392000
+      },
+      {
+        "end_ns": 4433165289139250,
+        "frame": {
+          "actor_update": {
+            "entity": 1,
+            "position": {
+              "X": -15.95,
+              "Y": 0
+            },
+            "version": 2
+          },
+          "position_sequence": 4,
+          "reliable": null
+        },
+        "outcome": "ok",
+        "phase": "view",
+        "start_ns": 4433165279359583
+      },
+      {
+        "end_ns": 4433165331427458,
+        "outcome": "ok",
+        "phase": "fresh_input",
+        "start_ns": 4433165289180958
+      }
+    ]
+  },
+  "loaded_recovery": {
+    "authority": {
+      "after": {
+        "cell": "cell-4",
+        "deleted": false,
+        "entity": 5001,
+        "epoch": 2,
+        "node": "standby",
+        "position": {
+          "X": 2816,
+          "Y": 2048
+        },
+        "receipts": [
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:e2598a6f664bd44cfc0105bbe97fbd4f7d0d4a611f458916e9c35aa4e57397e0",
+            "outcome": "applied",
+            "owner": "node-4",
+            "revision": 5226,
+            "version": 2,
+            "view_version": 1
+          },
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:e30fabc62f9b395885f7fb3f85c55a910acbd6c999759e2b679151e145672c21",
+            "outcome": "applied",
+            "owner": "node-4",
+            "revision": 5260,
+            "version": 4,
+            "view_version": 2
+          },
+          {
+            "epoch": 2,
+            "found": true,
+            "id": "command:mmo:fbb651d33a86861af16b66c7a1547a50315e930da8bdbc14ee19015c92df7cb7",
+            "outcome": "applied",
+            "owner": "standby",
+            "revision": 13467,
+            "version": 5,
+            "view_version": 3
+          }
+        ],
+        "record_revision": 13467,
+        "velocity": {
+          "X": 0,
+          "Y": 0
+        },
+        "version": 5,
+        "view_version": 3
+      },
+      "before": {
+        "cell": "cell-4",
+        "deleted": false,
+        "entity": 5001,
+        "epoch": 1,
+        "node": "node-4",
+        "position": {
+          "X": 2816,
+          "Y": 2048
+        },
+        "receipts": [
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:e2598a6f664bd44cfc0105bbe97fbd4f7d0d4a611f458916e9c35aa4e57397e0",
+            "outcome": "applied",
+            "owner": "node-4",
+            "revision": 5226,
+            "version": 2,
+            "view_version": 1
+          },
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:e30fabc62f9b395885f7fb3f85c55a910acbd6c999759e2b679151e145672c21",
+            "outcome": "applied",
+            "owner": "node-4",
+            "revision": 5260,
+            "version": 4,
+            "view_version": 2
+          },
+          {
+            "found": false,
+            "id": "command:mmo:fbb651d33a86861af16b66c7a1547a50315e930da8bdbc14ee19015c92df7cb7"
+          }
+        ],
+        "record_revision": 5314,
+        "velocity": {
+          "X": 0,
+          "Y": 0
+        },
+        "version": 5,
+        "view_version": 3
+      },
+      "fresh_receipt_revision": 13467,
+      "replay_unchanged": true,
+      "retained_receipts": 2
+    },
+    "bot": {
+      "aggregate_error_scope": "entire workload window",
+      "completed_rounds": 24,
+      "config": {
+        "distribution": "cross-all",
+        "duration_requested_ns": 120000000000,
+        "entities_spawned": 5000,
+        "movers": 256,
+        "observers": 256,
+        "parallelism": 16,
+        "round_interval_ns": 5000000000,
+        "seed": 42,
+        "tick_interval_ns": 50000000,
+        "world_nodes": 8
+      },
+      "errors": 6,
+      "input_target": 6144,
+      "issues": [
+        "workload_errors",
+        "bot_exit_code"
+      ],
+      "max_round_start_lag_ns": 5612602,
+      "operations": {
+        "input": {
+          "attempts": 6144,
+          "errors": 5
+        },
+        "observation_frame": {
+          "attempts": 24,
+          "errors": 1
+        },
+        "observe": {
+          "attempts": 5888,
+          "errors": 0
+        },
+        "profile_tick": {
+          "attempts": 24,
+          "errors": 0
+        }
+      },
+      "reported_schedule_failures": [],
+      "requested_rounds": 24,
+      "schedule": {
+        "interrupted": 0,
+        "missed": 0,
+        "overran_slot": 0,
+        "started": 24
+      },
+      "window_unix_ns": [
+        1795876174660383122,
+        1795876294660383122
+      ]
+    },
+    "build": {
+      "build": {
+        "commands": [
+          [
+            "go",
+            "build",
+            "-trimpath",
+            "-o",
+            "/private/tmp/dwe-replay-evidence.Un09hA/loaded/.fixture-7t_8mg28/fixture/bin/worldd",
+            "./cmd/worldd"
+          ],
+          [
+            "go",
+            "build",
+            "-trimpath",
+            "-o",
+            "/private/tmp/dwe-replay-evidence.Un09hA/loaded/.fixture-7t_8mg28/fixture/bin/bot",
+            "./cmd/bot"
+          ],
+          [
+            "go",
+            "build",
+            "-trimpath",
+            "-o",
+            "/private/tmp/dwe-replay-evidence.Un09hA/loaded/.fixture-7t_8mg28/fixture/bin/gatewayd",
+            "./cmd/gatewayd"
+          ],
+          [
+            "go",
+            "build",
+            "-trimpath",
+            "-o",
+            "/private/tmp/dwe-replay-evidence.Un09hA/loaded/.fixture-7t_8mg28/fixture/bin/worldctl",
+            "./cmd/worldctl"
+          ],
+          [
+            "go",
+            "build",
+            "-trimpath",
+            "-o",
+            "/private/tmp/dwe-replay-evidence.Un09hA/loaded/.fixture-7t_8mg28/fixture/bin/loadedrecovery",
+            "./tools/loadedrecovery"
+          ]
+        ],
+        "cwd": "/private/tmp/dwe-replay-evidence.Un09hA/loaded-src",
+        "env_overrides": {
+          "CGO_ENABLED": "0",
+          "GOARCH": "arm64",
+          "GOMAXPROCS": "4",
+          "GOOS": "linux",
+          "GOTOOLCHAIN": "local"
+        }
+      },
+      "commit": "cc2d1623a171335cd5e1db86616b168414b71615",
+      "fixture_sha256": {
+        "gateway_recovery_acceptance.py": "d09d52dd7f3f1ef3794a226831d675ea9e52c53457323cccf18dbb1ab424610c",
+        "loaded_recovery_experiment.py": "efaa4d380d2d492390ea68b57883ce96706af2b84253a570359e45f3a8c7458e",
+        "loaded_recovery_fixture.py": "c52b832618fb0cfc131661ef3b4a3926914327281ced4bfa6df743498f03504d",
+        "remote_acceptance.py": "3dcb64cd5e0c59f4c38886fe0f6fedb73c4f16251cd744c93095f594f9739bd2",
+        "verify_gateway_recovery.py": "01d767107cd54846ff8b36a7585f1e399831f5bcb13d6582295e6ab261f65471",
+        "verify_loaded_recovery.py": "1fa35143b3868c336408741972e8fa1057681ef5e0452f4fdc9c29300bb74db5",
+        "wal_media_experiment.py": "8863ed5443f15f3f3386708931be836ef92d6fbd1942cc777074ce734f2f1b8c"
+      },
+      "gomaxprocs": 4,
+      "images": {
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd",
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700"
+        },
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+      },
+      "sha256": {
+        "bot": "51c48277c49d8d7dae95c06700c423e4974534debe405e7438b68cd7cec5d3dd",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+        "gatewayd": "01a9b5a5ef01af5c0be4ba4bdd87637ed16df5165699689e8282433ef3caab86",
+        "loadedrecovery": "bb5368656123676f06b55fb9b5e7bec8dff29cfafa6eda07d87e072b79f04ead",
+        "worldctl": "2db77598353c0f4b52631b30ad594d8c45cade0ff28ca59422c55f266fb990d6",
+        "worldd": "a8b64ded6967354c09da3dae13d83e9502cb68078ea2e512def364d47a58051d"
+      },
+      "versions": {
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104",
+        "go": "go version go1.27.1 darwin/arm64"
+      }
+    },
+    "client_timeline": {
+      "fault_permit_ns": 2087133141346345,
+      "first_recovered_input_ns": 2087137099656769,
+      "first_recovered_view_ns": 2087137086983350,
+      "first_unavailable_input_ns": 2087133318796383,
+      "first_unavailable_view_ns": 2087133318299299,
+      "last_healthy_view_ns": 2087133171403976,
+      "operator_applied_observed_ns": 2087133272483581,
+      "source_probe_outcome": "transport_unavailable",
+      "source_unavailable_ns": 2087133272740248
+    },
+    "gateway_audit": {
+      "allowed_client_recovery_ms": null,
+      "cell": "cell-4",
+      "client_stream": {
+        "ack": 1,
+        "position_sequence": 4
+      },
+      "evidence_version": 1,
+      "fault_evidence": "nonce_bound_operator_marker_and_source_endpoint_unavailability",
+      "fresh_successor_revision": 13467,
+      "mode": "loopback_smoke",
+      "original_input_replay_unchanged": true,
+      "physical_host_verification": "external",
+      "player": 5001,
+      "probe_counts": {
+        "fresh_input": {
+          "http_503": 23,
+          "ok": 1
+        },
+        "source_health": {
+          "transport_unavailable": 1
+        },
+        "view": {
+          "http_503": 23,
+          "ok": 2
+        }
+      },
+      "receipt_evidence": {
+        "acknowledged_before": 2,
+        "changed": 0,
+        "lost": 0,
+        "retained": 2
+      },
+      "receipt_scope": "acknowledged_test_inputs",
+      "recovery_timeout_ns": 45000000000,
+      "sha256": {
+        "armed.json": "0960aa055281654eb7e6424a0fbcb92c558506d2c1f9adfd8ec86c9c5860bf1d",
+        "client-probes.jsonl": "bc00dd49eee884cbd3c3646909b2182e046d32f6749dacbbee9ce09bff6bb5a2",
+        "fault-applied": "1a2b9f4134fc4a464d53747454483d482891302b4f4e3f6fe30b808a869bb81d",
+        "fault-permit.json": "6bd46ffdae0a577360b45dd35b33dd305acb0df2c5dff2efbb74abb88f920386",
+        "fault-request": "1a2b9f4134fc4a464d53747454483d482891302b4f4e3f6fe30b808a869bb81d",
+        "recovery.json": "1960ba7f36efb84a490e8df509214e664f231ee8195ca2301e1282617336d970"
+      },
+      "source": {
+        "incarnation": "4ec7f56445deab299a07aeb15b164ef2",
+        "node": "node-4",
+        "topology_version": 1
+      },
+      "space": "overworld",
+      "status": "verified",
+      "successor": {
+        "incarnation": "9e0e6c0ddb552c0505177d54915bf311",
+        "node": "standby",
+        "topology_version": 2
+      },
+      "timings": {
+        "client_recovery_upper_bound_ns": 3958310424,
+        "fresh_input_from_permit_ns": 3958310424,
+        "fresh_view_from_permit_ns": 3945637005,
+        "observed_view_gap_ns": 3915579374
+      },
+      "world": "dwe-linux-recovery-39ba9607ac02d0cf"
+    },
+    "old_write_fenced": true,
+    "operator": {
+      "bot_alive_at_fault": true,
+      "bot_alive_at_recovery": true,
+      "fault_kind": "SIGKILL",
+      "source_exit_code": -9
+    },
+    "raw_probes": [
+      {
+        "end_ns": 2087093734694684,
+        "frame": {
+          "actor_update": {
+            "entity": 5001,
+            "position": {
+              "X": 2816,
+              "Y": 2048
+            },
+            "version": 3
+          },
+          "position_sequence": 1,
+          "reliable": {
+            "reset": true,
+            "sequence": 1
+          }
+        },
+        "outcome": "ok",
+        "phase": "initial_view",
+        "start_ns": 2087093354460645
+      },
+      {
+        "end_ns": 2087133140973386,
+        "frame": {
+          "actor_update": {
+            "entity": 5001,
+            "position": {
+              "X": 2816,
+              "Y": 2048
+            },
+            "version": 3
+          },
+          "position_sequence": 2,
+          "reliable": null
+        },
+        "outcome": "ok",
+        "phase": "view_before_permit",
+        "start_ns": 2087132995544772
+      },
+      {
+        "end_ns": 2087133171403976,
+        "frame": {
+          "actor_update": {
+            "entity": 5001,
+            "position": {
+              "X": 2816,
+              "Y": 2048
+            },
+            "version": 3
+          },
+          "position_sequence": 3,
+          "reliable": null
+        },
+        "outcome": "ok",
+        "phase": "view",
+        "start_ns": 2087133141939762
+      },
+      {
+        "end_ns": 2087133272740248,
+        "outcome": "transport_unavailable",
+        "phase": "source_health",
+        "start_ns": 2087133272487456
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087133318299299,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087133272829414
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087133318796383,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087133318377674
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087133435462616,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087133419032904
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087133435814574,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087133435514532
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087133595181566,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087133537037721
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087133595538108,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087133595225941
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087133737542680,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087133697516088
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087133737928847,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087133737611430
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087133846100911,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087133839646660
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087133846417995,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087133846150828
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087133998020027,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087133948115058
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087133998370819,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087133998083319
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087134152343143,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087134099681423
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087134152684768,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087134152407351
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087134344903767,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087134255903915
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087134345206309,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087134344949934
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087134500553759,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087134445303955
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087134500868842,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087134500597509
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087134637157246,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087134604890031
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087134637461829,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087134637212746
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087134768297149,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087134738391059
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087134768729982,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087134768363941
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087134934959809,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087134869189254
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087134935319393,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087134935017726
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087135041877374,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087135037710081
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087135042195415,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087135041931749
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087135199341532,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087135143802104
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087135199722907,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087135199410366
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087135394388824,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087135300546637
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087135394736449,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087135394430115
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087135547953398,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087135496395595
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087135548300731,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087135548011231
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087135703221431,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087135651426295
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087135703581598,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087135703284764
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087135862680465,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087135807028870
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087135863070590,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087135862729965
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087136051679380,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087135963437403
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087136051989672,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087136051722922
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087136234245252,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087136155275652
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087136234604877,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087136234290294
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087136353320902,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087136336708816
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087136353632402,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087136353373111
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087136511417811,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087136455360716
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087136512006061,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087136511637686
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087136783973994,
+        "outcome": "http_503",
+        "phase": "view",
+        "start_ns": 2087136615504250
+      },
+      {
+        "code": "unavailable",
+        "end_ns": 2087136784348202,
+        "outcome": "http_503",
+        "phase": "fresh_input",
+        "start_ns": 2087136784015411
+      },
+      {
+        "end_ns": 2087137086983350,
+        "frame": {
+          "actor_update": {
+            "entity": 5001,
+            "position": {
+              "X": 2816,
+              "Y": 2048
+            },
+            "version": 3
+          },
+          "position_sequence": 4,
+          "reliable": null
+        },
+        "outcome": "ok",
+        "phase": "view",
+        "start_ns": 2087136885883266
+      },
+      {
+        "end_ns": 2087137099656769,
+        "outcome": "ok",
+        "phase": "fresh_input",
+        "start_ns": 2087137087048975
+      }
+    ],
+    "scope": "loopback_smoke",
+    "timer_settlement": {
+      "component": {
+        "Data": "YWVjZmUxMTRhZTBlNDgxYzlkMDkzYzYwNzFkNTQ5ZDUtcGxhY2VtZW50LXRpbWVy",
+        "Public": true
+      },
+      "observed_unix_ns": 1795876264819759146,
+      "replay_unchanged": true,
+      "schedule_replay": {
+        "cell": "cell-4",
+        "deleted": false,
+        "entity": 5001,
+        "epoch": 2,
+        "node": "standby",
+        "position": {
+          "X": 2816,
+          "Y": 2048
+        },
+        "receipts": [
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "schedule:aecfe114ae0e481c9d093c6071d549d5-placement-timer",
+            "outcome": "applied",
+            "owner": "node-4",
+            "revision": 5314,
+            "version": 5,
+            "view_version": 3
+          },
+          {
+            "epoch": 2,
+            "found": true,
+            "id": "fire:aecfe114ae0e481c9d093c6071d549d5-placement-timer",
+            "outcome": "applied",
+            "owner": "standby",
+            "revision": 22182,
+            "version": 6,
+            "view_version": 4
+          }
+        ],
+        "record_revision": 22182,
+        "velocity": {
+          "X": 0,
+          "Y": 0
+        },
+        "version": 6,
+        "view_version": 4
+      },
+      "settled": {
+        "assignments": [
+          {
+            "bounds": {
+              "Max": {
+                "X": 512,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 0,
+                "Y": 0
+              }
+            },
+            "cell": "cell-0",
+            "node": "node-0"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 1024,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 512,
+                "Y": 0
+              }
+            },
+            "cell": "cell-1",
+            "node": "node-1"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 1536,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 1024,
+                "Y": 0
+              }
+            },
+            "cell": "cell-2",
+            "node": "node-2"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 2048,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 1536,
+                "Y": 0
+              }
+            },
+            "cell": "cell-3",
+            "node": "node-3"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 2560,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 2048,
+                "Y": 0
+              }
+            },
+            "cell": "cell-4",
+            "node": "standby"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 3072,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 2560,
+                "Y": 0
+              }
+            },
+            "cell": "cell-5",
+            "node": "node-5"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 3584,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 3072,
+                "Y": 0
+              }
+            },
+            "cell": "cell-6",
+            "node": "node-6"
+          },
+          {
+            "bounds": {
+              "Max": {
+                "X": 4096,
+                "Y": 4096
+              },
+              "Min": {
+                "X": 3584,
+                "Y": 0
+              }
+            },
+            "cell": "cell-7",
+            "node": "node-7"
+          }
+        ],
+        "bounds": {
+          "Max": {
+            "X": 4096,
+            "Y": 4096
+          },
+          "Min": {
+            "X": 0,
+            "Y": 0
+          }
+        },
+        "epoch": 2,
+        "geometry_version": 1,
+        "motion_barriers": null,
+        "operations": {
+          "cell": "cell-4",
+          "deleted": false,
+          "entity": 5001,
+          "epoch": 2,
+          "node": "standby",
+          "position": {
+            "X": 2816,
+            "Y": 2048
+          },
+          "receipts": [
+            {
+              "epoch": 1,
+              "found": true,
+              "id": "schedule:aecfe114ae0e481c9d093c6071d549d5-placement-timer",
+              "outcome": "applied",
+              "owner": "node-4",
+              "revision": 5314,
+              "version": 5,
+              "view_version": 3
+            },
+            {
+              "epoch": 2,
+              "found": true,
+              "id": "fire:aecfe114ae0e481c9d093c6071d549d5-placement-timer",
+              "outcome": "applied",
+              "owner": "standby",
+              "revision": 22182,
+              "version": 6,
+              "view_version": 4
+            }
+          ],
+          "record_revision": 22182,
+          "velocity": {
+            "X": 0,
+            "Y": 0
+          },
+          "version": 6,
+          "view_version": 4
+        },
+        "owner_cell": "cell-4",
+        "owner_node": "standby",
+        "pending_timers": [],
+        "record_revision": 22182,
+        "route_version": 2,
+        "spatial_cell": "cell-5",
+        "sticky_ownership": true,
+        "topology_revision": 13452
+      },
+      "status": "settled"
+    },
+    "worker_progress": {
+      "proof": "ticks_and_motion_during_outage"
+    },
+    "workload_mode": "sticky-cross-all"
+  },
+  "stable_acceptance": {
+    "scenarios": {
+      "mmo": {
+        "mode": "loopback_smoke",
+        "postflight": {
+          "members": [
+            {
+              "cell": "cell-0",
+              "endpoint": "http://127.0.0.1:52396",
+              "incarnation": "244469f38d4be84723f363a8d5d24a58",
+              "node": "node-0"
+            },
+            {
+              "cell": "cell-1",
+              "endpoint": "http://127.0.0.1:52397",
+              "incarnation": "2989fa750fb8c132b3086fab695072f8",
+              "node": "node-1"
+            }
+          ],
+          "topology_version": 1
+        },
+        "preflight": {
+          "members": [
+            {
+              "cell": "cell-0",
+              "endpoint": "http://127.0.0.1:52396",
+              "incarnation": "244469f38d4be84723f363a8d5d24a58",
+              "node": "node-0"
+            },
+            {
+              "cell": "cell-1",
+              "endpoint": "http://127.0.0.1:52397",
+              "incarnation": "2989fa750fb8c132b3086fab695072f8",
+              "node": "node-1"
+            }
+          ],
+          "topology_version": 1
+        },
+        "rounds_completed": 8,
+        "rounds_requested": 8,
+        "status": "passed",
+        "witness": {
+          "command_id": "acceptance-6f4b7dedba9344ac885785a3e764b250",
+          "entity": 13,
+          "handoff_round_trip_ns": 89946042,
+          "observed_from_source": {
+            "X": 48.0,
+            "Y": 32.0
+          },
+          "source_cell": "cell-0",
+          "source_epoch": 1,
+          "source_node": "node-0",
+          "store_receipt": {
+            "after": {
+              "cell": "cell-1",
+              "deleted": false,
+              "entity": 13,
+              "epoch": 2,
+              "node": "node-1",
+              "position": {
+                "X": 48,
+                "Y": 32
+              },
+              "receipts": [
+                {
+                  "epoch": 2,
+                  "found": true,
+                  "id": "command:acceptance-6f4b7dedba9344ac885785a3e764b250",
+                  "outcome": "applied",
+                  "owner": "node-1",
+                  "revision": 136,
+                  "version": 2,
+                  "view_version": 2
+                }
+              ],
+              "record_revision": 137,
+              "velocity": {
+                "X": 0,
+                "Y": 0
+              },
+              "version": 2,
+              "view_version": 2
+            },
+            "before": {
+              "cell": "cell-0",
+              "deleted": false,
+              "entity": 13,
+              "epoch": 1,
+              "node": "node-0",
+              "position": {
+                "X": 16,
+                "Y": 32
+              },
+              "receipts": [
+                {
+                  "found": false,
+                  "id": "command:acceptance-6f4b7dedba9344ac885785a3e764b250"
+                }
+              ],
+              "record_revision": 100,
+              "velocity": {
+                "X": 0,
+                "Y": 0
+              },
+              "version": 1,
+              "view_version": 1
+            },
+            "space": "overworld",
+            "world": "acceptance-smoke-mmo"
+          },
+          "target_cell": "cell-1",
+          "target_epoch": 2,
+          "target_node": "node-1"
+        },
+        "workload_binary_commit": "125be09c929602b3b192810295203994769ff5a1"
+      },
+      "slg": {
+        "mode": "loopback_smoke",
+        "postflight": {
+          "members": [
+            {
+              "cell": "cell-0",
+              "endpoint": "http://127.0.0.1:52690",
+              "incarnation": "a198dae9930cf4e670631d92366a013a",
+              "node": "node-0"
+            },
+            {
+              "cell": "cell-1",
+              "endpoint": "http://127.0.0.1:52691",
+              "incarnation": "d25d8b9997019bfb5a5c9a31fe41a5b1",
+              "node": "node-1"
+            }
+          ],
+          "topology_version": 1
+        },
+        "preflight": {
+          "members": [
+            {
+              "cell": "cell-0",
+              "endpoint": "http://127.0.0.1:52690",
+              "incarnation": "a198dae9930cf4e670631d92366a013a",
+              "node": "node-0"
+            },
+            {
+              "cell": "cell-1",
+              "endpoint": "http://127.0.0.1:52691",
+              "incarnation": "d25d8b9997019bfb5a5c9a31fe41a5b1",
+              "node": "node-1"
+            }
+          ],
+          "topology_version": 1
+        },
+        "rounds_completed": 8,
+        "rounds_requested": 8,
+        "status": "passed",
+        "witness": {
+          "command_id": "acceptance-93cc4192049241a59af21534232056ee",
+          "entity": 13,
+          "handoff_round_trip_ns": 42996125,
+          "observed_from_source": {
+            "X": 48.0,
+            "Y": 32.0
+          },
+          "source_cell": "cell-0",
+          "source_epoch": 1,
+          "source_node": "node-0",
+          "store_receipt": {
+            "after": {
+              "cell": "cell-1",
+              "deleted": false,
+              "entity": 13,
+              "epoch": 2,
+              "node": "node-1",
+              "position": {
+                "X": 48,
+                "Y": 32
+              },
+              "receipts": [
+                {
+                  "epoch": 2,
+                  "found": true,
+                  "id": "command:acceptance-93cc4192049241a59af21534232056ee",
+                  "outcome": "applied",
+                  "owner": "node-1",
+                  "revision": 27,
+                  "version": 2,
+                  "view_version": 2
+                }
+              ],
+              "record_revision": 28,
+              "velocity": {
+                "X": 0,
+                "Y": 0
+              },
+              "version": 2,
+              "view_version": 2
+            },
+            "before": {
+              "cell": "cell-0",
+              "deleted": false,
+              "entity": 13,
+              "epoch": 1,
+              "node": "node-0",
+              "position": {
+                "X": 16,
+                "Y": 32
+              },
+              "receipts": [
+                {
+                  "found": false,
+                  "id": "command:acceptance-93cc4192049241a59af21534232056ee"
+                }
+              ],
+              "record_revision": 21,
+              "velocity": {
+                "X": 0,
+                "Y": 0
+              },
+              "version": 1,
+              "view_version": 1
+            },
+            "space": "overworld",
+            "world": "acceptance-smoke-slg"
+          },
+          "target_cell": "cell-1",
+          "target_epoch": 2,
+          "target_node": "node-1"
+        },
+        "workload_binary_commit": "125be09c929602b3b192810295203994769ff5a1"
+      }
+    },
+    "tool_commit": "47bfaf767a2dad9e20724f239a51584e266db19b"
+  }
+}

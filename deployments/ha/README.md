@@ -181,6 +181,8 @@ tools/remote_acceptance.py --mesh /secure/mesh-test.json --manifest /secure/inve
 
 MMO 默认串行发压，`--parallelism` 调整每个输入或观察阶段的并发度，实际配置写入报告。SLG 可使用 `--scenario slg --distribution zoom` 和新的输出目录与测试命名空间。结果目录包含每个 Worker 的 Prometheus 前后采样、bot 的操作报告、跨 Cell 移交见证和验收摘要。验收先核对每个入口的 Cell、拓扑、注册端点及 incarnation，再运行指定负载。见证记录同一实体的源节点、目标节点及 Epoch 递增，并从原入口查询迁移后的位置。结果目录不复制 mesh 配置。验收期间发生 Worker 更替或布局变更时，摘要标记失败。
 
+本流程使用空间跟随权威的固定布局。固定独立权威走显式移交流程。可同时传入 `--worldctl /tmp/dwe-worldctl` 和 `--store https://etcd1.test.example:2379,https://etcd2.test.example:2379,https://etcd3.test.example:2379`，在相同 World、Space 只读核验见证。核验使用精确的 `command:<id>`，保存提交前的源记录、提交后的目标记录及已应用回执。存储地址沿用远端执行的 HTTPS 与地址策略。 [固定独立权威的显式移交](../../docs/protocols/authority-offload.md)
+
 需要比较固定供给量时，同时设置 `--duration 30s --round-interval 500ms --max-bot-start-lag-ms 100`。Bot 轮次与 Worker Tick 独立。工具比较配置和实际报告的场景、随机种子、分布、规模、请求时长和操作计数。显式排期的缺发、中断、超时隙或超过启动滞后门槛都会失败。`bot-schedule.json` 保留预期和实发，原始 Bot 报告及已取得的迁移见证也保留。未配置排期时，报告用于记录当次实发量。
 
 `--tick-sample-ms` 按指定间隔采集各 Worker 的运维端点，默认关闭。验收机上的 bot 记录正式负载的起止时间，只用整个采样请求落在该时段内的记录计算各 Worker 成功 Tick 频率。准备阶段和移交见证不计入频率。`--min-worker-tick-hz` 可设置验收门槛，每个 Worker 都需达到最低成功频率，并满足至少 80% 的窗口覆盖与窗口内采集无错误。门槛未通过时验收退出非零，保留 `worker-ticks.jsonl`、`worker-cadence.json`、前后 Prometheus 样本与已取得的迁移见证。运维采样沿用上述直连 HTTPS 及地址策略。
@@ -200,7 +202,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools -p 'remote_accep
 
 使用独立测试 World、Space 和网关凭据。该场景需要一个当前活动 Worker、同 Cell 的已配置 standby、仍可用的 Gateway 和持久存储多数派。Gateway 需要通过其他入口到达接管后的 Cell。演练创建一个测试玩家及其输入回执，状态随测试命名空间保留。
 
-先构建同一版本的 `gatewayd` 和 `worldctl`。将网关 JoinToken 写入权限为 `0600` 的文件。CLI 先认证检查 Gateway 的 World、Space，再检查源 Worker 的当前归属，随后才创建测试玩家。
+先构建同一版本的 `gatewayd` 和 `worldctl`。将网关 JoinToken 写入权限为 `0600` 的文件。CLI 先认证检查 Gateway 的 World、Space，确认源和备用 Worker 在同一拓扑上注册为两个实例，再创建测试玩家。
 
 ```sh
 go build -trimpath -o /tmp/dwe-worldctl ./cmd/worldctl
@@ -214,9 +216,15 @@ tools/gateway_recovery_acceptance.py --execute-remote \
   --output /secure/gateway-fault-run --probe-ms 100 --recovery-timeout 30
 ```
 
-操作者等待输出目录出现 `armed.json`。将该文件的 `nonce` 值单行写入临时文件，再原子重命名为 `fault-request`。工具重新核对原权威、回执与 Gateway 会话，并写入 `fault-permit.json`。等待同一 nonce 的许可后，在获准的测试环境执行源 Worker 硬停。确认已执行后按相同方式写入 `fault-applied`。保持备用 Worker、Gateway 和存储多数派在线，等待工具结束后再启动源进程。所有故障动作由操作者执行。
+操作者等待输出目录出现 `armed.json`。将该文件的 `nonce` 值单行写入临时文件，再原子重命名为 `fault-request`。工具重新核对两个 Worker 实例、原权威、回执与 Gateway 会话，并写入 `fault-permit.json`。等待同一 nonce 的许可后，在获准的测试环境执行源 Worker 硬停。确认已执行后按相同方式写入 `fault-applied`。保持备用 Worker、Gateway 和存储多数派在线，等待工具结束后再启动源进程。所有故障动作由操作者执行。
 
-`recovery.json` 记录接管前后权威、回执保留量、旧输入重放检查，以及从许可时刻起到首个成功输入和有效位置帧的客户端恢复上界。许可先于实际故障，操作者延迟和探测间隔都计入上界。`client-probes.jsonl` 保留单调时钟取样，可重算观察到的位置帧间隔。可加 `--max-recovery-ms` 设置本次允许的上界。可用 `--local-smoke` 完成本机回环演练。样本的回执丢失量按已确认的测试输入统计，独立物理故障域仍需现场证据。 [恢复验收和日志](../../docs/benchmark/phase-9-operator-acceptance.md)
+`recovery.json` 记录接管前后权威及备用实例、已确认测试输入的回执保留量、旧输入重放，以及从许可到首个成功输入和有效位置帧的客户端恢复上界。该上界包含操作者延迟和探测间隔。`client-probes.jsonl` 保留单调时钟和测试玩家的帧序号、可靠流确认及位置。可加 `--max-recovery-ms` 设置验收上界，可用 `--local-smoke` 运行本机回环演练。 [恢复验收和日志](../../docs/benchmark/phase-9-operator-acceptance.md)
+
+保留完整输出目录。版本 1 起，可在没有网络和部署凭据的机器上独立核对故障许可、原会话帧连续性、回执、旧输入重放与恢复时间。工具保留演练模式。物理故障域和实际硬停动作由现场记录举证。
+
+```sh
+python3 -B tools/verify_gateway_recovery.py /secure/gateway-fault-run
+```
 
 ## 本机容器存储分区验收
 

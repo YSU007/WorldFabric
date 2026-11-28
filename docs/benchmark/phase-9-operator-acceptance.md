@@ -31,6 +31,23 @@
 
 这些数据覆盖指定测试玩家、存活 Gateway 和可写存储多数派。生产 RPO、RTO 及独立物理节点故障域需在部署环境取证。
 
+## 原始回执与离线复核
+
+证据版本 1 记录故障许可前两端的实例、原会话的位置和可靠流序号、同一 standby 的接管身份。以 `cc2d162` 执行 `GOFLAGS=-race go test -count=1 -run '^TestGatewayRecoveryAcceptanceRunner$' ./tests/distributed`，对测试及 Go 子进程启用竞态检测。源进程硬停后，原 Gateway 会话继续提交输入并读取有效位置，Epoch 从 1 到 2。
+
+| 本机证据 | 实测 |
+|---|---:|
+| 许可到客户端恢复上界 | 4331.352375 ms |
+| 许可到首个有效位置帧 | 4289.064167 ms |
+| 已验证位置帧间隔 | 4285.292750 ms |
+| 保留的已确认输入 | 2/2 |
+
+Go 测试从原始探测和逐条快照独立计算四项时长与回执保留量，Python 离线核验得到相同值。数据已用两种方式验证。离线核验还验证回执 ID、持久状态、同一备用实例及旧输入重放。一致的时长是从故障许可起计的本机上界。 [原始探测、快照及独立报告](phase-9-recovery-evidence-loopback.json)
+
+可选存储核验以稳定多机工具 `47bfaf7` 和 Worker 源 `125be09` 在真实 etcd 与两个本机 Worker 上执行。MMO 和 SLG 各完成 8 轮。两组见证保持原移交入口查询，Epoch 都从 1 到 2，同一 `command:<id>` 在源记录中缺失，并在目标 Epoch 有已应用回执。CLI 核验后再次直接解析快照和回执，计数与修订次序已用两种方式验证。 [两组快照及回执](phase-9-recovery-evidence-loopback.json) · [发压操作步骤](../../deployments/ha/README.md#已部署多主机验收)
+
+同一 Gateway 工具在本机 Linux 容器中复跑固定独立权威。八个 Worker、三个 etcd 投票成员、5,000 个发压实体。120 秒内完成 24/24 轮与 6,144 次输入尝试，窗口记录 5 次输入错误和 1 次观察帧错误。源 Worker 收到 SIGKILL 时发压仍在运行，其他 Worker 继续 Tick 和运动。原会话从许可到恢复上界为 3958.310424 ms，两条已确认输入保留，旧写入被围栏拒绝，待处理计时器在接管后结算一次。时间与计数已用两种方式验证。 [存储、探测、业务回执与定时器](phase-9-recovery-evidence-loopback.json)
+
 ## 回归范围
 
 此前追踪交付版本 `fbf8bd4` 的完整 `make verify` 已通过。当前增量通过原生普通和两轮子进程竞态、全库短测试及竞态短测试、`go vet` 和 Python 工具测试。 [完整基线日志](phase-9-otel-full-verify.txt) · [增量日志](phase-9-operator-acceptance-verify.txt)

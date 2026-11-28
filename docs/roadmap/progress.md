@@ -1887,3 +1887,16 @@
 | Known Limitations | 启用预读的样本来自一台机器，固定独立权威限定固定 Cell 集合。 |
 | Risks | 批量观察尾延迟随窗口变化。生产容量与多故障域 RPO/RTO 尚待授权环境验收。 |
 | Next Phase | 核验独立物理节点部署、部署目标的固定供给及故障恢复。 |
+
+### Phase 9 · 接管与移交证据复核
+
+| 项 | 结果 |
+|---|---|
+| Completed | Gateway 接管记录可离线复核。稳定发压可选存储回执核验。 |
+| Code Changes | Gateway 采集许可前 Worker 实例、测试玩家原会话帧和持久回执。新增 `verify_gateway_recovery.py`。稳定发压在提交前后读取同一个精确命令键。 |
+| Architecture Decisions | 用原始单调时钟和回执验证同一次演练。命名空间、操作者故障记录和物理主机证据分别绑定到实际部署。 |
+| Test Results | 三成员 etcd 原生竞态验证会话恢复、备用实例和原命令重放。真实双 Worker 回环验证 MMO 和 SLG 回执。 [原始记录与复核](../benchmark/phase-9-operator-acceptance.md#原始回执与离线复核) |
+| Benchmark Results | 本机三成员原生演练和八 Worker 带负载故障演练的客户端恢复上界分别为 4331.352375 ms 和 3958.310424 ms。数据已用两种方式验证。 [实测](../benchmark/phase-9-operator-acceptance.md#原始回执与离线复核) |
+| Known Limitations | 回环数据仅覆盖本机。回执保留量按指定测试输入统计。 |
+| Risks | 物理主机、故障动作和生产 RPO/RTO 需现场证据。 |
+| Next Phase | 在授权的独立物理环境执行同样的验收。 |

@@ -17,6 +17,7 @@ import (
 	"distributed_world_engine/internal/meshnode"
 	"distributed_world_engine/internal/ops"
 	"distributed_world_engine/internal/telemetry"
+	"distributed_world_engine/internal/transporttls"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -29,6 +30,11 @@ func run(args []string) error {
 	storeURL := flags.String("store", "", "comma-separated etcd HTTP gateway URLs for durable authority")
 	leaderReads := flags.Bool("etcd-leader-read-preference", false, "prefer the observed etcd leader for linearizable reads with three voters")
 	directory := flags.String("directory", "http://127.0.0.1:8040", "directory URL")
+	var inbound transporttls.Server
+	inbound.Bind(flags)
+	var storeTLS transporttls.Client
+	storeTLS.BindStore(flags)
+	peerCA := flags.String("peer-ca-file", "", "PEM trust roots for HTTPS mesh peers")
 	var diagnostics ops.Config
 	diagnostics.Bind(flags)
 	if err := flags.Parse(args); err != nil {
@@ -42,6 +48,9 @@ func run(args []string) error {
 	if *configPath == "" {
 		if *leaderReads {
 			return errors.New("-etcd-leader-read-preference requires -mesh")
+		}
+		if inbound.CertFile != "" || inbound.KeyFile != "" || storeTLS.Configured() || *peerCA != "" {
+			return errors.New("TLS options require -mesh")
 		}
 		return demo(ctx, os.Stdout)
 	}
@@ -58,6 +67,22 @@ func run(args []string) error {
 			config.EtcdLeaderReadPreference = *leaderReads
 		}
 	})
+	serverTLS, err := inbound.Load()
+	if err != nil {
+		return err
+	}
+	baseClient := mesh.NewHTTPClient()
+	peerClient, err := (transporttls.Client{CAFile: *peerCA}).HTTP(baseClient)
+	if err != nil {
+		return err
+	}
+	var authorityClient *http.Client
+	if storeTLS.Configured() {
+		authorityClient, err = storeTLS.AuthorityHTTP(baseClient, config.StoreEndpoints)
+		if err != nil {
+			return err
+		}
+	}
 	listener, err := net.Listen("tcp", *listen)
 	if err != nil {
 		return err
@@ -65,17 +90,29 @@ func run(args []string) error {
 	defer listener.Close()
 	endpoint := *advertise
 	if endpoint == "" {
-		endpoint = "http://" + listener.Addr().String()
+		scheme := "http://"
+		if serverTLS != nil {
+			scheme = "https://"
+		}
+		endpoint = scheme + listener.Addr().String()
+	}
+	if serverTLS != nil && !strings.HasPrefix(endpoint, "https://") {
+		return errors.New("the advertised endpoint must use HTTPS when listener TLS is configured")
 	}
 	capture, err := telemetry.New("worldd", diagnostics.TraceEndpoint)
 	if err != nil {
 		return err
 	}
 	defer ops.CloseOnExit(capture.Close)
-	node, err := meshnode.New(ctx, config, foundation.NodeID(*nodeID), endpoint, *directory, capture.Client(mesh.NewHTTPClient()))
+	if authorityClient != nil {
+		authorityClient = capture.Client(authorityClient)
+	}
+	node, err := meshnode.NewWithAuthorityClient(ctx, config, foundation.NodeID(*nodeID), endpoint, *directory,
+		capture.Client(peerClient), authorityClient)
 	if err != nil {
 		return err
 	}
+	diagnostics.TLS = serverTLS
 	processOps, err := ops.Open(diagnostics, capture.Metrics, node.WriteMetrics)
 	if err != nil {
 		ops.CloseOnExit(node.Close)
@@ -86,7 +123,7 @@ func run(args []string) error {
 		return mesh.Authorized(r, config.Secret) || mesh.Authorized(r, config.ClientToken) || mesh.Authorized(r, config.AdminToken)
 	})
 	server := &http.Server{
-		Handler: handler, ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 5 * time.Second,
+		Handler: handler, TLSConfig: serverTLS, ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 5 * time.Second,
 		WriteTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10,
 	}
 	ticks := make(chan error, 1)
@@ -94,7 +131,7 @@ func run(args []string) error {
 	tickCtx, stopTicks := context.WithCancel(ctx)
 	defer stopTicks()
 	go func() { ticks <- node.Run(capture.WithWorkerTracing(tickCtx)) }()
-	go func() { requests <- server.Serve(listener) }()
+	go func() { requests <- transporttls.Serve(server, listener) }()
 	slog.Info("mesh worker ready", "node", *nodeID, "address", listener.Addr().String())
 	var terminal error
 	ticksStopped := false

@@ -75,6 +75,12 @@ type Node struct {
 }
 
 func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint, directoryURL string, client *http.Client) (*Node, error) {
+	return NewWithAuthorityClient(ctx, config, id, endpoint, directoryURL, client, nil)
+}
+
+// NewWithAuthorityClient keeps storage-only credentials out of peer requests.
+// A nil authority client preserves the shared-client deployment behavior.
+func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint, directoryURL string, client, authorityClient *http.Client) (*Node, error) {
 	if _, err := config.Layout(); err != nil {
 		return nil, err
 	}
@@ -130,11 +136,14 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 	if client == nil {
 		client = mesh.NewHTTPClient()
 	}
+	if authorityClient == nil {
+		authorityClient = client
+	}
 	var kv *authoritykv.Etcd
 	var store *authority.Store
 	if len(config.StoreEndpoints) > 0 {
 		var err error
-		kv, err = authoritykv.NewEtcd(config.StoreEndpoints, client)
+		kv, err = authoritykv.NewEtcd(config.StoreEndpoints, authorityClient)
 		if err != nil {
 			return nil, err
 		}

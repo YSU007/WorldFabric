@@ -84,6 +84,7 @@ type rangeRequest struct {
 	Order          string `json:"sort_order,omitempty"`
 	MinModRevision int64  `json:"min_mod_revision,string,omitempty"`
 	KeysOnly       bool   `json:"keys_only,omitempty"`
+	CountOnly      bool   `json:"count_only,omitempty"`
 }
 
 type wireValue struct {
@@ -97,6 +98,7 @@ type rangeResponse struct {
 	Header responseHeader `json:"header"`
 	Values []wireValue    `json:"kvs"`
 	More   bool           `json:"more"`
+	Count  int64          `json:"count,string"`
 }
 
 func (e *Etcd) Get(ctx context.Context, key string) (Value, bool, error) {

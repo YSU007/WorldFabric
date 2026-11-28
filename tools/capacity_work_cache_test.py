@@ -10,6 +10,11 @@ import capacity
 
 
 class CapacityWorkCacheTests(unittest.TestCase):
+    def test_event_marker_mode_applies_only_to_slg(self):
+        args = Namespace(world_size=64, chunk_size=16, tick_hz=20, event_work_marker_delta=True)
+        self.assertIs(capacity.mesh_config(2, "slg", args)["event_work_marker_delta"], True)
+        self.assertNotIn("event_work_marker_delta", capacity.mesh_config(2, "mmo", args))
+
     def test_work_cache_ceiling_is_opt_in(self):
         args = Namespace(world_size=64, chunk_size=16, tick_hz=20)
         self.assertNotIn("work_cache_rows", capacity.mesh_config(2, "slg", args))

@@ -305,6 +305,8 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	var workStats authority.WorkTickSampleStats
 	if n.workIndex != nil {
 		switch {
+		case n.config.EventWorkMarkerDelta && !integrate:
+			work, workTopology, workStats, err = n.workIndex.ListForMarkerDeltaEventTick(sampleCtx, n.identity())
 		case pass == tickEvents && n.config.FusedWorkTickRead:
 			work, workTopology, workStats, err = n.workIndex.ListForFusedEventPoll(sampleCtx, n.identity())
 		case n.config.RevisionHintedWorkRead:

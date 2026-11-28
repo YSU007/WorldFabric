@@ -122,13 +122,14 @@ def check_slg_cadence(capacity, start, end):
     return {'workers': stats, 'gate': gate, 'issues': issues}
 
 
-def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=0):
+def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=0, event_work_marker_delta=False):
     layout = wal.read(capacity / 'etcd-layout.json')
     membership = wal.check_cluster(capacity, layout, False)
     mounts, command = wal.check_mounts(trial, 'A1', layout, membership, build)
     wal.require(type(work_cache_rows) is int and 0 <= work_cache_rows <= MAX_SLG_WORK_CACHE_ROWS,
                 'invalid reported revisioned work cache bound')
-    expected = slg_capacity_args(size, work_cache_rows)
+    wal.require(type(event_work_marker_delta) is bool, 'invalid reported event marker proof setting')
+    expected = slg_capacity_args(size, work_cache_rows, event_work_marker_delta)
     if 'auto_compaction' in layout:
         expected.extend(('--etcd-retention-seconds', str(layout['auto_compaction']['retention_seconds'])))
     if 'quota_backend_bytes' in layout:
@@ -172,7 +173,8 @@ def verify_trial(root, size):
                 result['issues'].extend(cadence['issues'])
             if build is not None:
                 capture('storage', lambda: check_slg_storage(trial, capacity, build, size, start, end,
-                                                            run.get('work_cache_rows', 0)))
+                                                            run.get('work_cache_rows', 0),
+                                                            run.get('event_work_marker_delta', False)))
         else:
             result['issues'].append('the Bot did not start a measurable workload')
     result['passed'] = not result['issues']

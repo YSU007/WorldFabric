@@ -3,6 +3,7 @@ package balance_test
 import (
 	"errors"
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -103,6 +104,44 @@ func TestPlanSplitGuards(t *testing.T) {
 	}
 }
 
+func TestPlanWithSplitTargetsScoresAllStandbysForOneCell(t *testing.T) {
+	world := box(0, 0, 40, 24)
+	layout := fixed(t, world, partition.Cell{ID: "source", Bounds: world})
+	now := time.Unix(100, 0)
+	p := testPolicy()
+	loads := []balance.Load{{Cell: "source", Zone: "north", TickDuration: 20 * time.Millisecond}}
+	targets := []balance.SplitTarget{
+		{Cell: "spare", Node: "z-north", Zone: "north"},
+		{Cell: "spare", Node: "a-south", Zone: "south"},
+		{Cell: "spare", Node: "b-north", Zone: "north"},
+	}
+	check := func(node foundation.NodeID, score float64) {
+		t.Helper()
+		before := slices.Clone(targets)
+		plan, ok, err := p.PlanWithSplitTargets(layout, loads, targets, now)
+		if err != nil || !ok || plan.Kind != balance.Split || plan.Cell != "source" || plan.Other != "spare" ||
+			plan.Target.Node != node || plan.Target.Cell != "spare" || plan.Axis != partition.AxisX || plan.At != 20 || plan.Score != score {
+			t.Fatalf("split = %+v, %t, %v, want %s with score %v", plan, ok, err, node, score)
+		}
+		if !slices.Equal(targets, before) {
+			t.Fatal("planning reordered the caller's targets")
+		}
+	}
+	check("b-north", 10)
+	slices.Reverse(targets)
+	check("b-north", 10)
+	loads[0].Zone = "south"
+	check("a-south", 10)
+	loads[0].Zone = ""
+	check("a-south", 10)
+	loads[0].Zone = "north"
+	targets[0].LastChanged, targets[2].LastChanged = now, now
+	check("a-south", 9)
+	if _, ok, err := p.PlanWithSplitTargets(layout, loads, []balance.SplitTarget{targets[0], targets[0]}, now); ok || !errors.Is(err, balance.ErrInvalid) {
+		t.Fatalf("duplicate worker target accepted: %t, %v", ok, err)
+	}
+}
+
 func TestPlanMergeChoosesLowerMigrationCostAndObservesHysteresis(t *testing.T) {
 	world := box(0, 0, 40, 20)
 	left := partition.Cell{ID: "large", Bounds: box(0, 0, 20, 20)}
@@ -122,6 +161,12 @@ func TestPlanMergeChoosesLowerMigrationCostAndObservesHysteresis(t *testing.T) {
 	}
 	if _, err := partition.Merge(layout, plan.Cell, plan.Other); err != nil {
 		t.Fatal(err)
+	}
+	placement, ok, err := p.PlanWithSplitTargets(layout, loads, []balance.SplitTarget{
+		{Cell: "spare", Node: "a-south", Zone: "south"}, {Cell: "spare", Node: "b-north", Zone: "north"},
+	}, now)
+	if err != nil || !ok || placement.Plan != plan || placement.Target != (balance.SplitTarget{}) {
+		t.Fatalf("standby alternatives changed Merge: %+v, %t, %v", placement, ok, err)
 	}
 	p.High, p.Low, p.Hysteresis = 4, 3, 0.5
 	loads[0].TickDuration, loads[1].TickDuration = 2*time.Millisecond, 2*time.Millisecond

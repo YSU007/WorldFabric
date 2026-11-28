@@ -103,6 +103,21 @@ type Plan struct {
 	Score float64
 }
 
+// SplitTarget identifies a worker eligible to host an inactive Cell. Several
+// workers can offer the same Cell, with different transfer costs.
+type SplitTarget struct {
+	Cell        foundation.CellID
+	Node        foundation.NodeID
+	Zone        string
+	LastChanged time.Time
+}
+
+// PlacementPlan pairs a geometric change with the selected split worker.
+type PlacementPlan struct {
+	Plan
+	Target SplitTarget // Only set for a Split.
+}
+
 func (p Policy) Validate() error {
 	if !finitePositive(p.MinSize) || p.MaxCells < 1 || p.Cooldown < 0 ||
 		!finiteNonnegative(p.Low) || !finitePositive(p.High) || p.High <= p.Low ||
@@ -156,33 +171,65 @@ type measured struct {
 // publishes the resulting change against the same topology generation and
 // supplies LastChanged on subsequent samples to enforce the cooldown.
 func (p Policy) Plan(layout *partition.Fixed, loads []Load, idle []foundation.CellID, now time.Time) (Plan, bool, error) {
+	targets := make([]SplitTarget, len(idle))
+	for i, cell := range idle {
+		targets[i].Cell = cell
+	}
+	result, ok, err := p.plan(layout, loads, targets, now)
+	return result.Plan, ok, err
+}
+
+// PlanWithSplitTargets scores every eligible worker for each source Cell.
+// Equal split scores keep the existing Cell preference and break ties within
+// a Cell by Node ID. Merges do not select a worker.
+func (p Policy) PlanWithSplitTargets(layout *partition.Fixed, loads []Load, targets []SplitTarget, now time.Time) (PlacementPlan, bool, error) {
+	nodes := make(map[foundation.NodeID]struct{}, len(targets))
+	for _, target := range targets {
+		if _, duplicate := nodes[target.Node]; target.Node == "" || duplicate {
+			return PlacementPlan{}, false, fmt.Errorf("%w: invalid split target Node ID", ErrInvalid)
+		}
+		nodes[target.Node] = struct{}{}
+	}
+	return p.plan(layout, loads, slices.Clone(targets), now)
+}
+
+func (p Policy) plan(layout *partition.Fixed, loads []Load, targets []SplitTarget, now time.Time) (PlacementPlan, bool, error) {
 	if err := p.Validate(); err != nil {
-		return Plan{}, false, err
+		return PlacementPlan{}, false, err
 	}
 	if layout == nil || now.IsZero() {
-		return Plan{}, false, fmt.Errorf("%w: layout and planning time are required", ErrInvalid)
+		return PlacementPlan{}, false, fmt.Errorf("%w: layout and planning time are required", ErrInvalid)
 	}
 	measurements, err := p.measure(layout, loads)
 	if err != nil {
-		return Plan{}, false, err
+		return PlacementPlan{}, false, err
 	}
-	spare := slices.Clone(idle)
-	slices.Sort(spare)
-	for i, id := range spare {
-		if id == "" || (i > 0 && id == spare[i-1]) {
-			return Plan{}, false, fmt.Errorf("%w: invalid idle Cell ID", ErrInvalid)
+	slices.SortFunc(targets, func(a, b SplitTarget) int {
+		if order := cmp.Compare(a.Cell, b.Cell); order != 0 {
+			return order
+		}
+		return cmp.Compare(a.Node, b.Node)
+	})
+	for i, target := range targets {
+		if target.Cell == "" || (i > 0 && target.Cell == targets[i-1].Cell && target.Node == targets[i-1].Node) {
+			return PlacementPlan{}, false, fmt.Errorf("%w: invalid idle Cell ID", ErrInvalid)
+		}
+		if target.Node == "" {
+			// Legacy Plan supplies the idle Cell's metadata as a measurement.
+			sample := measurements[target.Cell]
+			targets[i].Zone, targets[i].LastChanged = sample.Zone, sample.LastChanged
 		}
 	}
 	cells := layout.Cells()
 	if len(cells) == 0 {
-		return Plan{}, false, fmt.Errorf("%w: empty layout", ErrInvalid)
+		return PlacementPlan{}, false, fmt.Errorf("%w: empty layout", ErrInvalid)
 	}
-	var result Plan
-	if len(spare) != 0 && len(cells) < p.MaxCells {
-		result = p.planSplit(layout, cells, measurements, spare, now)
+	var result PlacementPlan
+	if len(targets) != 0 && len(cells) < p.MaxCells {
+		result = p.planSplit(layout, cells, measurements, targets, now)
 	}
 	if result.Kind == "" {
-		result = p.planMerge(cells, measurements, now)
+		result.Plan = p.planMerge(cells, measurements, now)
 	}
 	return result, result.Kind != "", nil
 }
@@ -229,8 +276,8 @@ func (p Policy) measure(layout *partition.Fixed, loads []Load) (map[foundation.C
 	return result, nil
 }
 
-func (p Policy) cool(load Load, now time.Time) bool {
-	return load.LastChanged.IsZero() || (!now.Before(load.LastChanged) && now.Sub(load.LastChanged) >= p.Cooldown)
+func (p Policy) cool(lastChanged, now time.Time) bool {
+	return lastChanged.IsZero() || (!now.Before(lastChanged) && now.Sub(lastChanged) >= p.Cooldown)
 }
 
 func (p Policy) transferCost(source measured, targetZone string) float64 {
@@ -245,7 +292,7 @@ func (p Policy) planMerge(cells []partition.Cell, loads map[foundation.CellID]me
 	var best Plan
 	for _, keep := range cells {
 		left, ok := loads[keep.ID]
-		if !ok || left.pressure > p.Low || !p.cool(left.Load, now) {
+		if !ok || left.pressure > p.Low || !p.cool(left.LastChanged, now) {
 			continue
 		}
 		for _, remove := range cells {
@@ -253,7 +300,7 @@ func (p Policy) planMerge(cells []partition.Cell, loads map[foundation.CellID]me
 				continue
 			}
 			right, ok := loads[remove.ID]
-			if !ok || right.pressure > p.Low || !p.cool(right.Load, now) ||
+			if !ok || right.pressure > p.Low || !p.cool(right.LastChanged, now) ||
 				left.pressure+right.pressure > p.High-p.Hysteresis {
 				continue
 			}

@@ -15,11 +15,13 @@ type cut struct {
 	upperFraction float64
 }
 
-func (p Policy) planSplit(layout *partition.Fixed, cells []partition.Cell, loads map[foundation.CellID]measured, idle []foundation.CellID, now time.Time) Plan {
-	var best Plan
+func (p Policy) planSplit(layout *partition.Fixed, cells []partition.Cell, loads map[foundation.CellID]measured,
+	targets []SplitTarget, now time.Time,
+) PlacementPlan {
+	var best PlacementPlan
 	for _, cell := range cells {
 		source, ok := loads[cell.ID]
-		if !ok || source.pressure < p.High || !p.cool(source.Load, now) {
+		if !ok || source.pressure < p.High || !p.cool(source.LastChanged, now) {
 			continue
 		}
 		first, second := partition.AxisX, partition.AxisY
@@ -28,17 +30,20 @@ func (p Policy) planSplit(layout *partition.Fixed, cells []partition.Cell, loads
 		}
 		cuts := p.cuts(cell.Bounds, source.Histogram, first)
 		cuts = append(cuts, p.cuts(cell.Bounds, source.Histogram, second)...)
-		for _, target := range idle {
-			if _, occupied := layout.BoundsOf(target); occupied || !p.cool(loads[target].Load, now) {
+		for _, target := range targets {
+			if _, occupied := layout.BoundsOf(target.Cell); occupied || !p.cool(target.LastChanged, now) {
 				continue
 			}
-			penalty := p.transferCost(source, loads[target].Zone)
+			penalty := p.transferCost(source, target.Zone)
 			for _, candidate := range cuts {
 				moved := candidate.upperFraction
 				gain := source.pressure * min(moved, 1-moved)
 				score := gain - moved*penalty
 				if finitePositive(score) && score >= p.Hysteresis && score > best.Score {
-					best = Plan{Kind: Split, Cell: cell.ID, Other: target, Axis: candidate.axis, At: candidate.at, Score: score}
+					best = PlacementPlan{
+						Plan:   Plan{Kind: Split, Cell: cell.ID, Other: target.Cell, Axis: candidate.axis, At: candidate.at, Score: score},
+						Target: target,
+					}
 				}
 			}
 		}

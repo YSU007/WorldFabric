@@ -103,19 +103,20 @@ func (s *Store) ApplyBalancedTopology(ctx context.Context, token *BalanceAuthori
 }
 
 // ApplyMeasuredTopology admits a new load-based proposal against the observed
-// topology and the members whose load justifies the chosen Split or Merge.
+// topology and the participating members. Mesh supplies both load reporters
+// for a Merge, or the source reporter and selected standby for a Split.
 // After staged admission recovery uses the persisted plan and geometry fences.
 func (s *Store) ApplyMeasuredTopology(ctx context.Context, token *BalanceAuthority, plan mesh.TopologyPlan,
-	topologyRevision int64, measured []mesh.Member,
+	topologyRevision int64, participants []mesh.Member,
 ) (mesh.Topology, error) {
-	if topologyRevision <= 0 || len(measured) < 1 || len(measured) > 2 || (token != nil && token.store != s) {
+	if topologyRevision <= 0 || len(participants) < 1 || len(participants) > 2 || (token != nil && token.store != s) {
 		return mesh.Topology{}, ErrFenced
 	}
 	checks := []authoritykv.Check{{Key: s.topologyKey(), Revision: topologyRevision}}
 	if token != nil {
 		checks = append(checks, token.role, token.member)
 	}
-	for _, expected := range measured {
+	for _, expected := range participants {
 		observed, check, err := s.currentMember(ctx, memberIdentity(expected))
 		if err != nil {
 			return mesh.Topology{}, asFenced(err)

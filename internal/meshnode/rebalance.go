@@ -79,7 +79,7 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 	for _, member := range members {
 		live[member.Node] = member
 	}
-	loads := make([]balance.Load, 0, len(top.value.Assignments)+len(n.config.Standby))
+	loads := make([]balance.Load, 0, len(top.value.Assignments))
 	measured := make(map[foundation.CellID]mesh.Member, len(top.value.Assignments))
 	for _, assignment := range top.value.Assignments {
 		member, found := live[assignment.Node]
@@ -107,15 +107,11 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 		measured[assignment.Cell] = member
 		loads = append(loads, observed.Load.balanceLoad(assignment, top.value.ChangedAt))
 	}
-	idle, available := n.idleCells(top, live)
-	for _, cell := range idle {
-		loads = append(loads, balance.Load{Cell: cell, Zone: available[cell].Zone})
-	}
 	policy := balance.DefaultPolicy()
 	if n.config.BalancePolicy != nil {
 		policy = *n.config.BalancePolicy
 	}
-	plan, ok, err := policy.Plan(top.partition, loads, idle, time.Now())
+	plan, ok, err := policy.PlanWithSplitTargets(top.partition, loads, n.idleSplitTargets(top, live), time.Now())
 	if err != nil || !ok {
 		return top.value, err
 	}
@@ -139,7 +135,7 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 	for _, cell := range layout {
 		assignment, ok := top.byCell[cell.ID]
 		if !ok {
-			assignment = available[cell.ID]
+			assignment = mesh.Assignment{Cell: plan.Target.Cell, Node: plan.Target.Node, Zone: plan.Target.Zone}
 		}
 		assignment.Bounds = cell.Bounds
 		request.Assignments = append(request.Assignments, assignment)
@@ -150,12 +146,14 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 	participants := []mesh.Member{measured[plan.Cell]}
 	if plan.Kind == balance.Merge {
 		participants = append(participants, measured[plan.Other])
+	} else {
+		participants = append(participants, live[plan.Target.Node])
 	}
 	return n.store.ApplyMeasuredTopology(ctx, balancer, request, top.revision, participants)
 }
 
-func (n *Node) idleCells(top *meshTopology, members map[foundation.NodeID]mesh.Member) ([]foundation.CellID, map[foundation.CellID]mesh.Assignment) {
-	available := make(map[foundation.CellID]mesh.Assignment)
+func (n *Node) idleSplitTargets(top *meshTopology, members map[foundation.NodeID]mesh.Member) []balance.SplitTarget {
+	var available []balance.SplitTarget
 	for node, member := range members {
 		if _, active := top.byNode[node]; active {
 			continue
@@ -167,15 +165,9 @@ func (n *Node) idleCells(top *meshTopology, members map[foundation.NodeID]mesh.M
 		if !found || assignment.Cell != member.Cell {
 			continue
 		}
-		if previous, found := available[assignment.Cell]; !found || node < previous.Node {
-			available[assignment.Cell] = assignment
-		}
+		available = append(available, balance.SplitTarget{Cell: assignment.Cell, Node: assignment.Node, Zone: assignment.Zone})
 	}
-	idle := make([]foundation.CellID, 0, len(available))
-	for cell := range available {
-		idle = append(idle, cell)
-	}
-	return idle, available
+	return available
 }
 
 func (sample loadReport) balanceLoad(assignment mesh.Assignment, changedAt time.Time) balance.Load {

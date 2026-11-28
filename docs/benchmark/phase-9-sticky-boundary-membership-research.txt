@@ -1,0 +1,19 @@
+Boundary Store prototype: research/sticky-boundary-publication
+9254d76ddc4ac82f6d81fae9e3eb08e54c3f41ae
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+{"health":"true","reason":""}
+=== RUN   TestNativeStickyBoundaryRecoversLostPublicationWithoutEntityRewrite
+--- PASS: TestNativeStickyBoundaryRecoversLostPublicationWithoutEntityRewrite (0.11s)
+PASS
+ok  	distributed_world_engine/internal/authority	0.388s
+
+Spatial membership Store prototype: research/sticky-spatial-membership at 52a872aaa32ac617d4fab688af504275414aef88
+The native test predates the final transaction budget refinement. The final refinement passed directed memory regression.
+=== RUN   TestNativeIndexedStickySpatialLifecycle
+--- PASS: TestNativeIndexedStickySpatialLifecycle (0.15s)
+PASS
+ok  	distributed_world_engine/internal/authority	0.415s

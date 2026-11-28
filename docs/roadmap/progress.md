@@ -1757,3 +1757,16 @@
 | Known Limitations | 带备用名单的模式适用于新命名空间。动态几何及空间目录路由待实现。 |
 | Risks | 全供应者查询在故障期间可能暂时不可用。生产多故障域及 RPO/RTO 待验收。 |
 | Next Phase | 核对几何边界变化的无迁移发布及事务维护的空间目录，并压测 V5 投影分页。 |
+
+### Phase 9 · 独立权威的空间目录与边界试验
+
+| 项 | 结果 |
+|---|---|
+| Completed | 空间目录与同权威矩形边界两个 Store 原型保存在本地研究分支。 |
+| Code Changes | `research/sticky-spatial-membership` 原子维护规范行及成员键。 `research/sticky-boundary-publication` 以拓扑和回执事务发布边界。 |
+| Architecture Decisions | 原型使用专用的新命名空间。目录读取证明单个存储修订上的覆盖，边界编辑等待在途移交结束。 |
+| Test Results | 原生 etcd 验证成员目录生命周期和边界发布应答丢失。最终成员目录预算修改通过有界批次定向回归。 [证据](../benchmark/phase-9-sticky-boundary-membership-research.txt) |
+| Benchmark Results | 这两个原型的端到端性能与容量待测。 |
+| Known Limitations | 边界原型目前只支持 CellID、权威和世界范围不变的矩形调整。空间目录和 Worker 复制修订证明的组合仍待实现。 |
+| Risks | 目录落后的供应者投影可能遗漏当前实体。在证明有效前继续访问全部供应者。 |
+| Next Phase | 验证动态边界的 Worker、AOI 及 Chunk 路由，继续验证空间候选的完整投影。 |

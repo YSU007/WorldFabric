@@ -21,3 +21,7 @@
 `research/durable-spatial-catalog` 使用按几何版本分页的空间目录。它在独立键前缀中以同一 CAS 更新空间键和反向凭证，并在读取时重新核对规范记录与拓扑。旧规范行可作为输入，候选覆盖率取决于显式刷新。原生 etcd 测试覆盖分页、跨 Cell 迁移后更新、删除和旧记录读取。 [实验验证](../benchmark/phase-9-durable-spatial-catalog-verify.txt)
 
 完整目录需要稳定的空间成员版本，并随规范行、运动批次和回收事务同时更新。目标是在当前拓扑下证明候选集合完整，缩小查询供应者范围。几何变更还需解决空间目录换代和退役权威的处理。
+
+`research/sticky-spatial-membership` 在专用命名空间中维护与规范写事务一致的空间成员键。创建、删除、跨界运动和显式移交可更新索引。同一次有界读能证明当前存储修订的成员范围。Worker 复制还需证明供应者投影达到相应范围和修订，接入前继续查询全部权威供应者。
+
+`research/sticky-boundary-publication` 实验允许现有 Cell 移动矩形边界，并使用单次 CAS 比较模式、成员、现有布局和在途移交。发布拓扑与回执后，空间 Cell 由新几何重新推导，规范行保留原版本和权威。原生 etcd 测试核对了发布应答丢失和恢复。 [原型证据](../benchmark/phase-9-sticky-boundary-membership-research.txt)

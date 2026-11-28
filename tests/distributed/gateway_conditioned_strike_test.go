@@ -1,9 +1,6 @@
 package distributed_test
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"distributed_world_engine/engine/entity"
@@ -17,21 +14,11 @@ import (
 
 func TestNativeGatewayConditionedStrikeAcrossWorkers(t *testing.T) {
 	c := startAuthorityCluster(t)
-	config := c.config
-	config.StoreEndpoints = []string{c.store}
-	content, err := json.Marshal(config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	configPath := filepath.Join(c.work, "strict-gateway.json")
-	if err := os.WriteFile(configPath, content, 0o600); err != nil {
-		t.Fatal(err)
-	}
 	address := authorityAddresses(t, 1)[0]
 	endpoint := "http://" + address
 	const credential = "strict-gateway-join"
 	gatewayProcess := startService(t, c.work, "strict-gateway", buildGateway(t, c),
-		"-listen", address, "-mesh", configPath, "-worlds", c.west,
+		"-listen", address, "-mesh", c.configPath, "-worlds", c.west,
 		"-join-token", credential, "-require-conditioned-strikes")
 	waitHealthy(t, c.ctx, "strict-gateway", c.client, endpoint, gatewayProcess)
 
@@ -72,7 +59,7 @@ func TestNativeGatewayConditionedStrikeAcrossWorkers(t *testing.T) {
 		t.Fatalf("strike replay changed target revision from %d to %d", settled.Revision, after.Revision)
 	}
 	var receipts int
-	_, err = store.ReplayJournalFrom(c.ctx, authority.JournalCursor{}, func(entry authority.JournalEntry) error {
+	_, err := store.ReplayJournalFrom(c.ctx, authority.JournalCursor{}, func(entry authority.JournalEntry) error {
 		if entry.Entity == defender.Entity && entry.Effect != nil &&
 			entry.Effect.Kind == entity.SetComponent && entry.Effect.Key == mmo.HealthKey {
 			receipts++

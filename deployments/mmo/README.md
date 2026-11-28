@@ -23,4 +23,4 @@ docker compose -f deployments/mesh/compose.yaml -f deployments/authority/compose
 
 可在 Gateway 启动参数中增加 `-retain-remote-regions`。同一入口 Worker 会为查询形状相同的会话合并远端区域游标。空闲或离开的会话释放引用。读取运维指标 `dwe_world_retained_regions` 与 `dwe_world_retained_observer_refs` 可检查保留状态。启用时保持 Gateway 与 Worker 的系统时钟同步，内部观察请求使用短有效期。 [进程验收与兼容方式](../../docs/benchmark/phase-9-gateway-retained-regions.md)
 
-可在持久 Mesh 的 Gateway 启动参数中增加 `-require-conditioned-strikes`，使单目标攻击在结算事务中同时校验攻击者权威锚点和目标版本。启用前升级所有参与该世界的 Worker。 [跨实体结算协议](../../docs/protocols/conditioned-settlement.md)
+可在持久 Mesh 的 Gateway 启动参数中增加 `-require-conditioned-strikes`，使单目标攻击在结算事务中同时校验攻击者权威锚点和目标版本。启用前升级所有参与该世界的持久 Worker。网关通过 Worker 进行结算，启动配置仅需现有 Worker 入口与 Mesh 凭据。 [跨实体结算协议](../../docs/protocols/conditioned-settlement.md)

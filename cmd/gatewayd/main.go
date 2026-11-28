@@ -92,9 +92,6 @@ func run(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		if *requireConditioned && len(config.StoreEndpoints) == 0 {
-			return profile.ErrConditionedUnsupported
-		}
 		scope = gateway.MeshScope{World: config.World, Space: config.Space}
 		gameConfig.Bounds = config.Bounds
 		if *interval == 0 {

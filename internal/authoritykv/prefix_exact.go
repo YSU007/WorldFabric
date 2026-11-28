@@ -15,21 +15,21 @@ var (
 	_ PrefixExactStore = (*Memory)(nil)
 )
 
-func validatePrefixExact(limit int, keys []string) error {
+func validatePrefixExact(limit, exactKeys, budget int) error {
 	if limit < 1 || limit > maxRangePageSize {
 		return fmt.Errorf("%w: invalid mixed read prefix limit", ErrInvalid)
 	}
-	if len(keys) >= MaxReadBatch {
+	if exactKeys >= budget {
 		return fmt.Errorf("%w: mixed read exceeds the operation limit", ErrInvalid)
 	}
-	if len(keys) == 0 {
-		return nil
-	}
-	return validateReadBatch(keys)
+	return nil
 }
 
 func (e *Etcd) ListWithExact(ctx context.Context, prefix string, limit int, keys []string) ([]Value, []Value, int64, error) {
-	if err := validatePrefixExact(limit, keys); err != nil {
+	if err := validatePrefixExact(limit, len(keys), e.FusedReadBudget()); err != nil {
+		return nil, nil, 0, err
+	}
+	if err := validateReadKeys(keys); err != nil {
 		return nil, nil, 0, err
 	}
 	start := []byte(prefix)
@@ -89,7 +89,10 @@ func decodePrefixExactRead(raw []byte, prefix string, limit int, keys []string) 
 }
 
 func (m *Memory) ListWithExact(ctx context.Context, prefix string, limit int, keys []string) ([]Value, []Value, int64, error) {
-	if err := validatePrefixExact(limit, keys); err != nil {
+	if err := validatePrefixExact(limit, len(keys), MaxReadBatch); err != nil {
+		return nil, nil, 0, err
+	}
+	if err := validateReadKeys(keys); err != nil {
 		return nil, nil, 0, err
 	}
 	m.mu.RLock()

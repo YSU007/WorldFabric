@@ -81,7 +81,7 @@ func (s *Store) appendCanonicalWork(ctx context.Context, checks *[]authoritykv.C
 	if err != nil {
 		return nil, err
 	}
-	if rebuildingWorkSchema(schema.phase) && (schema.phase == workSchemaV5Clean || schema.phase == workSchemaV5Rebuild) {
+	if schema.phase == workSchemaV5Clean || schema.phase == workSchemaV5Rebuild {
 		return nil, ErrWorkIndexUpgrade
 	}
 	compared := false
@@ -143,4 +143,22 @@ func (s *Store) rememberEventWriterSchema(check authoritykv.Check, phase byte) {
 			return
 		}
 	}
+}
+
+// A rejected scalar transaction would otherwise retry forever when its
+// cached epoch belongs to an older schema. Resolve only a known rejection.
+func (s *Store) rejectedEventWrite(ctx context.Context, checks []authoritykv.Check) error {
+	for _, check := range checks {
+		if check.Key != s.eventDeadlineFenceKey() && check.Key != s.workSchemaKey() {
+			continue
+		}
+		current, err := s.checkAt(ctx, check.Key)
+		if err != nil {
+			return err
+		}
+		if current.Revision != check.Revision {
+			return errWorkSchemaChange
+		}
+	}
+	return nil
 }

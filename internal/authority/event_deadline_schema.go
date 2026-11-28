@@ -57,7 +57,18 @@ func (s *Store) upgradeEventDeadlineIndex(ctx context.Context, schema authorityk
 	writes := []authoritykv.Write{{Key: schema.Key, Data: []byte{next}}}
 	if next == workSchemaV5Clean {
 		fence := s.eventDeadlineFenceKey()
-		checks = append(checks, authoritykv.Check{Key: fence})
+		existing, err := s.checkAt(ctx, fence)
+		if err != nil {
+			return err
+		}
+		if existing.Revision != 0 {
+			current, _, err := s.workSchema(ctx)
+			if err == nil && current.Revision == schema.Revision {
+				return ErrWorkIndexSchema
+			}
+			return err
+		}
+		checks = append(checks, existing)
 		writes = append(writes, authoritykv.Write{Key: fence, Data: eventWorkIndexV1})
 	}
 	ok, err := s.kv.Transact(ctx, checks, writes)

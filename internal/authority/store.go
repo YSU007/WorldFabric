@@ -252,8 +252,11 @@ func (s *Store) persistRecord(ctx context.Context, r Record, before workRecipien
 	writes = append(writes, authoritykv.Write{Key: key, Data: data})
 	if backend, ok := s.kv.(authoritykv.RevisionStore); useWriteRevision && ok {
 		committed, revision, err := backend.TransactRevision(ctx, checks, writes)
-		if err != nil || !committed {
+		if err != nil {
 			return Record{}, false, err
+		}
+		if !committed {
+			return Record{}, false, s.rejectedEventWrite(ctx, checks)
 		}
 		if revision > 0 {
 			// Decode the committed bytes to preserve copies and normalization.
@@ -262,8 +265,11 @@ func (s *Store) persistRecord(ctx context.Context, r Record, before workRecipien
 		}
 	} else {
 		committed, err := s.kv.Transact(ctx, checks, writes)
-		if err != nil || !committed {
+		if err != nil {
 			return Record{}, false, err
+		}
+		if !committed {
+			return Record{}, false, s.rejectedEventWrite(ctx, checks)
 		}
 	}
 	// Read back the committed row when the caller or backend does not use write revisions.

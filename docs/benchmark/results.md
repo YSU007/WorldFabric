@@ -188,3 +188,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [Linux 三投票成员 SLG 固定供给](phase-9-linux-slg-capacity.md)。11,000 实体和 5,000 个摄像机在普通卷上完成三个固定轮次，最慢 Worker 为 19.980 Hz，应用错误为零。
 
 - [追加投影与 SLG 标准档建档](phase-9-linux-slg-setup.md)。记录追加投影微基准和标准档第一次建档的瓶颈，首轮未进入正式发压。
+
+- [Linux 标准 SLG 建档与正式供给](phase-9-linux-slg-standard-results.md)。一轮完成 110,000 个实体建档，正式窗口暴露增量键序缺陷，保留失败观测和修复回归。

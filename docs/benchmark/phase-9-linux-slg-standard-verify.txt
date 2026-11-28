@@ -1,0 +1,138 @@
+spawned 110000 discover=1, spawn_city=50000, spawn_resource=50000, spawn_troop=10000
+aggregate schedule {"started": 1, "missed": 2, "interrupted": 1, "overran_slot": 1} completed 0
+march attempts 4384 errors 1 arrivals 0 pending 4383
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 0, 1: 0, 2: 0} captures 0
+arrival polls 0
+node-0 4.393738522 Hz, 790 successful ticks, 1860 failed ticks
+node-1 1.768622149 Hz, 318 successful ticks, 2543 failed ticks
+node-2 2.074520781 Hz, 373 successful ticks, 2495 failed ticks
+node-3 1.512791571 Hz, 272 successful ticks, 2653 failed ticks
+node-4 1.535043462 Hz, 276 successful ticks, 2625 failed ticks
+node-5 1.240277006 Hz, 223 successful ticks, 2755 failed ticks
+node-6 2.680790744 Hz, 482 successful ticks, 2315 failed ticks
+node-7 7.052388278 Hz, 1268 successful ticks, 384 failed ticks
+slowest 1.240277006 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 6bb90a20ad2ec5ba3900034a686b3d6d75c89fa8a73f8b2f9fdcfdaa061b51dd
+bot-schedule.json 1a68d4fe81358f837db236a51bb2f9f4d3ad8d6f395c547e1439e401c17e4b98
+worker-cadence.json e15f34e973e21c0f0fcebdc0a274e2dfc8c768653b30dfe5f1b853c5d23cebc6
+worker-ticks.jsonl 541d8824167b4ab9dc5c9d5da88c4192ec4b062f3a46c4c09ec2b381faaa4909
+etcd-layout.json aea0ce35a4ccc1023c6d9103a8c706a05bf2b545e50771b094342d05f0f27890
+resource-samples.jsonl 52d616750d4cba8492aa0808f056dbb4f8fdacfa58108405b5849fe9761cc832
+resource-observation.json 3b7c0d0fb8df5c38b83cceadedb713ba052005321f42101fa01c3e5addb523e3
+same-window worker marker totals
+work_tick_items:canonical_requested_keys 353177
+work_tick_items:canonical_requests 5896
+work_tick_items:canonical_values 353177
+work_tick_items:marker_rows 55118680
+work_tick_marker_delta:attempted_reads 21635
+work_tick_marker_delta:changed_rows 4106246
+work_tick_marker_delta:fallback_reads 192
+work_tick_marker_delta:full_rows 2631940
+work_tick_marker_delta:proved_reads 3813
+process sample status captured recorded 12 targets
+bot {'max_rss_bytes': 14569472, 'observed_cpu_ns': 1570000000, 'samples': 90}
+capacity-0 {'max_rss_bytes': 387080192, 'observed_cpu_ns': 248790000000, 'samples': 90}
+capacity-1 {'max_rss_bytes': 380575744, 'observed_cpu_ns': 241970000000, 'samples': 90}
+capacity-2 {'max_rss_bytes': 386969600, 'observed_cpu_ns': 246090000000, 'samples': 90}
+node-0 {'max_rss_bytes': 115490816, 'observed_cpu_ns': 42800000000, 'samples': 90}
+node-1 {'max_rss_bytes': 116228096, 'observed_cpu_ns': 25450000000, 'samples': 90}
+node-2 {'max_rss_bytes': 122241024, 'observed_cpu_ns': 26470000000, 'samples': 90}
+node-3 {'max_rss_bytes': 116690944, 'observed_cpu_ns': 23620000000, 'samples': 90}
+node-4 {'max_rss_bytes': 118648832, 'observed_cpu_ns': 23680000000, 'samples': 90}
+node-5 {'max_rss_bytes': 118263808, 'observed_cpu_ns': 22020000000, 'samples': 90}
+node-6 {'max_rss_bytes': 117768192, 'observed_cpu_ns': 30290000000, 'samples': 90}
+node-7 {'max_rss_bytes': 111861760, 'observed_cpu_ns': 60640000000, 'samples': 90}
+logged (rate limited) warning categories Counter({'invalid durable work index schema': 961})
+independent marker delta and Worker counters 17630 17630
+results 110000 False
+
+Range-stage normalization during setup
+221.957922s, projection 33196 to 37521, 19.485675/s, 23395 Tick attempts, 103416398 marker rows, 12611 exact canonical keys, range stage 58.474799–60.330367 ms/attempt among Workers
+33.849127s, projection 33648 to 37839, 123.814122/s, 5412 Tick attempts, 24200626 marker rows, 10183 exact canonical keys, range stage 5.793587–8.871855 ms/attempt among Workers
+
+Mixed-width hexadecimal marker key regression, before and after
+--- FAIL: TestEventMarkerDeltaOrdersMixedWidthTimerMarkersByEntity (0.00s)
+    event_work_markers_test.go:110: mixed-width timers did not use the complete delta: stats={MarkerAttempted:true MarkerRead:3.834µs CanonicalRead:0s DecodeMerge:500ns MarkerRows:0 CanonicalRequests:0 CanonicalRequestedKeys:0 CanonicalValues:0 FusionAttempted:false FusionUsed:false FusionLimited:false FusionMiss:false FusionRead:0s RevisionHintCandidates:0 RevisionHintVerified:0 RevisionHintFallback:false RevisionHintAttempted:false FullMarkerRows:0 MarkerDeltaRows:2 MarkerDeltaAttempts:1 MarkerDeltaProofs:0 MarkerDeltaFallbacks:0} error=invalid durable work index schema
+FAIL
+FAIL	distributed_world_engine/internal/authority	0.701s
+FAIL
+=== RUN   TestEventMarkerUnionMatchesCurrentSet
+--- PASS: TestEventMarkerUnionMatchesCurrentSet (0.00s)
+=== RUN   TestEventMarkerDeltaRetainsCompleteInventoryBeyondOnePage
+--- PASS: TestEventMarkerDeltaRetainsCompleteInventoryBeyondOnePage (0.03s)
+=== RUN   TestEventMarkerDeltaOrdersMixedWidthTimerMarkersByEntity
+--- PASS: TestEventMarkerDeltaOrdersMixedWidthTimerMarkersByEntity (0.00s)
+=== RUN   TestEventMarkerDeltaRejectsDuplicateDecodedIDs
+--- PASS: TestEventMarkerDeltaRejectsDuplicateDecodedIDs (0.00s)
+=== RUN   TestEventMarkerDeltaRefreshesControlsAfterLaterCanonicalRead
+--- PASS: TestEventMarkerDeltaRefreshesControlsAfterLaterCanonicalRead (0.00s)
+=== RUN   TestEventMarkerDeltaFallbackRejectsAnOlderCompleteHorizon
+--- PASS: TestEventMarkerDeltaFallbackRejectsAnOlderCompleteHorizon (0.00s)
+=== RUN   TestEventMarkerDeltaNoExactFallbackRechecksIncarnation
+--- PASS: TestEventMarkerDeltaNoExactFallbackRechecksIncarnation (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.200s
+=== RUN   TestEtcdPrefixChangesUsesAtomicUnfilteredCountAndControls
+--- PASS: TestEtcdPrefixChangesUsesAtomicUnfilteredCountAndControls (0.00s)
+=== RUN   TestEtcdPrefixChangesNativeWideStableAndLimited
+--- PASS: TestEtcdPrefixChangesNativeWideStableAndLimited (0.50s)
+PASS
+ok  	distributed_world_engine/internal/authoritykv	1.225s
+=== RUN   TestEventMarkerUnionMatchesCurrentSet
+--- PASS: TestEventMarkerUnionMatchesCurrentSet (0.00s)
+=== RUN   TestEventMarkerDeltaRetainsCompleteInventoryBeyondOnePage
+--- PASS: TestEventMarkerDeltaRetainsCompleteInventoryBeyondOnePage (0.37s)
+=== RUN   TestEventMarkerDeltaOrdersMixedWidthTimerMarkersByEntity
+--- PASS: TestEventMarkerDeltaOrdersMixedWidthTimerMarkersByEntity (0.00s)
+=== RUN   TestEventMarkerDeltaRejectsDuplicateDecodedIDs
+--- PASS: TestEventMarkerDeltaRejectsDuplicateDecodedIDs (0.00s)
+=== RUN   TestEventMarkerDeltaRefreshesControlsAfterLaterCanonicalRead
+--- PASS: TestEventMarkerDeltaRefreshesControlsAfterLaterCanonicalRead (0.00s)
+=== RUN   TestEventMarkerDeltaFallbackRejectsAnOlderCompleteHorizon
+--- PASS: TestEventMarkerDeltaFallbackRejectsAnOlderCompleteHorizon (0.00s)
+=== RUN   TestEventMarkerDeltaNoExactFallbackRechecksIncarnation
+--- PASS: TestEventMarkerDeltaNoExactFallbackRechecksIncarnation (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	2.324s
+=== RUN   TestEtcdPrefixChangesUsesAtomicUnfilteredCountAndControls
+--- PASS: TestEtcdPrefixChangesUsesAtomicUnfilteredCountAndControls (0.00s)
+=== RUN   TestEtcdPrefixChangesNativeWideStableAndLimited
+--- PASS: TestEtcdPrefixChangesNativeWideStableAndLimited (0.66s)
+PASS
+ok  	distributed_world_engine/internal/authoritykv	2.140s
+
+Release tree verification after numeric ordering fix
+go version go1.27.1 darwin/arm64
+go test ./...
+ok  	distributed_world_engine/tests/distributed	426.532s
+ok  	distributed_world_engine/tests/integration	4.042s
+go test -race ./...
+ok  	distributed_world_engine/tests/distributed	425.091s
+ok  	distributed_world_engine/tests/integration	2.830s
+go vet ./...
+go run ./cmd/worldd
+go run ./examples/mmo_world
+go run ./examples/slg_world
+Ran 89 tests in 0.100s
+OK
+go version go1.23.11 darwin/arm64
+ok  	distributed_world_engine/internal/authoritykv	7.704s
+ok  	distributed_world_engine/internal/authority	1.283s
+ok  	distributed_world_engine/internal/meshreplica	0.454s
+ok  	distributed_world_engine/internal/meshnode	1.813s
+ok  	distributed_world_engine/internal/workload	2.099s
+ok  	distributed_world_engine/protocol/mesh	2.809s
+ok  	distributed_world_engine/cmd/bot	2.496s
+PASS
+ok  	distributed_world_engine/engine/movement	10.589s
+PASS
+ok  	distributed_world_engine/engine/spatial	11.617s
+PASS
+ok  	distributed_world_engine/engine/partition	10.811s
+PASS
+ok  	distributed_world_engine/engine/partition	10.284s
+PASS
+ok  	distributed_world_engine/internal/meshreplica	10.560s
+PASS
+ok  	distributed_world_engine/internal/authority	11.633s

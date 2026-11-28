@@ -113,7 +113,7 @@ def stage_fixture(src, root, etcd, *, extra_commands=None):
     return fixture
 
 
-def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False):
+def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, troop_parallelism=0):
     static, troops, timeout = SLG_SIZES[size]
     args = [
         "--output", "/evidence/capacity", "--scenarios", "slg", "--workers", str(SLG_WORKERS),
@@ -129,11 +129,13 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False):
         args.extend(("--work-cache-rows", str(work_cache_rows)))
     if event_work_marker_delta:
         args.append("--event-work-marker-delta")
+    if troop_parallelism:
+        args.extend(("--slg-troop-parallelism", str(troop_parallelism)))
     return args
 
 
 def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backend_bytes=None,
-             slg_size=None, work_cache_rows=0, event_work_marker_delta=False):
+             slg_size=None, work_cache_rows=0, event_work_marker_delta=False, troop_parallelism=0):
     evidence = root / label
     evidence.mkdir(mode=0o700)
     memory = label.startswith("B")
@@ -177,7 +179,7 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
     scenario = "mmo"
     if mode == "durable-slg":
         scenario, workers = "slg", str(SLG_WORKERS)
-        args = slg_capacity_args(slg_size, work_cache_rows, event_work_marker_delta)
+        args = slg_capacity_args(slg_size, work_cache_rows, event_work_marker_delta, troop_parallelism)
         _, _, bot_timeout = SLG_SIZES[slg_size]
     if retention_seconds is not None:
         args.extend(("--etcd-retention-seconds", str(retention_seconds)))
@@ -223,6 +225,8 @@ def main():
                         help="optional revisioned Worker cache limit for durable-slg")
     parser.add_argument("--event-work-marker-delta", action="store_true",
                         help="enable event marker delta proof for durable-slg")
+    parser.add_argument("--slg-troop-parallelism", type=int, choices=range(1, 33), default=0, metavar="1–32",
+                        help="opt into phased troop dispatch at this width for durable-slg")
     parser.add_argument("--etcd-retention-seconds", type=int, help="periodic history retention for every voter")
     parser.add_argument("--etcd-quota-backend-bytes", type=int, help="storage quota for each disposable voter")
     args = parser.parse_args()
@@ -232,6 +236,8 @@ def main():
         parser.error("--work-cache-rows requires durable-slg and must be between 0 and 16384")
     if args.event_work_marker_delta and not args.slg_size:
         parser.error("--event-work-marker-delta requires durable-slg")
+    if args.slg_troop_parallelism and not args.slg_size:
+        parser.error("--slg-troop-parallelism requires durable-slg")
     if args.etcd_retention_seconds is not None and args.etcd_retention_seconds <= 0:
         parser.error("--etcd-retention-seconds must be positive")
     if args.etcd_quota_backend_bytes is not None and args.etcd_quota_backend_bytes <= 0:
@@ -245,7 +251,8 @@ def main():
     for label in labels[args.mode]:
         run_case(fixture, root, label, args.mode, retention_seconds=args.etcd_retention_seconds,
                  quota_backend_bytes=args.etcd_quota_backend_bytes, slg_size=args.slg_size,
-                 work_cache_rows=args.work_cache_rows, event_work_marker_delta=args.event_work_marker_delta)
+                 work_cache_rows=args.work_cache_rows, event_work_marker_delta=args.event_work_marker_delta,
+                 troop_parallelism=args.slg_troop_parallelism)
 
 
 if __name__ == "__main__":

@@ -71,6 +71,10 @@ type Report struct {
 	// MMOPhaseLatencyNS includes local dispatch and worker joins. Its observe
 	// phase also includes optional observation frame capture.
 	MMOPhaseLatencyNS map[string]Percentiles `json:"mmo_phase_latency_ns,omitempty"`
+
+	SLGTroopParallelism   int             `json:"slg_troop_parallelism,omitempty"`
+	SLGPhaseRounds        []SLGPhaseRound `json:"slg_phase_rounds,omitempty"`
+	SLGPhaseRoundsOmitted int             `json:"slg_phase_rounds_omitted,omitempty"`
 }
 
 // RoundSchedule accounts for each offered slot when independent pace is
@@ -116,6 +120,7 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 		Entities: config.Entities, Observers: config.Observers, Movers: config.Movers, NPCPatrol: config.NPCPatrol,
 		BatchAOI: config.BatchAOI, SLGChunkCoverage: config.SLGChunkCoverage, AOILimit: config.AOILimit, Parallelism: config.Parallelism,
 		SLGRetainedObservation: config.SLGRetainedObservation,
+		SLGTroopParallelism:    config.SLGTroopParallelism,
 		Seed:                   config.Seed, TickIntervalNS: int64(config.tick),
 		RoundsRequested: config.rounds, DurationRequestedNS: int64(config.Duration), Paced: config.Duration > 0 || config.MeshPath != "",
 		WallStarted: time.Now().UTC(), GoVersion: goRuntime.Version(), OS: goRuntime.GOOS, Architecture: goRuntime.GOARCH,

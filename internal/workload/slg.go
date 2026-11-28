@@ -108,6 +108,10 @@ func (s *slgScenario) seed(ctx context.Context) error {
 }
 
 func (s *slgScenario) step(ctx context.Context, round int) {
+	if s.config.SLGTroopParallelism != 0 {
+		s.dispatchRound(ctx, round)
+		return
+	}
 	if s.config.Distribution == "war" {
 		s.battles(ctx, round)
 	}
@@ -121,15 +125,20 @@ func (s *slgScenario) step(ctx context.Context, round int) {
 		s.work.record("event_advance", time.Since(start), err)
 	}
 	s.pollArrivals(ctx)
-	var cameras []slg.CameraRequest
+	s.observeCameras(ctx, round, nil)
+}
+
+func (s *slgScenario) observeCameras(ctx context.Context, round int, cameras []slg.CameraRequest) {
 	var frame *slg.CapturedCameras
 	if s.config.BatchAOI && s.config.Observers > 0 {
-		cameras = make([]slg.CameraRequest, s.config.Observers)
-		for i := range cameras {
-			if ctx.Err() != nil {
-				return
+		if cameras == nil {
+			cameras = make([]slg.CameraRequest, s.config.Observers)
+			for i := range cameras {
+				if ctx.Err() != nil {
+					return
+				}
+				cameras[i] = s.cameraRequest(round, i)
 			}
-			cameras[i] = s.cameraRequest(round, i)
 		}
 		captured, err := measure(&s.work, "camera_snapshot", func() (*slg.CapturedCameras, error) {
 			return s.captureCameras(ctx, cameras)
@@ -144,7 +153,7 @@ func (s *slgScenario) step(ctx context.Context, round int) {
 			return
 		}
 		var request slg.CameraRequest
-		if frame != nil {
+		if cameras != nil {
 			request = cameras[i]
 		} else {
 			request = s.cameraRequest(round, i)

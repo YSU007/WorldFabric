@@ -1,0 +1,206 @@
+Focused ordinary tests
+=== RUN   TestConfigBoundsDurableMotionParallelism
+=== RUN   TestConfigBoundsDurableMotionParallelism/-1
+=== RUN   TestConfigBoundsDurableMotionParallelism/0
+=== RUN   TestConfigBoundsDurableMotionParallelism/1
+=== RUN   TestConfigBoundsDurableMotionParallelism/2
+=== RUN   TestConfigBoundsDurableMotionParallelism/4
+=== RUN   TestConfigBoundsDurableMotionParallelism/5
+--- PASS: TestConfigBoundsDurableMotionParallelism (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/-1 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/0 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/1 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/2 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/4 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/5 (0.00s)
+=== RUN   TestConfigBoundsDurableMotionBatchSize
+=== RUN   TestConfigBoundsDurableMotionBatchSize/-1
+=== RUN   TestConfigBoundsDurableMotionBatchSize/0
+=== RUN   TestConfigBoundsDurableMotionBatchSize/63
+=== RUN   TestConfigBoundsDurableMotionBatchSize/64
+=== RUN   TestConfigBoundsDurableMotionBatchSize/80
+=== RUN   TestConfigBoundsDurableMotionBatchSize/94
+=== RUN   TestConfigBoundsDurableMotionBatchSize/95
+--- PASS: TestConfigBoundsDurableMotionBatchSize (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/-1 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/0 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/63 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/64 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/80 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/94 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/95 (0.00s)
+PASS
+ok  	distributed_world_engine/protocol/mesh	0.497s
+=== RUN   TestDurableMotionGroupsOverlapAndIsolateUnknownResult
+--- PASS: TestDurableMotionGroupsOverlapAndIsolateUnknownResult (0.01s)
+=== RUN   TestDurableMotionGroupsNativeAppliedUnknown
+    durable_motion_groups_test.go:40: set DWE_TEST_ETCD to an isolated native etcd
+--- SKIP: TestDurableMotionGroupsNativeAppliedUnknown (0.00s)
+=== RUN   TestDurableMotionGroupsJoinOnCancelAndBoundToWave
+--- PASS: TestDurableMotionGroupsJoinOnCancelAndBoundToWave (0.00s)
+=== RUN   TestDurableMotionGroupsPreserveScalarFallbackAndTimerOrder
+--- PASS: TestDurableMotionGroupsPreserveScalarFallbackAndTimerOrder (0.03s)
+=== RUN   TestDurableTickSubmitsOnlyBoundedTransactions
+--- PASS: TestDurableTickSubmitsOnlyBoundedTransactions (0.00s)
+=== RUN   TestDurableTickConfiguredMotionBatchSize
+=== RUN   TestDurableTickConfiguredMotionBatchSize/hot-cell
+=== RUN   TestDurableTickConfiguredMotionBatchSize/absolute-bound
+--- PASS: TestDurableTickConfiguredMotionBatchSize (0.00s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/hot-cell (0.00s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/absolute-bound (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	0.575s
+
+Focused native race tests, three repetitions
+=== RUN   TestConfigBoundsDurableMotionParallelism
+=== RUN   TestConfigBoundsDurableMotionParallelism/-1
+=== RUN   TestConfigBoundsDurableMotionParallelism/0
+=== RUN   TestConfigBoundsDurableMotionParallelism/1
+=== RUN   TestConfigBoundsDurableMotionParallelism/2
+=== RUN   TestConfigBoundsDurableMotionParallelism/4
+=== RUN   TestConfigBoundsDurableMotionParallelism/5
+--- PASS: TestConfigBoundsDurableMotionParallelism (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/-1 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/0 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/1 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/2 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/4 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/5 (0.00s)
+=== RUN   TestConfigBoundsDurableMotionBatchSize
+=== RUN   TestConfigBoundsDurableMotionBatchSize/-1
+=== RUN   TestConfigBoundsDurableMotionBatchSize/0
+=== RUN   TestConfigBoundsDurableMotionBatchSize/63
+=== RUN   TestConfigBoundsDurableMotionBatchSize/64
+=== RUN   TestConfigBoundsDurableMotionBatchSize/80
+=== RUN   TestConfigBoundsDurableMotionBatchSize/94
+=== RUN   TestConfigBoundsDurableMotionBatchSize/95
+--- PASS: TestConfigBoundsDurableMotionBatchSize (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/-1 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/0 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/63 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/64 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/80 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/94 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/95 (0.00s)
+=== RUN   TestConfigBoundsDurableMotionParallelism
+=== RUN   TestConfigBoundsDurableMotionParallelism/-1
+=== RUN   TestConfigBoundsDurableMotionParallelism/0
+=== RUN   TestConfigBoundsDurableMotionParallelism/1
+=== RUN   TestConfigBoundsDurableMotionParallelism/2
+=== RUN   TestConfigBoundsDurableMotionParallelism/4
+=== RUN   TestConfigBoundsDurableMotionParallelism/5
+--- PASS: TestConfigBoundsDurableMotionParallelism (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/-1 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/0 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/1 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/2 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/4 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/5 (0.00s)
+=== RUN   TestConfigBoundsDurableMotionBatchSize
+=== RUN   TestConfigBoundsDurableMotionBatchSize/-1
+=== RUN   TestConfigBoundsDurableMotionBatchSize/0
+=== RUN   TestConfigBoundsDurableMotionBatchSize/63
+=== RUN   TestConfigBoundsDurableMotionBatchSize/64
+=== RUN   TestConfigBoundsDurableMotionBatchSize/80
+=== RUN   TestConfigBoundsDurableMotionBatchSize/94
+=== RUN   TestConfigBoundsDurableMotionBatchSize/95
+--- PASS: TestConfigBoundsDurableMotionBatchSize (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/-1 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/0 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/63 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/64 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/80 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/94 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/95 (0.00s)
+=== RUN   TestConfigBoundsDurableMotionParallelism
+=== RUN   TestConfigBoundsDurableMotionParallelism/-1
+=== RUN   TestConfigBoundsDurableMotionParallelism/0
+=== RUN   TestConfigBoundsDurableMotionParallelism/1
+=== RUN   TestConfigBoundsDurableMotionParallelism/2
+=== RUN   TestConfigBoundsDurableMotionParallelism/4
+=== RUN   TestConfigBoundsDurableMotionParallelism/5
+--- PASS: TestConfigBoundsDurableMotionParallelism (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/-1 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/0 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/1 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/2 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/4 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionParallelism/5 (0.00s)
+=== RUN   TestConfigBoundsDurableMotionBatchSize
+=== RUN   TestConfigBoundsDurableMotionBatchSize/-1
+=== RUN   TestConfigBoundsDurableMotionBatchSize/0
+=== RUN   TestConfigBoundsDurableMotionBatchSize/63
+=== RUN   TestConfigBoundsDurableMotionBatchSize/64
+=== RUN   TestConfigBoundsDurableMotionBatchSize/80
+=== RUN   TestConfigBoundsDurableMotionBatchSize/94
+=== RUN   TestConfigBoundsDurableMotionBatchSize/95
+--- PASS: TestConfigBoundsDurableMotionBatchSize (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/-1 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/0 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/63 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/64 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/80 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/94 (0.00s)
+    --- PASS: TestConfigBoundsDurableMotionBatchSize/95 (0.00s)
+PASS
+ok  	distributed_world_engine/protocol/mesh	1.533s
+=== RUN   TestDurableMotionGroupsOverlapAndIsolateUnknownResult
+--- PASS: TestDurableMotionGroupsOverlapAndIsolateUnknownResult (0.03s)
+=== RUN   TestDurableMotionGroupsNativeAppliedUnknown
+--- PASS: TestDurableMotionGroupsNativeAppliedUnknown (1.04s)
+=== RUN   TestDurableMotionGroupsJoinOnCancelAndBoundToWave
+--- PASS: TestDurableMotionGroupsJoinOnCancelAndBoundToWave (0.02s)
+=== RUN   TestDurableMotionGroupsPreserveScalarFallbackAndTimerOrder
+--- PASS: TestDurableMotionGroupsPreserveScalarFallbackAndTimerOrder (0.38s)
+=== RUN   TestDurableTickSubmitsOnlyBoundedTransactions
+--- PASS: TestDurableTickSubmitsOnlyBoundedTransactions (0.03s)
+=== RUN   TestDurableTickConfiguredMotionBatchSize
+=== RUN   TestDurableTickConfiguredMotionBatchSize/hot-cell
+=== RUN   TestDurableTickConfiguredMotionBatchSize/absolute-bound
+--- PASS: TestDurableTickConfiguredMotionBatchSize (0.04s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/hot-cell (0.02s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/absolute-bound (0.02s)
+=== RUN   TestDurableMotionGroupsOverlapAndIsolateUnknownResult
+--- PASS: TestDurableMotionGroupsOverlapAndIsolateUnknownResult (0.02s)
+=== RUN   TestDurableMotionGroupsNativeAppliedUnknown
+--- PASS: TestDurableMotionGroupsNativeAppliedUnknown (1.05s)
+=== RUN   TestDurableMotionGroupsJoinOnCancelAndBoundToWave
+--- PASS: TestDurableMotionGroupsJoinOnCancelAndBoundToWave (0.02s)
+=== RUN   TestDurableMotionGroupsPreserveScalarFallbackAndTimerOrder
+--- PASS: TestDurableMotionGroupsPreserveScalarFallbackAndTimerOrder (0.38s)
+=== RUN   TestDurableTickSubmitsOnlyBoundedTransactions
+--- PASS: TestDurableTickSubmitsOnlyBoundedTransactions (0.03s)
+=== RUN   TestDurableTickConfiguredMotionBatchSize
+=== RUN   TestDurableTickConfiguredMotionBatchSize/hot-cell
+=== RUN   TestDurableTickConfiguredMotionBatchSize/absolute-bound
+--- PASS: TestDurableTickConfiguredMotionBatchSize (0.04s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/hot-cell (0.02s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/absolute-bound (0.02s)
+=== RUN   TestDurableMotionGroupsOverlapAndIsolateUnknownResult
+--- PASS: TestDurableMotionGroupsOverlapAndIsolateUnknownResult (0.02s)
+=== RUN   TestDurableMotionGroupsNativeAppliedUnknown
+--- PASS: TestDurableMotionGroupsNativeAppliedUnknown (0.83s)
+=== RUN   TestDurableMotionGroupsJoinOnCancelAndBoundToWave
+--- PASS: TestDurableMotionGroupsJoinOnCancelAndBoundToWave (0.02s)
+=== RUN   TestDurableMotionGroupsPreserveScalarFallbackAndTimerOrder
+--- PASS: TestDurableMotionGroupsPreserveScalarFallbackAndTimerOrder (0.39s)
+=== RUN   TestDurableTickSubmitsOnlyBoundedTransactions
+--- PASS: TestDurableTickSubmitsOnlyBoundedTransactions (0.03s)
+=== RUN   TestDurableTickConfiguredMotionBatchSize
+=== RUN   TestDurableTickConfiguredMotionBatchSize/hot-cell
+=== RUN   TestDurableTickConfiguredMotionBatchSize/absolute-bound
+--- PASS: TestDurableTickConfiguredMotionBatchSize (0.04s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/hot-cell (0.02s)
+    --- PASS: TestDurableTickConfiguredMotionBatchSize/absolute-bound (0.02s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	6.007s
+
+Independent counter and timing arithmetic
+serial parallel_waves 0
+serial rows_acknowledged 1520185
+serial sample 49.649114–50.778626 ms
+serial motion_batch 26.073895–27.468500 ms
+paired parallel_waves 11546
+paired rows_acknowledged 1653245
+paired sample 50.862744–51.858016 ms
+paired motion_batch 18.178607–19.046294 ms

@@ -1224,3 +1224,16 @@
 | Known Limitations | 两组实发不同，只有单机单次对照。固定修订适用于同一集群实例。 |
 | Risks | 活跃节点的运动批耗时继续占据 Tick 预算。 |
 | Next Phase | 保留候选证据，隔离测量活跃 Worker 的多批运动提交。 |
+
+### Phase 9 · Linux 并行运动批复测
+
+| 项 | 结果 |
+|---|---|
+| Completed | 将既有可选并行批适配到当前 Worker，在同一 Linux 构建上执行串行与双批并行窗口。 |
+| Code Changes | 隔离分支增加并行批启动选项、并行波次指标和有界汇合。 |
+| Architecture Decisions | 同波实体集合不相交，每个事务独立校验权威。遇到不确定提交时保留独立结果。全部在途批次结束后才释放运动锁。 |
+| Test Results | 真实 etcd 重复竞态用例验证提交成功后丢失确认、独立确认、取消及计时器顺序。发布版三个本机示例与六个模糊测试目标通过。 |
+| Benchmark Results | 最慢 Worker 为 12.695 和 13.828 Hz。两组均中断末轮。 [压力样本](../benchmark/phase-9-linux-parallel-motion.md) |
+| Known Limitations | 结果覆盖本机单次对照。实发量不同，发布版继续串行。 |
+| Risks | 活跃 Worker 的 work sampling 和存储同步仍占据 Tick 预算。 |
+| Next Phase | 继续定位工作采样与跨区负载下的延迟，独立物理故障域仍待验收。 |

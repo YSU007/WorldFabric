@@ -178,3 +178,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [Linux 普通卷 10,000 实体 MMO 容量](phase-9-linux-10k-mmo.md)。三个 120 秒窗口记录默认配额拒写、历史保留及放宽临时配额后的持续 Tick 瓶颈，保留缺发和失败结果。
 
 - [超出融合预算的同修订补读](phase-9-oversized-fused-work.md)。同修订补读扩大可融合范围。两组固定供给验收未通过，候选在研究分支。
+
+- [Linux 普通卷的双批运动提交复测](phase-9-linux-parallel-motion.md)。同一构建下并行组缩短同 Cell 提交阶段。两组 10,000 实体样本仍低于 18 Hz。

@@ -158,3 +158,89 @@ ok  	distributed_world_engine/tests/chaos	3.929s
 ok  	distributed_world_engine/tests/distributed	3.579s
 ok  	distributed_world_engine/tests/integration	3.989s
 ok  	distributed_world_engine/tools/loadedrecovery	4.439s
+
+Current release make demo
+go run ./cmd/worldd
+{"tick":0,"simulation_time":"0s","aoi":{"reset":true,"changes":[{"kind":"enter","id":2,"version":1,"view":{"ID":2,"Kind":"landmark","Position":{"X":0,"Y":1},"Version":1,"Components":null}}]}}
+{"tick":1,"simulation_time":"1s","aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":2,"view":{"ID":1,"Kind":"rover","Position":{"X":-1,"Y":0},"Version":2,"Components":null}}]}}
+{"tick":2,"simulation_time":"2s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":3,"view":{"ID":1,"Kind":"rover","Position":{"X":1,"Y":0},"Version":3,"Components":null}}]}}
+{"tick":3,"simulation_time":"3s","aoi":{"reset":false,"changes":[{"kind":"leave","id":1,"version":3}]}}
+{"tick":4,"simulation_time":"4s","events":[1],"aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":6,"view":{"ID":1,"Kind":"rover","Position":{"X":0,"Y":0},"Version":6,"Components":null}}]}}
+{"tick":5,"simulation_time":"5s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":7,"view":{"ID":1,"Kind":"rover","Position":{"X":2,"Y":0},"Version":7,"Components":null}}]}}
+go run ./examples/mmo_world
+tick=0 player=2 x=-1.00 cell=west epoch=1 visible=2
+tick=1 player=2 x=-0.60 cell=west epoch=1 visible=2
+tick=2 player=2 x=-0.20 cell=west epoch=1 visible=2
+tick=3 player=2 x=0.20 cell=east epoch=2 visible=2
+tick=4 player=2 x=0.60 cell=east epoch=2 visible=2
+tick=5 player=2 x=1.00 cell=east epoch=2 visible=2
+go run ./examples/slg_world
+elapsed=0s troop=4 status=marching position=-4.0 committed=-4.0 cell=west epoch=1
+elapsed=500ms troop=4 status=marching position=-3.0 committed=-4.0 cell=west epoch=1
+elapsed=1s troop=4 status=marching position=-2.0 committed=-4.0 cell=west epoch=1
+elapsed=1.5s troop=4 status=marching position=-1.0 committed=-4.0 cell=west epoch=1
+elapsed=2s troop=4 status=marching position=0.0 committed=0.0 cell=east epoch=2
+elapsed=2.5s troop=4 status=marching position=1.0 committed=0.0 cell=east epoch=2
+elapsed=3s troop=4 status=marching position=2.0 committed=0.0 cell=east epoch=2
+elapsed=3.5s troop=4 status=marching position=3.0 committed=0.0 cell=east epoch=2
+elapsed=4s troop=4 status=arrived position=4.0 committed=4.0 cell=east epoch=2
+camera detailed=3 eastern-overview=2
+chunk=(-1,0) cities=1 resources=0 troops=0
+chunk=(0,0) cities=0 resources=1 troops=1
+
+Current release make fuzz, six targets
+a3c078670ab283e2b2861115acf3296b43826ce1
+go test ./engine/movement -run='^$' -fuzz=FuzzBarriersAgreeWithExactEdges -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/254 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 254/254 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 214931 (71595/sec), new interesting: 1 (total: 255)
+fuzz: elapsed: 6s, execs: 430512 (71860/sec), new interesting: 2 (total: 256)
+fuzz: elapsed: 9s, execs: 640041 (69871/sec), new interesting: 3 (total: 257)
+fuzz: elapsed: 10s, execs: 698403 (54008/sec), new interesting: 5 (total: 259)
+PASS
+ok  	distributed_world_engine/engine/movement	10.854s
+go test ./engine/spatial -run='^$' -fuzz=FuzzGridQuery -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/110 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 110/110 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 475274 (158318/sec), new interesting: 3 (total: 113)
+fuzz: elapsed: 6s, execs: 654898 (59905/sec), new interesting: 3 (total: 113)
+fuzz: elapsed: 9s, execs: 851304 (65436/sec), new interesting: 3 (total: 113)
+fuzz: elapsed: 10s, execs: 1060940 (197933/sec), new interesting: 3 (total: 113)
+PASS
+ok  	distributed_world_engine/engine/spatial	10.529s
+go test ./engine/partition -run='^$' -fuzz=FuzzFixedCoverage -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/206 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 206/206 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 419199 (139639/sec), new interesting: 2 (total: 208)
+fuzz: elapsed: 6s, execs: 842835 (141211/sec), new interesting: 2 (total: 208)
+fuzz: elapsed: 9s, execs: 1268872 (142076/sec), new interesting: 4 (total: 210)
+fuzz: elapsed: 10s, execs: 1409022 (127663/sec), new interesting: 4 (total: 210)
+PASS
+ok  	distributed_world_engine/engine/partition	10.570s
+go test ./engine/partition -run='^$' -fuzz=FuzzPartitionSplitMerge -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/15 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 15/15 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 121330 (40416/sec), new interesting: 0 (total: 15)
+fuzz: elapsed: 6s, execs: 237034 (38568/sec), new interesting: 0 (total: 15)
+fuzz: elapsed: 9s, execs: 359647 (40871/sec), new interesting: 0 (total: 15)
+fuzz: elapsed: 10s, execs: 400617 (39533/sec), new interesting: 0 (total: 15)
+PASS
+ok  	distributed_world_engine/engine/partition	10.271s
+go test ./internal/meshreplica -run='^$' -fuzz=FuzzFeedAndCacheConverge -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/124 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 124/124 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 113909 (37944/sec), new interesting: 1 (total: 125)
+fuzz: elapsed: 6s, execs: 237072 (41057/sec), new interesting: 1 (total: 125)
+fuzz: elapsed: 9s, execs: 359718 (40879/sec), new interesting: 1 (total: 125)
+fuzz: elapsed: 10s, execs: 399797 (38004/sec), new interesting: 1 (total: 125)
+PASS
+ok  	distributed_world_engine/internal/meshreplica	10.562s
+go test ./internal/authority -run='^$' -fuzz=FuzzHandoffHistory -fuzztime=10s -parallel=2
+fuzz: elapsed: 0s, gathering baseline coverage: 0/478 completed
+fuzz: elapsed: 1s, gathering baseline coverage: 478/478 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 3253 (1084/sec), new interesting: 0 (total: 478)
+fuzz: elapsed: 6s, execs: 7754 (1500/sec), new interesting: 2 (total: 480)
+fuzz: elapsed: 9s, execs: 7754 (0/sec), new interesting: 2 (total: 480)
+fuzz: elapsed: 11s, execs: 7754 (0/sec), new interesting: 2 (total: 480)
+PASS
+ok  	distributed_world_engine/internal/authority	11.670s

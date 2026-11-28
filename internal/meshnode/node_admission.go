@@ -34,7 +34,16 @@ func (n *Node) nodeAdmissionHandlers(mux *http.ServeMux) {
 			writeResult(w, nil, ErrPersistentMode)
 			return
 		}
-		admission, err := n.store.RetireNode(r.Context(), request.Node)
+		placement, configured := configuredAssignment(n.config, request.Node)
+		var admission mesh.NodeAdmission
+		var err error
+		if configured {
+			admission, err = n.store.RetireConfiguredNode(r.Context(), mesh.NodeAddRequest{
+				Node: placement.Node, Cell: placement.Cell, Zone: placement.Zone,
+			})
+		} else {
+			admission, err = n.store.RetireNode(r.Context(), request.Node)
+		}
 		writeNodeAdmission(w, admission, err)
 	})
 }
@@ -44,7 +53,7 @@ func writeNodeAdmission(w http.ResponseWriter, admission mesh.NodeAdmission, err
 	case errors.Is(err, authority.ErrNodeAdmission):
 		mesh.WriteError(w, http.StatusBadRequest, "invalid_node_admission", "valid node, cell and optional zone are required")
 	case errors.Is(err, authority.ErrNotFound):
-		mesh.WriteError(w, http.StatusNotFound, "node_admission_not_found", "dynamic node admission unavailable")
+		mesh.WriteError(w, http.StatusNotFound, "node_admission_not_found", "node is not configured or admitted")
 	case errors.Is(err, authority.ErrFenced):
 		mesh.WriteError(w, http.StatusConflict, "node_retired", "node ID was permanently retired")
 	case errors.Is(err, authority.ErrConflict):

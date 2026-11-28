@@ -177,3 +177,43 @@ func TestRetiredDynamicNodeCannotClaimAnEmptyCellButReplaysLayout(t *testing.T) 
 		}
 	}
 }
+
+func TestConfiguredNodeRetirementReconcilesWithoutAnAdmission(t *testing.T) {
+	ctx := context.Background()
+	kv := &observedWorkKV{Memory: authoritykv.NewMemory()}
+	store, _, _ := setupTopology(t, kv)
+	placement := mesh.NodeAddRequest{Node: "static-spare", Cell: "west", Zone: "configured-zone"}
+	member := testMember(placement.Node, placement.Cell, "first-boot")
+	if err := store.Attach(ctx, member); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RetireConfiguredNode(ctx, placement); !errors.Is(err, ErrConflict) {
+		t.Fatalf("retired a live configured standby: %v", err)
+	}
+	if err := store.Detach(ctx, memberIdentity(member)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RetireNode(ctx, placement.Node); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("accepted an undiscovered placement: %v", err)
+	}
+	kv.after = func(ok bool, err error) (bool, error) {
+		if !ok || err != nil {
+			t.Fatalf("retirement did not commit: %t %v", ok, err)
+		}
+		return false, authoritykv.ErrResultUnknown
+	}
+	retired, err := store.RetireConfiguredNode(ctx, placement)
+	if err != nil || !retired.Retired || retired.NodeAddRequest != placement {
+		t.Fatalf("failed to confirm configured retire after lost ACK: %+v %v", retired, err)
+	}
+	if replayed, err := store.RetireNode(ctx, placement.Node); err != nil || replayed != retired {
+		t.Fatalf("retired node required configuration on retry: %+v %v", replayed, err)
+	}
+	member.Incarnation = "fresh-boot"
+	if err := store.Attach(ctx, member); !errors.Is(err, ErrFenced) {
+		t.Fatalf("new incarnation of retired preconfigured node attached: %v", err)
+	}
+	if _, err := store.AddNode(ctx, placement); !errors.Is(err, ErrFenced) {
+		t.Fatalf("retired preconfigured node re-registered as dynamic: %v", err)
+	}
+}

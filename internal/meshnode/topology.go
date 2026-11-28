@@ -110,11 +110,11 @@ func (n *Node) checkTopologyAssignments(ctx context.Context, request mesh.Topolo
 		return ErrPersistentMode
 	}
 	for _, assignment := range request.Assignments {
-		node, dynamic, err := n.topologyAssignment(ctx, assignment.Node)
+		node, exactZone, err := n.topologyAssignment(ctx, assignment.Node)
 		if err != nil {
 			return err
 		}
-		if node.Cell != assignment.Cell || (dynamic && node.Zone != assignment.Zone) {
+		if node.Cell != assignment.Cell || (exactZone && node.Zone != assignment.Zone) {
 			return ErrInactiveCell
 		}
 	}
@@ -133,8 +133,9 @@ func (n *Node) topologyAssignment(ctx context.Context, id foundation.NodeID) (me
 		return mesh.Assignment{}, false, err
 	}
 	// Retain historical placement for validating a topology receipt replay.
-	// A new layout still requires a matching live member in the store CAS.
-	return mesh.Assignment{Node: id, Cell: admission.Cell, Zone: admission.Zone}, true, nil
+	// A retired static ID may have used a different Zone in a past plan.
+	// New layouts still require matching live members in the store CAS.
+	return mesh.Assignment{Node: id, Cell: admission.Cell, Zone: admission.Zone}, !admission.Retired, nil
 }
 
 func (n *Node) activeAssignment(top *meshTopology) (mesh.Assignment, error) {

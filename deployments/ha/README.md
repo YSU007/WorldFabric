@@ -133,7 +133,7 @@ curl -fsS -X POST "$DWE_ADMIN_WORKER/v3/nodes/retire" \
   -d '{"node":"extra-worker"}'
 ~~~
 
-退役要求 NodeID 不在现有布局中、无成员记录、无在途几何计划或备用接管。成功响应携带 `"retired":true`。同一退役可重放，节点以新 incarnation 重启也会被持久围栏拒绝。历史拓扑计划仍可重放查询原发布结果。退役状态由权威存储快照保留。动态注册不变更既有静态 Worker 的管理方式。自动均衡与自动备用接管的候选仍来自原配置。 [拓扑协议](../../docs/protocols/topology-update.md)
+退役入口适用于动态注册与预配置 NodeID。预配置节点的 Cell 和 Zone 取自受信管理 Worker 的配置。退役要求 NodeID 不在现有布局中、无成员记录、无在途几何计划或备用接管。成功响应携带 `"retired":true`。同一退役可重放，节点以新 incarnation 重启也会被持久围栏拒绝。历史拓扑计划仍可重放查询原发布结果。退役状态由权威存储快照保留。自动均衡与自动备用接管的候选仍来自原配置。 [拓扑协议](../../docs/protocols/topology-update.md)
 
 ## 已部署多主机验收
 

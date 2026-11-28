@@ -2,9 +2,11 @@ package distributed_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"slices"
 	"syscall"
 	"testing"
@@ -156,17 +158,7 @@ func TestNativeDynamicWorkerAddSplitDrainAndRetire(t *testing.T) {
 	if err := c.adminCall(c.ctx, c.west, mesh.NodeRetirePath, retire, nil); !httpStatus(err, http.StatusConflict) {
 		t.Fatalf("retired a drained worker before detachment: %v", err)
 	}
-	if err := process.command.Process.Signal(syscall.SIGTERM); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case <-process.done:
-		if process.waitErr != nil {
-			t.Fatalf("graceful worker shutdown failed: %v", process.waitErr)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("dynamic worker did not shut down")
-	}
+	detachNativeWorker(t, process)
 	if _, err := store.Member(c.ctx, request.Node); !errors.Is(err, authority.ErrNoMember) {
 		t.Fatalf("graceful shutdown did not detach the dynamic worker: %v", err)
 	}
@@ -186,4 +178,90 @@ func TestNativeDynamicWorkerAddSplitDrainAndRetire(t *testing.T) {
 	}
 	c.awaitTopologyViews(c.east, map[foundation.EntityID]float64{spawn.Entity: -4})
 	t.Logf("one unchanged startup config admitted an extra process, split and drained its placement, then permanently retired %q", request.Node)
+}
+
+func TestNativeConfiguredWorkerRetirementPreservesHistoricalZone(t *testing.T) {
+	const node foundation.NodeID = "west-spare"
+	c := startAuthorityCluster(t, func(config *mesh.Config) {
+		config.AdminToken = "tests-distinct-admin"
+		config.Standby = []mesh.Standby{{Node: node, Cell: "west", Zone: "configured-zone"}}
+	})
+	store := geometryAuthorityStore(c)
+	request := mesh.NodeRetireRequest{Node: node}
+	if err := c.adminCall(c.ctx, c.east, mesh.NodeRetirePath, mesh.NodeRetireRequest{Node: "unknown"}, nil); !httpStatus(err, http.StatusNotFound) {
+		t.Fatalf("undiscovered NodeID could retire: %v", err)
+	}
+	add := mesh.NodeAddRequest{Node: node, Cell: "west", Zone: "configured-zone"}
+	if err := c.adminCall(c.ctx, c.east, mesh.NodeAddPath, add, nil); !httpStatus(err, http.StatusConflict) {
+		t.Fatalf("preconfigured NodeID accepted through Add: %v", err)
+	}
+	address := authorityAddresses(t, 1)[0]
+	endpoint := "http://" + address
+	startSpare := func(processName string) *serviceProcess {
+		return startService(t, c.work, processName, c.world, "-mesh", c.configPath, "-node", string(node),
+			"-listen", address, "-advertise", endpoint, "-directory", c.directory, "-store", c.store)
+	}
+	spare := startSpare("configured-standby")
+	waitHealthy(t, c.ctx, "configured standby", c.client, endpoint, spare)
+	initial := c.topology(c.east)
+	priorPlan := mesh.TopologyPlan{ID: "legacy-static-zone-override", ExpectedVersion: initial.Version, Assignments: slices.Clone(initial.Assignments)}
+	for i, assignment := range priorPlan.Assignments {
+		if assignment.Cell == "west" {
+			priorPlan.Assignments[i].Node, priorPlan.Assignments[i].Zone = node, "legacy-plan-zone"
+		}
+	}
+	prior := c.applyPlan(c.east, priorPlan)
+	drain := c.applyPlan(c.east, mesh.TopologyPlan{ID: "drain-configured-standby", ExpectedVersion: prior.Version, Assignments: initial.Assignments})
+	if err := c.adminCall(c.ctx, c.east, mesh.NodeRetirePath, request, nil); !httpStatus(err, http.StatusConflict) {
+		t.Fatalf("attached inactive static worker retired: %v", err)
+	}
+	detachNativeWorker(t, spare)
+	if _, err := store.Member(c.ctx, node); !errors.Is(err, authority.ErrNoMember) {
+		t.Fatalf("static worker did not detach: %v", err)
+	}
+	var retired mesh.NodeAdmission
+	if err := c.adminCall(c.ctx, c.east, mesh.NodeRetirePath, request, &retired); err != nil ||
+		!retired.Retired || retired.NodeAddRequest != add {
+		t.Fatalf("static retirement did not use trusted configured placement: %+v %v", retired, err)
+	}
+	spare = startSpare("retired-configured-standby")
+	select {
+	case <-spare.done:
+		if spare.waitErr == nil {
+			t.Fatal("preconfigured retired worker exited successfully")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("preconfigured retired worker started again")
+	}
+	// The persisted retirement also preserves replay from a Worker whose
+	// current configuration has dropped the retired static standby.
+	c.eastProcess.stop()
+	c.config.Standby = nil
+	raw, err := json.Marshal(c.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(c.configPath, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c.eastProcess = c.startWorker("admin-without-retired-standby", "east")
+	replayed := c.applyPlan(c.east, priorPlan)
+	if replayed.Version != prior.Version || !slices.Equal(replayed.Assignments, prior.Assignments) || c.topology(c.east).Version != drain.Version {
+		t.Fatalf("retirement changed historic static Zone or active topology: %+v", replayed)
+	}
+}
+
+func detachNativeWorker(t *testing.T, process *serviceProcess) {
+	t.Helper()
+	if err := process.command.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-process.done:
+		if process.waitErr != nil {
+			t.Fatalf("graceful worker shutdown failed: %v", process.waitErr)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("worker did not shut down")
+	}
 }

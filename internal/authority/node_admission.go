@@ -68,6 +68,15 @@ func (s *Store) RetireNode(ctx context.Context, node foundation.NodeID) (mesh.No
 	return s.updateNodeAdmission(ctx, mesh.NodeAdmission{NodeAddRequest: mesh.NodeAddRequest{Node: node}, Retired: true})
 }
 
+// RetireConfiguredNode may also create a retirement record for a static
+// NodeID. The caller obtains its placement from trusted Worker configuration.
+func (s *Store) RetireConfiguredNode(ctx context.Context, placement mesh.NodeAddRequest) (mesh.NodeAdmission, error) {
+	if !validNodeAdmission(placement) {
+		return mesh.NodeAdmission{}, ErrNodeAdmission
+	}
+	return s.updateNodeAdmission(ctx, mesh.NodeAdmission{NodeAddRequest: placement, Retired: true})
+}
+
 func (s *Store) updateNodeAdmission(ctx context.Context, requested mesh.NodeAdmission) (mesh.NodeAdmission, error) {
 	node := requested.Node
 	key, fence := s.nodeAdmissionKey(node), s.standbyFenceKey(node)
@@ -92,13 +101,14 @@ func (s *Store) updateNodeAdmission(ctx context.Context, requested mesh.NodeAdmi
 		}
 		next := requested
 		if requested.Retired {
-			if revision == 0 {
+			switch {
+			case prior.Retired:
+				return prior, nil
+			case revision != 0:
+				next.NodeAddRequest = prior.NodeAddRequest
+			case requested.Cell == "":
 				return mesh.NodeAdmission{}, ErrNotFound
 			}
-			if prior.Retired {
-				return prior, nil
-			}
-			next.NodeAddRequest = prior.NodeAddRequest
 		} else if revision != 0 {
 			if prior.Retired {
 				return mesh.NodeAdmission{}, ErrFenced

@@ -3,6 +3,7 @@ package authority
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"distributed_world_engine/engine/entity"
@@ -58,7 +59,7 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 	keys = append(keys, s.topologyKey(), s.memberKey(actor.Node), s.memberKey(request.TargetNode))
 	seen := make(map[foundation.EntityID]struct{}, count)
 	for _, move := range request.Moves {
-		if move.Entity == 0 || !validName(move.ID) {
+		if move.Entity == 0 || !validName(move.ID) || strings.HasPrefix(move.ID, offloadMigrationPrefix) {
 			return result, ErrConflict
 		}
 		if _, duplicate := seen[move.Entity]; duplicate {
@@ -98,6 +99,9 @@ func (s *Store) BeginTickHandoffBatch(ctx context.Context, actor mesh.Identity, 
 	topology, err := s.readTopology(ctx, reads.get)
 	if err != nil {
 		return result, err
+	}
+	if topology.StickyOwnership {
+		return result, ErrStickyOffloadRequired
 	}
 	if topology.revision == 0 || topology.EffectiveGeometryVersion() != request.GeometryVersion {
 		return result, ErrConflict

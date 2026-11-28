@@ -2,8 +2,10 @@ package authority
 
 import (
 	"context"
+	"errors"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"distributed_world_engine/engine/entity"
@@ -11,6 +13,17 @@ import (
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
+
+var ErrStickyOffloadRequired = errors.New("authority-only offload requires durable sticky ownership")
+
+const offloadMigrationPrefix = "offload-v1:"
+
+// OffloadMigrationID reserves a storage ID distinct from automatic handoffs.
+// Existing workers and terminal stamps preserve the ID without a format change.
+func OffloadMigrationID(id string) string { return offloadMigrationPrefix + id }
+
+// IsAuthorityOffload reports whether the stored request changes only authority.
+func (m Migration) IsAuthorityOffload() bool { return strings.HasPrefix(m.ID, offloadMigrationPrefix) }
 
 type Stage string
 
@@ -95,6 +108,9 @@ func (s *Store) begin(ctx context.Context, actor mesh.Identity, expected Record,
 		if err != nil {
 			return Record{}, err
 		}
+		if topology.StickyOwnership != request.IsAuthorityOffload() {
+			return Record{}, ErrStickyOffloadRequired
+		}
 		if !topology.allowsMigration(current, request) {
 			return Record{}, ErrConflict
 		}
@@ -119,6 +135,9 @@ func (s *Store) begin(ctx context.Context, actor mesh.Identity, expected Record,
 		sourceCheck, err := s.writerCheck(ctx, reads.get, actor, current, expected)
 		if err != nil {
 			return Record{}, err
+		}
+		if request.IsAuthorityOffload() && current.State.Version != request.Destination.Version {
+			return Record{}, ErrConflict
 		}
 		timers, err := migrationTimers(current, request)
 		if err != nil {
@@ -170,6 +189,9 @@ func (s *Store) begin(ctx context.Context, actor mesh.Identity, expected Record,
 func normalizeBeginRequest(actor mesh.Identity, id foundation.EntityID, request Migration) (Migration, error) {
 	if request.TickFinalizeMembers != 0 || !validName(request.ID) || !validIdentity(request.Target) || request.Target.Node == actor.Node ||
 		request.TargetCell == "" || request.GeometryVersion == 0 || (request.Stage != "" && request.Stage != Preparing) {
+		return Migration{}, ErrConflict
+	}
+	if request.IsAuthorityOffload() && (len(request.ID) == len(offloadMigrationPrefix) || request.Key != nil || request.Effect != nil || request.Timers != nil) {
 		return Migration{}, ErrConflict
 	}
 	if request.Effect != nil && (request.Key == nil || request.Effect.Target != id || request.Effect.Validate() != nil) {

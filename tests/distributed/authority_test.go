@@ -432,6 +432,8 @@ type readyGate struct {
 type readyProxy struct {
 	endpoint              string
 	rejectReady           atomic.Bool
+	rejectOffloadReady    atomic.Bool
+	rejectOffloadRelay    atomic.Bool
 	dropNextReady         atomic.Bool
 	holdNextReady         atomic.Pointer[readyGate]
 	dropNextBatchReady    atomic.Bool
@@ -527,6 +529,11 @@ func startReadyProxy(t *testing.T, upstream string) *readyProxy {
 			if request.URL.Path == batchActivatePath && fault.rejectBatchActivation.Load() {
 				fault.batchActivationDrops.Add(1)
 				http.Error(w, "test relay disconnected from batch activation", http.StatusServiceUnavailable)
+				return
+			}
+			if (request.URL.Path == mesh.AuthorityOffloadReadyPath && fault.rejectOffloadReady.Load()) ||
+				(request.URL.Path == mesh.RoutedAuthorityOffloadPath && fault.rejectOffloadRelay.Load()) {
+				http.NotFound(w, request)
 				return
 			}
 			if request.URL.Path == readyPath && fault.rejectReady.Load() {

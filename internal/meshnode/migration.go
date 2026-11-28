@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"time"
 
 	"distributed_world_engine/engine/entity"
@@ -173,10 +174,19 @@ func (n *Node) askReady(ctx context.Context, id foundation.EntityID, migration *
 	attempt, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	notice := mesh.MigrationNotice{Entity: id, MigrationID: migration.ID}
+	if migration.IsAuthorityOffload() {
+		client := *n.http
+		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		return mesh.Call(attempt, &client, member.Endpoint, mesh.AuthorityOffloadReadyPath, n.config.Secret, notice, nil)
+	}
 	return mesh.Call(attempt, n.http, member.Endpoint, "/internal/v2/ready", n.config.Secret, notice, nil)
 }
 
 func (n *Node) acceptReady(ctx context.Context, req mesh.MigrationNotice) error {
+	return n.acceptMigrationReady(ctx, req, false)
+}
+
+func (n *Node) acceptMigrationReady(ctx context.Context, req mesh.MigrationNotice, authorityOnly bool) error {
 	if n.store == nil {
 		return ErrPersistentMode
 	}
@@ -193,9 +203,13 @@ func (n *Node) acceptReady(ctx context.Context, req mesh.MigrationNotice) error 
 		return err
 	}
 	m := record.Migration
-	if m == nil || m.ID != req.MigrationID || m.Target != n.identity() || m.TargetCell != n.member.Cell ||
+	bounds := local.Bounds
+	if top.value.StickyOwnership {
+		bounds = top.value.Bounds
+	}
+	if m == nil || m.IsAuthorityOffload() != authorityOnly || m.IsAuthorityOffload() != top.value.StickyOwnership || m.ID != req.MigrationID || m.Target != n.identity() || m.TargetCell != n.member.Cell ||
 		m.GeometryVersion != top.value.EffectiveGeometryVersion() || m.Destination.ID != req.Entity ||
-		!local.Bounds.Owns(m.Destination.Position) {
+		!bounds.Owns(m.Destination.Position) {
 		return authority.ErrConflict
 	}
 	if _, err := entity.Restore(m.Destination); err != nil {

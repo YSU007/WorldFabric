@@ -85,6 +85,7 @@ func (n *Node) Handler() http.Handler {
 		n.load.wireBytes.Add(uint64(mesh.WriteJSON(w, http.StatusOK, frame)))
 	})
 	n.authorityHandlers(mux)
+	n.offloadHandlers(mux)
 	n.topologyHandlers(mux)
 	n.profileHandlers(mux)
 	n.keyedSpawnHandlers(mux)
@@ -175,6 +176,8 @@ func writeResult(w http.ResponseWriter, value any, err error) {
 		mesh.WriteError(w, http.StatusBadRequest, "invalid_input", err.Error())
 	case errors.Is(err, authority.ErrTopologyLimit):
 		mesh.WriteError(w, http.StatusUnprocessableEntity, "topology_limit", err.Error())
+	case errors.Is(err, authority.ErrStickyOffloadRequired):
+		mesh.WriteError(w, http.StatusNotImplemented, "sticky_offload_required", err.Error())
 	case errors.Is(err, authority.ErrStickyFixedLayout):
 		mesh.WriteError(w, http.StatusNotImplemented, "sticky_fixed_layout", err.Error())
 	case errors.Is(err, ErrTimerCapacity):

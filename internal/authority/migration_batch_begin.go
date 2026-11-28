@@ -34,7 +34,7 @@ func (s *Store) BeginBatch(ctx context.Context, actor mesh.Identity, entries []H
 	seen := make(map[foundation.EntityID]struct{}, len(entries))
 	for _, entry := range entries {
 		id, move := entry.Expected.Authority.Entity, entry.Request
-		if move.Key != nil || move.Effect != nil || move.Target != group.Target ||
+		if move.IsAuthorityOffload() || move.Key != nil || move.Effect != nil || move.Target != group.Target ||
 			move.TargetCell != group.TargetCell || move.GeometryVersion != group.GeometryVersion {
 			return nil, ErrConflict
 		}
@@ -66,6 +66,9 @@ func (s *Store) BeginBatch(ctx context.Context, actor mesh.Identity, entries []H
 	topology, err := s.readTopology(ctx, reads.get)
 	if err != nil {
 		return nil, err
+	}
+	if topology.StickyOwnership {
+		return nil, ErrStickyOffloadRequired
 	}
 	if topology.revision == 0 {
 		return nil, ErrConflict

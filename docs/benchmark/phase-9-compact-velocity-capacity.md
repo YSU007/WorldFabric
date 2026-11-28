@@ -13,6 +13,6 @@
 
 十分钟组的前两分钟均高于 18 Hz。第三分钟降至 17.079866 Hz，第九分钟降至 14.340864 Hz。压缩窗口和逐 Worker 时间数据见原始摘要。实测同时出现周期压缩耗时增长和节拍下降。输入和轮次使用 Bot 事件及报告核对，节拍使用采样增量和首末计数核对，均已用两种方式验证。
 
-速度命令的原生 etcd 竞态回归验证同节点一次精确读取及其 CAS。测试令另一份运动页先提交，确认落败的 CAS 留不下业务回执，也覆盖丢成功回执重放、守卫检查和移交后的远端路由。原生双 Worker 继续验证跨 Cell 可见性、硬停恢复及显式迁移。 [存储契约](../architecture/compact-motion-storage.md)
+速度命令的原生 etcd 竞态回归验证同节点一次精确读取及其 CAS。测试令另一份运动页先提交，确认落败的 CAS 留不下业务回执，也覆盖丢成功回执重放、守卫检查和移交后的远端路由。原生双 Worker 继续验证跨 Cell 可见性、硬停恢复及显式迁移。 [存储契约](../architecture/compact-motion-storage.md) · [实际测试输出](phase-9-compact-motion-verification.txt)
 
 按[长窗对照的复现命令](phase-9-compact-motion-soak.md#复现)，在驱动和核验都添加 `--sticky-motion-pages --sticky-motion-marker-delta`。按表选择 `--mmo-duration-seconds`。命令使用各自独立的输出目录。

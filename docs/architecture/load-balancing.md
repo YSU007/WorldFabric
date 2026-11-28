@@ -17,3 +17,5 @@
 配置了周期均衡和成员租约的 Mesh，可加入 `"balance_failover": true`。同一 World/Space 的 Worker 竞争一个绑定成员租约的调度角色。角色空缺时活跃的 `balance_leader` 优先。已有持有者只要成员记录及租约匹配，继续主持周期评估。角色失效后，其他配置成员可接管并发起新计划。
 
 小拓扑变更的原子发布与大变更的首次保留，都比较调度角色键及持有者成员键的确切存储修订。计划一旦保留，任一 Worker 可按原 ChangeID 恢复。管理员入口继续使用拓扑原有授权和比较条件。 [拓扑协议](../protocols/topology-update.md) · [架构决策](../adr/0019-leased-balancer.md) · [真实进程接管测试](../benchmark/phase-9-balancer-failover-results.md)
+
+布局刚发布或 Worker 刚启动时，当前成员可以返回布局与身份，同时表明新布局的负载采样尚未产生。此时 Rebalance 返回当前拓扑，下一轮使用就绪采样。

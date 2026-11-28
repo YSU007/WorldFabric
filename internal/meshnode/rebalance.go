@@ -20,7 +20,7 @@ type provedLoadReport struct {
 	Actor            mesh.Identity
 	TopologyRevision int64
 	SampledAt        time.Time
-	Load             loadReport
+	Load             loadReport // Only the Cell is available before the first sample of this layout.
 }
 
 func (n *Node) provedLoad(ctx context.Context) (provedLoadReport, error) {
@@ -38,9 +38,13 @@ func (n *Node) provedLoad(ctx context.Context) (provedLoadReport, error) {
 	if err := n.store.CheckMember(ctx, actor); err != nil {
 		return provedLoadReport{}, err
 	}
-	load := n.loadReport()
-	if load.Entities.topologyRevision != top.revision || top.revision <= 0 || load.Entities.sampledAt.IsZero() {
+	if top.revision <= 0 {
 		return provedLoadReport{}, ErrTopologyChanging
+	}
+	load := n.loadReport()
+	proof := provedLoadReport{Actor: actor, TopologyRevision: top.revision, Load: loadReport{Cell: load.Cell}}
+	if load.Entities.topologyRevision != top.revision || load.Entities.sampledAt.IsZero() {
+		return proof, nil
 	}
 	if n.config.SimulationMode == simulation.Hybrid && n.config.HybridEventInterval > 0 {
 		// Use the larger last value from either lane. A shared dispatch
@@ -48,7 +52,8 @@ func (n *Node) provedLoad(ctx context.Context) (provedLoadReport, error) {
 		load.TickDuration = max(load.TickDuration, time.Duration(n.load.eventPoll.length.Load()))
 		load.TickLag = max(load.TickLag, time.Duration(n.load.eventPoll.lag.Load()))
 	}
-	return provedLoadReport{Actor: actor, TopologyRevision: top.revision, SampledAt: load.Entities.sampledAt, Load: load}, nil
+	proof.SampledAt, proof.Load = load.Entities.sampledAt, load
+	return proof, nil
 }
 
 // Rebalance proposes and applies a single change using live worker telemetry.
@@ -91,8 +96,13 @@ func (n *Node) rebalance(ctx context.Context, balancer *authority.BalanceAuthori
 			return mesh.Topology{}, peerCommandError(err)
 		}
 		if observed.Actor.Node != member.Node || observed.Actor.Incarnation != member.Incarnation ||
-			observed.TopologyRevision != top.revision || observed.Load.Cell != assignment.Cell || observed.SampledAt.IsZero() {
+			observed.TopologyRevision != top.revision || observed.Load.Cell != assignment.Cell {
 			return mesh.Topology{}, ErrTopologyChanging
+		}
+		if observed.SampledAt.IsZero() {
+			// A current Worker can start serving before its first sample for
+			// this layout. Defer planning without replaying the old pressure.
+			return top.value, nil
 		}
 		measured[assignment.Cell] = member
 		loads = append(loads, observed.Load.balanceLoad(assignment, top.value.ChangedAt))

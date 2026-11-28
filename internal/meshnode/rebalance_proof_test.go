@@ -143,7 +143,11 @@ func TestRebalanceFencesLoadReporterAcrossReplacement(t *testing.T) {
 	serve(legacy)
 	reject("legacy peer without identity proof")
 	serve(newWorker.Handler())
-	reject("current peer before its first cost sample")
+	deferred, err := source.Rebalance(ctx)
+	if err != nil || deferred.Version != initial.Topology.Version || kv.topologyWrites != writesBefore {
+		t.Fatalf("current peer without a sample should defer planning: %+v err=%v", deferred, err)
+	}
+	checkUnchanged()
 	if err := newWorker.runTick(ctx, tickEvents); err != nil {
 		t.Fatal(err)
 	}

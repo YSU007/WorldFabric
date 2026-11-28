@@ -32,7 +32,7 @@ flowchart LR
 
 备用恢复从一致快照读取源物理基行和运动页，逐页将合成的最新完整状态写入新权威。新基行保留空间位置、状态版本、组件及未完成计时器。阶段事务比较原基行、源运动页和恢复围栏，并为目标生成新 Epoch 及 Fence。发布事务切换路由。暂存后至发布前，目标记录不可处理权威命令。发布状态未知时读取原接管回执。备用 Worker 从新基行继续写自身的运动页。 [备用模式](../../internal/authority/sticky_topology.go) · [恢复事务](../../internal/authority/standby_recovery.go)
 
-可用 `worldctl inspect-placement`、`inspect-operations` 或 `inspect-migration` 加 `-sticky-motion-pages` 读取已发布的紧凑命名空间。检查命令使用已持久化的格式和备用名单，读取失败时返回错误，无须启动 Worker。
+可用 `worldctl inspect-placement`、`inspect-operations` 或 `inspect-migration` 加 `-sticky-motion-pages` 读取已发布的紧凑命名空间。检查命令使用已持久化的格式和备用名单，读取失败时返回错误，无须启动 Worker。 从离线快照启动新集群后，`worldctl reserve-entity-ids -sticky-motion-pages` 使用相同的存储模式围栏预留旧时间线已分配过的 ID。
 
 ## 当前适用范围
 

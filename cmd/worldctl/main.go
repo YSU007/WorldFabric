@@ -52,8 +52,8 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	var operationIDs []string
 	var receiptSelections []authority.ReceiptSelection
 	switch subcommand {
-	case "inspect-operations", "inspect-placement", "inspect-migration":
-		flags.BoolVar(&compact, "sticky-motion-pages", false, "inspect an existing compact motion page namespace")
+	case "inspect-operations", "inspect-placement", "inspect-migration", "reserve-entity-ids":
+		flags.BoolVar(&compact, "sticky-motion-pages", false, "use an existing compact motion page namespace")
 	}
 	switch subcommand {
 	case "journal":

@@ -84,6 +84,8 @@ tools/checkpoint.sh restore "$verified_snapshot" "$new_data_dir" \
 
 如果客户端根据旧 revision 维护 watch 或缓存，在所有成员恢复命令尾部追加 `--bump-revision N`。选取正整数使恢复后的 revision 超过客户端可能见过的最高 revision。脚本同时加上 `--mark-compacted` 让旧 watch 重建。使用各成员恢复目录启动 etcd，先验证成员、端点健康和关键记录，使用 `worldctl reserve-entity-ids` 将新集群的实体 ID 高水位提高至旧集群已经发放 ID 的已知上界，再将 Worker 指向新端点并重启，建立新 incarnation 并重建投影。恢复业务前检查由快照时间界定的缺口，以及缺失命令回执对客户端重试的影响。 [实体 ID 预留与恢复边界](../../docs/architecture/persistence-recovery.md#恢复与故障窗口) · [etcd 恢复与 revision bump](https://etcd.io/docs/v3.7/op-guide/recovery/#restoring-with-revision-bump)
 
+紧凑运动页命名空间需为 `worldctl reserve-entity-ids` 和实体状态检查命令追加 `-sticky-motion-pages`。恢复后的目录须保留快照中的格式标记、初始布局和适用的备用名单。可在 Worker 启动前检查实体的逻辑位置与版本，紧凑模式会合成已提交的基行和运动页。精确回执检查继续使用原命令。 [紧凑存储](../../docs/architecture/compact-motion-storage.md)
+
 ### 快照回执对账
 
 计划演练时，在源集群可用时保存已确认操作的样本回执。将文件与同次演练的备份 `status.json` 一起保存在独立故障域。每批最多选 16 个精确键，允许跨实体。同一操作的键使用其完整回执 ID，例如 `command:before-backup`。

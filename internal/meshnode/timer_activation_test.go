@@ -178,7 +178,7 @@ func TestDueTimerReadOnlyActivationRejectsPrematureNotice(t *testing.T) {
 }
 
 func BenchmarkNativeDueTimerActivation(b *testing.B) {
-	if os.Getenv("DWE_TEST_ETCD") == "" {
+	if os.Getenv("DWE_BENCH_ETCD") == "" {
 		b.Skip("requires native etcd")
 	}
 	for _, enabled := range []bool{false, true} {

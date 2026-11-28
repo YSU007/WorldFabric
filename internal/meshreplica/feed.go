@@ -136,6 +136,46 @@ func (f *Feed) Add(view ghost.Replica) error {
 	return nil
 }
 
+// Update publishes one existing replica if the complete expected view matches
+// the feed. A mismatched baseline is reported without changing the feed. An
+// identical replacement reports a match without advancing the sequence.
+func (f *Feed) Update(expected, view ghost.Replica) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.generation == "" {
+		return false, ErrInvalidFeed
+	}
+	id := view.View.ID
+	if expected.View.ID != id || !view.Valid() {
+		return false, fmt.Errorf("%w: invalid entity %d", ErrInvalidFeed, id)
+	}
+	previous, exists := f.views[id]
+	if !exists {
+		return false, nil
+	}
+	if advance, err := advances(previous, expected); advance || err != nil {
+		return false, nil
+	}
+	advance, err := advances(previous, view)
+	if err != nil {
+		return false, fmt.Errorf("%w: entity %d: %w", ErrInvalidFeed, id, err)
+	}
+	if !advance {
+		return true, nil
+	}
+	if f.sequence == math.MaxUint64 {
+		return false, fmt.Errorf("%w: sequence exhausted", ErrInvalidFeed)
+	}
+	view = view.Clone()
+	f.views[id] = view
+	f.sequence++
+	f.remember(publication{sequence: f.sequence, changes: []revision{{
+		id: id, before: previous.View.Position, beforeKind: previous.View.Kind, hadBefore: true, after: view, hasAfter: true,
+	}}})
+	return true, nil
+}
+
 func (f *Feed) Frame(req mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
 	if !req.ValidSelection() {
 		return mesh.ReplicaFrame{}, ErrInvalidRequest

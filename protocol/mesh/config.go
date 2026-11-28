@@ -89,6 +89,7 @@ type Config struct {
 	DurableMotionBatchSize int                `json:"durable_motion_batch_size,omitempty"`
 	DurableHandoffBatch    bool               `json:"durable_handoff_batch,omitempty"`
 	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
+	SingleProjectionUpdate bool               `json:"single_projection_update,omitempty"`
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
 
 	// MotionBarriers fixes the velocity collision geometry of a new durable world.

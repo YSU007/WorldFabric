@@ -86,6 +86,9 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		if len(config.MotionBarriers) != 0 {
 			return nil, fmt.Errorf("%w: motion_barriers requires an authority store", ErrPersistentMode)
 		}
+		if config.SingleProjectionUpdate {
+			return nil, fmt.Errorf("%w: single_projection_update requires an authority store", ErrPersistentMode)
+		}
 		if config.MemberLeaseTTL != 0 || config.ScopedWorkIndex || config.DurableHandoffBatch || config.ChunkCacheBytes != 0 {
 			return nil, ErrPersistentMode
 		}

@@ -19,14 +19,18 @@ import (
 )
 
 func TestNativeSLGTimerCacheUpgradeRecoversPersistedMarch(t *testing.T) {
-	verifyNativeSLGEventCacheUpgrade(t, false)
+	verifyNativeSLGEventCacheUpgrade(t, false, false)
 }
 
 func TestNativeSLGSettledCacheUpgradeRecoversPersistedMarch(t *testing.T) {
-	verifyNativeSLGEventCacheUpgrade(t, true)
+	verifyNativeSLGEventCacheUpgrade(t, true, false)
 }
 
-func verifyNativeSLGEventCacheUpgrade(t *testing.T, enableSettled bool) {
+func TestNativeSLGWatchAfterSettledCacheUpgrade(t *testing.T) {
+	verifyNativeSLGEventCacheUpgrade(t, true, true)
+}
+
+func verifyNativeSLGEventCacheUpgrade(t *testing.T, enableSettled, enableWatch bool) {
 	t.Helper()
 	c := startAuthorityCluster(t, func(config *mesh.Config) {
 		config.SimulationMode = simulation.EventDriven
@@ -94,6 +98,7 @@ func verifyNativeSLGEventCacheUpgrade(t *testing.T, enableSettled bool) {
 	}
 	c.config.EventTimerWorkCache = true
 	c.config.EventSettledWorkCache = enableSettled
+	c.config.EventWorkMarkerWatch = enableWatch
 	raw, err := json.Marshal(c.config)
 	if err != nil {
 		t.Fatal(err)
@@ -166,6 +171,17 @@ func verifyNativeSLGEventCacheUpgrade(t *testing.T, enableSettled bool) {
 		t.Log("V4 recovered the V3 terminal migration and reused its fenced stationary row")
 	}
 	arrived := awaitHybridHandoff(t, c, store, recovered, goal)
+	if enableWatch {
+		waitFor(t, c.ctx, "V4 source Watch observes the recovered timer's committed departure", func(ctx context.Context) error {
+			const metric = "dwe_world_work_tick_marker_watch_total{kind=\"deletes\"}"
+			count, err := nativeMotionStat(ctx, c.client, "http://"+addresses[0], metric)
+			if err != nil || count == 0 {
+				return fmt.Errorf("V4 source watched deletions = %d: %v", count, err)
+			}
+			t.Logf("V4 watched source departure after recovering the pre-upgrade timer: %d", count)
+			return nil
+		})
+	}
 	receiptID := "fire-plan:" + timer.Group + ":" + timer.ID
 	receipts := 0
 	_, err = store.ReplayJournal(c.ctx, 0, func(entry authority.JournalEntry) error {

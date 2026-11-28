@@ -1,0 +1,316 @@
+{
+  "command": "GOFLAGS=-race go test -json -count=1 -run '^TestAuthorityEtcdSnapshotRestore(WithVerifiedWorkRows)?$' ./tests/distributed",
+  "etcd_version": "3.7.1",
+  "revision_under_test": "f96b8fa571227764407a48b15a167872a680c740",
+  "runs": {
+    "TestAuthorityEtcdSnapshotRestore": {
+      "checkpoint": {
+        "hash": 2910315728,
+        "revision": 15,
+        "totalKey": 13,
+        "totalSize": 163840,
+        "version": "3.7.0"
+      },
+      "reconciliation": {
+        "acknowledged_before_restore": 4,
+        "checkpoint_revision": 15,
+        "evidence_scope": "selected_receipts",
+        "missing_after_cut": 2,
+        "post_cut_receipts": [
+          {
+            "entity": 1,
+            "id": "command:after-snapshot",
+            "revision": 16
+          },
+          {
+            "entity": 2,
+            "id": "command:after-snapshot-new-entity",
+            "revision": 19
+          }
+        ],
+        "restored_cluster_id": "1039119394490004498",
+        "retained": 2,
+        "source_cluster_id": "1056483263926015454",
+        "space": "overworld",
+        "status": "verified",
+        "world": "testauthorityetcdsnapshotrestore"
+      },
+      "restored": {
+        "cluster_id": "1039119394490004498",
+        "receipts": [
+          {
+            "digest": "c8816f146cf528c083cef17e275637f6dc3c785c8e18bbb7fca6accc521ce20b",
+            "entity": 1,
+            "epoch": 2,
+            "found": true,
+            "id": "command:before-snapshot-handoff",
+            "outcome": "applied",
+            "owner": "east",
+            "revision": 11,
+            "version": 2,
+            "view_version": 2
+          },
+          {
+            "digest": "7f8deaccd22432f63375a92b2a0c27eb22a3f3404649a9b9179ff5f019f1c77e",
+            "entity": 1,
+            "epoch": 2,
+            "found": true,
+            "id": "command:snapshot-checkpoint",
+            "outcome": "applied",
+            "owner": "east",
+            "revision": 13,
+            "version": 3,
+            "view_version": 3
+          },
+          {
+            "entity": 1,
+            "found": false,
+            "id": "command:after-snapshot"
+          },
+          {
+            "entity": 2,
+            "found": false,
+            "id": "command:after-snapshot-new-entity"
+          }
+        ],
+        "snapshot_revision": 15,
+        "space": "overworld",
+        "world": "testauthorityetcdsnapshotrestore"
+      },
+      "source": {
+        "cluster_id": "1056483263926015454",
+        "receipts": [
+          {
+            "digest": "c8816f146cf528c083cef17e275637f6dc3c785c8e18bbb7fca6accc521ce20b",
+            "entity": 1,
+            "epoch": 2,
+            "found": true,
+            "id": "command:before-snapshot-handoff",
+            "outcome": "applied",
+            "owner": "east",
+            "revision": 11,
+            "version": 2,
+            "view_version": 2
+          },
+          {
+            "digest": "7f8deaccd22432f63375a92b2a0c27eb22a3f3404649a9b9179ff5f019f1c77e",
+            "entity": 1,
+            "epoch": 2,
+            "found": true,
+            "id": "command:snapshot-checkpoint",
+            "outcome": "applied",
+            "owner": "east",
+            "revision": 13,
+            "version": 3,
+            "view_version": 3
+          },
+          {
+            "digest": "3218aaba3a8fe678cb8c13584f2bf12fc58f47eaed0ecaf503b4deda9359664a",
+            "entity": 1,
+            "epoch": 2,
+            "found": true,
+            "id": "command:after-snapshot",
+            "outcome": "applied",
+            "owner": "east",
+            "revision": 16,
+            "version": 4,
+            "view_version": 4
+          },
+          {
+            "digest": "958ba50cd9393a8c61720221bea690e8787b8c4f7d9ace10d8b7536a79f53cc6",
+            "entity": 2,
+            "epoch": 1,
+            "found": true,
+            "id": "command:after-snapshot-new-entity",
+            "outcome": "applied",
+            "owner": "west",
+            "revision": 19,
+            "version": 2,
+            "view_version": 2
+          }
+        ],
+        "snapshot_revision": 19,
+        "space": "overworld",
+        "world": "testauthorityetcdsnapshotrestore"
+      }
+    },
+    "TestAuthorityEtcdSnapshotRestoreWithVerifiedWorkRows": {
+      "checkpoint": {
+        "hash": 2079253949,
+        "revision": 22,
+        "totalKey": 17,
+        "totalSize": 180224,
+        "version": "3.7.0"
+      },
+      "reconciliation": {
+        "acknowledged_before_restore": 6,
+        "checkpoint_revision": 22,
+        "evidence_scope": "selected_receipts",
+        "missing_after_cut": 3,
+        "post_cut_receipts": [
+          {
+            "entity": 2,
+            "id": "command:snapshot-mover-stop-after-cut",
+            "revision": 28
+          },
+          {
+            "entity": 1,
+            "id": "command:after-snapshot",
+            "revision": 29
+          },
+          {
+            "entity": 3,
+            "id": "command:after-snapshot-new-entity",
+            "revision": 32
+          }
+        ],
+        "restored_cluster_id": "7230798938915745761",
+        "retained": 3,
+        "source_cluster_id": "1123467936623771555",
+        "space": "overworld",
+        "status": "verified",
+        "world": "testauthorityetcdsnapshotrestorewithverifiedworkrows"
+      },
+      "restored": {
+        "cluster_id": "7230798938915745761",
+        "receipts": [
+          {
+            "digest": "c8816f146cf528c083cef17e275637f6dc3c785c8e18bbb7fca6accc521ce20b",
+            "entity": 1,
+            "epoch": 2,
+            "found": true,
+            "id": "command:before-snapshot-handoff",
+            "outcome": "applied",
+            "owner": "east",
+            "revision": 13,
+            "version": 2,
+            "view_version": 2
+          },
+          {
+            "digest": "7f8deaccd22432f63375a92b2a0c27eb22a3f3404649a9b9179ff5f019f1c77e",
+            "entity": 1,
+            "epoch": 2,
+            "found": true,
+            "id": "command:snapshot-checkpoint",
+            "outcome": "applied",
+            "owner": "east",
+            "revision": 15,
+            "version": 3,
+            "view_version": 3
+          },
+          {
+            "entity": 1,
+            "found": false,
+            "id": "command:after-snapshot"
+          },
+          {
+            "entity": 3,
+            "found": false,
+            "id": "command:after-snapshot-new-entity"
+          },
+          {
+            "digest": "82d8f3f8872a8efeb496c05c7deb7c3aceba54320279cbf1b6bcff7e068e00db",
+            "entity": 2,
+            "epoch": 1,
+            "found": true,
+            "id": "command:snapshot-mover-velocity",
+            "outcome": "applied",
+            "owner": "east",
+            "revision": 18,
+            "version": 2,
+            "view_version": 1
+          },
+          {
+            "entity": 2,
+            "found": false,
+            "id": "command:snapshot-mover-stop-after-cut"
+          }
+        ],
+        "snapshot_revision": 1000022,
+        "space": "overworld",
+        "world": "testauthorityetcdsnapshotrestorewithverifiedworkrows"
+      },
+      "source": {
+        "cluster_id": "1123467936623771555",
+        "receipts": [
+          {
+            "digest": "c8816f146cf528c083cef17e275637f6dc3c785c8e18bbb7fca6accc521ce20b",
+            "entity": 1,
+            "epoch": 2,
+            "found": true,
+            "id": "command:before-snapshot-handoff",
+            "outcome": "applied",
+            "owner": "east",
+            "revision": 13,
+            "version": 2,
+            "view_version": 2
+          },
+          {
+            "digest": "7f8deaccd22432f63375a92b2a0c27eb22a3f3404649a9b9179ff5f019f1c77e",
+            "entity": 1,
+            "epoch": 2,
+            "found": true,
+            "id": "command:snapshot-checkpoint",
+            "outcome": "applied",
+            "owner": "east",
+            "revision": 15,
+            "version": 3,
+            "view_version": 3
+          },
+          {
+            "digest": "3218aaba3a8fe678cb8c13584f2bf12fc58f47eaed0ecaf503b4deda9359664a",
+            "entity": 1,
+            "epoch": 2,
+            "found": true,
+            "id": "command:after-snapshot",
+            "outcome": "applied",
+            "owner": "east",
+            "revision": 29,
+            "version": 4,
+            "view_version": 4
+          },
+          {
+            "digest": "f1600e5ed55703d02190eb71e849b65541e0fa5ddd973f84eb4a2426542ce268",
+            "entity": 3,
+            "epoch": 1,
+            "found": true,
+            "id": "command:after-snapshot-new-entity",
+            "outcome": "applied",
+            "owner": "west",
+            "revision": 32,
+            "version": 2,
+            "view_version": 2
+          },
+          {
+            "digest": "82d8f3f8872a8efeb496c05c7deb7c3aceba54320279cbf1b6bcff7e068e00db",
+            "entity": 2,
+            "epoch": 1,
+            "found": true,
+            "id": "command:snapshot-mover-velocity",
+            "outcome": "applied",
+            "owner": "east",
+            "revision": 18,
+            "version": 2,
+            "view_version": 1
+          },
+          {
+            "digest": "20883741427148c023100eca8a6858f028e16169c177d919c48dacb62f9ca1f8",
+            "entity": 2,
+            "epoch": 1,
+            "found": true,
+            "id": "command:snapshot-mover-stop-after-cut",
+            "outcome": "applied",
+            "owner": "east",
+            "revision": 28,
+            "version": 11,
+            "view_version": 9
+          }
+        ],
+        "snapshot_revision": 32,
+        "space": "overworld",
+        "world": "testauthorityetcdsnapshotrestorewithverifiedworkrows"
+      }
+    }
+  },
+  "scope": "single_host_processes"
+}

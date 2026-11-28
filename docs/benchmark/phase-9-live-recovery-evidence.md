@@ -15,6 +15,17 @@ GOFLAGS=-race GORACE=halt_on_error=1 go test -race -p 1 ./tests/distributed \
   -run '^TestAuthorityEtcdSnapshotRestore(WithVerifiedWorkRows)?$' -count=3
 ```
 
+### 精确回执对账
+
+以 `f96b8fa` 在本机三个源 etcd 成员和三个新成员上运行 `tools/checkpoint.sh save` 与 `restore`。在隔离原集群之前记录已确认命令的回执，恢复后在 Worker 启动前读取同一组键。测试进程、Worker 和 `worldctl` 使用 Go 竞态检测。etcd 版本为 3.7.1。
+
+| 恢复方式 | 原快照切点 | 源端采样修订 | 恢复侧采样修订 | 保留回执 | 切点后缺失回执 |
+|---|---:|---:|---:|---:|---:|
+| 普通恢复 | 15 | 19 | 15 | 2 | 2 |
+| 工作索引热行与 revision bump | 22 | 32 | 1,000,022 | 3 | 3 |
+
+两组都包含快照后创建的新实体及其已确认命令。实体和命令回执均未进入恢复集群。切点内的回执摘要、提交修订及结算元数据逐条匹配。Go 审核从原始快照和存储记录计算保留量，Python 离线工具独立复核得到同样结果。数据已用两种方式验证。观测量覆盖选定的已确认回执。 [快照状态、原始回执和对账输出](phase-9-checkpoint-receipt-reconciliation.json) · [操作步骤](../../deployments/ha/README.md#快照回执对账)
+
 ## 工作范围分页压缩
 
 原生 etcd 用例在首次分页完成后改变集合成员，并压缩旧修订。运行时废弃旧分页，按新修订重扫前缀，仅返回新快照成员。Worker 用例经生产工作索引和 Tick 路径施加相同故障，检查投影和水位一同推进。续页再次被压缩时，本次 Tick 保留原投影和水位，下一 Tick 恢复。显式指定修订的历史分页会收到原来的压缩错误。两项关键用例各通过三轮竞态回归。 [原生及 Worker 竞态输出](phase-9-compacted-scope-verify.txt)

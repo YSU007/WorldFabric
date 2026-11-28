@@ -84,6 +84,27 @@ tools/checkpoint.sh restore "$verified_snapshot" "$new_data_dir" \
 
 如果客户端根据旧 revision 维护 watch 或缓存，在所有成员恢复命令尾部追加 `--bump-revision N`。选取正整数使恢复后的 revision 超过客户端可能见过的最高 revision。脚本同时加上 `--mark-compacted` 让旧 watch 重建。使用各成员恢复目录启动 etcd，先验证成员、端点健康和关键记录，使用 `worldctl reserve-entity-ids` 将新集群的实体 ID 高水位提高至旧集群已经发放 ID 的已知上界，再将 Worker 指向新端点并重启，建立新 incarnation 并重建投影。恢复业务前检查由快照时间界定的缺口，以及缺失命令回执对客户端重试的影响。 [实体 ID 预留与恢复边界](../../docs/architecture/persistence-recovery.md#恢复与故障窗口) · [etcd 恢复与 revision bump](https://etcd.io/docs/v3.7/op-guide/recovery/#restoring-with-revision-bump)
 
+### 快照回执对账
+
+计划演练时，在源集群可用时保存已确认操作的样本回执。将文件与同次演练的备份 `status.json` 一起保存在独立故障域。每批最多选 16 个精确键，允许跨实体。同一操作的键使用其完整回执 ID，例如 `command:before-backup`。
+
+```sh
+umask 077
+worldctl inspect-receipts -world isolated-validation -space overworld -store "$source_endpoints" \
+  -receipt 42:command:before-backup -receipt 43:command:after-backup > source-receipts.json
+```
+
+隔离原集群后，从该备份建立恢复集群。在新 Worker、业务写入和回放开始前，以同一组键读取恢复侧。
+
+```sh
+worldctl inspect-receipts -world isolated-validation -space overworld -store "$restored_endpoints" \
+  -receipt 42:command:before-backup -receipt 43:command:after-backup > restored-receipts.json
+python3 -B tools/reconcile_checkpoint_receipts.py \
+  "$verified_checkpoint_dir/status.json" source-receipts.json restored-receipts.json
+```
+
+离线对账要求两个报告属于同一 World、Space 及不同集群。以原备份的 revision 为切点，切点内的回执须完整保留，切点外的回执须缺失。报告列出这一组已确认操作的保留量和缺口。恢复时的 revision bump 不影响判定。由业务根据操作 ID 处置外部效果，并使用生产现场观测记录时间和全量影响。 [本机三成员示例](../../docs/benchmark/phase-9-live-recovery-evidence.md#精确回执对账)
+
 ## 多主机与恢复目标
 
 同一 Docker 主机上的三个容器共享主机、磁盘和网络故障域。跨主机部署应将各 etcd 成员放在独立持久磁盘和网络故障域，配置可互达的 Peer DNS 及独立的客户端地址。为 World 节点配置可互访的 `-advertise` 地址，以及指向多个私有 etcd HTTP 网关地址的 `-store`。隔离内网服务，并为 etcd 启用 Peer 和客户端 TLS。Peer 配置使用 `--peer-cert-file`、`--peer-key-file`、`--peer-trusted-ca-file` 和 `--peer-client-cert-auth`，客户端端点配置使用 `--cert-file`、`--key-file`、`--trusted-ca-file` 和 `--client-cert-auth`。 [etcd 传输安全配置](https://etcd.io/docs/v3.7/op-guide/security/)

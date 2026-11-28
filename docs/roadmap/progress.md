@@ -1900,3 +1900,16 @@
 | Known Limitations | 回环数据仅覆盖本机。回执保留量按指定测试输入统计。 |
 | Risks | 物理主机、故障动作和生产 RPO/RTO 需现场证据。 |
 | Next Phase | 在授权的独立物理环境执行同样的验收。 |
+
+### Phase 9 · 灾难恢复的快照回执对账
+
+| 项 | 结果 |
+|---|---|
+| Completed | 可采集和对账快照恢复前后的已确认命令。 |
+| Code Changes | `worldctl inspect-receipts` 在一次带集群身份的读取中查询多个实体的精确回执。离线工具逐条验证切点归属。 |
+| Architecture Decisions | 按原始快照修订划分回执。读取独立于实体和活动拓扑，方便在 Worker 启动之前核验。 |
+| Test Results | 两组本机三成员原生竞态覆盖标准备份脚本、恢复后修订号提升、跨实体回执及快照后新建实体。 [原始运行证据](../benchmark/phase-9-checkpoint-receipt-reconciliation.json) |
+| Benchmark Results | 普通样本保留 2 条回执、切点后缺失 2 条。带 revision bump 的样本保留 3 条、切点后缺失 3 条。数据已用两种方式验证。 |
+| Known Limitations | 对账覆盖显式选择的回执。生产时间窗口及全量业务效果需部署观测。 |
+| Risks | 恢复时需维持旧集群隔离，并保留属于同次备份的外部证据。 |
+| Next Phase | 使用独立故障域恢复实际部署快照并记录现场指标。 |

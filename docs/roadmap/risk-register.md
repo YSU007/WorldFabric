@@ -23,6 +23,6 @@
 | 独立权威的跨区查询扩大故障范围 | 固定布局最多 16 个分配。查询按实际位置匹配，并依赖全部权威供应者。下一阶段验证可证明覆盖率的空间目录。 [运行边界](../architecture/durable-independent-placement.md) |
 | 项目发行许可未选定 | 源码独立实现，公开发行前由权利人选择许可 |
 
-快照切点之后丢失的确认记录由灾难恢复对账处理。常态 quorum 故障转移与离线快照切换分别测试。[Phase 8 观测](../benchmark/phase-8-results.md)
+快照切点之后丢失的确认记录由灾难恢复对账处理。使用原快照修订核对选定的已确认命令，在恢复侧 Worker 开放写入前归档结果。常态 quorum 故障转移与离线快照切换各有独立演练。 [Phase 8 观测](../benchmark/phase-8-results.md) · [精确回执对账](../benchmark/phase-9-live-recovery-evidence.md#精确回执对账)
 
 高密度观察和持久 Tick 的实测瓶颈见 [Phase 9 结果](../benchmark/phase-9-results.md)。物理节点、生产故障域与协定容量的证据边界见[发布验收](release-review.md)。

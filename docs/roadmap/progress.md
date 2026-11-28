@@ -1432,3 +1432,16 @@
 | Known Limitations | 测试使用符号 Zone，本地机器只提供一个物理故障域。 |
 | Risks | 独立故障域的网络与恢复开销仍需部署环境验证。 |
 | Next Phase | 核验最终组合，并保留独立物理环境的验收入口。 |
+
+### Phase 9 · 持久事件组合验收
+
+| 项 | 结果 |
+|---|---|
+| Completed | 同一发布构建验证 V3 工作缓存、到期行军直接移交和备用节点选择。 |
+| Code Changes | 合入定时器索引、正常迁移中的定时器快速准备、回执恢复、新增运行时诊断和备用节点围栏。 |
+| Architecture Decisions | V3 和到期快速准备默认关闭。升级 V3 时先停全部旧写者及旧版管理进程。该路径沿用原子成员、拓扑和记录比较。 |
+| Test Results | 首次普通全量测试复现新拓扑未采样时的重复合并请求错误。修复后普通、竞态、静态检查、示例、Go 1.23 定向测试及 94 项 Python 测试通过。 [复现与复测](../benchmark/phase-9-event-timer-combined-native.txt) |
+| Benchmark Results | 两项优化各有独立中档对照和原生证据。 [定时器读取](../benchmark/phase-9-event-timer-work-cache.md) · [移交准备](../benchmark/phase-9-direct-event-timer-transfer.md) |
+| Known Limitations | 中档实验各自切换单项配置。标准档组合和独立物理部署仍需验证。 |
+| Risks | V3 的读取证明依赖命名空间中所有写者遵守标记契约。组合设置需要另行核验标准档供给、Worker 节拍和事件积压。 |
+| Next Phase | 记录标准档组合运行，并定位仍需从存储读取的迁移终态行。 |

@@ -112,3 +112,5 @@
 - 迁出标记缺席证明在中档 Linux SLG 对照中减少完整回读，两组均通过节拍和固定供给。标准 110,000 实体档全量回读也为零，完成一轮，最慢成功 Tick 为 2.418 Hz。固定供给及节拍门槛仍未通过。 [中档对照](../benchmark/phase-9-linux-event-marker-departures.md) · [标准档](../benchmark/phase-9-linux-slg-standard-departures.md)
 
 [实际容量与性能观测](../benchmark/results.md) · [HA 运维](../../deployments/ha/README.md) · [诊断接口](../architecture/observability.md)
+
+- SLG 可选择 V3 事件工作缓存和到期跨区移交的快速准备路径。真实进程验证离线切换后继续执行原持久行军，组合构建通过全量普通和竞态回归。独立中档对照记录了读取、移交和可见抵达量。两项配置默认关闭。 [缓存](../benchmark/phase-9-event-timer-work-cache.md) · [移交](../benchmark/phase-9-direct-event-timer-transfer.md) · [组合回归](../benchmark/phase-9-event-timer-combined-native.txt)

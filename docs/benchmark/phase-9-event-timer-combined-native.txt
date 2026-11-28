@@ -1,0 +1,139 @@
+Combined release validation under Darwin arm64
+First ordinary run before the fresh-topology rebalance deferral fix:
+--- FAIL: TestMeasuredRebalanceMergesAfterPendingWorkSettles (6.22s)
+    measured_rebalance_merge_test.go:128: settled merged topology changed during a repeated policy check: {Version:0 GeometryVersion:0 Bounds:{Min:{X:0 Y:0} Max:{X:0 Y:0}} Assignments:[] ChangeID: ChangedAt:0001-01-01 00:00:00 +0000 UTC MotionBarriers:[]}, mesh HTTP 503 unavailable: required mesh authority or region unavailable
+    mesh_test.go:309: east logs:
+        2026/11/28 14:29:17 INFO mesh worker ready node=east address=127.0.0.1:59894
+    mesh_test.go:309: west logs:
+        2026/11/28 14:29:17 INFO mesh worker ready node=west address=127.0.0.1:59893
+    mesh_test.go:309: coordinator logs:
+        2026/11/28 14:29:17 INFO coordinator listening address=127.0.0.1:59892
+    mesh_test.go:309: etcd logs:
+        {"level":"warn","ts":"2026-11-28T14:29:17.073389+0800","caller":"embed/config.go:956","msg":"Running http and grpc server on single port. This is not recommended for production."}
+        {"level":"warn","ts":"2026-11-28T14:29:17.073487+0800","caller":"embed/config.go:956","msg":"Running http and grpc server on single port. This is not recommended for production."}
+        {"level":"warn","ts":"2026-11-28T14:29:17.152173+0800","caller":"auth/store.go:1137","msg":"simple token is not cryptographically signed"}
+        {"level":"warn","ts":"2026-11-28T14:29:17.176393+0800","caller":"etcdserver/metrics.go:205","msg":"failed to get file descriptor usage","error":"cannot get FDUsage on darwin"}
+2026/11/28 14:30:05 http: proxy error: context canceled
+2026/11/28 14:30:05 http: proxy error: context canceled
+2026/11/28 14:32:21 http: TLS handshake error from 127.0.0.1:64765: remote error: tls: bad certificate
+2026/11/28 14:32:21 http: TLS handshake error from 127.0.0.1:64766: remote error: tls: bad certificate
+FAIL
+
+Second run after ea0b863, including complete ordinary/race suites:
+e8b6d14af62cd9b6a701ae664e7751cbfc03f97f
+go version go1.27.1 darwin/arm64
+...................................................................................A1 started (volume)
+A1 exited 1
+...........
+----------------------------------------------------------------------
+Ran 94 tests in 0.107s
+
+OK
+go test ./...
+ok  	distributed_world_engine/cmd/bot	(cached)
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	(cached)
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	(cached)
+ok  	distributed_world_engine/engine/entity	(cached)
+ok  	distributed_world_engine/engine/foundation	(cached)
+ok  	distributed_world_engine/engine/ghost	(cached)
+ok  	distributed_world_engine/engine/interest	(cached)
+ok  	distributed_world_engine/engine/movement	(cached)
+ok  	distributed_world_engine/engine/partition	(cached)
+ok  	distributed_world_engine/engine/profile	(cached)
+ok  	distributed_world_engine/engine/simulation	(cached)
+ok  	distributed_world_engine/engine/spatial	(cached)
+ok  	distributed_world_engine/engine/world	(cached)
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	(cached)
+ok  	distributed_world_engine/internal/authority	(cached)
+ok  	distributed_world_engine/internal/authoritykv	(cached)
+ok  	distributed_world_engine/internal/gateway	(cached)
+ok  	distributed_world_engine/internal/meshdir	(cached)
+ok  	distributed_world_engine/internal/meshnode	0.838s
+ok  	distributed_world_engine/internal/meshreplica	(cached)
+ok  	distributed_world_engine/internal/ops	(cached)
+ok  	distributed_world_engine/internal/profilemesh	(cached)
+ok  	distributed_world_engine/internal/telemetry	(cached)
+ok  	distributed_world_engine/internal/workload	(cached)
+ok  	distributed_world_engine/profiles/mmo	(cached)
+ok  	distributed_world_engine/profiles/slg	(cached)
+ok  	distributed_world_engine/protocol/mesh	(cached)
+ok  	distributed_world_engine/tests/chaos	2.494s
+ok  	distributed_world_engine/tests/distributed	445.166s
+ok  	distributed_world_engine/tests/integration	(cached)
+ok  	distributed_world_engine/tools/loadedrecovery	(cached)
+go test -race ./...
+ok  	distributed_world_engine/cmd/bot	1.568s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+?   	distributed_world_engine/cmd/gatewayd	[no test files]
+ok  	distributed_world_engine/cmd/worldctl	1.867s
+?   	distributed_world_engine/cmd/worldd	[no test files]
+ok  	distributed_world_engine/engine/balance	1.769s
+ok  	distributed_world_engine/engine/entity	2.058s
+ok  	distributed_world_engine/engine/foundation	2.466s
+ok  	distributed_world_engine/engine/ghost	2.843s
+ok  	distributed_world_engine/engine/interest	3.246s
+ok  	distributed_world_engine/engine/movement	3.587s
+ok  	distributed_world_engine/engine/partition	3.993s
+ok  	distributed_world_engine/engine/profile	3.462s
+ok  	distributed_world_engine/engine/simulation	3.692s
+ok  	distributed_world_engine/engine/spatial	4.090s
+ok  	distributed_world_engine/engine/world	4.082s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	4.030s
+ok  	distributed_world_engine/internal/authority	8.683s
+ok  	distributed_world_engine/internal/authoritykv	11.746s
+ok  	distributed_world_engine/internal/gateway	4.216s
+ok  	distributed_world_engine/internal/meshdir	4.226s
+ok  	distributed_world_engine/internal/meshnode	9.415s
+ok  	distributed_world_engine/internal/meshreplica	4.143s
+ok  	distributed_world_engine/internal/ops	4.164s
+ok  	distributed_world_engine/internal/profilemesh	4.373s
+ok  	distributed_world_engine/internal/telemetry	3.998s
+ok  	distributed_world_engine/internal/workload	3.983s
+ok  	distributed_world_engine/profiles/mmo	2.895s
+ok  	distributed_world_engine/profiles/slg	3.068s
+ok  	distributed_world_engine/protocol/mesh	2.605s
+ok  	distributed_world_engine/tests/chaos	3.501s
+ok  	distributed_world_engine/tests/distributed	456.335s
+ok  	distributed_world_engine/tests/integration	2.650s
+ok  	distributed_world_engine/tools/loadedrecovery	2.445s
+go vet ./...
+go run ./cmd/worldd
+{"tick":0,"simulation_time":"0s","aoi":{"reset":true,"changes":[{"kind":"enter","id":2,"version":1,"view":{"ID":2,"Kind":"landmark","Position":{"X":0,"Y":1},"Version":1,"Components":null}}]}}
+{"tick":1,"simulation_time":"1s","aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":2,"view":{"ID":1,"Kind":"rover","Position":{"X":-1,"Y":0},"Version":2,"Components":null}}]}}
+{"tick":2,"simulation_time":"2s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":3,"view":{"ID":1,"Kind":"rover","Position":{"X":1,"Y":0},"Version":3,"Components":null}}]}}
+{"tick":3,"simulation_time":"3s","aoi":{"reset":false,"changes":[{"kind":"leave","id":1,"version":3}]}}
+{"tick":4,"simulation_time":"4s","events":[1],"aoi":{"reset":false,"changes":[{"kind":"enter","id":1,"version":6,"view":{"ID":1,"Kind":"rover","Position":{"X":0,"Y":0},"Version":6,"Components":null}}]}}
+{"tick":5,"simulation_time":"5s","aoi":{"reset":false,"changes":[{"kind":"update","id":1,"version":7,"view":{"ID":1,"Kind":"rover","Position":{"X":2,"Y":0},"Version":7,"Components":null}}]}}
+go run ./examples/mmo_world
+tick=0 player=2 x=-1.00 cell=west epoch=1 visible=2
+tick=1 player=2 x=-0.60 cell=west epoch=1 visible=2
+tick=2 player=2 x=-0.20 cell=west epoch=1 visible=2
+tick=3 player=2 x=0.20 cell=east epoch=2 visible=2
+tick=4 player=2 x=0.60 cell=east epoch=2 visible=2
+tick=5 player=2 x=1.00 cell=east epoch=2 visible=2
+go run ./examples/slg_world
+elapsed=0s troop=4 status=marching position=-4.0 committed=-4.0 cell=west epoch=1
+elapsed=500ms troop=4 status=marching position=-3.0 committed=-4.0 cell=west epoch=1
+elapsed=1s troop=4 status=marching position=-2.0 committed=-4.0 cell=west epoch=1
+elapsed=1.5s troop=4 status=marching position=-1.0 committed=-4.0 cell=west epoch=1
+elapsed=2s troop=4 status=marching position=0.0 committed=0.0 cell=east epoch=2
+elapsed=2.5s troop=4 status=marching position=1.0 committed=0.0 cell=east epoch=2
+elapsed=3s troop=4 status=marching position=2.0 committed=0.0 cell=east epoch=2
+elapsed=3.5s troop=4 status=marching position=3.0 committed=0.0 cell=east epoch=2
+elapsed=4s troop=4 status=arrived position=4.0 committed=4.0 cell=east epoch=2
+camera detailed=3 eastern-overview=2
+chunk=(-1,0) cities=1 resources=0 troops=0
+chunk=(0,0) cities=0 resources=1 troops=1
+ok  	distributed_world_engine/internal/authority	1.095s
+ok  	distributed_world_engine/internal/meshnode	1.732s
+ok  	distributed_world_engine/protocol/mesh	1.751s
+ok  	distributed_world_engine/engine/interest	1.308s
+ok  	distributed_world_engine/engine/spatial	2.177s
+ok  	distributed_world_engine/engine/world	2.629s

@@ -220,6 +220,22 @@ class SLGCapacityTest(unittest.TestCase):
                 rejected = verify.verify_trial(root, 'intermediate', durable_event_timer_transfer=True)
                 self.assertIn(message, rejected['issues'])
 
+    def test_watch_fixture_and_report_require_explicit_setting(self):
+        with self.assertRaisesRegex(ValueError, '--event-work-marker-watch requires'):
+            driver.slg_capacity_args('intermediate', event_work_marker_watch=True)
+        baseline = driver.slg_capacity_args('intermediate', event_work_marker_delta=True)
+        enabled = driver.slg_capacity_args('intermediate', event_work_marker_delta=True, event_work_marker_watch=True)
+        self.assertEqual(enabled, baseline + ['--event-work-marker-watch'])
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            report = root / 'A1/capacity/slg-8/report.json'
+            report.parent.mkdir(parents=True)
+            message = 'SLG event work Watch differs from the verified offer'
+            for value, expected, rejected in ((True, True, False), (1, True, True), (True, False, True)):
+                report.write_text(json.dumps({'event_work_marker_watch': value}))
+                result = verify.verify_trial(root, 'intermediate', event_work_marker_watch=expected)
+                self.assertEqual(message in result['issues'], rejected)
+
     def test_driver_rejects_event_timer_transfer_for_mmo_before_staging(self):
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp) / 'out'

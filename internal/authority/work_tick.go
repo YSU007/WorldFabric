@@ -55,6 +55,11 @@ type WorkTickSampleStats struct {
 
 	MarkerDepartureChecks        int
 	MarkerDeparturesProvedAbsent int
+	MarkerWatchAttempts          int
+	MarkerWatchProofs            int
+	MarkerWatchFallbacks         int
+	MarkerWatchEvents            int
+	MarkerWatchDeletes           int
 }
 
 func (s *WorkTickSampleStats) observeCanonical(read readWorkBatch) readWorkBatch {

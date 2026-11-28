@@ -449,7 +449,7 @@ func startHACluster(t *testing.T, configure ...func(*mesh.Config)) *haCluster {
 	}
 	coordinator, world := buildServices(t, ctx, root, work)
 	portCount := 9
-	if config.RevisionHintedWorkRead {
+	if config.RevisionHintedWorkRead || config.EventWorkMarkerWatch {
 		portCount++
 	}
 	addresses := authorityAddresses(t, portCount)
@@ -464,7 +464,7 @@ func startHACluster(t *testing.T, configure ...func(*mesh.Config)) *haCluster {
 		},
 		etcdctl: etcdctl,
 	}
-	if config.RevisionHintedWorkRead {
+	if config.RevisionHintedWorkRead || config.EventWorkMarkerWatch {
 		ha.eastOps = "http://" + addresses[9]
 	}
 	ha.members = ha.makeMembers("original", addresses[3:9])

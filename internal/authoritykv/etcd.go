@@ -74,7 +74,8 @@ var _ ChangedStore = (*Etcd)(nil)
 var _ PagedStore = (*Etcd)(nil)
 
 type responseHeader struct {
-	Revision int64 `json:"revision,string"`
+	Revision  int64       `json:"revision,string"`
+	ClusterID json.Number `json:"cluster_id,omitempty"`
 }
 
 type rangeRequest struct {

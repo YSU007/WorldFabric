@@ -93,6 +93,7 @@ type Config struct {
 
 	EventTimerWorkCache       bool `json:"event_timer_work_cache,omitempty"`
 	EventWorkMarkerDepartures bool `json:"event_work_marker_departures,omitempty"`
+	EventWorkMarkerWatch      bool `json:"event_work_marker_watch,omitempty"`
 	DurableEventTimerTransfer bool `json:"durable_event_timer_transfer,omitempty"`
 
 	// MotionBarriers fixes the velocity collision geometry of a new durable world.
@@ -158,6 +159,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.EventWorkMarkerDepartures && !c.EventWorkMarkerDelta {
 		return nil, errors.New("event_work_marker_departures requires event_work_marker_delta")
+	}
+	if c.EventWorkMarkerWatch && !c.EventWorkMarkerDelta {
+		return nil, errors.New("event_work_marker_watch requires event_work_marker_delta")
 	}
 	if c.EventTimerWorkCache && !c.EventWorkMarkerDelta {
 		return nil, errors.New("event_timer_work_cache requires event_work_marker_delta")

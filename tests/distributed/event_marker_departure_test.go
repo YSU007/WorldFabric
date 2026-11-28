@@ -8,34 +8,44 @@ import (
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/simulation"
+	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/profilemesh"
 	"distributed_world_engine/profiles/slg"
 	"distributed_world_engine/protocol/mesh"
 )
 
 func TestNativeSLGArrivalProvesSourceMarkerDeparture(t *testing.T) {
-	testNativeSLGArrival(t, false, false)
+	testNativeSLGArrival(t, markerArrivalOptions{})
 }
 
 func TestNativeSLGArrivalFromTimerWorkCache(t *testing.T) {
-	testNativeSLGArrival(t, true, false)
+	testNativeSLGArrival(t, markerArrivalOptions{timerCache: true})
 }
 
 func TestNativeSLGArrivalFromCacheAndDirectTransfer(t *testing.T) {
-	testNativeSLGArrival(t, true, true)
+	testNativeSLGArrival(t, markerArrivalOptions{timerCache: true, directTransfer: true})
 }
 
-func testNativeSLGArrival(t *testing.T, timerCache, directTransfer bool) {
+func TestNativeSLGArrivalUsesCompleteWatchInventory(t *testing.T) {
+	testNativeSLGArrival(t, markerArrivalOptions{timerCache: true, directTransfer: true, watch: true})
+}
+
+type markerArrivalOptions struct {
+	timerCache, directTransfer, watch bool
+}
+
+func testNativeSLGArrival(t *testing.T, options markerArrivalOptions) {
 	t.Helper()
 	c := startAuthorityCluster(t, func(config *mesh.Config) {
-		config.EventTimerWorkCache = timerCache
-		config.DurableEventTimerTransfer = directTransfer
+		config.EventTimerWorkCache = options.timerCache
+		config.DurableEventTimerTransfer = options.directTransfer
 		config.SimulationMode = simulation.EventDriven
 		config.TickInterval = 50 * time.Millisecond
 		config.ScopedWorkIndex = true
 		config.RevisionedWorkIndex = true
 		config.EventWorkMarkerDelta = true
 		config.EventWorkMarkerDepartures = true
+		config.EventWorkMarkerWatch = options.watch
 	})
 	address := authorityAddresses(t, 1)[0]
 	c.westProcess.stop()
@@ -66,7 +76,7 @@ func testNativeSLGArrival(t *testing.T, timerCache, directTransfer bool) {
 	before := failoverRecord(t, c.ctx, store, id)
 	goal := foundation.Vec2{X: 2, Y: 2}
 	speed := 16.0
-	if timerCache {
+	if options.timerCache {
 		speed = 2
 	}
 	if err := game.March(c.ctx, "blue", slg.MarchRequest{
@@ -74,7 +84,7 @@ func testNativeSLGArrival(t *testing.T, timerCache, directTransfer bool) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if timerCache {
+	if options.timerCache {
 		waitFor(t, c.ctx, "source reuses the persisted timer before arrival", func(ctx context.Context) error {
 			cached, err := nativeMotionStat(ctx, c.client, ops, "dwe_world_work_tick_sample_items_total{kind=\"timer_rows_reused\"}")
 			if err != nil || cached == 0 {
@@ -87,6 +97,21 @@ func testNativeSLGArrival(t *testing.T, timerCache, directTransfer bool) {
 	after := awaitHybridHandoff(t, c, store, before, goal)
 	if len(after.Timers) != 0 {
 		t.Fatal("committed departure retained the fired timer")
+	}
+	if options.watch {
+		waitFor(t, c.ctx, "source Watch proves the marker deletion", func(ctx context.Context) error {
+			proved, err := nativeMotionStat(ctx, c.client, ops, "dwe_world_work_tick_marker_watch_total{kind=\"proved_reads\"}")
+			if err != nil || proved == 0 {
+				return fmt.Errorf("Watch inventory proofs = %d: %v", proved, err)
+			}
+			deleted, err := nativeMotionStat(ctx, c.client, ops, "dwe_world_work_tick_marker_watch_total{kind=\"deletes\"}")
+			if err != nil || deleted == 0 {
+				return fmt.Errorf("Watch deletion proofs = %d: %v", deleted, err)
+			}
+			t.Logf("source proved %d Watch samples and %d marker deletions", proved, deleted)
+			return nil
+		})
+		return
 	}
 	const checks = `dwe_world_work_tick_marker_delta_total{kind="departure_checks"}`
 	const absent = `dwe_world_work_tick_marker_delta_total{kind="departures_proved_absent"}`
@@ -106,6 +131,89 @@ func testNativeSLGArrival(t *testing.T, timerCache, directTransfer bool) {
 		}
 		t.Logf("durable SLG handoff retired the source marker with %d exact probe(s), %d absence(s), %d complete fallbacks",
 			probed, proved, fallback)
+		return nil
+	})
+}
+
+func TestNativeSLGWatchRecoversAfterEtcdEndpointLoss(t *testing.T) {
+	cluster := startHACluster(t, func(config *mesh.Config) {
+		config.SimulationMode = simulation.EventDriven
+		config.TickInterval = 50 * time.Millisecond
+		config.ScopedWorkIndex = true
+		config.RevisionedWorkIndex = true
+		config.EventWorkMarkerDelta = true
+		config.EventWorkMarkerWatch = true
+		config.EventTimerWorkCache = true
+		config.DurableEventTimerTransfer = true
+	})
+	ctx, cancel := context.WithTimeout(cluster.ctx, 24*time.Second)
+	defer cancel()
+	store := cluster.authorityStore()
+	runtime, err := profilemesh.New(cluster.config, []string{cluster.west, cluster.east}, cluster.client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := slg.DefaultConfig()
+	config.Bounds, config.ChunkSize = cluster.config.Bounds, cluster.config.ChunkSize
+	game, err := slg.New(runtime, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	troop, err := game.AddTroop(ctx, "blue", "hazard", foundation.Vec2{X: 2, Y: 2}, 12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := failoverRecord(t, ctx, store, troop)
+	watchValue := func(ctx context.Context, kind string) (uint64, error) {
+		return nativeMotionStat(ctx, cluster.client, cluster.eastOps, fmt.Sprintf("dwe_world_work_tick_marker_watch_total{kind=%q}", kind))
+	}
+	var accepted uint64
+	waitFor(t, ctx, "active source watch", func(ctx context.Context) error {
+		var err error
+		accepted, err = watchValue(ctx, "proved_reads")
+		if err != nil || accepted < 3 {
+			return fmt.Errorf("accepted Watch samples = %d: %v", accepted, err)
+		}
+		return nil
+	})
+	member := cluster.members[0]
+	member.process.stop()
+	cluster.spawn(cluster.west, "after-store-endpoint-loss", -8)
+	waitFor(t, ctx, "source watches after the original endpoint stops", func(ctx context.Context) error {
+		got, err := watchValue(ctx, "proved_reads")
+		if err != nil || got < accepted+3 {
+			return fmt.Errorf("Watch sample after stopping %s = %d, before = %d: %v", member.name, got, accepted, err)
+		}
+		return nil
+	})
+	goal := foundation.Vec2{X: -2, Y: 2}
+	if err := game.March(ctx, "blue", slg.MarchRequest{
+		ID: "watched-after-endpoint-loss", Troop: troop, Waypoints: []foundation.Vec2{goal}, Speed: 2,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var next authority.Record
+	waitFor(t, ctx, "fenced timer transfer with the remaining quorum", func(ctx context.Context) error {
+		row, err := store.GetActive(ctx, troop)
+		if err != nil {
+			return err
+		}
+		if row.Authority.Node != "west" || row.Authority.Cell != "west" || row.Authority.Epoch != old.Authority.Epoch+1 ||
+			row.Fencing == "" || row.Fencing == old.Fencing || row.State.Position != goal || len(row.Timers) != 0 ||
+			row.Migration == nil || row.Migration.TargetFencing != row.Fencing ||
+			(row.Migration.Stage != authority.Committed && row.Migration.Stage != authority.Forwarding) {
+			return fmt.Errorf("awaiting migrated record: %+v", row)
+		}
+		next = row
+		return nil
+	})
+	waitFor(t, ctx, "source Watch sees the migrated marker disappear", func(ctx context.Context) error {
+		got, err := watchValue(ctx, "deletes")
+		if err != nil || got == 0 {
+			return fmt.Errorf("source Watch deletes = %d: %v", got, err)
+		}
+		t.Logf("after stopping %s, source Watch proved %d deletions and the march committed to epoch %d",
+			member.name, got, next.Authority.Epoch)
 		return nil
 	})
 }

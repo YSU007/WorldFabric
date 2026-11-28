@@ -219,6 +219,15 @@ func (w *MotionWriter) CommitWithVelocityProofs(ctx context.Context, records []R
 		row    authoritykv.Value
 	}
 	var proofs []proofCandidate
+	var spatial spatialWritePlan
+	compareLimit := maxMotionOperationsPerList
+	if s.spatialLayout != nil {
+		spatial = make(spatialWritePlan, 0, len(records))
+		// The indexed path accounts for the admission check that the Store
+		// appends immediately before dispatch, plus both shared check keys.
+		compareLimit--
+		encodedBytes = len(s.placementModeKey()) + len(w.memberCheck.Key) + len(w.topologyCheck.Key)
+	}
 	for _, expected := range records {
 		result, data, err := w.prepare(expected, now, step)
 		if err != nil {
@@ -241,7 +250,17 @@ func (w *MotionWriter) CommitWithVelocityProofs(ctx context.Context, records []R
 			encodedBytes += len(key) + len(workIndexV1)
 			writes = append(writes, authoritykv.Write{Key: key, Data: workIndexV1})
 		}
-		if len(checks) > maxMotionOperationsPerList || len(writes) > maxMotionOperationsPerList || encodedBytes > maxMotionBytes {
+		if s.spatialLayout != nil {
+			nextWrites, err := s.planSpatialMembership(writes, &spatial, check.Key, expected.tickBase.record, result)
+			if err != nil {
+				return nil, false, err
+			}
+			for _, write := range nextWrites[len(writes):] {
+				encodedBytes += len(write.Key) + len(write.Data)
+			}
+			writes = nextWrites
+		}
+		if len(checks) > compareLimit || len(writes) > maxMotionOperationsPerList || encodedBytes > maxMotionBytes {
 			return nil, false, ErrMotionLimit
 		}
 		results = append(results, result)
@@ -250,7 +269,7 @@ func (w *MotionWriter) CommitWithVelocityProofs(ctx context.Context, records []R
 	if w.hinted != nil {
 		previousHint = w.hinted.motionHints.Load()
 	}
-	ok, revision, err := s.transactRevision(ctx, checks, nil, writes)
+	ok, revision, err := s.transactAuthority(ctx, checks, nil, writes, true, spatial)
 	if err != nil {
 		if w.hinted != nil {
 			if ok || revision != 0 {

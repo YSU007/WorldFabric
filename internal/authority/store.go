@@ -19,6 +19,7 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/engine/partition"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -68,6 +69,7 @@ type Store struct {
 	kv                  authoritykv.Store
 	prefix              string
 	placementWriteFence authoritykv.Check
+	spatialLayout       *partition.Fixed
 	topologyMotion      atomic.Pointer[compiledTopologyMotion]
 	eventWriter         atomic.Pointer[eventWriterSchema]
 }
@@ -209,15 +211,15 @@ func decodeRecord(value authoritykv.Value) (Record, error) {
 	return r, nil
 }
 
-func (s *Store) writeRecord(ctx context.Context, r Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write) (Record, bool, error) {
-	return s.persistRecord(ctx, r, before, checks, writes, false)
+func (s *Store) writeRecord(ctx context.Context, r, previous Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write) (Record, bool, error) {
+	return s.persistRecord(ctx, r, previous, before, checks, writes, false)
 }
 
-func (s *Store) writeRecordAtRevision(ctx context.Context, r Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write) (Record, bool, error) {
-	return s.persistRecord(ctx, r, before, checks, writes, true)
+func (s *Store) writeRecordAtRevision(ctx context.Context, r, previous Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write) (Record, bool, error) {
+	return s.persistRecord(ctx, r, previous, before, checks, writes, true)
 }
 
-func (s *Store) persistRecord(ctx context.Context, r Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write, useWriteRevision bool) (Record, bool, error) {
+func (s *Store) persistRecord(ctx context.Context, r, previous Record, before workRecipients, checks []authoritykv.Check, writes []authoritykv.Write, useWriteRevision bool) (Record, bool, error) {
 	data, err := json.Marshal(r)
 	if err != nil {
 		return Record{}, false, err
@@ -228,8 +230,17 @@ func (s *Store) persistRecord(ctx context.Context, r Record, before workRecipien
 		return Record{}, false, err
 	}
 	key := s.recordKey(id)
+	var spatial spatialWritePlan
+	if s.spatialLayout != nil {
+		keys := [1]string{}
+		spatial = keys[:0]
+		writes, err = s.planSpatialMembership(writes, &spatial, key, previous, r)
+		if err != nil {
+			return Record{}, false, err
+		}
+	}
 	writes = append(writes, authoritykv.Write{Key: key, Data: data})
-	applied, revision, err := s.transactAuthority(ctx, checks, nil, writes, useWriteRevision)
+	applied, revision, err := s.transactAuthority(ctx, checks, nil, writes, useWriteRevision, spatial)
 	if err != nil {
 		return Record{}, false, err
 	}
@@ -250,7 +261,9 @@ func (s *Store) recordCheck(r Record) authoritykv.Check {
 	return authoritykv.Check{Key: s.recordKey(r.Authority.Entity), Revision: r.Revision}
 }
 
-func (s *Store) recordKey(id foundation.EntityID) string { return s.prefix + "records/" + idPart(id) }
+func (s *Store) recordKey(id foundation.EntityID) string {
+	return s.prefix + canonicalRecordStem + idPart(id)
+}
 
 func (s *Store) receiptKey(id foundation.EntityID, commandID string) string {
 	return s.prefix + "receipts/" + idPart(id) + "/" + part(commandID)

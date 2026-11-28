@@ -90,7 +90,7 @@ func (s *Store) create(ctx context.Context, actor mesh.Identity, spec entity.Spe
 			}
 			continue
 		}
-		r, ok, err := s.writeRecord(ctx, next, workRecipients{}, checks, writes)
+		r, ok, err := s.writeRecord(ctx, next, Record{}, workRecipients{}, checks, writes)
 		if err != nil {
 			// A caller seeing an unknown result can query the candidate ID and
 			// compare its fencing token before concluding that Create applied.
@@ -194,6 +194,7 @@ func (s *Store) commitResolvedAtTopology(ctx context.Context, current Record, me
 	checks := []authoritykv.Check{s.recordCheck(current), memberCheck, s.topologyCheck(topology)}
 	checks = append(checks, conditions...)
 	before := workTargets(current)
+	previous := current
 	current.State = change.State
 	current.Timers = change.Timers
 	current.Deleted = change.Deleted
@@ -207,7 +208,7 @@ func (s *Store) commitResolvedAtTopology(ctx context.Context, current Record, me
 		}
 		writes = append(writes, receipt)
 	}
-	return s.writeRecordAtRevision(ctx, current, before, checks, writes)
+	return s.writeRecordAtRevision(ctx, current, previous, before, checks, writes)
 }
 
 // ResolveCommand reads the published authority and the receipt for routing a

@@ -253,6 +253,7 @@ func (s *Store) commitJoinClaim(ctx context.Context, record Record, receipt spaw
 		return false, ErrOperationConflict
 	}
 	before := workTargets(record)
+	previous := record
 	record.Timers = slices.Clone(record.Timers)
 	record.Timers = slices.Delete(record.Timers, index, index+1)
 	receipt.Join.State = JoinClaimed
@@ -263,7 +264,7 @@ func (s *Store) commitJoinClaim(ctx context.Context, record Record, receipt spaw
 	}
 	checks := []authoritykv.Check{check, s.recordCheck(record), member, topology}
 	writes := []authoritykv.Write{{Key: check.Key, Data: data}}
-	_, committed, err := s.writeRecordAtRevision(ctx, record, before, checks, writes)
+	_, committed, err := s.writeRecordAtRevision(ctx, record, previous, before, checks, writes)
 	return committed, err
 }
 

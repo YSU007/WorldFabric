@@ -70,6 +70,11 @@ func (s *Store) MarkHandoffBatchReady(ctx context.Context, target, source mesh.I
 }
 
 func (s *Store) advanceHandoffBatch(ctx context.Context, actor, source, target mesh.Identity, entries []HandoffRef, next Stage, returnRecords bool) ([]Record, error) {
+	// Indexed sticky namespaces only support individual authority offload;
+	// these batch handoffs require a physical migration with a motion step.
+	if s.spatialLayout != nil {
+		return nil, ErrStickyFixedLayout
+	}
 	if len(entries) == 0 || len(entries) > MaxHandoffBatch {
 		return nil, ErrHandoffBatchLimit
 	}

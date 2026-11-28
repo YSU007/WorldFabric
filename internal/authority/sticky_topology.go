@@ -3,6 +3,7 @@ package authority
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 
@@ -12,11 +13,25 @@ import (
 
 var ErrStickyFixedLayout = errors.New("durable sticky ownership requires a fixed topology")
 
-const stickyPlacementMode = "sticky-v1"
+const (
+	stickyPlacementMode        = "sticky-v1"
+	indexedStickyPlacementMode = "sticky-indexed-v1"
+)
 
 // OpenStickyTopology installs an immutable layout and write admission marker
 // in a new namespace, or opens a writer for their existing paired revision.
 func OpenStickyTopology(ctx context.Context, kv authoritykv.Store, namespace string, requested mesh.Topology) (*Store, error) {
+	return openStickyTopology(ctx, kv, namespace, requested, false)
+}
+
+// OpenIndexedStickyTopology opts a new namespace into the experimental
+// canonical spatial membership contract. Existing placement modes cannot
+// be converted by this opener.
+func OpenIndexedStickyTopology(ctx context.Context, kv authoritykv.Store, namespace string, requested mesh.Topology) (*Store, error) {
+	return openStickyTopology(ctx, kv, namespace, requested, true)
+}
+
+func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace string, requested mesh.Topology, indexed bool) (*Store, error) {
 	s, err := New(kv, namespace)
 	if err != nil {
 		return nil, err
@@ -30,9 +45,16 @@ func OpenStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 	if err != nil {
 		return nil, err
 	}
+	modeValue := []byte(stickyPlacementMode)
+	if indexed {
+		modeValue = []byte(indexedStickyPlacementMode)
+		topologyWrite.Data, err = json.Marshal(indexedStickyTopologyRecord{Topology: topologyRecord{Topology: base}})
+		if err != nil {
+			return nil, err
+		}
+	}
 	modeKey := s.placementModeKey()
 	keys := []string{modeKey, s.topologyKey(), s.nextIDKey()}
-	modeValue := []byte(stickyPlacementMode)
 	writes := []authoritykv.Write{topologyWrite, {Key: modeKey, Data: modeValue}}
 	for {
 		reads := exactRead{kv: kv}
@@ -49,11 +71,15 @@ func OpenStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 		mode := reads.values[modeKey]
 		if mode.Revision != 0 || live.revision != 0 {
 			if mode.Revision == 0 || live.revision != mode.Revision || !bytes.Equal(mode.Data, modeValue) ||
-				!live.StickyOwnership || live.Bounds != base.Bounds || !slices.Equal(live.Assignments, base.Assignments) ||
+				!live.StickyOwnership || live.spatialIndexed != indexed || live.Bounds != base.Bounds || !slices.Equal(live.Assignments, base.Assignments) ||
 				!slices.Equal(live.MotionBarriers, base.MotionBarriers) {
 				return nil, ErrPlacementMode
 			}
-			return newStore(kv, namespace, mode.Revision)
+			writer, err := newStore(kv, namespace, mode.Revision)
+			if err == nil && indexed {
+				writer.spatialLayout, err = base.Layout()
+			}
+			return writer, err
 		}
 		if reads.values[s.nextIDKey()].Revision != 0 {
 			return nil, ErrPlacementMode

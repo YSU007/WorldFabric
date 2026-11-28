@@ -169,5 +169,5 @@ func (s *Store) writeSpawn(ctx context.Context, next Record, operation spawnOper
 	}
 	checks = append(checks, authoritykv.Check{Key: operation.key})
 	writes = append(writes, authoritykv.Write{Key: operation.key, Data: data})
-	return s.writeRecordAtRevision(ctx, next, workRecipients{}, checks, writes)
+	return s.writeRecordAtRevision(ctx, next, Record{}, workRecipients{}, checks, writes)
 }

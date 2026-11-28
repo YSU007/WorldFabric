@@ -46,8 +46,13 @@ func (s *Store) transactRevision(ctx context.Context, checks []authoritykv.Check
 // The single shared comparison uses the backend headroom reserved by the
 // topology, migration and motion payload budgets.
 func (s *Store) transactAuthority(ctx context.Context, checks []authoritykv.Check, values []authoritykv.ValueCheck,
-	writes []authoritykv.Write, wantRevision bool,
+	writes []authoritykv.Write, wantRevision bool, spatial ...spatialWritePlan,
 ) (bool, int64, error) {
+	if s.spatialLayout != nil {
+		if err := s.checkSpatialCoverage(checks, writes, spatial); err != nil {
+			return false, 0, err
+		}
+	}
 	checks = append(checks, s.placementWriteFence)
 	var applied bool
 	var revision int64

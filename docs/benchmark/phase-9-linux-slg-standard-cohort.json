@@ -1,0 +1,179 @@
+{
+  "standard": {
+    "acknowledged_timer_count": 12175,
+    "acknowledged_timer_mean_ms": "300.57429738505133470225872689938398357289527720739",
+    "arrivals": 10507,
+    "build": {
+      "commit": "6ecbc53de44aeb1e0ac4f60c6fabed115319c827",
+      "gomaxprocs": 4,
+      "images": {
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd",
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700"
+        },
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+      },
+      "sha256": {
+        "bot": "c811c7dcb75c93fbf515aba5745b5aae432e24945daca26a056a10bb19acb20c",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+        "worldd": "29ebfb13bbbf90bcfd028f158a439b1810527179552bf2205b8956bd678e2cb3"
+      },
+      "versions": {
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104",
+        "go": "go version go1.27.1 darwin/arm64"
+      }
+    },
+    "cohorts": {
+      "batched_entities": 3363,
+      "batches": 1427,
+      "recoveries": 42
+    },
+    "command": [
+      "--output",
+      "/evidence/capacity",
+      "--scenarios",
+      "slg",
+      "--workers",
+      "8",
+      "--etcd-members",
+      "3",
+      "--etcd-wal-root",
+      "/bench-wal",
+      "--entities",
+      "110000",
+      "--observers",
+      "5000",
+      "--movers",
+      "10000",
+      "--duration",
+      "180s",
+      "--round-interval",
+      "60s",
+      "--max-bot-start-lag-ms",
+      "250",
+      "--batch-aoi",
+      "--revisioned-work-index",
+      "--fused-work-tick-read",
+      "--durable-tick-parallelism",
+      "8",
+      "--world-size",
+      "4096",
+      "--chunk-size",
+      "16",
+      "--tick-hz",
+      "20",
+      "--tick-sample-ms",
+      "250",
+      "--min-worker-tick-hz",
+      "18",
+      "--seed",
+      "42",
+      "--timeout",
+      "3600",
+      "--slg-distribution",
+      "zoom",
+      "--etcd-sample-ms",
+      "2000",
+      "--process-sample-ms",
+      "2000",
+      "--work-cache-rows",
+      "16384",
+      "--event-work-marker-delta",
+      "--slg-troop-parallelism",
+      "8",
+      "--event-work-marker-departures",
+      "--event-timer-work-cache",
+      "--event-settled-work-cache",
+      "--durable-event-timer-transfer",
+      "--durable-event-timer-activation",
+      "--event-work-marker-watch",
+      "--event-anchored-plans",
+      "--event-deadline-work-index",
+      "--durable-event-timer-cohorts"
+    ],
+    "entities": 110000,
+    "handoff_errors": 4,
+    "handoff_mean_ms": "141.51268537966037377857888245896973721658286690067",
+    "handoffs": 10541,
+    "hashes": {
+      "command.json": "8bcb9d4c6b777ba952fd8a1a990c3bc277e9c4501bee1678df9a80d0b7274de4",
+      "linux-cohort-standard-stages.json": "4c85a8a49e3fa4c284177b5b2588920197f505f071a84b82cd09737272cceba1",
+      "linux-cohort-standard-verified.json": "876273d3a361ce20116e877e2dd48c762fa4063553e413202a82d1690ebe269e",
+      "report.json": "3b9adb3dde94f9821fe2fe9c2d6ba3eb11ec092aba1a8b6105eea6b35f0ba24d",
+      "worker-cadence.json": "8a3064e142792cf5ee9a22aed199210d7035a18e9c19cbf4986f7e273dda1df1"
+    },
+    "highest_observed_oldest_due_ms": "1835.659682000",
+    "issues": [
+      "capacity exited 1",
+      "node-0: Worker cadence falls below configured coverage or successful Tick Hz",
+      "node-1: Worker cadence falls below configured coverage or successful Tick Hz",
+      "node-2: Worker cadence falls below configured coverage or successful Tick Hz",
+      "node-3: Worker cadence falls below configured coverage or successful Tick Hz",
+      "node-4: Worker cadence falls below configured coverage or successful Tick Hz",
+      "node-5: Worker cadence falls below configured coverage or successful Tick Hz",
+      "node-6: Worker cadence falls below configured coverage or successful Tick Hz",
+      "node-7: Worker cadence falls below configured coverage or successful Tick Hz",
+      "node-4: Worker Tick errors",
+      "node-6: Worker Tick errors",
+      "node-7: Worker Tick errors",
+      "node-0: 11.148 successful Tick Hz below 18",
+      "node-1: 10.185 successful Tick Hz below 18",
+      "node-2: 10.274 successful Tick Hz below 18",
+      "node-3: 10.330 successful Tick Hz below 18",
+      "node-4: 10.324 successful Tick Hz below 18",
+      "node-5: 10.318 successful Tick Hz below 18",
+      "node-6: 10.457 successful Tick Hz below 18",
+      "node-7: 10.791 successful Tick Hz below 18"
+    ],
+    "median_entity_jobs_ms": "51.39802912006254448043210853793967658917413705",
+    "median_sample_ms": "12.87233041487126962622025908466649344864704355",
+    "min_success_hz": "10.185239602594157755455315716281597404536914027506",
+    "offer": {
+      "arrival_poll": [
+        30000,
+        0
+      ],
+      "camera_lod0": [
+        5000,
+        0
+      ],
+      "camera_lod1": [
+        5000,
+        0
+      ],
+      "camera_lod2": [
+        5000,
+        0
+      ],
+      "camera_snapshot": [
+        3,
+        0
+      ],
+      "march": [
+        13721,
+        0
+      ]
+    },
+    "passed": false,
+    "pending": 3214,
+    "rounds_completed": 3,
+    "rounds_requested": 3,
+    "setup_elapsed_ns": 562248085562,
+    "sparse": {
+      "attempt": 15080,
+      "canonical_rows": 14235,
+      "deadline_rows": 12186,
+      "projection_attempt": 1247,
+      "projection_success": 1246,
+      "recovery_rows": 2669,
+      "success": 15080
+    },
+    "target_cohort_http": {
+      "activate_2xx": 1383,
+      "activate_5xx": 1,
+      "ready_2xx": 1427
+    },
+    "tick_errors": 3
+  }
+}

@@ -1,13 +1,33 @@
-ok  	distributed_world_engine/engine/balance	1.555s
-ok  	distributed_world_engine/engine/entity	2.028s
-ok  	distributed_world_engine/engine/foundation	3.475s
-ok  	distributed_world_engine/engine/ghost	2.490s
-ok  	distributed_world_engine/engine/interest	2.988s
-ok  	distributed_world_engine/engine/movement	3.718s
-ok  	distributed_world_engine/engine/partition	4.056s
-ok  	distributed_world_engine/engine/profile	4.105s
-ok  	distributed_world_engine/engine/simulation	4.372s
-ok  	distributed_world_engine/engine/spatial	4.822s
-ok  	distributed_world_engine/engine/world	4.282s
-ok  	distributed_world_engine/profiles/mmo	4.178s
-ok  	distributed_world_engine/profiles/slg	4.106s
+Exact checkout 4274e50d51bc9c0809c1680ffb96a4c7a6224afa
+
+Go native race, go test -race -count=1 ./engine/... ./profiles/...
+ok  	distributed_world_engine/engine/balance	1.764s
+ok  	distributed_world_engine/engine/entity	2.228s
+ok  	distributed_world_engine/engine/foundation	2.660s
+ok  	distributed_world_engine/engine/ghost	3.093s
+ok  	distributed_world_engine/engine/interest	3.476s
+ok  	distributed_world_engine/engine/movement	3.803s
+ok  	distributed_world_engine/engine/partition	4.221s
+ok  	distributed_world_engine/engine/profile	4.139s
+ok  	distributed_world_engine/engine/simulation	4.444s
+ok  	distributed_world_engine/engine/spatial	4.911s
+ok  	distributed_world_engine/engine/world	3.894s
+ok  	distributed_world_engine/profiles/mmo	4.005s
+ok  	distributed_world_engine/profiles/slg	3.803s
+
+Go native standard, go test -count=1 ./engine/... ./profiles/...
+ok  	distributed_world_engine/engine/balance	0.655s
+ok  	distributed_world_engine/engine/entity	1.008s
+ok  	distributed_world_engine/engine/foundation	2.921s
+ok  	distributed_world_engine/engine/ghost	1.754s
+ok  	distributed_world_engine/engine/interest	1.375s
+ok  	distributed_world_engine/engine/movement	2.531s
+ok  	distributed_world_engine/engine/partition	2.136s
+ok  	distributed_world_engine/engine/profile	3.256s
+ok  	distributed_world_engine/engine/simulation	3.602s
+ok  	distributed_world_engine/engine/spatial	3.944s
+ok  	distributed_world_engine/engine/world	3.686s
+ok  	distributed_world_engine/profiles/mmo	3.749s
+ok  	distributed_world_engine/profiles/slg	3.743s
+
+Go vet, go vet ./engine/world ./profiles/mmo ./profiles/slg (exit 0)

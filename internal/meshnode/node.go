@@ -213,6 +213,8 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 		node.known = make(map[foundation.EntityID]knownProjection)
 		namespace := authority.Namespace(config.World, config.Space)
 		switch {
+		case config.DurableStickyGeometry && len(config.Standby) != 0:
+			node.store, err = authority.OpenStickyGeometryTopologyWithStandbys(ctx, kv, namespace, initial.value, config.Standby)
 		case config.DurableStickyGeometry:
 			node.store, err = authority.OpenStickyGeometryTopology(ctx, kv, namespace, initial.value)
 		case config.DurableStickyOwnership && len(config.Standby) != 0:

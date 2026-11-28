@@ -390,9 +390,14 @@ func TestStickyGeometryConfigRequiresItsOwnExplicitMode(t *testing.T) {
 	}
 	config.MemberLeaseTTL = 3 * time.Second
 	config.Standby = []Standby{{Cell: "cell", Node: "spare"}}
-	if _, err := config.Layout(); err == nil {
-		t.Fatal("boundary editing was combined with standby mode")
+	if _, err := config.Layout(); err != nil {
+		t.Fatalf("joint fixed-geometry editing and leased standby configuration: %v", err)
 	}
+	config.MemberLeaseTTL = 0
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("joint mode accepted an unleased standby")
+	}
+	config.MemberLeaseTTL = 3 * time.Second
 	config.DurableStickyGeometry = false
 	if _, err := config.Layout(); err != nil {
 		t.Fatalf("sticky standby configuration changed: %v", err)

@@ -19,6 +19,7 @@ type WorkTickTopology struct {
 	fuse              bool
 	markerDelta       bool
 	stickyMarkerDelta bool
+	stickyLineage     *stickyWorkLineage
 	hinted            *WorkIndex
 	revision          int64
 }
@@ -120,7 +121,7 @@ func (w *WorkIndex) ListForRevisionHintedFusedTick(ctx context.Context, actor me
 
 // ListForStickyMotionMarkerDelta preserves fused sampling for fitting cohorts.
 // Above its hot-set budget, a complete prefix delta may replace the marker
-// scan. Canonical reads and the motion writer's fences follow the normal path.
+// scan. The wide proof requires one identified cluster throughout its reads.
 func (w *WorkIndex) ListForStickyMotionMarkerDelta(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
 	return w.sampleWorkTick(ctx, &WorkTickTopology{store: w.store, actor: actor, fuse: true, hinted: w, stickyMarkerDelta: true}, true)
 }
@@ -164,6 +165,11 @@ func (w *WorkIndex) sampleWorkTick(ctx context.Context, tickTopology *WorkTickTo
 
 // Topology decodes the captured values without another backend read.
 func (p *WorkTickTopology) Topology(ctx context.Context, withMotion bool) (TopologyState, *MotionWriter, error) {
+	if p.stickyLineage != nil {
+		if err := p.stickyLineage.err(); err != nil {
+			return TopologyState{}, nil, err
+		}
+	}
 	if withMotion {
 		topology, writer, err := p.store.prepareMotionFromRead(ctx, p.actor, p.reads.get)
 		if err == nil && p.hinted != nil {
@@ -172,7 +178,7 @@ func (p *WorkTickTopology) Topology(ctx context.Context, withMotion bool) (Topol
 		}
 		return topology, writer, err
 	}
-	if p.markerDelta {
+	if p.markerDelta || p.stickyLineage != nil {
 		if _, _, err := p.store.readCurrentMember(ctx, p.reads.get, p.actor); err != nil {
 			return TopologyState{}, nil, err
 		}

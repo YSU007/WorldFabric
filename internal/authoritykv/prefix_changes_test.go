@@ -31,7 +31,7 @@ func TestEtcdPrefixChangesUsesAtomicUnfilteredCountAndControls(t *testing.T) {
 				t.Fatalf("range %d = %+v, want %+v", i, operation.Range, want[i])
 			}
 		}
-		reply := readTxnResponse{Header: responseHeader{Revision: 8}, Succeeded: true, Responses: []wireReadResult{
+		reply := readTxnResponse{Header: responseHeader{Revision: 8, ClusterID: "222"}, Succeeded: true, Responses: []wireReadResult{
 			{Range: &rangeResponse{Count: 4097}},
 			{Range: &rangeResponse{Count: 1, Values: []wireValue{{Key: []byte("p/b"), Revision: 7}}}},
 			{Range: &rangeResponse{Values: []wireValue{{Key: []byte("member"), Revision: 8, Data: []byte("replacement")}}}},
@@ -48,7 +48,7 @@ func TestEtcdPrefixChangesUsesAtomicUnfilteredCountAndControls(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := backend.ListPrefixChanges(context.Background(), "p/", 6, 2, []string{"member", "topology"})
-	if err != nil || got.Revision != 8 || got.Total != 4097 || len(got.Changes) != 1 || len(got.Exact) != 1 ||
+	if err != nil || got.Revision != 8 || got.ClusterID != 222 || got.Total != 4097 || len(got.Changes) != 1 || len(got.Exact) != 1 ||
 		got.Changes[0].Key != "p/b" || string(got.Exact[0].Data) != "replacement" {
 		t.Fatalf("mixed prefix change snapshot = %+v, %v", got, err)
 	}
@@ -91,7 +91,7 @@ func TestEtcdPrefixChangesNativeWideStableAndLimited(t *testing.T) {
 	base := write(Write{Key: "member", Data: []byte("old boot")}, Write{Key: "topology", Data: []byte("old layout")})
 	keys := []string{"member", "topology"}
 	stable, err := backend.ListPrefixChanges(ctx, "work/", base, 2, keys)
-	if err != nil || stable.Revision != base || stable.Total != markerCount || len(stable.Changes) != 0 ||
+	if err != nil || stable.Revision != base || stable.ClusterID == 0 || stable.Total != markerCount || len(stable.Changes) != 0 ||
 		len(stable.Exact) != 2 || string(stable.Exact[0].Data) != "old boot" {
 		t.Fatalf("native stable proof = %+v, %v", stable, err)
 	}
@@ -100,7 +100,7 @@ func TestEtcdPrefixChangesNativeWideStableAndLimited(t *testing.T) {
 		Write{Key: "work/10", Data: []byte{1}}, Write{Key: "member", Data: []byte("new boot")},
 		Write{Key: "topology", Data: []byte("new layout")})
 	limited, err := backend.ListPrefixChanges(ctx, "work/", base, 2, keys)
-	if !errors.Is(err, ErrReadLimit) || limited.Revision != head ||
+	if !errors.Is(err, ErrReadLimit) || limited.Revision != head || limited.ClusterID != stable.ClusterID ||
 		limited.Total != 0 || len(limited.Changes) != 0 || len(limited.Exact) != 0 {
 		t.Fatalf("native truncated proof exposed partial data: %+v, %v", limited, err)
 	}

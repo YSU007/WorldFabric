@@ -204,3 +204,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 - [Linux 标准 SLG 迁出证明](phase-9-linux-slg-standard-departures.md)。完成 110,000 实体建档，正式窗口的迁出全量回读为零，固定供给和节拍门槛仍未通过。
 
 - [持久 SLG 定时器工作缓存](phase-9-event-timer-work-cache.md)。中档样本两组均完成固定供给，启用组规范读取键降至 1,665,638。
+
+- [到期定时器直接准备移交](phase-9-direct-event-timer-transfer.md)。中档两组移交次数相同，启用组移交均值降至 28.127 ms。

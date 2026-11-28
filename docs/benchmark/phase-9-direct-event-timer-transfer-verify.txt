@@ -1,0 +1,113 @@
+classic due-timer transfer
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1422 errors 0 arrivals 958 pending 464
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.994067873 Hz, 3595 successful ticks, 0 failed ticks
+node-1 19.982962984 Hz, 3593 successful ticks, 0 failed ticks
+node-2 19.982935258 Hz, 3593 successful ticks, 0 failed ticks
+node-3 19.999593751 Hz, 3596 successful ticks, 0 failed ticks
+node-4 19.999609034 Hz, 3596 successful ticks, 0 failed ticks
+node-5 19.994016989 Hz, 3595 successful ticks, 0 failed ticks
+node-6 19.999560519 Hz, 3596 successful ticks, 0 failed ticks
+node-7 19.982877758 Hz, 3593 successful ticks, 0 failed ticks
+slowest 19.982877758 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json b8119ff1ca604d80e069567abb4793b2a5cb5f7c5b22ca3d1d2f6fce0e0016ed
+bot-schedule.json f98c922db3cb5aa6a7129b359c89440beea069cdd22a357ed93aace38231e81d
+worker-cadence.json 2ba781593a751ea86a595e54713bb48e4b253ea4c760044d1d4bd674fed3a880
+worker-ticks.jsonl ec5f2dda57439cac876f77a0b82ff27cbc181fc41f1c7c6773b4decaea9341b4
+etcd-layout.json 45fb715a4f9a87ce9fcc286a4f9400bf8423f95ea2a860c3d9a783aa56f43743
+resource-samples.jsonl ca14d0322c0c916cc7995e7a102585cdd392c7510aadc4b04554c488cc2ee264
+resource-observation.json 4da31be16cd664e4f338fbe167c66900ce10e7e7742367b59d2dfc5b6eeea7fc
+same-window worker marker totals
+work_tick_items:canonical_requested_keys 3403005
+work_tick_items:canonical_requests 55979
+work_tick_items:canonical_values 3403005
+work_tick_items:marker_rows 39540795
+work_tick_marker_delta:attempted_reads 28757
+work_tick_marker_delta:changed_rows 2230
+work_tick_marker_delta:departure_checks 1047
+work_tick_marker_delta:departures_proved_absent 1047
+work_tick_marker_delta:fallback_reads 0
+work_tick_marker_delta:full_rows 0
+work_tick_marker_delta:proved_reads 28757
+process sample status captured recorded 12 targets
+bot {'max_rss_bytes': 33320960, 'observed_cpu_ns': 500000000, 'samples': 90}
+capacity-0 {'max_rss_bytes': 155107328, 'observed_cpu_ns': 55020000000, 'samples': 90}
+capacity-1 {'max_rss_bytes': 146722816, 'observed_cpu_ns': 57110000000, 'samples': 90}
+capacity-2 {'max_rss_bytes': 159789056, 'observed_cpu_ns': 54950000000, 'samples': 90}
+node-0 {'max_rss_bytes': 53702656, 'observed_cpu_ns': 15220000000, 'samples': 90}
+node-1 {'max_rss_bytes': 26255360, 'observed_cpu_ns': 19940000000, 'samples': 90}
+node-2 {'max_rss_bytes': 26513408, 'observed_cpu_ns': 20420000000, 'samples': 90}
+node-3 {'max_rss_bytes': 26128384, 'observed_cpu_ns': 18080000000, 'samples': 90}
+node-4 {'max_rss_bytes': 27201536, 'observed_cpu_ns': 19330000000, 'samples': 90}
+node-5 {'max_rss_bytes': 27070464, 'observed_cpu_ns': 16880000000, 'samples': 90}
+node-6 {'max_rss_bytes': 26460160, 'observed_cpu_ns': 17870000000, 'samples': 90}
+node-7 {'max_rss_bytes': 26849280, 'observed_cpu_ns': 18980000000, 'samples': 90}
+
+direct due-timer transfer
+spawned 11000 discover=1, spawn_city=5000, spawn_resource=5000, spawn_troop=1000
+aggregate schedule {"started": 3, "missed": 0, "interrupted": 0, "overran_slot": 0} completed 3
+march attempts 1423 errors 0 arrivals 958 pending 465
+camera offers {0: 5000, 1: 5000, 2: 5000} recorded {0: 5000, 1: 5000, 2: 5000} captures 3
+arrival polls 3000
+node-0 19.985893249 Hz, 3593 successful ticks, 0 failed ticks
+node-1 19.985839631 Hz, 3593 successful ticks, 0 failed ticks
+node-2 19.974669787 Hz, 3591 successful ticks, 0 failed ticks
+node-3 19.985745135 Hz, 3593 successful ticks, 0 failed ticks
+node-4 19.980169133 Hz, 3592 successful ticks, 0 failed ticks
+node-5 19.996849007 Hz, 3595 successful ticks, 0 failed ticks
+node-6 19.980198341 Hz, 3592 successful ticks, 0 failed ticks
+node-7 19.980226834 Hz, 3592 successful ticks, 0 failed ticks
+slowest 19.974669787 Hz; 8 independently verified workers
+raw artifacts (sha256)
+report.json 6e05136857177df280c4926c668fbfaecf78fe69bd8b36df78951092df0e0b0a
+bot-schedule.json d0e2cd357703569e7773efe7428e6bd029c12eb0090f887b1d3355d7b2102897
+worker-cadence.json f9e4fce84af21ff48038659df5e93063967dc807aee51a0d447f962f22575a7e
+worker-ticks.jsonl b8cb58fe22d59d3b8a95049c509622d2711cdbb43d1b1529f8fb67941db91ab9
+etcd-layout.json 523f7dd6ad54ecbcd09bfa4ecfc9f54a399cb8272e63c281fb18e4a706770125
+resource-samples.jsonl 1f42efebd0c70fea06a2a2f02976d8a41e80df37cce8cf56a97cce7cafa9d395
+resource-observation.json 6eae08774e3391974e64f74d4dcea2a2a9c8b4a2fb2130d246c6039c90b62b26
+same-window worker marker totals
+work_tick_items:canonical_requested_keys 3402303
+work_tick_items:canonical_requests 55958
+work_tick_items:canonical_values 3402303
+work_tick_items:marker_rows 39518669
+work_tick_marker_delta:attempted_reads 28741
+work_tick_marker_delta:changed_rows 2235
+work_tick_marker_delta:departure_checks 1047
+work_tick_marker_delta:departures_proved_absent 1047
+work_tick_marker_delta:fallback_reads 0
+work_tick_marker_delta:full_rows 0
+work_tick_marker_delta:proved_reads 28741
+process sample status captured recorded 12 targets
+bot {'max_rss_bytes': 33468416, 'observed_cpu_ns': 470000000, 'samples': 90}
+capacity-0 {'max_rss_bytes': 165928960, 'observed_cpu_ns': 55990000000, 'samples': 90}
+capacity-1 {'max_rss_bytes': 147099648, 'observed_cpu_ns': 55710000000, 'samples': 90}
+capacity-2 {'max_rss_bytes': 150372352, 'observed_cpu_ns': 54540000000, 'samples': 90}
+node-0 {'max_rss_bytes': 56799232, 'observed_cpu_ns': 15230000000, 'samples': 90}
+node-1 {'max_rss_bytes': 26890240, 'observed_cpu_ns': 20360000000, 'samples': 90}
+node-2 {'max_rss_bytes': 26144768, 'observed_cpu_ns': 20350000000, 'samples': 90}
+node-3 {'max_rss_bytes': 26636288, 'observed_cpu_ns': 19290000000, 'samples': 90}
+node-4 {'max_rss_bytes': 27070464, 'observed_cpu_ns': 20060000000, 'samples': 90}
+node-5 {'max_rss_bytes': 26042368, 'observed_cpu_ns': 17090000000, 'samples': 90}
+node-6 {'max_rss_bytes': 26427392, 'observed_cpu_ns': 18620000000, 'samples': 90}
+node-7 {'max_rss_bytes': 26415104, 'observed_cpu_ns': 18750000000, 'samples': 90}
+
+native store ACK fault injection
+=== RUN   TestDueTimerTransferStagesAndReceipts
+=== RUN   TestDueTimerTransferStagesAndReceipts/native_ambiguous_begin_and_ready
+--- PASS: TestDueTimerTransferStagesAndReceipts (0.18s)
+    --- PASS: TestDueTimerTransferStagesAndReceipts/native_ambiguous_begin_and_ready (0.17s)
+=== RUN   TestDueTimerTransferStagesAndReceipts
+=== RUN   TestDueTimerTransferStagesAndReceipts/native_ambiguous_begin_and_ready
+--- PASS: TestDueTimerTransferStagesAndReceipts (0.16s)
+    --- PASS: TestDueTimerTransferStagesAndReceipts/native_ambiguous_begin_and_ready (0.16s)
+=== RUN   TestDueTimerTransferStagesAndReceipts
+=== RUN   TestDueTimerTransferStagesAndReceipts/native_ambiguous_begin_and_ready
+--- PASS: TestDueTimerTransferStagesAndReceipts (0.17s)
+    --- PASS: TestDueTimerTransferStagesAndReceipts/native_ambiguous_begin_and_ready (0.17s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	1.896s

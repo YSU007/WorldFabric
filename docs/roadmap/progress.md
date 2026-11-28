@@ -1406,3 +1406,29 @@
 | Known Limitations | V3 需要停旧 Worker 和旧版管理进程后切换。标准档改善尚未测量。 |
 | Risks | 缓存命中依赖工作集容量，达到预算时保留精确读取。 |
 | Next Phase | 复测持久到期任务的跨区移交耗时，随后验证标准档组合配置。 |
+
+### Phase 9 · 到期行军直接准备移交
+
+| 项 | 结果 |
+|---|---|
+| Completed | 持久 EventDriven Worker 的到期跨 Cell 移交支持直接准备与原路恢复。 |
+| Code Changes | 首次事务核对首个到期任务、权威和既有防重记录后写入 Transferring。 |
+| Architecture Decisions | 目标准备和权威提交继续使用现有阶段与围栏。 |
+| Test Results | 普通和竞态覆盖定时器变化、过期实例、提交前后丢响应。真实 etcd 与独立 Worker 确认只结算一次。 |
+| Benchmark Results | 1,047 次移交的平均耗时从 38.757 ms 变为 28.127 ms。两组均通过中档供给及节拍。 [对照结果](../benchmark/phase-9-direct-event-timer-transfer.md) |
+| Known Limitations | 仅显式开启的持久 EventDriven Worker 使用该路径。 |
+| Risks | 乘以标准实体规模后的并发存储开销需实测。 |
+| Next Phase | 验收定时器缓存、直接准备与正式入口的组合配置。 |
+
+### Phase 9 · 同 Cell 备用节点故障域选择
+
+| 项 | 结果 |
+|---|---|
+| Completed | 每个可用备节点独立参与拆分目的地决策。 |
+| Code Changes | 拆分计划记录选定的目标 Worker 与 Zone，首次提交比较负载报告者与目标成员。 |
+| Architecture Decisions | 根据配置的跨 Zone 代价评分，同分按 Cell 和 Node 标识确定次序。 |
+| Test Results | 普通和竞态覆盖换代、真实 V4 报告及 CAS 失败后保持原权威。原生 etcd 的备节点拆分回归通过。 |
+| Benchmark Results | 本轮为正确性验收。 |
+| Known Limitations | 测试使用符号 Zone，本地机器只提供一个物理故障域。 |
+| Risks | 独立故障域的网络与恢复开销仍需部署环境验证。 |
+| Next Phase | 核验最终组合，并保留独立物理环境的验收入口。 |

@@ -47,8 +47,10 @@ func (s *Space) QueryCell(cellID foundation.CellID, region interest.Region) ([]e
 	views := s.appendReals(make([]entity.View, 0, len(ids)), ids, region)
 	if worker.ghosts != nil {
 		for _, id := range worker.ghosts.Query(ids[:0], region.Bounds()) {
-			if s.config.OwnershipPolicy != nil && s.entities[id].spatialCell == worker {
-				continue
+			if s.config.OwnershipPolicy != nil {
+				if placement := s.entities[id]; placement != nil && placement.spatialCell == worker {
+					continue
+				}
 			}
 			if replica, ok := worker.ghosts.Get(id); ok && region.Contains(replica.View.Position) {
 				views = append(views, replica.View)

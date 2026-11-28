@@ -1,0 +1,13 @@
+ok  	distributed_world_engine/engine/balance	1.555s
+ok  	distributed_world_engine/engine/entity	2.028s
+ok  	distributed_world_engine/engine/foundation	3.475s
+ok  	distributed_world_engine/engine/ghost	2.490s
+ok  	distributed_world_engine/engine/interest	2.988s
+ok  	distributed_world_engine/engine/movement	3.718s
+ok  	distributed_world_engine/engine/partition	4.056s
+ok  	distributed_world_engine/engine/profile	4.105s
+ok  	distributed_world_engine/engine/simulation	4.372s
+ok  	distributed_world_engine/engine/spatial	4.822s
+ok  	distributed_world_engine/engine/world	4.282s
+ok  	distributed_world_engine/profiles/mmo	4.178s
+ok  	distributed_world_engine/profiles/slg	4.106s

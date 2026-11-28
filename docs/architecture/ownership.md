@@ -13,3 +13,5 @@ Worker 和 Gateway 的进程及会话各有独立生命周期。固定 Chunk 标
 进程内 `Space` 分别记录空间 Cell 与权威 Cell。默认权威跟随空间放置。配置 `SpaceConfig.OwnershipPolicy` 可在创建、移动和拓扑变更时选择有效权威 Cell。`StickyOwnership` 保留有效的当前权威，创建和移除原权威 Cell 时采用空间放置。空间索引随位置变化，`Query` 读取各有交集的空间 Cell，`QueryCell` 将空间视图和 Ghost 按实体去重。复制携带真实权威的 Cell 和 Epoch。
 
 `Space.SpatialCell` 读取实体的空间 Cell，`Space.Owner` 读取其权威与 Epoch。`ApplyAtAuthority` 在空间写锁内比较 Cell 与 Epoch 并提交命令。`TransferAuthority` 还校验策略允许的目标 Cell。转移保持位置、状态版本和已有定时器，权威改变时递增 Epoch。拓扑替换先构建新空间索引和 Ghost，再一次发布各实体的空间及权威记录。分片位置变化且权威保持时不消耗 Epoch。
+
+[进程内权威策略的决策](../adr/0029-local-ownership-policy.md) · [持久索引待验证的设计](durable-ownership-placement.md)

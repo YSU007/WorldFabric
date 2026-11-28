@@ -1666,3 +1666,16 @@
 | Known Limitations | 正式窗口仍有 Ready 超时；物理多机验收待执行。 |
 | Risks | 逐实体移交成本限制热点处理。 |
 | Next Phase | 对比明确按目标成组的到期移交。 |
+
+### Phase 9 · 进程内权威归属与空间归属
+
+| 项 | 结果 |
+|---|---|
+| Completed | 内核支持独立的空间 Cell、权威 Cell 和可注入的选择策略。 |
+| Code Changes | 更新移交、查询、Ghost、拓扑预备与带围栏的本地命令入口。 |
+| Architecture Decisions | 默认行为保持空间归属决定权威。可选策略可显式转移或保留权威。 [ADR](../adr/0029-local-ownership-policy.md) |
+| Test Results | 内核及两个 Profile 的普通与竞态测试通过。 |
+| Benchmark Results | 变更以行为和并发语义验证。 |
+| Known Limitations | 独立权威策略适用于进程内 Space。 |
+| Risks | 持久模式需验证空间目录与权威围栏共同演进。 |
+| Next Phase | 验证规范行、空间索引及发布的持久契约。 |

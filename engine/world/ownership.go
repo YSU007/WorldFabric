@@ -43,6 +43,7 @@ type OwnershipRequest struct {
 // entity. The choice is independent of the Cell's spatial bounds. Calls execute
 // under the Space mutation lock. Policies must be deterministic and must not
 // call back into Space. A policy shared by Spaces must support concurrent calls.
+// OwnershipMove applies when the requested position differs from the current one.
 type OwnershipPolicy interface {
 	ChooseOwner(OwnershipRequest) (foundation.CellID, error)
 }

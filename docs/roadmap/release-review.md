@@ -140,3 +140,5 @@
 - 持久 EventDriven Worker 可显式启用 V5 期限索引。直接读取到期和恢复候选，独立维护完整投影；原生竞态 Worker 验证离线升级与丢 Commit 应答后单次结算。本机中档两组完成固定发压，启用组轮次采样均值的中位数下降 36.347432%，逐实体移交均值增加 22.559343%。 [索引、窗口与故障证据](../benchmark/phase-9-event-deadline-linux.md)
 
 - 组合启用期限索引与只读激活后，标准 SLG 首次完成三轮固定供给，最慢 Worker 为 10.026 Hz。正式窗口记录标量 Ready 超时。逐实体移交和成功节拍仍需扩展。 [标准组合](../benchmark/phase-9-linux-slg-standard-deadline.md)
+
+- 进程内 Space 支持可注入的独立权威策略。跨 Cell 位置更新、显式转移、旧权威拒绝、同 Cell 查询去重及拓扑更替已有竞态测试。持久 Worker 继续沿用现有跨区移交。 [权威契约](../architecture/ownership.md)

@@ -51,6 +51,7 @@ func run(ctx context.Context, args []string) error {
 	maxVisible := flags.Int("max-visible", gateway.DefaultMaxEntities, "nearest authorized entities per session")
 	retainRegions := flags.Bool("retain-remote-regions", false, "retain shared remote regions for active mesh sessions")
 	npc := flags.Bool("npc", false, "spawn an NPC at the world center")
+	requireConditioned := flags.Bool("require-conditioned-strikes", false, "require mesh Workers to fence the attacker observation during Strike")
 	var diagnostics ops.Config
 	diagnostics.Bind(flags)
 	if err := flags.Parse(args); err != nil {
@@ -80,6 +81,7 @@ func run(ctx context.Context, args []string) error {
 	defer ops.CloseOnExit(capture.Close)
 	gameConfig := mmo.DefaultConfig()
 	gameConfig.AOIMaxEntities = *maxVisible
+	gameConfig.RequireConditionedStrikes = *requireConditioned
 	if *interval > 0 {
 		gameConfig.TickInterval = *interval
 	}
@@ -89,6 +91,9 @@ func run(ctx context.Context, args []string) error {
 		config, err := mesh.LoadConfig(*configPath)
 		if err != nil {
 			return err
+		}
+		if *requireConditioned && len(config.StoreEndpoints) == 0 {
+			return profile.ErrConditionedUnsupported
 		}
 		scope = gateway.MeshScope{World: config.World, Space: config.Space}
 		gameConfig.Bounds = config.Bounds

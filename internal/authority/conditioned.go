@@ -16,6 +16,10 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
+// ErrConditionedReadUnsupported means the store cannot provide the source,
+// current member and topology together in a bounded linearizable read.
+var ErrConditionedReadUnsupported = errors.New("conditioned source requires a coherent authority read")
+
 // ConditionedKey shares the ordinary command receipt namespace. Changing the
 // source anchor or the write changes the digest, including during a rollout.
 func ConditionedKey(id string, command entity.ConditionedCommand) (CommandKey, error) {
@@ -37,6 +41,9 @@ func ConditionedKey(id string, command entity.ConditionedCommand) (CommandKey, e
 // current member fence and topology. Only an active authoritative row may
 // authorize a subsequent conditioned write.
 func (s *Store) ObserveCommandSource(ctx context.Context, id foundation.EntityID) (entity.View, entity.ReadAnchor, error) {
+	if _, ok := s.kv.(authoritykv.ScopedStore); !ok {
+		return entity.View{}, entity.ReadAnchor{}, ErrConditionedReadUnsupported
+	}
 	for range 3 {
 		hint, err := s.Get(ctx, id)
 		if err != nil {
@@ -45,6 +52,9 @@ func (s *Store) ObserveCommandSource(ctx context.Context, id foundation.EntityID
 		reads := exactRead{kv: s.kv}
 		if err := reads.load(ctx, s.recordKey(id), s.memberKey(hint.Authority.Node), s.topologyKey()); err != nil {
 			return entity.View{}, entity.ReadAnchor{}, err
+		}
+		if len(reads.values) != 3 {
+			return entity.View{}, entity.ReadAnchor{}, ErrConditionedReadUnsupported
 		}
 		source, err := s.recordAt(ctx, reads.get, id)
 		if err != nil {
@@ -69,8 +79,9 @@ func (s *Store) ObserveCommandSource(ctx context.Context, id foundation.EntityID
 			return entity.View{}, entity.ReadAnchor{}, err
 		}
 		anchor := entity.ReadAnchor{Source: id, Scope: sha256.Sum256([]byte(s.prefix)), Revision: uint64(source.Revision),
-			Epoch: source.Authority.Epoch, Node: source.Authority.Node, MembershipRevision: uint64(member.Revision),
-			TopologyRevision: uint64(topology.revision)}
+			Epoch: source.Authority.Epoch, Node: source.Authority.Node, FenceDigest: sha256.Sum256([]byte(source.Fencing)),
+			MembershipRevision: uint64(member.Revision),
+			TopologyRevision:   uint64(topology.revision)}
 		return record.View(), anchor, nil
 	}
 	return entity.View{}, entity.ReadAnchor{}, ErrConflict
@@ -135,7 +146,8 @@ func (s *Store) CommitConditioned(ctx context.Context, actor mesh.Identity, expe
 	if err != nil {
 		return Record{}, false, err
 	}
-	if source.Revision != int64(a.Revision) || source.Authority.Epoch != a.Epoch || source.Authority.Node != a.Node {
+	if source.Revision != int64(a.Revision) || source.Authority.Epoch != a.Epoch || source.Authority.Node != a.Node ||
+		sha256.Sum256([]byte(source.Fencing)) != a.FenceDigest {
 		return Record{}, false, entity.ErrVersionConflict
 	}
 	sourceMember, err := s.conditionedSourceFence(ctx, reads.get, source, topology)

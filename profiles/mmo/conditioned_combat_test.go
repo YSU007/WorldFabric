@@ -65,6 +65,7 @@ func TestStrikeRejectsSourceChangeAndKeepsOriginalObservation(t *testing.T) {
 func TestStrikeReplaysConditionedReceiptAfterReplyLossAndRetreat(t *testing.T) {
 	ctx := context.Background()
 	cfg := mmoConfig()
+	cfg.RequireConditionedStrikes = true
 	_, local := localWorld(t, cfg.TickInterval)
 	replyLost := errors.New("lost successful conditioned reply")
 	calls := 0
@@ -112,5 +113,28 @@ func TestStrikeCanRequireConditionedRuntime(t *testing.T) {
 	}
 	if _, err := mmo.New(local, cfg); err != nil {
 		t.Fatalf("local kernel lacks conditioned settlement: %v", err)
+	}
+}
+
+func TestStrikeDefaultsToConditionedBuiltInLocal(t *testing.T) {
+	ctx := context.Background()
+	cfg := mmoConfig()
+	_, local := localWorld(t, cfg.TickInterval)
+	cfg.Visibility = func(observer, target entity.View) bool {
+		if err := local.Apply(ctx, "source-changed-after-observation", entity.Command{
+			Target: observer.ID, Kind: entity.Move, Vector: foundation.Vec2{X: 9},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return true
+	}
+	game := createGame(t, local, cfg)
+	source := join(t, game, "actor", foundation.Vec2{})
+	target := addNPC(t, game, "target", foundation.Vec2{X: 1})
+	if err := game.Strike(ctx, source, profile.StrikeRequest{ID: "built-in-local", Target: target}); !errors.Is(err, entity.ErrVersionConflict) {
+		t.Fatalf("default Local did not check authoritative source: %v", err)
+	}
+	if hp := readComponent(t, local, target, mmo.HealthKey); hp != "100" {
+		t.Fatalf("stale source changed health to %s", hp)
 	}
 }

@@ -22,7 +22,7 @@ import (
 func TestConditionedStrikeRoutesAndReplaysAfterPeerReplyLoss(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	game, source, fixture := durableMMOInputFixtureMode(t, ctx, authoritykv.NewMemory(), velocityInputMode{guarded: true, local: true})
+	game, source, fixture := durableMMOInputFixtureMode(t, ctx, authoritykv.NewMemory(), velocityInputMode{guarded: true, local: true, conditionedStrikes: true})
 	ingress, owner := fixture.nodes[0], fixture.nodes[1]
 	target, err := game.AddStaticNPC(ctx, "conditioned-peer", foundation.Vec2{X: 1})
 	if err != nil {
@@ -72,7 +72,7 @@ func TestConditionedStrikeRoutesAndReplaysAfterPeerReplyLoss(t *testing.T) {
 func TestConditionedStrikeMixedWorkerNeverFallsBack(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	game, source, fixture := durableMMOInputFixtureMode(t, ctx, authoritykv.NewMemory(), velocityInputMode{guarded: true, local: true})
+	game, source, fixture := durableMMOInputFixtureMode(t, ctx, authoritykv.NewMemory(), velocityInputMode{guarded: true, local: true, conditionedStrikes: true})
 	ingress, owner := fixture.nodes[0], fixture.nodes[1]
 	target, err := game.AddStaticNPC(ctx, "older-owner", foundation.Vec2{X: 1})
 	if err != nil {
@@ -130,5 +130,70 @@ func TestConditionedStrikeMixedWorkerNeverFallsBack(t *testing.T) {
 			ExpectedViewVersion: stored.State.ViewVersion, Component: entity.Component{Public: true, Data: []byte("0")}},
 	}); !errors.Is(err, entity.ErrVersionConflict) {
 		t.Fatalf("stale remote source permitted target commit: %v", err)
+	}
+}
+
+func TestStrikeDefaultsToLegacyCommandAcrossMixedWorker(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	game, source, fixture := durableMMOInputFixtureMode(t, ctx, authoritykv.NewMemory(), velocityInputMode{guarded: true, local: true})
+	ingress, owner := fixture.nodes[0], fixture.nodes[1]
+	target, err := game.AddStaticNPC(ctx, "legacy-peer", foundation.Vec2{X: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := ingress.http
+	client := *original
+	var conditioned, legacy atomic.Int32
+	client.Transport = guardedVelocityRelayTransport(func(r *http.Request) (*http.Response, error) {
+		switch r.URL.Path {
+		case mesh.RoutedConditionedApplyPath:
+			conditioned.Add(1)
+			recorder := httptest.NewRecorder()
+			http.NotFoundHandler().ServeHTTP(recorder, r)
+			return recorder.Result(), nil
+		case "/internal/v2/command":
+			legacy.Add(1)
+		}
+		return original.Transport.RoundTrip(r)
+	})
+	ingress.http = &client
+	if err := game.Strike(ctx, source, profile.StrikeRequest{ID: "legacy-peer", Target: target}); err != nil {
+		t.Fatalf("existing mixed Mesh strike regressed: %v", err)
+	}
+	stored := readTickMover(t, owner, target)
+	if legacy.Load() != 1 || conditioned.Load() != 0 || string(stored.State.Components[mmo.HealthKey].Data) != "90" {
+		t.Fatalf("default mixed Mesh selected the wrong write path: legacy=%d conditioned=%d target=%+v",
+			legacy.Load(), conditioned.Load(), stored)
+	}
+}
+
+func TestConditionedStrikeLeavesAttachedMemoryMeshCommandsAvailable(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	ingress, owner, config := testMesh(t)
+	source, err := ingress.Spawn(ctx, entity.Spec{Kind: mmo.KindPlayer, Position: foundation.Vec2{X: -1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := owner.Spawn(ctx, entity.Spec{Kind: mmo.KindNPC, Position: foundation.Vec2{X: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime, err := profilemesh.New(config, []string{ingress.member.Endpoint}, ingress.http)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := runtime.ObserveCommandSource(ctx, source.Entity); !errors.Is(err, profile.ErrConditionedUnsupported) {
+		t.Fatalf("directory-backed memory mesh supplied a durable proof: %v", err)
+	}
+	if err := mesh.Call(ctx, ingress.http, ingress.member.Endpoint, "/v1/apply", config.ClientToken, entity.Command{
+		Target: target.Entity, Kind: entity.SetComponent, Key: mmo.HealthKey,
+		Component: entity.Component{Public: true, Data: []byte("90")},
+	}, nil); err != nil {
+		t.Fatalf("existing memory Mesh command path regressed: %v", err)
+	}
+	if view, found := owner.space.Snapshot(target.Entity); !found || string(view.Components[mmo.HealthKey].Data) != "90" {
+		t.Fatalf("existing memory Mesh command failed authoritative mutation: %+v", view)
 	}
 }

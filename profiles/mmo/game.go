@@ -60,7 +60,8 @@ type Config struct {
 	MaxHealth      uint64
 	// StrikeHistory bounds the retained operation ledger for one joined player.
 	StrikeHistory int
-	// RequireConditionedStrikes rejects runtimes without authoritative source settlement.
+	// RequireConditionedStrikes requires authoritative source settlement.
+	// The built-in in-process runtime provides it even when this is false.
 	RequireConditionedStrikes bool
 	Visibility                Visibility
 }
@@ -106,9 +107,14 @@ func New(runtime profile.Runtime, conf Config) (*Game, error) {
 	if conf.Visibility == nil {
 		conf.Visibility = defaultVisibility
 	}
-	conditioned, _ := runtime.(profile.ConditionedRuntime)
-	if conf.RequireConditionedStrikes && conditioned == nil {
-		return nil, profile.ErrConditionedUnsupported
+	var conditioned profile.ConditionedRuntime
+	if conf.RequireConditionedStrikes {
+		conditioned, _ = runtime.(profile.ConditionedRuntime)
+		if conditioned == nil {
+			return nil, profile.ErrConditionedUnsupported
+		}
+	} else if local, ok := runtime.(*profile.Local); ok {
+		conditioned = local
 	}
 	system, _ := runtime.(profile.SystemRuntime)
 	return &Game{runtime: runtime, conditioned: conditioned, system: system, config: conf, players: make(map[foundation.EntityID]*player),

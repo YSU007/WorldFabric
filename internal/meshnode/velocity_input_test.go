@@ -388,13 +388,14 @@ func BenchmarkDurableMMOVelocityInput(b *testing.B) {
 }
 
 type velocityInputMode struct {
-	name            string
-	local           bool
-	dualIngress     bool
-	ownerHint       bool
-	guarded         bool
-	coldGuardHint   bool
-	observeResponse func(*http.Request, *http.Response)
+	name               string
+	local              bool
+	dualIngress        bool
+	ownerHint          bool
+	guarded            bool
+	coldGuardHint      bool
+	conditionedStrikes bool
+	observeResponse    func(*http.Request, *http.Response)
 }
 
 type profileHintTestTransport struct {
@@ -448,7 +449,9 @@ func durableMMOInputFixtureMode(tb testing.TB, ctx context.Context, kv authority
 		// View+Apply entry point.
 		gameRuntime = struct{ profile.Runtime }{runtime}
 	}
-	game, err := mmo.New(gameRuntime, mmo.DefaultConfig())
+	gameConfig := mmo.DefaultConfig()
+	gameConfig.RequireConditionedStrikes = mode.conditionedStrikes
+	game, err := mmo.New(gameRuntime, gameConfig)
 	if err != nil {
 		tb.Fatal(err)
 	}

@@ -21,6 +21,10 @@ func (n *Node) conditionedHandlers(mux *http.ServeMux) {
 			return
 		}
 		view, anchor, err := n.store.ObserveCommandSource(r.Context(), request.ID)
+		if errors.Is(err, authority.ErrConditionedReadUnsupported) {
+			mesh.WriteError(w, http.StatusNotImplemented, mesh.ConditionedUnsupportedCode, err.Error())
+			return
+		}
 		writeResult(w, mesh.ConditionedSource{View: view, Anchor: anchor}, err)
 	})
 	mux.HandleFunc("POST "+mesh.ConditionedApplyPath, func(w http.ResponseWriter, r *http.Request) {

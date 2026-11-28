@@ -163,6 +163,11 @@ func testConditionedReplyLoss(t *testing.T, backend revisionedConditionBackend) 
 		!errors.Is(err, entity.ErrVersionConflict) {
 		t.Fatalf("stale pre-handoff source reused for a new operation: %t %v", replayed, err)
 	}
+	changedFence := command
+	changedFence.Source.FenceDigest[0] ^= 1
+	if _, _, err := s.CommitConditioned(ctx, targetOwner, target, "single", changedFence); !errors.Is(err, ErrOperationConflict) {
+		t.Fatalf("same ID with changed source fencing digest escaped the original receipt: %v", err)
+	}
 	fresh := sourceCondition(t, s, storedRecord(t, s, source.Authority.Entity), committed)
 	if _, _, err := s.CommitConditioned(ctx, targetOwner, target, "single", fresh); !errors.Is(err, ErrOperationConflict) {
 		t.Fatalf("same ID replaced immutable source or write: %v", err)
@@ -181,6 +186,7 @@ func TestConditionedValidationAndLegacyReceiptCollision(t *testing.T) {
 	for name, tamper := range map[string]func(*entity.ConditionedCommand){
 		"same source and target": func(value *entity.ConditionedCommand) { value.Source.Source = target.Authority.Entity },
 		"another scope":          func(value *entity.ConditionedCommand) { value.Source.Scope[1] ^= 1 },
+		"no fence digest":        func(value *entity.ConditionedCommand) { value.Source.FenceDigest = [32]byte{} },
 		"no member":              func(value *entity.ConditionedCommand) { value.Source.MembershipRevision = 0 },
 		"no source revision":     func(value *entity.ConditionedCommand) { value.Source.Revision = 0 },
 		"revision overflow":      func(value *entity.ConditionedCommand) { value.Source.Revision = math.MaxUint64 },
@@ -211,16 +217,66 @@ func TestConditionedValidationAndLegacyReceiptCollision(t *testing.T) {
 	}
 }
 
-func TestConditionedWorksWithPointReadsAndSharedMember(t *testing.T) {
+func TestConditionedProofRequiresCoherentReadAndCommitAllowsPointReads(t *testing.T) {
 	ctx := context.Background()
-	kv := &testKV{Store: authoritykv.NewMemory()}
-	s, owner, _ := setupTopology(t, kv)
+	memory := authoritykv.NewMemory()
+	s, owner, _ := setupTopology(t, memory)
 	source := createAt(t, s, owner, 2)
 	target := createAt(t, s, owner, 3)
 	command := sourceCondition(t, s, source, target)
-	next, replayed, err := s.CommitConditioned(ctx, owner, target, "same-owner", command)
+	pointOnly, err := New(&testKV{Store: memory}, "test/world")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := pointOnly.ObserveCommandSource(ctx, source.Authority.Entity); !errors.Is(err, ErrConditionedReadUnsupported) {
+		t.Fatalf("point-only store supplied a coherent source proof: %v", err)
+	}
+	next, replayed, err := pointOnly.CommitConditioned(ctx, owner, target, "same-owner", command)
 	if err != nil || replayed || next.State.Position != (foundation.Vec2{X: 3}) ||
 		string(next.State.Components["result"].Data) != "settled" {
 		t.Fatalf("same-member conditioned point path: %+v %t %v", next, replayed, err)
+	}
+}
+
+func TestConditionedAnchorRejectsIndependentBackendWithAlignedRevisions(t *testing.T) {
+	ctx := context.Background()
+	old, oldSourceOwner, oldTargetOwner := setupTopology(t, authoritykv.NewMemory())
+	oldSource := createAt(t, old, oldSourceOwner, 2)
+	oldTarget := createAt(t, old, oldTargetOwner, 12)
+	condition := sourceCondition(t, old, oldSource, oldTarget)
+
+	fresh, freshSourceOwner, freshTargetOwner := setupTopology(t, authoritykv.NewMemory())
+	freshSource := createAt(t, fresh, freshSourceOwner, 2)
+	freshTarget := createAt(t, fresh, freshTargetOwner, 12)
+	freshCondition := sourceCondition(t, fresh, freshSource, freshTarget)
+	freshDigest := freshCondition.Source.FenceDigest
+	freshCondition.Source.FenceDigest = condition.Source.FenceDigest
+	if !reflect.DeepEqual(condition, freshCondition) || condition.Source.FenceDigest == freshDigest {
+		t.Fatalf("independent fixtures fail to isolate the canonical fence digest: %+v %+v", condition, freshCondition)
+	}
+	if _, replayed, err := fresh.CommitConditioned(ctx, freshTargetOwner, freshTarget, "old-backend", condition); replayed ||
+		!errors.Is(err, entity.ErrVersionConflict) {
+		t.Fatalf("another backend with aligned revisions accepted old source: %t %v", replayed, err)
+	}
+	if stored := storedRecord(t, fresh, freshTarget.Authority.Entity); stored.Revision != freshTarget.Revision {
+		t.Fatalf("rejected scope changed target state: %+v", stored)
+	}
+	freshCondition.Source.FenceDigest = freshDigest
+	next, replayed, err := fresh.CommitConditioned(ctx, freshTargetOwner, freshTarget, "fresh-backend", freshCondition)
+	if err != nil || replayed || string(next.State.Components["result"].Data) != "settled" {
+		t.Fatalf("fresh source observation failed: %+v %t %v", next, replayed, err)
+	}
+}
+
+func TestConditionedObservationRejectsReadLimitWithoutPointFallback(t *testing.T) {
+	ctx := context.Background()
+	kv := &handoffKV{Memory: authoritykv.NewMemory()}
+	s, owner, _ := setupTopology(t, kv)
+	source := createAt(t, s, owner, 2)
+	kv.batchError = authoritykv.ErrReadLimit
+	kv.pointReads = 0
+	if _, _, err := s.ObserveCommandSource(ctx, source.Authority.Entity); !errors.Is(err, ErrConditionedReadUnsupported) ||
+		kv.pointReads != 1 {
+		t.Fatalf("oversize coherent read fell back to additional point reads: %d %v", kv.pointReads, err)
 	}
 }

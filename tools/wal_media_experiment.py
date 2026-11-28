@@ -114,7 +114,7 @@ def stage_fixture(src, root, etcd, *, extra_commands=None):
 
 
 def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, troop_parallelism=0,
-                      event_work_marker_departures=False, *, event_timer_work_cache=False):
+                      event_work_marker_departures=False, *, event_timer_work_cache=False, durable_event_timer_transfer=False):
     if event_timer_work_cache and not event_work_marker_delta:
         raise ValueError("--event-timer-work-cache requires --event-work-marker-delta")
     static, troops, timeout = SLG_SIZES[size]
@@ -138,14 +138,18 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
         args.append("--event-work-marker-departures")
     if event_timer_work_cache:
         args.append("--event-timer-work-cache")
+    if durable_event_timer_transfer:
+        args.append("--durable-event-timer-transfer")
     return args
 
 
 def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backend_bytes=None,
              slg_size=None, work_cache_rows=0, event_work_marker_delta=False, troop_parallelism=0,
-             event_work_marker_departures=False, event_timer_work_cache=False):
+             event_work_marker_departures=False, event_timer_work_cache=False, durable_event_timer_transfer=False):
     if event_timer_work_cache and (mode != "durable-slg" or not event_work_marker_delta):
         raise ValueError("--event-timer-work-cache requires durable-slg and --event-work-marker-delta")
+    if durable_event_timer_transfer and mode != "durable-slg":
+        raise ValueError("--durable-event-timer-transfer requires durable-slg")
     evidence = root / label
     evidence.mkdir(mode=0o700)
     memory = label.startswith("B")
@@ -190,7 +194,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
     if mode == "durable-slg":
         scenario, workers = "slg", str(SLG_WORKERS)
         args = slg_capacity_args(slg_size, work_cache_rows, event_work_marker_delta, troop_parallelism,
-                                 event_work_marker_departures, event_timer_work_cache=event_timer_work_cache)
+                                 event_work_marker_departures, event_timer_work_cache=event_timer_work_cache,
+                                 durable_event_timer_transfer=durable_event_timer_transfer)
         _, _, bot_timeout = SLG_SIZES[slg_size]
     if retention_seconds is not None:
         args.extend(("--etcd-retention-seconds", str(retention_seconds)))
@@ -240,6 +245,8 @@ def main():
                         help="enable exact departure marker proof with the SLG marker delta")
     parser.add_argument("--event-timer-work-cache", action="store_true",
                         help="reuse verified timer rows for durable-slg with --event-work-marker-delta")
+    parser.add_argument("--durable-event-timer-transfer", action="store_true",
+                        help="enable direct due timer transfers for durable-slg")
     parser.add_argument("--slg-troop-parallelism", type=int, choices=range(1, 33), default=0, metavar="1–32",
                         help="opt into phased troop dispatch at this width for durable-slg")
     parser.add_argument("--etcd-retention-seconds", type=int, help="periodic history retention for every voter")
@@ -255,6 +262,8 @@ def main():
         parser.error("--event-work-marker-departures requires --event-work-marker-delta")
     if args.event_timer_work_cache and (not args.slg_size or not args.event_work_marker_delta):
         parser.error("--event-timer-work-cache requires durable-slg and --event-work-marker-delta")
+    if args.durable_event_timer_transfer and not args.slg_size:
+        parser.error("--durable-event-timer-transfer requires durable-slg")
     if args.slg_troop_parallelism and not args.slg_size:
         parser.error("--slg-troop-parallelism requires durable-slg")
     if args.etcd_retention_seconds is not None and args.etcd_retention_seconds <= 0:
@@ -273,7 +282,8 @@ def main():
                  work_cache_rows=args.work_cache_rows, event_work_marker_delta=args.event_work_marker_delta,
                  troop_parallelism=args.slg_troop_parallelism,
                  event_work_marker_departures=args.event_work_marker_departures,
-                 event_timer_work_cache=args.event_timer_work_cache)
+                 event_timer_work_cache=args.event_timer_work_cache,
+                 durable_event_timer_transfer=args.durable_event_timer_transfer)
 
 
 if __name__ == "__main__":

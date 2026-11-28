@@ -60,18 +60,22 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                 self.assertIn("--event-timer-work-cache requires --scenarios slg and --event-work-marker-delta", stderr.getvalue())
                 self.assertFalse(output.exists())
 
-    def test_bitmap_flag_reaches_only_the_slg_bot(self):
-        @contextmanager
-        def worker(_command, _log):
-            yield object()
-
+    def test_flags_reach_only_the_slg_bot_and_worker(self):
         for enabled in (False, True):
             with self.subTest(enabled=enabled), TemporaryDirectory() as tmp:
                 commands = []
+                configs = []
                 output = Path(tmp) / "out"
                 args = ["capacity", "--output", str(output), "--workers", "1", "--scenarios", "mmo", "slg"]
                 if enabled:
-                    args.append("--slg-chunk-coverage")
+                    args.extend(("--slg-chunk-coverage", "--durable-event-timer-transfer"))
+
+                @contextmanager
+                def worker(command, _log):
+                    path = Path(command[command.index("-mesh") + 1])
+                    configs.append(json.loads(path.read_text()))
+                    self.assertIn("-store", command)
+                    yield object()
 
                 def run(command, **kwargs):
                     if "stdout" in kwargs:
@@ -90,14 +94,26 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                 self.assertEqual([cmd[cmd.index("-scenario")+1] for cmd in commands], ["mmo", "slg"])
                 self.assertNotIn("-slg-chunk-coverage", commands[0])
                 self.assertEqual("-slg-chunk-coverage" in commands[1], enabled)
+                flag = "durable_event_timer_transfer"
+                self.assertEqual([config["simulation_mode"] for config in configs], ["hybrid", "event"])
+                self.assertNotIn(flag, configs[0])
+                self.assertEqual(flag in configs[1], enabled)
+                mmo = (output / "mmo-1" / "report.json").read_text()
+                slg = (output / "slg-1" / "report.json").read_text()
+                self.assertEqual(mmo, "{}\n")
+                if enabled:
+                    self.assertEqual(json.loads(slg), {flag: True})
+                else:
+                    self.assertEqual(slg, "{}\n")
 
-    def test_bitmap_flag_requires_an_slg_scenario(self):
-        with TemporaryDirectory() as tmp:
-            output = Path(tmp) / "out"
-            args = ["capacity", "--output", str(output), "--scenarios", "mmo", "--slg-chunk-coverage"]
-            stderr = StringIO()
-            with patch("sys.argv", args), redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
-                capacity.main()
-            self.assertEqual(raised.exception.code, 2)
-            self.assertIn("slg-chunk-coverage requires an SLG scenario", stderr.getvalue())
-            self.assertFalse(output.exists())
+    def test_flags_require_an_slg_scenario(self):
+        for flag in ("--slg-chunk-coverage", "--durable-event-timer-transfer"):
+            with self.subTest(flag=flag), TemporaryDirectory() as tmp:
+                output = Path(tmp) / "out"
+                args = ["capacity", "--output", str(output), "--scenarios", "mmo", flag]
+                stderr = StringIO()
+                with patch("sys.argv", args), redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+                    capacity.main()
+                self.assertEqual(raised.exception.code, 2)
+                self.assertIn(f"{flag[2:]} requires an SLG scenario", stderr.getvalue())
+                self.assertFalse(output.exists())

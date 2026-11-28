@@ -33,9 +33,10 @@ var (
 // Etcd uses the official v3 JSON gateway. Its endpoints must belong to the
 // same etcd cluster. A supplied transport must not retry transmitted POSTs.
 type Etcd struct {
-	endpoints []string
-	client    *http.Client
-	next      atomic.Uint64
+	endpoints  []string
+	client     *http.Client
+	next       atomic.Uint64
+	readLeader atomic.Pointer[leaderReadPreference]
 }
 
 func NewEtcd(endpoints []string, client *http.Client) (*Etcd, error) {
@@ -203,12 +204,13 @@ func (e *Etcd) readRange(ctx context.Context, request rangeRequest) (rangeRespon
 		return rangeResponse{}, err
 	}
 	start := e.next.Add(1) - 1
+	preferred := e.preferredReadIndex()
 	var failures []error
 	for i := range e.endpoints {
 		if err := ctx.Err(); err != nil {
 			return rangeResponse{}, err
 		}
-		endpoint := e.endpoint(start, i)
+		endpoint := e.readEndpoint(start, i, preferred)
 		raw, err := e.post(ctx, endpoint, rangePath, body)
 		if err == nil {
 			var page rangeResponse
@@ -406,12 +408,13 @@ func (e *Etcd) readTxn(ctx context.Context, request txnRequest, decode func([]by
 		return err
 	}
 	start := e.next.Add(1) - 1
+	preferred := e.preferredReadIndex()
 	failures := []error{ErrUnavailable}
 	for i := range e.endpoints {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		raw, err := e.post(ctx, e.endpoint(start, i), txnPath, body)
+		raw, err := e.post(ctx, e.readEndpoint(start, i, preferred), txnPath, body)
 		if err == nil {
 			err = decode(raw)
 			if err == nil || errors.Is(err, ErrReadMissing) || errors.Is(err, ErrReadLimit) {

@@ -29,7 +29,7 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, output, diagnostics io.Writer) error {
-	const usage = "usage: worldctl (journal | reserve-entity-ids | inspect-migration | inspect-operations) -world WORLD -space SPACE -store URL[,URL]"
+	const usage = "usage: worldctl (journal | reserve-entity-ids | inspect-migration | inspect-operations | inspect-placement) -world WORLD -space SPACE -store URL[,URL]"
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
@@ -56,6 +56,8 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	case "inspect-migration":
 		flags.Uint64Var(&id, "entity", 0, "entity ID in decimal")
 		flags.StringVar(&migrationID, "migration", "", "exact migration ID")
+	case "inspect-placement":
+		flags.Uint64Var(&id, "entity", 0, "entity ID in decimal")
 	case "inspect-operations":
 		flags.Uint64Var(&id, "entity", 0, "entity ID in decimal")
 		flags.Func("operation", "exact command ID (repeatable)", func(value string) error {
@@ -86,7 +88,8 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	if flags.NArg() != 0 || *world == "" || *space == "" || after.Revision < 0 || invalidCursor || *timeout <= 0 ||
 		(subcommand == "reserve-entity-ids" && floor == 0) ||
 		(subcommand == "inspect-migration" && (id == 0 || migrationID == "")) ||
-		(subcommand == "inspect-operations" && (id == 0 || len(operationIDs) == 0)) {
+		(subcommand == "inspect-operations" && (id == 0 || len(operationIDs) == 0)) ||
+		(subcommand == "inspect-placement" && id == 0) {
 		return errors.New("invalid worldctl arguments")
 	}
 	kv, err := authoritykv.NewEtcd(strings.Split(*endpoints, ","), nil)
@@ -101,6 +104,26 @@ func run(ctx context.Context, args []string, output, diagnostics io.Writer) erro
 	defer cancel()
 	encoder := json.NewEncoder(output)
 	switch subcommand {
+	case "inspect-placement":
+		record, placement, err := store.GetActivePlacement(ctx, foundation.EntityID(id))
+		if err != nil {
+			return err
+		}
+		return encoder.Encode(struct {
+			Entity           foundation.EntityID `json:"entity"`
+			OwnerNode        foundation.NodeID   `json:"owner_node"`
+			OwnerCell        foundation.CellID   `json:"owner_cell"`
+			Epoch            foundation.Epoch    `json:"epoch"`
+			RecordRevision   int64               `json:"record_revision"`
+			Deleted          bool                `json:"deleted"`
+			SpatialCell      foundation.CellID   `json:"spatial_cell,omitempty"`
+			GeometryVersion  uint64              `json:"geometry_version,omitempty"`
+			TopologyRevision int64               `json:"topology_revision,omitempty"`
+		}{
+			Entity: record.Authority.Entity, OwnerNode: record.Authority.Node, OwnerCell: record.Authority.Cell,
+			Epoch: record.Authority.Epoch, RecordRevision: record.Revision, Deleted: record.Deleted,
+			SpatialCell: placement.Cell, GeometryVersion: placement.GeometryVersion, TopologyRevision: placement.TopologyRevision,
+		})
 	case "inspect-operations":
 		status, err := store.InspectOperations(ctx, foundation.EntityID(id), operationIDs)
 		if err != nil {

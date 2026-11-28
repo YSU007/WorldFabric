@@ -23,7 +23,7 @@ func operationArgs(endpoint string, flags ...string) []string {
 	return append([]string{"inspect-operations", "-world", "test", "-space", "overworld", "-store", endpoint}, flags...)
 }
 
-func TestRunInspectOperationsReadsOneTransactionAndRedacts(t *testing.T) {
+func TestRunInspectionReadsOneTransactionAndRedacts(t *testing.T) {
 	const id = 42
 	position, velocity := foundation.Vec2{X: 2, Y: -1}, foundation.Vec2{X: 0.5, Y: -2}
 	component := entity.Component{Data: []byte("private component bytes")}
@@ -77,11 +77,14 @@ func TestRunInspectOperationsReadsOneTransactionAndRedacts(t *testing.T) {
 			responses[i].Range.Rows = []wireRow{row}
 		}
 	}
-	reply := encode(struct {
-		Header    map[string]string   `json:"header"`
-		Succeeded bool                `json:"succeeded"`
-		Responses []responseOperation `json:"responses"`
-	}{Header: map[string]string{"revision": "13"}, Succeeded: true, Responses: responses})
+	reply := func(count int) []byte {
+		return encode(struct {
+			Header    map[string]string   `json:"header"`
+			Succeeded bool                `json:"succeeded"`
+			Responses []responseOperation `json:"responses"`
+		}{Header: map[string]string{"revision": "13"}, Succeeded: true, Responses: responses[:count]})
+	}
+	operationReply, placementReply := reply(len(rows)), reply(2)
 	var calls atomic.Int64
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
@@ -90,7 +93,7 @@ func TestRunInspectOperationsReadsOneTransactionAndRedacts(t *testing.T) {
 			Success []map[string]map[string][]byte `json:"success"`
 		}
 		if r.Method != http.MethodPost || r.URL.Path != "/v3/kv/txn" || json.NewDecoder(r.Body).Decode(&request) != nil ||
-			len(request.Compare) != 0 || len(request.Success) != len(rows) {
+			len(request.Compare) != 0 || (len(request.Success) != len(rows) && len(request.Success) != 2) {
 			t.Error("expected one read-only transaction")
 			http.Error(w, "wrong transaction", http.StatusBadRequest)
 			return
@@ -103,7 +106,11 @@ func TestRunInspectOperationsReadsOneTransactionAndRedacts(t *testing.T) {
 				return
 			}
 		}
-		_, _ = w.Write(reply)
+		response := operationReply
+		if len(request.Success) == 2 {
+			response = placementReply
+		}
+		_, _ = w.Write(response)
 	}))
 	defer server.Close()
 	var output bytes.Buffer
@@ -121,6 +128,18 @@ func TestRunInspectOperationsReadsOneTransactionAndRedacts(t *testing.T) {
 	var actual, expected any
 	if json.Unmarshal(output.Bytes(), &actual) != nil || json.Unmarshal([]byte(want), &expected) != nil || !reflect.DeepEqual(actual, expected) {
 		t.Fatalf("unexpected evidence or fields: %s", output.String())
+	}
+	output.Reset()
+	err = run(context.Background(), []string{"inspect-placement", "-world", "test", "-space", "overworld",
+		"-store", server.URL, "-entity", "42"}, &output, io.Discard)
+	if err != nil || calls.Load() != 2 {
+		t.Fatalf("placement inspection returned %v after %d total calls", err, calls.Load())
+	}
+	want = `{"entity":42,"owner_node":"worker-1","owner_cell":"west","epoch":3,"record_revision":12,"deleted":false,
+		"spatial_cell":"west","geometry_version":2,"topology_revision":11}`
+	if json.Unmarshal(output.Bytes(), &actual) != nil || json.Unmarshal([]byte(want), &expected) != nil ||
+		!reflect.DeepEqual(actual, expected) {
+		t.Fatalf("unexpected placement evidence or fields: %s", output.String())
 	}
 }
 

@@ -69,7 +69,7 @@ func TestNativeTLSMeshSurvivesEtcdLeaderLoss(t *testing.T) {
 		t.Fatalf("multi-host sample mesh is not loadable: %v", err)
 	}
 
-	addresses := authorityAddresses(t, 12)
+	addresses := authorityAddresses(t, 14)
 	authorityCA := newDeploymentCA(t, "native-authority-api")
 	raftCA := newDeploymentCA(t, "native-authority-raft")
 	meshCA := newDeploymentCA(t, "native-mesh-https")
@@ -129,8 +129,9 @@ func TestNativeTLSMeshSurvivesEtcdLeaderLoss(t *testing.T) {
 	requireWrongTLSName(t, ctx, storeClient, endpoints[0])
 
 	storeURLs := strings.Join(endpoints, ",")
-	workerURL := make(map[string]string, 2)
-	for i, name := range []string{"west", "east"} {
+	workerURL := make(map[string]string, 3)
+	workers := make(map[string]*serviceProcess, 3)
+	for i, name := range []string{"west", "east", "spare-west"} {
 		api, ops := addresses[6+i*2], addresses[7+i*2]
 		workerURL[name] = "https://" + api
 		leaf := meshCA.issue(t, name+"-native", x509.ExtKeyUsageServerAuth)
@@ -141,6 +142,7 @@ func TestNativeTLSMeshSurvivesEtcdLeaderLoss(t *testing.T) {
 			"-mesh", configPath, "-node", name, "-listen", api, "-advertise", workerURL[name], "-ops-listen", ops,
 			"-tls-cert-file", cert, "-tls-key-file", key, "-peer-ca-file", meshCAFile,
 			"-store", storeURLs, "-store-ca-file", authorityCAFile, "-store-cert-file", storeCert, "-store-key-file", storeKey)
+		workers[name] = worker
 		waitHealthy(t, ctx, name+" native HTTPS", apiClient, workerURL[name], worker)
 		waitFor(t, ctx, name+" ready through native HTTPS", func(probeCtx context.Context) error {
 			request, err := http.NewRequestWithContext(probeCtx, http.MethodGet, workerURL[name]+"/readyz", nil)
@@ -161,15 +163,15 @@ func TestNativeTLSMeshSurvivesEtcdLeaderLoss(t *testing.T) {
 		requireWrongTLSName(t, ctx, apiClient, workerURL[name])
 	}
 	west, east := workerURL["west"], workerURL["east"]
-	cluster := &authorityCluster{t: t, ctx: ctx, config: config, client: apiClient}
-	gatewayURL := "https://" + addresses[10]
-	gatewayOps := "https://" + addresses[11]
+	cluster := &authorityCluster{t: t, ctx: ctx, config: config, client: apiClient, west: west, east: east}
+	gatewayURL := "https://" + addresses[12]
+	gatewayOps := "https://" + addresses[13]
 	gatewayCert, gatewayKey := writeDeploymentIdentity(t, work, "gateway-native",
 		meshCA.issue(t, "gateway-native", x509.ExtKeyUsageServerAuth))
 	const joinToken = "isolated-native-https-join"
 	joinPath := writeDeploymentFile(t, work, "join-token", []byte(joinToken+"\n"))
 	process := startService(t, work, "gateway-native", filepath.Join(work, "gatewayd"),
-		"-mesh", configPath, "-worlds", west+","+east, "-listen", addresses[10], "-ops-listen", addresses[11],
+		"-mesh", configPath, "-worlds", west+","+east, "-listen", addresses[12], "-ops-listen", addresses[13],
 		"-tls-cert-file", gatewayCert, "-tls-key-file", gatewayKey, "-peer-ca-file", meshCAFile,
 		"-join-token-file", joinPath, "-max-sessions", "1")
 	waitHealthy(t, ctx, "native HTTPS Gateway", apiClient, gatewayURL, process)
@@ -183,6 +185,9 @@ func TestNativeTLSMeshSurvivesEtcdLeaderLoss(t *testing.T) {
 		t.Fatal("Gateway failed to establish a durable session")
 	}
 	requireNativeTLSMetrics(t, ctx, apiClient, gatewayOps, "dwe_gateway_sessions 1")
+	input := func(ctx context.Context, request profile.InputRequest) error {
+		return mesh.Call(ctx, apiClient, gatewayURL, "/v1/input", session.Token, request, nil)
+	}
 
 	var ack, positionSequence uint64
 	observe := func(expect func(gateway.PositionUpdate) bool) gateway.PositionUpdate {
@@ -294,13 +299,14 @@ func TestNativeTLSMeshSurvivesEtcdLeaderLoss(t *testing.T) {
 	const inputID = "native-https-after-leader"
 	request := profile.InputRequest{ID: inputID, Velocity: foundation.Vec2{X: 3}}
 	waitFor(t, ctx, "original Gateway session writes after leader loss", func(probeCtx context.Context) error {
-		return mesh.Call(probeCtx, apiClient, gatewayURL, "/v1/input", session.Token, request, nil)
+		return input(probeCtx, request)
 	})
 	resumed := observe(func(update gateway.PositionUpdate) bool {
 		return update.Position.X > 8 && update.Version > crossed.Version
 	})
-	newID := fmt.Sprintf("command:mmo:%x", sha256.Sum256([]byte(fmt.Sprintf("input:%d:%s", session.Entity, inputID))))
-	after := inspect(strings.Join(survivors, ","), movedID, newID)
+	newID := nativeTLSInputReceipt(session.Entity, inputID)
+	survivorURLs := strings.Join(survivors, ",")
+	after := inspect(survivorURLs, movedID, newID)
 	fresh := after.Receipts[1]
 	if after.Node != "east" || after.Cell != "east" || after.Epoch != moved.Epoch || after.Position.X < resumed.Position.X ||
 		after.Velocity != request.Velocity || after.Receipts[0] != receipt || fresh.ID != newID || !fresh.Found ||
@@ -316,6 +322,13 @@ func TestNativeTLSMeshSurvivesEtcdLeaderLoss(t *testing.T) {
 	t.Logf("native TLS cluster=%d leader=%d -> %d, entity %d west/%d -> east/%d, original Gateway sequence=%d, retained/new receipt revisions=%d/%d",
 		leader.clusterID, leader.memberID, afterElection.memberID, session.Entity, source.Authority.Epoch, moved.Epoch,
 		positionSequence, receipt.Revision, fresh.Revision)
+	verifyNativeTLSStandby(cluster, store, session.Entity, workers["west"], workerURL["spare-west"], after.Receipts, input, observe,
+		func(receiptIDs ...string) authority.OperationInspection { return inspect(survivorURLs, receiptIDs...) }, &positionSequence)
+	requireNativeTLSMetrics(t, ctx, apiClient, gatewayOps, "dwe_gateway_sessions 1")
+}
+
+func nativeTLSInputReceipt(id foundation.EntityID, input string) string {
+	return fmt.Sprintf("command:mmo:%x", sha256.Sum256([]byte(fmt.Sprintf("input:%d:%s", id, input))))
 }
 
 func requireRejectedTLSRole(t *testing.T, ctx context.Context, address string, ca deploymentCA, forbidden tls.Certificate) {

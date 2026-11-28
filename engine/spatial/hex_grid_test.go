@@ -199,3 +199,53 @@ func TestHexGridRandomMutationQueriesMatchIndependentScan(t *testing.T) {
 		}
 	}
 }
+
+func FuzzHexGridClosedRange(f *testing.F) {
+	f.Add(1.0, float64(maxHexScaledCoordinate), -float64(maxHexScaledCoordinate), uint8(3))
+	f.Add(2.0, -math.Sqrt(3), 0.0, uint8(2))
+	f.Add(math.SmallestNonzeroFloat64, math.MaxFloat64, -math.MaxFloat64, uint8(3))
+	f.Add(math.MaxFloat64, math.SmallestNonzeroFloat64, 0.0, uint8(0))
+	f.Fuzz(func(t *testing.T, size, x, y float64, edges uint8) {
+		grid, err := NewHexGrid(size)
+		if err != nil || !(foundation.Vec2{X: x, Y: y}).Valid() {
+			return
+		}
+		neighbors := func(axis float64) [3]float64 {
+			return [3]float64{
+				max(-math.MaxFloat64, math.Nextafter(axis, math.Inf(-1))),
+				axis,
+				min(math.MaxFloat64, math.Nextafter(axis, math.Inf(1))),
+			}
+		}
+		xs, ys := neighbors(x), neighbors(y)
+		bounds := foundation.Bounds{
+			Min: foundation.Vec2{X: xs[1-(edges&1)], Y: ys[1-((edges>>1)&1)]},
+			Max: foundation.Vec2{X: xs[1+((edges>>2)&1)], Y: ys[1+((edges>>3)&1)]},
+		}
+		var want []foundation.EntityID
+		var id foundation.EntityID
+		insert := func(p foundation.Vec2) {
+			t.Helper()
+			id++
+			if err := grid.Insert(id, p); err != nil {
+				t.Fatal(err)
+			}
+			if p.X >= bounds.Min.X && p.X <= bounds.Max.X && p.Y >= bounds.Min.Y && p.Y <= bounds.Max.Y {
+				want = append(want, id)
+			}
+		}
+		for _, px := range xs {
+			for _, py := range ys {
+				insert(foundation.Vec2{X: px, Y: py})
+			}
+		}
+		for i := range 64 {
+			insert(foundation.Vec2{X: float64(i), Y: float64(i)})
+		}
+		got := grid.Query(nil, bounds)
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Fatalf("size=%g bounds=%+v: got %v, want %v", size, bounds, got, want)
+		}
+	})
+}

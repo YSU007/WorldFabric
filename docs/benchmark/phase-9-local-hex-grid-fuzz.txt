@@ -1,0 +1,8 @@
+fuzz: elapsed: 0s, gathering baseline coverage: 0/4 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 4/4 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 103198 (34362/sec), new interesting: 46 (total: 50)
+fuzz: elapsed: 6s, execs: 206142 (34340/sec), new interesting: 47 (total: 51)
+fuzz: elapsed: 9s, execs: 313132 (35672/sec), new interesting: 47 (total: 51)
+fuzz: elapsed: 10s, execs: 351504 (35436/sec), new interesting: 47 (total: 51)
+PASS
+ok  	distributed_world_engine/engine/spatial	10.764s

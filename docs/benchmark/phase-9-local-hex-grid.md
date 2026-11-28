@@ -9,6 +9,8 @@
 
 每个索引执行五轮，每轮 1,000 次查询。结果已用两种方式验证。HexGrid 用于需要六边形分桶的本地 Profile，此矩形负载的默认索引仍为 Grid。 [原始输出](phase-9-local-hex-grid-native.txt) · [配置和语义](../architecture/local-multi-cell.md)
 
+模糊测试在桶边界及坐标快速路径上限附近将查询和原始点逐项比较。 [模糊测试输出](phase-9-local-hex-grid-fuzz.txt)
+
 ~~~sh
 go test ./engine/spatial -run '^$' -bench '^Benchmark(Grid|HexGrid)Query$' -benchtime=1000x -count=5
 ~~~

@@ -9,7 +9,7 @@
 | [MMOKiT](reference-mmokit.md) | MIT | 仅研究设计 |
 | [Mirror](reference-mirror.md) | MIT | 仅研究设计 |
 
-引擎代码独立实现，Phase 1 仅依赖 Go 标准库。参考检出保留于各自临时目录，未作为构建输入。未来引入任何代码需要记录 Path/SHA、许可、修改和构建/运维代价。项目自身的发行许可由权利人决定。
+引擎代码独立实现，Phase 1 仅依赖 Go 标准库。参考检出保留于各自临时目录，未作为构建输入。未来引入任何代码需要记录 Path/SHA、许可、修改和构建/运维代价。项目采用 [Apache License 2.0](../../LICENSE)。
 
 | 标记 | 证据要求 |
 |---|---|

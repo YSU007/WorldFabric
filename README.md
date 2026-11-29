@@ -34,3 +34,7 @@ Go 1.23 或更高版本。 完整测试需要 PATH 中的 `etcd`、`etcdctl` 和
 [MMO Profile](docs/architecture/mmo-profile.md) · [SLG Profile](docs/architecture/slg-profile.md) · [MMO 网关部署](deployments/mmo/README.md)。
 
 [架构](docs/architecture/overview.md) · [阶段进度](docs/roadmap/progress.md) · [发布验收](docs/roadmap/release-review.md) · [许可与参考证据](docs/research/license-analysis.md) · [基准](docs/benchmark/results.md) · [运行观测](docs/architecture/observability.md)
+
+## 许可证
+
+本项目采用 [Apache License 2.0](LICENSE)。

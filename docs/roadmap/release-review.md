@@ -64,6 +64,9 @@
 | 19. 许可与来源 | 独立 Go 实现，研究引用、第三方运行时依赖和发布许可边界已记录。 [来源与许可](../research/license-analysis.md) |
 | 20. 成熟度用实证约束 | 保留逐场景的分位数、原始测量、失败和容量条件。生产环境数据仍缺。 |
 
+
+双主机 Compose 生成器支持在 Mac 和 Windows 分别运行 Linux 容器。本机两套 Compose 已验证映射地址及 mTLS、跨 Cell 持久移交和紧凑模式接管。另用三个单宿主逻辑组分别强停 Leader、活动 Worker 和另一 Cell 的备用节点，每组均验证新多数派和原 Gateway 会话继续服务。真实两机 LAN 路径仍待执行。 [双配置实测](../benchmark/phase-9-two-host-compose-local.md) · [整组硬停实测](../benchmark/phase-9-container-host-loss.md)
+
 ## 发布边界
 
 - 当前引擎主要使用二维布局。内置碰撞覆盖静态矩形和速度驱动的移动点。静态导航使用有界候选角点图。动态导航、移动物体碰撞、复杂 AI、多实体战斗事务及三维空间仍属于扩展范围。示例验证单目标权威结算。

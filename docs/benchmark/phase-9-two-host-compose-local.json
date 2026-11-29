@@ -1,0 +1,42 @@
+{
+  "scope": "two_compose_projects_on_one_physical_host",
+  "container_binary_arch": "linux/arm64",
+  "mTLS_healthy_voters_by_mode": {
+    "coupled": 3,
+    "compact": 3
+  },
+  "coupled_migration": {
+    "from": "west",
+    "to": "east",
+    "epochs": [
+      1,
+      2
+    ],
+    "observed_from_source": true,
+    "durable_receipt_revision": 11,
+    "handoff_round_trip_ns": 55463750
+  },
+  "compact_gateway_recovery": {
+    "roles_killed": [
+      "east",
+      "etcd-c"
+    ],
+    "upper_bound_ns": 5521083000,
+    "source": "east",
+    "successor": "spare-east",
+    "receipts": {
+      "acknowledged_before": 2,
+      "changed": 0,
+      "lost": 0,
+      "retained": 2
+    },
+    "original_input_replay_unchanged": true
+  },
+  "raw_sha256": {
+    "compose-smoke-local-proof/witness.json": "ccff155b542f5ec40f9030c8d07ffae10ceadbdfc536532ff70c41b3ee2b8ef8",
+    "compose-compact-smoke-proof/recovery.json": "86ee99e79a1a3b99b57259d1a3e619cb2c687d17fa902c8758b82a54f9254b35",
+    "compose-compact-smoke-proof/client-probes.jsonl": "d99fe42c9ee105a53cd9cc11528f8f27f1515b27e4eed0c8036d5ef708b94d78",
+    "compose-smoke-etcd.json": "14a120896783dc348159b32674e57aeda156d97eececd89e830a5eeff7ac7bc6",
+    "compose-compact-smoke-etcd.json": "24c265add52f90e3182bfc071806b97a47548f48f4b5c24bcee828dc97b8ae29"
+  }
+}

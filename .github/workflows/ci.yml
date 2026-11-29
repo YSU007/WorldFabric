@@ -82,6 +82,11 @@ jobs:
           python3 -B tools/multihost_tls_loaded.py --mode pilot
           --etcd-bin-dir "$RUNNER_TEMP/dwe-tls-tools"
           --output "$RUNNER_TEMP/dwe-tls-loaded"
+      - name: Verify loss of each logical host group
+        run: >-
+          python3 -B tools/container_host_loss.py
+          --etcd-bin-dir "$RUNNER_TEMP/dwe-tls-tools"
+          --output "$RUNNER_TEMP/dwe-host-loss"
       - name: Report local deployment evidence
         if: always()
         run: |

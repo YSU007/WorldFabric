@@ -67,6 +67,8 @@
 
 双主机 Compose 生成器支持在 Mac 和 Windows 分别运行 Linux 容器。本机两套 Compose 已验证映射地址及 mTLS、跨 Cell 持久移交和紧凑模式接管。另用三个单宿主逻辑组分别强停 Leader、活动 Worker 和另一 Cell 的备用节点，每组均验证新多数派和原 Gateway 会话继续服务。真实两机 LAN 路径仍待执行。 [双配置实测](../benchmark/phase-9-two-host-compose-local.md) · [整组硬停实测](../benchmark/phase-9-container-host-loss.md)
 
+同一构建的容量补测使用 15 秒和 30 秒 MVCC 历史保留。15 秒组的节拍及固定时隙均未通过。30 秒组通过全窗节拍和启动延迟，仍有一轮超出时隙。 [15 秒复测](../benchmark/phase-9-compact-motion-retention-15.md) · [30 秒复测](../benchmark/phase-9-compact-motion-retention-30-recheck.md)
+
 ## 发布边界
 
 - 当前引擎主要使用二维布局。内置碰撞覆盖静态矩形和速度驱动的移动点。静态导航使用有界候选角点图。动态导航、移动物体碰撞、复杂 AI、多实体战斗事务及三维空间仍属于扩展范围。示例验证单目标权威结算。

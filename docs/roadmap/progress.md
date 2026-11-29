@@ -2071,3 +2071,16 @@
 | Known Limitations | 两组各一个串行样本，宿主机和物理存储共享。 |
 | Risks | 本机长窗节拍对存储和运动锁竞争敏感。现场容量及尾延迟仍需实际部署证据。 |
 | Next Phase | 按部署环境核对持续节拍与独立故障域。 |
+
+### Phase 9 · 双主机部署与整组故障验收
+
+| 项 | 结果 |
+|---|---|
+| Completed | 生成 Mac 与 Windows 的独立 Compose 部署，完成本机双地址链路及三组容器整组硬停验收。 |
+| Code Changes | 增加隔离部署生成器、组级故障验收、证书与拓扑单测及 CI 入口。 |
+| Architecture Decisions | 测试世界使用独立 mTLS、可达地址和私有数据目录。记录应用层整组故障与真实物理宿主故障的证据。 |
+| Test Results | 普通布局完成跨 Compose 移交。紧凑布局完成原 Gateway 会话恢复。三组分别失去 Leader 和活动 Worker 后，经剩余多数派提交新值且保留已确认回执。Python 工具、部署工具和全库短竞态通过。 [双配置实测](../benchmark/phase-9-two-host-compose-local.md) · [整组实测](../benchmark/phase-9-container-host-loss.md) |
+| Benchmark Results | 15 秒历史保留组低于全窗节拍。30 秒复测通过全窗节拍及轮次启动延迟，仍有一轮超出时隙。 [30 秒复测](../benchmark/phase-9-compact-motion-retention-30-recheck.md) |
+| Known Limitations | 新部署配置和故障样本在单物理宿主验证。Gateway 位于逻辑故障组之外。 |
+| Risks | 实际双机 LAN 路径、目标环境容量与多物理故障域中的恢复指标仍需现场验证。 |
+| Next Phase | 在两台授权且可达的物理主机复验跨机移交和一侧整机接管，使用独立发压端对照。 |

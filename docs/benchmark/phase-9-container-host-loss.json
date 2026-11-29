@@ -1,0 +1,223 @@
+{
+  "status": "passed",
+  "scope": "logical_host_groups_on_one_local_docker_bridge",
+  "fault_kind": "whole_group_sigkill",
+  "commit": "de45d37f42480f616bb865c00ea3b86286a93e84",
+  "tracked_dirty": false,
+  "platform": "linux/arm64",
+  "docker_version": "29.8.2",
+  "go_version": "go version go1.27.1 darwin/arm64",
+  "group_roles": {
+    "a": [
+      "etcd-a",
+      "west",
+      "spare-east"
+    ],
+    "b": [
+      "etcd-b",
+      "middle",
+      "spare-west"
+    ],
+    "c": [
+      "etcd-c",
+      "east",
+      "spare-middle"
+    ]
+  },
+  "binary_sha256": {
+    "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+    "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c",
+    "gatewayd": "afa532c6ec7b1ede2713cb36b380a3b78c9f58edaf9a432a08c39d800993ccd1",
+    "worldctl": "dbf78bb208d352e3816de28331fe0f4e86aabb892e8ee4ad3e2da056355ea60d",
+    "worldd": "ba1d6d1a4aebd017dce98a35c068450feb52cffd1f08ce4b009efe41b978f42f"
+  },
+  "raw_run_sha256": "69fa4348dc97c0ba4b70f9bef933adc52419e146a78cc69497aada056c5d6acc",
+  "cases": {
+    "a": {
+      "status": "passed",
+      "fixture_cleanup": true,
+      "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64",
+      "cluster_id": "12986901862664429147",
+      "old_leader": "https://etcd-a.dwe.example:2379",
+      "new_leader": "https://etcd-c.dwe.example:2379",
+      "voters_after": {
+        "https://etcd-b.dwe.example:2379": "8855921015169565786",
+        "https://etcd-c.dwe.example:2379": "7849740266078574535"
+      },
+      "fault_exits": {
+        "etcd-a": 137,
+        "west": 137,
+        "spare-east": 137
+      },
+      "surviving_roles": [
+        "audit",
+        "east",
+        "etcd-b",
+        "etcd-c",
+        "gateway",
+        "middle",
+        "spare-middle",
+        "spare-west"
+      ],
+      "source": "west",
+      "successor": "spare-west",
+      "epoch_before": 1,
+      "epoch_after": 2,
+      "source_receipts": {
+        "acknowledged_before": 2,
+        "changed": 0,
+        "lost": 0,
+        "retained": 2
+      },
+      "original_input_replay_unchanged": true,
+      "fresh_successor_receipt_revision": 20,
+      "gateway_timings_ns": {
+        "client_recovery_upper_bound_ns": 8414783431,
+        "fresh_input_from_permit_ns": 8414783431,
+        "fresh_view_from_permit_ns": 8403794972,
+        "observed_view_gap_ns": 8287867655
+      },
+      "writes_after": {
+        "https://etcd-b.dwe.example:2379": {
+          "revision": 21,
+          "verified_at": [
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ]
+        },
+        "https://etcd-c.dwe.example:2379": {
+          "revision": 22,
+          "verified_at": [
+            "https://etcd-b.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ]
+        }
+      },
+      "gateway_verification_sha256": "f60ef4b0b8aa8d1aadeb73d6a2a42dd2cf6ac18d533901d405043a2a903030ab"
+    },
+    "b": {
+      "status": "passed",
+      "fixture_cleanup": true,
+      "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64",
+      "cluster_id": "452545001661816401",
+      "old_leader": "https://etcd-b.dwe.example:2379",
+      "new_leader": "https://etcd-a.dwe.example:2379",
+      "voters_after": {
+        "https://etcd-a.dwe.example:2379": "4917105048918577480",
+        "https://etcd-c.dwe.example:2379": "8622095179568206458"
+      },
+      "fault_exits": {
+        "etcd-b": 137,
+        "middle": 137,
+        "spare-west": 137
+      },
+      "surviving_roles": [
+        "audit",
+        "east",
+        "etcd-a",
+        "etcd-c",
+        "gateway",
+        "spare-east",
+        "spare-middle",
+        "west"
+      ],
+      "source": "middle",
+      "successor": "spare-middle",
+      "epoch_before": 1,
+      "epoch_after": 2,
+      "source_receipts": {
+        "acknowledged_before": 2,
+        "changed": 0,
+        "lost": 0,
+        "retained": 2
+      },
+      "original_input_replay_unchanged": true,
+      "fresh_successor_receipt_revision": 20,
+      "gateway_timings_ns": {
+        "client_recovery_upper_bound_ns": 9366747170,
+        "fresh_input_from_permit_ns": 9366747170,
+        "fresh_view_from_permit_ns": 9357100331,
+        "observed_view_gap_ns": 9244718459
+      },
+      "writes_after": {
+        "https://etcd-a.dwe.example:2379": {
+          "revision": 21,
+          "verified_at": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ]
+        },
+        "https://etcd-c.dwe.example:2379": {
+          "revision": 22,
+          "verified_at": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-c.dwe.example:2379"
+          ]
+        }
+      },
+      "gateway_verification_sha256": "36a9b8aaae808cfb30b0ba59bf6bac04a115b783332307bc782dc5e6ba52551f"
+    },
+    "c": {
+      "status": "passed",
+      "fixture_cleanup": true,
+      "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64",
+      "cluster_id": "3507056214332386746",
+      "old_leader": "https://etcd-c.dwe.example:2379",
+      "new_leader": "https://etcd-a.dwe.example:2379",
+      "voters_after": {
+        "https://etcd-a.dwe.example:2379": "13134170145875135814",
+        "https://etcd-b.dwe.example:2379": "1299439562159994598"
+      },
+      "fault_exits": {
+        "etcd-c": 137,
+        "east": 137,
+        "spare-middle": 137
+      },
+      "surviving_roles": [
+        "audit",
+        "etcd-a",
+        "etcd-b",
+        "gateway",
+        "middle",
+        "spare-east",
+        "spare-west",
+        "west"
+      ],
+      "source": "east",
+      "successor": "spare-east",
+      "epoch_before": 1,
+      "epoch_after": 2,
+      "source_receipts": {
+        "acknowledged_before": 2,
+        "changed": 0,
+        "lost": 0,
+        "retained": 2
+      },
+      "original_input_replay_unchanged": true,
+      "fresh_successor_receipt_revision": 20,
+      "gateway_timings_ns": {
+        "client_recovery_upper_bound_ns": 7113609704,
+        "fresh_input_from_permit_ns": 7113609704,
+        "fresh_view_from_permit_ns": 7102337954,
+        "observed_view_gap_ns": 6986146680
+      },
+      "writes_after": {
+        "https://etcd-a.dwe.example:2379": {
+          "revision": 21,
+          "verified_at": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379"
+          ]
+        },
+        "https://etcd-b.dwe.example:2379": {
+          "revision": 22,
+          "verified_at": [
+            "https://etcd-a.dwe.example:2379",
+            "https://etcd-b.dwe.example:2379"
+          ]
+        }
+      },
+      "gateway_verification_sha256": "2b0210db00c3d00b55a2e0e38487b930820f406e0e32a81565258c790203e17c"
+    }
+  }
+}

@@ -24,3 +24,15 @@ done
 ```
 
 入口在验收中保持运行。复核报告中的恢复上界从故障许可开始计量，包含故障动作及探测间隔。 [部署及取件说明](../../deployments/ha/multi-host/README.md) · [验收入口](../../tools/container_host_loss.py)
+
+## 本机实测
+
+本机 OrbStack 的 Docker Linux arm64 环境在干净的 `de45d37` 上完成三组验收。每组故障前均确认待停投票成员是原集群 Leader，故障后从原集群的存活成员观察到新 Leader。三组分别使用不同集群身份。
+
+| 故障组 | Cell 权威接管 | 原 Gateway 会话恢复上界 | 已确认回执保留 | 存活投票端点写入 |
+|---|---|---:|---:|---:|
+| A | west → spare-west | 8.414783431 s | 2/2 | 2/2 |
+| B | middle → spare-middle | 9.366747170 s | 2/2 | 2/2 |
+| C | east → spare-east | 7.113609704 s | 2/2 | 2/2 |
+
+每例均确认故障组角色以 `SIGKILL` 退出，其他角色实例未换代。备用 Worker 在增加一个 Epoch 后确认新输入，旧输入重放未改变状态和回执。原始客户端探测与 Gateway 离线核验结果一致，逐成员读取的键和值修订与写入确认一致。上述计数及恢复时间已用两种方式验证。 [实测证据及原始记录摘要](phase-9-container-host-loss.json)

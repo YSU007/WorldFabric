@@ -109,6 +109,8 @@ python3 -B tools/reconcile_checkpoint_receipts.py \
 
 ## 多主机与恢复目标
 
+Mac 与 Windows 可以各自运行一份 Linux 容器编排，以独立测试世界验证真实跨机路径和一侧物理机的接管。生成文件包含每台主机的 etcd、Worker 与 Gateway 配置及各自的持久目录。 [双主机容器部署](two-host/README.md)
+
 同一 Docker 主机上的三个容器共享主机、磁盘和网络故障域。跨主机部署应将各 etcd 成员放在独立持久磁盘和网络故障域，配置可互达的 Peer DNS 及独立的客户端地址。为 World 节点配置可互访的 `-advertise` 地址，以及指向多个私有 etcd HTTP 网关地址的 `-store`。隔离内网服务，并为 etcd 启用 Peer 和客户端 TLS。Peer 配置使用 `--peer-cert-file`、`--peer-key-file`、`--peer-trusted-ca-file` 和 `--peer-client-cert-auth`，客户端端点配置使用 `--cert-file`、`--key-file`、`--trusted-ca-file` 和 `--client-cert-auth`。 [etcd 传输安全配置](https://etcd.io/docs/v3.7/op-guide/security/)
 
 跨主机可使用按角色分发的 Linux systemd 配置。`worldd` 和 `worldctl` 支持通过 `-store-ca-file`、`-store-cert-file`、`-store-key-file` 直连 etcd mTLS。Worker 和 Gateway 可直接在 API 与运维监听器启用 HTTPS，Mesh 连接通过独立的 `-peer-ca-file` 设置信任。持久模式由 etcd 保存权威拓扑和实体状态。Gateway 会话由 Gateway 进程持有。 [分主机部署步骤](multi-host/README.md) · [信任与凭据边界](../../docs/adr/0034-native-deployment-tls.md)

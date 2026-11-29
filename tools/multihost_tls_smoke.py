@@ -151,14 +151,26 @@ class Bridge:
         return check
 
     def kill(self, name):
-        cid, state, _ = self.inspect(name)
-        require(state["Running"], f"fixture source {name} was not live before fault")
-        run("docker", "kill", "--signal", "KILL", cid)
-        run("docker", "wait", cid)
-        _, state, _ = self.inspect(name)
-        require(not state["Running"] and not state["OOMKilled"] and state["ExitCode"] == 137,
-                f"{name} did not exit from the requested KILL")
-        return {"role": name, "container_id": cid, "exit_code": state["ExitCode"]}
+        killed, = self.kill_many((name,))
+        return killed
+
+    def kill_many(self, names):
+        require(names and len(names) == len(set(names)), "expected distinct fixture roles to kill")
+        containers = {}
+        for name in names:
+            cid, state, _ = self.inspect(name)
+            require(state["Running"], f"fixture source {name} was not live before fault")
+            containers[name] = cid
+        require(len(set(containers.values())) == len(names), "fixture fault roles share a container")
+        run("docker", "kill", "--signal", "KILL", *containers.values())
+        run("docker", "wait", *containers.values())
+        killed = []
+        for name, expected in containers.items():
+            cid, state, _ = self.inspect(name)
+            require(cid == expected and not state["Running"] and not state["OOMKilled"] and state["ExitCode"] == 137,
+                    f"{name} did not exit from the requested KILL")
+            killed.append({"role": name, "container_id": cid, "exit_code": state["ExitCode"]})
+        return killed
 
     def audit_command(self, *args):
         return ("docker", "exec", self.ids["audit"], *args)
@@ -197,8 +209,11 @@ def write_marker(path, nonce):
     temporary.replace(path)
 
 
-def gateway_fault(bridge, roles, mesh, stores, output, *, observe=None, arm_timeout=35):
-    source, standby = roles["west"], roles["spare-west"]
+def gateway_fault(bridge, roles, mesh, stores, output, *, observe=None, arm_timeout=35,
+                  source_name="west", successor_name="spare-west", group=()):
+    source, standby = roles[source_name], roles[successor_name]
+    require(not group or (source_name in group and successor_name not in group),
+            "fault group must contain the source and leave the standby available")
     source_url, standby_url = f"https://{source.alias}:8443", f"https://{standby.alias}:8443"
     directory = output / "gateway-fault"
     argv = bridge.audit_command(
@@ -225,7 +240,11 @@ def gateway_fault(bridge, roles, mesh, stores, output, *, observe=None, arm_time
             require(all(permit[key] == value for key, value in expected.items()), "Gateway permit covers a different fault")
             if observe is not None:
                 observe("permitted", permit)
-            fault = bridge.kill(source.name)
+            if group:
+                killed = bridge.kill_many(group)
+                fault = {**next(item for item in killed if item["role"] == source.name), "group": killed}
+            else:
+                fault = bridge.kill(source.name)
             if observe is not None:
                 observe("killed", fault)
             write_marker(directory / "fault-applied", nonce)

@@ -30,6 +30,13 @@ class _Issuer:
     key: Path
 
 
+HOST_FAULT_GROUPS = {
+    "a": ("etcd-a", "west", "spare-east"),
+    "b": ("etcd-b", "middle", "spare-west"),
+    "c": ("etcd-c", "east", "spare-middle"),
+}
+_GROUP_CELLS = ("west", "middle", "east")
+
 _HOSTS = (
     ("etcd-a", 11, "etcd", "etcd"),
     ("etcd-b", 12, "etcd", "etcd"),
@@ -100,9 +107,10 @@ def _issue(certificate: Path, key: Path, issuer: _Issuer, name: str, purpose: st
 
 
 def _stage_role(assets: Path, scratch: Path, name: str, kind: str, binary: str,
-                subnet: IPv4Network, offset: int, tag: str) -> Role:
+                subnet: IPv4Network, offset: int, tag: str, *,
+                example_name: str | None = None, overrides: dict[str, str] | None = None) -> Role:
     env = {}
-    example = assets / "examples" / f"{name}.env"
+    example = assets / "examples" / f"{example_name or name}.env"
     for line in example.read_text().splitlines():
         key, separator, value = line.partition("=")
         # Deployment examples use plain assignments, shared by systemd and Docker.
@@ -114,6 +122,8 @@ def _stage_role(assets: Path, scratch: Path, name: str, kind: str, binary: str,
         if env.get("ETCD_INITIAL_CLUSTER_TOKEN") != "REPLACE_CLUSTER_TOKEN":
             raise ValueError(f"missing cluster token placeholder in {example}")
         env["ETCD_INITIAL_CLUSTER_TOKEN"] = tag
+    if overrides is not None:
+        env.update(overrides)
 
     container_config = f"/etc/dwe/{kind}"
     unit = configparser.ConfigParser(interpolation=None)
@@ -186,9 +196,38 @@ def _configure_load(mesh: dict, side: int) -> None:
     )
 
 
+def _stage_host_group_roles(assets: Path, scratch: Path, subnet: IPv4Network, tag: str) -> tuple[Role, ...]:
+    stores = tuple(_stage_role(assets, scratch, name, kind, binary, subnet, offset, tag)
+                   for name, offset, kind, binary in _HOSTS if kind == "etcd")
+    workers = []
+    names = (*_GROUP_CELLS, *(f"spare-{cell}" for cell in _GROUP_CELLS))
+    for offset, name in enumerate(names, start=21):
+        address = subnet[offset]
+        overrides = {"DWE_NODE": name, "DWE_LISTEN": f"{address}:8443",
+                     "DWE_ADVERTISE": f"https://{name}.dwe.example:8443", "DWE_OPS_LISTEN": f"{address}:9443"}
+        workers.append(_stage_role(assets, scratch, name, "worker", "worldd", subnet, offset, tag,
+                                   example_name="west", overrides=overrides))
+    gateways = {"DWE_WORLD_ENDPOINTS": ",".join(f"https://{name}.dwe.example:8443" for name in _GROUP_CELLS)}
+    gateway = _stage_role(assets, scratch, "gateway", "gateway", "gatewayd", subnet, 31, tag, overrides=gateways)
+    return (*stores, *workers, gateway)
+
+
+def _configure_host_groups(mesh: dict) -> None:
+    mesh["bounds"] = {"Min": {"X": -48, "Y": -32}, "Max": {"X": 48, "Y": 32}}
+    mesh["assignments"] = [
+        {"cell": name, "node": name,
+         "bounds": {"Min": {"X": -48 + i * 32, "Y": -32}, "Max": {"X": -16 + i * 32, "Y": 32}}}
+        for i, name in enumerate(_GROUP_CELLS)
+    ]
+    mesh["standby"] = [{"cell": name, "node": f"spare-{name}"} for name in _GROUP_CELLS]
+    mesh.update(durable_sticky_ownership=True, scoped_work_index=True, revisioned_work_index=True,
+                sticky_motion_pages=True, sticky_motion_marker_delta=True)
+
+
 def stage(source: Path, scratch: Path, subnet: IPv4Network, tag: str, *,
-          world: str | None = None, load_world_size: int | None = None) -> tuple[dict, tuple[Role, ...]]:
-    """Generate fresh credentials with optional World ID retention and loaded MMO sizing."""
+          world: str | None = None, load_world_size: int | None = None,
+          host_fault_groups: bool = False) -> tuple[dict, tuple[Role, ...]]:
+    """Generate disposable role credentials and one of the supported test topologies."""
     if not isinstance(subnet, IPv4Network) or subnet.prefixlen != 24:
         raise ValueError("fixture requires an IPv4 /24")
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", tag):
@@ -202,17 +241,24 @@ def stage(source: Path, scratch: Path, subnet: IPv4Network, tag: str, *,
     assets = source / "deployments/ha/multi-host"
     mesh = json.loads((assets / "examples" / "mesh.base.json").read_text())
     mesh.update(world=world, secret=secrets.token_urlsafe(32), client_token=secrets.token_urlsafe(32))
-    if load_world_size is not None:
+    if host_fault_groups:
+        if load_world_size is not None:
+            raise ValueError("host-group faults use their own fixed topology")
+        _configure_host_groups(mesh)
+    elif load_world_size is not None:
         _configure_load(mesh, load_world_size)
     mesh_bytes = (json.dumps(mesh, indent=2) + "\n").encode()
     join = (secrets.token_urlsafe(32) + "\n").encode()
 
     scratch = scratch.resolve()
     scratch.mkdir(mode=0o700, parents=True, exist_ok=True)
-    roles = tuple(
-        _stage_role(assets, scratch, name, kind, binary, subnet, offset, tag)
-        for name, offset, kind, binary in _HOSTS
-    )
+    if host_fault_groups:
+        roles = _stage_host_group_roles(assets, scratch, subnet, tag)
+    else:
+        roles = tuple(
+            _stage_role(assets, scratch, name, kind, binary, subnet, offset, tag)
+            for name, offset, kind, binary in _HOSTS
+        )
     audit = scratch / "audit"
     audit.mkdir(mode=0o700)
     _write(audit / "mesh.json", mesh_bytes)

@@ -1,0 +1,75 @@
+# Mac 和 Windows 双主机容器验收
+
+在可相互访问的两台物理机上分别运行 Linux 容器。Mac 部署西区 Worker、东区备用 Worker、Gateway 和两个 etcd 投票成员。Windows 部署东区 Worker 和一个 etcd 投票成员。Windows 可使用 Docker Desktop 的 WSL 2 后端，从 WSL Linux 文件系统运行下面的命令。宿主与容器需要能通过公布的局域网地址访问双方的映射端口。
+
+| 主机 | 端口 | 服务 |
+|---|---|---|
+| Mac | 12379、12380、12479、12480 | 两个 etcd 客户端和 Peer 入口 |
+| Mac | 18443、19443、18444、19444 | 西区和东区备用 Worker 的业务及指标 |
+| Mac | 18445 | Gateway |
+| Windows | 12379、12380、18443、19443 | etcd 客户端、Peer 和东区 Worker 的业务及指标 |
+
+测试端口绑定各自的私有 IPv4 地址。Peer 端口供对端主机访问，客户端端口供 Worker 和受信验收端访问。etcd 继续校验独立 Peer CA、成员证书身份和服务端地址。独立 Peer 客户端证书用于 Docker 端口转发后的路由。各投票成员在主机上使用独立数据目录，目录同时保存后端数据和 WAL。 [etcd TLS](https://etcd.io/docs/v3.7/op-guide/security/) · [Windows WSL 网络](https://learn.microsoft.com/windows/wsl/networking)
+
+## 生成并分发测试部署
+
+在 Mac 的仓库根目录，使用 Python 3 和支持 `-addext` 的 OpenSSL。将两个示例地址替换为从两机容器可达的实际地址。生成的数据和短期凭据存放在仓库外的私有目录。
+
+```sh
+dwe_bundle="$(mktemp -d -t dwe-two-host)/run"
+dwe_image="dwe-mesh:$(git rev-parse --short HEAD)"
+python3 -B deployments/ha/two-host/prepare.py \
+  --mac-ip 192.168.10.10 --windows-ip 192.168.10.20 \
+  --image "$dwe_image" --output "$dwe_bundle"
+
+docker build -f deployments/mesh/Dockerfile -t "$dwe_image" .
+```
+
+通过受控传输渠道把生成的 `windows/` 目录复制到 Windows 的 WSL Linux 文件系统。在 Windows 上用同一 Git 提交运行相同的 `docker build` 命令。镜像使用本机 Linux 架构。同样可以将独立构建的对应架构镜像通过 `docker save` 和 `docker load` 导入。Mac 的 `mac/` 和验收方的 `audit/` 包含各自的凭据。Windows 部署只使用 `windows/`。保留目录所有者和私有权限。生成的叶证书有效期为一天，过期后为新的验收重新生成部署。
+
+在两台主机各自进入收到的部署目录，从其文件所有者账户运行 Compose。
+
+```sh
+export DWE_UID="$(id -u)" DWE_GID="$(id -g)"
+docker compose -f compose.json config --quiet
+```
+
+先在两端启动各自的 etcd 成员。
+
+```sh
+# Mac
+docker compose -f compose.json up -d etcd-a etcd-b
+
+# Windows
+docker compose -f compose.json up -d etcd-c
+```
+
+在验收端，用与部署一致的 `etcdctl` 确认多数派已就绪，再启动 Worker。
+
+```sh
+dwe_stores="$(python3 -c 'import json,sys; print(",".join(json.load(open(sys.argv[1]))["stores"]))' "$dwe_bundle/audit/endpoints.json")"
+etcdctl --endpoints="$dwe_stores" --cacert="$dwe_bundle/audit/store-ca.pem" \
+  --cert="$dwe_bundle/audit/store-client.pem" --key="$dwe_bundle/audit/store-client.key" endpoint health
+```
+
+```sh
+# Mac
+docker compose -f compose.json up -d west gateway
+
+# Windows
+docker compose -f compose.json up -d east
+```
+
+## 真实跨机与接管验收
+
+使用生成的 `audit/mesh.json` 和 `audit/endpoints.json`。收集 Mac 和 Windows 物理主机的真实 System UUID，并分别把 `west` 与 `east` 的 HTTPS 地址写入物理资产清单。运行[已部署多主机验收](../README.md#已部署多主机验收)，核对跨机观察、实体移交、Epoch 围栏及持久回执。HTTP 信任根是 `audit/http-ca.pem`。验收端的 Linux Bot 和 Python 可通过 `SSL_CERT_FILE` 使用该文件；原生客户端也可使用本机系统信任。向 `worldctl` 传递 `audit/store-ca.pem`、`audit/store-client.pem` 和 `audit/store-client.key`。
+
+跨机验收结束后在 Mac 启动 `spare-east`，按 [Gateway 原会话故障恢复验收](../README.md#gateway-原会话故障恢复验收) 配置 `east` 为源、`spare-east` 为备用。按工具生成的故障许可，在 Windows 的测试部署目录执行 `docker compose -f compose.json kill -s SIGKILL east etcd-c`，核对 Gateway 会话恢复、已确认回执及 Mac 上的多数派。记录实际停止的容器和源进程状态。获得授权关闭 Windows 物理机后，可在相同角色布局下记录真实整机中断及恢复时间。对于紧凑运动页，使用 `--placement compact` 另建一个独立部署，执行同 Cell 接管验收。默认布局提供按位置自动移交的跨主机见证。
+
+Windows 下线后，Mac 的两个投票成员仍有多数派。Mac 下线时，Windows 上的单个成员无法继续提交。任一主机下线后仍可提交的实测需要第三个独立故障域。两台主机上的容器可覆盖真实跨机路径和 Windows 整机下线场景；目标生产容量和 RPO/RTO 由目标环境实测确认。
+
+## 离线生成检查
+
+```sh
+python3 -B -m unittest discover -s deployments/ha/two-host -p '*_test.py'
+```

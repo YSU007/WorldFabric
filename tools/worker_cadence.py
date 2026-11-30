@@ -134,6 +134,12 @@ _OPTIONAL_COUNTS = {
         for kind in ("attempted_reads", "proved_reads", "fallback_reads", "events", "deletes")
     },
     **{
+        f'dwe_world_work_tick_roster_ack_total{{outcome="{outcome}"}}': ("work_tick_roster_ack", outcome)
+        for outcome in ("stop_attempt", "stop_confirmed", "stop_compare_miss", "stop_budget_skip", "stop_unknown",
+                        "cold_attempt", "cold_confirmed", "cold_compare_miss", "cold_budget_skip", "cold_unknown",
+                        "publish", "publish_miss", "cache_publish_miss")
+    },
+    **{
         f'dwe_world_work_tick_roster_watch_floor_total{{outcome="{outcome}"}}': ("work_tick_roster_watch_floor", outcome)
         for outcome in ("attempt", "proof", "retained_behind", "ahead", "fallback")
     },

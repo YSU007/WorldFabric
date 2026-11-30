@@ -93,6 +93,15 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertNotIn(flag, ordinary)
         self.assertEqual([value for value in candidate if value != flag], ordinary)
 
+    def test_acknowledged_roster_stamp_preserves_the_same_offer(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch", "--mmo-wide-pages", "--mmo-roster-stamp")
+        ordinary = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-ack-roster-stamp")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-ack-roster-stamp"
+        self.assertNotIn(flag, ordinary)
+        self.assertEqual([value for value in candidate if value != flag], ordinary)
+
     def test_exact_gauge_rejects_duplicate_series(self):
         metric = "dwe_world_motion_page_width"
         with TemporaryDirectory() as tmp:

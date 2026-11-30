@@ -130,6 +130,10 @@ type Config struct {
 	StickyMotionPageWireV2 bool `json:"sticky_motion_page_wire_v2,omitempty"`
 	// StickyMotionLargePageGuardBatch uses the V2 transaction budgets to batch more motion rows.
 	StickyMotionLargePageGuardBatch bool `json:"sticky_motion_large_page_guard_batch,omitempty"`
+	// StickyMotionGuardedStopBatch applies kinematic stops in guarded V2 batches.
+	StickyMotionGuardedStopBatch bool `json:"sticky_motion_guarded_stop_batch,omitempty"`
+	// StickyMotionGuardedVelocityPrecheck releases incompatible per-entity inputs before a guarded batch.
+	StickyMotionGuardedVelocityPrecheck bool `json:"sticky_motion_guarded_velocity_precheck,omitempty"`
 	// StickyMotionWidePages pins 512-ID V2 cohorts in a new guarded namespace.
 	StickyMotionWidePages bool `json:"sticky_motion_wide_pages,omitempty"`
 	// StickyMotionRosterStamp pins atomic per-worker work revisions in a new wide namespace.
@@ -302,6 +306,12 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionLargePageGuardBatch && !c.StickyMotionPageWireV2 {
 		return nil, errors.New("sticky_motion_large_page_guard_batch requires sticky_motion_page_wire_v2")
+	}
+	if c.StickyMotionGuardedStopBatch && !c.StickyMotionLargePageGuardBatch {
+		return nil, errors.New("sticky_motion_guarded_stop_batch requires sticky_motion_large_page_guard_batch")
+	}
+	if c.StickyMotionGuardedVelocityPrecheck && (!c.StickyMotionLargePageGuardBatch || !c.StickyMotionTickVelocity) {
+		return nil, errors.New("sticky_motion_guarded_velocity_precheck requires sticky_motion_large_page_guard_batch and sticky_motion_tick_velocity")
 	}
 	if c.StickyMotionWidePages && !c.StickyMotionLargePageGuardBatch {
 		return nil, errors.New("sticky_motion_wide_pages requires sticky_motion_large_page_guard_batch")

@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"time"
 
+	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authoritykv"
 )
 
 type pageGuardBudget struct {
@@ -32,6 +34,7 @@ func (w *MotionWriter) FittingV2PageGuardedBatch(records []Record, inputs []Moti
 		checks: motionFenceChecks + 1,
 		bytes:  len(w.memberCheck.Key) + len(w.topologyCheck.Key) + len(w.store.placementWriteFence.Key),
 	}
+	stampedRoster := false
 	for start := 0; start < len(records); {
 		id := records[start].Authority.Entity
 		group := backend.pageGroup(id)
@@ -43,13 +46,29 @@ func (w *MotionWriter) FittingV2PageGuardedBatch(records []Record, inputs []Moti
 		guardKey := backend.baseGuardKey(w.member.Node, id)
 		budget.checks += 2
 		budget.bytes += len(pageKey) + len(guardKey)
-		usedInputs := 0
+		hasMove, changedBase := false, false
 		for _, record := range records[start:end] {
-			input, found := byID[record.Authority.Entity]
-			if !found {
+			if write, marker := w.estimateGuardedStop(record, now, step); write.Key != "" {
+				changedBase = true
+				budget.writes++
+				budget.bytes += len(write.Key) + len(write.Data)
+				if marker.Key != "" {
+					budget.writes++
+					budget.bytes += len(marker.Key) + len(marker.Data)
+					if w.store.stickyMotionRosterStamp && !stampedRoster {
+						stampedRoster = true
+						budget.writes++
+						budget.bytes += len(w.store.workRosterStampKey(w.member.Node)) + len(workRosterStampV1)
+					}
+				}
 				continue
 			}
-			usedInputs++
+			input, found := byID[record.Authority.Entity]
+			if !found {
+				hasMove = true
+				continue
+			}
+			changedBase = true
 			budget.checks++
 			budget.writes += 2
 			base := record.tickBase
@@ -65,12 +84,12 @@ func (w *MotionWriter) FittingV2PageGuardedBatch(records []Record, inputs []Moti
 				}
 			}
 		}
-		if usedInputs < end-start {
+		if hasMove {
 			budget.writes++
 			// A page can contain older overlays outside the moving roster.
 			budget.bytes += len(pageKey) + motionPageHeaderBytes + backend.pageWidth*motionPageV2MaxEntryBytes
 		}
-		if usedInputs != 0 {
+		if changedBase {
 			budget.writes++
 			budget.bytes += len(guardKey) + 1
 		}
@@ -83,4 +102,21 @@ func (w *MotionWriter) FittingV2PageGuardedBatch(records []Record, inputs []Moti
 		start = end
 	}
 	return len(records)
+}
+
+func (w *MotionWriter) estimateGuardedStop(record Record, now time.Time, step time.Duration) (base, marker authoritykv.Write) {
+	sample := record.tickBase
+	if !w.guardedStops || sample == nil {
+		return base, marker
+	}
+	command, accepted := w.plan(sample.record, now, step)
+	if !accepted || command.Kind != entity.SetVelocity {
+		return base, marker
+	}
+	stopped, _, err := w.prepareMotionRecord(record, now, step)
+	if err != nil {
+		return base, marker
+	}
+	base, marker, _ = w.guardedStopWrites(stopped, sample.physicalBase.Key)
+	return base, marker
 }

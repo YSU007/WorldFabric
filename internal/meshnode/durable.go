@@ -430,6 +430,9 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	if err != nil {
 		return nil, err
 	}
+	if writer != nil && n.config.StickyMotionGuardedStopBatch {
+		writer.EnableGuardedStops()
+	}
 	motionStart := time.Now()
 	motionCtx, endMotion := telemetry.StartWorkerSpan(ctx, "world.tick.motion_batch")
 	var failures error
@@ -457,6 +460,19 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 		claimedVelocities, coldVelocities, fallbackVelocities = q.claimForTick(records, func(record authority.Record) bool {
 			return writer != nil && writer.Accepts(record, now, n.config.TickInterval)
 		}, acceptsCold)
+		if n.config.StickyMotionGuardedVelocityPrecheck {
+			compatible := claimedVelocities[:0]
+			for _, request := range claimedVelocities {
+				index, found := findTickVelocityCandidate(records, request.input.Command.Target)
+				if found && writer.AcceptsGuardedVelocityInput(records[index], request.input, now, n.config.TickInterval) {
+					compatible = append(compatible, request)
+				} else {
+					fallbackVelocities = append(fallbackVelocities, request)
+					n.load.motionBatches.guardInputsReleased.Add(1)
+				}
+			}
+			claimedVelocities = compatible
+		}
 		velocityQueueSampled = true
 	}
 	flush := func(count int) {
@@ -491,7 +507,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 				failures = errors.Join(failures, err)
 				handled = true
 			case updated != nil:
-				n.acknowledgeMotion(records, updated, indices[:count])
+				n.acknowledgeGuardedMotion(records, updated, indices[:count])
 				velocityCommits = append(velocityCommits, commits...)
 				handled = true
 			default:
@@ -538,6 +554,8 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 				count := size
 				if !n.config.StickyMotionPageGuards {
 					count = writer.FittingBatch(pending[:size])
+				} else if n.config.StickyMotionGuardedStopBatch {
+					count = writer.PageGuardBatchBoundary(pending[:size], record.Authority.Entity)
 				} else if len(claimedVelocities) != 0 {
 					// Applying an input advances the whole page's base guard.
 					// Carry the tail page when following rows share that guard.
@@ -718,12 +736,29 @@ func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, 
 		}
 		if applied {
 			n.load.motionBatches.guardApplied.Add(1)
-			n.acknowledgeMotion(records, updated, indices)
+			n.acknowledgeGuardedMotion(records, updated, indices)
 			return false, nil
 		}
 		n.load.motionBatches.guardFallback.Add(1)
 	}
 	return n.flushLegacyMotion(ctx, writer, records, pending, indices, now, jobs, remember)
+}
+
+func (n *Node) acknowledgeGuardedMotion(records, updated []authority.Record, indices []int) {
+	if n.config.StickyMotionGuardedStopBatch {
+		var stopped uint64
+		for _, record := range updated {
+			// All guard candidates arrived as moving rows. A zero velocity
+			// in an acknowledged result is an applied kinematic stop.
+			if record.State.Velocity == (foundation.Vec2{}) {
+				stopped++
+			}
+		}
+		if stopped != 0 {
+			n.load.motionBatches.guardStopsCommitted.Add(stopped)
+		}
+	}
+	n.acknowledgeMotion(records, updated, indices)
 }
 
 func (n *Node) acknowledgeMotion(records, updated []authority.Record, indices []int) {

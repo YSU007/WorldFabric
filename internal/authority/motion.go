@@ -83,6 +83,7 @@ func copyMotionTimers(timers []Timer) []Timer {
 // MotionWriter binds one member incarnation and topology revision for a tick.
 // Each mutation transaction also compares every resulting entity revision.
 type MotionWriter struct {
+	guardedStops  bool
 	store         *Store
 	member        mesh.Member
 	memberCheck   authoritykv.Check

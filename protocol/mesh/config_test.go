@@ -522,6 +522,23 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := large.Layout(); err != nil {
 		t.Fatalf("large guarded motion rejected on wire v2: %v", err)
 	}
+	opt := wireV2
+	opt.StickyMotionGuardedStopBatch = true
+	if _, err := opt.Layout(); err == nil {
+		t.Fatal("guarded stops accepted without large V2 batches")
+	}
+	opt.StickyMotionLargePageGuardBatch = true
+	if _, err := opt.Layout(); err != nil {
+		t.Fatalf("guarded stops rejected on large V2 batches: %v", err)
+	}
+	opt.StickyMotionGuardedVelocityPrecheck = true
+	if _, err := opt.Layout(); err == nil {
+		t.Fatal("velocity precheck accepted without Tick velocity")
+	}
+	opt.StickyMotionTickVelocity = true
+	if _, err := opt.Layout(); err != nil {
+		t.Fatalf("velocity precheck rejected with Tick velocity: %v", err)
+	}
 	wide := wireV2
 	wide.StickyMotionWidePages = true
 	if _, err := wide.Layout(); err == nil {

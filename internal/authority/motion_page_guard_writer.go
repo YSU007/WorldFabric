@@ -58,9 +58,26 @@ type motionGuardWritePage struct {
 	baseChanged bool
 }
 
-// TryCommitPageGuardedInputs commits a bounded input cohort and a pure motion
-// batch together. A successful input's receipt describes the state after the
-// input, before the motion step. The physical base includes both operations.
+// EnableGuardedStops admits V2 kinematic stops under the existing work page
+// guard. Call before using a Tick's writer.
+func (w *MotionWriter) EnableGuardedStops() {
+	w.guardedStops = w.store.motionPages != nil && w.store.motionPages.wireV2
+}
+
+// AcceptsGuardedVelocityInput only classifies eligibility on the sampled row.
+// A rejected input can follow the scalar path without entering a batch CAS.
+func (w *MotionWriter) AcceptsGuardedVelocityInput(expected Record, input MotionVelocityInput, now time.Time, step time.Duration) bool {
+	result, kind, err := w.prepareMotionRecord(expected, now, step)
+	if err != nil || kind != entity.Move || result.State.Version <= expected.tickBase.record.State.Version {
+		return false
+	}
+	_, _, valid := w.planGuardedVelocityAndStep(expected.tickBase.record, input, now, step)
+	return valid
+}
+
+// TryCommitPageGuardedInputs commits a bounded input cohort and Tick motion
+// together. A successful input's receipt describes the state after the input
+// and before the motion step. The physical base includes both operations.
 func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records []Record, inputs []MotionVelocityInput, now time.Time, step time.Duration,
 	remember func(foundation.EntityID, MotionVelocityProof),
 ) (updated []Record, committed bool, err error) {
@@ -111,7 +128,8 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 		}
 		previous = id
 		result, kind, err := w.prepareMotionRecord(expected, now, step)
-		if err != nil || kind != entity.Move || result.State.Version <= expected.tickBase.record.State.Version {
+		stopped := w.guardedStops && kind == entity.SetVelocity && result.State.Velocity == (foundation.Vec2{})
+		if err != nil || (!stopped && kind != entity.Move) || result.State.Version <= expected.tickBase.record.State.Version {
 			return nil, false, nil
 		}
 		sample := expected.tickBase
@@ -143,6 +161,11 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 		}
 
 		if input, hasInput := pending[id]; hasInput {
+			// Ineligible inputs still run after the unmodified Tick through
+			// the scalar path, including an input targeting a kinematic stop.
+			if stopped {
+				return nil, false, nil
+			}
 			next, receipt, ok := w.planGuardedVelocityAndStep(sample.record, input, now, step)
 			if !ok || len(checks)+2 > maxMotionOperationsPerList {
 				return nil, false, nil
@@ -163,6 +186,21 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 			current.baseChanged = true
 			result = next
 			matched++
+		} else if stopped {
+			base, marker, err := w.guardedStopWrites(result, sample.physicalBase.Key)
+			if err != nil {
+				return nil, false, err
+			}
+			writes = append(writes, base)
+			if marker.Key != "" {
+				writes = append(writes, marker)
+			}
+			if w.compactGuardSample.cache != nil {
+				baseWrites = append(baseWrites, compactGuardBaseWrite{
+					index: i, priorGuard: page.baseGuard.Revision, size: len(base.Key) + len(base.Data),
+				})
+			}
+			current.baseChanged = true
 		} else {
 			entry, err := compactEntry(sample.record, result, sample.physicalBase.Revision)
 			if err != nil {
@@ -215,13 +253,25 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 	}
 	for i, result := range results {
 		result.Revision = revision
-		if _, input := pending[result.Authority.Entity]; remember != nil && !input {
+		if _, input := pending[result.Authority.Entity]; remember != nil && !input && supportsCompactMotion(result) {
 			sample := records[i].tickBase
 			w.rememberCompactVelocityProof(remember, sample.physicalBase, sample.compactPage.check, result)
 		}
 		results[i] = copyMotionRecord(result)
 	}
 	return results, true, nil
+}
+
+func (w *MotionWriter) guardedStopWrites(result Record, physicalKey string) (base, marker authoritykv.Write, err error) {
+	data, err := json.Marshal(result)
+	if err != nil {
+		return base, marker, err
+	}
+	base = authoritykv.Write{Key: physicalKey, Data: data}
+	if refreshWorkRow(result) {
+		marker = authoritykv.Write{Key: w.store.workKey(result.Authority.Node, result.Authority.Entity), Data: workIndexV1}
+	}
+	return base, marker, nil
 }
 
 func (w *MotionWriter) planGuardedVelocityAndStep(current Record, input MotionVelocityInput, now time.Time,

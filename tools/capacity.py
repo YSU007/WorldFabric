@@ -138,9 +138,9 @@ def validate_motion_page_arguments(args):
         raise ValueError("--sticky-motion-pages requires --compare-motion-pages")
     if not args.compare_motion_pages:
         return
-    if (not is_standard_cross_10k(args) or not args.durable_sticky_ownership or
+    if (args.scenarios != ["mmo"] or args.etcd_members != 3 or not args.durable_sticky_ownership or
             not (args.scoped_work_index or args.revisioned_work_index)):
-        raise ValueError("--compare-motion-pages requires the 10k cross-all MMO, eight Workers, three etcd voters, "
+        raise ValueError("--compare-motion-pages requires MMO, three etcd voters, "
                          "--durable-sticky-ownership and scoped work indexing")
     if args.sticky_motion_marker_delta and not args.sticky_motion_pages:
         raise ValueError("--compare-motion-pages is incompatible with --sticky-motion-marker-delta outside the compact arm")

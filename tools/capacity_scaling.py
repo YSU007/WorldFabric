@@ -24,10 +24,18 @@ def write_json(path, value):
 
 
 def make_plan(args, wal):
+    v2 = args.mmo_motion_storage == "guarded-v2"
+    motion_layout = ({"compare_motion_pages": True, "sticky_motion_pages": True,
+                      "sticky_motion_base_hints": True, "sticky_motion_page_guards": True,
+                      "sticky_motion_page_wire_v2": True, "sticky_motion_guard_reuse": True,
+                      "sticky_motion_guarded_route_hint": True, "sticky_motion_tick_velocity": True,
+                      "sticky_motion_guard_reuse_rebase": True}
+                     if v2 else {"sticky_motion_marker_prefetch": True})
     first = wal.mmo_capacity_args(
-        "durable-cross", retention_seconds=RETENTION, quota_backend_bytes=QUOTA_BYTES,
+        "durable-cross-10k" if v2 else "durable-cross",
+        retention_seconds=RETENTION, quota_backend_bytes=QUOTA_BYTES,
         etcd_leader_read_preference=True, durable_motion_ack_velocity=True,
-        durable_sticky_ownership=True, sticky_motion_marker_delta=True, sticky_motion_marker_prefetch=True,
+        durable_sticky_ownership=True, sticky_motion_marker_delta=True, **motion_layout,
     )
     first.extend(("--process-sample-ms", "2000"))
     second = wal.slg_capacity_args(
@@ -147,7 +155,10 @@ def verify_arm(root, name, arm, build, verify, schedules):
         if "--work-cache-rows" in argv:
             expected["work_cache_rows"] = chosen("--work-cache-rows")
     options = ("durable_sticky_ownership", "etcd_leader_read_preference", "durable_motion_ack_velocity",
-               "sticky_motion_marker_delta", "sticky_motion_marker_prefetch", "event_work_marker_delta",
+               "sticky_motion_marker_delta", "sticky_motion_marker_prefetch", "compare_motion_pages",
+               "sticky_motion_pages", "sticky_motion_base_hints", "sticky_motion_page_guards",
+               "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse", "sticky_motion_guarded_route_hint",
+               "sticky_motion_tick_velocity", "sticky_motion_guard_reuse_rebase", "event_work_marker_delta",
                "event_timer_work_cache", "event_settled_work_cache", "event_work_marker_watch",
                "event_anchored_plans", "event_deadline_work_index", "durable_event_timer_transfer",
                "durable_event_timer_activation")
@@ -253,6 +264,7 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-movers", type=int, default=256)
     parser.add_argument("--mmo-observers", type=int, default=256)
     parser.add_argument("--mmo-parallelism", type=int, default=16)
+    parser.add_argument("--mmo-motion-storage", choices=("canonical", "guarded-v2"), default="canonical")
     parser.add_argument("--mmo-work-cache-rows", type=int, default=0,
                         help="runtime work cache row bound, 0 uses the existing default")
     parser.add_argument("--mmo-setup-budget-seconds", type=int, default=180,

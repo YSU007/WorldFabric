@@ -29,6 +29,17 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertEqual([options[x] for x in ("--timeout", "--duration", "--round-interval",
                                                 "--min-worker-tick-hz")], ["1320", "120s", "5s", "18"])
 
+    def test_guarded_v2_uses_existing_layout_for_the_large_shape(self):
+        arms = self.plan("--profiles", "mmo", "--workers", "8", "--mmo-entities", "100000",
+                         "--mmo-movers", "5000", "--mmo-observers", "5000",
+                         "--mmo-motion-storage", "guarded-v2")
+        args = arms["mmo-20hz-8"]["argv"]
+        self.assertIn("--sticky-motion-page-wire-v2", args)
+        self.assertIn("--sticky-motion-tick-velocity", args)
+        self.assertNotIn("--fused-work-tick-read", args)
+        self.assertNotIn("--sticky-motion-marker-prefetch", args)
+        self.assertEqual(dict(zip(args, args[1:]))["--entities"], "100000")
+
     def test_variation_is_limited_to_worker_count_at_each_offer(self):
         arms = self.plan()
         self.assertEqual(len(arms), 24)

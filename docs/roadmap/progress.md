@@ -2359,3 +2359,16 @@
 | Known Limitations | 单物理宿主，默认组与调整组各运行一次。 |
 | Risks | 后段节拍低于门槛，存储写入压力仍在。 |
 | Next Phase | 在相同压缩批大小及供给下验证 V3 无损运动页。 |
+
+## Phase 9 十万实体 MMO 无损运动页长窗
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 独立 V3 持久布局完成 600 秒全供给复验，容量仍未通过。 |
+| Code Changes | 使用保留全部原值的页编码，增加真实页的输出字节和回退采样。 |
+| Architecture Decisions | 新布局与旧 Worker 隔离，兼容读取本布局回退写入的宽 V2。 |
+| Test Results | Go 短竞态、Go vet、工具回归、原生三投票者移交和快照恢复通过。 |
+| Benchmark Results | 120/120 轮，零应用与 Tick 错误，六个 Worker 达门槛，最慢 17.094662 Hz，2 轮超时隙，页编码下降 12.424150%。数据已用两种方式验证。 [V3 长窗](../benchmark/phase-9-durable-mmo-100k.md#v3-无损运动页十分钟实测) |
+| Known Limitations | 单宿主测量，页编码指标还包含后来未提交的编码。 |
+| Risks | 边缘 Worker 的 Tick 积压与输入尾延迟仍可能叠加。 |
+| Next Phase | 在同一固定供给下验证有界追赶、速度队列和共享帧输出开销。 |

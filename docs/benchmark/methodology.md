@@ -86,6 +86,8 @@ tools/capacity.py --output /tmp/dwe-resources --workers 8 --scenarios mmo --etcd
 
 两个资源采样选项默认关闭。开启后，脚本在 bot 负载窗口内依次抓取各 etcd 成员的 Raft、WAL 和后端指标，使用一次批量 `ps` 读取各进程的累计 CPU 时间和 RSS。各场景的 `resource-samples.jsonl` 保存完整落入窗口的原始样本、墙钟和单调时钟时间戳。样本缓存在内存，窗口结束后写盘。用累计 CPU 时间差除以单调时钟中点间距，可得到该进程在采样区间平均占用的 CPU 核数。检查 `resource-observation.json` 的成员覆盖、采样错误和截断状态后再比较。
 
+Linux 固定容量复测可在 `wal_media_experiment.py` 与 `verify_wal_media.py` 使用相同的 `--linux-io-sample-ms 1000`。该选项开启独立线程，在实际 Bot 工作窗口内对齐采集 I/O PSI 和块设备累计计数。只有能够确认夹具共享的 cgroup v2 时才采集其 I/O，未取得的数据附原因。PSI 和块设备计数代表 Linux 内核的全局活动。夹具在正式窗口结束后写入 `linux-io-samples.jsonl` 和 `linux-io-observation.json`。容量供给、同步持久化和成功 Tick 门槛保持原样。
+
 Linux 普通卷的 WAL 验证额外保存每个 etcd 投票成员的索引压缩暂停、数据库批次暂停和数据库压缩总耗时。核验按完整 Bot 窗口和 60 秒切片，从完整落入区间的首末采样计算增量，保留实际覆盖率、采样边界及毫秒分位数所在桶。直方图在操作完成时记录样本。数据库批次暂停指标包含提交等开销，可用于比较暂停分布。对照压缩批量时固定保留和休眠参数，并分别检查单批尾部、压缩总耗时、固定供给和 Worker 节拍。旧证据可缺少该组诊断。 [核验实现](../../tools/verify_wal_media.py)
 
 可在 `wal_media_experiment.py` 和 `verify_wal_media.py` 同时添加 `--btrfs-nocow`，对单组 `durable-cross-10k A1` 测试 Btrfs 的原地数据写入。驱动为 WAL 和后端各创建一个独立空卷，在启动 etcd 前设定 `chattr +C`，将卷根、子目录和新文件的标记写入 `storage-layout.json` 并清理探针。核验要求显式选用该模式，检查两卷确为 Btrfs、标记继承、初始化脚本及容器实参。etcd 同步写入和既定负载门槛保持原样。该模式关闭测试卷中新文件的 Btrfs 数据校验和压缩，应单独报告，断电恢复另行验证。 [Btrfs Scrub](https://btrfs.readthedocs.io/en/stable/Scrub.html) · [Btrfs 压缩](https://btrfs.readthedocs.io/en/stable/Compression.html)

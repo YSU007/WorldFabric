@@ -2333,3 +2333,16 @@
 | Known Limitations | 数据目录彼此独立，底层物理存储仍共享。 |
 | Risks | 两种运行环境均出现长窗中的持久后端积压。 |
 | Next Phase | 在普通 Btrfs 复验无损速度回执与同事务旧运动条目清理。 |
+
+## Phase 9 十万实体持久 MMO 减写组合
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 普通 Btrfs 持久卷完成同一 600 秒窗口，容量未通过。 |
+| Code Changes | 研究构建引入新命名空间的紧凑速度回执，以及已确认运动事务中的过期条目清理。 |
+| Architecture Decisions | 保留原回执键、完整命令与 Float64 位模式。页清理不新增事务或页写。 |
+| Test Results | Go 短竞态、Go vet、Python 工具和定向丢确认测试通过。 |
+| Benchmark Results | 118/120 轮，31 轮超时隙，最慢 14.919565 Hz，5 次 Tick 失败。数据已用两种方式验证。 [减写对照](../benchmark/phase-9-durable-mmo-100k.md#紧凑速度回执与过期运动条目清理) |
+| Known Limitations | 两项优化在同一窗口启用。单次共享存储样本无法分离各自收益。 |
+| Risks | 长窗末段的存储事务超时仍会影响 Tick 与输入。 |
+| Next Phase | 同一二进制按单因子对照调整 etcd 物理压缩批大小。 |

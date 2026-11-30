@@ -302,6 +302,74 @@ class StickyMMOCapacityTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
                         verify.check_cross_10k_command(altered, {}, report, True, **options)
 
+    def test_in_tick_policies_match_configuration_and_recorded_argv(self):
+        shared = dict(durable_sticky_ownership=True, compare_motion_pages=True, sticky_motion_pages=True,
+                      sticky_motion_marker_delta=True, sticky_motion_page_guards=True)
+        for guard_reuse, tick_velocity in ((True, False), (False, True), (True, True)):
+            with self.subTest(guard_reuse=guard_reuse, tick_velocity=tick_velocity):
+                baseline = driver.mmo_capacity_args(MODE, sticky_motion_base_hints=guard_reuse, **shared)
+                policies = {'sticky_motion_guard_reuse': guard_reuse, 'sticky_motion_tick_velocity': tick_velocity}
+                config_args = Namespace(world_size=4096, chunk_size=16, tick_hz=20,
+                                        sticky_motion_base_hints=guard_reuse, **shared, **policies)
+                config = capacity.mesh_config(8, 'mmo', config_args)
+                slg = capacity.mesh_config(8, 'slg', config_args)
+                report = {**capacity.motion_page_report(config_args, config), 'sticky_motion_marker_delta': True}
+                selected = {name: enabled for name, enabled in policies.items() if enabled}
+                flags = ['--' + name.replace('_', '-') for name in selected]
+                for name, enabled in policies.items():
+                    self.assertIs(config.get(name, False), enabled)
+                    self.assertNotIn(name, slg)
+                offer = driver.mmo_capacity_args(MODE, sticky_motion_base_hints=guard_reuse, **shared, **policies)
+                self.assertEqual(offer, [*baseline, *flags])
+                expected = dict(compare_motion_pages=True, sticky_motion_pages=True, marker_delta=True,
+                                base_hints=guard_reuse, page_guards=True, guard_reuse=guard_reuse,
+                                tick_velocity=tick_velocity)
+                verify.check_cross_10k_command(offer, {}, report, True, **expected)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_cross_10k_command(baseline, {}, report, True, **expected)
+                for name, enabled in policies.items():
+                    for tampered in (not enabled, int(enabled)):
+                        with self.assertRaisesRegex(ValueError, 'differs from the verified offer'):
+                            verify.check_cross_10k_command(offer, {}, {**report, name: tampered}, True, **expected)
+        for policy, flags, error in (
+            ('sticky_motion_guard_reuse', {}, '--sticky-motion-base-hints'),
+            ('sticky_motion_guard_reuse', {'sticky_motion_base_hints': True, 'sticky_motion_page_guards': False},
+             '--sticky-motion-page-guards'),
+            ('sticky_motion_tick_velocity', {'sticky_motion_page_guards': False}, '--sticky-motion-page-guards'),
+        ):
+            with self.subTest(policy=policy, flags=flags), self.assertRaisesRegex(ValueError, 'requires .*' + error):
+                driver.mmo_capacity_args(MODE, **{**shared, **flags, policy: True})
+
+    def test_in_tick_convergence_requires_real_use_and_explains_base_hint_evidence(self):
+        reuse = {'attempted_reads': 12, 'reused_rows': 314, 'miss_rows': 8, 'full_samples': 9}
+        velocity = {'queued': 5, 'committed': 3, 'fallback': 1, 'unknown': 1}
+        active = {'compact_guard_reuse': reuse, 'motion_tick_velocity': velocity}
+        idle = {'compact_guard_reuse': dict.fromkeys(reuse, 0), 'motion_tick_velocity': dict.fromkeys(velocity, 0)}
+        options = {'base_hints': True, 'guard_reuse': True, 'tick_velocity': True}
+        stats = {'node-0': active, 'node-1': idle}
+        expected = {'sticky_motion_base_hints': True, 'sticky_motion_guard_reuse': True,
+                    'sticky_motion_tick_velocity': True}
+        self.assertEqual(verify.check_motion_convergence_evidence(stats, **options),
+                         {**expected, 'compact_base_hint_evidence': 'guarded_full_sample'})
+        for metric, field, option in (('compact_guard_reuse', 'full_samples', 'guard_reuse'),
+                                      ('motion_tick_velocity', 'committed', 'tick_velocity')):
+            with self.subTest(metric=metric):
+                empty = {'node-0': {**active, metric: {**active[metric], field: 0}}, 'node-1': idle}
+                with self.assertRaisesRegex(ValueError, 'do not corroborate'):
+                    verify.check_motion_convergence_evidence(empty, **options)
+                with self.assertRaisesRegex(ValueError, 'do not corroborate'):
+                    missing = {'node-0': active, 'node-1': {k: v for k, v in idle.items() if k != metric}}
+                    verify.check_motion_convergence_evidence(missing, **options)
+                with self.assertRaisesRegex(ValueError, 'do not corroborate'):
+                    verify.check_motion_convergence_evidence(stats, **{**options, option: False})
+        active['compact_base_hints'] = {'attempted_reads': 4, 'fallback_reads': 1, 'reused_rows': 7}
+        self.assertEqual(verify.check_motion_convergence_evidence(stats, **options), expected)
+        active['compact_base_hints']['reused_rows'] = 0
+        with self.assertRaisesRegex(ValueError, 'selected compact base hint policy'):
+            verify.check_motion_convergence_evidence(stats, **options)
+        with self.assertRaisesRegex(ValueError, 'selected compact base hint policy'):
+            verify.check_motion_convergence_evidence({'node-0': {}}, base_hints=True)
+
     def test_compact_read_treatment_counters(self):
         tick = ['dwe_world_ticks_total 99', 'dwe_world_tick_failures_total 1']
         phases = ('read', 'adopted', 'fallback', 'hold')
@@ -741,6 +809,50 @@ class StickyMMOCapacityTests(unittest.TestCase):
             write_samples()
             with self.assertRaisesRegex(ValueError, 'missing or invalid automatic handoff counter'):
                 verify.worker_samples(capacity, 1, verify.NS + 2, cadence, 1, verify_handoffs=True)
+
+    def test_convergence_counter_deltas_are_scraped_in_full(self):
+        groups = (
+            ('compact_guard_reuse', 'dwe_world_work_tick_compact_guard_reuse_total',
+             'kind', verify.COMPACT_GUARD_REUSE_KINDS),
+            ('motion_tick_velocity', 'dwe_world_motion_tick_velocity_total',
+             'outcome', verify.MOTION_TICK_VELOCITY_OUTCOMES),
+        )
+        with TemporaryDirectory() as tmp:
+            capacity = Path(tmp)
+            for when in ('before', 'after'):
+                (capacity / f'worker-0-{when}.prom').write_text(
+                    'dwe_world_worker_info{node="node-0",incarnation="same"} 1\n'
+                    'dwe_world_handoffs_total 0\n')
+            cadence = {'workers': {'node-0': {
+                'status': 'measured', 'scrape_errors': 0, 'samples': 2, 'covered_ns': verify.NS,
+                'attempts': 20, 'failures': 0, 'successes': 20, 'success_hz': Decimal(20),
+            }}}
+
+            def sample(at, attempts, total):
+                lines = [f'dwe_world_ticks_total {attempts}', 'dwe_world_tick_failures_total 0',
+                         'dwe_world_handoffs_total 0', f'dwe_world_motion_batch_rows_acknowledged_total {total}']
+                lines.extend(f'{series}{{{label}="{field}"}} {total}'
+                             for _, series, label, fields in groups for field in fields)
+                return {'worker': 'node-0', 'started_unix_ns': at, 'ended_unix_ns': at + 1,
+                        'started_monotonic_ns': at, 'ended_monotonic_ns': at + 1,
+                        **_worker_metrics('\n'.join(lines).encode())}
+
+            def collect(samples):
+                (capacity / 'worker-ticks.jsonl').write_text(''.join(json.dumps(row) + '\n' for row in samples))
+                return verify.worker_samples(capacity, 1, verify.NS + 2, cadence, 1, verify_handoffs=True)['node-0']
+
+            before, after = sample(1, 0, 0), sample(verify.NS + 1, 20, 20)
+            data = collect([before, after])
+            for metric, _, _, fields in groups:
+                self.assertEqual(data[metric], dict.fromkeys(fields, 20))
+                with self.assertRaisesRegex(ValueError, f'missing initial {metric}'):
+                    collect([{**before, metric: None}, after])
+                with self.assertRaisesRegex(ValueError, f'invalid {metric}'):
+                    collect([before, {**after, metric: {}}])
+            zero = {**after, **{metric: dict.fromkeys(fields, 0) for metric, _, _, fields in groups}}
+            data = collect([before, zero])
+            for metric, _, _, fields in groups:
+                self.assertEqual(data[metric], dict.fromkeys(fields, 0))
 
 
 class BtrfsNocowTests(unittest.TestCase):

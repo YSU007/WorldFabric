@@ -42,6 +42,8 @@ _FLOAT_OPTIONAL_COUNTS = frozenset((_HANDOFF_ELAPSED, _OLDEST_DUE))
 DEADLINE_INDEX_KINDS = (
     "attempt", "success", "deadline_rows", "recovery_rows", "canonical_rows", "projection_attempt", "projection_success",
 )
+COMPACT_GUARD_REUSE_KINDS = ("attempted_reads", "reused_rows", "miss_rows", "full_samples")
+MOTION_TICK_VELOCITY_OUTCOMES = ("queued", "committed", "fallback", "unknown")
 _OPTIONAL_HISTOGRAMS = {
     "guarded_velocity_lock_held": ("dwe_world_guarded_velocity_lock_held_seconds", "path", ("command",)),
     "motion_lock_wait": ("dwe_world_motion_lock_wait_seconds", "path", ("tick", "command")),
@@ -79,6 +81,14 @@ _OPTIONAL_COUNTS = {
     **{
         f'dwe_world_motion_page_guard_batches_total{{outcome="{outcome}"}}': ("motion_page_guard_batches", outcome)
         for outcome in ("attempted", "applied", "fallback")
+    },
+    **{
+        f'dwe_world_work_tick_compact_guard_reuse_total{{kind="{kind}"}}': ("compact_guard_reuse", kind)
+        for kind in COMPACT_GUARD_REUSE_KINDS
+    },
+    **{
+        f'dwe_world_motion_tick_velocity_total{{outcome="{outcome}"}}': ("motion_tick_velocity", outcome)
+        for outcome in MOTION_TICK_VELOCITY_OUTCOMES
     },
     "dwe_world_event_polls_total": ("event_polls", "attempts"),
     "dwe_world_hybrid_coalesced_passes_total": ("hybrid_cadence", "coalesced_passes"),

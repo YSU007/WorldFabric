@@ -233,7 +233,11 @@ def mmo_setup_budget_seconds(mode, requested):
 
 def validate_mmo_motion_pages(mode, *, sticky, compare, pages, marker_delta=False, marker_prefetch=False,
                               motion_ack_velocity=False, base_hints=False, compact_fusion=False, prelock_read=False,
-                              page_guards=False):
+                              page_guards=False, guard_reuse=False, tick_velocity=False):
+    if guard_reuse and not (page_guards and base_hints):
+        raise ValueError("--sticky-motion-guard-reuse requires --sticky-motion-page-guards and --sticky-motion-base-hints")
+    if tick_velocity and not page_guards:
+        raise ValueError("--sticky-motion-tick-velocity requires --sticky-motion-page-guards")
     if compact_fusion and not base_hints:
         raise ValueError("--sticky-motion-compact-read-fusion requires --sticky-motion-base-hints")
     if prelock_read and not (pages and marker_delta):
@@ -271,6 +275,7 @@ def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
                       durable_sticky_ownership=False, sticky_motion_marker_delta=False,
                       sticky_motion_marker_prefetch=False, sticky_motion_base_hints=False,
                       sticky_motion_compact_read_fusion=False, sticky_motion_prelock_read=False, sticky_motion_page_guards=False,
+                      sticky_motion_guard_reuse=False, sticky_motion_tick_velocity=False,
                       duration_seconds=None, setup_budget_seconds=None,
                       compare_motion_pages=False, sticky_motion_pages=False, compaction_batch_limit=None,
                       compaction_sleep_ms=None):
@@ -279,7 +284,8 @@ def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
                               marker_delta=sticky_motion_marker_delta, marker_prefetch=sticky_motion_marker_prefetch,
                               motion_ack_velocity=durable_motion_ack_velocity, base_hints=sticky_motion_base_hints,
                               compact_fusion=sticky_motion_compact_read_fusion, prelock_read=sticky_motion_prelock_read,
-                              page_guards=sticky_motion_page_guards)
+                              page_guards=sticky_motion_page_guards, guard_reuse=sticky_motion_guard_reuse,
+                              tick_velocity=sticky_motion_tick_velocity)
     duration = mmo_duration_seconds(mode, duration_seconds)
     setup_budget = mmo_setup_budget_seconds(mode, setup_budget_seconds)
     workers, entities, movers, length, rounds, parallelism = (
@@ -334,6 +340,10 @@ def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
         args.append("--sticky-motion-prelock-read")
     if sticky_motion_page_guards:
         args.append("--sticky-motion-page-guards")
+    if sticky_motion_guard_reuse:
+        args.append("--sticky-motion-guard-reuse")
+    if sticky_motion_tick_velocity:
+        args.append("--sticky-motion-tick-velocity")
     return args
 
 
@@ -350,6 +360,7 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
              durable_event_timer_activation=False, durable_sticky_ownership=False, sticky_motion_marker_delta=False,
              sticky_motion_marker_prefetch=False, sticky_motion_base_hints=False,
              sticky_motion_compact_read_fusion=False, sticky_motion_prelock_read=False, sticky_motion_page_guards=False,
+             sticky_motion_guard_reuse=False, sticky_motion_tick_velocity=False,
              mmo_duration=None, mmo_setup_budget=None,
              compare_motion_pages=False, sticky_motion_pages=False,
              compaction_batch_limit=None, compaction_sleep_ms=None, btrfs_nocow=False):
@@ -359,7 +370,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                               marker_delta=sticky_motion_marker_delta, marker_prefetch=sticky_motion_marker_prefetch,
                               motion_ack_velocity=durable_motion_ack_velocity, base_hints=sticky_motion_base_hints,
                               compact_fusion=sticky_motion_compact_read_fusion, prelock_read=sticky_motion_prelock_read,
-                              page_guards=sticky_motion_page_guards)
+                              page_guards=sticky_motion_page_guards, guard_reuse=sticky_motion_guard_reuse,
+                              tick_velocity=sticky_motion_tick_velocity)
     mmo_duration_seconds(mode, mmo_duration)
     mmo_setup_budget_seconds(mode, mmo_setup_budget)
     if durable_sticky_ownership and mode not in ("durable-slg", "durable-cross-10k"):
@@ -431,6 +443,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                                  sticky_motion_compact_read_fusion=sticky_motion_compact_read_fusion,
                                  sticky_motion_prelock_read=sticky_motion_prelock_read,
                                  sticky_motion_page_guards=sticky_motion_page_guards,
+                                 sticky_motion_guard_reuse=sticky_motion_guard_reuse,
+                                 sticky_motion_tick_velocity=sticky_motion_tick_velocity,
                                  compare_motion_pages=compare_motion_pages, sticky_motion_pages=sticky_motion_pages,
                                  compaction_batch_limit=compaction_batch_limit, compaction_sleep_ms=compaction_sleep_ms)
         workers = args[args.index("--workers") + 1]
@@ -506,6 +520,10 @@ def main():
                         help="read compact motion candidates before waiting for the motion lock")
     parser.add_argument("--sticky-motion-page-guards", action="store_true",
                         help="enable the compact motion page guard treatment")
+    parser.add_argument("--sticky-motion-guard-reuse", action="store_true",
+                        help="reuse compact bases proved by the current cohort guard")
+    parser.add_argument("--sticky-motion-tick-velocity", action="store_true",
+                        help="merge guarded velocity commands into the motion Tick transaction")
     parser.add_argument("--sticky-motion-base-hints", action="store_true",
                         help="prove compact physical base revisions in the 10k MMO fixture")
     parser.add_argument("--sticky-motion-marker-prefetch", action="store_true",
@@ -536,7 +554,8 @@ def main():
                                   marker_prefetch=args.sticky_motion_marker_prefetch,
                                   motion_ack_velocity=args.durable_motion_ack_velocity, base_hints=args.sticky_motion_base_hints,
                                   compact_fusion=args.sticky_motion_compact_read_fusion, prelock_read=args.sticky_motion_prelock_read,
-                                  page_guards=args.sticky_motion_page_guards)
+                                  page_guards=args.sticky_motion_page_guards, guard_reuse=args.sticky_motion_guard_reuse,
+                                  tick_velocity=args.sticky_motion_tick_velocity)
     except ValueError as err:
         parser.error(str(err))
     if (args.mode == "durable-slg") != (args.slg_size is not None):
@@ -606,6 +625,8 @@ def main():
                  sticky_motion_compact_read_fusion=args.sticky_motion_compact_read_fusion,
                  sticky_motion_prelock_read=args.sticky_motion_prelock_read,
                  sticky_motion_page_guards=args.sticky_motion_page_guards,
+                 sticky_motion_guard_reuse=args.sticky_motion_guard_reuse,
+                 sticky_motion_tick_velocity=args.sticky_motion_tick_velocity,
                  mmo_duration=args.mmo_duration_seconds, mmo_setup_budget=args.mmo_setup_budget_seconds,
                  compare_motion_pages=args.compare_motion_pages,
                  sticky_motion_pages=args.sticky_motion_pages, compaction_batch_limit=args.etcd_compaction_batch_limit,

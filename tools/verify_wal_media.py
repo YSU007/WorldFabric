@@ -16,6 +16,7 @@ from wal_media_experiment import (
     BTRFS_NOCOW_TREATMENT, ENTRYPOINT, MOUNTS, mmo_capacity_args, mmo_compaction_tuning,
     mmo_duration_seconds, mmo_setup_budget_seconds, validate_btrfs_nocow, validate_mmo_motion_pages,
 )
+from worker_cadence import COMPACT_GUARD_REUSE_KINDS, MOTION_TICK_VELOCITY_OUTCOMES
 
 
 ARMS = ('A1', 'B1', 'B2', 'A2')
@@ -207,6 +208,11 @@ def worker_samples(capacity, start, end, cadence, worker_count, *, verify_handof
                 guards = optional_motion_samples(selected, worker, guard_metric, ('attempted', 'applied', 'fallback'))
                 if any(guards.values()):
                     stats[worker][guard_metric] = guards
+            for metric, fields in (('compact_guard_reuse', COMPACT_GUARD_REUSE_KINDS),
+                                   ('motion_tick_velocity', MOTION_TICK_VELOCITY_OUTCOMES)):
+                if any(metric in row for row in selected):
+                    require(isinstance(selected[0].get(metric), dict), f'{worker} missing initial {metric} counters')
+                    stats[worker][metric] = optional_motion_samples(selected, worker, metric, fields)
     return stats
 
 
@@ -500,7 +506,8 @@ def check_cross_10k_workload(run, workload, schedule, *, duration_seconds=None):
 
 
 def check_motion_page_report(run, compare, pages, marker_delta=False, base_hints=False, *,
-                             compact_fusion=False, prelock_read=False, page_guards=False):
+                             compact_fusion=False, prelock_read=False, page_guards=False,
+                             guard_reuse=False, tick_velocity=False):
     require(run.get('compare_motion_pages', False) is compare,
             'MMO motion page comparison mode differs from the verified offer')
     require(run.get('sticky_motion_pages', None if compare else False) is pages,
@@ -514,6 +521,10 @@ def check_motion_page_report(run, compare, pages, marker_delta=False, base_hints
     require(run.get('sticky_motion_page_guards', False) is page_guards and
             (not page_guards or compare and pages and marker_delta and not (compact_fusion or prelock_read)),
             'MMO compact motion page guard mode differs from the verified offer')
+    require(run.get('sticky_motion_guard_reuse', False) is guard_reuse and
+            (not guard_reuse or page_guards and base_hints), 'MMO compact guard reuse differs from the verified offer')
+    require(run.get('sticky_motion_tick_velocity', False) is tick_velocity and (not tick_velocity or page_guards),
+            'MMO in-Tick velocity differs from the verified offer')
     if compare:
         require(run.get('sticky_motion_marker_delta', False) is marker_delta and (not marker_delta or pages),
                 'MMO motion page comparison reported an unexpected marker-delta mode')
@@ -527,12 +538,14 @@ def check_motion_page_report(run, compare, pages, marker_delta=False, base_hints
 
 
 def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False, marker_prefetch=False, base_hints=False,
-                            compact_fusion=False, prelock_read=False, page_guards=False, duration_seconds=None,
+                            compact_fusion=False, prelock_read=False, page_guards=False,
+                            guard_reuse=False, tick_velocity=False, duration_seconds=None,
                             setup_budget_seconds=None, compare_motion_pages=False, sticky_motion_pages=False,
                             compaction_batch_limit=None, compaction_sleep_ms=None):
     etcd_compaction.check_manifest(layout, etcd_compaction.tuning(compaction_batch_limit, compaction_sleep_ms))
     check_motion_page_report(run, compare_motion_pages, sticky_motion_pages, marker_delta, base_hints,
-                             compact_fusion=compact_fusion, prelock_read=prelock_read, page_guards=page_guards)
+                             compact_fusion=compact_fusion, prelock_read=prelock_read, page_guards=page_guards,
+                             guard_reuse=guard_reuse, tick_velocity=tick_velocity)
     leader_preference = run.get('etcd_leader_read_preference', False)
     motion_proof = run.get('durable_motion_ack_velocity', False)
     require(type(leader_preference) is bool and type(motion_proof) is bool,
@@ -548,6 +561,7 @@ def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False,
         sticky_motion_marker_prefetch=marker_prefetch,
         sticky_motion_base_hints=base_hints, sticky_motion_compact_read_fusion=compact_fusion,
         sticky_motion_prelock_read=prelock_read, sticky_motion_page_guards=page_guards,
+        sticky_motion_guard_reuse=guard_reuse, sticky_motion_tick_velocity=tick_velocity,
         duration_seconds=duration_seconds, setup_budget_seconds=setup_budget_seconds,
         compare_motion_pages=compare_motion_pages,
         sticky_motion_pages=sticky_motion_pages,
@@ -556,6 +570,32 @@ def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False,
     )
     require(command.count('--output') == 1 and command[command.index('--output'):] == expected,
             'recorded process arguments differ from the selected 10k MMO fixture')
+
+
+def check_motion_convergence_evidence(stats, *, base_hints=False, guard_reuse=False, tick_velocity=False):
+    evidence = {}
+    for enabled, field, metric, counter in (
+        (guard_reuse, 'sticky_motion_guard_reuse', 'compact_guard_reuse', 'full_samples'),
+        (tick_velocity, 'sticky_motion_tick_velocity', 'motion_tick_velocity', 'committed'),
+    ):
+        counters = [worker[metric] for worker in stats.values() if metric in worker]
+        require(len(counters) == (len(stats) if enabled else 0) and
+                (not enabled or sum(row[counter] for row in counters) > 0), f'Worker counters do not corroborate {field}')
+        if enabled:
+            evidence[field] = True
+
+    sampled_hints = [worker['compact_base_hints'] for worker in stats.values() if 'compact_base_hints' in worker]
+    if base_hints and guard_reuse and not sampled_hints:
+        # A complete guard proof can serve the entire window, bypassing the
+        # configured per-base revision hints for every sample.
+        evidence['compact_base_hint_evidence'] = 'guarded_full_sample'
+    else:
+        require(bool(sampled_hints) == base_hints and
+                (not sampled_hints or sum(row['reused_rows'] for row in sampled_hints) > 0),
+                'Worker counters do not corroborate the selected compact base hint policy')
+    if base_hints:
+        evidence['sticky_motion_base_hints'] = True
+    return evidence
 
 
 def check_cross_10k_movement(stats, motion_rows, sticky):
@@ -653,6 +693,7 @@ def check_mounts(trial, arm, layout, membership, build, *, btrfs_nocow=False):
 def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, durable_sticky_ownership=False,
                sticky_motion_marker_delta=False, sticky_motion_marker_prefetch=False, sticky_motion_base_hints=False,
                sticky_motion_compact_read_fusion=False, sticky_motion_prelock_read=False, sticky_motion_page_guards=False,
+               sticky_motion_guard_reuse=False, sticky_motion_tick_velocity=False,
                mmo_duration=None, mmo_setup_budget=None, compare_motion_pages=False, sticky_motion_pages=False,
                compaction_batch_limit=None, compaction_sleep_ms=None, btrfs_nocow=False):
     mode = 'durable-cross-10k' if cross_10k else None
@@ -663,7 +704,8 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
     validate_mmo_motion_pages(mode, sticky=durable_sticky_ownership, compare=compare_motion_pages, pages=sticky_motion_pages,
                               marker_delta=sticky_motion_marker_delta, marker_prefetch=sticky_motion_marker_prefetch,
                               base_hints=sticky_motion_base_hints, compact_fusion=sticky_motion_compact_read_fusion,
-                              prelock_read=sticky_motion_prelock_read, page_guards=sticky_motion_page_guards)
+                              prelock_read=sticky_motion_prelock_read, page_guards=sticky_motion_page_guards,
+                              guard_reuse=sticky_motion_guard_reuse, tick_velocity=sticky_motion_tick_velocity)
     if cross_10k:
         require(not fixture and worker_count == 8, '10k MMO verification requires a native fixture with eight Workers')
     trial = root / arm
@@ -679,7 +721,8 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
             'MMO marker prefetch mode differs from the verified offer')
     check_motion_page_report(run, compare_motion_pages, sticky_motion_pages, sticky_motion_marker_delta, sticky_motion_base_hints,
                              compact_fusion=sticky_motion_compact_read_fusion, prelock_read=sticky_motion_prelock_read,
-                             page_guards=sticky_motion_page_guards)
+                             page_guards=sticky_motion_page_guards, guard_reuse=sticky_motion_guard_reuse,
+                             tick_velocity=sticky_motion_tick_velocity)
     schedule = read(capacity / 'bot-schedule.json')
     workload = check_workload(run, schedule, worker_count)
     if cross_10k:
@@ -706,13 +749,15 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
                                marker_prefetch=sticky_motion_marker_prefetch, duration_seconds=expected_duration,
                                base_hints=sticky_motion_base_hints, setup_budget_seconds=mmo_setup_budget,
                                compact_fusion=sticky_motion_compact_read_fusion, prelock_read=sticky_motion_prelock_read,
-                               page_guards=sticky_motion_page_guards,
+                               page_guards=sticky_motion_page_guards, guard_reuse=sticky_motion_guard_reuse,
+                               tick_velocity=sticky_motion_tick_velocity,
                                compare_motion_pages=compare_motion_pages, sticky_motion_pages=sticky_motion_pages,
                                compaction_batch_limit=compaction_batch_limit, compaction_sleep_ms=compaction_sleep_ms)
     elif command is not None:
         sticky_flags = {'--durable-sticky-ownership', '--sticky-motion-marker-delta', '--sticky-motion-marker-prefetch',
                         '--compare-motion-pages', '--sticky-motion-pages', '--sticky-motion-base-hints',
-                        '--sticky-motion-compact-read-fusion', '--sticky-motion-prelock-read', '--sticky-motion-page-guards'}
+                        '--sticky-motion-compact-read-fusion', '--sticky-motion-prelock-read', '--sticky-motion-page-guards',
+                        '--sticky-motion-guard-reuse', '--sticky-motion-tick-velocity'}
         require(not sticky_flags.intersection(command),
                 'sticky MMO command requires durable-cross-10k verification')
         require(not etcd_compaction.has_capacity_args(command),
@@ -735,12 +780,9 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
                     'sticky_motion_marker_delta': sticky_motion_marker_delta,
                     'sticky_motion_marker_prefetch': sticky_motion_marker_prefetch,
                     'automatic_handoff_attempts': check_cross_10k_movement(stats, motion_rows, durable_sticky_ownership)}
-        sampled_hints = [value['compact_base_hints'] for value in stats.values() if 'compact_base_hints' in value]
-        require(bool(sampled_hints) == sticky_motion_base_hints and
-                (not sampled_hints or sum(value['reused_rows'] for value in sampled_hints) > 0),
-                'Worker counters do not corroborate the selected compact base hint policy')
-        if sticky_motion_base_hints:
-            movement['sticky_motion_base_hints'] = True
+        movement.update(check_motion_convergence_evidence(stats, base_hints=sticky_motion_base_hints,
+                                                          guard_reuse=sticky_motion_guard_reuse,
+                                                          tick_velocity=sticky_motion_tick_velocity))
         for enabled, field, metric, counter in (
             (sticky_motion_compact_read_fusion, 'sticky_motion_compact_read_fusion', 'compact_read_fusion', 'used'),
             (sticky_motion_prelock_read, 'sticky_motion_prelock_read', 'compact_prelock', 'adopted'),
@@ -862,6 +904,10 @@ def main():
                         help='require compact prelock sampling treatment')
     parser.add_argument('--sticky-motion-page-guards', action='store_true',
                         help='require successful compact motion page guard batches')
+    parser.add_argument('--sticky-motion-guard-reuse', action='store_true',
+                        help='require complete motion samples proved by current cohort guards')
+    parser.add_argument('--sticky-motion-tick-velocity', action='store_true',
+                        help='require guarded velocity commands committed with their Tick')
     parser.add_argument('--sticky-motion-base-hints', action='store_true',
                         help='verify the option to prove unchanged compact physical bases')
     parser.add_argument('--sticky-motion-marker-prefetch', action='store_true',
@@ -882,7 +928,8 @@ def main():
                                   pages=args.sticky_motion_pages, marker_delta=args.sticky_motion_marker_delta,
                                   marker_prefetch=args.sticky_motion_marker_prefetch, base_hints=args.sticky_motion_base_hints,
                                   compact_fusion=args.sticky_motion_compact_read_fusion, prelock_read=args.sticky_motion_prelock_read,
-                                  page_guards=args.sticky_motion_page_guards)
+                                  page_guards=args.sticky_motion_page_guards, guard_reuse=args.sticky_motion_guard_reuse,
+                                  tick_velocity=args.sticky_motion_tick_velocity)
     except ValueError as err:
         parser.error(str(err))
     if args.durable_sticky_ownership and not cross_10k:
@@ -910,6 +957,8 @@ def main():
                                          sticky_motion_compact_read_fusion=args.sticky_motion_compact_read_fusion,
                                          sticky_motion_prelock_read=args.sticky_motion_prelock_read,
                                          sticky_motion_page_guards=args.sticky_motion_page_guards,
+                                         sticky_motion_guard_reuse=args.sticky_motion_guard_reuse,
+                                         sticky_motion_tick_velocity=args.sticky_motion_tick_velocity,
                                          mmo_duration=args.mmo_duration_seconds, mmo_setup_budget=args.mmo_setup_budget_seconds,
                                          compare_motion_pages=args.compare_motion_pages,
                                          sticky_motion_pages=args.sticky_motion_pages,

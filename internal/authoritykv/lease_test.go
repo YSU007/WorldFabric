@@ -3,10 +3,50 @@ package authoritykv
 import (
 	"context"
 	"errors"
+	"io"
+	"net/http"
 	"os/exec"
+	"strings"
 	"testing"
 	"time"
 )
+
+func TestEtcdKeepAliveFallsBackWhenEndpointDoesNotRespond(t *testing.T) {
+	var calls []string
+	client := &http.Client{Transport: leaseTestTransport(func(request *http.Request) (*http.Response, error) {
+		calls = append(calls, request.URL.Host)
+		if request.URL.Path != "/v3/lease/keepalive" {
+			t.Fatalf("unexpected endpoint path: %s", request.URL.Path)
+		}
+		if request.URL.Host == "slow.test" {
+			<-request.Context().Done()
+			return nil, request.Context().Err()
+		}
+		if err := request.Context().Err(); err != nil {
+			return nil, err
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(
+			`{"result":{"header":{"revision":"1"},"ID":"42","TTL":"3"}}`))}, nil
+	})}
+	kv, err := NewEtcd([]string{"https://slow.test", "https://ready.test"}, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := kv.KeepAlive(ctx, 42); err != nil {
+		t.Fatalf("healthy endpoint never got time to renew the same lease: calls=%v error=%v", calls, err)
+	}
+	if len(calls) != 2 || calls[0] != "slow.test" || calls[1] != "ready.test" {
+		t.Fatalf("unexpected keepalive destinations: %v", calls)
+	}
+}
+
+type leaseTestTransport func(*http.Request) (*http.Response, error)
+
+func (transport leaseTestTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	return transport(request)
+}
 
 func TestEtcdNativeKeepAliveDoesNotRewriteMembership(t *testing.T) {
 	if testing.Short() {

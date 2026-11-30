@@ -81,12 +81,24 @@ func (e *Etcd) callLease(ctx context.Context, path string, request any,
 		return nil, err
 	}
 	start := e.next.Add(1) - 1
+	deadline, bounded := ctx.Deadline()
 	failures := []error{ErrUnavailable}
 	for i := range e.endpoints {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		raw, err := e.postReading(ctx, e.endpoint(start, i), path, body, read)
+		attempt := ctx
+		var stopAttempt context.CancelFunc
+		remaining := len(e.endpoints) - i
+		if retry && bounded && remaining > 1 {
+			// A renewal can safely retry; preserve time for the other
+			// members even if the current endpoint stops responding.
+			attempt, stopAttempt = context.WithTimeout(ctx, time.Until(deadline)/time.Duration(remaining))
+		}
+		raw, err := e.postReading(attempt, e.endpoint(start, i), path, body, read)
+		if stopAttempt != nil {
+			stopAttempt()
+		}
 		if err == nil {
 			return raw, nil
 		}

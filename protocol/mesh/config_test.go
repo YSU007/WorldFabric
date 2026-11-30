@@ -483,6 +483,29 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := fused.Layout(); err == nil {
 		t.Fatal("compact read fusion accepted with compact base hints disabled")
 	}
+	guarded := hinted
+	guarded.StickyMotionPageGuards = true
+	if _, err := guarded.Layout(); err != nil {
+		t.Fatalf("page guards rejected valid compact topology: %v", err)
+	}
+	for name, change := range map[string]func(*Config){
+		"pages":   func(c *Config) { c.StickyMotionPages = false },
+		"markers": func(c *Config) { c.StickyMotionMarkerDelta = false },
+		"standby": func(c *Config) {
+			c.Standby = []Standby{{Cell: "cell", Node: "spare"}}
+			c.MemberLeaseTTL = 3 * time.Second
+		},
+		"fusion":  func(c *Config) { c.StickyMotionCompactReadFusion = true },
+		"prelock": func(c *Config) { c.StickyMotionPrelockRead = true },
+	} {
+		t.Run("page-guards/reject/"+name, func(t *testing.T) {
+			config := guarded
+			change(&config)
+			if _, err := config.Layout(); err == nil {
+				t.Fatal("incompatible page guard configuration was accepted")
+			}
+		})
+	}
 	hinted.StickyMotionMarkerDelta = false
 	if _, err := hinted.Layout(); err == nil {
 		t.Fatal("compact physical base hints accepted without an identified marker delta")

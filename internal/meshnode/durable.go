@@ -437,7 +437,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	var legacyIndices [authority.MaxMotionBatch]int
 	pending, indices := legacyPending[:], legacyIndices[:]
 	batchSize := n.config.MotionBatchSize()
-	if n.config.StickyMotionPageGuards {
+	if writer != nil && n.config.StickyMotionPageGuards {
 		batchSize = authority.MaxPageGuardMotionBatch
 		if n.config.StickyMotionLargePageGuardBatch {
 			batchSize = min(authority.MaxLargePageGuardMotionBatch, len(records))

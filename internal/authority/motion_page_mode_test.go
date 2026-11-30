@@ -2,13 +2,64 @@ package authority
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
+
+func TestStickyMotionPageWireV2NamespaceAndReadback(t *testing.T) {
+	ctx := context.Background()
+	backend := authoritykv.NewMemory()
+	shape := stickyBoundaryShape()
+	const namespace = "compact-guard-wire-two"
+	store, err := OpenStickyMotionPageGuardTopologyV2(ctx, backend, namespace, shape)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenStickyMotionPageGuardTopology(ctx, backend, namespace, shape); !errors.Is(err, ErrPlacementMode) {
+		t.Fatalf("wire v1 guarded writer was admitted to wire v2: %v", err)
+	}
+	if _, err := OpenStickyMotionPageGuardTopology(ctx, backend, "compact-guard-wire-one", shape); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenStickyMotionPageGuardTopologyV2(ctx, backend, "compact-guard-wire-one", shape); !errors.Is(err, ErrPlacementMode) {
+		t.Fatalf("wire v2 writer changed an existing namespace: %v", err)
+	}
+	member := testMember("one", "west", "compact-wire-two")
+	if err := store.Attach(ctx, member); err != nil {
+		t.Fatal(err)
+	}
+	actor := memberIdentity(member)
+	index, err := store.EnsureRevisionedWorkIndex(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := createMover(t, store, actor, 2)
+	writer, records := guardedMotionSample(t, store, index, actor, 1)
+	result, applied, err := writer.TryCommitPageGuarded(ctx, records, time.Now(), time.Second, nil)
+	if err != nil || !applied || len(result) != 1 {
+		t.Fatalf("v2 guarded commit: applied=%t rows=%d error=%v", applied, len(result), err)
+	}
+	page, found, err := backend.Get(ctx, store.motionPages.pageKey(actor.Node, first.Authority.Entity))
+	if err != nil || !found || len(page.Data) < 4 || binary.BigEndian.Uint32(page.Data) != 2 {
+		t.Fatalf("v2 wire page was not durably written: found=%t revision=%d error=%v", found, page.Revision, err)
+	}
+	control, err := OpenExistingMotionPageTopology(ctx, backend, namespace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := control.Get(ctx, first.Authority.Entity)
+	if err != nil || recovered.Authority != first.Authority || recovered.Fencing != first.Fencing ||
+		recovered.Revision != page.Revision || recovered.State.Position != result[0].State.Position ||
+		recovered.State.Version != result[0].State.Version || recovered.State.ViewVersion != result[0].State.ViewVersion {
+		t.Fatalf("durable readback did not match the v2 commit: %+v %v", recovered, err)
+	}
+}
 
 func TestStickyMotionPageBootstrapRecoversAndIsolatesLegacy(t *testing.T) {
 	ctx := context.Background()

@@ -122,6 +122,8 @@ type Config struct {
 	StickyMotionPages bool `json:"sticky_motion_pages,omitempty"`
 	// StickyMotionPageGuards pins the opt-in page-level base write fence in a new namespace.
 	StickyMotionPageGuards bool `json:"sticky_motion_page_guards,omitempty"`
+	// StickyMotionPageWireV2 pins lossless compressed guarded motion pages in a new namespace.
+	StickyMotionPageWireV2 bool `json:"sticky_motion_page_wire_v2,omitempty"`
 	// StickyMotionGuardReuse uses current page guards to authorize cached physical bases.
 	StickyMotionGuardReuse bool `json:"sticky_motion_guard_reuse,omitempty"`
 	// StickyMotionGuardReuseRebase carries confirmed local base writes into the cache.
@@ -274,6 +276,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionTickVelocity && !c.StickyMotionPageGuards {
 		return nil, errors.New("sticky_motion_tick_velocity requires sticky_motion_page_guards")
+	}
+	if c.StickyMotionPageWireV2 && !c.StickyMotionPageGuards {
+		return nil, errors.New("sticky_motion_page_wire_v2 requires sticky_motion_page_guards")
 	}
 	if c.StickyMotionTickVelocityMaxWait < 0 {
 		return nil, errors.New("sticky_motion_tick_velocity_max_wait must be nonnegative")

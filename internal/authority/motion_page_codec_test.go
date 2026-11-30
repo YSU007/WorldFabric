@@ -90,7 +90,7 @@ func TestCompactMotionPageRejectsMalformedRows(t *testing.T) {
 		name string
 		edit func([]byte)
 	}{
-		{"unsupported version", func(raw []byte) { binary.BigEndian.PutUint32(raw, 2) }},
+		{"unsupported version", func(raw []byte) { binary.BigEndian.PutUint32(raw, 99) }},
 		{"zero width", func(raw []byte) { binary.BigEndian.PutUint32(raw[4:], 0) }},
 		{"oversized width", func(raw []byte) { binary.BigEndian.PutUint32(raw[4:], 129) }},
 		{"zero ID", func(raw []byte) { binary.BigEndian.PutUint64(raw[8:], 0) }},

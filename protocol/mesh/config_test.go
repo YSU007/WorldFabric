@@ -488,6 +488,15 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := guarded.Layout(); err != nil {
 		t.Fatalf("page guards rejected valid compact topology: %v", err)
 	}
+	wireV2 := guarded
+	wireV2.StickyMotionPageWireV2 = true
+	if _, err := wireV2.Layout(); err != nil {
+		t.Fatalf("wire v2 rejected guarded compact topology: %v", err)
+	}
+	wireV2.StickyMotionPageGuards = false
+	if _, err := wireV2.Layout(); err == nil {
+		t.Fatal("wire v2 accepted without guarded compact topology")
+	}
 	boundedWait := guarded
 	boundedWait.StickyMotionTickVelocityMaxWait = 30 * time.Millisecond
 	if _, err := boundedWait.Layout(); err == nil {

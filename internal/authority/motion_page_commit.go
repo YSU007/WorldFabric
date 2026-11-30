@@ -129,7 +129,7 @@ func (w *MotionWriter) commitCompactMotion(ctx context.Context, records []Record
 	}
 	for key, changed := range touched {
 		if changed {
-			data, err := snapshot.pages[key].page.encode()
+			data, err := backend.encodePage(snapshot.pages[key].page)
 			if err != nil {
 				return nil, false, err
 			}

@@ -161,7 +161,7 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 	}
 	for key, page := range pages {
 		if page.moved {
-			data, err := page.page.encode()
+			data, err := backend.encodePage(page.page)
 			if err != nil {
 				return nil, false, nil
 			}

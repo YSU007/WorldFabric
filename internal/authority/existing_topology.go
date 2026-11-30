@@ -37,7 +37,7 @@ func OpenExistingMotionPageTopology(ctx context.Context, kv authoritykv.Store, n
 	var expected []byte
 	var standby *stickyStandbyPolicy
 	switch descriptor.Mode {
-	case stickyMotionPageMode, stickyMotionPageGuardMode:
+	case stickyMotionPageMode, stickyMotionPageGuardMode, stickyMotionPageGuardWireV2Mode:
 		base, err = initialTopology(descriptor.Initial)
 		if err == nil {
 			expected, err = stickyLayoutMarker(descriptor.Mode, base)
@@ -76,9 +76,10 @@ func OpenExistingMotionPageTopology(ctx context.Context, kv authoritykv.Store, n
 	if err != nil {
 		return nil, err
 	}
-	if descriptor.Mode == stickyMotionPageGuardMode {
+	if descriptor.Mode == stickyMotionPageGuardMode || descriptor.Mode == stickyMotionPageGuardWireV2Mode {
 		pages.enableBaseGuards(store.prefix)
 	}
+	pages.wireV2 = descriptor.Mode == stickyMotionPageGuardWireV2Mode
 	store.motionPages, store.kv = pages, pages
 	return store, nil
 }

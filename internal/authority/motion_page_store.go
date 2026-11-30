@@ -23,6 +23,7 @@ type motionPageStore struct {
 	basePrefix      string
 	pagePrefix      string
 	baseGuardPrefix string
+	wireV2          bool
 }
 
 func newMotionPageStore(kv authoritykv.Store, prefix string) (*motionPageStore, error) {
@@ -35,6 +36,13 @@ func newMotionPageStore(kv authoritykv.Store, prefix string) (*motionPageStore, 
 		raw: raw, revisions: revisions, recordPrefix: prefix + "records/",
 		basePrefix: prefix + "motion-records/v1/", pagePrefix: prefix + "motion-pages/v1/",
 	}, nil
+}
+
+func (s *motionPageStore) encodePage(page compactMotionPage) ([]byte, error) {
+	if s.wireV2 {
+		return page.encodeV2()
+	}
+	return page.encode()
 }
 
 func (s *motionPageStore) physicalRecordKey(key string) string {

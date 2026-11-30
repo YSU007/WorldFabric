@@ -302,6 +302,49 @@ class StickyMMOCapacityTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
                         verify.check_cross_10k_command(altered, {}, report, True, **options)
 
+    def test_page_wire_v2_changes_only_guarded_mmo_offer_and_requires_exact_evidence(self):
+        field = 'sticky_motion_page_wire_v2'
+        flag = '--sticky-motion-page-wire-v2'
+        settings = dict(durable_sticky_ownership=True, compare_motion_pages=True, sticky_motion_pages=True,
+                        sticky_motion_marker_delta=True, sticky_motion_page_guards=True)
+        options = dict(compare_motion_pages=True, sticky_motion_pages=True, marker_delta=True, page_guards=True)
+        args = Namespace(world_size=4096, chunk_size=16, tick_hz=20, **settings)
+        baseline = driver.mmo_capacity_args(MODE, **settings)
+        settings_v1 = capacity.mesh_config(8, 'mmo', args)
+        report_v1 = {**capacity.motion_page_report(args, settings_v1), 'sticky_motion_marker_delta': True}
+        self.assertNotIn(field, settings_v1)
+        self.assertNotIn(field, report_v1)
+        verify.check_cross_10k_command(baseline, {}, report_v1, True, **options)
+
+        setattr(args, field, True)
+        settings_v2 = capacity.mesh_config(8, 'mmo', args)
+        report_v2 = {**capacity.motion_page_report(args, settings_v2), 'sticky_motion_marker_delta': True}
+        self.assertIs(settings_v2[field], True)
+        self.assertEqual(report_v2, {**report_v1, field: True})
+        self.assertNotIn(field, capacity.mesh_config(8, 'slg', args))
+        offer = driver.mmo_capacity_args(MODE, **settings, **{field: True})
+        self.assertEqual(offer, [*baseline, flag])
+        selected = dict(options, page_wire_v2=True)
+        verify.check_cross_10k_command(offer, {}, report_v2, True, **selected)
+        for invalid in (baseline, [*offer, flag]):
+            with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                verify.check_cross_10k_command(invalid, {}, report_v2, True, **selected)
+        for invalid in (report_v1, {**report_v2, field: 1}, {**report_v2, field: False}):
+            with self.assertRaisesRegex(ValueError, 'wire v2 differs'):
+                verify.check_cross_10k_command(offer, {}, invalid, True, **selected)
+        with self.assertRaisesRegex(ValueError, 'wire v2 differs'):
+            verify.check_cross_10k_command(baseline, {}, report_v2, True, **options)
+
+        no_guards = {**settings, field: True, 'sticky_motion_page_guards': False}
+        with self.assertRaisesRegex(ValueError, flag + ' requires ' + PAGE_GUARDS):
+            driver.mmo_capacity_args(MODE, **no_guards)
+        with self.assertRaisesRegex(ValueError, flag + ' requires ' + PAGE_GUARDS):
+            capacity.validate_motion_page_arguments(Namespace(**no_guards))
+        with self.assertRaisesRegex(ValueError, COMPARE_PAGES + ' requires --mode ' + MODE):
+            driver.mmo_capacity_args('formal', **settings, **{field: True})
+        with self.assertRaisesRegex(ValueError, COMPARE_PAGES + ' requires .*' + FLAG):
+            driver.mmo_capacity_args(MODE, **{**settings, 'durable_sticky_ownership': False, field: True})
+
     def test_in_tick_policies_match_configuration_and_recorded_argv(self):
         shared = dict(durable_sticky_ownership=True, compare_motion_pages=True, sticky_motion_pages=True,
                       sticky_motion_marker_delta=True, sticky_motion_page_guards=True)
@@ -615,6 +658,8 @@ class StickyMMOCapacityTests(unittest.TestCase):
                 cases.append((entry, command + [wait_flag, '10'], wait_flag + ' requires --sticky-motion-tick-velocity'))
                 rebase = '--sticky-motion-guard-reuse-rebase'
                 cases.append((entry, command + [rebase], rebase + ' requires'))
+                wire_v2 = '--sticky-motion-page-wire-v2'
+                cases.append((entry, command + [wire_v2], wire_v2 + ' requires ' + PAGE_GUARDS))
                 cases.append((entry, command + [PAGE_GUARDS], guard_requires))
                 cases.extend((entry, command + [PAGES, DELTA, PAGE_GUARDS, *conflicting], guard_incompatible)
                              for conflicting in incompatible_flags)

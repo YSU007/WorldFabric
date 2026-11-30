@@ -512,7 +512,7 @@ def check_cross_10k_workload(run, workload, schedule, *, duration_seconds=None):
 def check_motion_page_report(run, compare, pages, marker_delta=False, base_hints=False, *,
                              compact_fusion=False, prelock_read=False, page_guards=False,
                              guard_reuse=False, tick_velocity=False, guarded_route_hint=False,
-                             tick_velocity_max_wait_ms=0, guard_reuse_rebase=False):
+                             tick_velocity_max_wait_ms=0, guard_reuse_rebase=False, page_wire_v2=False):
     require(run.get('compare_motion_pages', False) is compare,
             'MMO motion page comparison mode differs from the verified offer')
     require(run.get('sticky_motion_pages', None if compare else False) is pages,
@@ -526,6 +526,8 @@ def check_motion_page_report(run, compare, pages, marker_delta=False, base_hints
     require(run.get('sticky_motion_page_guards', False) is page_guards and
             (not page_guards or compare and pages and marker_delta and not (compact_fusion or prelock_read)),
             'MMO compact motion page guard mode differs from the verified offer')
+    require(run.get('sticky_motion_page_wire_v2', False) is page_wire_v2 and (not page_wire_v2 or page_guards),
+            'MMO compact motion page wire v2 differs from the verified offer')
     require(run.get('sticky_motion_guard_reuse', False) is guard_reuse and
             (not guard_reuse or page_guards and base_hints), 'MMO compact guard reuse differs from the verified offer')
     require(run.get('sticky_motion_guard_reuse_rebase', False) is guard_reuse_rebase and
@@ -553,7 +555,7 @@ def check_motion_page_report(run, compare, pages, marker_delta=False, base_hints
 
 
 def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False, marker_prefetch=False, base_hints=False,
-                            compact_fusion=False, prelock_read=False, page_guards=False,
+                            compact_fusion=False, prelock_read=False, page_guards=False, page_wire_v2=False,
                             guard_reuse=False, guard_reuse_rebase=False, tick_velocity=False, guarded_route_hint=False,
                             tick_velocity_max_wait_ms=0, duration_seconds=None,
                             setup_budget_seconds=None, compare_motion_pages=False, sticky_motion_pages=False,
@@ -562,7 +564,8 @@ def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False,
     check_motion_page_report(run, compare_motion_pages, sticky_motion_pages, marker_delta, base_hints,
                              compact_fusion=compact_fusion, prelock_read=prelock_read, page_guards=page_guards,
                              guard_reuse=guard_reuse, tick_velocity=tick_velocity, guarded_route_hint=guarded_route_hint,
-                             tick_velocity_max_wait_ms=tick_velocity_max_wait_ms, guard_reuse_rebase=guard_reuse_rebase)
+                             tick_velocity_max_wait_ms=tick_velocity_max_wait_ms, guard_reuse_rebase=guard_reuse_rebase,
+                             page_wire_v2=page_wire_v2)
     leader_preference = run.get('etcd_leader_read_preference', False)
     motion_proof = run.get('durable_motion_ack_velocity', False)
     require(type(leader_preference) is bool and type(motion_proof) is bool,
@@ -578,6 +581,7 @@ def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False,
         sticky_motion_marker_prefetch=marker_prefetch,
         sticky_motion_base_hints=base_hints, sticky_motion_compact_read_fusion=compact_fusion,
         sticky_motion_prelock_read=prelock_read, sticky_motion_page_guards=page_guards,
+        sticky_motion_page_wire_v2=page_wire_v2,
         sticky_motion_guard_reuse=guard_reuse, sticky_motion_guard_reuse_rebase=guard_reuse_rebase,
         sticky_motion_tick_velocity=tick_velocity,
         sticky_motion_guarded_route_hint=guarded_route_hint,
@@ -715,7 +719,7 @@ def check_mounts(trial, arm, layout, membership, build, *, btrfs_nocow=False):
 def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, durable_sticky_ownership=False,
                sticky_motion_marker_delta=False, sticky_motion_marker_prefetch=False, sticky_motion_base_hints=False,
                sticky_motion_compact_read_fusion=False, sticky_motion_prelock_read=False, sticky_motion_page_guards=False,
-               sticky_motion_guard_reuse=False, sticky_motion_guard_reuse_rebase=False,
+               sticky_motion_page_wire_v2=False, sticky_motion_guard_reuse=False, sticky_motion_guard_reuse_rebase=False,
                sticky_motion_tick_velocity=False, sticky_motion_guarded_route_hint=False,
                sticky_motion_tick_velocity_max_wait_ms=0,
                mmo_duration=None, mmo_setup_budget=None, compare_motion_pages=False, sticky_motion_pages=False,
@@ -732,7 +736,8 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
                               guard_reuse=sticky_motion_guard_reuse, tick_velocity=sticky_motion_tick_velocity,
                               guarded_route_hint=sticky_motion_guarded_route_hint,
                               tick_velocity_max_wait_ms=sticky_motion_tick_velocity_max_wait_ms,
-                              guard_reuse_rebase=sticky_motion_guard_reuse_rebase)
+                              guard_reuse_rebase=sticky_motion_guard_reuse_rebase,
+                              page_wire_v2=sticky_motion_page_wire_v2)
     if cross_10k:
         require(not fixture and worker_count == 8, '10k MMO verification requires a native fixture with eight Workers')
     trial = root / arm
@@ -751,7 +756,8 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
                              page_guards=sticky_motion_page_guards, guard_reuse=sticky_motion_guard_reuse,
                              tick_velocity=sticky_motion_tick_velocity, guarded_route_hint=sticky_motion_guarded_route_hint,
                              tick_velocity_max_wait_ms=sticky_motion_tick_velocity_max_wait_ms,
-                             guard_reuse_rebase=sticky_motion_guard_reuse_rebase)
+                             guard_reuse_rebase=sticky_motion_guard_reuse_rebase,
+                             page_wire_v2=sticky_motion_page_wire_v2)
     schedule = read(capacity / 'bot-schedule.json')
     workload = check_workload(run, schedule, worker_count)
     if cross_10k:
@@ -778,7 +784,8 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
                                marker_prefetch=sticky_motion_marker_prefetch, duration_seconds=expected_duration,
                                base_hints=sticky_motion_base_hints, setup_budget_seconds=mmo_setup_budget,
                                compact_fusion=sticky_motion_compact_read_fusion, prelock_read=sticky_motion_prelock_read,
-                               page_guards=sticky_motion_page_guards, guard_reuse=sticky_motion_guard_reuse,
+                               page_guards=sticky_motion_page_guards, page_wire_v2=sticky_motion_page_wire_v2,
+                               guard_reuse=sticky_motion_guard_reuse,
                                guard_reuse_rebase=sticky_motion_guard_reuse_rebase,
                                tick_velocity=sticky_motion_tick_velocity, guarded_route_hint=sticky_motion_guarded_route_hint,
                                tick_velocity_max_wait_ms=sticky_motion_tick_velocity_max_wait_ms,
@@ -788,7 +795,7 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
         sticky_flags = {'--durable-sticky-ownership', '--sticky-motion-marker-delta', '--sticky-motion-marker-prefetch',
                         '--compare-motion-pages', '--sticky-motion-pages', '--sticky-motion-base-hints',
                         '--sticky-motion-compact-read-fusion', '--sticky-motion-prelock-read', '--sticky-motion-page-guards',
-                        '--sticky-motion-guard-reuse', '--sticky-motion-guard-reuse-rebase',
+                        '--sticky-motion-page-wire-v2', '--sticky-motion-guard-reuse', '--sticky-motion-guard-reuse-rebase',
                         '--sticky-motion-tick-velocity', '--sticky-motion-guarded-route-hint',
                         TICK_VELOCITY_WAIT_FLAG}
         require(not sticky_flags.intersection(command),
@@ -827,6 +834,8 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
                     f'Worker counters do not corroborate {field}')
             if enabled:
                 movement[field] = True
+        if sticky_motion_page_wire_v2:
+            movement['sticky_motion_page_wire_v2'] = True
         if sticky_motion_tick_velocity_max_wait_ms:
             movement[TICK_VELOCITY_WAIT_FIELD] = run[TICK_VELOCITY_WAIT_FIELD]
         if sticky_motion_guarded_route_hint:
@@ -944,6 +953,8 @@ def main():
                         help='require compact prelock sampling treatment')
     parser.add_argument('--sticky-motion-page-guards', action='store_true',
                         help='require successful compact motion page guard batches')
+    parser.add_argument('--sticky-motion-page-wire-v2', action='store_true',
+                        help='verify the compact v2 wire format in the guarded motion page configuration')
     parser.add_argument('--sticky-motion-guard-reuse', action='store_true',
                         help='require complete motion samples proved by current cohort guards')
     parser.add_argument('--sticky-motion-guard-reuse-rebase', action='store_true',
@@ -977,7 +988,8 @@ def main():
                                   tick_velocity=args.sticky_motion_tick_velocity,
                                   guarded_route_hint=args.sticky_motion_guarded_route_hint,
                                   tick_velocity_max_wait_ms=args.sticky_motion_tick_velocity_max_wait_ms,
-                                  guard_reuse_rebase=args.sticky_motion_guard_reuse_rebase)
+                                  guard_reuse_rebase=args.sticky_motion_guard_reuse_rebase,
+                                  page_wire_v2=args.sticky_motion_page_wire_v2)
     except ValueError as err:
         parser.error(str(err))
     if args.durable_sticky_ownership and not cross_10k:
@@ -1005,6 +1017,7 @@ def main():
                                          sticky_motion_compact_read_fusion=args.sticky_motion_compact_read_fusion,
                                          sticky_motion_prelock_read=args.sticky_motion_prelock_read,
                                          sticky_motion_page_guards=args.sticky_motion_page_guards,
+                                         sticky_motion_page_wire_v2=args.sticky_motion_page_wire_v2,
                                          sticky_motion_guard_reuse=args.sticky_motion_guard_reuse,
                                          sticky_motion_guard_reuse_rebase=args.sticky_motion_guard_reuse_rebase,
                                          sticky_motion_tick_velocity=args.sticky_motion_tick_velocity,

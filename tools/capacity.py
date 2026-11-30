@@ -99,6 +99,8 @@ def validate_motion_page_arguments(args):
     if getattr(args, "sticky_motion_prelock_read", False) and not (args.sticky_motion_pages and args.sticky_motion_marker_delta):
         raise ValueError("--sticky-motion-prelock-read requires --sticky-motion-pages and --sticky-motion-marker-delta")
     page_guards = getattr(args, "sticky_motion_page_guards", False)
+    if getattr(args, "sticky_motion_page_wire_v2", False) and not page_guards:
+        raise ValueError("--sticky-motion-page-wire-v2 requires --sticky-motion-page-guards")
     guard_reuse = getattr(args, "sticky_motion_guard_reuse", False)
     if guard_reuse and not (
             page_guards and getattr(args, "sticky_motion_base_hints", False)):
@@ -141,8 +143,8 @@ def motion_page_report(args, settings):
         return {}
     report = {"compare_motion_pages": True, "sticky_motion_pages": settings.get("sticky_motion_pages", False)}
     for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read",
-                   "sticky_motion_page_guards", "sticky_motion_guard_reuse", "sticky_motion_guard_reuse_rebase",
-                   "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint"):
+                   "sticky_motion_page_guards", "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse",
+                   "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint"):
         if settings.get(policy):
             report[policy] = True
     if TICK_VELOCITY_WAIT_FIELD in settings:
@@ -176,8 +178,8 @@ def mesh_config(count, scenario, args):
         if getattr(args, "sticky_motion_pages", False):
             config["sticky_motion_pages"] = True
         for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read",
-                       "sticky_motion_page_guards", "sticky_motion_guard_reuse", "sticky_motion_guard_reuse_rebase",
-                       "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint"):
+                       "sticky_motion_page_guards", "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse",
+                       "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint"):
             if getattr(args, policy, False):
                 config[policy] = True
         wait_ns = tick_velocity_max_wait_ns(getattr(args, "sticky_motion_tick_velocity", False),
@@ -546,6 +548,8 @@ def main():
                         help="speculatively read the sticky compact inventory before the motion lock")
     parser.add_argument("--sticky-motion-page-guards", action="store_true",
                         help="compare motion page guards in the compact motion treatment")
+    parser.add_argument("--sticky-motion-page-wire-v2", action="store_true",
+                        help="encode new guarded motion pages with the compact v2 wire format")
     parser.add_argument("--sticky-motion-guard-reuse", action="store_true",
                         help="reuse compact bases when the current cohort guard proves them unchanged")
     parser.add_argument("--sticky-motion-guard-reuse-rebase", action="store_true",

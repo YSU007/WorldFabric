@@ -235,7 +235,9 @@ def mmo_setup_budget_seconds(mode, requested):
 def validate_mmo_motion_pages(mode, *, sticky, compare, pages, marker_delta=False, marker_prefetch=False,
                               motion_ack_velocity=False, base_hints=False, compact_fusion=False, prelock_read=False,
                               page_guards=False, guard_reuse=False, tick_velocity=False, guarded_route_hint=False,
-                              tick_velocity_max_wait_ms=0, guard_reuse_rebase=False):
+                              tick_velocity_max_wait_ms=0, guard_reuse_rebase=False, page_wire_v2=False):
+    if page_wire_v2 and not page_guards:
+        raise ValueError("--sticky-motion-page-wire-v2 requires --sticky-motion-page-guards")
     if guard_reuse_rebase and not (guard_reuse and tick_velocity):
         raise ValueError("--sticky-motion-guard-reuse-rebase requires "
                          "--sticky-motion-guard-reuse and --sticky-motion-tick-velocity")
@@ -283,7 +285,8 @@ def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
                       durable_sticky_ownership=False, sticky_motion_marker_delta=False,
                       sticky_motion_marker_prefetch=False, sticky_motion_base_hints=False,
                       sticky_motion_compact_read_fusion=False, sticky_motion_prelock_read=False, sticky_motion_page_guards=False,
-                      sticky_motion_guard_reuse=False, sticky_motion_guard_reuse_rebase=False, sticky_motion_tick_velocity=False,
+                      sticky_motion_page_wire_v2=False, sticky_motion_guard_reuse=False,
+                      sticky_motion_guard_reuse_rebase=False, sticky_motion_tick_velocity=False,
                       sticky_motion_guarded_route_hint=False, sticky_motion_tick_velocity_max_wait_ms=0,
                       duration_seconds=None, setup_budget_seconds=None,
                       compare_motion_pages=False, sticky_motion_pages=False, compaction_batch_limit=None,
@@ -296,7 +299,7 @@ def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
                               page_guards=sticky_motion_page_guards, guard_reuse=sticky_motion_guard_reuse,
                               tick_velocity=sticky_motion_tick_velocity, guarded_route_hint=sticky_motion_guarded_route_hint,
                               tick_velocity_max_wait_ms=sticky_motion_tick_velocity_max_wait_ms,
-                              guard_reuse_rebase=sticky_motion_guard_reuse_rebase)
+                              guard_reuse_rebase=sticky_motion_guard_reuse_rebase, page_wire_v2=sticky_motion_page_wire_v2)
     duration = mmo_duration_seconds(mode, duration_seconds)
     setup_budget = mmo_setup_budget_seconds(mode, setup_budget_seconds)
     workers, entities, movers, length, rounds, parallelism = (
@@ -351,6 +354,8 @@ def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
         args.append("--sticky-motion-prelock-read")
     if sticky_motion_page_guards:
         args.append("--sticky-motion-page-guards")
+    if sticky_motion_page_wire_v2:
+        args.append("--sticky-motion-page-wire-v2")
     if sticky_motion_guard_reuse:
         args.append("--sticky-motion-guard-reuse")
     if sticky_motion_guard_reuse_rebase:
@@ -377,7 +382,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
              durable_event_timer_activation=False, durable_sticky_ownership=False, sticky_motion_marker_delta=False,
              sticky_motion_marker_prefetch=False, sticky_motion_base_hints=False,
              sticky_motion_compact_read_fusion=False, sticky_motion_prelock_read=False, sticky_motion_page_guards=False,
-             sticky_motion_guard_reuse=False, sticky_motion_guard_reuse_rebase=False, sticky_motion_tick_velocity=False,
+             sticky_motion_page_wire_v2=False, sticky_motion_guard_reuse=False,
+             sticky_motion_guard_reuse_rebase=False, sticky_motion_tick_velocity=False,
              sticky_motion_guarded_route_hint=False, sticky_motion_tick_velocity_max_wait_ms=0,
              mmo_duration=None, mmo_setup_budget=None,
              compare_motion_pages=False, sticky_motion_pages=False,
@@ -391,7 +397,7 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                               page_guards=sticky_motion_page_guards, guard_reuse=sticky_motion_guard_reuse,
                               tick_velocity=sticky_motion_tick_velocity, guarded_route_hint=sticky_motion_guarded_route_hint,
                               tick_velocity_max_wait_ms=sticky_motion_tick_velocity_max_wait_ms,
-                              guard_reuse_rebase=sticky_motion_guard_reuse_rebase)
+                              guard_reuse_rebase=sticky_motion_guard_reuse_rebase, page_wire_v2=sticky_motion_page_wire_v2)
     mmo_duration_seconds(mode, mmo_duration)
     mmo_setup_budget_seconds(mode, mmo_setup_budget)
     if durable_sticky_ownership and mode not in ("durable-slg", "durable-cross-10k"):
@@ -463,6 +469,7 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                                  sticky_motion_compact_read_fusion=sticky_motion_compact_read_fusion,
                                  sticky_motion_prelock_read=sticky_motion_prelock_read,
                                  sticky_motion_page_guards=sticky_motion_page_guards,
+                                 sticky_motion_page_wire_v2=sticky_motion_page_wire_v2,
                                  sticky_motion_guard_reuse=sticky_motion_guard_reuse,
                                  sticky_motion_guard_reuse_rebase=sticky_motion_guard_reuse_rebase,
                                  sticky_motion_tick_velocity=sticky_motion_tick_velocity,
@@ -543,6 +550,8 @@ def main():
                         help="read compact motion candidates before waiting for the motion lock")
     parser.add_argument("--sticky-motion-page-guards", action="store_true",
                         help="enable the compact motion page guard treatment")
+    parser.add_argument("--sticky-motion-page-wire-v2", action="store_true",
+                        help="encode new guarded motion pages with the compact v2 wire format")
     parser.add_argument("--sticky-motion-guard-reuse", action="store_true",
                         help="reuse compact bases proved by the current cohort guard")
     parser.add_argument("--sticky-motion-guard-reuse-rebase", action="store_true",
@@ -586,7 +595,8 @@ def main():
                                   tick_velocity=args.sticky_motion_tick_velocity,
                                   guarded_route_hint=args.sticky_motion_guarded_route_hint,
                                   tick_velocity_max_wait_ms=args.sticky_motion_tick_velocity_max_wait_ms,
-                                  guard_reuse_rebase=args.sticky_motion_guard_reuse_rebase)
+                                  guard_reuse_rebase=args.sticky_motion_guard_reuse_rebase,
+                                  page_wire_v2=args.sticky_motion_page_wire_v2)
     except ValueError as err:
         parser.error(str(err))
     if (args.mode == "durable-slg") != (args.slg_size is not None):
@@ -656,6 +666,7 @@ def main():
                  sticky_motion_compact_read_fusion=args.sticky_motion_compact_read_fusion,
                  sticky_motion_prelock_read=args.sticky_motion_prelock_read,
                  sticky_motion_page_guards=args.sticky_motion_page_guards,
+                 sticky_motion_page_wire_v2=args.sticky_motion_page_wire_v2,
                  sticky_motion_guard_reuse=args.sticky_motion_guard_reuse,
                  sticky_motion_guard_reuse_rebase=args.sticky_motion_guard_reuse_rebase,
                  sticky_motion_tick_velocity=args.sticky_motion_tick_velocity,

@@ -340,6 +340,48 @@ class StickyMMOCapacityTests(unittest.TestCase):
             with self.subTest(policy=policy, flags=flags), self.assertRaisesRegex(ValueError, 'requires .*' + error):
                 driver.mmo_capacity_args(MODE, **{**shared, **flags, policy: True})
 
+    def test_guard_reuse_rebase_requires_guard_reuse_and_tick_velocity(self):
+        field = 'sticky_motion_guard_reuse_rebase'
+        flag = '--sticky-motion-guard-reuse-rebase'
+        shared = dict(durable_sticky_ownership=True, compare_motion_pages=True, sticky_motion_pages=True,
+                      sticky_motion_marker_delta=True, sticky_motion_page_guards=True, sticky_motion_base_hints=True,
+                      sticky_motion_guard_reuse=True, sticky_motion_tick_velocity=True)
+        options = dict(compare_motion_pages=True, sticky_motion_pages=True, marker_delta=True, page_guards=True,
+                       base_hints=True, guard_reuse=True, tick_velocity=True)
+        baseline = driver.mmo_capacity_args(MODE, **shared)
+        args = Namespace(world_size=4096, chunk_size=16, tick_hz=20, **shared)
+        config = capacity.mesh_config(8, 'mmo', args)
+        report = {**capacity.motion_page_report(args, config), 'sticky_motion_marker_delta': True}
+        self.assertNotIn(field, config)
+        self.assertNotIn(field, report)
+        self.assertNotIn(flag, baseline)
+        verify.check_cross_10k_command(baseline, {}, report, True, **options)
+
+        setattr(args, field, True)
+        config = capacity.mesh_config(8, 'mmo', args)
+        report = {**capacity.motion_page_report(args, config), 'sticky_motion_marker_delta': True}
+        self.assertIs(config[field], True)
+        self.assertIs(report[field], True)
+        self.assertNotIn(field, capacity.mesh_config(8, 'slg', args))
+        offer = driver.mmo_capacity_args(MODE, **shared, **{field: True})
+        expected_argv = baseline.copy()
+        expected_argv.insert(expected_argv.index('--sticky-motion-guard-reuse') + 1, flag)
+        self.assertEqual(offer, expected_argv)
+        enabled = dict(options, guard_reuse_rebase=True)
+        verify.check_cross_10k_command(offer, {}, report, True, **enabled)
+        with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+            verify.check_cross_10k_command(baseline, {}, report, True, **enabled)
+        for altered in ({k: v for k, v in report.items() if k != field}, {**report, field: 1}):
+            with self.assertRaisesRegex(ValueError, 'guard rebase differs'):
+                verify.check_cross_10k_command(offer, {}, altered, True, **enabled)
+        for required in ('sticky_motion_guard_reuse', 'sticky_motion_tick_velocity'):
+            invalid = {**shared, required: False, field: True}
+            with self.subTest(required=required):
+                with self.assertRaisesRegex(ValueError, flag + ' requires'):
+                    driver.mmo_capacity_args(MODE, **invalid)
+                with self.assertRaisesRegex(ValueError, flag + ' requires'):
+                    capacity.validate_motion_page_arguments(Namespace(**invalid))
+
     def test_guarded_route_hint_requires_page_guards_and_composes_with_cache_and_tick(self):
         field = 'sticky_motion_guarded_route_hint'
         flag = '--sticky-motion-guarded-route-hint'
@@ -458,6 +500,27 @@ class StickyMMOCapacityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'selected compact base hint policy'):
             verify.check_motion_convergence_evidence({'node-0': {}}, base_hints=True)
 
+    def test_guard_rebase_evidence_required_only_when_selected(self):
+        reuse = dict.fromkeys(verify.COMPACT_GUARD_REUSE_KINDS, 2)
+        velocity = dict.fromkeys(verify.MOTION_TICK_VELOCITY_OUTCOMES, 1)
+        options = {'base_hints': True, 'guard_reuse': True, 'tick_velocity': True}
+        metric = 'compact_guard_rebase'
+        field = 'sticky_motion_guard_reuse_rebase'
+        base = {'compact_guard_reuse': reuse, 'motion_tick_velocity': velocity}
+        stats = {'node-0': base, 'node-1': base}
+        self.assertNotIn(field, verify.check_motion_convergence_evidence(stats, **options))
+
+        enabled = dict(options, guard_reuse_rebase=True)
+        active = {**base, metric: {'rebased_rows': 7}}
+        idle = {**base, metric: {'rebased_rows': 0}}
+        self.assertIs(verify.check_motion_convergence_evidence({'node-0': active, 'node-1': idle}, **enabled)[field],
+                      True)
+        for insufficient in (stats, {'node-0': active, 'node-1': base}, {'node-0': idle, 'node-1': idle}):
+            with self.assertRaisesRegex(ValueError, field):
+                verify.check_motion_convergence_evidence(insufficient, **enabled)
+        with self.assertRaisesRegex(ValueError, field):
+            verify.check_motion_convergence_evidence({'node-0': active, 'node-1': idle}, **options)
+
     def test_tick_velocity_wait_fallback_is_optional_worker_telemetry(self):
         ticks = b'dwe_world_ticks_total 99\ndwe_world_tick_failures_total 1\n'
         metric = b'dwe_world_motion_tick_velocity_wait_fallback_total '
@@ -550,6 +613,8 @@ class StickyMMOCapacityTests(unittest.TestCase):
                 cases.append((entry, command + [wait_flag, '0'], 'invalid choice'))
                 cases.append((entry, command + [wait_flag, '51'], 'invalid choice'))
                 cases.append((entry, command + [wait_flag, '10'], wait_flag + ' requires --sticky-motion-tick-velocity'))
+                rebase = '--sticky-motion-guard-reuse-rebase'
+                cases.append((entry, command + [rebase], rebase + ' requires'))
                 cases.append((entry, command + [PAGE_GUARDS], guard_requires))
                 cases.extend((entry, command + [PAGES, DELTA, PAGE_GUARDS, *conflicting], guard_incompatible)
                              for conflicting in incompatible_flags)
@@ -918,6 +983,8 @@ class StickyMMOCapacityTests(unittest.TestCase):
              'kind', verify.COMPACT_GUARD_REUSE_KINDS),
             ('motion_tick_velocity', 'dwe_world_motion_tick_velocity_total',
              'outcome', verify.MOTION_TICK_VELOCITY_OUTCOMES),
+            ('compact_guard_rebase', 'dwe_world_work_tick_compact_guard_rebased_rows_total',
+             None, ('rebased_rows',)),
         )
         with TemporaryDirectory() as tmp:
             capacity = Path(tmp)
@@ -933,8 +1000,10 @@ class StickyMMOCapacityTests(unittest.TestCase):
             def sample(at, attempts, total):
                 lines = [f'dwe_world_ticks_total {attempts}', 'dwe_world_tick_failures_total 0',
                          'dwe_world_handoffs_total 0', f'dwe_world_motion_batch_rows_acknowledged_total {total}']
-                lines.extend(f'{series}{{{label}="{field}"}} {total}'
-                             for _, series, label, fields in groups for field in fields)
+                for _, series, label, fields in groups:
+                    for field in fields:
+                        name = f'{series}{{{label}="{field}"}}' if label else series
+                        lines.append(f'{name} {total}')
                 return {'worker': 'node-0', 'started_unix_ns': at, 'ended_unix_ns': at + 1,
                         'started_monotonic_ns': at, 'ended_monotonic_ns': at + 1,
                         **_worker_metrics('\n'.join(lines).encode())}
@@ -951,6 +1020,8 @@ class StickyMMOCapacityTests(unittest.TestCase):
                     collect([{**before, metric: None}, after])
                 with self.assertRaisesRegex(ValueError, f'invalid {metric}'):
                     collect([before, {**after, metric: {}}])
+            without_rebase = [{k: v for k, v in row.items() if k != 'compact_guard_rebase'} for row in (before, after)]
+            self.assertNotIn('compact_guard_rebase', collect(without_rebase))
             zero = {**after, **{metric: dict.fromkeys(fields, 0) for metric, _, _, fields in groups}}
             data = collect([before, zero])
             for metric, _, _, fields in groups:

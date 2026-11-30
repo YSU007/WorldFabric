@@ -246,3 +246,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 普通 Btrfs 十分钟严格复测与同步路径诊断](phase-9-ordinary-volume-io.md)
 
 [Phase 9 十万及百万实体 MMO 的 AOI 建帧](phase-9-pointtree-frame.md)
+
+[Phase 9 十万实体持久化 MMO 的建档和固定供给](phase-9-durable-mmo-100k.md)

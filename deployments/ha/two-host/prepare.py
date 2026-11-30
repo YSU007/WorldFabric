@@ -116,12 +116,13 @@ def make_voter(host, name, ip, client_port, peer_port, cluster, run, store, raft
 
 
 def make_engine(host, name, ip, api_port, ops_port, image, mesh, mesh_ca, server_ca,
-                *, store=None, store_endpoints="", worlds="", join=None):
+                *, store=None, store_endpoints="", worlds="", join=None, compose_name=False):
     role = host / name
     tls = role / "tls"
     tls.mkdir(mode=0o700, parents=True)
     _write(role / "mesh.json", mesh)
-    _issue(tls / "server.crt", tls / "server.key", server_ca, name, "serverAuth", (f"IP:{ip}",))
+    names = (f"IP:{ip}", f"DNS:{name}") if compose_name else (f"IP:{ip}",)
+    _issue(tls / "server.crt", tls / "server.key", server_ca, name, "serverAuth", names)
     _write(tls / "mesh-ca.crt", mesh_ca.certificate.read_bytes())
     ports = [api_port]
     if ops_port is not None:
@@ -180,10 +181,14 @@ def render_bundle(output, addresses, image, placement, *, mac_docker_network, wi
         for name, (host, api, ops) in WORKERS.items():
             compose[host]["services"][name] = make_engine(
                 output / host, name, addresses[host], api, ops, image, mesh_bytes, mesh_ca, mesh_ca,
-                store=store, store_endpoints=",".join(stores))
+                store=store, store_endpoints=",".join(stores),
+                compose_name=mac_docker_network is not None and name == "west")
+        # The local ingress can skip the Mac published port's hairpin path.
+        west_ingress = https("west", WORKERS["west"][1]) if mac_docker_network else workers["west"]["endpoint"]
         compose["mac"]["services"]["gateway"] = make_engine(
             output / "mac", "gateway", addresses["mac"], GATEWAY_PORT, None, image, mesh_bytes, mesh_ca, gateway,
-            worlds=",".join(workers[name]["endpoint"] for name in ("west", "east")), join=join)
+            worlds=",".join((west_ingress, workers["east"]["endpoint"])), join=join,
+            compose_name=mac_docker_network is not None)
         _write(audit / "http-ca.pem", mesh_ca.certificate.read_bytes() + gateway.certificate.read_bytes())
         _write(audit / "store-ca.pem", store.certificate.read_bytes())
         _issue(audit / "store-client.pem", audit / "store-client.key", store, "DWE two-host audit", "clientAuth")

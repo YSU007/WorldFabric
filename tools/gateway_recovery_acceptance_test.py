@@ -2,10 +2,12 @@ import copy
 import io
 import json
 from pathlib import Path
+import ssl
 from types import SimpleNamespace
 import tempfile
 import unittest
 from unittest import mock
+from urllib.error import URLError
 
 from gateway_recovery_acceptance import (
     AcceptanceHTTPStatus, Client, audit_counts, fault_marker, fixture_held_actor, inspect, operation_id,
@@ -112,6 +114,19 @@ class RecoveryTests(unittest.TestCase):
                 timed_probe(lambda: client.observe({}, 1), "view", capture)
         conflict = json.loads(capture.getvalue().splitlines()[-1])
         self.assertEqual((conflict["outcome"], conflict["code"]), ("http_409", "resync_required"))
+
+    def test_proxy_eof_is_transport_loss_but_tls_verification_errors_are_fatal(self):
+        tls_eof = ssl.SSLEOFError(8, "peer closed before TLS handshake")
+        tls_invalid = ssl.SSLCertVerificationError(1, "certificate identity mismatch")
+        for wrap in (lambda error: error, URLError):
+            with self.subTest(wrap=wrap):
+                capture = io.StringIO()
+                closed = mock.Mock(side_effect=wrap(tls_eof))
+                self.assertEqual(timed_probe(closed, "source_health", capture)[0], "transport_unavailable")
+                self.assertEqual(json.loads(capture.getvalue())["outcome"], "transport_unavailable")
+                invalid = mock.Mock(side_effect=wrap(tls_invalid))
+                with self.assertRaises((ssl.SSLCertVerificationError, URLError)):
+                    timed_probe(invalid, "source_health", capture)
 
     def test_local_fixture_moves_the_held_actor_then_registers_the_exact_deadline(self):
         west = {"cell": "west", "bounds": {"Min": {"X": -10, "Y": 0}, "Max": {"X": 0, "Y": 10}}}

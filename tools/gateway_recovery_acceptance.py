@@ -11,6 +11,7 @@ import math
 import os
 from pathlib import Path
 import socket
+import ssl
 import stat
 import subprocess
 import time
@@ -173,10 +174,10 @@ def timed_probe(call, phase, samples):
         if err.status not in TEMPORARY_STATUS:
             rejection = err
     except URLError as err:
-        if not isinstance(err.reason, (TimeoutError, ConnectionError, socket.gaierror)):
+        if not isinstance(err.reason, (TimeoutError, ConnectionError, socket.gaierror, ssl.SSLEOFError)):
             raise
         outcome = "transport_unavailable"
-    except (TimeoutError, ConnectionError):
+    except (TimeoutError, ConnectionError, ssl.SSLEOFError):
         outcome = "transport_unavailable"
     end = time.monotonic_ns()
     sample = {"phase": phase, "start_ns": start, "end_ns": end, "outcome": outcome}

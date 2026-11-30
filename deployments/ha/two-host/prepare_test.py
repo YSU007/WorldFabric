@@ -89,8 +89,16 @@ class TwoHostBundleTest(unittest.TestCase):
                 self.assertEqual(bool(json.loads((output / "audit/mesh.json").read_text()).get("sticky_motion_pages")),
                                  placement == "compact")
 
+                command = mac["services"]["gateway"]["command"]
+                self.assertEqual(command[command.index("-worlds") + 1],
+                                 "https://west:18443,https://172.28.30.10:18443")
                 east_cert = output / "windows/east/tls/server.crt"
                 http_ca = output / "audit/http-ca.pem"
+                west_cert = output / "mac/west/tls/server.crt"
+                self.openssl("verify", "-verify_hostname", "west", "-CAfile", http_ca, west_cert)
+                self.openssl("verify", "-verify_ip", addresses["mac"], "-CAfile", http_ca, west_cert)
+                self.openssl("verify", "-verify_hostname", "gateway", "-CAfile", http_ca,
+                             output / "mac/gateway/tls/server.crt")
                 self.openssl("verify", "-verify_ip", addresses["windows"], "-CAfile", http_ca, east_cert)
                 other = subprocess.run(["openssl", "verify", "-verify_ip", guest, "-CAfile", http_ca, east_cert],
                                        capture_output=True, text=True, timeout=15)

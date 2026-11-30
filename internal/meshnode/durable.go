@@ -417,9 +417,15 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	motionCtx, endMotion := telemetry.StartWorkerSpan(ctx, "world.tick.motion_batch")
 	var failures error
 	var motionReadback bool
-	var pending [authority.MaxMotionBatch]authority.Record
-	var indices [authority.MaxMotionBatch]int
+	var legacyPending [authority.MaxMotionBatch]authority.Record
+	var legacyIndices [authority.MaxMotionBatch]int
+	pending, indices := legacyPending[:], legacyIndices[:]
 	batchSize := n.config.MotionBatchSize()
+	if n.config.StickyMotionPageGuards {
+		batchSize = authority.MaxPageGuardMotionBatch
+		pending = make([]authority.Record, batchSize)
+		indices = make([]int, batchSize)
+	}
 	var jobs []int
 	size := 0
 	flush := func(count int) {
@@ -460,7 +466,11 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			pending[size], indices[size] = record, i
 			size++
 			if size == batchSize {
-				flush(writer.FittingBatch(pending[:size]))
+				count := size
+				if !n.config.StickyMotionPageGuards {
+					count = writer.FittingBatch(pending[:size])
+				}
+				flush(count)
 			}
 			continue
 		}
@@ -587,23 +597,53 @@ func (n *Node) sampledTopology(ctx context.Context, before *meshTopology, revisi
 func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, records, pending []authority.Record,
 	indices []int, now time.Time, jobs *[]int,
 ) (bool, error) {
-	if fits := writer.FittingBatch(pending); fits < len(pending) {
-		n.load.motionBatches.splits.Add(1)
-		leftReadback, left := n.flushMotion(ctx, writer, records, pending[:fits], indices[:fits], now, jobs)
-		rightReadback, right := n.flushMotion(ctx, writer, records, pending[fits:], indices[fits:], now, jobs)
-		return leftReadback || rightReadback, errors.Join(left, right)
-	}
 	var remember func(foundation.EntityID, authority.MotionVelocityProof)
 	if n.config.DurableMotionAckVelocity {
 		remember = n.velocityProofs.remember
 	}
+	if n.config.StickyMotionPageGuards {
+		n.load.motionBatches.guardAttempted.Add(1)
+		updated, applied, err := writer.TryCommitPageGuarded(ctx, pending, now, n.config.TickInterval, remember)
+		if err != nil {
+			if errors.Is(err, authoritykv.ErrResultUnknown) {
+				n.load.motionBatches.unknown.Add(1)
+			}
+			return false, err
+		}
+		if applied {
+			n.load.motionBatches.guardApplied.Add(1)
+			n.acknowledgeMotion(records, updated, indices)
+			return false, nil
+		}
+		n.load.motionBatches.guardFallback.Add(1)
+	}
+	return n.flushLegacyMotion(ctx, writer, records, pending, indices, now, jobs, remember)
+}
+
+func (n *Node) acknowledgeMotion(records, updated []authority.Record, indices []int) {
+	n.load.motionBatches.acknowledged.Add(1)
+	n.load.motionBatches.rows.Add(uint64(len(updated)))
+	for i, next := range updated {
+		records[indices[i]] = next
+	}
+}
+
+func (n *Node) flushLegacyMotion(ctx context.Context, writer *authority.MotionWriter, records, pending []authority.Record,
+	indices []int, now time.Time, jobs *[]int, remember func(foundation.EntityID, authority.MotionVelocityProof),
+) (bool, error) {
+	fits := writer.FittingBatch(pending)
+	if n.config.StickyMotionPageGuards {
+		fits = min(fits, n.config.MotionBatchSize())
+	}
+	if fits < len(pending) {
+		n.load.motionBatches.splits.Add(1)
+		leftReadback, left := n.flushLegacyMotion(ctx, writer, records, pending[:fits], indices[:fits], now, jobs, remember)
+		rightReadback, right := n.flushLegacyMotion(ctx, writer, records, pending[fits:], indices[fits:], now, jobs, remember)
+		return leftReadback || rightReadback, errors.Join(left, right)
+	}
 	updated, readback, err := writer.CommitWithVelocityProofs(ctx, pending, now, n.config.TickInterval, remember)
 	if err == nil {
-		n.load.motionBatches.acknowledged.Add(1)
-		n.load.motionBatches.rows.Add(uint64(len(updated)))
-		for i, next := range updated {
-			records[indices[i]] = next
-		}
+		n.acknowledgeMotion(records, updated, indices)
 		return readback, nil
 	}
 	// These failures establish that the transaction applied none of its
@@ -619,8 +659,8 @@ func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, 
 	if len(pending) > 1 {
 		n.load.motionBatches.splits.Add(1)
 		middle := len(pending) / 2
-		leftReadback, left := n.flushMotion(ctx, writer, records, pending[:middle], indices[:middle], now, jobs)
-		rightReadback, right := n.flushMotion(ctx, writer, records, pending[middle:], indices[middle:], now, jobs)
+		leftReadback, left := n.flushLegacyMotion(ctx, writer, records, pending[:middle], indices[:middle], now, jobs, remember)
+		rightReadback, right := n.flushLegacyMotion(ctx, writer, records, pending[middle:], indices[middle:], now, jobs, remember)
 		return leftReadback || rightReadback, errors.Join(left, right)
 	}
 	if !errors.Is(err, authority.ErrMotionLimit) {

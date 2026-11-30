@@ -76,6 +76,7 @@ func (w *MotionWriter) commitCompactMotion(ctx context.Context, records []Record
 	checks := []authoritykv.Check{w.memberCheck, w.topologyCheck}
 	writes := make([]authoritykv.Write, 0, len(groups))
 	touched := make(map[string]bool, len(groups))
+	var guardsWritten map[string]struct{}
 	for i, key := range keys {
 		current, found := snapshot.records[key]
 		expected := records[i]
@@ -111,6 +112,16 @@ func (w *MotionWriter) commitCompactMotion(ctx context.Context, records []Record
 				return nil, false, err
 			}
 			writes = append(writes, authoritykv.Write{Key: current.base.Key, Data: data})
+			if backend.baseGuardPrefix != "" {
+				if guardsWritten == nil {
+					guardsWritten = make(map[string]struct{})
+				}
+				key := backend.baseGuardKey(w.member.Node, result.Authority.Entity)
+				if _, found := guardsWritten[key]; !found {
+					writes = append(writes, authoritykv.Write{Key: key, Data: []byte{1}})
+					guardsWritten[key] = struct{}{}
+				}
+			}
 		}
 		if refreshWorkRow(result) {
 			writes = append(writes, authoritykv.Write{Key: store.workKey(result.Authority.Node, result.Authority.Entity), Data: workIndexV1})
@@ -125,6 +136,38 @@ func (w *MotionWriter) commitCompactMotion(ctx context.Context, records []Record
 			writes = append(writes, authoritykv.Write{Key: key, Data: data})
 		}
 	}
+	revision, err := w.commitCompactTransaction(ctx, checks, writes)
+	if err != nil {
+		return nil, false, err
+	}
+	// Scoped work is in ID order. Only the trailing page can also hold
+	// rows from the next batch, so keep at most that acknowledged page.
+	tail := snapshot.records[keys[len(keys)-1]].page.check.Key
+	if touched[tail] {
+		page := snapshot.pages[tail]
+		page.check.Revision = revision
+		if _, changed := guardsWritten[page.baseGuard.Key]; changed {
+			page.baseGuard.Revision = revision
+		}
+		w.compactTail = page
+	} else if w.compactTail.check.Key != tail {
+		w.compactTail = motionPageValue{}
+	}
+	for i, result := range results {
+		result.Revision = revision
+		if positions[i] && remember != nil {
+			current := snapshot.records[keys[i]]
+			w.rememberCompactVelocityProof(remember, current.base, current.page.check, result)
+		}
+		results[i] = copyMotionRecord(result)
+	}
+	return results, false, nil
+}
+
+func (w *MotionWriter) commitCompactTransaction(ctx context.Context, checks []authoritykv.Check,
+	writes []authoritykv.Write,
+) (int64, error) {
+	store := w.store
 	encodedBytes := 0
 	floor := store.placementWriteFence.Revision
 	for _, check := range checks {
@@ -135,56 +178,52 @@ func (w *MotionWriter) commitCompactMotion(ctx context.Context, records []Record
 		encodedBytes += len(write.Key) + len(write.Data)
 	}
 	if len(writes) > maxMotionOperationsPerList || encodedBytes > maxMotionBytes {
-		return nil, false, ErrMotionLimit
+		return 0, ErrMotionLimit
 	}
 	if w.compactLineage != nil {
 		if err := w.compactLineage.err(); err != nil {
-			return nil, false, err
+			return 0, err
 		}
 	}
 
-	applied, revision, err := store.transactRevision(ctx, checks, nil, writes)
+	backend := store.kv
+	if store.motionPages.baseGuardPrefix != "" {
+		// This writer has translated all motion keys and covers every
+		// direct physical base mutation with its own guard write.
+		backend = store.motionPages.revisions
+	}
+	applied, revision, err := store.transactAuthorityUsing(ctx, backend, checks, nil, writes, true)
 	if err != nil {
 		if applied || revision != 0 {
-			return nil, false, errors.Join(authoritykv.ErrResultUnknown, err)
+			return 0, errors.Join(authoritykv.ErrResultUnknown, err)
 		}
 		if errors.Is(err, authoritykv.ErrTransactionLimit) && !errors.Is(err, authoritykv.ErrResultUnknown) {
-			return nil, false, errors.Join(ErrMotionLimit, err)
+			return 0, errors.Join(ErrMotionLimit, err)
 		}
-		return nil, false, err
+		return 0, err
 	}
 	if !applied && revision == 0 {
-		return nil, false, w.failedCompare(ctx)
+		return 0, w.failedCompare(ctx)
 	}
 	if !applied || revision <= floor {
-		return nil, false, authoritykv.ErrResultUnknown
+		return 0, authoritykv.ErrResultUnknown
 	}
-	// Scoped work is in ID order. Only the trailing page can also hold
-	// rows from the next batch, so keep at most that acknowledged page.
-	tail := snapshot.records[keys[len(keys)-1]].page.check.Key
-	if touched[tail] {
-		page := snapshot.pages[tail]
-		page.check.Revision = revision
-		w.compactTail = page
-	} else if w.compactTail.check.Key != tail {
-		w.compactTail = motionPageValue{}
+	return revision, nil
+}
+
+func (w *MotionWriter) rememberCompactVelocityProof(remember func(foundation.EntityID, MotionVelocityProof),
+	base, page authoritykv.Check, result Record,
+) {
+	if result.Revision == math.MaxInt64 || result.Migration != nil || len(result.Timers) != 0 ||
+		result.State.Velocity == (foundation.Vec2{}) {
+		return
 	}
-	for i, result := range results {
-		result.Revision = revision
-		if remember != nil && revision != math.MaxInt64 && positions[i] && result.Migration == nil && len(result.Timers) == 0 && result.State.Velocity != (foundation.Vec2{}) {
-			// The logical row was written as an overlay. The scalar CAS
-			// must compare the unchanged base and the newly committed page.
-			// Its proof needs only the two checks and the private result.
-			current := snapshot.records[keys[i]]
-			page := current.page.check
-			page.Revision = revision
-			remember(result.Authority.Entity, MotionVelocityProof{writer: w, compact: &motionRecordValue{
-				base: current.base, page: motionPageValue{check: page}, effective: result,
-			}})
-		}
-		results[i] = copyMotionRecord(result)
-	}
-	return results, false, nil
+	// Velocity CAS still checks this entity's exact physical base and the
+	// freshly acknowledged motion page.
+	page.Revision = result.Revision
+	remember(result.Authority.Entity, MotionVelocityProof{writer: w, compact: &motionRecordValue{
+		base: base, page: motionPageValue{check: page}, effective: result,
+	}})
 }
 
 // Scoped work reads can provide the exact base and page that were sampled.

@@ -115,10 +115,21 @@ func (c *loadCounters) writeTickStageMetrics(out io.Writer) {
 }
 
 type motionBatchCounters struct {
-	acknowledged atomic.Uint64
-	rows         atomic.Uint64
-	splits       atomic.Uint64
-	unknown      atomic.Uint64
+	acknowledged   atomic.Uint64
+	rows           atomic.Uint64
+	splits         atomic.Uint64
+	unknown        atomic.Uint64
+	guardAttempted atomic.Uint64
+	guardApplied   atomic.Uint64
+	guardFallback  atomic.Uint64
+}
+
+func (m *motionBatchCounters) writePageGuardMetrics(out io.Writer) {
+	const metric = "dwe_world_motion_page_guard_batches_total"
+	io.WriteString(out, "# HELP "+metric+" Opt-in motion batch candidates, acknowledged guard CAS results and legacy fallbacks.\n# TYPE "+metric+" counter\n")
+	fmt.Fprintf(out, metric+"{outcome=\"attempted\"} %d\n", m.guardAttempted.Load())
+	fmt.Fprintf(out, metric+"{outcome=\"applied\"} %d\n", m.guardApplied.Load())
+	fmt.Fprintf(out, metric+"{outcome=\"fallback\"} %d\n", m.guardFallback.Load())
 }
 
 func (m *motionBatchCounters) writeMetrics(out io.Writer) {

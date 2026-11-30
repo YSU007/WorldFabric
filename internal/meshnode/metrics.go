@@ -56,6 +56,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 			c.writeMotionPrelockMetrics(out)
 		}
 		c.motionBatches.writeMetrics(out)
+		if n.config.StickyMotionPageGuards {
+			c.motionBatches.writePageGuardMetrics(out)
+		}
 		c.motionVelocity.writeMetrics(out, n.config.DurableMotionAckVelocity)
 	}
 	if n.boundaryGhosts != nil {

@@ -150,6 +150,9 @@ def validate_motion_page_arguments(args):
     if getattr(args, "sticky_motion_compact_velocity_receipts", False) and not (
             tick_velocity and getattr(args, "sticky_motion_roster_stamp", False)):
         raise ValueError("--sticky-motion-compact-velocity-receipts requires roster stamps and Tick velocity")
+    if getattr(args, "sticky_motion_lossless_pages", False) and not getattr(
+            args, "sticky_motion_compact_velocity_receipts", False):
+        raise ValueError("--sticky-motion-lossless-pages requires --sticky-motion-compact-velocity-receipts")
     if getattr(args, "sticky_motion_guarded_velocity_plan_reuse", False) and not getattr(
             args, "sticky_motion_guarded_velocity_precheck", False):
         raise ValueError("--sticky-motion-guarded-velocity-plan-reuse requires --sticky-motion-guarded-velocity-precheck")
@@ -203,7 +206,7 @@ def motion_page_report(args, settings):
                    "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
                    "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
                    "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
-                   "sticky_motion_compact_velocity_receipts",
+                   "sticky_motion_compact_velocity_receipts", "sticky_motion_lossless_pages",
                    "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune", "sticky_motion_guarded_velocity_precheck",
                    "sticky_motion_guarded_velocity_plan_reuse",
                    "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp", "sticky_motion_cold_guard_rebase",
@@ -249,7 +252,7 @@ def mesh_config(count, scenario, args):
                        "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
                        "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
                        "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
-                       "sticky_motion_compact_velocity_receipts",
+                       "sticky_motion_compact_velocity_receipts", "sticky_motion_lossless_pages",
                        "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune", "sticky_motion_guarded_velocity_precheck",
                        "sticky_motion_guarded_velocity_plan_reuse",
                        "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp", "sticky_motion_cold_guard_rebase",
@@ -676,6 +679,8 @@ def main():
                         help="prove unchanged work membership with the durable roster stamp")
     parser.add_argument("--sticky-motion-compact-velocity-receipts", action="store_true",
                         help="pin compact guarded velocity receipts in a fresh wide roster namespace")
+    parser.add_argument("--sticky-motion-lossless-pages", action="store_true",
+                        help="pin the research V3 page codec in a fresh compact-receipt namespace")
     parser.add_argument("--sticky-motion-wide-pages", action="store_true",
                         help="provision guarded V2 pages with larger physical cohorts")
     parser.add_argument("--sticky-motion-large-page-guard-batch", action="store_true",

@@ -2,6 +2,7 @@ package authority
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"reflect"
 	"testing"
@@ -17,6 +18,7 @@ func TestCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T) {
 		"wire-v1":                   OpenStickyMotionPageTopologyWithStandbys,
 		"wire-v2-wide":              OpenStickyMotionPageGuardTopologyV2Wide,
 		"wire-v2-wide-roster-stamp": OpenStickyMotionPageGuardTopologyV2WideWithRosterStamp,
+		"wire-v3-lossless":          OpenStickyMotionPageGuardTopologyWideWithLosslessPages,
 	} {
 		t.Run(name, func(t *testing.T) {
 			testCompactStandbyMaterializesScopedMotionDuringTakeover(t, open)
@@ -61,12 +63,23 @@ func testCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T,
 		t.Fatal(err)
 	}
 	row := addTimer(t, store, actor, createMover(t, store, actor, 9.5))
+	expectedRows := 1
+	if store.motionPages.losslessPages {
+		createMover(t, store, actor, 9.5)
+		expectedRows++
+	}
 	writer, rows := motionRows(t, store, actor)
 	written, err := writer.Commit(ctx, rows, row.Timers[0].At.Add(-time.Minute), time.Second)
-	if err != nil || len(written) != 1 || written[0].State.Position.X != 10.5 {
+	if err != nil || len(written) != expectedRows || written[0].State.Position.X != 10.5 || written[0].Authority.Entity != row.Authority.Entity {
 		t.Fatalf("stage compact position across geometry: %+v %v", written, err)
 	}
 	last := written[0]
+	if store.motionPages.losslessPages {
+		page, found, err := raw.Get(ctx, store.motionPages.pageKey(actor.Node, last.Authority.Entity))
+		if err != nil || !found || len(page.Data) < 4 || binary.BigEndian.Uint32(page.Data) != experimentalMotionPageV3 {
+			t.Fatalf("the standby test requires a persisted V3 page: %t %v", found, err)
+		}
+	}
 	nativeBase := store.motionPages.physicalRecordKey(store.recordKey(last.Authority.Entity))
 	value, found, err := raw.Get(ctx, nativeBase)
 	if err != nil || !found || value.Revision >= last.Revision {

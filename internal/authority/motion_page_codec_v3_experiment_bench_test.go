@@ -25,13 +25,17 @@ func BenchmarkExperimentalMotionPages(b *testing.B) {
 func benchmarkExperimentalMotionPage(b *testing.B, page compactMotionPage) {
 	b.Helper()
 	const width = WideMotionPageWidth
+	encodeV3 := func(width int) ([]byte, error) {
+		raw, _, err := page.encodeExperimentalMotionPage(width)
+		return raw, err
+	}
 	for _, codec := range []struct {
 		name   string
 		encode func(int) ([]byte, error)
 		decode func([]byte, int) (compactMotionPage, error)
 	}{
 		{"v2", page.encodeV2Width, decodeCompactMotionPageWidth},
-		{"v3-or-v2", page.encodeExperimentalMotionPage, decodeExperimentalMotionPage},
+		{"v3-or-v2", encodeV3, decodeExperimentalMotionPage},
 	} {
 		encoded, err := codec.encode(width)
 		if err != nil {

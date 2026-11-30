@@ -28,11 +28,11 @@ type motionV3Column struct {
 	base uint64
 }
 
-// encodeExperimentalMotionPage uses V3 only when the complete value is
-// smaller than V2. Production page writers do not use this entry point.
-func (page compactMotionPage) encodeExperimentalMotionPage(width int) ([]byte, error) {
+// encodeExperimentalMotionPage reports how many bytes the V3 encoding saves
+// relative to V2, including the entire header. Zero means byte-identical V2.
+func (page compactMotionPage) encodeExperimentalMotionPage(width int) ([]byte, uint64, error) {
 	if width <= 0 || width > WideMotionPageWidth || len(page.rows) == 0 || len(page.rows) > width {
-		return nil, ErrMotionRecord
+		return nil, 0, ErrMotionRecord
 	}
 	var low, high [motionV3ColumnCount]uint64
 	var plainSizes [motionV3ColumnCount]int
@@ -42,7 +42,7 @@ func (page compactMotionPage) encodeExperimentalMotionPage(width int) ([]byte, e
 	v2Size := motionPageHeaderBytes + motionPageV2FixedEntryBytes*len(page.rows)
 	for i, row := range page.rows {
 		if !row.valid() || row.id <= previous {
-			return nil, ErrMotionRecord
+			return nil, 0, ErrMotionRecord
 		}
 		v2Size += motionV3VarintBytes(uint64(row.id - previous))
 		previous = row.id
@@ -98,7 +98,8 @@ func (page compactMotionPage) encodeExperimentalMotionPage(width int) ([]byte, e
 	prefix := [2]int{bits.LeadingZeros64(varyingBits[0]) / 8, bits.LeadingZeros64(varyingBits[1]) / 8}
 	v3Size -= (prefix[0] + prefix[1]) * (len(page.rows) - 1)
 	if v3Size >= v2Size {
-		return page.encodeV2Width(width)
+		raw, err := page.encodeV2Width(width)
+		return raw, 0, err
 	}
 
 	// The header declares four integer column modes and the number of
@@ -133,7 +134,7 @@ func (page compactMotionPage) encodeExperimentalMotionPage(width int) ([]byte, e
 		}
 		previous = row.id
 	}
-	return raw, nil
+	return raw, uint64(v2Size - len(raw)), nil
 }
 
 func motionV3Integers(row compactMotionEntry) [motionV3ColumnCount]uint64 {
@@ -149,7 +150,7 @@ func motionV3VarintBytes(value uint64) int {
 }
 
 // decodeExperimentalMotionPage accepts the original formats for comparison.
-// The production decoder deliberately continues to reject V3.
+// Only stores admitted by the distinct V3 placement mode use this decoder.
 func decodeExperimentalMotionPage(raw []byte, width int) (compactMotionPage, error) {
 	if width <= 0 || width > WideMotionPageWidth || len(raw) < motionPageHeaderBytes {
 		return compactMotionPage{}, ErrMotionRecord

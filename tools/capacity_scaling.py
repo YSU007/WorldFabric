@@ -72,6 +72,8 @@ def make_plan(args, wal):
         first.append("--sticky-motion-roster-stamp")
     if args.mmo_compact_velocity_receipts:
         first.append("--sticky-motion-compact-velocity-receipts")
+    if args.mmo_lossless_motion_pages:
+        first.append("--sticky-motion-lossless-pages")
     if args.mmo_scalar_cold_inventory:
         first.append("--sticky-motion-scalar-cold-inventory")
     second = wal.slg_capacity_args(
@@ -212,7 +214,7 @@ def verify_arm(root, name, arm, build, verify, schedules):
                "sticky_motion_tick_velocity", "sticky_motion_guard_reuse_rebase", "sticky_motion_large_page_guard_batch",
                "durable_sparse_projection", "sticky_motion_wide_pages", "sticky_motion_scalar_cold_inventory",
                "sticky_motion_roster_stamp", "sticky_motion_roster_watch_floor", "sticky_motion_sharded_cold_roster",
-               "sticky_motion_compact_velocity_receipts",
+               "sticky_motion_compact_velocity_receipts", "sticky_motion_lossless_pages",
                "sticky_motion_ack_roster_stamp", "sticky_motion_cold_velocity_batch", "sticky_motion_cold_guard_rebase",
                "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune",
                "sticky_motion_guarded_velocity_precheck", "sticky_motion_guarded_velocity_plan_reuse",
@@ -273,6 +275,7 @@ def verify_arm(root, name, arm, build, verify, schedules):
               "--etcd-leader-write-preference": ("dwe_world_etcd_leader_write_preference_enabled", 1),
               "--sticky-motion-roster-stamp": ("dwe_world_work_roster_stamp_enabled", 1),
               "--sticky-motion-compact-velocity-receipts": ("dwe_world_motion_compact_velocity_receipts_enabled", 1),
+              "--sticky-motion-lossless-pages": ("dwe_world_motion_lossless_pages_enabled", 1),
               "--sticky-motion-ack-roster-stamp": ("dwe_world_work_roster_ack_enabled", 1),
               "--sticky-motion-sharded-cold-roster": ("dwe_world_work_roster_cold_shards_enabled", 1),
               "--sticky-motion-cold-guard-rebase": ("dwe_world_motion_cold_guard_rebase_enabled", 1),
@@ -357,6 +360,7 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-wide-pages", action="store_true")
     parser.add_argument("--mmo-roster-stamp", action="store_true")
     parser.add_argument("--mmo-compact-velocity-receipts", action="store_true")
+    parser.add_argument("--mmo-lossless-motion-pages", action="store_true")
     parser.add_argument("--mmo-roster-watch-floor", action="store_true")
     parser.add_argument("--mmo-ack-roster-stamp", action="store_true")
     parser.add_argument("--mmo-sharded-cold-roster", action="store_true")
@@ -429,6 +433,8 @@ def main():
         parser.error("--mmo-roster-stamp requires --mmo-wide-pages")
     if args.mmo_compact_velocity_receipts and not args.mmo_roster_stamp:
         parser.error("--mmo-compact-velocity-receipts requires --mmo-roster-stamp")
+    if args.mmo_lossless_motion_pages and not args.mmo_compact_velocity_receipts:
+        parser.error("--mmo-lossless-motion-pages requires --mmo-compact-velocity-receipts")
     if args.mmo_scalar_cold_inventory and (args.mmo_motion_storage != "guarded-v2" or "mmo" not in args.profiles):
         parser.error("--mmo-scalar-cold-inventory requires MMO with guarded-v2 motion storage")
     source = args.source.resolve(strict=True)

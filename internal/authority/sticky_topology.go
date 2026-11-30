@@ -27,6 +27,7 @@ const (
 	motionPageGuardWideStickyTopology
 	motionPageGuardWideRosterStickyTopology
 	motionPageGuardWideCompactReceiptStickyTopology
+	motionPageGuardWideLosslessStickyTopology
 )
 
 // OpenStickyTopology installs an immutable layout and write admission marker
@@ -130,6 +131,14 @@ func OpenStickyMotionPageGuardTopologyV2WideWithCompactReceipts(ctx context.Cont
 	return openStickyTopology(ctx, kv, namespace, requested, standbys, motionPageGuardWideCompactReceiptStickyTopology)
 }
 
+// OpenStickyMotionPageGuardTopologyWideWithLosslessPages pins V3 page
+// encoding with compact receipts in an isolated 512-ID guarded namespace.
+func OpenStickyMotionPageGuardTopologyWideWithLosslessPages(ctx context.Context, kv authoritykv.Store, namespace string,
+	requested mesh.Topology, standbys []mesh.Standby,
+) (*Store, error) {
+	return openStickyTopology(ctx, kv, namespace, requested, standbys, motionPageGuardWideLosslessStickyTopology)
+}
+
 // OpenStickyMotionPageTopologyWithStandbys pins compact storage, the fixed
 // geometry and a leased same-Cell replacement cohort in a fresh namespace.
 func OpenStickyMotionPageTopologyWithStandbys(ctx context.Context, kv authoritykv.Store, namespace string,
@@ -151,7 +160,8 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 	s.stickyGeometry = mode == editableStickyTopology || mode == resizableStickyTopology || mode == balancedStickyTopology
 	s.stickyResize = mode == resizableStickyTopology || mode == balancedStickyTopology
 	s.stickyBalanceEnabled = mode == balancedStickyTopology
-	s.compactVelocityReceipts = mode == motionPageGuardWideCompactReceiptStickyTopology
+	lossless := mode == motionPageGuardWideLosslessStickyTopology
+	s.compactVelocityReceipts = mode == motionPageGuardWideCompactReceiptStickyTopology || lossless
 	s.stickyMotionRosterStamp = mode == motionPageGuardWideRosterStickyTopology || s.compactVelocityReceipts
 	wide := mode == motionPageGuardWideStickyTopology || s.stickyMotionRosterStamp
 	wireV2 := wide || mode == motionPageGuardWireV2StickyTopology
@@ -163,7 +173,9 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 		if err != nil {
 			return nil, err
 		}
-		if wide {
+		if lossless {
+			motionPages.enableLosslessPages(s.prefix)
+		} else if wide {
 			motionPages.enableWidePages(s.prefix)
 		} else {
 			motionPages.wireV2 = wireV2
@@ -188,6 +200,8 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 			return nil, err
 		}
 		switch {
+		case lossless:
+			policy.Mode = stickyMotionPageGuardWideLosslessStandbyMode
 		case s.compactVelocityReceipts:
 			policy.Mode = stickyMotionPageGuardWideCompactReceiptStandbyMode
 		case s.stickyMotionRosterStamp:
@@ -212,6 +226,8 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 		modeValue, err = stickyLayoutMarker(stickyResizeMode, base)
 	case s.stickyGeometry:
 		modeValue, err = stickyLayoutMarker(stickyGeometryMode, base)
+	case lossless:
+		modeValue, err = stickyLayoutMarker(stickyMotionPageGuardWideLosslessMode, base)
 	case s.compactVelocityReceipts:
 		modeValue, err = stickyLayoutMarker(stickyMotionPageGuardWideCompactReceiptMode, base)
 	case s.stickyMotionRosterStamp:
@@ -303,6 +319,7 @@ const (
 	stickyMotionPageGuardWideMode               = "sticky-motion-page-guards-wire-v2-512"
 	stickyMotionPageGuardWideRosterMode         = "sticky-motion-page-guards-wire-v2-512-roster-v1"
 	stickyMotionPageGuardWideCompactReceiptMode = "sticky-motion-page-guards-wire-v2-512-roster-velocity-receipts-v1"
+	stickyMotionPageGuardWideLosslessMode       = "sticky-motion-page-guards-wire-v3-512-roster-velocity-receipts-v1"
 )
 
 func (s *Store) matchesStickyLayout(live topologySnapshot, modeRevision int64, base mesh.Topology) bool {

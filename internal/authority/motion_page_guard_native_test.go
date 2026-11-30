@@ -22,6 +22,9 @@ func TestNativePageGuardMotionMigrationAndUnknownOutcome(t *testing.T) {
 		"wire-v2-wide": func(ctx context.Context, kv authoritykv.Store, namespace string, layout mesh.Topology) (*Store, error) {
 			return OpenStickyMotionPageGuardTopologyV2Wide(ctx, kv, namespace, layout, nil)
 		},
+		"wire-v3-lossless": func(ctx context.Context, kv authoritykv.Store, namespace string, layout mesh.Topology) (*Store, error) {
+			return OpenStickyMotionPageGuardTopologyWideWithLosslessPages(ctx, kv, namespace, layout, nil)
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			testNativePageGuardMotionMigrationAndUnknownOutcome(t, open)

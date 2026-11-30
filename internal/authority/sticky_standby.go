@@ -19,6 +19,7 @@ const (
 	stickyMotionPageGuardWideStandbyMode               = "sticky-motion-page-guards-wire-v2-512-standby-v1"
 	stickyMotionPageGuardWideRosterStandbyMode         = "sticky-motion-page-guards-wire-v2-512-roster-standby-v1"
 	stickyMotionPageGuardWideCompactReceiptStandbyMode = "sticky-motion-page-guards-wire-v2-512-roster-velocity-receipts-standby-v1"
+	stickyMotionPageGuardWideLosslessStandbyMode       = "sticky-motion-page-guards-wire-v3-512-roster-velocity-receipts-standby-v1"
 )
 
 func (s *Store) hasStickyGeometryStandby() bool {

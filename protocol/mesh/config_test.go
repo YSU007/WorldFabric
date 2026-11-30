@@ -615,6 +615,15 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := compactReceipts.Layout(); err != nil {
 		t.Fatalf("compact velocity receipts rejected a stamped wide layout: %v", err)
 	}
+	lossless := compactReceipts
+	lossless.StickyMotionLosslessPages = true
+	if _, err := lossless.Layout(); err != nil {
+		t.Fatalf("lossless pages rejected compact velocity receipts: %v", err)
+	}
+	lossless.StickyMotionCompactVelocityReceipts = false
+	if _, err := lossless.Layout(); err == nil {
+		t.Fatal("lossless pages accepted a namespace without compact velocity receipts")
+	}
 	compactReceipts.StickyMotionRosterStamp = false
 	if _, err := compactReceipts.Layout(); err == nil {
 		t.Fatal("compact velocity receipts accepted an unpinned receipt format")

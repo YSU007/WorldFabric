@@ -17,11 +17,11 @@ func TestExperimentalMotionV3LosslessAndSmaller(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	packed, err := page.encodeExperimentalMotionPage(WideMotionPageWidth)
+	packed, saved, err := page.encodeExperimentalMotionPage(WideMotionPageWidth)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(packed) >= len(plain) || binary.BigEndian.Uint32(packed) != experimentalMotionPageV3 {
+	if len(packed) >= len(plain) || saved != uint64(len(plain)-len(packed)) || binary.BigEndian.Uint32(packed) != experimentalMotionPageV3 {
 		t.Fatalf("shared V3 columns did not shrink the page: V2=%d V3=%d", len(plain), len(packed))
 	}
 	wantModes := byte(motionV3Constant) | byte(motionV3Offset)<<2 | byte(motionV3Offset)<<4 | byte(motionV3Constant)<<6
@@ -46,8 +46,8 @@ func TestExperimentalMotionV3FallbackAndBitwiseExtremes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		selected, err := page.encodeExperimentalMotionPage(width)
-		if err != nil || !slices.Equal(selected, plain) {
+		selected, saved, err := page.encodeExperimentalMotionPage(width)
+		if err != nil || saved != 0 || !slices.Equal(selected, plain) {
 			t.Fatalf("non-smaller V3 did not return the original V2 bytes: %v", err)
 		}
 		decoded, err := decodeExperimentalMotionPage(selected, width)
@@ -77,7 +77,7 @@ func TestExperimentalMotionV3FallbackAndBitwiseExtremes(t *testing.T) {
 		row.viewVersion = row.version - 3
 		row.position = foundation.Vec2{X: x[i], Y: math.MaxFloat64}
 	}
-	packed, err := page.encodeExperimentalMotionPage(WideMotionPageWidth)
+	packed, _, err := page.encodeExperimentalMotionPage(WideMotionPageWidth)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestExperimentalMotionV3FallbackAndBitwiseExtremes(t *testing.T) {
 	}
 	assertExperimentalMotionBits(t, page, decoded)
 	wide := experimentalMotionShape(WideMotionPageWidth, true)
-	packed, err = wide.encodeExperimentalMotionPage(WideMotionPageWidth)
+	packed, _, err = wide.encodeExperimentalMotionPage(WideMotionPageWidth)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestExperimentalMotionV3FallbackAndBitwiseExtremes(t *testing.T) {
 
 func TestExperimentalMotionV3RejectsMalformedFields(t *testing.T) {
 	pl := experimentalMotionShape(2, true)
-	good, err := pl.encodeExperimentalMotionPage(WideMotionPageWidth)
+	good, _, err := pl.encodeExperimentalMotionPage(WideMotionPageWidth)
 	if err != nil || binary.BigEndian.Uint32(good) != experimentalMotionPageV3 {
 		t.Fatalf("bad wire test fixture: %v", err)
 	}
@@ -166,7 +166,7 @@ func TestExperimentalMotionV3RejectsMalformedFields(t *testing.T) {
 		})
 	}
 	for _, width := range []int{-1, 0, 1, WideMotionPageWidth + 1} {
-		if _, err := pl.encodeExperimentalMotionPage(width); !errors.Is(err, ErrMotionRecord) {
+		if _, _, err := pl.encodeExperimentalMotionPage(width); !errors.Is(err, ErrMotionRecord) {
 			t.Fatalf("accepted invalid encode width %d: %v", width, err)
 		}
 		if _, err := decodeExperimentalMotionPage(good, width); !errors.Is(err, ErrMotionRecord) {
@@ -174,7 +174,7 @@ func TestExperimentalMotionV3RejectsMalformedFields(t *testing.T) {
 		}
 	}
 	pl.rows[1].id = pl.rows[0].id
-	if _, err := pl.encodeExperimentalMotionPage(WideMotionPageWidth); !errors.Is(err, ErrMotionRecord) {
+	if _, _, err := pl.encodeExperimentalMotionPage(WideMotionPageWidth); !errors.Is(err, ErrMotionRecord) {
 		t.Fatalf("accepted duplicate IDs: %v", err)
 	}
 }
@@ -182,7 +182,11 @@ func TestExperimentalMotionV3RejectsMalformedFields(t *testing.T) {
 func FuzzExperimentalMotionV3(f *testing.F) {
 	for _, count := range []int{1, 9, 56} {
 		page := experimentalMotionShape(count, true)
-		for _, encode := range []func(int) ([]byte, error){page.encodeV2Width, page.encodeExperimentalMotionPage} {
+		encodeV3 := func(width int) ([]byte, error) {
+			raw, _, err := page.encodeExperimentalMotionPage(width)
+			return raw, err
+		}
+		for _, encode := range []func(int) ([]byte, error){page.encodeV2Width, encodeV3} {
 			raw, err := encode(WideMotionPageWidth)
 			if err != nil {
 				f.Fatal(err)
@@ -199,8 +203,8 @@ func FuzzExperimentalMotionV3(f *testing.F) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		encoded, err := page.encodeExperimentalMotionPage(WideMotionPageWidth)
-		if err != nil || len(encoded) > len(plain) {
+		encoded, saved, err := page.encodeExperimentalMotionPage(WideMotionPageWidth)
+		if err != nil || len(encoded) > len(plain) || saved != uint64(len(plain)-len(encoded)) {
 			t.Fatalf("the encoder grew a valid page: V2=%d selected=%d %v", len(plain), len(encoded), err)
 		}
 		decoded, err := decodeExperimentalMotionPage(encoded, WideMotionPageWidth)

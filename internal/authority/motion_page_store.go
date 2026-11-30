@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
@@ -25,6 +26,11 @@ type motionPageStore struct {
 	baseGuardPrefix string
 	wireV2          bool
 	pageWidth       int
+	losslessPages   bool
+	losslessV3Pages atomic.Uint64
+	losslessV2Pages atomic.Uint64
+	losslessBytes   atomic.Uint64
+	losslessSaved   atomic.Uint64
 }
 
 func newMotionPageStore(kv authoritykv.Store, prefix string) (*motionPageStore, error) {
@@ -40,6 +46,20 @@ func newMotionPageStore(kv authoritykv.Store, prefix string) (*motionPageStore, 
 }
 
 func (s *motionPageStore) encodePage(page compactMotionPage) ([]byte, error) {
+	if s.losslessPages {
+		raw, saved, err := page.encodeExperimentalMotionPage(s.pageWidth)
+		if err != nil {
+			return nil, err
+		}
+		s.losslessBytes.Add(uint64(len(raw)))
+		if saved != 0 {
+			s.losslessV3Pages.Add(1)
+			s.losslessSaved.Add(saved)
+		} else {
+			s.losslessV2Pages.Add(1)
+		}
+		return raw, nil
+	}
 	if s.wireV2 {
 		return page.encodeV2Width(s.pageWidth)
 	}
@@ -238,7 +258,11 @@ func (s *motionPageStore) decodePageValue(key string, raw authoritykv.Value, id 
 	if raw.Revision <= 0 || raw.LeaseID != 0 || raw.Key != key {
 		return motionPageValue{}, ErrMotionRecord
 	}
-	decoded, err := decodeCompactMotionPageWidth(raw.Data, s.pageWidth)
+	decode := decodeCompactMotionPageWidth
+	if s.losslessPages {
+		decode = decodeExperimentalMotionPage
+	}
+	decoded, err := decode(raw.Data, s.pageWidth)
 	if err != nil {
 		return motionPageValue{}, err
 	}

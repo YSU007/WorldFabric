@@ -149,6 +149,8 @@ type Config struct {
 	StickyMotionRosterStamp bool `json:"sticky_motion_roster_stamp,omitempty"`
 	// StickyMotionCompactVelocityReceipts pins the binary velocity receipt format.
 	StickyMotionCompactVelocityReceipts bool `json:"sticky_motion_compact_velocity_receipts,omitempty"`
+	// StickyMotionLosslessPages pins the V3 page codec with wide V2 fallback in a new namespace.
+	StickyMotionLosslessPages bool `json:"sticky_motion_lossless_pages,omitempty"`
 	// StickyMotionAckRosterStamp advances the WorkIndex after confirmed guarded writes.
 	StickyMotionAckRosterStamp bool `json:"sticky_motion_ack_roster_stamp,omitempty"`
 	// StickyMotionShardedColdRoster shares unchanged buckets of proved stationary work rows.
@@ -366,6 +368,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionCompactVelocityReceipts && (!c.StickyMotionRosterStamp || !c.StickyMotionTickVelocity) {
 		return nil, errors.New("sticky_motion_compact_velocity_receipts requires sticky_motion_roster_stamp and sticky_motion_tick_velocity")
+	}
+	if c.StickyMotionLosslessPages && !c.StickyMotionCompactVelocityReceipts {
+		return nil, errors.New("sticky_motion_lossless_pages requires sticky_motion_compact_velocity_receipts")
 	}
 	if c.StickyMotionAckRosterStamp && !c.StickyMotionRosterStamp {
 		return nil, errors.New("sticky_motion_ack_roster_stamp requires sticky_motion_roster_stamp")

@@ -86,6 +86,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 			const mode = "dwe_world_motion_compact_velocity_receipts_enabled"
 			io.WriteString(out, "# HELP "+mode+" Whether this Worker uses compact guarded velocity receipts.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
 		}
+		if n.config.StickyMotionLosslessPages {
+			writeLosslessMotionPageMetrics(out, n.store.LosslessMotionPageMetrics())
+		}
 		if n.config.StickyMotionShardedColdRoster {
 			c.workTickSample.writeRosterColdShardsMetrics(out)
 		}
@@ -172,4 +175,16 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	fmt.Fprintf(out, "# HELP dwe_world_handoff_batch_recoveries_total Number of handoff batches that entered individual reconciliation.\n# TYPE dwe_world_handoff_batch_recoveries_total counter\ndwe_world_handoff_batch_recoveries_total %d\n", c.handoffBatchRecoveries.Load())
 	fmt.Fprintf(out, "# HELP dwe_world_handoff_seconds_total Cumulative elapsed time of source-initiated handoff attempts in seconds.\n# TYPE dwe_world_handoff_seconds_total counter\ndwe_world_handoff_seconds_total %g\n",
 		time.Duration(c.handoffNanos.Load()).Seconds())
+}
+
+func writeLosslessMotionPageMetrics(out io.Writer, metrics authority.LosslessMotionPageMetrics) {
+	const mode = "dwe_world_motion_lossless_pages_enabled"
+	const pages = "dwe_world_motion_lossless_encode_total"
+	const encoded = "dwe_world_motion_lossless_encoded_bytes_total"
+	const saved = "dwe_world_motion_lossless_saved_bytes_total"
+	io.WriteString(out, "# HELP "+mode+" Whether this Worker uses V3 lossless motion pages.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+	io.WriteString(out, "# HELP "+pages+" Motion page encoding outputs, including later rejected writes.\n# TYPE "+pages+" counter\n")
+	fmt.Fprintf(out, "%s{format=\"v3\"} %d\n%s{format=\"v2_fallback\"} %d\n", pages, metrics.V3Pages, pages, metrics.V2FallbackPages)
+	fmt.Fprintf(out, "# HELP %s Bytes emitted by the lossless motion page encoder.\n# TYPE %s counter\n%s %d\n", encoded, encoded, encoded, metrics.EncodedBytes)
+	fmt.Fprintf(out, "# HELP %s Bytes saved by successful encodings relative to the original V2 encoding.\n# TYPE %s counter\n%s %d\n", saved, saved, saved, metrics.SavedBytes)
 }

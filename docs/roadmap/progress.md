@@ -2110,3 +2110,17 @@
 | Known Limitations | 注入的是 Windows 容器组故障。目标长窗容量尚未通过。 |
 | Risks | 读样本、运动事务及存储尾延迟仍会影响节拍。两台物理宿主的投票布局只提供 Windows 侧退出后的多数派。 |
 | Next Phase | 继续降低长窗的权威采样和运动事务耗时，在第三个独立故障域加入后验收任意物理主机退出后的持续写入。 |
+
+
+## Phase 9 紧凑运动采样复测
+
+| 项目 | 状态 |
+|---|---|
+| Completed | 实现并验证有界读取合并、锁前预读、独立及组合短测，并完成读取合并的十分钟复测。 |
+| Code Changes | 两项可选实现、指标和重放工具位于 `research/compact-motion-read-path`。 |
+| Architecture Decisions | 读取合并沿用 96 项事务预算。锁前样本按本地写入代数验证，权威提交继续使用原有围栏。 |
+| Test Results | 全库短测、全库竞态短测、`go vet`、Python 工具和原生 etcd 定向竞态测试通过。 |
+| Benchmark Results | 十分钟读取合并组完成 120/120 轮、120,000 次输入和等量观察，应用错误为零，43 轮超出时隙，最慢 Worker 为 15.192055 Hz。已用两种方式验证。 |
+| Known Limitations | 全窗仍低于 18 Hz。单次同机构建对照不足以估计融合方案独立的性能效应。 |
+| Risks | 锁前预读在活跃 Worker 上回退 85.471311%。长窗 Raft 重新选举使全窗存储延迟不适合用于稳定 Leader 对照。 |
+| Next Phase | 容量验收仍处于 Phase 9。两项配置保留在研究分支。 [复测报告](../benchmark/phase-9-compact-read-path.md) |

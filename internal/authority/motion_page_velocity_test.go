@@ -289,10 +289,24 @@ func testCompactMotionAckVelocity(t *testing.T, kv compactVelocityBackend) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	member := testMember("one", "west", "compact-ack-one")
-	if err := store.Attach(ctx, member); err != nil {
-		t.Fatal(err)
+	attach := func(member mesh.Member) {
+		t.Helper()
+		if etcd, ok := kv.(*authoritykv.Etcd); ok {
+			lease, err := etcd.GrantLease(ctx, 60)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := store.AttachLeased(ctx, member, lease.ID); err != nil {
+				t.Fatal(err)
+			}
+			return
+		}
+		if err := store.Attach(ctx, member); err != nil {
+			t.Fatal(err)
+		}
 	}
+	member := testMember("one", "west", "compact-ack-one")
+	attach(member)
 	actor := memberIdentity(member)
 	start, err := store.Create(ctx, actor, entity.Spec{Kind: "subject", Position: foundation.Vec2{X: 2},
 		Velocity: foundation.Vec2{X: 1}, Components: map[string]entity.Component{
@@ -385,5 +399,22 @@ func testCompactMotionAckVelocity(t *testing.T, kv compactVelocityBackend) {
 		func(foundation.EntityID, MotionVelocityProof) { t.Fatal("unverified compact write produced a proof") })
 	if readback || !errors.Is(err, authoritykv.ErrResultUnknown) {
 		t.Fatalf("ambiguous compact motion response changed: %t %v", readback, err)
+	}
+
+	_, beforeReplacement := proveMotionVelocity(t, store, actor, id)
+	if err := store.Detach(ctx, actor); err != nil {
+		t.Fatal(err)
+	}
+	retired := commandKey("retired-member", "must not settle")
+	if _, err := store.CommitGuardedVelocityFromMotionProof(ctx, actor, member.Cell, retired, input, condition, beforeReplacement); !errors.Is(err, ErrMotionVelocityCompare) {
+		t.Fatalf("removed member admitted an acknowledged proof: %v", err)
+	}
+	member.Incarnation = "compact-ack-two"
+	attach(member)
+	if _, err := store.CommitGuardedVelocityFromMotionProof(ctx, actor, member.Cell, retired, input, condition, beforeReplacement); !errors.Is(err, ErrMotionVelocityCompare) {
+		t.Fatalf("previous incarnation survived member replacement: %v", err)
+	}
+	if found, err := store.LookupReceipt(ctx, id, retired); found || err != nil {
+		t.Fatalf("replaced member wrote a receipt: %t, %v", found, err)
 	}
 }

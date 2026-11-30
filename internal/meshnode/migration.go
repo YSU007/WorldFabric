@@ -255,7 +255,7 @@ func (n *Node) acceptActivation(ctx context.Context, req mesh.MigrationNotice) e
 	// stripe while sending activation, so this handler takes no stripe.
 	n.motionMu.RLock()
 	next, err := n.store.AdvanceFrom(ctx, n.identity(), record, authority.Forwarding)
-	n.motionMu.RUnlock()
+	n.unlockMotionReader()
 	if err != nil {
 		return err
 	}

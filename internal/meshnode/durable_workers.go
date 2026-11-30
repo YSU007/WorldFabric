@@ -29,9 +29,18 @@ func (n *Node) lockAuthorityWrite(id foundation.EntityID, protectMotion bool) fu
 	n.motionMu.RLock()
 	n.load.motionLockWait[motionLockCommand].observe(time.Since(waitStart))
 	return func() {
-		n.motionMu.RUnlock()
+		n.unlockMotionReader()
 		lock.Unlock()
 	}
+}
+
+func (n *Node) unlockMotionReader() {
+	if n.config.StickyMotionPrelockRead {
+		// A reported failure can leave a write outcome unknown. Invalidate
+		// on every protected exit before an exclusive sampler can proceed.
+		n.motionGeneration.Add(1)
+	}
+	n.motionMu.RUnlock()
 }
 
 func (n *Node) canResumeIncoming(r authority.Record) bool {

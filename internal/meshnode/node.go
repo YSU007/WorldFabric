@@ -54,6 +54,7 @@ type Node struct {
 	writes            sync.Mutex // ephemeral mutation and publication
 	tickMu            sync.Mutex
 	motionMu          sync.RWMutex
+	motionGeneration  atomic.Uint64 // protected write exits before releasing motionMu
 	velocityProofs    motionVelocityProofs
 	motionConstraint  movement.Constraint
 	authorityWrites   [authorityWriteStripes]sync.Mutex

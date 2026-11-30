@@ -122,6 +122,8 @@ type Config struct {
 	StickyMotionPages bool `json:"sticky_motion_pages,omitempty"`
 	// StickyMotionBaseHints proves unchanged compact bases during each page sample.
 	StickyMotionBaseHints bool `json:"sticky_motion_base_hints,omitempty"`
+	// StickyMotionPrelockRead samples the compact work inventory before taking the motion lock.
+	StickyMotionPrelockRead bool `json:"sticky_motion_prelock_read,omitempty"`
 	// DurableStickyGeometry opts a new sticky namespace into owner-preserving boundary edits.
 	DurableStickyGeometry bool `json:"durable_sticky_geometry,omitempty"`
 	// DurableStickyResize enables owner-preserving split and drained merge plans in a fresh namespace.
@@ -248,6 +250,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionBaseHints && (!c.StickyMotionPages || !c.StickyMotionMarkerDelta) {
 		return nil, errors.New("sticky_motion_base_hints requires sticky_motion_pages and sticky_motion_marker_delta")
+	}
+	if c.StickyMotionPrelockRead && (!c.StickyMotionPages || !c.StickyMotionMarkerDelta) {
+		return nil, errors.New("sticky_motion_prelock_read requires sticky_motion_pages and sticky_motion_marker_delta")
 	}
 	if c.StickyMotionMarkerPrefetch && !c.StickyMotionMarkerDelta {
 		return nil, errors.New("sticky_motion_marker_prefetch requires sticky_motion_marker_delta")

@@ -52,6 +52,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		fmt.Fprintf(out, "# HELP dwe_world_durable_tick_job_parallelism Maximum concurrent slow jobs in a durable tick.\n# TYPE dwe_world_durable_tick_job_parallelism gauge\ndwe_world_durable_tick_job_parallelism %d\n", n.durableTickParallelism())
 		fmt.Fprintf(out, "# HELP dwe_world_durable_motion_batch_size Maximum entities per durable same-cell motion batch.\n# TYPE dwe_world_durable_motion_batch_size gauge\ndwe_world_durable_motion_batch_size %d\n", n.config.MotionBatchSize())
 		c.writeMotionLockWaitMetrics(out)
+		if n.config.StickyMotionPrelockRead {
+			c.writeMotionPrelockMetrics(out)
+		}
 		c.motionBatches.writeMetrics(out)
 		c.motionVelocity.writeMetrics(out, n.config.DurableMotionAckVelocity)
 	}

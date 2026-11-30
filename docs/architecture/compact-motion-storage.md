@@ -29,6 +29,8 @@ flowchart LR
 
 - 可选的 `sticky_motion_base_hints` 保留上轮已读的紧凑基行，每实例最多 512 条、2 MiB 键和值。新样本用同一个线性一致事务读取页与围栏，并以基行修订比较证明可复用项。新基行、页和成员及拓扑始终由当前读取提供。事务确认超出读取预算时使用常规精确读取，集群身份变化时拒绝样本。该选项需要 `sticky_motion_marker_delta`，持久格式和写入围栏沿用既有契约。
 
+- 可选的 `sticky_motion_prelock_read` 在运动写入锁外试读一次工作清单，依赖 `sticky_motion_marker_delta`。受同一锁保护的本地写入每次退出前推进代数，包括返回未知结果的请求。Tick 持有独占运动锁后，只有代数相同且存在可运动实体时才采用该样本。样本失效、试读失败及仅发布投影时，在锁内重新执行正常工作清单读取。定时器截止取自持锁后的时钟，权威提交仍比较成员、拓扑、模式、基行及运动页。指标 `dwe_world_sticky_motion_prelock_seconds` 记录试读、采用、重读和持锁耗时。
+
 ## 固定 Cell 备用接管
 
 初始配置含有 `standbys` 时使用 `sticky-motion-page-standby-v1`。每个 Worker 必须使用相同的初始位置、屏障、主节点及备用名单。备用租约必须保留至接管事务完成。模式标记由引导事务发布，备用授权由名单限定在同一 Cell。权威路由发布可递增 TopologyVersion，GeometryVersion 维持初始值。

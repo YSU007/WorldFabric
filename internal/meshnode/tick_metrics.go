@@ -138,6 +138,22 @@ func (c *loadCounters) writeMotionLockWaitMetrics(out io.Writer) {
 	writeDurationHistogram(out, metric, "path", "command", &c.motionLockWait[motionLockCommand])
 }
 
+const (
+	prelockRead = iota
+	prelockAdopted
+	prelockFallback
+	prelockHold
+	prelockPhaseCount
+)
+
+func (c *loadCounters) writeMotionPrelockMetrics(out io.Writer) {
+	const metric = "dwe_world_sticky_motion_prelock_seconds"
+	io.WriteString(out, "# HELP "+metric+" Sticky motion inventory read, adopted read, locked resample and exclusive lock hold durations.\n# TYPE "+metric+" histogram\n")
+	for i, phase := range [prelockPhaseCount]string{"read", "adopted", "fallback", "hold"} {
+		writeDurationHistogram(out, metric, "phase", phase, &c.motionPrelock[i])
+	}
+}
+
 func writeStageMetrics(out io.Writer, durationMetric, failureMetric, description string, stages []string, observations []tickStageMetrics) {
 	io.WriteString(out, "# HELP "+durationMetric+" Wall time of "+description+" stage attempts.\n# TYPE "+durationMetric+" histogram\n")
 	for i, stage := range stages {

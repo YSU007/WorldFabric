@@ -478,6 +478,16 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := hinted.Layout(); err == nil {
 		t.Fatal("compact physical base hints accepted without an identified marker delta")
 	}
+	for _, flags := range []struct{ pages, marker bool }{{true, true}, {true, false}, {false, false}} {
+		config := markerDelta
+		config.StickyMotionPages = flags.pages
+		config.StickyMotionMarkerDelta = flags.marker
+		config.StickyMotionPrelockRead = true
+		_, err := config.Layout()
+		if (err == nil) != (flags.pages && flags.marker) {
+			t.Fatalf("compact pre-lock read with pages=%t marker=%t: %v", flags.pages, flags.marker, err)
+		}
+	}
 	markerDelta.StickyMotionMarkerPrefetch = true
 	if _, err := markerDelta.Layout(); err == nil {
 		t.Fatal("compact marker delta admitted legacy canonical prefetch")

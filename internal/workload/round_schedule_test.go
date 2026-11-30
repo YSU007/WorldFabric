@@ -45,6 +45,13 @@ func TestPacedRoundsCountInterruptedAndUnstartedSlots(t *testing.T) {
 		<-ctx.Done()
 	}, &report)
 	want := RoundSchedule{Started: 1, Missed: 4, Interrupted: 1, OverranSlot: 1}
+	if len(report.RoundOverruns) != 1 || report.RoundOverruns[0].RoundIndex != 0 {
+		t.Fatalf("overrun evidence did not identify the interrupted slot: %+v", report.RoundOverruns)
+	}
+	trace := report.RoundOverruns[0]
+	if trace.StartLagNS+trace.CostNS-int64(c.RoundInterval) != trace.OverrunNS {
+		t.Fatalf("recorded slot delay disagrees with its input timings: %+v", trace)
+	}
 	if elapsed != c.Duration || *report.RoundSchedule != want || report.RoundsCompleted != 0 ||
 		!slices.Equal(seen, []int{0}) || len(lag) != 1 {
 		t.Fatalf("incomplete count: elapsed=%v rounds=%v schedule=%+v lag=%v", elapsed, seen, report.RoundSchedule, lag)

@@ -24,6 +24,7 @@ type workTickSampleMetrics struct {
 	fullMarkerRows                               atomic.Uint64
 
 	markerPrefetchAttempts, markerPrefetchRequested, markerPrefetchReused atomic.Uint64
+	compactBaseHintReads, compactBaseHintFallbacks, compactBaseHintReused atomic.Uint64
 
 	markerDepartureChecks, markerDeparturesProvedAbsent atomic.Uint64
 	markerWatchAttempts, markerWatchProofs              atomic.Uint64
@@ -88,6 +89,11 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 		m.markerPrefetchRequested.Add(uint64(stats.MarkerPrefetchRequested))
 		m.markerPrefetchReused.Add(uint64(stats.MarkerPrefetchReused))
 	}
+	if stats.CompactBaseHintReads != 0 {
+		m.compactBaseHintReads.Add(uint64(stats.CompactBaseHintReads))
+		m.compactBaseHintFallbacks.Add(uint64(stats.CompactBaseHintFallbacks))
+		m.compactBaseHintReused.Add(uint64(stats.CompactBaseHintReused))
+	}
 	if stats.MarkerWatchAttempts != 0 {
 		m.markerWatchAttempts.Add(uint64(stats.MarkerWatchAttempts))
 		m.markerWatchProofs.Add(uint64(stats.MarkerWatchProofs))
@@ -118,6 +124,7 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 		markerDelta    = "dwe_world_work_tick_marker_delta_total"
 		markerWatch    = "dwe_world_work_tick_marker_watch_total"
 		markerPrefetch = "dwe_world_work_tick_marker_prefetch_total"
+		compactHints   = "dwe_world_work_tick_compact_base_hint_total"
 	)
 	io.WriteString(out, "# HELP "+durations+" Store adapter and local processing time per revisioned work sample attempt. Canonical time sums the serial exact reads.\n# TYPE "+durations+" histogram\n")
 	writeDurationHistogram(out, durations, "stage", "marker_range", &m.marker)
@@ -171,6 +178,12 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 		fmt.Fprintf(out, "%s{kind=%q} %d\n", markerPrefetch, "attempted_reads", attempted)
 		fmt.Fprintf(out, "%s{kind=%q} %d\n", markerPrefetch, "requested_rows", m.markerPrefetchRequested.Load())
 		fmt.Fprintf(out, "%s{kind=%q} %d\n", markerPrefetch, "reused_rows", m.markerPrefetchReused.Load())
+	}
+	if attempted := m.compactBaseHintReads.Load(); attempted != 0 {
+		io.WriteString(out, "# HELP "+compactHints+" Compact physical base requests with revision hints.\n# TYPE "+compactHints+" counter\n")
+		fmt.Fprintf(out, "%s{kind=%q} %d\n", compactHints, "attempted_reads", attempted)
+		fmt.Fprintf(out, "%s{kind=%q} %d\n", compactHints, "fallback_reads", m.compactBaseHintFallbacks.Load())
+		fmt.Fprintf(out, "%s{kind=%q} %d\n", compactHints, "reused_rows", m.compactBaseHintReused.Load())
 	}
 	if attempted := m.markerWatchAttempts.Load(); attempted != 0 {
 		io.WriteString(out, "# HELP "+markerWatch+" Event marker Watch proof outcomes and applied changes.\n# TYPE "+markerWatch+" counter\n")

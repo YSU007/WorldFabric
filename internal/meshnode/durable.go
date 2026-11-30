@@ -361,6 +361,8 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			work, workTopology, workStats, err = n.workIndex.ListForMarkerDeltaEventTick(sampleCtx, n.identity())
 		case pass == tickEvents && n.config.FusedWorkTickRead:
 			work, workTopology, workStats, err = n.workIndex.ListForFusedEventPoll(sampleCtx, n.identity())
+		case n.config.StickyMotionBaseHints && integrate:
+			work, workTopology, workStats, err = n.workIndex.ListForCompactMotionBaseHints(sampleCtx, n.identity())
 		case n.config.StickyMotionMarkerDelta && integrate:
 			work, workTopology, workStats, err = n.workIndex.ListForStickyMotionMarkerDeltaWithPrefetch(sampleCtx, n.identity(), n.config.StickyMotionMarkerPrefetch)
 		case n.config.RevisionHintedWorkRead:

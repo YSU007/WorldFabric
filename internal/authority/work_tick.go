@@ -25,6 +25,7 @@ type WorkTickTopology struct {
 	revision          int64
 
 	stickyMarkerPrefetch bool
+	compactBaseHints     bool
 }
 
 // WorkTickSampleStats describes one revisioned work sample, including failed reads.
@@ -63,6 +64,10 @@ type WorkTickSampleStats struct {
 	MarkerPrefetchAttempts  int
 	MarkerPrefetchRequested int
 	MarkerPrefetchReused    int
+
+	CompactBaseHintReads     int
+	CompactBaseHintFallbacks int
+	CompactBaseHintReused    int
 
 	MarkerDepartureChecks        int
 	MarkerDeparturesProvedAbsent int
@@ -146,6 +151,16 @@ func (w *WorkIndex) ListForStickyMotionMarkerDeltaWithPrefetch(ctx context.Conte
 	}
 	return w.sampleWorkTick(ctx, &WorkTickTopology{store: w.store, actor: actor, fuse: true, hinted: w,
 		stickyMarkerDelta: true, stickyMarkerPrefetch: prefetch}, true)
+}
+
+// ListForCompactMotionBaseHints uses the compact work marker contract and
+// optionally proves unchanged physical bases at each current page read.
+func (w *WorkIndex) ListForCompactMotionBaseHints(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	if w.store.motionPages == nil || !w.revisioned || w.timerRevisioned {
+		return WorkSnapshot{}, nil, WorkTickSampleStats{}, ErrWorkIndexBackend
+	}
+	return w.sampleWorkTick(ctx, &WorkTickTopology{store: w.store, actor: actor,
+		stickyMarkerDelta: true, compactBaseHints: true}, true)
 }
 
 func (w *WorkIndex) listForTick(ctx context.Context, actor mesh.Identity, forMotion, fuse, hinted bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {

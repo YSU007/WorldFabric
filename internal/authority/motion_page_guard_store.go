@@ -70,14 +70,21 @@ func (s *motionPageStore) readWorkPageSnapshot(ctx context.Context, node foundat
 	return read(ctx, keys)
 }
 
-func (s *motionPageStore) attachWorkBaseGuards(node foundation.NodeID, snapshot *motionPageSnapshot, rows []authoritykv.Value) {
-	guards := make(map[string]int64, len(snapshot.pages))
+func validWorkBaseGuard(row authoritykv.Value) bool {
+	return row.Revision > 0 && row.LeaseID == 0 && len(row.Data) == 1 && row.Data[0] == 1
+}
+
+func (s *motionPageStore) workBaseGuardRevisions(rows []authoritykv.Value, pageCount int) map[string]int64 {
+	guards := make(map[string]int64, pageCount)
 	for _, row := range rows {
-		if strings.HasPrefix(row.Key, s.baseGuardPrefix) && row.Revision > 0 && row.LeaseID == 0 &&
-			len(row.Data) == 1 && row.Data[0] == 1 {
+		if strings.HasPrefix(row.Key, s.baseGuardPrefix) && validWorkBaseGuard(row) {
 			guards[row.Key] = row.Revision
 		}
 	}
+	return guards
+}
+
+func (s *motionPageStore) attachWorkBaseGuards(node foundation.NodeID, snapshot *motionPageSnapshot, guards map[string]int64) {
 	for key, record := range snapshot.records {
 		guard := s.baseGuardKey(node, record.effective.Authority.Entity)
 		if revision, found := guards[guard]; found && revision >= record.base.Revision {

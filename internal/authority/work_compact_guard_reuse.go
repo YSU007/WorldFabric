@@ -1,0 +1,133 @@
+package authority
+
+import (
+	"slices"
+
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
+)
+
+// compactGuardBases retains immutable physical bases alongside the guard
+// revision read in the same transaction. It never retains page contents.
+type compactGuardBases struct {
+	actor mesh.Identity
+	rows  map[foundation.EntityID]compactGuardBase
+	bytes int
+}
+
+type compactGuardBase struct {
+	record Record
+	guard  int64
+	size   int
+}
+
+func (c *compactGuardBases) remember(base Record, size int, guard int64) {
+	id := base.Authority.Entity
+	if identity(base.Authority) != c.actor || !supportsCompactMotion(base) || base.Migration != nil ||
+		len(base.Timers) != 0 || guard < base.Revision || base.Revision <= 0 {
+		return
+	}
+	previous, exists := c.rows[id]
+	if exists && previous.guard >= guard {
+		return
+	}
+	if (!exists && len(c.rows) >= maxCompactBaseHints) || size > maxCompactBaseBytes-c.bytes+previous.size {
+		return
+	}
+	if c.rows == nil {
+		c.rows = make(map[foundation.EntityID]compactGuardBase)
+	}
+	c.rows[id] = compactGuardBase{record: base, guard: guard, size: size}
+	c.bytes += size - previous.size
+}
+
+// Plan one pair of exact keys per cached cohort. The marker reader may
+// omit these optional reads when its departure probes use the budget.
+func (s *Store) compactGuardSampleKeys(base *eventWorkMarkers, prior *workCache, actor mesh.Identity) []string {
+	if base == nil || base.rows == nil || prior == nil || prior.compactGuardBases == nil ||
+		prior.compactGuardBases.actor != actor || base.clusterID == 0 ||
+		prior.clusterID != base.clusterID || prior.revision != base.revision {
+		return nil
+	}
+	ids := make([]foundation.EntityID, 0, len(prior.compactGuardBases.rows))
+	for id := range prior.compactGuardBases.rows {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	const keyLimit = authoritykv.MaxReadBatch - 4 // Prefix count, changes, member and topology.
+	keys := make([]string, 0, min(2*len(ids), keyLimit))
+	for i, id := range ids {
+		if i != 0 && motionPageGroup(id) == motionPageGroup(ids[i-1]) {
+			continue
+		}
+		if len(keys)+2 > keyLimit {
+			break
+		}
+		keys = append(keys, s.motionPages.pageKey(actor.Node, id), s.motionPages.baseGuardKey(actor.Node, id))
+	}
+	return keys
+}
+
+// Use a cohort only when every exact candidate in that cohort has a
+// retained base proved by the current guard. This keeps a page's write
+// witnesses from mixing the fused read and a later canonical read.
+func (s *Store) reuseCompactGuardBases(result *WorkSnapshot, exact []int, old, next *workCache,
+	values []authoritykv.Value, stats *WorkTickSampleStats,
+) ([]int, error) {
+	if len(exact) == 0 || len(values) == 0 || old == nil || old.compactGuardBases == nil ||
+		old.compactGuardBases.actor != next.compactGuardBases.actor {
+		return exact, nil
+	}
+	cache := old.compactGuardBases
+	pages := s.motionPages
+	raw := make(map[string]authoritykv.Value, len(values))
+	for _, row := range values {
+		raw[row.Key] = row
+	}
+	misses := exact[:0]
+	for len(exact) != 0 {
+		id := result.Indexed[exact[0]]
+		group := motionPageGroup(id)
+		limit := 1
+		for limit < len(exact) && motionPageGroup(result.Indexed[exact[limit]]) == group {
+			limit++
+		}
+		cohort := exact[:limit]
+		exact = exact[limit:]
+		guardKey := pages.baseGuardKey(cache.actor.Node, id)
+		guard := raw[guardKey]
+		proved := validWorkBaseGuard(guard)
+		for _, index := range cohort {
+			if entry, ok := cache.rows[result.Indexed[index]]; !ok || entry.guard != guard.Revision {
+				proved = false
+				break
+			}
+		}
+		if !proved {
+			misses = append(misses, cohort...)
+			continue
+		}
+		pageKey := pages.pageKey(cache.actor.Node, id)
+		page, err := decodePageValue(pageKey, raw[pageKey], id)
+		if err != nil {
+			return nil, err
+		}
+		page.baseGuard = authoritykv.Check{Key: guardKey, Revision: guard.Revision}
+		for _, index := range cohort {
+			base := cache.rows[result.Indexed[index]]
+			record, err := pages.applyPage(base.record, page)
+			if err != nil {
+				return nil, err
+			}
+			key := s.recordKey(record.Authority.Entity)
+			record = s.captureMotion(record, key)
+			record.tickBase.physicalBase = authoritykv.Check{Key: pages.physicalRecordKey(key), Revision: base.record.Revision}
+			record.tickBase.compactPage = page
+			result.Records[index] = record
+			next.compactGuardBases.remember(base.record, base.size, base.guard)
+		}
+		stats.CompactGuardReuseRows += len(cohort)
+	}
+	return misses, nil
+}

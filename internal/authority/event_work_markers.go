@@ -30,14 +30,15 @@ type eventWorkMarkers struct {
 }
 
 type eventMarkerRead struct {
-	snapshot authoritykv.PrefixChangesSnapshot
-	rows     []eventWorkMarker
-	minimum  int64
-	proved   bool
+	snapshot    authoritykv.PrefixChangesSnapshot
+	rows        []eventWorkMarker
+	minimum     int64
+	proved      bool
+	guardValues []authoritykv.Value
 }
 
 func (w *WorkIndex) readEventMarkerDelta(ctx context.Context, prefix string, node foundation.NodeID, stats *WorkTickSampleStats) (eventMarkerRead, error) {
-	return w.readWorkMarkerDelta(ctx, prefix, node, w.eventMarkers.Load(), stats, true, nil)
+	return w.readWorkMarkerDelta(ctx, prefix, node, w.eventMarkers.Load(), stats, true, nil, nil)
 }
 
 // Marker deltas only select physical control and work marker keys in compact mode.
@@ -49,7 +50,7 @@ func (w *WorkIndex) markerDeltaBackend() authoritykv.Store {
 }
 
 func (w *WorkIndex) readWorkMarkerDelta(ctx context.Context, prefix string, node foundation.NodeID,
-	base *eventWorkMarkers, stats *WorkTickSampleStats, eventDepartures bool, prefetch []string,
+	base *eventWorkMarkers, stats *WorkTickSampleStats, eventDepartures bool, prefetch, guardKeys []string,
 ) (eventMarkerRead, error) {
 	if base == nil || base.node != node {
 		return eventMarkerRead{}, nil
@@ -78,10 +79,35 @@ func (w *WorkIndex) readWorkMarkerDelta(ctx context.Context, prefix string, node
 		stats.MarkerPrefetchAttempts++
 		stats.MarkerPrefetchRequested += len(prefetch)
 	}
+	// Prefer departure witnesses when a large move consumes the optional
+	// exact-read budget. Never drop membership or topology from the read.
+	if len(keys)+len(guardKeys) > authoritykv.MaxReadBatch-2 {
+		guardKeys = nil
+	}
+	if len(guardKeys) != 0 {
+		stats.CompactGuardReuseAttempts++
+		keys = append(keys, guardKeys...)
+	}
 	started := time.Now()
 	snapshot, err := backend.ListPrefixChanges(ctx, prefix, base.revision, maxEventMarkerChanges, keys)
 	stats.MarkerRead += time.Since(started)
-	return w.validateWorkMarkerDelta(prefix, base, snapshot, probes, keys[:2], stats, err)
+	var guardValues []authoritykv.Value
+	if len(guardKeys) != 0 {
+		ordinary := snapshot.Exact[:0]
+		for _, row := range snapshot.Exact {
+			if slices.Contains(guardKeys, row.Key) {
+				guardValues = append(guardValues, row)
+			} else {
+				ordinary = append(ordinary, row)
+			}
+		}
+		snapshot.Exact = ordinary
+	}
+	result, err = w.validateWorkMarkerDelta(prefix, base, snapshot, probes, keys[:2], stats, err)
+	if result.proved {
+		result.guardValues = guardValues
+	}
+	return result, err
 }
 
 func (w *WorkIndex) validateWorkMarkerDelta(prefix string, base *eventWorkMarkers,

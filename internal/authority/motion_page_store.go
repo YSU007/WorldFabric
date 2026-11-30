@@ -162,6 +162,12 @@ func (s *motionPageStore) readPagesAndKeys(ctx context.Context, addresses []stri
 func (s *motionPageStore) projectSnapshot(keys, addresses []string, pages map[string]foundation.EntityID,
 	values []authoritykv.Value,
 ) (motionPageSnapshot, error) {
+	return s.projectSnapshotWithBases(keys, addresses, pages, values, nil)
+}
+
+func (s *motionPageStore) projectSnapshotWithBases(keys, addresses []string, pages map[string]foundation.EntityID,
+	values []authoritykv.Value, visit func(Record, int),
+) (motionPageSnapshot, error) {
 	raw := make(map[string]authoritykv.Value, len(values))
 	for _, value := range values {
 		raw[value.Key] = value
@@ -195,6 +201,9 @@ func (s *motionPageStore) projectSnapshot(keys, addresses []string, pages map[st
 			effective, err := s.applyPage(base, page)
 			if err != nil {
 				return motionPageSnapshot{}, err
+			}
+			if visit != nil {
+				visit(base, len(value.Key)+len(value.Data))
 			}
 			record := motionRecordValue{
 				base: authoritykv.Check{Key: addresses[i], Revision: value.Revision}, page: page, effective: effective,
@@ -270,7 +279,7 @@ func (s *motionPageStore) GetMany(ctx context.Context, keys []string) ([]authori
 // readWorkRows uses the scope index as a page-address hint. A transfer may
 // leave a marker on a Worker that does not own the physical row yet.
 func (s *motionPageStore) readWorkRows(ctx context.Context, node foundation.NodeID, keys []string,
-	records map[string]motionRecordValue, read readWorkBatch,
+	records map[string]motionRecordValue, read readWorkBatch, collect *compactGuardBases,
 ) ([]authoritykv.Value, error) {
 	addresses, exists, err := s.recordAddresses(keys)
 	if err != nil {
@@ -292,11 +301,21 @@ func (s *motionPageStore) readWorkRows(ctx context.Context, node foundation.Node
 	if err != nil {
 		return nil, err
 	}
-	snapshot, err := s.projectSnapshot(keys, addresses, pages, rows)
+	var guards map[string]int64
+	if s.baseGuardPrefix != "" {
+		guards = s.workBaseGuardRevisions(rows, len(pages))
+	}
+	var visit func(Record, int)
+	if collect != nil {
+		visit = func(base Record, size int) {
+			collect.remember(base, size, guards[s.baseGuardKey(node, base.Authority.Entity)])
+		}
+	}
+	snapshot, err := s.projectSnapshotWithBases(keys, addresses, pages, rows, visit)
 	if errors.Is(err, errMotionPageLocationChanged) {
 		snapshot, err = s.readMany(ctx, keys, read)
-	} else if err == nil && s.baseGuardPrefix != "" {
-		s.attachWorkBaseGuards(node, &snapshot, rows)
+	} else if err == nil && len(guards) != 0 {
+		s.attachWorkBaseGuards(node, &snapshot, guards)
 	}
 	if err != nil {
 		return nil, err

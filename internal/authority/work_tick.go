@@ -27,6 +27,7 @@ type WorkTickTopology struct {
 	stickyMarkerPrefetch bool
 	compactBaseHints     bool
 	compactReadFusion    bool
+	compactGuardReuse    bool
 }
 
 // WorkTickSampleStats describes one revisioned work sample, including failed reads.
@@ -74,6 +75,11 @@ type WorkTickSampleStats struct {
 	CompactReadFusionUses      int
 	CompactReadFusionFallbacks int
 	CompactReadFusionRead      time.Duration
+
+	CompactGuardReuseAttempts    int
+	CompactGuardReuseRows        int
+	CompactGuardReuseMissRows    int
+	CompactGuardReuseFullSamples int
 
 	MarkerDepartureChecks        int
 	MarkerDeparturesProvedAbsent int
@@ -163,6 +169,16 @@ func (w *WorkIndex) ListForStickyMotionMarkerDeltaWithPrefetch(ctx context.Conte
 // optionally proves unchanged physical bases at each current page read.
 func (w *WorkIndex) ListForCompactMotionBaseHints(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
 	return w.listForCompactMotion(ctx, actor, false)
+}
+
+// ListForCompactMotionGuardReuse proves cached bases with current cohort
+// guards and obtains fresh pages, markers and controls in the same read.
+func (w *WorkIndex) ListForCompactMotionGuardReuse(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	if w.store.motionPages == nil || w.store.motionPages.baseGuardPrefix == "" || !w.revisioned || w.timerRevisioned {
+		return WorkSnapshot{}, nil, WorkTickSampleStats{}, ErrWorkIndexBackend
+	}
+	return w.sampleWorkTick(ctx, &WorkTickTopology{store: w.store, actor: actor,
+		stickyMarkerDelta: true, compactBaseHints: true, compactGuardReuse: true}, true)
 }
 
 // ListForCompactMotionReadFusion combines the marker proof and the first

@@ -17,21 +17,22 @@ const (
 // completed index snapshot. Every cached row has been read at or after that
 // snapshot and might already describe a later modification.
 type workCache struct {
-	node          foundation.NodeID
-	incarnation   string
-	revision      int64
-	clusterID     uint64 // Zero for an older, untagged sampling path.
-	rows          map[foundation.EntityID]cachedWorkRow
-	bytes         int
-	rowLimit      int
-	timerRows     int
-	settledRows   int
-	trackHot      bool
-	timerProofs   bool
-	settledProofs bool
-	markers       int
-	hot           []foundation.EntityID
-	compactBases  *compactBaseHints
+	node              foundation.NodeID
+	incarnation       string
+	revision          int64
+	clusterID         uint64 // Zero for an older, untagged sampling path.
+	rows              map[foundation.EntityID]cachedWorkRow
+	bytes             int
+	rowLimit          int
+	timerRows         int
+	settledRows       int
+	trackHot          bool
+	timerProofs       bool
+	settledProofs     bool
+	markers           int
+	hot               []foundation.EntityID
+	compactBases      *compactBaseHints
+	compactGuardBases *compactGuardBases
 }
 
 type cachedWorkRow struct {

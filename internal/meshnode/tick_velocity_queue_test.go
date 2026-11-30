@@ -162,8 +162,14 @@ func TestStickyMotionTickVelocityPublishesOnlyConfirmedResults(t *testing.T) {
 				t.Fatalf("mixed Tick did not commit one input and step: %+v", after)
 			}
 			if success := n.tickVelocity.applied.Load(); tc.loseACK || tc.failPublish {
-				if success != 0 || reply.fallback || !errors.Is(reply.err, authoritykv.ErrResultUnknown) || n.hasLocalReplica(before.Authority.Entity) {
-					t.Fatalf("unconfirmed result published or retried: %d, %+v", success, reply)
+				if success != 0 || reply.fallback || !errors.Is(reply.err, authoritykv.ErrResultUnknown) {
+					t.Fatalf("unconfirmed input acknowledged or retried: %d, %+v", success, reply)
+				}
+				if tc.loseACK && n.known[before.Authority.Entity].revision >= after.Revision {
+					t.Fatal("lost acknowledgement exposed unconfirmed motion")
+				}
+				if tc.failPublish && n.hasLocalReplica(before.Authority.Entity) {
+					t.Fatal("rejected projection became visible")
 				}
 			} else if success != 1 || reply.owner != after.Authority || reply.err != nil ||
 				!n.hasLocalReplica(before.Authority.Entity) || n.load.motionBatches.acknowledged.Load() != 1 {

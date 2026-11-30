@@ -21,7 +21,7 @@ import (
 
 const (
 	tickVelocityBacklog = 64
-	tickVelocityLimit   = 16
+	tickVelocityLimit   = authority.MaxMotionVelocityInputs
 )
 
 type tickVelocityPhase uint8

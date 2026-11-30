@@ -17,11 +17,13 @@ import (
 // Physical bases use a separate key family. Each CAS on a logical record
 // compares the raw base and its associated motion page.
 type motionPageStore struct {
-	raw          authoritykv.ScopedStore
-	revisions    authoritykv.RevisionStore
-	recordPrefix string
-	basePrefix   string
-	pagePrefix   string
+	raw             authoritykv.ScopedStore
+	revisions       authoritykv.RevisionStore
+	recordPrefix    string
+	basePrefix      string
+	pagePrefix      string
+	baseGuardPrefix string
+	wireV2          bool
 }
 
 func newMotionPageStore(kv authoritykv.Store, prefix string) (*motionPageStore, error) {
@@ -34,6 +36,13 @@ func newMotionPageStore(kv authoritykv.Store, prefix string) (*motionPageStore, 
 		raw: raw, revisions: revisions, recordPrefix: prefix + "records/",
 		basePrefix: prefix + "motion-records/v1/", pagePrefix: prefix + "motion-pages/v1/",
 	}, nil
+}
+
+func (s *motionPageStore) encodePage(page compactMotionPage) ([]byte, error) {
+	if s.wireV2 {
+		return page.encodeV2()
+	}
+	return page.encode()
 }
 
 func (s *motionPageStore) physicalRecordKey(key string) string {
@@ -56,8 +65,9 @@ func (s *motionPageStore) readBase(key string, raw authoritykv.Value) (Record, e
 }
 
 type motionPageValue struct {
-	page  compactMotionPage
-	check authoritykv.Check
+	page      compactMotionPage
+	check     authoritykv.Check
+	baseGuard authoritykv.Check
 }
 
 type motionRecordValue struct {
@@ -160,6 +170,12 @@ func (s *motionPageStore) readPagesAndKeys(ctx context.Context, addresses []stri
 func (s *motionPageStore) projectSnapshot(keys, addresses []string, pages map[string]foundation.EntityID,
 	values []authoritykv.Value,
 ) (motionPageSnapshot, error) {
+	return s.projectSnapshotWithBases(keys, addresses, pages, values, nil)
+}
+
+func (s *motionPageStore) projectSnapshotWithBases(keys, addresses []string, pages map[string]foundation.EntityID,
+	values []authoritykv.Value, visit func(Record, int),
+) (motionPageSnapshot, error) {
 	raw := make(map[string]authoritykv.Value, len(values))
 	for _, value := range values {
 		raw[value.Key] = value
@@ -193,6 +209,9 @@ func (s *motionPageStore) projectSnapshot(keys, addresses []string, pages map[st
 			effective, err := s.applyPage(base, page)
 			if err != nil {
 				return motionPageSnapshot{}, err
+			}
+			if visit != nil {
+				visit(base, len(value.Key)+len(value.Data))
 			}
 			record := motionRecordValue{
 				base: authoritykv.Check{Key: addresses[i], Revision: value.Revision}, page: page, effective: effective,
@@ -268,7 +287,7 @@ func (s *motionPageStore) GetMany(ctx context.Context, keys []string) ([]authori
 // readWorkRows uses the scope index as a page-address hint. A transfer may
 // leave a marker on a Worker that does not own the physical row yet.
 func (s *motionPageStore) readWorkRows(ctx context.Context, node foundation.NodeID, keys []string,
-	records map[string]motionRecordValue, read readWorkBatch,
+	records map[string]motionRecordValue, read readWorkBatch, collect *compactGuardBases,
 ) ([]authoritykv.Value, error) {
 	addresses, exists, err := s.recordAddresses(keys)
 	if err != nil {
@@ -286,13 +305,25 @@ func (s *motionPageStore) readWorkRows(ctx context.Context, node foundation.Node
 		entity := foundation.EntityID(id)
 		pages[s.pageKey(node, entity)] = entity
 	}
-	rows, err := s.readPagesAndKeys(ctx, addresses, pages, read)
+	rows, err := s.readWorkPageSnapshot(ctx, node, addresses, pages, read)
 	if err != nil {
 		return nil, err
 	}
-	snapshot, err := s.projectSnapshot(keys, addresses, pages, rows)
+	var guards map[string]int64
+	if s.baseGuardPrefix != "" {
+		guards = s.workBaseGuardRevisions(rows, len(pages))
+	}
+	var visit func(Record, int)
+	if collect != nil {
+		visit = func(base Record, size int) {
+			collect.remember(base, size, guards[s.baseGuardKey(node, base.Authority.Entity)])
+		}
+	}
+	snapshot, err := s.projectSnapshotWithBases(keys, addresses, pages, rows, visit)
 	if errors.Is(err, errMotionPageLocationChanged) {
 		snapshot, err = s.readMany(ctx, keys, read)
+	} else if err == nil && len(guards) != 0 {
+		s.attachWorkBaseGuards(node, &snapshot, guards)
 	}
 	if err != nil {
 		return nil, err
@@ -541,6 +572,9 @@ func (s *motionPageStore) physicalTransaction(ctx context.Context, checks []auth
 		}
 	}
 	for _, write := range writes {
+		if s.baseGuardPrefix != "" && (strings.HasPrefix(write.Key, s.basePrefix) || strings.HasPrefix(write.Key, s.baseGuardPrefix)) {
+			return nil, nil, false, fmt.Errorf("%w: untranslated mutation bypasses compact base guards", authoritykv.ErrInvalid)
+		}
 		if strings.HasPrefix(write.Key, s.recordPrefix) {
 			if _, compared := expected[write.Key]; !compared {
 				return nil, nil, false, fmt.Errorf("%w: unguarded compact record write", authoritykv.ErrInvalid)
@@ -591,6 +625,13 @@ func (s *motionPageStore) physicalTransaction(ctx context.Context, checks []auth
 	for i := range translated {
 		if strings.HasPrefix(translated[i].Key, s.recordPrefix) {
 			translated[i].Key = s.physicalRecordKey(translated[i].Key)
+		}
+	}
+	if s.baseGuardPrefix != "" {
+		var err error
+		translated, err = s.appendBaseGuardWrites(translated, writes, records)
+		if err != nil {
+			return nil, nil, false, err
 		}
 	}
 	return physical, translated, true, nil

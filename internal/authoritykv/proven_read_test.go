@@ -129,9 +129,9 @@ func TestEtcdReadProvenRevalidatesAfterClusterReplacement(t *testing.T) {
 		// The same member identifier and MVCC mod revision occur in both
 		// responses. Only the cluster ID distinguishes the cached bytes.
 		ranges := []revisionExactOperation{
-			{Range: &revisionExactRange{rangeResponse: rangeResponse{Header: responseHeader{Revision: 7},
-				Values: []wireValue{{Key: []byte(keys[0]), Data: blob, Revision: 5}}}, Count: 1}},
-			{Range: &revisionExactRange{}},
+			{Range: &rangeResponse{Header: responseHeader{Revision: 7},
+				Values: []wireValue{{Key: []byte(keys[0]), Data: blob, Revision: 5}}, Count: 1}},
+			{Range: &rangeResponse{}},
 		}
 		return proveTestHTTPResponse(cluster, "true", ranges), nil
 	})
@@ -186,9 +186,9 @@ func TestDecodeProvenReadRejectsMalformedProofWitness(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			ranges := []revisionExactOperation{
-				{Range: &revisionExactRange{rangeResponse: rangeResponse{Header: responseHeader{Revision: 7},
-					Values: []wireValue{{Key: []byte(keys[0]), Revision: 5}}}, Count: 1}},
-				{Range: &revisionExactRange{}},
+				{Range: &rangeResponse{Header: responseHeader{Revision: 7},
+					Values: []wireValue{{Key: []byte(keys[0]), Revision: 5}}, Count: 1}},
+				{Range: &rangeResponse{}},
 			}
 			if test.change != nil {
 				test.change(&ranges)

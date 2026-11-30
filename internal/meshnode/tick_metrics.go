@@ -115,10 +115,21 @@ func (c *loadCounters) writeTickStageMetrics(out io.Writer) {
 }
 
 type motionBatchCounters struct {
-	acknowledged atomic.Uint64
-	rows         atomic.Uint64
-	splits       atomic.Uint64
-	unknown      atomic.Uint64
+	acknowledged   atomic.Uint64
+	rows           atomic.Uint64
+	splits         atomic.Uint64
+	unknown        atomic.Uint64
+	guardAttempted atomic.Uint64
+	guardApplied   atomic.Uint64
+	guardFallback  atomic.Uint64
+}
+
+func (m *motionBatchCounters) writePageGuardMetrics(out io.Writer) {
+	const metric = "dwe_world_motion_page_guard_batches_total"
+	io.WriteString(out, "# HELP "+metric+" Opt-in motion batch candidates, acknowledged guard CAS results and legacy fallbacks.\n# TYPE "+metric+" counter\n")
+	fmt.Fprintf(out, metric+"{outcome=\"attempted\"} %d\n", m.guardAttempted.Load())
+	fmt.Fprintf(out, metric+"{outcome=\"applied\"} %d\n", m.guardApplied.Load())
+	fmt.Fprintf(out, metric+"{outcome=\"fallback\"} %d\n", m.guardFallback.Load())
 }
 
 func (m *motionBatchCounters) writeMetrics(out io.Writer) {
@@ -136,6 +147,22 @@ func (c *loadCounters) writeMotionLockWaitMetrics(out io.Writer) {
 	io.WriteString(out, "# HELP "+metric+" Wait to acquire the durable motion lock. Command wait starts after the entity stripe is acquired.\n# TYPE "+metric+" histogram\n")
 	writeDurationHistogram(out, metric, "path", "tick", &c.motionLockWait[motionLockTick])
 	writeDurationHistogram(out, metric, "path", "command", &c.motionLockWait[motionLockCommand])
+}
+
+const (
+	prelockRead = iota
+	prelockAdopted
+	prelockFallback
+	prelockHold
+	prelockPhaseCount
+)
+
+func (c *loadCounters) writeMotionPrelockMetrics(out io.Writer) {
+	const metric = "dwe_world_sticky_motion_prelock_seconds"
+	io.WriteString(out, "# HELP "+metric+" Sticky motion inventory read, adopted read, locked resample and exclusive lock hold durations.\n# TYPE "+metric+" histogram\n")
+	for i, phase := range [prelockPhaseCount]string{"read", "adopted", "fallback", "hold"} {
+		writeDurationHistogram(out, metric, "phase", phase, &c.motionPrelock[i])
+	}
 }
 
 func writeStageMetrics(out io.Writer, durationMetric, failureMetric, description string, stages []string, observations []tickStageMetrics) {

@@ -21,6 +21,7 @@ from capacity_resources import (
     ResourceTarget, add_resource_arguments, collect_resources, role_env_options, role_limits,
     validate_resource_arguments, write_resource_observation,
 )
+from motion_policy import TICK_VELOCITY_WAIT_FIELD, add_tick_velocity_wait_argument, tick_velocity_max_wait_ns
 from workload_schedule import summarize_bot_schedule
 from worker_cadence import (
     METRICS_RESPONSE_LIMIT, add_tick_arguments, collect_worker_ticks, validate_tick_arguments, write_worker_cadence,
@@ -91,6 +92,34 @@ def is_standard_cross_10k(args):
 
 
 def validate_motion_page_arguments(args):
+    if getattr(args, "sticky_motion_base_hints", False) and not (args.sticky_motion_pages and args.sticky_motion_marker_delta):
+        raise ValueError("--sticky-motion-base-hints requires --sticky-motion-pages and --sticky-motion-marker-delta")
+    if getattr(args, "sticky_motion_compact_read_fusion", False) and not getattr(args, "sticky_motion_base_hints", False):
+        raise ValueError("--sticky-motion-compact-read-fusion requires --sticky-motion-base-hints")
+    if getattr(args, "sticky_motion_prelock_read", False) and not (args.sticky_motion_pages and args.sticky_motion_marker_delta):
+        raise ValueError("--sticky-motion-prelock-read requires --sticky-motion-pages and --sticky-motion-marker-delta")
+    page_guards = getattr(args, "sticky_motion_page_guards", False)
+    if getattr(args, "sticky_motion_page_wire_v2", False) and not page_guards:
+        raise ValueError("--sticky-motion-page-wire-v2 requires --sticky-motion-page-guards")
+    guard_reuse = getattr(args, "sticky_motion_guard_reuse", False)
+    if guard_reuse and not (
+            page_guards and getattr(args, "sticky_motion_base_hints", False)):
+        raise ValueError("--sticky-motion-guard-reuse requires --sticky-motion-page-guards and --sticky-motion-base-hints")
+    tick_velocity = getattr(args, "sticky_motion_tick_velocity", False)
+    if getattr(args, "sticky_motion_guard_reuse_rebase", False) and not (guard_reuse and tick_velocity):
+        raise ValueError("--sticky-motion-guard-reuse-rebase requires "
+                         "--sticky-motion-guard-reuse and --sticky-motion-tick-velocity")
+    tick_velocity_max_wait_ns(tick_velocity, getattr(args, "sticky_motion_tick_velocity_max_wait_ms", 0))
+    if getattr(args, "sticky_motion_guarded_route_hint", False) and not page_guards:
+        raise ValueError("--sticky-motion-guarded-route-hint requires --sticky-motion-page-guards")
+    if tick_velocity and not page_guards:
+        raise ValueError("--sticky-motion-tick-velocity requires --sticky-motion-page-guards")
+    if page_guards:
+        if not (args.sticky_motion_pages and args.sticky_motion_marker_delta):
+            raise ValueError("--sticky-motion-page-guards requires --sticky-motion-pages and --sticky-motion-marker-delta")
+        if getattr(args, "sticky_motion_compact_read_fusion", False) or getattr(args, "sticky_motion_prelock_read", False):
+            raise ValueError("--sticky-motion-page-guards is incompatible with "
+                             "--sticky-motion-compact-read-fusion or --sticky-motion-prelock-read")
     if args.sticky_motion_pages and not args.compare_motion_pages:
         raise ValueError("--sticky-motion-pages requires --compare-motion-pages")
     if not args.compare_motion_pages:
@@ -112,7 +141,15 @@ def validate_motion_page_arguments(args):
 def motion_page_report(args, settings):
     if not getattr(args, "compare_motion_pages", False):
         return {}
-    return {"compare_motion_pages": True, "sticky_motion_pages": settings.get("sticky_motion_pages", False)}
+    report = {"compare_motion_pages": True, "sticky_motion_pages": settings.get("sticky_motion_pages", False)}
+    for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read",
+                   "sticky_motion_page_guards", "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse",
+                   "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint"):
+        if settings.get(policy):
+            report[policy] = True
+    if TICK_VELOCITY_WAIT_FIELD in settings:
+        report[TICK_VELOCITY_WAIT_FIELD] = settings[TICK_VELOCITY_WAIT_FIELD]
+    return report
 
 
 def mesh_config(count, scenario, args):
@@ -140,6 +177,15 @@ def mesh_config(count, scenario, args):
     if scenario == "mmo":
         if getattr(args, "sticky_motion_pages", False):
             config["sticky_motion_pages"] = True
+        for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read",
+                       "sticky_motion_page_guards", "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse",
+                       "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint"):
+            if getattr(args, policy, False):
+                config[policy] = True
+        wait_ns = tick_velocity_max_wait_ns(getattr(args, "sticky_motion_tick_velocity", False),
+                                            getattr(args, "sticky_motion_tick_velocity_max_wait_ms", 0))
+        if wait_ns:
+            config[TICK_VELOCITY_WAIT_FIELD] = wait_ns
         if getattr(args, "sticky_motion_marker_delta", False):
             config["sticky_motion_marker_delta"] = True
         if getattr(args, "sticky_motion_marker_prefetch", False):
@@ -496,6 +542,25 @@ def main():
                         help="keep authority assigned to the initial Worker during movement")
     parser.add_argument("--sticky-motion-marker-delta", action="store_true",
                         help="prove fixed-ownership MMO motion markers from a bounded delta")
+    parser.add_argument("--sticky-motion-compact-read-fusion", action="store_true",
+                        help="combine a compact base/page read with the sticky marker proof")
+    parser.add_argument("--sticky-motion-prelock-read", action="store_true",
+                        help="speculatively read the sticky compact inventory before the motion lock")
+    parser.add_argument("--sticky-motion-page-guards", action="store_true",
+                        help="compare motion page guards in the compact motion treatment")
+    parser.add_argument("--sticky-motion-page-wire-v2", action="store_true",
+                        help="encode new guarded motion pages with the compact v2 wire format")
+    parser.add_argument("--sticky-motion-guard-reuse", action="store_true",
+                        help="reuse compact bases when the current cohort guard proves them unchanged")
+    parser.add_argument("--sticky-motion-guard-reuse-rebase", action="store_true",
+                        help="refresh cached compact rows from acknowledged in-Tick velocity writes")
+    parser.add_argument("--sticky-motion-tick-velocity", action="store_true",
+                        help="commit queued guarded velocity commands with their Tick")
+    add_tick_velocity_wait_argument(parser)
+    parser.add_argument("--sticky-motion-guarded-route-hint", action="store_true",
+                        help="refresh trusted guarded velocity routes from acknowledged replies")
+    parser.add_argument("--sticky-motion-base-hints", action="store_true",
+                        help="prove unchanged physical bases when sampling compact motion pages")
     parser.add_argument("--sticky-motion-marker-prefetch", action="store_true",
                         help="read bounded canonical rows in the fixed-ownership marker delta transaction")
     parser.add_argument("--compare-motion-pages", action="store_true",

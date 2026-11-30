@@ -22,16 +22,17 @@ import (
 var ErrUnavailable = profile.ErrUnavailable
 
 type Runtime struct {
-	world       foundation.WorldID
-	space       foundation.SpaceID
-	endpoints   []string
-	internal    string
-	clientKey   string
-	client      *http.Client
-	ownerHints  *ownerHintCache
-	guardClient *http.Client
-	guardRetry  []atomic.Int64
-	relayRetry  []atomic.Int64
+	world                foundation.WorldID
+	space                foundation.SpaceID
+	endpoints            []string
+	internal             string
+	clientKey            string
+	client               *http.Client
+	ownerHints           *ownerHintCache
+	stickyGuardRouteHint bool
+	guardClient          *http.Client
+	guardRetry           []atomic.Int64
+	relayRetry           []atomic.Int64
 }
 
 var (
@@ -59,7 +60,8 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 		world: config.World, space: config.Space,
 		endpoints: slices.Clone(endpoints), internal: config.Secret, clientKey: config.ClientToken, client: client,
 		ownerHints: new(ownerHintCache), guardClient: &guardClient,
-		guardRetry: make([]atomic.Int64, len(endpoints)), relayRetry: make([]atomic.Int64, len(endpoints)),
+		stickyGuardRouteHint: config.StickyMotionGuardedRouteHint && config.DurableStickyOwnership,
+		guardRetry:           make([]atomic.Int64, len(endpoints)), relayRetry: make([]atomic.Int64, len(endpoints)),
 	}, nil
 }
 
@@ -115,10 +117,9 @@ func (r *Runtime) Apply(ctx context.Context, id string, command entity.Command) 
 }
 
 func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command entity.Command, condition entity.PublicUintCondition) (bool, error) {
-	index, cached := r.cachedOwner(command.Target)
 	var route guardedVelocityRoute
-	if cached {
-		route = guardedVelocityRoute{endpoint: index}
+	if hint := r.cachedGuardedOwner(command.Target); hint != nil {
+		route = guardedVelocityRoute{endpoint: hint.endpoint, hint: hint}
 	} else {
 		if r.ownerHints == nil {
 			return false, nil
@@ -164,6 +165,11 @@ func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command e
 		}
 		var status *mesh.HTTPError
 		if !errors.As(err, &status) {
+			// The write may already have committed. A future command can
+			// resolve again without discarding a concurrently refreshed hint.
+			if r.stickyGuardRouteHint && route.hint != nil {
+				r.ownerHints[command.Target%ownerHintSlots].CompareAndSwap(route.hint, nil)
+			}
 			return true, mapError(err)
 		}
 		if status.MissingRoute() {

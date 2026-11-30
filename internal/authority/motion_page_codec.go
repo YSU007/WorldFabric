@@ -66,11 +66,21 @@ func (page compactMotionPage) encode() ([]byte, error) {
 }
 
 func decodeCompactMotionPage(raw []byte) (compactMotionPage, error) {
-	if len(raw) < motionPageHeaderBytes || binary.BigEndian.Uint32(raw) != motionPageVersion {
+	if len(raw) < motionPageHeaderBytes {
 		return compactMotionPage{}, ErrMotionRecord
 	}
 	count := binary.BigEndian.Uint32(raw[4:])
-	if count == 0 || count > motionPageWidth || len(raw) != motionPageHeaderBytes+motionPageEntryBytes*int(count) {
+	if count == 0 || count > motionPageWidth {
+		return compactMotionPage{}, ErrMotionRecord
+	}
+	switch binary.BigEndian.Uint32(raw) {
+	case motionPageVersionV2:
+		return decodeCompactMotionPageV2(raw[motionPageHeaderBytes:], int(count))
+	case motionPageVersion:
+		if len(raw) != motionPageHeaderBytes+motionPageEntryBytes*int(count) {
+			return compactMotionPage{}, ErrMotionRecord
+		}
+	default:
 		return compactMotionPage{}, ErrMotionRecord
 	}
 	page := compactMotionPage{rows: make([]compactMotionEntry, count)}

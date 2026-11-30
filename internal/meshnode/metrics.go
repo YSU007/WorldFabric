@@ -52,8 +52,20 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		fmt.Fprintf(out, "# HELP dwe_world_durable_tick_job_parallelism Maximum concurrent slow jobs in a durable tick.\n# TYPE dwe_world_durable_tick_job_parallelism gauge\ndwe_world_durable_tick_job_parallelism %d\n", n.durableTickParallelism())
 		fmt.Fprintf(out, "# HELP dwe_world_durable_motion_batch_size Maximum entities per durable same-cell motion batch.\n# TYPE dwe_world_durable_motion_batch_size gauge\ndwe_world_durable_motion_batch_size %d\n", n.config.MotionBatchSize())
 		c.writeMotionLockWaitMetrics(out)
+		if n.config.StickyMotionPrelockRead {
+			c.writeMotionPrelockMetrics(out)
+		}
 		c.motionBatches.writeMetrics(out)
+		if n.config.StickyMotionPageGuards {
+			c.motionBatches.writePageGuardMetrics(out)
+		}
+		if n.config.StickyMotionPageWireV2 {
+			io.WriteString(out, "# HELP dwe_world_motion_page_wire_version Admitted motion page wire format.\n# TYPE dwe_world_motion_page_wire_version gauge\ndwe_world_motion_page_wire_version{version=\"2\"} 1\n")
+		}
 		c.motionVelocity.writeMetrics(out, n.config.DurableMotionAckVelocity)
+		if n.tickVelocity != nil {
+			n.tickVelocity.writeMetrics(out)
+		}
 	}
 	if n.boundaryGhosts != nil {
 		n.boundaryGhosts.writeMetrics(out)
@@ -68,6 +80,12 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	c.writeTickStageMetrics(out)
 	if n.config.RevisionedWorkIndex {
 		c.workTickSample.writeMetrics(out)
+		if n.config.StickyMotionGuardReuse {
+			c.workTickSample.writeCompactGuardReuse(out)
+		}
+		if n.config.StickyMotionGuardReuseRebase {
+			c.workTickSample.writeCompactGuardRebase(out)
+		}
 	}
 	if n.config.EventDeadlineWorkIndex {
 		c.deadlineIndex.writeMetrics(out)

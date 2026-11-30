@@ -1,0 +1,235 @@
+package authority
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"slices"
+	"time"
+
+	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authoritykv"
+)
+
+// MaxPageGuardMotionBatch bounds the worker's opt-in candidate set. The raw
+// transaction still has the existing comparison, write and byte budgets.
+const MaxPageGuardMotionBatch = 192
+
+// TryCommitPageGuarded attempts one pure position batch from complete
+// compact snapshots. A nil error with committed=false permits ordinary
+// per-record CAS. All errors are terminal for the caller's presented batch.
+func (w *MotionWriter) TryCommitPageGuarded(ctx context.Context, records []Record, now time.Time, step time.Duration,
+	remember func(foundation.EntityID, MotionVelocityProof),
+) ([]Record, bool, error) {
+	return w.TryCommitPageGuardedInputs(ctx, records, nil, now, step, remember)
+}
+
+// MotionVelocityInput is an authenticated guarded command that may join the
+// tick's existing fenced position commit.
+type MotionVelocityInput struct {
+	Key       CommandKey
+	Command   entity.Command
+	Condition entity.PublicUintCondition
+}
+
+// MaxMotionVelocityInputs bounds additional base and receipt writes per Tick.
+const MaxMotionVelocityInputs = 16
+
+type motionGuardWritePage struct {
+	motionPageValue
+	moved       bool
+	baseChanged bool
+}
+
+// TryCommitPageGuardedInputs commits a bounded input cohort and a pure motion
+// batch together. A successful input's receipt describes the state after the
+// input, before the motion step. The physical base includes both operations.
+func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records []Record, inputs []MotionVelocityInput, now time.Time, step time.Duration,
+	remember func(foundation.EntityID, MotionVelocityProof),
+) (updated []Record, committed bool, err error) {
+	backend := w.store.motionPages
+	if backend == nil || backend.baseGuardPrefix == "" || len(records) == 0 || len(records) > MaxPageGuardMotionBatch ||
+		len(inputs) > MaxMotionVelocityInputs {
+		return nil, false, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, false, err
+	}
+
+	w.compactMu.Lock()
+	defer w.compactMu.Unlock()
+	var pending map[foundation.EntityID]MotionVelocityInput
+	if len(inputs) != 0 {
+		pending = make(map[foundation.EntityID]MotionVelocityInput, len(inputs))
+		for _, input := range inputs {
+			id := input.Command.Target
+			if _, duplicate := pending[id]; duplicate || id == 0 {
+				return nil, false, nil
+			}
+			pending[id] = input
+		}
+	}
+	checks := []authoritykv.Check{w.memberCheck, w.topologyCheck}
+	pages := make(map[string]motionGuardWritePage)
+	results := make([]Record, len(records))
+	var writes []authoritykv.Write
+	var baseWrites []compactGuardBaseWrite
+	if w.compactGuardSample.cache != nil && len(inputs) != 0 {
+		baseWrites = make([]compactGuardBaseWrite, 0, len(inputs))
+	}
+	matched := 0
+	var previous foundation.EntityID
+	for i, expected := range records {
+		// Scoped motion uses sorted EntityIDs. Fail closed on duplicate or
+		// unordered candidates without consuming any of their writes.
+		id := expected.Authority.Entity
+		if id <= previous {
+			return nil, false, nil
+		}
+		previous = id
+		result, kind, err := w.prepareMotionRecord(expected, now, step)
+		if err != nil || kind != entity.Move || result.State.Version <= expected.tickBase.record.State.Version {
+			return nil, false, nil
+		}
+		sample := expected.tickBase
+		page := sample.compactPage
+		if sample.physicalBase.Key != backend.physicalRecordKey(sample.key) || sample.physicalBase.Revision <= 0 ||
+			page.check.Key != backend.pageKey(w.member.Node, id) ||
+			page.baseGuard.Key != backend.baseGuardKey(w.member.Node, id) ||
+			page.baseGuard.Revision < sample.physicalBase.Revision {
+			return nil, false, nil
+		}
+		if tail := w.compactTail; tail.check.Key == page.check.Key && tail.check.Revision > page.check.Revision {
+			if tail.baseGuard != page.baseGuard ||
+				!unchangedCompactEntry(id, sample.physicalBase.Revision, page.page, tail.page) {
+				return nil, false, nil
+			}
+			page = tail
+		}
+		current, found := pages[page.check.Key]
+		if found {
+			if current.check != page.check || current.baseGuard != page.baseGuard {
+				return nil, false, nil
+			}
+		} else {
+			if len(checks)+2+1 > maxMotionOperationsPerList {
+				return nil, false, nil
+			}
+			checks = append(checks, page.check, page.baseGuard)
+			current.motionPageValue = page
+		}
+
+		if input, hasInput := pending[id]; hasInput {
+			next, receipt, ok := w.planGuardedVelocityAndStep(sample.record, input, now, step)
+			if !ok || len(checks)+2 > maxMotionOperationsPerList {
+				return nil, false, nil
+			}
+			// No receipt may already exist for this command. A known reject
+			// returns control to scalar replay/conflict handling.
+			checks = append(checks, authoritykv.Check{Key: receipt.Key})
+			body, err := json.Marshal(next)
+			if err != nil {
+				return nil, false, nil
+			}
+			writes = append(writes, receipt, authoritykv.Write{Key: sample.physicalBase.Key, Data: body})
+			if baseWrites != nil {
+				baseWrites = append(baseWrites, compactGuardBaseWrite{
+					index: i, priorGuard: page.baseGuard.Revision, size: len(sample.physicalBase.Key) + len(body),
+				})
+			}
+			current.baseChanged = true
+			result = next
+			matched++
+		} else {
+			entry, err := compactEntry(sample.record, result, sample.physicalBase.Revision)
+			if err != nil {
+				return nil, false, nil
+			}
+			if !current.moved {
+				current.page.rows = slices.Clone(current.page.rows)
+				current.moved = true
+			}
+			current.page.put(entry)
+		}
+		pages[page.check.Key] = current
+		results[i] = result
+	}
+
+	if matched != len(inputs) {
+		return nil, false, nil
+	}
+	for key, page := range pages {
+		if page.moved {
+			data, err := backend.encodePage(page.page)
+			if err != nil {
+				return nil, false, nil
+			}
+			writes = append(writes, authoritykv.Write{Key: key, Data: data})
+		}
+		if page.baseChanged {
+			writes = append(writes, authoritykv.Write{Key: page.baseGuard.Key, Data: []byte{1}})
+		}
+	}
+	revision, err := w.commitCompactTransaction(ctx, checks, writes)
+	if err != nil {
+		if !errors.Is(err, authoritykv.ErrResultUnknown) &&
+			(errors.Is(err, ErrConflict) || errors.Is(err, ErrMotionLimit)) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+
+	tail := pages[records[len(records)-1].tickBase.compactPage.check.Key]
+	if tail.moved {
+		tail.check.Revision = revision
+	}
+	if tail.baseChanged {
+		tail.baseGuard.Revision = revision
+	}
+	w.compactTail = tail.motionPageValue
+	if len(baseWrites) != 0 {
+		w.compactGuardSample.rebase(revision, results, baseWrites)
+	}
+	for i, result := range results {
+		result.Revision = revision
+		if _, input := pending[result.Authority.Entity]; remember != nil && !input {
+			sample := records[i].tickBase
+			w.rememberCompactVelocityProof(remember, sample.physicalBase, sample.compactPage.check, result)
+		}
+		results[i] = copyMotionRecord(result)
+	}
+	return results, true, nil
+}
+
+func (w *MotionWriter) planGuardedVelocityAndStep(current Record, input MotionVelocityInput, now time.Time,
+	step time.Duration,
+) (Record, authoritykv.Write, bool) {
+	command := input.Command
+	key, valid := canonicalKey(input.Key)
+	if !valid || command.Target != current.Authority.Entity || command.Kind != entity.SetVelocity ||
+		command.Validate() != nil || input.Condition.Validate() != nil || len(current.Timers) != 0 ||
+		current.Migration != nil || input.Condition.Check(current.State) != nil || command.Vector == (foundation.Vec2{}) {
+		return Record{}, authoritykv.Write{}, false
+	}
+	r := current
+	if err := r.State.ApplyKinematics(command); err != nil || validateResolvedUpdate(current, Update{State: r.State}) != nil {
+		return Record{}, authoritykv.Write{}, false
+	}
+	move, ok := w.plan(r, now, step)
+	if !ok || move.Kind != entity.Move {
+		return Record{}, authoritykv.Write{}, false
+	}
+	receipt, err := completeReceipt(authoritykv.Write{Key: w.store.receiptKey(command.Target, key.ID)}, key, r, Applied, &command)
+	if err != nil {
+		return Record{}, authoritykv.Write{}, false
+	}
+	beforeStep := r.State.Version
+	if err := r.State.ApplyKinematics(move); err != nil || r.State.Version <= beforeStep {
+		return Record{}, authoritykv.Write{}, false
+	}
+	if len(r.State.Components) == 0 {
+		r.State.Components = nil
+	}
+	return r, receipt, true
+}

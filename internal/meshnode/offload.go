@@ -166,7 +166,7 @@ func (n *Node) prepareOffload(ctx context.Context, routed mesh.RoutedAuthorityOf
 	// Keep the sampled entity revision stable against this Worker's motion
 	// batch until Begin freezes it. Peer handshakes use only the stripe.
 	n.motionMu.RLock()
-	defer n.motionMu.RUnlock()
+	defer n.unlockMotionReader()
 	request := routed.Request
 	current, err := n.store.GetActive(ctx, request.Entity)
 	if err != nil {

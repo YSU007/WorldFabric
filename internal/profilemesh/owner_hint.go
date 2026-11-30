@@ -11,8 +11,9 @@ import (
 )
 
 const (
-	ownerHintSlots = 1024
-	ownerHintAge   = time.Second
+	ownerHintSlots       = 1024
+	ownerHintAge         = time.Second
+	guardedStickyHintAge = 30 * time.Second
 )
 
 type ownerHint struct {
@@ -25,16 +26,18 @@ type ownerHint struct {
 // endpoint order. Only indexes into the configured endpoint list are stored.
 type ownerHintCache [ownerHintSlots]atomic.Pointer[ownerHint]
 
-func (r *Runtime) rememberOwner(id foundation.EntityID, endpoint string) int {
+func (r *Runtime) rememberOwner(id foundation.EntityID, endpoint string) *ownerHint {
 	index := slices.Index(r.endpoints, endpoint)
 	slot := &r.ownerHints[id%ownerHintSlots]
 	if index >= 0 {
-		slot.Store(&ownerHint{entity: id, endpoint: index, readAt: time.Now()})
+		hint := &ownerHint{entity: id, endpoint: index, readAt: time.Now()}
+		slot.Store(hint)
+		return hint
 	} else if previous := slot.Load(); previous != nil && previous.entity == id {
 		// A successful view from an older peer may carry no hint.
 		slot.CompareAndSwap(previous, nil)
 	}
-	return index
+	return nil
 }
 
 func (r *Runtime) preferredOwner(id foundation.EntityID) int {
@@ -43,18 +46,36 @@ func (r *Runtime) preferredOwner(id foundation.EntityID) int {
 }
 
 func (r *Runtime) cachedOwner(id foundation.EntityID) (int, bool) {
+	hint := r.ownerHintWithAge(id, ownerHintAge)
+	if hint == nil {
+		return 0, false
+	}
+	return hint.endpoint, true
+}
+
+func (r *Runtime) cachedGuardedOwner(id foundation.EntityID) *ownerHint {
+	if r.stickyGuardRouteHint {
+		// An older hint only selects the first endpoint. The authenticated
+		// write still checks live authority and can explicitly reject it.
+		return r.ownerHintWithAge(id, guardedStickyHintAge)
+	}
+	return r.ownerHintWithAge(id, ownerHintAge)
+}
+
+func (r *Runtime) ownerHintWithAge(id foundation.EntityID, limit time.Duration) *ownerHint {
 	if r.ownerHints != nil {
 		hint := r.ownerHints[id%ownerHintSlots].Load()
-		if hint != nil && hint.entity == id && time.Since(hint.readAt) <= ownerHintAge {
-			return hint.endpoint, true
+		if hint != nil && hint.entity == id && time.Since(hint.readAt) <= limit {
+			return hint
 		}
 	}
-	return 0, false
+	return nil
 }
 
 type guardedVelocityRoute struct {
 	endpoint int
 	relay    bool
+	hint     *ownerHint
 }
 
 // A current owner outside the ingress configuration is never dialed by the
@@ -69,8 +90,10 @@ func (r *Runtime) refreshGuardedOwner(ctx context.Context, id foundation.EntityI
 		if view.ID != id || (owner != "" && !mesh.ValidEndpoint(owner)) {
 			return ErrUnavailable
 		}
-		route.endpoint = r.rememberOwner(id, owner)
-		if route.endpoint < 0 && owner != "" {
+		route.hint = r.rememberOwner(id, owner)
+		if route.hint != nil {
+			route.endpoint = route.hint.endpoint
+		} else if owner != "" {
 			route.endpoint = slices.Index(r.endpoints, endpoint)
 			route.relay = true
 		}

@@ -2,9 +2,12 @@ package profilemesh
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -14,6 +17,77 @@ import (
 	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/protocol/mesh"
 )
+
+type guardedRouteTransport func(*http.Request) (*http.Response, error)
+
+func (transport guardedRouteTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return transport(req)
+}
+
+func TestStickyGuardedRouteRefreshesAfterUnknownTransportOutcome(t *testing.T) {
+	const id = 42
+	const oldEndpoint, newEndpoint = "http://previous", "http://current"
+	for _, replace := range []bool{false, true} {
+		name := "next_request_resolves"
+		if replace {
+			name = "retains_concurrent_refresh"
+		}
+		t.Run(name, func(t *testing.T) {
+			var runtime *Runtime
+			var failed, views, applied int
+			client := &http.Client{Transport: guardedRouteTransport(func(req *http.Request) (*http.Response, error) {
+				defer req.Body.Close()
+				header := make(http.Header)
+				var body string
+				if req.URL.Path == mesh.ProfileEntityPath {
+					views++
+					header.Set(mesh.OwnerEndpointHintHeader, newEndpoint)
+					body = `{"ID":42}`
+				} else {
+					var input mesh.GuardedVelocityRequest
+					if err := json.NewDecoder(req.Body).Decode(&input); err != nil {
+						t.Error(err)
+						return nil, err
+					}
+					if req.URL.Host == "previous" {
+						failed++
+						if input.ID != "before" {
+							t.Errorf("old endpoint received %q", input.ID)
+						}
+						if replace {
+							runtime.rememberOwner(id, newEndpoint)
+						}
+						return nil, io.ErrUnexpectedEOF
+					}
+					if input.ID != "after" {
+						t.Errorf("new endpoint received unknown request %q", input.ID)
+					}
+					applied++
+					body = `{"Entity":42,"Endpoint":"http://current"}`
+				}
+				return &http.Response{StatusCode: http.StatusOK, Header: header, Body: io.NopCloser(strings.NewReader(body))}, nil
+			})}
+			var err error
+			runtime, err = New(mesh.Config{Secret: "peer", ClientToken: "client", DurableStickyOwnership: true,
+				StickyMotionGuardedRouteHint: true}, []string{newEndpoint, oldEndpoint}, client)
+			if err != nil {
+				t.Fatal(err)
+			}
+			runtime.rememberOwner(id, oldEndpoint)
+			command := entity.Command{Target: id, Kind: entity.SetVelocity}
+			condition := entity.PublicUintCondition{Kind: "player", Key: "health"}
+			ctx := context.Background()
+			if handled, err := runtime.ApplyGuardedVelocity(ctx, "before", command, condition); !handled ||
+				err == nil || failed != 1 || views != 0 || applied != 0 {
+				t.Fatalf("unknown send retried: handled=%t error=%v failed=%d views=%d applied=%d", handled, err, failed, views, applied)
+			}
+			if handled, err := runtime.ApplyGuardedVelocity(ctx, "after", command, condition); !handled ||
+				err != nil || failed != 1 || (views == 0) != replace || applied != 1 {
+				t.Fatalf("new command routing: handled=%t error=%v failed=%d views=%d applied=%d", handled, err, failed, views, applied)
+			}
+		})
+	}
+}
 
 func TestOwnerHintIgnoresUnconfiguredURLAndPreservesLegacyRead(t *testing.T) {
 	var outsideRequests atomic.Int32
@@ -282,6 +356,68 @@ func TestGuardedVelocityRefreshValidatesHintsAndDoesNotRedirect(t *testing.T) {
 				entity.Command{Target: 42, Kind: entity.SetVelocity}, entity.PublicUintCondition{Kind: "fixture", Key: "number"})
 			if handled != tc.wantErr || (err != nil) != tc.wantErr || calls.Load() != 1 || outsideCalls.Load() != 0 {
 				t.Fatalf("guard result=%t error=%v configured=%d outside=%d", handled, err, calls.Load(), outsideCalls.Load())
+			}
+		})
+	}
+}
+
+func TestStickyGuardedRouteRetainsOnlyTheFencedWriteHint(t *testing.T) {
+	const id foundation.EntityID = 42
+	for _, tc := range []struct {
+		name        string
+		status      int
+		wantRefresh int32
+		wantError   bool
+	}{
+		{"current", http.StatusOK, 0, false},
+		{"known owner change", http.StatusConflict, 1, false},
+		{"unknown write", http.StatusServiceUnavailable, 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var oldCalls, newCalls, reads atomic.Int32
+			accept := func(w http.ResponseWriter, r *http.Request) {
+				var req mesh.GuardedVelocityRequest
+				if !mesh.Authorized(r, "peer") || r.URL.Path != mesh.GuardedVelocityPath ||
+					mesh.Decode(w, r, &req) != nil || req.ID != "original-id" || req.Command.Target != id {
+					t.Error("guarded input changed identity on the selected route")
+				}
+				mesh.WriteJSON(w, http.StatusOK, mesh.Authority{Entity: id, Endpoint: "http://" + r.Host})
+			}
+			current := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == mesh.ProfileEntityPath {
+					reads.Add(1)
+					w.Header().Set(mesh.OwnerEndpointHintHeader, "http://"+r.Host)
+					mesh.WriteJSON(w, http.StatusOK, entity.View{ID: id})
+					return
+				}
+				newCalls.Add(1)
+				accept(w, r)
+			}))
+			defer current.Close()
+			previous := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				oldCalls.Add(1)
+				if tc.status == http.StatusOK {
+					accept(w, r)
+					return
+				}
+				mesh.WriteError(w, tc.status, mesh.GuardedVelocityNotOwner, "test response")
+			}))
+			defer previous.Close()
+			runtime, err := New(mesh.Config{Secret: "peer", ClientToken: "client", DurableStickyOwnership: true,
+				StickyMotionGuardedRouteHint: true}, []string{current.URL, previous.URL}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			runtime.ownerHints[id%ownerHintSlots].Store(&ownerHint{entity: id, endpoint: 1, readAt: time.Now().Add(-5 * time.Second)})
+			if _, ok := runtime.cachedOwner(id); ok {
+				t.Fatal("extended hint changed the ordinary view and command boundary")
+			}
+			handled, err := runtime.ApplyGuardedVelocity(context.Background(), "original-id",
+				entity.Command{Target: id, Kind: entity.SetVelocity}, entity.PublicUintCondition{Kind: "player", Key: "health"})
+			if !handled || (err != nil) != tc.wantError || oldCalls.Load() != 1 || reads.Load() != tc.wantRefresh ||
+				newCalls.Load() != tc.wantRefresh {
+				t.Fatalf("unexpected guarded routing: handled=%t err=%v old=%d new=%d reads=%d",
+					handled, err, oldCalls.Load(), newCalls.Load(), reads.Load())
 			}
 		})
 	}

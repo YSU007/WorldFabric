@@ -250,6 +250,7 @@ type motionTick struct {
 	now              time.Time
 	topologyRevision int64
 	motionReadback   bool
+	velocityCommits  []tickVelocityCommit
 }
 
 func (n *Node) durableTick(ctx context.Context, pass tickPass) error {
@@ -274,6 +275,7 @@ func (n *Node) durableTick(ctx context.Context, pass tickPass) error {
 		if err := n.checkTickProjectionTopology(publishCtx, sample.topologyRevision, witnessedTopology); err != nil {
 			endPublish(err)
 			n.observePassStage(pass, tickStagePublish, publishStart, err)
+			n.completeTickVelocities(sample.velocityCommits, err)
 			return errors.Join(failures, jobFailures, err)
 		}
 	}
@@ -289,6 +291,7 @@ func (n *Node) durableTick(ctx context.Context, pass tickPass) error {
 	}
 	endPublish(publishErr)
 	n.observePassStage(pass, tickStagePublish, publishStart, publishErr)
+	n.completeTickVelocities(sample.velocityCommits, publishErr)
 	return errors.Join(failures, jobFailures, publishErr)
 }
 
@@ -314,10 +317,51 @@ func (n *Node) checkTickProjectionTopology(ctx context.Context, sampled, witness
 func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, error) {
 	sampleStart := time.Now()
 	sampleCtx, endSample := telemetry.StartWorkerSpan(ctx, "world.tick.sample")
+	integrate := pass&tickMotion != 0 && n.config.SimulationMode != simulation.EventDriven
+	revisioned := n.workIndex != nil || n.store.SupportsTickListRevision()
+	prelock := n.config.StickyMotionPrelockRead && integrate
+	q := n.tickVelocity
+	var fallbackVelocities []*tickVelocityRequest
+	velocityQueueSampled := false
+	if q != nil && integrate {
+		// Register before the motion unlock. Scalar fallbacks can take
+		// the entity stripe and motion read lock only after this Tick.
+		defer func() {
+			if !velocityQueueSampled {
+				_, fallbackVelocities = q.claim(nil)
+			}
+			q.resumeFallback(fallbackVelocities)
+		}()
+	}
+	var inventory tickInventory
+	var err error
+	var generation uint64
+	var readElapsed time.Duration
+	sampled := prelock && n.cachedTickAdmission()
+	if sampled {
+		generation = n.motionGeneration.Load()
+		started := time.Now()
+		inventory, err = n.readTickInventory(sampleCtx, pass, integrate)
+		readElapsed = time.Since(started)
+		n.load.motionPrelock[prelockRead].observe(readElapsed)
+		if err := sampleCtx.Err(); err != nil {
+			endSample(err)
+			n.observePassStage(pass, tickStageSample, sampleStart, err)
+			return nil, err
+		}
+	}
 	if pass != tickEvents {
+		waitStart := sampleStart
+		if sampled {
+			waitStart = time.Now()
+		}
 		n.motionMu.Lock()
 		defer n.motionMu.Unlock()
-		n.load.motionLockWait[motionLockTick].observe(time.Since(sampleStart))
+		locked := time.Now()
+		n.load.motionLockWait[motionLockTick].observe(locked.Sub(waitStart))
+		if prelock {
+			defer func() { n.load.motionPrelock[prelockHold].observe(time.Since(locked)) }()
+		}
 	}
 	useVelocityProofs := n.config.DurableMotionAckVelocity && pass&tickMotion != 0
 	keepVelocityProofs := false
@@ -329,19 +373,10 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			}
 		}()
 	}
-	var records []authority.Record
-	var work authority.WorkSnapshot
-	var revision int64
 	var before *meshTopology
-	var err error
-	revisioned := n.workIndex != nil || n.store.SupportsTickListRevision()
 	// A cached inactive or frozen assignment only gives us a reason to
 	// check admission before scanning. A current read can admit it again.
-	var cachedAdmission error
-	if cached := n.topology.Load(); cached != nil {
-		_, cachedAdmission = n.activeAssignment(cached)
-	}
-	if !revisioned || cachedAdmission != nil {
+	if !revisioned || !n.cachedTickAdmission() {
 		before, err = n.currentTopology(sampleCtx)
 		if err == nil {
 			_, err = n.activeAssignment(before)
@@ -352,42 +387,42 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			return nil, err
 		}
 	}
-	integrate := pass&tickMotion != 0 && n.config.SimulationMode != simulation.EventDriven
-	var workTopology *authority.WorkTickTopology
-	var workStats authority.WorkTickSampleStats
-	if n.workIndex != nil {
-		switch {
-		case n.config.EventWorkMarkerDelta && !integrate:
-			work, workTopology, workStats, err = n.workIndex.ListForMarkerDeltaEventTick(sampleCtx, n.identity())
-		case pass == tickEvents && n.config.FusedWorkTickRead:
-			work, workTopology, workStats, err = n.workIndex.ListForFusedEventPoll(sampleCtx, n.identity())
-		case n.config.StickyMotionMarkerDelta && integrate:
-			work, workTopology, workStats, err = n.workIndex.ListForStickyMotionMarkerDeltaWithPrefetch(sampleCtx, n.identity(), n.config.StickyMotionMarkerPrefetch)
-		case n.config.RevisionHintedWorkRead:
-			work, workTopology, workStats, err = n.workIndex.ListForRevisionHintedFusedTick(sampleCtx, n.identity(), integrate)
-		case n.config.FusedWorkTickRead:
-			work, workTopology, workStats, err = n.workIndex.ListForFusedTick(sampleCtx, n.identity(), integrate)
-		default:
-			work, workTopology, workStats, err = n.workIndex.ListForTick(sampleCtx, n.identity(), integrate)
-		}
-		if n.config.FusedWorkTickRead && pass != tickEvents {
-			n.load.workTickSample.observeFusion(workStats)
-		}
-		records, revision = work.Records, work.Revision
-	} else {
-		records, revision, err = n.store.ListTickRevision(sampleCtx, integrate)
+	var now time.Time
+	adopted := false
+	if sampled && err == nil && inventory.topology != nil && before == nil && generation == n.motionGeneration.Load() {
+		// Evaluate timer eligibility under the lock, even if the candidate's
+		// inventory was captured much earlier. Projection-only ticks take
+		// the exact locked path to validate current member and topology.
+		now = time.Now()
+		adopted = n.hasLocalMotion(inventory.records, now)
 	}
+	if adopted {
+		n.load.motionPrelock[prelockAdopted].observe(readElapsed)
+	} else {
+		var fallbackStart time.Time
+		if sampled {
+			fallbackStart = time.Now()
+		}
+		inventory, err = n.readTickInventory(sampleCtx, pass, integrate)
+		if sampled {
+			n.load.motionPrelock[prelockFallback].observe(time.Since(fallbackStart))
+		}
+		now = time.Now()
+	}
+	if n.workIndex != nil && n.config.FusedWorkTickRead && pass != tickEvents {
+		n.load.workTickSample.observeFusion(inventory.stats)
+	}
+	records, work := inventory.records, inventory.work
 	var top *meshTopology
 	var writer *authority.MotionWriter
-	// Both candidate selection and execution use this cutoff for due timers.
-	now := time.Now()
+	// Both candidate selection and execution use the same cutoff.
 	topologyAttempted := err == nil
 	if topologyAttempted {
-		withMotion := integrate && n.hasLocalMotion(records, now)
-		top, writer, err = n.sampledTopology(sampleCtx, before, revision, revisioned, withMotion, workTopology)
+		withMotion := adopted || integrate && n.hasLocalMotion(records, now)
+		top, writer, err = n.sampledTopology(sampleCtx, before, inventory.revision, revisioned, withMotion, inventory.topology)
 	}
-	if workStats.MarkerAttempted && pass != tickEvents {
-		n.load.workTickSample.observe(workStats, topologyAttempted, workTopology != nil)
+	if inventory.stats.MarkerAttempted && pass != tickEvents {
+		n.load.workTickSample.observe(inventory.stats, topologyAttempted, inventory.topology != nil)
 	}
 	endSample(err)
 	n.observePassStage(pass, tickStageSample, sampleStart, err)
@@ -398,15 +433,23 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	motionCtx, endMotion := telemetry.StartWorkerSpan(ctx, "world.tick.motion_batch")
 	var failures error
 	var motionReadback bool
-	var pending [authority.MaxMotionBatch]authority.Record
-	var indices [authority.MaxMotionBatch]int
+	var legacyPending [authority.MaxMotionBatch]authority.Record
+	var legacyIndices [authority.MaxMotionBatch]int
+	pending, indices := legacyPending[:], legacyIndices[:]
 	batchSize := n.config.MotionBatchSize()
+	if n.config.StickyMotionPageGuards {
+		batchSize = authority.MaxPageGuardMotionBatch
+		pending = make([]authority.Record, batchSize)
+		indices = make([]int, batchSize)
+	}
 	var jobs []int
 	size := 0
+	motionFlushed := false
 	flush := func(count int) {
 		if count == 0 {
 			return
 		}
+		motionFlushed = true
 		readback, err := n.flushMotion(motionCtx, writer, records, pending[:count], indices[:count], now, &jobs)
 		motionReadback = motionReadback || readback
 		if err != nil {
@@ -441,7 +484,11 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			pending[size], indices[size] = record, i
 			size++
 			if size == batchSize {
-				flush(writer.FittingBatch(pending[:size]))
+				count := size
+				if !n.config.StickyMotionPageGuards {
+					count = writer.FittingBatch(pending[:size])
+				}
+				flush(count)
 			}
 			continue
 		}
@@ -457,13 +504,95 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			jobs = append(jobs, i)
 		}
 	}
+	var velocityCommits []tickVelocityCommit
+	if q != nil && integrate {
+		var candidates []authority.Record
+		if !motionFlushed {
+			candidates = pending[:size]
+		}
+		claimed, fallback := q.claim(candidates)
+		fallbackVelocities, velocityQueueSampled = fallback, true
+		if len(claimed) != 0 {
+			updated, commits, writeErr := n.commitTickVelocities(motionCtx, writer, candidates, claimed, now)
+			switch {
+			case writeErr != nil:
+				// The authority result is terminal. In particular these
+				// motion rows must never be submitted after an unknown ACK.
+				failures = errors.Join(failures, writeErr)
+				size = 0
+			case updated != nil:
+				n.acknowledgeMotion(records, updated, indices[:size])
+				velocityCommits = commits
+				size = 0
+			default:
+				fallbackVelocities = append(fallbackVelocities, claimed...)
+			}
+		}
+	}
 	flush(size)
 	keepVelocityProofs = failures == nil
 	endMotion(failures)
 	n.observePassStage(pass, tickStageMotionBatch, motionStart, failures)
+	if adopted && (errors.Is(failures, authority.ErrFenced) || errors.Is(failures, authoritykv.ErrClusterChanged)) {
+		n.completeTickVelocities(velocityCommits, failures)
+		return nil, failures
+	}
 	return &motionTick{
 		records: records, work: work, jobs: jobs, now: now, topologyRevision: top.revision, motionReadback: motionReadback,
+		velocityCommits: velocityCommits,
 	}, failures
+}
+
+type tickInventory struct {
+	records  []authority.Record
+	work     authority.WorkSnapshot
+	revision int64
+	topology *authority.WorkTickTopology
+	stats    authority.WorkTickSampleStats
+}
+
+func (n *Node) cachedTickAdmission() bool {
+	cached := n.topology.Load()
+	if cached == nil {
+		return true
+	}
+	_, err := n.activeAssignment(cached)
+	return err == nil
+}
+
+// readTickInventory only reads authority state. WorkIndex may retain its
+// revisioned proof caches, which a new inventory verifies at its own revision.
+func (n *Node) readTickInventory(ctx context.Context, pass tickPass, integrate bool) (tickInventory, error) {
+	var sample tickInventory
+	var err error
+	if n.workIndex != nil {
+		switch {
+		case n.config.EventWorkMarkerDelta && !integrate:
+			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForMarkerDeltaEventTick(ctx, n.identity())
+		case pass == tickEvents && n.config.FusedWorkTickRead:
+			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForFusedEventPoll(ctx, n.identity())
+		case n.config.StickyMotionGuardReuseRebase && integrate:
+			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForCompactMotionGuardReuseWithRebase(ctx, n.identity())
+		case n.config.StickyMotionGuardReuse && integrate:
+			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForCompactMotionGuardReuse(ctx, n.identity())
+		case n.config.StickyMotionCompactReadFusion && integrate:
+			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForCompactMotionReadFusion(ctx, n.identity())
+		case n.config.StickyMotionBaseHints && integrate:
+			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForCompactMotionBaseHints(ctx, n.identity())
+		case n.config.StickyMotionMarkerDelta && integrate:
+			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForStickyMotionMarkerDeltaWithPrefetch(ctx, n.identity(), n.config.StickyMotionMarkerPrefetch)
+		case n.config.RevisionHintedWorkRead:
+			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForRevisionHintedFusedTick(ctx, n.identity(), integrate)
+		case n.config.FusedWorkTickRead:
+			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForFusedTick(ctx, n.identity(), integrate)
+		default:
+			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForTick(ctx, n.identity(), integrate)
+		}
+		sample.records, sample.revision = sample.work.Records, sample.work.Revision
+	} else {
+		sample.records, sample.revision, err = n.store.ListTickRevision(ctx, integrate)
+	}
+	return sample, err
 }
 
 func (n *Node) hasLocalMotion(records []authority.Record, now time.Time) bool {
@@ -517,23 +646,53 @@ func (n *Node) sampledTopology(ctx context.Context, before *meshTopology, revisi
 func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, records, pending []authority.Record,
 	indices []int, now time.Time, jobs *[]int,
 ) (bool, error) {
-	if fits := writer.FittingBatch(pending); fits < len(pending) {
-		n.load.motionBatches.splits.Add(1)
-		leftReadback, left := n.flushMotion(ctx, writer, records, pending[:fits], indices[:fits], now, jobs)
-		rightReadback, right := n.flushMotion(ctx, writer, records, pending[fits:], indices[fits:], now, jobs)
-		return leftReadback || rightReadback, errors.Join(left, right)
-	}
 	var remember func(foundation.EntityID, authority.MotionVelocityProof)
 	if n.config.DurableMotionAckVelocity {
 		remember = n.velocityProofs.remember
 	}
+	if n.config.StickyMotionPageGuards {
+		n.load.motionBatches.guardAttempted.Add(1)
+		updated, applied, err := writer.TryCommitPageGuarded(ctx, pending, now, n.config.TickInterval, remember)
+		if err != nil {
+			if errors.Is(err, authoritykv.ErrResultUnknown) {
+				n.load.motionBatches.unknown.Add(1)
+			}
+			return false, err
+		}
+		if applied {
+			n.load.motionBatches.guardApplied.Add(1)
+			n.acknowledgeMotion(records, updated, indices)
+			return false, nil
+		}
+		n.load.motionBatches.guardFallback.Add(1)
+	}
+	return n.flushLegacyMotion(ctx, writer, records, pending, indices, now, jobs, remember)
+}
+
+func (n *Node) acknowledgeMotion(records, updated []authority.Record, indices []int) {
+	n.load.motionBatches.acknowledged.Add(1)
+	n.load.motionBatches.rows.Add(uint64(len(updated)))
+	for i, next := range updated {
+		records[indices[i]] = next
+	}
+}
+
+func (n *Node) flushLegacyMotion(ctx context.Context, writer *authority.MotionWriter, records, pending []authority.Record,
+	indices []int, now time.Time, jobs *[]int, remember func(foundation.EntityID, authority.MotionVelocityProof),
+) (bool, error) {
+	fits := writer.FittingBatch(pending)
+	if n.config.StickyMotionPageGuards {
+		fits = min(fits, n.config.MotionBatchSize())
+	}
+	if fits < len(pending) {
+		n.load.motionBatches.splits.Add(1)
+		leftReadback, left := n.flushLegacyMotion(ctx, writer, records, pending[:fits], indices[:fits], now, jobs, remember)
+		rightReadback, right := n.flushLegacyMotion(ctx, writer, records, pending[fits:], indices[fits:], now, jobs, remember)
+		return leftReadback || rightReadback, errors.Join(left, right)
+	}
 	updated, readback, err := writer.CommitWithVelocityProofs(ctx, pending, now, n.config.TickInterval, remember)
 	if err == nil {
-		n.load.motionBatches.acknowledged.Add(1)
-		n.load.motionBatches.rows.Add(uint64(len(updated)))
-		for i, next := range updated {
-			records[indices[i]] = next
-		}
+		n.acknowledgeMotion(records, updated, indices)
 		return readback, nil
 	}
 	// These failures establish that the transaction applied none of its
@@ -549,8 +708,8 @@ func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, 
 	if len(pending) > 1 {
 		n.load.motionBatches.splits.Add(1)
 		middle := len(pending) / 2
-		leftReadback, left := n.flushMotion(ctx, writer, records, pending[:middle], indices[:middle], now, jobs)
-		rightReadback, right := n.flushMotion(ctx, writer, records, pending[middle:], indices[middle:], now, jobs)
+		leftReadback, left := n.flushLegacyMotion(ctx, writer, records, pending[:middle], indices[:middle], now, jobs, remember)
+		rightReadback, right := n.flushLegacyMotion(ctx, writer, records, pending[middle:], indices[middle:], now, jobs, remember)
 		return leftReadback || rightReadback, errors.Join(left, right)
 	}
 	if !errors.Is(err, authority.ErrMotionLimit) {

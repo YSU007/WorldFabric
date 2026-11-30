@@ -469,6 +469,104 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := markerDelta.Layout(); err != nil {
 		t.Fatalf("compact marker delta required fused reads or revision hints: %v", err)
 	}
+	hinted := markerDelta
+	hinted.StickyMotionBaseHints = true
+	if _, err := hinted.Layout(); err != nil {
+		t.Fatalf("compact physical base hints rejected a revisioned marker delta: %v", err)
+	}
+	fused := hinted
+	fused.StickyMotionCompactReadFusion = true
+	if _, err := fused.Layout(); err != nil {
+		t.Fatalf("compact read fusion rejected valid compact base hints: %v", err)
+	}
+	fused.StickyMotionBaseHints = false
+	if _, err := fused.Layout(); err == nil {
+		t.Fatal("compact read fusion accepted with compact base hints disabled")
+	}
+	guarded := hinted
+	guarded.StickyMotionPageGuards = true
+	if _, err := guarded.Layout(); err != nil {
+		t.Fatalf("page guards rejected valid compact topology: %v", err)
+	}
+	wireV2 := guarded
+	wireV2.StickyMotionPageWireV2 = true
+	if _, err := wireV2.Layout(); err != nil {
+		t.Fatalf("wire v2 rejected guarded compact topology: %v", err)
+	}
+	wireV2.Standby = []Standby{{Cell: "cell", Node: "spare"}}
+	if _, err := wireV2.Layout(); err == nil {
+		t.Fatal("guarded wire v2 admitted standby without member leases")
+	}
+	wireV2.MemberLeaseTTL = 3 * time.Second
+	if _, err := wireV2.Layout(); err != nil {
+		t.Fatalf("wire v2 rejected a leased same-Cell standby: %v", err)
+	}
+	wireV2.StickyMotionPageGuards = false
+	if _, err := wireV2.Layout(); err == nil {
+		t.Fatal("wire v2 accepted without guarded compact topology")
+	}
+	boundedWait := guarded
+	boundedWait.StickyMotionTickVelocityMaxWait = 30 * time.Millisecond
+	if _, err := boundedWait.Layout(); err == nil {
+		t.Fatal("bounded velocity wait accepted without Tick velocity")
+	}
+	boundedWait.StickyMotionTickVelocity = true
+	if _, err := boundedWait.Layout(); err != nil {
+		t.Fatalf("bounded velocity wait was rejected: %v", err)
+	}
+	boundedWait.StickyMotionTickVelocityMaxWait = -time.Nanosecond
+	if _, err := boundedWait.Layout(); err == nil {
+		t.Fatal("negative velocity wait was accepted")
+	}
+	rebase := guarded
+	rebase.StickyMotionGuardReuseRebase = true
+	if _, err := rebase.Layout(); err == nil {
+		t.Fatal("cached base rebase accepted without reuse and in-Tick input")
+	}
+	rebase.StickyMotionGuardReuse = true
+	if _, err := rebase.Layout(); err == nil {
+		t.Fatal("cached base rebase accepted without in-Tick input")
+	}
+	rebase.StickyMotionTickVelocity = true
+	if _, err := rebase.Layout(); err != nil {
+		t.Fatalf("cached base rebase rejected guarded reuse and in-Tick input: %v", err)
+	}
+	rebase.StickyMotionGuardReuse = false
+	if _, err := rebase.Layout(); err == nil {
+		t.Fatal("cached base rebase accepted without guarded reuse")
+	}
+	for name, change := range map[string]func(*Config){
+		"pages":   func(c *Config) { c.StickyMotionPages = false },
+		"markers": func(c *Config) { c.StickyMotionMarkerDelta = false },
+		"standby": func(c *Config) {
+			c.Standby = []Standby{{Cell: "cell", Node: "spare"}}
+			c.MemberLeaseTTL = 3 * time.Second
+		},
+		"fusion":  func(c *Config) { c.StickyMotionCompactReadFusion = true },
+		"prelock": func(c *Config) { c.StickyMotionPrelockRead = true },
+	} {
+		t.Run("page-guards/reject/"+name, func(t *testing.T) {
+			config := guarded
+			change(&config)
+			if _, err := config.Layout(); err == nil {
+				t.Fatal("incompatible page guard configuration was accepted")
+			}
+		})
+	}
+	hinted.StickyMotionMarkerDelta = false
+	if _, err := hinted.Layout(); err == nil {
+		t.Fatal("compact physical base hints accepted without an identified marker delta")
+	}
+	for _, flags := range []struct{ pages, marker bool }{{true, true}, {true, false}, {false, false}} {
+		config := markerDelta
+		config.StickyMotionPages = flags.pages
+		config.StickyMotionMarkerDelta = flags.marker
+		config.StickyMotionPrelockRead = true
+		_, err := config.Layout()
+		if (err == nil) != (flags.pages && flags.marker) {
+			t.Fatalf("compact pre-lock read with pages=%t marker=%t: %v", flags.pages, flags.marker, err)
+		}
+	}
 	markerDelta.StickyMotionMarkerPrefetch = true
 	if _, err := markerDelta.Layout(); err == nil {
 		t.Fatal("compact marker delta admitted legacy canonical prefetch")

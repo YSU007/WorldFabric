@@ -54,7 +54,9 @@ type Node struct {
 	writes            sync.Mutex // ephemeral mutation and publication
 	tickMu            sync.Mutex
 	motionMu          sync.RWMutex
+	motionGeneration  atomic.Uint64 // protected write exits before releasing motionMu
 	velocityProofs    motionVelocityProofs
+	tickVelocity      *tickVelocityQueue
 	motionConstraint  movement.Constraint
 	authorityWrites   [authorityWriteStripes]sync.Mutex
 	load              loadCounters
@@ -206,6 +208,9 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 		feed:             meshreplica.NewFeed(member.Incarnation, config.HistoryLimit),
 		cache:            meshreplica.NewCache(config.CacheLimit, config.CacheMaxAge),
 	}
+	if config.StickyMotionTickVelocity {
+		node.tickVelocity = newTickVelocityQueue()
+	}
 	if config.BoundaryGhostMargin != 0 {
 		node.boundaryGhosts = newBoundaryGhosts(config.CacheMaxAge, node.enqueueSupplierRelease)
 	}
@@ -225,6 +230,12 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 		node.known = make(map[foundation.EntityID]knownProjection)
 		namespace := authority.Namespace(config.World, config.Space)
 		switch {
+		case config.StickyMotionPageWireV2 && len(config.Standby) != 0:
+			node.store, err = authority.OpenStickyMotionPageGuardTopologyV2WithStandbys(ctx, kv, namespace, initial.value, config.Standby)
+		case config.StickyMotionPageWireV2:
+			node.store, err = authority.OpenStickyMotionPageGuardTopologyV2(ctx, kv, namespace, initial.value)
+		case config.StickyMotionPageGuards:
+			node.store, err = authority.OpenStickyMotionPageGuardTopology(ctx, kv, namespace, initial.value)
 		case config.StickyMotionPages && len(config.Standby) != 0:
 			node.store, err = authority.OpenStickyMotionPageTopologyWithStandbys(ctx, kv, namespace, initial.value, config.Standby)
 		case config.StickyMotionPages:
@@ -293,6 +304,9 @@ func (n *Node) identity() mesh.Identity {
 }
 
 func (n *Node) Close(ctx context.Context) error {
+	if n.tickVelocity != nil {
+		n.tickVelocity.close()
+	}
 	n.pages.clear()
 	if n.boundaryGhosts != nil {
 		n.boundaryGhosts.close()

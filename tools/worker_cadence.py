@@ -42,11 +42,15 @@ _FLOAT_OPTIONAL_COUNTS = frozenset((_HANDOFF_ELAPSED, _OLDEST_DUE))
 DEADLINE_INDEX_KINDS = (
     "attempt", "success", "deadline_rows", "recovery_rows", "canonical_rows", "projection_attempt", "projection_success",
 )
+COMPACT_GUARD_REUSE_KINDS = ("attempted_reads", "reused_rows", "miss_rows", "full_samples")
+MOTION_TICK_VELOCITY_OUTCOMES = ("queued", "committed", "fallback", "unknown")
 _OPTIONAL_HISTOGRAMS = {
     "guarded_velocity_lock_held": ("dwe_world_guarded_velocity_lock_held_seconds", "path", ("command",)),
     "motion_lock_wait": ("dwe_world_motion_lock_wait_seconds", "path", ("tick", "command")),
     "work_tick_sample": ("dwe_world_work_tick_sample_stage_duration_seconds", "stage",
-                         ("marker_range", "canonical_read", "decode_merge", "fused_read")),
+                         ("marker_range", "canonical_read", "decode_merge", "fused_read", "compact_fused_read")),
+    "sticky_motion_prelock": ("dwe_world_sticky_motion_prelock_seconds", "phase",
+                              ("read", "adopted", "fallback", "hold")),
     "durable_tick_stages": ("dwe_world_durable_tick_stage_duration_seconds", "stage",
                             ("sample", "motion_batch", "entity_jobs", "publish")),
     "handoff_batch_stages": ("dwe_world_handoff_batch_stage_duration_seconds", "stage",
@@ -74,10 +78,28 @@ _OPTIONAL_COUNTS = {
     "dwe_world_motion_batch_rows_acknowledged_total": ("motion_batches", "rows_acknowledged"),
     "dwe_world_motion_batch_splits_total": ("motion_batches", "splits"),
     "dwe_world_motion_batch_unknown_total": ("motion_batches", "unknown"),
+    **{
+        f'dwe_world_motion_page_guard_batches_total{{outcome="{outcome}"}}': ("motion_page_guard_batches", outcome)
+        for outcome in ("attempted", "applied", "fallback")
+    },
+    **{
+        f'dwe_world_work_tick_compact_guard_reuse_total{{kind="{kind}"}}': ("compact_guard_reuse", kind)
+        for kind in COMPACT_GUARD_REUSE_KINDS
+    },
+    **{
+        f'dwe_world_motion_tick_velocity_total{{outcome="{outcome}"}}': ("motion_tick_velocity", outcome)
+        for outcome in MOTION_TICK_VELOCITY_OUTCOMES
+    },
+    "dwe_world_work_tick_compact_guard_rebased_rows_total": ("compact_guard_rebase", "rebased_rows"),
+    "dwe_world_motion_tick_velocity_wait_fallback_total": ("motion_tick_velocity_wait", "fallback"),
     "dwe_world_event_polls_total": ("event_polls", "attempts"),
     "dwe_world_hybrid_coalesced_passes_total": ("hybrid_cadence", "coalesced_passes"),
     "dwe_world_event_poll_failures_total": ("event_polls", "failures"),
     "dwe_world_etcd_leader_read_hint_active": ("etcd_leader_read_hint", "active"),
+    **{
+        f'dwe_world_work_tick_compact_read_fusion_total{{outcome="{outcome}"}}': ("compact_read_fusion", outcome)
+        for outcome in ("attempted", "used", "fallback")
+    },
     "dwe_world_retained_regions": ("replica_leases", "regions"),
     "dwe_world_retained_observer_refs": ("replica_leases", "observer_refs"),
     "dwe_world_supplier_replica_leases": ("replica_leases", "supplier"),
@@ -103,6 +125,10 @@ _OPTIONAL_COUNTS = {
     **{
         f'dwe_world_work_tick_marker_watch_total{{kind="{kind}"}}': ("work_tick_marker_watch", kind)
         for kind in ("attempted_reads", "proved_reads", "fallback_reads", "events", "deletes")
+    },
+    **{
+        f'dwe_world_work_tick_compact_base_hint_total{{kind="{kind}"}}': ("work_tick_compact_base_hints", kind)
+        for kind in ("attempted_reads", "fallback_reads", "reused_rows")
     },
     **{
         f'dwe_world_work_tick_marker_prefetch_total{{kind="{kind}"}}': ("work_tick_marker_prefetch", kind)

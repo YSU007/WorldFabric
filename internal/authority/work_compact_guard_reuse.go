@@ -8,6 +8,10 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
+// The same byte cap still bounds retained physical bases. A larger row cap
+// lets a Worker with several hundred small movers retain complete cohorts.
+const maxCompactGuardBases = 1024
+
 // compactGuardBases retains immutable physical bases alongside the guard
 // revision read in the same transaction. It never retains page contents.
 type compactGuardBases struct {
@@ -38,7 +42,7 @@ func (c *compactGuardBases) rememberEntry(entry compactGuardBase) {
 	if exists && previous.guard >= entry.guard {
 		return
 	}
-	if (!exists && len(c.rows) >= maxCompactBaseHints) || entry.size > maxCompactBaseBytes-c.bytes+previous.size {
+	if (!exists && len(c.rows) >= maxCompactGuardBases) || entry.size > maxCompactBaseBytes-c.bytes+previous.size {
 		return
 	}
 	if c.rows == nil {

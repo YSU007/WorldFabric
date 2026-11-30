@@ -14,6 +14,26 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
+func TestCompactGuardCacheRetainsLargeMoverSetWithinByteBudget(t *testing.T) {
+	const movers = 625
+	actor := mesh.Identity{Node: "worker", Incarnation: "current"}
+	cache := compactGuardBases{actor: actor}
+	row := Record{Authority: mesh.Authority{Node: actor.Node, Incarnation: actor.Incarnation},
+		Revision: 1, State: entity.Snapshot{Spec: entity.Spec{Velocity: foundation.Vec2{X: 1}}}}
+	for id := foundation.EntityID(1); id <= movers; id++ {
+		row.Authority.Entity, row.State.ID = id, id
+		cache.remember(row, 1024, 1)
+	}
+	if len(cache.rows) != movers || cache.bytes != movers*1024 {
+		t.Fatalf("retained %d rows and %d bytes", len(cache.rows), cache.bytes)
+	}
+	row.Authority.Entity, row.State.ID = movers+1, movers+1
+	cache.remember(row, maxCompactBaseBytes, 1)
+	if len(cache.rows) != movers {
+		t.Fatal("oversized addition exceeded the retained bytes budget")
+	}
+}
+
 func TestNativeCompactGuardReuseOfCurrentMotion(t *testing.T) {
 	endpoint := os.Getenv("DWE_TEST_ETCD")
 	if endpoint == "" {

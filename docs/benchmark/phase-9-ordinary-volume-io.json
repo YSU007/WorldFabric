@@ -1,0 +1,527 @@
+{
+  "capacity": {
+    "build": {
+      "commit": "90f1a4b7e198706ff763589501ffe7c62972d98f",
+      "sha256": {
+        "worldd": "07a6517421931121811ca26c5e33be2cc9236a7c2c2b3855b5cf1f6082c0cb46",
+        "bot": "e0001a069b68e9a3e5e732cf082743d28a136576bed84d81d1c7b05acede4299",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+      },
+      "gomaxprocs": 4,
+      "fixture_goarch": "arm64",
+      "versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      },
+      "images": {
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+        }
+      }
+    },
+    "gate": {
+      "exit": 0,
+      "minimum_hz": "18.0",
+      "below_minimum": [],
+      "reported_failures": []
+    },
+    "min_worker_hz": "19.80795838210355730094733775",
+    "max_start_lag_ns": 58437087,
+    "offer": {
+      "scenario": "mmo",
+      "backend": "mesh",
+      "distribution": "cross-all",
+      "simulation_mode": "hybrid",
+      "bounds": {
+        "Min": {
+          "X": 0,
+          "Y": 0
+        },
+        "Max": {
+          "X": 4096,
+          "Y": 4096
+        }
+      },
+      "chunk_size": 16,
+      "cells": 8,
+      "world_nodes": 8,
+      "ingress_endpoints": 8,
+      "entities_requested": 10000,
+      "entities_spawned": 10000,
+      "observers": 1000,
+      "movers": 1000,
+      "batch_aoi": true,
+      "aoi_limit": 512,
+      "parallelism": 16,
+      "seed": 42,
+      "tick_interval_ns": 50000000,
+      "round_interval_ns": 5000000000,
+      "rounds_requested": 120,
+      "rounds_completed": 120,
+      "duration_requested_ns": 600000000000,
+      "paced": true,
+      "round_schedule": {
+        "started": 120,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0
+      },
+      "operations": {
+        "input": {
+          "attempts": 120000,
+          "errors": 0
+        },
+        "observation_frame": {
+          "attempts": 120,
+          "errors": 0
+        },
+        "observe": {
+          "attempts": 120000,
+          "errors": 0
+        },
+        "profile_tick": {
+          "attempts": 120,
+          "errors": 0
+        }
+      },
+      "duration_ns": 600000000000
+    },
+    "workers": {
+      "node-0": {
+        "successful_ticks": 11890,
+        "failed_ticks": 0,
+        "covered_ns": 599707645418,
+        "success_hz": "19.82632719599996967200912151"
+      },
+      "node-1": {
+        "successful_ticks": 11884,
+        "failed_ticks": 0,
+        "covered_ns": 599707681915,
+        "success_hz": "19.81632111506683567008348082"
+      },
+      "node-2": {
+        "successful_ticks": 11879,
+        "failed_ticks": 0,
+        "covered_ns": 599707671954,
+        "success_hz": "19.80798404878696843858986108"
+      },
+      "node-3": {
+        "successful_ticks": 11884,
+        "failed_ticks": 0,
+        "covered_ns": 599707785222,
+        "success_hz": "19.81631770146318422442218772"
+      },
+      "node-4": {
+        "successful_ticks": 11880,
+        "failed_ticks": 0,
+        "covered_ns": 599708085238,
+        "success_hz": "19.80963787620989999736629164"
+      },
+      "node-5": {
+        "successful_ticks": 11887,
+        "failed_ticks": 0,
+        "covered_ns": 599708354379,
+        "success_hz": "19.82130132622385780098897521"
+      },
+      "node-6": {
+        "successful_ticks": 11879,
+        "failed_ticks": 0,
+        "covered_ns": 599708449041,
+        "success_hz": "19.80795838210355730094733775"
+      },
+      "node-7": {
+        "successful_ticks": 11911,
+        "failed_ticks": 0,
+        "covered_ns": 599708373144,
+        "success_hz": "19.86132015725578321607853759"
+      }
+    },
+    "ops": {
+      "input": {
+        "attempts": 120000,
+        "errors": 0,
+        "successful_per_second": 200,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 41899744,
+          "p95": 59833462,
+          "p99": 69635300,
+          "p99_9": 229183266,
+          "max": 606376720
+        }
+      },
+      "observation_frame": {
+        "attempts": 120,
+        "errors": 0,
+        "successful_per_second": "0.2",
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 61634538,
+          "p95": 122725591,
+          "p99": 172413167,
+          "p99_9": 231045998,
+          "max": 231045998
+        }
+      },
+      "observe": {
+        "attempts": 120000,
+        "errors": 0,
+        "successful_per_second": 200,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 61833,
+          "p95": 1683993,
+          "p99": 15138796,
+          "p99_9": 34973962,
+          "max": 68159626
+        }
+      },
+      "profile_tick": {
+        "attempts": 120,
+        "errors": 0,
+        "successful_per_second": "0.2",
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 1500,
+          "p95": 6667,
+          "p99": 23042,
+          "p99_9": 42415,
+          "max": 42415
+        }
+      }
+    },
+    "input_round_phase_ns": {
+      "p50": 2407347748,
+      "p95": 2611606181,
+      "p99": 3016862644,
+      "p99_9": 3709829007,
+      "max": 3709829007
+    },
+    "hashes": {
+      "verified.json": "d12476b4c73ca9a7ddd96dd08700fd7aadc336506be2a3c2a79d5b7ce7b6b2be",
+      "capacity.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "storage-layout.json": "dd7cc476a9aa0efe2e2093e71de966324b9efca223d0c1b621e1a9c1bd02d19a",
+      "command.json": "1449b3968c64dddb686eeae4a383df8c23e573ed0fa0114f2edaf7c3809a58b5",
+      "report.json": "9abca697d7499fa1cfe46021380dd409db6737b56f16fdfde546dc4152aed576",
+      "worker-ticks.jsonl": "432c42e96a7f7824a4e3641518b7fe0f4789b1fe1be89e5c26025ada56792e9c",
+      "resource-samples.jsonl": "e0f514599d1afe9495ac9beecab9f998a3a213552a8cdb809be8ebd90993f0f4",
+      "bot-schedule.json": "c730cb785dbd08a1590d84f7bbd2d069deb8370346c99765be4c4345200a7d41",
+      "worker-cadence.json": "ddd0deffe351a791c291659c23cafab94e74bdfe0902459f8c86162bba6bfb81",
+      "etcd-layout.json": "fdad0849be1bdb7b2a7ff1140fd01259efe9fd390ed7ebfcfa856586914c9ae1"
+    },
+    "local_regression": {
+      "source_commit": "2fb6db9",
+      "package_result_counts": {
+        "skip": 3,
+        "pass": 34
+      },
+      "distributed_top_level_passed": 98,
+      "distributed_package_seconds": "689.587",
+      "optional_subtests_skipped": [
+        "TestDurableMotionBarriersAcrossNativeWorkers/legacy_worker",
+        "TestNativeStickyMotionPageStandbyRecoversLatestPageAndGatewaySessions/wire-v1/earlier_compact_worker",
+        "TestNativeStickyMotionPagesCrossRecoverAndOffload/prior_binary",
+        "TestNativeStickyMotionPagesMarkerDeltaCrossRecoverAndOffload/prior_binary",
+        "TestNativeStickyAuthorityCrossesGeometryAndRecovers/pre_bridge_worker"
+      ],
+      "sha256": {
+        "release-suite.jsonl": "628d00d7ad85fb3d36a8170e2a95b10233a2720c3db6e151ee86aef48550aeea",
+        "race-short.log": "9606e8549beef05374ad983cb0892d7f77782e831d0f73c561644d29d1596a7f",
+        "vet.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "python.log": "183b3cd7cb4a701ddf361f51185bdf785a863ebeaaa2c421f92bfe14333eeb7a",
+        "minimum-go.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "checkpoint-native.log": "d684af2dd84aa705349cadbbf04027893ed4a439daae573ea75c2dae1de4a84f",
+        "distributed-native.log": "9766011b3606be51d02488839b45da2a79fa471125242c0452d229ddaf41d1b3",
+        "authority-native.log": "d99146f7e8ba74fa5bd7444986dc361b34cb72a576464551f821792fe021c3a8",
+        "routing-config.log": "b26751ae9278ad96d37965d7e0388f7b5c95b6ed0482af70a5556dbd4f397eb9"
+      }
+    }
+  },
+  "diagnostics": {
+    "io_observation": {
+      "status": "partial",
+      "profile": "mmo",
+      "scopes": {
+        "pressure": "linux_kernel",
+        "diskstats": "linux_kernel",
+        "cgroup": "shared_fixture_process_cgroup_v2"
+      },
+      "interval_ms": 1000,
+      "workload_started_unix_ns": 1796055674319163381,
+      "workload_ended_unix_ns": 1796056274319163381,
+      "marker_unix_ns": 1796055674319163381,
+      "coverage": {
+        "pressure": 0,
+        "diskstats": 599,
+        "cgroup": 0
+      },
+      "received": 599,
+      "in_window": 599,
+      "in_window_errors": 0,
+      "memory_budget_exhausted": false,
+      "file": "linux-io-samples.jsonl",
+      "samples_sha256": "2b3d9ac473333839bd7d0c4cff6721c59ca0d7bb000bb13302acdf70e7b6d53c"
+    },
+    "sources_unavailable": [
+      [
+        "pressure",
+        "source not present",
+        599
+      ],
+      [
+        "cgroup",
+        "cgroup root is ambiguous",
+        599
+      ]
+    ],
+    "max_pressure": {
+      "some": null,
+      "full": null
+    },
+    "slow_wal": [],
+    "rounds_completed": 120,
+    "application_errors": 0,
+    "overruns": 0
+  },
+  "verified": {
+    "window_unix_ns": [
+      1796055674319163381,
+      1796056274319163381
+    ],
+    "workload": {
+      "scenario": "mmo",
+      "backend": "mesh",
+      "distribution": "cross-all",
+      "simulation_mode": "hybrid",
+      "bounds": {
+        "Min": {
+          "X": 0,
+          "Y": 0
+        },
+        "Max": {
+          "X": 4096,
+          "Y": 4096
+        }
+      },
+      "chunk_size": 16,
+      "cells": 8,
+      "world_nodes": 8,
+      "ingress_endpoints": 8,
+      "entities_requested": 10000,
+      "entities_spawned": 10000,
+      "observers": 1000,
+      "movers": 1000,
+      "batch_aoi": true,
+      "aoi_limit": 512,
+      "parallelism": 16,
+      "seed": 42,
+      "tick_interval_ns": 50000000,
+      "round_interval_ns": 5000000000,
+      "rounds_requested": 120,
+      "rounds_completed": 120,
+      "duration_requested_ns": 600000000000,
+      "paced": true,
+      "round_schedule": {
+        "started": 120,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0
+      },
+      "operations": {
+        "input": {
+          "attempts": 120000,
+          "errors": 0
+        },
+        "observation_frame": {
+          "attempts": 120,
+          "errors": 0
+        },
+        "observe": {
+          "attempts": 120000,
+          "errors": 0
+        },
+        "profile_tick": {
+          "attempts": 120,
+          "errors": 0
+        }
+      },
+      "duration_ns": 600000000000
+    },
+    "slowest_worker": "node-6",
+    "slowest_hz": "19.807958382103557300947337746547504706560424508928",
+    "motion_rows_acknowledged": 11856064,
+    "input_latency_ns": {
+      "p50": 41899744,
+      "p95": 59833462,
+      "p99": 69635300,
+      "p99_9": 229183266,
+      "max": 606376720
+    },
+    "input_p99_ns": 69635300,
+    "gate": {
+      "exit": 0,
+      "minimum_hz": "18.0",
+      "below_minimum": [],
+      "reported_failures": []
+    },
+    "membership": {
+      "cluster_id": "3fa78f512f738d07",
+      "members": {
+        "capacity-0": {
+          "member_id": "926d30ec1d4cbc89",
+          "voters": {
+            "203849f242b30cea": "http://127.0.0.1:55675",
+            "24e12df86c9f9f0a": "http://127.0.0.1:56275",
+            "926d30ec1d4cbc89": "http://127.0.0.1:55929"
+          },
+          "wal_dir": "/bench-wal/dwe-capacity-wal-bxb0mzri/capacity-0",
+          "data_dir": "/bench-data/dwe-capacity-3h8qsg7h/capacity-0",
+          "etcd_version": "3.7.1",
+          "etcd_git_sha": "5e7fd0d",
+          "plain_log_rows": []
+        },
+        "capacity-1": {
+          "member_id": "203849f242b30cea",
+          "voters": {
+            "203849f242b30cea": "http://127.0.0.1:55675",
+            "24e12df86c9f9f0a": "http://127.0.0.1:56275",
+            "926d30ec1d4cbc89": "http://127.0.0.1:55929"
+          },
+          "wal_dir": "/bench-wal/dwe-capacity-wal-bxb0mzri/capacity-1",
+          "data_dir": "/bench-data/dwe-capacity-3h8qsg7h/capacity-1",
+          "etcd_version": "3.7.1",
+          "etcd_git_sha": "5e7fd0d",
+          "plain_log_rows": []
+        },
+        "capacity-2": {
+          "member_id": "24e12df86c9f9f0a",
+          "voters": {
+            "203849f242b30cea": "http://127.0.0.1:55675",
+            "24e12df86c9f9f0a": "http://127.0.0.1:56275",
+            "926d30ec1d4cbc89": "http://127.0.0.1:55929"
+          },
+          "wal_dir": "/bench-wal/dwe-capacity-wal-bxb0mzri/capacity-2",
+          "data_dir": "/bench-data/dwe-capacity-3h8qsg7h/capacity-2",
+          "etcd_version": "3.7.1",
+          "etcd_git_sha": "5e7fd0d",
+          "plain_log_rows": []
+        }
+      }
+    },
+    "mounts": {
+      "wal_mount": "/bench-wal",
+      "backend_mount": "/bench-data",
+      "wal_fs": "btrfs",
+      "backend_fs": "btrfs",
+      "wal_bytes": 228841226240,
+      "backend_bytes": 228841226240,
+      "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+      "system": "Linux",
+      "machine": "aarch64",
+      "python_version": "3.13.18",
+      "gomaxprocs": "4",
+      "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+    },
+    "sample_interval_ms": 250,
+    "durable_sticky_ownership": true,
+    "sticky_motion_marker_delta": true,
+    "sticky_motion_marker_prefetch": false,
+    "automatic_handoff_attempts": 0,
+    "sticky_motion_guard_reuse": true,
+    "sticky_motion_tick_velocity": true,
+    "sticky_motion_guard_reuse_rebase": true,
+    "sticky_motion_base_hints": true,
+    "sticky_motion_page_guards": true,
+    "sticky_motion_page_wire_v2": true,
+    "sticky_motion_guarded_route_hint": true,
+    "guarded_route_http": {
+      "requests": 121120,
+      "request_payload_bytes": 29942693,
+      "response_payload_bytes": 204765647,
+      "payload_bytes_per_second": "391180.56666666665"
+    },
+    "compare_motion_pages": true,
+    "sticky_motion_pages": true,
+    "runtime": {
+      "go_version": "go1.27.1",
+      "os": "linux",
+      "architecture": "arm64",
+      "logical_cpus": 10,
+      "gomaxprocs": 4
+    },
+    "capacity_args": [
+      "--output",
+      "/evidence/capacity",
+      "--scenarios",
+      "mmo",
+      "--workers",
+      "8",
+      "--etcd-members",
+      "3",
+      "--etcd-wal-root",
+      "/bench-wal",
+      "--entities",
+      "10000",
+      "--observers",
+      "1000",
+      "--movers",
+      "1000",
+      "--duration",
+      "600s",
+      "--round-interval",
+      "5s",
+      "--max-bot-start-lag-ms",
+      "250",
+      "--batch-aoi",
+      "--revisioned-work-index",
+      "--durable-tick-parallelism",
+      "8",
+      "--world-size",
+      "4096",
+      "--chunk-size",
+      "16",
+      "--tick-hz",
+      "20",
+      "--tick-sample-ms",
+      "250",
+      "--min-worker-tick-hz",
+      "18",
+      "--seed",
+      "42",
+      "--timeout",
+      "840",
+      "--mmo-distribution",
+      "cross-all",
+      "--parallelism",
+      "16",
+      "--aoi-limit",
+      "512",
+      "--durable-motion-batch-size",
+      "94",
+      "--etcd-sample-ms",
+      "2000",
+      "--etcd-retention-seconds",
+      "30",
+      "--etcd-quota-backend-bytes",
+      "6442450944",
+      "--etcd-leader-read-preference",
+      "--durable-motion-ack-velocity",
+      "--durable-sticky-ownership",
+      "--sticky-motion-marker-delta",
+      "--compare-motion-pages",
+      "--sticky-motion-pages",
+      "--sticky-motion-base-hints",
+      "--sticky-motion-page-guards",
+      "--sticky-motion-page-wire-v2",
+      "--sticky-motion-guard-reuse",
+      "--sticky-motion-guard-reuse-rebase",
+      "--sticky-motion-tick-velocity",
+      "--sticky-motion-guarded-route-hint",
+      "--linux-io-sample-ms",
+      "1000"
+    ]
+  }
+}

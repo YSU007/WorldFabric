@@ -242,3 +242,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 单宿主 20 Hz 的 MMO 与 SLG 等负载矩阵](phase-9-durable-scaling-matrix.md)
 
 [Phase 9 本机 10 Hz 与 30 Hz 的持久容量对照](phase-9-durable-scaling-rates.md)
+
+[Phase 9 普通 Btrfs 十分钟严格复测与同步路径诊断](phase-9-ordinary-volume-io.md)

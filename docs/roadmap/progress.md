@@ -2190,3 +2190,16 @@
 | Known Limitations | 10 Hz 与 30 Hz 的 2 和 4 Worker 组待测。 |
 | Risks | 30 Hz 单 Worker 的 MMO 结果接近门槛，目标部署仍需实测。 |
 | Next Phase | 增加普通卷十分钟 I/O 诊断和大实体档 AOI 建帧对照。 |
+
+## Phase 9 普通卷十分钟容量复验
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 采用普通 Btrfs WAL 与后端持久卷，通过原 10,000 实体十分钟容量门槛。 |
+| Code Changes | 容量工具增加显式 Linux I/O 采样及离线核验。 |
+| Architecture Decisions | 单独采样持久路径诊断，沿用同步写入、固定供给和原验收门槛。数据在窗口退出后落盘。 |
+| Test Results | 235 个 Python 工具用例通过。容量驱动及离线核验均通过。 |
+| Benchmark Results | 完成 120/120 轮，输入和观察各 120,000 次。应用和 Tick 错误及超时隙均为零。最慢 Worker 为 19.807958 Hz。已用两种方式验证。 [普通卷复测](../benchmark/phase-9-ordinary-volume-io.md) |
+| Known Limitations | 此 Linux 环境提供块设备累计计数。PSI 及可归因 cgroup 数据缺失。 |
+| Risks | 该次正式窗口未复现上次的存储同步长尾。现场容量和物理故障域另行验收。 |
+| Next Phase | 完成更高密度的 AOI 建帧测量，保留目标部署容量与故障域的独立门槛。 |

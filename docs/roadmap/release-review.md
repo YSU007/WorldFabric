@@ -8,6 +8,8 @@
 
 合并构建采用 Btrfs NOCOW 持久卷，600 秒标准 MMO 窗口通过原固定供给及 18 Hz 门槛，最慢 Worker 为 19.892820 Hz。普通卷对照完成全部轮次，仍有超时隙和输入错误。全库原生及定向竞态验证通过。 [发布构建复测](../benchmark/phase-9-guarded-motion-standby.md#合并构建复测)
 
+相同 Go 源码以普通 Btrfs 持久卷在开启 I/O 诊断后再次复测，十分钟完成 120/120 轮，输入和观察各 120,000 次，应用和 Tick 错误及超时隙均为零。最慢 Worker 为 19.807958 Hz，三个成员无慢 WAL 同步日志。数据已用两种方式验证。 [普通卷复测](../benchmark/phase-9-ordinary-volume-io.md)
+
 同一发布候选在普通持久卷验证 1、2、4、8 Worker 的 MMO 和 SLG 等负载运行。20 Hz 的八组均通过固定供给和 18 Hz 成功 Tick 门槛。同构建的 10 Hz、30 Hz 随后各补验 1 和 8 Worker，共八组通过。每组应用错误为零。数据已用两种方式验证。 [20 Hz 等负载矩阵](../benchmark/phase-9-durable-scaling-matrix.md) · [10 Hz 与 30 Hz 补验](../benchmark/phase-9-durable-scaling-rates.md)
 
 固定独立权威的 V2 无损运动页与提交后基行缓存更新组合，通过单台 Mac 容器集群的十分钟严格 MMO 容量验收。八个 Worker 与三个 etcd 投票成员使用普通 Btrfs 持久卷，WAL 保持同步写入。10,000 实体场景完成 120/120 轮，输入和观察各 120,000 次，超时隙和应用错误均为零，最慢 Worker 为 19.919610 Hz。数据已用两种方式验证。该组合在研究分支 `research/guard-proved-motion-capacity` 中显式启用，并使用新的固定布局命名空间。 [容量报告与复现](../benchmark/phase-9-guard-proved-motion-capacity.md)

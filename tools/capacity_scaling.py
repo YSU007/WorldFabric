@@ -155,7 +155,7 @@ def exact_gauge(path, metric):
     return matches[0]
 
 
-def verify_arm(root, name, arm, build, verify, schedules):
+def verify_arm(root, name, arm, build, verify, schedules, *, fixture_os="linux", check_storage=None):
     profile, workers, hz = (arm[key] for key in ("profile", "workers", "tick_hz"))
     argv = arm["argv"]
     output = root / name
@@ -172,20 +172,24 @@ def verify_arm(root, name, arm, build, verify, schedules):
     operations_path, schedule_path = (case / name for name in ("report.json", "bot-schedule.json"))
     run, recorded = verify.read(operations_path), verify.read(schedule_path)
     launch = verify.read(output / "command.json")
-    verify.require(launch[launch.index("capacity") + 2:] == argv and
-                   (chosen("--workers"), chosen("--tick-hz"), chosen("--min-worker-tick-hz")) ==
+    verify.require((chosen("--workers"), chosen("--tick-hz"), chosen("--min-worker-tick-hz")) ==
                    (workers, hz, int(minimum)), "command differs from the declared matrix offer")
-    instance = launch[launch.index("--name") + 1]
-    verify.require(set((output / "volumes-cleaned.txt").read_text().splitlines()) ==
-                   {f"{instance}-data", f"{instance}-wal"}, "cleanup evidence differs from launch")
-    membership = verify.check_cluster(case, verify.read(case / "etcd-layout.json"), False)
-    mounts, _ = verify.check_mounts(output, name, verify.read(case / "etcd-layout.json"), membership, build)
+    layout = verify.read(case / "etcd-layout.json")
+    membership = verify.check_cluster(case, layout, False)
+    if check_storage is None:
+        verify.require(launch[launch.index("capacity") + 2:] == argv, "launch differs from the declared matrix offer")
+        instance = launch[launch.index("--name") + 1]
+        verify.require(set((output / "volumes-cleaned.txt").read_text().splitlines()) ==
+                       {f"{instance}-data", f"{instance}-wal"}, "cleanup evidence differs from launch")
+        mounts, _ = verify.check_mounts(output, name, layout, membership, build)
+    else:
+        mounts = check_storage(output, launch, argv, layout, membership)
     exit_code = int((output / "capacity.exit").read_text())
     computed = schedules.summarize_bot_schedule(run, None, 250)
     issues = list(computed["failures"])
     if recorded != computed:
         issues.append("schedule disagrees with recomputed Bot schedule")
-    expected = {"scenario": profile, "backend": "mesh", "os": "linux", "architecture": build["fixture_goarch"],
+    expected = {"scenario": profile, "backend": "mesh", "os": fixture_os, "architecture": build["fixture_goarch"],
                 "world_nodes": workers, "cells": workers, "ingress_endpoints": workers,
                 "entities_requested": entities, "entities_spawned": entities, "movers": movers, "observers": observers,
                 "tick_interval_ns": round(NS / hz), "round_interval_ns": interval, "duration_requested_ns": duration,

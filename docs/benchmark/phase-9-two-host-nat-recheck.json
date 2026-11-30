@@ -542,6 +542,390 @@
       "commit": "857b0d1d1dc1a46db908a7f0d41c60d2a4c23319",
       "wal_fs": "ext4",
       "backend_fs": "ext4"
+    },
+    "windows-ext4-retry": {
+      "rounds_requested": 120,
+      "rounds_completed": 94,
+      "schedule": {
+        "started": 95,
+        "missed": 25,
+        "interrupted": 1,
+        "overran_slot": 95,
+        "max_start_lag_ns": 125912450434
+      },
+      "input_attempts": 94726,
+      "application_errors": 34,
+      "elapsed_ns": 600000000000,
+      "slowest_worker": "node-4",
+      "slowest_worker_success_hz": 10.108830943199942,
+      "workers": {
+        "node-0": {
+          "success_hz": 10.128832131044838,
+          "successful_ticks": 6073,
+          "failed_ticks": 0,
+          "covered_ns": 599575540539
+        },
+        "node-1": {
+          "success_hz": 10.12549963913086,
+          "successful_ticks": 6071,
+          "failed_ticks": 0,
+          "covered_ns": 599575350982
+        },
+        "node-2": {
+          "success_hz": 10.152187304876666,
+          "successful_ticks": 6087,
+          "failed_ticks": 0,
+          "covered_ns": 599575226225
+        },
+        "node-3": {
+          "success_hz": 10.110498780850282,
+          "successful_ticks": 6062,
+          "failed_ticks": 1,
+          "covered_ns": 599574771868
+        },
+        "node-4": {
+          "success_hz": 10.108830943199942,
+          "successful_ticks": 6061,
+          "failed_ticks": 0,
+          "covered_ns": 599574771213
+        },
+        "node-5": {
+          "success_hz": 10.153854515784491,
+          "successful_ticks": 6088,
+          "failed_ticks": 0,
+          "covered_ns": 599575263811
+        },
+        "node-6": {
+          "success_hz": 10.14550999224307,
+          "successful_ticks": 6083,
+          "failed_ticks": 0,
+          "covered_ns": 599575576255
+        },
+        "node-7": {
+          "success_hz": 19.27197118074157,
+          "successful_ticks": 11555,
+          "failed_ticks": 0,
+          "covered_ns": 599575408848
+        }
+      },
+      "input_rtt_ns": {
+        "p50": 89297866,
+        "p95": 141040763,
+        "p99": 187543823,
+        "p99_9": 1270340549,
+        "max": 4323397319
+      },
+      "input_round_phase_ns": {
+        "p50": 5582664757,
+        "p95": 6039885910,
+        "p99": 22575108234,
+        "p99_9": 22575108234,
+        "max": 22575108234
+      },
+      "observation_frame_ns": {
+        "p50": 329516090,
+        "p95": 382132825,
+        "p99": 2377788212,
+        "p99_9": 2377788212,
+        "max": 2377788212
+      },
+      "cadence_gate_failures": [
+        "node-0: 10.129 successful Tick Hz below 18",
+        "node-1: 10.125 successful Tick Hz below 18",
+        "node-2: 10.152 successful Tick Hz below 18",
+        "node-3: 10.110 successful Tick Hz below 18",
+        "node-4: 10.109 successful Tick Hz below 18",
+        "node-5: 10.154 successful Tick Hz below 18",
+        "node-6: 10.146 successful Tick Hz below 18"
+      ],
+      "workload_gate_failures": [
+        "25 unstarted and 1 interrupted of 120 rounds",
+        "95 of 95 rounds overran their assigned slots",
+        "maximum start lag 125912450434 ns exceeds 250 ms",
+        "recorded 94726 MMO inputs, expected 120000"
+      ],
+      "sha256": {
+        "report.json": "b5f0724c5946340fecf1e1bac5528275f74ff1d6c2e21e4d5f77c80fb016d4d4",
+        "worker-cadence.json": "5401329c698d094da57c8778d55b8ec1c44d96e919327aa52ceac8dfc2ee2d54",
+        "worker-ticks.jsonl": "6d7d291604e32fb7b36909f7a5a66c54db388a4b47be24b26d079d9e4a2bf144",
+        "bot-schedule.json": "2877a92efcc9c2b42f2dd585a15a9bcc778c6f56258fedae3dcfb0624e4bf1eb"
+      },
+      "commit": "857b0d1d1dc1a46db908a7f0d41c60d2a4c23319",
+      "binary_sha256": {
+        "worldd": "b70736fc3727500b1934f57b9418d6714bce08d161a07006944d0f71baeba44c",
+        "bot": "0158186452f74843b5665f61634c908e102dd228fc9694d44bdf323e43dd5541",
+        "etcd": "566fb817e1abb9840c8411261d2bbaaa78fdb2500525df1a09803360d89869bd"
+      },
+      "build_versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.1.3 linux x86_64 Ubuntu 24.04.5 LTS 6.8.0-147-generic 8 10426212352"
+      },
+      "wal_fs": "ext4",
+      "backend_fs": "ext4",
+      "btrfs_nocow": null,
+      "driver_exit": 1
+    },
+    "linux-compact-base-hints": {
+      "rounds_requested": 24,
+      "rounds_completed": 24,
+      "schedule": {
+        "started": 24,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 1,
+        "max_start_lag_ns": 58336434
+      },
+      "input_attempts": 24000,
+      "application_errors": 0,
+      "elapsed_ns": 120000000000,
+      "slowest_worker": "node-6",
+      "slowest_worker_success_hz": 17.34968512527177,
+      "workers": {
+        "node-0": {
+          "success_hz": 17.399509843375185,
+          "successful_ticks": 2078,
+          "failed_ticks": 0,
+          "covered_ns": 119428651652
+        },
+        "node-1": {
+          "success_hz": 17.424794597715522,
+          "successful_ticks": 2081,
+          "failed_ticks": 0,
+          "covered_ns": 119427519695
+        },
+        "node-2": {
+          "success_hz": 17.408190349403775,
+          "successful_ticks": 2079,
+          "failed_ticks": 0,
+          "covered_ns": 119426543384
+        },
+        "node-3": {
+          "success_hz": 17.425013414644482,
+          "successful_ticks": 2081,
+          "failed_ticks": 0,
+          "covered_ns": 119426019968
+        },
+        "node-4": {
+          "success_hz": 17.475266400937297,
+          "successful_ticks": 2087,
+          "failed_ticks": 0,
+          "covered_ns": 119425933323
+        },
+        "node-5": {
+          "success_hz": 17.383170583920126,
+          "successful_ticks": 2076,
+          "failed_ticks": 0,
+          "covered_ns": 119425854448
+        },
+        "node-6": {
+          "success_hz": 17.34968512527177,
+          "successful_ticks": 2072,
+          "failed_ticks": 0,
+          "covered_ns": 119425798511
+        },
+        "node-7": {
+          "success_hz": 19.886834070033046,
+          "successful_ticks": 2375,
+          "failed_ticks": 0,
+          "covered_ns": 119425746282
+        }
+      },
+      "input_rtt_ns": {
+        "p50": 47299342,
+        "p95": 105624093,
+        "p99": 163659803,
+        "p99_9": 268682479,
+        "max": 404576134
+      },
+      "input_round_phase_ns": {
+        "p50": 3111479074,
+        "p95": 4436651649,
+        "p99": 4752382177,
+        "p99_9": 4752382177,
+        "max": 4752382177
+      },
+      "observation_frame_ns": {
+        "p50": 135057655,
+        "p95": 244272038,
+        "p99": 251865324,
+        "p99_9": 251865324,
+        "max": 251865324
+      },
+      "cadence_gate_failures": [
+        "node-0: 17.400 successful Tick Hz below 18",
+        "node-1: 17.425 successful Tick Hz below 18",
+        "node-2: 17.408 successful Tick Hz below 18",
+        "node-3: 17.425 successful Tick Hz below 18",
+        "node-4: 17.475 successful Tick Hz below 18",
+        "node-5: 17.383 successful Tick Hz below 18",
+        "node-6: 17.350 successful Tick Hz below 18"
+      ],
+      "workload_gate_failures": [
+        "1 of 24 rounds overran their assigned slots"
+      ],
+      "sha256": {
+        "report.json": "c2d009d35af0f6a82a19bc3b08d35ba3d6d918cfbb1f79a4d5880a8c919787b2",
+        "worker-cadence.json": "67be0db857ac7f83525df7f7c9dc616153b0bd52fdd722787417ad6bf82f24fb",
+        "worker-ticks.jsonl": "d5c6e40c0cb301d39fc56f7000761c5c000d24228bab74f49566e56396986c8a",
+        "bot-schedule.json": "9a0b0771bfe79d3c20e71af1b70e6d3171236a4344b574436aa074c6aabb9791"
+      },
+      "commit": "b9355579db585fc00a35485c7862a987ccb2cbed",
+      "binary_sha256": {
+        "worldd": "70b3c5c1761a82a89fce61c0640af3efebda810d79097c85dfef1d92b6bdf403",
+        "bot": "75e7c834afaa112d5260dd0d36137ea85394110666974a3ddf0100786c09bfc4",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+      },
+      "build_versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      },
+      "wal_fs": "btrfs",
+      "backend_fs": "btrfs",
+      "btrfs_nocow": {
+        "wal": {
+          "root_flags": "---------------C----",
+          "child_flags": "---------------C----",
+          "file_flags": "---------------C----"
+        },
+        "backend": {
+          "root_flags": "---------------C----",
+          "child_flags": "---------------C----",
+          "file_flags": "---------------C----"
+        }
+      },
+      "driver_exit": 1
+    },
+    "linux-compact-base-hints-soak": {
+      "rounds_requested": 120,
+      "rounds_completed": 119,
+      "schedule": {
+        "started": 120,
+        "missed": 0,
+        "interrupted": 1,
+        "overran_slot": 29,
+        "max_start_lag_ns": 3566086779
+      },
+      "input_attempts": 120000,
+      "application_errors": 1,
+      "elapsed_ns": 600000000000,
+      "slowest_worker": "node-1",
+      "slowest_worker_success_hz": 15.623882268078518,
+      "workers": {
+        "node-0": {
+          "success_hz": 15.643927210243458,
+          "successful_ticks": 9381,
+          "failed_ticks": 0,
+          "covered_ns": 599657609878
+        },
+        "node-1": {
+          "success_hz": 15.623882268078518,
+          "successful_ticks": 9369,
+          "failed_ticks": 0,
+          "covered_ns": 599658896505
+        },
+        "node-2": {
+          "success_hz": 15.65887496994478,
+          "successful_ticks": 9390,
+          "failed_ticks": 0,
+          "covered_ns": 599659938407
+        },
+        "node-3": {
+          "success_hz": 15.657168929494006,
+          "successful_ticks": 9389,
+          "failed_ticks": 0,
+          "covered_ns": 599661410200
+        },
+        "node-4": {
+          "success_hz": 15.633776868438762,
+          "successful_ticks": 9375,
+          "failed_ticks": 0,
+          "covered_ns": 599663157463
+        },
+        "node-5": {
+          "success_hz": 15.70539829864297,
+          "successful_ticks": 9418,
+          "failed_ticks": 0,
+          "covered_ns": 599666421756
+        },
+        "node-6": {
+          "success_hz": 15.625278452946977,
+          "successful_ticks": 9370,
+          "failed_ticks": 0,
+          "covered_ns": 599669313300
+        },
+        "node-7": {
+          "success_hz": 19.37229201186841,
+          "successful_ticks": 11617,
+          "failed_ticks": 0,
+          "covered_ns": 599670911056
+        }
+      },
+      "input_rtt_ns": {
+        "p50": 56451082,
+        "p95": 104635277,
+        "p99": 174319503,
+        "p99_9": 1092658014,
+        "max": 1659307507
+      },
+      "input_round_phase_ns": {
+        "p50": 3812305662,
+        "p95": 5361396485,
+        "p99": 5854055056,
+        "p99_9": 7681017301,
+        "max": 7681017301
+      },
+      "observation_frame_ns": {
+        "p50": 213599059,
+        "p95": 339425201,
+        "p99": 463255013,
+        "p99_9": 824565668,
+        "max": 824565668
+      },
+      "cadence_gate_failures": [
+        "node-0: 15.644 successful Tick Hz below 18",
+        "node-1: 15.624 successful Tick Hz below 18",
+        "node-2: 15.659 successful Tick Hz below 18",
+        "node-3: 15.657 successful Tick Hz below 18",
+        "node-4: 15.634 successful Tick Hz below 18",
+        "node-5: 15.705 successful Tick Hz below 18",
+        "node-6: 15.625 successful Tick Hz below 18"
+      ],
+      "workload_gate_failures": [
+        "0 unstarted and 1 interrupted of 120 rounds",
+        "29 of 120 rounds overran their assigned slots",
+        "maximum start lag 3566086779 ns exceeds 250 ms"
+      ],
+      "sha256": {
+        "report.json": "a514c377a17bcf18a6128d0a689c87a12c8b3a72efb48336e9299f8d19647d89",
+        "worker-cadence.json": "60656e380b3b6bf092b093cd2d3ec9dbc693449838587d573ac791587f085635",
+        "worker-ticks.jsonl": "47380bc6bf93597ff3a6ec7fa8cfe7e160ab76855eb0dad2cdf1eef04bcf38cf",
+        "bot-schedule.json": "2413c985adf92c906e85f4249b48865d71412a65b1b0c4588d2f522b9abea2ec"
+      },
+      "commit": "b9355579db585fc00a35485c7862a987ccb2cbed",
+      "binary_sha256": {
+        "worldd": "70b3c5c1761a82a89fce61c0640af3efebda810d79097c85dfef1d92b6bdf403",
+        "bot": "75e7c834afaa112d5260dd0d36137ea85394110666974a3ddf0100786c09bfc4",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+      },
+      "build_versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      },
+      "wal_fs": "btrfs",
+      "backend_fs": "btrfs",
+      "btrfs_nocow": {
+        "wal": {
+          "root_flags": "---------------C----",
+          "child_flags": "---------------C----",
+          "file_flags": "---------------C----"
+        },
+        "backend": {
+          "root_flags": "---------------C----",
+          "child_flags": "---------------C----",
+          "file_flags": "---------------C----"
+        }
+      },
+      "driver_exit": 1
     }
   },
   "dual_host_coupled": {

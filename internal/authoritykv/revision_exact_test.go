@@ -10,7 +10,7 @@ import (
 )
 
 func hintedRangeFixture(total int64, rows ...wireValue) revisionExactOperation {
-	return revisionExactOperation{Range: &revisionExactRange{rangeResponse: rangeResponse{Values: rows}, Count: total}}
+	return revisionExactOperation{Range: &rangeResponse{Values: rows, Count: total}}
 }
 
 func TestRevisionHintedExactReadUsesOneCurrentTransaction(t *testing.T) {

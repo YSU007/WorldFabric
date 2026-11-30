@@ -516,6 +516,8 @@ func (n *Node) readTickInventory(ctx context.Context, pass tickPass, integrate b
 			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForMarkerDeltaEventTick(ctx, n.identity())
 		case pass == tickEvents && n.config.FusedWorkTickRead:
 			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForFusedEventPoll(ctx, n.identity())
+		case n.config.StickyMotionCompactReadFusion && integrate:
+			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForCompactMotionReadFusion(ctx, n.identity())
 		case n.config.StickyMotionBaseHints && integrate:
 			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForCompactMotionBaseHints(ctx, n.identity())
 		case n.config.StickyMotionMarkerDelta && integrate:

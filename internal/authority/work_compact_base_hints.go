@@ -48,12 +48,16 @@ func (w *WorkIndex) compactBaseRead(backend compactBaseHintReader, exact readWor
 		if err != nil {
 			return nil, err
 		}
-		for _, row := range rows {
-			if strings.HasPrefix(row.Key, prefix) && row.Revision > 0 && row.Revision < math.MaxInt64 && row.LeaseID == 0 {
-				next.remember(row, old)
-			}
-		}
+		next.rememberBases(prefix, rows, old)
 		return rows, nil
+	}
+}
+
+func (c *compactBaseHints) rememberBases(prefix string, rows []authoritykv.Value, previous *compactBaseHints) {
+	for _, row := range rows {
+		if strings.HasPrefix(row.Key, prefix) && row.Revision > 0 && row.Revision < math.MaxInt64 && row.LeaseID == 0 {
+			c.remember(row, previous)
+		}
 	}
 }
 
@@ -84,20 +88,9 @@ func (c *compactBaseHints) remember(row authoritykv.Value, previous *compactBase
 func (w *WorkIndex) readCompactHints(ctx context.Context, backend compactBaseHintReader, keys []string, minimum int64,
 	old *compactBaseHints, stats *WorkTickSampleStats,
 ) ([]authoritykv.Value, error) {
-	var hints []authoritykv.ExactRevisionHint
-	for i, key := range keys {
-		if row, found := old.rows[key]; found {
-			if hints == nil {
-				hints = make([]authoritykv.ExactRevisionHint, len(keys))
-			}
-			hints[i].Revision = row.Revision
-		}
-	}
-	if hints == nil {
+	hints, present := compactRevisionHints(keys, old)
+	if !present {
 		return nil, nil
-	}
-	for i, key := range keys {
-		hints[i].Key = key
 	}
 	stats.CompactBaseHintReads++
 	snapshot, err := backend.GetManyWithRevisionHints(ctx, hints)
@@ -111,6 +104,28 @@ func (w *WorkIndex) readCompactHints(ctx context.Context, backend compactBaseHin
 	if err != nil {
 		return nil, err
 	}
+	return w.resolveCompactHintRows(snapshot, hints, minimum, old, stats)
+}
+
+func compactRevisionHints(keys []string, old *compactBaseHints) ([]authoritykv.ExactRevisionHint, bool) {
+	if old != nil {
+		for _, key := range keys {
+			if old.rows[key].Revision == 0 {
+				continue
+			}
+			hints := make([]authoritykv.ExactRevisionHint, len(keys))
+			for i, key := range keys {
+				hints[i] = authoritykv.ExactRevisionHint{Key: key, Revision: old.rows[key].Revision}
+			}
+			return hints, true
+		}
+	}
+	return nil, false
+}
+
+func (w *WorkIndex) resolveCompactHintRows(snapshot authoritykv.RevisionExactSnapshot, hints []authoritykv.ExactRevisionHint,
+	minimum int64, old *compactBaseHints, stats *WorkTickSampleStats,
+) ([]authoritykv.Value, error) {
 	if err := w.stickyLineage.check(snapshot.ClusterID); err != nil {
 		return nil, err
 	}
@@ -118,13 +133,16 @@ func (w *WorkIndex) readCompactHints(ctx context.Context, backend compactBaseHin
 		(!snapshot.UsedHints && len(snapshot.Unchanged) != 0) {
 		return nil, ErrWorkIndexSchema
 	}
-	rows := make([]authoritykv.Value, 0, len(keys))
+	rows := make([]authoritykv.Value, 0, len(hints))
 	values, unchanged := snapshot.Rows, snapshot.Unchanged
 	for _, hint := range hints {
 		switch {
 		case len(unchanged) != 0 && unchanged[0].Key == hint.Key:
+			if old == nil || hint.Revision <= 0 || hint.Revision != unchanged[0].Revision {
+				return nil, ErrWorkIndexSchema
+			}
 			row := old.rows[hint.Key]
-			if row.Revision != unchanged[0].Revision || row.Revision <= 0 || row.Revision > snapshot.Revision {
+			if row.Revision != hint.Revision || row.Revision > snapshot.Revision {
 				return nil, ErrWorkIndexSchema
 			}
 			rows = append(rows, row)

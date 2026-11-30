@@ -23,8 +23,10 @@ type workTickSampleMetrics struct {
 	markerDeltaFallbacks, markerDeltaRows        atomic.Uint64
 	fullMarkerRows                               atomic.Uint64
 
-	markerPrefetchAttempts, markerPrefetchRequested, markerPrefetchReused atomic.Uint64
-	compactBaseHintReads, compactBaseHintFallbacks, compactBaseHintReused atomic.Uint64
+	markerPrefetchAttempts, markerPrefetchRequested, markerPrefetchReused        atomic.Uint64
+	compactBaseHintReads, compactBaseHintFallbacks, compactBaseHintReused        atomic.Uint64
+	compactReadFusionAttempts, compactReadFusionUses, compactReadFusionFallbacks atomic.Uint64
+	compactReadFusionDuration                                                    durationHistogram
 
 	markerDepartureChecks, markerDeparturesProvedAbsent atomic.Uint64
 	markerWatchAttempts, markerWatchProofs              atomic.Uint64
@@ -94,6 +96,12 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 		m.compactBaseHintFallbacks.Add(uint64(stats.CompactBaseHintFallbacks))
 		m.compactBaseHintReused.Add(uint64(stats.CompactBaseHintReused))
 	}
+	if stats.CompactReadFusionAttempts != 0 {
+		m.compactReadFusionAttempts.Add(uint64(stats.CompactReadFusionAttempts))
+		m.compactReadFusionUses.Add(uint64(stats.CompactReadFusionUses))
+		m.compactReadFusionFallbacks.Add(uint64(stats.CompactReadFusionFallbacks))
+		m.compactReadFusionDuration.observe(stats.CompactReadFusionRead)
+	}
 	if stats.MarkerWatchAttempts != 0 {
 		m.markerWatchAttempts.Add(uint64(stats.MarkerWatchAttempts))
 		m.markerWatchProofs.Add(uint64(stats.MarkerWatchProofs))
@@ -125,6 +133,7 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 		markerWatch    = "dwe_world_work_tick_marker_watch_total"
 		markerPrefetch = "dwe_world_work_tick_marker_prefetch_total"
 		compactHints   = "dwe_world_work_tick_compact_base_hint_total"
+		compactFusion  = "dwe_world_work_tick_compact_read_fusion_total"
 	)
 	io.WriteString(out, "# HELP "+durations+" Store adapter and local processing time per revisioned work sample attempt. Canonical time sums the serial exact reads.\n# TYPE "+durations+" histogram\n")
 	writeDurationHistogram(out, durations, "stage", "marker_range", &m.marker)
@@ -184,6 +193,13 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 		fmt.Fprintf(out, "%s{kind=%q} %d\n", compactHints, "attempted_reads", attempted)
 		fmt.Fprintf(out, "%s{kind=%q} %d\n", compactHints, "fallback_reads", m.compactBaseHintFallbacks.Load())
 		fmt.Fprintf(out, "%s{kind=%q} %d\n", compactHints, "reused_rows", m.compactBaseHintReused.Load())
+	}
+	if attempted := m.compactReadFusionAttempts.Load(); attempted != 0 {
+		io.WriteString(out, "# HELP "+compactFusion+" Bounded compact marker and physical batch reads.\n# TYPE "+compactFusion+" counter\n")
+		fmt.Fprintf(out, "%s{outcome=%q} %d\n", compactFusion, "attempted", attempted)
+		fmt.Fprintf(out, "%s{outcome=%q} %d\n", compactFusion, "used", m.compactReadFusionUses.Load())
+		fmt.Fprintf(out, "%s{outcome=%q} %d\n", compactFusion, "fallback", m.compactReadFusionFallbacks.Load())
+		writeDurationHistogram(out, durations, "stage", "compact_fused_read", &m.compactReadFusionDuration)
 	}
 	if attempted := m.markerWatchAttempts.Load(); attempted != 0 {
 		io.WriteString(out, "# HELP "+markerWatch+" Event marker Watch proof outcomes and applied changes.\n# TYPE "+markerWatch+" counter\n")

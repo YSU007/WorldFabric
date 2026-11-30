@@ -153,6 +153,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	var fused fusedWorkSnapshot
 	var markerDelta eventMarkerRead
+	var compactFusion compactWorkFusion
 	var prefetchKeys []string
 	var prior *workCache
 	var err error
@@ -181,7 +182,18 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			markerDelta, err = w.readEventMarkerDelta(ctx, prefix, node, stats)
 		}
 	} else if compactSticky {
-		markerDelta, err = w.readWorkMarkerDelta(ctx, prefix, node, stickyBase, stats, true, nil)
+		if tickTopology.compactReadFusion {
+			prior = w.cached.Load()
+			markerDelta, compactFusion, err = w.readCompactWorkFusion(ctx, prefix, tickTopology.actor, stickyBase, prior, stats)
+		}
+		if err == nil && !markerDelta.proved {
+			minimum := markerDelta.minimum
+			markerDelta, err = w.readWorkMarkerDelta(ctx, prefix, node, stickyBase, stats, true, nil)
+			if err == nil && markerDelta.proved && markerDelta.snapshot.Revision < minimum {
+				err = ErrWorkIndexSchema
+			}
+			markerDelta.minimum = max(minimum, markerDelta.minimum)
+		}
 	} else if trackHot {
 		prior = w.cached.Load()
 		fused, err = w.readFusedWork(ctx, prefix, tickTopology, prior, stats)
@@ -288,7 +300,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	changed, canFilter := backend.(authoritykv.ChangedStore)
 	if w.revisioned || canFilter {
 		old = prior
-		if !trackHot {
+		if !trackHot && (tickTopology == nil || !tickTopology.compactReadFusion) {
 			old = w.cached.Load()
 		}
 		if old != nil && (old.node != node || old.revision > revision || old.clusterID != clusterID) {
@@ -336,7 +348,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			}
 			return rows, err
 		}
-		if err := s.loadWorkRows(ctx, &result, retained, read, old, next, nil, node, forMotion, nil); err != nil {
+		if err := s.loadWorkRows(ctx, &result, retained, read, old, next, nil, node, forMotion, nil, 0); err != nil {
 			return WorkSnapshot{}, err
 		}
 	}
@@ -349,6 +361,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		}
 		stats.MarkerPrefetchReused = reused
 	}
+	firstBatch := 0
 	readExact := backend.GetMany
 	var compact map[string]motionRecordValue
 	if s.motionPages != nil {
@@ -371,6 +384,15 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 				}
 				next.compactBases = &compactBaseHints{actor: tickTopology.actor}
 				readPhysical = w.compactBaseRead(backend, readPhysical, revision, previous, next.compactBases, stats)
+				if compactFusion.coversFirst(result.Indexed, exact) {
+					firstBatch = len(compactFusion.ids)
+					readPhysical, err = w.compactFusionRead(compactFusion, readPhysical, next.compactBases, stats)
+					if err != nil {
+						return WorkSnapshot{}, err
+					}
+				} else if len(compactFusion.ids) != 0 {
+					stats.CompactReadFusionFallbacks++
+				}
 			}
 		}
 		readExact = func(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
@@ -401,7 +423,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			}
 		}
 	}
-	if err := s.loadWorkRows(ctx, &result, exact, readExact, nil, next, markers, node, forMotion, compact); err != nil {
+	if err := s.loadWorkRows(ctx, &result, exact, readExact, nil, next, markers, node, forMotion, compact, firstBatch); err != nil {
 		return WorkSnapshot{}, err
 	}
 	if clusterID != 0 && tickTopology.reads.values == nil {
@@ -468,14 +490,18 @@ func decodeWorkMarker(prefix string, value authoritykv.Value, revision int64) (e
 type readWorkBatch func(context.Context, []string) ([]authoritykv.Value, error)
 
 func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices []int, read readWorkBatch, old, next *workCache,
-	markers map[foundation.EntityID]int64, node foundation.NodeID, forMotion bool, compact map[string]motionRecordValue,
+	markers map[foundation.EntityID]int64, node foundation.NodeID, forMotion bool, compact map[string]motionRecordValue, firstBatch int,
 ) error {
 	for len(indices) != 0 {
 		n := min(len(indices), authoritykv.MaxReadBatch)
 		if compact != nil {
 			// Sorted entity IDs group page selectors. Reserve two slots for
 			// the member and topology controls in the last batch.
-			n = compactWorkBatchSize(result.Indexed, indices)
+			if firstBatch != 0 {
+				n, firstBatch = firstBatch, 0
+			} else {
+				n = compactWorkBatchSize(result.Indexed, indices)
+			}
 		}
 		chunk := indices[:n]
 		indices = indices[n:]

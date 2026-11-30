@@ -130,24 +130,21 @@ func appendRevisionHintOps(request txnRequest, hints []ExactRevisionHint) txnReq
 	return request
 }
 
-type revisionExactRange struct {
-	rangeResponse
-	Count int64 `json:"count,string"`
+type revisionExactOperation struct {
+	Range       *rangeResponse  `json:"response_range"`
+	Put         json.RawMessage `json:"response_put,omitempty"`
+	DeleteRange json.RawMessage `json:"response_delete_range,omitempty"`
+	Txn         json.RawMessage `json:"response_txn,omitempty"`
 }
 
-type revisionExactOperation struct {
-	Range       *revisionExactRange `json:"response_range"`
-	Put         json.RawMessage     `json:"response_put,omitempty"`
-	DeleteRange json.RawMessage     `json:"response_delete_range,omitempty"`
-	Txn         json.RawMessage     `json:"response_txn,omitempty"`
+type revisionExactReply struct {
+	Header    responseHeader           `json:"header"`
+	Succeeded bool                     `json:"succeeded"`
+	Responses []revisionExactOperation `json:"responses"`
 }
 
 func decodeRevisionExactSnapshot(raw []byte, prefix string, limit int, hints []ExactRevisionHint) (RevisionExactSnapshot, error) {
-	var reply struct {
-		Header    responseHeader           `json:"header"`
-		Succeeded bool                     `json:"succeeded"`
-		Responses []revisionExactOperation `json:"responses"`
-	}
+	var reply revisionExactReply
 	if err := json.Unmarshal(raw, &reply); err != nil {
 		return RevisionExactSnapshot{}, err
 	}
@@ -165,11 +162,8 @@ func decodeRevisionExactSnapshot(raw []byte, prefix string, limit int, hints []E
 	if revision <= 0 || len(reply.Responses) != len(hints)+offset {
 		return RevisionExactSnapshot{}, fmt.Errorf("%w: incomplete revision-hinted read", ErrUnavailable)
 	}
-	for _, response := range reply.Responses {
-		if response.Range == nil || len(response.Put)+len(response.DeleteRange)+len(response.Txn) != 0 ||
-			(response.Range.Header.Revision != 0 && response.Range.Header.Revision != revision) {
-			return RevisionExactSnapshot{}, fmt.Errorf("%w: invalid revision-hinted range operation", ErrUnavailable)
-		}
+	if err := validateRevisionHintOperations(reply.Responses, revision); err != nil {
+		return RevisionExactSnapshot{}, err
 	}
 	snapshot := RevisionExactSnapshot{Revision: revision, ClusterID: clusterID, UsedHints: reply.Succeeded}
 	if offset != 0 {
@@ -193,10 +187,27 @@ func decodeRevisionExactSnapshot(raw []byte, prefix string, limit int, hints []E
 			previous = key
 		}
 	}
+	return decodeRevisionHintRows(snapshot, reply.Responses[offset:], hints)
+}
+
+func validateRevisionHintOperations(operations []revisionExactOperation, revision int64) error {
+	for _, response := range operations {
+		if response.Range == nil || len(response.Put)+len(response.DeleteRange)+len(response.Txn) != 0 ||
+			(response.Range.Header.Revision != 0 && response.Range.Header.Revision != revision) {
+			return fmt.Errorf("%w: invalid revision-hinted range operation", ErrUnavailable)
+		}
+	}
+	return nil
+}
+
+func decodeRevisionHintRows(snapshot RevisionExactSnapshot, operations []revisionExactOperation,
+	hints []ExactRevisionHint,
+) (RevisionExactSnapshot, error) {
+	revision := snapshot.Revision
 	for i, hint := range hints {
-		page := reply.Responses[i+offset].Range
+		page := operations[i].Range
 		rows := len(page.Values)
-		filtered := reply.Succeeded && hint.Revision > 0
+		filtered := snapshot.UsedHints && hint.Revision > 0
 		if page.More || rows > 1 || (!filtered && page.Count != int64(rows)) ||
 			(filtered && (page.Count != 1 || hint.Revision > revision)) {
 			return RevisionExactSnapshot{}, fmt.Errorf("%w: invalid revision-hinted exact count", ErrUnavailable)

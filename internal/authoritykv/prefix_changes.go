@@ -29,11 +29,7 @@ func (e *Etcd) ListPrefixChanges(ctx context.Context, prefix string, after int64
 		return PrefixChangesSnapshot{}, err
 	}
 	request := txnRequest{Success: make([]wireOperation, 2+len(keys))}
-	start, end := []byte(prefix), prefixEnd(prefix)
-	// Do not depend on whether etcd counts a revision-filtered Range before
-	// or after the filter. Count the full prefix in a separate operation.
-	request.Success[0].Range = &rangeRequest{Key: start, End: end, CountOnly: true}
-	request.Success[1].Range = &rangeRequest{Key: start, End: end, Limit: limit, MinModRevision: after + 1}
+	copy(request.Success, prefixChangesOperations(prefix, after, limit))
 	for i, key := range keys {
 		request.Success[i+2].Range = &rangeRequest{Key: []byte(key)}
 	}
@@ -49,6 +45,81 @@ func (e *Etcd) ListPrefixChanges(ctx context.Context, prefix string, after int64
 	return snapshot, err
 }
 
+func prefixChangesOperations(prefix string, after int64, limit int) []wireOperation {
+	start, end := []byte(prefix), prefixEnd(prefix)
+	// Count the full prefix independently of etcd's revision-filtered Range.
+	return []wireOperation{
+		{Range: &rangeRequest{Key: start, End: end, CountOnly: true}},
+		{Range: &rangeRequest{Key: start, End: end, Limit: limit, MinModRevision: after + 1}},
+	}
+}
+
+// ListPrefixChangesWithRevisionHints reads prefix deltas and identified exact
+// revision hints within one linearizable, read-only transaction. On a known
+// hint comparison failure both the delta and complete requested values come
+// from the unfiltered branch of that same transaction.
+func (e *Etcd) ListPrefixChangesWithRevisionHints(ctx context.Context, prefix string, after int64, limit int,
+	hints []ExactRevisionHint,
+) (PrefixChangesSnapshot, RevisionExactSnapshot, error) {
+	keys, hinted, err := revisionHintKeys(hints)
+	if err != nil {
+		return PrefixChangesSnapshot{}, RevisionExactSnapshot{}, err
+	}
+	if err := validatePrefixChanges(prefix, after, limit, keys); err != nil {
+		return PrefixChangesSnapshot{}, RevisionExactSnapshot{}, err
+	}
+	if !hinted {
+		delta, err := e.ListPrefixChanges(ctx, prefix, after, limit, keys)
+		if err == nil && delta.ClusterID == 0 {
+			return PrefixChangesSnapshot{}, RevisionExactSnapshot{}, fmt.Errorf("%w: hinted prefix read lacks a valid cluster identity", ErrUnavailable)
+		}
+		exact := RevisionExactSnapshot{Rows: delta.Exact, Revision: delta.Revision, ClusterID: delta.ClusterID}
+		delta.Exact = nil
+		return delta, exact, err
+	}
+	request := appendRevisionHintOps(txnRequest{
+		Success: prefixChangesOperations(prefix, after, limit),
+		Failure: prefixChangesOperations(prefix, after, limit),
+	}, hints)
+	var delta PrefixChangesSnapshot
+	var exact RevisionExactSnapshot
+	err = e.readTxn(ctx, request, func(raw []byte) error {
+		var reply revisionExactReply
+		if err := json.Unmarshal(raw, &reply); err != nil {
+			return err
+		}
+		revision := reply.Header.Revision
+		if revision < after || len(reply.Responses) != 2+len(hints) {
+			return fmt.Errorf("%w: invalid hinted prefix acknowledgement", ErrUnavailable)
+		}
+		clusterID, err := reply.Header.clusterIdentity()
+		if err != nil || clusterID == 0 {
+			return fmt.Errorf("%w: hinted prefix read lacks a valid cluster identity", ErrUnavailable)
+		}
+		if err := validateRevisionHintOperations(reply.Responses, revision); err != nil {
+			return err
+		}
+		delta, err = decodePrefixChangeRanges(reply.Responses[0].Range, reply.Responses[1].Range,
+			prefix, after, limit, revision, clusterID)
+		if err != nil && !errors.Is(err, ErrReadLimit) {
+			return err
+		}
+		values, exactErr := decodeRevisionHintRows(RevisionExactSnapshot{Revision: revision, ClusterID: clusterID,
+			UsedHints: reply.Succeeded}, reply.Responses[2:], hints)
+		if exactErr != nil {
+			return exactErr
+		}
+		if err == nil {
+			exact = values
+		}
+		return err
+	})
+	if err != nil && !errors.Is(err, ErrReadLimit) {
+		return PrefixChangesSnapshot{}, RevisionExactSnapshot{}, err
+	}
+	return delta, exact, err
+}
+
 func decodePrefixChanges(raw []byte, prefix string, after int64, limit int, keys []string) (PrefixChangesSnapshot, error) {
 	var reply readTxnResponse
 	if err := json.Unmarshal(raw, &reply); err != nil {
@@ -62,7 +133,24 @@ func decodePrefixChanges(raw []byte, prefix string, after int64, limit int, keys
 	if err != nil {
 		return PrefixChangesSnapshot{}, err
 	}
-	count, changes := reply.Responses[0].Range, reply.Responses[1].Range
+	snapshot, rangeErr := decodePrefixChangeRanges(reply.Responses[0].Range, reply.Responses[1].Range,
+		prefix, after, limit, revision, clusterID)
+	if rangeErr != nil && !errors.Is(rangeErr, ErrReadLimit) {
+		return snapshot, rangeErr
+	}
+	exact, err := decodeExactRows(reply.Responses[2:], keys, revision, 0)
+	if err != nil {
+		return PrefixChangesSnapshot{}, err
+	}
+	if rangeErr == nil {
+		snapshot.Exact = exact
+	}
+	return snapshot, rangeErr
+}
+
+func decodePrefixChangeRanges(count, changes *rangeResponse, prefix string, after int64, limit int, revision int64,
+	clusterID uint64,
+) (PrefixChangesSnapshot, error) {
 	if count == nil || count.More || len(count.Values) != 0 || changes == nil || len(changes.Values) > limit ||
 		count.Count < int64(len(changes.Values)) || (changes.More && (len(changes.Values) != limit || count.Count <= int64(len(changes.Values)))) {
 		return PrefixChangesSnapshot{}, fmt.Errorf("%w: invalid prefix changes ranges", ErrUnavailable)
@@ -71,14 +159,10 @@ func decodePrefixChanges(raw []byte, prefix string, after int64, limit int, keys
 	if err != nil {
 		return PrefixChangesSnapshot{}, err
 	}
-	exact, err := decodeExactRows(reply.Responses[2:], keys, revision, 0)
-	if err != nil {
-		return PrefixChangesSnapshot{}, err
-	}
 	if changes.More {
 		return PrefixChangesSnapshot{Revision: revision, ClusterID: clusterID}, ErrReadLimit
 	}
-	return PrefixChangesSnapshot{Revision: revision, ClusterID: clusterID, Total: count.Count, Changes: rows, Exact: exact}, nil
+	return PrefixChangesSnapshot{Revision: revision, ClusterID: clusterID, Total: count.Count, Changes: rows}, nil
 }
 
 func (m *Memory) ListPrefixChanges(ctx context.Context, prefix string, after int64, limit int, keys []string) (PrefixChangesSnapshot, error) {

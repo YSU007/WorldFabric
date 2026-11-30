@@ -81,7 +81,17 @@ func (w *WorkIndex) readWorkMarkerDelta(ctx context.Context, prefix string, node
 	started := time.Now()
 	snapshot, err := backend.ListPrefixChanges(ctx, prefix, base.revision, maxEventMarkerChanges, keys)
 	stats.MarkerRead += time.Since(started)
-	result.minimum = max(base.revision, snapshot.Revision)
+	return w.validateWorkMarkerDelta(prefix, base, snapshot, probes, keys[:2], stats, err)
+}
+
+func (w *WorkIndex) validateWorkMarkerDelta(prefix string, base *eventWorkMarkers,
+	snapshot authoritykv.PrefixChangesSnapshot, probes []eventDepartureProbe, controls []string,
+	stats *WorkTickSampleStats, err error,
+) (eventMarkerRead, error) {
+	result := eventMarkerRead{minimum: max(base.revision, snapshot.Revision)}
+	if base.clusterID != 0 && errors.Is(err, authoritykv.ErrClusterChanged) {
+		return result, w.stickyLineage.reject()
+	}
 	if base.clusterID != 0 && (err == nil || snapshot.ClusterID != 0) {
 		if err := w.stickyLineage.check(snapshot.ClusterID); err != nil {
 			return result, err
@@ -98,7 +108,7 @@ func (w *WorkIndex) readWorkMarkerDelta(ctx context.Context, prefix string, node
 	if err != nil {
 		return result, err
 	}
-	started = time.Now()
+	started := time.Now()
 	defer func() { stats.DecodeMerge += time.Since(started) }()
 	stats.MarkerDeltaRows += len(snapshot.Changes)
 	if snapshot.Revision < base.revision || len(snapshot.Changes) > maxEventMarkerChanges ||
@@ -128,7 +138,7 @@ func (w *WorkIndex) readWorkMarkerDelta(ctx context.Context, prefix string, node
 	prior := base.rows
 	if len(probes) != 0 {
 		var removed int
-		prior, snapshot.Exact, removed, err = proveEventMarkerDepartures(prefix, base, changes, snapshot, probes, keys[:2])
+		prior, snapshot.Exact, removed, err = proveEventMarkerDepartures(prefix, base, changes, snapshot, probes, controls)
 		if err != nil {
 			return result, err
 		}

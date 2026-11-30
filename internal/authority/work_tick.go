@@ -26,6 +26,7 @@ type WorkTickTopology struct {
 
 	stickyMarkerPrefetch bool
 	compactBaseHints     bool
+	compactReadFusion    bool
 }
 
 // WorkTickSampleStats describes one revisioned work sample, including failed reads.
@@ -68,6 +69,11 @@ type WorkTickSampleStats struct {
 	CompactBaseHintReads     int
 	CompactBaseHintFallbacks int
 	CompactBaseHintReused    int
+
+	CompactReadFusionAttempts  int
+	CompactReadFusionUses      int
+	CompactReadFusionFallbacks int
+	CompactReadFusionRead      time.Duration
 
 	MarkerDepartureChecks        int
 	MarkerDeparturesProvedAbsent int
@@ -156,11 +162,21 @@ func (w *WorkIndex) ListForStickyMotionMarkerDeltaWithPrefetch(ctx context.Conte
 // ListForCompactMotionBaseHints uses the compact work marker contract and
 // optionally proves unchanged physical bases at each current page read.
 func (w *WorkIndex) ListForCompactMotionBaseHints(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	return w.listForCompactMotion(ctx, actor, false)
+}
+
+// ListForCompactMotionReadFusion combines the marker proof and the first
+// physical work batch when a complete same-cluster baseline is available.
+func (w *WorkIndex) ListForCompactMotionReadFusion(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	return w.listForCompactMotion(ctx, actor, true)
+}
+
+func (w *WorkIndex) listForCompactMotion(ctx context.Context, actor mesh.Identity, fuse bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
 	if w.store.motionPages == nil || !w.revisioned || w.timerRevisioned {
 		return WorkSnapshot{}, nil, WorkTickSampleStats{}, ErrWorkIndexBackend
 	}
 	return w.sampleWorkTick(ctx, &WorkTickTopology{store: w.store, actor: actor,
-		stickyMarkerDelta: true, compactBaseHints: true}, true)
+		stickyMarkerDelta: true, compactBaseHints: true, compactReadFusion: fuse}, true)
 }
 
 func (w *WorkIndex) listForTick(ctx context.Context, actor mesh.Identity, forMotion, fuse, hinted bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {

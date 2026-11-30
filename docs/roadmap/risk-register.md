@@ -13,7 +13,7 @@
 | 故障接管遇到连续节点失联 | 当前计划支持候选换代及同 Cell 其他候选接续。一个命名空间内每次处理一个 Cell。全部候选不可用时先恢复该 Cell 的一个配置候选。 [接管协议](../protocols/standby-failover.md) |
 | 失联 Cell 拖慢邻接 Worker | 带压恢复中邻接 Worker 继续提交同 Cell 运动。等待失联目标的跨区移交会让整轮 Tick 失败，同时观测确认运动行数与完整 Tick 成功率。 [故障证据](../benchmark/phase-9-linux-loaded-recovery-results.md) |
 | 高频持久运动耗尽后端配额 | 本机 10,000 实体场景在两个默认配额窗口中触发拒写。扩大临时配额后继续核对历史保留、发压时隙和实际成功节拍。 [容量证据](../benchmark/phase-9-linux-10k-mmo.md) |
-| 大 SLG 工作集合和并发行军拖慢 Worker | 按正式窗口分别核对索引回退、规范精确读取、实体任务和已过截止的线性一致观察。110,000 实体已完成三轮固定供给，成功节拍仍低于门槛。 [正式窗口](../benchmark/phase-9-linux-slg-standard-deadline.md) |
+| 大 SLG 工作集合和并发行军拖慢 Worker | 110,000 实体固定独立权威样本通过本机固定供给与 18 Hz 门槛。空间跟随权威的 V5 标量实验完成三轮，节拍仍低于门槛。按权威策略分别跟踪索引回退、实体任务及跨区移交成本。 [固定独立权威](../benchmark/phase-9-slg-standard-sticky.md) · [V5 标量实验](../benchmark/phase-9-linux-slg-standard-deadline.md) |
 | 权威记录超出后端原生请求预算 | 同 Cell 接管与几何分批均有原生单记录验收。几何计划先执行不改写数据的容量探测，确定性超限可在首个分批前撤销。 |
 | 几何计划已改写，指定目标长期不可用 | 保持受影响 Cell 冻结并继续轮询。原 NodeID 新实例和配置内同 Cell 候选改派均会重新预检。已经提交的批次采用前向恢复。没有在线候选时受影响区域继续冻结。 |
 | 批量 Ready 值比较增加写请求大小 | 规范比较值总计上限 64 KiB，超过预算走经典读取与修订提交。单成员原生基准及三成员功能故障验证已执行。多成员持续负载的存储写放大待测。 |
@@ -22,8 +22,9 @@
 | 版本与 ID 重启回退 | 持久化目录与序列高水位。灾难恢复前按旧时间线最大已发放 ID 预留号段。 |
 | 独立权威的跨区查询扩大故障范围 | 固定布局最多 16 个分配。查询按实际位置匹配，并依赖全部权威供应者。下一阶段验证可证明覆盖率的空间目录。 [运行边界](../architecture/durable-independent-placement.md) |
 | 独立权威排空延长入站暂停 | 排空仅影响目标 Worker 的新建和迁入。已确认的创建可重放，存量权威继续服务。用拓扑进度恢复或取消，持续负载下的暂停时长和尾延迟待现场测量。 [运维](../architecture/sticky-automatic-balance.md) |
-| 标准 MMO 长窗节拍衰退 | 紧凑运动和缩短 MVCC 保留后，本机已有完整窗口通过，后段仍低于全窗阈值。留意压缩阶段、尾部节拍、卷配额以及更长保留的恢复约束。 [持续压测](../benchmark/phase-9-compact-velocity-capacity.md) |
-| 项目发行许可未选定 | 源码独立实现，公开发行前由权利人选择许可 |
+| 标准 MMO 长窗节拍衰退 | V2 无损运动页与提交后基行缓存更新已通过一个本机严格十分钟窗口。早期样本出现分段节拍下降和发压超时隙。目标部署继续测量压缩阶段、尾部节拍、卷配额和等负载规模。 [V2 十分钟复测](../benchmark/phase-9-guard-proved-motion-capacity.md) · [压缩批量对照](../benchmark/phase-9-compact-motion-compaction-batch.md) |
+| 物理主机退出导致多数派丢失 | 双机配置验证了 Windows 容器组退出后继续提交，两个投票成员仍在 Mac。任意一台物理主机退出后继续写入，需要第三个独立投票故障域、存活入口及实际整机故障证据。 [双机实测](../benchmark/phase-9-two-host-nat-recheck.md#双机功能和故障) |
+| 外部依赖及参考代码许可 | 项目采用 Apache-2.0。引入外部代码或运行时时记录来源、固定版本、许可及使用范围。 [项目许可](../../LICENSE) · [来源记录](../research/license-analysis.md) |
 
 快照切点之后丢失的确认记录由灾难恢复对账处理。使用原快照修订核对选定的已确认命令，在恢复侧 Worker 开放写入前归档结果。常态 quorum 故障转移与离线快照切换各有独立演练。 [Phase 8 观测](../benchmark/phase-8-results.md) · [精确回执对账](../benchmark/phase-9-live-recovery-evidence.md#精确回执对账)
 

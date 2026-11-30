@@ -2151,3 +2151,16 @@
 | Known Limitations | 本次结果为单 Mac、普通 Btrfs 持久卷、固定独立权威场景的一个正式窗口。 |
 | Risks | V2 需要所有接入该命名空间的 Worker 与管理读端支持新格式。 |
 | Next Phase | 多物理故障域及目标部署容量沿用独立验收。 |
+
+## Phase 9 V2 同 Cell 带载接管与快照恢复
+
+| 项目 | 状态 |
+|---|---|
+| Completed | 在固定独立权威中组合 V2 页级围栏与同 Cell 备用，完成本机原生接管、Linux 带载接管和离线快照恢复。 |
+| Code Changes | `research/guarded-motion-standby` 增加独立存储格式标记、旧路由提示清除、带载夹具和新旧格式原生回归。 |
+| Architecture Decisions | 暂存基行原子推进源和目标页围栏。新拓扑发布仍是备用取得写入权威的线性化点。 [ADR](../adr/0042-guarded-motion-standby.md) |
+| Test Results | V1/V2 原生接管和快照恢复竞态测试、全库短竞态、`go vet`、Go 1.23.0 构建和 228 个工具测试通过。 |
+| Benchmark Results | 5,000 实体的 120 秒窗口完成 24/24 轮，6,144 次输入，故障前回执保留 2/2，原会话恢复上界 4.630111866 秒，全窗应用错误 37 次。已用两种方式验证。 [带载实测](../benchmark/phase-9-guarded-motion-standby.md) |
+| Known Limitations | 本机夹具注入单个 Worker 进程退出。V2 组合使用新命名空间及固定几何。 |
+| Risks | 目标环境故障恢复取决于投票布局、存活入口、网络与存储。 |
+| Next Phase | 在实际故障域测量整机退出后持续写入和业务 RPO/RTO，并继续等负载容量对照。 |

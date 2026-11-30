@@ -80,6 +80,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		if n.config.StickyMotionGuardReuse {
 			c.workTickSample.writeCompactGuardReuse(out)
 		}
+		if n.config.StickyMotionGuardReuseRebase {
+			c.workTickSample.writeCompactGuardRebase(out)
+		}
 	}
 	if n.config.EventDeadlineWorkIndex {
 		c.deadlineIndex.writeMetrics(out)

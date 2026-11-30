@@ -124,6 +124,8 @@ type Config struct {
 	StickyMotionPageGuards bool `json:"sticky_motion_page_guards,omitempty"`
 	// StickyMotionGuardReuse uses current page guards to authorize cached physical bases.
 	StickyMotionGuardReuse bool `json:"sticky_motion_guard_reuse,omitempty"`
+	// StickyMotionGuardReuseRebase carries confirmed local base writes into the cache.
+	StickyMotionGuardReuseRebase bool `json:"sticky_motion_guard_reuse_rebase,omitempty"`
 	// StickyMotionTickVelocity admits guarded input into the durable motion commit.
 	StickyMotionTickVelocity bool `json:"sticky_motion_tick_velocity,omitempty"`
 	// StickyMotionTickVelocityMaxWait permits a still-unclaimed input at the front
@@ -263,6 +265,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionGuardReuse && (!c.StickyMotionPageGuards || !c.StickyMotionBaseHints) {
 		return nil, errors.New("sticky_motion_guard_reuse requires sticky_motion_page_guards and sticky_motion_base_hints")
+	}
+	if c.StickyMotionGuardReuseRebase && (!c.StickyMotionGuardReuse || !c.StickyMotionTickVelocity) {
+		return nil, errors.New("sticky_motion_guard_reuse_rebase requires sticky_motion_guard_reuse and sticky_motion_tick_velocity")
 	}
 	if c.StickyMotionGuardedRouteHint && !c.DurableStickyOwnership {
 		return nil, errors.New("sticky_motion_guarded_route_hint requires durable_sticky_ownership")

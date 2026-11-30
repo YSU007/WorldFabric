@@ -28,6 +28,7 @@ type workTickSampleMetrics struct {
 	compactReadFusionAttempts, compactReadFusionUses, compactReadFusionFallbacks   atomic.Uint64
 	compactReadFusionDuration                                                      durationHistogram
 	compactGuardAttempts, compactGuardRows, compactGuardMissRows, compactGuardFull atomic.Uint64
+	compactGuardRebasedRows                                                        atomic.Uint64
 
 	markerDepartureChecks, markerDeparturesProvedAbsent atomic.Uint64
 	markerWatchAttempts, markerWatchProofs              atomic.Uint64
@@ -102,6 +103,9 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 		m.compactGuardRows.Add(uint64(stats.CompactGuardReuseRows))
 		m.compactGuardMissRows.Add(uint64(stats.CompactGuardReuseMissRows))
 		m.compactGuardFull.Add(uint64(stats.CompactGuardReuseFullSamples))
+		if stats.CompactGuardReuseRebasedRows != 0 {
+			m.compactGuardRebasedRows.Add(uint64(stats.CompactGuardReuseRebasedRows))
+		}
 	}
 	if stats.CompactReadFusionAttempts != 0 {
 		m.compactReadFusionAttempts.Add(uint64(stats.CompactReadFusionAttempts))
@@ -225,4 +229,10 @@ func (m *workTickSampleMetrics) writeCompactGuardReuse(out io.Writer) {
 	fmt.Fprintf(out, "%s{kind=%q} %d\n", name, "reused_rows", m.compactGuardRows.Load())
 	fmt.Fprintf(out, "%s{kind=%q} %d\n", name, "miss_rows", m.compactGuardMissRows.Load())
 	fmt.Fprintf(out, "%s{kind=%q} %d\n", name, "full_samples", m.compactGuardFull.Load())
+}
+
+func (m *workTickSampleMetrics) writeCompactGuardRebase(out io.Writer) {
+	const name = "dwe_world_work_tick_compact_guard_rebased_rows_total"
+	io.WriteString(out, "# HELP "+name+" Cached physical bases inherited from a confirmed local write and proved again at the current guard.\n# TYPE "+name+" counter\n")
+	fmt.Fprintf(out, "%s %d\n", name, m.compactGuardRebasedRows.Load())
 }

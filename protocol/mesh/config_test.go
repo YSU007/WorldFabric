@@ -501,6 +501,23 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := boundedWait.Layout(); err == nil {
 		t.Fatal("negative velocity wait was accepted")
 	}
+	rebase := guarded
+	rebase.StickyMotionGuardReuseRebase = true
+	if _, err := rebase.Layout(); err == nil {
+		t.Fatal("cached base rebase accepted without reuse and in-Tick input")
+	}
+	rebase.StickyMotionGuardReuse = true
+	if _, err := rebase.Layout(); err == nil {
+		t.Fatal("cached base rebase accepted without in-Tick input")
+	}
+	rebase.StickyMotionTickVelocity = true
+	if _, err := rebase.Layout(); err != nil {
+		t.Fatalf("cached base rebase rejected guarded reuse and in-Tick input: %v", err)
+	}
+	rebase.StickyMotionGuardReuse = false
+	if _, err := rebase.Layout(); err == nil {
+		t.Fatal("cached base rebase accepted without guarded reuse")
+	}
 	for name, change := range map[string]func(*Config){
 		"pages":   func(c *Config) { c.StickyMotionPages = false },
 		"markers": func(c *Config) { c.StickyMotionMarkerDelta = false },

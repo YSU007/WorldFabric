@@ -2138,3 +2138,16 @@
 | Known Limitations | 原型限定固定拓扑的新命名空间。十分钟容量验收仍未通过。 |
 | Risks | 长窗采样、WAL 同步和后端提交耗时均高于页级短窗。每组短窗各一轮，本次没有匹配的十分钟基线。 |
 | Next Phase | 页级围栏实现保留在研究分支，容量验收保留在 Phase 9。 [复测报告](../benchmark/phase-9-compact-motion-page-guards.md) |
+
+## Phase 9 MMO 十分钟持续容量
+
+| 项目 | 状态 |
+|---|---|
+| Completed | 通过原门槛的单物理主机十分钟容量验收。 |
+| Code Changes | `research/guard-proved-motion-capacity` 包含当前围栏证明的基行复用、同 Tick 速度提交、有界路由提示、确认后缓存更新与 V2 无损页编码。 |
+| Architecture Decisions | V2 在独立的新命名空间启用。现有权威围栏及 etcd WAL 同步写入规则继续适用。 [采样和提交 ADR](../adr/0040-guard-proved-motion-tick.md) · [编码 ADR](../adr/0041-motion-page-wire-v2.md) |
+| Test Results | 全库 Go 短测、竞态短测、`go vet`、224 个 Python 测试和原生 etcd 定向竞态测试通过。V1、V2 均通过跨权威迁移与丢失确认场景。 |
+| Benchmark Results | 完成 120/120 轮，输入及观察各 120,000 次。应用和 Tick 错误均为零，超出时隙为零，最慢 Worker 为 19.919610 Hz，最大轮次启动延迟 8.956085 ms。已用两种方式验证。 [容量证据](../benchmark/phase-9-guard-proved-motion-capacity.md) |
+| Known Limitations | 本次结果为单 Mac、普通 Btrfs 持久卷、固定独立权威场景的一个正式窗口。 |
+| Risks | V2 需要所有接入该命名空间的 Worker 与管理读端支持新格式。 |
+| Next Phase | 多物理故障域及目标部署容量沿用独立验收。 |

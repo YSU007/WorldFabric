@@ -119,6 +119,8 @@ def validate_motion_page_arguments(args):
         raise ValueError("--sticky-motion-large-page-guard-batch requires --sticky-motion-page-wire-v2")
     if getattr(args, "sticky_motion_wide_pages", False) and not getattr(args, "sticky_motion_large_page_guard_batch", False):
         raise ValueError("--sticky-motion-wide-pages requires --sticky-motion-large-page-guard-batch")
+    if getattr(args, "sticky_motion_roster_stamp", False) and not getattr(args, "sticky_motion_wide_pages", False):
+        raise ValueError("--sticky-motion-roster-stamp requires --sticky-motion-wide-pages")
     guard_reuse = getattr(args, "sticky_motion_guard_reuse", False)
     if getattr(args, "sticky_motion_scalar_cold_inventory", False) and not (
             getattr(args, "sticky_motion_page_wire_v2", False) and guard_reuse):
@@ -167,7 +169,7 @@ def motion_page_report(args, settings):
                    "sticky_motion_page_guards", "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse",
                    "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
                    "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
-                   "sticky_motion_scalar_cold_inventory"):
+                   "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp"):
         if settings.get(policy):
             report[policy] = True
     if TICK_VELOCITY_WAIT_FIELD in settings:
@@ -206,7 +208,7 @@ def mesh_config(count, scenario, args):
                        "sticky_motion_page_guards", "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse",
                        "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
                        "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
-                       "sticky_motion_scalar_cold_inventory"):
+                       "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp"):
             if getattr(args, policy, False):
                 config[policy] = True
         wait_ns = tick_velocity_max_wait_ns(getattr(args, "sticky_motion_tick_velocity", False),
@@ -599,6 +601,8 @@ def main():
                         help="publish bounded patches of changed durable replicas")
     parser.add_argument("--sticky-motion-scalar-cold-inventory", action="store_true",
                         help="keep proved stationaries scalar inside the guarded V2 Tick")
+    parser.add_argument("--sticky-motion-roster-stamp", action="store_true",
+                        help="prove unchanged work membership with the durable roster stamp")
     parser.add_argument("--sticky-motion-wide-pages", action="store_true",
                         help="provision guarded V2 pages with larger physical cohorts")
     parser.add_argument("--sticky-motion-large-page-guard-batch", action="store_true",

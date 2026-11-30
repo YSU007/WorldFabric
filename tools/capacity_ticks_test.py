@@ -277,6 +277,14 @@ dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 2
                               for name, value in counters.items()).encode()
         self.assertEqual(_worker_metrics(body)["work_tick_marker_watch"], counters)
 
+    def test_roster_stamp_counters_retain_exact_integers(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        self.assertNotIn("work_tick_roster_stamp", _worker_metrics(tick))
+        counts = {"attempt": 9007199254740993, "proof": 9007199254740992, "miss": 1}
+        body = tick + "".join(f'dwe_world_work_tick_roster_stamp_total{{outcome="{name}"}} {count}\n'
+                              for name, count in counts.items()).encode()
+        self.assertEqual(_worker_metrics(body)["work_tick_roster_stamp"], counts)
+
     def test_deadline_sparse_projection_counters_and_timer_delay_are_separate(self):
         tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
         self.assertNotIn("work_tick_deadline_index", _worker_metrics(tick))

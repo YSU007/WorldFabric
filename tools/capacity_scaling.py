@@ -46,6 +46,8 @@ def make_plan(args, wal):
         first.append("--durable-sparse-projection")
     if args.mmo_wide_pages:
         first.append("--sticky-motion-wide-pages")
+    if args.mmo_roster_stamp:
+        first.append("--sticky-motion-roster-stamp")
     if args.mmo_scalar_cold_inventory:
         first.append("--sticky-motion-scalar-cold-inventory")
     second = wal.slg_capacity_args(
@@ -182,7 +184,7 @@ def verify_arm(root, name, arm, build, verify, schedules):
                "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse", "sticky_motion_guarded_route_hint",
                "sticky_motion_tick_velocity", "sticky_motion_guard_reuse_rebase", "sticky_motion_large_page_guard_batch",
                "durable_sparse_projection", "sticky_motion_wide_pages", "sticky_motion_scalar_cold_inventory",
-               "event_work_marker_delta",
+               "sticky_motion_roster_stamp", "event_work_marker_delta",
                "event_timer_work_cache", "event_settled_work_cache", "event_work_marker_watch",
                "event_anchored_plans", "event_deadline_work_index", "durable_event_timer_transfer",
                "durable_event_timer_activation")
@@ -235,12 +237,16 @@ def verify_arm(root, name, arm, build, verify, schedules):
                 output / "command.json", output / "storage-layout.json"]
     if has_window:
         evidence.append(case / "resource-samples.jsonl")
-    if "--sticky-motion-wide-pages" in argv:
+    gauges = {"--sticky-motion-wide-pages": ("dwe_world_motion_page_width", 512),
+              "--sticky-motion-roster-stamp": ("dwe_world_work_roster_stamp_enabled", 1)}
+    runtime_checks = [gauge for flag, gauge in gauges.items() if flag in argv]
+    if runtime_checks:
         for worker in range(workers):
             for phase in ("before", "after"):
                 path = case / f"worker-{worker}-{phase}.prom"
-                if exact_gauge(path, "dwe_world_motion_page_width") != 512:
-                    issues.append(f"Worker {worker} did not expose 512-wide pages {phase} the run")
+                for metric, expected_value in runtime_checks:
+                    if exact_gauge(path, metric) != expected_value:
+                        issues.append(f"Worker {worker} did not expose {metric}={expected_value} {phase} the run")
                 evidence.append(path)
     for path in evidence:
         with path.open("rb") as source:
@@ -300,6 +306,7 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-large-page-guard-batch", action="store_true")
     parser.add_argument("--mmo-sparse-projection", action="store_true")
     parser.add_argument("--mmo-wide-pages", action="store_true")
+    parser.add_argument("--mmo-roster-stamp", action="store_true")
     parser.add_argument("--mmo-scalar-cold-inventory", action="store_true")
     parser.add_argument("--mmo-work-cache-rows", type=int, default=0,
                         help="runtime work cache row bound, 0 uses the existing default")
@@ -338,6 +345,8 @@ def main():
         parser.error("--mmo-wide-pages requires --mmo-large-page-guard-batch")
     if args.mmo_sparse_projection and "mmo" not in args.profiles:
         parser.error("--mmo-sparse-projection requires an MMO arm")
+    if args.mmo_roster_stamp and not args.mmo_wide_pages:
+        parser.error("--mmo-roster-stamp requires --mmo-wide-pages")
     if args.mmo_scalar_cold_inventory and (args.mmo_motion_storage != "guarded-v2" or "mmo" not in args.profiles):
         parser.error("--mmo-scalar-cold-inventory requires MMO with guarded-v2 motion storage")
     source = args.source.resolve(strict=True)

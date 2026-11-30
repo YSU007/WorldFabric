@@ -127,6 +127,10 @@ _OPTIONAL_COUNTS = {
         for kind in ("attempted_reads", "proved_reads", "fallback_reads", "events", "deletes")
     },
     **{
+        f'dwe_world_work_tick_roster_stamp_total{{outcome="{outcome}"}}': ("work_tick_roster_stamp", outcome)
+        for outcome in ("attempt", "proof", "miss")
+    },
+    **{
         f'dwe_world_work_tick_compact_base_hint_total{{kind="{kind}"}}': ("work_tick_compact_base_hints", kind)
         for kind in ("attempted_reads", "fallback_reads", "reused_rows")
     },

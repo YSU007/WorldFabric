@@ -54,9 +54,9 @@ class CapacityScalingTest(unittest.TestCase):
                  "--mmo-large-page-guard-batch")
         regular = self.plan(*extra)["mmo-20hz-8"]["argv"]
         candidate = self.plan(*extra, "--mmo-wide-pages", "--mmo-sparse-projection",
-                              "--mmo-scalar-cold-inventory")["mmo-20hz-8"]["argv"]
+                              "--mmo-scalar-cold-inventory", "--mmo-roster-stamp")["mmo-20hz-8"]["argv"]
         added = {"--sticky-motion-wide-pages", "--durable-sparse-projection",
-                 "--sticky-motion-scalar-cold-inventory"}
+                 "--sticky-motion-scalar-cold-inventory", "--sticky-motion-roster-stamp"}
         self.assertTrue(added.issubset(candidate))
         self.assertEqual([arg for arg in candidate if arg not in added], regular)
 

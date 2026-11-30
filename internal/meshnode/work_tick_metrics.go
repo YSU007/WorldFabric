@@ -23,10 +23,11 @@ type workTickSampleMetrics struct {
 	markerDeltaFallbacks, markerDeltaRows        atomic.Uint64
 	fullMarkerRows                               atomic.Uint64
 
-	markerPrefetchAttempts, markerPrefetchRequested, markerPrefetchReused        atomic.Uint64
-	compactBaseHintReads, compactBaseHintFallbacks, compactBaseHintReused        atomic.Uint64
-	compactReadFusionAttempts, compactReadFusionUses, compactReadFusionFallbacks atomic.Uint64
-	compactReadFusionDuration                                                    durationHistogram
+	markerPrefetchAttempts, markerPrefetchRequested, markerPrefetchReused          atomic.Uint64
+	compactBaseHintReads, compactBaseHintFallbacks, compactBaseHintReused          atomic.Uint64
+	compactReadFusionAttempts, compactReadFusionUses, compactReadFusionFallbacks   atomic.Uint64
+	compactReadFusionDuration                                                      durationHistogram
+	compactGuardAttempts, compactGuardRows, compactGuardMissRows, compactGuardFull atomic.Uint64
 
 	markerDepartureChecks, markerDeparturesProvedAbsent atomic.Uint64
 	markerWatchAttempts, markerWatchProofs              atomic.Uint64
@@ -95,6 +96,12 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 		m.compactBaseHintReads.Add(uint64(stats.CompactBaseHintReads))
 		m.compactBaseHintFallbacks.Add(uint64(stats.CompactBaseHintFallbacks))
 		m.compactBaseHintReused.Add(uint64(stats.CompactBaseHintReused))
+	}
+	if stats.CompactGuardReuseAttempts != 0 {
+		m.compactGuardAttempts.Add(uint64(stats.CompactGuardReuseAttempts))
+		m.compactGuardRows.Add(uint64(stats.CompactGuardReuseRows))
+		m.compactGuardMissRows.Add(uint64(stats.CompactGuardReuseMissRows))
+		m.compactGuardFull.Add(uint64(stats.CompactGuardReuseFullSamples))
 	}
 	if stats.CompactReadFusionAttempts != 0 {
 		m.compactReadFusionAttempts.Add(uint64(stats.CompactReadFusionAttempts))
@@ -209,4 +216,13 @@ func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {
 		fmt.Fprintf(out, "%s{kind=\"events\"} %d\n", markerWatch, m.markerWatchEvents.Load())
 		fmt.Fprintf(out, "%s{kind=\"deletes\"} %d\n", markerWatch, m.markerWatchDeletes.Load())
 	}
+}
+
+func (m *workTickSampleMetrics) writeCompactGuardReuse(out io.Writer) {
+	const name = "dwe_world_work_tick_compact_guard_reuse_total"
+	io.WriteString(out, "# HELP "+name+" Compact samples and physical bases proved by current cohort guards.\n# TYPE "+name+" counter\n")
+	fmt.Fprintf(out, "%s{kind=%q} %d\n", name, "attempted_reads", m.compactGuardAttempts.Load())
+	fmt.Fprintf(out, "%s{kind=%q} %d\n", name, "reused_rows", m.compactGuardRows.Load())
+	fmt.Fprintf(out, "%s{kind=%q} %d\n", name, "miss_rows", m.compactGuardMissRows.Load())
+	fmt.Fprintf(out, "%s{kind=%q} %d\n", name, "full_samples", m.compactGuardFull.Load())
 }

@@ -122,6 +122,10 @@ type Config struct {
 	StickyMotionPages bool `json:"sticky_motion_pages,omitempty"`
 	// StickyMotionPageGuards pins the opt-in page-level base write fence in a new namespace.
 	StickyMotionPageGuards bool `json:"sticky_motion_page_guards,omitempty"`
+	// StickyMotionGuardReuse uses current page guards to authorize cached physical bases.
+	StickyMotionGuardReuse bool `json:"sticky_motion_guard_reuse,omitempty"`
+	// StickyMotionTickVelocity admits guarded input into the durable motion commit.
+	StickyMotionTickVelocity bool `json:"sticky_motion_tick_velocity,omitempty"`
 	// StickyMotionBaseHints proves unchanged compact bases during each page sample.
 	StickyMotionBaseHints bool `json:"sticky_motion_base_hints,omitempty"`
 	// StickyMotionPrelockRead samples the compact work inventory before taking the motion lock.
@@ -251,6 +255,12 @@ func (c Config) Layout() (*partition.Fixed, error) {
 		if !c.StickyMotionPages && (!c.DurableStickyOwnership || !c.RevisionHintedWorkRead || c.SimulationMode == simulation.EventDriven) {
 			return nil, errors.New("sticky_motion_marker_delta requires sticky authority, revision_hinted_work_tick_read, and fixed or hybrid motion")
 		}
+	}
+	if c.StickyMotionGuardReuse && (!c.StickyMotionPageGuards || !c.StickyMotionBaseHints) {
+		return nil, errors.New("sticky_motion_guard_reuse requires sticky_motion_page_guards and sticky_motion_base_hints")
+	}
+	if c.StickyMotionTickVelocity && !c.StickyMotionPageGuards {
+		return nil, errors.New("sticky_motion_tick_velocity requires sticky_motion_page_guards")
 	}
 	if c.StickyMotionPageGuards {
 		switch {

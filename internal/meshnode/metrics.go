@@ -77,6 +77,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	c.writeTickStageMetrics(out)
 	if n.config.RevisionedWorkIndex {
 		c.workTickSample.writeMetrics(out)
+		if n.config.StickyMotionGuardReuse {
+			c.workTickSample.writeCompactGuardReuse(out)
+		}
 	}
 	if n.config.EventDeadlineWorkIndex {
 		c.deadlineIndex.writeMetrics(out)

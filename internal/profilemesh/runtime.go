@@ -71,12 +71,25 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 }
 
 func (r *Runtime) Spawn(ctx context.Context, spec entity.Spec) (foundation.EntityID, error) {
+	return r.spawn(ctx, spec, false)
+}
+
+// SpawnPlayer keeps the confirmed admission route as a guarded input hint.
+func (r *Runtime) SpawnPlayer(ctx context.Context, spec entity.Spec) (foundation.EntityID, error) {
+	return r.spawn(ctx, spec, true)
+}
+
+func (r *Runtime) spawn(ctx context.Context, spec entity.Spec, player bool) (foundation.EntityID, error) {
 	member, err := r.spawnMember(ctx, spec.Position)
 	if err != nil {
 		return 0, err
 	}
 	var result mesh.Authority
 	err = mesh.Call(ctx, r.client, member.Endpoint, "/v1/spawn", r.clientKey, spec, &result)
+	if err == nil && player && result.Epoch != 0 && result.Node == member.Node && result.Cell == member.Cell &&
+		result.Incarnation != "" && result.Incarnation == member.Incarnation && result.Endpoint == member.Endpoint {
+		r.rememberAdmittedOwner(result.Entity, result.Endpoint)
+	}
 	// Legacy spawn has no external CommandID, so its result is ambiguous
 	// if this response is lost.
 	return result.Entity, mapError(err)

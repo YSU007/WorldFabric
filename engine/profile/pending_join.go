@@ -30,6 +30,12 @@ type JoinGrant struct {
 	State    JoinGrantState
 }
 
+// PlayerSpawnRuntime is the optional immediate admission path for a player.
+// It has the same creation contract as Runtime.Spawn.
+type PlayerSpawnRuntime interface {
+	SpawnPlayer(context.Context, entity.Spec) (foundation.EntityID, error)
+}
+
 // PendingJoinRuntime is the optional durable admission capability of a
 // profile runtime. A process retries Claim with its original claimant ID.
 type PendingJoinRuntime interface {

@@ -138,7 +138,15 @@ func validMeasure(v float64) bool {
 }
 
 func (g *Game) Join(ctx context.Context, request profile.JoinRequest) (foundation.EntityID, error) {
-	id, err := g.spawn(ctx, KindPlayer, request.Name, request.Position)
+	spec, err := g.spawnSpec(KindPlayer, request.Name, request.Position)
+	if err != nil {
+		return 0, err
+	}
+	spawn := g.runtime.Spawn
+	if admission, ok := g.runtime.(profile.PlayerSpawnRuntime); ok {
+		spawn = admission.SpawnPlayer
+	}
+	id, err := spawn(ctx, spec)
 	if err != nil {
 		return 0, err
 	}

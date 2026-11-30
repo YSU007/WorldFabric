@@ -1,0 +1,18 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkColdRosterReuse11875/monolith/changes=0         	     284	    652409 ns/op	   99840 B/op	       2 allocs/op
+BenchmarkColdRosterReuse11875/monolith/changes=0         	     254	    652881 ns/op	   99840 B/op	       2 allocs/op
+BenchmarkColdRosterReuse11875/monolith/changes=0         	     289	    565062 ns/op	   99840 B/op	       2 allocs/op
+BenchmarkColdRosterReuse11875/monolith/changes=4         	      80	   2204459 ns/op	 3731512 B/op	   11958 allocs/op
+BenchmarkColdRosterReuse11875/monolith/changes=4         	      81	   2217067 ns/op	 3731512 B/op	   11958 allocs/op
+BenchmarkColdRosterReuse11875/monolith/changes=4         	      84	   2311063 ns/op	 3731512 B/op	   11958 allocs/op
+BenchmarkColdRosterReuse11875/sharded/changes=0          	     279	    691876 ns/op	  102144 B/op	       3 allocs/op
+BenchmarkColdRosterReuse11875/sharded/changes=0          	     243	    680638 ns/op	  102144 B/op	       3 allocs/op
+BenchmarkColdRosterReuse11875/sharded/changes=0          	     294	    629145 ns/op	  102144 B/op	       3 allocs/op
+BenchmarkColdRosterReuse11875/sharded/changes=4          	     236	    726551 ns/op	  206944 B/op	     391 allocs/op
+BenchmarkColdRosterReuse11875/sharded/changes=4          	     238	    722200 ns/op	  206944 B/op	     391 allocs/op
+BenchmarkColdRosterReuse11875/sharded/changes=4          	     266	    685255 ns/op	  206944 B/op	     391 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	3.972s

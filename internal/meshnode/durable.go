@@ -250,6 +250,7 @@ type motionTick struct {
 	now              time.Time
 	topologyRevision int64
 	motionReadback   bool
+	velocityCommits  []tickVelocityCommit
 }
 
 func (n *Node) durableTick(ctx context.Context, pass tickPass) error {
@@ -274,6 +275,7 @@ func (n *Node) durableTick(ctx context.Context, pass tickPass) error {
 		if err := n.checkTickProjectionTopology(publishCtx, sample.topologyRevision, witnessedTopology); err != nil {
 			endPublish(err)
 			n.observePassStage(pass, tickStagePublish, publishStart, err)
+			n.completeTickVelocities(sample.velocityCommits, err)
 			return errors.Join(failures, jobFailures, err)
 		}
 	}
@@ -289,6 +291,7 @@ func (n *Node) durableTick(ctx context.Context, pass tickPass) error {
 	}
 	endPublish(publishErr)
 	n.observePassStage(pass, tickStagePublish, publishStart, publishErr)
+	n.completeTickVelocities(sample.velocityCommits, publishErr)
 	return errors.Join(failures, jobFailures, publishErr)
 }
 
@@ -317,6 +320,19 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	integrate := pass&tickMotion != 0 && n.config.SimulationMode != simulation.EventDriven
 	revisioned := n.workIndex != nil || n.store.SupportsTickListRevision()
 	prelock := n.config.StickyMotionPrelockRead && integrate
+	q := n.tickVelocity
+	var fallbackVelocities []*tickVelocityRequest
+	velocityQueueSampled := false
+	if q != nil && integrate {
+		// Register before the motion unlock. Scalar fallbacks can take
+		// the entity stripe and motion read lock only after this Tick.
+		defer func() {
+			if !velocityQueueSampled {
+				_, fallbackVelocities = q.claim(nil)
+			}
+			q.resumeFallback(fallbackVelocities)
+		}()
+	}
 	var inventory tickInventory
 	var err error
 	var generation uint64
@@ -428,10 +444,12 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	}
 	var jobs []int
 	size := 0
+	motionFlushed := false
 	flush := func(count int) {
 		if count == 0 {
 			return
 		}
+		motionFlushed = true
 		readback, err := n.flushMotion(motionCtx, writer, records, pending[:count], indices[:count], now, &jobs)
 		motionReadback = motionReadback || readback
 		if err != nil {
@@ -486,15 +504,42 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			jobs = append(jobs, i)
 		}
 	}
+	var velocityCommits []tickVelocityCommit
+	if q != nil && integrate {
+		var candidates []authority.Record
+		if !motionFlushed {
+			candidates = pending[:size]
+		}
+		claimed, fallback := q.claim(candidates)
+		fallbackVelocities, velocityQueueSampled = fallback, true
+		if len(claimed) != 0 {
+			updated, commits, writeErr := n.commitTickVelocities(motionCtx, writer, candidates, claimed, now)
+			switch {
+			case writeErr != nil:
+				// The authority result is terminal. In particular these
+				// motion rows must never be submitted after an unknown ACK.
+				failures = errors.Join(failures, writeErr)
+				size = 0
+			case updated != nil:
+				n.acknowledgeMotion(records, updated, indices[:size])
+				velocityCommits = commits
+				size = 0
+			default:
+				fallbackVelocities = append(fallbackVelocities, claimed...)
+			}
+		}
+	}
 	flush(size)
 	keepVelocityProofs = failures == nil
 	endMotion(failures)
 	n.observePassStage(pass, tickStageMotionBatch, motionStart, failures)
 	if adopted && (errors.Is(failures, authority.ErrFenced) || errors.Is(failures, authoritykv.ErrClusterChanged)) {
+		n.completeTickVelocities(velocityCommits, failures)
 		return nil, failures
 	}
 	return &motionTick{
 		records: records, work: work, jobs: jobs, now: now, topologyRevision: top.revision, motionReadback: motionReadback,
+		velocityCommits: velocityCommits,
 	}, failures
 }
 

@@ -77,7 +77,7 @@ func (n *Node) handleGuardedVelocity(w http.ResponseWriter, r *http.Request, rou
 	if routed {
 		current, err = n.routeGuardedVelocity(r.Context(), request, *key)
 	} else {
-		current, err = n.commandVelocityLocal(r.Context(), request.Command, *key, nil, &request.Condition)
+		current, err = n.submitTickVelocity(r.Context(), request, *key)
 	}
 	switch {
 	case errors.Is(err, authoritykv.ErrResultUnknown):
@@ -106,7 +106,7 @@ func (n *Node) routeGuardedVelocity(ctx context.Context, request mesh.GuardedVel
 		return mesh.Authority{}, entity.ErrNotFound
 	}
 	if n.owns(current) {
-		return n.commandVelocityLocal(ctx, command, key, nil, &request.Condition)
+		return n.submitTickVelocity(ctx, request, key)
 	}
 	n.load.noteCross(current.Authority.Cell)
 	// Send the guarded request once to the canonical owner's local-only path.

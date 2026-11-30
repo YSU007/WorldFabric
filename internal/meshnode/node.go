@@ -56,6 +56,7 @@ type Node struct {
 	motionMu          sync.RWMutex
 	motionGeneration  atomic.Uint64 // protected write exits before releasing motionMu
 	velocityProofs    motionVelocityProofs
+	tickVelocity      *tickVelocityQueue
 	motionConstraint  movement.Constraint
 	authorityWrites   [authorityWriteStripes]sync.Mutex
 	load              loadCounters
@@ -207,6 +208,9 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 		feed:             meshreplica.NewFeed(member.Incarnation, config.HistoryLimit),
 		cache:            meshreplica.NewCache(config.CacheLimit, config.CacheMaxAge),
 	}
+	if config.StickyMotionTickVelocity {
+		node.tickVelocity = newTickVelocityQueue()
+	}
 	if config.BoundaryGhostMargin != 0 {
 		node.boundaryGhosts = newBoundaryGhosts(config.CacheMaxAge, node.enqueueSupplierRelease)
 	}
@@ -296,6 +300,9 @@ func (n *Node) identity() mesh.Identity {
 }
 
 func (n *Node) Close(ctx context.Context) error {
+	if n.tickVelocity != nil {
+		n.tickVelocity.close()
+	}
 	n.pages.clear()
 	if n.boundaryGhosts != nil {
 		n.boundaryGhosts.close()

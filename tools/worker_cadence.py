@@ -96,7 +96,7 @@ _OPTIONAL_COUNTS = {
     "dwe_world_motion_cold_velocity_inputs_total": ("motion_cold_velocity", "inputs"),
     **{
         f'dwe_world_motion_page_guard_opt_total{{outcome="{outcome}"}}': ("motion_guard_batch_opt", outcome)
-        for outcome in ("stops_committed", "inputs_released")
+        for outcome in ("stops_committed", "inputs_released", "inputs_planned")
     },
     "dwe_world_event_polls_total": ("event_polls", "attempts"),
     "dwe_world_hybrid_coalesced_passes_total": ("hybrid_cadence", "coalesced_passes"),

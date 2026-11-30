@@ -183,13 +183,13 @@ func TestStickyMarkerWatchRespectsRetentionLimit(t *testing.T) {
 	}
 	backend.events = []authoritykv.PrefixWatchEvent{markerWatchPut(store.workKey(source.Node, maxRetainedWorkMarkers+1), base.revision+1)}
 	var stats WorkTickSampleStats
-	got, err := work.readStickyMarkerWatch(ctx, store.workPrefix(source.Node), base, nil, &stats)
+	got, err := work.readStickyMarkerWatch(ctx, store.workPrefix(source.Node), base, nil, eventMarkerRead{}, &stats)
 	if err != nil || got.proved || got.minimum != backend.anchor.Revision || stats.MarkerWatchFallbacks != 1 || !backend.streams[0].closed {
 		t.Fatalf("oversized Watch result was accepted: %+v %v", stats, err)
 	}
 	work.markerWatch.Load().retryAfter = time.Time{}
 	base.rows = nil // An identified full scan could not retain all the rows.
-	got, err = work.readStickyMarkerWatch(ctx, store.workPrefix(source.Node), base, nil, &stats)
+	got, err = work.readStickyMarkerWatch(ctx, store.workPrefix(source.Node), base, nil, eventMarkerRead{}, &stats)
 	if err != nil || got.proved || len(backend.starts) != 1 {
 		t.Fatalf("started from an incomplete baseline: %v", err)
 	}

@@ -230,7 +230,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			markerDelta, err = w.readWorkRosterStamp(ctx, identified, stickyBase, guardKeys, stats)
 			if err == nil && !markerDelta.proved {
 				minimum = max(minimum, markerDelta.minimum)
-				markerDelta, err = w.readStickyMarkerWatch(ctx, prefix, stickyBase, guardKeys, stats)
+				markerDelta, err = w.readStickyMarkerWatch(ctx, prefix, stickyBase, guardKeys, markerDelta, stats)
 			}
 			if err == nil && !markerDelta.proved {
 				minimum = max(minimum, markerDelta.minimum)
@@ -244,7 +244,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		prior = w.cached.Load()
 		fused, err = w.readFusedWork(ctx, prefix, tickTopology, prior, stats)
 		if err == nil && fused.revision == 0 && stickyBase != nil {
-			markerDelta, err = w.readStickyMarkerWatch(ctx, prefix, stickyBase, nil, stats)
+			markerDelta, err = w.readStickyMarkerWatch(ctx, prefix, stickyBase, nil, eventMarkerRead{}, stats)
 		}
 		if err == nil && !markerDelta.proved && fused.revision == 0 && stickyBase != nil && prior != nil &&
 			prior.node == node && (prior.markers > workTickMarkerPage || len(prior.hot) > maxFusedWorkHot) {

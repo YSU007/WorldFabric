@@ -580,6 +580,19 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := wide.Layout(); err != nil {
 		t.Fatalf("roster stamps rejected wide guarded motion: %v", err)
 	}
+	anchoredWatch := wide
+	anchoredWatch.StickyMotionRosterWatchFloor = true
+	if _, err := anchoredWatch.Layout(); err == nil {
+		t.Fatal("roster watch floor accepted without the marker watch")
+	}
+	anchoredWatch.StickyMotionMarkerWatch = true
+	if _, err := anchoredWatch.Layout(); err != nil {
+		t.Fatalf("roster watch floor rejected stamped watch: %v", err)
+	}
+	anchoredWatch.StickyMotionRosterStamp = false
+	if _, err := anchoredWatch.Layout(); err == nil {
+		t.Fatal("roster watch floor accepted without a stamped namespace")
+	}
 	wide.Standby = []Standby{{Cell: "cell", Node: "spare"}}
 	wide.MemberLeaseTTL = 3 * time.Second
 	if _, err := wide.Layout(); err != nil {

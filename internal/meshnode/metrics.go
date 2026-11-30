@@ -78,6 +78,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		if n.config.StickyMotionRosterStamp {
 			c.workTickSample.writeRosterStampMetrics(out)
 		}
+		if n.config.StickyMotionRosterWatchFloor {
+			c.workTickSample.writeRosterWatchFloorMetrics(out)
+		}
 		c.motionVelocity.writeMetrics(out, n.config.DurableMotionAckVelocity)
 		if n.tickVelocity != nil {
 			n.tickVelocity.writeMetrics(out)

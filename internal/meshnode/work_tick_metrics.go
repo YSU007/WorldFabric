@@ -9,21 +9,23 @@ import (
 )
 
 type workTickSampleMetrics struct {
-	marker, canonical, local, fused              durationHistogram
-	markerRows, requests, requestedKeys, values  atomic.Uint64
-	timerRowsCached, timerRowsReused             atomic.Uint64
-	settledRowsCached, settledRowsReused         atomic.Uint64
-	canonicalSettledStationary                   atomic.Uint64
-	topologyProof, topologyStore                 atomic.Uint64
-	fusionAttempted, fusionUsed                  atomic.Uint64
-	fusionLimited, fusionMiss                    atomic.Uint64
-	revisionHintAttempts, revisionHintFallbacks  atomic.Uint64
-	revisionHintCandidates, revisionHintVerified atomic.Uint64
-	markerDeltaAttempts, markerDeltaProofs       atomic.Uint64
-	markerDeltaFallbacks, markerDeltaRows        atomic.Uint64
-	fullMarkerRows                               atomic.Uint64
-	rosterStampAttempts, rosterStampProofs       atomic.Uint64
-	rosterStampMisses                            atomic.Uint64
+	marker, canonical, local, fused                          durationHistogram
+	markerRows, requests, requestedKeys, values              atomic.Uint64
+	timerRowsCached, timerRowsReused                         atomic.Uint64
+	settledRowsCached, settledRowsReused                     atomic.Uint64
+	canonicalSettledStationary                               atomic.Uint64
+	topologyProof, topologyStore                             atomic.Uint64
+	fusionAttempted, fusionUsed                              atomic.Uint64
+	fusionLimited, fusionMiss                                atomic.Uint64
+	revisionHintAttempts, revisionHintFallbacks              atomic.Uint64
+	revisionHintCandidates, revisionHintVerified             atomic.Uint64
+	markerDeltaAttempts, markerDeltaProofs                   atomic.Uint64
+	markerDeltaFallbacks, markerDeltaRows                    atomic.Uint64
+	fullMarkerRows                                           atomic.Uint64
+	rosterStampAttempts, rosterStampProofs                   atomic.Uint64
+	rosterStampMisses                                        atomic.Uint64
+	watchFloorAttempts, watchFloorProofs, watchFloorRetained atomic.Uint64
+	watchFloorAhead, watchFloorFallbacks                     atomic.Uint64
 
 	markerPrefetchAttempts, markerPrefetchRequested, markerPrefetchReused          atomic.Uint64
 	compactBaseHintReads, compactBaseHintFallbacks, compactBaseHintReused          atomic.Uint64
@@ -95,6 +97,13 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 		m.rosterStampProofs.Add(uint64(stats.MarkerRosterStampProofs))
 		m.rosterStampMisses.Add(uint64(stats.MarkerRosterStampMisses))
 	}
+	if stats.MarkerWatchFloorAttempts != 0 {
+		m.watchFloorAttempts.Add(uint64(stats.MarkerWatchFloorAttempts))
+		m.watchFloorProofs.Add(uint64(stats.MarkerWatchFloorProofs))
+		m.watchFloorRetained.Add(uint64(stats.MarkerWatchFloorRetained))
+		m.watchFloorAhead.Add(uint64(stats.MarkerWatchFloorAhead))
+		m.watchFloorFallbacks.Add(uint64(stats.MarkerWatchFloorFallbacks))
+	}
 	if stats.MarkerPrefetchAttempts != 0 {
 		m.markerPrefetchAttempts.Add(uint64(stats.MarkerPrefetchAttempts))
 		m.markerPrefetchRequested.Add(uint64(stats.MarkerPrefetchRequested))
@@ -148,6 +157,18 @@ func (m *workTickSampleMetrics) writeRosterStampMetrics(out io.Writer) {
 	fmt.Fprintf(out, "%s{outcome=\"attempt\"} %d\n", outcomes, m.rosterStampAttempts.Load())
 	fmt.Fprintf(out, "%s{outcome=\"proof\"} %d\n", outcomes, m.rosterStampProofs.Load())
 	fmt.Fprintf(out, "%s{outcome=\"miss\"} %d\n", outcomes, m.rosterStampMisses.Load())
+}
+
+func (m *workTickSampleMetrics) writeRosterWatchFloorMetrics(out io.Writer) {
+	const mode = "dwe_world_work_roster_watch_floor_enabled"
+	const outcomes = "dwe_world_work_tick_roster_watch_floor_total"
+	io.WriteString(out, "# HELP "+mode+" Whether marker watches can reuse the exact snapshot of a roster stamp miss.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+	io.WriteString(out, "# HELP "+outcomes+" Anchored marker watch attempts, outcomes and retained streams behind the published roster.\n# TYPE "+outcomes+" counter\n")
+	fmt.Fprintf(out, "%s{outcome=\"attempt\"} %d\n", outcomes, m.watchFloorAttempts.Load())
+	fmt.Fprintf(out, "%s{outcome=\"proof\"} %d\n", outcomes, m.watchFloorProofs.Load())
+	fmt.Fprintf(out, "%s{outcome=\"retained_behind\"} %d\n", outcomes, m.watchFloorRetained.Load())
+	fmt.Fprintf(out, "%s{outcome=\"ahead\"} %d\n", outcomes, m.watchFloorAhead.Load())
+	fmt.Fprintf(out, "%s{outcome=\"fallback\"} %d\n", outcomes, m.watchFloorFallbacks.Load())
 }
 
 func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {

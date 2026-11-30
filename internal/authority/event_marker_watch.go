@@ -22,10 +22,11 @@ type markerWatchStore interface {
 }
 
 type eventMarkerWatch struct {
-	lifetime context.Context
-	backend  markerWatchStore
-	node     foundation.NodeID
-	budget   time.Duration
+	lifetime    context.Context
+	backend     markerWatchStore
+	node        foundation.NodeID
+	budget      time.Duration
+	rosterFloor bool
 
 	mu             sync.Mutex
 	clusterID      uint64
@@ -42,22 +43,30 @@ func (w *WorkIndex) StartEventMarkerWatch(ctx context.Context, node foundation.N
 	if _, supported := w.store.kv.(authoritykv.SnapshotPager); !supported {
 		return func() {}
 	}
-	return w.startMarkerWatch(ctx, w.store.kv, node, budget)
+	return w.startMarkerWatch(ctx, w.store.kv, node, budget, false)
 }
 
 // StartStickyMarkerWatch uses the physical marker store, including when a
 // compact motion layout wraps canonical record access.
 func (w *WorkIndex) StartStickyMarkerWatch(ctx context.Context, node foundation.NodeID, budget time.Duration) func() {
-	return w.startMarkerWatch(ctx, w.markerDeltaBackend(), node, budget)
+	return w.startMarkerWatch(ctx, w.markerDeltaBackend(), node, budget, false)
 }
 
-func (w *WorkIndex) startMarkerWatch(ctx context.Context, store authoritykv.Store, node foundation.NodeID, budget time.Duration) func() {
+// StartStickyMarkerWatchWithRosterFloor can anchor the persistent watch at
+// the same exact snapshot used by a roster stamp miss.
+func (w *WorkIndex) StartStickyMarkerWatchWithRosterFloor(ctx context.Context, node foundation.NodeID, budget time.Duration) func() {
+	return w.startMarkerWatch(ctx, w.markerDeltaBackend(), node, budget, w.store.stickyMotionRosterStamp)
+}
+
+func (w *WorkIndex) startMarkerWatch(ctx context.Context, store authoritykv.Store, node foundation.NodeID,
+	budget time.Duration, rosterFloor bool,
+) func() {
 	backend, supported := store.(markerWatchStore)
 	if !supported || !w.revisioned || budget <= 0 {
 		return func() {}
 	}
 	lifetime, cancel := context.WithCancel(ctx)
-	state := &eventMarkerWatch{lifetime: lifetime, backend: backend, node: node, budget: budget}
+	state := &eventMarkerWatch{lifetime: lifetime, backend: backend, node: node, budget: budget, rosterFloor: rosterFloor}
 	if !w.markerWatch.CompareAndSwap(nil, state) {
 		cancel()
 		return func() {}
@@ -72,20 +81,20 @@ func (w *WorkIndex) startMarkerWatch(ctx context.Context, store authoritykv.Stor
 }
 
 func (w *WorkIndex) readEventMarkerWatch(ctx context.Context, prefix string, node foundation.NodeID, stats *WorkTickSampleStats) (eventMarkerRead, error) {
-	return w.readMarkerWatch(ctx, prefix, node, nil, nil, stats)
+	return w.readMarkerWatch(ctx, prefix, node, nil, nil, eventMarkerRead{}, stats)
 }
 
 func (w *WorkIndex) readStickyMarkerWatch(ctx context.Context, prefix string, base *eventWorkMarkers,
-	guardKeys []string, stats *WorkTickSampleStats,
+	guardKeys []string, stampMiss eventMarkerRead, stats *WorkTickSampleStats,
 ) (eventMarkerRead, error) {
 	if base == nil {
 		return eventMarkerRead{}, nil
 	}
-	return w.readMarkerWatch(ctx, prefix, base.node, base, guardKeys, stats)
+	return w.readMarkerWatch(ctx, prefix, base.node, base, guardKeys, stampMiss, stats)
 }
 
 func (w *WorkIndex) readMarkerWatch(ctx context.Context, prefix string, node foundation.NodeID, base *eventWorkMarkers,
-	guardKeys []string, stats *WorkTickSampleStats,
+	guardKeys []string, stampMiss eventMarkerRead, stats *WorkTickSampleStats,
 ) (eventMarkerRead, error) {
 	state := w.markerWatch.Load()
 	if state == nil || state.node != node {
@@ -109,23 +118,52 @@ func (w *WorkIndex) readMarkerWatch(ctx context.Context, prefix string, node fou
 		state.close()
 		return eventMarkerRead{minimum: base.revision}, nil
 	}
+	anchor := stampMiss.snapshot
+	useFloor := state.rosterFloor && base != nil && !stampMiss.proved && anchor.Revision > 0
+	if useFloor {
+		if anchor.ClusterID != base.clusterID || (state.clusterID != 0 && anchor.ClusterID != state.clusterID) {
+			return eventMarkerRead{}, w.stickyLineage.reject()
+		}
+		if anchor.Revision < base.revision {
+			return eventMarkerRead{}, ErrWorkIndexSchema
+		}
+		stats.MarkerWatchFloorAttempts++
+		if state.revision > anchor.Revision {
+			// A concurrent sample already consumed this earlier position.
+			// Keep the stream and require at least its current horizon.
+			stats.MarkerWatchFloorAhead++
+			return eventMarkerRead{minimum: state.revision}, nil
+		}
+		if state.stream != nil && state.revision < base.revision {
+			stats.MarkerWatchFloorRetained++
+		}
+	}
 	stats.MarkerWatchAttempts++
 	started := time.Now()
-	keys := append([]string{w.store.memberKey(node), w.store.topologyKey()}, guardKeys...)
 	var snapshot eventMarkerRead
 	var deletes, events int
 	var err error
-	if base != nil && (state.stream == nil || state.revision < base.revision) {
+	if base != nil && (state.stream == nil || (!useFloor && state.revision < base.revision)) {
 		err = state.seed(ctx, prefix, base)
 	}
 	if err == nil {
-		snapshot, deletes, events, err = state.sample(ctx, prefix, keys)
+		if useFloor {
+			deadline, cancel := context.WithTimeout(ctx, state.budget)
+			snapshot, deletes, events, err = state.sampleThrough(deadline, prefix, anchor)
+			cancel()
+		} else {
+			keys := append([]string{w.store.memberKey(node), w.store.topologyKey()}, guardKeys...)
+			snapshot, deletes, events, err = state.sample(ctx, prefix, keys)
+		}
 	}
 	stats.MarkerRead += time.Since(started)
 	if err != nil {
 		state.close()
 		state.retryAfter = time.Now().Add(eventMarkerWatchRetry)
 		stats.MarkerWatchFallbacks++
+		if useFloor {
+			stats.MarkerWatchFloorFallbacks++
+		}
 		if errors.Is(err, errEventMarkerWatchCluster) || errors.Is(err, authoritykv.ErrWatchClusterMismatch) {
 			state.clusterChanged = true
 			if base != nil {
@@ -142,7 +180,14 @@ func (w *WorkIndex) readMarkerWatch(ctx context.Context, prefix string, node fou
 	}
 	if len(guardKeys) != 0 {
 		stats.CompactGuardReuseAttempts++
-		snapshot.guardValues = takeMarkerGuards(&snapshot.snapshot, guardKeys)
+		if useFloor {
+			snapshot.guardValues = stampMiss.guardValues
+		} else {
+			snapshot.guardValues = takeMarkerGuards(&snapshot.snapshot, guardKeys)
+		}
+	}
+	if useFloor {
+		stats.MarkerWatchFloorProofs++
 	}
 	stats.MarkerWatchProofs++
 	stats.MarkerWatchEvents += events
@@ -194,31 +239,44 @@ func (watch *eventMarkerWatch) sample(ctx context.Context, prefix string, contro
 	if control.Proof.ClusterID != watch.clusterID {
 		return eventMarkerRead{}, 0, 0, errEventMarkerWatchCluster
 	}
-	if control.Revision < watch.revision || control.Unchanged {
+	if control.Unchanged {
 		return eventMarkerRead{}, 0, 0, ErrWorkIndexSchema
 	}
-	minimum := eventMarkerRead{minimum: control.Revision}
+	return watch.sampleThrough(deadline, prefix, authoritykv.PrefixChangesSnapshot{
+		Revision: control.Revision, ClusterID: control.Proof.ClusterID, Exact: control.Values,
+	})
+}
+
+func (watch *eventMarkerWatch) sampleThrough(ctx context.Context, prefix string, snapshot authoritykv.PrefixChangesSnapshot) (eventMarkerRead, int, int, error) {
+	if snapshot.ClusterID != watch.clusterID {
+		return eventMarkerRead{}, 0, 0, errEventMarkerWatchCluster
+	}
+	revision := snapshot.Revision
+	if revision < watch.revision {
+		return eventMarkerRead{}, 0, 0, ErrWorkIndexSchema
+	}
+	minimum := eventMarkerRead{minimum: revision}
 	events, deletes := 0, 0
-	if control.Revision > watch.revision {
-		position := authoritykv.PrefixWatchPosition{ClusterID: watch.clusterID, Revision: control.Revision}
-		changes, err := watch.stream.Through(deadline, position)
+	if revision > watch.revision {
+		position := authoritykv.PrefixWatchPosition{ClusterID: watch.clusterID, Revision: revision}
+		changes, err := watch.stream.Through(ctx, position)
 		if err != nil {
 			return minimum, 0, 0, err
 		}
-		rows, removed, err := applyWatchedMarkers(prefix, watch.rows, watch.revision, control.Revision, changes)
+		rows, removed, err := applyWatchedMarkers(prefix, watch.rows, watch.revision, revision, changes)
 		if err != nil {
 			return minimum, 0, 0, err
 		}
 		// Through consumed these events. Advance this private cursor even if a
 		// subsequent canonical read or Worker publication fails for this Tick.
-		watch.revision, watch.rows = control.Revision, rows
+		watch.revision, watch.rows = revision, rows
 		events, deletes = len(changes), removed
 	}
 	// A fresh linearizable read at the pinned baseline or accepted cursor
 	// revision proves the same complete inventory without a new watch barrier.
 	return eventMarkerRead{
-		snapshot: authoritykv.PrefixChangesSnapshot{Revision: control.Revision, ClusterID: control.Proof.ClusterID, Exact: control.Values},
-		rows:     watch.rows, minimum: control.Revision, proved: true,
+		snapshot: snapshot,
+		rows:     watch.rows, minimum: revision, proved: true,
 	}, deletes, events, nil
 }
 
@@ -283,6 +341,7 @@ func applyWatchedMarkers(prefix string, prior []eventWorkMarker, after, through 
 	}
 	updates := make(map[foundation.EntityID]eventWorkMarker, len(events))
 	total, deletions := len(prior), 0
+	last := after
 	for _, event := range events {
 		value := event.Value
 		if event.Deleted {
@@ -292,9 +351,10 @@ func applyWatchedMarkers(prefix string, prior []eventWorkMarker, after, through 
 			value.Data = workIndexV1 // Deletion frames contain only the key and revision.
 		}
 		marker, valid := decodeWorkMarker(prefix, value, through)
-		if !valid || marker.revision <= after {
+		if !valid || marker.revision <= after || marker.revision < last {
 			return nil, 0, ErrWorkIndexSchema
 		}
+		last = marker.revision
 		before, changed := updates[marker.id]
 		present := before.revision > 0
 		if !changed {

@@ -364,6 +364,9 @@ func (n *Node) Run(ctx context.Context) error {
 		if n.config.StickyMotionMarkerWatch {
 			startWatch = n.workIndex.StartStickyMarkerWatch
 		}
+		if n.config.StickyMotionRosterWatchFloor {
+			startWatch = n.workIndex.StartStickyMarkerWatchWithRosterFloor
+		}
 		stop := startWatch(background, n.member.Node, budget)
 		defer stop()
 	}

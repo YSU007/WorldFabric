@@ -104,6 +104,8 @@ func (w *WorkIndex) readWorkRosterStamp(ctx context.Context, read authoritykv.Id
 	if marker.Revision <= 0 || marker.Revision != s.placementWriteFence.Revision || marker.LeaseID != 0 {
 		return result, ErrPlacementMode
 	}
+	result.snapshot = authoritykv.PrefixChangesSnapshot{Revision: exact.Revision, ClusterID: exact.ClusterID, Exact: controls}
+	result.guardValues = guardValues
 	if stamp.Revision == 0 {
 		// A worker that never owned work may not have a stamp yet. Missing
 		// data supplies no proof even if its old baseline was empty.
@@ -121,8 +123,7 @@ func (w *WorkIndex) readWorkRosterStamp(ctx context.Context, read authoritykv.Id
 		stats.CompactGuardReuseAttempts++
 	}
 	stats.MarkerRosterStampProofs++
-	result.proved, result.rows, result.guardValues = true, base.rows, guardValues
+	result.proved, result.rows = true, base.rows
 	result.rosterStamped = true
-	result.snapshot = authoritykv.PrefixChangesSnapshot{Revision: exact.Revision, ClusterID: exact.ClusterID, Exact: controls}
 	return result, nil
 }

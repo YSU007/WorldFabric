@@ -30,11 +30,12 @@ type eventWorkMarkers struct {
 }
 
 type eventMarkerRead struct {
-	snapshot    authoritykv.PrefixChangesSnapshot
-	rows        []eventWorkMarker
-	minimum     int64
-	proved      bool
-	guardValues []authoritykv.Value
+	snapshot      authoritykv.PrefixChangesSnapshot
+	rows          []eventWorkMarker
+	minimum       int64
+	proved        bool
+	rosterStamped bool
+	guardValues   []authoritykv.Value
 }
 
 func (r *eventMarkerRead) requireMinimum(minimum int64) error {

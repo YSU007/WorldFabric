@@ -122,6 +122,7 @@ func (w *WorkIndex) readWorkRosterStamp(ctx context.Context, read authoritykv.Id
 	}
 	stats.MarkerRosterStampProofs++
 	result.proved, result.rows, result.guardValues = true, base.rows, guardValues
+	result.rosterStamped = true
 	result.snapshot = authoritykv.PrefixChangesSnapshot{Revision: exact.Revision, ClusterID: exact.ClusterID, Exact: controls}
 	return result, nil
 }

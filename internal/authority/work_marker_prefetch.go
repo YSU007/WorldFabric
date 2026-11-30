@@ -1,7 +1,6 @@
 package authority
 
 import (
-	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -14,7 +13,7 @@ const maxStickyMarkerPrefetch = 64
 // cluster identity were proved. Only rows still needed in that set can replace
 // a canonical point read. Worker controls always come from the later read.
 func (s *Store) loadStickyPrefetchedRows(result *WorkSnapshot, exact []int, proof authoritykv.PrefixChangesSnapshot,
-	requested []string, next *workCache, markers map[foundation.EntityID]int64, actor mesh.Identity,
+	requested []string, next *workCache, markers workMarkerRevisions, actor mesh.Identity,
 ) ([]int, int, error) {
 	prefetched := make(map[string]authoritykv.Value, len(requested))
 	for _, key := range requested {
@@ -44,7 +43,7 @@ func (s *Store) loadStickyPrefetchedRows(result *WorkSnapshot, exact []int, proo
 				return nil, 0, ErrWorkIndexSchema
 			}
 			if !record.Deleted && identity(record.Authority) == actor && !inProgress(record.Migration) {
-				result.Records[index] = s.admitWorkRecord(record, row, next, markers, actor.Node, true)
+				result.Records[index] = s.admitWorkRecord(record, row, next, markers, index, actor.Node, true)
 				continue
 			}
 		}

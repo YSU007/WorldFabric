@@ -22,6 +22,7 @@ type workCache struct {
 	revision          int64
 	clusterID         uint64 // Zero for an older, untagged sampling path.
 	rows              map[foundation.EntityID]cachedWorkRow
+	rowsShared        bool
 	bytes             int
 	rowLimit          int
 	timerRows         int
@@ -100,6 +101,14 @@ func refreshWorkRow(row Record) bool {
 		(row.Migration == nil || settledWorkStage(row.Migration.Stage))
 }
 
+// Both caches may have active readers, including a WorkSnapshot projecting a
+// cold row. Keep the map immutable until the new sample needs to admit a row.
+func (c *workCache) shareRows(previous *workCache) {
+	c.rows, c.bytes = previous.rows, previous.bytes
+	c.timerRows, c.settledRows = previous.timerRows, previous.settledRows
+	c.rowsShared = true
+}
+
 func (c *workCache) remember(id foundation.EntityID, entry cachedWorkRow) bool {
 	rowLimit := c.rowLimit
 	if rowLimit == 0 {
@@ -110,6 +119,9 @@ func (c *workCache) remember(id foundation.EntityID, entry cachedWorkRow) bool {
 	}
 	if c.rows == nil {
 		c.rows = make(map[foundation.EntityID]cachedWorkRow)
+	} else if c.rowsShared {
+		c.rows = maps.Clone(c.rows)
+		c.rowsShared = false
 	}
 	c.rows[id] = entry
 	c.bytes += entry.size

@@ -34,8 +34,14 @@ func (b *rosterStampTestBackend) TransactRevision(ctx context.Context, checks []
 
 func rosterStampFixture(t *testing.T) (*Store, *WorkIndex, *rosterStampTestBackend, mesh.Identity, mesh.Identity) {
 	t.Helper()
-	ctx := context.Background()
 	backend := &rosterStampTestBackend{stickyDeltaTestBackend: &stickyDeltaTestBackend{Memory: authoritykv.NewMemory()}}
+	store, index, west, east := openRosterStampFixture(t, backend)
+	return store, index, backend, west, east
+}
+
+func openRosterStampFixture(t *testing.T, backend authoritykv.Store) (*Store, *WorkIndex, mesh.Identity, mesh.Identity) {
+	t.Helper()
+	ctx := context.Background()
 	store, err := OpenStickyMotionPageGuardTopologyV2WideWithRosterStamp(ctx, backend, t.Name(), stickyBoundaryShape(), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +56,7 @@ func rosterStampFixture(t *testing.T) (*Store, *WorkIndex, *rosterStampTestBacke
 			t.Fatal(err)
 		}
 	}
-	return store, index, backend, memberIdentity(west), memberIdentity(east)
+	return store, index, memberIdentity(west), memberIdentity(east)
 }
 
 func assertRosterStamp(t *testing.T, store *Store, node foundation.NodeID, revision int64) {

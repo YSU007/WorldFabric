@@ -26,6 +26,8 @@ MAX_SLG_WORK_CACHE_ROWS = 16_384
 SLG_DURATION = 180
 SLG_ROUND_INTERVAL = 60
 MMO_DURATION = 120
+MMO_SETUP_BUDGET = 120
+MAX_MMO_SETUP_BUDGET = 600
 MMO_ROUND_INTERVAL = 5
 MAX_MMO_DURATION = 1800
 
@@ -210,6 +212,16 @@ def mmo_duration_seconds(mode, requested):
     return requested
 
 
+def mmo_setup_budget_seconds(mode, requested):
+    if requested is None:
+        return MMO_SETUP_BUDGET
+    if mode != "durable-cross-10k":
+        raise ValueError("--mmo-setup-budget-seconds requires --mode durable-cross-10k")
+    if type(requested) is not int or not MMO_SETUP_BUDGET <= requested <= MAX_MMO_SETUP_BUDGET:
+        raise ValueError(f"--mmo-setup-budget-seconds must be from {MMO_SETUP_BUDGET} to {MAX_MMO_SETUP_BUDGET}")
+    return requested
+
+
 def validate_mmo_motion_pages(mode, *, sticky, compare, pages, marker_delta=False, marker_prefetch=False,
                               motion_ack_velocity=False):
     if pages and not compare:
@@ -235,7 +247,7 @@ def mmo_compaction_tuning(mode, batch_limit, sleep_ms):
 def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
                       etcd_leader_read_preference=False, durable_motion_ack_velocity=False,
                       durable_sticky_ownership=False, sticky_motion_marker_delta=False,
-                      sticky_motion_marker_prefetch=False, duration_seconds=None,
+                      sticky_motion_marker_prefetch=False, duration_seconds=None, setup_budget_seconds=None,
                       compare_motion_pages=False, sticky_motion_pages=False, compaction_batch_limit=None,
                       compaction_sleep_ms=None):
     compaction = mmo_compaction_tuning(mode, compaction_batch_limit, compaction_sleep_ms)
@@ -243,6 +255,7 @@ def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
                               marker_delta=sticky_motion_marker_delta, marker_prefetch=sticky_motion_marker_prefetch,
                               motion_ack_velocity=durable_motion_ack_velocity)
     duration = mmo_duration_seconds(mode, duration_seconds)
+    setup_budget = mmo_setup_budget_seconds(mode, setup_budget_seconds)
     workers, entities, movers, length, rounds, parallelism = (
         ("4", "512", "32", "20s", "2s", "8") if mode == "pilot"
         else ("8", "5000", "256", "60s" if mode == "formal" else "120s", "5s", "16"))
@@ -250,8 +263,7 @@ def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
     if mode == "durable-cross-10k":
         entities, movers = "10000", "1000"
         length, rounds = f"{duration}s", f"{MMO_ROUND_INTERVAL}s"
-        # Add the same serial seeding allowance as the standard 120-second run.
-        bot_timeout = duration + 120
+        bot_timeout = duration + setup_budget
     distribution = "hotspot" if mode == "durable-hotspot" else "cross-all"
     args = [
         "--output", "/evidence/capacity", "--scenarios", "mmo", "--workers", workers,
@@ -302,7 +314,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
              durable_event_timer_transfer=False, etcd_leader_read_preference=False, event_work_marker_watch=False,
              event_anchored_plans=False, durable_motion_ack_velocity=False, event_deadline_work_index=False,
              durable_event_timer_activation=False, durable_sticky_ownership=False, sticky_motion_marker_delta=False,
-             sticky_motion_marker_prefetch=False, mmo_duration=None, compare_motion_pages=False, sticky_motion_pages=False,
+             sticky_motion_marker_prefetch=False, mmo_duration=None, mmo_setup_budget=None,
+             compare_motion_pages=False, sticky_motion_pages=False,
              compaction_batch_limit=None, compaction_sleep_ms=None, btrfs_nocow=False):
     validate_btrfs_nocow(btrfs_nocow, mode, (label,))
     mmo_compaction_tuning(mode, compaction_batch_limit, compaction_sleep_ms)
@@ -310,6 +323,7 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                               marker_delta=sticky_motion_marker_delta, marker_prefetch=sticky_motion_marker_prefetch,
                               motion_ack_velocity=durable_motion_ack_velocity)
     mmo_duration_seconds(mode, mmo_duration)
+    mmo_setup_budget_seconds(mode, mmo_setup_budget)
     if durable_sticky_ownership and mode not in ("durable-slg", "durable-cross-10k"):
         raise ValueError("--durable-sticky-ownership requires durable-slg or durable-cross-10k")
     if sticky_motion_marker_delta and (mode != "durable-cross-10k" or not durable_sticky_ownership):
@@ -375,6 +389,7 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                                  durable_sticky_ownership=durable_sticky_ownership,
                                  sticky_motion_marker_delta=sticky_motion_marker_delta,
                                  sticky_motion_marker_prefetch=sticky_motion_marker_prefetch, duration_seconds=mmo_duration,
+                                 setup_budget_seconds=mmo_setup_budget,
                                  compare_motion_pages=compare_motion_pages, sticky_motion_pages=sticky_motion_pages,
                                  compaction_batch_limit=compaction_batch_limit, compaction_sleep_ms=compaction_sleep_ms)
         workers = args[args.index("--workers") + 1]
@@ -416,6 +431,8 @@ def main():
                         required=True)
     parser.add_argument("--btrfs-nocow", action="store_true",
                         help="test NOCOW on new Btrfs WAL and backend volumes in durable-cross-10k")
+    parser.add_argument("--mmo-setup-budget-seconds", type=int,
+                        help="Bot time allowance for setup and drain in durable-cross-10k, 120–600 (default 120)")
     parser.add_argument("--mmo-duration-seconds", type=int,
                         help="duration for durable-cross-10k in seconds, 120–1800 in steps of 5 (default 120)")
     parser.add_argument("--slg-size", choices=SLG_SIZES,
@@ -463,6 +480,7 @@ def main():
     try:
         validate_btrfs_nocow(args.btrfs_nocow, args.mode, ("A1",))
         mmo_duration_seconds(args.mode, args.mmo_duration_seconds)
+        mmo_setup_budget_seconds(args.mode, args.mmo_setup_budget_seconds)
         mmo_compaction_tuning(args.mode, args.etcd_compaction_batch_limit, args.etcd_compaction_sleep_ms)
         validate_mmo_motion_pages(args.mode, sticky=args.durable_sticky_ownership, compare=args.compare_motion_pages,
                                   pages=args.sticky_motion_pages, marker_delta=args.sticky_motion_marker_delta,
@@ -533,7 +551,8 @@ def main():
                  durable_sticky_ownership=args.durable_sticky_ownership,
                  sticky_motion_marker_delta=args.sticky_motion_marker_delta,
                  sticky_motion_marker_prefetch=args.sticky_motion_marker_prefetch,
-                 mmo_duration=args.mmo_duration_seconds, compare_motion_pages=args.compare_motion_pages,
+                 mmo_duration=args.mmo_duration_seconds, mmo_setup_budget=args.mmo_setup_budget_seconds,
+                 compare_motion_pages=args.compare_motion_pages,
                  sticky_motion_pages=args.sticky_motion_pages, compaction_batch_limit=args.etcd_compaction_batch_limit,
                  compaction_sleep_ms=args.etcd_compaction_sleep_ms, btrfs_nocow=args.btrfs_nocow)
 

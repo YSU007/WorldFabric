@@ -14,7 +14,7 @@ import etcd_compaction
 from capacity_resources import ETCD_COMPACTION_HISTOGRAMS
 from wal_media_experiment import (
     BTRFS_NOCOW_TREATMENT, ENTRYPOINT, MOUNTS, mmo_capacity_args, mmo_compaction_tuning,
-    mmo_duration_seconds, validate_btrfs_nocow, validate_mmo_motion_pages,
+    mmo_duration_seconds, mmo_setup_budget_seconds, validate_btrfs_nocow, validate_mmo_motion_pages,
 )
 
 
@@ -482,7 +482,8 @@ def check_motion_page_report(run, compare, pages, marker_delta=False):
 
 
 def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False, marker_prefetch=False,
-                            duration_seconds=None, compare_motion_pages=False, sticky_motion_pages=False,
+                            duration_seconds=None, setup_budget_seconds=None,
+                            compare_motion_pages=False, sticky_motion_pages=False,
                             compaction_batch_limit=None, compaction_sleep_ms=None):
     etcd_compaction.check_manifest(layout, etcd_compaction.tuning(compaction_batch_limit, compaction_sleep_ms))
     check_motion_page_report(run, compare_motion_pages, sticky_motion_pages, marker_delta)
@@ -499,7 +500,7 @@ def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False,
         durable_sticky_ownership=sticky,
         sticky_motion_marker_delta=marker_delta,
         sticky_motion_marker_prefetch=marker_prefetch,
-        duration_seconds=duration_seconds,
+        duration_seconds=duration_seconds, setup_budget_seconds=setup_budget_seconds,
         compare_motion_pages=compare_motion_pages,
         sticky_motion_pages=sticky_motion_pages,
         compaction_batch_limit=compaction_batch_limit,
@@ -603,11 +604,13 @@ def check_mounts(trial, arm, layout, membership, build, *, btrfs_nocow=False):
 
 def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, durable_sticky_ownership=False,
                sticky_motion_marker_delta=False, sticky_motion_marker_prefetch=False, mmo_duration=None,
+               mmo_setup_budget=None,
                compare_motion_pages=False, sticky_motion_pages=False, compaction_batch_limit=None, compaction_sleep_ms=None,
                btrfs_nocow=False):
     mode = 'durable-cross-10k' if cross_10k else None
     validate_btrfs_nocow(btrfs_nocow, None if fixture else mode, (arm,))
     expected_duration = mmo_duration_seconds(mode, mmo_duration)
+    mmo_setup_budget_seconds(mode, mmo_setup_budget)
     compaction = mmo_compaction_tuning(mode, compaction_batch_limit, compaction_sleep_ms)
     validate_mmo_motion_pages(mode, sticky=durable_sticky_ownership, compare=compare_motion_pages, pages=sticky_motion_pages,
                               marker_delta=sticky_motion_marker_delta, marker_prefetch=sticky_motion_marker_prefetch)
@@ -649,6 +652,7 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
     if cross_10k:
         check_cross_10k_command(command, layout, run, durable_sticky_ownership, marker_delta=sticky_motion_marker_delta,
                                marker_prefetch=sticky_motion_marker_prefetch, duration_seconds=expected_duration,
+                               setup_budget_seconds=mmo_setup_budget,
                                compare_motion_pages=compare_motion_pages, sticky_motion_pages=sticky_motion_pages,
                                compaction_batch_limit=compaction_batch_limit, compaction_sleep_ms=compaction_sleep_ms)
     elif command is not None:
@@ -773,6 +777,8 @@ def main():
                         help='verify the exact 10k MMO fixed offer and authority placement')
     parser.add_argument('--btrfs-nocow', action='store_true',
                         help='require NOCOW inheritance evidence for the single A1 Btrfs trial')
+    parser.add_argument('--mmo-setup-budget-seconds', type=int,
+                        help='verify a Bot allowance for setup and drain from 120 to 600 seconds (default 120)')
     parser.add_argument('--mmo-duration-seconds', type=int,
                         help='verify the explicitly selected 10k MMO duration, 120–1800 in steps of 5 (default 120)')
     parser.add_argument('--durable-sticky-ownership', action='store_true',
@@ -791,6 +797,7 @@ def main():
     try:
         validate_btrfs_nocow(args.btrfs_nocow, None if args.fixture else args.mode, args.arms)
         mmo_duration_seconds(args.mode, args.mmo_duration_seconds)
+        mmo_setup_budget_seconds(args.mode, args.mmo_setup_budget_seconds)
         mmo_compaction_tuning(args.mode, args.etcd_compaction_batch_limit, args.etcd_compaction_sleep_ms)
         validate_mmo_motion_pages(args.mode, sticky=args.durable_sticky_ownership, compare=args.compare_motion_pages,
                                   pages=args.sticky_motion_pages, marker_delta=args.sticky_motion_marker_delta,
@@ -818,7 +825,8 @@ def main():
                                          cross_10k=cross_10k, durable_sticky_ownership=args.durable_sticky_ownership,
                                          sticky_motion_marker_delta=args.sticky_motion_marker_delta,
                                          sticky_motion_marker_prefetch=args.sticky_motion_marker_prefetch,
-                                         mmo_duration=args.mmo_duration_seconds, compare_motion_pages=args.compare_motion_pages,
+                                         mmo_duration=args.mmo_duration_seconds, mmo_setup_budget=args.mmo_setup_budget_seconds,
+                                         compare_motion_pages=args.compare_motion_pages,
                                          sticky_motion_pages=args.sticky_motion_pages,
                                          compaction_batch_limit=args.etcd_compaction_batch_limit,
                                          compaction_sleep_ms=args.etcd_compaction_sleep_ms, btrfs_nocow=args.btrfs_nocow)
@@ -832,6 +840,8 @@ def main():
         result = {'build': build, 'verified_binary_sha256': binaries, 'fixture': args.fixture, 'trials': trials, 'pairs': pairs}
         if args.mmo_duration_seconds is not None:
             result['mmo_duration_seconds'] = args.mmo_duration_seconds
+        if args.mmo_setup_budget_seconds is not None:
+            result['mmo_setup_budget_seconds'] = args.mmo_setup_budget_seconds
         with args.output.open('w') as sink:
             json.dump(result, sink, separators=(',', ':'), default=str)
             sink.write('\n')

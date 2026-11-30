@@ -196,6 +196,24 @@ class StickyMMOCapacityTests(unittest.TestCase):
             verify.check_cross_10k_command(control, {}, report, True, compare_motion_pages=True,
                                            sticky_motion_pages=True, marker_delta=True)
 
+    def test_setup_budget_changes_only_the_bot_process_timeout(self):
+        default = driver.mmo_capacity_args(MODE, duration_seconds=600)
+        longer = driver.mmo_capacity_args(MODE, duration_seconds=600, setup_budget_seconds=240)
+        index = default.index('--timeout') + 1
+        self.assertEqual(default[index], '720')
+        self.assertEqual(longer, [*default[:index], '840', *default[index+1:]])
+        self.assertEqual(longer[longer.index('--duration') + 1], '600s')
+        self.assertEqual(longer[longer.index('--round-interval') + 1], '5s')
+        self.assertEqual(longer[longer.index('--min-worker-tick-hz') + 1], '18')
+        verify.check_cross_10k_command(longer, {}, {}, False, duration_seconds=600, setup_budget_seconds=240)
+        with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+            verify.check_cross_10k_command(longer, {}, {}, False, duration_seconds=600)
+        for value in (119, 601, True, 240.0):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'must be from'):
+                driver.mmo_setup_budget_seconds(MODE, value)
+        with self.assertRaisesRegex(ValueError, 'requires --mode durable-cross-10k'):
+            driver.mmo_capacity_args('formal', setup_budget_seconds=240)
+
     def test_motion_page_report_is_typed_and_required_in_both_arms(self):
         args = Namespace(world_size=64, chunk_size=16, tick_hz=20, compare_motion_pages=True)
         for wanted in (False, True):

@@ -54,15 +54,16 @@ type tickVelocityCommit struct {
 // The Tick claims a bounded ordered slice of requests. An active request
 // retains its target until the Tick publishes or its scalar handler returns.
 type tickVelocityQueue struct {
-	mu       sync.Mutex
-	pending  []*tickVelocityRequest
-	active   map[foundation.EntityID]*tickVelocityRequest
-	stopped  chan struct{}
-	closed   bool
-	queued   atomic.Uint64
-	applied  atomic.Uint64
-	fallback atomic.Uint64
-	unknown  atomic.Uint64
+	mu           sync.Mutex
+	pending      []*tickVelocityRequest
+	active       map[foundation.EntityID]*tickVelocityRequest
+	stopped      chan struct{}
+	closed       bool
+	queued       atomic.Uint64
+	applied      atomic.Uint64
+	fallback     atomic.Uint64
+	waitFallback atomic.Uint64
+	unknown      atomic.Uint64
 }
 
 func newTickVelocityQueue() *tickVelocityQueue {
@@ -83,11 +84,15 @@ func (n *Node) submitTickVelocity(ctx context.Context, request mesh.GuardedVeloc
 		return n.commandVelocityLocal(ctx, command, key, nil, &request.Condition)
 	}
 	input := authority.MotionVelocityInput{Command: command, Key: key, Condition: request.Condition}
+	var fallbackAt time.Time
+	if wait := n.config.StickyMotionTickVelocityMaxWait; wait > 0 {
+		fallbackAt = time.Now().Add(wait)
+	}
 	entry, err := q.enqueue(ctx, input)
 	if err != nil {
 		return mesh.Authority{}, err
 	}
-	reply := q.wait(entry)
+	reply := q.wait(entry, fallbackAt)
 	if !reply.fallback {
 		return reply.owner, reply.err
 	}
@@ -119,16 +124,31 @@ func (q *tickVelocityQueue) enqueue(ctx context.Context, input authority.MotionV
 	return request, nil
 }
 
-func (q *tickVelocityQueue) wait(request *tickVelocityRequest) tickVelocityReply {
-	var err error
-	select {
-	case reply := <-request.done:
-		return reply
-	case <-request.ctx.Done():
-		err = request.ctx.Err()
-	case <-q.stopped:
-		err = authoritykv.ErrUnavailable
+func (q *tickVelocityQueue) wait(request *tickVelocityRequest, fallbackAt time.Time) tickVelocityReply {
+	var expiry <-chan time.Time
+	if !fallbackAt.IsZero() {
+		timer := time.NewTimer(time.Until(fallbackAt))
+		defer timer.Stop()
+		expiry = timer.C
 	}
+	for {
+		select {
+		case reply := <-request.done:
+			return reply
+		case <-request.ctx.Done():
+			return q.cancelWait(request, request.ctx.Err())
+		case <-q.stopped:
+			return q.cancelWait(request, authoritykv.ErrUnavailable)
+		case <-expiry:
+			expiry = nil
+			if q.claimExpired(request) {
+				return tickVelocityReply{fallback: true}
+			}
+		}
+	}
+}
+
+func (q *tickVelocityQueue) cancelWait(request *tickVelocityRequest, err error) tickVelocityReply {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	// Prefer a completed transaction if its reply raced with cancellation.
@@ -150,6 +170,35 @@ func (q *tickVelocityQueue) wait(request *tickVelocityRequest) tickVelocityReply
 		q.release(request)
 	}
 	return tickVelocityReply{err: err}
+}
+
+// claimExpired transfers only the oldest waiting request for a target. A
+// concurrent Tick claim or scalar fallback retains the target reservation.
+func (q *tickVelocityQueue) claimExpired(request *tickVelocityRequest) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.closed || request.phase != tickVelocityWaiting || request.ctx.Err() != nil {
+		return false
+	}
+	id := request.input.Command.Target
+	if q.active[id] != nil {
+		return false
+	}
+	for index, queued := range q.pending {
+		if queued.input.Command.Target != id {
+			continue
+		}
+		if queued != request {
+			return false
+		}
+		q.pending = slices.Delete(q.pending, index, index+1)
+		q.active[id] = request
+		request.phase = tickVelocityReleased
+		q.fallback.Add(1)
+		q.waitFallback.Add(1)
+		return true
+	}
+	return false
 }
 
 // claim sees only motion candidates admitted by the current writer. Ineligible
@@ -253,6 +302,8 @@ func (q *tickVelocityQueue) close() {
 }
 
 func (q *tickVelocityQueue) writeMetrics(out io.Writer) {
+	fmt.Fprintf(out, "# HELP dwe_world_motion_tick_velocity_wait_fallback_total Guarded velocity requests that took the scalar path at their queue deadline.\n# TYPE dwe_world_motion_tick_velocity_wait_fallback_total counter\ndwe_world_motion_tick_velocity_wait_fallback_total %d\n",
+		q.waitFallback.Load())
 	const name = "dwe_world_motion_tick_velocity_total"
 	fmt.Fprintf(out, "# HELP %s Outcomes of guarded velocity requests queued for a motion Tick.\n# TYPE %s counter\n", name, name)
 	for _, series := range []struct {

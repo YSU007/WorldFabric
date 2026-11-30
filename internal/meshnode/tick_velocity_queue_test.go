@@ -42,7 +42,7 @@ func TestTickVelocityQueueCancellationAndDuplicateOrder(t *testing.T) {
 	canceled, cancel := context.WithCancel(ctx)
 	old := queueTickVelocity(t, q, canceled, queuedTickVelocityInput(1, "before"))
 	cancel()
-	if reply := q.wait(old); !errors.Is(reply.err, context.Canceled) || errors.Is(reply.err, authoritykv.ErrResultUnknown) {
+	if reply := q.wait(old, time.Time{}); !errors.Is(reply.err, context.Canceled) || errors.Is(reply.err, authoritykv.ErrResultUnknown) {
 		t.Fatalf("cancel before dispatch: %+v", reply)
 	}
 
@@ -57,7 +57,7 @@ func TestTickVelocityQueueCancellationAndDuplicateOrder(t *testing.T) {
 		t.Fatalf("duplicate target admitted out of order: dispatched=%v fallback=%v", dispatched, fallback)
 	}
 	cancelUnknown()
-	if reply := q.wait(first); !errors.Is(reply.err, context.Canceled) || !errors.Is(reply.err, authoritykv.ErrResultUnknown) {
+	if reply := q.wait(first, time.Time{}); !errors.Is(reply.err, context.Canceled) || !errors.Is(reply.err, authoritykv.ErrResultUnknown) {
 		t.Fatalf("cancel after dispatch: %+v", reply)
 	}
 	if claims, _ := q.claim(rows); len(claims) != 0 {
@@ -65,7 +65,7 @@ func TestTickVelocityQueueCancellationAndDuplicateOrder(t *testing.T) {
 	}
 	q.complete(first, mesh.Authority{}, authoritykv.ErrResultUnknown)
 	q.complete(other, rows[1].Authority, nil)
-	if reply := q.wait(other); reply.owner.Entity != 2 || reply.err != nil {
+	if reply := q.wait(other, time.Time{}); reply.owner.Entity != 2 || reply.err != nil {
 		t.Fatalf("successful independent target: %+v", reply)
 	}
 
@@ -75,7 +75,7 @@ func TestTickVelocityQueueCancellationAndDuplicateOrder(t *testing.T) {
 	}
 	third := queueTickVelocity(t, q, ctx, queuedTickVelocityInput(1, "third"))
 	q.resumeFallback(dispatched)
-	if reply := q.wait(second); !reply.fallback || reply.err != nil {
+	if reply := q.wait(second, time.Time{}); !reply.fallback || reply.err != nil {
 		t.Fatalf("known no-write should use scalar path: %+v", reply)
 	}
 	if claims, _ := q.claim(rows); len(claims) != 0 {
@@ -87,8 +87,77 @@ func TestTickVelocityQueueCancellationAndDuplicateOrder(t *testing.T) {
 		t.Fatalf("third request did not follow scalar fallback: %v, %v", dispatched, fallback)
 	}
 	q.complete(third, rows[0].Authority, nil)
-	if reply := q.wait(third); reply.owner.Entity != 1 || reply.err != nil {
+	if reply := q.wait(third, time.Time{}); reply.owner.Entity != 1 || reply.err != nil {
 		t.Fatalf("third request completion: %+v", reply)
+	}
+}
+
+func TestTickVelocityQueueWaitBoundPreservesTargetOrder(t *testing.T) {
+	q := newTickVelocityQueue()
+	ctx := context.Background()
+	expired := time.Unix(1, 0)
+	first := queueTickVelocity(t, q, ctx, queuedTickVelocityInput(1, "first"))
+	second := queueTickVelocity(t, q, ctx, queuedTickVelocityInput(1, "second"))
+	other := queueTickVelocity(t, q, ctx, queuedTickVelocityInput(2, "other"))
+	rows := []authority.Record{{Authority: mesh.Authority{Entity: 1}}, {Authority: mesh.Authority{Entity: 2}}}
+	if q.claimExpired(second) {
+		t.Fatal("expiry bypassed an older waiting request for the same target")
+	}
+	if reply := q.wait(first, expired); !reply.fallback || reply.err != nil {
+		t.Fatalf("oldest request did not take the scalar path at expiry: %+v", reply)
+	}
+	if q.claimExpired(second) {
+		t.Fatal("expiry bypassed an active scalar fallback")
+	}
+	dispatched, fallback := q.claim(rows)
+	if len(dispatched) != 1 || dispatched[0] != other || len(fallback) != 0 {
+		t.Fatalf("Tick claimed the expired request or its successor: %v %v", dispatched, fallback)
+	}
+	if q.claimExpired(other) {
+		t.Fatal("expiry redispatched an in-flight Tick input")
+	}
+	q.complete(other, rows[1].Authority, nil)
+	if reply := q.wait(other, expired); reply.owner != rows[1].Authority || reply.fallback || reply.err != nil {
+		t.Fatalf("expiry did not preserve the confirmed Tick result: %+v", reply)
+	}
+	q.finishFallback(first)
+	if reply := q.wait(second, expired); !reply.fallback || reply.err != nil {
+		t.Fatalf("next request could not take the scalar path: %+v", reply)
+	}
+	q.finishFallback(second)
+	if n, total := q.waitFallback.Load(), q.fallback.Load(); n != 2 || total != 2 {
+		t.Fatalf("unexpected fallback counters: expired=%d total=%d", n, total)
+	}
+}
+
+func TestTickVelocityQueueWaitBoundRespectsCancelAndClose(t *testing.T) {
+	q := newTickVelocityQueue()
+	ctx, cancel := context.WithCancel(context.Background())
+	canceled := queueTickVelocity(t, q, ctx, queuedTickVelocityInput(1, "canceled"))
+	cancel()
+	expired := time.Unix(1, 0)
+	if reply := q.wait(canceled, expired); reply.fallback || !errors.Is(reply.err, context.Canceled) ||
+		errors.Is(reply.err, authoritykv.ErrResultUnknown) {
+		t.Fatalf("canceled queued input: %+v", reply)
+	}
+
+	inFlightCtx, cancelInFlight := context.WithCancel(context.Background())
+	inFlight := queueTickVelocity(t, q, inFlightCtx, queuedTickVelocityInput(1, "in flight"))
+	rows := []authority.Record{{Authority: mesh.Authority{Entity: 1}}}
+	if dispatched, _ := q.claim(rows); len(dispatched) != 1 || dispatched[0] != inFlight {
+		t.Fatalf("expected in-flight request: %v", dispatched)
+	}
+	cancelInFlight()
+	if reply := q.wait(inFlight, expired); reply.fallback || !errors.Is(reply.err, authoritykv.ErrResultUnknown) {
+		t.Fatalf("canceled in-flight input: %+v", reply)
+	}
+	closed := queueTickVelocity(t, q, context.Background(), queuedTickVelocityInput(2, "closed"))
+	q.close()
+	if reply := q.wait(closed, expired); reply.fallback || !errors.Is(reply.err, authoritykv.ErrUnavailable) {
+		t.Fatalf("closed queued input: %+v", reply)
+	}
+	if n := q.waitFallback.Load(); n != 0 {
+		t.Fatalf("canceled or stopped inputs used the scalar path: %d", n)
 	}
 }
 
@@ -112,7 +181,7 @@ func TestTickVelocityQueueBoundsAndClose(t *testing.T) {
 	q.close()
 	q.close()
 	for i, request := range requests {
-		reply := q.wait(request)
+		reply := q.wait(request, time.Time{})
 		if !errors.Is(reply.err, authoritykv.ErrUnavailable) || errors.Is(reply.err, authoritykv.ErrResultUnknown) != (i < tickVelocityLimit) {
 			t.Fatalf("request %d closed: %+v", i, reply)
 		}
@@ -156,7 +225,7 @@ func TestStickyMotionTickVelocityPublishesOnlyConfirmedResults(t *testing.T) {
 			if (tickErr != nil) != (tc.loseACK || tc.failPublish) {
 				t.Fatalf("unexpected Tick result: %v", tickErr)
 			}
-			reply := n.tickVelocity.wait(request)
+			reply := n.tickVelocity.wait(request, time.Time{})
 			after := readTickMover(t, n, before.Authority.Entity)
 			if after.State.Position.X != .002 || after.State.Velocity.X != 2 || after.State.Version != 3 {
 				t.Fatalf("mixed Tick did not commit one input and step: %+v", after)

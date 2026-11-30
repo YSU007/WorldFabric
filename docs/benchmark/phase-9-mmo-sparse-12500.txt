@@ -1,0 +1,16 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkInstallScopedMotionProjection/full-2         	      45	   5325648 ns/op	 3464680 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full-2         	      46	   5174280 ns/op	 3464680 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full-2         	      43	   5541837 ns/op	 3464680 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full-2         	      48	   5229849 ns/op	 3464680 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full-2         	      46	   5437780 ns/op	 3464680 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/patch-2        	     157	   1484239 ns/op	 1777040 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch-2        	     165	   1479861 ns/op	 1777040 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch-2        	     159	   1478166 ns/op	 1777040 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch-2        	     160	   1473912 ns/op	 1777040 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch-2        	     160	   1489397 ns/op	 1777040 B/op	    4402 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	4.422s

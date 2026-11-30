@@ -42,3 +42,19 @@ python3 -B tools/capacity_scaling.py verify /tmp/dwe-mmo-100k-v2
 复测的 10 个已启动轮次均超出各自时隙。有 1 轮中断和 14 轮未启动。9 次完整共享帧均成功。输入阶段 P50 为 10.412361353 秒，观察阶段 P95 为 1.642650016 秒。Marker 读取阶段每 Worker 均值约 66–77 ms，当前冻结的门槛仍未通过。两组的采样压力有变化，无法将端到端差值单独归因于合批。轮次、尝试、错误和 Tick 使用原始记录与独立汇总核算。已用两种方式验证。 [复测明细](phase-9-durable-mmo-100k.json)
 
 复现时使用 `c9a90e3` 并加上 `--mmo-large-page-guard-batch`。下一组单独记录实际物理页宽，启用稀疏发布和冷行延迟复制，并提高正式客户端并行度。原工作量、观察上限、时隙、节拍和同步持久性沿用上述配置。
+
+## 12,500 实体的稀疏投影基准
+
+Darwin arm64、Apple M4、Go 1.27.1，使用 `0ee6704` 的同一测试二进制。预装 12,500 个实体，每轮更新其中 625 个。每组采样 5 次，取中位数。采样时本机另有独立容器正在建档。
+
+| 发布方式 | ns/op | B/op | allocs/op |
+|---|---:|---:|---:|
+| 完整 Feed | 5,325,648 | 3,464,680 | 4,422 |
+| 有界补丁 | 1,479,861 | 1,777,040 | 4,402 |
+
+补丁按变更的实体更新 Feed，并保持相同的公开字段、版本和实体顺序。中位耗时下降 72.212565%。排序位置与统计函数分别核对中位数，十进制和有理数分别核对变化比例。已用两种方式验证。 [原始 Go Benchmark 输出](phase-9-mmo-sparse-12500.txt)
+
+```sh
+GOMAXPROCS=2 go test ./internal/meshnode -run '^$' \
+  -bench '^BenchmarkInstallScopedMotionProjection$' -benchmem -benchtime=200ms -count=5
+```

@@ -2307,3 +2307,16 @@
 | Known Limitations | 单宿主的三投票者共享物理存储。 |
 | Risks | 长窗后段存储采样和运动提交同步变慢，客户端等待与队列积压集中在世界边缘。 |
 | Next Phase | 复测可核验的隔离 Btrfs NOCOW 卷配置。 |
+
+## Phase 9 十万实体持久 MMO NOCOW 双卷
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 同一构建的 Btrfs NOCOW 双卷完成 600 秒对照，容量未通过。 |
+| Code Changes | 容量工具支持显式 NOCOW 卷，并核验文件继承标志。 |
+| Architecture Decisions | 原写入同步和固定负载维持一致，分离运行时源码与对照工具。 |
+| Test Results | 容量与 WAL 核验相关 Python 测试通过。 |
+| Benchmark Results | 120/120 轮，输入和观察各 600,000 次，161 次输入错误，24 轮超时隙，最慢 14.671916 Hz。数据已用两种方式验证。 [NOCOW 长窗](../benchmark/phase-9-durable-mmo-100k.md#同一构建-nocow-双卷十分钟对照) |
+| Known Limitations | 两个卷在同一物理宿主，未单独测量卷属性。 |
+| Risks | 长窗后段的 MVCC 后端与同步延迟依旧升高。 |
+| Next Phase | 用本机原生 APFS 持久目录复验相同三投票节点与固定供给。 |

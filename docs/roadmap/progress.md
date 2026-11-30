@@ -2177,3 +2177,16 @@
 | Known Limitations | 各组运行一次，使用同一物理宿主、固定负载及 20 Hz 目标。 |
 | Risks | 物理主机容量受独立存储、网络和部署限制，需在目标环境测量。 |
 | Next Phase | 对照 10 Hz、30 Hz，补齐更高实体档和物理故障域验证。 |
+
+## Phase 9 10 Hz 与 30 Hz 节拍补验
+
+| 项目 | 结果 |
+|---|---|
+| Completed | MMO 与 SLG 在 10 Hz、30 Hz 各运行 1 和 8 Worker，八组固定供给全部通过。 |
+| Code Changes | 归档同一构建的测量证据和复现入口。 |
+| Architecture Decisions | 与 20 Hz 矩阵共用二进制、持久卷类型和负载配置。10 Hz、30 Hz 的成功 Tick 门槛分别为 9 Hz、27 Hz。 |
+| Test Results | 每组均无超时隙、应用错误或 Tick 失败。 |
+| Benchmark Results | 30 Hz 单 Worker MMO 成功 Tick 为 27.261179 Hz，八 Worker 的最慢值为 28.104559 Hz。SLG 对应为 29.997194 Hz 与 29.999982 Hz。数据已用两种方式验证。 [节拍补验](../benchmark/phase-9-durable-scaling-rates.md) |
+| Known Limitations | 10 Hz 与 30 Hz 的 2 和 4 Worker 组待测。 |
+| Risks | 30 Hz 单 Worker 的 MMO 结果接近门槛，目标部署仍需实测。 |
+| Next Phase | 增加普通卷十分钟 I/O 诊断和大实体档 AOI 建帧对照。 |

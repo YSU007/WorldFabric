@@ -8,16 +8,20 @@ from unittest.mock import patch
 
 import capacity
 import capacity_scaling as scaling
+import verify_wal_media as verify
 import wal_media_experiment as wal
 
 
 class CapacityScalingTest(unittest.TestCase):
     def plan(self, *extra):
+        return self.matrix_plan(*extra)["arms"]
+
+    def matrix_plan(self, *extra):
         parser = argparse.ArgumentParser()
         scaling.offer_arguments(parser)
         options = parser.parse_args(["--source", ".", "--tick-hz", "10", "20", "30",
                                      "--mmo-distribution", "walk", *extra])
-        return scaling.make_plan(options, wal)["arms"]
+        return scaling.make_plan(options, wal)
 
     def test_large_mmo_preserves_fixed_workload_and_tick_gates(self):
         arms = self.plan("--profiles", "mmo", "--workers", "8", "--mmo-entities", "100000",
@@ -181,6 +185,64 @@ class CapacityScalingTest(unittest.TestCase):
             argv[argv.index("--workers") + 1] = "<worker-count>"
             key = arm["profile"], arm["tick_hz"]
             self.assertEqual(normalized.setdefault(key, argv), argv)
+
+    def test_nocow_changes_only_the_declared_storage_fixture(self):
+        offer = ("--profiles", "mmo", "--workers", "8", "--mmo-seconds", "600", "--mmo-entities", "100000",
+                 "--mmo-movers", "5000", "--mmo-observers", "5000", "--mmo-motion-storage", "guarded-v2")
+        ordinary, nocow = self.matrix_plan(*offer), self.matrix_plan(*offer, "--btrfs-nocow")
+        self.assertEqual(ordinary["fixture"], scaling.ORDINARY_FIXTURE)
+        self.assertEqual(nocow["fixture"], scaling.BTRFS_NOCOW_FIXTURE)
+        self.assertEqual(ordinary["arms"], nocow["arms"])
+
+    def test_nocow_launch_and_mount_evidence_use_the_existing_verifier(self):
+        def check(argv, **_):
+            if argv[:3] == ["docker", "volume", "create"]:
+                return argv[-1]
+            self.assertEqual(argv[:3], ["docker", "volume", "rm"])
+            return "\n".join(argv[3:])
+
+        arm = self.plan("--btrfs-nocow")["mmo-20hz-8"]
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            fixture = root / "fixture"
+            fixture.mkdir()
+            (fixture / "mounts.py").write_text(wal.MOUNTS)
+            output = root / "mmo-20hz-8"
+            with patch.object(wal, "check", side_effect=check):
+                with patch.object(scaling.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)):
+                    scaling.run_arm(wal, fixture, output, arm["argv"], btrfs_nocow=True)
+            command = verify.read(output / "command.json")
+            token = command[command.index("--name") + 1]
+            self.assertRegex(token, r"^dwe-wal-[0-9a-f]{32}$")
+            self.assertEqual(command[command.index("capacity") + 1:], [wal.BTRFS_NOCOW_TREATMENT, *arm["argv"]])
+            self.assertEqual((output / "volumes-cleaned.txt").read_text().splitlines(), [token + "-data", token + "-wal"])
+            flags = {"root_flags": "-------C", "child_flags": "-------C", "file_flags": "-------C"}
+            mounts = {"wal_mount": wal.WAL, "backend_mount": wal.BACKEND, "wal_fs": "btrfs",
+                      "backend_fs": "btrfs", "wal_bytes": 1024, "btrfs_nocow": {"wal": flags, "backend": flags}}
+            scaling.write_json(output / "storage-layout.json", mounts)
+            layout = {"wal_root": wal.WAL}
+            membership = {"members": {f"capacity-{i}": {"data_dir": f"{wal.BACKEND}/fixture/capacity-{i}"} for i in range(3)}}
+            build = {"images": {"python": wal.PYTHON}}
+            verified, _ = verify.check_mounts(output, "mmo-20hz-8", layout, membership, build, btrfs_nocow=True)
+            self.assertEqual(verified, mounts)
+            with self.assertRaisesRegex(ValueError, "unexpected NOCOW fixture metadata"):
+                verify.check_mounts(output, "mmo-20hz-8", layout, membership, build)
+            del mounts["btrfs_nocow"]
+            scaling.write_json(output / "storage-layout.json", mounts)
+            with self.assertRaisesRegex(ValueError, "missing NOCOW volume evidence"):
+                verify.check_mounts(output, "mmo-20hz-8", layout, membership, build, btrfs_nocow=True)
+
+    def test_fixture_declaration_controls_matrix_verification(self):
+        for flag in ((), ("--btrfs-nocow",)):
+            with self.subTest(flag=flag), TemporaryDirectory() as scratch:
+                root = Path(scratch)
+                plan = self.matrix_plan("--profiles", "mmo", "--workers", "8", "--tick-hz", "20", *flag)
+                scaling.write_json(root / "matrix-plan.json", plan)
+                scaling.write_json(root / "build.json", {})
+                with patch.object(verify, "verify_build", return_value=[]):
+                    with patch.object(scaling, "verify_arm", return_value={"passed": True, "issues": []}) as trial:
+                        self.assertEqual(scaling.verify_matrix(root), 0)
+                self.assertEqual(trial.call_args.kwargs, {"btrfs_nocow": bool(flag)})
 
     def test_failed_capacity_arm_keeps_evidence_and_cleans_its_volumes(self):
         commands = []

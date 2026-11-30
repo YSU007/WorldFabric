@@ -17,6 +17,8 @@ TICK_RATES = (10, 20, 30)
 PROFILES = ("mmo", "slg")
 RETENTION = 30
 QUOTA_BYTES = 6 * 1024**3
+ORDINARY_FIXTURE = "single-linux-host-ordinary-volume"
+BTRFS_NOCOW_FIXTURE = "single-linux-host-btrfs-nocow"
 
 
 def write_json(path, value):
@@ -77,7 +79,7 @@ def make_plan(args, wal):
         durable_event_timer_activation=True, durable_sticky_ownership=True,
     )
     second.extend(("--etcd-retention-seconds", str(RETENTION), "--etcd-quota-backend-bytes", str(QUOTA_BYTES)))
-    plan = {"fixture": "single-linux-host-ordinary-volume", "arms": {}}
+    plan = {"fixture": BTRFS_NOCOW_FIXTURE if args.btrfs_nocow else ORDINARY_FIXTURE, "arms": {}}
     for profile in args.profiles:
         if profile == "mmo":
             base, duration, interval = first, args.mmo_seconds, 5
@@ -103,9 +105,10 @@ def make_plan(args, wal):
     return plan
 
 
-def run_arm(wal, fixture, output, argv):
+def run_arm(wal, fixture, output, argv, *, btrfs_nocow=False):
     output.mkdir(mode=0o700)
-    token = "dwe-scale-" + uuid4().hex
+    token = ("dwe-wal-" if btrfs_nocow else "dwe-scale-") + uuid4().hex
+    treatment = wal.BTRFS_NOCOW_TREATMENT if btrfs_nocow else "disk"
     backend, journal = f"{token}-data", f"{token}-wal"
     command = [
         "docker", "run", "--rm", "--pull", "never", "--name", token,
@@ -116,7 +119,7 @@ def run_arm(wal, fixture, output, argv):
         "--mount", f"type=volume,src={journal},dst={wal.WAL},volume-nocopy",
         "-e", f"TMPDIR={wal.BACKEND}", "-e", "GOMAXPROCS=4",
         "-e", "PATH=/fixture/bin:/usr/local/bin:/usr/bin:/bin", "-e", "PYTHONDONTWRITEBYTECODE=1",
-        "--entrypoint", "/bin/sh", wal.PYTHON, "-ec", wal.ENTRYPOINT, "capacity", "disk", *argv,
+        "--entrypoint", "/bin/sh", wal.PYTHON, "-ec", wal.ENTRYPOINT, "capacity", treatment, *argv,
     ]
     write_json(output / "command.json", command)
     created = []
@@ -155,7 +158,7 @@ def exact_gauge(path, metric):
     return matches[0]
 
 
-def verify_arm(root, name, arm, build, verify, schedules):
+def verify_arm(root, name, arm, build, verify, schedules, *, btrfs_nocow=False):
     profile, workers, hz = (arm[key] for key in ("profile", "workers", "tick_hz"))
     argv = arm["argv"]
     output = root / name
@@ -179,7 +182,8 @@ def verify_arm(root, name, arm, build, verify, schedules):
     verify.require(set((output / "volumes-cleaned.txt").read_text().splitlines()) ==
                    {f"{instance}-data", f"{instance}-wal"}, "cleanup evidence differs from launch")
     membership = verify.check_cluster(case, verify.read(case / "etcd-layout.json"), False)
-    mounts, _ = verify.check_mounts(output, name, verify.read(case / "etcd-layout.json"), membership, build)
+    mounts, _ = verify.check_mounts(output, name, verify.read(case / "etcd-layout.json"), membership, build,
+                                    btrfs_nocow=btrfs_nocow)
     exit_code = int((output / "capacity.exit").read_text())
     computed = schedules.summarize_bot_schedule(run, None, 250)
     issues = list(computed["failures"])
@@ -307,6 +311,9 @@ def verify_matrix(root):
     build = verify.read(root / "build.json")
     binary_names = verify.verify_build(root, build, False)
     plan = verify.read(root / "matrix-plan.json")
+    if plan.get("fixture") not in (ORDINARY_FIXTURE, BTRFS_NOCOW_FIXTURE):
+        raise ValueError("unsupported matrix storage fixture")
+    btrfs_nocow = plan["fixture"] == BTRFS_NOCOW_FIXTURE
     if not plan["arms"]:
         raise ValueError("matrix evidence has no declared arms")
     comparable = {}
@@ -319,7 +326,7 @@ def verify_matrix(root):
     result = {"build": build, "verified_binaries": binary_names, "plan": plan, "trials": {}}
     for name, arm in plan["arms"].items():
         try:
-            result["trials"][name] = verify_arm(root, name, arm, build, verify, schedules)
+            result["trials"][name] = verify_arm(root, name, arm, build, verify, schedules, btrfs_nocow=btrfs_nocow)
         except (ArithmeticError, KeyError, OSError, TypeError, ValueError) as error:
             result["trials"][name] = {"passed": False, "issues": [str(error)]}
     write_json(root / "matrix-verified.json", result)
@@ -334,6 +341,8 @@ def offer_arguments(parser):
     parser.add_argument("--workers", choices=WORKERS, nargs="+", type=int, default=list(WORKERS))
     parser.add_argument("--tick-hz", choices=TICK_RATES, nargs="+", type=int, default=[20])
     parser.add_argument("--profiles", choices=PROFILES, nargs="+", default=list(PROFILES))
+    parser.add_argument("--btrfs-nocow", action="store_true",
+                        help="apply NOCOW to both empty Btrfs fixture volumes before running etcd")
     parser.add_argument("--mmo-seconds", type=int, default=120, help="positive multiple of 5 (default 120)")
     parser.add_argument("--slg-seconds", type=int, default=180, help="positive multiple of 60 (default 180)")
     parser.add_argument("--mmo-entities", type=int, default=5000)
@@ -431,7 +440,7 @@ def main():
     for name, arm in plan["arms"].items():
         output = root / name
         try:
-            run_arm(wal, fixture, output, arm["argv"])
+            run_arm(wal, fixture, output, arm["argv"], btrfs_nocow=args.btrfs_nocow)
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
             write_json(output / "run-error.json", {"message": str(error)})
             print(f"{name}: {error}", file=sys.stderr, flush=True)

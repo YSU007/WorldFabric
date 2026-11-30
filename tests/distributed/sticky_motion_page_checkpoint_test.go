@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,12 +32,20 @@ func TestNativeCompactMotionCheckpointRestore(t *testing.T) {
 	if err != nil {
 		t.Skip("etcdutl is required to restore a real etcd snapshot")
 	}
+	t.Run("wire-v1", func(t *testing.T) { testNativeCompactMotionCheckpointRestore(t, etcdutl, 1) })
+	t.Run("guarded-wire-v2", func(t *testing.T) { testNativeCompactMotionCheckpointRestore(t, etcdutl, 2) })
+}
+
+func testNativeCompactMotionCheckpointRestore(t *testing.T, etcdutl string, wireVersion uint32) {
+	t.Helper()
+	guarded := wireVersion == 2
 	h := startHACluster(t, func(config *mesh.Config) {
 		config.DurableStickyOwnership = true
 		config.StickyMotionPages = true
 		config.ScopedWorkIndex = true
 		config.RevisionedWorkIndex = true
 		config.StickyMotionMarkerDelta = true
+		setGuardedMotionPageV2(config, guarded)
 	})
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -89,6 +98,18 @@ func TestNativeCompactMotionCheckpointRestore(t *testing.T) {
 		}
 		return value
 	}
+	requirePageWire := func(page authoritykv.Value) {
+		t.Helper()
+		if len(page.Data) < 4 || binary.BigEndian.Uint32(page.Data) != wireVersion {
+			t.Fatalf("physical page %q at revision %d did not use wire v%d", page.Key, page.Revision, wireVersion)
+		}
+	}
+	requireGuard := func(guard authoritykv.Value, revision int64) {
+		t.Helper()
+		if guard.Revision != revision || !bytes.Equal(guard.Data, []byte{1}) {
+			t.Fatalf("incorrect cohort guard for base revision %d: %+v", revision, guard)
+		}
+	}
 
 	sourceCluster := h.snapshotClusterID()
 	raw, store := open()
@@ -121,9 +142,19 @@ func TestNativeCompactMotionCheckpointRestore(t *testing.T) {
 	held := failoverRecord(t, h.ctx, store, mover.Entity)
 	prefix := "authority/" + base64.RawURLEncoding.EncodeToString([]byte(namespace)) + "/"
 	baseKey := prefix + fmt.Sprintf("motion-records/v1/%x", mover.Entity)
-	pageKey := prefix + "motion-pages/v1/" + base64.RawURLEncoding.EncodeToString([]byte(mover.Node)) +
-		fmt.Sprintf("/%x", (uint64(mover.Entity)-1)/128)
+	cohort := base64.RawURLEncoding.EncodeToString([]byte(mover.Node)) + fmt.Sprintf("/%x", (uint64(mover.Entity)-1)/128)
+	pageKey, guardKey := prefix+"motion-pages/v1/"+cohort, prefix+"motion-base-guards/v1/"+cohort
 	base, page := readRow(raw, baseKey), readRow(raw, pageKey)
+	requirePageWire(page)
+	snapshotRows := []authoritykv.Value{base, page}
+	if guarded {
+		guard := readRow(raw, guardKey)
+		requireGuard(guard, base.Revision)
+		if guard.LeaseID != 0 {
+			t.Fatalf("durable cohort guard unexpectedly uses lease %d", guard.LeaseID)
+		}
+		snapshotRows = append(snapshotRows, guard)
+	}
 	var physical authority.Record
 	if err := json.Unmarshal(base.Data, &physical); err != nil {
 		t.Fatal(err)
@@ -193,10 +224,13 @@ func TestNativeCompactMotionCheckpointRestore(t *testing.T) {
 	targetReceipts := h.readCheckpointReceipts(worldctl, "compact-restored-receipts.json", choices)
 	h.checkCheckpointReceipts(root, status, sourceReceipts, targetReceipts, 2, 1, true)
 	raw, store = open()
-	for _, original := range []authoritykv.Value{base, page} {
+	for _, original := range snapshotRows {
 		restored := readRow(raw, original.Key)
-		if restored.Revision != original.Revision || !bytes.Equal(restored.Data, original.Data) {
+		if restored.Revision != original.Revision || restored.LeaseID != original.LeaseID || !bytes.Equal(restored.Data, original.Data) {
 			t.Fatalf("restored physical key %s changed at revision %d: restored=%d", original.Key, original.Revision, restored.Revision)
+		}
+		if restored.Key == pageKey {
+			requirePageWire(restored)
 		}
 	}
 	restored := failoverRecord(t, h.ctx, store, mover.Entity)
@@ -248,6 +282,7 @@ func TestNativeCompactMotionCheckpointRestore(t *testing.T) {
 			return fmt.Errorf("timer settled but no newer page movement followed: row=%d base=%d page=%d",
 				state.Revision, currentBase.Revision, currentPage.Revision)
 		}
+		requirePageWire(currentPage)
 		resumed = state
 		return nil
 	})
@@ -289,6 +324,26 @@ func TestNativeCompactMotionCheckpointRestore(t *testing.T) {
 	if !fire.Found || fire.Outcome != authority.Applied || fire.Owner != mover.Node ||
 		fire.Epoch != mover.Epoch+1 || fire.Revision <= restored.Revision {
 		t.Fatalf("timer has no exact post-recovery settlement receipt: %+v", fire)
+	}
+	if guarded {
+		// Check the revision where the timer settled. The later spawn may
+		// have advanced this same physical cohort's guard.
+		probe := *h.authorityCluster
+		probe.store = h.members[0].clientURL
+		firedBase, found := historicalMotionPageKey(t, &probe, h.ctx, baseKey, fire.Revision)
+		var settled authority.Record
+		if !found || firedBase.Revision != fire.Revision || json.Unmarshal(firedBase.Data, &settled) != nil ||
+			settled.Authority != resumed.Authority || settled.Fencing != resumed.Fencing || len(settled.Timers) != 0 ||
+			settled.State.Version != fire.Version || settled.State.ViewVersion != fire.ViewVersion ||
+			string(settled.State.Components["arrival"].Data) != "settled" {
+			t.Fatalf("timer receipt did not share its restored authority base write: receipt=%+v base=%+v", fire, settled)
+		}
+		firedGuard, found := historicalMotionPageKey(t, &probe, h.ctx, guardKey, fire.Revision)
+		if !found {
+			t.Fatalf("timer settlement at revision %d has no cohort guard", fire.Revision)
+		}
+		requireGuard(firedGuard, fire.Revision)
+		t.Logf("wire v%d restored cohort guard=%d timer settlement cohort guard=%d", wireVersion, base.Revision, firedGuard.Revision)
 	}
 	settlements := 0
 	_, err = store.ReplayJournal(h.ctx, 0, func(entry authority.JournalEntry) error {

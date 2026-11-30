@@ -38,7 +38,7 @@ func testNativeStickyMotionPageStandby(t *testing.T, wireVersion uint32) {
 		config.DurableStickyOwnership = true
 		config.StickyMotionPages, config.StickyMotionMarkerDelta = true, true
 		config.ScopedWorkIndex, config.RevisionedWorkIndex = true, true
-		setGuardedMotionPageStandby(config, guarded)
+		setGuardedMotionPageV2(config, guarded)
 		config.CacheMaxAge = 35 * time.Millisecond
 		config.AdminToken = "compact-motion-standby-native-admin"
 	})
@@ -143,7 +143,7 @@ func testNativeStickyMotionPageStandby(t *testing.T, wireVersion uint32) {
 		binary := os.Getenv("DWE_TEST_PRE_STANDBY_COMPACT_WORLDD")
 		if guarded {
 			binary = c.world
-			setGuardedMotionPageStandby(&config, false)
+			setGuardedMotionPageV2(&config, false)
 		} else {
 			if binary == "" {
 				t.Skip("set DWE_TEST_PRE_STANDBY_COMPACT_WORLDD to a compact Worker built before standby support")
@@ -454,7 +454,7 @@ func testNativeStickyMotionPageStandby(t *testing.T, wireVersion uint32) {
 		promoted.Authority.Epoch, priorTravelerSeq, travelerStream.position, priorObserverSeq, observerStream.position, fresh.Revision)
 }
 
-func setGuardedMotionPageStandby(config *mesh.Config, enabled bool) {
+func setGuardedMotionPageV2(config *mesh.Config, enabled bool) {
 	config.DurableMotionAckVelocity = enabled
 	config.StickyMotionBaseHints = enabled
 	config.StickyMotionPageGuards = enabled

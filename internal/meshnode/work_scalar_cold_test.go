@@ -86,6 +86,7 @@ func TestWorkerScalarColdInventoryPreservesProjectionAndCosts(t *testing.T) {
 	if change.records[0].Revision != updated.Revision || string(change.records[0].State.Components["public"].Data) != "updated" {
 		t.Fatalf("changed marker did not read the materialized canonical row: %+v", change.records[0])
 	}
+	n.config.DurableSparseProjection = true
 	if err := n.tick(ctx); err != nil {
 		t.Fatal(err)
 	}

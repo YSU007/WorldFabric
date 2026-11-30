@@ -66,7 +66,7 @@ func (n *Node) installAt(snapshot authority.WorkSnapshot) error {
 		}
 	}
 	if n.config.DurableSparseProjection {
-		if handled, err := n.installSparseProjection(records, indexed, horizon); handled {
+		if handled, err := n.installSparseProjection(snapshot); handled {
 			return err
 		}
 	}

@@ -94,7 +94,7 @@ func TestSparseProjectionBudgetFallsBackBeforeMutation(t *testing.T) {
 		rows[i].State.Position.X = 1
 	}
 	n.projectionMu.Lock()
-	applied, err := n.installSparseProjection(rows, ids, 2)
+	applied, err := n.installSparseProjection(authority.WorkSnapshot{Records: rows, Indexed: ids, Revision: 2})
 	n.projectionMu.Unlock()
 	if err != nil || applied || n.scopeRevision != 0 || n.known[1].revision != 1 || n.projection.Load() != previous {
 		t.Fatalf("staging overflow partially installed a patch: handled=%t, err=%v", applied, err)

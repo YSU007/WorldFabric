@@ -14,13 +14,14 @@ const maxSparseProjectionRows = 1024
 
 // installSparseProjection requires projectionMu. It returns control to the
 // full publication when the change set does not fit the staging bound.
-func (n *Node) installSparseProjection(records []authority.Record, indexed []foundation.EntityID, horizon int64) (bool, error) {
+func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot) (bool, error) {
+	records, indexed, horizon := snapshot.Records, snapshot.Indexed, snapshot.Revision
 	previous := n.projection.Load()
 	if previous == nil || len(previous.replicas) == 0 {
 		return false, nil
 	}
 	pending := make(map[foundation.EntityID]knownProjection)
-	for _, record := range records {
+	for i, record := range records {
 		id := record.Authority.Entity
 		prior, staged := pending[id]
 		found := staged
@@ -47,7 +48,7 @@ func (n *Node) installSparseProjection(records []authority.Record, indexed []fou
 					return true, nil
 				}
 			} else {
-				view, err := record.State.PublicView()
+				view, err := snapshot.PublicViewAt(i)
 				if err != nil {
 					return true, err
 				}

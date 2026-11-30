@@ -10,6 +10,8 @@
 
 相同 Go 源码以普通 Btrfs 持久卷在开启 I/O 诊断后再次复测，十分钟完成 120/120 轮，输入和观察各 120,000 次，应用和 Tick 错误及超时隙均为零。最慢 Worker 为 19.807958 Hz，三个成员无慢 WAL 同步日志。数据已用两种方式验证。 [普通卷复测](../benchmark/phase-9-ordinary-volume-io.md)
 
+合并 AOI 建帧优化后，普通持久卷重复通过十分钟门槛。完整供给和原错误门槛均通过，最慢 Worker 为 19.883363 Hz。已用两种方式验证。 [最终普通卷复测](../benchmark/phase-9-ordinary-volume-io.md#合并-aoi-优化后的最终复测)
+
 同一发布候选在普通持久卷验证 1、2、4、8 Worker 的 MMO 和 SLG 等负载运行。20 Hz 的八组均通过固定供给和 18 Hz 成功 Tick 门槛。同构建的 10 Hz、30 Hz 随后各补验 1 和 8 Worker，共八组通过。每组应用错误为零。数据已用两种方式验证。 [20 Hz 等负载矩阵](../benchmark/phase-9-durable-scaling-matrix.md) · [10 Hz 与 30 Hz 补验](../benchmark/phase-9-durable-scaling-rates.md)
 
 PointTree 的中位选择降低 MMO AOI 建帧成本。百万实体进程内热点的四路并行候选完成全部固定轮次，应用错误及超时隙均为零。同并行度的逐层排序对照记录四轮超时隙。数据已用两种方式验证。网络、持久存储和物理节点扩展单独验收。 [AOI 大规模对照](../benchmark/phase-9-pointtree-frame.md)

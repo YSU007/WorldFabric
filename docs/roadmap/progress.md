@@ -2211,8 +2211,8 @@
 | Completed | 完成十万和百万实体的进程内 AOI 对照。百万实体的四路并行候选通过固定时隙。 |
 | Code Changes | PointTree 进行有界中位选择，预算耗尽时排序。新增同轴并列、坏枢轴和规模基准。 |
 | Architecture Decisions | 坐标和 EntityID 保持严格全序，维持树形、范围查询及结果隔离语义。 |
-| Test Results | 空间索引和 MMO Profile 定向竞态通过。 |
+| Test Results | 空间索引和 MMO Profile 定向竞态、全库短竞态及 `go vet` 通过。 |
 | Benchmark Results | 百万实体的四路候选完成 12/12 轮，应用错误和超时隙为零，累计返回 61,440,000 项。原索引同并行度超出时隙 4 轮。观察阶段 P99 下降 37.079974%。已用两种方式验证。 [AOI 证据](../benchmark/phase-9-pointtree-frame.md) |
 | Known Limitations | 样本使用同一进程的八个 Cell，60 秒固定供给。 |
 | Risks | 全世界共享帧的候选内存和网络成本随规模增长，须独立纳入持久部署压测。 |
-| Next Phase | 对最新合并构建执行原十分钟门槛。 |
+| Next Phase | 最新合并构建已复测通过原十分钟门槛，最慢 Worker 为 19.883363 Hz。目标物理故障域及持久大规模网络负载待单独测量。 [最终复测](../benchmark/phase-9-ordinary-volume-io.md#合并-aoi-优化后的最终复测) |

@@ -523,5 +523,345 @@
       "--linux-io-sample-ms",
       "1000"
     ]
+  },
+  "merged_pointtree_recheck": {
+    "capacity": {
+      "build": {
+        "commit": "9dec5ff174e0753fb7279468c4e3685466823bbc",
+        "sha256": {
+          "worldd": "50b76cebb2c628d937b29189303c00aeec47c56267abd7beec9e708f98d75db8",
+          "bot": "0b547274bf5096c6d9de5a4443fc254a413991514affbc081e909425f015d2c5",
+          "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+        },
+        "gomaxprocs": 4,
+        "fixture_goarch": "arm64",
+        "versions": {
+          "go": "go version go1.27.1 darwin/arm64",
+          "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+        },
+        "images": {
+          "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+          "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+          "ids": {
+            "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+            "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+          }
+        }
+      },
+      "gate": {
+        "exit": 0,
+        "minimum_hz": "18.0",
+        "below_minimum": [],
+        "reported_failures": []
+      },
+      "min_worker_hz": "19.88336329508441453036296313",
+      "max_start_lag_ns": 4675368,
+      "offer": {
+        "scenario": "mmo",
+        "backend": "mesh",
+        "distribution": "cross-all",
+        "simulation_mode": "hybrid",
+        "bounds": {
+          "Min": {
+            "X": 0,
+            "Y": 0
+          },
+          "Max": {
+            "X": 4096,
+            "Y": 4096
+          }
+        },
+        "chunk_size": 16,
+        "cells": 8,
+        "world_nodes": 8,
+        "ingress_endpoints": 8,
+        "entities_requested": 10000,
+        "entities_spawned": 10000,
+        "observers": 1000,
+        "movers": 1000,
+        "batch_aoi": true,
+        "aoi_limit": 512,
+        "parallelism": 16,
+        "seed": 42,
+        "tick_interval_ns": 50000000,
+        "round_interval_ns": 5000000000,
+        "rounds_requested": 120,
+        "rounds_completed": 120,
+        "duration_requested_ns": 600000000000,
+        "paced": true,
+        "round_schedule": {
+          "started": 120,
+          "missed": 0,
+          "interrupted": 0,
+          "overran_slot": 0
+        },
+        "operations": {
+          "input": {
+            "attempts": 120000,
+            "errors": 0
+          },
+          "observation_frame": {
+            "attempts": 120,
+            "errors": 0
+          },
+          "observe": {
+            "attempts": 120000,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 120,
+            "errors": 0
+          }
+        },
+        "duration_ns": 600000000000
+      },
+      "workers": {
+        "node-0": {
+          "successful_ticks": 11934,
+          "failed_ticks": 0,
+          "covered_ns": 599847402433,
+          "success_hz": "19.89505989622580555068274880"
+        },
+        "node-1": {
+          "successful_ticks": 11927,
+          "failed_ticks": 0,
+          "covered_ns": 599848215968,
+          "success_hz": "19.88336329508441453036296313"
+        },
+        "node-2": {
+          "successful_ticks": 11934,
+          "failed_ticks": 0,
+          "covered_ns": 599848334014,
+          "success_hz": "19.89502899864929789738969222"
+        },
+        "node-3": {
+          "successful_ticks": 11926,
+          "failed_ticks": 0,
+          "covered_ns": 599597336738,
+          "success_hz": "19.89001496384428391903815675"
+        },
+        "node-4": {
+          "successful_ticks": 11925,
+          "failed_ticks": 0,
+          "covered_ns": 599597565135,
+          "success_hz": "19.88833960210474529481429663"
+        },
+        "node-5": {
+          "successful_ticks": 11925,
+          "failed_ticks": 0,
+          "covered_ns": 599598548059,
+          "success_hz": "19.88830699907997423478464047"
+        },
+        "node-6": {
+          "successful_ticks": 11923,
+          "failed_ticks": 0,
+          "covered_ns": 599598503959,
+          "success_hz": "19.88497289648888765198794491"
+        },
+        "node-7": {
+          "successful_ticks": 11934,
+          "failed_ticks": 0,
+          "covered_ns": 599598045438,
+          "success_hz": "19.90333372631716940950512905"
+        }
+      },
+      "ops": {
+        "input": {
+          "attempts": 120000,
+          "errors": 0,
+          "successful_per_second": 200,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 43148019,
+            "p95": 60202185,
+            "p99": 68979889,
+            "p99_9": 106445038,
+            "max": 1544170905
+          }
+        },
+        "observation_frame": {
+          "attempts": 120,
+          "errors": 0,
+          "successful_per_second": "0.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 45726964,
+            "p95": 74638083,
+            "p99": 122466903,
+            "p99_9": 136698632,
+            "max": 136698632
+          }
+        },
+        "observe": {
+          "attempts": 120000,
+          "errors": 0,
+          "successful_per_second": 200,
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 59292,
+            "p95": 1638553,
+            "p99": 14105883,
+            "p99_9": 30371555,
+            "max": 47735132
+          }
+        },
+        "profile_tick": {
+          "attempts": 120,
+          "errors": 0,
+          "successful_per_second": "0.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 1416,
+            "p95": 4208,
+            "p99": 8667,
+            "p99_9": 30988,
+            "max": 30988
+          }
+        }
+      },
+      "input_round_phase_ns": {
+        "p50": 2458771439,
+        "p95": 2552307714,
+        "p99": 3074075326,
+        "p99_9": 3958081256,
+        "max": 3958081256
+      },
+      "hashes": {
+        "verified.json": "9bd59ca9fc9ad782132913d65a876a92ccd15b815d001e43ac6e8fd634d45693",
+        "capacity.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "storage-layout.json": "a703399f90665793da5d7355fde34e1ec08bafd05a47fe97ee7928a208f5c63d",
+        "command.json": "062d2e154e791044a0701c5210b7b6d802f026ced88eeddaf78da8e231837ae9",
+        "report.json": "5b684c30ecd1c076ca400b635ce2368da60286a30915d9efce2694f2b630e414",
+        "worker-ticks.jsonl": "f4c4f572fb8ef3fc19a6eeedbf373e11815f980428fb61735e7cea861cb89faa",
+        "resource-samples.jsonl": "40731759fd4bbef02d74791868cb17d2e390a942b5c537bf701ea0a94008b8d7",
+        "bot-schedule.json": "056221e68ad7af78916c5111c70cd75e66db8e5d62d135e5c6e1308c6971965c",
+        "worker-cadence.json": "dc4bdaf7f0c984b4951fecc626a0ff88e86a046803be39a8467fb776d61d6aa8",
+        "etcd-layout.json": "49f885b93598f42d6674eae0dfd0f5c573e8591507d8c1ec923edd2c741a1d03"
+      },
+      "latest_regression": {
+        "short_race_packages": 34,
+        "short_race_sha256": "504e9d7c077d8cc001ffa4bb4d72801b350f9914d8c2c722a659a14ed80325be",
+        "go_vet_passed": true,
+        "python_tests": 235,
+        "go_1_23_0_build_passed": true
+      }
+    },
+    "diagnostics": {
+      "io_observation": {
+        "status": "partial",
+        "profile": "mmo",
+        "scopes": {
+          "pressure": "linux_kernel",
+          "diskstats": "linux_kernel",
+          "cgroup": "shared_fixture_process_cgroup_v2"
+        },
+        "interval_ms": 1000,
+        "workload_started_unix_ns": 1796056883540284827,
+        "workload_ended_unix_ns": 1796057483540284827,
+        "marker_unix_ns": 1796056883540284827,
+        "coverage": {
+          "pressure": 0,
+          "diskstats": 599,
+          "cgroup": 0
+        },
+        "received": 599,
+        "in_window": 599,
+        "in_window_errors": 0,
+        "memory_budget_exhausted": false,
+        "file": "linux-io-samples.jsonl",
+        "samples_sha256": "6cb9132968d8fa3fc28066e0fb9a1ebcf553f958903316e723e6c536e069412d"
+      },
+      "sources_unavailable": [
+        [
+          "pressure",
+          "source not present",
+          599
+        ],
+        [
+          "cgroup",
+          "cgroup root is ambiguous",
+          599
+        ]
+      ],
+      "max_pressure": {
+        "some": null,
+        "full": null
+      },
+      "slow_wal": [
+        {
+          "member": "etcd-capacity-0",
+          "wal_sync_end_ns": 502776378173,
+          "duration_ns": 1407617022,
+          "guest_pressure_intervals": []
+        },
+        {
+          "member": "etcd-capacity-1",
+          "wal_sync_end_ns": 502792230173,
+          "duration_ns": 1421386713,
+          "guest_pressure_intervals": []
+        },
+        {
+          "member": "etcd-capacity-2",
+          "wal_sync_end_ns": 502792231173,
+          "duration_ns": 1421318006,
+          "guest_pressure_intervals": []
+        }
+      ],
+      "rounds_completed": 120,
+      "application_errors": 0,
+      "overruns": 0
+    },
+    "per_minute": [
+      {
+        "workload_ns": 60000000000,
+        "minimum_success_hz": "19.963871794535798",
+        "gate_failures": []
+      },
+      {
+        "workload_ns": 60000000000,
+        "minimum_success_hz": "19.986050729511238",
+        "gate_failures": []
+      },
+      {
+        "workload_ns": 60000000000,
+        "minimum_success_hz": "19.952702175253638",
+        "gate_failures": []
+      },
+      {
+        "workload_ns": 60000000000,
+        "minimum_success_hz": "19.997100779197872",
+        "gate_failures": []
+      },
+      {
+        "workload_ns": 60000000000,
+        "minimum_success_hz": "19.92139609994472",
+        "gate_failures": []
+      },
+      {
+        "workload_ns": 60000000000,
+        "minimum_success_hz": "19.84739731015923",
+        "gate_failures": []
+      },
+      {
+        "workload_ns": 60000000000,
+        "minimum_success_hz": "19.932625007100892",
+        "gate_failures": []
+      },
+      {
+        "workload_ns": 60000000000,
+        "minimum_success_hz": "19.764404861862385",
+        "gate_failures": []
+      },
+      {
+        "workload_ns": 60000000000,
+        "minimum_success_hz": "19.499538020278692",
+        "gate_failures": []
+      },
+      {
+        "workload_ns": 60000000000,
+        "minimum_success_hz": "19.915603980186397",
+        "gate_failures": []
+      }
+    ]
   }
 }

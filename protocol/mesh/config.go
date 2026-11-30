@@ -126,6 +126,8 @@ type Config struct {
 	StickyMotionGuardReuse bool `json:"sticky_motion_guard_reuse,omitempty"`
 	// StickyMotionTickVelocity admits guarded input into the durable motion commit.
 	StickyMotionTickVelocity bool `json:"sticky_motion_tick_velocity,omitempty"`
+	// StickyMotionGuardedRouteHint lets fenced writes try an older configured owner endpoint.
+	StickyMotionGuardedRouteHint bool `json:"sticky_motion_guarded_route_hint,omitempty"`
 	// StickyMotionBaseHints proves unchanged compact bases during each page sample.
 	StickyMotionBaseHints bool `json:"sticky_motion_base_hints,omitempty"`
 	// StickyMotionPrelockRead samples the compact work inventory before taking the motion lock.
@@ -258,6 +260,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionGuardReuse && (!c.StickyMotionPageGuards || !c.StickyMotionBaseHints) {
 		return nil, errors.New("sticky_motion_guard_reuse requires sticky_motion_page_guards and sticky_motion_base_hints")
+	}
+	if c.StickyMotionGuardedRouteHint && !c.DurableStickyOwnership {
+		return nil, errors.New("sticky_motion_guarded_route_hint requires durable_sticky_ownership")
 	}
 	if c.StickyMotionTickVelocity && !c.StickyMotionPageGuards {
 		return nil, errors.New("sticky_motion_tick_velocity requires sticky_motion_page_guards")

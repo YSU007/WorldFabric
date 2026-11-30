@@ -11,8 +11,9 @@ import (
 )
 
 const (
-	ownerHintSlots = 1024
-	ownerHintAge   = time.Second
+	ownerHintSlots       = 1024
+	ownerHintAge         = time.Second
+	guardedStickyHintAge = 30 * time.Second
 )
 
 type ownerHint struct {
@@ -43,9 +44,22 @@ func (r *Runtime) preferredOwner(id foundation.EntityID) int {
 }
 
 func (r *Runtime) cachedOwner(id foundation.EntityID) (int, bool) {
+	return r.ownerHintWithAge(id, ownerHintAge)
+}
+
+func (r *Runtime) cachedGuardedOwner(id foundation.EntityID) (int, bool) {
+	if r.stickyGuardRouteHint {
+		// An older hint only selects the first endpoint. The authenticated
+		// write still checks live authority and can explicitly reject it.
+		return r.ownerHintWithAge(id, guardedStickyHintAge)
+	}
+	return r.cachedOwner(id)
+}
+
+func (r *Runtime) ownerHintWithAge(id foundation.EntityID, limit time.Duration) (int, bool) {
 	if r.ownerHints != nil {
 		hint := r.ownerHints[id%ownerHintSlots].Load()
-		if hint != nil && hint.entity == id && time.Since(hint.readAt) <= ownerHintAge {
+		if hint != nil && hint.entity == id && time.Since(hint.readAt) <= limit {
 			return hint.endpoint, true
 		}
 	}

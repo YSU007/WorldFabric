@@ -22,16 +22,17 @@ import (
 var ErrUnavailable = profile.ErrUnavailable
 
 type Runtime struct {
-	world       foundation.WorldID
-	space       foundation.SpaceID
-	endpoints   []string
-	internal    string
-	clientKey   string
-	client      *http.Client
-	ownerHints  *ownerHintCache
-	guardClient *http.Client
-	guardRetry  []atomic.Int64
-	relayRetry  []atomic.Int64
+	world                foundation.WorldID
+	space                foundation.SpaceID
+	endpoints            []string
+	internal             string
+	clientKey            string
+	client               *http.Client
+	ownerHints           *ownerHintCache
+	stickyGuardRouteHint bool
+	guardClient          *http.Client
+	guardRetry           []atomic.Int64
+	relayRetry           []atomic.Int64
 }
 
 var (
@@ -59,7 +60,8 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 		world: config.World, space: config.Space,
 		endpoints: slices.Clone(endpoints), internal: config.Secret, clientKey: config.ClientToken, client: client,
 		ownerHints: new(ownerHintCache), guardClient: &guardClient,
-		guardRetry: make([]atomic.Int64, len(endpoints)), relayRetry: make([]atomic.Int64, len(endpoints)),
+		stickyGuardRouteHint: config.StickyMotionGuardedRouteHint && config.DurableStickyOwnership,
+		guardRetry:           make([]atomic.Int64, len(endpoints)), relayRetry: make([]atomic.Int64, len(endpoints)),
 	}, nil
 }
 
@@ -115,7 +117,7 @@ func (r *Runtime) Apply(ctx context.Context, id string, command entity.Command) 
 }
 
 func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command entity.Command, condition entity.PublicUintCondition) (bool, error) {
-	index, cached := r.cachedOwner(command.Target)
+	index, cached := r.cachedGuardedOwner(command.Target)
 	var route guardedVelocityRoute
 	if cached {
 		route = guardedVelocityRoute{endpoint: index}

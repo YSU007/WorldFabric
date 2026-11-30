@@ -40,6 +40,8 @@ def make_plan(args, wal):
     first.extend(("--process-sample-ms", "2000"))
     if args.mmo_marker_watch:
         first.append("--sticky-motion-marker-watch")
+    if args.mmo_large_page_guard_batch:
+        first.append("--sticky-motion-large-page-guard-batch")
     second = wal.slg_capacity_args(
         "intermediate", event_work_marker_delta=True, event_timer_work_cache=True,
         event_settled_work_cache=True, event_work_marker_watch=True, event_anchored_plans=True,
@@ -161,7 +163,8 @@ def verify_arm(root, name, arm, build, verify, schedules):
                "compare_motion_pages",
                "sticky_motion_pages", "sticky_motion_base_hints", "sticky_motion_page_guards",
                "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse", "sticky_motion_guarded_route_hint",
-               "sticky_motion_tick_velocity", "sticky_motion_guard_reuse_rebase", "event_work_marker_delta",
+               "sticky_motion_tick_velocity", "sticky_motion_guard_reuse_rebase", "sticky_motion_large_page_guard_batch",
+               "event_work_marker_delta",
                "event_timer_work_cache", "event_settled_work_cache", "event_work_marker_watch",
                "event_anchored_plans", "event_deadline_work_index", "durable_event_timer_transfer",
                "durable_event_timer_activation")
@@ -269,6 +272,7 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-parallelism", type=int, default=16)
     parser.add_argument("--mmo-motion-storage", choices=("canonical", "guarded-v2"), default="canonical")
     parser.add_argument("--mmo-marker-watch", action="store_true")
+    parser.add_argument("--mmo-large-page-guard-batch", action="store_true")
     parser.add_argument("--mmo-work-cache-rows", type=int, default=0,
                         help="runtime work cache row bound, 0 uses the existing default")
     parser.add_argument("--mmo-setup-budget-seconds", type=int, default=180,
@@ -300,6 +304,8 @@ def main():
             and 1 <= args.mmo_parallelism <= 256 and args.mmo_setup_budget_seconds >= 1
             and 0 <= args.mmo_work_cache_rows <= 16_384):
         parser.error("MMO requires valid entity, mover, observer, parallelism and setup counts")
+    if args.mmo_large_page_guard_batch and (args.mmo_motion_storage != "guarded-v2" or "mmo" not in args.profiles):
+        parser.error("--mmo-large-page-guard-batch requires MMO with guarded-v2 motion storage")
     source = args.source.resolve(strict=True)
     sys.path.insert(0, str(source / "tools"))
     import wal_media_experiment as wal

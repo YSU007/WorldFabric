@@ -40,6 +40,15 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertNotIn("--sticky-motion-marker-prefetch", args)
         self.assertEqual(dict(zip(args, args[1:]))["--entities"], "100000")
 
+    def test_large_guard_batches_are_explicit_and_preserve_gates(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2")
+        regular = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-large-page-guard-batch")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-large-page-guard-batch"
+        self.assertNotIn(flag, regular)
+        self.assertIn(flag, candidate)
+        self.assertEqual([arg for arg in candidate if arg != flag], regular)
+
     def test_variation_is_limited_to_worker_count_at_each_offer(self):
         arms = self.plan()
         self.assertEqual(len(arms), 24)

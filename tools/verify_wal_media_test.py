@@ -251,6 +251,55 @@ class StickyMMOCapacityTests(unittest.TestCase):
                                                ('attempted_reads', 'fallback_reads', 'reused_rows'))
         self.assertEqual(result, {'attempted_reads': 80, 'fallback_reads': 1, 'reused_rows': 1005})
 
+    def test_compact_read_treatments_are_independently_selected_and_verified(self):
+        settings = dict(durable_sticky_ownership=True, compare_motion_pages=True, sticky_motion_pages=True,
+                        sticky_motion_marker_delta=True, sticky_motion_base_hints=True)
+        baseline = driver.mmo_capacity_args(MODE, **settings)
+        report = {k: v for k, v in settings.items() if k != 'durable_sticky_ownership'}
+        for policy, verifier_option in (('sticky_motion_compact_read_fusion', 'compact_fusion'),
+                                        ('sticky_motion_prelock_read', 'prelock_read')):
+            with self.subTest(policy=policy):
+                treatment = driver.mmo_capacity_args(MODE, **settings, **{policy: True})
+                self.assertEqual(treatment, [*baseline, '--' + policy.replace('_', '-')])
+                kwargs = dict(compare_motion_pages=True, sticky_motion_pages=True, marker_delta=True,
+                              base_hints=True, **{verifier_option: True})
+                actual = {**report, policy: True}
+                verify.check_cross_10k_command(treatment, {}, actual, True, **kwargs)
+                with self.assertRaisesRegex(ValueError, 'compact'):
+                    verify.check_cross_10k_command(treatment, {}, {**actual, policy: 1}, True, **kwargs)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_cross_10k_command(baseline, {}, actual, True, **kwargs)
+        with self.assertRaisesRegex(ValueError, 'requires --sticky-motion-base-hints'):
+            driver.mmo_capacity_args(MODE, sticky_motion_compact_read_fusion=True,
+                                     **{**settings, 'sticky_motion_base_hints': False})
+        with self.assertRaisesRegex(ValueError, 'requires --sticky-motion-pages'):
+            driver.mmo_capacity_args(MODE, durable_sticky_ownership=True, sticky_motion_prelock_read=True)
+
+    def test_compact_read_treatment_counters(self):
+        tick = ['dwe_world_ticks_total 99', 'dwe_world_tick_failures_total 1']
+        phases = ('read', 'adopted', 'fallback', 'hold')
+        counts = ('attempted', 'used', 'fallback')
+
+        def sample(step):
+            base = 'dwe_world_sticky_motion_prelock_seconds'
+            lines = [f'{base}_{part}{{phase="{phase}"}} {value + step}'
+                     for phase, count in zip(phases, (11, 7, 4, 12))
+                     for part, value in (('count', count), ('sum', 0.5))]
+            fusion = 'dwe_world_work_tick_compact_read_fusion_total'
+            lines.extend(f'{fusion}{{outcome="{outcome}"}} {value + step}'
+                         for outcome, value in zip(counts, (11, 9, 2)))
+            return _worker_metrics('\n'.join(tick + lines).encode())
+
+        before, after = sample(0), sample(2)
+        self.assertEqual(verify.optional_motion_samples([before, after], 'node-0', 'compact_read_fusion', counts),
+                         dict.fromkeys(counts, 2))
+        self.assertEqual(verify.compact_prelock_samples([before, after], 'node-0'), dict.fromkeys(phases, 2))
+        with self.assertRaisesRegex(ValueError, 'reset'):
+            verify.compact_prelock_samples([after, before], 'node-0')
+        after['sticky_motion_prelock']['adopted'] = None
+        with self.assertRaisesRegex(ValueError, 'invalid compact prelock'):
+            verify.compact_prelock_samples([before, after], 'node-0')
+
     def test_motion_page_report_is_typed_and_required_in_both_arms(self):
         args = Namespace(world_size=64, chunk_size=16, tick_hz=20, compare_motion_pages=True)
         for wanted in (False, True):

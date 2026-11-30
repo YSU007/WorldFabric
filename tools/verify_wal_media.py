@@ -114,6 +114,20 @@ def motion_prefetch_samples(selected, worker):
                                    ('attempted_reads', 'requested_rows', 'reused_rows'), 'motion prefetch')
 
 
+def compact_prelock_samples(selected, worker):
+    phases = ('read', 'adopted', 'fallback', 'hold')
+    groups = [row.get('sticky_motion_prelock') for row in selected]
+    if all(group is None for group in groups):
+        return {phase: 0 for phase in phases}
+    for group in groups:
+        require(isinstance(group, dict) and all(
+            isinstance(group.get(phase), dict) and type(group[phase].get('count')) is int and group[phase]['count'] >= 0
+            for phase in phases
+        ), f'{worker} missing or invalid compact prelock histogram')
+    return {phase: delta([group[phase]['count'] for group in groups], f'{worker} prelock {phase}')
+            for phase in phases}
+
+
 def worker_samples(capacity, start, end, cadence, worker_count, *, verify_handoffs=False):
     recorded = cadence['workers']
     expected = {f'node-{i}' for i in range(worker_count)}
@@ -184,9 +198,7 @@ def worker_samples(capacity, start, end, cadence, worker_count, *, verify_handof
             fusion = optional_motion_samples(selected, worker, 'compact_read_fusion', ('attempted', 'used', 'fallback'))
             if fusion['attempted']:
                 stats[worker]['compact_read_fusion'] = fusion
-            prelock = {phase: delta([row.get('sticky_motion_prelock', {}).get(phase, {}).get('count', 0)
-                                     for row in selected], f'{worker} prelock {phase}')
-                       for phase in ('read', 'adopted', 'fallback', 'hold')}
+            prelock = compact_prelock_samples(selected, worker)
             if prelock['read']:
                 stats[worker]['compact_prelock'] = prelock
     return stats

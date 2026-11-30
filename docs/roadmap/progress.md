@@ -2346,3 +2346,16 @@
 | Known Limitations | 两项优化在同一窗口启用。单次共享存储样本无法分离各自收益。 |
 | Risks | 长窗末段的存储事务超时仍会影响 Tick 与输入。 |
 | Next Phase | 同一二进制按单因子对照调整 etcd 物理压缩批大小。 |
+
+## Phase 9 十万实体 MMO 压缩批大小对照
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 同一减写二进制完成普通 Btrfs 的 600 秒单因子对照，容量仍未通过。 |
+| Code Changes | 矩阵支持显式 etcd 压缩批大小，并复核每个投票进程的实际启动参数。 |
+| Architecture Decisions | 保留 30 秒保留期、fsync 和固定供给。夹具记录实际容量脚本哈希。 |
+| Test Results | 容量、etcd 实际启动参数和夹具核验测试通过。 |
+| Benchmark Results | 120/120 轮，各 600,000 次输入和观察，零应用及 Tick 错误，最慢 Worker 16.484297 Hz，9 轮超时隙。数据已用两种方式验证。 [单因子对照](../benchmark/phase-9-durable-mmo-100k.md#同一减写构建的-etcd-压缩批大小对照) |
+| Known Limitations | 单物理宿主，默认组与调整组各运行一次。 |
+| Risks | 后段节拍低于门槛，存储写入压力仍在。 |
+| Next Phase | 在相同压缩批大小及供给下验证 V3 无损运动页。 |

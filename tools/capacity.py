@@ -91,6 +91,8 @@ def is_standard_cross_10k(args):
 
 
 def validate_motion_page_arguments(args):
+    if getattr(args, "sticky_motion_base_hints", False) and not (args.sticky_motion_pages and args.sticky_motion_marker_delta):
+        raise ValueError("--sticky-motion-base-hints requires --sticky-motion-pages and --sticky-motion-marker-delta")
     if args.sticky_motion_pages and not args.compare_motion_pages:
         raise ValueError("--sticky-motion-pages requires --compare-motion-pages")
     if not args.compare_motion_pages:
@@ -112,7 +114,10 @@ def validate_motion_page_arguments(args):
 def motion_page_report(args, settings):
     if not getattr(args, "compare_motion_pages", False):
         return {}
-    return {"compare_motion_pages": True, "sticky_motion_pages": settings.get("sticky_motion_pages", False)}
+    report = {"compare_motion_pages": True, "sticky_motion_pages": settings.get("sticky_motion_pages", False)}
+    if settings.get("sticky_motion_base_hints"):
+        report["sticky_motion_base_hints"] = True
+    return report
 
 
 def mesh_config(count, scenario, args):
@@ -140,6 +145,8 @@ def mesh_config(count, scenario, args):
     if scenario == "mmo":
         if getattr(args, "sticky_motion_pages", False):
             config["sticky_motion_pages"] = True
+        if getattr(args, "sticky_motion_base_hints", False):
+            config["sticky_motion_base_hints"] = True
         if getattr(args, "sticky_motion_marker_delta", False):
             config["sticky_motion_marker_delta"] = True
         if getattr(args, "sticky_motion_marker_prefetch", False):
@@ -496,6 +503,8 @@ def main():
                         help="keep authority assigned to the initial Worker during movement")
     parser.add_argument("--sticky-motion-marker-delta", action="store_true",
                         help="prove fixed-ownership MMO motion markers from a bounded delta")
+    parser.add_argument("--sticky-motion-base-hints", action="store_true",
+                        help="prove unchanged physical bases when sampling compact motion pages")
     parser.add_argument("--sticky-motion-marker-prefetch", action="store_true",
                         help="read bounded canonical rows in the fixed-ownership marker delta transaction")
     parser.add_argument("--compare-motion-pages", action="store_true",

@@ -227,6 +227,30 @@ class StickyMMOCapacityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'requires --mode durable-cross-10k'):
             driver.mmo_capacity_args('formal', setup_budget_seconds=240)
 
+    def test_compact_base_hints_are_selected_and_verified_explicitly(self):
+        settings = dict(durable_sticky_ownership=True, compare_motion_pages=True, sticky_motion_pages=True,
+                        sticky_motion_marker_delta=True)
+        normal = driver.mmo_capacity_args(MODE, **settings)
+        hinted = driver.mmo_capacity_args(MODE, sticky_motion_base_hints=True, **settings)
+        self.assertEqual(hinted, [*normal, '--sticky-motion-base-hints'])
+        report = dict(compare_motion_pages=True, sticky_motion_pages=True, sticky_motion_marker_delta=True,
+                      sticky_motion_base_hints=True)
+        verify.check_cross_10k_command(hinted, {}, report, True, compare_motion_pages=True, sticky_motion_pages=True,
+                                       marker_delta=True, base_hints=True)
+        with self.assertRaisesRegex(ValueError, 'compact base hint mode'):
+            verify.check_cross_10k_command(hinted, {}, report, True, compare_motion_pages=True, sticky_motion_pages=True,
+                                           marker_delta=True)
+        with self.assertRaisesRegex(ValueError, 'requires --sticky-motion-pages'):
+            driver.mmo_capacity_args(MODE, sticky_motion_base_hints=True, durable_sticky_ownership=True)
+        suffix = "dwe_world_work_tick_compact_base_hint_total"
+        lines = ['dwe_world_ticks_total 5', 'dwe_world_tick_failures_total 0',
+                 f'{suffix}{{kind="attempted_reads"}} 80', f'{suffix}{{kind="fallback_reads"}} 1',
+                 f'{suffix}{{kind="reused_rows"}} 1005']
+        samples = [_worker_metrics(('\n'.join(lines[:2]) + '\n').encode()), _worker_metrics('\n'.join(lines).encode())]
+        result = verify.optional_motion_samples(samples, 'node-0', 'work_tick_compact_base_hints',
+                                               ('attempted_reads', 'fallback_reads', 'reused_rows'))
+        self.assertEqual(result, {'attempted_reads': 80, 'fallback_reads': 1, 'reused_rows': 1005})
+
     def test_motion_page_report_is_typed_and_required_in_both_arms(self):
         args = Namespace(world_size=64, chunk_size=16, tick_hz=20, compare_motion_pages=True)
         for wanted in (False, True):

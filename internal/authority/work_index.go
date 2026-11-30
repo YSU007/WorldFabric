@@ -479,6 +479,9 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	if next != nil {
 		w.publishCache(next)
+		if compactSticky && tickTopology.compactGuardRebase && clusterID != 0 {
+			tickTopology.compactGuardSample = compactGuardSample{index: w, cache: next}
+		}
 		if next.timerProofs {
 			stats.TimerRowsCached = next.timerRows
 		}

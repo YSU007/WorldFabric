@@ -94,10 +94,11 @@ type MotionWriter struct {
 	hinted        *WorkIndex
 	hintFloor     int64
 
-	compactMu      sync.Mutex
-	compactTail    motionPageValue
-	compactRead    readWorkBatch
-	compactLineage *stickyWorkLineage
+	compactMu          sync.Mutex
+	compactTail        motionPageValue
+	compactRead        readWorkBatch
+	compactLineage     *stickyWorkLineage
+	compactGuardSample compactGuardSample
 }
 
 // TopologyRevision is the topology key revision fenced by every motion write.

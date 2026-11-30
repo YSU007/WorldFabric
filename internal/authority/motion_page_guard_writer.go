@@ -74,6 +74,10 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 	pages := make(map[string]motionGuardWritePage)
 	results := make([]Record, len(records))
 	var writes []authoritykv.Write
+	var baseWrites []compactGuardBaseWrite
+	if w.compactGuardSample.cache != nil && len(inputs) != 0 {
+		baseWrites = make([]compactGuardBaseWrite, 0, len(inputs))
+	}
 	matched := 0
 	var previous foundation.EntityID
 	for i, expected := range records {
@@ -129,6 +133,11 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 				return nil, false, nil
 			}
 			writes = append(writes, receipt, authoritykv.Write{Key: sample.physicalBase.Key, Data: body})
+			if baseWrites != nil {
+				baseWrites = append(baseWrites, compactGuardBaseWrite{
+					index: i, priorGuard: page.baseGuard.Revision, size: len(sample.physicalBase.Key) + len(body),
+				})
+			}
 			current.baseChanged = true
 			result = next
 			matched++
@@ -179,6 +188,9 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 		tail.baseGuard.Revision = revision
 	}
 	w.compactTail = tail.motionPageValue
+	if len(baseWrites) != 0 {
+		w.compactGuardSample.rebase(revision, results, baseWrites)
+	}
 	for i, result := range results {
 		result.Revision = revision
 		if _, input := pending[result.Authority.Entity]; remember != nil && !input {

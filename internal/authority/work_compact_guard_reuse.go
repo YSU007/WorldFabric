@@ -17,29 +17,35 @@ type compactGuardBases struct {
 }
 
 type compactGuardBase struct {
-	record Record
-	guard  int64
-	size   int
+	record  Record
+	guard   int64
+	size    int
+	rebased bool
 }
 
 func (c *compactGuardBases) remember(base Record, size int, guard int64) {
+	c.rememberEntry(compactGuardBase{record: base, guard: guard, size: size})
+}
+
+func (c *compactGuardBases) rememberEntry(entry compactGuardBase) {
+	base := entry.record
 	id := base.Authority.Entity
 	if identity(base.Authority) != c.actor || !supportsCompactMotion(base) || base.Migration != nil ||
-		len(base.Timers) != 0 || guard < base.Revision || base.Revision <= 0 {
+		len(base.Timers) != 0 || entry.guard < base.Revision || base.Revision <= 0 {
 		return
 	}
 	previous, exists := c.rows[id]
-	if exists && previous.guard >= guard {
+	if exists && previous.guard >= entry.guard {
 		return
 	}
-	if (!exists && len(c.rows) >= maxCompactBaseHints) || size > maxCompactBaseBytes-c.bytes+previous.size {
+	if (!exists && len(c.rows) >= maxCompactBaseHints) || entry.size > maxCompactBaseBytes-c.bytes+previous.size {
 		return
 	}
 	if c.rows == nil {
 		c.rows = make(map[foundation.EntityID]compactGuardBase)
 	}
-	c.rows[id] = compactGuardBase{record: base, guard: guard, size: size}
-	c.bytes += size - previous.size
+	c.rows[id] = entry
+	c.bytes += entry.size - previous.size
 }
 
 // Plan one pair of exact keys per cached cohort. The marker reader may
@@ -125,7 +131,10 @@ func (s *Store) reuseCompactGuardBases(result *WorkSnapshot, exact []int, old, n
 			record.tickBase.physicalBase = authoritykv.Check{Key: pages.physicalRecordKey(key), Revision: base.record.Revision}
 			record.tickBase.compactPage = page
 			result.Records[index] = record
-			next.compactGuardBases.remember(base.record, base.size, base.guard)
+			next.compactGuardBases.rememberEntry(base)
+			if base.rebased {
+				stats.CompactGuardReuseRebasedRows++
+			}
 		}
 		stats.CompactGuardReuseRows += len(cohort)
 	}

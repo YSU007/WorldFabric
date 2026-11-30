@@ -28,6 +28,8 @@ type WorkTickTopology struct {
 	compactBaseHints     bool
 	compactReadFusion    bool
 	compactGuardReuse    bool
+	compactGuardRebase   bool
+	compactGuardSample   compactGuardSample
 }
 
 // WorkTickSampleStats describes one revisioned work sample, including failed reads.
@@ -78,6 +80,7 @@ type WorkTickSampleStats struct {
 
 	CompactGuardReuseAttempts    int
 	CompactGuardReuseRows        int
+	CompactGuardReuseRebasedRows int
 	CompactGuardReuseMissRows    int
 	CompactGuardReuseFullSamples int
 
@@ -174,11 +177,21 @@ func (w *WorkIndex) ListForCompactMotionBaseHints(ctx context.Context, actor mes
 // ListForCompactMotionGuardReuse proves cached bases with current cohort
 // guards and obtains fresh pages, markers and controls in the same read.
 func (w *WorkIndex) ListForCompactMotionGuardReuse(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	return w.listForCompactMotionGuardReuse(ctx, actor, false)
+}
+
+// ListForCompactMotionGuardReuseWithRebase also admits the resulting motion
+// writer to refresh its sampled base cache after a confirmed mixed commit.
+func (w *WorkIndex) ListForCompactMotionGuardReuseWithRebase(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	return w.listForCompactMotionGuardReuse(ctx, actor, true)
+}
+
+func (w *WorkIndex) listForCompactMotionGuardReuse(ctx context.Context, actor mesh.Identity, rebase bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
 	if w.store.motionPages == nil || w.store.motionPages.baseGuardPrefix == "" || !w.revisioned || w.timerRevisioned {
 		return WorkSnapshot{}, nil, WorkTickSampleStats{}, ErrWorkIndexBackend
 	}
 	return w.sampleWorkTick(ctx, &WorkTickTopology{store: w.store, actor: actor,
-		stickyMarkerDelta: true, compactBaseHints: true, compactGuardReuse: true}, true)
+		stickyMarkerDelta: true, compactBaseHints: true, compactGuardReuse: true, compactGuardRebase: rebase}, true)
 }
 
 // ListForCompactMotionReadFusion combines the marker proof and the first
@@ -242,6 +255,7 @@ func (p *WorkTickTopology) Topology(ctx context.Context, withMotion bool) (Topol
 	if withMotion {
 		topology, writer, err := p.store.prepareMotionFromRead(ctx, p.actor, p.reads.get)
 		if err == nil {
+			writer.compactGuardSample = p.compactGuardSample
 			if p.hinted != nil {
 				writer.hinted = p.hinted
 				writer.hintFloor = p.revision

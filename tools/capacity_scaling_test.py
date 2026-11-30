@@ -49,6 +49,15 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertIn(flag, candidate)
         self.assertEqual([arg for arg in candidate if arg != flag], regular)
 
+    def test_wide_physical_pages_and_sparse_publication_preserve_gates(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch")
+        regular = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-wide-pages", "--mmo-sparse-projection")["mmo-20hz-8"]["argv"]
+        added = {"--sticky-motion-wide-pages", "--durable-sparse-projection"}
+        self.assertTrue(added.issubset(candidate))
+        self.assertEqual([arg for arg in candidate if arg not in added], regular)
+
     def test_variation_is_limited_to_worker_count_at_each_offer(self):
         arms = self.plan()
         self.assertEqual(len(arms), 24)

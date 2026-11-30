@@ -42,6 +42,10 @@ def make_plan(args, wal):
         first.append("--sticky-motion-marker-watch")
     if args.mmo_large_page_guard_batch:
         first.append("--sticky-motion-large-page-guard-batch")
+    if args.mmo_sparse_projection:
+        first.append("--durable-sparse-projection")
+    if args.mmo_wide_pages:
+        first.append("--sticky-motion-wide-pages")
     second = wal.slg_capacity_args(
         "intermediate", event_work_marker_delta=True, event_timer_work_cache=True,
         event_settled_work_cache=True, event_work_marker_watch=True, event_anchored_plans=True,
@@ -164,6 +168,7 @@ def verify_arm(root, name, arm, build, verify, schedules):
                "sticky_motion_pages", "sticky_motion_base_hints", "sticky_motion_page_guards",
                "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse", "sticky_motion_guarded_route_hint",
                "sticky_motion_tick_velocity", "sticky_motion_guard_reuse_rebase", "sticky_motion_large_page_guard_batch",
+               "durable_sparse_projection", "sticky_motion_wide_pages",
                "event_work_marker_delta",
                "event_timer_work_cache", "event_settled_work_cache", "event_work_marker_watch",
                "event_anchored_plans", "event_deadline_work_index", "durable_event_timer_transfer",
@@ -273,6 +278,8 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-motion-storage", choices=("canonical", "guarded-v2"), default="canonical")
     parser.add_argument("--mmo-marker-watch", action="store_true")
     parser.add_argument("--mmo-large-page-guard-batch", action="store_true")
+    parser.add_argument("--mmo-sparse-projection", action="store_true")
+    parser.add_argument("--mmo-wide-pages", action="store_true")
     parser.add_argument("--mmo-work-cache-rows", type=int, default=0,
                         help="runtime work cache row bound, 0 uses the existing default")
     parser.add_argument("--mmo-setup-budget-seconds", type=int, default=180,
@@ -306,6 +313,10 @@ def main():
         parser.error("MMO requires valid entity, mover, observer, parallelism and setup counts")
     if args.mmo_large_page_guard_batch and (args.mmo_motion_storage != "guarded-v2" or "mmo" not in args.profiles):
         parser.error("--mmo-large-page-guard-batch requires MMO with guarded-v2 motion storage")
+    if args.mmo_wide_pages and not args.mmo_large_page_guard_batch:
+        parser.error("--mmo-wide-pages requires --mmo-large-page-guard-batch")
+    if args.mmo_sparse_projection and "mmo" not in args.profiles:
+        parser.error("--mmo-sparse-projection requires an MMO arm")
     source = args.source.resolve(strict=True)
     sys.path.insert(0, str(source / "tools"))
     import wal_media_experiment as wal

@@ -117,6 +117,8 @@ def validate_motion_page_arguments(args):
         raise ValueError("--sticky-motion-page-wire-v2 requires --sticky-motion-page-guards")
     if getattr(args, "sticky_motion_large_page_guard_batch", False) and not getattr(args, "sticky_motion_page_wire_v2", False):
         raise ValueError("--sticky-motion-large-page-guard-batch requires --sticky-motion-page-wire-v2")
+    if getattr(args, "sticky_motion_wide_pages", False) and not getattr(args, "sticky_motion_large_page_guard_batch", False):
+        raise ValueError("--sticky-motion-wide-pages requires --sticky-motion-large-page-guard-batch")
     guard_reuse = getattr(args, "sticky_motion_guard_reuse", False)
     if guard_reuse and not (
             page_guards and getattr(args, "sticky_motion_base_hints", False)):
@@ -161,7 +163,7 @@ def motion_page_report(args, settings):
     for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read",
                    "sticky_motion_page_guards", "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse",
                    "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
-                   "sticky_motion_large_page_guard_batch"):
+                   "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages"):
         if settings.get(policy):
             report[policy] = True
     if TICK_VELOCITY_WAIT_FIELD in settings:
@@ -191,13 +193,15 @@ def mesh_config(count, scenario, args):
     }
     if getattr(args, "durable_sticky_ownership", False):
         config["durable_sticky_ownership"] = True
+    if getattr(args, "durable_sparse_projection", False):
+        config["durable_sparse_projection"] = True
     if scenario == "mmo":
         if getattr(args, "sticky_motion_pages", False):
             config["sticky_motion_pages"] = True
         for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read",
                        "sticky_motion_page_guards", "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse",
                        "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
-                   "sticky_motion_large_page_guard_batch"):
+                       "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages"):
             if getattr(args, policy, False):
                 config[policy] = True
         wait_ns = tick_velocity_max_wait_ns(getattr(args, "sticky_motion_tick_velocity", False),
@@ -469,6 +473,8 @@ def run_case(args, scenario, workers, binaries):
                     report["durable_motion_ack_velocity"] = True
                 if settings.get("durable_sticky_ownership"):
                     report["durable_sticky_ownership"] = True
+                if settings.get("durable_sparse_projection"):
+                    report["durable_sparse_projection"] = True
                 if settings.get("sticky_motion_marker_delta"):
                     report["sticky_motion_marker_delta"] = True
                 if settings.get("sticky_motion_marker_watch"):
@@ -480,7 +486,8 @@ def run_case(args, scenario, workers, binaries):
                 if timed_out or motion_settings or any(key in settings for key in (
                         "hybrid_event_interval", "work_cache_rows", "event_work_marker_delta",
                         "durable_event_timer_transfer", "event_anchored_plans", "etcd_leader_read_preference",
-                        "durable_sticky_ownership", "durable_motion_ack_velocity", "sticky_motion_marker_delta",
+                        "durable_sticky_ownership", "durable_motion_ack_velocity", "durable_sparse_projection",
+                        "sticky_motion_marker_delta",
                         "sticky_motion_marker_prefetch", "sticky_motion_marker_watch")):
                     (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
@@ -583,6 +590,10 @@ def main():
                         help="compare motion page guards in the compact motion treatment")
     parser.add_argument("--sticky-motion-page-wire-v2", action="store_true",
                         help="encode new guarded motion pages with the compact v2 wire format")
+    parser.add_argument("--durable-sparse-projection", action="store_true",
+                        help="publish bounded patches of changed durable replicas")
+    parser.add_argument("--sticky-motion-wide-pages", action="store_true",
+                        help="provision guarded V2 pages with larger physical cohorts")
     parser.add_argument("--sticky-motion-large-page-guard-batch", action="store_true",
                         help="group guarded V2 motion cohorts within the transaction budget")
     parser.add_argument("--sticky-motion-guard-reuse", action="store_true",
@@ -662,6 +673,8 @@ def main():
         parser.error("--sticky-motion-marker-prefetch requires --sticky-motion-marker-delta")
     if args.sticky_motion_marker_watch and ("mmo" not in args.scenarios or not args.sticky_motion_marker_delta):
         parser.error("--sticky-motion-marker-watch requires MMO and --sticky-motion-marker-delta")
+    if args.durable_sparse_projection and not args.revisioned_work_index:
+        parser.error("--durable-sparse-projection requires --revisioned-work-index")
     if not 0 <= args.work_cache_rows <= 16384 or (args.work_cache_rows and not args.revisioned_work_index):
         parser.error("--work-cache-rows must be zero or 1–16384 with --revisioned-work-index")
     if args.event_work_marker_delta and ("slg" not in args.scenarios or not args.revisioned_work_index):

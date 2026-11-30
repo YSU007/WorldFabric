@@ -203,8 +203,11 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		prior = w.cached.Load()
 		fused, err = w.readFusedWork(ctx, prefix, tickTopology, prior, stats)
 		if err == nil && fused.revision == 0 && stickyBase != nil && prior != nil &&
-			prior.node == node && len(prior.hot) > maxFusedWorkHot {
-			if tickTopology.stickyMarkerPrefetch && stickyBase.rows != nil && stickyBase.clusterID != 0 &&
+			prior.node == node && (prior.markers > workTickMarkerPage || len(prior.hot) > maxFusedWorkHot) {
+			// Either limit can prevent the fused read. A large cold inventory
+			// still has a complete same-cluster marker baseline.
+			if tickTopology.stickyMarkerPrefetch && len(prior.hot) > maxFusedWorkHot &&
+				stickyBase.rows != nil && stickyBase.clusterID != 0 &&
 				stickyBase.clusterID == prior.clusterID {
 				hot := prior.hot[:min(maxStickyMarkerPrefetch, len(prior.hot))]
 				prefetchKeys = make([]string, len(hot))

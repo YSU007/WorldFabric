@@ -56,16 +56,6 @@ func TestExperimentalMotionV3FallbackAndBitwiseExtremes(t *testing.T) {
 		}
 		assertExperimentalMotionBits(t, page, decoded)
 	}
-	legacy, err := page.encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	decoded, err := decodeExperimentalMotionPage(legacy, motionPageWidth)
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertExperimentalMotionBits(t, page, decoded)
-
 	page = experimentalMotionShape(4, true)
 	x := []float64{math.Copysign(0, -1), 0, math.SmallestNonzeroFloat64, -math.MaxFloat64}
 	for i := range page.rows {
@@ -84,7 +74,7 @@ func TestExperimentalMotionV3FallbackAndBitwiseExtremes(t *testing.T) {
 	if binary.BigEndian.Uint32(packed) != experimentalMotionPageV3 || packed[motionPageHeaderBytes+1] != 8 {
 		t.Fatal("expected no shared X bytes and an entirely shared Y")
 	}
-	decoded, err = decodeExperimentalMotionPage(packed, WideMotionPageWidth)
+	decoded, err := decodeExperimentalMotionPage(packed, WideMotionPageWidth)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,6 +91,24 @@ func TestExperimentalMotionV3FallbackAndBitwiseExtremes(t *testing.T) {
 	assertExperimentalMotionBits(t, wide, decoded)
 	if _, err := decodeExperimentalMotionPage(packed, motionPageWidth); !errors.Is(err, ErrMotionRecord) {
 		t.Fatalf("the narrow format accepted a wide experimental page: %v", err)
+	}
+}
+
+func TestExperimentalMotionV3RejectsValidV1(t *testing.T) {
+	page := experimentalMotionShape(2, true)
+	legacy, err := page.encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := decodeCompactMotionPage(legacy)
+	if err != nil {
+		t.Fatalf("expected a valid V1 fixture: %v", err)
+	}
+	assertExperimentalMotionBits(t, page, decoded)
+	for _, width := range []int{motionPageWidth, WideMotionPageWidth} {
+		if _, err := decodeExperimentalMotionPage(legacy, width); !errors.Is(err, ErrMotionRecord) {
+			t.Fatalf("V3 decoder admitted valid V1 with width %d: %v", width, err)
+		}
 	}
 }
 

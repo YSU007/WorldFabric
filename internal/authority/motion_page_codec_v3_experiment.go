@@ -149,14 +149,18 @@ func motionV3VarintBytes(value uint64) int {
 	return (bits.Len64(value|1) + 6) / 7
 }
 
-// decodeExperimentalMotionPage accepts the original formats for comparison.
-// Only stores admitted by the distinct V3 placement mode use this decoder.
+// decodeExperimentalMotionPage accepts V3 and its byte-identical V2
+// fallback. Only stores admitted by the distinct V3 mode use it.
 func decodeExperimentalMotionPage(raw []byte, width int) (compactMotionPage, error) {
 	if width <= 0 || width > WideMotionPageWidth || len(raw) < motionPageHeaderBytes {
 		return compactMotionPage{}, ErrMotionRecord
 	}
-	if binary.BigEndian.Uint32(raw) != experimentalMotionPageV3 {
+	switch binary.BigEndian.Uint32(raw) {
+	case motionPageVersionV2:
 		return decodeCompactMotionPageWidth(raw, width)
+	case experimentalMotionPageV3:
+	default:
+		return compactMotionPage{}, ErrMotionRecord
 	}
 	count := binary.BigEndian.Uint32(raw[4:])
 	if count == 0 || count > uint32(width) || len(raw) < motionPageHeaderBytes+motionV3MetadataBytes {

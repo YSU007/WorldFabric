@@ -2281,3 +2281,16 @@
 | Known Limitations | 同页混有刚停止实体时仍可能补读整页。容量窗口为单宿主的 120 秒。 |
 | Risks | 输入与观察阶段的尾部可在同一轮叠加。库存解码和运动提交成本仍占用边缘 Worker 预算。 |
 | Next Phase | 按桶复用未变化的冷库存，复用同一速度命令在一次 Tick 内的准备结果。 |
+
+## Phase 9 十万实体持久 MMO 短窗容量通过
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 十万实体、八 Worker、三个 etcd 投票者、普通 Btrfs 持久卷通过 120 秒固定供给验收。 |
+| Code Changes | 冷库存按桶复用，速度命令规划复用，容量驱动验证每个 Worker 的配置。 |
+| Architecture Decisions | 已证明完整的清单仍逐行比较版本。准备结果只复用于原始权威采样及同一 Tick，现有持久事务比较不变。 |
+| Test Results | Go 短竞态、Go vet 和 Python 工具测试通过。 |
+| Benchmark Results | 24/24 轮，120,000 次输入与等量观察，零时隙、应用或 Tick 错误，最慢 Worker 18.299388 Hz，最大起始延迟 5.104088 ms。数据已用两种方式验证。 [正式窗口](../benchmark/phase-9-durable-mmo-100k.md#分片冷库存和速度命令计划复用通过短窗) |
+| Known Limitations | 当前结果来自一个物理宿主和一个 120 秒窗口。 |
+| Risks | 长窗口的存储尾延迟和容量稳定性待测。 |
+| Next Phase | 同一构建和相同速率复测 600 秒。 |

@@ -1,4 +1,7 @@
 import argparse
+from contextlib import redirect_stderr
+from importlib.util import module_from_spec, spec_from_file_location
+from io import StringIO
 import json
 from pathlib import Path
 import subprocess
@@ -64,6 +67,57 @@ class CapacityScalingTest(unittest.TestCase):
             log.write_text(json.dumps({**startup, "auto-compaction-retention": "15s"}) + "\n")
             with self.assertRaisesRegex(ValueError, "capacity-2 effective etcd retention"):
                 scaling.check_compaction_retention(root, members)
+
+    def test_compaction_batch_overlay_admits_the_staged_100k_capacity_cli(self):
+        arms = self.plan("--profiles", "mmo", "--workers", "8", "--mmo-entities", "100000",
+                         "--mmo-movers", "5000", "--mmo-observers", "5000", "--mmo-seconds", "600",
+                         "--mmo-setup-budget-seconds", "2400", "--mmo-motion-storage", "guarded-v2",
+                         "--etcd-compaction-batch-limit", "1500")
+        plan = {"arms": {"mmo-20hz-8": arms["mmo-20hz-8"]}}
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, fixture = root / "source", root / "fixture"
+            for tree in (source, fixture):
+                tool = tree / scaling.CAPACITY_TOOL
+                tool.parent.mkdir(parents=True)
+                tool.write_text("# Original staged capacity script\n")
+            build_path = root / "build.json"
+            build = {"commit": "a4e8dbf", "sha256": {"worldd": "world", "bot": "bot", "etcd": "etcd"}}
+            scaling.write_json(build_path, build)
+            scaling.plan_capacity_overlay(plan, source)
+            scaling.stage_capacity_overlay(root, fixture, plan)
+            staged_build = json.loads(build_path.read_text())
+            self.assertEqual(staged_build["sha256"], build["sha256"])
+            self.assertEqual(staged_build["commit"], build["commit"])
+            scaling.check_capacity_overlay(root, plan, staged_build)
+
+            spec = spec_from_file_location("staged_capacity", fixture / scaling.CAPACITY_TOOL)
+            staged = module_from_spec(spec)
+            spec.loader.exec_module(staged)
+            wal_root = root / "wal"
+            wal_root.mkdir()
+            argv = plan["arms"]["mmo-20hz-8"]["argv"].copy()
+            argv[argv.index("--output") + 1] = str(root / "output")
+            argv[argv.index("--etcd-wal-root") + 1] = str(wal_root)
+            with (patch("sys.argv", ["capacity.py", *argv]),
+                  patch.object(staged.shutil, "which", return_value="/fixture/bin/etcd"),
+                  patch.object(staged.subprocess, "run"), patch.object(staged, "run_case") as run):
+                staged.main()
+            run.assert_called_once()
+            accepted, profile, workers, _ = run.call_args.args
+            self.assertEqual((accepted.entities, accepted.movers, accepted.observers, accepted.etcd_members,
+                              accepted.etcd_compaction_batch_limit, profile, workers),
+                             (100_000, 5_000, 5_000, 3, 1500, "mmo", 8))
+            with (patch("sys.argv", ["capacity.py", *argv, "--etcd-compaction-sleep-ms", "5"]),
+                  redirect_stderr(StringIO()) as stderr, self.assertRaises(SystemExit) as rejected):
+                staged.main()
+            self.assertEqual(rejected.exception.code, 2)
+            self.assertIn("etcd compaction tuning requires", stderr.getvalue())
+
+            staged_tool = fixture / scaling.CAPACITY_TOOL
+            staged_tool.write_text(staged_tool.read_text() + "\n# Unexpected edit\n")
+            with self.assertRaisesRegex(ValueError, "digest disagrees"):
+                scaling.check_capacity_overlay(root, plan, staged_build)
 
     def test_guarded_v2_uses_existing_layout_for_the_large_shape(self):
         arms = self.plan("--profiles", "mmo", "--workers", "8", "--mmo-entities", "100000",

@@ -6,6 +6,7 @@ from decimal import Decimal
 from hashlib import file_digest
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 from uuid import uuid4
@@ -19,10 +20,56 @@ TICK_RATES = (10, 20, 30)
 PROFILES = ("mmo", "slg")
 RETENTION = 30
 QUOTA_BYTES = 6 * 1024**3
+CAPACITY_TOOL = Path("tools/capacity.py")
 
 
 def write_json(path, value):
     path.write_text(json.dumps(value, indent=2, default=str) + "\n")
+
+
+def sha256(path):
+    with path.open("rb") as source:
+        return file_digest(source, "sha256").hexdigest()
+
+
+def plan_capacity_overlay(plan, source):
+    if any(arm.get("compaction_tuning") for arm in plan["arms"].values()):
+        driver = Path(__file__).resolve().parent.parent / CAPACITY_TOOL
+        plan["capacity_tool_overlay"] = {
+            "path": str(CAPACITY_TOOL),
+            "source_sha256": sha256(source / CAPACITY_TOOL),
+            "sha256": sha256(driver),
+        }
+
+
+def stage_capacity_overlay(root, fixture, plan):
+    overlay = plan.get("capacity_tool_overlay")
+    if overlay is None:
+        return
+    target = fixture / CAPACITY_TOOL
+    driver = Path(__file__).resolve().parent.parent / CAPACITY_TOOL
+    source = driver.read_bytes()
+    if sha256(target) != overlay["source_sha256"] or sha256(driver) != overlay["sha256"]:
+        raise ValueError("capacity tool source changed between planning and staging")
+    target.write_bytes(source)
+    build_path = root / "build.json"
+    build = json.loads(build_path.read_text())
+    build["capacity_tool_overlay"] = overlay
+    write_json(build_path, build)
+    check_capacity_overlay(root, plan, build)
+
+
+def check_capacity_overlay(root, plan, build):
+    overlay = plan.get("capacity_tool_overlay")
+    if not any(arm.get("compaction_tuning") for arm in plan["arms"].values()):
+        if overlay is not None or "capacity_tool_overlay" in build:
+            raise ValueError("the control arm unexpectedly overlaid the capacity tool")
+        return
+    if (not isinstance(overlay, dict) or overlay.keys() != {"path", "source_sha256", "sha256"} or
+            build.get("capacity_tool_overlay") != overlay or overlay["path"] != str(CAPACITY_TOOL) or
+            not re.fullmatch(r"[0-9a-f]{64}", overlay["source_sha256"]) or
+            sha256(root / "fixture" / CAPACITY_TOOL) != overlay["sha256"]):
+        raise ValueError("staged capacity tool digest disagrees with the treatment plan")
 
 
 def make_plan(args, wal):
@@ -366,6 +413,7 @@ def verify_matrix(root):
     plan = verify.read(root / "matrix-plan.json")
     if not plan["arms"]:
         raise ValueError("matrix evidence has no declared arms")
+    check_capacity_overlay(root, plan, build)
     comparable = {}
     for name, arm in plan["arms"].items():
         argv = arm["argv"].copy()
@@ -487,6 +535,7 @@ def main():
 
     try:
         plan = make_plan(args, wal)
+        plan_capacity_overlay(plan, source)
     except ValueError as err:
         parser.error(str(err))
     if args.action == "plan":
@@ -496,6 +545,7 @@ def main():
     root.mkdir(mode=0o700)
     write_json(root / "matrix-plan.json", plan)
     fixture = wal.stage_fixture(source, root, args.etcd.resolve(strict=True))
+    stage_capacity_overlay(root, fixture, plan)
     for name, arm in plan["arms"].items():
         output = root / name
         try:

@@ -101,6 +101,35 @@ func TestFeedRejectsEquivocationAndOwnsSnapshots(t *testing.T) {
 	}
 }
 
+func TestFeedPatchIsAtomicAndRetainsPreviousKind(t *testing.T) {
+	feed := NewFeed("patch", 4)
+	outsideGlobalKind := testReplica(1, 2, 100)
+	outsideGlobalKind.View.Kind = "troop"
+	unchanged := testReplica(2, 2, 1)
+	publish(t, feed, outsideGlobalKind, unchanged)
+	request := mesh.ReplicaRequest{Bounds: lineRegion(0, 4), GlobalKind: "troop"}
+	before := readFrame(t, feed, request)
+	request.Generation, request.After = before.Generation, before.Sequence
+	stale := testReplica(2, 1, 1)
+	if err := feed.PublishChanges([]mesh.ReplicaChange{{ID: 1}, {ID: 2, Replica: &stale}}); !errors.Is(err, ErrInvalidFeed) {
+		t.Fatalf("patch containing a stale version was accepted: %v", err)
+	}
+	if rejected := readFrame(t, feed, request); rejected.Sequence != before.Sequence || len(rejected.Changes) != 0 {
+		t.Fatalf("a rejected patch changed the publication: %+v", rejected)
+	}
+	if err := feed.PublishChanges([]mesh.ReplicaChange{{ID: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	frame := readFrame(t, feed, request)
+	if frame.Sequence != before.Sequence+1 || len(frame.Changes) != 1 || frame.Changes[0].ID != 1 || frame.Changes[0].Replica != nil {
+		t.Fatalf("subscriber did not receive the deletion of an out-of-region global kind: %+v", frame)
+	}
+	request.Generation, request.After = "", 0
+	if reset := readFrame(t, feed, request); !reset.Reset || len(reset.Changes) != 1 || reset.Changes[0].ID != 2 {
+		t.Fatalf("patch changed an unmentioned replica: %+v", reset)
+	}
+}
+
 func TestFeedConcurrentReadersSeeCompletePublications(t *testing.T) {
 	feed := NewFeed("a", 3)
 	reg := lineRegion(0, 100)

@@ -108,6 +108,8 @@ type Config struct {
 
 	// DurableEventTimerActivation publishes committed timer transfers without a forwarding write.
 	DurableEventTimerActivation bool `json:"durable_event_timer_activation,omitempty"`
+	// DurableSparseProjection publishes bounded durable replica changes without rebuilding the feed.
+	DurableSparseProjection bool `json:"durable_sparse_projection,omitempty"`
 
 	// MotionBarriers fixes the velocity collision geometry of a new durable world.
 	MotionBarriers []foundation.Bounds `json:"motion_barriers,omitempty"`

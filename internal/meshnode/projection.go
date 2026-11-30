@@ -64,6 +64,11 @@ func (n *Node) installAt(records []authority.Record, indexed []foundation.Entity
 			return err
 		}
 	}
+	if n.config.DurableSparseProjection {
+		if handled, err := n.installSparseProjection(records, indexed, horizon); handled {
+			return err
+		}
+	}
 	changed := false
 	for _, record := range records {
 		id := record.Authority.Entity

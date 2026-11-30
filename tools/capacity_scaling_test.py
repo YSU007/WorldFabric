@@ -11,11 +11,23 @@ import wal_media_experiment as wal
 
 
 class CapacityScalingTest(unittest.TestCase):
-    def plan(self):
-        options = argparse.Namespace(workers=(1, 2, 4, 8), profiles=("mmo", "slg"),
-                                     tick_hz=(10, 20, 30), mmo_seconds=120, slg_seconds=180,
-                                     mmo_distribution="walk")
+    def plan(self, *extra):
+        parser = argparse.ArgumentParser()
+        scaling.offer_arguments(parser)
+        options = parser.parse_args(["--source", ".", "--tick-hz", "10", "20", "30",
+                                     "--mmo-distribution", "walk", *extra])
         return scaling.make_plan(options, wal)["arms"]
+
+    def test_large_mmo_preserves_fixed_workload_and_tick_gates(self):
+        arms = self.plan("--profiles", "mmo", "--workers", "8", "--mmo-entities", "100000",
+                         "--mmo-movers", "5000", "--mmo-observers", "5000",
+                         "--mmo-setup-budget-seconds", "1200")
+        args = arms["mmo-20hz-8"]["argv"]
+        options = dict(zip(args, args[1:]))
+        self.assertEqual([options[x] for x in ("--entities", "--movers", "--observers")],
+                         ["100000", "5000", "5000"])
+        self.assertEqual([options[x] for x in ("--timeout", "--duration", "--round-interval",
+                                                "--min-worker-tick-hz")], ["1320", "120s", "5s", "18"])
 
     def test_variation_is_limited_to_worker_count_at_each_offer(self):
         arms = self.plan()

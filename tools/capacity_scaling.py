@@ -40,7 +40,8 @@ def make_plan(args, wal):
     plan = {"fixture": "single-linux-host-ordinary-volume", "arms": {}}
     for profile in args.profiles:
         if profile == "mmo":
-            base, duration, interval, timeout = first, args.mmo_seconds, 5, args.mmo_seconds + 180
+            base, duration, interval = first, args.mmo_seconds, 5
+            timeout = duration + args.mmo_setup_budget_seconds
         else:
             base, duration, interval, timeout = second, args.slg_seconds, 60, args.slg_seconds + 420
         for hz in args.tick_hz:
@@ -48,10 +49,12 @@ def make_plan(args, wal):
                 argv = base.copy()
                 updates = {"--workers": workers, "--tick-hz": hz, "--min-worker-tick-hz": hz * 9 // 10,
                            "--duration": f"{duration}s", "--timeout": timeout}
+                if profile == "mmo":
+                    updates.update({"--entities": args.mmo_entities, "--movers": args.mmo_movers,
+                                    "--observers": args.mmo_observers, "--parallelism": args.mmo_parallelism,
+                                    "--mmo-distribution": args.mmo_distribution})
                 for flag, value in updates.items():
                     argv[argv.index(flag) + 1] = str(value)
-                if profile == "mmo":
-                    argv[argv.index("--mmo-distribution") + 1] = args.mmo_distribution
                 name = f"{profile}-{hz}hz-{workers}"
                 plan["arms"][name] = {"profile": profile, "tick_hz": hz, "workers": workers,
                                       "duration_seconds": duration, "round_seconds": interval, "argv": argv}
@@ -137,6 +140,8 @@ def verify_arm(root, name, arm, build, verify, schedules):
                 "chunk_size": chosen("--chunk-size"), "seed": chosen("--seed"),
                 "distribution": argv[argv.index(f"--{profile}-distribution") + 1],
                 "simulation_mode": "hybrid" if profile == "mmo" else "event"}
+    if profile == "mmo":
+        expected.update(aoi_limit=chosen("--aoi-limit"), parallelism=chosen("--parallelism"))
     options = ("durable_sticky_ownership", "etcd_leader_read_preference", "durable_motion_ack_velocity",
                "sticky_motion_marker_delta", "sticky_motion_marker_prefetch", "event_work_marker_delta",
                "event_timer_work_cache", "event_settled_work_cache", "event_work_marker_watch",
@@ -232,6 +237,12 @@ def offer_arguments(parser):
     parser.add_argument("--profiles", choices=PROFILES, nargs="+", default=list(PROFILES))
     parser.add_argument("--mmo-seconds", type=int, default=120, help="positive multiple of 5 (default 120)")
     parser.add_argument("--slg-seconds", type=int, default=180, help="positive multiple of 60 (default 180)")
+    parser.add_argument("--mmo-entities", type=int, default=5000)
+    parser.add_argument("--mmo-movers", type=int, default=256)
+    parser.add_argument("--mmo-observers", type=int, default=256)
+    parser.add_argument("--mmo-parallelism", type=int, default=16)
+    parser.add_argument("--mmo-setup-budget-seconds", type=int, default=180,
+                        help="Bot setup and teardown time beyond its fixed offer window")
     parser.add_argument("--mmo-distribution", choices=("uniform", "walk", "cross-all", "hotspot"), default="cross-all")
 
 
@@ -255,6 +266,9 @@ def main():
         parser.error("duplicate Worker counts, profiles or Tick targets")
     if args.mmo_seconds < 5 or args.mmo_seconds % 5 or args.slg_seconds < 60 or args.slg_seconds % 60:
         parser.error("durations must contain whole positive workload rounds")
+    if not (0 < args.mmo_observers <= args.mmo_entities and 0 < args.mmo_movers <= args.mmo_entities
+            and args.mmo_parallelism >= 1 and args.mmo_setup_budget_seconds >= 1):
+        parser.error("MMO requires valid entity, mover, observer, parallelism and setup counts")
     source = args.source.resolve(strict=True)
     sys.path.insert(0, str(source / "tools"))
     import wal_media_experiment as wal

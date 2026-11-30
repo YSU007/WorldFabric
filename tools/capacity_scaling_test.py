@@ -75,6 +75,15 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertEqual(candidate[i + 1], "24")
         self.assertEqual(candidate[:i] + candidate[i+2:], ordinary)
 
+    def test_watch_floor_preserves_the_same_offer(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch", "--mmo-wide-pages", "--mmo-roster-stamp", "--mmo-marker-watch")
+        ordinary = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-roster-watch-floor")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-roster-watch-floor"
+        self.assertNotIn(flag, ordinary)
+        self.assertEqual([value for value in candidate if value != flag], ordinary)
+
     def test_exact_gauge_rejects_duplicate_series(self):
         metric = "dwe_world_motion_page_width"
         with TemporaryDirectory() as tmp:

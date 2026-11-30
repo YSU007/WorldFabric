@@ -125,6 +125,9 @@ def validate_motion_page_arguments(args):
             getattr(args, "sticky_motion_guarded_velocity_precheck", False)) and not getattr(
                 args, "sticky_motion_large_page_guard_batch", False):
         raise ValueError("guarded stops and velocity precheck require --sticky-motion-large-page-guard-batch")
+    if getattr(args, "sticky_motion_roster_watch_floor", False) and not (
+            getattr(args, "sticky_motion_roster_stamp", False) and getattr(args, "sticky_motion_marker_watch", False)):
+        raise ValueError("--sticky-motion-roster-watch-floor requires roster stamps and marker watch")
     guard_reuse = getattr(args, "sticky_motion_guard_reuse", False)
     if getattr(args, "sticky_motion_scalar_cold_inventory", False) and not (
             getattr(args, "sticky_motion_page_wire_v2", False) and guard_reuse):
@@ -182,7 +185,8 @@ def motion_page_report(args, settings):
                    "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
                    "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
                    "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
-                   "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_velocity_precheck"):
+                   "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_velocity_precheck",
+                   "sticky_motion_roster_watch_floor"):
         if settings.get(policy):
             report[policy] = True
     if TICK_VELOCITY_WAIT_FIELD in settings:
@@ -224,7 +228,8 @@ def mesh_config(count, scenario, args):
                        "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
                        "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
                        "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
-                       "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_velocity_precheck"):
+                       "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_velocity_precheck",
+                       "sticky_motion_roster_watch_floor"):
             if getattr(args, policy, False):
                 config[policy] = True
         wait_ns = tick_velocity_max_wait_ns(getattr(args, "sticky_motion_tick_velocity", False),
@@ -625,6 +630,8 @@ def main():
                         help="send only eligible guarded velocity inputs with the motion transaction")
     parser.add_argument("--sticky-motion-cold-velocity-batch", action="store_true",
                         help="durably batch guarded velocity changes for stationary entities")
+    parser.add_argument("--sticky-motion-roster-watch-floor", action="store_true",
+                        help="advance a continuous marker watch to a verified roster stamp revision")
     parser.add_argument("--sticky-motion-roster-stamp", action="store_true",
                         help="prove unchanged work membership with the durable roster stamp")
     parser.add_argument("--sticky-motion-wide-pages", action="store_true",

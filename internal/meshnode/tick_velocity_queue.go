@@ -201,9 +201,9 @@ func (q *tickVelocityQueue) claimExpired(request *tickVelocityRequest) bool {
 	return false
 }
 
-// claim sees only motion candidates admitted by the current writer. Ineligible
-// or temporarily unowned entities resume through the existing scalar path.
-func (q *tickVelocityQueue) claim(candidates []authority.Record) (dispatched, fallback []*tickVelocityRequest) {
+// claim uses the complete, sorted motion inventory. Ineligible or temporarily
+// unowned entities resume through the existing scalar path.
+func (q *tickVelocityQueue) claim(candidates []authority.Record, accepts func(authority.Record) bool) (dispatched, fallback []*tickVelocityRequest) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	remaining := q.pending[:0]
@@ -219,7 +219,7 @@ func (q *tickVelocityQueue) claim(candidates []authority.Record) (dispatched, fa
 			continue
 		}
 		q.active[id] = request
-		if _, eligible := findTickVelocityCandidate(candidates, id); eligible {
+		if index, found := findTickVelocityCandidate(candidates, id); found && (accepts == nil || accepts(candidates[index])) {
 			request.phase = tickVelocityDispatched
 			dispatched = append(dispatched, request)
 		} else {

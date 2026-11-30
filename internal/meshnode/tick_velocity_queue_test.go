@@ -52,7 +52,7 @@ func TestTickVelocityQueueCancellationAndDuplicateOrder(t *testing.T) {
 	second := queueTickVelocity(t, q, ctx, queuedTickVelocityInput(1, "second"))
 	other := queueTickVelocity(t, q, ctx, queuedTickVelocityInput(2, "other"))
 	rows := []authority.Record{{Authority: mesh.Authority{Entity: 1}}, {Authority: mesh.Authority{Entity: 2}}}
-	dispatched, fallback := q.claim(rows)
+	dispatched, fallback := q.claim(rows, nil)
 	if len(dispatched) != 2 || dispatched[0] != first || dispatched[1] != other || len(fallback) != 0 {
 		t.Fatalf("duplicate target admitted out of order: dispatched=%v fallback=%v", dispatched, fallback)
 	}
@@ -60,7 +60,7 @@ func TestTickVelocityQueueCancellationAndDuplicateOrder(t *testing.T) {
 	if reply := q.wait(first, time.Time{}); !errors.Is(reply.err, context.Canceled) || !errors.Is(reply.err, authoritykv.ErrResultUnknown) {
 		t.Fatalf("cancel after dispatch: %+v", reply)
 	}
-	if claims, _ := q.claim(rows); len(claims) != 0 {
+	if claims, _ := q.claim(rows, nil); len(claims) != 0 {
 		t.Fatal("duplicate target became eligible before unknown result settled")
 	}
 	q.complete(first, mesh.Authority{}, authoritykv.ErrResultUnknown)
@@ -69,7 +69,7 @@ func TestTickVelocityQueueCancellationAndDuplicateOrder(t *testing.T) {
 		t.Fatalf("successful independent target: %+v", reply)
 	}
 
-	dispatched, fallback = q.claim(rows)
+	dispatched, fallback = q.claim(rows, nil)
 	if len(dispatched) != 1 || dispatched[0] != second || len(fallback) != 0 {
 		t.Fatalf("next request not dispatched after prior resolved: %v, %v", dispatched, fallback)
 	}
@@ -78,11 +78,11 @@ func TestTickVelocityQueueCancellationAndDuplicateOrder(t *testing.T) {
 	if reply := q.wait(second, time.Time{}); !reply.fallback || reply.err != nil {
 		t.Fatalf("known no-write should use scalar path: %+v", reply)
 	}
-	if claims, _ := q.claim(rows); len(claims) != 0 {
+	if claims, _ := q.claim(rows, nil); len(claims) != 0 {
 		t.Fatal("duplicate passed unfinished scalar fallback")
 	}
 	q.finishFallback(second)
-	dispatched, fallback = q.claim(rows)
+	dispatched, fallback = q.claim(rows, nil)
 	if len(dispatched) != 1 || dispatched[0] != third || len(fallback) != 0 {
 		t.Fatalf("third request did not follow scalar fallback: %v, %v", dispatched, fallback)
 	}
@@ -109,7 +109,7 @@ func TestTickVelocityQueueWaitBoundPreservesTargetOrder(t *testing.T) {
 	if q.claimExpired(second) {
 		t.Fatal("expiry bypassed an active scalar fallback")
 	}
-	dispatched, fallback := q.claim(rows)
+	dispatched, fallback := q.claim(rows, nil)
 	if len(dispatched) != 1 || dispatched[0] != other || len(fallback) != 0 {
 		t.Fatalf("Tick claimed the expired request or its successor: %v %v", dispatched, fallback)
 	}
@@ -144,7 +144,7 @@ func TestTickVelocityQueueWaitBoundRespectsCancelAndClose(t *testing.T) {
 	inFlightCtx, cancelInFlight := context.WithCancel(context.Background())
 	inFlight := queueTickVelocity(t, q, inFlightCtx, queuedTickVelocityInput(1, "in flight"))
 	rows := []authority.Record{{Authority: mesh.Authority{Entity: 1}}}
-	if dispatched, _ := q.claim(rows); len(dispatched) != 1 || dispatched[0] != inFlight {
+	if dispatched, _ := q.claim(rows, nil); len(dispatched) != 1 || dispatched[0] != inFlight {
 		t.Fatalf("expected in-flight request: %v", dispatched)
 	}
 	cancelInFlight()
@@ -171,7 +171,7 @@ func TestTickVelocityQueueBoundsAndClose(t *testing.T) {
 		rows[i].Authority.Entity = id
 		requests[i] = queueTickVelocity(t, q, ctx, queuedTickVelocityInput(id, "queued"))
 	}
-	dispatched, fallback := q.claim(rows)
+	dispatched, fallback := q.claim(rows, nil)
 	if len(dispatched) != tickVelocityLimit || len(fallback) != 0 {
 		t.Fatalf("admitted %d requests for one Tick, fallback=%d", len(dispatched), len(fallback))
 	}
@@ -247,6 +247,146 @@ func TestStickyMotionTickVelocityPublishesOnlyConfirmedResults(t *testing.T) {
 			replayed, found, err := n.store.ResolveCommand(ctx, before.Authority.Entity, input.Key)
 			if err != nil || !found || replayed.Revision != after.Revision {
 				t.Fatalf("input receipt missing from authoritative Tick: %+v, %t, %v", replayed, found, err)
+			}
+		})
+	}
+}
+
+type multiBatchVelocityKV struct {
+	prelockStore
+	afterCommit func() error
+}
+
+func (kv *multiBatchVelocityKV) TransactRevision(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, int64, error) {
+	applied, revision, err := kv.prelockStore.TransactRevision(ctx, checks, writes)
+	if applied && err == nil && kv.afterCommit != nil {
+		if err := kv.afterCommit(); err != nil {
+			return false, 0, err
+		}
+	}
+	return applied, revision, err
+}
+
+func TestStickyMotionTickVelocityV2AcrossBatches(t *testing.T) {
+	for _, tc := range []struct {
+		name                       string
+		loseACK, cancelTick, fence bool
+	}{
+		{name: "confirmed"},
+		{name: "second acknowledgement lost", loseACK: true},
+		{name: "cancel after first commit", cancelTick: true},
+		{name: "old member fenced after first commit", fence: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			tickCtx, cancelTick := context.WithCancel(ctx)
+			defer cancelTick()
+			backend := &multiBatchVelocityKV{prelockStore: prelockMemory{authoritykv.NewMemory()}}
+			n := newTickFixtureWithPageWire(t, backend, true, true, true, true)
+			n.config.StickyMotionMarkerDelta = true
+			n.config.StickyMotionGuardReuseRebase = true
+			n.config.StickyMotionPrelockRead = true
+			n.config.StickyMotionTickVelocity = true
+			q := newTickVelocityQueue()
+			n.tickVelocity = q
+			spec := entity.Spec{Kind: "mover", Velocity: foundation.Vec2{X: 1},
+				Components: map[string]entity.Component{"can-move": {Public: true, Data: []byte("1")}}}
+			for range authority.MaxPageGuardMotionBatch + 70 {
+				if _, err := n.store.Create(ctx, n.identity(), spec); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// V2 page 2 starts at ID 129 and straddles the 192-row limit.
+			// Admission order intentionally differs from page order.
+			targets := []foundation.EntityID{210, 5, 190, 259}
+			for id := foundation.EntityID(10); len(targets) < tickVelocityLimit; id++ {
+				targets = append(targets, id)
+			}
+			requests := make([]*tickVelocityRequest, 0, len(targets))
+			for _, id := range targets {
+				requests = append(requests, queueTickVelocity(t, q, ctx, queuedTickVelocityInput(id, "multi")))
+			}
+			overLimit := queueTickVelocity(t, q, ctx, queuedTickVelocityInput(2, "over-limit"))
+			attempts := 0
+			backend.afterCommit = func() error {
+				attempts++
+				for _, request := range requests {
+					if len(request.done) != 0 {
+						t.Fatal("replied before all confirmed batches reached projection")
+					}
+				}
+				if tc.cancelTick {
+					cancelTick()
+				}
+				if tc.loseACK && attempts == 2 {
+					return authoritykv.ErrResultUnknown
+				}
+				if tc.fence && attempts == 1 {
+					check := backend.afterCommit
+					backend.afterCommit = nil
+					if err := n.store.Detach(ctx, n.identity()); err != nil {
+						t.Fatal(err)
+					}
+					backend.afterCommit = check
+				}
+				return nil
+			}
+			err := n.tick(tickCtx)
+			var wantErr error
+			wantCommits, wantFallbacks := 2, uint64(0)
+			switch {
+			case tc.loseACK:
+				wantErr = authoritykv.ErrResultUnknown
+			case tc.cancelTick:
+				wantErr, wantCommits, wantFallbacks = context.Canceled, 1, 3
+			case tc.fence:
+				wantErr, wantCommits = authority.ErrFenced, 1
+			}
+			if !errors.Is(err, wantErr) || attempts != wantCommits || q.fallback.Load() != wantFallbacks {
+				t.Fatalf("Tick error=%v writes=%d fallbacks=%d", err, attempts, q.fallback.Load())
+			}
+			if overLimit.phase != tickVelocityWaiting || len(q.pending) != 1 || q.pending[0] != overLimit {
+				t.Fatal("a second batch bypassed the ordered per-Tick admission limit")
+			}
+			updatedRevisions := make(map[foundation.EntityID]int64)
+			for _, request := range requests {
+				reply := q.wait(request, time.Time{})
+				id := request.input.Command.Target
+				second := id >= 129
+				receipt, found, err := n.store.ResolveCommand(ctx, id, request.input.Key)
+				if (tc.cancelTick || tc.fence) && second {
+					var wantReplyError error
+					if tc.fence {
+						wantReplyError = authority.ErrFenced
+					}
+					if reply.fallback != tc.cancelTick || !errors.Is(reply.err, wantReplyError) || found || err != nil {
+						t.Fatalf("unsubmitted entity %d: reply=%+v receipt=%t %v", id, reply, found, err)
+					}
+					if reply.fallback {
+						q.finishFallback(request)
+					}
+					continue
+				}
+				after := readTickMover(t, n, id)
+				updatedRevisions[id] = after.Revision
+				if err != nil || !found || receipt.Revision != after.Revision || after.State.Position.X != .002 ||
+					after.State.Velocity.X != 2 || after.State.Version != 3 {
+					t.Fatalf("entity %d did not commit exactly one input and step: %+v receipt=%+v %t %v", id, after, receipt, found, err)
+				}
+				if tc.cancelTick || tc.fence || second && tc.loseACK {
+					if reply.fallback || !errors.Is(reply.err, authoritykv.ErrResultUnknown) || n.known[id].revision >= after.Revision {
+						t.Fatalf("unconfirmed entity %d acknowledged or projected: %+v", id, reply)
+					}
+				} else if reply.fallback || reply.err != nil || reply.owner != after.Authority || n.known[id].revision != after.Revision {
+					t.Fatalf("confirmed entity %d missing its projection or acknowledgement: %+v", id, reply)
+				}
+			}
+			if len(q.active) != 0 {
+				t.Fatal("dispatched requests retained entity reservations")
+			}
+			if wantCommits == 2 && (updatedRevisions[5] >= updatedRevisions[190] || updatedRevisions[190] != updatedRevisions[210]) {
+				t.Fatalf("records on one guard page committed in different batches: %v", updatedRevisions)
 			}
 		})
 	}

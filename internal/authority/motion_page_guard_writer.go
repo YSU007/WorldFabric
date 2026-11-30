@@ -16,6 +16,17 @@ import (
 // transaction still has the existing comparison, write and byte budgets.
 const MaxPageGuardMotionBatch = 192
 
+// PageGuardBatchBoundary leaves a split tail page for the next batch. A caller
+// needs this boundary when a pending input would change the split page's guard.
+func PageGuardBatchBoundary(records []Record, next foundation.EntityID) int {
+	end := len(records)
+	page := motionPageGroup(next)
+	for end > 0 && motionPageGroup(records[end-1].Authority.Entity) == page {
+		end--
+	}
+	return end
+}
+
 // TryCommitPageGuarded attempts one pure position batch from complete
 // compact snapshots. A nil error with committed=false permits ordinary
 // per-record CAS. All errors are terminal for the caller's presented batch.

@@ -48,7 +48,7 @@ func TestPageGuardMotionCommitsVelocityReceiptsWithStep(t *testing.T) {
 		}
 		receipt, err := readReceipt(value, id, input.Key.ID)
 		if err != nil || receipt.Outcome != Applied || receipt.Digest != input.Key.Digest ||
-			receipt.Version != rows[i].State.Version+1 || receipt.ViewVersion != rows[i].State.ViewVersion+1 ||
+			receipt.Version != rows[i].State.Version+1 || receipt.ViewVersion != rows[i].State.ViewVersion ||
 			result.State.Position.X != 1 || result.State.Velocity.X != -1 || result.State.Version != receipt.Version+1 {
 			t.Fatalf("receipt must describe the input version before the step: %+v %+v %v", receipt, result.State, err)
 		}

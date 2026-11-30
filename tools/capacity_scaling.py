@@ -10,6 +10,8 @@ import subprocess
 import sys
 from uuid import uuid4
 
+import etcd_compaction
+
 
 NS = 1_000_000_000
 WORKERS = (1, 2, 4, 8)
@@ -24,6 +26,7 @@ def write_json(path, value):
 
 
 def make_plan(args, wal):
+    compaction = etcd_compaction.tuning(batch_limit=args.etcd_compaction_batch_limit)
     v2 = args.mmo_motion_storage == "guarded-v2"
     motion_layout = ({"compare_motion_pages": True, "sticky_motion_pages": True,
                       "sticky_motion_base_hints": True, "sticky_motion_page_guards": True,
@@ -101,9 +104,13 @@ def make_plan(args, wal):
                     argv[argv.index(flag) + 1] = str(value)
                 if profile == "mmo" and args.mmo_work_cache_rows:
                     argv.extend(("--work-cache-rows", str(args.mmo_work_cache_rows)))
+                if compaction:
+                    argv.extend(etcd_compaction.capacity_args(compaction))
                 name = f"{profile}-{hz}hz-{workers}"
                 plan["arms"][name] = {"profile": profile, "tick_hz": hz, "workers": workers,
                                       "duration_seconds": duration, "round_seconds": interval, "argv": argv}
+                if compaction:
+                    plan["arms"][name]["compaction_tuning"] = compaction
     return plan
 
 
@@ -159,6 +166,37 @@ def exact_gauge(path, metric):
     return matches[0]
 
 
+def check_compaction_offer(arm, layout):
+    configured = arm.get("compaction_tuning", {})
+    if not isinstance(configured, dict):
+        raise ValueError("invalid etcd compaction batch manifest")
+    expected = etcd_compaction.tuning(batch_limit=configured.get("batch_limit"))
+    argv = arm["argv"]
+    options = etcd_compaction.capacity_args(expected)
+    base = argv[:-len(options)] if options else argv
+    if configured != expected or (options and argv[-len(options):] != options) or etcd_compaction.has_capacity_args(base):
+        raise ValueError("etcd compaction batch differs from the declared fixed offer")
+    etcd_compaction.check_manifest(layout, expected)
+    if expected:
+        for key, value in (("--etcd-retention-seconds", RETENTION), ("--etcd-quota-backend-bytes", QUOTA_BYTES)):
+            if argv.count(key) != 1 or argv[argv.index(key) + 1:argv.index(key) + 2] != [str(value)]:
+                raise ValueError(f"the etcd batch treatment changed {key}")
+        if (layout.get("auto_compaction") != {"mode": "periodic", "retention_seconds": RETENTION} or
+                layout.get("quota_backend_bytes") != QUOTA_BYTES):
+            raise ValueError("the etcd batch treatment changed the retention or backend quota")
+
+
+def check_compaction_retention(case, members):
+    for member in members:
+        with (case / f"etcd-{member['name']}.log").open() as stream:
+            startup = next((row for line in stream if line.startswith("{") and
+                            (row := json.loads(line)).get("msg") == "starting an etcd server"), {})
+        if (startup.get("auto-compaction-mode"), startup.get("auto-compaction-retention"),
+                startup.get("auto-compaction-interval"), startup.get("quota-backend-bytes")) != (
+                "periodic", f"{RETENTION}s", f"{RETENTION}s", QUOTA_BYTES):
+            raise ValueError(f"{member['name']} effective etcd retention or quota differs from the fixed offer")
+
+
 def verify_arm(root, name, arm, build, verify, schedules):
     profile, workers, hz = (arm[key] for key in ("profile", "workers", "tick_hz"))
     argv = arm["argv"]
@@ -182,8 +220,15 @@ def verify_arm(root, name, arm, build, verify, schedules):
     instance = launch[launch.index("--name") + 1]
     verify.require(set((output / "volumes-cleaned.txt").read_text().splitlines()) ==
                    {f"{instance}-data", f"{instance}-wal"}, "cleanup evidence differs from launch")
-    membership = verify.check_cluster(case, verify.read(case / "etcd-layout.json"), False)
-    mounts, _ = verify.check_mounts(output, name, verify.read(case / "etcd-layout.json"), membership, build)
+    layout_path = case / "etcd-layout.json"
+    layout = verify.read(layout_path)
+    check_compaction_offer(arm, layout)
+    # check_cluster audits the actual startup arguments on every voter,
+    # including the declared tuning and the native WAL sync configuration.
+    membership = verify.check_cluster(case, layout, False)
+    if arm.get("compaction_tuning"):
+        check_compaction_retention(case, layout["configured_members"])
+    mounts, _ = verify.check_mounts(output, name, layout, membership, build)
     exit_code = int((output / "capacity.exit").read_text())
     computed = schedules.summarize_bot_schedule(run, None, 250)
     issues = list(computed["failures"])
@@ -267,6 +312,9 @@ def verify_arm(root, name, arm, build, verify, schedules):
     hashes = {}
     evidence = [operations_path, schedule_path, case / "worker-ticks.jsonl",
                 output / "command.json", output / "storage-layout.json"]
+    if arm.get("compaction_tuning"):
+        evidence.append(layout_path)
+        evidence.extend(case / f"etcd-{member['name']}.log" for member in layout["configured_members"])
     if has_window:
         evidence.append(case / "resource-samples.jsonl")
     gauges = {"--sticky-motion-wide-pages": ("dwe_world_motion_page_width", 512),
@@ -343,6 +391,8 @@ def offer_arguments(parser):
     parser.add_argument("--workers", choices=WORKERS, nargs="+", type=int, default=list(WORKERS))
     parser.add_argument("--tick-hz", choices=TICK_RATES, nargs="+", type=int, default=[20])
     parser.add_argument("--profiles", choices=PROFILES, nargs="+", default=list(PROFILES))
+    parser.add_argument("--etcd-compaction-batch-limit", type=int,
+                        help="override only the MVCC delete batch limit on each voter")
     parser.add_argument("--mmo-seconds", type=int, default=120, help="positive multiple of 5 (default 120)")
     parser.add_argument("--slg-seconds", type=int, default=180, help="positive multiple of 60 (default 180)")
     parser.add_argument("--mmo-entities", type=int, default=5000)
@@ -435,7 +485,10 @@ def main():
     sys.path.insert(0, str(source / "tools"))
     import wal_media_experiment as wal
 
-    plan = make_plan(args, wal)
+    try:
+        plan = make_plan(args, wal)
+    except ValueError as err:
+        parser.error(str(err))
     if args.action == "plan":
         print(json.dumps(plan, indent=2))
         return 0

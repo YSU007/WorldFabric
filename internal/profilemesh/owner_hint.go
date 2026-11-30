@@ -12,6 +12,7 @@ import (
 
 const (
 	ownerHintSlots       = 1024
+	stickyGuardHintSlots = 8192
 	ownerHintAge         = time.Second
 	guardedStickyHintAge = 30 * time.Second
 )
@@ -24,11 +25,15 @@ type ownerHint struct {
 
 // The cache retains at most one hint per slot. Collisions use the normal
 // endpoint order. Only indexes into the configured endpoint list are stored.
-type ownerHintCache [ownerHintSlots]atomic.Pointer[ownerHint]
+type ownerHintCache []atomic.Pointer[ownerHint]
+
+func (cache ownerHintCache) slot(id foundation.EntityID) *atomic.Pointer[ownerHint] {
+	return &cache[id%foundation.EntityID(len(cache))]
+}
 
 func (r *Runtime) rememberOwner(id foundation.EntityID, endpoint string) *ownerHint {
 	index := slices.Index(r.endpoints, endpoint)
-	slot := &r.ownerHints[id%ownerHintSlots]
+	slot := r.ownerHints.slot(id)
 	if index >= 0 {
 		hint := &ownerHint{entity: id, endpoint: index, readAt: time.Now()}
 		slot.Store(hint)
@@ -64,7 +69,7 @@ func (r *Runtime) cachedGuardedOwner(id foundation.EntityID) *ownerHint {
 
 func (r *Runtime) ownerHintWithAge(id foundation.EntityID, limit time.Duration) *ownerHint {
 	if r.ownerHints != nil {
-		hint := r.ownerHints[id%ownerHintSlots].Load()
+		hint := r.ownerHints.slot(id).Load()
 		if hint != nil && hint.entity == id && time.Since(hint.readAt) <= limit {
 			return hint
 		}

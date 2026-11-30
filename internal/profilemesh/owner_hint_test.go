@@ -185,12 +185,12 @@ func TestOwnerHintPreservesCommandIDDuringEndpointFallback(t *testing.T) {
 
 func TestOwnerHintExpiresAndBoundsCollisionStorage(t *testing.T) {
 	const entityID = foundation.EntityID(7)
-	runtime := &Runtime{endpoints: []string{"http://first", "http://preferred"}, ownerHints: new(ownerHintCache)}
+	runtime := &Runtime{endpoints: []string{"http://first", "http://preferred"}, ownerHints: make(ownerHintCache, ownerHintSlots)}
 	runtime.rememberOwner(entityID, "http://preferred")
 	if runtime.preferredOwner(entityID) != 1 {
 		t.Fatal("fresh hint was ignored")
 	}
-	slot := &runtime.ownerHints[entityID%ownerHintSlots]
+	slot := runtime.ownerHints.slot(entityID)
 	slot.Store(&ownerHint{entity: entityID, endpoint: 1, readAt: time.Now().Add(-2 * ownerHintAge)})
 	if runtime.preferredOwner(entityID) != 0 {
 		t.Fatal("expired hint was retained")
@@ -408,7 +408,7 @@ func TestStickyGuardedRouteRetainsOnlyTheFencedWriteHint(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			runtime.ownerHints[id%ownerHintSlots].Store(&ownerHint{entity: id, endpoint: 1, readAt: time.Now().Add(-5 * time.Second)})
+			runtime.ownerHints.slot(id).Store(&ownerHint{entity: id, endpoint: 1, readAt: time.Now().Add(-5 * time.Second)})
 			if _, ok := runtime.cachedOwner(id); ok {
 				t.Fatal("extended hint changed the ordinary view and command boundary")
 			}
@@ -420,5 +420,22 @@ func TestStickyGuardedRouteRetainsOnlyTheFencedWriteHint(t *testing.T) {
 					handled, err, oldCalls.Load(), newCalls.Load(), reads.Load())
 			}
 		})
+	}
+}
+
+func TestStickyGuardedHintsRetainLargeActiveRoster(t *testing.T) {
+	const endpoint = "http://worker"
+	runtime, err := New(mesh.Config{Secret: "peer", ClientToken: "world",
+		DurableStickyOwnership: true, StickyMotionGuardedRouteHint: true}, []string{endpoint}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id := foundation.EntityID(1); id <= 5000; id++ {
+		runtime.rememberOwner(id, endpoint)
+	}
+	for id := foundation.EntityID(1); id <= 5000; id++ {
+		if hint := runtime.cachedGuardedOwner(id); hint == nil || hint.endpoint != 0 {
+			t.Fatalf("lost guarded routing hint for entity %d", id)
+		}
 	}
 }

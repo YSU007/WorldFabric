@@ -28,7 +28,7 @@ type Runtime struct {
 	internal             string
 	clientKey            string
 	client               *http.Client
-	ownerHints           *ownerHintCache
+	ownerHints           ownerHintCache
 	stickyGuardRouteHint bool
 	guardClient          *http.Client
 	guardRetry           []atomic.Int64
@@ -52,6 +52,11 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 	if client == nil {
 		client = mesh.NewHTTPClient()
 	}
+	stickyGuardRouteHint := config.StickyMotionGuardedRouteHint && config.DurableStickyOwnership
+	hints := ownerHintSlots
+	if stickyGuardRouteHint {
+		hints = stickyGuardHintSlots
+	}
 	guardClient := *client
 	guardClient.CheckRedirect = func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
@@ -59,8 +64,8 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 	return &Runtime{
 		world: config.World, space: config.Space,
 		endpoints: slices.Clone(endpoints), internal: config.Secret, clientKey: config.ClientToken, client: client,
-		ownerHints: new(ownerHintCache), guardClient: &guardClient,
-		stickyGuardRouteHint: config.StickyMotionGuardedRouteHint && config.DurableStickyOwnership,
+		ownerHints: make(ownerHintCache, hints), guardClient: &guardClient,
+		stickyGuardRouteHint: stickyGuardRouteHint,
 		guardRetry:           make([]atomic.Int64, len(endpoints)), relayRetry: make([]atomic.Int64, len(endpoints)),
 	}, nil
 }
@@ -168,7 +173,7 @@ func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command e
 			// The write may already have committed. A future command can
 			// resolve again without discarding a concurrently refreshed hint.
 			if r.stickyGuardRouteHint && route.hint != nil {
-				r.ownerHints[command.Target%ownerHintSlots].CompareAndSwap(route.hint, nil)
+				r.ownerHints.slot(command.Target).CompareAndSwap(route.hint, nil)
 			}
 			return true, mapError(err)
 		}

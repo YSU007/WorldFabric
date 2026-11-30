@@ -37,6 +37,31 @@ type eventMarkerRead struct {
 	guardValues []authoritykv.Value
 }
 
+func (r *eventMarkerRead) requireMinimum(minimum int64) error {
+	if r.proved && r.snapshot.Revision < minimum {
+		return ErrWorkIndexSchema
+	}
+	r.minimum = max(r.minimum, minimum)
+	return nil
+}
+
+func takeMarkerGuards(snapshot *authoritykv.PrefixChangesSnapshot, keys []string) []authoritykv.Value {
+	if len(keys) == 0 {
+		return nil
+	}
+	var guards []authoritykv.Value
+	ordinary := snapshot.Exact[:0]
+	for _, row := range snapshot.Exact {
+		if slices.Contains(keys, row.Key) {
+			guards = append(guards, row)
+		} else {
+			ordinary = append(ordinary, row)
+		}
+	}
+	snapshot.Exact = ordinary
+	return guards
+}
+
 func (w *WorkIndex) readEventMarkerDelta(ctx context.Context, prefix string, node foundation.NodeID, stats *WorkTickSampleStats) (eventMarkerRead, error) {
 	return w.readWorkMarkerDelta(ctx, prefix, node, w.eventMarkers.Load(), stats, true, nil, nil)
 }
@@ -91,18 +116,7 @@ func (w *WorkIndex) readWorkMarkerDelta(ctx context.Context, prefix string, node
 	started := time.Now()
 	snapshot, err := backend.ListPrefixChanges(ctx, prefix, base.revision, maxEventMarkerChanges, keys)
 	stats.MarkerRead += time.Since(started)
-	var guardValues []authoritykv.Value
-	if len(guardKeys) != 0 {
-		ordinary := snapshot.Exact[:0]
-		for _, row := range snapshot.Exact {
-			if slices.Contains(guardKeys, row.Key) {
-				guardValues = append(guardValues, row)
-			} else {
-				ordinary = append(ordinary, row)
-			}
-		}
-		snapshot.Exact = ordinary
-	}
+	guardValues := takeMarkerGuards(&snapshot, guardKeys)
 	result, err = w.validateWorkMarkerDelta(prefix, base, snapshot, probes, keys[:2], stats, err)
 	if result.proved {
 		result.guardValues = guardValues

@@ -335,10 +335,17 @@ func TestFusedWorkTickReadRequiresRevisionedWorkIndex(t *testing.T) {
 	}
 	config.RevisionHintedWorkRead = true
 	config.StickyMotionMarkerPrefetch = true
+	config.StickyMotionMarkerWatch = true
 	if _, err := config.Layout(); err != nil {
-		t.Fatalf("sticky motion marker prefetch: %v", err)
+		t.Fatalf("sticky motion marker prefetch and watch: %v", err)
 	}
+	config.StickyMotionMarkerPrefetch = false
 	config.StickyMotionMarkerDelta = false
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("motion marker watch was admitted without identified marker delta")
+	}
+	config.StickyMotionMarkerWatch = false
+	config.StickyMotionMarkerPrefetch = true
 	if _, err := config.Layout(); err == nil {
 		t.Fatal("motion marker prefetch was admitted without identified marker delta")
 	}

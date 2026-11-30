@@ -202,6 +202,8 @@ def mesh_config(count, scenario, args):
             config[TICK_VELOCITY_WAIT_FIELD] = wait_ns
         if getattr(args, "sticky_motion_marker_delta", False):
             config["sticky_motion_marker_delta"] = True
+        if getattr(args, "sticky_motion_marker_watch", False):
+            config["sticky_motion_marker_watch"] = True
         if getattr(args, "sticky_motion_marker_prefetch", False):
             config["sticky_motion_marker_prefetch"] = True
         if getattr(args, "etcd_leader_read_preference", False):
@@ -465,6 +467,8 @@ def run_case(args, scenario, workers, binaries):
                     report["durable_sticky_ownership"] = True
                 if settings.get("sticky_motion_marker_delta"):
                     report["sticky_motion_marker_delta"] = True
+                if settings.get("sticky_motion_marker_watch"):
+                    report["sticky_motion_marker_watch"] = True
                 if settings.get("sticky_motion_marker_prefetch"):
                     report["sticky_motion_marker_prefetch"] = True
                 motion_settings = motion_page_report(args, settings)
@@ -473,7 +477,7 @@ def run_case(args, scenario, workers, binaries):
                         "hybrid_event_interval", "work_cache_rows", "event_work_marker_delta",
                         "durable_event_timer_transfer", "event_anchored_plans", "etcd_leader_read_preference",
                         "durable_sticky_ownership", "durable_motion_ack_velocity", "sticky_motion_marker_delta",
-                        "sticky_motion_marker_prefetch")):
+                        "sticky_motion_marker_prefetch", "sticky_motion_marker_watch")):
                     (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
                 if timed_out:
@@ -565,6 +569,8 @@ def main():
                         help="keep authority assigned to the initial Worker during movement")
     parser.add_argument("--sticky-motion-marker-delta", action="store_true",
                         help="prove fixed-ownership MMO motion markers from a bounded delta")
+    parser.add_argument("--sticky-motion-marker-watch", action="store_true",
+                        help="prove fixed-ownership MMO motion markers from an identified watch")
     parser.add_argument("--sticky-motion-compact-read-fusion", action="store_true",
                         help="combine a compact base/page read with the sticky marker proof")
     parser.add_argument("--sticky-motion-prelock-read", action="store_true",
@@ -648,6 +654,8 @@ def main():
                          "--revision-hinted-work-tick-read")
     if args.sticky_motion_marker_prefetch and not args.sticky_motion_marker_delta:
         parser.error("--sticky-motion-marker-prefetch requires --sticky-motion-marker-delta")
+    if args.sticky_motion_marker_watch and ("mmo" not in args.scenarios or not args.sticky_motion_marker_delta):
+        parser.error("--sticky-motion-marker-watch requires MMO and --sticky-motion-marker-delta")
     if not 0 <= args.work_cache_rows <= 16384 or (args.work_cache_rows and not args.revisioned_work_index):
         parser.error("--work-cache-rows must be zero or 1–16384 with --revisioned-work-index")
     if args.event_work_marker_delta and ("slg" not in args.scenarios or not args.revisioned_work_index):

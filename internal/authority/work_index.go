@@ -193,16 +193,22 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 				prior = w.cached.Load()
 				guardKeys = s.compactGuardSampleKeys(stickyBase, prior, tickTopology.actor)
 			}
-			markerDelta, err = w.readWorkMarkerDelta(ctx, prefix, node, stickyBase, stats, true, nil, guardKeys)
-			if err == nil && markerDelta.proved && markerDelta.snapshot.Revision < minimum {
-				err = ErrWorkIndexSchema
+			markerDelta, err = w.readStickyMarkerWatch(ctx, prefix, stickyBase, guardKeys, stats)
+			if err == nil && !markerDelta.proved {
+				minimum = max(minimum, markerDelta.minimum)
+				markerDelta, err = w.readWorkMarkerDelta(ctx, prefix, node, stickyBase, stats, true, nil, guardKeys)
 			}
-			markerDelta.minimum = max(minimum, markerDelta.minimum)
+			if err == nil {
+				err = markerDelta.requireMinimum(minimum)
+			}
 		}
 	} else if trackHot {
 		prior = w.cached.Load()
 		fused, err = w.readFusedWork(ctx, prefix, tickTopology, prior, stats)
-		if err == nil && fused.revision == 0 && stickyBase != nil && prior != nil &&
+		if err == nil && fused.revision == 0 && stickyBase != nil {
+			markerDelta, err = w.readStickyMarkerWatch(ctx, prefix, stickyBase, nil, stats)
+		}
+		if err == nil && !markerDelta.proved && fused.revision == 0 && stickyBase != nil && prior != nil &&
 			prior.node == node && (prior.markers > workTickMarkerPage || len(prior.hot) > maxFusedWorkHot) {
 			// Either limit can prevent the fused read. A large cold inventory
 			// still has a complete same-cluster marker baseline.
@@ -215,7 +221,11 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 					prefetchKeys[i] = s.recordKey(id)
 				}
 			}
+			minimum := markerDelta.minimum
 			markerDelta, err = w.readWorkMarkerDelta(ctx, prefix, node, stickyBase, stats, false, prefetchKeys, nil)
+			if err == nil {
+				err = markerDelta.requireMinimum(minimum)
+			}
 		}
 	}
 	values, revision := fused.markers, fused.revision

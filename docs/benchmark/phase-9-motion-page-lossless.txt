@@ -1,0 +1,60 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkExperimentalMotionPages/clustered-56/v2/encode         	  169951	       708.5 ns/op	3253.34 MB/s	      2305 B/page	    2688 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-56/v2/encode         	  169198	       720.7 ns/op	3198.06 MB/s	      2305 B/page	    2688 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-56/v2/encode         	  158278	       736.2 ns/op	3130.85 MB/s	      2305 B/page	    2688 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-56/v2/decode         	  141286	       817.6 ns/op	2819.08 MB/s	      2305 B/page	    4096 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-56/v2/decode         	  146799	       814.3 ns/op	2830.74 MB/s	      2305 B/page	    4096 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-56/v2/decode         	  141796	       844.8 ns/op	2728.51 MB/s	      2305 B/page	    4096 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-56/v3-or-v2/encode   	   90238	      1455 ns/op	1209.04 MB/s	      1759 B/page	    1792 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-56/v3-or-v2/encode   	   90111	      1329 ns/op	1323.90 MB/s	      1759 B/page	    1792 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-56/v3-or-v2/encode   	   90279	      1328 ns/op	1324.52 MB/s	      1759 B/page	    1792 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-56/v3-or-v2/decode   	   70503	      1716 ns/op	1024.96 MB/s	      1759 B/page	    4096 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-56/v3-or-v2/decode   	   70029	      1722 ns/op	1021.58 MB/s	      1759 B/page	    4096 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-56/v3-or-v2/decode   	   70029	      1697 ns/op	1036.52 MB/s	      1759 B/page	    4096 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-56/flate1-v2/encode  	   91471	      1314 ns/op	1759.87 MB/s	      2312 B/page	    5376 B/op	       2 allocs/op
+BenchmarkExperimentalMotionPages/clustered-56/flate1-v2/encode  	   92302	      1306 ns/op	1769.99 MB/s	      2312 B/page	    5376 B/op	       2 allocs/op
+BenchmarkExperimentalMotionPages/clustered-56/flate1-v2/encode  	   92052	      1305 ns/op	1771.66 MB/s	      2312 B/page	    5376 B/op	       2 allocs/op
+BenchmarkExperimentalMotionPages/clustered-56/flate1-v2/decode  	   74226	      1613 ns/op	1433.65 MB/s	      2312 B/page	    9432 B/op	       8 allocs/op
+BenchmarkExperimentalMotionPages/clustered-56/flate1-v2/decode  	   74728	      1613 ns/op	1433.44 MB/s	      2312 B/page	    9432 B/op	       8 allocs/op
+BenchmarkExperimentalMotionPages/clustered-56/flate1-v2/decode  	   73393	      1606 ns/op	1439.69 MB/s	      2312 B/page	    9432 B/op	       8 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/v2/encode         	  151022	       790.7 ns/op	3346.48 MB/s	      2646 B/page	    3072 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/v2/encode         	  152030	       795.5 ns/op	3326.22 MB/s	      2646 B/page	    3072 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/v2/encode         	  151555	       792.8 ns/op	3337.39 MB/s	      2646 B/page	    3072 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/v2/decode         	  120888	       992.3 ns/op	2666.54 MB/s	      2646 B/page	    4864 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/v2/decode         	  122863	       981.8 ns/op	2695.02 MB/s	      2646 B/page	    4864 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/v2/decode         	  120302	      1014 ns/op	2608.40 MB/s	      2646 B/page	    4864 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/v3-or-v2/encode   	   70532	      1703 ns/op	1553.48 MB/s	      2646 B/page	    3072 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/v3-or-v2/encode   	   71138	      1696 ns/op	1560.38 MB/s	      2646 B/page	    3072 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/v3-or-v2/encode   	   71160	      1711 ns/op	1546.05 MB/s	      2646 B/page	    3072 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/v3-or-v2/decode   	  108619	       997.5 ns/op	2652.70 MB/s	      2646 B/page	    4864 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/v3-or-v2/decode   	  121026	       982.2 ns/op	2694.02 MB/s	      2646 B/page	    4864 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/v3-or-v2/decode   	  120454	       989.2 ns/op	2674.82 MB/s	      2646 B/page	    4864 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/flate1-v2/encode  	   80866	      1453 ns/op	1826.42 MB/s	      2653 B/page	    5760 B/op	       2 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/flate1-v2/encode  	   82647	      1446 ns/op	1835.18 MB/s	      2653 B/page	    5760 B/op	       2 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/flate1-v2/encode  	   82441	      1461 ns/op	1816.42 MB/s	      2653 B/page	    5760 B/op	       2 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/flate1-v2/decode  	   59881	      2035 ns/op	1303.92 MB/s	      2653 B/page	   11800 B/op	      10 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/flate1-v2/decode  	   57415	      2054 ns/op	1291.63 MB/s	      2653 B/page	   11800 B/op	      10 allocs/op
+BenchmarkExperimentalMotionPages/scattered-64/flate1-v2/decode  	   60664	      1986 ns/op	1335.97 MB/s	      2653 B/page	   11800 B/op	      10 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/v2/encode        	   19188	      6265 ns/op	3351.92 MB/s	     21001 B/page	   24576 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/v2/encode        	   19178	      6322 ns/op	3322.04 MB/s	     21001 B/page	   24576 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/v2/encode        	   18115	      6293 ns/op	3337.01 MB/s	     21001 B/page	   24576 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/v2/decode        	   14619	      7815 ns/op	2687.28 MB/s	     21001 B/page	   40960 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/v2/decode        	   16177	      7535 ns/op	2787.20 MB/s	     21001 B/page	   40960 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/v2/decode        	   16249	      7438 ns/op	2823.46 MB/s	     21001 B/page	   40960 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/v3-or-v2/encode  	   10000	     12076 ns/op	1316.25 MB/s	     15895 B/page	   16384 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/v3-or-v2/encode  	   10000	     11780 ns/op	1349.33 MB/s	     15895 B/page	   16384 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/v3-or-v2/encode  	   10000	     11760 ns/op	1351.60 MB/s	     15895 B/page	   16384 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/v3-or-v2/decode  	    7474	     15852 ns/op	1002.73 MB/s	     15895 B/page	   40960 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/v3-or-v2/decode  	    7756	     15383 ns/op	1033.27 MB/s	     15895 B/page	   40960 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/v3-or-v2/decode  	    7474	     15618 ns/op	1017.74 MB/s	     15895 B/page	   40960 B/op	       1 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/flate1-v2/encode 	    1498	     80030 ns/op	 243.96 MB/s	     19524 B/page	   45056 B/op	       2 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/flate1-v2/encode 	    1494	     80130 ns/op	 243.65 MB/s	     19524 B/page	   45056 B/op	       2 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/flate1-v2/encode 	    1513	     79546 ns/op	 245.44 MB/s	     19524 B/page	   45056 B/op	       2 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/flate1-v2/decode 	     830	    144323 ns/op	 135.28 MB/s	     19524 B/page	   94392 B/op	      18 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/flate1-v2/decode 	     831	    144112 ns/op	 135.48 MB/s	     19524 B/page	   94392 B/op	      18 allocs/op
+BenchmarkExperimentalMotionPages/clustered-512/flate1-v2/decode 	     826	    144961 ns/op	 134.68 MB/s	     19524 B/page	   94392 B/op	      18 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	7.920s

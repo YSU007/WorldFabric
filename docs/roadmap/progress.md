@@ -2124,3 +2124,17 @@
 | Known Limitations | 全窗仍低于 18 Hz。单次同机构建对照不足以估计融合方案独立的性能效应。 |
 | Risks | 锁前预读在活跃 Worker 上回退 85.471311%。长窗 Raft 重新选举使全窗存储延迟不适合用于稳定 Leader 对照。 |
 | Next Phase | 容量验收仍处于 Phase 9。两项配置保留在研究分支。 [复测报告](../benchmark/phase-9-compact-read-path.md) |
+
+
+## Phase 9 紧凑运动页级围栏
+
+| 项目 | 状态 |
+|---|---|
+| Completed | 完成页级写入围栏原型、同构建短窗对照和十分钟原门槛复测。 |
+| Code Changes | `research/compact-motion-page-guards` 包含新命名空间模式、有界纯运动提交和验收计数器。 |
+| Architecture Decisions | 基行改变时同事务推进页级围栏。纯位移比较页、围栏、成员、拓扑及模式。迁移同时推进源和目标围栏，未知结果依原规则对账。 [ADR](../adr/0039-compact-motion-page-guards.md) |
+| Test Results | Go 全库短测和竞态短测、`go vet`、Python 工具及原生 etcd 定向竞态测试通过。 |
+| Benchmark Results | 短窗提交次数从 1.987620 降至每活跃 Tick 1 次，最慢 Worker 从 14.144507 升至 17.647226 Hz。长窗保持每 Tick 1 次，完成 58/120 轮，最慢 Worker 为 6.718547 Hz。数据已用两种方式验证。 |
+| Known Limitations | 原型限定固定拓扑的新命名空间。十分钟容量验收仍未通过。 |
+| Risks | 长窗采样、WAL 同步和后端提交耗时均高于页级短窗。每组短窗各一轮，本次没有匹配的十分钟基线。 |
+| Next Phase | 页级围栏实现保留在研究分支，容量验收保留在 Phase 9。 [复测报告](../benchmark/phase-9-compact-motion-page-guards.md) |

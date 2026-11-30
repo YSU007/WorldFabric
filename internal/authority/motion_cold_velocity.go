@@ -18,7 +18,7 @@ func (s *Store) TryCommitColdVelocities(ctx context.Context, actor mesh.Identity
 ) ([]Record, bool, error) {
 	backend := s.motionPages
 	if backend == nil || !backend.wireV2 || backend.baseGuardPrefix == "" || !validIdentity(actor) ||
-		topologyRevision <= 0 || len(inputs) == 0 || len(inputs) > MaxMotionVelocityInputs {
+		topologyRevision <= 0 || len(inputs) == 0 || len(inputs) > backend.guardedVelocityLimit() {
 		return nil, false, nil
 	}
 	memberKey, topologyKey := s.memberKey(actor.Node), s.topologyKey()

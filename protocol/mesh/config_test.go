@@ -548,6 +548,29 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := wide.Layout(); err != nil {
 		t.Fatalf("wide guarded motion rejected on wire v2: %v", err)
 	}
+	if wide.TickVelocityLimit() != DefaultTickVelocityLimit {
+		t.Fatal("wide pages changed the default velocity admission limit")
+	}
+	increased := wide
+	increased.StickyMotionTickVelocityLimit = WideTickVelocityLimit
+	if _, err := increased.Layout(); err == nil {
+		t.Fatal("increased velocity admission accepted without the Tick queue")
+	}
+	increased.StickyMotionTickVelocity = true
+	if _, err := increased.Layout(); err != nil || increased.TickVelocityLimit() != WideTickVelocityLimit {
+		t.Fatalf("increased velocity admission rejected for wide V2 with the queue: %v", err)
+	}
+	for _, limit := range []int{-1, DefaultTickVelocityLimit, WideTickVelocityLimit + 1} {
+		invalid := increased
+		invalid.StickyMotionTickVelocityLimit = limit
+		if _, err := invalid.Layout(); err == nil {
+			t.Fatalf("unsupported explicit admission limit %d was accepted", limit)
+		}
+	}
+	increased.StickyMotionWidePages = false
+	if _, err := increased.Layout(); err == nil {
+		t.Fatal("increased velocity admission accepted with narrow V2 pages")
+	}
 	stamped := large
 	stamped.StickyMotionRosterStamp = true
 	if _, err := stamped.Layout(); err == nil {

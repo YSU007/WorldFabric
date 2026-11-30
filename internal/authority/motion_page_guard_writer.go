@@ -10,6 +10,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
 )
 
 const (
@@ -49,8 +50,12 @@ type MotionVelocityInput struct {
 	Condition entity.PublicUintCondition
 }
 
-// MaxMotionVelocityInputs bounds additional base and receipt writes per Tick.
-const MaxMotionVelocityInputs = 16
+func (s *motionPageStore) guardedVelocityLimit() int {
+	if s.wireV2 && s.pageWidth == WideMotionPageWidth {
+		return mesh.WideTickVelocityLimit
+	}
+	return mesh.DefaultTickVelocityLimit
+}
 
 type motionGuardWritePage struct {
 	motionPageValue
@@ -82,7 +87,7 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 	remember func(foundation.EntityID, MotionVelocityProof),
 ) (updated []Record, committed bool, err error) {
 	backend := w.store.motionPages
-	if backend == nil || backend.baseGuardPrefix == "" || len(records) == 0 || len(inputs) > MaxMotionVelocityInputs {
+	if backend == nil || backend.baseGuardPrefix == "" || len(records) == 0 || len(inputs) > backend.guardedVelocityLimit() {
 		return nil, false, nil
 	}
 	limit := MaxPageGuardMotionBatch

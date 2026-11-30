@@ -35,7 +35,7 @@ func TestStickyMotionLargePageGuardBatch(t *testing.T) {
 			if tc.inputs {
 				n.config.StickyMotionTickVelocity = true
 				n.config.StickyMotionGuardReuseRebase = true
-				n.tickVelocity = newTickVelocityQueue()
+				n.tickVelocity = newTickVelocityQueue(tickVelocityLimit)
 			}
 			spec := entity.Spec{Kind: "mover", Velocity: foundation.Vec2{X: 1},
 				Components: map[string]entity.Component{"can-move": {Public: true, Data: []byte("1")}}}

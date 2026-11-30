@@ -37,7 +37,7 @@ func queuedTickVelocityInput(id foundation.EntityID, name string) authority.Moti
 }
 
 func TestTickVelocityQueueCancellationAndDuplicateOrder(t *testing.T) {
-	q := newTickVelocityQueue()
+	q := newTickVelocityQueue(tickVelocityLimit)
 	ctx := context.Background()
 	canceled, cancel := context.WithCancel(ctx)
 	old := queueTickVelocity(t, q, canceled, queuedTickVelocityInput(1, "before"))
@@ -93,7 +93,7 @@ func TestTickVelocityQueueCancellationAndDuplicateOrder(t *testing.T) {
 }
 
 func TestTickVelocityQueueWaitBoundPreservesTargetOrder(t *testing.T) {
-	q := newTickVelocityQueue()
+	q := newTickVelocityQueue(tickVelocityLimit)
 	ctx := context.Background()
 	expired := time.Unix(1, 0)
 	first := queueTickVelocity(t, q, ctx, queuedTickVelocityInput(1, "first"))
@@ -131,7 +131,7 @@ func TestTickVelocityQueueWaitBoundPreservesTargetOrder(t *testing.T) {
 }
 
 func TestTickVelocityQueueWaitBoundRespectsCancelAndClose(t *testing.T) {
-	q := newTickVelocityQueue()
+	q := newTickVelocityQueue(tickVelocityLimit)
 	ctx, cancel := context.WithCancel(context.Background())
 	canceled := queueTickVelocity(t, q, ctx, queuedTickVelocityInput(1, "canceled"))
 	cancel()
@@ -162,7 +162,7 @@ func TestTickVelocityQueueWaitBoundRespectsCancelAndClose(t *testing.T) {
 }
 
 func TestTickVelocityQueueBoundsAndClose(t *testing.T) {
-	q := newTickVelocityQueue()
+	q := newTickVelocityQueue(tickVelocityLimit)
 	ctx := context.Background()
 	rows := make([]authority.Record, tickVelocityBacklog)
 	requests := make([]*tickVelocityRequest, len(rows))
@@ -208,7 +208,7 @@ func TestStickyMotionTickVelocityPublishesOnlyConfirmedResults(t *testing.T) {
 			n := newTickFixtureWithPageGuards(t, backend, true, true, true)
 			n.config.StickyMotionMarkerDelta = true
 			n.config.StickyMotionTickVelocity = true
-			n.tickVelocity = newTickVelocityQueue()
+			n.tickVelocity = newTickVelocityQueue(tickVelocityLimit)
 			spec := entity.Spec{Kind: "mover", Velocity: foundation.Vec2{X: 1},
 				Components: map[string]entity.Component{"can-move": {Public: true, Data: []byte("1")}}}
 			before, err := n.store.Create(ctx, n.identity(), spec)
@@ -288,7 +288,7 @@ func TestStickyMotionTickVelocityV2AcrossBatches(t *testing.T) {
 			n.config.StickyMotionGuardReuseRebase = true
 			n.config.StickyMotionPrelockRead = true
 			n.config.StickyMotionTickVelocity = true
-			q := newTickVelocityQueue()
+			q := newTickVelocityQueue(tickVelocityLimit)
 			n.tickVelocity = q
 			spec := entity.Spec{Kind: "mover", Velocity: foundation.Vec2{X: 1},
 				Components: map[string]entity.Component{"can-move": {Public: true, Data: []byte("1")}}}

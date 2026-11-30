@@ -56,7 +56,7 @@ func newColdTickTestNode(t *testing.T) (*Node, *coldTickTestKV) {
 	n.config.StickyMotionGuardReuseRebase = true
 	n.config.StickyMotionTickVelocity = true
 	n.config.StickyMotionColdVelocityBatch = true
-	n.tickVelocity = newTickVelocityQueue()
+	n.tickVelocity = newTickVelocityQueue(tickVelocityLimit)
 	return n, backend
 }
 
@@ -220,7 +220,7 @@ func TestColdVelocityCASRejectsConcurrentTimerAndMemberWhoLeft(t *testing.T) {
 }
 
 func TestColdVelocitySharesTickQueueBudget(t *testing.T) {
-	q := newTickVelocityQueue()
+	q := newTickVelocityQueue(tickVelocityLimit)
 	var records []authority.Record
 	for i := 1; i <= tickVelocityLimit+1; i++ {
 		id := foundation.EntityID(i)

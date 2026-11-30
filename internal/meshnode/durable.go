@@ -480,14 +480,14 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			return
 		}
 		if n.config.StickyMotionLargePageGuardBatch {
-			var inputBuffer [tickVelocityLimit]authority.MotionVelocityInput
+			var inputBuffer [maxTickVelocityLimit]authority.MotionVelocityInput
 			inputs := inputBuffer[:len(claimedVelocities)]
 			for i, request := range claimedVelocities {
 				inputs[i] = request.input
 			}
 			count = writer.FittingV2PageGuardedBatch(pending[:count], inputs, now, n.config.TickInterval)
 		}
-		var batchInputs [tickVelocityLimit]*tickVelocityRequest
+		var batchInputs [maxTickVelocityLimit]*tickVelocityRequest
 		selected := batchInputs[:0]
 		remaining := claimedVelocities[:0]
 		for _, request := range claimedVelocities {

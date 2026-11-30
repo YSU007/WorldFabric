@@ -21,9 +21,9 @@ func (n *Node) commitColdTickVelocities(ctx context.Context, records []authority
 	[]tickVelocityCommit, []*tickVelocityRequest, error,
 ) {
 	q := n.tickVelocity
-	var inputBuffer [tickVelocityLimit]authority.MotionVelocityInput
-	var batchBuffer [tickVelocityLimit]*tickVelocityRequest
-	var recordIndices [tickVelocityLimit]int
+	var inputBuffer [maxTickVelocityLimit]authority.MotionVelocityInput
+	var batchBuffer [maxTickVelocityLimit]*tickVelocityRequest
+	var recordIndices [maxTickVelocityLimit]int
 	inputs, batch := inputBuffer[:0], batchBuffer[:0]
 	for _, request := range claimed {
 		if err := request.ctx.Err(); err != nil {

@@ -20,7 +20,7 @@ func TestGuardedVelocityPrecheckReleasesOnlyIncompatibleInput(t *testing.T) {
 	node.config.StickyMotionMarkerDelta = true
 	node.config.StickyMotionLargePageGuardBatch = true
 	node.config.StickyMotionGuardedVelocityPrecheck = true
-	node.tickVelocity = newTickVelocityQueue()
+	node.tickVelocity = newTickVelocityQueue(tickVelocityLimit)
 	var ids []foundation.EntityID
 	for _, x := range []float64{node.config.Bounds.Min.X + 1, 1, 2} {
 		row, err := node.store.Create(ctx, node.identity(), entity.Spec{

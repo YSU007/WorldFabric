@@ -20,8 +20,9 @@ import (
 )
 
 const (
-	tickVelocityBacklog = 64
-	tickVelocityLimit   = authority.MaxMotionVelocityInputs
+	tickVelocityBacklog  = 64
+	tickVelocityLimit    = mesh.DefaultTickVelocityLimit
+	maxTickVelocityLimit = mesh.WideTickVelocityLimit
 )
 
 type tickVelocityPhase uint8
@@ -54,6 +55,7 @@ type tickVelocityCommit struct {
 // The Tick claims a bounded ordered slice of requests. An active request
 // retains its target until the Tick publishes or its scalar handler returns.
 type tickVelocityQueue struct {
+	limit        int
 	mu           sync.Mutex
 	pending      []*tickVelocityRequest
 	active       map[foundation.EntityID]*tickVelocityRequest
@@ -68,8 +70,9 @@ type tickVelocityQueue struct {
 	coldInputs   atomic.Uint64
 }
 
-func newTickVelocityQueue() *tickVelocityQueue {
+func newTickVelocityQueue(limit int) *tickVelocityQueue {
 	return &tickVelocityQueue{
+		limit:   limit,
 		pending: make([]*tickVelocityRequest, 0, tickVelocityBacklog),
 		active:  make(map[foundation.EntityID]*tickVelocityRequest),
 		stopped: make(chan struct{}),
@@ -226,7 +229,7 @@ func (q *tickVelocityQueue) claimForTick(candidates []authority.Record, accepts,
 			continue
 		}
 		id := request.input.Command.Target
-		if q.active[id] != nil || len(moving)+len(cold)+len(fallback) >= tickVelocityLimit {
+		if q.active[id] != nil || len(moving)+len(cold)+len(fallback) >= q.limit {
 			remaining = append(remaining, request)
 			continue
 		}
@@ -322,6 +325,7 @@ func (q *tickVelocityQueue) close() {
 }
 
 func (q *tickVelocityQueue) writeMetrics(out io.Writer) {
+	fmt.Fprintf(out, "# HELP dwe_world_motion_tick_velocity_limit Maximum guarded requests admitted from the shared queue per Tick.\n# TYPE dwe_world_motion_tick_velocity_limit gauge\ndwe_world_motion_tick_velocity_limit %d\n", q.limit)
 	fmt.Fprintf(out, "# HELP dwe_world_motion_tick_velocity_wait_fallback_total Guarded velocity requests that took the scalar path at their queue deadline.\n# TYPE dwe_world_motion_tick_velocity_wait_fallback_total counter\ndwe_world_motion_tick_velocity_wait_fallback_total %d\n",
 		q.waitFallback.Load())
 	const name = "dwe_world_motion_tick_velocity_total"
@@ -354,7 +358,7 @@ func (n *Node) completeTickVelocities(commits []tickVelocityCommit, err error) {
 func (n *Node) commitTickVelocities(ctx context.Context, writer *authority.MotionWriter, candidates []authority.Record,
 	claimed []*tickVelocityRequest, now time.Time,
 ) ([]authority.Record, []tickVelocityCommit, error) {
-	var inputBuffer [tickVelocityLimit]authority.MotionVelocityInput
+	var inputBuffer [maxTickVelocityLimit]authority.MotionVelocityInput
 	inputs := inputBuffer[:len(claimed)]
 	for i, request := range claimed {
 		inputs[i] = request.input

@@ -209,7 +209,7 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 		cache:            meshreplica.NewCache(config.CacheLimit, config.CacheMaxAge),
 	}
 	if config.StickyMotionTickVelocity {
-		node.tickVelocity = newTickVelocityQueue()
+		node.tickVelocity = newTickVelocityQueue(config.TickVelocityLimit())
 	}
 	if config.BoundaryGhostMargin != 0 {
 		node.boundaryGhosts = newBoundaryGhosts(config.CacheMaxAge, node.enqueueSupplierRelease)

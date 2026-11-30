@@ -55,10 +55,12 @@ class CapacityScalingTest(unittest.TestCase):
         regular = self.plan(*extra)["mmo-20hz-8"]["argv"]
         candidate = self.plan(*extra, "--mmo-wide-pages", "--mmo-sparse-projection",
                               "--mmo-scalar-cold-inventory", "--mmo-roster-stamp",
-                              "--mmo-cold-velocity-batch")["mmo-20hz-8"]["argv"]
+                              "--mmo-cold-velocity-batch", "--mmo-guarded-stop-batch",
+                              "--mmo-guarded-velocity-precheck")["mmo-20hz-8"]["argv"]
         added = {"--sticky-motion-wide-pages", "--durable-sparse-projection",
                  "--sticky-motion-scalar-cold-inventory", "--sticky-motion-roster-stamp",
-                 "--sticky-motion-cold-velocity-batch"}
+                 "--sticky-motion-cold-velocity-batch", "--sticky-motion-guarded-stop-batch",
+                 "--sticky-motion-guarded-velocity-precheck"}
         self.assertTrue(added.issubset(candidate))
         self.assertEqual([arg for arg in candidate if arg not in added], regular)
 

@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+
+from wal_media_experiment import docker_build_target
 from unittest.mock import patch
 
 import capacity
@@ -47,6 +49,17 @@ def standard_mmo_report(seconds):
                                                                       ('spawn_npc', 9_000))}}
     return run, dict(max_allowed_start_lag_ms=250, max_start_lag_ns=83_000_000, failures=[],
                      expected_input_attempts=inputs, input_attempts=inputs, **schedule, **pacing)
+
+
+class DockerBuildTargetTests(unittest.TestCase):
+    def test_capacity_fixture_follows_the_docker_daemon_linux_architecture(self):
+        for name, target in (("aarch64", "arm64"), ("arm64", "arm64"), ("x86_64", "amd64"), ("amd64", "amd64")):
+            with self.subTest(name=name):
+                self.assertEqual(docker_build_target(f"29.0 linux {name} Docker Lab"), target)
+        for info in ("29.0 windows x86_64", "29.0 linux ppc64le", "missing"):
+            with self.subTest(info=info):
+                with self.assertRaisesRegex(ValueError, "Linux arm64 or amd64"):
+                    docker_build_target(info)
 
 
 class NativeCompactionTuningTests(unittest.TestCase):

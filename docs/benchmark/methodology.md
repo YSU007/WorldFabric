@@ -57,6 +57,8 @@ Worker 暴露 `dwe_world_motion_lock_wait_seconds` 时，同一次抓取会保�
 
 固定发压可用 `python3 tools/worker_tick_round_phase.py <scenario-dir>` 分析轮内节拍和阶段耗时。工具要求同一分段内的完整抓取，可用重复的 `--worker` 选择热点节点。结果供定位锁等待、读取及运动提交开销，完整窗口的每 Worker 门槛单独核对。 [八 Worker 实测](phase-9-fused-release-scale8-results.md#发压轮内分段)
 
+WAL 驱动按 Docker 守护进程的 Linux 架构构建本机容器内的引擎，支持 arm64 和 amd64。传入相同架构的 Linux etcd 二进制。
+
 Linux 标准 MMO 可在 `wal_media_experiment.py` 和 `verify_wal_media.py` 同时传入 `--mmo-duration-seconds`，保持其余场景参数和固定供给门槛。核验从显式时长推导计划轮次、输入与观察数，并检查实际启动参数和报告窗口。省略时使用原 120 秒预设。设备初始化偏慢时，可在同两条命令显式传入 `--mmo-setup-budget-seconds`，范围 120–600 秒，默认 120 秒。该设置只增加 Bot 进程的准备和收尾预算。核验继续检查实际负载窗口、每轮供给、时隙和节拍。
 
 用 `python3 -B tools/worker_cadence.py <scenario-dir> --segment-seconds 60` 按连续、不重叠的区间独立重算节拍。区间必须完整覆盖 Bot 负载窗口，由各 Worker 的完整采样和单调时钟计量。横跨边界的采样排除。输出显示每段覆盖、失败及最低节拍门槛的诊断。正式验收也核对完整窗口。

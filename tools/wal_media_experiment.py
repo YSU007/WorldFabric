@@ -105,10 +105,22 @@ def check(command, **kwargs):
     return subprocess.check_output(command, text=True, **kwargs).strip()
 
 
+def docker_build_target(info):
+    fields = info.split(maxsplit=3)
+    go_architectures = {"aarch64": "arm64", "arm64": "arm64", "x86_64": "amd64", "amd64": "amd64"}
+    if len(fields) < 3 or fields[1] != "linux" or fields[2] not in go_architectures:
+        raise ValueError("capacity fixtures require a Linux arm64 or amd64 Docker daemon")
+    return go_architectures[fields[2]]
+
+
 def stage_fixture(src, root, etcd, *, extra_commands=None):
     if check(["git", "status", "--porcelain"], cwd=src):
         raise ValueError("a clean Git checkout is required")
     revision = check(["git", "rev-parse", "HEAD"], cwd=src)
+    docker_info = check(["docker", "info", "--format",
+                         "{{.ServerVersion}} {{.OSType}} {{.Architecture}} {{.OperatingSystem}} {{.KernelVersion}} {{.NCPU}} {{.MemTotal}}"],
+                        timeout=20)
+    target = docker_build_target(docker_info)
     fixture = root / "fixture"
     binary = fixture / "bin"
     binary.mkdir(parents=True)
@@ -118,7 +130,7 @@ def stage_fixture(src, root, etcd, *, extra_commands=None):
     wrapper = binary / "go"
     wrapper.write_text(GO_WRAPPER)
     wrapper.chmod(0o700)
-    build_env = {"CGO_ENABLED": "0", "GOOS": "linux", "GOARCH": "arm64",
+    build_env = {"CGO_ENABLED": "0", "GOOS": "linux", "GOARCH": target,
                  "GOMAXPROCS": "4", "GOTOOLCHAIN": "local"}
     env = dict(os.environ, **build_env)
     commands = {"worldd": "./cmd/worldd", "bot": "./cmd/bot"}
@@ -134,11 +146,8 @@ def stage_fixture(src, root, etcd, *, extra_commands=None):
             digests[command] = hashlib.file_digest(stream, "sha256").hexdigest()
     image_ids = {name: check(["docker", "image", "inspect", "--format", "{{.Id}}", image], timeout=15)
                  for name, image in (("python", PYTHON), ("etcd", ETCD))}
-    metadata = {"commit": revision, "sha256": digests, "gomaxprocs": 4,
-                "versions": {"go": check(["go", "version"], cwd=src),
-                             "docker": check(["docker", "info", "--format",
-                                "{{.ServerVersion}} {{.OSType}} {{.Architecture}} {{.OperatingSystem}} {{.KernelVersion}} {{.NCPU}} {{.MemTotal}}"],
-                                timeout=20)},
+    metadata = {"commit": revision, "sha256": digests, "gomaxprocs": 4, "fixture_goarch": target,
+                "versions": {"go": check(["go", "version"], cwd=src), "docker": docker_info},
                 "images": {"python": PYTHON, "etcd": ETCD, "ids": image_ids}}
     if extra_commands:
         if (check(["git", "rev-parse", "HEAD"], cwd=src) != revision

@@ -1,0 +1,88 @@
+package authority
+
+import (
+	"context"
+	"encoding/json"
+	"strconv"
+	"strings"
+
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
+)
+
+func (s *motionPageStore) enableBaseGuards(namespacePrefix string) {
+	s.baseGuardPrefix = namespacePrefix + "motion-base-guards/v1/"
+}
+
+func (s *motionPageStore) baseGuardKey(node foundation.NodeID, id foundation.EntityID) string {
+	return s.baseGuardPrefix + part(string(node)) + "/" + strconv.FormatUint(motionPageGroup(id), 16)
+}
+
+// Base mutations advance every affected owner cohort in the same transaction
+// as the record. Changing owners invalidates samples on both sides.
+func (s *motionPageStore) appendBaseGuardWrites(translated, logical []authoritykv.Write, records map[string]motionRecordValue) ([]authoritykv.Write, error) {
+	guarded := make(map[string]struct{})
+	appendGuard := func(node foundation.NodeID, id foundation.EntityID) {
+		key := s.baseGuardKey(node, id)
+		if _, done := guarded[key]; !done {
+			translated = append(translated, authoritykv.Write{Key: key, Data: []byte{1}})
+			guarded[key] = struct{}{}
+		}
+	}
+	for _, write := range logical {
+		if !strings.HasPrefix(write.Key, s.recordPrefix) {
+			continue
+		}
+		old := records[write.Key].effective.Authority
+		if old.Entity != 0 {
+			appendGuard(old.Node, old.Entity)
+		}
+		if write.Delete {
+			continue
+		}
+		var owner struct {
+			Authority mesh.Authority `json:"authority"`
+		}
+		if json.Unmarshal(write.Data, &owner) != nil || owner.Authority.Entity == 0 ||
+			write.Key != s.recordPrefix+idPart(owner.Authority.Entity) || !validName(string(owner.Authority.Node)) {
+			return nil, ErrMotionRecord
+		}
+		appendGuard(owner.Authority.Node, owner.Authority.Entity)
+	}
+	return translated, nil
+}
+
+func (s *motionPageStore) readWorkPageSnapshot(ctx context.Context, node foundation.NodeID, addresses []string,
+	pages map[string]foundation.EntityID, read readWorkBatch,
+) ([]authoritykv.Value, error) {
+	if s.baseGuardPrefix == "" {
+		return s.readPagesAndKeys(ctx, addresses, pages, read)
+	}
+	if len(addresses)+2*len(pages) > authoritykv.MaxReadBatch {
+		return nil, authoritykv.ErrReadLimit
+	}
+	keys := make([]string, 0, len(addresses)+2*len(pages))
+	keys = append(keys, addresses...)
+	for key, id := range pages {
+		keys = append(keys, key, s.baseGuardKey(node, id))
+	}
+	return read(ctx, keys)
+}
+
+func (s *motionPageStore) attachWorkBaseGuards(node foundation.NodeID, snapshot *motionPageSnapshot, rows []authoritykv.Value) {
+	guards := make(map[string]int64, len(snapshot.pages))
+	for _, row := range rows {
+		if strings.HasPrefix(row.Key, s.baseGuardPrefix) && row.Revision > 0 && row.LeaseID == 0 &&
+			len(row.Data) == 1 && row.Data[0] == 1 {
+			guards[row.Key] = row.Revision
+		}
+	}
+	for key, record := range snapshot.records {
+		guard := s.baseGuardKey(node, record.effective.Authority.Entity)
+		if revision, found := guards[guard]; found && revision >= record.base.Revision {
+			record.page.baseGuard = authoritykv.Check{Key: guard, Revision: revision}
+			snapshot.records[key] = record
+		}
+	}
+}

@@ -500,7 +500,7 @@ func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices 
 			if firstBatch != 0 {
 				n, firstBatch = firstBatch, 0
 			} else {
-				n = compactWorkBatchSize(result.Indexed, indices)
+				n = compactWorkBatchSize(result.Indexed, indices, s.motionPages.baseGuardPrefix != "")
 			}
 		}
 		chunk := indices[:n]
@@ -556,7 +556,11 @@ func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices 
 	return nil
 }
 
-func compactWorkBatchSize(ids []foundation.EntityID, indices []int) int {
+func compactWorkBatchSize(ids []foundation.EntityID, indices []int, baseGuards bool) int {
+	pageKeys := 1
+	if baseGuards {
+		pageKeys++
+	}
 	var previous uint64
 	pages := 0
 	for i, index := range indices {
@@ -564,7 +568,7 @@ func compactWorkBatchSize(ids []foundation.EntityID, indices []int) int {
 		if i == 0 || page != previous {
 			pages++
 		}
-		if i+1+pages > authoritykv.MaxReadBatch-2 {
+		if i+1+pages*pageKeys > authoritykv.MaxReadBatch-2 {
 			return i
 		}
 		previous = page

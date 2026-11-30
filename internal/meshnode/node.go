@@ -226,6 +226,8 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 		node.known = make(map[foundation.EntityID]knownProjection)
 		namespace := authority.Namespace(config.World, config.Space)
 		switch {
+		case config.StickyMotionPageGuards:
+			node.store, err = authority.OpenStickyMotionPageGuardTopology(ctx, kv, namespace, initial.value)
 		case config.StickyMotionPages && len(config.Standby) != 0:
 			node.store, err = authority.OpenStickyMotionPageTopologyWithStandbys(ctx, kv, namespace, initial.value, config.Standby)
 		case config.StickyMotionPages:

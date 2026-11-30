@@ -17,11 +17,12 @@ import (
 // Physical bases use a separate key family. Each CAS on a logical record
 // compares the raw base and its associated motion page.
 type motionPageStore struct {
-	raw          authoritykv.ScopedStore
-	revisions    authoritykv.RevisionStore
-	recordPrefix string
-	basePrefix   string
-	pagePrefix   string
+	raw             authoritykv.ScopedStore
+	revisions       authoritykv.RevisionStore
+	recordPrefix    string
+	basePrefix      string
+	pagePrefix      string
+	baseGuardPrefix string
 }
 
 func newMotionPageStore(kv authoritykv.Store, prefix string) (*motionPageStore, error) {
@@ -56,8 +57,9 @@ func (s *motionPageStore) readBase(key string, raw authoritykv.Value) (Record, e
 }
 
 type motionPageValue struct {
-	page  compactMotionPage
-	check authoritykv.Check
+	page      compactMotionPage
+	check     authoritykv.Check
+	baseGuard authoritykv.Check
 }
 
 type motionRecordValue struct {
@@ -286,13 +288,15 @@ func (s *motionPageStore) readWorkRows(ctx context.Context, node foundation.Node
 		entity := foundation.EntityID(id)
 		pages[s.pageKey(node, entity)] = entity
 	}
-	rows, err := s.readPagesAndKeys(ctx, addresses, pages, read)
+	rows, err := s.readWorkPageSnapshot(ctx, node, addresses, pages, read)
 	if err != nil {
 		return nil, err
 	}
 	snapshot, err := s.projectSnapshot(keys, addresses, pages, rows)
 	if errors.Is(err, errMotionPageLocationChanged) {
 		snapshot, err = s.readMany(ctx, keys, read)
+	} else if err == nil && s.baseGuardPrefix != "" {
+		s.attachWorkBaseGuards(node, &snapshot, rows)
 	}
 	if err != nil {
 		return nil, err
@@ -541,6 +545,9 @@ func (s *motionPageStore) physicalTransaction(ctx context.Context, checks []auth
 		}
 	}
 	for _, write := range writes {
+		if s.baseGuardPrefix != "" && (strings.HasPrefix(write.Key, s.basePrefix) || strings.HasPrefix(write.Key, s.baseGuardPrefix)) {
+			return nil, nil, false, fmt.Errorf("%w: untranslated mutation bypasses compact base guards", authoritykv.ErrInvalid)
+		}
 		if strings.HasPrefix(write.Key, s.recordPrefix) {
 			if _, compared := expected[write.Key]; !compared {
 				return nil, nil, false, fmt.Errorf("%w: unguarded compact record write", authoritykv.ErrInvalid)
@@ -591,6 +598,13 @@ func (s *motionPageStore) physicalTransaction(ctx context.Context, checks []auth
 	for i := range translated {
 		if strings.HasPrefix(translated[i].Key, s.recordPrefix) {
 			translated[i].Key = s.physicalRecordKey(translated[i].Key)
+		}
+	}
+	if s.baseGuardPrefix != "" {
+		var err error
+		translated, err = s.appendBaseGuardWrites(translated, writes, records)
+		if err != nil {
+			return nil, nil, false, err
 		}
 	}
 	return physical, translated, true, nil

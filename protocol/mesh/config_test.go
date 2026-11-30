@@ -474,6 +474,15 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := hinted.Layout(); err != nil {
 		t.Fatalf("compact physical base hints rejected a revisioned marker delta: %v", err)
 	}
+	fused := hinted
+	fused.StickyMotionCompactReadFusion = true
+	if _, err := fused.Layout(); err != nil {
+		t.Fatalf("compact read fusion rejected valid compact base hints: %v", err)
+	}
+	fused.StickyMotionBaseHints = false
+	if _, err := fused.Layout(); err == nil {
+		t.Fatal("compact read fusion accepted with compact base hints disabled")
+	}
 	hinted.StickyMotionMarkerDelta = false
 	if _, err := hinted.Layout(); err == nil {
 		t.Fatal("compact physical base hints accepted without an identified marker delta")

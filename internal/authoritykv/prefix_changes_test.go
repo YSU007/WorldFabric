@@ -119,3 +119,55 @@ func TestEtcdPrefixChangesNativeWideStableAndLimited(t *testing.T) {
 		}
 	}
 }
+
+func TestEtcdHintedPrefixChangesNativeAtomicFallback(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts a native etcd member")
+	}
+	binary, err := exec.LookPath("etcd")
+	if err != nil {
+		t.Skip("native etcd binary is not installed")
+	}
+	addrs := reserveLocalAddresses(t, 2)
+	endpoint := "http://" + addrs[0]
+	startNativeEtcd(t, binary, t.TempDir(), endpoint, "http://"+addrs[1])
+	backend, err := NewEtcd([]string{endpoint}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	write := func(writes ...Write) int64 {
+		t.Helper()
+		applied, revision, err := backend.TransactRevision(ctx, nil, writes)
+		if !applied || err != nil || revision <= 0 {
+			t.Fatalf("native setup write = %t, %d, %v", applied, revision, err)
+		}
+		return revision
+	}
+
+	cursor := write(Write{Key: "work/1", Data: []byte{1}}, Write{Key: "physical/base/1", Data: []byte("base")},
+		Write{Key: "topology", Data: []byte("previous control")})
+	hints := []ExactRevisionHint{{Key: "physical/base/1", Revision: cursor}, {Key: "topology"}}
+	delta, exact, err := backend.ListPrefixChangesWithRevisionHints(ctx, "work/", cursor, 1, hints)
+	if err != nil || delta.Revision != cursor || delta.ClusterID == 0 || delta.Total != 1 ||
+		exact.ClusterID != delta.ClusterID || exact.Revision != delta.Revision || !exact.UsedHints ||
+		!slices.Equal(exact.Unchanged, []Check{{Key: hints[0].Key, Revision: cursor}}) ||
+		len(exact.Rows) != 1 || exact.Rows[0].Key != "topology" {
+		t.Fatalf("atomic stable proof: delta=%+v exact=%+v err=%v", delta, exact, err)
+	}
+	head := write(Write{Key: hints[0].Key, Delete: true}, Write{Key: "work/2", Data: []byte{1}},
+		Write{Key: "work/3", Data: []byte{1}}, Write{Key: "topology", Data: []byte("next control")})
+	limited, discarded, err := backend.ListPrefixChangesWithRevisionHints(ctx, "work/", cursor, 1, hints)
+	if !errors.Is(err, ErrReadLimit) || limited.Revision != head || limited.ClusterID != delta.ClusterID ||
+		limited.Total != 0 || len(limited.Changes)+len(limited.Exact)+len(discarded.Rows)+len(discarded.Unchanged) != 0 {
+		t.Fatalf("truncated proof exposed partial data: delta=%+v exact=%+v err=%v", limited, discarded, err)
+	}
+	delta, exact, err = backend.ListPrefixChangesWithRevisionHints(ctx, "work/", cursor, 2, hints)
+	if err != nil || delta.Revision != head || delta.Total != 3 || len(delta.Changes) != 2 ||
+		exact.UsedHints || exact.Revision != head || delta.ClusterID == 0 || exact.ClusterID != delta.ClusterID ||
+		len(exact.Unchanged) != 0 || len(exact.Rows) != 1 || exact.Rows[0].Key != "topology" ||
+		exact.Rows[0].Revision != head || string(exact.Rows[0].Data) != "next control" {
+		t.Fatalf("hint comparison fallback did not retain the common snapshot: delta=%+v exact=%+v err=%v", delta, exact, err)
+	}
+}

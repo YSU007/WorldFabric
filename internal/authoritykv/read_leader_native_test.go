@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os/exec"
@@ -11,11 +12,12 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
 
-func TestNativeLeaderReadPreferenceFollowsElectionAndRejectsMinority(t *testing.T) {
+func TestNativeLeaderReadWritePreferenceFollowsElectionAndRejectsMinority(t *testing.T) {
 	if testing.Short() {
 		t.Skip("starts three local etcd voting members")
 	}
@@ -48,7 +50,7 @@ func TestNativeLeaderReadPreferenceFollowsElectionAndRejectsMinority(t *testing.
 		t.Fatal(err)
 	}
 	pollDone := make(chan error, 1)
-	go func() { pollDone <- reader.RunLeaderReadPreference(ctx) }()
+	go func() { pollDone <- reader.RunLeaderReadWritePreference(ctx) }()
 	t.Cleanup(func() {
 		cancel()
 		<-pollDone
@@ -57,14 +59,15 @@ func TestNativeLeaderReadPreferenceFollowsElectionAndRejectsMinority(t *testing.
 	key := "test/leader-read/committed"
 	write := func(leader int, previous int64, data string) int64 {
 		t.Helper()
-		writer, err := NewEtcd([]string{endpoints[leader]}, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		applied, revision, err := writer.TransactRevision(ctx, []Check{{Key: key, Revision: previous}},
+		// Start the regular rotation elsewhere to require the write hint.
+		reader.next.Store(uint64((leader + 1) % len(voters)))
+		applied, revision, err := reader.TransactRevision(ctx, []Check{{Key: key, Revision: previous}},
 			[]Write{{Key: key, Data: []byte(data)}})
 		if err != nil || !applied || revision <= previous {
 			t.Fatalf("leader %s write applied=%v at revision %d: %v", endpoints[leader], applied, revision, err)
+		}
+		if attempted := trace.take(); !slices.Equal(attempted, []string{endpoints[leader]}) {
+			t.Fatalf("write attempted %v, want only actual leader %s", attempted, endpoints[leader])
 		}
 		return revision
 	}
@@ -92,6 +95,18 @@ func TestNativeLeaderReadPreferenceFollowsElectionAndRejectsMinority(t *testing.
 	read(successor, nextRevision, "after-election")
 	t.Logf("successor %s served exact read at committed revision %d after %s", names[successor], nextRevision, time.Since(loss))
 
+	trace.dropACK.Store(true)
+	reader.next.Store(uint64((successor + 1) % len(voters)))
+	applied, revisionAfterLoss, err := reader.TransactRevision(ctx, []Check{{Key: key, Revision: nextRevision}},
+		[]Write{{Key: key, Data: []byte("committed-without-ack")}})
+	if attempted := trace.take(); applied || revisionAfterLoss != 0 || !errors.Is(err, ErrResultUnknown) ||
+		!slices.Equal(attempted, []string{endpoints[successor]}) {
+		t.Fatalf("lost acknowledgement result %t/%d/%v, attempts=%v", applied, revisionAfterLoss, err, attempted)
+	}
+	nextRevision++
+	read(successor, nextRevision, "committed-without-ack")
+	t.Logf("lost acknowledgement preserved one committed write at revision %d", nextRevision)
+
 	for i, voter := range voters {
 		if i != original && i != successor {
 			voter.stop()
@@ -99,7 +114,7 @@ func TestNativeLeaderReadPreferenceFollowsElectionAndRejectsMinority(t *testing.
 	}
 	// This control confirms the live endpoint can serve the last value from
 	// local storage. The production exact read must still require a quorum.
-	assertNativeLocalValue(t, ctx, endpoints[successor], key, nextRevision, "after-election")
+	assertNativeLocalValue(t, ctx, endpoints[successor], key, nextRevision, "committed-without-ack")
 	minority, stopMinority := context.WithTimeout(ctx, 2*time.Second)
 	defer stopMinority()
 	rows, err := reader.GetMany(minority, []string{key})
@@ -108,20 +123,40 @@ func TestNativeLeaderReadPreferenceFollowsElectionAndRejectsMinority(t *testing.
 		t.Fatalf("minority exact read did not fail closed after reaching the survivor: attempts=%v rows=%+v err=%v", attempted, rows, err)
 	}
 	t.Logf("one live voter retained the value and could not complete the linearizable exact read (%v)", err)
+
+	// Put the only remaining endpoint first even after the hint expires.
+	reader.next.Store(uint64(successor))
+	writeCtx, stopWrite := context.WithTimeout(ctx, 2*time.Second)
+	defer stopWrite()
+	applied, revision, err = reader.TransactRevision(writeCtx, []Check{{Key: key, Revision: nextRevision}},
+		[]Write{{Key: key, Data: []byte("minority-write")}})
+	attempted = trace.take()
+	if applied || revision != 0 || !errors.Is(err, ErrResultUnknown) || !slices.Equal(attempted, []string{endpoints[successor]}) {
+		t.Fatalf("minority write did not fail closed: attempts=%v applied=%t revision=%d err=%v", attempted, applied, revision, err)
+	}
+	assertNativeLocalValue(t, ctx, endpoints[successor], key, nextRevision, "committed-without-ack")
+	t.Logf("one live voter could not commit the write without changing its local value")
 }
 
 type nativeExactReadTrace struct {
 	mu        sync.Mutex
 	attempted []string
+	dropACK   atomic.Bool
 }
 
 func (s *nativeExactReadTrace) RoundTrip(request *http.Request) (*http.Response, error) {
-	if request.URL.Path == txnPath {
+	isTxn := request.URL.Path == txnPath
+	if isTxn {
 		s.mu.Lock()
 		s.attempted = append(s.attempted, request.URL.Scheme+"://"+request.URL.Host)
 		s.mu.Unlock()
 	}
-	return http.DefaultTransport.RoundTrip(request)
+	response, err := http.DefaultTransport.RoundTrip(request)
+	if isTxn && s.dropACK.Swap(false) && err == nil && response.StatusCode == http.StatusOK {
+		_ = response.Body.Close()
+		return nil, io.ErrUnexpectedEOF
+	}
+	return response, err
 }
 
 func (s *nativeExactReadTrace) take() []string {

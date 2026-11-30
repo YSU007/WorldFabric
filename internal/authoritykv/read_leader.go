@@ -21,8 +21,9 @@ const (
 )
 
 type leaderReadPreference struct {
-	now  func() time.Time
-	hint atomic.Pointer[readLeaderHint]
+	preferWrites bool
+	now          func() time.Time
+	hint         atomic.Pointer[readLeaderHint]
 }
 
 type readLeaderHint struct {
@@ -34,13 +35,23 @@ type readLeaderHint struct {
 // reads from three distinct configured voting endpoints. Call it in a
 // caller-owned goroutine and cancel ctx to stop polling and clear the hint.
 func (e *Etcd) RunLeaderReadPreference(ctx context.Context) error {
+	return e.runLeaderReadPreference(ctx, false)
+}
+
+// RunLeaderReadWritePreference also tries the verified leader first for KV
+// write transactions. It does not change quorum or retry semantics.
+func (e *Etcd) RunLeaderReadWritePreference(ctx context.Context) error {
+	return e.runLeaderReadPreference(ctx, true)
+}
+
+func (e *Etcd) runLeaderReadPreference(ctx context.Context, preferWrites bool) error {
 	if err := e.ValidateLeaderReadPreference(); err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	p := &leaderReadPreference{now: time.Now}
+	p := &leaderReadPreference{preferWrites: preferWrites, now: time.Now}
 	if !e.readLeader.CompareAndSwap(nil, p) {
 		return fmt.Errorf("%w: leader read preference is already running", ErrInvalid)
 	}
@@ -70,6 +81,11 @@ func (e *Etcd) ValidateLeaderReadPreference() error {
 // LeaderReadHintActive reports the availability of a current routing hint.
 func (e *Etcd) LeaderReadHintActive() bool {
 	return e.preferredReadIndex() >= 0
+}
+
+// LeaderWriteHintActive reports whether writes currently try the leader first.
+func (e *Etcd) LeaderWriteHintActive() bool {
+	return e.preferredWriteIndex() >= 0
 }
 
 func (p *leaderReadPreference) refresh(ctx context.Context, e *Etcd) {
@@ -109,7 +125,18 @@ func readLeaderStatusBody(body io.Reader) ([]byte, error) {
 }
 
 func (e *Etcd) preferredReadIndex() int {
-	if p := e.readLeader.Load(); p != nil {
+	return e.readLeader.Load().currentIndex()
+}
+
+func (e *Etcd) preferredWriteIndex() int {
+	if p := e.readLeader.Load(); p != nil && p.preferWrites {
+		return p.currentIndex()
+	}
+	return -1
+}
+
+func (p *leaderReadPreference) currentIndex() int {
+	if p != nil {
 		if hint := p.hint.Load(); hint != nil && p.now().Before(hint.expires) {
 			return hint.index
 		}
@@ -117,9 +144,9 @@ func (e *Etcd) preferredReadIndex() int {
 	return -1
 }
 
-// readEndpoint puts the hint first and preserves the order of the remaining
-// original round-robin attempts. Each endpoint is attempted at most once.
-func (e *Etcd) readEndpoint(start uint64, attempt, preferred int) string {
+// preferredEndpoint puts the hint first and preserves the order of the
+// remaining round-robin attempts. Each endpoint is attempted at most once.
+func (e *Etcd) preferredEndpoint(start uint64, attempt, preferred int) string {
 	if preferred < 0 {
 		return e.endpoint(start, attempt)
 	}

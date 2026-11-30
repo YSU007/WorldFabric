@@ -99,6 +99,14 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		}
 		fmt.Fprintf(out, "# HELP dwe_world_etcd_leader_read_hint_active Whether an opted-in Worker has a current etcd leader read hint.\n# TYPE dwe_world_etcd_leader_read_hint_active gauge\ndwe_world_etcd_leader_read_hint_active %d\n", active)
 	}
+	if n.leaderReadStore != nil && n.config.EtcdLeaderWritePreference {
+		fmt.Fprint(out, "# HELP dwe_world_etcd_leader_write_preference_enabled Whether the Worker opted into etcd leader write preference.\n# TYPE dwe_world_etcd_leader_write_preference_enabled gauge\ndwe_world_etcd_leader_write_preference_enabled 1\n")
+		active := 0
+		if n.leaderReadStore.LeaderWriteHintActive() {
+			active = 1
+		}
+		fmt.Fprintf(out, "# HELP dwe_world_etcd_leader_write_hint_active Whether an opted-in Worker has a current etcd leader write hint.\n# TYPE dwe_world_etcd_leader_write_hint_active gauge\ndwe_world_etcd_leader_write_hint_active %d\n", active)
+	}
 	c.writeTickStageMetrics(out)
 	if n.config.RevisionedWorkIndex {
 		c.workTickSample.writeMetrics(out)

@@ -244,7 +244,7 @@ func (e *Etcd) readRange(ctx context.Context, request rangeRequest) (rangeRespon
 		if err := ctx.Err(); err != nil {
 			return rangeResponse{}, err
 		}
-		endpoint := e.readEndpoint(start, i, preferred)
+		endpoint := e.preferredEndpoint(start, i, preferred)
 		raw, err := e.post(ctx, endpoint, rangePath, body)
 		if err == nil {
 			var page rangeResponse
@@ -358,12 +358,13 @@ func (e *Etcd) TransactValueRevision(ctx context.Context, checks []Check, values
 		return false, 0, err
 	}
 	start := e.next.Add(1) - 1
+	preferred := e.preferredWriteIndex()
 	var failures []error
 	for i := range e.endpoints {
 		if err := ctx.Err(); err != nil {
 			return false, 0, err
 		}
-		raw, err := e.post(ctx, e.endpoint(start, i), txnPath, body)
+		raw, err := e.post(ctx, e.preferredEndpoint(start, i, preferred), txnPath, body)
 		if err != nil {
 			if errors.Is(err, ErrRejected) {
 				return false, 0, err
@@ -452,7 +453,7 @@ func (e *Etcd) readTxn(ctx context.Context, request txnRequest, decode func([]by
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		raw, err := e.post(ctx, e.readEndpoint(start, i, preferred), txnPath, body)
+		raw, err := e.post(ctx, e.preferredEndpoint(start, i, preferred), txnPath, body)
 		if err == nil {
 			err = decode(raw)
 			if err == nil || errors.Is(err, ErrReadMissing) || errors.Is(err, ErrReadLimit) {

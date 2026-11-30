@@ -104,6 +104,7 @@ type Config struct {
 	EventWorkMarkerWatch      bool `json:"event_work_marker_watch,omitempty"`
 	DurableEventTimerTransfer bool `json:"durable_event_timer_transfer,omitempty"`
 	EtcdLeaderReadPreference  bool `json:"etcd_leader_read_preference,omitempty"`
+	EtcdLeaderWritePreference bool `json:"etcd_leader_write_preference,omitempty"`
 	EventAnchoredPlans        bool `json:"event_anchored_plans,omitempty"`
 	DurableMotionAckVelocity  bool `json:"durable_motion_ack_velocity,omitempty"`
 
@@ -227,6 +228,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.HybridEventInterval < 0 || (c.HybridEventInterval > 0 && c.SimulationMode != simulation.Hybrid) {
 		return nil, errors.New("hybrid_event_interval must be positive and requires simulation_mode hybrid when set")
+	}
+	if c.EtcdLeaderWritePreference && !c.EtcdLeaderReadPreference {
+		return nil, errors.New("etcd_leader_write_preference requires etcd_leader_read_preference")
 	}
 	if c.HybridCoalesceDue && c.HybridEventInterval == 0 {
 		return nil, errors.New("hybrid_coalesce_due requires a positive hybrid_event_interval")

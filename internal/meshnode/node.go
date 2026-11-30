@@ -352,8 +352,12 @@ func (n *Node) Run(ctx context.Context) error {
 		start(n.runTopologyRecovery)
 	}
 	if n.leaderReadStore != nil {
+		runPreference := n.leaderReadStore.RunLeaderReadPreference
+		if n.config.EtcdLeaderWritePreference {
+			runPreference = n.leaderReadStore.RunLeaderReadWritePreference
+		}
 		start(func(ctx context.Context) {
-			if err := n.leaderReadStore.RunLeaderReadPreference(ctx); err != nil && ctx.Err() == nil {
+			if err := runPreference(ctx); err != nil && ctx.Err() == nil {
 				slog.Warn("etcd leader read preference stopped", "node", n.member.Node, "error", err)
 			}
 		})

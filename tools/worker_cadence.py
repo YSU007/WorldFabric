@@ -90,6 +90,7 @@ _OPTIONAL_COUNTS = {
         f'dwe_world_motion_tick_velocity_total{{outcome="{outcome}"}}': ("motion_tick_velocity", outcome)
         for outcome in MOTION_TICK_VELOCITY_OUTCOMES
     },
+    "dwe_world_motion_tick_velocity_wait_fallback_total": ("motion_tick_velocity_wait", "fallback"),
     "dwe_world_event_polls_total": ("event_polls", "attempts"),
     "dwe_world_hybrid_coalesced_passes_total": ("hybrid_cadence", "coalesced_passes"),
     "dwe_world_event_poll_failures_total": ("event_polls", "failures"),

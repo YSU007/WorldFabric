@@ -458,6 +458,16 @@ class StickyMMOCapacityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'selected compact base hint policy'):
             verify.check_motion_convergence_evidence({'node-0': {}}, base_hints=True)
 
+    def test_tick_velocity_wait_fallback_is_optional_worker_telemetry(self):
+        ticks = b'dwe_world_ticks_total 99\ndwe_world_tick_failures_total 1\n'
+        metric = b'dwe_world_motion_tick_velocity_wait_fallback_total '
+        self.assertNotIn('motion_tick_velocity_wait', _worker_metrics(ticks))
+        for raw, expected in ((b'0', 0), (b'19', 19), (b'-1', None), (b'1.5', None)):
+            with self.subTest(raw=raw):
+                sample = _worker_metrics(ticks + metric + raw)
+                self.assertEqual(sample['motion_tick_velocity_wait'], {'fallback': expected})
+                self.assertNotIn('motion_tick_velocity', sample)
+
     def test_compact_read_treatment_counters(self):
         tick = ['dwe_world_ticks_total 99', 'dwe_world_tick_failures_total 1']
         phases = ('read', 'adopted', 'fallback', 'hold')

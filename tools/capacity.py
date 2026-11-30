@@ -298,7 +298,8 @@ def run_case(args, scenario, workers, binaries):
         worker_ports = ports[2 * args.etcd_members:]
         clients, diagnostics = worker_ports[:workers], worker_ports[workers:]
         data = Path(data_dir)
-        targets = [] if args.etcd_sample_ms or args.process_sample_ms else None
+        linux_io_ms = getattr(args, "linux_io_sample_ms", 0)
+        targets = [] if args.etcd_sample_ms or args.process_sample_ms or linux_io_ms else None
         endpoints = start_etcd(services, binaries["etcd"], data, dest, store_clients, store_peers,
                                retention_seconds=args.etcd_retention_seconds, gomaxprocs=args.etcd_gomaxprocs,
                                targets=targets, wal_dir=wal_dir,
@@ -401,9 +402,9 @@ def run_case(args, scenario, workers, binaries):
                     with subprocess.Popen(bot, cwd=ROOT, stdout=result, stderr=log, **bot_environment) as child:
                         targets.append(ResourceTarget("bot", "bot", child))
                         try:
-                            with collect_resources(
-                                marker, targets, args.etcd_sample_ms, args.process_sample_ms,
-                            ) as resource_capture:
+                            options = {"linux_io_ms": linux_io_ms} if linux_io_ms else {}
+                            with collect_resources(marker, targets, args.etcd_sample_ms, args.process_sample_ms,
+                                                   **options) as resource_capture:
                                 completed = subprocess.CompletedProcess(bot, child.wait(timeout=args.timeout))
                         except BaseException:
                             child.kill()

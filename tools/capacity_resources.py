@@ -16,6 +16,7 @@ from threading import Event, Thread
 import time
 from urllib.request import urlopen
 
+import linux_io
 from worker_profile import wait_for_workload_start
 
 
@@ -70,6 +71,7 @@ def add_resource_arguments(parser):
     for kind, label in (("etcd", "per-voter storage metrics"), ("process", "process CPU time and RSS")):
         parser.add_argument(f"--{kind}-sample-ms", type=int, default=0,
                             help=f"{label} interval ({_MIN_INTERVAL_MS}–{_MAX_INTERVAL_MS} ms, 0 disables)")
+    linux_io.add_argument(parser)
 
 
 def validate_resource_arguments(args):
@@ -81,6 +83,7 @@ def validate_resource_arguments(args):
         value = getattr(args, f"{kind}_sample_ms")
         if value != 0 and not _MIN_INTERVAL_MS <= value <= _MAX_INTERVAL_MS:
             raise ValueError(f"{kind}-sample-ms must be 0 or between {_MIN_INTERVAL_MS} and {_MAX_INTERVAL_MS}")
+    linux_io.validate_interval(getattr(args, "linux_io_sample_ms", 0))
 
 
 def role_env_options(gomaxprocs):
@@ -117,6 +120,7 @@ class ResourceCapture:
     exhausted: bool = False
     size: int = 0
     samples: list[str] = field(default_factory=list)
+    linux_io_capture: ResourceCapture | None = None
 
     def save(self, row):
         encoded = json.dumps(row, separators=(",", ":")) + "\n"
@@ -266,6 +270,8 @@ def _collect(capture, marker, stop):
             break
         if kind == "process":
             _sample(capture, kind, lambda: process_metrics(capture.targets))
+        elif kind == "linux_io":
+            _sample(capture, kind, lambda: linux_io.sample(capture.targets))
         else:
             for target in capture.targets:
                 if stop.is_set() or capture.exhausted:
@@ -277,23 +283,27 @@ def _collect(capture, marker, stop):
 
 
 @contextmanager
-def collect_resources(marker, targets, etcd_ms, process_ms):
+def collect_resources(marker, targets, etcd_ms, process_ms, *, linux_io_ms=0):
     periods = {kind: value for kind, value in (("etcd", etcd_ms), ("process", process_ms)) if value}
     capture = ResourceCapture(periods, tuple(targets))
-    if not periods:
-        yield capture
-        return
+    if linux_io_ms:
+        linux_io.validate_interval(linux_io_ms)
+        capture.linux_io_capture = ResourceCapture({"linux_io": linux_io_ms}, capture.targets)
     stop = Event()
-    thread = Thread(target=_collect, args=(capture, marker, stop))
-    thread.start()
+    # A slow etcd HTTP scrape must not block sampling Linux I/O counters.
+    threads = [Thread(target=_collect, args=(item, marker, stop))
+               for item in (capture, capture.linux_io_capture) if item is not None and item.periods_ms]
+    for thread in threads:
+        thread.start()
     try:
         yield capture
     finally:
         stop.set()
-        thread.join()
+        for thread in threads:
+            thread.join()
 
 
-def write_resource_observation(dest, capture, report, scenario, args):
+def _workload_samples(capture, report):
     start, end = (report.get(f"workload_{part}_unix_ns") for part in ("started", "ended"))
     workload = report.get("workload")
     elapsed = workload.get("elapsed_ns") if isinstance(workload, dict) else None
@@ -309,6 +319,46 @@ def write_resource_observation(dest, capture, report, scenario, args):
                 accepted.append((row, raw))
         if not accepted:
             issue = "no complete resource observations inside the workload window"
+    return start, end, accepted, issue
+
+
+def write_linux_io_observation(dest, capture, report, scenario):
+    start, end, sampled, issue = _workload_samples(capture, report)
+    coverage = dict.fromkeys(linux_io.SOURCES, 0)
+    errors = 0
+    for row, _ in sampled:
+        if "error" in row:
+            errors += 1
+        else:
+            for source in row["values"]:
+                coverage[source] += 1
+    if issue is None and not any(coverage.values()):
+        issue = "no Linux I/O sources available inside the workload window"
+    status = ("unavailable" if issue else "truncated" if capture.exhausted else
+              "partial" if any(value != len(sampled) for value in coverage.values()) else "captured")
+    observation = {
+        "status": status, "profile": scenario, "scopes": linux_io.SOURCES,
+        "interval_ms": capture.periods_ms["linux_io"], "workload_started_unix_ns": start,
+        "workload_ended_unix_ns": end, "marker_unix_ns": capture.marker_ns, "coverage": coverage,
+        "received": len(capture.samples), "in_window": len(sampled), "in_window_errors": errors,
+        "memory_budget_exhausted": capture.exhausted,
+    }
+    if issue:
+        observation["issue"] = issue
+    if sampled:
+        output = dest / linux_io.SAMPLES
+        with output.open("w") as stream:
+            stream.writelines(raw for _, raw in sampled)
+        observation["file"] = output.name
+    (dest / linux_io.OBSERVATION).write_text(json.dumps(observation, indent=2) + "\n")
+
+
+def write_resource_observation(dest, capture, report, scenario, args):
+    if capture.linux_io_capture is not None:
+        write_linux_io_observation(dest, capture.linux_io_capture, report, scenario)
+    if not capture.periods_ms:
+        return
+    start, end, accepted, issue = _workload_samples(capture, report)
     coverage = {kind: {} for kind in capture.periods_ms}
     if "etcd" in coverage:
         coverage["etcd"] = {target.name: 0 for target in capture.targets if target.role == "etcd"}

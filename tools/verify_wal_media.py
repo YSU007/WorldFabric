@@ -11,13 +11,14 @@ from pathlib import Path, PurePosixPath
 import re
 
 import etcd_compaction
+import linux_io
 from capacity_resources import ETCD_COMPACTION_HISTOGRAMS
 from motion_policy import (
     TICK_VELOCITY_WAIT_FIELD, TICK_VELOCITY_WAIT_FLAG, add_tick_velocity_wait_argument, tick_velocity_max_wait_ns,
 )
 from wal_media_experiment import (
     BTRFS_NOCOW_TREATMENT, ENTRYPOINT, MOUNTS, mmo_capacity_args, mmo_compaction_tuning,
-    mmo_duration_seconds, mmo_setup_budget_seconds, validate_btrfs_nocow, validate_mmo_motion_pages,
+    mmo_duration_seconds, mmo_setup_budget_seconds, validate_btrfs_nocow, validate_linux_io_mode, validate_mmo_motion_pages,
 )
 from worker_cadence import COMPACT_GUARD_REUSE_KINDS, MOTION_TICK_VELOCITY_OUTCOMES
 
@@ -559,7 +560,7 @@ def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False,
                             guard_reuse=False, guard_reuse_rebase=False, tick_velocity=False, guarded_route_hint=False,
                             tick_velocity_max_wait_ms=0, duration_seconds=None,
                             setup_budget_seconds=None, compare_motion_pages=False, sticky_motion_pages=False,
-                            compaction_batch_limit=None, compaction_sleep_ms=None):
+                            compaction_batch_limit=None, compaction_sleep_ms=None, linux_io_sample_ms=0):
     etcd_compaction.check_manifest(layout, etcd_compaction.tuning(compaction_batch_limit, compaction_sleep_ms))
     check_motion_page_report(run, compare_motion_pages, sticky_motion_pages, marker_delta, base_hints,
                              compact_fusion=compact_fusion, prelock_read=prelock_read, page_guards=page_guards,
@@ -591,6 +592,7 @@ def check_cross_10k_command(command, layout, run, sticky, *, marker_delta=False,
         sticky_motion_pages=sticky_motion_pages,
         compaction_batch_limit=compaction_batch_limit,
         compaction_sleep_ms=compaction_sleep_ms,
+        linux_io_sample_ms=linux_io_sample_ms,
     )
     require(command.count('--output') == 1 and command[command.index('--output'):] == expected,
             'recorded process arguments differ from the selected 10k MMO fixture')
@@ -723,12 +725,13 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
                sticky_motion_tick_velocity=False, sticky_motion_guarded_route_hint=False,
                sticky_motion_tick_velocity_max_wait_ms=0,
                mmo_duration=None, mmo_setup_budget=None, compare_motion_pages=False, sticky_motion_pages=False,
-               compaction_batch_limit=None, compaction_sleep_ms=None, btrfs_nocow=False):
+               compaction_batch_limit=None, compaction_sleep_ms=None, btrfs_nocow=False, linux_io_sample_ms=0):
     mode = 'durable-cross-10k' if cross_10k else None
     validate_btrfs_nocow(btrfs_nocow, None if fixture else mode, (arm,))
     expected_duration = mmo_duration_seconds(mode, mmo_duration)
     mmo_setup_budget_seconds(mode, mmo_setup_budget)
     compaction = mmo_compaction_tuning(mode, compaction_batch_limit, compaction_sleep_ms)
+    validate_linux_io_mode(linux_io_sample_ms, mode)
     validate_mmo_motion_pages(mode, sticky=durable_sticky_ownership, compare=compare_motion_pages, pages=sticky_motion_pages,
                               marker_delta=sticky_motion_marker_delta, marker_prefetch=sticky_motion_marker_prefetch,
                               base_hints=sticky_motion_base_hints, compact_fusion=sticky_motion_compact_read_fusion,
@@ -790,7 +793,8 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
                                tick_velocity=sticky_motion_tick_velocity, guarded_route_hint=sticky_motion_guarded_route_hint,
                                tick_velocity_max_wait_ms=sticky_motion_tick_velocity_max_wait_ms,
                                compare_motion_pages=compare_motion_pages, sticky_motion_pages=sticky_motion_pages,
-                               compaction_batch_limit=compaction_batch_limit, compaction_sleep_ms=compaction_sleep_ms)
+                               compaction_batch_limit=compaction_batch_limit, compaction_sleep_ms=compaction_sleep_ms,
+                               linux_io_sample_ms=linux_io_sample_ms)
     elif command is not None:
         sticky_flags = {'--durable-sticky-ownership', '--sticky-motion-marker-delta', '--sticky-motion-marker-prefetch',
                         '--compare-motion-pages', '--sticky-motion-pages', '--sticky-motion-base-hints',
@@ -848,6 +852,8 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
             movement['etcd_compaction_tuning'] = compaction
     else:
         movement = {}
+    if linux_io_sample_ms:
+        storage['linux_io'] = linux_io.verify_observation(capacity, start, end, linux_io_sample_ms)
     input_latency = run['workload']['operations']['input']['latency_ns']
     quantiles = [input_latency[key] for key in ('p50', 'p95', 'p99', 'p99_9', 'max')]
     require(all(type(value) is int and value >= 0 for value in quantiles) and quantiles == sorted(quantiles),
@@ -973,6 +979,7 @@ def main():
     parser.add_argument('--sticky-motion-pages', action='store_true',
                         help='require compact motion pages in the comparison treatment')
     etcd_compaction.add_arguments(parser)
+    linux_io.add_argument(parser)
     args = parser.parse_args()
     cross_10k = args.mode == 'durable-cross-10k'
     try:
@@ -980,6 +987,7 @@ def main():
         mmo_duration_seconds(args.mode, args.mmo_duration_seconds)
         mmo_setup_budget_seconds(args.mode, args.mmo_setup_budget_seconds)
         mmo_compaction_tuning(args.mode, args.etcd_compaction_batch_limit, args.etcd_compaction_sleep_ms)
+        validate_linux_io_mode(args.linux_io_sample_ms, args.mode)
         validate_mmo_motion_pages(args.mode, sticky=args.durable_sticky_ownership, compare=args.compare_motion_pages,
                                   pages=args.sticky_motion_pages, marker_delta=args.sticky_motion_marker_delta,
                                   marker_prefetch=args.sticky_motion_marker_prefetch, base_hints=args.sticky_motion_base_hints,
@@ -1023,6 +1031,7 @@ def main():
                                          sticky_motion_tick_velocity=args.sticky_motion_tick_velocity,
                                          sticky_motion_guarded_route_hint=args.sticky_motion_guarded_route_hint,
                                          sticky_motion_tick_velocity_max_wait_ms=args.sticky_motion_tick_velocity_max_wait_ms,
+                                         linux_io_sample_ms=args.linux_io_sample_ms,
                                          mmo_duration=args.mmo_duration_seconds, mmo_setup_budget=args.mmo_setup_budget_seconds,
                                          compare_motion_pages=args.compare_motion_pages,
                                          sticky_motion_pages=args.sticky_motion_pages,

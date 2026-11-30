@@ -2,9 +2,12 @@ package profilemesh
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -14,6 +17,77 @@ import (
 	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/protocol/mesh"
 )
+
+type guardedRouteTransport func(*http.Request) (*http.Response, error)
+
+func (transport guardedRouteTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return transport(req)
+}
+
+func TestStickyGuardedRouteRefreshesAfterUnknownTransportOutcome(t *testing.T) {
+	const id = 42
+	const oldEndpoint, newEndpoint = "http://previous", "http://current"
+	for _, replace := range []bool{false, true} {
+		name := "next_request_resolves"
+		if replace {
+			name = "retains_concurrent_refresh"
+		}
+		t.Run(name, func(t *testing.T) {
+			var runtime *Runtime
+			var failed, views, applied int
+			client := &http.Client{Transport: guardedRouteTransport(func(req *http.Request) (*http.Response, error) {
+				defer req.Body.Close()
+				header := make(http.Header)
+				var body string
+				if req.URL.Path == mesh.ProfileEntityPath {
+					views++
+					header.Set(mesh.OwnerEndpointHintHeader, newEndpoint)
+					body = `{"ID":42}`
+				} else {
+					var input mesh.GuardedVelocityRequest
+					if err := json.NewDecoder(req.Body).Decode(&input); err != nil {
+						t.Error(err)
+						return nil, err
+					}
+					if req.URL.Host == "previous" {
+						failed++
+						if input.ID != "before" {
+							t.Errorf("old endpoint received %q", input.ID)
+						}
+						if replace {
+							runtime.rememberOwner(id, newEndpoint)
+						}
+						return nil, io.ErrUnexpectedEOF
+					}
+					if input.ID != "after" {
+						t.Errorf("new endpoint received unknown request %q", input.ID)
+					}
+					applied++
+					body = `{"Entity":42,"Endpoint":"http://current"}`
+				}
+				return &http.Response{StatusCode: http.StatusOK, Header: header, Body: io.NopCloser(strings.NewReader(body))}, nil
+			})}
+			var err error
+			runtime, err = New(mesh.Config{Secret: "peer", ClientToken: "client", DurableStickyOwnership: true,
+				StickyMotionGuardedRouteHint: true}, []string{newEndpoint, oldEndpoint}, client)
+			if err != nil {
+				t.Fatal(err)
+			}
+			runtime.rememberOwner(id, oldEndpoint)
+			command := entity.Command{Target: id, Kind: entity.SetVelocity}
+			condition := entity.PublicUintCondition{Kind: "player", Key: "health"}
+			ctx := context.Background()
+			if handled, err := runtime.ApplyGuardedVelocity(ctx, "before", command, condition); !handled ||
+				err == nil || failed != 1 || views != 0 || applied != 0 {
+				t.Fatalf("unknown send retried: handled=%t error=%v failed=%d views=%d applied=%d", handled, err, failed, views, applied)
+			}
+			if handled, err := runtime.ApplyGuardedVelocity(ctx, "after", command, condition); !handled ||
+				err != nil || failed != 1 || (views == 0) != replace || applied != 1 {
+				t.Fatalf("new command routing: handled=%t error=%v failed=%d views=%d applied=%d", handled, err, failed, views, applied)
+			}
+		})
+	}
+}
 
 func TestOwnerHintIgnoresUnconfiguredURLAndPreservesLegacyRead(t *testing.T) {
 	var outsideRequests atomic.Int32

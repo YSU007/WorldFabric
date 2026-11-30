@@ -345,7 +345,9 @@ func (s *Store) scanStandbyPage(ctx context.Context, live topologySnapshot, memb
 	}
 	for {
 		err = s.stageStandbyPage(ctx, live, member, recovery, base, rows, more)
-		if !errors.Is(err, ErrTopologyLimit) || len(rows) < 2 {
+		// Storage can reject a compact page after translating logical
+		// writes into physical base, work and cohort guard mutations.
+		if len(rows) < 2 || (!errors.Is(err, ErrTopologyLimit) && !errors.Is(err, authoritykv.ErrTransactionLimit)) {
 			return err
 		}
 		rows, more = rows[:len(rows)/2], true

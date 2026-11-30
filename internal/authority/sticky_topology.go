@@ -91,6 +91,17 @@ func OpenStickyMotionPageGuardTopologyV2(ctx context.Context, kv authoritykv.Sto
 	return openStickyTopology(ctx, kv, namespace, requested, nil, motionPageGuardWireV2StickyTopology)
 }
 
+// OpenStickyMotionPageGuardTopologyV2WithStandbys pins guarded V2 and the
+// same-Cell replacement roster under their own placement descriptor.
+func OpenStickyMotionPageGuardTopologyV2WithStandbys(ctx context.Context, kv authoritykv.Store, namespace string,
+	requested mesh.Topology, standbys []mesh.Standby,
+) (*Store, error) {
+	if len(standbys) == 0 {
+		return nil, ErrConflict
+	}
+	return openStickyTopology(ctx, kv, namespace, requested, standbys, motionPageGuardWireV2StickyTopology)
+}
+
 // OpenStickyMotionPageTopologyWithStandbys pins compact storage, the fixed
 // geometry and a leased same-Cell replacement cohort in a fresh namespace.
 func OpenStickyMotionPageTopologyWithStandbys(ctx context.Context, kv authoritykv.Store, namespace string,
@@ -140,13 +151,16 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 		if err != nil {
 			return nil, err
 		}
-		if s.stickyMotionPage {
+		switch {
+		case mode == motionPageGuardWireV2StickyTopology:
+			policy.Mode = stickyMotionPageGuardWireV2StandbyMode
+		case s.stickyMotionPage:
 			policy.Mode = stickyMotionPageStandbyMode
-		} else if s.stickyBalanceEnabled {
+		case s.stickyBalanceEnabled:
 			policy.Mode = stickyBalanceStandbyMode
-		} else if s.stickyResize {
+		case s.stickyResize:
 			policy.Mode = stickyResizeStandbyMode
-		} else if s.stickyGeometry {
+		case s.stickyGeometry:
 			policy.Mode = stickyGeometryStandbyMode
 		}
 		modeValue, err = policy.descriptor()

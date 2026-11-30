@@ -290,8 +290,8 @@ func (c Config) Layout() (*partition.Fixed, error) {
 		switch {
 		case !c.StickyMotionPages || !c.StickyMotionMarkerDelta:
 			return nil, errors.New("sticky_motion_page_guards requires sticky_motion_pages and sticky_motion_marker_delta")
-		case len(c.Standby) != 0:
-			return nil, errors.New("sticky_motion_page_guards requires a fixed layout without standby workers")
+		case len(c.Standby) != 0 && !c.StickyMotionPageWireV2:
+			return nil, errors.New("sticky_motion_page_guards with standby workers requires sticky_motion_page_wire_v2")
 		case c.StickyMotionCompactReadFusion || c.StickyMotionPrelockRead:
 			return nil, errors.New("sticky_motion_page_guards requires the standard compact sampling path")
 		}

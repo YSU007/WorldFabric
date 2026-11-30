@@ -117,10 +117,9 @@ func (r *Runtime) Apply(ctx context.Context, id string, command entity.Command) 
 }
 
 func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command entity.Command, condition entity.PublicUintCondition) (bool, error) {
-	index, cached := r.cachedGuardedOwner(command.Target)
 	var route guardedVelocityRoute
-	if cached {
-		route = guardedVelocityRoute{endpoint: index}
+	if hint := r.cachedGuardedOwner(command.Target); hint != nil {
+		route = guardedVelocityRoute{endpoint: hint.endpoint, hint: hint}
 	} else {
 		if r.ownerHints == nil {
 			return false, nil
@@ -166,6 +165,11 @@ func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command e
 		}
 		var status *mesh.HTTPError
 		if !errors.As(err, &status) {
+			// The write may already have committed. A future command can
+			// resolve again without discarding a concurrently refreshed hint.
+			if r.stickyGuardRouteHint && route.hint != nil {
+				r.ownerHints[command.Target%ownerHintSlots].CompareAndSwap(route.hint, nil)
+			}
 			return true, mapError(err)
 		}
 		if status.MissingRoute() {

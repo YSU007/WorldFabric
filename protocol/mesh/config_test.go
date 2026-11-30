@@ -493,6 +493,14 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := wireV2.Layout(); err != nil {
 		t.Fatalf("wire v2 rejected guarded compact topology: %v", err)
 	}
+	wireV2.Standby = []Standby{{Cell: "cell", Node: "spare"}}
+	if _, err := wireV2.Layout(); err == nil {
+		t.Fatal("guarded wire v2 admitted standby without member leases")
+	}
+	wireV2.MemberLeaseTTL = 3 * time.Second
+	if _, err := wireV2.Layout(); err != nil {
+		t.Fatalf("wire v2 rejected a leased same-Cell standby: %v", err)
+	}
 	wireV2.StickyMotionPageGuards = false
 	if _, err := wireV2.Layout(); err == nil {
 		t.Fatal("wire v2 accepted without guarded compact topology")

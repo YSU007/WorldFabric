@@ -500,6 +500,19 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := wireV2.Layout(); err != nil {
 		t.Fatalf("wire v2 rejected guarded compact topology: %v", err)
 	}
+	cold := wireV2
+	cold.StickyMotionColdVelocityBatch = true
+	if _, err := cold.Layout(); err == nil {
+		t.Fatal("cold guarded velocity accepted without the Tick queue")
+	}
+	cold.StickyMotionTickVelocity = true
+	if _, err := cold.Layout(); err != nil {
+		t.Fatalf("cold guarded velocity rejected with the V2 Tick queue: %v", err)
+	}
+	cold.StickyMotionPageWireV2 = false
+	if _, err := cold.Layout(); err == nil {
+		t.Fatal("cold guarded velocity accepted without V2 pages")
+	}
 	large := guarded
 	large.StickyMotionLargePageGuardBatch = true
 	if _, err := large.Layout(); err == nil {

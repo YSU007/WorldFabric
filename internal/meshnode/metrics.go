@@ -78,6 +78,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		c.motionVelocity.writeMetrics(out, n.config.DurableMotionAckVelocity)
 		if n.tickVelocity != nil {
 			n.tickVelocity.writeMetrics(out)
+			if n.config.StickyMotionColdVelocityBatch {
+				n.tickVelocity.writeColdMetrics(out)
+			}
 		}
 	}
 	if n.boundaryGhosts != nil {

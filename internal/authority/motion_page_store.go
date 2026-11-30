@@ -604,6 +604,14 @@ func (s *motionPageStore) physicalTransaction(ctx context.Context, checks []auth
 		}
 		records = snapshot.records
 	}
+	return s.translatePhysicalTransaction(checks, writes, records)
+}
+
+// translatePhysicalTransaction uses the canonical records from a single
+// exact snapshot. Its callers construct and validate the logical writes.
+func (s *motionPageStore) translatePhysicalTransaction(checks []authoritykv.Check, writes []authoritykv.Write,
+	records map[string]motionRecordValue,
+) ([]authoritykv.Check, []authoritykv.Write, bool, error) {
 	guardedPages := make(map[string]struct{}, len(records))
 	physical := make([]authoritykv.Check, 0, len(checks)+len(records))
 	for _, check := range checks {

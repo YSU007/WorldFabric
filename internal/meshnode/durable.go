@@ -321,7 +321,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	revisioned := n.workIndex != nil || n.store.SupportsTickListRevision()
 	prelock := n.config.StickyMotionPrelockRead && integrate
 	q := n.tickVelocity
-	var claimedVelocities, fallbackVelocities []*tickVelocityRequest
+	var claimedVelocities, coldVelocities, fallbackVelocities []*tickVelocityRequest
 	velocityQueueSampled := false
 	if q != nil && integrate {
 		// Register before the motion unlock. Scalar fallbacks can take
@@ -330,7 +330,8 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			if !velocityQueueSampled {
 				_, fallbackVelocities = q.claim(nil, nil)
 			}
-			q.resumeFallback(append(fallbackVelocities, claimedVelocities...))
+			fallbackVelocities = append(fallbackVelocities, claimedVelocities...)
+			q.resumeFallback(append(fallbackVelocities, coldVelocities...))
 		}()
 	}
 	var inventory tickInventory
@@ -448,10 +449,14 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	var jobs []int
 	size := 0
 	var velocityCommits []tickVelocityCommit
-	if q != nil && integrate && writer != nil {
-		claimedVelocities, fallbackVelocities = q.claim(records, func(record authority.Record) bool {
-			return writer.Accepts(record, now, n.config.TickInterval)
-		})
+	if q != nil && integrate && (writer != nil || n.config.StickyMotionColdVelocityBatch) {
+		var acceptsCold func(authority.Record) bool
+		if n.config.StickyMotionColdVelocityBatch {
+			acceptsCold = n.canStartColdVelocity
+		}
+		claimedVelocities, coldVelocities, fallbackVelocities = q.claimForTick(records, func(record authority.Record) bool {
+			return writer != nil && writer.Accepts(record, now, n.config.TickInterval)
+		}, acceptsCold)
 		velocityQueueSampled = true
 	}
 	flush := func(count int) {
@@ -567,6 +572,18 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			return abortMotion(err)
 		}
 		flush(size)
+	}
+	if len(coldVelocities) != 0 {
+		if err := ctx.Err(); err != nil {
+			return abortMotion(err)
+		}
+		commits, fallback, err := n.commitColdTickVelocities(motionCtx, records, top.revision, coldVelocities)
+		velocityCommits = append(velocityCommits, commits...)
+		fallbackVelocities = append(fallbackVelocities, fallback...)
+		coldVelocities = nil
+		if err != nil {
+			failures = errors.Join(failures, err)
+		}
 	}
 	keepVelocityProofs = failures == nil
 	endMotion(failures)

@@ -1,0 +1,70 @@
+package meshnode
+
+import (
+	"context"
+	"errors"
+
+	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
+)
+
+func (n *Node) canStartColdVelocity(record authority.Record) bool {
+	return n.owns(record) && !record.Deleted && record.State.Velocity == (foundation.Vec2{}) &&
+		len(record.Timers) == 0 && record.Migration == nil
+}
+
+// Cold writes use a fresh physical snapshot after the movement writes. This
+// keeps their refreshed page and roster guards out of the Tick's motion proof.
+func (n *Node) commitColdTickVelocities(ctx context.Context, records []authority.Record, topologyRevision int64, claimed []*tickVelocityRequest) (
+	[]tickVelocityCommit, []*tickVelocityRequest, error,
+) {
+	q := n.tickVelocity
+	var inputBuffer [tickVelocityLimit]authority.MotionVelocityInput
+	var batchBuffer [tickVelocityLimit]*tickVelocityRequest
+	var recordIndices [tickVelocityLimit]int
+	inputs, batch := inputBuffer[:0], batchBuffer[:0]
+	for _, request := range claimed {
+		if err := request.ctx.Err(); err != nil {
+			q.complete(request, mesh.Authority{}, err)
+			continue
+		}
+		idx, found := findTickVelocityCandidate(records, request.input.Command.Target)
+		if !found {
+			// Normally each claim points to an entry in this same inventory.
+			q.complete(request, mesh.Authority{}, authority.ErrNotFound)
+			continue
+		}
+		recordIndices[len(batch)] = idx
+		inputs = append(inputs, request.input)
+		batch = append(batch, request)
+	}
+	if len(batch) == 0 {
+		return nil, nil, nil
+	}
+	q.coldAttempts.Add(1)
+	updated, committed, err := n.store.TryCommitColdVelocities(ctx, n.identity(), n.member.Cell, topologyRevision, inputs)
+	if err == nil && committed && len(updated) != len(batch) {
+		err = authoritykv.ErrResultUnknown
+	}
+	if err != nil {
+		if errors.Is(err, authoritykv.ErrResultUnknown) {
+			n.load.motionBatches.unknown.Add(1)
+		}
+		for _, request := range batch {
+			q.complete(request, mesh.Authority{}, err)
+		}
+		return nil, nil, err
+	}
+	if !committed {
+		return nil, batch, nil
+	}
+	q.coldInputs.Add(uint64(len(updated)))
+	commits := make([]tickVelocityCommit, len(batch))
+	for i, record := range updated {
+		records[recordIndices[i]] = record
+		commits[i] = tickVelocityCommit{request: batch[i], owner: record.Authority}
+	}
+	return commits, nil, nil
+}

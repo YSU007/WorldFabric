@@ -99,6 +99,12 @@ _OPTIONAL_COUNTS = {
         for outcome in ("stops_committed", "inputs_released", "inputs_planned", "overlays_pruned")
     },
     "dwe_world_motion_page_guard_overlay_saved_bytes_total": ("motion_guard_batch_opt", "overlay_saved_bytes"),
+    **{
+        f'dwe_world_motion_lossless_encode_total{{format="{mode}"}}': ("motion_lossless", mode)
+        for mode in ("v3", "v2_fallback")
+    },
+    "dwe_world_motion_lossless_encoded_bytes_total": ("motion_lossless", "encoded_bytes"),
+    "dwe_world_motion_lossless_saved_bytes_total": ("motion_lossless", "saved_bytes"),
     "dwe_world_event_polls_total": ("event_polls", "attempts"),
     "dwe_world_hybrid_coalesced_passes_total": ("hybrid_cadence", "coalesced_passes"),
     "dwe_world_event_poll_failures_total": ("event_polls", "failures"),

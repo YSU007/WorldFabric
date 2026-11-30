@@ -93,6 +93,19 @@ class WorkerTickEvidenceTests(unittest.TestCase):
         self.assertEqual(_worker_metrics(tick + name + b"0\n" + name + b"0\n")["hybrid_cadence"],
                          {"coalesced_passes": None})
 
+    def test_lossless_motion_encoder_counters_are_optional(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 0\n"
+        self.assertNotIn("motion_lossless", _worker_metrics(tick))
+        evidence = tick + (
+            b'dwe_world_motion_lossless_encode_total{format="v3"} 19\n'
+            b'dwe_world_motion_lossless_encode_total{format="v2_fallback"} 7\n'
+            b'dwe_world_motion_lossless_encoded_bytes_total 45312\n'
+            b'dwe_world_motion_lossless_saved_bytes_total 9007199254740993\n'
+        )
+        self.assertEqual(_worker_metrics(evidence)["motion_lossless"], {
+            "v3": 19, "v2_fallback": 7, "encoded_bytes": 45_312, "saved_bytes": 9_007_199_254_740_993,
+        })
+
     def test_counter_parser_rejects_missing_repeated_and_invalid_values(self):
         valid = b"""# TYPE dwe_world_ticks_total counter
 dwe_world_ticks_total 9007199254740993

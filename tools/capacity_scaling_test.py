@@ -30,6 +30,41 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertEqual([options[x] for x in ("--timeout", "--duration", "--round-interval",
                                                 "--min-worker-tick-hz")], ["1320", "120s", "5s", "18"])
 
+    def test_compaction_batch_is_the_only_change_to_the_large_fixed_offer(self):
+        offer = ("--profiles", "mmo", "--workers", "8", "--mmo-entities", "100000",
+                 "--mmo-movers", "5000", "--mmo-observers", "5000", "--mmo-seconds", "600",
+                 "--mmo-setup-budget-seconds", "2400")
+        control = self.plan(*offer)["mmo-20hz-8"]
+        treatment = self.plan(*offer, "--etcd-compaction-batch-limit", "1500")["mmo-20hz-8"]
+        self.assertEqual(treatment["argv"], [*control["argv"], "--etcd-compaction-batch-limit", "1500"])
+        self.assertNotIn("compaction_tuning", control)
+        self.assertEqual(treatment["compaction_tuning"], {"batch_limit": 1500})
+        layout = {"compaction_tuning": {"batch_limit": 1500}, "quota_backend_bytes": scaling.QUOTA_BYTES,
+                  "auto_compaction": {"mode": "periodic", "retention_seconds": 30}}
+        scaling.check_compaction_offer(treatment, layout)
+        with self.assertRaisesRegex(ValueError, "manifest differ"):
+            scaling.check_compaction_offer(treatment, {**layout, "compaction_tuning": {"batch_limit": 1000}})
+        with self.assertRaisesRegex(ValueError, "changed the retention"):
+            scaling.check_compaction_offer(treatment, {**layout, "auto_compaction": {"retention_seconds": 15}})
+        forged = {**treatment, "argv": [*treatment["argv"][:-2], "--etcd-compaction-sleep-ms", "1", *treatment["argv"][-2:]]}
+        with self.assertRaisesRegex(ValueError, "differs from the declared"):
+            scaling.check_compaction_offer(forged, layout)
+
+    def test_compaction_batch_verifies_effective_retention_on_each_voter(self):
+        members = [{"name": f"capacity-{i}"} for i in range(3)]
+        startup = {"msg": "starting an etcd server", "auto-compaction-mode": "periodic",
+                   "auto-compaction-retention": "30s", "auto-compaction-interval": "30s",
+                   "quota-backend-bytes": scaling.QUOTA_BYTES}
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for voter in members:
+                log = root / f"etcd-{voter['name']}.log"
+                log.write_text(json.dumps(startup) + "\n")
+            scaling.check_compaction_retention(root, members)
+            log.write_text(json.dumps({**startup, "auto-compaction-retention": "15s"}) + "\n")
+            with self.assertRaisesRegex(ValueError, "capacity-2 effective etcd retention"):
+                scaling.check_compaction_retention(root, members)
+
     def test_guarded_v2_uses_existing_layout_for_the_large_shape(self):
         arms = self.plan("--profiles", "mmo", "--workers", "8", "--mmo-entities", "100000",
                          "--mmo-movers", "5000", "--mmo-observers", "5000",

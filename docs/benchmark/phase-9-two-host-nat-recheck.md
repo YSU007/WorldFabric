@@ -31,7 +31,7 @@ Windows 宿主的 Hyper-V 来宾使用 8 vCPU 和 10 GiB 配置，在 ext4 上�
 
 基行修订提示启用后，120 秒样本完成 24/24 轮和 24,000 次输入，应用错误为零。最慢 Worker 为 17.349685 Hz，有一轮超出时隙。十分钟样本中，同一慢节点的平均采样为 37.289 ms，平均运动提交为 22.762 ms。采样已包含 Tick 的锁等待。独立十分钟对照的两项分别为 43.733 ms 和 26.797 ms。两轮各一份样本，宿主负载存在时间变化。基行提示保存在 `research/compact-motion-base-hints`，继续使用原有写入围栏。
 
-全库短测、短竞态、`go vet` 和 Python 工具及部署测试通过。全量 `go test ./...` 在分布式包的 10 分钟总时限结束，计时结束时运行的 `TestSupplierReplicaLeasesFollowNativeGatewayObservers` 单独复跑通过。
+全库短测、短竞态、`go vet` 和 Python 工具及部署测试通过。全量 `go test ./...` 触及分布式包的 10 分钟总时限。随后将该包的测试分组复跑，98 个顶层测试全部通过，依赖旧版二进制的可选子用例按测试设定跳过。测试数量已用两种方式验证。
 
 普通卷复现时在干净源码检出使用经过校验的 Linux arm64 etcd 3.7.1，生成新的输出目录。NOCOW 组在两条命令同时增加 `--btrfs-nocow`。省略驱动的 `--durable-motion-ack-velocity` 可关闭确认复用。
 

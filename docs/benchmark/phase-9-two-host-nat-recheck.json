@@ -1062,5 +1062,21 @@
       "handoff_round_trip_ns": 128388553,
       "verifier_status": "passed"
     }
+  },
+  "verification": {
+    "distributed_top_level_tests": {
+      "pass": 98
+    },
+    "optional_distributed_skips": [
+      "TestDurableMotionBarriersAcrossNativeWorkers/legacy_worker",
+      "TestNativeStickyAuthorityCrossesGeometryAndRecovers/pre_bridge_worker",
+      "TestNativeStickyMotionPageStandbyRecoversLatestPageAndGatewaySessions/earlier_compact_worker",
+      "TestNativeStickyMotionPagesCrossRecoverAndOffload/prior_binary",
+      "TestNativeStickyMotionPagesMarkerDeltaCrossRecoverAndOffload/prior_binary"
+    ],
+    "default_go_test_distributed_timeout": true,
+    "short_go_tests": true,
+    "short_go_race": true,
+    "go_vet": true
   }
 }

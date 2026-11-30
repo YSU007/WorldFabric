@@ -77,7 +77,12 @@ class TwoHostBundleTest(unittest.TestCase):
                     actual = {(port["host_ip"], port["target"], port["published"]) for port in definition["ports"]}
                     self.assertEqual(actual, expected)
                     self.assertEqual(len(definition["ports"]), len(expected))
+                for definition in windows["services"].values():
+                    self.assertEqual(definition["extra_hosts"], {"etcd-a": addresses["mac"], "etcd-b": addresses["mac"]})
                 voter = windows["services"]["etcd-c"]["environment"]
+                self.assertEqual(voter["ETCD_INITIAL_CLUSTER"],
+                                 "etcd-a=https://etcd-a:12380,etcd-b=https://etcd-b:12480,"
+                                 "etcd-c=https://172.28.30.10:12380")
                 self.assertEqual(voter["ETCD_ADVERTISE_CLIENT_URLS"], windows_origin + ":12379")
                 self.assertEqual(voter["ETCD_INITIAL_ADVERTISE_PEER_URLS"], windows_origin + ":12380")
                 self.assertNotIn(guest, voter["ETCD_INITIAL_CLUSTER"])
@@ -86,8 +91,19 @@ class TwoHostBundleTest(unittest.TestCase):
                 self.assertEqual(endpoints["workers"]["east"]["endpoint"], windows_origin + ":18443")
                 self.assertEqual(endpoints["workers"]["east"]["ops"], windows_origin + ":19443")
                 self.assertEqual(endpoints["stores"][-1], windows_origin + ":12379")
-                self.assertEqual(bool(json.loads((output / "audit/mesh.json").read_text()).get("sticky_motion_pages")),
-                                 placement == "compact")
+                layout = json.loads((output / "audit/mesh.json").read_text())
+                self.assertEqual(bool(layout.get("sticky_motion_pages")), placement == "compact")
+                self.assertEqual(layout["member_lease_ttl"], 9_000_000_000)
+                for name in ("west", "spare-east"):
+                    command = mac["services"][name]["command"]
+                    self.assertEqual(command[command.index("-store") + 1], "https://etcd-a:12379,https://etcd-b:12479")
+                command = windows["services"]["east"]["command"]
+                self.assertEqual(command[command.index("-store") + 1], ",".join(endpoints["stores"]))
+                for role in ("etcd-a", "etcd-b"):
+                    tls = output / "mac" / role / "tls"
+                    self.openssl("verify", "-verify_hostname", role, "-CAfile", tls / "peer-ca.crt", tls / "peer.crt")
+                    self.openssl("verify", "-verify_hostname", role, "-CAfile", tls / "client-ca.crt",
+                                 tls / "client-listener.crt")
 
                 command = mac["services"]["gateway"]["command"]
                 self.assertEqual(command[command.index("-worlds") + 1],

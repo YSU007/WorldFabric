@@ -73,15 +73,16 @@ def service(image, ip, ports, mounts):
     }
 
 
-def make_voter(host, name, ip, client_port, peer_port, cluster, run, store, raft):
+def make_voter(host, name, ip, client_port, peer_port, cluster, run, store, raft, *, peer_host):
     role = host / name
     tls = role / "tls"
     tls.mkdir(mode=0o700, parents=True)
     (role / "data").mkdir(mode=0o700)
+    local_names = (f"DNS:{peer_host}",) if peer_host != ip else ()
     _issue(tls / "client-listener.crt", tls / "client-listener.key", store,
-           name, "serverAuth", (f"IP:{ip}", "IP:127.0.0.1", "IP:0.0.0.0"))
+           name, "serverAuth", (f"IP:{ip}", "IP:127.0.0.1", "IP:0.0.0.0") + local_names)
     _issue(tls / "gateway-client.crt", tls / "gateway-client.key", store, name, "clientAuth")
-    _issue(tls / "peer.crt", tls / "peer.key", raft, name, "serverAuth", (f"IP:{ip}",))
+    _issue(tls / "peer.crt", tls / "peer.key", raft, name, "serverAuth", (f"IP:{ip}",) + local_names)
     _issue(tls / "peer-client.crt", tls / "peer-client.key", raft, name, "clientAuth")
     _write(tls / "client-ca.crt", store.certificate.read_bytes())
     _write(tls / "peer-ca.crt", raft.certificate.read_bytes())
@@ -96,7 +97,7 @@ def make_voter(host, name, ip, client_port, peer_port, cluster, run, store, raft
         "ETCD_LISTEN_CLIENT_URLS": https("0.0.0.0", client_port),
         "ETCD_ADVERTISE_CLIENT_URLS": https(ip, client_port),
         "ETCD_LISTEN_PEER_URLS": https("0.0.0.0", peer_port),
-        "ETCD_INITIAL_ADVERTISE_PEER_URLS": https(ip, peer_port),
+        "ETCD_INITIAL_ADVERTISE_PEER_URLS": https(peer_host, peer_port),
         "ETCD_INITIAL_CLUSTER": cluster, "ETCD_INITIAL_CLUSTER_TOKEN": run,
         "ETCD_INITIAL_CLUSTER_STATE": "new", "ETCD_ENABLE_GRPC_GATEWAY": "true",
         "ETCD_CLIENT_CERT_AUTH": "true", "ETCD_PEER_CLIENT_CERT_AUTH": "true",
@@ -159,6 +160,8 @@ def render_bundle(output, addresses, image, placement, *, mac_docker_network, wi
     if placement == "compact":
         mesh.update(durable_sticky_ownership=True, scoped_work_index=True, revisioned_work_index=True,
                     sticky_motion_pages=True, sticky_motion_marker_delta=True)
+    if mac_docker_network:
+        mesh["member_lease_ttl"] = 9_000_000_000
     mesh_bytes = (json.dumps(mesh, indent=2) + "\n").encode()
     join = (secrets.token_urlsafe(32) + "\n").encode()
     output.mkdir(mode=0o700)
@@ -170,18 +173,22 @@ def render_bundle(output, addresses, image, placement, *, mac_docker_network, wi
     stores = [https(addresses[host], client) for host, client, _ in VOTERS.values()]
     workers = {name: {"endpoint": https(addresses[host], api), "ops": https(addresses[host], ops)}
                for name, (host, api, ops) in WORKERS.items()}
-    cluster = ",".join(f"{name}={https(addresses[host], peer)}" for name, (host, _, peer) in VOTERS.items())
+    peer_hosts = {name: name if mac_docker_network and host == "mac" else addresses[host]
+                  for name, (host, _, _) in VOTERS.items()}
+    cluster = ",".join(f"{name}={https(peer_hosts[name], peer)}" for name, (_, _, peer) in VOTERS.items())
+    # On this 2+1 layout, any usable quorum has at least one Mac voter.
+    mac_stores = [https(name, client) for name, (host, client, _) in VOTERS.items() if host == "mac"]
 
     with TemporaryDirectory(prefix=".issuer-", dir=output) as issuers:
         certs = Path(issuers)
         store, raft, mesh_ca, gateway = (_new_issuer(certs, name) for name in ("Authority", "Raft", "Mesh", "Gateway"))
         for name, (host, client, peer) in VOTERS.items():
             compose[host]["services"][name] = make_voter(
-                output / host, name, addresses[host], client, peer, cluster, run, store, raft)
+                output / host, name, addresses[host], client, peer, cluster, run, store, raft, peer_host=peer_hosts[name])
         for name, (host, api, ops) in WORKERS.items():
             compose[host]["services"][name] = make_engine(
                 output / host, name, addresses[host], api, ops, image, mesh_bytes, mesh_ca, mesh_ca,
-                store=store, store_endpoints=",".join(stores),
+                store=store, store_endpoints=",".join(mac_stores if mac_docker_network and host == "mac" else stores),
                 compose_name=mac_docker_network is not None and name == "west")
         # The local ingress can skip the Mac published port's hairpin path.
         west_ingress = https("west", WORKERS["west"][1]) if mac_docker_network else workers["west"]["endpoint"]
@@ -199,6 +206,7 @@ def render_bundle(output, addresses, image, placement, *, mac_docker_network, wi
         for definition in mac["services"].values():
             definition["networks"] = ["default", "windows-relay"]
         for definition in compose["windows"]["services"].values():
+            definition["extra_hosts"] = {name: addresses["mac"] for name, (host, _, _) in VOTERS.items() if host == "mac"}
             ports = definition["ports"]
             definition["ports"] = ports + [port | {"host_ip": windows_bind_ip} for port in ports]
 

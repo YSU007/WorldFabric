@@ -109,7 +109,7 @@ ssh -NT -o BatchMode=yes -o StrictHostKeyChecking=yes \
   "$dwe_windows_ssh"
 ```
 
-在 Mac 启动转发容器，并按前文启动两端 Compose 服务。Mac 侧验收进程可使用加入同一 Docker 网络的 Linux 容器，在只读挂载的验收目录中使用原有 CA 和客户端凭据。先确认三个 etcd 投票端点均可提交提案，再启动 Worker。Gateway 通过 Compose 内部 DNS 连接 west，公布的 Worker 地址保持可从另一台主机访问。Linux 验收容器可使用同一网络内的 `https://gateway:18445` 访问 Gateway。报告应记录 Windows 在物理宿主的虚机内运行，Mac 到 Windows 的请求经过 SSH 转发。
+在 Mac 启动转发容器，并按前文启动两端 Compose 服务。Mac 侧验收进程可使用加入同一 Docker 网络的 Linux 容器，在只读挂载的验收目录中使用原有 CA 和客户端凭据。先确认三个 etcd 投票端点均可提交提案，再启动 Worker。Gateway 通过 Compose 内部 DNS 连接 west，Mac 上的 Worker 同样通过内部 DNS 连接本机两名投票成员。Mac 投票成员的 Peer 地址使用相同的内部名称，Windows 容器将名称解析到 Mac 的发布地址。Worker 公布地址仍可从另一台主机访问。NAT 测试配置的成员租约为 9 秒。Linux 验收容器可使用同一网络内的 `https://gateway:18445` 访问 Gateway。报告应记录 Windows 在物理宿主的虚机内运行，Mac 到 Windows 的请求经过 SSH 转发。
 
 ```sh
 dwe_relay_image='python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e'

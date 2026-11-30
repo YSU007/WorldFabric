@@ -316,7 +316,7 @@ func (s *Store) readOperationReceipt(ctx context.Context, get readKey, id founda
 		return authoritykv.Write{}, false, err
 	}
 	if found {
-		entry, err := readReceipt(value, id, key.ID)
+		entry, err := s.readReceipt(value, name, id, key.ID)
 		if err != nil {
 			return authoritykv.Write{}, false, err
 		}

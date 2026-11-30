@@ -387,7 +387,7 @@ func (w *MotionWriter) planGuardedVelocityAndStep(current Record, input MotionVe
 	if !ok || move.Kind != entity.Move {
 		return Record{}, authoritykv.Write{}, false
 	}
-	receipt, err := completeReceipt(authoritykv.Write{Key: w.store.receiptKey(command.Target, key.ID)}, key, r, Applied, &command)
+	receipt, err := w.store.completeVelocityReceipt(authoritykv.Write{Key: w.store.receiptKey(command.Target, key.ID)}, key, r, &command)
 	if err != nil {
 		return Record{}, authoritykv.Write{}, false
 	}

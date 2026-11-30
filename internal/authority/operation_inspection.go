@@ -106,7 +106,7 @@ func (s *Store) InspectOperations(ctx context.Context, entityID foundation.Entit
 	for i, id := range operationIDs {
 		receipt := InspectedReceipt{ID: id}
 		if value := rows[keys[2+i]]; value.Key != "" {
-			entry, err := readReceipt(value, entityID, id)
+			entry, err := s.readReceipt(value, keys[2+i], entityID, id)
 			if err != nil || (entry.Outcome != Legacy && !validName(string(entry.Owner))) {
 				return OperationInspection{}, fmt.Errorf("invalid stored operation receipt at selection %d", i+1)
 			}

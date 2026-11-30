@@ -16,10 +16,10 @@ import (
 )
 
 const (
-	compactVelocityReceiptMagic    = "DVR\x01"
-	compactVelocityReceiptDomain   = "command:mmo:"
-	compactVelocityReceiptFixed    = len(compactVelocityReceiptMagic) + 6*8 + 2*sha256.Size + 4
-	compactVelocityReceiptOwnerMax = 256
+	compactVelocityReceiptMagic     = "DVR\x01"
+	compactVelocityReceiptFixed     = len(compactVelocityReceiptMagic) + 1 + 6*8 + 2*sha256.Size + 4
+	compactVelocityReceiptOwnerMax  = 256
+	compactVelocityReceiptPrefixMax = 256 - sha256.Size*2
 )
 
 var (
@@ -27,10 +27,10 @@ var (
 	compactVelocityReceiptCRC = crc32.MakeTable(crc32.Castagnoli)
 )
 
-// The prototype is independent of the persisted receipt writers and readers.
-// A V1 value stores magic, entity, operation hash, command digest, epoch,
-// version, view version, X, Y, owner bytes, and a CRC32C over the payload
-// and full KV key. The integer and Float64 bit patterns are little-endian.
+// A V1 value stores magic, prefix length, entity, operation suffix hash,
+// command digest, epoch, version, view version, X, Y, operation prefix,
+// owner bytes, and a CRC32C over the payload and full KV key. The integer
+// and Float64 bit patterns are little-endian.
 // Owner length follows from the fixed overhead. The KV revision is assigned
 // at commit and is never part of the encoded payload.
 func encodeCompactVelocityReceipt(key string, entry JournalEntry) ([]byte, bool) {
@@ -42,7 +42,7 @@ func encodeCompactVelocityReceipt(key string, entry JournalEntry) ([]byte, bool)
 		effect.ExpectedVersion != 0 || effect.ExpectedViewVersion != 0 {
 		return nil, false
 	}
-	operation, ok := compactVelocityOperationHash(entry.ID)
+	prefix, operation, ok := compactVelocityOperationParts(entry.ID)
 	if !ok {
 		return nil, false
 	}
@@ -50,8 +50,9 @@ func encodeCompactVelocityReceipt(key string, entry JournalEntry) ([]byte, bool)
 	if !ok {
 		return nil, false
 	}
-	data := make([]byte, 0, compactVelocityReceiptFixed+len(entry.Owner))
+	data := make([]byte, 0, compactVelocityReceiptFixed+len(prefix)+len(entry.Owner))
 	data = append(data, compactVelocityReceiptMagic...)
+	data = append(data, byte(len(prefix)))
 	data = binary.LittleEndian.AppendUint64(data, uint64(entry.Entity))
 	data = append(data, operation[:]...)
 	data = append(data, digest[:]...)
@@ -60,6 +61,7 @@ func encodeCompactVelocityReceipt(key string, entry JournalEntry) ([]byte, bool)
 	data = binary.LittleEndian.AppendUint64(data, uint64(entry.ViewVersion))
 	data = binary.LittleEndian.AppendUint64(data, math.Float64bits(effect.Vector.X))
 	data = binary.LittleEndian.AppendUint64(data, math.Float64bits(effect.Vector.Y))
+	data = append(data, prefix...)
 	data = append(data, string(entry.Owner)...)
 	return binary.LittleEndian.AppendUint32(data, compactVelocityChecksum(key, data)), true
 }
@@ -70,29 +72,37 @@ func encodeCompactVelocityReceipt(key string, entry JournalEntry) ([]byte, bool)
 func decodeCompactVelocityReceipt(value authoritykv.Value, key string, id foundation.EntityID, commandID string) (JournalEntry, error) {
 	data := value.Data
 	if key == "" || value.Key != key || value.Revision < 1 || value.LeaseID != 0 ||
-		len(data) <= compactVelocityReceiptFixed || len(data) > compactVelocityReceiptFixed+compactVelocityReceiptOwnerMax ||
+		len(data) <= compactVelocityReceiptFixed ||
 		!bytes.HasPrefix(data, []byte(compactVelocityReceiptMagic)) {
+		return JournalEntry{}, errCompactVelocityReceipt
+	}
+	prefixLen := int(data[len(compactVelocityReceiptMagic)])
+	if prefixLen == 0 || prefixLen > compactVelocityReceiptPrefixMax || len(data) <= compactVelocityReceiptFixed+prefixLen ||
+		len(data) > compactVelocityReceiptFixed+prefixLen+compactVelocityReceiptOwnerMax {
 		return JournalEntry{}, errCompactVelocityReceipt
 	}
 	body, checksum := data[:len(data)-4], data[len(data)-4:]
 	if compactVelocityChecksum(key, body) != binary.LittleEndian.Uint32(checksum) {
 		return JournalEntry{}, errCompactVelocityReceipt
 	}
-	fields := body[len(compactVelocityReceiptMagic):]
+	fields := body[len(compactVelocityReceiptMagic)+1:]
 	encodedID := foundation.EntityID(binary.LittleEndian.Uint64(fields))
-	operation, ok := compactVelocityOperationHash(commandID)
-	if !ok || encodedID != id || !bytes.Equal(fields[8:8+sha256.Size], operation[:]) {
+	prefix, operation, ok := compactVelocityOperationParts(commandID)
+	if !ok || encodedID != id || len(prefix) != prefixLen || !bytes.Equal(fields[8:8+sha256.Size], operation[:]) {
 		return JournalEntry{}, errCompactVelocityReceipt
 	}
 	fields = fields[8+sha256.Size:]
 	digest := fields[:sha256.Size]
 	fields = fields[sha256.Size:]
+	if string(fields[40:40+prefixLen]) != prefix {
+		return JournalEntry{}, errCompactVelocityReceipt
+	}
 	entry := JournalEntry{
 		Entity: encodedID, ID: commandID, Outcome: Applied, Revision: value.Revision,
 		Epoch:       foundation.Epoch(binary.LittleEndian.Uint64(fields[0:])),
 		Version:     foundation.Version(binary.LittleEndian.Uint64(fields[8:])),
 		ViewVersion: foundation.Version(binary.LittleEndian.Uint64(fields[16:])),
-		Owner:       foundation.NodeID(fields[40:]),
+		Owner:       foundation.NodeID(fields[40+prefixLen:]),
 	}
 	vector := foundation.Vec2{
 		X: math.Float64frombits(binary.LittleEndian.Uint64(fields[24:])),
@@ -111,12 +121,13 @@ func validCompactVelocityReceiptMetadata(entry JournalEntry) bool {
 		validName(string(entry.Owner))
 }
 
-func compactVelocityOperationHash(commandID string) ([sha256.Size]byte, bool) {
-	hash, ok := strings.CutPrefix(commandID, compactVelocityReceiptDomain)
-	if !ok {
-		return [sha256.Size]byte{}, false
+func compactVelocityOperationParts(commandID string) (string, [sha256.Size]byte, bool) {
+	prefixLen := len(commandID) - sha256.Size*2
+	if prefixLen <= 0 || !validName(commandID) {
+		return "", [sha256.Size]byte{}, false
 	}
-	return compactVelocityHash(hash)
+	hash, ok := compactVelocityHash(commandID[prefixLen:])
+	return commandID[:prefixLen], hash, ok
 }
 
 func compactVelocityHash(encoded string) ([sha256.Size]byte, bool) {

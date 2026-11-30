@@ -126,7 +126,7 @@ func (s *Store) tryCommitColdVelocities(ctx context.Context, actor mesh.Identity
 			validateResolvedUpdate(current, Update{State: next.State}) != nil {
 			return nil, false, nil
 		}
-		receipt, err = completeReceipt(receipt, canonical[i], next, Applied, &input.Command)
+		receipt, err = s.completeVelocityReceipt(receipt, canonical[i], next, &input.Command)
 		if err != nil {
 			return nil, false, err
 		}

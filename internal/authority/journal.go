@@ -1,6 +1,7 @@
 package authority
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/base64"
@@ -43,6 +44,16 @@ type JournalEntry struct {
 }
 
 func completeReceipt(write authoritykv.Write, key CommandKey, state Record, outcome Outcome, effect *entity.Command) (authoritykv.Write, error) {
+	return completeReceiptWithEncoding(write, key, state, outcome, effect, false)
+}
+
+func (s *Store) completeVelocityReceipt(write authoritykv.Write, key CommandKey, state Record, effect *entity.Command) (authoritykv.Write, error) {
+	return completeReceiptWithEncoding(write, key, state, Applied, effect, s.compactVelocityReceipts)
+}
+
+func completeReceiptWithEncoding(write authoritykv.Write, key CommandKey, state Record, outcome Outcome,
+	effect *entity.Command, compact bool,
+) (authoritykv.Write, error) {
 	if outcome == "" {
 		outcome = Applied
 	}
@@ -55,9 +66,22 @@ func completeReceipt(write authoritykv.Write, key CommandKey, state Record, outc
 		Owner: state.Authority.Node, Epoch: state.Authority.Epoch, Version: state.State.Version,
 		ViewVersion: state.State.ViewVersion, Effect: effect,
 	}
+	if compact {
+		if data, ok := encodeCompactVelocityReceipt(write.Key, entry); ok {
+			write.Data = data
+			return write, nil
+		}
+	}
 	var err error
 	write.Data, err = json.Marshal(entry)
 	return write, err
+}
+
+func (s *Store) readReceipt(value authoritykv.Value, key string, id foundation.EntityID, commandID string) (JournalEntry, error) {
+	if s.compactVelocityReceipts && bytes.HasPrefix(value.Data, []byte(compactVelocityReceiptMagic)) {
+		return decodeCompactVelocityReceipt(value, key, id, commandID)
+	}
+	return readReceipt(value, id, commandID)
 }
 
 func readReceipt(value authoritykv.Value, id foundation.EntityID, commandID string) (JournalEntry, error) {
@@ -175,5 +199,5 @@ func (s *Store) replayJournalEntry(prefix string, value authoritykv.Value) (Jour
 	if !ok || idErr != nil || commandErr != nil || value.Key != s.receiptKey(foundation.EntityID(id), string(command)) {
 		return JournalEntry{}, errors.New("invalid durable receipt key")
 	}
-	return readReceipt(value, foundation.EntityID(id), string(command))
+	return s.readReceipt(value, value.Key, foundation.EntityID(id), string(command))
 }

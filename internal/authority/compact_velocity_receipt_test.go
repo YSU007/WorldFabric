@@ -47,7 +47,7 @@ func TestCompactVelocityReceiptMatchesJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	body, ok := encodeCompactVelocityReceipt(key, entry)
-	if !ok || len(body) != 126 || len(body) >= len(legacy) {
+	if !ok || len(body) != 139 || len(body) >= len(legacy) {
 		t.Fatalf("compact=%d legacy=%d admitted=%v", len(body), len(legacy), ok)
 	}
 	legacyValue := authoritykv.Value{Key: key, Data: legacy, Revision: 145010}
@@ -80,10 +80,11 @@ func TestCompactVelocityReceiptPreservesFloatBitsAndCommitRevision(t *testing.T)
 	entry.Entity, entry.Effect.Target = 1<<53+1, 1<<53+1
 	entry.Epoch, entry.Version, entry.ViewVersion = math.MaxUint64-1, math.MaxUint64, math.MaxUint64
 	entry.Owner = foundation.NodeID(strings.Repeat("界", 85) + "x")
+	entry.ID = strings.Repeat("界", 64) + entry.ID[len(entry.ID)-sha256.Size*2:]
 	entry.Effect.Vector = foundation.Vec2{X: math.Copysign(0, -1), Y: math.SmallestNonzeroFloat64}
 	key := store.receiptKey(entry.Entity, entry.ID)
 	body, ok := encodeCompactVelocityReceipt(key, entry)
-	if !ok || len(body) != compactVelocityReceiptFixed+compactVelocityReceiptOwnerMax {
+	if !ok || len(body) != compactVelocityReceiptFixed+compactVelocityReceiptPrefixMax+compactVelocityReceiptOwnerMax {
 		t.Fatal("wide metadata was not encoded")
 	}
 	entry.Revision = math.MaxInt64
@@ -112,7 +113,9 @@ func TestCompactVelocityReceiptRejectsNoncanonicalAndExtendedEffects(t *testing.
 		{"state precondition", func(r *JournalEntry) { r.Effect.ExpectedVersion = 1 }},
 		{"view precondition", func(r *JournalEntry) { r.Effect.ExpectedViewVersion = 1 }},
 		{"not finite", func(r *JournalEntry) { r.Effect.Vector.X = math.Inf(1) }},
-		{"noncanonical ID", func(r *JournalEntry) { r.ID = "command:alternate:" + r.ID[12:] }},
+		{"missing hash suffix", func(r *JournalEntry) { r.ID = "command:alternate" }},
+		{"missing prefix", func(r *JournalEntry) { r.ID = strings.Repeat("0", sha256.Size*2) }},
+		{"invalid prefix", func(r *JournalEntry) { r.ID = "\xff" + r.ID }},
 		{"uppercase ID hash", func(r *JournalEntry) { r.ID = r.ID[:12] + "A" + r.ID[13:] }},
 		{"uppercase digest", func(r *JournalEntry) { r.Digest = "A" + r.Digest[1:] }},
 		{"other outcome", func(r *JournalEntry) { r.Outcome = Skipped }},
@@ -145,11 +148,13 @@ func TestCompactVelocityReceiptRejectsMisplacedAndCorruptValues(t *testing.T) {
 			t.Fatalf("invalid receipt was accepted: %v", err)
 		}
 	}
-	otherOperation := compactVelocityReceiptDomain + strings.Repeat("0", sha256.Size*2)
+	otherOperation := "command:alt:" + strings.Repeat("0", sha256.Size*2)
+	otherPrefix := "command:alt:" + entry.ID[len(entry.ID)-sha256.Size*2:]
 	otherKey := store.receiptKey(entry.Entity+1, otherOperation)
 	reject(value, otherKey, entry.Entity, entry.ID)
 	reject(value, key, entry.Entity+1, entry.ID)
 	reject(value, key, entry.Entity, otherOperation)
+	reject(value, key, entry.Entity, otherPrefix)
 	altered := value
 	altered.Key = otherKey
 	reject(altered, otherKey, entry.Entity, entry.ID) // checksum is bound to the original key

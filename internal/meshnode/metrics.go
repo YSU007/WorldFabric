@@ -82,6 +82,10 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		if n.config.StickyMotionRosterStamp {
 			c.workTickSample.writeRosterStampMetrics(out)
 		}
+		if n.config.StickyMotionCompactVelocityReceipts {
+			const mode = "dwe_world_motion_compact_velocity_receipts_enabled"
+			io.WriteString(out, "# HELP "+mode+" Whether this Worker uses compact guarded velocity receipts.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+		}
 		if n.config.StickyMotionShardedColdRoster {
 			c.workTickSample.writeRosterColdShardsMetrics(out)
 		}

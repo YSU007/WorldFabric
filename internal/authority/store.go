@@ -74,6 +74,7 @@ type Store struct {
 	stickyBalanceEnabled    bool
 	stickyMotionPage        bool
 	stickyMotionRosterStamp bool
+	compactVelocityReceipts bool
 	motionPages             *motionPageStore
 	topologyMotion          atomic.Pointer[compiledTopologyMotion]
 	eventWriter             atomic.Pointer[eventWriterSchema]

@@ -606,6 +606,19 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := wide.Layout(); err != nil {
 		t.Fatalf("roster stamps rejected wide guarded motion: %v", err)
 	}
+	compactReceipts := wide
+	compactReceipts.StickyMotionCompactVelocityReceipts = true
+	if _, err := compactReceipts.Layout(); err == nil {
+		t.Fatal("compact velocity receipts accepted a disabled Tick velocity queue")
+	}
+	compactReceipts.StickyMotionTickVelocity = true
+	if _, err := compactReceipts.Layout(); err != nil {
+		t.Fatalf("compact velocity receipts rejected a stamped wide layout: %v", err)
+	}
+	compactReceipts.StickyMotionRosterStamp = false
+	if _, err := compactReceipts.Layout(); err == nil {
+		t.Fatal("compact velocity receipts accepted an unpinned receipt format")
+	}
 	coldRebase := wide
 	coldRebase.StickyMotionColdGuardRebase = true
 	for _, prerequisite := range []*bool{&coldRebase.StickyMotionTickVelocity, &coldRebase.StickyMotionColdVelocityBatch,

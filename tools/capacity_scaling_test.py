@@ -84,6 +84,15 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertNotIn(flag, ordinary)
         self.assertEqual([value for value in candidate if value != flag], ordinary)
 
+    def test_leader_write_changes_only_its_mmo_routing_option(self):
+        extra = ("--profiles", "mmo", "--workers", "8")
+        ordinary = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-leader-write")["mmo-20hz-8"]["argv"]
+        flag = "--etcd-leader-write-preference"
+        self.assertIn("--etcd-leader-read-preference", ordinary)
+        self.assertNotIn(flag, ordinary)
+        self.assertEqual([value for value in candidate if value != flag], ordinary)
+
     def test_exact_gauge_rejects_duplicate_series(self):
         metric = "dwe_world_motion_page_width"
         with TemporaryDirectory() as tmp:

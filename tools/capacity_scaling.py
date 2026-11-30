@@ -38,6 +38,8 @@ def make_plan(args, wal):
         durable_sticky_ownership=True, sticky_motion_marker_delta=True, **motion_layout,
     )
     first.extend(("--process-sample-ms", "2000"))
+    if args.mmo_leader_write:
+        first.append("--etcd-leader-write-preference")
     if args.mmo_marker_watch:
         first.append("--sticky-motion-marker-watch")
     if args.mmo_large_page_guard_batch:
@@ -189,7 +191,8 @@ def verify_arm(root, name, arm, build, verify, schedules):
             expected["work_cache_rows"] = chosen("--work-cache-rows")
         if "--sticky-motion-tick-velocity-limit" in argv:
             expected["sticky_motion_tick_velocity_limit"] = chosen("--sticky-motion-tick-velocity-limit")
-    options = ("durable_sticky_ownership", "etcd_leader_read_preference", "durable_motion_ack_velocity",
+    options = ("durable_sticky_ownership", "etcd_leader_read_preference", "etcd_leader_write_preference",
+               "durable_motion_ack_velocity",
                "sticky_motion_marker_delta", "sticky_motion_marker_prefetch", "sticky_motion_marker_watch",
                "compare_motion_pages",
                "sticky_motion_pages", "sticky_motion_base_hints", "sticky_motion_page_guards",
@@ -251,6 +254,7 @@ def verify_arm(root, name, arm, build, verify, schedules):
     if has_window:
         evidence.append(case / "resource-samples.jsonl")
     gauges = {"--sticky-motion-wide-pages": ("dwe_world_motion_page_width", 512),
+              "--etcd-leader-write-preference": ("dwe_world_etcd_leader_write_preference_enabled", 1),
               "--sticky-motion-roster-stamp": ("dwe_world_work_roster_stamp_enabled", 1),
               "--sticky-motion-roster-watch-floor": ("dwe_world_work_roster_watch_floor_enabled", 1),
               "--sticky-motion-guarded-stop-batch":
@@ -323,6 +327,7 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-parallelism", type=int, default=16)
     parser.add_argument("--mmo-motion-storage", choices=("canonical", "guarded-v2"), default="canonical")
     parser.add_argument("--mmo-marker-watch", action="store_true")
+    parser.add_argument("--mmo-leader-write", action="store_true")
     parser.add_argument("--mmo-large-page-guard-batch", action="store_true")
     parser.add_argument("--mmo-sparse-projection", action="store_true")
     parser.add_argument("--mmo-wide-pages", action="store_true")
@@ -370,6 +375,8 @@ def main():
         parser.error("--mmo-wide-pages requires --mmo-large-page-guard-batch")
     if args.mmo_sparse_projection and "mmo" not in args.profiles:
         parser.error("--mmo-sparse-projection requires an MMO arm")
+    if args.mmo_leader_write and "mmo" not in args.profiles:
+        parser.error("--mmo-leader-write requires an MMO arm")
     if args.mmo_tick_velocity_limit and not args.mmo_wide_pages:
         parser.error("--mmo-tick-velocity-limit requires --mmo-wide-pages")
     if (args.mmo_guarded_stop_batch or args.mmo_guarded_velocity_precheck) and not args.mmo_large_page_guard_batch:

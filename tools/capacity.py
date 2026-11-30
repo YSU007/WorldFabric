@@ -246,6 +246,8 @@ def mesh_config(count, scenario, args):
             config["sticky_motion_marker_prefetch"] = True
         if getattr(args, "etcd_leader_read_preference", False):
             config["etcd_leader_read_preference"] = True
+        if getattr(args, "etcd_leader_write_preference", False):
+            config["etcd_leader_write_preference"] = True
         if getattr(args, "durable_motion_ack_velocity", False):
             config["durable_motion_ack_velocity"] = True
         interval = hybrid_event_interval_ns(getattr(args, "hybrid_event_ms", None))
@@ -497,6 +499,8 @@ def run_case(args, scenario, workers, binaries):
                         report["durable_event_timer_activation"] = True
                 if settings.get("etcd_leader_read_preference"):
                     report["etcd_leader_read_preference"] = True
+                if settings.get("etcd_leader_write_preference"):
+                    report["etcd_leader_write_preference"] = True
                 if settings.get("event_anchored_plans"):
                     report["event_anchored_plans"] = True
                 if settings.get("durable_motion_ack_velocity"):
@@ -515,7 +519,7 @@ def run_case(args, scenario, workers, binaries):
                 report.update(motion_settings)
                 if timed_out or motion_settings or any(key in settings for key in (
                         "hybrid_event_interval", "work_cache_rows", "event_work_marker_delta",
-                        "durable_event_timer_transfer", "event_anchored_plans", "etcd_leader_read_preference",
+                        "durable_event_timer_transfer", "event_anchored_plans", "etcd_leader_read_preference", "etcd_leader_write_preference",
                         "durable_sticky_ownership", "durable_motion_ack_velocity", "durable_sparse_projection",
                         "sticky_motion_marker_delta",
                         "sticky_motion_marker_prefetch", "sticky_motion_marker_watch")):
@@ -602,6 +606,8 @@ def main():
                         help="combine bounded work-index and authority reads (requires --revisioned-work-index)")
     parser.add_argument("--revision-hinted-work-tick-read", action="store_true",
                         help="reuse acknowledged motion rows under a current revision proof (requires --fused-work-tick-read)")
+    parser.add_argument("--etcd-leader-write-preference", action="store_true",
+                        help="prefer the observed etcd voting leader for the first write attempt")
     parser.add_argument("--etcd-leader-read-preference", action="store_true",
                         help="prefer the observed etcd leader for linearizable MMO reads with exactly three voters")
     parser.add_argument("--durable-motion-ack-velocity", action="store_true",
@@ -702,6 +708,8 @@ def main():
         parser.error("--etcd-retention-seconds must be positive")
     if args.etcd_quota_backend_bytes is not None and args.etcd_quota_backend_bytes <= 0:
         parser.error("--etcd-quota-backend-bytes must be positive")
+    if args.etcd_leader_write_preference and not args.etcd_leader_read_preference:
+        parser.error("--etcd-leader-write-preference requires --etcd-leader-read-preference")
     if args.etcd_leader_read_preference and (args.etcd_members != 3 or "mmo" not in args.scenarios):
         parser.error("--etcd-leader-read-preference requires MMO and exactly three etcd voters")
     if args.durable_motion_ack_velocity and "mmo" not in args.scenarios:

@@ -582,3 +582,67 @@ class StickyMMOCapacityTests(unittest.TestCase):
             write_samples()
             with self.assertRaisesRegex(ValueError, 'missing or invalid automatic handoff counter'):
                 verify.worker_samples(capacity, 1, verify.NS + 2, cadence, 1, verify_handoffs=True)
+
+
+class BtrfsNocowTests(unittest.TestCase):
+    def test_flags_reject_other_trials_before_setup(self):
+        with TemporaryDirectory() as tmp, redirect_stderr(StringIO()) as stderr:
+            output = Path(tmp) / 'unused'
+            for entry, args in (
+                (driver.main, ['driver', '--source', tmp, '--output', str(output), '--etcd', tmp,
+                               '--mode', 'formal', '--btrfs-nocow']),
+                (verify.main, ['verify', tmp, str(output), 'B1', '--mode', MODE, '--btrfs-nocow']),
+                (verify.main, ['verify', tmp, str(output), 'A1', '--mode', MODE, '--btrfs-nocow', '--fixture']),
+            ):
+                with self.subTest(args=args), patch('sys.argv', args):
+                    stderr.seek(0)
+                    stderr.truncate(0)
+                    with self.assertRaises(SystemExit) as raised:
+                        entry()
+                    self.assertEqual(raised.exception.code, 2)
+                    self.assertIn('--btrfs-nocow requires the single A1', stderr.getvalue())
+            self.assertFalse(output.exists())
+
+    def test_volume_types_attestation_and_entrypoint_must_match(self):
+        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+            root = Path(tmp)
+            fixture = root / 'fixture'
+            fixture.mkdir()
+            (fixture / 'mounts.py').write_text(driver.MOUNTS)
+            trial = root / 'A1'
+            flags = {'root_flags': '--C---', 'child_flags': '--C---', 'file_flags': '--C---'}
+            mounts = {'wal_mount': driver.WAL, 'backend_mount': driver.BACKEND, 'wal_fs': 'btrfs',
+                      'backend_fs': 'btrfs', 'wal_bytes': 1,
+                      'btrfs_nocow': {'wal': flags, 'backend': flags.copy()}}
+
+            def docker_volume(command, **_):
+                return command[-1] if command[2] == 'create' else '\n'.join(command[3:])
+
+            def docker_run(command, **_):
+                recorded = json.loads((trial / 'command.json').read_text())
+                self.assertEqual(command, recorded)
+                self.assertIn(driver.BTRFS_NOCOW_TREATMENT, recorded)
+                (trial / 'storage-layout.json').write_text(json.dumps(mounts))
+                target = trial / 'capacity/mmo-8/report.json'
+                target.parent.mkdir(parents=True)
+                target.write_text('{}')
+                return driver.subprocess.CompletedProcess(command, 0)
+
+            with (patch.object(driver, 'check', side_effect=docker_volume),
+                  patch.object(driver.subprocess, 'run', side_effect=docker_run)):
+                driver.run_case(fixture, root, 'A1', MODE, btrfs_nocow=True)
+            layout, members = {'wal_root': driver.WAL}, {'members': {'one': {'data_dir': driver.BACKEND + '/voter/data'}}}
+            build = {'images': {'python': driver.PYTHON}}
+            verified, command = verify.check_mounts(trial, 'A1', layout, members, build, btrfs_nocow=True)
+            self.assertEqual(verified, mounts)
+            self.assertIn('--etcd-wal-root', command)
+            with self.assertRaisesRegex(ValueError, 'unexpected NOCOW'):
+                verify.check_mounts(trial, 'A1', layout, members, build)
+            for malformed in ({**mounts, 'wal_fs': 'ext4'},
+                              {**mounts, 'btrfs_nocow': {'wal': flags, 'backend': {**flags, 'file_flags': '------'}}},
+                              {**mounts, 'btrfs_nocow': {'wal': flags}}):
+                with self.subTest(malformed=malformed), self.assertRaisesRegex(ValueError, 'NOCOW'):
+                    verify.check_nocow_mounts(malformed, True)
+            (fixture / 'mounts.py').write_text('pass\n')
+            with self.assertRaisesRegex(ValueError, 'mount initializer differs'):
+                verify.check_mounts(trial, 'A1', layout, members, build, btrfs_nocow=True)

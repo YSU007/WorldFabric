@@ -12,7 +12,10 @@ import re
 
 import etcd_compaction
 from capacity_resources import ETCD_COMPACTION_HISTOGRAMS
-from wal_media_experiment import mmo_capacity_args, mmo_compaction_tuning, mmo_duration_seconds, validate_mmo_motion_pages
+from wal_media_experiment import (
+    BTRFS_NOCOW_TREATMENT, ENTRYPOINT, MOUNTS, mmo_capacity_args, mmo_compaction_tuning,
+    mmo_duration_seconds, validate_btrfs_nocow, validate_mmo_motion_pages,
+)
 
 
 ARMS = ('A1', 'B1', 'B2', 'A2')
@@ -529,13 +532,16 @@ def check_gate(stats, gate, exit_code):
     return {'exit': exit_code, 'minimum_hz': threshold, 'below_minimum': sorted(below), 'reported_failures': failures}
 
 
-def command_shape(trial, arm, mounts, build):
+def command_shape(trial, arm, mounts, build, *, btrfs_nocow=False):
     command = read(trial / 'command.json')
     require(command[:2] == ['docker', 'run'] and command[command.index('--network') + 1] == 'none' and
             build['images']['python'] in command and f"TMPDIR={mounts['backend_mount']}" in command,
             'unexpected Docker runtime or backend configuration')
     i = command.index('capacity')
-    require(command[i + 1] == ('memory' if arm.startswith('B') else 'disk'), 'unexpected treatment command')
+    treatment = BTRFS_NOCOW_TREATMENT if btrfs_nocow else ('memory' if arm.startswith('B') else 'disk')
+    require(command[i + 1] == treatment, 'unexpected treatment command')
+    if btrfs_nocow:
+        require(command[i - 1] == ENTRYPOINT, 'NOCOW command did not initialize the two fixture volumes')
     workload = command[i + 2:]
     require(workload[workload.index('--etcd-members') + 1] == '3' and
             workload[workload.index('--etcd-wal-root') + 1] == mounts['wal_mount'] and
@@ -547,6 +553,12 @@ def command_shape(trial, arm, mounts, build):
             continue
         options = dict(part.partition('=')[::2] for part in prefix[j + 1].split(','))
         destination = options.get('dst')
+        if btrfs_nocow and destination in (mounts['wal_mount'], mounts['backend_mount']):
+            suffix = 'wal' if destination == mounts['wal_mount'] else 'data'
+            instance = command[command.index('--name') + 1]
+            require(re.fullmatch(r'dwe-wal-[0-9a-f]{32}', instance) is not None and
+                    options == {'type': 'volume', 'src': f'{instance}-{suffix}', 'dst': destination,
+                                'volume-nocopy': ''}, 'NOCOW command did not use newly allocated fixture volumes')
         if destination == mounts['wal_mount']:
             require(options['type'] == ('tmpfs' if arm.startswith('B') else 'volume'), 'unexpected Docker WAL mount type')
             prefix[j + 1] = '<WAL treatment>'
@@ -558,24 +570,43 @@ def command_shape(trial, arm, mounts, build):
     return prefix + workload
 
 
-def check_mounts(trial, arm, layout, membership, build):
+def check_nocow_mounts(mounts, enabled):
+    if not enabled:
+        require('btrfs_nocow' not in mounts, 'unexpected NOCOW fixture metadata')
+        return
+    require(mounts['wal_fs'] == mounts['backend_fs'] == 'btrfs', 'NOCOW fixture needs two Btrfs volumes')
+    observed = mounts.get('btrfs_nocow')
+    require(isinstance(observed, dict) and set(observed) == {'wal', 'backend'}, 'missing NOCOW volume evidence')
+    for role, flags in observed.items():
+        require(isinstance(flags, dict) and set(flags) == {'root_flags', 'child_flags', 'file_flags'} and
+                all(isinstance(value, str) and re.fullmatch(r'[A-Za-z-]+', value) and 'C' in value
+                    for value in flags.values()), f'{role} volume has incomplete NOCOW flag inheritance')
+
+
+def check_mounts(trial, arm, layout, membership, build, *, btrfs_nocow=False):
     mounts = read(trial / 'storage-layout.json')
     require(type(mounts['wal_bytes']) is int and mounts['wal_bytes'] > 0 and
             isinstance(mounts['wal_fs'], str) and isinstance(mounts['backend_fs'], str) and
             mounts['wal_fs'] and mounts['backend_fs'], 'missing actual storage filesystem metadata')
     require((mounts['wal_fs'] == 'tmpfs') == arm.startswith('B') and mounts['backend_fs'] != 'tmpfs',
             'WAL or backend filesystem does not match treatment')
+    check_nocow_mounts(mounts, btrfs_nocow)
+    if btrfs_nocow:
+        require((trial.parent / 'fixture/mounts.py').read_text() == MOUNTS,
+                'NOCOW mount initializer differs from the identified fixture')
     wal_mount, backend_mount = (PurePosixPath(mounts[key]) for key in ('wal_mount', 'backend_mount'))
     require(wal_mount == PurePosixPath(layout['wal_root']) and wal_mount != backend_mount and
             all(backend_mount in PurePosixPath(m['data_dir']).parents for m in membership['members'].values()),
             'logged etcd data directories do not match the explicit WAL and backend mounts')
-    return mounts, command_shape(trial, arm, mounts, build)
+    return mounts, command_shape(trial, arm, mounts, build, btrfs_nocow=btrfs_nocow)
 
 
 def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, durable_sticky_ownership=False,
                sticky_motion_marker_delta=False, sticky_motion_marker_prefetch=False, mmo_duration=None,
-               compare_motion_pages=False, sticky_motion_pages=False, compaction_batch_limit=None, compaction_sleep_ms=None):
+               compare_motion_pages=False, sticky_motion_pages=False, compaction_batch_limit=None, compaction_sleep_ms=None,
+               btrfs_nocow=False):
     mode = 'durable-cross-10k' if cross_10k else None
+    validate_btrfs_nocow(btrfs_nocow, None if fixture else mode, (arm,))
     expected_duration = mmo_duration_seconds(mode, mmo_duration)
     compaction = mmo_compaction_tuning(mode, compaction_batch_limit, compaction_sleep_ms)
     validate_mmo_motion_pages(mode, sticky=durable_sticky_ownership, compare=compare_motion_pages, pages=sticky_motion_pages,
@@ -613,7 +644,8 @@ def read_trial(root, arm, build, fixture, worker_count, *, cross_10k=False, dura
     etcd_compaction.check_manifest(layout, compaction)
     membership = check_cluster(capacity, layout, fixture)
     storage = storage_samples(capacity, start, end)
-    mounts, command = (None, None) if fixture else check_mounts(trial, arm, layout, membership, build)
+    mounts, command = (None, None) if fixture else check_mounts(trial, arm, layout, membership, build,
+                                                               btrfs_nocow=btrfs_nocow)
     if cross_10k:
         check_cross_10k_command(command, layout, run, durable_sticky_ownership, marker_delta=sticky_motion_marker_delta,
                                marker_prefetch=sticky_motion_marker_prefetch, duration_seconds=expected_duration,
@@ -739,6 +771,8 @@ def main():
     parser.add_argument('--fixture', action='store_true', help='replay archived data without WAL treatment metadata')
     parser.add_argument('--mode', choices=('durable-cross-10k',),
                         help='verify the exact 10k MMO fixed offer and authority placement')
+    parser.add_argument('--btrfs-nocow', action='store_true',
+                        help='require NOCOW inheritance evidence for the single A1 Btrfs trial')
     parser.add_argument('--mmo-duration-seconds', type=int,
                         help='verify the explicitly selected 10k MMO duration, 120–1800 in steps of 5 (default 120)')
     parser.add_argument('--durable-sticky-ownership', action='store_true',
@@ -755,6 +789,7 @@ def main():
     args = parser.parse_args()
     cross_10k = args.mode == 'durable-cross-10k'
     try:
+        validate_btrfs_nocow(args.btrfs_nocow, None if args.fixture else args.mode, args.arms)
         mmo_duration_seconds(args.mode, args.mmo_duration_seconds)
         mmo_compaction_tuning(args.mode, args.etcd_compaction_batch_limit, args.etcd_compaction_sleep_ms)
         validate_mmo_motion_pages(args.mode, sticky=args.durable_sticky_ownership, compare=args.compare_motion_pages,
@@ -786,7 +821,7 @@ def main():
                                          mmo_duration=args.mmo_duration_seconds, compare_motion_pages=args.compare_motion_pages,
                                          sticky_motion_pages=args.sticky_motion_pages,
                                          compaction_batch_limit=args.etcd_compaction_batch_limit,
-                                         compaction_sleep_ms=args.etcd_compaction_sleep_ms)
+                                         compaction_sleep_ms=args.etcd_compaction_sleep_ms, btrfs_nocow=args.btrfs_nocow)
             except (ValueError, KeyError, OSError, ArithmeticError, TypeError) as err:
                 raise ValueError(f'{arm}: {err}') from err
             brief(arm, trials[arm])

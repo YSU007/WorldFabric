@@ -17,6 +17,7 @@ PYTHON = "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57
 ETCD = "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5"
 WAL = "/bench-wal"
 BACKEND = "/bench-data"
+BTRFS_NOCOW_TREATMENT = "disk-btrfs-nocow"
 WAL_BYTES = 2 * 1024**3
 SLG_SIZES = {"intermediate": (10_000, 1_000, 600), "standard": (100_000, 10_000, 3600)}
 SLG_CAMERAS = 5_000
@@ -45,15 +46,37 @@ from pathlib import Path
 import platform
 import subprocess
 import sys
+import tempfile
+
+
+def attributes(path):
+    result = subprocess.check_output(["lsattr", "-d", str(path)], text=True)
+    flags = result.split(maxsplit=1)[0]
+    if "C" not in flags:
+        sys.exit(f"NOCOW flag was not inherited on {path}")
+    return flags
+
+
+def prepare_nocow(path):
+    subprocess.run(["chattr", "+C", path], check=True)
+    root = attributes(path)
+    with tempfile.TemporaryDirectory(dir=path, prefix=".dwe-nocow-") as directory:
+        child = attributes(directory)
+        probe = Path(directory) / "probe"
+        probe.write_bytes(b"WorldFabric NOCOW inheritance probe")
+        return {"root_flags": root, "child_flags": child, "file_flags": attributes(probe)}
+
 
 wal, data = "/bench-wal", "/bench-data"
+treatment = sys.argv[1]
 table = {}
 for line in Path("/proc/self/mountinfo").read_text().splitlines():
     left, right = line.split(" - ", 1)
     target = left.split()[4]
     if target in (wal, data):
         table[target] = right.split()[0]
-if len(table) != 2 or table[data] == "tmpfs" or (table[wal] == "tmpfs") != (sys.argv[1] == "memory"):
+if (treatment not in ("memory", "disk", "disk-btrfs-nocow") or len(table) != 2 or
+        table[data] == "tmpfs" or (table[wal] == "tmpfs") != (treatment == "memory")):
     sys.exit("unexpected benchmark mount layout")
 out = {"wal_mount": wal, "backend_mount": data, "wal_fs": table[wal], "backend_fs": table[data],
        "wal_bytes": os.statvfs(wal).f_frsize * os.statvfs(wal).f_blocks,
@@ -61,6 +84,12 @@ out = {"wal_mount": wal, "backend_mount": data, "wal_fs": table[wal], "backend_f
        "kernel": platform.release(), "system": platform.system(), "machine": platform.machine(),
        "python_version": platform.python_version(), "gomaxprocs": os.environ["GOMAXPROCS"],
        "etcd_version": subprocess.check_output(["/fixture/bin/etcd", "--version"], text=True).strip()}
+if treatment == "disk-btrfs-nocow":
+    if any(filesystem != "btrfs" for filesystem in table.values()):
+        sys.exit("NOCOW requires Btrfs WAL and backend volumes")
+    if any(next(Path(path).iterdir(), None) is not None for path in table):
+        sys.exit("NOCOW requires empty isolated volumes")
+    out["btrfs_nocow"] = {"wal": prepare_nocow(wal), "backend": prepare_nocow(data)}
 Path("/evidence/storage-layout.json").write_text(json.dumps(out, indent=2) + "\\n")
 """
 
@@ -262,6 +291,11 @@ def mmo_capacity_args(mode, *, retention_seconds=None, quota_backend_bytes=None,
     return args
 
 
+def validate_btrfs_nocow(enabled, mode, arms):
+    if enabled and (mode != "durable-cross-10k" or tuple(arms) != ("A1",)):
+        raise ValueError("--btrfs-nocow requires the single A1 durable-cross-10k volume trial")
+
+
 def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backend_bytes=None,
              slg_size=None, work_cache_rows=0, event_work_marker_delta=False, troop_parallelism=0,
              event_work_marker_departures=False, event_timer_work_cache=False, event_settled_work_cache=False,
@@ -269,7 +303,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
              event_anchored_plans=False, durable_motion_ack_velocity=False, event_deadline_work_index=False,
              durable_event_timer_activation=False, durable_sticky_ownership=False, sticky_motion_marker_delta=False,
              sticky_motion_marker_prefetch=False, mmo_duration=None, compare_motion_pages=False, sticky_motion_pages=False,
-             compaction_batch_limit=None, compaction_sleep_ms=None):
+             compaction_batch_limit=None, compaction_sleep_ms=None, btrfs_nocow=False):
+    validate_btrfs_nocow(btrfs_nocow, mode, (label,))
     mmo_compaction_tuning(mode, compaction_batch_limit, compaction_sleep_ms)
     validate_mmo_motion_pages(mode, sticky=durable_sticky_ownership, compare=compare_motion_pages, pages=sticky_motion_pages,
                               marker_delta=sticky_motion_marker_delta, marker_prefetch=sticky_motion_marker_prefetch,
@@ -299,6 +334,7 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
     evidence = root / label
     evidence.mkdir(mode=0o700)
     memory = label.startswith("B")
+    treatment = BTRFS_NOCOW_TREATMENT if btrfs_nocow else ("memory" if memory else "disk")
     token = "dwe-wal-" + uuid.uuid4().hex
     volumes = [token + "-data"] + ([] if memory else [token + "-wal"])
     allocated = []
@@ -313,7 +349,7 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                    else f"type=volume,src={volumes[1]},dst={WAL},volume-nocopy",
         "-e", f"TMPDIR={BACKEND}", "-e", "GOMAXPROCS=4",
         "-e", "PATH=/fixture/bin:/usr/local/bin:/usr/bin:/bin", "-e", "PYTHONDONTWRITEBYTECODE=1",
-        "--entrypoint", "/bin/sh", PYTHON, "-ec", ENTRYPOINT, "capacity", "memory" if memory else "disk",
+        "--entrypoint", "/bin/sh", PYTHON, "-ec", ENTRYPOINT, "capacity", treatment,
     ]
     if mode == "durable-slg":
         scenario, workers = "slg", str(SLG_WORKERS)
@@ -349,7 +385,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
             if check(["docker", "volume", "create", "--label", f"dwe.wal-fixture={token}", name], timeout=20) != name:
                 raise ValueError("unexpected test volume identity")
             allocated.append(name)
-        print(f"{label} started ({'tmpfs' if memory else 'volume'})", flush=True)
+        media = BTRFS_NOCOW_TREATMENT if btrfs_nocow else ("tmpfs" if memory else "volume")
+        print(f"{label} started ({media})", flush=True)
         with (evidence / "capacity.log").open("w") as log:
             try:
                 result = subprocess.run([*command, *args], stdout=log, stderr=subprocess.STDOUT, timeout=bot_timeout + 80)
@@ -377,6 +414,8 @@ def main():
     parser.add_argument("--mode", choices=("pilot", "formal", "durable-cross", "durable-hotspot", "durable-cross-10k",
                                            "durable-slg"),
                         required=True)
+    parser.add_argument("--btrfs-nocow", action="store_true",
+                        help="test NOCOW on new Btrfs WAL and backend volumes in durable-cross-10k")
     parser.add_argument("--mmo-duration-seconds", type=int,
                         help="duration for durable-cross-10k in seconds, 120–1800 in steps of 5 (default 120)")
     parser.add_argument("--slg-size", choices=SLG_SIZES,
@@ -422,6 +461,7 @@ def main():
                         help="enable guarded inputs from acknowledged motion proofs in durable-cross-10k")
     args = parser.parse_args()
     try:
+        validate_btrfs_nocow(args.btrfs_nocow, args.mode, ("A1",))
         mmo_duration_seconds(args.mode, args.mmo_duration_seconds)
         mmo_compaction_tuning(args.mode, args.etcd_compaction_batch_limit, args.etcd_compaction_sleep_ms)
         validate_mmo_motion_pages(args.mode, sticky=args.durable_sticky_ownership, compare=args.compare_motion_pages,
@@ -495,7 +535,7 @@ def main():
                  sticky_motion_marker_prefetch=args.sticky_motion_marker_prefetch,
                  mmo_duration=args.mmo_duration_seconds, compare_motion_pages=args.compare_motion_pages,
                  sticky_motion_pages=args.sticky_motion_pages, compaction_batch_limit=args.etcd_compaction_batch_limit,
-                 compaction_sleep_ms=args.etcd_compaction_sleep_ms)
+                 compaction_sleep_ms=args.etcd_compaction_sleep_ms, btrfs_nocow=args.btrfs_nocow)
 
 
 if __name__ == "__main__":

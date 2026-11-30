@@ -30,15 +30,15 @@ func TestStickyMotionPageWireV2NamespaceAndReadback(t *testing.T) {
 	if _, err := OpenStickyMotionPageGuardTopologyV2(ctx, backend, "compact-guard-wire-one", shape); !errors.Is(err, ErrPlacementMode) {
 		t.Fatalf("wire v2 writer changed an existing namespace: %v", err)
 	}
+	index, err := store.EnsureRevisionedWorkIndex(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	member := testMember("one", "west", "compact-wire-two")
 	if err := store.Attach(ctx, member); err != nil {
 		t.Fatal(err)
 	}
 	actor := memberIdentity(member)
-	index, err := store.EnsureRevisionedWorkIndex(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
 	first := createMover(t, store, actor, 2)
 	writer, records := guardedMotionSample(t, store, index, actor, 1)
 	result, applied, err := writer.TryCommitPageGuarded(ctx, records, time.Now(), time.Second, nil)

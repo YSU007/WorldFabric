@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"container/heap"
 	"math"
+	"math/bits"
 	"slices"
 
 	"distributed_world_engine/engine/foundation"
@@ -51,13 +52,12 @@ func NewPointTree(points []Point) (*PointTree, error) {
 }
 
 func buildPointTree(nodes []pointNode, splitX bool) foundation.Bounds {
-	slices.SortFunc(nodes, func(a, b pointNode) int {
-		if splitX {
-			return cmp.Or(cmp.Compare(a.Position.X, b.Position.X), cmp.Compare(a.ID, b.ID))
-		}
-		return cmp.Or(cmp.Compare(a.Position.Y, b.Position.Y), cmp.Compare(a.ID, b.ID))
-	})
 	middle := len(nodes) / 2
+	compare := comparePointY
+	if splitX {
+		compare = comparePointX
+	}
+	selectPointMedian(nodes, middle, compare)
 	node := &nodes[middle]
 	bounds := foundation.Bounds{Min: node.Position, Max: node.Position}
 	if middle > 0 {
@@ -68,6 +68,59 @@ func buildPointTree(nodes []pointNode, splitX bool) foundation.Bounds {
 	}
 	node.bounds = bounds
 	return bounds
+}
+
+func comparePointX(a, b pointNode) int {
+	return cmp.Or(cmp.Compare(a.Position.X, b.Position.X), cmp.Compare(a.ID, b.ID))
+}
+
+func comparePointY(a, b pointNode) int {
+	return cmp.Or(cmp.Compare(a.Position.Y, b.Position.Y), cmp.Compare(a.ID, b.ID))
+}
+
+// selectPointMedian partitions nodes around their middle rank. A bounded
+// iteration budget keeps poor pivots from causing quadratic construction.
+func selectPointMedian(nodes []pointNode, rank int, compare func(pointNode, pointNode) int) {
+	budget := 2 * bits.Len(uint(len(nodes)))
+	for len(nodes) > 16 && budget > 0 {
+		budget--
+		last := len(nodes) - 1
+		pivotIndex := pointMedianOfThree(nodes, compare)
+		nodes[pivotIndex], nodes[last] = nodes[last], nodes[pivotIndex]
+		pivot := nodes[last]
+		middle := 0
+		for i := range nodes[:last] {
+			if compare(nodes[i], pivot) < 0 {
+				nodes[middle], nodes[i] = nodes[i], nodes[middle]
+				middle++
+			}
+		}
+		nodes[middle], nodes[last] = nodes[last], nodes[middle]
+		switch {
+		case rank < middle:
+			nodes = nodes[:middle]
+		case rank > middle:
+			nodes = nodes[middle+1:]
+			rank -= middle + 1
+		default:
+			return
+		}
+	}
+	slices.SortFunc(nodes, compare)
+}
+
+func pointMedianOfThree(nodes []pointNode, compare func(pointNode, pointNode) int) int {
+	a, b, c := 0, len(nodes)/2, len(nodes)-1
+	if compare(nodes[a], nodes[b]) > 0 {
+		a, b = b, a
+	}
+	if compare(nodes[b], nodes[c]) > 0 {
+		b = c
+	}
+	if compare(nodes[a], nodes[b]) > 0 {
+		return a
+	}
+	return b
 }
 
 func unionBounds(a, b foundation.Bounds) foundation.Bounds {

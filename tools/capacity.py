@@ -93,6 +93,10 @@ def is_standard_cross_10k(args):
 def validate_motion_page_arguments(args):
     if getattr(args, "sticky_motion_base_hints", False) and not (args.sticky_motion_pages and args.sticky_motion_marker_delta):
         raise ValueError("--sticky-motion-base-hints requires --sticky-motion-pages and --sticky-motion-marker-delta")
+    if getattr(args, "sticky_motion_compact_read_fusion", False) and not getattr(args, "sticky_motion_base_hints", False):
+        raise ValueError("--sticky-motion-compact-read-fusion requires --sticky-motion-base-hints")
+    if getattr(args, "sticky_motion_prelock_read", False) and not (args.sticky_motion_pages and args.sticky_motion_marker_delta):
+        raise ValueError("--sticky-motion-prelock-read requires --sticky-motion-pages and --sticky-motion-marker-delta")
     if args.sticky_motion_pages and not args.compare_motion_pages:
         raise ValueError("--sticky-motion-pages requires --compare-motion-pages")
     if not args.compare_motion_pages:
@@ -115,8 +119,9 @@ def motion_page_report(args, settings):
     if not getattr(args, "compare_motion_pages", False):
         return {}
     report = {"compare_motion_pages": True, "sticky_motion_pages": settings.get("sticky_motion_pages", False)}
-    if settings.get("sticky_motion_base_hints"):
-        report["sticky_motion_base_hints"] = True
+    for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read"):
+        if settings.get(policy):
+            report[policy] = True
     return report
 
 
@@ -145,8 +150,9 @@ def mesh_config(count, scenario, args):
     if scenario == "mmo":
         if getattr(args, "sticky_motion_pages", False):
             config["sticky_motion_pages"] = True
-        if getattr(args, "sticky_motion_base_hints", False):
-            config["sticky_motion_base_hints"] = True
+        for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read"):
+            if getattr(args, policy, False):
+                config[policy] = True
         if getattr(args, "sticky_motion_marker_delta", False):
             config["sticky_motion_marker_delta"] = True
         if getattr(args, "sticky_motion_marker_prefetch", False):
@@ -503,6 +509,10 @@ def main():
                         help="keep authority assigned to the initial Worker during movement")
     parser.add_argument("--sticky-motion-marker-delta", action="store_true",
                         help="prove fixed-ownership MMO motion markers from a bounded delta")
+    parser.add_argument("--sticky-motion-compact-read-fusion", action="store_true",
+                        help="combine a compact base/page read with the sticky marker proof")
+    parser.add_argument("--sticky-motion-prelock-read", action="store_true",
+                        help="speculatively read the sticky compact inventory before the motion lock")
     parser.add_argument("--sticky-motion-base-hints", action="store_true",
                         help="prove unchanged physical bases when sampling compact motion pages")
     parser.add_argument("--sticky-motion-marker-prefetch", action="store_true",

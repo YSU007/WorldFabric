@@ -102,6 +102,7 @@ _OPTIONAL_COUNTS = {
     "dwe_world_hybrid_coalesced_passes_total": ("hybrid_cadence", "coalesced_passes"),
     "dwe_world_event_poll_failures_total": ("event_polls", "failures"),
     "dwe_world_etcd_leader_read_hint_active": ("etcd_leader_read_hint", "active"),
+    "dwe_world_etcd_leader_write_hint_active": ("etcd_leader_write_hint", "active"),
     **{
         f'dwe_world_work_tick_compact_read_fusion_total{{outcome="{outcome}"}}': ("compact_read_fusion", outcome)
         for outcome in ("attempted", "used", "fallback")

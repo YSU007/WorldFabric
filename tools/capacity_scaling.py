@@ -46,6 +46,8 @@ def make_plan(args, wal):
         first.append("--durable-sparse-projection")
     if args.mmo_wide_pages:
         first.append("--sticky-motion-wide-pages")
+    if args.mmo_tick_velocity_limit:
+        first.extend(("--sticky-motion-tick-velocity-limit", str(args.mmo_tick_velocity_limit)))
     if args.mmo_guarded_stop_batch:
         first.append("--sticky-motion-guarded-stop-batch")
     if args.mmo_guarded_velocity_precheck:
@@ -183,6 +185,8 @@ def verify_arm(root, name, arm, build, verify, schedules):
         expected.update(aoi_limit=chosen("--aoi-limit"), parallelism=chosen("--parallelism"))
         if "--work-cache-rows" in argv:
             expected["work_cache_rows"] = chosen("--work-cache-rows")
+        if "--sticky-motion-tick-velocity-limit" in argv:
+            expected["sticky_motion_tick_velocity_limit"] = chosen("--sticky-motion-tick-velocity-limit")
     options = ("durable_sticky_ownership", "etcd_leader_read_preference", "durable_motion_ack_velocity",
                "sticky_motion_marker_delta", "sticky_motion_marker_prefetch", "sticky_motion_marker_watch",
                "compare_motion_pages",
@@ -251,6 +255,8 @@ def verify_arm(root, name, arm, build, verify, schedules):
               "--sticky-motion-guarded-velocity-precheck":
                   ('dwe_world_motion_page_guard_opt_enabled{optimization="velocity_precheck"}', 1)}
     runtime_checks = [gauge for flag, gauge in gauges.items() if flag in argv]
+    if "--sticky-motion-tick-velocity-limit" in argv:
+        runtime_checks.append(("dwe_world_motion_tick_velocity_limit", chosen("--sticky-motion-tick-velocity-limit")))
     if runtime_checks:
         for worker in range(workers):
             for phase in ("before", "after"):
@@ -319,6 +325,7 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-wide-pages", action="store_true")
     parser.add_argument("--mmo-roster-stamp", action="store_true")
     parser.add_argument("--mmo-guarded-stop-batch", action="store_true")
+    parser.add_argument("--mmo-tick-velocity-limit", type=int, choices=(0, 24), default=0)
     parser.add_argument("--mmo-guarded-velocity-precheck", action="store_true")
     parser.add_argument("--mmo-cold-velocity-batch", action="store_true")
     parser.add_argument("--mmo-scalar-cold-inventory", action="store_true")
@@ -359,6 +366,8 @@ def main():
         parser.error("--mmo-wide-pages requires --mmo-large-page-guard-batch")
     if args.mmo_sparse_projection and "mmo" not in args.profiles:
         parser.error("--mmo-sparse-projection requires an MMO arm")
+    if args.mmo_tick_velocity_limit and not args.mmo_wide_pages:
+        parser.error("--mmo-tick-velocity-limit requires --mmo-wide-pages")
     if (args.mmo_guarded_stop_batch or args.mmo_guarded_velocity_precheck) and not args.mmo_large_page_guard_batch:
         parser.error("guarded stops and velocity precheck require --mmo-large-page-guard-batch")
     if args.mmo_cold_velocity_batch and (args.mmo_motion_storage != "guarded-v2" or "mmo" not in args.profiles):

@@ -133,6 +133,9 @@ def validate_motion_page_arguments(args):
             page_guards and getattr(args, "sticky_motion_base_hints", False)):
         raise ValueError("--sticky-motion-guard-reuse requires --sticky-motion-page-guards and --sticky-motion-base-hints")
     tick_velocity = getattr(args, "sticky_motion_tick_velocity", False)
+    velocity_limit = getattr(args, "sticky_motion_tick_velocity_limit", 0)
+    if velocity_limit and (velocity_limit != 24 or not tick_velocity or not getattr(args, "sticky_motion_wide_pages", False)):
+        raise ValueError("--sticky-motion-tick-velocity-limit 24 requires wide guarded V2 and --sticky-motion-tick-velocity")
     if getattr(args, "sticky_motion_guarded_velocity_precheck", False) and not tick_velocity:
         raise ValueError("--sticky-motion-guarded-velocity-precheck requires --sticky-motion-tick-velocity")
     if getattr(args, "sticky_motion_cold_velocity_batch", False) and not (
@@ -184,6 +187,8 @@ def motion_page_report(args, settings):
             report[policy] = True
     if TICK_VELOCITY_WAIT_FIELD in settings:
         report[TICK_VELOCITY_WAIT_FIELD] = settings[TICK_VELOCITY_WAIT_FIELD]
+    if settings.get("sticky_motion_tick_velocity_limit"):
+        report["sticky_motion_tick_velocity_limit"] = settings["sticky_motion_tick_velocity_limit"]
     return report
 
 
@@ -226,6 +231,8 @@ def mesh_config(count, scenario, args):
                                             getattr(args, "sticky_motion_tick_velocity_max_wait_ms", 0))
         if wait_ns:
             config[TICK_VELOCITY_WAIT_FIELD] = wait_ns
+        if getattr(args, "sticky_motion_tick_velocity_limit", 0):
+            config["sticky_motion_tick_velocity_limit"] = args.sticky_motion_tick_velocity_limit
         if getattr(args, "sticky_motion_marker_delta", False):
             config["sticky_motion_marker_delta"] = True
         if getattr(args, "sticky_motion_marker_watch", False):
@@ -631,6 +638,8 @@ def main():
     parser.add_argument("--sticky-motion-tick-velocity", action="store_true",
                         help="commit queued guarded velocity commands with their Tick")
     add_tick_velocity_wait_argument(parser)
+    parser.add_argument("--sticky-motion-tick-velocity-limit", type=int, choices=(0, 24), default=0,
+                        help="admit 24 queued inputs per Worker Tick in the wide guarded V2 treatment")
     parser.add_argument("--sticky-motion-guarded-route-hint", action="store_true",
                         help="refresh trusted guarded velocity routes from acknowledged replies")
     parser.add_argument("--sticky-motion-base-hints", action="store_true",

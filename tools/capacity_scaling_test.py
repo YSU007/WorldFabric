@@ -64,6 +64,17 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertTrue(added.issubset(candidate))
         self.assertEqual([arg for arg in candidate if arg not in added], regular)
 
+    def test_larger_tick_velocity_limit_is_an_explicit_wide_arm_option(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch", "--mmo-wide-pages")
+        ordinary = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-tick-velocity-limit", "24")["mmo-20hz-8"]["argv"]
+        key = "--sticky-motion-tick-velocity-limit"
+        self.assertNotIn(key, ordinary)
+        i = candidate.index(key)
+        self.assertEqual(candidate[i + 1], "24")
+        self.assertEqual(candidate[:i] + candidate[i+2:], ordinary)
+
     def test_exact_gauge_rejects_duplicate_series(self):
         metric = "dwe_world_motion_page_width"
         with TemporaryDirectory() as tmp:

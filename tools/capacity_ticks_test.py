@@ -277,6 +277,14 @@ dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 2
                               for name, value in counters.items()).encode()
         self.assertEqual(_worker_metrics(body)["work_tick_marker_watch"], counters)
 
+    def test_cold_velocity_counters_preserve_integer_data(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        self.assertNotIn("motion_cold_velocity", _worker_metrics(tick))
+        body = tick + (b"dwe_world_motion_cold_velocity_attempts_total 18\n"
+                       b"dwe_world_motion_cold_velocity_inputs_total 9007199254740993\n")
+        self.assertEqual(_worker_metrics(body)["motion_cold_velocity"],
+                         {"attempts": 18, "inputs": 9007199254740993})
+
     def test_roster_stamp_counters_retain_exact_integers(self):
         tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
         self.assertNotIn("work_tick_roster_stamp", _worker_metrics(tick))

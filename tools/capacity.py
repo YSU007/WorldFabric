@@ -97,6 +97,12 @@ def validate_motion_page_arguments(args):
         raise ValueError("--sticky-motion-compact-read-fusion requires --sticky-motion-base-hints")
     if getattr(args, "sticky_motion_prelock_read", False) and not (args.sticky_motion_pages and args.sticky_motion_marker_delta):
         raise ValueError("--sticky-motion-prelock-read requires --sticky-motion-pages and --sticky-motion-marker-delta")
+    if getattr(args, "sticky_motion_page_guards", False):
+        if not (args.sticky_motion_pages and args.sticky_motion_marker_delta):
+            raise ValueError("--sticky-motion-page-guards requires --sticky-motion-pages and --sticky-motion-marker-delta")
+        if getattr(args, "sticky_motion_compact_read_fusion", False) or getattr(args, "sticky_motion_prelock_read", False):
+            raise ValueError("--sticky-motion-page-guards is incompatible with "
+                             "--sticky-motion-compact-read-fusion or --sticky-motion-prelock-read")
     if args.sticky_motion_pages and not args.compare_motion_pages:
         raise ValueError("--sticky-motion-pages requires --compare-motion-pages")
     if not args.compare_motion_pages:
@@ -119,7 +125,8 @@ def motion_page_report(args, settings):
     if not getattr(args, "compare_motion_pages", False):
         return {}
     report = {"compare_motion_pages": True, "sticky_motion_pages": settings.get("sticky_motion_pages", False)}
-    for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read"):
+    for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read",
+                   "sticky_motion_page_guards"):
         if settings.get(policy):
             report[policy] = True
     return report
@@ -150,7 +157,8 @@ def mesh_config(count, scenario, args):
     if scenario == "mmo":
         if getattr(args, "sticky_motion_pages", False):
             config["sticky_motion_pages"] = True
-        for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read"):
+        for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read",
+                       "sticky_motion_page_guards"):
             if getattr(args, policy, False):
                 config[policy] = True
         if getattr(args, "sticky_motion_marker_delta", False):
@@ -513,6 +521,8 @@ def main():
                         help="combine a compact base/page read with the sticky marker proof")
     parser.add_argument("--sticky-motion-prelock-read", action="store_true",
                         help="speculatively read the sticky compact inventory before the motion lock")
+    parser.add_argument("--sticky-motion-page-guards", action="store_true",
+                        help="compare motion page guards in the compact motion treatment")
     parser.add_argument("--sticky-motion-base-hints", action="store_true",
                         help="prove unchanged physical bases when sampling compact motion pages")
     parser.add_argument("--sticky-motion-marker-prefetch", action="store_true",

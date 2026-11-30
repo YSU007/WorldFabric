@@ -24,6 +24,7 @@ DELTA = "--sticky-motion-marker-delta"
 PREFETCH = "--sticky-motion-marker-prefetch"
 COMPARE_PAGES = "--compare-motion-pages"
 PAGES = "--sticky-motion-pages"
+PAGE_GUARDS = "--sticky-motion-page-guards"
 
 
 def standard_mmo_report(seconds):
@@ -275,6 +276,32 @@ class StickyMMOCapacityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'requires --sticky-motion-pages'):
             driver.mmo_capacity_args(MODE, durable_sticky_ownership=True, sticky_motion_prelock_read=True)
 
+    def test_page_guards_change_only_the_requested_policy(self):
+        settings = dict(durable_sticky_ownership=True, compare_motion_pages=True, sticky_motion_pages=True,
+                        sticky_motion_marker_delta=True)
+        for base_hints in (False, True):
+            with self.subTest(base_hints=base_hints):
+                baseline = driver.mmo_capacity_args(MODE, sticky_motion_base_hints=base_hints, **settings)
+                treatment = driver.mmo_capacity_args(MODE, sticky_motion_base_hints=base_hints,
+                                                     sticky_motion_page_guards=True, **settings)
+                self.assertEqual(treatment, [*baseline, PAGE_GUARDS])
+                config_args = Namespace(world_size=4096, chunk_size=16, tick_hz=20, sticky_motion_page_guards=True,
+                                        sticky_motion_base_hints=base_hints, **settings)
+                config = capacity.mesh_config(8, 'mmo', config_args)
+                self.assertIs(config['sticky_motion_page_guards'], True)
+                self.assertNotIn('sticky_motion_page_guards', capacity.mesh_config(8, 'slg', config_args))
+                report = {**capacity.motion_page_report(config_args, config), 'sticky_motion_marker_delta': True}
+                options = dict(compare_motion_pages=True, sticky_motion_pages=True, marker_delta=True,
+                               base_hints=base_hints, page_guards=True)
+                verify.check_cross_10k_command(treatment, {}, report, True, **options)
+                for value in (False, 1):
+                    with self.assertRaisesRegex(ValueError, 'page guard mode differs'):
+                        verify.check_cross_10k_command(treatment, {}, {**report, 'sticky_motion_page_guards': value},
+                                                       True, **options)
+                for altered in (baseline, [*treatment, PAGE_GUARDS]):
+                    with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                        verify.check_cross_10k_command(altered, {}, report, True, **options)
+
     def test_compact_read_treatment_counters(self):
         tick = ['dwe_world_ticks_total 99', 'dwe_world_tick_failures_total 1']
         phases = ('read', 'adopted', 'fallback', 'hold')
@@ -346,6 +373,16 @@ class StickyMMOCapacityTests(unittest.TestCase):
                 (verify.main, replay + [FLAG, PAGES], PAGES + ' requires'),
                 (verify.main, replay + [FLAG, COMPARE_PAGES, PREFETCH], 'incompatible with ' + PREFETCH),
             ]
+            guard_requires = PAGE_GUARDS + ' requires'
+            guard_incompatible = PAGE_GUARDS + ' is incompatible'
+            incompatible_flags = [['--sticky-motion-prelock-read'],
+                                  ['--sticky-motion-base-hints', '--sticky-motion-compact-read-fusion']]
+            for entry, command in ((capacity.main, ['capacity', *capacity_args]),
+                                   (driver.main, fixture + [FLAG, COMPARE_PAGES]),
+                                   (verify.main, replay + [FLAG, COMPARE_PAGES])):
+                cases.append((entry, command + [PAGE_GUARDS], guard_requires))
+                cases.extend((entry, command + [PAGES, DELTA, PAGE_GUARDS, *conflicting], guard_incompatible)
+                             for conflicting in incompatible_flags)
             for entry, command, detail in cases:
                 with self.subTest(command=command):
                     with (patch('sys.argv', command), redirect_stderr(StringIO()) as stderr,
@@ -682,6 +719,24 @@ class StickyMMOCapacityTests(unittest.TestCase):
             self.assertEqual(stats['node-0']['automatic_handoff_attempts_in_window'], 0)
             self.assertEqual(stats['node-0']['automatic_handoff_attempts'], 90)
             self.assertEqual(stats['node-0']['motion_rows_acknowledged'], 200)
+            self.assertNotIn('motion_page_guard_batches', stats['node-0'])
+
+            for sample, outcomes in zip(samples, ((1, 1, 0), (12, 10, 2), (90, 80, 10)), strict=True):
+                lines = ['dwe_world_ticks_total 20', 'dwe_world_tick_failures_total 0']
+                lines.extend(f'dwe_world_motion_page_guard_batches_total{{outcome="{outcome}"}} {n}'
+                             for outcome, n in zip(('attempted', 'applied', 'fallback'), outcomes, strict=True))
+                sample['motion_page_guard_batches'] = _worker_metrics('\n'.join(lines).encode())['motion_page_guard_batches']
+            write_samples()
+            stats = verify.worker_samples(capacity, 1, verify.NS + 2, cadence, 1, verify_handoffs=True)
+            self.assertEqual(stats['node-0']['motion_page_guard_batches'], {'attempted': 11, 'applied': 9, 'fallback': 2})
+            samples[1]['motion_page_guard_batches']['applied'] = 0
+            write_samples()
+            with self.assertRaisesRegex(ValueError, 'motion_page_guard_batches applied reset'):
+                verify.worker_samples(capacity, 1, verify.NS + 2, cadence, 1, verify_handoffs=True)
+            samples[0].pop('motion_page_guard_batches')
+            write_samples()
+            with self.assertRaisesRegex(ValueError, 'missing initial motion_page_guard_batches counters'):
+                verify.worker_samples(capacity, 1, verify.NS + 2, cadence, 1, verify_handoffs=True)
             samples[1].pop('scalar_handoffs')
             write_samples()
             with self.assertRaisesRegex(ValueError, 'missing or invalid automatic handoff counter'):

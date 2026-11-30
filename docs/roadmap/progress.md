@@ -2294,3 +2294,16 @@
 | Known Limitations | 当前结果来自一个物理宿主和一个 120 秒窗口。 |
 | Risks | 长窗口的存储尾延迟和容量稳定性待测。 |
 | Next Phase | 同一构建和相同速率复测 600 秒。 |
+
+## Phase 9 十万实体持久 MMO 普通卷长窗
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 同一候选、负载和门槛完成 600 秒正式复验，普通卷容量未通过。 |
+| Code Changes | 正式运行沿用短窗通过的二进制及配置。 |
+| Architecture Decisions | 保留请求确认、持久同步和固定节拍，长窗用于测量数据增长与周期存储工作。 |
+| Test Results | 原构建另通过 Go 1.23.0 短测试、Go 竞态、Go vet 和 Python 工具测试。 |
+| Benchmark Results | 120/120 轮，输入和观察各 600,000 次，53 次输入错误，20 轮超时隙，最慢 14.614241 Hz。数据已用两种方式验证。 [长窗结果](../benchmark/phase-9-durable-mmo-100k.md#同一构建普通卷十分钟扩展) |
+| Known Limitations | 单宿主的三投票者共享物理存储。 |
+| Risks | 长窗后段存储采样和运动提交同步变慢，客户端等待与队列积压集中在世界边缘。 |
+| Next Phase | 复测可核验的隔离 Btrfs NOCOW 卷配置。 |

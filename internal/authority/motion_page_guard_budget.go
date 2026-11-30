@@ -1,7 +1,6 @@
 package authority
 
 import (
-	"encoding/json"
 	"time"
 
 	"distributed_world_engine/engine/entity"
@@ -76,12 +75,9 @@ func (w *MotionWriter) FittingV2PageGuardedBatch(records []Record, inputs []Moti
 				continue
 			}
 			// A plan that cannot be encoded will use the existing fallback.
-			next, receipt, valid := w.planGuardedVelocityAndStep(base.record, input, now, step)
+			_, receipt, body, valid := w.guardedVelocityWrites(base, input, now, step)
 			if valid {
-				body, err := json.Marshal(next)
-				if err == nil {
-					budget.bytes += 2*len(receipt.Key) + len(receipt.Data) + len(base.physicalBase.Key) + len(body)
-				}
+				budget.bytes += 2*len(receipt.Key) + len(receipt.Data) + len(base.physicalBase.Key) + len(body)
 			}
 		}
 		if hasMove {

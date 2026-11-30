@@ -1,9 +1,11 @@
 package authority
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"slices"
 	"time"
 
@@ -48,6 +50,20 @@ type MotionVelocityInput struct {
 	Key       CommandKey
 	Command   entity.Command
 	Condition entity.PublicUintCondition
+	Plan      *GuardedVelocityPlan
+}
+
+// GuardedVelocityPlan contains the immutable input simulation for one sampled
+// row in one Tick. It carries no permission to skip a transaction check.
+type GuardedVelocityPlan struct {
+	writer  *MotionWriter
+	base    *tickBase
+	now     time.Time
+	step    time.Duration
+	input   MotionVelocityInput
+	next    Record
+	receipt authoritykv.Write
+	body    []byte
 }
 
 func (s *motionPageStore) guardedVelocityLimit() int {
@@ -72,12 +88,55 @@ func (w *MotionWriter) EnableGuardedStops() {
 // AcceptsGuardedVelocityInput only classifies eligibility on the sampled row.
 // A rejected input can follow the scalar path without entering a batch CAS.
 func (w *MotionWriter) AcceptsGuardedVelocityInput(expected Record, input MotionVelocityInput, now time.Time, step time.Duration) bool {
+	_, _, valid := w.checkGuardedVelocityInput(expected, input, now, step)
+	return valid
+}
+
+func (w *MotionWriter) checkGuardedVelocityInput(expected Record, input MotionVelocityInput, now time.Time, step time.Duration) (Record, authoritykv.Write, bool) {
 	result, kind, err := w.prepareMotionRecord(expected, now, step)
 	if err != nil || kind != entity.Move || result.State.Version <= expected.tickBase.record.State.Version {
-		return false
+		return Record{}, authoritykv.Write{}, false
 	}
-	_, _, valid := w.planGuardedVelocityAndStep(expected.tickBase.record, input, now, step)
-	return valid
+	return w.planGuardedVelocityAndStep(expected.tickBase.record, input, now, step)
+}
+
+// PrepareGuardedVelocityInput classifies an input and retains its encoded
+// payload for the budget and commit phases. The sampled row and the writer's
+// deterministic movement constraint are fixed across those phases.
+func (w *MotionWriter) PrepareGuardedVelocityInput(expected Record, input MotionVelocityInput, now time.Time, step time.Duration) (*GuardedVelocityPlan, bool) {
+	next, receipt, valid := w.checkGuardedVelocityInput(expected, input, now, step)
+	if !valid {
+		return nil, false
+	}
+	body, err := json.Marshal(next)
+	if err != nil {
+		// Keep the original eligibility decision. The writer still handles
+		// an encoding failure as a confirmed no-write for the selected batch.
+		return nil, true
+	}
+	input.Plan = nil
+	input.Command.Component.Data = bytes.Clone(input.Command.Component.Data)
+	return &GuardedVelocityPlan{
+		writer: w, base: expected.tickBase, now: now, step: step, input: input,
+		next: next, receipt: receipt, body: body,
+	}, true
+}
+
+func (w *MotionWriter) guardedVelocityWrites(base *tickBase, input MotionVelocityInput, now time.Time, step time.Duration) (Record, authoritykv.Write, []byte, bool) {
+	if plan := input.Plan; plan != nil && plan.writer == w && plan.base == base &&
+		plan.now == now && plan.step == step && plan.input.Key == input.Key &&
+		plan.input.Condition == input.Condition && equalCommand(plan.input.Command, input.Command) &&
+		(plan.input.Command.Component.Data == nil) == (input.Command.Component.Data == nil) &&
+		math.Float64bits(plan.input.Command.Vector.X) == math.Float64bits(input.Command.Vector.X) &&
+		math.Float64bits(plan.input.Command.Vector.Y) == math.Float64bits(input.Command.Vector.Y) {
+		return plan.next, plan.receipt, plan.body, true
+	}
+	next, receipt, valid := w.planGuardedVelocityAndStep(base.record, input, now, step)
+	if !valid {
+		return Record{}, authoritykv.Write{}, nil, false
+	}
+	body, err := json.Marshal(next)
+	return next, receipt, body, err == nil
 }
 
 // TryCommitPageGuardedInputs commits a bounded input cohort and Tick motion
@@ -171,17 +230,13 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 			if stopped {
 				return nil, false, nil
 			}
-			next, receipt, ok := w.planGuardedVelocityAndStep(sample.record, input, now, step)
+			next, receipt, body, ok := w.guardedVelocityWrites(sample, input, now, step)
 			if !ok || len(checks)+2 > maxMotionOperationsPerList {
 				return nil, false, nil
 			}
 			// No receipt may already exist for this command. A known reject
 			// returns control to scalar replay/conflict handling.
 			checks = append(checks, authoritykv.Check{Key: receipt.Key})
-			body, err := json.Marshal(next)
-			if err != nil {
-				return nil, false, nil
-			}
 			writes = append(writes, receipt, authoritykv.Write{Key: sample.physicalBase.Key, Data: body})
 			if baseWrites != nil {
 				baseWrites = append(baseWrites, compactGuardBaseWrite{

@@ -145,6 +145,9 @@ def validate_motion_page_arguments(args):
         raise ValueError("--sticky-motion-tick-velocity-limit 24 requires wide guarded V2 and --sticky-motion-tick-velocity")
     if getattr(args, "sticky_motion_guarded_velocity_precheck", False) and not tick_velocity:
         raise ValueError("--sticky-motion-guarded-velocity-precheck requires --sticky-motion-tick-velocity")
+    if getattr(args, "sticky_motion_guarded_velocity_plan_reuse", False) and not getattr(
+            args, "sticky_motion_guarded_velocity_precheck", False):
+        raise ValueError("--sticky-motion-guarded-velocity-plan-reuse requires --sticky-motion-guarded-velocity-precheck")
     if getattr(args, "sticky_motion_cold_velocity_batch", False) and not (
             tick_velocity and getattr(args, "sticky_motion_page_wire_v2", False)):
         raise ValueError("--sticky-motion-cold-velocity-batch requires guarded V2 and --sticky-motion-tick-velocity")
@@ -196,6 +199,7 @@ def motion_page_report(args, settings):
                    "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
                    "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
                    "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_velocity_precheck",
+                   "sticky_motion_guarded_velocity_plan_reuse",
                    "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp", "sticky_motion_cold_guard_rebase",
                    "sticky_motion_sharded_cold_roster"):
         if settings.get(policy):
@@ -240,6 +244,7 @@ def mesh_config(count, scenario, args):
                        "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
                        "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
                        "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_velocity_precheck",
+                       "sticky_motion_guarded_velocity_plan_reuse",
                        "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp", "sticky_motion_cold_guard_rebase",
                        "sticky_motion_sharded_cold_roster"):
             if getattr(args, policy, False):
@@ -646,6 +651,8 @@ def main():
                         help="keep fenced automatic stops in the guarded V2 motion transaction")
     parser.add_argument("--sticky-motion-guarded-velocity-precheck", action="store_true",
                         help="send only eligible guarded velocity inputs with the motion transaction")
+    parser.add_argument("--sticky-motion-guarded-velocity-plan-reuse", action="store_true",
+                        help="reuse the encoded warm input payload from precheck through one fenced Tick")
     parser.add_argument("--sticky-motion-cold-velocity-batch", action="store_true",
                         help="durably batch guarded velocity changes for stationary entities")
     parser.add_argument("--sticky-motion-cold-guard-rebase", action="store_true",

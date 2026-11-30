@@ -464,7 +464,18 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			compatible := claimedVelocities[:0]
 			for _, request := range claimedVelocities {
 				index, found := findTickVelocityCandidate(records, request.input.Command.Target)
-				if found && writer.AcceptsGuardedVelocityInput(records[index], request.input, now, n.config.TickInterval) {
+				accepted := false
+				if found {
+					if n.config.StickyMotionGuardedVelocityPlanReuse {
+						request.plan, accepted = writer.PrepareGuardedVelocityInput(records[index], request.input, now, n.config.TickInterval)
+						if request.plan != nil {
+							n.load.motionBatches.guardInputsPlanned.Add(1)
+						}
+					} else {
+						accepted = writer.AcceptsGuardedVelocityInput(records[index], request.input, now, n.config.TickInterval)
+					}
+				}
+				if accepted {
 					compatible = append(compatible, request)
 				} else {
 					fallbackVelocities = append(fallbackVelocities, request)
@@ -483,7 +494,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			var inputBuffer [maxTickVelocityLimit]authority.MotionVelocityInput
 			inputs := inputBuffer[:len(claimedVelocities)]
 			for i, request := range claimedVelocities {
-				inputs[i] = request.input
+				inputs[i] = request.motionInput()
 			}
 			count = writer.FittingV2PageGuardedBatch(pending[:count], inputs, now, n.config.TickInterval)
 		}

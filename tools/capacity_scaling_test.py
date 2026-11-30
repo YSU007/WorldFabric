@@ -149,6 +149,23 @@ class CapacityScalingTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 scaling.exact_gauge(path, metric)
 
+    def test_warm_velocity_plan_reuse_changes_only_its_offer_option(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch", "--mmo-guarded-velocity-precheck")
+        ordinary = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-guarded-velocity-plan-reuse")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-guarded-velocity-plan-reuse"
+        self.assertNotIn(flag, ordinary)
+        self.assertEqual(candidate.count(flag), 1)
+        self.assertEqual([value for value in candidate if value != flag], ordinary)
+        key = "sticky_motion_guarded_velocity_plan_reuse"
+        opts = argparse.Namespace(sticky_motion_guarded_velocity_plan_reuse=True, compare_motion_pages=True,
+                                  world_size=4096, chunk_size=16, tick_hz=20)
+        settings = capacity.mesh_config(8, "mmo", opts)
+        self.assertTrue(settings[key])
+        self.assertNotIn(key, capacity.mesh_config(8, "slg", opts))
+        self.assertTrue(capacity.motion_page_report(opts, settings)[key])
+
     def test_variation_is_limited_to_worker_count_at_each_offer(self):
         arms = self.plan()
         self.assertEqual(len(arms), 24)

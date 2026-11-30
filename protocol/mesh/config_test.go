@@ -539,6 +539,14 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := opt.Layout(); err != nil {
 		t.Fatalf("velocity precheck rejected with Tick velocity: %v", err)
 	}
+	opt.StickyMotionGuardedVelocityPlanReuse = true
+	if _, err := opt.Layout(); err != nil {
+		t.Fatalf("velocity plan reuse rejected with precheck: %v", err)
+	}
+	opt.StickyMotionGuardedVelocityPrecheck = false
+	if _, err := opt.Layout(); err == nil {
+		t.Fatal("velocity plan reuse accepted without precheck")
+	}
 	wide := wireV2
 	wide.StickyMotionWidePages = true
 	if _, err := wide.Layout(); err == nil {

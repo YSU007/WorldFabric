@@ -139,6 +139,8 @@ type Config struct {
 	StickyMotionGuardedStopBatch bool `json:"sticky_motion_guarded_stop_batch,omitempty"`
 	// StickyMotionGuardedVelocityPrecheck releases incompatible per-entity inputs before a guarded batch.
 	StickyMotionGuardedVelocityPrecheck bool `json:"sticky_motion_guarded_velocity_precheck,omitempty"`
+	// StickyMotionGuardedVelocityPlanReuse retains encoded warm plans for one Tick.
+	StickyMotionGuardedVelocityPlanReuse bool `json:"sticky_motion_guarded_velocity_plan_reuse,omitempty"`
 	// StickyMotionWidePages pins 512-ID V2 cohorts in a new guarded namespace.
 	StickyMotionWidePages bool `json:"sticky_motion_wide_pages,omitempty"`
 	// StickyMotionRosterStamp pins atomic per-worker work revisions in a new wide namespace.
@@ -345,6 +347,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionGuardedVelocityPrecheck && (!c.StickyMotionLargePageGuardBatch || !c.StickyMotionTickVelocity) {
 		return nil, errors.New("sticky_motion_guarded_velocity_precheck requires sticky_motion_large_page_guard_batch and sticky_motion_tick_velocity")
+	}
+	if c.StickyMotionGuardedVelocityPlanReuse && !c.StickyMotionGuardedVelocityPrecheck {
+		return nil, errors.New("sticky_motion_guarded_velocity_plan_reuse requires sticky_motion_guarded_velocity_precheck")
 	}
 	if c.StickyMotionWidePages && !c.StickyMotionLargePageGuardBatch {
 		return nil, errors.New("sticky_motion_wide_pages requires sticky_motion_large_page_guard_batch")

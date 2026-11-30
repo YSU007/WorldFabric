@@ -54,6 +54,8 @@ def make_plan(args, wal):
         first.append("--sticky-motion-guarded-stop-batch")
     if args.mmo_guarded_velocity_precheck:
         first.append("--sticky-motion-guarded-velocity-precheck")
+    if args.mmo_guarded_velocity_plan_reuse:
+        first.append("--sticky-motion-guarded-velocity-plan-reuse")
     if args.mmo_cold_velocity_batch:
         first.append("--sticky-motion-cold-velocity-batch")
     if args.mmo_ack_roster_stamp:
@@ -207,7 +209,8 @@ def verify_arm(root, name, arm, build, verify, schedules):
                "durable_sparse_projection", "sticky_motion_wide_pages", "sticky_motion_scalar_cold_inventory",
                "sticky_motion_roster_stamp", "sticky_motion_roster_watch_floor", "sticky_motion_sharded_cold_roster",
                "sticky_motion_ack_roster_stamp", "sticky_motion_cold_velocity_batch", "sticky_motion_cold_guard_rebase",
-               "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_velocity_precheck", "event_work_marker_delta",
+               "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_velocity_precheck", "sticky_motion_guarded_velocity_plan_reuse",
+               "event_work_marker_delta",
                "event_timer_work_cache", "event_settled_work_cache", "event_work_marker_watch",
                "event_anchored_plans", "event_deadline_work_index", "durable_event_timer_transfer",
                "durable_event_timer_activation")
@@ -270,7 +273,9 @@ def verify_arm(root, name, arm, build, verify, schedules):
               "--sticky-motion-guarded-stop-batch":
                   ('dwe_world_motion_page_guard_opt_enabled{optimization="stop_batch"}', 1),
               "--sticky-motion-guarded-velocity-precheck":
-                  ('dwe_world_motion_page_guard_opt_enabled{optimization="velocity_precheck"}', 1)}
+                  ('dwe_world_motion_page_guard_opt_enabled{optimization="velocity_precheck"}', 1),
+              "--sticky-motion-guarded-velocity-plan-reuse":
+                  ('dwe_world_motion_page_guard_opt_enabled{optimization="velocity_plan_reuse"}', 1)}
     runtime_checks = [gauge for flag, gauge in gauges.items() if flag in argv]
     if "--sticky-motion-tick-velocity-limit" in argv:
         runtime_checks.append(("dwe_world_motion_tick_velocity_limit", chosen("--sticky-motion-tick-velocity-limit")))
@@ -348,6 +353,7 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-guarded-stop-batch", action="store_true")
     parser.add_argument("--mmo-tick-velocity-limit", type=int, choices=(0, 24), default=0)
     parser.add_argument("--mmo-guarded-velocity-precheck", action="store_true")
+    parser.add_argument("--mmo-guarded-velocity-plan-reuse", action="store_true")
     parser.add_argument("--mmo-cold-velocity-batch", action="store_true")
     parser.add_argument("--mmo-cold-guard-rebase", action="store_true")
     parser.add_argument("--mmo-scalar-cold-inventory", action="store_true")
@@ -394,6 +400,8 @@ def main():
         parser.error("--mmo-tick-velocity-limit requires --mmo-wide-pages")
     if (args.mmo_guarded_stop_batch or args.mmo_guarded_velocity_precheck) and not args.mmo_large_page_guard_batch:
         parser.error("guarded stops and velocity precheck require --mmo-large-page-guard-batch")
+    if args.mmo_guarded_velocity_plan_reuse and not args.mmo_guarded_velocity_precheck:
+        parser.error("--mmo-guarded-velocity-plan-reuse requires --mmo-guarded-velocity-precheck")
     if args.mmo_cold_velocity_batch and (args.mmo_motion_storage != "guarded-v2" or "mmo" not in args.profiles):
         parser.error("--mmo-cold-velocity-batch requires MMO with guarded-v2 motion storage")
     if args.mmo_cold_guard_rebase and not (args.mmo_cold_velocity_batch and args.mmo_ack_roster_stamp):

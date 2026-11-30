@@ -124,13 +124,14 @@ type motionBatchCounters struct {
 	guardFallback       atomic.Uint64
 	guardStopsCommitted atomic.Uint64
 	guardInputsReleased atomic.Uint64
+	guardInputsPlanned  atomic.Uint64
 }
 
-func (m *motionBatchCounters) writePageGuardOptMetrics(out io.Writer, stops, precheck bool) {
+func (m *motionBatchCounters) writePageGuardOptMetrics(out io.Writer, stops, precheck, planReuse bool) {
 	const enabled = "dwe_world_motion_page_guard_opt_enabled"
 	const counter = "dwe_world_motion_page_guard_opt_total"
 	io.WriteString(out, "# HELP "+enabled+" Opt-in guarded motion batch optimization.\n# TYPE "+enabled+" gauge\n")
-	io.WriteString(out, "# HELP "+counter+" Acknowledged guarded stops and individually prechecked input releases.\n# TYPE "+counter+" counter\n")
+	io.WriteString(out, "# HELP "+counter+" Acknowledged guarded stops, input releases and encoded warm plans.\n# TYPE "+counter+" counter\n")
 	if stops {
 		io.WriteString(out, enabled+"{optimization=\"stop_batch\"} 1\n")
 		fmt.Fprintf(out, counter+"{outcome=\"stops_committed\"} %d\n", m.guardStopsCommitted.Load())
@@ -138,6 +139,10 @@ func (m *motionBatchCounters) writePageGuardOptMetrics(out io.Writer, stops, pre
 	if precheck {
 		io.WriteString(out, enabled+"{optimization=\"velocity_precheck\"} 1\n")
 		fmt.Fprintf(out, counter+"{outcome=\"inputs_released\"} %d\n", m.guardInputsReleased.Load())
+	}
+	if planReuse {
+		io.WriteString(out, enabled+"{optimization=\"velocity_plan_reuse\"} 1\n")
+		fmt.Fprintf(out, counter+"{outcome=\"inputs_planned\"} %d\n", m.guardInputsPlanned.Load())
 	}
 }
 

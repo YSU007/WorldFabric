@@ -128,6 +128,16 @@ func TestV2PageGuardBudgetCountsCommandBytes(t *testing.T) {
 	if prefix != 2 {
 		t.Fatalf("payload budget split at %d rows instead of the first whole page", prefix)
 	}
+	for i := range inputs {
+		plan, accepted := writer.PrepareGuardedVelocityInput(rows[2*i], inputs[i], now, time.Second)
+		if !accepted || plan == nil {
+			t.Fatalf("large input %d did not produce a reusable plan", i)
+		}
+		inputs[i].Plan = plan
+	}
+	if preparedPrefix := writer.FittingV2PageGuardedBatch(rows, inputs, now, time.Second); preparedPrefix != prefix {
+		t.Fatalf("prepared budget split at %d rows, want %d", preparedPrefix, prefix)
+	}
 	attempts := backend.attempts
 	for i, batch := range [][]Record{rows[:prefix], rows[prefix:]} {
 		updated, applied, err := writer.TryCommitPageGuardedInputs(ctx, batch, inputs[i:i+1], now, time.Second, nil)

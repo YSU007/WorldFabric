@@ -13,6 +13,12 @@ import (
 )
 
 func TestGuardedVelocityPrecheckReleasesOnlyIncompatibleInput(t *testing.T) {
+	t.Run("recomputed", func(t *testing.T) { testGuardedVelocityPrecheckReleasesOnlyIncompatibleInput(t, false) })
+	t.Run("prepared", func(t *testing.T) { testGuardedVelocityPrecheckReleasesOnlyIncompatibleInput(t, true) })
+}
+
+func testGuardedVelocityPrecheckReleasesOnlyIncompatibleInput(t *testing.T, planReuse bool) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	backend := &multiBatchVelocityKV{prelockStore: prelockMemory{authoritykv.NewMemory()}}
@@ -20,6 +26,7 @@ func TestGuardedVelocityPrecheckReleasesOnlyIncompatibleInput(t *testing.T) {
 	node.config.StickyMotionMarkerDelta = true
 	node.config.StickyMotionLargePageGuardBatch = true
 	node.config.StickyMotionGuardedVelocityPrecheck = true
+	node.config.StickyMotionGuardedVelocityPlanReuse = planReuse
 	node.tickVelocity = newTickVelocityQueue(tickVelocityLimit)
 	var ids []foundation.EntityID
 	for _, x := range []float64{node.config.Bounds.Min.X + 1, 1, 2} {
@@ -65,6 +72,13 @@ func TestGuardedVelocityPrecheckReleasesOnlyIncompatibleInput(t *testing.T) {
 	if node.load.motionBatches.guardInputsReleased.Load() != 1 || node.load.motionBatches.guardApplied.Load() != 1 ||
 		node.load.motionBatches.guardFallback.Load() != 0 {
 		t.Fatal("ineligible request still caused a batch-level fallback")
+	}
+	wantPlanned := uint64(0)
+	if planReuse {
+		wantPlanned = 1
+	}
+	if planned := node.load.motionBatches.guardInputsPlanned.Load(); planned != wantPlanned || valid.plan != nil {
+		t.Fatalf("reuse=%v prepared %d plans, want %d with the submitted plan consumed", planReuse, planned, wantPlanned)
 	}
 	oldStep := readTickMover(t, node, ids[0])
 	goodStep := readTickMover(t, node, ids[1])

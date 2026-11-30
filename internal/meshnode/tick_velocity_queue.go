@@ -38,7 +38,14 @@ type tickVelocityRequest struct {
 	ctx   context.Context
 	input authority.MotionVelocityInput
 	done  chan tickVelocityReply
-	phase tickVelocityPhase // protected by the queue mutex
+	phase tickVelocityPhase              // protected by the queue mutex
+	plan  *authority.GuardedVelocityPlan // accessed only by the claiming Tick
+}
+
+func (r *tickVelocityRequest) motionInput() authority.MotionVelocityInput {
+	input := r.input
+	input.Plan = r.plan
+	return input
 }
 
 type tickVelocityReply struct {
@@ -361,7 +368,8 @@ func (n *Node) commitTickVelocities(ctx context.Context, writer *authority.Motio
 	var inputBuffer [maxTickVelocityLimit]authority.MotionVelocityInput
 	inputs := inputBuffer[:len(claimed)]
 	for i, request := range claimed {
-		inputs[i] = request.input
+		inputs[i] = request.motionInput()
+		request.plan = nil
 	}
 	var remember func(foundation.EntityID, authority.MotionVelocityProof)
 	if n.config.DurableMotionAckVelocity {

@@ -105,6 +105,10 @@ _OPTIONAL_COUNTS = {
     },
     "dwe_world_motion_lossless_encoded_bytes_total": ("motion_lossless", "encoded_bytes"),
     "dwe_world_motion_lossless_saved_bytes_total": ("motion_lossless", "saved_bytes"),
+    **{
+        f'dwe_world_tick_catchup_deadlines_total{{outcome="{outcome}"}}': ("worker_tick_catchup", outcome)
+        for outcome in ("retained", "skipped")
+    },
     "dwe_world_event_polls_total": ("event_polls", "attempts"),
     "dwe_world_hybrid_coalesced_passes_total": ("hybrid_cadence", "coalesced_passes"),
     "dwe_world_event_poll_failures_total": ("event_polls", "failures"),

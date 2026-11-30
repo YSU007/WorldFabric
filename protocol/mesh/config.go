@@ -74,6 +74,7 @@ type Config struct {
 	IndexSize              float64            `json:"index_size"`
 	SimulationMode         simulation.Mode    `json:"simulation_mode,omitempty"`
 	TickInterval           time.Duration      `json:"tick_interval"`                   // nanoseconds
+	WorkerTickCatchup      bool               `json:"worker_tick_catchup,omitempty"`   // Preserve up to two older slots on a single durable Tick cadence.
 	HybridEventInterval    time.Duration      `json:"hybrid_event_interval,omitempty"` // nanoseconds, zero uses the legacy cadence
 	HybridCoalesceDue      bool               `json:"hybrid_coalesce_due,omitempty"`   // Share one pass when both independent cadences are due.
 	EventLimit             int                `json:"event_limit"`
@@ -250,6 +251,10 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.HybridCoalesceDue && c.HybridEventInterval == 0 {
 		return nil, errors.New("hybrid_coalesce_due requires a positive hybrid_event_interval")
+	}
+	if c.WorkerTickCatchup && (len(c.StoreEndpoints) == 0 || c.SimulationMode == simulation.EventDriven ||
+		c.HybridEventInterval != 0 || c.HybridCoalesceDue || c.EventDeadlineWorkIndex) {
+		return nil, errors.New("worker_tick_catchup requires a single durable motion Tick cadence")
 	}
 	if c.StickyMotionPages {
 		switch {

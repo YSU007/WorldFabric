@@ -53,6 +53,24 @@ class CapacityScalingTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "differs from the declared"):
             scaling.check_compaction_offer(forged, layout)
 
+    def test_mmo_worker_catchup_only_changes_the_single_lane_option(self):
+        arm = ("--profiles", "mmo", "slg", "--workers", "8")
+        control = self.plan(*arm)
+        selected = self.plan(*arm, "--mmo-worker-tick-catchup")
+        flag = "--worker-tick-catchup"
+        expected = control["mmo-20hz-8"]["argv"]
+        actual = selected["mmo-20hz-8"]["argv"]
+        self.assertNotIn(flag, expected)
+        self.assertEqual(actual.count(flag), 1)
+        self.assertEqual([value for value in actual if value != flag], expected)
+        self.assertEqual(selected["slg-20hz-8"], control["slg-20hz-8"])
+        args = argparse.Namespace(world_size=4096, chunk_size=16, tick_hz=20, worker_tick_catchup=True)
+        mmo = capacity.mesh_config(8, "mmo", args)
+        self.assertTrue(mmo["worker_tick_catchup"])
+        self.assertEqual((mmo["simulation_mode"], mmo["tick_interval"]), ("hybrid", 50_000_000))
+        self.assertNotIn("hybrid_event_interval", mmo)
+        self.assertNotIn("worker_tick_catchup", capacity.mesh_config(8, "slg", args))
+
     def test_compaction_batch_verifies_effective_retention_on_each_voter(self):
         members = [{"name": f"capacity-{i}"} for i in range(3)]
         startup = {"msg": "starting an etcd server", "auto-compaction-mode": "periodic",

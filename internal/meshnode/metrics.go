@@ -161,6 +161,12 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		time.Duration(c.movementTick.length.Load()).Seconds())
 	fmt.Fprintf(out, "# HELP dwe_world_latest_tick_lag_seconds Scheduling lag of the latest tick in seconds.\n# TYPE dwe_world_latest_tick_lag_seconds gauge\ndwe_world_latest_tick_lag_seconds %g\n",
 		time.Duration(c.movementTick.lag.Load()).Seconds())
+	if n.config.WorkerTickCatchup {
+		fmt.Fprintf(out, "# HELP dwe_world_tick_catchup_max_retained Maximum aged Tick deadlines retained beside the latest due slot.\n# TYPE dwe_world_tick_catchup_max_retained gauge\ndwe_world_tick_catchup_max_retained %d\n", maxWorkerTickCatchupRetained)
+		const deadlines = "dwe_world_tick_catchup_deadlines_total"
+		fmt.Fprintf(out, "# HELP %[1]s Retained overdue dispatches and dropped oldest Tick deadlines.\n# TYPE %[1]s counter\n%[1]s{outcome=\"retained\"} %[2]d\n%[1]s{outcome=\"skipped\"} %[3]d\n",
+			deadlines, c.tickCatchupRetained.Load(), c.tickCatchupSkipped.Load())
+	}
 	fmt.Fprintf(out, "# HELP dwe_world_real_entities Number of entities owned by the worker.\n# TYPE dwe_world_real_entities gauge\ndwe_world_real_entities %d\n", real)
 	fmt.Fprintf(out, "# HELP dwe_world_active_entities Number of owned entities with nonzero velocity.\n# TYPE dwe_world_active_entities gauge\ndwe_world_active_entities %d\n", active)
 	fmt.Fprintf(out, "# HELP dwe_world_pending_timers Number of pending timers on locally owned entities.\n# TYPE dwe_world_pending_timers gauge\ndwe_world_pending_timers %d\n", pending)

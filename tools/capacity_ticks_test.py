@@ -124,6 +124,19 @@ dwe_world_tick_failures_total_labeled{cause="unknown"} 5
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 tick_counters(invalid)
 
+    def test_worker_tick_catchup_counters_are_not_attempts_or_successes(self):
+        base = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        evidence = base + (
+            b"dwe_world_tick_catchup_max_retained 2\n"
+            b'dwe_world_tick_catchup_deadlines_total{outcome="retained"} 3\n'
+            b'dwe_world_tick_catchup_deadlines_total{outcome="skipped"} 9007199254740993\n'
+        )
+        self.assertEqual(_worker_metrics(evidence), {
+            "attempts": 20, "failures": 1,
+            "worker_tick_catchup": {"retained": 3, "skipped": 9_007_199_254_740_993},
+        })
+        self.assertEqual(tick_counters(evidence), tick_counters(base))
+
     def test_scalar_handoff_metrics_preserve_count_and_seconds(self):
         body = (
             b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"

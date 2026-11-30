@@ -12,6 +12,42 @@ import (
 	"distributed_world_engine/engine/simulation"
 )
 
+func TestWorkerTickCatchupRequiresOneDurableMotionLane(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
+	config := Config{
+		World: "world", Space: "space", Bounds: bounds,
+		Assignments: []Assignment{{Cell: "cell", Node: "node", Bounds: bounds}},
+		Secret:      "peer", ClientToken: "client", ChunkSize: 16, IndexSize: 16,
+		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
+		StoreEndpoints: []string{"http://127.0.0.1:2379"}, WorkerTickCatchup: true,
+	}
+	for _, test := range []struct {
+		name                     string
+		mode                     simulation.Mode
+		poll                     time.Duration
+		coalesce, durable, valid bool
+	}{
+		{name: "default", durable: true, valid: true},
+		{name: "fixed", mode: simulation.FixedTick, durable: true, valid: true},
+		{name: "single hybrid", mode: simulation.Hybrid, durable: true, valid: true},
+		{name: "separate hybrid", mode: simulation.Hybrid, poll: time.Second, durable: true},
+		{name: "coalesced hybrid", mode: simulation.Hybrid, poll: time.Second, coalesce: true, durable: true},
+		{name: "event-only", mode: simulation.EventDriven, durable: true},
+		{name: "ephemeral", mode: simulation.FixedTick},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			checked := config
+			checked.SimulationMode, checked.HybridEventInterval, checked.HybridCoalesceDue = test.mode, test.poll, test.coalesce
+			if !test.durable {
+				checked.StoreEndpoints = nil
+			}
+			if _, err := checked.Layout(); (err == nil) != test.valid {
+				t.Fatalf("layout valid=%t error=%v", test.valid, err)
+			}
+		})
+	}
+}
+
 func TestConfigHybridEventInterval(t *testing.T) {
 	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
 	config := Config{

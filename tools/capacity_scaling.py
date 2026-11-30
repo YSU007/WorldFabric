@@ -88,6 +88,8 @@ def make_plan(args, wal):
         durable_sticky_ownership=True, sticky_motion_marker_delta=True, **motion_layout,
     )
     first.extend(("--process-sample-ms", "2000"))
+    if args.mmo_worker_tick_catchup:
+        first.append("--worker-tick-catchup")
     if args.mmo_leader_write:
         first.append("--etcd-leader-write-preference")
     if args.mmo_marker_watch:
@@ -297,7 +299,7 @@ def verify_arm(root, name, arm, build, verify, schedules):
             expected["work_cache_rows"] = chosen("--work-cache-rows")
         if "--sticky-motion-tick-velocity-limit" in argv:
             expected["sticky_motion_tick_velocity_limit"] = chosen("--sticky-motion-tick-velocity-limit")
-    options = ("durable_sticky_ownership", "etcd_leader_read_preference", "etcd_leader_write_preference",
+    options = ("worker_tick_catchup", "durable_sticky_ownership", "etcd_leader_read_preference", "etcd_leader_write_preference",
                "durable_motion_ack_velocity",
                "sticky_motion_marker_delta", "sticky_motion_marker_prefetch", "sticky_motion_marker_watch",
                "compare_motion_pages",
@@ -356,6 +358,8 @@ def verify_arm(root, name, arm, build, verify, schedules):
         del sample["samples"]
         if sample["coverage"] < Decimal("0.8") or sample["success_hz"] < minimum or sample["failures"]:
             issues.append(f"{worker} failed the local cadence gate")
+        if "--worker-tick-catchup" in argv and "worker_tick_catchup" not in sample:
+            issues.append(f"{worker} missing retained and skipped Tick counters")
     if cadence["gate"]["failures"] or exit_code:
         issues.append("capacity driver reported a failed gate or a nonzero exit")
     hashes = {}
@@ -366,7 +370,8 @@ def verify_arm(root, name, arm, build, verify, schedules):
         evidence.extend(case / f"etcd-{member['name']}.log" for member in layout["configured_members"])
     if has_window:
         evidence.append(case / "resource-samples.jsonl")
-    gauges = {"--sticky-motion-wide-pages": ("dwe_world_motion_page_width", 512),
+    gauges = {"--worker-tick-catchup": ("dwe_world_tick_catchup_max_retained", 2),
+              "--sticky-motion-wide-pages": ("dwe_world_motion_page_width", 512),
               "--etcd-leader-write-preference": ("dwe_world_etcd_leader_write_preference_enabled", 1),
               "--sticky-motion-roster-stamp": ("dwe_world_work_roster_stamp_enabled", 1),
               "--sticky-motion-compact-velocity-receipts": ("dwe_world_motion_compact_velocity_receipts_enabled", 1),
@@ -444,6 +449,7 @@ def offer_arguments(parser):
     parser.add_argument("--profiles", choices=PROFILES, nargs="+", default=list(PROFILES))
     parser.add_argument("--etcd-compaction-batch-limit", type=int,
                         help="override only the MVCC delete batch limit on each voter")
+    parser.add_argument("--mmo-worker-tick-catchup", action="store_true")
     parser.add_argument("--mmo-seconds", type=int, default=120, help="positive multiple of 5 (default 120)")
     parser.add_argument("--slg-seconds", type=int, default=180, help="positive multiple of 60 (default 180)")
     parser.add_argument("--mmo-entities", type=int, default=5000)
@@ -503,6 +509,8 @@ def main():
         parser.error("MMO requires valid entity, mover, observer, parallelism and setup counts")
     if args.mmo_large_page_guard_batch and (args.mmo_motion_storage != "guarded-v2" or "mmo" not in args.profiles):
         parser.error("--mmo-large-page-guard-batch requires MMO with guarded-v2 motion storage")
+    if args.mmo_worker_tick_catchup and "mmo" not in args.profiles:
+        parser.error("--mmo-worker-tick-catchup requires an MMO arm")
     if args.mmo_wide_pages and not args.mmo_large_page_guard_batch:
         parser.error("--mmo-wide-pages requires --mmo-large-page-guard-batch")
     if args.mmo_sparse_projection and "mmo" not in args.profiles:

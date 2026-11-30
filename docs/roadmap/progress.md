@@ -2242,3 +2242,16 @@
 | Known Limitations | 使用一台 Linux 容器宿主和 120 秒正式窗口。原十分钟门槛以已通过的 10,000 实体发布构建为准。 |
 | Risks | 世界边缘 Worker 的批次回退偏高。首次从静止启动的命令仍有标量写压力。 |
 | Next Phase | 使用同一负载测静止启动合批、复用冷缓存，并验证边界 Stop 与不适合合批的速度输入。 |
+
+## Phase 9 持久 MMO 的清单 Watch 与主节点写路由
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 按相同固定供给完成 24/24 轮，输入、观察和共享帧均无应用错误。容量门槛仍未通过。 |
+| Code Changes | 研究构建以同集群连续 Watch 补齐清单证明，投票主节点写路由以既有多数派验证的主节点提示首发。 |
+| Architecture Decisions | 局部或过期 Watch 证据触发原采样。首次写入结果不确定时保留原单次请求语义。 |
+| Test Results | Go 短竞态、Go vet 和 Python 工具测试通过。三投票节点定向测试覆盖 leader 变化、写入响应丢失和少数派。 |
+| Benchmark Results | 各 120,000 次输入和观察，5/8 个 Worker 达到 18 Hz，最慢 16.110742 Hz。2 轮超出时隙。数据已用两种方式验证。 [正式对照](../benchmark/phase-9-durable-mmo-100k.md#清单-watch-证明与投票主节点写路由) |
+| Known Limitations | 使用单宿主的 120 秒窗口。两项优化在同一对照组启用。 |
+| Risks | 余下三个 Worker 距节拍门槛不同，边缘库存采样与长轮仍需定位。 |
+| Next Phase | 单独验证已确认的同集群事务能否推进完整清单缓存。 |

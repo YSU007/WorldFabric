@@ -58,6 +58,20 @@ def process(command, log_file, *, env=None):
                     service.wait()
 
 
+def wait_sampled_bot(child, timeout):
+    try:
+        return child.wait(timeout=timeout), False
+    except subprocess.TimeoutExpired:
+        # Bot handles TERM by cancelling the active phase and writing its
+        # partial JSON report. Preserve that report without passing the gate.
+        child.terminate()
+        try:
+            return child.wait(timeout=5), True
+        except subprocess.TimeoutExpired:
+            child.kill()
+            return child.wait(), True
+
+
 def wait_ready(checks):
     deadline = time.monotonic() + 25
     pending = list(checks)
@@ -377,6 +391,7 @@ def run_case(args, scenario, workers, binaries):
         worker_diagnostics = {f"node-{i}": address for i, address in enumerate(diagnostics)}
         profile = None
         resource_capture = None
+        timed_out = False
         report = {}
         try:
             with ExitStack() as capture:
@@ -405,7 +420,8 @@ def run_case(args, scenario, workers, binaries):
                             options = {"linux_io_ms": linux_io_ms} if linux_io_ms else {}
                             with collect_resources(marker, targets, args.etcd_sample_ms, args.process_sample_ms,
                                                    **options) as resource_capture:
-                                completed = subprocess.CompletedProcess(bot, child.wait(timeout=args.timeout))
+                                status, timed_out = wait_sampled_bot(child, args.timeout)
+                                completed = subprocess.CompletedProcess(bot, status)
                         except BaseException:
                             child.kill()
                             raise
@@ -415,6 +431,8 @@ def run_case(args, scenario, workers, binaries):
                 if not isinstance(decoded, dict):
                     raise ValueError("expected a bot JSON report object")
                 report = decoded
+                if timed_out:
+                    report["bot_process_timed_out"] = True
                 if "hybrid_event_interval" in settings:
                     report["hybrid_event_interval_ns"] = settings["hybrid_event_interval"]
                     if settings.get("hybrid_coalesce_due"):
@@ -451,13 +469,15 @@ def run_case(args, scenario, workers, binaries):
                     report["sticky_motion_marker_prefetch"] = True
                 motion_settings = motion_page_report(args, settings)
                 report.update(motion_settings)
-                if motion_settings or any(key in settings for key in (
+                if timed_out or motion_settings or any(key in settings for key in (
                         "hybrid_event_interval", "work_cache_rows", "event_work_marker_delta",
                         "durable_event_timer_transfer", "event_anchored_plans", "etcd_leader_read_preference",
                         "durable_sticky_ownership", "durable_motion_ack_velocity", "sticky_motion_marker_delta",
                         "sticky_motion_marker_prefetch")):
                     (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
+                if timed_out:
+                    raise RuntimeError(f"bot exceeded its {args.timeout}s process budget without a report") from None
                 if completed.returncode != 0:
                     raise RuntimeError(f"bot exited with status {completed.returncode}, see {dest / 'bot.log'}") from None
                 raise
@@ -474,6 +494,8 @@ def run_case(args, scenario, workers, binaries):
         if args.tick_sample_ms:
             summary = write_worker_cadence(dest, report, worker_diagnostics, args.tick_sample_ms, args.min_worker_tick_hz)
             gate_failures = summary.get("gate", {}).get("failures", [])
+        if timed_out:
+            raise RuntimeError(f"bot exceeded its {args.timeout}s process budget, see {dest / 'report.json'}")
         if completed.returncode != 0:
             raise RuntimeError(f"bot exited with status {completed.returncode}, see {dest / 'bot.log'}")
         if bot_failures:

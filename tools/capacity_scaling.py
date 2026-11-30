@@ -55,6 +55,8 @@ def make_plan(args, wal):
                                     "--mmo-distribution": args.mmo_distribution})
                 for flag, value in updates.items():
                     argv[argv.index(flag) + 1] = str(value)
+                if profile == "mmo" and args.mmo_work_cache_rows:
+                    argv.extend(("--work-cache-rows", str(args.mmo_work_cache_rows)))
                 name = f"{profile}-{hz}hz-{workers}"
                 plan["arms"][name] = {"profile": profile, "tick_hz": hz, "workers": workers,
                                       "duration_seconds": duration, "round_seconds": interval, "argv": argv}
@@ -142,6 +144,8 @@ def verify_arm(root, name, arm, build, verify, schedules):
                 "simulation_mode": "hybrid" if profile == "mmo" else "event"}
     if profile == "mmo":
         expected.update(aoi_limit=chosen("--aoi-limit"), parallelism=chosen("--parallelism"))
+        if "--work-cache-rows" in argv:
+            expected["work_cache_rows"] = chosen("--work-cache-rows")
     options = ("durable_sticky_ownership", "etcd_leader_read_preference", "durable_motion_ack_velocity",
                "sticky_motion_marker_delta", "sticky_motion_marker_prefetch", "event_work_marker_delta",
                "event_timer_work_cache", "event_settled_work_cache", "event_work_marker_watch",
@@ -149,8 +153,11 @@ def verify_arm(root, name, arm, build, verify, schedules):
                "durable_event_timer_activation")
     expected.update((key, True) for key in options if "--" + key.replace("_", "-") in argv)
     issues.extend(f"{key} differs from planned offer" for key, value in expected.items() if run.get(key) != value)
-    start, end = run["workload_started_unix_ns"], run["workload_ended_unix_ns"]
-    if end - start != duration or run["workload"]["elapsed_ns"] != duration:
+    start, end = (run.get(f"workload_{part}_unix_ns") for part in ("started", "ended"))
+    has_window = type(start) is int and type(end) is int and 0 < start < end
+    if run.get("bot_process_timed_out"):
+        issues.append("Bot exceeded the process time budget")
+    if not has_window or end - start != duration or run["workload"]["elapsed_ns"] != duration:
         issues.append("workload window differs from planned duration")
     operations = run["workload"]["operations"]
     attempts = {key: row["attempts"] for key, row in operations.items()}
@@ -176,11 +183,12 @@ def verify_arm(root, name, arm, build, verify, schedules):
     if Decimal(cadence["gate"]["min_success_hz"]) != minimum:
         issues.append("recorded Worker threshold differs from planned threshold")
     stats, sample_error = {}, None
-    try:
-        stats = verify.worker_samples(case, start, end, cadence, workers, verify_handoffs=(profile == "mmo"))
-    except (ArithmeticError, KeyError, OSError, TypeError, ValueError) as error:
-        sample_error = str(error)
-        issues.append(f"invalid Worker evidence: {error}")
+    if has_window:
+        try:
+            stats = verify.worker_samples(case, start, end, cadence, workers, verify_handoffs=(profile == "mmo"))
+        except (ArithmeticError, KeyError, OSError, TypeError, ValueError) as error:
+            sample_error = str(error)
+            issues.append(f"invalid Worker evidence: {error}")
     for worker, sample in stats.items():
         del sample["samples"]
         if sample["coverage"] < Decimal("0.8") or sample["success_hz"] < minimum or sample["failures"]:
@@ -188,8 +196,11 @@ def verify_arm(root, name, arm, build, verify, schedules):
     if cadence["gate"]["failures"] or exit_code:
         issues.append("capacity driver reported a failed gate or a nonzero exit")
     hashes = {}
-    for path in (operations_path, schedule_path, case / "worker-ticks.jsonl", case / "resource-samples.jsonl",
-                 output / "command.json", output / "storage-layout.json"):
+    evidence = [operations_path, schedule_path, case / "worker-ticks.jsonl",
+                output / "command.json", output / "storage-layout.json"]
+    if has_window:
+        evidence.append(case / "resource-samples.jsonl")
+    for path in evidence:
         with path.open("rb") as source:
             hashes[path.name] = file_digest(source, "sha256").hexdigest()
     return {"passed": not issues, "issues": issues, "command_exit": exit_code,
@@ -197,6 +208,7 @@ def verify_arm(root, name, arm, build, verify, schedules):
             "slowest_worker_hz": min((sample["success_hz"] for sample in stats.values()), default=None),
             "worker_sample_error": sample_error, "workers": stats, "schedule": computed, "operations": operations,
             "runtime": run.get("runtime"), "http": run.get("http"), "arrivals": run.get("arrivals"),
+            "entities_spawned": run.get("entities_spawned"), "workload_started": has_window,
             "marches_pending": run.get("marches_pending"), "setup": run["setup"],
             "voters": membership, "mounts": mounts, "sha256": hashes}
 
@@ -241,6 +253,8 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-movers", type=int, default=256)
     parser.add_argument("--mmo-observers", type=int, default=256)
     parser.add_argument("--mmo-parallelism", type=int, default=16)
+    parser.add_argument("--mmo-work-cache-rows", type=int, default=0,
+                        help="runtime work cache row bound, 0 uses the existing default")
     parser.add_argument("--mmo-setup-budget-seconds", type=int, default=180,
                         help="Bot setup and teardown time beyond its fixed offer window")
     parser.add_argument("--mmo-distribution", choices=("uniform", "walk", "cross-all", "hotspot"), default="cross-all")
@@ -267,7 +281,8 @@ def main():
     if args.mmo_seconds < 5 or args.mmo_seconds % 5 or args.slg_seconds < 60 or args.slg_seconds % 60:
         parser.error("durations must contain whole positive workload rounds")
     if not (0 < args.mmo_observers <= args.mmo_entities and 0 < args.mmo_movers <= args.mmo_entities
-            and args.mmo_parallelism >= 1 and args.mmo_setup_budget_seconds >= 1):
+            and 1 <= args.mmo_parallelism <= 256 and args.mmo_setup_budget_seconds >= 1
+            and 0 <= args.mmo_work_cache_rows <= 16_384):
         parser.error("MMO requires valid entity, mover, observer, parallelism and setup counts")
     source = args.source.resolve(strict=True)
     sys.path.insert(0, str(source / "tools"))

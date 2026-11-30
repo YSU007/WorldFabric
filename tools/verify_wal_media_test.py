@@ -369,6 +369,58 @@ class StickyMMOCapacityTests(unittest.TestCase):
             with self.subTest(required=required), self.assertRaisesRegex(ValueError, flag + ' requires'):
                 capacity.validate_motion_page_arguments(Namespace(**{**shared, required: False, field: True}))
 
+    def test_tick_velocity_max_wait_verifies_millisecond_offer_and_nanosecond_report(self):
+        field = 'sticky_motion_tick_velocity_max_wait'
+        argument = field + '_ms'
+        flag = '--sticky-motion-tick-velocity-max-wait-ms'
+        shared = dict(durable_sticky_ownership=True, compare_motion_pages=True, sticky_motion_pages=True,
+                      sticky_motion_marker_delta=True, sticky_motion_page_guards=True, sticky_motion_tick_velocity=True)
+        options = dict(compare_motion_pages=True, sticky_motion_pages=True, marker_delta=True, page_guards=True,
+                       tick_velocity=True)
+        baseline = driver.mmo_capacity_args(MODE, **shared)
+        args = Namespace(world_size=4096, chunk_size=16, tick_hz=20, **shared)
+        config = capacity.mesh_config(8, 'mmo', args)
+        report = {**capacity.motion_page_report(args, config), 'sticky_motion_marker_delta': True}
+        self.assertNotIn(field, config)
+        self.assertNotIn(field, report)
+        self.assertNotIn(flag, baseline)
+        verify.check_cross_10k_command(baseline, {}, report, True, **options)
+        with self.assertRaisesRegex(ValueError, 'max wait differs'):
+            verify.check_cross_10k_command(baseline, {}, {**report, field: 0}, True, **options)
+
+        for milliseconds, nanoseconds in ((1, 1_000_000), (27, 27_000_000), (50, 50_000_000)):
+            with self.subTest(milliseconds=milliseconds):
+                setattr(args, argument, milliseconds)
+                config = capacity.mesh_config(8, 'mmo', args)
+                report = {**capacity.motion_page_report(args, config), 'sticky_motion_marker_delta': True}
+                self.assertEqual(config[field], nanoseconds)
+                self.assertEqual(report[field], nanoseconds)
+                self.assertIs(type(report[field]), int)
+                self.assertNotIn(field, capacity.mesh_config(8, 'slg', args))
+                offer = driver.mmo_capacity_args(MODE, **shared, **{argument: milliseconds})
+                self.assertEqual(offer, [*baseline, flag, str(milliseconds)])
+                expected = dict(**options, tick_velocity_max_wait_ms=milliseconds)
+                verify.check_cross_10k_command(offer, {}, report, True, **expected)
+                for tampered in (baseline, [*offer[:-1], str(milliseconds + 1)]):
+                    with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                        verify.check_cross_10k_command(tampered, {}, report, True, **expected)
+                for tampered in ({k: v for k, v in report.items() if k != field}, {**report, field: milliseconds},
+                                 {**report, field: True}, {**report, field: Decimal(nanoseconds)}):
+                    with self.assertRaisesRegex(ValueError, 'max wait differs'):
+                        verify.check_cross_10k_command(offer, {}, tampered, True, **expected)
+
+        for invalid in (-1, 51, True, 1.0):
+            with self.subTest(invalid=invalid):
+                with self.assertRaisesRegex(ValueError, 'integer from 1 to 50'):
+                    driver.mmo_capacity_args(MODE, **shared, **{argument: invalid})
+                with self.assertRaisesRegex(ValueError, 'integer from 1 to 50'):
+                    capacity.validate_motion_page_arguments(Namespace(**shared, **{argument: invalid}))
+        missing_tick = {**shared, 'sticky_motion_tick_velocity': False, argument: 1}
+        with self.assertRaisesRegex(ValueError, flag + ' requires --sticky-motion-tick-velocity'):
+            driver.mmo_capacity_args(MODE, **missing_tick)
+        with self.assertRaisesRegex(ValueError, flag + ' requires --sticky-motion-tick-velocity'):
+            capacity.validate_motion_page_arguments(Namespace(**missing_tick))
+
     def test_in_tick_convergence_requires_real_use_and_explains_base_hint_evidence(self):
         reuse = {'attempted_reads': 12, 'reused_rows': 314, 'miss_rows': 8, 'full_samples': 9}
         velocity = {'queued': 5, 'committed': 3, 'fallback': 1, 'unknown': 1}
@@ -477,6 +529,10 @@ class StickyMMOCapacityTests(unittest.TestCase):
             for entry, command in ((capacity.main, ['capacity', *capacity_args]),
                                    (driver.main, fixture + [FLAG, COMPARE_PAGES]),
                                    (verify.main, replay + [FLAG, COMPARE_PAGES])):
+                wait_flag = '--sticky-motion-tick-velocity-max-wait-ms'
+                cases.append((entry, command + [wait_flag, '0'], 'invalid choice'))
+                cases.append((entry, command + [wait_flag, '51'], 'invalid choice'))
+                cases.append((entry, command + [wait_flag, '10'], wait_flag + ' requires --sticky-motion-tick-velocity'))
                 cases.append((entry, command + [PAGE_GUARDS], guard_requires))
                 cases.extend((entry, command + [PAGES, DELTA, PAGE_GUARDS, *conflicting], guard_incompatible)
                              for conflicting in incompatible_flags)

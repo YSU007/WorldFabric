@@ -21,6 +21,7 @@ from capacity_resources import (
     ResourceTarget, add_resource_arguments, collect_resources, role_env_options, role_limits,
     validate_resource_arguments, write_resource_observation,
 )
+from motion_policy import TICK_VELOCITY_WAIT_FIELD, add_tick_velocity_wait_argument, tick_velocity_max_wait_ns
 from workload_schedule import summarize_bot_schedule
 from worker_cadence import (
     METRICS_RESPONSE_LIMIT, add_tick_arguments, collect_worker_ticks, validate_tick_arguments, write_worker_cadence,
@@ -102,6 +103,7 @@ def validate_motion_page_arguments(args):
             page_guards and getattr(args, "sticky_motion_base_hints", False)):
         raise ValueError("--sticky-motion-guard-reuse requires --sticky-motion-page-guards and --sticky-motion-base-hints")
     tick_velocity = getattr(args, "sticky_motion_tick_velocity", False)
+    tick_velocity_max_wait_ns(tick_velocity, getattr(args, "sticky_motion_tick_velocity_max_wait_ms", 0))
     if getattr(args, "sticky_motion_guarded_route_hint", False) and not (page_guards and tick_velocity):
         raise ValueError("--sticky-motion-guarded-route-hint requires "
                          "--sticky-motion-page-guards and --sticky-motion-tick-velocity")
@@ -140,6 +142,8 @@ def motion_page_report(args, settings):
                    "sticky_motion_guarded_route_hint"):
         if settings.get(policy):
             report[policy] = True
+    if TICK_VELOCITY_WAIT_FIELD in settings:
+        report[TICK_VELOCITY_WAIT_FIELD] = settings[TICK_VELOCITY_WAIT_FIELD]
     return report
 
 
@@ -173,6 +177,10 @@ def mesh_config(count, scenario, args):
                        "sticky_motion_guarded_route_hint"):
             if getattr(args, policy, False):
                 config[policy] = True
+        wait_ns = tick_velocity_max_wait_ns(getattr(args, "sticky_motion_tick_velocity", False),
+                                            getattr(args, "sticky_motion_tick_velocity_max_wait_ms", 0))
+        if wait_ns:
+            config[TICK_VELOCITY_WAIT_FIELD] = wait_ns
         if getattr(args, "sticky_motion_marker_delta", False):
             config["sticky_motion_marker_delta"] = True
         if getattr(args, "sticky_motion_marker_prefetch", False):
@@ -539,6 +547,7 @@ def main():
                         help="reuse compact bases when the current cohort guard proves them unchanged")
     parser.add_argument("--sticky-motion-tick-velocity", action="store_true",
                         help="commit queued guarded velocity commands with their Tick")
+    add_tick_velocity_wait_argument(parser)
     parser.add_argument("--sticky-motion-guarded-route-hint", action="store_true",
                         help="refresh trusted guarded velocity routes from acknowledged replies")
     parser.add_argument("--sticky-motion-base-hints", action="store_true",

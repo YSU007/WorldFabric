@@ -12,6 +12,8 @@
 
 同一发布候选在普通持久卷验证 1、2、4、8 Worker 的 MMO 和 SLG 等负载运行。20 Hz 的八组均通过固定供给和 18 Hz 成功 Tick 门槛。同构建的 10 Hz、30 Hz 随后各补验 1 和 8 Worker，共八组通过。每组应用错误为零。数据已用两种方式验证。 [20 Hz 等负载矩阵](../benchmark/phase-9-durable-scaling-matrix.md) · [10 Hz 与 30 Hz 补验](../benchmark/phase-9-durable-scaling-rates.md)
 
+PointTree 的中位选择降低 MMO AOI 建帧成本。百万实体进程内热点的四路并行候选完成全部固定轮次，应用错误及超时隙均为零。同并行度的逐层排序对照记录四轮超时隙。数据已用两种方式验证。网络、持久存储和物理节点扩展单独验收。 [AOI 大规模对照](../benchmark/phase-9-pointtree-frame.md)
+
 固定独立权威的 V2 无损运动页与提交后基行缓存更新组合，通过单台 Mac 容器集群的十分钟严格 MMO 容量验收。八个 Worker 与三个 etcd 投票成员使用普通 Btrfs 持久卷，WAL 保持同步写入。10,000 实体场景完成 120/120 轮，输入和观察各 120,000 次，超时隙和应用错误均为零，最慢 Worker 为 19.919610 Hz。数据已用两种方式验证。该组合在研究分支 `research/guard-proved-motion-capacity` 中显式启用，并使用新的固定布局命名空间。 [容量报告与复现](../benchmark/phase-9-guard-proved-motion-capacity.md)
 
 早期固定独立权威的紧凑运动页实验在原生 etcd 与双 Worker 中验证了共享页分批、围栏、进程重启、跨区 AOI 和显式移交。早期两组十分钟对照均未通过固定供给与 18 Hz。合批优化完成短窗固定供给，随后加入速度输入优化及 30 秒 MVCC 保留的十分钟组通过全窗门槛。60 秒保留组及部分一分钟分段仍低于门槛。 [长窗对照](../benchmark/phase-9-compact-motion-soak.md) · [短窗调优](../benchmark/phase-9-compact-motion-tuning.md) · [早期通过样本](../benchmark/phase-9-compact-velocity-capacity.md)

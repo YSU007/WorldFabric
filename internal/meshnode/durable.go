@@ -439,6 +439,9 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	batchSize := n.config.MotionBatchSize()
 	if n.config.StickyMotionPageGuards {
 		batchSize = authority.MaxPageGuardMotionBatch
+		if n.config.StickyMotionLargePageGuardBatch {
+			batchSize = min(authority.MaxLargePageGuardMotionBatch, len(records))
+		}
 		pending = make([]authority.Record, batchSize)
 		indices = make([]int, batchSize)
 	}
@@ -454,6 +457,14 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	flush := func(count int) {
 		if count == 0 {
 			return
+		}
+		if n.config.StickyMotionLargePageGuardBatch {
+			var inputBuffer [tickVelocityLimit]authority.MotionVelocityInput
+			inputs := inputBuffer[:len(claimedVelocities)]
+			for i, request := range claimedVelocities {
+				inputs[i] = request.input
+			}
+			count = writer.FittingV2PageGuardedBatch(pending[:count], inputs, now, n.config.TickInterval)
 		}
 		var batchInputs [tickVelocityLimit]*tickVelocityRequest
 		selected := batchInputs[:0]
@@ -497,13 +508,16 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 		}
 		size -= count
 	}
+	abortMotion := func(err error) (*motionTick, error) {
+		failures = errors.Join(failures, err)
+		n.completeTickVelocities(velocityCommits, err)
+		endMotion(failures)
+		n.observePassStage(pass, tickStageMotionBatch, motionStart, failures)
+		return nil, failures
+	}
 	for i, record := range records {
 		if err := ctx.Err(); err != nil {
-			failures = errors.Join(failures, err)
-			n.completeTickVelocities(velocityCommits, err)
-			endMotion(failures)
-			n.observePassStage(pass, tickStageMotionBatch, motionStart, failures)
-			return nil, failures
+			return abortMotion(err)
 		}
 		if record.Deleted {
 			continue
@@ -548,7 +562,12 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			jobs = append(jobs, i)
 		}
 	}
-	flush(size)
+	for size != 0 {
+		if err := ctx.Err(); err != nil {
+			return abortMotion(err)
+		}
+		flush(size)
+	}
 	keepVelocityProofs = failures == nil
 	endMotion(failures)
 	n.observePassStage(pass, tickStageMotionBatch, motionStart, failures)

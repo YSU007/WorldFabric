@@ -5,6 +5,8 @@ import (
 	"io"
 	"strings"
 	"time"
+
+	"distributed_world_engine/internal/authority"
 )
 
 var workerMetricLabelEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`)
@@ -58,6 +60,11 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		c.motionBatches.writeMetrics(out)
 		if n.config.StickyMotionPageGuards {
 			c.motionBatches.writePageGuardMetrics(out)
+			limit := authority.MaxPageGuardMotionBatch
+			if n.config.StickyMotionLargePageGuardBatch {
+				limit = authority.MaxLargePageGuardMotionBatch
+			}
+			fmt.Fprintf(out, "# HELP dwe_world_motion_page_guard_candidate_limit Maximum candidate rows per guarded Tick batch.\n# TYPE dwe_world_motion_page_guard_candidate_limit gauge\ndwe_world_motion_page_guard_candidate_limit %d\n", limit)
 		}
 		if n.config.StickyMotionPageWireV2 {
 			io.WriteString(out, "# HELP dwe_world_motion_page_wire_version Admitted motion page wire format.\n# TYPE dwe_world_motion_page_wire_version gauge\ndwe_world_motion_page_wire_version{version=\"2\"} 1\n")

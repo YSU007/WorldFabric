@@ -12,9 +12,13 @@ import (
 	"distributed_world_engine/internal/authoritykv"
 )
 
-// MaxPageGuardMotionBatch bounds the worker's opt-in candidate set. The raw
-// transaction still has the existing comparison, write and byte budgets.
-const MaxPageGuardMotionBatch = 192
+const (
+	// MaxPageGuardMotionBatch bounds the default guarded candidate set.
+	MaxPageGuardMotionBatch = 192
+	// MaxLargePageGuardMotionBatch bounds the optional V2 candidate set.
+	// Each transaction still has the existing comparison, write and byte limits.
+	MaxLargePageGuardMotionBatch = 768
+)
 
 // PageGuardBatchBoundary leaves a split tail page for the next batch. A caller
 // needs this boundary when a pending input would change the split page's guard.
@@ -60,8 +64,14 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 	remember func(foundation.EntityID, MotionVelocityProof),
 ) (updated []Record, committed bool, err error) {
 	backend := w.store.motionPages
-	if backend == nil || backend.baseGuardPrefix == "" || len(records) == 0 || len(records) > MaxPageGuardMotionBatch ||
-		len(inputs) > MaxMotionVelocityInputs {
+	if backend == nil || backend.baseGuardPrefix == "" || len(records) == 0 || len(inputs) > MaxMotionVelocityInputs {
+		return nil, false, nil
+	}
+	limit := MaxPageGuardMotionBatch
+	if backend.wireV2 {
+		limit = MaxLargePageGuardMotionBatch
+	}
+	if len(records) > limit {
 		return nil, false, nil
 	}
 	if err := ctx.Err(); err != nil {

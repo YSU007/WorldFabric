@@ -500,6 +500,15 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := wireV2.Layout(); err != nil {
 		t.Fatalf("wire v2 rejected guarded compact topology: %v", err)
 	}
+	large := guarded
+	large.StickyMotionLargePageGuardBatch = true
+	if _, err := large.Layout(); err == nil {
+		t.Fatal("large guarded motion accepted without wire v2")
+	}
+	large.StickyMotionPageWireV2 = true
+	if _, err := large.Layout(); err != nil {
+		t.Fatalf("large guarded motion rejected on wire v2: %v", err)
+	}
 	wireV2.Standby = []Standby{{Cell: "cell", Node: "spare"}}
 	if _, err := wireV2.Layout(); err == nil {
 		t.Fatal("guarded wire v2 admitted standby without member leases")

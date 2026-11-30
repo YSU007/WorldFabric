@@ -15,9 +15,18 @@ import (
 
 func guardedMotionFixture(t *testing.T) (*Store, *WorkIndex, mesh.Identity, *compactVelocityWitness) {
 	t.Helper()
+	return guardedMotionFixtureWithWire(t, false)
+}
+
+func guardedMotionFixtureWithWire(t *testing.T, wireV2 bool) (*Store, *WorkIndex, mesh.Identity, *compactVelocityWitness) {
+	t.Helper()
 	ctx := context.Background()
 	backend := &compactVelocityWitness{compactVelocityBackend: authoritykv.NewMemory()}
-	store, err := OpenStickyMotionPageGuardTopology(ctx, backend, "test-motion-page-guard", stickyBoundaryShape())
+	open := OpenStickyMotionPageGuardTopology
+	if wireV2 {
+		open = OpenStickyMotionPageGuardTopologyV2
+	}
+	store, err := open(ctx, backend, "test-motion-page-guard", stickyBoundaryShape())
 	if err != nil {
 		t.Fatal(err)
 	}

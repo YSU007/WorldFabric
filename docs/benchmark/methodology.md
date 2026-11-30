@@ -87,3 +87,5 @@ tools/capacity.py --output /tmp/dwe-resources --workers 8 --scenarios mmo --etcd
 Linux 普通卷的 WAL 验证额外保存每个 etcd 投票成员的索引压缩暂停、数据库批次暂停和数据库压缩总耗时。核验按完整 Bot 窗口和 60 秒切片，从完整落入区间的首末采样计算增量，保留实际覆盖率、采样边界及毫秒分位数所在桶。直方图在操作完成时记录样本。数据库批次暂停指标包含提交等开销，可用于比较暂停分布。对照压缩批量时固定保留和休眠参数，并分别检查单批尾部、压缩总耗时、固定供给和 Worker 节拍。旧证据可缺少该组诊断。 [核验实现](../../tools/verify_wal_media.py)
 
 可在 `wal_media_experiment.py` 和 `verify_wal_media.py` 同时添加 `--btrfs-nocow`，对单组 `durable-cross-10k A1` 测试 Btrfs 的原地数据写入。驱动为 WAL 和后端各创建一个独立空卷，在启动 etcd 前设定 `chattr +C`，将卷根、子目录和新文件的标记写入 `storage-layout.json` 并清理探针。核验要求显式选用该模式，检查两卷确为 Btrfs、标记继承、初始化脚本及容器实参。etcd 同步写入和既定负载门槛保持原样。该模式关闭测试卷中新文件的 Btrfs 数据校验和压缩，应单独报告，断电恢复另行验证。 [Btrfs Scrub](https://btrfs.readthedocs.io/en/stable/Scrub.html) · [Btrfs 压缩](https://btrfs.readthedocs.io/en/stable/Compression.html)
+
+使用紧凑运动页和运动标记增量的 10,000 实体试验可在驱动和核验两端同时添加 `--sticky-motion-base-hints`。核验从 Worker 的窗口样本确认有请求采用基行修订证明，并单独记录复用行及回退次数。标准负载和节拍门槛沿用常规配置。

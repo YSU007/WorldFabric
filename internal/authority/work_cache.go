@@ -31,6 +31,7 @@ type workCache struct {
 	settledProofs bool
 	markers       int
 	hot           []foundation.EntityID
+	compactBases  *compactBaseHints
 }
 
 type cachedWorkRow struct {

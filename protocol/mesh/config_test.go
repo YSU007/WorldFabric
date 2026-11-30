@@ -469,6 +469,15 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := markerDelta.Layout(); err != nil {
 		t.Fatalf("compact marker delta required fused reads or revision hints: %v", err)
 	}
+	hinted := markerDelta
+	hinted.StickyMotionBaseHints = true
+	if _, err := hinted.Layout(); err != nil {
+		t.Fatalf("compact physical base hints rejected a revisioned marker delta: %v", err)
+	}
+	hinted.StickyMotionMarkerDelta = false
+	if _, err := hinted.Layout(); err == nil {
+		t.Fatal("compact physical base hints accepted without an identified marker delta")
+	}
 	markerDelta.StickyMotionMarkerPrefetch = true
 	if _, err := markerDelta.Layout(); err == nil {
 		t.Fatal("compact marker delta admitted legacy canonical prefetch")

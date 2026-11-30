@@ -364,6 +364,14 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		readPhysical := readExact
 		if clusterID != 0 {
 			tickTopology.compactRead = readPhysical
+			if backend, ok := s.motionPages.raw.(compactBaseHintReader); tickTopology.compactBaseHints && ok {
+				var previous *compactBaseHints
+				if old != nil {
+					previous = old.compactBases
+				}
+				next.compactBases = &compactBaseHints{actor: tickTopology.actor}
+				readPhysical = w.compactBaseRead(backend, readPhysical, revision, previous, next.compactBases, stats)
+			}
 		}
 		readExact = func(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
 			return s.motionPages.readWorkRows(ctx, node, keys, compact, readPhysical)

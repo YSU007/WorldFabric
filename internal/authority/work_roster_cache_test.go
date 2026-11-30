@@ -97,6 +97,12 @@ func TestWorkRosterStampCacheRejectsSameEntityMarkerABA(t *testing.T) {
 }
 
 func TestWorkRosterStampConcurrentSamplesKeepNewestCache(t *testing.T) {
+	t.Run("monolith", func(t *testing.T) { testWorkRosterStampConcurrentSamples(t, false) })
+	t.Run("sharded", func(t *testing.T) { testWorkRosterStampConcurrentSamples(t, true) })
+}
+
+func testWorkRosterStampConcurrentSamples(t *testing.T, sharded bool) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	backend := &rosterCacheSnapshotPause{
@@ -104,8 +110,14 @@ func TestWorkRosterStampConcurrentSamplesKeepNewestCache(t *testing.T) {
 		captured:               make(chan int64, 1), resume: make(chan struct{}),
 	}
 	store, index, actor, _ := openRosterStampFixture(t, backend)
+	if sharded {
+		index.EnableShardedColdRoster()
+	}
 	createRosterCacheRow(t, store, actor, "unchanged")
 	readRosterCache(t, index, actor)
+	if sharded {
+		readRosterCache(t, index, actor)
+	}
 	previous := index.cached.Load()
 	advance := func(name string) {
 		t.Helper()
@@ -141,9 +153,16 @@ func TestWorkRosterStampConcurrentSamplesKeepNewestCache(t *testing.T) {
 	older := <-olderDone
 	if older.err != nil || older.proof == nil || older.work.Revision != olderRevision || previous.revision >= olderRevision ||
 		newer.Revision <= olderRevision || older.stats.MarkerRosterStampProofs != 1 || stats.MarkerRosterStampProofs != 1 ||
-		!newest.rowsShared || !older.proof.compactGuardSample.cache.rowsShared || newest == older.proof.compactGuardSample.cache ||
+		newest == older.proof.compactGuardSample.cache ||
 		newerProof.compactGuardSample.cache != newest {
 		t.Fatalf("samples lost row sharing or independent revision wrappers: older=%+v newer=%+v", older.stats, stats)
+	}
+	if sharded {
+		if stats.MarkerRosterColdShardsShared != 1 || older.stats.MarkerRosterColdShardsShared != 1 {
+			t.Fatalf("overlapping samples lost immutable buckets: older=%+v newer=%+v", older.stats, stats)
+		}
+	} else if !newest.rowsShared || !older.proof.compactGuardSample.cache.rowsShared {
+		t.Fatal("overlapping samples lost their shared monolith")
 	}
 	// A late writer acknowledgment must still compare the whole cache.
 	older.proof.compactGuardSample.rebase(newer.Revision+1, nil, nil)

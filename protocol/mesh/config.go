@@ -145,6 +145,8 @@ type Config struct {
 	StickyMotionRosterStamp bool `json:"sticky_motion_roster_stamp,omitempty"`
 	// StickyMotionAckRosterStamp advances the WorkIndex after confirmed guarded writes.
 	StickyMotionAckRosterStamp bool `json:"sticky_motion_ack_roster_stamp,omitempty"`
+	// StickyMotionShardedColdRoster shares unchanged buckets of proved stationary work rows.
+	StickyMotionShardedColdRoster bool `json:"sticky_motion_sharded_cold_roster,omitempty"`
 	// StickyMotionRosterWatchFloor reuses a missed stamp's exact snapshot for the marker watch.
 	StickyMotionRosterWatchFloor bool `json:"sticky_motion_roster_watch_floor,omitempty"`
 	// StickyMotionGuardReuse uses current page guards to authorize cached physical bases.
@@ -352,6 +354,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionAckRosterStamp && !c.StickyMotionRosterStamp {
 		return nil, errors.New("sticky_motion_ack_roster_stamp requires sticky_motion_roster_stamp")
+	}
+	if c.StickyMotionShardedColdRoster && !c.StickyMotionRosterStamp {
+		return nil, errors.New("sticky_motion_sharded_cold_roster requires sticky_motion_roster_stamp")
 	}
 	if c.StickyMotionRosterWatchFloor && (!c.StickyMotionRosterStamp || !c.StickyMotionMarkerWatch) {
 		return nil, errors.New("sticky_motion_roster_watch_floor requires sticky_motion_roster_stamp and sticky_motion_marker_watch")

@@ -283,6 +283,9 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 		if config.StickyMotionAckRosterStamp && node.workIndex != nil {
 			node.workIndex.EnableRosterWriteAcknowledgements()
 		}
+		if config.StickyMotionShardedColdRoster && node.workIndex != nil {
+			node.workIndex.EnableShardedColdRoster()
+		}
 		if err := node.attach(ctx, kv); err != nil {
 			return nil, err
 		}

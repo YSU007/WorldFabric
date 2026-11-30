@@ -148,6 +148,12 @@ _OPTIONAL_COUNTS = {
         for outcome in ("attempt", "proof", "miss")
     },
     **{
+        f'dwe_world_work_tick_roster_cold_shards_total{{kind="{kind}"}}': ("work_tick_roster_cold_shards", kind)
+        for kind in ("shards_shared", "rows_copied")
+    },
+    "dwe_world_work_roster_cold_cache_rows": ("work_tick_roster_cold_cache", "rows"),
+    "dwe_world_work_roster_cold_cache_encoded_bytes": ("work_tick_roster_cold_cache", "encoded_bytes"),
+    **{
         f'dwe_world_work_tick_compact_base_hint_total{{kind="{kind}"}}': ("work_tick_compact_base_hints", kind)
         for kind in ("attempted_reads", "fallback_reads", "reused_rows")
     },

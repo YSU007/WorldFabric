@@ -80,6 +80,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		if n.config.StickyMotionRosterStamp {
 			c.workTickSample.writeRosterStampMetrics(out)
 		}
+		if n.config.StickyMotionShardedColdRoster {
+			c.workTickSample.writeRosterColdShardsMetrics(out)
+		}
 		if n.config.StickyMotionColdGuardRebase {
 			const mode = "dwe_world_motion_cold_guard_rebase_enabled"
 			io.WriteString(out, "# HELP "+mode+" Whether this Worker can rebase cached bases after confirmed cold velocity writes.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")

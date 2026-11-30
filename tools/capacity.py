@@ -130,6 +130,8 @@ def validate_motion_page_arguments(args):
         raise ValueError("--sticky-motion-roster-watch-floor requires roster stamps and marker watch")
     if getattr(args, "sticky_motion_ack_roster_stamp", False) and not getattr(args, "sticky_motion_roster_stamp", False):
         raise ValueError("--sticky-motion-ack-roster-stamp requires --sticky-motion-roster-stamp")
+    if getattr(args, "sticky_motion_sharded_cold_roster", False) and not getattr(args, "sticky_motion_roster_stamp", False):
+        raise ValueError("--sticky-motion-sharded-cold-roster requires --sticky-motion-roster-stamp")
     guard_reuse = getattr(args, "sticky_motion_guard_reuse", False)
     if getattr(args, "sticky_motion_scalar_cold_inventory", False) and not (
             getattr(args, "sticky_motion_page_wire_v2", False) and guard_reuse):
@@ -194,7 +196,8 @@ def motion_page_report(args, settings):
                    "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
                    "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
                    "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_velocity_precheck",
-                   "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp", "sticky_motion_cold_guard_rebase"):
+                   "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp", "sticky_motion_cold_guard_rebase",
+                   "sticky_motion_sharded_cold_roster"):
         if settings.get(policy):
             report[policy] = True
     if TICK_VELOCITY_WAIT_FIELD in settings:
@@ -237,7 +240,8 @@ def mesh_config(count, scenario, args):
                        "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
                        "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
                        "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_velocity_precheck",
-                       "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp", "sticky_motion_cold_guard_rebase"):
+                       "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp", "sticky_motion_cold_guard_rebase",
+                       "sticky_motion_sharded_cold_roster"):
             if getattr(args, policy, False):
                 config[policy] = True
         wait_ns = tick_velocity_max_wait_ns(getattr(args, "sticky_motion_tick_velocity", False),
@@ -648,6 +652,8 @@ def main():
                         help="retain proved same-page bases after confirmed cold velocity writes")
     parser.add_argument("--sticky-motion-ack-roster-stamp", action="store_true",
                         help="advance the local roster using confirmed writes with a stamp witness")
+    parser.add_argument("--sticky-motion-sharded-cold-roster", action="store_true",
+                        help="share unchanged buckets of proved stationary work rows")
     parser.add_argument("--sticky-motion-roster-watch-floor", action="store_true",
                         help="advance a continuous marker watch to a verified roster stamp revision")
     parser.add_argument("--sticky-motion-roster-stamp", action="store_true",

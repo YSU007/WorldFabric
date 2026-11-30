@@ -103,6 +103,23 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertNotIn(flag, ordinary)
         self.assertEqual([value for value in candidate if value != flag], ordinary)
 
+    def test_sharded_cold_roster_preserves_the_offer_and_reaches_worker_and_report(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch", "--mmo-wide-pages", "--mmo-roster-stamp")
+        ordinary = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-sharded-cold-roster")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-sharded-cold-roster"
+        self.assertNotIn(flag, ordinary)
+        self.assertIn(flag, candidate)
+        self.assertEqual([value for value in candidate if value != flag], ordinary)
+        key = "sticky_motion_sharded_cold_roster"
+        opts = argparse.Namespace(sticky_motion_sharded_cold_roster=True, compare_motion_pages=True,
+                                  world_size=4096, chunk_size=16, tick_hz=20)
+        settings = capacity.mesh_config(8, "mmo", opts)
+        self.assertTrue(settings[key])
+        self.assertNotIn(key, capacity.mesh_config(8, "slg", opts))
+        self.assertTrue(capacity.motion_page_report(opts, settings)[key])
+
     def test_cold_guard_rebase_preserves_the_offer_and_reaches_worker_and_report(self):
         extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
                  "--mmo-large-page-guard-batch", "--mmo-wide-pages", "--mmo-roster-stamp",

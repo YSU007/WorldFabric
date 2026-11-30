@@ -576,6 +576,15 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := stamped.Layout(); err == nil {
 		t.Fatal("roster stamp admitted a namespace without wide motion pages")
 	}
+	sharded := wide
+	sharded.StickyMotionShardedColdRoster = true
+	if _, err := sharded.Layout(); err == nil {
+		t.Fatal("sharded cache accepted a namespace without roster stamps")
+	}
+	sharded.StickyMotionRosterStamp = true
+	if _, err := sharded.Layout(); err != nil {
+		t.Fatalf("sharded cache rejected wide guarded motion with roster stamps: %v", err)
+	}
 	wide.StickyMotionRosterStamp = true
 	if _, err := wide.Layout(); err != nil {
 		t.Fatalf("roster stamps rejected wide guarded motion: %v", err)

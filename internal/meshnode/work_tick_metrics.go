@@ -26,6 +26,8 @@ type workTickSampleMetrics struct {
 	rosterStampMisses                                        atomic.Uint64
 	watchFloorAttempts, watchFloorProofs, watchFloorRetained atomic.Uint64
 	watchFloorAhead, watchFloorFallbacks                     atomic.Uint64
+	rosterColdShardsShared, rosterColdShardRowsCopied        atomic.Uint64
+	rosterColdCachedRows, rosterColdCachedBytes              atomic.Uint64
 
 	markerPrefetchAttempts, markerPrefetchRequested, markerPrefetchReused          atomic.Uint64
 	compactBaseHintReads, compactBaseHintFallbacks, compactBaseHintReused          atomic.Uint64
@@ -96,6 +98,12 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 		m.rosterStampAttempts.Add(uint64(stats.MarkerRosterStampAttempts))
 		m.rosterStampProofs.Add(uint64(stats.MarkerRosterStampProofs))
 		m.rosterStampMisses.Add(uint64(stats.MarkerRosterStampMisses))
+	}
+	if stats.MarkerRosterColdSharded {
+		m.rosterColdShardsShared.Add(uint64(stats.MarkerRosterColdShardsShared))
+		m.rosterColdShardRowsCopied.Add(uint64(stats.MarkerRosterColdShardRowsCopied))
+		m.rosterColdCachedRows.Store(uint64(stats.MarkerRosterColdCachedRows))
+		m.rosterColdCachedBytes.Store(uint64(stats.MarkerRosterColdCachedBytes))
 	}
 	if stats.MarkerWatchFloorAttempts != 0 {
 		m.watchFloorAttempts.Add(uint64(stats.MarkerWatchFloorAttempts))
@@ -169,6 +177,19 @@ func (m *workTickSampleMetrics) writeRosterWatchFloorMetrics(out io.Writer) {
 	fmt.Fprintf(out, "%s{outcome=\"retained_behind\"} %d\n", outcomes, m.watchFloorRetained.Load())
 	fmt.Fprintf(out, "%s{outcome=\"ahead\"} %d\n", outcomes, m.watchFloorAhead.Load())
 	fmt.Fprintf(out, "%s{outcome=\"fallback\"} %d\n", outcomes, m.watchFloorFallbacks.Load())
+}
+
+func (m *workTickSampleMetrics) writeRosterColdShardsMetrics(out io.Writer) {
+	const mode = "dwe_world_work_roster_cold_shards_enabled"
+	const items = "dwe_world_work_tick_roster_cold_shards_total"
+	const entries = "dwe_world_work_roster_cold_cache_rows"
+	const bytes = "dwe_world_work_roster_cold_cache_encoded_bytes"
+	io.WriteString(out, "# HELP "+mode+" Whether this Worker can shard the proved stationary work cache.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+	io.WriteString(out, "# HELP "+items+" Shared buckets and copied rows in proved cold roster samples.\n# TYPE "+items+" counter\n")
+	fmt.Fprintf(out, "%s{kind=\"shards_shared\"} %d\n", items, m.rosterColdShardsShared.Load())
+	fmt.Fprintf(out, "%s{kind=\"rows_copied\"} %d\n", items, m.rosterColdShardRowsCopied.Load())
+	fmt.Fprintf(out, "# HELP %s Cached rows in the latest sharded work sample.\n# TYPE %s gauge\n%s %d\n", entries, entries, entries, m.rosterColdCachedRows.Load())
+	fmt.Fprintf(out, "# HELP %s Encoded length of cached rows in the latest sharded work sample.\n# TYPE %s gauge\n%s %d\n", bytes, bytes, bytes, m.rosterColdCachedBytes.Load())
 }
 
 func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {

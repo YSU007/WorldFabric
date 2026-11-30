@@ -68,6 +68,9 @@ type WorkTickSampleStats struct {
 	MarkerDeltaProofs                                                           int
 	MarkerDeltaFallbacks                                                        int
 	MarkerRosterStampAttempts, MarkerRosterStampProofs, MarkerRosterStampMisses int
+	MarkerRosterColdShardsShared, MarkerRosterColdShardRowsCopied               int
+	MarkerRosterColdCachedRows, MarkerRosterColdCachedBytes                     int
+	MarkerRosterColdSharded                                                     bool
 	MarkerWatchFloorAttempts, MarkerWatchFloorProofs, MarkerWatchFloorRetained  int
 	MarkerWatchFloorAhead, MarkerWatchFloorFallbacks                            int
 

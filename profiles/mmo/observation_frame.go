@@ -107,16 +107,23 @@ func (f *ObservationFrame) Observe(ctx context.Context, id foundation.EntityID,
 			return ctx.Err() == nil
 		})
 	} else {
-		views = make([]entity.View, 0, min(limit, len(f.views)))
 		self := spatial.Point{ID: id, Position: player.Position}
+		var selfView entity.View
+		selfCount := 0
 		if accepted(self, 0) {
-			views = append(views, player.Clone())
+			selfView = player.Clone()
+			selfCount = 1
 			limit--
 		}
-		for _, neighbor := range f.tree.Nearest(nil, player.Position, outer, limit, func(point spatial.Point, dist float64) bool {
+		neighbors := f.tree.Nearest(nil, player.Position, outer, limit, func(point spatial.Point, dist float64) bool {
 			return point.ID != id && accepted(point, dist)
-		}) {
-			views = append(views, f.views[f.byID[neighbor.ID]].Clone())
+		})
+		views = make([]entity.View, len(neighbors)+selfCount)
+		if selfCount != 0 {
+			views[0] = selfView
+		}
+		for i, neighbor := range neighbors {
+			views[i+selfCount] = f.views[f.byID[neighbor.ID]].Clone()
 		}
 	}
 	if err := ctx.Err(); err != nil {

@@ -22,6 +22,10 @@ type ObservationFrame struct {
 	tree  *spatial.PointTree
 }
 
+type snapshotRuntime interface {
+	QuerySnapshot(context.Context, interest.Region) ([]entity.View, error)
+}
+
 // OpenObservationFrame captures the bounded world specified in the profile.
 // Runtimes with transport limits can continue using the single-observer path.
 func (g *Game) OpenObservationFrame(ctx context.Context) (*ObservationFrame, error) {
@@ -32,7 +36,11 @@ func (g *Game) OpenObservationFrame(ctx context.Context) (*ObservationFrame, err
 	if err != nil {
 		return nil, err
 	}
-	views, err := g.runtime.Query(ctx, region)
+	query := g.runtime.Query
+	if runtime, ok := g.runtime.(snapshotRuntime); ok {
+		query = runtime.QuerySnapshot
+	}
+	views, err := query(ctx, region)
 	if err != nil {
 		return nil, err
 	}

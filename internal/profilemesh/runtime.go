@@ -243,27 +243,36 @@ func (r *Runtime) ApplySystem(ctx context.Context, command entity.Command) error
 }
 
 func (r *Runtime) Query(ctx context.Context, region interest.Region) ([]entity.View, error) {
+	return r.query(ctx, region, false)
+}
+
+// QuerySnapshot uses paged queries for a complete shared frame. It falls back
+// to the original query when the selected worker predates pagination.
+func (r *Runtime) QuerySnapshot(ctx context.Context, region interest.Region) ([]entity.View, error) {
+	return r.query(ctx, region, true)
+}
+
+func (r *Runtime) query(ctx context.Context, region interest.Region, pagedFirst bool) ([]entity.View, error) {
 	if !region.Valid() {
 		return nil, interest.ErrRegion
 	}
 	var views []entity.View
 	bounds := region.Bounds()
 	err := r.eachEndpoint(ctx, 0, func(endpoint string) error {
-		var complete []entity.View
-		err := mesh.Call(ctx, r.client, endpoint, "/v1/query", r.clientKey, bounds, &complete)
-		if mesh.ResponseLimited(err) {
-			page, pageErr := mesh.ReadObservation[entity.View](ctx, r.client, endpoint, mesh.QueryPagePath, r.clientKey,
-				mesh.QueryPageRequest{Bounds: bounds})
-			if mesh.ObservationUnsupported(pageErr) {
+		if pagedFirst {
+			var err error
+			views, err = r.queryPages(ctx, endpoint, bounds)
+			if !mesh.ObservationUnsupported(err) {
 				return err
 			}
-			if pageErr != nil {
-				return pageErr
+		}
+		var complete []entity.View
+		err := mesh.Call(ctx, r.client, endpoint, "/v1/query", r.clientKey, bounds, &complete)
+		if !pagedFirst && mesh.ResponseLimited(err) {
+			page, pageErr := r.queryPages(ctx, endpoint, bounds)
+			if !mesh.ObservationUnsupported(pageErr) {
+				complete, err = page, pageErr
 			}
-			if page.Replica != nil {
-				return mesh.ErrObservationLimits
-			}
-			complete, err = page.Items, nil
 		}
 		if err == nil {
 			views = complete
@@ -274,6 +283,18 @@ func (r *Runtime) Query(ctx context.Context, region interest.Region) ([]entity.V
 		return nil, err
 	}
 	return slices.DeleteFunc(views, func(view entity.View) bool { return !region.Contains(view.Position) }), nil
+}
+
+func (r *Runtime) queryPages(ctx context.Context, endpoint string, bounds foundation.Bounds) ([]entity.View, error) {
+	page, err := mesh.ReadObservation[entity.View](ctx, r.client, endpoint, mesh.QueryPagePath, r.clientKey,
+		mesh.QueryPageRequest{Bounds: bounds})
+	if err != nil {
+		return nil, err
+	}
+	if page.Replica != nil {
+		return nil, mesh.ErrObservationLimits
+	}
+	return page.Items, nil
 }
 
 // QueryCandidates reads trusted observations for a profile's projected scene.

@@ -121,6 +121,20 @@ class TwoHostBundleTest(unittest.TestCase):
                 self.assertNotEqual(other.returncode, 0)
                 self.assertIn("IP address mismatch", other.stderr)
 
+    def test_tuned_coupled_uses_geometry_following_writes(self):
+        settings = ("scoped_work_index", "revisioned_work_index", "fused_work_tick_read",
+                    "revision_hinted_work_tick_read", "durable_handoff_batch", "durable_target_commit",
+                    "durable_motion_ack_velocity")
+        output = self.output.parent / "tuned"
+        prepare(output, self.addresses, "dwe-mesh:fixture", "coupled", tune_coupled=True)
+        mesh = json.loads((output / "audit/mesh.json").read_text())
+        self.assertTrue(all(mesh.get(field) is True for field in settings))
+        self.assertFalse(mesh.get("durable_sticky_ownership", False))
+        self.assertEqual(json.loads((output / "windows/east/mesh.json").read_text()), mesh)
+        self.assertEqual(json.loads((output / "mac/west/mesh.json").read_text()), mesh)
+        with self.assertRaisesRegex(ValueError, "requires --placement coupled"):
+            prepare(self.output.parent / "invalid-tuned", self.addresses, "dwe-mesh:fixture", "compact", tune_coupled=True)
+
     def test_relay_rejects_partial_or_conflicting_configuration(self):
         output = self.output.parent / "invalid"
         for settings in (

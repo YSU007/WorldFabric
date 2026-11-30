@@ -1,0 +1,682 @@
+{
+  "dual_host_group_loss": {
+    "timings": {
+      "client_recovery_upper_bound_ns": 13974941821,
+      "fresh_input_from_permit_ns": 13974941821,
+      "fresh_view_from_permit_ns": 13958804907,
+      "observed_view_gap_ns": 13507864629
+    },
+    "receipt_evidence": {
+      "acknowledged_before": 2,
+      "changed": 0,
+      "lost": 0,
+      "retained": 2
+    },
+    "epoch": [
+      1,
+      2
+    ],
+    "quorum_members": [
+      3,
+      2
+    ],
+    "windows_stopped_roles": [
+      "east",
+      "etcd-c"
+    ],
+    "survivor_new_writes": 2,
+    "world_engine_image_commit": "ef1c289273dcc0ff696636f39b437d0581017d42",
+    "sha256": {
+      "windows-group-fault.json": "c902630cf0c54dcce40c04196aa4d637ed515559cb667fce83edbada451a8e09",
+      "gateway-verification.json": "2245d32b8330cbe8c43f3de751a77a18d6510fb4267d9855e5b3acc5cfd68b11",
+      "gateway-fault/recovery.json": "f677e92a7bf40abeca031fb658cce09398a212d9ee92c624d37e51860e751fde",
+      "gateway-fault/client-probes.jsonl": "cf2a06e0710b14ad2fe2c85f02ad10a9639b87361d360667a47a06d4c62d8352"
+    }
+  },
+  "local_capacity": {
+    "linux-baseline": {
+      "rounds_requested": 120,
+      "rounds_completed": 108,
+      "schedule": {
+        "started": 109,
+        "missed": 11,
+        "interrupted": 1,
+        "overran_slot": 89,
+        "max_start_lag_ns": 59999291701
+      },
+      "input_attempts": 108016,
+      "application_errors": 17,
+      "elapsed_ns": 600000000000,
+      "slowest_worker": "node-0",
+      "slowest_worker_success_hz": 12.88648637784997,
+      "workers": {
+        "node-0": {
+          "success_hz": 12.88648637784997,
+          "successful_ticks": 7727,
+          "failed_ticks": 0,
+          "covered_ns": 599620390961
+        },
+        "node-1": {
+          "success_hz": 12.978190705801014,
+          "successful_ticks": 7782,
+          "failed_ticks": 0,
+          "covered_ns": 599621332157
+        },
+        "node-2": {
+          "success_hz": 12.954810399856866,
+          "successful_ticks": 7768,
+          "failed_ticks": 0,
+          "covered_ns": 599622824282
+        },
+        "node-3": {
+          "success_hz": 12.978122682339137,
+          "successful_ticks": 7782,
+          "failed_ticks": 0,
+          "covered_ns": 599624475009
+        },
+        "node-4": {
+          "success_hz": 12.926402901242332,
+          "successful_ticks": 7751,
+          "failed_ticks": 0,
+          "covered_ns": 599625437890
+        },
+        "node-5": {
+          "success_hz": 12.97306676969662,
+          "successful_ticks": 7779,
+          "failed_ticks": 0,
+          "covered_ns": 599626914599
+        },
+        "node-6": {
+          "success_hz": 12.96322719791451,
+          "successful_ticks": 7773,
+          "failed_ticks": 0,
+          "covered_ns": 599619206030
+        },
+        "node-7": {
+          "success_hz": 19.273891270463004,
+          "successful_ticks": 11557,
+          "failed_ticks": 0,
+          "covered_ns": 599619445696
+        }
+      },
+      "input_rtt_ns": {
+        "p50": 67563665,
+        "p95": 151849234,
+        "p99": 298234338,
+        "p99_9": 832371581,
+        "max": 3094469889
+      },
+      "input_round_phase_ns": {
+        "p50": 4510204506,
+        "p95": 8925308897,
+        "p99": 11566565479,
+        "p99_9": 13122501963,
+        "max": 13122501963
+      },
+      "observation_frame_ns": {
+        "p50": 244770068,
+        "p95": 435312647,
+        "p99": 666082174,
+        "p99_9": 1890061751,
+        "max": 1890061751
+      },
+      "cadence_gate_failures": [
+        "node-0: 12.886 successful Tick Hz below 18",
+        "node-1: 12.978 successful Tick Hz below 18",
+        "node-2: 12.955 successful Tick Hz below 18",
+        "node-3: 12.978 successful Tick Hz below 18",
+        "node-4: 12.926 successful Tick Hz below 18",
+        "node-5: 12.973 successful Tick Hz below 18",
+        "node-6: 12.963 successful Tick Hz below 18"
+      ],
+      "workload_gate_failures": [
+        "11 unstarted and 1 interrupted of 120 rounds",
+        "89 of 109 rounds overran their assigned slots",
+        "maximum start lag 59999291701 ns exceeds 250 ms",
+        "recorded 108016 MMO inputs, expected 120000"
+      ],
+      "sha256": {
+        "report.json": "596e0553d2970ed1feaa0be7c944f5ca9b61a47bba9bf64bf8705c4de582ed08",
+        "worker-cadence.json": "8660c39abe3260a57854deccb3e3ff04df30dbf1bc6fb280d33227f60f4ac8ea",
+        "worker-ticks.jsonl": "c98a863fdde51dfd00c1b69e8493e9fc76596a5a26b1a0caf43cc7977f8acd44",
+        "bot-schedule.json": "06240c60040c07dc95a7e7adeff66dc721636299714587cc283454eec38f623e"
+      },
+      "commit": "ef1c289273dcc0ff696636f39b437d0581017d42",
+      "binary_sha256": {
+        "worldd": "98c70263321af9127d0ff86bc817b3cb6ea9060fcf4108ddd01f4015246a0b45",
+        "bot": "a1eb0693926a8ae88e517a3a09eb19455a915e22b06021612c5acffefcc5f486",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+      },
+      "build_versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      },
+      "wal_fs": "btrfs",
+      "backend_fs": "btrfs",
+      "btrfs_nocow": null,
+      "driver_exit": 1
+    },
+    "linux-prefetch": {
+      "rounds_requested": 120,
+      "rounds_completed": 81,
+      "schedule": {
+        "started": 82,
+        "missed": 38,
+        "interrupted": 1,
+        "overran_slot": 69,
+        "max_start_lag_ns": 193244408863
+      },
+      "input_attempts": 81205,
+      "application_errors": 28,
+      "elapsed_ns": 600000000000,
+      "slowest_worker": "node-0",
+      "slowest_worker_success_hz": 8.80141005040441,
+      "workers": {
+        "node-0": {
+          "success_hz": 8.80141005040441,
+          "successful_ticks": 5280,
+          "failed_ticks": 0,
+          "covered_ns": 599903875602
+        },
+        "node-1": {
+          "success_hz": 8.811324570061219,
+          "successful_ticks": 5286,
+          "failed_ticks": 1,
+          "covered_ns": 599909804476
+        },
+        "node-2": {
+          "success_hz": 8.82126286560599,
+          "successful_ticks": 5292,
+          "failed_ticks": 0,
+          "covered_ns": 599914103074
+        },
+        "node-3": {
+          "success_hz": 8.84788585987477,
+          "successful_ticks": 5308,
+          "failed_ticks": 0,
+          "covered_ns": 599917323083
+        },
+        "node-4": {
+          "success_hz": 8.82113612837196,
+          "successful_ticks": 5292,
+          "failed_ticks": 0,
+          "covered_ns": 599922722310
+        },
+        "node-5": {
+          "success_hz": 8.861044230997948,
+          "successful_ticks": 5316,
+          "failed_ticks": 1,
+          "covered_ns": 599929292916
+        },
+        "node-6": {
+          "success_hz": 8.842630677411828,
+          "successful_ticks": 5305,
+          "failed_ticks": 1,
+          "covered_ns": 599934588872
+        },
+        "node-7": {
+          "success_hz": 18.045081767621507,
+          "successful_ticks": 10826,
+          "failed_ticks": 0,
+          "covered_ns": 599941864460
+        }
+      },
+      "input_rtt_ns": {
+        "p50": 81242126,
+        "p95": 228822399,
+        "p99": 528910147,
+        "p99_9": 1476315539,
+        "max": 5431609399
+      },
+      "input_round_phase_ns": {
+        "p50": 5607031967,
+        "p95": 11283760926,
+        "p99": 29671391359,
+        "p99_9": 29671391359,
+        "max": 29671391359
+      },
+      "observation_frame_ns": {
+        "p50": 383829075,
+        "p95": 1067790300,
+        "p99": 2021655098,
+        "p99_9": 2021655098,
+        "max": 2021655098
+      },
+      "cadence_gate_failures": [
+        "node-0: 8.801 successful Tick Hz below 18",
+        "node-1: 8.811 successful Tick Hz below 18",
+        "node-2: 8.821 successful Tick Hz below 18",
+        "node-3: 8.848 successful Tick Hz below 18",
+        "node-4: 8.821 successful Tick Hz below 18",
+        "node-5: 8.861 successful Tick Hz below 18",
+        "node-6: 8.843 successful Tick Hz below 18"
+      ],
+      "workload_gate_failures": [
+        "38 unstarted and 1 interrupted of 120 rounds",
+        "69 of 82 rounds overran their assigned slots",
+        "maximum start lag 193244408863 ns exceeds 250 ms",
+        "recorded 81205 MMO inputs, expected 120000"
+      ],
+      "sha256": {
+        "report.json": "16e271ee3c7acb7c15c09b7f32052a251a1dc16252bd50fa83e2cf76a98349a0",
+        "worker-cadence.json": "5c62c9242a4429659543c98ad196bb72ee6649340509a26463fa692975f4d1cf",
+        "worker-ticks.jsonl": "7dd74f90573896412c872cf6d72c120161a7ac88b3e91250490c26d21349766e",
+        "bot-schedule.json": "08d7d2d66d9162f6c6e748b599bcec6f71d412fe8aebbf429c7fd37f3d49a4fe"
+      },
+      "commit": "ef1c289273dcc0ff696636f39b437d0581017d42",
+      "binary_sha256": {
+        "worldd": "98c70263321af9127d0ff86bc817b3cb6ea9060fcf4108ddd01f4015246a0b45",
+        "bot": "a1eb0693926a8ae88e517a3a09eb19455a915e22b06021612c5acffefcc5f486",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+      },
+      "build_versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      },
+      "wal_fs": "btrfs",
+      "backend_fs": "btrfs",
+      "btrfs_nocow": null,
+      "driver_exit": 1
+    },
+    "linux-compact-ack": {
+      "rounds_requested": 120,
+      "rounds_completed": 99,
+      "schedule": {
+        "started": 100,
+        "missed": 20,
+        "interrupted": 1,
+        "overran_slot": 99,
+        "max_start_lag_ns": 104842803375
+      },
+      "input_attempts": 99051,
+      "application_errors": 16,
+      "elapsed_ns": 600000000000,
+      "slowest_worker": "node-0",
+      "slowest_worker_success_hz": 10.808573340527692,
+      "workers": {
+        "node-0": {
+          "success_hz": 10.808573340527692,
+          "successful_ticks": 6481,
+          "failed_ticks": 0,
+          "covered_ns": 599616600250
+        },
+        "node-1": {
+          "success_hz": 10.876964841603568,
+          "successful_ticks": 6522,
+          "failed_ticks": 0,
+          "covered_ns": 599615802292
+        },
+        "node-2": {
+          "success_hz": 10.845302125209194,
+          "successful_ticks": 6503,
+          "failed_ticks": 0,
+          "covered_ns": 599614462089
+        },
+        "node-3": {
+          "success_hz": 10.848647237283847,
+          "successful_ticks": 6505,
+          "failed_ticks": 0,
+          "covered_ns": 599613929527
+        },
+        "node-4": {
+          "success_hz": 10.84697919028728,
+          "successful_ticks": 6504,
+          "failed_ticks": 0,
+          "covered_ns": 599613946510
+        },
+        "node-5": {
+          "success_hz": 10.863655895268954,
+          "successful_ticks": 6514,
+          "failed_ticks": 0,
+          "covered_ns": 599613984721
+        },
+        "node-6": {
+          "success_hz": 10.841975435689513,
+          "successful_ticks": 6501,
+          "failed_ticks": 0,
+          "covered_ns": 599613976121
+        },
+        "node-7": {
+          "success_hz": 18.048290214786935,
+          "successful_ticks": 10822,
+          "failed_ticks": 0,
+          "covered_ns": 599613585066
+        }
+      },
+      "input_rtt_ns": {
+        "p50": 72631936,
+        "p95": 160973232,
+        "p99": 442759580,
+        "p99_9": 1690318232,
+        "max": 2424221618
+      },
+      "input_round_phase_ns": {
+        "p50": 5228515991,
+        "p95": 9292244313,
+        "p99": 10430717530,
+        "p99_9": 11053832101,
+        "max": 11053832101
+      },
+      "observation_frame_ns": {
+        "p50": 281237524,
+        "p95": 547328155,
+        "p99": 989830188,
+        "p99_9": 989830188,
+        "max": 989830188
+      },
+      "cadence_gate_failures": [
+        "node-0: 10.809 successful Tick Hz below 18",
+        "node-1: 10.877 successful Tick Hz below 18",
+        "node-2: 10.845 successful Tick Hz below 18",
+        "node-3: 10.849 successful Tick Hz below 18",
+        "node-4: 10.847 successful Tick Hz below 18",
+        "node-5: 10.864 successful Tick Hz below 18",
+        "node-6: 10.842 successful Tick Hz below 18"
+      ],
+      "workload_gate_failures": [
+        "20 unstarted and 1 interrupted of 120 rounds",
+        "99 of 100 rounds overran their assigned slots",
+        "maximum start lag 104842803375 ns exceeds 250 ms",
+        "recorded 99051 MMO inputs, expected 120000"
+      ],
+      "sha256": {
+        "report.json": "981fc3be39a809288fe20910f5e9e9b377b7e7a975fec467b07efb4796a63b08",
+        "worker-cadence.json": "863ec2a4662636aadfc25d87596955804bce72f6fb9135553e0841731a356bdc",
+        "worker-ticks.jsonl": "4f9414d4f0fc1efe4728b46ebf6b16f9e34193b9214d31816c99cc886dab13a2",
+        "bot-schedule.json": "ce8d55f6a69db6ad1b4383c277ec7bc7be1df32c69453207a9205280f672b8f4"
+      },
+      "commit": "63e46e06472c777bc645564a4de66e6c315db2ab",
+      "binary_sha256": {
+        "worldd": "c52c5b161071cdce69bbbb552ff87cd5ad7abc91cadffac53eb8ba4b0f41cddb",
+        "bot": "5e740fd4b182bc8c0d19a967e93a33d9fa352904142dbba1e0b9b764039c44a7",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+      },
+      "build_versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      },
+      "wal_fs": "btrfs",
+      "backend_fs": "btrfs",
+      "btrfs_nocow": null,
+      "driver_exit": 1
+    },
+    "linux-compact-ack-nocow": {
+      "rounds_requested": 120,
+      "rounds_completed": 119,
+      "schedule": {
+        "started": 120,
+        "missed": 0,
+        "interrupted": 1,
+        "overran_slot": 69,
+        "max_start_lag_ns": 9594808397
+      },
+      "input_attempts": 119918,
+      "application_errors": 16,
+      "elapsed_ns": 600000000000,
+      "slowest_worker": "node-1",
+      "slowest_worker_success_hz": 13.706144955932334,
+      "workers": {
+        "node-0": {
+          "success_hz": 13.719474957965918,
+          "successful_ticks": 8227,
+          "failed_ticks": 0,
+          "covered_ns": 599658516467
+        },
+        "node-1": {
+          "success_hz": 13.706144955932334,
+          "successful_ticks": 8219,
+          "failed_ticks": 0,
+          "covered_ns": 599658038524
+        },
+        "node-2": {
+          "success_hz": 13.716152500846697,
+          "successful_ticks": 8225,
+          "failed_ticks": 0,
+          "covered_ns": 599657957980
+        },
+        "node-3": {
+          "success_hz": 13.729502339684606,
+          "successful_ticks": 8233,
+          "failed_ticks": 0,
+          "covered_ns": 599657569248
+        },
+        "node-4": {
+          "success_hz": 13.707833429120358,
+          "successful_ticks": 8220,
+          "failed_ticks": 0,
+          "covered_ns": 599657126161
+        },
+        "node-5": {
+          "success_hz": 13.7295118505571,
+          "successful_ticks": 8233,
+          "failed_ticks": 0,
+          "covered_ns": 599657153846
+        },
+        "node-6": {
+          "success_hz": 13.714501898449122,
+          "successful_ticks": 8224,
+          "failed_ticks": 0,
+          "covered_ns": 599657214013
+        },
+        "node-7": {
+          "success_hz": 17.997021285497876,
+          "successful_ticks": 10792,
+          "failed_ticks": 0,
+          "covered_ns": 599654788912
+        }
+      },
+      "input_rtt_ns": {
+        "p50": 58500169,
+        "p95": 113977248,
+        "p99": 341580696,
+        "p99_9": 1625769374,
+        "max": 2338276944
+      },
+      "input_round_phase_ns": {
+        "p50": 4280845104,
+        "p95": 5871109844,
+        "p99": 8051988130,
+        "p99_9": 8544691644,
+        "max": 8544691644
+      },
+      "observation_frame_ns": {
+        "p50": 211857453,
+        "p95": 348695743,
+        "p99": 1584821680,
+        "p99_9": 1820204602,
+        "max": 1820204602
+      },
+      "cadence_gate_failures": [
+        "node-0: 13.719 successful Tick Hz below 18",
+        "node-1: 13.706 successful Tick Hz below 18",
+        "node-2: 13.716 successful Tick Hz below 18",
+        "node-3: 13.730 successful Tick Hz below 18",
+        "node-4: 13.708 successful Tick Hz below 18",
+        "node-5: 13.730 successful Tick Hz below 18",
+        "node-6: 13.715 successful Tick Hz below 18",
+        "node-7: 17.997 successful Tick Hz below 18"
+      ],
+      "workload_gate_failures": [
+        "0 unstarted and 1 interrupted of 120 rounds",
+        "69 of 120 rounds overran their assigned slots",
+        "maximum start lag 9594808397 ns exceeds 250 ms",
+        "recorded 119918 MMO inputs, expected 120000"
+      ],
+      "sha256": {
+        "report.json": "42a3cc528cb02f75bbe93fa160f34d8ae8d4507c5df9bbc4113f793cdb123e01",
+        "worker-cadence.json": "fb403f3ead0e697ba5e01faea9837bbe9d70c39a12d365aa4ad29c220e640817",
+        "worker-ticks.jsonl": "549bd42dc9d9bd165a830935f4eb251f272abc9d470fca53f3375baecc12fccc",
+        "bot-schedule.json": "af207ae003c6491d20373afc28c74873ef0e0799d1a4fe7c10003bca71fb3119"
+      },
+      "commit": "857b0d1d1dc1a46db908a7f0d41c60d2a4c23319",
+      "binary_sha256": {
+        "worldd": "a3587852ae600a1166f8b231dbbcd9f45a789bf92ea5ef425552a98361d8c0be",
+        "bot": "58d697f61ac86a4a83003141830f7411a6024152a0bace412d3cdec2b86bb1d4",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+      },
+      "build_versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      },
+      "wal_fs": "btrfs",
+      "backend_fs": "btrfs",
+      "btrfs_nocow": {
+        "wal": {
+          "root_flags": "---------------C----",
+          "child_flags": "---------------C----",
+          "file_flags": "---------------C----"
+        },
+        "backend": {
+          "root_flags": "---------------C----",
+          "child_flags": "---------------C----",
+          "file_flags": "---------------C----"
+        }
+      },
+      "driver_exit": 1
+    },
+    "windows-ext4": {
+      "driver_exit": 1,
+      "status": "incomplete_no_report",
+      "observed_workload_marker_ns": 1796036400814169270,
+      "log_sha256": "0066666be9705361e40931511031c4bb5871c8ddeab92d2df56ff1284d9a8792",
+      "commit": "857b0d1d1dc1a46db908a7f0d41c60d2a4c23319",
+      "wal_fs": "ext4",
+      "backend_fs": "ext4"
+    }
+  },
+  "dual_host_coupled": {
+    "coupled": {
+      "rounds_requested": 15,
+      "rounds_completed": 15,
+      "schedule": {
+        "started": 15,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 3974890
+      },
+      "input_attempts": 120,
+      "application_errors": 0,
+      "elapsed_ns": 30000000000,
+      "slowest_worker": "east",
+      "slowest_worker_success_hz": 7.449106130553745,
+      "workers": {
+        "east": {
+          "success_hz": 7.449106130553745,
+          "successful_ticks": 221,
+          "failed_ticks": 0,
+          "covered_ns": 29667989169
+        },
+        "west": {
+          "success_hz": 7.888886963770191,
+          "successful_ticks": 236,
+          "failed_ticks": 0,
+          "covered_ns": 29915500258
+        }
+      },
+      "input_rtt_ns": {
+        "p50": 113183873,
+        "p95": 370571975,
+        "p99": 577070580,
+        "p99_9": 644623782,
+        "max": 644623782
+      },
+      "input_round_phase_ns": {
+        "p50": 270621864,
+        "p95": 644918284,
+        "p99": 644918284,
+        "p99_9": 644918284,
+        "max": 644918284
+      },
+      "observation_frame_ns": {
+        "p50": 97262006,
+        "p95": 183837121,
+        "p99": 183837121,
+        "p99_9": 183837121,
+        "max": 183837121
+      },
+      "cadence_gate_failures": [
+        "west: 7.889 successful Tick Hz below 18",
+        "east: 7.449 successful Tick Hz below 18"
+      ],
+      "workload_gate_failures": [],
+      "sha256": {
+        "report.json": "44e7c02285c4caff440a15ff5c64943698b1389bc2a113be5d0a2df76afcb484",
+        "worker-cadence.json": "3fd24b46a48f6f1cca3415c5a749f2938aa080a0cba1cf5b073fa2abcba07b09",
+        "worker-ticks.jsonl": "73e960846daf06e15447f71d1dcbde74eb75119539323e7fdfb14a356ef8a813",
+        "bot-schedule.json": "039c1e74e51e6eb2e9861914b5eaf8ab625dde9d2f5852b38084b269c43875d5"
+      },
+      "epoch": [
+        1,
+        2
+      ],
+      "handoff_round_trip_ns": 914014108,
+      "verifier_status": "failed"
+    },
+    "coupled-tuned": {
+      "rounds_requested": 15,
+      "rounds_completed": 15,
+      "schedule": {
+        "started": 15,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 45017750
+      },
+      "input_attempts": 120,
+      "application_errors": 0,
+      "elapsed_ns": 30000000000,
+      "slowest_worker": "east",
+      "slowest_worker_success_hz": 19.121988088502178,
+      "workers": {
+        "east": {
+          "success_hz": 19.121988088502178,
+          "successful_ticks": 571,
+          "failed_ticks": 0,
+          "covered_ns": 29860911813
+        },
+        "west": {
+          "success_hz": 19.92668225493823,
+          "successful_ticks": 595,
+          "failed_ticks": 0,
+          "covered_ns": 29859461419
+        }
+      },
+      "input_rtt_ns": {
+        "p50": 28674257,
+        "p95": 143329326,
+        "p99": 152592648,
+        "p99_9": 153509564,
+        "max": 153509564
+      },
+      "input_round_phase_ns": {
+        "p50": 59522803,
+        "p95": 154617605,
+        "p99": 154617605,
+        "p99_9": 154617605,
+        "max": 154617605
+      },
+      "observation_frame_ns": {
+        "p50": 21979431,
+        "p95": 110892574,
+        "p99": 110892574,
+        "p99_9": 110892574,
+        "max": 110892574
+      },
+      "cadence_gate_failures": [],
+      "workload_gate_failures": [],
+      "sha256": {
+        "report.json": "4693ed415d83c81d309fe47b9d693e03cae29a4feae53086817fb013a67a2838",
+        "worker-cadence.json": "0fb14eea68d7cbb33b13e37ea969db671c4d35ca1f851de4421961f9622808e1",
+        "worker-ticks.jsonl": "195e020fbfa884efe0f0b026026c990ee18c32eb3a36765790fca33d207e3d57",
+        "bot-schedule.json": "6dc261c104a98f309e6cd31a6b674eb0a94279742862d7122839c59d59c96eee"
+      },
+      "epoch": [
+        1,
+        2
+      ],
+      "handoff_round_trip_ns": 128388553,
+      "verifier_status": "passed"
+    }
+  }
+}

@@ -64,7 +64,7 @@ docker compose -f compose.json up -d east
 
 使用生成的 `audit/mesh.json` 和 `audit/endpoints.json`。收集 Mac 和 Windows 物理主机的真实 System UUID，并分别把 `west` 与 `east` 的 HTTPS 地址写入物理资产清单。运行[已部署多主机验收](../README.md#已部署多主机验收)，核对跨机观察、实体移交、Epoch 围栏及持久回执。HTTP 信任根是 `audit/http-ca.pem`。验收端的 Linux Bot 和 Python 可通过 `SSL_CERT_FILE` 使用该文件；原生客户端也可使用本机系统信任。向 `worldctl` 传递 `audit/store-ca.pem`、`audit/store-client.pem` 和 `audit/store-client.key`。
 
-跨机验收结束后在 Mac 启动 `spare-east`，按 [Gateway 原会话故障恢复验收](../README.md#gateway-原会话故障恢复验收) 配置 `east` 为源、`spare-east` 为备用。按工具生成的故障许可，在 Windows 的测试部署目录执行 `docker compose -f compose.json kill -s SIGKILL east etcd-c`，核对 Gateway 会话恢复、已确认回执及 Mac 上的多数派。记录实际停止的容器和源进程状态。获得授权关闭 Windows 物理机后，可在相同角色布局下记录真实整机中断及恢复时间。对于紧凑运动页，使用 `--placement compact` 另建一个独立部署，执行同 Cell 接管验收。默认布局提供按位置自动移交的跨主机见证。
+跨机验收结束后在 Mac 启动 `spare-east`，按 [Gateway 原会话故障恢复验收](../README.md#gateway-原会话故障恢复验收) 配置 `east` 为源、`spare-east` 为备用。按工具生成的故障许可，在 Windows 的测试部署目录执行 `docker compose -f compose.json kill -s SIGKILL east etcd-c`，核对 Gateway 会话恢复、已确认回执及 Mac 上的多数派。记录实际停止的容器和源进程状态。获得授权关闭 Windows 物理机后，可在相同角色布局下记录真实整机中断及恢复时间。对于紧凑运动页，使用 `--placement compact` 另建一个独立部署，执行同 Cell 接管验收。默认布局提供按位置自动移交的跨主机见证。使用 `--placement coupled --tune-coupled` 复现通过严格双机节拍验证的配置。该选项启用范围工作索引、带修订证明的读取、移交批次、目标提交和速度确认复用。 [实测](../../../docs/benchmark/phase-9-two-host-nat-recheck.md)
 
 Windows 下线后，Mac 的两个投票成员仍有多数派。Mac 下线时，Windows 上的单个成员无法继续提交。任一主机下线后仍可提交的实测需要第三个独立故障域。两台主机上的容器可验证真实跨机路径，以及 Windows 侧 Worker 和投票成员同时停止后的恢复。真实整机断电和目标环境的容量、RPO、RTO 需分别实测。
 

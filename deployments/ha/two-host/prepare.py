@@ -152,7 +152,7 @@ def make_engine(host, name, ip, api_port, ops_port, image, mesh, mesh_ca, server
     return definition
 
 
-def render_bundle(output, addresses, image, placement, *, mac_docker_network, windows_bind_ip):
+def render_bundle(output, addresses, image, placement, *, mac_docker_network, windows_bind_ip, tune_coupled):
     run = f"dwe-two-host-{secrets.token_hex(6)}"
     mesh = json.loads((ROOT / "deployments/ha/multi-host/examples/mesh.base.json").read_text())
     mesh.update(world=run, secret=secrets.token_urlsafe(32), client_token=secrets.token_urlsafe(32),
@@ -160,6 +160,10 @@ def render_bundle(output, addresses, image, placement, *, mac_docker_network, wi
     if placement == "compact":
         mesh.update(durable_sticky_ownership=True, scoped_work_index=True, revisioned_work_index=True,
                     sticky_motion_pages=True, sticky_motion_marker_delta=True)
+    if tune_coupled:
+        mesh.update(scoped_work_index=True, revisioned_work_index=True, fused_work_tick_read=True,
+                    revision_hinted_work_tick_read=True, durable_handoff_batch=True, durable_target_commit=True,
+                    durable_motion_ack_velocity=True)
     if mac_docker_network:
         mesh["member_lease_ttl"] = 9_000_000_000
     mesh_bytes = (json.dumps(mesh, indent=2) + "\n").encode()
@@ -218,7 +222,10 @@ def render_bundle(output, addresses, image, placement, *, mac_docker_network, wi
 
 
 
-def prepare(output, addresses, image, placement, *, mac_docker_network=None, windows_bind_ip=None):
+def prepare(output, addresses, image, placement, *, mac_docker_network=None, windows_bind_ip=None,
+            tune_coupled=False):
+    if tune_coupled and placement != "coupled":
+        raise ValueError("--tune-coupled requires --placement coupled")
     if (mac_docker_network is None) != (windows_bind_ip is None):
         raise ValueError("the relay requires --mac-docker-network and --windows-bind-ip together")
     if mac_docker_network is not None:
@@ -233,7 +240,7 @@ def prepare(output, addresses, image, placement, *, mac_docker_network=None, win
     with TemporaryDirectory(prefix=".prepare-", dir=output.parent) as staging:
         bundle = Path(staging) / "bundle"
         render_bundle(bundle, addresses, image, placement, mac_docker_network=mac_docker_network,
-                      windows_bind_ip=windows_bind_ip)
+                      windows_bind_ip=windows_bind_ip, tune_coupled=tune_coupled)
         if output.exists() or output.is_symlink():
             raise FileExistsError(f"bundle already exists at {output}")
         bundle.rename(output)
@@ -248,6 +255,7 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--image", required=True, help="prebuilt local engine image tag shared by both hosts")
     parser.add_argument("--placement", choices=("coupled", "compact"), default="coupled")
+    parser.add_argument("--tune-coupled", action="store_true", help="enable optimized geometry-following MMO paths")
     args = parser.parse_args()
     if args.mac_ip == args.windows_ip:
         parser.error("the two hosts need distinct IPv4 addresses")
@@ -255,7 +263,7 @@ def main():
         parser.error("use a literal Docker image reference")
     try:
         prepare(args.output, {"mac": args.mac_ip, "windows": args.windows_ip}, args.image, args.placement,
-                mac_docker_network=args.mac_docker_network, windows_bind_ip=args.windows_bind_ip)
+                mac_docker_network=args.mac_docker_network, windows_bind_ip=args.windows_bind_ip, tune_coupled=args.tune_coupled)
     except ValueError as err:
         parser.error(str(err))
     except (OSError, RuntimeError) as err:

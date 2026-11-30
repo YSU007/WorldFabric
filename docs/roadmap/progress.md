@@ -2097,3 +2097,16 @@
 | Known Limitations | Mac 容器和 Windows 来宾访问 Windows 宿主机发布的 etcd 入口超时。 |
 | Risks | 原生存储与 SSH 转发同时变化，各自的性能影响仍待量化。 |
 | Next Phase | 建立两机容器双向可达的测试网络，按同一 Linux 卷配置比较独立发压。 |
+
+### Phase 9 · 双物理主机 NAT 接管与持续容量复测
+
+| 项 | 结果 |
+|---|---|
+| Completed | 使用两台物理主机验证跨机观察、按位置移交及 Windows 容器组退出后的原 Gateway 会话恢复。 |
+| Code Changes | 新增独立 NAT 转发配置、Compose 内部路由、TLS 断流识别、租约续期的端点时限分配及紧凑运动页确认复用。 |
+| Architecture Decisions | Windows 测试虚机保持 NAT。Mac 端保留两个 etcd 投票成员。NAT 测试使用 9 秒成员租约和端到端 TLS。 |
+| Test Results | 双机回执保留和接管通过。调优后的双机 MMO 严格节拍验收通过。Go 短测、竞态、静态检查与 Python 验收工具测试通过。 |
+| Benchmark Results | 双机恢复观测上界为 13.974941821 秒。双机最慢 Worker 为 19.121988 Hz。十分钟本机 NOCOW 复测完成 119/120 轮，最慢 Worker 为 13.706145 Hz，仍低于门槛。 [实际测试](../benchmark/phase-9-two-host-nat-recheck.md) |
+| Known Limitations | 注入的是 Windows 容器组故障。目标长窗容量尚未通过。 |
+| Risks | 读样本、运动事务及存储尾延迟仍会影响节拍。两台物理宿主的投票布局只提供 Windows 侧退出后的多数派。 |
+| Next Phase | 复验独立持久卷上的容量，使用第三个独立故障域验证任意物理主机退出后的持续写入。 |

@@ -4,16 +4,17 @@
 
 ## 当前组合验证
 
-固定独立权威可选用紧凑持久运动页。原生 etcd 与双 Worker 竞态验证覆盖共享页分批、围栏、进程重启、跨区 AOI 和显式移交。同一候选的两组十分钟对照均未通过固定供给与 18 Hz，实际 PUT 速率降幅按同一投票成员独立核算。 [长窗对照](../benchmark/phase-9-compact-motion-soak.md) 合批优化达到完整短窗供给，最慢 Worker 为 17.611908 Hz。 [短窗调优](../benchmark/phase-9-compact-motion-tuning.md) 速度输入优化后，120 秒窗口通过。十分钟配置采用 30 秒 MVCC 保留时通过固定供给和全窗节拍，最慢 Worker 为 18.005820 Hz。60 秒保留组及部分一分钟分段仍低于门槛。 [最新容量](../benchmark/phase-9-compact-velocity-capacity.md)
+固定独立权威的 V2 无损运动页与提交后基行缓存更新组合，通过单台 Mac 容器集群的十分钟严格 MMO 容量验收。八个 Worker 与三个 etcd 投票成员使用普通 Btrfs 持久卷，WAL 保持同步写入。10,000 实体场景完成 120/120 轮，输入和观察各 120,000 次，超时隙和应用错误均为零，最慢 Worker 为 19.919610 Hz。数据已用两种方式验证。该组合在研究分支 `research/guard-proved-motion-capacity` 中显式启用，并使用新的固定布局命名空间。 [容量报告与复现](../benchmark/phase-9-guard-proved-motion-capacity.md)
 
+早期固定独立权威的紧凑运动页实验在原生 etcd 与双 Worker 中验证了共享页分批、围栏、进程重启、跨区 AOI 和显式移交。早期两组十分钟对照均未通过固定供给与 18 Hz。合批优化完成短窗固定供给，随后加入速度输入优化及 30 秒 MVCC 保留的十分钟组通过全窗门槛。60 秒保留组及部分一分钟分段仍低于门槛。 [长窗对照](../benchmark/phase-9-compact-motion-soak.md) · [短窗调优](../benchmark/phase-9-compact-motion-tuning.md) · [早期通过样本](../benchmark/phase-9-compact-velocity-capacity.md)
 
-固定独立权威的紧凑运动页可配置同 Cell 备用。原生三成员 etcd 的真实进程演练覆盖最新位置恢复、路由发布确认丢失、原 Gateway 会话与跨区观察者、旧主拒写和备用页推进。模式使用固定几何及独立命名空间。Linux 普通卷演练的原会话恢复观测上界为 4.061545537 秒，全窗完成 6,144 次输入并记录 12 个应用错误。结果已用两种方式验证。 [接管验收](../benchmark/phase-9-compact-motion-standby.md)
+V1 紧凑运动页可配置同 Cell 备用。原生三成员 etcd 的真实进程演练覆盖最新位置恢复、路由发布确认丢失、原 Gateway 会话与跨区观察者、旧主拒写和备用页推进。模式使用固定几何及独立命名空间。Linux 普通卷演练的原会话恢复观测上界为 4.061545537 秒，全窗完成 6,144 次输入并记录 12 个应用错误。结果已用两种方式验证。 [接管验收](../benchmark/phase-9-compact-motion-standby.md)
 
-普通固定紧凑模式的离线快照保留只存在于运动页的最新位置和版本。新三成员集群恢复后，切点回执对账、旧实体 ID 高水位预留和 Worker 换代后的计时器结算通过原生与竞态测试。 [快照恢复](../benchmark/phase-9-compact-motion-checkpoint.md)
+V1 紧凑模式的离线快照保留只存在于运动页的最新位置和版本。新三成员集群恢复后，切点回执对账、旧实体 ID 高水位预留和 Worker 换代后的计时器结算通过原生与竞态测试。 [快照恢复](../benchmark/phase-9-compact-motion-checkpoint.md)
 
 本机十分钟复测固定 30 秒 MVCC 保留。默认压缩批量的全窗节拍通过，发压时隙失败。250 批量同时触发时隙与节拍门槛。容量基线仍需多次复现并保留分段结果。 [压缩批量对照](../benchmark/phase-9-compact-motion-compaction-batch.md)
 
-本机全库原生重跑完成，分布式包 98 个顶层用例均通过。短竞态、静态检查、Go 1.23.0 构建、工具测试及三个示例也通过。普通及竞态命令的包超时增加至 20 分钟，CI 为完整执行设置独立时限。用例数及包清单已用两种方式验证。物理多机故障域及生产环境容量仍待验收。 [最终本机校验](../benchmark/phase-9-final-local-verification.txt)
+本机全库原生重跑完成，分布式包 98 个顶层用例均通过。短竞态、静态检查、Go 1.23.0 构建、工具测试及三个示例也通过。普通及竞态命令的包超时增加至 20 分钟，CI 为完整执行设置独立时限。用例数及包清单已用两种方式验证。 [本机校验](../benchmark/phase-9-final-local-verification.txt)
 
 标准 MMO 十分钟持续压测完成两轮，均未达到固定供给和 18 Hz 门槛。60 秒、30 秒 MVCC 保留组的全窗最慢 Worker分别为 12.988680 Hz 和 13.123781 Hz。逐分钟节拍、实际完成量及压缩记录已用两种方式核对。独立权威的原生故障测试另证实在途排空占用迁移槽时，调度租约丢失后可继续完成原 ChangeID。 [持续压测](../benchmark/phase-9-mmo-soak.md) · [在途排空硬停](../benchmark/phase-9-sticky-measured-balance.md#在途排空中的调度器硬停)
 
@@ -21,7 +22,7 @@
 
 本机组合以 `6983aba8630b1ce4aab495e0386c57484b67c6df` 为验证源，已通过全库普通、竞态、静态检查、示例、模糊测试、Python 工具测试和 Go 1.23.0 构建。真实 Worker、网关和 etcd 的定向竞态验收覆盖 SLG 期限与只读激活、持久空间归属、旧围栏拒绝和跨权威读条件结算。随后提交的 `worldctl inspect-placement` 单独通过命令包竞态测试和原生 etcd 换代检查。 [全库验证日志](../benchmark/phase-9-v5-placement-settlement-composed.txt) · [命令验证](../benchmark/phase-9-durable-placement-verify.txt) · [随后提交的短测与最低版本构建](../benchmark/phase-9-placement-cli-head-verify.txt)
 
-固定独立权威的本机标准 SLG 建档 110,000 实体，完成计划轮次，最慢成功 Tick 为 19.847426 Hz，通过 18 Hz 门槛。同一构建的标准 MMO 对照完成各组的固定供给，空间跟随和固定独立权威的最慢成功 Tick 分别为 13.020910 Hz 和 17.494647 Hz，均低于 18 Hz。计数及节拍已用两种方式验证。独立物理节点、多故障域和生产 RPO/RTO 待部署环境验收。 [标准 SLG](../benchmark/phase-9-slg-standard-sticky.md) · [标准 MMO](../benchmark/phase-9-mmo-sticky-pair.md)
+固定独立权威的本机标准 SLG 建档 110,000 实体，完成计划轮次，最慢成功 Tick 为 19.847426 Hz，通过 18 Hz 门槛。较早的空间跟随权威 V5 标量实验完成三轮固定供给，最慢 Worker 为 10.025759 Hz，严格验收未通过。两组的构建及权威策略各有配置记录。另一次同构建的标准 MMO 对照完成各组固定供给，空间跟随和固定独立权威的最慢成功 Tick 分别为 13.020910 Hz 和 17.494647 Hz，均低于 18 Hz。计数及节拍已用两种方式验证。 [标准 SLG](../benchmark/phase-9-slg-standard-sticky.md) · [V5 标量实验](../benchmark/phase-9-linux-slg-standard-deadline.md) · [标准 MMO 对照](../benchmark/phase-9-mmo-sticky-pair.md)
 
 显式启用标记增量和规范行预读后，10,000 实体 MMO 的两个本机窗口均按时完成固定供给，最慢成功 Tick 为 18.824383 Hz 和 18.161851 Hz，通过 18 Hz 门槛。第二个预读窗口的批量观察帧尾延迟较高。两次结果已用两种方式验证。 [预读对照](../benchmark/phase-9-mmo-sticky-marker-prefetch.md)
 
@@ -41,9 +42,11 @@
 
 原生 TLS 带载演练将 Gateway 会话接管与固定供给窗口绑定。5,000 实体档在 120 秒内发出 6,144 次输入，应用错误为零。512 实体档记录 34 个全窗口应用错误。两档均验证故障前后成功输入和持久回执，数据已用两种方式验证。 [带载复现与原始证据](../benchmark/phase-9-tls-loaded-results.md)
 
+Mac 与 Windows 双物理主机通过 Linux 容器部署验证了同世界跨机观察、按位置移交和权威回执。另一个紧凑布局试验强停 Windows 侧 Worker 与 etcd 领导成员容器，Windows 宿主继续运行。Mac 上的两个投票成员恢复提交，备用 Worker 接续原 Gateway 会话并保留已确认回执。原会话恢复观测上界为 13.974941821 秒，以故障许可为计时起点。数据已用两种方式验证。 [双物理主机证据](../benchmark/phase-9-two-host-nat-recheck.md#双机功能和故障)
+
 | 验收项 | 当前证据 |
 |---|---|
-| 1. 一张地图跨物理节点 | 本机独立 Worker 的同世界查询、迁移与节点矩阵已经验证。远端验收工具可核验运维提供的主机清单和真实交接见证。独立物理部署待运行。 |
+| 1. 一张地图跨物理节点 | Mac 与 Windows 物理宿主上的独立 Worker 在同一世界完成跨机观察及权威移交。 [双机实测](../benchmark/phase-9-two-host-nat-recheck.md#双机功能和故障) |
 | 2. Chunk 与 Cell 解耦 | 固定 Chunk、动态 Cell、拓扑改派和快照恢复均有集成测试。持久 Chunk 加载可按预算保留载荷，并用集群身份及当前键修订重验证。 [原生缓存证据](../benchmark/phase-9-proved-chunk-cache.md) |
 | 3. 独立可迁移权威 | 权威目录持有 Node、Cell、Epoch 和 Fence。真实 Worker 完成跨区、目标就绪及恢复提交。 |
 | 4. 自动 Real/Ghost 生命周期 | 进程内边界、显式句柄、区域订阅及路径预测共享 Ghost 生命周期。远端区域快照、版本化差量及区域缓存淘汰有程序化测试。原生进程测试验证供应端租约的共享、主动释放和失联回收。 可选边界 Ghost 在客户端订阅前主动建立远端快照。真实网关消费、版本化移除与 Worker 换代已验证。 [边界 Ghost](../architecture/real-ghost.md#worker-主动维护边界-ghost) [供应端验收](../benchmark/phase-9-supplier-replica-leases.md) [本地来源与拓扑回归](../benchmark/phase-9-local-ghost-interest.md) |
@@ -56,21 +59,23 @@
 | 11. SLG Event-driven | 轨迹、关键点、计划替换与到期后提交在共享内核上执行。可选静态矩形导航生成由同一持久计划执行的途经点。 [绕行验收](../benchmark/phase-7-hybrid-navigation-and-coordinator.md#静态绕行) |
 | 12. Hybrid | 本地混合时钟与持久 Worker 的运动和事件路径有测试。原生显式 Hybrid 世界同时运行两种 Profile，验证两次 SLG 到期之间的 MMO 推进，以及双方跨区和事件去重。 可选独立事件周期有快慢两组真实 Worker 证据，本机固定发压分别记录两个系统的实际节拍。 [混合验收](../benchmark/phase-7-hybrid-navigation-and-coordinator.md#显式-hybrid-双-profile) · [独立节拍](../benchmark/phase-7-independent-hybrid-cadence.md) · [可选共用采样](../benchmark/phase-9-shared-hybrid-sampling.md) |
 | 13. Camera AOI 与 LOD | 矩形、圆形、多边形和 Chunk 区域已实现。球体和视锥的 XY 截面可参与跨 Cell 精确过滤。SLG 用可配置层级投影与聚合，战争迷雾先于投影执行。 原生 Worker 验证保留矩形与 Chunk 候选、远端轨迹插值及 TTL 回收。 [SLG 订阅证据](../benchmark/phase-9-slg-retained-camera.md) |
-| 14. 持久任务和恢复 | Chunk、快照、命令日志、ID 高水位和计时器存在持久恢复程序。启用 V2 与热行证明的存储恢复到新三成员集群，切点回执与计时器通过实测。日志支持固定快照与有界归并，迁移终态可按原 MigrationID 查询。到期 SLG 定时器在跨区提交响应丢失及两端重启后保持一次结算。 [定时器移交证据](../benchmark/phase-9-typed-motion-and-timer-handoff.md#到期定时器触发权威移交) · [恢复协议](../architecture/persistence-recovery.md) · [恢复证据](../benchmark/phase-9-live-recovery-evidence.md#快照恢复) |
+| 14. 持久任务和恢复 | Chunk、快照、命令日志、ID 高水位和计时器存在持久恢复程序。启用 V2 工作索引与热行证明的存储恢复到新三成员集群，切点回执与计时器通过实测。日志支持固定快照与有界归并，迁移终态可按原 MigrationID 查询。到期 SLG 定时器在跨区提交响应丢失及两端重启后保持一次结算。 [定时器移交证据](../benchmark/phase-9-typed-motion-and-timer-handoff.md#到期定时器触发权威移交) · [恢复协议](../architecture/persistence-recovery.md) · [恢复证据](../benchmark/phase-9-live-recovery-evidence.md#快照恢复) |
 | 15. 可验证故障恢复 | 真实 etcd 多数派故障、离线快照、配额拒写。Coordinator 强制停机时，etcd 持久 Worker 继续跨区提交和查询。 [重启验收](../benchmark/phase-7-hybrid-navigation-and-coordinator.md#coordinator-硬重启) 原生投票成员 WAL 损坏后保持多数派写入，通过 learner 恢复投票人数。 [存储故障证据](../benchmark/phase-8-damaged-voter-results.md) 在途运动移交丢弃 Commit 响应并失去多数派，恢复后核对原迁移、单次位移、计时器、旧 Fence 和业务回执。租约模式验证 Kill 后接管、旧实例拒写、少数派禁止接管、源租约丢失后的 Ready 移交，以及候选分批扫描中和发布前被杀后按同一 ChangeID 恢复，含同 NodeID 重启与其他同 Cell 候选接替。操作员验收入口用原 Gateway 会话、线性一致回执和探测时钟验证硬停后的接管。 [演练证据](../benchmark/phase-9-operator-acceptance.md) |
 | 16. 两种 Profile 共用内核 | `make demo` 运行 World Kernel、MMO 和 SLG 示例。 |
 | 17. 自动测试、压测、故障注入 | 单元、集成、真实进程、竞态、模糊、故障测试与 pprof、Trace、场景工具可复现。固定 Tick 与跨 Worker 移交有原生 OTLP 因果链验证。 [追踪证据](../benchmark/phase-9-worker-handoff-traces.md) |
 | 18. 多节点部署配置 | Compose 可启动多个 Worker 和三成员 etcd。Linux systemd 提供按主机角色分发的 TLS 配置，已通过 Linux 单元校验、本机原生进程与独立 Linux 网络命名空间验收。远端负载工具绑定 Worker 实例，校验实际供给和持久回执。容器存储网络分区与原生 TLS 部署有 CI 入口。 [多主机配置](../../deployments/ha/multi-host/README.md) · [容器故障验收](../benchmark/phase-9-compose-partition-results.md) · [远端验收](../../deployments/ha/README.md#已部署多主机验收) |
-| 19. 许可与来源 | 独立 Go 实现，研究引用、第三方运行时依赖和发布许可边界已记录。 [来源与许可](../research/license-analysis.md) |
-| 20. 成熟度用实证约束 | 保留逐场景的分位数、原始测量、失败和容量条件。生产环境数据仍缺。 |
+| 19. 许可与来源 | 项目采用 Apache-2.0。独立 Go 实现、研究引用与第三方运行时来源已有记录。 [来源与许可](../research/license-analysis.md) |
+| 20. 成熟度用实证约束 | 保留逐场景的分位数、原始测量、失败和容量条件。目标部署的容量、实际整机故障与业务 RPO/RTO 待现场测量。 |
 
 
-双主机 Compose 生成器支持在 Mac 和 Windows 分别运行 Linux 容器。本机两套 Compose 已验证映射地址及 mTLS、跨 Cell 持久移交和紧凑模式接管。另用三个单宿主逻辑组分别强停 Leader、活动 Worker 和另一 Cell 的备用节点，每组均验证新多数派和原 Gateway 会话继续服务。真实两机 LAN 路径仍待执行。 [双配置实测](../benchmark/phase-9-two-host-compose-local.md) · [整组硬停实测](../benchmark/phase-9-container-host-loss.md)
+双主机 Compose 生成器支持在 Mac 和 Windows 分别运行 Linux 容器。单宿主验证覆盖双 Compose 映射地址、mTLS、跨 Cell 持久移交和紧凑模式接管。三个单宿主逻辑组分别注入整组硬停，验证剩余多数派继续提交和原 Gateway 会话恢复。实际整机故障仍需在目标环境验证。 [双配置实测](../benchmark/phase-9-two-host-compose-local.md) · [逻辑组硬停实测](../benchmark/phase-9-container-host-loss.md)
 
 同一构建的容量补测使用 15 秒和 30 秒 MVCC 历史保留。15 秒组的节拍及固定时隙均未通过。30 秒组通过全窗节拍和启动延迟，仍有一轮超出时隙。 [15 秒复测](../benchmark/phase-9-compact-motion-retention-15.md) · [30 秒复测](../benchmark/phase-9-compact-motion-retention-30-recheck.md)
 
 ## 发布边界
 
+- 任意一台物理主机退出后继续写入，要求剩余投票成员保有多数派，并有存活的 Gateway 与 Worker 入口。已验双机配置把两票放在 Mac，Windows 侧容器组退出后仍可提交。要覆盖任一物理宿主退出，需要第三个独立投票故障域及真实故障实测。 [双机部署与故障域](../../deployments/ha/two-host/README.md)
+- V2 无损运动页的十分钟严格通过样本覆盖单台物理主机和固定独立权威。目标部署的业务 RPO/RTO、实际整机故障和 V2 带载故障组合仍需实测。阶段计划中的等负载节点与节拍矩阵仍需补齐。 [本机容量证据](../benchmark/phase-9-guard-proved-motion-capacity.md) · [性能验证方法](../benchmark/methodology.md)
 - 当前引擎主要使用二维布局。内置碰撞覆盖静态矩形和速度驱动的移动点。静态导航使用有界候选角点图。动态导航、移动物体碰撞、复杂 AI、多实体战斗事务及三维空间仍属于扩展范围。示例验证单目标权威结算。
 - 同一 Gateway 进程可在 Worker 换主后维持会话。启用空闲租期后可在实体当前权威完成自动清理。Gateway 的进程级高可用和外部身份恢复需要产品接入。
 - MMO 和 SLG 的批量观察可共享一次采集。SLG 已知摄像机按视口及 Chunk 并集收窄静态候选，较多视口默认完整采集，可显式启用有界 Chunk 位图，并采集全 Space 的部队候选供轨迹插值。超出位图预算或旧 Worker 时可回到完整取样。Mesh 可对大范围观察分批传输。全局候选规模、快照总预算和到期事件密度会约束持久部署。
@@ -200,8 +205,6 @@
 - 所有 Worker 使用同一固定布局和备用名单的新世界，支持独立权威的同 Cell 备用接管。真实 etcd 验证阶段事务中断、备用改派和发布应答丢失。独立 Worker 验证原权威租约确实到期，几何外实体与持久 SLG 定时任务由备用权威继续处理。 [接管契约](../architecture/sticky-standby-storage.md) · [证据](../benchmark/phase-9-durable-sticky-standby.txt)
 
 - 独立权威新世界可显式启用矩形边界发布，保持现有权威映射。原生 Worker 验证边界版本更新、跨 Cell AOI、旧版复制请求失效、新实体按布局路由以及固定 Chunk 数据连续性。拆合模式已通过矩形拆分、排空合并及拆分后的备用接管验收。 [边界发布协议](../architecture/sticky-boundary-edit.md) · [拆合验收](../benchmark/phase-9-sticky-cell-resize.md)
-
-- 固定独立权威的标准 SLG 本机完成 110,000 实体及全部计划轮次，最慢成功 Tick 为 19.847426 Hz，Worker Tick 与 Bot 均无失败。数据已用两种方式验证。物理多机、生产故障域及标准 MMO 仍是独立验收项。 [标准 SLG 实测](../benchmark/phase-9-slg-standard-sticky.md)
 
 - 同一构建的 10,000 实体 MMO 位置跟随与固定独立权威样本均完成计划的 24,000 次输入，应用错误为零。最慢成功 Tick 分别为 13.020910 Hz 与 17.494647 Hz，均低于 18 Hz。两组输入 P99 分别为 150.058424 ms 和 106.974788 ms，P99.9 分别为 345.069763 ms 和 438.695197 ms。数据已用两种方式验证。 [标准 MMO 同构建对照](../benchmark/phase-9-mmo-sticky-pair.md)
 

@@ -37,11 +37,11 @@ flowchart LR
 
 在新的固定拓扑命名空间启用 `sticky_motion_page_guards` 后，基行变更与对应 `motion-base-guards/v1/` 围栏键同事务提交。围栏按权威 Node 和运动页分组，显式移交同时推进两侧围栏。纯位移从同一次读取获得运动页、基行和围栏快照。每组比较页与围栏的当前修订，整个事务仍比较成员、拓扑和存储模式。物理读取、写入项数和编码预算沿用既有边界。
 
-常态可把超过逐实体比较限额的已采样纯位移纳入同一提交。停止、缺少证据、比较明确拒绝等情况沿用有界逐实体路径。未知结果保留对账语义。配置要求运动标记增量，并与读取合并、锁前预读及备用接管单独试验。 [设计决策](../adr/0039-compact-motion-page-guards.md)
+常态可把超过逐实体比较限额的已采样纯位移纳入同一提交。停止、缺少证据、比较明确拒绝等情况沿用有界逐实体路径。未知结果保留对账语义。配置要求运动标记增量。配合备用接管时须启用 V2 写入格式。 [页级围栏决策](../adr/0039-compact-motion-page-guards.md) · [V2 接管](../adr/0042-guarded-motion-standby.md)
 
 ## 固定 Cell 备用接管
 
-初始配置含有 `standbys` 时使用 `sticky-motion-page-standby-v1`。每个 Worker 必须使用相同的初始位置、屏障、主节点及备用名单。备用租约必须保留至接管事务完成。模式标记由引导事务发布，备用授权由名单限定在同一 Cell。权威路由发布可递增 TopologyVersion，GeometryVersion 维持初始值。
+初始配置含有 `standby` 时，原格式使用 `sticky-motion-page-standby-v1`，启用页级围栏和 V2 写入时使用 `sticky-motion-page-guards-wire-v2-standby-v1`。每个 Worker 必须使用相同的初始位置、屏障、主节点及备用名单。备用租约必须保留至接管事务完成。模式标记由引导事务发布，备用授权由名单限定在同一 Cell。权威路由发布可递增 TopologyVersion，GeometryVersion 维持初始值。
 
 备用恢复从一致快照读取源物理基行和运动页，逐页将合成的最新完整状态写入新权威。新基行保留空间位置、状态版本、组件及未完成计时器。阶段事务比较原基行、源运动页和恢复围栏，并为目标生成新 Epoch 及 Fence。发布事务切换路由。暂存后至发布前，目标记录不可处理权威命令。发布状态未知时读取原接管回执。备用 Worker 从新基行继续写自身的运动页。 [备用模式](../../internal/authority/sticky_topology.go) · [恢复事务](../../internal/authority/standby_recovery.go)
 

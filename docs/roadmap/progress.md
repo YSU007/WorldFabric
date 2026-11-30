@@ -2320,3 +2320,16 @@
 | Known Limitations | 两个卷在同一物理宿主，未单独测量卷属性。 |
 | Risks | 长窗后段的 MVCC 后端与同步延迟依旧升高。 |
 | Next Phase | 用本机原生 APFS 持久目录复验相同三投票节点与固定供给。 |
+
+## Phase 9 十万实体持久 MMO 原生 APFS
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 本机原生三投票者完成 600 秒对照，容量未通过。 |
+| Code Changes | 原生容量驱动复用容器工况，校验每个成员的 APFS 文件、实际启动参数和证据。 |
+| Architecture Decisions | 使用同一运行时源码及固定供给，按执行环境区分结果。 |
+| Test Results | 原生回环三投票者启动、存储证据及定向工具回归通过。 |
+| Benchmark Results | 119/120 轮，599,688 次输入和 595,000 次观察，256 次输入错误，51 轮超时隙，最慢 10.074554 Hz。数据已用两种方式验证。 [原生对照](../benchmark/phase-9-durable-mmo-100k.md#本机原生-apfs-十分钟对照) |
+| Known Limitations | 数据目录彼此独立，底层物理存储仍共享。 |
+| Risks | 两种运行环境均出现长窗中的持久后端积压。 |
+| Next Phase | 在普通 Btrfs 复验无损速度回执与同事务旧运动条目清理。 |

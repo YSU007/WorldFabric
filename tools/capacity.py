@@ -101,7 +101,9 @@ def validate_motion_page_arguments(args):
                          "--durable-sticky-ownership and scoped work indexing")
     if args.sticky_motion_marker_delta and not args.sticky_motion_pages:
         raise ValueError("--compare-motion-pages is incompatible with --sticky-motion-marker-delta outside the compact arm")
-    for option in ("sticky_motion_marker_prefetch", "durable_motion_ack_velocity",
+    if args.durable_motion_ack_velocity and not args.sticky_motion_pages:
+        raise ValueError("--compare-motion-pages is incompatible with --durable-motion-ack-velocity outside the compact arm")
+    for option in ("sticky_motion_marker_prefetch",
                    "fused_work_tick_read", "revision_hinted_work_tick_read", "durable_handoff_batch", "durable_target_commit"):
         if getattr(args, option):
             raise ValueError("--compare-motion-pages is incompatible with --" + option.replace("_", "-"))

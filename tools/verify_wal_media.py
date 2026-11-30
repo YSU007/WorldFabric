@@ -469,7 +469,10 @@ def check_motion_page_report(run, compare, pages, marker_delta=False):
     if compare:
         require(run.get('sticky_motion_marker_delta', False) is marker_delta and (not marker_delta or pages),
                 'MMO motion page comparison reported an unexpected marker-delta mode')
-        shortcuts = ('sticky_motion_marker_prefetch', 'durable_motion_ack_velocity',
+        motion_ack = run.get('durable_motion_ack_velocity', False)
+        require(motion_ack is False or (pages and motion_ack is True),
+                'MMO motion page comparison reported an incompatible acknowledgement mode')
+        shortcuts = ('sticky_motion_marker_prefetch',
                      'fused_work_tick_read', 'revision_hinted_work_tick_read', 'durable_handoff_batch', 'durable_target_commit')
         require(all(run.get(option, False) is False for option in shortcuts),
                 'MMO motion page comparison reported an incompatible shortcut')
@@ -745,7 +748,7 @@ def main():
     parser.add_argument('--sticky-motion-marker-prefetch', action='store_true',
                         help='verify bounded canonical row prefetch for sticky marker delta')
     parser.add_argument('--compare-motion-pages', action='store_true',
-                        help='verify the shared sticky 10k MMO configuration without motion shortcuts')
+                        help='verify the fixed 10k MMO configuration for the motion page trial')
     parser.add_argument('--sticky-motion-pages', action='store_true',
                         help='require compact motion pages in the comparison treatment')
     etcd_compaction.add_arguments(parser)

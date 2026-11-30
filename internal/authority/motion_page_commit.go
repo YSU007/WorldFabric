@@ -36,7 +36,9 @@ func (w *MotionWriter) FittingBatch(records []Record) int {
 	return len(records)
 }
 
-func (w *MotionWriter) commitCompactMotion(ctx context.Context, records []Record, now time.Time, step time.Duration) ([]Record, bool, error) {
+func (w *MotionWriter) commitCompactMotion(ctx context.Context, records []Record, now time.Time, step time.Duration,
+	remember func(foundation.EntityID, MotionVelocityProof),
+) ([]Record, bool, error) {
 	// Serialize compact batches from one tick writer to publish only known
 	// page revisions. Other writers remain fenced by the physical CAS.
 	w.compactMu.Lock()
@@ -167,9 +169,20 @@ func (w *MotionWriter) commitCompactMotion(ctx context.Context, records []Record
 	} else if w.compactTail.check.Key != tail {
 		w.compactTail = motionPageValue{}
 	}
-	for i := range results {
-		results[i] = copyMotionRecord(results[i])
-		results[i].Revision = revision
+	for i, result := range results {
+		result.Revision = revision
+		if remember != nil && revision != math.MaxInt64 && positions[i] && result.Migration == nil && len(result.Timers) == 0 && result.State.Velocity != (foundation.Vec2{}) {
+			// The logical row was written as an overlay. The scalar CAS
+			// must compare the unchanged base and the newly committed page.
+			// Its proof needs only the two checks and the private result.
+			current := snapshot.records[keys[i]]
+			page := current.page.check
+			page.Revision = revision
+			remember(result.Authority.Entity, MotionVelocityProof{writer: w, compact: &motionRecordValue{
+				base: current.base, page: motionPageValue{check: page}, effective: result,
+			}})
+		}
+		results[i] = copyMotionRecord(result)
 	}
 	return results, false, nil
 }

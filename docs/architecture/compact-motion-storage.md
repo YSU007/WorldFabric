@@ -25,6 +25,7 @@ flowchart LR
 - 工作标记读取沿用修订版索引的分页预算。离线索引回填按游标读取有界基行，并在同一历史修订读取所需运动页。
 - 启用修订版索引时可另选 `sticky_motion_marker_delta`。完整性证明使用当前标记数量、增量和可核验离开项。后续基行、页及控制读取校验相同集群身份和最低修订。证明不完整时重新读取完整标记集合。
 - 速度命令用请求的当前成员定位页，并由原始基行确认命中。基行、页、接收成员、拓扑和命令回执在同次读取取得。命中当前权威时直接使用该读取的物理比较项提交。权威已经迁移时重新读取完整快照并沿用原路由与回执处理。
+- 可选的 `durable_motion_ack_velocity` 用已确认的运动页生成基行和页修订证明。受保护的速度指令可直接提交比较事务，事务同时检查基行、页、成员、拓扑、模式与回执键。证明缺失或已知比较失败时返回常规读取路径。结果未知时由调用者用原命令 ID 查询或重放。
 
 ## 固定 Cell 备用接管
 
@@ -36,4 +37,4 @@ flowchart LR
 
 ## 当前适用范围
 
-使用全新命名空间。跨格式切换、跨版本滚动混用、几何编辑和独立拓扑拆合仍待接入该存储模式。显式权威移交使用已有标量事务。现有规范行的 fused、revision hint、marker prefetch、velocity ACK 和批量移交加速路径维持在兼容模式。运行期按稳定 ID 格式限制单页尺寸，长期跨 Node 流动留下的失效条目清理仍待验证。 [配置声明](../../protocol/mesh/config.go) · [读取与 CAS](../../internal/authority/motion_page_store.go) · [运动写入](../../internal/authority/motion_page_commit.go)
+使用全新命名空间。跨格式切换、跨版本滚动混用、几何编辑和独立拓扑拆合仍待接入该存储模式。显式权威移交使用已有标量事务。现有规范行的 fused、revision hint、marker prefetch 和批量移交加速路径维持在兼容模式。运行期按稳定 ID 格式限制单页尺寸，长期跨 Node 流动留下的失效条目清理仍待验证。 [配置声明](../../protocol/mesh/config.go) · [读取与 CAS](../../internal/authority/motion_page_store.go) · [运动写入](../../internal/authority/motion_page_commit.go)

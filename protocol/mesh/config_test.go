@@ -448,6 +448,7 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 			for _, revised := range []bool{false, true} {
 				config := base
 				config.SimulationMode, config.RevisionedWorkIndex = mode, revised
+				config.DurableMotionAckVelocity = revised
 				if mode == simulation.Hybrid {
 					config.HybridEventInterval = time.Millisecond
 					config.HybridCoalesceDue = true
@@ -494,7 +495,6 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 		{"sticky balance", func(c *Config) {
 			c.DurableStickyGeometry, c.DurableStickyResize, c.DurableStickyBalance = true, true, true
 		}},
-		{"motion acknowledgement", func(c *Config) { c.DurableMotionAckVelocity = true }},
 		{"fused read", func(c *Config) { c.RevisionedWorkIndex, c.FusedWorkTickRead = true, true }},
 		{"revision hints", func(c *Config) {
 			c.RevisionedWorkIndex, c.FusedWorkTickRead, c.RevisionHintedWorkRead = true, true, true

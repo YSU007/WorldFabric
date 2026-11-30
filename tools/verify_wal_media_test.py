@@ -181,6 +181,21 @@ class StickyMMOCapacityTests(unittest.TestCase):
             verify.check_cross_10k_command(full_range, {}, report, True, compare_motion_pages=True,
                                            sticky_motion_pages=True, marker_delta=True)
 
+    def test_compact_velocity_ack_uses_the_same_fixed_offer(self):
+        settings = dict(durable_sticky_ownership=True, compare_motion_pages=True, sticky_motion_pages=True,
+                        sticky_motion_marker_delta=True)
+        control = driver.mmo_capacity_args(MODE, **settings)
+        treatment = driver.mmo_capacity_args(MODE, durable_motion_ack_velocity=True, **settings)
+        option = '--durable-motion-ack-velocity'
+        self.assertEqual([arg for arg in treatment if arg != option], control)
+        report = {'compare_motion_pages': True, 'sticky_motion_pages': True,
+                  'sticky_motion_marker_delta': True, 'durable_motion_ack_velocity': True}
+        verify.check_cross_10k_command(treatment, {}, report, True, compare_motion_pages=True,
+                                       sticky_motion_pages=True, marker_delta=True)
+        with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+            verify.check_cross_10k_command(control, {}, report, True, compare_motion_pages=True,
+                                           sticky_motion_pages=True, marker_delta=True)
+
     def test_motion_page_report_is_typed_and_required_in_both_arms(self):
         args = Namespace(world_size=64, chunk_size=16, tick_hz=20, compare_motion_pages=True)
         for wanted in (False, True):
@@ -196,7 +211,8 @@ class StickyMMOCapacityTests(unittest.TestCase):
                              {**report, 'sticky_motion_pages': int(wanted)},
                              {**report, 'sticky_motion_pages': not wanted},
                              {**report, 'durable_handoff_batch': True},
-                             {**report, 'durable_motion_ack_velocity': True}):
+                             {**report, 'durable_motion_ack_velocity': 1},
+                             *([{**report, 'durable_motion_ack_velocity': True}] if not wanted else [])):
                     with self.assertRaisesRegex(ValueError, 'motion page'):
                         verify.check_motion_page_report(data, True, wanted)
         self.assertNotIn('sticky_motion_pages', capacity.mesh_config(8, 'mmo', Namespace(

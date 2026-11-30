@@ -259,3 +259,131 @@ func testCompactVelocityReusesExactPhysicalProof(t *testing.T, kv compactVelocit
 	t.Logf("compact velocity one native exact read + CAS; losing page CAS retained no receipt; foreign replay read both selectors; final Epoch %d",
 		got.Authority.Epoch)
 }
+
+func TestCompactMotionAckVelocityFencesAndReplays(t *testing.T) {
+	testCompactMotionAckVelocity(t, authoritykv.NewMemory())
+}
+
+func TestNativeCompactMotionAckVelocityFencesAndReplays(t *testing.T) {
+	endpoint := os.Getenv("DWE_TEST_ETCD")
+	if endpoint == "" {
+		t.Skip("requires native etcd")
+	}
+	kv, err := authoritykv.NewEtcd([]string{endpoint}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	testCompactMotionAckVelocity(t, kv)
+}
+
+func testCompactMotionAckVelocity(t *testing.T, kv compactVelocityBackend) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	unique, err := newFence()
+	if err != nil {
+		t.Fatal(err)
+	}
+	witness := &compactVelocityWitness{compactVelocityBackend: kv}
+	store, err := OpenStickyMotionPageTopology(ctx, witness, "compact-motion-ack-"+unique, stickyBoundaryShape())
+	if err != nil {
+		t.Fatal(err)
+	}
+	member := testMember("one", "west", "compact-ack-one")
+	if err := store.Attach(ctx, member); err != nil {
+		t.Fatal(err)
+	}
+	actor := memberIdentity(member)
+	start, err := store.Create(ctx, actor, entity.Spec{Kind: "subject", Position: foundation.Vec2{X: 2},
+		Velocity: foundation.Vec2{X: 1}, Components: map[string]entity.Component{
+			"health": {Public: true, Data: []byte("10")}, "private": {Data: []byte("only the authority")},
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := start.Authority.Entity
+	base := store.motionPages.physicalRecordKey(store.recordKey(id))
+	page := store.motionPages.pageKey(actor.Node, id)
+	testWatch := func(old Record, key CommandKey) {
+		t.Helper()
+		baseValue, found, err := kv.Get(ctx, base)
+		if err != nil || !found {
+			t.Fatalf("load preceding physical base: %t, %v", found, err)
+		}
+		topology, err := store.TopologyState(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		memberRow, found, err := kv.Get(ctx, store.memberKey(actor.Node))
+		if err != nil || !found {
+			t.Fatalf("load preceding member: %t, %v", found, err)
+		}
+		witness.readKeys, witness.pointKeys, witness.attempts = nil, nil, 0
+		witness.afterCAS = func(applied bool, revision int64, err error) (bool, int64, error) {
+			t.Helper()
+			want := []authoritykv.Check{{Key: base, Revision: baseValue.Revision}, {Key: page, Revision: old.Revision},
+				{Key: store.memberKey(actor.Node), Revision: memberRow.Revision}, {Key: store.topologyKey(), Revision: topology.Revision},
+				{Key: store.receiptKey(id, key.ID)}, store.placementWriteFence}
+			for _, check := range want {
+				if !slices.Contains(witness.checks, check) {
+					t.Fatalf("compact acknowledgement missed comparison %+v", check)
+				}
+			}
+			if !applied || revision <= old.Revision || err != nil || len(witness.checks) != len(want) ||
+				len(witness.writes) != 2 || witness.writes[0].Key != store.receiptKey(id, key.ID) || witness.writes[1].Key != base {
+				t.Fatalf("incorrect compact commit: applied=%t revision=%d err=%v checks=%v writes=%d",
+					applied, revision, err, witness.checks, len(witness.writes))
+			}
+			return false, 0, authoritykv.ErrResultUnknown
+		}
+	}
+
+	condition := entity.PublicUintCondition{Kind: start.State.Kind, Key: "health", NonZero: true}
+	input := entity.Command{Target: id, Kind: entity.SetVelocity, Vector: foundation.Vec2{X: 2}}
+	old, proof := proveMotionVelocity(t, store, actor, id)
+	key := commandKey("compact-proof", "change speed")
+	testWatch(old, key)
+	if _, err := store.CommitGuardedVelocityFromMotionProof(ctx, actor, member.Cell, key, input, condition, proof); !errors.Is(err, authoritykv.ErrResultUnknown) {
+		t.Fatalf("ambiguous command was retried: %v", err)
+	}
+	if len(witness.readKeys) != 0 || len(witness.pointKeys) != 0 || witness.attempts != 1 {
+		t.Fatalf("acknowledged proof ran additional storage calls: batch=%v point=%v transactions=%d",
+			witness.readKeys, witness.pointKeys, witness.attempts)
+	}
+	current, replayed, err := store.CommitGuardedLocalVelocity(ctx, actor, member.Cell, key, input, condition)
+	if err != nil || !replayed || current.State.Position != old.State.Position || current.State.Velocity != input.Vector ||
+		string(current.State.Components["private"].Data) != "only the authority" || current.State.Version != old.State.Version+1 {
+		t.Fatalf("lost response did not replay canonical update: %+v replay=%t err=%v", current, replayed, err)
+	}
+
+	for _, modified := range []string{base, page} {
+		_, proof := proveMotionVelocity(t, store, actor, id)
+		row, found, err := kv.Get(ctx, modified)
+		if err != nil || !found {
+			t.Fatalf("load physical row to change: %t, %v", found, err)
+		}
+		if ok, err := kv.Transact(ctx, nil, []authoritykv.Write{{Key: modified, Data: row.Data}}); !ok || err != nil {
+			t.Fatalf("change physical revision: %t, %v", ok, err)
+		}
+		key := commandKey("stale-proof", "do not apply")
+		if _, err := store.CommitGuardedVelocityFromMotionProof(ctx, actor, member.Cell, key, input, condition, proof); !errors.Is(err, ErrMotionVelocityCompare) {
+			t.Fatalf("did not reject stale %s proof: %v", modified, err)
+		}
+		if found, err := store.LookupReceipt(ctx, id, key); found || err != nil {
+			t.Fatalf("rejected compact proof wrote a receipt: %t, %v", found, err)
+		}
+	}
+
+	writer, rows := motionRows(t, store, actor)
+	witness.afterCAS = func(ok bool, revision int64, err error) (bool, int64, error) {
+		if !ok || revision <= 0 || err != nil {
+			t.Fatalf("compact motion was not committed before lost acknowledgement: %t %d %v", ok, revision, err)
+		}
+		return false, 0, authoritykv.ErrResultUnknown
+	}
+	_, readback, err := writer.CommitWithVelocityProofs(ctx, rows, time.Now(), time.Second,
+		func(foundation.EntityID, MotionVelocityProof) { t.Fatal("unverified compact write produced a proof") })
+	if readback || !errors.Is(err, authoritykv.ErrResultUnknown) {
+		t.Fatalf("ambiguous compact motion response changed: %t %v", readback, err)
+	}
+}

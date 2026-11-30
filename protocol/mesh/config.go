@@ -182,8 +182,8 @@ func (c Config) Layout() (*partition.Fixed, error) {
 			return nil, errors.New("sticky_motion_pages requires fixed or hybrid motion, durable_sticky_ownership and scoped_work_index")
 		case c.DurableStickyGeometry || c.DurableStickyResize || c.DurableStickyBalance || c.BalanceInterval != 0:
 			return nil, errors.New("sticky_motion_pages requires a fixed sticky layout without automatic balance")
-		case c.DurableMotionAckVelocity || c.FusedWorkTickRead || c.RevisionHintedWorkRead || c.StickyMotionMarkerPrefetch:
-			return nil, errors.New("sticky_motion_pages disallows motion acknowledgement, revision hints, fused reads and marker prefetch")
+		case c.FusedWorkTickRead || c.RevisionHintedWorkRead || c.StickyMotionMarkerPrefetch:
+			return nil, errors.New("sticky_motion_pages disallows revision hints, fused reads and marker prefetch")
 		case c.EventWorkMarkerDelta || c.EventWorkMarkerDepartures || c.EventWorkMarkerWatch ||
 			c.EventTimerWorkCache || c.EventSettledWorkCache || c.EventDeadlineWorkIndex || c.EventAnchoredPlans:
 			return nil, errors.New("sticky_motion_pages does not support specialized event-driven work or plan modes")

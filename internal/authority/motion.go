@@ -207,7 +207,7 @@ func (w *MotionWriter) CommitWithReadback(ctx context.Context, records []Record,
 	return w.CommitWithVelocityProofs(ctx, records, now, step, nil)
 }
 
-// CommitWithVelocityProofs reports eligible, acknowledged canonical writes
+// CommitWithVelocityProofs reports eligible, acknowledged motion writes
 // before exposing their projections. Readback and unknown results yield no proof.
 func (w *MotionWriter) CommitWithVelocityProofs(ctx context.Context, records []Record, now time.Time, step time.Duration,
 	remember func(foundation.EntityID, MotionVelocityProof),
@@ -217,9 +217,7 @@ func (w *MotionWriter) CommitWithVelocityProofs(ctx context.Context, records []R
 	}
 	s := w.store
 	if s.motionPages != nil {
-		// Velocity and revision-hint proofs currently describe a single
-		// canonical row. Compact motion publishes no such proof.
-		return w.commitCompactMotion(ctx, records, now, step)
+		return w.commitCompactMotion(ctx, records, now, step, remember)
 	}
 	checks := make([]authoritykv.Check, motionFenceChecks, len(records)+motionFenceChecks+1) // Reserve room for the namespace write fence.
 	checks[0], checks[1] = w.memberCheck, w.topologyCheck

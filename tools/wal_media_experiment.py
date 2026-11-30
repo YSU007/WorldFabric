@@ -191,7 +191,7 @@ def validate_mmo_motion_pages(mode, *, sticky, compare, pages, marker_delta=Fals
         raise ValueError("--compare-motion-pages requires --mode durable-cross-10k and --durable-sticky-ownership")
     for enabled, flag in ((marker_delta and not pages, "--sticky-motion-marker-delta"),
                           (marker_prefetch, "--sticky-motion-marker-prefetch"),
-                          (motion_ack_velocity, "--durable-motion-ack-velocity")):
+                          (motion_ack_velocity and not pages, "--durable-motion-ack-velocity")):
         if enabled:
             raise ValueError(f"--compare-motion-pages is incompatible with {flag}")
 

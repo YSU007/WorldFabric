@@ -2164,3 +2164,16 @@
 | Known Limitations | 本机夹具注入单个 Worker 进程退出。V2 组合使用新命名空间及固定几何。 |
 | Risks | 目标环境故障恢复取决于投票布局、存活入口、网络与存储。 |
 | Next Phase | 在实际故障域测量整机退出后持续写入和业务 RPO/RTO，并继续等负载容量对照。 |
+
+## Phase 9 单宿主等负载 Worker 矩阵
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 同一发布候选的 MMO 与 SLG 完成 1、2、4、8 Worker 的 20 Hz 本机持久卷对照。 |
+| Code Changes | 增加矩阵运行器和离线核验。每组检查启动参数、二进制摘要、三投票成员、卷状态、固定供给和逐 Worker 成功 Tick。 |
+| Architecture Decisions | 同 Profile 只改变 Worker 数量，保留同一分布、种子、存储耐久配置和固定供给。逐轮核对摄像机与抵达轮询，单独对账行军业务状态。 |
+| Test Results | 230 个 Python 工具用例通过，覆盖矩阵参数一致性及失败卷清理。 |
+| Benchmark Results | 八组全部通过。MMO 各组每类操作完成 6,144 次输入及观察，SLG 各组完成 15,000 次摄像机观察及 3,000 次抵达轮询。应用错误为零。已用两种方式验证。 [矩阵与复现](../benchmark/phase-9-durable-scaling-matrix.md) |
+| Known Limitations | 各组运行一次，使用同一物理宿主、固定负载及 20 Hz 目标。 |
+| Risks | 物理主机容量受独立存储、网络和部署限制，需在目标环境测量。 |
+| Next Phase | 对照 10 Hz、30 Hz，补齐更高实体档和物理故障域验证。 |

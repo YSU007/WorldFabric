@@ -1,0 +1,3401 @@
+{
+  "independent_verification": {
+    "source": {
+      "commit": "1902fd3dadb7495918031f1b4ed1525b5789aed7",
+      "sha256": {
+        "worldd": "1aa6365063bdef70d4f5f19f960f45ece418e9557cad1ec924f94a0c1ca54678",
+        "bot": "48045f36defe4ef40168ae32f2a3858b5a3a5f4cb0d710a26726e62171e8a546",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+      },
+      "gomaxprocs": 4,
+      "fixture_goarch": "arm64",
+      "versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      },
+      "images": {
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+        }
+      }
+    },
+    "verifier_sha256": "c1eeed856cb7ec570700b0a8ada37a10fcad24010ce3b2cc21d4c16e96cf5eae",
+    "groups": {
+      "mmo-20hz-1": {
+        "pass": true,
+        "issues": [],
+        "rounds": 24,
+        "planned_rounds": 24,
+        "app_errors": 0,
+        "overruns": 0,
+        "max_start_lag_ns": 8515458,
+        "min_hz": "18.95883253116140605022329795",
+        "attempts": {
+          "input": 6144,
+          "observation_frame": 24,
+          "observe": 6144,
+          "profile_tick": 24
+        },
+        "p99_ns": {
+          "input": 124360559,
+          "observation_frame": 65596806,
+          "observe": 4990852,
+          "profile_tick": 7666
+        },
+        "arrivals": 0,
+        "pending": 0,
+        "processes": {
+          "status": "sampled",
+          "covered_ns": 119652751940,
+          "samples": 60,
+          "roles": {
+            "worker": {
+              "mean_cpu_cores": "0.2731236805684788665296117217",
+              "peak_sum_rss_bytes": 132988928
+            },
+            "etcd": {
+              "mean_cpu_cores": "0.6290703621906182461347574753",
+              "peak_sum_rss_bytes": 1757954048
+            },
+            "bot": {
+              "mean_cpu_cores": "0.01153337451604959717903501150",
+              "peak_sum_rss_bytes": 21037056
+            }
+          }
+        }
+      },
+      "mmo-20hz-2": {
+        "pass": true,
+        "issues": [],
+        "rounds": 24,
+        "planned_rounds": 24,
+        "app_errors": 0,
+        "overruns": 0,
+        "max_start_lag_ns": 8429330,
+        "min_hz": "19.88794476386638169715724391",
+        "attempts": {
+          "input": 6144,
+          "observation_frame": 24,
+          "observe": 6144,
+          "profile_tick": 24
+        },
+        "p99_ns": {
+          "input": 68095803,
+          "observation_frame": 60131122,
+          "observe": 4491489,
+          "profile_tick": 14417
+        },
+        "arrivals": 0,
+        "pending": 0,
+        "processes": {
+          "status": "sampled",
+          "covered_ns": 118605623002,
+          "samples": 60,
+          "roles": {
+            "worker": {
+              "mean_cpu_cores": "0.2293314542055171961921987932",
+              "peak_sum_rss_bytes": 150642688
+            },
+            "etcd": {
+              "mean_cpu_cores": "0.4793196018964578163061213748",
+              "peak_sum_rss_bytes": 1706053632
+            },
+            "bot": {
+              "mean_cpu_cores": "0.009358746844416326756372818399",
+              "peak_sum_rss_bytes": 21430272
+            }
+          }
+        }
+      },
+      "mmo-20hz-4": {
+        "pass": true,
+        "issues": [],
+        "rounds": 24,
+        "planned_rounds": 24,
+        "app_errors": 0,
+        "overruns": 0,
+        "max_start_lag_ns": 3978326,
+        "min_hz": "19.83194280566896310557923417",
+        "attempts": {
+          "input": 6144,
+          "observation_frame": 24,
+          "observe": 6144,
+          "profile_tick": 24
+        },
+        "p99_ns": {
+          "input": 72692352,
+          "observation_frame": 66575570,
+          "observe": 3028058,
+          "profile_tick": 1792
+        },
+        "arrivals": 0,
+        "pending": 0,
+        "processes": {
+          "status": "sampled",
+          "covered_ns": 118587694117,
+          "samples": 60,
+          "roles": {
+            "worker": {
+              "mean_cpu_cores": "0.3675760821944442092216585940",
+              "peak_sum_rss_bytes": 189448192
+            },
+            "etcd": {
+              "mean_cpu_cores": "0.6308411724929197359915641069",
+              "peak_sum_rss_bytes": 1891356672
+            },
+            "bot": {
+              "mean_cpu_cores": "0.009697464889277605886783835355",
+              "peak_sum_rss_bytes": 22089728
+            }
+          }
+        }
+      },
+      "mmo-20hz-8": {
+        "pass": true,
+        "issues": [],
+        "rounds": 24,
+        "planned_rounds": 24,
+        "app_errors": 0,
+        "overruns": 0,
+        "max_start_lag_ns": 5762736,
+        "min_hz": "19.83697170191387882671652932",
+        "attempts": {
+          "input": 6144,
+          "observation_frame": 24,
+          "observe": 6144,
+          "profile_tick": 24
+        },
+        "p99_ns": {
+          "input": 68466871,
+          "observation_frame": 106816871,
+          "observe": 4217065,
+          "profile_tick": 5750
+        },
+        "arrivals": 0,
+        "pending": 0,
+        "processes": {
+          "status": "sampled",
+          "covered_ns": 118555030331,
+          "samples": 60,
+          "roles": {
+            "worker": {
+              "mean_cpu_cores": "0.4551472834965015753667978369",
+              "peak_sum_rss_bytes": 251060224
+            },
+            "etcd": {
+              "mean_cpu_cores": "0.7271728560087731803627064773",
+              "peak_sum_rss_bytes": 1323155456
+            },
+            "bot": {
+              "mean_cpu_cores": "0.01079667388575837688045776930",
+              "peak_sum_rss_bytes": 23662592
+            }
+          }
+        }
+      },
+      "slg-20hz-1": {
+        "pass": true,
+        "issues": [],
+        "rounds": 3,
+        "planned_rounds": 3,
+        "app_errors": 0,
+        "overruns": 0,
+        "max_start_lag_ns": 6229437,
+        "min_hz": "19.99403464728580393813388467",
+        "attempts": {
+          "arrival_poll": 3000,
+          "camera_lod0": 5000,
+          "camera_lod1": 5000,
+          "camera_lod2": 5000,
+          "camera_snapshot": 3,
+          "march": 1384
+        },
+        "p99_ns": {
+          "arrival_poll": 2720349,
+          "camera_lod0": 1792,
+          "camera_lod1": 1292,
+          "camera_lod2": 6291,
+          "camera_snapshot": 37345214,
+          "march": 18647685
+        },
+        "arrivals": 955,
+        "pending": 429,
+        "processes": {
+          "status": "sampled",
+          "covered_ns": 179820004538,
+          "samples": 90,
+          "roles": {
+            "worker": {
+              "mean_cpu_cores": "0.1738961139520600316180156630",
+              "peak_sum_rss_bytes": 92344320
+            },
+            "etcd": {
+              "mean_cpu_cores": "0.1912467975315428361798387800",
+              "peak_sum_rss_bytes": 306884608
+            },
+            "bot": {
+              "mean_cpu_cores": "0.002391280108710771141533314202",
+              "peak_sum_rss_bytes": 33325056
+            }
+          }
+        }
+      },
+      "slg-20hz-2": {
+        "pass": true,
+        "issues": [],
+        "rounds": 3,
+        "planned_rounds": 3,
+        "app_errors": 0,
+        "overruns": 0,
+        "max_start_lag_ns": 28894002,
+        "min_hz": "19.98528583402739195254241240",
+        "attempts": {
+          "arrival_poll": 3000,
+          "camera_lod0": 5000,
+          "camera_lod1": 5000,
+          "camera_lod2": 5000,
+          "camera_snapshot": 3,
+          "march": 1398
+        },
+        "p99_ns": {
+          "arrival_poll": 2033385,
+          "camera_lod0": 1459,
+          "camera_lod1": 792,
+          "camera_lod2": 6792,
+          "camera_snapshot": 68626940,
+          "march": 16817418
+        },
+        "arrivals": 955,
+        "pending": 443,
+        "processes": {
+          "status": "sampled",
+          "covered_ns": 179943174676,
+          "samples": 90,
+          "roles": {
+            "worker": {
+              "mean_cpu_cores": "0.1409889541277707317179310473",
+              "peak_sum_rss_bytes": 117796864
+            },
+            "etcd": {
+              "mean_cpu_cores": "0.2117335101406411067581069334",
+              "peak_sum_rss_bytes": 285614080
+            },
+            "bot": {
+              "mean_cpu_cores": "0.002222923990977859388536555731",
+              "peak_sum_rss_bytes": 31997952
+            }
+          }
+        }
+      },
+      "slg-20hz-4": {
+        "pass": true,
+        "issues": [],
+        "rounds": 3,
+        "planned_rounds": 3,
+        "app_errors": 0,
+        "overruns": 0,
+        "max_start_lag_ns": 29567088,
+        "min_hz": "20.00070752583498234556860694",
+        "attempts": {
+          "arrival_poll": 3000,
+          "camera_lod0": 5000,
+          "camera_lod1": 5000,
+          "camera_lod2": 5000,
+          "camera_snapshot": 3,
+          "march": 1408
+        },
+        "p99_ns": {
+          "arrival_poll": 2438673,
+          "camera_lod0": 1958,
+          "camera_lod1": 750,
+          "camera_lod2": 7167,
+          "camera_snapshot": 82371385,
+          "march": 13580036
+        },
+        "arrivals": 957,
+        "pending": 451,
+        "processes": {
+          "status": "sampled",
+          "covered_ns": 179854521114,
+          "samples": 90,
+          "roles": {
+            "worker": {
+              "mean_cpu_cores": "0.1437272737982221241299943628",
+              "peak_sum_rss_bytes": 150396928
+            },
+            "etcd": {
+              "mean_cpu_cores": "0.2700515933609148382589487892",
+              "peak_sum_rss_bytes": 281509888
+            },
+            "bot": {
+              "mean_cpu_cores": "0.002112818725080247859551174385",
+              "peak_sum_rss_bytes": 36597760
+            }
+          }
+        }
+      },
+      "slg-20hz-8": {
+        "pass": true,
+        "issues": [],
+        "rounds": 3,
+        "planned_rounds": 3,
+        "app_errors": 0,
+        "overruns": 0,
+        "max_start_lag_ns": 32066232,
+        "min_hz": "19.99009483775587390475334184",
+        "attempts": {
+          "arrival_poll": 3000,
+          "camera_lod0": 5000,
+          "camera_lod1": 5000,
+          "camera_lod2": 5000,
+          "camera_snapshot": 3,
+          "march": 1413
+        },
+        "p99_ns": {
+          "arrival_poll": 2188584,
+          "camera_lod0": 2291,
+          "camera_lod1": 834,
+          "camera_lod2": 6583,
+          "camera_snapshot": 92650362,
+          "march": 14185629
+        },
+        "arrivals": 958,
+        "pending": 455,
+        "processes": {
+          "status": "sampled",
+          "covered_ns": 179718566785,
+          "samples": 90,
+          "roles": {
+            "worker": {
+              "mean_cpu_cores": "0.1730483419512542269465105338",
+              "peak_sum_rss_bytes": 219648000
+            },
+            "etcd": {
+              "mean_cpu_cores": "0.3310731944083481190777291564",
+              "peak_sum_rss_bytes": 282525696
+            },
+            "bot": {
+              "mean_cpu_cores": "0.002003131932554711308705588173",
+              "peak_sum_rss_bytes": 32899072
+            }
+          }
+        }
+      }
+    }
+  },
+  "build": {
+    "commit": "1902fd3dadb7495918031f1b4ed1525b5789aed7",
+    "sha256": {
+      "worldd": "1aa6365063bdef70d4f5f19f960f45ece418e9557cad1ec924f94a0c1ca54678",
+      "bot": "48045f36defe4ef40168ae32f2a3858b5a3a5f4cb0d710a26726e62171e8a546",
+      "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+    },
+    "gomaxprocs": 4,
+    "fixture_goarch": "arm64",
+    "versions": {
+      "go": "go version go1.27.1 darwin/arm64",
+      "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+    },
+    "images": {
+      "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+      "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+      "ids": {
+        "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+        "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+      }
+    }
+  },
+  "verified_binaries": [
+    "bot",
+    "etcd",
+    "worldd"
+  ],
+  "plan": {
+    "fixture": "single-linux-host-ordinary-volume",
+    "arms": {
+      "mmo-20hz-1": {
+        "profile": "mmo",
+        "tick_hz": 20,
+        "workers": 1,
+        "duration_seconds": 120,
+        "round_seconds": 5,
+        "argv": [
+          "--output",
+          "/evidence/capacity",
+          "--scenarios",
+          "mmo",
+          "--workers",
+          "1",
+          "--etcd-members",
+          "3",
+          "--etcd-wal-root",
+          "/bench-wal",
+          "--entities",
+          "5000",
+          "--observers",
+          "256",
+          "--movers",
+          "256",
+          "--duration",
+          "120s",
+          "--round-interval",
+          "5s",
+          "--max-bot-start-lag-ms",
+          "250",
+          "--batch-aoi",
+          "--revisioned-work-index",
+          "--fused-work-tick-read",
+          "--revision-hinted-work-tick-read",
+          "--durable-tick-parallelism",
+          "8",
+          "--world-size",
+          "4096",
+          "--chunk-size",
+          "16",
+          "--tick-hz",
+          "20",
+          "--tick-sample-ms",
+          "250",
+          "--min-worker-tick-hz",
+          "18",
+          "--seed",
+          "42",
+          "--timeout",
+          "300",
+          "--mmo-distribution",
+          "walk",
+          "--parallelism",
+          "16",
+          "--aoi-limit",
+          "512",
+          "--durable-handoff-batch",
+          "--durable-target-commit",
+          "--durable-motion-batch-size",
+          "94",
+          "--etcd-sample-ms",
+          "2000",
+          "--etcd-retention-seconds",
+          "30",
+          "--etcd-quota-backend-bytes",
+          "6442450944",
+          "--etcd-leader-read-preference",
+          "--durable-motion-ack-velocity",
+          "--durable-sticky-ownership",
+          "--sticky-motion-marker-delta",
+          "--sticky-motion-marker-prefetch",
+          "--process-sample-ms",
+          "2000"
+        ]
+      },
+      "mmo-20hz-2": {
+        "profile": "mmo",
+        "tick_hz": 20,
+        "workers": 2,
+        "duration_seconds": 120,
+        "round_seconds": 5,
+        "argv": [
+          "--output",
+          "/evidence/capacity",
+          "--scenarios",
+          "mmo",
+          "--workers",
+          "2",
+          "--etcd-members",
+          "3",
+          "--etcd-wal-root",
+          "/bench-wal",
+          "--entities",
+          "5000",
+          "--observers",
+          "256",
+          "--movers",
+          "256",
+          "--duration",
+          "120s",
+          "--round-interval",
+          "5s",
+          "--max-bot-start-lag-ms",
+          "250",
+          "--batch-aoi",
+          "--revisioned-work-index",
+          "--fused-work-tick-read",
+          "--revision-hinted-work-tick-read",
+          "--durable-tick-parallelism",
+          "8",
+          "--world-size",
+          "4096",
+          "--chunk-size",
+          "16",
+          "--tick-hz",
+          "20",
+          "--tick-sample-ms",
+          "250",
+          "--min-worker-tick-hz",
+          "18",
+          "--seed",
+          "42",
+          "--timeout",
+          "300",
+          "--mmo-distribution",
+          "walk",
+          "--parallelism",
+          "16",
+          "--aoi-limit",
+          "512",
+          "--durable-handoff-batch",
+          "--durable-target-commit",
+          "--durable-motion-batch-size",
+          "94",
+          "--etcd-sample-ms",
+          "2000",
+          "--etcd-retention-seconds",
+          "30",
+          "--etcd-quota-backend-bytes",
+          "6442450944",
+          "--etcd-leader-read-preference",
+          "--durable-motion-ack-velocity",
+          "--durable-sticky-ownership",
+          "--sticky-motion-marker-delta",
+          "--sticky-motion-marker-prefetch",
+          "--process-sample-ms",
+          "2000"
+        ]
+      },
+      "mmo-20hz-4": {
+        "profile": "mmo",
+        "tick_hz": 20,
+        "workers": 4,
+        "duration_seconds": 120,
+        "round_seconds": 5,
+        "argv": [
+          "--output",
+          "/evidence/capacity",
+          "--scenarios",
+          "mmo",
+          "--workers",
+          "4",
+          "--etcd-members",
+          "3",
+          "--etcd-wal-root",
+          "/bench-wal",
+          "--entities",
+          "5000",
+          "--observers",
+          "256",
+          "--movers",
+          "256",
+          "--duration",
+          "120s",
+          "--round-interval",
+          "5s",
+          "--max-bot-start-lag-ms",
+          "250",
+          "--batch-aoi",
+          "--revisioned-work-index",
+          "--fused-work-tick-read",
+          "--revision-hinted-work-tick-read",
+          "--durable-tick-parallelism",
+          "8",
+          "--world-size",
+          "4096",
+          "--chunk-size",
+          "16",
+          "--tick-hz",
+          "20",
+          "--tick-sample-ms",
+          "250",
+          "--min-worker-tick-hz",
+          "18",
+          "--seed",
+          "42",
+          "--timeout",
+          "300",
+          "--mmo-distribution",
+          "walk",
+          "--parallelism",
+          "16",
+          "--aoi-limit",
+          "512",
+          "--durable-handoff-batch",
+          "--durable-target-commit",
+          "--durable-motion-batch-size",
+          "94",
+          "--etcd-sample-ms",
+          "2000",
+          "--etcd-retention-seconds",
+          "30",
+          "--etcd-quota-backend-bytes",
+          "6442450944",
+          "--etcd-leader-read-preference",
+          "--durable-motion-ack-velocity",
+          "--durable-sticky-ownership",
+          "--sticky-motion-marker-delta",
+          "--sticky-motion-marker-prefetch",
+          "--process-sample-ms",
+          "2000"
+        ]
+      },
+      "mmo-20hz-8": {
+        "profile": "mmo",
+        "tick_hz": 20,
+        "workers": 8,
+        "duration_seconds": 120,
+        "round_seconds": 5,
+        "argv": [
+          "--output",
+          "/evidence/capacity",
+          "--scenarios",
+          "mmo",
+          "--workers",
+          "8",
+          "--etcd-members",
+          "3",
+          "--etcd-wal-root",
+          "/bench-wal",
+          "--entities",
+          "5000",
+          "--observers",
+          "256",
+          "--movers",
+          "256",
+          "--duration",
+          "120s",
+          "--round-interval",
+          "5s",
+          "--max-bot-start-lag-ms",
+          "250",
+          "--batch-aoi",
+          "--revisioned-work-index",
+          "--fused-work-tick-read",
+          "--revision-hinted-work-tick-read",
+          "--durable-tick-parallelism",
+          "8",
+          "--world-size",
+          "4096",
+          "--chunk-size",
+          "16",
+          "--tick-hz",
+          "20",
+          "--tick-sample-ms",
+          "250",
+          "--min-worker-tick-hz",
+          "18",
+          "--seed",
+          "42",
+          "--timeout",
+          "300",
+          "--mmo-distribution",
+          "walk",
+          "--parallelism",
+          "16",
+          "--aoi-limit",
+          "512",
+          "--durable-handoff-batch",
+          "--durable-target-commit",
+          "--durable-motion-batch-size",
+          "94",
+          "--etcd-sample-ms",
+          "2000",
+          "--etcd-retention-seconds",
+          "30",
+          "--etcd-quota-backend-bytes",
+          "6442450944",
+          "--etcd-leader-read-preference",
+          "--durable-motion-ack-velocity",
+          "--durable-sticky-ownership",
+          "--sticky-motion-marker-delta",
+          "--sticky-motion-marker-prefetch",
+          "--process-sample-ms",
+          "2000"
+        ]
+      },
+      "slg-20hz-1": {
+        "profile": "slg",
+        "tick_hz": 20,
+        "workers": 1,
+        "duration_seconds": 180,
+        "round_seconds": 60,
+        "argv": [
+          "--output",
+          "/evidence/capacity",
+          "--scenarios",
+          "slg",
+          "--workers",
+          "1",
+          "--etcd-members",
+          "3",
+          "--etcd-wal-root",
+          "/bench-wal",
+          "--entities",
+          "11000",
+          "--observers",
+          "5000",
+          "--movers",
+          "1000",
+          "--duration",
+          "180s",
+          "--round-interval",
+          "60s",
+          "--max-bot-start-lag-ms",
+          "250",
+          "--batch-aoi",
+          "--revisioned-work-index",
+          "--fused-work-tick-read",
+          "--durable-tick-parallelism",
+          "8",
+          "--world-size",
+          "4096",
+          "--chunk-size",
+          "16",
+          "--tick-hz",
+          "20",
+          "--tick-sample-ms",
+          "250",
+          "--min-worker-tick-hz",
+          "18",
+          "--seed",
+          "42",
+          "--timeout",
+          "600",
+          "--slg-distribution",
+          "zoom",
+          "--etcd-sample-ms",
+          "2000",
+          "--process-sample-ms",
+          "2000",
+          "--event-work-marker-delta",
+          "--event-timer-work-cache",
+          "--event-settled-work-cache",
+          "--durable-event-timer-transfer",
+          "--durable-event-timer-activation",
+          "--event-work-marker-watch",
+          "--event-anchored-plans",
+          "--event-deadline-work-index",
+          "--durable-sticky-ownership",
+          "--etcd-retention-seconds",
+          "30",
+          "--etcd-quota-backend-bytes",
+          "6442450944"
+        ]
+      },
+      "slg-20hz-2": {
+        "profile": "slg",
+        "tick_hz": 20,
+        "workers": 2,
+        "duration_seconds": 180,
+        "round_seconds": 60,
+        "argv": [
+          "--output",
+          "/evidence/capacity",
+          "--scenarios",
+          "slg",
+          "--workers",
+          "2",
+          "--etcd-members",
+          "3",
+          "--etcd-wal-root",
+          "/bench-wal",
+          "--entities",
+          "11000",
+          "--observers",
+          "5000",
+          "--movers",
+          "1000",
+          "--duration",
+          "180s",
+          "--round-interval",
+          "60s",
+          "--max-bot-start-lag-ms",
+          "250",
+          "--batch-aoi",
+          "--revisioned-work-index",
+          "--fused-work-tick-read",
+          "--durable-tick-parallelism",
+          "8",
+          "--world-size",
+          "4096",
+          "--chunk-size",
+          "16",
+          "--tick-hz",
+          "20",
+          "--tick-sample-ms",
+          "250",
+          "--min-worker-tick-hz",
+          "18",
+          "--seed",
+          "42",
+          "--timeout",
+          "600",
+          "--slg-distribution",
+          "zoom",
+          "--etcd-sample-ms",
+          "2000",
+          "--process-sample-ms",
+          "2000",
+          "--event-work-marker-delta",
+          "--event-timer-work-cache",
+          "--event-settled-work-cache",
+          "--durable-event-timer-transfer",
+          "--durable-event-timer-activation",
+          "--event-work-marker-watch",
+          "--event-anchored-plans",
+          "--event-deadline-work-index",
+          "--durable-sticky-ownership",
+          "--etcd-retention-seconds",
+          "30",
+          "--etcd-quota-backend-bytes",
+          "6442450944"
+        ]
+      },
+      "slg-20hz-4": {
+        "profile": "slg",
+        "tick_hz": 20,
+        "workers": 4,
+        "duration_seconds": 180,
+        "round_seconds": 60,
+        "argv": [
+          "--output",
+          "/evidence/capacity",
+          "--scenarios",
+          "slg",
+          "--workers",
+          "4",
+          "--etcd-members",
+          "3",
+          "--etcd-wal-root",
+          "/bench-wal",
+          "--entities",
+          "11000",
+          "--observers",
+          "5000",
+          "--movers",
+          "1000",
+          "--duration",
+          "180s",
+          "--round-interval",
+          "60s",
+          "--max-bot-start-lag-ms",
+          "250",
+          "--batch-aoi",
+          "--revisioned-work-index",
+          "--fused-work-tick-read",
+          "--durable-tick-parallelism",
+          "8",
+          "--world-size",
+          "4096",
+          "--chunk-size",
+          "16",
+          "--tick-hz",
+          "20",
+          "--tick-sample-ms",
+          "250",
+          "--min-worker-tick-hz",
+          "18",
+          "--seed",
+          "42",
+          "--timeout",
+          "600",
+          "--slg-distribution",
+          "zoom",
+          "--etcd-sample-ms",
+          "2000",
+          "--process-sample-ms",
+          "2000",
+          "--event-work-marker-delta",
+          "--event-timer-work-cache",
+          "--event-settled-work-cache",
+          "--durable-event-timer-transfer",
+          "--durable-event-timer-activation",
+          "--event-work-marker-watch",
+          "--event-anchored-plans",
+          "--event-deadline-work-index",
+          "--durable-sticky-ownership",
+          "--etcd-retention-seconds",
+          "30",
+          "--etcd-quota-backend-bytes",
+          "6442450944"
+        ]
+      },
+      "slg-20hz-8": {
+        "profile": "slg",
+        "tick_hz": 20,
+        "workers": 8,
+        "duration_seconds": 180,
+        "round_seconds": 60,
+        "argv": [
+          "--output",
+          "/evidence/capacity",
+          "--scenarios",
+          "slg",
+          "--workers",
+          "8",
+          "--etcd-members",
+          "3",
+          "--etcd-wal-root",
+          "/bench-wal",
+          "--entities",
+          "11000",
+          "--observers",
+          "5000",
+          "--movers",
+          "1000",
+          "--duration",
+          "180s",
+          "--round-interval",
+          "60s",
+          "--max-bot-start-lag-ms",
+          "250",
+          "--batch-aoi",
+          "--revisioned-work-index",
+          "--fused-work-tick-read",
+          "--durable-tick-parallelism",
+          "8",
+          "--world-size",
+          "4096",
+          "--chunk-size",
+          "16",
+          "--tick-hz",
+          "20",
+          "--tick-sample-ms",
+          "250",
+          "--min-worker-tick-hz",
+          "18",
+          "--seed",
+          "42",
+          "--timeout",
+          "600",
+          "--slg-distribution",
+          "zoom",
+          "--etcd-sample-ms",
+          "2000",
+          "--process-sample-ms",
+          "2000",
+          "--event-work-marker-delta",
+          "--event-timer-work-cache",
+          "--event-settled-work-cache",
+          "--durable-event-timer-transfer",
+          "--durable-event-timer-activation",
+          "--event-work-marker-watch",
+          "--event-anchored-plans",
+          "--event-deadline-work-index",
+          "--durable-sticky-ownership",
+          "--etcd-retention-seconds",
+          "30",
+          "--etcd-quota-backend-bytes",
+          "6442450944"
+        ]
+      }
+    }
+  },
+  "trials": {
+    "mmo-20hz-1": {
+      "passed": true,
+      "issues": [],
+      "command_exit": 0,
+      "minimum_worker_success_hz": "18",
+      "slowest_worker_hz": "18.95883253116140605022329795",
+      "worker_sample_error": null,
+      "workers": {
+        "node-0": {
+          "covered_ns": 119785856870,
+          "coverage": "0.9982154739166666666666666667",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-0\",cell=\"cell-0\",incarnation=\"99cb4f7ed187296def29cfc94736673f\"} 1",
+          "attempts": 2271,
+          "failures": 0,
+          "successes": 2271,
+          "success_hz": "18.95883253116140605022329795",
+          "motion_rows_acknowledged": 574769,
+          "automatic_handoff_attempts_in_window": 0,
+          "automatic_handoff_attempts": 0,
+          "motion_markers": {
+            "attempted_reads": 2267,
+            "proved_reads": 2267,
+            "fallback_reads": 0,
+            "changed_rows": 324,
+            "full_rows": 20000
+          },
+          "motion_prefetch": {
+            "attempted_reads": 2267,
+            "requested_rows": 145088,
+            "reused_rows": 145088
+          }
+        }
+      },
+      "schedule": {
+        "round_interval_ns": 5000000000,
+        "duration_requested_ns": 120000000000,
+        "rounds_requested": 24,
+        "rounds_completed": 24,
+        "started": 24,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 8515458,
+        "max_allowed_start_lag_ms": 250,
+        "failures": [],
+        "expected_input_attempts": 6144,
+        "input_attempts": 6144
+      },
+      "operations": {
+        "input": {
+          "attempts": 6144,
+          "errors": 0,
+          "successful_per_second": "51.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 43163797,
+            "p95": 71404435,
+            "p99": 124360559,
+            "p99_9": 159592418,
+            "max": 169558705
+          }
+        },
+        "observation_frame": {
+          "attempts": 24,
+          "errors": 0,
+          "successful_per_second": "0.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 25320115,
+            "p95": 41400408,
+            "p99": 65596806,
+            "p99_9": 65596806,
+            "max": 65596806
+          }
+        },
+        "observe": {
+          "attempts": 6144,
+          "errors": 0,
+          "successful_per_second": "51.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 4000,
+            "p95": 764881,
+            "p99": 4990852,
+            "p99_9": 7887062,
+            "max": 9289365
+          }
+        },
+        "profile_tick": {
+          "attempts": 24,
+          "errors": 0,
+          "successful_per_second": "0.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 1333,
+            "p95": 3459,
+            "p99": 7666,
+            "p99_9": 7666,
+            "max": 7666
+          }
+        }
+      },
+      "runtime": {
+        "heap_alloc_bytes": 10587784,
+        "heap_in_use_bytes": 12214272,
+        "allocated_bytes": 529070680,
+        "allocations": 2197837,
+        "gc_cycles": 167,
+        "gc_pause_ns": 93528255,
+        "go_user_cpu_seconds": "3.0326251530000006"
+      },
+      "http": {
+        "requests": 12312,
+        "request_payload_bytes": 1793050,
+        "response_payload_bytes": 20541957,
+        "payload_bytes_per_second": "186125.05833333332"
+      },
+      "arrivals": 0,
+      "marches_pending": 0,
+      "setup": {
+        "attempts": 5001,
+        "errors": 0,
+        "successful_per_second": "207.94599464170432",
+        "error_rate": 0,
+        "elapsed_ns": 24049513474,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": "0.041580882751790504",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 2091709,
+              "p95": 2091709,
+              "p99": 2091709,
+              "p99_9": 2091709,
+              "max": 2091709
+            }
+          },
+          "join_player": {
+            "attempts": 256,
+            "errors": 0,
+            "successful_per_second": "10.64470598445837",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 3838286,
+              "p95": 6443173,
+              "p99": 8058831,
+              "p99_9": 11083018,
+              "max": 11083018
+            }
+          },
+          "spawn_npc": {
+            "attempts": 4744,
+            "errors": 0,
+            "successful_per_second": "197.25970777449416",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4307463,
+              "p95": 8685177,
+              "p99": 11715156,
+              "p99_9": 18762591,
+              "max": 26936091
+            }
+          }
+        }
+      },
+      "voters": {
+        "cluster_id": "f698a49d506ded99",
+        "members": {
+          "capacity-0": {
+            "member_id": "e825143e54c888ca",
+            "voters": {
+              "2a8b6ab85f619446": "http://127.0.0.1:59759",
+              "b5acccc7bdbd05b3": "http://127.0.0.1:38379",
+              "e825143e54c888ca": "http://127.0.0.1:41365"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-fsoce11o/capacity-0",
+            "data_dir": "/bench-data/dwe-capacity-rzj5zsn1/capacity-0",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          },
+          "capacity-1": {
+            "member_id": "2a8b6ab85f619446",
+            "voters": {
+              "2a8b6ab85f619446": "http://127.0.0.1:59759",
+              "b5acccc7bdbd05b3": "http://127.0.0.1:38379",
+              "e825143e54c888ca": "http://127.0.0.1:41365"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-fsoce11o/capacity-1",
+            "data_dir": "/bench-data/dwe-capacity-rzj5zsn1/capacity-1",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          },
+          "capacity-2": {
+            "member_id": "b5acccc7bdbd05b3",
+            "voters": {
+              "2a8b6ab85f619446": "http://127.0.0.1:59759",
+              "b5acccc7bdbd05b3": "http://127.0.0.1:38379",
+              "e825143e54c888ca": "http://127.0.0.1:41365"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-fsoce11o/capacity-2",
+            "data_dir": "/bench-data/dwe-capacity-rzj5zsn1/capacity-2",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          }
+        }
+      },
+      "mounts": {
+        "wal_mount": "/bench-wal",
+        "backend_mount": "/bench-data",
+        "wal_fs": "btrfs",
+        "backend_fs": "btrfs",
+        "wal_bytes": 220788162560,
+        "backend_bytes": 220788162560,
+        "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+        "system": "Linux",
+        "machine": "aarch64",
+        "python_version": "3.13.18",
+        "gomaxprocs": "4",
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+      },
+      "sha256": {
+        "report.json": "0c64c9f9269316b6e3a7075bb5f5031bba0305a823b36193235ecebeee87fb99",
+        "bot-schedule.json": "9a1a8e80adb7a29311d5411d3f4cdba828e7e6dc5854fd71f70a0d6086a21353",
+        "worker-ticks.jsonl": "35bd7efc8aadc09b2b04c05c9729ad7f33afb6c487d00cb01d16129967abb482",
+        "resource-samples.jsonl": "852aeee07af28968610e25d0d0eb095b5188fa115ff9da6e7b4c6e6796d75f62",
+        "command.json": "5e727219ad002c4a8d849b3a9ce5b68d3868a224751e2bf757257ddccfc2df3b",
+        "storage-layout.json": "a3be381c41d4070faccd3e0257006edd811c73a0c6af345a67cc98c11bb4db62"
+      }
+    },
+    "mmo-20hz-2": {
+      "passed": true,
+      "issues": [],
+      "command_exit": 0,
+      "minimum_worker_success_hz": "18",
+      "slowest_worker_hz": "19.88794476386638169715724391",
+      "worker_sample_error": null,
+      "workers": {
+        "node-0": {
+          "covered_ns": 119670485224,
+          "coverage": "0.9972540435333333333333333333",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-0\",cell=\"cell-0\",incarnation=\"9ab258b3966104208be2cbe81d0adbf0\"} 1",
+          "attempts": 2380,
+          "failures": 0,
+          "successes": 2380,
+          "success_hz": "19.88794476386638169715724391",
+          "motion_rows_acknowledged": 335779,
+          "automatic_handoff_attempts_in_window": 0,
+          "automatic_handoff_attempts": 0,
+          "motion_markers": {
+            "attempted_reads": 2379,
+            "proved_reads": 2379,
+            "fallback_reads": 0,
+            "changed_rows": 110,
+            "full_rows": 5082
+          },
+          "motion_prefetch": {
+            "attempted_reads": 2379,
+            "requested_rows": 152256,
+            "reused_rows": 152256
+          }
+        },
+        "node-1": {
+          "covered_ns": 119670399369,
+          "coverage": "0.997253328075",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-1\",cell=\"cell-1\",incarnation=\"01b7ad81eca3ac282258eccab1a6264a\"} 1",
+          "attempts": 2382,
+          "failures": 0,
+          "successes": 2382,
+          "success_hz": "19.90467160266739127873830034",
+          "motion_rows_acknowledged": 267535,
+          "automatic_handoff_attempts_in_window": 0,
+          "automatic_handoff_attempts": 0,
+          "motion_markers": {
+            "attempted_reads": 2376,
+            "proved_reads": 2376,
+            "fallback_reads": 0,
+            "changed_rows": 119,
+            "full_rows": 12295
+          },
+          "motion_prefetch": {
+            "attempted_reads": 2376,
+            "requested_rows": 152064,
+            "reused_rows": 152064
+          }
+        }
+      },
+      "schedule": {
+        "round_interval_ns": 5000000000,
+        "duration_requested_ns": 120000000000,
+        "rounds_requested": 24,
+        "rounds_completed": 24,
+        "started": 24,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 8429330,
+        "max_allowed_start_lag_ms": 250,
+        "failures": [],
+        "expected_input_attempts": 6144,
+        "input_attempts": 6144
+      },
+      "operations": {
+        "input": {
+          "attempts": 6144,
+          "errors": 0,
+          "successful_per_second": "51.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 19832595,
+            "p95": 49194755,
+            "p99": 68095803,
+            "p99_9": 112025104,
+            "max": 123575136
+          }
+        },
+        "observation_frame": {
+          "attempts": 24,
+          "errors": 0,
+          "successful_per_second": "0.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 29720330,
+            "p95": 43095838,
+            "p99": 60131122,
+            "p99_9": 60131122,
+            "max": 60131122
+          }
+        },
+        "observe": {
+          "attempts": 6144,
+          "errors": 0,
+          "successful_per_second": "51.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 3458,
+            "p95": 642255,
+            "p99": 4491489,
+            "p99_9": 6522420,
+            "max": 9256105
+          }
+        },
+        "profile_tick": {
+          "attempts": 24,
+          "errors": 0,
+          "successful_per_second": "0.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 1292,
+            "p95": 5042,
+            "p99": 14417,
+            "p99_9": 14417,
+            "max": 14417
+          }
+        }
+      },
+      "runtime": {
+        "heap_alloc_bytes": 4808008,
+        "heap_in_use_bytes": 6791168,
+        "allocated_bytes": 529440032,
+        "allocations": 2192348,
+        "gc_cycles": 164,
+        "gc_pause_ns": 65778711,
+        "go_user_cpu_seconds": "2.8543381620000003"
+      },
+      "http": {
+        "requests": 12312,
+        "request_payload_bytes": 1793050,
+        "response_payload_bytes": 20542076,
+        "payload_bytes_per_second": "186126.05"
+      },
+      "arrivals": 0,
+      "marches_pending": 0,
+      "setup": {
+        "attempts": 5001,
+        "errors": 0,
+        "successful_per_second": "184.5729475514999",
+        "error_rate": 0,
+        "elapsed_ns": 27094978253,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": "0.03690720806868625",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4468035,
+              "p95": 4468035,
+              "p99": 4468035,
+              "p99_9": 4468035,
+              "max": 4468035
+            }
+          },
+          "join_player": {
+            "attempts": 256,
+            "errors": 0,
+            "successful_per_second": "9.44824526558368",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 5912255,
+              "p95": 16054126,
+              "p99": 42542584,
+              "p99_9": 55115516,
+              "max": 55115516
+            }
+          },
+          "spawn_npc": {
+            "attempts": 4744,
+            "errors": 0,
+            "successful_per_second": "175.08779507784755",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4646911,
+              "p95": 9152113,
+              "p99": 12182554,
+              "p99_9": 19738113,
+              "max": 279171148
+            }
+          }
+        }
+      },
+      "voters": {
+        "cluster_id": "ec8944bcca18706c",
+        "members": {
+          "capacity-0": {
+            "member_id": "8c8f1525e905a08f",
+            "voters": {
+              "8c8f1525e905a08f": "http://127.0.0.1:44691",
+              "a5249e11ef3bfbba": "http://127.0.0.1:49539",
+              "f02ef74502528e5e": "http://127.0.0.1:39003"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-p3gkj7iq/capacity-0",
+            "data_dir": "/bench-data/dwe-capacity-3c4g4dp6/capacity-0",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          },
+          "capacity-1": {
+            "member_id": "a5249e11ef3bfbba",
+            "voters": {
+              "8c8f1525e905a08f": "http://127.0.0.1:44691",
+              "a5249e11ef3bfbba": "http://127.0.0.1:49539",
+              "f02ef74502528e5e": "http://127.0.0.1:39003"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-p3gkj7iq/capacity-1",
+            "data_dir": "/bench-data/dwe-capacity-3c4g4dp6/capacity-1",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          },
+          "capacity-2": {
+            "member_id": "f02ef74502528e5e",
+            "voters": {
+              "8c8f1525e905a08f": "http://127.0.0.1:44691",
+              "a5249e11ef3bfbba": "http://127.0.0.1:49539",
+              "f02ef74502528e5e": "http://127.0.0.1:39003"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-p3gkj7iq/capacity-2",
+            "data_dir": "/bench-data/dwe-capacity-3c4g4dp6/capacity-2",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          }
+        }
+      },
+      "mounts": {
+        "wal_mount": "/bench-wal",
+        "backend_mount": "/bench-data",
+        "wal_fs": "btrfs",
+        "backend_fs": "btrfs",
+        "wal_bytes": 220653944832,
+        "backend_bytes": 220653944832,
+        "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+        "system": "Linux",
+        "machine": "aarch64",
+        "python_version": "3.13.18",
+        "gomaxprocs": "4",
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+      },
+      "sha256": {
+        "report.json": "dd9721f8f5293d697a96053c82cbe05d03db0e7d693303c7fd445bb4f4a6740f",
+        "bot-schedule.json": "0922f1096a9c4bca186761c14c6e021b459e82ffe4c01e07d64c100e4723b767",
+        "worker-ticks.jsonl": "e7410244d49ff03bbfb296fb91213c91369bb14da290d0908f0f7d74ff3b8a1b",
+        "resource-samples.jsonl": "8fb1b8fdf904a62c990e2ce2dc873a8f20aaca84864d1cb8bc0c10a83d729053",
+        "command.json": "52de015e4af9f8eea767a58d6b92ce4bee012f922cec45153df98c68e4ff6417",
+        "storage-layout.json": "e489d42b693b1416e8189d47d00fbe6f3ea3ea81258494624cc6f12714be292d"
+      }
+    },
+    "mmo-20hz-4": {
+      "passed": true,
+      "issues": [],
+      "command_exit": 0,
+      "minimum_worker_success_hz": "18",
+      "slowest_worker_hz": "19.83194280566896310557923417",
+      "worker_sample_error": null,
+      "workers": {
+        "node-0": {
+          "covered_ns": 119756295350,
+          "coverage": "0.9979691279166666666666666667",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-0\",cell=\"cell-0\",incarnation=\"48572b258dcf7cfc8f4ab4c165171cd1\"} 1",
+          "attempts": 2375,
+          "failures": 0,
+          "successes": 2375,
+          "success_hz": "19.83194280566896310557923417",
+          "motion_rows_acknowledged": 176461,
+          "automatic_handoff_attempts_in_window": 0,
+          "automatic_handoff_attempts": 0,
+          "motion_markers": {
+            "attempted_reads": 0,
+            "proved_reads": 0,
+            "fallback_reads": 0,
+            "changed_rows": 0,
+            "full_rows": 0
+          },
+          "motion_prefetch": {
+            "attempted_reads": 0,
+            "requested_rows": 0,
+            "reused_rows": 0
+          }
+        },
+        "node-1": {
+          "covered_ns": 119756557602,
+          "coverage": "0.99797131335",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-1\",cell=\"cell-1\",incarnation=\"0f1bcf67d68c282484c52059a36980f4\"} 1",
+          "attempts": 2377,
+          "failures": 0,
+          "successes": 2377,
+          "success_hz": "19.84859992301835169111410143",
+          "motion_rows_acknowledged": 158549,
+          "automatic_handoff_attempts_in_window": 0,
+          "automatic_handoff_attempts": 0,
+          "motion_markers": {
+            "attempted_reads": 0,
+            "proved_reads": 0,
+            "fallback_reads": 0,
+            "changed_rows": 0,
+            "full_rows": 0
+          },
+          "motion_prefetch": {
+            "attempted_reads": 0,
+            "requested_rows": 0,
+            "reused_rows": 0
+          }
+        },
+        "node-2": {
+          "covered_ns": 119756728729,
+          "coverage": "0.9979727394083333333333333333",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-2\",cell=\"cell-2\",incarnation=\"260cba71caff0db862b5241151cc1c77\"} 1",
+          "attempts": 2377,
+          "failures": 0,
+          "successes": 2377,
+          "success_hz": "19.84857156025832078989068693",
+          "motion_rows_acknowledged": 133330,
+          "automatic_handoff_attempts_in_window": 0,
+          "automatic_handoff_attempts": 0,
+          "motion_markers": {
+            "attempted_reads": 0,
+            "proved_reads": 0,
+            "fallback_reads": 0,
+            "changed_rows": 0,
+            "full_rows": 0
+          },
+          "motion_prefetch": {
+            "attempted_reads": 0,
+            "requested_rows": 0,
+            "reused_rows": 0
+          }
+        },
+        "node-3": {
+          "covered_ns": 119756865583,
+          "coverage": "0.9979738798583333333333333333",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-3\",cell=\"cell-3\",incarnation=\"7c4b3c94b8b9001bd29b0f7e6e7060c8\"} 1",
+          "attempts": 2379,
+          "failures": 0,
+          "successes": 2379,
+          "success_hz": "19.86524938189188244329068347",
+          "motion_rows_acknowledged": 133743,
+          "automatic_handoff_attempts_in_window": 0,
+          "automatic_handoff_attempts": 0,
+          "motion_markers": {
+            "attempted_reads": 0,
+            "proved_reads": 0,
+            "fallback_reads": 0,
+            "changed_rows": 0,
+            "full_rows": 0
+          },
+          "motion_prefetch": {
+            "attempted_reads": 0,
+            "requested_rows": 0,
+            "reused_rows": 0
+          }
+        }
+      },
+      "schedule": {
+        "round_interval_ns": 5000000000,
+        "duration_requested_ns": 120000000000,
+        "rounds_requested": 24,
+        "rounds_completed": 24,
+        "started": 24,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 3978326,
+        "max_allowed_start_lag_ms": 250,
+        "failures": [],
+        "expected_input_attempts": 6144,
+        "input_attempts": 6144
+      },
+      "operations": {
+        "input": {
+          "attempts": 6144,
+          "errors": 0,
+          "successful_per_second": "51.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 17463845,
+            "p95": 46124167,
+            "p99": 72692352,
+            "p99_9": 162773424,
+            "max": 208252880
+          }
+        },
+        "observation_frame": {
+          "attempts": 24,
+          "errors": 0,
+          "successful_per_second": "0.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 34526396,
+            "p95": 53595749,
+            "p99": 66575570,
+            "p99_9": 66575570,
+            "max": 66575570
+          }
+        },
+        "observe": {
+          "attempts": 6144,
+          "errors": 0,
+          "successful_per_second": "51.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 3291,
+            "p95": 578961,
+            "p99": 3028058,
+            "p99_9": 5001111,
+            "max": 8607547
+          }
+        },
+        "profile_tick": {
+          "attempts": 24,
+          "errors": 0,
+          "successful_per_second": "0.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 1375,
+            "p95": 1792,
+            "p99": 1792,
+            "p99_9": 1792,
+            "max": 1792
+          }
+        }
+      },
+      "runtime": {
+        "heap_alloc_bytes": 9486440,
+        "heap_in_use_bytes": 11280384,
+        "allocated_bytes": 529824320,
+        "allocations": 2198986,
+        "gc_cycles": 174,
+        "gc_pause_ns": 86604015,
+        "go_user_cpu_seconds": "2.9178744219999997"
+      },
+      "http": {
+        "requests": 12312,
+        "request_payload_bytes": 1793050,
+        "response_payload_bytes": 20541900,
+        "payload_bytes_per_second": "186124.58333333334"
+      },
+      "arrivals": 0,
+      "marches_pending": 0,
+      "setup": {
+        "attempts": 5001,
+        "errors": 0,
+        "successful_per_second": "198.05951145728903",
+        "error_rate": 0,
+        "elapsed_ns": 25249986548,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": "0.03960398149515878",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 1366968,
+              "p95": 1366968,
+              "p99": 1366968,
+              "p99_9": 1366968,
+              "max": 1366968
+            }
+          },
+          "join_player": {
+            "attempts": 256,
+            "errors": 0,
+            "successful_per_second": "10.138619262760647",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 3980611,
+              "p95": 6283627,
+              "p99": 8144556,
+              "p99_9": 9061479,
+              "max": 9061479
+            }
+          },
+          "spawn_npc": {
+            "attempts": 4744,
+            "errors": 0,
+            "successful_per_second": "187.88128821303323",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4552358,
+              "p95": 9040757,
+              "p99": 12446318,
+              "p99_9": 32369259,
+              "max": 130872168
+            }
+          }
+        }
+      },
+      "voters": {
+        "cluster_id": "b0777ce34c3c564",
+        "members": {
+          "capacity-0": {
+            "member_id": "ac64079b6fe1b98c",
+            "voters": {
+              "23e56529f84b8f11": "http://127.0.0.1:41019",
+              "9d4ccbd8b35154b1": "http://127.0.0.1:46713",
+              "ac64079b6fe1b98c": "http://127.0.0.1:53315"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-gj4cfn4n/capacity-0",
+            "data_dir": "/bench-data/dwe-capacity-5wet0l_8/capacity-0",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          },
+          "capacity-1": {
+            "member_id": "9d4ccbd8b35154b1",
+            "voters": {
+              "23e56529f84b8f11": "http://127.0.0.1:41019",
+              "9d4ccbd8b35154b1": "http://127.0.0.1:46713",
+              "ac64079b6fe1b98c": "http://127.0.0.1:53315"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-gj4cfn4n/capacity-1",
+            "data_dir": "/bench-data/dwe-capacity-5wet0l_8/capacity-1",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          },
+          "capacity-2": {
+            "member_id": "23e56529f84b8f11",
+            "voters": {
+              "23e56529f84b8f11": "http://127.0.0.1:41019",
+              "9d4ccbd8b35154b1": "http://127.0.0.1:46713",
+              "ac64079b6fe1b98c": "http://127.0.0.1:53315"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-gj4cfn4n/capacity-2",
+            "data_dir": "/bench-data/dwe-capacity-5wet0l_8/capacity-2",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          }
+        }
+      },
+      "mounts": {
+        "wal_mount": "/bench-wal",
+        "backend_mount": "/bench-data",
+        "wal_fs": "btrfs",
+        "backend_fs": "btrfs",
+        "wal_bytes": 220653944832,
+        "backend_bytes": 220653944832,
+        "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+        "system": "Linux",
+        "machine": "aarch64",
+        "python_version": "3.13.18",
+        "gomaxprocs": "4",
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+      },
+      "sha256": {
+        "report.json": "94ad30c6350aec5b278dae873b0ccbb43f17637768817af99f0fb4d8a855b1d3",
+        "bot-schedule.json": "ed4a1c003ac1918ed2a56d554ee2a6f8d3194ddec07d655b4165269cfbc15f8c",
+        "worker-ticks.jsonl": "18e20754688436a585634901a7ddad75305e72e240302eaf4d87257bda971100",
+        "resource-samples.jsonl": "ab153147065e160cd0db274adfe83b48e6a2fb206ea61176d08fa360db47cbaf",
+        "command.json": "33fb3bcc89666b77df57d5bb4e8d3dc57b2a0a6a447d36dfcf1b2a1c1e92b841",
+        "storage-layout.json": "e489d42b693b1416e8189d47d00fbe6f3ea3ea81258494624cc6f12714be292d"
+      }
+    },
+    "mmo-20hz-8": {
+      "passed": true,
+      "issues": [],
+      "command_exit": 0,
+      "minimum_worker_success_hz": "18",
+      "slowest_worker_hz": "19.83697170191387882671652932",
+      "worker_sample_error": null,
+      "workers": {
+        "node-0": {
+          "covered_ns": 119675496881,
+          "coverage": "0.9972958073416666666666666667",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-0\",cell=\"cell-0\",incarnation=\"877d774b8c361cc6f99f5e8ae91570bd\"} 1",
+          "attempts": 2377,
+          "failures": 0,
+          "successes": 2377,
+          "success_hz": "19.86204412724171307299240926",
+          "motion_rows_acknowledged": 84165,
+          "automatic_handoff_attempts_in_window": 0,
+          "automatic_handoff_attempts": 0,
+          "motion_markers": {
+            "attempted_reads": 0,
+            "proved_reads": 0,
+            "fallback_reads": 0,
+            "changed_rows": 0,
+            "full_rows": 0
+          },
+          "motion_prefetch": {
+            "attempted_reads": 0,
+            "requested_rows": 0,
+            "reused_rows": 0
+          }
+        },
+        "node-1": {
+          "covered_ns": 119675445503,
+          "coverage": "0.9972953791916666666666666667",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-1\",cell=\"cell-1\",incarnation=\"35267c2c599abb7d2a12c0d622f08483\"} 1",
+          "attempts": 2378,
+          "failures": 0,
+          "successes": 2378,
+          "success_hz": "19.87040858720169773037021957",
+          "motion_rows_acknowledged": 92494,
+          "automatic_handoff_attempts_in_window": 0,
+          "automatic_handoff_attempts": 0,
+          "motion_markers": {
+            "attempted_reads": 0,
+            "proved_reads": 0,
+            "fallback_reads": 0,
+            "changed_rows": 0,
+            "full_rows": 0
+          },
+          "motion_prefetch": {
+            "attempted_reads": 0,
+            "requested_rows": 0,
+            "reused_rows": 0
+          }
+        },
+        "node-2": {
+          "covered_ns": 119675524857,
+          "coverage": "0.997296040475",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-2\",cell=\"cell-2\",incarnation=\"d5db20779648bd9fe3801cdb101e2c3f\"} 1",
+          "attempts": 2374,
+          "failures": 0,
+          "successes": 2374,
+          "success_hz": "19.83697170191387882671652932",
+          "motion_rows_acknowledged": 99142,
+          "automatic_handoff_attempts_in_window": 0,
+          "automatic_handoff_attempts": 0,
+          "motion_markers": {
+            "attempted_reads": 0,
+            "proved_reads": 0,
+            "fallback_reads": 0,
+            "changed_rows": 0,
+            "full_rows": 0
+          },
+          "motion_prefetch": {
+            "attempted_reads": 0,
+            "requested_rows": 0,
+            "reused_rows": 0
+          }
+        },
+        "node-3": {
+          "covered_ns": 119675577122,
+          "coverage": "0.9972964760166666666666666667",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-3\",cell=\"cell-3\",incarnation=\"48a15cdba9d39c5fe8c9019993d76d0b\"} 1",
+          "attempts": 2378,
+          "failures": 0,
+          "successes": 2378,
+          "success_hz": "19.87038673375949395657680211",
+          "motion_rows_acknowledged": 59358,
+          "automatic_handoff_attempts_in_window": 0,
+          "automatic_handoff_attempts": 0,
+          "motion_markers": {
+            "attempted_reads": 0,
+            "proved_reads": 0,
+            "fallback_reads": 0,
+            "changed_rows": 0,
+            "full_rows": 0
+          },
+          "motion_prefetch": {
+            "attempted_reads": 0,
+            "requested_rows": 0,
+            "reused_rows": 0
+          }
+        },
+        "node-4": {
+          "covered_ns": 119675629564,
+          "coverage": "0.9972969130333333333333333333",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-4\",cell=\"cell-4\",incarnation=\"9c88833aa8d52362d0781e4de14fea27\"} 1",
+          "attempts": 2377,
+          "failures": 0,
+          "successes": 2377,
+          "success_hz": "19.86202210642084473170927367",
+          "motion_rows_acknowledged": 46933,
+          "automatic_handoff_attempts_in_window": 0,
+          "automatic_handoff_attempts": 0,
+          "motion_markers": {
+            "attempted_reads": 0,
+            "proved_reads": 0,
+            "fallback_reads": 0,
+            "changed_rows": 0,
+            "full_rows": 0
+          },
+          "motion_prefetch": {
+            "attempted_reads": 0,
+            "requested_rows": 0,
+            "reused_rows": 0
+          }
+        },
+        "node-5": {
+          "covered_ns": 119676072063,
+          "coverage": "0.997300600525",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-5\",cell=\"cell-5\",incarnation=\"fbae3084d601a4c9d52db084141409d1\"} 1",
+          "attempts": 2376,
+          "failures": 0,
+          "successes": 2376,
+          "success_hz": "19.85359277792158531900127976",
+          "motion_rows_acknowledged": 86389,
+          "automatic_handoff_attempts_in_window": 0,
+          "automatic_handoff_attempts": 0,
+          "motion_markers": {
+            "attempted_reads": 0,
+            "proved_reads": 0,
+            "fallback_reads": 0,
+            "changed_rows": 0,
+            "full_rows": 0
+          },
+          "motion_prefetch": {
+            "attempted_reads": 0,
+            "requested_rows": 0,
+            "reused_rows": 0
+          }
+        },
+        "node-6": {
+          "covered_ns": 119676516309,
+          "coverage": "0.997304302575",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-6\",cell=\"cell-6\",incarnation=\"82d2caa785b4975a38d75d474a620896\"} 1",
+          "attempts": 2383,
+          "failures": 0,
+          "successes": 2383,
+          "success_hz": "19.91201008765319407288864451",
+          "motion_rows_acknowledged": 59430,
+          "automatic_handoff_attempts_in_window": 0,
+          "automatic_handoff_attempts": 0,
+          "motion_markers": {
+            "attempted_reads": 0,
+            "proved_reads": 0,
+            "fallback_reads": 0,
+            "changed_rows": 0,
+            "full_rows": 0
+          },
+          "motion_prefetch": {
+            "attempted_reads": 0,
+            "requested_rows": 0,
+            "reused_rows": 0
+          }
+        },
+        "node-7": {
+          "covered_ns": 119675978930,
+          "coverage": "0.9972998244166666666666666667",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-7\",cell=\"cell-7\",incarnation=\"f9c8a67eea5bb786c814ee02491582fd\"} 1",
+          "attempts": 2379,
+          "failures": 0,
+          "successes": 2379,
+          "success_hz": "19.87867591533558554865459666",
+          "motion_rows_acknowledged": 74391,
+          "automatic_handoff_attempts_in_window": 0,
+          "automatic_handoff_attempts": 0,
+          "motion_markers": {
+            "attempted_reads": 0,
+            "proved_reads": 0,
+            "fallback_reads": 0,
+            "changed_rows": 0,
+            "full_rows": 0
+          },
+          "motion_prefetch": {
+            "attempted_reads": 0,
+            "requested_rows": 0,
+            "reused_rows": 0
+          }
+        }
+      },
+      "schedule": {
+        "round_interval_ns": 5000000000,
+        "duration_requested_ns": 120000000000,
+        "rounds_requested": 24,
+        "rounds_completed": 24,
+        "started": 24,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 5762736,
+        "max_allowed_start_lag_ms": 250,
+        "failures": [],
+        "expected_input_attempts": 6144,
+        "input_attempts": 6144
+      },
+      "operations": {
+        "input": {
+          "attempts": 6144,
+          "errors": 0,
+          "successful_per_second": "51.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 20591779,
+            "p95": 49542310,
+            "p99": 68466871,
+            "p99_9": 149502311,
+            "max": 169451960
+          }
+        },
+        "observation_frame": {
+          "attempts": 24,
+          "errors": 0,
+          "successful_per_second": "0.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 42047312,
+            "p95": 96065271,
+            "p99": 106816871,
+            "p99_9": 106816871,
+            "max": 106816871
+          }
+        },
+        "observe": {
+          "attempts": 6144,
+          "errors": 0,
+          "successful_per_second": "51.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 3541,
+            "p95": 728254,
+            "p99": 4217065,
+            "p99_9": 9421218,
+            "max": 9852220
+          }
+        },
+        "profile_tick": {
+          "attempts": 24,
+          "errors": 0,
+          "successful_per_second": "0.2",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 1416,
+            "p95": 5000,
+            "p99": 5750,
+            "p99_9": 5750,
+            "max": 5750
+          }
+        }
+      },
+      "runtime": {
+        "heap_alloc_bytes": 9272424,
+        "heap_in_use_bytes": 11395072,
+        "allocated_bytes": 530096824,
+        "allocations": 2202359,
+        "gc_cycles": 172,
+        "gc_pause_ns": 72248643,
+        "go_user_cpu_seconds": "3.198604316"
+      },
+      "http": {
+        "requests": 12312,
+        "request_payload_bytes": 1793050,
+        "response_payload_bytes": 20542590,
+        "payload_bytes_per_second": "186130.33333333334"
+      },
+      "arrivals": 0,
+      "marches_pending": 0,
+      "setup": {
+        "attempts": 5001,
+        "errors": 0,
+        "successful_per_second": "200.1813752536974",
+        "error_rate": 0,
+        "elapsed_ns": 24982344105,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": "0.040028269396860106",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 1339840,
+              "p95": 1339840,
+              "p99": 1339840,
+              "p99_9": 1339840,
+              "max": 1339840
+            }
+          },
+          "join_player": {
+            "attempts": 256,
+            "errors": 0,
+            "successful_per_second": "10.247236965596187",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4026313,
+              "p95": 7211039,
+              "p99": 9436218,
+              "p99_9": 12430776,
+              "max": 12430776
+            }
+          },
+          "spawn_npc": {
+            "attempts": 4744,
+            "errors": 0,
+            "successful_per_second": "189.89411001870437",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4563025,
+              "p95": 8803423,
+              "p99": 11869647,
+              "p99_9": 18287891,
+              "max": 25097387
+            }
+          }
+        }
+      },
+      "voters": {
+        "cluster_id": "81e595dca419724d",
+        "members": {
+          "capacity-0": {
+            "member_id": "5503c49212c00c6d",
+            "voters": {
+              "44d32a8cdc7dc4a5": "http://127.0.0.1:45023",
+              "51c68d70a286ecee": "http://127.0.0.1:41069",
+              "5503c49212c00c6d": "http://127.0.0.1:42135"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-ci4hxbg0/capacity-0",
+            "data_dir": "/bench-data/dwe-capacity-b76cax6e/capacity-0",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": [
+              "2026/11/30 15:37:17 ERROR: Failed to write response: write tcp 127.0.0.1:37459->127.0.0.1:44832: write: broken pipe",
+              "2026/11/30 15:37:17 ERROR: Failed to write response: write tcp 127.0.0.1:37459->127.0.0.1:44832: write: broken pipe"
+            ]
+          },
+          "capacity-1": {
+            "member_id": "44d32a8cdc7dc4a5",
+            "voters": {
+              "44d32a8cdc7dc4a5": "http://127.0.0.1:45023",
+              "51c68d70a286ecee": "http://127.0.0.1:41069",
+              "5503c49212c00c6d": "http://127.0.0.1:42135"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-ci4hxbg0/capacity-1",
+            "data_dir": "/bench-data/dwe-capacity-b76cax6e/capacity-1",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          },
+          "capacity-2": {
+            "member_id": "51c68d70a286ecee",
+            "voters": {
+              "44d32a8cdc7dc4a5": "http://127.0.0.1:45023",
+              "51c68d70a286ecee": "http://127.0.0.1:41069",
+              "5503c49212c00c6d": "http://127.0.0.1:42135"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-ci4hxbg0/capacity-2",
+            "data_dir": "/bench-data/dwe-capacity-b76cax6e/capacity-2",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          }
+        }
+      },
+      "mounts": {
+        "wal_mount": "/bench-wal",
+        "backend_mount": "/bench-data",
+        "wal_fs": "btrfs",
+        "backend_fs": "btrfs",
+        "wal_bytes": 220721053696,
+        "backend_bytes": 220721053696,
+        "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+        "system": "Linux",
+        "machine": "aarch64",
+        "python_version": "3.13.18",
+        "gomaxprocs": "4",
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+      },
+      "sha256": {
+        "report.json": "84534a41d6d77173304bc5c519949bbf302015efe01553f614c795d28ad4eb58",
+        "bot-schedule.json": "d3b3054d3653d66cd8c7a030b1dcb79314b1a27dcf6ad627557399217af28e1e",
+        "worker-ticks.jsonl": "94b11ba688afc9a1a3fd15f7a3cf7849597e5579ea65ae683e82a450a213d2b8",
+        "resource-samples.jsonl": "d2df3c7c4f09f762a391ec30b8bb8a73d98b73f04a807a4cf47168bef6a5d2a3",
+        "command.json": "579d21d5e282257c62a85371a059ebddb7664c7edaf78c967a2950e3334a5ef8",
+        "storage-layout.json": "8d3465fd38c57ed9829c41e64d6d7a51fab9fece8ef03ce63a4256ce7d024d0e"
+      }
+    },
+    "slg-20hz-1": {
+      "passed": true,
+      "issues": [],
+      "command_exit": 0,
+      "minimum_worker_success_hz": "18",
+      "slowest_worker_hz": "19.99403464728580393813388467",
+      "worker_sample_error": null,
+      "workers": {
+        "node-0": {
+          "covered_ns": 179653584850,
+          "coverage": "0.9980754713888888888888888889",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-0\",cell=\"cell-0\",incarnation=\"50cf28f1ab24e75ffaf2164f3f5b3af6\"} 1",
+          "attempts": 3592,
+          "failures": 0,
+          "successes": 3592,
+          "success_hz": "19.99403464728580393813388467",
+          "motion_rows_acknowledged": 0
+        }
+      },
+      "schedule": {
+        "round_interval_ns": 60000000000,
+        "duration_requested_ns": 180000000000,
+        "rounds_requested": 3,
+        "rounds_completed": 3,
+        "started": 3,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 6229437,
+        "max_allowed_start_lag_ms": 250,
+        "failures": []
+      },
+      "operations": {
+        "arrival_poll": {
+          "attempts": 3000,
+          "errors": 0,
+          "successful_per_second": "16.666666666666668",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 259763,
+            "p95": 352795,
+            "p99": 2720349,
+            "p99_9": 4893465,
+            "max": 8224768
+          }
+        },
+        "camera_lod0": {
+          "attempts": 5000,
+          "errors": 0,
+          "successful_per_second": "27.77777777777778",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 291,
+            "p95": 833,
+            "p99": 1792,
+            "p99_9": 5291,
+            "max": 46209
+          }
+        },
+        "camera_lod1": {
+          "attempts": 5000,
+          "errors": 0,
+          "successful_per_second": "27.77777777777778",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 125,
+            "p95": 416,
+            "p99": 1292,
+            "p99_9": 3959,
+            "max": 41038
+          }
+        },
+        "camera_lod2": {
+          "attempts": 5000,
+          "errors": 0,
+          "successful_per_second": "27.77777777777778",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 2250,
+            "p95": 4125,
+            "p99": 6291,
+            "p99_9": 11000,
+            "max": 24042
+          }
+        },
+        "camera_snapshot": {
+          "attempts": 3,
+          "errors": 0,
+          "successful_per_second": "0.016666666666666666",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 35971612,
+            "p95": 37345214,
+            "p99": 37345214,
+            "p99_9": 37345214,
+            "max": 37345214
+          }
+        },
+        "march": {
+          "attempts": 1384,
+          "errors": 0,
+          "successful_per_second": "7.688888888888889",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 9128717,
+            "p95": 13760283,
+            "p99": 18647685,
+            "p99_9": 28986835,
+            "max": 33184960
+          }
+        }
+      },
+      "runtime": {
+        "heap_alloc_bytes": 13736256,
+        "heap_in_use_bytes": 15335424,
+        "allocated_bytes": 160025344,
+        "allocations": 1066382,
+        "gc_cycles": 43,
+        "gc_pause_ns": 24060928,
+        "go_user_cpu_seconds": "0.886867659"
+      },
+      "http": {
+        "requests": 5771,
+        "request_payload_bytes": 1990232,
+        "response_payload_bytes": 9591726,
+        "payload_bytes_per_second": "64344.21111111111"
+      },
+      "arrivals": 955,
+      "marches_pending": 429,
+      "setup": {
+        "attempts": 11001,
+        "errors": 0,
+        "successful_per_second": "206.29564587606",
+        "error_rate": 0,
+        "elapsed_ns": 53326379979,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": "0.018752444857382054",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 1452810,
+              "p95": 1452810,
+              "p99": 1452810,
+              "p99_9": 1452810,
+              "max": 1452810
+            }
+          },
+          "spawn_city": {
+            "attempts": 5000,
+            "errors": 0,
+            "successful_per_second": "93.76222428691028",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4518731,
+              "p95": 8097849,
+              "p99": 10844123,
+              "p99_9": 22707373,
+              "max": 114040842
+            }
+          },
+          "spawn_resource": {
+            "attempts": 5000,
+            "errors": 0,
+            "successful_per_second": "93.76222428691028",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4530022,
+              "p95": 8183833,
+              "p99": 10612042,
+              "p99_9": 17772263,
+              "max": 29419122
+            }
+          },
+          "spawn_troop": {
+            "attempts": 1000,
+            "errors": 0,
+            "successful_per_second": "18.752444857382056",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4277069,
+              "p95": 7824818,
+              "p99": 10925816,
+              "p99_9": 13526326,
+              "max": 21945156
+            }
+          }
+        }
+      },
+      "voters": {
+        "cluster_id": "2da42ea6e754be86",
+        "members": {
+          "capacity-0": {
+            "member_id": "48f07309a2eae5c2",
+            "voters": {
+              "24456d9e392debdf": "http://127.0.0.1:46857",
+              "48f07309a2eae5c2": "http://127.0.0.1:58559",
+              "9630c2e769911e6b": "http://127.0.0.1:59757"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-0u0p6rlu/capacity-0",
+            "data_dir": "/bench-data/dwe-capacity-xhcy500a/capacity-0",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          },
+          "capacity-1": {
+            "member_id": "24456d9e392debdf",
+            "voters": {
+              "24456d9e392debdf": "http://127.0.0.1:46857",
+              "48f07309a2eae5c2": "http://127.0.0.1:58559",
+              "9630c2e769911e6b": "http://127.0.0.1:59757"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-0u0p6rlu/capacity-1",
+            "data_dir": "/bench-data/dwe-capacity-xhcy500a/capacity-1",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          },
+          "capacity-2": {
+            "member_id": "9630c2e769911e6b",
+            "voters": {
+              "24456d9e392debdf": "http://127.0.0.1:46857",
+              "48f07309a2eae5c2": "http://127.0.0.1:58559",
+              "9630c2e769911e6b": "http://127.0.0.1:59757"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-0u0p6rlu/capacity-2",
+            "data_dir": "/bench-data/dwe-capacity-xhcy500a/capacity-2",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          }
+        }
+      },
+      "mounts": {
+        "wal_mount": "/bench-wal",
+        "backend_mount": "/bench-data",
+        "wal_fs": "btrfs",
+        "backend_fs": "btrfs",
+        "wal_bytes": 220653944832,
+        "backend_bytes": 220653944832,
+        "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+        "system": "Linux",
+        "machine": "aarch64",
+        "python_version": "3.13.18",
+        "gomaxprocs": "4",
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+      },
+      "sha256": {
+        "report.json": "9bca24e68fa0f7187be1f805a6ff9908d0840456f761d17345d6ab931c7beddb",
+        "bot-schedule.json": "00b6e9534ac47d1a6df2488ed825a5674f0fa006f0536a2b8662aecc3e58a7d3",
+        "worker-ticks.jsonl": "f1158aa701185b84afe9ba615b7eb5ffe02111688e8e6f0038a0766f7338d6d9",
+        "resource-samples.jsonl": "b667997732a854524cee6b5439dedb5e3f15d6a203abaf539b3a0d81662216bc",
+        "command.json": "ea9f7c81f9e9f68bba3c32fe45f510d666e55b86be5f10af499ade25af1ba19f",
+        "storage-layout.json": "e489d42b693b1416e8189d47d00fbe6f3ea3ea81258494624cc6f12714be292d"
+      }
+    },
+    "slg-20hz-2": {
+      "passed": true,
+      "issues": [],
+      "command_exit": 0,
+      "minimum_worker_success_hz": "18",
+      "slowest_worker_hz": "19.98528583402739195254241240",
+      "worker_sample_error": null,
+      "workers": {
+        "node-0": {
+          "covered_ns": 179882340931,
+          "coverage": "0.9993463385055555555555555556",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-0\",cell=\"cell-0\",incarnation=\"596d3cd545e78adc350ab7d7c32a8797\"} 1",
+          "attempts": 3595,
+          "failures": 0,
+          "successes": 3595,
+          "success_hz": "19.98528583402739195254241240",
+          "motion_rows_acknowledged": 0
+        },
+        "node-1": {
+          "covered_ns": 179883657186,
+          "coverage": "0.9993536510333333333333333333",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-1\",cell=\"cell-1\",incarnation=\"8dc17bcb4bf8b9cd30748f2cfb717122\"} 1",
+          "attempts": 3598,
+          "failures": 0,
+          "successes": 3598,
+          "success_hz": "20.00181704266587169763925727",
+          "motion_rows_acknowledged": 0
+        }
+      },
+      "schedule": {
+        "round_interval_ns": 60000000000,
+        "duration_requested_ns": 180000000000,
+        "rounds_requested": 3,
+        "rounds_completed": 3,
+        "started": 3,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 28894002,
+        "max_allowed_start_lag_ms": 250,
+        "failures": []
+      },
+      "operations": {
+        "arrival_poll": {
+          "attempts": 3000,
+          "errors": 0,
+          "successful_per_second": "16.666666666666668",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 265413,
+            "p95": 362190,
+            "p99": 2033385,
+            "p99_9": 6260940,
+            "max": 7674212
+          }
+        },
+        "camera_lod0": {
+          "attempts": 5000,
+          "errors": 0,
+          "successful_per_second": "27.77777777777778",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 292,
+            "p95": 875,
+            "p99": 1459,
+            "p99_9": 5458,
+            "max": 17041
+          }
+        },
+        "camera_lod1": {
+          "attempts": 5000,
+          "errors": 0,
+          "successful_per_second": "27.77777777777778",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 125,
+            "p95": 416,
+            "p99": 792,
+            "p99_9": 4709,
+            "max": 19374
+          }
+        },
+        "camera_lod2": {
+          "attempts": 5000,
+          "errors": 0,
+          "successful_per_second": "27.77777777777778",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 2333,
+            "p95": 4166,
+            "p99": 6792,
+            "p99_9": 12041,
+            "max": 81080
+          }
+        },
+        "camera_snapshot": {
+          "attempts": 3,
+          "errors": 0,
+          "successful_per_second": "0.016666666666666666",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 67092653,
+            "p95": 68626940,
+            "p99": 68626940,
+            "p99_9": 68626940,
+            "max": 68626940
+          }
+        },
+        "march": {
+          "attempts": 1398,
+          "errors": 0,
+          "successful_per_second": "7.766666666666667",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 6612881,
+            "p95": 11319072,
+            "p99": 16817418,
+            "p99_9": 46506144,
+            "max": 51823393
+          }
+        }
+      },
+      "runtime": {
+        "heap_alloc_bytes": 12885488,
+        "heap_in_use_bytes": 14696448,
+        "allocated_bytes": 160055768,
+        "allocations": 1069642,
+        "gc_cycles": 43,
+        "gc_pause_ns": 24813185,
+        "go_user_cpu_seconds": "0.855998112"
+      },
+      "http": {
+        "requests": 5799,
+        "request_payload_bytes": 2009975,
+        "response_payload_bytes": 9598632,
+        "payload_bytes_per_second": "64492.26111111111"
+      },
+      "arrivals": 955,
+      "marches_pending": 443,
+      "setup": {
+        "attempts": 11001,
+        "errors": 0,
+        "successful_per_second": "208.04528330588693",
+        "error_rate": 0,
+        "elapsed_ns": 52877911122,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": "0.01891148834704908",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 1238189,
+              "p95": 1238189,
+              "p99": 1238189,
+              "p99_9": 1238189,
+              "max": 1238189
+            }
+          },
+          "spawn_city": {
+            "attempts": 5000,
+            "errors": 0,
+            "successful_per_second": "94.5574417352454",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4460279,
+              "p95": 8075143,
+              "p99": 11047203,
+              "p99_9": 21970872,
+              "max": 31791262
+            }
+          },
+          "spawn_resource": {
+            "attempts": 5000,
+            "errors": 0,
+            "successful_per_second": "94.5574417352454",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4435698,
+              "p95": 8320963,
+              "p99": 11208654,
+              "p99_9": 18068482,
+              "max": 24777108
+            }
+          },
+          "spawn_troop": {
+            "attempts": 1000,
+            "errors": 0,
+            "successful_per_second": "18.91148834704908",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4574899,
+              "p95": 8519287,
+              "p99": 11764626,
+              "p99_9": 15733680,
+              "max": 16253738
+            }
+          }
+        }
+      },
+      "voters": {
+        "cluster_id": "aa3ca2639096f0d1",
+        "members": {
+          "capacity-0": {
+            "member_id": "1246155277e2a21",
+            "voters": {
+              "1246155277e2a21": "http://127.0.0.1:56529",
+              "87f9a418c035c79": "http://127.0.0.1:51909",
+              "ed0b20b600f59a81": "http://127.0.0.1:42821"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-p8zj2rzy/capacity-0",
+            "data_dir": "/bench-data/dwe-capacity-uylfxsni/capacity-0",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": [
+              "2026/11/30 15:45:16 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:45:16 ERROR: Failed to decode request: unexpected EOF"
+            ]
+          },
+          "capacity-1": {
+            "member_id": "ed0b20b600f59a81",
+            "voters": {
+              "1246155277e2a21": "http://127.0.0.1:56529",
+              "87f9a418c035c79": "http://127.0.0.1:51909",
+              "ed0b20b600f59a81": "http://127.0.0.1:42821"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-p8zj2rzy/capacity-1",
+            "data_dir": "/bench-data/dwe-capacity-uylfxsni/capacity-1",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          },
+          "capacity-2": {
+            "member_id": "87f9a418c035c79",
+            "voters": {
+              "1246155277e2a21": "http://127.0.0.1:56529",
+              "87f9a418c035c79": "http://127.0.0.1:51909",
+              "ed0b20b600f59a81": "http://127.0.0.1:42821"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-p8zj2rzy/capacity-2",
+            "data_dir": "/bench-data/dwe-capacity-uylfxsni/capacity-2",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          }
+        }
+      },
+      "mounts": {
+        "wal_mount": "/bench-wal",
+        "backend_mount": "/bench-data",
+        "wal_fs": "btrfs",
+        "backend_fs": "btrfs",
+        "wal_bytes": 220586835968,
+        "backend_bytes": 220586835968,
+        "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+        "system": "Linux",
+        "machine": "aarch64",
+        "python_version": "3.13.18",
+        "gomaxprocs": "4",
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+      },
+      "sha256": {
+        "report.json": "f52b4e2c891f284bfc47ca6489ebf5de344229b8867c71288fd32370e155a447",
+        "bot-schedule.json": "44f224062b8aa8895bcb8da073322379296b6e2e82206fadcbc9532d729a71df",
+        "worker-ticks.jsonl": "b6e917e7f76c5068b542d0f28acff7072e58cd2a72b3e01bef9fcfe4b3354f2c",
+        "resource-samples.jsonl": "9bc8499b4b565d3bacbd712343feae436cf9cf4c72da3db23043f0e0f51d1090",
+        "command.json": "40b1d410203f992276597327ab00bef3a064e2e1aa5d527b6ea656622860fa4b",
+        "storage-layout.json": "d838ef475c7692b7a9df95fdf9b9719de26232461c684b22201433383e3a0795"
+      }
+    },
+    "slg-20hz-4": {
+      "passed": true,
+      "issues": [],
+      "command_exit": 0,
+      "minimum_worker_success_hz": "18",
+      "slowest_worker_hz": "20.00070752583498234556860694",
+      "worker_sample_error": null,
+      "workers": {
+        "node-0": {
+          "covered_ns": 179842500359,
+          "coverage": "0.9991250019944444444444444444",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-0\",cell=\"cell-0\",incarnation=\"97496832b01942989046d47c36403d57\"} 1",
+          "attempts": 3597,
+          "failures": 0,
+          "successes": 3597,
+          "success_hz": "20.00083402321309248740703558",
+          "motion_rows_acknowledged": 0
+        },
+        "node-1": {
+          "covered_ns": 179842950714,
+          "coverage": "0.9991275039666666666666666667",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-1\",cell=\"cell-1\",incarnation=\"b5e0371e5c6aafa3d6efc5c342e39350\"} 1",
+          "attempts": 3597,
+          "failures": 0,
+          "successes": 3597,
+          "success_hz": "20.00078393798278035519487879",
+          "motion_rows_acknowledged": 0
+        },
+        "node-2": {
+          "covered_ns": 179843252570,
+          "coverage": "0.9991291809444444444444444444",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-2\",cell=\"cell-2\",incarnation=\"dba8eb42ecf4a32fb296a376329895db\"} 1",
+          "attempts": 3597,
+          "failures": 0,
+          "successes": 3597,
+          "success_hz": "20.00075036787909223476962831",
+          "motion_rows_acknowledged": 0
+        },
+        "node-3": {
+          "covered_ns": 179843637799,
+          "coverage": "0.9991313211055555555555555556",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-3\",cell=\"cell-3\",incarnation=\"0862a2297b5555e499e484ee8fcdd0c4\"} 1",
+          "attempts": 3597,
+          "failures": 0,
+          "successes": 3597,
+          "success_hz": "20.00070752583498234556860694",
+          "motion_rows_acknowledged": 0
+        }
+      },
+      "schedule": {
+        "round_interval_ns": 60000000000,
+        "duration_requested_ns": 180000000000,
+        "rounds_requested": 3,
+        "rounds_completed": 3,
+        "started": 3,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 29567088,
+        "max_allowed_start_lag_ms": 250,
+        "failures": []
+      },
+      "operations": {
+        "arrival_poll": {
+          "attempts": 3000,
+          "errors": 0,
+          "successful_per_second": "16.666666666666668",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 261626,
+            "p95": 427501,
+            "p99": 2438673,
+            "p99_9": 4618387,
+            "max": 6180597
+          }
+        },
+        "camera_lod0": {
+          "attempts": 5000,
+          "errors": 0,
+          "successful_per_second": "27.77777777777778",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 292,
+            "p95": 958,
+            "p99": 1958,
+            "p99_9": 4958,
+            "max": 44459
+          }
+        },
+        "camera_lod1": {
+          "attempts": 5000,
+          "errors": 0,
+          "successful_per_second": "27.77777777777778",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 125,
+            "p95": 417,
+            "p99": 750,
+            "p99_9": 1917,
+            "max": 49376
+          }
+        },
+        "camera_lod2": {
+          "attempts": 5000,
+          "errors": 0,
+          "successful_per_second": "27.77777777777778",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 2500,
+            "p95": 4500,
+            "p99": 7167,
+            "p99_9": 15708,
+            "max": 65251
+          }
+        },
+        "camera_snapshot": {
+          "attempts": 3,
+          "errors": 0,
+          "successful_per_second": "0.016666666666666666",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 56335243,
+            "p95": 82371385,
+            "p99": 82371385,
+            "p99_9": 82371385,
+            "max": 82371385
+          }
+        },
+        "march": {
+          "attempts": 1408,
+          "errors": 0,
+          "successful_per_second": "7.822222222222222",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 5378848,
+            "p95": 10003526,
+            "p99": 13580036,
+            "p99_9": 28673784,
+            "max": 92155995
+          }
+        }
+      },
+      "runtime": {
+        "heap_alloc_bytes": 12650608,
+        "heap_in_use_bytes": 14589952,
+        "allocated_bytes": 160251688,
+        "allocations": 1072118,
+        "gc_cycles": 43,
+        "gc_pause_ns": 20064351,
+        "go_user_cpu_seconds": "0.8386538290000001"
+      },
+      "http": {
+        "requests": 5819,
+        "request_payload_bytes": 2024085,
+        "response_payload_bytes": 9603430,
+        "payload_bytes_per_second": "64597.305555555555"
+      },
+      "arrivals": 957,
+      "marches_pending": 451,
+      "setup": {
+        "attempts": 11001,
+        "errors": 0,
+        "successful_per_second": "199.28658564187376",
+        "error_rate": 0,
+        "elapsed_ns": 55201909173,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": "0.01811531548421723",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 1028045,
+              "p95": 1028045,
+              "p99": 1028045,
+              "p99_9": 1028045,
+              "max": 1028045
+            }
+          },
+          "spawn_city": {
+            "attempts": 5000,
+            "errors": 0,
+            "successful_per_second": "90.57657742108616",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4658096,
+              "p95": 8576815,
+              "p99": 11797490,
+              "p99_9": 20222720,
+              "max": 84849391
+            }
+          },
+          "spawn_resource": {
+            "attempts": 5000,
+            "errors": 0,
+            "successful_per_second": "90.57657742108616",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4643762,
+              "p95": 8562690,
+              "p99": 11349238,
+              "p99_9": 15841833,
+              "max": 34294591
+            }
+          },
+          "spawn_troop": {
+            "attempts": 1000,
+            "errors": 0,
+            "successful_per_second": "18.11531548421723",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4487387,
+              "p95": 7919188,
+              "p99": 10348319,
+              "p99_9": 13205201,
+              "max": 14551372
+            }
+          }
+        }
+      },
+      "voters": {
+        "cluster_id": "e3a9d5d5df12ae22",
+        "members": {
+          "capacity-0": {
+            "member_id": "43ef6ec98a50a297",
+            "voters": {
+              "43ef6ec98a50a297": "http://127.0.0.1:35353",
+              "6a34070a1f18ee8c": "http://127.0.0.1:45005",
+              "a84134f2433c5d4d": "http://127.0.0.1:49925"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-lksegpzy/capacity-0",
+            "data_dir": "/bench-data/dwe-capacity-uvihe35k/capacity-0",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": [
+              "2026/11/30 15:49:17 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:49:17 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:49:17 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:49:17 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:49:17 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:49:17 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:49:17 ERROR: Failed to decode request: read tcp 127.0.0.1:41131->127.0.0.1:56770: read: connection reset by peer",
+              "2026/11/30 15:49:17 ERROR: Failed to decode request: read tcp 127.0.0.1:41131->127.0.0.1:56770: read: connection reset by peer"
+            ]
+          },
+          "capacity-1": {
+            "member_id": "a84134f2433c5d4d",
+            "voters": {
+              "43ef6ec98a50a297": "http://127.0.0.1:35353",
+              "6a34070a1f18ee8c": "http://127.0.0.1:45005",
+              "a84134f2433c5d4d": "http://127.0.0.1:49925"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-lksegpzy/capacity-1",
+            "data_dir": "/bench-data/dwe-capacity-uvihe35k/capacity-1",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          },
+          "capacity-2": {
+            "member_id": "6a34070a1f18ee8c",
+            "voters": {
+              "43ef6ec98a50a297": "http://127.0.0.1:35353",
+              "6a34070a1f18ee8c": "http://127.0.0.1:45005",
+              "a84134f2433c5d4d": "http://127.0.0.1:49925"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-lksegpzy/capacity-2",
+            "data_dir": "/bench-data/dwe-capacity-uvihe35k/capacity-2",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": []
+          }
+        }
+      },
+      "mounts": {
+        "wal_mount": "/bench-wal",
+        "backend_mount": "/bench-data",
+        "wal_fs": "btrfs",
+        "backend_fs": "btrfs",
+        "wal_bytes": 220586835968,
+        "backend_bytes": 220586835968,
+        "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+        "system": "Linux",
+        "machine": "aarch64",
+        "python_version": "3.13.18",
+        "gomaxprocs": "4",
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+      },
+      "sha256": {
+        "report.json": "7d5a37a4015fa3b416d80388dd491fb350d0fcc57d4c11e033f325eadb8b8200",
+        "bot-schedule.json": "2640559e41424fe84792736dd533d7969d6f1b376a5a15528487f435c9bd35c4",
+        "worker-ticks.jsonl": "f028bf0975d5eb85c8175a24160f3af8f6c25c24fd54072269cb8ddd3b2fd562",
+        "resource-samples.jsonl": "eb75106d7c6700fda5a44927c99f7da5497fa1805db64016a32261070f032cbf",
+        "command.json": "80c5deb6f9942afaf8cf00787d21ff48afb9cea6b52e5a8d9f5b053fe689ea01",
+        "storage-layout.json": "d838ef475c7692b7a9df95fdf9b9719de26232461c684b22201433383e3a0795"
+      }
+    },
+    "slg-20hz-8": {
+      "passed": true,
+      "issues": [],
+      "command_exit": 0,
+      "minimum_worker_success_hz": "18",
+      "slowest_worker_hz": "19.99009483775587390475334184",
+      "worker_sample_error": null,
+      "workers": {
+        "node-0": {
+          "covered_ns": 179635619071,
+          "coverage": "0.9979756615055555555555555556",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-0\",cell=\"cell-0\",incarnation=\"a0a9541a59e411df8241fc80e8fc8a34\"} 1",
+          "attempts": 3592,
+          "failures": 0,
+          "successes": 3592,
+          "success_hz": "19.99603429752025718727899805",
+          "motion_rows_acknowledged": 0
+        },
+        "node-1": {
+          "covered_ns": 179636161613,
+          "coverage": "0.9979786756277777777777777778",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-1\",cell=\"cell-1\",incarnation=\"f79398d2ac67c816d8734e3ef8ff3b03\"} 1",
+          "attempts": 3591,
+          "failures": 0,
+          "successes": 3591,
+          "success_hz": "19.99040709707596372810725027",
+          "motion_rows_acknowledged": 0
+        },
+        "node-2": {
+          "covered_ns": 179636475448,
+          "coverage": "0.9979804191555555555555555556",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-2\",cell=\"cell-2\",incarnation=\"a66da7d540d4708410e8af0f7d7e6cbc\"} 1",
+          "attempts": 3591,
+          "failures": 0,
+          "successes": 3591,
+          "success_hz": "19.99037217271332710477885662",
+          "motion_rows_acknowledged": 0
+        },
+        "node-3": {
+          "covered_ns": 179637000614,
+          "coverage": "0.9979833367444444444444444444",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-3\",cell=\"cell-3\",incarnation=\"429aca4202b179894dfa726f99c516ca\"} 1",
+          "attempts": 3592,
+          "failures": 0,
+          "successes": 3592,
+          "success_hz": "19.99588051304870023986204430",
+          "motion_rows_acknowledged": 0
+        },
+        "node-4": {
+          "covered_ns": 179637503469,
+          "coverage": "0.9979861303833333333333333333",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-4\",cell=\"cell-4\",incarnation=\"3be21437e8fe1c766c63a89db854c9d2\"} 1",
+          "attempts": 3592,
+          "failures": 0,
+          "successes": 3592,
+          "success_hz": "19.99582453905495608666540859",
+          "motion_rows_acknowledged": 0
+        },
+        "node-5": {
+          "covered_ns": 179638019344,
+          "coverage": "0.9979889963555555555555555556",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-5\",cell=\"cell-5\",incarnation=\"540a9b3db1fcac73ce79ab4eeb72c4c1\"} 1",
+          "attempts": 3593,
+          "failures": 0,
+          "successes": 3593,
+          "success_hz": "20.00133386641021213863913198",
+          "motion_rows_acknowledged": 0
+        },
+        "node-6": {
+          "covered_ns": 179638483031,
+          "coverage": "0.9979915723944444444444444444",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-6\",cell=\"cell-6\",incarnation=\"5975e1bfb25d5874c1459d32321dd550\"} 1",
+          "attempts": 3591,
+          "failures": 0,
+          "successes": 3591,
+          "success_hz": "19.99014876662204605810836519",
+          "motion_rows_acknowledged": 0
+        },
+        "node-7": {
+          "covered_ns": 179638967656,
+          "coverage": "0.9979942647555555555555555556",
+          "identity_series": "dwe_world_worker_info{world=\"capacity\",space=\"overworld\",node=\"node-7\",cell=\"cell-7\",incarnation=\"1ac874274ca52440fa0d75b27e2251dd\"} 1",
+          "attempts": 3591,
+          "failures": 0,
+          "successes": 3591,
+          "success_hz": "19.99009483775587390475334184",
+          "motion_rows_acknowledged": 0
+        }
+      },
+      "schedule": {
+        "round_interval_ns": 60000000000,
+        "duration_requested_ns": 180000000000,
+        "rounds_requested": 3,
+        "rounds_completed": 3,
+        "started": 3,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 0,
+        "max_start_lag_ns": 32066232,
+        "max_allowed_start_lag_ms": 250,
+        "failures": []
+      },
+      "operations": {
+        "arrival_poll": {
+          "attempts": 3000,
+          "errors": 0,
+          "successful_per_second": "16.666666666666668",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 266750,
+            "p95": 423875,
+            "p99": 2188584,
+            "p99_9": 5062948,
+            "max": 10256504
+          }
+        },
+        "camera_lod0": {
+          "attempts": 5000,
+          "errors": 0,
+          "successful_per_second": "27.77777777777778",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 291,
+            "p95": 875,
+            "p99": 2291,
+            "p99_9": 4708,
+            "max": 16000
+          }
+        },
+        "camera_lod1": {
+          "attempts": 5000,
+          "errors": 0,
+          "successful_per_second": "27.77777777777778",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 125,
+            "p95": 417,
+            "p99": 834,
+            "p99_9": 2458,
+            "max": 4500
+          }
+        },
+        "camera_lod2": {
+          "attempts": 5000,
+          "errors": 0,
+          "successful_per_second": "27.77777777777778",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 2332,
+            "p95": 4416,
+            "p99": 6583,
+            "p99_9": 13875,
+            "max": 72083
+          }
+        },
+        "camera_snapshot": {
+          "attempts": 3,
+          "errors": 0,
+          "successful_per_second": "0.016666666666666666",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 58115531,
+            "p95": 92650362,
+            "p99": 92650362,
+            "p99_9": 92650362,
+            "max": 92650362
+          }
+        },
+        "march": {
+          "attempts": 1413,
+          "errors": 0,
+          "successful_per_second": "7.85",
+          "error_rate": 0,
+          "latency_ns": {
+            "p50": 4675960,
+            "p95": 9144586,
+            "p99": 14185629,
+            "p99_9": 48079514,
+            "max": 68452646
+          }
+        }
+      },
+      "runtime": {
+        "heap_alloc_bytes": 20343440,
+        "heap_in_use_bytes": 21929984,
+        "allocated_bytes": 160375848,
+        "allocations": 1073501,
+        "gc_cycles": 44,
+        "gc_pause_ns": 20281047,
+        "go_user_cpu_seconds": "0.8650810849999999"
+      },
+      "http": {
+        "requests": 5829,
+        "request_payload_bytes": 2031286,
+        "response_payload_bytes": 9606032,
+        "payload_bytes_per_second": "64651.76666666667"
+      },
+      "arrivals": 958,
+      "marches_pending": 455,
+      "setup": {
+        "attempts": 11001,
+        "errors": 0,
+        "successful_per_second": "187.21311456516702",
+        "error_rate": 0,
+        "elapsed_ns": 58761908991,
+        "operations": {
+          "discover": {
+            "attempts": 1,
+            "errors": 0,
+            "successful_per_second": "0.017017826976199163",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 1292003,
+              "p95": 1292003,
+              "p99": 1292003,
+              "p99_9": 1292003,
+              "max": 1292003
+            }
+          },
+          "spawn_city": {
+            "attempts": 5000,
+            "errors": 0,
+            "successful_per_second": "85.08913488099583",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 5010168,
+              "p95": 9095711,
+              "p99": 11959462,
+              "p99_9": 21041924,
+              "max": 81404860
+            }
+          },
+          "spawn_resource": {
+            "attempts": 5000,
+            "errors": 0,
+            "successful_per_second": "85.08913488099583",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4990918,
+              "p95": 9085086,
+              "p99": 12420004,
+              "p99_9": 24806425,
+              "max": 64816395
+            }
+          },
+          "spawn_troop": {
+            "attempts": 1000,
+            "errors": 0,
+            "successful_per_second": "17.017826976199164",
+            "error_rate": 0,
+            "latency_ns": {
+              "p50": 4382468,
+              "p95": 7906642,
+              "p99": 10274105,
+              "p99_9": 14123280,
+              "max": 20124042
+            }
+          }
+        }
+      },
+      "voters": {
+        "cluster_id": "e17360dbec55c1ce",
+        "members": {
+          "capacity-0": {
+            "member_id": "826bb03f7316a2df",
+            "voters": {
+              "192358c1a075d65b": "http://127.0.0.1:51901",
+              "826bb03f7316a2df": "http://127.0.0.1:56805",
+              "c193c547ed4d237e": "http://127.0.0.1:48851"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-khte0t0k/capacity-0",
+            "data_dir": "/bench-data/dwe-capacity-f2zmjknp/capacity-0",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": [
+              "2026/11/30 15:49:22 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:49:22 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:49:22 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:49:22 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:49:22 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:49:22 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:50:25 ERROR: Failed to decode request: read tcp 127.0.0.1:35025->127.0.0.1:53750: read: connection reset by peer",
+              "2026/11/30 15:50:25 ERROR: Failed to decode request: read tcp 127.0.0.1:35025->127.0.0.1:53750: read: connection reset by peer",
+              "2026/11/30 15:50:25 ERROR: Failed to decode request: read tcp 127.0.0.1:35025->127.0.0.1:53730: read: connection reset by peer",
+              "2026/11/30 15:50:25 ERROR: Failed to decode request: read tcp 127.0.0.1:35025->127.0.0.1:53730: read: connection reset by peer",
+              "2026/11/30 15:50:26 ERROR: Failed to decode request: read tcp 127.0.0.1:35025->127.0.0.1:53800: read: connection reset by peer",
+              "2026/11/30 15:50:26 ERROR: Failed to decode request: read tcp 127.0.0.1:35025->127.0.0.1:53800: read: connection reset by peer",
+              "2026/11/30 15:50:26 ERROR: Failed to decode request: read tcp 127.0.0.1:35025->127.0.0.1:53736: read: connection reset by peer",
+              "2026/11/30 15:50:26 ERROR: Failed to decode request: read tcp 127.0.0.1:35025->127.0.0.1:53736: read: connection reset by peer",
+              "2026/11/30 15:53:15 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:15 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:21 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:21 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:21 ERROR: Failed to decode request: read tcp 127.0.0.1:35025->127.0.0.1:53816: read: connection reset by peer",
+              "2026/11/30 15:53:21 ERROR: Failed to decode request: read tcp 127.0.0.1:35025->127.0.0.1:53816: read: connection reset by peer"
+            ]
+          },
+          "capacity-1": {
+            "member_id": "192358c1a075d65b",
+            "voters": {
+              "192358c1a075d65b": "http://127.0.0.1:51901",
+              "826bb03f7316a2df": "http://127.0.0.1:56805",
+              "c193c547ed4d237e": "http://127.0.0.1:48851"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-khte0t0k/capacity-1",
+            "data_dir": "/bench-data/dwe-capacity-f2zmjknp/capacity-1",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": [
+              "2026/11/30 15:50:26 ERROR: Failed to decode request: read tcp 127.0.0.1:55033->127.0.0.1:46792: read: connection reset by peer",
+              "2026/11/30 15:50:26 ERROR: Failed to decode request: read tcp 127.0.0.1:55033->127.0.0.1:46792: read: connection reset by peer",
+              "2026/11/30 15:50:26 ERROR: Failed to decode request: read tcp 127.0.0.1:55033->127.0.0.1:46804: read: connection reset by peer",
+              "2026/11/30 15:50:26 ERROR: Failed to decode request: read tcp 127.0.0.1:55033->127.0.0.1:46804: read: connection reset by peer",
+              "2026/11/30 15:53:15 ERROR: Failed to decode request: read tcp 127.0.0.1:55033->127.0.0.1:39208: read: connection reset by peer",
+              "2026/11/30 15:53:15 ERROR: Failed to decode request: read tcp 127.0.0.1:55033->127.0.0.1:39208: read: connection reset by peer",
+              "2026/11/30 15:53:15 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:15 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:15 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:15 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:15 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:15 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:15 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:15 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:21 ERROR: Failed to decode request: read tcp 127.0.0.1:55033->127.0.0.1:46874: read: connection reset by peer",
+              "2026/11/30 15:53:21 ERROR: Failed to decode request: read tcp 127.0.0.1:55033->127.0.0.1:46874: read: connection reset by peer"
+            ]
+          },
+          "capacity-2": {
+            "member_id": "c193c547ed4d237e",
+            "voters": {
+              "192358c1a075d65b": "http://127.0.0.1:51901",
+              "826bb03f7316a2df": "http://127.0.0.1:56805",
+              "c193c547ed4d237e": "http://127.0.0.1:48851"
+            },
+            "wal_dir": "/bench-wal/dwe-capacity-wal-khte0t0k/capacity-2",
+            "data_dir": "/bench-data/dwe-capacity-f2zmjknp/capacity-2",
+            "etcd_version": "3.7.1",
+            "etcd_git_sha": "5e7fd0d",
+            "plain_log_rows": [
+              "2026/11/30 15:53:15 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:15 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:15 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:15 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:21 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:21 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:21 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:21 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:21 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:21 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:21 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:21 ERROR: Failed to decode request: unexpected EOF",
+              "2026/11/30 15:53:21 ERROR: Failed to decode request: read tcp 127.0.0.1:37675->127.0.0.1:37804: read: connection reset by peer",
+              "2026/11/30 15:53:21 ERROR: Failed to decode request: read tcp 127.0.0.1:37675->127.0.0.1:37804: read: connection reset by peer"
+            ]
+          }
+        }
+      },
+      "mounts": {
+        "wal_mount": "/bench-wal",
+        "backend_mount": "/bench-data",
+        "wal_fs": "btrfs",
+        "backend_fs": "btrfs",
+        "wal_bytes": 220586835968,
+        "backend_bytes": 220586835968,
+        "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+        "system": "Linux",
+        "machine": "aarch64",
+        "python_version": "3.13.18",
+        "gomaxprocs": "4",
+        "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+      },
+      "sha256": {
+        "report.json": "9240c14d027158faf6d6b9218a1486a34acb9350dcf38325179ffceaf40a7dc4",
+        "bot-schedule.json": "b981802955b750ad512d1cd01af3a20751873764b4ddcb8466703a53d0f7ea5b",
+        "worker-ticks.jsonl": "71c67681b404089fefb79bc02e567bfd36e4542f5bd9f5c1ce5c4c7209313d6f",
+        "resource-samples.jsonl": "0d68feeb41237ce42a623c4ca47873627cc6a2440903cb6de3af6e447eedd27a",
+        "command.json": "58fec16187ddcca181790cc04aae68db461fe6ddd3575ec2548af3699e8b56b1",
+        "storage-layout.json": "d838ef475c7692b7a9df95fdf9b9719de26232461c684b22201433383e3a0795"
+      }
+    }
+  }
+}

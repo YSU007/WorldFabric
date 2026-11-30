@@ -238,3 +238,5 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 页级围栏采样复用与同 Tick 速度输入的 MMO 容量复测](phase-9-guard-proved-motion-capacity.md)
 
 [Phase 9 V2 运动页的同 Cell 带载接管与快照恢复](phase-9-guarded-motion-standby.md)
+
+[Phase 9 单宿主 20 Hz 的 MMO 与 SLG 等负载矩阵](phase-9-durable-scaling-matrix.md)

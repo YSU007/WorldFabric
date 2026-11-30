@@ -8,6 +8,8 @@
 
 合并构建采用 Btrfs NOCOW 持久卷，600 秒标准 MMO 窗口通过原固定供给及 18 Hz 门槛，最慢 Worker 为 19.892820 Hz。普通卷对照完成全部轮次，仍有超时隙和输入错误。全库原生及定向竞态验证通过。 [发布构建复测](../benchmark/phase-9-guarded-motion-standby.md#合并构建复测)
 
+同一发布候选在普通持久卷验证 1、2、4、8 Worker 的 MMO 和 SLG 等负载运行。20 Hz 的八组均通过固定供给和 18 Hz 成功 Tick 门槛。每组应用错误为零。数据已用两种方式验证。 [等负载矩阵](../benchmark/phase-9-durable-scaling-matrix.md)
+
 固定独立权威的 V2 无损运动页与提交后基行缓存更新组合，通过单台 Mac 容器集群的十分钟严格 MMO 容量验收。八个 Worker 与三个 etcd 投票成员使用普通 Btrfs 持久卷，WAL 保持同步写入。10,000 实体场景完成 120/120 轮，输入和观察各 120,000 次，超时隙和应用错误均为零，最慢 Worker 为 19.919610 Hz。数据已用两种方式验证。该组合在研究分支 `research/guard-proved-motion-capacity` 中显式启用，并使用新的固定布局命名空间。 [容量报告与复现](../benchmark/phase-9-guard-proved-motion-capacity.md)
 
 早期固定独立权威的紧凑运动页实验在原生 etcd 与双 Worker 中验证了共享页分批、围栏、进程重启、跨区 AOI 和显式移交。早期两组十分钟对照均未通过固定供给与 18 Hz。合批优化完成短窗固定供给，随后加入速度输入优化及 30 秒 MVCC 保留的十分钟组通过全窗门槛。60 秒保留组及部分一分钟分段仍低于门槛。 [长窗对照](../benchmark/phase-9-compact-motion-soak.md) · [短窗调优](../benchmark/phase-9-compact-motion-tuning.md) · [早期通过样本](../benchmark/phase-9-compact-velocity-capacity.md)
@@ -79,7 +81,7 @@ Mac 与 Windows 双物理主机通过 Linux 容器部署验证了同世界跨机
 ## 发布边界
 
 - 任意一台物理主机退出后继续写入，要求剩余投票成员保有多数派，并有存活的 Gateway 与 Worker 入口。已验双机配置把两票放在 Mac，Windows 侧容器组退出后仍可提交。要覆盖任一物理宿主退出，需要第三个独立投票故障域及真实故障实测。 [双机部署与故障域](../../deployments/ha/two-host/README.md)
-- V2 无损运动页的十分钟严格通过样本覆盖单台物理主机和固定独立权威。目标部署的业务 RPO/RTO、实际整机故障和 V2 带载故障组合仍需实测。阶段计划中的等负载节点与节拍矩阵仍需补齐。 [本机容量证据](../benchmark/phase-9-guard-proved-motion-capacity.md) · [性能验证方法](../benchmark/methodology.md)
+- V2 无损运动页的十分钟严格通过样本覆盖单台物理主机和固定独立权威。目标部署的业务 RPO/RTO、实际整机故障和 V2 带载故障组合仍需实测。本机等负载矩阵已覆盖 20 Hz，其他节拍、扩大实体规模和跨物理宿主对照仍需补齐。 [本机容量证据](../benchmark/phase-9-guard-proved-motion-capacity.md) · [性能验证方法](../benchmark/methodology.md)
 - 当前引擎主要使用二维布局。内置碰撞覆盖静态矩形和速度驱动的移动点。静态导航使用有界候选角点图。动态导航、移动物体碰撞、复杂 AI、多实体战斗事务及三维空间仍属于扩展范围。示例验证单目标权威结算。
 - 同一 Gateway 进程可在 Worker 换主后维持会话。启用空闲租期后可在实体当前权威完成自动清理。Gateway 的进程级高可用和外部身份恢复需要产品接入。
 - MMO 和 SLG 的批量观察可共享一次采集。SLG 已知摄像机按视口及 Chunk 并集收窄静态候选，较多视口默认完整采集，可显式启用有界 Chunk 位图，并采集全 Space 的部队候选供轨迹插值。超出位图预算或旧 Worker 时可回到完整取样。Mesh 可对大范围观察分批传输。全局候选规模、快照总预算和到期事件密度会约束持久部署。

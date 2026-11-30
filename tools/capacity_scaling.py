@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""Stage and verify fixed-offer Linux durable scaling runs on one Docker host."""
+
+import argparse
+from decimal import Decimal
+from hashlib import file_digest
+import json
+from pathlib import Path
+import subprocess
+import sys
+from uuid import uuid4
+
+
+NS = 1_000_000_000
+WORKERS = (1, 2, 4, 8)
+TICK_RATES = (10, 20, 30)
+PROFILES = ("mmo", "slg")
+RETENTION = 30
+QUOTA_BYTES = 6 * 1024**3
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, indent=2, default=str) + "\n")
+
+
+def make_plan(args, wal):
+    first = wal.mmo_capacity_args(
+        "durable-cross", retention_seconds=RETENTION, quota_backend_bytes=QUOTA_BYTES,
+        etcd_leader_read_preference=True, durable_motion_ack_velocity=True,
+        durable_sticky_ownership=True, sticky_motion_marker_delta=True, sticky_motion_marker_prefetch=True,
+    )
+    first.extend(("--process-sample-ms", "2000"))
+    second = wal.slg_capacity_args(
+        "intermediate", event_work_marker_delta=True, event_timer_work_cache=True,
+        event_settled_work_cache=True, event_work_marker_watch=True, event_anchored_plans=True,
+        event_deadline_work_index=True, durable_event_timer_transfer=True,
+        durable_event_timer_activation=True, durable_sticky_ownership=True,
+    )
+    second.extend(("--etcd-retention-seconds", str(RETENTION), "--etcd-quota-backend-bytes", str(QUOTA_BYTES)))
+    plan = {"fixture": "single-linux-host-ordinary-volume", "arms": {}}
+    for profile in args.profiles:
+        if profile == "mmo":
+            base, duration, interval, timeout = first, args.mmo_seconds, 5, args.mmo_seconds + 180
+        else:
+            base, duration, interval, timeout = second, args.slg_seconds, 60, args.slg_seconds + 420
+        for hz in args.tick_hz:
+            for workers in args.workers:
+                argv = base.copy()
+                updates = {"--workers": workers, "--tick-hz": hz, "--min-worker-tick-hz": hz * 9 // 10,
+                           "--duration": f"{duration}s", "--timeout": timeout}
+                for flag, value in updates.items():
+                    argv[argv.index(flag) + 1] = str(value)
+                if profile == "mmo":
+                    argv[argv.index("--mmo-distribution") + 1] = args.mmo_distribution
+                name = f"{profile}-{hz}hz-{workers}"
+                plan["arms"][name] = {"profile": profile, "tick_hz": hz, "workers": workers,
+                                      "duration_seconds": duration, "round_seconds": interval, "argv": argv}
+    return plan
+
+
+def run_arm(wal, fixture, output, argv):
+    output.mkdir(mode=0o700)
+    token = "dwe-scale-" + uuid4().hex
+    backend, journal = f"{token}-data", f"{token}-wal"
+    command = [
+        "docker", "run", "--rm", "--pull", "never", "--name", token,
+        "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--init",
+        "--mount", f"type=bind,src={fixture},dst=/fixture,readonly",
+        "--mount", f"type=bind,src={output},dst=/evidence",
+        "--mount", f"type=volume,src={backend},dst={wal.BACKEND},volume-nocopy",
+        "--mount", f"type=volume,src={journal},dst={wal.WAL},volume-nocopy",
+        "-e", f"TMPDIR={wal.BACKEND}", "-e", "GOMAXPROCS=4",
+        "-e", "PATH=/fixture/bin:/usr/local/bin:/usr/bin:/bin", "-e", "PYTHONDONTWRITEBYTECODE=1",
+        "--entrypoint", "/bin/sh", wal.PYTHON, "-ec", wal.ENTRYPOINT, "capacity", "disk", *argv,
+    ]
+    write_json(output / "command.json", command)
+    created = []
+    try:
+        for volume in (backend, journal):
+            if wal.check(["docker", "volume", "create", "--label", f"dwe.wal-fixture={token}", volume],
+                         timeout=20) != volume:
+                raise ValueError("unexpected test volume identity")
+            created.append(volume)
+        print(f"{output.name} started", file=sys.stderr, flush=True)
+        with (output / "capacity.log").open("w") as log:
+            try:
+                result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT,
+                                        timeout=int(argv[argv.index("--timeout") + 1]) + 80)
+            except (subprocess.TimeoutExpired, KeyboardInterrupt):
+                subprocess.run(["docker", "rm", "-f", token], capture_output=True, timeout=20)
+                raise
+        (output / "capacity.exit").write_text(f"{result.returncode}\n")
+        print(f"{output.name} exited {result.returncode}", file=sys.stderr, flush=True)
+    finally:
+        if created:
+            removed = wal.check(["docker", "volume", "rm", *created], timeout=20).splitlines()
+            if sorted(removed) != sorted(created):
+                raise RuntimeError("a temporary benchmark volume was not confirmed as cleaned up")
+            (output / "volumes-cleaned.txt").write_text("\n".join(removed) + "\n")
+
+
+def verify_arm(root, name, arm, build, verify, schedules):
+    profile, workers, hz = (arm[key] for key in ("profile", "workers", "tick_hz"))
+    argv = arm["argv"]
+    output = root / name
+    case = output / "capacity" / f"{profile}-{workers}"
+    if (output / "run-error.json").exists():
+        raise ValueError(str(verify.read(output / "run-error.json")))
+    def chosen(flag):
+        return int(argv[argv.index(flag) + 1])
+
+    duration, interval = arm["duration_seconds"] * NS, arm["round_seconds"] * NS
+    rounds = len(range(0, duration, interval))
+    entities, movers, observers = map(chosen, ("--entities", "--movers", "--observers"))
+    minimum = Decimal(hz * 9 // 10)
+    operations_path, schedule_path = (case / name for name in ("report.json", "bot-schedule.json"))
+    run, recorded = verify.read(operations_path), verify.read(schedule_path)
+    launch = verify.read(output / "command.json")
+    verify.require(launch[launch.index("capacity") + 2:] == argv and
+                   (chosen("--workers"), chosen("--tick-hz"), chosen("--min-worker-tick-hz")) ==
+                   (workers, hz, int(minimum)), "command differs from the declared matrix offer")
+    instance = launch[launch.index("--name") + 1]
+    verify.require(set((output / "volumes-cleaned.txt").read_text().splitlines()) ==
+                   {f"{instance}-data", f"{instance}-wal"}, "cleanup evidence differs from launch")
+    membership = verify.check_cluster(case, verify.read(case / "etcd-layout.json"), False)
+    mounts, _ = verify.check_mounts(output, name, verify.read(case / "etcd-layout.json"), membership, build)
+    exit_code = int((output / "capacity.exit").read_text())
+    computed = schedules.summarize_bot_schedule(run, None, 250)
+    issues = list(computed["failures"])
+    if recorded != computed:
+        issues.append("schedule disagrees with recomputed Bot schedule")
+    expected = {"scenario": profile, "backend": "mesh", "os": "linux", "architecture": build["fixture_goarch"],
+                "world_nodes": workers, "cells": workers, "ingress_endpoints": workers,
+                "entities_requested": entities, "entities_spawned": entities, "movers": movers, "observers": observers,
+                "tick_interval_ns": round(NS / hz), "round_interval_ns": interval, "duration_requested_ns": duration,
+                "rounds_requested": rounds, "rounds_completed": rounds, "paced": True, "batch_aoi": True,
+                "chunk_size": chosen("--chunk-size"), "seed": chosen("--seed"),
+                "distribution": argv[argv.index(f"--{profile}-distribution") + 1],
+                "simulation_mode": "hybrid" if profile == "mmo" else "event"}
+    options = ("durable_sticky_ownership", "etcd_leader_read_preference", "durable_motion_ack_velocity",
+               "sticky_motion_marker_delta", "sticky_motion_marker_prefetch", "event_work_marker_delta",
+               "event_timer_work_cache", "event_settled_work_cache", "event_work_marker_watch",
+               "event_anchored_plans", "event_deadline_work_index", "durable_event_timer_transfer",
+               "durable_event_timer_activation")
+    expected.update((key, True) for key in options if "--" + key.replace("_", "-") in argv)
+    issues.extend(f"{key} differs from planned offer" for key, value in expected.items() if run.get(key) != value)
+    start, end = run["workload_started_unix_ns"], run["workload_ended_unix_ns"]
+    if end - start != duration or run["workload"]["elapsed_ns"] != duration:
+        issues.append("workload window differs from planned duration")
+    operations = run["workload"]["operations"]
+    attempts = {key: row["attempts"] for key, row in operations.items()}
+    expected_ops = {"input": rounds * movers, "observe": rounds * observers, "profile_tick": rounds,
+                    "observation_frame": rounds}
+    if profile == "slg":
+        expected_ops = {"arrival_poll": rounds * movers, "camera_snapshot": rounds}
+        for level in range(3):
+            expected_ops[f"camera_lod{level}"] = sum(len(range((level - step) % 3, observers, 3))
+                                                     for step in range(rounds))
+        launches = attempts.get("march", 0)
+        if not (movers <= launches <= movers * rounds and 0 <= run["marches_pending"] <= movers and
+                0 < run["arrivals"] <= expected_ops["arrival_poll"] and
+                run["arrivals"] + run["marches_pending"] == launches):
+            issues.append("march launches do not reconcile with arrivals and pending troops")
+        expected_ops["march"] = launches
+    if attempts != expected_ops:
+        issues.append("operation counts differ from complete fixed-offer rounds")
+    if (sum(attempts.values()) != run["workload"]["attempts"] or
+            sum(row["errors"] for row in operations.values()) or run["workload"]["errors"] or run["setup"]["errors"]):
+        issues.append("unexpected application or setup errors")
+    cadence = verify.read(case / "worker-cadence.json")
+    if Decimal(cadence["gate"]["min_success_hz"]) != minimum:
+        issues.append("recorded Worker threshold differs from planned threshold")
+    stats, sample_error = {}, None
+    try:
+        stats = verify.worker_samples(case, start, end, cadence, workers, verify_handoffs=(profile == "mmo"))
+    except (ArithmeticError, KeyError, OSError, TypeError, ValueError) as error:
+        sample_error = str(error)
+        issues.append(f"invalid Worker evidence: {error}")
+    for worker, sample in stats.items():
+        del sample["samples"]
+        if sample["coverage"] < Decimal("0.8") or sample["success_hz"] < minimum or sample["failures"]:
+            issues.append(f"{worker} failed the local cadence gate")
+    if cadence["gate"]["failures"] or exit_code:
+        issues.append("capacity driver reported a failed gate or a nonzero exit")
+    hashes = {}
+    for path in (operations_path, schedule_path, case / "worker-ticks.jsonl", case / "resource-samples.jsonl",
+                 output / "command.json", output / "storage-layout.json"):
+        with path.open("rb") as source:
+            hashes[path.name] = file_digest(source, "sha256").hexdigest()
+    return {"passed": not issues, "issues": issues, "command_exit": exit_code,
+            "minimum_worker_success_hz": minimum,
+            "slowest_worker_hz": min((sample["success_hz"] for sample in stats.values()), default=None),
+            "worker_sample_error": sample_error, "workers": stats, "schedule": computed, "operations": operations,
+            "runtime": run.get("runtime"), "http": run.get("http"), "arrivals": run.get("arrivals"),
+            "marches_pending": run.get("marches_pending"), "setup": run["setup"],
+            "voters": membership, "mounts": mounts, "sha256": hashes}
+
+
+def verify_matrix(root):
+    import verify_wal_media as verify
+    import workload_schedule as schedules
+
+    build = verify.read(root / "build.json")
+    binary_names = verify.verify_build(root, build, False)
+    plan = verify.read(root / "matrix-plan.json")
+    if not plan["arms"]:
+        raise ValueError("matrix evidence has no declared arms")
+    comparable = {}
+    for name, arm in plan["arms"].items():
+        argv = arm["argv"].copy()
+        argv[argv.index("--workers") + 1] = "<worker-count>"
+        key = arm["profile"], arm["tick_hz"]
+        if comparable.setdefault(key, argv) != argv:
+            raise ValueError(f"{name} differs from the other offers at this profile and Tick rate")
+    result = {"build": build, "verified_binaries": binary_names, "plan": plan, "trials": {}}
+    for name, arm in plan["arms"].items():
+        try:
+            result["trials"][name] = verify_arm(root, name, arm, build, verify, schedules)
+        except (ArithmeticError, KeyError, OSError, TypeError, ValueError) as error:
+            result["trials"][name] = {"passed": False, "issues": [str(error)]}
+    write_json(root / "matrix-verified.json", result)
+    for name, trial in result["trials"].items():
+        verdict = "passed" if trial["passed"] else "failed"
+        print(f"{name}: {verdict} {{slowest_hz={trial.get('slowest_worker_hz')}, issues={trial['issues']}}}")
+    return int(not all(trial["passed"] for trial in result["trials"].values()))
+
+
+def offer_arguments(parser):
+    parser.add_argument("--source", type=Path, required=True, help="clean checkout with capacity and WAL tools")
+    parser.add_argument("--workers", choices=WORKERS, nargs="+", type=int, default=list(WORKERS))
+    parser.add_argument("--tick-hz", choices=TICK_RATES, nargs="+", type=int, default=[20])
+    parser.add_argument("--profiles", choices=PROFILES, nargs="+", default=list(PROFILES))
+    parser.add_argument("--mmo-seconds", type=int, default=120, help="positive multiple of 5 (default 120)")
+    parser.add_argument("--slg-seconds", type=int, default=180, help="positive multiple of 60 (default 180)")
+    parser.add_argument("--mmo-distribution", choices=("uniform", "walk", "cross-all", "hotspot"), default="cross-all")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    offer_arguments(commands.add_parser("plan", help="print exact offers without touching Docker"))
+    runner = commands.add_parser("run", help="stage once and run arms in order")
+    offer_arguments(runner)
+    runner.add_argument("--etcd", type=Path, required=True, help="Linux etcd matching the Docker server architecture")
+    runner.add_argument("--output", type=Path, required=True, help="new matrix evidence directory")
+    verifier = commands.add_parser("verify", help="recompute gates from preserved reports and raw counters")
+    verifier.add_argument("root", type=Path)
+    args = parser.parse_args()
+    if args.action == "verify":
+        root = args.root.resolve(strict=True)
+        sys.path.insert(0, str(root / "fixture/tools"))
+        return verify_matrix(root)
+
+    if any(len(values) != len(set(values)) for values in (args.workers, args.tick_hz, args.profiles)):
+        parser.error("duplicate Worker counts, profiles or Tick targets")
+    if args.mmo_seconds < 5 or args.mmo_seconds % 5 or args.slg_seconds < 60 or args.slg_seconds % 60:
+        parser.error("durations must contain whole positive workload rounds")
+    source = args.source.resolve(strict=True)
+    sys.path.insert(0, str(source / "tools"))
+    import wal_media_experiment as wal
+
+    plan = make_plan(args, wal)
+    if args.action == "plan":
+        print(json.dumps(plan, indent=2))
+        return 0
+    root = args.output.resolve()
+    root.mkdir(mode=0o700)
+    write_json(root / "matrix-plan.json", plan)
+    fixture = wal.stage_fixture(source, root, args.etcd.resolve(strict=True))
+    for name, arm in plan["arms"].items():
+        output = root / name
+        try:
+            run_arm(wal, fixture, output, arm["argv"])
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            write_json(output / "run-error.json", {"message": str(error)})
+            print(f"{name}: {error}", file=sys.stderr, flush=True)
+    return verify_matrix(root)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -30,6 +31,7 @@ type WorkTickTopology struct {
 	compactGuardReuse    bool
 	compactGuardRebase   bool
 	compactGuardSample   compactGuardSample
+	scalarColdCell       foundation.CellID
 }
 
 // WorkTickSampleStats describes one revisioned work sample, including failed reads.
@@ -177,21 +179,32 @@ func (w *WorkIndex) ListForCompactMotionBaseHints(ctx context.Context, actor mes
 // ListForCompactMotionGuardReuse proves cached bases with current cohort
 // guards and obtains fresh pages, markers and controls in the same read.
 func (w *WorkIndex) ListForCompactMotionGuardReuse(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
-	return w.listForCompactMotionGuardReuse(ctx, actor, false)
+	return w.listForCompactMotionGuardReuse(ctx, actor, false, "")
 }
 
 // ListForCompactMotionGuardReuseWithRebase also admits the resulting motion
 // writer to refresh its sampled base cache after a confirmed mixed commit.
 func (w *WorkIndex) ListForCompactMotionGuardReuseWithRebase(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
-	return w.listForCompactMotionGuardReuse(ctx, actor, true)
+	return w.listForCompactMotionGuardReuse(ctx, actor, true, "")
 }
 
-func (w *WorkIndex) listForCompactMotionGuardReuse(ctx context.Context, actor mesh.Identity, rebase bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+// ListForCompactMotionWorkerTick can omit component bytes from stationary
+// rows owned by this exact member. Such rows have no timers or migration and
+// cannot enter a write job. Use WorkSnapshot.PublicViewAt for projection.
+func (w *WorkIndex) ListForCompactMotionWorkerTick(ctx context.Context, member mesh.Member, rebase bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	if w.store.motionPages == nil || !w.store.motionPages.wireV2 || !validName(string(member.Cell)) || !validIdentity(memberIdentity(member)) {
+		return WorkSnapshot{}, nil, WorkTickSampleStats{}, ErrWorkIndexBackend
+	}
+	return w.listForCompactMotionGuardReuse(ctx, memberIdentity(member), rebase, member.Cell)
+}
+
+func (w *WorkIndex) listForCompactMotionGuardReuse(ctx context.Context, actor mesh.Identity, rebase bool, scalarColdCell foundation.CellID) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
 	if w.store.motionPages == nil || w.store.motionPages.baseGuardPrefix == "" || !w.revisioned || w.timerRevisioned {
 		return WorkSnapshot{}, nil, WorkTickSampleStats{}, ErrWorkIndexBackend
 	}
 	return w.sampleWorkTick(ctx, &WorkTickTopology{store: w.store, actor: actor,
-		stickyMarkerDelta: true, compactBaseHints: true, compactGuardReuse: true, compactGuardRebase: rebase}, true)
+		stickyMarkerDelta: true, compactBaseHints: true, compactGuardReuse: true, compactGuardRebase: rebase,
+		scalarColdCell: scalarColdCell}, true)
 }
 
 // ListForCompactMotionReadFusion combines the marker proof and the first

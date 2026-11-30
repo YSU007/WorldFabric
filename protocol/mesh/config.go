@@ -136,6 +136,8 @@ type Config struct {
 	StickyMotionGuardReuse bool `json:"sticky_motion_guard_reuse,omitempty"`
 	// StickyMotionGuardReuseRebase carries confirmed local base writes into the cache.
 	StickyMotionGuardReuseRebase bool `json:"sticky_motion_guard_reuse_rebase,omitempty"`
+	// StickyMotionScalarColdInventory defers copying stationary fields until projection needs them.
+	StickyMotionScalarColdInventory bool `json:"sticky_motion_scalar_cold_inventory,omitempty"`
 	// StickyMotionTickVelocity admits guarded input into the durable motion commit.
 	StickyMotionTickVelocity bool `json:"sticky_motion_tick_velocity,omitempty"`
 	// StickyMotionTickVelocityMaxWait permits a still-unclaimed input at the front
@@ -278,6 +280,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionGuardReuseRebase && (!c.StickyMotionGuardReuse || !c.StickyMotionTickVelocity) {
 		return nil, errors.New("sticky_motion_guard_reuse_rebase requires sticky_motion_guard_reuse and sticky_motion_tick_velocity")
+	}
+	if c.StickyMotionScalarColdInventory && (!c.StickyMotionPageWireV2 || !c.StickyMotionGuardReuse) {
+		return nil, errors.New("sticky_motion_scalar_cold_inventory requires sticky_motion_page_wire_v2 and sticky_motion_guard_reuse")
 	}
 	if c.StickyMotionGuardedRouteHint && !c.DurableStickyOwnership {
 		return nil, errors.New("sticky_motion_guarded_route_hint requires durable_sticky_ownership")

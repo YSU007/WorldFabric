@@ -49,14 +49,15 @@ func (n *Node) owns(record authority.Record) bool {
 }
 
 func (n *Node) install(records ...authority.Record) error {
-	return n.installAt(records, nil, 0)
+	return n.installAt(authority.WorkSnapshot{Records: records})
 }
 
 func (n *Node) installWork(snapshot authority.WorkSnapshot) error {
-	return n.installAt(snapshot.Records, snapshot.Indexed, snapshot.Revision)
+	return n.installAt(snapshot)
 }
 
-func (n *Node) installAt(records []authority.Record, indexed []foundation.EntityID, horizon int64) error {
+func (n *Node) installAt(snapshot authority.WorkSnapshot) error {
+	records, indexed, horizon := snapshot.Records, snapshot.Indexed, snapshot.Revision
 	n.projectionMu.Lock()
 	defer n.projectionMu.Unlock()
 	if len(records) == 1 && indexed == nil && horizon == 0 {
@@ -70,7 +71,7 @@ func (n *Node) installAt(records []authority.Record, indexed []foundation.Entity
 		}
 	}
 	changed := false
-	for _, record := range records {
+	for i, record := range records {
 		id := record.Authority.Entity
 		previous, found := n.known[id]
 		if record.Revision <= previous.revision || (!found && record.Revision <= n.scopeRevision) {
@@ -84,7 +85,7 @@ func (n *Node) installAt(records []authority.Record, indexed []foundation.Entity
 				previous.replica.View.Version == record.State.ViewVersion {
 				next.replica = previous.replica
 			} else {
-				view, err := record.State.PublicView()
+				view, err := snapshot.PublicViewAt(i)
 				if err != nil {
 					return err
 				}

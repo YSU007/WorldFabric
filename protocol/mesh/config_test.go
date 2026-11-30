@@ -565,6 +565,20 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := rebase.Layout(); err == nil {
 		t.Fatal("cached base rebase accepted without guarded reuse")
 	}
+	scalarCold := guarded
+	scalarCold.StickyMotionScalarColdInventory = true
+	scalarCold.StickyMotionGuardReuse = true
+	if _, err := scalarCold.Layout(); err == nil {
+		t.Fatal("scalar cold inventory accepted without wire v2")
+	}
+	scalarCold.StickyMotionPageWireV2 = true
+	if _, err := scalarCold.Layout(); err != nil {
+		t.Fatalf("scalar cold inventory rejected guarded wire v2: %v", err)
+	}
+	scalarCold.StickyMotionGuardReuse = false
+	if _, err := scalarCold.Layout(); err == nil {
+		t.Fatal("scalar cold inventory accepted without guarded reuse")
+	}
 	for name, change := range map[string]func(*Config){
 		"pages":   func(c *Config) { c.StickyMotionPages = false },
 		"markers": func(c *Config) { c.StickyMotionMarkerDelta = false },

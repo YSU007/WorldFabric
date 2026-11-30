@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
@@ -113,6 +114,38 @@ type WorkSnapshot struct {
 	Records  []Record
 	Indexed  []foundation.EntityID
 	Revision int64
+
+	// The dedicated V2 worker sample supplies scalar rows. Its slots are
+	// private, and the underlying cache remains immutable after publication.
+	coldRows  map[foundation.EntityID]cachedWorkRow
+	coldSlots []uint64
+}
+
+// PublicViewAt returns a detached public view of a sampled record even when
+// the worker sampled only its scalar fields.
+func (w WorkSnapshot) PublicViewAt(i int) (entity.View, error) {
+	record := w.Records[i]
+	if w.coldSlots != nil && w.coldSlots[i/64]&(uint64(1)<<(i%64)) != 0 && record.State.Components == nil &&
+		w.Indexed[i] == record.Authority.Entity {
+		cached := w.coldRows[record.Authority.Entity].record
+		if record.Revision == cached.Revision && record.Authority == cached.Authority &&
+			record.State.ID == cached.State.ID && record.State.ViewVersion == cached.State.ViewVersion {
+			record.State.Components = cached.State.Components
+		}
+	}
+	return record.State.PublicView()
+}
+
+func (w *WorkSnapshot) setColdRow(i int, row Record, cache *workCache) {
+	if w.coldSlots == nil {
+		w.coldRows = cache.rows
+		w.coldSlots = make([]uint64, (len(w.Records)+63)/64)
+	}
+	w.coldSlots[i/64] |= uint64(1) << (i % 64)
+	row.State.Components = nil
+	row.Timers = nil
+	row.tickBase = nil
+	w.Records[i] = row
 }
 
 func (w *WorkIndex) List(ctx context.Context, node foundation.NodeID, forMotion bool) (WorkSnapshot, error) {
@@ -333,6 +366,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	exact := make([]int, 0, len(result.Indexed))
 	var retained []int
+	scalarCold := tickTopology != nil && tickTopology.scalarColdCell != "" && clusterID != 0
 	for i, id := range result.Indexed {
 		if old != nil {
 			if entry, found := old.rows[id]; found {
@@ -345,7 +379,12 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 				if entry.marker == markers[id] && (!timed || next.timerProofs) &&
 					(!settled || next.settledProofs && entry.record.Authority.Incarnation == next.incarnation &&
 						settledStationaryWorkRow(entry.record, node)) {
-					result.Records[i] = entry.clone()
+					if scalarCold && entry.record.Authority.Cell == tickTopology.scalarColdCell &&
+						entry.record.Authority.Incarnation == tickTopology.actor.Incarnation && stableWorkRow(entry.record, node) {
+						result.setColdRow(i, entry.record, old)
+					} else {
+						result.Records[i] = entry.clone()
+					}
 					next.remember(id, entry)
 					if timed {
 						stats.TimerRowsReused++

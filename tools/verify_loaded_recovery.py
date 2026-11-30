@@ -212,8 +212,11 @@ def worker_progress(directory, operator, timing):
             'workers_with_samples_on_both_sides': overlap, 'scrape_errors_during_outage': {k: dict(v) for k, v in errors.items()}}
 
 
-def verify_membership(directory, storage):
+def verify_membership(directory, storage, *, guarded_motion_v2=False):
     layout = read(directory / 'etcd-layout.json')
+    if guarded_motion_v2:
+        require(layout.get('auto_compaction') == {'mode': 'periodic', 'retention_seconds': 30} and
+                layout.get('quota_backend_bytes') == 6442450944, 'unexpected guarded V2 storage policy')
     configured = layout['configured_members']
     peers = {m['peer'] for m in configured}
     require(len(configured) == len(peers) == len({m['name'] for m in configured}) == 3, 'layout does not contain three voters')
@@ -234,6 +237,8 @@ def verify_membership(directory, storage):
         mapping = {r['added-peer-id']: r['added-peer-peer-urls'][0] for r in add}
         require(set(mapping.values()) == peers and mapping.get(local) == m['peer'] and
                 start[0]['advertise-client-urls'] == [m['client']], f'{name} membership does not match planned endpoints')
+        if guarded_motion_v2:
+            verify_guarded_voter_launch(log, start[0], name)
         backend, wal = Path(start[0]['data-dir']), start[0]['wal-dir']
         if 'backend_mount' in storage:
             require(Path(storage['backend_mount']) in backend.parents, f'{name} backend outside recorded mount')
@@ -244,6 +249,22 @@ def verify_membership(directory, storage):
     ids = {m['id'] for m in members.values()}
     require(len(clusters) == 1 and len(ids) == 3 and all(set(m['voters']) == ids for m in members.values()), 'voters did not agree on membership')
     return {'cluster_id': next(iter(clusters)), 'voters': members}
+
+
+def verify_guarded_voter_launch(log, start, name):
+    launches = [row['args'] for row in log if row['msg'] == 'Running: ']
+    require(len(launches) == 1, f'{name} has no unique guarded V2 launch')
+    args = launches[0]
+    names = [arg.split('=', 1)[0] for arg in args]
+    require(not {'--unsafe-no-fsync', '--config-file'} & set(names)
+            and start.get('auto-compaction-mode') == 'periodic'
+            and start.get('auto-compaction-retention') == '30s'
+            and start.get('quota-backend-bytes') == 6442450944,
+            f'{name} did not retain the guarded V2 durable storage policy')
+    for flag, value in (('--auto-compaction-mode', 'periodic'), ('--auto-compaction-retention', '30s'),
+                        ('--quota-backend-bytes', '6442450944')):
+        require(names.count(flag) == 1 and args[names.index(flag):names.index(flag)+2] == [flag, value],
+                f'{name} launch differs from the guarded V2 storage policy')
 
 
 def optional_resources(directory, membership, timing, window):
@@ -411,17 +432,50 @@ def verify_placement(operator, recovery, armed, schedule, timing, bot_window):
             'timer_deadline_unix_ns': due, 'timer_observation_lateness_ns': observed - due}
 
 
-def verify_placement_command(command, mode, sticky_motion_pages):
+def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_motion_v2=False):
+    require(not guarded_motion_v2 or sticky_motion_pages, '--guarded-motion-v2 requires --sticky-motion-pages')
     expected = ['--mode', mode, '--output', '/evidence']
     if sticky_motion_pages:
         require(mode == 'sticky-cross-all', '--sticky-motion-pages requires the sticky-cross-all fixture')
         expected.append('--sticky-motion-pages')
+    if guarded_motion_v2:
+        expected.append('--guarded-motion-v2')
     require(command.count('--mode') == 1 and command.count('--output') == 1 and
             sum(arg.split('=', 1)[0] == '--sticky-motion-pages' for arg in command) == int(sticky_motion_pages) and
+            sum(arg.split('=', 1)[0] == '--guarded-motion-v2' for arg in command) == int(guarded_motion_v2) and
             command[-len(expected):] == expected, 'recorded command does not select the expected placement arm and storage policy')
 
 
-def verify_compact_motion_policy(operator, source_metrics, enabled):
+def required_metric_count(metrics, series, location):
+    prefix = series + ' '
+    values = [line.removeprefix(prefix) for line in metrics if line.startswith(prefix)]
+    require(len(values) == 1 and re.fullmatch('[0-9]{1,20}', values[0]) is not None and int(values[0]) < 1 << 64,
+            f'{location} does not expose a unique {series} counter')
+    return int(values[0])
+
+
+def verify_guarded_motion_metrics(metrics, location):
+    wire = [line for line in metrics if line.startswith('dwe_world_motion_page_wire_version{')]
+    require(wire == ['dwe_world_motion_page_wire_version{version="2"} 1'],
+            f'{location} did not admit the guarded V2 page format')
+    counters = {
+        name: required_metric_count(metrics, series, location) for name, series in (
+            ('guarded_batches_applied', 'dwe_world_motion_page_guard_batches_total{outcome="applied"}'),
+            ('guard_reuse_full_samples', 'dwe_world_work_tick_compact_guard_reuse_total{kind="full_samples"}'),
+            ('tick_velocity_committed', 'dwe_world_motion_tick_velocity_total{outcome="committed"}'),
+            ('rebased_rows', 'dwe_world_work_tick_compact_guard_rebased_rows_total'),
+        )
+    }
+    require(all(counters.values()), f'{location} did not exercise all guarded V2 paths')
+    return {'wire_version': 2, **counters}
+
+
+def verify_compact_motion_policy(operator, source_metrics, enabled, *, guarded_motion_v2=False):
+    require(not guarded_motion_v2 or enabled, '--guarded-motion-v2 requires --sticky-motion-pages')
+    if not guarded_motion_v2:
+        require('successor_guarded_sample' not in operator and
+                not any(line.startswith('dwe_world_motion_page_wire_version{') for line in source_metrics),
+                'guarded V2 recovery evidence requires --guarded-motion-v2')
     if not enabled:
         require('compact_motion_policy' not in operator, 'compact motion evidence requires --sticky-motion-pages')
         return {}
@@ -431,6 +485,12 @@ def verify_compact_motion_policy(operator, source_metrics, enabled):
         'revision_hinted_work_tick_read': False, 'durable_handoff_batch': False, 'durable_target_commit': False,
         'durable_motion_ack_velocity': False, 'sticky_motion_marker_prefetch': False,
     }
+    if guarded_motion_v2:
+        expected.update(dict.fromkeys((
+            'durable_motion_ack_velocity', 'etcd_leader_read_preference', 'sticky_motion_page_guards',
+            'sticky_motion_page_wire_v2', 'sticky_motion_base_hints', 'sticky_motion_guard_reuse',
+            'sticky_motion_guard_reuse_rebase', 'sticky_motion_tick_velocity', 'sticky_motion_guarded_route_hint',
+        ), True))
     actual = operator.get('compact_motion_policy')
     require(isinstance(actual, dict) and actual.keys() == expected.keys() and
             all(actual[key] is value for key, value in expected.items()),
@@ -445,27 +505,56 @@ def verify_compact_motion_policy(operator, source_metrics, enabled):
     require(0 < marker['proved_reads'] <= marker['attempted_reads'] < 1 << 64 and
             marker['proved_reads'] + marker['fallback_reads'] <= marker['attempted_reads'],
             'source did not prove marker delta reads before the fault or its counters disagree')
-    return {'configuration': actual, 'source_marker_delta_at_permit': marker}
+    verified = {'configuration': actual, 'source_marker_delta_at_permit': marker}
+    if guarded_motion_v2:
+        verified['source_guarded_motion_at_permit'] = verify_guarded_motion_metrics(source_metrics, 'source')
+    return verified
 
 
-def evidence_digests(directory, members, placement=False):
+def verify_worker_identity(metrics, recovery, role):
+    identity = 'source_before' if role == 'source' else 'successor_after'
+    values = [line for line in metrics if line.startswith('dwe_world_worker_info{')]
+    labels = {'world': recovery['world'], 'space': recovery['space'], 'node': recovery[role],
+              'cell': recovery['cell'], 'incarnation': recovery[identity]['incarnation']}
+    escape = str.maketrans({'\\': '\\\\', '"': '\\"', '\n': '\\n'})
+    require(all(isinstance(value, str) for value in labels.values()), 'invalid Worker identity labels')
+    selector = ','.join(f'{key}="{value.translate(escape)}"' for key, value in labels.items())
+    require(values == [f'dwe_world_worker_info{{{selector}}} 1'],
+            f'{role} metrics did not belong to the armed Worker incarnation')
+
+
+def verify_guarded_successor(directory, operator, recovery, timing):
+    sample = operator['successor_guarded_sample']
+    started, ended = sample['started_ns'], sample['ended_ns']
+    require(positive(started) and positive(ended) and
+            timing['recovery_process_exited_ns'] <= operator['timer_observed_monotonic_ns'] <=
+            started <= ended <= timing['bot_exited_ns'], 'guarded successor sample is outside the recovered workload')
+    metrics = (directory / 'successor-after-recovery.prom').read_text().splitlines()
+    verify_worker_identity(metrics, recovery, 'successor')
+    return {'sample_monotonic_ns': [started, ended], **verify_guarded_motion_metrics(metrics, 'successor')}
+
+
+def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=False):
     required = ('storage-layout.json', 'operator.json', 'fixture.exit', 'bot-report.json', 'bot-schedule.json',
                 'source-at-permit.prom', 'worker-ticks.jsonl', 'etcd-layout.json', 'recovery/recovery.json',
                 'recovery/client-probes.jsonl', 'recovery/armed.json', 'recovery/fault-request',
                 'recovery/fault-permit.json', 'recovery/fault-applied')
     if placement:
         required += ('command.json',)
+    if guarded_motion_v2:
+        required += ('successor-after-recovery.prom',)
     optional = ('build.json', 'binary-sha256.json', 'resource-observation.json', 'resource-samples.jsonl')
     names = (*required, *(f'etcd-{member}.log' for member in members),
              *(name for name in optional if (directory / name).is_file()))
     return {name: sha256(directory / name) for name in sorted(names)}
 
 
-def verify_case(directory, build, *, sticky_motion_pages=False):
+def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v2=False):
     operator = read(directory / 'operator.json')
     require(operator['mode'] == directory.name, 'operator evidence belongs to a different mode')
     require(not sticky_motion_pages or operator['mode'] == 'sticky-cross-all',
             '--sticky-motion-pages requires the sticky-cross-all fixture')
+    require(not guarded_motion_v2 or sticky_motion_pages, '--guarded-motion-v2 requires --sticky-motion-pages')
     exit_code = (directory / 'fixture.exit').read_text().strip()
     if exit_code != '0' or operator['status'] != 'passed':
         raise ValueError(f'fixture did not pass (exit {exit_code}, recovery exit {operator.get("recovery_exit_code")}); '
@@ -506,21 +595,17 @@ def verify_case(directory, build, *, sticky_motion_pages=False):
     fence = verify_fence(operator, snapshots)
     metrics = (directory / 'source-at-permit.prom').read_text().splitlines()
     source_real = [int(line.split()[1]) for line in metrics if line.startswith('dwe_world_real_entities ')]
-    label_values = [line for line in metrics if line.startswith('dwe_world_worker_info{')]
-    source_labels = {'node': recovery['source'], 'cell': recovery['cell'], 'world': recovery['world'],
-                     'space': recovery['space'], 'incarnation': recovery['source_before']['incarnation']}
     require(len(source_real) == 1 and source_real[0] == operator['source_real_entities_at_fault'] and source_real[0] >= 2,
             'source scrape did not prove background entities alongside the held actor')
-    require(len(label_values) == 1 and all(f'{key}="{value}"' in label_values[0] for key, value in source_labels.items()),
-            'source metrics did not belong to the armed Worker incarnation')
-    compact = verify_compact_motion_policy(operator, metrics, sticky_motion_pages)
+    verify_worker_identity(metrics, recovery, 'source')
+    compact = verify_compact_motion_policy(operator, metrics, sticky_motion_pages, guarded_motion_v2=guarded_motion_v2)
     limit = recovery['allowed_client_recovery_ms']
     require(limit is None or durations['client_recovery_upper_bound_ns'] <= limit * NS_PER_MS, 'raw recovery duration exceeds its gate')
     workers = worker_progress(directory, operator, timing)
     placement = {}
     if operator['mode'] in PLACEMENT_MODES:
         command = read(directory / 'command.json')
-        verify_placement_command(command, operator['mode'], sticky_motion_pages)
+        verify_placement_command(command, operator['mode'], sticky_motion_pages, guarded_motion_v2=guarded_motion_v2)
         require(bot['config'] == {
             'entities_spawned': 5000, 'world_nodes': 8, 'movers': 256, 'observers': 256,
             'round_interval_ns': 5_000_000_000, 'duration_requested_ns': 120_000_000_000, 'seed': 42,
@@ -530,13 +615,16 @@ def verify_case(directory, build, *, sticky_motion_pages=False):
                                                    timing, bot['window_unix_ns'])
         if compact:
             placement['compact_motion'] = compact
-    membership = verify_membership(directory, storage)
+        if guarded_motion_v2:
+            compact['successor_guarded_motion_after_recovery'] = verify_guarded_successor(directory, operator, recovery, timing)
+    membership = verify_membership(directory, storage, guarded_motion_v2=guarded_motion_v2)
     resources = optional_resources(directory, membership, timing, bot['window_unix_ns'])
     return {'mode': operator['mode'], 'storage': storage, 'bot': bot, 'clock': timing, 'client': client,
             'recovery_durations_ns': durations, 'client_probe_evidence': observation, 'authority': snapshots, 'fence': fence,
             'source_real_entities_at_fault': source_real[0],
             'worker_progress': workers, 'membership': membership, 'resources': resources,
-            'raw_sha256': evidence_digests(directory, membership['voters'], bool(placement)), **placement, **gateway_proof}
+            'raw_sha256': evidence_digests(directory, membership['voters'], bool(placement),
+                                          guarded_motion_v2=guarded_motion_v2), **placement, **gateway_proof}
 
 
 def main():
@@ -546,9 +634,13 @@ def main():
     parser.add_argument('modes', nargs='*')
     parser.add_argument('--sticky-motion-pages', action='store_true',
                         help='verify explicit compact motion storage and marker delta in the sticky-cross-all fixture')
+    parser.add_argument('--guarded-motion-v2', action='store_true',
+                        help='verify guarded V2 activity on the source and the recovered Worker')
     args = parser.parse_args()
     if args.sticky_motion_pages and args.modes and args.modes != ['sticky-cross-all']:
         parser.error('--sticky-motion-pages requires the sticky-cross-all fixture')
+    if args.guarded_motion_v2 and not args.sticky_motion_pages:
+        parser.error('--guarded-motion-v2 requires --sticky-motion-pages')
     modes = args.modes or sorted(p.name for p in args.root.iterdir() if (p / 'operator.json').is_file())
     if args.sticky_motion_pages and modes != ['sticky-cross-all']:
         parser.error('--sticky-motion-pages requires the sticky-cross-all fixture')
@@ -559,7 +651,8 @@ def main():
         try:
             directory = args.root / mode
             builds[mode] = verify_build(args.root, directory)
-            result = verify_case(directory, builds[mode], sticky_motion_pages=args.sticky_motion_pages)
+            result = verify_case(directory, builds[mode], sticky_motion_pages=args.sticky_motion_pages,
+                                 guarded_motion_v2=args.guarded_motion_v2)
         except (OSError, KeyError, TypeError, ValueError) as err:
             raise ValueError(f'{mode}: {err}') from err
         cases[mode] = result

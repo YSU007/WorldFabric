@@ -2,6 +2,7 @@
 """Re-run an archived 100k/600s fixed-offer MMO arm on native Darwin APFS."""
 
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -129,15 +130,27 @@ def run_capacity(source, output, offer):
     # etcd readiness, before workers or the Bot begin the workload.
     sys.path.insert(0, str(source / "tools"))
     import capacity
+    import capacity_resources
+    from darwin_process_metrics import process_metrics as darwin_process_metrics
 
     start_etcd = capacity.start_etcd
+    process_metrics = capacity_resources.process_metrics
 
     def inspect(services, binary, data_dir, dest, clients, peers, **options):
         endpoints = start_etcd(services, binary, data_dir, dest, clients, peers, **options)
         record_storage(output, data_dir, options["wal_dir"], dest)
         return endpoints
 
+    def sample_processes(targets):
+        try:
+            return process_metrics(targets)
+        except PermissionError as error:
+            if error.errno not in (errno.EPERM, errno.EACCES):
+                raise
+            return darwin_process_metrics(targets)
+
     capacity.start_etcd = inspect
+    capacity_resources.process_metrics = sample_processes
     sys.argv = [str(source / "tools" / "capacity.py"), *offer]
     capacity.main()
     return 0

@@ -488,6 +488,19 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := guarded.Layout(); err != nil {
 		t.Fatalf("page guards rejected valid compact topology: %v", err)
 	}
+	boundedWait := guarded
+	boundedWait.StickyMotionTickVelocityMaxWait = 30 * time.Millisecond
+	if _, err := boundedWait.Layout(); err == nil {
+		t.Fatal("bounded velocity wait accepted without Tick velocity")
+	}
+	boundedWait.StickyMotionTickVelocity = true
+	if _, err := boundedWait.Layout(); err != nil {
+		t.Fatalf("bounded velocity wait was rejected: %v", err)
+	}
+	boundedWait.StickyMotionTickVelocityMaxWait = -time.Nanosecond
+	if _, err := boundedWait.Layout(); err == nil {
+		t.Fatal("negative velocity wait was accepted")
+	}
 	for name, change := range map[string]func(*Config){
 		"pages":   func(c *Config) { c.StickyMotionPages = false },
 		"markers": func(c *Config) { c.StickyMotionMarkerDelta = false },

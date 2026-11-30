@@ -126,6 +126,9 @@ type Config struct {
 	StickyMotionGuardReuse bool `json:"sticky_motion_guard_reuse,omitempty"`
 	// StickyMotionTickVelocity admits guarded input into the durable motion commit.
 	StickyMotionTickVelocity bool `json:"sticky_motion_tick_velocity,omitempty"`
+	// StickyMotionTickVelocityMaxWait permits a still-unclaimed input at the front
+	// of its entity queue to enter the original scalar path once the wait elapses.
+	StickyMotionTickVelocityMaxWait time.Duration `json:"sticky_motion_tick_velocity_max_wait,omitempty"`
 	// StickyMotionGuardedRouteHint lets fenced writes try an older configured owner endpoint.
 	StickyMotionGuardedRouteHint bool `json:"sticky_motion_guarded_route_hint,omitempty"`
 	// StickyMotionBaseHints proves unchanged compact bases during each page sample.
@@ -266,6 +269,12 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionTickVelocity && !c.StickyMotionPageGuards {
 		return nil, errors.New("sticky_motion_tick_velocity requires sticky_motion_page_guards")
+	}
+	if c.StickyMotionTickVelocityMaxWait < 0 {
+		return nil, errors.New("sticky_motion_tick_velocity_max_wait must be nonnegative")
+	}
+	if c.StickyMotionTickVelocityMaxWait > 0 && !c.StickyMotionTickVelocity {
+		return nil, errors.New("sticky_motion_tick_velocity_max_wait requires sticky_motion_tick_velocity")
 	}
 	if c.StickyMotionPageGuards {
 		switch {

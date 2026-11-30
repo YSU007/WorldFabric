@@ -58,6 +58,17 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertTrue(added.issubset(candidate))
         self.assertEqual([arg for arg in candidate if arg not in added], regular)
 
+    def test_exact_gauge_rejects_duplicate_series(self):
+        metric = "dwe_world_motion_page_width"
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "worker-0-before.prom"
+            path.write_text(f"# TYPE {metric} gauge\n{metric} 512\n")
+            self.assertEqual(scaling.exact_gauge(path, metric), 512)
+            with path.open("a") as metrics:
+                metrics.write(f"{metric} 128\n")
+            with self.assertRaises(ValueError):
+                scaling.exact_gauge(path, metric)
+
     def test_variation_is_limited_to_worker_count_at_each_offer(self):
         arms = self.plan()
         self.assertEqual(len(arms), 24)

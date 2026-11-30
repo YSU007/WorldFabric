@@ -120,6 +120,17 @@ def run_arm(wal, fixture, output, argv):
             (output / "volumes-cleaned.txt").write_text("\n".join(removed) + "\n")
 
 
+def exact_gauge(path, metric):
+    matches = []
+    for line in path.read_text().splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[0] == metric:
+            matches.append(int(parts[1]))
+    if len(matches) != 1:
+        raise ValueError(f"{path.name} requires exactly one {metric} sample")
+    return matches[0]
+
+
 def verify_arm(root, name, arm, build, verify, schedules):
     profile, workers, hz = (arm[key] for key in ("profile", "workers", "tick_hz"))
     argv = arm["argv"]
@@ -222,6 +233,13 @@ def verify_arm(root, name, arm, build, verify, schedules):
                 output / "command.json", output / "storage-layout.json"]
     if has_window:
         evidence.append(case / "resource-samples.jsonl")
+    if "--sticky-motion-wide-pages" in argv:
+        for worker in range(workers):
+            for phase in ("before", "after"):
+                path = case / f"worker-{worker}-{phase}.prom"
+                if exact_gauge(path, "dwe_world_motion_page_width") != 512:
+                    issues.append(f"Worker {worker} did not expose 512-wide pages {phase} the run")
+                evidence.append(path)
     for path in evidence:
         with path.open("rb") as source:
             hashes[path.name] = file_digest(source, "sha256").hexdigest()

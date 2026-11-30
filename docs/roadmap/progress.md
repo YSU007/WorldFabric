@@ -2084,3 +2084,16 @@
 | Known Limitations | 新部署配置和故障样本在单物理宿主验证。Gateway 位于逻辑故障组之外。 |
 | Risks | 实际双机 LAN 路径、目标环境容量与多物理故障域中的恢复指标仍需现场验证。 |
 | Next Phase | 在两台授权且可达的物理主机复验跨机移交和一侧整机接管，使用独立发压端对照。 |
+
+### Phase 9 · Windows 独立发压与物理双机预检
+
+| 项 | 结果 |
+|---|---|
+| Completed | 修复 Windows OpenSSH 私钥权限，完成跨主机发压及容器网络预检。 |
+| Code Changes | 新增验收记录。 |
+| Architecture Decisions | 使用 Windows 原生 Bot、Mac 原生 Worker 和本机 etcd 验证独立发压。 |
+| Test Results | 小规模容量预检通过。Windows 来宾的 etcd 通过 Raft 发布成员信息，宿主机 HTTPS 就绪入口可达。 |
+| Benchmark Results | 完整容量复测完成 39／120 轮，最慢 Worker 为 4.408578 Hz。数据已用两种方式验证。 [实测](../benchmark/phase-9-windows-ssh-capacity.md) |
+| Known Limitations | Mac 容器和 Windows 来宾访问 Windows 宿主机发布的 etcd 入口超时。 |
+| Risks | 原生存储与 SSH 转发同时变化，各自的性能影响仍待量化。 |
+| Next Phase | 建立两机容器双向可达的测试网络，按同一 Linux 卷配置比较独立发压。 |

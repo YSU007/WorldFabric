@@ -2255,3 +2255,16 @@
 | Known Limitations | 使用单宿主的 120 秒窗口。两项优化在同一对照组启用。 |
 | Risks | 余下三个 Worker 距节拍门槛不同，边缘库存采样与长轮仍需定位。 |
 | Next Phase | 单独验证已确认的同集群事务能否推进完整清单缓存。 |
+
+## Phase 9 持久 MMO 的写入确认清单
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 固定供给下完成建档及正式窗口，输入和观察均无应用错误。容量仍未通过。 |
+| Code Changes | 冷启动和停止路径的同集群事务确认可推进清单，保留 Worker 侧证据。 |
+| Architecture Decisions | 比较与确认均涉及准确的清单戳、原集群及缓存身份。未知结果终止加速路径。 |
+| Test Results | Go 短竞态、Go vet 和 Python 工具测试通过，涵盖旧版本及迟到确认。 |
+| Benchmark Results | 24/24 轮，120,000 次输入与等量观察，最慢 Worker 为 16.190391 Hz。Watch 证明尝试由 2,494 次降到 7 次。3 轮超出时隙。数据已用两种方式验证。 [对照结果](../benchmark/phase-9-durable-mmo-100k.md#按已确认事务推进清单) |
+| Known Limitations | 容量在单宿主测得，需要更长窗口确认稳定性。 |
+| Risks | 余下瓶颈集中在运动提交、边缘实体规范读取和长轮尾部。 |
+| Next Phase | 缩小共享 AOI 分配，测量长轮阶段，验证冷启动守卫对同页未改变行的精确复用。 |

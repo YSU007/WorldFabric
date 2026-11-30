@@ -71,13 +71,15 @@ func TestTopologyAdmissionExcludesWholeQueryAndRetainsHealthyCell(t *testing.T) 
 	}
 	pageFor := func(scope observationScope) string {
 		page, err := east.pages.start(ctx, func(context.Context) (observation, error) {
+			first := append(make([]byte, pagePrefixSpace), "[1]}"...)
+			second := append(make([]byte, pagePrefixSpace), "[2]}"...)
 			return observation{scope: scope, topology: top.value.Version, topologyRevision: top.revision,
-				pages: [][]json.RawMessage{{json.RawMessage("1")}, {json.RawMessage("2")}}}, nil
+				pages: [][]byte{first, second}}, nil
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return page.Cursor
+		return page.cursor
 	}
 	queryCursor, replicaCursor := pageFor(queryObservation), pageFor(replicaObservation)
 	peerBefore := fixture.peerRequests.Load()

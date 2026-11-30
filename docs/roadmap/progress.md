@@ -2157,10 +2157,10 @@
 | 项目 | 状态 |
 |---|---|
 | Completed | 在固定独立权威中组合 V2 页级围栏与同 Cell 备用，完成本机原生接管、Linux 带载接管和离线快照恢复。 |
-| Code Changes | `research/guarded-motion-standby` 增加独立存储格式标记、旧路由提示清除、带载夹具和新旧格式原生回归。 |
+| Code Changes | 主线以显式配置提供 V2 和同 Cell 备用组合，包含独立存储格式标记、旧路由提示清除、带载夹具及新旧格式原生回归。 |
 | Architecture Decisions | 暂存基行原子推进源和目标页围栏。新拓扑发布仍是备用取得写入权威的线性化点。 [ADR](../adr/0042-guarded-motion-standby.md) |
-| Test Results | V1/V2 原生接管和快照恢复竞态测试、全库短竞态、`go vet`、Go 1.23.0 构建和 228 个工具测试通过。 |
-| Benchmark Results | 5,000 实体的 120 秒窗口完成 24/24 轮，6,144 次输入，故障前回执保留 2/2，原会话恢复上界 4.630111866 秒，全窗应用错误 37 次。已用两种方式验证。 [带载实测](../benchmark/phase-9-guarded-motion-standby.md) |
+| Test Results | 全库原生测试及 98 个顶层分布式用例通过，旧版二进制可选子用例跳过。V1/V2 接管和快照恢复竞态测试、全库短竞态、`go vet`、Go 1.23.0 构建和 228 个工具测试通过。 |
+| Benchmark Results | 5,000 实体的带载接管完成 24/24 轮，故障前回执保留 2/2，原会话恢复上界 4.630111866 秒，全窗应用错误 37 次。同构建普通卷的十分钟复测超时隙 8 轮，NOCOW 组通过全部 120 轮，最慢 Worker 为 19.892820 Hz。已用两种方式验证。 [实测](../benchmark/phase-9-guarded-motion-standby.md) |
 | Known Limitations | 本机夹具注入单个 Worker 进程退出。V2 组合使用新命名空间及固定几何。 |
 | Risks | 目标环境故障恢复取决于投票布局、存活入口、网络与存储。 |
 | Next Phase | 在实际故障域测量整机退出后持续写入和业务 RPO/RTO，并继续等负载容量对照。 |

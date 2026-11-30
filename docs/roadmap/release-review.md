@@ -6,6 +6,8 @@
 
 页级围栏的 V2 组合支持新命名空间内的同 Cell 备用。Linux 容器带载试验强制终止主 Worker，原 Gateway 会话恢复的观测上界为 4.630111866 秒，故障前两条确认回执保留。120 秒窗口完成 24 轮并记录 37 次应用错误。原生三成员 etcd 的 V1、V2 快照恢复均验证原切点回执和定时器单次结算。 [接管与恢复报告](../benchmark/phase-9-guarded-motion-standby.md)
 
+合并构建采用 Btrfs NOCOW 持久卷，600 秒标准 MMO 窗口通过原固定供给及 18 Hz 门槛，最慢 Worker 为 19.892820 Hz。普通卷对照完成全部轮次，仍有超时隙和输入错误。全库原生及定向竞态验证通过。 [发布构建复测](../benchmark/phase-9-guarded-motion-standby.md#合并构建复测)
+
 固定独立权威的 V2 无损运动页与提交后基行缓存更新组合，通过单台 Mac 容器集群的十分钟严格 MMO 容量验收。八个 Worker 与三个 etcd 投票成员使用普通 Btrfs 持久卷，WAL 保持同步写入。10,000 实体场景完成 120/120 轮，输入和观察各 120,000 次，超时隙和应用错误均为零，最慢 Worker 为 19.919610 Hz。数据已用两种方式验证。该组合在研究分支 `research/guard-proved-motion-capacity` 中显式启用，并使用新的固定布局命名空间。 [容量报告与复现](../benchmark/phase-9-guard-proved-motion-capacity.md)
 
 早期固定独立权威的紧凑运动页实验在原生 etcd 与双 Worker 中验证了共享页分批、围栏、进程重启、跨区 AOI 和显式移交。早期两组十分钟对照均未通过固定供给与 18 Hz。合批优化完成短窗固定供给，随后加入速度输入优化及 30 秒 MVCC 保留的十分钟组通过全窗门槛。60 秒保留组及部分一分钟分段仍低于门槛。 [长窗对照](../benchmark/phase-9-compact-motion-soak.md) · [短窗调优](../benchmark/phase-9-compact-motion-tuning.md) · [早期通过样本](../benchmark/phase-9-compact-velocity-capacity.md)

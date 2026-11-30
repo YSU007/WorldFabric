@@ -2372,3 +2372,18 @@
 | Known Limitations | 单宿主测量，页编码指标还包含后来未提交的编码。 |
 | Risks | 边缘 Worker 的 Tick 积压与输入尾延迟仍可能叠加。 |
 | Next Phase | 在同一固定供给下验证有界追赶、速度队列和共享帧输出开销。 |
+
+## Phase 9 十万实体 MMO 的 Tick 追赶和输入批量
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 观察页预编码、可选 28 条速度请求队列和有限 Tick 追赶 |
+| Code Changes | 本地研究分支 `research/durable-mmo-round-tail`，运行时 `d2bcfd8` |
+| Architecture Decisions | 真正完成的串行模拟才计入成功 Tick。写入比较、原子性和事务预算沿用 |
+| Test Results | 全库短竞态、Go vet、Python 工具测试通过 |
+| Benchmark Results | 十分钟完成 120/120 轮，输入和观察各 600,000 次，应用与 Tick 错误均为零。最慢 17.759060 Hz，四轮超时隙。已用两种方式验证 |
+| Known Limitations | 两个边缘 Worker 低于 18 Hz，最大启动延迟超过 250 ms |
+| Risks | 长窗后段共享存储停顿，多轮尾延迟可积累 |
+| Next Phase | 保持同一构建和负载，单独复测压缩批大小 2,000 |
+
+[容量实测](../benchmark/phase-9-durable-mmo-100k.md#有限-tick-追赶速度批上限及观察编码)

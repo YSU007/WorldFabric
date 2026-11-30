@@ -518,6 +518,15 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := wide.Layout(); err != nil {
 		t.Fatalf("wide guarded motion rejected on wire v2: %v", err)
 	}
+	stamped := large
+	stamped.StickyMotionRosterStamp = true
+	if _, err := stamped.Layout(); err == nil {
+		t.Fatal("roster stamp admitted a namespace without wide motion pages")
+	}
+	wide.StickyMotionRosterStamp = true
+	if _, err := wide.Layout(); err != nil {
+		t.Fatalf("roster stamps rejected wide guarded motion: %v", err)
+	}
 	wide.Standby = []Standby{{Cell: "cell", Node: "spare"}}
 	wide.MemberLeaseTTL = 3 * time.Second
 	if _, err := wide.Layout(); err != nil {

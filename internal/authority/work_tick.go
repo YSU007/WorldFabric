@@ -40,32 +40,33 @@ type WorkTickTopology struct {
 // RevisionHintVerified counts only rows used by an accepted fused inventory.
 // RevisionHintFallback identifies an unfiltered branch or a backend size limit.
 type WorkTickSampleStats struct {
-	MarkerAttempted        bool
-	MarkerRead             time.Duration
-	CanonicalRead          time.Duration
-	DecodeMerge            time.Duration
-	MarkerRows             int
-	CanonicalRequests      int
-	CanonicalRequestedKeys int
-	CanonicalValues        int
-	TimerRowsCached        int
-	TimerRowsReused        int
-	SettledRowsCached      int
-	SettledRowsReused      int
-	FusionAttempted        bool
-	FusionUsed             bool
-	FusionLimited          bool
-	FusionMiss             bool
-	FusionRead             time.Duration
-	RevisionHintCandidates int
-	RevisionHintVerified   int
-	RevisionHintFallback   bool
-	RevisionHintAttempted  bool
-	FullMarkerRows         int
-	MarkerDeltaRows        int
-	MarkerDeltaAttempts    int
-	MarkerDeltaProofs      int
-	MarkerDeltaFallbacks   int
+	MarkerAttempted                                                             bool
+	MarkerRead                                                                  time.Duration
+	CanonicalRead                                                               time.Duration
+	DecodeMerge                                                                 time.Duration
+	MarkerRows                                                                  int
+	CanonicalRequests                                                           int
+	CanonicalRequestedKeys                                                      int
+	CanonicalValues                                                             int
+	TimerRowsCached                                                             int
+	TimerRowsReused                                                             int
+	SettledRowsCached                                                           int
+	SettledRowsReused                                                           int
+	FusionAttempted                                                             bool
+	FusionUsed                                                                  bool
+	FusionLimited                                                               bool
+	FusionMiss                                                                  bool
+	FusionRead                                                                  time.Duration
+	RevisionHintCandidates                                                      int
+	RevisionHintVerified                                                        int
+	RevisionHintFallback                                                        bool
+	RevisionHintAttempted                                                       bool
+	FullMarkerRows                                                              int
+	MarkerDeltaRows                                                             int
+	MarkerDeltaAttempts                                                         int
+	MarkerDeltaProofs                                                           int
+	MarkerDeltaFallbacks                                                        int
+	MarkerRosterStampAttempts, MarkerRosterStampProofs, MarkerRosterStampMisses int
 
 	MarkerPrefetchAttempts  int
 	MarkerPrefetchRequested int

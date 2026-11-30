@@ -25,6 +25,7 @@ const (
 	motionPageGuardStickyTopology
 	motionPageGuardWireV2StickyTopology
 	motionPageGuardWideStickyTopology
+	motionPageGuardWideRosterStickyTopology
 )
 
 // OpenStickyTopology installs an immutable layout and write admission marker
@@ -111,6 +112,14 @@ func OpenStickyMotionPageGuardTopologyV2Wide(ctx context.Context, kv authoritykv
 	return openStickyTopology(ctx, kv, namespace, requested, standbys, motionPageGuardWideStickyTopology)
 }
 
+// OpenStickyMotionPageGuardTopologyV2WideWithRosterStamp pins wide guarded
+// pages and atomic work-roster stamps. The namespace must have started in this mode.
+func OpenStickyMotionPageGuardTopologyV2WideWithRosterStamp(ctx context.Context, kv authoritykv.Store, namespace string,
+	requested mesh.Topology, standbys []mesh.Standby,
+) (*Store, error) {
+	return openStickyTopology(ctx, kv, namespace, requested, standbys, motionPageGuardWideRosterStickyTopology)
+}
+
 // OpenStickyMotionPageTopologyWithStandbys pins compact storage, the fixed
 // geometry and a leased same-Cell replacement cohort in a fresh namespace.
 func OpenStickyMotionPageTopologyWithStandbys(ctx context.Context, kv authoritykv.Store, namespace string,
@@ -132,7 +141,8 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 	s.stickyGeometry = mode == editableStickyTopology || mode == resizableStickyTopology || mode == balancedStickyTopology
 	s.stickyResize = mode == resizableStickyTopology || mode == balancedStickyTopology
 	s.stickyBalanceEnabled = mode == balancedStickyTopology
-	wide := mode == motionPageGuardWideStickyTopology
+	s.stickyMotionRosterStamp = mode == motionPageGuardWideRosterStickyTopology
+	wide := mode == motionPageGuardWideStickyTopology || s.stickyMotionRosterStamp
 	wireV2 := wide || mode == motionPageGuardWireV2StickyTopology
 	guarded := wireV2 || mode == motionPageGuardStickyTopology
 	s.stickyMotionPage = mode == motionPageStickyTopology || guarded
@@ -167,6 +177,8 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 			return nil, err
 		}
 		switch {
+		case s.stickyMotionRosterStamp:
+			policy.Mode = stickyMotionPageGuardWideRosterStandbyMode
 		case wide:
 			policy.Mode = stickyMotionPageGuardWideStandbyMode
 		case mode == motionPageGuardWireV2StickyTopology:
@@ -187,6 +199,8 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 		modeValue, err = stickyLayoutMarker(stickyResizeMode, base)
 	case s.stickyGeometry:
 		modeValue, err = stickyLayoutMarker(stickyGeometryMode, base)
+	case s.stickyMotionRosterStamp:
+		modeValue, err = stickyLayoutMarker(stickyMotionPageGuardWideRosterMode, base)
 	case wide:
 		modeValue, err = stickyLayoutMarker(stickyMotionPageGuardWideMode, base)
 	case mode == motionPageGuardWireV2StickyTopology:
@@ -229,6 +243,7 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 			}
 			pinned.stickyStandby, pinned.stickyGeometry = policy, s.stickyGeometry
 			pinned.stickyResize, pinned.stickyBalanceEnabled = s.stickyResize, s.stickyBalanceEnabled
+			pinned.stickyMotionRosterStamp = s.stickyMotionRosterStamp
 			if motionPages != nil {
 				pinned.stickyMotionPage = true
 				pinned.motionPages, pinned.kv = motionPages, motionPages
@@ -264,12 +279,13 @@ func openStickyTopology(ctx context.Context, kv authoritykv.Store, namespace str
 }
 
 const (
-	stickyResizeMode                = "sticky-resize-v1"
-	stickyBalanceMode               = "sticky-balance-v1"
-	stickyMotionPageMode            = "sticky-motion-page-v1"
-	stickyMotionPageGuardMode       = "sticky-motion-page-guards-v1"
-	stickyMotionPageGuardWireV2Mode = "sticky-motion-page-guards-wire-v2"
-	stickyMotionPageGuardWideMode   = "sticky-motion-page-guards-wire-v2-512"
+	stickyResizeMode                    = "sticky-resize-v1"
+	stickyBalanceMode                   = "sticky-balance-v1"
+	stickyMotionPageMode                = "sticky-motion-page-v1"
+	stickyMotionPageGuardMode           = "sticky-motion-page-guards-v1"
+	stickyMotionPageGuardWireV2Mode     = "sticky-motion-page-guards-wire-v2"
+	stickyMotionPageGuardWideMode       = "sticky-motion-page-guards-wire-v2-512"
+	stickyMotionPageGuardWideRosterMode = "sticky-motion-page-guards-wire-v2-512-roster-v1"
 )
 
 func (s *Store) matchesStickyLayout(live topologySnapshot, modeRevision int64, base mesh.Topology) bool {

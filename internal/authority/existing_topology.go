@@ -37,12 +37,14 @@ func OpenExistingMotionPageTopology(ctx context.Context, kv authoritykv.Store, n
 	var expected []byte
 	var standby *stickyStandbyPolicy
 	switch descriptor.Mode {
-	case stickyMotionPageMode, stickyMotionPageGuardMode, stickyMotionPageGuardWireV2Mode, stickyMotionPageGuardWideMode:
+	case stickyMotionPageMode, stickyMotionPageGuardMode, stickyMotionPageGuardWireV2Mode, stickyMotionPageGuardWideMode,
+		stickyMotionPageGuardWideRosterMode:
 		base, err = initialTopology(descriptor.Initial)
 		if err == nil {
 			expected, err = stickyLayoutMarker(descriptor.Mode, base)
 		}
-	case stickyMotionPageStandbyMode, stickyMotionPageGuardWireV2StandbyMode, stickyMotionPageGuardWideStandbyMode:
+	case stickyMotionPageStandbyMode, stickyMotionPageGuardWireV2StandbyMode, stickyMotionPageGuardWideStandbyMode,
+		stickyMotionPageGuardWideRosterStandbyMode:
 		shape := mesh.Topology{Bounds: descriptor.Bounds, Assignments: descriptor.Primaries,
 			MotionBarriers: descriptor.MotionBarriers, StickyOwnership: true}
 		base, err = initialTopology(shape)
@@ -77,6 +79,9 @@ func OpenExistingMotionPageTopology(ctx context.Context, kv authoritykv.Store, n
 		return nil, err
 	}
 	switch descriptor.Mode {
+	case stickyMotionPageGuardWideRosterMode, stickyMotionPageGuardWideRosterStandbyMode:
+		store.stickyMotionRosterStamp = true
+		pages.enableWidePages(store.prefix)
 	case stickyMotionPageGuardWideMode, stickyMotionPageGuardWideStandbyMode:
 		pages.enableWidePages(store.prefix)
 	case stickyMotionPageGuardWireV2Mode, stickyMotionPageGuardWireV2StandbyMode:

@@ -72,6 +72,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		if n.config.StickyMotionWidePages {
 			fmt.Fprintf(out, "# HELP dwe_world_motion_page_width Entity IDs per physical guarded motion page.\n# TYPE dwe_world_motion_page_width gauge\ndwe_world_motion_page_width %d\n", authority.WideMotionPageWidth)
 		}
+		if n.config.StickyMotionRosterStamp {
+			c.workTickSample.writeRosterStampMetrics(out)
+		}
 		c.motionVelocity.writeMetrics(out, n.config.DurableMotionAckVelocity)
 		if n.tickVelocity != nil {
 			n.tickVelocity.writeMetrics(out)

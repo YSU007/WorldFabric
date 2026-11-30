@@ -23,6 +23,7 @@ var (
 )
 
 const workIndexBatch = 24
+const workMarkerStem = "work/v1/"
 
 var workIndexV1 = []byte{1}
 
@@ -59,7 +60,7 @@ func (s *Store) workSchemaKey() string {
 }
 
 func (s *Store) workPrefix(node foundation.NodeID) string {
-	return s.prefix + "work/v1/" + part(string(node)) + "/"
+	return s.prefix + workMarkerStem + part(string(node)) + "/"
 }
 
 func (s *Store) workKey(node foundation.NodeID, id foundation.EntityID) string {
@@ -226,7 +227,11 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 				prior = w.cached.Load()
 				guardKeys = s.compactGuardSampleKeys(stickyBase, prior, tickTopology.actor)
 			}
-			markerDelta, err = w.readStickyMarkerWatch(ctx, prefix, stickyBase, guardKeys, stats)
+			markerDelta, err = w.readWorkRosterStamp(ctx, identified, stickyBase, guardKeys, stats)
+			if err == nil && !markerDelta.proved {
+				minimum = max(minimum, markerDelta.minimum)
+				markerDelta, err = w.readStickyMarkerWatch(ctx, prefix, stickyBase, guardKeys, stats)
+			}
 			if err == nil && !markerDelta.proved {
 				minimum = max(minimum, markerDelta.minimum)
 				markerDelta, err = w.readWorkMarkerDelta(ctx, prefix, node, stickyBase, stats, true, nil, guardKeys)

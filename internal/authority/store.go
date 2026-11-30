@@ -65,17 +65,18 @@ type Update struct {
 }
 
 type Store struct {
-	kv                   authoritykv.Store
-	prefix               string
-	placementWriteFence  authoritykv.Check
-	stickyStandby        *stickyStandbyPolicy
-	stickyGeometry       bool
-	stickyResize         bool
-	stickyBalanceEnabled bool
-	stickyMotionPage     bool
-	motionPages          *motionPageStore
-	topologyMotion       atomic.Pointer[compiledTopologyMotion]
-	eventWriter          atomic.Pointer[eventWriterSchema]
+	kv                      authoritykv.Store
+	prefix                  string
+	placementWriteFence     authoritykv.Check
+	stickyStandby           *stickyStandbyPolicy
+	stickyGeometry          bool
+	stickyResize            bool
+	stickyBalanceEnabled    bool
+	stickyMotionPage        bool
+	stickyMotionRosterStamp bool
+	motionPages             *motionPageStore
+	topologyMotion          atomic.Pointer[compiledTopologyMotion]
+	eventWriter             atomic.Pointer[eventWriterSchema]
 }
 
 // Namespace is the stable, unambiguous world/space storage namespace.

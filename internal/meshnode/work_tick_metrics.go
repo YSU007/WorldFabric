@@ -22,6 +22,8 @@ type workTickSampleMetrics struct {
 	markerDeltaAttempts, markerDeltaProofs       atomic.Uint64
 	markerDeltaFallbacks, markerDeltaRows        atomic.Uint64
 	fullMarkerRows                               atomic.Uint64
+	rosterStampAttempts, rosterStampProofs       atomic.Uint64
+	rosterStampMisses                            atomic.Uint64
 
 	markerPrefetchAttempts, markerPrefetchRequested, markerPrefetchReused          atomic.Uint64
 	compactBaseHintReads, compactBaseHintFallbacks, compactBaseHintReused          atomic.Uint64
@@ -88,6 +90,11 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 	m.markerDeltaFallbacks.Add(uint64(stats.MarkerDeltaFallbacks))
 	m.markerDeltaRows.Add(uint64(stats.MarkerDeltaRows))
 	m.fullMarkerRows.Add(uint64(stats.FullMarkerRows))
+	if stats.MarkerRosterStampAttempts != 0 {
+		m.rosterStampAttempts.Add(uint64(stats.MarkerRosterStampAttempts))
+		m.rosterStampProofs.Add(uint64(stats.MarkerRosterStampProofs))
+		m.rosterStampMisses.Add(uint64(stats.MarkerRosterStampMisses))
+	}
 	if stats.MarkerPrefetchAttempts != 0 {
 		m.markerPrefetchAttempts.Add(uint64(stats.MarkerPrefetchAttempts))
 		m.markerPrefetchRequested.Add(uint64(stats.MarkerPrefetchRequested))
@@ -131,6 +138,16 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 			m.topologyStore.Add(1)
 		}
 	}
+}
+
+func (m *workTickSampleMetrics) writeRosterStampMetrics(out io.Writer) {
+	const mode = "dwe_world_work_roster_stamp_enabled"
+	const outcomes = "dwe_world_work_tick_roster_stamp_total"
+	io.WriteString(out, "# HELP "+mode+" Whether durable work roster stamps are admitted by the placement mode.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+	io.WriteString(out, "# HELP "+outcomes+" Exact roster stamp lookups, accepted proofs and misses.\n# TYPE "+outcomes+" counter\n")
+	fmt.Fprintf(out, "%s{outcome=\"attempt\"} %d\n", outcomes, m.rosterStampAttempts.Load())
+	fmt.Fprintf(out, "%s{outcome=\"proof\"} %d\n", outcomes, m.rosterStampProofs.Load())
+	fmt.Fprintf(out, "%s{outcome=\"miss\"} %d\n", outcomes, m.rosterStampMisses.Load())
 }
 
 func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {

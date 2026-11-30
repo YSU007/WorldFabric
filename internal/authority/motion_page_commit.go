@@ -178,7 +178,14 @@ func (w *MotionWriter) commitCompactTransaction(ctx context.Context, checks []au
 	for _, write := range writes {
 		encodedBytes += len(write.Key) + len(write.Data)
 	}
-	if len(writes) > maxMotionOperationsPerList || encodedBytes > maxMotionBytes {
+	stamps, err := store.workRosterStampWrites(writes)
+	if err != nil {
+		return 0, err
+	}
+	for _, stamp := range stamps {
+		encodedBytes += len(stamp.Key) + len(stamp.Data)
+	}
+	if len(writes)+len(stamps) > maxMotionOperationsPerList || encodedBytes > maxMotionBytes {
 		return 0, ErrMotionLimit
 	}
 	if w.compactLineage != nil {

@@ -10,13 +10,14 @@ import (
 )
 
 const (
-	stickyStandbyMode                      = "sticky-standby-v1"
-	stickyGeometryStandbyMode              = "sticky-geometry-standby-v1"
-	stickyResizeStandbyMode                = "sticky-resize-standby-v1"
-	stickyBalanceStandbyMode               = "sticky-balance-standby-v1"
-	stickyMotionPageStandbyMode            = "sticky-motion-page-standby-v1"
-	stickyMotionPageGuardWireV2StandbyMode = "sticky-motion-page-guards-wire-v2-standby-v1"
-	stickyMotionPageGuardWideStandbyMode   = "sticky-motion-page-guards-wire-v2-512-standby-v1"
+	stickyStandbyMode                          = "sticky-standby-v1"
+	stickyGeometryStandbyMode                  = "sticky-geometry-standby-v1"
+	stickyResizeStandbyMode                    = "sticky-resize-standby-v1"
+	stickyBalanceStandbyMode                   = "sticky-balance-standby-v1"
+	stickyMotionPageStandbyMode                = "sticky-motion-page-standby-v1"
+	stickyMotionPageGuardWireV2StandbyMode     = "sticky-motion-page-guards-wire-v2-standby-v1"
+	stickyMotionPageGuardWideStandbyMode       = "sticky-motion-page-guards-wire-v2-512-standby-v1"
+	stickyMotionPageGuardWideRosterStandbyMode = "sticky-motion-page-guards-wire-v2-512-roster-standby-v1"
 )
 
 func (s *Store) hasStickyGeometryStandby() bool {

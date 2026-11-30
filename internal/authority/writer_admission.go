@@ -56,10 +56,14 @@ func (s *Store) transactAuthority(ctx context.Context, checks []authoritykv.Chec
 func (s *Store) transactAuthorityUsing(ctx context.Context, store authoritykv.Store, checks []authoritykv.Check,
 	values []authoritykv.ValueCheck, writes []authoritykv.Write, wantRevision bool,
 ) (bool, int64, error) {
+	stamps, err := s.workRosterStampWrites(writes)
+	if err != nil {
+		return false, 0, err
+	}
+	writes = append(writes, stamps...)
 	checks = append(checks, s.placementWriteFence)
 	var applied bool
 	var revision int64
-	var err error
 	if len(values) != 0 {
 		backend, ok := store.(authoritykv.ValueRevisionStore)
 		if !ok {

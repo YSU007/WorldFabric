@@ -14,8 +14,9 @@ import (
 
 func TestCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T) {
 	for name, open := range map[string]func(context.Context, authoritykv.Store, string, mesh.Topology, []mesh.Standby) (*Store, error){
-		"wire-v1":      OpenStickyMotionPageTopologyWithStandbys,
-		"wire-v2-wide": OpenStickyMotionPageGuardTopologyV2Wide,
+		"wire-v1":                   OpenStickyMotionPageTopologyWithStandbys,
+		"wire-v2-wide":              OpenStickyMotionPageGuardTopologyV2Wide,
+		"wire-v2-wide-roster-stamp": OpenStickyMotionPageGuardTopologyV2WideWithRosterStamp,
 	} {
 		t.Run(name, func(t *testing.T) {
 			testCompactStandbyMaterializesScopedMotionDuringTakeover(t, open)
@@ -114,6 +115,13 @@ func testCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T,
 	base, found, err := raw.Get(ctx, nativeBase)
 	if err != nil || !found || base.Revision != current.Revision {
 		t.Fatalf("takeover must materialize the full target base: %+v %v", base, err)
+	}
+	if store.stickyMotionRosterStamp {
+		if !inspect.stickyMotionRosterStamp {
+			t.Fatal("admin reopen lost the stamped placement mode")
+		}
+		assertRosterStamp(t, inspect, west.Node, current.Revision)
+		assertRosterStamp(t, inspect, spare.Node, current.Revision)
 	}
 	if _, err := inspect.Commit(ctx, actor, last, Update{State: last.State, Timers: last.Timers}); !errors.Is(err, ErrFenced) {
 		t.Fatalf("stale source write: %v", err)

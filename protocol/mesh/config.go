@@ -132,6 +132,8 @@ type Config struct {
 	StickyMotionLargePageGuardBatch bool `json:"sticky_motion_large_page_guard_batch,omitempty"`
 	// StickyMotionWidePages pins 512-ID V2 cohorts in a new guarded namespace.
 	StickyMotionWidePages bool `json:"sticky_motion_wide_pages,omitempty"`
+	// StickyMotionRosterStamp pins atomic per-worker work revisions in a new wide namespace.
+	StickyMotionRosterStamp bool `json:"sticky_motion_roster_stamp,omitempty"`
 	// StickyMotionGuardReuse uses current page guards to authorize cached physical bases.
 	StickyMotionGuardReuse bool `json:"sticky_motion_guard_reuse,omitempty"`
 	// StickyMotionGuardReuseRebase carries confirmed local base writes into the cache.
@@ -298,6 +300,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionWidePages && !c.StickyMotionLargePageGuardBatch {
 		return nil, errors.New("sticky_motion_wide_pages requires sticky_motion_large_page_guard_batch")
+	}
+	if c.StickyMotionRosterStamp && !c.StickyMotionWidePages {
+		return nil, errors.New("sticky_motion_roster_stamp requires sticky_motion_wide_pages")
 	}
 	if c.StickyMotionTickVelocityMaxWait < 0 {
 		return nil, errors.New("sticky_motion_tick_velocity_max_wait must be nonnegative")

@@ -85,6 +85,16 @@ func (w *MotionWriter) EnableGuardedStops() {
 	w.guardedStops = w.store.motionPages != nil && w.store.motionPages.wireV2
 }
 
+// EnableGuardedOverlayPrune drops superseded overlays only from V2 pages
+// already being rewritten by the same transaction. The observer receives
+// the number of removed rows and encoded bytes on acknowledgement.
+// Call before using the Tick's writer.
+func (w *MotionWriter) EnableGuardedOverlayPrune(observe func(rows, bytes uint64)) {
+	if w.store.motionPages != nil && w.store.motionPages.wireV2 {
+		w.overlayPrunes = observe
+	}
+}
+
 // AcceptsGuardedVelocityInput only classifies eligibility on the sampled row.
 // A rejected input can follow the scalar path without entering a batch CAS.
 func (w *MotionWriter) AcceptsGuardedVelocityInput(expected Record, input MotionVelocityInput, now time.Time, step time.Duration) bool {
@@ -178,6 +188,7 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 	results := make([]Record, len(records))
 	var writes []authoritykv.Write
 	var baseWrites []compactGuardBaseWrite
+	var baseReplacements []int
 	if w.compactGuardSample.cache != nil && len(inputs) != 0 {
 		baseWrites = make([]compactGuardBaseWrite, 0, len(inputs))
 	}
@@ -224,7 +235,8 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 			current.motionPageValue = page
 		}
 
-		if input, hasInput := pending[id]; hasInput {
+		input, hasInput := pending[id]
+		if hasInput {
 			// Ineligible inputs still run after the unmodified Tick through
 			// the scalar path, including an input targeting a kinematic stop.
 			if stopped {
@@ -272,12 +284,32 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 			}
 			current.page.put(entry)
 		}
+		if w.overlayPrunes != nil && (hasInput || stopped) {
+			baseReplacements = append(baseReplacements, i)
+		}
 		pages[page.check.Key] = current
 		results[i] = result
 	}
 
 	if matched != len(inputs) {
 		return nil, false, nil
+	}
+	var prunedRows, prunedBytes uint64
+	for _, i := range baseReplacements {
+		record := records[i]
+		key := record.tickBase.compactPage.check.Key
+		page := pages[key]
+		if !page.moved {
+			continue
+		}
+		// Ordinary motion already copied this page. None of the
+		// replacement rows has an overlay in the new revision.
+		saved := page.page.removeSupersededV2Overlay(record.Authority.Entity, record.tickBase.physicalBase.Revision)
+		if saved != 0 {
+			prunedRows++
+			prunedBytes += uint64(saved)
+			pages[key] = page // Keep the acknowledged tail's exact slice length.
+		}
 	}
 	for key, page := range pages {
 		if page.moved {
@@ -308,6 +340,9 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 		tail.baseGuard.Revision = revision
 	}
 	w.compactTail = tail.motionPageValue
+	if prunedRows != 0 {
+		w.overlayPrunes(prunedRows, prunedBytes)
+	}
 	if len(baseWrites) != 0 {
 		w.compactGuardSample.rebase(revision, results, baseWrites)
 	}

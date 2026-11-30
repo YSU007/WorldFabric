@@ -137,6 +137,8 @@ type Config struct {
 	StickyMotionLargePageGuardBatch bool `json:"sticky_motion_large_page_guard_batch,omitempty"`
 	// StickyMotionGuardedStopBatch applies kinematic stops in guarded V2 batches.
 	StickyMotionGuardedStopBatch bool `json:"sticky_motion_guarded_stop_batch,omitempty"`
+	// StickyMotionGuardedOverlayPrune discards superseded rows when rewriting a guarded V2 page.
+	StickyMotionGuardedOverlayPrune bool `json:"sticky_motion_guarded_overlay_prune,omitempty"`
 	// StickyMotionGuardedVelocityPrecheck releases incompatible per-entity inputs before a guarded batch.
 	StickyMotionGuardedVelocityPrecheck bool `json:"sticky_motion_guarded_velocity_precheck,omitempty"`
 	// StickyMotionGuardedVelocityPlanReuse retains encoded warm plans for one Tick.
@@ -344,6 +346,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionGuardedStopBatch && !c.StickyMotionLargePageGuardBatch {
 		return nil, errors.New("sticky_motion_guarded_stop_batch requires sticky_motion_large_page_guard_batch")
+	}
+	if c.StickyMotionGuardedOverlayPrune && !c.StickyMotionPageWireV2 {
+		return nil, errors.New("sticky_motion_guarded_overlay_prune requires sticky_motion_page_wire_v2")
 	}
 	if c.StickyMotionGuardedVelocityPrecheck && (!c.StickyMotionLargePageGuardBatch || !c.StickyMotionTickVelocity) {
 		return nil, errors.New("sticky_motion_guarded_velocity_precheck requires sticky_motion_large_page_guard_batch and sticky_motion_tick_velocity")

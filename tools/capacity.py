@@ -117,6 +117,8 @@ def validate_motion_page_arguments(args):
         raise ValueError("--sticky-motion-page-wire-v2 requires --sticky-motion-page-guards")
     if getattr(args, "sticky_motion_large_page_guard_batch", False) and not getattr(args, "sticky_motion_page_wire_v2", False):
         raise ValueError("--sticky-motion-large-page-guard-batch requires --sticky-motion-page-wire-v2")
+    if getattr(args, "sticky_motion_guarded_overlay_prune", False) and not getattr(args, "sticky_motion_page_wire_v2", False):
+        raise ValueError("--sticky-motion-guarded-overlay-prune requires --sticky-motion-page-wire-v2")
     if getattr(args, "sticky_motion_wide_pages", False) and not getattr(args, "sticky_motion_large_page_guard_batch", False):
         raise ValueError("--sticky-motion-wide-pages requires --sticky-motion-large-page-guard-batch")
     if getattr(args, "sticky_motion_roster_stamp", False) and not getattr(args, "sticky_motion_wide_pages", False):
@@ -198,7 +200,7 @@ def motion_page_report(args, settings):
                    "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
                    "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
                    "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
-                   "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_velocity_precheck",
+                   "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune", "sticky_motion_guarded_velocity_precheck",
                    "sticky_motion_guarded_velocity_plan_reuse",
                    "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp", "sticky_motion_cold_guard_rebase",
                    "sticky_motion_sharded_cold_roster"):
@@ -243,7 +245,7 @@ def mesh_config(count, scenario, args):
                        "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
                        "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
                        "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
-                       "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_velocity_precheck",
+                       "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune", "sticky_motion_guarded_velocity_precheck",
                        "sticky_motion_guarded_velocity_plan_reuse",
                        "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp", "sticky_motion_cold_guard_rebase",
                        "sticky_motion_sharded_cold_roster"):
@@ -649,6 +651,8 @@ def main():
                         help="keep proved stationaries scalar inside the guarded V2 Tick")
     parser.add_argument("--sticky-motion-guarded-stop-batch", action="store_true",
                         help="keep fenced automatic stops in the guarded V2 motion transaction")
+    parser.add_argument("--sticky-motion-guarded-overlay-prune", action="store_true",
+                        help="prune superseded overlays in V2 pages already being rewritten")
     parser.add_argument("--sticky-motion-guarded-velocity-precheck", action="store_true",
                         help="send only eligible guarded velocity inputs with the motion transaction")
     parser.add_argument("--sticky-motion-guarded-velocity-plan-reuse", action="store_true",

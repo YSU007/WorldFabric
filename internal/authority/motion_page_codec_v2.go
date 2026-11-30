@@ -3,6 +3,8 @@ package authority
 import (
 	"encoding/binary"
 	"math"
+	"math/bits"
+	"slices"
 
 	"distributed_world_engine/engine/foundation"
 )
@@ -13,6 +15,31 @@ const (
 	motionPageV2MinEntryBytes   = motionPageV2FixedEntryBytes + 5
 	motionPageV2MaxEntryBytes   = motionPageV2FixedEntryBytes + 4*binary.MaxVarintLen64 + 9 // Signed positive revision.
 )
+
+// removeSupersededV2Overlay removes a known base replacement from a privately
+// owned page. It returns the precise savings in the V2 value, including the
+// change to the following row's ID delta.
+func (page *compactMotionPage) removeSupersededV2Overlay(id foundation.EntityID, physicalRevision int64) int {
+	index, found := slices.BinarySearchFunc(page.rows, id, compareCompactMotionID)
+	if !found || page.rows[index].baseRevision > physicalRevision {
+		return 0
+	}
+	row := page.rows[index]
+	var previous foundation.EntityID
+	if index > 0 {
+		previous = page.rows[index-1].id
+	}
+	varintBytes := func(value uint64) int { return (bits.Len64(value|1) + 6) / 7 }
+	saved := motionPageV2FixedEntryBytes + varintBytes(uint64(id-previous)) +
+		varintBytes(uint64(row.epoch)) + varintBytes(uint64(row.baseRevision)) +
+		varintBytes(uint64(row.version)) + varintBytes(uint64(row.version-row.viewVersion))
+	if index+1 < len(page.rows) {
+		next := page.rows[index+1].id
+		saved += varintBytes(uint64(next-id)) - varintBytes(uint64(next-previous))
+	}
+	page.rows = slices.Delete(page.rows, index, index+1)
+	return saved
+}
 
 // encodeV2 preserves every field in V1. Each row starts with canonical
 // uvarints for ID delta, epoch, base revision, state version and the gap

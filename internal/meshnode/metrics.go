@@ -62,9 +62,10 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		c.motionBatches.writeMetrics(out)
 		if n.config.StickyMotionPageGuards {
 			c.motionBatches.writePageGuardMetrics(out)
-			if n.config.StickyMotionGuardedStopBatch || n.config.StickyMotionGuardedVelocityPrecheck {
+			if n.config.StickyMotionGuardedStopBatch || n.config.StickyMotionGuardedVelocityPrecheck || n.config.StickyMotionGuardedOverlayPrune {
 				c.motionBatches.writePageGuardOptMetrics(out, n.config.StickyMotionGuardedStopBatch,
-					n.config.StickyMotionGuardedVelocityPrecheck, n.config.StickyMotionGuardedVelocityPlanReuse)
+					n.config.StickyMotionGuardedVelocityPrecheck, n.config.StickyMotionGuardedVelocityPlanReuse,
+					n.config.StickyMotionGuardedOverlayPrune)
 			}
 			limit := authority.MaxPageGuardMotionBatch
 			if n.config.StickyMotionLargePageGuardBatch {

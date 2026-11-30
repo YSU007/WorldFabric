@@ -430,8 +430,16 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	if err != nil {
 		return nil, err
 	}
-	if writer != nil && n.config.StickyMotionGuardedStopBatch {
-		writer.EnableGuardedStops()
+	if writer != nil {
+		if n.config.StickyMotionGuardedStopBatch {
+			writer.EnableGuardedStops()
+		}
+		if n.config.StickyMotionGuardedOverlayPrune {
+			writer.EnableGuardedOverlayPrune(func(rows, bytes uint64) {
+				n.load.motionBatches.guardOverlaysPruned.Add(rows)
+				n.load.motionBatches.guardOverlayBytesSaved.Add(bytes)
+			})
+		}
 	}
 	motionStart := time.Now()
 	motionCtx, endMotion := telemetry.StartWorkerSpan(ctx, "world.tick.motion_batch")

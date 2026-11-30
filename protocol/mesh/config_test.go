@@ -500,6 +500,15 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := wireV2.Layout(); err != nil {
 		t.Fatalf("wire v2 rejected guarded compact topology: %v", err)
 	}
+	prune := guarded
+	prune.StickyMotionGuardedOverlayPrune = true
+	if _, err := prune.Layout(); err == nil {
+		t.Fatal("overlay pruning accepted without wire v2")
+	}
+	prune.StickyMotionPageWireV2 = true
+	if _, err := prune.Layout(); err != nil {
+		t.Fatalf("overlay pruning rejected guarded V2 pages: %v", err)
+	}
 	cold := wireV2
 	cold.StickyMotionColdVelocityBatch = true
 	if _, err := cold.Layout(); err == nil {

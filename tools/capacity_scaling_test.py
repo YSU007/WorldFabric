@@ -50,6 +50,15 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertIn(flag, candidate)
         self.assertEqual([arg for arg in candidate if arg != flag], regular)
 
+    def test_overlay_prune_only_changes_the_explicit_v2_offer(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2")
+        regular = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-guarded-overlay-prune")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-guarded-overlay-prune"
+        self.assertNotIn(flag, regular)
+        self.assertEqual(candidate.count(flag), 1)
+        self.assertEqual([arg for arg in candidate if arg != flag], regular)
+
     def test_physical_pages_and_sparse_projection_preserve_gates(self):
         extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
                  "--mmo-large-page-guard-batch")

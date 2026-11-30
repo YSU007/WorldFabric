@@ -115,23 +115,25 @@ func (c *loadCounters) writeTickStageMetrics(out io.Writer) {
 }
 
 type motionBatchCounters struct {
-	acknowledged        atomic.Uint64
-	rows                atomic.Uint64
-	splits              atomic.Uint64
-	unknown             atomic.Uint64
-	guardAttempted      atomic.Uint64
-	guardApplied        atomic.Uint64
-	guardFallback       atomic.Uint64
-	guardStopsCommitted atomic.Uint64
-	guardInputsReleased atomic.Uint64
-	guardInputsPlanned  atomic.Uint64
+	acknowledged           atomic.Uint64
+	rows                   atomic.Uint64
+	splits                 atomic.Uint64
+	unknown                atomic.Uint64
+	guardAttempted         atomic.Uint64
+	guardApplied           atomic.Uint64
+	guardFallback          atomic.Uint64
+	guardStopsCommitted    atomic.Uint64
+	guardInputsReleased    atomic.Uint64
+	guardInputsPlanned     atomic.Uint64
+	guardOverlaysPruned    atomic.Uint64
+	guardOverlayBytesSaved atomic.Uint64
 }
 
-func (m *motionBatchCounters) writePageGuardOptMetrics(out io.Writer, stops, precheck, planReuse bool) {
+func (m *motionBatchCounters) writePageGuardOptMetrics(out io.Writer, stops, precheck, planReuse, prune bool) {
 	const enabled = "dwe_world_motion_page_guard_opt_enabled"
 	const counter = "dwe_world_motion_page_guard_opt_total"
 	io.WriteString(out, "# HELP "+enabled+" Opt-in guarded motion batch optimization.\n# TYPE "+enabled+" gauge\n")
-	io.WriteString(out, "# HELP "+counter+" Acknowledged guarded stops, input releases and encoded warm plans.\n# TYPE "+counter+" counter\n")
+	io.WriteString(out, "# HELP "+counter+" Acknowledged guarded stops and overlay removals, input releases and encoded warm plans.\n# TYPE "+counter+" counter\n")
 	if stops {
 		io.WriteString(out, enabled+"{optimization=\"stop_batch\"} 1\n")
 		fmt.Fprintf(out, counter+"{outcome=\"stops_committed\"} %d\n", m.guardStopsCommitted.Load())
@@ -143,6 +145,12 @@ func (m *motionBatchCounters) writePageGuardOptMetrics(out io.Writer, stops, pre
 	if planReuse {
 		io.WriteString(out, enabled+"{optimization=\"velocity_plan_reuse\"} 1\n")
 		fmt.Fprintf(out, counter+"{outcome=\"inputs_planned\"} %d\n", m.guardInputsPlanned.Load())
+	}
+	if prune {
+		io.WriteString(out, enabled+"{optimization=\"overlay_prune\"} 1\n")
+		fmt.Fprintf(out, counter+"{outcome=\"overlays_pruned\"} %d\n", m.guardOverlaysPruned.Load())
+		fmt.Fprintf(out, "# HELP dwe_world_motion_page_guard_overlay_saved_bytes_total V2 page value bytes avoided in acknowledged motion transactions.\n# TYPE dwe_world_motion_page_guard_overlay_saved_bytes_total counter\ndwe_world_motion_page_guard_overlay_saved_bytes_total %d\n",
+			m.guardOverlayBytesSaved.Load())
 	}
 }
 

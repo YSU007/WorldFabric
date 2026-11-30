@@ -69,6 +69,12 @@ func (w *WorkIndex) rosterWriteCursor(sample *eventWorkMarkers, cache *workCache
 func (s *Store) tryRosterWrite(ctx context.Context, cursor *rosterWriteCursor, checks []authoritykv.Check,
 	writes, stamps []authoritykv.Write, encodedBytes int, cold bool,
 ) (handled bool, revision int64, err error) {
+	return s.tryRosterWriteAfter(ctx, cursor, checks, writes, stamps, encodedBytes, cold, 0)
+}
+
+func (s *Store) tryRosterWriteAfter(ctx context.Context, cursor *rosterWriteCursor, checks []authoritykv.Check,
+	writes, stamps []authoritykv.Write, encodedBytes int, cold bool, minimumRevision int64,
+) (handled bool, revision int64, err error) {
 	if cursor == nil || len(stamps) != 1 {
 		return false, 0, nil
 	}
@@ -109,7 +115,7 @@ func (s *Store) tryRosterWrite(ctx context.Context, cursor *rosterWriteCursor, c
 		return true, 0, err
 	}
 	checks = append(checks, authoritykv.Check{Key: stamps[0].Key, Revision: cursor.stamp}, s.placementWriteFence)
-	floor := cursor.revision
+	floor := max(cursor.revision, minimumRevision)
 	for _, check := range checks {
 		floor = max(floor, check.Revision)
 	}
@@ -147,16 +153,17 @@ func (p *WorkTickTopology) PublishRosterAcknowledgements(writer *MotionWriter) {
 		return
 	}
 	cursor := p.rosterAck
-	cache := cursor.cache
-	if writer != nil && writer.rosterAck == cursor {
+	sameWriter := writer != nil && writer.rosterAck == cursor
+	if sameWriter {
 		writer.compactMu.Lock()
 		defer writer.compactMu.Unlock()
-		if writer.compactGuardSample.index == cursor.index {
-			cache = writer.compactGuardSample.cache
-		}
 	}
 	cursor.mu.Lock()
 	defer cursor.mu.Unlock()
+	cache := cursor.cache
+	if sameWriter && writer.compactGuardSample.index == cursor.index {
+		cache = writer.compactGuardSample.cache
+	}
 	if cursor.blocked || len(cursor.changes) == 0 || cursor.index.stickyLineage.err() != nil {
 		return
 	}

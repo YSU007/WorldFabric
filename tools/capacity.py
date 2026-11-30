@@ -146,6 +146,12 @@ def validate_motion_page_arguments(args):
     if getattr(args, "sticky_motion_cold_velocity_batch", False) and not (
             tick_velocity and getattr(args, "sticky_motion_page_wire_v2", False)):
         raise ValueError("--sticky-motion-cold-velocity-batch requires guarded V2 and --sticky-motion-tick-velocity")
+    if getattr(args, "sticky_motion_cold_guard_rebase", False) and not (
+            getattr(args, "sticky_motion_cold_velocity_batch", False)
+            and getattr(args, "sticky_motion_guard_reuse_rebase", False)
+            and getattr(args, "sticky_motion_ack_roster_stamp", False)):
+        raise ValueError("--sticky-motion-cold-guard-rebase requires --sticky-motion-cold-velocity-batch, "
+                         "--sticky-motion-guard-reuse-rebase and --sticky-motion-ack-roster-stamp")
     if getattr(args, "sticky_motion_guard_reuse_rebase", False) and not (guard_reuse and tick_velocity):
         raise ValueError("--sticky-motion-guard-reuse-rebase requires "
                          "--sticky-motion-guard-reuse and --sticky-motion-tick-velocity")
@@ -188,7 +194,7 @@ def motion_page_report(args, settings):
                    "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
                    "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
                    "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_velocity_precheck",
-                   "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp"):
+                   "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp", "sticky_motion_cold_guard_rebase"):
         if settings.get(policy):
             report[policy] = True
     if TICK_VELOCITY_WAIT_FIELD in settings:
@@ -231,7 +237,7 @@ def mesh_config(count, scenario, args):
                        "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
                        "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
                        "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_velocity_precheck",
-                       "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp"):
+                       "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp", "sticky_motion_cold_guard_rebase"):
             if getattr(args, policy, False):
                 config[policy] = True
         wait_ns = tick_velocity_max_wait_ns(getattr(args, "sticky_motion_tick_velocity", False),
@@ -638,6 +644,8 @@ def main():
                         help="send only eligible guarded velocity inputs with the motion transaction")
     parser.add_argument("--sticky-motion-cold-velocity-batch", action="store_true",
                         help="durably batch guarded velocity changes for stationary entities")
+    parser.add_argument("--sticky-motion-cold-guard-rebase", action="store_true",
+                        help="retain proved same-page bases after confirmed cold velocity writes")
     parser.add_argument("--sticky-motion-ack-roster-stamp", action="store_true",
                         help="advance the local roster using confirmed writes with a stamp witness")
     parser.add_argument("--sticky-motion-roster-watch-floor", action="store_true",

@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import capacity
 import capacity_scaling as scaling
 import wal_media_experiment as wal
 
@@ -101,6 +102,24 @@ class CapacityScalingTest(unittest.TestCase):
         flag = "--sticky-motion-ack-roster-stamp"
         self.assertNotIn(flag, ordinary)
         self.assertEqual([value for value in candidate if value != flag], ordinary)
+
+    def test_cold_guard_rebase_preserves_the_offer_and_reaches_worker_and_report(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch", "--mmo-wide-pages", "--mmo-roster-stamp",
+                 "--mmo-ack-roster-stamp", "--mmo-cold-velocity-batch")
+        ordinary = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-cold-guard-rebase")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-cold-guard-rebase"
+        self.assertNotIn(flag, ordinary)
+        self.assertIn(flag, candidate)
+        self.assertEqual([value for value in candidate if value != flag], ordinary)
+        key = "sticky_motion_cold_guard_rebase"
+        opts = argparse.Namespace(sticky_motion_cold_guard_rebase=True, compare_motion_pages=True,
+                                  world_size=4096, chunk_size=16, tick_hz=20)
+        settings = capacity.mesh_config(8, "mmo", opts)
+        self.assertTrue(settings[key])
+        self.assertNotIn(key, capacity.mesh_config(8, "slg", opts))
+        self.assertTrue(capacity.motion_page_report(opts, settings)[key])
 
     def test_exact_gauge_rejects_duplicate_series(self):
         metric = "dwe_world_motion_page_width"

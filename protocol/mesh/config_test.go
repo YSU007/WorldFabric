@@ -580,6 +580,19 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := wide.Layout(); err != nil {
 		t.Fatalf("roster stamps rejected wide guarded motion: %v", err)
 	}
+	coldRebase := wide
+	coldRebase.StickyMotionColdGuardRebase = true
+	for _, prerequisite := range []*bool{&coldRebase.StickyMotionTickVelocity, &coldRebase.StickyMotionColdVelocityBatch,
+		&coldRebase.StickyMotionGuardReuse, &coldRebase.StickyMotionGuardReuseRebase, &coldRebase.StickyMotionAckRosterStamp} {
+		if _, err := coldRebase.Layout(); err == nil {
+			t.Fatal("cold guard rebase accepted missing prerequisites")
+		}
+		*prerequisite = true
+	}
+	if _, err := coldRebase.Layout(); err != nil {
+		t.Fatalf("cold guard rebase rejected the guarded ACK lane: %v", err)
+	}
+
 	anchoredWatch := wide
 	anchoredWatch.StickyMotionRosterWatchFloor = true
 	if _, err := anchoredWatch.Layout(); err == nil {

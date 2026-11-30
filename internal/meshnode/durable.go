@@ -595,7 +595,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 		if err := ctx.Err(); err != nil {
 			return abortMotion(err)
 		}
-		commits, fallback, err := n.commitColdTickVelocities(motionCtx, records, top.revision, coldVelocities, inventory.topology)
+		commits, fallback, err := n.commitColdTickVelocities(motionCtx, records, top.revision, coldVelocities, inventory.topology, writer)
 		velocityCommits = append(velocityCommits, commits...)
 		fallbackVelocities = append(fallbackVelocities, fallback...)
 		coldVelocities = nil

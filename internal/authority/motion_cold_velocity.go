@@ -16,7 +16,7 @@ import (
 func (s *Store) TryCommitColdVelocities(ctx context.Context, actor mesh.Identity, cell foundation.CellID,
 	topologyRevision int64, inputs []MotionVelocityInput,
 ) ([]Record, bool, error) {
-	return s.tryCommitColdVelocities(ctx, actor, cell, topologyRevision, inputs, nil)
+	return s.tryCommitColdVelocities(ctx, actor, cell, topologyRevision, inputs, nil, nil)
 }
 
 // TryCommitColdVelocities applies stationary input using the same roster
@@ -28,11 +28,11 @@ func (p *WorkTickTopology) TryCommitColdVelocities(ctx context.Context, actor me
 	if actor != p.actor {
 		roster = nil
 	}
-	return p.store.tryCommitColdVelocities(ctx, actor, cell, topologyRevision, inputs, roster)
+	return p.store.tryCommitColdVelocities(ctx, actor, cell, topologyRevision, inputs, roster, nil)
 }
 
 func (s *Store) tryCommitColdVelocities(ctx context.Context, actor mesh.Identity, cell foundation.CellID,
-	topologyRevision int64, inputs []MotionVelocityInput, roster *rosterWriteCursor,
+	topologyRevision int64, inputs []MotionVelocityInput, roster *rosterWriteCursor, sample *compactGuardSample,
 ) ([]Record, bool, error) {
 	backend := s.motionPages
 	if backend == nil || !backend.wireV2 || backend.baseGuardPrefix == "" || !validIdentity(actor) ||
@@ -64,7 +64,7 @@ func (s *Store) tryCommitColdVelocities(ctx context.Context, actor mesh.Identity
 	if err != nil {
 		return nil, false, err
 	}
-	values, err := backend.readPagesAndKeys(ctx, addresses, pages, backend.raw.GetMany)
+	values, rebase, err := backend.readColdVelocitySnapshot(ctx, actor, addresses, pages, roster, sample)
 	if errors.Is(err, authoritykv.ErrReadLimit) || errors.Is(err, authoritykv.ErrTransactionLimit) {
 		return nil, false, nil
 	}
@@ -101,6 +101,9 @@ func (s *Store) tryCommitColdVelocities(ctx context.Context, actor mesh.Identity
 	checks := []authoritykv.Check{memberCheck, s.topologyCheck(topology)}
 	writes := make([]authoritykv.Write, 0, 3*len(inputs))
 	results := make([]Record, len(inputs))
+	if rebase != nil {
+		rebase.selectGuards(backend, actor, values, pages)
+	}
 	for i, input := range inputs {
 		id := input.Command.Target
 		key := s.recordKey(id)
@@ -140,17 +143,20 @@ func (s *Store) tryCommitColdVelocities(ctx context.Context, actor mesh.Identity
 			return nil, false, err
 		}
 		writes = append(writes, receipt, authoritykv.Write{Key: key, Data: body})
+		if rebase != nil {
+			rebase.trackBase(backend, id, i, physical.base, body)
+		}
 		results[i] = next
 	}
 	checks, writes, valid, err := backend.translatePhysicalTransaction(checks, writes, snapshot.records)
 	if err != nil || !valid {
 		return nil, false, err
 	}
-	return s.commitColdVelocityTransaction(ctx, checks, writes, results, roster)
+	return s.commitColdVelocityTransaction(ctx, checks, writes, results, roster, rebase)
 }
 
 func (s *Store) commitColdVelocityTransaction(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write,
-	results []Record, roster *rosterWriteCursor,
+	results []Record, roster *rosterWriteCursor, rebase *coldVelocityGuardRebase,
 ) ([]Record, bool, error) {
 	stamps, err := s.workRosterStampWrites(writes)
 	if err != nil {
@@ -171,7 +177,11 @@ func (s *Store) commitColdVelocityTransaction(ctx context.Context, checks []auth
 	if len(checks)+1 > maxMotionOperationsPerList || len(writes)+len(stamps) > maxMotionOperationsPerList || bytes > maxMotionBytes {
 		return nil, false, nil
 	}
-	handled, revision, err := s.tryRosterWrite(ctx, roster, checks, writes, stamps, bytes-len(s.placementWriteFence.Key), true)
+	handled, revision, err := s.tryColdVelocityGuardRebase(ctx, roster, rebase, checks, writes, stamps, bytes)
+	guardConfirmed := handled && err == nil
+	if !handled {
+		handled, revision, err = s.tryRosterWrite(ctx, roster, checks, writes, stamps, bytes-len(s.placementWriteFence.Key), true)
+	}
 	applied := handled && err == nil
 	if !handled {
 		applied, revision, err = s.transactAuthorityUsing(ctx, s.motionPages.revisions, checks, nil, writes, true)
@@ -190,6 +200,9 @@ func (s *Store) commitColdVelocityTransaction(ctx context.Context, checks []auth
 	}
 	if !applied || revision <= floor {
 		return nil, false, authoritykv.ErrResultUnknown
+	}
+	if guardConfirmed {
+		rebase.confirm(roster, revision, results)
 	}
 	for i, record := range results {
 		record.Revision = revision

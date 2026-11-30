@@ -102,6 +102,8 @@ type WorkIndex struct {
 	markerWatch        atomic.Pointer[eventMarkerWatch]
 	eventMarkers       atomic.Pointer[eventWorkMarkers]
 	stickyMarkers      atomic.Pointer[eventWorkMarkers]
+	ackRosterStamp     bool
+	rosterAckMetrics   rosterAckMetrics
 	stickyLineage      stickyWorkLineage
 	departureHints     eventMarkerDepartures
 	stickyDepartures   eventMarkerDepartures
@@ -187,6 +189,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	var fused fusedWorkSnapshot
 	var markerDelta eventMarkerRead
+	var rosterStamp rosterStampRead
 	var compactFusion compactWorkFusion
 	var prefetchKeys []string
 	var prior *workCache
@@ -228,6 +231,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 				guardKeys = s.compactGuardSampleKeys(stickyBase, prior, tickTopology.actor)
 			}
 			markerDelta, err = w.readWorkRosterStamp(ctx, identified, stickyBase, guardKeys, stats)
+			rosterStamp = markerDelta.rosterStamp
 			if err == nil && !markerDelta.proved {
 				minimum = max(minimum, markerDelta.minimum)
 				markerDelta, err = w.readStickyMarkerWatch(ctx, prefix, stickyBase, guardKeys, markerDelta, stats)
@@ -576,6 +580,9 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	if markerBaseline != nil {
 		if clusterID != 0 {
 			publishWorkMarkers(&w.stickyMarkers, markerBaseline)
+			if w.ackRosterStamp && next != nil {
+				tickTopology.rosterAck = w.rosterWriteCursor(markerBaseline, next, rosterStamp)
+			}
 		} else {
 			publishWorkMarkers(&w.eventMarkers, markerBaseline)
 		}

@@ -70,6 +70,14 @@ type RevisionStore interface {
 	TransactRevision(context.Context, []Check, []Write) (bool, int64, error)
 }
 
+// ClusterRevisionStore accepts transaction acknowledgements only from the
+// requested cluster. An unidentified or different-cluster response is unsafe
+// to retry, even if it reports a comparison failure.
+type ClusterRevisionStore interface {
+	RevisionStore
+	TransactRevisionForCluster(context.Context, uint64, []Check, []Write) (bool, int64, error)
+}
+
 // ValueRevisionStore adds exact value comparisons to the same atomic
 // transaction as revision comparisons. A failed comparison applies no writes.
 type ValueRevisionStore interface {

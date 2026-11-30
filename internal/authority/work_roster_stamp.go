@@ -115,6 +115,9 @@ func (w *WorkIndex) readWorkRosterStamp(ctx context.Context, read authoritykv.Id
 	if stamp.Revision <= marker.Revision || stamp.LeaseID != 0 || !bytes.Equal(stamp.Data, workRosterStampV1) {
 		return result, ErrWorkIndexSchema
 	}
+	if w.ackRosterStamp {
+		result.rosterStamp = rosterStampRead{cluster: exact.ClusterID, observed: exact.Revision, stamp: stamp.Revision}
+	}
 	if stamp.Revision > base.revision {
 		stats.MarkerRosterStampMisses++
 		return result, nil

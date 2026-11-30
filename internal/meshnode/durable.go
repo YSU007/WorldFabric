@@ -595,13 +595,16 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 		if err := ctx.Err(); err != nil {
 			return abortMotion(err)
 		}
-		commits, fallback, err := n.commitColdTickVelocities(motionCtx, records, top.revision, coldVelocities)
+		commits, fallback, err := n.commitColdTickVelocities(motionCtx, records, top.revision, coldVelocities, inventory.topology)
 		velocityCommits = append(velocityCommits, commits...)
 		fallbackVelocities = append(fallbackVelocities, fallback...)
 		coldVelocities = nil
 		if err != nil {
 			failures = errors.Join(failures, err)
 		}
+	}
+	if failures == nil && n.config.StickyMotionAckRosterStamp {
+		inventory.topology.PublishRosterAcknowledgements(writer)
 	}
 	keepVelocityProofs = failures == nil
 	endMotion(failures)

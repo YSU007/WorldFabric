@@ -16,6 +16,24 @@ import (
 func (s *Store) TryCommitColdVelocities(ctx context.Context, actor mesh.Identity, cell foundation.CellID,
 	topologyRevision int64, inputs []MotionVelocityInput,
 ) ([]Record, bool, error) {
+	return s.tryCommitColdVelocities(ctx, actor, cell, topologyRevision, inputs, nil)
+}
+
+// TryCommitColdVelocities applies stationary input using the same roster
+// witness as the guarded movement batches from this Tick.
+func (p *WorkTickTopology) TryCommitColdVelocities(ctx context.Context, actor mesh.Identity, cell foundation.CellID,
+	topologyRevision int64, inputs []MotionVelocityInput,
+) ([]Record, bool, error) {
+	roster := p.rosterAck
+	if actor != p.actor {
+		roster = nil
+	}
+	return p.store.tryCommitColdVelocities(ctx, actor, cell, topologyRevision, inputs, roster)
+}
+
+func (s *Store) tryCommitColdVelocities(ctx context.Context, actor mesh.Identity, cell foundation.CellID,
+	topologyRevision int64, inputs []MotionVelocityInput, roster *rosterWriteCursor,
+) ([]Record, bool, error) {
 	backend := s.motionPages
 	if backend == nil || !backend.wireV2 || backend.baseGuardPrefix == "" || !validIdentity(actor) ||
 		topologyRevision <= 0 || len(inputs) == 0 || len(inputs) > backend.guardedVelocityLimit() {
@@ -128,11 +146,11 @@ func (s *Store) TryCommitColdVelocities(ctx context.Context, actor mesh.Identity
 	if err != nil || !valid {
 		return nil, false, err
 	}
-	return s.commitColdVelocityTransaction(ctx, checks, writes, results)
+	return s.commitColdVelocityTransaction(ctx, checks, writes, results, roster)
 }
 
 func (s *Store) commitColdVelocityTransaction(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write,
-	results []Record,
+	results []Record, roster *rosterWriteCursor,
 ) ([]Record, bool, error) {
 	stamps, err := s.workRosterStampWrites(writes)
 	if err != nil {
@@ -153,7 +171,11 @@ func (s *Store) commitColdVelocityTransaction(ctx context.Context, checks []auth
 	if len(checks)+1 > maxMotionOperationsPerList || len(writes)+len(stamps) > maxMotionOperationsPerList || bytes > maxMotionBytes {
 		return nil, false, nil
 	}
-	applied, revision, err := s.transactAuthorityUsing(ctx, s.motionPages.revisions, checks, nil, writes, true)
+	handled, revision, err := s.tryRosterWrite(ctx, roster, checks, writes, stamps, bytes-len(s.placementWriteFence.Key), true)
+	applied := handled && err == nil
+	if !handled {
+		applied, revision, err = s.transactAuthorityUsing(ctx, s.motionPages.revisions, checks, nil, writes, true)
+	}
 	if err != nil {
 		if applied || revision != 0 || errors.Is(err, authoritykv.ErrResultUnknown) {
 			return nil, false, errors.Join(authoritykv.ErrResultUnknown, err)

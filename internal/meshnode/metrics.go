@@ -3,6 +3,8 @@ package meshnode
 import (
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -77,6 +79,16 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		}
 		if n.config.StickyMotionRosterStamp {
 			c.workTickSample.writeRosterStampMetrics(out)
+		}
+		if n.config.StickyMotionAckRosterStamp && n.workIndex != nil {
+			const mode = "dwe_world_work_roster_ack_enabled"
+			const outcomes = "dwe_world_work_tick_roster_ack_total"
+			io.WriteString(out, "# HELP "+mode+" Whether this Worker can advance the roster from confirmed guarded writes.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+			io.WriteString(out, "# HELP "+outcomes+" Guarded roster acknowledgement attempts and publication outcomes.\n# TYPE "+outcomes+" counter\n")
+			counts := n.workIndex.RosterAckMetrics()
+			for _, outcome := range slices.Sorted(maps.Keys(counts)) {
+				fmt.Fprintf(out, "%s{outcome=\"%s\"} %d\n", outcomes, outcome, counts[outcome])
+			}
 		}
 		if n.config.StickyMotionRosterWatchFloor {
 			c.workTickSample.writeRosterWatchFloorMetrics(out)

@@ -17,7 +17,9 @@ func (n *Node) canStartColdVelocity(record authority.Record) bool {
 
 // Cold writes use a fresh physical snapshot after the movement writes. This
 // keeps their refreshed page and roster guards out of the Tick's motion proof.
-func (n *Node) commitColdTickVelocities(ctx context.Context, records []authority.Record, topologyRevision int64, claimed []*tickVelocityRequest) (
+func (n *Node) commitColdTickVelocities(ctx context.Context, records []authority.Record, topologyRevision int64, claimed []*tickVelocityRequest,
+	proof *authority.WorkTickTopology,
+) (
 	[]tickVelocityCommit, []*tickVelocityRequest, error,
 ) {
 	q := n.tickVelocity
@@ -44,7 +46,11 @@ func (n *Node) commitColdTickVelocities(ctx context.Context, records []authority
 		return nil, nil, nil
 	}
 	q.coldAttempts.Add(1)
-	updated, committed, err := n.store.TryCommitColdVelocities(ctx, n.identity(), n.member.Cell, topologyRevision, inputs)
+	commit := n.store.TryCommitColdVelocities
+	if proof != nil && n.config.StickyMotionAckRosterStamp {
+		commit = proof.TryCommitColdVelocities
+	}
+	updated, committed, err := commit(ctx, n.identity(), n.member.Cell, topologyRevision, inputs)
 	if err == nil && committed && len(updated) != len(batch) {
 		err = authoritykv.ErrResultUnknown
 	}

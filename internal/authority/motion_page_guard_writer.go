@@ -236,7 +236,7 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 			writes = append(writes, authoritykv.Write{Key: page.baseGuard.Key, Data: []byte{1}})
 		}
 	}
-	revision, err := w.commitCompactTransaction(ctx, checks, writes)
+	revision, err := w.commitCompactTransaction(ctx, checks, writes, w.rosterAck)
 	if err != nil {
 		if !errors.Is(err, authoritykv.ErrResultUnknown) &&
 			(errors.Is(err, ErrConflict) || errors.Is(err, ErrMotionLimit)) {

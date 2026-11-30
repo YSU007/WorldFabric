@@ -83,6 +83,43 @@ func TestEtcdDistinguishesGatewayRejection(t *testing.T) {
 	}
 }
 
+func TestEtcdClusterTransactionRequiresIdentifiedAcknowledgement(t *testing.T) {
+	for _, tc := range []struct {
+		name, reply string
+		applied     bool
+		cause       error
+	}{
+		{name: "committed", reply: `{"header":{"cluster_id":"111","revision":"48"},"succeeded":true,"responses":[{}]}`, applied: true},
+		{name: "known_reject", reply: `{"header":{"cluster_id":"111","revision":"48"}}`},
+		{name: "cluster_changed", reply: `{"header":{"cluster_id":"222","revision":"48"},"succeeded":true,"responses":[{}]}`, cause: ErrClusterChanged},
+		{name: "foreign_reject", reply: `{"header":{"cluster_id":"222","revision":"48"}}`, cause: ErrClusterChanged},
+		{name: "missing_cluster", reply: `{"header":{"revision":"48"},"succeeded":true,"responses":[{}]}`, cause: ErrResultUnknown},
+		{name: "unidentified_reject", reply: `{"header":{"revision":"48"}}`, cause: ErrResultUnknown},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				fmt.Fprint(w, tc.reply)
+			}))
+			defer h.Close()
+			other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				t.Error("transaction was retried on an alternate endpoint")
+				http.NotFound(w, r)
+			}))
+			defer other.Close()
+			e, err := NewEtcd([]string{h.URL, other.URL}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ok, revision, err := e.TransactRevisionForCluster(context.Background(), 111,
+				[]Check{{Key: "fence", Revision: 47}}, []Write{{Key: "target", Data: []byte("value")}})
+			if ok != tc.applied || (revision == 48) != tc.applied || !errors.Is(err, tc.cause) ||
+				errors.Is(err, ErrResultUnknown) != (tc.cause != nil) {
+				t.Fatalf("identified transaction = %t, %d, %v", ok, revision, err)
+			}
+		})
+	}
+}
+
 func TestEtcdRecognizesOnlyExplicitTransactionCapacityRejections(t *testing.T) {
 	const operationLimit = "etcdserver: too many operations in txn request"
 	for _, tc := range []struct {

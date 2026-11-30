@@ -31,6 +31,7 @@ type WorkTickTopology struct {
 	compactGuardReuse    bool
 	compactGuardRebase   bool
 	compactGuardSample   compactGuardSample
+	rosterAck            *rosterWriteCursor
 	scalarColdCell       foundation.CellID
 }
 
@@ -272,6 +273,7 @@ func (p *WorkTickTopology) Topology(ctx context.Context, withMotion bool) (Topol
 		topology, writer, err := p.store.prepareMotionFromRead(ctx, p.actor, p.reads.get)
 		if err == nil {
 			writer.compactGuardSample = p.compactGuardSample
+			writer.rosterAck = p.rosterAck
 			if p.hinted != nil {
 				writer.hinted = p.hinted
 				writer.hintFloor = p.revision

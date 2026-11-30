@@ -35,6 +35,7 @@ type eventMarkerRead struct {
 	minimum       int64
 	proved        bool
 	rosterStamped bool
+	rosterStamp   rosterStampRead
 	guardValues   []authoritykv.Value
 }
 

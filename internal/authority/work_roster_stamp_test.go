@@ -320,7 +320,7 @@ func TestWorkRosterStampCountsAgainstCommitBudgets(t *testing.T) {
 			t.Fatalf("topology omitted the stamp from its budget: %v", err)
 		}
 		writer := &MotionWriter{store: store}
-		if _, err := writer.commitCompactTransaction(ctx, nil, writes); !errors.Is(err, ErrMotionLimit) {
+		if _, err := writer.commitCompactTransaction(ctx, nil, writes, nil); !errors.Is(err, ErrMotionLimit) {
 			t.Fatalf("motion omitted the stamp from its budget: %v", err)
 		}
 	}

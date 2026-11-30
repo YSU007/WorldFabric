@@ -100,6 +100,7 @@ type MotionWriter struct {
 	compactRead        readWorkBatch
 	compactLineage     *stickyWorkLineage
 	compactGuardSample compactGuardSample
+	rosterAck          *rosterWriteCursor
 }
 
 // TopologyRevision is the topology key revision fenced by every motion write.

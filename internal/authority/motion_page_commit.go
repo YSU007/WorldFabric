@@ -137,7 +137,7 @@ func (w *MotionWriter) commitCompactMotion(ctx context.Context, records []Record
 			writes = append(writes, authoritykv.Write{Key: key, Data: data})
 		}
 	}
-	revision, err := w.commitCompactTransaction(ctx, checks, writes)
+	revision, err := w.commitCompactTransaction(ctx, checks, writes, nil)
 	if err != nil {
 		return nil, false, err
 	}
@@ -166,7 +166,7 @@ func (w *MotionWriter) commitCompactMotion(ctx context.Context, records []Record
 }
 
 func (w *MotionWriter) commitCompactTransaction(ctx context.Context, checks []authoritykv.Check,
-	writes []authoritykv.Write,
+	writes []authoritykv.Write, roster *rosterWriteCursor,
 ) (int64, error) {
 	store := w.store
 	encodedBytes := 0
@@ -192,6 +192,9 @@ func (w *MotionWriter) commitCompactTransaction(ctx context.Context, checks []au
 		if err := w.compactLineage.err(); err != nil {
 			return 0, err
 		}
+	}
+	if handled, revision, err := store.tryRosterWrite(ctx, roster, checks, writes, stamps, encodedBytes, false); handled {
+		return revision, err
 	}
 
 	backend := store.kv

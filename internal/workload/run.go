@@ -71,7 +71,8 @@ type Report struct {
 
 	// MMOPhaseLatencyNS includes local dispatch and worker joins. Its observe
 	// phase also includes optional observation frame capture.
-	MMOPhaseLatencyNS map[string]Percentiles `json:"mmo_phase_latency_ns,omitempty"`
+	MMOPhaseLatencyNS      map[string]Percentiles `json:"mmo_phase_latency_ns,omitempty"`
+	MMOFirstRoundLatencyNS map[string]int64       `json:"mmo_first_round_latency_ns,omitempty"`
 
 	SLGTroopParallelism   int             `json:"slg_troop_parallelism,omitempty"`
 	SLGPhaseRounds        []SLGPhaseRound `json:"slg_phase_rounds,omitempty"`
@@ -187,6 +188,7 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 		report.CadenceLagNS = &dist
 	}
 	if mmo, ok := target.(*mmoScenario); ok {
+		report.MMOFirstRoundLatencyNS = mmo.firstRoundLatency()
 		report.MMOPhaseLatencyNS = mmo.phaseLatency()
 	}
 	env.observeLocalOwners()

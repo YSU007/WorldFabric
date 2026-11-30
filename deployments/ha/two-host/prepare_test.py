@@ -43,6 +43,75 @@ class TwoHostBundleTest(unittest.TestCase):
             ports = [p["published"] for service in services.values() for p in service["ports"]]
             self.assertEqual(len(set(ports)), len(ports))
 
+    def test_direct_layout_uses_only_host_addresses(self):
+        for host, address in self.addresses.items():
+            compose = self.read_json(host, "compose.json")
+            self.assertNotIn("networks", compose)
+            for definition in compose["services"].values():
+                self.assertNotIn("networks", definition)
+                self.assertEqual({port["host_ip"] for port in definition["ports"]}, {address})
+
+    def test_relay_layout_keeps_advertised_identity(self):
+        addresses = {"mac": self.addresses["mac"], "windows": "172.28.30.10"}
+        guest = "172.29.40.7"
+        overlay = "dwe-test-relay-net"
+        windows_origin = "https://172.28.30.10"
+        for placement in ("coupled", "compact"):
+            with self.subTest(placement=placement):
+                output = self.output.parent / f"relay-{placement}"
+                prepare(output, addresses, "dwe-mesh:fixture", placement,
+                        mac_docker_network=overlay, windows_bind_ip=guest)
+                mac = json.loads((output / "mac/compose.json").read_text())
+                self.assertEqual(mac["networks"], {
+                    "default": {},
+                    "windows-relay": {"external": True, "name": overlay},
+                })
+                for definition in mac["services"].values():
+                    self.assertEqual(definition["networks"], ["default", "windows-relay"])
+                    self.assertEqual({port["host_ip"] for port in definition["ports"]}, {addresses["mac"]})
+                windows = json.loads((output / "windows/compose.json").read_text())
+                self.assertNotIn("networks", windows)
+                for role, ports in {"etcd-c": {12379, 12380}, "east": {18443, 19443}}.items():
+                    definition = windows["services"][role]
+                    expected = {(ip, port, str(port)) for ip in (guest, addresses["windows"]) for port in ports}
+                    actual = {(port["host_ip"], port["target"], port["published"]) for port in definition["ports"]}
+                    self.assertEqual(actual, expected)
+                    self.assertEqual(len(definition["ports"]), len(expected))
+                voter = windows["services"]["etcd-c"]["environment"]
+                self.assertEqual(voter["ETCD_ADVERTISE_CLIENT_URLS"], windows_origin + ":12379")
+                self.assertEqual(voter["ETCD_INITIAL_ADVERTISE_PEER_URLS"], windows_origin + ":12380")
+                self.assertNotIn(guest, voter["ETCD_INITIAL_CLUSTER"])
+
+                endpoints = json.loads((output / "audit/endpoints.json").read_text())
+                self.assertEqual(endpoints["workers"]["east"]["endpoint"], windows_origin + ":18443")
+                self.assertEqual(endpoints["workers"]["east"]["ops"], windows_origin + ":19443")
+                self.assertEqual(endpoints["stores"][-1], windows_origin + ":12379")
+                self.assertEqual(bool(json.loads((output / "audit/mesh.json").read_text()).get("sticky_motion_pages")),
+                                 placement == "compact")
+
+                east_cert = output / "windows/east/tls/server.crt"
+                http_ca = output / "audit/http-ca.pem"
+                self.openssl("verify", "-verify_ip", addresses["windows"], "-CAfile", http_ca, east_cert)
+                other = subprocess.run(["openssl", "verify", "-verify_ip", guest, "-CAfile", http_ca, east_cert],
+                                       capture_output=True, text=True, timeout=15)
+                self.assertNotEqual(other.returncode, 0)
+                self.assertIn("IP address mismatch", other.stderr)
+
+    def test_relay_rejects_partial_or_conflicting_configuration(self):
+        output = self.output.parent / "invalid"
+        for settings in (
+            {"mac_docker_network": "test"},
+            {"windows_bind_ip": "172.29.40.7"},
+            {"mac_docker_network": "host", "windows_bind_ip": "172.29.40.7"},
+            {"mac_docker_network": "${EXPANSION}", "windows_bind_ip": "172.29.40.7"},
+            {"mac_docker_network": "test", "windows_bind_ip": self.addresses["windows"]},
+            {"mac_docker_network": "test", "windows_bind_ip": self.addresses["mac"]},
+        ):
+            with self.subTest(settings=settings):
+                with self.assertRaises(ValueError):
+                    prepare(output, self.addresses, "dwe-mesh:fixture", "compact", **settings)
+                self.assertFalse(output.exists())
+
     def test_certificates_bind_expected_origins(self):
         source = self.output / "windows" / "etcd-c" / "tls"
         audit = self.output / "audit"

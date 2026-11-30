@@ -66,7 +66,60 @@ docker compose -f compose.json up -d east
 
 跨机验收结束后在 Mac 启动 `spare-east`，按 [Gateway 原会话故障恢复验收](../README.md#gateway-原会话故障恢复验收) 配置 `east` 为源、`spare-east` 为备用。按工具生成的故障许可，在 Windows 的测试部署目录执行 `docker compose -f compose.json kill -s SIGKILL east etcd-c`，核对 Gateway 会话恢复、已确认回执及 Mac 上的多数派。记录实际停止的容器和源进程状态。获得授权关闭 Windows 物理机后，可在相同角色布局下记录真实整机中断及恢复时间。对于紧凑运动页，使用 `--placement compact` 另建一个独立部署，执行同 Cell 接管验收。默认布局提供按位置自动移交的跨主机见证。
 
-Windows 下线后，Mac 的两个投票成员仍有多数派。Mac 下线时，Windows 上的单个成员无法继续提交。任一主机下线后仍可提交的实测需要第三个独立故障域。两台主机上的容器可覆盖真实跨机路径和 Windows 整机下线场景；目标生产容量和 RPO/RTO 由目标环境实测确认。
+Windows 下线后，Mac 的两个投票成员仍有多数派。Mac 下线时，Windows 上的单个成员无法继续提交。任一主机下线后仍可提交的实测需要第三个独立故障域。两台主机上的容器可验证真实跨机路径，以及 Windows 侧 Worker 和投票成员同时停止后的恢复。真实整机断电和目标环境的容量、RPO、RTO 需分别实测。
+
+## Windows Linux 虚机只能使用 NAT 时
+
+本节适用于 Windows 宿主能用 SSH 连接，Linux 虚机能访问 Mac 服务端口，Windows 宿主也能访问虚机的 NAT 地址的测试环境。Mac 容器运行时需支持 `host.docker.internal` 访问 Mac 回环监听。转发容器使用独立 Docker 网络上的固定 IPv4，TLS 和 mTLS 会话均由两端服务处理。
+
+在 Mac 设置示例变量。选择与两台主机、虚机和 Docker 已有路由均不重叠的测试子网。将 Mac IP、Windows 虚机 NAT 地址以及 SSH 登录目标换成实际值。
+
+```sh
+dwe_mac_ip=192.168.50.10
+dwe_east_ip=172.28.30.10
+dwe_guest_ip=172.29.40.7
+dwe_relay_net=dwe-two-host-relay
+dwe_relay_subnet=172.28.30.0/28
+dwe_windows_ssh=lab-user@192.168.50.20
+dwe_bundle="$(mktemp -d -t dwe-two-host)/run"
+dwe_image="dwe-mesh:$(git rev-parse --short HEAD)"
+
+docker network create --subnet "$dwe_relay_subnet" "$dwe_relay_net"
+python3 -B deployments/ha/two-host/prepare.py \
+  --mac-ip "$dwe_mac_ip" --windows-ip "$dwe_east_ip" \
+  --mac-docker-network "$dwe_relay_net" --windows-bind-ip "$dwe_guest_ip" \
+  --image "$dwe_image" --output "$dwe_bundle"
+```
+
+将 `windows/` 复制到虚机。在虚机回环接口添加示例公布地址，让 Windows 侧 Worker 也能访问带相同 TLS 身份的本机成员。该地址应与 Mac 的 `dwe_east_ip` 一致。
+
+```sh
+sudo ip address add 172.28.30.10/32 dev lo
+```
+
+使用已验证宿主密钥的 SSH 连接。在 Mac 的独立终端保留以下前台隧道。
+
+```sh
+ssh -NT -o BatchMode=yes -o StrictHostKeyChecking=yes \
+  -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+  -L "127.0.0.1:39279:$dwe_guest_ip:12379" \
+  -L "127.0.0.1:39280:$dwe_guest_ip:12380" \
+  -L "127.0.0.1:39243:$dwe_guest_ip:18443" \
+  -L "127.0.0.1:39244:$dwe_guest_ip:19443" \
+  "$dwe_windows_ssh"
+```
+
+在 Mac 启动转发容器，并按前文启动两端 Compose 服务。Mac 侧验收进程可使用加入同一 Docker 网络的 Linux 容器，在只读挂载的验收目录中使用原有 CA 和客户端凭据。先确认三个 etcd 投票端点均可提交提案，再启动 Worker。报告应记录 Windows 在物理宿主的虚机内运行，Mac 到 Windows 的请求经过 SSH 转发。
+
+```sh
+dwe_relay_image='python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e'
+docker run -d --name "$dwe_relay_net" --network "$dwe_relay_net" --ip "$dwe_east_ip" \
+  --read-only --user 65534:65534 --cap-drop ALL --security-opt no-new-privileges \
+  --mount "type=bind,src=$PWD/deployments/ha/two-host/relay.py,dst=/opt/relay.py,readonly" \
+  "$dwe_relay_image" python3 -B /opt/relay.py "$dwe_east_ip"
+```
+
+一次运行一套部署，紧凑布局需要另行生成凭据和目录。验证结束后在两端运行该测试项目的 Compose `down`，保留各自的数据目录。停止 Mac 转发容器和 SSH 隧道，删除独立测试网络，再用 `sudo ip address del 172.28.30.10/32 dev lo` 删除虚机的临时地址。
 
 ## 离线生成检查
 

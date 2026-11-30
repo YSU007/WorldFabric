@@ -150,7 +150,7 @@ def make_engine(host, name, ip, api_port, ops_port, image, mesh, mesh_ca, server
     return definition
 
 
-def render_bundle(output, addresses, image, placement):
+def render_bundle(output, addresses, image, placement, *, mac_docker_network, windows_bind_ip):
     run = f"dwe-two-host-{secrets.token_hex(6)}"
     mesh = json.loads((ROOT / "deployments/ha/multi-host/examples/mesh.base.json").read_text())
     mesh.update(world=run, secret=secrets.token_urlsafe(32), client_token=secrets.token_urlsafe(32),
@@ -188,6 +188,15 @@ def render_bundle(output, addresses, image, placement):
         _write(audit / "store-ca.pem", store.certificate.read_bytes())
         _issue(audit / "store-client.pem", audit / "store-client.key", store, "DWE two-host audit", "clientAuth")
 
+    if mac_docker_network:
+        mac = compose["mac"]
+        mac["networks"] = {"default": {}, "windows-relay": {"external": True, "name": mac_docker_network}}
+        for definition in mac["services"].values():
+            definition["networks"] = ["default", "windows-relay"]
+        for definition in compose["windows"]["services"].values():
+            ports = definition["ports"]
+            definition["ports"] = ports + [port | {"host_ip": windows_bind_ip} for port in ports]
+
     for host, definitions in compose.items():
         save_json(output / host / "compose.json", definitions)
     save_json(audit / "endpoints.json", {
@@ -196,12 +205,22 @@ def render_bundle(output, addresses, image, placement):
 
 
 
-def prepare(output, addresses, image, placement):
+def prepare(output, addresses, image, placement, *, mac_docker_network=None, windows_bind_ip=None):
+    if (mac_docker_network is None) != (windows_bind_ip is None):
+        raise ValueError("the relay requires --mac-docker-network and --windows-bind-ip together")
+    if mac_docker_network is not None:
+        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}", mac_docker_network):
+            raise ValueError("use a literal Docker network name")
+        if mac_docker_network in {"bridge", "host", "none"}:
+            raise ValueError("use a dedicated Docker network for the relay")
+        if windows_bind_ip in addresses.values():
+            raise ValueError("Windows guest bind IP needs to differ from both advertised IPv4 addresses")
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"bundle already exists at {output}")
     with TemporaryDirectory(prefix=".prepare-", dir=output.parent) as staging:
         bundle = Path(staging) / "bundle"
-        render_bundle(bundle, addresses, image, placement)
+        render_bundle(bundle, addresses, image, placement, mac_docker_network=mac_docker_network,
+                      windows_bind_ip=windows_bind_ip)
         if output.exists() or output.is_symlink():
             raise FileExistsError(f"bundle already exists at {output}")
         bundle.rename(output)
@@ -210,7 +229,9 @@ def prepare(output, addresses, image, placement):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mac-ip", required=True, type=lan_address)
-    parser.add_argument("--windows-ip", required=True, type=lan_address)
+    parser.add_argument("--windows-ip", required=True, type=lan_address, help="advertised Windows TLS IPv4 address")
+    parser.add_argument("--mac-docker-network", help="external Docker network containing the optional Windows relay")
+    parser.add_argument("--windows-bind-ip", type=lan_address, help="additional Windows guest IPv4 for SSH forwarding")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--image", required=True, help="prebuilt local engine image tag shared by both hosts")
     parser.add_argument("--placement", choices=("coupled", "compact"), default="coupled")
@@ -220,7 +241,10 @@ def main():
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9/._:@-]{0,199}", args.image):
         parser.error("use a literal Docker image reference")
     try:
-        prepare(args.output, {"mac": args.mac_ip, "windows": args.windows_ip}, args.image, args.placement)
+        prepare(args.output, {"mac": args.mac_ip, "windows": args.windows_ip}, args.image, args.placement,
+                mac_docker_network=args.mac_docker_network, windows_bind_ip=args.windows_bind_ip)
+    except ValueError as err:
+        parser.error(str(err))
     except (OSError, RuntimeError) as err:
         parser.exit(1, f"{err}\n")
     print(args.output)

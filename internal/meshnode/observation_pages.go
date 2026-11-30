@@ -1,6 +1,7 @@
 package meshnode
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,13 +18,18 @@ const (
 	observationSlots     = 8
 	observationBuilds    = 2
 	observationPoolBytes = 128 << 20
-	pagePayloadLimit     = mesh.MaxBody - 1024
+	pageEnvelopeBudget   = 1024
+	pagePayloadLimit     = mesh.MaxBody - pageEnvelopeBudget
+	// Row accounting includes one separator per item. The array and closing
+	// object need two more bytes than that accounting on a nonempty page.
+	pagePrefixSpace = pageEnvelopeBudget - 2
 )
 
 var (
-	errPageGone = errors.New("observation cursor expired or became stale")
-	errPageBusy = errors.New("observation cursor capacity exhausted")
-	errBadPage  = errors.New("invalid observation cursor request")
+	errPageGone          = errors.New("observation cursor expired or became stale")
+	errPageBusy          = errors.New("observation cursor capacity exhausted")
+	errBadPage           = errors.New("invalid observation cursor request")
+	errPageResponseLimit = errors.New("observation response exceeds encoding limits")
 )
 
 type observationScope uint8
@@ -39,13 +45,18 @@ type observation struct {
 	topology         uint64
 	topologyRevision int64
 	replica          *mesh.ReplicaPageVersion
-	pages            [][]json.RawMessage
+	pages            [][]byte
 	bytes            int
 	expires          time.Time
 	timer            *time.Timer
 }
 
-// observationPages retains immutable encoded rows and reserves slots before
+type observationPage struct {
+	cursor string
+	body   []byte
+}
+
+// observationPages retains immutable encoded pages and reserves slots before
 // collecting a snapshot. Timers release storage even in an idle process.
 type observationPages struct {
 	mu       sync.Mutex
@@ -55,30 +66,56 @@ type observationPages struct {
 }
 
 func encodeObservation[T any](ctx context.Context, rows []T, state observation) (observation, error) {
-	var page []json.RawMessage
+	var encodedRow bytes.Buffer
+	encoder := json.NewEncoder(&encodedRow)
+	var page []byte
 	var pageBytes int
-	for _, row := range rows {
+	for i, row := range rows {
 		if err := ctx.Err(); err != nil {
 			return observation{}, err
 		}
-		data, err := json.Marshal(row)
-		if err != nil {
+		encodedRow.Reset()
+		if err := encoder.Encode(row); err != nil {
 			return observation{}, err
 		}
-		size := len(data) + 1 // one separator per item
+		data := encodedRow.Bytes()[:encodedRow.Len()-1] // Encode terminates each value with a newline.
+		size := len(data) + 1                           // one separator per item
 		if size > pagePayloadLimit {
 			return observation{}, mesh.ErrObservationLimits
 		}
 		state.bytes += size
-		if state.bytes > mesh.MaxObservationBytes-mesh.MaxObservationPages*1024 {
+		if state.bytes > mesh.MaxObservationBytes-mesh.MaxObservationPages*pageEnvelopeBudget {
 			return observation{}, mesh.ErrObservationLimits
 		}
 		if pageBytes+size > pagePayloadLimit {
-			state.pages = append(state.pages, page)
+			state.pages = append(state.pages, finishObservationPage(page))
 			page, pageBytes = nil, 0
 		}
-		page = append(page, data)
+		required := pagePrefixSpace + pageBytes + size + 2
+		if page == nil {
+			capacity := pagePayloadLimit
+			if remaining := len(rows) - i; remaining <= pagePayloadLimit/size {
+				capacity = remaining * size
+			}
+			page = make([]byte, pagePrefixSpace+1, pagePrefixSpace+capacity+2)
+			page[pagePrefixSpace] = '['
+		} else {
+			if required > cap(page) {
+				grown := make([]byte, len(page), min(mesh.MaxBody, max(required, cap(page)+cap(page)/4)))
+				copy(grown, page)
+				page = grown
+			}
+			page = append(page, ',')
+		}
+		page = append(page, data...)
 		pageBytes += size
+	}
+	if page == nil {
+		// The previous nil Items slice encoded as JSON null.
+		page = make([]byte, pagePrefixSpace+len("null}"))
+		copy(page[pagePrefixSpace:], "null}")
+	} else {
+		page = finishObservationPage(page)
 	}
 	state.pages = append(state.pages, page)
 	if len(state.pages) > mesh.MaxObservationPages {
@@ -87,9 +124,21 @@ func encodeObservation[T any](ctx context.Context, rows []T, state observation) 
 	return state, ctx.Err()
 }
 
-func (p *observationPages) start(ctx context.Context, build func(context.Context) (observation, error)) (mesh.ObservationPage[json.RawMessage], error) {
+func finishObservationPage(page []byte) []byte {
+	page = append(page, ']', '}')
+	// A large row may have predicted a full page even when its successor
+	// did not fit. Do not retain its unused capacity in the cursor pool.
+	if cap(page)-len(page) > pageEnvelopeBudget {
+		exact := make([]byte, len(page))
+		copy(exact, page)
+		return exact
+	}
+	return page
+}
+
+func (p *observationPages) start(ctx context.Context, build func(context.Context) (observation, error)) (observationPage, error) {
 	if err := ctx.Err(); err != nil {
-		return mesh.ObservationPage[json.RawMessage]{}, err
+		return observationPage{}, err
 	}
 	p.mu.Lock()
 	p.expire(time.Now())
@@ -98,7 +147,7 @@ func (p *observationPages) start(ctx context.Context, build func(context.Context
 	if len(p.retained)+p.active >= observationSlots || p.active >= observationBuilds ||
 		p.bytes+(p.active+1)*mesh.MaxObservationBytes > observationPoolBytes {
 		p.mu.Unlock()
-		return mesh.ObservationPage[json.RawMessage]{}, errPageBusy
+		return observationPage{}, errPageBusy
 	}
 	p.active++
 	p.mu.Unlock()
@@ -110,30 +159,36 @@ func (p *observationPages) start(ctx context.Context, build func(context.Context
 
 	snapshot, err := build(ctx)
 	if err != nil {
-		return mesh.ObservationPage[json.RawMessage]{}, err
+		return observationPage{}, err
 	}
-	if len(snapshot.pages) == 1 {
-		return snapshot.page("", 0), ctx.Err()
+	var token string
+	if len(snapshot.pages) > 1 {
+		token, err = randomID()
+		if err != nil {
+			return observationPage{}, err
+		}
 	}
-	token, err := randomID()
-	if err != nil {
-		return mesh.ObservationPage[json.RawMessage]{}, err
+	if err := snapshot.seal(token); err != nil {
+		return observationPage{}, err
 	}
 	if err := ctx.Err(); err != nil {
-		return mesh.ObservationPage[json.RawMessage]{}, err
+		return observationPage{}, err
+	}
+	if token == "" {
+		return snapshot.page("", 0), nil
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := time.Now()
 	p.expire(now)
 	if p.bytes+snapshot.bytes+(p.active-1)*mesh.MaxObservationBytes > observationPoolBytes {
-		return mesh.ObservationPage[json.RawMessage]{}, errPageBusy
+		return observationPage{}, errPageBusy
 	}
 	if p.retained == nil {
 		p.retained = make(map[string]observation)
 	}
 	if _, exists := p.retained[token]; exists {
-		return mesh.ObservationPage[json.RawMessage]{}, errPageBusy
+		return observationPage{}, errPageBusy
 	}
 	snapshot.expires = now.Add(observationTTL)
 	scope := snapshot.scope
@@ -143,20 +198,20 @@ func (p *observationPages) start(ctx context.Context, build func(context.Context
 	return snapshot.page(token, 0), nil
 }
 
-func (p *observationPages) next(scope observationScope, req mesh.PageCursor, top *meshTopology) (mesh.ObservationPage[json.RawMessage], error) {
+func (p *observationPages) next(scope observationScope, req mesh.PageCursor, top *meshTopology) (observationPage, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.expire(time.Now())
 	snapshot, found := p.retained[req.Cursor]
 	if !found || snapshot.scope != scope {
-		return mesh.ObservationPage[json.RawMessage]{}, errPageGone
+		return observationPage{}, errPageGone
 	}
 	if snapshot.topology != top.value.Version || snapshot.topologyRevision != top.revision {
 		p.remove(req.Cursor, snapshot)
-		return mesh.ObservationPage[json.RawMessage]{}, errPageGone
+		return observationPage{}, errPageGone
 	}
 	if req.Index >= uint32(len(snapshot.pages)) {
-		return mesh.ObservationPage[json.RawMessage]{}, errBadPage
+		return observationPage{}, errBadPage
 	}
 	return snapshot.page(req.Cursor, req.Index), nil
 }
@@ -193,11 +248,39 @@ func (p *observationPages) remove(token string, snapshot observation) {
 	p.bytes -= snapshot.bytes
 }
 
-func (s observation) page(token string, index uint32) mesh.ObservationPage[json.RawMessage] {
-	return mesh.ObservationPage[json.RawMessage]{
-		Cursor: token, Index: index, Pages: uint32(len(s.pages)), TopologyVersion: s.topology,
-		Replica: s.replica, Items: s.pages[index],
+// seal adds the original response envelope before the cursor is published.
+// Each page can then be written once and replayed without re-encoding its rows.
+func (s *observation) seal(token string) error {
+	for i, data := range s.pages {
+		envelope, err := json.Marshal(mesh.ObservationPage[struct{}]{
+			Cursor: token, Index: uint32(i), Pages: uint32(len(s.pages)), TopologyVersion: s.topology, Replica: s.replica,
+		})
+		const emptyItems = `,"items":null}`
+		if err != nil || !bytes.HasSuffix(envelope, []byte(emptyItems)) {
+			return errPageResponseLimit
+		}
+		prefix := envelope[:len(envelope)-len("null}")]
+		size := len(prefix) + len(data) - pagePrefixSpace
+		if size >= mesh.MaxBody {
+			return errPageResponseLimit
+		}
+		start := pagePrefixSpace - len(prefix)
+		if start < 0 {
+			// Preserve the wire limit even if the envelope outgrows its
+			// reserved space in a small response.
+			body := make([]byte, 0, size)
+			body = append(body, prefix...)
+			s.pages[i] = append(body, data[pagePrefixSpace:]...)
+			continue
+		}
+		copy(data[start:pagePrefixSpace], prefix)
+		s.pages[i] = data[start:]
 	}
+	return nil
+}
+
+func (s observation) page(token string, index uint32) observationPage {
+	return observationPage{cursor: token, body: s.pages[index]}
 }
 
 func (n *Node) observationHandlers(mux *http.ServeMux) {
@@ -282,7 +365,7 @@ func (n *Node) serveObservation(w http.ResponseWriter, r *http.Request, scope ob
 		writePageError(w, err)
 		return
 	}
-	var page mesh.ObservationPage[json.RawMessage]
+	var page observationPage
 	if req.Cursor != "" {
 		page, err = n.pages.next(scope, req, top)
 	} else {
@@ -306,12 +389,14 @@ func (n *Node) serveObservation(w http.ResponseWriter, r *http.Request, scope ob
 		writePageError(w, err)
 		return
 	}
-	written := mesh.WriteJSON(w, http.StatusOK, page)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	written, _ := w.Write(page.body)
 	if scope == replicaObservation {
 		n.load.wireBytes.Add(uint64(written))
 	}
 	if req.Cursor == "" && (written == 0 || ctx.Err() != nil) {
-		n.pages.release(scope, page.Cursor)
+		n.pages.release(scope, page.cursor)
 	}
 }
 
@@ -334,6 +419,8 @@ func writePageError(w http.ResponseWriter, err error) {
 		mesh.WriteError(w, http.StatusConflict, "page_stale", "start a new observation snapshot")
 	case errors.Is(err, errPageBusy):
 		mesh.WriteError(w, http.StatusTooManyRequests, "page_capacity", "observation cursor capacity exhausted")
+	case errors.Is(err, errPageResponseLimit):
+		mesh.WriteError(w, http.StatusServiceUnavailable, "response_limit", "mesh response exceeds encoding limits")
 	case errors.Is(err, mesh.ErrObservationLimits):
 		mesh.WriteError(w, http.StatusServiceUnavailable, "observation_limit", "observation exceeds snapshot budget")
 	default:

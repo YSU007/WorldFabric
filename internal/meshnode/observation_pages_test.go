@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -170,9 +171,11 @@ func TestObservationCursorCapacityExpiryAndCanceledCapture(t *testing.T) {
 	t.Cleanup(cursors.clear)
 	ctx := context.Background()
 	build := func(ctx context.Context) (observation, error) {
+		first := append(make([]byte, pagePrefixSpace), "[1]}"...)
+		second := append(make([]byte, pagePrefixSpace), "[2]}"...)
 		return observation{
 			scope: queryObservation, topology: 1, bytes: 8,
-			pages: [][]json.RawMessage{{json.RawMessage("1")}, {json.RawMessage("2")}},
+			pages: [][]byte{first, second},
 		}, ctx.Err()
 	}
 	for range observationSlots {
@@ -203,6 +206,158 @@ func TestObservationCursorCapacityExpiryAndCanceledCapture(t *testing.T) {
 	if cursors.active != 0 || len(cursors.retained) != 1 || cursors.bytes != 8 {
 		t.Fatal("expired or canceled capture retained capacity")
 	}
+}
+
+func TestObservationWireMatchesLegacyResponse(t *testing.T) {
+	state := observation{topology: 3}
+	checkObservationWire(t, []string(nil), state, "", 1)
+	views := []entity.View{{
+		ID: 1<<53 + 1, Kind: "<&>\u2028\u2029👾", Position: foundation.Vec2{X: -1.5}, Version: 17,
+		Components: map[string][]byte{"quoted\"key": {0, 31, 255}},
+	}}
+	checkObservationWire(t, views, state, "", 1)
+	state.replica = &mesh.ReplicaPageVersion{Generation: "<other&>\u2028", Base: 2, Sequence: 5, Reset: true}
+	// len(row)+1 lands exactly on the existing page payload boundary.
+	boundary := strings.Repeat("a", pagePayloadLimit-3)
+	checkObservationWire(t, []string{boundary}, state, "", 1)
+	checkObservationWire(t, []string{boundary, "<&>", "last"}, state, strings.Repeat("c", 32), 2)
+	// A larger envelope still uses the common wire limit when it fits the body.
+	state.replica.Generation = strings.Repeat("x", pageEnvelopeBudget)
+	checkObservationWire(t, []string{"row"}, state, "", 1)
+}
+
+func checkObservationWire[T any](t *testing.T, rows []T, state observation, cursor string, pages int) {
+	t.Helper()
+	expected, payload, err := legacyObservationBodies(rows, state, cursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, err := encodeObservation(context.Background(), rows, state)
+	if err != nil || current.bytes != payload {
+		t.Fatalf("page encoding bytes=%d want=%d err=%v", current.bytes, payload, err)
+	}
+	if err := current.seal(cursor); err != nil {
+		t.Fatal(err)
+	}
+	if len(current.pages) != pages || len(expected) != pages {
+		t.Fatalf("pages=%d legacy=%d want=%d", len(current.pages), len(expected), pages)
+	}
+	for i, body := range current.pages {
+		if len(body) >= mesh.MaxBody || !bytes.Equal(body, expected[i]) {
+			t.Fatalf("page %d differs on the wire (actual %d bytes, legacy %d)", i, len(body), len(expected[i]))
+		}
+	}
+}
+
+func TestObservationWireEnforcesPayloadAndResponseLimits(t *testing.T) {
+	ctx := context.Background()
+	state := observation{topology: 1}
+	if _, err := encodeObservation(ctx, []string{strings.Repeat("a", pagePayloadLimit-2)}, state); !errors.Is(err, mesh.ErrObservationLimits) {
+		t.Fatalf("oversized item returned %v", err)
+	}
+	state.bytes = mesh.MaxObservationBytes - mesh.MaxObservationPages*pageEnvelopeBudget - 2
+	if _, err := encodeObservation(ctx, []string{""}, state); !errors.Is(err, mesh.ErrObservationLimits) {
+		t.Fatalf("oversized snapshot returned %v", err)
+	}
+	state.bytes = 0
+	state.replica = &mesh.ReplicaPageVersion{Generation: strings.Repeat("x", pageEnvelopeBudget)}
+	current, err := encodeObservation(ctx, []string{strings.Repeat("a", pagePayloadLimit-3)}, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := current.seal(""); !errors.Is(err, errPageResponseLimit) {
+		t.Fatalf("oversized response returned %v", err)
+	}
+}
+
+func TestObservationWireBoundsRetainedCapacity(t *testing.T) {
+	half := strings.Repeat("a", pagePayloadLimit/2)
+	encoded, err := encodeObservation(context.Background(), []string{half, half}, observation{topology: 1})
+	if err != nil || len(encoded.pages) != 2 {
+		t.Fatalf("expected two bounded pages: %d, %v", len(encoded.pages), err)
+	}
+	for i, page := range encoded.pages {
+		if cap(page)-len(page) > pageEnvelopeBudget {
+			t.Fatalf("page %d retained %d unused bytes", i, cap(page)-len(page))
+		}
+	}
+}
+
+// legacyObservationBodies encodes the previous per-row RawMessage representation.
+func legacyObservationBodies[T any](rows []T, state observation, cursor string) ([][]byte, int, error) {
+	var pages [][]json.RawMessage
+	var page []json.RawMessage
+	var pageBytes, payload int
+	for _, row := range rows {
+		data, err := json.Marshal(row)
+		if err != nil {
+			return nil, 0, err
+		}
+		size := len(data) + 1
+		if pageBytes+size > pagePayloadLimit {
+			pages = append(pages, page)
+			page, pageBytes = nil, 0
+		}
+		page = append(page, data)
+		pageBytes += size
+		payload += size
+	}
+	pages = append(pages, page)
+	bodies := make([][]byte, len(pages))
+	for i, items := range pages {
+		body, err := json.Marshal(mesh.ObservationPage[json.RawMessage]{
+			Cursor: cursor, Index: uint32(i), Pages: uint32(len(pages)), TopologyVersion: state.topology,
+			Replica: state.replica, Items: items,
+		})
+		if err != nil {
+			return nil, 0, err
+		}
+		bodies[i] = body
+	}
+	return bodies, payload, nil
+}
+
+func BenchmarkObservationWire100k(b *testing.B) {
+	state := observation{topology: 1}
+	cursor := strings.Repeat("c", 32)
+	views := make([]entity.View, 100_000)
+	public := map[string][]byte{"health": []byte("100"), "faction": []byte("123"), "name": []byte("player-12345")}
+	for i := range views {
+		views[i] = entity.View{
+			ID: foundation.EntityID(i + 1), Kind: "player", Version: 42, Components: public,
+			Position: foundation.Vec2{X: float64(i%3200) / 10, Y: float64(i%2100) / 10},
+		}
+	}
+	baseline, _, err := legacyObservationBodies(views, state, cursor)
+	if err != nil {
+		b.Fatal(err)
+	}
+	var total int64
+	for _, body := range baseline {
+		total += int64(len(body))
+	}
+	b.Run("legacy", func(b *testing.B) {
+		b.ReportAllocs()
+		b.SetBytes(total)
+		for range b.N {
+			if _, _, err := legacyObservationBodies(views, state, cursor); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("prepared", func(b *testing.B) {
+		b.ReportAllocs()
+		b.SetBytes(total)
+		for range b.N {
+			current, err := encodeObservation(context.Background(), views, state)
+			if err != nil {
+				b.Fatal(err)
+			}
+			if err := current.seal(cursor); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
 }
 
 func statusIs(err error, code int, kind string) bool {

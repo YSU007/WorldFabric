@@ -536,7 +536,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 				} else if len(claimedVelocities) != 0 {
 					// Applying an input advances the whole page's base guard.
 					// Carry the tail page when following rows share that guard.
-					boundary := authority.PageGuardBatchBoundary(pending[:size], record.Authority.Entity)
+					boundary := writer.PageGuardBatchBoundary(pending[:size], record.Authority.Entity)
 					for _, request := range claimedVelocities {
 						if _, found := findTickVelocityCandidate(pending[boundary:size], request.input.Command.Target); found {
 							count = boundary

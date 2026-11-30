@@ -15,8 +15,15 @@ func (s *motionPageStore) enableBaseGuards(namespacePrefix string) {
 	s.baseGuardPrefix = namespacePrefix + "motion-base-guards/v1/"
 }
 
+func (s *motionPageStore) enableWidePages(namespacePrefix string) {
+	s.wireV2 = true
+	s.pageWidth = WideMotionPageWidth
+	s.pagePrefix = namespacePrefix + "motion-pages/v2-512/"
+	s.baseGuardPrefix = namespacePrefix + "motion-base-guards/v2-512/"
+}
+
 func (s *motionPageStore) baseGuardKey(node foundation.NodeID, id foundation.EntityID) string {
-	return s.baseGuardPrefix + part(string(node)) + "/" + strconv.FormatUint(motionPageGroup(id), 16)
+	return s.baseGuardPrefix + part(string(node)) + "/" + strconv.FormatUint(s.pageGroup(id), 16)
 }
 
 // Base mutations advance every affected owner cohort in the same transaction

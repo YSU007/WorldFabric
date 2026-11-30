@@ -69,6 +69,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		if n.config.StickyMotionPageWireV2 {
 			io.WriteString(out, "# HELP dwe_world_motion_page_wire_version Admitted motion page wire format.\n# TYPE dwe_world_motion_page_wire_version gauge\ndwe_world_motion_page_wire_version{version=\"2\"} 1\n")
 		}
+		if n.config.StickyMotionWidePages {
+			fmt.Fprintf(out, "# HELP dwe_world_motion_page_width Entity IDs per physical guarded motion page.\n# TYPE dwe_world_motion_page_width gauge\ndwe_world_motion_page_width %d\n", authority.WideMotionPageWidth)
+		}
 		c.motionVelocity.writeMetrics(out, n.config.DurableMotionAckVelocity)
 		if n.tickVelocity != nil {
 			n.tickVelocity.writeMetrics(out)

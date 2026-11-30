@@ -509,6 +509,20 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := large.Layout(); err != nil {
 		t.Fatalf("large guarded motion rejected on wire v2: %v", err)
 	}
+	wide := wireV2
+	wide.StickyMotionWidePages = true
+	if _, err := wide.Layout(); err == nil {
+		t.Fatal("wide motion accepted without large guarded batches")
+	}
+	wide.StickyMotionLargePageGuardBatch = true
+	if _, err := wide.Layout(); err != nil {
+		t.Fatalf("wide guarded motion rejected on wire v2: %v", err)
+	}
+	wide.Standby = []Standby{{Cell: "cell", Node: "spare"}}
+	wide.MemberLeaseTTL = 3 * time.Second
+	if _, err := wide.Layout(); err != nil {
+		t.Fatalf("wide guarded motion rejected a leased same-Cell standby: %v", err)
+	}
 	wireV2.Standby = []Standby{{Cell: "cell", Node: "spare"}}
 	if _, err := wireV2.Layout(); err == nil {
 		t.Fatal("guarded wire v2 admitted standby without member leases")

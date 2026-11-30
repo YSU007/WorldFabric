@@ -15,13 +15,14 @@ import (
 
 // FittingBatch returns the prefix that fits the known comparison budget.
 func (w *MotionWriter) FittingBatch(records []Record) int {
-	if w.store.motionPages == nil {
+	backend := w.store.motionPages
+	if backend == nil {
 		return len(records)
 	}
 	var previous uint64
 	cost := motionFenceChecks + 1 // Member, topology and placement mode.
 	for i, record := range records {
-		group := motionPageGroup(record.Authority.Entity)
+		group := backend.pageGroup(record.Authority.Entity)
 		cost++
 		// Scoped ticks pass sorted IDs. A repeated nonadjacent group
 		// can only reduce the actual comparison count.

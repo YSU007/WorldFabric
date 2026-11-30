@@ -22,10 +22,11 @@ const (
 
 // PageGuardBatchBoundary leaves a split tail page for the next batch. A caller
 // needs this boundary when a pending input would change the split page's guard.
-func PageGuardBatchBoundary(records []Record, next foundation.EntityID) int {
+func (w *MotionWriter) PageGuardBatchBoundary(records []Record, next foundation.EntityID) int {
 	end := len(records)
-	page := motionPageGroup(next)
-	for end > 0 && motionPageGroup(records[end-1].Authority.Entity) == page {
+	backend := w.store.motionPages
+	page := backend.pageGroup(next)
+	for end > 0 && backend.pageGroup(records[end-1].Authority.Entity) == page {
 		end--
 	}
 	return end

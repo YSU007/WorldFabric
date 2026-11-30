@@ -11,7 +11,9 @@ import (
 )
 
 const (
-	motionPageWidth       = 128
+	motionPageWidth = 128
+	// WideMotionPageWidth is the guarded V2 cohort size for new wide namespaces.
+	WideMotionPageWidth   = 512
 	motionPageVersion     = 1
 	motionPageHeaderBytes = 8
 	motionPageEntryBytes  = 72
@@ -28,11 +30,6 @@ type compactMotionEntry struct {
 
 type compactMotionPage struct {
 	rows []compactMotionEntry
-}
-
-// motionPageGroup returns the immutable cohort for a nonzero entity ID.
-func motionPageGroup(id foundation.EntityID) uint64 {
-	return (uint64(id) - 1) / motionPageWidth
 }
 
 func (entry compactMotionEntry) valid() bool {
@@ -66,17 +63,24 @@ func (page compactMotionPage) encode() ([]byte, error) {
 }
 
 func decodeCompactMotionPage(raw []byte) (compactMotionPage, error) {
+	return decodeCompactMotionPageWidth(raw, motionPageWidth)
+}
+
+func decodeCompactMotionPageWidth(raw []byte, width int) (compactMotionPage, error) {
 	if len(raw) < motionPageHeaderBytes {
 		return compactMotionPage{}, ErrMotionRecord
 	}
 	count := binary.BigEndian.Uint32(raw[4:])
-	if count == 0 || count > motionPageWidth {
+	if count == 0 || count > uint32(width) {
 		return compactMotionPage{}, ErrMotionRecord
 	}
 	switch binary.BigEndian.Uint32(raw) {
 	case motionPageVersionV2:
 		return decodeCompactMotionPageV2(raw[motionPageHeaderBytes:], int(count))
 	case motionPageVersion:
+		if width != motionPageWidth {
+			return compactMotionPage{}, ErrMotionRecord
+		}
 		if len(raw) != motionPageHeaderBytes+motionPageEntryBytes*int(count) {
 			return compactMotionPage{}, ErrMotionRecord
 		}

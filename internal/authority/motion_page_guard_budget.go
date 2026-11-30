@@ -34,9 +34,9 @@ func (w *MotionWriter) FittingV2PageGuardedBatch(records []Record, inputs []Moti
 	}
 	for start := 0; start < len(records); {
 		id := records[start].Authority.Entity
-		group := motionPageGroup(id)
+		group := backend.pageGroup(id)
 		end := start + 1
-		for end < len(records) && motionPageGroup(records[end].Authority.Entity) == group {
+		for end < len(records) && backend.pageGroup(records[end].Authority.Entity) == group {
 			end++
 		}
 		pageKey := backend.pageKey(w.member.Node, id)
@@ -68,7 +68,7 @@ func (w *MotionWriter) FittingV2PageGuardedBatch(records []Record, inputs []Moti
 		if usedInputs < end-start {
 			budget.writes++
 			// A page can contain older overlays outside the moving roster.
-			budget.bytes += len(pageKey) + motionPageHeaderBytes + motionPageWidth*motionPageV2MaxEntryBytes
+			budget.bytes += len(pageKey) + motionPageHeaderBytes + backend.pageWidth*motionPageV2MaxEntryBytes
 		}
 		if usedInputs != 0 {
 			budget.writes++

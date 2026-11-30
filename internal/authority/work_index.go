@@ -544,7 +544,7 @@ func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices 
 			if firstBatch != 0 {
 				n, firstBatch = firstBatch, 0
 			} else {
-				n = compactWorkBatchSize(result.Indexed, indices, s.motionPages.baseGuardPrefix != "")
+				n = s.motionPages.workBatchSize(result.Indexed, indices)
 			}
 		}
 		chunk := indices[:n]
@@ -600,15 +600,15 @@ func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices 
 	return nil
 }
 
-func compactWorkBatchSize(ids []foundation.EntityID, indices []int, baseGuards bool) int {
+func (s *motionPageStore) workBatchSize(ids []foundation.EntityID, indices []int) int {
 	pageKeys := 1
-	if baseGuards {
+	if s.baseGuardPrefix != "" {
 		pageKeys++
 	}
 	var previous uint64
 	pages := 0
 	for i, index := range indices {
-		page := motionPageGroup(ids[index])
+		page := s.pageGroup(ids[index])
 		if i == 0 || page != previous {
 			pages++
 		}

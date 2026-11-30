@@ -18,7 +18,11 @@ const (
 // uvarints for ID delta, epoch, base revision, state version and the gap
 // from the state version to the view version. The first ID is absolute.
 func (page compactMotionPage) encodeV2() ([]byte, error) {
-	if len(page.rows) == 0 || len(page.rows) > motionPageWidth {
+	return page.encodeV2Width(motionPageWidth)
+}
+
+func (page compactMotionPage) encodeV2Width(width int) ([]byte, error) {
+	if len(page.rows) == 0 || len(page.rows) > width {
 		return nil, ErrMotionRecord
 	}
 	const typicalEntryBytes = 44
@@ -44,7 +48,7 @@ func (page compactMotionPage) encodeV2() ([]byte, error) {
 }
 
 func decodeCompactMotionPageV2(raw []byte, count int) (compactMotionPage, error) {
-	if count <= 0 || count > motionPageWidth ||
+	if count <= 0 || count > WideMotionPageWidth ||
 		len(raw) < motionPageV2MinEntryBytes*count || len(raw) > motionPageV2MaxEntryBytes*count {
 		return compactMotionPage{}, ErrMotionRecord
 	}

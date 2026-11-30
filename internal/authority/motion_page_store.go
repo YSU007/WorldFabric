@@ -24,6 +24,7 @@ type motionPageStore struct {
 	pagePrefix      string
 	baseGuardPrefix string
 	wireV2          bool
+	pageWidth       int
 }
 
 func newMotionPageStore(kv authoritykv.Store, prefix string) (*motionPageStore, error) {
@@ -34,13 +35,13 @@ func newMotionPageStore(kv authoritykv.Store, prefix string) (*motionPageStore, 
 	}
 	return &motionPageStore{
 		raw: raw, revisions: revisions, recordPrefix: prefix + "records/",
-		basePrefix: prefix + "motion-records/v1/", pagePrefix: prefix + "motion-pages/v1/",
+		basePrefix: prefix + "motion-records/v1/", pagePrefix: prefix + "motion-pages/v1/", pageWidth: motionPageWidth,
 	}, nil
 }
 
 func (s *motionPageStore) encodePage(page compactMotionPage) ([]byte, error) {
 	if s.wireV2 {
-		return page.encodeV2()
+		return page.encodeV2Width(s.pageWidth)
 	}
 	return page.encode()
 }
@@ -49,8 +50,13 @@ func (s *motionPageStore) physicalRecordKey(key string) string {
 	return s.basePrefix + key[len(s.recordPrefix):]
 }
 
+// pageGroup returns the immutable physical cohort for a nonzero entity ID.
+func (s *motionPageStore) pageGroup(id foundation.EntityID) uint64 {
+	return (uint64(id) - 1) / uint64(s.pageWidth)
+}
+
 func (s *motionPageStore) pageKey(node foundation.NodeID, id foundation.EntityID) string {
-	return s.pagePrefix + part(string(node)) + "/" + strconv.FormatUint(motionPageGroup(id), 16)
+	return s.pagePrefix + part(string(node)) + "/" + strconv.FormatUint(s.pageGroup(id), 16)
 }
 
 func (s *motionPageStore) readBase(key string, raw authoritykv.Value) (Record, error) {
@@ -185,7 +191,7 @@ func (s *motionPageStore) projectSnapshotWithBases(keys, addresses []string, pag
 		pages: make(map[string]motionPageValue, len(pages)),
 	}
 	for key, id := range pages {
-		page, err := decodePageValue(key, raw[key], id)
+		page, err := s.decodePageValue(key, raw[key], id)
 		if err != nil {
 			return motionPageSnapshot{}, err
 		}
@@ -224,7 +230,7 @@ func (s *motionPageStore) projectSnapshotWithBases(keys, addresses []string, pag
 	return result, nil
 }
 
-func decodePageValue(key string, raw authoritykv.Value, id foundation.EntityID) (motionPageValue, error) {
+func (s *motionPageStore) decodePageValue(key string, raw authoritykv.Value, id foundation.EntityID) (motionPageValue, error) {
 	page := motionPageValue{check: authoritykv.Check{Key: key, Revision: raw.Revision}}
 	if raw.Key == "" {
 		return page, nil
@@ -232,12 +238,12 @@ func decodePageValue(key string, raw authoritykv.Value, id foundation.EntityID) 
 	if raw.Revision <= 0 || raw.LeaseID != 0 || raw.Key != key {
 		return motionPageValue{}, ErrMotionRecord
 	}
-	decoded, err := decodeCompactMotionPage(raw.Data)
+	decoded, err := decodeCompactMotionPageWidth(raw.Data, s.pageWidth)
 	if err != nil {
 		return motionPageValue{}, err
 	}
 	for _, entry := range decoded.rows {
-		if motionPageGroup(id) != motionPageGroup(entry.id) || entry.baseRevision >= raw.Revision {
+		if s.pageGroup(id) != s.pageGroup(entry.id) || entry.baseRevision >= raw.Revision {
 			return motionPageValue{}, ErrMotionRecord
 		}
 	}
@@ -396,7 +402,7 @@ func (s *motionPageStore) projectMotionBases(bases []authoritykv.Value, rawPage 
 			if err != nil {
 				return err
 			}
-			page, err = decodePageValue(pageKey, raw, base.Authority.Entity)
+			page, err = s.decodePageValue(pageKey, raw, base.Authority.Entity)
 			if err != nil {
 				return err
 			}

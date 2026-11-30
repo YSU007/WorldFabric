@@ -8,6 +8,7 @@ import (
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
+	"distributed_world_engine/internal/authoritykv"
 )
 
 func TestV2PageGuardBudgetKeepsPageCohorts(t *testing.T) {
@@ -38,6 +39,62 @@ func TestV2PageGuardBudgetKeepsPageCohorts(t *testing.T) {
 	}
 	if backend.attempts-attempts != 2 {
 		t.Fatalf("expected exactly two submitted batches, got %d", backend.attempts-attempts)
+	}
+}
+
+func TestWideMotionPageGuardBudgetUsesPhysicalWidth(t *testing.T) {
+	ctx := context.Background()
+	backend := &compactVelocityWitness{compactVelocityBackend: authoritykv.NewMemory()}
+	store, err := OpenStickyMotionPageGuardTopologyV2Wide(ctx, backend, "wide-motion-budget", stickyBoundaryShape(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	index, err := store.EnsureRevisionedWorkIndex(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	member := testMember("one", "west", "wide-motion-budget-worker")
+	if err := store.Attach(ctx, member); err != nil {
+		t.Fatal(err)
+	}
+	actor := memberIdentity(member)
+	const pageCount = 20
+	for group := range pageCount {
+		if _, err := store.RaiseEntityIDFloor(ctx, foundation.EntityID(group*WideMotionPageWidth)); err != nil {
+			t.Fatal(err)
+		}
+		createMover(t, store, actor, 2)
+		if _, err := store.RaiseEntityIDFloor(ctx, foundation.EntityID(group*WideMotionPageWidth+motionPageWidth)); err != nil {
+			t.Fatal(err)
+		}
+		createMover(t, store, actor, 2)
+	}
+	writer, rows := guardedMotionSample(t, store, index, actor, 2*pageCount)
+	if split := writer.PageGuardBatchBoundary(rows[:3], rows[3].Authority.Entity); split != 2 {
+		t.Fatalf("split a physical cohort at the legacy width: %d", split)
+	}
+	now := time.Now()
+	prefix := writer.FittingV2PageGuardedBatch(rows, nil, now, time.Second)
+	if prefix != 36 {
+		t.Fatalf("prefix used %d rows, want both rows from each of the 18 fitting wide pages", prefix)
+	}
+	for _, batch := range [][]Record{rows[:prefix], rows[prefix:]} {
+		updated, applied, err := writer.TryCommitPageGuarded(ctx, batch, now, time.Second, nil)
+		if err != nil || !applied || len(updated) != len(batch) || len(backend.writes) != len(batch)/2 ||
+			len(backend.checks) != 3+len(batch) {
+			t.Fatalf("wide cohort counts: rows=%d checks=%d writes=%d applied=%t err=%v",
+				len(updated), len(backend.checks), len(backend.writes), applied, err)
+		}
+	}
+	inspect, err := OpenExistingMotionPageTopology(ctx, backend, "wide-motion-budget")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		loaded, err := inspect.Get(ctx, row.Authority.Entity)
+		if err != nil || loaded.State.Position.X != 3 || loaded.State.Version != row.State.Version+1 {
+			t.Fatalf("reopened point read lost the wide page for %d: %+v %v", row.Authority.Entity, loaded, err)
+		}
 	}
 }
 

@@ -104,9 +104,8 @@ def validate_motion_page_arguments(args):
         raise ValueError("--sticky-motion-guard-reuse requires --sticky-motion-page-guards and --sticky-motion-base-hints")
     tick_velocity = getattr(args, "sticky_motion_tick_velocity", False)
     tick_velocity_max_wait_ns(tick_velocity, getattr(args, "sticky_motion_tick_velocity_max_wait_ms", 0))
-    if getattr(args, "sticky_motion_guarded_route_hint", False) and not (page_guards and tick_velocity):
-        raise ValueError("--sticky-motion-guarded-route-hint requires "
-                         "--sticky-motion-page-guards and --sticky-motion-tick-velocity")
+    if getattr(args, "sticky_motion_guarded_route_hint", False) and not page_guards:
+        raise ValueError("--sticky-motion-guarded-route-hint requires --sticky-motion-page-guards")
     if tick_velocity and not page_guards:
         raise ValueError("--sticky-motion-tick-velocity requires --sticky-motion-page-guards")
     if page_guards:

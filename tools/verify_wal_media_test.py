@@ -340,34 +340,41 @@ class StickyMMOCapacityTests(unittest.TestCase):
             with self.subTest(policy=policy, flags=flags), self.assertRaisesRegex(ValueError, 'requires .*' + error):
                 driver.mmo_capacity_args(MODE, **{**shared, **flags, policy: True})
 
-    def test_guarded_route_hint_requires_the_page_guard_tick_treatment(self):
+    def test_guarded_route_hint_requires_page_guards_and_composes_with_cache_and_tick(self):
         field = 'sticky_motion_guarded_route_hint'
         flag = '--sticky-motion-guarded-route-hint'
         shared = dict(durable_sticky_ownership=True, compare_motion_pages=True, sticky_motion_pages=True,
                       sticky_motion_marker_delta=True, sticky_motion_page_guards=True,
-                      sticky_motion_tick_velocity=True)
-        baseline = driver.mmo_capacity_args(MODE, **shared)
-        offer = driver.mmo_capacity_args(MODE, **shared, **{field: True})
-        self.assertEqual(offer, [*baseline, flag])
-        args = Namespace(world_size=4096, chunk_size=16, tick_hz=20, **shared, **{field: True})
-        config = capacity.mesh_config(8, 'mmo', args)
-        self.assertIs(config[field], True)
-        self.assertNotIn(field, capacity.mesh_config(8, 'slg', args))
-        report = {**capacity.motion_page_report(args, config), 'sticky_motion_marker_delta': True}
-        self.assertIs(report[field], True)
-        options = dict(compare_motion_pages=True, sticky_motion_pages=True, marker_delta=True, page_guards=True,
-                       tick_velocity=True, guarded_route_hint=True)
-        verify.check_cross_10k_command(offer, {}, report, True, **options)
-        with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
-            verify.check_cross_10k_command(baseline, {}, report, True, **options)
-        for altered in ({k: v for k, v in report.items() if k != field}, {**report, field: 1}):
-            with self.assertRaisesRegex(ValueError, 'route hint differs'):
-                verify.check_cross_10k_command(offer, {}, altered, True, **options)
-        for required in ('sticky_motion_page_guards', 'sticky_motion_tick_velocity'):
-            with self.subTest(required=required), self.assertRaisesRegex(ValueError, flag + ' requires'):
-                driver.mmo_capacity_args(MODE, **{**shared, required: False, field: True})
-            with self.subTest(required=required), self.assertRaisesRegex(ValueError, flag + ' requires'):
-                capacity.validate_motion_page_arguments(Namespace(**{**shared, required: False, field: True}))
+                      sticky_motion_base_hints=True, sticky_motion_guard_reuse=True)
+        for tick_velocity in (False, True):
+            with self.subTest(tick_velocity=tick_velocity):
+                policies = dict(shared, sticky_motion_tick_velocity=tick_velocity)
+                baseline = driver.mmo_capacity_args(MODE, **policies)
+                offer = driver.mmo_capacity_args(MODE, **policies, **{field: True})
+                self.assertEqual(offer, [*baseline, flag])
+                self.assertEqual('--sticky-motion-tick-velocity' in offer, tick_velocity)
+                args = Namespace(world_size=4096, chunk_size=16, tick_hz=20, **policies, **{field: True})
+                config = capacity.mesh_config(8, 'mmo', args)
+                self.assertIs(config[field], True)
+                self.assertIs(config.get('sticky_motion_tick_velocity', False), tick_velocity)
+                self.assertNotIn(field, capacity.mesh_config(8, 'slg', args))
+                report = {**capacity.motion_page_report(args, config), 'sticky_motion_marker_delta': True}
+                self.assertIs(report[field], True)
+                options = dict(compare_motion_pages=True, sticky_motion_pages=True, marker_delta=True, page_guards=True,
+                               base_hints=True, guard_reuse=True, tick_velocity=tick_velocity, guarded_route_hint=True)
+                verify.check_cross_10k_command(offer, {}, report, True, **options)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_cross_10k_command(baseline, {}, report, True, **options)
+                for altered in ({k: v for k, v in report.items() if k != field}, {**report, field: 1}):
+                    with self.assertRaisesRegex(ValueError, 'route hint differs'):
+                        verify.check_cross_10k_command(offer, {}, altered, True, **options)
+        unguarded = {**shared, 'sticky_motion_page_guards': False, 'sticky_motion_guard_reuse': False, field: True}
+        with self.assertRaisesRegex(ValueError, flag + ' requires --sticky-motion-page-guards'):
+            driver.mmo_capacity_args(MODE, **unguarded)
+        with self.assertRaisesRegex(ValueError, flag + ' requires --sticky-motion-page-guards'):
+            capacity.validate_motion_page_arguments(Namespace(**unguarded))
+        with self.assertRaisesRegex(ValueError, 'requires .*' + FLAG):
+            driver.mmo_capacity_args(MODE, **{**shared, 'durable_sticky_ownership': False, field: True})
 
     def test_tick_velocity_max_wait_verifies_millisecond_offer_and_nanosecond_report(self):
         field = 'sticky_motion_tick_velocity_max_wait'

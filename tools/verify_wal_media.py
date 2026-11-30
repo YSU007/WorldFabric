@@ -530,7 +530,7 @@ def check_motion_page_report(run, compare, pages, marker_delta=False, base_hints
     require(run.get('sticky_motion_tick_velocity', False) is tick_velocity and (not tick_velocity or page_guards),
             'MMO in-Tick velocity differs from the verified offer')
     require(run.get('sticky_motion_guarded_route_hint', False) is guarded_route_hint and
-            (not guarded_route_hint or page_guards and tick_velocity),
+            (not guarded_route_hint or page_guards),
             'MMO guarded velocity route hint differs from the verified offer')
     wait_ns = tick_velocity_max_wait_ns(tick_velocity, tick_velocity_max_wait_ms)
     reported_wait = run.get(TICK_VELOCITY_WAIT_FIELD)

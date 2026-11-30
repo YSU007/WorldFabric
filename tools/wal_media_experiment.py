@@ -237,9 +237,8 @@ def validate_mmo_motion_pages(mode, *, sticky, compare, pages, marker_delta=Fals
                               page_guards=False, guard_reuse=False, tick_velocity=False, guarded_route_hint=False,
                               tick_velocity_max_wait_ms=0):
     tick_velocity_max_wait_ns(tick_velocity, tick_velocity_max_wait_ms)
-    if guarded_route_hint and not (page_guards and tick_velocity):
-        raise ValueError("--sticky-motion-guarded-route-hint requires "
-                         "--sticky-motion-page-guards and --sticky-motion-tick-velocity")
+    if guarded_route_hint and not page_guards:
+        raise ValueError("--sticky-motion-guarded-route-hint requires --sticky-motion-page-guards")
     if guard_reuse and not (page_guards and base_hints):
         raise ValueError("--sticky-motion-guard-reuse requires --sticky-motion-page-guards and --sticky-motion-base-hints")
     if tick_velocity and not page_guards:

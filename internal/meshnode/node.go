@@ -266,6 +266,11 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 		if err != nil {
 			return nil, err
 		}
+		if config.StickyMotionTickVelocityLimit == mesh.ExtendedWideTickVelocityLimit {
+			if err := node.store.EnableExtendedTickVelocityLimit(); err != nil {
+				return nil, err
+			}
+		}
 		if _, err := node.currentTopology(ctx); err != nil {
 			return nil, err
 		}

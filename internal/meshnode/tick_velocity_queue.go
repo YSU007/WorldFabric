@@ -22,7 +22,7 @@ import (
 const (
 	tickVelocityBacklog  = 64
 	tickVelocityLimit    = mesh.DefaultTickVelocityLimit
-	maxTickVelocityLimit = mesh.WideTickVelocityLimit
+	maxTickVelocityLimit = mesh.ExtendedWideTickVelocityLimit
 )
 
 type tickVelocityPhase uint8

@@ -31,6 +31,8 @@ type motionPageStore struct {
 	losslessV2Pages atomic.Uint64
 	losslessBytes   atomic.Uint64
 	losslessSaved   atomic.Uint64
+
+	extendedVelocityLimit bool
 }
 
 func newMotionPageStore(kv authoritykv.Store, prefix string) (*motionPageStore, error) {

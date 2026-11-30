@@ -167,12 +167,13 @@ class CapacityScalingTest(unittest.TestCase):
         extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
                  "--mmo-large-page-guard-batch", "--mmo-wide-pages")
         ordinary = self.plan(*extra)["mmo-20hz-8"]["argv"]
-        candidate = self.plan(*extra, "--mmo-tick-velocity-limit", "24")["mmo-20hz-8"]["argv"]
         key = "--sticky-motion-tick-velocity-limit"
         self.assertNotIn(key, ordinary)
-        i = candidate.index(key)
-        self.assertEqual(candidate[i + 1], "24")
-        self.assertEqual(candidate[:i] + candidate[i+2:], ordinary)
+        for limit in ("24", "28"):
+            candidate = self.plan(*extra, "--mmo-tick-velocity-limit", limit)["mmo-20hz-8"]["argv"]
+            i = candidate.index(key)
+            self.assertEqual(candidate[i + 1], limit)
+            self.assertEqual(candidate[:i] + candidate[i + 2:], ordinary)
 
     def test_watch_floor_preserves_the_same_offer(self):
         extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",

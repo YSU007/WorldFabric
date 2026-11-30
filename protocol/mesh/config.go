@@ -28,6 +28,8 @@ const (
 	DefaultTickVelocityLimit = 16
 	// WideTickVelocityLimit is the optional shared limit for wide guarded V2 pages.
 	WideTickVelocityLimit = 24
+	// ExtendedWideTickVelocityLimit raises queue admission without raising any transaction budget.
+	ExtendedWideTickVelocityLimit = 28
 	// MaxWorkCacheRows bounds the revisioned work index's optional cache limit.
 	MaxWorkCacheRows = 16_384
 )
@@ -165,7 +167,7 @@ type Config struct {
 	StickyMotionScalarColdInventory bool `json:"sticky_motion_scalar_cold_inventory,omitempty"`
 	// StickyMotionTickVelocity admits guarded input into the durable motion commit.
 	StickyMotionTickVelocity bool `json:"sticky_motion_tick_velocity,omitempty"`
-	// StickyMotionTickVelocityLimit optionally raises shared Tick admission to 24 on wide V2 pages.
+	// StickyMotionTickVelocityLimit optionally raises shared Tick admission to 24 or 28 on wide V2 or V3 pages.
 	StickyMotionTickVelocityLimit int `json:"sticky_motion_tick_velocity_limit,omitempty"`
 	// StickyMotionColdVelocityBatch batches guarded starts from stationary V2 records.
 	StickyMotionColdVelocityBatch bool `json:"sticky_motion_cold_velocity_batch,omitempty"`
@@ -332,9 +334,14 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	if c.StickyMotionTickVelocity && !c.StickyMotionPageGuards {
 		return nil, errors.New("sticky_motion_tick_velocity requires sticky_motion_page_guards")
 	}
-	if c.StickyMotionTickVelocityLimit != 0 && (c.StickyMotionTickVelocityLimit != WideTickVelocityLimit ||
-		!c.StickyMotionTickVelocity || !c.StickyMotionPageWireV2 || !c.StickyMotionWidePages) {
-		return nil, fmt.Errorf("sticky_motion_tick_velocity_limit must be %d and requires sticky_motion_tick_velocity, sticky_motion_page_wire_v2 and sticky_motion_wide_pages", WideTickVelocityLimit)
+	switch c.StickyMotionTickVelocityLimit {
+	case 0:
+	case WideTickVelocityLimit, ExtendedWideTickVelocityLimit:
+		if !c.StickyMotionTickVelocity || !c.StickyMotionPageWireV2 || !c.StickyMotionWidePages {
+			return nil, errors.New("sticky_motion_tick_velocity_limit requires sticky_motion_tick_velocity, sticky_motion_page_wire_v2 and sticky_motion_wide_pages")
+		}
+	default:
+		return nil, fmt.Errorf("sticky_motion_tick_velocity_limit must be %d or %d when set", WideTickVelocityLimit, ExtendedWideTickVelocityLimit)
 	}
 	if c.StickyMotionColdVelocityBatch && (!c.StickyMotionTickVelocity || !c.StickyMotionPageWireV2) {
 		return nil, errors.New("sticky_motion_cold_velocity_batch requires sticky_motion_tick_velocity and sticky_motion_page_wire_v2")

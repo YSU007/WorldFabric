@@ -464,7 +464,7 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-sharded-cold-roster", action="store_true")
     parser.add_argument("--mmo-guarded-stop-batch", action="store_true")
     parser.add_argument("--mmo-guarded-overlay-prune", action="store_true")
-    parser.add_argument("--mmo-tick-velocity-limit", type=int, choices=(0, 24), default=0)
+    parser.add_argument("--mmo-tick-velocity-limit", type=int, choices=(0, 24, 28), default=0)
     parser.add_argument("--mmo-guarded-velocity-precheck", action="store_true")
     parser.add_argument("--mmo-guarded-velocity-plan-reuse", action="store_true")
     parser.add_argument("--mmo-cold-velocity-batch", action="store_true")

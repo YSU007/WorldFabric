@@ -15,18 +15,30 @@ import (
 func TestWideColdVelocityLimitUsesOriginalTransactionBudget(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
+		inputs  int
 		groups  int
+		optIn   bool
 		loseACK bool
 		writes  int
 	}{
-		{name: "current dense roster", groups: 10, writes: 83},
-		{name: "exact write boundary", groups: 23, writes: maxMotionOperationsPerList},
-		{name: "one extra guard reaches no transaction", groups: 24},
-		{name: "lost boundary acknowledgement", groups: 23, loseACK: true, writes: maxMotionOperationsPerList},
+		{name: "current dense roster", inputs: 24, groups: 10, writes: 83},
+		{name: "exact write boundary", inputs: 24, groups: 23, writes: 96},
+		{name: "one extra guard reaches no transaction", inputs: 24, groups: 24},
+		{name: "lost boundary acknowledgement", inputs: 24, groups: 23, loseACK: true, writes: 96},
+		{name: "extended exact write boundary", inputs: 28, groups: 11, optIn: true, writes: 96},
+		{name: "extended one extra guard reaches no transaction", inputs: 28, groups: 12, optIn: true},
+		{name: "extended lost acknowledgement", inputs: 28, groups: 11, optIn: true, loseACK: true, writes: 96},
+		{name: "extended disabled", inputs: 28, groups: 1},
+		{name: "extended over admission limit", inputs: 29, groups: 1, optIn: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
 			s, _, backend, actor, _ := rosterStampFixture(t)
+			if tc.optIn {
+				if err := s.EnableExtendedTickVelocityLimit(); err != nil {
+					t.Fatal(err)
+				}
+			}
 			var inputs []MotionVelocityInput
 			for group := range tc.groups {
 				if _, err := s.RaiseEntityIDFloor(ctx, foundation.EntityID(group*WideMotionPageWidth)); err != nil {
@@ -34,7 +46,7 @@ func TestWideColdVelocityLimitUsesOriginalTransactionBudget(t *testing.T) {
 				}
 				count := 1
 				if group == 0 {
-					count += mesh.WideTickVelocityLimit - tc.groups
+					count += tc.inputs - tc.groups
 				}
 				for range count {
 					_, input := createColdVelocityUnit(t, s, actor)
@@ -79,10 +91,31 @@ func TestWideColdVelocityLimitUsesOriginalTransactionBudget(t *testing.T) {
 }
 
 func TestWideWarmVelocityLimitSplitsAtWholePageIncludingStopStamp(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		limit int
+		stops int
+	}{
+		{name: "24", limit: mesh.WideTickVelocityLimit, stops: 23},
+		{name: "28", limit: mesh.ExtendedWideTickVelocityLimit, stops: 19},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			testWideWarmVelocityPageBoundary(t, tc.limit, tc.stops)
+		})
+	}
+}
+
+func testWideWarmVelocityPageBoundary(t *testing.T, limit, firstPageStops int) {
+	t.Helper()
 	ctx := context.Background()
 	s, index, backend, actor, _ := rosterStampFixture(t)
+	if limit == mesh.ExtendedWideTickVelocityLimit {
+		if err := s.EnableExtendedTickVelocityLimit(); err != nil {
+			t.Fatal(err)
+		}
+	}
 	var inputs []MotionVelocityInput
-	for range mesh.WideTickVelocityLimit {
+	for range limit {
 		row, input := createColdVelocityUnit(t, s, actor)
 		moving := row.State
 		if err := moving.ApplyKinematics(entity.Command{
@@ -95,7 +128,6 @@ func TestWideWarmVelocityLimitSplitsAtWholePageIncludingStopStamp(t *testing.T) 
 		}
 		inputs = append(inputs, input)
 	}
-	const firstPageStops = 23
 	stop := entity.Spec{Kind: "mover", Position: foundation.Vec2{X: stickyBoundaryShape().Bounds.Min.X + .5}, Velocity: foundation.Vec2{X: -1}}
 	for range firstPageStops {
 		if _, err := s.Create(ctx, actor, stop); err != nil {
@@ -150,13 +182,16 @@ func TestWideWarmVelocityLimitSplitsAtWholePageIncludingStopStamp(t *testing.T) 
 func TestWideWarmVelocityLimitStillRejectsOversizedPageBytes(t *testing.T) {
 	ctx := context.Background()
 	s, index, backend, actor, _ := rosterStampFixture(t)
+	if err := s.EnableExtendedTickVelocityLimit(); err != nil {
+		t.Fatal(err)
+	}
 	var inputs []MotionVelocityInput
 	spec := entity.Spec{Kind: "player", Position: foundation.Vec2{X: 2}, Velocity: foundation.Vec2{X: 1},
 		Components: map[string]entity.Component{
 			"health":  {Public: true, Data: []byte("1")},
 			"payload": {Data: make([]byte, entity.MaxComponentBytes)},
 		}}
-	for range mesh.WideTickVelocityLimit {
+	for range mesh.ExtendedWideTickVelocityLimit {
 		row, err := s.Create(ctx, actor, spec)
 		if err != nil {
 			t.Fatal(err)
@@ -176,5 +211,65 @@ func TestWideWarmVelocityLimitStillRejectsOversizedPageBytes(t *testing.T) {
 	updated, applied, err := writer.TryCommitPageGuardedInputs(ctx, records, inputs, now, time.Second, nil)
 	if err != nil || applied || len(updated) != 0 || len(backend.lastWrites) != 0 {
 		t.Fatalf("page exceeded the byte budget: rows=%d applied=%t writes=%d err=%v", len(updated), applied, len(backend.lastWrites), err)
+	}
+}
+
+func TestExtendedTickVelocityCommitKeepsExactPhysicalBudget(t *testing.T) {
+	ctx := context.Background()
+	s, _, backend, _, _ := rosterStampFixture(t)
+	if err := s.EnableExtendedTickVelocityLimit(); err != nil {
+		t.Fatal(err)
+	}
+	writer := &MotionWriter{store: s}
+	checks := make([]authoritykv.Check, 0, maxMotionOperationsPerList)
+	bytes := len(s.placementWriteFence.Key)
+	for i := 1; i < maxMotionOperationsPerList; i++ {
+		key := s.prefix + "test-budget/check/" + idPart(foundation.EntityID(i))
+		checks = append(checks, authoritykv.Check{Key: key})
+		bytes += len(key)
+	}
+	key := s.prefix + "test-budget/write"
+	value := make([]byte, maxMotionBytes-bytes-len(key))
+	writes := []authoritykv.Write{{Key: key, Data: value}}
+
+	tooManyChecks := append(checks, authoritykv.Check{Key: s.prefix + "extra"})
+	tooManyBytes := []authoritykv.Write{{Key: key, Data: make([]byte, len(value)+1)}}
+	for _, over := range []struct {
+		checks []authoritykv.Check
+		writes []authoritykv.Write
+	}{
+		{checks: tooManyChecks, writes: []authoritykv.Write{{Key: key, Data: []byte{1}}}},
+		{checks: checks, writes: tooManyBytes},
+	} {
+		backend.lastWrites = nil
+		if _, err := writer.commitCompactTransaction(ctx, over.checks, over.writes, nil); !errors.Is(err, ErrMotionLimit) || len(backend.lastWrites) != 0 {
+			t.Fatalf("oversized physical transaction reached the backend: writes=%d err=%v", len(backend.lastWrites), err)
+		}
+	}
+	if rev, err := writer.commitCompactTransaction(ctx, checks, writes, nil); err != nil || rev == 0 || len(backend.lastWrites) != 1 {
+		t.Fatalf("exact physical budget was rejected: rev=%d err=%v", rev, err)
+	}
+}
+
+func TestExtendedVelocityLimitKeepsLosslessPlacementCompatible(t *testing.T) {
+	ctx := context.Background()
+	backend := authoritykv.NewMemory()
+	narrow, _, _, _ := guardedMotionFixtureWithWire(t, true)
+	if err := narrow.EnableExtendedTickVelocityLimit(); !errors.Is(err, ErrPlacementMode) ||
+		narrow.motionPages.guardedVelocityLimit() != mesh.DefaultTickVelocityLimit {
+		t.Fatalf("narrow layout admitted an extended velocity limit: %v", err)
+	}
+	store, err := OpenStickyMotionPageGuardTopologyWideWithLosslessPages(ctx, backend, t.Name(), stickyBoundaryShape(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.EnableExtendedTickVelocityLimit(); err != nil ||
+		store.motionPages.guardedVelocityLimit() != mesh.ExtendedWideTickVelocityLimit {
+		t.Fatalf("lossless placement did not admit the extended limit: %v", err)
+	}
+	prior, err := OpenExistingMotionPageTopology(ctx, backend, t.Name())
+	if err != nil || prior.placementWriteFence != store.placementWriteFence ||
+		prior.motionPages.guardedVelocityLimit() != mesh.WideTickVelocityLimit {
+		t.Fatalf("reopened lossless placement did not preserve its prior limit and fence: %v", err)
 	}
 }

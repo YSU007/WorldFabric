@@ -66,7 +66,21 @@ type GuardedVelocityPlan struct {
 	body    []byte
 }
 
+// EnableExtendedTickVelocityLimit raises the warm and cold guarded input
+// admission to 28. Call during Worker startup before publishing the Store.
+func (s *Store) EnableExtendedTickVelocityLimit() error {
+	if s.motionPages == nil || !s.motionPages.wireV2 || s.motionPages.baseGuardPrefix == "" ||
+		s.motionPages.pageWidth != WideMotionPageWidth {
+		return ErrPlacementMode
+	}
+	s.motionPages.extendedVelocityLimit = true
+	return nil
+}
+
 func (s *motionPageStore) guardedVelocityLimit() int {
+	if s.extendedVelocityLimit {
+		return mesh.ExtendedWideTickVelocityLimit
+	}
 	if s.wireV2 && s.pageWidth == WideMotionPageWidth {
 		return mesh.WideTickVelocityLimit
 	}

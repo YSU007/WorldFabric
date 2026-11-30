@@ -16,6 +16,20 @@ import (
 )
 
 func TestNativePageGuardMotionMigrationAndUnknownOutcome(t *testing.T) {
+	for name, open := range map[string]func(context.Context, authoritykv.Store, string, mesh.Topology) (*Store, error){
+		"wire-v1": OpenStickyMotionPageGuardTopology,
+		"wire-v2": OpenStickyMotionPageGuardTopologyV2,
+	} {
+		t.Run(name, func(t *testing.T) {
+			testNativePageGuardMotionMigrationAndUnknownOutcome(t, open)
+		})
+	}
+}
+
+func testNativePageGuardMotionMigrationAndUnknownOutcome(t *testing.T,
+	open func(context.Context, authoritykv.Store, string, mesh.Topology) (*Store, error),
+) {
+	t.Helper()
 	endpoint := os.Getenv("DWE_TEST_ETCD")
 	if endpoint == "" {
 		t.Skip("requires native etcd")
@@ -32,7 +46,7 @@ func TestNativePageGuardMotionMigrationAndUnknownOutcome(t *testing.T) {
 	}
 	namespace, shape := "native-page-guards-"+suffix, stickyBoundaryShape()
 	backend := &nativeMotionPageKV{Etcd: kv}
-	store, err := OpenStickyMotionPageGuardTopology(ctx, backend, namespace, shape)
+	store, err := open(ctx, backend, namespace, shape)
 	if err != nil {
 		t.Fatal(err)
 	}

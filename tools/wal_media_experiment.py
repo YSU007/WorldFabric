@@ -115,7 +115,7 @@ def docker_build_target(info):
     return go_architectures[fields[2]]
 
 
-def stage_fixture(src, root, etcd, *, extra_commands=None):
+def stage_fixture(src, root, etcd, *, extra_commands=None, native_etcd_kv=False):
     if check(["git", "status", "--porcelain"], cwd=src):
         raise ValueError("a clean Git checkout is required")
     revision = check(["git", "rev-parse", "HEAD"], cwd=src)
@@ -138,8 +138,9 @@ def stage_fixture(src, root, etcd, *, extra_commands=None):
     commands = {"worldd": "./cmd/worldd", "bot": "./cmd/bot"}
     if extra_commands:
         commands.update(extra_commands)
-    builds = [["go", "build", "-trimpath", "-o", str(binary / name), package]
-              for name, package in commands.items()]
+    native_flags = ["-mod=readonly", "-modfile=etcdgrpc.mod", "-tags=etcdgrpc"] if native_etcd_kv else []
+    builds = [["go", "build", "-trimpath", *(native_flags if name == "worldd" else []),
+               "-o", str(binary / name), package] for name, package in commands.items()]
     for argv in builds:
         subprocess.run(argv, cwd=src, env=env, check=True, timeout=90)
     digests = {}
@@ -151,7 +152,9 @@ def stage_fixture(src, root, etcd, *, extra_commands=None):
     metadata = {"commit": revision, "sha256": digests, "gomaxprocs": 4, "fixture_goarch": target,
                 "versions": {"go": check(["go", "version"], cwd=src), "docker": docker_info},
                 "images": {"python": PYTHON, "etcd": ETCD, "ids": image_ids}}
-    if extra_commands:
+    if native_flags:
+        metadata["worldd_build_flags"] = native_flags
+    if extra_commands or native_flags:
         if (check(["git", "rev-parse", "HEAD"], cwd=src) != revision
                 or check(["git", "status", "--porcelain"], cwd=src)):
             raise ValueError("the Git checkout changed while staging the fixture")

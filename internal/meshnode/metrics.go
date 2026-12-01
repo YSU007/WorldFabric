@@ -140,7 +140,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		fmt.Fprintf(out, "# HELP dwe_world_etcd_leader_write_hint_active Whether an opted-in Worker has a current etcd leader write hint.\n# TYPE dwe_world_etcd_leader_write_hint_active gauge\ndwe_world_etcd_leader_write_hint_active %d\n", active)
 	}
 	if n.nativeKVStore != nil {
+		exactReads, writes := n.nativeKVStore.NativeKVRequests()
 		fmt.Fprint(out, "# HELP dwe_world_etcd_native_kv_enabled Whether the Worker uses native etcd KV RPCs for exact reads and write transactions.\n# TYPE dwe_world_etcd_native_kv_enabled gauge\ndwe_world_etcd_native_kv_enabled 1\n")
+		fmt.Fprintf(out, "# HELP dwe_world_etcd_native_kv_requests_total Transactions dispatched to the native etcd KV stub.\n# TYPE dwe_world_etcd_native_kv_requests_total counter\ndwe_world_etcd_native_kv_requests_total{operation=\"exact_read\"} %d\ndwe_world_etcd_native_kv_requests_total{operation=\"write\"} %d\n", exactReads, writes)
 	}
 	c.writeTickStageMetrics(out)
 	if n.config.RevisionedWorkIndex {

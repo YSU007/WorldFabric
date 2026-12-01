@@ -257,6 +257,8 @@ def mesh_config(count, scenario, args):
             config["worker_tick_catchup"] = True
         if getattr(args, "sticky_full_query_peer_fanout", False):
             config["sticky_full_query_peer_fanout"] = True
+        if getattr(args, "etcd_native_kv", False):
+            config["etcd_native_kv"] = True
         if getattr(args, "sticky_motion_pages", False):
             config["sticky_motion_pages"] = True
         for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read",
@@ -518,6 +520,8 @@ def run_case(args, scenario, workers, binaries):
                     report["worker_tick_catchup"] = True
                 if settings.get("sticky_full_query_peer_fanout"):
                     report["sticky_full_query_peer_fanout"] = True
+                if settings.get("etcd_native_kv"):
+                    report["etcd_native_kv"] = True
                 if "hybrid_event_interval" in settings:
                     report["hybrid_event_interval_ns"] = settings["hybrid_event_interval"]
                     if settings.get("hybrid_coalesce_due"):
@@ -562,7 +566,7 @@ def run_case(args, scenario, workers, binaries):
                 report.update(motion_settings)
                 if timed_out or motion_settings or any(key in settings for key in (
                         "hybrid_event_interval", "worker_tick_catchup", "sticky_full_query_peer_fanout",
-                        "work_cache_rows", "event_work_marker_delta",
+                        "work_cache_rows", "event_work_marker_delta", "etcd_native_kv",
                         "durable_event_timer_transfer", "event_anchored_plans", "etcd_leader_read_preference", "etcd_leader_write_preference",
                         "durable_sticky_ownership", "durable_motion_ack_velocity", "durable_sparse_projection",
                         "sticky_motion_marker_delta",
@@ -748,6 +752,8 @@ def main():
                         help="preserve two older deadlines on the single durable MMO Worker Tick lane")
     parser.add_argument("--sticky-full-query-peer-fanout", action="store_true",
                         help="read two suppliers concurrently for complete sticky MMO observation pages")
+    parser.add_argument("--etcd-native-kv", action="store_true",
+                        help="use native etcd KV RPCs on MMO Workers; requires the etcdgrpc build")
     parser.add_argument("--profile-worker", type=int, help="zero-based local Worker to profile during the workload")
     parser.add_argument("--profile-seconds", type=int,
                         help=f"duration of the CPU profile in seconds (default {PROFILE_DEFAULT_SECONDS})")
@@ -850,6 +856,8 @@ def main():
     if args.sticky_full_query_peer_fanout and (
             "mmo" not in args.scenarios or not args.batch_aoi or not args.durable_sticky_ownership):
         parser.error("--sticky-full-query-peer-fanout requires durable sticky MMO and --batch-aoi")
+    if args.etcd_native_kv and "mmo" not in args.scenarios:
+        parser.error("--etcd-native-kv requires an MMO scenario")
     if "slg" not in args.scenarios and args.slg_chunk_coverage:
         parser.error("slg-chunk-coverage requires an SLG scenario")
     if args.slg_retained_observation and ("slg" not in args.scenarios or not args.batch_aoi):

@@ -120,6 +120,14 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertEqual(candidate.count(flag), 1)
         self.assertEqual([value for value in candidate if value != flag], baseline)
 
+    def test_native_etcd_kv_preserves_fixed_offer(self):
+        offer = ("--profiles", "mmo", "--workers", "8", "--mmo-entities", "100000",
+                 "--mmo-movers", "5000", "--mmo-observers", "5000", "--mmo-seconds", "600")
+        baseline = self.plan(*offer)["mmo-20hz-8"]["argv"]
+        selected = self.plan(*offer, "--mmo-etcd-native-kv")["mmo-20hz-8"]["argv"]
+        self.assertEqual(selected.count("--etcd-native-kv"), 1)
+        self.assertEqual([value for value in selected if value != "--etcd-native-kv"], baseline)
+
     def test_compaction_batch_verifies_effective_retention_on_each_voter(self):
         members = [{"name": f"capacity-{i}"} for i in range(3)]
         startup = {"msg": "starting an etcd server", "auto-compaction-mode": "periodic",
@@ -140,7 +148,7 @@ class CapacityScalingTest(unittest.TestCase):
                          "--mmo-movers", "5000", "--mmo-observers", "5000", "--mmo-seconds", "600",
                          "--mmo-setup-budget-seconds", "2400", "--mmo-motion-storage", "guarded-v2",
                          "--etcd-compaction-batch-limit", "1500", "--etcd-compaction-sleep-ms", "15",
-                         "--mmo-full-query-peer-fanout")
+                         "--mmo-full-query-peer-fanout", "--mmo-etcd-native-kv")
         plan = {"arms": {"mmo-20hz-8": arms["mmo-20hz-8"]}}
         with TemporaryDirectory() as directory:
             root = Path(directory)
@@ -176,7 +184,9 @@ class CapacityScalingTest(unittest.TestCase):
             self.assertEqual((accepted.entities, accepted.movers, accepted.observers, accepted.etcd_members,
                               accepted.etcd_compaction_batch_limit, accepted.etcd_compaction_sleep_ms, profile, workers),
                              (100_000, 5_000, 5_000, 3, 1500, 15, "mmo", 8))
-            self.assertTrue(staged.mesh_config(workers, profile, accepted)["sticky_full_query_peer_fanout"])
+            configured = staged.mesh_config(workers, profile, accepted)
+            self.assertTrue(configured["sticky_full_query_peer_fanout"])
+            self.assertTrue(configured["etcd_native_kv"])
             self.assertNotIn("sticky_full_query_peer_fanout", staged.mesh_config(workers, "slg", accepted))
             argv[argv.index("--etcd-retention-seconds") + 1] = "15"
             with (patch("sys.argv", ["capacity.py", *argv]),

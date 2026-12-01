@@ -11,6 +11,7 @@ import (
 type nativeKVTransport interface {
 	txn(context.Context, string, txnRequest, bool) (nativeTxnResponse, error)
 	close() error
+	requests() (exactReads, writes uint64)
 }
 
 type nativeTxnResponse struct {
@@ -34,6 +35,14 @@ func (e *Etcd) EnableNativeKV(tlsConfig *tls.Config) error {
 
 func (e *Etcd) NativeKVEnabled() bool {
 	return e.native != nil
+}
+
+// NativeKVRequests reports requests that reached the optional native KV stub.
+func (e *Etcd) NativeKVRequests() (exactReads, writes uint64) {
+	if e.native == nil {
+		return 0, 0
+	}
+	return e.native.requests()
 }
 
 // CloseNativeKV releases the optional connections after the store stops

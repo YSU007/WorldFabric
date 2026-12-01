@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
@@ -30,8 +31,10 @@ type nativeEtcdEndpoint struct {
 }
 
 type nativeEtcdKV struct {
-	endpoints map[string]nativeEtcdEndpoint
-	timeout   time.Duration
+	endpoints  map[string]nativeEtcdEndpoint
+	timeout    time.Duration
+	exactReads atomic.Uint64
+	writes     atomic.Uint64
 }
 
 func newNativeKV(endpoints []string, tlsConfig *tls.Config, timeout time.Duration) (nativeKVTransport, error) {
@@ -84,6 +87,10 @@ func nativeEtcdConnect(endpoint string, tlsConfig *tls.Config) (*grpc.ClientConn
 		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(maxResponseBytes)))
 }
 
+func (e *nativeEtcdKV) requests() (exactReads, writes uint64) {
+	return e.exactReads.Load(), e.writes.Load()
+}
+
 func (e *nativeEtcdKV) close() error {
 	var result error
 	for _, endpoint := range e.endpoints {
@@ -113,6 +120,11 @@ func (e *nativeEtcdKV) txn(ctx context.Context, endpoint string, request txnRequ
 	// Keep configured retries disabled and disable buffering the sent
 	// message for retry. The library can still replace an unprocessed stream
 	// before sending the body, which cannot duplicate a committed operation.
+	if write {
+		e.writes.Add(1)
+	} else {
+		e.exactReads.Add(1)
+	}
 	reply, err := member.kv.Txn(ctx, native, grpc.MaxRetryRPCBufferSize(0))
 	if err != nil {
 		return nativeTxnResponse{}, nativeEtcdTxnError(err, write)

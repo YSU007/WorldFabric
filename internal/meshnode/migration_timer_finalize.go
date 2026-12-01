@@ -22,21 +22,31 @@ func (n *Node) finalizeDueTimerAtTarget(ctx context.Context, prepared authority.
 		MigrationNotice: mesh.MigrationNotice{Entity: prepared.Authority.Entity, MigrationID: m.ID},
 		Source:          n.identity(), PrepareRevision: prepared.Revision, OperationID: m.Key.ID, Digest: m.Key.Digest,
 	}
-	attempt, cancel := context.WithTimeout(ctx, time.Second)
-	defer cancel()
 	client := *n.http
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	callTarget := func() error {
+		attempt, cancel := context.WithTimeout(ctx, time.Second)
+		defer cancel()
+		return mesh.Call(attempt, &client, target.Endpoint, finalizeTimerPath, n.config.Secret, notice, nil)
+	}
 	n.load.timerTargetFinalize.requested.Add(1)
-	peerErr := mesh.Call(attempt, &client, target.Endpoint, finalizeTimerPath, n.config.Secret, notice, nil)
+	peerErr := callTarget()
 	var response *mesh.HTTPError
 	if errors.As(peerErr, &response) && response.MissingRoute() {
 		n.load.timerTargetFinalize.unsupported.Add(1)
 		return n.driveMigration(ctx, prepared)
 	}
 
-	// Do not infer settlement or rollback from any other peer response. A
-	// later Tick can recover the original prepared row if no commit is visible.
-	current, err := n.store.ConfirmFinalizedDueTimerTransfer(ctx, m.Target, notice.Source, timerFinalizeRef(notice))
+	// Only the original durable stamp and receipt prove settlement. If
+	// the first call timed out and the proof is unavailable, give the
+	// target one more chance to execute the same fenced preparation.
+	ref := timerFinalizeRef(notice)
+	current, err := n.store.ConfirmFinalizedDueTimerTransfer(ctx, m.Target, notice.Source, ref)
+	if errors.Is(peerErr, context.DeadlineExceeded) && errors.Is(err, authority.ErrConflict) && ctx.Err() == nil {
+		n.load.timerTargetFinalize.retried.Add(1)
+		peerErr = errors.Join(peerErr, callTarget())
+		current, err = n.store.ConfirmFinalizedDueTimerTransfer(ctx, m.Target, notice.Source, ref)
+	}
 	if err != nil {
 		n.load.timerTargetFinalize.unresolved.Add(1)
 		return prepared, errors.Join(authoritykv.ErrResultUnknown, peerErr, err)
@@ -76,6 +86,7 @@ func timerFinalizeRef(notice mesh.FinalizeTimerTransferNotice) authority.TimerFi
 
 type timerTargetFinalizeMetrics struct {
 	requested     atomic.Uint64
+	retried       atomic.Uint64
 	confirmed     atomic.Uint64
 	unsupported   atomic.Uint64
 	unresolved    atomic.Uint64
@@ -95,4 +106,7 @@ func (m *timerTargetFinalizeMetrics) writeMetrics(out io.Writer) {
 	} {
 		fmt.Fprintf(out, "%s{kind=\"%s\"} %d\n", name, counter.kind, counter.value)
 	}
+	const retries = "dwe_world_timer_target_finalize_retries_total"
+	fmt.Fprintf(out, "# HELP %s Timed-out finalize requests retried with the same preparation and no confirmed receipt.\n# TYPE %s counter\n", retries, retries)
+	fmt.Fprintf(out, "%s %d\n", retries, m.retried.Load())
 }

@@ -30,6 +30,19 @@ MMO 的同一个 etcd Leader 在第 1 至第 10 分钟，后端提交 P99 从 16
 
 NOCOW 组的建档和发现耗时 602.352279607 s，错误为零。第六分钟最慢 Worker 为 6.642158 Hz，Leader 后端提交 P99 落在 128–256 ms 桶。两个试验按序运行各一次，实际 Leader 分别为 `capacity-1` 和 `capacity-2`。本轮未通过，使用普通卷作为下一个单变量对照。所有轮次、请求和 Tick 速率已用两种方式验证。
 
+## 同一 MMO 构建的后端提交间隔对照
+
+独立工具 `8422b3d` 运行 `3075f41` 构建的 `worldd` 和 `bot`。两个窗口的 `worldd`、`bot` 与 etcd 二进制摘要逐项一致，均采用普通 Btrfs 卷、三个投票成员、同步 WAL、30 秒 MVCC 保留期、1,500 项压缩批和同一 600 秒固定供给。对照使用 etcd 3.7.1 默认的 100 ms 后端提交间隔。处理组的供给计划只增加 `--etcd-backend-batch-interval-ms 150`，三个投票成员的实际启动日志均记录 150 ms。 [两组配置、命令与原始文件摘要](phase-9-composed-mmo-slg.json)
+
+| 后端提交间隔 | 完成轮次 | 输入次数及错误 | 观察次数及错误 | Tick 失败 | 最慢 Worker | 超时隙 | 最大启动延迟 |
+|---|---:|---|---|---:|---:|---:|---:|
+| 默认 100 ms | 120/120 | 600,000 / 0 | 600,000 / 0 | 0 | 16.719725 Hz | 6 | 379.271944 ms |
+| 150 ms | 74/120 | 374,437 / 1,161 | 355,000 / 0 | 5 | 8.176813 Hz | 31 | 181,595.422854 ms |
+
+150 ms 组完成 100,000 个实体建档及发现，耗时 644.216810601 s，错误为零。正式窗口启动 75 轮，其中 1 轮中断，另有 45 轮未启动。共享观察帧请求 74 次，其中 3 次失败。第 8–10 分钟 Leader 的后端提交 P99 均落在 256–512 ms 桶，对照组同期分别落在 32–64、32–64 和 64–128 ms 桶。轮次、操作计数、节拍和直方图差分已用两种方式验证。
+
+两组在同一宿主上按序各运行一次，Leader 分别为 `capacity-1` 和 `capacity-2`。本次观测无法单独归因于间隔设置。150 ms 组未通过，发布配置保留默认间隔。两个临时卷已回收。
+
 ## 复现
 
 使用候选提交的干净检出作为 `dwe_src`。指定 Linux arm64 etcd 3.7.1 路径 `dwe_etcd`、独立的空输出目标 `dwe_out` 和本报告随附的 JSON 路径 `dwe_evidence`。将 `dwe_profile` 设为 `mmo` 或 `slg`。驱动结束后复跑该场景的核验器，两个退出状态只要有一个非零就保留失败。
@@ -54,7 +67,9 @@ raise SystemExit(driver_exit or verify_exit)
 PYTHON
 ```
 
-MMO 驱动执行矩阵核验并记录 `matrix-verified.json`。SLG 驱动生成原始记录。用同一候选检出的 `verify_slg_capacity.py` 核验标准规模、部队并行度和与发压一致的 V5 选项。原始容量命令和门槛结果在报告 JSON 中保留。 NOCOW 组使用 `research/scaling-persistent-nocow` 的独立工具检出执行 JSON 的 `mmo_nocow.driver_argv`，保持构建来源为 `3075f41`。
+MMO 驱动执行矩阵核验并记录 `matrix-verified.json`。SLG 驱动生成原始记录。用同一候选检出的 `verify_slg_capacity.py` 核验标准规模、部队并行度和与发压一致的 V5 选项。原始容量命令和门槛结果在报告 JSON 中保留。NOCOW 组使用 `research/scaling-persistent-nocow` 的独立工具检出执行 JSON 的 `mmo_nocow.driver_argv`，保持构建来源为 `3075f41`。
+
+150 ms 组从独立工具提交 `8422b3d` 执行 `tools/capacity_scaling.py`。用 JSON 的 `mmo_backend_batch_150ms.driver_argv` 替换占位路径，`{source}` 指向干净的 `3075f41` 检出。使用记录的 `verifier_argv` 复核该输出目录。
 
 ## Windows 来宾连接
 

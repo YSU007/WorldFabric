@@ -2596,3 +2596,16 @@
 | Known Limitations | 单物理宿主，两组各运行一次且 Leader 不同。 |
 | Risks | 后端提交及输入尾延迟仍影响固定时隙。 |
 | Next Phase | 在普通卷隔离 etcd 后端批量提交间隔，保留原压缩批次和供给。 |
+
+### Phase 9 · etcd 后端提交间隔对照
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 同一 `3075f41` MMO 构建完成普通 Btrfs 卷的 150 ms 后端提交间隔对照。 |
+| Code Changes | 独立工具 `8422b3d` 增加可选的后端提交间隔，逐成员核验实参。主线归档对照证据。 |
+| Architecture Decisions | 保留三投票同步、压缩参数、运行时二进制和 600 秒固定供给。 |
+| Test Results | 36 项定向 Python 测试通过。正式记录确认三个投票成员都使用 150 ms。 |
+| Benchmark Results | 74/120 轮，输入 374,437 次及 1,161 次错误，5 次 Tick 失败，31 轮超时隙。最慢 8.176813 Hz，第 8–10 分钟后端提交 P99 在 256–512 ms 桶。数据已用两种方式验证。 [对照](../benchmark/phase-9-composed-mmo-slg.md#同一-mmo-构建的后端提交间隔对照) |
+| Known Limitations | 同一物理宿主，两组各运行一次，Leader 不同。 |
+| Risks | 全窗口节拍和按时供给均未通过。 |
+| Next Phase | 发布保留 etcd 默认提交间隔。 |

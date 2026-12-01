@@ -2189,5 +2189,516 @@
     ],
     "driver": "capacity_scaling.py",
     "independent_recomputation": true
+  },
+  "mmo_backend_batch_150ms": {
+    "build": {
+      "commit": "3075f41c2a55ff8ecba3bd097628f90b18744fa8",
+      "sha256": {
+        "worldd": "89cb32a41b066491fda0bd5909897fdf4ff4c2b71a55a45a1383e3f8ac57cd47",
+        "bot": "0d060c6b49ca7016307a5dfbe9bd9978e51a3084a4fb69a44d11e145f9d4f1a6",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+      },
+      "gomaxprocs": 4,
+      "fixture_goarch": "arm64",
+      "versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      },
+      "images": {
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+        }
+      },
+      "capacity_tool_overlay": {
+        "path": "tools/capacity.py",
+        "source_sha256": "3eeb9dc8e01ba46437f8d433d58474428a5c1df092c498725128c9a8f5811923",
+        "sha256": "d3e10f5c8656b56b500f91b180d0bf5fbdb947025f351f85d0dd6853e263932b"
+      }
+    },
+    "tool_commit": "8422b3d9bbe08a8d401d64ffa707778a6cd0e0d1",
+    "control_same_binary_and_offer": true,
+    "volumes_cleaned": true,
+    "passed": false,
+    "issues": [
+      "45 unstarted and 1 interrupted of 120 rounds",
+      "31 of 75 rounds overran their assigned slots",
+      "maximum start lag 181595422854 ns exceeds 250 ms",
+      "recorded 374437 MMO inputs, expected 600000",
+      "rounds_completed differs from planned offer",
+      "operation counts differ from complete fixed-offer rounds",
+      "unexpected application or setup errors",
+      "node-0 failed the local cadence gate",
+      "node-1 failed the local cadence gate",
+      "node-2 failed the local cadence gate",
+      "node-3 failed the local cadence gate",
+      "node-4 failed the local cadence gate",
+      "node-5 failed the local cadence gate",
+      "node-6 failed the local cadence gate",
+      "node-7 failed the local cadence gate",
+      "capacity driver reported a failed gate or a nonzero exit"
+    ],
+    "schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 600000000000,
+      "rounds_requested": 120,
+      "rounds_completed": 74,
+      "started": 75,
+      "missed": 45,
+      "interrupted": 1,
+      "overran_slot": 31,
+      "max_start_lag_ns": 181595422854,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [
+        "45 unstarted and 1 interrupted of 120 rounds",
+        "31 of 75 rounds overran their assigned slots",
+        "maximum start lag 181595422854 ns exceeds 250 ms",
+        "recorded 374437 MMO inputs, expected 600000"
+      ],
+      "expected_input_attempts": 600000,
+      "input_attempts": 374437
+    },
+    "operations": {
+      "input": {
+        "attempts": 374437,
+        "errors": 1161
+      },
+      "observation_frame": {
+        "attempts": 74,
+        "errors": 3
+      },
+      "observe": {
+        "attempts": 355000,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 74,
+        "errors": 0
+      }
+    },
+    "worker_cadence": {
+      "node-0": {
+        "success_hz": "8.176813134584995792642306368",
+        "failures": 1,
+        "covered_ns": 599866955410
+      },
+      "node-1": {
+        "success_hz": "9.313645156235379946358008878",
+        "failures": 1,
+        "covered_ns": 599872542520
+      },
+      "node-2": {
+        "success_hz": "9.293601798896521807578530659",
+        "failures": 0,
+        "covered_ns": 599875066808
+      },
+      "node-3": {
+        "success_hz": "9.616815913937600166913691135",
+        "failures": 1,
+        "covered_ns": 599886703835
+      },
+      "node-4": {
+        "success_hz": "9.757814187866211251567901748",
+        "failures": 1,
+        "covered_ns": 599621993958
+      },
+      "node-5": {
+        "success_hz": "9.684417018847743473781184566",
+        "failures": 0,
+        "covered_ns": 599623084043
+      },
+      "node-6": {
+        "success_hz": "9.787741857320880415560076628",
+        "failures": 0,
+        "covered_ns": 599627583722
+      },
+      "node-7": {
+        "success_hz": "8.365131487424157742809020248",
+        "failures": 1,
+        "covered_ns": 599631937351
+      }
+    },
+    "slowest_worker": "node-0",
+    "slowest_worker_hz": "8.176813134584995792642306368",
+    "tick_failures": 5,
+    "native_launch_interval_milliseconds": {
+      "capacity-0": 150,
+      "capacity-1": 150,
+      "capacity-2": 150
+    },
+    "raw_sha256": {
+      "report.json": "0989ef8a28d83ae0a0bd00e6f02af2cbc4124b4508c5b4fa45928b917aef0633",
+      "bot-schedule.json": "8985628af4979bdc66172d654fbe318e61610a2db87602105e2c091ac9f82e65",
+      "worker-ticks.jsonl": "1fd6ac86ead574cd06479d457276d98690d7b5457be8682e8ccb2ec295ecd01e",
+      "resource-samples.jsonl": "c1d8e593537b2b066726469d0d7198a63a7d782376ce235063f9027c49f28ed8",
+      "etcd-layout.json": "bef956248caa2ea1fba5077dd2556c95f71428fdb8bb9c3846d3d68b1371cd4e"
+    },
+    "plan_arms_sha256": "7a73cbbc9358ef03c195a53c283707fdd637c5f491fb6fc0f361fa4a7e97219b",
+    "driver": "capacity_scaling.py",
+    "driver_argv": [
+      "run",
+      "--source",
+      "{source}",
+      "--etcd",
+      "{etcd}",
+      "--output",
+      "{output}",
+      "--profiles",
+      "mmo",
+      "--workers",
+      "8",
+      "--tick-hz",
+      "20",
+      "--mmo-seconds",
+      "600",
+      "--mmo-setup-budget-seconds",
+      "2400",
+      "--mmo-distribution",
+      "walk",
+      "--mmo-entities",
+      "100000",
+      "--mmo-movers",
+      "5000",
+      "--mmo-observers",
+      "5000",
+      "--mmo-parallelism",
+      "256",
+      "--mmo-motion-storage",
+      "guarded-v2",
+      "--mmo-marker-watch",
+      "--mmo-work-cache-rows",
+      "16384",
+      "--mmo-large-page-guard-batch",
+      "--mmo-sparse-projection",
+      "--mmo-wide-pages",
+      "--mmo-scalar-cold-inventory",
+      "--mmo-roster-stamp",
+      "--mmo-roster-watch-floor",
+      "--mmo-leader-write",
+      "--mmo-ack-roster-stamp",
+      "--mmo-sharded-cold-roster",
+      "--mmo-compact-velocity-receipts",
+      "--mmo-lossless-motion-pages",
+      "--mmo-cold-velocity-batch",
+      "--mmo-cold-guard-rebase",
+      "--mmo-guarded-stop-batch",
+      "--mmo-guarded-overlay-prune",
+      "--mmo-guarded-velocity-precheck",
+      "--mmo-guarded-velocity-plan-reuse",
+      "--mmo-tick-velocity-limit",
+      "28",
+      "--mmo-worker-tick-catchup",
+      "--etcd-compaction-batch-limit",
+      "1500",
+      "--etcd-backend-batch-interval-ms",
+      "150"
+    ],
+    "verifier": "capacity_scaling.py",
+    "verifier_argv": [
+      "verify",
+      "{output}"
+    ],
+    "launch_exit": 1,
+    "verifier_exit": 1,
+    "control_interval_milliseconds": 100,
+    "control_stable_leader": "capacity-1",
+    "treatment_stable_leader": "capacity-2",
+    "adopted": false,
+    "storage_layout": {
+      "wal_mount": "/bench-wal",
+      "backend_mount": "/bench-data",
+      "wal_fs": "btrfs",
+      "backend_fs": "btrfs",
+      "wal_bytes": 89120571392,
+      "backend_bytes": 89120571392,
+      "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+      "system": "Linux",
+      "machine": "aarch64",
+      "python_version": "3.13.18",
+      "gomaxprocs": "4",
+      "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64"
+    },
+    "etcd_configuration": {
+      "configured_members": [
+        {
+          "name": "capacity-0",
+          "client": "http://127.0.0.1:35523",
+          "peer": "http://127.0.0.1:52455",
+          "wal_dir": "/bench-wal/dwe-capacity-wal-vg92_6uv/capacity-0"
+        },
+        {
+          "name": "capacity-1",
+          "client": "http://127.0.0.1:37983",
+          "peer": "http://127.0.0.1:48801",
+          "wal_dir": "/bench-wal/dwe-capacity-wal-vg92_6uv/capacity-1"
+        },
+        {
+          "name": "capacity-2",
+          "client": "http://127.0.0.1:42269",
+          "peer": "http://127.0.0.1:38035",
+          "wal_dir": "/bench-wal/dwe-capacity-wal-vg92_6uv/capacity-2"
+        }
+      ],
+      "auto_compaction": {
+        "mode": "periodic",
+        "retention_seconds": 30
+      },
+      "quota_backend_bytes": 6442450944,
+      "compaction_tuning": {
+        "batch_limit": 1500
+      },
+      "backend_batch_interval_ms": 150,
+      "wal_root": "/bench-wal"
+    },
+    "setup": {
+      "attempts": 100001,
+      "errors": 0,
+      "elapsed_ns": 644216810601,
+      "entities_spawned": 100000
+    },
+    "storage_by_minute": [
+      {
+        "minute": 1,
+        "min_worker_hz": "15.62411816192819941469692721",
+        "leader": "capacity-2",
+        "backend_allocated_bytes": 435511296,
+        "backend_inuse_bytes": 428433408,
+        "wal_fsync": {
+          "count": 6754,
+          "mean_seconds": "0.004225235619780774355937222387",
+          "p99_bucket_seconds": [
+            "0.016",
+            "0.032"
+          ]
+        },
+        "backend_commit": {
+          "count": 698,
+          "mean_seconds": "0.01182173622063036246418338109",
+          "p99_bucket_seconds": [
+            "0.032",
+            "0.064"
+          ]
+        }
+      },
+      {
+        "minute": 2,
+        "min_worker_hz": "12.04871516337452926103224480",
+        "leader": "capacity-2",
+        "backend_allocated_bytes": 568164352,
+        "backend_inuse_bytes": 398151680,
+        "wal_fsync": {
+          "count": 5434,
+          "mean_seconds": "0.005294044179978012513801987486",
+          "p99_bucket_seconds": [
+            "0.016",
+            "0.032"
+          ]
+        },
+        "backend_commit": {
+          "count": 936,
+          "mean_seconds": "0.01421328712713674572649572650",
+          "p99_bucket_seconds": [
+            "0.064",
+            "0.128"
+          ]
+        }
+      },
+      {
+        "minute": 3,
+        "min_worker_hz": "12.70267492445523250237671602",
+        "leader": "capacity-2",
+        "backend_allocated_bytes": 574308352,
+        "backend_inuse_bytes": 459235328,
+        "wal_fsync": {
+          "count": 5853,
+          "mean_seconds": "0.005076012218178793780967025457",
+          "p99_bucket_seconds": [
+            "0.016",
+            "0.032"
+          ]
+        },
+        "backend_commit": {
+          "count": 1019,
+          "mean_seconds": "0.01601581833758581943081452404",
+          "p99_bucket_seconds": [
+            "0.064",
+            "0.128"
+          ]
+        }
+      },
+      {
+        "minute": 4,
+        "min_worker_hz": "10.29938882749018017520672116",
+        "leader": "capacity-2",
+        "backend_allocated_bytes": 593879040,
+        "backend_inuse_bytes": 476180480,
+        "wal_fsync": {
+          "count": 4744,
+          "mean_seconds": "0.005535477126264932546374367622",
+          "p99_bucket_seconds": [
+            "0.016",
+            "0.032"
+          ]
+        },
+        "backend_commit": {
+          "count": 1090,
+          "mean_seconds": "0.01518818118899077614678899083",
+          "p99_bucket_seconds": [
+            "0.064",
+            "0.128"
+          ]
+        }
+      },
+      {
+        "minute": 5,
+        "min_worker_hz": "14.20893802996279750985372133",
+        "leader": "capacity-2",
+        "backend_allocated_bytes": 657305600,
+        "backend_inuse_bytes": 536403968,
+        "wal_fsync": {
+          "count": 5929,
+          "mean_seconds": "0.004768957242536953955135773318",
+          "p99_bucket_seconds": [
+            "0.016",
+            "0.032"
+          ]
+        },
+        "backend_commit": {
+          "count": 1202,
+          "mean_seconds": "0.01279638559650596505823627288",
+          "p99_bucket_seconds": [
+            "0.032",
+            "0.064"
+          ]
+        }
+      },
+      {
+        "minute": 6,
+        "min_worker_hz": "8.649906293022021780369683215",
+        "leader": "capacity-2",
+        "backend_allocated_bytes": 690720768,
+        "backend_inuse_bytes": 632860672,
+        "wal_fsync": {
+          "count": 3916,
+          "mean_seconds": "0.007292962362614823799795709908",
+          "p99_bucket_seconds": [
+            "0.032",
+            "0.064"
+          ]
+        },
+        "backend_commit": {
+          "count": 899,
+          "mean_seconds": "0.02276297702892111234705228031",
+          "p99_bucket_seconds": [
+            "0.128",
+            "0.256"
+          ]
+        }
+      },
+      {
+        "minute": 7,
+        "min_worker_hz": "2.849517840208376754125547844",
+        "leader": "capacity-2",
+        "backend_allocated_bytes": 690720768,
+        "backend_inuse_bytes": 545787904,
+        "wal_fsync": {
+          "count": 980,
+          "mean_seconds": "0.02648773395408224489795918367",
+          "p99_bucket_seconds": [
+            "0.128",
+            "0.256"
+          ]
+        },
+        "backend_commit": {
+          "count": 738,
+          "mean_seconds": "0.04982520897018930894308943089",
+          "p99_bucket_seconds": [
+            "0.128",
+            "0.256"
+          ]
+        }
+      },
+      {
+        "minute": 8,
+        "min_worker_hz": "2.073059843742391716252332886",
+        "leader": "capacity-2",
+        "backend_allocated_bytes": 690720768,
+        "backend_inuse_bytes": 484659200,
+        "wal_fsync": {
+          "count": 842,
+          "mean_seconds": "0.03010301831591567695961995249",
+          "p99_bucket_seconds": [
+            "0.128",
+            "0.256"
+          ]
+        },
+        "backend_commit": {
+          "count": 699,
+          "mean_seconds": "0.05946516161659543633762517883",
+          "p99_bucket_seconds": [
+            "0.256",
+            "0.512"
+          ]
+        }
+      },
+      {
+        "minute": 9,
+        "min_worker_hz": "1.776692324817594881826075286",
+        "leader": "capacity-2",
+        "backend_allocated_bytes": 690720768,
+        "backend_inuse_bytes": 464056320,
+        "wal_fsync": {
+          "count": 691,
+          "mean_seconds": "0.03724111812735123010130246020",
+          "p99_bucket_seconds": [
+            "0.128",
+            "0.256"
+          ]
+        },
+        "backend_commit": {
+          "count": 560,
+          "mean_seconds": "0.07222238620535742857142857143",
+          "p99_bucket_seconds": [
+            "0.256",
+            "0.512"
+          ]
+        }
+      },
+      {
+        "minute": 10,
+        "min_worker_hz": "1.310014040286758524960227444",
+        "leader": "capacity-2",
+        "backend_allocated_bytes": 690720768,
+        "backend_inuse_bytes": 465739776,
+        "wal_fsync": {
+          "count": 562,
+          "mean_seconds": "0.04157225959608548042704626335",
+          "p99_bucket_seconds": [
+            "0.256",
+            "0.512"
+          ]
+        },
+        "backend_commit": {
+          "count": 498,
+          "mean_seconds": "0.08289767086546238955823293173",
+          "p99_bucket_seconds": [
+            "0.256",
+            "0.512"
+          ]
+        }
+      }
+    ],
+    "independent_recomputation": true,
+    "independent_recalculation_sha256": "5a6c09d18b45865af59b21d0930ea21a142c9cfaf25a8eb221503e24d2376761",
+    "verifier_report_sha256": "c6dfa3fcbe5c60525fd00e4cf8b69f155366a0b73bdc7e4bd953e0667c5dd280",
+    "launch_plan_sha256": "7e873835266d68e9b4d6041561d8056932c68af66235f0e963eb18a4abebd26c",
+    "fixture_status_sha256": "ac28bf1be38a46c5210405e92fd97bff464aee25d8ab0a3c1c71b840272c6885",
+    "native_startup_log_sha256": {
+      "etcd-capacity-0.log": "62c2d6d962df255534454985301ee5bf03f2dbaa03a23ed6f23096dfca6007f7",
+      "etcd-capacity-1.log": "ccec3003d4f24b1f46d46576abf3b5ec2dd7d3c3b18210ad743697b52f040a27",
+      "etcd-capacity-2.log": "a47e9ce420b8e875cc816e1e4d37db0a00314999c5efef172d504d8de54271c4"
+    }
   }
 }

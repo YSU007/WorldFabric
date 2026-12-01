@@ -1,3 +1,4 @@
+from contextlib import ExitStack, nullcontext
 import hashlib
 import json
 from pathlib import Path, PureWindowsPath
@@ -53,11 +54,49 @@ class WindowsNativeCapacityTest(unittest.TestCase):
         self.assertEqual(rounds * int(counts["--movers"]), 1_200_000)
         self.assertEqual(rounds * int(counts["--observers"]), 1_200_000)
 
+    def test_backend75_plan_changes_only_the_explicit_etcd_argument(self):
+        original = native.plan("formal-10k", ROOT)
+        name, trial = native.plan(native.BACKEND75_MODE, ROOT)
+        self.assertEqual(trial.pop("backend_batch_interval_ms"), 75)
+        self.assertEqual(trial["argv"][-2:], [capacity.BACKEND_BATCH_INTERVAL_FLAG, "75"])
+        trial["argv"] = trial["argv"][:-2]
+        self.assertEqual((name, trial), original)
+
+    def test_backend75_launch_adds_one_pair_to_every_synced_voter(self):
+        clients = [f"127.0.0.1:{5000+i}" for i in range(3)]
+        peers = [f"127.0.0.1:{6000+i}" for i in range(3)]
+        with (tempfile.TemporaryDirectory() as directory, patch.object(capacity, "process") as process,
+              patch.object(capacity, "wait_ready")):
+            output = Path(directory)
+            adjusted = []
+            for interval in (None, 75):
+                process.reset_mock()
+                process.side_effect = lambda *_args, **_kwargs: nullcontext(object())
+                with ExitStack() as services:
+                    capacity.start_etcd(services, "etcd.exe", output / "db", output, clients, peers,
+                                        retention_seconds=30, quota_backend_bytes=6442450944, wal_dir=output / "wal",
+                                        compaction_batch_limit=1500, backend_batch_interval_ms=interval)
+                self.assertEqual(process.call_count, 3)
+                layout = json.loads((output / "etcd-layout.json").read_text())
+                self.assertEqual(layout.get("backend_batch_interval_ms"), interval)
+                commands = [call.args[0] for call in process.call_args_list]
+                for i, command in enumerate(commands):
+                    self.assertEqual(command[command.index("--name") + 1], f"capacity-{i}")
+                    self.assertNotIn("--unsafe-no-fsync", command)
+                    if interval is not None:
+                        index = command.index(capacity.NATIVE_BACKEND_BATCH_INTERVAL_FLAG)
+                        self.assertEqual(command[index:index+2], [capacity.NATIVE_BACKEND_BATCH_INTERVAL_FLAG, "75ms"])
+                        self.assertEqual(command[:index] + command[index+2:], adjusted[i])
+                    else:
+                        self.assertNotIn(capacity.NATIVE_BACKEND_BATCH_INTERVAL_FLAG, command)
+                adjusted = commands
+
     def test_all_offers_reach_same_capacity_entry_with_prebuilt_exes(self):
         for mode, workers, entities, actors, duration, compaction, split in (
                 ("formal", 8, 100000, 5000, "600s", 1500, False),
                 ("formal-10k", 8, 100000, 10000, "600s", 1500, False),
                 ("formal-10k", 8, 100000, 10000, "600s", 1500, True),
+                (native.BACKEND75_MODE, 8, 100000, 10000, "600s", 1500, True),
                 ("smoke", 2, 128, 16, "15s", None, False)):
             with tempfile.TemporaryDirectory() as directory, patch.object(capacity, "run_case") as run_case:
                 root = Path(directory)
@@ -79,9 +118,19 @@ class WindowsNativeCapacityTest(unittest.TestCase):
                 self.assertEqual((scenario, count, args.entities, args.duration), ("mmo", workers, entities, duration))
                 self.assertEqual((args.movers, args.observers), (actors, actors))
                 self.assertEqual((args.etcd_members, args.etcd_compaction_batch_limit), (3, compaction))
+                self.assertEqual(args.etcd_backend_batch_interval_ms, 75 if mode == native.BACKEND75_MODE else None)
                 self.assertEqual(used, {key: str(path.resolve()) for key, path in binaries.items()})
                 self.assertIs(run_case.call_args.kwargs["on_etcd_ready"], inspector)
                 self.assertEqual(run_case.call_args.kwargs.get("etcd_backend_root"), backend.resolve() if split else None)
+
+    def test_backend75_requires_the_fixed_offer_and_one_override(self):
+        _, arm = native.plan(native.BACKEND75_MODE, ROOT)
+        argv = arm["argv"]
+        weakened = argv.copy()
+        weakened[weakened.index("--min-worker-tick-hz") + 1] = "17"
+        for invalid in (weakened, argv + [capacity.BACKEND_BATCH_INTERVAL_FLAG, "75"]):
+            with patch.object(sys, "stderr"), self.assertRaises(SystemExit):
+                capacity.main(invalid)
 
     def test_formal_10k_evidence_cannot_use_the_original_offer(self):
         name, prior = native.plan("formal", ROOT)
@@ -160,6 +209,75 @@ class WindowsNativeCapacityTest(unittest.TestCase):
             path.write_text("\n".join(map(json.dumps, rows)) + "\n")
             with self.assertRaisesRegex(ValueError, "WAL sync configuration"):
                 wal.check_cluster(dest, layout, False, native_path=PureWindowsPath)
+
+    def test_backend75_requires_an_exact_logged_launch_for_every_windows_voter(self):
+        name, arm = native.plan(native.BACKEND75_MODE, ROOT)
+        native_root = ROOT / name
+        work, journals = native_root / "backend-root", native_root / "wal-root"
+        option = capacity.NATIVE_BACKEND_BATCH_INTERVAL_FLAG
+        members = []
+        for i in range(3):
+            voter = f"capacity-{i}"
+            members.append({"name": voter, "client": f"http://127.0.0.1:{5000+i}",
+                            "peer": f"http://127.0.0.1:{6000+i}", "wal_dir": str(journals / "trial" / voter)})
+        layout = {"wal_root": str(journals), "backend_batch_interval_ms": 75,
+                  "configured_members": members, "compaction_tuning": arm["compaction_tuning"]}
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            case = output / "capacity" / "mmo-8"
+            case.mkdir(parents=True)
+            native.write(output / "launch-environment.json", {"backend_root": str(work), "gomaxprocs": "4", "etcd_overrides": []})
+            native.write(output / "cleaned-storage.json", [str(work), str(journals)])
+            native.write(case / "report.json", {"git_commit": native.COMMIT, "git_modified": False,
+                                                "go_version": "go1.27.1", "gomaxprocs": 4})
+            recorded = {"system": "Windows", "machine": "AMD64", "members": {},
+                        **{kind: {"filesystem": "NTFS", "drive": "C:", "serial": 1, "device": 7}
+                           for kind in ("backend", "wal")}}
+            logs = {}
+            for i, member in enumerate(members):
+                voter = member["name"]
+                backend = work / "trial" / voter
+                db = backend / "member" / "snap" / "db"
+                wal_root = PureWindowsPath(member["wal_dir"])
+                identity = {"cluster-id": "cluster", "local-member-id": str(i)}
+                command = [str(ROOT / "bin" / "etcd.exe"), "--wal-dir", str(wal_root), "--compaction-batch-limit", "1500",
+                           "--listen-client-urls", member["client"], "--listen-peer-urls", member["peer"],
+                           "--auto-compaction-mode", "periodic", "--auto-compaction-retention", "30s",
+                           "--quota-backend-bytes", "6442450944", option, "75ms"]
+                rows = [{"msg": "Running: ", "args": command}, {"msg": "starting local member", **identity},
+                        {"msg": "starting an etcd server", "name": voter, "advertise-client-urls": [member["client"]],
+                         "data-dir": str(backend), "wal-dir": str(wal_root), "initial-cluster-state": "new",
+                         "member-initialized": False, "etcd-version": "3.7.1", "git-sha": native.ETCD_VERSION["Git SHA"]},
+                        {"msg": "opened backend db", "path": str(db)},
+                        *[{"msg": "added member", **identity, "added-peer-is-learner": False,
+                           "added-peer-peer-urls": [other["peer"]], "added-peer-id": str(j)}
+                          for j, other in enumerate(members)]]
+                path = case / f"etcd-{voter}.log"
+                path.write_text("\n".join(map(json.dumps, rows)) + "\n")
+                logs[voter] = (path, rows)
+                recorded["members"][voter] = {"db": {"path": str(db), "device": 7, "inode": i*2+1, "size": 10},
+                                                "wal": [{"path": str(wal_root / "file.wal"), "device": 7,
+                                                         "inode": i*2+2, "size": 10}]}
+            native.write(output / "storage-layout.json", recorded)
+            membership = wal.check_cluster(case, layout, False, native_path=PureWindowsPath)
+
+            def checked(layout=layout):
+                return native.check_native_storage(output, arm["argv"], arm["argv"], layout, membership,
+                                                   {"commit": native.COMMIT}, backend_batch_interval_ms=75)
+
+            self.assertEqual(checked(), recorded)
+            with self.assertRaisesRegex(ValueError, "layout differs"):
+                checked({**layout, "backend_batch_interval_ms": 100})
+            for voter, (path, rows) in logs.items():
+                with self.subTest(voter=voter):
+                    original = rows[0]["args"]
+                    for invalid in (original[:-2], original[:-1] + ["100ms"], original + ["--experimental-backend-batch-interval=75ms"]):
+                        rows[0]["args"] = invalid
+                        path.write_text("\n".join(map(json.dumps, rows)) + "\n")
+                        with self.assertRaisesRegex(ValueError, f"{voter} did not launch"):
+                            checked()
+                    rows[0]["args"] = original
+                    path.write_text("\n".join(map(json.dumps, rows)) + "\n")
 
 
 if __name__ == "__main__":

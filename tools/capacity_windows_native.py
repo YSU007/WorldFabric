@@ -32,7 +32,8 @@ import workload_schedule as schedules
 
 
 COMMIT = "bdd4b3bf372a90ae5637b3e575fbf9ffc9b64e15"
-MODES = ("smoke", "formal", "formal-10k")
+BACKEND75_MODE = "formal-10k-backend75"
+MODES = ("smoke", "formal", "formal-10k", BACKEND75_MODE)
 FIXTURE = "single-native-windows-amd64-ntfs"
 SPLIT_FIXTURE = "single-native-windows-amd64-ntfs-backend-i-wal-c"
 ETCD_ZIP = "etcd-v3.7.1-windows-amd64.zip"
@@ -84,13 +85,17 @@ def plan(mode, output):
         settings.mmo_movers = settings.mmo_observers = 16
         settings.mmo_parallelism = 4
         settings.etcd_compaction_batch_limit = None
-    elif mode == "formal-10k":
+    elif mode in ("formal-10k", BACKEND75_MODE):
         settings.mmo_movers = settings.mmo_observers = 10_000
         settings.mmo_sampled_page_guard_budget = True
     name, arm = next(iter(scaling.make_plan(settings, offers)["arms"].items()))
     argv = arm["argv"]
     argv[argv.index("--output") + 1] = str(output / name / "capacity")
     argv[argv.index("--etcd-wal-root") + 1] = str(output / name / "wal-root")
+    if mode == BACKEND75_MODE:
+        interval = capacity.BACKEND_BATCH_INTERVAL_75_MS
+        argv.extend((capacity.BACKEND_BATCH_INTERVAL_FLAG, str(interval)))
+        arm["backend_batch_interval_ms"] = interval
     return name, arm
 
 
@@ -310,12 +315,29 @@ def run(mode, root, worldd, bot, archive, backend_root=None):
     return verify(mode, root, root / f"verified-{mode}.json", separate_backend=split)
 
 
-def check_native_storage(output, launch, argv, layout, membership, build, *, separate_backend=False):
+def check_native_backend_batch_launch(name, command, expected):
+    option = capacity.NATIVE_BACKEND_BATCH_INTERVAL_FLAG
+    stem = option.removeprefix("--")
+    aliases = {option, f"-{stem}", f"--experimental-{stem}", f"-experimental-{stem}"}
+    indices = [i for i, arg in enumerate(command) if arg.split("=", 1)[0] in aliases]
+    if expected is None:
+        wal.require(not indices, f"{name} unexpectedly changed the backend batch interval")
+    else:
+        wal.require(len(indices) == 1 and command[indices[0]:indices[0] + 2] == [option, f"{expected}ms"],
+                    f"{name} did not launch with exactly one {option} {expected}ms")
+
+
+def check_native_storage(output, launch, argv, layout, membership, build, *, separate_backend=False,
+                         backend_batch_interval_ms=None):
     environment = wal.read(output / "launch-environment.json")
     data_root = PureWindowsPath(environment["backend_root"])
     wal_root = PureWindowsPath(argv[argv.index("--etcd-wal-root") + 1])
     wal.require(launch == argv and wal_root == PureWindowsPath(layout["wal_root"]),
                 "native capacity command or WAL layout differs from the offer")
+    field = "backend_batch_interval_ms"
+    wal.require((field not in layout if backend_batch_interval_ms is None else
+                 type(layout.get(field)) is int and layout[field] == backend_batch_interval_ms),
+                "native backend batch interval layout differs from the offer")
     work_root = wal_root.with_name("backend-root")
     expected_environment = {"backend_root": str(work_root), "gomaxprocs": "4", "etcd_overrides": []}
     cleanup = [str(work_root), str(wal_root)]
@@ -371,6 +393,7 @@ def check_native_storage(output, launch, argv, layout, membership, build, *, sep
         wal.require(PureWindowsPath(command[0]) == launch_binary and
                     not any("environment variable" in row["msg"] for row in rows),
                     f"{name} ignored the isolated etcd launch environment")
+        check_native_backend_batch_launch(name, command, backend_batch_interval_ms)
         for flag, expected in (("--listen-client-urls", member["client"]), ("--listen-peer-urls", member["peer"]),
                                ("--auto-compaction-mode", "periodic"), ("--auto-compaction-retention", "30s"),
                                ("--quota-backend-bytes", "6442450944")):
@@ -428,8 +451,12 @@ def verify(mode, root, report_path, *, separate_backend=False):
             wal.require(sha(Path(__file__).with_name(tool)) == expected,
                         f"offline verification tool differs from the captured run at {tool}")
         result = scaling.verify_arm(root, name, arm, build, wal, schedules,
-                                    native_storage=partial(check_native_storage, separate_backend=separate_backend),
+                                    native_storage=partial(check_native_storage, separate_backend=separate_backend,
+                                                           backend_batch_interval_ms=arm.get("backend_batch_interval_ms")),
                                     native_path=PureWindowsPath)
+        if mode == BACKEND75_MODE:
+            result["etcd_backend_batch_interval_ms"] = dict.fromkeys(
+                result["voters"]["members"], arm["backend_batch_interval_ms"])
         case = root / name / "capacity" / f"mmo-{arm['workers']}"
         resource_path = case / "resource-observation.json"
         resource = wal.read(resource_path)

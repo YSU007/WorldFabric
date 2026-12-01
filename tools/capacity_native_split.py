@@ -460,7 +460,7 @@ class WindowsWorkers:
         log.write((dest / split_bot.ARTIFACTS[1]).read_text(encoding="utf-8"))
         return receipt["exit_code"], receipt["timed_out"]
 
-    def finish(self, output, status, sampler_counts, mode):
+    def finish(self, output, status, sampler_counts, mode, *, mac_bot_guard_hints16k=False):
         windows.write(output / WINDOWS_MANIFEST, {
             "host": host_identity(), "ports": self.ports.numbers, "shared_config_sha256": self.config_sha,
             "worker_placement": self.ports.worker_placement,
@@ -469,20 +469,29 @@ class WindowsWorkers:
             **({COUNTS_FIELD: sampler_counts} if self.ports.persistent_samplers else {}),
             **({"mac_bot": self.bot, "bot_tool_sha256": windows.sha(Path(split_bot.__file__))}
                if self.runs_mac_bot else {}),
+            **({"mac_bot_guard_hints16k": True} if mac_bot_guard_hints16k else {}),
             "cleanup": {f"node-{i}": worker.poll() for i, worker in self.workers.items()},
             "tool_sha256": windows.sha(Path(__file__)),
         })
 
 
-def mac_executable(path, command="worldd", *, etcd_native_kv=False):
+def mac_executable(path, command="worldd", *, etcd_native_kv=False, mac_bot_guard_hints16k=False):
+    if mac_bot_guard_hints16k and command != "bot":
+        raise ValueError("16K guarded route hints apply only to the Mac Bot")
     with path.open("rb") as stream:
         header = stream.read(8)
         if header != struct.pack("<II", 0xFEEDFACF, 0x0100000C):
-            raise ValueError("expected Darwin arm64 Mach-O worldd")
+            raise ValueError(f"expected Darwin arm64 Mach-O {command}")
         if not 0 < path.stat().st_size <= 100 << 20:
-            raise ValueError("worldd binary exceeds size bound")
+            raise ValueError(f"{command} binary exceeds size bound")
         image = stream.read()
     revision = windows.KV_COMMIT if command == "worldd" and etcd_native_kv else windows.COMMIT
+    if mac_bot_guard_hints16k:
+        revision = windows.GUARD_HINTS16K_BOT_COMMIT
+        digest = sha256(header)
+        digest.update(image)
+        if digest.hexdigest() != windows.GUARD_HINTS16K_BOT_SHA256:
+            raise ValueError("Mac Bot does not match the pinned 16K executable hash")
     fields = [f"path\tdistributed_world_engine/cmd/{command}\n", "build\tGOOS=darwin\n",
               "build\tGOARCH=arm64\n", "build\tCGO_ENABLED=0\n",
               f"build\tvcs.revision={revision}\n", "build\tvcs.modified=false\n"]
@@ -677,6 +686,14 @@ def native_kv_options(args, storage):
     return {"etcd_native_kv": True}
 
 
+def mac_bot_hint_options(args, mac_bot, native_kv):
+    if not getattr(args, "mac_bot_guard_hints16k", False):
+        return {}
+    wal.require(mac_bot and native_kv.get("etcd_native_kv") is True,
+                "16K Bot requires the native KV H-WAL Mac Bot fixture")
+    return {"mac_bot_guard_hints16k": True}
+
+
 def compaction_sleep_options(args, storage):
     if not getattr(args, "compaction_sleep_5ms", False):
         return {}
@@ -718,8 +735,11 @@ def windows_invocation(args, ports):
     if storage:
         validate_external_wal(ports, args.windows_output, args.windows_backend_root)
         command.extend("--" + flag.replace("_", "-") for flag in storage)
-    if native_kv_options(args, storage):
+    native_kv = native_kv_options(args, storage)
+    if native_kv:
         command.append("--etcd-native-kv")
+    if mac_bot_hint_options(args, ports.mac_bot, native_kv):
+        command.append("--mac-bot-guard-hints16k")
     if compaction_sleep_options(args, storage):
         command.append("--compaction-sleep-5ms")
     powershell = "& " + " ".join(literal(value) for value in command) + "; exit $LASTEXITCODE"
@@ -765,6 +785,7 @@ def windows_run(args):
         raise ValueError("use a fresh Windows evidence path")
     storage = external_wal_options(args)
     native_kv = native_kv_options(args, storage)
+    bot_hints = mac_bot_hint_options(args, ports.mac_bot, native_kv)
     sleep = compaction_sleep_options(args, storage)
     if storage:
         validate_external_wal(ports, root, args.backend_root)
@@ -785,7 +806,7 @@ def windows_run(args):
             except (KeyError, OSError, TypeError, ValueError) as error:
                 print(f"sampler connection evidence unavailable: {error}", file=sys.stderr)
         if group.config_sha is not None:
-            group.finish(root, value, summary.get(COUNTS_FIELD), args.mode)
+            group.finish(root, value, summary.get(COUNTS_FIELD), args.mode, **bot_hints)
         try:
             send(sys.stdout, kind="done", exit_code=value, **summary)
         except BrokenPipeError:
@@ -801,6 +822,7 @@ def mac_run(args):
                   args.worker_placement, args.persistent_samplers, args.mode in windows.T_EDGE_MODES, bool(args.mac_bot))
     storage = external_wal_options(args)
     native_kv = native_kv_options(args, storage)
+    bot_hints = mac_bot_hint_options(args, ports.mac_bot, native_kv)
     sleep = compaction_sleep_options(args, storage)
     if storage:
         validate_external_wal(ports, args.windows_output, args.windows_backend_root)
@@ -818,7 +840,7 @@ def mac_run(args):
     if ports.mac_bot:
         bot = output / "bot"
         shutil.copy2(args.mac_bot.resolve(strict=True), bot)
-        mac_executable(bot, "bot")
+        mac_executable(bot, "bot", **bot_hints)
     command = ssh_options(args)
     for name in list(os.environ):
         if name.upper() in {"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "GODEBUG", "GOMEMLIMIT", "GOGC"}:
@@ -884,7 +906,7 @@ def mac_run(args):
                    if ports.mac_bot else {}),
                 "windows_output": args.windows_output, "mode": args.mode, "capacity_exit": status,
                 "windows_backend_split": args.windows_backend_root is not None,
-                **storage, **native_kv, **kv_build, **sleep,
+                **storage, **native_kv, **kv_build, **sleep, **bot_hints,
                 "phases": group.phases, "worldd_sha256": windows.sha(binary), "commit": windows.COMMIT,
                 "tool_sha256": windows.sha(Path(__file__)), "forwarding": forwards,
                 "cleanup": {f"node-{i}": worker.poll() for i, worker in group.workers.items()},
@@ -1039,9 +1061,10 @@ def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_
     return result
 
 
-def verify_mac_bot(mac_root, case, mac, win, mode):
+def verify_mac_bot(mac_root, case, mac, win, mode, *, mac_bot_guard_hints16k=False):
     executable = mac_root / "bot"
-    mac_executable(executable, "bot")
+    mac_executable(executable, "bot", mac_bot_guard_hints16k=mac_bot_guard_hints16k)
+    expected_commit = windows.GUARD_HINTS16K_BOT_COMMIT if mac_bot_guard_hints16k else windows.COMMIT
     native, relayed = mac["mac_bot"], win["mac_bot"]
     helper = windows.sha(Path(split_bot.__file__))
     wal.require(mac["bot_tool_sha256"] == win["bot_tool_sha256"] == helper and
@@ -1070,7 +1093,7 @@ def verify_mac_bot(mac_root, case, mac, win, mode):
     split_bot.validate_receipt(receipt, expected, start)
     checked = wal.read(case / "report.json")
     wal.require(all(checked.get(key) == value for key, value in raw.items()) and
-                raw["os"] == "darwin" and raw["architecture"] == "arm64" and raw["git_commit"] == windows.COMMIT and
+                raw["os"] == "darwin" and raw["architecture"] == "arm64" and raw["git_commit"] == expected_commit and
                 raw["git_modified"] is False and raw["go_version"] == "go1.27.1" and raw["gomaxprocs"] == 4 and
                 (checked.get("bot_process_timed_out", False) is receipt["timed_out"]),
                 "Windows report did not preserve the native Mac Bot report")
@@ -1142,21 +1165,24 @@ def verify(args):
                     "Mac and Windows sampler transport differs from the verifier selection")
         result["persistent_samplers"] = persistent_samplers
         mac_bot = getattr(args, "mac_bot", False)
+        bot_hints = mac_bot_hint_options(args, mac_bot, native_kv)
+        wal.require(mac.get("mac_bot_guard_hints16k", False) is win.get("mac_bot_guard_hints16k", False) is bool(bot_hints),
+                    "Mac and Windows Bot hint bound differs from the verifier selection")
         if storage:
             wal.require(not mac["windows_backend_split"], "external WAL storage derives its own backend root")
             ports = Ports(tuple(mac["ports"]), args.worker_placement, persistent_samplers,
                           mode in windows.T_EDGE_MODES, mac_bot)
             validate_external_wal(ports, mac["windows_output"], None)
-            result.update(storage | native_kv | sleep)
+            result.update(storage | native_kv | sleep | bot_hints)
         result["placement"] = verify_placement(mac_root, windows_root, mac, win, args.worker_placement,
                                                t_edges=mode in windows.T_EDGE_MODES, mac_bot=mac_bot, **native_kv)
         if mac_bot:
-            result["mac_bot"] = verify_mac_bot(mac_root, windows_root / "mmo-20hz-8/capacity/mmo-8", mac, win, mode)
+            result["mac_bot"] = verify_mac_bot(mac_root, windows_root / "mmo-20hz-8/capacity/mmo-8", mac, win, mode, **bot_hints)
         storage_result = args.output.with_name(args.output.stem + "-windows-gates.json")
         native_status = windows.verify(mode, windows_root, storage_result,
                                        separate_backend=mac["windows_backend_split"], worker_group=True,
                                        persistent_samplers=persistent_samplers,
-                                       **({"mac_bot": True} if mac_bot else {}), **storage, **native_kv, **sleep)
+                                       **({"mac_bot": True} if mac_bot else {}), **storage, **native_kv, **sleep, **bot_hints)
         windows_gates = wal.read(storage_result)
         if native_status:
             result["issues"].extend(windows_gates["issues"])
@@ -1217,6 +1243,8 @@ def main(argv=None):
                              help="place WAL on the confirmed H:/ SSD and backend on I:/ with the native Mac Bot")
         subcommand.add_argument("--etcd-native-kv", action="store_true",
                                 help="require the pinned tagged Workers in the H-WAL Mac Bot fixture")
+        subcommand.add_argument("--mac-bot-guard-hints16k", action="store_true",
+                                help="require the pinned 16K guarded route cache Bot in the native KV H-WAL fixture")
         subcommand.add_argument("--compaction-sleep-5ms", action="store_true",
                                 help="set the optional 5 ms etcd compaction interval in the H-WAL fixture")
     args = parser.parse_args(argv)

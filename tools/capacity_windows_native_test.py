@@ -210,6 +210,31 @@ class WindowsNativeCapacityTest(unittest.TestCase):
             self.assertFalse(result["passed"])
             self.assertEqual(len(result["issues"]), 4)
 
+    def test_16k_reports_bind_both_relayed_bot_and_windows_build(self):
+        with tempfile.TemporaryDirectory() as folder:
+            case = Path(folder)
+            report = case / "report.json"
+            raw = case / "bot-report.raw.json"
+            build = {"commit": native.COMMIT}
+            base = {"os": "darwin", "architecture": "arm64", "git_modified": False,
+                    "go_version": "go1.27.1", "gomaxprocs": 4}
+            report.write_text(json.dumps({**base, "git_commit": native.COMMIT}))
+            native.check_bot_report_build(case, build, False)
+            candidate = {**base, "git_commit": native.GUARD_HINTS16K_BOT_COMMIT}
+            report.write_text(json.dumps({**candidate, "etcd_native_kv": True}))
+            raw.write_text(json.dumps(candidate))
+            native.check_bot_report_build(case, build, True)
+            with self.assertRaisesRegex(ValueError, "Bot build identity"):
+                native.check_bot_report_build(case, build, False)
+            with self.assertRaisesRegex(ValueError, "Bot build identity"):
+                native.check_bot_report_build(case, {"commit": native.GUARD_HINTS16K_BOT_COMMIT}, True)
+            for forged in ({**candidate, "git_commit": native.COMMIT},
+                           {**candidate, "git_modified": True},
+                           {**candidate, "os": "windows"}):
+                raw.write_text(json.dumps(forged))
+                with self.assertRaisesRegex(ValueError, "preserve the selected 16K Bot"):
+                    native.check_bot_report_build(case, build, True)
+
     def test_all_offers_reach_same_capacity_entry_with_prebuilt_exes(self):
         for mode, workers, entities, actors, duration, compaction, split in (
                 ("formal", 8, 100000, 5000, "600s", 1500, False),

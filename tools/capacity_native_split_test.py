@@ -417,6 +417,59 @@ class SplitLaunchTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             split.windows_invocation(SimpleNamespace(**paths), test_ports())
 
+    def test_16k_bot_adds_only_its_explicit_delegation_with_either_pause(self):
+        paths = dict(windows_python=r"C:\Bundle\python.exe", windows_tool=r"C:\Bundle\tools\capacity_native_split.py",
+                     windows_worldd=r"C:\Bundle\worldd.exe", windows_bot=r"C:\Bundle\bot.exe",
+                     windows_etcd_zip=r"C:\Bundle\etcd.zip", windows_backend_root=None,
+                     wal_on_h=True, etcd_native_kv=True)
+        numbers = tuple(range(32100, 32100 + split.PORT_COUNT))
+        ports = split.Ports(numbers, "mac-six", True, True, True)
+        for mode in windows.T_EDGE_MODES:
+            paths.update(mode=mode, windows_output="C:/Users/Test/AppData/Local/Temp/dwe-native-mmo-" + mode + "-" + "a"*32)
+            for pause in (False, True):
+                args = SimpleNamespace(**paths, compaction_sleep_5ms=pause)
+                ctl = split.b64decode(split.windows_invocation(args, ports)[-1]).decode("utf-16-le")
+                args.mac_bot_guard_hints16k = True
+                variant = split.b64decode(split.windows_invocation(args, ports)[-1]).decode("utf-16-le")
+                flag = " '--mac-bot-guard-hints16k'"
+                self.assertEqual(variant.count(flag), 1)
+                self.assertEqual(variant.replace(flag, ""), ctl)
+                self.assertEqual("--compaction-sleep-5ms" in variant, pause)
+                with self.assertRaisesRegex(ValueError, "requires the native Mac Bot"):
+                    split.windows_invocation(args, split.Ports(numbers, "mac-six", True, True))
+                args.etcd_native_kv = False
+                with self.assertRaisesRegex(ValueError, "16K Bot requires"):
+                    split.windows_invocation(args, ports)
+
+    def test_16k_mac_executable_checks_explicit_clean_commit_and_full_digest(self):
+        def arm64(commit, *, dirty=False):
+            return struct.pack("<II", 0xFEEDFACF, 0x0100000C) + (
+                "go1.27.1\npath\tdistributed_world_engine/cmd/bot\n"
+                "build\tGOOS=darwin\nbuild\tGOARCH=arm64\nbuild\tCGO_ENABLED=0\n"
+                f"build\tvcs.revision={commit}\nbuild\tvcs.modified={str(dirty).lower()}\n"
+            ).encode()
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "bot"
+            path.write_bytes(arm64(windows.COMMIT))
+            split.mac_executable(path, "bot")
+            with self.assertRaisesRegex(ValueError, "pinned 16K executable hash"):
+                split.mac_executable(path, "bot", mac_bot_guard_hints16k=True)
+            clean = arm64(windows.GUARD_HINTS16K_BOT_COMMIT)
+            path.write_bytes(clean)
+            with self.assertRaisesRegex(ValueError, "clean Go"):
+                split.mac_executable(path, "bot")
+            with patch.object(windows, "GUARD_HINTS16K_BOT_SHA256", split.sha256(clean).hexdigest()):
+                split.mac_executable(path, "bot", mac_bot_guard_hints16k=True)
+                path.write_bytes(clean + b"tampered")
+                with self.assertRaisesRegex(ValueError, "pinned 16K executable hash"):
+                    split.mac_executable(path, "bot", mac_bot_guard_hints16k=True)
+            dirty = arm64(windows.GUARD_HINTS16K_BOT_COMMIT, dirty=True)
+            path.write_bytes(dirty)
+            with patch.object(windows, "GUARD_HINTS16K_BOT_SHA256", split.sha256(dirty).hexdigest()):
+                with self.assertRaisesRegex(ValueError, "clean Go"):
+                    split.mac_executable(path, "bot", mac_bot_guard_hints16k=True)
+
 
 class OfflinePlacementTest(unittest.TestCase):
     def setUp(self):
@@ -642,6 +695,55 @@ class OfflinePlacementTest(unittest.TestCase):
                     write_json(self.win_root / split.WINDOWS_MANIFEST, self.win)
                     self.assertEqual(split.main(arguments), 1)
                     self.assertIn("forwarding was incomplete", split.wal.read(output)["issues"][0])
+
+    def test_16k_offline_verifier_requires_both_manifests_and_preserves_fixed_gate(self):
+        mode = "formal-10k-t-edges"
+        flag = "mac_bot_guard_hints16k"
+        self.stage_t_edges("mac-six", mode)
+        observed = {"worker": {"fresh": 0, "reused": 8}, "etcd": {"fresh": 3, "reused": 3}}
+        self.mac.update(windows_output="C:/Temp/dwe-native-mmo-" + mode + "-" + "a"*32,
+                        windows_backend_split=False, wal_on_h=True, etcd_native_kv=True,
+                        sampler_connections=observed, **{flag: True})
+        self.win.update(sampler_connections=observed, **{flag: True})
+        output = self.mac_root.parent / "verified.json"
+        kwargs = dict(mac_evidence=self.mac_root, windows_evidence=self.win_root, output=output,
+                      worker_placement="mac-six", persistent_samplers=True, mode=mode,
+                      mac_bot=True, wal_on_h=True, etcd_native_kv=True)
+
+        def capacity_gate(_mode, _root, report, **options):
+            self.assertIs(options[flag], True)
+            write_json(report, {"passed": False, "issues": ["fixed gate failure"], "sampler_connections": observed})
+            return 1
+
+        def record():
+            write_json(self.mac_root / split.MAC_MANIFEST, self.mac)
+            write_json(self.win_root / split.WINDOWS_MANIFEST, self.win)
+
+        with (patch.object(split, "verify_placement", return_value={}),
+              patch.object(split, "verify_mac_bot", return_value={}) as bot,
+              patch.object(windows, "verify", side_effect=capacity_gate)):
+            for pause in (False, True):
+                if pause:
+                    self.mac["compaction_sleep_5ms"] = True
+                record()
+                args = SimpleNamespace(**kwargs, **{flag: True}, compaction_sleep_5ms=pause)
+                self.assertEqual(split.verify(args), 1)
+                result = split.wal.read(output)
+                self.assertIs(result[flag], True)
+                self.assertEqual(result["issues"], ["fixed gate failure"])
+                self.assertIs(bot.call_args.kwargs[flag], True)
+                output.unlink()
+                setattr(args, flag, False)
+                self.assertEqual(split.verify(args), 1)
+                self.assertIn("Bot hint bound differs", split.wal.read(output)["issues"][0])
+                output.unlink()
+                setattr(args, flag, True)
+                del self.win[flag]
+                record()
+                self.assertEqual(split.verify(args), 1)
+                self.assertIn("Bot hint bound differs", split.wal.read(output)["issues"][0])
+                output.unlink()
+                self.win[flag] = True
 
     def test_raw_sampler_tally_counts_errors_without_relaxing_etcd_gate(self):
         worker = "worker-ticks.jsonl"

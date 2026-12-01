@@ -34,6 +34,8 @@ import workload_schedule as schedules
 
 
 COMMIT = "bdd4b3bf372a90ae5637b3e575fbf9ffc9b64e15"
+GUARD_HINTS16K_BOT_COMMIT = "78b0793e40205ce2f96eb0ec6789c062f1a32f07"
+GUARD_HINTS16K_BOT_SHA256 = "20df7a19982be198e0abdb9a03915ba9eb0d93b1a2d29d46330b755e8f44b0d4"
 KV_COMMIT = "47f928e1e4845b405d415ee58e686bb082edf8bf"
 KV_BUILD_RECEIPT = "native-kv-build.json"
 KV_BUILD_FLAGS = ["-mod=readonly", "-modfile=etcdgrpc.mod", "-tags=etcdgrpc"]
@@ -416,7 +418,7 @@ def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=Non
 
 
 def check_native_storage(output, launch, argv, layout, membership, build, *, separate_backend=False,
-                         storage_on_i=False, wal_on_h=False):
+                         storage_on_i=False, wal_on_h=False, mac_bot_guard_hints16k=False):
     environment = wal.read(output / "launch-environment.json")
     data_root = PureWindowsPath(environment["backend_root"])
     wal_root = PureWindowsPath(argv[argv.index("--etcd-wal-root") + 1])
@@ -519,11 +521,21 @@ def check_native_storage(output, launch, argv, layout, membership, build, *, sep
         if split_disks:
             wal.require(evidence["members"][name]["db"]["inode"] == snapshots[1]["members"][name]["db"]["inode"],
                         f"{name} backend file was replaced during the run")
+    check_bot_report_build(case, build, mac_bot_guard_hints16k)
+    return {**evidence, "after": snapshots[1]} if split_disks else evidence
+
+
+def check_bot_report_build(case, build, mac_bot_guard_hints16k):
     report = wal.read(case / "report.json")
-    wal.require(report["git_commit"] == build["commit"] == COMMIT and report["git_modified"] is False and
+    expected = GUARD_HINTS16K_BOT_COMMIT if mac_bot_guard_hints16k else COMMIT
+    wal.require(build["commit"] == COMMIT and report["git_commit"] == expected and report["git_modified"] is False and
                 report["go_version"] == "go1.27.1" and report["gomaxprocs"] == 4,
                 "Bot build identity or process limits differ from the fixed offer")
-    return {**evidence, "after": snapshots[1]} if split_disks else evidence
+    if mac_bot_guard_hints16k:
+        raw = wal.read(case / "bot-report.raw.json")
+        wal.require(raw["os"] == "darwin" and raw["architecture"] == "arm64" and
+                    all(report.get(key) == value for key, value in raw.items()) and raw["git_commit"] == expected,
+                    "Windows did not preserve the selected 16K Bot raw report")
 
 
 def sampler_counts(case):
@@ -569,7 +581,8 @@ def check_native_kv_metrics(case, workers, report, result):
 
 
 def verify(mode, root, report_path, *, separate_backend=False, worker_group=False, persistent_samplers=False,
-           mac_bot=False, storage_on_i=False, wal_on_h=False, etcd_native_kv=False, compaction_sleep_5ms=False):
+           mac_bot=False, storage_on_i=False, wal_on_h=False, etcd_native_kv=False, compaction_sleep_5ms=False,
+           mac_bot_guard_hints16k=False):
     fixture = SPLIT_FIXTURE if separate_backend else FIXTURE
     if worker_group:
         fixture = "windows-ntfs-segment-of-two-native-hosts"
@@ -582,6 +595,8 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
         trial["etcd_native_kv"] = True
     if compaction_sleep_5ms:
         trial["compaction_sleep_5ms"] = True
+    if mac_bot_guard_hints16k:
+        trial["mac_bot_guard_hints16k"] = True
     external_wal = storage_on_i or wal_on_h
     try:
         wal.require(not external_wal or (mac_bot and not separate_backend),
@@ -589,6 +604,8 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
         if mac_bot:
             wal.require(worker_group and persistent_samplers and mode in T_EDGE_MODES,
                         "Mac Bot requires the fixed persistent native T-edge fixture")
+        wal.require(not mac_bot_guard_hints16k or (mac_bot and wal_on_h and etcd_native_kv),
+                    "16K Bot requires the native KV H-WAL Mac Bot fixture")
         name = "mmo-20hz-2" if mode == "smoke" and not worker_group else "mmo-20hz-8"
         recorded = wal.read(root / name / "command.json")
         saved_root = PureWindowsPath(recorded[recorded.index("--output") + 1]).parent.parent
@@ -621,7 +638,8 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
                         f"offline verification tool differs from the captured run at {tool}")
         result = scaling.verify_arm(root, name, arm, build, wal, schedules,
                                     native_storage=partial(check_native_storage, separate_backend=separate_backend,
-                                                           storage_on_i=storage_on_i, wal_on_h=wal_on_h),
+                                                           storage_on_i=storage_on_i, wal_on_h=wal_on_h,
+                                                           mac_bot_guard_hints16k=mac_bot_guard_hints16k),
                                     native_path=PureWindowsPath, bot_platform=("darwin", "arm64") if mac_bot else None)
         case = root / name / "capacity" / f"mmo-{arm['workers']}"
         resource_path = case / "resource-observation.json"

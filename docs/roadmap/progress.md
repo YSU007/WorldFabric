@@ -2417,3 +2417,18 @@
 | Next Phase | 回到 10 ms，复测有界观察供应者并行 |
 
 [容量实测](../benchmark/phase-9-durable-mmo-100k.md#同一构建的-15-ms-批间隔对照)
+
+## Phase 9 十万实体 MMO 的并行观察供应者
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 可选完整观察分页供应者并行 |
+| Code Changes | 本地研究分支 `research/durable-mmo-query-fanout`，提交 `f0c191a` |
+| Architecture Decisions | 最多两个供应者并行，沿用原候选顺序和拓扑收尾校验 |
+| Test Results | 定向回归、全库短竞态、Go vet、Python 工具测试通过 |
+| Benchmark Results | 120/120，输入和观察各 600,000 次，应用和 Tick 零错误。六轮超时，最慢 16.671435 Hz。已用两种方式验证 |
+| Known Limitations | 帧 P99 下降，P95、成功节拍和超时轮数均低于基线表现 |
+| Risks | 持久写入长尾仍决定后段容量 |
+| Next Phase | 保持原串行观察，验证 etcd KV 原生协议 |
+
+[容量实测](../benchmark/phase-9-durable-mmo-100k.md#完整观察页的有界并行)

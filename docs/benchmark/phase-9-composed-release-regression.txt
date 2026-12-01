@@ -1,0 +1,158 @@
+Source: 717e07de70abac6781e0f7ccf3889e83fe54dbe1
+Go sources and modules unchanged relative to 3075f41c2a55ff8ecba3bd097628f90b18744fa8.
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+
+go test -p 2 -race -short -count=1 ./...
+ok  	distributed_world_engine/cmd/bot	2.671s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+ok  	distributed_world_engine/cmd/gatewayd	2.907s
+ok  	distributed_world_engine/cmd/worldctl	1.864s
+ok  	distributed_world_engine/cmd/worldd	1.736s
+ok  	distributed_world_engine/engine/balance	2.055s
+ok  	distributed_world_engine/engine/entity	2.018s
+ok  	distributed_world_engine/engine/foundation	2.053s
+ok  	distributed_world_engine/engine/ghost	2.078s
+ok  	distributed_world_engine/engine/interest	1.714s
+ok  	distributed_world_engine/engine/movement	1.670s
+ok  	distributed_world_engine/engine/partition	1.677s
+ok  	distributed_world_engine/engine/profile	1.649s
+ok  	distributed_world_engine/engine/simulation	1.675s
+ok  	distributed_world_engine/engine/spatial	1.813s
+ok  	distributed_world_engine/engine/world	1.958s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.817s
+ok  	distributed_world_engine/internal/authority	12.003s
+ok  	distributed_world_engine/internal/authoritykv	11.937s
+ok  	distributed_world_engine/internal/gateway	2.365s
+ok  	distributed_world_engine/internal/meshdir	3.333s
+ok  	distributed_world_engine/internal/meshnode	13.947s
+ok  	distributed_world_engine/internal/meshreplica	1.842s
+ok  	distributed_world_engine/internal/ops	1.736s
+ok  	distributed_world_engine/internal/profilemesh	2.396s
+ok  	distributed_world_engine/internal/telemetry	4.351s
+ok  	distributed_world_engine/internal/transporttls	1.206s
+ok  	distributed_world_engine/internal/workload	1.377s
+ok  	distributed_world_engine/profiles/mmo	1.215s
+ok  	distributed_world_engine/profiles/slg	1.336s
+ok  	distributed_world_engine/protocol/mesh	1.223s
+ok  	distributed_world_engine/tests/chaos	1.541s
+ok  	distributed_world_engine/tests/distributed	1.777s
+ok  	distributed_world_engine/tests/integration	2.414s
+ok  	distributed_world_engine/tools/loadedrecovery	1.714s
+
+go vet -p 2 ./...
+
+
+python3 -B -m unittest discover -s tools -p '*_test.py'
+...............................................mmo started
+mmo exited 1
+................................................................................................................................................................A1 started (volume)
+A1 exited 1
+..................................................................
+----------------------------------------------------------------------
+Ran 273 tests in 4.080s
+
+OK
+
+go test -p 1 -race -count=1 -v ./tests/distributed -run "^TestNative(ChunkSimulationOwnershipFollowsGeometryAndReassignment|SLGDeadlinePagedProjectionAndTargetFinalizeWithCatchup|SLGDeadlineIndexSurvivesSourceKillWithUnknownCommit|CompactMotionCheckpointRestore)$"
+=== RUN   TestNativeChunkSimulationOwnershipFollowsGeometryAndReassignment
+--- PASS: TestNativeChunkSimulationOwnershipFollowsGeometryAndReassignment (4.51s)
+=== RUN   TestNativeSLGDeadlinePagedProjectionAndTargetFinalizeWithCatchup
+    event_deadline_test.go:139: source published 1 sparse page patch(es) after the handoff
+    event_deadline_test.go:25: V5 recovered timerless and scheduled rows, used 1 due candidates and 7 complete inventory refreshes, and acknowledged 1 canonical cross-cell settlement
+--- PASS: TestNativeSLGDeadlinePagedProjectionAndTargetFinalizeWithCatchup (10.15s)
+=== RUN   TestNativeSLGDeadlineIndexSurvivesSourceKillWithUnknownCommit
+2026/12/01 17:18:22 http: proxy error: context canceled
+2026/12/01 17:18:22 http: proxy error: context canceled
+    slg_timer_handoff_test.go:33: native etcd committed timer fire-plan:slg.march:7e277dc2d6111cd0a307709328a8de54443757c9074af0206d180c30586664a2-0 and migration dca82cd6a30b225b888b81317244a090 at revision 14; source was killed while its Commit reply was withheld
+    slg_timer_handoff_test.go:33: recovered source and target; stored effect, journal revision, and empty timer queue remained unchanged
+--- PASS: TestNativeSLGDeadlineIndexSurvivesSourceKillWithUnknownCommit (5.26s)
+=== RUN   TestNativeCompactMotionCheckpointRestore
+=== RUN   TestNativeCompactMotionCheckpointRestore/wire-v1
+    sticky_motion_page_checkpoint_test.go:35: compact-source-receipts.json: {"world":"testnativecompactmotioncheckpointrestore/wire-v1","space":"overworld","cluster_id":"5335311699698298521","snapshot_revision":14,"receipts":[{"entity":1,"id":"command:compact-checkpoint-private","found":true,"revision":8,"outcome":"applied","owner":"west","epoch":1,"version":2,"view_version":1,"digest":"1519d5a430d7d8918c2b419bb1c6c099427347aaa187b84cfd9893f63d958b28"},{"entity":1,"id":"command:compact-checkpoint-velocity","found":true,"revision":10,"outcome":"applied","owner":"west","epoch":1,"version":3,"view_version":1,"digest":"c591e22f21b150c73d420bc313c0b4017b1734da2de5b3b4315eb5d3a85d520c"},{"entity":2,"id":"command:compact-checkpoint-post-cut","found":true,"revision":14,"outcome":"applied","owner":"east","epoch":1,"version":2,"view_version":2,"digest":"61efa98b295944ad9ae9f5ae8b1a503dbc726cd404552ce1f4f8e5950ac55405"}]}
+    sticky_motion_page_checkpoint_test.go:35: compact-restored-receipts.json: {"world":"testnativecompactmotioncheckpointrestore/wire-v1","space":"overworld","cluster_id":"15106847355981638808","snapshot_revision":1000012,"receipts":[{"entity":1,"id":"command:compact-checkpoint-private","found":true,"revision":8,"outcome":"applied","owner":"west","epoch":1,"version":2,"view_version":1,"digest":"1519d5a430d7d8918c2b419bb1c6c099427347aaa187b84cfd9893f63d958b28"},{"entity":1,"id":"command:compact-checkpoint-velocity","found":true,"revision":10,"outcome":"applied","owner":"west","epoch":1,"version":3,"view_version":1,"digest":"c591e22f21b150c73d420bc313c0b4017b1734da2de5b3b4315eb5d3a85d520c"},{"entity":2,"id":"command:compact-checkpoint-post-cut","found":false}]}
+    sticky_motion_page_checkpoint_test.go:35: checkpoint status.json: {"hash":1309858459,"revision":12,"totalKey":12,"totalSize":131072,"version":"3.7.0"}
+    sticky_motion_page_checkpoint_test.go:35: snapshot cut revision 12: 2 retained and 1 acknowledged after the cut
+    sticky_motion_page_checkpoint_test.go:35: offline checkpoint reconciliation: {
+          "acknowledged_before_restore": 3,
+          "checkpoint_revision": 12,
+          "evidence_scope": "selected_receipts",
+          "missing_after_cut": 1,
+          "post_cut_receipts": [
+            {
+              "entity": 2,
+              "id": "command:compact-checkpoint-post-cut",
+              "revision": 14
+            }
+          ],
+          "restored_cluster_id": "15106847355981638808",
+          "retained": 2,
+          "source_cluster_id": "5335311699698298521",
+          "space": "overworld",
+          "status": "verified",
+          "world": "testnativecompactmotioncheckpointrestore/wire-v1"
+        }
+    sticky_motion_page_checkpoint_test.go:35: compact checkpoint clusters=5335311699698298521/15106847355981638808 source_base_revision=10 source_page_revision=12 held_x=0.060000000000000005 resumed_x=0.16000000000000003 resumed_revision=1000019 fire_revision=1000017 epoch=1/2 allocated_before_cut=1 allocated_after_cut=2 allocated_after_recovery=3
+=== RUN   TestNativeCompactMotionCheckpointRestore/guarded-wire-v2
+    sticky_motion_page_checkpoint_test.go:36: compact-source-receipts.json: {"world":"testnativecompactmotioncheckpointrestore/guarded-wire-v2","space":"overworld","cluster_id":"11071234257741220991","snapshot_revision":14,"receipts":[{"entity":1,"id":"command:compact-checkpoint-private","found":true,"revision":8,"outcome":"applied","owner":"west","epoch":1,"version":2,"view_version":1,"digest":"1519d5a430d7d8918c2b419bb1c6c099427347aaa187b84cfd9893f63d958b28"},{"entity":1,"id":"command:compact-checkpoint-velocity","found":true,"revision":10,"outcome":"applied","owner":"west","epoch":1,"version":3,"view_version":1,"digest":"c591e22f21b150c73d420bc313c0b4017b1734da2de5b3b4315eb5d3a85d520c"},{"entity":2,"id":"command:compact-checkpoint-post-cut","found":true,"revision":14,"outcome":"applied","owner":"east","epoch":1,"version":2,"view_version":2,"digest":"61efa98b295944ad9ae9f5ae8b1a503dbc726cd404552ce1f4f8e5950ac55405"}]}
+    sticky_motion_page_checkpoint_test.go:36: compact-restored-receipts.json: {"world":"testnativecompactmotioncheckpointrestore/guarded-wire-v2","space":"overworld","cluster_id":"7973290173789755153","snapshot_revision":1000012,"receipts":[{"entity":1,"id":"command:compact-checkpoint-private","found":true,"revision":8,"outcome":"applied","owner":"west","epoch":1,"version":2,"view_version":1,"digest":"1519d5a430d7d8918c2b419bb1c6c099427347aaa187b84cfd9893f63d958b28"},{"entity":1,"id":"command:compact-checkpoint-velocity","found":true,"revision":10,"outcome":"applied","owner":"west","epoch":1,"version":3,"view_version":1,"digest":"c591e22f21b150c73d420bc313c0b4017b1734da2de5b3b4315eb5d3a85d520c"},{"entity":2,"id":"command:compact-checkpoint-post-cut","found":false}]}
+    sticky_motion_page_checkpoint_test.go:36: checkpoint status.json: {"hash":3659403259,"revision":12,"totalKey":13,"totalSize":131072,"version":"3.7.0"}
+    sticky_motion_page_checkpoint_test.go:36: snapshot cut revision 12: 2 retained and 1 acknowledged after the cut
+    sticky_motion_page_checkpoint_test.go:36: offline checkpoint reconciliation: {
+          "acknowledged_before_restore": 3,
+          "checkpoint_revision": 12,
+          "evidence_scope": "selected_receipts",
+          "missing_after_cut": 1,
+          "post_cut_receipts": [
+            {
+              "entity": 2,
+              "id": "command:compact-checkpoint-post-cut",
+              "revision": 14
+            }
+          ],
+          "restored_cluster_id": "7973290173789755153",
+          "retained": 2,
+          "source_cluster_id": "11071234257741220991",
+          "space": "overworld",
+          "status": "verified",
+          "world": "testnativecompactmotioncheckpointrestore/guarded-wire-v2"
+        }
+    sticky_motion_page_checkpoint_test.go:36: wire v2 restored cohort guard=10 timer settlement cohort guard=1000017
+    sticky_motion_page_checkpoint_test.go:36: compact checkpoint clusters=11071234257741220991/7973290173789755153 source_base_revision=10 source_page_revision=12 held_x=0.060000000000000005 resumed_x=0.16000000000000003 resumed_revision=1000019 fire_revision=1000017 epoch=1/2 allocated_before_cut=1 allocated_after_cut=2 allocated_after_recovery=3
+=== RUN   TestNativeCompactMotionCheckpointRestore/guarded-wire-v3-lossless
+    sticky_motion_page_checkpoint_test.go:37: compact-source-receipts.json: {"world":"testnativecompactmotioncheckpointrestore/guarded-wire-v3-lossless","space":"overworld","cluster_id":"4327152381895186275","snapshot_revision":16,"receipts":[{"entity":2,"id":"command:compact-checkpoint-private","found":true,"revision":10,"outcome":"applied","owner":"west","epoch":1,"version":2,"view_version":1,"digest":"b889d1b4695437cafd668e4798989c7599b841a700e767fb725f399dbd7956dd"},{"entity":2,"id":"command:compact-checkpoint-velocity","found":true,"revision":12,"outcome":"applied","owner":"west","epoch":1,"version":3,"view_version":1,"digest":"59e0346160ae6f57125dcd6722fb0d6d93d9a0ab964847744f79612f020b9696"},{"entity":3,"id":"command:compact-checkpoint-post-cut","found":true,"revision":16,"outcome":"applied","owner":"east","epoch":1,"version":2,"view_version":2,"digest":"1dd1e800bf91cb3e50cf3f8cc1571a0bd96c7832325c91f15b10ad54b3c49e95"}]}
+    sticky_motion_page_checkpoint_test.go:37: compact-restored-receipts.json: {"world":"testnativecompactmotioncheckpointrestore/guarded-wire-v3-lossless","space":"overworld","cluster_id":"14254994641537598353","snapshot_revision":1000014,"receipts":[{"entity":2,"id":"command:compact-checkpoint-private","found":true,"revision":10,"outcome":"applied","owner":"west","epoch":1,"version":2,"view_version":1,"digest":"b889d1b4695437cafd668e4798989c7599b841a700e767fb725f399dbd7956dd"},{"entity":2,"id":"command:compact-checkpoint-velocity","found":true,"revision":12,"outcome":"applied","owner":"west","epoch":1,"version":3,"view_version":1,"digest":"59e0346160ae6f57125dcd6722fb0d6d93d9a0ab964847744f79612f020b9696"},{"entity":3,"id":"command:compact-checkpoint-post-cut","found":false}]}
+    sticky_motion_page_checkpoint_test.go:37: checkpoint status.json: {"hash":496341861,"revision":14,"totalKey":16,"totalSize":131072,"version":"3.7.0"}
+    sticky_motion_page_checkpoint_test.go:37: snapshot cut revision 14: 2 retained and 1 acknowledged after the cut
+    sticky_motion_page_checkpoint_test.go:37: offline checkpoint reconciliation: {
+          "acknowledged_before_restore": 3,
+          "checkpoint_revision": 14,
+          "evidence_scope": "selected_receipts",
+          "missing_after_cut": 1,
+          "post_cut_receipts": [
+            {
+              "entity": 3,
+              "id": "command:compact-checkpoint-post-cut",
+              "revision": 16
+            }
+          ],
+          "restored_cluster_id": "14254994641537598353",
+          "retained": 2,
+          "source_cluster_id": "4327152381895186275",
+          "space": "overworld",
+          "status": "verified",
+          "world": "testnativecompactmotioncheckpointrestore/guarded-wire-v3-lossless"
+        }
+    sticky_motion_page_checkpoint_test.go:37: wire v3 restored cohort guard=12 timer settlement cohort guard=1000021
+    sticky_motion_page_checkpoint_test.go:37: compact checkpoint clusters=4327152381895186275/14254994641537598353 source_base_revision=12 source_page_revision=14 held_x=0.060000000000000005 resumed_x=0.16000000000000003 resumed_revision=1000023 fire_revision=1000021 epoch=1/2 allocated_before_cut=2 allocated_after_cut=3 allocated_after_recovery=4
+--- PASS: TestNativeCompactMotionCheckpointRestore (31.71s)
+    --- PASS: TestNativeCompactMotionCheckpointRestore/wire-v1 (10.61s)
+    --- PASS: TestNativeCompactMotionCheckpointRestore/guarded-wire-v2 (10.62s)
+    --- PASS: TestNativeCompactMotionCheckpointRestore/guarded-wire-v3-lossless (10.48s)
+PASS
+ok  	distributed_world_engine/tests/distributed	54.201s

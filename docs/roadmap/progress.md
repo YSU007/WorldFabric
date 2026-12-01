@@ -2447,3 +2447,18 @@
 | Next Phase | 在最接近通过的运行时采集设备及压力指标，并对照隔离 NOCOW 卷 |
 
 [容量实测](../benchmark/phase-9-durable-mmo-100k.md#原生-etcd-kv-传输)
+
+## Phase 9 十万实体 MMO 持久卷诊断
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 比较普通与双卷 NOCOW，同步采集 Linux 虚拟块设备 |
+| Code Changes | 工具分支的 I/O 采样和 NOCOW 文件取证，运行时沿用 `d2bcfd8` |
+| Architecture Decisions | 使用新隔离卷，保持 WAL 同步、三投票及原门槛 |
+| Test Results | 工具定向测试、前置继承及后置数据库与 WAL 文件 flags 核验 |
+| Benchmark Results | 两组均未通过。普通卷 95/120、8.743820 Hz，NOCOW 80/120、7.481014 Hz。已用两种方式验证 |
+| Known Limitations | 来宾缺 PSI 和明确 cgroup 归因，宿主有额外并发负载 |
+| Risks | 不能从本次样本单独估计宿主介质效果 |
+| Next Phase | 普通卷验证减少页负载的有界固定步重放 |
+
+[容量实测](../benchmark/phase-9-durable-mmo-100k.md#普通卷及-nocow-卷的-io-诊断)

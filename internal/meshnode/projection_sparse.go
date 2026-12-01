@@ -10,7 +10,7 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
-const maxSparseProjectionRows = 1024
+const maxSparseProjectionRows = 2048
 
 // installSparseProjection requires projectionMu. It returns control to the
 // full publication when the change set does not fit the staging bound.

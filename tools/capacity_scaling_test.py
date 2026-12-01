@@ -17,11 +17,14 @@ import verify_wal_media as verify
 
 class CapacityScalingTest(unittest.TestCase):
     def plan(self, *extra):
+        return self.matrix_plan(*extra)["arms"]
+
+    def matrix_plan(self, *extra):
         parser = argparse.ArgumentParser()
         scaling.offer_arguments(parser)
         options = parser.parse_args(["--source", ".", "--tick-hz", "10", "20", "30",
                                      "--mmo-distribution", "walk", *extra])
-        return scaling.make_plan(options, wal)["arms"]
+        return scaling.make_plan(options, wal)
 
     def test_large_mmo_preserves_fixed_workload_and_tick_gates(self):
         arms = self.plan("--profiles", "mmo", "--workers", "8", "--mmo-entities", "100000",
@@ -374,6 +377,81 @@ class CapacityScalingTest(unittest.TestCase):
             argv[argv.index("--workers") + 1] = "<worker-count>"
             key = arm["profile"], arm["tick_hz"]
             self.assertEqual(normalized.setdefault(key, argv), argv)
+
+    def test_nocow_preserves_the_default_10ms_same_build_offer(self):
+        offer = ("--profiles", "mmo", "--workers", "8", "--mmo-seconds", "600", "--mmo-entities", "100000",
+                 "--mmo-movers", "5000", "--mmo-observers", "5000", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-worker-tick-catchup", "--etcd-compaction-batch-limit", "1500")
+        ordinary, nocow = self.matrix_plan(*offer), self.matrix_plan(*offer, "--btrfs-nocow")
+        self.assertEqual(ordinary["fixture"], scaling.ORDINARY_FIXTURE)
+        self.assertEqual(nocow["fixture"], scaling.BTRFS_NOCOW_FIXTURE)
+        self.assertEqual(ordinary["arms"], nocow["arms"])
+        self.assertNotIn("--etcd-compaction-sleep-ms", nocow["arms"]["mmo-20hz-8"]["argv"])
+
+    def test_nocow_launch_leaves_only_new_isolated_volumes(self):
+        def check(argv, **_):
+            if argv[:3] == ["docker", "volume", "create"]:
+                self.assertIn("--label", argv)
+                return argv[-1]
+            self.assertEqual(argv[:3], ["docker", "volume", "rm"])
+            return "\n".join(argv[3:])
+
+        arm = self.plan("--btrfs-nocow")["mmo-20hz-8"]
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            fixture = root / "fixture"
+            fixture.mkdir()
+            (fixture / "mounts.py").write_text(wal.MOUNTS)
+            output = root / "mmo-20hz-8"
+            with patch.object(wal, "check", side_effect=check), patch.object(
+                    scaling.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)):
+                scaling.run_arm(wal, fixture, output, arm["argv"], btrfs_nocow=True)
+            command = verify.read(output / "command.json")
+            token = command[command.index("--name") + 1]
+            self.assertRegex(token, r"^dwe-wal-[0-9a-f]{32}$")
+            self.assertEqual(command[command.index("capacity") + 1:], [wal.BTRFS_NOCOW_TREATMENT, *arm["argv"]])
+            self.assertIn(scaling.NOCOW_CAPTURE, command)
+            self.assertNotIn("--unsafe-no-fsync", command)
+            self.assertEqual((output / "volumes-cleaned.txt").read_text().splitlines(),
+                             [token + "-data", token + "-wal"])
+
+    def test_nocow_captures_and_independently_verifies_actual_etcd_files(self):
+        with TemporaryDirectory() as scratch:
+            case = Path(scratch)
+            data, wal_path = case / "data/dwe-capacity", case / "wal/dwe-capacity-wal"
+            members = {}
+            for i in range(3):
+                name = f"capacity-{i}"
+                backend, journal = data / name, wal_path / name
+                db = backend / "member/snap/db"
+                db.parent.mkdir(parents=True)
+                db.touch()
+                journal.mkdir(parents=True)
+                (journal / "0000000000000000-0000000000000000.wal").touch()
+                members[name] = {"data_dir": str(backend), "wal_dir": str(journal)}
+
+            def attributes(arguments, **kwargs):
+                self.assertEqual(arguments[:2], ["lsattr", "-d"])
+                self.assertEqual(kwargs["timeout"], 15)
+                return "".join(f"-------C {path}\n" for path in arguments[2:])
+
+            mounts = {"backend_mount": str(data.parent), "wal_mount": str(wal_path.parent)}
+            membership = {"members": members}
+            with patch.object(capacity.subprocess, "check_output", side_effect=attributes) as read:
+                capacity.record_nocow_files(case, data, wal_path)
+                read.assert_called_once()
+            evidence = scaling.check_nocow_files(case, mounts, membership)
+            self.assertEqual(set(evidence["members"]), set(members))
+            found = evidence["members"]["capacity-2"]
+            wal_file = next(path for path in found if path.endswith(".wal"))
+            found[wal_file] = "-----"
+            scaling.write_json(case / scaling.NOCOW_AFTER, evidence)
+            with self.assertRaisesRegex(ValueError, "flag missing"):
+                scaling.check_nocow_files(case, mounts, membership)
+            del found[wal_file]
+            scaling.write_json(case / scaling.NOCOW_AFTER, evidence)
+            with self.assertRaisesRegex(ValueError, "lacks its backend"):
+                scaling.check_nocow_files(case, mounts, membership)
 
     def test_failed_capacity_arm_keeps_evidence_and_cleans_its_volumes(self):
         commands = []

@@ -5,7 +5,7 @@ import argparse
 from decimal import Decimal
 from hashlib import file_digest
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
@@ -21,6 +21,10 @@ PROFILES = ("mmo", "slg")
 RETENTION = 30
 QUOTA_BYTES = 6 * 1024**3
 CAPACITY_TOOL = Path("tools/capacity.py")
+ORDINARY_FIXTURE = "single-linux-host-ordinary-volume"
+BTRFS_NOCOW_FIXTURE = "single-linux-host-btrfs-nocow"
+NOCOW_CAPTURE = "DWE_CAPTURE_BTRFS_NOCOW_AFTER=1"
+NOCOW_AFTER = "nocow-files-after.json"
 
 
 def write_json(path, value):
@@ -33,7 +37,8 @@ def sha256(path):
 
 
 def plan_capacity_overlay(plan, source):
-    if any(arm.get("compaction_tuning") for arm in plan["arms"].values()):
+    if plan.get("fixture") == BTRFS_NOCOW_FIXTURE or any(
+            arm.get("compaction_tuning") for arm in plan["arms"].values()):
         driver = Path(__file__).resolve().parent.parent / CAPACITY_TOOL
         plan["capacity_tool_overlay"] = {
             "path": str(CAPACITY_TOOL),
@@ -61,7 +66,8 @@ def stage_capacity_overlay(root, fixture, plan):
 
 def check_capacity_overlay(root, plan, build):
     overlay = plan.get("capacity_tool_overlay")
-    if not any(arm.get("compaction_tuning") for arm in plan["arms"].values()):
+    if plan.get("fixture") != BTRFS_NOCOW_FIXTURE and not any(
+            arm.get("compaction_tuning") for arm in plan["arms"].values()):
         if overlay is not None or "capacity_tool_overlay" in build:
             raise ValueError("the control arm unexpectedly overlaid the capacity tool")
         return
@@ -135,7 +141,7 @@ def make_plan(args, wal):
         durable_event_timer_activation=True, durable_sticky_ownership=True,
     )
     second.extend(("--etcd-retention-seconds", str(RETENTION), "--etcd-quota-backend-bytes", str(QUOTA_BYTES)))
-    plan = {"fixture": "single-linux-host-ordinary-volume", "arms": {}}
+    plan = {"fixture": BTRFS_NOCOW_FIXTURE if args.btrfs_nocow else ORDINARY_FIXTURE, "arms": {}}
     for profile in args.profiles:
         if profile == "mmo":
             base, duration, interval = first, args.mmo_seconds, 5
@@ -165,9 +171,11 @@ def make_plan(args, wal):
     return plan
 
 
-def run_arm(wal, fixture, output, argv):
+def run_arm(wal, fixture, output, argv, *, btrfs_nocow=False):
     output.mkdir(mode=0o700)
-    token = "dwe-scale-" + uuid4().hex
+    token = ("dwe-wal-" if btrfs_nocow else "dwe-scale-") + uuid4().hex
+    treatment = wal.BTRFS_NOCOW_TREATMENT if btrfs_nocow else "disk"
+    capture = ["-e", NOCOW_CAPTURE] if btrfs_nocow else []
     backend, journal = f"{token}-data", f"{token}-wal"
     command = [
         "docker", "run", "--rm", "--pull", "never", "--name", token,
@@ -178,7 +186,8 @@ def run_arm(wal, fixture, output, argv):
         "--mount", f"type=volume,src={journal},dst={wal.WAL},volume-nocopy",
         "-e", f"TMPDIR={wal.BACKEND}", "-e", "GOMAXPROCS=4",
         "-e", "PATH=/fixture/bin:/usr/local/bin:/usr/bin:/bin", "-e", "PYTHONDONTWRITEBYTECODE=1",
-        "--entrypoint", "/bin/sh", wal.PYTHON, "-ec", wal.ENTRYPOINT, "capacity", "disk", *argv,
+        *capture,
+        "--entrypoint", "/bin/sh", wal.PYTHON, "-ec", wal.ENTRYPOINT, "capacity", treatment, *argv,
     ]
     write_json(output / "command.json", command)
     created = []
@@ -248,7 +257,37 @@ def check_compaction_retention(case, members):
             raise ValueError(f"{member['name']} effective etcd retention or quota differs from the fixed offer")
 
 
-def verify_arm(root, name, arm, build, verify, schedules):
+def check_nocow_files(case, mounts, membership):
+    observed = json.loads((case / NOCOW_AFTER).read_text())
+
+    def checked(path, flags):
+        if not isinstance(flags, str) or re.fullmatch(r"[A-Za-z-]+", flags) is None or "C" not in flags:
+            raise ValueError(f"post-run NOCOW flag missing on {path}")
+
+    if (not isinstance(observed, dict) or set(observed) != {"roots", "members"} or
+            not isinstance(observed["roots"], dict) or set(observed["roots"]) !=
+            {mounts["backend_mount"], mounts["wal_mount"]} or
+            not isinstance(observed["members"], dict) or observed["members"].keys() != membership["members"].keys()):
+        raise ValueError("post-run NOCOW evidence does not cover both volumes and all voters")
+    for path, flags in observed["roots"].items():
+        checked(path, flags)
+    for name, voter in membership["members"].items():
+        member = observed["members"][name]
+        backend = PurePosixPath(voter["data_dir"]) / "member/snap/db"
+        wal = PurePosixPath(voter["wal_dir"])
+        expected = {str(backend), str(wal)}
+        if not isinstance(member, dict) or not expected < set(member):
+            raise ValueError(f"{name} post-run NOCOW evidence lacks its backend, WAL directory or WAL segment")
+        for path in set(member) - expected:
+            entry = PurePosixPath(path)
+            if entry.parent != wal or not re.fullmatch(r"[0-9a-f]{16}-[0-9a-f]{16}\.wal", entry.name):
+                raise ValueError(f"{name} post-run NOCOW evidence differs from its actual WAL directory")
+        for path, flags in member.items():
+            checked(path, flags)
+    return observed
+
+
+def verify_arm(root, name, arm, build, verify, schedules, *, btrfs_nocow=False):
     profile, workers, hz = (arm[key] for key in ("profile", "workers", "tick_hz"))
     argv = arm["argv"]
     output = root / name
@@ -279,7 +318,13 @@ def verify_arm(root, name, arm, build, verify, schedules):
     membership = verify.check_cluster(case, layout, False)
     if arm.get("compaction_tuning"):
         check_compaction_retention(case, layout["configured_members"])
-    mounts, _ = verify.check_mounts(output, name, layout, membership, build)
+    mounts, _ = verify.check_mounts(output, name, layout, membership, build, btrfs_nocow=btrfs_nocow)
+    if btrfs_nocow:
+        verify.require(launch.count(NOCOW_CAPTURE) == 1 and launch[launch.index(NOCOW_CAPTURE) - 1] == "-e",
+                       "NOCOW launch did not capture actual post-run file flags")
+        mounts["nocow_after"] = check_nocow_files(case, mounts, membership)
+    elif NOCOW_CAPTURE in launch or (case / NOCOW_AFTER).exists():
+        raise ValueError("ordinary volume launch unexpectedly captured NOCOW flags")
     exit_code = int((output / "capacity.exit").read_text())
     computed = schedules.summarize_bot_schedule(run, None, 250)
     issues = list(computed["failures"])
@@ -399,6 +444,8 @@ def verify_arm(root, name, arm, build, verify, schedules):
                     if exact_gauge(path, metric) != expected_value:
                         issues.append(f"Worker {worker} did not expose {metric}={expected_value} {phase} the run")
                 evidence.append(path)
+    if btrfs_nocow:
+        evidence.append(case / NOCOW_AFTER)
     for path in evidence:
         with path.open("rb") as source:
             hashes[path.name] = file_digest(source, "sha256").hexdigest()
@@ -458,6 +505,9 @@ def verify_matrix(root, sleep_control=None):
     build = verify.read(root / "build.json")
     binary_names = verify.verify_build(root, build, False)
     plan = verify.read(root / "matrix-plan.json")
+    if plan.get("fixture") not in (ORDINARY_FIXTURE, BTRFS_NOCOW_FIXTURE):
+        raise ValueError("unsupported matrix storage fixture")
+    btrfs_nocow = plan["fixture"] == BTRFS_NOCOW_FIXTURE
     if not plan["arms"]:
         raise ValueError("matrix evidence has no declared arms")
     check_capacity_overlay(root, plan, build)
@@ -473,7 +523,7 @@ def verify_matrix(root, sleep_control=None):
         result["compaction_sleep_control"] = check_compaction_sleep_control(plan, build, sleep_control, verify)
     for name, arm in plan["arms"].items():
         try:
-            result["trials"][name] = verify_arm(root, name, arm, build, verify, schedules)
+            result["trials"][name] = verify_arm(root, name, arm, build, verify, schedules, btrfs_nocow=btrfs_nocow)
         except (ArithmeticError, KeyError, OSError, TypeError, ValueError) as error:
             result["trials"][name] = {"passed": False, "issues": [str(error)]}
     write_json(root / "matrix-verified.json", result)
@@ -488,6 +538,8 @@ def offer_arguments(parser):
     parser.add_argument("--workers", choices=WORKERS, nargs="+", type=int, default=list(WORKERS))
     parser.add_argument("--tick-hz", choices=TICK_RATES, nargs="+", type=int, default=[20])
     parser.add_argument("--profiles", choices=PROFILES, nargs="+", default=list(PROFILES))
+    parser.add_argument("--btrfs-nocow", action="store_true",
+                        help="apply NOCOW on both fresh Btrfs volumes and verify the actual etcd files")
     etcd_compaction.add_arguments(parser)
     parser.add_argument("--mmo-worker-tick-catchup", action="store_true")
     parser.add_argument("--mmo-seconds", type=int, default=120, help="positive multiple of 5 (default 120)")
@@ -606,7 +658,7 @@ def main():
     for name, arm in plan["arms"].items():
         output = root / name
         try:
-            run_arm(wal, fixture, output, arm["argv"])
+            run_arm(wal, fixture, output, arm["argv"], btrfs_nocow=args.btrfs_nocow)
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
             write_json(output / "run-error.json", {"message": str(error)})
             print(f"{name}: {error}", file=sys.stderr, flush=True)

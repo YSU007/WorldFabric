@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"flag"
 	"log/slog"
@@ -29,6 +30,7 @@ func run(args []string) error {
 	advertise := flags.String("advertise", "", "mesh URL reachable by peers")
 	storeURL := flags.String("store", "", "comma-separated etcd HTTP gateway URLs for durable authority")
 	leaderReads := flags.Bool("etcd-leader-read-preference", false, "prefer the observed etcd leader for linearizable reads with three voters")
+	nativeKV := flags.Bool("etcd-native-kv", false, "use native protobuf for etcd exact reads and write transactions (etcdgrpc build)")
 	leaderWrites := flags.Bool("etcd-leader-write-preference", false, "prefer the observed etcd leader for write transactions (requires leader read preference)")
 	directory := flags.String("directory", "http://127.0.0.1:8040", "directory URL")
 	var inbound transporttls.Server
@@ -47,6 +49,9 @@ func run(args []string) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	if *configPath == "" {
+		if *nativeKV {
+			return errors.New("-etcd-native-kv requires -mesh")
+		}
 		if *leaderReads {
 			return errors.New("-etcd-leader-read-preference requires -mesh")
 		}
@@ -68,6 +73,8 @@ func run(args []string) error {
 	}
 	flags.Visit(func(setting *flag.Flag) {
 		switch setting.Name {
+		case "etcd-native-kv":
+			config.EtcdNativeKV = *nativeKV
 		case "etcd-leader-read-preference":
 			config.EtcdLeaderReadPreference = *leaderReads
 		case "etcd-leader-write-preference":
@@ -111,11 +118,15 @@ func run(args []string) error {
 		return err
 	}
 	defer ops.CloseOnExit(capture.Close)
+	var authorityTLS *tls.Config
 	if authorityClient != nil {
+		if transport, ok := authorityClient.Transport.(*http.Transport); ok {
+			authorityTLS = transport.TLSClientConfig
+		}
 		authorityClient = capture.Client(authorityClient)
 	}
-	node, err := meshnode.NewWithAuthorityClient(ctx, config, foundation.NodeID(*nodeID), endpoint, *directory,
-		capture.Client(peerClient), authorityClient)
+	node, err := meshnode.NewWithAuthorityClientTLS(ctx, config, foundation.NodeID(*nodeID), endpoint, *directory,
+		capture.Client(peerClient), authorityClient, authorityTLS)
 	if err != nil {
 		return err
 	}

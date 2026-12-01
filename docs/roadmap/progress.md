@@ -2432,3 +2432,18 @@
 | Next Phase | 保持原串行观察，验证 etcd KV 原生协议 |
 
 [容量实测](../benchmark/phase-9-durable-mmo-100k.md#完整观察页的有界并行)
+
+## Phase 9 十万实体 MMO 的原生 etcd KV 传输
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 可选原生精确线性读及原子写事务，缺省保留 JSON |
+| Code Changes | 本地研究分支 `research/durable-mmo-native-etcd-kv`，提交 `ea6ea2d` |
+| Architecture Decisions | 复用现有选路及围栏，调用发出后未知结果禁止跨端点或跨协议重放 |
+| Test Results | 原生与缺省回归、定向竞态、Go vet、工具测试、真实双向 TLS 及丢 ACK、三投票短窗通过 |
+| Benchmark Results | 十分钟 120/120，输入和观察各 600,000 次，应用和 Tick 零错误。三轮超时，最慢 17.424181 Hz。已用两种方式验证 |
+| Known Limitations | 两个边缘 Worker 低于 18 Hz，原生传输仍遇到存储长尾 |
+| Risks | 建档加速单次观测无法分离选举 Leader 差异，跨机容量需另测 |
+| Next Phase | 在最接近通过的运行时采集设备及压力指标，并对照隔离 NOCOW 卷 |
+
+[容量实测](../benchmark/phase-9-durable-mmo-100k.md#原生-etcd-kv-传输)

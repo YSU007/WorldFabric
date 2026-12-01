@@ -1,0 +1,103 @@
+{
+  "platform": "Apple M4 darwin/arm64",
+  "source_commit": "cae4584cac32379ce1308a0ff4715d43438aa6c6",
+  "counts": {
+    "cold-11875": {
+      "before_bytes": 2962465,
+      "after_bytes": 201760,
+      "percent_avoided": "93.18945540284864124977003948"
+    },
+    "moving-1250": {
+      "before_bytes": 1931318,
+      "after_bytes": 1636404,
+      "percent_avoided": "15.27009016640449682548394413"
+    }
+  },
+  "runs": {
+    "BenchmarkWorkTickScratchInventory/cold-11875/owned-2": [
+      {
+        "iterations": 200,
+        "ns": 748089,
+        "allocated_bytes": 2962465,
+        "allocations": 35
+      },
+      {
+        "iterations": 200,
+        "ns": 760536,
+        "allocated_bytes": 2962467,
+        "allocations": 35
+      },
+      {
+        "iterations": 200,
+        "ns": 775761,
+        "allocated_bytes": 2962465,
+        "allocations": 35
+      }
+    ],
+    "BenchmarkWorkTickScratchInventory/cold-11875/borrowed-2": [
+      {
+        "iterations": 200,
+        "ns": 598936,
+        "allocated_bytes": 201760,
+        "allocations": 34
+      },
+      {
+        "iterations": 200,
+        "ns": 612635,
+        "allocated_bytes": 201760,
+        "allocations": 34
+      },
+      {
+        "iterations": 200,
+        "ns": 631336,
+        "allocated_bytes": 201760,
+        "allocations": 34
+      }
+    ],
+    "BenchmarkWorkTickScratchInventory/moving-1250/owned-2": [
+      {
+        "iterations": 200,
+        "ns": 684502,
+        "allocated_bytes": 1931318,
+        "allocations": 10077
+      },
+      {
+        "iterations": 200,
+        "ns": 682933,
+        "allocated_bytes": 1931318,
+        "allocations": 10077
+      },
+      {
+        "iterations": 200,
+        "ns": 681637,
+        "allocated_bytes": 1931317,
+        "allocations": 10077
+      }
+    ],
+    "BenchmarkWorkTickScratchInventory/moving-1250/borrowed-2": [
+      {
+        "iterations": 200,
+        "ns": 653021,
+        "allocated_bytes": 1636405,
+        "allocations": 10076
+      },
+      {
+        "iterations": 200,
+        "ns": 703084,
+        "allocated_bytes": 1636404,
+        "allocations": 10076
+      },
+      {
+        "iterations": 200,
+        "ns": 673760,
+        "allocated_bytes": 1636403,
+        "allocations": 10076
+      }
+    ]
+  },
+  "raw_sha256": {
+    "go-scratch-benchmark.log": "62813ed75e7494eb39c317291642eb688376b5bf45472a999470199af9bc984b",
+    "go-scratch-race.log": "5f259ee05e73d84193be0cf2d056280f8cfa5a6f7c43efb1dcb004f8819ab35d",
+    "go-scratch-race-short.log": "c40e5f316e085595f66c70dfeed1882bf2fc9ec3ee60369966caf5ce660511f6"
+  }
+}

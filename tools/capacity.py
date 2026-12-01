@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 from contextlib import ExitStack, contextmanager
 import json
+import os
 from pathlib import Path
 import secrets
 import shutil
@@ -383,6 +384,40 @@ def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_se
     return endpoints
 
 
+def record_nocow_files(dest, data, wal):
+    evidence = dest / "nocow-files-after.json"
+    try:
+        roots = [data.parent, wal.parent]
+        members = {}
+        for i in range(3):
+            member = f"capacity-{i}"
+            backend_dir = data / member
+            backend = backend_dir / "member/snap/db"
+            journal = wal / member
+            directories = [backend_dir, backend.parent, journal]
+            if not all(path.is_dir() and not path.is_symlink() for path in directories):
+                raise ValueError(f"{member} lacks real backend and WAL directories")
+            segments = sorted(journal.glob("*.wal"))
+            if not segments or not all(file.is_file() and not file.is_symlink() for file in [backend, *segments]):
+                raise ValueError(f"{member} lacks an actual backend file or WAL segment")
+            members[member] = [*directories, backend, *segments]
+        paths = [*roots, *(path for member in members.values() for path in member)]
+        output = subprocess.check_output(["lsattr", "-d", *(str(path) for path in paths)], text=True, timeout=15)
+        observed = {}
+        for line in output.splitlines():
+            flags, path = line.split(maxsplit=1)
+            observed[path] = flags
+        if len(output.splitlines()) != len(paths) or observed.keys() != {str(path) for path in paths}:
+            raise ValueError("lsattr did not identify each requested etcd storage path")
+        result = {"roots": {str(path): observed[str(path)] for path in roots},
+                  "members": {name: {str(path): observed[str(path)] for path in member}
+                              for name, member in members.items()}}
+    except (OSError, subprocess.SubprocessError, ValueError) as error:
+        # Preserve the workload outcome, and let the verifier reject the missing proof.
+        result = {"error": str(error)}
+    evidence.write_text(json.dumps(result, indent=2) + "\n")
+
+
 def run_case(args, scenario, workers, binaries):
     name = f"{scenario}-{workers}"
     dest = args.output / name
@@ -398,6 +433,12 @@ def run_case(args, scenario, workers, binaries):
         worker_ports = ports[2 * args.etcd_members:]
         clients, diagnostics = worker_ports[:workers], worker_ports[workers:]
         data = Path(data_dir)
+        if os.environ.get("DWE_CAPTURE_BTRFS_NOCOW_AFTER") == "1":
+            if args.etcd_members != 3 or wal_dir is None or (data.parent, wal_dir.parent) != (
+                    Path("/bench-data"), Path("/bench-wal")):
+                raise ValueError("NOCOW capture requires the explicit test volume paths and three voters")
+            # Unwind this after stopping etcd, before deleting its temporary files.
+            services.callback(record_nocow_files, dest, data, wal_dir)
         linux_io_ms = getattr(args, "linux_io_sample_ms", 0)
         targets = [] if args.etcd_sample_ms or args.process_sample_ms or linux_io_ms else None
         endpoints = start_etcd(services, binaries["etcd"], data, dest, store_clients, store_peers,

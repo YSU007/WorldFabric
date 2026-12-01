@@ -165,7 +165,9 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
                       durable_event_timer_transfer=False, event_work_marker_watch=False, event_anchored_plans=False,
                       event_deadline_work_index=False,
                       durable_event_timer_activation=False, durable_sticky_ownership=False,
-                      durable_event_timer_target_finalize=False):
+                      durable_event_timer_target_finalize=False, worker_tick_catchup=False):
+    if worker_tick_catchup and not event_deadline_work_index:
+        raise ValueError("--worker-tick-catchup requires --event-deadline-work-index")
     if durable_event_timer_target_finalize and (not durable_event_timer_transfer or
                                                not event_deadline_work_index or durable_sticky_ownership):
         raise ValueError("--durable-event-timer-target-finalize requires --durable-event-timer-transfer and --event-deadline-work-index with spatially coupled ownership")
@@ -212,6 +214,8 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
         args.append("--event-anchored-plans")
     if event_deadline_work_index:
         args.append("--event-deadline-work-index")
+    if worker_tick_catchup:
+        args.append("--worker-tick-catchup")
     if durable_event_timer_target_finalize:
         args.append("--durable-event-timer-target-finalize")
     if durable_sticky_ownership:
@@ -395,7 +399,7 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
              event_work_marker_departures=False, event_timer_work_cache=False, event_settled_work_cache=False,
              durable_event_timer_transfer=False, etcd_leader_read_preference=False, event_work_marker_watch=False,
              event_anchored_plans=False, durable_motion_ack_velocity=False, event_deadline_work_index=False,
-             durable_event_timer_target_finalize=False,
+             durable_event_timer_target_finalize=False, worker_tick_catchup=False,
              durable_event_timer_activation=False, durable_sticky_ownership=False, sticky_motion_marker_delta=False,
              sticky_motion_marker_prefetch=False, sticky_motion_base_hints=False,
              sticky_motion_compact_read_fusion=False, sticky_motion_prelock_read=False, sticky_motion_page_guards=False,
@@ -433,6 +437,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
     if event_deadline_work_index and (mode != "durable-slg" or
                                       not event_settled_work_cache or not event_work_marker_delta):
         raise ValueError("--event-deadline-work-index requires durable-slg, --event-settled-work-cache and --event-work-marker-delta")
+    if worker_tick_catchup and (mode != "durable-slg" or not event_deadline_work_index):
+        raise ValueError("--worker-tick-catchup requires durable-slg and --event-deadline-work-index")
     if durable_event_timer_target_finalize and (not durable_event_timer_transfer or
                                                not event_deadline_work_index or durable_sticky_ownership):
         raise ValueError("--durable-event-timer-target-finalize requires --durable-event-timer-transfer and --event-deadline-work-index with spatially coupled ownership")
@@ -471,6 +477,7 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                                  event_work_marker_watch=event_work_marker_watch,
                                  event_anchored_plans=event_anchored_plans,
                                  event_deadline_work_index=event_deadline_work_index,
+                                 worker_tick_catchup=worker_tick_catchup,
                                  durable_event_timer_activation=durable_event_timer_activation,
                                  durable_event_timer_target_finalize=durable_event_timer_target_finalize,
                                  durable_sticky_ownership=durable_sticky_ownership)
@@ -557,6 +564,8 @@ def main():
                         help="reuse verified settled rows for durable-slg with --event-timer-work-cache")
     parser.add_argument("--event-deadline-work-index", action="store_true",
                         help="enable the persistent deadline index for durable-slg with --event-settled-work-cache")
+    parser.add_argument("--worker-tick-catchup", action="store_true",
+                        help="retain up to two older Tick deadlines on the single V5 SLG cadence")
     parser.add_argument("--event-work-marker-watch", action="store_true",
                         help="prove revisioned SLG marker inventory from an etcd Watch")
     parser.add_argument("--durable-event-timer-transfer", action="store_true",
@@ -643,6 +652,8 @@ def main():
     if args.event_deadline_work_index and (not args.slg_size or
                                             not args.event_settled_work_cache or not args.event_work_marker_delta):
         parser.error("--event-deadline-work-index requires durable-slg, --event-settled-work-cache and --event-work-marker-delta")
+    if args.worker_tick_catchup and (args.mode != "durable-slg" or not args.event_deadline_work_index):
+        parser.error("--worker-tick-catchup requires durable-slg and --event-deadline-work-index")
     if args.durable_event_timer_transfer and not args.slg_size:
         parser.error("--durable-event-timer-transfer requires durable-slg")
     if args.durable_event_timer_target_finalize and (not args.durable_event_timer_transfer or
@@ -688,6 +699,7 @@ def main():
                  event_anchored_plans=args.event_anchored_plans,
                  durable_motion_ack_velocity=args.durable_motion_ack_velocity,
                  event_deadline_work_index=args.event_deadline_work_index,
+                 worker_tick_catchup=args.worker_tick_catchup,
                  durable_event_timer_activation=args.durable_event_timer_activation,
                  durable_event_timer_target_finalize=args.durable_event_timer_target_finalize,
                  durable_sticky_ownership=args.durable_sticky_ownership,

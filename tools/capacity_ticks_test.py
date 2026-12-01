@@ -131,6 +131,15 @@ dwe_world_tick_failures_total_labeled{cause="unknown"} 5
         self.assertEqual(_worker_metrics(body + (name + b"2\n") * 2)["timer_target_finalize"],
                          {"target_applied": None})
 
+    def test_worker_tick_catchup_parses_counters_and_bound(self):
+        body = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        retained = b'dwe_world_tick_catchup_deadlines_total{outcome="retained"} 9007199254740993\n'
+        skipped = b'dwe_world_tick_catchup_deadlines_total{outcome="skipped"} 4\n'
+        bound = b"dwe_world_tick_catchup_max_retained 2\n"
+        self.assertNotIn("worker_tick_catchup", _worker_metrics(body))
+        self.assertEqual(_worker_metrics(body + retained + skipped + bound)["worker_tick_catchup"],
+                         {"max_retained": 2, "retained": 9007199254740993, "skipped": 4})
+
     def test_motion_lock_parser_is_optional_and_requires_both_counters(self):
         tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
         self.assertEqual(_worker_metrics(tick), {"attempts": 20, "failures": 1})

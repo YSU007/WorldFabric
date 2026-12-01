@@ -10,7 +10,7 @@ from pathlib import Path
 import verify_wal_media as wal
 from wal_media_experiment import (MAX_SLG_WORK_CACHE_ROWS, SLG_CAMERAS, SLG_DURATION, SLG_ROUND_INTERVAL,
                                    SLG_SIZES, SLG_WORKERS, slg_capacity_args)
-from worker_cadence import DEADLINE_INDEX_KINDS, TIMER_TARGET_FINALIZE_KINDS
+from worker_cadence import DEADLINE_INDEX_KINDS, TICK_CATCHUP_OUTCOMES, TIMER_TARGET_FINALIZE_KINDS
 from workload_schedule import summarize_bot_schedule
 
 
@@ -263,13 +263,37 @@ def check_timer_target_finalize(capacity, start, end, workers, enabled):
     return {'enabled': enabled, 'workers': stats, 'issues': issues}
 
 
+def check_worker_tick_catchup(capacity, start, end, workers, enabled):
+    by_worker = defaultdict(list)
+    for row in wal.rows(capacity / 'worker-ticks.jsonl'):
+        if wal.in_window(row, start, end):
+            by_worker[row['worker']].append(row.get('worker_tick_catchup'))
+    wal.require(set(by_worker) == set(workers), 'Tick catch-up evidence covers a different Worker set')
+    stats = {}
+    expected = {*TICK_CATCHUP_OUTCOMES, 'max_retained'}
+    for worker, observations in by_worker.items():
+        if not enabled:
+            wal.require(all(row is None for row in observations), f'{worker}: catch-up metrics in the control arm')
+            continue
+        wal.require(len(observations) >= 2 and all(isinstance(row, dict) and set(row) == expected for row in observations),
+                    f'{worker}: absent or incomplete Tick catch-up metrics')
+        wal.require(all(type(n) is int and n >= 0 for row in observations for n in row.values()),
+                    f'{worker}: invalid Tick catch-up metrics')
+        wal.require(all(row['max_retained'] == 2 for row in observations), f'{worker}: Tick catch-up bound must be two')
+        stats[worker] = {'max_retained': 2, **{
+            outcome: wal.delta([row[outcome] for row in observations], f'{worker} Tick catch-up {outcome}')
+            for outcome in TICK_CATCHUP_OUTCOMES
+        }}
+    return {'enabled': enabled, 'workers': stats}
+
+
 def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=0, event_work_marker_delta=False,
                       troop_parallelism=0, event_work_marker_departures=False, *, event_timer_work_cache=False,
                       event_settled_work_cache=False, durable_event_timer_transfer=False,
                       event_work_marker_watch=False, event_anchored_plans=False,
                       event_deadline_work_index=False,
                       durable_event_timer_activation=False, durable_sticky_ownership=False,
-                      durable_event_timer_target_finalize=False):
+                      durable_event_timer_target_finalize=False, worker_tick_catchup=False):
     layout = wal.read(capacity / 'etcd-layout.json')
     membership = wal.check_cluster(capacity, layout, False)
     mounts, command = wal.check_mounts(trial, 'A1', layout, membership, build)
@@ -285,6 +309,7 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
                                  event_work_marker_watch=event_work_marker_watch,
                                  event_anchored_plans=event_anchored_plans,
                                  event_deadline_work_index=event_deadline_work_index,
+                                 worker_tick_catchup=worker_tick_catchup,
                                  durable_event_timer_activation=durable_event_timer_activation,
                                  durable_event_timer_target_finalize=durable_event_timer_target_finalize,
                                  durable_sticky_ownership=durable_sticky_ownership)
@@ -302,7 +327,7 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                  durable_event_timer_transfer=False, event_work_marker_watch=False, event_anchored_plans=False,
                  event_deadline_work_index=False,
                  durable_event_timer_activation=False, durable_sticky_ownership=False,
-                 durable_event_timer_target_finalize=False):
+                 durable_event_timer_target_finalize=False, worker_tick_catchup=False):
     trial = root / 'A1'
     capacity = trial / 'capacity' / f'slg-{SLG_WORKERS}'
     result = {'size': size, 'raw_evidence': str(trial), 'issues': []}
@@ -329,6 +354,8 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
             result['issues'].append('reported event settled work cache setting differs from the verified offer')
         if run.get('event_deadline_work_index', False) is not event_deadline_work_index:
             result['issues'].append('SLG event deadline work index differs from the verified offer')
+        if run.get('worker_tick_catchup', False) is not worker_tick_catchup:
+            result['issues'].append('SLG Worker Tick catch-up differs from the verified offer')
         if run.get('event_work_marker_watch', False) is not event_work_marker_watch:
             result['issues'].append('SLG event work Watch differs from the verified offer')
         if run.get('durable_event_timer_transfer', False) is not durable_event_timer_transfer:
@@ -361,6 +388,8 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                     capacity, start, end, cadence['workers'], durable_event_timer_target_finalize))
                 if target_finalize is not None:
                     result['issues'].extend(target_finalize['issues'])
+                capture('worker_tick_catchup', lambda: check_worker_tick_catchup(
+                    capacity, start, end, cadence['workers'], worker_tick_catchup))
             if build is not None:
                 capture('storage', lambda: check_slg_storage(trial, capacity, build, size, start, end,
                                                             run.get('work_cache_rows', 0),
@@ -372,6 +401,7 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                                                             event_work_marker_watch=event_work_marker_watch,
                                                             event_anchored_plans=event_anchored_plans,
                                                             event_deadline_work_index=event_deadline_work_index,
+                                                            worker_tick_catchup=worker_tick_catchup,
                                                             durable_event_timer_activation=durable_event_timer_activation,
                                                             durable_event_timer_target_finalize=durable_event_timer_target_finalize,
                                                             durable_sticky_ownership=durable_sticky_ownership))
@@ -394,6 +424,8 @@ def main():
                         help='require the settled cache in the report and recorded command')
     parser.add_argument('--event-deadline-work-index', action='store_true',
                         help='require the deadline index in the report and recorded command')
+    parser.add_argument('--worker-tick-catchup', action='store_true',
+                        help='require bounded Tick catch-up in the report, command and per-Worker metrics')
     parser.add_argument('--event-work-marker-watch', action='store_true',
                         help='require the Watch setting in the report and fixture command')
     parser.add_argument('--durable-event-timer-transfer', action='store_true',
@@ -411,6 +443,8 @@ def main():
         parser.error('--event-settled-work-cache requires --event-timer-work-cache')
     if args.event_deadline_work_index and not args.event_settled_work_cache:
         parser.error('--event-deadline-work-index requires --event-settled-work-cache')
+    if args.worker_tick_catchup and not args.event_deadline_work_index:
+        parser.error('--worker-tick-catchup requires --event-deadline-work-index')
     if args.durable_event_timer_target_finalize and (not args.durable_event_timer_transfer or
                                                not args.event_deadline_work_index or args.durable_sticky_ownership):
         parser.error("--durable-event-timer-target-finalize requires --durable-event-timer-transfer and --event-deadline-work-index with spatially coupled ownership")
@@ -425,6 +459,7 @@ def main():
                               event_work_marker_watch=args.event_work_marker_watch,
                               event_anchored_plans=args.event_anchored_plans,
                               event_deadline_work_index=args.event_deadline_work_index,
+                              worker_tick_catchup=args.worker_tick_catchup,
                               durable_event_timer_activation=args.durable_event_timer_activation,
                               durable_event_timer_target_finalize=args.durable_event_timer_target_finalize,
                               durable_sticky_ownership=args.durable_sticky_ownership)

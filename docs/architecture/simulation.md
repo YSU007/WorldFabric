@@ -40,6 +40,12 @@ mesh 的 `simulation_mode` 接受 `fixed`、`event`、`hybrid`。省略时，本
 
 共享轮次单独计数，同时计入两个逻辑节拍。采样或发布报错时，两个节拍都记录失败。独立到期的事件仍单独轮询。适用范围和同机观察见[容量验收](../benchmark/phase-9-shared-hybrid-sampling.md)。
 
+## V5 EventDriven 节拍追赶
+
+持久化 V5 EventDriven Worker 可以设置 `worker_tick_catchup: true`。调度器沿用启动时的绝对相位。每次取出一个到期截止，最多保留当前最新截止之前的两个旧截止，额外的截止从最旧开始丢弃。每个取出的截止串行执行完整 Tick。计时器到期检查使用该轮开始采样时的实际时间，丢弃 Tick 截止不会删除持久计时器。保留与丢弃的截止单独计数。原 Tick 计数仍取自每轮实际结果。
+
+SLG 容量试验在执行和核验命令中同时追加 `--worker-tick-catchup`。核验读取各 Worker 的保留上限与计数，成功 Tick 门槛保持每秒 18 次，采样覆盖率门槛保持 80%。 [定向测试](../benchmark/phase-9-slg-worker-tick-catchup.txt)
+
 ## 速度碰撞
 
 进程内 Space 可以配置 `world.SpaceConfig.MotionConstraint`。策略检查当前点到候选点的整条二维线段，在 Space 写入边界内运行。实现须可重复、保持只读并避免在回调中访问同一 Space。持久 Worker 的配置使用 `motion_barriers`，为整个 Space 选定同一组静态矩形。

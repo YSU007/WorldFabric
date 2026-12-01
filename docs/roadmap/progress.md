@@ -2531,3 +2531,16 @@
 | Known Limitations | Chunk 接口提交单个 Chunk 的模拟状态。跨集群恢复使用现有离线切换流程。 |
 | Risks | 真实物理故障域及 Gateway 入口恢复受部署布局约束。 |
 | Next Phase | 空间跟随 SLG 的到期调度与目标部署验收继续。 |
+
+### Phase 9 · 本机空间跟随 SLG 容量通过
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 110,000 实体的空间跟随 SLG 在本机普通持久卷通过严格固定供给。 |
+| Code Changes | V5 可选目标提交、投影分页和有界追赶，加入原 MigrationID 的一次超时重试。公开 Profile 读取使用分离的公开快照。 |
+| Architecture Decisions | 目标事务和源回执确认保持独立。重发复用原准备修订、Epoch、Fence 与业务摘要。确认发现回迁新 Epoch 时，后续 Tick 重新采样。 |
+| Test Results | 全库短竞态、静态检查、工具测试及原生多进程回归通过。注入首个目标调用超时，真实存储仍只有一条回执。 [组合回归](../benchmark/phase-9-slg-release-composed-test.txt) |
+| Benchmark Results | 3/3 轮，最慢 Worker 19.542804 Hz，最大启动延迟 27.938110 ms。应用和 Tick 错误及超时隙均为零。已用两种方式验证。 [正式复测](../benchmark/phase-9-event-ready-batch.md#mac-空间跟随-slg-标准档通过) |
+| Known Limitations | 容量证据绑定研究构建和本机物理故障域。正式窗口没有触发重试。 |
+| Risks | 物理部署的存储尾部、LAN、法定人数和可用入口各需验证。 |
+| Next Phase | 以主线构建复跑容量，并继续实际部署验收。 |

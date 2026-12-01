@@ -1,0 +1,142 @@
+{
+  "fixture_commit": "86c05d1ffd03104a615ac13ad5109169cf4550b6",
+  "strict_passed": false,
+  "strict_initial_verifier_issues": [
+    "a Worker restarted, changed ownership or lacks owned cleanup"
+  ],
+  "underlying_error": "Mac/Windows Bot clock skew could not be bounded within 250 ms",
+  "after_evidence_present": false,
+  "normalized_bot_report_bytes": 0,
+  "raw_bot_workload": {
+    "git_commit": "78b0793e40205ce2f96eb0ec6789c062f1a32f07",
+    "git_modified": false,
+    "duration_ns": 600000000000,
+    "start_unix_ns": 1796163684874770000,
+    "end_unix_ns": 1796164284874770000,
+    "entities": 100000,
+    "movers": 10000,
+    "observers": 10000,
+    "rounds_completed": 120,
+    "schedule": {
+      "started": 120,
+      "missed": 0,
+      "interrupted": 0,
+      "overran_slot": 0
+    },
+    "maximum_start_lag_ns": 2137375,
+    "operations": {
+      "input": {
+        "attempts": 1200000,
+        "errors": 0
+      },
+      "observation_frame": {
+        "attempts": 120,
+        "errors": 0
+      },
+      "observe": {
+        "attempts": 1200000,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 120,
+        "errors": 0
+      }
+    },
+    "phase_latency_ns": {
+      "input": {
+        "p50": 2487836916,
+        "p95": 3743348458,
+        "p99": 3910841042,
+        "p99_9": 4007267333,
+        "max": 4007267333
+      },
+      "observe": {
+        "p50": 505154792,
+        "p95": 852642625,
+        "p99": 1065504000,
+        "p99_9": 1178925250,
+        "max": 1178925250
+      }
+    }
+  },
+  "raw_windows_controller_tick_stream": {
+    "clock_mapping": "nominal original workload marker; final cross-host bound missing",
+    "minimum_hz": "19.19611252358224764399536467",
+    "tick_failures": 0,
+    "scrape_errors": 0,
+    "maximum_gap_ns": 591734850,
+    "workers": {
+      "node-0": {
+        "samples": 2310,
+        "span_ns": 599548475550,
+        "tick_failures": 0,
+        "successful_hz": "19.19611252358224764399536467",
+        "max_sampling_gap_ns": 413631850
+      },
+      "node-1": {
+        "samples": 2310,
+        "span_ns": 599548094050,
+        "tick_failures": 0,
+        "successful_hz": "19.35624533739604838628708505",
+        "max_sampling_gap_ns": 569048700
+      },
+      "node-2": {
+        "samples": 2310,
+        "span_ns": 599548056300,
+        "tick_failures": 0,
+        "successful_hz": "19.58808785483506537055551789",
+        "max_sampling_gap_ns": 568712650
+      },
+      "node-3": {
+        "samples": 2310,
+        "span_ns": 599548925200,
+        "tick_failures": 0,
+        "successful_hz": "19.64476876690429600323133062",
+        "max_sampling_gap_ns": 568379350
+      },
+      "node-4": {
+        "samples": 2310,
+        "span_ns": 599550355550,
+        "tick_failures": 0,
+        "successful_hz": "19.57133356919748056348225445",
+        "max_sampling_gap_ns": 591734850
+      },
+      "node-5": {
+        "samples": 2310,
+        "span_ns": 599550775200,
+        "tick_failures": 0,
+        "successful_hz": "19.61802150297678407538484657",
+        "max_sampling_gap_ns": 590985000
+      },
+      "node-6": {
+        "samples": 2310,
+        "span_ns": 599550685050,
+        "tick_failures": 0,
+        "successful_hz": "19.33614669964590677603463110",
+        "max_sampling_gap_ns": 590562500
+      },
+      "node-7": {
+        "samples": 2310,
+        "span_ns": 599550457350,
+        "tick_failures": 0,
+        "successful_hz": "19.33948987588075267440207549",
+        "max_sampling_gap_ns": 590953550
+      }
+    }
+  },
+  "raw_sha256": {
+    "bot-report.raw.json": "ab578a3f5f2d92f573b4e19ccbe1a79bc73975331eb6508196b492d4f9995680",
+    "worker-ticks.jsonl": "80e918557ea66f8e7861cd21824bd6d5017e9d95f2cfe077b9bb0a20e68d519f",
+    "split-mac.json": "9a31b6e876ac70af1d96d3e0659fb8b42a84617bc0ba2563ebaa1cec6c92d4ce",
+    "split-windows.json": "67e16a8c364d759f653c3276607a9d978418bf86c17e433fd9bebdeab5a5cb32"
+  },
+  "separate_post_run_clock_diagnostic": {
+    "probe_count": 8,
+    "mac_minus_windows_intersection_ns": [
+      271660800,
+      272342300
+    ],
+    "usable_for_retroactive_certification": false
+  },
+  "clock_fixture_candidate": "1b68b1751d28fa144785ff9103bf7f49a216237a"
+}

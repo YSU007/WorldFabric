@@ -2797,3 +2797,17 @@
 | Known Limitations | 两组各一轮，Leader 不同。 |
 | Risks | 更短后台作业耗时与更高前台事务尾延迟同现。 |
 | Next Phase | 恢复 10 ms，仅验证守卫路由缓存变更。 |
+
+
+### Phase 9 · 路由缓存扩容与时钟证据
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 16K 缓存 Bot 与原 10 ms、gRPC Worker、同步 H/I 持久布局完成实际 600 秒负载。 |
+| Code Changes | 16K 缓存及回归已合入主线，研究夹具单独修复收尾时钟探测及原始证据保留。 |
+| Architecture Decisions | 使用原固定供给时钟和相同 250 ms 跨机时差上限。 |
+| Test Results | 实机冒烟通过。正式时钟及收尾证据未完成。 |
+| Benchmark Results | 原始 Bot 帧完成 120/120 轮，输入和观察各 1,200,000 次，零错误，零超时隙。原始 Tick 最慢 19.196113 Hz。数据已用两种方式验证。 [未完整验收的证据](../benchmark/phase-9-native-split-route-hints16k-incomplete.json) |
+| Known Limitations | 原始 Tick 可复算，但缺少正式时差界定、收尾进程和资源完整证明。 |
+| Risks | 物理时钟漂移会阻止跨机证据封存。 |
+| Next Phase | 恢复两机正常时间同步，以修正后的夹具复跑同一负载。 |

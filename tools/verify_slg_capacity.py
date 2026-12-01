@@ -10,7 +10,7 @@ from pathlib import Path
 import verify_wal_media as wal
 from wal_media_experiment import (MAX_SLG_WORK_CACHE_ROWS, SLG_CAMERAS, SLG_DURATION, SLG_ROUND_INTERVAL,
                                    SLG_SIZES, SLG_WORKERS, slg_capacity_args)
-from worker_cadence import DEADLINE_INDEX_KINDS
+from worker_cadence import DEADLINE_INDEX_KINDS, DUE_READY_OUTCOMES, DUE_READY_WIDTHS
 from workload_schedule import summarize_bot_schedule
 
 
@@ -235,12 +235,60 @@ def check_deadline_index(capacity, start, end, workers, enabled):
     return {'enabled': enabled, 'workers': stats, 'issues': issues}
 
 
+def check_due_ready_batch(capacity, start, end, workers, enabled):
+    widths = tuple(f'{stage}_{width}' for width in DUE_READY_WIDTHS for stage in ('attempted', 'acknowledged'))
+    metrics = {'due_ready_widths': widths, 'due_ready_results': DUE_READY_OUTCOMES,
+               'due_ready_formation': ('count', 'sum_seconds')}
+    by_worker = defaultdict(list)
+    for row in wal.rows(capacity / 'worker-ticks.jsonl'):
+        if wal.in_window(row, start, end):
+            by_worker[row['worker']].append(row)
+    wal.require(set(by_worker) == set(workers), 'Ready batch evidence covers a different Worker set')
+    stats = {}
+    for worker, samples in by_worker.items():
+        if not enabled:
+            wal.require(not any(key in row for row in samples for key in metrics),
+                        f'{worker}: Ready batch metrics present in the control arm')
+            continue
+        wal.require(len(samples) >= 2, f'{worker}: missing Ready batch observations')
+        series = defaultdict(list)
+        for sample in samples:
+            for metric, names in metrics.items():
+                points = sample.get(metric)
+                wal.require(isinstance(points, dict) and set(points) == set(names),
+                            f'{worker}: incomplete {metric} counters')
+                for name, counter in points.items():
+                    if name == 'sum_seconds':
+                        series[name].append(wal.decimal(counter))
+                    else:
+                        wal.require(type(counter) is int and counter >= 0, f'{worker}: invalid {name} counter')
+                        series[name].append(counter)
+        delta = {name: wal.delta(counters, f'{worker} Ready batch {name}') for name, counters in series.items()}
+        attempts = {width: delta[f'attempted_{width}'] for width in DUE_READY_WIDTHS}
+        acks = {width: delta[f'acknowledged_{width}'] for width in DUE_READY_WIDTHS}
+        results = {name: delta[name] for name in DUE_READY_OUTCOMES}
+        wal.require(sum(attempts.values()) == sum(results.values()) == delta['count'] and
+                    sum(acks.values()) == results['acknowledged'] and not acks[1] and
+                    all(acks[width] <= attempts[width] for width in DUE_READY_WIDTHS),
+                    f'{worker}: inconsistent Ready batch counters')
+        stats[worker] = {
+            'covered_ns': workers[worker]['covered_ns'],
+            'attempts_by_width': attempts, 'acknowledged_by_width': acks, 'results': results,
+            'acknowledged_entities': sum(width * count for width, count in acks.items()),
+            'formations': delta['count'], 'formation_seconds': delta['sum_seconds'],
+        }
+        if delta['count']:
+            stats[worker]['mean_formation_seconds'] = wal.checked_ratio(delta['sum_seconds'], delta['count'])
+    return {'enabled': enabled, 'workers': stats}
+
+
 def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=0, event_work_marker_delta=False,
                       troop_parallelism=0, event_work_marker_departures=False, *, event_timer_work_cache=False,
                       event_settled_work_cache=False, durable_event_timer_transfer=False,
                       event_work_marker_watch=False, event_anchored_plans=False,
                       event_deadline_work_index=False,
-                      durable_event_timer_activation=False, durable_sticky_ownership=False):
+                      durable_event_timer_activation=False, durable_sticky_ownership=False,
+                      durable_event_timer_ready_batch=False):
     layout = wal.read(capacity / 'etcd-layout.json')
     membership = wal.check_cluster(capacity, layout, False)
     mounts, command = wal.check_mounts(trial, 'A1', layout, membership, build)
@@ -257,6 +305,7 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
                                  event_anchored_plans=event_anchored_plans,
                                  event_deadline_work_index=event_deadline_work_index,
                                  durable_event_timer_activation=durable_event_timer_activation,
+                                 durable_event_timer_ready_batch=durable_event_timer_ready_batch,
                                  durable_sticky_ownership=durable_sticky_ownership)
     if 'auto_compaction' in layout:
         expected.extend(('--etcd-retention-seconds', str(layout['auto_compaction']['retention_seconds'])))
@@ -271,7 +320,8 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
 def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=False, event_settled_work_cache=False,
                  durable_event_timer_transfer=False, event_work_marker_watch=False, event_anchored_plans=False,
                  event_deadline_work_index=False,
-                 durable_event_timer_activation=False, durable_sticky_ownership=False):
+                 durable_event_timer_activation=False, durable_sticky_ownership=False,
+                 durable_event_timer_ready_batch=False):
     trial = root / 'A1'
     capacity = trial / 'capacity' / f'slg-{SLG_WORKERS}'
     result = {'size': size, 'raw_evidence': str(trial), 'issues': []}
@@ -302,6 +352,8 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
             result['issues'].append('SLG event work Watch differs from the verified offer')
         if run.get('durable_event_timer_transfer', False) is not durable_event_timer_transfer:
             result['issues'].append('SLG durable due timer transfer differs from the verified offer')
+        if run.get('durable_event_timer_ready_batch', False) is not durable_event_timer_ready_batch:
+            result['issues'].append('SLG durable Ready batching differs from the verified offer')
         if run.get('durable_event_timer_activation', False) is not durable_event_timer_activation:
             result['issues'].append('SLG read-only timer activation differs from the verified offer')
         if run.get('durable_sticky_ownership', False) is not durable_sticky_ownership:
@@ -324,6 +376,8 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                     capacity, start, end, cadence['workers'], event_deadline_work_index))
                 if deadline_index is not None:
                     result['issues'].extend(deadline_index['issues'])
+                capture('due_ready_batch', lambda: check_due_ready_batch(
+                    capacity, start, end, cadence['workers'], durable_event_timer_ready_batch))
             if build is not None:
                 capture('storage', lambda: check_slg_storage(trial, capacity, build, size, start, end,
                                                             run.get('work_cache_rows', 0),
@@ -336,6 +390,7 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                                                             event_anchored_plans=event_anchored_plans,
                                                             event_deadline_work_index=event_deadline_work_index,
                                                             durable_event_timer_activation=durable_event_timer_activation,
+                                                            durable_event_timer_ready_batch=durable_event_timer_ready_batch,
                                                             durable_sticky_ownership=durable_sticky_ownership))
         else:
             result['issues'].append('the Bot did not start a measurable workload')
@@ -360,6 +415,8 @@ def main():
                         help='require the Watch setting in the report and fixture command')
     parser.add_argument('--durable-event-timer-transfer', action='store_true',
                         help='require direct due timer transfers in the experiment command and Worker settings')
+    parser.add_argument("--durable-event-timer-ready-batch", action="store_true",
+                        help="batch the Ready stage of due timer transfers; requires --durable-event-timer-transfer")
     parser.add_argument('--durable-event-timer-activation', action='store_true',
                         help='require read-only activation in the offer and recorded report')
     parser.add_argument('--durable-sticky-ownership', action='store_true',
@@ -371,6 +428,8 @@ def main():
         parser.error('--event-settled-work-cache requires --event-timer-work-cache')
     if args.event_deadline_work_index and not args.event_settled_work_cache:
         parser.error('--event-deadline-work-index requires --event-settled-work-cache')
+    if args.durable_event_timer_ready_batch and not args.durable_event_timer_transfer:
+        parser.error("--durable-event-timer-ready-batch requires --durable-event-timer-transfer")
     if args.durable_event_timer_activation and not args.durable_event_timer_transfer:
         parser.error('--durable-event-timer-activation requires --durable-event-timer-transfer')
     with localcontext() as exact:
@@ -383,6 +442,7 @@ def main():
                               event_anchored_plans=args.event_anchored_plans,
                               event_deadline_work_index=args.event_deadline_work_index,
                               durable_event_timer_activation=args.durable_event_timer_activation,
+                              durable_event_timer_ready_batch=args.durable_event_timer_ready_batch,
                               durable_sticky_ownership=args.durable_sticky_ownership)
     with args.output.open('x') as stream:
         json.dump(result, stream, indent=2, default=str)

@@ -218,6 +218,8 @@ def mesh_config(count, scenario, args):
         config["durable_event_timer_transfer"] = True
         if getattr(args, "durable_event_timer_activation", False):
             config["durable_event_timer_activation"] = True
+        if getattr(args, "durable_event_timer_ready_batch", False):
+            config["durable_event_timer_ready_batch"] = True
     if scenario == "slg" and getattr(args, "event_anchored_plans", False):
         config["event_anchored_plans"] = True
     return config
@@ -437,6 +439,8 @@ def run_case(args, scenario, workers, binaries):
                     report["durable_event_timer_transfer"] = True
                     if settings.get("durable_event_timer_activation"):
                         report["durable_event_timer_activation"] = True
+                    if settings.get("durable_event_timer_ready_batch"):
+                        report["durable_event_timer_ready_batch"] = True
                 if settings.get("etcd_leader_read_preference"):
                     report["etcd_leader_read_preference"] = True
                 if settings.get("event_anchored_plans"):
@@ -580,6 +584,8 @@ def main():
                         help="use proved Watch inventory with existing SLG marker fallback")
     parser.add_argument("--durable-event-timer-transfer", action="store_true",
                         help="seal due timer handoffs directly in Transferring for durable SLG Workers")
+    parser.add_argument("--durable-event-timer-ready-batch", action="store_true",
+                        help="batch the Ready stage of due timer transfers; requires --durable-event-timer-transfer")
     parser.add_argument("--durable-event-timer-activation", action="store_true",
                         help="publish due timer handoffs without the forwarding write")
     parser.add_argument("--event-anchored-plans", action="store_true",
@@ -649,6 +655,8 @@ def main():
         parser.error("--durable-target-commit requires --durable-handoff-batch")
     if args.durable_event_timer_transfer and "slg" not in args.scenarios:
         parser.error("--durable-event-timer-transfer requires an SLG scenario")
+    if args.durable_event_timer_ready_batch and not args.durable_event_timer_transfer:
+        parser.error("--durable-event-timer-ready-batch requires --durable-event-timer-transfer")
     if args.durable_event_timer_activation and not args.durable_event_timer_transfer:
         parser.error("--durable-event-timer-activation requires --durable-event-timer-transfer")
     if args.event_anchored_plans and "slg" not in args.scenarios:

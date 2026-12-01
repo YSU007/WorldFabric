@@ -93,6 +93,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	if n.config.DurableHandoffBatch {
 		c.writeHandoffBatchStageMetrics(out)
 	}
+	if n.config.DurableEventTimerReadyBatch {
+		c.dueReadyBatch.writeMetrics(out)
+	}
 	if n.config.EventAnchoredPlans {
 		fmt.Fprintf(out, "# HELP dwe_world_anchored_plans_total Anchored plan storage attempts by outcome.\n# TYPE dwe_world_anchored_plans_total counter\n"+
 			"dwe_world_anchored_plans_total{outcome=\"committed\"} %d\ndwe_world_anchored_plans_total{outcome=\"replayed\"} %d\n"+

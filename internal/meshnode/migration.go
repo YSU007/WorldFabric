@@ -80,7 +80,7 @@ func (n *Node) driveMigration(ctx context.Context, record authority.Record) (aut
 		case authority.Frozen:
 			step = authority.Transferring
 		case authority.Transferring:
-			err := n.askReady(ctx, entityID, m)
+			err := n.askTickReady(ctx, record)
 			var advanceErr error
 			if err == nil {
 				// A Ready ACK permits an attempt, but the canonical stage and

@@ -100,8 +100,8 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                 self.assertFalse(output.exists())
 
     def test_flags_reach_only_the_slg_bot_and_worker(self):
-        for enabled in (False, True):
-            with self.subTest(enabled=enabled), TemporaryDirectory() as tmp:
+        for enabled, ready in ((False, False), (True, False), (True, True)):
+            with self.subTest(enabled=enabled, ready=ready), TemporaryDirectory() as tmp:
                 commands = []
                 configs = []
                 output = Path(tmp) / "out"
@@ -109,6 +109,8 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                 if enabled:
                     args.extend(("--slg-chunk-coverage", "--durable-event-timer-transfer",
                                  "--durable-event-timer-activation"))
+                if ready:
+                    args.append("--durable-event-timer-ready-batch")
 
                 @contextmanager
                 def worker(command, _log):
@@ -141,11 +143,14 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                 activation = "durable_event_timer_activation"
                 self.assertNotIn(activation, configs[0])
                 self.assertEqual(activation in configs[1], enabled)
+                self.assertNotIn("durable_event_timer_ready_batch", configs[0])
+                self.assertEqual("durable_event_timer_ready_batch" in configs[1], ready)
                 mmo = (output / "mmo-1" / "report.json").read_text()
                 slg = (output / "slg-1" / "report.json").read_text()
                 self.assertEqual(mmo, "{}\n")
                 if enabled:
-                    self.assertEqual(json.loads(slg), {flag: True, activation: True})
+                    self.assertEqual(json.loads(slg), {flag: True, activation: True,
+                                                       **({"durable_event_timer_ready_batch": True} if ready else {})})
                 else:
                     self.assertEqual(slg, "{}\n")
 

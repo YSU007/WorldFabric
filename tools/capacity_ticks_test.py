@@ -256,6 +256,24 @@ dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 2
             "settled_rows_cached": 8, "settled_rows_reused": 9007199254740997,
         })
 
+    def test_due_ready_optional_width_and_wait_samples(self):
+        from worker_cadence import _worker_metrics
+
+        tick = b"dwe_world_ticks_total 4\ndwe_world_tick_failures_total 0\n"
+        self.assertNotIn("due_ready_widths", _worker_metrics(tick))
+        sample = _worker_metrics(tick + (
+            b'dwe_world_due_ready_cohort_width_total{stage="attempted",width="4"} 9\n'
+            b'dwe_world_due_ready_cohort_width_total{stage="acknowledged",width="4"} 7\n'
+            b'dwe_world_due_ready_cohort_width_total{stage="attempted",width="12"} 1\n'
+            b'dwe_world_due_ready_cohort_width_total{stage="attempted",width="13"} 999\n'
+            b'dwe_world_due_ready_cohort_result_total{outcome="reconcile"} 2\n'
+            b'dwe_world_due_ready_formation_seconds_sum 0.0042\n'
+            b'dwe_world_due_ready_formation_seconds_count 10\n'
+        ))
+        self.assertEqual(sample["due_ready_widths"], {"attempted_4": 9, "acknowledged_4": 7, "attempted_12": 1})
+        self.assertEqual(sample["due_ready_results"], {"reconcile": 2})
+        self.assertEqual(sample["due_ready_formation"], {"sum_seconds": 0.0042, "count": 10})
+
     def test_event_work_marker_transport_counters(self):
         tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
         self.assertNotIn("work_tick_marker_delta", _worker_metrics(tick))

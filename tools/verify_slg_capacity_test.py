@@ -117,6 +117,11 @@ class SLGCapacityTest(unittest.TestCase):
                 self.assertNotIn('--parallelism', args)
                 self.assertEqual(driver.slg_capacity_args(size, durable_event_timer_transfer=True),
                                  [*args, '--durable-event-timer-transfer'])
+                self.assertEqual(driver.slg_capacity_args(size, durable_event_timer_transfer=True,
+                                                         durable_event_timer_ready_batch=True),
+                                 [*args, '--durable-event-timer-transfer', '--durable-event-timer-ready-batch'])
+                with self.assertRaisesRegex(ValueError, 'requires --durable-event-timer-transfer'):
+                    driver.slg_capacity_args(size, durable_event_timer_ready_batch=True)
 
     def test_read_only_timer_activation_requires_selected_offer(self):
         flag = '--durable-event-timer-activation'
@@ -321,19 +326,25 @@ class SLGCapacityTest(unittest.TestCase):
                 self.assertEqual(args.count('--event-timer-work-cache'), 1)
                 self.assertEqual(args.count('--event-work-marker-delta'), 1)
                 self.assertIn('--durable-event-timer-transfer', args)
+                self.assertIn('--durable-event-timer-ready-batch', args)
                 self.assertEqual(kwargs['timeout'], 680)
                 report.parent.mkdir(parents=True)
-                report.write_text('{"entities_spawned":123,"durable_event_timer_transfer":true,"event_timer_work_cache":true,"event_work_marker_delta":true}\n')
+                report.write_text(json.dumps({
+                    'entities_spawned': 123,
+                    'durable_event_timer_transfer': True, 'durable_event_timer_ready_batch': True,
+                    'event_timer_work_cache': True, 'event_work_marker_delta': True,
+                }) + '\n')
                 return SimpleNamespace(returncode=1)
 
             with (patch.object(driver, 'check', side_effect=docker_volume),
                   patch.object(driver.subprocess, 'run', side_effect=docker_run)):
                 driver.run_case(root / 'fixture', root, 'A1', 'durable-slg', slg_size='intermediate',
                                 event_work_marker_delta=True, event_timer_work_cache=True,
-                                durable_event_timer_transfer=True)
+                                durable_event_timer_transfer=True, durable_event_timer_ready_batch=True)
             self.assertEqual(len(volumes), 2)
             self.assertEqual(json.loads(report.read_text()), {'entities_spawned': 123, 'durable_event_timer_transfer': True,
-                            'event_timer_work_cache': True, 'event_work_marker_delta': True})
+                            'durable_event_timer_ready_batch': True, 'event_timer_work_cache': True,
+                            'event_work_marker_delta': True})
             self.assertEqual((root / 'A1' / 'capacity.exit').read_text(), '1\n')
             rejected = verify.verify_trial(root, 'intermediate')
             self.assertFalse(rejected['passed'])
@@ -342,13 +353,21 @@ class SLGCapacityTest(unittest.TestCase):
             self.assertEqual(rejected['raw_evidence'], str(root / 'A1'))
             message = 'SLG durable due timer transfer differs from the verified offer'
             self.assertIn(message, rejected['issues'])
+            ready_message = 'SLG durable Ready batching differs from the verified offer'
+            self.assertIn(ready_message, rejected['issues'])
             matched = verify.verify_trial(root, 'intermediate', event_timer_work_cache=True,
-                                          durable_event_timer_transfer=True)
+                                          durable_event_timer_transfer=True, durable_event_timer_ready_batch=True)
             self.assertNotIn(message, matched['issues'])
+            self.assertNotIn(ready_message, matched['issues'])
             for field in ({}, {'durable_event_timer_transfer': 1}):
                 report.write_text(json.dumps(field))
                 rejected = verify.verify_trial(root, 'intermediate', durable_event_timer_transfer=True)
                 self.assertIn(message, rejected['issues'])
+            for field in ({}, {'durable_event_timer_ready_batch': 1}):
+                report.write_text(json.dumps({'durable_event_timer_transfer': True, **field}))
+                rejected = verify.verify_trial(root, 'intermediate', durable_event_timer_transfer=True,
+                                               durable_event_timer_ready_batch=True)
+                self.assertIn(ready_message, rejected['issues'])
 
     def test_watch_fixture_and_report_require_explicit_setting(self):
         with self.assertRaisesRegex(ValueError, '--event-work-marker-watch requires'):
@@ -394,6 +413,24 @@ class SLGCapacityTest(unittest.TestCase):
             self.assertEqual(raised.exception.code, 2)
             self.assertIn('--durable-event-timer-transfer requires durable-slg', stderr.getvalue())
             self.assertFalse(output.exists())
+
+    def test_ready_batch_tools_reject_missing_direct_transfer_before_output(self):
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / 'out'
+            for module, argv in (
+                (driver, ['experiment', '--source', temp, '--output', str(output), '--etcd', temp,
+                          '--mode', 'durable-slg']),
+                (verify, ['verify', temp, str(output)]),
+            ):
+                with self.subTest(tool=module.__name__):
+                    stderr = StringIO()
+                    with (patch('sys.argv', [*argv, '--slg-size', 'standard', '--durable-event-timer-ready-batch']),
+                          redirect_stderr(stderr), self.assertRaises(SystemExit) as raised):
+                        module.main()
+                    self.assertEqual(raised.exception.code, 2)
+                    self.assertIn('--durable-event-timer-ready-batch requires --durable-event-timer-transfer',
+                                  stderr.getvalue())
+                    self.assertFalse(output.exists())
 
     def test_verify_normalized_docker_command_and_exact_offer(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -473,7 +510,19 @@ class SLGCapacityTest(unittest.TestCase):
                     verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11, work_cache_rows=16384,
                                              event_work_marker_delta=True, event_work_marker_departures=True,
                                              durable_event_timer_transfer=True)
-                del command[-6:]
+                ready_settings = dict(work_cache_rows=16384, event_work_marker_delta=True,
+                                      event_work_marker_departures=True, event_timer_work_cache=True,
+                                      durable_event_timer_transfer=True)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11, **ready_settings,
+                                             durable_event_timer_ready_batch=True)
+                command.append('--durable-event-timer-ready-batch')
+                raw.write_text(json.dumps(command))
+                verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11, **ready_settings,
+                                         durable_event_timer_ready_batch=True)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(trial, capacity, build, 'standard', 10, 11, **ready_settings)
+                del command[-7:]
                 command[command.index('--entities') + 1] = '109999'
                 raw.write_text(json.dumps(command))
                 with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
@@ -548,6 +597,43 @@ class SLGCapacityTest(unittest.TestCase):
             self.assertEqual(verify.check_deadline_index(capacity, 10, 110, coverage, False)['issues'], [])
             with self.assertRaisesRegex(ValueError, 'incomplete deadline index counters'):
                 verify.check_deadline_index(capacity, 10, 110, coverage, True)
+
+    def test_ready_batch_attribution_uses_window_and_audits_widths(self):
+        def sample(at, singleton=0, pair=0, seconds=0):
+            return {
+                'worker': 'node-0', 'started_unix_ns': at, 'ended_unix_ns': at + 1,
+                'due_ready_widths': {
+                    **{f'attempted_{w}': {1: singleton, 2: pair}.get(w, 0) for w in verify.DUE_READY_WIDTHS},
+                    **{f'acknowledged_{w}': (pair if w == 2 else 0) for w in verify.DUE_READY_WIDTHS},
+                },
+                'due_ready_results': {name: {'singleton': singleton, 'acknowledged': pair}.get(name, 0)
+                                      for name in verify.DUE_READY_OUTCOMES},
+                'due_ready_formation': {'count': singleton + pair, 'sum_seconds': seconds},
+            }
+        with tempfile.TemporaryDirectory() as temp:
+            capacity = Path(temp)
+            workers = {'node-0': {'covered_ns': 60}}
+            records = [sample(1, 1, 1), sample(20, 2, 1), sample(80, 4, 2, 0.75), sample(120, 8, 9)]
+            def write():
+                (capacity / 'worker-ticks.jsonl').write_text(''.join(json.dumps(r) + '\n' for r in records))
+
+            write()
+            result = verify.check_due_ready_batch(capacity, 10, 110, workers, True)['workers']['node-0']
+            self.assertEqual(result['attempts_by_width'][1], 2)
+            self.assertEqual(result['acknowledged_by_width'][2], 1)
+            self.assertEqual(result['acknowledged_entities'], 2)
+            self.assertEqual(result['mean_formation_seconds'], Decimal('0.25'))
+            with self.assertRaisesRegex(ValueError, 'metrics present in the control arm'):
+                verify.check_due_ready_batch(capacity, 10, 110, workers, False)
+            records[2]['due_ready_widths']['acknowledged_2'] = 9
+            write()
+            with self.assertRaisesRegex(ValueError, 'inconsistent Ready batch counters'):
+                verify.check_due_ready_batch(capacity, 10, 110, workers, True)
+            for r in records[1:3]:
+                del r['due_ready_widths']
+            write()
+            with self.assertRaisesRegex(ValueError, 'incomplete due_ready_widths counters'):
+                verify.check_due_ready_batch(capacity, 10, 110, workers, True)
 
     def test_optional_process_loss_keeps_exact_etcd_proof(self):
         def etcd_rows(voter, index):

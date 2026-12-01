@@ -198,6 +198,18 @@ func TestConfigDurableEventTimerTransferIsExplicitAndEventOnly(t *testing.T) {
 			t.Fatalf("activation with transfer=%t: %v", transfer, err)
 		}
 	}
+	config.DurableEventTimerActivation = false
+	config.DurableEventTimerReadyBatch = true
+	for _, transfer := range []bool{false, true} {
+		config.DurableEventTimerTransfer = transfer
+		if _, err := config.Layout(); (err == nil) != transfer {
+			t.Fatalf("Ready batching with transfer=%t: %v", transfer, err)
+		}
+	}
+	config.SimulationMode = simulation.Hybrid
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("Ready batching was admitted for Hybrid")
+	}
 }
 
 func TestConfigBoundsRevisionedCacheRows(t *testing.T) {

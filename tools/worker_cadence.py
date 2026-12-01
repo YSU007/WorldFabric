@@ -35,10 +35,14 @@ def validate_tick_arguments(args):
 _ATTEMPTS = "dwe_world_ticks_total"
 _FAILURES = "dwe_world_tick_failures_total"
 _HANDOFF_ELAPSED = "dwe_world_handoff_seconds_total"
+_DUE_READY_FORMATION = "dwe_world_due_ready_formation_seconds_sum"
 _MIN_GATE_COVERAGE = 0.8
 _MAX_UINT64 = (1 << 64) - 1
 _OLDEST_DUE = "dwe_world_work_tick_oldest_due_seconds"
-_FLOAT_OPTIONAL_COUNTS = frozenset((_HANDOFF_ELAPSED, _OLDEST_DUE))
+_FLOAT_OPTIONAL_COUNTS = frozenset((_HANDOFF_ELAPSED, _OLDEST_DUE, _DUE_READY_FORMATION))
+DUE_READY_OUTCOMES = ("singleton", "acknowledged", "unsupported", "reconcile", "canceled")
+DUE_READY_WIDTHS = tuple(range(1, 13))
+
 DEADLINE_INDEX_KINDS = (
     "attempt", "success", "deadline_rows", "recovery_rows", "canonical_rows", "projection_attempt", "projection_success",
 )
@@ -73,6 +77,17 @@ _OPTIONAL_COUNTS = {
     "dwe_world_handoffs_total": ("scalar_handoffs", "attempts"),
     "dwe_world_handoff_failures_total": ("scalar_handoffs", "failures"),
     _HANDOFF_ELAPSED: ("scalar_handoffs", "sum_seconds"),
+    _DUE_READY_FORMATION: ("due_ready_formation", "sum_seconds"),
+    "dwe_world_due_ready_formation_seconds_count": ("due_ready_formation", "count"),
+    **{
+        f'dwe_world_due_ready_cohort_width_total{{stage="{stage}",width="{width}"}}': ("due_ready_widths", f"{stage}_{width}")
+        for width in DUE_READY_WIDTHS
+        for stage in ("attempted", "acknowledged")
+    },
+    **{
+        f'dwe_world_due_ready_cohort_result_total{{outcome="{outcome}"}}': ("due_ready_results", outcome)
+        for outcome in DUE_READY_OUTCOMES
+    },
     _OLDEST_DUE: ("work_tick_oldest_due", "seconds"),
     "dwe_world_motion_batch_acknowledged_total": ("motion_batches", "acknowledged"),
     "dwe_world_motion_batch_rows_acknowledged_total": ("motion_batches", "rows_acknowledged"),

@@ -36,6 +36,7 @@ type loadCounters struct {
 	handoffBatchRecoveries atomic.Uint64
 	handoffBatchStages     [handoffBatchStageCount]tickStageMetrics
 	handoffBatchPrepare    [handoffPreparePartCount]durationHistogram
+	dueReadyBatch          dueReadyBatchMetrics
 
 	inflight   atomic.Int64
 	aoiPairs   atomic.Int64

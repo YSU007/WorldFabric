@@ -26,9 +26,9 @@ Chunk 模拟状态和地图数据各有持久键及版本。两条路径共用�
 
 状态保存在 `chunk-simulation/v1/`，随现有命名空间快照保存。存储从原盘恢复，重启的 Worker 重新注册并取得新绑定。离线切换到恢复集群时，沿用现有备份恢复流程隔离源写者并重新注册 Worker。调用方在接入恢复环境后重新获取绑定。 [离线恢复](../../deployments/ha/README.md#离线恢复)
 
-本机原生 etcd 测试通过真实 Worker 验证并发首次创建、Chunk 对齐改界、持久存储与同 NodeID Worker 重启、同 Cell 改派、旧绑定拒写及地图数据保持独立。定向竞态测试注入拓扑、成员、模式并发修改和提交确认丢失。 [原生流程](../../tests/distributed/chunk_simulation_test.go) · [事务故障测试](../../internal/authority/chunk_simulation_test.go) · [原始验收](../benchmark/phase-9-chunk-simulation-verification.txt)
+本机原生 etcd 测试通过真实 Worker 验证并发首次创建、Chunk 对齐改界、持久存储与同 NodeID Worker 重启、同 Cell 改派、旧绑定拒写及地图数据保持独立。checkpoint 测试关停源 Worker 和存储，在新端点与隔离目录启动恢复后的 etcd。恢复存储保留 checkpoint 的版本和载荷，切点后源端提交只留在源集群。具有新绑定的 Worker 能从恢复版本续写。定向竞态测试注入拓扑、成员、模式并发修改和提交确认丢失。 [原生流程](../../tests/distributed/chunk_simulation_test.go) · [事务故障测试](../../internal/authority/chunk_simulation_test.go) · [原始验收](../benchmark/phase-9-chunk-simulation-verification.txt)
 
 ~~~sh
-go test ./tests/distributed -run '^TestNativeChunkSimulationOwnershipFollowsGeometryAndReassignment$' -count=1 -v
+go test ./tests/distributed -run '^TestNativeChunkSimulation(CheckpointRestore|OwnershipFollowsGeometryAndReassignment)$' -count=1 -v
 go test -race -short ./internal/authority ./internal/meshnode ./protocol/mesh -run 'Chunk' -count=1
 ~~~

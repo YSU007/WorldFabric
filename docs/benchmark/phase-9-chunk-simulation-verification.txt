@@ -44,3 +44,27 @@ ok  	distributed_world_engine/protocol/mesh	1.666s [no tests to run]
 --- PASS: TestNativeChunkSimulationOwnershipFollowsGeometryAndReassignment (3.58s)
 PASS
 ok  	distributed_world_engine/tests/distributed	7.235s
+
+Local checkpoint restore
+GOMAXPROCS=2 go test -p 1 ./tests/distributed -run '^TestNativeChunkSimulation(CheckpointRestore|OwnershipFollowsGeometryAndReassignment)$' -count=2 -v
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+etcdctl version: 3.7.1
+API version: 3.7
+etcdutl version: 3.7.1
+API version: 3.7
+=== RUN   TestNativeChunkSimulationOwnershipFollowsGeometryAndReassignment
+--- PASS: TestNativeChunkSimulationOwnershipFollowsGeometryAndReassignment (3.83s)
+=== RUN   TestNativeChunkSimulationCheckpointRestore
+    chunk_simulation_test.go:257: Chunk checkpoint revision=6 source cluster=16569698133110789258 restored cluster=7615855014963739274; restored simulation version=2; fresh Worker committed version=3
+--- PASS: TestNativeChunkSimulationCheckpointRestore (4.94s)
+=== RUN   TestNativeChunkSimulationOwnershipFollowsGeometryAndReassignment
+--- PASS: TestNativeChunkSimulationOwnershipFollowsGeometryAndReassignment (3.62s)
+=== RUN   TestNativeChunkSimulationCheckpointRestore
+    chunk_simulation_test.go:257: Chunk checkpoint revision=6 source cluster=14667490304438616332 restored cluster=4277665220915144828; restored simulation version=2; fresh Worker committed version=3
+--- PASS: TestNativeChunkSimulationCheckpointRestore (4.31s)
+PASS
+ok  	distributed_world_engine/tests/distributed	17.423s

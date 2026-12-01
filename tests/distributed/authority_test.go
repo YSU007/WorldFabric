@@ -328,8 +328,13 @@ func authorityAddresses(t *testing.T, count int) []string {
 
 func (c *authorityCluster) startEtcd(name string) *serviceProcess {
 	c.t.Helper()
+	return c.startEtcdInDirectory(name, filepath.Join(c.work, "etcd-data"))
+}
+
+func (c *authorityCluster) startEtcdInDirectory(name, dataDir string) *serviceProcess {
+	c.t.Helper()
 	process := startService(c.t, c.work, name, c.etcd,
-		"--name", "authority", "--data-dir", filepath.Join(c.work, "etcd-data"),
+		"--name", "authority", "--data-dir", dataDir,
 		"--listen-client-urls", c.store, "--advertise-client-urls", c.store,
 		"--listen-peer-urls", c.storePeer, "--initial-advertise-peer-urls", c.storePeer,
 		"--initial-cluster", "authority="+c.storePeer, "--log-level", "warn")

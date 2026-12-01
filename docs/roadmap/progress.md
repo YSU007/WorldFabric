@@ -2665,3 +2665,16 @@
 | Known Limitations | 容器运行在同一台物理宿主。 |
 | Risks | 现场公网或机间延迟、物理断电及客户端入口切换影响恢复时间。 |
 | Next Phase | 取得三个相互独立的投票故障域后，逐台复验。 [复测及证据](../benchmark/phase-9-container-host-loss.md#回执读取成员身份复测) |
+
+### Phase 9 · 一万活跃输入的缓存与稀疏发布
+
+| 项目 | 结果 |
+|---|---|
+| Completed | Windows 原生两轮固定供给，独立核验超时与热点阶段。 |
+| Code Changes | 两个行数上限从 1,024 调至 2,048，热基行缓存继续受 2 MiB 约束。 |
+| Architecture Decisions | 基行复用继续校验页守卫、身份和修订，稀疏投影继续保留有界回退。 |
+| Test Results | 完整 Go 回归、短竞态、原生 1,280 实体缓存和稀疏超限回退用例通过。 |
+| Benchmark Results | 十万总实体、一万输入者和一万观察者档由 74/120 轮增至 90/120 轮，最慢 Worker 由 7.870550 增至 12.246644 Hz。已用两种方式验证。 |
+| Known Limitations | 两个扩容样本均低于 18 Hz 且有输入错误。 |
+| Risks | 每 Worker 每 Tick 的同步运动提交仍拆为两笔，边缘移动的缓存重验证成本较高。 |
+| Next Phase | 同档复验按已采样页计算事务预算的候选。 [扩容证据](../benchmark/phase-9-windows-native-mmo.md#提高有界缓存和稀疏发布容量) |

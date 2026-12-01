@@ -264,7 +264,8 @@ def check_compaction_retention(case, members):
             raise ValueError(f"{member['name']} effective etcd retention or quota differs from the fixed offer")
 
 
-def verify_arm(root, name, arm, build, verify, schedules, *, native_storage=None, native_path=None):
+def verify_arm(root, name, arm, build, verify, schedules, *, native_storage=None, native_path=None,
+               bot_platform=None):
     profile, workers, hz = (arm[key] for key in ("profile", "workers", "tick_hz"))
     argv = arm["argv"]
     output = root / name
@@ -306,7 +307,8 @@ def verify_arm(root, name, arm, build, verify, schedules, *, native_storage=None
     if recorded != computed:
         issues.append("schedule disagrees with recomputed Bot schedule")
     fixture_os = build["fixture_goos"] if native_storage is not None else "linux"
-    expected = {"scenario": profile, "backend": "mesh", "os": fixture_os, "architecture": build["fixture_goarch"],
+    bot_os, bot_arch = bot_platform or (fixture_os, build["fixture_goarch"])
+    expected = {"scenario": profile, "backend": "mesh", "os": bot_os, "architecture": bot_arch,
                 "world_nodes": workers, "cells": workers, "ingress_endpoints": workers,
                 "entities_requested": entities, "entities_spawned": entities, "movers": movers, "observers": observers,
                 "tick_interval_ns": round(NS / hz), "round_interval_ns": interval, "duration_requested_ns": duration,

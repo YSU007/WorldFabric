@@ -22,15 +22,17 @@ import sys
 import tempfile
 import threading
 import time
+from types import SimpleNamespace
 from urllib.request import Request, urlopen
 
 # The portable Windows distribution uses a ._pth file.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import capacity
-from capacity_resources import ResourceTarget, process_metrics
+from capacity_resources import ResourceTarget, collect_resources, process_metrics, write_resource_observation
 import capacity_windows_native as windows
 from metrics_http import COUNTS_FIELD
+import split_bot
 import verify_wal_media as wal
 
 MEMBERS = 3
@@ -62,6 +64,7 @@ class Ports:
     worker_placement: str = DEFAULT_PLACEMENT
     persistent_samplers: bool = False
     t_edges: bool = False
+    mac_bot: bool = False
 
     def __post_init__(self):
         if len(self.numbers) != PORT_COUNT or len(set(self.numbers)) != PORT_COUNT or any(
@@ -71,6 +74,8 @@ class Ports:
             raise ValueError("unknown native Worker placement")
         if self.worker_placement == MAC_SIX and not (self.t_edges and self.persistent_samplers):
             raise ValueError("mac-six is restricted to T-edge modes with persistent samplers")
+        if self.mac_bot and self.worker_placement != MAC_SIX:
+            raise ValueError("Mac Bot is restricted to the mac-six persistent T-edge fixture")
         if self.t_edges and (self.worker_placement not in ("mac-interior", MAC_SIX) or not self.persistent_samplers):
             raise ValueError("T edges require mac-interior Worker placement or mac-six, and persistent samplers")
 
@@ -93,6 +98,9 @@ class Ports:
 
     def ops(self, index):
         return self.endpoint(2 * MEMBERS + WORKERS + index)
+
+    def worlds(self):
+        return ",".join("http://" + self.mesh(i) for i in range(WORKERS))
 
     def views(self):
         return [self.endpoint(i) for i in range(PORT_COUNT)]
@@ -333,6 +341,11 @@ class WindowsWorkers:
         self.workers, self.phases = {}, {}
         self.config_sha = None
         self.config = None
+        self.bot = None
+
+    @property
+    def runs_mac_bot(self):
+        return self.ports.mac_bot
 
     def addresses(self, members, workers):
         if (members, workers) != (MEMBERS, WORKERS):
@@ -357,11 +370,13 @@ class WindowsWorkers:
             t_edge_config(data)
         send(self.output, kind="launch", config=b64encode(data).decode(), sha256=self.config_sha,
              gomaxprocs=int(effective_limit), worker_placement=self.ports.worker_placement,
-             persistent_samplers=self.ports.persistent_samplers, t_edges=self.ports.t_edges)
+             persistent_samplers=self.ports.persistent_samplers, t_edges=self.ports.t_edges,
+             mac_bot=self.ports.mac_bot)
         reply = self.mailbox.receive("launched", timeout=60)
         if (reply.get("sha256") != self.config_sha or reply.get("worker_placement") != self.ports.worker_placement
                 or reply.get("persistent_samplers", False) is not self.ports.persistent_samplers
-                or reply.get("t_edges", False) is not self.ports.t_edges):
+                or reply.get("t_edges", False) is not self.ports.t_edges
+                or reply.get("mac_bot", False) is not self.ports.mac_bot):
             raise ValueError("remote Worker launch used different mesh configuration or Worker placement")
 
     def check(self):
@@ -395,6 +410,39 @@ class WindowsWorkers:
         send(self.output, kind=state)
         self.mailbox.receive(state + "-captured", timeout=60)
 
+    def run_mac_bot(self, command, marker, timeout, process_ms, dest, result, log):
+        if not self.runs_mac_bot or self.bot is not None or process_ms != 2000:
+            raise ValueError("Mac Bot does not match the fixed launch or sampling cadence")
+        argv = split_bot.portable_args(command)
+        deadline = time.monotonic() + timeout + 12
+
+        def receive(kind):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RuntimeError("Mac Bot control result exceeded its process/evidence budget")
+            return self.mailbox.receive(kind, timeout=remaining, check=self.check)
+
+        sent = time.time_ns()
+        send(self.output, kind="bot-start", argv=argv, timeout=timeout, process_sample_ms=process_ms)
+        first = split_bot.clock_bounds(sent, receive("bot-clock-start")["mac_unix_ns"], time.time_ns())
+        send(self.output, kind="bot-go")
+        start = receive("bot-window")["marker_unix_ns"]
+        if start is not None and (type(start) is not int or not 0 < start < 1 << 63):
+            raise ValueError("invalid relayed Mac Bot marker")
+        if start is not None:
+            with marker.open("x", encoding="ascii") as file:
+                file.write(f"{start}\n")
+        relay_ns = time.time_ns()
+        receipt = split_bot.validate_receipt(receive("bot-result")["bot"], argv, start)
+        split_bot.receive_artifacts(dest, receipt["artifacts"], receive)
+        sent = time.time_ns()
+        send(self.output, kind="bot-clock-end")
+        last = split_bot.clock_bounds(sent, receive("bot-clock-done")["mac_unix_ns"], time.time_ns())
+        self.bot = {"receipt": receipt, "clock": [first, last], "marker_relay_ns": relay_ns}
+        result.write((dest / split_bot.ARTIFACTS[0]).read_text(encoding="utf-8"))
+        log.write((dest / split_bot.ARTIFACTS[1]).read_text(encoding="utf-8"))
+        return receipt["exit_code"], receipt["timed_out"]
+
     def finish(self, output, status, sampler_counts, mode):
         windows.write(output / WINDOWS_MANIFEST, {
             "host": host_identity(), "ports": self.ports.numbers, "shared_config_sha256": self.config_sha,
@@ -402,12 +450,14 @@ class WindowsWorkers:
             "phases": self.phases, "capacity_exit": status, "mode": mode,
             "persistent_samplers": self.ports.persistent_samplers, "t_edges": self.ports.t_edges,
             **({COUNTS_FIELD: sampler_counts} if self.ports.persistent_samplers else {}),
+            **({"mac_bot": self.bot, "bot_tool_sha256": windows.sha(Path(split_bot.__file__))}
+               if self.runs_mac_bot else {}),
             "cleanup": {f"node-{i}": worker.poll() for i, worker in self.workers.items()},
             "tool_sha256": windows.sha(Path(__file__)),
         })
 
 
-def mac_executable(path):
+def mac_executable(path, command="worldd"):
     with path.open("rb") as stream:
         header = stream.read(8)
         if header != struct.pack("<II", 0xFEEDFACF, 0x0100000C):
@@ -415,11 +465,11 @@ def mac_executable(path):
         if not 0 < path.stat().st_size <= 100 << 20:
             raise ValueError("worldd binary exceeds size bound")
         image = stream.read()
-    fields = ["path\tdistributed_world_engine/cmd/worldd\n", "build\tGOOS=darwin\n",
+    fields = [f"path\tdistributed_world_engine/cmd/{command}\n", "build\tGOOS=darwin\n",
               "build\tGOARCH=arm64\n", "build\tCGO_ENABLED=0\n",
               f"build\tvcs.revision={windows.COMMIT}\n", "build\tvcs.modified=false\n"]
     if not all(field.encode() in image for field in fields) or b"go1.27.1" not in image:
-        raise ValueError("Mac worldd does not match the fixture's clean Go 1.27.1 source revision")
+        raise ValueError(f"Mac {command} does not match the fixture's clean Go 1.27.1 source revision")
 
 
 class MacWorkers:
@@ -429,12 +479,15 @@ class MacWorkers:
         self.workers, self.phases = {}, {}
         self.config_sha = None
         self.stopping = False
+        self.bot = None
 
     def launch(self, message):
         if message.get("worker_placement") != self.ports.worker_placement:
             raise ValueError("Windows launch does not match the selected Worker placement")
         if message.get("persistent_samplers", False) is not self.ports.persistent_samplers:
             raise ValueError("Windows launch does not match the selected sampler transport")
+        if message.get("mac_bot", False) is not self.ports.mac_bot:
+            raise ValueError("Windows launch does not match the selected Bot host")
         if message.get("t_edges", False) is not self.ports.t_edges:
             raise ValueError("Windows launch does not match the selected topology")
         data = b64decode(message["config"], validate=True)
@@ -508,6 +561,58 @@ class MacWorkers:
         if self.ports.t_edges:
             self.phases[state]["t_edge_evidence"] = t_edge_capture(self.ports, self.config, self.config_sha, workers)
 
+    def run_bot(self, binary, mode, mailbox, channel, check):
+        message = mailbox.receive("bot-start", timeout=45, check=check)
+        _, arm = windows.plan(mode, self.output, worker_group=True, persistent_samplers=True)
+        fixed_argv = arm["argv"]
+        for field, flag in (("timeout", "--timeout"), ("process_sample_ms", "--process-sample-ms")):
+            if type(message[field]) is not int or message[field] != int(fixed_argv[fixed_argv.index(flag) + 1]):
+                raise ValueError(f"Mac Bot launch changed fixed {field}")
+        if message["argv"] != split_bot.fixed_bot_args(fixed_argv, self.ports.worlds()):
+            raise ValueError("delegated Bot argv differs from the fixed MMO offer")
+        marker = self.config.parent / "workload-start"
+        command = split_bot.local_command(binary, message["argv"], self.config, marker, self.ports.worlds())
+        first = time.time_ns()
+        send(channel, kind="bot-clock-start", mac_unix_ns=first)
+        mailbox.receive("bot-go", timeout=10, check=check)
+        marker_ns = None
+
+        def observe_marker():
+            nonlocal marker_ns
+            check()
+            if marker_ns is None:
+                marker_ns = split_bot.read_marker(marker)
+                if marker_ns is not None:
+                    send(channel, kind="bot-window", marker_unix_ns=marker_ns)
+
+        paths = [self.output / name for name in split_bot.ARTIFACTS]
+        with paths[0].open("xb") as result, paths[1].open("xb") as log:
+            child = subprocess.Popen(command, cwd=capacity.ROOT, stdout=result, stderr=log,
+                                     **capacity.role_env_options(4))
+            try:
+                targets = [ResourceTarget("bot", "bot", child)]
+                with collect_resources(marker, targets, 0, message["process_sample_ms"]) as capture:
+                    status, timed_out = capacity.wait_sampled_bot(child, message["timeout"], check=observe_marker)
+            finally:
+                stop_owned(child)
+        if marker_ns is None:
+            send(channel, kind="bot-window", marker_unix_ns=None)
+        try:
+            report = windows.wal.read(paths[0])
+        except ValueError:
+            report = {}
+        args = SimpleNamespace(profile_worker=None, worker_gomaxprocs=None, etcd_gomaxprocs=None, bot_gomaxprocs=4)
+        write_resource_observation(self.output, capture, report, "mmo", args)
+        artifacts = split_bot.artifact_info(self.output)
+        receipt = {"argv": message["argv"], "marker_unix_ns": marker_ns, "pid": child.pid,
+                   "exit_code": status, "timed_out": timed_out, "artifacts": artifacts}
+        send(channel, kind="bot-result", bot=receipt)
+        split_bot.send_artifacts(self.output, artifacts, lambda **frame: send(channel, **frame))
+        mailbox.receive("bot-clock-end", timeout=10, check=check)
+        last = time.time_ns()
+        self.bot = {"receipt": receipt, "clock": [first, last], "binary_sha256": windows.sha(binary)}
+        send(channel, kind="bot-clock-done", mac_unix_ns=last)
+
     def acknowledge_capture(self, state, tunnels, output):
         self.capture(state, tunnels)
         if state == "after":
@@ -546,6 +651,8 @@ def windows_invocation(args, ports):
         command.extend(("--worker-placement", ports.worker_placement))
     if ports.persistent_samplers:
         command.append("--persistent-samplers")
+    if ports.mac_bot:
+        command.append("--mac-bot")
     if args.windows_backend_root:
         command.extend(("--backend-root", args.windows_backend_root))
     powershell = "& " + " ".join(literal(value) for value in command) + "; exit $LASTEXITCODE"
@@ -585,7 +692,7 @@ def close_control(process):
 
 def windows_run(args):
     ports = Ports(tuple(int(port) for port in args.ports.split(",")), args.worker_placement,
-                  args.persistent_samplers, args.mode in windows.T_EDGE_MODES)
+                  args.persistent_samplers, args.mode in windows.T_EDGE_MODES, args.mac_bot)
     root = args.output.resolve()
     if os.path.lexists(args.output):
         raise ValueError("use a fresh Windows evidence path")
@@ -618,12 +725,17 @@ def mac_run(args):
     if (platform.system(), platform.machine()) != ("Darwin", "arm64"):
         raise ValueError("start the Windows fixture from a native Darwin arm64 host")
     ports = Ports(tuple(int(address.rsplit(":", 1)[1]) for address in capacity.addresses(PORT_COUNT)),
-                  args.worker_placement, args.persistent_samplers, args.mode in windows.T_EDGE_MODES)
+                  args.worker_placement, args.persistent_samplers, args.mode in windows.T_EDGE_MODES, bool(args.mac_bot))
     output = args.output.resolve()
     output.mkdir(mode=0o700)
     binary = output / "worldd"
     shutil.copy2(args.worldd.resolve(strict=True), binary)
     mac_executable(binary)
+    bot = None
+    if ports.mac_bot:
+        bot = output / "bot"
+        shutil.copy2(args.mac_bot.resolve(strict=True), bot)
+        mac_executable(bot, "bot")
     command = ssh_options(args)
     for name in list(os.environ):
         if name.upper() in {"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "GODEBUG", "GOMEMLIMIT", "GOGC"}:
@@ -661,10 +773,18 @@ def mac_run(args):
 
             group.launch(mailbox.receive("launch", timeout=120, check=check))
             send(control.stdin, kind="launched", sha256=group.config_sha, worker_placement=ports.worker_placement,
-                 persistent_samplers=ports.persistent_samplers, t_edges=ports.t_edges)
-            for state in ("before", "after"):
-                mailbox.receive(state, timeout=3150 if state == "after" else 45, check=check)
-                group.acknowledge_capture(state, tunnels, control.stdin)
+                 persistent_samplers=ports.persistent_samplers, t_edges=ports.t_edges, mac_bot=ports.mac_bot)
+            mailbox.receive("before", timeout=45, check=check)
+            group.acknowledge_capture("before", tunnels, control.stdin)
+            if bot is not None:
+                def check_bot():
+                    check()
+                    if mailbox.closed.is_set():
+                        raise RuntimeError("Windows controller disconnected during the Mac Bot run")
+
+                group.run_bot(bot, args.mode, mailbox, control.stdin, check_bot)
+            mailbox.receive("after", timeout=3150 if bot is None else 45, check=check)
+            group.acknowledge_capture("after", tunnels, control.stdin)
             done = mailbox.receive("done", timeout=60)
             control.stdin.close()
             status = control.wait(timeout=10)
@@ -677,6 +797,8 @@ def mac_run(args):
                 "worker_placement": ports.worker_placement,
                 "persistent_samplers": ports.persistent_samplers, "t_edges": ports.t_edges,
                 **({COUNTS_FIELD: done.get(COUNTS_FIELD)} if ports.persistent_samplers else {}),
+                **({"mac_bot": group.bot, "bot_tool_sha256": windows.sha(Path(split_bot.__file__))}
+                   if ports.mac_bot else {}),
                 "windows_output": args.windows_output, "mode": args.mode, "capacity_exit": status,
                 "windows_backend_split": args.windows_backend_root is not None,
                 "phases": group.phases, "worldd_sha256": windows.sha(binary), "commit": windows.COMMIT,
@@ -721,7 +843,10 @@ def verify_windows_process_identities(path, targets):
     wal.require(found, "no native Windows process identity samples")
 
 
-def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_PLACEMENT, *, t_edges=False):
+def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_PLACEMENT, *, t_edges=False,
+                     mac_bot=False):
+    wal.require(("mac_bot" in mac) is ("mac_bot" in win) is mac_bot,
+                "host evidence does not match the selected Bot host")
     wal.require(mac.get("t_edges", False) is win.get("t_edges", False) is t_edges,
                 "host evidence did not select the expected T-edge layout")
     wal.require(mac.get("worker_placement") == win.get("worker_placement") == worker_placement,
@@ -731,7 +856,7 @@ def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_
                 mac["host"]["id"] != win["host"]["id"] and
                 all(re.fullmatch(r"[0-9a-f]{64}", host["id"]) for host in (mac["host"], win["host"])),
                 "host evidence does not identify separate native Darwin arm64 and Windows amd64 Workers")
-    ports = Ports(tuple(mac["ports"]), worker_placement, mac.get("persistent_samplers", False), t_edges)
+    ports = Ports(tuple(mac["ports"]), worker_placement, mac.get("persistent_samplers", False), t_edges, mac_bot)
     config_hash = mac["shared_config_sha256"]
     scripts = windows.sha(Path(__file__))
     mac_executable(mac_root / "worldd")
@@ -787,10 +912,12 @@ def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_
         wal.require(len({row["incarnation"] for row in (left["workers"] | right["workers"]).values()}) == WORKERS,
                     "a Worker incarnation is reused on another endpoint")
     local_targets = {row["name"]: row["pid"] for row in targets if row["role"] == "worker"}
+    local_bots = [] if mac_bot else ["bot"]
     wal.require(local_targets == {name: row["pid"] for name, row in win["phases"]["before"]["workers"].items()} and
-                len(targets) == len(ports.windows_workers) + MEMBERS + 1 and len({row["pid"] for row in targets}) == len(targets) and
+                len(targets) == len(ports.windows_workers) + MEMBERS + len(local_bots) and
+                len({row["pid"] for row in targets}) == len(targets) and
                 set(registered_etcd) == set(VOTER_KEYS) and all(type(row["pid"]) is int and row["pid"] > 0 for row in targets) and
-                [row["name"] for row in targets if row["role"] == "bot"] == ["bot"],
+                [row["name"] for row in targets if row["role"] == "bot"] == local_bots,
                 "Windows sampling used a forwarded Worker or missed an actual local process")
     if worker_placement == MAC_SIX:
         verify_windows_process_identities(case / "resource-samples.jsonl", targets)
@@ -806,6 +933,8 @@ def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_
         result["role_counts"] = {"mac_workers": len(result["workers"]["mac"]),
                                  "windows_workers": len(local_targets), "windows_voters": len(registered_etcd),
                                  "windows_bots": sum(row["role"] == "bot" for row in targets)}
+        if mac_bot:
+            result["role_counts"]["mac_bots"] = 1
     if t_edges:
         full = t_edge_nodes()
         config = {"bounds": [0, 0, 4096, 4096], "chunk_size": 16, "assignments": full}
@@ -818,6 +947,65 @@ def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_
                             f"{manifest['host']['system']} {state} T-edge proof differs from the fixed geometry")
         result["active_cell_bounds"] = full
     return result
+
+
+def verify_mac_bot(mac_root, case, mac, win, mode):
+    executable = mac_root / "bot"
+    mac_executable(executable, "bot")
+    native, relayed = mac["mac_bot"], win["mac_bot"]
+    helper = windows.sha(Path(split_bot.__file__))
+    wal.require(mac["bot_tool_sha256"] == win["bot_tool_sha256"] == helper and
+                native["binary_sha256"] == windows.sha(executable) and native["receipt"] == relayed["receipt"],
+                "Mac Bot source, launch or delivery receipt differs")
+    receipt = native["receipt"]
+    ports = Ports(tuple(mac["ports"]), MAC_SIX, True, True, True)
+    _, offer = windows.plan(mode, mac_root, worker_group=True, persistent_samplers=True)
+    expected = split_bot.fixed_bot_args(offer["argv"], ports.worlds())
+    raw = wal.read(mac_root / split_bot.ARTIFACTS[0])
+    start, end = raw["workload_started_unix_ns"], raw["workload_ended_unix_ns"]
+    split_bot.validate_receipt(receipt, expected, start)
+    checked = wal.read(case / "report.json")
+    wal.require(all(checked.get(key) == value for key, value in raw.items()) and
+                raw["os"] == "darwin" and raw["architecture"] == "arm64" and raw["git_commit"] == windows.COMMIT and
+                raw["git_modified"] is False and raw["go_version"] == "go1.27.1" and raw["gomaxprocs"] == 4 and
+                (checked.get("bot_process_timed_out", False) is receipt["timed_out"]),
+                "Windows report did not preserve the native Mac Bot report")
+    wal.require(split_bot.artifact_info(mac_root) == split_bot.artifact_info(case) == receipt["artifacts"],
+                "Mac Bot raw report or stderr did not reach Windows unchanged")
+    first, last = [split_bot.clock_bounds(*window) for window in relayed["clock"]]
+    wal.require(native["clock"] == [first[1], last[1]] and first[1] <= start < end <= last[1] and
+                start - split_bot.MAX_CLOCK_SKEW_NS <= relayed["marker_relay_ns"] <= end,
+                "Mac Bot workload clock or relayed marker differs")
+    windows_sampling = wal.read(case / "resource-observation.json")
+    wal.require(windows_sampling["marker_unix_ns"] == start, "Windows did not sample the relayed workload window")
+
+    observation = wal.read(mac_root / "resource-observation.json")
+    process = {"name": "bot", "role": "bot", "pid": receipt["pid"], "endpoint": None}
+    wal.require(observation["status"] == "captured" and observation["host"]["system"] == "Darwin" and
+                observation["host"]["machine"].lower() == "arm64" and observation["targets"] == [process] and
+                observation["periods_ms"] == {"process": 2000} and observation["marker_unix_ns"] == start and
+                (observation["workload_started_unix_ns"], observation["workload_ended_unix_ns"]) == (start, end) and
+                observation["process_limits"]["bot"] == {"gomaxprocs": "4", "source": "override"} and
+                receipt["pid"] not in {row["pid"] for row in mac["phases"]["before"]["workers"].values()},
+                "Mac Bot process sampling is not bound to the native Bot PID and workload")
+    sample_path = mac_root / "resource-samples.jsonl"
+    mids = []
+    for sample in wal.rows(sample_path):
+        wal.require(sample["kind"] == "process" and "error" not in sample and not sample["missing"] and
+                    wal.in_window(sample, start, end) and len(sample["processes"]) == 1,
+                    "Mac Bot process sample is missing or outside its workload")
+        entry = sample["processes"][0]
+        wal.require(all(entry[field] == process[field] for field in ("name", "role", "pid")) and
+                    all(type(entry[field]) is int and entry[field] >= 0 for field in ("cpu_time_ns", "rss_bytes")),
+                    "Mac Bot process sample does not match the native Bot PID")
+        mids.append(wal.midpoint(sample))
+    wal.require(observation["coverage"]["process"] == {"bot": len(mids)} and len(mids) >= 2 and
+                all(left < right for left, right in zip(mids, mids[1:])) and (mids[-1] - mids[0]) * 5 >= (end - start) * 4,
+                "Mac Bot process sample coverage below 80%")
+    return {"pid": receipt["pid"], "binary_sha256": native["binary_sha256"], "clock": relayed["clock"],
+            "marker_unix_ns": start, "process_samples": len(mids), "exit_code": receipt["exit_code"],
+            "evidence_sha256": {name: windows.sha(mac_root / name) for name in (
+                *split_bot.ARTIFACTS, "resource-observation.json", sample_path.name)}}
 
 
 def verify(args):
@@ -839,12 +1027,16 @@ def verify(args):
         wal.require(mac.get("persistent_samplers", False) is win.get("persistent_samplers", False) is persistent_samplers,
                     "Mac and Windows sampler transport differs from the verifier selection")
         result["persistent_samplers"] = persistent_samplers
+        mac_bot = getattr(args, "mac_bot", False)
         result["placement"] = verify_placement(mac_root, windows_root, mac, win, args.worker_placement,
-                                               t_edges=mode in windows.T_EDGE_MODES)
+                                               t_edges=mode in windows.T_EDGE_MODES, mac_bot=mac_bot)
+        if mac_bot:
+            result["mac_bot"] = verify_mac_bot(mac_root, windows_root / "mmo-20hz-8/capacity/mmo-8", mac, win, mode)
         storage_result = args.output.with_name(args.output.stem + "-windows-gates.json")
         native_status = windows.verify(mode, windows_root, storage_result,
                                        separate_backend=mac["windows_backend_split"], worker_group=True,
-                                       persistent_samplers=persistent_samplers)
+                                       persistent_samplers=persistent_samplers,
+                                       **({"mac_bot": True} if mac_bot else {}))
         windows_gates = wal.read(storage_result)
         if native_status:
             result["issues"].extend(windows_gates["issues"])
@@ -880,14 +1072,17 @@ def main(argv=None):
     for option in ("host", "python", "tool", "output", "worldd", "bot", "etcd-zip"):
         mac.add_argument(f"--windows-{option}", required=True)
     mac.add_argument("--windows-backend-root")
+    mac.add_argument("--mac-bot", type=Path, help="native Darwin arm64 Bot for the mac-six T-edge fixture")
     native = actions.add_parser("windows", help="Windows-side control program started by the pinned launcher")
     native.add_argument("--mode", choices=MODES, required=True)
     native.add_argument("--ports", required=True)
     for option in ("output", "worldd", "bot", "etcd-zip"):
         native.add_argument(f"--{option}", type=Path, required=True)
     native.add_argument("--backend-root", type=Path)
+    native.add_argument("--mac-bot", action="store_true")
     both = actions.add_parser("verify", help="recompute placement, quorum and capacity evidence offline")
     both.add_argument("--mode", choices=MODES, help="explicit fixture selection (required for T-edge evidence)")
+    both.add_argument("--mac-bot", action="store_true", help="verify an explicitly delegated Darwin arm64 Bot")
     for option in ("mac-evidence", "windows-evidence", "output"):
         both.add_argument(f"--{option}", type=Path, required=True)
     for subcommand in (mac, native, both):

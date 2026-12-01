@@ -1,0 +1,279 @@
+from collections import deque
+from contextlib import ExitStack
+from copy import deepcopy
+from io import StringIO
+import json
+from pathlib import Path, PureWindowsPath
+import struct
+import subprocess
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import capacity
+import capacity_native_split as split
+import capacity_windows_native as windows
+
+
+def test_ports():
+    return split.Ports(tuple(range(32100, 32100 + split.PORT_COUNT)))
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value))
+
+
+def worker_metrics(index, incarnation=None):
+    return (f'dwe_world_worker_info{{node="node-{index}",incarnation="{incarnation or f"instance-{index}"}"}} 1\n'
+            ).encode()
+
+
+class SplitLaunchTest(unittest.TestCase):
+    def test_split_ports_have_one_canonical_address_per_role(self):
+        ports = test_ports()
+        storage = ports.forwards()["storage"]
+        self.assertEqual(storage, [value for i in range(3) for value in ("-L", f"{ports.store(i)}:{ports.store(i)}")])
+        mesh = ports.forwards()["mesh"]
+        self.assertEqual((mesh.count("-L"), mesh.count("-R")), (4, 8))
+        for token, value in zip(mesh[::2], mesh[1::2], strict=True):
+            match, target = value[:len(value)//2], value[len(value)//2+1:]
+            self.assertEqual(match, target)
+            self.assertTrue(match.startswith("127.0.0.1:"))
+            ports_allowed = [ports.mesh(i) for i in split.WINDOWS] if token == "-L" else [
+                address for i in split.MAC for address in (ports.mesh(i), ports.ops(i))]
+            self.assertIn(match, ports_allowed)
+        with self.assertRaises(ValueError):
+            split.Ports((32100,) * split.PORT_COUNT)
+        with self.assertRaises(ValueError):
+            split.Ports((True, *ports.numbers[1:]))
+
+    def test_native_formal_offer_and_default_smoke_stay_fixed(self):
+        root = PureWindowsPath(r"C:\Temp\dwe-fixture")
+        old_name, old_formal = windows.plan("formal-10k", root)
+        name, formal = windows.plan("formal-10k", root, worker_group=True)
+        self.assertEqual((name, formal), (old_name, old_formal))
+        argv = formal["argv"]
+        expected = {"--workers": "8", "--entities": "100000", "--movers": "10000", "--observers": "10000",
+                    "--tick-hz": "20", "--duration": "600s", "--round-interval": "5s", "--min-worker-tick-hz": "18"}
+        self.assertEqual({key: argv[argv.index(key)+1] for key in expected}, expected)
+        self.assertEqual(windows.plan("smoke", root)[0], "mmo-20hz-2")
+        self.assertEqual(windows.plan("smoke", root, worker_group=True)[0], "mmo-20hz-8")
+
+    def test_worker_start_returns_process_only_when_owned_locally(self):
+        class Local:
+            pid = 101
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *ignored):
+                return False
+
+        mailbox = SimpleNamespace(closed=SimpleNamespace(is_set=lambda: False))
+        ports = test_ports()
+        group = split.WindowsWorkers(ports, mailbox, StringIO())
+        self.assertEqual(group.addresses(3, 8), ports.views())
+        with patch.object(capacity, "process", return_value=Local()) as start, ExitStack() as services:
+            remote, local = group.start(services, 0, ["worldd"], Path("remote.log"), {})
+            self.assertFalse(local)
+            self.assertIsNone(remote.poll())
+            self.assertFalse(hasattr(remote, "pid"))
+            start.assert_not_called()
+            owned, local = group.start(services, 4, ["worldd"], Path("local.log"), {})
+            self.assertTrue(local)
+            self.assertEqual({4: owned}, group.workers)
+            start.assert_called_once_with(["worldd"], Path("local.log"))
+
+    def test_fixed_capacity_entrypoint_selects_the_opt_in_worker_launcher(self):
+        with TemporaryDirectory() as base:
+            root = Path(base)
+            binaries = {name: root / name for name in ("etcd", "worldd", "bot")}
+            for binary in binaries.values():
+                binary.touch()
+            group = object()
+            for split_mode in (False, True):
+                _, arm = windows.plan("smoke", root / str(split_mode), worker_group=split_mode)
+                argv = arm["argv"]
+                argv[argv.index("--output")+1] = str(root / str(split_mode))
+                argv[argv.index("--etcd-wal-root")+1] = str(root)
+                with patch.object(capacity, "run_case") as start:
+                    capacity.main(argv, prebuilt_binaries=binaries, worker_group=group if split_mode else None)
+                    self.assertEqual(start.call_args.args[1:3], ("mmo", 8 if split_mode else 2))
+                    self.assertEqual(start.call_args.kwargs, {"worker_group": group} if split_mode else {})
+
+    def test_worker_probe_checks_exact_local_pid_and_incarnation(self):
+        ports = test_ports()
+        service = SimpleNamespace(pid=125, poll=lambda: None)
+        owners = split.netstat_owners(f"  TCP  {ports.mesh(4)}  0.0.0.0:0  LISTENING  125\n"
+                                      f"  TCP  {ports.ops(4)}  0.0.0.0:0  LISTENING  125\n"
+                                      f"  TCP  {ports.mesh(0)}  127.0.0.1:8943  ESTABLISHED  99\n")
+        self.assertEqual(split.host_worker_record(service, 4, ports, owners, worker_metrics(4))["pid"], 125)
+        with self.assertRaises(ValueError):
+            split.host_worker_record(service, 4, ports, owners, worker_metrics(3))
+        owners[ports.ops(4)] = 126
+        with self.assertRaises(RuntimeError):
+            split.host_worker_record(service, 4, ports, owners, worker_metrics(4))
+
+    def test_control_round_trip_and_closed_pipe(self):
+        source = StringIO()
+        split.send(source, kind="launched", sha256="f" * 64)
+        source.seek(0)
+        mailbox = split.Mailbox(source)
+        self.assertEqual(mailbox.receive("launched")["sha256"], "f" * 64)
+        with self.assertRaises(RuntimeError):
+            mailbox.receive("before", timeout=1)
+
+    def test_worker_liveness_short_circuits_waiting_bot(self):
+        class Child:
+            args = ["bot"]
+            returncode = None
+
+            def poll(self):
+                return self.returncode
+
+            def wait(self, timeout):
+                raise subprocess.TimeoutExpired(self.args, timeout)
+
+        calls = deque((None, "failed"))
+
+        def guard():
+            if calls.popleft():
+                raise RuntimeError("a Worker stopped")
+
+        with self.assertRaisesRegex(RuntimeError, "Worker stopped"):
+            capacity.wait_sampled_bot(Child(), 10, check=guard)
+
+    def test_windows_control_literal_quotes_and_never_needs_a_lan_listener(self):
+        paths = dict(windows_python=r"C:\Bundle\python.exe", windows_tool=r"C:\O'Brien\tools\capacity_native_split.py",
+                     windows_output=r"C:\Users\Test\AppData\Local\Temp\dwe-native",
+                     windows_worldd=r"C:\Bundle\worldd.exe", windows_bot=r"C:\Bundle\bot.exe",
+                     windows_etcd_zip=r"C:\Bundle\etcd.zip", windows_backend_root=r"I:\dwe-native-backend-test",
+                     mode="formal-10k")
+        result = split.windows_invocation(SimpleNamespace(**paths), test_ports())
+        self.assertEqual(result[:4], ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand"])
+        code = split.b64decode(result[-1]).decode("utf-16-le")
+        self.assertIn("O''Brien", code)
+        self.assertIn("'--ports'", code)
+        self.assertNotIn("Invoke-Expression", code)
+        paths["windows_tool"] = "not-absolute.py"
+        with self.assertRaises(ValueError):
+            split.windows_invocation(SimpleNamespace(**paths), test_ports())
+
+
+class OfflinePlacementTest(unittest.TestCase):
+    def setUp(self):
+        self.base = TemporaryDirectory()
+        self.addCleanup(self.base.cleanup)
+        root = Path(self.base.name)
+        self.mac_root, self.win_root = root / "mac", root / "windows"
+        self.case = self.win_root / "mmo-20hz-8" / "capacity" / "mmo-8"
+        self.mac_root.mkdir()
+        self.case.mkdir(parents=True)
+        self.ports = test_ports()
+        self.cluster = {"cluster_id": "deed", "members": {}}
+        voters, configured = {}, []
+        for i, name in enumerate(split.VOTER_KEYS):
+            endpoint = "http://" + self.ports.store(i)
+            voters[name] = {"endpoint": endpoint, "member_id": 100 + i, "cluster_id": int("deed", 16)}
+            self.cluster["members"][name] = {"member_id": format(100 + i, "x")}
+            configured.append({"name": name, "client": endpoint, "peer": "http://" + self.ports.endpoint(3+i)})
+        write_json(self.case / "etcd-layout.json", {"configured_members": configured})
+        write_json(self.win_root / "build.json", {"commit": windows.COMMIT})
+        (self.case.parent.parent / "capacity.exit").write_text("0\n")
+        recorded_root = PureWindowsPath(r"C:\Temp\dwe-fixture")
+        write_json(self.case.parent.parent / "command.json",
+                   ["--etcd-wal-root", str(recorded_root / "mmo-20hz-8" / "wal-root")])
+        binary = self.mac_root / "worldd"
+        binary.write_bytes(struct.pack("<II", 0xFEEDFACF, 0x0100000C) +
+                           ("go1.27.1\npath\tdistributed_world_engine/cmd/worldd\n"
+                            "build\tGOOS=darwin\nbuild\tGOARCH=arm64\nbuild\tCGO_ENABLED=0\n"
+                            f"build\tvcs.revision={windows.COMMIT}\nbuild\tvcs.modified=false\n").encode())
+        scripts = windows.sha(Path(split.__file__))
+        common = {"ports": list(self.ports.numbers), "shared_config_sha256": "e" * 64, "tool_sha256": scripts,
+                  "capacity_exit": 0}
+        self.mac = dict(common, mode="formal-10k", windows_backend_split=True, windows_output=str(recorded_root),
+                        commit=windows.COMMIT, worldd_sha256=windows.sha(binary),
+                        host={"system": "Darwin", "machine": "arm64", "id": "a"*64}, forwarding=self.ports.forwards(),
+                        cleanup={f"node-{i}": 0 for i in split.MAC}, transport_cleanup={"storage": -15, "mesh": -15})
+        self.win = dict(common, host={"system": "Windows", "machine": "amd64", "id": "b"*64},
+                        cleanup={f"node-{i}": 0 for i in split.WINDOWS})
+        mac_workers, win_workers = {}, {}
+        targets = [{"name": name, "pid": 400+j, "role": "etcd"} for j, name in enumerate(split.VOTER_KEYS)]
+        targets.append({"name": "bot", "pid": 410, "role": "bot"})
+        for i in range(split.WORKERS):
+            record = {"pid": 550+i, "incarnation": f"instance-{i}", "ports": [self.ports.mesh(i), self.ports.ops(i)]}
+            if i in split.MAC:
+                mac_workers[f"node-{i}"] = record
+            else:
+                win_workers[f"node-{i}"] = record
+                targets.append({"name": f"node-{i}", "pid": record["pid"], "role": "worker"})
+            for phase in ("before", "after"):
+                (self.case / f"worker-{i}-{phase}.prom").write_bytes(worker_metrics(i))
+                if i in split.MAC:
+                    (self.mac_root / f"worker-{i}-{phase}.prom").write_bytes(worker_metrics(i))
+        write_json(self.case / "resource-observation.json", {"targets": targets})
+        self.mac["phases"] = {
+            when: dict(workers=deepcopy(mac_workers), voters=deepcopy(voters),
+                       forward_listeners={**{self.ports.store(i): "storage" for i in range(split.MEMBERS)},
+                                          **{self.ports.mesh(i): "mesh" for i in split.WINDOWS}},
+                       windows_ready=list(win_workers),
+                       local_process_snapshot={"missing": [], "processes": [
+                           {"name": name, "pid": row["pid"]} for name, row in mac_workers.items()]})
+            for when in ("before", "after")}
+        self.win["phases"] = {
+            when: dict(workers=deepcopy(win_workers), voters=deepcopy(voters),
+                       voter_listener_pids={name: 400+j for j, name in enumerate(split.VOTER_KEYS)}, forward_listeners=[
+                address for i in split.MAC for address in (self.ports.mesh(i), self.ports.ops(i))])
+            for when in ("before", "after")}
+
+    def verify(self):
+        with patch.object(split.wal, "check_cluster", return_value=self.cluster) as audit:
+            result = split.verify_placement(self.mac_root, self.win_root, self.mac, self.win)
+            audit.assert_called_once()
+        return result
+
+    def test_exact_two_os_placements_and_no_forward_pids(self):
+        result = self.verify()
+        self.assertEqual(result["cluster_id"], "deed")
+        self.assertEqual(set(result["workers"]["mac"]), {"node-0", "node-1", "node-2", "node-3"})
+        self.assertEqual(set(result["workers"]["windows"]), {"node-4", "node-5", "node-6", "node-7"})
+
+    def test_rejects_reusing_worker_or_voter_in_another_place(self):
+        self.mac["phases"]["after"]["workers"]["node-0"]["pid"] += 1
+        with self.assertRaisesRegex(ValueError, "restarted"):
+            self.verify()
+        self.mac["phases"]["after"]["workers"]["node-0"]["pid"] -= 1
+        self.mac["phases"]["after"]["voters"]["capacity-0"]["member_id"] += 1
+        with self.assertRaisesRegex(ValueError, "same three Windows voters"):
+            self.verify()
+
+    def test_rejects_unmatched_forwarded_metrics_and_resource_pid(self):
+        path = self.case / "worker-0-after.prom"
+        path.write_bytes(worker_metrics(0, "different"))
+        with self.assertRaisesRegex(ValueError, "forwarded diagnostics"):
+            self.verify()
+        path.write_bytes(worker_metrics(0))
+        path = self.case / "resource-observation.json"
+        contents = json.loads(path.read_text())
+        contents["targets"][-1]["pid"] += 1
+        write_json(path, contents)
+        with self.assertRaisesRegex(ValueError, "forwarded Worker or missed"):
+            self.verify()
+
+    def test_rejects_split_host_source_and_cleanup_mismatches(self):
+        self.mac["host"]["id"] = self.win["host"]["id"]
+        with self.assertRaisesRegex(ValueError, "separate native"):
+            self.verify()
+        self.mac["host"]["id"] = "a"*64
+        self.mac["shared_config_sha256"] = "f"*64
+        with self.assertRaisesRegex(ValueError, "shared|share"):
+            self.verify()
+        self.mac["shared_config_sha256"] = "e"*64
+        self.mac["transport_cleanup"]["mesh"] = None
+        with self.assertRaisesRegex(ValueError, "teardown"):
+            self.verify()
+
+
+if __name__ == "__main__":
+    unittest.main()

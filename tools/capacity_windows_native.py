@@ -58,7 +58,7 @@ def write(path, payload):
         stream.write("\n")
 
 
-def plan(mode, output):
+def plan(mode, output, *, worker_group=False):
     wal.require(mode in MODES, "unknown Windows MMO capacity mode")
     parser = argparse.ArgumentParser()
     scaling.offer_arguments(parser)
@@ -77,7 +77,7 @@ def plan(mode, output):
     """
     settings = parser.parse_args(["--source", ".", *options.split()])
     if mode == "smoke":
-        settings.workers = [2]
+        settings.workers = [8 if worker_group else 2]
         settings.mmo_seconds = 15
         settings.mmo_setup_budget_seconds = 75
         settings.mmo_entities = 128
@@ -243,7 +243,7 @@ def observe_placement(disks, output, backend, sid):
     return {"disks": disks, "volumes": volumes, "acls": placement.directory_acls(output, backend, sid)}
 
 
-def run(mode, root, worldd, bot, archive, backend_root=None):
+def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=None):
     wal.require(platform.system() == "Windows" and platform.machine().lower() == "amd64",
                 "the capacity runner requires native Windows amd64")
     wal.require(platform.python_implementation() == "CPython" and sys.version_info >= (3, 12) and
@@ -261,7 +261,7 @@ def run(mode, root, worldd, bot, archive, backend_root=None):
         disks = placement.disk_inventory()
         windows_volume(backend_root.parent)
     sid = private_output(root)
-    name, arm = plan(mode, root)
+    name, arm = plan(mode, root, worker_group=worker_group is not None)
     output = root / name
     output.mkdir()
     data, journals = output / "backend-root", output / "wal-root"
@@ -296,8 +296,9 @@ def run(mode, root, worldd, bot, archive, backend_root=None):
         write(output / "launch-environment.json", environment)
         build = stage(root, worldd, bot, archive)
         write(root / "build.json", build)
+        options = {} if worker_group is None else {"worker_group": worker_group}
         capacity.main(arm["argv"], prebuilt_binaries=binaries,
-                      on_etcd_ready=observe, etcd_backend_root=owned_backend)
+                      on_etcd_ready=observe, etcd_backend_root=owned_backend, **options)
         status = 0
     except SystemExit as error:
         print(error, file=sys.stderr)
@@ -307,6 +308,8 @@ def run(mode, root, worldd, bot, archive, backend_root=None):
         for directory in cleanup:
             directory.rmdir()
         write(output / "cleaned-storage.json", [str(directory) for directory in cleanup])
+    if worker_group is not None:
+        return status
     return verify(mode, root, root / f"verified-{mode}.json", separate_backend=split)
 
 
@@ -399,15 +402,17 @@ def check_native_storage(output, launch, argv, layout, membership, build, *, sep
     return {**evidence, "after": snapshots[1]} if separate_backend else evidence
 
 
-def verify(mode, root, report_path, *, separate_backend=False):
+def verify(mode, root, report_path, *, separate_backend=False, worker_group=False):
     fixture = SPLIT_FIXTURE if separate_backend else FIXTURE
+    if worker_group:
+        fixture = "windows-ntfs-segment-of-two-native-hosts"
     trial = {"fixture": fixture, "mode": mode}
     try:
-        name = "mmo-20hz-2" if mode == "smoke" else "mmo-20hz-8"
+        name = "mmo-20hz-2" if mode == "smoke" and not worker_group else "mmo-20hz-8"
         recorded = wal.read(root / name / "command.json")
         saved_root = PureWindowsPath(recorded[recorded.index("--etcd-wal-root") + 1]).parent.parent
         wal.require(saved_root.is_absolute(), "recorded Windows launch root is not absolute")
-        _, arm = plan(mode, saved_root)
+        _, arm = plan(mode, saved_root, worker_group=worker_group)
         build = wal.read(root / "build.json")
         wal.require((build["commit"], build["fixture_goos"], build["fixture_goarch"]) == (COMMIT, "windows", "amd64"),
                     "wrong Windows build identity")

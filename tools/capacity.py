@@ -58,8 +58,21 @@ def process(command, log_file, *, env=None):
                     service.wait()
 
 
-def wait_sampled_bot(child, timeout):
+def wait_sampled_bot(child, timeout, *, check=None):
     try:
+        if check is not None:
+            deadline = time.monotonic() + timeout
+            while child.poll() is None:
+                check()
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(child.args, timeout)
+                try:
+                    return child.wait(timeout=min(0.5, remaining)), False
+                except subprocess.TimeoutExpired:
+                    continue
+            check()
+            return child.returncode, False
         return child.wait(timeout=timeout), False
     except subprocess.TimeoutExpired:
         # Bot handles TERM by cancelling the active phase and writing its
@@ -345,6 +358,11 @@ def fetch_worker_metrics(address):
     return raw
 
 
+def worker_command(worldd, config, index, address, ops, store_urls):
+    return [worldd, "-mesh", str(config), "-node", f"node-{index}", "-listen", address,
+            "-advertise", "http://" + address, "-store", store_urls, "-ops-listen", ops]
+
+
 def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_seconds=None, gomaxprocs=None,
                targets=None, wal_dir=None, quota_backend_bytes=None, compaction_batch_limit=None, compaction_sleep_ms=None):
     compaction = etcd_compaction.tuning(compaction_batch_limit, compaction_sleep_ms)
@@ -391,7 +409,7 @@ def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_se
     return endpoints
 
 
-def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_backend_root=None):
+def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_backend_root=None, worker_group=None):
     name = f"{scenario}-{workers}"
     dest = args.output / name
     dest.mkdir(mode=0o700)
@@ -400,7 +418,8 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
         if args.etcd_wal_root is not None:
             wal_dir = Path(services.enter_context(tempfile.TemporaryDirectory(
                 prefix="dwe-capacity-wal-", dir=args.etcd_wal_root)))
-        ports = addresses(2 * (args.etcd_members + workers))
+        ports = (addresses(2 * (args.etcd_members + workers)) if worker_group is None else
+                 worker_group.addresses(args.etcd_members, workers))
         store_clients = ports[:args.etcd_members]
         store_peers = ports[args.etcd_members:2 * args.etcd_members]
         worker_ports = ports[2 * args.etcd_members:]
@@ -448,20 +467,24 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
         config.chmod(0o600)
         checks = []
         for i, (address, ops) in enumerate(zip(clients, diagnostics)):
-            command = [
-                binaries["worldd"], "-mesh", str(config), "-node", f"node-{i}",
-                "-listen", address, "-advertise", "http://" + address, "-store", store_urls,
-                "-ops-listen", ops,
-            ]
+            command = worker_command(binaries["worldd"], config, i, address, ops, store_urls)
             if i == args.profile_worker:
                 command.append("-pprof")
-            service = services.enter_context(process(command, dest / f"worker-{i}.log",
-                                                     **role_env_options(args.worker_gomaxprocs)))
-            if targets is not None:
+            log = dest / f"worker-{i}.log"
+            environment = role_env_options(args.worker_gomaxprocs)
+            if worker_group is None:
+                service, local = services.enter_context(process(command, log, **environment)), True
+            else:
+                service, local = worker_group.start(services, i, command, log, environment)
+            if targets is not None and local:
                 targets.append(ResourceTarget(f"node-{i}", "worker", service))
             checks.append((service, "http://" + address + "/readyz"))
+        if worker_group is not None:
+            worker_group.launch_external(config, args.worker_gomaxprocs)
         wait_ready(checks)
         sample_metrics(dest, diagnostics, "before")
+        if worker_group is not None:
+            worker_group.capture(dest, "before")
         distribution = args.mmo_distribution if scenario == "mmo" else args.slg_distribution
         bot = [
             binaries["bot"], "-scenario", scenario, "-distribution", distribution,
@@ -512,22 +535,28 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
                 result = capture.enter_context((dest / "report.json").open("w"))
                 log = capture.enter_context((dest / "bot.log").open("w"))
                 bot_environment = role_env_options(args.bot_gomaxprocs)
-                if targets is None:
+                if targets is None and worker_group is None:
                     completed = subprocess.run(bot, cwd=ROOT, stdout=result, stderr=log, timeout=args.timeout,
                                                **bot_environment)
                 else:
                     with subprocess.Popen(bot, cwd=ROOT, stdout=result, stderr=log, **bot_environment) as child:
-                        targets.append(ResourceTarget("bot", "bot", child))
                         try:
-                            options = {"linux_io_ms": linux_io_ms} if linux_io_ms else {}
-                            with collect_resources(marker, targets, args.etcd_sample_ms, args.process_sample_ms,
-                                                   **options) as resource_capture:
-                                status, timed_out = wait_sampled_bot(child, args.timeout)
+                            with ExitStack() as samples:
+                                if targets is not None:
+                                    targets.append(ResourceTarget("bot", "bot", child))
+                                    options = {"linux_io_ms": linux_io_ms} if linux_io_ms else {}
+                                    resource_capture = samples.enter_context(collect_resources(
+                                        marker, targets, args.etcd_sample_ms, args.process_sample_ms, **options))
+                                options = {} if worker_group is None else {"check": worker_group.check}
+                                status, timed_out = wait_sampled_bot(child, args.timeout, **options)
                                 completed = subprocess.CompletedProcess(bot, status)
                         except BaseException:
                             child.kill()
+                            child.wait()
                             raise
             sample_metrics(dest, diagnostics, "after")
+            if worker_group is not None:
+                worker_group.capture(dest, "after")
             try:
                 decoded = json.loads((dest / "report.json").read_text())
                 if not isinstance(decoded, dict):
@@ -625,7 +654,7 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
         print(f"{name}: {dest / 'report.json'}", flush=True)
 
 
-def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None, etcd_backend_root=None):
+def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None, etcd_backend_root=None, worker_group=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="new directory for reports and logs")
     parser.add_argument("--workers", type=int, choices=(1, 2, 4, 8), nargs="+", default=[1, 2, 4, 8])
@@ -933,6 +962,8 @@ def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None, etcd_backend_
         for scenario in args.scenarios:
             for count in args.workers:
                 try:
+                    if worker_group is not None:
+                        options["worker_group"] = worker_group
                     run_case(args, scenario, count, binaries, **options)
                 except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as err:
                     failures.append(f"{scenario}-{count}: {err}")

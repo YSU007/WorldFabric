@@ -2626,3 +2626,16 @@
 ### Phase 9 · MMO 与空间跟随 SLG 组合候选
 
 两个 Profile 在同一源码中保留各自持久路径。MMO 使用 V3 无损运动页、紧凑回执及带守卫的运动输入。空间跟随 SLG 使用 V5 到期索引、分页投影及目标提交。各模式使用独立命名空间。固定 Tick 和单线 Hybrid 与 V5 EventDriven 使用同一个有界追赶调度，事件路径依据实际执行时间判定到期。公开复制共用原子补丁入口，完整库存的回退按需读取公开组件。 [组合容量与实测范围](../benchmark/phase-9-composed-mmo-slg.md)
+
+### Phase 9 · Windows NTFS 首次正式容量
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 同源候选完成 Windows 原生十万实体正式十分钟观测。 |
+| Code Changes | 归档 Windows 原生命令、二进制、固定供给和实际存储证据。 |
+| Architecture Decisions | 三票在同一 NVMe NTFS 上同步提交，维持原合格门槛。 |
+| Test Results | 三票全窗保持原 Leader 和进程身份，两个临时存储目录已回收。 |
+| Benchmark Results | 120/120 轮，最慢 18.269236 Hz，17 轮超时隙、29 次应用错误和 7 次 Tick 失败。验收未通过。已用两种方式验证。 [记录](../benchmark/phase-9-windows-native-mmo.md#十万实体正式窗口) |
+| Known Limitations | 单 Windows 宿主，投票成员共享本地存储。 |
+| Risks | 三票物理压缩重叠时发生存储提交长尾。 |
+| Next Phase | 用相同构建与供给复测，并准备物理盘分离对照。 |

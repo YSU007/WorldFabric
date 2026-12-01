@@ -2622,3 +2622,16 @@
 | Known Limitations | 该证据覆盖单宿主与小规模。Hyper-V Ubuntu 来宾仍无可观测 IPv4。 |
 | Risks | 宿主 NTFS 正式容量受实际存储尾延迟影响。 |
 | Next Phase | 归档相同源码的十万实体正式窗口。 |
+
+### Phase 9 · Windows NTFS 首次正式容量
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 同源候选完成 Windows 原生十万实体正式十分钟观测。 |
+| Code Changes | 归档 Windows 原生命令、二进制、固定供给和实际存储证据。 |
+| Architecture Decisions | 三票在同一 NVMe NTFS 上同步提交，维持原合格门槛。 |
+| Test Results | 三票全窗保持原 Leader 和进程身份，两个临时存储目录已回收。 |
+| Benchmark Results | 120/120 轮，最慢 18.269236 Hz，17 轮超时隙、29 次应用错误和 7 次 Tick 失败。验收未通过。已用两种方式验证。 [记录](../benchmark/phase-9-windows-native-mmo.md#十万实体正式窗口) |
+| Known Limitations | 单 Windows 宿主，投票成员共享本地存储。 |
+| Risks | 三票物理压缩重叠时发生存储提交长尾。 |
+| Next Phase | 用相同构建与供给复测，并准备物理盘分离对照。 |

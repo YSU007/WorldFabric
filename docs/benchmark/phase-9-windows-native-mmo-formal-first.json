@@ -1,0 +1,542 @@
+{
+  "tool_commit": "6c753a9d688c11a5cfa77ac58d32a02a80bf302d",
+  "runtime": {
+    "commit": "3075f41c2a55ff8ecba3bd097628f90b18744fa8",
+    "fixture_goarch": "amd64",
+    "fixture_goos": "windows",
+    "python": "3.14.10",
+    "sha256": {
+      "worldd": "8491e27695c3fd67d3e1a9cfc21ea86354b1f2d938babfe84a32e1952b295f23",
+      "bot": "c26396b5092af0f8576e0651d137469def96185f2dd17a0246cf3a94f046863e",
+      "etcd": "d930529bebc482e46c5f576afce143c729592b5e6cc7a35dc1699f3b8a2e7f51"
+    },
+    "tools": {
+      "capacity_windows_native.py": "a93715426c4a1dec00127537782255d68de0fba997109ea68e418af72b98c0dc",
+      "capacity.py": "3e91a07f6053e574dc5f73e1c4a54e9239ef9f6fceb9ce4c8f311936da880f89",
+      "capacity_resources.py": "07b70bf2ddda84c58bccb98ef72d9b0c8d5afdc68920570ca1f1d2868254061e",
+      "capacity_scaling.py": "01b24dcb4aa1ca5dca65007e0365ed7939a10a37b02cd0e953487d306f0484a0",
+      "verify_wal_media.py": "5b2820b187e916c9fc9fb1cf36b74ef36a6e09de622f98383e20d07aa5e336d7",
+      "windows_process_metrics.py": "b4fff4ccf4d4b5d509e04fe7a27159db3c34f40fc148905ec07a84eafd03344f",
+      "wal_media_experiment.py": "71d4c32904ed2efe487f860541268933948e0c122d40ae07352dab85574dbd05",
+      "workload_schedule.py": "b30ccfdf78f889ac169108cc6a83980ea4bca1934e0f0b173221b8f6a30e9cf4",
+      "worker_cadence.py": "f1204f1a904684ff311e7cfa80d882848200aa5dffe1662f2da5bb16056322aa",
+      "worker_profile.py": "87bb81b25ce80ca64a5a1ddf6d478f94a6ab1dacbbea7e918eae55e44497469e",
+      "etcd_compaction.py": "f4fb912ddf7d13df3734c707935fc1ec36bdc4600e558d9317a3f68f3f881173",
+      "linux_io.py": "15dd8753afdb63aa2652f48c6657ea3261f68fabfd2878a498d10cbdcf777fc5",
+      "motion_policy.py": "15c92245ced3a987d002bd2cce7d0ca879e5d3668a72a4065b0506305f466332"
+    }
+  },
+  "compared_linux_offer_identical_after_storage_paths": true,
+  "workload_argv": [
+    "--output",
+    "C:\\Users\\Administrator\\AppData\\Local\\Temp\\dwe-native-mmo-formal-1288335f1dc04b94b11094bf72f02f2f\\mmo-20hz-8\\capacity",
+    "--scenarios",
+    "mmo",
+    "--workers",
+    "8",
+    "--etcd-members",
+    "3",
+    "--etcd-wal-root",
+    "C:\\Users\\Administrator\\AppData\\Local\\Temp\\dwe-native-mmo-formal-1288335f1dc04b94b11094bf72f02f2f\\mmo-20hz-8\\wal-root",
+    "--entities",
+    "100000",
+    "--observers",
+    "5000",
+    "--movers",
+    "5000",
+    "--duration",
+    "600s",
+    "--round-interval",
+    "5s",
+    "--max-bot-start-lag-ms",
+    "250",
+    "--batch-aoi",
+    "--revisioned-work-index",
+    "--durable-tick-parallelism",
+    "8",
+    "--world-size",
+    "4096",
+    "--chunk-size",
+    "16",
+    "--tick-hz",
+    "20",
+    "--tick-sample-ms",
+    "250",
+    "--min-worker-tick-hz",
+    "18",
+    "--seed",
+    "42",
+    "--timeout",
+    "3000",
+    "--mmo-distribution",
+    "walk",
+    "--parallelism",
+    "256",
+    "--aoi-limit",
+    "512",
+    "--durable-motion-batch-size",
+    "94",
+    "--etcd-sample-ms",
+    "2000",
+    "--etcd-retention-seconds",
+    "30",
+    "--etcd-quota-backend-bytes",
+    "6442450944",
+    "--etcd-leader-read-preference",
+    "--durable-motion-ack-velocity",
+    "--durable-sticky-ownership",
+    "--sticky-motion-marker-delta",
+    "--compare-motion-pages",
+    "--sticky-motion-pages",
+    "--sticky-motion-base-hints",
+    "--sticky-motion-page-guards",
+    "--sticky-motion-page-wire-v2",
+    "--sticky-motion-guard-reuse",
+    "--sticky-motion-guard-reuse-rebase",
+    "--sticky-motion-tick-velocity",
+    "--sticky-motion-guarded-route-hint",
+    "--process-sample-ms",
+    "2000",
+    "--worker-tick-catchup",
+    "--etcd-leader-write-preference",
+    "--sticky-motion-marker-watch",
+    "--sticky-motion-large-page-guard-batch",
+    "--durable-sparse-projection",
+    "--sticky-motion-wide-pages",
+    "--sticky-motion-tick-velocity-limit",
+    "28",
+    "--sticky-motion-guarded-stop-batch",
+    "--sticky-motion-guarded-overlay-prune",
+    "--sticky-motion-guarded-velocity-precheck",
+    "--sticky-motion-guarded-velocity-plan-reuse",
+    "--sticky-motion-cold-velocity-batch",
+    "--sticky-motion-ack-roster-stamp",
+    "--sticky-motion-sharded-cold-roster",
+    "--sticky-motion-cold-guard-rebase",
+    "--sticky-motion-roster-watch-floor",
+    "--sticky-motion-roster-stamp",
+    "--sticky-motion-compact-velocity-receipts",
+    "--sticky-motion-lossless-pages",
+    "--sticky-motion-scalar-cold-inventory",
+    "--work-cache-rows",
+    "16384",
+    "--etcd-compaction-batch-limit",
+    "1500"
+  ],
+  "passed": false,
+  "formal": {
+    "mode": "formal",
+    "passed": false,
+    "issues": [
+      "17 of 120 rounds overran their assigned slots",
+      "maximum start lag 40044041800 ns exceeds 250 ms",
+      "operation counts differ from complete fixed-offer rounds",
+      "unexpected application or setup errors",
+      "node-0 failed the local cadence gate",
+      "node-2 failed the local cadence gate",
+      "node-3 failed the local cadence gate",
+      "node-4 failed the local cadence gate",
+      "node-5 failed the local cadence gate",
+      "node-6 failed the local cadence gate",
+      "node-7 failed the local cadence gate",
+      "capacity driver reported a failed gate or a nonzero exit"
+    ],
+    "build_commit": "3075f41c2a55ff8ecba3bd097628f90b18744fa8",
+    "nodes": 8,
+    "voters": 3,
+    "schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 600000000000,
+      "rounds_requested": 120,
+      "rounds_completed": 120,
+      "started": 120,
+      "missed": 0,
+      "interrupted": 0,
+      "overran_slot": 17,
+      "max_start_lag_ns": 40044041800,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [
+        "17 of 120 rounds overran their assigned slots",
+        "maximum start lag 40044041800 ns exceeds 250 ms"
+      ],
+      "expected_input_attempts": 600000,
+      "input_attempts": 600000
+    },
+    "operations": {
+      "input": {
+        "attempts": 600000,
+        "errors": 28
+      },
+      "observation_frame": {
+        "attempts": 120,
+        "errors": 1
+      },
+      "observe": {
+        "attempts": 595000,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 120,
+        "errors": 0
+      }
+    },
+    "tick_failures": 7,
+    "workers": {
+      "node-0": {
+        "success_hz": "18.32229495817280753937046133",
+        "failures": 1,
+        "samples": 2302
+      },
+      "node-1": {
+        "success_hz": "18.44720375403171198612978130",
+        "failures": 0,
+        "samples": 2302
+      },
+      "node-2": {
+        "success_hz": "18.46541514966664980365532964",
+        "failures": 1,
+        "samples": 2302
+      },
+      "node-3": {
+        "success_hz": "18.46867820328968108404377932",
+        "failures": 1,
+        "samples": 2302
+      },
+      "node-4": {
+        "success_hz": "18.52362144530216138027474483",
+        "failures": 1,
+        "samples": 2302
+      },
+      "node-5": {
+        "success_hz": "18.49824095110722430193713154",
+        "failures": 1,
+        "samples": 2302
+      },
+      "node-6": {
+        "success_hz": "18.49453864461380657894085278",
+        "failures": 1,
+        "samples": 2302
+      },
+      "node-7": {
+        "success_hz": "18.26923617067946715050665394",
+        "failures": 1,
+        "samples": 2302
+      }
+    },
+    "min_worker_hz": "18.26923617067946715050665394",
+    "raw_sha256": {
+      "report.json": "f8c49d00debd7d5d1b24199cef9fe1753a927cfd4ce350829f27d64879643f64",
+      "worker-ticks.jsonl": "57b26b610947980525329066e301064341aecb73883e5de304c4c2438200f7cb",
+      "etcd-layout.json": "3d13f13811fa9c522882d1cd12ed8c69ef001741ba449d34e3ff0a7a3789f0db",
+      "bot-schedule.json": "7bc605af782d782d47cceca3b85625683fcc8a29cc8c35bf249cf8609a6afa94",
+      "resource-samples.jsonl": "a720a6c0376621e92a325ba438a9ab74e8e0d60a569f582a4702470774933bff",
+      "verified-formal.json": "36d06aeb273ec909cd74b3226fe8bd5e18b7fa00a84daac9cfcba78d71a65b96"
+    }
+  },
+  "setup": {
+    "attempts": 100001,
+    "errors": 0,
+    "elapsed_ns": 848892041000
+  },
+  "storage": {
+    "system": "Windows",
+    "machine": "AMD64",
+    "release": "10",
+    "backend": {
+      "drive": "C:",
+      "filesystem": "NTFS",
+      "serial": 946535547,
+      "device": 5924603070165744763
+    },
+    "wal": {
+      "drive": "C:",
+      "filesystem": "NTFS",
+      "serial": 946535547,
+      "device": 5924603070165744763
+    },
+    "members": {
+      "capacity-0": {
+        "db": {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\dwe-native-mmo-formal-1288335f1dc04b94b11094bf72f02f2f\\mmo-20hz-8\\backend-root\\dwe-capacity-lk4yrvg3\\capacity-0\\member\\snap\\db",
+          "device": 5924603070165744763,
+          "inode": 1688849861364916,
+          "size": 32768
+        },
+        "wal": [
+          {
+            "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\dwe-native-mmo-formal-1288335f1dc04b94b11094bf72f02f2f\\mmo-20hz-8\\wal-root\\dwe-capacity-wal-7n5uemay\\capacity-0\\0000000000000000-0000000000000000.wal",
+            "device": 5924603070165744763,
+            "inode": 1407374884654266,
+            "size": 64000000
+          }
+        ]
+      },
+      "capacity-1": {
+        "db": {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\dwe-native-mmo-formal-1288335f1dc04b94b11094bf72f02f2f\\mmo-20hz-8\\backend-root\\dwe-capacity-lk4yrvg3\\capacity-1\\member\\snap\\db",
+          "device": 5924603070165744763,
+          "inode": 1688849861364924,
+          "size": 32768
+        },
+        "wal": [
+          {
+            "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\dwe-native-mmo-formal-1288335f1dc04b94b11094bf72f02f2f\\mmo-20hz-8\\wal-root\\dwe-capacity-wal-7n5uemay\\capacity-1\\0000000000000000-0000000000000000.wal",
+            "device": 5924603070165744763,
+            "inode": 1688849861364939,
+            "size": 64000000
+          }
+        ]
+      },
+      "capacity-2": {
+        "db": {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\dwe-native-mmo-formal-1288335f1dc04b94b11094bf72f02f2f\\mmo-20hz-8\\backend-root\\dwe-capacity-lk4yrvg3\\capacity-2\\member\\snap\\db",
+          "device": 5924603070165744763,
+          "inode": 1688849861364931,
+          "size": 32768
+        },
+        "wal": [
+          {
+            "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\dwe-native-mmo-formal-1288335f1dc04b94b11094bf72f02f2f\\mmo-20hz-8\\wal-root\\dwe-capacity-wal-7n5uemay\\capacity-2\\0000000000000000-0000000000000000.wal",
+            "device": 5924603070165744763,
+            "inode": 1688849861364938,
+            "size": 64000000
+          }
+        ]
+      }
+    }
+  },
+  "storage_cleaned": true,
+  "storage_by_minute": [
+    {
+      "minute": 1,
+      "min_worker_hz": "20.00583299264045908418826696",
+      "leader": "capacity-1",
+      "wal_p99_buckets": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_p99_buckets": [
+        "0.016",
+        "0.032"
+      ],
+      "physical_compaction_pause_p99_buckets_ms": [
+        "16",
+        "32"
+      ]
+    },
+    {
+      "minute": 2,
+      "min_worker_hz": "19.97000373640104578321638520",
+      "leader": "capacity-1",
+      "wal_p99_buckets": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_p99_buckets": [
+        "0.016",
+        "0.032"
+      ],
+      "physical_compaction_pause_p99_buckets_ms": [
+        "16",
+        "32"
+      ]
+    },
+    {
+      "minute": 3,
+      "min_worker_hz": "19.99743658698569225940306667",
+      "leader": "capacity-1",
+      "wal_p99_buckets": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_p99_buckets": [
+        "0.016",
+        "0.032"
+      ],
+      "physical_compaction_pause_p99_buckets_ms": [
+        "16",
+        "32"
+      ]
+    },
+    {
+      "minute": 4,
+      "min_worker_hz": "19.98191776783239637853603342",
+      "leader": "capacity-1",
+      "wal_p99_buckets": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_p99_buckets": [
+        "0.016",
+        "0.032"
+      ],
+      "physical_compaction_pause_p99_buckets_ms": [
+        "16",
+        "32"
+      ]
+    },
+    {
+      "minute": 5,
+      "min_worker_hz": "19.68669956274611941414330717",
+      "leader": "capacity-1",
+      "wal_p99_buckets": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_p99_buckets": [
+        "0.016",
+        "0.032"
+      ],
+      "physical_compaction_pause_p99_buckets_ms": [
+        "32",
+        "64"
+      ]
+    },
+    {
+      "minute": 6,
+      "min_worker_hz": "19.51890112664832875408146783",
+      "leader": "capacity-1",
+      "wal_p99_buckets": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_p99_buckets": [
+        "0.016",
+        "0.032"
+      ],
+      "physical_compaction_pause_p99_buckets_ms": [
+        "32",
+        "64"
+      ]
+    },
+    {
+      "minute": 7,
+      "min_worker_hz": "18.07505897065465680010676111",
+      "leader": "capacity-1",
+      "wal_p99_buckets": [
+        "0.004",
+        "0.008"
+      ],
+      "backend_p99_buckets": [
+        "0.128",
+        "0.256"
+      ],
+      "physical_compaction_pause_p99_buckets_ms": [
+        "128",
+        "256"
+      ]
+    },
+    {
+      "minute": 8,
+      "min_worker_hz": "6.286568427640232111945774429",
+      "leader": "capacity-1",
+      "wal_p99_buckets": [
+        "0.064",
+        "0.128"
+      ],
+      "backend_p99_buckets": [
+        "0.512",
+        "1.024"
+      ],
+      "physical_compaction_pause_p99_buckets_ms": [
+        "512",
+        "1024"
+      ]
+    },
+    {
+      "minute": 9,
+      "min_worker_hz": "19.68758626502642465819554473",
+      "leader": "capacity-1",
+      "wal_p99_buckets": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_p99_buckets": [
+        "0.032",
+        "0.064"
+      ],
+      "physical_compaction_pause_p99_buckets_ms": [
+        "32",
+        "64"
+      ]
+    },
+    {
+      "minute": 10,
+      "min_worker_hz": "19.43643696119337151506139670",
+      "leader": "capacity-1",
+      "wal_p99_buckets": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_p99_buckets": [
+        "0.032",
+        "0.064"
+      ],
+      "physical_compaction_pause_p99_buckets_ms": [
+        "32",
+        "64"
+      ]
+    }
+  ],
+  "voters_slow_compaction": [
+    {
+      "voter": "capacity-0",
+      "raw_sha256": "2633383d66bb6d355b51687d4fb112c70781f3d4f8fc1dbb651508bd2e619e01",
+      "physical_compaction": {
+        "level": "info",
+        "ts": "2026-12-01T17:30:28.185537+0800",
+        "caller": "mvcc/kvstore_compaction.go:71",
+        "msg": "finished scheduled compaction",
+        "compact-revision": 165135,
+        "took": "51.8865444s",
+        "number-of-keys-compacted": 82742,
+        "hash": 2066299227,
+        "current-db-size-bytes": 839114752,
+        "current-db-size": "839 MB",
+        "current-db-size-in-use-bytes": 658829312,
+        "current-db-size-in-use": "659 MB"
+      }
+    },
+    {
+      "voter": "capacity-1",
+      "raw_sha256": "661eabede6523c3e4feeb8ab37b049b252d640409e1f6f74b8380bb93fb16e9d",
+      "physical_compaction": {
+        "level": "info",
+        "ts": "2026-12-01T17:30:28.222975+0800",
+        "caller": "mvcc/kvstore_compaction.go:71",
+        "msg": "finished scheduled compaction",
+        "compact-revision": 165135,
+        "took": "51.854983s",
+        "number-of-keys-compacted": 82742,
+        "hash": 2066299227,
+        "current-db-size-bytes": 840097792,
+        "current-db-size": "840 MB",
+        "current-db-size-in-use-bytes": 659410944,
+        "current-db-size-in-use": "659 MB"
+      }
+    },
+    {
+      "voter": "capacity-2",
+      "raw_sha256": "4e5b4e015f7c14da7f959f4223fa28fc2e9cecf5b133b8484c4e409b87346d9f",
+      "physical_compaction": {
+        "level": "info",
+        "ts": "2026-12-01T17:30:28.223975+0800",
+        "caller": "mvcc/kvstore_compaction.go:71",
+        "msg": "finished scheduled compaction",
+        "compact-revision": 165135,
+        "took": "51.9149804s",
+        "number-of-keys-compacted": 82742,
+        "hash": 2066299227,
+        "current-db-size-bytes": 837844992,
+        "current-db-size": "838 MB",
+        "current-db-size-in-use-bytes": 657199104,
+        "current-db-size-in-use": "657 MB"
+      }
+    }
+  ],
+  "scoped_system_events": {
+    "from_utc": "2026-12-01T09:28:30.0000000Z",
+    "to_utc": "2026-12-01T09:31:15.0000000Z",
+    "scoped_events": []
+  }
+}

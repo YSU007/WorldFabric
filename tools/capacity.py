@@ -383,7 +383,7 @@ def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_se
     return endpoints
 
 
-def run_case(args, scenario, workers, binaries):
+def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None):
     name = f"{scenario}-{workers}"
     dest = args.output / name
     dest.mkdir(mode=0o700)
@@ -406,6 +406,8 @@ def run_case(args, scenario, workers, binaries):
                                quota_backend_bytes=getattr(args, "etcd_quota_backend_bytes", None),
                                compaction_batch_limit=getattr(args, "etcd_compaction_batch_limit", None),
                                compaction_sleep_ms=getattr(args, "etcd_compaction_sleep_ms", None))
+        if on_etcd_ready is not None:
+            on_etcd_ready(data, wal_dir, dest)
         if any(getattr(args, f"{role}_gomaxprocs") is not None for role in ("etcd", "worker", "bot")):
             (dest / "process-limits.json").write_text(json.dumps({"profile": scenario, "roles": role_limits(args)}, indent=2) + "\n")
         store_urls = ",".join(endpoints)
@@ -609,7 +611,7 @@ def run_case(args, scenario, workers, binaries):
         print(f"{name}: {dest / 'report.json'}", flush=True)
 
 
-def main():
+def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="new directory for reports and logs")
     parser.add_argument("--workers", type=int, choices=(1, 2, 4, 8), nargs="+", default=[1, 2, 4, 8])
@@ -768,7 +770,7 @@ def main():
                         help="opt into phased SLG pan/zoom dispatch at this width")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--timeout", type=int, default=180, help="maximum seconds per bot process")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         validate_motion_page_arguments(args)
         compaction = etcd_compaction.tuning(args.etcd_compaction_batch_limit, args.etcd_compaction_sleep_ms)
@@ -887,22 +889,31 @@ def main():
                 raise ValueError("not a directory")
         except (OSError, RuntimeError, ValueError):
             parser.error("--etcd-wal-root must be an existing directory")
-    etcd = shutil.which("etcd")
-    if not etcd:
-        parser.error("etcd binary is required on PATH")
     args.output = args.output.resolve()
-    args.output.mkdir(mode=0o700)
     failures = []
-    with tempfile.TemporaryDirectory(prefix="dwe-capacity-bin-") as binary_dir:
-        binaries = {"etcd": etcd}
-        for command in ("worldd", "bot"):
-            path = str(Path(binary_dir) / command)
-            subprocess.run(["go", "build", "-trimpath", "-o", path, f"./cmd/{command}"], cwd=ROOT, check=True)
-            binaries[command] = path
+
+    with ExitStack() as resources:
+        if prebuilt_binaries is None:
+            etcd = shutil.which("etcd")
+            if not etcd:
+                parser.error("etcd binary is required on PATH")
+            args.output.mkdir(mode=0o700)
+            binary_dir = Path(resources.enter_context(tempfile.TemporaryDirectory(prefix="dwe-capacity-bin-")))
+            binaries = {"etcd": etcd}
+            for command in ("worldd", "bot"):
+                path = str(binary_dir / command)
+                subprocess.run(["go", "build", "-trimpath", "-o", path, f"./cmd/{command}"], cwd=ROOT, check=True)
+                binaries[command] = path
+        else:
+            if prebuilt_binaries.keys() != {"etcd", "worldd", "bot"}:
+                raise ValueError("expected the three prebuilt capacity executables")
+            binaries = {name: str(Path(binary).resolve(strict=True)) for name, binary in prebuilt_binaries.items()}
+            args.output.mkdir(mode=0o700)
+        options = {} if on_etcd_ready is None else {"on_etcd_ready": on_etcd_ready}
         for scenario in args.scenarios:
             for count in args.workers:
                 try:
-                    run_case(args, scenario, count, binaries)
+                    run_case(args, scenario, count, binaries, **options)
                 except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as err:
                     failures.append(f"{scenario}-{count}: {err}")
     if failures:

@@ -1,0 +1,36 @@
+# Windows 原生 NTFS MMO 容量实验
+
+此工具使用同一引擎和工作量，独立记录 Windows amd64、NTFS、原生 Worker 与 etcd 进程的容量结果。Linux ext4 和 Btrfs 的既有验收仍由各自的验证器处理。
+
+## 准备
+
+用 Go 1.27.1 从干净的引擎提交 `3075f41c2a55ff8ecba3bd097628f90b18744fa8` 分别交叉构建可执行文件。工作树保持干净，在树外输出，保留构建标记。
+
+```sh
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 GOTOOLCHAIN=local go build -trimpath -o /path/to/bundle/worldd.exe ./cmd/worldd
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 GOTOOLCHAIN=local go build -trimpath -o /path/to/bundle/bot.exe ./cmd/bot
+go version -m /path/to/bundle/worldd.exe /path/to/bundle/bot.exe
+```
+
+在测试目录准备官方 Windows amd64 嵌入式 CPython 3.12 或更高版本、官方 etcd 3.7.1 Windows amd64 ZIP、两份预构建引擎可执行文件和本实验分支的 `tools/`。保留 Python 发布包的来源和 SHA-256。工具核验 etcd 原始 ZIP 的 SHA-256、二进制平台、版本和同步写默认值。运行无需安装 Go、Docker 或 Python，也无需修改配置环境。
+
+## 先执行冒烟
+
+在既有固定主机密钥的 Windows SSH 会话中，使用当前测试账户可写的目录。每次选择一个新的 `%TEMP%` 下的直接子目录。工具在进程启动前限制其 ACL，并将临时 backend 和 WAL 目录绑定到该测试目录，所有服务均监听 `127.0.0.1`。
+
+```powershell
+$bundle = (Resolve-Path .).Path
+& "$bundle\python\python.exe" -X utf8 -B "$bundle\tools\capacity_windows_native.py" run --mode smoke --output "$env:TEMP\dwe-native-mmo-smoke" --worldd "$bundle\worldd.exe" --bot "$bundle\bot.exe" --etcd-zip "$bundle\etcd-v3.7.1-windows-amd64.zip"
+```
+
+冒烟使用三个投票成员、两个 Worker、128 个实体、16 个移动者和 16 个观察者，正式段为 15 秒。Windows 启动、三投票成员证据、有效观察和输入、Tick、WAL 同步采样、NTFS 元数据以及本次进程和临时存储退出都通过后，再跑正式场景。Windows Python 的进程超时路径可能硬停 Bot，因此中断时可能缺少 Bot 部分报告，仍视为失败。
+
+## 执行正式组
+
+用同一命令更换为 `--mode formal --output "$env:TEMP\dwe-native-mmo-formal"`。正式组使用 100,000 实体、5,000 个移动者、5,000 个观察者、八个 Worker、三个投票成员、原 600 秒与 5 秒时隙、每 Worker 最低 18 Hz。工具复用原等供给组的配置，包括 30 秒保留、6 GiB etcd backend 配额和 1,500 条 compaction batch。运行前用 `plan` 输出完整供给检查。正式库的 backend 与 WAL 都在宿主 NTFS，原 100k/600s 工况的供给、计数及同步持久化门槛一致。
+
+```powershell
+& "$bundle\python\python.exe" -X utf8 -B "$bundle\tools\capacity_windows_native.py" verify --mode formal --output "$env:TEMP\dwe-native-mmo-formal"
+```
+
+验收器可使用同一分支的 Python 工具对复制出的完整证据目录离线执行。核对三组 WAL 和 backend 的文件身份、实际 etcd 参数、投票成员、Bot 原始轮次与操作、每 Worker 的原始 Tick 采样、进程 CPU 与工作集和同步写观测。首次运行与复核分别保留 `verified-*.json` 与 `verified-*-recomputed.json`。此实验归属单宿主范围，当前只完成本机 Python 定向回归和正式计划交叉核对，实际 Windows 冒烟与容量结果待实测。

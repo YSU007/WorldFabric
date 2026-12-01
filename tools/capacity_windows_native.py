@@ -1,0 +1,392 @@
+#!/usr/bin/env python3
+"""Run and verify a fixed durable MMO offer on a native Windows NTFS host."""
+
+import argparse
+import csv
+import ctypes
+from hashlib import file_digest
+import json
+import os
+from pathlib import Path, PureWindowsPath
+import platform
+import re
+import shutil
+import stat
+import struct
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+# The official Windows embeddable package initializes sys.path from its
+# ._pth file and leaves out the script directory.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import capacity
+import capacity_scaling as scaling
+import verify_wal_media as wal
+import wal_media_experiment as offers
+import workload_schedule as schedules
+
+
+COMMIT = "3075f41c2a55ff8ecba3bd097628f90b18744fa8"
+FIXTURE = "single-native-windows-amd64-ntfs"
+ETCD_ZIP = "etcd-v3.7.1-windows-amd64.zip"
+ETCD_SHA256 = "228d600d103e0f48715687c768de8dcaeacb19eef2006261160a9a677e36cc59"
+ETCD_VERSION = {"etcd Version": "3.7.1", "Git SHA": "5e7fd0de9", "Go OS/Arch": "windows/amd64"}
+BINARIES = ("worldd", "bot", "etcd")
+EVIDENCE_TOOLS = (
+    "capacity_windows_native.py", "capacity.py", "capacity_resources.py", "capacity_scaling.py",
+    "verify_wal_media.py", "windows_process_metrics.py", "wal_media_experiment.py",
+    "workload_schedule.py", "worker_cadence.py", "worker_profile.py", "etcd_compaction.py",
+    "linux_io.py", "motion_policy.py",
+)
+
+
+def sha(path):
+    with path.open("rb") as stream:
+        return file_digest(stream, "sha256").hexdigest()
+
+
+def write(path, payload):
+    with path.open("x", encoding="utf-8") as stream:
+        json.dump(payload, stream, indent=2, default=str)
+        stream.write("\n")
+
+
+def plan(mode, output):
+    parser = argparse.ArgumentParser()
+    scaling.offer_arguments(parser)
+    options = """
+        --profiles mmo --workers 8 --tick-hz 20 --mmo-seconds 600
+        --mmo-setup-budget-seconds 2400 --mmo-distribution walk
+        --mmo-entities 100000 --mmo-movers 5000 --mmo-observers 5000
+        --mmo-parallelism 256 --mmo-motion-storage guarded-v2 --mmo-marker-watch
+        --mmo-work-cache-rows 16384 --mmo-large-page-guard-batch --mmo-sparse-projection
+        --mmo-wide-pages --mmo-scalar-cold-inventory --mmo-roster-stamp --mmo-roster-watch-floor
+        --mmo-leader-write --mmo-ack-roster-stamp --mmo-sharded-cold-roster
+        --mmo-compact-velocity-receipts --mmo-lossless-motion-pages --mmo-cold-velocity-batch
+        --mmo-cold-guard-rebase --mmo-guarded-stop-batch --mmo-guarded-overlay-prune
+        --mmo-guarded-velocity-precheck --mmo-guarded-velocity-plan-reuse
+        --mmo-tick-velocity-limit 28 --mmo-worker-tick-catchup --etcd-compaction-batch-limit 1500
+    """
+    settings = parser.parse_args(["--source", ".", *options.split()])
+    if mode == "smoke":
+        settings.workers = [2]
+        settings.mmo_seconds = 15
+        settings.mmo_setup_budget_seconds = 75
+        settings.mmo_entities = 128
+        settings.mmo_movers = settings.mmo_observers = 16
+        settings.mmo_parallelism = 4
+        settings.etcd_compaction_batch_limit = None
+    name, arm = next(iter(scaling.make_plan(settings, offers)["arms"].items()))
+    argv = arm["argv"]
+    argv[argv.index("--output") + 1] = str(output / name / "capacity")
+    argv[argv.index("--etcd-wal-root") + 1] = str(output / name / "wal-root")
+    return name, arm
+
+
+def executable(path, *, command=None):
+    with path.open("rb") as stream:
+        header = stream.read(64)
+        wal.require(len(header) == 64 and header.startswith(b"MZ"), f"{path.name} is not PE")
+        stream.seek(struct.unpack_from("<I", header, 60)[0])
+        signature = stream.read(6)
+        wal.require(signature == b"PE\0\0\x64\x86", f"{path.name} is not Windows amd64")
+        if command:
+            stream.seek(0)
+            wal.require(0 < path.stat().st_size <= 100 * 1024**2, f"{path.name} exceeds the binary size bound")
+            image = stream.read()
+            fields = [
+                f"path\tdistributed_world_engine/cmd/{command}\n",
+                "build\tGOOS=windows\n", "build\tGOARCH=amd64\n", "build\tCGO_ENABLED=0\n",
+                f"build\tvcs.revision={COMMIT}\n", "build\tvcs.modified=false\n",
+            ]
+            wal.require(all(field.encode() in image for field in fields) and b"go1.27.1" in image,
+                        f"{path.name} does not identify the qualified clean Go build")
+
+
+def windows_volume(path):
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.GetDriveTypeW.argtypes = (wintypes.LPCWSTR,)
+    kernel.GetVolumeInformationW.argtypes = (
+        wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
+        ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(wintypes.DWORD), wintypes.LPWSTR, wintypes.DWORD,
+    )
+    filesystem = ctypes.create_unicode_buffer(32)
+    serial = wintypes.DWORD()
+    wal.require(bool(re.fullmatch(r"[A-Za-z]:\\", path.anchor)) and kernel.GetDriveTypeW(path.anchor) == 3,
+                f"expected a local fixed drive for {path}")
+    if not kernel.GetVolumeInformationW(path.anchor, None, 0, ctypes.byref(serial), None, None,
+                                        filesystem, len(filesystem)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    wal.require(filesystem.value == "NTFS", f"expected NTFS for {path}")
+    return {"drive": path.drive, "filesystem": filesystem.value, "serial": serial.value, "device": path.stat().st_dev}
+
+
+def image_file(path):
+    info = path.stat()
+    wal.require(not path.is_symlink() and stat.S_ISREG(info.st_mode) and info.st_ino > 0 and info.st_size > 0,
+                f"expected nonempty physical file {path}")
+    return {"path": str(path), "device": info.st_dev, "inode": info.st_ino, "size": info.st_size}
+
+
+def observe_storage(output, data, journals, dest):
+    layout = wal.read(dest / "etcd-layout.json")
+    members = {}
+    for row in layout["configured_members"]:
+        name = row["name"]
+        members[name] = {
+            "db": image_file(data / name / "member" / "snap" / "db"),
+            "wal": [image_file(path) for path in sorted((journals / name).glob("*.wal"))],
+        }
+    write(output / "storage-layout.json", {
+        "system": platform.system(), "machine": platform.machine(), "release": platform.release(),
+        "backend": windows_volume(data), "wal": windows_volume(journals), "members": members,
+    })
+
+
+def etcd_archive_member(source):
+    members = [item for item in source.infolist()
+               if not item.is_dir() and item.filename.rsplit("/", 1)[-1] == "etcd.exe"]
+    wal.require(len(members) == 1, "pinned distribution does not contain exactly one etcd.exe")
+    return members[0]
+
+
+def stage(root, worldd, bot, archive):
+    bin_dir = root / "bin"
+    bin_dir.mkdir()
+    for name, source in (("worldd", worldd), ("bot", bot)):
+        target = bin_dir / f"{name}.exe"
+        shutil.copyfile(source, target)
+        executable(target, command=name)
+    wal.require(sha(archive) == ETCD_SHA256, "official etcd ZIP SHA-256 differs")
+    retained = root / ETCD_ZIP
+    shutil.copyfile(archive, retained)
+    wal.require(sha(retained) == ETCD_SHA256, "staged official etcd ZIP differs")
+    target = bin_dir / "etcd.exe"
+    with zipfile.ZipFile(retained) as source:
+        member = etcd_archive_member(source)
+        wal.require(0 < member.file_size <= 100 * 1024**2, "etcd executable exceeds the size bound")
+        with source.open(member) as stream, target.open("xb") as out:
+            shutil.copyfileobj(stream, out)
+    executable(target)
+    version_output = subprocess.check_output([str(target), "--version"], text=True, timeout=10)
+    version = dict(row.split(": ", 1) for row in version_output.splitlines() if ": " in row)
+    wal.require(all(version.get(key) == expected for key, expected in ETCD_VERSION.items()),
+                "wrong Windows etcd release")
+    help_text = subprocess.run([str(target), "--help"], check=True, text=True, stderr=subprocess.STDOUT,
+                               stdout=subprocess.PIPE, timeout=10).stdout
+    wal.require("--unsafe-no-fsync 'false'" in help_text, "etcd fsync default is unverified")
+    (root / "etcd-help.txt").write_text(help_text, encoding="utf-8")
+    return {"commit": COMMIT, "fixture_goarch": "amd64", "fixture_goos": "windows", "python": platform.python_version(),
+            "sha256": {name: sha(bin_dir / f"{name}.exe") for name in BINARIES},
+            "tools": {name: sha(Path(__file__).with_name(name)) for name in EVIDENCE_TOOLS}}
+
+
+def clean_environment(data):
+    excluded = {"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "GODEBUG", "GOMEMLIMIT", "GOGC"}
+    for key in list(os.environ):
+        if key.upper().startswith("ETCD_") or key.upper() in excluded:
+            del os.environ[key]
+    for key in ("TEMP", "TMP", "TMPDIR"):
+        os.environ[key] = str(data)
+    tempfile.tempdir = str(data)
+    os.environ.update(GOMAXPROCS="4", NO_PROXY="127.0.0.1,localhost")
+    return {"backend_root": str(data), "gomaxprocs": "4", "etcd_overrides": []}
+
+
+def private_output(root):
+    system32 = Path(os.environ["SystemRoot"]) / "System32"
+    whoami = subprocess.check_output([str(system32 / "whoami.exe"), "/user", "/fo", "csv", "/nh"],
+                                     text=True, errors="replace", timeout=10).strip()
+    _, sid = next(csv.reader([whoami]))
+    wal.require(bool(re.fullmatch(r"S-1-(?:\d+-)+\d+", sid)), "could not identify the current Windows account")
+    root.mkdir()
+    subprocess.run([str(system32 / "icacls.exe"), str(root), "/inheritance:r", "/grant:r", f"*{sid}:(OI)(CI)F"],
+                   check=True, timeout=10)
+
+
+def run(mode, root, worldd, bot, archive):
+    wal.require(platform.system() == "Windows" and platform.machine().lower() == "amd64",
+                "the capacity runner requires native Windows amd64")
+    wal.require(platform.python_implementation() == "CPython" and sys.version_info >= (3, 12) and
+                sys.flags.utf8_mode and len(list(Path(sys.executable).parent.glob("python*._pth"))) == 1,
+                "use official embedded Windows AMD64 CPython 3.12+ with -X utf8")
+    temp = Path(os.environ["TEMP"]).resolve(strict=True)
+    wal.require(root.parent == temp, "output must be a new direct child of the current user's TEMP")
+    windows_volume(temp)
+    private_output(root)
+    name, arm = plan(mode, root)
+    output = root / name
+    output.mkdir()
+    data, journals = output / "backend-root", output / "wal-root"
+    data.mkdir()
+    journals.mkdir()
+    write(output / "launch-environment.json", clean_environment(data))
+    write(output / "command.json", arm["argv"])
+    binaries = {role: root / "bin" / f"{role}.exe" for role in BINARIES}
+    status = 1
+    try:
+        build = stage(root, worldd, bot, archive)
+        write(root / "build.json", build)
+        capacity.main(arm["argv"], prebuilt_binaries=binaries,
+                      on_etcd_ready=lambda data, journals, dest: observe_storage(output, data, journals, dest))
+        status = 0
+    except SystemExit as error:
+        print(error, file=sys.stderr)
+    finally:
+        (output / "capacity.exit").write_text(f"{status}\n", encoding="ascii")
+        data.rmdir()
+        journals.rmdir()
+        write(output / "cleaned-storage.json", [str(data), str(journals)])
+    return verify(mode, root, root / f"verified-{mode}.json")
+
+
+def check_native_storage(output, launch, argv, layout, membership, build):
+    data_root = PureWindowsPath(wal.read(output / "launch-environment.json")["backend_root"])
+    wal_root = PureWindowsPath(argv[argv.index("--etcd-wal-root") + 1])
+    wal.require(launch == argv and wal_root == PureWindowsPath(layout["wal_root"]),
+                "native capacity command or WAL layout differs from the offer")
+    wal.require(wal.read(output / "launch-environment.json") ==
+                {"backend_root": str(wal_root.with_name("backend-root")), "gomaxprocs": "4", "etcd_overrides": []},
+                "native process environment differs")
+    wal.require(wal.read(output / "cleaned-storage.json") == [str(data_root), str(wal_root)],
+                "missing cleanup evidence for owned temporary storage")
+    evidence = wal.read(output / "storage-layout.json")
+    wal.require(evidence["system"] == "Windows" and evidence["machine"].lower() == "amd64",
+                "storage was not observed on native Windows amd64")
+    for part, root in (("backend", data_root), ("wal", wal_root)):
+        volume = evidence[part]
+        wal.require(volume["filesystem"] == "NTFS" and volume["drive"].lower() == root.drive.lower() and
+                    re.fullmatch(r"[a-z]:", root.drive.lower()) and type(volume["serial"]) is int,
+                    "missing local NTFS volume evidence")
+    wal.require(evidence["members"].keys() == membership["members"].keys(),
+                "storage evidence differs from the observed voters")
+    files = set()
+    case = output / "capacity" / f"mmo-{argv[argv.index('--workers') + 1]}"
+    for member in layout["configured_members"]:
+        name = member["name"]
+        record = membership["members"][name]
+        native_db = PureWindowsPath(record["data_dir"])
+        native_wal = PureWindowsPath(record["wal_dir"])
+        wal.require(all(re.fullmatch(r"http://127\.0\.0\.1:[1-9][0-9]{0,4}", member[key])
+                        for key in ("client", "peer")) and native_db.parent.parent == data_root and
+                    native_wal.parent.parent == wal_root and native_db.name == native_wal.name == name,
+                    f"{name} escaped the loopback and storage boundary")
+        wal.require(record["etcd_version"] == ETCD_VERSION["etcd Version"] and
+                    record["etcd_git_sha"] == ETCD_VERSION["Git SHA"], f"{name} etcd release changed")
+        rows = [json.loads(line) for line in (case / f"etcd-{name}.log").read_text().splitlines()
+                if line.startswith("{")]
+        command, = [row["args"] for row in rows if row["msg"] == "Running: "]
+        launch_binary = wal_root.parent.parent / "bin" / "etcd.exe"
+        wal.require(PureWindowsPath(command[0]) == launch_binary and
+                    not any("environment variable" in row["msg"] for row in rows),
+                    f"{name} ignored the isolated etcd launch environment")
+        for flag, expected in (("--listen-client-urls", member["client"]), ("--listen-peer-urls", member["peer"]),
+                               ("--auto-compaction-mode", "periodic"), ("--auto-compaction-retention", "30s"),
+                               ("--quota-backend-bytes", "6442450944")):
+            wal.require(command.count(flag) == 1 and command[command.index(flag) + 1] == expected,
+                        f"{name} startup differs at {flag}")
+        db, journals = (evidence["members"][name][key] for key in ("db", "wal"))
+        wal.require(PureWindowsPath(db["path"]) == native_db / "member" / "snap" / "db" and journals and
+                    all(PureWindowsPath(item["path"]).parent == native_wal and
+                        PureWindowsPath(item["path"]).suffix == ".wal" for item in journals),
+                    f"{name} actual files differ from the backend and WAL paths")
+        for partition, rows in (("backend", [db]), ("wal", journals)):
+            for item in rows:
+                key = (item["device"], item["inode"])
+                wal.require(item["device"] == evidence[partition]["device"] and
+                            item["inode"] > 0 and item["size"] > 0 and key not in files,
+                            f"{name} has missing or shared NTFS storage")
+                files.add(key)
+    report = wal.read(case / "report.json")
+    wal.require(report["git_commit"] == build["commit"] == COMMIT and report["git_modified"] is False and
+                report["go_version"] == "go1.27.1" and report["gomaxprocs"] == 4,
+                "Bot build identity or process limits differ from the fixed offer")
+    return evidence
+
+
+def verify(mode, root, report_path):
+    trial = {"fixture": FIXTURE, "mode": mode}
+    try:
+        name = "mmo-20hz-2" if mode == "smoke" else "mmo-20hz-8"
+        recorded = wal.read(root / name / "command.json")
+        saved_root = PureWindowsPath(recorded[recorded.index("--etcd-wal-root") + 1]).parent.parent
+        wal.require(saved_root.is_absolute(), "recorded Windows launch root is not absolute")
+        _, arm = plan(mode, saved_root)
+        build = wal.read(root / "build.json")
+        wal.require((build["commit"], build["fixture_goos"], build["fixture_goarch"]) == (COMMIT, "windows", "amd64"),
+                    "wrong Windows build identity")
+        wal.require(build["sha256"].keys() == set(BINARIES), "incomplete staged executable digests")
+        for command in BINARIES:
+            image = root / "bin" / f"{command}.exe"
+            wal.require(sha(image) == build["sha256"][command], f"{command} changed")
+            executable(image, command=command if command != "etcd" else None)
+        archive = root / ETCD_ZIP
+        wal.require(sha(archive) == ETCD_SHA256 and
+                    "--unsafe-no-fsync 'false'" in (root / "etcd-help.txt").read_text(encoding="utf-8"),
+                    "official etcd distribution or fsync-default evidence differs")
+        with zipfile.ZipFile(archive) as source, source.open(etcd_archive_member(source)) as stream:
+            wal.require(file_digest(stream, "sha256").hexdigest() == build["sha256"]["etcd"],
+                        "etcd.exe differs from the pinned Windows distribution")
+        wal.require(build["tools"].keys() == set(EVIDENCE_TOOLS), "incomplete capacity tool digests")
+        for tool, expected in build["tools"].items():
+            wal.require(sha(Path(__file__).with_name(tool)) == expected,
+                        f"offline verification tool differs from the captured run at {tool}")
+        result = scaling.verify_arm(root, name, arm, build, wal, schedules,
+                                    native_storage=check_native_storage, native_path=PureWindowsPath)
+        case = root / name / "capacity" / f"mmo-{arm['workers']}"
+        resource_path = case / "resource-observation.json"
+        resource = wal.read(resource_path)
+        process_limits = {role: {"gomaxprocs": "4", "source": "environment"} for role in ("worker", "etcd", "bot")}
+        wal.require(resource["host"]["system"] == "Windows" and resource["host"]["machine"].lower() == "amd64" and
+                    resource["process_limits"] == process_limits,
+                    "resource platform or process limits differ from the fixed offer")
+        report = wal.read(case / "report.json")
+        start, end = (report[f"workload_{part}_unix_ns"] for part in ("started", "ended"))
+        resources = wal.storage_samples(case, start, end, allow_partial_process=True)
+        wal.require(all(hist["last_count"] > hist["first_count"] for voter in resources["voters"].values()
+                        for hist in voter["histograms"].values()),
+                    "a voter has no in-window WAL fsync or backend commit activity")
+        processes = resources["process_capture"]
+        wal.require(processes["status"] == "captured" and set(processes["sources"]) == {"windows_working_set"},
+                    "incomplete Windows process CPU/RSS sample coverage")
+        result["resources"] = resources
+        for path in (root / "build.json", root / "etcd-help.txt", root / name / "capacity.exit",
+                     root / name / "launch-environment.json", root / name / "cleaned-storage.json", resource_path,
+                     *sorted(case.glob("etcd-capacity-*.log"))):
+            result["sha256"][path.name] = sha(path)
+        trial.update(result)
+    except (ArithmeticError, IndexError, KeyError, OSError, TypeError, ValueError) as error:
+        trial.update(passed=False, issues=[str(error)])
+    write(report_path, trial)
+    print(json.dumps({"fixture": FIXTURE, "mode": mode, "passed": trial["passed"], "issues": trial["issues"]}))
+    return int(not trial["passed"])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    actions = parser.add_subparsers(dest="action", required=True)
+    for action in ("plan", "run", "verify"):
+        sub = actions.add_parser(action)
+        sub.add_argument("--output", required=True, type=Path)
+        sub.add_argument("--mode", choices=("smoke", "formal"), default="smoke")
+        if action == "run":
+            for executable in ("worldd", "bot", "etcd-zip"):
+                sub.add_argument(f"--{executable}", required=True, type=Path)
+    args = parser.parse_args()
+    if args.action == "plan":
+        name, arm = plan(args.mode, PureWindowsPath(args.output))
+        print(json.dumps({"fixture": FIXTURE, "arms": {name: arm}}, indent=2))
+        return 0
+    root = args.output.resolve(strict=args.action == "verify")
+    if args.action == "run":
+        return run(args.mode, root, args.worldd, args.bot, args.etcd_zip)
+    return verify(args.mode, root, root / f"verified-{args.mode}-recomputed.json")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

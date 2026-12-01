@@ -232,7 +232,12 @@ def process_metrics(targets):
     live = {target.process.pid: target for target in targets if target.process.poll() is None}
     result = {}
     records = []
-    if live:
+    if live and platform.system() == "Windows":
+        from windows_process_metrics import process_records
+
+        records = process_records(live)
+        result["sample_source"] = "windows_working_set"
+    elif live:
         try:
             records = _ps_process_records(live)
         except (OSError, ValueError, subprocess.SubprocessError):

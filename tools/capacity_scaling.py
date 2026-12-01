@@ -248,7 +248,7 @@ def check_compaction_retention(case, members):
             raise ValueError(f"{member['name']} effective etcd retention or quota differs from the fixed offer")
 
 
-def verify_arm(root, name, arm, build, verify, schedules):
+def verify_arm(root, name, arm, build, verify, schedules, *, native_storage=None, native_path=None):
     profile, workers, hz = (arm[key] for key in ("profile", "workers", "tick_hz"))
     argv = arm["argv"]
     output = root / name
@@ -265,27 +265,32 @@ def verify_arm(root, name, arm, build, verify, schedules):
     operations_path, schedule_path = (case / name for name in ("report.json", "bot-schedule.json"))
     run, recorded = verify.read(operations_path), verify.read(schedule_path)
     launch = verify.read(output / "command.json")
-    verify.require(launch[launch.index("capacity") + 2:] == argv and
-                   (chosen("--workers"), chosen("--tick-hz"), chosen("--min-worker-tick-hz")) ==
+    verify.require((chosen("--workers"), chosen("--tick-hz"), chosen("--min-worker-tick-hz")) ==
                    (workers, hz, int(minimum)), "command differs from the declared matrix offer")
-    instance = launch[launch.index("--name") + 1]
-    verify.require(set((output / "volumes-cleaned.txt").read_text().splitlines()) ==
-                   {f"{instance}-data", f"{instance}-wal"}, "cleanup evidence differs from launch")
+    if native_storage is None:
+        verify.require(launch[launch.index("capacity") + 2:] == argv, "command differs from the declared matrix offer")
+        instance = launch[launch.index("--name") + 1]
+        verify.require(set((output / "volumes-cleaned.txt").read_text().splitlines()) ==
+                       {f"{instance}-data", f"{instance}-wal"}, "cleanup evidence differs from launch")
     layout_path = case / "etcd-layout.json"
     layout = verify.read(layout_path)
     check_compaction_offer(arm, layout)
     # check_cluster audits the actual startup arguments on every voter,
     # including the declared tuning and the native WAL sync configuration.
-    membership = verify.check_cluster(case, layout, False)
+    membership = verify.check_cluster(case, layout, False, **({"native_path": native_path} if native_path else {}))
     if arm.get("compaction_tuning"):
         check_compaction_retention(case, layout["configured_members"])
-    mounts, _ = verify.check_mounts(output, name, layout, membership, build)
+    if native_storage is None:
+        mounts, _ = verify.check_mounts(output, name, layout, membership, build)
+    else:
+        mounts = native_storage(output, launch, argv, layout, membership, build)
     exit_code = int((output / "capacity.exit").read_text())
     computed = schedules.summarize_bot_schedule(run, None, 250)
     issues = list(computed["failures"])
     if recorded != computed:
         issues.append("schedule disagrees with recomputed Bot schedule")
-    expected = {"scenario": profile, "backend": "mesh", "os": "linux", "architecture": build["fixture_goarch"],
+    fixture_os = build["fixture_goos"] if native_storage is not None else "linux"
+    expected = {"scenario": profile, "backend": "mesh", "os": fixture_os, "architecture": build["fixture_goarch"],
                 "world_nodes": workers, "cells": workers, "ingress_endpoints": workers,
                 "entities_requested": entities, "entities_spawned": entities, "movers": movers, "observers": observers,
                 "tick_interval_ns": round(NS / hz), "round_interval_ns": interval, "duration_requested_ns": duration,

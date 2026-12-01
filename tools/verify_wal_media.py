@@ -398,7 +398,7 @@ def storage_samples(capacity, start, end, *, allow_partial_process=False):
     return evidence
 
 
-def check_cluster(capacity, layout, fixture):
+def check_cluster(capacity, layout, fixture, *, native_path=PurePosixPath):
     configured = layout['configured_members']
     peers = {member['peer'] for member in configured}
     require(len(configured) == len(peers) == 3 and {m['name'] for m in configured} == VOTERS,
@@ -431,7 +431,7 @@ def check_cluster(capacity, layout, fixture):
                 f'{name} initial launch no longer matches the planned cluster')
         wal = config['wal-dir']
         if not fixture:
-            require(wal == member['wal_dir'] and PurePosixPath(wal).parent.parent == PurePosixPath(layout['wal_root']),
+            require(wal == member['wal_dir'] and native_path(wal).parent.parent == native_path(layout['wal_root']),
                     f'{name} actual WAL directory differs from planned layout')
             launch = [r['args'] for r in log if r['msg'] == 'Running: ']
             require(len(launch) == 1 and launch[0][launch[0].index('--wal-dir') + 1] == wal and
@@ -442,7 +442,7 @@ def check_cluster(capacity, layout, fixture):
             except ValueError as err:
                 raise ValueError(f'{name}: {err}') from err
             backends = [r['path'] for r in log if r['msg'] == 'opened backend db']
-            require(backends == [str(PurePosixPath(config['data-dir']) / 'member/snap/db')],
+            require(backends == [str(native_path(config['data-dir']) / 'member' / 'snap' / 'db')],
                     f'{name} actual backend file differs from the logged data directory')
         details[name] = {'member_id': local, 'voters': voters, 'wal_dir': wal, 'data_dir': config['data-dir'],
                          'etcd_version': config['etcd-version'], 'etcd_git_sha': config['git-sha'],

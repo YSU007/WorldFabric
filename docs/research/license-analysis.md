@@ -26,6 +26,8 @@
 
 ## 外部运行时
 
-Durable 模式使用 etcd v3.7.1 作为可替换的事务 KV 服务。Go 代码通过标准库调用 JSON Gateway，模块依赖表无额外 Go 模块。部署使用官方镜像并固定 OCI digest。独立 Go 客户端不包含 etcd 源码。见 [etcd v3.7.1 LICENSE（Apache-2.0）](https://github.com/etcd-io/etcd/blob/v3.7.1/LICENSE)。
+Durable 模式使用 etcd v3.7.1 作为可替换的事务 KV 服务。默认 Go 构建通过标准库调用 JSON Gateway，主模块依赖表无额外 Go 模块。部署使用官方镜像并固定 OCI digest。见 [etcd v3.7.1 LICENSE（Apache-2.0）](https://github.com/etcd-io/etcd/blob/v3.7.1/LICENSE)。
 
 etcd 提供原子 CAS 和线性一致读取。备选为实现相同契约的事务数据库。内存后端支持单进程验证。主要代价为复制集和配额运维、存储 RTT、事务/请求体限制。客户端接口保留后端替换能力。见 [etcd API 保证](https://etcd.io/docs/v3.7/learning/api_guarantees/)。
+
+可选的原生 KV 构建通过 `etcdgrpc.mod` 和 `etcdgrpc.sum` 固定依赖。它使用 etcd API v3.7.1 的官方 protobuf 接口、grpc-go v1.82.1 的连接实现及 protobuf-go v1.36.11 的序列化运行时。前两项采用 Apache-2.0，protobuf-go 采用 BSD-3-Clause。此构建需要 Go 1.26 及以上和 etcd 端点的 HTTP/2 支持，增加了依赖和连接运维成本。默认 JSON Gateway 可继续用于相同持久状态。 [构建、许可和实测边界](../benchmark/phase-9-etcd-native-kv-candidate.md)

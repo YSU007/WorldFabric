@@ -29,6 +29,15 @@ Go 1.23 或更高版本。 完整测试需要 PATH 中的 `etcd`、`etcdctl` 和
 
 内存 mesh 由独立协调器和 Worker 运行。Durable mesh 使用 etcd 事务验证和切换权威，并移交实体、回执与定时器。[持久权威](docs/architecture/durable-mesh.md) · [持久部署](deployments/authority/README.md) · [三成员 HA 与快照恢复](deployments/ha/README.md)。[多进程部署](deployments/mesh/README.md)。本地多 Cell 示例演示同一实体的权威迁移和双侧 AOI 连续性。[进程内多 Cell 契约](docs/architecture/local-multi-cell.md) · [动态拓扑与管理接口](docs/architecture/runtime-topology.md)。
 
+Durable Worker 默认通过 JSON Gateway 访问 etcd。要为精确线性读取和写事务启用原生 gRPC，使用 Go 1.26 或更高版本构建 Worker，并显式启用传输。
+
+```sh
+go build -trimpath -mod=readonly -modfile=etcdgrpc.mod -tags=etcdgrpc -o worldd ./cmd/worldd
+./worldd -mesh ./mesh.json -node node-0 -etcd-native-kv
+```
+
+保留原有监听地址、成员配置和权威 TLS 参数。所有 etcd 端点属于同一集群，并同时提供 JSON Gateway 和原生 HTTP/2 gRPC。前缀扫描、Watch、租约及 Leader 探测使用 JSON Gateway。通过 `dwe_world_etcd_native_kv_enabled` 和按操作分组的请求计数确认 Worker 实际使用的传输。 [传输和验证](docs/benchmark/phase-9-etcd-native-kv-candidate.md)
+
 新的持久世界可选用独立权威。跨 Cell 移动后原 Worker 继续写入，AOI 按实际位置返回实体。固定 Cell 集合支持矩形边界调整与租约备用接管。新命名空间也可选择测量驱动的拆合、自动权威迁移及合并排空。 [自动均衡](docs/architecture/sticky-automatic-balance.md) [启用条件](docs/architecture/durable-independent-placement.md) · [联合模式](docs/architecture/sticky-geometry-standby.md) · [MMO 工作索引配置](docs/architecture/durable-worker-index.md#独立权威的运动标记增量与预读) · [紧凑运动页](docs/architecture/compact-motion-storage.md)
 
 [MMO Profile](docs/architecture/mmo-profile.md) · [SLG Profile](docs/architecture/slg-profile.md) · [MMO 网关部署](deployments/mmo/README.md)。

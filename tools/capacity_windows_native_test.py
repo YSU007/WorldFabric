@@ -37,12 +37,15 @@ class WindowsNativeCapacityTest(unittest.TestCase):
             canonical = json.dumps(arm, sort_keys=True, separators=(",", ":")).encode()
             self.assertEqual(hashlib.sha256(canonical).hexdigest(), expected)
 
-    def test_formal_10k_only_increases_movers_and_observers(self):
+    def test_formal_10k_increases_participants_and_enables_sampled_budget(self):
         name, original = native.plan("formal", ROOT)
         scaled_name, scaled = native.plan("formal-10k", ROOT)
         self.assertEqual(scaled_name, name)
         for flag in ("--movers", "--observers"):
             original["argv"][original["argv"].index(flag) + 1] = "10000"
+        flag = "--sticky-motion-sampled-page-guard-budget"
+        self.assertEqual(scaled["argv"].count(flag), 1)
+        scaled["argv"].remove(flag)
         self.assertEqual(scaled, original)
         counts = dict(zip(scaled["argv"], scaled["argv"][1:]))
         rounds = len(range(0, scaled["duration_seconds"], scaled["round_seconds"]))

@@ -130,6 +130,8 @@ def validate_motion_page_arguments(args):
         raise ValueError("--sticky-motion-guarded-overlay-prune requires --sticky-motion-page-wire-v2")
     if getattr(args, "sticky_motion_wide_pages", False) and not getattr(args, "sticky_motion_large_page_guard_batch", False):
         raise ValueError("--sticky-motion-wide-pages requires --sticky-motion-large-page-guard-batch")
+    if getattr(args, "sticky_motion_sampled_page_guard_budget", False) and not getattr(args, "sticky_motion_wide_pages", False):
+        raise ValueError("--sticky-motion-sampled-page-guard-budget requires --sticky-motion-wide-pages")
     if getattr(args, "sticky_motion_roster_stamp", False) and not getattr(args, "sticky_motion_wide_pages", False):
         raise ValueError("--sticky-motion-roster-stamp requires --sticky-motion-wide-pages")
     if (getattr(args, "sticky_motion_guarded_stop_batch", False) or
@@ -214,7 +216,7 @@ def motion_page_report(args, settings):
     for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read",
                    "sticky_motion_page_guards", "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse",
                    "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
-                   "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
+                   "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages", "sticky_motion_sampled_page_guard_budget",
                    "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
                    "sticky_motion_compact_velocity_receipts", "sticky_motion_lossless_pages",
                    "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune", "sticky_motion_guarded_velocity_precheck",
@@ -262,7 +264,7 @@ def mesh_config(count, scenario, args):
         for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read",
                        "sticky_motion_page_guards", "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse",
                        "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
-                       "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
+                       "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages", "sticky_motion_sampled_page_guard_budget",
                        "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
                        "sticky_motion_compact_velocity_receipts", "sticky_motion_lossless_pages",
                        "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune", "sticky_motion_guarded_velocity_precheck",
@@ -723,6 +725,8 @@ def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None, etcd_backend_
                         help="provision guarded V2 pages with larger physical cohorts")
     parser.add_argument("--sticky-motion-large-page-guard-batch", action="store_true",
                         help="group guarded V2 motion cohorts within the transaction budget")
+    parser.add_argument("--sticky-motion-sampled-page-guard-budget", action="store_true",
+                        help="size guarded motion batches from complete wide-page samples")
     parser.add_argument("--sticky-motion-guard-reuse", action="store_true",
                         help="reuse compact bases when the current cohort guard proves them unchanged")
     parser.add_argument("--sticky-motion-guard-reuse-rebase", action="store_true",

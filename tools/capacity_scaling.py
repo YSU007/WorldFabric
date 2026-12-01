@@ -100,6 +100,8 @@ def make_plan(args, wal):
         first.append("--durable-sparse-projection")
     if args.mmo_wide_pages:
         first.append("--sticky-motion-wide-pages")
+    if args.mmo_sampled_page_guard_budget:
+        first.append("--sticky-motion-sampled-page-guard-budget")
     if args.mmo_tick_velocity_limit:
         first.extend(("--sticky-motion-tick-velocity-limit", str(args.mmo_tick_velocity_limit)))
     if args.mmo_guarded_stop_batch:
@@ -311,7 +313,8 @@ def verify_arm(root, name, arm, build, verify, schedules, *, native_storage=None
                "sticky_motion_pages", "sticky_motion_base_hints", "sticky_motion_page_guards",
                "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse", "sticky_motion_guarded_route_hint",
                "sticky_motion_tick_velocity", "sticky_motion_guard_reuse_rebase", "sticky_motion_large_page_guard_batch",
-               "durable_sparse_projection", "sticky_motion_wide_pages", "sticky_motion_scalar_cold_inventory",
+               "durable_sparse_projection", "sticky_motion_wide_pages", "sticky_motion_sampled_page_guard_budget",
+               "sticky_motion_scalar_cold_inventory",
                "sticky_motion_roster_stamp", "sticky_motion_roster_watch_floor", "sticky_motion_sharded_cold_roster",
                "sticky_motion_compact_velocity_receipts", "sticky_motion_lossless_pages",
                "sticky_motion_ack_roster_stamp", "sticky_motion_cold_velocity_batch", "sticky_motion_cold_guard_rebase",
@@ -377,6 +380,7 @@ def verify_arm(root, name, arm, build, verify, schedules, *, native_storage=None
         evidence.append(case / "resource-samples.jsonl")
     gauges = {"--worker-tick-catchup": ("dwe_world_tick_catchup_max_retained", 2),
               "--sticky-motion-wide-pages": ("dwe_world_motion_page_width", 512),
+              "--sticky-motion-sampled-page-guard-budget": ("dwe_world_motion_page_guard_candidate_limit", 1536),
               "--etcd-leader-write-preference": ("dwe_world_etcd_leader_write_preference_enabled", 1),
               "--sticky-motion-roster-stamp": ("dwe_world_work_roster_stamp_enabled", 1),
               "--sticky-motion-compact-velocity-receipts": ("dwe_world_motion_compact_velocity_receipts_enabled", 1),
@@ -467,6 +471,7 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-large-page-guard-batch", action="store_true")
     parser.add_argument("--mmo-sparse-projection", action="store_true")
     parser.add_argument("--mmo-wide-pages", action="store_true")
+    parser.add_argument("--mmo-sampled-page-guard-budget", action="store_true")
     parser.add_argument("--mmo-roster-stamp", action="store_true")
     parser.add_argument("--mmo-compact-velocity-receipts", action="store_true")
     parser.add_argument("--mmo-lossless-motion-pages", action="store_true")
@@ -518,6 +523,8 @@ def main():
         parser.error("--mmo-worker-tick-catchup requires an MMO arm")
     if args.mmo_wide_pages and not args.mmo_large_page_guard_batch:
         parser.error("--mmo-wide-pages requires --mmo-large-page-guard-batch")
+    if args.mmo_sampled_page_guard_budget and not args.mmo_wide_pages:
+        parser.error("--mmo-sampled-page-guard-budget requires --mmo-wide-pages")
     if args.mmo_sparse_projection and "mmo" not in args.profiles:
         parser.error("--mmo-sparse-projection requires an MMO arm")
     if args.mmo_leader_write and "mmo" not in args.profiles:

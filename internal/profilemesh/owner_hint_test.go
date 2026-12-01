@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -84,6 +85,77 @@ func TestStickyGuardedRouteRefreshesAfterUnknownTransportOutcome(t *testing.T) {
 			if handled, err := runtime.ApplyGuardedVelocity(ctx, "after", command, condition); !handled ||
 				err != nil || failed != 1 || (views == 0) != replace || applied != 1 {
 				t.Fatalf("new command routing: handled=%t error=%v failed=%d views=%d applied=%d", handled, err, failed, views, applied)
+			}
+		})
+	}
+}
+
+func TestStickyGuardedRouteRetainsDenseTenThousandOwners(t *testing.T) {
+	const ingress, owner = "http://ingress", "http://owner"
+	const movers = 10_000
+	condition := entity.PublicUintCondition{Kind: "player", Key: "health", NonZero: true}
+	for _, test := range []struct {
+		name   string
+		legacy bool
+		reads  int
+	}{
+		{name: "previous_bound", legacy: true, reads: 3_616},
+		{name: "larger_bound"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var reads, writes int
+			var expectedID string
+			ctx := context.Background()
+			client := &http.Client{Transport: guardedRouteTransport(func(req *http.Request) (*http.Response, error) {
+				defer req.Body.Close()
+				switch req.URL.Path {
+				case mesh.ProfileEntityPath:
+					reads++
+					var input mesh.EntityRequest
+					if err := json.NewDecoder(req.Body).Decode(&input); err != nil {
+						t.Fatal(err)
+					}
+					return admissionResponse(t, http.StatusOK, owner, entity.View{ID: input.ID}), nil
+				case mesh.GuardedVelocityPath:
+					writes++
+					var input mesh.GuardedVelocityRequest
+					if err := json.NewDecoder(req.Body).Decode(&input); err != nil ||
+						req.URL.Host != "owner" || input.ID != expectedID || input.Condition != condition {
+						t.Fatalf("guarded route changed: endpoint=%s request=%+v err=%v", req.URL.Host, input, err)
+					}
+					return admissionResponse(t, http.StatusOK, "", mesh.Authority{Entity: input.Command.Target, Endpoint: owner}), nil
+				default:
+					t.Fatalf("unexpected route: %s", req.URL.Path)
+					return nil, nil
+				}
+			})}
+			config := mesh.Config{Secret: "internal", ClientToken: "client", DurableStickyOwnership: true,
+				StickyMotionGuardedRouteHint: true}
+			runtime, err := New(config, []string{ingress, owner}, client)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if test.legacy {
+				runtime.ownerHints = make(ownerHintCache, 8192)
+			}
+			for id := foundation.EntityID(1); id <= movers; id++ {
+				runtime.rememberAdmittedOwner(id, owner)
+			}
+			t.Logf("slots=%d pointer_bytes=%d hint_object_bytes=%d", len(runtime.ownerHints),
+				reflect.TypeFor[*ownerHint]().Size(), reflect.TypeFor[ownerHint]().Size())
+			for round, operation := range [...]string{"first-input", "next-input"} {
+				expectedID = operation
+				reads, writes = 0, 0
+				for id := foundation.EntityID(1); id <= movers; id++ {
+					command := entity.Command{Target: id, Kind: entity.SetVelocity, Vector: foundation.Vec2{X: 1 + float64(round)}}
+					if handled, err := runtime.ApplyGuardedVelocity(ctx, operation, command, condition); !handled || err != nil {
+						t.Fatalf("round=%d entity=%d handled=%t err=%v", round, id, handled, err)
+					}
+				}
+				if reads != test.reads || writes != movers {
+					t.Fatalf("round=%d route reads=%d expected=%d guarded writes=%d expected=%d", round, reads, test.reads, writes, movers)
+				}
+				t.Logf("round=%d slots=%d route_reads=%d guarded_writes=%d", round, len(runtime.ownerHints), reads, writes)
 			}
 		})
 	}

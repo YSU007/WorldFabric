@@ -33,7 +33,7 @@ COMMIT = "3075f41c2a55ff8ecba3bd097628f90b18744fa8"
 FIXTURE = "single-native-windows-amd64-ntfs"
 ETCD_ZIP = "etcd-v3.7.1-windows-amd64.zip"
 ETCD_SHA256 = "228d600d103e0f48715687c768de8dcaeacb19eef2006261160a9a677e36cc59"
-ETCD_VERSION = {"etcd Version": "3.7.1", "Git SHA": "5e7fd0de9", "Go OS/Arch": "windows/amd64"}
+ETCD_VERSION = {"etcd Version": "3.7.1", "Git SHA": "5e7fd0d", "Go OS/Arch": "windows/amd64"}
 BINARIES = ("worldd", "bot", "etcd")
 EVIDENCE_TOOLS = (
     "capacity_windows_native.py", "capacity.py", "capacity_resources.py", "capacity_scaling.py",

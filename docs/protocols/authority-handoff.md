@@ -89,6 +89,8 @@ V5 EventDriven Worker 可同时启用 `durable_event_timer_target_finalize`、`d
 
 本机原生 etcd 验证了目标精确读取后成员换代会使 CAS 失败。在隔离命名空间注入拓扑冻结记录也得到相同结果。无剩余计时器且目标丢失提交确认时，完整库存可以恢复投影。后续回迁覆盖规范行后，原终态与回执仍可确认，重复委托保留当前权威。 [定向命令与原始结果](../benchmark/phase-9-slg-target-finalize-correctness.txt)
 
+确认原回执时，如果实体已经回到当前 Worker 且进入新 Epoch，旧 Tick 停止处理该实体，并将最新规范行交给投影发布。下一轮按新 Epoch 采样并处理剩余计时器。同一 Epoch 可以在一轮内继续处理多个到期计时器。 [原生回迁回归](../benchmark/phase-9-slg-target-finalize-return-epoch.txt)
+
 用相同源码构建、普通持久卷和相同供给设置比较。开启组在执行与验收时都追加 `--durable-event-timer-target-finalize`。关闭组省略该开关。下面使用中档供给，标准档使用 `--slg-size standard`。
 
 ~~~sh

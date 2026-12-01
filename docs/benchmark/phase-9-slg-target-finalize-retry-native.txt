@@ -1,0 +1,106 @@
+Source: c2629f1e62fd88422f271917a5138d0b72bb1f7a
+Native backend: etcd 3.7.1, temporary loopback store
+Command: DWE_TEST_ETCD=<fixture-endpoint> GOMAXPROCS=2 go test -race -p 1 -count=2 -timeout=2m -v ./internal/meshnode -run "Test.*(DueTimerTargetFinalize|TimerTargetFinalize|WorkerTickCatchup)"
+
+=== RUN   TestV5WorkerTickCatchupRunsRealPasses
+=== RUN   TestV5WorkerTickCatchupRunsRealPasses/memory
+2026/12/01 14:30:27 WARN durable tick deferred node=west pass=world.tick error="authority store unavailable"
+=== RUN   TestV5WorkerTickCatchupRunsRealPasses/native
+2026/12/01 14:30:28 WARN durable tick deferred node=west pass=world.tick error="authority store unavailable"
+--- PASS: TestV5WorkerTickCatchupRunsRealPasses (1.29s)
+    --- PASS: TestV5WorkerTickCatchupRunsRealPasses/memory (0.58s)
+    --- PASS: TestV5WorkerTickCatchupRunsRealPasses/native (0.71s)
+=== RUN   TestV5WorkerTickCatchupDoesNotDispatchAfterCancellation
+--- PASS: TestV5WorkerTickCatchupDoesNotDispatchAfterCancellation (0.00s)
+=== RUN   TestDueTimerTargetFinalize
+=== RUN   TestDueTimerTargetFinalize/lost_peer_ack
+=== RUN   TestDueTimerTargetFinalize/lost_storage_ack
+=== RUN   TestDueTimerTargetFinalize/lost_storage_ack_no_remaining
+=== RUN   TestDueTimerTargetFinalize/first_peer_timeout
+=== RUN   TestDueTimerTargetFinalize/false_peer_ack
+=== RUN   TestDueTimerTargetFinalize/missing_route
+=== RUN   TestDueTimerTargetFinalize/native_lost_peer_ack
+=== RUN   TestDueTimerTargetFinalize/native_lost_storage_ack
+=== RUN   TestDueTimerTargetFinalize/native_lost_storage_ack_no_remaining
+=== RUN   TestDueTimerTargetFinalize/native_first_peer_timeout
+--- PASS: TestDueTimerTargetFinalize (4.81s)
+    --- PASS: TestDueTimerTargetFinalize/lost_peer_ack (0.03s)
+    --- PASS: TestDueTimerTargetFinalize/lost_storage_ack (0.02s)
+    --- PASS: TestDueTimerTargetFinalize/lost_storage_ack_no_remaining (0.02s)
+    --- PASS: TestDueTimerTargetFinalize/first_peer_timeout (2.04s)
+    --- PASS: TestDueTimerTargetFinalize/false_peer_ack (0.04s)
+    --- PASS: TestDueTimerTargetFinalize/missing_route (0.02s)
+    --- PASS: TestDueTimerTargetFinalize/native_lost_peer_ack (0.14s)
+    --- PASS: TestDueTimerTargetFinalize/native_lost_storage_ack (0.14s)
+    --- PASS: TestDueTimerTargetFinalize/native_lost_storage_ack_no_remaining (0.17s)
+    --- PASS: TestDueTimerTargetFinalize/native_first_peer_timeout (2.20s)
+=== RUN   TestDueTimerTargetFinalizeStopsOldTickAfterReturn
+=== RUN   TestDueTimerTargetFinalizeStopsOldTickAfterReturn/memory
+=== RUN   TestDueTimerTargetFinalizeStopsOldTickAfterReturn/native
+--- PASS: TestDueTimerTargetFinalizeStopsOldTickAfterReturn (0.18s)
+    --- PASS: TestDueTimerTargetFinalizeStopsOldTickAfterReturn/memory (0.02s)
+    --- PASS: TestDueTimerTargetFinalizeStopsOldTickAfterReturn/native (0.17s)
+=== RUN   TestDueTimerTargetFinalizeCASFences
+=== RUN   TestDueTimerTargetFinalizeCASFences/target_replaced
+=== RUN   TestDueTimerTargetFinalizeCASFences/native_target_replaced
+=== RUN   TestDueTimerTargetFinalizeCASFences/topology_frozen
+=== RUN   TestDueTimerTargetFinalizeCASFences/native_topology_frozen
+--- PASS: TestDueTimerTargetFinalizeCASFences (0.21s)
+    --- PASS: TestDueTimerTargetFinalizeCASFences/target_replaced (0.01s)
+    --- PASS: TestDueTimerTargetFinalizeCASFences/native_target_replaced (0.09s)
+    --- PASS: TestDueTimerTargetFinalizeCASFences/topology_frozen (0.01s)
+    --- PASS: TestDueTimerTargetFinalizeCASFences/native_topology_frozen (0.10s)
+=== RUN   TestDueTimerTargetFinalizeRejectsLegacyPreparation
+--- PASS: TestDueTimerTargetFinalizeRejectsLegacyPreparation (0.01s)
+=== RUN   TestV5WorkerTickCatchupRunsRealPasses
+=== RUN   TestV5WorkerTickCatchupRunsRealPasses/memory
+2026/12/01 14:30:34 WARN durable tick deferred node=west pass=world.tick error="authority store unavailable"
+=== RUN   TestV5WorkerTickCatchupRunsRealPasses/native
+2026/12/01 14:30:35 WARN durable tick deferred node=west pass=world.tick error="authority store unavailable"
+--- PASS: TestV5WorkerTickCatchupRunsRealPasses (1.25s)
+    --- PASS: TestV5WorkerTickCatchupRunsRealPasses/memory (0.57s)
+    --- PASS: TestV5WorkerTickCatchupRunsRealPasses/native (0.68s)
+=== RUN   TestV5WorkerTickCatchupDoesNotDispatchAfterCancellation
+--- PASS: TestV5WorkerTickCatchupDoesNotDispatchAfterCancellation (0.00s)
+=== RUN   TestDueTimerTargetFinalize
+=== RUN   TestDueTimerTargetFinalize/lost_peer_ack
+=== RUN   TestDueTimerTargetFinalize/lost_storage_ack
+=== RUN   TestDueTimerTargetFinalize/lost_storage_ack_no_remaining
+=== RUN   TestDueTimerTargetFinalize/first_peer_timeout
+=== RUN   TestDueTimerTargetFinalize/false_peer_ack
+=== RUN   TestDueTimerTargetFinalize/missing_route
+=== RUN   TestDueTimerTargetFinalize/native_lost_peer_ack
+=== RUN   TestDueTimerTargetFinalize/native_lost_storage_ack
+=== RUN   TestDueTimerTargetFinalize/native_lost_storage_ack_no_remaining
+=== RUN   TestDueTimerTargetFinalize/native_first_peer_timeout
+--- PASS: TestDueTimerTargetFinalize (4.82s)
+    --- PASS: TestDueTimerTargetFinalize/lost_peer_ack (0.03s)
+    --- PASS: TestDueTimerTargetFinalize/lost_storage_ack (0.02s)
+    --- PASS: TestDueTimerTargetFinalize/lost_storage_ack_no_remaining (0.02s)
+    --- PASS: TestDueTimerTargetFinalize/first_peer_timeout (2.05s)
+    --- PASS: TestDueTimerTargetFinalize/false_peer_ack (0.04s)
+    --- PASS: TestDueTimerTargetFinalize/missing_route (0.02s)
+    --- PASS: TestDueTimerTargetFinalize/native_lost_peer_ack (0.13s)
+    --- PASS: TestDueTimerTargetFinalize/native_lost_storage_ack (0.12s)
+    --- PASS: TestDueTimerTargetFinalize/native_lost_storage_ack_no_remaining (0.18s)
+    --- PASS: TestDueTimerTargetFinalize/native_first_peer_timeout (2.21s)
+=== RUN   TestDueTimerTargetFinalizeStopsOldTickAfterReturn
+=== RUN   TestDueTimerTargetFinalizeStopsOldTickAfterReturn/memory
+=== RUN   TestDueTimerTargetFinalizeStopsOldTickAfterReturn/native
+--- PASS: TestDueTimerTargetFinalizeStopsOldTickAfterReturn (0.18s)
+    --- PASS: TestDueTimerTargetFinalizeStopsOldTickAfterReturn/memory (0.02s)
+    --- PASS: TestDueTimerTargetFinalizeStopsOldTickAfterReturn/native (0.16s)
+=== RUN   TestDueTimerTargetFinalizeCASFences
+=== RUN   TestDueTimerTargetFinalizeCASFences/target_replaced
+=== RUN   TestDueTimerTargetFinalizeCASFences/native_target_replaced
+=== RUN   TestDueTimerTargetFinalizeCASFences/topology_frozen
+=== RUN   TestDueTimerTargetFinalizeCASFences/native_topology_frozen
+--- PASS: TestDueTimerTargetFinalizeCASFences (0.20s)
+    --- PASS: TestDueTimerTargetFinalizeCASFences/target_replaced (0.01s)
+    --- PASS: TestDueTimerTargetFinalizeCASFences/native_target_replaced (0.09s)
+    --- PASS: TestDueTimerTargetFinalizeCASFences/topology_frozen (0.01s)
+    --- PASS: TestDueTimerTargetFinalizeCASFences/native_topology_frozen (0.09s)
+=== RUN   TestDueTimerTargetFinalizeRejectsLegacyPreparation
+--- PASS: TestDueTimerTargetFinalizeRejectsLegacyPreparation (0.01s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	15.122s

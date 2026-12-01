@@ -1,0 +1,72 @@
+Source: c75151e456120fec90f23854137272674e5fe235
+Go: go version go1.27.1 darwin/arm64
+Commands:
+  go test -p 1 -race -short ./...
+  go vet -p 1 ./...
+  go test -p 1 -race -count=1 -timeout=5m -v ./tests/distributed -run "^TestNativeSLG(DeadlinePagedProjectionAndTargetFinalizeWithCatchup|DeadlineIndexSurvivesSourceKillWithUnknownCommit|RoutedMarchDetoursAndSettlesAcrossWorkers)$"
+  python3 -B -m unittest discover -s tools -p '*_test.py'
+
+ok  	distributed_world_engine/cmd/bot	2.306s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+ok  	distributed_world_engine/cmd/gatewayd	1.890s
+ok  	distributed_world_engine/cmd/worldctl	2.377s
+ok  	distributed_world_engine/cmd/worldd	1.747s
+ok  	distributed_world_engine/engine/balance	1.658s
+ok  	distributed_world_engine/engine/entity	2.365s
+ok  	distributed_world_engine/engine/foundation	1.666s
+ok  	distributed_world_engine/engine/ghost	2.535s
+ok  	distributed_world_engine/engine/interest	1.695s
+ok  	distributed_world_engine/engine/movement	1.686s
+ok  	distributed_world_engine/engine/partition	1.734s
+ok  	distributed_world_engine/engine/profile	1.668s
+ok  	distributed_world_engine/engine/simulation	1.650s
+ok  	distributed_world_engine/engine/spatial	2.171s
+ok  	distributed_world_engine/engine/world	2.252s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	1.685s
+ok  	distributed_world_engine/internal/authority	7.590s
+ok  	distributed_world_engine/internal/authoritykv	12.391s
+ok  	distributed_world_engine/internal/gateway	2.059s
+ok  	distributed_world_engine/internal/meshdir	1.844s
+ok  	distributed_world_engine/internal/meshnode	11.700s
+ok  	distributed_world_engine/internal/meshreplica	1.827s
+ok  	distributed_world_engine/internal/ops	1.760s
+ok  	distributed_world_engine/internal/profilemesh	2.899s
+ok  	distributed_world_engine/internal/telemetry	1.787s
+ok  	distributed_world_engine/internal/transporttls	1.715s
+ok  	distributed_world_engine/internal/workload	1.874s
+ok  	distributed_world_engine/profiles/mmo	2.176s
+ok  	distributed_world_engine/profiles/slg	1.962s
+ok  	distributed_world_engine/protocol/mesh	2.176s
+ok  	distributed_world_engine/tests/chaos	2.142s
+ok  	distributed_world_engine/tests/distributed	1.804s
+ok  	distributed_world_engine/tests/integration	1.913s
+ok  	distributed_world_engine/tools/loadedrecovery	2.180s
+
+Vet exit 0.
+
+=== RUN   TestNativeSLGDeadlinePagedProjectionAndTargetFinalizeWithCatchup
+    event_deadline_test.go:139: source published 1 sparse page patch(es) after the handoff
+    event_deadline_test.go:25: V5 recovered timerless and scheduled rows, used 1 due candidates and 7 complete inventory refreshes, and acknowledged 1 canonical cross-cell settlement
+--- PASS: TestNativeSLGDeadlinePagedProjectionAndTargetFinalizeWithCatchup (13.38s)
+=== RUN   TestNativeSLGRoutedMarchDetoursAndSettlesAcrossWorkers
+    routed_march_test.go:196: camera saw wall bypass at {-2.000000026702864e-09 -1.2500000000000002}; 3 committed waypoint receipts, one east handoff, arrival and replay verified
+--- PASS: TestNativeSLGRoutedMarchDetoursAndSettlesAcrossWorkers (9.10s)
+=== RUN   TestNativeSLGDeadlineIndexSurvivesSourceKillWithUnknownCommit
+2026/12/01 14:36:58 http: proxy error: context canceled
+2026/12/01 14:36:58 http: proxy error: context canceled
+    slg_timer_handoff_test.go:33: native etcd committed timer fire-plan:slg.march:3ded9d85b7ac22d28f09270d9b82de6b4f213f43b8dad9fe4bb28556ef473aec-0 and migration c4e0747f65ecb7d3dfae0faa66e11629 at revision 14; source was killed while its Commit reply was withheld
+    slg_timer_handoff_test.go:33: recovered source and target; stored effect, journal revision, and empty timer queue remained unchanged
+--- PASS: TestNativeSLGDeadlineIndexSurvivesSourceKillWithUnknownCommit (6.83s)
+PASS
+ok  	distributed_world_engine/tests/distributed	31.469s
+.......................................mmo started
+mmo exited 1
+.........................................................................................................................................A1 started (volume)
+A1 exited 1
+..................................................................
+----------------------------------------------------------------------
+Ran 242 tests in 3.453s
+
+OK

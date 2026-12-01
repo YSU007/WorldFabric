@@ -1,6 +1,6 @@
 # 持久化与恢复
 
-Durable Worker 使用由 World 和 Space 决定的事务命名空间。已提交权威记录包括实体快照、定时器、当前权威、Epoch、Fencing 和迁移阶段。独立记录保存拓扑及版本、节点代数和实体 ID 高水位。Chunk 地图按固定网格另行版本化。Ghost、空间索引、观察游标与区域缓存从运行状态重建。
+Durable Worker 使用由 World 和 Space 决定的事务命名空间。已提交权威记录包括实体快照、定时器、当前权威、Epoch、Fencing 和迁移阶段。独立记录保存拓扑及版本、节点代数和实体 ID 高水位。Chunk 地图与模拟状态各自版本化，共用固定网格。恢复后的模拟写入使用当前活动 Cell 与成员的绑定。Ghost、空间索引、观察游标与区域缓存从运行状态重建。 [Chunk 模拟状态协议](../protocols/chunk-simulation.md)
 
 ## 同步提交与应用日志
 

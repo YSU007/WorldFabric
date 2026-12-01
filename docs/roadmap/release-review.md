@@ -61,7 +61,7 @@ Mac 与 Windows 双物理主机通过 Linux 容器部署验证了同世界跨机
 | 验收项 | 当前证据 |
 |---|---|
 | 1. 一张地图跨物理节点 | Mac 与 Windows 物理宿主上的独立 Worker 在同一世界完成跨机观察及权威移交。 [双机实测](../benchmark/phase-9-two-host-nat-recheck.md#双机功能和故障) |
-| 2. Chunk 与 Cell 解耦 | 固定 Chunk、动态 Cell、拓扑改派和快照恢复均有集成测试。持久 Chunk 加载可按预算保留载荷，并用集群身份及当前键修订重验证。 [原生缓存证据](../benchmark/phase-9-proved-chunk-cache.md) |
+| 2. Chunk 与 Cell 解耦 | 固定 Chunk、动态 Cell、拓扑改派和快照恢复均有集成测试。持久 Chunk 加载可按预算保留载荷，并用集群身份及当前键修订重验证。独立的 Chunk 模拟状态按当前 Cell 和 Worker 实例写入。原生 etcd 与真实 Worker 验证改界、改派、进程换代恢复及旧绑定拒写。 [原生缓存证据](../benchmark/phase-9-proved-chunk-cache.md) · [Chunk 模拟状态协议](../protocols/chunk-simulation.md) |
 | 3. 独立可迁移权威 | 权威目录持有 Node、Cell、Epoch 和 Fence。真实 Worker 完成跨区、目标就绪及恢复提交。 |
 | 4. 自动 Real/Ghost 生命周期 | 进程内边界、显式句柄、区域订阅及路径预测共享 Ghost 生命周期。远端区域快照、版本化差量及区域缓存淘汰有程序化测试。原生进程测试验证供应端租约的共享、主动释放和失联回收。 可选边界 Ghost 在客户端订阅前主动建立远端快照。真实网关消费、版本化移除与 Worker 换代已验证。 [边界 Ghost](../architecture/real-ghost.md#worker-主动维护边界-ghost) [供应端验收](../benchmark/phase-9-supplier-replica-leases.md) [本地来源与拓扑回归](../benchmark/phase-9-local-ghost-interest.md) |
 | 5. 跨 Cell 与跨节点 AOI | 回环多 Worker 查询、迁移期间去重、丢包与重同步，以及大于单帧的分页通过测试。MMO Gateway 的回环用例验证两个会话共享同一远端区域及逐级释放。 [进程证据](../benchmark/phase-9-gateway-retained-regions.md) |

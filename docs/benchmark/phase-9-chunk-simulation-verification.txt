@@ -1,0 +1,46 @@
+Base commit bec5bd6cf1cbb6228bea9527c44232b5b8c63b31
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+=== RUN   TestChunkSimulationRequiresWholeActiveUnfrozenCell
+--- PASS: TestChunkSimulationRequiresWholeActiveUnfrozenCell (0.00s)
+=== RUN   TestChunkSimulationCASFencesConcurrentTopologyAndMember
+=== RUN   TestChunkSimulationCASFencesConcurrentTopologyAndMember/topology
+=== RUN   TestChunkSimulationCASFencesConcurrentTopologyAndMember/member
+=== RUN   TestChunkSimulationCASFencesConcurrentTopologyAndMember/placement
+--- PASS: TestChunkSimulationCASFencesConcurrentTopologyAndMember (0.00s)
+    --- PASS: TestChunkSimulationCASFencesConcurrentTopologyAndMember/topology (0.00s)
+    --- PASS: TestChunkSimulationCASFencesConcurrentTopologyAndMember/member (0.00s)
+    --- PASS: TestChunkSimulationCASFencesConcurrentTopologyAndMember/placement (0.00s)
+=== RUN   TestChunkSimulationDoesNotRetryUnknownCreation
+--- PASS: TestChunkSimulationDoesNotRetryUnknownCreation (0.00s)
+=== RUN   TestChunkSimulationSupportsGuardedMotionNamespace
+--- PASS: TestChunkSimulationSupportsGuardedMotionNamespace (0.00s)
+=== RUN   TestChunkCASReconstructsAndCopiesBytes
+--- PASS: TestChunkCASReconstructsAndCopiesBytes (0.00s)
+=== RUN   TestChunkRejectsWrongScopeGridAndSize
+--- PASS: TestChunkRejectsWrongScopeGridAndSize (0.00s)
+=== RUN   TestChunkBinaryLimitFitsMeshEnvelopes
+--- PASS: TestChunkBinaryLimitFitsMeshEnvelopes (0.04s)
+=== RUN   TestChunkCASRejectsConcurrentWriterAndReconcilesLostAcknowledgement
+--- PASS: TestChunkCASRejectsConcurrentWriterAndReconcilesLostAcknowledgement (0.00s)
+=== RUN   TestChunkSurvivesTopologyAndGridBootstrapRace
+--- PASS: TestChunkSurvivesTopologyAndGridBootstrapRace (0.00s)
+PASS
+ok  	distributed_world_engine/internal/authority	1.781s
+=== RUN   TestChunkCacheBoundsAndConcurrentRefresh
+--- PASS: TestChunkCacheBoundsAndConcurrentRefresh (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	1.712s
+testing: warning: no tests to run
+PASS
+ok  	distributed_world_engine/protocol/mesh	1.666s [no tests to run]
+=== RUN   TestNativeChunkAlignedBoundaryMovesFenceCompetingPlans
+    chunk_boundary_test.go:136: verified chunk-aligned cuts 0 → 8 → -8, with topology CAS revisions 17 → 19, competing CAS rejected and retried under the same ChangeID
+--- PASS: TestNativeChunkAlignedBoundaryMovesFenceCompetingPlans (3.01s)
+=== RUN   TestNativeChunkSimulationOwnershipFollowsGeometryAndReassignment
+--- PASS: TestNativeChunkSimulationOwnershipFollowsGeometryAndReassignment (3.58s)
+PASS
+ok  	distributed_world_engine/tests/distributed	7.235s

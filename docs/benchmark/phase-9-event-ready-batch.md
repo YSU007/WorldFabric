@@ -41,3 +41,11 @@ for arm in off on; do
         --event-timer-work-cache --durable-event-timer-transfer "$@" || break
 done
 ~~~
+
+## V5 期限索引与 Ready 合批
+
+研究分支 `research/event-timer-ready-v5` 的 `4e3387f` 将目标恢复标记与 Ready 同事务写入。每个实体独立提交权威切换、计时器回执和业务日志。原生 etcd 3.7.1 故障回归覆盖 Ready 应答丢失后按原 MigrationID 恢复、每实体一次结算和目标只读激活。
+
+四条同目标记录的原生 Ready 微基准使用单个投票成员，每次包含六轮，两组各重复两次。中位耗时从 15.678333 ms 降至 10.4695905 ms，下降 33.222553%。每次存储 HTTP 请求从 16 降至 2，节点间请求从 4 降至 1。
+
+同一候选在 Mac 的 Linux arm64 容器验证中档空间跟随 SLG。八个 Worker 和三个同步投票成员使用普通持久卷。11000 个实体建档完成，包含 1000 支部队及每轮 5000 个观察者。正式 180 秒完成 3/3 轮，无应用、Tick 或时隙错误。最慢 Worker 为 19.984851 Hz，最大轮次启动延迟为 35.889402 ms。窗口内确认了 5 个多实体 Ready 批，覆盖 10 条记录。计数、节拍及微基准数据已用两种方式验证。 [实际命令、原始摘要及 SHA-256](phase-9-event-ready-v5-intermediate.json)

@@ -10,9 +10,25 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
 )
 
 func TestNativeCompactGuardReuseRebasesOnlyConfirmedCurrentCache(t *testing.T) {
+	t.Run("wire-v1", func(t *testing.T) {
+		testNativeCompactGuardReuseRebasesOnlyConfirmedCurrentCache(t, OpenStickyMotionPageGuardTopology, 0)
+	})
+	t.Run("wire-v2-wide", func(t *testing.T) {
+		open := func(ctx context.Context, kv authoritykv.Store, namespace string, layout mesh.Topology) (*Store, error) {
+			return OpenStickyMotionPageGuardTopologyV2Wide(ctx, kv, namespace, layout, nil)
+		}
+		testNativeCompactGuardReuseRebasesOnlyConfirmedCurrentCache(t, open, motionPageWidth)
+	})
+}
+
+func testNativeCompactGuardReuseRebasesOnlyConfirmedCurrentCache(t *testing.T,
+	open func(context.Context, authoritykv.Store, string, mesh.Topology) (*Store, error), floor foundation.EntityID,
+) {
+	t.Helper()
 	endpoint := os.Getenv("DWE_TEST_ETCD")
 	if endpoint == "" {
 		t.Skip("requires native etcd")
@@ -28,7 +44,7 @@ func TestNativeCompactGuardReuseRebasesOnlyConfirmedCurrentCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	backend := &nativeMotionPageKV{Etcd: kv}
-	store, err := OpenStickyMotionPageGuardTopology(ctx, backend, "compact-guard-rebase-"+tag, stickyBoundaryShape())
+	store, err := open(ctx, backend, "compact-guard-rebase-"+tag, stickyBoundaryShape())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,6 +64,11 @@ func TestNativeCompactGuardReuseRebasesOnlyConfirmedCurrentCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := first.Authority.Entity
+	if floor != 0 {
+		if _, err := store.RaiseEntityIDFloor(ctx, floor); err != nil {
+			t.Fatal(err)
+		}
+	}
 	other := createMover(t, store, actor, 3)
 	backend.pageKey = store.motionPages.pageKey(actor.Node, id)
 	read := func() (WorkSnapshot, *MotionWriter, WorkTickSampleStats) {

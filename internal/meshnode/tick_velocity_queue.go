@@ -20,8 +20,9 @@ import (
 )
 
 const (
-	tickVelocityBacklog = 64
-	tickVelocityLimit   = authority.MaxMotionVelocityInputs
+	tickVelocityBacklog  = 64
+	tickVelocityLimit    = mesh.DefaultTickVelocityLimit
+	maxTickVelocityLimit = mesh.ExtendedWideTickVelocityLimit
 )
 
 type tickVelocityPhase uint8
@@ -37,7 +38,14 @@ type tickVelocityRequest struct {
 	ctx   context.Context
 	input authority.MotionVelocityInput
 	done  chan tickVelocityReply
-	phase tickVelocityPhase // protected by the queue mutex
+	phase tickVelocityPhase              // protected by the queue mutex
+	plan  *authority.GuardedVelocityPlan // accessed only by the claiming Tick
+}
+
+func (r *tickVelocityRequest) motionInput() authority.MotionVelocityInput {
+	input := r.input
+	input.Plan = r.plan
+	return input
 }
 
 type tickVelocityReply struct {
@@ -54,6 +62,7 @@ type tickVelocityCommit struct {
 // The Tick claims a bounded ordered slice of requests. An active request
 // retains its target until the Tick publishes or its scalar handler returns.
 type tickVelocityQueue struct {
+	limit        int
 	mu           sync.Mutex
 	pending      []*tickVelocityRequest
 	active       map[foundation.EntityID]*tickVelocityRequest
@@ -64,10 +73,13 @@ type tickVelocityQueue struct {
 	fallback     atomic.Uint64
 	waitFallback atomic.Uint64
 	unknown      atomic.Uint64
+	coldAttempts atomic.Uint64
+	coldInputs   atomic.Uint64
 }
 
-func newTickVelocityQueue() *tickVelocityQueue {
+func newTickVelocityQueue(limit int) *tickVelocityQueue {
 	return &tickVelocityQueue{
+		limit:   limit,
 		pending: make([]*tickVelocityRequest, 0, tickVelocityBacklog),
 		active:  make(map[foundation.EntityID]*tickVelocityRequest),
 		stopped: make(chan struct{}),
@@ -80,7 +92,12 @@ func (n *Node) submitTickVelocity(ctx context.Context, request mesh.GuardedVeloc
 	command := request.Command
 	q := n.tickVelocity
 	if q == nil || command.Kind != entity.SetVelocity || command.Validate() != nil ||
-		request.Condition.Validate() != nil || command.Vector == (foundation.Vec2{}) || !n.hasLocalReplica(command.Target) {
+		request.Condition.Validate() != nil {
+		return n.commandVelocityLocal(ctx, command, key, nil, &request.Condition)
+	}
+	// A stop or a stale projection hint cannot bypass an earlier guarded
+	// velocity admission on this Worker when cold batching is enabled.
+	if !n.config.StickyMotionColdVelocityBatch && (command.Vector == (foundation.Vec2{}) || !n.hasLocalReplica(command.Target)) {
 		return n.commandVelocityLocal(ctx, command, key, nil, &request.Condition)
 	}
 	input := authority.MotionVelocityInput{Command: command, Key: key, Condition: request.Condition}
@@ -201,9 +218,14 @@ func (q *tickVelocityQueue) claimExpired(request *tickVelocityRequest) bool {
 	return false
 }
 
-// claim sees only motion candidates admitted by the current writer. Ineligible
-// or temporarily unowned entities resume through the existing scalar path.
-func (q *tickVelocityQueue) claim(candidates []authority.Record) (dispatched, fallback []*tickVelocityRequest) {
+// claim uses the complete, sorted motion inventory. Ineligible or temporarily
+// unowned entities resume through the existing scalar path.
+func (q *tickVelocityQueue) claim(candidates []authority.Record, accepts func(authority.Record) bool) (dispatched, fallback []*tickVelocityRequest) {
+	dispatched, _, fallback = q.claimForTick(candidates, accepts, nil)
+	return dispatched, fallback
+}
+
+func (q *tickVelocityQueue) claimForTick(candidates []authority.Record, accepts, acceptsCold func(authority.Record) bool) (moving, cold, fallback []*tickVelocityRequest) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	remaining := q.pending[:0]
@@ -214,22 +236,30 @@ func (q *tickVelocityQueue) claim(candidates []authority.Record) (dispatched, fa
 			continue
 		}
 		id := request.input.Command.Target
-		if q.active[id] != nil || len(dispatched)+len(fallback) >= tickVelocityLimit {
+		if q.active[id] != nil || len(moving)+len(cold)+len(fallback) >= q.limit {
 			remaining = append(remaining, request)
 			continue
 		}
 		q.active[id] = request
-		if _, eligible := findTickVelocityCandidate(candidates, id); eligible {
-			request.phase = tickVelocityDispatched
-			dispatched = append(dispatched, request)
-		} else {
-			request.phase = tickVelocityReleased
-			fallback = append(fallback, request)
+		if index, found := findTickVelocityCandidate(candidates, id); found && request.input.Command.Vector != (foundation.Vec2{}) {
+			candidate := candidates[index]
+			if accepts == nil || accepts(candidate) {
+				request.phase = tickVelocityDispatched
+				moving = append(moving, request)
+				continue
+			}
+			if acceptsCold != nil && acceptsCold(candidate) {
+				request.phase = tickVelocityDispatched
+				cold = append(cold, request)
+				continue
+			}
 		}
+		request.phase = tickVelocityReleased
+		fallback = append(fallback, request)
 	}
 	clear(q.pending[len(remaining):])
 	q.pending = remaining
-	return dispatched, fallback
+	return moving, cold, fallback
 }
 
 func findTickVelocityCandidate(records []authority.Record, id foundation.EntityID) (int, bool) {
@@ -302,6 +332,7 @@ func (q *tickVelocityQueue) close() {
 }
 
 func (q *tickVelocityQueue) writeMetrics(out io.Writer) {
+	fmt.Fprintf(out, "# HELP dwe_world_motion_tick_velocity_limit Maximum guarded requests admitted from the shared queue per Tick.\n# TYPE dwe_world_motion_tick_velocity_limit gauge\ndwe_world_motion_tick_velocity_limit %d\n", q.limit)
 	fmt.Fprintf(out, "# HELP dwe_world_motion_tick_velocity_wait_fallback_total Guarded velocity requests that took the scalar path at their queue deadline.\n# TYPE dwe_world_motion_tick_velocity_wait_fallback_total counter\ndwe_world_motion_tick_velocity_wait_fallback_total %d\n",
 		q.waitFallback.Load())
 	const name = "dwe_world_motion_tick_velocity_total"
@@ -317,6 +348,11 @@ func (q *tickVelocityQueue) writeMetrics(out io.Writer) {
 	}
 }
 
+func (q *tickVelocityQueue) writeColdMetrics(out io.Writer) {
+	fmt.Fprintf(out, "# HELP dwe_world_motion_cold_velocity_attempts_total Cohorts checked for stationary guarded velocity.\n# TYPE dwe_world_motion_cold_velocity_attempts_total counter\ndwe_world_motion_cold_velocity_attempts_total %d\n", q.coldAttempts.Load())
+	fmt.Fprintf(out, "# HELP dwe_world_motion_cold_velocity_inputs_total Stationary guarded velocities confirmed in a cold cohort CAS.\n# TYPE dwe_world_motion_cold_velocity_inputs_total counter\ndwe_world_motion_cold_velocity_inputs_total %d\n", q.coldInputs.Load())
+}
+
 func (n *Node) completeTickVelocities(commits []tickVelocityCommit, err error) {
 	if err != nil {
 		err = errors.Join(authoritykv.ErrResultUnknown, err)
@@ -329,10 +365,11 @@ func (n *Node) completeTickVelocities(commits []tickVelocityCommit, err error) {
 func (n *Node) commitTickVelocities(ctx context.Context, writer *authority.MotionWriter, candidates []authority.Record,
 	claimed []*tickVelocityRequest, now time.Time,
 ) ([]authority.Record, []tickVelocityCommit, error) {
-	var inputBuffer [tickVelocityLimit]authority.MotionVelocityInput
+	var inputBuffer [maxTickVelocityLimit]authority.MotionVelocityInput
 	inputs := inputBuffer[:len(claimed)]
 	for i, request := range claimed {
-		inputs[i] = request.input
+		inputs[i] = request.motionInput()
+		request.plan = nil
 	}
 	var remember func(foundation.EntityID, authority.MotionVelocityProof)
 	if n.config.DurableMotionAckVelocity {

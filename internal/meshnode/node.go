@@ -97,6 +97,9 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 		return nil, world.ErrConfig
 	}
 	if len(config.StoreEndpoints) == 0 {
+		if config.WorkerTickCatchup {
+			return nil, fmt.Errorf("%w: worker_tick_catchup requires an authority store", ErrPersistentMode)
+		}
 		if config.DurableStickyOwnership {
 			return nil, fmt.Errorf("%w: durable_sticky_ownership requires an authority store", ErrPersistentMode)
 		}
@@ -209,7 +212,7 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 		cache:            meshreplica.NewCache(config.CacheLimit, config.CacheMaxAge),
 	}
 	if config.StickyMotionTickVelocity {
-		node.tickVelocity = newTickVelocityQueue()
+		node.tickVelocity = newTickVelocityQueue(config.TickVelocityLimit())
 	}
 	if config.BoundaryGhostMargin != 0 {
 		node.boundaryGhosts = newBoundaryGhosts(config.CacheMaxAge, node.enqueueSupplierRelease)
@@ -230,6 +233,14 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 		node.known = make(map[foundation.EntityID]knownProjection)
 		namespace := authority.Namespace(config.World, config.Space)
 		switch {
+		case config.StickyMotionLosslessPages:
+			node.store, err = authority.OpenStickyMotionPageGuardTopologyWideWithLosslessPages(ctx, kv, namespace, initial.value, config.Standby)
+		case config.StickyMotionCompactVelocityReceipts:
+			node.store, err = authority.OpenStickyMotionPageGuardTopologyV2WideWithCompactReceipts(ctx, kv, namespace, initial.value, config.Standby)
+		case config.StickyMotionRosterStamp:
+			node.store, err = authority.OpenStickyMotionPageGuardTopologyV2WideWithRosterStamp(ctx, kv, namespace, initial.value, config.Standby)
+		case config.StickyMotionWidePages:
+			node.store, err = authority.OpenStickyMotionPageGuardTopologyV2Wide(ctx, kv, namespace, initial.value, config.Standby)
 		case config.StickyMotionPageWireV2 && len(config.Standby) != 0:
 			node.store, err = authority.OpenStickyMotionPageGuardTopologyV2WithStandbys(ctx, kv, namespace, initial.value, config.Standby)
 		case config.StickyMotionPageWireV2:
@@ -258,6 +269,11 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 		if err != nil {
 			return nil, err
 		}
+		if config.StickyMotionTickVelocityLimit == mesh.ExtendedWideTickVelocityLimit {
+			if err := node.store.EnableExtendedTickVelocityLimit(); err != nil {
+				return nil, err
+			}
+		}
 		if _, err := node.currentTopology(ctx); err != nil {
 			return nil, err
 		}
@@ -275,6 +291,12 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 		}
 		if err != nil {
 			return nil, err
+		}
+		if config.StickyMotionAckRosterStamp && node.workIndex != nil {
+			node.workIndex.EnableRosterWriteAcknowledgements()
+		}
+		if config.StickyMotionShardedColdRoster && node.workIndex != nil {
+			node.workIndex.EnableShardedColdRoster()
 		}
 		if err := node.attach(ctx, kv); err != nil {
 			return nil, err
@@ -348,15 +370,26 @@ func (n *Node) Run(ctx context.Context) error {
 		start(n.runTopologyRecovery)
 	}
 	if n.leaderReadStore != nil {
+		runPreference := n.leaderReadStore.RunLeaderReadPreference
+		if n.config.EtcdLeaderWritePreference {
+			runPreference = n.leaderReadStore.RunLeaderReadWritePreference
+		}
 		start(func(ctx context.Context) {
-			if err := n.leaderReadStore.RunLeaderReadPreference(ctx); err != nil && ctx.Err() == nil {
+			if err := runPreference(ctx); err != nil && ctx.Err() == nil {
 				slog.Warn("etcd leader read preference stopped", "node", n.member.Node, "error", err)
 			}
 		})
 	}
-	if n.config.EventWorkMarkerWatch && n.workIndex != nil {
+	if n.workIndex != nil && (n.config.EventWorkMarkerWatch || n.config.StickyMotionMarkerWatch) {
 		budget := max(time.Millisecond, min(25*time.Millisecond, n.config.TickInterval/2))
-		stop := n.workIndex.StartEventMarkerWatch(background, n.member.Node, budget)
+		startWatch := n.workIndex.StartEventMarkerWatch
+		if n.config.StickyMotionMarkerWatch {
+			startWatch = n.workIndex.StartStickyMarkerWatch
+		}
+		if n.config.StickyMotionRosterWatchFloor {
+			startWatch = n.workIndex.StartStickyMarkerWatchWithRosterFloor
+		}
+		stop := startWatch(background, n.member.Node, budget)
 		defer stop()
 	}
 	if n.config.EventDeadlineWorkIndex {
@@ -420,7 +453,7 @@ func (n *Node) Run(ctx context.Context) error {
 				return err
 			}
 			// The pulse only wakes the Worker. The absolute phase provides
-			// deadlines for dispatch and lag; the V5 tick samples real time.
+			// deadlines for dispatch and lag. The Tick samples real time.
 			due.motion, retained, skipped = fixedSchedule.take(started)
 			fixedTimer.Reset(time.Until(fixedSchedule.next))
 			if due.motion.IsZero() {

@@ -95,10 +95,24 @@ _OPTIONAL_COUNTS = {
     },
     "dwe_world_work_tick_compact_guard_rebased_rows_total": ("compact_guard_rebase", "rebased_rows"),
     "dwe_world_motion_tick_velocity_wait_fallback_total": ("motion_tick_velocity_wait", "fallback"),
+    "dwe_world_motion_cold_velocity_attempts_total": ("motion_cold_velocity", "attempts"),
+    "dwe_world_motion_cold_velocity_inputs_total": ("motion_cold_velocity", "inputs"),
+    **{
+        f'dwe_world_motion_page_guard_opt_total{{outcome="{outcome}"}}': ("motion_guard_batch_opt", outcome)
+        for outcome in ("stops_committed", "inputs_released", "inputs_planned", "overlays_pruned")
+    },
+    "dwe_world_motion_page_guard_overlay_saved_bytes_total": ("motion_guard_batch_opt", "overlay_saved_bytes"),
+    **{
+        f'dwe_world_motion_lossless_encode_total{{format="{mode}"}}': ("motion_lossless", mode)
+        for mode in ("v3", "v2_fallback")
+    },
+    "dwe_world_motion_lossless_encoded_bytes_total": ("motion_lossless", "encoded_bytes"),
+    "dwe_world_motion_lossless_saved_bytes_total": ("motion_lossless", "saved_bytes"),
     "dwe_world_event_polls_total": ("event_polls", "attempts"),
     "dwe_world_hybrid_coalesced_passes_total": ("hybrid_cadence", "coalesced_passes"),
     "dwe_world_event_poll_failures_total": ("event_polls", "failures"),
     "dwe_world_etcd_leader_read_hint_active": ("etcd_leader_read_hint", "active"),
+    "dwe_world_etcd_leader_write_hint_active": ("etcd_leader_write_hint", "active"),
     **{
         f'dwe_world_work_tick_compact_read_fusion_total{{outcome="{outcome}"}}': ("compact_read_fusion", outcome)
         for outcome in ("attempted", "used", "fallback")
@@ -129,6 +143,26 @@ _OPTIONAL_COUNTS = {
         f'dwe_world_work_tick_marker_watch_total{{kind="{kind}"}}': ("work_tick_marker_watch", kind)
         for kind in ("attempted_reads", "proved_reads", "fallback_reads", "events", "deletes")
     },
+    **{
+        f'dwe_world_work_tick_roster_ack_total{{outcome="{outcome}"}}': ("work_tick_roster_ack", outcome)
+        for outcome in ("stop_attempt", "stop_confirmed", "stop_compare_miss", "stop_budget_skip", "stop_unknown",
+                        "cold_attempt", "cold_confirmed", "cold_compare_miss", "cold_budget_skip", "cold_unknown",
+                        "publish", "publish_miss", "cache_publish_miss")
+    },
+    **{
+        f'dwe_world_work_tick_roster_watch_floor_total{{outcome="{outcome}"}}': ("work_tick_roster_watch_floor", outcome)
+        for outcome in ("attempt", "proof", "retained_behind", "ahead", "fallback")
+    },
+    **{
+        f'dwe_world_work_tick_roster_stamp_total{{outcome="{outcome}"}}': ("work_tick_roster_stamp", outcome)
+        for outcome in ("attempt", "proof", "miss")
+    },
+    **{
+        f'dwe_world_work_tick_roster_cold_shards_total{{kind="{kind}"}}': ("work_tick_roster_cold_shards", kind)
+        for kind in ("shards_shared", "rows_copied")
+    },
+    "dwe_world_work_roster_cold_cache_rows": ("work_tick_roster_cold_cache", "rows"),
+    "dwe_world_work_roster_cold_cache_encoded_bytes": ("work_tick_roster_cold_cache", "encoded_bytes"),
     **{
         f'dwe_world_work_tick_compact_base_hint_total{{kind="{kind}"}}': ("work_tick_compact_base_hints", kind)
         for kind in ("attempted_reads", "fallback_reads", "reused_rows")

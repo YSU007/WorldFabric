@@ -79,7 +79,7 @@ func (s *Store) planCompactFusion(base *eventWorkMarkers, prior *workCache, acto
 			len(row.record.Timers) == 0 && row.record.Migration == nil {
 			continue
 		}
-		group := motionPageGroup(marker.id)
+		group := s.motionPages.pageGroup(marker.id)
 		if len(plan.ids) == 0 || group != previous {
 			pages++
 		}
@@ -96,7 +96,7 @@ func (s *Store) planCompactFusion(base *eventWorkMarkers, prior *workCache, acto
 	plan.keys[0], plan.keys[1] = s.memberKey(actor.Node), s.topologyKey()
 	for i, id := range plan.ids {
 		plan.keys = append(plan.keys, s.motionPages.physicalRecordKey(s.recordKey(id)))
-		group := motionPageGroup(id)
+		group := s.motionPages.pageGroup(id)
 		if i == 0 || group != previous {
 			plan.keys = append(plan.keys, s.motionPages.pageKey(actor.Node, id))
 		}

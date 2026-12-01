@@ -51,7 +51,13 @@ func (s *Store) InspectReceipts(ctx context.Context, selections []ReceiptSelecti
 		keys[i], slots[key] = key, i
 		result.Receipts[i] = ReceiptEvidence{Entity: selection.Entity, InspectedReceipt: InspectedReceipt{ID: selection.ID}}
 	}
-	backend, ok := s.kv.(authoritykv.IdentifiedStore)
+	kv := s.kv
+	if s.compactVelocityReceipts {
+		// Receipt keys are already physical. Read their identified snapshot
+		// directly without applying the motion record translation.
+		kv = s.motionPages.raw
+	}
+	backend, ok := kv.(authoritykv.IdentifiedStore)
 	if !ok {
 		return ReceiptInspection{}, ErrOperationInspectionUnsupported
 	}
@@ -68,7 +74,7 @@ func (s *Store) InspectReceipts(ctx context.Context, selections []ReceiptSelecti
 			return ReceiptInspection{}, errors.New("invalid exact receipt inspection response")
 		}
 		selection := selections[i]
-		entry, err := readReceipt(value, selection.Entity, selection.ID)
+		entry, err := s.readReceipt(value, keys[i], selection.Entity, selection.ID)
 		if err != nil || (entry.Outcome != Legacy && !validName(string(entry.Owner))) {
 			return ReceiptInspection{}, fmt.Errorf("invalid stored operation receipt at selection %d", i+1)
 		}

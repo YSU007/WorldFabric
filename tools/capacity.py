@@ -58,6 +58,20 @@ def process(command, log_file, *, env=None):
                     service.wait()
 
 
+def wait_sampled_bot(child, timeout):
+    try:
+        return child.wait(timeout=timeout), False
+    except subprocess.TimeoutExpired:
+        # Bot handles TERM by cancelling the active phase and writing its
+        # partial JSON report. Preserve that report without passing the gate.
+        child.terminate()
+        try:
+            return child.wait(timeout=5), True
+        except subprocess.TimeoutExpired:
+            child.kill()
+            return child.wait(), True
+
+
 def wait_ready(checks):
     deadline = time.monotonic() + 25
     pending = list(checks)
@@ -91,6 +105,14 @@ def is_standard_cross_10k(args):
             args.observers == args.movers == 1_000 and args.mmo_distribution == "cross-all")
 
 
+def is_fixed_walk_100k_batch_trial(args):
+    return (args.scenarios == ["mmo"] and args.workers == [8] and args.etcd_members == 3 and
+            args.entities == 100_000 and args.observers == args.movers == 5_000 and args.mmo_distribution == "walk" and
+            args.batch_aoi and args.sticky_motion_page_wire_v2 and args.tick_hz == 20 and args.duration == "600s" and
+            args.round_interval == "5s" and args.etcd_retention_seconds == 30 and args.etcd_wal_root is not None and
+            args.etcd_compaction_batch_limit is not None and args.etcd_compaction_sleep_ms is None)
+
+
 def validate_motion_page_arguments(args):
     if getattr(args, "sticky_motion_base_hints", False) and not (args.sticky_motion_pages and args.sticky_motion_marker_delta):
         raise ValueError("--sticky-motion-base-hints requires --sticky-motion-pages and --sticky-motion-marker-delta")
@@ -101,11 +123,57 @@ def validate_motion_page_arguments(args):
     page_guards = getattr(args, "sticky_motion_page_guards", False)
     if getattr(args, "sticky_motion_page_wire_v2", False) and not page_guards:
         raise ValueError("--sticky-motion-page-wire-v2 requires --sticky-motion-page-guards")
+    if getattr(args, "sticky_motion_large_page_guard_batch", False) and not getattr(args, "sticky_motion_page_wire_v2", False):
+        raise ValueError("--sticky-motion-large-page-guard-batch requires --sticky-motion-page-wire-v2")
+    if getattr(args, "sticky_motion_guarded_overlay_prune", False) and not getattr(args, "sticky_motion_page_wire_v2", False):
+        raise ValueError("--sticky-motion-guarded-overlay-prune requires --sticky-motion-page-wire-v2")
+    if getattr(args, "sticky_motion_wide_pages", False) and not getattr(args, "sticky_motion_large_page_guard_batch", False):
+        raise ValueError("--sticky-motion-wide-pages requires --sticky-motion-large-page-guard-batch")
+    if getattr(args, "sticky_motion_roster_stamp", False) and not getattr(args, "sticky_motion_wide_pages", False):
+        raise ValueError("--sticky-motion-roster-stamp requires --sticky-motion-wide-pages")
+    if (getattr(args, "sticky_motion_guarded_stop_batch", False) or
+            getattr(args, "sticky_motion_guarded_velocity_precheck", False)) and not getattr(
+                args, "sticky_motion_large_page_guard_batch", False):
+        raise ValueError("guarded stops and velocity precheck require --sticky-motion-large-page-guard-batch")
+    if getattr(args, "sticky_motion_roster_watch_floor", False) and not (
+            getattr(args, "sticky_motion_roster_stamp", False) and getattr(args, "sticky_motion_marker_watch", False)):
+        raise ValueError("--sticky-motion-roster-watch-floor requires roster stamps and marker watch")
+    if getattr(args, "sticky_motion_ack_roster_stamp", False) and not getattr(args, "sticky_motion_roster_stamp", False):
+        raise ValueError("--sticky-motion-ack-roster-stamp requires --sticky-motion-roster-stamp")
+    if getattr(args, "sticky_motion_sharded_cold_roster", False) and not getattr(args, "sticky_motion_roster_stamp", False):
+        raise ValueError("--sticky-motion-sharded-cold-roster requires --sticky-motion-roster-stamp")
     guard_reuse = getattr(args, "sticky_motion_guard_reuse", False)
+    if getattr(args, "sticky_motion_scalar_cold_inventory", False) and not (
+            getattr(args, "sticky_motion_page_wire_v2", False) and guard_reuse):
+        raise ValueError("--sticky-motion-scalar-cold-inventory requires guarded V2 reuse")
     if guard_reuse and not (
             page_guards and getattr(args, "sticky_motion_base_hints", False)):
         raise ValueError("--sticky-motion-guard-reuse requires --sticky-motion-page-guards and --sticky-motion-base-hints")
     tick_velocity = getattr(args, "sticky_motion_tick_velocity", False)
+    velocity_limit = getattr(args, "sticky_motion_tick_velocity_limit", 0)
+    if velocity_limit and (velocity_limit not in (24, 28) or not tick_velocity
+                           or not getattr(args, "sticky_motion_wide_pages", False)):
+        raise ValueError("--sticky-motion-tick-velocity-limit 24 or 28 requires wide guarded V2 and --sticky-motion-tick-velocity")
+    if getattr(args, "sticky_motion_guarded_velocity_precheck", False) and not tick_velocity:
+        raise ValueError("--sticky-motion-guarded-velocity-precheck requires --sticky-motion-tick-velocity")
+    if getattr(args, "sticky_motion_compact_velocity_receipts", False) and not (
+            tick_velocity and getattr(args, "sticky_motion_roster_stamp", False)):
+        raise ValueError("--sticky-motion-compact-velocity-receipts requires roster stamps and Tick velocity")
+    if getattr(args, "sticky_motion_lossless_pages", False) and not getattr(
+            args, "sticky_motion_compact_velocity_receipts", False):
+        raise ValueError("--sticky-motion-lossless-pages requires --sticky-motion-compact-velocity-receipts")
+    if getattr(args, "sticky_motion_guarded_velocity_plan_reuse", False) and not getattr(
+            args, "sticky_motion_guarded_velocity_precheck", False):
+        raise ValueError("--sticky-motion-guarded-velocity-plan-reuse requires --sticky-motion-guarded-velocity-precheck")
+    if getattr(args, "sticky_motion_cold_velocity_batch", False) and not (
+            tick_velocity and getattr(args, "sticky_motion_page_wire_v2", False)):
+        raise ValueError("--sticky-motion-cold-velocity-batch requires guarded V2 and --sticky-motion-tick-velocity")
+    if getattr(args, "sticky_motion_cold_guard_rebase", False) and not (
+            getattr(args, "sticky_motion_cold_velocity_batch", False)
+            and getattr(args, "sticky_motion_guard_reuse_rebase", False)
+            and getattr(args, "sticky_motion_ack_roster_stamp", False)):
+        raise ValueError("--sticky-motion-cold-guard-rebase requires --sticky-motion-cold-velocity-batch, "
+                         "--sticky-motion-guard-reuse-rebase and --sticky-motion-ack-roster-stamp")
     if getattr(args, "sticky_motion_guard_reuse_rebase", False) and not (guard_reuse and tick_velocity):
         raise ValueError("--sticky-motion-guard-reuse-rebase requires "
                          "--sticky-motion-guard-reuse and --sticky-motion-tick-velocity")
@@ -124,9 +192,9 @@ def validate_motion_page_arguments(args):
         raise ValueError("--sticky-motion-pages requires --compare-motion-pages")
     if not args.compare_motion_pages:
         return
-    if (not is_standard_cross_10k(args) or not args.durable_sticky_ownership or
+    if (args.scenarios != ["mmo"] or args.etcd_members != 3 or not args.durable_sticky_ownership or
             not (args.scoped_work_index or args.revisioned_work_index)):
-        raise ValueError("--compare-motion-pages requires the 10k cross-all MMO, eight Workers, three etcd voters, "
+        raise ValueError("--compare-motion-pages requires MMO, three etcd voters, "
                          "--durable-sticky-ownership and scoped work indexing")
     if args.sticky_motion_marker_delta and not args.sticky_motion_pages:
         raise ValueError("--compare-motion-pages is incompatible with --sticky-motion-marker-delta outside the compact arm")
@@ -144,11 +212,20 @@ def motion_page_report(args, settings):
     report = {"compare_motion_pages": True, "sticky_motion_pages": settings.get("sticky_motion_pages", False)}
     for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read",
                    "sticky_motion_page_guards", "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse",
-                   "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint"):
+                   "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
+                   "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
+                   "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
+                   "sticky_motion_compact_velocity_receipts", "sticky_motion_lossless_pages",
+                   "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune", "sticky_motion_guarded_velocity_precheck",
+                   "sticky_motion_guarded_velocity_plan_reuse",
+                   "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp", "sticky_motion_cold_guard_rebase",
+                   "sticky_motion_sharded_cold_roster"):
         if settings.get(policy):
             report[policy] = True
     if TICK_VELOCITY_WAIT_FIELD in settings:
         report[TICK_VELOCITY_WAIT_FIELD] = settings[TICK_VELOCITY_WAIT_FIELD]
+    if settings.get("sticky_motion_tick_velocity_limit"):
+        report["sticky_motion_tick_velocity_limit"] = settings["sticky_motion_tick_velocity_limit"]
     return report
 
 
@@ -174,24 +251,41 @@ def mesh_config(count, scenario, args):
     }
     if getattr(args, "durable_sticky_ownership", False):
         config["durable_sticky_ownership"] = True
+    if getattr(args, "durable_sparse_projection", False):
+        config["durable_sparse_projection"] = True
     if scenario == "mmo":
+        if getattr(args, "worker_tick_catchup", False):
+            config["worker_tick_catchup"] = True
         if getattr(args, "sticky_motion_pages", False):
             config["sticky_motion_pages"] = True
         for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read",
                        "sticky_motion_page_guards", "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse",
-                       "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint"):
+                       "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
+                       "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages",
+                       "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
+                       "sticky_motion_compact_velocity_receipts", "sticky_motion_lossless_pages",
+                       "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune", "sticky_motion_guarded_velocity_precheck",
+                       "sticky_motion_guarded_velocity_plan_reuse",
+                       "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp", "sticky_motion_cold_guard_rebase",
+                       "sticky_motion_sharded_cold_roster"):
             if getattr(args, policy, False):
                 config[policy] = True
         wait_ns = tick_velocity_max_wait_ns(getattr(args, "sticky_motion_tick_velocity", False),
                                             getattr(args, "sticky_motion_tick_velocity_max_wait_ms", 0))
         if wait_ns:
             config[TICK_VELOCITY_WAIT_FIELD] = wait_ns
+        if getattr(args, "sticky_motion_tick_velocity_limit", 0):
+            config["sticky_motion_tick_velocity_limit"] = args.sticky_motion_tick_velocity_limit
         if getattr(args, "sticky_motion_marker_delta", False):
             config["sticky_motion_marker_delta"] = True
+        if getattr(args, "sticky_motion_marker_watch", False):
+            config["sticky_motion_marker_watch"] = True
         if getattr(args, "sticky_motion_marker_prefetch", False):
             config["sticky_motion_marker_prefetch"] = True
         if getattr(args, "etcd_leader_read_preference", False):
             config["etcd_leader_read_preference"] = True
+        if getattr(args, "etcd_leader_write_preference", False):
+            config["etcd_leader_write_preference"] = True
         if getattr(args, "durable_motion_ack_velocity", False):
             config["durable_motion_ack_velocity"] = True
         interval = hybrid_event_interval_ns(getattr(args, "hybrid_event_ms", None))
@@ -383,6 +477,7 @@ def run_case(args, scenario, workers, binaries):
         worker_diagnostics = {f"node-{i}": address for i, address in enumerate(diagnostics)}
         profile = None
         resource_capture = None
+        timed_out = False
         report = {}
         try:
             with ExitStack() as capture:
@@ -411,7 +506,8 @@ def run_case(args, scenario, workers, binaries):
                             options = {"linux_io_ms": linux_io_ms} if linux_io_ms else {}
                             with collect_resources(marker, targets, args.etcd_sample_ms, args.process_sample_ms,
                                                    **options) as resource_capture:
-                                completed = subprocess.CompletedProcess(bot, child.wait(timeout=args.timeout))
+                                status, timed_out = wait_sampled_bot(child, args.timeout)
+                                completed = subprocess.CompletedProcess(bot, status)
                         except BaseException:
                             child.kill()
                             raise
@@ -421,6 +517,10 @@ def run_case(args, scenario, workers, binaries):
                 if not isinstance(decoded, dict):
                     raise ValueError("expected a bot JSON report object")
                 report = decoded
+                if timed_out:
+                    report["bot_process_timed_out"] = True
+                if settings.get("worker_tick_catchup"):
+                    report["worker_tick_catchup"] = True
                 if "hybrid_event_interval" in settings:
                     report["hybrid_event_interval_ns"] = settings["hybrid_event_interval"]
                     if settings.get("hybrid_coalesce_due"):
@@ -451,25 +551,34 @@ def run_case(args, scenario, workers, binaries):
                         report["durable_event_timer_target_finalize"] = True
                 if settings.get("etcd_leader_read_preference"):
                     report["etcd_leader_read_preference"] = True
+                if settings.get("etcd_leader_write_preference"):
+                    report["etcd_leader_write_preference"] = True
                 if settings.get("event_anchored_plans"):
                     report["event_anchored_plans"] = True
                 if settings.get("durable_motion_ack_velocity"):
                     report["durable_motion_ack_velocity"] = True
                 if settings.get("durable_sticky_ownership"):
                     report["durable_sticky_ownership"] = True
+                if settings.get("durable_sparse_projection"):
+                    report["durable_sparse_projection"] = True
                 if settings.get("sticky_motion_marker_delta"):
                     report["sticky_motion_marker_delta"] = True
+                if settings.get("sticky_motion_marker_watch"):
+                    report["sticky_motion_marker_watch"] = True
                 if settings.get("sticky_motion_marker_prefetch"):
                     report["sticky_motion_marker_prefetch"] = True
                 motion_settings = motion_page_report(args, settings)
                 report.update(motion_settings)
-                if motion_settings or any(key in settings for key in (
-                        "hybrid_event_interval", "work_cache_rows", "event_work_marker_delta",
-                        "durable_event_timer_transfer", "event_anchored_plans", "etcd_leader_read_preference",
-                        "durable_sticky_ownership", "durable_motion_ack_velocity", "sticky_motion_marker_delta",
-                        "sticky_motion_marker_prefetch")):
+                if timed_out or motion_settings or any(key in settings for key in (
+                        "hybrid_event_interval", "worker_tick_catchup", "work_cache_rows", "event_work_marker_delta",
+                        "durable_event_timer_transfer", "event_anchored_plans", "etcd_leader_read_preference", "etcd_leader_write_preference",
+                        "durable_sticky_ownership", "durable_motion_ack_velocity", "durable_sparse_projection",
+                        "sticky_motion_marker_delta",
+                        "sticky_motion_marker_prefetch", "sticky_motion_marker_watch")):
                     (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             except ValueError:
+                if timed_out:
+                    raise RuntimeError(f"bot exceeded its {args.timeout}s process budget without a report") from None
                 if completed.returncode != 0:
                     raise RuntimeError(f"bot exited with status {completed.returncode}, see {dest / 'bot.log'}") from None
                 raise
@@ -486,6 +595,8 @@ def run_case(args, scenario, workers, binaries):
         if args.tick_sample_ms:
             summary = write_worker_cadence(dest, report, worker_diagnostics, args.tick_sample_ms, args.min_worker_tick_hz)
             gate_failures = summary.get("gate", {}).get("failures", [])
+        if timed_out:
+            raise RuntimeError(f"bot exceeded its {args.timeout}s process budget, see {dest / 'report.json'}")
         if completed.returncode != 0:
             raise RuntimeError(f"bot exited with status {completed.returncode}, see {dest / 'bot.log'}")
         if bot_failures:
@@ -544,13 +655,15 @@ def main():
     parser.add_argument("--event-deadline-work-index", action="store_true",
                         help="read due SLG work from its persistent index (requires --event-settled-work-cache)")
     parser.add_argument("--worker-tick-catchup", action="store_true",
-                        help="retain up to two older Tick deadlines on the single V5 SLG cadence")
+                        help="retain up to two older deadlines on a single durable MMO or V5 SLG Tick cadence")
     parser.add_argument("--event-deadline-paged-projection", action="store_true",
                         help="use immutable sparse projection pages with --event-deadline-work-index")
     parser.add_argument("--fused-work-tick-read", action="store_true",
                         help="combine bounded work-index and authority reads (requires --revisioned-work-index)")
     parser.add_argument("--revision-hinted-work-tick-read", action="store_true",
                         help="reuse acknowledged motion rows under a current revision proof (requires --fused-work-tick-read)")
+    parser.add_argument("--etcd-leader-write-preference", action="store_true",
+                        help="prefer the observed etcd voting leader for the first write attempt")
     parser.add_argument("--etcd-leader-read-preference", action="store_true",
                         help="prefer the observed etcd leader for linearizable MMO reads with exactly three voters")
     parser.add_argument("--durable-motion-ack-velocity", action="store_true",
@@ -559,6 +672,8 @@ def main():
                         help="keep authority assigned to the initial Worker during movement")
     parser.add_argument("--sticky-motion-marker-delta", action="store_true",
                         help="prove fixed-ownership MMO motion markers from a bounded delta")
+    parser.add_argument("--sticky-motion-marker-watch", action="store_true",
+                        help="prove fixed-ownership MMO motion markers from an identified watch")
     parser.add_argument("--sticky-motion-compact-read-fusion", action="store_true",
                         help="combine a compact base/page read with the sticky marker proof")
     parser.add_argument("--sticky-motion-prelock-read", action="store_true",
@@ -567,6 +682,38 @@ def main():
                         help="compare motion page guards in the compact motion treatment")
     parser.add_argument("--sticky-motion-page-wire-v2", action="store_true",
                         help="encode new guarded motion pages with the compact v2 wire format")
+    parser.add_argument("--durable-sparse-projection", action="store_true",
+                        help="publish bounded patches of changed durable replicas")
+    parser.add_argument("--sticky-motion-scalar-cold-inventory", action="store_true",
+                        help="keep proved stationaries scalar inside the guarded V2 Tick")
+    parser.add_argument("--sticky-motion-guarded-stop-batch", action="store_true",
+                        help="keep fenced automatic stops in the guarded V2 motion transaction")
+    parser.add_argument("--sticky-motion-guarded-overlay-prune", action="store_true",
+                        help="prune superseded overlays in V2 pages already being rewritten")
+    parser.add_argument("--sticky-motion-guarded-velocity-precheck", action="store_true",
+                        help="send only eligible guarded velocity inputs with the motion transaction")
+    parser.add_argument("--sticky-motion-guarded-velocity-plan-reuse", action="store_true",
+                        help="reuse the encoded warm input payload from precheck through one fenced Tick")
+    parser.add_argument("--sticky-motion-cold-velocity-batch", action="store_true",
+                        help="durably batch guarded velocity changes for stationary entities")
+    parser.add_argument("--sticky-motion-cold-guard-rebase", action="store_true",
+                        help="retain proved same-page bases after confirmed cold velocity writes")
+    parser.add_argument("--sticky-motion-ack-roster-stamp", action="store_true",
+                        help="advance the local roster using confirmed writes with a stamp witness")
+    parser.add_argument("--sticky-motion-sharded-cold-roster", action="store_true",
+                        help="share unchanged buckets of proved stationary work rows")
+    parser.add_argument("--sticky-motion-roster-watch-floor", action="store_true",
+                        help="advance a continuous marker watch to a verified roster stamp revision")
+    parser.add_argument("--sticky-motion-roster-stamp", action="store_true",
+                        help="prove unchanged work membership with the durable roster stamp")
+    parser.add_argument("--sticky-motion-compact-velocity-receipts", action="store_true",
+                        help="pin compact guarded velocity receipts in a fresh wide roster namespace")
+    parser.add_argument("--sticky-motion-lossless-pages", action="store_true",
+                        help="pin the research V3 page codec in a fresh compact-receipt namespace")
+    parser.add_argument("--sticky-motion-wide-pages", action="store_true",
+                        help="provision guarded V2 pages with larger physical cohorts")
+    parser.add_argument("--sticky-motion-large-page-guard-batch", action="store_true",
+                        help="group guarded V2 motion cohorts within the transaction budget")
     parser.add_argument("--sticky-motion-guard-reuse", action="store_true",
                         help="reuse compact bases when the current cohort guard proves them unchanged")
     parser.add_argument("--sticky-motion-guard-reuse-rebase", action="store_true",
@@ -574,6 +721,8 @@ def main():
     parser.add_argument("--sticky-motion-tick-velocity", action="store_true",
                         help="commit queued guarded velocity commands with their Tick")
     add_tick_velocity_wait_argument(parser)
+    parser.add_argument("--sticky-motion-tick-velocity-limit", type=int, choices=(0, 24, 28), default=0,
+                        help="admit 24 or 28 queued inputs per Worker Tick in the wide guarded treatment")
     parser.add_argument("--sticky-motion-guarded-route-hint", action="store_true",
                         help="refresh trusted guarded velocity routes from acknowledged replies")
     parser.add_argument("--sticky-motion-base-hints", action="store_true",
@@ -623,14 +772,16 @@ def main():
     try:
         validate_motion_page_arguments(args)
         compaction = etcd_compaction.tuning(args.etcd_compaction_batch_limit, args.etcd_compaction_sleep_ms)
-        if compaction and not is_standard_cross_10k(args):
-            raise ValueError("etcd compaction tuning requires the 10k cross-all MMO with eight Workers and three voters")
+        if compaction and not (is_standard_cross_10k(args) or is_fixed_walk_100k_batch_trial(args)):
+            raise ValueError("etcd compaction tuning requires the 10k cross-all MMO or the fixed guarded 100k walk batch trial")
     except ValueError as err:
         parser.error(str(err))
     if args.etcd_retention_seconds is not None and args.etcd_retention_seconds <= 0:
         parser.error("--etcd-retention-seconds must be positive")
     if args.etcd_quota_backend_bytes is not None and args.etcd_quota_backend_bytes <= 0:
         parser.error("--etcd-quota-backend-bytes must be positive")
+    if args.etcd_leader_write_preference and not args.etcd_leader_read_preference:
+        parser.error("--etcd-leader-write-preference requires --etcd-leader-read-preference")
     if args.etcd_leader_read_preference and (args.etcd_members != 3 or "mmo" not in args.scenarios):
         parser.error("--etcd-leader-read-preference requires MMO and exactly three etcd voters")
     if args.durable_motion_ack_velocity and "mmo" not in args.scenarios:
@@ -644,6 +795,10 @@ def main():
                          "--revision-hinted-work-tick-read")
     if args.sticky_motion_marker_prefetch and not args.sticky_motion_marker_delta:
         parser.error("--sticky-motion-marker-prefetch requires --sticky-motion-marker-delta")
+    if args.sticky_motion_marker_watch and ("mmo" not in args.scenarios or not args.sticky_motion_marker_delta):
+        parser.error("--sticky-motion-marker-watch requires MMO and --sticky-motion-marker-delta")
+    if args.durable_sparse_projection and not args.revisioned_work_index:
+        parser.error("--durable-sparse-projection requires --revisioned-work-index")
     if not 0 <= args.work_cache_rows <= 16384 or (args.work_cache_rows and not args.revisioned_work_index):
         parser.error("--work-cache-rows must be zero or 1–16384 with --revisioned-work-index")
     if args.event_work_marker_delta and ("slg" not in args.scenarios or not args.revisioned_work_index):
@@ -659,8 +814,6 @@ def main():
     if args.event_deadline_work_index and (args.scenarios != ["slg"] or
                                             not args.event_settled_work_cache or not args.event_work_marker_delta):
         parser.error("--event-deadline-work-index requires --scenarios slg, --event-settled-work-cache and --event-work-marker-delta")
-    if args.worker_tick_catchup and (args.scenarios != ["slg"] or not args.event_deadline_work_index):
-        parser.error("--worker-tick-catchup requires --scenarios slg and --event-deadline-work-index")
     if args.event_deadline_paged_projection and not args.event_deadline_work_index:
         parser.error("--event-deadline-paged-projection requires --event-deadline-work-index")
     if args.fused_work_tick_read and not args.revisioned_work_index:
@@ -707,6 +860,12 @@ def main():
         parser.error("--hybrid-coalesce-due requires --hybrid-event-ms")
     if args.hybrid_event_ms is not None and "mmo" not in args.scenarios:
         parser.error("--hybrid-event-ms requires an MMO scenario")
+    if args.worker_tick_catchup:
+        if args.event_deadline_work_index:
+            if args.scenarios != ["slg"]:
+                parser.error("--worker-tick-catchup with --event-deadline-work-index requires --scenarios slg")
+        elif "mmo" not in args.scenarios or args.hybrid_event_ms is not None:
+            parser.error("--worker-tick-catchup requires --event-deadline-work-index for SLG or a single durable MMO Tick lane")
     if "slg" not in args.scenarios and args.slg_chunk_coverage:
         parser.error("slg-chunk-coverage requires an SLG scenario")
     if args.slg_retained_observation and ("slg" not in args.scenarios or not args.batch_aoi):

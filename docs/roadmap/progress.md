@@ -2622,3 +2622,7 @@
 | Known Limitations | 该证据覆盖单宿主与小规模。Hyper-V Ubuntu 来宾仍无可观测 IPv4。 |
 | Risks | 宿主 NTFS 正式容量受实际存储尾延迟影响。 |
 | Next Phase | 归档相同源码的十万实体正式窗口。 |
+
+### Phase 9 · MMO 与空间跟随 SLG 组合候选
+
+两个 Profile 在同一源码中保留各自持久路径。MMO 使用 V3 无损运动页、紧凑回执及带守卫的运动输入。空间跟随 SLG 使用 V5 到期索引、分页投影及目标提交。各模式使用独立命名空间。固定 Tick 和单线 Hybrid 与 V5 EventDriven 使用同一个有界追赶调度，事件路径依据实际执行时间判定到期。公开复制共用原子补丁入口，完整库存的回退按需读取公开组件。 [组合容量与实测范围](../benchmark/phase-9-composed-mmo-slg.md)

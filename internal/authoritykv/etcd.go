@@ -244,7 +244,7 @@ func (e *Etcd) readRange(ctx context.Context, request rangeRequest) (rangeRespon
 		if err := ctx.Err(); err != nil {
 			return rangeResponse{}, err
 		}
-		endpoint := e.readEndpoint(start, i, preferred)
+		endpoint := e.preferredEndpoint(start, i, preferred)
 		raw, err := e.post(ctx, endpoint, rangePath, body)
 		if err == nil {
 			var page rangeResponse
@@ -323,6 +323,17 @@ func (e *Etcd) TransactRevision(ctx context.Context, checks []Check, writes []Wr
 }
 
 func (e *Etcd) TransactValueRevision(ctx context.Context, checks []Check, values []ValueCheck, writes []Write) (bool, int64, error) {
+	return e.transactValueRevision(ctx, checks, values, writes, 0)
+}
+
+func (e *Etcd) TransactRevisionForCluster(ctx context.Context, cluster uint64, checks []Check, writes []Write) (bool, int64, error) {
+	if cluster == 0 {
+		return false, 0, ErrInvalid
+	}
+	return e.transactValueRevision(ctx, checks, nil, writes, cluster)
+}
+
+func (e *Etcd) transactValueRevision(ctx context.Context, checks []Check, values []ValueCheck, writes []Write, cluster uint64) (bool, int64, error) {
 	if err := validateValueChecks(values); err != nil {
 		return false, 0, err
 	}
@@ -358,12 +369,13 @@ func (e *Etcd) TransactValueRevision(ctx context.Context, checks []Check, values
 		return false, 0, err
 	}
 	start := e.next.Add(1) - 1
+	preferred := e.preferredWriteIndex()
 	var failures []error
 	for i := range e.endpoints {
 		if err := ctx.Err(); err != nil {
 			return false, 0, err
 		}
-		raw, err := e.post(ctx, e.endpoint(start, i), txnPath, body)
+		raw, err := e.post(ctx, e.preferredEndpoint(start, i, preferred), txnPath, body)
 		if err != nil {
 			if errors.Is(err, ErrRejected) {
 				return false, 0, err
@@ -384,6 +396,15 @@ func (e *Etcd) TransactValueRevision(ctx context.Context, checks []Check, values
 		}
 		if reply.Header.Revision < 1 || len(reply.Responses) != expected || (len(request.Compare) == 0 && !reply.Succeeded) {
 			return false, 0, fmt.Errorf("%w: invalid etcd transaction acknowledgement", ErrResultUnknown)
+		}
+		if cluster != 0 {
+			got, err := reply.Header.clusterIdentity()
+			if err != nil || got == 0 {
+				return false, 0, fmt.Errorf("%w: unidentified etcd transaction acknowledgement", ErrResultUnknown)
+			}
+			if got != cluster {
+				return false, 0, errors.Join(ErrResultUnknown, ErrClusterChanged)
+			}
 		}
 		if !reply.Succeeded {
 			return false, 0, nil
@@ -452,7 +473,7 @@ func (e *Etcd) readTxn(ctx context.Context, request txnRequest, decode func([]by
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		raw, err := e.post(ctx, e.readEndpoint(start, i, preferred), txnPath, body)
+		raw, err := e.post(ctx, e.preferredEndpoint(start, i, preferred), txnPath, body)
 		if err == nil {
 			err = decode(raw)
 			if err == nil || errors.Is(err, ErrReadMissing) || errors.Is(err, ErrReadLimit) {

@@ -28,7 +28,7 @@ type Runtime struct {
 	internal             string
 	clientKey            string
 	client               *http.Client
-	ownerHints           *ownerHintCache
+	ownerHints           ownerHintCache
 	stickyGuardRouteHint bool
 	guardClient          *http.Client
 	guardRetry           []atomic.Int64
@@ -52,6 +52,11 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 	if client == nil {
 		client = mesh.NewHTTPClient()
 	}
+	stickyGuardRouteHint := config.StickyMotionGuardedRouteHint && config.DurableStickyOwnership
+	hints := ownerHintSlots
+	if stickyGuardRouteHint {
+		hints = stickyGuardHintSlots
+	}
 	guardClient := *client
 	guardClient.CheckRedirect = func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
@@ -59,19 +64,32 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 	return &Runtime{
 		world: config.World, space: config.Space,
 		endpoints: slices.Clone(endpoints), internal: config.Secret, clientKey: config.ClientToken, client: client,
-		ownerHints: new(ownerHintCache), guardClient: &guardClient,
-		stickyGuardRouteHint: config.StickyMotionGuardedRouteHint && config.DurableStickyOwnership,
+		ownerHints: make(ownerHintCache, hints), guardClient: &guardClient,
+		stickyGuardRouteHint: stickyGuardRouteHint,
 		guardRetry:           make([]atomic.Int64, len(endpoints)), relayRetry: make([]atomic.Int64, len(endpoints)),
 	}, nil
 }
 
 func (r *Runtime) Spawn(ctx context.Context, spec entity.Spec) (foundation.EntityID, error) {
+	return r.spawn(ctx, spec, false)
+}
+
+// SpawnPlayer keeps the confirmed admission route as a guarded input hint.
+func (r *Runtime) SpawnPlayer(ctx context.Context, spec entity.Spec) (foundation.EntityID, error) {
+	return r.spawn(ctx, spec, true)
+}
+
+func (r *Runtime) spawn(ctx context.Context, spec entity.Spec, player bool) (foundation.EntityID, error) {
 	member, err := r.spawnMember(ctx, spec.Position)
 	if err != nil {
 		return 0, err
 	}
 	var result mesh.Authority
 	err = mesh.Call(ctx, r.client, member.Endpoint, "/v1/spawn", r.clientKey, spec, &result)
+	if err == nil && player && result.Epoch != 0 && result.Node == member.Node && result.Cell == member.Cell &&
+		result.Incarnation != "" && result.Incarnation == member.Incarnation && result.Endpoint == member.Endpoint {
+		r.rememberAdmittedOwner(result.Entity, result.Endpoint)
+	}
 	// Legacy spawn has no external CommandID, so its result is ambiguous
 	// if this response is lost.
 	return result.Entity, mapError(err)
@@ -168,7 +186,7 @@ func (r *Runtime) ApplyGuardedVelocity(ctx context.Context, id string, command e
 			// The write may already have committed. A future command can
 			// resolve again without discarding a concurrently refreshed hint.
 			if r.stickyGuardRouteHint && route.hint != nil {
-				r.ownerHints[command.Target%ownerHintSlots].CompareAndSwap(route.hint, nil)
+				r.ownerHints.slot(command.Target).CompareAndSwap(route.hint, nil)
 			}
 			return true, mapError(err)
 		}
@@ -243,27 +261,36 @@ func (r *Runtime) ApplySystem(ctx context.Context, command entity.Command) error
 }
 
 func (r *Runtime) Query(ctx context.Context, region interest.Region) ([]entity.View, error) {
+	return r.query(ctx, region, false)
+}
+
+// QuerySnapshot uses paged queries for a complete shared frame. It falls back
+// to the original query when the selected worker predates pagination.
+func (r *Runtime) QuerySnapshot(ctx context.Context, region interest.Region) ([]entity.View, error) {
+	return r.query(ctx, region, true)
+}
+
+func (r *Runtime) query(ctx context.Context, region interest.Region, pagedFirst bool) ([]entity.View, error) {
 	if !region.Valid() {
 		return nil, interest.ErrRegion
 	}
 	var views []entity.View
 	bounds := region.Bounds()
 	err := r.eachEndpoint(ctx, 0, func(endpoint string) error {
-		var complete []entity.View
-		err := mesh.Call(ctx, r.client, endpoint, "/v1/query", r.clientKey, bounds, &complete)
-		if mesh.ResponseLimited(err) {
-			page, pageErr := mesh.ReadObservation[entity.View](ctx, r.client, endpoint, mesh.QueryPagePath, r.clientKey,
-				mesh.QueryPageRequest{Bounds: bounds})
-			if mesh.ObservationUnsupported(pageErr) {
+		if pagedFirst {
+			var err error
+			views, err = r.queryPages(ctx, endpoint, bounds)
+			if !mesh.ObservationUnsupported(err) {
 				return err
 			}
-			if pageErr != nil {
-				return pageErr
+		}
+		var complete []entity.View
+		err := mesh.Call(ctx, r.client, endpoint, "/v1/query", r.clientKey, bounds, &complete)
+		if !pagedFirst && mesh.ResponseLimited(err) {
+			page, pageErr := r.queryPages(ctx, endpoint, bounds)
+			if !mesh.ObservationUnsupported(pageErr) {
+				complete, err = page, pageErr
 			}
-			if page.Replica != nil {
-				return mesh.ErrObservationLimits
-			}
-			complete, err = page.Items, nil
 		}
 		if err == nil {
 			views = complete
@@ -274,6 +301,18 @@ func (r *Runtime) Query(ctx context.Context, region interest.Region) ([]entity.V
 		return nil, err
 	}
 	return slices.DeleteFunc(views, func(view entity.View) bool { return !region.Contains(view.Position) }), nil
+}
+
+func (r *Runtime) queryPages(ctx context.Context, endpoint string, bounds foundation.Bounds) ([]entity.View, error) {
+	page, err := mesh.ReadObservation[entity.View](ctx, r.client, endpoint, mesh.QueryPagePath, r.clientKey,
+		mesh.QueryPageRequest{Bounds: bounds})
+	if err != nil {
+		return nil, err
+	}
+	if page.Replica != nil {
+		return nil, mesh.ErrObservationLimits
+	}
+	return page.Items, nil
 }
 
 // QueryCandidates reads trusted observations for a profile's projected scene.

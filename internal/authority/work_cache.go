@@ -22,6 +22,8 @@ type workCache struct {
 	revision          int64
 	clusterID         uint64 // Zero for an older, untagged sampling path.
 	rows              map[foundation.EntityID]cachedWorkRow
+	shards            *coldWorkShards
+	rowsShared        bool
 	bytes             int
 	rowLimit          int
 	timerRows         int
@@ -100,25 +102,59 @@ func refreshWorkRow(row Record) bool {
 		(row.Migration == nil || settledWorkStage(row.Migration.Stage))
 }
 
+// Both caches may have active readers, including a WorkSnapshot projecting a
+// cold row. Keep the map immutable until the new sample needs to admit a row.
+func (c *workCache) shareRows(previous *workCache) {
+	c.rows, c.bytes = previous.rows, previous.bytes
+	c.timerRows, c.settledRows = previous.timerRows, previous.settledRows
+	c.rowsShared = true
+}
+
 func (c *workCache) remember(id foundation.EntityID, entry cachedWorkRow) bool {
 	rowLimit := c.rowLimit
 	if rowLimit == 0 {
 		rowLimit = maxWorkCacheRows
 	}
-	if len(c.rows) >= rowLimit || entry.size > maxWorkCacheBytes-c.bytes {
+	if c.rowCount() >= rowLimit || entry.size > maxWorkCacheBytes-c.bytes {
 		return false
 	}
-	if c.rows == nil {
-		c.rows = make(map[foundation.EntityID]cachedWorkRow)
+	if c.shards != nil {
+		c.shards.add(id, entry)
+	} else {
+		if c.rows == nil {
+			c.rows = make(map[foundation.EntityID]cachedWorkRow)
+		} else if c.rowsShared {
+			c.rows = maps.Clone(c.rows)
+			c.rowsShared = false
+		}
+		c.rows[id] = entry
 	}
-	c.rows[id] = entry
+	c.account(entry)
+	return true
+}
+
+func (c *workCache) account(entry cachedWorkRow) {
 	c.bytes += entry.size
 	if len(entry.record.Timers) != 0 {
 		c.timerRows++
 	} else if entry.record.Migration != nil {
 		c.settledRows++
 	}
-	return true
+}
+
+func (c *workCache) row(id foundation.EntityID) (cachedWorkRow, bool) {
+	if c.shards != nil {
+		return c.shards.row(id)
+	}
+	entry, found := c.rows[id]
+	return entry, found
+}
+
+func (c *workCache) rowCount() int {
+	if c.shards != nil {
+		return c.shards.count
+	}
+	return len(c.rows)
 }
 
 func (w *WorkIndex) publishCache(next *workCache) {

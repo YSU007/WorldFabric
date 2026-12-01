@@ -93,6 +93,19 @@ class WorkerTickEvidenceTests(unittest.TestCase):
         self.assertEqual(_worker_metrics(tick + name + b"0\n" + name + b"0\n")["hybrid_cadence"],
                          {"coalesced_passes": None})
 
+    def test_lossless_motion_encoder_counters_are_optional(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 0\n"
+        self.assertNotIn("motion_lossless", _worker_metrics(tick))
+        evidence = tick + (
+            b'dwe_world_motion_lossless_encode_total{format="v3"} 19\n'
+            b'dwe_world_motion_lossless_encode_total{format="v2_fallback"} 7\n'
+            b'dwe_world_motion_lossless_encoded_bytes_total 45312\n'
+            b'dwe_world_motion_lossless_saved_bytes_total 9007199254740993\n'
+        )
+        self.assertEqual(_worker_metrics(evidence)["motion_lossless"], {
+            "v3": 19, "v2_fallback": 7, "encoded_bytes": 45_312, "saved_bytes": 9_007_199_254_740_993,
+        })
+
     def test_counter_parser_rejects_missing_repeated_and_invalid_values(self):
         valid = b"""# TYPE dwe_world_ticks_total counter
 dwe_world_ticks_total 9007199254740993
@@ -110,6 +123,19 @@ dwe_world_tick_failures_total_labeled{cause="unknown"} 5
         for invalid in cases:
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 tick_counters(invalid)
+
+    def test_worker_tick_catchup_counters_are_not_attempts_or_successes(self):
+        base = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        evidence = base + (
+            b"dwe_world_tick_catchup_max_retained 2\n"
+            b'dwe_world_tick_catchup_deadlines_total{outcome="retained"} 3\n'
+            b'dwe_world_tick_catchup_deadlines_total{outcome="skipped"} 9007199254740993\n'
+        )
+        self.assertEqual(_worker_metrics(evidence), {
+            "attempts": 20, "failures": 1,
+            "worker_tick_catchup": {"max_retained": 2, "retained": 3, "skipped": 9_007_199_254_740_993},
+        })
+        self.assertEqual(tick_counters(evidence), tick_counters(base))
 
     def test_scalar_handoff_metrics_preserve_count_and_seconds(self):
         body = (
@@ -294,6 +320,33 @@ dwe_world_durable_tick_stage_duration_seconds_bucket{stage="sample",le="+Inf"} 2
         body = tick + "".join(f'dwe_world_work_tick_marker_watch_total{{kind="{name}"}} {value}\n'
                               for name, value in counters.items()).encode()
         self.assertEqual(_worker_metrics(body)["work_tick_marker_watch"], counters)
+
+    def test_cold_velocity_counters_preserve_integer_data(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        self.assertNotIn("motion_cold_velocity", _worker_metrics(tick))
+        body = tick + (b"dwe_world_motion_cold_velocity_attempts_total 18\n"
+                       b"dwe_world_motion_cold_velocity_inputs_total 9007199254740993\n")
+        self.assertEqual(_worker_metrics(body)["motion_cold_velocity"],
+                         {"attempts": 18, "inputs": 9007199254740993})
+
+    def test_roster_stamp_counters_retain_exact_integers(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        self.assertNotIn("work_tick_roster_stamp", _worker_metrics(tick))
+        counts = {"attempt": 9007199254740993, "proof": 9007199254740992, "miss": 1}
+        body = tick + "".join(f'dwe_world_work_tick_roster_stamp_total{{outcome="{name}"}} {count}\n'
+                              for name, count in counts.items()).encode()
+        self.assertEqual(_worker_metrics(body)["work_tick_roster_stamp"], counts)
+
+    def test_cold_roster_shard_counters_and_cache_gauges(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        self.assertNotIn("work_tick_roster_cold_shards", _worker_metrics(tick))
+        data = tick + (b'dwe_world_work_tick_roster_cold_shards_total{kind="shards_shared"} 128\n'
+                       b'dwe_world_work_tick_roster_cold_shards_total{kind="rows_copied"} 77\n'
+                       b'dwe_world_work_roster_cold_cache_rows 11875\n'
+                       b'dwe_world_work_roster_cold_cache_encoded_bytes 12582912\n')
+        metrics = _worker_metrics(data)
+        self.assertEqual(metrics["work_tick_roster_cold_shards"], {"shards_shared": 128, "rows_copied": 77})
+        self.assertEqual(metrics["work_tick_roster_cold_cache"], {"rows": 11_875, "encoded_bytes": 12_582_912})
 
     def test_deadline_sparse_projection_counters_and_timer_delay_are_separate(self):
         tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"

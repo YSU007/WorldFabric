@@ -9,19 +9,25 @@ import (
 )
 
 type workTickSampleMetrics struct {
-	marker, canonical, local, fused              durationHistogram
-	markerRows, requests, requestedKeys, values  atomic.Uint64
-	timerRowsCached, timerRowsReused             atomic.Uint64
-	settledRowsCached, settledRowsReused         atomic.Uint64
-	canonicalSettledStationary                   atomic.Uint64
-	topologyProof, topologyStore                 atomic.Uint64
-	fusionAttempted, fusionUsed                  atomic.Uint64
-	fusionLimited, fusionMiss                    atomic.Uint64
-	revisionHintAttempts, revisionHintFallbacks  atomic.Uint64
-	revisionHintCandidates, revisionHintVerified atomic.Uint64
-	markerDeltaAttempts, markerDeltaProofs       atomic.Uint64
-	markerDeltaFallbacks, markerDeltaRows        atomic.Uint64
-	fullMarkerRows                               atomic.Uint64
+	marker, canonical, local, fused                          durationHistogram
+	markerRows, requests, requestedKeys, values              atomic.Uint64
+	timerRowsCached, timerRowsReused                         atomic.Uint64
+	settledRowsCached, settledRowsReused                     atomic.Uint64
+	canonicalSettledStationary                               atomic.Uint64
+	topologyProof, topologyStore                             atomic.Uint64
+	fusionAttempted, fusionUsed                              atomic.Uint64
+	fusionLimited, fusionMiss                                atomic.Uint64
+	revisionHintAttempts, revisionHintFallbacks              atomic.Uint64
+	revisionHintCandidates, revisionHintVerified             atomic.Uint64
+	markerDeltaAttempts, markerDeltaProofs                   atomic.Uint64
+	markerDeltaFallbacks, markerDeltaRows                    atomic.Uint64
+	fullMarkerRows                                           atomic.Uint64
+	rosterStampAttempts, rosterStampProofs                   atomic.Uint64
+	rosterStampMisses                                        atomic.Uint64
+	watchFloorAttempts, watchFloorProofs, watchFloorRetained atomic.Uint64
+	watchFloorAhead, watchFloorFallbacks                     atomic.Uint64
+	rosterColdShardsShared, rosterColdShardRowsCopied        atomic.Uint64
+	rosterColdCachedRows, rosterColdCachedBytes              atomic.Uint64
 
 	markerPrefetchAttempts, markerPrefetchRequested, markerPrefetchReused          atomic.Uint64
 	compactBaseHintReads, compactBaseHintFallbacks, compactBaseHintReused          atomic.Uint64
@@ -88,6 +94,24 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 	m.markerDeltaFallbacks.Add(uint64(stats.MarkerDeltaFallbacks))
 	m.markerDeltaRows.Add(uint64(stats.MarkerDeltaRows))
 	m.fullMarkerRows.Add(uint64(stats.FullMarkerRows))
+	if stats.MarkerRosterStampAttempts != 0 {
+		m.rosterStampAttempts.Add(uint64(stats.MarkerRosterStampAttempts))
+		m.rosterStampProofs.Add(uint64(stats.MarkerRosterStampProofs))
+		m.rosterStampMisses.Add(uint64(stats.MarkerRosterStampMisses))
+	}
+	if stats.MarkerRosterColdSharded {
+		m.rosterColdShardsShared.Add(uint64(stats.MarkerRosterColdShardsShared))
+		m.rosterColdShardRowsCopied.Add(uint64(stats.MarkerRosterColdShardRowsCopied))
+		m.rosterColdCachedRows.Store(uint64(stats.MarkerRosterColdCachedRows))
+		m.rosterColdCachedBytes.Store(uint64(stats.MarkerRosterColdCachedBytes))
+	}
+	if stats.MarkerWatchFloorAttempts != 0 {
+		m.watchFloorAttempts.Add(uint64(stats.MarkerWatchFloorAttempts))
+		m.watchFloorProofs.Add(uint64(stats.MarkerWatchFloorProofs))
+		m.watchFloorRetained.Add(uint64(stats.MarkerWatchFloorRetained))
+		m.watchFloorAhead.Add(uint64(stats.MarkerWatchFloorAhead))
+		m.watchFloorFallbacks.Add(uint64(stats.MarkerWatchFloorFallbacks))
+	}
 	if stats.MarkerPrefetchAttempts != 0 {
 		m.markerPrefetchAttempts.Add(uint64(stats.MarkerPrefetchAttempts))
 		m.markerPrefetchRequested.Add(uint64(stats.MarkerPrefetchRequested))
@@ -131,6 +155,41 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 			m.topologyStore.Add(1)
 		}
 	}
+}
+
+func (m *workTickSampleMetrics) writeRosterStampMetrics(out io.Writer) {
+	const mode = "dwe_world_work_roster_stamp_enabled"
+	const outcomes = "dwe_world_work_tick_roster_stamp_total"
+	io.WriteString(out, "# HELP "+mode+" Whether durable work roster stamps are admitted by the placement mode.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+	io.WriteString(out, "# HELP "+outcomes+" Exact roster stamp lookups, accepted proofs and misses.\n# TYPE "+outcomes+" counter\n")
+	fmt.Fprintf(out, "%s{outcome=\"attempt\"} %d\n", outcomes, m.rosterStampAttempts.Load())
+	fmt.Fprintf(out, "%s{outcome=\"proof\"} %d\n", outcomes, m.rosterStampProofs.Load())
+	fmt.Fprintf(out, "%s{outcome=\"miss\"} %d\n", outcomes, m.rosterStampMisses.Load())
+}
+
+func (m *workTickSampleMetrics) writeRosterWatchFloorMetrics(out io.Writer) {
+	const mode = "dwe_world_work_roster_watch_floor_enabled"
+	const outcomes = "dwe_world_work_tick_roster_watch_floor_total"
+	io.WriteString(out, "# HELP "+mode+" Whether marker watches can reuse the exact snapshot of a roster stamp miss.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+	io.WriteString(out, "# HELP "+outcomes+" Anchored marker watch attempts, outcomes and retained streams behind the published roster.\n# TYPE "+outcomes+" counter\n")
+	fmt.Fprintf(out, "%s{outcome=\"attempt\"} %d\n", outcomes, m.watchFloorAttempts.Load())
+	fmt.Fprintf(out, "%s{outcome=\"proof\"} %d\n", outcomes, m.watchFloorProofs.Load())
+	fmt.Fprintf(out, "%s{outcome=\"retained_behind\"} %d\n", outcomes, m.watchFloorRetained.Load())
+	fmt.Fprintf(out, "%s{outcome=\"ahead\"} %d\n", outcomes, m.watchFloorAhead.Load())
+	fmt.Fprintf(out, "%s{outcome=\"fallback\"} %d\n", outcomes, m.watchFloorFallbacks.Load())
+}
+
+func (m *workTickSampleMetrics) writeRosterColdShardsMetrics(out io.Writer) {
+	const mode = "dwe_world_work_roster_cold_shards_enabled"
+	const items = "dwe_world_work_tick_roster_cold_shards_total"
+	const entries = "dwe_world_work_roster_cold_cache_rows"
+	const bytes = "dwe_world_work_roster_cold_cache_encoded_bytes"
+	io.WriteString(out, "# HELP "+mode+" Whether this Worker can shard the proved stationary work cache.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+	io.WriteString(out, "# HELP "+items+" Shared buckets and copied rows in proved cold roster samples.\n# TYPE "+items+" counter\n")
+	fmt.Fprintf(out, "%s{kind=\"shards_shared\"} %d\n", items, m.rosterColdShardsShared.Load())
+	fmt.Fprintf(out, "%s{kind=\"rows_copied\"} %d\n", items, m.rosterColdShardRowsCopied.Load())
+	fmt.Fprintf(out, "# HELP %s Cached rows in the latest sharded work sample.\n# TYPE %s gauge\n%s %d\n", entries, entries, entries, m.rosterColdCachedRows.Load())
+	fmt.Fprintf(out, "# HELP %s Encoded length of cached rows in the latest sharded work sample.\n# TYPE %s gauge\n%s %d\n", bytes, bytes, bytes, m.rosterColdCachedBytes.Load())
 }
 
 func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {

@@ -321,16 +321,17 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	revisioned := n.workIndex != nil || n.store.SupportsTickListRevision()
 	prelock := n.config.StickyMotionPrelockRead && integrate
 	q := n.tickVelocity
-	var fallbackVelocities []*tickVelocityRequest
+	var claimedVelocities, coldVelocities, fallbackVelocities []*tickVelocityRequest
 	velocityQueueSampled := false
 	if q != nil && integrate {
 		// Register before the motion unlock. Scalar fallbacks can take
 		// the entity stripe and motion read lock only after this Tick.
 		defer func() {
 			if !velocityQueueSampled {
-				_, fallbackVelocities = q.claim(nil)
+				_, fallbackVelocities = q.claim(nil, nil)
 			}
-			q.resumeFallback(fallbackVelocities)
+			fallbackVelocities = append(fallbackVelocities, claimedVelocities...)
+			q.resumeFallback(append(fallbackVelocities, coldVelocities...))
 		}()
 	}
 	var inventory tickInventory
@@ -429,6 +430,17 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	if err != nil {
 		return nil, err
 	}
+	if writer != nil {
+		if n.config.StickyMotionGuardedStopBatch {
+			writer.EnableGuardedStops()
+		}
+		if n.config.StickyMotionGuardedOverlayPrune {
+			writer.EnableGuardedOverlayPrune(func(rows, bytes uint64) {
+				n.load.motionBatches.guardOverlaysPruned.Add(rows)
+				n.load.motionBatches.guardOverlayBytesSaved.Add(bytes)
+			})
+		}
+	}
 	motionStart := time.Now()
 	motionCtx, endMotion := telemetry.StartWorkerSpan(ctx, "world.tick.motion_batch")
 	var failures error
@@ -437,39 +449,115 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	var legacyIndices [authority.MaxMotionBatch]int
 	pending, indices := legacyPending[:], legacyIndices[:]
 	batchSize := n.config.MotionBatchSize()
-	if n.config.StickyMotionPageGuards {
+	if writer != nil && n.config.StickyMotionPageGuards {
 		batchSize = authority.MaxPageGuardMotionBatch
+		if n.config.StickyMotionLargePageGuardBatch {
+			batchSize = min(authority.MaxLargePageGuardMotionBatch, len(records))
+		}
 		pending = make([]authority.Record, batchSize)
 		indices = make([]int, batchSize)
 	}
 	var jobs []int
 	size := 0
-	motionFlushed := false
+	var velocityCommits []tickVelocityCommit
+	if q != nil && integrate && (writer != nil || n.config.StickyMotionColdVelocityBatch) {
+		var acceptsCold func(authority.Record) bool
+		if n.config.StickyMotionColdVelocityBatch {
+			acceptsCold = n.canStartColdVelocity
+		}
+		claimedVelocities, coldVelocities, fallbackVelocities = q.claimForTick(records, func(record authority.Record) bool {
+			return writer != nil && writer.Accepts(record, now, n.config.TickInterval)
+		}, acceptsCold)
+		if n.config.StickyMotionGuardedVelocityPrecheck {
+			compatible := claimedVelocities[:0]
+			for _, request := range claimedVelocities {
+				index, found := findTickVelocityCandidate(records, request.input.Command.Target)
+				accepted := false
+				if found {
+					if n.config.StickyMotionGuardedVelocityPlanReuse {
+						request.plan, accepted = writer.PrepareGuardedVelocityInput(records[index], request.input, now, n.config.TickInterval)
+						if request.plan != nil {
+							n.load.motionBatches.guardInputsPlanned.Add(1)
+						}
+					} else {
+						accepted = writer.AcceptsGuardedVelocityInput(records[index], request.input, now, n.config.TickInterval)
+					}
+				}
+				if accepted {
+					compatible = append(compatible, request)
+				} else {
+					fallbackVelocities = append(fallbackVelocities, request)
+					n.load.motionBatches.guardInputsReleased.Add(1)
+				}
+			}
+			claimedVelocities = compatible
+		}
+		velocityQueueSampled = true
+	}
 	flush := func(count int) {
 		if count == 0 {
 			return
 		}
-		motionFlushed = true
-		readback, err := n.flushMotion(motionCtx, writer, records, pending[:count], indices[:count], now, &jobs)
-		motionReadback = motionReadback || readback
-		if err != nil {
-			failures = errors.Join(failures, err)
+		if n.config.StickyMotionLargePageGuardBatch {
+			var inputBuffer [maxTickVelocityLimit]authority.MotionVelocityInput
+			inputs := inputBuffer[:len(claimedVelocities)]
+			for i, request := range claimedVelocities {
+				inputs[i] = request.motionInput()
+			}
+			count = writer.FittingV2PageGuardedBatch(pending[:count], inputs, now, n.config.TickInterval)
+		}
+		var batchInputs [maxTickVelocityLimit]*tickVelocityRequest
+		selected := batchInputs[:0]
+		remaining := claimedVelocities[:0]
+		for _, request := range claimedVelocities {
+			if _, found := findTickVelocityCandidate(pending[:count], request.input.Command.Target); found {
+				selected = append(selected, request)
+			} else {
+				remaining = append(remaining, request)
+			}
+		}
+		claimedVelocities = remaining
+		var handled bool
+		if len(selected) != 0 {
+			updated, commits, err := n.commitTickVelocities(motionCtx, writer, pending[:count], selected, now)
+			switch {
+			case err != nil:
+				// An unknown acknowledgement is terminal for this entire batch.
+				failures = errors.Join(failures, err)
+				handled = true
+			case updated != nil:
+				n.acknowledgeGuardedMotion(records, updated, indices[:count])
+				velocityCommits = append(velocityCommits, commits...)
+				handled = true
+			default:
+				fallbackVelocities = append(fallbackVelocities, selected...)
+			}
+		}
+		if !handled {
+			readback, err := n.flushMotion(motionCtx, writer, records, pending[:count], indices[:count], now, &jobs)
+			motionReadback = motionReadback || readback
+			if err != nil {
+				failures = errors.Join(failures, err)
+			}
 		}
 		if count < size {
-			// Carry rows beyond the physical compare budget into the next
-			// batch so new rows can fill it before another transaction.
+			// Carry uncommitted rows into the next batch.
 			n.load.motionBatches.splits.Add(1)
 			copy(pending[:], pending[count:size])
 			copy(indices[:], indices[count:size])
 		}
 		size -= count
 	}
+	abortMotion := func(err error) (*motionTick, error) {
+		failures = errors.Join(failures, err)
+		n.completeTickVelocities(velocityCommits, err)
+		endMotion(failures)
+		n.observePassStage(pass, tickStageMotionBatch, motionStart, failures)
+		return nil, failures
+	}
 	for i, record := range records {
 		if err := ctx.Err(); err != nil {
-			failures = errors.Join(failures, err)
-			endMotion(failures)
-			n.observePassStage(pass, tickStageMotionBatch, motionStart, failures)
-			return nil, failures
+			return abortMotion(err)
 		}
 		if record.Deleted {
 			continue
@@ -481,15 +569,27 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			continue
 		}
 		if writer != nil && writer.Accepts(record, now, n.config.TickInterval) {
-			pending[size], indices[size] = record, i
-			size++
 			if size == batchSize {
 				count := size
 				if !n.config.StickyMotionPageGuards {
 					count = writer.FittingBatch(pending[:size])
+				} else if n.config.StickyMotionGuardedStopBatch {
+					count = writer.PageGuardBatchBoundary(pending[:size], record.Authority.Entity)
+				} else if len(claimedVelocities) != 0 {
+					// Applying an input advances the whole page's base guard.
+					// Carry the tail page when following rows share that guard.
+					boundary := writer.PageGuardBatchBoundary(pending[:size], record.Authority.Entity)
+					for _, request := range claimedVelocities {
+						if _, found := findTickVelocityCandidate(pending[boundary:size], request.input.Command.Target); found {
+							count = boundary
+							break
+						}
+					}
 				}
 				flush(count)
 			}
+			pending[size], indices[size] = record, i
+			size++
 			continue
 		}
 		if !n.owns(record) || (record.Migration != nil && unfinished(record.Migration.Stage)) {
@@ -504,32 +604,27 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 			jobs = append(jobs, i)
 		}
 	}
-	var velocityCommits []tickVelocityCommit
-	if q != nil && integrate {
-		var candidates []authority.Record
-		if !motionFlushed {
-			candidates = pending[:size]
+	for size != 0 {
+		if err := ctx.Err(); err != nil {
+			return abortMotion(err)
 		}
-		claimed, fallback := q.claim(candidates)
-		fallbackVelocities, velocityQueueSampled = fallback, true
-		if len(claimed) != 0 {
-			updated, commits, writeErr := n.commitTickVelocities(motionCtx, writer, candidates, claimed, now)
-			switch {
-			case writeErr != nil:
-				// The authority result is terminal. In particular these
-				// motion rows must never be submitted after an unknown ACK.
-				failures = errors.Join(failures, writeErr)
-				size = 0
-			case updated != nil:
-				n.acknowledgeMotion(records, updated, indices[:size])
-				velocityCommits = commits
-				size = 0
-			default:
-				fallbackVelocities = append(fallbackVelocities, claimed...)
-			}
+		flush(size)
+	}
+	if len(coldVelocities) != 0 {
+		if err := ctx.Err(); err != nil {
+			return abortMotion(err)
+		}
+		commits, fallback, err := n.commitColdTickVelocities(motionCtx, records, top.revision, coldVelocities, inventory.topology, writer)
+		velocityCommits = append(velocityCommits, commits...)
+		fallbackVelocities = append(fallbackVelocities, fallback...)
+		coldVelocities = nil
+		if err != nil {
+			failures = errors.Join(failures, err)
 		}
 	}
-	flush(size)
+	if failures == nil && n.config.StickyMotionAckRosterStamp {
+		inventory.topology.PublishRosterAcknowledgements(writer)
+	}
 	keepVelocityProofs = failures == nil
 	endMotion(failures)
 	n.observePassStage(pass, tickStageMotionBatch, motionStart, failures)
@@ -571,6 +666,8 @@ func (n *Node) readTickInventory(ctx context.Context, pass tickPass, integrate b
 			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForMarkerDeltaEventTick(ctx, n.identity())
 		case pass == tickEvents && n.config.FusedWorkTickRead:
 			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForFusedEventPoll(ctx, n.identity())
+		case n.config.StickyMotionScalarColdInventory && integrate:
+			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForCompactMotionWorkerTick(ctx, n.member, n.config.StickyMotionGuardReuseRebase)
 		case n.config.StickyMotionGuardReuseRebase && integrate:
 			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForCompactMotionGuardReuseWithRebase(ctx, n.identity())
 		case n.config.StickyMotionGuardReuse && integrate:
@@ -661,12 +758,29 @@ func (n *Node) flushMotion(ctx context.Context, writer *authority.MotionWriter, 
 		}
 		if applied {
 			n.load.motionBatches.guardApplied.Add(1)
-			n.acknowledgeMotion(records, updated, indices)
+			n.acknowledgeGuardedMotion(records, updated, indices)
 			return false, nil
 		}
 		n.load.motionBatches.guardFallback.Add(1)
 	}
 	return n.flushLegacyMotion(ctx, writer, records, pending, indices, now, jobs, remember)
+}
+
+func (n *Node) acknowledgeGuardedMotion(records, updated []authority.Record, indices []int) {
+	if n.config.StickyMotionGuardedStopBatch {
+		var stopped uint64
+		for _, record := range updated {
+			// All guard candidates arrived as moving rows. A zero velocity
+			// in an acknowledged result is an applied kinematic stop.
+			if record.State.Velocity == (foundation.Vec2{}) {
+				stopped++
+			}
+		}
+		if stopped != 0 {
+			n.load.motionBatches.guardStopsCommitted.Add(stopped)
+		}
+	}
+	n.acknowledgeMotion(records, updated, indices)
 }
 
 func (n *Node) acknowledgeMotion(records, updated []authority.Record, indices []int) {

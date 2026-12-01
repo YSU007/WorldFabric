@@ -60,21 +60,28 @@ func (w *WorkIndex) readStickyFull(ctx context.Context, read authoritykv.Identif
 }
 
 func (w *WorkIndex) readStickyExact(ctx context.Context, read authoritykv.IdentifiedStore, keys []string, minimum int64) ([]authoritykv.Value, error) {
+	snapshot, err := w.readStickyExactSnapshot(ctx, read, keys, minimum)
+	return snapshot.Values, err
+}
+
+func (w *WorkIndex) readStickyExactSnapshot(ctx context.Context, read authoritykv.IdentifiedStore,
+	keys []string, minimum int64,
+) (authoritykv.IdentifiedSnapshot, error) {
 	if err := w.stickyLineage.err(); err != nil {
-		return nil, err
+		return authoritykv.IdentifiedSnapshot{}, err
 	}
 	snapshot, err := read.GetManyWithIdentity(ctx, keys)
 	if errors.Is(err, authoritykv.ErrClusterChanged) {
-		return nil, w.stickyLineage.reject()
+		return authoritykv.IdentifiedSnapshot{}, w.stickyLineage.reject()
 	}
 	if err != nil {
-		return nil, err
+		return authoritykv.IdentifiedSnapshot{}, err
 	}
 	if err := w.stickyLineage.check(snapshot.ClusterID); err != nil {
-		return nil, err
+		return authoritykv.IdentifiedSnapshot{}, err
 	}
 	if snapshot.Revision <= 0 || snapshot.Revision < minimum {
-		return nil, ErrWorkIndexSchema
+		return authoritykv.IdentifiedSnapshot{}, ErrWorkIndexSchema
 	}
 	next := 0
 	for _, row := range snapshot.Values {
@@ -82,9 +89,9 @@ func (w *WorkIndex) readStickyExact(ctx context.Context, read authoritykv.Identi
 			next++
 		}
 		if next == len(keys) || row.Revision <= 0 || row.Revision > snapshot.Revision {
-			return nil, ErrWorkIndexSchema
+			return authoritykv.IdentifiedSnapshot{}, ErrWorkIndexSchema
 		}
 		next++
 	}
-	return snapshot.Values, nil
+	return snapshot, nil
 }

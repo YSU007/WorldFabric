@@ -15,13 +15,14 @@ import (
 
 // FittingBatch returns the prefix that fits the known comparison budget.
 func (w *MotionWriter) FittingBatch(records []Record) int {
-	if w.store.motionPages == nil {
+	backend := w.store.motionPages
+	if backend == nil {
 		return len(records)
 	}
 	var previous uint64
 	cost := motionFenceChecks + 1 // Member, topology and placement mode.
 	for i, record := range records {
-		group := motionPageGroup(record.Authority.Entity)
+		group := backend.pageGroup(record.Authority.Entity)
 		cost++
 		// Scoped ticks pass sorted IDs. A repeated nonadjacent group
 		// can only reduce the actual comparison count.
@@ -136,7 +137,7 @@ func (w *MotionWriter) commitCompactMotion(ctx context.Context, records []Record
 			writes = append(writes, authoritykv.Write{Key: key, Data: data})
 		}
 	}
-	revision, err := w.commitCompactTransaction(ctx, checks, writes)
+	revision, err := w.commitCompactTransaction(ctx, checks, writes, nil)
 	if err != nil {
 		return nil, false, err
 	}
@@ -165,7 +166,7 @@ func (w *MotionWriter) commitCompactMotion(ctx context.Context, records []Record
 }
 
 func (w *MotionWriter) commitCompactTransaction(ctx context.Context, checks []authoritykv.Check,
-	writes []authoritykv.Write,
+	writes []authoritykv.Write, roster *rosterWriteCursor,
 ) (int64, error) {
 	store := w.store
 	encodedBytes := 0
@@ -177,13 +178,30 @@ func (w *MotionWriter) commitCompactTransaction(ctx context.Context, checks []au
 	for _, write := range writes {
 		encodedBytes += len(write.Key) + len(write.Data)
 	}
-	if len(writes) > maxMotionOperationsPerList || encodedBytes > maxMotionBytes {
+	stamps, err := store.workRosterStampWrites(writes)
+	if err != nil {
+		return 0, err
+	}
+	for _, stamp := range stamps {
+		encodedBytes += len(stamp.Key) + len(stamp.Data)
+	}
+	budgetBytes := encodedBytes
+	if store.motionPages.extendedVelocityLimit {
+		budgetBytes += len(store.placementWriteFence.Key)
+		if len(checks)+1 > maxMotionOperationsPerList {
+			return 0, ErrMotionLimit
+		}
+	}
+	if len(writes)+len(stamps) > maxMotionOperationsPerList || budgetBytes > maxMotionBytes {
 		return 0, ErrMotionLimit
 	}
 	if w.compactLineage != nil {
 		if err := w.compactLineage.err(); err != nil {
 			return 0, err
 		}
+	}
+	if handled, revision, err := store.tryRosterWrite(ctx, roster, checks, writes, stamps, encodedBytes, false); handled {
+		return revision, err
 	}
 
 	backend := store.kv

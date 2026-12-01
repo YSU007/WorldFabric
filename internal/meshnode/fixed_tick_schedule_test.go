@@ -5,15 +5,43 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
 )
+
+func TestWorkerTickCatchupRequiresAuthorityStoreAtStartup(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 16, Y: 16}}
+	for _, mode := range []simulation.Mode{simulation.FixedTick, simulation.Hybrid, simulation.EventDriven} {
+		t.Run(string(mode), func(t *testing.T) {
+			config := mesh.Config{
+				World: "world", Space: "space", Bounds: bounds,
+				Assignments: []mesh.Assignment{{Node: "node", Cell: "cell", Bounds: bounds}},
+				Secret:      "node-token", ClientToken: "client-token", ChunkSize: 4, IndexSize: 4,
+				TickInterval: time.Second, CacheMaxAge: time.Second, EventLimit: 4, HistoryLimit: 4, CacheLimit: 4,
+				SimulationMode: mode, WorkerTickCatchup: true,
+			}
+			if mode == simulation.EventDriven {
+				config.ScopedWorkIndex, config.RevisionedWorkIndex = true, true
+				config.EventWorkMarkerDelta, config.EventWorkMarkerWatch = true, true
+				config.EventTimerWorkCache, config.EventSettledWorkCache, config.EventDeadlineWorkIndex = true, true, true
+			}
+			if _, err := New(context.Background(), config, "node", "http://localhost", "", nil); !errors.Is(err, ErrPersistentMode) ||
+				!strings.Contains(err.Error(), "worker_tick_catchup") {
+				t.Fatalf("startup without a Worker authority store: %v", err)
+			}
+		})
+	}
+}
 
 func TestFixedTickScheduleBoundsBacklogAndKeepsPhase(t *testing.T) {
 	start := time.Unix(0, 0)
@@ -203,5 +231,74 @@ func TestV5WorkerTickCatchupDoesNotDispatchAfterCancellation(t *testing.T) {
 	if motion.attempts != 0 || n.load.tickCatchupRetained.Load() != 0 || n.load.tickCatchupSkipped.Load() != 0 ||
 		n.load.deadlineIndex.attempt.Load() != 0 {
 		t.Fatalf("a due wake-up won over cancellation: %+v", motion)
+	}
+}
+
+func TestFixedTickCatchupExecutesFullDurablePassesWithOrderedReceipts(t *testing.T) {
+	ctx := context.Background()
+	n := newTickFixture(t, authoritykv.NewMemory())
+	n.config.SimulationMode, n.config.TickInterval = simulation.Hybrid, 50*time.Millisecond
+	n.config.WorkerTickCatchup = true
+	before := tickMover(t, n)
+	id := before.Authority.Entity
+	due := time.Now().Add(-time.Second)
+	timers := []authority.Timer{
+		{ID: "first", At: due, Command: entity.Command{Target: id, Kind: entity.SetVelocity, Vector: foundation.Vec2{X: 20}}},
+		{ID: "second", At: due.Add(time.Millisecond),
+			Command: entity.Command{Target: id, Kind: entity.SetVelocity, Vector: foundation.Vec2{X: 40}}},
+	}
+	pending, err := n.store.Commit(ctx, n.identity(), before, authority.Update{State: before.State, Timers: timers})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Unix(0, 0)
+	schedule := newFixedTickSchedule(start, n.config.TickInterval)
+	now := start.Add(300 * time.Millisecond)
+	var realPasses, dropped uint64
+	for {
+		pulse, _, skipped := schedule.take(now)
+		if pulse.IsZero() {
+			break
+		}
+		dropped += skipped
+		if err := n.runTick(ctx, tickCombined); err != nil {
+			t.Fatal(err)
+		}
+		realPasses++
+	}
+	after := readTickMover(t, n, id)
+	if realPasses != 3 || dropped != 3 || after.State.Position.X != 6 || after.State.Version != pending.State.Version+5 ||
+		len(after.Timers) != 0 || after.Authority != pending.Authority || after.Fencing != pending.Fencing {
+		t.Fatalf("unexpected Tick or durable state: real=%d skipped=%d got=%+v", realPasses, dropped, after)
+	}
+	var effects []float64
+	if _, err := n.store.ReplayJournal(ctx, pending.Revision, func(entry authority.JournalEntry) error {
+		if entry.Entity == id && entry.Effect != nil && entry.Effect.Kind == entity.SetVelocity {
+			effects = append(effects, entry.Effect.Vector.X)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(effects, []float64{20, 40}) {
+		t.Fatalf("missed, reordered, or duplicated timer effects: %v", effects)
+	}
+}
+
+func TestFixedTickCatchupDoesNotDispatchAfterCancellation(t *testing.T) {
+	n := newTickFixture(t, authoritykv.NewMemory())
+	n.config.WorkerTickCatchup = true
+	n.config.TickInterval = time.Nanosecond
+	before := tickMover(t, n)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := n.Run(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled worker: %v", err)
+	}
+	motion, _, _ := n.load.cadenceSnapshot()
+	after := readTickMover(t, n, before.Authority.Entity)
+	if motion.attempts != 0 || n.load.tickCatchupRetained.Load() != 0 || n.load.tickCatchupSkipped.Load() != 0 ||
+		after.Revision != before.Revision {
+		t.Fatalf("a due wake-up won over cancellation: motion=%+v, record=%+v", motion, after)
 	}
 }

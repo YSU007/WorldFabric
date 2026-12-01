@@ -1,4 +1,7 @@
 import argparse
+from contextlib import redirect_stderr
+from importlib.util import module_from_spec, spec_from_file_location
+from io import StringIO
 import json
 from pathlib import Path
 import subprocess
@@ -6,16 +9,314 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import capacity
 import capacity_scaling as scaling
 import wal_media_experiment as wal
 
 
 class CapacityScalingTest(unittest.TestCase):
-    def plan(self):
-        options = argparse.Namespace(workers=(1, 2, 4, 8), profiles=("mmo", "slg"),
-                                     tick_hz=(10, 20, 30), mmo_seconds=120, slg_seconds=180,
-                                     mmo_distribution="walk")
+    def plan(self, *extra):
+        parser = argparse.ArgumentParser()
+        scaling.offer_arguments(parser)
+        options = parser.parse_args(["--source", ".", "--tick-hz", "10", "20", "30",
+                                     "--mmo-distribution", "walk", *extra])
         return scaling.make_plan(options, wal)["arms"]
+
+    def test_large_mmo_preserves_fixed_workload_and_tick_gates(self):
+        arms = self.plan("--profiles", "mmo", "--workers", "8", "--mmo-entities", "100000",
+                         "--mmo-movers", "5000", "--mmo-observers", "5000",
+                         "--mmo-setup-budget-seconds", "1200")
+        args = arms["mmo-20hz-8"]["argv"]
+        options = dict(zip(args, args[1:]))
+        self.assertEqual([options[x] for x in ("--entities", "--movers", "--observers")],
+                         ["100000", "5000", "5000"])
+        self.assertEqual([options[x] for x in ("--timeout", "--duration", "--round-interval",
+                                                "--min-worker-tick-hz")], ["1320", "120s", "5s", "18"])
+
+    def test_compaction_batch_is_the_only_change_to_the_large_fixed_offer(self):
+        offer = ("--profiles", "mmo", "--workers", "8", "--mmo-entities", "100000",
+                 "--mmo-movers", "5000", "--mmo-observers", "5000", "--mmo-seconds", "600",
+                 "--mmo-setup-budget-seconds", "2400")
+        control = self.plan(*offer)["mmo-20hz-8"]
+        treatment = self.plan(*offer, "--etcd-compaction-batch-limit", "1500")["mmo-20hz-8"]
+        self.assertEqual(treatment["argv"], [*control["argv"], "--etcd-compaction-batch-limit", "1500"])
+        self.assertNotIn("compaction_tuning", control)
+        self.assertEqual(treatment["compaction_tuning"], {"batch_limit": 1500})
+        layout = {"compaction_tuning": {"batch_limit": 1500}, "quota_backend_bytes": scaling.QUOTA_BYTES,
+                  "auto_compaction": {"mode": "periodic", "retention_seconds": 30}}
+        scaling.check_compaction_offer(treatment, layout)
+        with self.assertRaisesRegex(ValueError, "manifest differ"):
+            scaling.check_compaction_offer(treatment, {**layout, "compaction_tuning": {"batch_limit": 1000}})
+        with self.assertRaisesRegex(ValueError, "changed the retention"):
+            scaling.check_compaction_offer(treatment, {**layout, "auto_compaction": {"retention_seconds": 15}})
+        forged = {**treatment, "argv": [*treatment["argv"][:-2], "--etcd-compaction-sleep-ms", "1", *treatment["argv"][-2:]]}
+        with self.assertRaisesRegex(ValueError, "differs from the declared"):
+            scaling.check_compaction_offer(forged, layout)
+
+    def test_mmo_worker_catchup_only_changes_the_single_lane_option(self):
+        arm = ("--profiles", "mmo", "slg", "--workers", "8")
+        control = self.plan(*arm)
+        selected = self.plan(*arm, "--mmo-worker-tick-catchup")
+        flag = "--worker-tick-catchup"
+        expected = control["mmo-20hz-8"]["argv"]
+        actual = selected["mmo-20hz-8"]["argv"]
+        self.assertNotIn(flag, expected)
+        self.assertEqual(actual.count(flag), 1)
+        self.assertEqual([value for value in actual if value != flag], expected)
+        self.assertEqual(selected["slg-20hz-8"], control["slg-20hz-8"])
+        args = argparse.Namespace(world_size=4096, chunk_size=16, tick_hz=20, worker_tick_catchup=True)
+        mmo = capacity.mesh_config(8, "mmo", args)
+        self.assertTrue(mmo["worker_tick_catchup"])
+        self.assertEqual((mmo["simulation_mode"], mmo["tick_interval"]), ("hybrid", 50_000_000))
+        self.assertNotIn("hybrid_event_interval", mmo)
+        self.assertNotIn("worker_tick_catchup", capacity.mesh_config(8, "slg", args))
+
+    def test_compaction_batch_verifies_effective_retention_on_each_voter(self):
+        members = [{"name": f"capacity-{i}"} for i in range(3)]
+        startup = {"msg": "starting an etcd server", "auto-compaction-mode": "periodic",
+                   "auto-compaction-retention": "30s", "auto-compaction-interval": "30s",
+                   "quota-backend-bytes": scaling.QUOTA_BYTES}
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for voter in members:
+                log = root / f"etcd-{voter['name']}.log"
+                log.write_text(json.dumps(startup) + "\n")
+            scaling.check_compaction_retention(root, members)
+            log.write_text(json.dumps({**startup, "auto-compaction-retention": "15s"}) + "\n")
+            with self.assertRaisesRegex(ValueError, "capacity-2 effective etcd retention"):
+                scaling.check_compaction_retention(root, members)
+
+    def test_compaction_batch_overlay_admits_the_staged_100k_capacity_cli(self):
+        arms = self.plan("--profiles", "mmo", "--workers", "8", "--mmo-entities", "100000",
+                         "--mmo-movers", "5000", "--mmo-observers", "5000", "--mmo-seconds", "600",
+                         "--mmo-setup-budget-seconds", "2400", "--mmo-motion-storage", "guarded-v2",
+                         "--etcd-compaction-batch-limit", "1500")
+        plan = {"arms": {"mmo-20hz-8": arms["mmo-20hz-8"]}}
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, fixture = root / "source", root / "fixture"
+            for tree in (source, fixture):
+                tool = tree / scaling.CAPACITY_TOOL
+                tool.parent.mkdir(parents=True)
+                tool.write_text("# Original staged capacity script\n")
+            build_path = root / "build.json"
+            build = {"commit": "a4e8dbf", "sha256": {"worldd": "world", "bot": "bot", "etcd": "etcd"}}
+            scaling.write_json(build_path, build)
+            scaling.plan_capacity_overlay(plan, source)
+            scaling.stage_capacity_overlay(root, fixture, plan)
+            staged_build = json.loads(build_path.read_text())
+            self.assertEqual(staged_build["sha256"], build["sha256"])
+            self.assertEqual(staged_build["commit"], build["commit"])
+            scaling.check_capacity_overlay(root, plan, staged_build)
+
+            spec = spec_from_file_location("staged_capacity", fixture / scaling.CAPACITY_TOOL)
+            staged = module_from_spec(spec)
+            spec.loader.exec_module(staged)
+            wal_root = root / "wal"
+            wal_root.mkdir()
+            argv = plan["arms"]["mmo-20hz-8"]["argv"].copy()
+            argv[argv.index("--output") + 1] = str(root / "output")
+            argv[argv.index("--etcd-wal-root") + 1] = str(wal_root)
+            with (patch("sys.argv", ["capacity.py", *argv]),
+                  patch.object(staged.shutil, "which", return_value="/fixture/bin/etcd"),
+                  patch.object(staged.subprocess, "run"), patch.object(staged, "run_case") as run):
+                staged.main()
+            run.assert_called_once()
+            accepted, profile, workers, _ = run.call_args.args
+            self.assertEqual((accepted.entities, accepted.movers, accepted.observers, accepted.etcd_members,
+                              accepted.etcd_compaction_batch_limit, profile, workers),
+                             (100_000, 5_000, 5_000, 3, 1500, "mmo", 8))
+            with (patch("sys.argv", ["capacity.py", *argv, "--etcd-compaction-sleep-ms", "5"]),
+                  redirect_stderr(StringIO()) as stderr, self.assertRaises(SystemExit) as rejected):
+                staged.main()
+            self.assertEqual(rejected.exception.code, 2)
+            self.assertIn("etcd compaction tuning requires", stderr.getvalue())
+
+            staged_tool = fixture / scaling.CAPACITY_TOOL
+            staged_tool.write_text(staged_tool.read_text() + "\n# Unexpected edit\n")
+            with self.assertRaisesRegex(ValueError, "digest disagrees"):
+                scaling.check_capacity_overlay(root, plan, staged_build)
+
+    def test_guarded_v2_uses_existing_layout_for_the_large_shape(self):
+        arms = self.plan("--profiles", "mmo", "--workers", "8", "--mmo-entities", "100000",
+                         "--mmo-movers", "5000", "--mmo-observers", "5000",
+                         "--mmo-motion-storage", "guarded-v2")
+        args = arms["mmo-20hz-8"]["argv"]
+        self.assertIn("--sticky-motion-page-wire-v2", args)
+        self.assertIn("--sticky-motion-tick-velocity", args)
+        self.assertNotIn("--fused-work-tick-read", args)
+        self.assertNotIn("--sticky-motion-marker-prefetch", args)
+        self.assertEqual(dict(zip(args, args[1:]))["--entities"], "100000")
+
+    def test_large_guard_batches_are_explicit_and_preserve_gates(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2")
+        regular = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-large-page-guard-batch")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-large-page-guard-batch"
+        self.assertNotIn(flag, regular)
+        self.assertIn(flag, candidate)
+        self.assertEqual([arg for arg in candidate if arg != flag], regular)
+
+    def test_overlay_prune_only_changes_the_explicit_v2_offer(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2")
+        regular = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-guarded-overlay-prune")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-guarded-overlay-prune"
+        self.assertNotIn(flag, regular)
+        self.assertEqual(candidate.count(flag), 1)
+        self.assertEqual([arg for arg in candidate if arg != flag], regular)
+
+    def test_physical_pages_and_sparse_projection_preserve_gates(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch")
+        regular = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-wide-pages", "--mmo-sparse-projection",
+                              "--mmo-scalar-cold-inventory", "--mmo-roster-stamp",
+                              "--mmo-cold-velocity-batch", "--mmo-guarded-stop-batch",
+                              "--mmo-guarded-velocity-precheck")["mmo-20hz-8"]["argv"]
+        added = {"--sticky-motion-wide-pages", "--durable-sparse-projection",
+                 "--sticky-motion-scalar-cold-inventory", "--sticky-motion-roster-stamp",
+                 "--sticky-motion-cold-velocity-batch", "--sticky-motion-guarded-stop-batch",
+                 "--sticky-motion-guarded-velocity-precheck"}
+        self.assertTrue(added.issubset(candidate))
+        self.assertEqual([arg for arg in candidate if arg not in added], regular)
+
+    def test_larger_tick_velocity_limit_is_an_explicit_wide_arm_option(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch", "--mmo-wide-pages")
+        ordinary = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        key = "--sticky-motion-tick-velocity-limit"
+        self.assertNotIn(key, ordinary)
+        for limit in ("24", "28"):
+            candidate = self.plan(*extra, "--mmo-tick-velocity-limit", limit)["mmo-20hz-8"]["argv"]
+            i = candidate.index(key)
+            self.assertEqual(candidate[i + 1], limit)
+            self.assertEqual(candidate[:i] + candidate[i + 2:], ordinary)
+
+    def test_watch_floor_preserves_the_same_offer(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch", "--mmo-wide-pages", "--mmo-roster-stamp", "--mmo-marker-watch")
+        ordinary = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-roster-watch-floor")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-roster-watch-floor"
+        self.assertNotIn(flag, ordinary)
+        self.assertEqual([value for value in candidate if value != flag], ordinary)
+
+    def test_leader_write_changes_only_its_mmo_routing_option(self):
+        extra = ("--profiles", "mmo", "--workers", "8")
+        ordinary = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-leader-write")["mmo-20hz-8"]["argv"]
+        flag = "--etcd-leader-write-preference"
+        self.assertIn("--etcd-leader-read-preference", ordinary)
+        self.assertNotIn(flag, ordinary)
+        self.assertEqual([value for value in candidate if value != flag], ordinary)
+
+    def test_acknowledged_roster_stamp_preserves_the_same_offer(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch", "--mmo-wide-pages", "--mmo-roster-stamp")
+        ordinary = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-ack-roster-stamp")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-ack-roster-stamp"
+        self.assertNotIn(flag, ordinary)
+        self.assertEqual([value for value in candidate if value != flag], ordinary)
+
+    def test_sharded_cold_roster_preserves_the_offer_and_reaches_worker_and_report(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch", "--mmo-wide-pages", "--mmo-roster-stamp")
+        ordinary = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-sharded-cold-roster")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-sharded-cold-roster"
+        self.assertNotIn(flag, ordinary)
+        self.assertIn(flag, candidate)
+        self.assertEqual([value for value in candidate if value != flag], ordinary)
+        key = "sticky_motion_sharded_cold_roster"
+        opts = argparse.Namespace(sticky_motion_sharded_cold_roster=True, compare_motion_pages=True,
+                                  world_size=4096, chunk_size=16, tick_hz=20)
+        settings = capacity.mesh_config(8, "mmo", opts)
+        self.assertTrue(settings[key])
+        self.assertNotIn(key, capacity.mesh_config(8, "slg", opts))
+        self.assertTrue(capacity.motion_page_report(opts, settings)[key])
+
+    def test_compact_velocity_receipts_only_change_the_storage_offer(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch", "--mmo-wide-pages", "--mmo-roster-stamp")
+        ordinary = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-compact-velocity-receipts")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-compact-velocity-receipts"
+        self.assertNotIn(flag, ordinary)
+        self.assertEqual(candidate.count(flag), 1)
+        self.assertEqual([value for value in candidate if value != flag], ordinary)
+        key = "sticky_motion_compact_velocity_receipts"
+        opts = argparse.Namespace(sticky_motion_compact_velocity_receipts=True, compare_motion_pages=True,
+                                  world_size=4096, chunk_size=16, tick_hz=20)
+        settings = capacity.mesh_config(8, "mmo", opts)
+        self.assertTrue(settings[key])
+        self.assertNotIn(key, capacity.mesh_config(8, "slg", opts))
+        self.assertTrue(capacity.motion_page_report(opts, settings)[key])
+
+    def test_lossless_motion_pages_preserve_the_offer_and_reach_worker_and_report(self):
+        flags = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch", "--mmo-wide-pages", "--mmo-roster-stamp",
+                 "--mmo-compact-velocity-receipts")
+        ordinary = self.plan(*flags)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*flags, "--mmo-lossless-motion-pages")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-lossless-pages"
+        self.assertNotIn(flag, ordinary)
+        self.assertEqual(candidate.count(flag), 1)
+        self.assertEqual([value for value in candidate if value != flag], ordinary)
+        key = "sticky_motion_lossless_pages"
+        opts = argparse.Namespace(sticky_motion_lossless_pages=True, compare_motion_pages=True,
+                                  world_size=4096, chunk_size=16, tick_hz=20)
+        settings = capacity.mesh_config(8, "mmo", opts)
+        self.assertTrue(settings[key])
+        self.assertNotIn(key, capacity.mesh_config(8, "slg", opts))
+        self.assertTrue(capacity.motion_page_report(opts, settings)[key])
+
+    def test_cold_guard_rebase_preserves_the_offer_and_reaches_worker_and_report(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch", "--mmo-wide-pages", "--mmo-roster-stamp",
+                 "--mmo-ack-roster-stamp", "--mmo-cold-velocity-batch")
+        ordinary = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-cold-guard-rebase")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-cold-guard-rebase"
+        self.assertNotIn(flag, ordinary)
+        self.assertIn(flag, candidate)
+        self.assertEqual([value for value in candidate if value != flag], ordinary)
+        key = "sticky_motion_cold_guard_rebase"
+        opts = argparse.Namespace(sticky_motion_cold_guard_rebase=True, compare_motion_pages=True,
+                                  world_size=4096, chunk_size=16, tick_hz=20)
+        settings = capacity.mesh_config(8, "mmo", opts)
+        self.assertTrue(settings[key])
+        self.assertNotIn(key, capacity.mesh_config(8, "slg", opts))
+        self.assertTrue(capacity.motion_page_report(opts, settings)[key])
+
+    def test_exact_gauge_rejects_duplicate_series(self):
+        metric = "dwe_world_motion_page_width"
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "worker-0-before.prom"
+            path.write_text(f"# TYPE {metric} gauge\n{metric} 512\n")
+            self.assertEqual(scaling.exact_gauge(path, metric), 512)
+            with path.open("a") as metrics:
+                metrics.write(f"{metric} 128\n")
+            with self.assertRaises(ValueError):
+                scaling.exact_gauge(path, metric)
+
+    def test_warm_velocity_plan_reuse_changes_only_its_offer_option(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch", "--mmo-guarded-velocity-precheck")
+        ordinary = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-guarded-velocity-plan-reuse")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-guarded-velocity-plan-reuse"
+        self.assertNotIn(flag, ordinary)
+        self.assertEqual(candidate.count(flag), 1)
+        self.assertEqual([value for value in candidate if value != flag], ordinary)
+        key = "sticky_motion_guarded_velocity_plan_reuse"
+        opts = argparse.Namespace(sticky_motion_guarded_velocity_plan_reuse=True, compare_motion_pages=True,
+                                  world_size=4096, chunk_size=16, tick_hz=20)
+        settings = capacity.mesh_config(8, "mmo", opts)
+        self.assertTrue(settings[key])
+        self.assertNotIn(key, capacity.mesh_config(8, "slg", opts))
+        self.assertTrue(capacity.motion_page_report(opts, settings)[key])
 
     def test_variation_is_limited_to_worker_count_at_each_offer(self):
         arms = self.plan()

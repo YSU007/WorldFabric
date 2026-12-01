@@ -2,6 +2,7 @@ package authority
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"reflect"
 	"testing"
@@ -13,6 +14,22 @@ import (
 )
 
 func TestCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T) {
+	for name, open := range map[string]func(context.Context, authoritykv.Store, string, mesh.Topology, []mesh.Standby) (*Store, error){
+		"wire-v1":                   OpenStickyMotionPageTopologyWithStandbys,
+		"wire-v2-wide":              OpenStickyMotionPageGuardTopologyV2Wide,
+		"wire-v2-wide-roster-stamp": OpenStickyMotionPageGuardTopologyV2WideWithRosterStamp,
+		"wire-v3-lossless":          OpenStickyMotionPageGuardTopologyWideWithLosslessPages,
+	} {
+		t.Run(name, func(t *testing.T) {
+			testCompactStandbyMaterializesScopedMotionDuringTakeover(t, open)
+		})
+	}
+}
+
+func testCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T,
+	open func(context.Context, authoritykv.Store, string, mesh.Topology, []mesh.Standby) (*Store, error),
+) {
+	t.Helper()
 	ctx := context.Background()
 	raw := &leasedStandbyTestKV{
 		handoffKV: &handoffKV{Memory: authoritykv.NewMemory()},
@@ -21,7 +38,7 @@ func TestCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T) {
 	const namespace = "compact-standby-takeover"
 	layout := stickyBoundaryShape()
 	standbys := []mesh.Standby{{Node: "spare", Cell: "west"}}
-	store, err := OpenStickyMotionPageTopologyWithStandbys(ctx, raw, namespace, layout, standbys)
+	store, err := open(ctx, raw, namespace, layout, standbys)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,13 +59,27 @@ func TestCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T) {
 	}
 	raw.keys[store.memberKey(spare.Node)] = true
 	actor := memberIdentity(west)
+	if _, err := store.RaiseEntityIDFloor(ctx, motionPageWidth); err != nil {
+		t.Fatal(err)
+	}
 	row := addTimer(t, store, actor, createMover(t, store, actor, 9.5))
+	expectedRows := 1
+	if store.motionPages.losslessPages {
+		createMover(t, store, actor, 9.5)
+		expectedRows++
+	}
 	writer, rows := motionRows(t, store, actor)
 	written, err := writer.Commit(ctx, rows, row.Timers[0].At.Add(-time.Minute), time.Second)
-	if err != nil || len(written) != 1 || written[0].State.Position.X != 10.5 {
+	if err != nil || len(written) != expectedRows || written[0].State.Position.X != 10.5 || written[0].Authority.Entity != row.Authority.Entity {
 		t.Fatalf("stage compact position across geometry: %+v %v", written, err)
 	}
 	last := written[0]
+	if store.motionPages.losslessPages {
+		page, found, err := raw.Get(ctx, store.motionPages.pageKey(actor.Node, last.Authority.Entity))
+		if err != nil || !found || len(page.Data) < 4 || binary.BigEndian.Uint32(page.Data) != experimentalMotionPageV3 {
+			t.Fatalf("the standby test requires a persisted V3 page: %t %v", found, err)
+		}
+	}
 	nativeBase := store.motionPages.physicalRecordKey(store.recordKey(last.Authority.Entity))
 	value, found, err := raw.Get(ctx, nativeBase)
 	if err != nil || !found || value.Revision >= last.Revision {
@@ -85,6 +116,9 @@ func TestCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if inspect.motionPages.pageWidth != store.motionPages.pageWidth {
+		t.Fatalf("reopened page width: %d", inspect.motionPages.pageWidth)
+	}
 	current, placement, err := inspect.GetActivePlacement(ctx, last.Authority.Entity)
 	if err != nil || placement.Cell != east.Cell || current.Authority.Node != spare.Node ||
 		current.Authority.Epoch != last.Authority.Epoch+1 || current.Fencing == last.Fencing ||
@@ -95,10 +129,17 @@ func TestCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T) {
 	if err != nil || !found || base.Revision != current.Revision {
 		t.Fatalf("takeover must materialize the full target base: %+v %v", base, err)
 	}
+	if store.stickyMotionRosterStamp {
+		if !inspect.stickyMotionRosterStamp {
+			t.Fatal("admin reopen lost the stamped placement mode")
+		}
+		assertRosterStamp(t, inspect, west.Node, current.Revision)
+		assertRosterStamp(t, inspect, spare.Node, current.Revision)
+	}
 	if _, err := inspect.Commit(ctx, actor, last, Update{State: last.State, Timers: last.Timers}); !errors.Is(err, ErrFenced) {
 		t.Fatalf("stale source write: %v", err)
 	}
-	restarted, err := OpenStickyMotionPageTopologyWithStandbys(ctx, raw, namespace, layout, standbys)
+	restarted, err := open(ctx, raw, namespace, layout, standbys)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,5 +196,56 @@ func TestCompactStandbyDescriptorRejectsFormatAndRosterChanges(t *testing.T) {
 	}
 	if _, err := store.topologyWrite(topo); !errors.Is(err, ErrPlacementMode) {
 		t.Fatalf("accepted an assignment outside the cohort: %v", err)
+	}
+}
+
+func TestWideMotionPagePlacementModeIsExclusive(t *testing.T) {
+	ctx := context.Background()
+	backend := authoritykv.NewMemory()
+	layout := stickyBoundaryShape()
+	for _, tc := range []struct {
+		namespace string
+		standbys  []mesh.Standby
+	}{
+		{namespace: "fixed"},
+		{namespace: "standby", standbys: []mesh.Standby{{Node: "spare", Cell: "west"}}},
+	} {
+		t.Run(tc.namespace, func(t *testing.T) {
+			legacy := func(namespace string) (*Store, error) {
+				if len(tc.standbys) == 0 {
+					return OpenStickyMotionPageGuardTopologyV2(ctx, backend, namespace, layout)
+				}
+				return OpenStickyMotionPageGuardTopologyV2WithStandbys(ctx, backend, namespace, layout, tc.standbys)
+			}
+			openWide := func(namespace string) (*Store, error) {
+				return OpenStickyMotionPageGuardTopologyV2Wide(ctx, backend, namespace, layout, tc.standbys)
+			}
+			wideName, legacyName := "wide-"+tc.namespace, "legacy-"+tc.namespace
+			wide, err := openWide(wideName)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := legacy(legacyName); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := legacy(wideName); !errors.Is(err, ErrPlacementMode) {
+				t.Fatalf("legacy opener admitted a wide namespace: %v", err)
+			}
+			if _, err := openWide(legacyName); !errors.Is(err, ErrPlacementMode) {
+				t.Fatalf("wide opener admitted a legacy namespace: %v", err)
+			}
+			inspected, err := OpenExistingMotionPageTopology(ctx, backend, wideName)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if inspected.motionPages.pageWidth != WideMotionPageWidth ||
+				inspected.motionPages.pagePrefix != wide.prefix+"motion-pages/v2-512/" ||
+				inspected.motionPages.baseGuardPrefix != wide.prefix+"motion-base-guards/v2-512/" {
+				t.Fatal("inspection selected incorrect physical layout")
+			}
+			if _, err := openWide(wideName); err != nil {
+				t.Fatalf("wide namespace won't reopen after legacy rejection: %v", err)
+			}
+		})
 	}
 }

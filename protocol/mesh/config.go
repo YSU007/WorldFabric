@@ -24,6 +24,12 @@ const (
 	DefaultDurableMotionBatchSize = 64
 	// MaxDurableMotionBatchSize leaves two shared fences in the 96-operation comparison list.
 	MaxDurableMotionBatchSize = 94
+	// DefaultTickVelocityLimit is the shared per-Worker admission limit per Tick.
+	DefaultTickVelocityLimit = 16
+	// WideTickVelocityLimit is the optional shared limit for wide guarded V2 pages.
+	WideTickVelocityLimit = 24
+	// ExtendedWideTickVelocityLimit raises queue admission without raising any transaction budget.
+	ExtendedWideTickVelocityLimit = 28
 	// MaxWorkCacheRows bounds the revisioned work index's optional cache limit.
 	MaxWorkCacheRows = 16_384
 )
@@ -68,6 +74,7 @@ type Config struct {
 	IndexSize              float64            `json:"index_size"`
 	SimulationMode         simulation.Mode    `json:"simulation_mode,omitempty"`
 	TickInterval           time.Duration      `json:"tick_interval"`                   // nanoseconds
+	WorkerTickCatchup      bool               `json:"worker_tick_catchup,omitempty"`   // Preserve up to two older slots on a single durable Tick cadence.
 	HybridEventInterval    time.Duration      `json:"hybrid_event_interval,omitempty"` // nanoseconds, zero uses the legacy cadence
 	HybridCoalesceDue      bool               `json:"hybrid_coalesce_due,omitempty"`   // Share one pass when both independent cadences are due.
 	EventLimit             int                `json:"event_limit"`
@@ -96,11 +103,11 @@ type Config struct {
 	EventTimerWorkCache       bool `json:"event_timer_work_cache,omitempty"`
 	EventSettledWorkCache     bool `json:"event_settled_work_cache,omitempty"`
 	EventDeadlineWorkIndex    bool `json:"event_deadline_work_index,omitempty"`
-	WorkerTickCatchup         bool `json:"worker_tick_catchup,omitempty"` // Retain older deadlines on a single V5 EventDriven cadence.
 	EventWorkMarkerDepartures bool `json:"event_work_marker_departures,omitempty"`
 	EventWorkMarkerWatch      bool `json:"event_work_marker_watch,omitempty"`
 	DurableEventTimerTransfer bool `json:"durable_event_timer_transfer,omitempty"`
 	EtcdLeaderReadPreference  bool `json:"etcd_leader_read_preference,omitempty"`
+	EtcdLeaderWritePreference bool `json:"etcd_leader_write_preference,omitempty"`
 	EventAnchoredPlans        bool `json:"event_anchored_plans,omitempty"`
 	DurableMotionAckVelocity  bool `json:"durable_motion_ack_velocity,omitempty"`
 
@@ -114,6 +121,8 @@ type Config struct {
 	DurableEventTimerActivation bool `json:"durable_event_timer_activation,omitempty"`
 	// DurableEventTimerTargetFinalize delegates freshly sealed V5 timer transfers.
 	DurableEventTimerTargetFinalize bool `json:"durable_event_timer_target_finalize,omitempty"`
+	// DurableSparseProjection publishes bounded durable replica changes without rebuilding the feed.
+	DurableSparseProjection bool `json:"durable_sparse_projection,omitempty"`
 
 	// MotionBarriers fixes the velocity collision geometry of a new durable world.
 	MotionBarriers []foundation.Bounds `json:"motion_barriers,omitempty"`
@@ -122,6 +131,8 @@ type Config struct {
 	DurableStickyOwnership bool `json:"durable_sticky_ownership,omitempty"`
 	// StickyMotionMarkerDelta opts sticky motion into a proved work inventory.
 	StickyMotionMarkerDelta bool `json:"sticky_motion_marker_delta,omitempty"`
+	// StickyMotionMarkerWatch uses a revisioned Watch to avoid reading marker ranges on each motion Tick.
+	StickyMotionMarkerWatch bool `json:"sticky_motion_marker_watch,omitempty"`
 	// StickyMotionMarkerPrefetch adds bounded canonical reads to an identified marker delta.
 	StickyMotionMarkerPrefetch bool `json:"sticky_motion_marker_prefetch,omitempty"`
 	// StickyMotionPages opts a new fixed sticky namespace into compact durable motion records.
@@ -130,12 +141,44 @@ type Config struct {
 	StickyMotionPageGuards bool `json:"sticky_motion_page_guards,omitempty"`
 	// StickyMotionPageWireV2 pins lossless compressed guarded motion pages in a new namespace.
 	StickyMotionPageWireV2 bool `json:"sticky_motion_page_wire_v2,omitempty"`
+	// StickyMotionLargePageGuardBatch uses the V2 transaction budgets to batch more motion rows.
+	StickyMotionLargePageGuardBatch bool `json:"sticky_motion_large_page_guard_batch,omitempty"`
+	// StickyMotionGuardedStopBatch applies kinematic stops in guarded V2 batches.
+	StickyMotionGuardedStopBatch bool `json:"sticky_motion_guarded_stop_batch,omitempty"`
+	// StickyMotionGuardedOverlayPrune discards superseded rows when rewriting a guarded V2 page.
+	StickyMotionGuardedOverlayPrune bool `json:"sticky_motion_guarded_overlay_prune,omitempty"`
+	// StickyMotionGuardedVelocityPrecheck releases incompatible per-entity inputs before a guarded batch.
+	StickyMotionGuardedVelocityPrecheck bool `json:"sticky_motion_guarded_velocity_precheck,omitempty"`
+	// StickyMotionGuardedVelocityPlanReuse retains encoded warm plans for one Tick.
+	StickyMotionGuardedVelocityPlanReuse bool `json:"sticky_motion_guarded_velocity_plan_reuse,omitempty"`
+	// StickyMotionWidePages pins 512-ID V2 cohorts in a new guarded namespace.
+	StickyMotionWidePages bool `json:"sticky_motion_wide_pages,omitempty"`
+	// StickyMotionRosterStamp pins atomic per-worker work revisions in a new wide namespace.
+	StickyMotionRosterStamp bool `json:"sticky_motion_roster_stamp,omitempty"`
+	// StickyMotionCompactVelocityReceipts pins the binary velocity receipt format.
+	StickyMotionCompactVelocityReceipts bool `json:"sticky_motion_compact_velocity_receipts,omitempty"`
+	// StickyMotionLosslessPages pins the V3 page codec with wide V2 fallback in a new namespace.
+	StickyMotionLosslessPages bool `json:"sticky_motion_lossless_pages,omitempty"`
+	// StickyMotionAckRosterStamp advances the WorkIndex after confirmed guarded writes.
+	StickyMotionAckRosterStamp bool `json:"sticky_motion_ack_roster_stamp,omitempty"`
+	// StickyMotionShardedColdRoster shares unchanged buckets of proved stationary work rows.
+	StickyMotionShardedColdRoster bool `json:"sticky_motion_sharded_cold_roster,omitempty"`
+	// StickyMotionRosterWatchFloor reuses a missed stamp's exact snapshot for the marker watch.
+	StickyMotionRosterWatchFloor bool `json:"sticky_motion_roster_watch_floor,omitempty"`
 	// StickyMotionGuardReuse uses current page guards to authorize cached physical bases.
 	StickyMotionGuardReuse bool `json:"sticky_motion_guard_reuse,omitempty"`
 	// StickyMotionGuardReuseRebase carries confirmed local base writes into the cache.
 	StickyMotionGuardReuseRebase bool `json:"sticky_motion_guard_reuse_rebase,omitempty"`
+	// StickyMotionScalarColdInventory defers copying stationary fields until projection needs them.
+	StickyMotionScalarColdInventory bool `json:"sticky_motion_scalar_cold_inventory,omitempty"`
 	// StickyMotionTickVelocity admits guarded input into the durable motion commit.
 	StickyMotionTickVelocity bool `json:"sticky_motion_tick_velocity,omitempty"`
+	// StickyMotionTickVelocityLimit optionally raises shared Tick admission to 24 or 28 on wide V2 or V3 pages.
+	StickyMotionTickVelocityLimit int `json:"sticky_motion_tick_velocity_limit,omitempty"`
+	// StickyMotionColdVelocityBatch batches guarded starts from stationary V2 records.
+	StickyMotionColdVelocityBatch bool `json:"sticky_motion_cold_velocity_batch,omitempty"`
+	// StickyMotionColdGuardRebase preserves proved bases of siblings after a confirmed cold start.
+	StickyMotionColdGuardRebase bool `json:"sticky_motion_cold_guard_rebase,omitempty"`
 	// StickyMotionTickVelocityMaxWait permits a still-unclaimed input at the front
 	// of its entity queue to enter the original scalar path once the wait elapses.
 	StickyMotionTickVelocityMaxWait time.Duration `json:"sticky_motion_tick_velocity_max_wait,omitempty"`
@@ -187,6 +230,14 @@ func (c Config) MotionBatchSize() int {
 	return c.DurableMotionBatchSize
 }
 
+// TickVelocityLimit returns the effective per-Tick admission limit in a valid configuration.
+func (c Config) TickVelocityLimit() int {
+	if c.StickyMotionTickVelocityLimit == 0 {
+		return DefaultTickVelocityLimit
+	}
+	return c.StickyMotionTickVelocityLimit
+}
+
 func (c Config) Layout() (*partition.Fixed, error) {
 	if (c.SimulationMode != "" && !c.SimulationMode.Valid()) || c.World == "" || c.Space == "" || c.Secret == "" || c.ClientToken == "" || c.Secret == c.ClientToken ||
 		!foundation.ValidGridSize(c.ChunkSize) || !foundation.ValidGridSize(c.IndexSize) ||
@@ -200,8 +251,15 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	if c.HybridEventInterval < 0 || (c.HybridEventInterval > 0 && c.SimulationMode != simulation.Hybrid) {
 		return nil, errors.New("hybrid_event_interval must be positive and requires simulation_mode hybrid when set")
 	}
+	if c.EtcdLeaderWritePreference && !c.EtcdLeaderReadPreference {
+		return nil, errors.New("etcd_leader_write_preference requires etcd_leader_read_preference")
+	}
 	if c.HybridCoalesceDue && c.HybridEventInterval == 0 {
 		return nil, errors.New("hybrid_coalesce_due requires a positive hybrid_event_interval")
+	}
+	if c.WorkerTickCatchup && (c.HybridEventInterval != 0 || c.HybridCoalesceDue ||
+		(c.SimulationMode == simulation.EventDriven && !c.EventDeadlineWorkIndex)) {
+		return nil, errors.New("worker_tick_catchup requires a single Tick cadence and the deadline index for EventDriven simulation")
 	}
 	if c.StickyMotionPages {
 		switch {
@@ -248,9 +306,6 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	if c.EventDeadlineWorkIndex && (!c.EventSettledWorkCache || c.SimulationMode != simulation.EventDriven) {
 		return nil, errors.New("event_deadline_work_index requires EventDriven simulation and event_settled_work_cache")
 	}
-	if c.WorkerTickCatchup && (!c.EventDeadlineWorkIndex || c.SimulationMode != simulation.EventDriven || c.HybridEventInterval != 0) {
-		return nil, errors.New("worker_tick_catchup requires a single V5 EventDriven Tick cadence")
-	}
 	if c.EventDeadlinePagedProjection && !c.EventDeadlineWorkIndex {
 		return nil, errors.New("event_deadline_paged_projection requires event_deadline_work_index")
 	}
@@ -262,6 +317,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.DurableEventTimerTargetFinalize && (!c.DurableEventTimerTransfer || !c.EventDeadlineWorkIndex) {
 		return nil, errors.New("durable_event_timer_target_finalize requires durable_event_timer_transfer and event_deadline_work_index")
+	}
+	if c.DurableSparseProjection && c.EventDeadlinePagedProjection {
+		return nil, errors.New("durable_sparse_projection and event_deadline_paged_projection cannot be combined")
 	}
 	if c.DurableEventTimerTargetFinalize && c.DurableStickyOwnership {
 		return nil, errors.New("durable_event_timer_target_finalize requires spatially coupled ownership")
@@ -289,14 +347,68 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	if c.StickyMotionGuardReuseRebase && (!c.StickyMotionGuardReuse || !c.StickyMotionTickVelocity) {
 		return nil, errors.New("sticky_motion_guard_reuse_rebase requires sticky_motion_guard_reuse and sticky_motion_tick_velocity")
 	}
+	if c.StickyMotionScalarColdInventory && (!c.StickyMotionPageWireV2 || !c.StickyMotionGuardReuse) {
+		return nil, errors.New("sticky_motion_scalar_cold_inventory requires sticky_motion_page_wire_v2 and sticky_motion_guard_reuse")
+	}
 	if c.StickyMotionGuardedRouteHint && !c.DurableStickyOwnership {
 		return nil, errors.New("sticky_motion_guarded_route_hint requires durable_sticky_ownership")
 	}
 	if c.StickyMotionTickVelocity && !c.StickyMotionPageGuards {
 		return nil, errors.New("sticky_motion_tick_velocity requires sticky_motion_page_guards")
 	}
+	switch c.StickyMotionTickVelocityLimit {
+	case 0:
+	case WideTickVelocityLimit, ExtendedWideTickVelocityLimit:
+		if !c.StickyMotionTickVelocity || !c.StickyMotionPageWireV2 || !c.StickyMotionWidePages {
+			return nil, errors.New("sticky_motion_tick_velocity_limit requires sticky_motion_tick_velocity, sticky_motion_page_wire_v2 and sticky_motion_wide_pages")
+		}
+	default:
+		return nil, fmt.Errorf("sticky_motion_tick_velocity_limit must be %d or %d when set", WideTickVelocityLimit, ExtendedWideTickVelocityLimit)
+	}
+	if c.StickyMotionColdVelocityBatch && (!c.StickyMotionTickVelocity || !c.StickyMotionPageWireV2) {
+		return nil, errors.New("sticky_motion_cold_velocity_batch requires sticky_motion_tick_velocity and sticky_motion_page_wire_v2")
+	}
+	if c.StickyMotionColdGuardRebase && (!c.StickyMotionColdVelocityBatch || !c.StickyMotionGuardReuseRebase || !c.StickyMotionAckRosterStamp) {
+		return nil, errors.New("sticky_motion_cold_guard_rebase requires sticky_motion_cold_velocity_batch, sticky_motion_guard_reuse_rebase and sticky_motion_ack_roster_stamp")
+	}
 	if c.StickyMotionPageWireV2 && !c.StickyMotionPageGuards {
 		return nil, errors.New("sticky_motion_page_wire_v2 requires sticky_motion_page_guards")
+	}
+	if c.StickyMotionLargePageGuardBatch && !c.StickyMotionPageWireV2 {
+		return nil, errors.New("sticky_motion_large_page_guard_batch requires sticky_motion_page_wire_v2")
+	}
+	if c.StickyMotionGuardedStopBatch && !c.StickyMotionLargePageGuardBatch {
+		return nil, errors.New("sticky_motion_guarded_stop_batch requires sticky_motion_large_page_guard_batch")
+	}
+	if c.StickyMotionGuardedOverlayPrune && !c.StickyMotionPageWireV2 {
+		return nil, errors.New("sticky_motion_guarded_overlay_prune requires sticky_motion_page_wire_v2")
+	}
+	if c.StickyMotionGuardedVelocityPrecheck && (!c.StickyMotionLargePageGuardBatch || !c.StickyMotionTickVelocity) {
+		return nil, errors.New("sticky_motion_guarded_velocity_precheck requires sticky_motion_large_page_guard_batch and sticky_motion_tick_velocity")
+	}
+	if c.StickyMotionGuardedVelocityPlanReuse && !c.StickyMotionGuardedVelocityPrecheck {
+		return nil, errors.New("sticky_motion_guarded_velocity_plan_reuse requires sticky_motion_guarded_velocity_precheck")
+	}
+	if c.StickyMotionWidePages && !c.StickyMotionLargePageGuardBatch {
+		return nil, errors.New("sticky_motion_wide_pages requires sticky_motion_large_page_guard_batch")
+	}
+	if c.StickyMotionRosterStamp && !c.StickyMotionWidePages {
+		return nil, errors.New("sticky_motion_roster_stamp requires sticky_motion_wide_pages")
+	}
+	if c.StickyMotionCompactVelocityReceipts && (!c.StickyMotionRosterStamp || !c.StickyMotionTickVelocity) {
+		return nil, errors.New("sticky_motion_compact_velocity_receipts requires sticky_motion_roster_stamp and sticky_motion_tick_velocity")
+	}
+	if c.StickyMotionLosslessPages && !c.StickyMotionCompactVelocityReceipts {
+		return nil, errors.New("sticky_motion_lossless_pages requires sticky_motion_compact_velocity_receipts")
+	}
+	if c.StickyMotionAckRosterStamp && !c.StickyMotionRosterStamp {
+		return nil, errors.New("sticky_motion_ack_roster_stamp requires sticky_motion_roster_stamp")
+	}
+	if c.StickyMotionShardedColdRoster && !c.StickyMotionRosterStamp {
+		return nil, errors.New("sticky_motion_sharded_cold_roster requires sticky_motion_roster_stamp")
+	}
+	if c.StickyMotionRosterWatchFloor && (!c.StickyMotionRosterStamp || !c.StickyMotionMarkerWatch) {
+		return nil, errors.New("sticky_motion_roster_watch_floor requires sticky_motion_roster_stamp and sticky_motion_marker_watch")
 	}
 	if c.StickyMotionTickVelocityMaxWait < 0 {
 		return nil, errors.New("sticky_motion_tick_velocity_max_wait must be nonnegative")
@@ -325,6 +437,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionMarkerPrefetch && !c.StickyMotionMarkerDelta {
 		return nil, errors.New("sticky_motion_marker_prefetch requires sticky_motion_marker_delta")
+	}
+	if c.StickyMotionMarkerWatch && !c.StickyMotionMarkerDelta {
+		return nil, errors.New("sticky_motion_marker_watch requires sticky_motion_marker_delta")
 	}
 	if c.MemberLeaseTTL < 0 || c.MemberLeaseTTL%time.Second != 0 {
 		return nil, errors.New("membership lease TTL must be a positive whole number of seconds or zero")

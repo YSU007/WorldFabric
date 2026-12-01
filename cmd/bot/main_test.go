@@ -49,6 +49,7 @@ func TestParallelismFlagAndMetrics(t *testing.T) {
 		t.Fatal(err)
 	}
 	if report.Parallelism != 3 || report.RoundsCompleted != 2 || report.Workload.Errors != 0 ||
+		report.MMOFirstRoundLatencyNS["input"] <= 0 || report.MMOFirstRoundLatencyNS["observe"] <= 0 ||
 		report.Workload.Operations["input"].Attempts != 8 || report.Workload.Operations["observe"].Attempts != 8 {
 		t.Fatalf("unexpected parallel workload: %+v", report)
 	}

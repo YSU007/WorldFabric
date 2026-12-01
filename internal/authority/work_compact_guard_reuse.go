@@ -8,6 +8,10 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
+// The same byte cap still bounds retained physical bases. A larger row cap
+// lets a Worker with several hundred small movers retain complete cohorts.
+const maxCompactGuardBases = 1024
+
 // compactGuardBases retains immutable physical bases alongside the guard
 // revision read in the same transaction. It never retains page contents.
 type compactGuardBases struct {
@@ -38,7 +42,7 @@ func (c *compactGuardBases) rememberEntry(entry compactGuardBase) {
 	if exists && previous.guard >= entry.guard {
 		return
 	}
-	if (!exists && len(c.rows) >= maxCompactBaseHints) || entry.size > maxCompactBaseBytes-c.bytes+previous.size {
+	if (!exists && len(c.rows) >= maxCompactGuardBases) || entry.size > maxCompactBaseBytes-c.bytes+previous.size {
 		return
 	}
 	if c.rows == nil {
@@ -64,7 +68,7 @@ func (s *Store) compactGuardSampleKeys(base *eventWorkMarkers, prior *workCache,
 	const keyLimit = authoritykv.MaxReadBatch - 4 // Prefix count, changes, member and topology.
 	keys := make([]string, 0, min(2*len(ids), keyLimit))
 	for i, id := range ids {
-		if i != 0 && motionPageGroup(id) == motionPageGroup(ids[i-1]) {
+		if i != 0 && s.motionPages.pageGroup(id) == s.motionPages.pageGroup(ids[i-1]) {
 			continue
 		}
 		if len(keys)+2 > keyLimit {
@@ -94,9 +98,9 @@ func (s *Store) reuseCompactGuardBases(result *WorkSnapshot, exact []int, old, n
 	misses := exact[:0]
 	for len(exact) != 0 {
 		id := result.Indexed[exact[0]]
-		group := motionPageGroup(id)
+		group := pages.pageGroup(id)
 		limit := 1
-		for limit < len(exact) && motionPageGroup(result.Indexed[exact[limit]]) == group {
+		for limit < len(exact) && pages.pageGroup(result.Indexed[exact[limit]]) == group {
 			limit++
 		}
 		cohort := exact[:limit]
@@ -115,7 +119,7 @@ func (s *Store) reuseCompactGuardBases(result *WorkSnapshot, exact []int, old, n
 			continue
 		}
 		pageKey := pages.pageKey(cache.actor.Node, id)
-		page, err := decodePageValue(pageKey, raw[pageKey], id)
+		page, err := pages.decodePageValue(pageKey, raw[pageKey], id)
 		if err != nil {
 			return nil, err
 		}

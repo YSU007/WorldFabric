@@ -17,7 +17,7 @@ import (
 )
 
 func TestObservationFramePreservesPolicyAndOwnsOutput(t *testing.T) {
-	for _, limit := range []int{0, 1, 16} {
+	for _, limit := range []int{0, 1, 16, 512} {
 		t.Run(fmt.Sprint(limit), func(t *testing.T) {
 			ctx := context.Background()
 			cfg := mmoConfig()
@@ -61,6 +61,9 @@ func TestObservationFramePreservesPolicyAndOwnsOutput(t *testing.T) {
 				if err != nil || !reflect.DeepEqual(got, want) {
 					t.Fatalf("frame observation does not match direct query for actor %d: %v", actor, err)
 				}
+				if limit > 0 && cap(got) != len(got) {
+					t.Fatalf("limited frame returned %d views using capacity %d", len(got), cap(got))
+				}
 				delete(got[0].Components, mmo.NameKey)
 				again, err := frame.Observe(ctx, actor, previous)
 				if err != nil || !reflect.DeepEqual(again, want) {
@@ -89,6 +92,47 @@ func TestObservationFramePreservesPolicyAndOwnsOutput(t *testing.T) {
 			}
 			if _, err := frame.Observe(ctx, actors[0], nil); !errors.Is(err, entity.ErrNotFound) {
 				t.Fatalf("closed session can observe a frame: %v", err)
+			}
+		})
+	}
+}
+
+func TestObservationFramePreservesHiddenSelfAndEmptyResults(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		limit   int
+		showNPC bool
+		wantNil bool
+	}{
+		{name: "only neighbor", limit: 512, showNPC: true},
+		{name: "empty limited", limit: 512},
+		{name: "empty unlimited", wantNil: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			cfg := mmoConfig()
+			cfg.AOIMaxEntities = tc.limit
+			cfg.Visibility = func(_, target entity.View) bool {
+				return tc.showNPC && target.Kind == mmo.KindNPC
+			}
+			_, local := localWorld(t, cfg.TickInterval)
+			game := createGame(t, local, cfg)
+			actor := join(t, game, "observer", foundation.Vec2{})
+			target := addNPC(t, game, "neighbor", foundation.Vec2{X: 1})
+			frame, err := game.OpenObservationFrame(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := frame.Observe(ctx, actor, nil)
+			if err != nil || (got == nil) != tc.wantNil || len(got) != cap(got) {
+				t.Fatalf("unexpected result slice: %v len=%d cap=%d error=%v", got, len(got), cap(got), err)
+			}
+			if tc.showNPC {
+				if len(got) != 1 || got[0].ID != target {
+					t.Fatalf("hidden self occupied a result slot: %v", got)
+				}
+			} else if len(got) != 0 {
+				t.Fatalf("visibility rejected all entities but returned %v", got)
 			}
 		})
 	}

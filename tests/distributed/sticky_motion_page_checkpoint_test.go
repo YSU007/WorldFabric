@@ -34,11 +34,13 @@ func TestNativeCompactMotionCheckpointRestore(t *testing.T) {
 	}
 	t.Run("wire-v1", func(t *testing.T) { testNativeCompactMotionCheckpointRestore(t, etcdutl, 1) })
 	t.Run("guarded-wire-v2", func(t *testing.T) { testNativeCompactMotionCheckpointRestore(t, etcdutl, 2) })
+	t.Run("guarded-wire-v3-lossless", func(t *testing.T) { testNativeCompactMotionCheckpointRestore(t, etcdutl, 3) })
 }
 
 func testNativeCompactMotionCheckpointRestore(t *testing.T, etcdutl string, wireVersion uint32) {
 	t.Helper()
-	guarded := wireVersion == 2
+	guarded := wireVersion >= 2
+	lossless := wireVersion == 3
 	h := startHACluster(t, func(config *mesh.Config) {
 		config.DurableStickyOwnership = true
 		config.StickyMotionPages = true
@@ -46,6 +48,13 @@ func testNativeCompactMotionCheckpointRestore(t *testing.T, etcdutl string, wire
 		config.RevisionedWorkIndex = true
 		config.StickyMotionMarkerDelta = true
 		setGuardedMotionPageV2(config, guarded)
+		if lossless {
+			config.StickyMotionLargePageGuardBatch = true
+			config.StickyMotionWidePages = true
+			config.StickyMotionRosterStamp = true
+			config.StickyMotionCompactVelocityReceipts = true
+			config.StickyMotionLosslessPages = true
+		}
 	})
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -113,6 +122,16 @@ func testNativeCompactMotionCheckpointRestore(t *testing.T, etcdutl string, wire
 
 	sourceCluster := h.snapshotClusterID()
 	raw, store := open()
+	var peerMover mesh.Authority
+	if lossless {
+		// A singleton page selects V2. A second moving row shares the
+		// exact Y bits while remaining outside the east observation region.
+		spec := entity.Spec{Kind: "checkpoint-cohort-peer", Position: foundation.Vec2{X: -8}, Velocity: foundation.Vec2{X: -0.125}}
+		if err := h.call(h.ctx, h.west, "/v1/spawn", spec, &peerMover); err != nil {
+			t.Fatal(err)
+		}
+		requireAuthority(t, peerMover, peerMover.Entity, "west", 1)
+	}
 	mover := h.spawn(h.west, "compact-checkpoint-mover", -0.04)
 	requireAuthority(t, mover, mover.Entity, "west", 1)
 	private := haCommand(mover.Entity, "compact-checkpoint-private", "private", "stored-only")
@@ -142,8 +161,15 @@ func testNativeCompactMotionCheckpointRestore(t *testing.T, etcdutl string, wire
 	held := failoverRecord(t, h.ctx, store, mover.Entity)
 	prefix := "authority/" + base64.RawURLEncoding.EncodeToString([]byte(namespace)) + "/"
 	baseKey := prefix + fmt.Sprintf("motion-records/v1/%x", mover.Entity)
-	cohort := base64.RawURLEncoding.EncodeToString([]byte(mover.Node)) + fmt.Sprintf("/%x", (uint64(mover.Entity)-1)/128)
-	pageKey, guardKey := prefix+"motion-pages/v1/"+cohort, prefix+"motion-base-guards/v1/"+cohort
+	width, family := uint64(128), "v1/"
+	if lossless {
+		width, family = authority.WideMotionPageWidth, "v3-512/"
+		if (uint64(peerMover.Entity)-1)/width != (uint64(mover.Entity)-1)/width {
+			t.Fatal("the V3 companion must occupy the same physical page")
+		}
+	}
+	cohort := base64.RawURLEncoding.EncodeToString([]byte(mover.Node)) + fmt.Sprintf("/%x", (uint64(mover.Entity)-1)/width)
+	pageKey, guardKey := prefix+"motion-pages/"+family+cohort, prefix+"motion-base-guards/"+family+cohort
 	base, page := readRow(raw, baseKey), readRow(raw, pageKey)
 	requirePageWire(page)
 	snapshotRows := []authoritykv.Value{base, page}

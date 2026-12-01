@@ -214,7 +214,8 @@ def worker_samples(capacity, start, end, cadence, worker_count, *, verify_handof
                     stats[worker][guard_metric] = guards
             for metric, fields in (('compact_guard_reuse', COMPACT_GUARD_REUSE_KINDS),
                                    ('motion_tick_velocity', MOTION_TICK_VELOCITY_OUTCOMES),
-                                   ('compact_guard_rebase', ('rebased_rows',))):
+                                   ('compact_guard_rebase', ('rebased_rows',)),
+                                   ('worker_tick_catchup', ('retained', 'skipped'))):
                 if any(metric in row for row in selected):
                     require(isinstance(selected[0].get(metric), dict), f'{worker} missing initial {metric} counters')
                     stats[worker][metric] = optional_motion_samples(selected, worker, metric, fields)

@@ -82,6 +82,10 @@ MMO 驱动执行矩阵核验并记录 `matrix-verified.json`。SLG 驱动生成�
 
 150 ms 组从独立工具提交 `8422b3d` 执行 `tools/capacity_scaling.py`。用 JSON 的 `mmo_backend_batch_150ms.driver_argv` 替换占位路径，`{source}` 指向干净的 `3075f41` 检出。使用记录的 `verifier_argv` 复核该输出目录。
 
+## 同源码 Windows 原生 MMO 容量
+
+相同提交 `3075f41` 的 Windows amd64 构建通过 100,000 实体 MMO 的 600 秒严格复跑。输入和观察各 600,000 次，应用和 Tick 错误为零，最慢 Worker 为 19.731572 Hz。该源码的 Linux arm64 构建已经通过 110,000 实体空间跟随 SLG 的正式窗口。两份验收分别保存对应平台、可执行文件和原始证据。 [Windows 原生复跑](phase-9-windows-native-mmo.md#同参数复跑通过) · [合并树回归](phase-9-composed-release-regression.txt)
+
 ## Windows 来宾连接
 
 Windows 宿主的固定密钥 SSH 可用。专用 Ubuntu 虚机启动且报告心跳，原交换机的宿主接口存在，来宾地址列表和匹配网卡的邻居表仍为空。固定密钥的链路本地探测失败。使用已校验的临时 NoCloud 介质显式请求原网卡 DHCP 后，来宾 SSH 仍不可用。Hyper-V 已确认恢复原启动介质、CPU 和内存，Windows 双工况正式复测等待来宾连接恢复。 [NoCloud 本地动态网络配置](https://docs.cloud-init.io/en/latest/reference/datasources/nocloud.html) · [Netplan DHCP 标识配置](https://netplan.readthedocs.io/en/stable/netplan-yaml/#dhcp-identifier)

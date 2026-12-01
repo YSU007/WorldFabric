@@ -2639,3 +2639,16 @@
 | Known Limitations | 单 Windows 宿主，投票成员共享本地存储。 |
 | Risks | 三票物理压缩重叠时发生存储提交长尾。 |
 | Next Phase | 用相同构建与供给复测，并准备物理盘分离对照。 |
+
+### Phase 9 · Windows 原生 MMO 十分钟复跑通过
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 同一引擎源码分别通过 Windows MMO 与 Linux SLG 的原正式容量工况。 |
+| Code Changes | 合并 V3 MMO 与 V5 空间跟随 SLG 路径，保留各持久命名空间和运行选项。 |
+| Architecture Decisions | Windows 使用原生 NTFS 的三同步投票部署。Linux SLG 保留普通持久卷和空间跟随权威。 |
+| Test Results | 全库短竞态、Go vet、273 项工具测试和原生 etcd 定向回归通过。 [合并树输出](../benchmark/phase-9-composed-release-regression.txt) |
+| Benchmark Results | Windows MMO 十分钟完成 120/120 轮，输入与观察各 600,000 次，最慢 19.731572 Hz。Linux SLG 3/3 轮，最慢 19.511421 Hz。两组均无应用或 Tick 错误，已用两种方式验证。 [Windows 正式](../benchmark/phase-9-windows-native-mmo.md#同参数复跑通过) · [SLG 正式](../benchmark/phase-9-composed-mmo-slg.md#同源固定供给) |
+| Known Limitations | 两个正式窗口分别运行在单一物理宿主。Mac Btrfs 上同档 MMO 和 Windows 首轮亦保留未通过记录。 |
+| Risks | 部署环境需要持续容量和实际单域故障演练。 |
+| Next Phase | 在三个独立投票故障域验证任意物理宿主退出后继续写入。 |

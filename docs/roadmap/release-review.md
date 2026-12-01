@@ -6,7 +6,7 @@
 
 独立发布候选 `3075f41` 组合已验收的 MMO 与 SLG 代码路径，已通过原生持久恢复、真实 Worker 移交和全库短竞态。同一 Linux arm64 构建的标准 SLG 正式窗口通过，最慢 Worker 为 19.511421 Hz。100,000 实体 MMO 十分钟窗口完成全部供给，节拍与时隙未通过，最慢为 16.719725 Hz。两个结果已用两种方式验证。同引擎及发压的 NOCOW 组完成 118/120 轮，最慢 13.625068 Hz，未通过。 [候选及核验](../benchmark/phase-9-composed-mmo-slg.md)
 
-Windows 原生 NTFS 的三投票硬重启恢复和 MMO 小规模冒烟通过。100,000 实体首轮正式组最慢 18.269236 Hz，仍因应用错误、Tick 失败和时隙超标未通过。 [Windows 原生验收](../benchmark/phase-9-windows-native-mmo.md)
+Windows 原生 NTFS 通过三投票硬重启恢复及 100,000 实体 MMO 十分钟严格复跑。复跑完成 120/120 轮，无应用或 Tick 错误，最慢 Worker 为 19.731572 Hz。相同源码的 Linux arm64 构建通过正式 SLG 工况。两次 Windows 窗口的实际差异已归档。合并树与正式验收的 Go 源码和模块一致，并通过全库短竞态、静态检查、273 项工具测试及原生 etcd 定向回归。 [Windows 原生验收](../benchmark/phase-9-windows-native-mmo.md)
 
 同一 MMO 构建在普通卷的 150 ms 后端提交间隔组完成 74/120 轮，最慢 Worker 为 8.176813 Hz，记录 5 次 Tick 失败和 31 轮超时隙。第 8–10 分钟 Leader 后端提交 P99 落入 256–512 ms 桶。两组各运行一次，Leader 不同。发布保留默认间隔。 [提交间隔对照](../benchmark/phase-9-composed-mmo-slg.md#同一-mmo-构建的后端提交间隔对照)
 

@@ -4,6 +4,8 @@
 
 Chunk 模拟状态和地图数据各有持久键及版本。两条路径共用不可变的网格描述。首次创建任一状态可在同一事务初始化网格。移动边界、改派或恢复后，当前 Cell 读取同一 ChunkID 的既有模拟状态并继续其版本序列。
 
+[决策记录](../adr/0043-durable-chunk-simulation-ownership.md)
+
 ## Worker 接口
 
 使用现有 Mesh 内部凭据和当前所有者的 Worker 地址，按部署配置使用 HTTPS。服务端从自身成员身份取得 NodeID 和进程 Incarnation，并核对成员记录和当前分配。

@@ -24,7 +24,28 @@ def message_stream(output):
     return [json.loads(line.removeprefix(split.FRAME)) for line in output.getvalue().splitlines()]
 
 
+def clock_samples(anchor, *, all_wide=False):
+    result = []
+    for i in range(split_bot.CLOCK_PROBES):
+        sent = anchor + i * 500_000_000
+        received = sent + (300_000_000 if i == 0 or all_wide else 10 + i)
+        result.append([sent, sent + 1, received])
+    return result
+
+
 class MacBotTests(unittest.TestCase):
+    def test_clock_selection_requires_one_contained_interval_and_ordered_probes(self):
+        samples = clock_samples(10_000_000_000, all_wide=True)
+        self.assertIsNone(split_bot.clock_choice(samples))
+        sent, mac, _ = samples[2]
+        samples[2] = [sent, mac, mac + split_bot.MAX_CLOCK_SKEW_NS]
+        self.assertEqual(split_bot.clock_choice(samples), 2)
+        samples[2][2] += 1
+        self.assertIsNone(split_bot.clock_choice(samples))
+        samples[1], samples[2] = samples[2], samples[1]
+        with self.assertRaisesRegex(ValueError, "arrived out of order"):
+            split_bot.clock_choice(samples)
+
     def test_i_storage_requires_mac_bot_and_cannot_override_the_project_roots(self):
         root = PureWindowsPath("C:/Temp/dwe-native-mmo-formal-10k-t-edges-" + "a" * 32)
         args = SimpleNamespace(mode="formal-10k-t-edges", storage_on_i=True, windows_output=str(root),
@@ -60,6 +81,12 @@ class MacBotTests(unittest.TestCase):
             split.windows_invocation(args, capacity_ports())
 
     def test_windows_capacity_dispatch_keeps_offer_and_does_not_spawn_a_local_bot(self):
+        self.check_windows_capacity_dispatch(reject_clock=False)
+
+    def test_clock_rejection_completes_after_and_writes_window_evidence(self):
+        self.check_windows_capacity_dispatch(reject_clock=True)
+
+    def check_windows_capacity_dispatch(self, *, reject_clock):
         ports = capacity_ports()
         for mode, timeout in (("smoke-t-edges", 90), ("formal-10k-t-edges", 3000)):
             with self.subTest(mode=mode), TemporaryDirectory() as temp:
@@ -70,6 +97,7 @@ class MacBotTests(unittest.TestCase):
                 for executable in binaries.values():
                     executable.touch()
                 sampled = []
+                captured = []
                 worker = SimpleNamespace(pid=101)
                 old_start = split.WindowsWorkers.start
 
@@ -82,8 +110,8 @@ class MacBotTests(unittest.TestCase):
                     def launch_external(self, *_args):
                         pass
 
-                    def capture(self, *_args):
-                        pass
+                    def capture(self, _dest, phase):
+                        captured.append(phase)
 
                     def run_mac_bot(self, command, marker, budget, period_ms, _dest, result, log):
                         self.test.assertEqual(split_bot.portable_args(command),
@@ -92,7 +120,12 @@ class MacBotTests(unittest.TestCase):
                         self.test.assertEqual(sampled, [(marker, ["node-1", "node-6"])])
                         result.write(json.dumps({"workload": {"operations": {"input": {"attempts": 11, "errors": 7}}}}))
                         log.write("first input timeout")
-                        return 1, True
+                        return (0, False) if reject_clock else (1, True)
+
+                    def validate_bot_clock(self):
+                        self.test.assertEqual(captured, ["before", "after"])
+                        self.test.assertTrue((root / name / "capacity/mmo-8/bot-schedule.json").is_file())
+                        raise RuntimeError(f"{split_bot.CLOCK_ERROR} after workload")
 
                 harness = WindowsHarness(ports, SimpleNamespace(), StringIO())
                 harness.test = self
@@ -110,14 +143,21 @@ class MacBotTests(unittest.TestCase):
                       patch.object(capacity, "summarize_bot_schedule", return_value={"failures": []}),
                       patch.object(capacity, "write_worker_cadence", return_value={}),
                       patch.object(capacity.subprocess, "Popen") as windows_bot):
-                    with self.assertRaisesRegex(SystemExit, f"exceeded its {timeout}s process budget"):
+                    expected = "clock skew could not be bounded" if reject_clock else f"exceeded its {timeout}s process budget"
+                    with self.assertRaisesRegex(SystemExit, expected):
                         capacity.main(arm["argv"], prebuilt_binaries=binaries, worker_group=harness)
                     windows_bot.assert_not_called()
                 report = json.loads((root / name / "capacity/mmo-8/report.json").read_text())
-                self.assertIs(report["bot_process_timed_out"], True)
+                self.assertIs(report.get("bot_process_timed_out", False), not reject_clock)
                 self.assertEqual(report["workload"]["operations"]["input"], {"attempts": 11, "errors": 7})
 
     def test_fixed_bot_receipt_and_chunked_raw_results_reach_windows(self):
+        self.check_windows_bot_clock()
+
+    def test_exhausted_post_clock_preserves_raw_report_and_fails_gate(self):
+        self.check_windows_bot_clock(all_wide=True)
+
+    def check_windows_bot_clock(self, *, all_wide=False):
         ports = capacity_ports()
         with TemporaryDirectory() as temp:
             base = Path(temp)
@@ -138,14 +178,20 @@ class MacBotTests(unittest.TestCase):
             artifacts = split_bot.artifact_info(mac)
             receipt = {"pid": 81, "exit_code": 1, "timed_out": True, "argv": argv,
                        "marker_unix_ns": start, "artifacts": artifacts}
-            messages = deque([{"kind": "bot-clock-start", "mac_unix_ns": start},
+            messages = deque([{"kind": "bot-clock-ready"},
                               {"kind": "bot-window", "marker_unix_ns": start},
                               {"kind": "bot-result", "bot": receipt}])
             split_bot.send_artifacts(mac, artifacts, lambda **frame: messages.append(frame))
+            subs = {"before": clock_samples(start - 3_000_000_000),
+                    "after": clock_samples(start + 3_000_000_000, all_wide=all_wide)}
+            readings = [stamp for sent, _, received in subs["before"] for stamp in (sent, received)]
+            readings += [start + 20] + [stamp for sent, _, received in subs["after"] for stamp in (sent, received)]
 
             def receive(kind, **_options):
-                if kind == "bot-clock-done":
-                    return {"mac_unix_ns": time.time_ns()}
+                if kind == "bot-clock-sample":
+                    probe = message_stream(channel)[-1]
+                    phase, i = probe["phase"], probe["index"]
+                    return {"phase": phase, "index": i, "mac_unix_ns": subs[phase][i][1]}
                 frame = messages.popleft()
                 self.assertEqual(frame["kind"], kind)
                 return frame
@@ -162,7 +208,8 @@ class MacBotTests(unittest.TestCase):
                     kwargs["newline"] = "\r\n"
                 return open_path(path, mode, **kwargs)
 
-            with patch.object(Path, "open", windows_open):
+            with (patch.object(Path, "open", windows_open),
+                  patch.object(split.time, "time_ns", side_effect=readings)):
                 self.assertEqual(group.run_mac_bot(command, marker, 90, 2000, win, result, log), (1, True))
             self.assertEqual(marker.read_bytes(), f"{start}\n".encode("ascii"))
             self.assertEqual(result.getvalue(), report.decode())
@@ -173,10 +220,18 @@ class MacBotTests(unittest.TestCase):
                 "bot_config_sha256": split.file_digest(b'{"client_token":"fixture-token"}\n'),
                 "removed_fields": ["etcd_native_kv"],
             })
-            self.assertEqual(len(group.bot["clock"]), 2)
+            self.assertEqual(group.bot["clock_probes"], subs)
+            self.assertEqual(group.bot["clock"], [subs["before"][1], None if all_wide else subs["after"][1]])
             self.assertFalse(messages)
             self.assertEqual([frame["kind"] for frame in message_stream(channel)],
-                             ["bot-start", "bot-go", "bot-clock-end"])
+                             ["bot-start", *(["bot-clock-probe"] * 5), "bot-go",
+                              *(["bot-clock-probe"] * 5), "bot-clock-finish"])
+            self.assertEqual(message_stream(channel)[-1]["clock_index"], None if all_wide else 1)
+            if all_wide:
+                with self.assertRaisesRegex(RuntimeError, "clock skew could not be bounded.*after workload"):
+                    group.validate_bot_clock()
+            else:
+                group.validate_bot_clock()
             with self.assertRaisesRegex(ValueError, "does not match the fixed launch"):
                 group.run_mac_bot(command, marker, 90, 2000, win, result, log)
 
@@ -199,8 +254,11 @@ class MacBotTests(unittest.TestCase):
             _, arm = windows.plan("smoke-t-edges", base, worker_group=True, persistent_samplers=True)
             argv = split_bot.fixed_bot_args(arm["argv"], ports.worlds())
             message = {"bot-start": {"argv": argv, "timeout": 90, "process_sample_ms": 2000},
-                       "bot-go": {}, "bot-clock-end": {}}
-            mailbox = SimpleNamespace(receive=lambda key, **_options: message[key])
+                       "bot-go": {"clock_index": 1}, "bot-clock-finish": {"clock_index": 2}}
+            probes = deque({"phase": phase, "index": index} for phase in ("before", "after")
+                           for index in range(split_bot.CLOCK_PROBES))
+            mailbox = SimpleNamespace(receive=lambda key, **_options:
+                                      probes.popleft() if key == "bot-clock-probe" else message[key])
             (base / "bot").write_bytes(b"fixture")
             start = time.time_ns()
             markers = []
@@ -242,9 +300,15 @@ class MacBotTests(unittest.TestCase):
                 popen.assert_called_once()
             self.assertEqual(markers, [base / "workload-start"])
             frames = message_stream(channel)
-            self.assertEqual([msg["kind"] for msg in frames], ["bot-clock-start", "bot-window", "bot-result",
-                                                               "bot-artifact", "bot-artifact", "bot-clock-done"])
-            self.assertEqual(frames[1]["marker_unix_ns"], start)
+            self.assertEqual([msg["kind"] for msg in frames], ["bot-clock-ready", *(["bot-clock-sample"] * 5),
+                                                               "bot-window", "bot-result", "bot-artifact", "bot-artifact",
+                                                               *(["bot-clock-sample"] * 5)])
+            self.assertEqual(frames[6]["marker_unix_ns"], start)
+            self.assertEqual(group.bot["clock_probes"], {
+                phase: [frame["mac_unix_ns"] for frame in frames if frame.get("phase") == phase]
+                for phase in ("before", "after")})
+            self.assertEqual(group.bot["clock"], [group.bot["clock_probes"]["before"][1],
+                                                  group.bot["clock_probes"]["after"][2]])
             self.assertEqual(group.bot["receipt"]["exit_code"], 1)
             self.assertEqual(group.bot["receipt"]["pid"], 9001)
             self.assertEqual(group.config.read_bytes(), shared)
@@ -306,13 +370,16 @@ class MacBotTests(unittest.TestCase):
             ports = capacity_ports()
             receipt = {"argv": split_bot.fixed_bot_args(arm["argv"], ports.worlds()), "marker_unix_ns": start,
                        "pid": 90, "exit_code": 1, "timed_out": False, "artifacts": split_bot.artifact_info(mac)}
-            clocks = [start - 20, end + 20]
+            probes = {"before": clock_samples(start - 3_000_000_000), "after": clock_samples(end + 20)}
+            selected = [samples[1] for samples in probes.values()]
+            clocks = [sample[1] for sample in selected]
             helper = windows.sha(Path(split_bot.__file__))
             left = {"ports": ports.numbers, "bot_tool_sha256": helper,
                     "phases": {"before": {"workers": {"node-0": {"pid": 91}}}},
-                    "mac_bot": {"binary_sha256": windows.sha(binary), "receipt": receipt, "clock": clocks}}
+                    "mac_bot": {"binary_sha256": windows.sha(binary), "receipt": receipt, "clock": clocks,
+                                "clock_probes": {phase: [sample[1] for sample in rows] for phase, rows in probes.items()}}}
             right = {"bot_tool_sha256": helper,
-                     "mac_bot": {"receipt": receipt, "clock": [[at - 1, at, at + 1] for at in clocks],
+                     "mac_bot": {"receipt": receipt, "clock": selected.copy(), "clock_probes": probes,
                                  "marker_relay_ns": start + 20}}
 
             def verify():
@@ -339,7 +406,15 @@ class MacBotTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "did not preserve"):
                 verify()
             (case / "report.json").write_text(json.dumps(raw))
-            right["mac_bot"]["clock"][0][2] += split_bot.MAX_CLOCK_SKEW_NS + 1
+            left["mac_bot"]["clock_probes"]["before"][0] += 1
+            with self.assertRaisesRegex(ValueError, "clock probes or selection differ"):
+                verify()
+            left["mac_bot"]["clock_probes"]["before"][0] -= 1
+            right["mac_bot"]["clock"][0] = probes["before"][2]
+            with self.assertRaisesRegex(ValueError, "clock probes or selection differ"):
+                verify()
+            right["mac_bot"]["clock"][0] = selected[0]
+            right["mac_bot"]["clock_probes"]["before"] = clock_samples(start - 3_000_000_000, all_wide=True)
             with self.assertRaisesRegex(ValueError, "clock skew could not be bounded"):
                 verify()
 

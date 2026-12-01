@@ -346,6 +346,40 @@ class ForwardedWorker:
         return 1 if self.mailbox.closed.is_set() else None
 
 
+def clock_probe_frames(receive, output, phase, samples):
+    deadline = time.monotonic() + split_bot.CLOCK_PROBE_SECONDS
+    for index in range(split_bot.CLOCK_PROBES):
+        sent = time.time_ns()
+        send(output, kind="bot-clock-probe", phase=phase, index=index)
+        reply = receive("bot-clock-sample", deadline=deadline)
+        received = time.time_ns()
+        if (reply.get("phase") != phase or type(reply.get("index")) is not int or reply["index"] != index):
+            raise ValueError("unexpected Bot clock sample")
+        samples.append([sent, reply["mac_unix_ns"], received])
+
+
+def answer_clock_probes(mailbox, channel, check, phase, stamps):
+    deadline = time.monotonic() + split_bot.CLOCK_PROBE_SECONDS
+    for index in range(split_bot.CLOCK_PROBES):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise RuntimeError("Bot clock probe deadline expired")
+        request = mailbox.receive("bot-clock-probe", timeout=remaining, check=check)
+        if (request.get("phase") != phase or type(request.get("index")) is not int or
+                request["index"] != index):
+            raise ValueError("unexpected Bot clock probe")
+        stamps.append(time.time_ns())
+        send(channel, kind="bot-clock-sample", phase=phase, index=index, mac_unix_ns=stamps[-1])
+
+
+def selected_probe(samples, choice):
+    if choice is None:
+        return None
+    if type(choice) is not int or not 0 <= choice < len(samples):
+        raise ValueError("invalid Bot clock sample selection")
+    return samples[choice]
+
+
 class WindowsWorkers:
     def __init__(self, ports, mailbox, output, *, etcd_native_kv=False):
         self.ports, self.mailbox, self.output = ports, mailbox, output
@@ -430,18 +464,24 @@ class WindowsWorkers:
             _, proof = native_kv_bot_mesh(self.config.read_bytes(), self.config_sha)
             mesh_view["mesh_view"] = proof
         argv = split_bot.portable_args(command)
-        deadline = time.monotonic() + timeout + 12
+        process_deadline = time.monotonic() + timeout + 12
 
-        def receive(kind):
-            remaining = deadline - time.monotonic()
+        def receive(kind, *, deadline=process_deadline):
+            remaining = min(deadline, process_deadline) - time.monotonic()
             if remaining <= 0:
                 raise RuntimeError("Mac Bot control result exceeded its process/evidence budget")
             return self.mailbox.receive(kind, timeout=remaining, check=self.check)
 
-        sent = time.time_ns()
+        before, after = [], []
+        self.bot = {"clock": [None, None], "clock_probes": {"before": before, "after": after}}
         send(self.output, kind="bot-start", argv=argv, timeout=timeout, process_sample_ms=process_ms)
-        first = split_bot.clock_bounds(sent, receive("bot-clock-start")["mac_unix_ns"], time.time_ns())
-        send(self.output, kind="bot-go")
+        receive("bot-clock-ready")
+        clock_probe_frames(receive, self.output, "before", before)
+        first = split_bot.clock_choice(before)
+        self.bot["clock"][0] = selected_probe(before, first)
+        send(self.output, kind="bot-go", clock_index=first)
+        if first is None:
+            raise RuntimeError(f"{split_bot.CLOCK_ERROR} before workload")
         start = receive("bot-window")["marker_unix_ns"]
         if start is not None and (type(start) is not int or not 0 < start < 1 << 63):
             raise ValueError("invalid relayed Mac Bot marker")
@@ -452,13 +492,18 @@ class WindowsWorkers:
         relay_ns = time.time_ns()
         receipt = split_bot.validate_receipt(receive("bot-result")["bot"], argv, start)
         split_bot.receive_artifacts(dest, receipt["artifacts"], receive)
-        sent = time.time_ns()
-        send(self.output, kind="bot-clock-end")
-        last = split_bot.clock_bounds(sent, receive("bot-clock-done")["mac_unix_ns"], time.time_ns())
-        self.bot = {"receipt": receipt, "clock": [first, last], "marker_relay_ns": relay_ns, **mesh_view}
         result.write((dest / split_bot.ARTIFACTS[0]).read_text(encoding="utf-8"))
         log.write((dest / split_bot.ARTIFACTS[1]).read_text(encoding="utf-8"))
+        self.bot.update(receipt=receipt, marker_relay_ns=relay_ns, **mesh_view)
+        clock_probe_frames(receive, self.output, "after", after)
+        last = split_bot.clock_choice(after)
+        self.bot["clock"][1] = selected_probe(after, last)
+        send(self.output, kind="bot-clock-finish", clock_index=last)
         return receipt["exit_code"], receipt["timed_out"]
+
+    def validate_bot_clock(self):
+        if self.bot["clock"][1] is None:
+            raise RuntimeError(f"{split_bot.CLOCK_ERROR} after workload")
 
     def finish(self, output, status, sampler_counts, mode, *, mac_bot_guard_hints16k=False):
         windows.write(output / WINDOWS_MANIFEST, {
@@ -611,9 +656,14 @@ class MacWorkers:
                 file.write(projected)
             mesh_view["mesh_view"] = proof
         command = split_bot.local_command(binary, message["argv"], bot_config, marker, self.ports.worlds())
-        first = time.time_ns()
-        send(channel, kind="bot-clock-start", mac_unix_ns=first)
-        mailbox.receive("bot-go", timeout=10, check=check)
+        before, after = [], []
+        self.bot = {"clock": [None, None], "clock_probes": {"before": before, "after": after}}
+        send(channel, kind="bot-clock-ready")
+        answer_clock_probes(mailbox, channel, check, "before", before)
+        choice = mailbox.receive("bot-go", timeout=10, check=check)["clock_index"]
+        self.bot["clock"][0] = selected_probe(before, choice)
+        if choice is None:
+            raise RuntimeError(f"{split_bot.CLOCK_ERROR} before workload")
         marker_ns = None
 
         def observe_marker():
@@ -649,10 +699,10 @@ class MacWorkers:
                    "exit_code": status, "timed_out": timed_out, "artifacts": artifacts}
         send(channel, kind="bot-result", bot=receipt)
         split_bot.send_artifacts(self.output, artifacts, lambda **frame: send(channel, **frame))
-        mailbox.receive("bot-clock-end", timeout=10, check=check)
-        last = time.time_ns()
-        self.bot = {"receipt": receipt, "clock": [first, last], "binary_sha256": windows.sha(binary), **mesh_view}
-        send(channel, kind="bot-clock-done", mac_unix_ns=last)
+        self.bot.update(receipt=receipt, binary_sha256=windows.sha(binary), **mesh_view)
+        answer_clock_probes(mailbox, channel, check, "after", after)
+        choice = mailbox.receive("bot-clock-finish", timeout=10, check=check)["clock_index"]
+        self.bot["clock"][1] = selected_probe(after, choice)
 
     def acknowledge_capture(self, state, tunnels, output):
         self.capture(state, tunnels)
@@ -1099,8 +1149,19 @@ def verify_mac_bot(mac_root, case, mac, win, mode, *, mac_bot_guard_hints16k=Fal
                 "Windows report did not preserve the native Mac Bot report")
     wal.require(split_bot.artifact_info(mac_root) == split_bot.artifact_info(case) == receipt["artifacts"],
                 "Mac Bot raw report or stderr did not reach Windows unchanged")
-    first, last = [split_bot.clock_bounds(*window) for window in relayed["clock"]]
-    wal.require(native["clock"] == [first[1], last[1]] and first[1] <= start < end <= last[1] and
+    phases = ("before", "after")
+    samples = relayed["clock_probes"]
+    native_stamps = native["clock_probes"]
+    wal.require(samples.keys() == native_stamps.keys() == set(phases), "incomplete Bot clock samples")
+    choices = [split_bot.clock_choice(samples[phase]) for phase in phases]
+    wal.require(None not in choices, split_bot.CLOCK_ERROR)
+    first, last = [split_bot.clock_bounds(*samples[phase][index])
+                   for phase, index in zip(phases, choices, strict=True)]
+    wal.require(relayed["clock"] == [first, last] and native["clock"] == [first[1], last[1]] and
+                all(native_stamps[phase] == [sample[1] for sample in samples[phase]] for phase in phases),
+                "Mac and Windows Bot clock probes or selection differ")
+    wal.require(samples["before"][-1][1] <= start < end <= samples["after"][0][1] and
+                samples["before"][-1][2] <= relayed["marker_relay_ns"] <= samples["after"][0][0] and
                 start - split_bot.MAX_CLOCK_SKEW_NS <= relayed["marker_relay_ns"] <= end,
                 "Mac Bot workload clock or relayed marker differs")
     windows_sampling = wal.read(case / "resource-observation.json")
@@ -1130,6 +1191,7 @@ def verify_mac_bot(mac_root, case, mac, win, mode, *, mac_bot_guard_hints16k=Fal
                 all(left < right for left, right in zip(mids, mids[1:])) and (mids[-1] - mids[0]) * 5 >= (end - start) * 4,
                 "Mac Bot process sample coverage below 80%")
     return {"pid": receipt["pid"], "binary_sha256": native["binary_sha256"], "clock": relayed["clock"],
+            "clock_probes": samples,
             "marker_unix_ns": start, "process_samples": len(mids), "exit_code": receipt["exit_code"],
             **mesh_view,
             "evidence_sha256": {name: windows.sha(mac_root / name) for name in (

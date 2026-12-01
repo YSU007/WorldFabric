@@ -8,6 +8,9 @@ PORTABLE_PATHS = {"-mesh": "<mesh>", "-workload-start-file": "<workload-start>"}
 CHUNK_BYTES = 24 << 10
 ARTIFACT_BYTES = 1 << 20
 MAX_CLOCK_SKEW_NS = 250_000_000
+CLOCK_PROBES = 5
+CLOCK_PROBE_SECONDS = 5
+CLOCK_ERROR = "Mac/Windows Bot clock skew could not be bounded within 250 ms"
 ARTIFACTS = ("bot-report.raw.json", "bot-stderr.raw.txt")
 
 
@@ -64,10 +67,33 @@ def read_marker(marker):
 
 
 def clock_bounds(sent, remote, received):
-    if (any(type(stamp) is not int or not 0 < stamp < 1 << 63 for stamp in (sent, remote, received))
-            or sent > received or max(abs(remote - sent), abs(remote - received)) > MAX_CLOCK_SKEW_NS):
-        raise ValueError("Mac/Windows Bot clock skew could not be bounded within 250 ms")
+    if (not all(clock_stamp(stamp) for stamp in (sent, remote, received)) or sent >= received or
+            max(abs(remote - sent), abs(remote - received)) > MAX_CLOCK_SKEW_NS):
+        raise ValueError(CLOCK_ERROR)
     return [sent, remote, received]
+
+
+def clock_stamp(value):
+    return type(value) is int and 0 < value < 1 << 63
+
+
+def clock_choice(samples):
+    """Pick one independently valid interval, retaining all original probes."""
+    if type(samples) is not list or len(samples) != CLOCK_PROBES:
+        raise ValueError("incomplete Bot clock samples")
+    best = None
+    previous_local, previous_remote = 0, 0
+    for i, probe in enumerate(samples):
+        if type(probe) is not list or len(probe) != 3 or not all(clock_stamp(stamp) for stamp in probe):
+            raise ValueError("invalid Bot clock sample")
+        sent, remote, received = probe
+        if not previous_local <= sent < received or not previous_remote < remote:
+            raise ValueError("Bot clock samples arrived out of order")
+        previous_local, previous_remote = received, remote
+        if max(abs(remote - sent), abs(remote - received)) <= MAX_CLOCK_SKEW_NS:
+            if best is None or received - sent < samples[best][2] - samples[best][0]:
+                best = i
+    return best
 
 
 def artifact_info(directory):

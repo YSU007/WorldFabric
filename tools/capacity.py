@@ -691,6 +691,8 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
         if profile_issue:
             profile_path = dest / f"worker-{args.profile_worker}-cpu-profile.json"
             raise RuntimeError(f"Worker CPU profile unavailable ({profile_issue}), see {profile_path}")
+        if worker_group is not None and getattr(worker_group, "runs_mac_bot", False):
+            worker_group.validate_bot_clock()
         print(f"{name}: {dest / 'report.json'}", flush=True)
 
 

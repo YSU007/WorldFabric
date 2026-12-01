@@ -40,4 +40,4 @@ python3 -B tools/capacity_scaling.py run --source "$PWD" --etcd "$dwe_etcd" \
 python3 -B tools/capacity_scaling.py verify "$dwe_out"
 ```
 
-此记录覆盖每组一次 20 Hz 运行。10 Hz 与 30 Hz 的首尾规模见[节拍对照](phase-9-durable-scaling-rates.md)。百万实体和物理多机扩展单独验收。
+此记录覆盖每组一次 20 Hz 运行。10 Hz 与 30 Hz 已分别覆盖 1、2、4、8 Worker，两批使用各自记录的构建。百万实体和物理多机扩展单独验收。 [节拍对照](phase-9-durable-scaling-rates.md)

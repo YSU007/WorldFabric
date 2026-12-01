@@ -2544,3 +2544,16 @@
 | Known Limitations | 容量证据绑定研究构建和本机物理故障域。正式窗口没有触发重试。 |
 | Risks | 物理部署的存储尾部、LAN、法定人数和可用入口各需验证。 |
 | Next Phase | 主线 `8c53f0a` 已在本机复跑通过。物理部署容量和整机失效继续验收。 [主线复测](../benchmark/phase-9-event-ready-batch.md#主线同供给复测) |
+
+### Phase 9 · 补齐持久容量节拍矩阵
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 主线补测两种 Profile 在 10、30 Hz 的 2、4 Worker 组合。 |
+| Code Changes | 归档原命令、固定供给、存储布局、二进制和原始计数摘要。 |
+| Architecture Decisions | 沿用三投票同步写入和普通持久卷。每个 Profile 与节拍组合保持等负载。 |
+| Test Results | 八组独立世界的验收器及计数复算均通过。所有试验卷已回收。 |
+| Benchmark Results | MMO 各完成 24/24 轮，SLG 各完成 3/3 轮。应用错误、Tick 失败和超时隙均为零。数据已用两种方式验证。 [分组实测](../benchmark/phase-9-durable-scaling-rates.md#主线中间规模补测) |
+| Known Limitations | 这一批使用单物理宿主与当前构建，历史首尾规模使用各自记录的构建。 |
+| Risks | 增加工作集和跨物理主机后，仍需分别验证活跃链路和存储时延。 |
+| Next Phase | 以同一候选构建复核两条已通过的高容量路径，验证入口与故障组一起停止后的持续提交。 |

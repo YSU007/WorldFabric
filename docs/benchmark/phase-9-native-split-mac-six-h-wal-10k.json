@@ -496,6 +496,61 @@
     "host-storage.jsonl": "51abbcaaad59042304c2a21e3320ef6aa1aa036355449a3dfaf82743580156a9",
     "storage-comparison.json": "c03deb1707f7474061b429301ddddd4b86ed7b9c4d7db671c7c11d163ed07207",
     "split-verified.json": "07aacd0d45894e5706a3d2086454c96dc3a65f9c8d850f0e4ef05806d83fa2c3",
-    "independent-mac-bot-recomputation.json": "5249091e284d664f5d8df51081d73f158307ed3829f601bc96650a477fc6649a"
+    "independent-mac-bot-recomputation.json": "5249091e284d664f5d8df51081d73f158307ed3829f601bc96650a477fc6649a",
+    "compaction-overlap.json": "2241ad8ca6440e6562b2443fd291003fdee57573c2f5f8eba16e38b6f3e55ff8"
+  },
+  "physical_compaction_overlap": {
+    "leader": "capacity-1",
+    "mac_minus_windows_clock_interval_ns": [
+      126436400,
+      152569800
+    ],
+    "robust_overlap": {
+      "overrun_sequences": 15,
+      "first_round_starts_in_compaction": 15,
+      "first_round_inputs_entirely_in_compaction": 12,
+      "first_400s_slot_counts": {
+        "overruns_in_compaction": 19,
+        "all_in_compaction": 32,
+        "overruns_outside_compaction": 2,
+        "all_outside_compaction": 48
+      }
+    },
+    "etcd_completions_and_triggers": {
+      "starting auto periodic compaction": 20,
+      "finished scheduled compaction": 19
+    },
+    "metrics": {
+      "active": {
+        "included_consecutive_samples": 135,
+        "apply_txn": {
+          "count": 45539,
+          "weighted_mean_ms": "3.402690726629738356134302466"
+        },
+        "wal_fsync": {
+          "count": 40274,
+          "weighted_mean_ms": "1.356878452599700551224114814"
+        },
+        "backend_commit": {
+          "count": 15128,
+          "weighted_mean_ms": "10.98575107086213709677419355"
+        }
+      },
+      "inactive": {
+        "included_consecutive_samples": 118,
+        "apply_txn": {
+          "count": 45337,
+          "weighted_mean_ms": "1.260004543750241215784017469"
+        },
+        "wal_fsync": {
+          "count": 40407,
+          "weighted_mean_ms": "1.361446771598961566065285718"
+        },
+        "backend_commit": {
+          "count": 2007,
+          "weighted_mean_ms": "19.08497518684604882909815645"
+        }
+      }
+    }
   }
 }

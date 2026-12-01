@@ -14,6 +14,8 @@ Windows 原生 NTFS 通过三投票硬重启恢复及 100,000 实体 MMO 十分�
 
 同一 6+2 方案把 Bot 移至 Mac 后完成 119/120 轮，输入错误从 6,672 次降至 280 次。最慢 Worker 为 16.964203 Hz，仍低于 18 Hz。首分钟记录 WAL 盘写入尖峰。计数及节拍已用两种方式验证。 [Mac Bot 正式窗口](../benchmark/phase-9-native-split-mac-six-mac-bot-10k.json)
 
+将同步 WAL 移至独立 H 盘后，扩展档八个 Worker 均达到 18 Hz，最低为 18.056283 Hz。固定供给完成 118/120 轮，记录 256 次输入错误。严格窗口仍未通过。15 段连续超时隙的首轮与后台压缩区间重叠。数据已用两种方式验证。 [H 盘正式窗口](../benchmark/phase-9-native-split-mac-six-h-wal-10k.json)
+
 容器故障域的三组轮换严格通过。每次均从两个存活投票成员独立核对已确认回执和新写入。任意物理宿主退出后的持续写入验收需要第三个独立存储投票故障域。 [容器三组证据](../benchmark/phase-9-container-host-loss.md)
 
 同一 MMO 构建在普通卷的 150 ms 后端提交间隔组完成 74/120 轮，最慢 Worker 为 8.176813 Hz，记录 5 次 Tick 失败和 31 轮超时隙。第 8–10 分钟 Leader 后端提交 P99 落入 256–512 ms 桶。两组各运行一次，Leader 不同。发布保留默认间隔。 [提交间隔对照](../benchmark/phase-9-composed-mmo-slg.md#同一-mmo-构建的后端提交间隔对照)

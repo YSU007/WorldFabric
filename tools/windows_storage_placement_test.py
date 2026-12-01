@@ -14,6 +14,7 @@ import windows_storage_placement as placement
 
 I_ROOT = PureWindowsPath("I:/dwe-native-mmo-backend-abc123")
 C_ROOT = PureWindowsPath("C:/Users/lab/AppData/Local/Temp/dwe-trial")
+SWAP_ROOT = C_ROOT.with_name("dwe-native-mmo-formal-10k-t-edges-" + "a" * 32)
 MEMBERS = ("capacity-0", "capacity-1", "capacity-2")
 
 
@@ -131,21 +132,33 @@ class SeparateBackendTest(unittest.TestCase):
             self.assertEqual(list(i_backend.iterdir()), [])
 
     def test_verifier_requires_both_matching_physical_snapshots_and_keeps_wal_on_c(self):
-        name, arm = native.plan("smoke", C_ROOT)
+        self.check_storage_evidence(swapped=False)
+
+    def test_verifier_reverses_all_three_voters_and_rejects_mislabeled_or_changed_drives(self):
+        self.check_storage_evidence(swapped=True)
+
+    def check_storage_evidence(self, *, swapped):
+        root = SWAP_ROOT if swapped else C_ROOT
+        if swapped:
+            name, arm = native.plan("formal-10k-t-edges", root, worker_group=True, persistent_samplers=True,
+                                    swap_storage_drives=True)
+        else:
+            name, arm = native.plan("smoke", root)
         argv = arm["argv"]
-        wal_root = C_ROOT / name / "wal-root"
-        work_root = wal_root.with_name("backend-root")
+        wal_root = placement.swapped_wal_root(root) if swapped else root / name / "wal-root"
+        work_root = root / name / "backend-root"
+        data_root = work_root if swapped else I_ROOT
         layout = {"wal_root": str(wal_root), "configured_members": []}
         membership = {"members": {}}
         proof = placement_evidence()
         storage = {"system": "Windows", "machine": "AMD64", "placement": proof,
-                   "backend": proof["volumes"]["I:"], "wal": proof["volumes"]["C:"], "members": {}}
+                   "backend": proof["volumes"][data_root.drive], "wal": proof["volumes"][wal_root.drive], "members": {}}
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
-            case = output / "capacity" / "mmo-2"
+            case = output / "capacity" / f"mmo-{arm['workers']}"
             case.mkdir(parents=True)
             for index, member in enumerate(MEMBERS):
-                db_parent, wal_parent = I_ROOT / "temp" / member, wal_root / "temp" / member
+                db_parent, wal_parent = data_root / "temp" / member, wal_root / "temp" / member
                 client, peer = f"http://127.0.0.1:{5000+index}", f"http://127.0.0.1:{6000+index}"
                 layout["configured_members"].append({"name": member, "client": client, "peer": peer})
                 membership["members"][member] = {
@@ -153,29 +166,43 @@ class SeparateBackendTest(unittest.TestCase):
                     "etcd_version": "3.7.1", "etcd_git_sha": "5e7fd0d",
                 }
                 storage["members"][member] = {
-                    "db": {"path": str(db_parent / "member" / "snap" / "db"), "device": 701, "inode": index + 1, "size": 512},
-                    "wal": [{"path": str(wal_parent / "fresh.wal"), "device": 304, "inode": index + 1, "size": 128}],
+                    "db": {"path": str(db_parent / "member" / "snap" / "db"), "device": storage["backend"]["device"],
+                           "inode": index + 1, "size": 512},
+                    "wal": [{"path": str(wal_parent / "fresh.wal"), "device": storage["wal"]["device"],
+                             "inode": index + 1, "size": 128}],
                 }
-                command = [str(C_ROOT / "bin" / "etcd.exe"), "--listen-client-urls", client,
+                command = [str(root / "bin" / "etcd.exe"), "--listen-client-urls", client,
                            "--listen-peer-urls", peer, "--auto-compaction-mode", "periodic",
                            "--auto-compaction-retention", "30s", "--quota-backend-bytes", "6442450944"]
                 (case / f"etcd-{member}.log").write_text(json.dumps({"msg": "Running: ", "args": command}) + "\n")
             native.write(case / "report.json", {"git_commit": native.COMMIT, "git_modified": False,
                                                 "go_version": "go1.27.1", "gomaxprocs": 4})
-            native.write(output / "launch-environment.json", {"backend_root": str(I_ROOT), "work_root": str(work_root),
-                                                              "gomaxprocs": "4", "etcd_overrides": []})
-            native.write(output / "cleaned-storage.json", [str(work_root), str(wal_root), str(I_ROOT)])
+            environment = {"backend_root": str(data_root), "gomaxprocs": "4", "etcd_overrides": []}
+            cleanup = [str(work_root), str(wal_root)]
+            if not swapped:
+                environment["work_root"] = str(work_root)
+                cleanup.append(str(data_root))
+            native.write(output / "launch-environment.json", environment)
+            native.write(output / "cleaned-storage.json", cleanup)
             native.write(output / "storage-layout.json", storage)
             native.write(output / "storage-layout-after.json", storage)
             args = (output, argv, argv, layout, membership, {"commit": native.COMMIT})
-            native.check_native_storage(*args, separate_backend=True)
+            options = {"swap_storage_drives": swapped, "separate_backend": not swapped}
+            native.check_native_storage(*args, **options)
             with self.assertRaisesRegex(ValueError, "separate backend"):
                 native.check_native_storage(*args)
             changed = deepcopy(storage)
-            changed["members"]["capacity-0"]["wal"][0]["device"] = 701
+            changed["members"]["capacity-0"]["wal"][0]["device"] = storage["backend"]["device"]
             (output / "storage-layout-after.json").write_text(json.dumps(changed))
             with self.assertRaisesRegex(ValueError, "missing or shared NTFS"):
-                native.check_native_storage(*args, separate_backend=True)
+                native.check_native_storage(*args, **options)
+            if swapped:
+                changed = deepcopy(storage)
+                changed["placement"]["disks"]["I:"]["disk_number"] = 9
+                for filename in ("storage-layout.json", "storage-layout-after.json"):
+                    (output / filename).write_text(json.dumps(changed))
+                with self.assertRaisesRegex(ValueError, "C: disk 3 and I: disk 0"):
+                    native.check_native_storage(*args, **options)
 
 
 if __name__ == "__main__":

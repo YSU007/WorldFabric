@@ -527,6 +527,13 @@ def ssh_options(args):
             "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2", "-i", str(key)]
 
 
+def validate_drive_swap(ports, output, backend_root):
+    wal.require(ports.worker_placement == MAC_SIX and ports.t_edges and ports.persistent_samplers,
+                "swapped storage requires mac-six, T-edge mode and persistent samplers")
+    wal.require(backend_root is None, "swapped WAL and a separate backend cannot be combined")
+    windows.placement.swapped_wal_root(output)
+
+
 def windows_invocation(args, ports):
     def literal(value):
         if not value or any(char in value for char in "\r\n\0"):
@@ -548,6 +555,9 @@ def windows_invocation(args, ports):
         command.append("--persistent-samplers")
     if args.windows_backend_root:
         command.extend(("--backend-root", args.windows_backend_root))
+    if getattr(args, "swap_storage_drives", False):
+        validate_drive_swap(ports, args.windows_output, args.windows_backend_root)
+        command.append("--swap-storage-drives")
     powershell = "& " + " ".join(literal(value) for value in command) + "; exit $LASTEXITCODE"
     return ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand",
             b64encode(powershell.encode("utf-16-le")).decode()]
@@ -589,11 +599,15 @@ def windows_run(args):
     root = args.output.resolve()
     if os.path.lexists(args.output):
         raise ValueError("use a fresh Windows evidence path")
+    swap = getattr(args, "swap_storage_drives", False)
+    if swap:
+        validate_drive_swap(ports, root, args.backend_root)
     group = WindowsWorkers(ports, Mailbox(sys.stdin), sys.stdout)
     value = 1
     try:
         value = windows.run(args.mode, root, args.worldd, args.bot, args.etcd_zip, args.backend_root,
-                            worker_group=group, persistent_samplers=ports.persistent_samplers)
+                            worker_group=group, persistent_samplers=ports.persistent_samplers,
+                            **({"swap_storage_drives": True} if swap else {}))
     except (HTTPException, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         print(error, file=sys.stderr)
     finally:
@@ -619,6 +633,9 @@ def mac_run(args):
         raise ValueError("start the Windows fixture from a native Darwin arm64 host")
     ports = Ports(tuple(int(address.rsplit(":", 1)[1]) for address in capacity.addresses(PORT_COUNT)),
                   args.worker_placement, args.persistent_samplers, args.mode in windows.T_EDGE_MODES)
+    swap = getattr(args, "swap_storage_drives", False)
+    if swap:
+        validate_drive_swap(ports, args.windows_output, args.windows_backend_root)
     output = args.output.resolve()
     output.mkdir(mode=0o700)
     binary = output / "worldd"
@@ -679,6 +696,7 @@ def mac_run(args):
                 **({COUNTS_FIELD: done.get(COUNTS_FIELD)} if ports.persistent_samplers else {}),
                 "windows_output": args.windows_output, "mode": args.mode, "capacity_exit": status,
                 "windows_backend_split": args.windows_backend_root is not None,
+                **({"swap_storage_drives": True} if swap else {}),
                 "phases": group.phases, "worldd_sha256": windows.sha(binary), "commit": windows.COMMIT,
                 "tool_sha256": windows.sha(Path(__file__)), "forwarding": forwards,
                 "cleanup": {f"node-{i}": worker.poll() for i, worker in group.workers.items()},
@@ -795,7 +813,7 @@ def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_
     if worker_placement == MAC_SIX:
         verify_windows_process_identities(case / "resource-samples.jsonl", targets)
     saved = wal.read(arm / "command.json")
-    reported_root = PureWindowsPath(saved[saved.index("--etcd-wal-root") + 1]).parent.parent
+    reported_root = PureWindowsPath(saved[saved.index("--output") + 1]).parent.parent
     status = int((arm / "capacity.exit").read_text())
     wal.require(reported_root == PureWindowsPath(mac["windows_output"]) and
                 status == mac["capacity_exit"] == win["capacity_exit"],
@@ -829,6 +847,9 @@ def verify(args):
         mac, win = wal.read(mac_root / MAC_MANIFEST), wal.read(windows_root / WINDOWS_MANIFEST)
         mode = mac["mode"]
         wal.require(mode in MODES and type(mac["windows_backend_split"]) is bool, "invalid split mode")
+        swap = getattr(args, "swap_storage_drives", False)
+        wal.require(mac.get("swap_storage_drives", False) is swap,
+                    "captured storage drive selection differs from the verifier")
         selected = getattr(args, "mode", None)
         wal.require(selected == mode or (selected is None and mode not in windows.T_EDGE_MODES),
                     "captured mode differs from the explicitly selected verifier mode")
@@ -838,13 +859,19 @@ def verify(args):
         persistent_samplers = args.persistent_samplers
         wal.require(mac.get("persistent_samplers", False) is win.get("persistent_samplers", False) is persistent_samplers,
                     "Mac and Windows sampler transport differs from the verifier selection")
+        if swap:
+            wal.require(not mac["windows_backend_split"], "swapped WAL and a separate backend cannot be combined")
+            ports = Ports(tuple(mac["ports"]), args.worker_placement, persistent_samplers, mode in windows.T_EDGE_MODES)
+            validate_drive_swap(ports, mac["windows_output"], None)
+            result["swap_storage_drives"] = True
         result["persistent_samplers"] = persistent_samplers
         result["placement"] = verify_placement(mac_root, windows_root, mac, win, args.worker_placement,
                                                t_edges=mode in windows.T_EDGE_MODES)
         storage_result = args.output.with_name(args.output.stem + "-windows-gates.json")
         native_status = windows.verify(mode, windows_root, storage_result,
                                        separate_backend=mac["windows_backend_split"], worker_group=True,
-                                       persistent_samplers=persistent_samplers)
+                                       persistent_samplers=persistent_samplers,
+                                       **({"swap_storage_drives": True} if swap else {}))
         windows_gates = wal.read(storage_result)
         if native_status:
             result["issues"].extend(windows_gates["issues"])
@@ -895,6 +922,8 @@ def main(argv=None):
                                 help="fixed physical Worker assignment (mac-six requires a T-edge mode)")
         subcommand.add_argument("--persistent-samplers", action="store_true",
                                 help="reuse HTTP connections in the two Windows workload metrics samplers")
+        subcommand.add_argument("--swap-storage-drives", action="store_true",
+                                help="use I:/ for WAL and C:/ for backend in the scoped mac-six T-edge fixture")
     args = parser.parse_args(argv)
     return {"run": mac_run, "verify": verify, "windows": windows_run}[args.action](args)
 

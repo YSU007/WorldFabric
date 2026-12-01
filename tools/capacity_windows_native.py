@@ -61,11 +61,12 @@ def write(path, payload):
         stream.write("\n")
 
 
-def plan(mode, output, *, worker_group=False, persistent_samplers=False):
+def plan(mode, output, *, worker_group=False, persistent_samplers=False, swap_storage_drives=False):
     t_edges = mode in T_EDGE_MODES
     wal.require(mode in MODES or t_edges, "unknown Windows MMO capacity mode")
     if t_edges:
         wal.require(worker_group and persistent_samplers, "T edges require the two-host persistent fixture")
+    wal.require(not swap_storage_drives or t_edges, "swapped storage requires a T-edge mode")
     parser = argparse.ArgumentParser()
     scaling.offer_arguments(parser)
     options = """
@@ -105,7 +106,8 @@ def plan(mode, output, *, worker_group=False, persistent_samplers=False):
         argv.append("--persistent-samplers")
         arm["persistent_samplers"] = True
     argv[argv.index("--output") + 1] = str(output / name / "capacity")
-    argv[argv.index("--etcd-wal-root") + 1] = str(output / name / "wal-root")
+    wal_root = placement.swapped_wal_root(output) if swap_storage_drives else output / name / "wal-root"
+    argv[argv.index("--etcd-wal-root") + 1] = str(wal_root)
     return name, arm
 
 
@@ -248,17 +250,18 @@ def private_output(root):
     return sid
 
 
-def observe_placement(disks, output, backend, sid):
+def observe_placement(disks, output, secondary, sid):
     placement.require_real_directory(output)
-    placement.require_real_directory(backend)
-    volumes = {"C:": windows_volume(output), "I:": windows_volume(backend)}
+    placement.require_real_directory(secondary)
+    volumes = {"C:": windows_volume(output), "I:": windows_volume(secondary)}
     for drive in volumes:
         wal.require(volumes[drive] == windows_volume(Path(drive + "\\")),
                     f"test directory did not resolve to the verified {drive} physical volume")
-    return {"disks": disks, "volumes": volumes, "acls": placement.directory_acls(output, backend, sid)}
+    return {"disks": disks, "volumes": volumes, "acls": placement.directory_acls(output, secondary, sid)}
 
 
-def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=None, persistent_samplers=False):
+def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=None, persistent_samplers=False,
+        swap_storage_drives=False):
     wal.require(platform.system() == "Windows" and platform.machine().lower() == "amd64",
                 "the capacity runner requires native Windows amd64")
     wal.require(platform.python_implementation() == "CPython" and sys.version_info >= (3, 12) and
@@ -268,92 +271,115 @@ def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=Non
     wal.require(root.parent == temp, "output must be a new direct child of the current user's TEMP")
     windows_volume(temp)
     split = backend_root is not None
+    wal.require(not (swap_storage_drives and split), "swapped WAL and a separate backend cannot be combined")
+    name, arm = plan(mode, root, worker_group=worker_group is not None, persistent_samplers=persistent_samplers,
+                     swap_storage_drives=swap_storage_drives)
+    journals = Path(arm["argv"][arm["argv"].index("--etcd-wal-root") + 1])
     if split:
         placement.require_backend_path(backend_root)
         backend_root = Path("I:/") / backend_root.name
-        wal.require(temp.drive.upper() == "C:" and not os.path.lexists(backend_root),
-                    "split placement requires C:/TEMP output and a new I:/ backend directory")
+    secondary = journals if swap_storage_drives else backend_root
+    if secondary is not None:
+        wal.require(temp.drive.upper() == "C:" and not os.path.lexists(secondary),
+                    "split placement requires C:/TEMP output and a new I:/ storage directory")
         disks = placement.disk_inventory()
-        windows_volume(backend_root.parent)
+        if swap_storage_drives:
+            placement.validate_swapped_disks(disks)
+        windows_volume(secondary.parent)
     sid = private_output(root)
-    name, arm = plan(mode, root, worker_group=worker_group is not None, persistent_samplers=persistent_samplers)
     output = root / name
     output.mkdir()
-    data, journals = output / "backend-root", output / "wal-root"
+    data = output / "backend-root"
     data.mkdir()
-    journals.mkdir()
+    owned = [data]
+    if not swap_storage_drives:
+        journals.mkdir()
+        owned.append(journals)
     write(output / "command.json", arm["argv"])
     binaries = {role: root / "bin" / f"{role}.exe" for role in BINARIES}
     initial_inventory = None
 
     def observe(backend, wal_path, dest):
         observe_storage(output, backend, wal_path, dest, inventory=initial_inventory)
-        if not split:
+        if secondary is None:
             return None
 
         def final():
-            final_inventory = observe_placement(placement.disk_inventory(), root, backend_root, sid)
+            final_disks = placement.disk_inventory()
+            if swap_storage_drives:
+                placement.validate_swapped_disks(final_disks)
+            final_inventory = observe_placement(final_disks, root, secondary, sid)
             observe_storage(output, backend, wal_path, dest, filename="storage-layout-after.json",
                             inventory=final_inventory)
 
         return final
 
     status = 1
-    owned_backend = None
     try:
         environment = clean_environment(data)
+        if secondary is not None:
+            secondary_sid = private_output(secondary)
+            owned.append(secondary)
+            wal.require(secondary_sid == sid, "test account changed between private C/I directory creation")
+            initial_inventory = observe_placement(disks, root, secondary, sid)
         if split:
-            backend_sid = private_output(backend_root)
-            owned_backend = backend_root
-            wal.require(backend_sid == sid, "test account changed between private C/I directory creation")
-            initial_inventory = observe_placement(disks, root, backend_root, sid)
             environment.update(backend_root=str(backend_root), work_root=str(data))
         write(output / "launch-environment.json", environment)
         build = stage(root, worldd, bot, archive)
         write(root / "build.json", build)
         options = {} if worker_group is None else {"worker_group": worker_group}
         capacity.main(arm["argv"], prebuilt_binaries=binaries,
-                      on_etcd_ready=observe, etcd_backend_root=owned_backend, **options)
+                      on_etcd_ready=observe, etcd_backend_root=backend_root, **options)
         status = 0
     except SystemExit as error:
         print(error, file=sys.stderr)
     finally:
         (output / "capacity.exit").write_text(f"{status}\n", encoding="ascii")
-        cleanup = (data, journals) if owned_backend is None else (data, journals, owned_backend)
-        for directory in cleanup:
+        for directory in owned:
             directory.rmdir()
-        write(output / "cleaned-storage.json", [str(directory) for directory in cleanup])
+        write(output / "cleaned-storage.json", [str(directory) for directory in owned])
     if worker_group is not None:
         return status
     return verify(mode, root, root / f"verified-{mode}.json", separate_backend=split)
 
 
-def check_native_storage(output, launch, argv, layout, membership, build, *, separate_backend=False):
+def check_native_storage(output, launch, argv, layout, membership, build, *, separate_backend=False,
+                         swap_storage_drives=False):
     environment = wal.read(output / "launch-environment.json")
     data_root = PureWindowsPath(environment["backend_root"])
     wal_root = PureWindowsPath(argv[argv.index("--etcd-wal-root") + 1])
     wal.require(launch == argv and wal_root == PureWindowsPath(layout["wal_root"]),
                 "native capacity command or WAL layout differs from the offer")
-    work_root = wal_root.with_name("backend-root")
+    native_output = PureWindowsPath(argv[argv.index("--output") + 1])
+    work_root = native_output.parent / "backend-root"
     expected_environment = {"backend_root": str(work_root), "gomaxprocs": "4", "etcd_overrides": []}
     cleanup = [str(work_root), str(wal_root)]
     evidence = wal.read(output / "storage-layout.json")
     snapshots = [evidence]
-    if separate_backend:
+    wal.require(not (separate_backend and swap_storage_drives), "swapped WAL and a separate backend cannot be combined")
+    if swap_storage_drives:
+        wal.require(wal_root == placement.swapped_wal_root(native_output.parent.parent) and data_root == work_root,
+                    "swapped storage requires the scoped I:/ WAL and C:/ backend")
+    elif separate_backend:
         placement.require_backend_path(data_root)
         wal.require(wal_root.drive.upper() == "C:" and wal_root.is_absolute() and ".." not in wal_root.parts,
                     "separate backend must retain the C:/ WAL and work roots")
         expected_environment.update(backend_root=str(data_root), work_root=str(work_root))
         cleanup.append(str(data_root))
+    split_disks = separate_backend or swap_storage_drives
+    if split_disks:
         snapshots.append(wal.read(output / "storage-layout-after.json"))
         trial_placement = evidence["placement"]
-        placement.validate_disks(trial_placement["disks"])
+        if swap_storage_drives:
+            placement.validate_swapped_disks(trial_placement["disks"])
+        else:
+            placement.validate_disks(trial_placement["disks"])
         placement.validate_acls(trial_placement["acls"])
         wal.require(snapshots[1]["placement"] == trial_placement, "physical disks or private ACL changed")
         for sample in snapshots:
-            wal.require(sample["backend"] == trial_placement["volumes"]["I:"] and
-                        sample["wal"] == trial_placement["volumes"]["C:"],
-                        "observed backend and WAL do not match the verified I:/C:/ volumes")
+            wal.require(sample["backend"] == trial_placement["volumes"][data_root.drive.upper()] and
+                        sample["wal"] == trial_placement["volumes"][wal_root.drive.upper()],
+                        "observed backend and WAL do not match the verified physical volumes")
     else:
         wal.require("placement" not in evidence, "run used a separate backend; use the explicit verifier option")
     wal.require(environment == expected_environment, "native process environment differs")
@@ -385,7 +411,7 @@ def check_native_storage(output, launch, argv, layout, membership, build, *, sep
         rows = [json.loads(line) for line in (case / f"etcd-{name}.log").read_text().splitlines()
                 if line.startswith("{")]
         command, = [row["args"] for row in rows if row["msg"] == "Running: "]
-        launch_binary = wal_root.parent.parent / "bin" / "etcd.exe"
+        launch_binary = native_output.parent.parent / "bin" / "etcd.exe"
         wal.require(PureWindowsPath(command[0]) == launch_binary and
                     not any("environment variable" in row["msg"] for row in rows),
                     f"{name} ignored the isolated etcd launch environment")
@@ -407,14 +433,14 @@ def check_native_storage(output, launch, argv, layout, membership, build, *, sep
                                 item["inode"] > 0 and item["size"] > 0 and key not in seen,
                                 f"{name} has missing or shared NTFS storage")
                     seen.add(key)
-        if separate_backend:
+        if split_disks:
             wal.require(evidence["members"][name]["db"]["inode"] == snapshots[1]["members"][name]["db"]["inode"],
                         f"{name} backend file was replaced during the run")
     report = wal.read(case / "report.json")
     wal.require(report["git_commit"] == build["commit"] == COMMIT and report["git_modified"] is False and
                 report["go_version"] == "go1.27.1" and report["gomaxprocs"] == 4,
                 "Bot build identity or process limits differ from the fixed offer")
-    return {**evidence, "after": snapshots[1]} if separate_backend else evidence
+    return {**evidence, "after": snapshots[1]} if split_disks else evidence
 
 
 def sampler_counts(case):
@@ -436,17 +462,21 @@ def check_sampler_counts(case, start, end):
     return recomputed
 
 
-def verify(mode, root, report_path, *, separate_backend=False, worker_group=False, persistent_samplers=False):
+def verify(mode, root, report_path, *, separate_backend=False, worker_group=False, persistent_samplers=False,
+           swap_storage_drives=False):
     fixture = SPLIT_FIXTURE if separate_backend else FIXTURE
     if worker_group:
         fixture = "windows-ntfs-segment-of-two-native-hosts"
     trial = {"fixture": fixture, "mode": mode}
+    if swap_storage_drives:
+        trial["swap_storage_drives"] = True
     try:
         name = "mmo-20hz-2" if mode == "smoke" and not worker_group else "mmo-20hz-8"
         recorded = wal.read(root / name / "command.json")
-        saved_root = PureWindowsPath(recorded[recorded.index("--etcd-wal-root") + 1]).parent.parent
+        saved_root = PureWindowsPath(recorded[recorded.index("--output") + 1]).parent.parent
         wal.require(saved_root.is_absolute(), "recorded Windows launch root is not absolute")
-        _, arm = plan(mode, saved_root, worker_group=worker_group, persistent_samplers=persistent_samplers)
+        _, arm = plan(mode, saved_root, worker_group=worker_group, persistent_samplers=persistent_samplers,
+                      swap_storage_drives=swap_storage_drives)
         build = wal.read(root / "build.json")
         wal.require((build["commit"], build["fixture_goos"], build["fixture_goarch"]) == (COMMIT, "windows", "amd64"),
                     "wrong Windows build identity")
@@ -467,7 +497,8 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
             wal.require(sha(Path(__file__).with_name(tool)) == expected,
                         f"offline verification tool differs from the captured run at {tool}")
         result = scaling.verify_arm(root, name, arm, build, wal, schedules,
-                                    native_storage=partial(check_native_storage, separate_backend=separate_backend),
+                                    native_storage=partial(check_native_storage, separate_backend=separate_backend,
+                                                           swap_storage_drives=swap_storage_drives),
                                     native_path=PureWindowsPath)
         case = root / name / "capacity" / f"mmo-{arm['workers']}"
         resource_path = case / "resource-observation.json"
@@ -495,7 +526,7 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
         if persistent_samplers:
             artifact = case / "worker-cadence.json"
             result["sha256"][artifact.name] = sha(artifact)
-        if separate_backend:
+        if separate_backend or swap_storage_drives:
             after = root / name / "storage-layout-after.json"
             result["sha256"][after.name] = sha(after)
         trial.update(result)

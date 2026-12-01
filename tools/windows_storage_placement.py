@@ -1,4 +1,4 @@
-"""Scoped preflight and evidence checks for the separate Windows backend disk."""
+"""Scoped preflight and evidence checks for separate Windows storage disks."""
 
 import base64
 import json
@@ -12,6 +12,7 @@ from verify_wal_media import require
 
 
 BACKEND_DIRECTORY = re.compile(r"dwe-native-mmo-backend-[a-z0-9][a-z0-9-]{0,63}")
+T_EDGE_OUTPUT = re.compile(r"dwe-native-mmo-(?:smoke|formal-10k)-t-edges-([a-f0-9]{32})")
 FULL_CONTROL = 0x1F01FF
 
 
@@ -19,6 +20,14 @@ def require_backend_path(path):
     path = PureWindowsPath(path)
     require(path.parent == PureWindowsPath("I:/") and BACKEND_DIRECTORY.fullmatch(path.name),
             "backend root must be a new I:/dwe-native-mmo-backend-<token> directory")
+
+
+def swapped_wal_root(output):
+    output = PureWindowsPath(output)
+    ticket = T_EDGE_OUTPUT.fullmatch(output.name)
+    require(output.is_absolute() and output.drive.upper() == "C:" and ".." not in output.parts and ticket,
+            "swapped WAL requires a scoped T-edge run directory on C:/")
+    return PureWindowsPath("I:/") / f"dwe-native-mmo-wal-{ticket[1]}"
 
 
 def require_real_directory(path):
@@ -72,12 +81,18 @@ def validate_disks(disks):
     return disks
 
 
+def validate_swapped_disks(disks):
+    validate_disks(disks)
+    require(disks["C:"]["disk_number"] == 3 and disks["I:"]["disk_number"] == 0,
+            "swapped WAL requires the measured C: disk 3 and I: disk 0")
+
+
 def ps_string(value):
     return "'" + str(value).replace("'", "''") + "'"
 
 
-def directory_acls(output, backend, sid):
-    names = ", ".join(map(ps_string, (output, backend)))
+def directory_acls(output, secondary, sid):
+    names = ", ".join(map(ps_string, (output, secondary)))
     return validate_acls(powershell_json(f"""
 $sid = {ps_string(sid)}
 $paths = @({names})

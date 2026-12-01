@@ -53,6 +53,23 @@ class WindowsNativeCapacityTest(unittest.TestCase):
         self.assertEqual(rounds * int(counts["--movers"]), 1_200_000)
         self.assertEqual(rounds * int(counts["--observers"]), 1_200_000)
 
+    def test_swapped_storage_changes_only_the_formal_wal_path(self):
+        ticket = "5a" * 16
+        root = ROOT.with_name(f"dwe-native-mmo-formal-10k-t-edges-{ticket}")
+        options = {"worker_group": True, "persistent_samplers": True}
+        name, prior = native.plan("formal-10k-t-edges", root, **options)
+        swapped_name, swapped = native.plan("formal-10k-t-edges", root, **options, swap_storage_drives=True)
+        self.assertEqual(name, swapped_name)
+        index = swapped["argv"].index("--etcd-wal-root") + 1
+        self.assertEqual(PureWindowsPath(swapped["argv"][index]), PureWindowsPath(f"I:/dwe-native-mmo-wal-{ticket}"))
+        swapped["argv"][index] = prior["argv"][index]
+        self.assertEqual(swapped, prior)
+        with self.assertRaisesRegex(ValueError, "requires a T-edge mode"):
+            native.plan("formal-10k", root, **options, swap_storage_drives=True)
+        for outside in (ROOT, root.with_name(root.name + ".bak"), PureWindowsPath("D:/Temp") / root.name):
+            with self.assertRaisesRegex(ValueError, "scoped T-edge run"):
+                native.plan("formal-10k-t-edges", outside, **options, swap_storage_drives=True)
+
     def test_all_offers_reach_same_capacity_entry_with_prebuilt_exes(self):
         for mode, workers, entities, actors, duration, compaction, split in (
                 ("formal", 8, 100000, 5000, "600s", 1500, False),

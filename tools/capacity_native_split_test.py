@@ -413,6 +413,20 @@ class SplitLaunchTest(unittest.TestCase):
             self.assertIn(f"'--mode' '{mode}'", command)
             self.assertIn("'--worker-placement' 'mac-six'", command)
             self.assertIn("'--persistent-samplers'", command)
+            self.assertNotIn("--swap-storage-drives", command)
+        ports = test_ports("mac-six", persistent_samplers=True, t_edges=True)
+        options.swap_storage_drives = True
+        options.windows_output = str(PureWindowsPath(paths["windows_output"]).with_name(
+            f"dwe-native-mmo-{options.mode}-" + "a" * 32))
+        with self.assertRaisesRegex(ValueError, "a separate backend cannot be combined"):
+            split.windows_invocation(options, ports)
+        options.windows_backend_root = None
+        swapped = split.windows_invocation(options, ports)
+        command = split.b64decode(swapped[-1]).decode("utf-16-le")
+        self.assertEqual(command.count("'--swap-storage-drives'"), 1)
+        self.assertNotIn("'--backend-root'", command)
+        with self.assertRaisesRegex(ValueError, "requires mac-six"):
+            split.windows_invocation(options, test_ports("mac-interior", persistent_samplers=True, t_edges=True))
         paths["windows_tool"] = "not-absolute.py"
         with self.assertRaises(ValueError):
             split.windows_invocation(SimpleNamespace(**paths), test_ports())
@@ -443,7 +457,8 @@ class OfflinePlacementTest(unittest.TestCase):
         (self.case.parent.parent / "capacity.exit").write_text("0\n")
         recorded_root = PureWindowsPath(r"C:\Temp\dwe-fixture")
         write_json(self.case.parent.parent / "command.json",
-                   ["--etcd-wal-root", str(recorded_root / "mmo-20hz-8" / "wal-root")])
+                   ["--output", str(recorded_root / "mmo-20hz-8" / "capacity"),
+                    "--etcd-wal-root", str(recorded_root / "mmo-20hz-8" / "wal-root")])
         binary = self.mac_root / "worldd"
         binary.write_bytes(struct.pack("<II", 0xFEEDFACF, 0x0100000C) +
                            ("go1.27.1\npath\tdistributed_world_engine/cmd/worldd\n"

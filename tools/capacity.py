@@ -534,6 +534,7 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
             if troop_parallelism := getattr(args, "slg_troop_parallelism", 0):
                 bot.extend(("-slg-troop-parallelism", str(troop_parallelism)))
         worker_diagnostics = {f"node-{i}": address for i, address in enumerate(diagnostics)}
+        windows_hints16k_bot = worker_group is not None and getattr(worker_group, "runs_windows_hints16k_bot", False)
         persistent_samplers = getattr(args, "persistent_samplers", False)
         profile = None
         resource_capture = None
@@ -556,8 +557,16 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
                     profile = capture.enter_context(capture_worker_cpu(
                         args.profile_worker, diagnostics[args.profile_worker], args.profile_seconds, marker,
                     ))
-                result = capture.enter_context((dest / "report.json").open("w"))
-                log = capture.enter_context((dest / "bot.log").open("w"))
+                if windows_hints16k_bot:
+                    if targets is None:
+                        raise ValueError("Windows 16K Bot requires local resource sampling")
+                    bot = worker_group.prepare_windows_hints16k_bot(bot, marker)
+                    raw_report, raw_log = dest / "bot-report.raw.json", dest / "bot-stderr.raw.txt"
+                    result = capture.enter_context(raw_report.open("xb"))
+                    log = capture.enter_context(raw_log.open("xb"))
+                else:
+                    result = capture.enter_context((dest / "report.json").open("w"))
+                    log = capture.enter_context((dest / "bot.log").open("w"))
                 bot_environment = role_env_options(args.bot_gomaxprocs)
                 sample_options = {"linux_io_ms": linux_io_ms} if linux_io_ms else {}
                 if persistent_samplers:
@@ -589,6 +598,10 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
                             child.kill()
                             child.wait()
                             raise
+            if windows_hints16k_bot:
+                worker_group.record_windows_hints16k_bot(child, bot, marker, dest, completed.returncode, timed_out)
+                shutil.copyfile(raw_report, dest / "report.json")
+                shutil.copyfile(raw_log, dest / "bot.log")
             sample_metrics(dest, diagnostics, "after")
             if worker_group is not None:
                 worker_group.capture(dest, "after")

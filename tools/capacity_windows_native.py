@@ -36,6 +36,7 @@ import workload_schedule as schedules
 COMMIT = "bdd4b3bf372a90ae5637b3e575fbf9ffc9b64e15"
 GUARD_HINTS16K_BOT_COMMIT = "78b0793e40205ce2f96eb0ec6789c062f1a32f07"
 GUARD_HINTS16K_BOT_SHA256 = "20df7a19982be198e0abdb9a03915ba9eb0d93b1a2d29d46330b755e8f44b0d4"
+WINDOWS_GUARD_HINTS16K_BOT_SHA256 = "85badeccb7bad7acf65410153ff96519ceff521957ec0d6b96ce218463d0bd1b"
 KV_COMMIT = "47f928e1e4845b405d415ee58e686bb082edf8bf"
 KV_BUILD_RECEIPT = "native-kv-build.json"
 KV_BUILD_FLAGS = ["-mod=readonly", "-modfile=etcdgrpc.mod", "-tags=etcdgrpc"]
@@ -151,7 +152,7 @@ def native_kv_build(receipt_path, worker, platform_arch):
             "native_kv_build_sha256": sha(receipt_path)}
 
 
-def executable(path, *, command=None, etcd_native_kv=False):
+def executable(path, *, command=None, etcd_native_kv=False, windows_bot_guard_hints16k=False):
     with path.open("rb") as stream:
         header = stream.read(64)
         wal.require(len(header) == 64 and header.startswith(b"MZ"), f"{path.name} is not PE")
@@ -163,11 +164,18 @@ def executable(path, *, command=None, etcd_native_kv=False):
             wal.require(0 < path.stat().st_size <= 100 * 1024**2, f"{path.name} exceeds the binary size bound")
             image = stream.read()
             revision = KV_COMMIT if command == "worldd" and etcd_native_kv else COMMIT
+            windows_hints = command == "bot" and windows_bot_guard_hints16k
+            if windows_hints:
+                revision = GUARD_HINTS16K_BOT_COMMIT
+                wal.require(sha(path) == WINDOWS_GUARD_HINTS16K_BOT_SHA256,
+                            "Windows Bot does not match the pinned 16K executable hash")
             fields = [
                 f"path\tdistributed_world_engine/cmd/{command}\n",
                 "build\tGOOS=windows\n", "build\tGOARCH=amd64\n", "build\tCGO_ENABLED=0\n",
                 f"build\tvcs.revision={revision}\n", "build\tvcs.modified=false\n",
             ]
+            if windows_hints:
+                fields.extend(("build\tGOAMD64=v1\n", "build\t-trimpath=true\n"))
             wal.require(all(field.encode() in image for field in fields) and b"go1.27.1" in image,
                         f"{path.name} does not identify the qualified clean Go build")
             if command == "worldd" and etcd_native_kv:
@@ -234,13 +242,14 @@ def etcd_archive_member(source):
     return members[0]
 
 
-def stage(root, worldd, bot, archive, *, etcd_native_kv=False):
+def stage(root, worldd, bot, archive, *, etcd_native_kv=False, windows_bot_guard_hints16k=False):
     bin_dir = root / "bin"
     bin_dir.mkdir()
     for name, source in (("worldd", worldd), ("bot", bot)):
         target = bin_dir / f"{name}.exe"
         shutil.copyfile(source, target)
-        executable(target, command=name, etcd_native_kv=etcd_native_kv)
+        executable(target, command=name, etcd_native_kv=etcd_native_kv,
+                   windows_bot_guard_hints16k=windows_bot_guard_hints16k)
     if etcd_native_kv:
         receipt = root / KV_BUILD_RECEIPT
         shutil.copyfile(worldd.with_name(KV_BUILD_RECEIPT), receipt)
@@ -267,6 +276,7 @@ def stage(root, worldd, bot, archive, *, etcd_native_kv=False):
     wal.require("--unsafe-no-fsync 'false'" in help_text, "etcd fsync default is unverified")
     (root / "etcd-help.txt").write_text(help_text, encoding="utf-8")
     return {"commit": COMMIT, **kv, "fixture_goarch": "amd64", "fixture_goos": "windows", "python": platform.python_version(),
+            **({"windows_bot_commit": GUARD_HINTS16K_BOT_COMMIT} if windows_bot_guard_hints16k else {}),
             "sha256": {name: sha(bin_dir / f"{name}.exe") for name in BINARIES},
             "tools": {name: sha(Path(__file__).with_name(name)) for name in EVIDENCE_TOOLS}}
 
@@ -326,7 +336,8 @@ def observe_placement(disks, output, backend, sid, *, journals=None):
 
 
 def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=None, persistent_samplers=False,
-        storage_on_i=False, wal_on_h=False, etcd_native_kv=False, compaction_sleep_5ms=False):
+        storage_on_i=False, wal_on_h=False, etcd_native_kv=False, compaction_sleep_5ms=False,
+        windows_bot_guard_hints16k=False):
     wal.require(platform.system() == "Windows" and platform.machine().lower() == "amd64",
                 "the capacity runner requires native Windows amd64")
     wal.require(platform.python_implementation() == "CPython" and sys.version_info >= (3, 12) and
@@ -336,7 +347,12 @@ def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=Non
     wal.require(root.parent == temp, "output must be a new direct child of the current user's TEMP")
     windows_volume(temp)
     external_wal = storage_on_i or wal_on_h
-    wal.require(not external_wal or (backend_root is None and getattr(worker_group, "runs_mac_bot", False)),
+    mac_bot = getattr(worker_group, "runs_mac_bot", False)
+    if windows_bot_guard_hints16k:
+        require_windows_hints16k(mode, worker_group is not None, persistent_samplers, mac_bot, wal_on_h,
+                                 etcd_native_kv, compaction_sleep_5ms)
+        wal.require(worker_group.runs_windows_hints16k_bot, "Windows 16K Bot launch evidence is unavailable")
+    wal.require(not external_wal or (backend_root is None and (mac_bot or windows_bot_guard_hints16k)),
                 "external WAL storage requires the native Mac Bot and derives its own backend root")
     name, arm = plan(mode, root, worker_group=worker_group is not None, persistent_samplers=persistent_samplers,
                      storage_on_i=storage_on_i, wal_on_h=wal_on_h, etcd_native_kv=etcd_native_kv,
@@ -397,7 +413,8 @@ def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=Non
                                                   journals=journals if external_wal else None)
             environment.update(backend_root=str(backend_root), work_root=str(data))
         write(output / "launch-environment.json", environment)
-        build = stage(root, worldd, bot, archive, etcd_native_kv=etcd_native_kv)
+        build = stage(root, worldd, bot, archive, etcd_native_kv=etcd_native_kv,
+                      windows_bot_guard_hints16k=windows_bot_guard_hints16k)
         write(root / "build.json", build)
         options = {} if worker_group is None else {"worker_group": worker_group}
         if compaction_sleep_5ms:
@@ -418,7 +435,8 @@ def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=Non
 
 
 def check_native_storage(output, launch, argv, layout, membership, build, *, separate_backend=False,
-                         storage_on_i=False, wal_on_h=False, mac_bot_guard_hints16k=False):
+                         storage_on_i=False, wal_on_h=False, mac_bot_guard_hints16k=False,
+                         windows_bot_guard_hints16k=False):
     environment = wal.read(output / "launch-environment.json")
     data_root = PureWindowsPath(environment["backend_root"])
     wal_root = PureWindowsPath(argv[argv.index("--etcd-wal-root") + 1])
@@ -521,21 +539,30 @@ def check_native_storage(output, launch, argv, layout, membership, build, *, sep
         if split_disks:
             wal.require(evidence["members"][name]["db"]["inode"] == snapshots[1]["members"][name]["db"]["inode"],
                         f"{name} backend file was replaced during the run")
-    check_bot_report_build(case, build, mac_bot_guard_hints16k)
+    check_bot_report_build(case, build, mac_bot_guard_hints16k, windows_bot_guard_hints16k=windows_bot_guard_hints16k)
     return {**evidence, "after": snapshots[1]} if split_disks else evidence
 
 
-def check_bot_report_build(case, build, mac_bot_guard_hints16k):
+def check_bot_report_build(case, build, mac_bot_guard_hints16k, *, windows_bot_guard_hints16k=False):
     report = wal.read(case / "report.json")
-    expected = GUARD_HINTS16K_BOT_COMMIT if mac_bot_guard_hints16k else COMMIT
+    hints16k = mac_bot_guard_hints16k or windows_bot_guard_hints16k
+    expected = GUARD_HINTS16K_BOT_COMMIT if hints16k else COMMIT
     wal.require(build["commit"] == COMMIT and report["git_commit"] == expected and report["git_modified"] is False and
                 report["go_version"] == "go1.27.1" and report["gomaxprocs"] == 4,
                 "Bot build identity or process limits differ from the fixed offer")
-    if mac_bot_guard_hints16k:
+    if hints16k:
         raw = wal.read(case / "bot-report.raw.json")
-        wal.require(raw["os"] == "darwin" and raw["architecture"] == "arm64" and
+        system_arch = ("windows", "amd64") if windows_bot_guard_hints16k else ("darwin", "arm64")
+        wal.require((raw["os"], raw["architecture"]) == system_arch and
                     all(report.get(key) == value for key, value in raw.items()) and raw["git_commit"] == expected,
                     "Windows did not preserve the selected 16K Bot raw report")
+
+
+def require_windows_hints16k(mode, worker_group, persistent_samplers, mac_bot, wal_on_h,
+                             etcd_native_kv, compaction_sleep_5ms):
+    wal.require(mode in T_EDGE_MODES and worker_group and persistent_samplers and not mac_bot and
+                wal_on_h and etcd_native_kv and not compaction_sleep_5ms,
+                "Windows 16K Bot requires the persistent mac-six T-edge native KV H-WAL fixture at 10 ms")
 
 
 def sampler_counts(case):
@@ -582,7 +609,7 @@ def check_native_kv_metrics(case, workers, report, result):
 
 def verify(mode, root, report_path, *, separate_backend=False, worker_group=False, persistent_samplers=False,
            mac_bot=False, storage_on_i=False, wal_on_h=False, etcd_native_kv=False, compaction_sleep_5ms=False,
-           mac_bot_guard_hints16k=False):
+           mac_bot_guard_hints16k=False, windows_bot_guard_hints16k=False):
     fixture = SPLIT_FIXTURE if separate_backend else FIXTURE
     if worker_group:
         fixture = "windows-ntfs-segment-of-two-native-hosts"
@@ -599,7 +626,11 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
         trial["mac_bot_guard_hints16k"] = True
     external_wal = storage_on_i or wal_on_h
     try:
-        wal.require(not external_wal or (mac_bot and not separate_backend),
+        if windows_bot_guard_hints16k:
+            require_windows_hints16k(mode, worker_group, persistent_samplers, mac_bot, wal_on_h,
+                                     etcd_native_kv, compaction_sleep_5ms)
+            trial["windows_bot_guard_hints16k"] = True
+        wal.require(not external_wal or ((mac_bot or windows_bot_guard_hints16k) and not separate_backend),
                     "external WAL storage requires the native Mac Bot and derives its own backend root")
         if mac_bot:
             wal.require(worker_group and persistent_samplers and mode in T_EDGE_MODES,
@@ -616,11 +647,14 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
         build = wal.read(root / "build.json")
         wal.require((build["commit"], build["fixture_goos"], build["fixture_goarch"]) == (COMMIT, "windows", "amd64"),
                     "wrong Windows build identity")
+        wal.require(build.get("windows_bot_commit") == (GUARD_HINTS16K_BOT_COMMIT if windows_bot_guard_hints16k else None),
+                    "Windows Bot source differs from the selected build")
         wal.require(build["sha256"].keys() == set(BINARIES), "incomplete staged executable digests")
         for command in BINARIES:
             image = root / "bin" / f"{command}.exe"
             wal.require(sha(image) == build["sha256"][command], f"{command} changed")
-            executable(image, command=command if command != "etcd" else None, etcd_native_kv=etcd_native_kv)
+            executable(image, command=command if command != "etcd" else None, etcd_native_kv=etcd_native_kv,
+                       windows_bot_guard_hints16k=windows_bot_guard_hints16k)
         if etcd_native_kv:
             kv = native_kv_build(root / KV_BUILD_RECEIPT, root / "bin/worldd.exe", "windows/amd64")
             wal.require(all(build.get(field) == value for field, value in kv.items()),
@@ -639,7 +673,8 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
         result = scaling.verify_arm(root, name, arm, build, wal, schedules,
                                     native_storage=partial(check_native_storage, separate_backend=separate_backend,
                                                            storage_on_i=storage_on_i, wal_on_h=wal_on_h,
-                                                           mac_bot_guard_hints16k=mac_bot_guard_hints16k),
+                                                           mac_bot_guard_hints16k=mac_bot_guard_hints16k,
+                                                           windows_bot_guard_hints16k=windows_bot_guard_hints16k),
                                     native_path=PureWindowsPath, bot_platform=("darwin", "arm64") if mac_bot else None)
         case = root / name / "capacity" / f"mmo-{arm['workers']}"
         resource_path = case / "resource-observation.json"

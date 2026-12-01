@@ -96,6 +96,43 @@ class CapacityScalingTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "settings besides the sleep interval"):
                     scaling.check_compaction_sleep_control(selected, build, root, verify)
 
+    def test_linux_io_adds_only_the_sampling_option_to_guarded_mmo(self):
+        offer = ("--profiles", "mmo", "slg", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-entities", "100000", "--mmo-movers", "5000", "--mmo-observers", "5000",
+                 "--mmo-seconds", "600", "--etcd-compaction-batch-limit", "1500")
+        control = self.plan(*offer)
+        selected = self.plan(*offer, "--linux-io-sample-ms", "1000")
+        self.assertEqual(selected["slg-20hz-8"], control["slg-20hz-8"])
+        diagnostic = {**selected["mmo-20hz-8"], "argv": selected["mmo-20hz-8"]["argv"].copy()}
+        self.assertEqual(scaling.check_linux_io_offer(diagnostic), 1000)
+        self.assertEqual(diagnostic.pop("linux_io_sample_ms"), 1000)
+        flag = diagnostic["argv"].index("--linux-io-sample-ms")
+        self.assertEqual(diagnostic["argv"][flag:flag + 2], ["--linux-io-sample-ms", "1000"])
+        del diagnostic["argv"][flag:flag + 2]
+        self.assertEqual(diagnostic, control["mmo-20hz-8"])
+        with self.assertRaisesRegex(ValueError, "linux-io-sample-ms"):
+            self.plan(*offer, "--linux-io-sample-ms", "999")
+        with self.assertRaisesRegex(ValueError, "requires MMO"):
+            self.plan("--profiles", "slg", "--linux-io-sample-ms", "1000")
+        with self.assertRaisesRegex(ValueError, "requires MMO"):
+            self.plan("--profiles", "mmo", "--linux-io-sample-ms", "1000")
+        with self.assertRaisesRegex(ValueError, "disagrees"):
+            tampered = selected["mmo-20hz-8"]
+            tampered["linux_io_sample_ms"] = 2000
+            scaling.check_linux_io_offer(tampered)
+
+    def test_linux_io_artifact_has_an_independent_diagnostic_verdict(self):
+        with TemporaryDirectory() as directory:
+            case = Path(directory)
+            self.assertEqual(scaling.verify_linux_io(case, None, None, 1000)["status"], "workload_not_started")
+            self.assertEqual(scaling.verify_linux_io(case, 100, 200, 1000)["status"], "invalid")
+            observation = case / "linux-io-observation.json"
+            observation.write_text("{}")
+            with patch.object(scaling.linux_io, "verify_observation", return_value={"status": "partial"}) as verify:
+                result = scaling.verify_linux_io(case, 100, 200, 1000)
+                self.assertEqual(result, {"status": "partial", "observation_sha256": scaling.sha256(observation)})
+                verify.assert_called_once_with(case, 100, 200, 1000)
+
     def test_mmo_worker_catchup_only_changes_the_single_lane_option(self):
         arm = ("--profiles", "mmo", "slg", "--workers", "8")
         control = self.plan(*arm)
@@ -381,12 +418,15 @@ class CapacityScalingTest(unittest.TestCase):
     def test_nocow_preserves_the_default_10ms_same_build_offer(self):
         offer = ("--profiles", "mmo", "--workers", "8", "--mmo-seconds", "600", "--mmo-entities", "100000",
                  "--mmo-movers", "5000", "--mmo-observers", "5000", "--mmo-motion-storage", "guarded-v2",
-                 "--mmo-worker-tick-catchup", "--etcd-compaction-batch-limit", "1500")
+                 "--mmo-worker-tick-catchup", "--etcd-compaction-batch-limit", "1500",
+                 "--linux-io-sample-ms", "1000")
         ordinary, nocow = self.matrix_plan(*offer), self.matrix_plan(*offer, "--btrfs-nocow")
         self.assertEqual(ordinary["fixture"], scaling.ORDINARY_FIXTURE)
         self.assertEqual(nocow["fixture"], scaling.BTRFS_NOCOW_FIXTURE)
         self.assertEqual(ordinary["arms"], nocow["arms"])
-        self.assertNotIn("--etcd-compaction-sleep-ms", nocow["arms"]["mmo-20hz-8"]["argv"])
+        arm = nocow["arms"]["mmo-20hz-8"]
+        self.assertEqual(scaling.check_linux_io_offer(arm), 1000)
+        self.assertNotIn("--etcd-compaction-sleep-ms", arm["argv"])
 
     def test_nocow_launch_leaves_only_new_isolated_volumes(self):
         def check(argv, **_):

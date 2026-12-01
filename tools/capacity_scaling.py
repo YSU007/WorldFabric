@@ -12,6 +12,7 @@ import sys
 from uuid import uuid4
 
 import etcd_compaction
+import linux_io
 
 
 NS = 1_000_000_000
@@ -81,6 +82,9 @@ def check_capacity_overlay(root, plan, build):
 def make_plan(args, wal):
     compaction = etcd_compaction.tuning(args.etcd_compaction_batch_limit, args.etcd_compaction_sleep_ms)
     v2 = args.mmo_motion_storage == "guarded-v2"
+    linux_io.validate_interval(args.linux_io_sample_ms)
+    if args.linux_io_sample_ms and (not v2 or "mmo" not in args.profiles):
+        raise ValueError(f"{linux_io.FLAG} requires MMO with guarded-v2 motion storage")
     motion_layout = ({"compare_motion_pages": True, "sticky_motion_pages": True,
                       "sticky_motion_base_hints": True, "sticky_motion_page_guards": True,
                       "sticky_motion_page_wire_v2": True, "sticky_motion_guard_reuse": True,
@@ -161,6 +165,9 @@ def make_plan(args, wal):
                     argv[argv.index(flag) + 1] = str(value)
                 if profile == "mmo" and args.mmo_work_cache_rows:
                     argv.extend(("--work-cache-rows", str(args.mmo_work_cache_rows)))
+                io_interval = args.linux_io_sample_ms if profile == "mmo" else 0
+                if io_interval:
+                    argv.extend((linux_io.FLAG, str(io_interval)))
                 if compaction:
                     argv.extend(etcd_compaction.capacity_args(compaction))
                 name = f"{profile}-{hz}hz-{workers}"
@@ -168,6 +175,8 @@ def make_plan(args, wal):
                                       "duration_seconds": duration, "round_seconds": interval, "argv": argv}
                 if compaction:
                     plan["arms"][name]["compaction_tuning"] = compaction
+                if io_interval:
+                    plan["arms"][name]["linux_io_sample_ms"] = io_interval
     return plan
 
 
@@ -287,9 +296,37 @@ def check_nocow_files(case, mounts, membership):
     return observed
 
 
+def check_linux_io_offer(arm):
+    interval = arm.get("linux_io_sample_ms", 0)
+    linux_io.validate_interval(interval)
+    argv = arm["argv"]
+    count = argv.count(linux_io.FLAG)
+    expected = 1 if interval else 0
+    if count != expected or any(arg.startswith(linux_io.FLAG + "=") for arg in argv):
+        raise ValueError("Linux I/O option disagrees with the matrix plan")
+    if interval:
+        index = argv.index(linux_io.FLAG)
+        if (arm["profile"] != "mmo" or "--sticky-motion-page-wire-v2" not in argv or
+                argv[index + 1:index + 2] != [str(interval)]):
+            raise ValueError("Linux I/O interval or profile disagrees with the matrix plan")
+    return interval
+
+
+def verify_linux_io(case, start, end, interval):
+    if start is None or end is None:
+        return {"status": "workload_not_started", "interval_ms": interval}
+    try:
+        observation = linux_io.verify_observation(case, start, end, interval)
+        return {**observation, "observation_sha256": sha256(case / linux_io.OBSERVATION)}
+    except (ArithmeticError, KeyError, OSError, TypeError, ValueError) as error:
+        # A failed diagnostic remains visible without changing a capacity gate.
+        return {"status": "invalid", "interval_ms": interval, "issue": str(error)}
+
+
 def verify_arm(root, name, arm, build, verify, schedules, *, btrfs_nocow=False):
     profile, workers, hz = (arm[key] for key in ("profile", "workers", "tick_hz"))
     argv = arm["argv"]
+    io_interval = check_linux_io_offer(arm)
     output = root / name
     case = output / "capacity" / f"{profile}-{workers}"
     if (output / "run-error.json").exists():
@@ -449,7 +486,7 @@ def verify_arm(root, name, arm, build, verify, schedules, *, btrfs_nocow=False):
     for path in evidence:
         with path.open("rb") as source:
             hashes[path.name] = file_digest(source, "sha256").hexdigest()
-    return {"passed": not issues, "issues": issues, "command_exit": exit_code,
+    result = {"passed": not issues, "issues": issues, "command_exit": exit_code,
             "minimum_worker_success_hz": minimum,
             "slowest_worker_hz": min((sample["success_hz"] for sample in stats.values()), default=None),
             "worker_sample_error": sample_error, "workers": stats, "schedule": computed, "operations": operations,
@@ -457,6 +494,9 @@ def verify_arm(root, name, arm, build, verify, schedules, *, btrfs_nocow=False):
             "entities_spawned": run.get("entities_spawned"), "workload_started": has_window,
             "marches_pending": run.get("marches_pending"), "setup": run["setup"],
             "voters": membership, "mounts": mounts, "sha256": hashes}
+    if io_interval:
+        result["linux_io"] = verify_linux_io(case, start if has_window else None, end if has_window else None, io_interval)
+    return result
 
 
 def check_compaction_sleep_control(plan, build, control, verify):
@@ -541,6 +581,7 @@ def offer_arguments(parser):
     parser.add_argument("--btrfs-nocow", action="store_true",
                         help="apply NOCOW on both fresh Btrfs volumes and verify the actual etcd files")
     etcd_compaction.add_arguments(parser)
+    linux_io.add_argument(parser)
     parser.add_argument("--mmo-worker-tick-catchup", action="store_true")
     parser.add_argument("--mmo-seconds", type=int, default=120, help="positive multiple of 5 (default 120)")
     parser.add_argument("--slg-seconds", type=int, default=180, help="positive multiple of 60 (default 180)")

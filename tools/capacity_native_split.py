@@ -31,10 +31,13 @@ from capacity_resources import ResourceTarget, process_metrics
 import capacity_windows_native as windows
 import verify_wal_media as wal
 
-MAC = tuple(range(4))
-WINDOWS = tuple(range(4, 8))
 MEMBERS = 3
-WORKERS = len(MAC) + len(WINDOWS)
+WORKERS = 8
+DEFAULT_PLACEMENT = "contiguous"
+WORKER_PLACEMENTS = {
+    DEFAULT_PLACEMENT: ((0, 1, 2, 3), (4, 5, 6, 7)),
+    "mac-interior": ((2, 3, 4, 5), (0, 1, 6, 7)),
+}
 PORT_COUNT = 2 * (MEMBERS + WORKERS)
 MODES = ("smoke", "formal-10k")
 FIXTURE = "two-native-hosts-mac4-windows4-windows-ntfs-quorum"
@@ -51,11 +54,22 @@ MAC_KILL_SECONDS = 3
 @dataclass(frozen=True)
 class Ports:
     numbers: tuple[int, ...]
+    worker_placement: str = DEFAULT_PLACEMENT
 
     def __post_init__(self):
         if len(self.numbers) != PORT_COUNT or len(set(self.numbers)) != PORT_COUNT or any(
                 type(port) is not int or not 1024 <= port <= 65535 for port in self.numbers):
             raise ValueError("expected 22 distinct unprivileged loopback ports")
+        if self.worker_placement not in WORKER_PLACEMENTS:
+            raise ValueError("unknown native Worker placement")
+
+    @property
+    def mac_workers(self):
+        return WORKER_PLACEMENTS[self.worker_placement][0]
+
+    @property
+    def windows_workers(self):
+        return WORKER_PLACEMENTS[self.worker_placement][1]
 
     def endpoint(self, index):
         return f"127.0.0.1:{self.numbers[index]}"
@@ -78,8 +92,8 @@ class Ports:
 
         return {
             "storage": [entry for i in range(MEMBERS) for entry in ("-L", argument(self.store(i)))],
-            "mesh": [entry for i in WINDOWS for entry in ("-L", argument(self.mesh(i)))] +
-                    [entry for i in MAC for endpoint in (self.mesh(i), self.ops(i))
+            "mesh": [entry for i in self.windows_workers for entry in ("-L", argument(self.mesh(i)))] +
+                    [entry for i in self.mac_workers for endpoint in (self.mesh(i), self.ops(i))
                      for entry in ("-R", argument(endpoint))],
         }
 
@@ -254,7 +268,7 @@ class WindowsWorkers:
         return self.ports.views()
 
     def start(self, services, index, command, log, environment):
-        if index in WINDOWS:
+        if index in self.ports.windows_workers:
             service = services.enter_context(capacity.process(command, log, **environment))
             self.workers[index] = service
             return service, True
@@ -266,9 +280,11 @@ class WindowsWorkers:
             raise ValueError("Windows Workers do not use the fixed GOMAXPROCS=4 limit")
         data = config.read_bytes()
         self.config_sha = file_digest(data)
-        send(self.output, kind="launch", config=b64encode(data).decode(), sha256=self.config_sha, gomaxprocs=int(effective_limit))
-        if self.mailbox.receive("launched", timeout=60).get("sha256") != self.config_sha:
-            raise ValueError("remote Worker launch used different mesh configuration")
+        send(self.output, kind="launch", config=b64encode(data).decode(), sha256=self.config_sha,
+             gomaxprocs=int(effective_limit), worker_placement=self.ports.worker_placement)
+        reply = self.mailbox.receive("launched", timeout=60)
+        if reply.get("sha256") != self.config_sha or reply.get("worker_placement") != self.ports.worker_placement:
+            raise ValueError("remote Worker launch used different mesh configuration or Worker placement")
 
     def check(self):
         if self.mailbox.closed.is_set() or any(worker.poll() is not None for worker in self.workers.values()):
@@ -277,7 +293,7 @@ class WindowsWorkers:
     def capture(self, dest, state):
         self.check()
         owners = windows_owners()
-        forward_ports = [port for i in MAC for port in (self.ports.mesh(i), self.ports.ops(i))]
+        forward_ports = [port for i in self.ports.mac_workers for port in (self.ports.mesh(i), self.ports.ops(i))]
         if any(not owners.get(port) or owners[port] in {worker.pid for worker in self.workers.values()}
                for port in forward_ports):
             raise RuntimeError("Windows reverse forwarding sockets are missing or collide with a local Worker")
@@ -301,6 +317,7 @@ class WindowsWorkers:
     def finish(self, output, status):
         windows.write(output / WINDOWS_MANIFEST, {
             "host": host_identity(), "ports": self.ports.numbers, "shared_config_sha256": self.config_sha,
+            "worker_placement": self.ports.worker_placement,
             "phases": self.phases, "capacity_exit": status,
             "cleanup": {f"node-{i}": worker.poll() for i, worker in self.workers.items()},
             "tool_sha256": windows.sha(Path(__file__)),
@@ -331,6 +348,8 @@ class MacWorkers:
         self.stopping = False
 
     def launch(self, message):
+        if message.get("worker_placement") != self.ports.worker_placement:
+            raise ValueError("Windows launch does not match the selected Worker placement")
         data = b64decode(message["config"], validate=True)
         self.config_sha = file_digest(data)
         limit = message["gomaxprocs"]
@@ -338,12 +357,13 @@ class MacWorkers:
             raise ValueError("Mac Worker launch does not match the fixed capacity configuration")
         settings = json.loads(data)
         if settings["store_endpoints"] != ["http://" + self.ports.store(i) for i in range(MEMBERS)] or [
-                row["node"] for row in settings["assignments"]] != [f"node-{i}" for i in range(WORKERS)]:
-            raise ValueError("shared configuration does not name the planned voter and Worker endpoints")
+                (row["node"], row["cell"]) for row in settings["assignments"]] != [
+                (f"node-{i}", f"cell-{i}") for i in range(WORKERS)]:
+            raise ValueError("shared configuration does not name the planned voters or Worker and Cell assignments")
         self.config.write_bytes(data)
         self.config.chmod(0o600)
         checks = []
-        for i in MAC:
+        for i in self.ports.mac_workers:
             address, ops = self.ports.mesh(i), self.ports.ops(i)
             command = capacity.worker_command(str(self.binary), self.config, i, address, ops,
                                               ",".join(settings["store_endpoints"]))
@@ -377,7 +397,7 @@ class MacWorkers:
             raise ValueError("Mac Worker configuration changed")
         owners = mac_owners({**self.workers, **tunnels})
         forward_ports = {**{self.ports.store(i): "storage" for i in range(MEMBERS)},
-                         **{self.ports.mesh(i): "mesh" for i in WINDOWS}}
+                         **{self.ports.mesh(i): "mesh" for i in self.ports.windows_workers}}
         if any(owners.get(port) != tunnels[role].pid for port, role in forward_ports.items()):
             raise RuntimeError("Mac local forwards are missing or owned by a different process")
         workers = {}
@@ -386,7 +406,7 @@ class MacWorkers:
             (self.output / f"worker-{i}-{state}.prom").write_bytes(body)
             workers[f"node-{i}"] = host_worker_record(worker, i, self.ports, owners, body)
         ready = []
-        for i in WINDOWS:
+        for i in self.ports.windows_workers:
             with urlopen("http://" + self.ports.mesh(i) + "/readyz", timeout=2) as response:
                 if response.status != 200:
                     raise RuntimeError(f"Windows node-{i} is unreachable through its forward")
@@ -431,6 +451,8 @@ def windows_invocation(args, ports):
     command = [args.windows_python, "-X", "utf8", "-B", args.windows_tool, "windows", "--mode", args.mode,
                "--output", args.windows_output, "--worldd", args.windows_worldd, "--bot", args.windows_bot,
                "--etcd-zip", args.windows_etcd_zip, "--ports", ",".join(map(str, ports.numbers))]
+    if ports.worker_placement != DEFAULT_PLACEMENT:
+        command.extend(("--worker-placement", ports.worker_placement))
     if args.windows_backend_root:
         command.extend(("--backend-root", args.windows_backend_root))
     powershell = "& " + " ".join(literal(value) for value in command) + "; exit $LASTEXITCODE"
@@ -469,7 +491,7 @@ def close_control(process):
 
 
 def windows_run(args):
-    ports = Ports(tuple(int(port) for port in args.ports.split(",")))
+    ports = Ports(tuple(int(port) for port in args.ports.split(",")), args.worker_placement)
     root = args.output.resolve()
     if os.path.lexists(args.output):
         raise ValueError("use a fresh Windows evidence path")
@@ -503,7 +525,7 @@ def mac_run(args):
         if name.upper() in {"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "GODEBUG", "GOMEMLIMIT", "GOGC"}:
             del os.environ[name]
     os.environ["NO_PROXY"] = "127.0.0.1,localhost"
-    ports = Ports(tuple(int(address.rsplit(":", 1)[1]) for address in capacity.addresses(PORT_COUNT)))
+    ports = Ports(tuple(int(address.rsplit(":", 1)[1]) for address in capacity.addresses(PORT_COUNT)), args.worker_placement)
     forwards = ports.forwards()
     status = 1
     group, tunnels = None, {}
@@ -535,7 +557,7 @@ def mac_run(args):
                     raise RuntimeError("a pinned SSH forwarding transport exited")
 
             group.launch(mailbox.receive("launch", timeout=120, check=check))
-            send(control.stdin, kind="launched", sha256=group.config_sha)
+            send(control.stdin, kind="launched", sha256=group.config_sha, worker_placement=ports.worker_placement)
             for state in ("before", "after"):
                 mailbox.receive(state, timeout=3150 if state == "after" else 45, check=check)
                 group.acknowledge_capture(state, tunnels, control.stdin)
@@ -548,6 +570,7 @@ def mac_run(args):
         if group is not None:
             windows.write(output / MAC_MANIFEST, {
                 "host": host_identity(), "ports": ports.numbers, "shared_config_sha256": group.config_sha,
+                "worker_placement": ports.worker_placement,
                 "windows_output": args.windows_output, "mode": args.mode, "capacity_exit": status,
                 "windows_backend_split": args.windows_backend_root is not None,
                 "phases": group.phases, "worldd_sha256": windows.sha(binary), "commit": windows.COMMIT,
@@ -578,13 +601,15 @@ def check_worker_side(records, indices, ports, read_metrics):
         pids.add(pid)
 
 
-def verify_placement(mac_root, windows_root, mac, win):
+def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_PLACEMENT):
+    wal.require(mac.get("worker_placement") == win.get("worker_placement") == worker_placement,
+                "evidence does not match the selected Worker placement")
     wal.require(mac["host"]["system"] == "Darwin" and mac["host"]["machine"] == "arm64" and
                 win["host"]["system"] == "Windows" and win["host"]["machine"] == "amd64" and
                 mac["host"]["id"] != win["host"]["id"] and
                 all(re.fullmatch(r"[0-9a-f]{64}", host["id"]) for host in (mac["host"], win["host"])),
                 "host evidence does not identify separate native Darwin arm64 and Windows amd64 Workers")
-    ports = Ports(tuple(mac["ports"]))
+    ports = Ports(tuple(mac["ports"]), worker_placement)
     config_hash = mac["shared_config_sha256"]
     scripts = windows.sha(Path(__file__))
     mac_executable(mac_root / "worldd")
@@ -594,7 +619,7 @@ def verify_placement(mac_root, windows_root, mac, win):
                 mac["commit"] == build["commit"] == windows.COMMIT and mac["worldd_sha256"] == windows.sha(mac_root / "worldd") and
                 scripts == mac["tool_sha256"] == win["tool_sha256"],
                 "commands did not share the pinned executable revision, port plan, tool or mesh configuration")
-    for manifest, indices in ((mac, MAC), (win, WINDOWS)):
+    for manifest, indices in ((mac, ports.mac_workers), (win, ports.windows_workers)):
         require_named(manifest["cleanup"], indices, "cleanup evidence")
         wal.require(all(type(code) is int for code in manifest["cleanup"].values()) and
                     set(manifest["phases"]) == {"before", "after"} and
@@ -621,19 +646,19 @@ def verify_placement(mac_root, windows_root, mac, win):
         left, right = mac["phases"][state], win["phases"][state]
         wal.require(left["voters"] == right["voters"] == expected_voters and right["voter_listener_pids"] == registered_etcd,
                     "the forwarded endpoints do not resolve to the same three Windows voters")
-        wal.require(left["windows_ready"] == [f"node-{i}" for i in WINDOWS] and
+        wal.require(left["windows_ready"] == [f"node-{i}" for i in ports.windows_workers] and
                     left["forward_listeners"] == {**{ports.store(i): "storage" for i in range(MEMBERS)},
-                                                   **{ports.mesh(i): "mesh" for i in WINDOWS}} and
-                    right["forward_listeners"] == [port for i in MAC for port in (ports.mesh(i), ports.ops(i))],
+                                                   **{ports.mesh(i): "mesh" for i in ports.windows_workers}} and
+                    right["forward_listeners"] == [port for i in ports.mac_workers for port in (ports.mesh(i), ports.ops(i))],
                     "peer or storage forwarding was incomplete")
-        check_worker_side(left["workers"], MAC, ports, lambda i: evidence_metrics(mac_root / f"worker-{i}-{state}.prom"))
-        check_worker_side(right["workers"], WINDOWS, ports, lambda i: evidence_metrics(case / f"worker-{i}-{state}.prom"))
+        check_worker_side(left["workers"], ports.mac_workers, ports, lambda i: evidence_metrics(mac_root / f"worker-{i}-{state}.prom"))
+        check_worker_side(right["workers"], ports.windows_workers, ports, lambda i: evidence_metrics(case / f"worker-{i}-{state}.prom"))
         local_resources = left["local_process_snapshot"]
         wal.require(not local_resources["missing"] and
                     {row["name"]: row["pid"] for row in local_resources["processes"]} ==
                     {name: row["pid"] for name, row in left["workers"].items()},
                     "Mac sample did not measure the same local Worker processes")
-        for i in MAC:
+        for i in ports.mac_workers:
             direct = identity_line(evidence_metrics(mac_root / f"worker-{i}-{state}.prom"), i)
             forwarded = identity_line(evidence_metrics(case / f"worker-{i}-{state}.prom"), i)
             wal.require(direct == forwarded, f"node-{i} forwarded diagnostics differ from the actual Mac listener")
@@ -641,7 +666,7 @@ def verify_placement(mac_root, windows_root, mac, win):
                     "a Worker incarnation is reused on another endpoint")
     local_targets = {row["name"]: row["pid"] for row in targets if row["role"] == "worker"}
     wal.require(local_targets == {name: row["pid"] for name, row in win["phases"]["before"]["workers"].items()} and
-                len(targets) == len(WINDOWS) + MEMBERS + 1 and len({row["pid"] for row in targets}) == len(targets) and
+                len(targets) == len(ports.windows_workers) + MEMBERS + 1 and len({row["pid"] for row in targets}) == len(targets) and
                 set(registered_etcd) == set(VOTER_KEYS) and all(type(row["pid"]) is int and row["pid"] > 0 for row in targets) and
                 [row["name"] for row in targets if row["role"] == "bot"] == ["bot"],
                 "Windows sampling used a forwarded Worker or missed an actual local process")
@@ -651,7 +676,7 @@ def verify_placement(mac_root, windows_root, mac, win):
     wal.require(reported_root == PureWindowsPath(mac["windows_output"]) and
                 status == mac["capacity_exit"] == win["capacity_exit"],
                 "Mac and Windows evidence belongs to a different fixture or exit status")
-    return {"cluster_id": membership["cluster_id"],
+    return {"cluster_id": membership["cluster_id"], "worker_placement": worker_placement,
             "workers": {"mac": mac["phases"]["before"]["workers"], "windows": win["phases"]["before"]["workers"]}}
 
 
@@ -664,7 +689,7 @@ def verify(args):
         mode = mac["mode"]
         wal.require(mode in MODES and type(mac["windows_backend_split"]) is bool, "invalid split mode")
         result["mode"] = mode
-        result["placement"] = verify_placement(mac_root, windows_root, mac, win)
+        result["placement"] = verify_placement(mac_root, windows_root, mac, win, args.worker_placement)
         storage_result = args.output.with_name(args.output.stem + "-windows-gates.json")
         native_status = windows.verify(mode, windows_root, storage_result,
                                        separate_backend=mac["windows_backend_split"], worker_group=True)
@@ -675,7 +700,7 @@ def verify(args):
                                      WINDOWS_MANIFEST: windows.sha(windows_root / WINDOWS_MANIFEST),
                                      storage_result.name: windows.sha(storage_result),
                                      **{f"mac/worker-{i}-{state}.prom": windows.sha(mac_root / f"worker-{i}-{state}.prom")
-                                        for i in MAC for state in ("before", "after")}}
+                                        for i in WORKER_PLACEMENTS[args.worker_placement][0] for state in ("before", "after")}}
         result["passed"] = native_status == 0 and not result["issues"]
     except (ArithmeticError, IndexError, KeyError, OSError, StopIteration, TypeError, ValueError) as error:
         result["issues"].append(str(error))
@@ -705,6 +730,9 @@ def main(argv=None):
     both = actions.add_parser("verify", help="recompute placement, quorum and capacity evidence offline")
     for option in ("mac-evidence", "windows-evidence", "output"):
         both.add_argument(f"--{option}", type=Path, required=True)
+    for subcommand in (mac, native, both):
+        subcommand.add_argument("--worker-placement", choices=WORKER_PLACEMENTS, default=DEFAULT_PLACEMENT,
+                                help="fixed assignment of the eight Workers to the two hosts")
     args = parser.parse_args(argv)
     return {"run": mac_run, "verify": verify, "windows": windows_run}[args.action](args)
 

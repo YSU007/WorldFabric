@@ -17,8 +17,8 @@ import capacity_native_split as split
 import capacity_windows_native as windows
 
 
-def test_ports():
-    return split.Ports(tuple(range(32100, 32100 + split.PORT_COUNT)))
+def test_ports(placement=split.DEFAULT_PLACEMENT):
+    return split.Ports(tuple(range(32100, 32100 + split.PORT_COUNT)), placement)
 
 
 def write_json(path, value):
@@ -41,13 +41,27 @@ class SplitLaunchTest(unittest.TestCase):
             match, target = value[:len(value)//2], value[len(value)//2+1:]
             self.assertEqual(match, target)
             self.assertTrue(match.startswith("127.0.0.1:"))
-            ports_allowed = [ports.mesh(i) for i in split.WINDOWS] if token == "-L" else [
-                address for i in split.MAC for address in (ports.mesh(i), ports.ops(i))]
+            ports_allowed = [ports.mesh(i) for i in ports.windows_workers] if token == "-L" else [
+                address for i in ports.mac_workers for address in (ports.mesh(i), ports.ops(i))]
             self.assertIn(match, ports_allowed)
         with self.assertRaises(ValueError):
             split.Ports((32100,) * split.PORT_COUNT)
         with self.assertRaises(ValueError):
             split.Ports((True, *ports.numbers[1:]))
+
+    def test_mac_interior_only_changes_the_worker_tunnel_routes(self):
+        original = test_ports()
+        ports = test_ports("mac-interior")
+        self.assertEqual((ports.mac_workers, ports.windows_workers), ((2, 3, 4, 5), (0, 1, 6, 7)))
+        self.assertEqual(ports.views(), original.views())
+        self.assertEqual(ports.forwards()["storage"], original.forwards()["storage"])
+        mesh = ports.forwards()["mesh"]
+        forwards = list(zip(mesh[::2], mesh[1::2], strict=True))
+        self.assertEqual(forwards, [('-L', f'{ports.mesh(i)}:{ports.mesh(i)}') for i in (0, 1, 6, 7)] +
+                         [('-R', f'{endpoint}:{endpoint}') for i in (2, 3, 4, 5)
+                          for endpoint in (ports.mesh(i), ports.ops(i))])
+        with self.assertRaisesRegex(ValueError, "unknown native Worker placement"):
+            test_ports("unrecognized")
 
     def test_native_formal_offer_and_default_smoke_stay_fixed(self):
         root = PureWindowsPath(r"C:\Temp\dwe-fixture")
@@ -85,6 +99,12 @@ class SplitLaunchTest(unittest.TestCase):
             self.assertTrue(local)
             self.assertEqual({4: owned}, group.workers)
             start.assert_called_once_with(["worldd"], Path("local.log"))
+
+        group = split.WindowsWorkers(test_ports("mac-interior"), mailbox, StringIO())
+        with patch.object(capacity, "process", side_effect=lambda *_a, **_kw: Local()), ExitStack() as services:
+            actual = [group.start(services, i, ["worldd"], Path("worker.log"), {})[1] for i in range(split.WORKERS)]
+        self.assertEqual(actual, [True, True, False, False, False, False, True, True])
+        self.assertEqual(set(group.workers), {0, 1, 6, 7})
 
     def test_fixed_capacity_entrypoint_selects_the_opt_in_worker_launcher(self):
         with TemporaryDirectory() as base:
@@ -128,7 +148,7 @@ class SplitLaunchTest(unittest.TestCase):
     def test_launch_carries_the_effective_windows_limit_without_relaxing_it(self):
         data = b'{}'
         digest = split.file_digest(data)
-        mailbox = SimpleNamespace(receive=lambda kind, **ignored: {"sha256": digest})
+        mailbox = SimpleNamespace(receive=lambda kind, **ignored: {"sha256": digest, "worker_placement": split.DEFAULT_PLACEMENT})
         with TemporaryDirectory() as directory:
             config = Path(directory) / "mesh.json"
             config.write_bytes(data)
@@ -141,12 +161,47 @@ class SplitLaunchTest(unittest.TestCase):
                 self.assertIs(type(message["gomaxprocs"]), int)
                 self.assertEqual(message["gomaxprocs"], 4)
                 self.assertEqual(message["sha256"], digest)
+                self.assertEqual(message["worker_placement"], split.DEFAULT_PLACEMENT)
             for override, environment in ((None, {}), (None, {"GOMAXPROCS": "8"}), (8, {"GOMAXPROCS": "4"})):
                 output = StringIO()
                 group = split.WindowsWorkers(test_ports(), mailbox, output)
                 with patch.dict(os.environ, environment, clear=True), self.assertRaisesRegex(ValueError, "GOMAXPROCS=4"):
                     group.launch_external(config, override)
                 self.assertEqual(output.getvalue(), "")
+
+    def test_handshake_rejects_the_other_worker_placement_in_both_directions(self):
+        ports = test_ports("mac-interior")
+        group = split.MacWorkers(ports, Path("output"), Path("worldd"), ExitStack(), Path("private"))
+        with self.assertRaisesRegex(ValueError, "selected Worker placement"):
+            group.launch({"worker_placement": split.DEFAULT_PLACEMENT})
+        with TemporaryDirectory() as directory:
+            config = Path(directory) / "mesh.json"
+            config.write_bytes(b"{}")
+            mailbox = SimpleNamespace(receive=lambda *_args, **_kw: {"sha256": split.file_digest(b"{}"),
+                                                                  "worker_placement": split.DEFAULT_PLACEMENT})
+            controller = split.WindowsWorkers(ports, mailbox, StringIO())
+            with self.assertRaisesRegex(ValueError, "different mesh configuration or Worker placement"):
+                controller.launch_external(config, 4)
+
+    def test_mac_launches_only_the_selected_cells_and_keeps_shared_plan(self):
+        ports = test_ports("mac-interior")
+        settings = {"store_endpoints": ["http://" + ports.store(i) for i in range(split.MEMBERS)],
+                    "assignments": [{"node": f"node-{i}", "cell": f"cell-{i}"} for i in range(split.WORKERS)]}
+        data = json.dumps(settings).encode()
+        message = {"config": split.b64encode(data).decode(), "sha256": split.file_digest(data), "gomaxprocs": 4,
+                   "worker_placement": "mac-interior"}
+        with (TemporaryDirectory() as directory, ExitStack() as logs,
+              patch.object(split.subprocess, "Popen") as start, patch.object(capacity, "wait_ready") as ready):
+            root = Path(directory)
+            group = split.MacWorkers(ports, root, root / "worldd", logs, root)
+            group.launch(message)
+            self.assertEqual(group.config.read_bytes(), data)
+            self.assertEqual(set(group.workers), {2, 3, 4, 5})
+            expected = [capacity.worker_command(str(group.binary), group.config, i, ports.mesh(i), ports.ops(i),
+                                                ",".join(settings["store_endpoints"])) for i in (2, 3, 4, 5)]
+            self.assertEqual([call.args[0] for call in start.call_args_list], expected)
+            self.assertEqual([address for _, address in ready.call_args.args[0]],
+                             [f"http://{ports.mesh(i)}/readyz" for i in (2, 3, 4, 5)])
 
     def test_worker_liveness_short_circuits_waiting_bot(self):
         class Child:
@@ -242,6 +297,9 @@ class SplitLaunchTest(unittest.TestCase):
         self.assertIn("O''Brien", code)
         self.assertIn("'--ports'", code)
         self.assertNotIn("Invoke-Expression", code)
+        self.assertNotIn("--worker-placement", code)
+        interior = split.windows_invocation(SimpleNamespace(**paths), test_ports("mac-interior"))
+        self.assertIn("'--worker-placement' 'mac-interior'", split.b64decode(interior[-1]).decode("utf-16-le"))
         paths["windows_tool"] = "not-absolute.py"
         with self.assertRaises(ValueError):
             split.windows_invocation(SimpleNamespace(**paths), test_ports())
@@ -249,6 +307,9 @@ class SplitLaunchTest(unittest.TestCase):
 
 class OfflinePlacementTest(unittest.TestCase):
     def setUp(self):
+        self.stage_evidence(split.DEFAULT_PLACEMENT)
+
+    def stage_evidence(self, placement):
         self.base = TemporaryDirectory()
         self.addCleanup(self.base.cleanup)
         root = Path(self.base.name)
@@ -256,7 +317,7 @@ class OfflinePlacementTest(unittest.TestCase):
         self.case = self.win_root / "mmo-20hz-8" / "capacity" / "mmo-8"
         self.mac_root.mkdir()
         self.case.mkdir(parents=True)
-        self.ports = test_ports()
+        self.ports = test_ports(placement)
         self.cluster = {"cluster_id": "deed", "members": {}}
         voters, configured = {}, []
         for i, name in enumerate(split.VOTER_KEYS):
@@ -277,32 +338,32 @@ class OfflinePlacementTest(unittest.TestCase):
                             f"build\tvcs.revision={windows.COMMIT}\nbuild\tvcs.modified=false\n").encode())
         scripts = windows.sha(Path(split.__file__))
         common = {"ports": list(self.ports.numbers), "shared_config_sha256": "e" * 64, "tool_sha256": scripts,
-                  "capacity_exit": 0}
+                  "capacity_exit": 0, "worker_placement": placement}
         self.mac = dict(common, mode="formal-10k", windows_backend_split=True, windows_output=str(recorded_root),
                         commit=windows.COMMIT, worldd_sha256=windows.sha(binary),
                         host={"system": "Darwin", "machine": "arm64", "id": "a"*64}, forwarding=self.ports.forwards(),
-                        cleanup={f"node-{i}": 0 for i in split.MAC}, transport_cleanup={"storage": -15, "mesh": -15})
+                        cleanup={f"node-{i}": 0 for i in self.ports.mac_workers}, transport_cleanup={"storage": -15, "mesh": -15})
         self.win = dict(common, host={"system": "Windows", "machine": "amd64", "id": "b"*64},
-                        cleanup={f"node-{i}": 0 for i in split.WINDOWS})
+                        cleanup={f"node-{i}": 0 for i in self.ports.windows_workers})
         mac_workers, win_workers = {}, {}
         targets = [{"name": name, "pid": 400+j, "role": "etcd"} for j, name in enumerate(split.VOTER_KEYS)]
         targets.append({"name": "bot", "pid": 410, "role": "bot"})
         for i in range(split.WORKERS):
             record = {"pid": 550+i, "incarnation": f"instance-{i}", "ports": [self.ports.mesh(i), self.ports.ops(i)]}
-            if i in split.MAC:
+            if i in self.ports.mac_workers:
                 mac_workers[f"node-{i}"] = record
             else:
                 win_workers[f"node-{i}"] = record
                 targets.append({"name": f"node-{i}", "pid": record["pid"], "role": "worker"})
             for phase in ("before", "after"):
                 (self.case / f"worker-{i}-{phase}.prom").write_bytes(worker_metrics(i))
-                if i in split.MAC:
+                if i in self.ports.mac_workers:
                     (self.mac_root / f"worker-{i}-{phase}.prom").write_bytes(worker_metrics(i))
         write_json(self.case / "resource-observation.json", {"targets": targets})
         self.mac["phases"] = {
             when: dict(workers=deepcopy(mac_workers), voters=deepcopy(voters),
                        forward_listeners={**{self.ports.store(i): "storage" for i in range(split.MEMBERS)},
-                                          **{self.ports.mesh(i): "mesh" for i in split.WINDOWS}},
+                                          **{self.ports.mesh(i): "mesh" for i in self.ports.windows_workers}},
                        windows_ready=list(win_workers),
                        local_process_snapshot={"missing": [], "processes": [
                            {"name": name, "pid": row["pid"]} for name, row in mac_workers.items()]})
@@ -310,12 +371,12 @@ class OfflinePlacementTest(unittest.TestCase):
         self.win["phases"] = {
             when: dict(workers=deepcopy(win_workers), voters=deepcopy(voters),
                        voter_listener_pids={name: 400+j for j, name in enumerate(split.VOTER_KEYS)}, forward_listeners=[
-                address for i in split.MAC for address in (self.ports.mesh(i), self.ports.ops(i))])
+                address for i in self.ports.mac_workers for address in (self.ports.mesh(i), self.ports.ops(i))])
             for when in ("before", "after")}
 
-    def verify(self):
+    def verify(self, placement=split.DEFAULT_PLACEMENT):
         with patch.object(split.wal, "check_cluster", return_value=self.cluster) as audit:
-            result = split.verify_placement(self.mac_root, self.win_root, self.mac, self.win)
+            result = split.verify_placement(self.mac_root, self.win_root, self.mac, self.win, placement)
             audit.assert_called_once()
         return result
 
@@ -324,6 +385,25 @@ class OfflinePlacementTest(unittest.TestCase):
         self.assertEqual(result["cluster_id"], "deed")
         self.assertEqual(set(result["workers"]["mac"]), {"node-0", "node-1", "node-2", "node-3"})
         self.assertEqual(set(result["workers"]["windows"]), {"node-4", "node-5", "node-6", "node-7"})
+
+    def test_mac_interior_runs_the_same_identity_checks_with_exact_hosts(self):
+        self.stage_evidence("mac-interior")
+        result = self.verify("mac-interior")
+        self.assertEqual(result["worker_placement"], "mac-interior")
+        self.assertEqual(set(result["workers"]["mac"]), {"node-2", "node-3", "node-4", "node-5"})
+        self.assertEqual(set(result["workers"]["windows"]), {"node-0", "node-1", "node-6", "node-7"})
+        with self.assertRaisesRegex(ValueError, "selected Worker placement"):
+            self.verify()
+        del self.mac["cleanup"]["node-4"]
+        self.mac["cleanup"]["node-0"] = 0
+        with self.assertRaisesRegex(ValueError, "fixed native Worker placement"):
+            self.verify("mac-interior")
+
+    def test_matching_manifest_labels_cannot_reclassify_worker_evidence(self):
+        self.mac["worker_placement"] = self.win["worker_placement"] = "mac-interior"
+        self.mac["forwarding"] = test_ports("mac-interior").forwards()
+        with self.assertRaisesRegex(ValueError, "fixed native Worker placement"):
+            self.verify("mac-interior")
 
     def test_rejects_reusing_worker_or_voter_in_another_place(self):
         self.mac["phases"]["after"]["workers"]["node-0"]["pid"] += 1

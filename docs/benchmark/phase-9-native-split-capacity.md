@@ -24,6 +24,8 @@ python3 -B tools/capacity_native_split.py run --mode smoke \
 
 冒烟使用 128 个实体、16 个移动者与 16 个观察者，且启动八个 Worker。正式试验改用新目录和 `--mode formal-10k`。正式发压与单 Windows `formal-10k` 的参数逐项一致，仍使用 100,000 实体、10,000 移动者、10,000 观察者、600 秒固定窗口和 20 Hz 目标。负载由原容量驱动生成。该试验新增了 SSH 转发开销。
 
+固定放置对照可为 `run` 和 `verify` 同时添加 `--worker-placement mac-interior`。Mac 承载 `node-2` 至 `node-5`，Windows 承载 `node-0`、`node-1`、`node-6`、`node-7`。各 Worker 对应的 Cell 编号与空间边界沿用原计划，三个 etcd 投票成员继续运行在 Windows。默认 `contiguous` 使用本文开头的放置。验证器按所选放置核对启动握手、转发、监听者、进程资源与清理证据。
+
 使用现有固定密钥 SFTP 下载完整 Windows 输出目录。通过原 Windows 验收器与额外的双机证据验证器离线复验。
 
 ```sh

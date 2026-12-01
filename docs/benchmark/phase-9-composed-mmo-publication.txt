@@ -1,0 +1,75 @@
+# 1-d2bcfd8
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkInstallScopedMotionProjection/full         	      25	   5955860 ns/op	 3464680 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   5942785 ns/op	 3464680 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   5906558 ns/op	 3464680 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   7074625 ns/op	 3464680 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   6230903 ns/op	 3464680 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   6002878 ns/op	 3464680 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1619502 ns/op	 1777040 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1701258 ns/op	 1777040 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1624618 ns/op	 1777040 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1616802 ns/op	 1777040 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1781882 ns/op	 1777040 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1548807 ns/op	 1777040 B/op	    4402 allocs/op
+PASS
+
+# 2-3075f41
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkInstallScopedMotionProjection/full         	      25	   6115090 ns/op	 3464704 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   6533048 ns/op	 3464704 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   6101853 ns/op	 3464704 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   6048312 ns/op	 3464704 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   6014423 ns/op	 3464704 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   5932695 ns/op	 3464704 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1552798 ns/op	 1777064 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1581333 ns/op	 1777064 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1757475 ns/op	 1777064 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1622720 ns/op	 1777064 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1621080 ns/op	 1777064 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1612315 ns/op	 1777064 B/op	    4402 allocs/op
+PASS
+
+# 3-3075f41
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkInstallScopedMotionProjection/full         	      25	   5921360 ns/op	 3464704 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   5888185 ns/op	 3464704 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   6012323 ns/op	 3464704 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   6227450 ns/op	 3464704 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   6330425 ns/op	 3464704 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   7967700 ns/op	 3464704 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   2437785 ns/op	 1777064 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1688482 ns/op	 1777064 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   2077042 ns/op	 1777064 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1624628 ns/op	 1777064 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1629965 ns/op	 1777064 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1580075 ns/op	 1777064 B/op	    4402 allocs/op
+PASS
+
+# 4-d2bcfd8
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkInstallScopedMotionProjection/full         	      25	   5953718 ns/op	 3464680 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   6341360 ns/op	 3464680 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   5921153 ns/op	 3464680 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   6007580 ns/op	 3464680 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   6099602 ns/op	 3464680 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/full         	      25	   6170690 ns/op	 3464680 B/op	    4422 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1541315 ns/op	 1777040 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1608038 ns/op	 1777040 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1592138 ns/op	 1777040 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1530100 ns/op	 1777040 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1566895 ns/op	 1777040 B/op	    4402 allocs/op
+BenchmarkInstallScopedMotionProjection/patch        	      25	   1547758 ns/op	 1777040 B/op	    4402 allocs/op
+PASS

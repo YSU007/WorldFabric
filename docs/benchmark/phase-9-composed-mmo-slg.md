@@ -43,6 +43,17 @@ NOCOW 组的建档和发现耗时 602.352279607 s，错误为零。第六分钟�
 
 两组在同一宿主上按序各运行一次，Leader 分别为 `capacity-1` 和 `capacity-2`。本次观测无法单独归因于间隔设置。150 ms 组未通过，发布配置保留默认间隔。两个临时卷已回收。
 
+## 投影发布微基准
+
+使用同一 Apple M4、Go 1.27.1、`GOMAXPROCS=1`，按 `d2bcfd8`、`3075f41`、`3075f41`、`d2bcfd8` 的顺序运行仓库原有的 `BenchmarkInstallScopedMotionProjection`。每个顺序段各取六个样本，单样本 25 次调用。每份构建的表值是十二个样本的中位数。此基准使用 12,500 个实体与 625 个运动实体的本地投影。
+
+| 路径 | d2bcfd8 ms/op | 3075f41 ms/op | 变化 µs/op | 每次分配数 |
+|---|---:|---:|---:|---:|
+| 全量发布 | 6.005229 | 6.0750825 | +69.8535 | 4,422 |
+| 稀疏发布 | 1.600088 | 1.623674 | +23.586 | 4,402 |
+
+每次分配字节在两个路径均增加 24 B。中位数由统计函数和排序后的有理数分别计算，已用两种方式验证。使用 `go test -c -trimpath ./internal/meshnode` 各自构建测试二进制，再按上列顺序执行 `-test.run '^$' -test.bench '^BenchmarkInstallScopedMotionProjection$' -test.benchmem -test.benchtime=25x -test.count=6`。 [原始测试输出](phase-9-composed-mmo-publication.txt)
+
 ## 复现
 
 使用候选提交的干净检出作为 `dwe_src`。指定 Linux arm64 etcd 3.7.1 路径 `dwe_etcd`、独立的空输出目标 `dwe_out` 和本报告随附的 JSON 路径 `dwe_evidence`。将 `dwe_profile` 设为 `mmo` 或 `slg`。驱动结束后复跑该场景的核验器，两个退出状态只要有一个非零就保留失败。

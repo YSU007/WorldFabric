@@ -2700,5 +2700,56 @@
       "etcd-capacity-1.log": "ccec3003d4f24b1f46d46576abf3b5ec2dd7d3c3b18210ad743697b52f040a27",
       "etcd-capacity-2.log": "a47e9ce420b8e875cc816e1e4d37db0a00314999c5efef172d504d8de54271c4"
     }
+  },
+  "mmo_publication_benchmark": {
+    "go": "go1.27.1",
+    "os": "darwin/arm64",
+    "cpu": "Apple M4",
+    "bench": "BenchmarkInstallScopedMotionProjection",
+    "iterations_per_sample": 25,
+    "gomaxprocs": 1,
+    "order": [
+      "d2bcfd8",
+      "3075f41",
+      "3075f41",
+      "d2bcfd8"
+    ],
+    "samples_per_order_leg": 6,
+    "medians": {
+      "d2bcfd8": {
+        "full": {
+          "ns_op": "6005229",
+          "B_op": 3464680.0,
+          "allocs_op": 4422.0,
+          "runs": 12
+        },
+        "patch": {
+          "ns_op": "1600088",
+          "B_op": 1777040.0,
+          "allocs_op": 4402.0,
+          "runs": 12
+        }
+      },
+      "3075f41": {
+        "full": {
+          "ns_op": "6075082.5",
+          "B_op": 3464704.0,
+          "allocs_op": 4422.0,
+          "runs": 12
+        },
+        "patch": {
+          "ns_op": "1623674",
+          "B_op": 1777064.0,
+          "allocs_op": 4402.0,
+          "runs": 12
+        }
+      }
+    },
+    "raw_sha256": {
+      "1-d2bcfd8.txt": "da03c0ee493e0395b54c8cd2137e5c6820bebee92e4d71e116b2f0406e57d172",
+      "2-3075f41.txt": "b869f4708d74b48926d13e125814020f11534877a7969e6705bf38a9f1936080",
+      "3-3075f41.txt": "22cfd3333dc4bbf80007c2c94d1e052799c5c861e3aa43ae150f6654fd57ed13",
+      "4-d2bcfd8.txt": "23012419df3c4ddd14900fbffe3659d26dcf28d32771796a3fed1485cee1dd50"
+    }
   }
 }

@@ -2660,7 +2660,7 @@
 | Completed | A、B、C 三组入口和 Worker 硬停后，各由两个原投票成员验证回执和新写入。 |
 | Code Changes | `worldctl` 输出同一次事务的成员身份。组级容器验收独立核验原始证据，CI 要求回执具有明确的成员身份。 |
 | Architecture Decisions | 回执成员只取自返回回执数据的外层事务。保留旧档案兼容。紧凑运动回执按其现有编码校验。 |
-| Test Results | 真实三投票进程及容器三组故障通过。全库短竞态、静态检查和 279 项 Python 测试通过。 |
+| Test Results | 真实三投票进程及容器三组故障通过。全库短竞态、静态检查和 279 项 Python 测试通过。全库普通测试通过，包括真实进程的分布式套件。 [Go 执行记录](../benchmark/phase-9-serving-member-full-go.txt) |
 | Benchmark Results | 原会话恢复观测上界为 6.602287015、6.839962456、7.258604425 秒。已用两种方式验证。 |
 | Known Limitations | 容器运行在同一台物理宿主。 |
 | Risks | 现场公网或机间延迟、物理断电及客户端入口切换影响恢复时间。 |

@@ -71,13 +71,13 @@ func (kv *timerFinalizeTestKV) TransactRevision(ctx context.Context, checks []au
 }
 
 func TestDueTimerTargetFinalize(t *testing.T) {
-	for _, scenario := range []string{"lost_peer_ack", "lost_storage_ack", "lost_storage_ack_no_remaining", "false_peer_ack", "missing_route"} {
+	for _, scenario := range []string{"lost_peer_ack", "lost_storage_ack", "lost_storage_ack_no_remaining", "first_peer_timeout", "false_peer_ack", "missing_route"} {
 		t.Run(scenario, func(t *testing.T) {
 			verifyDueTimerTargetFinalize(t, authoritykv.NewMemory(), scenario)
 		})
 	}
 	if endpoint := os.Getenv("DWE_TEST_ETCD"); endpoint != "" {
-		for _, scenario := range []string{"lost_peer_ack", "lost_storage_ack", "lost_storage_ack_no_remaining"} {
+		for _, scenario := range []string{"lost_peer_ack", "lost_storage_ack", "lost_storage_ack_no_remaining", "first_peer_timeout"} {
 			t.Run("native_"+scenario, func(t *testing.T) {
 				backend, err := authoritykv.NewEtcd([]string{endpoint}, nil)
 				if err != nil {
@@ -136,6 +136,7 @@ func verifyDueTimerTargetFinalize(t *testing.T, backend timerFinalizeBackend, sc
 	}
 
 	var notices []mesh.FinalizeTimerTransferNotice
+	firstAttempt := make(map[foundation.EntityID]mesh.FinalizeTimerTransferNotice)
 	scalarReady, activation := 0, 0
 	client := *source.http
 	actualTransport := client.Transport
@@ -158,6 +159,17 @@ func verifyDueTimerTargetFinalize(t *testing.T, backend timerFinalizeBackend, sc
 				return nil, err
 			}
 			notices = append(notices, notice)
+			if scenario == "first_peer_timeout" {
+				previous, ok := firstAttempt[notice.Entity]
+				if !ok {
+					firstAttempt[notice.Entity] = notice
+					<-request.Context().Done()
+					return nil, request.Context().Err()
+				}
+				if previous != notice {
+					t.Errorf("finalize retry changed the fenced preparation: first=%+v retry=%+v", previous, notice)
+				}
+			}
 			if scenario == "false_peer_ack" {
 				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("{}"))}, nil
 			}
@@ -187,8 +199,12 @@ func verifyDueTimerTargetFinalize(t *testing.T, backend timerFinalizeBackend, sc
 		}
 		err = source.runTick(ctx, tickEvents)
 	}
-	if err != nil || len(notices) != width {
-		t.Fatalf("finalize outcome err=%v notices=%d", err, len(notices))
+	wantCalls, wantRetries := width, uint64(0)
+	if scenario == "first_peer_timeout" {
+		wantCalls, wantRetries = 2*width, width
+	}
+	if err != nil || len(notices) != wantCalls || source.load.timerTargetFinalize.retried.Load() != wantRetries {
+		t.Fatalf("finalize outcome err=%v notices=%d retries=%d", err, len(notices), source.load.timerTargetFinalize.retried.Load())
 	}
 	usedScalar := scenario == "false_peer_ack" || scenario == "missing_route"
 	if (scalarReady == width) != usedScalar || (activation == width) != usedScalar {

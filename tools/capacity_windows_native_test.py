@@ -83,11 +83,11 @@ class WindowsNativeCapacityTest(unittest.TestCase):
                 self.assertIs(run_case.call_args.kwargs["on_etcd_ready"], inspector)
                 self.assertEqual(run_case.call_args.kwargs.get("etcd_backend_root"), backend.resolve() if split else None)
 
-    def test_formal_verify_arm_composes_sampler_selection_and_compaction(self):
-        name, arm = native.plan("formal-10k", ROOT, worker_group=True, persistent_samplers=True)
+    def test_t_edge_formal_verify_arm_composes_layout_sampler_selection_and_compaction(self):
+        name, arm = native.plan("formal-10k-t-edges", ROOT, worker_group=True, persistent_samplers=True)
         argv = arm["argv"]
         flag = "--persistent-samplers"
-        self.assertEqual(argv[-3:], ["--etcd-compaction-batch-limit", "1500", flag])
+        self.assertEqual(argv[-4:], ["--mmo-t-edge-layout", "--etcd-compaction-batch-limit", "1500", flag])
         retention, quota = native.scaling.RETENTION, native.scaling.QUOTA_BYTES
         voters = [{"name": f"capacity-{i}"} for i in range(3)]
         layout = {"configured_members": voters, "compaction_tuning": {"batch_limit": 1500},

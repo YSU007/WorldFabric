@@ -1,5 +1,5 @@
 from collections import deque
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from copy import deepcopy
 from io import StringIO
 import json
@@ -82,6 +82,76 @@ class SplitLaunchTest(unittest.TestCase):
         self.assertEqual(trial, {**old, "argv": old["argv"] + ["--persistent-samplers"], "persistent_samplers": True})
         with self.assertRaisesRegex(ValueError, "explicit two-host fixture"):
             windows.plan("formal-10k", root, persistent_samplers=True)
+
+    def test_t_edge_formal_and_smoke_change_only_the_capacity_layout_and_run_same_binary(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for mode, control, actors, entities, duration in (
+                    ("formal-10k-t-edges", "formal-10k", 10_000, 100_000, "600s"),
+                    ("smoke-t-edges", "smoke", 16, 128, "15s")):
+                with self.subTest(mode=mode):
+                    branch = root / mode
+                    flags = {"worker_group": True, "persistent_samplers": True}
+                    name, arm = windows.plan(mode, branch, **flags)
+                    control_name, baseline = windows.plan(control, branch, **flags)
+                    argv = arm["argv"]
+                    self.assertEqual(name, control_name)
+                    self.assertEqual(argv.count("--mmo-t-edge-layout"), 1)
+                    self.assertEqual([arg for arg in argv if arg != "--mmo-t-edge-layout"], baseline["argv"])
+                    self.assertEqual(argv[-1], "--persistent-samplers")
+                    self.assertEqual(windows.COMMIT, "bdd4b3bf372a90ae5637b3e575fbf9ffc9b64e15")
+                    (branch / name / "wal-root").mkdir(parents=True)
+                    binaries = {key: branch / f"{key}.exe" for key in windows.BINARIES}
+                    for executable in binaries.values():
+                        executable.touch()
+                    with patch.object(capacity, "run_case") as run_case:
+                        capacity.main(argv, prebuilt_binaries=binaries)
+                    args, profile, workers, _ = run_case.call_args.args
+                    self.assertEqual((profile, workers, args.movers, args.observers, args.entities, args.duration,
+                                      args.world_size, args.chunk_size, args.min_worker_tick_hz),
+                                     ("mmo", 8, actors, actors, entities, duration, 4096, 16, 18))
+                    config = capacity.mesh_config(workers, profile, args)
+                    public = split.t_edge_config(json.dumps(config))
+                    self.assertNotIn(config["secret"], json.dumps(public))
+                    self.assertNotIn(config["client_token"], json.dumps(public))
+                    wanted = [(0, 0, 1024, 2048), (0, 2048, 1024, 4096), (1024, 0, 1536, 4096),
+                              (1536, 0, 2048, 4096), (2048, 0, 2560, 4096), (2560, 0, 3072, 4096),
+                              (3072, 0, 4096, 2048), (3072, 2048, 4096, 4096)]
+                    self.assertEqual(list(public["assignments"].values()), [list(box) for box in wanted])
+                    chunk_count = 0
+                    covered = set()
+                    for x1, y1, x2, y2 in wanted:
+                        self.assertEqual((x2 - x1) * (y2 - y1), 4096**2 // 8)
+                        chunks = {(x, y) for x in range(x1, x2, 16) for y in range(y1, y2, 16)}
+                        self.assertFalse(covered.intersection(chunks))
+                        covered.update(chunks)
+                        chunk_count += len(chunks)
+                    self.assertEqual(chunk_count, len(covered))
+                    self.assertEqual(len(covered), 256**2)
+            with self.assertRaisesRegex(ValueError, "two-host persistent fixture"):
+                windows.plan("formal-10k-t-edges", root, worker_group=True)
+            ports = test_ports()
+            with self.assertRaisesRegex(ValueError, "mac-interior Worker placement and persistent samplers"):
+                split.Ports(ports.numbers, split.DEFAULT_PLACEMENT, True, True)
+
+    def test_t_edge_discovery_requires_each_local_incarnation_and_authoritative_bounds(self):
+        ports = split.Ports(test_ports().numbers, "mac-interior", True, True)
+        config = capacity.mesh_config(8, "mmo", SimpleNamespace(world_size=4096, chunk_size=16, tick_hz=20,
+                                                              mmo_t_edge_layout=True))
+        node = "node-7"
+        member = {"node": node, "cell": "cell-7", "endpoint": "http://" + ports.mesh(7), "incarnation": "real-7"}
+        discovered = {"topology": config, "members": [member]}
+        response = SimpleNamespace(status=200, length=0, read=lambda limit: json.dumps(discovered).encode())
+        connection = SimpleNamespace(getresponse=lambda: nullcontext(response), request=lambda *args: None,
+                                     close=lambda: None)
+        with patch.object(split, "HTTPConnection", return_value=connection) as open_conn:
+            self.assertEqual(split.active_t_edge(ports, 7, config["secret"], "real-7"), [3072, 2048, 4096, 4096])
+            open_conn.assert_called_once_with("127.0.0.1", int(ports.mesh(7).rsplit(":", 1)[1]), timeout=3)
+            with self.assertRaisesRegex(ValueError, "active node-7 incarnation"):
+                split.active_t_edge(ports, 7, config["secret"], "stale")
+            config["assignments"][0]["bounds"]["Max"]["X"] = 1008
+            with self.assertRaisesRegex(ValueError, "fixed offer"):
+                split.active_t_edge(ports, 7, config["secret"], "real-7")
 
     def test_worker_start_returns_process_only_when_owned_locally(self):
         class Local:
@@ -446,6 +516,41 @@ class OfflinePlacementTest(unittest.TestCase):
             write_json(self.mac_root / split.MAC_MANIFEST, self.mac)
             self.assertEqual(split.verify(args), 1)
             self.assertIn("connection counts differ", split.wal.read(args.output)["issues"][0])
+
+    def test_t_edge_verifier_requires_every_host_phase_and_explicit_mode(self):
+        self.stage_evidence("mac-interior")
+        bounds = split.t_edge_nodes()
+        digest = self.mac["shared_config_sha256"]
+        for manifest, indices in ((self.mac, self.ports.mac_workers), (self.win, self.ports.windows_workers)):
+            manifest.update(t_edges=True, persistent_samplers=True, mode="formal-10k-t-edges")
+            for phase in manifest["phases"].values():
+                phase["t_edge_evidence"] = {
+                    "config_sha256": digest,
+                    "config": {"bounds": [0, 0, 4096, 4096], "chunk_size": 16, "assignments": bounds},
+                    "active": {f"node-{i}": list(bounds[f"node-{i}"]) for i in indices},
+                }
+
+        def audit():
+            return split.verify_placement(self.mac_root, self.win_root, self.mac, self.win,
+                                          "mac-interior", t_edges=True)
+
+        with patch.object(split.wal, "check_cluster", return_value=self.cluster):
+            self.assertEqual(audit()["active_cell_bounds"], bounds)
+            phase = self.win["phases"]["after"]["t_edge_evidence"]
+            phase["active"]["node-7"][1] = 2032
+            with self.assertRaisesRegex(ValueError, "Windows after T-edge proof"):
+                audit()
+            phase["active"]["node-7"][1] = 2048
+            phase["config_sha256"] = "c" * 64
+            with self.assertRaisesRegex(ValueError, "Windows after T-edge proof"):
+                audit()
+        write_json(self.mac_root / split.MAC_MANIFEST, self.mac)
+        write_json(self.win_root / split.WINDOWS_MANIFEST, self.win)
+        args = SimpleNamespace(mac_evidence=self.mac_root, windows_evidence=self.win_root,
+                               output=self.mac_root.parent / "verified.json", worker_placement="mac-interior",
+                               persistent_samplers=True)
+        self.assertEqual(split.verify(args), 1)
+        self.assertIn("explicitly selected", split.wal.read(args.output)["issues"][0])
 
     def test_raw_sampler_tally_counts_errors_without_relaxing_etcd_gate(self):
         worker = "worker-ticks.jsonl"

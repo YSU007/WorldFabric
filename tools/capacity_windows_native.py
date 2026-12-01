@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import capacity
 import capacity_scaling as scaling
+import etcd_compaction
 from metrics_http import COUNTS_FIELD, connection_counts
 import verify_wal_media as wal
 import wal_media_experiment as offers
@@ -34,6 +35,7 @@ import workload_schedule as schedules
 
 COMMIT = "bdd4b3bf372a90ae5637b3e575fbf9ffc9b64e15"
 MODES = ("smoke", "formal", "formal-10k")
+T_EDGE_MODES = ("smoke-t-edges", "formal-10k-t-edges")
 FIXTURE = "single-native-windows-amd64-ntfs"
 SPLIT_FIXTURE = "single-native-windows-amd64-ntfs-backend-i-wal-c"
 ETCD_ZIP = "etcd-v3.7.1-windows-amd64.zip"
@@ -60,7 +62,10 @@ def write(path, payload):
 
 
 def plan(mode, output, *, worker_group=False, persistent_samplers=False):
-    wal.require(mode in MODES, "unknown Windows MMO capacity mode")
+    t_edges = mode in T_EDGE_MODES
+    wal.require(mode in MODES or t_edges, "unknown Windows MMO capacity mode")
+    if t_edges:
+        wal.require(worker_group and persistent_samplers, "T edges require the two-host persistent fixture")
     parser = argparse.ArgumentParser()
     scaling.offer_arguments(parser)
     options = """
@@ -77,7 +82,7 @@ def plan(mode, output, *, worker_group=False, persistent_samplers=False):
         --mmo-tick-velocity-limit 28 --mmo-worker-tick-catchup --etcd-compaction-batch-limit 1500
     """
     settings = parser.parse_args(["--source", ".", *options.split()])
-    if mode == "smoke":
+    if mode in ("smoke", "smoke-t-edges"):
         settings.workers = [8 if worker_group else 2]
         settings.mmo_seconds = 15
         settings.mmo_setup_budget_seconds = 75
@@ -85,11 +90,16 @@ def plan(mode, output, *, worker_group=False, persistent_samplers=False):
         settings.mmo_movers = settings.mmo_observers = 16
         settings.mmo_parallelism = 4
         settings.etcd_compaction_batch_limit = None
-    elif mode == "formal-10k":
+    elif mode in ("formal-10k", "formal-10k-t-edges"):
         settings.mmo_movers = settings.mmo_observers = 10_000
         settings.mmo_sampled_page_guard_budget = True
     name, arm = next(iter(scaling.make_plan(settings, offers)["arms"].items()))
     argv = arm["argv"]
+    if t_edges:
+        suffix = etcd_compaction.capacity_args(arm.get("compaction_tuning", {}))
+        index = len(argv) - len(suffix)
+        wal.require(argv[index:] == suffix, "missing fixed compaction suffix")
+        argv.insert(index, "--mmo-t-edge-layout")
     if persistent_samplers:
         wal.require(worker_group, "persistent native samplers require the explicit two-host fixture")
         argv.append("--persistent-samplers")

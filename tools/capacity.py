@@ -33,6 +33,12 @@ from worker_profile import PROFILE_DEFAULT_SECONDS, PROFILE_MAX_SECONDS, capture
 ROOT = Path(__file__).resolve().parents[1]
 NANOSECONDS_PER_MILLISECOND = 1_000_000
 MAX_HYBRID_EVENT_MS = ((1 << 63) - 1) // NANOSECONDS_PER_MILLISECOND
+T_EDGE_BOUNDS = (
+    (0, 0, 1024, 2048), (0, 2048, 1024, 4096),
+    (1024, 0, 1536, 4096), (1536, 0, 2048, 4096),
+    (2048, 0, 2560, 4096), (2560, 0, 3072, 4096),
+    (3072, 0, 4096, 2048), (3072, 2048, 4096, 4096),
+)
 
 
 def addresses(count):
@@ -255,16 +261,19 @@ def mesh_config(count, scenario, args):
     def point(x, y):
         return {"X": x, "Y": y}
 
-    def bounds(left, right):
-        return {"Min": point(left, 0), "Max": point(right, args.world_size)}
+    def bounds(left, bottom, right, top):
+        return {"Min": point(left, bottom), "Max": point(right, top)}
 
-    assignments = [
-        {"node": f"node-{i}", "cell": f"cell-{i}",
-         "bounds": bounds(args.world_size * i / count, args.world_size * (i + 1) / count)}
+    rectangles = T_EDGE_BOUNDS if getattr(args, "mmo_t_edge_layout", False) else (
+        (args.world_size * i / count, 0, args.world_size * (i + 1) / count, args.world_size)
         for i in range(count)
+    )
+    assignments = [
+        {"node": f"node-{i}", "cell": f"cell-{i}", "bounds": bounds(*rectangle)}
+        for i, rectangle in enumerate(rectangles)
     ]
     config = {
-        "world": "capacity", "space": "overworld", "bounds": bounds(0, args.world_size),
+        "world": "capacity", "space": "overworld", "bounds": bounds(0, 0, args.world_size, args.world_size),
         "assignments": assignments, "chunk_size": args.chunk_size, "index_size": args.chunk_size,
         "tick_interval": round(1_000_000_000 / args.tick_hz), "event_limit": 256,
         "history_limit": 256, "cache_limit": 512, "cache_max_age": 150_000_000,
@@ -815,6 +824,8 @@ def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None, etcd_backend_
     parser.add_argument("--event-anchored-plans", action="store_true",
                         help="commit anchored plans on the durable SLG ingress without a second authority read")
     parser.add_argument("--world-size", type=int, default=4096)
+    parser.add_argument("--mmo-t-edge-layout", action="store_true",
+                        help="use the fixed eight-Cell T-edge trial on the 4096/16 MMO map")
     parser.add_argument("--chunk-size", type=int, default=16)
     parser.add_argument("--tick-hz", type=int, default=20)
     parser.add_argument("--hybrid-event-ms", type=int, help="independent Hybrid event poll interval for MMO Workers (milliseconds)")
@@ -834,6 +845,9 @@ def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None, etcd_backend_
     args = parser.parse_args(argv)
     try:
         validate_motion_page_arguments(args)
+        if args.mmo_t_edge_layout and (args.scenarios != ["mmo"] or args.workers != [len(T_EDGE_BOUNDS)] or
+                                       (args.world_size, args.chunk_size) != (4096, 16)):
+            raise ValueError("--mmo-t-edge-layout requires the fixed eight-Worker 4096/16 MMO layout")
         compaction = etcd_compaction.tuning(args.etcd_compaction_batch_limit, args.etcd_compaction_sleep_ms)
         if compaction and not (is_standard_cross_10k(args) or is_fixed_walk_100k_batch_trial(args)):
             raise ValueError("etcd compaction tuning requires the 10k cross-all MMO or the fixed guarded 100k walk batch trial")

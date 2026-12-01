@@ -8,6 +8,7 @@ from base64 import b64decode, b64encode
 from contextlib import ExitStack
 from dataclasses import dataclass
 from hashlib import sha256
+from http.client import HTTPConnection, HTTPException
 import json
 import os
 from pathlib import Path, PureWindowsPath
@@ -40,7 +41,7 @@ WORKER_PLACEMENTS = {
     "mac-interior": ((2, 3, 4, 5), (0, 1, 6, 7)),
 }
 PORT_COUNT = 2 * (MEMBERS + WORKERS)
-MODES = ("smoke", "formal-10k")
+MODES = ("smoke", "formal-10k", *windows.T_EDGE_MODES)
 FIXTURE = "two-native-hosts-mac4-windows4-windows-ntfs-quorum"
 MAC_MANIFEST = "split-mac.json"
 WINDOWS_MANIFEST = "split-windows.json"
@@ -57,6 +58,7 @@ class Ports:
     numbers: tuple[int, ...]
     worker_placement: str = DEFAULT_PLACEMENT
     persistent_samplers: bool = False
+    t_edges: bool = False
 
     def __post_init__(self):
         if len(self.numbers) != PORT_COUNT or len(set(self.numbers)) != PORT_COUNT or any(
@@ -64,6 +66,8 @@ class Ports:
             raise ValueError("expected 22 distinct unprivileged loopback ports")
         if self.worker_placement not in WORKER_PLACEMENTS:
             raise ValueError("unknown native Worker placement")
+        if self.t_edges and (self.worker_placement != "mac-interior" or not self.persistent_samplers):
+            raise ValueError("T edges require mac-interior Worker placement and persistent samplers")
 
     @property
     def mac_workers(self):
@@ -196,6 +200,66 @@ def voter_snapshot(ports):
     return members
 
 
+def bounds_array(bounds):
+    return [bounds["Min"]["X"], bounds["Min"]["Y"], bounds["Max"]["X"], bounds["Max"]["Y"]]
+
+
+def t_edge_nodes():
+    return {f"node-{i}": list(bounds) for i, bounds in enumerate(capacity.T_EDGE_BOUNDS)}
+
+
+def discover_bounds(value):
+    assignments = value["assignments"]
+    boxes = {row["node"]: bounds_array(row["bounds"]) for row in assignments}
+    if (len(assignments) != WORKERS or boxes != t_edge_nodes() or bounds_array(value["bounds"]) != [0, 0, 4096, 4096]
+            or any(row["cell"] != row["node"].replace("node-", "cell-") for row in assignments)
+            or any(type(coord) is not int for box in boxes.values() for coord in box)):
+        raise ValueError("observed T-edge topology differs from the fixed offer")
+    return boxes
+
+
+def t_edge_config(data):
+    settings = json.loads(data)
+    if (settings["world"], settings["space"], settings["chunk_size"], settings["index_size"]) != (
+            "capacity", "overworld", 16, 16):
+        raise ValueError("T-edge configuration changed the map or Chunk size")
+    # A dedicated allowlisted projection. Never emit the private configuration.
+    return {"bounds": bounds_array(settings["bounds"]), "chunk_size": settings["chunk_size"],
+            "assignments": discover_bounds(settings)}
+
+
+def active_t_edge(ports, index, secret, incarnation):
+    endpoint = ports.mesh(index)
+    connection = HTTPConnection("127.0.0.1", int(endpoint.rsplit(":", 1)[1]), timeout=3)
+    try:
+        connection.request("POST", "/internal/v3/discover", b"{}",
+                           {"Content-Type": "application/json", "Authorization": "Bearer " + secret})
+        with connection.getresponse() as response:
+            raw = response.read(MAX_FRAME + 1)
+            if response.status != 200 or len(raw) > MAX_FRAME or response.length not in (None, 0):
+                raise ValueError(f"invalid T-edge discovery response from node-{index}")
+    finally:
+        connection.close()
+    value = json.loads(raw)
+    node = f"node-{index}"
+    local = [member for member in value["members"] if member["node"] == node]
+    if local != [{"node": node, "cell": f"cell-{index}", "endpoint": "http://" + endpoint, "incarnation": incarnation}]:
+        raise ValueError(f"T-edge discovery did not identify the active node-{index} incarnation")
+    return discover_bounds(value["topology"])[node]
+
+
+def t_edge_capture(ports, config, expected_hash, workers):
+    data = config.read_bytes()
+    if file_digest(data) != expected_hash:
+        raise ValueError("T-edge Worker configuration changed")
+    summary = t_edge_config(data)
+    secret = json.loads(data)["secret"]
+    own_indices = [int(node.removeprefix("node-")) for node in workers]
+    return {"config_sha256": expected_hash, "config": summary,
+            "active": {f"node-{i}": active_t_edge(ports, i, secret, workers[f"node-{i}"]["incarnation"])
+                       for i in own_indices}}
+
+
 def send(output, **fields):
     data = FRAME + json.dumps(fields, separators=(",", ":"))
     if len(data) >= MAX_FRAME:
@@ -263,6 +327,7 @@ class WindowsWorkers:
         self.ports, self.mailbox, self.output = ports, mailbox, output
         self.workers, self.phases = {}, {}
         self.config_sha = None
+        self.config = None
 
     def addresses(self, members, workers):
         if (members, workers) != (MEMBERS, WORKERS):
@@ -282,12 +347,16 @@ class WindowsWorkers:
             raise ValueError("Windows Workers do not use the fixed GOMAXPROCS=4 limit")
         data = config.read_bytes()
         self.config_sha = file_digest(data)
+        self.config = config
+        if self.ports.t_edges:
+            t_edge_config(data)
         send(self.output, kind="launch", config=b64encode(data).decode(), sha256=self.config_sha,
              gomaxprocs=int(effective_limit), worker_placement=self.ports.worker_placement,
-             persistent_samplers=self.ports.persistent_samplers)
+             persistent_samplers=self.ports.persistent_samplers, t_edges=self.ports.t_edges)
         reply = self.mailbox.receive("launched", timeout=60)
         if (reply.get("sha256") != self.config_sha or reply.get("worker_placement") != self.ports.worker_placement
-                or reply.get("persistent_samplers", False) is not self.ports.persistent_samplers):
+                or reply.get("persistent_samplers", False) is not self.ports.persistent_samplers
+                or reply.get("t_edges", False) is not self.ports.t_edges):
             raise ValueError("remote Worker launch used different mesh configuration or Worker placement")
 
     def check(self):
@@ -315,15 +384,18 @@ class WindowsWorkers:
             "voter_listener_pids": voters,
             "forward_listeners": forward_ports,
         }
+        if self.ports.t_edges:
+            phase = self.phases[state]
+            phase["t_edge_evidence"] = t_edge_capture(self.ports, self.config, self.config_sha, phase["workers"])
         send(self.output, kind=state)
         self.mailbox.receive(state + "-captured", timeout=60)
 
-    def finish(self, output, status, sampler_counts):
+    def finish(self, output, status, sampler_counts, mode):
         windows.write(output / WINDOWS_MANIFEST, {
             "host": host_identity(), "ports": self.ports.numbers, "shared_config_sha256": self.config_sha,
             "worker_placement": self.ports.worker_placement,
-            "phases": self.phases, "capacity_exit": status,
-            "persistent_samplers": self.ports.persistent_samplers,
+            "phases": self.phases, "capacity_exit": status, "mode": mode,
+            "persistent_samplers": self.ports.persistent_samplers, "t_edges": self.ports.t_edges,
             **({COUNTS_FIELD: sampler_counts} if self.ports.persistent_samplers else {}),
             "cleanup": {f"node-{i}": worker.poll() for i, worker in self.workers.items()},
             "tool_sha256": windows.sha(Path(__file__)),
@@ -358,7 +430,11 @@ class MacWorkers:
             raise ValueError("Windows launch does not match the selected Worker placement")
         if message.get("persistent_samplers", False) is not self.ports.persistent_samplers:
             raise ValueError("Windows launch does not match the selected sampler transport")
+        if message.get("t_edges", False) is not self.ports.t_edges:
+            raise ValueError("Windows launch does not match the selected topology")
         data = b64decode(message["config"], validate=True)
+        if self.ports.t_edges:
+            t_edge_config(data)
         self.config_sha = file_digest(data)
         limit = message["gomaxprocs"]
         if self.config_sha != message["sha256"] or type(limit) is not int or limit != 4:
@@ -424,6 +500,8 @@ class MacWorkers:
             raise RuntimeError("Mac process observation does not cover all native Workers")
         self.phases[state] = {"workers": workers, "voters": voter_snapshot(self.ports), "windows_ready": ready,
                               "forward_listeners": forward_ports, "local_process_snapshot": resources}
+        if self.ports.t_edges:
+            self.phases[state]["t_edge_evidence"] = t_edge_capture(self.ports, self.config, self.config_sha, workers)
 
     def acknowledge_capture(self, state, tunnels, output):
         self.capture(state, tunnels)
@@ -501,7 +579,8 @@ def close_control(process):
 
 
 def windows_run(args):
-    ports = Ports(tuple(int(port) for port in args.ports.split(",")), args.worker_placement, args.persistent_samplers)
+    ports = Ports(tuple(int(port) for port in args.ports.split(",")), args.worker_placement,
+                  args.persistent_samplers, args.mode in windows.T_EDGE_MODES)
     root = args.output.resolve()
     if os.path.lexists(args.output):
         raise ValueError("use a fresh Windows evidence path")
@@ -510,7 +589,7 @@ def windows_run(args):
     try:
         value = windows.run(args.mode, root, args.worldd, args.bot, args.etcd_zip, args.backend_root,
                             worker_group=group, persistent_samplers=ports.persistent_samplers)
-    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+    except (HTTPException, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         print(error, file=sys.stderr)
     finally:
         summary = {}
@@ -521,7 +600,7 @@ def windows_run(args):
             except (KeyError, OSError, TypeError, ValueError) as error:
                 print(f"sampler connection evidence unavailable: {error}", file=sys.stderr)
         if group.config_sha is not None:
-            group.finish(root, value, summary.get(COUNTS_FIELD))
+            group.finish(root, value, summary.get(COUNTS_FIELD), args.mode)
         try:
             send(sys.stdout, kind="done", exit_code=value, **summary)
         except BrokenPipeError:
@@ -533,6 +612,8 @@ def windows_run(args):
 def mac_run(args):
     if (platform.system(), platform.machine()) != ("Darwin", "arm64"):
         raise ValueError("start the Windows fixture from a native Darwin arm64 host")
+    ports = Ports(tuple(int(address.rsplit(":", 1)[1]) for address in capacity.addresses(PORT_COUNT)),
+                  args.worker_placement, args.persistent_samplers, args.mode in windows.T_EDGE_MODES)
     output = args.output.resolve()
     output.mkdir(mode=0o700)
     binary = output / "worldd"
@@ -543,8 +624,6 @@ def mac_run(args):
         if name.upper() in {"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "GODEBUG", "GOMEMLIMIT", "GOGC"}:
             del os.environ[name]
     os.environ["NO_PROXY"] = "127.0.0.1,localhost"
-    ports = Ports(tuple(int(address.rsplit(":", 1)[1]) for address in capacity.addresses(PORT_COUNT)),
-                  args.worker_placement, args.persistent_samplers)
     forwards = ports.forwards()
     status = 1
     group, tunnels, done = None, {}, {}
@@ -577,7 +656,7 @@ def mac_run(args):
 
             group.launch(mailbox.receive("launch", timeout=120, check=check))
             send(control.stdin, kind="launched", sha256=group.config_sha, worker_placement=ports.worker_placement,
-                 persistent_samplers=ports.persistent_samplers)
+                 persistent_samplers=ports.persistent_samplers, t_edges=ports.t_edges)
             for state in ("before", "after"):
                 mailbox.receive(state, timeout=3150 if state == "after" else 45, check=check)
                 group.acknowledge_capture(state, tunnels, control.stdin)
@@ -591,7 +670,7 @@ def mac_run(args):
             windows.write(output / MAC_MANIFEST, {
                 "host": host_identity(), "ports": ports.numbers, "shared_config_sha256": group.config_sha,
                 "worker_placement": ports.worker_placement,
-                "persistent_samplers": ports.persistent_samplers,
+                "persistent_samplers": ports.persistent_samplers, "t_edges": ports.t_edges,
                 **({COUNTS_FIELD: done.get(COUNTS_FIELD)} if ports.persistent_samplers else {}),
                 "windows_output": args.windows_output, "mode": args.mode, "capacity_exit": status,
                 "windows_backend_split": args.windows_backend_root is not None,
@@ -623,7 +702,9 @@ def check_worker_side(records, indices, ports, read_metrics):
         pids.add(pid)
 
 
-def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_PLACEMENT):
+def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_PLACEMENT, *, t_edges=False):
+    wal.require(mac.get("t_edges", False) is win.get("t_edges", False) is t_edges,
+                "host evidence did not select the expected T-edge layout")
     wal.require(mac.get("worker_placement") == win.get("worker_placement") == worker_placement,
                 "evidence does not match the selected Worker placement")
     wal.require(mac["host"]["system"] == "Darwin" and mac["host"]["machine"] == "arm64" and
@@ -631,7 +712,7 @@ def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_
                 mac["host"]["id"] != win["host"]["id"] and
                 all(re.fullmatch(r"[0-9a-f]{64}", host["id"]) for host in (mac["host"], win["host"])),
                 "host evidence does not identify separate native Darwin arm64 and Windows amd64 Workers")
-    ports = Ports(tuple(mac["ports"]), worker_placement)
+    ports = Ports(tuple(mac["ports"]), worker_placement, mac.get("persistent_samplers", False), t_edges)
     config_hash = mac["shared_config_sha256"]
     scripts = windows.sha(Path(__file__))
     mac_executable(mac_root / "worldd")
@@ -698,8 +779,20 @@ def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_
     wal.require(reported_root == PureWindowsPath(mac["windows_output"]) and
                 status == mac["capacity_exit"] == win["capacity_exit"],
                 "Mac and Windows evidence belongs to a different fixture or exit status")
-    return {"cluster_id": membership["cluster_id"], "worker_placement": worker_placement,
-            "workers": {"mac": mac["phases"]["before"]["workers"], "windows": win["phases"]["before"]["workers"]}}
+    result = {"cluster_id": membership["cluster_id"], "worker_placement": worker_placement,
+              "workers": {"mac": mac["phases"]["before"]["workers"], "windows": win["phases"]["before"]["workers"]}}
+    if t_edges:
+        full = t_edge_nodes()
+        config = {"bounds": [0, 0, 4096, 4096], "chunk_size": 16, "assignments": full}
+        for manifest, indices in ((mac, ports.mac_workers), (win, ports.windows_workers)):
+            expected = {"config_sha256": config_hash, "config": config,
+                        "active": {f"node-{i}": full[f"node-{i}"] for i in indices}}
+            for state in ("before", "after"):
+                actual = manifest["phases"][state].get("t_edge_evidence")
+                wal.require(json.dumps(actual, sort_keys=True) == json.dumps(expected, sort_keys=True),
+                            f"{manifest['host']['system']} {state} T-edge proof differs from the fixed geometry")
+        result["active_cell_bounds"] = full
+    return result
 
 
 def verify(args):
@@ -710,12 +803,18 @@ def verify(args):
         mac, win = wal.read(mac_root / MAC_MANIFEST), wal.read(windows_root / WINDOWS_MANIFEST)
         mode = mac["mode"]
         wal.require(mode in MODES and type(mac["windows_backend_split"]) is bool, "invalid split mode")
+        selected = getattr(args, "mode", None)
+        wal.require(selected == mode or (selected is None and mode not in windows.T_EDGE_MODES),
+                    "captured mode differs from the explicitly selected verifier mode")
+        if mode in windows.T_EDGE_MODES:
+            wal.require(win.get("mode") == mode, "Windows evidence used a different T-edge mode")
         result["mode"] = mode
         persistent_samplers = args.persistent_samplers
         wal.require(mac.get("persistent_samplers", False) is win.get("persistent_samplers", False) is persistent_samplers,
                     "Mac and Windows sampler transport differs from the verifier selection")
         result["persistent_samplers"] = persistent_samplers
-        result["placement"] = verify_placement(mac_root, windows_root, mac, win, args.worker_placement)
+        result["placement"] = verify_placement(mac_root, windows_root, mac, win, args.worker_placement,
+                                               t_edges=mode in windows.T_EDGE_MODES)
         storage_result = args.output.with_name(args.output.stem + "-windows-gates.json")
         native_status = windows.verify(mode, windows_root, storage_result,
                                        separate_backend=mac["windows_backend_split"], worker_group=True,
@@ -762,6 +861,7 @@ def main(argv=None):
         native.add_argument(f"--{option}", type=Path, required=True)
     native.add_argument("--backend-root", type=Path)
     both = actions.add_parser("verify", help="recompute placement, quorum and capacity evidence offline")
+    both.add_argument("--mode", choices=MODES, help="explicit fixture selection (required for T-edge evidence)")
     for option in ("mac-evidence", "windows-evidence", "output"):
         both.add_argument(f"--{option}", type=Path, required=True)
     for subcommand in (mac, native, both):

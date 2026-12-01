@@ -88,7 +88,7 @@ func TestProvedLoadKeepsOriginalSampleUntilTickProgress(t *testing.T) {
 	ctx := context.Background()
 	node := newTickFixture(t, authoritykv.NewMemory())
 	node.cache = meshreplica.NewCache(8, time.Second)
-	if err := node.durableTick(ctx, tickCombined); err != nil {
+	if err := node.runTick(ctx, tickCombined); err != nil {
 		t.Fatal(err)
 	}
 	node.load.finishCadence(true, true, 20*time.Millisecond, nil)
@@ -110,7 +110,7 @@ func TestProvedLoadKeepsOriginalSampleUntilTickProgress(t *testing.T) {
 		stale.Load.Cell != first.Load.Cell || stale.Load.TickDuration != 0 {
 		t.Fatalf("current Worker published expired costs: %+v, %v", stale, err)
 	}
-	if err := node.durableTick(ctx, tickCombined); err != nil {
+	if err := node.runTick(ctx, tickCombined); err != nil {
 		t.Fatal(err)
 	}
 	resumed, err := node.provedLoad(ctx)

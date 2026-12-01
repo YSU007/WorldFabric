@@ -188,32 +188,44 @@ func (w *WorkIndex) ListForCompactMotionBaseHints(ctx context.Context, actor mes
 // ListForCompactMotionGuardReuse proves cached bases with current cohort
 // guards and obtains fresh pages, markers and controls in the same read.
 func (w *WorkIndex) ListForCompactMotionGuardReuse(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
-	return w.listForCompactMotionGuardReuse(ctx, actor, false, "")
+	return w.listForCompactMotionGuardReuse(ctx, actor, false, "", nil)
 }
 
 // ListForCompactMotionGuardReuseWithRebase also admits the resulting motion
 // writer to refresh its sampled base cache after a confirmed mixed commit.
 func (w *WorkIndex) ListForCompactMotionGuardReuseWithRebase(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
-	return w.listForCompactMotionGuardReuse(ctx, actor, true, "")
+	return w.listForCompactMotionGuardReuse(ctx, actor, true, "", nil)
 }
 
 // ListForCompactMotionWorkerTick can omit component bytes from stationary
 // rows owned by this exact member. Such rows have no timers or migration and
 // cannot enter a write job. Use WorkSnapshot.PublicViewAt for projection.
 func (w *WorkIndex) ListForCompactMotionWorkerTick(ctx context.Context, member mesh.Member, rebase bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	return w.ListForCompactMotionWorkerTickInto(ctx, member, rebase, nil)
+}
+
+// ListForCompactMotionWorkerTickInto can borrow the Tick's record backing
+// array until Reset or another sample uses the scratch. The caller must finish
+// all jobs and projection readers before Reset, even on an error path. A nil
+// scratch retains the independently owned snapshot behavior.
+func (w *WorkIndex) ListForCompactMotionWorkerTickInto(ctx context.Context, member mesh.Member, rebase bool,
+	scratch *WorkTickScratch,
+) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
 	if w.store.motionPages == nil || !w.store.motionPages.wireV2 || !validName(string(member.Cell)) || !validIdentity(memberIdentity(member)) {
 		return WorkSnapshot{}, nil, WorkTickSampleStats{}, ErrWorkIndexBackend
 	}
-	return w.listForCompactMotionGuardReuse(ctx, memberIdentity(member), rebase, member.Cell)
+	return w.listForCompactMotionGuardReuse(ctx, memberIdentity(member), rebase, member.Cell, scratch)
 }
 
-func (w *WorkIndex) listForCompactMotionGuardReuse(ctx context.Context, actor mesh.Identity, rebase bool, scalarColdCell foundation.CellID) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+func (w *WorkIndex) listForCompactMotionGuardReuse(ctx context.Context, actor mesh.Identity, rebase bool, scalarColdCell foundation.CellID,
+	scratch *WorkTickScratch,
+) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
 	if w.store.motionPages == nil || w.store.motionPages.baseGuardPrefix == "" || !w.revisioned || w.timerRevisioned {
 		return WorkSnapshot{}, nil, WorkTickSampleStats{}, ErrWorkIndexBackend
 	}
-	return w.sampleWorkTick(ctx, &WorkTickTopology{store: w.store, actor: actor,
+	return w.sampleWorkTickInto(ctx, &WorkTickTopology{store: w.store, actor: actor,
 		stickyMarkerDelta: true, compactBaseHints: true, compactGuardReuse: true, compactGuardRebase: rebase,
-		scalarColdCell: scalarColdCell}, true)
+		scalarColdCell: scalarColdCell}, true, scratch)
 }
 
 // ListForCompactMotionReadFusion combines the marker proof and the first
@@ -239,12 +251,18 @@ func (w *WorkIndex) listForTick(ctx context.Context, actor mesh.Identity, forMot
 }
 
 func (w *WorkIndex) sampleWorkTick(ctx context.Context, tickTopology *WorkTickTopology, forMotion bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	return w.sampleWorkTickInto(ctx, tickTopology, forMotion, nil)
+}
+
+func (w *WorkIndex) sampleWorkTickInto(ctx context.Context, tickTopology *WorkTickTopology, forMotion bool,
+	scratch *WorkTickScratch,
+) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
 	var stats WorkTickSampleStats
 	if !w.revisioned {
 		snapshot, err := w.List(ctx, tickTopology.actor.Node, forMotion)
 		return snapshot, nil, stats, err
 	}
-	snapshot, err := w.list(ctx, tickTopology.actor.Node, forMotion, tickTopology, &stats)
+	snapshot, err := w.list(ctx, tickTopology.actor.Node, forMotion, tickTopology, &stats, scratch)
 	if err != nil {
 		return snapshot, nil, stats, err
 	}

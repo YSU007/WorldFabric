@@ -162,7 +162,7 @@ func (w *WorkSnapshot) setColdRow(i int, row Record, cache *workCache) {
 }
 
 func (w *WorkIndex) List(ctx context.Context, node foundation.NodeID, forMotion bool) (WorkSnapshot, error) {
-	return w.list(ctx, node, forMotion, nil, nil)
+	return w.list(ctx, node, forMotion, nil, nil, nil)
 }
 
 // EnableShardedColdRoster configures the optional per-bucket cold cache. Call
@@ -172,7 +172,7 @@ func (w *WorkIndex) EnableShardedColdRoster() {
 }
 
 func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion bool,
-	tickTopology *WorkTickTopology, stats *WorkTickSampleStats,
+	tickTopology *WorkTickTopology, stats *WorkTickSampleStats, scratch *WorkTickScratch,
 ) (WorkSnapshot, error) {
 	if !validName(string(node)) {
 		return WorkSnapshot{}, ErrNoMember
@@ -374,7 +374,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			}
 		}
 	}
-	result.Records = make([]Record, len(result.Indexed))
+	result.Records = scratch.sampleRecords(len(result.Indexed))
 
 	var old, next *workCache
 	changed, canFilter := backend.(authoritykv.ChangedStore)

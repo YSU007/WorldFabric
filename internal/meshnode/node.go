@@ -53,6 +53,7 @@ type Node struct {
 	pages             observationPages
 	writes            sync.Mutex // ephemeral mutation and publication
 	tickMu            sync.Mutex
+	tickScratch       authority.WorkTickScratch // exclusive to runTick under tickMu
 	motionMu          sync.RWMutex
 	motionGeneration  atomic.Uint64 // protected write exits before releasing motionMu
 	velocityProofs    motionVelocityProofs
@@ -539,7 +540,12 @@ func (n *Node) runTick(ctx context.Context, pass tickPass) error {
 	if n.store != nil {
 		n.tickMu.Lock()
 		defer n.tickMu.Unlock()
-		return n.durableTick(ctx, pass)
+		var scratch *authority.WorkTickScratch
+		if n.config.StickyMotionScalarColdInventory && pass&tickMotion != 0 {
+			scratch = &n.tickScratch
+			defer scratch.Reset()
+		}
+		return n.durableTick(ctx, pass, scratch)
 	}
 	n.writes.Lock()
 	defer n.writes.Unlock()

@@ -2756,3 +2756,16 @@
 | Known Limitations | 两组 Leader 不同，各有一次全窗样本。 |
 | Risks | 同一物理盘承载两种写入时，实际运动提交和取样延迟上升。 |
 | Next Phase | 确认第三块 SSD 的同步写入延迟，复验存储隔离。 |
+
+### Phase 9 · 独立 H 盘 WAL
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 在原 6+2 Mac Bot 工况分别使用 Windows H 盘同步 WAL 和 I 盘后端。 |
+| Code Changes | 独立夹具核验非系统 SSD、三块物理盘、成员实际文件和各根目录 ACL。 |
+| Architecture Decisions | 通过独立磁盘隔离 WAL、数据后端与 C 盘报告。 |
+| Test Results | 325 项工具测试、原生冒烟及正式节拍门槛通过。固定供给门槛未通过。 |
+| Benchmark Results | 118/120 轮，256 次输入错误，最慢 18.056283 Hz，Tick 与采样错误为零。已用两种方式验证。 [正式结果](../benchmark/phase-9-native-split-mac-six-h-wal-10k.json) |
+| Known Limitations | 各配置正式窗口各一次。后段后台压缩与供给超时重叠。 |
+| Risks | 同步持久写入的尾延迟和背景压缩继续影响供给。 |
+| Next Phase | 同 H/I 配置验证原生 gRPC KV，仅改变 Worker 存储传输。 |

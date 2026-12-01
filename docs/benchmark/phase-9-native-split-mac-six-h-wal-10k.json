@@ -1,0 +1,501 @@
+{
+  "fixture_commit": "23182a2bdf7b8d45ced39ecd5d442c5fa082f434",
+  "comparison": {
+    "same_go_binaries_and_offer": true,
+    "only_treatment": "place three synced WALs on H SSD disk 2; retain backend on I",
+    "offer_sha256": "f0442f8f42482f8ddcb1fc89e710075b5dda6b787054b598b17d1fad3075eb07",
+    "independent_private_roots": true,
+    "wal_disk_number": 2,
+    "control": {
+      "wal": "C:",
+      "backend": "I:"
+    },
+    "candidate": {
+      "wal": "H:",
+      "backend": "I:"
+    }
+  },
+  "smoke": {
+    "passed": true,
+    "schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 15000000000,
+      "rounds_requested": 3,
+      "rounds_completed": 3,
+      "started": 3,
+      "missed": 0,
+      "interrupted": 0,
+      "overran_slot": 0,
+      "max_start_lag_ns": 1721834,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [],
+      "expected_input_attempts": 48,
+      "input_attempts": 48
+    },
+    "operations": {
+      "input": {
+        "attempts": 48,
+        "errors": 0
+      },
+      "observation_frame": {
+        "attempts": 3,
+        "errors": 0
+      },
+      "observe": {
+        "attempts": 48,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 3,
+        "errors": 0
+      }
+    },
+    "minimum_worker_hz": "19.95937726729255240889023610",
+    "worker_hz": {
+      "node-0": "19.96209130497858180402464337",
+      "node-1": "20.02978093455936283257032971",
+      "node-2": "19.96146507528398191961589110",
+      "node-3": "19.96173997559273951456883494",
+      "node-4": "19.96136525607275061758122744",
+      "node-5": "19.96030469596518572872119414",
+      "node-6": "20.02808881354135039546042382",
+      "node-7": "19.95937726729255240889023610"
+    },
+    "tick_failures": 0,
+    "worker_scrape_errors": 0,
+    "darwin_bot_process_samples": 8,
+    "windows_process_samples": {
+      "node-6": 8,
+      "capacity-0": 8,
+      "node-1": 8,
+      "capacity-1": 8,
+      "capacity-2": 8
+    },
+    "maximum_clock_uncertainty_ns": 127750900,
+    "round_setup_elapsed_ns": 2050300208,
+    "bot_sha256": "be5c0c01a54de0b402d5db691084ab4e19fd6db6b648d06d49f77dce24ed8a1c",
+    "bot_raw_sha256": {
+      "bot-report.raw.json": {
+        "bytes": 4599,
+        "sha256": "886b985d777d7adc88a9db423d357272d867ca3ac052e042138ac0372483f18f"
+      },
+      "bot-stderr.raw.txt": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  },
+  "formal": {
+    "passed": false,
+    "schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 600000000000,
+      "rounds_requested": 120,
+      "rounds_completed": 118,
+      "started": 119,
+      "missed": 1,
+      "interrupted": 1,
+      "overran_slot": 48,
+      "max_start_lag_ns": 6149764459,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [
+        "1 unstarted and 1 interrupted of 120 rounds",
+        "48 of 119 rounds overran their assigned slots",
+        "maximum start lag 6149764459 ns exceeds 250 ms",
+        "recorded 1189318 MMO inputs, expected 1200000"
+      ],
+      "expected_input_attempts": 1200000,
+      "input_attempts": 1189318
+    },
+    "operations": {
+      "input": {
+        "attempts": 1189318,
+        "errors": 256
+      },
+      "observation_frame": {
+        "attempts": 118,
+        "errors": 0
+      },
+      "observe": {
+        "attempts": 1180000,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 118,
+        "errors": 0
+      }
+    },
+    "minimum_worker_hz": "18.05628300266511037223763666",
+    "worker_hz": {
+      "node-0": "18.05628300266511037223763666",
+      "node-1": "18.42973000234890109990991974",
+      "node-2": "18.92480595603973896977298557",
+      "node-3": "18.94137732024116436696751228",
+      "node-4": "18.92802804880805154011640643",
+      "node-5": "18.97469443677713561904587106",
+      "node-6": "18.33779092341986876405457400",
+      "node-7": "18.27109580244107290072285166"
+    },
+    "tick_failures": 0,
+    "worker_scrape_errors": 0,
+    "darwin_bot_process_samples": 299,
+    "windows_process_samples": {
+      "capacity-0": 295,
+      "capacity-2": 295,
+      "node-6": 295,
+      "capacity-1": 295,
+      "node-1": 295
+    },
+    "maximum_clock_uncertainty_ns": 152569800,
+    "round_setup_elapsed_ns": 1506139043333,
+    "bot_sha256": "be5c0c01a54de0b402d5db691084ab4e19fd6db6b648d06d49f77dce24ed8a1c",
+    "bot_raw_sha256": {
+      "bot-report.raw.json": {
+        "bytes": 14158,
+        "sha256": "033c54b44aa2fcc563f39b0718805701e6779f8ef7c8e897d408d1cd9d509acb"
+      },
+      "bot-stderr.raw.txt": {
+        "bytes": 127,
+        "sha256": "dbd50eaeebcd8131b8b9a2cd64c7500570ba5d4dad05db857627c4928bf2cb63"
+      }
+    }
+  },
+  "strict_issues": [
+    "1 unstarted and 1 interrupted of 120 rounds",
+    "48 of 119 rounds overran their assigned slots",
+    "maximum start lag 6149764459 ns exceeds 250 ms",
+    "recorded 1189318 MMO inputs, expected 1200000",
+    "rounds_completed differs from planned offer",
+    "operation counts differ from complete fixed-offer rounds",
+    "unexpected application or setup errors",
+    "capacity driver reported a failed gate or a nonzero exit"
+  ],
+  "tick_gate_passed": true,
+  "phase_percentiles_ns": {
+    "input": {
+      "p50": 3876749083,
+      "p95": 5707395666,
+      "p99": 6185250250,
+      "p99_9": 6411260667,
+      "max": 6411260667
+    },
+    "observe": {
+      "p50": 535176291,
+      "p95": 796873375,
+      "p99": 894024666,
+      "p99_9": 1143058875,
+      "max": 1143058875
+    }
+  },
+  "per_minute": [
+    {
+      "minute": 1,
+      "leader": "capacity-1",
+      "minimum_worker_hz": "19.67146926949815546366683937",
+      "wal_p99_bucket_s": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_p99_bucket_s": [
+        "0.016",
+        "0.032"
+      ],
+      "physical_avg_write_ms": {
+        "0": "0.2578129548553793152946242733",
+        "2": "0.3281507166601136647960824963",
+        "3": "0.2190940571428571428571428571"
+      }
+    },
+    {
+      "minute": 2,
+      "leader": "capacity-1",
+      "minimum_worker_hz": "19.01860618830165936935415082",
+      "wal_p99_bucket_s": [
+        "0.004",
+        "0.008"
+      ],
+      "backend_p99_bucket_s": [
+        "0.016",
+        "0.032"
+      ],
+      "physical_avg_write_ms": {
+        "0": "0.09465430492440481294121009460",
+        "2": "0.3286223697228068281977946864",
+        "3": "0.2608923489932885906040268456"
+      }
+    },
+    {
+      "minute": 3,
+      "leader": "capacity-1",
+      "minimum_worker_hz": "19.11606834619807070025651805",
+      "wal_p99_bucket_s": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_p99_bucket_s": [
+        "0.016",
+        "0.032"
+      ],
+      "physical_avg_write_ms": {
+        "0": "0.08065254456133130996167596903",
+        "2": "0.3265314832048603185194289828",
+        "3": "0.2550568031704095112285336856"
+      }
+    },
+    {
+      "minute": 4,
+      "leader": "capacity-1",
+      "minimum_worker_hz": "18.27730113401330773977807664",
+      "wal_p99_bucket_s": [
+        "0.004",
+        "0.008"
+      ],
+      "backend_p99_bucket_s": [
+        "0.016",
+        "0.032"
+      ],
+      "physical_avg_write_ms": {
+        "0": "0.07605447291090371672569650905",
+        "2": "0.3267432617045948688215683432",
+        "3": "0.2542814245810055865921787709"
+      }
+    },
+    {
+      "minute": 5,
+      "leader": "capacity-1",
+      "minimum_worker_hz": "18.10874568056729438304424385",
+      "wal_p99_bucket_s": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_p99_bucket_s": [
+        "0.016",
+        "0.032"
+      ],
+      "physical_avg_write_ms": {
+        "0": "0.07168978962531698753057335354",
+        "2": "0.3308465939902685436244103555",
+        "3": "0.2551224184782608695652173913"
+      }
+    },
+    {
+      "minute": 6,
+      "leader": "capacity-1",
+      "minimum_worker_hz": "17.90428225662498514585207683",
+      "wal_p99_bucket_s": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_p99_bucket_s": [
+        "0.032",
+        "0.064"
+      ],
+      "physical_avg_write_ms": {
+        "0": "0.07085895764405280571297539883",
+        "2": "0.3296968223870645107517919653",
+        "3": "0.2383054333764553686934023286"
+      }
+    },
+    {
+      "minute": 7,
+      "leader": "capacity-1",
+      "minimum_worker_hz": "17.69526287525469888811983134",
+      "wal_p99_bucket_s": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_p99_bucket_s": [
+        "0.032",
+        "0.064"
+      ],
+      "physical_avg_write_ms": {
+        "0": "0.07707973831215803243374154342",
+        "2": "0.3325838642527023413926129636",
+        "3": "0.2616707376058041112454655381"
+      }
+    },
+    {
+      "minute": 8,
+      "leader": "capacity-1",
+      "minimum_worker_hz": "17.43236031312915690796751164",
+      "wal_p99_bucket_s": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_p99_bucket_s": [
+        "0.032",
+        "0.064"
+      ],
+      "physical_avg_write_ms": {
+        "0": "0.07693775825855646030055187439",
+        "2": "0.3294851480540634877542709767",
+        "3": "0.2739007485029940119760479042"
+      }
+    },
+    {
+      "minute": 9,
+      "leader": "capacity-1",
+      "minimum_worker_hz": "17.19973780484767042144997458",
+      "wal_p99_bucket_s": [
+        "0.004",
+        "0.008"
+      ],
+      "backend_p99_bucket_s": [
+        "0.032",
+        "0.064"
+      ],
+      "physical_avg_write_ms": {
+        "0": "0.07935309167450296517772142759",
+        "2": "0.3312972217780620402942117045",
+        "3": "0.2754987767584097859327217125"
+      }
+    },
+    {
+      "minute": 10,
+      "leader": "capacity-1",
+      "minimum_worker_hz": "16.20265024334728531916556599",
+      "wal_p99_bucket_s": [
+        "0.004",
+        "0.008"
+      ],
+      "backend_p99_bucket_s": [
+        "0.032",
+        "0.064"
+      ],
+      "physical_avg_write_ms": {
+        "0": "0.08910584440273149936083393957",
+        "2": "0.3357979418041533284084379874",
+        "3": "0.256365375"
+      }
+    }
+  ],
+  "leader_compaction_start_offsets_ns": [
+    21436014000,
+    51462693000,
+    81497042000,
+    111530281000,
+    141580645000,
+    171617605000,
+    201671354000,
+    231724934000,
+    261785982000,
+    291836924000,
+    321894067000,
+    351956802000,
+    382003042000,
+    412091086000,
+    442174455000,
+    472237233000,
+    502332083000,
+    532449197000,
+    562563518000,
+    592665446000
+  ],
+  "leader_compaction_completion_offset_duration_revision": [
+    [
+      24083981000,
+      2423247200,
+      99253
+    ],
+    [
+      57845899000,
+      6157736200,
+      103808
+    ],
+    [
+      91022577000,
+      9186606700,
+      109408
+    ],
+    [
+      122376475000,
+      10431866200,
+      114956
+    ],
+    [
+      153490099000,
+      11417618100,
+      120513
+    ],
+    [
+      184835968000,
+      12702189400,
+      126044
+    ],
+    [
+      216332667000,
+      14005320200,
+      131634
+    ],
+    [
+      247186352000,
+      14784402000,
+      137100
+    ],
+    [
+      278210507000,
+      15648788600,
+      142451
+    ],
+    [
+      309320052000,
+      16675210900,
+      147840
+    ],
+    [
+      340959349000,
+      18120711300,
+      153181
+    ],
+    [
+      371649488000,
+      18635928600,
+      158468
+    ],
+    [
+      402800462000,
+      19702378900,
+      163764
+    ],
+    [
+      434494134000,
+      21221633900,
+      169099
+    ],
+    [
+      465226457000,
+      21762746800,
+      174324
+    ],
+    [
+      496734156000,
+      23163162900,
+      179536
+    ],
+    [
+      528572331000,
+      24758076700,
+      184677
+    ],
+    [
+      561175302000,
+      27199882700,
+      189846
+    ],
+    [
+      592476122000,
+      28278082600,
+      194936
+    ]
+  ],
+  "raw_sha256": {
+    "etcd-capacity-1.log": "38710ba662878e5e48a244c05fd2a8d992a539349aa30bd186f7ba32db8ae30a",
+    "worker-ticks.jsonl": "5f4561a40752e597aa42d9f97862cc13e0f60de85f72df50d9d7df156fee07bd",
+    "report.json": "67b2054c420ca7a17c00d4366d682b7d488c6d06ec8eed826d4d8a0b5edb4949",
+    "bot-schedule.json": "48ae1d45e1d9eed61af5be54f5c6a16a5f4ff58bef1279c2d15731b1f1009cea",
+    "host-storage.jsonl": "51abbcaaad59042304c2a21e3320ef6aa1aa036355449a3dfaf82743580156a9",
+    "storage-comparison.json": "c03deb1707f7474061b429301ddddd4b86ed7b9c4d7db671c7c11d163ed07207",
+    "split-verified.json": "07aacd0d45894e5706a3d2086454c96dc3a65f9c8d850f0e4ef05806d83fa2c3",
+    "independent-mac-bot-recomputation.json": "5249091e284d664f5d8df51081d73f158307ed3829f601bc96650a477fc6649a"
+  }
+}

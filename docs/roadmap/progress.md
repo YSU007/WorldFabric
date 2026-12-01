@@ -2704,3 +2704,16 @@
 | Known Limitations | 两次双机扩展容量均未达标。任意物理宿主掉线后的持续写入仍待实际独立域验收。 |
 | Risks | Windows 世界边界的运动提交与冷速度工作仍是尾部负载。探测复用和 Worker 放置同时变化，尚无法分离两项效果。 |
 | Next Phase | 独立复验等面积、同 Chunk 边界的外侧 Cell 布局。 [双机正式结果](../benchmark/phase-9-windows-native-mmo.md#外侧-worker-留存储主机并复用采样连接) |
+
+### Phase 9 · 等面积双机 Worker 放置对照
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 在同一几何、构建、固定供给和硬件上对照 4+4 与 6+2 放置。 |
+| Code Changes | 独立夹具增加六个 Mac Worker、两个 Windows Worker 的放置与严格核验。 |
+| Architecture Decisions | Windows 保持三个同步投票成员和 Bot，两个边界 Worker 转到 Mac。 |
+| Test Results | 216 项夹具与容量工具测试及原生双机冒烟通过。正式窗口经原验收器和离线复算判定未通过。 |
+| Benchmark Results | 70/120 轮。最慢 Worker 为 16.582070 Hz，输入错误 6,672 次，Tick 与采样错误为零。计数与节拍已用两种方式验证。 [验收证据](../benchmark/phase-9-native-split-mac-six-10k.json) |
+| Known Limitations | 发压经 Windows 本地 SSH 转发访问六个 Mac Worker。全窗存在 WAL 同步及发压尾延迟。 |
+| Risks | 共享传输与存储盘延迟均可能影响固定发压以及多个 Worker 的节拍。 |
+| Next Phase | 复验发压端放置与同步 WAL 的物理盘。 |

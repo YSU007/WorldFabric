@@ -206,4 +206,10 @@ func writeRelativeMotionPageMetrics(out io.Writer, metrics authority.LosslessMot
 	io.WriteString(out, "# HELP "+mode+" Whether this Worker uses guarded fixed-step movement replay.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
 	fmt.Fprintf(out, "# HELP %s Successfully encoded V5 pages, including later rejected writes.\n# TYPE %s counter\n%s %d\n", pages, pages, pages, metrics.RelativePages)
 	fmt.Fprintf(out, "# HELP %s Relative rows in successful V5 encodings, including retained overlays.\n# TYPE %s counter\n%s %d\n", rows, rows, rows, metrics.RelativeRows)
+	const replayRows = "dwe_world_motion_relative_replay_rows_total"
+	const replayHits = "dwe_world_motion_relative_replay_hits_total"
+	const replayIterations = "dwe_world_motion_relative_replay_iterations_total"
+	fmt.Fprintf(out, "# HELP %s Successfully resolved relative rows at the read boundary.\n# TYPE %s counter\n%s %d\n", replayRows, replayRows, replayRows, metrics.ReplayRows)
+	fmt.Fprintf(out, "# HELP %s Relative rows resolved using a proved cached position prefix.\n# TYPE %s counter\n%s %d\n", replayHits, replayHits, replayHits, metrics.ReplayHits)
+	fmt.Fprintf(out, "# HELP %s Fixed-step iterations used to resolve successful relative rows.\n# TYPE %s counter\n%s %d\n", replayIterations, replayIterations, replayIterations, metrics.ReplayIterations)
 }

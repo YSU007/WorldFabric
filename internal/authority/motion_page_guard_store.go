@@ -31,17 +31,19 @@ func (s *motionPageStore) enableLosslessPages(namespacePrefix string) {
 
 func (s *motionPageStore) enableRelativePages(namespacePrefix string, bounds foundation.Bounds) {
 	s.enableLosslessPages(namespacePrefix)
-	s.relativeBounds = &bounds
+	s.relativeReplay = &relativeMotionMemo{bounds: bounds}
+	s.relativeBounds = &s.relativeReplay.bounds
 	s.pagePrefix = namespacePrefix + "motion-pages/v5-512/"
 	s.baseGuardPrefix = namespacePrefix + "motion-base-guards/v5-512/"
 }
 
-// LosslessMotionPageMetrics records successful encodings on this Store,
-// including pages produced for transactions that were later rejected.
+// LosslessMotionPageMetrics records successful encodings and relative reads
+// on this Store. Encodings include pages for transactions later rejected.
 type LosslessMotionPageMetrics struct {
-	V3Pages, V2FallbackPages    uint64
-	EncodedBytes, SavedBytes    uint64
-	RelativePages, RelativeRows uint64
+	V3Pages, V2FallbackPages                 uint64
+	EncodedBytes, SavedBytes                 uint64
+	RelativePages, RelativeRows              uint64
+	ReplayRows, ReplayHits, ReplayIterations uint64
 }
 
 func (s *Store) LosslessMotionPageMetrics() LosslessMotionPageMetrics {
@@ -49,10 +51,12 @@ func (s *Store) LosslessMotionPageMetrics() LosslessMotionPageMetrics {
 	if pages == nil || !pages.losslessPages {
 		return LosslessMotionPageMetrics{}
 	}
+	replay := pages.relativeReplay.stats()
 	return LosslessMotionPageMetrics{
 		V3Pages: pages.losslessV3Pages.Load(), V2FallbackPages: pages.losslessV2Pages.Load(),
 		EncodedBytes: pages.losslessBytes.Load(), SavedBytes: pages.losslessSaved.Load(),
 		RelativePages: pages.relativeV5Pages.Load(), RelativeRows: pages.relativeRows.Load(),
+		ReplayRows: replay.rows, ReplayHits: replay.hits, ReplayIterations: replay.iterations,
 	}
 }
 

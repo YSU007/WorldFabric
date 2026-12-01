@@ -29,6 +29,7 @@ type motionPageStore struct {
 	pageWidth       int
 	losslessPages   bool
 	relativeBounds  *foundation.Bounds
+	relativeReplay  *relativeMotionMemo
 	losslessV3Pages atomic.Uint64
 	losslessV2Pages atomic.Uint64
 	losslessBytes   atomic.Uint64

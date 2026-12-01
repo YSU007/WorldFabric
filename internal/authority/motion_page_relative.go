@@ -46,15 +46,28 @@ func (s *motionPageStore) materializeRelativeMotion(base, effective Record, entr
 		!bounds.Owns(base.State.Position) {
 		return Record{}, ErrMotionRecord
 	}
-	position := base.State.Position
-	seconds := mesh.RelativeMotionPageStep.Seconds()
-	for range entry.steps {
-		command := movement.VelocityCommand(entry.id, position, base.State.Velocity, seconds, *bounds, nil)
-		if command.Kind != entity.Move || command.Vector == position {
-			return Record{}, ErrMotionRecord
-		}
-		position = command.Vector
+	var position foundation.Vec2
+	var err error
+	if s.relativeReplay != nil {
+		position, err = s.relativeReplay.resolve(&base, entry)
+	} else {
+		position, err = replayRelativeMotion(entry.id, base.State.Position, base.State.Velocity, *bounds, entry.steps)
+	}
+	if err != nil {
+		return Record{}, err
 	}
 	effective.State.Position = position
 	return effective, nil
+}
+
+func replayRelativeMotion(id foundation.EntityID, position, velocity foundation.Vec2, bounds foundation.Bounds, steps uint8) (foundation.Vec2, error) {
+	seconds := mesh.RelativeMotionPageStep.Seconds()
+	for range steps {
+		command := movement.VelocityCommand(id, position, velocity, seconds, bounds, nil)
+		if command.Kind != entity.Move || command.Vector == position {
+			return foundation.Vec2{}, ErrMotionRecord
+		}
+		position = command.Vector
+	}
+	return position, nil
 }

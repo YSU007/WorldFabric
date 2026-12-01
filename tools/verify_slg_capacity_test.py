@@ -549,6 +549,58 @@ class SLGCapacityTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'incomplete deadline index counters'):
                 verify.check_deadline_index(capacity, 10, 110, coverage, True)
 
+    def test_target_finalize_command_records_only_the_selected_arm(self):
+        flag = '--durable-event-timer-target-finalize'
+        choices = {'event_work_marker_delta': True, 'event_timer_work_cache': True,
+                   'event_settled_work_cache': True, 'event_deadline_work_index': True,
+                   'durable_event_timer_transfer': True}
+        with self.assertRaisesRegex(ValueError, flag + ' requires'):
+            driver.slg_capacity_args('intermediate', durable_event_timer_target_finalize=True)
+        baseline = driver.slg_capacity_args('intermediate', **choices)
+        command = driver.slg_capacity_args('intermediate', **choices, durable_event_timer_target_finalize=True)
+        self.assertEqual(command, [*baseline, flag])
+        with tempfile.TemporaryDirectory() as tmp:
+            trial = Path(tmp)
+            (trial / 'etcd-layout.json').write_text(json.dumps({'wal_root': '/bench-wal'}))
+            marker_delta = choices.pop('event_work_marker_delta')
+            with (patch.object(verify.wal, 'check_cluster', return_value={}),
+                  patch.object(verify.wal, 'check_mounts', return_value=({}, command)),
+                  patch.object(verify.wal, 'storage_samples', return_value={})):
+                verify.check_slg_storage(trial, trial, {}, 'intermediate', 10, 11,
+                                         event_work_marker_delta=marker_delta, **choices,
+                                         durable_event_timer_target_finalize=True)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(trial, trial, {}, 'intermediate', 10, 11,
+                                             event_work_marker_delta=marker_delta, **choices)
+
+    def test_target_finalize_requires_actual_commits_and_rejects_unsupported_peers(self):
+        def window(at, worker, **numbers):
+            return {'started_unix_ns': at, 'ended_unix_ns': at + 1, 'worker': worker,
+                    'timer_target_finalize': dict.fromkeys(verify.TIMER_TARGET_FINALIZE_KINDS, 0) | numbers}
+        with tempfile.TemporaryDirectory() as temp:
+            capacity = Path(temp)
+            workers = {'node-0': {}, 'node-1': {}}
+            samples = [window(0, 'node-0', target_applied=18), window(20, 'node-0'),
+                       window(21, 'node-1'), window(70, 'node-0', target_applied=5),
+                       window(75, 'node-1', requested=6, confirmed=5, unresolved=1)]
+            def run(enabled=True):
+                (capacity / 'worker-ticks.jsonl').write_text(''.join(json.dumps(row) + '\n' for row in samples))
+                return verify.check_timer_target_finalize(capacity, 10, 110, workers, enabled)
+
+            outcome = run()
+            self.assertEqual(outcome['issues'], [])
+            self.assertEqual(outcome['workers']['node-0']['target_applied'], 5)
+            with self.assertRaisesRegex(ValueError, 'metrics present in the control arm'):
+                run(False)
+            del samples[2]['timer_target_finalize']
+            with self.assertRaisesRegex(ValueError, 'absent or incomplete timer target finalize counters'):
+                run()
+            samples[2] = window(21, 'node-1')
+            samples[4] = window(75, 'node-1', requested=6, confirmed=5, unsupported=1)
+            self.assertEqual(run()['issues'], ['node-1: target did not support the timer finalize endpoint during the workload'])
+            samples[3] = window(70, 'node-0')
+            self.assertIn('no acknowledged target timer finalize writes during the workload', run()['issues'])
+
     def test_optional_process_loss_keeps_exact_etcd_proof(self):
         def etcd_rows(voter, index):
             return [{

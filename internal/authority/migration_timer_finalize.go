@@ -18,29 +18,29 @@ type TimerFinalizeRef struct {
 // FinalizeDueTimerTransfer records one delegated Ready and commit in one CAS.
 // It applies the original receipt once. An ambiguous compare result is
 // resolved from the permanent stamp and receipt, even after a later handoff.
-func (s *Store) FinalizeDueTimerTransfer(ctx context.Context, target, source mesh.Identity, ref TimerFinalizeRef) error {
+func (s *Store) FinalizeDueTimerTransfer(ctx context.Context, target, source mesh.Identity, ref TimerFinalizeRef) (bool, error) {
 	if !validTimerFinalizeRef(target, source, ref) {
-		return ErrConflict
+		return false, ErrConflict
 	}
 	stampKey := s.migrationKey(ref.Entity, ref.ID)
 	reads, err := s.readHandoffBatch(ctx, s.recordKey(ref.Entity), stampKey, s.receiptKey(ref.Entity, ref.Key.ID),
 		s.memberKey(source.Node), s.memberKey(target.Node), s.topologyKey())
 	if err != nil {
-		return err
+		return false, err
 	}
 	current, err := s.recordAt(ctx, reads.get, ref.Entity)
 	if err != nil {
-		return err
+		return false, err
 	}
 	stamp, found, err := reads.get(ctx, stampKey)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !found {
-		return ErrConflict
+		return false, ErrConflict
 	}
 	if !bytes.Equal(stamp.Data, usedMigrationStamp) {
-		return s.proveFinalizedTimer(ctx, reads, current, stamp, target, source, ref)
+		return false, s.proveFinalizedTimer(ctx, reads, current, stamp, target, source, ref)
 	}
 	m := current.Migration
 	if current.Deleted || !m.IsTimerTransfer() || m.ID != ref.ID || *m.Key != ref.Key ||
@@ -50,22 +50,22 @@ func (s *Store) FinalizeDueTimerTransfer(ctx context.Context, target, source mes
 		m.StartedAt.IsZero() || m.SourceEpoch == 0 || m.TargetEpoch <= m.SourceEpoch || m.TargetEpoch-m.SourceEpoch != 1 ||
 		m.SourceFencing == "" || m.TargetFencing != "" || m.Timers == nil ||
 		!matchesDueTimerTransfer(current, *m, m.StartedAt) {
-		return ErrConflict
+		return false, ErrConflict
 	}
 	topology, err := s.readTopology(ctx, reads.get)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if topology.revision == 0 || topology.StickyOwnership {
-		return ErrConflict
+		return false, ErrConflict
 	}
 	ready, err := s.planAdvance(ctx, reads, target, current, TargetReady, topology)
 	if err != nil {
-		return err
+		return false, err
 	}
 	committed, err := s.planAdvance(ctx, reads, target, ready.record, Committed, topology)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	// Diff the work indexes from the actual Transferring row. The virtual
@@ -74,9 +74,9 @@ func (s *Store) FinalizeDueTimerTransfer(ctx context.Context, target, source mes
 	checks = append(checks, authoritykv.Check{Key: stamp.Key, Revision: stamp.Revision})
 	_, applied, err := s.writeRecordAtRevision(ctx, committed.record, ready.before, checks, committed.writes)
 	if err == nil && !applied {
-		return ErrConflict
+		return false, ErrConflict
 	}
-	return err
+	return applied, err
 }
 
 // ConfirmFinalizedDueTimerTransfer checks both immutable proofs under one

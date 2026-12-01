@@ -122,6 +122,15 @@ dwe_world_tick_failures_total_labeled{cause="unknown"} 5
         for invalid in (name + b"NaN\n", name + b"-1\n", name + b"1\n" + name + b"1\n"):
             self.assertIsNone(_worker_metrics(body + invalid)["scalar_handoffs"]["sum_seconds"])
 
+    def test_timer_target_finalize_counter_is_optional_and_exact(self):
+        body = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
+        name = b'dwe_world_timer_target_finalize_total{kind="target_applied"} '
+        self.assertNotIn("timer_target_finalize", _worker_metrics(body))
+        self.assertEqual(_worker_metrics(body + name + b"9007199254740993\n")["timer_target_finalize"],
+                         {"target_applied": 9007199254740993})
+        self.assertEqual(_worker_metrics(body + (name + b"2\n") * 2)["timer_target_finalize"],
+                         {"target_applied": None})
+
     def test_motion_lock_parser_is_optional_and_requires_both_counters(self):
         tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 1\n"
         self.assertEqual(_worker_metrics(tick), {"attempts": 20, "failures": 1})

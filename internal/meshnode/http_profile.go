@@ -183,11 +183,11 @@ func (n *Node) systemViewWithOwner(ctx context.Context, id foundation.EntityID) 
 	if value.Deleted {
 		return mesh.SystemView{}, "", entity.ErrNotFound
 	}
-	record, err := entity.Restore(value.State)
+	view, err := value.State.PublicView()
 	if err != nil {
 		return mesh.SystemView{}, "", err
 	}
-	return mesh.SystemView{View: record.View(), Version: value.State.Version}, value.Authority.Endpoint, nil
+	return mesh.SystemView{View: view, Version: value.State.Version}, value.Authority.Endpoint, nil
 }
 
 func (n *Node) applySystem(ctx context.Context, command entity.Command) error {

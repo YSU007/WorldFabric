@@ -1,0 +1,25 @@
+Host: Apple M4, macOS arm64
+Go: go version go1.27.1 darwin/arm64
+Benchmark: GOMAXPROCS=2 go test ./engine/entity -run "^TestSnapshotPublicView" -bench "^BenchmarkProfilePublicView$" -benchmem -benchtime=400ms -count=5
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/engine/entity
+cpu: Apple M4
+BenchmarkProfilePublicView/restore-2         	 1000000	       421.2 ns/op	    1504 B/op	      15 allocs/op
+BenchmarkProfilePublicView/restore-2         	 1000000	       441.0 ns/op	    1504 B/op	      15 allocs/op
+BenchmarkProfilePublicView/restore-2         	 1000000	       427.7 ns/op	    1504 B/op	      15 allocs/op
+BenchmarkProfilePublicView/restore-2         	 1000000	       429.8 ns/op	    1504 B/op	      15 allocs/op
+BenchmarkProfilePublicView/restore-2         	 1000000	       434.9 ns/op	    1504 B/op	      15 allocs/op
+BenchmarkProfilePublicView/snapshot-2        	 2094984	       224.3 ns/op	     680 B/op	       7 allocs/op
+BenchmarkProfilePublicView/snapshot-2        	 2148049	       228.1 ns/op	     680 B/op	       7 allocs/op
+BenchmarkProfilePublicView/snapshot-2        	 2162372	       229.0 ns/op	     680 B/op	       7 allocs/op
+BenchmarkProfilePublicView/snapshot-2        	 2151432	       222.4 ns/op	     680 B/op	       7 allocs/op
+BenchmarkProfilePublicView/snapshot-2        	 2162659	       223.4 ns/op	     680 B/op	       7 allocs/op
+PASS
+ok  	distributed_world_engine/engine/entity	7.805s
+
+Race: GOMAXPROCS=2 go test -p 2 -race -short ./engine/entity ./internal/meshnode ./internal/profilemesh ./profiles/slg
+ok  	distributed_world_engine/engine/entity	2.525s
+ok  	distributed_world_engine/internal/meshnode	7.595s
+ok  	distributed_world_engine/internal/profilemesh	2.363s
+ok  	distributed_world_engine/profiles/slg	1.954s

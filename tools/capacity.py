@@ -149,6 +149,9 @@ def validate_motion_page_arguments(args):
     if getattr(args, "sticky_motion_scalar_cold_inventory", False) and not (
             getattr(args, "sticky_motion_page_wire_v2", False) and guard_reuse):
         raise ValueError("--sticky-motion-scalar-cold-inventory requires guarded V2 reuse")
+    if getattr(args, "sticky_motion_ack_page_reuse", False) and not (
+            guard_reuse and getattr(args, "sticky_motion_roster_stamp", False)):
+        raise ValueError("--sticky-motion-ack-page-reuse requires guarded reuse and roster stamps")
     if guard_reuse and not (
             page_guards and getattr(args, "sticky_motion_base_hints", False)):
         raise ValueError("--sticky-motion-guard-reuse requires --sticky-motion-page-guards and --sticky-motion-base-hints")
@@ -222,7 +225,7 @@ def motion_page_report(args, settings):
                    "sticky_motion_page_guards", "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse",
                    "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
                    "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages", "sticky_motion_sampled_page_guard_budget",
-                   "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
+                   "sticky_motion_ack_page_reuse", "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
                    "sticky_motion_compact_velocity_receipts", "sticky_motion_lossless_pages",
                    "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune", "sticky_motion_guarded_velocity_precheck",
                    "sticky_motion_guarded_velocity_plan_reuse",
@@ -270,7 +273,7 @@ def mesh_config(count, scenario, args):
                        "sticky_motion_page_guards", "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse",
                        "sticky_motion_guard_reuse_rebase", "sticky_motion_tick_velocity", "sticky_motion_guarded_route_hint",
                        "sticky_motion_large_page_guard_batch", "sticky_motion_wide_pages", "sticky_motion_sampled_page_guard_budget",
-                       "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
+                       "sticky_motion_ack_page_reuse", "sticky_motion_scalar_cold_inventory", "sticky_motion_roster_stamp", "sticky_motion_cold_velocity_batch",
                        "sticky_motion_compact_velocity_receipts", "sticky_motion_lossless_pages",
                        "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune", "sticky_motion_guarded_velocity_precheck",
                        "sticky_motion_guarded_velocity_plan_reuse",
@@ -700,6 +703,8 @@ def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None, etcd_backend_
                         help="encode new guarded motion pages with the compact v2 wire format")
     parser.add_argument("--durable-sparse-projection", action="store_true",
                         help="publish bounded patches of changed durable replicas")
+    parser.add_argument("--sticky-motion-ack-page-reuse", action="store_true",
+                        help="reuse acknowledged motion pages only after a linearizable revision check")
     parser.add_argument("--sticky-motion-scalar-cold-inventory", action="store_true",
                         help="keep proved stationaries scalar inside the guarded V2 Tick")
     parser.add_argument("--sticky-motion-guarded-stop-batch", action="store_true",

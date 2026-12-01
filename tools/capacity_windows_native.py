@@ -31,8 +31,11 @@ import windows_storage_placement as placement
 import workload_schedule as schedules
 
 
-COMMIT = "bdd4b3bf372a90ae5637b3e575fbf9ffc9b64e15"
-MODES = ("smoke", "formal", "formal-10k")
+COMMIT = "c978ed6ff35479fb0cff7f2f248e9b0b9d7b8c22"
+SMOKE_MODES = ("smoke", "smoke-ack-page-reuse")
+EXPANDED_MODES = ("formal-10k", "formal-10k-ack-page-reuse")
+ACK_PAGE_MODES = ("smoke-ack-page-reuse", "formal-10k-ack-page-reuse")
+MODES = (*SMOKE_MODES, "formal", *EXPANDED_MODES)
 FIXTURE = "single-native-windows-amd64-ntfs"
 SPLIT_FIXTURE = "single-native-windows-amd64-ntfs-backend-i-wal-c"
 ETCD_ZIP = "etcd-v3.7.1-windows-amd64.zip"
@@ -76,7 +79,7 @@ def plan(mode, output):
         --mmo-tick-velocity-limit 28 --mmo-worker-tick-catchup --etcd-compaction-batch-limit 1500
     """
     settings = parser.parse_args(["--source", ".", *options.split()])
-    if mode == "smoke":
+    if mode in SMOKE_MODES:
         settings.workers = [2]
         settings.mmo_seconds = 15
         settings.mmo_setup_budget_seconds = 75
@@ -84,11 +87,13 @@ def plan(mode, output):
         settings.mmo_movers = settings.mmo_observers = 16
         settings.mmo_parallelism = 4
         settings.etcd_compaction_batch_limit = None
-    elif mode == "formal-10k":
+    elif mode in EXPANDED_MODES:
         settings.mmo_movers = settings.mmo_observers = 10_000
         settings.mmo_sampled_page_guard_budget = True
     name, arm = next(iter(scaling.make_plan(settings, offers)["arms"].items()))
     argv = arm["argv"]
+    if mode in ACK_PAGE_MODES:
+        argv.append("--sticky-motion-ack-page-reuse")
     argv[argv.index("--output") + 1] = str(output / name / "capacity")
     argv[argv.index("--etcd-wal-root") + 1] = str(output / name / "wal-root")
     return name, arm
@@ -403,7 +408,7 @@ def verify(mode, root, report_path, *, separate_backend=False):
     fixture = SPLIT_FIXTURE if separate_backend else FIXTURE
     trial = {"fixture": fixture, "mode": mode}
     try:
-        name = "mmo-20hz-2" if mode == "smoke" else "mmo-20hz-8"
+        name = "mmo-20hz-2" if mode in SMOKE_MODES else "mmo-20hz-8"
         recorded = wal.read(root / name / "command.json")
         saved_root = PureWindowsPath(recorded[recorded.index("--etcd-wal-root") + 1]).parent.parent
         wal.require(saved_root.is_absolute(), "recorded Windows launch root is not absolute")

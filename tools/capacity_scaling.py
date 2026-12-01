@@ -316,7 +316,7 @@ def verify_arm(root, name, arm, build, verify, schedules, *, native_storage=None
                "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse", "sticky_motion_guarded_route_hint",
                "sticky_motion_tick_velocity", "sticky_motion_guard_reuse_rebase", "sticky_motion_large_page_guard_batch",
                "durable_sparse_projection", "sticky_motion_wide_pages", "sticky_motion_sampled_page_guard_budget",
-               "sticky_motion_scalar_cold_inventory",
+               "sticky_motion_ack_page_reuse", "sticky_motion_scalar_cold_inventory",
                "sticky_motion_roster_stamp", "sticky_motion_roster_watch_floor", "sticky_motion_sharded_cold_roster",
                "sticky_motion_compact_velocity_receipts", "sticky_motion_lossless_pages",
                "sticky_motion_ack_roster_stamp", "sticky_motion_cold_velocity_batch", "sticky_motion_cold_guard_rebase",
@@ -385,6 +385,7 @@ def verify_arm(root, name, arm, build, verify, schedules, *, native_storage=None
               "--sticky-motion-sampled-page-guard-budget": ("dwe_world_motion_page_guard_candidate_limit", 1536),
               "--etcd-leader-write-preference": ("dwe_world_etcd_leader_write_preference_enabled", 1),
               "--sticky-motion-roster-stamp": ("dwe_world_work_roster_stamp_enabled", 1),
+              "--sticky-motion-ack-page-reuse": ("dwe_world_motion_ack_page_reuse_enabled", 1),
               "--sticky-motion-compact-velocity-receipts": ("dwe_world_motion_compact_velocity_receipts_enabled", 1),
               "--sticky-motion-lossless-pages": ("dwe_world_motion_lossless_pages_enabled", 1),
               "--sticky-motion-ack-roster-stamp": ("dwe_world_work_roster_ack_enabled", 1),
@@ -411,6 +412,21 @@ def verify_arm(root, name, arm, build, verify, schedules, *, native_storage=None
                     if exact_gauge(path, metric) != expected_value:
                         issues.append(f"Worker {worker} did not expose {metric}={expected_value} {phase} the run")
                 evidence.append(path)
+    acknowledged_pages = None
+    if "--sticky-motion-ack-page-reuse" in argv:
+        acknowledged_pages = {}
+        for worker in range(workers):
+            counts = {}
+            for name in ("pages", "bytes"):
+                metric = f"dwe_world_motion_ack_page_reuse_{name}_total"
+                first = exact_gauge(case / f"worker-{worker}-before.prom", metric)
+                last = exact_gauge(case / f"worker-{worker}-after.prom", metric)
+                if first < 0 or last < first:
+                    issues.append(f"Worker {worker} has invalid acknowledged motion page {name} counters")
+                counts[name] = last - first
+            acknowledged_pages[f"node-{worker}"] = counts
+        if has_window and not any(c["pages"] > 0 and c["bytes"] > 0 for c in acknowledged_pages.values()):
+            issues.append("no Worker proved acknowledged motion page reuse")
     for path in evidence:
         with path.open("rb") as source:
             hashes[path.name] = file_digest(source, "sha256").hexdigest()
@@ -418,6 +434,7 @@ def verify_arm(root, name, arm, build, verify, schedules, *, native_storage=None
             "minimum_worker_success_hz": minimum,
             "slowest_worker_hz": min((sample["success_hz"] for sample in stats.values()), default=None),
             "worker_sample_error": sample_error, "workers": stats, "schedule": computed, "operations": operations,
+            **({"acknowledged_motion_pages": acknowledged_pages} if acknowledged_pages is not None else {}),
             "runtime": run.get("runtime"), "http": run.get("http"), "arrivals": run.get("arrivals"),
             "entities_spawned": run.get("entities_spawned"), "workload_started": has_window,
             "marches_pending": run.get("marches_pending"), "setup": run["setup"],

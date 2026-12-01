@@ -166,9 +166,33 @@ func TestCompactVelocityReceiptAtomicWarmColdReplay(t *testing.T) {
 			t.Fatalf("duplicate ID admitted a different digest: %t %v", found, err)
 		}
 	}
-	report, err := reopened.InspectReceipts(ctx, []ReceiptSelection{{Entity: cold.Authority.Entity, ID: coldInput.Key.ID}})
-	if err != nil || len(report.Receipts) != 1 || report.Receipts[0].Digest != coldInput.Key.Digest {
+	selection := []ReceiptSelection{{Entity: cold.Authority.Entity, ID: coldInput.Key.ID}}
+	report, err := reopened.InspectReceipts(ctx, selection)
+	if err != nil || report.MemberID != 0 || len(report.Receipts) != 1 || report.Receipts[0].Digest != coldInput.Key.Digest {
 		t.Fatalf("receipt inspection did not decode compact proof: %+v %v", report, err)
+	}
+	raw, err := New(backend, t.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	probe, err := raw.InspectReceipts(ctx, selection)
+	if err != nil || probe.ClusterID != report.ClusterID || probe.SnapshotRevision != report.SnapshotRevision ||
+		len(probe.Receipts) != 1 || probe.Receipts[0] != report.Receipts[0] {
+		t.Fatalf("raw inspection of compact receipt differs from reopened store: %+v %v", probe, err)
+	}
+	receiptKey := store.receiptKey(cold.Authority.Entity, coldInput.Key.ID)
+	receiptValue, found, err := backend.Get(ctx, receiptKey)
+	if err != nil || !found {
+		t.Fatalf("cold receipt is missing: %t %v", found, err)
+	}
+	receiptValue.Data[len(receiptValue.Data)-1] ^= 1
+	backend.exactOverride = &authoritykv.IdentifiedSnapshot{
+		Values: []authoritykv.Value{receiptValue}, Revision: report.SnapshotRevision, ClusterID: report.ClusterID, MemberID: 17,
+	}
+	corrupt, err := raw.InspectReceipts(ctx, selection)
+	backend.exactOverride = nil
+	if err == nil || corrupt.MemberID != 0 || len(corrupt.Receipts) != 0 {
+		t.Fatalf("corrupt receipt yielded proof: %+v %v", corrupt, err)
 	}
 	if _, err := reopened.ReplayJournal(ctx, 0, func(JournalEntry) error { return nil }); !errors.Is(err, ErrJournalDuplicateRevision) {
 		t.Fatalf("old revision-only cursor changed its duplicate semantics: %v", err)

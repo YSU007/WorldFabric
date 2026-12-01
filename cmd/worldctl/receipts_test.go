@@ -22,7 +22,7 @@ func TestRunReceiptInspectionReadsOnlySelectedKeys(t *testing.T) {
 	digest := strings.Repeat("a", 64)
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
+		call := calls.Add(1)
 		var request struct {
 			Compare []json.RawMessage              `json:"compare"`
 			Success []map[string]map[string][]byte `json:"success"`
@@ -41,7 +41,11 @@ func TestRunReceiptInspectionReadsOnlySelectedKeys(t *testing.T) {
 				return
 			}
 		}
-		response := `{"header":{"cluster_id":"18446744073709551615","revision":"10"},"succeeded":true,"responses":[` +
+		header := `"cluster_id":"18446744073709551615","revision":"10"`
+		if call == 2 {
+			header += `,"member_id":"9223372036854775809"`
+		}
+		response := `{"header":{` + header + `},"succeeded":true,"responses":[` +
 			`{"response_range":{"kvs":[{"key":"` + base64.StdEncoding.EncodeToString([]byte(keys[0])) +
 			`","value":"` + base64.StdEncoding.EncodeToString([]byte(digest)) + `","mod_revision":"6"}]}},{"response_range":{}}]}`
 		_, _ = io.WriteString(w, response)
@@ -67,5 +71,14 @@ func TestRunReceiptInspectionReadsOnlySelectedKeys(t *testing.T) {
 		`"},{"entity":43,"id":"command:missing","found":false}]}`
 	if strings.TrimSpace(output.String()) != want {
 		t.Fatalf("unexpected receipt evidence: %s", output.String())
+	}
+	output.Reset()
+	if err := run(context.Background(), append(base, "-receipt", "42:command:legacy", "-receipt", "43:command:missing"),
+		&output, io.Discard); err != nil || calls.Load() != 2 {
+		t.Fatalf("identified receipt inspection returned %v after %d total calls", err, calls.Load())
+	}
+	want = strings.Replace(want, `"snapshot_revision"`, `"member_id":"9223372036854775809","snapshot_revision"`, 1)
+	if strings.TrimSpace(output.String()) != want {
+		t.Fatalf("unexpected member-identified receipt evidence: %s", output.String())
 	}
 }

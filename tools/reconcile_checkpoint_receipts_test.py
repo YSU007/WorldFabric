@@ -103,6 +103,19 @@ class CheckpointReceiptTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "source receipt report has invalid receipt"):
             reconcile(checkpoint, {**source, "snapshot_revision": 55}, restored)
 
+    def test_accepts_optional_serving_member_without_changing_reconciliation(self):
+        checkpoint, source, restored = reports()
+        expected = reconcile(checkpoint, source, restored)
+        source["member_id"] = str(MAX_UINT64)
+        self.assertEqual(reconcile(checkpoint, source, restored), expected)
+        restored["member_id"] = "17"
+        self.assertEqual(reconcile(checkpoint, source, restored), expected)
+        for invalid in (None, 17, False, "", "0", "01", "-1", str(MAX_UINT64 + 1)):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "invalid scope"):
+                reconcile(checkpoint, source, {**restored, "member_id": invalid})
+        with self.assertRaisesRegex(ValueError, "invalid scope"):
+            reconcile(checkpoint, source, {**restored, "extra": "17"})
+
     def test_checks_receipt_schema_and_unique_nonempty_bounded_selection(self):
         for field, value in (
             ("id", ""), ("id", "三" * 86), ("id", "\udfff"), ("entity", True), ("entity", MAX_UINT64 + 1),

@@ -1,6 +1,7 @@
 package authority
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -25,7 +26,9 @@ type ReceiptEvidence struct {
 
 // ReceiptInspection binds a bounded set of receipt results to one store read.
 type ReceiptInspection struct {
-	ClusterID        uint64            `json:"cluster_id,string"`
+	ClusterID uint64 `json:"cluster_id,string"`
+	// MemberID comes from the response containing the receipts, when available.
+	MemberID         uint64            `json:"member_id,string,omitempty"`
 	SnapshotRevision int64             `json:"snapshot_revision"`
 	Receipts         []ReceiptEvidence `json:"receipts"`
 }
@@ -52,7 +55,7 @@ func (s *Store) InspectReceipts(ctx context.Context, selections []ReceiptSelecti
 		result.Receipts[i] = ReceiptEvidence{Entity: selection.Entity, InspectedReceipt: InspectedReceipt{ID: selection.ID}}
 	}
 	kv := s.kv
-	if s.compactVelocityReceipts {
+	if s.motionPages != nil {
 		// Receipt keys are already physical. Read their identified snapshot
 		// directly without applying the motion record translation.
 		kv = s.motionPages.raw
@@ -74,13 +77,21 @@ func (s *Store) InspectReceipts(ctx context.Context, selections []ReceiptSelecti
 			return ReceiptInspection{}, errors.New("invalid exact receipt inspection response")
 		}
 		selection := selections[i]
-		entry, err := s.readReceipt(value, keys[i], selection.Entity, selection.ID)
+		// Exact inspection is independent of the placement mode. A compact
+		// receipt carries its codec and binds its payload to the receipt key.
+		var entry JournalEntry
+		var err error
+		if bytes.HasPrefix(value.Data, []byte(compactVelocityReceiptMagic)) {
+			entry, err = decodeCompactVelocityReceipt(value, keys[i], selection.Entity, selection.ID)
+		} else {
+			entry, err = readReceipt(value, selection.Entity, selection.ID)
+		}
 		if err != nil || (entry.Outcome != Legacy && !validName(string(entry.Owner))) {
 			return ReceiptInspection{}, fmt.Errorf("invalid stored operation receipt at selection %d", i+1)
 		}
 		result.Receipts[i].InspectedReceipt = receiptMetadata(entry)
 		result.Receipts[i].Digest = entry.Digest
 	}
-	result.ClusterID, result.SnapshotRevision = snapshot.ClusterID, snapshot.Revision
+	result.ClusterID, result.MemberID, result.SnapshotRevision = snapshot.ClusterID, snapshot.MemberID, snapshot.Revision
 	return result, nil
 }

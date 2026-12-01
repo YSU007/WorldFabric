@@ -13,7 +13,7 @@ MAX_INPUT_BYTES = 1 << 20
 MAX_SELECTION = 16  # Matches worldctl's MaxInspectedOperations.
 MAX_INT64 = (1 << 63) - 1
 MAX_UINT64 = (1 << 64) - 1
-CLUSTER_ID = re.compile(r"[1-9][0-9]{0,19}")
+ETCD_ID = re.compile(r"[1-9][0-9]{0,19}")
 DIGEST = re.compile(r"[0-9a-f]{64}")
 SCOPE_FIELDS = {"world", "space", "cluster_id", "snapshot_revision", "receipts"}
 KEY_FIELDS = {"entity", "id", "found"}
@@ -59,6 +59,10 @@ def positive_int(value, limit):
     return type(value) is int and 1 <= value <= limit
 
 
+def valid_store_identity(value):
+    return isinstance(value, str) and ETCD_ID.fullmatch(value) is not None and int(value) <= MAX_UINT64
+
+
 def valid_name(value):
     if not isinstance(value, str) or not value:
         return False
@@ -88,13 +92,13 @@ def valid_receipt(row, horizon):
 
 
 def validate_scope(report, label, cut):
-    if (not isinstance(report, dict) or report.keys() != SCOPE_FIELDS
+    if (not isinstance(report, dict) or report.keys() - {"member_id"} != SCOPE_FIELDS
             or not valid_name(report["world"]) or not valid_name(report["space"])
-            or not isinstance(report["cluster_id"], str) or not CLUSTER_ID.fullmatch(report["cluster_id"])
-            or int(report["cluster_id"]) > MAX_UINT64
+            or not valid_store_identity(report["cluster_id"])
+            or ("member_id" in report and not valid_store_identity(report["member_id"]))
             or not positive_int(report["snapshot_revision"], MAX_INT64)
             or not isinstance(report["receipts"], list) or not 1 <= len(report["receipts"]) <= MAX_SELECTION):
-        raise ValueError(f"{label} has invalid scope, cluster, revision, or selection")
+        raise ValueError(f"{label} has invalid scope, store identity, revision, or selection")
     if report["snapshot_revision"] < cut:
         raise ValueError(f"{label} precedes the saved checkpoint revision")
     entries = {}

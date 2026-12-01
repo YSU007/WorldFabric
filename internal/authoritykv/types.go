@@ -128,11 +128,14 @@ type PagedStore interface {
 	ListRevisionWithPageSize(context.Context, string, int) ([]Value, int64, error)
 }
 
-// IdentifiedSnapshot carries values and the cluster identity of the same read.
+// IdentifiedSnapshot carries values and the storage identity of the same read.
 type IdentifiedSnapshot struct {
 	Values    []Value
 	Revision  int64
 	ClusterID uint64
+	// MemberID identifies the member serving an exact read when reported by
+	// the backend. Zero means unavailable, including for paged reads.
+	MemberID uint64
 }
 
 // IdentifiedStore is an optional reader for proofs spanning multiple snapshots.

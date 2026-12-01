@@ -505,7 +505,31 @@ type readTxnResponse struct {
 
 func decodeExactRead(raw []byte, keys []string, after int64, requireIdentity bool) (IdentifiedSnapshot, error) {
 	var reply readTxnResponse
-	if err := json.Unmarshal(raw, &reply); err != nil {
+	var memberID uint64
+	if requireIdentity {
+		var identified struct {
+			readTxnResponse
+			Header struct {
+				responseHeader
+				MemberID json.RawMessage `json:"member_id"`
+			} `json:"header"`
+		}
+		if err := json.Unmarshal(raw, &identified); err != nil {
+			return IdentifiedSnapshot{}, err
+		}
+		reply = identified.readTxnResponse
+		reply.Header = identified.Header.responseHeader
+		if field := identified.Header.MemberID; field != nil {
+			var number json.Number
+			err := json.Unmarshal(field, &number)
+			if err == nil {
+				memberID, err = strconv.ParseUint(number.String(), 10, 64)
+			}
+			if err != nil || memberID == 0 {
+				return IdentifiedSnapshot{}, fmt.Errorf("%w: invalid etcd member identity", ErrUnavailable)
+			}
+		}
+	} else if err := json.Unmarshal(raw, &reply); err != nil {
 		return IdentifiedSnapshot{}, err
 	}
 	revision := reply.Header.Revision
@@ -530,7 +554,7 @@ func decodeExactRead(raw []byte, keys []string, after int64, requireIdentity boo
 	if err != nil {
 		return IdentifiedSnapshot{}, err
 	}
-	return IdentifiedSnapshot{Values: rows, Revision: revision, ClusterID: clusterID}, nil
+	return IdentifiedSnapshot{Values: rows, Revision: revision, ClusterID: clusterID, MemberID: memberID}, nil
 }
 
 func decodeExactRows(responses []wireReadResult, keys []string, revision, after int64) ([]Value, error) {

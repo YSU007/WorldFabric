@@ -65,13 +65,50 @@ func TestEtcdIdentifiedPrefixRejectsClusterChangeDuringContinuationOrRestart(t *
 				t.Fatalf("not all expected pages observed: calls=%d result=%+v err=%v", call, result, err)
 			}
 			if tc.err != nil {
-				if result.Values != nil || result.Revision != 0 || result.ClusterID != 0 {
+				if result.Values != nil || result.Revision != 0 || result.ClusterID != 0 || result.MemberID != 0 {
 					t.Fatalf("failed proof exposed a partial result: %+v", result)
 				}
 				return
 			}
-			if result.ClusterID != 111 || result.Revision != 130 || !slices.Equal(keys(result.Values), []string{"p/c"}) {
+			if result.ClusterID != 111 || result.MemberID != 0 || result.Revision != 130 || !slices.Equal(keys(result.Values), []string{"p/c"}) {
 				t.Fatalf("restart mixed snapshots: %+v", result)
+			}
+		})
+	}
+}
+
+func TestEtcdIdentifiedExactUsesOnlyOuterMemberID(t *testing.T) {
+	for _, tc := range []struct {
+		name, field string
+		member      uint64
+		invalid     bool
+	}{
+		{name: "legacy"},
+		{name: "quoted uint64", field: `,"member_id":"18446744073709551615"`, member: ^uint64(0)},
+		{name: "numeric uint64", field: `,"member_id":18446744073709551615`, member: ^uint64(0)},
+		{name: "zero", field: `,"member_id":"0"`, invalid: true},
+		{name: "negative", field: `,"member_id":-1`, invalid: true},
+		{name: "overflow", field: `,"member_id":"18446744073709551616"`, invalid: true},
+		{name: "float", field: `,"member_id":1.0`, invalid: true},
+		{name: "null", field: `,"member_id":null`, invalid: true},
+		{name: "boolean", field: `,"member_id":true`, invalid: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := []byte(`{"header":{"cluster_id":"47","revision":"130"` + tc.field +
+				`},"succeeded":true,"responses":[{"response_range":{"header":{"member_id":"19"},` +
+				`"kvs":[{"key":"YQ==","mod_revision":"90"}]}}]}`)
+			result, err := decodeExactRead(raw, []string{"a"}, 0, true)
+			if tc.invalid {
+				if !errors.Is(err, ErrUnavailable) || result.Values != nil || result.MemberID != 0 {
+					t.Fatalf("malformed member yielded a proof: %+v %v", result, err)
+				}
+			} else if err != nil || result.MemberID != tc.member || result.ClusterID != 47 ||
+				result.Revision != 130 || !slices.Equal(keys(result.Values), []string{"a"}) {
+				t.Fatalf("incorrect exact read identity: %+v %v", result, err)
+			}
+			ordinary, err := decodeExactRead(raw, []string{"a"}, 0, false)
+			if err != nil || ordinary.MemberID != 0 || !slices.Equal(keys(ordinary.Values), []string{"a"}) {
+				t.Fatalf("identity metadata changed the ordinary exact read: %+v %v", ordinary, err)
 			}
 		})
 	}

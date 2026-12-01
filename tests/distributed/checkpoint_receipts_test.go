@@ -6,11 +6,74 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
+	"testing"
 
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/protocol/mesh"
 )
+
+func TestNativeReceiptInspectionBindsServingEtcdMember(t *testing.T) {
+	ha := startHACluster(t)
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	worldctl := filepath.Join(ha.work, "worldctl")
+	build := exec.CommandContext(ha.ctx, "go", "build", "-o", worldctl, "./cmd/worldctl")
+	build.Dir = root
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build worldctl: %v\n%s", err, output)
+	}
+	initial := ha.spawn(ha.west, "receipt-member", -8)
+	command := haCommand(initial.Entity, "receipt-member-write", "inspection", "original")
+	requireAuthority(t, ha.awaitCommand(ha.west, command), initial.Entity, "west", initial.Epoch)
+
+	statuses, err := ha.endpointStatuses(ha.ctx)
+	if err != nil || len(statuses) != len(ha.members) {
+		t.Fatalf("read endpoint status: %+v %v", statuses, err)
+	}
+	seen := make(map[uint64]bool, len(statuses))
+	var first authority.ReceiptInspection
+	leaders := 0
+	for _, status := range statuses {
+		id := status.Status.Header.MemberID
+		cluster := status.Status.Header.ClusterID
+		isLeader := id == status.Status.Leader
+		if isLeader {
+			leaders++
+		}
+		if id == 0 || cluster == 0 || status.Status.Leader == 0 || seen[id] ||
+			!slices.ContainsFunc(ha.members, func(member haMember) bool { return member.clientURL == status.Endpoint }) {
+			t.Fatalf("unexpected endpoint identity: %+v", status)
+		}
+		args := []string{"inspect-receipts", "-world", string(ha.config.World), "-space", string(ha.config.Space),
+			"-store", status.Endpoint, "-receipt", fmt.Sprintf("%d:command:%s", initial.Entity, command.ID),
+			"-receipt", fmt.Sprintf("%d:command:absent", initial.Entity)}
+		output, err := exec.CommandContext(ha.ctx, worldctl, args...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("inspect receipts through %s: %v\n%s", status.Endpoint, err, output)
+		}
+		var report authority.ReceiptInspection
+		if err := json.Unmarshal(output, &report); err != nil || report.MemberID != id || report.ClusterID != cluster ||
+			len(report.Receipts) != 2 || !report.Receipts[0].Found || report.Receipts[0].Outcome != authority.Applied ||
+			report.Receipts[1].Found || report.SnapshotRevision < report.Receipts[0].Revision {
+			t.Fatalf("receipt evidence does not match endpoint status %+v: %v\n%s", status, err, output)
+		}
+		if len(seen) == 0 {
+			first = report
+		} else if report.ClusterID != first.ClusterID || !slices.Equal(report.Receipts, first.Receipts) {
+			t.Fatalf("members disagreed on immutable receipt evidence: %+v vs %+v", first, report)
+		}
+		seen[id] = true
+		t.Logf("forced endpoint %s serving member=%d cluster=%d leader=%t snapshot=%d receipt=%d",
+			status.Endpoint, report.MemberID, report.ClusterID, isLeader, report.SnapshotRevision, report.Receipts[0].Revision)
+	}
+	if leaders != 1 {
+		t.Fatalf("expected matching receipt reads through one leader and two followers, found %d leaders", leaders)
+	}
+}
 
 func (h *haCluster) readCheckpointReceipts(worldctl, filename string, commands []mesh.CommandRequest) string {
 	h.t.Helper()

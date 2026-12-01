@@ -166,6 +166,15 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertEqual(candidate.count(flag), 1)
         self.assertEqual([arg for arg in candidate if arg != flag], regular)
 
+    def test_sampled_guard_budget_changes_only_its_wide_arm_option(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch", "--mmo-wide-pages")
+        regular = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-sampled-page-guard-budget")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-sampled-page-guard-budget"
+        self.assertEqual(candidate.count(flag), 1)
+        self.assertEqual([arg for arg in candidate if arg != flag], regular)
+
     def test_physical_pages_and_sparse_projection_preserve_gates(self):
         extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
                  "--mmo-large-page-guard-batch")

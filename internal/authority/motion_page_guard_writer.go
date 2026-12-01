@@ -21,6 +21,8 @@ const (
 	// MaxLargePageGuardMotionBatch bounds the optional V2 candidate set.
 	// Each transaction still has the existing comparison, write and byte limits.
 	MaxLargePageGuardMotionBatch = 768
+	// MaxSampledPageGuardMotionBatch bounds candidates for the sampled wide-page planner.
+	MaxSampledPageGuardMotionBatch = 1536
 )
 
 // PageGuardBatchBoundary leaves a split tail page for the next batch. A caller
@@ -176,6 +178,9 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 	limit := MaxPageGuardMotionBatch
 	if backend.wireV2 {
 		limit = MaxLargePageGuardMotionBatch
+		if w.sampledPageBudget {
+			limit = MaxSampledPageGuardMotionBatch
+		}
 	}
 	if len(records) > limit {
 		return nil, false, nil

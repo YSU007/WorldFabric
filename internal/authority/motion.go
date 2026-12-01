@@ -97,6 +97,7 @@ type MotionWriter struct {
 	hintFloor     int64
 
 	compactMu          sync.Mutex
+	sampledPageBudget  bool
 	compactTail        motionPageValue
 	compactRead        readWorkBatch
 	compactLineage     *stickyWorkLineage

@@ -431,6 +431,9 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 		return nil, err
 	}
 	if writer != nil {
+		if n.config.StickyMotionSampledPageGuardBudget {
+			writer.EnableSampledPageGuardBudget()
+		}
 		if n.config.StickyMotionGuardedStopBatch {
 			writer.EnableGuardedStops()
 		}
@@ -450,9 +453,9 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	pending, indices := legacyPending[:], legacyIndices[:]
 	batchSize := n.config.MotionBatchSize()
 	if writer != nil && n.config.StickyMotionPageGuards {
-		batchSize = authority.MaxPageGuardMotionBatch
+		batchSize = n.motionPageGuardCandidateLimit()
 		if n.config.StickyMotionLargePageGuardBatch {
-			batchSize = min(authority.MaxLargePageGuardMotionBatch, len(records))
+			batchSize = min(batchSize, len(records))
 		}
 		pending = make([]authority.Record, batchSize)
 		indices = make([]int, batchSize)
@@ -636,6 +639,16 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 		records: records, work: work, jobs: jobs, now: now, topologyRevision: top.revision, motionReadback: motionReadback,
 		velocityCommits: velocityCommits,
 	}, failures
+}
+
+func (n *Node) motionPageGuardCandidateLimit() int {
+	if n.config.StickyMotionSampledPageGuardBudget {
+		return authority.MaxSampledPageGuardMotionBatch
+	}
+	if n.config.StickyMotionLargePageGuardBatch {
+		return authority.MaxLargePageGuardMotionBatch
+	}
+	return authority.MaxPageGuardMotionBatch
 }
 
 type tickInventory struct {

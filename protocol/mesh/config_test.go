@@ -661,6 +661,15 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if wide.TickVelocityLimit() != DefaultTickVelocityLimit {
 		t.Fatal("wide pages changed the default velocity admission limit")
 	}
+	sampled := large
+	sampled.StickyMotionSampledPageGuardBudget = true
+	if _, err := sampled.Layout(); err == nil {
+		t.Fatal("sampled page budgets accepted without wide pages")
+	}
+	sampled.StickyMotionWidePages = true
+	if _, err := sampled.Layout(); err != nil {
+		t.Fatalf("sampled budget rejected on wide V2 pages: %v", err)
+	}
 	for _, limit := range []int{WideTickVelocityLimit, ExtendedWideTickVelocityLimit} {
 		increased := wide
 		increased.StickyMotionTickVelocityLimit = limit

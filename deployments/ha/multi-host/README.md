@@ -182,3 +182,17 @@ python3 -B tools/verify_multihost_tls_loaded.py "$scratch/loaded-scale"
 ~~~
 
 离线复核将 Gateway 故障时序与 Bot 的正式负载窗口对齐，检查活动 Worker 的原始 HTTPS 指标和前后多数派成员身份。记录每档的实际供给、全窗口应用错误和故障前后成功输入的可证明下界。 [带载实测](../../../docs/benchmark/phase-9-tls-loaded-results.md)
+
+## 任一故障域退出后的入口与权威布局
+
+将表中的三个组部署在彼此独立的物理故障域，每组一个 etcd 投票成员和一个可独立接入的 Gateway。每个 Cell 的活动 Worker 与备用 Worker 放在不同组。可在各宿主为 Worker 配置各自的服务实例、监听端口、证书和环境文件。所有 Worker 使用同一世界的三成员权威端点及相同初始布局。
+
+| 故障域 | 投票成员 | 活动 Worker | 备用 Worker | 客户端入口 |
+|---|---|---|---|---|
+| A | etcd-a | west | spare-east | gateway-a |
+| B | etcd-b | middle | spare-west | gateway-b |
+| C | etcd-c | east | spare-middle | gateway-c |
+
+在 `assignments` 中为 west、middle、east 配置互不重叠并覆盖地图的区域。在 `standby` 中分别将这三个 Cell 关联到对应的 `spare-*` Worker。各 Gateway 的 Worker 入口至少横跨两个故障域，客户端持有独立入口的地址。失效入口的进程内会话需在存活入口重新建立。服务前的负载均衡或地址选择也需保有可达路径。
+
+逐个故障域在独立运行中验收。故障前经计划下线入口保留已确认回执。故障后通过两个存活入口各建会话，经接管 Cell 提交写入，并通过两个原存活投票端读取新回执。对照失效前已确认的回执，另记存活入口原会话的观测恢复上界。三个容器组已在同一宿主验证这套步骤。物理隔离和链路故障使用实际部署设施复验。 [逻辑故障组入口实测](../../../docs/benchmark/phase-9-container-host-loss.md#入口随故障组下线实测)

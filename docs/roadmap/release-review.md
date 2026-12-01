@@ -84,7 +84,7 @@ Mac 与 Windows 双物理主机通过 Linux 容器部署验证了同世界跨机
 | 20. 成熟度用实证约束 | 保留逐场景的分位数、原始测量、失败和容量条件。目标部署的容量、实际整机故障与业务 RPO/RTO 待现场测量。 |
 
 
-双主机 Compose 生成器支持在 Mac 和 Windows 分别运行 Linux 容器。单宿主验证覆盖双 Compose 映射地址、mTLS、跨 Cell 持久移交和紧凑模式接管。三个单宿主逻辑组分别注入整组硬停，验证剩余多数派继续提交和原 Gateway 会话恢复。实际整机故障仍需在目标环境验证。 [双配置实测](../benchmark/phase-9-two-host-compose-local.md) · [逻辑组硬停实测](../benchmark/phase-9-container-host-loss.md)
+双主机 Compose 生成器支持在 Mac 和 Windows 分别运行 Linux 容器。单宿主验证覆盖双 Compose 映射地址、mTLS、跨 Cell 持久移交和紧凑模式接管。三个单宿主逻辑组分别注入整组硬停，验证剩余多数派继续提交和存活 Gateway 原会话恢复。启用每组独立入口后，三轮同时停掉该组 Gateway，两个存活入口都完成新会话写入，两个存活投票端均线性读取到新回执。实际整机故障仍需在目标环境验证。 [双配置实测](../benchmark/phase-9-two-host-compose-local.md) · [逻辑组硬停实测](../benchmark/phase-9-container-host-loss.md)
 
 同一构建的容量补测使用 15 秒和 30 秒 MVCC 历史保留。15 秒组的节拍及固定时隙均未通过。30 秒组通过全窗节拍和启动延迟，仍有一轮超出时隙。 [15 秒复测](../benchmark/phase-9-compact-motion-retention-15.md) · [30 秒复测](../benchmark/phase-9-compact-motion-retention-30-recheck.md)
 

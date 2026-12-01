@@ -31,7 +31,7 @@ import windows_storage_placement as placement
 import workload_schedule as schedules
 
 
-COMMIT = "bd993cc3a25e6c39f7fd600761e58a656436285c"
+COMMIT = "fec3fb7533179f7cddeeb256045b254d5457220e"
 MODES = ("smoke", "formal", "formal-10k")
 FIXTURE = "single-native-windows-amd64-ntfs"
 SPLIT_FIXTURE = "single-native-windows-amd64-ntfs-backend-i-wal-c"
@@ -87,6 +87,7 @@ def plan(mode, output):
     elif mode == "formal-10k":
         settings.mmo_movers = settings.mmo_observers = 10_000
         settings.mmo_sampled_page_guard_budget = True
+        settings.mmo_cold_stop_proof = True
     name, arm = next(iter(scaling.make_plan(settings, offers)["arms"].items()))
     argv = arm["argv"]
     argv[argv.index("--output") + 1] = str(output / name / "capacity")

@@ -147,6 +147,7 @@ _OPTIONAL_COUNTS = {
         f'dwe_world_work_tick_roster_ack_total{{outcome="{outcome}"}}': ("work_tick_roster_ack", outcome)
         for outcome in ("stop_attempt", "stop_confirmed", "stop_compare_miss", "stop_budget_skip", "stop_unknown",
                         "cold_attempt", "cold_confirmed", "cold_compare_miss", "cold_budget_skip", "cold_unknown",
+                        "cold_stop_eligible", "cold_stop_confirmed", "cold_stop_fallback",
                         "publish", "publish_miss", "cache_publish_miss")
     },
     **{

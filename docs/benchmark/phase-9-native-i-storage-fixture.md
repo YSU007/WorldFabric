@@ -14,3 +14,11 @@ Windows 运行目录仍为当前账户 C 盘 TEMP 的新子目录。基线的数
 在同一基础工况，`--wal-on-h` 记录 H 盘物理磁盘 2 的 WAL、I 盘物理磁盘 0 的后端和 C 盘物理磁盘 3 的运行目录。H 盘需经分区、NTFS 卷、RAID 控制器上的磁盘记录，以及唯一匹配的健康 SSD 物理记录交叉确认。后端路径沿用 I 盘命名，WAL 目录从同一运行号构造在 H 盘。三个私有目录、三个投票成员的文件以及物理设备身份均有独立前后证据。
 
 启动和离线核验均改用 `--wal-on-h`，保留 `--mac-bot --worker-placement mac-six --persistent-samplers`，省略 `--storage-on-i` 和单独的后端参数。Windows 核验报告输出 `wal_on_h` 和 `mounts.placement`。H 盘工况的实机结果待测。
+
+## 原生 etcd KV 备选
+
+`--etcd-native-kv` 只与 H 盘 WAL 的原 Mac Bot 工况搭配。Worker 使用提交 `47f928e1e4845b405d415ee58e686bb082edf8bf` 的两个架构构建，Bot 继续使用原 `bdd4b3b` 构建。Go 供给器、容量门槛和三个同步投票成员的设置保持原值。
+
+以 Go 1.27.1 在干净的 Worker 源码检出中，分别为 `darwin/arm64` 和 `windows/amd64` 构建 `./cmd/worldd`，设置 `CGO_ENABLED=0`，使用 `-trimpath -mod=readonly -modfile=etcdgrpc.mod -tags=etcdgrpc`。在两个架构的 Worker 可执行文件旁放同一份 `native-kv-build.json`。其中 `commit` 为完整 Worker 提交，`worldd_build_flags` 按顺序保存后三个构建参数，`worldd_sha256` 按两个架构名称记录实际生成的二进制哈希。
+
+启动和离线核验在原 H-WAL 命令上增加 `--etcd-native-kv`。核验比较两个架构的构建收据并检查实际二进制。每个 Worker 的前后原始指标都须显示原生 KV 已启用，并且精确读取与写入的请求计数均为正增量。计数记录的是派发到原生接口的请求。性能和错误门槛仍由正式容量报告独立验证。

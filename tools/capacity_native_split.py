@@ -458,7 +458,7 @@ class WindowsWorkers:
         })
 
 
-def mac_executable(path, command="worldd"):
+def mac_executable(path, command="worldd", *, etcd_native_kv=False):
     with path.open("rb") as stream:
         header = stream.read(8)
         if header != struct.pack("<II", 0xFEEDFACF, 0x0100000C):
@@ -466,11 +466,14 @@ def mac_executable(path, command="worldd"):
         if not 0 < path.stat().st_size <= 100 << 20:
             raise ValueError("worldd binary exceeds size bound")
         image = stream.read()
+    revision = windows.KV_COMMIT if command == "worldd" and etcd_native_kv else windows.COMMIT
     fields = [f"path\tdistributed_world_engine/cmd/{command}\n", "build\tGOOS=darwin\n",
               "build\tGOARCH=arm64\n", "build\tCGO_ENABLED=0\n",
-              f"build\tvcs.revision={windows.COMMIT}\n", "build\tvcs.modified=false\n"]
+              f"build\tvcs.revision={revision}\n", "build\tvcs.modified=false\n"]
     if not all(field.encode() in image for field in fields) or b"go1.27.1" not in image:
         raise ValueError(f"Mac {command} does not match the fixture's clean Go 1.27.1 source revision")
+    if command == "worldd" and etcd_native_kv:
+        windows.validate_tagged_kv(image)
 
 
 class MacWorkers:
@@ -639,6 +642,13 @@ def external_wal_options(args):
     return options
 
 
+def native_kv_options(args, storage):
+    if not getattr(args, "etcd_native_kv", False):
+        return {}
+    wal.require(storage.get("wal_on_h") is True, "native etcd KV requires the H-WAL T-edge fixture")
+    return {"etcd_native_kv": True}
+
+
 def validate_external_wal(ports, output, backend_root):
     wal.require(ports.mac_bot and ports.worker_placement == MAC_SIX and ports.t_edges and ports.persistent_samplers,
                 "external WAL storage requires the native Mac Bot, mac-six, T-edge mode and persistent samplers")
@@ -673,6 +683,8 @@ def windows_invocation(args, ports):
     if storage:
         validate_external_wal(ports, args.windows_output, args.windows_backend_root)
         command.extend("--" + flag.replace("_", "-") for flag in storage)
+    if native_kv_options(args, storage):
+        command.append("--etcd-native-kv")
     powershell = "& " + " ".join(literal(value) for value in command) + "; exit $LASTEXITCODE"
     return ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand",
             b64encode(powershell.encode("utf-16-le")).decode()]
@@ -715,13 +727,14 @@ def windows_run(args):
     if os.path.lexists(args.output):
         raise ValueError("use a fresh Windows evidence path")
     storage = external_wal_options(args)
+    native_kv = native_kv_options(args, storage)
     if storage:
         validate_external_wal(ports, root, args.backend_root)
     group = WindowsWorkers(ports, Mailbox(sys.stdin), sys.stdout)
     value = 1
     try:
         value = windows.run(args.mode, root, args.worldd, args.bot, args.etcd_zip, args.backend_root,
-                            worker_group=group, persistent_samplers=ports.persistent_samplers, **storage)
+                            worker_group=group, persistent_samplers=ports.persistent_samplers, **storage, **native_kv)
     except (HTTPException, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         print(error, file=sys.stderr)
     finally:
@@ -748,13 +761,19 @@ def mac_run(args):
     ports = Ports(tuple(int(address.rsplit(":", 1)[1]) for address in capacity.addresses(PORT_COUNT)),
                   args.worker_placement, args.persistent_samplers, args.mode in windows.T_EDGE_MODES, bool(args.mac_bot))
     storage = external_wal_options(args)
+    native_kv = native_kv_options(args, storage)
     if storage:
         validate_external_wal(ports, args.windows_output, args.windows_backend_root)
     output = args.output.resolve()
     output.mkdir(mode=0o700)
     binary = output / "worldd"
     shutil.copy2(args.worldd.resolve(strict=True), binary)
-    mac_executable(binary)
+    mac_executable(binary, **native_kv)
+    kv_build = {}
+    if native_kv:
+        receipt = output / windows.KV_BUILD_RECEIPT
+        shutil.copyfile(args.worldd.with_name(windows.KV_BUILD_RECEIPT), receipt)
+        kv_build = windows.native_kv_build(receipt, binary, "darwin/arm64")
     bot = None
     if ports.mac_bot:
         bot = output / "bot"
@@ -825,7 +844,7 @@ def mac_run(args):
                    if ports.mac_bot else {}),
                 "windows_output": args.windows_output, "mode": args.mode, "capacity_exit": status,
                 "windows_backend_split": args.windows_backend_root is not None,
-                **storage,
+                **storage, **native_kv, **kv_build,
                 "phases": group.phases, "worldd_sha256": windows.sha(binary), "commit": windows.COMMIT,
                 "tool_sha256": windows.sha(Path(__file__)), "forwarding": forwards,
                 "cleanup": {f"node-{i}": worker.poll() for i, worker in group.workers.items()},
@@ -869,7 +888,7 @@ def verify_windows_process_identities(path, targets):
 
 
 def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_PLACEMENT, *, t_edges=False,
-                     mac_bot=False):
+                     mac_bot=False, etcd_native_kv=False):
     wal.require(("mac_bot" in mac) is ("mac_bot" in win) is mac_bot,
                 "host evidence does not match the selected Bot host")
     wal.require(mac.get("t_edges", False) is win.get("t_edges", False) is t_edges,
@@ -884,8 +903,14 @@ def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_
     ports = Ports(tuple(mac["ports"]), worker_placement, mac.get("persistent_samplers", False), t_edges, mac_bot)
     config_hash = mac["shared_config_sha256"]
     scripts = windows.sha(Path(__file__))
-    mac_executable(mac_root / "worldd")
+    mac_executable(mac_root / "worldd", etcd_native_kv=etcd_native_kv)
     build = wal.read(windows_root / "build.json")
+    if etcd_native_kv:
+        kv_build = windows.native_kv_build(mac_root / windows.KV_BUILD_RECEIPT, mac_root / "worldd", "darwin/arm64")
+        wal.require(all(mac.get(field) == build.get(field) == value for field, value in kv_build.items()),
+                    "both hosts must use the same pinned dual-architecture native KV build receipt")
+    else:
+        kv_build = {}
     wal.require(mac["ports"] == win["ports"] and mac["forwarding"] == ports.forwards() and
                 re.fullmatch(r"[0-9a-f]{64}", config_hash) and config_hash == win["shared_config_sha256"] and
                 mac["commit"] == build["commit"] == windows.COMMIT and mac["worldd_sha256"] == windows.sha(mac_root / "worldd") and
@@ -952,7 +977,7 @@ def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_
     wal.require(reported_root == PureWindowsPath(mac["windows_output"]) and
                 status == mac["capacity_exit"] == win["capacity_exit"],
                 "Mac and Windows evidence belongs to a different fixture or exit status")
-    result = {"cluster_id": membership["cluster_id"], "worker_placement": worker_placement,
+    result = {"cluster_id": membership["cluster_id"], "worker_placement": worker_placement, **kv_build,
               "workers": {"mac": mac["phases"]["before"]["workers"], "windows": win["phases"]["before"]["workers"]}}
     if worker_placement == MAC_SIX:
         result["role_counts"] = {"mac_workers": len(result["workers"]["mac"]),
@@ -1043,8 +1068,11 @@ def verify(args):
         mode = mac["mode"]
         wal.require(mode in MODES and type(mac["windows_backend_split"]) is bool, "invalid split mode")
         storage = external_wal_options(args)
+        native_kv = native_kv_options(args, storage)
         wal.require(all(mac.get(flag, False) is storage.get(flag, False) for flag in ("storage_on_i", "wal_on_h")),
                     "captured WAL placement differs from the verifier selection")
+        wal.require(mac.get("etcd_native_kv", False) is bool(native_kv),
+                    "captured KV transport differs from the verifier selection")
         selected = getattr(args, "mode", None)
         wal.require(selected == mode or (selected is None and mode not in windows.T_EDGE_MODES),
                     "captured mode differs from the explicitly selected verifier mode")
@@ -1061,16 +1089,16 @@ def verify(args):
             ports = Ports(tuple(mac["ports"]), args.worker_placement, persistent_samplers,
                           mode in windows.T_EDGE_MODES, mac_bot)
             validate_external_wal(ports, mac["windows_output"], None)
-            result.update(storage)
+            result.update(storage | native_kv)
         result["placement"] = verify_placement(mac_root, windows_root, mac, win, args.worker_placement,
-                                               t_edges=mode in windows.T_EDGE_MODES, mac_bot=mac_bot)
+                                               t_edges=mode in windows.T_EDGE_MODES, mac_bot=mac_bot, **native_kv)
         if mac_bot:
             result["mac_bot"] = verify_mac_bot(mac_root, windows_root / "mmo-20hz-8/capacity/mmo-8", mac, win, mode)
         storage_result = args.output.with_name(args.output.stem + "-windows-gates.json")
         native_status = windows.verify(mode, windows_root, storage_result,
                                        separate_backend=mac["windows_backend_split"], worker_group=True,
                                        persistent_samplers=persistent_samplers,
-                                       **({"mac_bot": True} if mac_bot else {}), **storage)
+                                       **({"mac_bot": True} if mac_bot else {}), **storage, **native_kv)
         windows_gates = wal.read(storage_result)
         if native_status:
             result["issues"].extend(windows_gates["issues"])
@@ -1129,6 +1157,8 @@ def main(argv=None):
                              help="place WAL and backend in separate private I:/ roots with the native Mac Bot")
         storage.add_argument("--wal-on-h", action="store_true",
                              help="place WAL on the confirmed H:/ SSD and backend on I:/ with the native Mac Bot")
+        subcommand.add_argument("--etcd-native-kv", action="store_true",
+                                help="require the pinned tagged Workers in the H-WAL Mac Bot fixture")
     args = parser.parse_args(argv)
     return {"run": mac_run, "verify": verify, "windows": windows_run}[args.action](args)
 

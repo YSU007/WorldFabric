@@ -52,6 +52,12 @@ class MacBotTests(unittest.TestCase):
         self.assertNotIn("'--storage-on-i'", decoded)
         with self.assertRaisesRegex(ValueError, "requires the native Mac Bot"):
             split.windows_invocation(args, capacity_ports(mac_bot=False))
+        args.etcd_native_kv = True
+        decoded = split.b64decode(split.windows_invocation(args, capacity_ports())[-1]).decode("utf-16-le")
+        self.assertIn("'--etcd-native-kv'", decoded)
+        args.wal_on_h = False
+        with self.assertRaisesRegex(ValueError, "requires the H-WAL T-edge"):
+            split.windows_invocation(args, capacity_ports())
 
     def test_windows_capacity_dispatch_keeps_offer_and_does_not_spawn_a_local_bot(self):
         ports = capacity_ports()

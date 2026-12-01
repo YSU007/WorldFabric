@@ -287,6 +287,8 @@ def mesh_config(count, scenario, args):
     if scenario == "mmo":
         if getattr(args, "worker_tick_catchup", False):
             config["worker_tick_catchup"] = True
+        if getattr(args, "etcd_native_kv", False):
+            config["etcd_native_kv"] = True
         if getattr(args, "sticky_motion_pages", False):
             config["sticky_motion_pages"] = True
         for policy in ("sticky_motion_base_hints", "sticky_motion_compact_read_fusion", "sticky_motion_prelock_read",
@@ -626,6 +628,8 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
                     report["etcd_leader_read_preference"] = True
                 if settings.get("etcd_leader_write_preference"):
                     report["etcd_leader_write_preference"] = True
+                if settings.get("etcd_native_kv"):
+                    report["etcd_native_kv"] = True
                 if settings.get("event_anchored_plans"):
                     report["event_anchored_plans"] = True
                 if settings.get("durable_motion_ack_velocity"):
@@ -644,6 +648,7 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
                 report.update(motion_settings)
                 if timed_out or motion_settings or any(key in settings for key in (
                         "hybrid_event_interval", "worker_tick_catchup", "work_cache_rows", "event_work_marker_delta",
+                        "etcd_native_kv",
                         "durable_event_timer_transfer", "event_anchored_plans", "etcd_leader_read_preference", "etcd_leader_write_preference",
                         "durable_sticky_ownership", "durable_motion_ack_velocity", "durable_sparse_projection",
                         "sticky_motion_marker_delta",
@@ -814,6 +819,8 @@ def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None, etcd_backend_
                         help="record the shared sticky 10k MMO configuration for the motion-page comparison")
     parser.add_argument("--sticky-motion-pages", action="store_true",
                         help="use the durable compact motion-page format for the comparison treatment")
+    parser.add_argument("--etcd-native-kv", action="store_true",
+                        help="use native etcd KV RPCs for exact reads and writes on tagged MMO Workers")
     parser.add_argument("--durable-tick-parallelism", type=int, choices=range(1, 33), metavar="1–32",
                         help="maximum concurrent slow jobs per durable Worker tick (engine default 4)")
     parser.add_argument("--durable-motion-batch-size", type=int, choices=range(64, 95), metavar="64–94",
@@ -870,6 +877,8 @@ def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None, etcd_backend_
         parser.error("--etcd-leader-write-preference requires --etcd-leader-read-preference")
     if args.etcd_leader_read_preference and (args.etcd_members != 3 or "mmo" not in args.scenarios):
         parser.error("--etcd-leader-read-preference requires MMO and exactly three etcd voters")
+    if args.etcd_native_kv and (not args.mmo_t_edge_layout or args.scenarios != ["mmo"] or args.etcd_members != 3):
+        parser.error("--etcd-native-kv requires the three-voter T-edge MMO fixture")
     if args.durable_motion_ack_velocity and "mmo" not in args.scenarios:
         parser.error("--durable-motion-ack-velocity requires MMO with a durable authority store")
     if args.sticky_motion_marker_delta:

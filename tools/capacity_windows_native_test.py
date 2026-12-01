@@ -90,6 +90,81 @@ class WindowsNativeCapacityTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "choose a single external WAL placement"):
             native.plan("formal-10k-t-edges", root, **options, storage_on_i=True, wal_on_h=True)
 
+    def test_native_kv_is_the_only_h_wal_offer_change_and_reaches_mmo_config(self):
+        root = ROOT.with_name("dwe-native-mmo-formal-10k-t-edges-" + "5a" * 16)
+        fixed = {"worker_group": True, "persistent_samplers": True}
+        name, base = native.plan("formal-10k-t-edges", root, **fixed, wal_on_h=True)
+        name2, candidate = native.plan("formal-10k-t-edges", root, **fixed, wal_on_h=True, etcd_native_kv=True)
+        self.assertEqual(name, name2)
+        self.assertEqual(candidate["argv"].count("--etcd-native-kv"), 1)
+        self.assertEqual({**candidate, "argv": [value for value in candidate["argv"] if value != "--etcd-native-kv"]}, base)
+        with self.assertRaisesRegex(ValueError, "requires the H-WAL T-edge"):
+            native.plan("formal-10k-t-edges", root, **fixed, etcd_native_kv=True)
+        with tempfile.TemporaryDirectory() as directory, patch.object(capacity, "run_case") as run_case:
+            sandbox = Path(directory)
+            argv = candidate["argv"].copy()
+            for flag, name in (("--output", "output"), ("--etcd-wal-root", "wal")):
+                argv[argv.index(flag) + 1] = str(sandbox / name)
+            (sandbox / "wal").mkdir()
+            binaries = {key: sandbox / key for key in native.BINARIES}
+            for binary in binaries.values():
+                binary.touch()
+            capacity.main(argv, prebuilt_binaries=binaries)
+            args, scenario, workers, _ = run_case.call_args.args
+            self.assertIs(capacity.mesh_config(workers, scenario, args)["etcd_native_kv"], True)
+            args.etcd_native_kv = False
+            self.assertNotIn("etcd_native_kv", capacity.mesh_config(workers, scenario, args))
+
+    def test_native_kv_build_receipt_and_tagged_executable_are_bound(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            worker = root / "worldd.exe"
+            header = b"MZ" + bytes(58) + struct.pack("<I", 64) + b"PE\0\0\x64\x86"
+            build_info = (
+                f"go1.27.1\npath\tdistributed_world_engine/cmd/worldd\nbuild\tGOOS=windows\n"
+                f"build\tGOARCH=amd64\nbuild\tCGO_ENABLED=0\nbuild\tvcs.modified=false\n"
+                f"build\tvcs.revision={native.KV_COMMIT}\n"
+            ).encode()
+            worker.write_bytes(header + build_info)
+            with self.assertRaisesRegex(ValueError, "tagged native etcd"):
+                native.executable(worker, command="worldd", etcd_native_kv=True)
+            worker.write_bytes(header + build_info + b"build\t-tags=etcdgrpc\nbuild\t-trimpath=true\n"
+                               b"dep\tgo.etcd.io/etcd/api/v3\tv3.7.1\ndep\tgoogle.golang.org/grpc\tv1.82.1\n")
+            native.executable(worker, command="worldd", etcd_native_kv=True)
+            with self.assertRaisesRegex(ValueError, "qualified clean Go build"):
+                native.executable(worker, command="worldd")
+            receipt = root / native.KV_BUILD_RECEIPT
+            native.write(receipt, {"commit": native.KV_COMMIT, "worldd_build_flags": native.KV_BUILD_FLAGS,
+                                   "worldd_sha256": {"darwin/arm64": "a" * 64, "windows/amd64": native.sha(worker)}})
+            checked = native.native_kv_build(receipt, worker, "windows/amd64")
+            self.assertEqual(checked["native_kv_build_sha256"], native.sha(receipt))
+            with self.assertRaisesRegex(ValueError, "differs from the Worker binary"):
+                native.native_kv_build(receipt, worker, "darwin/arm64")
+
+    def test_native_kv_metrics_require_config_and_positive_request_deltas_on_every_worker(self):
+        with tempfile.TemporaryDirectory() as directory:
+            case = Path(directory)
+
+            def sample(worker, phase, enabled, exact, writes):
+                (case / f"worker-{worker}-{phase}.prom").write_text(
+                    f"dwe_world_etcd_native_kv_enabled {enabled}\n"
+                    f'dwe_world_etcd_native_kv_requests_total{{operation="exact_read"}} {exact}\n'
+                    f'dwe_world_etcd_native_kv_requests_total{{operation="write"}} {writes}\n')
+
+            for i in range(8):
+                sample(i, "before", 1, 10, 0)
+                sample(i, "after", 1, 21, 5)
+            result = {"passed": True, "issues": [], "sha256": {}}
+            native.check_native_kv_metrics(case, 8, {"etcd_native_kv": True}, result)
+            self.assertTrue(result["passed"])
+            self.assertEqual(result["native_kv_requests"]["node-7"], {"exact_read": 11, "write": 5})
+            self.assertEqual(len(result["sha256"]), 16)
+            sample(7, "after", 0, 9, 0)
+            result = {"passed": True, "issues": [], "sha256": {}}
+            native.check_native_kv_metrics(case, 8, {}, result)
+            self.assertFalse(result["passed"])
+            self.assertEqual(len(result["issues"]), 4)
+
     def test_all_offers_reach_same_capacity_entry_with_prebuilt_exes(self):
         for mode, workers, entities, actors, duration, compaction, split in (
                 ("formal", 8, 100000, 5000, "600s", 1500, False),

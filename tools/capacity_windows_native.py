@@ -34,6 +34,9 @@ import workload_schedule as schedules
 
 
 COMMIT = "bdd4b3bf372a90ae5637b3e575fbf9ffc9b64e15"
+KV_COMMIT = "47f928e1e4845b405d415ee58e686bb082edf8bf"
+KV_BUILD_RECEIPT = "native-kv-build.json"
+KV_BUILD_FLAGS = ["-mod=readonly", "-modfile=etcdgrpc.mod", "-tags=etcdgrpc"]
 MODES = ("smoke", "formal", "formal-10k")
 T_EDGE_MODES = ("smoke-t-edges", "formal-10k-t-edges")
 FIXTURE = "single-native-windows-amd64-ntfs"
@@ -61,7 +64,8 @@ def write(path, payload):
         stream.write("\n")
 
 
-def plan(mode, output, *, worker_group=False, persistent_samplers=False, storage_on_i=False, wal_on_h=False):
+def plan(mode, output, *, worker_group=False, persistent_samplers=False, storage_on_i=False, wal_on_h=False,
+         etcd_native_kv=False):
     t_edges = mode in T_EDGE_MODES
     wal.require(mode in MODES or t_edges, "unknown Windows MMO capacity mode")
     if t_edges:
@@ -69,6 +73,7 @@ def plan(mode, output, *, worker_group=False, persistent_samplers=False, storage
     external_wal = storage_on_i or wal_on_h
     wal.require(not (storage_on_i and wal_on_h), "choose a single external WAL placement")
     wal.require(not external_wal or t_edges, "external WAL storage requires a T-edge mode")
+    wal.require(not etcd_native_kv or (wal_on_h and t_edges), "native etcd KV requires the H-WAL T-edge fixture")
     parser = argparse.ArgumentParser()
     scaling.offer_arguments(parser)
     options = """
@@ -103,6 +108,8 @@ def plan(mode, output, *, worker_group=False, persistent_samplers=False, storage
         index = len(argv) - len(suffix)
         wal.require(argv[index:] == suffix, "missing fixed compaction suffix")
         argv.insert(index, "--mmo-t-edge-layout")
+        if etcd_native_kv:
+            argv.insert(index + 1, "--etcd-native-kv")
     if persistent_samplers:
         wal.require(worker_group, "persistent native samplers require the explicit two-host fixture")
         argv.append("--persistent-samplers")
@@ -113,7 +120,27 @@ def plan(mode, output, *, worker_group=False, persistent_samplers=False, storage
     return name, arm
 
 
-def executable(path, *, command=None):
+def validate_tagged_kv(image):
+    fields = (b"build\t-tags=etcdgrpc\n", b"build\t-trimpath=true\n",
+              b"dep\tgo.etcd.io/etcd/api/v3\t", b"dep\tgoogle.golang.org/grpc\t")
+    wal.require(all(field in image for field in fields), "Worker does not contain the tagged native etcd dependencies")
+
+
+def native_kv_build(receipt_path, worker, platform_arch):
+    wal.require(receipt_path.stat().st_size <= 4096, "native KV build receipt exceeds its size bound")
+    receipt = wal.read(receipt_path)
+    wal.require(receipt.keys() == {"commit", "worldd_build_flags", "worldd_sha256"} and
+                receipt["commit"] == KV_COMMIT and receipt["worldd_build_flags"] == KV_BUILD_FLAGS,
+                "native KV build receipt differs from the pinned source and build flags")
+    checksums = receipt["worldd_sha256"]
+    wal.require(checksums.keys() == {"darwin/arm64", "windows/amd64"} and
+                all(isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) for value in checksums.values()) and
+                checksums[platform_arch] == sha(worker), "native KV build receipt differs from the Worker binary")
+    return {"worldd_commit": receipt["commit"], "worldd_build_flags": receipt["worldd_build_flags"],
+            "native_kv_build_sha256": sha(receipt_path)}
+
+
+def executable(path, *, command=None, etcd_native_kv=False):
     with path.open("rb") as stream:
         header = stream.read(64)
         wal.require(len(header) == 64 and header.startswith(b"MZ"), f"{path.name} is not PE")
@@ -124,13 +151,16 @@ def executable(path, *, command=None):
             stream.seek(0)
             wal.require(0 < path.stat().st_size <= 100 * 1024**2, f"{path.name} exceeds the binary size bound")
             image = stream.read()
+            revision = KV_COMMIT if command == "worldd" and etcd_native_kv else COMMIT
             fields = [
                 f"path\tdistributed_world_engine/cmd/{command}\n",
                 "build\tGOOS=windows\n", "build\tGOARCH=amd64\n", "build\tCGO_ENABLED=0\n",
-                f"build\tvcs.revision={COMMIT}\n", "build\tvcs.modified=false\n",
+                f"build\tvcs.revision={revision}\n", "build\tvcs.modified=false\n",
             ]
             wal.require(all(field.encode() in image for field in fields) and b"go1.27.1" in image,
                         f"{path.name} does not identify the qualified clean Go build")
+            if command == "worldd" and etcd_native_kv:
+                validate_tagged_kv(image)
 
 
 def windows_volume(path):
@@ -193,13 +223,19 @@ def etcd_archive_member(source):
     return members[0]
 
 
-def stage(root, worldd, bot, archive):
+def stage(root, worldd, bot, archive, *, etcd_native_kv=False):
     bin_dir = root / "bin"
     bin_dir.mkdir()
     for name, source in (("worldd", worldd), ("bot", bot)):
         target = bin_dir / f"{name}.exe"
         shutil.copyfile(source, target)
-        executable(target, command=name)
+        executable(target, command=name, etcd_native_kv=etcd_native_kv)
+    if etcd_native_kv:
+        receipt = root / KV_BUILD_RECEIPT
+        shutil.copyfile(worldd.with_name(KV_BUILD_RECEIPT), receipt)
+        kv = native_kv_build(receipt, bin_dir / "worldd.exe", "windows/amd64")
+    else:
+        kv = {}
     wal.require(sha(archive) == ETCD_SHA256, "official etcd ZIP SHA-256 differs")
     retained = root / ETCD_ZIP
     shutil.copyfile(archive, retained)
@@ -219,7 +255,7 @@ def stage(root, worldd, bot, archive):
                                stdout=subprocess.PIPE, timeout=10).stdout
     wal.require("--unsafe-no-fsync 'false'" in help_text, "etcd fsync default is unverified")
     (root / "etcd-help.txt").write_text(help_text, encoding="utf-8")
-    return {"commit": COMMIT, "fixture_goarch": "amd64", "fixture_goos": "windows", "python": platform.python_version(),
+    return {"commit": COMMIT, **kv, "fixture_goarch": "amd64", "fixture_goos": "windows", "python": platform.python_version(),
             "sha256": {name: sha(bin_dir / f"{name}.exe") for name in BINARIES},
             "tools": {name: sha(Path(__file__).with_name(name)) for name in EVIDENCE_TOOLS}}
 
@@ -279,7 +315,7 @@ def observe_placement(disks, output, backend, sid, *, journals=None):
 
 
 def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=None, persistent_samplers=False,
-        storage_on_i=False, wal_on_h=False):
+        storage_on_i=False, wal_on_h=False, etcd_native_kv=False):
     wal.require(platform.system() == "Windows" and platform.machine().lower() == "amd64",
                 "the capacity runner requires native Windows amd64")
     wal.require(platform.python_implementation() == "CPython" and sys.version_info >= (3, 12) and
@@ -292,7 +328,7 @@ def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=Non
     wal.require(not external_wal or (backend_root is None and getattr(worker_group, "runs_mac_bot", False)),
                 "external WAL storage requires the native Mac Bot and derives its own backend root")
     name, arm = plan(mode, root, worker_group=worker_group is not None, persistent_samplers=persistent_samplers,
-                     storage_on_i=storage_on_i, wal_on_h=wal_on_h)
+                     storage_on_i=storage_on_i, wal_on_h=wal_on_h, etcd_native_kv=etcd_native_kv)
     output = root / name
     data, journals = output / "backend-root", Path(arm["argv"][arm["argv"].index("--etcd-wal-root") + 1])
     if external_wal:
@@ -349,7 +385,7 @@ def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=Non
                                                   journals=journals if external_wal else None)
             environment.update(backend_root=str(backend_root), work_root=str(data))
         write(output / "launch-environment.json", environment)
-        build = stage(root, worldd, bot, archive)
+        build = stage(root, worldd, bot, archive, etcd_native_kv=etcd_native_kv)
         write(root / "build.json", build)
         options = {} if worker_group is None else {"worker_group": worker_group}
         capacity.main(arm["argv"], prebuilt_binaries=binaries,
@@ -497,8 +533,31 @@ def check_sampler_counts(case, start, end):
     return recomputed
 
 
+def check_native_kv_metrics(case, workers, report, result):
+    counts = {}
+    issues = result["issues"]
+    if report.get("etcd_native_kv") is not True:
+        issues.append("capacity report did not select native etcd KV")
+    for worker in range(workers):
+        paths = [case / f"worker-{worker}-{phase}.prom" for phase in ("before", "after")]
+        for path in paths:
+            if scaling.exact_gauge(path, "dwe_world_etcd_native_kv_enabled") != 1:
+                issues.append(f"{path.name} did not enable native etcd KV")
+            result["sha256"][path.name] = sha(path)
+        deltas = {}
+        for operation in ("exact_read", "write"):
+            metric = f'dwe_world_etcd_native_kv_requests_total{{operation="{operation}"}}'
+            before, after = (scaling.exact_gauge(path, metric) for path in paths)
+            deltas[operation] = after - before
+            if not 0 <= before < after:
+                issues.append(f"Worker {worker} lacked a positive native KV {operation} request delta")
+        counts[f"node-{worker}"] = deltas
+    result["native_kv_requests"] = counts
+    result["passed"] = result["passed"] and not issues
+
+
 def verify(mode, root, report_path, *, separate_backend=False, worker_group=False, persistent_samplers=False,
-           mac_bot=False, storage_on_i=False, wal_on_h=False):
+           mac_bot=False, storage_on_i=False, wal_on_h=False, etcd_native_kv=False):
     fixture = SPLIT_FIXTURE if separate_backend else FIXTURE
     if worker_group:
         fixture = "windows-ntfs-segment-of-two-native-hosts"
@@ -507,6 +566,8 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
         trial["storage_on_i"] = True
     if wal_on_h:
         trial["wal_on_h"] = True
+    if etcd_native_kv:
+        trial["etcd_native_kv"] = True
     external_wal = storage_on_i or wal_on_h
     try:
         wal.require(not external_wal or (mac_bot and not separate_backend),
@@ -519,7 +580,7 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
         saved_root = PureWindowsPath(recorded[recorded.index("--output") + 1]).parent.parent
         wal.require(saved_root.is_absolute(), "recorded Windows launch root is not absolute")
         _, arm = plan(mode, saved_root, worker_group=worker_group, persistent_samplers=persistent_samplers,
-                      storage_on_i=storage_on_i, wal_on_h=wal_on_h)
+                      storage_on_i=storage_on_i, wal_on_h=wal_on_h, etcd_native_kv=etcd_native_kv)
         build = wal.read(root / "build.json")
         wal.require((build["commit"], build["fixture_goos"], build["fixture_goarch"]) == (COMMIT, "windows", "amd64"),
                     "wrong Windows build identity")
@@ -527,7 +588,11 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
         for command in BINARIES:
             image = root / "bin" / f"{command}.exe"
             wal.require(sha(image) == build["sha256"][command], f"{command} changed")
-            executable(image, command=command if command != "etcd" else None)
+            executable(image, command=command if command != "etcd" else None, etcd_native_kv=etcd_native_kv)
+        if etcd_native_kv:
+            kv = native_kv_build(root / KV_BUILD_RECEIPT, root / "bin/worldd.exe", "windows/amd64")
+            wal.require(all(build.get(field) == value for field, value in kv.items()),
+                        "Windows staging did not bind the actual tagged Worker build receipt")
         archive = root / ETCD_ZIP
         wal.require(sha(archive) == ETCD_SHA256 and
                     "--unsafe-no-fsync 'false'" in (root / "etcd-help.txt").read_text(encoding="utf-8"),
@@ -551,6 +616,9 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
                     resource["process_limits"] == process_limits,
                     "resource platform or process limits differ from the fixed offer")
         report = wal.read(case / "report.json")
+        if etcd_native_kv:
+            check_native_kv_metrics(case, arm["workers"], report, result)
+            result["sha256"][KV_BUILD_RECEIPT] = kv["native_kv_build_sha256"]
         start, end = (report[f"workload_{part}_unix_ns"] for part in ("started", "ended"))
         if persistent_samplers:
             trial[COUNTS_FIELD] = check_sampler_counts(case, start, end)

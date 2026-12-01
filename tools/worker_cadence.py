@@ -44,7 +44,7 @@ DEADLINE_INDEX_KINDS = (
 )
 TIMER_TARGET_FINALIZE_KINDS = ("requested", "confirmed", "unsupported", "unresolved", "target_applied")
 TICK_CATCHUP_OUTCOMES = ("retained", "skipped")
-COMPACT_GUARD_REUSE_KINDS = ("attempted_reads", "reused_rows", "miss_rows", "full_samples")
+COMPACT_GUARD_REUSE_KINDS = ("attempted_reads", "reused_rows", "miss_rows", "full_samples", "stopped_rows")
 MOTION_TICK_VELOCITY_OUTCOMES = ("queued", "committed", "fallback", "unknown")
 EVENT_PROJECTION_PATCH_KINDS = ("publications", "changes", "rebuilt_pages", "copied_rows")
 _OPTIONAL_HISTOGRAMS = {

@@ -5,11 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,8 +30,9 @@ type timerFinalizeBackend interface {
 
 type timerFinalizeTestKV struct {
 	*dueTimerTransferKV
-	windows    authoritykv.WindowStore
-	loseCommit bool
+	windows      authoritykv.WindowStore
+	loseCommit   bool
+	beforeCommit func(context.Context) error
 }
 
 func (kv *timerFinalizeTestKV) ReadWindows(ctx context.Context, windows [2]authoritykv.ReadWindow,
@@ -39,10 +42,6 @@ func (kv *timerFinalizeTestKV) ReadWindows(ctx context.Context, windows [2]autho
 }
 
 func (kv *timerFinalizeTestKV) TransactRevision(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, int64, error) {
-	ok, revision, err := kv.dueTimerTransferKV.TransactRevision(ctx, checks, writes)
-	if err != nil || !ok || !kv.loseCommit {
-		return ok, revision, err
-	}
 	for _, write := range writes {
 		if !strings.Contains(write.Key, "/records/") || write.Delete {
 			continue
@@ -51,21 +50,34 @@ func (kv *timerFinalizeTestKV) TransactRevision(ctx context.Context, checks []au
 		if err := json.Unmarshal(write.Data, &row); err != nil {
 			return false, 0, err
 		}
-		if row.Migration != nil && row.Migration.TimerTargetFinalize && row.Migration.Stage == authority.Committed {
+		if row.Migration == nil || !row.Migration.TimerTargetFinalize || row.Migration.Stage != authority.Committed {
+			continue
+		}
+		kv.mu.Lock()
+		beforeCommit := kv.beforeCommit
+		kv.mu.Unlock()
+		if beforeCommit != nil {
+			if err := beforeCommit(ctx); err != nil {
+				return false, 0, err
+			}
+		}
+		ok, revision, err := kv.dueTimerTransferKV.TransactRevision(ctx, checks, writes)
+		if err == nil && ok && kv.loseCommit {
 			return false, 0, authoritykv.ErrResultUnknown
 		}
+		return ok, revision, err
 	}
-	return ok, revision, err
+	return kv.dueTimerTransferKV.TransactRevision(ctx, checks, writes)
 }
 
 func TestDueTimerTargetFinalize(t *testing.T) {
-	for _, scenario := range []string{"lost_peer_ack", "lost_storage_ack", "false_peer_ack", "missing_route"} {
+	for _, scenario := range []string{"lost_peer_ack", "lost_storage_ack", "lost_storage_ack_no_remaining", "false_peer_ack", "missing_route"} {
 		t.Run(scenario, func(t *testing.T) {
 			verifyDueTimerTargetFinalize(t, authoritykv.NewMemory(), scenario)
 		})
 	}
 	if endpoint := os.Getenv("DWE_TEST_ETCD"); endpoint != "" {
-		for _, scenario := range []string{"lost_peer_ack", "lost_storage_ack"} {
+		for _, scenario := range []string{"lost_peer_ack", "lost_storage_ack", "lost_storage_ack_no_remaining"} {
 			t.Run("native_"+scenario, func(t *testing.T) {
 				backend, err := authoritykv.NewEtcd([]string{endpoint}, nil)
 				if err != nil {
@@ -81,9 +93,11 @@ func verifyDueTimerTargetFinalize(t *testing.T, backend timerFinalizeBackend, sc
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
+	noRemaining := scenario == "lost_storage_ack_no_remaining"
+	lostStorage := noRemaining || scenario == "lost_storage_ack"
 	kv := &timerFinalizeTestKV{
 		windows: backend, dueTimerTransferKV: &dueTimerTransferKV{prepareTestBackend: backend},
-		loseCommit: scenario == "lost_storage_ack",
+		loseCommit: lostStorage,
 	}
 	const width = 2
 	fixture := newControlledHandoffCohortWithDeadline(t, ctx, kv, 1, false, width, true)
@@ -103,9 +117,13 @@ func verifyDueTimerTargetFinalize(t *testing.T, backend timerFinalizeBackend, sc
 			Vector: foundation.Vec2{X: 1, Y: row.State.Position.Y},
 			Key:    "march", Component: entity.Component{Data: []byte("arrived"), Public: true}}
 		due := authority.Timer{Group: "march", ID: "arrival", At: time.Now().Add(-time.Minute), Command: command}
-		remaining := authority.Timer{Group: "march", ID: "later", At: time.Now().Add(time.Hour), Command: command}
+		timers := []authority.Timer{due}
+		if !noRemaining {
+			remaining := authority.Timer{Group: "march", ID: "later", At: time.Now().Add(time.Hour), Command: command}
+			timers = []authority.Timer{remaining, due}
+		}
 		record, err := source.store.Commit(ctx, source.identity(), row, authority.Update{
-			State: row.State, Timers: []authority.Timer{remaining, due},
+			State: row.State, Timers: timers,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -177,7 +195,7 @@ func verifyDueTimerTargetFinalize(t *testing.T, backend timerFinalizeBackend, sc
 		t.Fatalf("unexpected scalar Ready or activation traffic: %d/%d", scalarReady, activation)
 	}
 
-	if scenario == "lost_storage_ack" {
+	if lostStorage {
 		for _, notice := range notices {
 			if target.hasLocalReplica(notice.Entity) {
 				t.Fatal("target treated an unconfirmed storage result as published")
@@ -201,8 +219,11 @@ func verifyDueTimerTargetFinalize(t *testing.T, backend timerFinalizeBackend, sc
 			row.Fencing == origin.Fencing || row.State.Version != origin.State.Version+1 ||
 			row.State.ViewVersion != origin.State.ViewVersion+1 || row.Migration == nil ||
 			row.Migration.ID != notice.MigrationID || row.Migration.Stage != authority.Committed ||
-			len(row.Timers) != 1 || row.Timers[0].ID != "later" || string(row.State.Components["march"].Data) != "arrived" {
+			string(row.State.Components["march"].Data) != "arrived" {
 			t.Fatalf("invalid finalized timer: %+v err=%v", row, err)
+		}
+		if (noRemaining && len(row.Timers) != 0) || (!noRemaining && (len(row.Timers) != 1 || row.Timers[0].ID != "later")) {
+			t.Fatalf("unexpected surviving timers: %+v", row.Timers)
 		}
 		if _, err := source.store.Commit(ctx, source.identity(), origin, authority.Update{State: origin.State}); !errors.Is(err, authority.ErrFenced) {
 			t.Fatalf("old source can write after finalize: %v", err)
@@ -222,7 +243,11 @@ func verifyDueTimerTargetFinalize(t *testing.T, backend timerFinalizeBackend, sc
 
 	for i, node := range fixture.nodes {
 		candidates, err := node.workIndex.ListEventCandidates(ctx, node.identity(), time.Now().Add(2*time.Hour))
-		if err != nil || candidates.RecoveryRows != 0 || candidates.DeadlineRows != i*width {
+		wantDeadlines := i * width
+		if noRemaining {
+			wantDeadlines = 0
+		}
+		if err != nil || candidates.RecoveryRows != 0 || candidates.DeadlineRows != wantDeadlines {
 			t.Fatalf("V5 markers for %s: recovered=%d deadlines=%d err=%v",
 				node.member.Node, candidates.RecoveryRows, candidates.DeadlineRows, err)
 		}
@@ -247,7 +272,7 @@ func verifyDueTimerTargetFinalize(t *testing.T, backend timerFinalizeBackend, sc
 	}
 	metrics := &source.load.timerTargetFinalize
 	var wantTargetApplied, wantConfirmed uint64 = width, width
-	if usedScalar || scenario == "lost_storage_ack" {
+	if usedScalar || lostStorage {
 		wantTargetApplied = 0
 	}
 	if usedScalar {
@@ -261,6 +286,163 @@ func verifyDueTimerTargetFinalize(t *testing.T, backend timerFinalizeBackend, sc
 	}
 	if !usedScalar && (slices.Contains(kv.stages, authority.TargetReady) || slices.Contains(kv.stages, authority.Committing)) {
 		t.Fatalf("delegation wrote intermediate stages: %v", kv.stages)
+	}
+	if noRemaining {
+		verifyTimerFinalizationAfterReturn(t, ctx, source, target, notices[0], latest[notices[0].Entity])
+	}
+}
+
+func verifyTimerFinalizationAfterReturn(t *testing.T, ctx context.Context, source, target *Node,
+	notice mesh.FinalizeTimerTransferNotice, committed authority.Record,
+) {
+	t.Helper()
+	returned, err := target.applyDurable(ctx, committed, entity.Command{
+		Target: notice.Entity, Kind: entity.Move, Vector: foundation.Vec2{X: -1, Y: committed.State.Position.Y},
+	}, nil, nil)
+	if err != nil || !source.owns(returned) || returned.Authority.Epoch != committed.Authority.Epoch+1 ||
+		returned.Revision <= committed.Revision || returned.Migration == nil || returned.Migration.ID == notice.MigrationID {
+		t.Fatalf("follow-up migration did not supersede the committed timer: %+v err=%v", returned, err)
+	}
+	// The scalar acknowledgement may have advanced the return to Forwarding.
+	current, err := source.store.Get(ctx, notice.Entity)
+	if err != nil || current.Revision < returned.Revision || current.Authority != returned.Authority ||
+		current.Migration == nil || current.Migration.ID != returned.Migration.ID {
+		t.Fatalf("missing current authority for the return migration: %+v err=%v", current, err)
+	}
+	ref := timerFinalizeRef(notice)
+	proven, err := source.store.ConfirmFinalizedDueTimerTransfer(ctx, target.identity(), source.identity(), ref)
+	if err != nil || proven.Revision != current.Revision || proven.Authority != current.Authority || proven.Fencing != current.Fencing ||
+		proven.Migration == nil || proven.Migration.ID != current.Migration.ID {
+		t.Fatalf("historical timer proof did not return the latest authority: %+v err=%v", proven, err)
+	}
+	applied, err := target.store.FinalizeDueTimerTransfer(ctx, target.identity(), source.identity(), ref)
+	if err != nil || applied {
+		t.Fatalf("historical finalization replay attempted a second write: applied=%v err=%v", applied, err)
+	}
+	stillCurrent, err := source.store.Get(ctx, notice.Entity)
+	if err != nil || stillCurrent.Revision != current.Revision || !source.owns(stillCurrent) {
+		t.Fatalf("historical replay changed the returned authority: %+v err=%v", stillCurrent, err)
+	}
+}
+
+func TestDueTimerTargetFinalizeCASFences(t *testing.T) {
+	for _, scenario := range []string{"target_replaced", "topology_frozen"} {
+		t.Run(scenario, func(t *testing.T) {
+			verifyTimerTargetFinalizeCASFence(t, authoritykv.NewMemory(), scenario)
+		})
+		if endpoint := os.Getenv("DWE_TEST_ETCD"); endpoint != "" {
+			t.Run("native_"+scenario, func(t *testing.T) {
+				backend, err := authoritykv.NewEtcd([]string{endpoint}, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				verifyTimerTargetFinalizeCASFence(t, backend, scenario)
+			})
+		}
+	}
+}
+
+func verifyTimerTargetFinalizeCASFence(t *testing.T, backend timerFinalizeBackend, scenario string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer cancel()
+	kv := &timerFinalizeTestKV{windows: backend, dueTimerTransferKV: &dueTimerTransferKV{prepareTestBackend: backend}}
+	fixture := newControlledHandoffCohortWithDeadline(t, ctx, kv, 1, false, 1, true)
+	source, target := fixture.nodes[0], fixture.nodes[1]
+	target.config.DurableEventTimerTargetFinalize = true
+	row := fixture.before[0]
+	id := row.Authority.Entity
+	now := time.Now()
+	timer := authority.Timer{ID: "one-arrival", At: now.Add(-time.Minute), Command: entity.Command{
+		Target: id, Kind: entity.Move, Vector: foundation.Vec2{X: 1, Y: row.State.Position.Y},
+	}}
+	row, err := source.store.Commit(ctx, source.identity(), row, authority.Update{State: row.State, Timers: []authority.Timer{timer}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	destination, err := entity.Restore(row.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := destination.Apply(timer.Command); err != nil {
+		t.Fatal(err)
+	}
+	key, err := timer.FiringKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	live, err := source.store.TopologyState(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := source.store.BeginDueTimerTargetFinalize(ctx, source.identity(), row, authority.Migration{
+		ID: "timer-finalize-fence", Target: target.identity(), TargetCell: target.member.Cell,
+		Destination: destination.Snapshot(), GeometryVersion: live.Topology.EffectiveGeometryVersion(),
+		Timers: []authority.Timer{}, Key: &key, Effect: &timer.Command,
+	}, now, live.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	notice := mesh.FinalizeTimerTransferNotice{
+		MigrationNotice: mesh.MigrationNotice{Entity: id, MigrationID: prepared.Migration.ID},
+		Source:          source.identity(), PrepareRevision: prepared.Revision, OperationID: key.ID, Digest: key.Digest,
+	}
+	// Pause after the target's exact reads and persist a competing fence
+	// change before submitting the pending transaction to the real backend.
+	var intervened atomic.Bool
+	retryError := authority.ErrNoMember
+	if scenario == "topology_frozen" {
+		retryError = authority.ErrFrozen
+	}
+	kv.mu.Lock()
+	kv.beforeCommit = func(ctx context.Context) error {
+		intervened.Store(true)
+		if scenario == "target_replaced" {
+			replacement := target.member
+			replacement.Incarnation = "east-replacement"
+			return target.store.AttachWithEventDeadlineWorkIndex(ctx, replacement, 0)
+		}
+		// Inject the same topology-record shape used to freeze a Cell.
+		// A live geometry plan would drain pending migrations before this step.
+		topologyKey := fixture.prefix + "topology"
+		value, found, err := backend.Get(ctx, topologyKey)
+		if err != nil || !found || value.Revision != live.Revision {
+			return fmt.Errorf("unexpected topology before fence injection: found=%v value=%+v err=%v", found, value, err)
+		}
+		var data map[string]json.RawMessage
+		if err := json.Unmarshal(value.Data, &data); err != nil {
+			return err
+		}
+		data["admission"] = json.RawMessage(`{"change_id":"timer-fence-injection","frozen_cells":["east"]}`)
+		body, err := json.Marshal(data)
+		if err != nil {
+			return err
+		}
+		ok, err := backend.Transact(ctx, []authoritykv.Check{{Key: topologyKey, Revision: value.Revision}},
+			[]authoritykv.Write{{Key: topologyKey, Data: body}})
+		if err == nil && !ok {
+			return errors.New("fence injection did not commit")
+		}
+		return err
+	}
+	kv.mu.Unlock()
+	var rejected *mesh.HTTPError
+	err = mesh.Call(ctx, source.http, target.member.Endpoint, finalizeTimerPath, source.config.Secret, notice, nil)
+	if !errors.As(err, &rejected) || rejected.Status != http.StatusConflict || !intervened.Load() {
+		t.Fatalf("target transaction was not rejected after the competing fence: intervened=%v err=%v", intervened.Load(), err)
+	}
+	if applied, err := target.store.FinalizeDueTimerTransfer(ctx, target.identity(), source.identity(), timerFinalizeRef(notice)); applied || !errors.Is(err, retryError) {
+		t.Fatalf("target retried through the current fence: applied=%v err=%v", applied, err)
+	}
+	current, err := source.store.Get(ctx, id)
+	if err != nil || current.Revision != prepared.Revision || current.Authority != row.Authority || current.Fencing != row.Fencing ||
+		current.Migration == nil || current.Migration.Stage != authority.Transferring ||
+		len(current.Timers) != 1 || current.Timers[0].ID != timer.ID {
+		t.Fatalf("fenced transaction changed the frozen source: %+v err=%v", current, err)
+	}
+	inspection, err := source.store.InspectOperations(ctx, id, []string{key.ID})
+	if err != nil || len(inspection.Receipts) != 1 || inspection.Receipts[0].Found || target.load.timerTargetFinalize.targetApplied.Load() != 0 {
+		t.Fatalf("fenced transaction created a timer settlement: %+v err=%v", inspection, err)
 	}
 }
 

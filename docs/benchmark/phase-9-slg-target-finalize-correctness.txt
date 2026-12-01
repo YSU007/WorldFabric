@@ -1,0 +1,70 @@
+Base commit 107999d801dd5a263c5cee39e6ce1a431dbc4815
+Dedicated loopback etcd with a new data directory.
+GOMAXPROCS=2 DWE_TEST_ETCD=http://127.0.0.1:63281 go test -p 1 -race ./internal/meshnode -run '^TestDueTimerTargetFinalize' -count=2 -v
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+=== RUN   TestDueTimerTargetFinalize
+=== RUN   TestDueTimerTargetFinalize/lost_peer_ack
+=== RUN   TestDueTimerTargetFinalize/lost_storage_ack
+=== RUN   TestDueTimerTargetFinalize/lost_storage_ack_no_remaining
+=== RUN   TestDueTimerTargetFinalize/false_peer_ack
+=== RUN   TestDueTimerTargetFinalize/missing_route
+=== RUN   TestDueTimerTargetFinalize/native_lost_peer_ack
+=== RUN   TestDueTimerTargetFinalize/native_lost_storage_ack
+=== RUN   TestDueTimerTargetFinalize/native_lost_storage_ack_no_remaining
+--- PASS: TestDueTimerTargetFinalize (0.53s)
+    --- PASS: TestDueTimerTargetFinalize/lost_peer_ack (0.03s)
+    --- PASS: TestDueTimerTargetFinalize/lost_storage_ack (0.02s)
+    --- PASS: TestDueTimerTargetFinalize/lost_storage_ack_no_remaining (0.02s)
+    --- PASS: TestDueTimerTargetFinalize/false_peer_ack (0.02s)
+    --- PASS: TestDueTimerTargetFinalize/missing_route (0.02s)
+    --- PASS: TestDueTimerTargetFinalize/native_lost_peer_ack (0.13s)
+    --- PASS: TestDueTimerTargetFinalize/native_lost_storage_ack (0.13s)
+    --- PASS: TestDueTimerTargetFinalize/native_lost_storage_ack_no_remaining (0.17s)
+=== RUN   TestDueTimerTargetFinalizeCASFences
+=== RUN   TestDueTimerTargetFinalizeCASFences/target_replaced
+=== RUN   TestDueTimerTargetFinalizeCASFences/native_target_replaced
+=== RUN   TestDueTimerTargetFinalizeCASFences/topology_frozen
+=== RUN   TestDueTimerTargetFinalizeCASFences/native_topology_frozen
+--- PASS: TestDueTimerTargetFinalizeCASFences (0.19s)
+    --- PASS: TestDueTimerTargetFinalizeCASFences/target_replaced (0.01s)
+    --- PASS: TestDueTimerTargetFinalizeCASFences/native_target_replaced (0.08s)
+    --- PASS: TestDueTimerTargetFinalizeCASFences/topology_frozen (0.01s)
+    --- PASS: TestDueTimerTargetFinalizeCASFences/native_topology_frozen (0.10s)
+=== RUN   TestDueTimerTargetFinalizeRejectsLegacyPreparation
+--- PASS: TestDueTimerTargetFinalizeRejectsLegacyPreparation (0.01s)
+=== RUN   TestDueTimerTargetFinalize
+=== RUN   TestDueTimerTargetFinalize/lost_peer_ack
+=== RUN   TestDueTimerTargetFinalize/lost_storage_ack
+=== RUN   TestDueTimerTargetFinalize/lost_storage_ack_no_remaining
+=== RUN   TestDueTimerTargetFinalize/false_peer_ack
+=== RUN   TestDueTimerTargetFinalize/missing_route
+=== RUN   TestDueTimerTargetFinalize/native_lost_peer_ack
+=== RUN   TestDueTimerTargetFinalize/native_lost_storage_ack
+=== RUN   TestDueTimerTargetFinalize/native_lost_storage_ack_no_remaining
+--- PASS: TestDueTimerTargetFinalize (0.49s)
+    --- PASS: TestDueTimerTargetFinalize/lost_peer_ack (0.02s)
+    --- PASS: TestDueTimerTargetFinalize/lost_storage_ack (0.01s)
+    --- PASS: TestDueTimerTargetFinalize/lost_storage_ack_no_remaining (0.02s)
+    --- PASS: TestDueTimerTargetFinalize/false_peer_ack (0.02s)
+    --- PASS: TestDueTimerTargetFinalize/missing_route (0.02s)
+    --- PASS: TestDueTimerTargetFinalize/native_lost_peer_ack (0.12s)
+    --- PASS: TestDueTimerTargetFinalize/native_lost_storage_ack (0.12s)
+    --- PASS: TestDueTimerTargetFinalize/native_lost_storage_ack_no_remaining (0.16s)
+=== RUN   TestDueTimerTargetFinalizeCASFences
+=== RUN   TestDueTimerTargetFinalizeCASFences/target_replaced
+=== RUN   TestDueTimerTargetFinalizeCASFences/native_target_replaced
+=== RUN   TestDueTimerTargetFinalizeCASFences/topology_frozen
+=== RUN   TestDueTimerTargetFinalizeCASFences/native_topology_frozen
+--- PASS: TestDueTimerTargetFinalizeCASFences (0.18s)
+    --- PASS: TestDueTimerTargetFinalizeCASFences/target_replaced (0.00s)
+    --- PASS: TestDueTimerTargetFinalizeCASFences/native_target_replaced (0.09s)
+    --- PASS: TestDueTimerTargetFinalizeCASFences/topology_frozen (0.01s)
+    --- PASS: TestDueTimerTargetFinalizeCASFences/native_topology_frozen (0.09s)
+=== RUN   TestDueTimerTargetFinalizeRejectsLegacyPreparation
+--- PASS: TestDueTimerTargetFinalizeRejectsLegacyPreparation (0.01s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	3.178s

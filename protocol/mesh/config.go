@@ -108,6 +108,8 @@ type Config struct {
 
 	// DurableEventTimerActivation publishes committed timer transfers without a forwarding write.
 	DurableEventTimerActivation bool `json:"durable_event_timer_activation,omitempty"`
+	// DurableEventTimerTargetFinalize delegates freshly sealed V5 timer transfers.
+	DurableEventTimerTargetFinalize bool `json:"durable_event_timer_target_finalize,omitempty"`
 
 	// MotionBarriers fixes the velocity collision geometry of a new durable world.
 	MotionBarriers []foundation.Bounds `json:"motion_barriers,omitempty"`
@@ -247,6 +249,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.DurableEventTimerActivation && !c.DurableEventTimerTransfer {
 		return nil, errors.New("durable_event_timer_activation requires durable_event_timer_transfer")
+	}
+	if c.DurableEventTimerTargetFinalize && (!c.DurableEventTimerTransfer || !c.EventDeadlineWorkIndex) {
+		return nil, errors.New("durable_event_timer_target_finalize requires durable_event_timer_transfer and event_deadline_work_index")
 	}
 	if c.EventAnchoredPlans && c.SimulationMode != simulation.EventDriven {
 		return nil, errors.New("event_anchored_plans requires EventDriven simulation")

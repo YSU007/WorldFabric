@@ -239,6 +239,13 @@ func newControlledHandoff(tb testing.TB, ctx context.Context, kv authoritykv.Sto
 
 func newControlledHandoffCohort(tb testing.TB, ctx context.Context, kv authoritykv.Store, parallelism int, batch bool, cohort int) *controlledHandoff {
 	tb.Helper()
+	return newControlledHandoffCohortWithDeadline(tb, ctx, kv, parallelism, batch, cohort, false)
+}
+
+func newControlledHandoffCohortWithDeadline(tb testing.TB, ctx context.Context, kv authoritykv.Store,
+	parallelism int, batch bool, cohort int, deadline bool,
+) *controlledHandoff {
+	tb.Helper()
 	suffix, err := randomID()
 	if err != nil {
 		tb.Fatal(err)
@@ -263,8 +270,18 @@ func newControlledHandoffCohort(tb testing.TB, ctx context.Context, kv authority
 	if err != nil {
 		tb.Fatal(err)
 	}
+	openIndex := store.EnsureRevisionedWorkIndex
+	attach := store.Attach
+	if deadline {
+		openIndex = func(ctx context.Context) (*authority.WorkIndex, error) {
+			return store.EnsureEventDeadlineWorkIndex(ctx, 0)
+		}
+		attach = func(ctx context.Context, member mesh.Member) error {
+			return store.AttachWithEventDeadlineWorkIndex(ctx, member, 0)
+		}
+	}
 	// Bootstrap the revisioned schema before attaching any writers.
-	if _, err := store.EnsureRevisionedWorkIndex(ctx); err != nil {
+	if _, err := openIndex(ctx); err != nil {
 		tb.Fatal(err)
 	}
 	client := mesh.NewHTTPClient()
@@ -278,13 +295,13 @@ func newControlledHandoffCohort(tb testing.TB, ctx context.Context, kv authority
 			Endpoint: "http://" + server.Listener.Addr().String(),
 		}
 		assignments[i] = mesh.Assignment{Node: member.Node, Cell: member.Cell, Bounds: fixture.bounds[i]}
-		if err := store.Attach(ctx, member); err != nil {
+		if err := attach(ctx, member); err != nil {
 			tb.Fatal(err)
 		}
 		node := &Node{
 			config: mesh.Config{
 				Bounds: worldBounds, TickInterval: time.Second, Secret: "controlled-handoff",
-				DurableTickParallelism: parallelism, DurableHandoffBatch: batch,
+				DurableTickParallelism: parallelism, DurableHandoffBatch: batch, EventDeadlineWorkIndex: deadline,
 			},
 			member: member, store: store, http: client,
 			known: make(map[foundation.EntityID]knownProjection), feed: meshreplica.NewFeed(member.Incarnation, 64),
@@ -310,7 +327,7 @@ func newControlledHandoffCohort(tb testing.TB, ctx context.Context, kv authority
 	}
 	for _, node := range fixture.nodes {
 		node.topology.Store(topology)
-		node.workIndex, err = store.EnsureRevisionedWorkIndex(ctx)
+		node.workIndex, err = openIndex(ctx)
 		if err != nil {
 			tb.Fatal(err)
 		}

@@ -102,19 +102,27 @@ func (s *Store) InspectMigration(ctx context.Context, id foundation.EntityID, mi
 			return status, nil
 		}
 	}
+	detail, err := decodeMigrationOutcome(stamp)
+	if err != nil {
+		return MigrationStatus{}, err
+	}
+	status.Revision, status.Evidence, status.Metadata = stamp.Revision, MigrationEvidenceTerminal, &detail
+	return status, nil
+}
+
+func decodeMigrationOutcome(stamp authoritykv.Value) (MigrationStatusDetail, error) {
 	var detail MigrationStatusDetail
 	if err := json.Unmarshal(stamp.Data, &detail); err != nil {
-		return MigrationStatus{}, fmt.Errorf("decode migration outcome: %w", err)
+		return MigrationStatusDetail{}, fmt.Errorf("decode migration outcome: %w", err)
 	}
 	if stamp.Revision < 1 || (detail.Stage != Committed && detail.Stage != Aborted) ||
 		!validIdentity(detail.Source) || !validIdentity(detail.Target) || detail.Source.Node == detail.Target.Node ||
 		!validName(string(detail.SourceCell)) || !validName(string(detail.TargetCell)) ||
 		detail.SourceEpoch == 0 || detail.TargetEpoch <= detail.SourceEpoch || detail.TargetEpoch-detail.SourceEpoch != 1 ||
 		detail.GeometryVersion == 0 || detail.DestinationVersion == 0 {
-		return MigrationStatus{}, fmt.Errorf("%w: invalid stored migration outcome", ErrConflict)
+		return MigrationStatusDetail{}, fmt.Errorf("%w: invalid stored migration outcome", ErrConflict)
 	}
-	status.Revision, status.Evidence, status.Metadata = stamp.Revision, MigrationEvidenceTerminal, &detail
-	return status, nil
+	return detail, nil
 }
 
 func canonicalMigrationStatus(status MigrationStatus, record Record) MigrationStatus {

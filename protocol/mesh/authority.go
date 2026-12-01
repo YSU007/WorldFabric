@@ -48,3 +48,13 @@ type FinalizeMotionBatchNotice struct {
 	MigrationBatchNotice
 	PrepareRevision int64 `json:"prepare_revision"`
 }
+
+// FinalizeTimerTransferNotice names one confirmed, delegated timer preparation.
+// Its fields select durable evidence and grant no write authority by themselves.
+type FinalizeTimerTransferNotice struct {
+	MigrationNotice
+	Source          Identity `json:"source"`
+	PrepareRevision int64    `json:"prepare_revision"`
+	OperationID     string   `json:"operation_id"`
+	Digest          string   `json:"digest"`
+}

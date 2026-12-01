@@ -89,3 +89,11 @@ MMO 驱动执行矩阵核验并记录 `matrix-verified.json`。SLG 驱动生成�
 ## Windows 来宾连接
 
 Windows 宿主的固定密钥 SSH 可用。专用 Ubuntu 虚机启动且报告心跳，原交换机的宿主接口存在，来宾地址列表和匹配网卡的邻居表仍为空。固定密钥的链路本地探测失败。使用已校验的临时 NoCloud 介质显式请求原网卡 DHCP 后，来宾 SSH 仍不可用。Hyper-V 已确认恢复原启动介质、CPU 和内存，Windows 双工况正式复测等待来宾连接恢复。 [NoCloud 本地动态网络配置](https://docs.cloud-init.io/en/latest/reference/datasources/nocloud.html) · [Netplan DHCP 标识配置](https://netplan.readthedocs.io/en/stable/netplan-yaml/#dhcp-identifier)
+
+## 分页与 Tick 缓冲上线后的本机容量复验
+
+Mac Docker 使用干净源码 `5524866` 的 Linux arm64 构建。两次均使用 Btrfs 私有 WAL 和后端卷，以原标准配置请求 100,000 个实体、5,000 个移动者与 5,000 个观察者。验收仍要求 600 秒、120 轮、最慢 Worker 至少 18 Hz、每轮起始延迟不超过 250 ms。两次二进制摘要一致，独立复核确认原发压参数逐项一致。
+
+首轮在 334.884626542 秒确认了 41,805 个实体，一次建档请求在等待响应头时超时，未进入正式窗口。复跑完成全部建档，用时 642.214353795 秒。正式窗口完成 110/120 轮，输入 555,000 次、观察 550,000 次。共享观察帧错误一次，Tick 错误六次。最慢 Worker 为 11.584696 Hz，最大起始延迟为 44.717640520 秒，严格验收未通过。两个试验的私有存储卷均已回收。
+
+复跑第六分钟 Leader 的后端提交 P99 进入 128–256 ms 桶。第六、七、九、十分钟的 WAL 同步 P99 位于 32–64 ms 桶。这些是同窗观测，单次数据无法分离运行环境与引擎改动各自的影响。建档、轮次、错误及节拍已用两种方式验证。 [原始摘要与分钟数据](phase-9-mac-mmo-paged-retest.json)

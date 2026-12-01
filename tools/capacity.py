@@ -212,6 +212,8 @@ def mesh_config(count, scenario, args):
                 config["event_settled_work_cache"] = True
                 if getattr(args, "event_deadline_work_index", False):
                     config["event_deadline_work_index"] = True
+                    if getattr(args, "worker_tick_catchup", False):
+                        config["worker_tick_catchup"] = True
         if getattr(args, "event_work_marker_watch", False):
             config["event_work_marker_watch"] = True
     if scenario == "slg" and getattr(args, "durable_event_timer_transfer", False):
@@ -435,6 +437,8 @@ def run_case(args, scenario, workers, binaries):
                     report["event_work_marker_watch"] = True
                 if settings.get("event_deadline_work_index"):
                     report["event_deadline_work_index"] = True
+                if settings.get("worker_tick_catchup"):
+                    report["worker_tick_catchup"] = True
                 if settings.get("durable_event_timer_transfer"):
                     report["durable_event_timer_transfer"] = True
                     if settings.get("durable_event_timer_activation"):
@@ -535,6 +539,8 @@ def main():
                         help="reuse verified settled SLG rows (requires --event-timer-work-cache)")
     parser.add_argument("--event-deadline-work-index", action="store_true",
                         help="read due SLG work from its persistent index (requires --event-settled-work-cache)")
+    parser.add_argument("--worker-tick-catchup", action="store_true",
+                        help="retain up to two older Tick deadlines on the single V5 SLG cadence")
     parser.add_argument("--fused-work-tick-read", action="store_true",
                         help="combine bounded work-index and authority reads (requires --revisioned-work-index)")
     parser.add_argument("--revision-hinted-work-tick-read", action="store_true",
@@ -647,6 +653,8 @@ def main():
     if args.event_deadline_work_index and (args.scenarios != ["slg"] or
                                             not args.event_settled_work_cache or not args.event_work_marker_delta):
         parser.error("--event-deadline-work-index requires --scenarios slg, --event-settled-work-cache and --event-work-marker-delta")
+    if args.worker_tick_catchup and (args.scenarios != ["slg"] or not args.event_deadline_work_index):
+        parser.error("--worker-tick-catchup requires --scenarios slg and --event-deadline-work-index")
     if args.fused_work_tick_read and not args.revisioned_work_index:
         parser.error("--fused-work-tick-read requires --revisioned-work-index")
     if args.revision_hinted_work_tick_read and not args.fused_work_tick_read:

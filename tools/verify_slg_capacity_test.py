@@ -601,6 +601,46 @@ class SLGCapacityTest(unittest.TestCase):
             samples[3] = window(70, 'node-0')
             self.assertIn('no acknowledged target timer finalize writes during the workload', run()['issues'])
 
+    def test_catchup_records_each_worker_bound_and_exact_fixture(self):
+        def sample(at, retained, skipped):
+            return {'started_unix_ns': at, 'ended_unix_ns': at + 1, 'worker': 'node-0', 'attempts': 5,
+                    'worker_tick_catchup': {'max_retained': 2, 'retained': retained, 'skipped': skipped}}
+
+        with tempfile.TemporaryDirectory() as temp:
+            trial = Path(temp)
+            (trial / 'etcd-layout.json').write_text(json.dumps({'wal_root': '/bench-wal'}))
+            options = {'event_work_marker_delta': True, 'event_timer_work_cache': True,
+                       'event_settled_work_cache': True, 'event_deadline_work_index': True}
+            with self.assertRaisesRegex(ValueError, '--worker-tick-catchup requires'):
+                driver.slg_capacity_args('intermediate', worker_tick_catchup=True)
+            baseline = driver.slg_capacity_args('intermediate', **options)
+            command = driver.slg_capacity_args('intermediate', **options, worker_tick_catchup=True)
+            self.assertEqual(command, [*baseline, '--worker-tick-catchup'])
+            self.assertEqual(command[command.index('--min-worker-tick-hz') + 1], '18')
+            with (patch.object(verify.wal, 'check_cluster', return_value={}),
+                  patch.object(verify.wal, 'check_mounts', return_value=({}, command)),
+                  patch.object(verify.wal, 'storage_samples', return_value={})):
+                verify.check_slg_storage(trial, trial, {}, 'intermediate', 10, 110, **options, worker_tick_catchup=True)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(trial, trial, {}, 'intermediate', 10, 110, **options)
+
+            rows = [sample(0, 0, 0), sample(20, 3, 9), sample(70, 7, 12)]
+            def verify_rows(enabled=True):
+                (trial / 'worker-ticks.jsonl').write_text(''.join(json.dumps(row) + '\n' for row in rows))
+                return verify.check_worker_tick_catchup(trial, 10, 110, {'node-0': {}}, enabled)
+
+            self.assertEqual(verify_rows()['workers']['node-0'], {'max_retained': 2, 'retained': 4, 'skipped': 3})
+            with self.assertRaisesRegex(ValueError, 'catch-up metrics in the control arm'):
+                verify_rows(False)
+            rows[2]['worker_tick_catchup']['max_retained'] = 3
+            with self.assertRaisesRegex(ValueError, 'catch-up bound must be two'):
+                verify_rows()
+            rows[2] = sample(70, 2, 12)
+            with self.assertRaisesRegex(ValueError, 'retained reset'):
+                verify_rows()
+            del rows[1]['worker_tick_catchup'], rows[2]['worker_tick_catchup']
+            self.assertEqual(verify_rows(False)['workers'], {})
+
     def test_optional_process_loss_keeps_exact_etcd_proof(self):
         def etcd_rows(voter, index):
             return [{

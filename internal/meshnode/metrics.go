@@ -34,6 +34,12 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		label(string(n.config.World)), label(string(n.config.Space)), label(string(n.member.Node)), label(string(n.member.Cell)), label(n.member.Incarnation))
 	fmt.Fprintf(out, "# HELP dwe_world_ticks_total Number of worker tick attempts.\n# TYPE dwe_world_ticks_total counter\ndwe_world_ticks_total %d\n", motion.attempts)
 	fmt.Fprintf(out, "# HELP dwe_world_tick_failures_total Number of worker ticks returning a failure.\n# TYPE dwe_world_tick_failures_total counter\ndwe_world_tick_failures_total %d\n", motion.failures)
+	if n.config.WorkerTickCatchup {
+		fmt.Fprintf(out, "# HELP dwe_world_tick_catchup_max_retained Maximum aged Tick deadlines retained beside the latest due slot.\n# TYPE dwe_world_tick_catchup_max_retained gauge\ndwe_world_tick_catchup_max_retained %d\n", maxWorkerTickCatchupRetained)
+		const deadlines = "dwe_world_tick_catchup_deadlines_total"
+		fmt.Fprintf(out, "# HELP %[1]s Retained overdue dispatches and dropped oldest Tick deadlines.\n# TYPE %[1]s counter\n%[1]s{outcome=\"retained\"} %[2]d\n%[1]s{outcome=\"skipped\"} %[3]d\n",
+			deadlines, c.tickCatchupRetained.Load(), c.tickCatchupSkipped.Load())
+	}
 	if n.config.HybridCoalesceDue {
 		fmt.Fprintf(out, "# HELP dwe_world_hybrid_coalesced_passes_total Number of admitted Hybrid passes serving both deadlines.\n# TYPE dwe_world_hybrid_coalesced_passes_total counter\ndwe_world_hybrid_coalesced_passes_total %d\n",
 			coalesced)

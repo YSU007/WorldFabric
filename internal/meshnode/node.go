@@ -381,7 +381,14 @@ func (n *Node) Run(ctx context.Context) error {
 	var pulse, eventPulse <-chan time.Time
 	var hybridTimer *time.Timer
 	var cadence hybridCadence
-	if n.config.HybridCoalesceDue {
+	var fixedTimer *time.Timer
+	var fixedSchedule fixedTickSchedule
+	if n.config.WorkerTickCatchup {
+		fixedSchedule = newFixedTickSchedule(time.Now(), n.config.TickInterval)
+		fixedTimer = time.NewTimer(time.Until(fixedSchedule.next))
+		defer fixedTimer.Stop()
+		pulse = fixedTimer.C
+	} else if n.config.HybridCoalesceDue {
 		cadence = newHybridCadence(time.Now(), n.config.TickInterval, n.config.HybridEventInterval)
 		hybridTimer = time.NewTimer(time.Until(cadence.next()))
 		defer hybridTimer.Stop()
@@ -406,7 +413,20 @@ func (n *Node) Run(ctx context.Context) error {
 		case due.events = <-eventPulse:
 		}
 		started := time.Now()
-		if hybridTimer != nil {
+		var retained bool
+		var skipped uint64
+		if fixedTimer != nil {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			// The pulse only wakes the Worker. The absolute phase provides
+			// deadlines for dispatch and lag; the V5 tick samples real time.
+			due.motion, retained, skipped = fixedSchedule.take(started)
+			fixedTimer.Reset(time.Until(fixedSchedule.next))
+			if due.motion.IsZero() {
+				continue
+			}
+		} else if hybridTimer != nil {
 			// Select all deadlines that have matured at dispatch. The timer
 			// token can predate dispatch if the Worker was still busy.
 			due = cadence.take(started)
@@ -439,6 +459,17 @@ func (n *Node) Run(ctx context.Context) error {
 		}
 		if events {
 			n.load.eventPoll.lag.Store(int64(started.Sub(due.events)))
+		}
+		if fixedTimer != nil {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if retained {
+				n.load.tickCatchupRetained.Add(1)
+			}
+			if skipped != 0 {
+				n.load.tickCatchupSkipped.Add(skipped)
+			}
 		}
 		tickCtx, endTick := telemetry.StartWorkerSpan(ctx, span)
 		err := n.runTick(tickCtx, pass)

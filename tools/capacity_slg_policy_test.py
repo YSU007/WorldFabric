@@ -11,12 +11,13 @@ import capacity
 
 class CapacitySLGPolicyTests(unittest.TestCase):
     def test_cache_flags_reach_durable_slg_configuration_and_report(self):
-        options = ((False, False, False, False, False, False), (True, False, False, False, False, False),
-                   (True, True, False, False, False, False), (True, True, True, False, False, False),
-                   (True, True, True, True, False, False), (True, True, True, True, True, False),
-                   (True, True, True, True, False, True))
-        for timer, settled, deadline, watch, sticky, finalize in options:
-            with (self.subTest(timer=timer, settled=settled, deadline=deadline, watch=watch, sticky=sticky, finalize=finalize),
+        options = ((False, False, False, False, False, False, False), (True, False, False, False, False, False, False),
+                   (True, True, False, False, False, False, False), (True, True, True, False, False, False, False),
+                   (True, True, True, True, False, False, False), (True, True, True, True, True, False, False),
+                   (True, True, True, True, False, True, False), (True, True, True, True, False, True, True))
+        for timer, settled, deadline, watch, sticky, finalize, catchup in options:
+            with (self.subTest(timer=timer, settled=settled, deadline=deadline, watch=watch, sticky=sticky,
+                               finalize=finalize, catchup=catchup),
                   TemporaryDirectory() as tmp):
                 settings = []
                 output = Path(tmp) / "out"
@@ -34,6 +35,8 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                     args.append("--durable-sticky-ownership")
                 if finalize:
                     args.extend(("--durable-event-timer-transfer", "--durable-event-timer-target-finalize"))
+                if catchup:
+                    args.append("--worker-tick-catchup")
 
                 @contextmanager
                 def worker(command, _log):
@@ -59,6 +62,7 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                 for flag, enabled in (("event_timer_work_cache", timer), ("event_settled_work_cache", settled),
                                       ("event_deadline_work_index", deadline), ("event_work_marker_watch", watch),
                                       ("durable_sticky_ownership", sticky),
+                                      ("worker_tick_catchup", catchup),
                                       ("durable_event_timer_target_finalize", finalize),
                                       ("durable_event_timer_transfer", finalize)):
                     if enabled:
@@ -68,6 +72,17 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                         self.assertNotIn(flag, settings[0])
                 report = (output / "slg-1" / "report.json").read_text()
                 self.assertEqual(json.loads(report), expected)
+
+    def test_catchup_requires_deadline_index_before_starting(self):
+        with TemporaryDirectory() as tmp:
+            output = Path(tmp) / "out"
+            args = ["capacity", "--output", str(output), "--scenarios", "slg", "--worker-tick-catchup"]
+            stderr = StringIO()
+            with patch("sys.argv", args), redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+                capacity.main()
+            self.assertEqual(raised.exception.code, 2)
+            self.assertIn("--worker-tick-catchup requires", stderr.getvalue())
+            self.assertFalse(output.exists())
 
     def test_deadline_index_requires_settled_cache_before_starting(self):
         with TemporaryDirectory() as tmp:

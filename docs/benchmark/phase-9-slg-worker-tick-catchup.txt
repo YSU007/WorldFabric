@@ -1,0 +1,92 @@
+V5 worker Tick catch-up. Absolute scheduler reused from d2bcfd8.
+
+Base commit d80c635a3fb26635e6fab348746affe509f4e86f
+Dedicated loopback etcd with a new data directory.
+GOMAXPROCS=2 DWE_TEST_ETCD=http://127.0.0.1:62806 go test -p 1 -race ./internal/meshnode -run '^(TestFixedTickSchedule|TestV5WorkerTickCatchup|TestEventDeadlineTick)' -count=2 -v
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+=== RUN   TestEventDeadlineTickPublishesSparseUpdatesWithoutAdvancingInventory
+--- PASS: TestEventDeadlineTickPublishesSparseUpdatesWithoutAdvancingInventory (0.01s)
+=== RUN   TestFixedTickScheduleBoundsBacklogAndKeepsPhase
+--- PASS: TestFixedTickScheduleBoundsBacklogAndKeepsPhase (0.00s)
+=== RUN   TestV5WorkerTickCatchupRunsRealPasses
+=== RUN   TestV5WorkerTickCatchupRunsRealPasses/memory
+2026/12/01 13:58:29 WARN durable tick deferred node=west pass=world.tick error="authority store unavailable"
+=== RUN   TestV5WorkerTickCatchupRunsRealPasses/native
+2026/12/01 13:58:30 WARN durable tick deferred node=west pass=world.tick error="authority store unavailable"
+--- PASS: TestV5WorkerTickCatchupRunsRealPasses (1.30s)
+    --- PASS: TestV5WorkerTickCatchupRunsRealPasses/memory (0.58s)
+    --- PASS: TestV5WorkerTickCatchupRunsRealPasses/native (0.73s)
+=== RUN   TestV5WorkerTickCatchupDoesNotDispatchAfterCancellation
+--- PASS: TestV5WorkerTickCatchupDoesNotDispatchAfterCancellation (0.01s)
+=== RUN   TestEventDeadlineTickPublishesSparseUpdatesWithoutAdvancingInventory
+--- PASS: TestEventDeadlineTickPublishesSparseUpdatesWithoutAdvancingInventory (0.01s)
+=== RUN   TestFixedTickScheduleBoundsBacklogAndKeepsPhase
+--- PASS: TestFixedTickScheduleBoundsBacklogAndKeepsPhase (0.00s)
+=== RUN   TestV5WorkerTickCatchupRunsRealPasses
+=== RUN   TestV5WorkerTickCatchupRunsRealPasses/memory
+2026/12/01 13:58:31 WARN durable tick deferred node=west pass=world.tick error="authority store unavailable"
+=== RUN   TestV5WorkerTickCatchupRunsRealPasses/native
+2026/12/01 13:58:31 WARN durable tick deferred node=west pass=world.tick error="authority store unavailable"
+--- PASS: TestV5WorkerTickCatchupRunsRealPasses (1.26s)
+    --- PASS: TestV5WorkerTickCatchupRunsRealPasses/memory (0.57s)
+    --- PASS: TestV5WorkerTickCatchupRunsRealPasses/native (0.69s)
+=== RUN   TestV5WorkerTickCatchupDoesNotDispatchAfterCancellation
+--- PASS: TestV5WorkerTickCatchupDoesNotDispatchAfterCancellation (0.00s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	4.349s
+
+GOMAXPROCS=2 go test -p 1 -race ./protocol/mesh -run '(EventDeadline|TimerTargetFinalize|HybridEventInterval)' -count=1 -v
+=== RUN   TestConfigHybridEventInterval
+=== RUN   TestConfigHybridEventInterval/legacy_default
+=== RUN   TestConfigHybridEventInterval/legacy_fixed
+=== RUN   TestConfigHybridEventInterval/legacy_event
+=== RUN   TestConfigHybridEventInterval/legacy_hybrid
+=== RUN   TestConfigHybridEventInterval/hybrid_faster
+=== RUN   TestConfigHybridEventInterval/hybrid_equal
+=== RUN   TestConfigHybridEventInterval/hybrid_slower
+=== RUN   TestConfigHybridEventInterval/hybrid_negative
+=== RUN   TestConfigHybridEventInterval/requires_explicit_mode
+=== RUN   TestConfigHybridEventInterval/rejects_fixed
+=== RUN   TestConfigHybridEventInterval/rejects_event
+=== RUN   TestConfigHybridEventInterval/coalescing_requires_an_independent_event_interval
+--- PASS: TestConfigHybridEventInterval (0.00s)
+    --- PASS: TestConfigHybridEventInterval/legacy_default (0.00s)
+    --- PASS: TestConfigHybridEventInterval/legacy_fixed (0.00s)
+    --- PASS: TestConfigHybridEventInterval/legacy_event (0.00s)
+    --- PASS: TestConfigHybridEventInterval/legacy_hybrid (0.00s)
+    --- PASS: TestConfigHybridEventInterval/hybrid_faster (0.00s)
+    --- PASS: TestConfigHybridEventInterval/hybrid_equal (0.00s)
+    --- PASS: TestConfigHybridEventInterval/hybrid_slower (0.00s)
+    --- PASS: TestConfigHybridEventInterval/hybrid_negative (0.00s)
+    --- PASS: TestConfigHybridEventInterval/requires_explicit_mode (0.00s)
+    --- PASS: TestConfigHybridEventInterval/rejects_fixed (0.00s)
+    --- PASS: TestConfigHybridEventInterval/rejects_event (0.00s)
+    --- PASS: TestConfigHybridEventInterval/coalescing_requires_an_independent_event_interval (0.00s)
+=== RUN   TestConfigEventDeadlineIndexRequiresSettledEventCache
+--- PASS: TestConfigEventDeadlineIndexRequiresSettledEventCache (0.00s)
+=== RUN   TestConfigDurableEventTimerTargetFinalizeRequiresV5
+--- PASS: TestConfigDurableEventTimerTargetFinalizeRequiresV5 (0.00s)
+PASS
+ok  	distributed_world_engine/protocol/mesh	1.664s
+
+python3 -B -m unittest discover -s tools -p '*capacity*test.py'
+.......................................mmo started
+mmo exited 1
+.............................................A1 started (volume)
+A1 exited 1
+................
+----------------------------------------------------------------------
+Ran 100 tests in 0.159s
+
+OK
+
+python3 -B -m unittest discover -s tools -p 'verify_wal_media_test.py'
+...........................................
+----------------------------------------------------------------------
+Ran 43 tests in 0.041s
+
+OK

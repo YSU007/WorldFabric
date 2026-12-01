@@ -43,6 +43,7 @@ DEADLINE_INDEX_KINDS = (
     "attempt", "success", "deadline_rows", "recovery_rows", "canonical_rows", "projection_attempt", "projection_success",
 )
 TIMER_TARGET_FINALIZE_KINDS = ("requested", "confirmed", "unsupported", "unresolved", "target_applied")
+TICK_CATCHUP_OUTCOMES = ("retained", "skipped")
 COMPACT_GUARD_REUSE_KINDS = ("attempted_reads", "reused_rows", "miss_rows", "full_samples")
 MOTION_TICK_VELOCITY_OUTCOMES = ("queued", "committed", "fallback", "unknown")
 _OPTIONAL_HISTOGRAMS = {
@@ -142,6 +143,11 @@ _OPTIONAL_COUNTS = {
     **{
         f'dwe_world_timer_target_finalize_total{{kind="{kind}"}}': ("timer_target_finalize", kind)
         for kind in TIMER_TARGET_FINALIZE_KINDS
+    },
+    "dwe_world_tick_catchup_max_retained": ("worker_tick_catchup", "max_retained"),
+    **{
+        f'dwe_world_tick_catchup_deadlines_total{{outcome="{outcome}"}}': ("worker_tick_catchup", outcome)
+        for outcome in TICK_CATCHUP_OUTCOMES
     },
 }
 

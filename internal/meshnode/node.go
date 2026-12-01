@@ -97,6 +97,9 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 		return nil, world.ErrConfig
 	}
 	if len(config.StoreEndpoints) == 0 {
+		if config.WorkerTickCatchup {
+			return nil, fmt.Errorf("%w: worker_tick_catchup requires an authority store", ErrPersistentMode)
+		}
 		if config.DurableStickyOwnership {
 			return nil, fmt.Errorf("%w: durable_sticky_ownership requires an authority store", ErrPersistentMode)
 		}

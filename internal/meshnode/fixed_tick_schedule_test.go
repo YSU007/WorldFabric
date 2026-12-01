@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -15,7 +16,32 @@ import (
 	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
 )
+
+func TestWorkerTickCatchupRequiresAuthorityStoreAtStartup(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 16, Y: 16}}
+	for _, mode := range []simulation.Mode{simulation.FixedTick, simulation.Hybrid, simulation.EventDriven} {
+		t.Run(string(mode), func(t *testing.T) {
+			config := mesh.Config{
+				World: "world", Space: "space", Bounds: bounds,
+				Assignments: []mesh.Assignment{{Node: "node", Cell: "cell", Bounds: bounds}},
+				Secret:      "node-token", ClientToken: "client-token", ChunkSize: 4, IndexSize: 4,
+				TickInterval: time.Second, CacheMaxAge: time.Second, EventLimit: 4, HistoryLimit: 4, CacheLimit: 4,
+				SimulationMode: mode, WorkerTickCatchup: true,
+			}
+			if mode == simulation.EventDriven {
+				config.ScopedWorkIndex, config.RevisionedWorkIndex = true, true
+				config.EventWorkMarkerDelta, config.EventWorkMarkerWatch = true, true
+				config.EventTimerWorkCache, config.EventSettledWorkCache, config.EventDeadlineWorkIndex = true, true, true
+			}
+			if _, err := New(context.Background(), config, "node", "http://localhost", "", nil); !errors.Is(err, ErrPersistentMode) ||
+				!strings.Contains(err.Error(), "worker_tick_catchup") {
+				t.Fatalf("startup without a Worker authority store: %v", err)
+			}
+		})
+	}
+}
 
 func TestFixedTickScheduleBoundsBacklogAndKeepsPhase(t *testing.T) {
 	start := time.Unix(0, 0)

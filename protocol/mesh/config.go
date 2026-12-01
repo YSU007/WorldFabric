@@ -257,9 +257,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	if c.HybridCoalesceDue && c.HybridEventInterval == 0 {
 		return nil, errors.New("hybrid_coalesce_due requires a positive hybrid_event_interval")
 	}
-	if c.WorkerTickCatchup && (len(c.StoreEndpoints) == 0 || c.HybridEventInterval != 0 || c.HybridCoalesceDue ||
+	if c.WorkerTickCatchup && (c.HybridEventInterval != 0 || c.HybridCoalesceDue ||
 		(c.SimulationMode == simulation.EventDriven && !c.EventDeadlineWorkIndex)) {
-		return nil, errors.New("worker_tick_catchup requires a single durable Tick cadence and the deadline index for EventDriven simulation")
+		return nil, errors.New("worker_tick_catchup requires a single Tick cadence and the deadline index for EventDriven simulation")
 	}
 	if c.StickyMotionPages {
 		switch {

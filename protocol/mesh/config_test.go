@@ -13,35 +13,31 @@ import (
 	"distributed_world_engine/engine/simulation"
 )
 
-func TestWorkerTickCatchupRequiresOneDurableMotionLane(t *testing.T) {
+func TestWorkerTickCatchupRequiresOneSimulationLane(t *testing.T) {
 	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
 	config := Config{
 		World: "world", Space: "space", Bounds: bounds,
 		Assignments: []Assignment{{Cell: "cell", Node: "node", Bounds: bounds}},
 		Secret:      "peer", ClientToken: "client", ChunkSize: 16, IndexSize: 16,
 		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
-		StoreEndpoints: []string{"http://127.0.0.1:2379"}, WorkerTickCatchup: true,
+		WorkerTickCatchup: true,
 	}
 	for _, test := range []struct {
-		name                     string
-		mode                     simulation.Mode
-		poll                     time.Duration
-		coalesce, durable, valid bool
+		name            string
+		mode            simulation.Mode
+		poll            time.Duration
+		coalesce, valid bool
 	}{
-		{name: "default", durable: true, valid: true},
-		{name: "fixed", mode: simulation.FixedTick, durable: true, valid: true},
-		{name: "single hybrid", mode: simulation.Hybrid, durable: true, valid: true},
-		{name: "separate hybrid", mode: simulation.Hybrid, poll: time.Second, durable: true},
-		{name: "coalesced hybrid", mode: simulation.Hybrid, poll: time.Second, coalesce: true, durable: true},
-		{name: "event-only", mode: simulation.EventDriven, durable: true},
-		{name: "ephemeral", mode: simulation.FixedTick},
+		{name: "default", valid: true},
+		{name: "fixed", mode: simulation.FixedTick, valid: true},
+		{name: "single hybrid", mode: simulation.Hybrid, valid: true},
+		{name: "separate hybrid", mode: simulation.Hybrid, poll: time.Second},
+		{name: "coalesced hybrid", mode: simulation.Hybrid, poll: time.Second, coalesce: true},
+		{name: "event-only", mode: simulation.EventDriven},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			checked := config
 			checked.SimulationMode, checked.HybridEventInterval, checked.HybridCoalesceDue = test.mode, test.poll, test.coalesce
-			if !test.durable {
-				checked.StoreEndpoints = nil
-			}
 			encoded, err := json.Marshal(checked)
 			if err != nil {
 				t.Fatal(err)
@@ -202,12 +198,17 @@ func TestConfigEventDeadlineIndexRequiresSettledEventCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	config.EventDeadlinePagedProjection, config.WorkerTickCatchup = true, true
-	if _, err := config.Layout(); err == nil || !strings.Contains(err.Error(), "worker_tick_catchup") {
-		t.Fatalf("event catch-up without a durable store: %v", err)
-	}
-	config.StoreEndpoints = []string{"http://127.0.0.1:2379"}
-	if _, err := config.Layout(); err != nil {
+	raw, err := json.Marshal(config)
+	if err != nil {
 		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "mesh.json")
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := LoadConfig(path)
+	if err != nil || !loaded.WorkerTickCatchup || len(loaded.StoreEndpoints) != 0 {
+		t.Fatalf("event catch-up config should allow a later -store override: %+v, %v", loaded, err)
 	}
 	config.DurableSparseProjection = true
 	if _, err := config.Layout(); err == nil || !strings.Contains(err.Error(), "durable_sparse_projection") {

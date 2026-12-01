@@ -2769,3 +2769,17 @@
 | Known Limitations | 各配置正式窗口各一次。后段后台压缩与供给超时重叠。 |
 | Risks | 同步持久写入的尾延迟和背景压缩继续影响供给。 |
 | Next Phase | 同 H/I 配置验证原生 gRPC KV，仅改变 Worker 存储传输。 |
+
+
+### Phase 9 · 双机原生 gRPC KV
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 在相同 H 盘 WAL、I 盘后端、Mac Bot 与 6+2 布局运行 gRPC 短烟及完整扩展档。 |
+| Code Changes | 研究分支 `research/bdd-native-etcd-kv` 增加 opt-in Worker KV；夹具限制原 Bot 的私有配置视图。 |
+| Architecture Decisions | 精确读及事务保持同一原生响应的集群与成员证明，写入继续比较旧围栏。 |
+| Test Results | 修正 Bot 配置兼容后，原生双机冒烟、八 Worker 原生传输证据、全窗应用量、错误及节拍门槛通过。时隙门槛未通过。 |
+| Benchmark Results | 120/120 轮，输入和观察各 1,200,000 次，最慢 19.042004 Hz，零应用、Tick 与采样错误，11 轮超时隙。数据已用两种方式验证。 [正式结果](../benchmark/phase-9-native-split-mac-six-h-wal-native-kv-10k.json) |
+| Known Limitations | 完整窗口各组只有一轮，Leader 不同。gRPC Worker 与 Bot 为独立锁定产物。 |
+| Risks | 物理压缩与供给阶段尾延迟重叠。 |
+| Next Phase | 保留同一构建与供给，验证 5 ms 压缩批次间隔。 |

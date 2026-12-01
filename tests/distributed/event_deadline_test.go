@@ -68,6 +68,7 @@ func testNativeSLGDeadlineIndexAndProjection(t *testing.T, pages bool) {
 	c.config.EventDeadlineWorkIndex = true
 	c.config.EventDeadlinePagedProjection = pages
 	c.config.DurableEventTimerTargetFinalize = pages
+	c.config.DurableEventTimerTopologyHint = pages
 	c.config.WorkerTickCatchup = pages
 	raw, err := json.Marshal(c.config)
 	if err != nil {
@@ -131,6 +132,10 @@ func testNativeSLGDeadlineIndexAndProjection(t *testing.T, pages bool) {
 			confirmed, err := nativeMotionStat(ctx, c.client, ops, `dwe_world_timer_target_finalize_total{kind="confirmed"}`)
 			if err != nil || confirmed != 1 {
 				return fmt.Errorf("target finalization confirmed: %d %v", confirmed, err)
+			}
+			saved, err := nativeMotionStat(ctx, c.client, ops, `dwe_world_timer_topology_hint_total{kind="avoided_reads"}`)
+			if err != nil || saved != 1 {
+				return fmt.Errorf("source omitted topology route reads: %d %v", saved, err)
 			}
 			retained, err := nativeMotionStat(ctx, c.client, ops, "dwe_world_tick_catchup_max_retained")
 			if err != nil || retained != 2 {

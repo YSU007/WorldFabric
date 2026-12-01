@@ -26,6 +26,7 @@ type loadCounters struct {
 	workTickSample         workTickSampleMetrics
 	deadlineIndex          deadlineIndexMetrics
 	timerTargetFinalize    timerTargetFinalizeMetrics
+	timerTopologyHint      timerTopologyHintMetrics
 	eventProjection        eventProjectionMetrics
 	replicaResetSelection  replicaSelectionCounters
 	replicaLocalSelection  replicaSelectionCounters

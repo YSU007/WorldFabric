@@ -17,6 +17,10 @@ import (
 
 var ErrStickyOffloadRequired = errors.New("authority-only offload requires durable sticky ownership")
 
+// ErrDueTimerTopologyStale authorizes a fresh route lookup only for an
+// unchanged source row with no recorded attempt or settlement.
+var ErrDueTimerTopologyStale = fmt.Errorf("%w: due timer routing topology changed before prepare", ErrConflict)
+
 const (
 	offloadMigrationPrefix       = "offload-v1:"
 	stickyBalanceMigrationPrefix = "balance-v1:"
@@ -170,6 +174,20 @@ func (s *Store) begin(ctx context.Context, actor mesh.Identity, expected Record,
 		}
 		if topology.StickyOwnership != request.IsAuthorityOffload() {
 			return Record{}, ErrStickyOffloadRequired
+		}
+		if delegateTimerFinalize && topology.revision != topologyRevision && topology.admission == nil &&
+			!current.Deleted && !inProgress(current.Migration) && (current.Migration == nil || current.Migration.ID != request.ID) {
+			// Both absences must belong to the exact prepare read. A known
+			// comparison rejection may retry this read, but an ambiguous
+			// write always exits below before a different route is allowed.
+			attempt, readAttempt := reads.values[migrationKey]
+			receipt, readReceipt := reads.values[s.receiptKey(id, request.Key.ID)]
+			if readAttempt && readReceipt && attempt.Key == "" && receipt.Key == "" {
+				if _, err := s.writerCheck(ctx, reads.get, actor, current, expected); err != nil {
+					return Record{}, err
+				}
+				return Record{}, ErrDueTimerTopologyStale
+			}
 		}
 		if !topology.allowsMigration(current, request) {
 			return Record{}, ErrConflict

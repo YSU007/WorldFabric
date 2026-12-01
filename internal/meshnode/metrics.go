@@ -169,6 +169,9 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	if n.config.DurableEventTimerTargetFinalize {
 		c.timerTargetFinalize.writeMetrics(out)
 	}
+	if n.config.DurableEventTimerTopologyHint {
+		c.timerTopologyHint.writeMetrics(out)
+	}
 	if n.config.EventDeadlinePagedProjection {
 		c.eventProjection.writeMetrics(out)
 	}

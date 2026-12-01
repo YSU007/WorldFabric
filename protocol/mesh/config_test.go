@@ -387,6 +387,15 @@ func TestConfigDurableEventTimerTargetFinalizeRequiresV5(t *testing.T) {
 			}
 		}
 	}
+	config.DurableEventTimerTargetFinalize = false
+	config.DurableEventTimerTopologyHint = true
+	if _, err := config.Layout(); err == nil || !strings.Contains(err.Error(), "durable_event_timer_topology_hint") {
+		t.Fatalf("topology hint without target finalize: %v", err)
+	}
+	config.DurableEventTimerTargetFinalize = true
+	if _, err := config.Layout(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestConfigBoundsRevisionedCacheRows(t *testing.T) {

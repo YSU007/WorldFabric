@@ -136,6 +136,8 @@ type Config struct {
 	DurableEventTimerActivation bool `json:"durable_event_timer_activation,omitempty"`
 	// DurableEventTimerTargetFinalize delegates freshly sealed V5 timer transfers.
 	DurableEventTimerTargetFinalize bool `json:"durable_event_timer_target_finalize,omitempty"`
+	// DurableEventTimerTopologyHint routes V5 moving timers using the latest observed topology.
+	DurableEventTimerTopologyHint bool `json:"durable_event_timer_topology_hint,omitempty"`
 	// DurableSparseProjection publishes bounded durable replica changes without rebuilding the feed.
 	DurableSparseProjection bool `json:"durable_sparse_projection,omitempty"`
 
@@ -367,6 +369,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.DurableEventTimerTargetFinalize && c.DurableStickyOwnership {
 		return nil, errors.New("durable_event_timer_target_finalize requires spatially coupled ownership")
+	}
+	if c.DurableEventTimerTopologyHint && !c.DurableEventTimerTargetFinalize {
+		return nil, errors.New("durable_event_timer_topology_hint requires durable_event_timer_target_finalize")
 	}
 	if c.EventAnchoredPlans && c.SimulationMode != simulation.EventDriven {
 		return nil, errors.New("event_anchored_plans requires EventDriven simulation")

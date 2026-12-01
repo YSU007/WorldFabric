@@ -772,6 +772,12 @@ func (n *Node) fireDueTimers(ctx context.Context, current authority.Record, now 
 		if n.config.EventDeadlineWorkIndex {
 			n.load.deadlineIndex.settlementDelay.observe(max(0, time.Since(timer.At)))
 		}
+		// A delegated timer can be confirmed from its permanent receipt after
+		// another handoff returned the entity here. Publish the returned row,
+		// then let the next Tick sample its new authority epoch.
+		if n.config.DurableEventTimerTargetFinalize && current.Authority.Epoch != next.Authority.Epoch && n.owns(next) {
+			return next, nil
+		}
 		current = next
 	}
 	return current, nil

@@ -1,0 +1,44 @@
+Regression added, runtime guard absent (expected failure)
+Base commit 7c0ea30f57e06e65b6fb88fb7ccc5231d1a95648
+Dedicated loopback etcd with a new data directory.
+GOMAXPROCS=2 DWE_TEST_ETCD=http://127.0.0.1:50594 go test -p 1 -race ./internal/meshnode -run ^TestDueTimerTargetFinalizeStopsOldTickAfterReturn$ -count=1 -v
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+=== RUN   TestDueTimerTargetFinalizeStopsOldTickAfterReturn
+=== RUN   TestDueTimerTargetFinalizeStopsOldTickAfterReturn/memory
+    migration_timer_finalize_test.go:330: old tick settled timers after a newer epoch returned: post-return revision=17, current={Entity:1 Node:west Cell:west Epoch:3 RecordRevision:19 Version:5 ViewVersion:5 Deleted:false Position:{X:-1 Y:0} Velocity:{X:2 Y:0} Receipts:[{ID:fire:arrival Found:true Revision:10 Outcome:applied Owner:east Epoch:2 Version:2 ViewVersion:2} {ID:fire:first Found:true Revision:18 Outcome:applied Owner:west Epoch:3 Version:4 ViewVersion:4} {ID:fire:second Found:true Revision:19 Outcome:applied Owner:west Epoch:3 Version:5 ViewVersion:5}]}
+=== RUN   TestDueTimerTargetFinalizeStopsOldTickAfterReturn/native
+    migration_timer_finalize_test.go:338: old tick settled timers after a newer epoch returned: post-return revision=18, current={Entity:1 Node:west Cell:west Epoch:3 RecordRevision:20 Version:5 ViewVersion:5 Deleted:false Position:{X:-1 Y:0} Velocity:{X:2 Y:0} Receipts:[{ID:fire:arrival Found:true Revision:11 Outcome:applied Owner:east Epoch:2 Version:2 ViewVersion:2} {ID:fire:first Found:true Revision:19 Outcome:applied Owner:west Epoch:3 Version:4 ViewVersion:4} {ID:fire:second Found:true Revision:20 Outcome:applied Owner:west Epoch:3 Version:5 ViewVersion:5}]}
+--- FAIL: TestDueTimerTargetFinalizeStopsOldTickAfterReturn (0.18s)
+    --- FAIL: TestDueTimerTargetFinalizeStopsOldTickAfterReturn/memory (0.02s)
+    --- FAIL: TestDueTimerTargetFinalizeStopsOldTickAfterReturn/native (0.16s)
+FAIL
+FAIL	distributed_world_engine/internal/meshnode	1.344s
+FAIL
+
+Regression and runtime guard installed
+Base commit 7c0ea30f57e06e65b6fb88fb7ccc5231d1a95648
+Dedicated loopback etcd with a new data directory.
+GOMAXPROCS=2 DWE_TEST_ETCD=http://127.0.0.1:52997 go test -p 1 -race ./internal/meshnode -run '^TestDueTimerTargetFinalizeStopsOldTickAfterReturn$' -count=2 -v
+go version go1.27.1 darwin/arm64
+etcd Version: 3.7.1
+Git SHA: 5e7fd0de9
+Go Version: go1.26.5
+Go OS/Arch: darwin/arm64
+=== RUN   TestDueTimerTargetFinalizeStopsOldTickAfterReturn
+=== RUN   TestDueTimerTargetFinalizeStopsOldTickAfterReturn/memory
+=== RUN   TestDueTimerTargetFinalizeStopsOldTickAfterReturn/native
+--- PASS: TestDueTimerTargetFinalizeStopsOldTickAfterReturn (0.21s)
+    --- PASS: TestDueTimerTargetFinalizeStopsOldTickAfterReturn/memory (0.03s)
+    --- PASS: TestDueTimerTargetFinalizeStopsOldTickAfterReturn/native (0.18s)
+=== RUN   TestDueTimerTargetFinalizeStopsOldTickAfterReturn
+=== RUN   TestDueTimerTargetFinalizeStopsOldTickAfterReturn/memory
+=== RUN   TestDueTimerTargetFinalizeStopsOldTickAfterReturn/native
+--- PASS: TestDueTimerTargetFinalizeStopsOldTickAfterReturn (0.17s)
+    --- PASS: TestDueTimerTargetFinalizeStopsOldTickAfterReturn/memory (0.02s)
+    --- PASS: TestDueTimerTargetFinalizeStopsOldTickAfterReturn/native (0.16s)
+PASS
+ok  	distributed_world_engine/internal/meshnode	4.649s

@@ -325,6 +325,107 @@ func verifyTimerFinalizationAfterReturn(t *testing.T, ctx context.Context, sourc
 	}
 }
 
+func TestDueTimerTargetFinalizeStopsOldTickAfterReturn(t *testing.T) {
+	t.Run("memory", func(t *testing.T) {
+		verifyTimerFinalizationStopsOldTickAfterReturn(t, authoritykv.NewMemory())
+	})
+	if endpoint := os.Getenv("DWE_TEST_ETCD"); endpoint != "" {
+		t.Run("native", func(t *testing.T) {
+			backend, err := authoritykv.NewEtcd([]string{endpoint}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			verifyTimerFinalizationStopsOldTickAfterReturn(t, backend)
+		})
+	}
+}
+
+func verifyTimerFinalizationStopsOldTickAfterReturn(t *testing.T, backend timerFinalizeBackend) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer cancel()
+	fixture := newControlledHandoffCohortWithDeadline(t, ctx, backend, 1, false, 1, true)
+	source, target := fixture.nodes[0], fixture.nodes[1]
+	for _, node := range fixture.nodes {
+		node.config.SimulationMode = simulation.EventDriven
+		node.config.DurableEventTimerTransfer = true
+		node.config.DurableEventTimerTargetFinalize = true
+	}
+	row := fixture.before[0]
+	id := row.Authority.Entity
+	due := time.Now().Add(-time.Minute)
+	timers := []authority.Timer{{ID: "arrival", At: due.Add(-time.Second), Command: entity.Command{
+		Target: id, Kind: entity.Move, Vector: foundation.Vec2{X: 1, Y: row.State.Position.Y},
+	}}}
+	for _, key := range []string{"first", "second"} {
+		timers = append(timers, authority.Timer{ID: key, At: due, Command: entity.Command{
+			Target: id, Kind: entity.SetComponent, Key: key, Component: entity.Component{Public: true, Data: []byte("settled")},
+		}})
+	}
+	if _, err := source.store.Commit(ctx, source.identity(), row, authority.Update{State: row.State, Timers: timers}); err != nil {
+		t.Fatal(err)
+	}
+	keys := make([]string, 0, len(timers))
+	for _, timer := range timers {
+		key, err := timer.FiringKey()
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys = append(keys, key.ID)
+	}
+	var returnErr error
+	var crossed, returned authority.Record
+	client := *source.http
+	base := client.Transport
+	client.Transport = readyTransport(func(request *http.Request) (*http.Response, error) {
+		reply, err := base.RoundTrip(request)
+		if err != nil || request.URL.Path != finalizeTimerPath || reply.StatusCode != http.StatusOK {
+			return reply, err
+		}
+		_ = reply.Body.Close()
+		crossed, returnErr = target.store.Get(ctx, id)
+		if returnErr != nil {
+			return nil, returnErr
+		}
+		_, returnErr = target.applyDurable(ctx, crossed, entity.Command{
+			Target: id, Kind: entity.Move, Vector: row.State.Position,
+		}, crossed.Timers, nil)
+		if returnErr != nil {
+			return nil, returnErr
+		}
+		returned, returnErr = source.store.Get(ctx, id)
+		return nil, errors.Join(io.ErrUnexpectedEOF, returnErr)
+	})
+	source.http = &client
+
+	if err := source.runTick(ctx, tickEvents); err != nil {
+		t.Fatal(err)
+	}
+	if returnErr != nil || !target.owns(crossed) || !source.owns(returned) || returned.Authority.Epoch != crossed.Authority.Epoch+1 ||
+		crossed.Migration == nil || returned.Migration == nil || crossed.Migration.ID == returned.Migration.ID ||
+		target.load.timerTargetFinalize.targetApplied.Load() != 1 || source.load.timerTargetFinalize.confirmed.Load() != 1 {
+		t.Fatalf("lost-ACK round trip did not reach the returned epoch: crossed=%+v return=%+v err=%v", crossed, returned, returnErr)
+	}
+	inspection, err := source.store.InspectOperations(ctx, id, keys)
+	if err != nil || len(inspection.Receipts) != len(keys) || !inspection.Receipts[0].Found ||
+		inspection.Receipts[0].Revision != crossed.Revision || inspection.Receipts[0].Epoch != crossed.Authority.Epoch {
+		t.Fatalf("first settlement was not retained: %+v err=%v", inspection, err)
+	}
+	if inspection.RecordRevision != returned.Revision || inspection.Receipts[1].Found || inspection.Receipts[2].Found {
+		t.Fatalf("old tick settled timers after a newer epoch returned: post-return revision=%d, current=%+v", returned.Revision, inspection)
+	}
+	if err := source.runTick(ctx, tickEvents); err != nil {
+		t.Fatal(err)
+	}
+	after, err := source.store.InspectOperations(ctx, id, keys)
+	if err != nil || len(after.Receipts) != len(keys) || after.Receipts[0] != inspection.Receipts[0] ||
+		!after.Receipts[1].Found || after.Receipts[1].Epoch != returned.Authority.Epoch ||
+		!after.Receipts[2].Found || after.Receipts[2].Epoch != returned.Authority.Epoch ||
+		after.Receipts[1].Revision >= after.Receipts[2].Revision || after.Version != returned.State.Version+2 {
+		t.Fatalf("new tick did not settle both same-epoch timers once: %+v err=%v", after, err)
+	}
+}
+
 func TestDueTimerTargetFinalizeCASFences(t *testing.T) {
 	for _, scenario := range []string{"target_replaced", "topology_frozen"} {
 		t.Run(scenario, func(t *testing.T) {

@@ -1,0 +1,660 @@
+{
+  "tool_commit": "b43f14b71577364a10af4d29f03c046c4a4a01a5",
+  "same_build_and_fixed_supply": true,
+  "only_treatment": "equal-area T-edge cell layout",
+  "smoke": {
+    "passed": true,
+    "partition_cell_bounds": {
+      "node-0": [
+        0,
+        0,
+        1024,
+        2048
+      ],
+      "node-1": [
+        0,
+        2048,
+        1024,
+        4096
+      ],
+      "node-2": [
+        1024,
+        0,
+        1536,
+        4096
+      ],
+      "node-3": [
+        1536,
+        0,
+        2048,
+        4096
+      ],
+      "node-4": [
+        2048,
+        0,
+        2560,
+        4096
+      ],
+      "node-5": [
+        2560,
+        0,
+        3072,
+        4096
+      ],
+      "node-6": [
+        3072,
+        0,
+        4096,
+        2048
+      ],
+      "node-7": [
+        3072,
+        2048,
+        4096,
+        4096
+      ]
+    },
+    "equal_cell_area": 2097152,
+    "unique_chunks": 65536,
+    "rounds": 3,
+    "inputs": 48,
+    "observations": 48,
+    "errors": 0,
+    "min_worker_hz": "19.94199417766286354708613020",
+    "sampler_connections": {
+      "worker": {
+        "fresh": 0,
+        "reused": 461
+      },
+      "etcd": {
+        "fresh": 3,
+        "reused": 21
+      }
+    }
+  },
+  "formal": {
+    "passed": false,
+    "issues": [
+      "11 unstarted and 1 interrupted of 120 rounds",
+      "91 of 109 rounds overran their assigned slots",
+      "maximum start lag 55947263900 ns exceeds 250 ms",
+      "recorded 1089102 MMO inputs, expected 1200000",
+      "rounds_completed differs from planned offer",
+      "operation counts differ from complete fixed-offer rounds",
+      "unexpected application or setup errors",
+      "node-0 failed the local cadence gate",
+      "node-1 failed the local cadence gate",
+      "node-6 failed the local cadence gate",
+      "node-7 failed the local cadence gate",
+      "capacity driver reported a failed gate or a nonzero exit"
+    ],
+    "windows_gates": [
+      "11 unstarted and 1 interrupted of 120 rounds",
+      "91 of 109 rounds overran their assigned slots",
+      "maximum start lag 55947263900 ns exceeds 250 ms",
+      "recorded 1089102 MMO inputs, expected 1200000",
+      "rounds_completed differs from planned offer",
+      "operation counts differ from complete fixed-offer rounds",
+      "unexpected application or setup errors",
+      "node-0 failed the local cadence gate",
+      "node-1 failed the local cadence gate",
+      "node-6 failed the local cadence gate",
+      "node-7 failed the local cadence gate",
+      "capacity driver reported a failed gate or a nonzero exit"
+    ],
+    "cadence_replay_issues": [
+      "11 unstarted and 1 interrupted of 120 rounds",
+      "91 of 109 rounds overran their assigned slots",
+      "maximum start lag 55947263900 ns exceeds 250 ms",
+      "recorded 1089102 MMO inputs, expected 1200000",
+      "rounds_completed differs from planned offer",
+      "operation counts differ from complete fixed-offer rounds",
+      "unexpected application or setup errors",
+      "node-0 failed the local cadence gate",
+      "node-1 failed the local cadence gate",
+      "node-6 failed the local cadence gate",
+      "node-7 failed the local cadence gate",
+      "capacity driver reported a failed gate or a nonzero exit"
+    ],
+    "audited_replay_issues": null,
+    "same_windows_binaries": true,
+    "same_normalized_capacity_command": true,
+    "normalized_argv_sha256": "cdbae3049867b62456128c0c1d10007a72951d15eeed14da917bb16ddbf79918",
+    "source_commit": "bdd4b3bf372a90ae5637b3e575fbf9ffc9b64e15",
+    "mac_worldd_sha256": "51ead9cc1dea6442aa0fbe062292ac7614ec6e1d4c9e863264f8ef4825bb8491",
+    "windows_binary_sha256": {
+      "worldd": "4811c1a20dba9d5e2d6c6ea76b40c4659e6325e3bc8186516800d7ede46b7c81",
+      "bot": "86ace4bd0a1c81689a5f5d39bbc56d2cb3c36bb69d10f7de0a4c7c7b19abef8d",
+      "etcd": "d930529bebc482e46c5f576afce143c729592b5e6cc7a35dc1699f3b8a2e7f51"
+    },
+    "raw_sha256": {
+      "report.json": "af709048f2a1bee41fb9cfc4aa5626af5b42042b9ca8a3df3616b42ae8054cc3",
+      "worker-ticks.jsonl": "8c0231e051c5eb6ce2a1022cd18a7d0269c6c1f5ff386864a54570bab6832156",
+      "bot-schedule.json": "088c36524fdff303c4be77f635dc74a4efeca3264c6c5749130c80cbe98e0623",
+      "resource-samples.jsonl": "77a2dd4e76945fa6e32f17a2d20ca79c5ff90803a657b8236e88e7642236aa1e",
+      "split-windows.json": "e6e29bbdb5e138884a036e989d99a3fecf3f74356e013d85e9afdee2dc02b62d",
+      "split-mac.json": "0cf91a26683f083294c82f0ef46bd3ef68b0c9f108183221101db7eddd214383",
+      "split-verified.json": "dd33967bf8ad30b928dc6b668d85a67db5402af3e90ec8b841503c8bca19d75b",
+      "split-verified-windows-gates.json": "693fb279d8b1d4e63acac8763347670c46059f69f2efd871404cf63ab3b1589e"
+    },
+    "placement": {
+      "name": "mac-interior",
+      "mac": 4,
+      "windows": 4,
+      "windows_voters": 3
+    },
+    "formal_mode": "formal-10k-t-edges",
+    "cell_geometry": {
+      "node-0": [
+        0,
+        0,
+        1024,
+        2048
+      ],
+      "node-1": [
+        0,
+        2048,
+        1024,
+        4096
+      ],
+      "node-2": [
+        1024,
+        0,
+        1536,
+        4096
+      ],
+      "node-3": [
+        1536,
+        0,
+        2048,
+        4096
+      ],
+      "node-4": [
+        2048,
+        0,
+        2560,
+        4096
+      ],
+      "node-5": [
+        2560,
+        0,
+        3072,
+        4096
+      ],
+      "node-6": [
+        3072,
+        0,
+        4096,
+        2048
+      ],
+      "node-7": [
+        3072,
+        2048,
+        4096,
+        4096
+      ]
+    },
+    "persistent_samplers": true,
+    "sampler_connections": {
+      "worker": {
+        "fresh": 0,
+        "reused": 18504
+      },
+      "etcd": {
+        "fresh": 3,
+        "reused": 882
+      }
+    },
+    "setup_elapsed_ns": 1281839155600,
+    "round_schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 600000000000,
+      "rounds_requested": 120,
+      "rounds_completed": 108,
+      "started": 109,
+      "missed": 11,
+      "interrupted": 1,
+      "overran_slot": 91,
+      "max_start_lag_ns": 55947263900,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [
+        "11 unstarted and 1 interrupted of 120 rounds",
+        "91 of 109 rounds overran their assigned slots",
+        "maximum start lag 55947263900 ns exceeds 250 ms",
+        "recorded 1089102 MMO inputs, expected 1200000"
+      ],
+      "expected_input_attempts": 1200000,
+      "input_attempts": 1089102
+    },
+    "operations": {
+      "input": {
+        "attempts": 1089102,
+        "errors": 256
+      },
+      "observation_frame": {
+        "attempts": 108,
+        "errors": 0
+      },
+      "observe": {
+        "attempts": 1080000,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 108,
+        "errors": 0
+      }
+    },
+    "tick_failures": 0,
+    "minimum_hz": "16.42527426369912935979003020",
+    "per_worker_hz": {
+      "node-0": "16.42527426369912935979003020",
+      "node-1": "17.04047475236812432940580194",
+      "node-2": "18.15581123943827444513129985",
+      "node-3": "18.11580389143227637126506588",
+      "node-4": "18.03579076336425386989951122",
+      "node-5": "18.18414877716218867572025002",
+      "node-6": "16.85204996976925960780208100",
+      "node-7": "16.95708367204785643058686729"
+    },
+    "worker_scrape_errors": 0,
+    "etcd_scrape_errors": 0,
+    "mac_exit_codes": {
+      "node-2": 0,
+      "node-3": 0,
+      "node-4": 0,
+      "node-5": 0
+    },
+    "windows_exit_codes": {
+      "node-0": 1,
+      "node-1": 1,
+      "node-6": 1,
+      "node-7": 1
+    }
+  },
+  "tick_phase_windows": {
+    "source_commit": "bdd4b3bf372a90ae5637b3e575fbf9ffc9b64e15",
+    "movers": 10000,
+    "workers": {
+      "node-0": {
+        "sample_seconds": "0.02164129707673568818514007308",
+        "motion_batch_seconds": "0.02837012896873731222086885911",
+        "entity_jobs_seconds": "0.000002947005684125050751116524564",
+        "publish_seconds": "0.006680918463256191636215996752",
+        "canonical_read_seconds": "0.00007314849776695087291920422249",
+        "decode_merge_seconds": "0.006566763844904587900933820544",
+        "marker_range_seconds": "0.01474652546691027202598457166",
+        "motion_batches.acknowledged": "1",
+        "motion_batches.rows_acknowledged": "1282.978684531059683313032887",
+        "motion_batches.splits": "0",
+        "motion_batches.unknown": "0",
+        "compact_guard_reuse.reused_rows": "1283.078156719447827852212749",
+        "compact_guard_reuse.miss_rows": "0.2877588306942752740560292326",
+        "work_tick_items.canonical_requests": "0.005988631749898497766950872919",
+        "work_tick_items.canonical_values": "0.2998375964271213966707267560",
+        "work_tick_roster_stamp.proof": "0.9968534307754770604953308973",
+        "motion_tick_velocity.queued": "14.49786845310596833130328867",
+        "motion_tick_velocity.committed": "14.49330085261875761266747868",
+        "motion_tick_velocity.fallback": "0.003958587088915956151035322777",
+        "motion_tick_velocity.unknown": "0",
+        "motion_cold_velocity.attempts": "0.2915144133170929760454730004",
+        "motion_cold_velocity.inputs": "0.5179658952496954933008526188",
+        "motion_guard_batch_opt.stops_committed": "0.3904790905399918798213560698",
+        "worker_tick_catchup.skipped": "0.2172147787251319529029638652",
+        "compact_guard_reuse.stopped_rows": "0.3871295168493706861550954121",
+        "in_window_success_hz": "16.42527426369912935979003020"
+      },
+      "node-1": {
+        "sample_seconds": "0.02042801434301927404363565209",
+        "motion_batch_seconds": "0.02725296963115155072889149790",
+        "entity_jobs_seconds": "0.000002699354270619313178749633108",
+        "publish_seconds": "0.006248488161628020741610409940",
+        "canonical_read_seconds": "0.00005180144799921729772037961061",
+        "decode_merge_seconds": "0.005989429654632619117503179728",
+        "marker_range_seconds": "0.01415285120829664416397612758",
+        "motion_batches.acknowledged": "1",
+        "motion_batches.rows_acknowledged": "1205.492808922805987672439096",
+        "motion_batches.splits": "0",
+        "motion_batches.unknown": "0",
+        "compact_guard_reuse.reused_rows": "1205.613442911652480187848547",
+        "compact_guard_reuse.miss_rows": "0.2075139418843557381860874670",
+        "work_tick_items.canonical_requests": "0.004891889247627433714900694648",
+        "work_tick_items.canonical_values": "0.2181782604441835436845709813",
+        "work_tick_roster_stamp.proof": "0.9976518931611388318168476666",
+        "motion_tick_velocity.queued": "13.11261129048038352411701399",
+        "motion_tick_velocity.committed": "13.10859994129732902847079542",
+        "motion_tick_velocity.fallback": "0.002935133548576460228940416789",
+        "motion_tick_velocity.unknown": "0",
+        "motion_cold_velocity.attempts": "0.2660209372859798454162997750",
+        "motion_cold_velocity.inputs": "0.4475100283729576362391155464",
+        "motion_guard_batch_opt.stops_committed": "0.3313765776342823598473730555",
+        "worker_tick_catchup.skipped": "0.1732707171509637021817826044",
+        "compact_guard_reuse.stopped_rows": "0.3288327952255160943156246943",
+        "in_window_success_hz": "17.04047475236812432940580194"
+      },
+      "node-2": {
+        "sample_seconds": "0.02096763680991735537190082645",
+        "motion_batch_seconds": "0.02515928497786960514233241506",
+        "entity_jobs_seconds": "9.702207529843893480257116621E-7",
+        "publish_seconds": "0.003027147934618916437098255280",
+        "canonical_read_seconds": "0.00003748454618916437098255280073",
+        "decode_merge_seconds": "0.002663971319926538108356290174",
+        "marker_range_seconds": "0.01813338486602387511478420569",
+        "motion_batches.acknowledged": "0.9999081726354453627180899908",
+        "motion_batches.rows_acknowledged": "1235.091827364554637281910009",
+        "motion_batches.splits": "0",
+        "motion_batches.unknown": "0",
+        "compact_guard_reuse.reused_rows": "1235.121120293847566574839302",
+        "compact_guard_reuse.miss_rows": "0.07493112947658402203856749311",
+        "work_tick_items.canonical_requests": "0.002662993572084481175390266299",
+        "work_tick_items.canonical_values": "0.08126721763085399449035812672",
+        "work_tick_roster_stamp.proof": "0.9994490358126721763085399449",
+        "motion_tick_velocity.queued": "12.45656565656565656565656566",
+        "motion_tick_velocity.committed": "12.45647382920110192837465565",
+        "motion_tick_velocity.fallback": "0.0008264462809917355371900826446",
+        "motion_tick_velocity.unknown": "0",
+        "motion_cold_velocity.attempts": "0.1006427915518824609733700643",
+        "motion_cold_velocity.inputs": "0.2186409550045913682277318641",
+        "motion_guard_batch_opt.stops_committed": "0.1056932966023875114784205693",
+        "worker_tick_catchup.skipped": "0.1013774104683195592286501377",
+        "compact_guard_reuse.stopped_rows": "0.1052341597796143250688705234",
+        "in_window_success_hz": "18.15581123943827444513129985"
+      },
+      "node-3": {
+        "sample_seconds": "0.02117161374452420393889195656",
+        "motion_batch_seconds": "0.02515648595646972206883857905",
+        "entity_jobs_seconds": "9.972345849438615866004049328E-7",
+        "publish_seconds": "0.003016251378244064053009387079",
+        "canonical_read_seconds": "0.00002273634492913675685624884962",
+        "decode_merge_seconds": "0.002980122366096079514080618443",
+        "marker_range_seconds": "0.01804585495849438615866004049",
+        "motion_batches.acknowledged": "0.9999079698140990244800294497",
+        "motion_batches.rows_acknowledged": "1213.201546107123136388735505",
+        "motion_batches.splits": "0",
+        "motion_batches.unknown": "0",
+        "compact_guard_reuse.reused_rows": "1213.273605742683600220872446",
+        "compact_guard_reuse.miss_rows": "0.03156635376403460334989876680",
+        "work_tick_items.canonical_requests": "0.002116694275722436959322657832",
+        "work_tick_items.canonical_values": "0.03662801398858825694827903552",
+        "work_tick_roster_stamp.proof": "0.9997239094422970734400883490",
+        "motion_tick_velocity.queued": "12.26477084483710657095527333",
+        "motion_tick_velocity.committed": "12.26486287502300754647524388",
+        "motion_tick_velocity.fallback": "0.0002760905577029265599116510215",
+        "motion_tick_velocity.unknown": "0",
+        "motion_cold_velocity.attempts": "0.1003129026320633167678998712",
+        "motion_cold_velocity.inputs": "0.2163629670531934474507638505",
+        "motion_guard_batch_opt.stops_committed": "0.1046383213694091662065157372",
+        "worker_tick_catchup.skipped": "0.1039020798822013620467513344",
+        "compact_guard_reuse.stopped_rows": "0.1044542609976072151665746365",
+        "in_window_success_hz": "18.11580389143227637126506588"
+      },
+      "node-4": {
+        "sample_seconds": "0.02100508791902384914032168608",
+        "motion_batch_seconds": "0.02592304848770567572564244777",
+        "entity_jobs_seconds": "9.605045294878905527823997042E-7",
+        "publish_seconds": "0.002996311205860602699205028656",
+        "canonical_read_seconds": "0.00004009965289332593825106304308",
+        "decode_merge_seconds": "0.002717771068034756886670364208",
+        "marker_range_seconds": "0.01810038882547605842114993529",
+        "motion_batches.acknowledged": "0.9999075614716213717877611388",
+        "motion_batches.rows_acknowledged": "1225.407746348678129044185617",
+        "motion_batches.splits": "0",
+        "motion_batches.unknown": "0",
+        "compact_guard_reuse.reused_rows": "1225.450822702902569791088926",
+        "compact_guard_reuse.miss_rows": "0.08337955259752264743945276391",
+        "work_tick_items.canonical_requests": "0.002958032908116102791643557035",
+        "work_tick_items.canonical_values": "0.08975781105564799408393418377",
+        "work_tick_roster_stamp.proof": "0.9990756147162137178776113884",
+        "motion_tick_velocity.queued": "12.46173044925124792013311148",
+        "motion_tick_velocity.committed": "12.45978924015529672767609540",
+        "motion_tick_velocity.fallback": "0.001109262340543538546866333888",
+        "motion_tick_velocity.unknown": "0",
+        "motion_cold_velocity.attempts": "0.1198003327787021630615640599",
+        "motion_cold_velocity.inputs": "0.2406174893695692364577555925",
+        "motion_guard_batch_opt.stops_committed": "0.1277500462192641893141061194",
+        "worker_tick_catchup.skipped": "0.1087077093732667775929007210",
+        "compact_guard_reuse.stopped_rows": "0.1268256609354779071917175079",
+        "in_window_success_hz": "18.03579076336425386989951122"
+      },
+      "node-5": {
+        "sample_seconds": "0.02063590872558907123865407536",
+        "motion_batch_seconds": "0.02534057910131108462455303933",
+        "entity_jobs_seconds": "9.694952782616668194737324654E-7",
+        "publish_seconds": "0.002975257843219950490510681214",
+        "canonical_read_seconds": "0.00003618405611075456129091409187",
+        "decode_merge_seconds": "0.002597315850738058127807829834",
+        "marker_range_seconds": "0.01787291948070046758962134409",
+        "motion_batches.acknowledged": "1",
+        "motion_batches.rows_acknowledged": "1199.106170349316952415879710",
+        "motion_batches.splits": "0",
+        "motion_batches.unknown": "0",
+        "compact_guard_reuse.reused_rows": "1199.112588246080498762262767",
+        "compact_guard_reuse.miss_rows": "0.1003942422297607041349592005",
+        "work_tick_items.canonical_requests": "0.003117264142293939671770422664",
+        "work_tick_items.canonical_values": "0.1069038232327862840377739067",
+        "work_tick_roster_stamp.proof": "0.9988997891262491977629045567",
+        "motion_tick_velocity.queued": "12.07939855138901622811038782",
+        "motion_tick_velocity.committed": "12.07848170899422389291280829",
+        "motion_tick_velocity.fallback": "0.001283579352709269276611350509",
+        "motion_tick_velocity.unknown": "0",
+        "motion_cold_velocity.attempts": "0.1036948748510131108462455304",
+        "motion_cold_velocity.inputs": "0.2171082790868249747868341432",
+        "motion_guard_batch_opt.stops_committed": "0.1081874025854955533143852572",
+        "worker_tick_catchup.skipped": "0.09966076831392683597689557165",
+        "compact_guard_reuse.stopped_rows": "0.1070871917117447510772898139",
+        "in_window_success_hz": "18.18414877716218867572025002"
+      },
+      "node-6": {
+        "sample_seconds": "0.02060143102493074792243767313",
+        "motion_batch_seconds": "0.02775588146022952117134942620",
+        "entity_jobs_seconds": "0.000003647289275821131776810447171",
+        "publish_seconds": "0.006324423041155520379897111199",
+        "canonical_read_seconds": "0.00007387600910170162247724574594",
+        "decode_merge_seconds": "0.006001668688167787890779580530",
+        "marker_range_seconds": "0.01428273341907400079145231500",
+        "motion_batches.acknowledged": "0.9999010684606252473288484369",
+        "motion_batches.rows_acknowledged": "1256.572615749901068460625247",
+        "motion_batches.splits": "0",
+        "motion_batches.unknown": "0",
+        "compact_guard_reuse.reused_rows": "1256.672140878512069647803720",
+        "compact_guard_reuse.miss_rows": "0.2383260783537791848041155520",
+        "work_tick_items.canonical_requests": "0.005342303126236644242184408389",
+        "work_tick_items.canonical_values": "0.2504946576968737633557578156",
+        "work_tick_roster_stamp.proof": "0.9970320538187574198654531065",
+        "motion_tick_velocity.queued": "13.81687772061733280569845667",
+        "motion_tick_velocity.committed": "13.81331618519984170953700040",
+        "motion_tick_velocity.fallback": "0.003264740799366838148001582905",
+        "motion_tick_velocity.unknown": "0",
+        "motion_cold_velocity.attempts": "0.2704788286505738029283735655",
+        "motion_cold_velocity.inputs": "0.4648793035219628017411950930",
+        "motion_guard_batch_opt.stops_committed": "0.3421052631578947368421052632",
+        "worker_tick_catchup.skipped": "0.1865848832607835377918480412",
+        "compact_guard_reuse.stopped_rows": "0.3388405223585278986941036803",
+        "in_window_success_hz": "16.85204996976925960780208100"
+      },
+      "node-7": {
+        "sample_seconds": "0.02031122307541048077868449513",
+        "motion_batch_seconds": "0.02746656850850457182184642611",
+        "entity_jobs_seconds": "0.000003562520892734244420410972372",
+        "publish_seconds": "0.006285367898928325631697964802",
+        "canonical_read_seconds": "0.00006535026054468587159571330253",
+        "decode_merge_seconds": "0.005851936200963523743977976600",
+        "marker_range_seconds": "0.01412017652148264674073345787",
+        "motion_batches.acknowledged": "0.9999016812506144921836594239",
+        "motion_batches.rows_acknowledged": "1229.935994494150034411562285",
+        "motion_batches.splits": "0",
+        "motion_batches.unknown": "0",
+        "compact_guard_reuse.reused_rows": "1230.017107462393078360043260",
+        "compact_guard_reuse.miss_rows": "0.2472716547045521580965490119",
+        "work_tick_items.canonical_requests": "0.005604168714973945531412840429",
+        "work_tick_items.canonical_values": "0.2593648608789696195064398781",
+        "work_tick_roster_stamp.proof": "0.9969521187690492576934421394",
+        "motion_tick_velocity.queued": "13.44410579097433880641038246",
+        "motion_tick_velocity.committed": "13.44086127224461704847114345",
+        "motion_tick_velocity.fallback": "0.003637793727263789204601317471",
+        "motion_tick_velocity.unknown": "0",
+        "motion_cold_velocity.attempts": "0.2574968046406449709959689313",
+        "motion_cold_velocity.inputs": "0.4505948284337823222888604857",
+        "motion_guard_batch_opt.stops_committed": "0.3322190541736309114148068037",
+        "worker_tick_catchup.skipped": "0.1792350801297807491888703176",
+        "compact_guard_reuse.stopped_rows": "0.3287778979451381378428866385",
+        "in_window_success_hz": "16.95708367204785643058686729"
+      }
+    },
+    "weighted_mean_per_attempt": {
+      "sample_seconds": "0.02084533209459282144262999058",
+      "motion_batch_seconds": "0.02650667703541564777593549080",
+      "entity_jobs_seconds": "0.000002052793983276275452387484642",
+      "publish_seconds": "0.004630007414800854078942659812",
+      "canonical_read_seconds": "0.00004944658042775517994107332435",
+      "decode_merge_seconds": "0.004356530922214402442952059452",
+      "marker_range_seconds": "0.01624937681056385910083141484",
+      "motion_batches.acknowledged": "0.9999403576157360466642014481",
+      "motion_batches.rows_acknowledged": "1230.306359071010222704662842",
+      "motion_batches.splits": "0",
+      "motion_batches.unknown": "0",
+      "compact_guard_reuse.reused_rows": "1230.374136676487779275464316",
+      "compact_guard_reuse.miss_rows": "0.1554996242529791370939844691",
+      "work_tick_items.canonical_requests": "0.004031825176243245499982107285",
+      "work_tick_items.canonical_values": "0.1643028401703386494578507270",
+      "work_tick_roster_stamp.proof": "0.9982465139026397719275225746",
+      "motion_tick_velocity.queued": "12.98700988870731096346307540",
+      "motion_tick_velocity.committed": "12.98479119201269189937136927",
+      "motion_tick_velocity.fallback": "0.002111340402943948087268736655",
+      "motion_tick_velocity.unknown": "0",
+      "motion_cold_velocity.attempts": "0.1855713143988644090036143285",
+      "motion_cold_velocity.inputs": "0.3418940035546861021316188136",
+      "motion_guard_batch_opt.stops_committed": "0.2256987105316522133288800353",
+      "worker_tick_catchup.skipped": "0.1445254255484117233070509227",
+      "compact_guard_reuse.stopped_rows": "0.2238378681426168692519652166"
+    }
+  },
+  "bot_first_error": "profile temporarily unavailable: Post \"http://127.0.0.1:59708/internal/v3/profile/guarded-velocity\": context deadline exceeded",
+  "storage_timeline": [
+    {
+      "minute": 1,
+      "leader": "capacity-0",
+      "backend_commit_p99_seconds_bucket": [
+        "0.016",
+        "0.032"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ]
+    },
+    {
+      "minute": 2,
+      "leader": "capacity-0",
+      "backend_commit_p99_seconds_bucket": [
+        "0.016",
+        "0.032"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ]
+    },
+    {
+      "minute": 3,
+      "leader": "capacity-0",
+      "backend_commit_p99_seconds_bucket": [
+        "0.016",
+        "0.032"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ]
+    },
+    {
+      "minute": 4,
+      "leader": "capacity-0",
+      "backend_commit_p99_seconds_bucket": [
+        "0.016",
+        "0.032"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ]
+    },
+    {
+      "minute": 5,
+      "leader": "capacity-0",
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ]
+    },
+    {
+      "minute": 6,
+      "leader": "capacity-0",
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ]
+    },
+    {
+      "minute": 7,
+      "leader": "capacity-0",
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ]
+    },
+    {
+      "minute": 8,
+      "leader": "capacity-0",
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.004",
+        "0.008"
+      ]
+    },
+    {
+      "minute": 9,
+      "leader": "capacity-0",
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.004",
+        "0.008"
+      ]
+    },
+    {
+      "minute": 10,
+      "leader": "capacity-0",
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.008",
+        "0.016"
+      ]
+    }
+  ],
+  "sampling_checksums": {
+    "per-minute.json": "510ac6eead0ec790293cc372375db364fd77002c0672578a60aadb129bb76070",
+    "storage-by-minute.json": "fffa20aec520a0ed5752a39c77d519c00f4c69a4950dcd1a1a43db9f2b748acc",
+    "windows-physical-by-minute.json": "6b873857b9b7b82427413cfa8334f431be31c8a9b204eb674706ef2f35e76877",
+    "split-verified.json": "e0f86f2e4530833c4613742dacb24b22bd52976b31072da76cb0e0ff20eb1842"
+  }
+}

@@ -42,3 +42,9 @@ $bundle = (Resolve-Path .).Path
 对冒烟或正式运行增加 `--backend-root 'I:\dwe-native-mmo-backend-<token>'`。用本次独立标识替换 `<token>`。工具只创建 I 盘根上尚未存在的该命名目录，并限制读写 ACL。启动前确认 C 与 I 属于不同 Windows DiskNumber，均为本地可写 NVMe 上的 NTFS。两个测试根目录分别只授权当前账户，同时检查重解析点与实际文件归属。完成后工具核对原投票成员的数据库及 WAL，并在证据中记录清理的临时目录。
 
 离线 `verify` 增加 `--separate-backend`。结果标记为独立 I 盘 backend 实验，同时保留三投票的实际同步写和原验收检查。没有 `--backend-root` 时沿用原有单盘运行路径。分盘代码只完成本机工具回归，Windows 冒烟与正式数据待实测。
+
+## 10,000 玩家正式档
+
+使用 `--mode formal-10k` 执行和核验同一档。总实体数为 100,000，移动玩家和观察者各 10,000。八个 Worker 仍以 20 Hz 运行，经过 600 秒、120 个五秒时隙，应各完成 1,200,000 次输入和观察。每 Worker 的最低 Tick 成功率为 18 Hz，启动偏差最多 250 ms，并要求所有轮次完成、无应用或 Tick 错误。三个 etcd 投票成员、同步 WAL、30 秒保留和 1,500 条 compaction batch 沿用原正式组。
+
+`run` 可选 `--backend-root`。在 I 盘对照中，`verify` 同时指定 `--separate-backend`。每档使用新的测试目录。旧 `formal` 继续验证各 5,000 个移动者和观察者，`smoke` 保留原小负载。计划已通过离线对照与测试，10,000 玩家容量结果待实测。

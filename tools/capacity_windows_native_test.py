@@ -25,18 +25,37 @@ class WindowsNativeCapacityTest(unittest.TestCase):
         )
         self.assertIn("mmo-20hz-2", json.loads(result.stdout)["arms"])
 
-    def test_formal_offer_matches_archived_3075f41_offer_except_paths(self):
-        name, arm = native.plan("formal", ROOT)
-        self.assertEqual(name, "mmo-20hz-8")
-        for flag in ("--output", "--etcd-wal-root"):
-            arm["argv"][arm["argv"].index(flag) + 1] = "<native>"
-        canonical = json.dumps(arm, sort_keys=True, separators=(",", ":")).encode()
-        self.assertEqual(hashlib.sha256(canonical).hexdigest(),
-                         "211a7746a3b4bb8e877a8ed0c0eabfc50d964bebd65fd3daec29bfc6555c1788")
+    def test_original_offers_match_their_archives_except_paths(self):
+        for mode, name, expected in (
+            ("formal", "mmo-20hz-8", "211a7746a3b4bb8e877a8ed0c0eabfc50d964bebd65fd3daec29bfc6555c1788"),
+            ("smoke", "mmo-20hz-2", "1f450d844e14c77e61c887407bb26ccda0dfd1a8ed2f007c1ec25e89f871e1ee"),
+        ):
+            planned_name, arm = native.plan(mode, ROOT)
+            self.assertEqual(planned_name, name)
+            for flag in ("--output", "--etcd-wal-root"):
+                arm["argv"][arm["argv"].index(flag) + 1] = "<native>"
+            canonical = json.dumps(arm, sort_keys=True, separators=(",", ":")).encode()
+            self.assertEqual(hashlib.sha256(canonical).hexdigest(), expected)
 
-    def test_both_offers_reach_same_capacity_entry_with_prebuilt_exes(self):
-        for mode, workers, entities, duration, compaction in (
-                ("formal", 8, 100000, "600s", 1500), ("smoke", 2, 128, "15s", None)):
+    def test_formal_10k_only_increases_movers_and_observers(self):
+        name, original = native.plan("formal", ROOT)
+        scaled_name, scaled = native.plan("formal-10k", ROOT)
+        self.assertEqual(scaled_name, name)
+        for flag in ("--movers", "--observers"):
+            original["argv"][original["argv"].index(flag) + 1] = "10000"
+        self.assertEqual(scaled, original)
+        counts = dict(zip(scaled["argv"], scaled["argv"][1:]))
+        rounds = len(range(0, scaled["duration_seconds"], scaled["round_seconds"]))
+        self.assertEqual(rounds, 120)
+        self.assertEqual(rounds * int(counts["--movers"]), 1_200_000)
+        self.assertEqual(rounds * int(counts["--observers"]), 1_200_000)
+
+    def test_all_offers_reach_same_capacity_entry_with_prebuilt_exes(self):
+        for mode, workers, entities, actors, duration, compaction, split in (
+                ("formal", 8, 100000, 5000, "600s", 1500, False),
+                ("formal-10k", 8, 100000, 10000, "600s", 1500, False),
+                ("formal-10k", 8, 100000, 10000, "600s", 1500, True),
+                ("smoke", 2, 128, 16, "15s", None, False)):
             with tempfile.TemporaryDirectory() as directory, patch.object(capacity, "run_case") as run_case:
                 root = Path(directory)
                 name, arm = native.plan(mode, root)
@@ -45,14 +64,33 @@ class WindowsNativeCapacityTest(unittest.TestCase):
                 for binary in binaries.values():
                     binary.touch()
                 inspector = object()
+                backend = None
+                if split:
+                    backend = root / "backend"
+                    backend.mkdir()
                 with patch.object(capacity.subprocess, "run") as compiler:
-                    capacity.main(arm["argv"], prebuilt_binaries=binaries, on_etcd_ready=inspector)
+                    capacity.main(arm["argv"], prebuilt_binaries=binaries, on_etcd_ready=inspector,
+                                  etcd_backend_root=backend)
                     compiler.assert_not_called()
                 args, scenario, count, used = run_case.call_args.args
                 self.assertEqual((scenario, count, args.entities, args.duration), ("mmo", workers, entities, duration))
+                self.assertEqual((args.movers, args.observers), (actors, actors))
                 self.assertEqual((args.etcd_members, args.etcd_compaction_batch_limit), (3, compaction))
                 self.assertEqual(used, {key: str(path.resolve()) for key, path in binaries.items()})
                 self.assertIs(run_case.call_args.kwargs["on_etcd_ready"], inspector)
+                self.assertEqual(run_case.call_args.kwargs.get("etcd_backend_root"), backend.resolve() if split else None)
+
+    def test_formal_10k_evidence_cannot_use_the_original_offer(self):
+        name, prior = native.plan("formal", ROOT)
+        _, expected = native.plan("formal-10k", ROOT)
+        wal_root = str(ROOT / name / "wal-root")
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            native.write(output / "launch-environment.json", {"backend_root": str(ROOT / name / "backend-root")})
+            for split in (False, True):
+                with self.assertRaisesRegex(ValueError, "differs from the offer"):
+                    native.check_native_storage(output, prior["argv"], expected["argv"], {"wal_root": wal_root},
+                                                {}, {}, separate_backend=split)
 
     def test_executable_pin_rejects_linux_or_stale_revision(self):
         with tempfile.TemporaryDirectory() as directory:

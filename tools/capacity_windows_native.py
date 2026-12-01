@@ -32,6 +32,7 @@ import workload_schedule as schedules
 
 
 COMMIT = "3075f41c2a55ff8ecba3bd097628f90b18744fa8"
+MODES = ("smoke", "formal", "formal-10k")
 FIXTURE = "single-native-windows-amd64-ntfs"
 SPLIT_FIXTURE = "single-native-windows-amd64-ntfs-backend-i-wal-c"
 ETCD_ZIP = "etcd-v3.7.1-windows-amd64.zip"
@@ -58,6 +59,7 @@ def write(path, payload):
 
 
 def plan(mode, output):
+    wal.require(mode in MODES, "unknown Windows MMO capacity mode")
     parser = argparse.ArgumentParser()
     scaling.offer_arguments(parser)
     options = """
@@ -82,6 +84,8 @@ def plan(mode, output):
         settings.mmo_movers = settings.mmo_observers = 16
         settings.mmo_parallelism = 4
         settings.etcd_compaction_batch_limit = None
+    elif mode == "formal-10k":
+        settings.mmo_movers = settings.mmo_observers = 10_000
     name, arm = next(iter(scaling.make_plan(settings, offers)["arms"].items()))
     argv = arm["argv"]
     argv[argv.index("--output") + 1] = str(output / name / "capacity")
@@ -463,7 +467,7 @@ def main():
     for action in ("plan", "run", "verify"):
         sub = actions.add_parser(action)
         sub.add_argument("--output", required=True, type=Path)
-        sub.add_argument("--mode", choices=("smoke", "formal"), default="smoke")
+        sub.add_argument("--mode", choices=MODES, default="smoke")
         if action == "run":
             for executable in ("worldd", "bot", "etcd-zip"):
                 sub.add_argument(f"--{executable}", required=True, type=Path)

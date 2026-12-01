@@ -107,8 +107,9 @@ def is_standard_cross_10k(args):
 
 def is_fixed_walk_100k_batch_trial(args):
     return (args.scenarios == ["mmo"] and args.workers == [8] and args.etcd_members == 3 and
-            args.entities == 100_000 and args.observers == args.movers == 5_000 and args.mmo_distribution == "walk" and
-            args.batch_aoi and args.sticky_motion_page_wire_v2 and args.tick_hz == 20 and args.duration == "600s" and
+            args.entities == 100_000 and args.observers == args.movers and args.movers in (5_000, 10_000) and
+            args.mmo_distribution == "walk" and args.batch_aoi and
+            args.sticky_motion_page_wire_v2 and args.tick_hz == 20 and args.duration == "600s" and
             args.round_interval == "5s" and args.etcd_retention_seconds == 30 and args.etcd_wal_root is not None and
             args.etcd_compaction_batch_limit is not None and args.etcd_compaction_sleep_ms is None)
 

@@ -369,5 +369,31 @@
   "formal_entities": {
     "requested": 100000,
     "spawned": 100000
+  },
+  "guarded_route_reads": {
+    "windows_controller_then_worker_scrape": {
+      "node-0": {
+        "2xx": 433920
+      },
+      "node-1": {},
+      "node-2": {},
+      "node-3": {},
+      "node-4": {},
+      "node-5": {},
+      "node-6": {},
+      "node-7": {}
+    },
+    "independent_local_mac_scrape": {
+      "node-0": {
+        "2xx": 433920
+      },
+      "node-2": {},
+      "node-3": {},
+      "node-4": {},
+      "node-5": {},
+      "node-7": {}
+    },
+    "fixed_contiguous_mover_prediction_8192_slots": 433920,
+    "fixed_contiguous_mover_prediction_16384_slots": 0
   }
 }

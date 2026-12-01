@@ -12,7 +12,7 @@ import (
 
 const (
 	ownerHintSlots       = 1024
-	stickyGuardHintSlots = 8192
+	stickyGuardHintSlots = 16 * 1024
 	ownerHintAge         = time.Second
 	guardedStickyHintAge = 30 * time.Second
 )

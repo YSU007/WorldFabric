@@ -2462,3 +2462,18 @@
 | Next Phase | 普通卷验证减少页负载的有界固定步重放 |
 
 [容量实测](../benchmark/phase-9-durable-mmo-100k.md#普通卷及-nocow-卷的-io-诊断)
+
+## Phase 9 十万实体 MMO 的 V5 相对运动页
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 相对步数与绝对坐标的混合页、固定和备用独立命名空间 |
+| Code Changes | 本地研究分支 `research/durable-mmo-relative-pages`，构建 `b7138b0` |
+| Architecture Decisions | 限定原固定步长和基行证明，原围栏、热命令回执和同步页事务保持 |
+| Test Results | 全库短竞态、Go vet、fuzz、工具测试和三投票迁移、确认丢失与快照恢复通过 |
+| Benchmark Results | 120/120，输入和观察各 600,000 次，应用与 Tick 错误均零。平均页编码减少 37.122970%。44 轮超时，最慢 12.896253 Hz。已用两种方式验证 |
+| Known Limitations | 读取按基行重新重放，每 Tick 的工作随步数增加 |
+| Risks | 存储减写需要与热读重放 CPU 共同评估 |
+| Next Phase | 验证有界重放前缀缓存 |
+
+[容量实测](../benchmark/phase-9-durable-mmo-100k.md#v5-相对运动页)

@@ -31,7 +31,7 @@ import windows_storage_placement as placement
 import workload_schedule as schedules
 
 
-COMMIT = "fec3fb7533179f7cddeeb256045b254d5457220e"
+COMMIT = "289f08f5c149b8b18acdd022d80cafbfab4c86f0"
 MODES = ("smoke", "formal", "formal-10k")
 FIXTURE = "single-native-windows-amd64-ntfs"
 SPLIT_FIXTURE = "single-native-windows-amd64-ntfs-backend-i-wal-c"

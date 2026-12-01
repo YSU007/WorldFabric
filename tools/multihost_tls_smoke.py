@@ -210,17 +210,20 @@ def write_marker(path, nonce):
 
 
 def gateway_fault(bridge, roles, mesh, stores, output, *, observe=None, arm_timeout=35,
-                  source_name="west", successor_name="spare-west", group=()):
+                  source_name="west", successor_name="spare-west", group=(), gateway_name="gateway"):
     source, standby = roles[source_name], roles[successor_name]
+    gateway = roles[gateway_name]
     require(not group or (source_name in group and successor_name not in group),
             "fault group must contain the source and leave the standby available")
+    require(gateway.container_config == "/etc/dwe/gateway" and gateway_name not in group,
+            "the continuing session requires a surviving Gateway")
     source_url, standby_url = f"https://{source.alias}:8443", f"https://{standby.alias}:8443"
     directory = output / "gateway-fault"
     argv = bridge.audit_command(
         "python3", "-B", "/tools/gateway_recovery_acceptance.py", "--execute-remote", "--mesh", "/audit/mesh.json",
         "--test-world", mesh["world"], "--output", "/evidence/gateway-fault", "--worldctl", "/fixture/bin/worldctl",
         "--store", ",".join(stores), "--store-ca-file", "/audit/store-ca.pem", "--store-cert-file", "/audit/store-client.pem",
-        "--store-key-file", "/audit/store-client.key", "--gateway", f"https://{roles['gateway'].alias}:8443",
+        "--store-key-file", "/audit/store-client.key", "--gateway", f"https://{gateway.alias}:8443",
         "--join-token-file", "/audit/join-token", "--source", source.name, "--source-endpoint", source_url,
         "--successor", standby.name, "--successor-endpoint", standby_url, "--arm-timeout", str(arm_timeout), "--recovery-timeout", "30",
         "--request-timeout", "4",

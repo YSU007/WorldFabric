@@ -35,6 +35,7 @@ HOST_FAULT_GROUPS = {
     "b": ("etcd-b", "middle", "spare-west"),
     "c": ("etcd-c", "east", "spare-middle"),
 }
+HOST_GROUP_GATEWAYS = {group: f"gateway-{group}" for group in HOST_FAULT_GROUPS}
 _GROUP_CELLS = ("west", "middle", "east")
 
 _HOSTS = (
@@ -196,7 +197,8 @@ def _configure_load(mesh: dict, side: int) -> None:
     )
 
 
-def _stage_host_group_roles(assets: Path, scratch: Path, subnet: IPv4Network, tag: str) -> tuple[Role, ...]:
+def _stage_host_group_roles(assets: Path, scratch: Path, subnet: IPv4Network, tag: str, *,
+                            gateway_per_group: bool) -> tuple[Role, ...]:
     stores = tuple(_stage_role(assets, scratch, name, kind, binary, subnet, offset, tag)
                    for name, offset, kind, binary in _HOSTS if kind == "etcd")
     workers = []
@@ -207,9 +209,16 @@ def _stage_host_group_roles(assets: Path, scratch: Path, subnet: IPv4Network, ta
                      "DWE_ADVERTISE": f"https://{name}.dwe.example:8443", "DWE_OPS_LISTEN": f"{address}:9443"}
         workers.append(_stage_role(assets, scratch, name, "worker", "worldd", subnet, offset, tag,
                                    example_name="west", overrides=overrides))
-    gateways = {"DWE_WORLD_ENDPOINTS": ",".join(f"https://{name}.dwe.example:8443" for name in _GROUP_CELLS)}
-    gateway = _stage_role(assets, scratch, "gateway", "gateway", "gatewayd", subnet, 31, tag, overrides=gateways)
-    return (*stores, *workers, gateway)
+    gateway_names = tuple(HOST_GROUP_GATEWAYS.values()) if gateway_per_group else ("gateway",)
+    gateways = []
+    for i, name in enumerate(gateway_names):
+        offset = 31 + i
+        ingress = (*_GROUP_CELLS[i:], *_GROUP_CELLS[:i])
+        overrides = {"DWE_LISTEN": f"{subnet[offset]}:8443", "DWE_OPS_LISTEN": f"{subnet[offset]}:9443",
+                     "DWE_WORLD_ENDPOINTS": ",".join(f"https://{node}.dwe.example:8443" for node in ingress)}
+        gateways.append(_stage_role(assets, scratch, name, "gateway", "gatewayd", subnet, offset, tag,
+                                    example_name="gateway", overrides=overrides))
+    return (*stores, *workers, *gateways)
 
 
 def _configure_host_groups(mesh: dict) -> None:
@@ -226,12 +235,14 @@ def _configure_host_groups(mesh: dict) -> None:
 
 def stage(source: Path, scratch: Path, subnet: IPv4Network, tag: str, *,
           world: str | None = None, load_world_size: int | None = None,
-          host_fault_groups: bool = False) -> tuple[dict, tuple[Role, ...]]:
+          host_fault_groups: bool = False, gateway_per_group: bool = False) -> tuple[dict, tuple[Role, ...]]:
     """Generate disposable role credentials and one of the supported test topologies."""
     if not isinstance(subnet, IPv4Network) or subnet.prefixlen != 24:
         raise ValueError("fixture requires an IPv4 /24")
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", tag):
         raise ValueError("invalid fixture tag")
+    if gateway_per_group and not host_fault_groups:
+        raise ValueError("grouped Gateway roles require the host-fault topology")
 
     if world is None:
         world = tag
@@ -253,7 +264,7 @@ def stage(source: Path, scratch: Path, subnet: IPv4Network, tag: str, *,
     scratch = scratch.resolve()
     scratch.mkdir(mode=0o700, parents=True, exist_ok=True)
     if host_fault_groups:
-        roles = _stage_host_group_roles(assets, scratch, subnet, tag)
+        roles = _stage_host_group_roles(assets, scratch, subnet, tag, gateway_per_group=gateway_per_group)
     else:
         roles = tuple(
             _stage_role(assets, scratch, name, kind, binary, subnet, offset, tag)

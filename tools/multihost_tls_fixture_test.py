@@ -8,7 +8,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from multihost_tls_fixture import stage
+from multihost_tls_fixture import HOST_FAULT_GROUPS, HOST_GROUP_GATEWAYS, stage
 
 
 @unittest.skipUnless(shutil.which("openssl"), "requires openssl")
@@ -117,6 +117,39 @@ class MultihostTLSFixtureTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "load world size"):
                 stage(source, root / "invalid", subnet, "dwe-invalid", load_world_size=0)
             self.assertFalse((root / "invalid").exists())
+
+    def test_gateway_per_group_has_its_own_tls_name_and_primary_ingress(self):
+        source = Path(__file__).resolve().parents[1]
+        subnet = IPv4Network("172.29.194.0/24")
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with self.assertRaisesRegex(ValueError, "host-fault topology"):
+                stage(source, root / "invalid", subnet, "dwe-invalid", gateway_per_group=True)
+            self.assertFalse((root / "invalid").exists())
+
+            _, roles = stage(source, root / "grouped", subnet, "dwe-grouped", host_fault_groups=True,
+                             gateway_per_group=True)
+            gateways = {role.name: role for role in roles if role.container_config == "/etc/dwe/gateway"}
+            self.assertCountEqual(gateways, HOST_GROUP_GATEWAYS.values())
+            self.assertEqual(len(roles), len({role.address for role in roles}))
+            audit = root / "grouped/audit"
+            expected = {f"https://{names[1]}.dwe.example:8443" for names in HOST_FAULT_GROUPS.values()}
+            for offset, (group, name) in enumerate(HOST_GROUP_GATEWAYS.items(), start=31):
+                role = gateways[name]
+                self.assertEqual(role.address, str(subnet[offset]))
+                self.assertEqual(role.argv[0], "/usr/local/bin/gatewayd")
+                argv = dict(zip(role.argv[1::2], role.argv[2::2], strict=True))
+                self.assertEqual(argv["-listen"], f"{role.address}:8443")
+                self.assertEqual(argv["-ops-listen"], f"{role.address}:9443")
+                actual = argv["-worlds"].split(",")
+                self.assertCountEqual(actual, expected)
+                self.assertEqual(actual[0], f"https://{HOST_FAULT_GROUPS[group][1]}.dwe.example:8443")
+                self.assertEqual((role.config_dir / "join-token").read_bytes(), (audit / "join-token").read_bytes())
+                leaf = role.config_dir / "tls/server.crt"
+                self.verify(leaf, audit / "http-ca.pem", "-purpose", "sslserver", "-verify_hostname", role.alias)
+                self.verify(leaf, audit / "http-ca.pem", "-purpose", "sslserver", "-verify_ip", role.address, valid=False)
+                alternate = next(other.alias for other in gateways.values() if other.name != name)
+                self.verify(leaf, audit / "http-ca.pem", "-purpose", "sslserver", "-verify_hostname", alternate, valid=False)
 
     def test_restored_world_uses_a_separate_network_and_trust(self):
         source = Path(__file__).resolve().parents[1]

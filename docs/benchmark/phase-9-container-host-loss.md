@@ -25,6 +25,21 @@ done
 
 入口在验收中保持运行。复核报告中的恢复上界从故障许可开始计量，包含故障动作及探测间隔。 [部署及取件说明](../../deployments/ha/multi-host/README.md) · [验收入口](../../tools/container_host_loss.py)
 
+## Gateway 与故障组一起下线
+
+启用每组一个 Gateway 的模式时，各入口具有独立容器、侦听地址和 DNS 证书身份，沿用测试世界的加入凭据。每轮先分别在待下线入口和选定的存活入口建立会话。待下线入口确认输入后，从三个投票端点核对持久回执。故障动作同时停止该组 Gateway、etcd Leader、活动 Worker 和错位备用 Worker。选定的存活入口继续原会话，故障组入口的 HTTPS 连接无法建立。
+
+接管完成后，通过两个存活 Gateway 分别建立新会话并向接管 Cell 提交输入。验收经每个存活投票端点独立核对精确回执键、集群身份、权威节点和修订，并复查失效入口故障前的输入回执。报告分别记录两个入口的原会话和故障后的新会话。该试验的故障域由单宿主的私有 Docker 网桥模拟，停机 Gateway 上的会话没有参与接续。物理整机下线和客户端入口切换需在目标环境验证。
+
+```sh
+python3 -B tools/container_host_loss.py --gateway-per-group \
+  --etcd-bin-dir "$etcd_bin_dir" --output "$evidence"
+
+for group in a b c; do
+  python3 -B tools/verify_gateway_recovery.py "$evidence/$group/gateway-fault"
+done
+```
+
 ## 本机实测
 
 本机 OrbStack 的 Docker Linux arm64 环境在干净的 `de45d37` 上完成三组验收。每组故障前均确认待停投票成员是原集群 Leader，故障后从原集群的存活成员观察到新 Leader。三组分别使用不同集群身份。

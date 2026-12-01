@@ -2,6 +2,7 @@
 """Audit the TLS roles on the disposable local multi-host test bridge."""
 
 import argparse
+from io import StringIO
 import json
 from pathlib import Path
 import re
@@ -12,10 +13,13 @@ import tempfile
 import time
 from urllib.error import URLError
 from urllib.parse import urlsplit
+from uuid import uuid4
 
-from gateway_recovery_acceptance import read_private, verify_gateway_scope
+from gateway_recovery_acceptance import Client, ZERO, read_private, timed_probe, verify_gateway_scope
+from multihost_tls_fixture import HOST_FAULT_GROUPS, HOST_GROUP_GATEWAYS
 from remote_acceptance import (
-    StoreAudit, Worker, base_url, endpoint_ips, positive_int, proxyless_env, request, verify_metrics_identity, witness,
+    StoreAudit, Worker, base_url, cell_center, endpoint_ips, positive_int, proxyless_env, request,
+    verify_metrics_identity, witness,
 )
 
 
@@ -278,15 +282,63 @@ def mesh_probe():
             "absent_client_certificate": client_auth, "wrong_hostname_rejected": san_rejected, "witness": handoff}
 
 
+def gateway_input(role, cell):
+    endpoint = origin(role)
+    mesh = json.loads(read_private(AUDIT / "mesh.json", 1 << 20))
+    join_token = read_private(AUDIT / "join-token", 4096).decode().strip()
+    assignments = {row["cell"]: row for row in mesh["assignments"]}
+    if (not join_token or any(char.isspace() for char in join_token)
+            or set(assignments) != {roles[1] for roles in HOST_FAULT_GROUPS.values()}):
+        raise ProbeError("expected the isolated three-group Gateway fixture")
+    scope = wait_for("authenticated Gateway ingress", lambda deadline: verify_gateway_scope(
+        endpoint, join_token, mesh, min(2, remaining(deadline))), duration=8)
+    nonce = uuid4().hex
+    position = cell_center(assignments[cell]["bounds"])
+    reply = json.loads(request(endpoint, "/v1/join", join_token,
+                               {"name": "host-loss-" + nonce[:12], "position": position}, limit=4096, timeout=4))
+    entity, session = reply["entity"], reply["token"]
+    if not uint64(entity) or not isinstance(session, str) or len(session) != 43:
+        raise ProbeError("Gateway did not issue an independent test session")
+    joined = time.monotonic_ns()
+    client = Client(endpoint, session, entity)
+    inputs = [nonce + "-walk", nonce + "-hold"]
+    client.input(inputs[0], {"X": 1, "Y": 0}, 4)
+    client.input(inputs[1], ZERO, 4)
+    return {"endpoint": endpoint, "scope": scope, "entity": entity, "cell": cell, "input_ids": inputs,
+            "joined_monotonic_ns": joined, "input_ack_monotonic_ns": time.monotonic_ns()}
+
+
+def gateway_offline(role):
+    endpoint = origin(role)
+    with StringIO() as samples:
+        status, _ = timed_probe(lambda: request(endpoint, "/healthz", limit=4096, timeout=2), "gateway_health", samples)
+        if status != "transport_unavailable":
+            raise ProbeError("killed Gateway still accepted a transport connection")
+        return {"endpoint": endpoint, **json.loads(samples.getvalue())}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="mode", required=True)
     stores = modes.add_parser("quorum", help="identify the live leader and check all specified etcd voters")
     stores.add_argument("--stores", type=parse_stores, required=True)
     modes.add_parser("mesh", help="verify all native HTTPS roles and an exact cross-Cell receipt")
+    gateway_input_cli = modes.add_parser("gateway-input", help="create an independent session and submit two inputs")
+    gateway_input_cli.add_argument("--gateway", choices=tuple(HOST_GROUP_GATEWAYS.values()), required=True)
+    gateway_input_cli.add_argument("--cell", choices=tuple(roles[1] for roles in HOST_FAULT_GROUPS.values()), required=True)
+    gateway_offline_cli = modes.add_parser("gateway-offline", help="require transport loss of a stopped Gateway")
+    gateway_offline_cli.add_argument("--gateway", choices=tuple(HOST_GROUP_GATEWAYS.values()), required=True)
     args = parser.parse_args(argv)
     try:
-        result = quorum(args.stores) if args.mode == "quorum" else mesh_probe()
+        match args.mode:
+            case "quorum":
+                result = quorum(args.stores)
+            case "mesh":
+                result = mesh_probe()
+            case "gateway-input":
+                result = gateway_input(args.gateway, args.cell)
+            case "gateway-offline":
+                result = gateway_offline(args.gateway)
     except (OSError, URLError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as error:
         # Do not retain exception strings from network or file decoders.
         parser.exit(1, f"TLS fixture {args.mode} audit failed ({diagnostic(error)})\n")

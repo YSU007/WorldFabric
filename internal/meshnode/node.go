@@ -4,6 +4,7 @@ package meshnode
 import (
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -63,6 +64,7 @@ type Node struct {
 	load              loadCounters
 	store             *authority.Store
 	leaderReadStore   *authoritykv.Etcd
+	nativeKVStore     *authoritykv.Etcd
 	chunkCache        *chunkCache
 	membership        *leaseMembership
 	workIndex         *authority.WorkIndex
@@ -84,11 +86,22 @@ func New(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint
 // NewWithAuthorityClient keeps storage-only credentials out of peer requests.
 // A nil authority client preserves the shared-client deployment behavior.
 func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint, directoryURL string, client, authorityClient *http.Client) (*Node, error) {
+	return NewWithAuthorityClientTLS(ctx, config, id, endpoint, directoryURL, client, authorityClient, nil)
+}
+
+// NewWithAuthorityClientTLS shares authority-only TLS settings with the
+// optional native KV transport, even when HTTP tracing wraps the transport.
+func NewWithAuthorityClientTLS(ctx context.Context, config mesh.Config, id foundation.NodeID, endpoint, directoryURL string,
+	client, authorityClient *http.Client, authorityTLS *tls.Config,
+) (*Node, error) {
 	if _, err := config.Layout(); err != nil {
 		return nil, err
 	}
 	if !mesh.ValidEndpoint(endpoint) {
 		return nil, world.ErrConfig
+	}
+	if config.EtcdNativeKV && len(config.StoreEndpoints) == 0 {
+		return nil, fmt.Errorf("%w: etcd_native_kv requires an authority store", ErrPersistentMode)
 	}
 	if config.StickyMotionPages && len(config.StoreEndpoints) == 0 {
 		return nil, fmt.Errorf("%w: sticky_motion_pages requires an authority store", ErrPersistentMode)
@@ -145,16 +158,33 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 	if client == nil {
 		client = mesh.NewHTTPClient()
 	}
+	if config.EtcdNativeKV && authorityTLS == nil && authorityClient != nil {
+		if transport, ok := authorityClient.Transport.(*http.Transport); ok {
+			authorityTLS = transport.TLSClientConfig
+		}
+	}
 	if authorityClient == nil {
+		// Shared HTTP transport settings do not imply an authority-only TLS policy.
 		authorityClient = client
 	}
 	var kv *authoritykv.Etcd
 	var store *authority.Store
+	nativeAttached := false
 	if len(config.StoreEndpoints) > 0 {
 		var err error
 		kv, err = authoritykv.NewEtcd(config.StoreEndpoints, authorityClient)
 		if err != nil {
 			return nil, err
+		}
+		if config.EtcdNativeKV {
+			if err := kv.EnableNativeKV(authorityTLS); err != nil {
+				return nil, err
+			}
+			defer func() {
+				if !nativeAttached {
+					_ = kv.CloseNativeKV()
+				}
+			}()
 		}
 		if config.EtcdLeaderReadPreference {
 			if err := kv.ValidateLeaderReadPreference(); err != nil {
@@ -296,11 +326,18 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 		if config.StickyMotionAckRosterStamp && node.workIndex != nil {
 			node.workIndex.EnableRosterWriteAcknowledgements()
 		}
+		if config.StickyMotionColdStopProof && node.workIndex != nil {
+			node.workIndex.EnableColdVelocityStopProof()
+		}
 		if config.StickyMotionShardedColdRoster && node.workIndex != nil {
 			node.workIndex.EnableShardedColdRoster()
 		}
 		if err := node.attach(ctx, kv); err != nil {
 			return nil, err
+		}
+		if kv.NativeKVEnabled() {
+			node.nativeKVStore = kv
+			nativeAttached = true
 		}
 		return node, nil
 	}
@@ -343,7 +380,11 @@ func (n *Node) Close(ctx context.Context) error {
 	}
 	n.flushSupplierReleases(ctx)
 	if n.store != nil {
-		return n.store.Detach(ctx, n.identity())
+		err := n.store.Detach(ctx, n.identity())
+		if n.nativeKVStore != nil {
+			err = errors.Join(err, n.nativeKVStore.CloseNativeKV())
+		}
+		return err
 	}
 	return n.directory.Unregister(ctx, n.identity())
 }

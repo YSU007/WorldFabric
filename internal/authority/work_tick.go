@@ -31,6 +31,7 @@ type WorkTickTopology struct {
 	compactGuardReuse    bool
 	compactGuardRebase   bool
 	compactGuardSample   compactGuardSample
+	coldStops            *coldVelocityStopSample
 	rosterAck            *rosterWriteCursor
 	scalarColdCell       foundation.CellID
 }
@@ -90,6 +91,7 @@ type WorkTickSampleStats struct {
 	CompactGuardReuseAttempts    int
 	CompactGuardReuseRows        int
 	CompactGuardReuseRebasedRows int
+	CompactGuardReuseStoppedRows int
 	CompactGuardReuseMissRows    int
 	CompactGuardReuseFullSamples int
 
@@ -295,6 +297,11 @@ func (p *WorkTickTopology) Topology(ctx context.Context, withMotion bool) (Topol
 		if err == nil {
 			writer.compactGuardSample = p.compactGuardSample
 			writer.rosterAck = p.rosterAck
+			if p.coldStops != nil && p.rosterAck != nil {
+				if _, scoped := p.store.motionPages.revisions.(authoritykv.ClusterRevisionStore); scoped {
+					writer.coldStops = p.coldStops.forWriter()
+				}
+			}
 			if p.hinted != nil {
 				writer.hinted = p.hinted
 				writer.hintFloor = p.revision

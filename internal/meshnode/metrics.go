@@ -98,6 +98,10 @@ func (n *Node) WriteMetrics(out io.Writer) {
 			const mode = "dwe_world_motion_cold_guard_rebase_enabled"
 			io.WriteString(out, "# HELP "+mode+" Whether this Worker can rebase cached bases after confirmed cold velocity writes.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
 		}
+		if n.config.StickyMotionColdStopProof {
+			const mode = "dwe_world_motion_cold_stop_proof_enabled"
+			io.WriteString(out, "# HELP "+mode+" Whether this Worker can use confirmed Stop witnesses for cold velocity CAS.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+		}
 		if n.config.StickyMotionAckRosterStamp && n.workIndex != nil {
 			const mode = "dwe_world_work_roster_ack_enabled"
 			const outcomes = "dwe_world_work_tick_roster_ack_total"
@@ -136,6 +140,11 @@ func (n *Node) WriteMetrics(out io.Writer) {
 			active = 1
 		}
 		fmt.Fprintf(out, "# HELP dwe_world_etcd_leader_write_hint_active Whether an opted-in Worker has a current etcd leader write hint.\n# TYPE dwe_world_etcd_leader_write_hint_active gauge\ndwe_world_etcd_leader_write_hint_active %d\n", active)
+	}
+	if n.nativeKVStore != nil {
+		exactReads, writes := n.nativeKVStore.NativeKVRequests()
+		fmt.Fprint(out, "# HELP dwe_world_etcd_native_kv_enabled Whether the Worker uses native etcd KV RPCs for exact reads and write transactions.\n# TYPE dwe_world_etcd_native_kv_enabled gauge\ndwe_world_etcd_native_kv_enabled 1\n")
+		fmt.Fprintf(out, "# HELP dwe_world_etcd_native_kv_requests_total Transactions dispatched to the native etcd KV stub.\n# TYPE dwe_world_etcd_native_kv_requests_total counter\ndwe_world_etcd_native_kv_requests_total{operation=\"exact_read\"} %d\ndwe_world_etcd_native_kv_requests_total{operation=\"write\"} %d\n", exactReads, writes)
 	}
 	c.writeTickStageMetrics(out)
 	if n.config.RevisionedWorkIndex {

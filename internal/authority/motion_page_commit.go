@@ -168,6 +168,12 @@ func (w *MotionWriter) commitCompactMotion(ctx context.Context, records []Record
 func (w *MotionWriter) commitCompactTransaction(ctx context.Context, checks []authoritykv.Check,
 	writes []authoritykv.Write, roster *rosterWriteCursor,
 ) (int64, error) {
+	return w.commitCompactTransactionForCluster(ctx, checks, writes, roster, 0)
+}
+
+func (w *MotionWriter) commitCompactTransactionForCluster(ctx context.Context, checks []authoritykv.Check,
+	writes []authoritykv.Write, roster *rosterWriteCursor, cluster uint64,
+) (int64, error) {
 	store := w.store
 	encodedBytes := 0
 	floor := store.placementWriteFence.Revision
@@ -210,8 +216,21 @@ func (w *MotionWriter) commitCompactTransaction(ctx context.Context, checks []au
 		// direct physical base mutation with its own guard write.
 		backend = store.motionPages.revisions
 	}
+	if cluster != 0 {
+		scoped, ok := backend.(authoritykv.ClusterRevisionStore)
+		if !ok {
+			return 0, authoritykv.ErrInvalid
+		}
+		backend = clusterMotionRevisionStore{Store: backend, scoped: scoped, cluster: cluster}
+	}
 	applied, revision, err := store.transactAuthorityUsing(ctx, backend, checks, nil, writes, true)
 	if err != nil {
+		if cluster != 0 && errors.Is(err, authoritykv.ErrClusterChanged) {
+			if w.compactLineage != nil {
+				err = errors.Join(err, w.compactLineage.reject())
+			}
+			return 0, errors.Join(authoritykv.ErrResultUnknown, err)
+		}
 		if applied || revision != 0 {
 			return 0, errors.Join(authoritykv.ErrResultUnknown, err)
 		}
@@ -227,6 +246,18 @@ func (w *MotionWriter) commitCompactTransaction(ctx context.Context, checks []au
 		return 0, authoritykv.ErrResultUnknown
 	}
 	return revision, nil
+}
+
+type clusterMotionRevisionStore struct {
+	authoritykv.Store
+	scoped  authoritykv.ClusterRevisionStore
+	cluster uint64
+}
+
+func (s clusterMotionRevisionStore) TransactRevision(ctx context.Context, checks []authoritykv.Check,
+	writes []authoritykv.Write,
+) (bool, int64, error) {
+	return s.scoped.TransactRevisionForCluster(ctx, s.cluster, checks, writes)
 }
 
 func (w *MotionWriter) rememberCompactVelocityProof(remember func(foundation.EntityID, MotionVelocityProof),

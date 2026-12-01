@@ -103,6 +103,7 @@ type WorkIndex struct {
 	eventMarkers       atomic.Pointer[eventWorkMarkers]
 	stickyMarkers      atomic.Pointer[eventWorkMarkers]
 	ackRosterStamp     bool
+	coldStopProof      bool
 	shardedColdRoster  bool
 	rosterAckMetrics   rosterAckMetrics
 	stickyLineage      stickyWorkLineage
@@ -420,7 +421,18 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	if compactSticky && tickTopology.compactGuardReuse {
 		next.compactGuardBases = &compactGuardBases{actor: tickTopology.actor}
-		exact, err = s.reuseCompactGuardBases(&result, exact, old, next, markerDelta.guardValues, stats)
+		var stopMarkers workMarkerRevisions
+		if markerDelta.proved && clusterID != 0 && markerDelta.snapshot.ClusterID == clusterID {
+			stopMarkers = markers
+		}
+		var stops *coldVelocityStopSample
+		if w.coldStopProof && markerDelta.proved && clusterID != 0 {
+			stops = &coldVelocityStopSample{cluster: clusterID, revision: markerDelta.snapshot.Revision}
+		}
+		exact, err = s.reuseCompactGuardBases(&result, exact, old, next, markerDelta.guardValues, stopMarkers, stats, stops)
+		if stops != nil && len(stops.rows) != 0 {
+			tickTopology.coldStops = stops
+		}
 		if err != nil {
 			return WorkSnapshot{}, err
 		}

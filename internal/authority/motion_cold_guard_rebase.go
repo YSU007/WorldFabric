@@ -30,9 +30,9 @@ func (p *WorkTickTopology) TryCommitColdVelocitiesWithGuardRebase(ctx context.Co
 		}
 		writer.compactMu.Lock()
 		defer writer.compactMu.Unlock()
-		return p.store.tryCommitColdVelocities(ctx, actor, cell, topologyRevision, inputs, p.rosterAck, &writer.compactGuardSample)
+		return p.store.tryCommitColdVelocities(ctx, actor, cell, topologyRevision, inputs, p.rosterAck, &writer.compactGuardSample, writer)
 	}
-	return p.store.tryCommitColdVelocities(ctx, actor, cell, topologyRevision, inputs, p.rosterAck, &sample)
+	return p.store.tryCommitColdVelocities(ctx, actor, cell, topologyRevision, inputs, p.rosterAck, &sample, nil)
 }
 
 type coldVelocityGuardRebase struct {

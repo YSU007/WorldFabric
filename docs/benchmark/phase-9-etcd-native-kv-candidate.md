@@ -20,3 +20,5 @@ go test -mod=readonly -modfile=etcdgrpc.mod -tags=etcdgrpc -run 'TestNativeEtcd'
 仅通过 Go 模块引用外部依赖，固定版本和校验值保存在 `etcdgrpc.mod` 与 `etcdgrpc.sum`。新依赖要求较新的 Go，并增加可执行文件大小及 HTTP/2 运维条件。原生试验曾比较同一份工作取样和同步存储事务，提供开展容量对照的依据。完整 Worker 的容量及跨主机失效证据仍需独立验收。 [原始试验](phase-9-etcd-native-transport-results.md)
 
 双机扩展档夹具独立固定 Worker、Bot 及构建参数。使用早期 Bot 时，向 Bot 提供省略 `etcd_native_kv` 的配置副本，保留其他字段。源码合流后重新构建的产物单独验证。 [双机容量证据](phase-9-windows-native-mmo.md)
+
+合流源码已完成默认全库、短竞态及原生传输定向竞态。实际容量使用独立固定的 Worker 和 Bot。合流后的构建按自身二进制核验。 [合流源码验证](phase-9-native-kv-composed-verification.txt)

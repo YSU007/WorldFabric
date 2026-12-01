@@ -1,0 +1,48 @@
+原生 KV 和守卫路由缓存源码合流验证
+
+源码 6060bea6aba76ef34724cc4803e82e020f8fe4e9
+主模块通过 Go 1.23.11 模式构建，原生模块使用 Go 1.27.1。
+独立合流工作树和当前源码的 Go、module、sum 文件逐字节一致。
+默认短竞态与原生模块定向竞态通过。真实三投票测试通过停止状态复用、旧围栏拒写和丢确认回执。
+默认和原生模块的静态检查通过。完整测试进程设置 GOMAXPROCS=2 和 -p 1。正式容量使用独立固定配置。
+下列是本次正常完整 Go 测试输出。包清单由 Go 工具和实际输出分别核对。
+原始输出 SHA-256 b20b10acecfb4d907471b402059192b3dcf8d9dc6142517c49e9a44fe5fcd16f
+
+$ go test -p 1 -timeout 25m ./...
+ok  	distributed_world_engine/cmd/bot	0.800s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+ok  	distributed_world_engine/cmd/gatewayd	0.484s
+ok  	distributed_world_engine/cmd/worldctl	0.475s
+ok  	distributed_world_engine/cmd/worldd	0.473s
+ok  	distributed_world_engine/engine/balance	0.413s
+ok  	distributed_world_engine/engine/entity	0.418s
+ok  	distributed_world_engine/engine/foundation	0.417s
+ok  	distributed_world_engine/engine/ghost	0.417s
+ok  	distributed_world_engine/engine/interest	0.431s
+ok  	distributed_world_engine/engine/movement	0.427s
+ok  	distributed_world_engine/engine/partition	0.424s
+ok  	distributed_world_engine/engine/profile	0.423s
+ok  	distributed_world_engine/engine/simulation	0.461s
+ok  	distributed_world_engine/engine/spatial	0.480s
+ok  	distributed_world_engine/engine/world	0.528s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	0.426s
+ok  	distributed_world_engine/internal/authority	13.492s
+ok  	distributed_world_engine/internal/authoritykv	27.167s
+ok  	distributed_world_engine/internal/gateway	0.597s
+ok  	distributed_world_engine/internal/meshdir	0.541s
+ok  	distributed_world_engine/internal/meshnode	3.867s
+ok  	distributed_world_engine/internal/meshreplica	0.439s
+ok  	distributed_world_engine/internal/ops	0.462s
+ok  	distributed_world_engine/internal/profilemesh	0.991s
+ok  	distributed_world_engine/internal/telemetry	0.486s
+ok  	distributed_world_engine/internal/transporttls	0.463s
+ok  	distributed_world_engine/internal/workload	0.613s
+ok  	distributed_world_engine/profiles/mmo	0.427s
+ok  	distributed_world_engine/profiles/slg	0.397s
+ok  	distributed_world_engine/protocol/mesh	0.468s
+ok  	distributed_world_engine/tests/chaos	1.334s
+ok  	distributed_world_engine/tests/distributed	652.794s
+ok  	distributed_world_engine/tests/integration	0.415s
+ok  	distributed_world_engine/tools/loadedrecovery	0.431s

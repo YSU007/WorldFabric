@@ -65,7 +65,7 @@ def process(command, log_file, *, env=None):
                     service.wait()
 
 
-def wait_sampled_bot(child, timeout, *, check=None):
+def wait_sampled_bot(child, timeout, *, check=None, check_interval=0.5):
     try:
         if check is not None:
             deadline = time.monotonic() + timeout
@@ -75,7 +75,7 @@ def wait_sampled_bot(child, timeout, *, check=None):
                 if remaining <= 0:
                     raise subprocess.TimeoutExpired(child.args, timeout)
                 try:
-                    return child.wait(timeout=min(0.5, remaining)), False
+                    return child.wait(timeout=min(check_interval, remaining)), False
                 except subprocess.TimeoutExpired:
                     continue
             check()
@@ -539,6 +539,8 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
         resource_capture = None
         timed_out = False
         report = {}
+        causal_clock = getattr(worker_group, "mac_bot_causal_clock", False)
+        sample_window = None
         try:
             with ExitStack() as capture:
                 if args.tick_sample_ms:
@@ -570,6 +572,8 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
                     ) as resource_capture:
                         status, timed_out = worker_group.run_mac_bot(
                             bot, marker, args.timeout, args.process_sample_ms, dest, result, log)
+                        if causal_clock:
+                            sample_window = worker_group.sample_window
                         completed = subprocess.CompletedProcess(bot, status)
                 elif targets is None and worker_group is None:
                     completed = subprocess.run(bot, cwd=ROOT, stdout=result, stderr=log, timeout=args.timeout,
@@ -668,7 +672,8 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
         finally:
             profile_issue = write_worker_profile(dest, profile, report) if profile is not None else None
             if resource_capture is not None:
-                write_resource_observation(dest, resource_capture, report, scenario, args)
+                clock_options = {"sample_window": sample_window, "retain_raw": True} if causal_clock else {}
+                write_resource_observation(dest, resource_capture, report, scenario, args, **clock_options)
         bot_failures = []
         if args.round_interval is not None:
             bot_summary = summarize_bot_schedule(report, args.samples, args.max_bot_start_lag_ms)
@@ -677,6 +682,8 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
         gate_failures = []
         if args.tick_sample_ms:
             options = {"persistent_sampler": True} if persistent_samplers else {}
+            if sample_window is not None:
+                options["sample_window"] = sample_window
             summary = write_worker_cadence(dest, report, worker_diagnostics, args.tick_sample_ms, args.min_worker_tick_hz,
                                            **options)
             gate_failures = summary.get("gate", {}).get("failures", [])
@@ -686,12 +693,14 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
             raise RuntimeError(f"bot exited with status {completed.returncode}, see {dest / 'bot.log'}")
         if bot_failures:
             raise RuntimeError(f"Bot schedule gate failed ({', '.join(bot_failures)}), see {dest / 'bot-schedule.json'}")
+        if causal_clock:
+            worker_group.validate_bot_clock()
         if gate_failures:
             raise RuntimeError(f"Worker Tick gate failed ({', '.join(gate_failures)}), see {dest / 'worker-cadence.json'}")
         if profile_issue:
             profile_path = dest / f"worker-{args.profile_worker}-cpu-profile.json"
             raise RuntimeError(f"Worker CPU profile unavailable ({profile_issue}), see {profile_path}")
-        if worker_group is not None and getattr(worker_group, "runs_mac_bot", False):
+        if not causal_clock and worker_group is not None and getattr(worker_group, "runs_mac_bot", False):
             worker_group.validate_bot_clock()
         print(f"{name}: {dest / 'report.json'}", flush=True)
 

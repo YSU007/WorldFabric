@@ -13,6 +13,7 @@ import re
 import etcd_compaction
 import linux_io
 from capacity_resources import ETCD_COMPACTION_HISTOGRAMS
+from capacity_sample_window import RAW_RESOURCES
 from motion_policy import (
     TICK_VELOCITY_WAIT_FIELD, TICK_VELOCITY_WAIT_FLAG, add_tick_velocity_wait_argument, tick_velocity_max_wait_ns,
 )
@@ -20,7 +21,10 @@ from wal_media_experiment import (
     BTRFS_NOCOW_TREATMENT, ENTRYPOINT, MOUNTS, mmo_capacity_args, mmo_compaction_tuning,
     mmo_duration_seconds, mmo_setup_budget_seconds, validate_btrfs_nocow, validate_linux_io_mode, validate_mmo_motion_pages,
 )
-from worker_cadence import COMPACT_GUARD_REUSE_KINDS, MOTION_TICK_VELOCITY_OUTCOMES
+from worker_cadence import (
+    BRACKETED_FAILURES_FIELD, COMPACT_GUARD_REUSE_KINDS, CONSERVATIVE_HZ_FIELD, MOTION_TICK_VELOCITY_OUTCOMES,
+    POSSIBLE_FAILURES_FIELD, SAMPLE_WINDOW_FIELD,
+)
 
 
 ARMS = ('A1', 'B1', 'B2', 'A2')
@@ -133,13 +137,25 @@ def compact_prelock_samples(selected, worker):
             for phase in phases}
 
 
-def worker_samples(capacity, start, end, cadence, worker_count, *, verify_handoffs=False):
+def worker_samples(capacity, start, end, cadence, worker_count, *, verify_handoffs=False, sample_window=None):
     recorded = cadence['workers']
     expected = {f'node-{i}' for i in range(worker_count)}
     require(set(recorded) == expected, 'cadence summary is missing expected Workers')
+    require(cadence.get(SAMPLE_WINDOW_FIELD) == (None if sample_window is None else sample_window.manifest()),
+            'Worker cadence sample window differs from the clock evidence')
     by_worker = defaultdict(list)
+    possible_by_worker = defaultdict(list)
     for row in rows(capacity / 'worker-ticks.jsonl'):
-        if in_window(row, start, end):
+        if sample_window is None:
+            contained = in_window(row, start, end)
+        else:
+            if not sample_window.overlaps(row):
+                continue
+            require('error' not in row, f"Worker scrape failed in the possible workload window: {row.get('error')}")
+            require(row['worker'] in expected, 'unexpected Worker in the possible workload window')
+            possible_by_worker[row['worker']].append(row)
+            contained = sample_window.contains(row)
+        if contained:
             require('error' not in row, f"Worker scrape failed: {row.get('error')}")
             by_worker[row['worker']].append(row)
     require(set(by_worker) == expected, 'raw coverage is missing expected Workers')
@@ -163,7 +179,25 @@ def worker_samples(capacity, start, end, cadence, worker_count, *, verify_handof
                 (reference['attempts'], reference['failures'], reference['successes']), f'{worker} counter disagreement')
         hz = checked_ratio(successes * NS, elapsed)
         require(abs(hz - reference['success_hz']) <= Decimal('1e-12'), f'{worker} Tick rate disagrees with recorded summary')
-        identities, handoff_bounds = [], []
+        causal = {}
+        if sample_window is not None:
+            possible = possible_by_worker[worker]
+            possible_attempts = [count(row['attempts']) for row in possible]
+            possible_failures = [count(row['failures']) for row in possible]
+            possible_times = [midpoint(row) for row in possible]
+            require(all(a >= f for a, f in zip(possible_attempts, possible_failures, strict=True)) and
+                    all(x < y for x, y in zip(possible_times, possible_times[1:])),
+                    f'{worker} invalid possible-window samples')
+            delta(possible_attempts, worker + ' possible Tick attempts')
+            require(delta(possible_failures, worker + ' possible Tick failures') ==
+                    reference[POSSIBLE_FAILURES_FIELD] == failure_count == 0,
+                    f'{worker} Tick failures in the possible workload window')
+            conservative = checked_ratio(successes * NS, end - start)
+            require(abs(conservative - reference[CONSERVATIVE_HZ_FIELD]) <= Decimal('1e-12'),
+                    f'{worker} full-window Tick rate disagrees with recorded summary')
+            causal = {CONSERVATIVE_HZ_FIELD: conservative, POSSIBLE_FAILURES_FIELD: 0,
+                      'sample_time_basis': 'windows_monotonic_since_guaranteed_start'}
+        identities, handoff_bounds, failure_bounds = [], [], []
         for when in ('before', 'after'):
             file = capacity / f"worker-{worker.removeprefix('node-')}-{when}.prom"
             metrics = file.read_text().splitlines()
@@ -171,19 +205,31 @@ def worker_samples(capacity, start, end, cadence, worker_count, *, verify_handof
             require(len(matches) == 1 and f'node="{worker}"' in matches[0] and 'incarnation="' in matches[0],
                     f'{worker} missing incarnation in {when} scrape')
             identities.append(matches[0])
+            if sample_window is not None:
+                prefix = 'dwe_world_tick_failures_total '
+                values = [line.removeprefix(prefix) for line in metrics if line.startswith(prefix)]
+                require(len(values) == 1, f'{worker} missing or duplicate Tick failure counter in {when} snapshot')
+                failure_bounds.append(count(values[0]))
             if verify_handoffs:
                 prefix = 'dwe_world_handoffs_total '
                 samples = [line.removeprefix(prefix) for line in metrics if line.startswith(prefix)]
                 require(len(samples) == 1, f'{worker} missing or duplicate automatic handoff counter in {when} scrape')
                 handoff_bounds.append(count(samples[0]))
         require(identities[0] == identities[1], f'{worker} reattached during workload')
+        if sample_window is not None:
+            bracketed_failures = delta([failure_bounds[0], *possible_failures, failure_bounds[1]],
+                                       worker + ' bracketed Tick failures')
+            require(bracketed_failures == reference[BRACKETED_FAILURES_FIELD] == 0,
+                    f'{worker} Tick failures in the bracketed workload window')
+            causal[BRACKETED_FAILURES_FIELD] = bracketed_failures
         stats[worker] = {
             'covered_ns': elapsed, 'coverage': checked_ratio(elapsed, end - start),
             'identity_series': identities[0],
             'attempts': attempt_count, 'failures': failure_count, 'successes': successes,
             'success_hz': hz, 'motion_rows_acknowledged': motion_count,
-            'samples': [[r['started_unix_ns'] - start, r['ended_unix_ns'] - start, mids[i] - mids[0],
+            'samples': [[*relative_interval(r, start, sample_window), mids[i] - mids[0],
                          attempts[i], failures[i], motion[i]] for i, r in enumerate(selected)],
+            **causal,
         }
         if verify_handoffs:
             handoffs = [row.get('scalar_handoffs', {}).get('attempts') for row in selected]
@@ -290,8 +336,16 @@ def has_histogram(sample, stem):
     return any(key.startswith(stem + '_') for key in sample['series'])
 
 
-def compaction_window(samples, start, end):
-    selected = [sample for sample in samples if in_window(sample, start, end) and sample['started_unix_ns'] < end]
+def relative_interval(sample, start, sample_window):
+    if sample_window is not None:
+        return sample_window.relative_interval(sample)
+    return sample['started_unix_ns'] - start, sample['ended_unix_ns'] - start
+
+
+def compaction_window(samples, start, end, *, calibrated=False):
+    selected = samples if calibrated else [
+        sample for sample in samples if in_window(sample, start, end) and sample['started_unix_ns'] < end
+    ]
     covered = midpoint(selected[-1]) - midpoint(selected[0]) if len(selected) >= 2 else 0
     cursors = [{key: row[key] for key in ('started_unix_ns', 'ended_unix_ns',
                                          'started_monotonic_ns', 'ended_monotonic_ns')}
@@ -315,43 +369,82 @@ def compaction_window(samples, start, end):
             'coverage': checked_ratio(covered, end - start), 'scrape_cursors': cursors, 'histograms': metrics}
 
 
-def compaction_evidence(by_voter, start, end):
+def compaction_evidence(by_voter, start, end, *, calibrated=False):
     stems = ETCD_COMPACTION_HISTOGRAMS.values()
     if not any(has_histogram(sample, stem) for samples in by_voter.values() for sample in samples for stem in stems):
         return None
     slice_starts = range(start, end, COMPACTION_SLICE_NS)
-    sliced = end - start <= COMPACTION_MAX_SLICES * COMPACTION_SLICE_NS
+    sliced = not calibrated and end - start <= COMPACTION_MAX_SLICES * COMPACTION_SLICE_NS
     return {
         'unit': 'milliseconds',
-        'basis': 'first_to_last_fully_contained_scrape_per_voter',
+        'basis': ('first_to_last_guaranteed_scrape_per_voter' if calibrated
+                  else 'first_to_last_fully_contained_scrape_per_voter'),
         'event_scope': 'histogram observations between scrape cursors; compaction may begin earlier',
         'slice_ns': COMPACTION_SLICE_NS,
-        'slice_status': 'available' if sliced else 'window_exceeds_slice_limit',
+        'slice_status': ('no_causal_subwindow_mapping' if calibrated else
+                         'available' if sliced else 'window_exceeds_slice_limit'),
         'voters': {voter: {
-            'full_window': compaction_window(samples, start, end),
+            'full_window': compaction_window(samples, start, end, calibrated=calibrated),
             'slices': [compaction_window(samples, left, min(left + COMPACTION_SLICE_NS, end))
                        for left in slice_starts] if sliced else [],
         } for voter, samples in sorted(by_voter.items())},
     }
 
 
-def storage_samples(capacity, start, end, *, allow_partial_process=False):
+def calibrated_resource_rows(capacity, manifest, sample_window):
+    require(manifest.get('raw_file') == RAW_RESOURCES, 'missing native resource capture')
+    source = capacity / RAW_RESOURCES
+    with source.open('rb') as stream:
+        require(hashlib.file_digest(stream, 'sha256').hexdigest() == manifest.get('raw_sha256'),
+                'native resource capture digest differs from the manifest')
+    definite, possible = [], []
+    received = 0
+    for row in rows(source):
+        received += 1
+        if sample_window.overlaps(row):
+            possible.append(row)
+        if sample_window.contains(row):
+            definite.append(row)
+    require(received == manifest['received'] and
+            list(rows(capacity / 'resource-samples.jsonl')) == definite,
+            'selected resource samples differ from the native capture')
+    require(sum('error' in row for row in possible) == manifest['possible_window_errors'] == 0 and
+            sum(len(row.get('missing', ())) for row in possible) ==
+            manifest['possible_window_missing_process_observations'] == 0,
+            'resource sampling error in the possible workload window')
+    return definite, possible
+
+
+def storage_samples(capacity, start, end, *, allow_partial_process=False, sample_window=None):
     manifest = read(capacity / 'resource-observation.json')
+    require(manifest.get(SAMPLE_WINDOW_FIELD) == (None if sample_window is None else sample_window.manifest()),
+            'resource sample window differs from the clock evidence')
     status = manifest['status']
     optional_process_loss = (allow_partial_process and status == 'partial' and
                              'process' in manifest['periods_ms'])
+    marker = start if sample_window is None else sample_window.marker_unix_ns
     require((status == 'captured' or optional_process_loss) and not manifest['memory_budget_exhausted'] and
             (manifest['workload_started_unix_ns'], manifest['workload_ended_unix_ns']) == (start, end) and
-            manifest['marker_unix_ns'] == start, 'partial or inconsistent resource observation')
+            manifest['marker_unix_ns'] == marker, 'partial or inconsistent resource observation')
     by_voter = defaultdict(list)
     process_samples = []
-    for row in rows(capacity / 'resource-samples.jsonl'):
+    possible_by_voter = defaultdict(list)
+    if sample_window is None:
+        selected = rows(capacity / 'resource-samples.jsonl')
+    else:
+        selected, possible = calibrated_resource_rows(capacity, manifest, sample_window)
+        for row in possible:
+            if row['kind'] == 'etcd':
+                possible_by_voter[row['name']].append(row)
+        require(set(possible_by_voter) == VOTERS, 'possible resource window does not cover three voters')
+    for row in selected:
+        contained = sample_window is not None or in_window(row, start, end)
         if allow_partial_process and row['kind'] == 'process':
-            require(in_window(row, start, end), 'process sampling outside workload')
+            require(contained, 'process sampling outside workload')
             process_samples.append(row)
         if row['kind'] != 'etcd':
             continue
-        require('error' not in row and in_window(row, start, end), 'etcd scrape error or outside workload')
+        require('error' not in row and contained, 'etcd scrape error or outside workload')
         by_voter[row['name']].append(row)
     require(set(by_voter) == VOTERS, 'resource evidence does not cover three voters')
     result = {}
@@ -364,9 +457,12 @@ def storage_samples(capacity, start, end, *, allow_partial_process=False):
         series = [tuple(decimal(r['series'][key]) for key in ROLE_SERIES) for r in samples]
         require(all(sample == series[0] for sample in series) and series[0][0] == 1 and series[0][1] in (0, 1),
                 f'{voter} role, leadership or process changed during workload')
+        if sample_window is not None:
+            require(all(tuple(decimal(r['series'][key]) for key in ROLE_SERIES) == series[0]
+                        for r in possible_by_voter[voter]), f'{voter} role changed in the possible workload window')
         result[voter] = {
             'role': 'leader' if series[0][1] else 'follower', 'covered_ns': elapsed,
-            'role_samples': [[r['started_unix_ns'] - start, r['ended_unix_ns'] - start, *state]
+            'role_samples': [[*relative_interval(r, start, sample_window), *state]
                              for r, state in zip(samples, series, strict=True)],
             'histograms': {name: histogram(samples, stem) for name, stem in HISTOGRAMS.items()},
         }
@@ -374,7 +470,10 @@ def storage_samples(capacity, start, end, *, allow_partial_process=False):
     require(len(leaders) == 1, 'role series lacks one stable leader')
     evidence = {'leader': leaders[0], 'voters': result, 'role_columns': list(ROLE_SERIES),
                 'process_limits': manifest['process_limits'], 'host': manifest['host']}
-    compaction = compaction_evidence(by_voter, start, end)
+    if sample_window is not None:
+        evidence[SAMPLE_WINDOW_FIELD] = sample_window.manifest()
+        evidence['sample_time_basis'] = 'windows_monotonic_since_guaranteed_start'
+    compaction = compaction_evidence(by_voter, start, end, calibrated=sample_window is not None)
     if compaction is not None:
         evidence['compaction'] = compaction
     if allow_partial_process:

@@ -52,6 +52,7 @@ EVIDENCE_TOOLS = (
     "verify_wal_media.py", "windows_process_metrics.py", "wal_media_experiment.py",
     "workload_schedule.py", "worker_cadence.py", "worker_profile.py", "etcd_compaction.py",
     "linux_io.py", "motion_policy.py", "windows_storage_placement.py", "metrics_http.py", "split_bot.py",
+    "split_causal_clock.py", "capacity_sample_window.py",
 )
 
 
@@ -543,13 +544,16 @@ def sampler_counts(case):
             for kind, filename in (("worker", "worker-cadence.json"), ("etcd", "resource-observation.json"))}
 
 
-def check_sampler_counts(case, start, end):
+def check_sampler_counts(case, start, end, *, sample_window=None):
     captured = sampler_counts(case)
+    def in_window(row):
+        return wal.in_window(row, start, end) if sample_window is None else sample_window.contains(row)
+
     recomputed = {
         "worker": connection_counts(row for row in wal.rows(case / "worker-ticks.jsonl")
-                                    if wal.in_window(row, start, end)),
+                                    if in_window(row)),
         "etcd": connection_counts(row for row in wal.rows(case / "resource-samples.jsonl")
-                                  if row["kind"] == "etcd" and wal.in_window(row, start, end)),
+                                  if row["kind"] == "etcd" and in_window(row)),
     }
     for kind, totals in recomputed.items():
         wal.require(totals == captured[kind] and all(type(count) is int for count in captured[kind].values())
@@ -582,7 +586,7 @@ def check_native_kv_metrics(case, workers, report, result):
 
 def verify(mode, root, report_path, *, separate_backend=False, worker_group=False, persistent_samplers=False,
            mac_bot=False, storage_on_i=False, wal_on_h=False, etcd_native_kv=False, compaction_sleep_5ms=False,
-           mac_bot_guard_hints16k=False):
+           mac_bot_guard_hints16k=False, sample_window=None):
     fixture = SPLIT_FIXTURE if separate_backend else FIXTURE
     if worker_group:
         fixture = "windows-ntfs-segment-of-two-native-hosts"
@@ -606,6 +610,12 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
                         "Mac Bot requires the fixed persistent native T-edge fixture")
         wal.require(not mac_bot_guard_hints16k or (mac_bot and wal_on_h and etcd_native_kv),
                     "16K Bot requires the native KV H-WAL Mac Bot fixture")
+        clock_options = {}
+        if sample_window is not None:
+            wal.require(mac_bot_guard_hints16k and not compaction_sleep_5ms,
+                        "causal clock evidence requires the native KV H-WAL Mac 16K Bot at 10 ms")
+            clock_options["sample_window"] = sample_window
+            trial["sample_window"] = sample_window.manifest()
         name = "mmo-20hz-2" if mode == "smoke" and not worker_group else "mmo-20hz-8"
         recorded = wal.read(root / name / "command.json")
         saved_root = PureWindowsPath(recorded[recorded.index("--output") + 1]).parent.parent
@@ -640,7 +650,8 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
                                     native_storage=partial(check_native_storage, separate_backend=separate_backend,
                                                            storage_on_i=storage_on_i, wal_on_h=wal_on_h,
                                                            mac_bot_guard_hints16k=mac_bot_guard_hints16k),
-                                    native_path=PureWindowsPath, bot_platform=("darwin", "arm64") if mac_bot else None)
+                                    native_path=PureWindowsPath, bot_platform=("darwin", "arm64") if mac_bot else None,
+                                    **clock_options)
         case = root / name / "capacity" / f"mmo-{arm['workers']}"
         resource_path = case / "resource-observation.json"
         resource = wal.read(resource_path)
@@ -654,8 +665,8 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
             result["sha256"][KV_BUILD_RECEIPT] = kv["native_kv_build_sha256"]
         start, end = (report[f"workload_{part}_unix_ns"] for part in ("started", "ended"))
         if persistent_samplers:
-            trial[COUNTS_FIELD] = check_sampler_counts(case, start, end)
-        resources = wal.storage_samples(case, start, end, allow_partial_process=True)
+            trial[COUNTS_FIELD] = check_sampler_counts(case, start, end, **clock_options)
+        resources = wal.storage_samples(case, start, end, allow_partial_process=True, **clock_options)
         wal.require(all(hist["last_count"] > hist["first_count"] for voter in resources["voters"].values()
                         for hist in voter["histograms"].values()),
                     "a voter has no in-window WAL fsync or backend commit activity")
@@ -669,6 +680,11 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
             result["sha256"][path.name] = sha(path)
         if persistent_samplers:
             artifact = case / "worker-cadence.json"
+            result["sha256"][artifact.name] = sha(artifact)
+        if sample_window is not None:
+            from capacity_sample_window import RAW_RESOURCES
+
+            artifact = case / RAW_RESOURCES
             result["sha256"][artifact.name] = sha(artifact)
         if separate_backend or external_wal:
             after = root / name / "storage-layout-after.json"

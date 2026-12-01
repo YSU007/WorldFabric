@@ -276,7 +276,7 @@ def check_compaction_retention(case, members):
 
 
 def verify_arm(root, name, arm, build, verify, schedules, *, native_storage=None, native_path=None,
-               bot_platform=None):
+               bot_platform=None, sample_window=None):
     profile, workers, hz = (arm[key] for key in ("profile", "workers", "tick_hz"))
     argv = arm["argv"]
     output = root / name
@@ -385,7 +385,9 @@ def verify_arm(root, name, arm, build, verify, schedules, *, native_storage=None
     stats, sample_error = {}, None
     if has_window:
         try:
-            stats = verify.worker_samples(case, start, end, cadence, workers, verify_handoffs=(profile == "mmo"))
+            clock_options = {} if sample_window is None else {"sample_window": sample_window}
+            stats = verify.worker_samples(case, start, end, cadence, workers, verify_handoffs=(profile == "mmo"),
+                                          **clock_options)
         except (ArithmeticError, KeyError, OSError, TypeError, ValueError) as error:
             sample_error = str(error)
             issues.append(f"invalid Worker evidence: {error}")
@@ -393,6 +395,8 @@ def verify_arm(root, name, arm, build, verify, schedules, *, native_storage=None
         del sample["samples"]
         if sample["coverage"] < Decimal("0.8") or sample["success_hz"] < minimum or sample["failures"]:
             issues.append(f"{worker} failed the local cadence gate")
+        if sample_window is not None and sample["successes"] * NS < int(minimum) * duration:
+            issues.append(f"{worker} failed the conservative whole-window cadence gate")
         if "--worker-tick-catchup" in argv and "worker_tick_catchup" not in sample:
             issues.append(f"{worker} missing retained and skipped Tick counters")
     if cadence["gate"]["failures"] or exit_code:

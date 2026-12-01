@@ -39,6 +39,10 @@ _FAILURES = "dwe_world_tick_failures_total"
 _HANDOFF_ELAPSED = "dwe_world_handoff_seconds_total"
 _MIN_GATE_COVERAGE = 0.8
 _MAX_UINT64 = (1 << 64) - 1
+SAMPLE_WINDOW_FIELD = "sample_window"
+CONSERVATIVE_HZ_FIELD = "conservative_success_hz"
+POSSIBLE_FAILURES_FIELD = "possible_tick_failures"
+BRACKETED_FAILURES_FIELD = "bracketed_tick_failures"
 _OLDEST_DUE = "dwe_world_work_tick_oldest_due_seconds"
 _GO_RUNTIME_METRICS = {
     "dwe_go_gc_cycles_total": ("gc_cycles", int),
@@ -494,7 +498,7 @@ class _WorkerWindow:
         return result
 
 
-def summarize_worker_ticks(rows, report, workers, *, persistent_sampler=False):
+def summarize_worker_ticks(rows, report, workers, *, persistent_sampler=False, sample_window=None):
     start, end = (report.get(name, 0) for name in ("workload_started_unix_ns", "workload_ended_unix_ns"))
     duration = end - start if start > 0 else 0
     elapsed = report.get("workload", {}).get("elapsed_ns")
@@ -502,9 +506,26 @@ def summarize_worker_ticks(rows, report, workers, *, persistent_sampler=False):
         duration = 0
     windows = {worker: _WorkerWindow() for worker in workers}
     connections = connection_counts() if persistent_sampler else None
+    possible_counters = {}
     if duration > 0:
         for row in rows:
-            if start <= row["started_unix_ns"] <= row["ended_unix_ns"] <= end:
+            if sample_window is None:
+                contained = start <= row["started_unix_ns"] <= row["ended_unix_ns"] <= end
+            else:
+                if not sample_window.overlaps(row):
+                    continue
+                contained = sample_window.contains(row)
+                name = row["worker"]
+                if "error" in row:
+                    if not contained:
+                        windows[name].scrape_errors += 1
+                else:
+                    current = (row["attempts"], row["failures"])
+                    first, previous = possible_counters.get(name, (current, current))
+                    if current[0] < previous[0] or current[1] < previous[1] or current[1] > current[0]:
+                        windows[name].issue = "invalid_possible_window_counters"
+                    possible_counters[name] = (first, current)
+            if contained:
                 windows[row["worker"]].add(row)
                 if connections is not None:
                     count_connection(connections, row)
@@ -514,6 +535,13 @@ def summarize_worker_ticks(rows, report, workers, *, persistent_sampler=False):
         "workload_ns": duration,
         "workers": {worker: window.report(duration) for worker, window in windows.items()},
     }
+    if sample_window is not None:
+        summary[SAMPLE_WINDOW_FIELD] = sample_window.manifest()
+        for worker, result in summary["workers"].items():
+            if result["status"] == "measured":
+                first, last = possible_counters[worker]
+                result[POSSIBLE_FAILURES_FIELD] = last[1] - first[1]
+                result[CONSERVATIVE_HZ_FIELD] = result["successes"] * 1_000_000_000 / duration
     if connections is not None:
         summary[COUNTS_FIELD] = connections
     if report.get("hybrid_coalesce_due"):
@@ -564,14 +592,36 @@ def check_worker_tick_gate(summary, min_hz):
             failures.append(f"{worker}: coverage {result['coverage']:.1%}, {result['scrape_errors']} scrape errors")
         elif result["success_hz"] < min_hz:
             failures.append(f"{worker}: {result['success_hz']:.3f} successful Tick Hz below {min_hz:g}")
+        elif SAMPLE_WINDOW_FIELD in summary and (
+            result[POSSIBLE_FAILURES_FIELD] or result["failures"] or result.get(BRACKETED_FAILURES_FIELD, 0)
+        ):
+            failures.append(f"{worker}: Tick failures in the possible workload window")
+        elif SAMPLE_WINDOW_FIELD in summary and result[CONSERVATIVE_HZ_FIELD] < min_hz:
+            failures.append(f"{worker}: {result[CONSERVATIVE_HZ_FIELD]:.3f} full-window successful Tick Hz below {min_hz:g}")
     return {"min_success_hz": min_hz, "min_coverage": _MIN_GATE_COVERAGE, "failures": failures}
 
 
-def write_worker_cadence(output, report, workers, interval_ms, min_hz, *, persistent_sampler=False):
+def _snapshot_failures(output, worker, when):
+    path = output / f"worker-{worker.removeprefix('node-')}-{when}.prom"
+    line_prefix = _FAILURES + " "
+    matches = [line.removeprefix(line_prefix) for line in path.read_text().splitlines()
+               if line.startswith(line_prefix)]
+    if len(matches) != 1 or not matches[0].isascii() or not matches[0].isdigit():
+        raise ValueError(f"{worker} invalid Tick failure counter in {when} snapshot")
+    return int(matches[0])
+
+
+def write_worker_cadence(output, report, workers, interval_ms, min_hz, *, persistent_sampler=False, sample_window=None):
     with (output / "worker-ticks.jsonl").open() as samples:
         summary = summarize_worker_ticks((json.loads(line) for line in samples), report, workers,
-                                        persistent_sampler=persistent_sampler)
+                                        persistent_sampler=persistent_sampler, sample_window=sample_window)
     summary["sample_interval_ms"] = interval_ms
+    if sample_window is not None:
+        for worker, result in summary["workers"].items():
+            before, after = (_snapshot_failures(output, worker, when) for when in ("before", "after"))
+            if after < before:
+                result.update(status="unavailable", issue="Tick failure counter reset in boundary snapshots")
+            result[BRACKETED_FAILURES_FIELD] = after - before
     if min_hz is not None:
         summary["gate"] = check_worker_tick_gate(summary, min_hz)
     (output / "worker-cadence.json").write_text(json.dumps(summary, indent=2) + "\n")

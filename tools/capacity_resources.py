@@ -5,6 +5,7 @@ from __future__ import annotations
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
+from hashlib import sha256
 from http.client import HTTPException
 import json
 import math
@@ -17,6 +18,7 @@ import time
 from urllib.request import urlopen
 
 import linux_io
+from capacity_sample_window import RAW_RESOURCES
 from metrics_http import CONNECTION_FIELD, COUNTS_FIELD, LoopbackMetrics, connection_counts
 from worker_profile import wait_for_workload_start
 
@@ -324,19 +326,22 @@ def collect_resources(marker, targets, etcd_ms, process_ms, *, linux_io_ms=0, pe
             thread.join()
 
 
-def _workload_samples(capture, report):
+def _workload_samples(capture, report, sample_window=None):
     start, end = (report.get(f"workload_{part}_unix_ns") for part in ("started", "ended"))
     workload = report.get("workload")
     elapsed = workload.get("elapsed_ns") if isinstance(workload, dict) else None
     issue = capture.issue
+    marker = start if sample_window is None else sample_window.marker_unix_ns
     if issue is None and (type(start) is not int or type(end) is not int or not 0 < start < end
-                          or capture.marker_ns != start or end - start != elapsed):
+                          or capture.marker_ns != marker or end - start != elapsed):
         issue = "missing or inconsistent workload window"
     accepted = []
     if issue is None:
         for raw in capture.samples:
             row = json.loads(raw)
-            if start <= row["started_unix_ns"] <= row["ended_unix_ns"] <= end:
+            contained = (start <= row["started_unix_ns"] <= row["ended_unix_ns"] <= end
+                         if sample_window is None else sample_window.contains(row))
+            if contained:
                 accepted.append((row, raw))
         if not accepted:
             issue = "no complete resource observations inside the workload window"
@@ -374,12 +379,18 @@ def write_linux_io_observation(dest, capture, report, scenario):
     (dest / linux_io.OBSERVATION).write_text(json.dumps(observation, indent=2) + "\n")
 
 
-def write_resource_observation(dest, capture, report, scenario, args):
+def write_resource_observation(dest, capture, report, scenario, args, *, sample_window=None, retain_raw=False):
     if capture.linux_io_capture is not None:
+        if sample_window is not None or retain_raw:
+            raise ValueError("causal sample windows require native Windows resource capture")
         write_linux_io_observation(dest, capture.linux_io_capture, report, scenario)
     if not capture.periods_ms:
         return
-    start, end, accepted, issue = _workload_samples(capture, report)
+    if retain_raw and sample_window is None:
+        start, end = (report.get(f"workload_{part}_unix_ns") for part in ("started", "ended"))
+        accepted, issue = [], "causal resource sample window proof unavailable"
+    else:
+        start, end, accepted, issue = _workload_samples(capture, report, sample_window)
     coverage = {kind: {} for kind in capture.periods_ms}
     if "etcd" in coverage:
         coverage["etcd"] = {target.name: 0 for target in capture.targets if target.role == "etcd"}
@@ -396,6 +407,29 @@ def write_resource_observation(dest, capture, report, scenario, args):
                 series[process_sample["name"]] += 1
     errors = sum("error" in row for row, _ in accepted)
     missing = sum(len(row.get("missing", ())) for row, _ in accepted)
+    causal_evidence = {}
+    if sample_window is not None or retain_raw:
+        digest = sha256()
+        possible_errors = possible_missing = 0
+        with (dest / RAW_RESOURCES).open("wb") as stream:
+            for raw in capture.samples:
+                original = raw.encode("utf-8")
+                stream.write(original)
+                digest.update(original)
+                if sample_window is not None:
+                    row = json.loads(raw)
+                    if sample_window.overlaps(row):
+                        possible_errors += "error" in row
+                        possible_missing += len(row.get("missing", ()))
+        causal_evidence = {"raw_file": RAW_RESOURCES, "raw_sha256": digest.hexdigest()}
+        if sample_window is not None:
+            causal_evidence.update(
+                sample_window=sample_window.manifest(),
+                possible_window_errors=possible_errors,
+                possible_window_missing_process_observations=possible_missing,
+            )
+        if issue is None and (possible_errors or possible_missing):
+            issue = "resource sampling error in the possible workload window"
     counts = [count for series in coverage.values() for count in series.values()]
     if issue is None and not any(counts):
         issue = "no successful observations inside the workload window"
@@ -419,6 +453,7 @@ def write_resource_observation(dest, capture, report, scenario, args):
         "in_window": len(accepted), "in_window_errors": errors, "missing_process_observations": missing,
         "coverage": coverage,
         "memory_budget_exhausted": capture.exhausted,
+        **causal_evidence,
     }
     if issue:
         evidence["issue"] = issue

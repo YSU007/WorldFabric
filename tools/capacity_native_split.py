@@ -33,6 +33,7 @@ from capacity_resources import ResourceTarget, collect_resources, process_metric
 import capacity_windows_native as windows
 from metrics_http import COUNTS_FIELD
 import split_bot
+from capacity_sample_window import SampleWindow
 import verify_wal_media as wal
 
 MEMBERS = 3
@@ -319,21 +320,30 @@ class Mailbox:
         finally:
             self.closed.set()
 
-    def receive(self, expected, *, timeout=30, check=None):
+    def receive(self, expected, *, timeout=30, check=None, optional=False):
         deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
+        kinds = (expected,) if isinstance(expected, str) else expected
+        while (remaining := deadline - time.monotonic()) > 0:
             try:
-                message = self.messages.get(timeout=0.2)
+                message = self.messages.get(timeout=min(0.2, remaining))
             except Empty:
                 if self.closed.is_set():
                     raise RuntimeError("split controller disconnected")
                 if check is not None:
                     check()
                 continue
-            if message.get("kind") != expected:
+            if message.get("kind") not in kinds:
                 raise ValueError(f"unexpected split control message for {expected}")
             return message
-        raise RuntimeError(f"split control timed out waiting for {expected}")
+        if not optional:
+            raise RuntimeError(f"split control timed out waiting for {expected}")
+        return None
+
+    def poll(self):
+        try:
+            return self.messages.get_nowait()
+        except Empty:
+            return None
 
 
 class ForwardedWorker:
@@ -380,14 +390,73 @@ def selected_probe(samples, choice):
     return samples[choice]
 
 
+def paired_clock():
+    return [time.monotonic_ns(), time.time_ns(), time.monotonic_ns()]
+
+
+CAUSAL_CUT_ADVANCES_NS = (1_600_000_000, 1_000_000_000, 400_000_000)
+
+
+def send_causal_probe(output, phase, seq):
+    sent = time.monotonic_ns()
+    send(output, kind="bot-causal-probe", phase=phase, seq=seq)
+    return sent
+
+
+def causal_sample(reply, phase, seq, sent):
+    received = time.monotonic_ns()
+    if reply.get("phase") != phase or type(reply.get("seq")) is not int or reply["seq"] != seq:
+        raise ValueError("unexpected causal clock reply")
+    return {"seq": seq, "win_sent_mono_ns": sent, "win_recv_mono_ns": received, "mac": reply["mac"]}
+
+
+def validate_causal_probe(request, phase, seq):
+    if (request.get("kind") != "bot-causal-probe" or request.get("phase") != phase or
+            type(request.get("seq")) is not int or request["seq"] != seq):
+        raise ValueError("unexpected causal clock probe")
+
+
+def answer_causal_probe(request, output, phase, seq):
+    validate_causal_probe(request, phase, seq)
+    stamp = paired_clock()
+    send(output, kind="bot-causal-sample", phase=phase, seq=seq, mac=stamp)
+    return stamp
+
+
+def receive_causal_result(receive, output, geometry, duration_ns):
+    start = geometry["start_notice"]["win_mono_ns"]
+    for seq, advance in enumerate(CAUSAL_CUT_ADVANCES_NS):
+        due = start + duration_ns - advance
+        message = receive("bot-result", deadline=due / 1_000_000_000, optional=True)
+        if message is not None:
+            return message
+        sent = send_causal_probe(output, "cut", seq)
+        reply = receive(("bot-result", "bot-causal-sample"))
+        if reply["kind"] == "bot-result":
+            return reply
+        geometry["cut"].append(causal_sample(reply, "cut", seq, sent))
+    return receive("bot-result")
+
+
+def causal_sample_window(proof, raw):
+    from split_causal_clock import verify_window
+
+    evidence = verify_window(proof, raw["workload_started_unix_ns"], raw["workload_ended_unix_ns"])
+    return SampleWindow(tuple(evidence["guaranteed_monotonic_ns"]), tuple(evidence["possible_monotonic_ns"]),
+                        proof["start_notice"]["win_wall_ns"])
+
+
 class WindowsWorkers:
-    def __init__(self, ports, mailbox, output, *, etcd_native_kv=False):
+    def __init__(self, ports, mailbox, output, *, etcd_native_kv=False, mac_bot_causal_clock=False):
         self.ports, self.mailbox, self.output = ports, mailbox, output
         self.workers, self.phases = {}, {}
         self.config_sha = None
         self.config = None
         self.bot = None
         self.etcd_native_kv = etcd_native_kv
+        self.mac_bot_causal_clock = mac_bot_causal_clock
+        self.sample_window = None
+        self.clock_issue = None
 
     @property
     def runs_mac_bot(self):
@@ -466,42 +535,84 @@ class WindowsWorkers:
         argv = split_bot.portable_args(command)
         process_deadline = time.monotonic() + timeout + 12
 
-        def receive(kind, *, deadline=process_deadline):
+        def receive(kind, *, deadline=process_deadline, optional=False):
             remaining = min(deadline, process_deadline) - time.monotonic()
             if remaining <= 0:
+                if optional and deadline < process_deadline:
+                    return None
                 raise RuntimeError("Mac Bot control result exceeded its process/evidence budget")
-            return self.mailbox.receive(kind, timeout=remaining, check=self.check)
+            return self.mailbox.receive(kind, timeout=remaining, check=self.check,
+                                        **({"optional": True} if optional else {}))
 
+        causal = self.mac_bot_causal_clock
+        geometry = {"before": [], "cut": [], "start_notice": None, "result_notice": None}
         before, after = [], []
-        self.bot = {"clock": [None, None], "clock_probes": {"before": before, "after": after}}
-        send(self.output, kind="bot-start", argv=argv, timeout=timeout, process_sample_ms=process_ms)
+        self.bot = ({"causal_clock": geometry} if causal else
+                    {"clock": [None, None], "clock_probes": {"before": before, "after": after}})
+        send(self.output, kind="bot-start", argv=argv, timeout=timeout, process_sample_ms=process_ms,
+             **({"causal_clock": True} if causal else {}))
         receive("bot-clock-ready")
-        clock_probe_frames(receive, self.output, "before", before)
-        first = split_bot.clock_choice(before)
-        self.bot["clock"][0] = selected_probe(before, first)
-        send(self.output, kind="bot-go", clock_index=first)
-        if first is None:
-            raise RuntimeError(f"{split_bot.CLOCK_ERROR} before workload")
-        start = receive("bot-window")["marker_unix_ns"]
+        if causal:
+            deadline = time.monotonic() + split_bot.CLOCK_PROBE_SECONDS
+            for seq in range(split_bot.CLOCK_PROBES):
+                sent = send_causal_probe(self.output, "before", seq)
+                reply = receive("bot-causal-sample", deadline=deadline)
+                geometry["before"].append(causal_sample(reply, "before", seq, sent))
+            send(self.output, kind="bot-go")
+        else:
+            clock_probe_frames(receive, self.output, "before", before)
+            first = split_bot.clock_choice(before)
+            self.bot["clock"][0] = selected_probe(before, first)
+            send(self.output, kind="bot-go", clock_index=first)
+            if first is None:
+                raise RuntimeError(f"{split_bot.CLOCK_ERROR} before workload")
+        notice = receive("bot-window")
+        start = notice["marker_unix_ns"]
         if start is not None and (type(start) is not int or not 0 < start < 1 << 63):
             raise ValueError("invalid relayed Mac Bot marker")
         if start is not None:
-            # The sampler expects the native Bot marker's exact LF bytes on Windows.
+            if causal:
+                relay_ns, relay_mono = time.time_ns(), time.monotonic_ns()
+                geometry["start_notice"] = {"win_wall_ns": relay_ns, "win_mono_ns": relay_mono,
+                                            "mac_marker_ns": start, "mac_pair": notice["mac_pair"]}
+            # In causal mode this only starts the local collector, and the
+            # original Mac marker stays attached to the immutable Bot receipt.
             with marker.open("xb") as file:
-                file.write(f"{start}\n".encode("ascii"))
-        relay_ns = time.time_ns()
-        receipt = split_bot.validate_receipt(receive("bot-result")["bot"], argv, start)
+                file.write(f"{relay_ns if causal else start}\n".encode("ascii"))
+        if not causal:
+            relay_ns = time.time_ns()
+        if causal and start is not None:
+            seconds = int(argv[argv.index("-duration") + 1].removesuffix("s"))
+            message = receive_causal_result(receive, self.output, geometry, seconds * 1_000_000_000)
+        else:
+            message = receive("bot-result")
+        if causal:
+            geometry["result_notice"] = {"win_wall_ns": time.time_ns(), "win_mono_ns": time.monotonic_ns(),
+                                         "mac_pair": message["mac_pair"]}
+        receipt = split_bot.validate_receipt(message["bot"], argv, start)
         split_bot.receive_artifacts(dest, receipt["artifacts"], receive)
         result.write((dest / split_bot.ARTIFACTS[0]).read_text(encoding="utf-8"))
         log.write((dest / split_bot.ARTIFACTS[1]).read_text(encoding="utf-8"))
-        self.bot.update(receipt=receipt, marker_relay_ns=relay_ns, **mesh_view)
-        clock_probe_frames(receive, self.output, "after", after)
-        last = split_bot.clock_choice(after)
-        self.bot["clock"][1] = selected_probe(after, last)
-        send(self.output, kind="bot-clock-finish", clock_index=last)
+        self.bot.update(receipt=receipt, **mesh_view)
+        if causal:
+            send(self.output, kind="bot-causal-finish")
+            try:
+                self.sample_window = causal_sample_window(geometry, wal.read(dest / split_bot.ARTIFACTS[0]))
+            except (ArithmeticError, KeyError, TypeError, ValueError) as error:
+                self.clock_issue = str(error)
+        else:
+            self.bot["marker_relay_ns"] = relay_ns
+            clock_probe_frames(receive, self.output, "after", after)
+            last = split_bot.clock_choice(after)
+            self.bot["clock"][1] = selected_probe(after, last)
+            send(self.output, kind="bot-clock-finish", clock_index=last)
         return receipt["exit_code"], receipt["timed_out"]
 
     def validate_bot_clock(self):
+        if self.mac_bot_causal_clock:
+            if self.sample_window is None:
+                raise RuntimeError(self.clock_issue or "causal Bot clock window was not verified")
+            return
         if self.bot["clock"][1] is None:
             raise RuntimeError(f"{split_bot.CLOCK_ERROR} after workload")
 
@@ -515,6 +626,7 @@ class WindowsWorkers:
             **({"mac_bot": self.bot, "bot_tool_sha256": windows.sha(Path(split_bot.__file__))}
                if self.runs_mac_bot else {}),
             **({"mac_bot_guard_hints16k": True} if mac_bot_guard_hints16k else {}),
+            **({"mac_bot_causal_clock": True} if self.mac_bot_causal_clock else {}),
             "cleanup": {f"node-{i}": worker.poll() for i, worker in self.workers.items()},
             "tool_sha256": windows.sha(Path(__file__)),
         })
@@ -547,7 +659,7 @@ def mac_executable(path, command="worldd", *, etcd_native_kv=False, mac_bot_guar
 
 
 class MacWorkers:
-    def __init__(self, ports, output, binary, services, private, *, etcd_native_kv=False):
+    def __init__(self, ports, output, binary, services, private, *, etcd_native_kv=False, mac_bot_causal_clock=False):
         self.ports, self.output, self.binary, self.services = ports, output, binary, services
         self.config = private / "mesh.json"
         self.workers, self.phases = {}, {}
@@ -555,6 +667,7 @@ class MacWorkers:
         self.stopping = False
         self.bot = None
         self.etcd_native_kv = etcd_native_kv
+        self.mac_bot_causal_clock = mac_bot_causal_clock
 
     def launch(self, message):
         if message.get("worker_placement") != self.ports.worker_placement:
@@ -638,6 +751,9 @@ class MacWorkers:
 
     def run_bot(self, binary, mode, mailbox, channel, check):
         message = mailbox.receive("bot-start", timeout=45, check=check)
+        causal = self.mac_bot_causal_clock
+        if message.get("causal_clock", False) is not causal:
+            raise ValueError("Mac and Windows Bot selected different clock proof modes")
         _, arm = windows.plan(mode, self.output, worker_group=True, persistent_samplers=True)
         fixed_argv = arm["argv"]
         for field, flag in (("timeout", "--timeout"), ("process_sample_ms", "--process-sample-ms")):
@@ -657,13 +773,21 @@ class MacWorkers:
             mesh_view["mesh_view"] = proof
         command = split_bot.local_command(binary, message["argv"], bot_config, marker, self.ports.worlds())
         before, after = [], []
-        self.bot = {"clock": [None, None], "clock_probes": {"before": before, "after": after}}
+        geometry = {"before": [], "cut": [], "start_notice": None, "result_notice": None}
+        self.bot = ({"causal_clock": geometry} if causal else
+                    {"clock": [None, None], "clock_probes": {"before": before, "after": after}})
         send(channel, kind="bot-clock-ready")
-        answer_clock_probes(mailbox, channel, check, "before", before)
-        choice = mailbox.receive("bot-go", timeout=10, check=check)["clock_index"]
-        self.bot["clock"][0] = selected_probe(before, choice)
-        if choice is None:
-            raise RuntimeError(f"{split_bot.CLOCK_ERROR} before workload")
+        if causal:
+            for seq in range(split_bot.CLOCK_PROBES):
+                request = mailbox.receive("bot-causal-probe", timeout=split_bot.CLOCK_PROBE_SECONDS, check=check)
+                geometry["before"].append(answer_causal_probe(request, channel, "before", seq))
+            mailbox.receive("bot-go", timeout=10, check=check)
+        else:
+            answer_clock_probes(mailbox, channel, check, "before", before)
+            choice = mailbox.receive("bot-go", timeout=10, check=check)["clock_index"]
+            self.bot["clock"][0] = selected_probe(before, choice)
+            if choice is None:
+                raise RuntimeError(f"{split_bot.CLOCK_ERROR} before workload")
         marker_ns = None
 
         def observe_marker():
@@ -672,7 +796,16 @@ class MacWorkers:
             if marker_ns is None:
                 marker_ns = split_bot.read_marker(marker)
                 if marker_ns is not None:
-                    send(channel, kind="bot-window", marker_unix_ns=marker_ns)
+                    stamp = {}
+                    if causal:
+                        geometry["start_notice"] = paired_clock()
+                        stamp["mac_pair"] = geometry["start_notice"]
+                    send(channel, kind="bot-window", marker_unix_ns=marker_ns, **stamp)
+            if causal and marker_ns is not None and (request := mailbox.poll()) is not None:
+                seq = len(geometry["cut"])
+                if seq >= len(CAUSAL_CUT_ADVANCES_NS):
+                    raise ValueError("too many causal clock cuts")
+                geometry["cut"].append(answer_causal_probe(request, channel, "cut", seq))
 
         paths = [self.output / name for name in split_bot.ARTIFACTS]
         with paths[0].open("xb") as result, paths[1].open("xb") as log:
@@ -681,7 +814,10 @@ class MacWorkers:
             try:
                 targets = [ResourceTarget("bot", "bot", child)]
                 with collect_resources(marker, targets, 0, message["process_sample_ms"]) as capture:
-                    status, timed_out = capacity.wait_sampled_bot(child, message["timeout"], check=observe_marker)
+                    options = {"check_interval": 0.05} if causal else {}
+                    status, timed_out = capacity.wait_sampled_bot(child, message["timeout"], check=observe_marker, **options)
+                    if causal:
+                        geometry["result_notice"] = paired_clock()
             finally:
                 stop_owned(child)
         if self.etcd_native_kv and windows.sha(bot_config) != proof["bot_config_sha256"]:
@@ -697,12 +833,23 @@ class MacWorkers:
         artifacts = split_bot.artifact_info(self.output)
         receipt = {"argv": message["argv"], "marker_unix_ns": marker_ns, "pid": child.pid,
                    "exit_code": status, "timed_out": timed_out, "artifacts": artifacts}
-        send(channel, kind="bot-result", bot=receipt)
+        stamp = {}
+        if causal:
+            stamp["mac_pair"] = geometry["result_notice"]
+        send(channel, kind="bot-result", bot=receipt, **stamp)
         split_bot.send_artifacts(self.output, artifacts, lambda **frame: send(channel, **frame))
         self.bot.update(receipt=receipt, binary_sha256=windows.sha(binary), **mesh_view)
-        answer_clock_probes(mailbox, channel, check, "after", after)
-        choice = mailbox.receive("bot-clock-finish", timeout=10, check=check)["clock_index"]
-        self.bot["clock"][1] = selected_probe(after, choice)
+        if causal:
+            finished = mailbox.receive(("bot-causal-finish", "bot-causal-probe"), timeout=10, check=check)
+            if finished["kind"] == "bot-causal-probe":
+                # The Windows cut may have crossed the native Bot result.
+                # A request without an in-window echo contributes no proof.
+                validate_causal_probe(finished, "cut", len(geometry["cut"]))
+                mailbox.receive("bot-causal-finish", timeout=10, check=check)
+        else:
+            answer_clock_probes(mailbox, channel, check, "after", after)
+            choice = mailbox.receive("bot-clock-finish", timeout=10, check=check)["clock_index"]
+            self.bot["clock"][1] = selected_probe(after, choice)
 
     def acknowledge_capture(self, state, tunnels, output):
         self.capture(state, tunnels)
@@ -751,6 +898,14 @@ def compaction_sleep_options(args, storage):
     return {"compaction_sleep_5ms": True}
 
 
+def causal_clock_options(args, bot_hints, sleep):
+    if not getattr(args, "mac_bot_causal_clock", False):
+        return {}
+    wal.require(bot_hints.get("mac_bot_guard_hints16k") is True and not sleep,
+                "causal clock evidence requires the Mac 16K Bot and native H-WAL fixture at 10 ms")
+    return {"mac_bot_causal_clock": True}
+
+
 def validate_external_wal(ports, output, backend_root):
     wal.require(ports.mac_bot and ports.worker_placement == MAC_SIX and ports.t_edges and ports.persistent_samplers,
                 "external WAL storage requires the native Mac Bot, mac-six, T-edge mode and persistent samplers")
@@ -788,10 +943,14 @@ def windows_invocation(args, ports):
     native_kv = native_kv_options(args, storage)
     if native_kv:
         command.append("--etcd-native-kv")
-    if mac_bot_hint_options(args, ports.mac_bot, native_kv):
+    bot_hints = mac_bot_hint_options(args, ports.mac_bot, native_kv)
+    if bot_hints:
         command.append("--mac-bot-guard-hints16k")
-    if compaction_sleep_options(args, storage):
+    sleep = compaction_sleep_options(args, storage)
+    if sleep:
         command.append("--compaction-sleep-5ms")
+    if causal_clock_options(args, bot_hints, sleep):
+        command.append("--mac-bot-causal-clock")
     powershell = "& " + " ".join(literal(value) for value in command) + "; exit $LASTEXITCODE"
     return ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand",
             b64encode(powershell.encode("utf-16-le")).decode()]
@@ -837,9 +996,10 @@ def windows_run(args):
     native_kv = native_kv_options(args, storage)
     bot_hints = mac_bot_hint_options(args, ports.mac_bot, native_kv)
     sleep = compaction_sleep_options(args, storage)
+    causal_clock = causal_clock_options(args, bot_hints, sleep)
     if storage:
         validate_external_wal(ports, root, args.backend_root)
-    group = WindowsWorkers(ports, Mailbox(sys.stdin), sys.stdout, **native_kv)
+    group = WindowsWorkers(ports, Mailbox(sys.stdin), sys.stdout, **native_kv, **causal_clock)
     value = 1
     try:
         value = windows.run(args.mode, root, args.worldd, args.bot, args.etcd_zip, args.backend_root,
@@ -874,6 +1034,7 @@ def mac_run(args):
     native_kv = native_kv_options(args, storage)
     bot_hints = mac_bot_hint_options(args, ports.mac_bot, native_kv)
     sleep = compaction_sleep_options(args, storage)
+    causal_clock = causal_clock_options(args, bot_hints, sleep)
     if storage:
         validate_external_wal(ports, args.windows_output, args.windows_backend_root)
     output = args.output.resolve()
@@ -917,7 +1078,7 @@ def mac_run(args):
             services.callback(mailbox.reader.join, 2)
             services.callback(close_control, control)
             worker_logs = services.enter_context(ExitStack())
-            group = MacWorkers(ports, output, binary, worker_logs, private, **native_kv)
+            group = MacWorkers(ports, output, binary, worker_logs, private, **native_kv, **causal_clock)
             # Unwind Workers first, including when launch or a capture fails.
             services.callback(group.stop)
 
@@ -956,7 +1117,7 @@ def mac_run(args):
                    if ports.mac_bot else {}),
                 "windows_output": args.windows_output, "mode": args.mode, "capacity_exit": status,
                 "windows_backend_split": args.windows_backend_root is not None,
-                **storage, **native_kv, **kv_build, **sleep, **bot_hints,
+                **storage, **native_kv, **kv_build, **sleep, **bot_hints, **causal_clock,
                 "phases": group.phases, "worldd_sha256": windows.sha(binary), "commit": windows.COMMIT,
                 "tool_sha256": windows.sha(Path(__file__)), "forwarding": forwards,
                 "cleanup": {f"node-{i}": worker.poll() for i, worker in group.workers.items()},
@@ -1111,7 +1272,7 @@ def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_
     return result
 
 
-def verify_mac_bot(mac_root, case, mac, win, mode, *, mac_bot_guard_hints16k=False):
+def verify_mac_bot(mac_root, case, mac, win, mode, *, mac_bot_guard_hints16k=False, sample_window=None):
     executable = mac_root / "bot"
     mac_executable(executable, "bot", mac_bot_guard_hints16k=mac_bot_guard_hints16k)
     expected_commit = windows.GUARD_HINTS16K_BOT_COMMIT if mac_bot_guard_hints16k else windows.COMMIT
@@ -1149,23 +1310,35 @@ def verify_mac_bot(mac_root, case, mac, win, mode, *, mac_bot_guard_hints16k=Fal
                 "Windows report did not preserve the native Mac Bot report")
     wal.require(split_bot.artifact_info(mac_root) == split_bot.artifact_info(case) == receipt["artifacts"],
                 "Mac Bot raw report or stderr did not reach Windows unchanged")
-    phases = ("before", "after")
-    samples = relayed["clock_probes"]
-    native_stamps = native["clock_probes"]
-    wal.require(samples.keys() == native_stamps.keys() == set(phases), "incomplete Bot clock samples")
-    choices = [split_bot.clock_choice(samples[phase]) for phase in phases]
-    wal.require(None not in choices, split_bot.CLOCK_ERROR)
-    first, last = [split_bot.clock_bounds(*samples[phase][index])
-                   for phase, index in zip(phases, choices, strict=True)]
-    wal.require(relayed["clock"] == [first, last] and native["clock"] == [first[1], last[1]] and
-                all(native_stamps[phase] == [sample[1] for sample in samples[phase]] for phase in phases),
-                "Mac and Windows Bot clock probes or selection differ")
-    wal.require(samples["before"][-1][1] <= start < end <= samples["after"][0][1] and
-                samples["before"][-1][2] <= relayed["marker_relay_ns"] <= samples["after"][0][0] and
-                start - split_bot.MAX_CLOCK_SKEW_NS <= relayed["marker_relay_ns"] <= end,
-                "Mac Bot workload clock or relayed marker differs")
+    if sample_window is None:
+        phases = ("before", "after")
+        samples = relayed["clock_probes"]
+        native_stamps = native["clock_probes"]
+        wal.require(samples.keys() == native_stamps.keys() == set(phases), "incomplete Bot clock samples")
+        choices = [split_bot.clock_choice(samples[phase]) for phase in phases]
+        wal.require(None not in choices, split_bot.CLOCK_ERROR)
+        first, last = [split_bot.clock_bounds(*samples[phase][index])
+                       for phase, index in zip(phases, choices, strict=True)]
+        wal.require(relayed["clock"] == [first, last] and native["clock"] == [first[1], last[1]] and
+                    all(native_stamps[phase] == [sample[1] for sample in samples[phase]] for phase in phases),
+                    "Mac and Windows Bot clock probes or selection differ")
+        wal.require(samples["before"][-1][1] <= start < end <= samples["after"][0][1] and
+                    samples["before"][-1][2] <= relayed["marker_relay_ns"] <= samples["after"][0][0] and
+                    start - split_bot.MAX_CLOCK_SKEW_NS <= relayed["marker_relay_ns"] <= end,
+                    "Mac Bot workload clock or relayed marker differs")
+        clock = {"clock": relayed["clock"], "clock_probes": samples}
+        windows_marker = start
+    else:
+        proof = relayed["causal_clock"]
+        mac_echoes = {phase: [sample["mac"] for sample in proof[phase]] for phase in ("before", "cut")}
+        mac_echoes.update({event: proof[event]["mac_pair"] for event in ("start_notice", "result_notice")})
+        wal.require(native["causal_clock"] == mac_echoes and proof["start_notice"]["mac_marker_ns"] == start and
+                    not any("clock" in side or "clock_probes" in side for side in (native, relayed)),
+                    "Mac and Windows causal clock observations differ")
+        clock = {"causal_clock": proof, "sample_window": sample_window.manifest()}
+        windows_marker = sample_window.marker_unix_ns
     windows_sampling = wal.read(case / "resource-observation.json")
-    wal.require(windows_sampling["marker_unix_ns"] == start, "Windows did not sample the relayed workload window")
+    wal.require(windows_sampling["marker_unix_ns"] == windows_marker, "Windows did not sample the relayed workload window")
 
     observation = wal.read(mac_root / "resource-observation.json")
     process = {"name": "bot", "role": "bot", "pid": receipt["pid"], "endpoint": None}
@@ -1190,8 +1363,7 @@ def verify_mac_bot(mac_root, case, mac, win, mode, *, mac_bot_guard_hints16k=Fal
     wal.require(observation["coverage"]["process"] == {"bot": len(mids)} and len(mids) >= 2 and
                 all(left < right for left, right in zip(mids, mids[1:])) and (mids[-1] - mids[0]) * 5 >= (end - start) * 4,
                 "Mac Bot process sample coverage below 80%")
-    return {"pid": receipt["pid"], "binary_sha256": native["binary_sha256"], "clock": relayed["clock"],
-            "clock_probes": samples,
+    return {"pid": receipt["pid"], "binary_sha256": native["binary_sha256"], **clock,
             "marker_unix_ns": start, "process_samples": len(mids), "exit_code": receipt["exit_code"],
             **mesh_view,
             "evidence_sha256": {name: windows.sha(mac_root / name) for name in (
@@ -1228,23 +1400,33 @@ def verify(args):
         result["persistent_samplers"] = persistent_samplers
         mac_bot = getattr(args, "mac_bot", False)
         bot_hints = mac_bot_hint_options(args, mac_bot, native_kv)
+        causal_clock = causal_clock_options(args, bot_hints, sleep)
         wal.require(mac.get("mac_bot_guard_hints16k", False) is win.get("mac_bot_guard_hints16k", False) is bool(bot_hints),
                     "Mac and Windows Bot hint bound differs from the verifier selection")
+        wal.require(mac.get("mac_bot_causal_clock", False) is win.get("mac_bot_causal_clock", False) is bool(causal_clock),
+                    "Mac and Windows Bot clock proof mode differs from the verifier selection")
+        sample_window = None
+        if causal_clock:
+            raw = wal.read(mac_root / split_bot.ARTIFACTS[0])
+            sample_window = causal_sample_window(win["mac_bot"]["causal_clock"], raw)
         if storage:
             wal.require(not mac["windows_backend_split"], "external WAL storage derives its own backend root")
             ports = Ports(tuple(mac["ports"]), args.worker_placement, persistent_samplers,
                           mode in windows.T_EDGE_MODES, mac_bot)
             validate_external_wal(ports, mac["windows_output"], None)
-            result.update(storage | native_kv | sleep | bot_hints)
+            result.update(storage | native_kv | sleep | bot_hints | causal_clock)
         result["placement"] = verify_placement(mac_root, windows_root, mac, win, args.worker_placement,
                                                t_edges=mode in windows.T_EDGE_MODES, mac_bot=mac_bot, **native_kv)
         if mac_bot:
-            result["mac_bot"] = verify_mac_bot(mac_root, windows_root / "mmo-20hz-8/capacity/mmo-8", mac, win, mode, **bot_hints)
+            window = {"sample_window": sample_window} if sample_window is not None else {}
+            result["mac_bot"] = verify_mac_bot(mac_root, windows_root / "mmo-20hz-8/capacity/mmo-8", mac, win, mode,
+                                               **bot_hints, **window)
         storage_result = args.output.with_name(args.output.stem + "-windows-gates.json")
         native_status = windows.verify(mode, windows_root, storage_result,
                                        separate_backend=mac["windows_backend_split"], worker_group=True,
                                        persistent_samplers=persistent_samplers,
-                                       **({"mac_bot": True} if mac_bot else {}), **storage, **native_kv, **sleep, **bot_hints)
+                                       **({"mac_bot": True} if mac_bot else {}), **storage, **native_kv, **sleep, **bot_hints,
+                                       **({"sample_window": sample_window} if sample_window is not None else {}))
         windows_gates = wal.read(storage_result)
         if native_status:
             result["issues"].extend(windows_gates["issues"])
@@ -1307,6 +1489,8 @@ def main(argv=None):
                                 help="require the pinned tagged Workers in the H-WAL Mac Bot fixture")
         subcommand.add_argument("--mac-bot-guard-hints16k", action="store_true",
                                 help="require the pinned 16K guarded route cache Bot in the native KV H-WAL fixture")
+        subcommand.add_argument("--mac-bot-causal-clock", action="store_true",
+                                help="verify the Windows sampler interval by causal exchanges with the pinned Mac 16K Bot")
         subcommand.add_argument("--compaction-sleep-5ms", action="store_true",
                                 help="set the optional 5 ms etcd compaction interval in the H-WAL fixture")
     args = parser.parse_args(argv)

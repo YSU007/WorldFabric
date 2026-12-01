@@ -76,14 +76,15 @@ func (n *Node) owns(record authority.Record) bool {
 }
 
 func (n *Node) install(records ...authority.Record) error {
-	return n.installAt(records, nil, 0)
+	return n.installAt(authority.WorkSnapshot{Records: records})
 }
 
 func (n *Node) installWork(snapshot authority.WorkSnapshot) error {
-	return n.installAt(snapshot.Records, snapshot.Indexed, snapshot.Revision)
+	return n.installAt(snapshot)
 }
 
-func (n *Node) installAt(records []authority.Record, indexed []foundation.EntityID, horizon int64) error {
+func (n *Node) installAt(snapshot authority.WorkSnapshot) error {
+	records, indexed, horizon := snapshot.Records, snapshot.Indexed, snapshot.Revision
 	n.projectionMu.Lock()
 	defer n.projectionMu.Unlock()
 	if len(records) == 1 && indexed == nil && horizon == 0 {
@@ -94,11 +95,16 @@ func (n *Node) installAt(records []authority.Record, indexed []foundation.Entity
 	if n.config.EventDeadlinePagedProjection && indexed == nil && horizon == 0 {
 		return n.installProjectionPatch(records)
 	}
+	if n.config.DurableSparseProjection {
+		if handled, err := n.installSparseProjection(snapshot); handled {
+			return err
+		}
+	}
 	changed := false
-	for _, record := range records {
+	for i, record := range records {
 		id := record.Authority.Entity
 		previous, found := n.known[id]
-		next, accepted, err := n.nextKnownProjection(record, previous, found, horizon)
+		next, accepted, err := n.nextKnownProjection(snapshot, i, previous, found)
 		if err != nil {
 			return err
 		}
@@ -144,7 +150,8 @@ func (n *Node) installAt(records []authority.Record, indexed []foundation.Entity
 	return nil
 }
 
-func (n *Node) nextKnownProjection(record authority.Record, previous knownProjection, found bool, horizon int64) (knownProjection, bool, error) {
+func (n *Node) nextKnownProjection(snapshot authority.WorkSnapshot, i int, previous knownProjection, found bool) (knownProjection, bool, error) {
+	record, horizon := snapshot.Records[i], snapshot.Revision
 	if record.Revision <= previous.revision || (!found && record.Revision <= n.scopeRevision) {
 		return knownProjection{}, false, nil
 	}
@@ -159,7 +166,7 @@ func (n *Node) nextKnownProjection(record authority.Record, previous knownProjec
 		next.replica = previous.replica
 		return next, true, nil
 	}
-	view, err := record.State.PublicView()
+	view, err := snapshot.PublicViewAt(i)
 	if err != nil {
 		return knownProjection{}, false, err
 	}
@@ -175,13 +182,14 @@ func (n *Node) installProjectionPatch(records []authority.Record) error {
 		return nil
 	}
 	pending := make(map[foundation.EntityID]knownProjection, len(records))
-	for _, record := range records {
+	snapshot := authority.WorkSnapshot{Records: records}
+	for i, record := range records {
 		id := record.Authority.Entity
 		previous, found := pending[id]
 		if !found {
 			previous, found = n.known[id]
 		}
-		next, accepted, err := n.nextKnownProjection(record, previous, found, 0)
+		next, accepted, err := n.nextKnownProjection(snapshot, i, previous, found)
 		if err != nil {
 			return err
 		}

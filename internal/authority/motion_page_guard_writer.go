@@ -1,20 +1,39 @@
 package authority
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"slices"
 	"time"
 
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
 )
 
-// MaxPageGuardMotionBatch bounds the worker's opt-in candidate set. The raw
-// transaction still has the existing comparison, write and byte budgets.
-const MaxPageGuardMotionBatch = 192
+const (
+	// MaxPageGuardMotionBatch bounds the default guarded candidate set.
+	MaxPageGuardMotionBatch = 192
+	// MaxLargePageGuardMotionBatch bounds the optional V2 candidate set.
+	// Each transaction still has the existing comparison, write and byte limits.
+	MaxLargePageGuardMotionBatch = 768
+)
+
+// PageGuardBatchBoundary leaves a split tail page for the next batch. A caller
+// needs this boundary when a pending input would change the split page's guard.
+func (w *MotionWriter) PageGuardBatchBoundary(records []Record, next foundation.EntityID) int {
+	end := len(records)
+	backend := w.store.motionPages
+	page := backend.pageGroup(next)
+	for end > 0 && backend.pageGroup(records[end-1].Authority.Entity) == page {
+		end--
+	}
+	return end
+}
 
 // TryCommitPageGuarded attempts one pure position batch from complete
 // compact snapshots. A nil error with committed=false permits ordinary
@@ -31,10 +50,42 @@ type MotionVelocityInput struct {
 	Key       CommandKey
 	Command   entity.Command
 	Condition entity.PublicUintCondition
+	Plan      *GuardedVelocityPlan
 }
 
-// MaxMotionVelocityInputs bounds additional base and receipt writes per Tick.
-const MaxMotionVelocityInputs = 16
+// GuardedVelocityPlan contains the immutable input simulation for one sampled
+// row in one Tick. It carries no permission to skip a transaction check.
+type GuardedVelocityPlan struct {
+	writer  *MotionWriter
+	base    *tickBase
+	now     time.Time
+	step    time.Duration
+	input   MotionVelocityInput
+	next    Record
+	receipt authoritykv.Write
+	body    []byte
+}
+
+// EnableExtendedTickVelocityLimit raises the warm and cold guarded input
+// admission to 28. Call during Worker startup before publishing the Store.
+func (s *Store) EnableExtendedTickVelocityLimit() error {
+	if s.motionPages == nil || !s.motionPages.wireV2 || s.motionPages.baseGuardPrefix == "" ||
+		s.motionPages.pageWidth != WideMotionPageWidth {
+		return ErrPlacementMode
+	}
+	s.motionPages.extendedVelocityLimit = true
+	return nil
+}
+
+func (s *motionPageStore) guardedVelocityLimit() int {
+	if s.extendedVelocityLimit {
+		return mesh.ExtendedWideTickVelocityLimit
+	}
+	if s.wireV2 && s.pageWidth == WideMotionPageWidth {
+		return mesh.WideTickVelocityLimit
+	}
+	return mesh.DefaultTickVelocityLimit
+}
 
 type motionGuardWritePage struct {
 	motionPageValue
@@ -42,15 +93,91 @@ type motionGuardWritePage struct {
 	baseChanged bool
 }
 
-// TryCommitPageGuardedInputs commits a bounded input cohort and a pure motion
-// batch together. A successful input's receipt describes the state after the
-// input, before the motion step. The physical base includes both operations.
+// EnableGuardedStops admits V2 kinematic stops under the existing work page
+// guard. Call before using a Tick's writer.
+func (w *MotionWriter) EnableGuardedStops() {
+	w.guardedStops = w.store.motionPages != nil && w.store.motionPages.wireV2
+}
+
+// EnableGuardedOverlayPrune drops superseded overlays only from V2 pages
+// already being rewritten by the same transaction. The observer receives
+// the number of removed rows and encoded bytes on acknowledgement.
+// Call before using the Tick's writer.
+func (w *MotionWriter) EnableGuardedOverlayPrune(observe func(rows, bytes uint64)) {
+	if w.store.motionPages != nil && w.store.motionPages.wireV2 {
+		w.overlayPrunes = observe
+	}
+}
+
+// AcceptsGuardedVelocityInput only classifies eligibility on the sampled row.
+// A rejected input can follow the scalar path without entering a batch CAS.
+func (w *MotionWriter) AcceptsGuardedVelocityInput(expected Record, input MotionVelocityInput, now time.Time, step time.Duration) bool {
+	_, _, valid := w.checkGuardedVelocityInput(expected, input, now, step)
+	return valid
+}
+
+func (w *MotionWriter) checkGuardedVelocityInput(expected Record, input MotionVelocityInput, now time.Time, step time.Duration) (Record, authoritykv.Write, bool) {
+	result, kind, err := w.prepareMotionRecord(expected, now, step)
+	if err != nil || kind != entity.Move || result.State.Version <= expected.tickBase.record.State.Version {
+		return Record{}, authoritykv.Write{}, false
+	}
+	return w.planGuardedVelocityAndStep(expected.tickBase.record, input, now, step)
+}
+
+// PrepareGuardedVelocityInput classifies an input and retains its encoded
+// payload for the budget and commit phases. The sampled row and the writer's
+// deterministic movement constraint are fixed across those phases.
+func (w *MotionWriter) PrepareGuardedVelocityInput(expected Record, input MotionVelocityInput, now time.Time, step time.Duration) (*GuardedVelocityPlan, bool) {
+	next, receipt, valid := w.checkGuardedVelocityInput(expected, input, now, step)
+	if !valid {
+		return nil, false
+	}
+	body, err := json.Marshal(next)
+	if err != nil {
+		// Keep the original eligibility decision. The writer still handles
+		// an encoding failure as a confirmed no-write for the selected batch.
+		return nil, true
+	}
+	input.Plan = nil
+	input.Command.Component.Data = bytes.Clone(input.Command.Component.Data)
+	return &GuardedVelocityPlan{
+		writer: w, base: expected.tickBase, now: now, step: step, input: input,
+		next: next, receipt: receipt, body: body,
+	}, true
+}
+
+func (w *MotionWriter) guardedVelocityWrites(base *tickBase, input MotionVelocityInput, now time.Time, step time.Duration) (Record, authoritykv.Write, []byte, bool) {
+	if plan := input.Plan; plan != nil && plan.writer == w && plan.base == base &&
+		plan.now == now && plan.step == step && plan.input.Key == input.Key &&
+		plan.input.Condition == input.Condition && equalCommand(plan.input.Command, input.Command) &&
+		(plan.input.Command.Component.Data == nil) == (input.Command.Component.Data == nil) &&
+		math.Float64bits(plan.input.Command.Vector.X) == math.Float64bits(input.Command.Vector.X) &&
+		math.Float64bits(plan.input.Command.Vector.Y) == math.Float64bits(input.Command.Vector.Y) {
+		return plan.next, plan.receipt, plan.body, true
+	}
+	next, receipt, valid := w.planGuardedVelocityAndStep(base.record, input, now, step)
+	if !valid {
+		return Record{}, authoritykv.Write{}, nil, false
+	}
+	body, err := json.Marshal(next)
+	return next, receipt, body, err == nil
+}
+
+// TryCommitPageGuardedInputs commits a bounded input cohort and Tick motion
+// together. A successful input's receipt describes the state after the input
+// and before the motion step. The physical base includes both operations.
 func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records []Record, inputs []MotionVelocityInput, now time.Time, step time.Duration,
 	remember func(foundation.EntityID, MotionVelocityProof),
 ) (updated []Record, committed bool, err error) {
 	backend := w.store.motionPages
-	if backend == nil || backend.baseGuardPrefix == "" || len(records) == 0 || len(records) > MaxPageGuardMotionBatch ||
-		len(inputs) > MaxMotionVelocityInputs {
+	if backend == nil || backend.baseGuardPrefix == "" || len(records) == 0 || len(inputs) > backend.guardedVelocityLimit() {
+		return nil, false, nil
+	}
+	limit := MaxPageGuardMotionBatch
+	if backend.wireV2 {
+		limit = MaxLargePageGuardMotionBatch
+	}
+	if len(records) > limit {
 		return nil, false, nil
 	}
 	if err := ctx.Err(); err != nil {
@@ -75,6 +202,7 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 	results := make([]Record, len(records))
 	var writes []authoritykv.Write
 	var baseWrites []compactGuardBaseWrite
+	var baseReplacements []int
 	if w.compactGuardSample.cache != nil && len(inputs) != 0 {
 		baseWrites = make([]compactGuardBaseWrite, 0, len(inputs))
 	}
@@ -89,7 +217,8 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 		}
 		previous = id
 		result, kind, err := w.prepareMotionRecord(expected, now, step)
-		if err != nil || kind != entity.Move || result.State.Version <= expected.tickBase.record.State.Version {
+		stopped := w.guardedStops && kind == entity.SetVelocity && result.State.Velocity == (foundation.Vec2{})
+		if err != nil || (!stopped && kind != entity.Move) || result.State.Version <= expected.tickBase.record.State.Version {
 			return nil, false, nil
 		}
 		sample := expected.tickBase
@@ -120,18 +249,20 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 			current.motionPageValue = page
 		}
 
-		if input, hasInput := pending[id]; hasInput {
-			next, receipt, ok := w.planGuardedVelocityAndStep(sample.record, input, now, step)
+		input, hasInput := pending[id]
+		if hasInput {
+			// Ineligible inputs still run after the unmodified Tick through
+			// the scalar path, including an input targeting a kinematic stop.
+			if stopped {
+				return nil, false, nil
+			}
+			next, receipt, body, ok := w.guardedVelocityWrites(sample, input, now, step)
 			if !ok || len(checks)+2 > maxMotionOperationsPerList {
 				return nil, false, nil
 			}
 			// No receipt may already exist for this command. A known reject
 			// returns control to scalar replay/conflict handling.
 			checks = append(checks, authoritykv.Check{Key: receipt.Key})
-			body, err := json.Marshal(next)
-			if err != nil {
-				return nil, false, nil
-			}
 			writes = append(writes, receipt, authoritykv.Write{Key: sample.physicalBase.Key, Data: body})
 			if baseWrites != nil {
 				baseWrites = append(baseWrites, compactGuardBaseWrite{
@@ -141,6 +272,21 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 			current.baseChanged = true
 			result = next
 			matched++
+		} else if stopped {
+			base, marker, err := w.guardedStopWrites(result, sample.physicalBase.Key)
+			if err != nil {
+				return nil, false, err
+			}
+			writes = append(writes, base)
+			if marker.Key != "" {
+				writes = append(writes, marker)
+			}
+			if w.compactGuardSample.cache != nil {
+				baseWrites = append(baseWrites, compactGuardBaseWrite{
+					index: i, priorGuard: page.baseGuard.Revision, size: len(base.Key) + len(base.Data),
+				})
+			}
+			current.baseChanged = true
 		} else {
 			entry, err := compactEntry(sample.record, result, sample.physicalBase.Revision)
 			if err != nil {
@@ -152,12 +298,32 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 			}
 			current.page.put(entry)
 		}
+		if w.overlayPrunes != nil && (hasInput || stopped) {
+			baseReplacements = append(baseReplacements, i)
+		}
 		pages[page.check.Key] = current
 		results[i] = result
 	}
 
 	if matched != len(inputs) {
 		return nil, false, nil
+	}
+	var prunedRows, prunedBytes uint64
+	for _, i := range baseReplacements {
+		record := records[i]
+		key := record.tickBase.compactPage.check.Key
+		page := pages[key]
+		if !page.moved {
+			continue
+		}
+		// Ordinary motion already copied this page. None of the
+		// replacement rows has an overlay in the new revision.
+		saved := page.page.removeSupersededV2Overlay(record.Authority.Entity, record.tickBase.physicalBase.Revision)
+		if saved != 0 {
+			prunedRows++
+			prunedBytes += uint64(saved)
+			pages[key] = page // Keep the acknowledged tail's exact slice length.
+		}
 	}
 	for key, page := range pages {
 		if page.moved {
@@ -171,7 +337,7 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 			writes = append(writes, authoritykv.Write{Key: page.baseGuard.Key, Data: []byte{1}})
 		}
 	}
-	revision, err := w.commitCompactTransaction(ctx, checks, writes)
+	revision, err := w.commitCompactTransaction(ctx, checks, writes, w.rosterAck)
 	if err != nil {
 		if !errors.Is(err, authoritykv.ErrResultUnknown) &&
 			(errors.Is(err, ErrConflict) || errors.Is(err, ErrMotionLimit)) {
@@ -188,18 +354,33 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 		tail.baseGuard.Revision = revision
 	}
 	w.compactTail = tail.motionPageValue
+	if prunedRows != 0 {
+		w.overlayPrunes(prunedRows, prunedBytes)
+	}
 	if len(baseWrites) != 0 {
 		w.compactGuardSample.rebase(revision, results, baseWrites)
 	}
 	for i, result := range results {
 		result.Revision = revision
-		if _, input := pending[result.Authority.Entity]; remember != nil && !input {
+		if _, input := pending[result.Authority.Entity]; remember != nil && !input && supportsCompactMotion(result) {
 			sample := records[i].tickBase
 			w.rememberCompactVelocityProof(remember, sample.physicalBase, sample.compactPage.check, result)
 		}
 		results[i] = copyMotionRecord(result)
 	}
 	return results, true, nil
+}
+
+func (w *MotionWriter) guardedStopWrites(result Record, physicalKey string) (base, marker authoritykv.Write, err error) {
+	data, err := json.Marshal(result)
+	if err != nil {
+		return base, marker, err
+	}
+	base = authoritykv.Write{Key: physicalKey, Data: data}
+	if refreshWorkRow(result) {
+		marker = authoritykv.Write{Key: w.store.workKey(result.Authority.Node, result.Authority.Entity), Data: workIndexV1}
+	}
+	return base, marker, nil
 }
 
 func (w *MotionWriter) planGuardedVelocityAndStep(current Record, input MotionVelocityInput, now time.Time,
@@ -220,7 +401,7 @@ func (w *MotionWriter) planGuardedVelocityAndStep(current Record, input MotionVe
 	if !ok || move.Kind != entity.Move {
 		return Record{}, authoritykv.Write{}, false
 	}
-	receipt, err := completeReceipt(authoritykv.Write{Key: w.store.receiptKey(command.Target, key.ID)}, key, r, Applied, &command)
+	receipt, err := w.store.completeVelocityReceipt(authoritykv.Write{Key: w.store.receiptKey(command.Target, key.ID)}, key, r, &command)
 	if err != nil {
 		return Record{}, authoritykv.Write{}, false
 	}

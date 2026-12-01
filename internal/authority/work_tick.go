@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -30,6 +31,8 @@ type WorkTickTopology struct {
 	compactGuardReuse    bool
 	compactGuardRebase   bool
 	compactGuardSample   compactGuardSample
+	rosterAck            *rosterWriteCursor
+	scalarColdCell       foundation.CellID
 }
 
 // WorkTickSampleStats describes one revisioned work sample, including failed reads.
@@ -38,32 +41,38 @@ type WorkTickTopology struct {
 // RevisionHintVerified counts only rows used by an accepted fused inventory.
 // RevisionHintFallback identifies an unfiltered branch or a backend size limit.
 type WorkTickSampleStats struct {
-	MarkerAttempted        bool
-	MarkerRead             time.Duration
-	CanonicalRead          time.Duration
-	DecodeMerge            time.Duration
-	MarkerRows             int
-	CanonicalRequests      int
-	CanonicalRequestedKeys int
-	CanonicalValues        int
-	TimerRowsCached        int
-	TimerRowsReused        int
-	SettledRowsCached      int
-	SettledRowsReused      int
-	FusionAttempted        bool
-	FusionUsed             bool
-	FusionLimited          bool
-	FusionMiss             bool
-	FusionRead             time.Duration
-	RevisionHintCandidates int
-	RevisionHintVerified   int
-	RevisionHintFallback   bool
-	RevisionHintAttempted  bool
-	FullMarkerRows         int
-	MarkerDeltaRows        int
-	MarkerDeltaAttempts    int
-	MarkerDeltaProofs      int
-	MarkerDeltaFallbacks   int
+	MarkerAttempted                                                             bool
+	MarkerRead                                                                  time.Duration
+	CanonicalRead                                                               time.Duration
+	DecodeMerge                                                                 time.Duration
+	MarkerRows                                                                  int
+	CanonicalRequests                                                           int
+	CanonicalRequestedKeys                                                      int
+	CanonicalValues                                                             int
+	TimerRowsCached                                                             int
+	TimerRowsReused                                                             int
+	SettledRowsCached                                                           int
+	SettledRowsReused                                                           int
+	FusionAttempted                                                             bool
+	FusionUsed                                                                  bool
+	FusionLimited                                                               bool
+	FusionMiss                                                                  bool
+	FusionRead                                                                  time.Duration
+	RevisionHintCandidates                                                      int
+	RevisionHintVerified                                                        int
+	RevisionHintFallback                                                        bool
+	RevisionHintAttempted                                                       bool
+	FullMarkerRows                                                              int
+	MarkerDeltaRows                                                             int
+	MarkerDeltaAttempts                                                         int
+	MarkerDeltaProofs                                                           int
+	MarkerDeltaFallbacks                                                        int
+	MarkerRosterStampAttempts, MarkerRosterStampProofs, MarkerRosterStampMisses int
+	MarkerRosterColdShardsShared, MarkerRosterColdShardRowsCopied               int
+	MarkerRosterColdCachedRows, MarkerRosterColdCachedBytes                     int
+	MarkerRosterColdSharded                                                     bool
+	MarkerWatchFloorAttempts, MarkerWatchFloorProofs, MarkerWatchFloorRetained  int
+	MarkerWatchFloorAhead, MarkerWatchFloorFallbacks                            int
 
 	MarkerPrefetchAttempts  int
 	MarkerPrefetchRequested int
@@ -177,21 +186,32 @@ func (w *WorkIndex) ListForCompactMotionBaseHints(ctx context.Context, actor mes
 // ListForCompactMotionGuardReuse proves cached bases with current cohort
 // guards and obtains fresh pages, markers and controls in the same read.
 func (w *WorkIndex) ListForCompactMotionGuardReuse(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
-	return w.listForCompactMotionGuardReuse(ctx, actor, false)
+	return w.listForCompactMotionGuardReuse(ctx, actor, false, "")
 }
 
 // ListForCompactMotionGuardReuseWithRebase also admits the resulting motion
 // writer to refresh its sampled base cache after a confirmed mixed commit.
 func (w *WorkIndex) ListForCompactMotionGuardReuseWithRebase(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
-	return w.listForCompactMotionGuardReuse(ctx, actor, true)
+	return w.listForCompactMotionGuardReuse(ctx, actor, true, "")
 }
 
-func (w *WorkIndex) listForCompactMotionGuardReuse(ctx context.Context, actor mesh.Identity, rebase bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+// ListForCompactMotionWorkerTick can omit component bytes from stationary
+// rows owned by this exact member. Such rows have no timers or migration and
+// cannot enter a write job. Use WorkSnapshot.PublicViewAt for projection.
+func (w *WorkIndex) ListForCompactMotionWorkerTick(ctx context.Context, member mesh.Member, rebase bool) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	if w.store.motionPages == nil || !w.store.motionPages.wireV2 || !validName(string(member.Cell)) || !validIdentity(memberIdentity(member)) {
+		return WorkSnapshot{}, nil, WorkTickSampleStats{}, ErrWorkIndexBackend
+	}
+	return w.listForCompactMotionGuardReuse(ctx, memberIdentity(member), rebase, member.Cell)
+}
+
+func (w *WorkIndex) listForCompactMotionGuardReuse(ctx context.Context, actor mesh.Identity, rebase bool, scalarColdCell foundation.CellID) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
 	if w.store.motionPages == nil || w.store.motionPages.baseGuardPrefix == "" || !w.revisioned || w.timerRevisioned {
 		return WorkSnapshot{}, nil, WorkTickSampleStats{}, ErrWorkIndexBackend
 	}
 	return w.sampleWorkTick(ctx, &WorkTickTopology{store: w.store, actor: actor,
-		stickyMarkerDelta: true, compactBaseHints: true, compactGuardReuse: true, compactGuardRebase: rebase}, true)
+		stickyMarkerDelta: true, compactBaseHints: true, compactGuardReuse: true, compactGuardRebase: rebase,
+		scalarColdCell: scalarColdCell}, true)
 }
 
 // ListForCompactMotionReadFusion combines the marker proof and the first
@@ -256,6 +276,7 @@ func (p *WorkTickTopology) Topology(ctx context.Context, withMotion bool) (Topol
 		topology, writer, err := p.store.prepareMotionFromRead(ctx, p.actor, p.reads.get)
 		if err == nil {
 			writer.compactGuardSample = p.compactGuardSample
+			writer.rosterAck = p.rosterAck
 			if p.hinted != nil {
 				writer.hinted = p.hinted
 				writer.hintFloor = p.revision

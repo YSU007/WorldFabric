@@ -12,6 +12,7 @@ import (
 
 const (
 	ownerHintSlots       = 1024
+	stickyGuardHintSlots = 8192
 	ownerHintAge         = time.Second
 	guardedStickyHintAge = 30 * time.Second
 )
@@ -20,15 +21,20 @@ type ownerHint struct {
 	entity   foundation.EntityID
 	endpoint int
 	readAt   time.Time
+	admitted bool
 }
 
 // The cache retains at most one hint per slot. Collisions use the normal
 // endpoint order. Only indexes into the configured endpoint list are stored.
-type ownerHintCache [ownerHintSlots]atomic.Pointer[ownerHint]
+type ownerHintCache []atomic.Pointer[ownerHint]
+
+func (cache ownerHintCache) slot(id foundation.EntityID) *atomic.Pointer[ownerHint] {
+	return &cache[id%foundation.EntityID(len(cache))]
+}
 
 func (r *Runtime) rememberOwner(id foundation.EntityID, endpoint string) *ownerHint {
 	index := slices.Index(r.endpoints, endpoint)
-	slot := &r.ownerHints[id%ownerHintSlots]
+	slot := r.ownerHints.slot(id)
 	if index >= 0 {
 		hint := &ownerHint{entity: id, endpoint: index, readAt: time.Now()}
 		slot.Store(hint)
@@ -38,6 +44,20 @@ func (r *Runtime) rememberOwner(id foundation.EntityID, endpoint string) *ownerH
 		slot.CompareAndSwap(previous, nil)
 	}
 	return nil
+}
+
+func (r *Runtime) rememberAdmittedOwner(id foundation.EntityID, endpoint string) {
+	if !r.stickyGuardRouteHint || id == 0 {
+		return
+	}
+	if index := slices.Index(r.endpoints, endpoint); index >= 0 {
+		slot := r.ownerHints.slot(id)
+		previous := slot.Load()
+		if previous == nil || previous.entity != id ||
+			(!previous.admitted && time.Since(previous.readAt) > guardedStickyHintAge) {
+			slot.CompareAndSwap(previous, &ownerHint{entity: id, endpoint: index, admitted: true})
+		}
+	}
 }
 
 func (r *Runtime) preferredOwner(id foundation.EntityID) int {
@@ -55,17 +75,34 @@ func (r *Runtime) cachedOwner(id foundation.EntityID) (int, bool) {
 
 func (r *Runtime) cachedGuardedOwner(id foundation.EntityID) *ownerHint {
 	if r.stickyGuardRouteHint {
+		slot := r.ownerHints.slot(id)
+		hint := slot.Load()
+		if hint == nil || hint.entity != id {
+			return nil
+		}
+		// A player can wait longer than the ordinary hint lifetime before the
+		// first input. Use its confirmed admission route once; only a successful
+		// guarded write renews the usual time-bounded hint.
+		if hint.admitted {
+			if slot.CompareAndSwap(hint, nil) {
+				return hint
+			}
+			return nil
+		}
 		// An older hint only selects the first endpoint. The authenticated
 		// write still checks live authority and can explicitly reject it.
-		return r.ownerHintWithAge(id, guardedStickyHintAge)
+		if time.Since(hint.readAt) <= guardedStickyHintAge {
+			return hint
+		}
+		return nil
 	}
 	return r.ownerHintWithAge(id, ownerHintAge)
 }
 
 func (r *Runtime) ownerHintWithAge(id foundation.EntityID, limit time.Duration) *ownerHint {
 	if r.ownerHints != nil {
-		hint := r.ownerHints[id%ownerHintSlots].Load()
-		if hint != nil && hint.entity == id && time.Since(hint.readAt) <= limit {
+		hint := r.ownerHints.slot(id).Load()
+		if hint != nil && hint.entity == id && !hint.admitted && time.Since(hint.readAt) <= limit {
 			return hint
 		}
 	}

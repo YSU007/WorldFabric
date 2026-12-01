@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from threading import Event
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 import capacity
 import capacity_resources as resources
@@ -201,6 +201,21 @@ class CapacityResourceTests(unittest.TestCase):
             self.assertEqual(result["status"], "unavailable")
             self.assertEqual(result["coverage"], {"etcd": {"capacity-0": 0}})
             self.assertIn("probe timed out", (root / result["file"]).read_text())
+
+    def test_sampled_bot_timeout_allows_partial_report_and_remains_failure(self):
+        for surviving in (False, True):
+            with self.subTest(surviving=surviving):
+                bot = Mock()
+                timeout = subprocess.TimeoutExpired(["bot"], 180)
+                tail = [subprocess.TimeoutExpired(["bot"], 5), -9] if surviving else [1]
+                bot.wait.side_effect = [timeout, *tail]
+                result, timed_out = capacity.wait_sampled_bot(bot, 180)
+                self.assertTrue(timed_out)
+                self.assertEqual(result, -9 if surviving else 1)
+                expected = [call.wait(timeout=180), call.terminate(), call.wait(timeout=5)]
+                if surviving:
+                    expected += [call.kill(), call.wait()]
+                self.assertEqual(bot.mock_calls, expected)
 
     def test_capacity_cases_propagate_selected_limits_and_share_workload_marker(self):
         invocations, observations = [], []

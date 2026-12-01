@@ -15,8 +15,40 @@ func (s *motionPageStore) enableBaseGuards(namespacePrefix string) {
 	s.baseGuardPrefix = namespacePrefix + "motion-base-guards/v1/"
 }
 
+func (s *motionPageStore) enableWidePages(namespacePrefix string) {
+	s.wireV2 = true
+	s.pageWidth = WideMotionPageWidth
+	s.pagePrefix = namespacePrefix + "motion-pages/v2-512/"
+	s.baseGuardPrefix = namespacePrefix + "motion-base-guards/v2-512/"
+}
+
+func (s *motionPageStore) enableLosslessPages(namespacePrefix string) {
+	s.enableWidePages(namespacePrefix)
+	s.losslessPages = true
+	s.pagePrefix = namespacePrefix + "motion-pages/v3-512/"
+	s.baseGuardPrefix = namespacePrefix + "motion-base-guards/v3-512/"
+}
+
+// LosslessMotionPageMetrics records successful encodings on this Store,
+// including pages produced for transactions that were later rejected.
+type LosslessMotionPageMetrics struct {
+	V3Pages, V2FallbackPages uint64
+	EncodedBytes, SavedBytes uint64
+}
+
+func (s *Store) LosslessMotionPageMetrics() LosslessMotionPageMetrics {
+	pages := s.motionPages
+	if pages == nil || !pages.losslessPages {
+		return LosslessMotionPageMetrics{}
+	}
+	return LosslessMotionPageMetrics{
+		V3Pages: pages.losslessV3Pages.Load(), V2FallbackPages: pages.losslessV2Pages.Load(),
+		EncodedBytes: pages.losslessBytes.Load(), SavedBytes: pages.losslessSaved.Load(),
+	}
+}
+
 func (s *motionPageStore) baseGuardKey(node foundation.NodeID, id foundation.EntityID) string {
-	return s.baseGuardPrefix + part(string(node)) + "/" + strconv.FormatUint(motionPageGroup(id), 16)
+	return s.baseGuardPrefix + part(string(node)) + "/" + strconv.FormatUint(s.pageGroup(id), 16)
 }
 
 // Base mutations advance every affected owner cohort in the same transaction

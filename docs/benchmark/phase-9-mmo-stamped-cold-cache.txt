@@ -1,0 +1,36 @@
+sample-1-base.txt
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkStampedStableInventory 	      25	   4314670 ns/op	 6889563 B/op	   12024 allocs/op
+BenchmarkStampedStableInventory 	      25	   4176735 ns/op	 6889560 B/op	   12024 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	2.928s
+sample-2-candidate.txt
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkStampedStableInventory 	      25	   1598050 ns/op	 2962352 B/op	      35 allocs/op
+BenchmarkStampedStableInventory 	      25	   2023077 ns/op	 2962353 B/op	      35 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	2.424s
+sample-3-candidate.txt
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkStampedStableInventory 	      25	   1770402 ns/op	 2962352 B/op	      35 allocs/op
+BenchmarkStampedStableInventory 	      25	   1619557 ns/op	 2962353 B/op	      35 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	2.215s
+sample-4-base.txt
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkStampedStableInventory 	      25	   3985598 ns/op	 6889560 B/op	   12024 allocs/op
+BenchmarkStampedStableInventory 	      25	   4293442 ns/op	 6889563 B/op	   12024 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	2.390s

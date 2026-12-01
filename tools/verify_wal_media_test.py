@@ -635,7 +635,7 @@ class StickyMMOCapacityTests(unittest.TestCase):
             capacity_args[1] = str(output)
             cases = [
                 (capacity.main, base + [FLAG, PAGES], PAGES + ' requires'),
-                (capacity.main, base + [FLAG, COMPARE_PAGES], 'requires the 10k cross-all MMO'),
+                (capacity.main, base + [FLAG, COMPARE_PAGES], 'requires MMO, three etcd voters'),
                 (capacity.main, ['capacity', *capacity_args, '--durable-target-commit'], 'incompatible with --durable-target-commit'),
                 (capacity.main, ['capacity', *capacity_args, DELTA], 'incompatible with ' + DELTA),
                 (driver.main, fixture + [FLAG, PAGES], PAGES + ' requires'),

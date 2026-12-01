@@ -5,10 +5,41 @@ import (
 	"encoding/binary"
 	"errors"
 	"math"
+	"reflect"
 	"testing"
 
 	"distributed_world_engine/engine/foundation"
 )
+
+func TestWideCompactMotionPageRejectsIncompatibleWidthAndWire(t *testing.T) {
+	page := compactMotionPage{rows: make([]compactMotionEntry, WideMotionPageWidth)}
+	for i := range page.rows {
+		page.rows[i] = compactMotionEntry{
+			id: foundation.EntityID(i + 1), epoch: 1, baseRevision: 1, version: 2, viewVersion: 2,
+		}
+	}
+	raw, err := page.encodeV2Width(WideMotionPageWidth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := decodeCompactMotionPageWidth(raw, WideMotionPageWidth)
+	if err != nil || !reflect.DeepEqual(decoded, page) {
+		t.Fatalf("wide page did not round trip: %v", err)
+	}
+	if _, err := decodeCompactMotionPage(raw); !errors.Is(err, ErrMotionRecord) {
+		t.Fatalf("legacy decoding admitted a wide page: %v", err)
+	}
+	if _, err := (compactMotionPage{rows: append(page.rows, compactMotionEntry{})}).encodeV2Width(WideMotionPageWidth); !errors.Is(err, ErrMotionRecord) {
+		t.Fatalf("wide encoding admitted a larger page: %v", err)
+	}
+	v1, err := (compactMotionPage{rows: page.rows[:1]}).encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := decodeCompactMotionPageWidth(v1, WideMotionPageWidth); !errors.Is(err, ErrMotionRecord) {
+		t.Fatalf("wide decoding admitted V1: %v", err)
+	}
+}
 
 func TestCompactMotionPageV2IsLossless(t *testing.T) {
 	large := compactMotionEntry{

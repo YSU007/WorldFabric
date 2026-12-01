@@ -25,17 +25,18 @@ func (p *compactGuardSample) rebase(revision int64, results []Record, writes []c
 	}
 	cache := *old.compactGuardBases
 	cache.rows = maps.Clone(cache.rows)
+	pages := p.index.store.motionPages
 	advanced := make(map[uint64]int64, len(writes))
 	for _, write := range writes {
 		id := results[write.index].Authority.Entity
-		advanced[motionPageGroup(id)] = write.priorGuard
+		advanced[pages.pageGroup(id)] = write.priorGuard
 		// Remove changed bases before advancing any unchanged witnesses.
 		// A replacement that exceeds the cache budget must leave a miss.
 		cache.bytes -= cache.rows[id].size
 		delete(cache.rows, id)
 	}
 	for id, base := range cache.rows {
-		if prior := advanced[motionPageGroup(id)]; prior > 0 && prior == base.guard {
+		if prior := advanced[pages.pageGroup(id)]; prior > 0 && prior == base.guard {
 			base.guard = revision
 			base.rebased = true
 			cache.rows[id] = base

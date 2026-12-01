@@ -14,6 +14,7 @@ import (
 )
 
 var _ profile.PendingJoinRuntime = (*Runtime)(nil)
+var _ profile.PlayerSpawnRuntime = (*Runtime)(nil)
 
 // CreatePendingJoin reserves the durable actor. Recovering an uncertain
 // create checks the original spec before accepting an existing receipt.
@@ -92,12 +93,18 @@ func (r *Runtime) ClaimPendingJoin(ctx context.Context, id string, entityID foun
 		return profile.JoinGrant{}, err
 	}
 	var grant mesh.JoinGrant
-	if err := r.call(ctx, mesh.PendingJoinClaimPath, r.internal, request, &grant); err != nil {
+	var hint string
+	if err := r.eachEndpoint(ctx, 0, func(endpoint string) error {
+		var err error
+		grant, hint, err = mesh.ClaimPendingJoin(ctx, r.client, endpoint, r.internal, request)
+		return err
+	}); err != nil {
 		return profile.JoinGrant{}, err
 	}
 	if !grant.Valid() || grant.Entity != entityID || grant.State != mesh.JoinClaimed {
 		return profile.JoinGrant{}, fmt.Errorf("%w: invalid pending join claim response", ErrUnavailable)
 	}
+	r.rememberAdmittedOwner(entityID, hint)
 	return profileJoinGrant(grant), nil
 }
 

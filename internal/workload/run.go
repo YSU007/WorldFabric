@@ -44,6 +44,7 @@ type Report struct {
 	TickIntervalNS            int64             `json:"tick_interval_ns"`
 	RoundIntervalNS           int64             `json:"round_interval_ns,omitempty"`
 	RoundSchedule             *RoundSchedule    `json:"round_schedule,omitempty"`
+	RoundOverruns             []RoundOverrun    `json:"round_overruns,omitempty"`
 	RoundsRequested           int               `json:"rounds_requested"`
 	RoundsCompleted           int               `json:"rounds_completed"`
 	DurationRequestedNS       int64             `json:"duration_requested_ns,omitempty"`
@@ -71,7 +72,8 @@ type Report struct {
 
 	// MMOPhaseLatencyNS includes local dispatch and worker joins. Its observe
 	// phase also includes optional observation frame capture.
-	MMOPhaseLatencyNS map[string]Percentiles `json:"mmo_phase_latency_ns,omitempty"`
+	MMOPhaseLatencyNS      map[string]Percentiles `json:"mmo_phase_latency_ns,omitempty"`
+	MMOFirstRoundLatencyNS map[string]int64       `json:"mmo_first_round_latency_ns,omitempty"`
 
 	SLGTroopParallelism   int             `json:"slg_troop_parallelism,omitempty"`
 	SLGPhaseRounds        []SLGPhaseRound `json:"slg_phase_rounds,omitempty"`
@@ -88,6 +90,18 @@ type RoundSchedule struct {
 	Interrupted int `json:"interrupted"`
 	OverranSlot int `json:"overran_slot"`
 }
+
+// RoundOverrun describes a delayed fixed-offer slot. The ordinal is zero-based.
+type RoundOverrun struct {
+	RoundIndex int   `json:"round_index"`
+	StartLagNS int64 `json:"start_lag_ns"`
+	CostNS     int64 `json:"cost_ns"`
+	OverrunNS  int64 `json:"overrun_ns"`
+	InputNS    int64 `json:"input_ns,omitempty"`
+	ObserveNS  int64 `json:"observe_ns,omitempty"`
+}
+
+const maxReportedRoundOverruns = 64
 
 type environment struct {
 	config   runConfig
@@ -187,6 +201,16 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 		report.CadenceLagNS = &dist
 	}
 	if mmo, ok := target.(*mmoScenario); ok {
+		for i := range report.RoundOverruns {
+			overrun := &report.RoundOverruns[i]
+			if overrun.RoundIndex < len(mmo.inputPhase) {
+				overrun.InputNS = mmo.inputPhase[overrun.RoundIndex]
+			}
+			if overrun.RoundIndex < len(mmo.observePhase) {
+				overrun.ObserveNS = mmo.observePhase[overrun.RoundIndex]
+			}
+		}
+		report.MMOFirstRoundLatencyNS = mmo.firstRoundLatency()
 		report.MMOPhaseLatencyNS = mmo.phaseLatency()
 	}
 	env.observeLocalOwners()
@@ -213,18 +237,18 @@ func runRounds(ctx context.Context, config runConfig, start time.Time, step func
 		if roundCtx.Err() != nil || (round > 0 && config.Duration > 0 && time.Since(start) >= config.Duration) {
 			break
 		}
-		var planned time.Time
+		var planned, started time.Time
 		if report.Paced {
 			planned = start.Add(config.roundInterval * time.Duration(round))
 			if !waitUntil(roundCtx, planned) {
 				break
 			}
-			now := time.Now()
-			if (!fixedEnd.IsZero() && !now.Before(fixedEnd)) ||
-				(round > 0 && config.Duration > 0 && now.Sub(start) >= config.Duration) {
+			started = time.Now()
+			if (!fixedEnd.IsZero() && !started.Before(fixedEnd)) ||
+				(round > 0 && config.Duration > 0 && started.Sub(start) >= config.Duration) {
 				break
 			}
-			lag = append(lag, int64(max(0, now.Sub(planned))))
+			lag = append(lag, int64(max(0, started.Sub(planned))))
 		}
 		if schedule != nil {
 			schedule.Started++
@@ -232,8 +256,14 @@ func runRounds(ctx context.Context, config runConfig, start time.Time, step func
 		step(roundCtx, round)
 		if schedule != nil {
 			finished := time.Now()
-			if finished.After(planned.Add(config.roundInterval)) {
+			if extra := finished.Sub(planned.Add(config.roundInterval)); extra > 0 {
 				schedule.OverranSlot++
+				if len(report.RoundOverruns) < maxReportedRoundOverruns {
+					report.RoundOverruns = append(report.RoundOverruns, RoundOverrun{
+						RoundIndex: round, StartLagNS: int64(max(0, started.Sub(planned))),
+						CostNS: int64(finished.Sub(started)), OverrunNS: int64(extra),
+					})
+				}
 			}
 			if !fixedEnd.IsZero() && !finished.Before(fixedEnd) {
 				break

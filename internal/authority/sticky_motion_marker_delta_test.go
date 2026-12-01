@@ -145,6 +145,32 @@ func TestStickyMotionMarkerDeltaBaseAndFallbackRevision(t *testing.T) {
 	}
 }
 
+func TestStickyMotionMarkerDeltaProvesLargeColdInventory(t *testing.T) {
+	ctx := context.Background()
+	const count = workTickMarkerPage + 1
+	backend := &stickyDeltaTestBackend{Memory: authoritykv.NewMemory()}
+	s, w, actor, _ := stickyMotionDeltaFixture(t, backend, 0)
+	for range count {
+		createAt(t, s, actor, 2)
+	}
+	first, _, stats, err := w.ListForStickyMotionMarkerDeltaWithPrefetch(ctx, actor, true)
+	if err != nil || stats.FullMarkerRows != count || len(first.Records) != count || len(w.cached.Load().hot) != 0 {
+		t.Fatalf("initial cold inventory: %d, %+v, %v", len(first.Records), stats, err)
+	}
+	stable, topology, stats, err := w.ListForStickyMotionMarkerDeltaWithPrefetch(ctx, actor, true)
+	if err != nil || topology == nil || stats.MarkerDeltaProofs != 1 || stats.FullMarkerRows != 0 ||
+		stats.CanonicalRequestedKeys != 0 || stats.MarkerPrefetchAttempts != 0 ||
+		!slices.Equal(first.Indexed, stable.Indexed) || backend.fullReads != 1 || backend.deltaReads != 1 {
+		t.Fatalf("stable inventory did not use its complete marker proof: %+v, %v", stats, err)
+	}
+	added := createAt(t, s, actor, 3)
+	changed, _, stats, err := w.ListForStickyMotionMarkerDeltaWithPrefetch(ctx, actor, true)
+	if err != nil || stats.MarkerDeltaProofs != 1 || stats.MarkerDeltaRows != 1 || stats.FullMarkerRows != 0 ||
+		len(changed.Indexed) != count+1 || changed.Records[count].Authority.Entity != added.Authority.Entity {
+		t.Fatalf("changed inventory did not admit the new cold row: %+v, %v", stats, err)
+	}
+}
+
 func TestStickyMotionMarkerDeltaRetainsSmallFusion(t *testing.T) {
 	ctx := context.Background()
 	backend := &stickyDeltaTestBackend{Memory: authoritykv.NewMemory()}

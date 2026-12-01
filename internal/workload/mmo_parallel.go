@@ -70,6 +70,18 @@ func runParallelOperations(ctx context.Context, count, workers int, operate func
 	done.Wait()
 }
 
+// Call before phaseLatency sorts the recorded samples.
+func (s *mmoScenario) firstRoundLatency() map[string]int64 {
+	latencies := make(map[string]int64, 2)
+	if len(s.inputPhase) != 0 {
+		latencies["input"] = s.inputPhase[0]
+	}
+	if len(s.observePhase) != 0 {
+		latencies["observe"] = s.observePhase[0]
+	}
+	return latencies
+}
+
 func (s *mmoScenario) phaseLatency() map[string]Percentiles {
 	if len(s.inputPhase)+len(s.observePhase) == 0 {
 		return nil

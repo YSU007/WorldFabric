@@ -73,6 +73,16 @@ func newTickFixtureWithStorage(tb testing.TB, kv authoritykv.Store, scoped, comp
 
 func newTickFixtureWithPageGuards(tb testing.TB, kv authoritykv.Store, scoped, compact, pageGuards bool) *Node {
 	tb.Helper()
+	return newTickFixtureWithPageWire(tb, kv, scoped, compact, pageGuards, false)
+}
+
+func newTickFixtureWithPageWire(tb testing.TB, kv authoritykv.Store, scoped, compact, pageGuards, pageV2 bool) *Node {
+	tb.Helper()
+	return newTickFixtureWithPageWidth(tb, kv, scoped, compact, pageGuards, pageV2, false)
+}
+
+func newTickFixtureWithPageWidth(tb testing.TB, kv authoritykv.Store, scoped, compact, pageGuards, pageV2, wide bool) *Node {
+	tb.Helper()
 	ctx := context.Background()
 	bounds := foundation.Bounds{
 		Min: foundation.Vec2{X: -1e6, Y: -1e6}, Max: foundation.Vec2{X: 1e6, Y: 1e6},
@@ -87,6 +97,10 @@ func newTickFixtureWithPageGuards(tb testing.TB, kv authoritykv.Store, scoped, c
 	world := "tick-fixture-" + namespace
 	layout := mesh.Topology{Bounds: bounds, Assignments: owner}
 	switch {
+	case wide:
+		store, err = authority.OpenStickyMotionPageGuardTopologyV2Wide(ctx, kv, world, layout, nil)
+	case pageV2:
+		store, err = authority.OpenStickyMotionPageGuardTopologyV2(ctx, kv, world, layout)
 	case pageGuards:
 		store, err = authority.OpenStickyMotionPageGuardTopology(ctx, kv, world, layout)
 	case compact:
@@ -122,7 +136,7 @@ func newTickFixtureWithPageGuards(tb testing.TB, kv authoritykv.Store, scoped, c
 	}
 	node := &Node{
 		config: mesh.Config{Bounds: bounds, TickInterval: time.Millisecond, DurableStickyOwnership: compact,
-			StickyMotionPages: compact, StickyMotionPageGuards: pageGuards},
+			StickyMotionPages: compact, StickyMotionPageGuards: pageGuards, StickyMotionPageWireV2: pageV2, StickyMotionWidePages: wide},
 		member: member, store: store, workIndex: workIndex,
 		known: make(map[foundation.EntityID]knownProjection), feed: meshreplica.NewFeed(member.Incarnation, 64),
 	}

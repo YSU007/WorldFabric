@@ -57,11 +57,20 @@ func TestCompactMotionPageV1Encoding(t *testing.T) {
 }
 
 func TestMotionPageGroupBoundaries(t *testing.T) {
+	legacy := motionPageStore{pageWidth: motionPageWidth}
 	for id, want := range map[foundation.EntityID]uint64{
 		1: 0, 128: 0, 129: 1, 256: 1, 257: 2, math.MaxUint64: 1<<57 - 1,
 	} {
-		if got := motionPageGroup(id); got != want {
+		if got := legacy.pageGroup(id); got != want {
 			t.Fatalf("motionPageGroup(%d) = %d, want %d", id, got, want)
+		}
+	}
+	wide := motionPageStore{pageWidth: WideMotionPageWidth}
+	for id, want := range map[foundation.EntityID]uint64{
+		1: 0, 129: 0, 512: 0, 513: 1, 1024: 1, 1025: 2, math.MaxUint64: 1<<55 - 1,
+	} {
+		if got := wide.pageGroup(id); got != want {
+			t.Fatalf("wide page group(%d) = %d, want %d", id, got, want)
 		}
 	}
 }

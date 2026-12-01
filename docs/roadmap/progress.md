@@ -2544,3 +2544,9 @@
 | Known Limitations | 容量证据绑定研究构建和本机物理故障域。正式窗口没有触发重试。 |
 | Risks | 物理部署的存储尾部、LAN、法定人数和可用入口各需验证。 |
 | Next Phase | 主线 `8c53f0a` 已在本机复跑通过。物理部署容量和整机失效继续验收。 [主线复测](../benchmark/phase-9-event-ready-batch.md#主线同供给复测) |
+
+### Phase 9 · MMO 与空间跟随 SLG 组合候选
+
+组合构建保留持久 MMO 的 V3 无损运动页、紧凑回执与受守卫的运动输入，以及空间跟随 SLG 的 V5 到期索引、分页投影和目标提交。两种可选路径各用独立世界命名空间。固定／单线 Hybrid 与 V5 EventDriven 共享有界追赶调度，事件路径仍以实际执行时间判定到期。公开复制使用同一个原子补丁入口，完整库存的回退保留延迟读入的公开组件。
+
+原正式结果继续绑定各自二进制，MMO 对应 `d2bcfd8`，SLG 对应 `8c53f0a`。组合候选的正式容量仍待重跑。使用同一提交和已核对哈希的 Worker、Bot 构建，依次复测两套原负载、持久投票提交和完整验收门槛。 [MMO 复现](../benchmark/phase-9-durable-mmo-100k.md#windows-ext4-十分钟验收) · [SLG 复现](../benchmark/phase-9-event-ready-batch.md#主线同供给复测)

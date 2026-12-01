@@ -13,6 +13,50 @@ import (
 	"distributed_world_engine/engine/simulation"
 )
 
+func TestWorkerTickCatchupRequiresOneDurableMotionLane(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
+	config := Config{
+		World: "world", Space: "space", Bounds: bounds,
+		Assignments: []Assignment{{Cell: "cell", Node: "node", Bounds: bounds}},
+		Secret:      "peer", ClientToken: "client", ChunkSize: 16, IndexSize: 16,
+		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
+		StoreEndpoints: []string{"http://127.0.0.1:2379"}, WorkerTickCatchup: true,
+	}
+	for _, test := range []struct {
+		name                     string
+		mode                     simulation.Mode
+		poll                     time.Duration
+		coalesce, durable, valid bool
+	}{
+		{name: "default", durable: true, valid: true},
+		{name: "fixed", mode: simulation.FixedTick, durable: true, valid: true},
+		{name: "single hybrid", mode: simulation.Hybrid, durable: true, valid: true},
+		{name: "separate hybrid", mode: simulation.Hybrid, poll: time.Second, durable: true},
+		{name: "coalesced hybrid", mode: simulation.Hybrid, poll: time.Second, coalesce: true, durable: true},
+		{name: "event-only", mode: simulation.EventDriven, durable: true},
+		{name: "ephemeral", mode: simulation.FixedTick},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			checked := config
+			checked.SimulationMode, checked.HybridEventInterval, checked.HybridCoalesceDue = test.mode, test.poll, test.coalesce
+			if !test.durable {
+				checked.StoreEndpoints = nil
+			}
+			encoded, err := json.Marshal(checked)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var loaded Config
+			if err := json.Unmarshal(encoded, &loaded); err != nil || !loaded.WorkerTickCatchup {
+				t.Fatalf("worker_tick_catchup did not round trip: %s err=%v", encoded, err)
+			}
+			if _, err := loaded.Layout(); (err == nil) != test.valid {
+				t.Fatalf("layout valid=%t error=%v", test.valid, err)
+			}
+		})
+	}
+}
+
 func TestConfigHybridEventInterval(t *testing.T) {
 	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
 	config := Config{
@@ -157,11 +201,19 @@ func TestConfigEventDeadlineIndexRequiresSettledEventCache(t *testing.T) {
 	if _, err := config.Layout(); err != nil {
 		t.Fatal(err)
 	}
-	config.EventDeadlinePagedProjection = true
-	config.WorkerTickCatchup = true
+	config.EventDeadlinePagedProjection, config.WorkerTickCatchup = true, true
+	if _, err := config.Layout(); err == nil || !strings.Contains(err.Error(), "worker_tick_catchup") {
+		t.Fatalf("event catch-up without a durable store: %v", err)
+	}
+	config.StoreEndpoints = []string{"http://127.0.0.1:2379"}
 	if _, err := config.Layout(); err != nil {
 		t.Fatal(err)
 	}
+	config.DurableSparseProjection = true
+	if _, err := config.Layout(); err == nil || !strings.Contains(err.Error(), "durable_sparse_projection") {
+		t.Fatalf("mixed projection strategies admitted: %v", err)
+	}
+	config.DurableSparseProjection = false
 	config.EventDeadlineWorkIndex = false
 	if _, err := config.Layout(); err == nil || !strings.Contains(err.Error(), "worker_tick_catchup") {
 		t.Fatalf("catch-up without the V5 deadline index: %v", err)
@@ -375,10 +427,17 @@ func TestFusedWorkTickReadRequiresRevisionedWorkIndex(t *testing.T) {
 	}
 	config.RevisionHintedWorkRead = true
 	config.StickyMotionMarkerPrefetch = true
+	config.StickyMotionMarkerWatch = true
 	if _, err := config.Layout(); err != nil {
-		t.Fatalf("sticky motion marker prefetch: %v", err)
+		t.Fatalf("sticky motion marker prefetch and watch: %v", err)
 	}
+	config.StickyMotionMarkerPrefetch = false
 	config.StickyMotionMarkerDelta = false
+	if _, err := config.Layout(); err == nil {
+		t.Fatal("motion marker watch was admitted without identified marker delta")
+	}
+	config.StickyMotionMarkerWatch = false
+	config.StickyMotionMarkerPrefetch = true
 	if _, err := config.Layout(); err == nil {
 		t.Fatal("motion marker prefetch was admitted without identified marker delta")
 	}
@@ -533,6 +592,168 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := wireV2.Layout(); err != nil {
 		t.Fatalf("wire v2 rejected guarded compact topology: %v", err)
 	}
+	prune := guarded
+	prune.StickyMotionGuardedOverlayPrune = true
+	if _, err := prune.Layout(); err == nil {
+		t.Fatal("overlay pruning accepted without wire v2")
+	}
+	prune.StickyMotionPageWireV2 = true
+	if _, err := prune.Layout(); err != nil {
+		t.Fatalf("overlay pruning rejected guarded V2 pages: %v", err)
+	}
+	cold := wireV2
+	cold.StickyMotionColdVelocityBatch = true
+	if _, err := cold.Layout(); err == nil {
+		t.Fatal("cold guarded velocity accepted without the Tick queue")
+	}
+	cold.StickyMotionTickVelocity = true
+	if _, err := cold.Layout(); err != nil {
+		t.Fatalf("cold guarded velocity rejected with the V2 Tick queue: %v", err)
+	}
+	cold.StickyMotionPageWireV2 = false
+	if _, err := cold.Layout(); err == nil {
+		t.Fatal("cold guarded velocity accepted without V2 pages")
+	}
+	large := guarded
+	large.StickyMotionLargePageGuardBatch = true
+	if _, err := large.Layout(); err == nil {
+		t.Fatal("large guarded motion accepted without wire v2")
+	}
+	large.StickyMotionPageWireV2 = true
+	if _, err := large.Layout(); err != nil {
+		t.Fatalf("large guarded motion rejected on wire v2: %v", err)
+	}
+	opt := wireV2
+	opt.StickyMotionGuardedStopBatch = true
+	if _, err := opt.Layout(); err == nil {
+		t.Fatal("guarded stops accepted without large V2 batches")
+	}
+	opt.StickyMotionLargePageGuardBatch = true
+	if _, err := opt.Layout(); err != nil {
+		t.Fatalf("guarded stops rejected on large V2 batches: %v", err)
+	}
+	opt.StickyMotionGuardedVelocityPrecheck = true
+	if _, err := opt.Layout(); err == nil {
+		t.Fatal("velocity precheck accepted without Tick velocity")
+	}
+	opt.StickyMotionTickVelocity = true
+	if _, err := opt.Layout(); err != nil {
+		t.Fatalf("velocity precheck rejected with Tick velocity: %v", err)
+	}
+	opt.StickyMotionGuardedVelocityPlanReuse = true
+	if _, err := opt.Layout(); err != nil {
+		t.Fatalf("velocity plan reuse rejected with precheck: %v", err)
+	}
+	opt.StickyMotionGuardedVelocityPrecheck = false
+	if _, err := opt.Layout(); err == nil {
+		t.Fatal("velocity plan reuse accepted without precheck")
+	}
+	wide := wireV2
+	wide.StickyMotionWidePages = true
+	if _, err := wide.Layout(); err == nil {
+		t.Fatal("wide motion accepted without large guarded batches")
+	}
+	wide.StickyMotionLargePageGuardBatch = true
+	if _, err := wide.Layout(); err != nil {
+		t.Fatalf("wide guarded motion rejected on wire v2: %v", err)
+	}
+	if wide.TickVelocityLimit() != DefaultTickVelocityLimit {
+		t.Fatal("wide pages changed the default velocity admission limit")
+	}
+	for _, limit := range []int{WideTickVelocityLimit, ExtendedWideTickVelocityLimit} {
+		increased := wide
+		increased.StickyMotionTickVelocityLimit = limit
+		if _, err := increased.Layout(); err == nil {
+			t.Fatalf("velocity admission %d accepted without the Tick queue", limit)
+		}
+		increased.StickyMotionTickVelocity = true
+		if _, err := increased.Layout(); err != nil || increased.TickVelocityLimit() != limit {
+			t.Fatalf("velocity admission %d rejected for wide V2 with the queue: %v", limit, err)
+		}
+		increased.StickyMotionWidePages = false
+		if _, err := increased.Layout(); err == nil {
+			t.Fatalf("velocity admission %d accepted with narrow V2 pages", limit)
+		}
+	}
+	for _, limit := range []int{-1, DefaultTickVelocityLimit, WideTickVelocityLimit + 1, ExtendedWideTickVelocityLimit + 1} {
+		invalid := wide
+		invalid.StickyMotionTickVelocity = true
+		invalid.StickyMotionTickVelocityLimit = limit
+		if _, err := invalid.Layout(); err == nil {
+			t.Fatalf("unsupported explicit admission limit %d was accepted", limit)
+		}
+	}
+	stamped := large
+	stamped.StickyMotionRosterStamp = true
+	if _, err := stamped.Layout(); err == nil {
+		t.Fatal("roster stamp admitted a namespace without wide motion pages")
+	}
+	sharded := wide
+	sharded.StickyMotionShardedColdRoster = true
+	if _, err := sharded.Layout(); err == nil {
+		t.Fatal("sharded cache accepted a namespace without roster stamps")
+	}
+	sharded.StickyMotionRosterStamp = true
+	if _, err := sharded.Layout(); err != nil {
+		t.Fatalf("sharded cache rejected wide guarded motion with roster stamps: %v", err)
+	}
+	wide.StickyMotionRosterStamp = true
+	if _, err := wide.Layout(); err != nil {
+		t.Fatalf("roster stamps rejected wide guarded motion: %v", err)
+	}
+	compactReceipts := wide
+	compactReceipts.StickyMotionCompactVelocityReceipts = true
+	if _, err := compactReceipts.Layout(); err == nil {
+		t.Fatal("compact velocity receipts accepted a disabled Tick velocity queue")
+	}
+	compactReceipts.StickyMotionTickVelocity = true
+	if _, err := compactReceipts.Layout(); err != nil {
+		t.Fatalf("compact velocity receipts rejected a stamped wide layout: %v", err)
+	}
+	lossless := compactReceipts
+	lossless.StickyMotionLosslessPages = true
+	if _, err := lossless.Layout(); err != nil {
+		t.Fatalf("lossless pages rejected compact velocity receipts: %v", err)
+	}
+	lossless.StickyMotionCompactVelocityReceipts = false
+	if _, err := lossless.Layout(); err == nil {
+		t.Fatal("lossless pages accepted a namespace without compact velocity receipts")
+	}
+	compactReceipts.StickyMotionRosterStamp = false
+	if _, err := compactReceipts.Layout(); err == nil {
+		t.Fatal("compact velocity receipts accepted an unpinned receipt format")
+	}
+	coldRebase := wide
+	coldRebase.StickyMotionColdGuardRebase = true
+	for _, prerequisite := range []*bool{&coldRebase.StickyMotionTickVelocity, &coldRebase.StickyMotionColdVelocityBatch,
+		&coldRebase.StickyMotionGuardReuse, &coldRebase.StickyMotionGuardReuseRebase, &coldRebase.StickyMotionAckRosterStamp} {
+		if _, err := coldRebase.Layout(); err == nil {
+			t.Fatal("cold guard rebase accepted missing prerequisites")
+		}
+		*prerequisite = true
+	}
+	if _, err := coldRebase.Layout(); err != nil {
+		t.Fatalf("cold guard rebase rejected the guarded ACK lane: %v", err)
+	}
+
+	anchoredWatch := wide
+	anchoredWatch.StickyMotionRosterWatchFloor = true
+	if _, err := anchoredWatch.Layout(); err == nil {
+		t.Fatal("roster watch floor accepted without the marker watch")
+	}
+	anchoredWatch.StickyMotionMarkerWatch = true
+	if _, err := anchoredWatch.Layout(); err != nil {
+		t.Fatalf("roster watch floor rejected stamped watch: %v", err)
+	}
+	anchoredWatch.StickyMotionRosterStamp = false
+	if _, err := anchoredWatch.Layout(); err == nil {
+		t.Fatal("roster watch floor accepted without a stamped namespace")
+	}
+	wide.Standby = []Standby{{Cell: "cell", Node: "spare"}}
+	wide.MemberLeaseTTL = 3 * time.Second
+	if _, err := wide.Layout(); err != nil {
+		t.Fatalf("wide guarded motion rejected a leased same-Cell standby: %v", err)
+	}
 	wireV2.Standby = []Standby{{Cell: "cell", Node: "spare"}}
 	if _, err := wireV2.Layout(); err == nil {
 		t.Fatal("guarded wire v2 admitted standby without member leases")
@@ -574,6 +795,20 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	rebase.StickyMotionGuardReuse = false
 	if _, err := rebase.Layout(); err == nil {
 		t.Fatal("cached base rebase accepted without guarded reuse")
+	}
+	scalarCold := guarded
+	scalarCold.StickyMotionScalarColdInventory = true
+	scalarCold.StickyMotionGuardReuse = true
+	if _, err := scalarCold.Layout(); err == nil {
+		t.Fatal("scalar cold inventory accepted without wire v2")
+	}
+	scalarCold.StickyMotionPageWireV2 = true
+	if _, err := scalarCold.Layout(); err != nil {
+		t.Fatalf("scalar cold inventory rejected guarded wire v2: %v", err)
+	}
+	scalarCold.StickyMotionGuardReuse = false
+	if _, err := scalarCold.Layout(); err == nil {
+		t.Fatal("scalar cold inventory accepted without guarded reuse")
 	}
 	for name, change := range map[string]func(*Config){
 		"pages":   func(c *Config) { c.StickyMotionPages = false },

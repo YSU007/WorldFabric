@@ -19,6 +19,12 @@ func TestNativePageGuardMotionMigrationAndUnknownOutcome(t *testing.T) {
 	for name, open := range map[string]func(context.Context, authoritykv.Store, string, mesh.Topology) (*Store, error){
 		"wire-v1": OpenStickyMotionPageGuardTopology,
 		"wire-v2": OpenStickyMotionPageGuardTopologyV2,
+		"wire-v2-wide": func(ctx context.Context, kv authoritykv.Store, namespace string, layout mesh.Topology) (*Store, error) {
+			return OpenStickyMotionPageGuardTopologyV2Wide(ctx, kv, namespace, layout, nil)
+		},
+		"wire-v3-lossless": func(ctx context.Context, kv authoritykv.Store, namespace string, layout mesh.Topology) (*Store, error) {
+			return OpenStickyMotionPageGuardTopologyWideWithLosslessPages(ctx, kv, namespace, layout, nil)
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			testNativePageGuardMotionMigrationAndUnknownOutcome(t, open)
@@ -51,7 +57,7 @@ func testNativePageGuardMotionMigrationAndUnknownOutcome(t *testing.T,
 		t.Fatal(err)
 	}
 	control, err := OpenExistingMotionPageTopology(ctx, kv, namespace)
-	if err != nil || control.motionPages.baseGuardPrefix == "" {
+	if err != nil || control.motionPages.baseGuardPrefix == "" || control.motionPages.pageWidth != store.motionPages.pageWidth {
 		t.Fatalf("reopened writer does not maintain page guards: %v", err)
 	}
 	if _, err := OpenStickyMotionPageTopology(ctx, kv, namespace, shape); !errors.Is(err, ErrPlacementMode) {
@@ -110,7 +116,8 @@ func testNativePageGuardMotionMigrationAndUnknownOutcome(t *testing.T,
 			proof = stored
 		}
 	})
-	if !applied || err != nil || len(updated) != 143 || len(backend.lastWrites) != 2 {
+	wantPages := (len(rows) + store.motionPages.pageWidth - 1) / store.motionPages.pageWidth
+	if !applied || err != nil || len(updated) != 143 || len(backend.lastWrites) != wantPages {
 		t.Fatalf("real etcd large batch: applied=%t rows=%d writes=%d error=%v", applied, len(updated), len(backend.lastWrites), err)
 	}
 	for i, row := range updated {

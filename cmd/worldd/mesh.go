@@ -29,6 +29,7 @@ func run(args []string) error {
 	advertise := flags.String("advertise", "", "mesh URL reachable by peers")
 	storeURL := flags.String("store", "", "comma-separated etcd HTTP gateway URLs for durable authority")
 	leaderReads := flags.Bool("etcd-leader-read-preference", false, "prefer the observed etcd leader for linearizable reads with three voters")
+	leaderWrites := flags.Bool("etcd-leader-write-preference", false, "prefer the observed etcd leader for write transactions (requires leader read preference)")
 	directory := flags.String("directory", "http://127.0.0.1:8040", "directory URL")
 	var inbound transporttls.Server
 	inbound.Bind(flags)
@@ -49,6 +50,9 @@ func run(args []string) error {
 		if *leaderReads {
 			return errors.New("-etcd-leader-read-preference requires -mesh")
 		}
+		if *leaderWrites {
+			return errors.New("-etcd-leader-write-preference requires -mesh")
+		}
 		if inbound.CertFile != "" || inbound.KeyFile != "" || storeTLS.Configured() || *peerCA != "" {
 			return errors.New("TLS options require -mesh")
 		}
@@ -63,8 +67,11 @@ func run(args []string) error {
 		config.StoreEndpoints = strings.Split(*storeURL, ",")
 	}
 	flags.Visit(func(setting *flag.Flag) {
-		if setting.Name == "etcd-leader-read-preference" {
+		switch setting.Name {
+		case "etcd-leader-read-preference":
 			config.EtcdLeaderReadPreference = *leaderReads
+		case "etcd-leader-write-preference":
+			config.EtcdLeaderWritePreference = *leaderWrites
 		}
 	})
 	serverTLS, err := inbound.Load()

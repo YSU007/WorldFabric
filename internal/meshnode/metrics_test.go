@@ -32,3 +32,21 @@ func TestWorkerMetricsIdentityEscapesLabels(t *testing.T) {
 		t.Fatalf("identity samples = %d, tick counter = %q", samples, output.String())
 	}
 }
+
+func TestWorkerTickCatchupExportsOneSamplePerSeries(t *testing.T) {
+	node := &Node{
+		config: mesh.Config{WorkerTickCatchup: true},
+		cache:  meshreplica.NewCache(1, time.Second),
+	}
+	var output bytes.Buffer
+	node.WriteMetrics(&output)
+	for _, sample := range []string{
+		"\ndwe_world_tick_catchup_max_retained 2\n",
+		"\ndwe_world_tick_catchup_deadlines_total{outcome=\"retained\"} 0\n",
+		"\ndwe_world_tick_catchup_deadlines_total{outcome=\"skipped\"} 0\n",
+	} {
+		if count := strings.Count(output.String(), sample); count != 1 {
+			t.Fatalf("sample %q exported %d times", sample, count)
+		}
+	}
+}

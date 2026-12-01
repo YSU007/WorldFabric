@@ -72,6 +72,29 @@ func TestWorkTickMetricsExposeMarkerPrefetchEvidence(t *testing.T) {
 	}
 }
 
+func TestWorkTickMetricsExposeColdRosterShardEvidence(t *testing.T) {
+	var counters workTickSampleMetrics
+	for i := 1; i <= 2; i++ {
+		counters.observe(authority.WorkTickSampleStats{
+			MarkerRosterColdSharded: true, MarkerRosterColdShardsShared: i, MarkerRosterColdShardRowsCopied: i + 1,
+			MarkerRosterColdCachedRows: 11_875, MarkerRosterColdCachedBytes: i * 1000,
+		}, false, false)
+	}
+	counters.observe(authority.WorkTickSampleStats{}, false, false)
+	var output strings.Builder
+	counters.writeRosterColdShardsMetrics(&output)
+	for _, line := range []string{
+		`dwe_world_work_roster_cold_shards_enabled 1`,
+		`dwe_world_work_tick_roster_cold_shards_total{kind="shards_shared"} 3`,
+		`dwe_world_work_tick_roster_cold_shards_total{kind="rows_copied"} 5`,
+		`dwe_world_work_roster_cold_cache_rows 11875`, `dwe_world_work_roster_cold_cache_encoded_bytes 2000`,
+	} {
+		if !strings.Contains(output.String(), line+"\n") {
+			t.Fatalf("missing cold roster cache evidence %q", line)
+		}
+	}
+}
+
 func TestDurableTickStageMetrics(t *testing.T) {
 	const (
 		duration = "dwe_world_durable_tick_stage_duration_seconds"

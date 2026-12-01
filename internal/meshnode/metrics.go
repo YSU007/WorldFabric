@@ -3,8 +3,12 @@ package meshnode
 import (
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"strings"
 	"time"
+
+	"distributed_world_engine/internal/authority"
 )
 
 var workerMetricLabelEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`)
@@ -64,13 +68,59 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		c.motionBatches.writeMetrics(out)
 		if n.config.StickyMotionPageGuards {
 			c.motionBatches.writePageGuardMetrics(out)
+			if n.config.StickyMotionGuardedStopBatch || n.config.StickyMotionGuardedVelocityPrecheck || n.config.StickyMotionGuardedOverlayPrune {
+				c.motionBatches.writePageGuardOptMetrics(out, n.config.StickyMotionGuardedStopBatch,
+					n.config.StickyMotionGuardedVelocityPrecheck, n.config.StickyMotionGuardedVelocityPlanReuse,
+					n.config.StickyMotionGuardedOverlayPrune)
+			}
+			limit := authority.MaxPageGuardMotionBatch
+			if n.config.StickyMotionLargePageGuardBatch {
+				limit = authority.MaxLargePageGuardMotionBatch
+			}
+			fmt.Fprintf(out, "# HELP dwe_world_motion_page_guard_candidate_limit Maximum candidate rows per guarded Tick batch.\n# TYPE dwe_world_motion_page_guard_candidate_limit gauge\ndwe_world_motion_page_guard_candidate_limit %d\n", limit)
 		}
 		if n.config.StickyMotionPageWireV2 {
 			io.WriteString(out, "# HELP dwe_world_motion_page_wire_version Admitted motion page wire format.\n# TYPE dwe_world_motion_page_wire_version gauge\ndwe_world_motion_page_wire_version{version=\"2\"} 1\n")
 		}
+		if n.config.StickyMotionWidePages {
+			fmt.Fprintf(out, "# HELP dwe_world_motion_page_width Entity IDs per physical guarded motion page.\n# TYPE dwe_world_motion_page_width gauge\ndwe_world_motion_page_width %d\n", authority.WideMotionPageWidth)
+		}
+		if n.config.StickyMotionRosterStamp {
+			c.workTickSample.writeRosterStampMetrics(out)
+		}
+		if n.config.StickyMotionCompactVelocityReceipts {
+			const mode = "dwe_world_motion_compact_velocity_receipts_enabled"
+			io.WriteString(out, "# HELP "+mode+" Whether this Worker uses compact guarded velocity receipts.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+		}
+		if n.config.StickyMotionLosslessPages {
+			writeLosslessMotionPageMetrics(out, n.store.LosslessMotionPageMetrics())
+		}
+		if n.config.StickyMotionShardedColdRoster {
+			c.workTickSample.writeRosterColdShardsMetrics(out)
+		}
+		if n.config.StickyMotionColdGuardRebase {
+			const mode = "dwe_world_motion_cold_guard_rebase_enabled"
+			io.WriteString(out, "# HELP "+mode+" Whether this Worker can rebase cached bases after confirmed cold velocity writes.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+		}
+		if n.config.StickyMotionAckRosterStamp && n.workIndex != nil {
+			const mode = "dwe_world_work_roster_ack_enabled"
+			const outcomes = "dwe_world_work_tick_roster_ack_total"
+			io.WriteString(out, "# HELP "+mode+" Whether this Worker can advance the roster from confirmed guarded writes.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+			io.WriteString(out, "# HELP "+outcomes+" Guarded roster acknowledgement attempts and publication outcomes.\n# TYPE "+outcomes+" counter\n")
+			counts := n.workIndex.RosterAckMetrics()
+			for _, outcome := range slices.Sorted(maps.Keys(counts)) {
+				fmt.Fprintf(out, "%s{outcome=\"%s\"} %d\n", outcomes, outcome, counts[outcome])
+			}
+		}
+		if n.config.StickyMotionRosterWatchFloor {
+			c.workTickSample.writeRosterWatchFloorMetrics(out)
+		}
 		c.motionVelocity.writeMetrics(out, n.config.DurableMotionAckVelocity)
 		if n.tickVelocity != nil {
 			n.tickVelocity.writeMetrics(out)
+			if n.config.StickyMotionColdVelocityBatch {
+				n.tickVelocity.writeColdMetrics(out)
+			}
 		}
 	}
 	if n.boundaryGhosts != nil {
@@ -82,6 +132,14 @@ func (n *Node) WriteMetrics(out io.Writer) {
 			active = 1
 		}
 		fmt.Fprintf(out, "# HELP dwe_world_etcd_leader_read_hint_active Whether an opted-in Worker has a current etcd leader read hint.\n# TYPE dwe_world_etcd_leader_read_hint_active gauge\ndwe_world_etcd_leader_read_hint_active %d\n", active)
+	}
+	if n.leaderReadStore != nil && n.config.EtcdLeaderWritePreference {
+		fmt.Fprint(out, "# HELP dwe_world_etcd_leader_write_preference_enabled Whether the Worker opted into etcd leader write preference.\n# TYPE dwe_world_etcd_leader_write_preference_enabled gauge\ndwe_world_etcd_leader_write_preference_enabled 1\n")
+		active := 0
+		if n.leaderReadStore.LeaderWriteHintActive() {
+			active = 1
+		}
+		fmt.Fprintf(out, "# HELP dwe_world_etcd_leader_write_hint_active Whether an opted-in Worker has a current etcd leader write hint.\n# TYPE dwe_world_etcd_leader_write_hint_active gauge\ndwe_world_etcd_leader_write_hint_active %d\n", active)
 	}
 	c.writeTickStageMetrics(out)
 	if n.config.RevisionedWorkIndex {
@@ -129,4 +187,16 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	fmt.Fprintf(out, "# HELP dwe_world_handoff_batch_recoveries_total Number of handoff batches that entered individual reconciliation.\n# TYPE dwe_world_handoff_batch_recoveries_total counter\ndwe_world_handoff_batch_recoveries_total %d\n", c.handoffBatchRecoveries.Load())
 	fmt.Fprintf(out, "# HELP dwe_world_handoff_seconds_total Cumulative elapsed time of source-initiated handoff attempts in seconds.\n# TYPE dwe_world_handoff_seconds_total counter\ndwe_world_handoff_seconds_total %g\n",
 		time.Duration(c.handoffNanos.Load()).Seconds())
+}
+
+func writeLosslessMotionPageMetrics(out io.Writer, metrics authority.LosslessMotionPageMetrics) {
+	const mode = "dwe_world_motion_lossless_pages_enabled"
+	const pages = "dwe_world_motion_lossless_encode_total"
+	const encoded = "dwe_world_motion_lossless_encoded_bytes_total"
+	const saved = "dwe_world_motion_lossless_saved_bytes_total"
+	io.WriteString(out, "# HELP "+mode+" Whether this Worker uses V3 lossless motion pages.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+	io.WriteString(out, "# HELP "+pages+" Motion page encoding outputs, including later rejected writes.\n# TYPE "+pages+" counter\n")
+	fmt.Fprintf(out, "%s{format=\"v3\"} %d\n%s{format=\"v2_fallback\"} %d\n", pages, metrics.V3Pages, pages, metrics.V2FallbackPages)
+	fmt.Fprintf(out, "# HELP %s Bytes emitted by the lossless motion page encoder.\n# TYPE %s counter\n%s %d\n", encoded, encoded, encoded, metrics.EncodedBytes)
+	fmt.Fprintf(out, "# HELP %s Bytes saved by successful encodings relative to the original V2 encoding.\n# TYPE %s counter\n%s %d\n", saved, saved, saved, metrics.SavedBytes)
 }

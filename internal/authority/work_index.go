@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
@@ -22,6 +23,7 @@ var (
 )
 
 const workIndexBatch = 24
+const workMarkerStem = "work/v1/"
 
 var workIndexV1 = []byte{1}
 
@@ -58,7 +60,7 @@ func (s *Store) workSchemaKey() string {
 }
 
 func (s *Store) workPrefix(node foundation.NodeID) string {
-	return s.prefix + "work/v1/" + part(string(node)) + "/"
+	return s.prefix + workMarkerStem + part(string(node)) + "/"
 }
 
 func (s *Store) workKey(node foundation.NodeID, id foundation.EntityID) string {
@@ -100,6 +102,9 @@ type WorkIndex struct {
 	markerWatch        atomic.Pointer[eventMarkerWatch]
 	eventMarkers       atomic.Pointer[eventWorkMarkers]
 	stickyMarkers      atomic.Pointer[eventWorkMarkers]
+	ackRosterStamp     bool
+	shardedColdRoster  bool
+	rosterAckMetrics   rosterAckMetrics
 	stickyLineage      stickyWorkLineage
 	departureHints     eventMarkerDepartures
 	stickyDepartures   eventMarkerDepartures
@@ -113,10 +118,56 @@ type WorkSnapshot struct {
 	Records  []Record
 	Indexed  []foundation.EntityID
 	Revision int64
+
+	// The dedicated V2 worker sample supplies scalar rows. Its slots are
+	// private, and the underlying cache remains immutable after publication.
+	coldRows   map[foundation.EntityID]cachedWorkRow
+	coldShards *coldWorkShards
+	coldSlots  []uint64
+}
+
+// PublicViewAt returns a detached public view of a sampled record even when
+// the worker sampled only its scalar fields.
+func (w WorkSnapshot) PublicViewAt(i int) (entity.View, error) {
+	record := w.Records[i]
+	if w.coldSlots != nil && w.coldSlots[i/64]&(uint64(1)<<(i%64)) != 0 && record.State.Components == nil &&
+		w.Indexed[i] == record.Authority.Entity {
+		var entry cachedWorkRow
+		if w.coldShards != nil {
+			entry, _ = w.coldShards.row(record.Authority.Entity)
+		} else {
+			entry = w.coldRows[record.Authority.Entity]
+		}
+		cached := entry.record
+		if record.Revision == cached.Revision && record.Authority == cached.Authority &&
+			record.State.ID == cached.State.ID && record.State.ViewVersion == cached.State.ViewVersion {
+			record.State.Components = cached.State.Components
+		}
+	}
+	return record.State.PublicView()
+}
+
+func (w *WorkSnapshot) setColdRow(i int, row Record, cache *workCache) {
+	if w.coldSlots == nil {
+		w.coldRows = cache.rows
+		w.coldShards = cache.shards
+		w.coldSlots = make([]uint64, (len(w.Records)+63)/64)
+	}
+	w.coldSlots[i/64] |= uint64(1) << (i % 64)
+	row.State.Components = nil
+	row.Timers = nil
+	row.tickBase = nil
+	w.Records[i] = row
 }
 
 func (w *WorkIndex) List(ctx context.Context, node foundation.NodeID, forMotion bool) (WorkSnapshot, error) {
 	return w.list(ctx, node, forMotion, nil, nil)
+}
+
+// EnableShardedColdRoster configures the optional per-bucket cold cache. Call
+// before this handle starts serving samples.
+func (w *WorkIndex) EnableShardedColdRoster() {
+	w.shardedColdRoster = true
 }
 
 func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion bool,
@@ -153,6 +204,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	var fused fusedWorkSnapshot
 	var markerDelta eventMarkerRead
+	var rosterStamp rosterStampRead
 	var compactFusion compactWorkFusion
 	var prefetchKeys []string
 	var prior *workCache
@@ -193,18 +245,32 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 				prior = w.cached.Load()
 				guardKeys = s.compactGuardSampleKeys(stickyBase, prior, tickTopology.actor)
 			}
-			markerDelta, err = w.readWorkMarkerDelta(ctx, prefix, node, stickyBase, stats, true, nil, guardKeys)
-			if err == nil && markerDelta.proved && markerDelta.snapshot.Revision < minimum {
-				err = ErrWorkIndexSchema
+			markerDelta, err = w.readWorkRosterStamp(ctx, identified, stickyBase, guardKeys, stats)
+			rosterStamp = markerDelta.rosterStamp
+			if err == nil && !markerDelta.proved {
+				minimum = max(minimum, markerDelta.minimum)
+				markerDelta, err = w.readStickyMarkerWatch(ctx, prefix, stickyBase, guardKeys, markerDelta, stats)
 			}
-			markerDelta.minimum = max(minimum, markerDelta.minimum)
+			if err == nil && !markerDelta.proved {
+				minimum = max(minimum, markerDelta.minimum)
+				markerDelta, err = w.readWorkMarkerDelta(ctx, prefix, node, stickyBase, stats, true, nil, guardKeys)
+			}
+			if err == nil {
+				err = markerDelta.requireMinimum(minimum)
+			}
 		}
 	} else if trackHot {
 		prior = w.cached.Load()
 		fused, err = w.readFusedWork(ctx, prefix, tickTopology, prior, stats)
-		if err == nil && fused.revision == 0 && stickyBase != nil && prior != nil &&
-			prior.node == node && len(prior.hot) > maxFusedWorkHot {
-			if tickTopology.stickyMarkerPrefetch && stickyBase.rows != nil && stickyBase.clusterID != 0 &&
+		if err == nil && fused.revision == 0 && stickyBase != nil {
+			markerDelta, err = w.readStickyMarkerWatch(ctx, prefix, stickyBase, nil, eventMarkerRead{}, stats)
+		}
+		if err == nil && !markerDelta.proved && fused.revision == 0 && stickyBase != nil && prior != nil &&
+			prior.node == node && (prior.markers > workTickMarkerPage || len(prior.hot) > maxFusedWorkHot) {
+			// Either limit can prevent the fused read. A large cold inventory
+			// still has a complete same-cluster marker baseline.
+			if tickTopology.stickyMarkerPrefetch && len(prior.hot) > maxFusedWorkHot &&
+				stickyBase.rows != nil && stickyBase.clusterID != 0 &&
 				stickyBase.clusterID == prior.clusterID {
 				hot := prior.hot[:min(maxStickyMarkerPrefetch, len(prior.hot))]
 				prefetchKeys = make([]string, len(hot))
@@ -212,7 +278,11 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 					prefetchKeys[i] = s.recordKey(id)
 				}
 			}
+			minimum := markerDelta.minimum
 			markerDelta, err = w.readWorkMarkerDelta(ctx, prefix, node, stickyBase, stats, false, prefetchKeys, nil)
+			if err == nil {
+				err = markerDelta.requireMinimum(minimum)
+			}
 		}
 	}
 	values, revision := fused.markers, fused.revision
@@ -264,14 +334,18 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		return WorkSnapshot{}, err
 	}
 	result := WorkSnapshot{Revision: revision, Indexed: make([]foundation.EntityID, 0, markerCount)}
-	var markers map[foundation.EntityID]int64
-	if w.revisioned {
-		markers = make(map[foundation.EntityID]int64, markerCount)
+	var markers workMarkerRevisions
+	if markerDelta.rosterStamped {
+		markers.roster = markerDelta.rows
+	} else if w.revisioned {
+		markers.byID = make(map[foundation.EntityID]int64, markerCount)
 	}
 	if markerDelta.proved {
 		for _, row := range markerDelta.rows {
 			result.Indexed = append(result.Indexed, row.id)
-			markers[row.id] = row.revision
+			if markers.byID != nil {
+				markers.byID[row.id] = row.revision
+			}
 		}
 	} else {
 		for _, value := range values {
@@ -281,7 +355,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			}
 			result.Indexed = append(result.Indexed, marker.id)
 			if w.revisioned {
-				markers[marker.id] = marker.revision
+				markers.byID[marker.id] = marker.revision
 			}
 		}
 		slices.Sort(result.Indexed)
@@ -295,7 +369,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 				if i > 0 && id == result.Indexed[i-1] {
 					return WorkSnapshot{}, ErrWorkIndexSchema
 				}
-				markerBaseline.rows[i] = eventWorkMarker{id: id, revision: markers[id]}
+				markerBaseline.rows[i] = eventWorkMarker{id: id, revision: markers.byID[id]}
 			}
 		}
 	}
@@ -317,34 +391,12 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		if next.settledProofs {
 			next.incarnation = tickTopology.actor.Incarnation
 		}
-	}
-	exact := make([]int, 0, len(result.Indexed))
-	var retained []int
-	for i, id := range result.Indexed {
-		if old != nil {
-			if entry, found := old.rows[id]; found {
-				if !w.revisioned {
-					retained = append(retained, i)
-					continue
-				}
-				timed := len(entry.record.Timers) != 0
-				settled := !timed && entry.record.Migration != nil
-				if entry.marker == markers[id] && (!timed || next.timerProofs) &&
-					(!settled || next.settledProofs && entry.record.Authority.Incarnation == next.incarnation &&
-						settledStationaryWorkRow(entry.record, node)) {
-					result.Records[i] = entry.clone()
-					next.remember(id, entry)
-					if timed {
-						stats.TimerRowsReused++
-					} else if settled {
-						stats.SettledRowsReused++
-					}
-					continue
-				}
-			}
+		if w.shardedColdRoster && s.stickyMotionRosterStamp && compactSticky && !next.timerProofs &&
+			clusterID != 0 && markerDelta.proved && markerBaseline.rows != nil {
+			next.shards = &coldWorkShards{}
 		}
-		exact = append(exact, i)
 	}
+	exact, retained := w.reuseCachedWorkRows(&result, old, next, markers, markerDelta.rosterStamped, tickTopology, stats)
 	if len(retained) != 0 {
 		read := func(ctx context.Context, keys []string) ([]authoritykv.Value, error) {
 			rows, readRevision, err := changed.GetManyAfter(ctx, keys, old.revision)
@@ -353,7 +405,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			}
 			return rows, err
 		}
-		if err := s.loadWorkRows(ctx, &result, retained, read, old, next, nil, node, forMotion, nil, 0); err != nil {
+		if err := s.loadWorkRows(ctx, &result, retained, read, old, next, workMarkerRevisions{}, node, forMotion, nil, 0); err != nil {
 			return WorkSnapshot{}, err
 		}
 	}
@@ -478,6 +530,11 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		}
 	}
 	if next != nil {
+		if next.shards != nil {
+			stats.MarkerRosterColdSharded = true
+			stats.MarkerRosterColdShardRowsCopied += next.shards.copied
+			stats.MarkerRosterColdCachedRows, stats.MarkerRosterColdCachedBytes = next.shards.count, next.bytes
+		}
 		w.publishCache(next)
 		if compactSticky && tickTopology.compactGuardRebase && clusterID != 0 {
 			tickTopology.compactGuardSample = compactGuardSample{index: w, cache: next}
@@ -492,6 +549,9 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	if markerBaseline != nil {
 		if clusterID != 0 {
 			publishWorkMarkers(&w.stickyMarkers, markerBaseline)
+			if w.ackRosterStamp && next != nil {
+				tickTopology.rosterAck = w.rosterWriteCursor(markerBaseline, next, rosterStamp)
+			}
 		} else {
 			publishWorkMarkers(&w.eventMarkers, markerBaseline)
 		}
@@ -509,6 +569,78 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	return result, nil
 }
 
+// reuseCachedWorkRows keeps canonical misses ordered and carries only rows
+// individually accepted by the current marker and lifecycle proofs.
+func (w *WorkIndex) reuseCachedWorkRows(result *WorkSnapshot, old, next *workCache, markers workMarkerRevisions,
+	rosterStamped bool, tickTopology *WorkTickTopology, stats *WorkTickSampleStats,
+) ([]int, []int) {
+	exact := make([]int, 0, len(result.Indexed))
+	var retained []int
+	scalarCold := tickTopology != nil && tickTopology.scalarColdCell != "" && next != nil && next.clusterID != 0
+	deferRows := rosterStamped && old != nil && old.rowCount() != 0 && old.rowLimit == next.rowLimit &&
+		old.timerProofs == next.timerProofs && old.settledProofs == next.settledProofs && old.incarnation == next.incarnation
+	shardReuse := deferRows && old.shards != nil && next.shards != nil
+	var reusedShards [coldWorkShardCount]uint16 // The full cache holds at most mesh.MaxWorkCacheRows.
+	reusedRows := 0
+	for i, id := range result.Indexed {
+		if old != nil {
+			if entry, found := old.row(id); found {
+				if !w.revisioned {
+					retained = append(retained, i)
+					continue
+				}
+				timed := len(entry.record.Timers) != 0
+				settled := !timed && entry.record.Migration != nil
+				if entry.marker == markers.at(i, id) && (!timed || next.timerProofs) &&
+					(!settled || next.settledProofs && entry.record.Authority.Incarnation == next.incarnation &&
+						settledStationaryWorkRow(entry.record, next.node)) {
+					if scalarCold && entry.record.Authority.Cell == tickTopology.scalarColdCell &&
+						entry.record.Authority.Incarnation == tickTopology.actor.Incarnation && stableWorkRow(entry.record, next.node) {
+						result.setColdRow(i, entry.record, old)
+					} else {
+						result.Records[i] = entry.clone()
+					}
+					if shardReuse {
+						reusedShards[coldWorkShard(id)]++
+					} else if deferRows {
+						reusedRows++
+					} else {
+						next.remember(id, entry)
+					}
+					if timed {
+						stats.TimerRowsReused++
+					} else if settled {
+						stats.SettledRowsReused++
+					}
+					continue
+				}
+			}
+		}
+		exact = append(exact, i)
+	}
+	if shardReuse {
+		stats.MarkerRosterColdShardsShared, stats.MarkerRosterColdShardRowsCopied, next.bytes =
+			next.shards.retain(old.shards, &reusedShards, result.Indexed, exact)
+	} else if deferRows {
+		if reusedRows == old.rowCount() && old.shards == nil && next.shards == nil {
+			next.shareRows(old)
+		} else {
+			// Marker and cache snapshots publish independently. If some
+			// entries failed this proof, retain only the rows outside exact.
+			miss := 0
+			for i, id := range result.Indexed {
+				if miss < len(exact) && exact[miss] == i {
+					miss++
+					continue
+				}
+				entry, _ := old.row(id)
+				next.remember(id, entry)
+			}
+		}
+	}
+	return exact, retained
+}
+
 func decodeWorkMarker(prefix string, value authoritykv.Value, revision int64) (eventWorkMarker, bool) {
 	raw, found := strings.CutPrefix(value.Key, prefix)
 	parsed, err := strconv.ParseUint(raw, 16, 64)
@@ -520,8 +652,20 @@ func decodeWorkMarker(prefix string, value authoritykv.Value, revision int64) (e
 
 type readWorkBatch func(context.Context, []string) ([]authoritykv.Value, error)
 
+type workMarkerRevisions struct {
+	roster []eventWorkMarker // An accepted stamp retains the exact order used to build Indexed.
+	byID   map[foundation.EntityID]int64
+}
+
+func (m workMarkerRevisions) at(index int, id foundation.EntityID) int64 {
+	if m.roster != nil {
+		return m.roster[index].revision
+	}
+	return m.byID[id]
+}
+
 func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices []int, read readWorkBatch, old, next *workCache,
-	markers map[foundation.EntityID]int64, node foundation.NodeID, forMotion bool, compact map[string]motionRecordValue, firstBatch int,
+	markers workMarkerRevisions, node foundation.NodeID, forMotion bool, compact map[string]motionRecordValue, firstBatch int,
 ) error {
 	for len(indices) != 0 {
 		n := min(len(indices), authoritykv.MaxReadBatch)
@@ -531,7 +675,7 @@ func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices 
 			if firstBatch != 0 {
 				n, firstBatch = firstBatch, 0
 			} else {
-				n = compactWorkBatchSize(result.Indexed, indices, s.motionPages.baseGuardPrefix != "")
+				n = s.motionPages.workBatchSize(result.Indexed, indices)
 			}
 		}
 		chunk := indices[:n]
@@ -554,7 +698,7 @@ func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices 
 				if old == nil {
 					return ErrWorkIndexSchema
 				}
-				entry := old.rows[id]
+				entry, _ := old.row(id)
 				result.Records[idx] = entry.clone()
 				next.remember(id, entry)
 				continue
@@ -572,7 +716,7 @@ func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices 
 			if record.Authority.Entity != id || (old != nil && record.Revision <= old.revision) {
 				return ErrWorkIndexSchema
 			}
-			record = s.admitWorkRecord(record, value, next, markers, node, forMotion)
+			record = s.admitWorkRecord(record, value, next, markers, idx, node, forMotion)
 			if compactRow && record.tickBase != nil {
 				record.tickBase.physicalBase = physical.base
 				record.tickBase.compactPage = physical.page
@@ -587,15 +731,15 @@ func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices 
 	return nil
 }
 
-func compactWorkBatchSize(ids []foundation.EntityID, indices []int, baseGuards bool) int {
+func (s *motionPageStore) workBatchSize(ids []foundation.EntityID, indices []int) int {
 	pageKeys := 1
-	if baseGuards {
+	if s.baseGuardPrefix != "" {
 		pageKeys++
 	}
 	var previous uint64
 	pages := 0
 	for i, index := range indices {
-		page := motionPageGroup(ids[index])
+		page := s.pageGroup(ids[index])
 		if i == 0 || page != previous {
 			pages++
 		}
@@ -608,7 +752,7 @@ func compactWorkBatchSize(ids []foundation.EntityID, indices []int, baseGuards b
 }
 
 func (s *Store) admitWorkRecord(record Record, row authoritykv.Value, next *workCache,
-	markers map[foundation.EntityID]int64, node foundation.NodeID, forMotion bool,
+	markers workMarkerRevisions, index int, node foundation.NodeID, forMotion bool,
 ) Record {
 	if forMotion && !record.Deleted && record.Authority.Node == node && record.State.Velocity != (foundation.Vec2{}) {
 		record = s.captureMotion(record, row.Key)
@@ -620,8 +764,8 @@ func (s *Store) admitWorkRecord(record Record, row authoritykv.Value, next *work
 	if stableWorkRow(record, node) ||
 		(next.timerProofs && stationaryTimerWorkRow(record, node)) ||
 		(next.settledProofs && record.Authority.Incarnation == next.incarnation && settledStationaryWorkRow(record, node)) {
-		marker := markers[id]
-		if markers == nil || record.Revision <= marker {
+		marker := markers.at(index, id)
+		if (markers.byID == nil && markers.roster == nil) || record.Revision <= marker {
 			entry := cachedWorkRow{record: record, size: len(row.Data), marker: marker}
 			if next.remember(id, entry) {
 				return entry.clone()

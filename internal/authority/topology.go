@@ -742,14 +742,11 @@ func (s *Store) topologyRecordWrite(t mesh.Topology, admission *topologyAdmissio
 // The limits leave room for gateway encoding and for the ordinary etcd
 // defaults of 128 operations and a 1.5 MiB request.
 func (s *Store) commitTopology(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write) (bool, error) {
-	if err := topologyBudget(checks, writes); err != nil {
-		return false, err
-	}
-	return s.transact(ctx, checks, writes)
+	return s.commitTopologyPage(ctx, checks, writes, false)
 }
 
-func topologyBudget(checks []authoritykv.Check, writes []authoritykv.Write) error {
-	if len(checks)+len(writes) > maxTopologyOperations {
+func topologyBudget(checks []authoritykv.Check, writes []authoritykv.Write, stamps ...authoritykv.Write) error {
+	if len(checks)+len(writes)+len(stamps) > maxTopologyOperations {
 		return ErrTopologyLimit
 	}
 	remaining := maxTopologyBytes
@@ -766,6 +763,12 @@ func topologyBudget(checks []authoritykv.Check, writes []authoritykv.Write) erro
 		}
 		remaining -= len(write.Data)
 	}
+	for _, stamp := range stamps {
+		remaining -= len(stamp.Key) + len(stamp.Data)
+		if remaining < 0 {
+			return ErrTopologyLimit
+		}
+	}
 	return nil
 }
 
@@ -774,9 +777,13 @@ func topologyBudget(checks []authoritykv.Check, writes []authoritykv.Write) erro
 func (s *Store) commitTopologyPage(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write,
 	singleRecord bool,
 ) (bool, error) {
-	ok, err := s.commitTopology(ctx, checks, writes)
-	if singleRecord && errors.Is(err, ErrTopologyLimit) && len(checks)+len(writes) <= maxTopologyOperations {
-		return s.transact(ctx, checks, writes)
+	stamps, err := s.workRosterStampWrites(writes)
+	if err != nil {
+		return false, err
 	}
-	return ok, err
+	err = topologyBudget(checks, writes, stamps...)
+	if err != nil && (!singleRecord || len(checks)+len(writes)+len(stamps) > maxTopologyOperations) {
+		return false, err
+	}
+	return s.transact(ctx, checks, writes)
 }

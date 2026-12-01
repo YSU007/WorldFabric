@@ -430,8 +430,9 @@ class WindowsWorkers:
         if start is not None and (type(start) is not int or not 0 < start < 1 << 63):
             raise ValueError("invalid relayed Mac Bot marker")
         if start is not None:
-            with marker.open("x", encoding="ascii") as file:
-                file.write(f"{start}\n")
+            # The sampler expects the native Bot marker's exact LF bytes on Windows.
+            with marker.open("xb") as file:
+                file.write(f"{start}\n".encode("ascii"))
         relay_ns = time.time_ns()
         receipt = split_bot.validate_receipt(receive("bot-result")["bot"], argv, start)
         split_bot.receive_artifacts(dest, receipt["artifacts"], receive)

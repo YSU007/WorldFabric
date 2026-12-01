@@ -118,8 +118,16 @@ class MacBotTests(unittest.TestCase):
 
             channel, result, log = StringIO(), StringIO(), StringIO()
             group = split.WindowsWorkers(ports, SimpleNamespace(receive=receive), channel)
-            self.assertEqual(group.run_mac_bot(command, marker, 90, 2000, win, result, log), (1, True))
-            self.assertEqual(marker.read_text(), f"{start}\n")
+            open_path = Path.open
+
+            def windows_open(path, mode="r", **kwargs):
+                if path == marker and "b" not in mode:
+                    kwargs["newline"] = "\r\n"
+                return open_path(path, mode, **kwargs)
+
+            with patch.object(Path, "open", windows_open):
+                self.assertEqual(group.run_mac_bot(command, marker, 90, 2000, win, result, log), (1, True))
+            self.assertEqual(marker.read_bytes(), f"{start}\n".encode("ascii"))
             self.assertEqual(result.getvalue(), report.decode())
             self.assertEqual(log.getvalue(), stderr.decode())
             self.assertEqual(group.bot["receipt"], receipt)

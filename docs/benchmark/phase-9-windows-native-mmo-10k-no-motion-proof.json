@@ -1,0 +1,352 @@
+{
+  "tool_commit": "4ec2136be2f3578dfe0c7e712cf5bd0f07a0deb5",
+  "case": {
+    "mode": "formal-10k-no-motion-proof",
+    "passed": false,
+    "issues": [
+      "33 unstarted and 1 interrupted of 120 rounds",
+      "87 of 87 rounds overran their assigned slots",
+      "maximum start lag 167597027000 ns exceeds 250 ms",
+      "recorded 863171 MMO inputs, expected 1200000",
+      "rounds_completed differs from planned offer",
+      "operation counts differ from complete fixed-offer rounds",
+      "unexpected application or setup errors",
+      "node-0 failed the local cadence gate",
+      "node-1 failed the local cadence gate",
+      "node-2 failed the local cadence gate",
+      "node-3 failed the local cadence gate",
+      "node-4 failed the local cadence gate",
+      "node-5 failed the local cadence gate",
+      "node-6 failed the local cadence gate",
+      "node-7 failed the local cadence gate",
+      "capacity driver reported a failed gate or a nonzero exit"
+    ],
+    "build_commit": "bdd4b3bf372a90ae5637b3e575fbf9ffc9b64e15",
+    "nodes": 8,
+    "voters": 3,
+    "schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 600000000000,
+      "rounds_requested": 120,
+      "rounds_completed": 86,
+      "started": 87,
+      "missed": 33,
+      "interrupted": 1,
+      "overran_slot": 87,
+      "max_start_lag_ns": 167597027000,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [
+        "33 unstarted and 1 interrupted of 120 rounds",
+        "87 of 87 rounds overran their assigned slots",
+        "maximum start lag 167597027000 ns exceeds 250 ms",
+        "recorded 863171 MMO inputs, expected 1200000"
+      ],
+      "expected_input_attempts": 1200000,
+      "input_attempts": 863171
+    },
+    "operations": {
+      "input": {
+        "attempts": 863171,
+        "errors": 284
+      },
+      "observation_frame": {
+        "attempts": 86,
+        "errors": 0
+      },
+      "observe": {
+        "attempts": 860000,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 86,
+        "errors": 0
+      }
+    },
+    "tick_failures": 0,
+    "workers": {
+      "node-0": {
+        "success_hz": "12.84700449991219825875203221",
+        "failures": 0,
+        "samples": 2297
+      },
+      "node-1": {
+        "success_hz": "14.23807253388140175957305524",
+        "failures": 0,
+        "samples": 2296
+      },
+      "node-2": {
+        "success_hz": "14.56008408423710948745511627",
+        "failures": 0,
+        "samples": 2296
+      },
+      "node-3": {
+        "success_hz": "14.68395297009667610950351418",
+        "failures": 0,
+        "samples": 2296
+      },
+      "node-4": {
+        "success_hz": "14.45534271517984189050320706",
+        "failures": 0,
+        "samples": 2296
+      },
+      "node-5": {
+        "success_hz": "14.72338796197294686424063520",
+        "failures": 0,
+        "samples": 2296
+      },
+      "node-6": {
+        "success_hz": "14.61802086175644636655925090",
+        "failures": 0,
+        "samples": 2296
+      },
+      "node-7": {
+        "success_hz": "12.97530540067912459978806727",
+        "failures": 0,
+        "samples": 2296
+      }
+    },
+    "min_worker_hz": "12.84700449991219825875203221",
+    "raw_sha256": {
+      "report.json": "1456b63987e04da95420dc12743b66044e8bb7bd08a3750006b64c6950cb3c7b",
+      "worker-ticks.jsonl": "5120b28114b67c40d1886d78a662690a4802041e6c407a246e1ade9f361b4add",
+      "etcd-layout.json": "cc44addd0afc334d539f2926eef0d62c67e3ab09edb5a0bf2f57efc080a0ffc2",
+      "bot-schedule.json": "2d365e14121fe807c7f3f4cd043e3370a923e0c1ca3594a3bd8f176277292293",
+      "resource-samples.jsonl": "bc102828cb323fe58cc0dc1d404464690358aad5fe7570d2c4cffed9c8e81794",
+      "verified-formal-10k-no-motion-proof.json": "c42b1295beeef015264b9ea313cc77147a1f35f59cc3bd88df6499fc87d456cf"
+    }
+  },
+  "same_binaries_one_switch": {
+    "changed_flag": "--durable-motion-ack-velocity",
+    "active": false,
+    "all_binaries_identical": true,
+    "treatment_normalized_argv_sha256": "d4cc4ebc38be51e7a19fd5a965bf249032a39a38d6a4cdfebcd8c572f78ce7ba",
+    "backend_volume": "I:",
+    "wal_volume": "C:"
+  },
+  "phase_weighted_mean_per_attempt": {
+    "sample_seconds": "0.02719357962550681901953556948",
+    "motion_batch_seconds": "0.03375831344636933284187246590",
+    "entity_jobs_seconds": "0.000003544905270917803169922594913",
+    "publish_seconds": "0.007063525907851087357169185404",
+    "canonical_read_seconds": "0.00005620014006634721710283818651",
+    "decode_merge_seconds": "0.006944089326944342056763730188",
+    "marker_range_seconds": "0.01992728903649096940656100258",
+    "motion_batches.acknowledged": "0.9999705123479542941393291559",
+    "motion_batches.rows_acknowledged": "1229.552200516033910799852562",
+    "motion_batches.splits": "0",
+    "motion_batches.unknown": "0",
+    "compact_guard_reuse.reused_rows": "1229.692193144120899373387394",
+    "compact_guard_reuse.miss_rows": "0.1528197567268706229266494655",
+    "work_tick_items.canonical_requests": "0.004305197198673055657943236270",
+    "work_tick_items.canonical_values": "0.1627128639882049391817176557",
+    "work_tick_roster_stamp.proof": "0.9984076667895318835237744195",
+    "motion_tick_velocity.queued": "12.71802432731293770733505345",
+    "motion_tick_velocity.committed": "12.71391079985256173977147070",
+    "motion_tick_velocity.fallback": "0.002019904165130851455952819757",
+    "motion_tick_velocity.unknown": "0",
+    "motion_cold_velocity.attempts": "0.1746258754146701068927386657",
+    "motion_cold_velocity.inputs": "0.3660449686693697014375230372",
+    "motion_guard_batch_opt.stops_committed": "0.2237523037228160707703649097",
+    "worker_tick_catchup.skipped": "0.4143162550681901953556948028",
+    "compact_guard_reuse.stopped_rows": "0.2218208625138223368964246222"
+  },
+  "runtime_aggregate": {
+    "gc_cpu_seconds": "265.2750421",
+    "gc_pause_cpu_seconds": "1.3966757",
+    "gc_idle_mark_cpu_seconds": "179.2783628",
+    "available_cpu_seconds": "19163.5536412",
+    "user_cpu_seconds": "2312.9454505",
+    "gc_pause_wall_seconds": "0.4953293",
+    "gc_cycles": "2560",
+    "heap_allocated_bytes": "491457003688",
+    "active_gc_cpu_estimate": "84.6000036",
+    "active_gc_percent_of_go_available_cpu": "0.4414630249898809670883224996"
+  },
+  "setup": {
+    "attempts": 100001,
+    "errors": 0,
+    "successful_per_second": 99.84806835511634,
+    "error_rate": 0,
+    "elapsed_ns": 1001531643500,
+    "operations": {
+      "discover": {
+        "attempts": 1,
+        "errors": 0,
+        "successful_per_second": 0.0009984706988441748,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 4702100,
+          "p95": 4702100,
+          "p99": 4702100,
+          "p99_9": 4702100,
+          "max": 4702100
+        }
+      },
+      "join_player": {
+        "attempts": 10000,
+        "errors": 0,
+        "successful_per_second": 9.984706988441749,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 8046500,
+          "p95": 19806500,
+          "p99": 23798100,
+          "p99_9": 42934900,
+          "max": 57447700
+        }
+      },
+      "spawn_npc": {
+        "attempts": 90000,
+        "errors": 0,
+        "successful_per_second": 89.86236289597574,
+        "error_rate": 0,
+        "latency_ns": {
+          "p50": 8649000,
+          "p95": 21137400,
+          "p99": 26674300,
+          "p99_9": 45634600,
+          "max": 445060100
+        }
+      }
+    }
+  },
+  "leader_by_minute": [
+    {
+      "minute": 1,
+      "leader": "capacity-2",
+      "min_worker_hz": "17.00108048045627934005720166",
+      "backend_commit_p99_seconds_bucket": [
+        "0.016",
+        "0.032"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.004",
+        "0.008"
+      ]
+    },
+    {
+      "minute": 2,
+      "leader": "capacity-2",
+      "min_worker_hz": "16.71614867432499106025566496",
+      "backend_commit_p99_seconds_bucket": [
+        "0.016",
+        "0.032"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ]
+    },
+    {
+      "minute": 3,
+      "leader": "capacity-2",
+      "min_worker_hz": "15.52079808244465835152300421",
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ]
+    },
+    {
+      "minute": 4,
+      "leader": "capacity-2",
+      "min_worker_hz": "4.332105967426627610473322804",
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.128",
+        "0.256"
+      ]
+    },
+    {
+      "minute": 5,
+      "leader": "capacity-2",
+      "min_worker_hz": "15.27454151330810430849702715",
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ]
+    },
+    {
+      "minute": 6,
+      "leader": "capacity-2",
+      "min_worker_hz": "14.80686172710944446402110182",
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ]
+    },
+    {
+      "minute": 7,
+      "leader": "capacity-2",
+      "min_worker_hz": "13.01921393977230741865093749",
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ]
+    },
+    {
+      "minute": 8,
+      "leader": "capacity-2",
+      "min_worker_hz": "11.34485983530671996934719269",
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ]
+    },
+    {
+      "minute": 9,
+      "leader": "capacity-2",
+      "min_worker_hz": "10.59051972561469152030762900",
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ]
+    },
+    {
+      "minute": 10,
+      "leader": "capacity-2",
+      "min_worker_hz": "9.595478329767745250113895110",
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "wal_fsync_p99_seconds_bucket": [
+        "0.016",
+        "0.032"
+      ]
+    }
+  ],
+  "raw_analysis_sha256": {
+    "comparison.json": "ebf8022a66305e83ee85ffd3a518ad741f6c57558d47ca411ed8b32d4d8715f2",
+    "tick-phase-comparison.json": "ea9e05dd35e21aaabbf643b9e539f79e56299b2ddb9315f590fbf73228a4d5a4",
+    "windows-physical-by-minute.json": "79d951ac1bbe80f5eb9540af596ce15eb3032f71bdf570da3a2390cce95adc9a",
+    "go-runtime-window.json": "af7efeddac62d9a6ff21e5ce10c05d78556b175c5e3b1ef81ed8ca2edec6aa9d",
+    "host-storage.jsonl": "1d263096edb0e53a3ceb185ac79cc676a0123fddfc2d78ea15df0cd6a29ad59e"
+  }
+}

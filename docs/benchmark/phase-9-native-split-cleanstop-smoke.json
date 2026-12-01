@@ -1,0 +1,19 @@
+{
+  "tool_commit": "874066512fa1fe86a612a6ad5bda16f5cfd46ebc",
+  "passed": true,
+  "rounds": 3,
+  "workers": 8,
+  "min_worker_hz": "19.97388394153530620150482489",
+  "mac_exit_codes": {
+    "node-0": 0,
+    "node-1": 0,
+    "node-2": 0,
+    "node-3": 0
+  },
+  "source_commit": "bdd4b3bf372a90ae5637b3e575fbf9ffc9b64e15",
+  "evidence_sha256": {
+    "mac": "7faf838bfc484132e9b770588a75a451e7969a23fcb4f0678140087ec71634f3",
+    "windows": "62ff4acc5dd1b5d5bf7847d67deabeac79045d2af6fad098ef2a0a00f44622ec",
+    "verdict": "95ccbf71f638a139577649cd0ff102f7eeb4b30f972b6111a0fcb0a5a1d886e8"
+  }
+}

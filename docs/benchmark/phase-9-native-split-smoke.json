@@ -1,0 +1,80 @@
+{
+  "tool_commit": "fcd4580689ed7ce462e0ad7caac4b498e86b1c6d",
+  "source_commit": "bdd4b3bf372a90ae5637b3e575fbf9ffc9b64e15",
+  "mac_arm64_worldd": "51ead9cc1dea6442aa0fbe062292ac7614ec6e1d4c9e863264f8ef4825bb8491",
+  "mac_host": "b86c93b27e1a14d12da8f5e302201a6740e9d7b8b817b44cf22dd3ecfe743bd0",
+  "windows_host": "3c1466d65a2968616f596aa01db4ce944d4ca3bf122bbe23932bc14ef859badb",
+  "configuration_sha256": "c3d50ade5d0af45c6f0babd2716a0dd7c4e8433e0f9722cab2a2df87d38b8dc7",
+  "split_verification": {
+    "passed": true,
+    "actors": {
+      "mac": 4,
+      "windows": 4,
+      "voters_windows": 3
+    },
+    "rounds_completed": 3,
+    "input_attempts": 48,
+    "observe_attempts": 48,
+    "errors": 0,
+    "max_start_lag_ns": 547500,
+    "min_worker_hz": "19.96243587365549502667931863",
+    "process_exit_codes": {
+      "mac": {
+        "node-0": -9,
+        "node-1": -9,
+        "node-2": 0,
+        "node-3": -9
+      },
+      "windows": {
+        "node-4": 1,
+        "node-5": 1,
+        "node-6": 1,
+        "node-7": 1
+      }
+    },
+    "tunnels_stopped": true
+  },
+  "window_ns": 15000000000,
+  "placements": {
+    "before": {
+      "mac_worker_incarnations": {
+        "node-0": "d8f217efb18a484bfe2f0075f2a0d2bd",
+        "node-1": "2c2f48bb0d795e3f93a26da080a04a06",
+        "node-2": "6962113ad1de4b2e278d2bd311c569a2",
+        "node-3": "33659699b5b9576606894ccfeb58dc10"
+      },
+      "windows_worker_incarnations": {
+        "node-4": "d5ece868005744c73bbefa392445447d",
+        "node-5": "21d76bd48ff9df8e5e4ee74132cbe54e",
+        "node-6": "44bd88c60eb50ad3db50521d31ce2ecf",
+        "node-7": "6da1de5d4556ac8281cd2da31cbab1db"
+      },
+      "cluster_member_identity_pairs_verified": 3,
+      "distinct_listeners": true
+    },
+    "after": {
+      "mac_worker_incarnations": {
+        "node-0": "d8f217efb18a484bfe2f0075f2a0d2bd",
+        "node-1": "2c2f48bb0d795e3f93a26da080a04a06",
+        "node-2": "6962113ad1de4b2e278d2bd311c569a2",
+        "node-3": "33659699b5b9576606894ccfeb58dc10"
+      },
+      "windows_worker_incarnations": {
+        "node-4": "d5ece868005744c73bbefa392445447d",
+        "node-5": "21d76bd48ff9df8e5e4ee74132cbe54e",
+        "node-6": "44bd88c60eb50ad3db50521d31ce2ecf",
+        "node-7": "6da1de5d4556ac8281cd2da31cbab1db"
+      },
+      "cluster_member_identity_pairs_verified": 3,
+      "distinct_listeners": true
+    }
+  },
+  "raw_sha256": {
+    "split-verified.json": "ea9a5750aa304f0a1a6e39e05f1169ef33a977aac82980214c9d81463df0f3d5",
+    "split-verified-windows-gates.json": "8fafd1a621667d3a87dc9e389041853804d35ba4c1e8153ae751b2de0685cead",
+    "independent-recomputation.json": "351f4f09e6411e6ff87855da2f2d4cbe5777743b6e9e351e54ac25d0d85e8914",
+    "split-windows.json": "a4b1cdc6bc4fa0f4e5d746c843974c4cd838e2b685407078d99c0ffcb63b5eeb",
+    "split-mac.json": "b401adc67edfc35f07debcbcde24241f81513d366b90d6815a4b44eb5f267796"
+  },
+  "physical_host_loss_tested": false
+}

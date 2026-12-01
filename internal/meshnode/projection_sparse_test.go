@@ -2,6 +2,7 @@ package meshnode
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -11,6 +12,57 @@ import (
 	"distributed_world_engine/internal/meshreplica"
 	"distributed_world_engine/protocol/mesh"
 )
+
+func TestSparseProjectionHandlesDenseScopedTick(t *testing.T) {
+	for _, movers := range []int{1024, 1250, maxSparseProjectionRows - 1} {
+		t.Run(fmt.Sprint(movers), func(t *testing.T) {
+			n, template := projectionFixture(t)
+			n.config.DurableSparseProjection = true
+			template.State.Components = nil
+			rows := make([]authority.Record, movers+2)
+			indexed := make([]foundation.EntityID, movers)
+			for i := range rows {
+				id := foundation.EntityID(i + 1)
+				rows[i] = template
+				rows[i].Authority.Entity, rows[i].State.ID = id, id
+				if i < movers {
+					indexed[i] = id
+				}
+			}
+			departing, later := rows[movers].Authority.Entity, rows[movers+1].Authority.Entity
+			rows[movers+1].Revision = 3
+			if err := n.install(rows...); err != nil {
+				t.Fatal(err)
+			}
+			region := foundation.Bounds{Max: foundation.Vec2{X: 2, Y: 2}}
+			baseline, err := n.feed.Frame(mesh.ReplicaRequest{Bounds: region})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i := range rows[:movers] {
+				row := &rows[i]
+				row.Revision, row.State.Version, row.State.ViewVersion, row.State.Position.X = 2, 2, 2, 1
+			}
+			n.projectionMu.Lock()
+			handled, err := n.installSparseProjection(authority.WorkSnapshot{Records: rows[:movers], Indexed: indexed, Revision: 2})
+			n.projectionMu.Unlock()
+			if err != nil || !handled {
+				t.Fatalf("sparse publication declined %d movers and one departure: handled=%t err=%v", movers, handled, err)
+			}
+			projection := n.projection.Load().replicas
+			if len(projection) != movers+1 || projection[movers-1].View.Position.X != 1 ||
+				projection[movers].View.ID != later || n.hasLocalReplica(departing) || n.known[later].revision != 3 || n.scopeRevision != 2 {
+				t.Fatal("dense scoped publication lost updates, omissions or later arrivals")
+			}
+			delta, err := n.feed.Frame(mesh.ReplicaRequest{Bounds: region, Generation: baseline.Generation, After: baseline.Sequence})
+			if err != nil || delta.Reset || delta.Sequence != baseline.Sequence+1 || len(delta.Changes) != movers+1 ||
+				delta.Changes[movers].ID != departing || delta.Changes[movers].Replica != nil {
+				t.Fatalf("dense scoped publication did not emit one ordered delta: sequence=%d changes=%d err=%v",
+					delta.Sequence, len(delta.Changes), err)
+			}
+		})
+	}
+}
 
 func TestSparseProjectionFencesHandoffAndStagesBeforePublication(t *testing.T) {
 	n, template := projectionFixture(t)
@@ -110,6 +162,15 @@ func TestSparseProjectionBudgetFallsBackBeforeMutation(t *testing.T) {
 }
 
 func BenchmarkInstallScopedMotionProjection(b *testing.B) {
+	benchmarkInstallScopedMotionProjection(b, 625)
+}
+
+func BenchmarkInstallDenseScopedMotionProjection(b *testing.B) {
+	benchmarkInstallScopedMotionProjection(b, 1250)
+}
+
+func benchmarkInstallScopedMotionProjection(b *testing.B, movers int) {
+	b.Helper()
 	for _, tc := range []struct {
 		name   string
 		sparse bool
@@ -124,7 +185,7 @@ func BenchmarkInstallScopedMotionProjection(b *testing.B) {
 				"appearance": {Public: true, Data: make([]byte, 32)},
 				"server-ai":  {Data: make([]byte, 48)},
 			}
-			const total, movers = 12500, 625
+			const total = 12500
 			rows := make([]authority.Record, total)
 			ids := make([]foundation.EntityID, total)
 			for i := range rows {

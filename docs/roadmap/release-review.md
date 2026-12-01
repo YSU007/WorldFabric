@@ -4,6 +4,8 @@
 
 ## 当前组合验证
 
+独立发布候选 `3075f41` 组合已验收的 MMO 与 SLG 代码路径，已通过原生持久恢复、真实 Worker 移交和全库短竞态。两档正式容量正在按各自原供给复测。 [候选及核验](../benchmark/phase-9-composed-mmo-slg.md)
+
 页级围栏的 V2 组合支持新命名空间内的同 Cell 备用。Linux 容器带载试验强制终止主 Worker，原 Gateway 会话恢复的观测上界为 4.630111866 秒，故障前两条确认回执保留。120 秒窗口完成 24 轮并记录 37 次应用错误。原生三成员 etcd 的 V1、V2 快照恢复均验证原切点回执和定时器单次结算。 [接管与恢复报告](../benchmark/phase-9-guarded-motion-standby.md)
 
 合并构建采用 Btrfs NOCOW 持久卷，600 秒标准 MMO 窗口通过原固定供给及 18 Hz 门槛，最慢 Worker 为 19.892820 Hz。普通卷对照完成全部轮次，仍有超时隙和输入错误。全库原生及定向竞态验证通过。 [发布构建复测](../benchmark/phase-9-guarded-motion-standby.md#合并构建复测)

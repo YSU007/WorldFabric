@@ -2609,3 +2609,16 @@
 | Known Limitations | 同一物理宿主，两组各运行一次，Leader 不同。 |
 | Risks | 全窗口节拍和按时供给均未通过。 |
 | Next Phase | 发布保留 etcd 默认提交间隔。 |
+
+### Phase 9 · Windows 原生持久恢复与 MMO 冒烟
+
+| 项目 | 结果 |
+|---|---|
+| Completed | Windows NTFS 上验证三投票写入、硬重启及 MMO 小规模冒烟。 |
+| Code Changes | 独立实验运行器接入预构建 Windows 二进制、NTFS 及 Win32 进程证据。 |
+| Architecture Decisions | 宿主回环，测试目录限定 ACL，保留三投票与同步持久化。 |
+| Test Results | 三投票均读回同一确认修订，三个成员身份保持。冒烟三轮和工具离线复验通过。 |
+| Benchmark Results | 48 次输入和 48 次观察无错误，最慢 20.001260 Hz。已用两种方式验证。 [Windows 原生证据](../benchmark/phase-9-windows-native-mmo.md) |
+| Known Limitations | 该证据覆盖单宿主与小规模。Hyper-V Ubuntu 来宾仍无可观测 IPv4。 |
+| Risks | 宿主 NTFS 正式容量受实际存储尾延迟影响。 |
+| Next Phase | 归档相同源码的十万实体正式窗口。 |

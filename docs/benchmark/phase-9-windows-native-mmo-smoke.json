@@ -1,0 +1,249 @@
+{
+  "tool_commit": "6c753a9d688c11a5cfa77ac58d32a02a80bf302d",
+  "source": {
+    "commit": "3075f41c2a55ff8ecba3bd097628f90b18744fa8",
+    "fixture_goarch": "amd64",
+    "fixture_goos": "windows",
+    "python": "3.14.10",
+    "sha256": {
+      "worldd": "8491e27695c3fd67d3e1a9cfc21ea86354b1f2d938babfe84a32e1952b295f23",
+      "bot": "c26396b5092af0f8576e0651d137469def96185f2dd17a0246cf3a94f046863e",
+      "etcd": "d930529bebc482e46c5f576afce143c729592b5e6cc7a35dc1699f3b8a2e7f51"
+    },
+    "tools": {
+      "capacity_windows_native.py": "a93715426c4a1dec00127537782255d68de0fba997109ea68e418af72b98c0dc",
+      "capacity.py": "3e91a07f6053e574dc5f73e1c4a54e9239ef9f6fceb9ce4c8f311936da880f89",
+      "capacity_resources.py": "07b70bf2ddda84c58bccb98ef72d9b0c8d5afdc68920570ca1f1d2868254061e",
+      "capacity_scaling.py": "01b24dcb4aa1ca5dca65007e0365ed7939a10a37b02cd0e953487d306f0484a0",
+      "verify_wal_media.py": "5b2820b187e916c9fc9fb1cf36b74ef36a6e09de622f98383e20d07aa5e336d7",
+      "windows_process_metrics.py": "b4fff4ccf4d4b5d509e04fe7a27159db3c34f40fc148905ec07a84eafd03344f",
+      "wal_media_experiment.py": "71d4c32904ed2efe487f860541268933948e0c122d40ae07352dab85574dbd05",
+      "workload_schedule.py": "b30ccfdf78f889ac169108cc6a83980ea4bca1934e0f0b173221b8f6a30e9cf4",
+      "worker_cadence.py": "f1204f1a904684ff311e7cfa80d882848200aa5dffe1662f2da5bb16056322aa",
+      "worker_profile.py": "87bb81b25ce80ca64a5a1ddf6d478f94a6ab1dacbbea7e918eae55e44497469e",
+      "etcd_compaction.py": "f4fb912ddf7d13df3734c707935fc1ec36bdc4600e558d9317a3f68f3f881173",
+      "linux_io.py": "15dd8753afdb63aa2652f48c6657ea3261f68fabfd2878a498d10cbdcf777fc5",
+      "motion_policy.py": "15c92245ced3a987d002bd2cce7d0ca879e5d3668a72a4065b0506305f466332"
+    }
+  },
+  "restart": {
+    "summary": {
+      "passed": true,
+      "etcd_version": "3.7.1",
+      "platform": "windows/amd64",
+      "connectivity_scope": "local_loopback",
+      "sync_wal": true,
+      "voters": 3,
+      "hard_restarts": 3,
+      "cluster_identity_retained": true,
+      "cluster_id": "3691942694266949448",
+      "confirmed_revision": 2,
+      "initial_reads": 3,
+      "recovered_reads": 3,
+      "native_database_wal_files": {
+        "ntfs-probe-0": {
+          "db_bytes": 32768,
+          "wal_segments": 1
+        },
+        "ntfs-probe-1": {
+          "db_bytes": 32768,
+          "wal_segments": 1
+        },
+        "ntfs-probe-2": {
+          "db_bytes": 32768,
+          "wal_segments": 1
+        }
+      }
+    },
+    "member_ids": {
+      "ntfs-probe-0": "f12dbd9418d08f84",
+      "ntfs-probe-1": "fbb7c0234ef9d40e",
+      "ntfs-probe-2": "6eb474293ea4a2f7"
+    },
+    "log_sha256": {
+      "initial-ntfs-probe-0.log": "673e1daa6211098528158d288fcdb7015420aa2cc681ff2143b3186113724dbd",
+      "restarted-ntfs-probe-0.log": "696b719f545b43ed2df438dd1bc3b47b4c8548b22516bb40e4e35d731f6637ee",
+      "initial-ntfs-probe-1.log": "506b52bd34b3ceb404dc8b34a96f8f38c70d4171e2eb6a9a904b8bcde0d1cee6",
+      "restarted-ntfs-probe-1.log": "a729ca09de235f0beffd1bd5c86f25d10e2dc689f8448e53e2466b8027256e4f",
+      "initial-ntfs-probe-2.log": "07b4495eaba7d2c2374685a29f0d581de775f19f78bdfbd0d2a696b1a7e66128",
+      "restarted-ntfs-probe-2.log": "7112557726c63825631f1bb70c27dcb1736f8569014712923a54018c922d2871"
+    },
+    "separate_db_wal": true,
+    "scope_acl_protected": true,
+    "remaining_test_processes": 0
+  },
+  "smoke": {
+    "mode": "smoke",
+    "passed": true,
+    "issues": [],
+    "build_commit": "3075f41c2a55ff8ecba3bd097628f90b18744fa8",
+    "nodes": 2,
+    "voters": 3,
+    "schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 15000000000,
+      "rounds_requested": 3,
+      "rounds_completed": 3,
+      "started": 3,
+      "missed": 0,
+      "interrupted": 0,
+      "overran_slot": 0,
+      "max_start_lag_ns": 860200,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [],
+      "expected_input_attempts": 48,
+      "input_attempts": 48
+    },
+    "operations": {
+      "input": {
+        "attempts": 48,
+        "errors": 0
+      },
+      "observation_frame": {
+        "attempts": 3,
+        "errors": 0
+      },
+      "observe": {
+        "attempts": 48,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 3,
+        "errors": 0
+      }
+    },
+    "tick_failures": 0,
+    "workers": {
+      "node-0": {
+        "success_hz": "20.01118571013574323271812041",
+        "failures": 0,
+        "samples": 57
+      },
+      "node-1": {
+        "success_hz": "20.00126041841077375011530388",
+        "failures": 0,
+        "samples": 57
+      }
+    },
+    "min_worker_hz": "20.00126041841077375011530388",
+    "raw_sha256": {
+      "report.json": "5af8acc4770153913bfb1362c926706e5b28158ac2781dfae22859b3f41f135b",
+      "worker-ticks.jsonl": "3486af2a8e8169f1b3df2b05c6707daced16fc7264f48cfbd98bd90c16a2f2d4",
+      "etcd-layout.json": "3ef524701abe4d35e01609420cb6e60cb11b7b0e5f08fbb832a3a7d16fa9f14e",
+      "bot-schedule.json": "47e22d53a9b9e42bd2e8d338dfc2c204557a254b75063ea8eed2024d7a088e12",
+      "resource-samples.jsonl": "4821dba8b888cbf4b2b606c1ecf6f644a9f534944c00982abd6aa28c41cf4bec",
+      "verified-smoke.json": "78a27ebc74d5abd015fbbd1469d29fe36553e2c80c53ba82e87131e700f683cb"
+    }
+  },
+  "storage": {
+    "system": "Windows",
+    "machine": "AMD64",
+    "release": "10",
+    "backend": {
+      "drive": "C:",
+      "filesystem": "NTFS",
+      "serial": 946535547,
+      "device": 5924603070165744763
+    },
+    "wal": {
+      "drive": "C:",
+      "filesystem": "NTFS",
+      "serial": 946535547,
+      "device": 5924603070165744763
+    },
+    "members": {
+      "capacity-0": {
+        "db": {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\dwe-native-mmo-smoke-49cd8f4664c24d3aba84d9f438f3214b\\mmo-20hz-2\\backend-root\\dwe-capacity-2ta6yeem\\capacity-0\\member\\snap\\db",
+          "device": 5924603070165744763,
+          "inode": 5910974512024412,
+          "size": 32768
+        },
+        "wal": [
+          {
+            "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\dwe-native-mmo-smoke-49cd8f4664c24d3aba84d9f438f3214b\\mmo-20hz-2\\wal-root\\dwe-capacity-wal-7a0b6hu9\\capacity-0\\0000000000000000-0000000000000000.wal",
+            "device": 5924603070165744763,
+            "inode": 9570149209262953,
+            "size": 64000000
+          }
+        ]
+      },
+      "capacity-1": {
+        "db": {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\dwe-native-mmo-smoke-49cd8f4664c24d3aba84d9f438f3214b\\mmo-20hz-2\\backend-root\\dwe-capacity-2ta6yeem\\capacity-1\\member\\snap\\db",
+          "device": 5924603070165744763,
+          "inode": 1970324838075347,
+          "size": 32768
+        },
+        "wal": [
+          {
+            "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\dwe-native-mmo-smoke-49cd8f4664c24d3aba84d9f438f3214b\\mmo-20hz-2\\wal-root\\dwe-capacity-wal-7a0b6hu9\\capacity-1\\0000000000000000-0000000000000000.wal",
+            "device": 5924603070165744763,
+            "inode": 1688849861364830,
+            "size": 64000000
+          }
+        ]
+      },
+      "capacity-2": {
+        "db": {
+          "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\dwe-native-mmo-smoke-49cd8f4664c24d3aba84d9f438f3214b\\mmo-20hz-2\\backend-root\\dwe-capacity-2ta6yeem\\capacity-2\\member\\snap\\db",
+          "device": 5924603070165744763,
+          "inode": 1688849861364826,
+          "size": 32768
+        },
+        "wal": [
+          {
+            "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\dwe-native-mmo-smoke-49cd8f4664c24d3aba84d9f438f3214b\\mmo-20hz-2\\wal-root\\dwe-capacity-wal-7a0b6hu9\\capacity-2\\0000000000000000-0000000000000000.wal",
+            "device": 5924603070165744763,
+            "inode": 1688849861364829,
+            "size": 64000000
+          }
+        ]
+      }
+    }
+  },
+  "resources": {
+    "host": {
+      "system": "Windows",
+      "release": "10",
+      "machine": "AMD64",
+      "logical_cpus": 16
+    },
+    "leader": "capacity-0",
+    "process_capture": {
+      "status": "captured",
+      "rows": 8,
+      "errors": {},
+      "coverage": {
+        "capacity-0": 8,
+        "capacity-1": 8,
+        "capacity-2": 8,
+        "node-0": 8,
+        "node-1": 8,
+        "bot": 8
+      },
+      "missing_observations": 0,
+      "sources": {
+        "windows_working_set": 8
+      }
+    },
+    "process_limits": {
+      "worker": {
+        "gomaxprocs": "4",
+        "source": "environment"
+      },
+      "etcd": {
+        "gomaxprocs": "4",
+        "source": "environment"
+      },
+      "bot": {
+        "gomaxprocs": "4",
+        "source": "environment"
+      }
+    }
+  },
+  "portable_archives": {
+    "etcd-3.7.1-windows-amd64": "228d600d103e0f48715687c768de8dcaeacb19eef2006261160a9a677e36cc59",
+    "cpython-3.14.10-embed-amd64": "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
+  }
+}

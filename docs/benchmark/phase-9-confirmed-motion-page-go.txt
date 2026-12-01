@@ -1,0 +1,37 @@
+ok  	distributed_world_engine/cmd/bot	0.806s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+ok  	distributed_world_engine/cmd/gatewayd	1.118s
+ok  	distributed_world_engine/cmd/worldctl	0.552s
+ok  	distributed_world_engine/cmd/worldd	0.657s
+ok  	distributed_world_engine/engine/balance	0.742s
+ok  	distributed_world_engine/engine/entity	0.672s
+ok  	distributed_world_engine/engine/foundation	0.691s
+ok  	distributed_world_engine/engine/ghost	0.700s
+ok  	distributed_world_engine/engine/interest	0.699s
+ok  	distributed_world_engine/engine/movement	0.679s
+ok  	distributed_world_engine/engine/partition	0.698s
+ok  	distributed_world_engine/engine/profile	0.706s
+ok  	distributed_world_engine/engine/simulation	0.708s
+ok  	distributed_world_engine/engine/spatial	0.750s
+ok  	distributed_world_engine/engine/world	0.832s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	0.684s
+ok  	distributed_world_engine/internal/authority	17.663s
+ok  	distributed_world_engine/internal/authoritykv	27.773s
+ok  	distributed_world_engine/internal/gateway	0.678s
+ok  	distributed_world_engine/internal/meshdir	0.597s
+ok  	distributed_world_engine/internal/meshnode	4.318s
+ok  	distributed_world_engine/internal/meshreplica	0.518s
+ok  	distributed_world_engine/internal/ops	0.508s
+ok  	distributed_world_engine/internal/profilemesh	0.837s
+ok  	distributed_world_engine/internal/telemetry	0.498s
+ok  	distributed_world_engine/internal/transporttls	0.461s
+ok  	distributed_world_engine/internal/workload	0.565s
+ok  	distributed_world_engine/profiles/mmo	0.842s
+ok  	distributed_world_engine/profiles/slg	0.668s
+ok  	distributed_world_engine/protocol/mesh	0.609s
+ok  	distributed_world_engine/tests/chaos	1.532s
+ok  	distributed_world_engine/tests/distributed	708.950s
+ok  	distributed_world_engine/tests/integration	0.542s
+ok  	distributed_world_engine/tools/loadedrecovery	0.514s

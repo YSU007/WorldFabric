@@ -219,5 +219,140 @@
       },
       "gateway_verification_sha256": "2b0210db00c3d00b55a2e0e38487b930820f406e0e32a81565258c790203e17c"
     }
+  },
+  "current_combination_recheck": {
+    "status": "passed",
+    "commit": "cc14c9cef29b9714dcd4f8c9e52a8249efe63ac5",
+    "scope": "logical_host_groups_on_one_local_docker_bridge",
+    "platform": "linux/arm64",
+    "docker_version": "29.8.2",
+    "go_version": "go version go1.27.1 darwin/arm64",
+    "binary_sha256": {
+      "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+      "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c",
+      "gatewayd": "f14432503edad627809f3136062dd18a60b61df0bd94394927d92e3921bac525",
+      "worldctl": "f3c7f18e0c7ea4310b1b885ead5ece6209604c141b7a542333a25babc2a3254f",
+      "worldd": "fe2155664737954d824be4eb4c9fc9001b470b380fbc9867ca02c5b75f03645f"
+    },
+    "raw_sha256": "c5414d62d4a111c4a5443ac21d750d030bb8bf3101bb77d79db0a23e0b88b946",
+    "cases": {
+      "a": {
+        "status": "passed",
+        "fault_roles": [
+          "etcd-a",
+          "west",
+          "spare-east"
+        ],
+        "source": {
+          "incarnation": "a3081ae284e6ec835b8f9ff3826587ac",
+          "node": "west",
+          "topology_version": 1
+        },
+        "successor": {
+          "incarnation": "a007ddd7bda196fe397733a8df250563",
+          "node": "spare-west",
+          "topology_version": 2
+        },
+        "recovery_upper_bound_ns": 8427355209,
+        "receipts": {
+          "acknowledged_before": 2,
+          "changed": 0,
+          "lost": 0,
+          "retained": 2
+        },
+        "independent_voter_write_revisions": {
+          "https://etcd-b.dwe.example:2379": 21,
+          "https://etcd-c.dwe.example:2379": 22
+        },
+        "original_input_replay_unchanged": true,
+        "cleanup_confirmed": true,
+        "gateway_evidence_sha256": {
+          "armed.json": "b5d1420ca0b0910c7be44345e09b6949269ba3a4ec9eb0930c3d06d5be8130a9",
+          "client-probes.jsonl": "8385bb69f394765c2c2e22a0b12d82f0bf1c8019399f1bf2ef3b7d9226101cde",
+          "fault-applied": "d87b38f6744e0d8acd8f62be66b1b8e716862f52261a3b0bda01331e8f6fd190",
+          "fault-permit.json": "2eb3999fcd0bfced53c9d66779ef50b2ad4bbd74e752da7f9f127b09a981937f",
+          "fault-request": "d87b38f6744e0d8acd8f62be66b1b8e716862f52261a3b0bda01331e8f6fd190",
+          "recovery.json": "480b4246bb2f53a9e318ecd70acd904ee34e2d37c92091a78ff5934654450182"
+        }
+      },
+      "b": {
+        "status": "passed",
+        "fault_roles": [
+          "etcd-b",
+          "middle",
+          "spare-west"
+        ],
+        "source": {
+          "incarnation": "d923ab5d41cb3091421be3c747410690",
+          "node": "middle",
+          "topology_version": 1
+        },
+        "successor": {
+          "incarnation": "c0be58c2f09d8772573d06418a9b6f67",
+          "node": "spare-middle",
+          "topology_version": 2
+        },
+        "recovery_upper_bound_ns": 7201753133,
+        "receipts": {
+          "acknowledged_before": 2,
+          "changed": 0,
+          "lost": 0,
+          "retained": 2
+        },
+        "independent_voter_write_revisions": {
+          "https://etcd-a.dwe.example:2379": 21,
+          "https://etcd-c.dwe.example:2379": 22
+        },
+        "original_input_replay_unchanged": true,
+        "cleanup_confirmed": true,
+        "gateway_evidence_sha256": {
+          "armed.json": "9b253276618db5c3793cd482a10c85e1efb18113f12bd68e23c3b5e11615f3ba",
+          "client-probes.jsonl": "f067a374b7f1f930b0cb4906d0631ca03ccb913d36d51293c26f375786f6dafd",
+          "fault-applied": "30b4eae28d67658d7b7b7c4823d1718fb26965698e6f64c3dbed8d386eb4413e",
+          "fault-permit.json": "41d7accafe14b5f8f6606e1b1bed51e44d7e790a2d2cb8357cd6ea060a31bf36",
+          "fault-request": "30b4eae28d67658d7b7b7c4823d1718fb26965698e6f64c3dbed8d386eb4413e",
+          "recovery.json": "dc56691a20b59c40b663d3b9310c069ecd5259793a312792daa9172af29de790"
+        }
+      },
+      "c": {
+        "status": "passed",
+        "fault_roles": [
+          "etcd-c",
+          "east",
+          "spare-middle"
+        ],
+        "source": {
+          "incarnation": "44c551b5508cb408b5c1c587e18f95fd",
+          "node": "east",
+          "topology_version": 1
+        },
+        "successor": {
+          "incarnation": "a9e6cf63ff3c1bb276f1325cd10de595",
+          "node": "spare-east",
+          "topology_version": 2
+        },
+        "recovery_upper_bound_ns": 7056658691,
+        "receipts": {
+          "acknowledged_before": 2,
+          "changed": 0,
+          "lost": 0,
+          "retained": 2
+        },
+        "independent_voter_write_revisions": {
+          "https://etcd-a.dwe.example:2379": 21,
+          "https://etcd-b.dwe.example:2379": 22
+        },
+        "original_input_replay_unchanged": true,
+        "cleanup_confirmed": true,
+        "gateway_evidence_sha256": {
+          "armed.json": "3a5436b1c7b6b6b36d261fd5a68831da9bbfdeb3b14f1e1aa90475a83af7e6d4",
+          "client-probes.jsonl": "d652f67ae8eb22f6118aed10e423ae6c9f990eb98c12804e02095ca097c70982",
+          "fault-applied": "493af639371cb994eba32b5773d676a418e16663015be35dbab46f4d737d398d",
+          "fault-permit.json": "e483ff4fc35d0e56f107a6ec06e4fcca669384ae97c67ad8c1b9ed132b653662",
+          "fault-request": "493af639371cb994eba32b5773d676a418e16663015be35dbab46f4d737d398d",
+          "recovery.json": "b01da70c177e90624163be8556330f5de74e1cf411be486b1c96b9900d39427c"
+        }
+      }
+    }
   }
 }

@@ -2518,3 +2518,16 @@
 | Known Limitations | 合成基准测量编码成本。正式容量报告绑定对应的运行配置与完整构建。 |
 | Risks | 生产工作负载的实体分布、观察范围和订阅组合影响编码占比。 |
 | Next Phase | 继续验证空间跟随 SLG 的到期迁移及 Chunk 模拟所有权。 |
+
+### Phase 5 / 8 · 持久 Chunk 模拟状态
+
+| 项目 | 结果 |
+|---|---|
+| Completed | Chunk 模拟状态随地图计算归属接续，独立于稳定地图载荷。 |
+| Code Changes | 新增当前 Worker 专用的 Chunk 模拟状态读写接口。写事务同时比较活动成员及实例、拓扑、固定网格、命名空间模式和版本。 |
+| Architecture Decisions | 完全覆盖 Chunk 的活动 Cell 才可写。冻结、跨 Cell 或旧绑定被拒。拓扑变更后，同一 ChunkID 延续原版本。 |
+| Test Results | 全库短竞态、Go 静态检查通过。原生 etcd 回归覆盖并发首次写、改界改派、WAL 重启、checkpoint 切点和旧绑定拒写。整组逻辑故障回归均保留原 Gateway 会话及持久回执。 [Chunk 协议和实测](../protocols/chunk-simulation.md) · [逻辑组复测](../benchmark/phase-9-container-host-loss.md#主线组合复测) |
+| Benchmark Results | 本次验证状态正确性和接管。 |
+| Known Limitations | Chunk 接口提交单个 Chunk 的模拟状态。跨集群恢复使用现有离线切换流程。 |
+| Risks | 真实物理故障域及 Gateway 入口恢复受部署布局约束。 |
+| Next Phase | 空间跟随 SLG 的到期调度与目标部署验收继续。 |

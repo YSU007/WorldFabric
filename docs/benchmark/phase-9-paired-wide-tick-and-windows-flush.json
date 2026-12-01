@@ -1,0 +1,158 @@
+{
+  "mac_native_group": {
+    "source": "859a0187e015d46c27dee78ad9db155fc537378a",
+    "leader_stability": true,
+    "pairs": 24,
+    "phase_distribution_nearest_rank": {
+      "roster": {
+        "json": {
+          "p50_ms": "2.235875",
+          "p95_ms": "3.5295",
+          "p99_ms": "16.083667"
+        },
+        "grpc": {
+          "p50_ms": "1.662083",
+          "p95_ms": "3.064417",
+          "p99_ms": "5.399417"
+        },
+        "paired_savings": {
+          "p50_ms": "0.607083",
+          "p95_ms": "1.684375",
+          "p99_ms": "13.369667"
+        },
+        "grpc_faster_pairs": 19
+      },
+      "motion": {
+        "json": {
+          "p50_ms": "11.638",
+          "p95_ms": "31.530459",
+          "p99_ms": "33.295042"
+        },
+        "grpc": {
+          "p50_ms": "10.864208",
+          "p95_ms": "24.310083",
+          "p99_ms": "24.491541"
+        },
+        "paired_savings": {
+          "p50_ms": "0.570666",
+          "p95_ms": "21.110042",
+          "p99_ms": "21.327751"
+        },
+        "grpc_faster_pairs": 16
+      },
+      "combined": {
+        "json": {
+          "p50_ms": "14.058375",
+          "p95_ms": "33.368417",
+          "p99_ms": "35.307542"
+        },
+        "grpc": {
+          "p50_ms": "12.839749",
+          "p95_ms": "27.265875",
+          "p99_ms": "29.7095"
+        },
+        "paired_savings": {
+          "p50_ms": "1.304625",
+          "p95_ms": "21.612167",
+          "p99_ms": "21.873584"
+        },
+        "grpc_faster_pairs": 16
+      }
+    },
+    "log_sha256": "7c4e6e8015e92175770fc91949406a9751133f2a85def2b2fe5b3f83716aa316",
+    "cleanup": {
+      "children_exit": [
+        -9,
+        -15,
+        -15
+      ],
+      "dirs_retained": 3
+    }
+  },
+  "mac_build": {
+    "go": "go version go1.27.1 darwin/arm64",
+    "source": "859a0187e015d46c27dee78ad9db155fc537378a",
+    "etcd": "etcd Version: 3.7.1\nGit SHA: 5e7fd0de9\nGo Version: go1.26.5\nGo OS/Arch: darwin/arm64\n",
+    "etcd_sha256": "9109037eca261e797b66765c512f8108439c465a52e119496f8a259265063dd2",
+    "etcdctl_sha256": "64ebe90edfd5d0fa548d2000f05dfc602ae727b584c7b61b27c41d54edcce69d"
+  },
+  "first_mac_fixture_observation": {
+    "first_source": "a791ee578c1ab7d927730d0c6d37c4c38952be2a",
+    "reason": "Historical commands were checked via the API that returns the current authority record.",
+    "original_failed_log_sha256": "a9d7d7fbeaf70c83e1d637b37b896040dcd4d46bb7cab123a2229c1010623a44"
+  },
+  "windows_nine_arm_flush": {
+    "same_fixed_8192_bytes_and_sync": true,
+    "source_sha256": "b4f2be31dfa51b12b6896d0fade7b03822c4b71b8b636d85f47be781678fea89",
+    "frequency": 10000000,
+    "cleanup": true,
+    "order": [
+      "C",
+      "H",
+      "I",
+      "I",
+      "C",
+      "H",
+      "H",
+      "I",
+      "C"
+    ],
+    "drives": {
+      "C": {
+        "p50_ms": "0.544",
+        "p95_ms": "0.8747",
+        "p99_ms": "1.1875",
+        "max_ms": "8.4155",
+        "over_5_ms": 1,
+        "sample_count": 1536
+      },
+      "H": {
+        "p50_ms": "0.9917",
+        "p95_ms": "1.2556",
+        "p99_ms": "1.5781",
+        "max_ms": "11.3449",
+        "over_5_ms": 2,
+        "sample_count": 1536
+      },
+      "I": {
+        "p50_ms": "2.049",
+        "p95_ms": "3.002",
+        "p99_ms": "3.1331",
+        "max_ms": "5.4235",
+        "over_5_ms": 1,
+        "sample_count": 1536
+      }
+    }
+  },
+  "disk_roles": [
+    {
+      "mount": "C:",
+      "number": 3,
+      "media": "NVMe SSD",
+      "is_system": true
+    },
+    {
+      "mount": "I:",
+      "number": 0,
+      "media": "NVMe SSD",
+      "is_system": false
+    },
+    {
+      "mount": "H:",
+      "number": 2,
+      "media": "controller RAID SSD",
+      "is_system": false
+    }
+  ],
+  "windows_inventory_sha256": "ba53e168820ec16754ffa62a8267a13d814b0632e1da4e0366350f6a16418eef",
+  "mac_raw_sha256": {
+    "benchmark-argv.json": "9470c63b64e46c23570b83e8a5bc786f00212f95f9907364c6766a38ff755610",
+    "benchmark.log": "7c4e6e8015e92175770fc91949406a9751133f2a85def2b2fe5b3f83716aa316",
+    "cluster-argv.json": "7f7e9ddf94151caf471ca1819e4861549a8b479688628560fb5b464e7a8b5e51",
+    "endpoint-status-before.json": "d638e8ef436a316f7a41984719660b160df3d9bc79f6a2164c69e9671b2f13c8",
+    "endpoint-status-after.json": "eb9667e8787b6480ee6eff016a743e9e3d7b0308a478986c43fb21af013ec722",
+    "members-before.json": "071695f8e521868a822ead80b9c6b80c34f178cfa3002aab68d93f3bb4676930",
+    "members-after.json": "ec94c61ab1f7c9687ec5b0b25c1dc8ca0430f038e829462ae49117d265ec657c",
+    "cleanup.json": "41d5b87948971bba4e83bd93a36f4717beefc8533b6c002f59f02a2e5ebb68c5"
+  }
+}

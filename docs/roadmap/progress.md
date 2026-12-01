@@ -2743,3 +2743,16 @@
 | Known Limitations | 首分钟共享 WAL 延迟尖峰。九分钟诊断和全窗验收分别保存。 |
 | Risks | WAL 波动可在固定窗口开头形成持续起始迟滞。 |
 | Next Phase | 在 I 盘上使用独立私有目录承载 WAL 和后端，评估写队列与后端尾部。 |
+
+### Phase 9 · 双机 Mac Bot 同盘存储对照
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 在同一 6+2 和 Mac Bot 配置验证 Windows I 盘同时承载 WAL 和后端。 |
+| Code Changes | 增加显式同盘夹具，按角色核对目录 ACL、实际文件和物理卷。 |
+| Architecture Decisions | WAL 与后端使用独立私有目录，保留三票同步提交。 |
+| Test Results | 323 项工具测试及双机冒烟通过。正式门槛未通过。 |
+| Benchmark Results | 97/120 轮，239 次输入错误，最慢 13.957342 Hz，零 Tick 与指标采样错误。计数和节拍已用两种方式验证。 [正式窗口](../benchmark/phase-9-native-split-mac-six-i-storage-10k.json) |
+| Known Limitations | 两组 Leader 不同，各有一次全窗样本。 |
+| Risks | 同一物理盘承载两种写入时，实际运动提交和取样延迟上升。 |
+| Next Phase | 确认第三块 SSD 的同步写入延迟，复验存储隔离。 |

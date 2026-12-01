@@ -253,6 +253,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	if c.DurableEventTimerTargetFinalize && (!c.DurableEventTimerTransfer || !c.EventDeadlineWorkIndex) {
 		return nil, errors.New("durable_event_timer_target_finalize requires durable_event_timer_transfer and event_deadline_work_index")
 	}
+	if c.DurableEventTimerTargetFinalize && c.DurableStickyOwnership {
+		return nil, errors.New("durable_event_timer_target_finalize requires spatially coupled ownership")
+	}
 	if c.EventAnchoredPlans && c.SimulationMode != simulation.EventDriven {
 		return nil, errors.New("event_anchored_plans requires EventDriven simulation")
 	}

@@ -42,6 +42,7 @@ _FLOAT_OPTIONAL_COUNTS = frozenset((_HANDOFF_ELAPSED, _OLDEST_DUE))
 DEADLINE_INDEX_KINDS = (
     "attempt", "success", "deadline_rows", "recovery_rows", "canonical_rows", "projection_attempt", "projection_success",
 )
+TIMER_TARGET_FINALIZE_KINDS = ("requested", "confirmed", "unsupported", "unresolved", "target_applied")
 COMPACT_GUARD_REUSE_KINDS = ("attempted_reads", "reused_rows", "miss_rows", "full_samples")
 MOTION_TICK_VELOCITY_OUTCOMES = ("queued", "committed", "fallback", "unknown")
 _OPTIONAL_HISTOGRAMS = {
@@ -137,6 +138,10 @@ _OPTIONAL_COUNTS = {
     **{
         f'dwe_world_work_tick_deadline_index_total{{kind="{kind}"}}': ("work_tick_deadline_index", kind)
         for kind in DEADLINE_INDEX_KINDS
+    },
+    **{
+        f'dwe_world_timer_target_finalize_total{{kind="{kind}"}}': ("timer_target_finalize", kind)
+        for kind in TIMER_TARGET_FINALIZE_KINDS
     },
 }
 

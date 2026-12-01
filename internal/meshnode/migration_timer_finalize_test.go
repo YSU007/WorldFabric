@@ -245,6 +245,20 @@ func verifyDueTimerTargetFinalize(t *testing.T, backend timerFinalizeBackend, sc
 	if err != nil || len(revisions) != width {
 		t.Fatalf("expected %d independent journal revisions, got %d err=%v", width, len(revisions), err)
 	}
+	metrics := &source.load.timerTargetFinalize
+	var wantTargetApplied, wantConfirmed uint64 = width, width
+	if usedScalar || scenario == "lost_storage_ack" {
+		wantTargetApplied = 0
+	}
+	if usedScalar {
+		wantConfirmed = 0
+	}
+	if metrics.requested.Load() != width || metrics.confirmed.Load() != wantConfirmed ||
+		target.load.timerTargetFinalize.targetApplied.Load() != wantTargetApplied ||
+		(metrics.unsupported.Load() == width) != (scenario == "missing_route") ||
+		(metrics.unresolved.Load() == width) != (scenario == "false_peer_ack") {
+		t.Fatal("timer finalize counters confused completed CAS, receipts, and fallback")
+	}
 	if !usedScalar && (slices.Contains(kv.stages, authority.TargetReady) || slices.Contains(kv.stages, authority.Committing)) {
 		t.Fatalf("delegation wrote intermediate stages: %v", kv.stages)
 	}

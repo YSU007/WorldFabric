@@ -3,7 +3,10 @@ package meshnode
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"distributed_world_engine/internal/authority"
@@ -23,9 +26,11 @@ func (n *Node) finalizeDueTimerAtTarget(ctx context.Context, prepared authority.
 	defer cancel()
 	client := *n.http
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	n.load.timerTargetFinalize.requested.Add(1)
 	peerErr := mesh.Call(attempt, &client, target.Endpoint, finalizeTimerPath, n.config.Secret, notice, nil)
 	var response *mesh.HTTPError
 	if errors.As(peerErr, &response) && response.MissingRoute() {
+		n.load.timerTargetFinalize.unsupported.Add(1)
 		return n.driveMigration(ctx, prepared)
 	}
 
@@ -33,8 +38,10 @@ func (n *Node) finalizeDueTimerAtTarget(ctx context.Context, prepared authority.
 	// later Tick can recover the original prepared row if no commit is visible.
 	current, err := n.store.ConfirmFinalizedDueTimerTransfer(ctx, m.Target, notice.Source, timerFinalizeRef(notice))
 	if err != nil {
+		n.load.timerTargetFinalize.unresolved.Add(1)
 		return prepared, errors.Join(authoritykv.ErrResultUnknown, peerErr, err)
 	}
+	n.load.timerTargetFinalize.confirmed.Add(1)
 	if n.config.EventWorkMarkerDepartures && n.workIndex != nil {
 		n.workIndex.NoteEventMarkerDeparture(n.member.Node, current)
 	}
@@ -45,7 +52,11 @@ func (n *Node) acceptFinalizeTimerTransfer(ctx context.Context, notice mesh.Fina
 	if n.store == nil {
 		return ErrPersistentMode
 	}
-	if err := n.store.FinalizeDueTimerTransfer(ctx, n.identity(), notice.Source, timerFinalizeRef(notice)); err != nil {
+	applied, err := n.store.FinalizeDueTimerTransfer(ctx, n.identity(), notice.Source, timerFinalizeRef(notice))
+	if applied && err == nil {
+		n.load.timerTargetFinalize.targetApplied.Add(1)
+	}
+	if err != nil {
 		return err
 	}
 	// Publish from the current committed authority and topology before
@@ -60,5 +71,28 @@ func timerFinalizeRef(notice mesh.FinalizeTimerTransferNotice) authority.TimerFi
 	return authority.TimerFinalizeRef{
 		HandoffRef: authority.HandoffRef{Entity: notice.Entity, ID: notice.MigrationID},
 		Key:        authority.CommandKey{ID: notice.OperationID, Digest: notice.Digest}, PrepareRevision: notice.PrepareRevision,
+	}
+}
+
+type timerTargetFinalizeMetrics struct {
+	requested     atomic.Uint64
+	confirmed     atomic.Uint64
+	unsupported   atomic.Uint64
+	unresolved    atomic.Uint64
+	targetApplied atomic.Uint64
+}
+
+func (m *timerTargetFinalizeMetrics) writeMetrics(out io.Writer) {
+	const name = "dwe_world_timer_target_finalize_total"
+	fmt.Fprintf(out, "# HELP %s Timer target finalize requests, observations and acknowledged target CAS writes.\n# TYPE %s counter\n", name, name)
+	for _, counter := range []struct {
+		kind  string
+		value uint64
+	}{
+		{"requested", m.requested.Load()}, {"confirmed", m.confirmed.Load()},
+		{"unsupported", m.unsupported.Load()}, {"unresolved", m.unresolved.Load()},
+		{"target_applied", m.targetApplied.Load()},
+	} {
+		fmt.Fprintf(out, "%s{kind=\"%s\"} %d\n", name, counter.kind, counter.value)
 	}
 }

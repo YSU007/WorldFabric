@@ -84,3 +84,18 @@ V5 EventDriven Worker 可同时启用 `durable_event_timer_target_finalize`、`d
 目标校验准备行及使用标记同为该修订，确认源和目标实例、Cell、Epoch、Fence、几何与拓扑状态，复算最早到期命令和保留计时器。源准备事务保存委托，普通准备的移交无权走此路径。目标在单实体事务中应用 Ready 和 Commit 的校验，提交目标权威、规范状态、回执、移交终态及 V5 工作索引差分。每个实体保有独立提交修订。V5 差分直接从实际的 Transferring 状态计算。
 
 目标确认当前权威和拓扑后在同一个请求内发布投影。源独立读取原移交终态和同修订的业务回执。遇到无法证明的结果时保留原移交，由后续 Tick 按持久记录恢复。明确缺少该端点的目标继续使用旧 Ready 路径。若提交成功但目标无法确认或发布，目标 V5 完整库存可重新发布。容量及客户端可见间隔需要独立测量。
+
+用相同源码构建、普通持久卷和相同供给设置比较。开启组在执行与验收时都追加 `--durable-event-timer-target-finalize`。关闭组省略该开关。下面使用中档供给，标准档使用 `--slg-size standard`。
+
+~~~sh
+set -- --slg-size intermediate --slg-troop-parallelism 8 \
+    --event-timer-work-cache --event-settled-work-cache --event-deadline-work-index \
+    --event-work-marker-watch --event-anchored-plans --durable-event-timer-transfer \
+    --durable-event-timer-activation --durable-event-timer-target-finalize
+python3 -B tools/wal_media_experiment.py --source "$PWD" --etcd "$test_dir/etcd" \
+    --output "$test_dir/target-finalize" --mode durable-slg --work-cache-rows 16384 \
+    --event-work-marker-delta --event-work-marker-departures "$@"
+python3 -B tools/verify_slg_capacity.py "$test_dir/target-finalize" "$test_dir/target-finalize-verified.json" "$@"
+~~~
+
+验收检查每个 Worker 的正式窗口计数，要求至少一条确定成功的目标 CAS。目标旧端点回退按请求记账，出现兼容回退时实验组拒绝通过。源端证明计数可能包括已生效但丢失应答的目标写入。两个计数分别采集，原供给和 18 Hz 门槛保持适用。

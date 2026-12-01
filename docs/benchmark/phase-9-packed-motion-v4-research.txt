@@ -1,0 +1,42 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkPackedMotionV4/clustered-56/v3/encode-2         	   35000	      1946 ns/op	      1759 B/page	    1792 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-56/v3/encode-2         	   35000	      1318 ns/op	      1759 B/page	    1792 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-56/v3/encode-2         	   35000	      1318 ns/op	      1759 B/page	    1792 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-56/v3/decode-2         	   35000	      1312 ns/op	      1759 B/page	    4096 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-56/v3/decode-2         	   35000	      1297 ns/op	      1759 B/page	    4096 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-56/v3/decode-2         	   35000	      1324 ns/op	      1759 B/page	    4096 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-56/v4/encode-2         	   35000	      1369 ns/op	      1747 B/page	    1792 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-56/v4/encode-2         	   35000	      1368 ns/op	      1747 B/page	    1792 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-56/v4/encode-2         	   35000	      1365 ns/op	      1747 B/page	    1792 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-56/v4/decode-2         	   35000	      1335 ns/op	      1747 B/page	    4096 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-56/v4/decode-2         	   35000	      1345 ns/op	      1747 B/page	    4096 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-56/v4/decode-2         	   35000	      1331 ns/op	      1747 B/page	    4096 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/scattered-64/v3/encode-2         	   35000	      1656 ns/op	      2646 B/page	    3072 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/scattered-64/v3/encode-2         	   35000	      1652 ns/op	      2646 B/page	    3072 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/scattered-64/v3/encode-2         	   35000	      1655 ns/op	      2646 B/page	    3072 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/scattered-64/v3/decode-2         	   35000	       948.5 ns/op	      2646 B/page	    4864 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/scattered-64/v3/decode-2         	   35000	       942.7 ns/op	      2646 B/page	    4864 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/scattered-64/v3/decode-2         	   35000	       946.3 ns/op	      2646 B/page	    4864 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/scattered-64/v4/encode-2         	   35000	      1980 ns/op	      2517 B/page	    2688 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/scattered-64/v4/encode-2         	   35000	      1983 ns/op	      2517 B/page	    2688 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/scattered-64/v4/encode-2         	   35000	      1990 ns/op	      2517 B/page	    2688 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/scattered-64/v4/decode-2         	   35000	      1733 ns/op	      2517 B/page	    4864 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/scattered-64/v4/decode-2         	   35000	      1736 ns/op	      2517 B/page	    4864 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/scattered-64/v4/decode-2         	   35000	      1780 ns/op	      2517 B/page	    4864 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-512/v3/encode-2        	   35000	     11724 ns/op	     15895 B/page	   16384 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-512/v3/encode-2        	   35000	     11426 ns/op	     15895 B/page	   16384 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-512/v3/encode-2        	   35000	     11413 ns/op	     15895 B/page	   16384 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-512/v3/decode-2        	   35000	     11398 ns/op	     15895 B/page	   40960 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-512/v3/decode-2        	   35000	     11416 ns/op	     15895 B/page	   40960 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-512/v3/decode-2        	   35000	     11368 ns/op	     15895 B/page	   40960 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-512/v4/encode-2        	   35000	     12045 ns/op	     15769 B/page	   16384 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-512/v4/encode-2        	   35000	     11960 ns/op	     15769 B/page	   16384 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-512/v4/encode-2        	   35000	     11789 ns/op	     15769 B/page	   16384 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-512/v4/decode-2        	   35000	     11331 ns/op	     15769 B/page	   40960 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-512/v4/decode-2        	   35000	     11287 ns/op	     15769 B/page	   40960 B/op	       1 allocs/op
+BenchmarkPackedMotionV4/clustered-512/v4/decode-2        	   35000	     11231 ns/op	     15769 B/page	   40960 B/op	       1 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	6.603s

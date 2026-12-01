@@ -42,6 +42,16 @@ class MacBotTests(unittest.TestCase):
         args.windows_backend_root = "I:/dwe-native-mmo-backend-override"
         with self.assertRaisesRegex(ValueError, "derives its own backend root"):
             split.windows_invocation(args, capacity_ports())
+        args.windows_backend_root = None
+        args.wal_on_h = True
+        with self.assertRaisesRegex(ValueError, "choose a single external WAL placement"):
+            split.windows_invocation(args, capacity_ports())
+        args.storage_on_i = False
+        decoded = split.b64decode(split.windows_invocation(args, capacity_ports())[-1]).decode("utf-16-le")
+        self.assertIn("'--wal-on-h'", decoded)
+        self.assertNotIn("'--storage-on-i'", decoded)
+        with self.assertRaisesRegex(ValueError, "requires the native Mac Bot"):
+            split.windows_invocation(args, capacity_ports(mac_bot=False))
 
     def test_windows_capacity_dispatch_keeps_offer_and_does_not_spawn_a_local_bot(self):
         ports = capacity_ports()

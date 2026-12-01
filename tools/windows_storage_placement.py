@@ -22,13 +22,13 @@ def require_backend_path(path):
             "backend root must be a new I:/dwe-native-mmo-backend-<token> directory")
 
 
-def i_storage_roots(output):
+def i_storage_roots(output, *, wal_on_h=False):
     output = PureWindowsPath(output)
     ticket = T_EDGE_OUTPUT.fullmatch(output.name)
     require(output.is_absolute() and output.drive.upper() == "C:" and ".." not in output.parts and ticket,
-            "I:/ storage requires a scoped T-edge run directory on C:/")
-    drive = PureWindowsPath("I:/")
-    return (drive / f"dwe-native-mmo-backend-{ticket[1]}", drive / f"dwe-native-mmo-wal-{ticket[1]}")
+            "external WAL storage requires a scoped T-edge run directory on C:/")
+    return (PureWindowsPath("I:/") / f"dwe-native-mmo-backend-{ticket[1]}",
+            PureWindowsPath("H:/" if wal_on_h else "I:/") / f"dwe-native-mmo-wal-{ticket[1]}")
 
 
 def require_real_directory(path):
@@ -49,10 +49,11 @@ def powershell_json(command):
     return json.loads(output)
 
 
-def disk_inventory():
-    return validate_disks(powershell_json(r"""
+def disk_inventory(*, wal_on_h=False):
+    drives = "'C', 'I', 'H'" if wal_on_h else "'C', 'I'"
+    evidence = powershell_json(f"$letters = @({drives})\n" + r"""
 $result = @{}
-foreach ($letter in 'C', 'I') {
+foreach ($letter in $letters) {
     $partitions = @(Get-Partition -DriveLetter ([char]$letter))
     if ($partitions.Count -ne 1) { throw "Expected one fixed partition for $letter" }
     $partition = $partitions[0]
@@ -65,9 +66,31 @@ foreach ($letter in 'C', 'I') {
         bus = [string]$disk.BusType
         read_only = [bool]$disk.IsReadOnly
     }
+    if ($letter -eq 'H') {
+        $row = $result['H:']
+        $row['size_bytes'] = [uint64]$disk.Size
+        $row['boot'] = [bool]$disk.IsBoot
+        $row['system'] = [bool]$disk.IsSystem
+        $row['offline'] = [bool]$disk.IsOffline
+        $row['volume_health'] = [string]$volume.HealthStatus
+        $matches = @(Get-PhysicalDisk | Where-Object {
+            [uint64]$_.Size -eq $row.size_bytes -and [string]$_.BusType -eq $row.bus
+        })
+        $row['physical_matches'] = $matches.Count
+        if ($matches.Count -ne 1) { throw "Expected one physical disk matching H: controller bus and size" }
+        $media = $matches[0]
+        $row['physical'] = @{
+            device_id = [string]$media.DeviceId
+            media_type = [string]$media.MediaType
+            health = [string]$media.HealthStatus
+            bus = [string]$media.BusType
+            size_bytes = [uint64]$media.Size
+        }
+    }
 }
-$result | ConvertTo-Json -Compress
-"""))
+$result | ConvertTo-Json -Depth 4 -Compress
+""")
+    return validate_h_wal_disks(evidence) if wal_on_h else validate_disks(evidence)
 
 
 def validate_disks(disks):
@@ -85,6 +108,25 @@ def validate_disks(disks):
 def validate_i_storage_disks(disks):
     validate_disks(disks)
     require(disks["I:"]["disk_number"] == 0, "colocated storage requires the measured I: disk 0")
+
+
+def validate_h_wal_disks(disks):
+    require(disks.keys() == {"C:", "I:", "H:"}, "missing physical C/I/H disk mapping")
+    validate_disks({drive: disks[drive] for drive in ("C:", "I:")})
+    require({drive: row["disk_number"] for drive, row in disks.items()} == {"C:": 3, "I:": 0, "H:": 2},
+            "H: WAL requires distinct lab disks C: 3, I: 0 and H: 2")
+    h = disks["H:"]
+    require(type(h["disk_number"]) is int and type(h["partition_number"]) is int and h["partition_number"] > 0 and
+            h["filesystem"] == "NTFS" and h["bus"].lower() == "raid" and h["read_only"] is False and
+            h["boot"] is False and h["system"] is False and h["offline"] is False and h["volume_health"] == "Healthy",
+            "H: WAL requires a healthy writable non-system NTFS partition on the RAID controller")
+    physical = h["physical"]
+    require(type(h["physical_matches"]) is int and h["physical_matches"] == 1 and
+            type(h["size_bytes"]) is int and h["size_bytes"] == 1_000_204_886_016 and
+            physical["size_bytes"] == h["size_bytes"] and physical["bus"].lower() == h["bus"].lower() and
+            physical["device_id"] == "2" and physical["media_type"] == "SSD" and physical["health"] == "Healthy",
+            "H: WAL requires a unique matching healthy physical SSD device 2")
+    return disks
 
 
 def ps_string(value):

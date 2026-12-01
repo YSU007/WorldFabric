@@ -8,3 +8,9 @@ Windows 运行目录仍为当前账户 C 盘 TEMP 的新子目录。基线的数
 - 离线核验沿用 `verify --worker-placement mac-six --persistent-samplers --mac-bot` 加 `--storage-on-i`。在存储门槛报告检查 `storage_on_i`、`mounts.placement.roots`、`mounts.placement.acls` 和 `mounts.after`。数据库和 WAL 的记录应指向同一个 I 盘设备，各成员文件标识应独立。
 
 该夹具的双机冒烟和容量结果待实测。
+
+## H 盘 WAL 对照
+
+在同一基础工况，`--wal-on-h` 记录 H 盘物理磁盘 2 的 WAL、I 盘物理磁盘 0 的后端和 C 盘物理磁盘 3 的运行目录。H 盘需经分区、NTFS 卷、RAID 控制器上的磁盘记录，以及唯一匹配的健康 SSD 物理记录交叉确认。后端路径沿用 I 盘命名，WAL 目录从同一运行号构造在 H 盘。三个私有目录、三个投票成员的文件以及物理设备身份均有独立前后证据。
+
+启动和离线核验均改用 `--wal-on-h`，保留 `--mac-bot --worker-placement mac-six --persistent-samplers`，省略 `--storage-on-i` 和单独的后端参数。Windows 核验报告输出 `wal_on_h` 和 `mounts.placement`。H 盘工况的实机结果待测。

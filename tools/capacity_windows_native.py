@@ -61,12 +61,14 @@ def write(path, payload):
         stream.write("\n")
 
 
-def plan(mode, output, *, worker_group=False, persistent_samplers=False, storage_on_i=False):
+def plan(mode, output, *, worker_group=False, persistent_samplers=False, storage_on_i=False, wal_on_h=False):
     t_edges = mode in T_EDGE_MODES
     wal.require(mode in MODES or t_edges, "unknown Windows MMO capacity mode")
     if t_edges:
         wal.require(worker_group and persistent_samplers, "T edges require the two-host persistent fixture")
-    wal.require(not storage_on_i or t_edges, "I:/ storage requires a T-edge mode")
+    external_wal = storage_on_i or wal_on_h
+    wal.require(not (storage_on_i and wal_on_h), "choose a single external WAL placement")
+    wal.require(not external_wal or t_edges, "external WAL storage requires a T-edge mode")
     parser = argparse.ArgumentParser()
     scaling.offer_arguments(parser)
     options = """
@@ -106,7 +108,7 @@ def plan(mode, output, *, worker_group=False, persistent_samplers=False, storage
         argv.append("--persistent-samplers")
         arm["persistent_samplers"] = True
     argv[argv.index("--output") + 1] = str(output / name / "capacity")
-    wal_root = placement.i_storage_roots(output)[1] if storage_on_i else output / name / "wal-root"
+    wal_root = placement.i_storage_roots(output, wal_on_h=wal_on_h)[1] if external_wal else output / name / "wal-root"
     argv[argv.index("--etcd-wal-root") + 1] = str(wal_root)
     return name, arm
 
@@ -254,14 +256,22 @@ def observe_placement(disks, output, backend, sid, *, journals=None):
     placement.require_real_directory(output)
     placement.require_real_directory(backend)
     volumes = {"C:": windows_volume(output), "I:": windows_volume(backend)}
+    if journals is not None:
+        placement.require_real_directory(journals)
+        wal_volume = windows_volume(journals)
+        drive = journals.drive.upper()
+        if drive == "H:":
+            volumes[drive] = wal_volume
+            wal.require(len({volume["device"] for volume in volumes.values()}) == 3,
+                        "H: WAL, I: backend and C: output must use different devices")
+        else:
+            wal.require(drive == "I:" and wal_volume == volumes["I:"],
+                        "WAL root did not resolve to the same physical I:/ volume as the backend")
     for drive in volumes:
         wal.require(volumes[drive] == windows_volume(Path(drive + "\\")),
                     f"test directory did not resolve to the verified {drive} physical volume")
     if journals is None:
         return {"disks": disks, "volumes": volumes, "acls": placement.directory_acls(output, backend, sid)}
-    placement.require_real_directory(journals)
-    wal.require(windows_volume(journals) == volumes["I:"],
-                "WAL root did not resolve to the same physical I:/ volume as the backend")
     return {
         "disks": disks, "volumes": volumes, "acls": placement.directory_acls(output, backend, sid, journals=journals),
         "roots": {"output": str(output), "backend": str(backend), "wal": str(journals)},
@@ -269,7 +279,7 @@ def observe_placement(disks, output, backend, sid, *, journals=None):
 
 
 def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=None, persistent_samplers=False,
-        storage_on_i=False):
+        storage_on_i=False, wal_on_h=False):
     wal.require(platform.system() == "Windows" and platform.machine().lower() == "amd64",
                 "the capacity runner requires native Windows amd64")
     wal.require(platform.python_implementation() == "CPython" and sys.version_info >= (3, 12) and
@@ -278,30 +288,33 @@ def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=Non
     temp = Path(os.environ["TEMP"]).resolve(strict=True)
     wal.require(root.parent == temp, "output must be a new direct child of the current user's TEMP")
     windows_volume(temp)
-    wal.require(not storage_on_i or (backend_root is None and getattr(worker_group, "runs_mac_bot", False)),
-                "I:/ storage requires the native Mac Bot and derives its own backend root")
+    external_wal = storage_on_i or wal_on_h
+    wal.require(not external_wal or (backend_root is None and getattr(worker_group, "runs_mac_bot", False)),
+                "external WAL storage requires the native Mac Bot and derives its own backend root")
     name, arm = plan(mode, root, worker_group=worker_group is not None, persistent_samplers=persistent_samplers,
-                     storage_on_i=storage_on_i)
+                     storage_on_i=storage_on_i, wal_on_h=wal_on_h)
     output = root / name
     data, journals = output / "backend-root", Path(arm["argv"][arm["argv"].index("--etcd-wal-root") + 1])
-    if storage_on_i:
-        backend_root = Path(placement.i_storage_roots(root)[0])
+    if external_wal:
+        backend_root = Path(placement.i_storage_roots(root, wal_on_h=wal_on_h)[0])
     split = backend_root is not None
     if split:
         placement.require_backend_path(backend_root)
         backend_root = Path("I:/") / backend_root.name
-        secondary = [journals, backend_root] if storage_on_i else [backend_root]
+        secondary = [journals, backend_root] if external_wal else [backend_root]
         wal.require(temp.drive.upper() == "C:" and all(not os.path.lexists(path) for path in secondary),
-                    "external storage requires C:/TEMP output and new I:/ project directories")
-        disks = placement.disk_inventory()
+                    "external storage requires C:/TEMP output and new project directories")
+        disks = placement.disk_inventory(wal_on_h=wal_on_h)
         if storage_on_i:
             placement.validate_i_storage_disks(disks)
         windows_volume(backend_root.parent)
+        if wal_on_h:
+            windows_volume(journals.parent)
     sid = private_output(root)
     output.mkdir()
     data.mkdir()
     owned = [data]
-    if not storage_on_i:
+    if not external_wal:
         journals.mkdir()
         owned.append(journals)
     write(output / "command.json", arm["argv"])
@@ -314,11 +327,11 @@ def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=Non
             return None
 
         def final():
-            final_disks = placement.disk_inventory()
+            final_disks = placement.disk_inventory(wal_on_h=wal_on_h)
             if storage_on_i:
                 placement.validate_i_storage_disks(final_disks)
             final_inventory = observe_placement(final_disks, root, backend_root, sid,
-                                                journals=journals if storage_on_i else None)
+                                                journals=journals if external_wal else None)
             observe_storage(output, backend, wal_path, dest, filename="storage-layout-after.json",
                             inventory=final_inventory)
 
@@ -333,7 +346,7 @@ def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=Non
                 owned.append(path)
                 wal.require(storage_sid == sid, "test account changed between private C/I directory creation")
             initial_inventory = observe_placement(disks, root, backend_root, sid,
-                                                  journals=journals if storage_on_i else None)
+                                                  journals=journals if external_wal else None)
             environment.update(backend_root=str(backend_root), work_root=str(data))
         write(output / "launch-environment.json", environment)
         build = stage(root, worldd, bot, archive)
@@ -355,7 +368,7 @@ def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=Non
 
 
 def check_native_storage(output, launch, argv, layout, membership, build, *, separate_backend=False,
-                         storage_on_i=False):
+                         storage_on_i=False, wal_on_h=False):
     environment = wal.read(output / "launch-environment.json")
     data_root = PureWindowsPath(environment["backend_root"])
     wal_root = PureWindowsPath(argv[argv.index("--etcd-wal-root") + 1])
@@ -368,26 +381,35 @@ def check_native_storage(output, launch, argv, layout, membership, build, *, sep
     cleanup = [str(work_root), str(wal_root)]
     evidence = wal.read(output / "storage-layout.json")
     snapshots = [evidence]
-    wal.require(not (separate_backend and storage_on_i), "I:/ storage derives its own backend root")
-    split_disks = separate_backend or storage_on_i
+    external_wal = storage_on_i or wal_on_h
+    wal.require(not (storage_on_i and wal_on_h), "choose a single external WAL placement")
+    wal.require(not (separate_backend and external_wal), "external WAL storage derives its own backend root")
+    split_disks = separate_backend or external_wal
     if split_disks:
         placement.require_backend_path(data_root)
         expected_environment.update(backend_root=str(data_root), work_root=str(work_root))
         cleanup.append(str(data_root))
         snapshots.append(wal.read(output / "storage-layout-after.json"))
         trial_placement = evidence["placement"]
-        if storage_on_i:
-            wal.require((data_root, wal_root) == placement.i_storage_roots(run_root),
-                        "I:/ storage requires separate sibling project roots with the same run ticket")
+        if external_wal:
+            wal.require((data_root, wal_root) == placement.i_storage_roots(run_root, wal_on_h=wal_on_h),
+                        "external WAL requires separate project roots with the same run ticket")
             roots = {role: PureWindowsPath(path) for role, path in trial_placement["roots"].items()}
             wal.require(roots == {"output": run_root, "backend": data_root, "wal": wal_root},
-                        "observed I:/ storage root identities differ")
-            placement.validate_i_storage_disks(trial_placement["disks"])
+                        "observed storage root identities differ")
+            if wal_on_h:
+                placement.validate_h_wal_disks(trial_placement["disks"])
+                volumes = trial_placement["volumes"]
+                wal.require(volumes.keys() == {"C:", "I:", "H:"} and
+                            len({volume["device"] for volume in volumes.values()}) == 3,
+                            "H: WAL, I: backend and C: output must use different devices")
+            else:
+                placement.validate_i_storage_disks(trial_placement["disks"])
         else:
             wal.require(wal_root.drive.upper() == "C:" and wal_root.is_absolute() and ".." not in wal_root.parts,
                         "separate backend must retain the C:/ WAL and work roots")
             placement.validate_disks(trial_placement["disks"])
-        placement.validate_acls(trial_placement["acls"], colocated=storage_on_i)
+        placement.validate_acls(trial_placement["acls"], colocated=external_wal)
         wal.require(snapshots[1]["placement"] == trial_placement, "physical disks or private ACL changed")
         for sample in snapshots:
             wal.require(sample["backend"] == trial_placement["volumes"]["I:"] and
@@ -476,16 +498,19 @@ def check_sampler_counts(case, start, end):
 
 
 def verify(mode, root, report_path, *, separate_backend=False, worker_group=False, persistent_samplers=False,
-           mac_bot=False, storage_on_i=False):
+           mac_bot=False, storage_on_i=False, wal_on_h=False):
     fixture = SPLIT_FIXTURE if separate_backend else FIXTURE
     if worker_group:
         fixture = "windows-ntfs-segment-of-two-native-hosts"
     trial = {"fixture": fixture, "mode": mode}
     if storage_on_i:
         trial["storage_on_i"] = True
+    if wal_on_h:
+        trial["wal_on_h"] = True
+    external_wal = storage_on_i or wal_on_h
     try:
-        wal.require(not storage_on_i or (mac_bot and not separate_backend),
-                    "I:/ storage requires the native Mac Bot and derives its own backend root")
+        wal.require(not external_wal or (mac_bot and not separate_backend),
+                    "external WAL storage requires the native Mac Bot and derives its own backend root")
         if mac_bot:
             wal.require(worker_group and persistent_samplers and mode in T_EDGE_MODES,
                         "Mac Bot requires the fixed persistent native T-edge fixture")
@@ -494,7 +519,7 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
         saved_root = PureWindowsPath(recorded[recorded.index("--output") + 1]).parent.parent
         wal.require(saved_root.is_absolute(), "recorded Windows launch root is not absolute")
         _, arm = plan(mode, saved_root, worker_group=worker_group, persistent_samplers=persistent_samplers,
-                      storage_on_i=storage_on_i)
+                      storage_on_i=storage_on_i, wal_on_h=wal_on_h)
         build = wal.read(root / "build.json")
         wal.require((build["commit"], build["fixture_goos"], build["fixture_goarch"]) == (COMMIT, "windows", "amd64"),
                     "wrong Windows build identity")
@@ -516,7 +541,7 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
                         f"offline verification tool differs from the captured run at {tool}")
         result = scaling.verify_arm(root, name, arm, build, wal, schedules,
                                     native_storage=partial(check_native_storage, separate_backend=separate_backend,
-                                                           storage_on_i=storage_on_i),
+                                                           storage_on_i=storage_on_i, wal_on_h=wal_on_h),
                                     native_path=PureWindowsPath, bot_platform=("darwin", "arm64") if mac_bot else None)
         case = root / name / "capacity" / f"mmo-{arm['workers']}"
         resource_path = case / "resource-observation.json"
@@ -544,7 +569,7 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
         if persistent_samplers:
             artifact = case / "worker-cadence.json"
             result["sha256"][artifact.name] = sha(artifact)
-        if separate_backend or storage_on_i:
+        if separate_backend or external_wal:
             after = root / name / "storage-layout-after.json"
             result["sha256"][after.name] = sha(after)
         trial.update(result)

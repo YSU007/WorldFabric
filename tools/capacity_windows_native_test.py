@@ -73,6 +73,23 @@ class WindowsNativeCapacityTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "scoped T-edge run"):
                 native.plan("formal-10k-t-edges", outside, **options, storage_on_i=True)
 
+    def test_h_wal_changes_only_the_formal_wal_path_and_preserves_i_backend(self):
+        ticket = "a9" * 16
+        root = ROOT.with_name(f"dwe-native-mmo-formal-10k-t-edges-{ticket}")
+        options = {"worker_group": True, "persistent_samplers": True}
+        name, prior = native.plan("formal-10k-t-edges", root, **options)
+        new_name, arm = native.plan("formal-10k-t-edges", root, **options, wal_on_h=True)
+        self.assertEqual(name, new_name)
+        index = arm["argv"].index("--etcd-wal-root") + 1
+        backend, journals = native.placement.i_storage_roots(root, wal_on_h=True)
+        self.assertEqual(backend, native.placement.i_storage_roots(root)[0])
+        self.assertEqual(journals, PureWindowsPath(f"H:/dwe-native-mmo-wal-{ticket}"))
+        self.assertEqual(PureWindowsPath(arm["argv"][index]), journals)
+        arm["argv"][index] = prior["argv"][index]
+        self.assertEqual(arm, prior)
+        with self.assertRaisesRegex(ValueError, "choose a single external WAL placement"):
+            native.plan("formal-10k-t-edges", root, **options, storage_on_i=True, wal_on_h=True)
+
     def test_all_offers_reach_same_capacity_entry_with_prebuilt_exes(self):
         for mode, workers, entities, actors, duration, compaction, split in (
                 ("formal", 8, 100000, 5000, "600s", 1500, False),

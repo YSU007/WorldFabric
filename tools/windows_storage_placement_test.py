@@ -39,6 +39,16 @@ def placement_evidence():
     }
 
 
+def h_disk_evidence():
+    size = 1_000_204_886_016
+    return {
+        "disk_number": 2, "partition_number": 1, "filesystem": "NTFS", "bus": "RAID", "read_only": False,
+        "size_bytes": size, "boot": False, "system": False, "offline": False, "volume_health": "Healthy",
+        "physical_matches": 1,
+        "physical": {"device_id": "2", "media_type": "SSD", "health": "Healthy", "bus": "RAID", "size_bytes": size},
+    }
+
+
 class SeparateBackendTest(unittest.TestCase):
     def test_output_can_only_target_a_fresh_direct_test_directory(self):
         placement.require_backend_path(I_ROOT)
@@ -137,12 +147,16 @@ class SeparateBackendTest(unittest.TestCase):
     def test_verifier_accepts_same_i_device_and_rejects_unproved_roots_or_reused_files(self):
         self.check_storage_evidence(colocated=True)
 
-    def check_storage_evidence(self, *, colocated):
-        root = I_STORAGE_OUTPUT if colocated else C_ROOT
-        if colocated:
+    def test_verifier_binds_h_wal_files_to_the_independent_raid_ssd(self):
+        self.check_storage_evidence(colocated=False, wal_on_h=True)
+
+    def check_storage_evidence(self, *, colocated, wal_on_h=False):
+        external_wal = colocated or wal_on_h
+        root = I_STORAGE_OUTPUT if external_wal else C_ROOT
+        if external_wal:
             name, arm = native.plan("formal-10k-t-edges", root, worker_group=True, persistent_samplers=True,
-                                    storage_on_i=True)
-            data_root, wal_root = placement.i_storage_roots(root)
+                                    storage_on_i=colocated, wal_on_h=wal_on_h)
+            data_root, wal_root = placement.i_storage_roots(root, wal_on_h=wal_on_h)
         else:
             name, arm = native.plan("smoke", root)
             data_root, wal_root = I_ROOT, root / name / "wal-root"
@@ -151,12 +165,15 @@ class SeparateBackendTest(unittest.TestCase):
         layout = {"wal_root": str(wal_root), "configured_members": []}
         membership = {"members": {}}
         proof = placement_evidence()
-        if colocated:
+        if external_wal:
             proof["acls"] = {
                 role: deepcopy(proof["acls"][drive]) for role, drive in
                 (("output", "C:"), ("backend", "I:"), ("wal", "I:"))
             }
             proof["roots"] = {"output": str(root), "backend": str(data_root), "wal": str(wal_root)}
+        if wal_on_h:
+            proof["disks"]["H:"] = h_disk_evidence()
+            proof["volumes"]["H:"] = {"drive": "H:", "filesystem": "NTFS", "device": 902, "serial": 902}
         storage = {"system": "Windows", "machine": "AMD64", "placement": proof,
                    "backend": proof["volumes"]["I:"], "wal": proof["volumes"][wal_root.drive], "members": {}}
         with tempfile.TemporaryDirectory() as directory:
@@ -188,12 +205,12 @@ class SeparateBackendTest(unittest.TestCase):
             native.write(output / "storage-layout.json", storage)
             native.write(output / "storage-layout-after.json", storage)
             args = (output, argv, argv, layout, membership, {"commit": native.COMMIT})
-            options = {"separate_backend": not colocated, "storage_on_i": colocated}
+            options = {"separate_backend": not external_wal, "storage_on_i": colocated, "wal_on_h": wal_on_h}
             native.check_native_storage(*args, **options)
             with self.assertRaisesRegex(ValueError, "separate backend"):
                 native.check_native_storage(*args)
             changed = deepcopy(storage)
-            changed["members"]["capacity-0"]["wal"][0]["device"] = 304 if colocated else 701
+            changed["members"]["capacity-0"]["wal"][0]["device"] = 304 if external_wal else 701
             (output / "storage-layout-after.json").write_text(json.dumps(changed))
             with self.assertRaisesRegex(ValueError, "missing or shared NTFS"):
                 native.check_native_storage(*args, **options)
@@ -213,6 +230,23 @@ class SeparateBackendTest(unittest.TestCase):
                     for filename in ("storage-layout.json", "storage-layout-after.json"):
                         (output / filename).write_text(json.dumps(changed))
                     with self.subTest(category=category), self.assertRaisesRegex(ValueError, error):
+                        native.check_native_storage(*args, **options)
+            if wal_on_h:
+                for category, key, bad, error in (
+                    ("disks", "H:", {**h_disk_evidence(), "physical_matches": 2}, "unique matching"),
+                    ("disks", "H:", {**h_disk_evidence(), "system": True}, "non-system"),
+                    ("disks", "H:", {**h_disk_evidence(), "disk_number": 3}, "distinct lab disks"),
+                    ("disks", "H:", {**h_disk_evidence(), "physical": {**h_disk_evidence()["physical"], "media_type": "HDD"}},
+                     "healthy physical SSD"),
+                    ("volumes", "H:", {**proof["volumes"]["H:"], "device": proof["volumes"]["I:"]["device"]},
+                     "different devices"),
+                    ("acls", "wal", {**proof["acls"]["wal"], "protected": False}, "protected ACL"),
+                ):
+                    changed = deepcopy(storage)
+                    changed["placement"][category][key] = bad
+                    for filename in ("storage-layout.json", "storage-layout-after.json"):
+                        (output / filename).write_text(json.dumps(changed))
+                    with self.subTest(category=category, error=error), self.assertRaisesRegex(ValueError, error):
                         native.check_native_storage(*args, **options)
 
 

@@ -443,7 +443,8 @@ class OfflinePlacementTest(unittest.TestCase):
         (self.case.parent.parent / "capacity.exit").write_text("0\n")
         recorded_root = PureWindowsPath(r"C:\Temp\dwe-fixture")
         write_json(self.case.parent.parent / "command.json",
-                   ["--etcd-wal-root", str(recorded_root / "mmo-20hz-8" / "wal-root")])
+                   ["--output", str(recorded_root / "mmo-20hz-8" / "capacity"),
+                    "--etcd-wal-root", str(recorded_root / "mmo-20hz-8" / "wal-root")])
         binary = self.mac_root / "worldd"
         binary.write_bytes(struct.pack("<II", 0xFEEDFACF, 0x0100000C) +
                            ("go1.27.1\npath\tdistributed_world_engine/cmd/worldd\n"

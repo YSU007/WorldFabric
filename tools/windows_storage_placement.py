@@ -1,4 +1,4 @@
-"""Scoped preflight and evidence checks for the separate Windows backend disk."""
+"""Scoped preflight and evidence checks for native Windows test storage."""
 
 import base64
 import json
@@ -12,6 +12,7 @@ from verify_wal_media import require
 
 
 BACKEND_DIRECTORY = re.compile(r"dwe-native-mmo-backend-[a-z0-9][a-z0-9-]{0,63}")
+T_EDGE_OUTPUT = re.compile(r"dwe-native-mmo-(?:smoke|formal-10k)-t-edges-([0-9a-f]{32})")
 FULL_CONTROL = 0x1F01FF
 
 
@@ -19,6 +20,15 @@ def require_backend_path(path):
     path = PureWindowsPath(path)
     require(path.parent == PureWindowsPath("I:/") and BACKEND_DIRECTORY.fullmatch(path.name),
             "backend root must be a new I:/dwe-native-mmo-backend-<token> directory")
+
+
+def i_storage_roots(output):
+    output = PureWindowsPath(output)
+    ticket = T_EDGE_OUTPUT.fullmatch(output.name)
+    require(output.is_absolute() and output.drive.upper() == "C:" and ".." not in output.parts and ticket,
+            "I:/ storage requires a scoped T-edge run directory on C:/")
+    drive = PureWindowsPath("I:/")
+    return (drive / f"dwe-native-mmo-backend-{ticket[1]}", drive / f"dwe-native-mmo-wal-{ticket[1]}")
 
 
 def require_real_directory(path):
@@ -72,17 +82,28 @@ def validate_disks(disks):
     return disks
 
 
+def validate_i_storage_disks(disks):
+    validate_disks(disks)
+    require(disks["I:"]["disk_number"] == 0, "colocated storage requires the measured I: disk 0")
+
+
 def ps_string(value):
     return "'" + str(value).replace("'", "''") + "'"
 
 
-def directory_acls(output, backend, sid):
-    names = ", ".join(map(ps_string, (output, backend)))
+def directory_acls(output, backend, sid, *, journals=None):
+    paths = {"C:": output, "I:": backend}
+    if journals is not None:
+        paths = {"output": output, "backend": backend, "wal": journals}
+    names = "\n    ".join(f"{ps_string(role)} = {ps_string(path)}" for role, path in paths.items())
     return validate_acls(powershell_json(f"""
 $sid = {ps_string(sid)}
-$paths = @({names})
+$paths = @{{
+    {names}
+}}
 $result = @{{}}
-foreach ($path in $paths) {{
+foreach ($role in $paths.Keys) {{
+    $path = $paths[$role]
     $acl = Get-Acl -LiteralPath $path
     $records = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]) |
         ForEach-Object {{
@@ -95,17 +116,18 @@ foreach ($path in $paths) {{
                 propagation = [int]$_.PropagationFlags
             }}
         }})
-    $result[[IO.Path]::GetPathRoot($path).Substring(0, 2).ToUpperInvariant()] = @{{
+    $result[$role] = @{{
         protected = [bool]$acl.AreAccessRulesProtected
         rules = $records
     }}
 }}
 $result | ConvertTo-Json -Depth 5 -Compress
-"""))
+"""), colocated=journals is not None)
 
 
-def validate_acls(acls):
-    require(acls.keys() == {"C:", "I:"}, "missing independent C/I ACL evidence")
+def validate_acls(acls, *, colocated=False):
+    names = {"output", "backend", "wal"} if colocated else {"C:", "I:"}
+    require(acls.keys() == names, "missing independent storage root ACL evidence")
     for row in acls.values():
         require(row["protected"] is True and row["rules"] == [{
             "current_user": True, "inherited": False, "rights": FULL_CONTROL, "access": 0,

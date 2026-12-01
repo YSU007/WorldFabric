@@ -2,7 +2,7 @@ from collections import deque
 from contextlib import ExitStack, contextmanager, nullcontext
 from io import StringIO
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import struct
 from tempfile import TemporaryDirectory
 import time
@@ -25,6 +25,24 @@ def message_stream(output):
 
 
 class MacBotTests(unittest.TestCase):
+    def test_i_storage_requires_mac_bot_and_cannot_override_the_project_roots(self):
+        root = PureWindowsPath("C:/Temp/dwe-native-mmo-formal-10k-t-edges-" + "a" * 32)
+        args = SimpleNamespace(mode="formal-10k-t-edges", storage_on_i=True, windows_output=str(root),
+                               windows_backend_root=None, windows_python="C:/bundle/python.exe",
+                               windows_tool="C:/bundle/tools/capacity_native_split.py",
+                               windows_worldd="C:/bundle/worldd.exe", windows_bot="C:/bundle/bot.exe",
+                               windows_etcd_zip="C:/bundle/etcd.zip")
+        command = split.windows_invocation(args, capacity_ports())
+        decoded = split.b64decode(command[-1]).decode("utf-16-le")
+        self.assertIn("'--mac-bot'", decoded)
+        self.assertIn("'--storage-on-i'", decoded)
+        self.assertNotIn("'--backend-root'", decoded)
+        with self.assertRaisesRegex(ValueError, "requires the native Mac Bot"):
+            split.windows_invocation(args, capacity_ports(mac_bot=False))
+        args.windows_backend_root = "I:/dwe-native-mmo-backend-override"
+        with self.assertRaisesRegex(ValueError, "derives its own backend root"):
+            split.windows_invocation(args, capacity_ports())
+
     def test_windows_capacity_dispatch_keeps_offer_and_does_not_spawn_a_local_bot(self):
         ports = capacity_ports()
         for mode, timeout in (("smoke-t-edges", 90), ("formal-10k-t-edges", 3000)):

@@ -633,6 +633,13 @@ def ssh_options(args):
             "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2", "-i", str(key)]
 
 
+def validate_i_storage(ports, output, backend_root):
+    wal.require(ports.mac_bot and ports.worker_placement == MAC_SIX and ports.t_edges and ports.persistent_samplers,
+                "I:/ storage requires the native Mac Bot, mac-six, T-edge mode and persistent samplers")
+    wal.require(backend_root is None, "I:/ storage derives its own backend root")
+    windows.placement.i_storage_roots(output)
+
+
 def windows_invocation(args, ports):
     def literal(value):
         if not value or any(char in value for char in "\r\n\0"):
@@ -656,6 +663,9 @@ def windows_invocation(args, ports):
         command.append("--mac-bot")
     if args.windows_backend_root:
         command.extend(("--backend-root", args.windows_backend_root))
+    if getattr(args, "storage_on_i", False):
+        validate_i_storage(ports, args.windows_output, args.windows_backend_root)
+        command.append("--storage-on-i")
     powershell = "& " + " ".join(literal(value) for value in command) + "; exit $LASTEXITCODE"
     return ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand",
             b64encode(powershell.encode("utf-16-le")).decode()]
@@ -697,11 +707,15 @@ def windows_run(args):
     root = args.output.resolve()
     if os.path.lexists(args.output):
         raise ValueError("use a fresh Windows evidence path")
+    storage_on_i = getattr(args, "storage_on_i", False)
+    if storage_on_i:
+        validate_i_storage(ports, root, args.backend_root)
     group = WindowsWorkers(ports, Mailbox(sys.stdin), sys.stdout)
     value = 1
     try:
         value = windows.run(args.mode, root, args.worldd, args.bot, args.etcd_zip, args.backend_root,
-                            worker_group=group, persistent_samplers=ports.persistent_samplers)
+                            worker_group=group, persistent_samplers=ports.persistent_samplers,
+                            **({"storage_on_i": True} if storage_on_i else {}))
     except (HTTPException, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         print(error, file=sys.stderr)
     finally:
@@ -727,6 +741,9 @@ def mac_run(args):
         raise ValueError("start the Windows fixture from a native Darwin arm64 host")
     ports = Ports(tuple(int(address.rsplit(":", 1)[1]) for address in capacity.addresses(PORT_COUNT)),
                   args.worker_placement, args.persistent_samplers, args.mode in windows.T_EDGE_MODES, bool(args.mac_bot))
+    storage_on_i = getattr(args, "storage_on_i", False)
+    if storage_on_i:
+        validate_i_storage(ports, args.windows_output, args.windows_backend_root)
     output = args.output.resolve()
     output.mkdir(mode=0o700)
     binary = output / "worldd"
@@ -802,6 +819,7 @@ def mac_run(args):
                    if ports.mac_bot else {}),
                 "windows_output": args.windows_output, "mode": args.mode, "capacity_exit": status,
                 "windows_backend_split": args.windows_backend_root is not None,
+                **({"storage_on_i": True} if storage_on_i else {}),
                 "phases": group.phases, "worldd_sha256": windows.sha(binary), "commit": windows.COMMIT,
                 "tool_sha256": windows.sha(Path(__file__)), "forwarding": forwards,
                 "cleanup": {f"node-{i}": worker.poll() for i, worker in group.workers.items()},
@@ -923,7 +941,7 @@ def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_
     if worker_placement == MAC_SIX:
         verify_windows_process_identities(case / "resource-samples.jsonl", targets)
     saved = wal.read(arm / "command.json")
-    reported_root = PureWindowsPath(saved[saved.index("--etcd-wal-root") + 1]).parent.parent
+    reported_root = PureWindowsPath(saved[saved.index("--output") + 1]).parent.parent
     status = int((arm / "capacity.exit").read_text())
     wal.require(reported_root == PureWindowsPath(mac["windows_output"]) and
                 status == mac["capacity_exit"] == win["capacity_exit"],
@@ -1018,6 +1036,9 @@ def verify(args):
         mac, win = wal.read(mac_root / MAC_MANIFEST), wal.read(windows_root / WINDOWS_MANIFEST)
         mode = mac["mode"]
         wal.require(mode in MODES and type(mac["windows_backend_split"]) is bool, "invalid split mode")
+        storage_on_i = getattr(args, "storage_on_i", False)
+        wal.require(mac.get("storage_on_i", False) is storage_on_i,
+                    "captured I:/ storage selection differs from the verifier")
         selected = getattr(args, "mode", None)
         wal.require(selected == mode or (selected is None and mode not in windows.T_EDGE_MODES),
                     "captured mode differs from the explicitly selected verifier mode")
@@ -1029,6 +1050,12 @@ def verify(args):
                     "Mac and Windows sampler transport differs from the verifier selection")
         result["persistent_samplers"] = persistent_samplers
         mac_bot = getattr(args, "mac_bot", False)
+        if storage_on_i:
+            wal.require(not mac["windows_backend_split"], "I:/ storage derives its own backend root")
+            ports = Ports(tuple(mac["ports"]), args.worker_placement, persistent_samplers,
+                          mode in windows.T_EDGE_MODES, mac_bot)
+            validate_i_storage(ports, mac["windows_output"], None)
+            result["storage_on_i"] = True
         result["placement"] = verify_placement(mac_root, windows_root, mac, win, args.worker_placement,
                                                t_edges=mode in windows.T_EDGE_MODES, mac_bot=mac_bot)
         if mac_bot:
@@ -1037,7 +1064,8 @@ def verify(args):
         native_status = windows.verify(mode, windows_root, storage_result,
                                        separate_backend=mac["windows_backend_split"], worker_group=True,
                                        persistent_samplers=persistent_samplers,
-                                       **({"mac_bot": True} if mac_bot else {}))
+                                       **({"mac_bot": True} if mac_bot else {}),
+                                       **({"storage_on_i": True} if storage_on_i else {}))
         windows_gates = wal.read(storage_result)
         if native_status:
             result["issues"].extend(windows_gates["issues"])
@@ -1091,6 +1119,8 @@ def main(argv=None):
                                 help="fixed physical Worker assignment (mac-six requires a T-edge mode)")
         subcommand.add_argument("--persistent-samplers", action="store_true",
                                 help="reuse HTTP connections in the two Windows workload metrics samplers")
+        subcommand.add_argument("--storage-on-i", action="store_true",
+                                help="place WAL and backend in separate private I:/ roots with the native Mac Bot")
     args = parser.parse_args(argv)
     return {"run": mac_run, "verify": verify, "windows": windows_run}[args.action](args)
 

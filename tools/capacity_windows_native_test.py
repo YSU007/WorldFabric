@@ -53,6 +53,26 @@ class WindowsNativeCapacityTest(unittest.TestCase):
         self.assertEqual(rounds * int(counts["--movers"]), 1_200_000)
         self.assertEqual(rounds * int(counts["--observers"]), 1_200_000)
 
+    def test_i_storage_changes_only_the_formal_wal_path(self):
+        ticket = "5a" * 16
+        root = ROOT.with_name(f"dwe-native-mmo-formal-10k-t-edges-{ticket}")
+        options = {"worker_group": True, "persistent_samplers": True}
+        name, prior = native.plan("formal-10k-t-edges", root, **options)
+        new_name, colocated = native.plan("formal-10k-t-edges", root, **options, storage_on_i=True)
+        self.assertEqual(name, new_name)
+        index = colocated["argv"].index("--etcd-wal-root") + 1
+        backend, journals = native.placement.i_storage_roots(root)
+        self.assertEqual((backend, journals), (PureWindowsPath(f"I:/dwe-native-mmo-backend-{ticket}"),
+                                               PureWindowsPath(f"I:/dwe-native-mmo-wal-{ticket}")))
+        self.assertEqual(PureWindowsPath(colocated["argv"][index]), journals)
+        colocated["argv"][index] = prior["argv"][index]
+        self.assertEqual(colocated, prior)
+        with self.assertRaisesRegex(ValueError, "requires a T-edge mode"):
+            native.plan("formal-10k", root, **options, storage_on_i=True)
+        for outside in (ROOT, root.with_name(root.name + ".bak"), PureWindowsPath("D:/Temp") / root.name):
+            with self.assertRaisesRegex(ValueError, "scoped T-edge run"):
+                native.plan("formal-10k-t-edges", outside, **options, storage_on_i=True)
+
     def test_all_offers_reach_same_capacity_entry_with_prebuilt_exes(self):
         for mode, workers, entities, actors, duration, compaction, split in (
                 ("formal", 8, 100000, 5000, "600s", 1500, False),

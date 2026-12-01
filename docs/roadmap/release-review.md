@@ -8,6 +8,10 @@
 
 Windows 原生 NTFS 通过三投票硬重启恢复及 100,000 实体 MMO 十分钟严格复跑。复跑完成 120/120 轮，无应用或 Tick 错误，最慢 Worker 为 19.731572 Hz。相同源码的 Linux arm64 构建通过正式 SLG 工况。两次 Windows 窗口的实际差异已归档。合并树与正式验收的 Go 源码和模块一致，并通过全库短竞态、静态检查、273 项工具测试及原生 etcd 定向回归。 [Windows 原生验收](../benchmark/phase-9-windows-native-mmo.md)
 
+后续容量试验分别验证原 5,000 移动者／观察者档与扩展的各 10,000 档。新构建在 Mac Docker 复跑原档完成 110/120 轮，最慢 Worker 为 11.584696 Hz。Mac 与 Windows 各四个 Worker 的双机扩展档在边界 Worker 留在 Windows 并复用指标连接后完成 109/120 轮，最慢 Worker 为 16.346234 Hz，记录 256 次输入错误及零 Tick、采样错误。两组计数和节拍已用两种方式验证。历史通过结果仍由相应固定构建和部署条件界定。 [Mac 原档复验](../benchmark/phase-9-mac-mmo-paged-retest.json) · [双机扩展档](../benchmark/phase-9-native-split-persistent-10k.json)
+
+容器故障域的三组轮换严格通过。每次均从两个存活投票成员独立核对已确认回执和新写入。任意物理宿主退出后的持续写入验收需要第三个独立存储投票故障域。 [容器三组证据](../benchmark/phase-9-container-host-loss.md)
+
 同一 MMO 构建在普通卷的 150 ms 后端提交间隔组完成 74/120 轮，最慢 Worker 为 8.176813 Hz，记录 5 次 Tick 失败和 31 轮超时隙。第 8–10 分钟 Leader 后端提交 P99 落入 256–512 ms 桶。两组各运行一次，Leader 不同。发布保留默认间隔。 [提交间隔对照](../benchmark/phase-9-composed-mmo-slg.md#同一-mmo-构建的后端提交间隔对照)
 
 页级围栏的 V2 组合支持新命名空间内的同 Cell 备用。Linux 容器带载试验强制终止主 Worker，原 Gateway 会话恢复的观测上界为 4.630111866 秒，故障前两条确认回执保留。120 秒窗口完成 24 轮并记录 37 次应用错误。原生三成员 etcd 的 V1、V2 快照恢复均验证原切点回执和定时器单次结算。 [接管与恢复报告](../benchmark/phase-9-guarded-motion-standby.md)

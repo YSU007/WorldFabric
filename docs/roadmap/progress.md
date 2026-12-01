@@ -2691,3 +2691,16 @@
 | Known Limitations | 扩容未通过严格门槛，出现一帧观察错误。 |
 | Risks | 边缘冷速度提交、回读和后端处理尾部继续影响节拍。 |
 | Next Phase | 复验已确认的停止移动基行复用。 [正式证据](../benchmark/phase-9-windows-native-mmo.md#用已采样页控制运动事务预算) |
+
+### Phase 9 · 原生双机扩展档与长连接采样
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 在 Mac 与 Windows 各运行四个原生 Worker，完成两次 100,000 实体扩展档正式窗口。 |
+| Code Changes | 核验夹具支持逐宿主进程、同一配置、实际成员身份和回环长连接计数，已在研究分支保存。 |
+| Architecture Decisions | Windows 单独承载三票同步存储。两侧独立进程与证据并存，接管核验按实际故障域单列。 |
+| Test Results | 原生双机冒烟、Worker 受控退出和长连接复验通过。正式量级保留全部失败样本。 |
+| Benchmark Results | 两次完成 92/120 和 109/120 轮，最慢 Worker 为 14.385471 与 16.346234 Hz。后一次 Worker 与 etcd 采样无错误，Tick 错误为零。计数和节拍已用两种方式验证。 |
+| Known Limitations | 两次双机扩展容量均未达标。任意物理宿主掉线后的持续写入仍待实际独立域验收。 |
+| Risks | Windows 世界边界的运动提交与冷速度工作仍是尾部负载。探测复用和 Worker 放置同时变化，尚无法分离两项效果。 |
+| Next Phase | 独立复验等面积、同 Chunk 边界的外侧 Cell 布局。 [双机正式结果](../benchmark/phase-9-windows-native-mmo.md#外侧-worker-留存储主机并复用采样连接) |

@@ -109,6 +109,7 @@ type Config struct {
 	EventWorkMarkerDepartures bool `json:"event_work_marker_departures,omitempty"`
 	EventWorkMarkerWatch      bool `json:"event_work_marker_watch,omitempty"`
 	DurableEventTimerTransfer bool `json:"durable_event_timer_transfer,omitempty"`
+	EtcdNativeKV              bool `json:"etcd_native_kv,omitempty"`
 	EtcdLeaderReadPreference  bool `json:"etcd_leader_read_preference,omitempty"`
 	EtcdLeaderWritePreference bool `json:"etcd_leader_write_preference,omitempty"`
 	EventAnchoredPlans        bool `json:"event_anchored_plans,omitempty"`

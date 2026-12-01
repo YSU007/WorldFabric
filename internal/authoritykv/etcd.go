@@ -30,14 +30,15 @@ var (
 	errUnreachable   = errors.New("unable to connect to etcd endpoint")
 )
 
-// Etcd uses the official v3 JSON gateway. Its endpoints must belong to the
-// same etcd cluster. A supplied transport must not retry transmitted POSTs.
+// Etcd uses the v3 JSON gateway by default. Its endpoints must belong to the
+// same etcd cluster. A supplied HTTP transport must not retry transmitted POSTs.
 type Etcd struct {
 	endpoints  []string
 	client     *http.Client
 	next       atomic.Uint64
 	readLeader atomic.Pointer[leaderReadPreference]
 	watchNext  atomic.Uint64
+	native     nativeKVTransport
 }
 
 func NewEtcd(endpoints []string, client *http.Client) (*Etcd, error) {
@@ -364,9 +365,13 @@ func (e *Etcd) transactValueRevision(ctx context.Context, checks []Check, values
 			request.Success = append(request.Success, wireOperation{Put: &putRequest{Key: key, Data: write.Data, LeaseID: write.LeaseID}})
 		}
 	}
-	body, err := json.Marshal(request)
-	if err != nil {
-		return false, 0, err
+	var body []byte
+	if e.native == nil {
+		var err error
+		body, err = json.Marshal(request)
+		if err != nil {
+			return false, 0, err
+		}
 	}
 	start := e.next.Add(1) - 1
 	preferred := e.preferredWriteIndex()
@@ -375,7 +380,8 @@ func (e *Etcd) transactValueRevision(ctx context.Context, checks []Check, values
 		if err := ctx.Err(); err != nil {
 			return false, 0, err
 		}
-		raw, err := e.post(ctx, e.preferredEndpoint(start, i, preferred), txnPath, body)
+		endpoint := e.preferredEndpoint(start, i, preferred)
+		header, succeeded, responses, err := e.writeTxnAttempt(ctx, endpoint, body, request)
 		if err != nil {
 			if errors.Is(err, ErrRejected) {
 				return false, 0, err
@@ -386,19 +392,15 @@ func (e *Etcd) transactValueRevision(ctx context.Context, checks []Check, values
 			}
 			return false, 0, errors.Join(ErrResultUnknown, err)
 		}
-		var reply txnResponse
-		if err := json.Unmarshal(raw, &reply); err != nil {
-			return false, 0, errors.Join(ErrResultUnknown, err)
-		}
 		expected := 0
-		if reply.Succeeded {
+		if succeeded {
 			expected = len(writes)
 		}
-		if reply.Header.Revision < 1 || len(reply.Responses) != expected || (len(request.Compare) == 0 && !reply.Succeeded) {
+		if header.Revision < 1 || responses != expected || (len(request.Compare) == 0 && !succeeded) {
 			return false, 0, fmt.Errorf("%w: invalid etcd transaction acknowledgement", ErrResultUnknown)
 		}
 		if cluster != 0 {
-			got, err := reply.Header.clusterIdentity()
+			got, err := header.clusterIdentity()
 			if err != nil || got == 0 {
 				return false, 0, fmt.Errorf("%w: unidentified etcd transaction acknowledgement", ErrResultUnknown)
 			}
@@ -406,12 +408,28 @@ func (e *Etcd) transactValueRevision(ctx context.Context, checks []Check, values
 				return false, 0, errors.Join(ErrResultUnknown, ErrClusterChanged)
 			}
 		}
-		if !reply.Succeeded {
+		if !succeeded {
 			return false, 0, nil
 		}
-		return true, reply.Header.Revision, nil
+		return true, header.Revision, nil
 	}
 	return false, 0, errors.Join(append([]error{ErrUnavailable}, failures...)...)
+}
+
+func (e *Etcd) writeTxnAttempt(ctx context.Context, endpoint string, body []byte, request txnRequest) (responseHeader, bool, int, error) {
+	if e.native != nil {
+		reply, err := e.native.txn(ctx, endpoint, request, true)
+		return reply.read.Header, reply.read.Succeeded, reply.operations, err
+	}
+	raw, err := e.post(ctx, endpoint, txnPath, body)
+	if err != nil {
+		return responseHeader{}, false, 0, err
+	}
+	var reply txnResponse
+	if err := json.Unmarshal(raw, &reply); err != nil {
+		return responseHeader{}, false, 0, err
+	}
+	return reply.Header, reply.Succeeded, len(reply.Responses), nil
 }
 
 // GetMany uses an unconditional, read-only transaction so the exact keys
@@ -448,6 +466,9 @@ func (e *Etcd) getMany(ctx context.Context, keys []string, after int64, requireI
 		if after > 0 {
 			request.Compare[i] = wireCompare{Key: wireKey, Target: "VERSION", Result: "GREATER", Version: "0"}
 		}
+	}
+	if e.native != nil {
+		return e.readExactNative(ctx, request, keys, after, requireIdentity)
 	}
 	var snapshot IdentifiedSnapshot
 	err := e.readTxn(ctx, request, func(raw []byte) error {
@@ -508,6 +529,10 @@ func decodeExactRead(raw []byte, keys []string, after int64, requireIdentity boo
 	if err := json.Unmarshal(raw, &reply); err != nil {
 		return IdentifiedSnapshot{}, err
 	}
+	return decodeExactReadResponse(reply, keys, after, requireIdentity)
+}
+
+func decodeExactReadResponse(reply readTxnResponse, keys []string, after int64, requireIdentity bool) (IdentifiedSnapshot, error) {
 	revision := reply.Header.Revision
 	if revision <= 0 || revision < after {
 		return IdentifiedSnapshot{}, fmt.Errorf("%w: invalid exact read revision", ErrUnavailable)

@@ -2477,3 +2477,18 @@
 | Next Phase | 验证有界重放前缀缓存 |
 
 [容量实测](../benchmark/phase-9-durable-mmo-100k.md#v5-相对运动页)
+
+## Phase 9 十万实体 MMO 的 V5 读取重放缓存
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 保留位精确重放并有界复用已经验证的前缀 |
+| Code Changes | 本地研究分支 `research/durable-mmo-relative-replay-cache`，构建 `f5a93c9` |
+| Architecture Decisions | 继续在原校验点确认基行、围栏、版本及世界边界 |
+| Test Results | 定向竞态、真三投票迁移、ACK 丢失、快照恢复和对照微基准通过 |
+| Benchmark Results | 正式 83/120，最慢 7.778836 Hz。缓存覆盖率 98.371313%。已用两种方式验证 |
+| Known Limitations | 本轮未通过，宿主负载与建档速度相对于历史样本存在差异 |
+| Risks | 复用收益需要在可比较环境下做端到端确认 |
+| Next Phase | 保留当前验收门槛，独立 Windows 虚机 ext4 工况复测 |
+
+[容量实测](../benchmark/phase-9-durable-mmo-100k.md#v5-有界重放前缀缓存)

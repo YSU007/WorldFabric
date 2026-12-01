@@ -1,0 +1,26 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/authority
+cpu: Apple M4
+BenchmarkRelativeMotionMemo/velocity-input-every-100-ticks/full-2         	     600	    266505 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/velocity-input-every-100-ticks/full-2         	     600	    226457 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/velocity-input-every-100-ticks/full-2         	     600	    227797 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/velocity-input-every-100-ticks/full-2         	     600	    225721 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/velocity-input-every-100-ticks/full-2         	     600	    227866 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/velocity-input-every-100-ticks/memo-2         	     600	     75041 ns/op	         0.9900 hits/row	         1.000 iterations/row	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/velocity-input-every-100-ticks/memo-2         	     600	     74838 ns/op	         0.9900 hits/row	         1.000 iterations/row	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/velocity-input-every-100-ticks/memo-2         	     600	     74920 ns/op	         0.9900 hits/row	         1.000 iterations/row	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/velocity-input-every-100-ticks/memo-2         	     600	     74965 ns/op	         0.9900 hits/row	         1.000 iterations/row	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/velocity-input-every-100-ticks/memo-2         	     600	     76280 ns/op	         0.9900 hits/row	         1.000 iterations/row	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/fresh-base-every-tick/full-2                  	     600	    224380 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/fresh-base-every-tick/full-2                  	     600	    221268 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/fresh-base-every-tick/full-2                  	     600	    225371 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/fresh-base-every-tick/full-2                  	     600	    221692 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/fresh-base-every-tick/full-2                  	     600	    222701 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/fresh-base-every-tick/memo-2                  	     600	    232668 ns/op	         0 hits/row	        50.00 iterations/row	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/fresh-base-every-tick/memo-2                  	     600	    232035 ns/op	         0 hits/row	        50.00 iterations/row	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/fresh-base-every-tick/memo-2                  	     600	    231513 ns/op	         0 hits/row	        50.00 iterations/row	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/fresh-base-every-tick/memo-2                  	     600	    232066 ns/op	         0 hits/row	        50.00 iterations/row	       0 B/op	       0 allocs/op
+BenchmarkRelativeMotionMemo/fresh-base-every-tick/memo-2                  	     600	    231228 ns/op	         0 hits/row	        50.00 iterations/row	       0 B/op	       0 allocs/op
+PASS
+ok  	distributed_world_engine/internal/authority	3.027s

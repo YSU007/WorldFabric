@@ -2730,3 +2730,16 @@
 | Known Limitations | 第 9–10 分钟可用 etcd 直方图，独立物理盘采样缺失。 |
 | Risks | WAL 同步尾延迟下降的同时，后端提交尾部和发压时隙退化。 |
 | Next Phase | 将同源 Bot 移至 Mac，复验原盘位与 6+2 布局。 |
+
+### Phase 9 · 原生 Mac 发压端
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 将同源 Bot 移至 Mac，运行正式 100,000 实体双机窗口。 |
+| Code Changes | 独立夹具绑定跨主机窗口、进程身份、Bot 原始报告和回传。修复 Windows 标记中继的 LF 编码。 |
+| Architecture Decisions | 六个 Mac Worker 就地接收 Bot 输入。Windows 保留两个 Worker、C 盘 WAL、I 盘后端及三个同步投票成员。 |
+| Test Results | 初始冒烟在标记核验失败。修复后的 149 项容量工具测试与实机冒烟通过。 |
+| Benchmark Results | 119/120 轮，280 次输入错误，最慢 16.964203 Hz。Tick 与采样错误为零。已用两种方式验证。 [完整窗口](../benchmark/phase-9-native-split-mac-six-mac-bot-10k.json) |
+| Known Limitations | 首分钟共享 WAL 延迟尖峰。九分钟诊断和全窗验收分别保存。 |
+| Risks | WAL 波动可在固定窗口开头形成持续起始迟滞。 |
+| Next Phase | 在 I 盘上使用独立私有目录承载 WAL 和后端，评估写队列与后端尾部。 |

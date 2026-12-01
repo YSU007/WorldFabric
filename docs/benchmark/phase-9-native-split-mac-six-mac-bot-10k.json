@@ -1,0 +1,604 @@
+{
+  "fixture_commit": "5fd386aceffb37435ee6544f755f49eb00d1a351",
+  "first_smoke_fixture_commit": "3177b2cfeaaa16f4f8336183b8de0fd1f990bb85",
+  "first_smoke_issue": "Windows newline conversion in the relay rejected by the raw workload marker reader",
+  "same_fixed_offer_and_workers": true,
+  "only_treatment": "Mac arm64 Bot instead of Windows amd64 Bot",
+  "smoke": {
+    "passed": true,
+    "schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 15000000000,
+      "rounds_requested": 3,
+      "rounds_completed": 3,
+      "started": 3,
+      "missed": 0,
+      "interrupted": 0,
+      "overran_slot": 0,
+      "max_start_lag_ns": 2095792,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [],
+      "expected_input_attempts": 48,
+      "input_attempts": 48
+    },
+    "operations": {
+      "input": {
+        "attempts": 48,
+        "errors": 0
+      },
+      "observation_frame": {
+        "attempts": 3,
+        "errors": 0
+      },
+      "observe": {
+        "attempts": 48,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 3,
+        "errors": 0
+      }
+    },
+    "minimum_worker_hz": "19.92984612261362786770180467",
+    "worker_hz": {
+      "node-0": "19.93732272446997233508706098",
+      "node-1": "19.93491101359526113303166215",
+      "node-2": "19.93347047219691655630470020",
+      "node-3": "19.93156619612379910777845616",
+      "node-4": "19.92984612261362786770180467",
+      "node-5": "19.99756009291548929751912283",
+      "node-6": "19.99758472857209996766670379",
+      "node-7": "19.99799282944324823534435151"
+    },
+    "tick_failures": 0,
+    "worker_scrape_errors": 0,
+    "darwin_bot_process_samples": 8,
+    "windows_process_samples": {
+      "capacity-1": 8,
+      "node-6": 8,
+      "node-1": 8,
+      "capacity-2": 8,
+      "capacity-0": 8
+    },
+    "maximum_clock_uncertainty_ns": 33708300,
+    "round_setup_elapsed_ns": 1952173917,
+    "bot_sha256": "be5c0c01a54de0b402d5db691084ab4e19fd6db6b648d06d49f77dce24ed8a1c",
+    "bot_raw_sha256": {
+      "bot-report.raw.json": {
+        "bytes": 4579,
+        "sha256": "4dace64a5180005578ef6bacb643edace2e54e35b11aaa5f4820c5c5d1dd20a0"
+      },
+      "bot-stderr.raw.txt": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  },
+  "formal": {
+    "passed": false,
+    "issues": [
+      "0 unstarted and 1 interrupted of 120 rounds",
+      "85 of 120 rounds overran their assigned slots",
+      "maximum start lag 37091761583 ns exceeds 250 ms",
+      "recorded 1199102 MMO inputs, expected 1200000",
+      "rounds_completed differs from planned offer",
+      "operation counts differ from complete fixed-offer rounds",
+      "unexpected application or setup errors",
+      "node-0 failed the local cadence gate",
+      "node-1 failed the local cadence gate",
+      "node-2 failed the local cadence gate",
+      "node-3 failed the local cadence gate",
+      "node-4 failed the local cadence gate",
+      "node-5 failed the local cadence gate",
+      "node-6 failed the local cadence gate",
+      "node-7 failed the local cadence gate",
+      "capacity driver reported a failed gate or a nonzero exit"
+    ],
+    "windows_gates": [
+      "0 unstarted and 1 interrupted of 120 rounds",
+      "85 of 120 rounds overran their assigned slots",
+      "maximum start lag 37091761583 ns exceeds 250 ms",
+      "recorded 1199102 MMO inputs, expected 1200000",
+      "rounds_completed differs from planned offer",
+      "operation counts differ from complete fixed-offer rounds",
+      "unexpected application or setup errors",
+      "node-0 failed the local cadence gate",
+      "node-1 failed the local cadence gate",
+      "node-2 failed the local cadence gate",
+      "node-3 failed the local cadence gate",
+      "node-4 failed the local cadence gate",
+      "node-5 failed the local cadence gate",
+      "node-6 failed the local cadence gate",
+      "node-7 failed the local cadence gate",
+      "capacity driver reported a failed gate or a nonzero exit"
+    ],
+    "cadence_replay_issues": [
+      "0 unstarted and 1 interrupted of 120 rounds",
+      "85 of 120 rounds overran their assigned slots",
+      "maximum start lag 37091761583 ns exceeds 250 ms",
+      "recorded 1199102 MMO inputs, expected 1200000",
+      "rounds_completed differs from planned offer",
+      "operation counts differ from complete fixed-offer rounds",
+      "unexpected application or setup errors",
+      "node-0 failed the local cadence gate",
+      "node-1 failed the local cadence gate",
+      "node-2 failed the local cadence gate",
+      "node-3 failed the local cadence gate",
+      "node-4 failed the local cadence gate",
+      "node-5 failed the local cadence gate",
+      "node-6 failed the local cadence gate",
+      "node-7 failed the local cadence gate",
+      "capacity driver reported a failed gate or a nonzero exit"
+    ],
+    "audited_replay_issues": null,
+    "same_windows_binaries": true,
+    "same_normalized_capacity_command": true,
+    "normalized_argv_sha256": "cdbae3049867b62456128c0c1d10007a72951d15eeed14da917bb16ddbf79918",
+    "source_commit": "bdd4b3bf372a90ae5637b3e575fbf9ffc9b64e15",
+    "mac_worldd_sha256": "51ead9cc1dea6442aa0fbe062292ac7614ec6e1d4c9e863264f8ef4825bb8491",
+    "windows_binary_sha256": {
+      "worldd": "4811c1a20dba9d5e2d6c6ea76b40c4659e6325e3bc8186516800d7ede46b7c81",
+      "bot": "86ace4bd0a1c81689a5f5d39bbc56d2cb3c36bb69d10f7de0a4c7c7b19abef8d",
+      "etcd": "d930529bebc482e46c5f576afce143c729592b5e6cc7a35dc1699f3b8a2e7f51"
+    },
+    "raw_sha256": {
+      "report.json": "8409e6abff2d5f32b801ca3eaf5a43916973a5f62255059d4fe4704a72aff9bf",
+      "worker-ticks.jsonl": "4d608745eac900d94df28ac59f34d46c1e444331324accae3cf686c99f68f609",
+      "bot-schedule.json": "f38fb27e0e6fa9a6c022e0cb40d69748a95da4bcbad1d0d2ca726f3218704e23",
+      "resource-samples.jsonl": "84a4678950a180436dc5997e5b7389152fb49acf6bea235c0b09da7e4fc86184",
+      "split-windows.json": "8ecd2ce9f61d22af3578e5c0949c609d0a3d8df431a36fb80b91155e27ca8408",
+      "split-mac.json": "a8e86f32a8149b897fa2545ea6fb8b65a1d0b8fe64bd0018bf2a7b188fe83dc9",
+      "split-verified.json": "ca7b1b5a069390563a2189d6b189a21fc3ac3aec7824fe308193f5ce0dabf67b",
+      "split-verified-windows-gates.json": "c826e170f6dfd06a024d02ff201e1ba437dd07fa898a13bead34c62ac30612a2"
+    },
+    "placement": {
+      "name": "mac-six",
+      "mac": 6,
+      "windows": 2,
+      "windows_voters": 3
+    },
+    "formal_mode": "formal-10k-t-edges",
+    "cell_geometry": {
+      "node-0": [
+        0,
+        0,
+        1024,
+        2048
+      ],
+      "node-1": [
+        0,
+        2048,
+        1024,
+        4096
+      ],
+      "node-2": [
+        1024,
+        0,
+        1536,
+        4096
+      ],
+      "node-3": [
+        1536,
+        0,
+        2048,
+        4096
+      ],
+      "node-4": [
+        2048,
+        0,
+        2560,
+        4096
+      ],
+      "node-5": [
+        2560,
+        0,
+        3072,
+        4096
+      ],
+      "node-6": [
+        3072,
+        0,
+        4096,
+        2048
+      ],
+      "node-7": [
+        3072,
+        2048,
+        4096,
+        4096
+      ]
+    },
+    "persistent_samplers": true,
+    "sampler_connections": {
+      "worker": {
+        "fresh": 0,
+        "reused": 18544
+      },
+      "etcd": {
+        "fresh": 3,
+        "reused": 885
+      }
+    },
+    "setup_elapsed_ns": 1519247503417,
+    "round_schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 600000000000,
+      "rounds_requested": 120,
+      "rounds_completed": 119,
+      "started": 120,
+      "missed": 0,
+      "interrupted": 1,
+      "overran_slot": 85,
+      "max_start_lag_ns": 37091761583,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [
+        "0 unstarted and 1 interrupted of 120 rounds",
+        "85 of 120 rounds overran their assigned slots",
+        "maximum start lag 37091761583 ns exceeds 250 ms",
+        "recorded 1199102 MMO inputs, expected 1200000"
+      ],
+      "expected_input_attempts": 1200000,
+      "input_attempts": 1199102
+    },
+    "operations": {
+      "input": {
+        "attempts": 1199102,
+        "errors": 280
+      },
+      "observation_frame": {
+        "attempts": 119,
+        "errors": 0
+      },
+      "observe": {
+        "attempts": 1190000,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 119,
+        "errors": 0
+      }
+    },
+    "tick_failures": 0,
+    "minimum_hz": "16.96420323278944293557397061",
+    "per_worker_hz": {
+      "node-0": "16.96420323278944293557397061",
+      "node-1": "17.37779129871116697748585017",
+      "node-2": "17.68637728541083521315473684",
+      "node-3": "17.73979291432645145832380044",
+      "node-4": "17.68306984034260020384263409",
+      "node-5": "17.75312703952831806993587765",
+      "node-6": "17.29951755216188790395204855",
+      "node-7": "17.12771502484668753800543235"
+    },
+    "worker_scrape_errors": 0,
+    "etcd_scrape_errors": 0,
+    "mac_exit_codes": {
+      "node-0": 0,
+      "node-2": 0,
+      "node-3": 0,
+      "node-4": 0,
+      "node-5": 0,
+      "node-7": 0
+    },
+    "windows_exit_codes": {
+      "node-1": 1,
+      "node-6": 1
+    }
+  },
+  "native_bot": {
+    "passed": false,
+    "schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 600000000000,
+      "rounds_requested": 120,
+      "rounds_completed": 119,
+      "started": 120,
+      "missed": 0,
+      "interrupted": 1,
+      "overran_slot": 85,
+      "max_start_lag_ns": 37091761583,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [
+        "0 unstarted and 1 interrupted of 120 rounds",
+        "85 of 120 rounds overran their assigned slots",
+        "maximum start lag 37091761583 ns exceeds 250 ms",
+        "recorded 1199102 MMO inputs, expected 1200000"
+      ],
+      "expected_input_attempts": 1200000,
+      "input_attempts": 1199102
+    },
+    "operations": {
+      "input": {
+        "attempts": 1199102,
+        "errors": 280
+      },
+      "observation_frame": {
+        "attempts": 119,
+        "errors": 0
+      },
+      "observe": {
+        "attempts": 1190000,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 119,
+        "errors": 0
+      }
+    },
+    "minimum_worker_hz": "16.96420323278944293557397061",
+    "worker_hz": {
+      "node-0": "16.96420323278944293557397061",
+      "node-1": "17.37779129871116697748585017",
+      "node-2": "17.68637728541083521315473684",
+      "node-3": "17.73979291432645145832380044",
+      "node-4": "17.68306984034260020384263409",
+      "node-5": "17.75312703952831806993587765",
+      "node-6": "17.29951755216188790395204855",
+      "node-7": "17.12771502484668753800543235"
+    },
+    "tick_failures": 0,
+    "worker_scrape_errors": 0,
+    "darwin_bot_process_samples": 299,
+    "windows_process_samples": {
+      "node-1": 296,
+      "capacity-2": 296,
+      "capacity-1": 296,
+      "node-6": 296,
+      "capacity-0": 296
+    },
+    "maximum_clock_uncertainty_ns": 91676600,
+    "round_setup_elapsed_ns": 1519247503417,
+    "bot_sha256": "be5c0c01a54de0b402d5db691084ab4e19fd6db6b648d06d49f77dce24ed8a1c",
+    "bot_raw_sha256": {
+      "bot-report.raw.json": {
+        "bytes": 17459,
+        "sha256": "82bc36ab7215d69eada9e20b4ae6d26999a90f3ebbb3d86ca025e71325db8b8c"
+      },
+      "bot-stderr.raw.txt": {
+        "bytes": 176,
+        "sha256": "0e555d1575d2480c1d66bc5f02ceba07b4a916f1db687787ae5ee8d6621523ed"
+      }
+    }
+  },
+  "phase_percentiles_seconds": {
+    "input": {
+      "p50": "3.818355209",
+      "p95": "5.673127",
+      "p99": "17.958944791",
+      "p99_9": "23.469768542",
+      "max": "23.469768542"
+    },
+    "observe": {
+      "p50": "0.521258833",
+      "p95": "0.833867417",
+      "p99": "1.150876",
+      "p99_9": "7.625180833",
+      "max": "7.625180833"
+    }
+  },
+  "reference_input_p50_seconds": "6.408741",
+  "startup_rounds": [
+    {
+      "round_index": 0,
+      "start_lag_ns": 1197083,
+      "cost_ns": 25584138042,
+      "overrun_ns": 20585335125,
+      "input_ns": 17958944791,
+      "observe_ns": 7625180833
+    },
+    {
+      "round_index": 1,
+      "start_lag_ns": 20585336333,
+      "cost_ns": 3604393167,
+      "overrun_ns": 19189729500,
+      "input_ns": 3103123083,
+      "observe_ns": 501267292
+    },
+    {
+      "round_index": 2,
+      "start_lag_ns": 19189730416,
+      "cost_ns": 3989268959,
+      "overrun_ns": 18178999375,
+      "input_ns": 3062034541,
+      "observe_ns": 927231791
+    },
+    {
+      "round_index": 3,
+      "start_lag_ns": 18179000208,
+      "cost_ns": 23912760708,
+      "overrun_ns": 37091760916,
+      "input_ns": 23469768542,
+      "observe_ns": 442989750
+    },
+    {
+      "round_index": 4,
+      "start_lag_ns": 37091761583,
+      "cost_ns": 3673042458,
+      "overrun_ns": 35764804041,
+      "input_ns": 3200789250,
+      "observe_ns": 472250458
+    },
+    {
+      "round_index": 5,
+      "start_lag_ns": 35764804916,
+      "cost_ns": 3752402584,
+      "overrun_ns": 34517207500,
+      "input_ns": 3292542291,
+      "observe_ns": 459857334
+    }
+  ],
+  "diagnostic_after_first_minute_only_hz": {
+    "node-0": "18.15401456000026272260050119",
+    "node-1": "18.51915499605995525127911731",
+    "node-2": "18.93433974600384826462163577",
+    "node-3": "18.99553118980538528020582362",
+    "node-4": "18.93807451811072489388396855",
+    "node-5": "19.01774767776708281996789852",
+    "node-6": "18.43391292157114062093086976",
+    "node-7": "18.33009740793356755759151236"
+  },
+  "diagnostic_after_first_minute_only_min_hz": "18.15401456000026272260050119",
+  "timeline": [
+    {
+      "minute": 1,
+      "slowest_worker_diagnostic_hz": "6.203226714382109490862384123",
+      "leader": "capacity-1",
+      "wal_sync_p99_seconds_bucket": [
+        "0.064",
+        "0.128"
+      ],
+      "backend_commit_p99_seconds_bucket": [
+        "0.016",
+        "0.032"
+      ],
+      "C_wal_write_weighted_avg_ms": "7.730220683789760163293077054",
+      "I_backend_write_weighted_avg_ms": "0.2561372730168843580758203249"
+    },
+    {
+      "minute": 2,
+      "slowest_worker_diagnostic_hz": "19.34702760057007901275820053",
+      "leader": "capacity-1",
+      "wal_sync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_commit_p99_seconds_bucket": [
+        "0.016",
+        "0.032"
+      ],
+      "C_wal_write_weighted_avg_ms": "0.2337832445066133116135772084",
+      "I_backend_write_weighted_avg_ms": "0.1290001487311011957043647308"
+    },
+    {
+      "minute": 3,
+      "slowest_worker_diagnostic_hz": "18.36934315113940560553177081",
+      "leader": "capacity-1",
+      "wal_sync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_commit_p99_seconds_bucket": [
+        "0.016",
+        "0.032"
+      ],
+      "C_wal_write_weighted_avg_ms": "0.2373389896233528419087285914",
+      "I_backend_write_weighted_avg_ms": "0.09380825935913081132149746093"
+    },
+    {
+      "minute": 4,
+      "slowest_worker_diagnostic_hz": "18.55826408766416361411018023",
+      "leader": "capacity-1",
+      "wal_sync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_commit_p99_seconds_bucket": [
+        "0.016",
+        "0.032"
+      ],
+      "C_wal_write_weighted_avg_ms": "0.2434526956742356970696435367",
+      "I_backend_write_weighted_avg_ms": "0.08486850001832672892324358666"
+    },
+    {
+      "minute": 5,
+      "slowest_worker_diagnostic_hz": "18.29173140514987899546902015",
+      "leader": "capacity-1",
+      "wal_sync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_commit_p99_seconds_bucket": [
+        "0.016",
+        "0.032"
+      ],
+      "C_wal_write_weighted_avg_ms": "0.2460673897528360003005033431",
+      "I_backend_write_weighted_avg_ms": "0.08223535938620704644743419766"
+    },
+    {
+      "minute": 6,
+      "slowest_worker_diagnostic_hz": "18.07688449970565517765193400",
+      "leader": "capacity-1",
+      "wal_sync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "C_wal_write_weighted_avg_ms": "0.2428255021915508719574745873",
+      "I_backend_write_weighted_avg_ms": "0.08167143771595336095700893410"
+    },
+    {
+      "minute": 7,
+      "slowest_worker_diagnostic_hz": "17.98911412102979090423484472",
+      "leader": "capacity-1",
+      "wal_sync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "C_wal_write_weighted_avg_ms": "0.2378120235732512454939446717",
+      "I_backend_write_weighted_avg_ms": "0.08391414194371944061363817687"
+    },
+    {
+      "minute": 8,
+      "slowest_worker_diagnostic_hz": "17.79467122467842685377950007",
+      "leader": "capacity-1",
+      "wal_sync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "C_wal_write_weighted_avg_ms": "0.2396957422304121336688047060",
+      "I_backend_write_weighted_avg_ms": "0.07823263722344741562775266667"
+    },
+    {
+      "minute": 9,
+      "slowest_worker_diagnostic_hz": "17.89637154317801091462164958",
+      "leader": "capacity-1",
+      "wal_sync_p99_seconds_bucket": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "C_wal_write_weighted_avg_ms": "0.2578432818849494836520896246",
+      "I_backend_write_weighted_avg_ms": "0.07920791581026612924752422390"
+    },
+    {
+      "minute": 10,
+      "slowest_worker_diagnostic_hz": "17.03898277916168226506935155",
+      "leader": "capacity-1",
+      "wal_sync_p99_seconds_bucket": [
+        "0.004",
+        "0.008"
+      ],
+      "backend_commit_p99_seconds_bucket": [
+        "0.032",
+        "0.064"
+      ],
+      "C_wal_write_weighted_avg_ms": "0.2833076752893124574540503744",
+      "I_backend_write_weighted_avg_ms": "0.08062303493650414423023909727"
+    }
+  ],
+  "raw_sha256": {
+    "independent-recomputation.json": "c06a82b0e3738026519ea1cbd230f2eca2dd3cfadbad8557c4ab064231d68b38",
+    "independent-mac-bot-recomputation.json": "7e5fd868dcf51cc0f4af363e4dfe292e835e4dea2c53a79b412e6ea700286271",
+    "split-verified.json": "ca7b1b5a069390563a2189d6b189a21fc3ac3aec7824fe308193f5ce0dabf67b",
+    "split-verified-windows-gates.json": "c826e170f6dfd06a024d02ff201e1ba437dd07fa898a13bead34c62ac30612a2",
+    "storage-by-minute.json": "ac51cb543cf56246690671761c110b6ad394b2793096c987fe07235e68a8f781",
+    "windows-physical-by-minute.json": "7f56b492be7b02b711eb9fe6694cb656d9f78c86d4ea0c5fd3db67f61387b0e1",
+    "host-storage.jsonl": "1c3c7642f9f1ae029bd136d7f52d9e42b241604a266940e5c7dfe6853e6acba2",
+    "tick-phase-comparison.json": "2c8d059c202dec6b0f83b28110d502ad1ace30c48d7efb5f82d1e67cf30e0be9",
+    "go-runtime-window.json": "2b714347dae14464aa69c1858d442898f54dc4c9b86f2313e827497136293ff2"
+  }
+}

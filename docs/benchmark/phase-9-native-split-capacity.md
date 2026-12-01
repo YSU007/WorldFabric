@@ -4,6 +4,8 @@ Mac 原生 arm64 进程运行 `node-0` 至 `node-3`。Windows 原生 amd64 进�
 
 夹具使用三个独立 SSH 会话。控制会话交换共享配置和启动确认。存储会话只转发 Windows 的三个本地客户端端口，Raft 通信留在 Windows。Mesh 会话对 Windows 的四个业务端口做本地转发，并对 Mac 的四个业务端口和四个诊断端口做远程回环转发。所有实际监听地址和转发入口均为 IPv4 回环。运行要求现有 SSH 服务允许这两种转发。夹具启动及回收其创建的进程和转发。
 
+最后一次采样完成后，Mac 向本机 Worker 发送 SIGTERM，并在 Windows 停止 etcd 前等待本机 Worker 退出。所有 Worker 共享 12 秒退出期限。仍在运行的 Worker 强制停止，夹具再用最多 3 秒回收并记录实际退出状态。Windows 进程沿用原夹具的回收方式。
+
 ## 准备
 
 使用干净引擎源码提交 `bdd4b3bf372a90ae5637b3e575fbf9ffc9b64e15` 和 Go 1.27.1。Mac 和 Windows 分别使用 `darwin/arm64` 与 `windows/amd64`。构建加 `CGO_ENABLED=0`、`-trimpath` 和 `-buildvcs=true`。Windows 投票使用原夹具固定的官方 etcd 3.7.1 AMD64 ZIP。

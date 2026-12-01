@@ -43,6 +43,9 @@ WINDOWS_MANIFEST = "split-windows.json"
 FRAME = "DWE_NATIVE_SPLIT "
 MAX_FRAME = 64 << 10
 VOTER_KEYS = tuple(f"capacity-{i}" for i in range(MEMBERS))
+# worldd has a five-second shutdown context and two three-second deferred closers.
+MAC_SHUTDOWN_SECONDS = 12
+MAC_KILL_SECONDS = 3
 
 
 @dataclass(frozen=True)
@@ -325,6 +328,7 @@ class MacWorkers:
         self.config = private / "mesh.json"
         self.workers, self.phases = {}, {}
         self.config_sha = None
+        self.stopping = False
 
     def launch(self, message):
         data = b64decode(message["config"], validate=True)
@@ -343,8 +347,9 @@ class MacWorkers:
             address, ops = self.ports.mesh(i), self.ports.ops(i)
             command = capacity.worker_command(str(self.binary), self.config, i, address, ops,
                                               ",".join(settings["store_endpoints"]))
-            worker = self.services.enter_context(capacity.process(command, self.output / f"mac-worker-{i}.log",
-                                                                 **capacity.role_env_options(limit)))
+            log = self.services.enter_context((self.output / f"mac-worker-{i}.log").open("w"))
+            worker = subprocess.Popen(command, cwd=capacity.ROOT, stdout=log, stderr=subprocess.STDOUT,
+                                      **capacity.role_env_options(limit))
             self.workers[i] = worker
             checks.append((worker, "http://" + address + "/readyz"))
         capacity.wait_ready(checks)
@@ -352,6 +357,19 @@ class MacWorkers:
     def check(self):
         if any(worker.poll() is not None for worker in self.workers.values()):
             raise RuntimeError("a Mac Worker exited")
+
+    def stop(self):
+        if self.stopping:
+            return
+        self.stopping = True
+        live = [worker for worker in self.workers.values() if worker.poll() is None]
+        for worker in live:
+            worker.terminate()
+        pending = wait_owned_workers(live, MAC_SHUTDOWN_SECONDS)
+        for worker in pending:
+            worker.kill()
+        if wait_owned_workers(pending, MAC_KILL_SECONDS):
+            raise RuntimeError("failed to reap a Mac Worker within the cleanup deadline")
 
     def capture(self, state, tunnels):
         self.check()
@@ -378,6 +396,13 @@ class MacWorkers:
             raise RuntimeError("Mac process observation does not cover all native Workers")
         self.phases[state] = {"workers": workers, "voters": voter_snapshot(self.ports), "windows_ready": ready,
                               "forward_listeners": forward_ports, "local_process_snapshot": resources}
+
+    def acknowledge_capture(self, state, tunnels, output):
+        self.capture(state, tunnels)
+        if state == "after":
+            # Windows is waiting for the reply with its etcd cluster still live.
+            self.stop()
+        send(output, kind=state + "-captured")
 
 
 def ssh_options(args):
@@ -421,6 +446,17 @@ def stop_owned(process):
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait(timeout=5)
+
+
+def wait_owned_workers(workers, timeout):
+    deadline = time.monotonic() + timeout
+    pending = []
+    for worker in workers:
+        try:
+            worker.wait(timeout=max(0, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            pending.append(worker)
+    return pending
 
 
 def close_control(process):
@@ -474,7 +510,6 @@ def mac_run(args):
     try:
         with ExitStack() as services:
             private = Path(services.enter_context(tempfile.TemporaryDirectory(prefix="dwe-native-split-", dir=output)))
-            group = MacWorkers(ports, output, binary, services, private)
             for role, arguments in forwards.items():
                 log = services.enter_context((output / f"tunnel-{role}.log").open("w"))
                 process = subprocess.Popen(command + ["-NT", *arguments, args.windows_host], stdin=subprocess.DEVNULL,
@@ -489,6 +524,10 @@ def mac_run(args):
             mailbox = Mailbox(control.stdout, raw)
             services.callback(mailbox.reader.join, 2)
             services.callback(close_control, control)
+            worker_logs = services.enter_context(ExitStack())
+            group = MacWorkers(ports, output, binary, worker_logs, private)
+            # Unwind Workers first, including when launch or a capture fails.
+            services.callback(group.stop)
 
             def check():
                 group.check()
@@ -499,8 +538,7 @@ def mac_run(args):
             send(control.stdin, kind="launched", sha256=group.config_sha)
             for state in ("before", "after"):
                 mailbox.receive(state, timeout=3150 if state == "after" else 45, check=check)
-                group.capture(state, tunnels)
-                send(control.stdin, kind=state + "-captured")
+                group.acknowledge_capture(state, tunnels, control.stdin)
             done = mailbox.receive("done", timeout=60)
             control.stdin.close()
             status = control.wait(timeout=10)

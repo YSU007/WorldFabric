@@ -168,6 +168,68 @@ class SplitLaunchTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Worker stopped"):
             capacity.wait_sampled_bot(Child(), 10, check=guard)
 
+    def test_mac_acknowledges_final_capture_after_stopping_workers(self):
+        events = []
+        group = split.MacWorkers(test_ports(), Path("output"), Path("worldd"), ExitStack(), Path("private"))
+        with (patch.object(group, "capture", side_effect=lambda state, tunnels: events.append(state)),
+              patch.object(group, "stop", side_effect=lambda: events.append("stopped")),
+              patch.object(split, "send", side_effect=lambda out, kind: events.append(kind))):
+            group.acknowledge_capture("before", {}, StringIO())
+            group.acknowledge_capture("after", {}, StringIO())
+        self.assertEqual(events, ["before", "before-captured", "after", "stopped", "after-captured"])
+
+    def test_mac_workers_share_a_single_grace_and_force_deadline(self):
+        events = []
+        clock = [0.0]
+
+        class Worker:
+            def __init__(self, index, graceful=False):
+                self.index = index
+                self.graceful = graceful
+                self.status = None
+
+            def poll(self):
+                return self.status
+
+            def terminate(self):
+                events.append(("terminate", self.index))
+                if self.graceful:
+                    self.status = 0
+
+            def kill(self):
+                events.append(("kill", self.index))
+                self.status = -9
+
+            def wait(self, timeout):
+                events.append(("wait", self.index, timeout))
+                if self.status is None:
+                    clock[0] += timeout
+                    raise subprocess.TimeoutExpired("worker", timeout)
+                return self.status
+
+        group = split.MacWorkers(test_ports(), Path("output"), Path("worldd"), ExitStack(), Path("private"))
+        group.workers = {i: Worker(i, graceful=i == 0) for i in range(3)}
+        with patch.object(split.time, "monotonic", side_effect=lambda: clock[0]):
+            group.stop()
+            group.stop()
+        self.assertEqual(events, [("terminate", 0), ("terminate", 1), ("terminate", 2),
+                                  ("wait", 0, split.MAC_SHUTDOWN_SECONDS), ("wait", 1, split.MAC_SHUTDOWN_SECONDS),
+                                  ("wait", 2, 0), ("kill", 1), ("kill", 2),
+                                  ("wait", 1, split.MAC_KILL_SECONDS), ("wait", 2, split.MAC_KILL_SECONDS)])
+        self.assertEqual([worker.poll() for worker in group.workers.values()], [0, -9, -9])
+
+    def test_mac_cleanup_failure_does_not_acknowledge_or_wait_again(self):
+        group = split.MacWorkers(test_ports(), Path("output"), Path("worldd"), ExitStack(), Path("private"))
+        process = SimpleNamespace(poll=lambda: None, terminate=lambda: None, kill=lambda: None)
+        group.workers[0] = process
+        with (patch.object(group, "capture"), patch.object(split, "send") as reply,
+              patch.object(split, "wait_owned_workers", return_value=[process]) as wait):
+            with self.assertRaisesRegex(RuntimeError, "cleanup deadline"):
+                group.acknowledge_capture("after", {}, StringIO())
+            group.stop()
+        reply.assert_not_called()
+        self.assertEqual(wait.call_count, 2)
+
     def test_windows_control_literal_quotes_and_never_needs_a_lan_listener(self):
         paths = dict(windows_python=r"C:\Bundle\python.exe", windows_tool=r"C:\O'Brien\tools\capacity_native_split.py",
                      windows_output=r"C:\Users\Test\AppData\Local\Temp\dwe-native",

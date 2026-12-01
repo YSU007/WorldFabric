@@ -2387,3 +2387,18 @@
 | Next Phase | 保持同一构建和负载，单独复测压缩批大小 2,000 |
 
 [容量实测](../benchmark/phase-9-durable-mmo-100k.md#有限-tick-追赶速度批上限及观察编码)
+
+## Phase 9 十万实体 MMO 的 2,000 压缩批对照
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 同构建验证 etcd 压缩批大小 2,000 |
+| Code Changes | 沿用 `d2bcfd8` 及原复测工具 |
+| Architecture Decisions | 仅更改每批压缩处理的修订数，保留同步写入 |
+| Test Results | 三投票成员启动参数、二进制哈希、工作负载和门槛经验证 |
+| Benchmark Results | 十分钟 120/120，输入和观察各 600,000 次，应用和 Tick 错误零，四轮超时，最慢 17.256135 Hz。已用两种方式验证 |
+| Known Limitations | 批大小增加未达到容量门槛 |
+| Risks | 后段累计压缩时间及单轮延迟仍偏高 |
+| Next Phase | 对照压缩批次间隔和运动页无损编码 |
+
+[容量实测](../benchmark/phase-9-durable-mmo-100k.md#同一构建的-2000-压缩批次对照)

@@ -53,6 +53,48 @@ class CapacityScalingTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "differs from the declared"):
             scaling.check_compaction_offer(forged, layout)
 
+    def test_backend_batch_interval_changes_only_the_mmo_offer_and_manifest(self):
+        offer = ("--profiles", "mmo", "slg", "--workers", "8", "--etcd-compaction-batch-limit", "1500")
+        flag = capacity.BACKEND_BATCH_INTERVAL_FLAG
+        control, experiment = self.plan(*offer), self.plan(*offer, flag, "150")
+        self.assertEqual(control["slg-20hz-8"], experiment["slg-20hz-8"])
+        old, new = control["mmo-20hz-8"], experiment["mmo-20hz-8"]
+        self.assertEqual(new["argv"], [*old["argv"][:-2], flag, "150", *old["argv"][-2:]])
+        self.assertIsNone(scaling.check_backend_batch_offer(old, {}))
+        layout = {"backend_batch_interval_ms": 150}
+        self.assertEqual(scaling.check_backend_batch_offer(new, layout), 150)
+        for args in ((flag, "0"), (flag, "-1"), (flag, "1.5"), (flag, "9223372036855"),
+                     (flag, "150", flag + "=100")):
+            with self.subTest(args=args), redirect_stderr(StringIO()), self.assertRaises(SystemExit) as rejected:
+                self.plan(*offer, *args)
+            self.assertEqual(rejected.exception.code, 2)
+        with self.assertRaisesRegex(ValueError, "manifest differs"):
+            scaling.check_backend_batch_offer(new, {})
+        forged = {**new, "argv": [*new["argv"], flag + "=100"]}
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            scaling.check_backend_batch_offer(forged, layout)
+
+    def test_backend_batch_interval_audits_all_three_native_launches(self):
+        members = {f"capacity-{i}": {"etcd_version": "3.7.1"} for i in range(3)}
+        membership = {"members": members}
+        flag = capacity.NATIVE_BACKEND_BATCH_INTERVAL_FLAG
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            def launch(name, *extra):
+                line = {"msg": "Running: ", "args": ["etcd", "--name", name, *extra]}
+                (root / f"etcd-{name}.log").write_text(json.dumps(line) + "\n")
+
+            for voter in members:
+                launch(voter)
+            self.assertEqual(scaling.check_backend_batch_launches(root, membership, None), dict.fromkeys(members, 100))
+            for voter in members:
+                launch(voter, flag, "150ms")
+            self.assertEqual(scaling.check_backend_batch_launches(root, membership, 150), dict.fromkeys(members, 150))
+            for options in ((), (flag, "90ms"), (flag, "150ms", flag + "=150ms")):
+                launch("capacity-2", *options)
+                with self.subTest(options=options), self.assertRaisesRegex(ValueError, "capacity-2"):
+                    scaling.check_backend_batch_launches(root, membership, 150)
+
     def test_mmo_worker_catchup_only_changes_the_single_lane_option(self):
         arm = ("--profiles", "mmo", "slg", "--workers", "8")
         control = self.plan(*arm)

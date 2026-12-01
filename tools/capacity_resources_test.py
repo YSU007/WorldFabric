@@ -54,6 +54,35 @@ class CapacityResourceTests(unittest.TestCase):
             self.assertEqual(len(layout["configured_members"]), 3)
             self.assertEqual(layout["quota_backend_bytes"], 4 << 30)
 
+    def test_backend_batch_interval_is_the_only_change_on_three_voters(self):
+        with TemporaryDirectory() as tmp, ExitStack() as stack:
+            root = Path(tmp)
+            invocations = []
+
+            @contextmanager
+            def process(command, _log):
+                invocations.append(command)
+                yield self.process(10 + len(invocations))
+
+            clients = [f"127.0.0.1:{2400+i}" for i in range(3)]
+            peers = [f"127.0.0.1:{2500+i}" for i in range(3)]
+            with patch.object(capacity, "process", process), patch.object(capacity, "wait_ready"):
+                capacity.start_etcd(stack, "etcd", root, root, clients, peers, retention_seconds=30)
+                layout = root / "etcd-layout.json"
+                control = json.loads(layout.read_text())
+                capacity.start_etcd(stack, "etcd", root, root, clients, peers, retention_seconds=30,
+                                    backend_batch_interval_ms=150)
+                self.assertEqual(json.loads(layout.read_text()), {**control, "backend_batch_interval_ms": 150})
+                with patch.dict(os.environ, {"ETCD_BACKEND_BATCH_INTERVAL": "50ms"}), self.assertRaisesRegex(
+                        ValueError, "ETCD_BACKEND_BATCH_INTERVAL"):
+                    capacity.start_etcd(stack, "etcd", root, root, clients, peers)
+
+            flag = capacity.NATIVE_BACKEND_BATCH_INTERVAL_FLAG
+            for old, new in zip(invocations[:3], invocations[3:], strict=True):
+                pos = new.index(flag)
+                self.assertEqual(new[pos:pos + 2], [flag, "150ms"])
+                self.assertEqual(new[:pos] + new[pos + 2:], old)
+
     def test_sample_arguments_are_opt_in_with_a_low_rate_floor(self):
         parser = argparse.ArgumentParser()
         resources.add_resource_arguments(parser)

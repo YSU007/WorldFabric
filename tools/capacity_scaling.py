@@ -12,6 +12,10 @@ import sys
 from uuid import uuid4
 
 import etcd_compaction
+from capacity import (
+    BACKEND_BATCH_INTERVAL_FLAG, NATIVE_BACKEND_BATCH_INTERVAL_FLAG,
+    add_backend_batch_interval_argument, validate_backend_batch_interval,
+)
 
 
 NS = 1_000_000_000
@@ -33,13 +37,17 @@ def sha256(path):
 
 
 def plan_capacity_overlay(plan, source):
-    if any(arm.get("compaction_tuning") for arm in plan["arms"].values()):
+    if requires_capacity_overlay(plan):
         driver = Path(__file__).resolve().parent.parent / CAPACITY_TOOL
         plan["capacity_tool_overlay"] = {
             "path": str(CAPACITY_TOOL),
             "source_sha256": sha256(source / CAPACITY_TOOL),
             "sha256": sha256(driver),
         }
+
+
+def requires_capacity_overlay(plan):
+    return any(arm.get("compaction_tuning") or "backend_batch_interval_ms" in arm for arm in plan["arms"].values())
 
 
 def stage_capacity_overlay(root, fixture, plan):
@@ -61,7 +69,7 @@ def stage_capacity_overlay(root, fixture, plan):
 
 def check_capacity_overlay(root, plan, build):
     overlay = plan.get("capacity_tool_overlay")
-    if not any(arm.get("compaction_tuning") for arm in plan["arms"].values()):
+    if not requires_capacity_overlay(plan):
         if overlay is not None or "capacity_tool_overlay" in build:
             raise ValueError("the control arm unexpectedly overlaid the capacity tool")
         return
@@ -74,6 +82,9 @@ def check_capacity_overlay(root, plan, build):
 
 def make_plan(args, wal):
     compaction = etcd_compaction.tuning(batch_limit=args.etcd_compaction_batch_limit)
+    backend_interval = validate_backend_batch_interval(args.etcd_backend_batch_interval_ms)
+    if backend_interval is not None and "mmo" not in args.profiles:
+        raise ValueError(f"{BACKEND_BATCH_INTERVAL_FLAG} requires an MMO offer")
     v2 = args.mmo_motion_storage == "guarded-v2"
     motion_layout = ({"compare_motion_pages": True, "sticky_motion_pages": True,
                       "sticky_motion_base_hints": True, "sticky_motion_page_guards": True,
@@ -155,6 +166,8 @@ def make_plan(args, wal):
                     argv[argv.index(flag) + 1] = str(value)
                 if profile == "mmo" and args.mmo_work_cache_rows:
                     argv.extend(("--work-cache-rows", str(args.mmo_work_cache_rows)))
+                if profile == "mmo" and backend_interval is not None:
+                    argv.extend((BACKEND_BATCH_INTERVAL_FLAG, str(backend_interval)))
                 if compaction:
                     argv.extend(etcd_compaction.capacity_args(compaction))
                 name = f"{profile}-{hz}hz-{workers}"
@@ -162,6 +175,8 @@ def make_plan(args, wal):
                                       "duration_seconds": duration, "round_seconds": interval, "argv": argv}
                 if compaction:
                     plan["arms"][name]["compaction_tuning"] = compaction
+                if profile == "mmo" and backend_interval is not None:
+                    plan["arms"][name]["backend_batch_interval_ms"] = backend_interval
     return plan
 
 
@@ -248,6 +263,49 @@ def check_compaction_retention(case, members):
             raise ValueError(f"{member['name']} effective etcd retention or quota differs from the fixed offer")
 
 
+def check_backend_interval_option(command, option, expected):
+    name = option[2:]
+    aliases = {option, f"-{name}", f"--experimental-{name}", f"-experimental-{name}"}
+    if not isinstance(command, list) or not all(isinstance(arg, str) for arg in command):
+        raise ValueError(f"{option} requires a recorded argument list")
+    occurrences = [i for i, arg in enumerate(command) if arg.split("=", 1)[0] in aliases]
+    if expected is None and not occurrences:
+        return
+    if expected is not None and len(occurrences) == 1:
+        i = occurrences[0]
+        if command[i:i + 2] == [option, expected]:
+            return
+    raise ValueError(f"{option} is missing, duplicate or differs from the declared offer")
+
+
+def check_backend_batch_offer(arm, layout):
+    field = "backend_batch_interval_ms"
+    expected = validate_backend_batch_interval(arm.get(field))
+    if ((field in arm) != (expected is not None) or (field in layout) != (expected is not None) or
+            validate_backend_batch_interval(layout.get(field)) != expected):
+        raise ValueError("etcd backend batch interval manifest differs from the verified offer")
+    check_backend_interval_option(arm["argv"], BACKEND_BATCH_INTERVAL_FLAG,
+                                  None if expected is None else str(expected))
+    return expected
+
+
+def check_backend_batch_launches(case, membership, expected):
+    actual = {}
+    for name, member in membership["members"].items():
+        with (case / f"etcd-{name}.log").open() as stream:
+            command = next((row.get("args") for line in stream if line.startswith("{") and
+                            (row := json.loads(line)).get("msg") == "Running: "), None)
+        if member.get("etcd_version") != "3.7.1":
+            raise ValueError(f"{name}: missing etcd 3.7.1 launch evidence for backend batching")
+        try:
+            check_backend_interval_option(command, NATIVE_BACKEND_BATCH_INTERVAL_FLAG,
+                                          None if expected is None else f"{expected}ms")
+        except ValueError as error:
+            raise ValueError(f"{name}: {error}") from error
+        actual[name] = 100 if expected is None else expected
+    return actual
+
+
 def verify_arm(root, name, arm, build, verify, schedules):
     profile, workers, hz = (arm[key] for key in ("profile", "workers", "tick_hz"))
     argv = arm["argv"]
@@ -274,11 +332,15 @@ def verify_arm(root, name, arm, build, verify, schedules):
     layout_path = case / "etcd-layout.json"
     layout = verify.read(layout_path)
     check_compaction_offer(arm, layout)
+    backend_interval = check_backend_batch_offer(arm, layout)
     # check_cluster audits the actual startup arguments on every voter,
     # including the declared tuning and the native WAL sync configuration.
     membership = verify.check_cluster(case, layout, False)
     if arm.get("compaction_tuning"):
         check_compaction_retention(case, layout["configured_members"])
+    batch_intervals = {}
+    if backend_interval is not None or (arm.get("compaction_tuning") and profile == "mmo"):
+        batch_intervals = check_backend_batch_launches(case, membership, backend_interval)
     mounts, _ = verify.check_mounts(output, name, layout, membership, build)
     exit_code = int((output / "capacity.exit").read_text())
     computed = schedules.summarize_bot_schedule(run, None, 250)
@@ -365,7 +427,7 @@ def verify_arm(root, name, arm, build, verify, schedules):
     hashes = {}
     evidence = [operations_path, schedule_path, case / "worker-ticks.jsonl",
                 output / "command.json", output / "storage-layout.json"]
-    if arm.get("compaction_tuning"):
+    if arm.get("compaction_tuning") or batch_intervals:
         evidence.append(layout_path)
         evidence.extend(case / f"etcd-{member['name']}.log" for member in layout["configured_members"])
     if has_window:
@@ -409,7 +471,8 @@ def verify_arm(root, name, arm, build, verify, schedules):
             "runtime": run.get("runtime"), "http": run.get("http"), "arrivals": run.get("arrivals"),
             "entities_spawned": run.get("entities_spawned"), "workload_started": has_window,
             "marches_pending": run.get("marches_pending"), "setup": run["setup"],
-            "voters": membership, "mounts": mounts, "sha256": hashes}
+            "voters": membership, "mounts": mounts, "sha256": hashes,
+            **({"etcd_backend_batch_interval_ms": batch_intervals} if batch_intervals else {})}
 
 
 def verify_matrix(root):
@@ -449,6 +512,7 @@ def offer_arguments(parser):
     parser.add_argument("--profiles", choices=PROFILES, nargs="+", default=list(PROFILES))
     parser.add_argument("--etcd-compaction-batch-limit", type=int,
                         help="override only the MVCC delete batch limit on each voter")
+    add_backend_batch_interval_argument(parser)
     parser.add_argument("--mmo-worker-tick-catchup", action="store_true")
     parser.add_argument("--mmo-seconds", type=int, default=120, help="positive multiple of 5 (default 120)")
     parser.add_argument("--slg-seconds", type=int, default=180, help="positive multiple of 60 (default 180)")

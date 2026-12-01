@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 from contextlib import ExitStack, contextmanager
 import json
+import os
 from pathlib import Path
 import secrets
 import shutil
@@ -32,6 +33,30 @@ from worker_profile import PROFILE_DEFAULT_SECONDS, PROFILE_MAX_SECONDS, capture
 ROOT = Path(__file__).resolve().parents[1]
 NANOSECONDS_PER_MILLISECOND = 1_000_000
 MAX_HYBRID_EVENT_MS = ((1 << 63) - 1) // NANOSECONDS_PER_MILLISECOND
+BACKEND_BATCH_INTERVAL_FLAG = "--etcd-backend-batch-interval-ms"
+NATIVE_BACKEND_BATCH_INTERVAL_FLAG = "--backend-batch-interval"
+MAX_BACKEND_BATCH_INTERVAL_MS = ((1 << 63) - 1) // NANOSECONDS_PER_MILLISECOND
+
+
+def validate_backend_batch_interval(value):
+    if value is not None and (type(value) is not int or not 1 <= value <= MAX_BACKEND_BATCH_INTERVAL_MS):
+        raise ValueError(f"{BACKEND_BATCH_INTERVAL_FLAG} must be a positive integer up to {MAX_BACKEND_BATCH_INTERVAL_MS}")
+    return value
+
+
+class _BackendBatchInterval(argparse.Action):
+    def __call__(self, parser, namespace, value, option_string=None):
+        if getattr(namespace, self.dest) is not None:
+            parser.error(f"duplicate {BACKEND_BATCH_INTERVAL_FLAG}")
+        try:
+            setattr(namespace, self.dest, validate_backend_batch_interval(value))
+        except ValueError as err:
+            parser.error(str(err))
+
+
+def add_backend_batch_interval_argument(parser):
+    parser.add_argument(BACKEND_BATCH_INTERVAL_FLAG, action=_BackendBatchInterval, type=int,
+                        help="override the periodic etcd backend commit interval in the disposable three-voter MMO fixture")
 
 
 def addresses(count):
@@ -338,8 +363,14 @@ def fetch_worker_metrics(address):
 
 
 def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_seconds=None, gomaxprocs=None,
-               targets=None, wal_dir=None, quota_backend_bytes=None, compaction_batch_limit=None, compaction_sleep_ms=None):
+               targets=None, wal_dir=None, quota_backend_bytes=None, compaction_batch_limit=None, compaction_sleep_ms=None,
+               backend_batch_interval_ms=None):
     compaction = etcd_compaction.tuning(compaction_batch_limit, compaction_sleep_ms)
+    backend_batch_interval_ms = validate_backend_batch_interval(backend_batch_interval_ms)
+    if "ETCD_BACKEND_BATCH_INTERVAL" in os.environ:
+        raise ValueError(f"use {BACKEND_BATCH_INTERVAL_FLAG} instead of ETCD_BACKEND_BATCH_INTERVAL")
+    if backend_batch_interval_ms is not None and len(clients) != 3:
+        raise ValueError(f"{BACKEND_BATCH_INTERVAL_FLAG} requires three etcd voting members")
     endpoints = ["http://" + client for client in clients]
     peer_endpoints = ["http://" + peer for peer in peers]
     names = ["capacity"] if len(endpoints) == 1 else [f"capacity-{i}" for i in range(len(endpoints))]
@@ -351,6 +382,8 @@ def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_se
     if quota_backend_bytes is not None:
         storage.extend(("--quota-backend-bytes", str(quota_backend_bytes)))
     storage.extend(etcd_compaction.native_args(compaction))
+    if backend_batch_interval_ms is not None:
+        storage.extend((NATIVE_BACKEND_BATCH_INTERVAL_FLAG, f"{backend_batch_interval_ms}ms"))
     for name, endpoint, peer in zip(names, endpoints, peer_endpoints, strict=True):
         log_name = "etcd.log" if len(names) == 1 else f"etcd-{name}.log"
         wal = ["--wal-dir", str(wal_dir / name)] if wal_dir is not None else []
@@ -375,6 +408,8 @@ def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_se
         layout["quota_backend_bytes"] = quota_backend_bytes
     if compaction:
         layout["compaction_tuning"] = compaction
+    if backend_batch_interval_ms is not None:
+        layout["backend_batch_interval_ms"] = backend_batch_interval_ms
     if wal_dir is not None:
         layout["wal_root"] = str(wal_dir.parent)
         for member in layout["configured_members"]:
@@ -405,7 +440,8 @@ def run_case(args, scenario, workers, binaries):
                                targets=targets, wal_dir=wal_dir,
                                quota_backend_bytes=getattr(args, "etcd_quota_backend_bytes", None),
                                compaction_batch_limit=getattr(args, "etcd_compaction_batch_limit", None),
-                               compaction_sleep_ms=getattr(args, "etcd_compaction_sleep_ms", None))
+                               compaction_sleep_ms=getattr(args, "etcd_compaction_sleep_ms", None),
+                               backend_batch_interval_ms=getattr(args, "etcd_backend_batch_interval_ms", None))
         if any(getattr(args, f"{role}_gomaxprocs") is not None for role in ("etcd", "worker", "bot")):
             (dest / "process-limits.json").write_text(json.dumps({"profile": scenario, "roles": role_limits(args)}, indent=2) + "\n")
         store_urls = ",".join(endpoints)
@@ -620,6 +656,7 @@ def main():
     parser.add_argument("--etcd-quota-backend-bytes", type=int,
                         help="override the backend quota in bytes for each disposable etcd process")
     etcd_compaction.add_arguments(parser)
+    add_backend_batch_interval_argument(parser)
     parser.add_argument("--etcd-wal-root", type=Path,
                         help="existing directory for disposable per-member etcd WALs; backend data stays in its usual directory")
     add_resource_arguments(parser)
@@ -774,6 +811,8 @@ def main():
         compaction = etcd_compaction.tuning(args.etcd_compaction_batch_limit, args.etcd_compaction_sleep_ms)
         if compaction and not (is_standard_cross_10k(args) or is_fixed_walk_100k_batch_trial(args)):
             raise ValueError("etcd compaction tuning requires the 10k cross-all MMO or the fixed guarded 100k walk batch trial")
+        if args.etcd_backend_batch_interval_ms is not None and (args.etcd_members != 3 or args.scenarios != ["mmo"]):
+            raise ValueError(f"{BACKEND_BATCH_INTERVAL_FLAG} requires the three-voter MMO capacity fixture")
     except ValueError as err:
         parser.error(str(err))
     if args.etcd_retention_seconds is not None and args.etcd_retention_seconds <= 0:

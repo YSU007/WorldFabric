@@ -220,10 +220,14 @@ class WindowsNativeCapacityTest(unittest.TestCase):
             voter = f"capacity-{i}"
             members.append({"name": voter, "client": f"http://127.0.0.1:{5000+i}",
                             "peer": f"http://127.0.0.1:{6000+i}", "wal_dir": str(journals / "trial" / voter)})
+        retention, quota = native.scaling.RETENTION, native.scaling.QUOTA_BYTES
         layout = {"wal_root": str(journals), "backend_batch_interval_ms": 75,
-                  "configured_members": members, "compaction_tuning": arm["compaction_tuning"]}
+                  "configured_members": members, "compaction_tuning": arm["compaction_tuning"],
+                  "auto_compaction": {"mode": "periodic", "retention_seconds": retention},
+                  "quota_backend_bytes": quota}
         with tempfile.TemporaryDirectory() as directory:
-            output = Path(directory)
+            root = Path(directory)
+            output = root / name
             case = output / "capacity" / "mmo-8"
             case.mkdir(parents=True)
             native.write(output / "launch-environment.json", {"backend_root": str(work), "gomaxprocs": "4", "etcd_overrides": []})
@@ -247,7 +251,9 @@ class WindowsNativeCapacityTest(unittest.TestCase):
                 rows = [{"msg": "Running: ", "args": command}, {"msg": "starting local member", **identity},
                         {"msg": "starting an etcd server", "name": voter, "advertise-client-urls": [member["client"]],
                          "data-dir": str(backend), "wal-dir": str(wal_root), "initial-cluster-state": "new",
-                         "member-initialized": False, "etcd-version": "3.7.1", "git-sha": native.ETCD_VERSION["Git SHA"]},
+                         "member-initialized": False, "etcd-version": "3.7.1", "git-sha": native.ETCD_VERSION["Git SHA"],
+                         "auto-compaction-mode": "periodic", "auto-compaction-retention": f"{retention}s",
+                         "auto-compaction-interval": f"{retention}s", "quota-backend-bytes": quota},
                         {"msg": "opened backend db", "path": str(db)},
                         *[{"msg": "added member", **identity, "added-peer-is-learner": False,
                            "added-peer-peer-urls": [other["peer"]], "added-peer-id": str(j)}
@@ -266,6 +272,31 @@ class WindowsNativeCapacityTest(unittest.TestCase):
                                                    {"commit": native.COMMIT}, backend_batch_interval_ms=75)
 
             self.assertEqual(checked(), recorded)
+            native.write(output / "command.json", arm["argv"])
+            native.write(case / "bot-schedule.json", {})
+            native.write(case / "etcd-layout.json", layout)
+            (output / "capacity.exit").write_text("0\n")
+
+            def verify_arm(candidate):
+                storage = native.partial(native.check_native_storage, backend_batch_interval_ms=75)
+                return native.scaling.verify_arm(root, name, candidate, {"commit": native.COMMIT}, wal,
+                                                 native.schedules, native_storage=storage,
+                                                 native_path=PureWindowsPath)
+
+            # Exercise the composed verifier through real argv, log, and storage checks.
+            # The schedule sentinel marks the next phase of the verifier.
+            with patch.object(native.schedules, "summarize_bot_schedule", side_effect=ValueError("schedule sentinel")):
+                with self.assertRaisesRegex(ValueError, "schedule sentinel"):
+                    verify_arm(arm)
+                argv = arm["argv"]
+                invalid = (argv[:-2], argv[:-1] + ["100"], argv[:-4] + argv[-2:] + argv[-4:-2],
+                           argv[:-2] + [f"{capacity.BACKEND_BATCH_INTERVAL_FLAG}=75"] + argv[-2:])
+                for candidate in invalid:
+                    with self.subTest(last_args=candidate[-6:]), self.assertRaisesRegex(ValueError, "etcd backend batch"):
+                        verify_arm({**arm, "argv": candidate})
+                misplaced = {key: value for key, value in arm.items() if key != "backend_batch_interval_ms"}
+                with self.assertRaisesRegex(ValueError, "undeclared or duplicate"):
+                    verify_arm(misplaced)
             with self.assertRaisesRegex(ValueError, "layout differs"):
                 checked({**layout, "backend_batch_interval_ms": 100})
             for voter, (path, rows) in logs.items():

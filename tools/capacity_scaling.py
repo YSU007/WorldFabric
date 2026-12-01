@@ -12,6 +12,7 @@ import sys
 from uuid import uuid4
 
 import etcd_compaction
+from capacity import BACKEND_BATCH_INTERVAL_75_MS, BACKEND_BATCH_INTERVAL_FLAG
 
 
 NS = 1_000_000_000
@@ -227,6 +228,16 @@ def check_compaction_offer(arm, layout):
         raise ValueError("invalid etcd compaction batch manifest")
     expected = etcd_compaction.tuning(batch_limit=configured.get("batch_limit"))
     argv = arm["argv"]
+    if "backend_batch_interval_ms" in arm:
+        interval = arm["backend_batch_interval_ms"]
+        if type(interval) is not int or interval != BACKEND_BATCH_INTERVAL_75_MS or argv[-2:] != [
+                BACKEND_BATCH_INTERVAL_FLAG, str(interval)]:
+            raise ValueError("etcd backend batch interval differs from the declared fixed offer")
+        # The native driver appends its declared interval after the compaction pair.
+        # Check the compaction suffix without changing the launch argv being audited.
+        argv = argv[:-2]
+    if any(arg.split("=", 1)[0] == BACKEND_BATCH_INTERVAL_FLAG for arg in argv):
+        raise ValueError("undeclared or duplicate etcd backend batch interval")
     options = etcd_compaction.capacity_args(expected)
     base = argv[:-len(options)] if options else argv
     if configured != expected or (options and argv[-len(options):] != options) or etcd_compaction.has_capacity_args(base):

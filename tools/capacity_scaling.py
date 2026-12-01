@@ -90,6 +90,8 @@ def make_plan(args, wal):
     first.extend(("--process-sample-ms", "2000"))
     if args.mmo_worker_tick_catchup:
         first.append("--worker-tick-catchup")
+    if args.mmo_full_query_peer_fanout:
+        first.append("--sticky-full-query-peer-fanout")
     if args.mmo_leader_write:
         first.append("--etcd-leader-write-preference")
     if args.mmo_marker_watch:
@@ -299,7 +301,8 @@ def verify_arm(root, name, arm, build, verify, schedules):
             expected["work_cache_rows"] = chosen("--work-cache-rows")
         if "--sticky-motion-tick-velocity-limit" in argv:
             expected["sticky_motion_tick_velocity_limit"] = chosen("--sticky-motion-tick-velocity-limit")
-    options = ("worker_tick_catchup", "durable_sticky_ownership", "etcd_leader_read_preference", "etcd_leader_write_preference",
+    options = ("worker_tick_catchup", "sticky_full_query_peer_fanout", "durable_sticky_ownership",
+               "etcd_leader_read_preference", "etcd_leader_write_preference",
                "durable_motion_ack_velocity",
                "sticky_motion_marker_delta", "sticky_motion_marker_prefetch", "sticky_motion_marker_watch",
                "compare_motion_pages",
@@ -371,6 +374,7 @@ def verify_arm(root, name, arm, build, verify, schedules):
     if has_window:
         evidence.append(case / "resource-samples.jsonl")
     gauges = {"--worker-tick-catchup": ("dwe_world_tick_catchup_max_retained", 2),
+              "--sticky-full-query-peer-fanout": ("dwe_world_full_query_peer_fanout", 2),
               "--sticky-motion-wide-pages": ("dwe_world_motion_page_width", 512),
               "--etcd-leader-write-preference": ("dwe_world_etcd_leader_write_preference_enabled", 1),
               "--sticky-motion-roster-stamp": ("dwe_world_work_roster_stamp_enabled", 1),
@@ -399,6 +403,18 @@ def verify_arm(root, name, arm, build, verify, schedules):
                     if exact_gauge(path, metric) != expected_value:
                         issues.append(f"Worker {worker} did not expose {metric}={expected_value} {phase} the run")
                 evidence.append(path)
+    supplier_pairs = None
+    if "--sticky-full-query-peer-fanout" in argv:
+        supplier_pairs = {}
+        for worker in range(workers):
+            before, after = (exact_gauge(case / f"worker-{worker}-{phase}.prom",
+                                         "dwe_world_full_query_supplier_pairs_total")
+                             for phase in ("before", "after"))
+            if before > after:
+                issues.append(f"Worker {worker} supplier pair counter regressed")
+            supplier_pairs[f"node-{worker}"] = after - before
+        if workers > 2 and not any(delta > 0 for delta in supplier_pairs.values()):
+            issues.append("no full query used parallel suppliers")
     for path in evidence:
         with path.open("rb") as source:
             hashes[path.name] = file_digest(source, "sha256").hexdigest()
@@ -409,7 +425,8 @@ def verify_arm(root, name, arm, build, verify, schedules):
             "runtime": run.get("runtime"), "http": run.get("http"), "arrivals": run.get("arrivals"),
             "entities_spawned": run.get("entities_spawned"), "workload_started": has_window,
             "marches_pending": run.get("marches_pending"), "setup": run["setup"],
-            "voters": membership, "mounts": mounts, "sha256": hashes}
+            "voters": membership, "mounts": mounts, "sha256": hashes,
+            **({"full_query_supplier_pairs": supplier_pairs} if supplier_pairs is not None else {})}
 
 
 def check_compaction_sleep_control(plan, build, control, verify):
@@ -490,6 +507,8 @@ def offer_arguments(parser):
     parser.add_argument("--profiles", choices=PROFILES, nargs="+", default=list(PROFILES))
     etcd_compaction.add_arguments(parser)
     parser.add_argument("--mmo-worker-tick-catchup", action="store_true")
+    parser.add_argument("--mmo-full-query-peer-fanout", action="store_true",
+                        help="fetch two remote suppliers concurrently for complete sticky MMO observations")
     parser.add_argument("--mmo-seconds", type=int, default=120, help="positive multiple of 5 (default 120)")
     parser.add_argument("--slg-seconds", type=int, default=180, help="positive multiple of 60 (default 180)")
     parser.add_argument("--mmo-entities", type=int, default=5000)
@@ -554,6 +573,8 @@ def main():
         parser.error("--mmo-large-page-guard-batch requires MMO with guarded-v2 motion storage")
     if args.mmo_worker_tick_catchup and "mmo" not in args.profiles:
         parser.error("--mmo-worker-tick-catchup requires an MMO arm")
+    if args.mmo_full_query_peer_fanout and "mmo" not in args.profiles:
+        parser.error("--mmo-full-query-peer-fanout requires an MMO arm")
     if args.mmo_wide_pages and not args.mmo_large_page_guard_batch:
         parser.error("--mmo-wide-pages requires --mmo-large-page-guard-batch")
     if args.mmo_sparse_projection and "mmo" not in args.profiles:

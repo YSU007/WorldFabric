@@ -185,11 +185,12 @@ def decode(raw):
     return result
 
 
-def read_evidence(root, name):
+def read_evidence(root, name, *, limit=None):
+    if limit is None:
+        limit = EVIDENCE_LIMITS[name]
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
     with os.fdopen(os.open(root / name, flags), 'rb') as source:
         require(stat.S_ISREG(os.fstat(source.fileno()).st_mode), f'{name} must be a regular file')
-        limit = EVIDENCE_LIMITS[name]
         content = source.read(limit + 1)
     require(len(content) <= limit, f'{name} exceeds its evidence limit')
     return content

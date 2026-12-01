@@ -87,7 +87,11 @@ func (n *Node) WriteMetrics(out io.Writer) {
 			io.WriteString(out, "# HELP "+mode+" Whether this Worker uses compact guarded velocity receipts.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
 		}
 		if n.config.StickyMotionLosslessPages {
-			writeLosslessMotionPageMetrics(out, n.store.LosslessMotionPageMetrics())
+			metrics := n.store.LosslessMotionPageMetrics()
+			writeLosslessMotionPageMetrics(out, metrics)
+			if n.config.StickyMotionRelativePages {
+				writeRelativeMotionPageMetrics(out, metrics)
+			}
 		}
 		if n.config.StickyMotionShardedColdRoster {
 			c.workTickSample.writeRosterColdShardsMetrics(out)
@@ -188,9 +192,18 @@ func writeLosslessMotionPageMetrics(out io.Writer, metrics authority.LosslessMot
 	const pages = "dwe_world_motion_lossless_encode_total"
 	const encoded = "dwe_world_motion_lossless_encoded_bytes_total"
 	const saved = "dwe_world_motion_lossless_saved_bytes_total"
-	io.WriteString(out, "# HELP "+mode+" Whether this Worker uses V3 lossless motion pages.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+	io.WriteString(out, "# HELP "+mode+" Whether this Worker uses lossless motion pages.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
 	io.WriteString(out, "# HELP "+pages+" Motion page encoding outputs, including later rejected writes.\n# TYPE "+pages+" counter\n")
 	fmt.Fprintf(out, "%s{format=\"v3\"} %d\n%s{format=\"v2_fallback\"} %d\n", pages, metrics.V3Pages, pages, metrics.V2FallbackPages)
 	fmt.Fprintf(out, "# HELP %s Bytes emitted by the lossless motion page encoder.\n# TYPE %s counter\n%s %d\n", encoded, encoded, encoded, metrics.EncodedBytes)
 	fmt.Fprintf(out, "# HELP %s Bytes saved by successful encodings relative to the original V2 encoding.\n# TYPE %s counter\n%s %d\n", saved, saved, saved, metrics.SavedBytes)
+}
+
+func writeRelativeMotionPageMetrics(out io.Writer, metrics authority.LosslessMotionPageMetrics) {
+	const mode = "dwe_world_motion_relative_pages_enabled"
+	const pages = "dwe_world_motion_relative_v5_pages_total"
+	const rows = "dwe_world_motion_relative_rows_total"
+	io.WriteString(out, "# HELP "+mode+" Whether this Worker uses guarded fixed-step movement replay.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+	fmt.Fprintf(out, "# HELP %s Successfully encoded V5 pages, including later rejected writes.\n# TYPE %s counter\n%s %d\n", pages, pages, pages, metrics.RelativePages)
+	fmt.Fprintf(out, "# HELP %s Relative rows in successful V5 encodings, including retained overlays.\n# TYPE %s counter\n%s %d\n", rows, rows, rows, metrics.RelativeRows)
 }

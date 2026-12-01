@@ -292,6 +292,7 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 			if err != nil {
 				return nil, false, nil
 			}
+			entry = w.relativeMotionEntry(entry, sample, page, step)
 			if !current.moved {
 				current.page.rows = slices.Clone(current.page.rows)
 				current.moved = true

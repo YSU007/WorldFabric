@@ -38,14 +38,15 @@ func OpenExistingMotionPageTopology(ctx context.Context, kv authoritykv.Store, n
 	var standby *stickyStandbyPolicy
 	switch descriptor.Mode {
 	case stickyMotionPageMode, stickyMotionPageGuardMode, stickyMotionPageGuardWireV2Mode, stickyMotionPageGuardWideMode,
-		stickyMotionPageGuardWideRosterMode, stickyMotionPageGuardWideCompactReceiptMode, stickyMotionPageGuardWideLosslessMode:
+		stickyMotionPageGuardWideRosterMode, stickyMotionPageGuardWideCompactReceiptMode, stickyMotionPageGuardWideLosslessMode,
+		stickyMotionPageGuardWideRelativeMode:
 		base, err = initialTopology(descriptor.Initial)
 		if err == nil {
 			expected, err = stickyLayoutMarker(descriptor.Mode, base)
 		}
 	case stickyMotionPageStandbyMode, stickyMotionPageGuardWireV2StandbyMode, stickyMotionPageGuardWideStandbyMode,
 		stickyMotionPageGuardWideRosterStandbyMode, stickyMotionPageGuardWideCompactReceiptStandbyMode,
-		stickyMotionPageGuardWideLosslessStandbyMode:
+		stickyMotionPageGuardWideLosslessStandbyMode, stickyMotionPageGuardWideRelativeStandbyMode:
 		shape := mesh.Topology{Bounds: descriptor.Bounds, Assignments: descriptor.Primaries,
 			MotionBarriers: descriptor.MotionBarriers, StickyOwnership: true}
 		base, err = initialTopology(shape)
@@ -80,6 +81,12 @@ func OpenExistingMotionPageTopology(ctx context.Context, kv authoritykv.Store, n
 		return nil, err
 	}
 	switch descriptor.Mode {
+	case stickyMotionPageGuardWideRelativeMode, stickyMotionPageGuardWideRelativeStandbyMode:
+		if len(base.MotionBarriers) != 0 || len(live.MotionBarriers) != 0 {
+			return nil, ErrPlacementMode
+		}
+		store.compactVelocityReceipts, store.stickyMotionRosterStamp = true, true
+		pages.enableRelativePages(store.prefix, base.Bounds)
 	case stickyMotionPageGuardWideLosslessMode, stickyMotionPageGuardWideLosslessStandbyMode:
 		store.compactVelocityReceipts, store.stickyMotionRosterStamp = true, true
 		pages.enableLosslessPages(store.prefix)

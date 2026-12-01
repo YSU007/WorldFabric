@@ -2,6 +2,7 @@ package authority
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"os"
 	"reflect"
@@ -27,16 +28,28 @@ func TestNativePageGuardMotionMigrationAndUnknownOutcome(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			testNativePageGuardMotionMigrationAndUnknownOutcome(t, open)
+			testNativePageGuardMotionMigrationAndUnknownOutcome(t, os.Getenv("DWE_TEST_ETCD"), open)
 		})
 	}
 }
 
-func testNativePageGuardMotionMigrationAndUnknownOutcome(t *testing.T,
+func TestNativeRelativeMotionMigrationAndUnknownOutcome(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires native etcd voters")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	t.Cleanup(cancel)
+	endpoints := startNativeColdGuardVoters(t, ctx)
+	testNativePageGuardMotionMigrationAndUnknownOutcome(t, endpoints[0],
+		func(ctx context.Context, kv authoritykv.Store, namespace string, layout mesh.Topology) (*Store, error) {
+			return OpenStickyMotionPageGuardTopologyWideWithRelativePages(ctx, kv, namespace, layout, nil)
+		})
+}
+
+func testNativePageGuardMotionMigrationAndUnknownOutcome(t *testing.T, endpoint string,
 	open func(context.Context, authoritykv.Store, string, mesh.Topology) (*Store, error),
 ) {
 	t.Helper()
-	endpoint := os.Getenv("DWE_TEST_ETCD")
 	if endpoint == "" {
 		t.Skip("requires native etcd")
 	}
@@ -110,6 +123,10 @@ func testNativePageGuardMotionMigrationAndUnknownOutcome(t *testing.T,
 	}
 	writer, rows := read()
 	now, step := time.Now().UTC(), time.Millisecond
+	relative := store.motionPages.relativeBounds != nil
+	if relative {
+		step = mesh.RelativeMotionPageStep
+	}
 	var proof MotionVelocityProof
 	updated, applied, err := writer.TryCommitPageGuarded(ctx, rows, now, step, func(got foundation.EntityID, stored MotionVelocityProof) {
 		if got == id {
@@ -142,6 +159,17 @@ func testNativePageGuardMotionMigrationAndUnknownOutcome(t *testing.T,
 	}
 
 	beforeMigration, oldRows := read()
+	if relative {
+		if _, used, err := beforeMigration.TryCommitPageGuarded(ctx, oldRows, now, step, nil); !used || err != nil {
+			t.Fatalf("unable to establish relative position after the input's base write: %t %v", used, err)
+		}
+		physical, found, err := kv.Get(ctx, page)
+		if err != nil || !found || len(physical.Data) < 4 || binary.BigEndian.Uint32(physical.Data) != motionPageReplayV5 {
+			t.Fatalf("expected actual V5 physical write before migration: found=%t err=%v", found, err)
+		}
+		current = storedRecord(t, control, id)
+		beforeMigration, oldRows = read()
+	}
 	request := Migration{ID: OffloadMigrationID("guarded-page-handoff"), Target: target, TargetCell: east.Cell,
 		GeometryVersion: 1, Destination: current.State}
 	if _, err := control.Begin(ctx, source, current, request); err != nil {
@@ -153,7 +181,8 @@ func testNativePageGuardMotionMigrationAndUnknownOutcome(t *testing.T,
 	advance(t, control, source, id, request.ID, Committing)
 	moved := advance(t, control, target, id, request.ID, Committed)
 	if moved.Authority.Epoch != current.Authority.Epoch+1 || moved.Fencing == current.Fencing ||
-		guard(source, id) != moved.Revision || guard(target, id) != moved.Revision {
+		guard(source, id) != moved.Revision || guard(target, id) != moved.Revision ||
+		!reflect.DeepEqual(moved.State, current.State) {
 		t.Fatalf("migration did not advance the source and target page guards atomically: %+v", moved)
 	}
 	if result, used, err := beforeMigration.TryCommitPageGuarded(ctx, oldRows, now, step, nil); used || err != nil || result != nil {

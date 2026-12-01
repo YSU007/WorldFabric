@@ -32,6 +32,8 @@ const (
 	ExtendedWideTickVelocityLimit = 28
 	// MaxWorkCacheRows bounds the revisioned work index's optional cache limit.
 	MaxWorkCacheRows = 16_384
+	// RelativeMotionPageStep is part of the guarded-relative-v1 storage format.
+	RelativeMotionPageStep = 50 * time.Millisecond
 )
 
 type Assignment struct {
@@ -154,6 +156,8 @@ type Config struct {
 	StickyMotionCompactVelocityReceipts bool `json:"sticky_motion_compact_velocity_receipts,omitempty"`
 	// StickyMotionLosslessPages pins the V3 page codec with wide V2 fallback in a new namespace.
 	StickyMotionLosslessPages bool `json:"sticky_motion_lossless_pages,omitempty"`
+	// StickyMotionRelativePages admits fixed-step replay in a fresh guarded namespace.
+	StickyMotionRelativePages bool `json:"sticky_motion_relative_pages,omitempty"`
 	// StickyMotionAckRosterStamp advances the WorkIndex after confirmed guarded writes.
 	StickyMotionAckRosterStamp bool `json:"sticky_motion_ack_roster_stamp,omitempty"`
 	// StickyMotionShardedColdRoster shares unchanged buckets of proved stationary work rows.
@@ -383,6 +387,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionLosslessPages && !c.StickyMotionCompactVelocityReceipts {
 		return nil, errors.New("sticky_motion_lossless_pages requires sticky_motion_compact_velocity_receipts")
+	}
+	if c.StickyMotionRelativePages && (!c.StickyMotionLosslessPages || c.TickInterval != RelativeMotionPageStep || len(c.MotionBarriers) != 0) {
+		return nil, errors.New("sticky_motion_relative_pages requires sticky_motion_lossless_pages, 50 ms Tick and no motion barriers")
 	}
 	if c.StickyMotionAckRosterStamp && !c.StickyMotionRosterStamp {
 		return nil, errors.New("sticky_motion_ack_roster_stamp requires sticky_motion_roster_stamp")

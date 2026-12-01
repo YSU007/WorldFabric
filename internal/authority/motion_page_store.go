@@ -2,6 +2,7 @@ package authority
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,10 +28,13 @@ type motionPageStore struct {
 	wireV2          bool
 	pageWidth       int
 	losslessPages   bool
+	relativeBounds  *foundation.Bounds
 	losslessV3Pages atomic.Uint64
 	losslessV2Pages atomic.Uint64
 	losslessBytes   atomic.Uint64
 	losslessSaved   atomic.Uint64
+	relativeV5Pages atomic.Uint64
+	relativeRows    atomic.Uint64
 
 	extendedVelocityLimit bool
 }
@@ -49,17 +53,33 @@ func newMotionPageStore(kv authoritykv.Store, prefix string) (*motionPageStore, 
 
 func (s *motionPageStore) encodePage(page compactMotionPage) ([]byte, error) {
 	if s.losslessPages {
-		raw, saved, err := page.encodeExperimentalMotionPage(s.pageWidth)
+		encode := page.encodeExperimentalMotionPage
+		if s.relativeBounds != nil {
+			encode = page.encodeRelativeMotionPage
+		}
+		raw, saved, err := encode(s.pageWidth)
 		if err != nil {
 			return nil, err
 		}
 		s.losslessBytes.Add(uint64(len(raw)))
-		if saved != 0 {
+		switch binary.BigEndian.Uint32(raw) {
+		case motionPageReplayV5:
+			s.relativeV5Pages.Add(1)
+			var relativeRows uint64
+			for i := range page.rows {
+				if page.rows[i].steps != 0 {
+					relativeRows++
+				}
+			}
+			s.relativeRows.Add(relativeRows)
+		case experimentalMotionPageV3:
 			s.losslessV3Pages.Add(1)
-			s.losslessSaved.Add(saved)
-		} else {
+		case motionPageVersionV2:
 			s.losslessV2Pages.Add(1)
+		default:
+			return nil, ErrMotionRecord
 		}
+		s.losslessSaved.Add(saved)
 		return raw, nil
 	}
 	if s.wireV2 {
@@ -261,7 +281,9 @@ func (s *motionPageStore) decodePageValue(key string, raw authoritykv.Value, id 
 		return motionPageValue{}, ErrMotionRecord
 	}
 	decode := decodeCompactMotionPageWidth
-	if s.losslessPages {
+	if s.relativeBounds != nil {
+		decode = decodeRelativeMotionPage
+	} else if s.losslessPages {
 		decode = decodeExperimentalMotionPage
 	}
 	decoded, err := decode(raw.Data, s.pageWidth)
@@ -282,7 +304,21 @@ func (s *motionPageStore) applyPage(base Record, page motionPageValue) (Record, 
 	if !present {
 		return base, nil
 	}
-	return mergeCompactMotion(base, entry, page.check.Revision)
+	if entry.steps == 0 {
+		return mergeCompactMotion(base, entry, page.check.Revision)
+	}
+	if s.relativeBounds == nil || !entry.validReplay() {
+		return Record{}, ErrMotionRecord
+	}
+	// The legacy merge owns the revision, incarnation and version checks.
+	// Its placeholder position is private to this call until replay succeeds.
+	absolute := entry
+	absolute.steps = 0
+	effective, err := mergeCompactMotion(base, absolute, page.check.Revision)
+	if err != nil || base.Revision != entry.baseRevision {
+		return effective, err
+	}
+	return s.materializeRelativeMotion(base, effective, entry)
 }
 
 func virtualMotionValue(key string, value authoritykv.Value, effective Record) (authoritykv.Value, error) {

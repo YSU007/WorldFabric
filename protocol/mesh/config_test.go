@@ -659,6 +659,24 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := lossless.Layout(); err != nil {
 		t.Fatalf("lossless pages rejected compact velocity receipts: %v", err)
 	}
+	relative := lossless
+	relative.StickyMotionRelativePages = true
+	if _, err := relative.Layout(); err == nil {
+		t.Fatal("relative pages accepted a non-replay Tick interval")
+	}
+	relative.TickInterval = RelativeMotionPageStep
+	if _, err := relative.Layout(); err != nil {
+		t.Fatalf("relative pages rejected collision-free 50 ms Tick: %v", err)
+	}
+	relative.MotionBarriers = []foundation.Bounds{{Min: foundation.Vec2{X: 2, Y: 2}, Max: foundation.Vec2{X: 3, Y: 3}}}
+	if _, err := relative.Layout(); err == nil {
+		t.Fatal("relative pages accepted collision barriers")
+	}
+	relative.MotionBarriers = nil
+	relative.StickyMotionLosslessPages = false
+	if _, err := relative.Layout(); err == nil {
+		t.Fatal("relative pages accepted without the lossless prerequisite")
+	}
 	lossless.StickyMotionCompactVelocityReceipts = false
 	if _, err := lossless.Layout(); err == nil {
 		t.Fatal("lossless pages accepted a namespace without compact velocity receipts")

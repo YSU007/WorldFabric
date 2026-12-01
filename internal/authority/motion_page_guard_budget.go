@@ -84,6 +84,11 @@ func (w *MotionWriter) FittingV2PageGuardedBatch(records []Record, inputs []Moti
 			budget.writes++
 			// A page can contain older overlays outside the moving roster.
 			budget.bytes += len(pageKey) + motionPageHeaderBytes + backend.pageWidth*motionPageV2MaxEntryBytes
+			if backend.relativeBounds != nil {
+				// A mixed page can retain a relative row even when its bitmap
+				// and column metadata exceed that row's coordinate savings.
+				budget.bytes += motionV3MetadataBytes + replayMotionBitmapBytes(backend.pageWidth)
+			}
 		}
 		if changedBase {
 			budget.writes++

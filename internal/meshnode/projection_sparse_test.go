@@ -49,7 +49,7 @@ func TestSparseProjectionHandlesDenseScopedTick(t *testing.T) {
 			if err != nil || !handled {
 				t.Fatalf("sparse publication declined %d movers and one departure: handled=%t err=%v", movers, handled, err)
 			}
-			projection := n.projection.Load().replicas
+			projection := n.localReplicas(region)
 			if len(projection) != movers+1 || projection[movers-1].View.Position.X != 1 ||
 				projection[movers].View.ID != later || n.hasLocalReplica(departing) || n.known[later].revision != 3 || n.scopeRevision != 2 {
 				t.Fatal("dense scoped publication lost updates, omissions or later arrivals")
@@ -97,10 +97,11 @@ func TestSparseProjectionFencesHandoffAndStagesBeforePublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	views := n.projection.Load()
-	if len(views.replicas) != 3 || views.replicas[0].View.ID != 1 || views.replicas[0].View.Position.X != 6 ||
-		views.replicas[0].Epoch != 2 || views.replicas[1].View.ID != 3 || views.replicas[2].View.ID != 4 ||
+	visible := n.localReplicas(region)
+	if len(visible) != 3 || visible[0].View.ID != 1 || visible[0].View.Position.X != 6 ||
+		visible[0].Epoch != 2 || visible[1].View.ID != 3 || visible[2].View.ID != 4 ||
 		n.hasLocalReplica(2) || !n.hasLocalReplica(4) {
-		t.Fatalf("handoff or later activation lost from the ordered projection: %+v", views)
+		t.Fatalf("handoff or later activation lost from the ordered projection: %+v", visible)
 	}
 	request := mesh.ReplicaRequest{Bounds: region, Generation: baseline.Generation, After: baseline.Sequence}
 	delta, err := n.feed.Frame(request)
@@ -126,6 +127,75 @@ func TestSparseProjectionFencesHandoffAndStagesBeforePublication(t *testing.T) {
 	}
 }
 
+func TestSparseProjectionSharesColdPagesAndKeepsScopedRecovery(t *testing.T) {
+	n, template := projectionFixture(t)
+	n.config.DurableSparseProjection = true
+	first := projectionSeed(template, 1, 1)
+	departing := projectionSeed(template, 257, 2)
+	cold := projectionSeed(template, 513, 3)
+	later := projectionSeed(template, 769, 8)
+	if err := n.install(first, departing, cold, later); err != nil {
+		t.Fatal(err)
+	}
+	flat := n.projection.Load()
+	first.Revision, first.State.Version, first.State.ViewVersion, first.State.Position.X = 4, 2, 2, 2
+	if err := n.installWork(authority.WorkSnapshot{
+		Records: []authority.Record{first}, Indexed: []foundation.EntityID{1, 257, 513}, Revision: 4,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	previous := n.projection.Load()
+	if len(flat.replicas) != 4 || flat.replicas[0].View.Position.X != 1 || len(previous.pages) != 4 {
+		t.Fatal("first sparse Tick mutated the flat projection or lost a page")
+	}
+
+	first.Revision, first.State.Version, first.State.ViewVersion, first.State.Position.X = 6, 3, 3, 3
+	if err := n.installWork(authority.WorkSnapshot{
+		Records: []authority.Record{first}, Indexed: []foundation.EntityID{1, 513}, Revision: 6,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	current := n.projection.Load()
+	if len(current.pages) != 3 || n.scopeRevision != 6 || n.hasLocalReplica(257) || !n.hasLocalReplica(769) ||
+		&previous.pages[2].replicas[0] != &current.pages[1].replicas[0] ||
+		&previous.pages[3].replicas[0] != &current.pages[2].replicas[0] ||
+		previous.pages[0].replicas[0].View.Position.X != 2 || current.pages[0].replicas[0].View.Position.X != 3 {
+		t.Fatal("sparse update changed an older snapshot, copied a cold page or lost the scope fence")
+	}
+	departing.Revision = 5
+	if err := n.install(departing); err != nil || n.projection.Load() != current {
+		t.Fatalf("an older authority row restored an omitted replica: %v", err)
+	}
+	selection := projectionRange(1024)
+	selection.GlobalKind = first.State.Spec.Kind
+	visible := n.localSelectedReplicas(selection)
+	if len(visible) != 3 || visible[0].View.ID != 1 || visible[1].View.ID != 513 || visible[2].View.ID != 769 {
+		t.Fatalf("ordered selection did not traverse all pages: %+v", visible)
+	}
+	visible[0].View.Components["appearance"][0] = 9
+	if current.pages[0].replicas[0].View.Components["appearance"][0] != 1 {
+		t.Fatal("observer mutated immutable page contents")
+	}
+
+	restarted, _ := projectionFixture(t)
+	restarted.config.DurableSparseProjection = true
+	restarted.member.Incarnation = "restart"
+	restarted.feed = meshreplica.NewFeed("restart", 16)
+	recovered := first
+	recovered.Authority.Incarnation, recovered.Authority.Epoch, recovered.Revision = restarted.member.Incarnation, 2, 9
+	if err := restarted.installWork(authority.WorkSnapshot{
+		Records: []authority.Record{recovered, cold, later}, Indexed: []foundation.EntityID{1, 513, 769}, Revision: 9,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	selection.Generation, selection.After = "boot", 1
+	resync, err := restarted.feed.Frame(selection)
+	if err != nil || !resync.Reset || resync.Generation != "restart" || len(resync.Changes) != 1 ||
+		resync.Changes[0].Replica.Epoch != 2 || restarted.hasLocalReplica(513) || restarted.scopeRevision != 9 {
+		t.Fatalf("restart published stale authority or failed to reset observer generation: %+v %v", resync, err)
+	}
+}
+
 func TestSparseProjectionBudgetFallsBackBeforeMutation(t *testing.T) {
 	n, template := projectionFixture(t)
 	n.config.DurableSparseProjection = true
@@ -140,36 +210,52 @@ func TestSparseProjectionBudgetFallsBackBeforeMutation(t *testing.T) {
 	if err := n.install(rows...); err != nil {
 		t.Fatal(err)
 	}
+	rows[0].Revision, rows[0].State.Version, rows[0].State.ViewVersion, rows[0].State.Position.X = 2, 2, 2, 1
+	if err := n.installWork(authority.WorkSnapshot{Records: rows[:1], Indexed: ids, Revision: 2}); err != nil {
+		t.Fatal(err)
+	}
 	previous := n.projection.Load()
+	if len(previous.pages) == 0 {
+		t.Fatal("sparse Tick did not establish the paged projection")
+	}
 	for i := range rows {
-		rows[i].Revision, rows[i].State.Version, rows[i].State.ViewVersion = 2, 2, 2
-		rows[i].State.Position.X = 1
+		rows[i].Revision, rows[i].State.Version, rows[i].State.ViewVersion = 3, 3, 3
+		rows[i].State.Position.X = 2
 	}
 	n.projectionMu.Lock()
-	applied, err := n.installSparseProjection(authority.WorkSnapshot{Records: rows, Indexed: ids, Revision: 2})
+	applied, err := n.installSparseProjection(authority.WorkSnapshot{Records: rows, Indexed: ids, Revision: 3})
 	n.projectionMu.Unlock()
-	if err != nil || applied || n.scopeRevision != 0 || n.known[1].revision != 1 || n.projection.Load() != previous {
+	if err != nil || applied || n.scopeRevision != 2 || n.known[1].revision != 2 || n.projection.Load() != previous {
 		t.Fatalf("staging overflow partially installed a patch: handled=%t, err=%v", applied, err)
 	}
-	if err := n.installWork(authority.WorkSnapshot{Records: rows, Indexed: ids, Revision: 2}); err != nil {
+	if err := n.installWork(authority.WorkSnapshot{Records: rows, Indexed: ids, Revision: 3}); err != nil {
 		t.Fatal(err)
 	}
 	next := n.projection.Load()
-	if len(next.replicas) != len(rows) || next.replicas[0].View.Position.X != 1 || n.scopeRevision != 2 ||
-		n.known[ids[len(ids)-1]].revision != 2 {
-		t.Fatal("full publication did not handle the oversized change set")
+	visible := n.localSelectedReplicas(projectionRange(10))
+	if len(next.pages) == 0 || len(visible) != len(rows) || visible[0].View.Position.X != 2 || n.scopeRevision != 3 ||
+		n.known[ids[len(ids)-1]].revision != 3 || previous.pages[0].replicas[0].View.Position.X != 1 {
+		t.Fatal("full fallback lost the paged format, changed an older snapshot or dropped an oversized change")
 	}
 }
 
 func BenchmarkInstallScopedMotionProjection(b *testing.B) {
-	benchmarkInstallScopedMotionProjection(b, 625)
+	benchmarkInstallScopedMotionProjection(b, 625, 1)
 }
 
 func BenchmarkInstallDenseScopedMotionProjection(b *testing.B) {
-	benchmarkInstallScopedMotionProjection(b, 1250)
+	benchmarkInstallScopedMotionProjection(b, 1250, 1)
 }
 
-func benchmarkInstallScopedMotionProjection(b *testing.B, movers int) {
+func BenchmarkInstallStripedScopedMotionProjection(b *testing.B) {
+	for _, movers := range []int{625, 1250} {
+		b.Run(fmt.Sprint(movers), func(b *testing.B) {
+			benchmarkInstallScopedMotionProjection(b, movers, 8)
+		})
+	}
+}
+
+func benchmarkInstallScopedMotionProjection(b *testing.B, movers, stride int) {
 	b.Helper()
 	for _, tc := range []struct {
 		name   string
@@ -189,17 +275,22 @@ func benchmarkInstallScopedMotionProjection(b *testing.B, movers int) {
 			rows := make([]authority.Record, total)
 			ids := make([]foundation.EntityID, total)
 			for i := range rows {
-				ids[i] = foundation.EntityID(i + 1)
+				ids[i] = foundation.EntityID(i*stride + 1)
 				rows[i] = template
 				rows[i].Authority.Entity, rows[i].State.ID = ids[i], ids[i]
 			}
 			if err := n.install(rows...); err != nil {
 				b.Fatal(err)
 			}
+			// Compare established publication paths after the first sparse patch.
+			rows[0].Revision, rows[0].State.Version, rows[0].State.ViewVersion = 2, 2, 2
+			if err := n.installWork(authority.WorkSnapshot{Records: rows, Indexed: ids, Revision: 2}); err != nil {
+				b.Fatal(err)
+			}
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := range b.N {
-				horizon := int64(i + 2)
+				horizon := int64(i + 3)
 				for j := range rows[:movers] {
 					rows[j].Revision = horizon
 					rows[j].State.Version++
@@ -211,7 +302,7 @@ func benchmarkInstallScopedMotionProjection(b *testing.B, movers int) {
 				}
 			}
 			b.StopTimer()
-			projected := n.projection.Load().replicas
+			projected := n.localSelectedReplicas(projectionRange(float64(b.N + 1)))
 			if len(projected) != total || projected[movers-1].View.Position.X != float64(b.N) ||
 				projected[movers].View.Position.X != 0 {
 				b.Fatal("projection failed to apply the movers and keep the static roster")

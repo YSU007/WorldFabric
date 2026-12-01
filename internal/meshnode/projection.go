@@ -28,7 +28,7 @@ type projectionPage struct {
 	replicas []ghost.Replica
 }
 
-// A sparse V5 publication copies only the occupied ID ranges being changed.
+// A paged publication copies only the occupied ID ranges being changed.
 const projectionIDsPerPage = 256
 
 func projectionPageNumber(id foundation.EntityID) uint64 {

@@ -17,7 +17,7 @@ const maxSparseProjectionRows = 2048
 func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot) (bool, error) {
 	records, indexed, horizon := snapshot.Records, snapshot.Indexed, snapshot.Revision
 	previous := n.projection.Load()
-	if previous == nil || len(previous.replicas) == 0 {
+	if previous == nil || (len(previous.replicas) == 0 && len(previous.pages) == 0) {
 		return false, nil
 	}
 	pending := make(map[foundation.EntityID]knownProjection)
@@ -74,18 +74,11 @@ func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot) (bool, e
 		}
 	}
 
-	count := len(previous.replicas)
 	var changes []mesh.ReplicaChange
 	for id, next := range pending {
 		prior := n.known[id].replica
 		if prior == next.replica {
 			continue
-		}
-		if prior == nil {
-			count++
-		}
-		if next.replica == nil {
-			count--
 		}
 		changes = append(changes, mesh.ReplicaChange{ID: id, Replica: next.replica})
 	}
@@ -104,7 +97,14 @@ func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot) (bool, e
 	}
 	n.scopeRevision = max(n.scopeRevision, horizon)
 	if len(changes) != 0 {
-		n.projection.Store(&publishedProjection{replicas: mergeProjection(previous.replicas, changes, count)})
+		pages := previous.pages
+		if pages == nil {
+			// Keep ordered appends and full publications on the flat
+			// representation until the first successful sparse change.
+			pages = makeProjectionPages(previous.replicas)
+		}
+		pages, _, _ = patchProjectionPages(pages, changes)
+		n.projection.Store(&publishedProjection{pages: pages})
 	}
 	return true, nil
 }
@@ -115,23 +115,4 @@ func retiredProjection(id foundation.EntityID, projection knownProjection, index
 	}
 	_, present := slices.BinarySearch(indexed, id)
 	return !present || projection.replica == nil
-}
-
-func mergeProjection(previous []ghost.Replica, changes []mesh.ReplicaChange, count int) []ghost.Replica {
-	next := make([]ghost.Replica, 0, count)
-	read := 0
-	for _, change := range changes {
-		start := read
-		for read < len(previous) && previous[read].View.ID < change.ID {
-			read++
-		}
-		next = append(next, previous[start:read]...)
-		if read < len(previous) && previous[read].View.ID == change.ID {
-			read++
-		}
-		if change.Replica != nil {
-			next = append(next, *change.Replica)
-		}
-	}
-	return append(next, previous[read:]...)
 }

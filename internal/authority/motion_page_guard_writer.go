@@ -346,13 +346,32 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 			writes = append(writes, authoritykv.Write{Key: page.baseGuard.Key, Data: []byte{1}})
 		}
 	}
-	revision, err := w.commitCompactTransactionForCluster(ctx, checks, writes, w.rosterAck, w.coldStops.clusterFor(pages))
+	cluster := w.coldStops.clusterFor(pages)
+	ackPages := w.confirmedPages
+	if ackPages != nil {
+		if cluster != 0 && cluster != ackPages.staged.cluster {
+			return nil, false, ackPages.index.stickyLineage.reject()
+		}
+		cluster = ackPages.staged.cluster
+	}
+	revision, err := w.commitCompactTransactionForCluster(ctx, checks, writes, w.rosterAck, cluster)
 	if err != nil {
+		if ackPages != nil && errors.Is(err, authoritykv.ErrResultUnknown) {
+			ackPages.invalid = true
+			ackPages.staged.pages = nil
+		}
 		if !errors.Is(err, authoritykv.ErrResultUnknown) &&
 			(errors.Is(err, ErrConflict) || errors.Is(err, ErrMotionLimit)) {
 			return nil, false, nil
 		}
 		return nil, false, err
+	}
+	if ackPages != nil {
+		for _, write := range writes {
+			if page, ok := pages[write.Key]; ok && page.moved {
+				ackPages.remember(write.Key, page.motionPageValue, revision, len(write.Data))
+			}
+		}
 	}
 	w.coldStops.advance(pages, revision)
 

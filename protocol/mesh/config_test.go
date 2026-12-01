@@ -769,6 +769,21 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := anchoredWatch.Layout(); err == nil {
 		t.Fatal("roster watch floor accepted without a stamped namespace")
 	}
+	ackPages := wide
+	ackPages.StickyMotionGuardReuse = true
+	ackPages.StickyMotionAckPageReuse = true
+	if _, err := ackPages.Layout(); err != nil {
+		t.Fatalf("acknowledged motion page reuse rejected the guarded stamp mode: %v", err)
+	}
+	ackPages.StickyMotionRosterStamp = false
+	if _, err := ackPages.Layout(); err == nil {
+		t.Fatal("acknowledged motion page reuse accepted without a stamped namespace")
+	}
+	ackPages.StickyMotionRosterStamp = true
+	ackPages.StickyMotionGuardReuse = false
+	if _, err := ackPages.Layout(); err == nil {
+		t.Fatal("acknowledged motion page reuse accepted without guarded bases")
+	}
 	wide.Standby = []Standby{{Cell: "cell", Node: "spare"}}
 	wide.MemberLeaseTTL = 3 * time.Second
 	if _, err := wide.Layout(); err != nil {

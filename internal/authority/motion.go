@@ -102,6 +102,7 @@ type MotionWriter struct {
 	compactRead        readWorkBatch
 	compactLineage     *stickyWorkLineage
 	compactGuardSample compactGuardSample
+	confirmedPages     *confirmedWorkPageWriter
 	coldStops          *coldVelocityStopSample
 	rosterAck          *rosterWriteCursor
 }

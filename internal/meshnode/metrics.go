@@ -150,6 +150,14 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		if n.config.StickyMotionGuardReuseRebase {
 			c.workTickSample.writeCompactGuardRebase(out)
 		}
+		if n.config.StickyMotionAckPageReuse {
+			const mode = "dwe_world_motion_ack_page_reuse_enabled"
+			fmt.Fprint(out, "# HELP "+mode+" Configured reuse of freshly proved acknowledged motion pages.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+			fmt.Fprintf(out, "# HELP dwe_world_motion_ack_page_reuse_pages_total Proved acknowledged motion pages used by Worker samples.\n# TYPE dwe_world_motion_ack_page_reuse_pages_total counter\ndwe_world_motion_ack_page_reuse_pages_total %d\n",
+				c.workTickSample.compactConfirmedPages.Load())
+			fmt.Fprintf(out, "# HELP dwe_world_motion_ack_page_reuse_bytes_total Encoded bytes omitted by accepted motion page proofs.\n# TYPE dwe_world_motion_ack_page_reuse_bytes_total counter\ndwe_world_motion_ack_page_reuse_bytes_total %d\n",
+				c.workTickSample.compactConfirmedBytes.Load())
+		}
 	}
 	if n.config.EventDeadlineWorkIndex {
 		c.deadlineIndex.writeMetrics(out)

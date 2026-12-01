@@ -36,6 +36,7 @@ type workTickSampleMetrics struct {
 	compactGuardAttempts, compactGuardRows, compactGuardMissRows, compactGuardFull atomic.Uint64
 	compactGuardRebasedRows                                                        atomic.Uint64
 	compactGuardStoppedRows                                                        atomic.Uint64
+	compactConfirmedPages, compactConfirmedBytes                                   atomic.Uint64
 
 	markerDepartureChecks, markerDeparturesProvedAbsent atomic.Uint64
 	markerWatchAttempts, markerWatchProofs              atomic.Uint64
@@ -75,6 +76,10 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 	m.requests.Add(uint64(stats.CanonicalRequests))
 	m.requestedKeys.Add(uint64(stats.CanonicalRequestedKeys))
 	m.values.Add(uint64(stats.CanonicalValues))
+	if stats.ConfirmedMotionPages != 0 {
+		m.compactConfirmedPages.Add(uint64(stats.ConfirmedMotionPages))
+		m.compactConfirmedBytes.Add(uint64(stats.ConfirmedMotionBytes))
+	}
 	if stats.CanonicalSettledStationaryRows != 0 {
 		m.canonicalSettledStationary.Add(uint64(stats.CanonicalSettledStationaryRows))
 	}

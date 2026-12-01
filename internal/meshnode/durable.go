@@ -632,6 +632,9 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 	if failures == nil && n.config.StickyMotionAckRosterStamp {
 		inventory.topology.PublishRosterAcknowledgements(writer)
 	}
+	if failures == nil && n.config.StickyMotionAckPageReuse {
+		writer.PublishConfirmedMotionPages()
+	}
 	keepVelocityProofs = failures == nil
 	endMotion(failures)
 	n.observePassStage(pass, tickStageMotionBatch, motionStart, failures)

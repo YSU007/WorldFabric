@@ -91,7 +91,7 @@ func (s *Store) compactGuardSampleKeys(base *eventWorkMarkers, prior *workCache,
 // retained base proved by the current guard. This keeps a page's write
 // witnesses from mixing the fused read and a later canonical read.
 func (s *Store) reuseCompactGuardBases(result *WorkSnapshot, exact []int, old, next *workCache,
-	values []authoritykv.Value, stopMarkers workMarkerRevisions, stats *WorkTickSampleStats,
+	values []authoritykv.Value, confirmed map[string]confirmedWorkPage, stopMarkers workMarkerRevisions, stats *WorkTickSampleStats,
 	stops *coldVelocityStopSample,
 ) ([]int, error) {
 	if len(exact) == 0 || len(values) == 0 || old == nil || old.compactGuardBases == nil ||
@@ -132,9 +132,17 @@ func (s *Store) reuseCompactGuardBases(result *WorkSnapshot, exact []int, old, n
 			continue
 		}
 		pageKey := pages.pageKey(cache.actor.Node, id)
-		page, err := pages.decodePageValue(pageKey, raw[pageKey], id)
-		if err != nil {
-			return nil, err
+		var page motionPageValue
+		if reuse, found := confirmed[pageKey]; found {
+			page = reuse.value
+			stats.ConfirmedMotionPages++
+			stats.ConfirmedMotionBytes += reuse.bytes
+		} else {
+			var err error
+			page, err = pages.decodePageValue(pageKey, raw[pageKey], id)
+			if err != nil {
+				return nil, err
+			}
 		}
 		page.baseGuard = authoritykv.Check{Key: guardKey, Revision: guard.Revision}
 		for _, index := range cohort {

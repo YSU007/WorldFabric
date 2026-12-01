@@ -31,6 +31,7 @@ type WorkTickTopology struct {
 	compactGuardReuse    bool
 	compactGuardRebase   bool
 	compactGuardSample   compactGuardSample
+	confirmedPages       *confirmedWorkPageWriter
 	coldStops            *coldVelocityStopSample
 	rosterAck            *rosterWriteCursor
 	scalarColdCell       foundation.CellID
@@ -94,6 +95,8 @@ type WorkTickSampleStats struct {
 	CompactGuardReuseStoppedRows int
 	CompactGuardReuseMissRows    int
 	CompactGuardReuseFullSamples int
+	ConfirmedMotionPages         int
+	ConfirmedMotionBytes         int
 
 	MarkerDepartureChecks        int
 	MarkerDeparturesProvedAbsent int
@@ -297,6 +300,14 @@ func (p *WorkTickTopology) Topology(ctx context.Context, withMotion bool) (Topol
 		if err == nil {
 			writer.compactGuardSample = p.compactGuardSample
 			writer.rosterAck = p.rosterAck
+			if p.confirmedPages != nil {
+				// A topology proof can produce independent writers. Staging a
+				// candidate never mutates the proof or another writer.
+				staging := *p.confirmedPages
+				staging.staged.member = writer.memberCheck.Revision
+				staging.staged.topology = writer.topologyCheck.Revision
+				writer.confirmedPages = &staging
+			}
 			if p.coldStops != nil && p.rosterAck != nil {
 				if _, scoped := p.store.motionPages.revisions.(authoritykv.ClusterRevisionStore); scoped {
 					writer.coldStops = p.coldStops.forWriter()

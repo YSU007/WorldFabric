@@ -9,6 +9,7 @@ import (
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
 )
 
 const workRosterStampStem = "work-roster-stamps/v1/"
@@ -58,7 +59,7 @@ func (s *Store) workRosterStampWrites(writes []authoritykv.Write) ([]authoritykv
 // write at a later linearizable read was at or before R. Stamp puts cover
 // marker refreshes and deletions as well as additions.
 func (w *WorkIndex) readWorkRosterStamp(ctx context.Context, read authoritykv.IdentifiedStore,
-	base *eventWorkMarkers, guards []string, stats *WorkTickSampleStats,
+	actor mesh.Identity, base *eventWorkMarkers, guards []string, stats *WorkTickSampleStats,
 ) (eventMarkerRead, error) {
 	s := w.store
 	if !s.stickyMotionRosterStamp || base == nil || base.rows == nil || base.clusterID == 0 {
@@ -73,7 +74,14 @@ func (w *WorkIndex) readWorkRosterStamp(ctx context.Context, read authoritykv.Id
 	}
 	stats.MarkerRosterStampAttempts++
 	started := time.Now()
-	exact, err := w.readStickyExactSnapshot(ctx, read, keys, base.revision)
+	var exact authoritykv.IdentifiedSnapshot
+	var pages map[string]confirmedWorkPage
+	var err error
+	if w.confirmMotionPages {
+		exact, pages, err = w.readRosterMotionPages(ctx, read, actor, base, keys)
+	} else {
+		exact, err = w.readStickyExactSnapshot(ctx, read, keys, base.revision)
+	}
 	stats.MarkerRead += time.Since(started)
 	result := eventMarkerRead{minimum: base.revision}
 	if errors.Is(err, authoritykv.ErrReadLimit) || errors.Is(err, authoritykv.ErrTransactionLimit) {
@@ -128,5 +136,6 @@ func (w *WorkIndex) readWorkRosterStamp(ctx context.Context, read authoritykv.Id
 	stats.MarkerRosterStampProofs++
 	result.proved, result.rows = true, base.rows
 	result.rosterStamped = true
+	result.confirmedPages = pages
 	return result, nil
 }

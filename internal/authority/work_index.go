@@ -98,6 +98,8 @@ type WorkIndex struct {
 	deadlineRevisioned bool
 	cacheRows          int
 	cached             atomic.Pointer[workCache]
+	confirmedPages     atomic.Pointer[confirmedWorkPages]
+	confirmMotionPages bool
 	motionHints        atomic.Pointer[motionHintBatch]
 	markerWatch        atomic.Pointer[eventMarkerWatch]
 	eventMarkers       atomic.Pointer[eventWorkMarkers]
@@ -246,7 +248,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 				prior = w.cached.Load()
 				guardKeys = s.compactGuardSampleKeys(stickyBase, prior, tickTopology.actor)
 			}
-			markerDelta, err = w.readWorkRosterStamp(ctx, identified, stickyBase, guardKeys, stats)
+			markerDelta, err = w.readWorkRosterStamp(ctx, identified, tickTopology.actor, stickyBase, guardKeys, stats)
 			rosterStamp = markerDelta.rosterStamp
 			if err == nil && !markerDelta.proved {
 				minimum = max(minimum, markerDelta.minimum)
@@ -429,7 +431,8 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		if w.coldStopProof && markerDelta.proved && clusterID != 0 {
 			stops = &coldVelocityStopSample{cluster: clusterID, revision: markerDelta.snapshot.Revision}
 		}
-		exact, err = s.reuseCompactGuardBases(&result, exact, old, next, markerDelta.guardValues, stopMarkers, stats, stops)
+		exact, err = s.reuseCompactGuardBases(&result, exact, old, next, markerDelta.guardValues, markerDelta.confirmedPages,
+			stopMarkers, stats, stops)
 		if stops != nil && len(stops.rows) != 0 {
 			tickTopology.coldStops = stops
 		}
@@ -535,6 +538,11 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	if clusterID != 0 {
 		tickTopology.stickyLineage = &w.stickyLineage
+		if w.confirmMotionPages && tickTopology.compactGuardReuse {
+			tickTopology.confirmedPages = &confirmedWorkPageWriter{index: w, sample: revision, staged: confirmedWorkPages{
+				actor: tickTopology.actor, cluster: clusterID,
+			}}
+		}
 	}
 	if stats != nil && next != nil && next.timerProofs {
 		for _, i := range exact {

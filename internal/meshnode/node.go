@@ -154,7 +154,13 @@ func NewWithAuthorityClientTLS(ctx context.Context, config mesh.Config, id found
 	if client == nil {
 		client = mesh.NewHTTPClient()
 	}
+	if config.EtcdNativeKV && authorityTLS == nil && authorityClient != nil {
+		if transport, ok := authorityClient.Transport.(*http.Transport); ok {
+			authorityTLS = transport.TLSClientConfig
+		}
+	}
 	if authorityClient == nil {
+		// Shared HTTP transport settings do not imply an authority-only TLS policy.
 		authorityClient = client
 	}
 	var kv *authoritykv.Etcd
@@ -167,11 +173,6 @@ func NewWithAuthorityClientTLS(ctx context.Context, config mesh.Config, id found
 			return nil, err
 		}
 		if config.EtcdNativeKV {
-			if authorityTLS == nil {
-				if transport, ok := authorityClient.Transport.(*http.Transport); ok {
-					authorityTLS = transport.TLSClientConfig
-				}
-			}
 			if err := kv.EnableNativeKV(authorityTLS); err != nil {
 				return nil, err
 			}

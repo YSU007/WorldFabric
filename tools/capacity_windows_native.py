@@ -87,7 +87,6 @@ def plan(mode, output):
     elif mode == "formal-10k":
         settings.mmo_movers = settings.mmo_observers = 10_000
         settings.mmo_sampled_page_guard_budget = True
-        settings.mmo_cold_stop_proof = True
     name, arm = next(iter(scaling.make_plan(settings, offers)["arms"].items()))
     argv = arm["argv"]
     argv[argv.index("--output") + 1] = str(output / name / "capacity")

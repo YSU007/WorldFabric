@@ -50,3 +50,9 @@ Windows NTFS 原生运行沿用候选 `3075f41` 的固定发压。对照 Linux �
 本轮同时采集系统物理磁盘原始计数。正式窗口内有 117 个完整样本，读取失败为零。使用 Microsoft 的平均计时计数公式计算每分钟 I/O，处理一次实际 32 位写入计数回卷。源数据为整个测试物理盘的计数。 [原始计数类型](https://learn.microsoft.com/en-us/previous-versions/aa394308(v=vs.85)) · [计算方式](https://learn.microsoft.com/en-us/windows/win32/perfctrs/calculating-counter-values)
 
 两个正式组均使用单台 Windows 物理宿主。首轮的共享存储停顿和复跑结果分别保留。独立物理故障域的整机退出需要单独验收。
+
+## WAL 和后端分盘
+
+此前两个 Windows 正式窗口的 WAL 与后端共享 C 盘。分盘工具试验将三个 etcd 投票成员的后端置于 I 盘，WAL 仍写入 C 盘。Windows 存储映射显示两者是编号分别为 0 和 3 的独立 NVMe 设备，均使用 NTFS。试验前后核对各成员实际数据库和 WAL 文件所在设备，并验证测试存储根目录已回收。仍启用同步写入。
+
+分盘冒烟使用两个 Worker 和 128 个实体，完成 15 秒内全部三轮，输入和观察各 48 次。应用和 Tick 错误均为零，最慢 Worker 为 19.935540 Hz。正式核验与原始 Tick、轮次及文件布局独立复算一致，已用两种方式验证。分盘工具为 `c2c826a`，引擎二进制沿用 `3075f41`。 [分盘冒烟摘要](phase-9-windows-native-mmo-split-smoke.json)

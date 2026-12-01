@@ -1,0 +1,118 @@
+{
+  "fixture": "single-native-windows-amd64-ntfs-backend-i-wal-c",
+  "tool_commit": "c2c826af5fdee82aa96d6c03ea731c476b7dc15d",
+  "build_commit": "3075f41c2a55ff8ecba3bd097628f90b18744fa8",
+  "binary_sha256": {
+    "worldd": "8491e27695c3fd67d3e1a9cfc21ea86354b1f2d938babfe84a32e1952b295f23",
+    "bot": "c26396b5092af0f8576e0651d137469def96185f2dd17a0246cf3a94f046863e",
+    "etcd": "d930529bebc482e46c5f576afce143c729592b5e6cc7a35dc1699f3b8a2e7f51"
+  },
+  "placement": {
+    "backend": "I:",
+    "wal": "C:",
+    "physical_disks": {
+      "I:": {
+        "filesystem": "NTFS",
+        "bus": "NVMe",
+        "disk_number": 0,
+        "partition_number": 1,
+        "read_only": false
+      },
+      "C:": {
+        "filesystem": "NTFS",
+        "bus": "NVMe",
+        "disk_number": 3,
+        "partition_number": 3,
+        "read_only": false
+      }
+    },
+    "files_checked_before_and_after": {
+      "capacity-0": {
+        "backend_device": 12033194561619524095,
+        "backend_size": 1048576,
+        "wal_device": 5924603070165744763,
+        "wal_file_count": 1
+      },
+      "capacity-1": {
+        "backend_device": 12033194561619524095,
+        "backend_size": 1048576,
+        "wal_device": 5924603070165744763,
+        "wal_file_count": 1
+      },
+      "capacity-2": {
+        "backend_device": 12033194561619524095,
+        "backend_size": 1048576,
+        "wal_device": 5924603070165744763,
+        "wal_file_count": 1
+      }
+    }
+  },
+  "cleanup": {
+    "removed_paths": 3,
+    "report_sha256": "220baab84562e58b53b1039c9b7496201bc3a9ff0f24eda2fd741497d52f2979"
+  },
+  "entities": 128,
+  "independent_recomputation": {
+    "mode": "smoke",
+    "passed": true,
+    "issues": [],
+    "build_commit": "3075f41c2a55ff8ecba3bd097628f90b18744fa8",
+    "nodes": 2,
+    "voters": 3,
+    "schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 15000000000,
+      "rounds_requested": 3,
+      "rounds_completed": 3,
+      "started": 3,
+      "missed": 0,
+      "interrupted": 0,
+      "overran_slot": 0,
+      "max_start_lag_ns": 527900,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [],
+      "expected_input_attempts": 48,
+      "input_attempts": 48
+    },
+    "operations": {
+      "input": {
+        "attempts": 48,
+        "errors": 0
+      },
+      "observation_frame": {
+        "attempts": 3,
+        "errors": 0
+      },
+      "observe": {
+        "attempts": 48,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 3,
+        "errors": 0
+      }
+    },
+    "tick_failures": 0,
+    "workers": {
+      "node-0": {
+        "success_hz": "19.93553969113732277751723040",
+        "failures": 0,
+        "samples": 57
+      },
+      "node-1": {
+        "success_hz": "19.99421745468796867822866521",
+        "failures": 0,
+        "samples": 57
+      }
+    },
+    "min_worker_hz": "19.93553969113732277751723040",
+    "raw_sha256": {
+      "report.json": "bf8337e4df8d704d9aed519a5aa4e9445cdaa68da1949b7d508f5fb7c777d368",
+      "worker-ticks.jsonl": "000d2b32d7de8645f78ff314e38eb9a0fcb28f59df81df6fcbc60c9a2b5f17b6",
+      "etcd-layout.json": "f62a16a53258da50ec8fd3b1d52fe8abc5de539bc688286bf2aad7c4323a803b",
+      "bot-schedule.json": "4ae366a0323840f4886250b6326b18c3b2fedd6bf0d983bc3185bf819f78fd5c",
+      "resource-samples.jsonl": "47735dce3a5aa3d8c53134b0a2a3c9fa7148fead1bc8c744d719dc7585ab3ea8",
+      "verified-smoke.json": "adf1cc77b6146a83e482ed88a48cb31122c673def22bb0e6383f2675287261f9"
+    }
+  }
+}

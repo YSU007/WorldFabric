@@ -1810,5 +1810,384 @@
         }
       }
     }
+  },
+  "mmo_nocow": {
+    "build": {
+      "commit": "3075f41c2a55ff8ecba3bd097628f90b18744fa8",
+      "sha256": {
+        "worldd": "89cb32a41b066491fda0bd5909897fdf4ff4c2b71a55a45a1383e3f8ac57cd47",
+        "bot": "0d060c6b49ca7016307a5dfbe9bd9978e51a3084a4fb69a44d11e145f9d4f1a6",
+        "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+      },
+      "gomaxprocs": 4,
+      "fixture_goarch": "arm64",
+      "versions": {
+        "go": "go version go1.27.1 darwin/arm64",
+        "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+      },
+      "images": {
+        "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+        "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+        "ids": {
+          "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+          "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+        }
+      },
+      "capacity_tool_overlay": {
+        "path": "tools/capacity.py",
+        "source_sha256": "3eeb9dc8e01ba46437f8d433d58474428a5c1df092c498725128c9a8f5811923",
+        "sha256": "5c3cfd3d26d4987d107bc6f21f4d669763fac7330634ac25a743b5228875d138"
+      }
+    },
+    "tool_commit": "83b6832f7b117688d9d72af5ceca5dd57c8eabd1",
+    "control_same_binary_and_offer": true,
+    "volumes_cleaned": true,
+    "passed": false,
+    "issues": [
+      "1 unstarted and 1 interrupted of 120 rounds",
+      "55 of 119 rounds overran their assigned slots",
+      "maximum start lag 21766399977 ns exceeds 250 ms",
+      "recorded 591307 MMO inputs, expected 600000",
+      "rounds_completed differs from planned offer",
+      "operation counts differ from complete fixed-offer rounds",
+      "unexpected application or setup errors",
+      "node-0 failed the local cadence gate",
+      "node-1 failed the local cadence gate",
+      "node-2 failed the local cadence gate",
+      "node-3 failed the local cadence gate",
+      "node-4 failed the local cadence gate",
+      "node-5 failed the local cadence gate",
+      "node-6 failed the local cadence gate",
+      "node-7 failed the local cadence gate",
+      "capacity driver reported a failed gate or a nonzero exit"
+    ],
+    "schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 600000000000,
+      "rounds_requested": 120,
+      "rounds_completed": 118,
+      "started": 119,
+      "missed": 1,
+      "interrupted": 1,
+      "overran_slot": 55,
+      "max_start_lag_ns": 21766399977,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [
+        "1 unstarted and 1 interrupted of 120 rounds",
+        "55 of 119 rounds overran their assigned slots",
+        "maximum start lag 21766399977 ns exceeds 250 ms",
+        "recorded 591307 MMO inputs, expected 600000"
+      ],
+      "expected_input_attempts": 600000,
+      "input_attempts": 591307
+    },
+    "operations": {
+      "input": {
+        "attempts": 591307,
+        "errors": 256
+      },
+      "observation_frame": {
+        "attempts": 118,
+        "errors": 0
+      },
+      "observe": {
+        "attempts": 590000,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 118,
+        "errors": 0
+      }
+    },
+    "worker_cadence": {
+      "node-0": {
+        "success_hz": "13.83371562724205076880787888",
+        "failures": 0,
+        "covered_ns": 599694270400
+      },
+      "node-1": {
+        "success_hz": "14.99257213531418592389176080",
+        "failures": 0,
+        "covered_ns": 599696964527
+      },
+      "node-2": {
+        "success_hz": "15.08757931786556452656485364",
+        "failures": 0,
+        "covered_ns": 599698587121
+      },
+      "node-3": {
+        "success_hz": "15.18592661552024250281730081",
+        "failures": 0,
+        "covered_ns": 599699987401
+      },
+      "node-4": {
+        "success_hz": "15.48104976214106133866567158",
+        "failures": 0,
+        "covered_ns": 599700933893
+      },
+      "node-5": {
+        "success_hz": "15.36596251264388244112215840",
+        "failures": 0,
+        "covered_ns": 599702100823
+      },
+      "node-6": {
+        "success_hz": "15.46432518948509840425223360",
+        "failures": 0,
+        "covered_ns": 599702857148
+      },
+      "node-7": {
+        "success_hz": "13.62506792725318449555429121",
+        "failures": 0,
+        "covered_ns": 599703432205
+      }
+    },
+    "slowest_worker": "node-7",
+    "slowest_worker_hz": "13.62506792725318449555429121",
+    "tick_failures": 0,
+    "fixture_file_flags": {
+      "roots": {
+        "/bench-data": "---------------C----",
+        "/bench-wal": "---------------C----"
+      },
+      "members": {
+        "capacity-0": {
+          "/bench-data/dwe-capacity-cfp_efgf/capacity-0": "---------------C----",
+          "/bench-data/dwe-capacity-cfp_efgf/capacity-0/member/snap": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-0": "---------------C----",
+          "/bench-data/dwe-capacity-cfp_efgf/capacity-0/member/snap/db": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-0/0000000000000022-0000000000029275.wal": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-0/0000000000000023-0000000000029a1a.wal": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-0/0000000000000024-000000000002a221.wal": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-0/0000000000000025-000000000002aa3a.wal": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-0/0000000000000026-000000000002b225.wal": "---------------C----"
+        },
+        "capacity-1": {
+          "/bench-data/dwe-capacity-cfp_efgf/capacity-1": "---------------C----",
+          "/bench-data/dwe-capacity-cfp_efgf/capacity-1/member/snap": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-1": "---------------C----",
+          "/bench-data/dwe-capacity-cfp_efgf/capacity-1/member/snap/db": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-1/0000000000000022-0000000000029274.wal": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-1/0000000000000023-0000000000029a1a.wal": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-1/0000000000000024-000000000002a222.wal": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-1/0000000000000025-000000000002aa3a.wal": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-1/0000000000000026-000000000002b228.wal": "---------------C----"
+        },
+        "capacity-2": {
+          "/bench-data/dwe-capacity-cfp_efgf/capacity-2": "---------------C----",
+          "/bench-data/dwe-capacity-cfp_efgf/capacity-2/member/snap": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-2": "---------------C----",
+          "/bench-data/dwe-capacity-cfp_efgf/capacity-2/member/snap/db": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-2/0000000000000022-000000000002926f.wal": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-2/0000000000000023-0000000000029a11.wal": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-2/0000000000000024-000000000002a219.wal": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-2/0000000000000025-000000000002aa33.wal": "---------------C----",
+          "/bench-wal/dwe-capacity-wal-dc8pokbo/capacity-2/0000000000000026-000000000002b21f.wal": "---------------C----"
+        }
+      }
+    },
+    "raw_sha256": {
+      "report.json": "fbc748437b665e08a5ac87941003d5da488dfa9c9b725c6da93a796b0f835ceb",
+      "bot-schedule.json": "93436a70337f20efd56e7c610bd92abcf7c96c262fb3e166839879f2bd54c0d6",
+      "worker-ticks.jsonl": "0c815b88b8aba831d83acc03df8cf9137afda19e1f02b4c80cca07272b7fbee8",
+      "resource-samples.jsonl": "5e0a383655594aa7b9f049afb5ab5d672954b86bd883eac13ac83c850c1ebecb",
+      "nocow-files-after.json": "c2e1fb9221c8543ee63392b24f2515fc4e27a9eef8a9dc02bab7c1d5d7dae28c"
+    },
+    "plan_arms_sha256": "3c6d0defc6594f1fd771b5bb5687b6428c75afdabc4ec3a1ef3593f18199b862",
+    "setup": {
+      "attempts": 100001,
+      "errors": 0,
+      "elapsed_ns": 602352279607
+    },
+    "storage_by_minute": [
+      {
+        "minute": 1,
+        "leader": "capacity-2",
+        "min_worker_hz": "19.69490493943898449027320666",
+        "backend_commit_p99_bucket_seconds": [
+          "0.032",
+          "0.064"
+        ],
+        "wal_fsync_p99_bucket_seconds": [
+          "0.008",
+          "0.016"
+        ]
+      },
+      {
+        "minute": 2,
+        "leader": "capacity-2",
+        "min_worker_hz": "17.47261270380595045742075806",
+        "backend_commit_p99_bucket_seconds": [
+          "0.064",
+          "0.128"
+        ],
+        "wal_fsync_p99_bucket_seconds": [
+          "0.016",
+          "0.032"
+        ]
+      },
+      {
+        "minute": 3,
+        "leader": "capacity-2",
+        "min_worker_hz": "17.99681046181069534306152265",
+        "backend_commit_p99_bucket_seconds": [
+          "0.032",
+          "0.064"
+        ],
+        "wal_fsync_p99_bucket_seconds": [
+          "0.008",
+          "0.016"
+        ]
+      },
+      {
+        "minute": 4,
+        "leader": "capacity-2",
+        "min_worker_hz": "16.82593738503253869985518728",
+        "backend_commit_p99_bucket_seconds": [
+          "0.032",
+          "0.064"
+        ],
+        "wal_fsync_p99_bucket_seconds": [
+          "0.008",
+          "0.016"
+        ]
+      },
+      {
+        "minute": 5,
+        "leader": "capacity-2",
+        "min_worker_hz": "15.74916756649466998024905475",
+        "backend_commit_p99_bucket_seconds": [
+          "0.032",
+          "0.064"
+        ],
+        "wal_fsync_p99_bucket_seconds": [
+          "0.016",
+          "0.032"
+        ]
+      },
+      {
+        "minute": 6,
+        "leader": "capacity-2",
+        "min_worker_hz": "6.642157679038314807918958668",
+        "backend_commit_p99_bucket_seconds": [
+          "0.128",
+          "0.256"
+        ],
+        "wal_fsync_p99_bucket_seconds": [
+          "0.032",
+          "0.064"
+        ]
+      },
+      {
+        "minute": 7,
+        "leader": "capacity-2",
+        "min_worker_hz": "11.42025085349706503489032813",
+        "backend_commit_p99_bucket_seconds": [
+          "0.032",
+          "0.064"
+        ],
+        "wal_fsync_p99_bucket_seconds": [
+          "0.016",
+          "0.032"
+        ]
+      },
+      {
+        "minute": 8,
+        "leader": "capacity-2",
+        "min_worker_hz": "10.64156973273455663196628892",
+        "backend_commit_p99_bucket_seconds": [
+          "0.032",
+          "0.064"
+        ],
+        "wal_fsync_p99_bucket_seconds": [
+          "0.016",
+          "0.032"
+        ]
+      },
+      {
+        "minute": 9,
+        "leader": "capacity-2",
+        "min_worker_hz": "11.01152866907194127478573385",
+        "backend_commit_p99_bucket_seconds": [
+          "0.032",
+          "0.064"
+        ],
+        "wal_fsync_p99_bucket_seconds": [
+          "0.016",
+          "0.032"
+        ]
+      },
+      {
+        "minute": 10,
+        "leader": "capacity-2",
+        "min_worker_hz": "8.629460142746188354912129034",
+        "backend_commit_p99_bucket_seconds": [
+          "0.064",
+          "0.128"
+        ],
+        "wal_fsync_p99_bucket_seconds": [
+          "0.016",
+          "0.032"
+        ]
+      }
+    ],
+    "driver_argv": [
+      "run",
+      "--source",
+      "{source}",
+      "--etcd",
+      "{etcd}",
+      "--output",
+      "{output}",
+      "--profiles",
+      "mmo",
+      "--workers",
+      "8",
+      "--tick-hz",
+      "20",
+      "--mmo-seconds",
+      "600",
+      "--mmo-setup-budget-seconds",
+      "2400",
+      "--mmo-distribution",
+      "walk",
+      "--mmo-entities",
+      "100000",
+      "--mmo-movers",
+      "5000",
+      "--mmo-observers",
+      "5000",
+      "--mmo-parallelism",
+      "256",
+      "--mmo-motion-storage",
+      "guarded-v2",
+      "--mmo-marker-watch",
+      "--mmo-work-cache-rows",
+      "16384",
+      "--mmo-large-page-guard-batch",
+      "--mmo-sparse-projection",
+      "--mmo-wide-pages",
+      "--mmo-scalar-cold-inventory",
+      "--mmo-roster-stamp",
+      "--mmo-roster-watch-floor",
+      "--mmo-leader-write",
+      "--mmo-ack-roster-stamp",
+      "--mmo-sharded-cold-roster",
+      "--mmo-compact-velocity-receipts",
+      "--mmo-lossless-motion-pages",
+      "--mmo-cold-velocity-batch",
+      "--mmo-cold-guard-rebase",
+      "--mmo-guarded-stop-batch",
+      "--mmo-guarded-overlay-prune",
+      "--mmo-guarded-velocity-precheck",
+      "--mmo-guarded-velocity-plan-reuse",
+      "--mmo-tick-velocity-limit",
+      "28",
+      "--mmo-worker-tick-catchup",
+      "--etcd-compaction-batch-limit",
+      "1500",
+      "--btrfs-nocow"
+    ],
+    "driver": "capacity_scaling.py",
+    "independent_recomputation": true
   }
 }

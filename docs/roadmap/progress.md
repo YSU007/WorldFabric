@@ -2583,3 +2583,16 @@
 | Known Limitations | 两组测试均在一台物理 Mac。Windows Ubuntu 来宾连接尚未恢复。 |
 | Risks | MMO 后半程存储提交长尾增加，后续需要同构建、等供给介质对照。 |
 | Next Phase | 保持原门槛完成存储对照和同源联合验收。 |
+
+### Phase 9 · 同构建 NOCOW 对照
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 同一候选的普通卷和 NOCOW 卷均完成十分钟观测。 |
+| Code Changes | 独立工具记录实际数据库和 WAL 文件属性，主线归档控制和处理两组证据。 |
+| Architecture Decisions | 保持原固定供给、三投票同步和运行时二进制。 |
+| Test Results | 工具 151 项定向测试通过，验收器确认三个成员实际文件属性。 |
+| Benchmark Results | NOCOW 组完成 118/120 轮，55 轮超出时隙，最慢 13.625068 Hz。已用两种方式验证。 [对照](../benchmark/phase-9-composed-mmo-slg.md#同一-mmo-构建的-btrfs-nocow-对照) |
+| Known Limitations | 单物理宿主，两组各运行一次且 Leader 不同。 |
+| Risks | 后端提交及输入尾延迟仍影响固定时隙。 |
+| Next Phase | 在普通卷隔离 etcd 后端批量提交间隔，保留原压缩批次和供给。 |

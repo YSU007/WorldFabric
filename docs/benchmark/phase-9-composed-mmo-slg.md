@@ -19,6 +19,17 @@ MMO 输入和观察各 600,000 次，共完成 120 次共享观察帧。五个 W
 
 MMO 的同一个 etcd Leader 在第 1 至第 10 分钟，后端提交 P99 从 16–32 ms 桶升至 64–128 ms 桶。最慢的 `node-7` 在这两分钟内，工作索引采样均值从 7.270 ms 增至 25.633 ms，运动批次从 12.259 ms 增至 34.713 ms，投影发布从 2.504 ms 增至 4.654 ms。两个场景各运行一次，且窗口和存储负载不同。候选分支保留用于下一轮存储对照。 [整窗与分钟差分](phase-9-composed-mmo-slg.json)
 
+## 同一 MMO 构建的 Btrfs NOCOW 对照
+
+工具 `83b6832` 使用同一候选的 `worldd`、`bot` 和 etcd，维持相同三投票、WAL 同步、压缩参数、发压量及验收门槛。两个新卷使用 NOCOW。预检覆盖卷根和探针文件。etcd 停止后核验三个投票成员的实际数据库及全部仍存在的 WAL 文件，均带 `C` 标记。两个试验卷已回收。 [文件属性、原始摘要及工具参数](phase-9-composed-mmo-slg.json)
+
+| 介质 | 完成轮次 | 输入次数及错误 | 观察次数及错误 | Tick 错误 | 最慢 Worker | 超时隙 | 最大起始延迟 |
+|---|---:|---|---|---:|---:|---:|---:|
+| 普通 Btrfs | 120/120 | 600,000 / 0 | 600,000 / 0 | 0 | 16.719725 Hz | 6 | 379.271944 ms |
+| Btrfs NOCOW | 118/120 | 591,307 / 256 | 590,000 / 0 | 0 | 13.625068 Hz | 55 | 21,766.399977 ms |
+
+NOCOW 组的建档和发现耗时 602.352279607 s，错误为零。第六分钟最慢 Worker 为 6.642158 Hz，Leader 后端提交 P99 落在 128–256 ms 桶。两个试验按序运行各一次，实际 Leader 分别为 `capacity-1` 和 `capacity-2`。本轮未通过，使用普通卷作为下一个单变量对照。所有轮次、请求和 Tick 速率已用两种方式验证。
+
 ## 复现
 
 使用候选提交的干净检出作为 `dwe_src`。指定 Linux arm64 etcd 3.7.1 路径 `dwe_etcd`、独立的空输出目标 `dwe_out` 和本报告随附的 JSON 路径 `dwe_evidence`。将 `dwe_profile` 设为 `mmo` 或 `slg`。驱动结束后复跑该场景的核验器，两个退出状态只要有一个非零就保留失败。
@@ -43,7 +54,7 @@ raise SystemExit(driver_exit or verify_exit)
 PYTHON
 ```
 
-MMO 驱动执行矩阵核验并记录 `matrix-verified.json`。SLG 驱动生成原始记录。用同一候选检出的 `verify_slg_capacity.py` 核验标准规模、部队并行度和与发压一致的 V5 选项。原始容量命令和门槛结果在报告 JSON 中保留。
+MMO 驱动执行矩阵核验并记录 `matrix-verified.json`。SLG 驱动生成原始记录。用同一候选检出的 `verify_slg_capacity.py` 核验标准规模、部队并行度和与发压一致的 V5 选项。原始容量命令和门槛结果在报告 JSON 中保留。 NOCOW 组使用 `research/scaling-persistent-nocow` 的独立工具检出执行 JSON 的 `mmo_nocow.driver_argv`，保持构建来源为 `3075f41`。
 
 ## Windows 来宾连接
 

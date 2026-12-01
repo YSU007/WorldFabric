@@ -8,9 +8,9 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
-// The same byte cap still bounds retained physical bases. A larger row cap
-// lets a Worker with several hundred small movers retain complete cohorts.
-const maxCompactGuardBases = 1024
+// The byte cap still applies. This row bound lets a Worker retain complete
+// guarded cohorts when its small moving records exceed 1,024 rows.
+const maxCompactGuardBases = 2048
 
 // compactGuardBases retains immutable physical bases alongside the guard
 // revision read in the same transaction. It never retains page contents.

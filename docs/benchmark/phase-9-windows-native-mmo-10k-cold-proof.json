@@ -1,0 +1,318 @@
+{
+  "fixture": "single-native-windows-amd64-ntfs-backend-i-wal-c",
+  "tool_commit": "5d36cb63ee3998936a41ffc20c8ea6d47f0f079e",
+  "build_comparison": {
+    "same_normalized_capacity_command_except_declared_feature": true,
+    "declared_feature": "--sticky-motion-cold-stop-proof",
+    "normalized_argv_sha256": "2760802f8120ef6250d4582b9d4a4b64d82232171e0e7efc4fb6a7361c3b5033",
+    "old_build_commit": "bd993cc3a25e6c39f7fd600761e58a656436285c",
+    "new_build_commit": "fec3fb7533179f7cddeeb256045b254d5457220e",
+    "old_binary_sha256": {
+      "worldd": "f491a34bd6a0ceeac710394070e3cc9eeeb5eb4714c7268c7d8abe38a5474b44",
+      "bot": "9b87003974573ea062e2eb51776e0d479326185ad7014b1d130d84ebd746a999",
+      "etcd": "d930529bebc482e46c5f576afce143c729592b5e6cc7a35dc1699f3b8a2e7f51"
+    },
+    "new_binary_sha256": {
+      "worldd": "0a9b701f2ba0dafaac021eea0f327ae6f748e02c3d649f8f015ab2e889b4a81b",
+      "bot": "4a260afda0cd7c2960270345447b25ba1e1b706468bbc988a3edc835c12f153b",
+      "etcd": "d930529bebc482e46c5f576afce143c729592b5e6cc7a35dc1699f3b8a2e7f51"
+    },
+    "backend_volume": "I:",
+    "wal_volume": "C:",
+    "same_etcd_binary": true
+  },
+  "cold_proof": {
+    "workers": {
+      "node-0": {
+        "cold_attempts": 2764,
+        "eligible": 13,
+        "confirmed": 13,
+        "fallback": 0
+      },
+      "node-1": {
+        "cold_attempts": 1192,
+        "eligible": 7,
+        "confirmed": 7,
+        "fallback": 0
+      },
+      "node-2": {
+        "cold_attempts": 859,
+        "eligible": 5,
+        "confirmed": 5,
+        "fallback": 0
+      },
+      "node-3": {
+        "cold_attempts": 885,
+        "eligible": 3,
+        "confirmed": 3,
+        "fallback": 0
+      },
+      "node-4": {
+        "cold_attempts": 1085,
+        "eligible": 4,
+        "confirmed": 4,
+        "fallback": 0
+      },
+      "node-5": {
+        "cold_attempts": 934,
+        "eligible": 5,
+        "confirmed": 5,
+        "fallback": 0
+      },
+      "node-6": {
+        "cold_attempts": 833,
+        "eligible": 1,
+        "confirmed": 1,
+        "fallback": 0
+      },
+      "node-7": {
+        "cold_attempts": 2795,
+        "eligible": 13,
+        "confirmed": 13,
+        "fallback": 0
+      }
+    },
+    "total": {
+      "cold_attempts": 11347,
+      "eligible": 51,
+      "confirmed": 51,
+      "fallback": 0
+    },
+    "percent_confirmed": "0.4494580065215475456067683088"
+  },
+  "independent_recomputation": {
+    "mode": "formal-10k",
+    "passed": false,
+    "issues": [
+      "42 unstarted and 1 interrupted of 120 rounds",
+      "78 of 78 rounds overran their assigned slots",
+      "maximum start lag 207973462100 ns exceeds 250 ms",
+      "recorded 780000 MMO inputs, expected 1200000",
+      "rounds_completed differs from planned offer",
+      "operation counts differ from complete fixed-offer rounds",
+      "unexpected application or setup errors",
+      "node-0 failed the local cadence gate",
+      "node-1 failed the local cadence gate",
+      "node-2 failed the local cadence gate",
+      "node-3 failed the local cadence gate",
+      "node-4 failed the local cadence gate",
+      "node-5 failed the local cadence gate",
+      "node-6 failed the local cadence gate",
+      "node-7 failed the local cadence gate",
+      "capacity driver reported a failed gate or a nonzero exit"
+    ],
+    "build_commit": "fec3fb7533179f7cddeeb256045b254d5457220e",
+    "nodes": 8,
+    "voters": 3,
+    "schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 600000000000,
+      "rounds_requested": 120,
+      "rounds_completed": 77,
+      "started": 78,
+      "missed": 42,
+      "interrupted": 1,
+      "overran_slot": 78,
+      "max_start_lag_ns": 207973462100,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [
+        "42 unstarted and 1 interrupted of 120 rounds",
+        "78 of 78 rounds overran their assigned slots",
+        "maximum start lag 207973462100 ns exceeds 250 ms",
+        "recorded 780000 MMO inputs, expected 1200000"
+      ],
+      "expected_input_attempts": 1200000,
+      "input_attempts": 780000
+    },
+    "operations": {
+      "input": {
+        "attempts": 780000,
+        "errors": 0
+      },
+      "observation_frame": {
+        "attempts": 78,
+        "errors": 1
+      },
+      "observe": {
+        "attempts": 770000,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 78,
+        "errors": 0
+      }
+    },
+    "tick_failures": 0,
+    "workers": {
+      "node-0": {
+        "success_hz": "12.31824212437240844478544219",
+        "failures": 0,
+        "samples": 2292
+      },
+      "node-1": {
+        "success_hz": "13.89208375255751742724459149",
+        "failures": 0,
+        "samples": 2292
+      },
+      "node-2": {
+        "success_hz": "14.21729369200120692053221160",
+        "failures": 0,
+        "samples": 2292
+      },
+      "node-3": {
+        "success_hz": "14.20090133165765453997271837",
+        "failures": 0,
+        "samples": 2292
+      },
+      "node-4": {
+        "success_hz": "14.10615814853156847212470989",
+        "failures": 0,
+        "samples": 2292
+      },
+      "node-5": {
+        "success_hz": "14.21237584583390751251134202",
+        "failures": 0,
+        "samples": 2291
+      },
+      "node-6": {
+        "success_hz": "14.20566993551124223608849501",
+        "failures": 0,
+        "samples": 2291
+      },
+      "node-7": {
+        "success_hz": "12.39747372002893444606868437",
+        "failures": 0,
+        "samples": 2291
+      }
+    },
+    "min_worker_hz": "12.31824212437240844478544219",
+    "raw_sha256": {
+      "report.json": "c8255aed1194f61dc283864fe161dd2ec3419efd35810bcabbc996f033760682",
+      "worker-ticks.jsonl": "60d5efa9cb138bab3ef4bf28bc341d3b52f3783c7c83862b8419e20675ab1cb0",
+      "etcd-layout.json": "57fc2b3a768dbe0ca4ff908b874149824e665c10a9d8b96e7203fb2719477491",
+      "bot-schedule.json": "b68799b82d60587ab82d8b802d5329208e2c4fdd0aa3fc1219baf6e1717260e6",
+      "resource-samples.jsonl": "510109419eeb592c2205299e9a9fd48c8b1b53f38eaa1b339156d1a761c7524c",
+      "verified-formal-10k.json": "7ff23570d0f3bd9a699a28049be9c31460910647ff790f898b4352a13568ec0f"
+    }
+  },
+  "setup_monotonic_ns": 1291769486100,
+  "mmo_phase_latency_ns": {
+    "input": {
+      "p50": 5624665400,
+      "p95": 7560455800,
+      "p99": 8222168700,
+      "p99_9": 8222168700,
+      "max": 8222168700
+    },
+    "observe": {
+      "p50": 1852152600,
+      "p95": 2157401800,
+      "p99": 3236383700,
+      "p99_9": 3236383700,
+      "max": 3236383700
+    }
+  },
+  "resource_cpu_cores": {
+    "bot": {
+      "average_cores": "0.6195126912338955068181740810",
+      "max_interval_cores": "1.140767877348557781531405998",
+      "max_rss_bytes": 258785280,
+      "samples": 292
+    },
+    "capacity-0": {
+      "average_cores": "0.5612815286818016768148971127",
+      "max_interval_cores": "1.389732381346502257144099288",
+      "max_rss_bytes": 2639613952,
+      "samples": 292
+    },
+    "capacity-1": {
+      "average_cores": "2.221770951281010258617628105",
+      "max_interval_cores": "2.909832865781591589241143133",
+      "max_rss_bytes": 2896281600,
+      "samples": 292
+    },
+    "capacity-2": {
+      "average_cores": "0.5631102327547700788338425536",
+      "max_interval_cores": "1.350743848685040332081886201",
+      "max_rss_bytes": 2762264576,
+      "samples": 292
+    },
+    "node-0": {
+      "average_cores": "1.000797490447807327768298510",
+      "max_interval_cores": "1.569293607832561683499553717",
+      "max_rss_bytes": 693305344,
+      "samples": 292
+    },
+    "node-1": {
+      "average_cores": "0.5193519567230261733805052176",
+      "max_interval_cores": "0.7605248609614533389158697421",
+      "max_rss_bytes": 475467776,
+      "samples": 292
+    },
+    "node-2": {
+      "average_cores": "0.5210500390764968323980974127",
+      "max_interval_cores": "0.8012637758152231643849686066",
+      "max_rss_bytes": 471891968,
+      "samples": 292
+    },
+    "node-3": {
+      "average_cores": "0.5284954770878681834752324221",
+      "max_interval_cores": "0.7868594099621498316725904091",
+      "max_rss_bytes": 462684160,
+      "samples": 292
+    },
+    "node-4": {
+      "average_cores": "0.5183331073109437779699499005",
+      "max_interval_cores": "0.7850528953092238904272741388",
+      "max_rss_bytes": 464961536,
+      "samples": 292
+    },
+    "node-5": {
+      "average_cores": "0.5225130023348715540132537655",
+      "max_interval_cores": "0.8088948593944157659505397362",
+      "max_rss_bytes": 451612672,
+      "samples": 292
+    },
+    "node-6": {
+      "average_cores": "0.5188817185328342985756335328",
+      "max_interval_cores": "0.8238060640687852245868858975",
+      "max_rss_bytes": 469135360,
+      "samples": 292
+    },
+    "node-7": {
+      "average_cores": "0.4932276128234775731098560618",
+      "max_interval_cores": "0.8272721958314127462991211765",
+      "max_rss_bytes": 481927168,
+      "samples": 292
+    }
+  },
+  "weighted_tick_phases": {
+    "sample_seconds": "0.02944488907914764079147640791",
+    "motion_batch_seconds": "0.03404379576864535768645357686",
+    "entity_jobs_seconds": "0.000004477520547945205479452054795",
+    "publish_seconds": "0.009306949404870624048706240487",
+    "canonical_read_seconds": "0.00006693746879756468797564687976",
+    "decode_merge_seconds": "0.009971160922374429223744292237",
+    "marker_range_seconds": "0.01905694394216133942161339422",
+    "motion_batches.acknowledged": "0.9999695585996955859969558600",
+    "motion_batches.rows_acknowledged": "1228.262343987823439878234399",
+    "motion_batches.splits": "0",
+    "motion_batches.unknown": "0",
+    "compact_guard_reuse.reused_rows": "1228.340167427701674277016743",
+    "compact_guard_reuse.miss_rows": "0.1626179604261796042617960426",
+    "work_tick_items.canonical_requests": "0.004444444444444444444444444444",
+    "work_tick_items.canonical_values": "0.1718112633181126331811263318",
+    "work_tick_roster_stamp.proof": "0.9982800608828006088280060883",
+    "motion_tick_velocity.queued": "11.86767123287671232876712329",
+    "motion_tick_velocity.committed": "11.86826484018264840182648402",
+    "motion_tick_velocity.fallback": "0.002130898021308980213089802131",
+    "motion_tick_velocity.unknown": "0",
+    "motion_cold_velocity.attempts": "0.1727092846270928462709284627",
+    "motion_cold_velocity.inputs": "0.3714155251141552511415525114",
+    "motion_guard_batch_opt.stops_committed": "0.2248401826484018264840182648",
+    "worker_tick_catchup.skipped": "0.4603348554033485540334855403",
+    "compact_guard_reuse.stopped_rows": "0.2227549467275494672754946728"
+  },
+  "cleanup_sha256": "157dcf34dabc86e7e8b212422474fae14fc86b17887f027d692988eec19274ac",
+  "host_storage_sha256": "762ee0310a39ec4bc6217532014bffc0095720dc22aa8c2ae17c8b8be868a9a5"
+}

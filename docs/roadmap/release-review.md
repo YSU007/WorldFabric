@@ -12,6 +12,8 @@
 
 合并 AOI 建帧优化后，普通持久卷重复通过十分钟门槛。完整供给和原错误门槛均通过，最慢 Worker 为 19.883363 Hz。已用两种方式验证。 [最终普通卷复测](../benchmark/phase-9-ordinary-volume-io.md#合并-aoi-优化后的最终复测)
 
+十万实体的十分钟持久化 MMO 已通过 Windows Hyper-V Linux 容器的正式验收。候选 `d2bcfd8` 使用普通 ext4、八个 Worker、三个同步投票成员，完成 120/120 轮，输入及观察各 600,000 次，错误和超时隙均为零。最慢 Worker 全窗成功节拍为 18.209461 Hz，最大轮次起始延迟为 4.556593 ms。数据已用两种方式验证。该证据归于固定独立权威、单物理故障域和指定硬件配置。 [正式结果与复现](../benchmark/phase-9-durable-mmo-100k.md#windows-ext4-十分钟验收)
+
 同一发布候选在普通持久卷验证 1、2、4、8 Worker 的 MMO 和 SLG 等负载运行。20 Hz 的八组均通过固定供给和 18 Hz 成功 Tick 门槛。同构建的 10 Hz、30 Hz 随后各补验 1 和 8 Worker，共八组通过。每组应用错误为零。数据已用两种方式验证。 [20 Hz 等负载矩阵](../benchmark/phase-9-durable-scaling-matrix.md) · [10 Hz 与 30 Hz 补验](../benchmark/phase-9-durable-scaling-rates.md)
 
 PointTree 的中位选择降低 MMO AOI 建帧成本。百万实体进程内热点的四路并行候选完成全部固定轮次，应用错误及超时隙均为零。同并行度的逐层排序对照记录四轮超时隙。数据已用两种方式验证。网络、持久存储和物理节点扩展单独验收。 [AOI 大规模对照](../benchmark/phase-9-pointtree-frame.md)

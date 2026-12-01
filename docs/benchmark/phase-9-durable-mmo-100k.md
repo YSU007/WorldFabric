@@ -390,3 +390,40 @@ Tick 失败为零。七个 Worker 低于 18 Hz，六轮超出时隙，最大起�
 | 83/120 | 416,749 次，376 次错误 | 405,000 次，零错误 | 83 次，2 次错误 | 7.778836 Hz | 未通过 |
 
 建档及发现耗时 941.954172093 秒。正式窗 72 轮超时隙，最大起始延迟 179.840115487 秒，Tick 失败为零。缓存的开始前与结束后差分记录 25,458,358 次成功相对读，其中 25,043,721 次复用前缀，执行 25,480,541 步，命中率 98.371313%。该段计数边界覆盖建档与正式窗口。宿主同期抽样记录约 21 GiB 交换区已占用，两个 V5 组建档耗时也相差超过百秒。微基准和计数证明了缓存行为，正式容量受宿主变动影响且仍未通过。数据已用两种方式验证。 [正式窗口、命中原始摘要](phase-9-durable-mmo-100k.json)
+
+## Windows ext4 十分钟验收
+
+同一源码 `d2bcfd8` 在 Windows 物理机的 Hyper-V Ubuntu 24.04 虚机复测。虚机临时分配 8 vCPU 和 10 GiB 内存，构建目标为 Linux amd64。数据库与 WAL 均使用普通 ext4 持久卷。保留三个同步写入的 etcd 3.7.1 投票成员、30 秒 MVCC 保留、1,500 项压缩批、种子 42 和固定独立权威。第一次启动因夹具属主和访问权限冲突而退出，未开始负载。修复隔离夹具的属主后，按原验收计划重试。
+
+| 验收项 | 实测 | 门槛 |
+|---|---:|---:|
+| 实体及活跃负载 | 100,000 实体，5,000 移动者，5,000 观察者 | 同左 |
+| 正式轮次 | 120/120，600 秒 | 120 轮 |
+| 输入及观察 | 各 600,000 次 | 各 600,000 次 |
+| 完整共享帧 | 120 次 | 120 次 |
+| 应用及 Tick 错误 | 0 | 0 |
+| 超时隙、漏轮、中断 | 0 | 0 |
+| 最慢 Worker 全窗成功节拍 | 18.209461 Hz | 18 Hz |
+| 最大轮次起始延迟 | 4.556593 ms | 250 ms |
+
+**结果通过。** 建档和发现耗时 1,194.767182966 秒，错误为零。输入和完整共享帧的 P99 为 282.683463 ms 和 1,508.755668 ms。分分钟诊断中，第 6、9、10 分钟有 Worker 低于 18 Hz，第 10 分钟最低为 16.889298 Hz。正式门槛对每个 Worker 的完整十分钟成功节拍进行判定。最后一分钟 Leader 的压缩批耗时 P99 桶上界为 64 ms，此前各分钟为 32 ms。以上结果已用两种方式验证。 [原始测量摘要、实际参数及 SHA-256](phase-9-durable-mmo-100k.json)
+
+同一源码的 Mac 普通 Btrfs 最优完整窗口为 17.759060 Hz，有四轮超时隙。两组的处理器、虚拟化、底层存储及 Leader 均有差异，差值涵盖整套试验环境。Windows 组的全部投票者仍共享一个物理故障域。试验卷已清理，独立测试虚机已恢复原来的 2 vCPU 和动态内存配置。全库 Go 短竞态、`go vet` 和 Python 容量工具测试通过。
+
+复现使用 `research/durable-mmo-round-tail` 的 `d2bcfd8`。在独立的 Linux amd64 Docker 测试环境中运行，准备对应架构的 etcd 3.7.1 和已缓存的 Python 容器镜像。生成的供给明细应与归档的 `guarded_v3_round_tail_windows_ext4_batch1500_600s.plan` 一致。
+
+```sh
+python3 -B tools/capacity_scaling.py run --source . --etcd /path/to/linux-amd64/etcd \
+  --output /tmp/dwe-mmo-100k-ext4 --profiles mmo --workers 8 --tick-hz 20 \
+  --mmo-seconds 600 --mmo-setup-budget-seconds 2400 --mmo-distribution walk \
+  --mmo-entities 100000 --mmo-movers 5000 --mmo-observers 5000 --mmo-parallelism 256 \
+  --mmo-motion-storage guarded-v2 --mmo-marker-watch --mmo-work-cache-rows 16384 \
+  --mmo-large-page-guard-batch --mmo-sparse-projection --mmo-wide-pages \
+  --mmo-scalar-cold-inventory --mmo-roster-stamp --mmo-roster-watch-floor --mmo-leader-write \
+  --mmo-ack-roster-stamp --mmo-sharded-cold-roster --mmo-compact-velocity-receipts \
+  --mmo-lossless-motion-pages --mmo-cold-velocity-batch --mmo-cold-guard-rebase \
+  --mmo-guarded-stop-batch --mmo-guarded-overlay-prune --mmo-guarded-velocity-precheck \
+  --mmo-guarded-velocity-plan-reuse --mmo-tick-velocity-limit 28 --mmo-worker-tick-catchup \
+  --etcd-compaction-batch-limit 1500
+python3 -B tools/capacity_scaling.py verify /tmp/dwe-mmo-100k-ext4
+```

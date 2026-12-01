@@ -2492,3 +2492,16 @@
 | Next Phase | 保留当前验收门槛，独立 Windows 虚机 ext4 工况复测 |
 
 [容量实测](../benchmark/phase-9-durable-mmo-100k.md#v5-有界重放前缀缓存)
+
+### Phase 9 · Windows ext4 十万实体十分钟验收
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 100,000 实体的持久化 MMO 按原固定供给及全窗节拍门槛通过。 |
+| Code Changes | 使用 `research/durable-mmo-round-tail` 的 `d2bcfd8`，含预编码观察页、28 项有界速度合批和有限补 Tick。修正隔离虚机夹具的属主后重试。 |
+| Architecture Decisions | 沿用 V3 无损页、围栏事务、固定独立权威及三个同步投票成员。数据库和 WAL 使用普通 ext4 卷。 |
+| Test Results | 全库 Go 短竞态、`go vet` 和 Python 工具测试通过，试验卷清理及虚机资源恢复已核验。 |
+| Benchmark Results | 120/120 轮。输入和观察各 600,000 次，应用错误、Tick 错误、超时隙、漏轮与中断均为零。最慢 Worker 18.209461 Hz，最大轮次起始延迟 4.556593 ms。已用两种方式验证。 [正式结果](../benchmark/phase-9-durable-mmo-100k.md#windows-ext4-十分钟验收) |
+| Known Limitations | 通过结果覆盖 Windows 单物理宿主及指定试验配置。末分钟的最慢节拍为 16.889298 Hz。 |
+| Risks | 不同宿主和故障域仍需独立取样。 |
+| Next Phase | 目标部署的长时容量、空间跟随 SLG 及整机离线写入验收沿各自场景继续。 |

@@ -22,3 +22,5 @@ Windows 运行目录仍为当前账户 C 盘 TEMP 的新子目录。基线的数
 以 Go 1.27.1 在干净的 Worker 源码检出中，分别为 `darwin/arm64` 和 `windows/amd64` 构建 `./cmd/worldd`，设置 `CGO_ENABLED=0`，使用 `-trimpath -mod=readonly -modfile=etcdgrpc.mod -tags=etcdgrpc`。在两个架构的 Worker 可执行文件旁放同一份 `native-kv-build.json`。其中 `commit` 为完整 Worker 提交，`worldd_build_flags` 按顺序保存后三个构建参数，`worldd_sha256` 按两个架构名称记录实际生成的二进制哈希。
 
 启动和离线核验在原 H-WAL 命令上增加 `--etcd-native-kv`。核验比较两个架构的构建收据并检查实际二进制。每个 Worker 的前后原始指标都须显示原生 KV 已启用，并且精确读取与写入的请求计数均为正增量。计数记录的是派发到原生接口的请求。性能和错误门槛仍由正式容量报告独立验证。
+
+原 Bot 严格拒绝新的 Worker 专用字段。启用此选项时，Mac 控制器从原共享配置生成私有 Bot 视图，唯一移除项是 `etcd_native_kv`。Worker 原配置和摘要保留。Windows 控制器从同一配置独立计算 Bot 视图摘要，离线验收要求两份摘要一致。证据只保留原配置摘要、Bot 视图摘要和移除的字段名。Bot 视图和原配置随私有运行目录清理。

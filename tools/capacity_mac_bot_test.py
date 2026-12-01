@@ -151,7 +151,10 @@ class MacBotTests(unittest.TestCase):
                 return frame
 
             channel, result, log = StringIO(), StringIO(), StringIO()
-            group = split.WindowsWorkers(ports, SimpleNamespace(receive=receive), channel)
+            group = split.WindowsWorkers(ports, SimpleNamespace(receive=receive), channel, etcd_native_kv=True)
+            group.config = win / "config"
+            group.config.write_bytes(b'{"client_token":"fixture-token","etcd_native_kv":true}')
+            group.config_sha = windows.sha(group.config)
             open_path = Path.open
 
             def windows_open(path, mode="r", **kwargs):
@@ -165,6 +168,11 @@ class MacBotTests(unittest.TestCase):
             self.assertEqual(result.getvalue(), report.decode())
             self.assertEqual(log.getvalue(), stderr.decode())
             self.assertEqual(group.bot["receipt"], receipt)
+            self.assertEqual(group.bot["mesh_view"], {
+                "shared_config_sha256": group.config_sha,
+                "bot_config_sha256": split.file_digest(b'{"client_token":"fixture-token"}\n'),
+                "removed_fields": ["etcd_native_kv"],
+            })
             self.assertEqual(len(group.bot["clock"]), 2)
             self.assertFalse(messages)
             self.assertEqual([frame["kind"] for frame in message_stream(channel)],
@@ -173,10 +181,21 @@ class MacBotTests(unittest.TestCase):
                 group.run_mac_bot(command, marker, 90, 2000, win, result, log)
 
     def test_mac_executes_one_local_bot_with_private_paths_and_preserves_exit(self):
+        self.check_mac_bot_mesh(etcd_native_kv=False)
+
+    def test_bdd_mac_bot_receives_private_view_without_the_worker_only_flag(self):
+        self.check_mac_bot_mesh(etcd_native_kv=True)
+
+    def check_mac_bot_mesh(self, *, etcd_native_kv):
         with TemporaryDirectory() as temp, ExitStack() as stack:
             base = Path(temp)
             ports = capacity_ports()
-            group = split.MacWorkers(ports, base, base / "worldd", stack, base)
+            group = split.MacWorkers(ports, base, base / "worldd", stack, base, etcd_native_kv=etcd_native_kv)
+            bot_settings = {"world": "capacity", "secret": "fixture-secret", "client_token": "fixture-token",
+                            "store_endpoints": ["http://127.0.0.1:32200"], "bounds": {"min": {"x": 0, "y": 0}}}
+            shared = json.dumps({**bot_settings, **({"etcd_native_kv": True} if etcd_native_kv else {})}).encode()
+            group.config.write_bytes(shared)
+            group.config_sha = split.file_digest(shared)
             _, arm = windows.plan("smoke-t-edges", base, worker_group=True, persistent_samplers=True)
             argv = split_bot.fixed_bot_args(arm["argv"], ports.worlds())
             message = {"bot-start": {"argv": argv, "timeout": 90, "process_sample_ms": 2000},
@@ -197,7 +216,11 @@ class MacBotTests(unittest.TestCase):
             def launch(command, *, cwd, stdout, stderr, env):
                 self.assertEqual(command[0], str(base / "bot"))
                 self.assertEqual(split_bot.portable_args(command), argv)
-                self.assertEqual(command[command.index("-mesh")+1], str(group.config))
+                config = Path(command[command.index("-mesh")+1])
+                self.assertEqual(config, base / "bot-mesh.json" if etcd_native_kv else group.config)
+                self.assertEqual(json.loads(config.read_bytes()), bot_settings)
+                if etcd_native_kv:
+                    self.assertEqual(config.stat().st_mode & 0o777, 0o600)
                 self.assertEqual(env["GOMAXPROCS"], "4")
                 marker = Path(command[command.index("-workload-start-file")+1])
                 marker.write_text(f"{start}\n")
@@ -224,6 +247,17 @@ class MacBotTests(unittest.TestCase):
             self.assertEqual(frames[1]["marker_unix_ns"], start)
             self.assertEqual(group.bot["receipt"]["exit_code"], 1)
             self.assertEqual(group.bot["receipt"]["pid"], 9001)
+            self.assertEqual(group.config.read_bytes(), shared)
+            if etcd_native_kv:
+                self.assertEqual(group.bot["mesh_view"], {
+                    "shared_config_sha256": group.config_sha, "bot_config_sha256": windows.sha(base / "bot-mesh.json"),
+                    "removed_fields": ["etcd_native_kv"],
+                })
+                self.assertNotIn("fixture-token", json.dumps(group.bot))
+                self.assertNotIn("fixture-secret", json.dumps(group.bot))
+            else:
+                self.assertNotIn("mesh_view", group.bot)
+                self.assertFalse((base / "bot-mesh.json").exists())
             modified = argv.copy()
             modified[modified.index("-parallelism")+1] = "1"
             message["bot-start"]["argv"] = modified
@@ -286,6 +320,15 @@ class MacBotTests(unittest.TestCase):
 
             self.assertEqual(verify()["process_samples"], 2)
             self.assertEqual(verify()["exit_code"], 1)
+            proof = {"shared_config_sha256": "a" * 64, "bot_config_sha256": "b" * 64, "removed_fields": ["etcd_native_kv"]}
+            left["etcd_native_kv"] = True
+            left["shared_config_sha256"] = right["shared_config_sha256"] = proof["shared_config_sha256"]
+            left["mac_bot"]["mesh_view"] = proof
+            right["mac_bot"]["mesh_view"] = {**proof, "bot_config_sha256": "c" * 64}
+            with self.assertRaisesRegex(ValueError, "Bot mesh proof differs"):
+                verify()
+            right["mac_bot"]["mesh_view"] = proof.copy()
+            self.assertEqual(verify()["mesh_view"], proof)
             samples[0]["processes"][0]["pid"] = 999
             write_samples()
             with self.assertRaisesRegex(ValueError, "native Bot PID"):

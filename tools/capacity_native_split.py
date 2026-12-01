@@ -121,6 +121,17 @@ def file_digest(data):
     return sha256(data).hexdigest()
 
 
+def native_kv_bot_mesh(data, shared_sha):
+    if file_digest(data) != shared_sha:
+        raise ValueError("native KV Bot mesh source differs from the shared Worker configuration")
+    settings = json.loads(data)
+    if not isinstance(settings, dict) or settings.pop("etcd_native_kv", None) is not True:
+        raise ValueError("native KV Bot mesh requires the explicit Worker-only flag")
+    projected = (json.dumps(settings, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+    return projected, {"shared_config_sha256": shared_sha, "bot_config_sha256": file_digest(projected),
+                       "removed_fields": ["etcd_native_kv"]}
+
+
 def host_identity():
     system, machine = platform.system(), platform.machine().lower()
     return {"system": system, "machine": machine,
@@ -336,12 +347,13 @@ class ForwardedWorker:
 
 
 class WindowsWorkers:
-    def __init__(self, ports, mailbox, output):
+    def __init__(self, ports, mailbox, output, *, etcd_native_kv=False):
         self.ports, self.mailbox, self.output = ports, mailbox, output
         self.workers, self.phases = {}, {}
         self.config_sha = None
         self.config = None
         self.bot = None
+        self.etcd_native_kv = etcd_native_kv
 
     @property
     def runs_mac_bot(self):
@@ -413,6 +425,10 @@ class WindowsWorkers:
     def run_mac_bot(self, command, marker, timeout, process_ms, dest, result, log):
         if not self.runs_mac_bot or self.bot is not None or process_ms != 2000:
             raise ValueError("Mac Bot does not match the fixed launch or sampling cadence")
+        mesh_view = {}
+        if self.etcd_native_kv:
+            _, proof = native_kv_bot_mesh(self.config.read_bytes(), self.config_sha)
+            mesh_view["mesh_view"] = proof
         argv = split_bot.portable_args(command)
         deadline = time.monotonic() + timeout + 12
 
@@ -439,7 +455,7 @@ class WindowsWorkers:
         sent = time.time_ns()
         send(self.output, kind="bot-clock-end")
         last = split_bot.clock_bounds(sent, receive("bot-clock-done")["mac_unix_ns"], time.time_ns())
-        self.bot = {"receipt": receipt, "clock": [first, last], "marker_relay_ns": relay_ns}
+        self.bot = {"receipt": receipt, "clock": [first, last], "marker_relay_ns": relay_ns, **mesh_view}
         result.write((dest / split_bot.ARTIFACTS[0]).read_text(encoding="utf-8"))
         log.write((dest / split_bot.ARTIFACTS[1]).read_text(encoding="utf-8"))
         return receipt["exit_code"], receipt["timed_out"]
@@ -477,13 +493,14 @@ def mac_executable(path, command="worldd", *, etcd_native_kv=False):
 
 
 class MacWorkers:
-    def __init__(self, ports, output, binary, services, private):
+    def __init__(self, ports, output, binary, services, private, *, etcd_native_kv=False):
         self.ports, self.output, self.binary, self.services = ports, output, binary, services
         self.config = private / "mesh.json"
         self.workers, self.phases = {}, {}
         self.config_sha = None
         self.stopping = False
         self.bot = None
+        self.etcd_native_kv = etcd_native_kv
 
     def launch(self, message):
         if message.get("worker_placement") != self.ports.worker_placement:
@@ -575,7 +592,16 @@ class MacWorkers:
         if message["argv"] != split_bot.fixed_bot_args(fixed_argv, self.ports.worlds()):
             raise ValueError("delegated Bot argv differs from the fixed MMO offer")
         marker = self.config.parent / "workload-start"
-        command = split_bot.local_command(binary, message["argv"], self.config, marker, self.ports.worlds())
+        bot_config = self.config
+        mesh_view = {}
+        if self.etcd_native_kv:
+            projected, proof = native_kv_bot_mesh(self.config.read_bytes(), self.config_sha)
+            bot_config = self.config.with_name("bot-mesh.json")
+            fd = os.open(bot_config, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "wb") as file:
+                file.write(projected)
+            mesh_view["mesh_view"] = proof
+        command = split_bot.local_command(binary, message["argv"], bot_config, marker, self.ports.worlds())
         first = time.time_ns()
         send(channel, kind="bot-clock-start", mac_unix_ns=first)
         mailbox.receive("bot-go", timeout=10, check=check)
@@ -599,6 +625,8 @@ class MacWorkers:
                     status, timed_out = capacity.wait_sampled_bot(child, message["timeout"], check=observe_marker)
             finally:
                 stop_owned(child)
+        if self.etcd_native_kv and windows.sha(bot_config) != proof["bot_config_sha256"]:
+            raise ValueError("native KV Bot mesh changed during the workload")
         if marker_ns is None:
             send(channel, kind="bot-window", marker_unix_ns=None)
         try:
@@ -614,7 +642,7 @@ class MacWorkers:
         split_bot.send_artifacts(self.output, artifacts, lambda **frame: send(channel, **frame))
         mailbox.receive("bot-clock-end", timeout=10, check=check)
         last = time.time_ns()
-        self.bot = {"receipt": receipt, "clock": [first, last], "binary_sha256": windows.sha(binary)}
+        self.bot = {"receipt": receipt, "clock": [first, last], "binary_sha256": windows.sha(binary), **mesh_view}
         send(channel, kind="bot-clock-done", mac_unix_ns=last)
 
     def acknowledge_capture(self, state, tunnels, output):
@@ -730,7 +758,7 @@ def windows_run(args):
     native_kv = native_kv_options(args, storage)
     if storage:
         validate_external_wal(ports, root, args.backend_root)
-    group = WindowsWorkers(ports, Mailbox(sys.stdin), sys.stdout)
+    group = WindowsWorkers(ports, Mailbox(sys.stdin), sys.stdout, **native_kv)
     value = 1
     try:
         value = windows.run(args.mode, root, args.worldd, args.bot, args.etcd_zip, args.backend_root,
@@ -805,7 +833,7 @@ def mac_run(args):
             services.callback(mailbox.reader.join, 2)
             services.callback(close_control, control)
             worker_logs = services.enter_context(ExitStack())
-            group = MacWorkers(ports, output, binary, worker_logs, private)
+            group = MacWorkers(ports, output, binary, worker_logs, private, **native_kv)
             # Unwind Workers first, including when launch or a capture fails.
             services.callback(group.stop)
 
@@ -1007,6 +1035,20 @@ def verify_mac_bot(mac_root, case, mac, win, mode):
     wal.require(mac["bot_tool_sha256"] == win["bot_tool_sha256"] == helper and
                 native["binary_sha256"] == windows.sha(executable) and native["receipt"] == relayed["receipt"],
                 "Mac Bot source, launch or delivery receipt differs")
+    mesh_view = {}
+    if mac.get("etcd_native_kv") is True:
+        proof = native.get("mesh_view")
+        wal.require(isinstance(proof, dict) and proof == relayed.get("mesh_view") and
+                    proof.keys() == {"shared_config_sha256", "bot_config_sha256", "removed_fields"} and
+                    proof["shared_config_sha256"] == mac["shared_config_sha256"] == win["shared_config_sha256"] and
+                    re.fullmatch(r"[0-9a-f]{64}", proof["bot_config_sha256"]) and
+                    proof["bot_config_sha256"] != proof["shared_config_sha256"] and
+                    proof["removed_fields"] == ["etcd_native_kv"],
+                    "native KV Bot mesh proof differs between the Worker configuration and private Bot view")
+        mesh_view["mesh_view"] = proof
+    else:
+        wal.require("mesh_view" not in native and "mesh_view" not in relayed,
+                    "Bot mesh projection requires explicit native KV")
     receipt = native["receipt"]
     ports = Ports(tuple(mac["ports"]), MAC_SIX, True, True, True)
     _, offer = windows.plan(mode, mac_root, worker_group=True, persistent_samplers=True)
@@ -1054,6 +1096,7 @@ def verify_mac_bot(mac_root, case, mac, win, mode):
                 "Mac Bot process sample coverage below 80%")
     return {"pid": receipt["pid"], "binary_sha256": native["binary_sha256"], "clock": relayed["clock"],
             "marker_unix_ns": start, "process_samples": len(mids), "exit_code": receipt["exit_code"],
+            **mesh_view,
             "evidence_sha256": {name: windows.sha(mac_root / name) for name in (
                 *split_bot.ARTIFACTS, "resource-observation.json", sample_path.name)}}
 

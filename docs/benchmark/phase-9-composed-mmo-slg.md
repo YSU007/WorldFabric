@@ -6,7 +6,44 @@
 
 修复后原生 etcd 与独立进程验收通过。包括 V1、V2 及 V3 无损运动页的快照恢复，V5 有界追赶与目标移交组合，SLG 丢提交回执后的进程恢复，以及 Chunk 模拟状态按活动 Cell 改派。全库短竞态和静态检查均通过。 [原生及短竞态输出](phase-9-composed-mmo-slg-native.txt)
 
-容量复测沿用各自历史正式发压命令。MMO 固定 100,000 实体、5000 运动者和 5000 观察者、600 秒。SLG 固定 110,000 实体、10,000 支部队、每轮 5,000 个观察者、180 秒。两个用例共用候选源码，分别启动独立普通持久卷和三投票存储。结果按实际的构建、平台及角色布局核验。 [历史 MMO 正式窗口](phase-9-durable-mmo-100k.md#windows-ext4-十分钟验收) · [历史 SLG 正式窗口](phase-9-event-ready-batch.md#主线同供给复测)
+## 同源固定供给
+
+两个场景的 `worldd`、`bot` 和 etcd 二进制 SHA-256 逐项相同，阶段实际发压参数分别与各自的历史正式供给逐字一致。运行环境为单台 Mac 上的 Linux arm64 容器。每个场景独立运行八个 Worker、三个 etcd 3.7.1 同步投票成员和两个普通 Btrfs 测试卷。两个场景的四个测试卷均已回收。 [实际命令、各 Worker 计数和原始文件 SHA-256](phase-9-composed-mmo-slg.json)
+
+| 场景 | 正式窗口 | 轮次 | 应用与 Tick 错误 | 最慢 Worker | 超时隙 | 最大启动延迟 | 验收 |
+|---|---:|---:|---:|---:|---:|---:|---|
+| 100,000 实体独立权威 MMO | 600 s | 120/120 | 0 | 16.719725 Hz | 6 | 379.271944 ms | 未通过 |
+| 110,000 实体空间跟随 SLG | 180 s | 3/3 | 0 | 19.511421 Hz | 0 | 25.862317 ms | 通过 |
+
+MMO 输入和观察各 600,000 次，共完成 120 次共享观察帧。五个 Worker 的全窗节拍低于 18 Hz，最大启动延迟超过 250 ms。SLG 完成三个缩放档各 5,000 次查询、三个共享观察快照、30,000 次抵达查询和 13,742 次行军命令。Bot 观察到 9,594 次抵达，报告结束时有 4,148 支部队仍在行军。正式核验器与原始 Tick 样本及轮次数据的独立计算一致，已用两种方式验证。 [历史 MMO 正式窗口](phase-9-durable-mmo-100k.md#windows-ext4-十分钟验收) · [历史 SLG 正式窗口](phase-9-event-ready-batch.md#主线同供给复测)
+
+MMO 的同一个 etcd Leader 在第 1 至第 10 分钟，后端提交 P99 从 16–32 ms 桶升至 64–128 ms 桶。最慢的 `node-7` 在这两分钟内，工作索引采样均值从 7.270 ms 增至 25.633 ms，运动批次从 12.259 ms 增至 34.713 ms，投影发布从 2.504 ms 增至 4.654 ms。两个场景各运行一次，且窗口和存储负载不同。候选分支保留用于下一轮存储对照。 [整窗与分钟差分](phase-9-composed-mmo-slg.json)
+
+## 复现
+
+使用候选提交的干净检出作为 `dwe_src`。指定 Linux arm64 etcd 3.7.1 路径 `dwe_etcd`、独立的空输出目标 `dwe_out` 和本报告随附的 JSON 路径 `dwe_evidence`。将 `dwe_profile` 设为 `mmo` 或 `slg`。驱动结束后复跑该场景的核验器，两个退出状态只要有一个非零就保留失败。
+
+```sh
+python3 -B - "$dwe_evidence" "$dwe_profile" "$dwe_src" "$dwe_etcd" "$dwe_out" <<'PYTHON'
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+evidence, profile, source, etcd, output = sys.argv[1:]
+case = json.loads(Path(evidence).read_text())["cases"][profile]
+paths = {"{source}": source, "{etcd}": etcd, "{output}": output}
+args = [paths.get(arg, arg) for arg in case["driver_argv"]]
+driver = Path(source) / "tools" / case["driver"]
+driver_exit = subprocess.call([sys.executable, "-B", str(driver), *args])
+verifier = Path(source) / "tools" / case["verifier"]
+verify_args = [arg.replace("{output}", output) for arg in case["verifier_argv"]]
+verify_exit = subprocess.call([sys.executable, "-B", str(verifier), *verify_args])
+raise SystemExit(driver_exit or verify_exit)
+PYTHON
+```
+
+MMO 驱动执行矩阵核验并记录 `matrix-verified.json`。SLG 驱动生成原始记录。用同一候选检出的 `verify_slg_capacity.py` 核验标准规模、部队并行度和与发压一致的 V5 选项。原始容量命令和门槛结果在报告 JSON 中保留。
 
 ## Windows 来宾连接
 

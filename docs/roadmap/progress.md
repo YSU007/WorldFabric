@@ -2570,3 +2570,16 @@
 | Known Limitations | 容器共享单一物理宿主，观测值对应隔离试验。 |
 | Risks | 真实跨机链路和入口选择由目标部署决定。 |
 | Next Phase | 在三个独立物理故障域复验。 |
+
+### Phase 9 · 同源 MMO 与 SLG 正式容量
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 发布候选完成同二进制、同历史供给的两个独立正式窗口。 |
+| Code Changes | 候选组合保留 V3 运动和 V5 事件分页。主线归档原生命令、两个窗口及原始计数摘要。 |
+| Architecture Decisions | MMO 使用固定独立权威，SLG 使用空间跟随权威。每组八个 Worker 和三个同步投票成员。 |
+| Test Results | 候选通过原生进程、快照恢复、移交回执重放、全库短竞态和 Go 静态检查。 |
+| Benchmark Results | SLG 通过，最慢 19.511421 Hz。MMO 完成 120/120 轮且零错误，最慢 16.719725 Hz，六轮超时隙。已用两种方式验证。 [正式报告](../benchmark/phase-9-composed-mmo-slg.md) |
+| Known Limitations | 两组测试均在一台物理 Mac。Windows Ubuntu 来宾连接尚未恢复。 |
+| Risks | MMO 后半程存储提交长尾增加，后续需要同构建、等供给介质对照。 |
+| Next Phase | 保持原门槛完成存储对照和同源联合验收。 |

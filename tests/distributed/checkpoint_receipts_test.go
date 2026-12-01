@@ -1,6 +1,9 @@
 package distributed_test
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -10,7 +13,10 @@ import (
 	"strings"
 	"testing"
 
+	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
+	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
 
@@ -73,6 +79,78 @@ func TestNativeReceiptInspectionBindsServingEtcdMember(t *testing.T) {
 	if leaders != 1 {
 		t.Fatalf("expected matching receipt reads through one leader and two followers, found %d leaders", leaders)
 	}
+	ha.checkCompactReceiptMember(worldctl, statuses[0])
+}
+
+func (h *haCluster) checkCompactReceiptMember(worldctl string, endpoint haEndpointStatus) {
+	h.t.Helper()
+	// Use the same etcd cluster and CLI binary as the ordinary receipt check.
+	// A separate scope admits the production compact guarded writer.
+	world := h.config.World + "-compact"
+	namespace := authority.Namespace(world, h.config.Space)
+	backend, err := authoritykv.NewEtcd([]string{endpoint.Endpoint}, h.client)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	member := mesh.Member{Node: "receipt", Cell: "receipt", Incarnation: "compact-receipt", Endpoint: h.west}
+	actor := mesh.Identity{Node: member.Node, Incarnation: member.Incarnation}
+	store, err := authority.OpenStickyMotionPageGuardTopologyV2WideWithCompactReceipts(h.ctx, backend, namespace,
+		mesh.Topology{Bounds: h.config.Bounds,
+			Assignments: []mesh.Assignment{{Cell: member.Cell, Node: member.Node, Bounds: h.config.Bounds}}}, nil)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	if _, err := store.EnsureRevisionedWorkIndex(h.ctx); err != nil {
+		h.t.Fatal(err)
+	}
+	if err := store.Attach(h.ctx, member); err != nil {
+		h.t.Fatal(err)
+	}
+	row, err := store.Create(h.ctx, actor, entity.Spec{Kind: "player",
+		Components: map[string]entity.Component{"health": {Data: []byte("1"), Public: true}}})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	writer, err := store.PrepareMotion(h.ctx, actor)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	id := row.Authority.Entity
+	command := entity.Command{Kind: entity.SetVelocity, Target: id, Vector: foundation.Vec2{X: 1}}
+	payload, err := json.Marshal(command)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	key := authority.CommandKey{
+		ID: fmt.Sprintf("command:compact:%x", sha256.Sum256([]byte("compact-operation"))), Digest: fmt.Sprintf("%x", sha256.Sum256(payload)),
+	}
+	rows, applied, err := store.TryCommitColdVelocities(h.ctx, actor, member.Cell, writer.TopologyRevision(),
+		[]authority.MotionVelocityInput{{Key: key, Command: command,
+			Condition: entity.PublicUintCondition{Kind: "player", Key: "health", NonZero: true}}})
+	if err != nil || !applied || len(rows) != 1 {
+		h.t.Fatalf("compact velocity receipt did not commit: %t %d %v", applied, len(rows), err)
+	}
+	part := func(raw string) string { return base64.RawURLEncoding.EncodeToString([]byte(raw)) }
+	physicalKey := fmt.Sprintf("authority/%s/receipts/%x/%s", part(namespace), id, part(key.ID))
+	physical, found, err := backend.Get(h.ctx, physicalKey)
+	if err != nil || !found || !bytes.HasPrefix(physical.Data, []byte("DVR\x01")) {
+		h.t.Fatalf("missing compact physical receipt: %t %v", found, err)
+	}
+	args := []string{"inspect-receipts", "-world", string(world), "-space", string(h.config.Space),
+		"-store", endpoint.Endpoint, "-receipt", fmt.Sprintf("%d:%s", id, key.ID)}
+	output, err := exec.CommandContext(h.ctx, worldctl, args...).CombinedOutput()
+	if err != nil {
+		h.t.Fatalf("worldctl read of raw compact receipt: %v\n%s", err, output)
+	}
+	var report authority.ReceiptInspection
+	if err := json.Unmarshal(output, &report); err != nil ||
+		report.MemberID != endpoint.Status.Header.MemberID || report.ClusterID != endpoint.Status.Header.ClusterID ||
+		len(report.Receipts) != 1 || !report.Receipts[0].Found || report.Receipts[0].Outcome != authority.Applied ||
+		report.Receipts[0].Digest != key.Digest || report.Receipts[0].Revision != physical.Revision ||
+		report.SnapshotRevision < physical.Revision {
+		h.t.Fatalf("wrong compact receipt proof: %v\n%s", err, output)
+	}
+	h.t.Logf("same worldctl read compact DVR receipt revision=%d from member=%d", physical.Revision, report.MemberID)
 }
 
 func (h *haCluster) readCheckpointReceipts(worldctl, filename string, commands []mesh.CommandRequest) string {

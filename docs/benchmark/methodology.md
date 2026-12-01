@@ -55,6 +55,8 @@ Worker 暴露 `dwe_world_motion_lock_wait_seconds` 时，同一次抓取会保�
 
 相同窗口可附带 `durable_tick_stages`、`handoff_batch_stages` 与 `handoff_batch_prepare` 的样本增量及均值。各阶段使用各自的事件次数。批量移交 Prepare 的分段指标分别测分段锁等待和锁内存储工作。旧 Worker 缺少可选指标时省略相应组。
 
+采样器在 `go_runtime` 保存每个 Worker 进程的累计堆分配字节、已完成 GC 次数、GC 壁钟暂停和 Go CPU 类估计。窗口报告给出逐项增量，缺报和计数回退单独标记。GC CPU 总量包括按 `GOMAXPROCS` 加权的暂停与空闲标记。扣除这两项可估计占用应用运行资源的标记时间。CPU 类时间可与同一进程的 Go 可用 CPU 类时间比较。壁钟暂停用于评价停顿延迟，系统 CPU 用于评价主机占用。旧证据中缺少的指标保持缺省。
+
 固定发压可用 `python3 tools/worker_tick_round_phase.py <scenario-dir>` 分析轮内节拍和阶段耗时。工具要求同一分段内的完整抓取，可用重复的 `--worker` 选择热点节点。结果供定位锁等待、读取及运动提交开销，完整窗口的每 Worker 门槛单独核对。 [八 Worker 实测](phase-9-fused-release-scale8-results.md#发压轮内分段)
 
 WAL 驱动按 Docker 守护进程的 Linux 架构构建本机容器内的引擎，支持 arm64 和 amd64。传入相同架构的 Linux etcd 二进制。

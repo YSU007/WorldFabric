@@ -1,10 +1,15 @@
 package telemetry
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
+	"runtime/metrics"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -80,6 +85,40 @@ func TestHTTPMetrics(t *testing.T) {
 	}
 	if strings.Contains(body, "secret") {
 		t.Error("HTTP metrics leaked dynamic URI data")
+	}
+}
+
+func TestRuntimeGCCPUCounters(t *testing.T) {
+	names := []string{
+		"dwe_go_cpu_gc_seconds_total",
+		"dwe_go_cpu_gc_pause_seconds_total",
+		"dwe_go_cpu_gc_mark_idle_seconds_total",
+		"dwe_go_cpu_available_seconds_total",
+	}
+	before := []metrics.Sample{
+		{Name: "/cpu/classes/gc/total:cpu-seconds"},
+		{Name: "/cpu/classes/gc/pause:cpu-seconds"},
+		{Name: "/cpu/classes/gc/mark/idle:cpu-seconds"},
+		{Name: "/cpu/classes/total:cpu-seconds"},
+	}
+	after := append([]metrics.Sample(nil), before...)
+	runtime.GC()
+	metrics.Read(before)
+	var out bytes.Buffer
+	writeRuntime(&out)
+	metrics.Read(after)
+	exposition := out.String()
+	for i, name := range names {
+		if !strings.Contains(exposition, "# TYPE "+name+" counter\n") {
+			t.Errorf("metric %q does not declare a counter", name)
+		}
+		_, sample, found := strings.Cut(exposition, "\n"+name+" ")
+		value, _, _ := strings.Cut(sample, "\n")
+		number, err := strconv.ParseFloat(value, 64)
+		first, last := before[i].Value.Float64(), after[i].Value.Float64()
+		if !found || err != nil || math.IsNaN(number) || math.IsInf(number, 0) || number < first || number > last {
+			t.Errorf("%s=%q outside %s snapshot bounds [%g, %g]", name, value, before[i].Name, first, last)
+		}
 	}
 }
 

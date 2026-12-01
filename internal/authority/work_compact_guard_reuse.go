@@ -92,6 +92,7 @@ func (s *Store) compactGuardSampleKeys(base *eventWorkMarkers, prior *workCache,
 // witnesses from mixing the fused read and a later canonical read.
 func (s *Store) reuseCompactGuardBases(result *WorkSnapshot, exact []int, old, next *workCache,
 	values []authoritykv.Value, stopMarkers workMarkerRevisions, stats *WorkTickSampleStats,
+	stops *coldVelocityStopSample,
 ) ([]int, error) {
 	if len(exact) == 0 || len(values) == 0 || old == nil || old.compactGuardBases == nil ||
 		old.compactGuardBases.actor != next.compactGuardBases.actor {
@@ -144,6 +145,9 @@ func (s *Store) reuseCompactGuardBases(result *WorkSnapshot, exact []int, old, n
 			}
 			key := s.recordKey(record.Authority.Entity)
 			if base.stopped {
+				if stops != nil {
+					stops.remember(record, page)
+				}
 				// The record passed the stationary predicate at acknowledgement and
 				// still has its exact marker. Return a copy even if the cache is full.
 				entry := cachedWorkRow{

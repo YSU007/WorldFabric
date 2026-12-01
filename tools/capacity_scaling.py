@@ -120,6 +120,8 @@ def make_plan(args, wal):
         first.append("--sticky-motion-sharded-cold-roster")
     if args.mmo_cold_guard_rebase:
         first.append("--sticky-motion-cold-guard-rebase")
+    if args.mmo_cold_stop_proof:
+        first.append("--sticky-motion-cold-stop-proof")
     if args.mmo_roster_watch_floor:
         first.append("--sticky-motion-roster-watch-floor")
     if args.mmo_roster_stamp:
@@ -313,7 +315,7 @@ def verify_arm(root, name, arm, build, verify, schedules):
                "sticky_motion_roster_stamp", "sticky_motion_roster_watch_floor", "sticky_motion_sharded_cold_roster",
                "sticky_motion_compact_velocity_receipts", "sticky_motion_lossless_pages",
                "sticky_motion_ack_roster_stamp", "sticky_motion_cold_velocity_batch", "sticky_motion_cold_guard_rebase",
-               "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune",
+               "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune", "sticky_motion_cold_stop_proof",
                "sticky_motion_guarded_velocity_precheck", "sticky_motion_guarded_velocity_plan_reuse",
                "event_work_marker_delta",
                "event_timer_work_cache", "event_settled_work_cache", "event_work_marker_watch",
@@ -383,6 +385,7 @@ def verify_arm(root, name, arm, build, verify, schedules):
               "--sticky-motion-ack-roster-stamp": ("dwe_world_work_roster_ack_enabled", 1),
               "--sticky-motion-sharded-cold-roster": ("dwe_world_work_roster_cold_shards_enabled", 1),
               "--sticky-motion-cold-guard-rebase": ("dwe_world_motion_cold_guard_rebase_enabled", 1),
+              "--sticky-motion-cold-stop-proof": ("dwe_world_motion_cold_stop_proof_enabled", 1),
               "--sticky-motion-roster-watch-floor": ("dwe_world_work_roster_watch_floor_enabled", 1),
               "--sticky-motion-guarded-stop-batch":
                   ('dwe_world_motion_page_guard_opt_enabled{optimization="stop_batch"}', 1),
@@ -480,6 +483,7 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-guarded-velocity-plan-reuse", action="store_true")
     parser.add_argument("--mmo-cold-velocity-batch", action="store_true")
     parser.add_argument("--mmo-cold-guard-rebase", action="store_true")
+    parser.add_argument("--mmo-cold-stop-proof", action="store_true")
     parser.add_argument("--mmo-scalar-cold-inventory", action="store_true")
     parser.add_argument("--mmo-work-cache-rows", type=int, default=0,
                         help="runtime work cache row bound, 0 uses the existing default")
@@ -536,6 +540,8 @@ def main():
         parser.error("--mmo-cold-velocity-batch requires MMO with guarded-v2 motion storage")
     if args.mmo_cold_guard_rebase and not (args.mmo_cold_velocity_batch and args.mmo_ack_roster_stamp):
         parser.error("--mmo-cold-guard-rebase requires --mmo-cold-velocity-batch and --mmo-ack-roster-stamp")
+    if args.mmo_cold_stop_proof and not (args.mmo_cold_guard_rebase and args.mmo_guarded_stop_batch):
+        parser.error("--mmo-cold-stop-proof requires --mmo-cold-guard-rebase and --mmo-guarded-stop-batch")
     if args.mmo_ack_roster_stamp and not args.mmo_roster_stamp:
         parser.error("--mmo-ack-roster-stamp requires --mmo-roster-stamp")
     if args.mmo_sharded_cold_roster and not args.mmo_roster_stamp:

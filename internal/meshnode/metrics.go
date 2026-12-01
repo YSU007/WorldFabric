@@ -98,6 +98,10 @@ func (n *Node) WriteMetrics(out io.Writer) {
 			const mode = "dwe_world_motion_cold_guard_rebase_enabled"
 			io.WriteString(out, "# HELP "+mode+" Whether this Worker can rebase cached bases after confirmed cold velocity writes.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
 		}
+		if n.config.StickyMotionColdStopProof {
+			const mode = "dwe_world_motion_cold_stop_proof_enabled"
+			io.WriteString(out, "# HELP "+mode+" Whether this Worker can use confirmed Stop witnesses for cold velocity CAS.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+		}
 		if n.config.StickyMotionAckRosterStamp && n.workIndex != nil {
 			const mode = "dwe_world_work_roster_ack_enabled"
 			const outcomes = "dwe_world_work_tick_roster_ack_total"

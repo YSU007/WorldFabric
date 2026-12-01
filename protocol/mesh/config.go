@@ -181,6 +181,8 @@ type Config struct {
 	StickyMotionColdVelocityBatch bool `json:"sticky_motion_cold_velocity_batch,omitempty"`
 	// StickyMotionColdGuardRebase preserves proved bases of siblings after a confirmed cold start.
 	StickyMotionColdGuardRebase bool `json:"sticky_motion_cold_guard_rebase,omitempty"`
+	// StickyMotionColdStopProof reuses exact confirmed-Stop witnesses for cold velocity CAS.
+	StickyMotionColdStopProof bool `json:"sticky_motion_cold_stop_proof,omitempty"`
 	// StickyMotionTickVelocityMaxWait permits a still-unclaimed input at the front
 	// of its entity queue to enter the original scalar path once the wait elapses.
 	StickyMotionTickVelocityMaxWait time.Duration `json:"sticky_motion_tick_velocity_max_wait,omitempty"`
@@ -372,6 +374,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionColdGuardRebase && (!c.StickyMotionColdVelocityBatch || !c.StickyMotionGuardReuseRebase || !c.StickyMotionAckRosterStamp) {
 		return nil, errors.New("sticky_motion_cold_guard_rebase requires sticky_motion_cold_velocity_batch, sticky_motion_guard_reuse_rebase and sticky_motion_ack_roster_stamp")
+	}
+	if c.StickyMotionColdStopProof && (!c.StickyMotionColdGuardRebase || !c.StickyMotionGuardedStopBatch) {
+		return nil, errors.New("sticky_motion_cold_stop_proof requires sticky_motion_cold_guard_rebase and sticky_motion_guarded_stop_batch")
 	}
 	if c.StickyMotionPageWireV2 && !c.StickyMotionPageGuards {
 		return nil, errors.New("sticky_motion_page_wire_v2 requires sticky_motion_page_guards")

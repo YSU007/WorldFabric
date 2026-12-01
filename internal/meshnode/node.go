@@ -295,6 +295,9 @@ func NewWithAuthorityClient(ctx context.Context, config mesh.Config, id foundati
 		if config.StickyMotionAckRosterStamp && node.workIndex != nil {
 			node.workIndex.EnableRosterWriteAcknowledgements()
 		}
+		if config.StickyMotionColdStopProof && node.workIndex != nil {
+			node.workIndex.EnableColdVelocityStopProof()
+		}
 		if config.StickyMotionShardedColdRoster && node.workIndex != nil {
 			node.workIndex.EnableShardedColdRoster()
 		}

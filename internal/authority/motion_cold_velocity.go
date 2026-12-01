@@ -16,7 +16,7 @@ import (
 func (s *Store) TryCommitColdVelocities(ctx context.Context, actor mesh.Identity, cell foundation.CellID,
 	topologyRevision int64, inputs []MotionVelocityInput,
 ) ([]Record, bool, error) {
-	return s.tryCommitColdVelocities(ctx, actor, cell, topologyRevision, inputs, nil, nil)
+	return s.tryCommitColdVelocities(ctx, actor, cell, topologyRevision, inputs, nil, nil, nil)
 }
 
 // TryCommitColdVelocities applies stationary input using the same roster
@@ -28,11 +28,12 @@ func (p *WorkTickTopology) TryCommitColdVelocities(ctx context.Context, actor me
 	if actor != p.actor {
 		roster = nil
 	}
-	return p.store.tryCommitColdVelocities(ctx, actor, cell, topologyRevision, inputs, roster, nil)
+	return p.store.tryCommitColdVelocities(ctx, actor, cell, topologyRevision, inputs, roster, nil, nil)
 }
 
 func (s *Store) tryCommitColdVelocities(ctx context.Context, actor mesh.Identity, cell foundation.CellID,
 	topologyRevision int64, inputs []MotionVelocityInput, roster *rosterWriteCursor, sample *compactGuardSample,
+	writer *MotionWriter,
 ) ([]Record, bool, error) {
 	backend := s.motionPages
 	if backend == nil || !backend.wireV2 || backend.baseGuardPrefix == "" || !validIdentity(actor) ||
@@ -60,6 +61,25 @@ func (s *Store) tryCommitColdVelocities(ctx context.Context, actor mesh.Identity
 		keys = append(keys, s.recordKey(id), s.receiptKey(id, key.ID))
 		pages[backend.pageKey(actor.Node, id)] = id
 	}
+	if writer != nil && writer.coldStops != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, false, err
+		}
+		snapshot, rebase := writer.coldStops.snapshot(s, writer, actor, cell, topologyRevision, inputs, pages)
+		if rebase != nil {
+			metrics := &roster.index.rosterAckMetrics
+			metrics.coldStopEligible.Add(1)
+			rows, committed, err := s.planColdVelocityTransaction(ctx, actor, cell, topologyRevision, inputs, canonical,
+				snapshot, roster, rebase, writer)
+			if err != nil || committed {
+				if committed {
+					metrics.coldStopConfirmed.Add(1)
+				}
+				return rows, committed, err
+			}
+			metrics.coldStopFallback.Add(1)
+		}
+	}
 	addresses, _, err := backend.recordAddresses(keys)
 	if err != nil {
 		return nil, false, err
@@ -79,6 +99,17 @@ func (s *Store) tryCommitColdVelocities(ctx context.Context, actor mesh.Identity
 	if err != nil {
 		return nil, false, err
 	}
+	if rebase != nil {
+		rebase.selectGuards(backend, actor, values, pages)
+	}
+	return s.planColdVelocityTransaction(ctx, actor, cell, topologyRevision, inputs, canonical, snapshot, roster, rebase, nil)
+}
+
+func (s *Store) planColdVelocityTransaction(ctx context.Context, actor mesh.Identity, cell foundation.CellID,
+	topologyRevision int64, inputs []MotionVelocityInput, canonical []CommandKey, snapshot motionPageSnapshot,
+	roster *rosterWriteCursor, rebase *coldVelocityGuardRebase, stopProof *MotionWriter,
+) ([]Record, bool, error) {
+	backend := s.motionPages
 	exact := make(map[string]authoritykv.Value, len(snapshot.values))
 	for _, value := range snapshot.values {
 		exact[value.Key] = value
@@ -87,13 +118,20 @@ func (s *Store) tryCommitColdVelocities(ctx context.Context, actor mesh.Identity
 		value, found := exact[key]
 		return value, found, nil
 	}
-	member, memberCheck, err := s.readCurrentMember(ctx, get, actor)
-	if err != nil || member.Cell != cell {
-		return nil, false, nil
-	}
-	topology, err := s.readTopology(ctx, get)
-	if err != nil {
-		return nil, false, err
+	var memberCheck authoritykv.Check
+	var topology topologySnapshot
+	if stopProof != nil {
+		memberCheck, topology = stopProof.memberCheck, stopProof.topology
+	} else {
+		member, check, err := s.readCurrentMember(ctx, get, actor)
+		if err != nil || member.Cell != cell {
+			return nil, false, nil
+		}
+		memberCheck = check
+		topology, err = s.readTopology(ctx, get)
+		if err != nil {
+			return nil, false, err
+		}
 	}
 	if topology.revision != topologyRevision {
 		return nil, false, nil
@@ -101,9 +139,6 @@ func (s *Store) tryCommitColdVelocities(ctx context.Context, actor mesh.Identity
 	checks := []authoritykv.Check{memberCheck, s.topologyCheck(topology)}
 	writes := make([]authoritykv.Write, 0, 3*len(inputs))
 	results := make([]Record, len(inputs))
-	if rebase != nil {
-		rebase.selectGuards(backend, actor, values, pages)
-	}
 	for i, input := range inputs {
 		id := input.Command.Target
 		key := s.recordKey(id)
@@ -117,6 +152,8 @@ func (s *Store) tryCommitColdVelocities(ctx context.Context, actor mesh.Identity
 		if _, err := topology.checkActivePlacement(actor.Node, cell, current.State.Position); err != nil {
 			return nil, false, nil
 		}
+		// With a Stop proof there are no receipt reads in get. In both
+		// cases absence must still be proved by the receipt compare in CAS.
 		receipt, replayed, err := s.readOperationReceipt(ctx, get, id, canonical[i])
 		if err != nil || replayed {
 			return nil, false, nil
@@ -138,6 +175,10 @@ func (s *Store) tryCommitColdVelocities(ctx context.Context, actor mesh.Identity
 			return nil, false, err
 		}
 		checks = append(checks, s.recordCheck(current), authoritykv.Check{Key: receipt.Key})
+		if stopProof != nil {
+			// The original stationary marker belongs to the sampled Stop.
+			checks = append(checks, authoritykv.Check{Key: s.workKey(actor.Node, id), Revision: current.Revision})
+		}
 		writes, err = s.appendCanonicalWork(ctx, &checks, writes, workTargets(current), next)
 		if err != nil {
 			return nil, false, err
@@ -152,11 +193,11 @@ func (s *Store) tryCommitColdVelocities(ctx context.Context, actor mesh.Identity
 	if err != nil || !valid {
 		return nil, false, err
 	}
-	return s.commitColdVelocityTransaction(ctx, checks, writes, results, roster, rebase)
+	return s.commitColdVelocityTransaction(ctx, checks, writes, results, roster, rebase, stopProof != nil)
 }
 
 func (s *Store) commitColdVelocityTransaction(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write,
-	results []Record, roster *rosterWriteCursor, rebase *coldVelocityGuardRebase,
+	results []Record, roster *rosterWriteCursor, rebase *coldVelocityGuardRebase, stopProof bool,
 ) ([]Record, bool, error) {
 	stamps, err := s.workRosterStampWrites(writes)
 	if err != nil {
@@ -179,6 +220,10 @@ func (s *Store) commitColdVelocityTransaction(ctx context.Context, checks []auth
 	}
 	handled, revision, err := s.tryColdVelocityGuardRebase(ctx, roster, rebase, checks, writes, stamps, bytes)
 	guardConfirmed := handled && err == nil
+	if stopProof && !handled {
+		// An optional proof miss may only fall back by fetching fresh state.
+		return nil, false, nil
+	}
 	if !handled {
 		handled, revision, err = s.tryRosterWrite(ctx, roster, checks, writes, stamps, bytes-len(s.placementWriteFence.Key), true)
 	}

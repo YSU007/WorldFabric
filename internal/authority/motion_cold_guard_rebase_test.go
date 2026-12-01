@@ -315,7 +315,7 @@ func TestColdGuardRebaseSkipsOnlyOptionalFenceAtByteLimit(t *testing.T) {
 		guards: map[uint64]authoritykv.Check{s.motionPages.pageGroup(mover.Authority.Entity): guard}}
 	plain, clustered := backend.plainWrites, backend.clusterWrites
 	prior := index.cached.Load()
-	if _, applied, err := s.commitColdVelocityTransaction(ctx, nil, writes, []Record{mover}, proof.rosterAck, rebase); err != nil || !applied ||
+	if _, applied, err := s.commitColdVelocityTransaction(ctx, nil, writes, []Record{mover}, proof.rosterAck, rebase, false); err != nil || !applied ||
 		backend.plainWrites != plain || backend.clusterWrites != clustered+1 || slices.Contains(backend.checks, guard) ||
 		index.cached.Load() != prior {
 		t.Fatalf("optional compare over budget changed the ordinary stamp commit: applied=%t checks=%v err=%v",

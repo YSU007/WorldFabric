@@ -346,7 +346,7 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 			writes = append(writes, authoritykv.Write{Key: page.baseGuard.Key, Data: []byte{1}})
 		}
 	}
-	revision, err := w.commitCompactTransaction(ctx, checks, writes, w.rosterAck)
+	revision, err := w.commitCompactTransactionForCluster(ctx, checks, writes, w.rosterAck, w.coldStops.clusterFor(pages))
 	if err != nil {
 		if !errors.Is(err, authoritykv.ErrResultUnknown) &&
 			(errors.Is(err, ErrConflict) || errors.Is(err, ErrMotionLimit)) {
@@ -354,6 +354,7 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 		}
 		return nil, false, err
 	}
+	w.coldStops.advance(pages, revision)
 
 	tail := pages[records[len(records)-1].tickBase.compactPage.check.Key]
 	if tail.moved {

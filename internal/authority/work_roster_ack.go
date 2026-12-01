@@ -21,20 +21,27 @@ type rosterAckTransactionMetrics struct {
 }
 
 type rosterAckMetrics struct {
-	stop, cold                             rosterAckTransactionMetrics
-	publish, publishMiss, cachePublishMiss atomic.Uint64
+	stop, cold                                            rosterAckTransactionMetrics
+	publish, publishMiss, cachePublishMiss                atomic.Uint64
+	coldStopEligible, coldStopConfirmed, coldStopFallback atomic.Uint64
 }
 
 // RosterAckMetrics returns bounded cumulative observations for this Worker.
 func (w *WorkIndex) RosterAckMetrics() map[string]uint64 {
 	m := &w.rosterAckMetrics
-	return map[string]uint64{
+	counts := map[string]uint64{
 		"stop_attempt": m.stop.attempt.Load(), "stop_confirmed": m.stop.confirmed.Load(),
 		"stop_compare_miss": m.stop.compareMiss.Load(), "stop_budget_skip": m.stop.budgetSkip.Load(), "stop_unknown": m.stop.unknown.Load(),
 		"cold_attempt": m.cold.attempt.Load(), "cold_confirmed": m.cold.confirmed.Load(),
 		"cold_compare_miss": m.cold.compareMiss.Load(), "cold_budget_skip": m.cold.budgetSkip.Load(), "cold_unknown": m.cold.unknown.Load(),
 		"publish": m.publish.Load(), "publish_miss": m.publishMiss.Load(), "cache_publish_miss": m.cachePublishMiss.Load(),
 	}
+	if w.coldStopProof {
+		counts["cold_stop_eligible"] = m.coldStopEligible.Load()
+		counts["cold_stop_confirmed"] = m.coldStopConfirmed.Load()
+		counts["cold_stop_fallback"] = m.coldStopFallback.Load()
+	}
+	return counts
 }
 
 // EnableRosterWriteAcknowledgements enables a single Worker's Tick witness.

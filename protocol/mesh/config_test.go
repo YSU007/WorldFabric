@@ -745,6 +745,16 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := coldRebase.Layout(); err != nil {
 		t.Fatalf("cold guard rebase rejected the guarded ACK lane: %v", err)
 	}
+	coldStop := coldRebase
+	coldStop.StickyMotionColdStopProof = true
+	if _, err := coldStop.Layout(); err == nil {
+		t.Fatal("cold Stop proof accepted missing guarded stops")
+	}
+	coldStop.StickyMotionLargePageGuardBatch = true
+	coldStop.StickyMotionGuardedStopBatch = true
+	if _, err := coldStop.Layout(); err != nil {
+		t.Fatalf("cold Stop proof rejected guarded stops: %v", err)
+	}
 
 	anchoredWatch := wide
 	anchoredWatch.StickyMotionRosterWatchFloor = true

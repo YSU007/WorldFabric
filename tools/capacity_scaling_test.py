@@ -299,6 +299,25 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertNotIn(key, capacity.mesh_config(8, "slg", opts))
         self.assertTrue(capacity.motion_page_report(opts, settings)[key])
 
+    def test_cold_stop_proof_only_changes_opt_in_and_reaches_worker_and_report(self):
+        extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch", "--mmo-wide-pages", "--mmo-roster-stamp",
+                 "--mmo-ack-roster-stamp", "--mmo-cold-velocity-batch", "--mmo-cold-guard-rebase",
+                 "--mmo-guarded-stop-batch")
+        ordinary = self.plan(*extra)["mmo-20hz-8"]["argv"]
+        candidate = self.plan(*extra, "--mmo-cold-stop-proof")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-cold-stop-proof"
+        self.assertNotIn(flag, ordinary)
+        self.assertIn(flag, candidate)
+        self.assertEqual([value for value in candidate if value != flag], ordinary)
+        key = "sticky_motion_cold_stop_proof"
+        opts = argparse.Namespace(sticky_motion_cold_stop_proof=True, compare_motion_pages=True,
+                                  world_size=4096, chunk_size=16, tick_hz=20)
+        settings = capacity.mesh_config(8, "mmo", opts)
+        self.assertTrue(settings[key])
+        self.assertNotIn(key, capacity.mesh_config(8, "slg", opts))
+        self.assertTrue(capacity.motion_page_report(opts, settings)[key])
+
     def test_exact_gauge_rejects_duplicate_series(self):
         metric = "dwe_world_motion_page_width"
         with TemporaryDirectory() as tmp:

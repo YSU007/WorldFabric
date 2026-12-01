@@ -15,8 +15,8 @@ func (n *Node) canStartColdVelocity(record authority.Record) bool {
 		len(record.Timers) == 0 && record.Migration == nil
 }
 
-// Cold writes use a fresh physical snapshot after the movement writes. This
-// keeps their refreshed page and roster guards out of the Tick's motion proof.
+// Cold writes use a separate CAS after movement. The optional Stop witness
+// skips the fresh snapshot only while its exact physical and roster compares hold.
 func (n *Node) commitColdTickVelocities(ctx context.Context, records []authority.Record, topologyRevision int64, claimed []*tickVelocityRequest,
 	proof *authority.WorkTickTopology, writer *authority.MotionWriter,
 ) (

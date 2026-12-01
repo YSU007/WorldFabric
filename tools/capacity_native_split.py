@@ -677,6 +677,13 @@ def native_kv_options(args, storage):
     return {"etcd_native_kv": True}
 
 
+def compaction_sleep_options(args, storage):
+    if not getattr(args, "compaction_sleep_5ms", False):
+        return {}
+    wal.require(storage.get("wal_on_h") is True, "5 ms compaction sleep requires the H-WAL Mac Bot fixture")
+    return {"compaction_sleep_5ms": True}
+
+
 def validate_external_wal(ports, output, backend_root):
     wal.require(ports.mac_bot and ports.worker_placement == MAC_SIX and ports.t_edges and ports.persistent_samplers,
                 "external WAL storage requires the native Mac Bot, mac-six, T-edge mode and persistent samplers")
@@ -713,6 +720,8 @@ def windows_invocation(args, ports):
         command.extend("--" + flag.replace("_", "-") for flag in storage)
     if native_kv_options(args, storage):
         command.append("--etcd-native-kv")
+    if compaction_sleep_options(args, storage):
+        command.append("--compaction-sleep-5ms")
     powershell = "& " + " ".join(literal(value) for value in command) + "; exit $LASTEXITCODE"
     return ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand",
             b64encode(powershell.encode("utf-16-le")).decode()]
@@ -756,13 +765,15 @@ def windows_run(args):
         raise ValueError("use a fresh Windows evidence path")
     storage = external_wal_options(args)
     native_kv = native_kv_options(args, storage)
+    sleep = compaction_sleep_options(args, storage)
     if storage:
         validate_external_wal(ports, root, args.backend_root)
     group = WindowsWorkers(ports, Mailbox(sys.stdin), sys.stdout, **native_kv)
     value = 1
     try:
         value = windows.run(args.mode, root, args.worldd, args.bot, args.etcd_zip, args.backend_root,
-                            worker_group=group, persistent_samplers=ports.persistent_samplers, **storage, **native_kv)
+                            worker_group=group, persistent_samplers=ports.persistent_samplers,
+                            **storage, **native_kv, **sleep)
     except (HTTPException, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         print(error, file=sys.stderr)
     finally:
@@ -790,6 +801,7 @@ def mac_run(args):
                   args.worker_placement, args.persistent_samplers, args.mode in windows.T_EDGE_MODES, bool(args.mac_bot))
     storage = external_wal_options(args)
     native_kv = native_kv_options(args, storage)
+    sleep = compaction_sleep_options(args, storage)
     if storage:
         validate_external_wal(ports, args.windows_output, args.windows_backend_root)
     output = args.output.resolve()
@@ -872,7 +884,7 @@ def mac_run(args):
                    if ports.mac_bot else {}),
                 "windows_output": args.windows_output, "mode": args.mode, "capacity_exit": status,
                 "windows_backend_split": args.windows_backend_root is not None,
-                **storage, **native_kv, **kv_build,
+                **storage, **native_kv, **kv_build, **sleep,
                 "phases": group.phases, "worldd_sha256": windows.sha(binary), "commit": windows.COMMIT,
                 "tool_sha256": windows.sha(Path(__file__)), "forwarding": forwards,
                 "cleanup": {f"node-{i}": worker.poll() for i, worker in group.workers.items()},
@@ -1112,10 +1124,13 @@ def verify(args):
         wal.require(mode in MODES and type(mac["windows_backend_split"]) is bool, "invalid split mode")
         storage = external_wal_options(args)
         native_kv = native_kv_options(args, storage)
+        sleep = compaction_sleep_options(args, storage)
         wal.require(all(mac.get(flag, False) is storage.get(flag, False) for flag in ("storage_on_i", "wal_on_h")),
                     "captured WAL placement differs from the verifier selection")
         wal.require(mac.get("etcd_native_kv", False) is bool(native_kv),
                     "captured KV transport differs from the verifier selection")
+        wal.require(mac.get("compaction_sleep_5ms", False) is bool(sleep),
+                    "captured compaction sleep differs from the verifier selection")
         selected = getattr(args, "mode", None)
         wal.require(selected == mode or (selected is None and mode not in windows.T_EDGE_MODES),
                     "captured mode differs from the explicitly selected verifier mode")
@@ -1132,7 +1147,7 @@ def verify(args):
             ports = Ports(tuple(mac["ports"]), args.worker_placement, persistent_samplers,
                           mode in windows.T_EDGE_MODES, mac_bot)
             validate_external_wal(ports, mac["windows_output"], None)
-            result.update(storage | native_kv)
+            result.update(storage | native_kv | sleep)
         result["placement"] = verify_placement(mac_root, windows_root, mac, win, args.worker_placement,
                                                t_edges=mode in windows.T_EDGE_MODES, mac_bot=mac_bot, **native_kv)
         if mac_bot:
@@ -1141,7 +1156,7 @@ def verify(args):
         native_status = windows.verify(mode, windows_root, storage_result,
                                        separate_backend=mac["windows_backend_split"], worker_group=True,
                                        persistent_samplers=persistent_samplers,
-                                       **({"mac_bot": True} if mac_bot else {}), **storage, **native_kv)
+                                       **({"mac_bot": True} if mac_bot else {}), **storage, **native_kv, **sleep)
         windows_gates = wal.read(storage_result)
         if native_status:
             result["issues"].extend(windows_gates["issues"])
@@ -1202,6 +1217,8 @@ def main(argv=None):
                              help="place WAL on the confirmed H:/ SSD and backend on I:/ with the native Mac Bot")
         subcommand.add_argument("--etcd-native-kv", action="store_true",
                                 help="require the pinned tagged Workers in the H-WAL Mac Bot fixture")
+        subcommand.add_argument("--compaction-sleep-5ms", action="store_true",
+                                help="set the optional 5 ms etcd compaction interval in the H-WAL fixture")
     args = parser.parse_args(argv)
     return {"run": mac_run, "verify": verify, "windows": windows_run}[args.action](args)
 

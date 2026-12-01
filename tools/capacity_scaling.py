@@ -225,7 +225,18 @@ def check_compaction_offer(arm, layout):
     configured = arm.get("compaction_tuning", {})
     if not isinstance(configured, dict):
         raise ValueError("invalid etcd compaction batch manifest")
-    expected = etcd_compaction.tuning(batch_limit=configured.get("batch_limit"))
+    fixed_sleep = arm.get("compaction_sleep_5ms", False)
+    if fixed_sleep is True:
+        durations = {15: None, 600: 1500}
+        duration = arm.get("duration_seconds")
+        if (type(duration) is not int or duration not in durations or arm.get("profile") != "mmo" or
+                arm.get("workers") != 8 or arm["argv"].count("--mmo-t-edge-layout") != 1):
+            raise ValueError("fixed etcd compaction sleep requires the declared T-edge smoke or formal window")
+        expected = etcd_compaction.tuning(batch_limit=durations[duration], sleep_ms=5)
+    elif fixed_sleep is False:
+        expected = etcd_compaction.tuning(batch_limit=configured.get("batch_limit"))
+    else:
+        raise ValueError("invalid fixed etcd compaction sleep declaration")
     argv = arm["argv"]
     sampler_flag = "--persistent-samplers"
     samplers = arm.get("persistent_samplers", False)

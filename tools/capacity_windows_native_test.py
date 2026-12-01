@@ -5,6 +5,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -89,6 +90,50 @@ class WindowsNativeCapacityTest(unittest.TestCase):
         self.assertEqual(arm, prior)
         with self.assertRaisesRegex(ValueError, "choose a single external WAL placement"):
             native.plan("formal-10k-t-edges", root, **options, storage_on_i=True, wal_on_h=True)
+
+    def test_five_ms_sleep_preserves_both_h_wal_offers_and_reaches_capacity(self):
+        fixed = {"worker_group": True, "persistent_samplers": True}
+        flag = "--etcd-compaction-sleep-ms"
+        for mode, batch in (("smoke-t-edges", None), ("formal-10k-t-edges", 1500)):
+            root = ROOT.with_name(f"dwe-native-mmo-{mode}-" + "a" * 32)
+            for tagged in (False, True):
+                with self.subTest(mode=mode, tagged=tagged):
+                    options = {**fixed, "wal_on_h": True, "etcd_native_kv": tagged}
+                    name, base = native.plan(mode, root, **options)
+                    name2, arm = native.plan(mode, root, **options, compaction_sleep_5ms=True)
+                    self.assertEqual(name, name2)
+                    expected = {"sleep_ms": 5}
+                    if batch is not None:
+                        expected["batch_limit"] = batch
+                    self.assertEqual(arm["compaction_tuning"], expected)
+                    self.assertIs(arm["compaction_sleep_5ms"], True)
+                    self.assertEqual(arm["argv"].count(flag), 1)
+                    index = arm["argv"].index(flag)
+                    self.assertEqual(arm["argv"][index:index+2], [flag, "5"])
+                    self.assertEqual(arm["argv"][:index] + arm["argv"][index+2:], base["argv"])
+                    layout = {"compaction_tuning": expected, "quota_backend_bytes": native.scaling.QUOTA_BYTES,
+                              "auto_compaction": {"mode": "periodic", "retention_seconds": 30}}
+                    native.scaling.check_compaction_offer(arm, layout)
+                    with self.assertRaisesRegex(ValueError, "differs from the declared fixed offer"):
+                        native.scaling.check_compaction_offer({**arm, "argv": [*arm["argv"][:index + 1], "6",
+                                                                              *arm["argv"][index + 2:]]}, layout)
+                    with tempfile.TemporaryDirectory() as directory, patch.object(capacity, "run_case") as run_case:
+                        sandbox = Path(directory)
+                        argv = arm["argv"].copy()
+                        for option, folder in (("--output", "output"), ("--etcd-wal-root", "wal")):
+                            argv[argv.index(option) + 1] = str(sandbox / folder)
+                        (sandbox / "wal").mkdir()
+                        binaries = {key: sandbox / key for key in native.BINARIES}
+                        for binary in binaries.values():
+                            binary.touch()
+                        capacity.main(argv, prebuilt_binaries=binaries, compaction_sleep_5ms=True,
+                                      worker_group=SimpleNamespace(runs_mac_bot=True))
+                        args, scenario, workers, _ = run_case.call_args.args
+                        self.assertEqual((scenario, workers, args.etcd_members), ("mmo", 8, 3))
+                        self.assertEqual((args.etcd_retention_seconds, args.etcd_compaction_batch_limit,
+                                          args.etcd_compaction_sleep_ms), (30, batch, 5))
+            with self.assertRaisesRegex(ValueError, "requires the H-WAL T-edge"):
+                native.plan(mode, root, **fixed, compaction_sleep_5ms=True)
 
     def test_native_kv_is_the_only_h_wal_offer_change_and_reaches_mmo_config(self):
         root = ROOT.with_name("dwe-native-mmo-formal-10k-t-edges-" + "5a" * 16)

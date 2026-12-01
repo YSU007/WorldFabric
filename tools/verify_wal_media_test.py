@@ -108,29 +108,38 @@ class NativeCompactionTuningTests(unittest.TestCase):
     def test_cluster_requires_matching_compaction_settings_in_every_logged_launch(self):
         members = [{'name': f'capacity-{i}', 'client': f'client-{i}', 'peer': f'peer-{i}',
                     'wal_dir': f'/wal/fixture/capacity-{i}'} for i in range(3)]
-        layout = {'configured_members': members, 'compaction_tuning': {'sleep_ms': 5}, 'wal_root': '/wal'}
-        with TemporaryDirectory() as width:
-            root = Path(width)
-            for i, member in enumerate(members):
-                name, local = member['name'], str(i)
-                data = f'/data/{name}'
-                identity = {'cluster-id': 'cluster', 'local-member-id': local}
-                startup = {'msg': 'starting an etcd server', 'name': name, 'advertise-client-urls': [member['client']],
-                           'initial-cluster-state': 'new', 'member-initialized': False, 'wal-dir': member['wal_dir'],
-                           'data-dir': data, 'etcd-version': '3.7.1', 'git-sha': 'fixture'}
-                added = [{'msg': 'added member', **identity, 'added-peer-is-learner': False,
-                          'added-peer-id': str(index), 'added-peer-peer-urls': [peer['peer']]}
-                         for index, peer in enumerate(members)]
-                journal = [{'msg': 'starting local member', **identity}, startup, *added,
-                           {'msg': 'Running: ', 'args': ['etcd', '--wal-dir', member['wal_dir'],
-                                                         '--compaction-sleep-interval', '5ms']},
-                           {'msg': 'opened backend db', 'path': f'{data}/member/snap/db'}]
-                log = root / f'etcd-{name}.log'
-                log.write_text(''.join(json.dumps(row) + '\n' for row in journal))
-            self.assertEqual(verify.check_cluster(root, layout, False)['cluster_id'], 'cluster')
-            log.write_text(log.read_text().replace('"5ms"', '"10ms"'))
-            with self.assertRaisesRegex(ValueError, 'capacity-2: native etcd launch disagrees'):
-                verify.check_cluster(root, layout, False)
+        for batch in (None, 1500):
+            compaction = etcd_compaction.tuning(batch_limit=batch, sleep_ms=5)
+            layout = {'configured_members': members, 'compaction_tuning': compaction, 'wal_root': '/wal'}
+            with self.subTest(batch=batch), TemporaryDirectory() as directory:
+                root = Path(directory)
+                for i, member in enumerate(members):
+                    name, local = member['name'], str(i)
+                    data = f'/data/{name}'
+                    identity = {'cluster-id': 'cluster', 'local-member-id': local}
+                    startup = {'msg': 'starting an etcd server', 'name': name, 'advertise-client-urls': [member['client']],
+                               'initial-cluster-state': 'new', 'member-initialized': False, 'wal-dir': member['wal_dir'],
+                               'data-dir': data, 'etcd-version': '3.7.1', 'git-sha': 'fixture'}
+                    added = [{'msg': 'added member', **identity, 'added-peer-is-learner': False,
+                              'added-peer-id': str(index), 'added-peer-peer-urls': [peer['peer']]}
+                             for index, peer in enumerate(members)]
+                    journal = [{'msg': 'starting local member', **identity}, startup, *added,
+                               {'msg': 'Running: ', 'args': ['etcd', '--wal-dir', member['wal_dir'],
+                                                             *etcd_compaction.native_args(compaction)]},
+                               {'msg': 'opened backend db', 'path': f'{data}/member/snap/db'}]
+                    log = root / f'etcd-{name}.log'
+                    log.write_text(''.join(json.dumps(row) + '\n' for row in journal))
+                self.assertEqual(verify.check_cluster(root, layout, False)['cluster_id'], 'cluster')
+                for member in members:
+                    name = member['name']
+                    log = root / f'etcd-{name}.log'
+                    original = log.read_text()
+                    for bad in ('"10ms"', '"5ms", "--unsafe-no-fsync"'):
+                        log.write_text(original.replace('"5ms"', bad))
+                        with self.assertRaisesRegex(ValueError, name + ': native etcd launch disagrees' if bad == '"10ms"'
+                                                    else name + ' launch did not retain the native WAL sync'):
+                            verify.check_cluster(root, layout, False)
+                    log.write_text(original)
 
     def test_invalid_tuning_fails_before_fixture_setup(self):
         with TemporaryDirectory() as temp:

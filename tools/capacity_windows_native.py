@@ -65,7 +65,7 @@ def write(path, payload):
 
 
 def plan(mode, output, *, worker_group=False, persistent_samplers=False, storage_on_i=False, wal_on_h=False,
-         etcd_native_kv=False):
+         etcd_native_kv=False, compaction_sleep_5ms=False):
     t_edges = mode in T_EDGE_MODES
     wal.require(mode in MODES or t_edges, "unknown Windows MMO capacity mode")
     if t_edges:
@@ -74,6 +74,8 @@ def plan(mode, output, *, worker_group=False, persistent_samplers=False, storage
     wal.require(not (storage_on_i and wal_on_h), "choose a single external WAL placement")
     wal.require(not external_wal or t_edges, "external WAL storage requires a T-edge mode")
     wal.require(not etcd_native_kv or (wal_on_h and t_edges), "native etcd KV requires the H-WAL T-edge fixture")
+    wal.require(not compaction_sleep_5ms or (wal_on_h and t_edges),
+                "5 ms compaction sleep requires the H-WAL T-edge fixture")
     parser = argparse.ArgumentParser()
     scaling.offer_arguments(parser)
     options = """
@@ -110,6 +112,13 @@ def plan(mode, output, *, worker_group=False, persistent_samplers=False, storage
         argv.insert(index, "--mmo-t-edge-layout")
         if etcd_native_kv:
             argv.insert(index + 1, "--etcd-native-kv")
+        if compaction_sleep_5ms:
+            batch = 1500 if mode == "formal-10k-t-edges" else None
+            wal.require(arm.get("compaction_tuning", {}) == etcd_compaction.tuning(batch_limit=batch),
+                        "5 ms compaction sleep changed the control's batch setting")
+            arm["compaction_tuning"] = etcd_compaction.tuning(batch_limit=batch, sleep_ms=5)
+            arm["compaction_sleep_5ms"] = True
+            argv.extend(etcd_compaction.capacity_args(arm["compaction_tuning"])[len(suffix):])
     if persistent_samplers:
         wal.require(worker_group, "persistent native samplers require the explicit two-host fixture")
         argv.append("--persistent-samplers")
@@ -315,7 +324,7 @@ def observe_placement(disks, output, backend, sid, *, journals=None):
 
 
 def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=None, persistent_samplers=False,
-        storage_on_i=False, wal_on_h=False, etcd_native_kv=False):
+        storage_on_i=False, wal_on_h=False, etcd_native_kv=False, compaction_sleep_5ms=False):
     wal.require(platform.system() == "Windows" and platform.machine().lower() == "amd64",
                 "the capacity runner requires native Windows amd64")
     wal.require(platform.python_implementation() == "CPython" and sys.version_info >= (3, 12) and
@@ -328,7 +337,8 @@ def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=Non
     wal.require(not external_wal or (backend_root is None and getattr(worker_group, "runs_mac_bot", False)),
                 "external WAL storage requires the native Mac Bot and derives its own backend root")
     name, arm = plan(mode, root, worker_group=worker_group is not None, persistent_samplers=persistent_samplers,
-                     storage_on_i=storage_on_i, wal_on_h=wal_on_h, etcd_native_kv=etcd_native_kv)
+                     storage_on_i=storage_on_i, wal_on_h=wal_on_h, etcd_native_kv=etcd_native_kv,
+                     compaction_sleep_5ms=compaction_sleep_5ms)
     output = root / name
     data, journals = output / "backend-root", Path(arm["argv"][arm["argv"].index("--etcd-wal-root") + 1])
     if external_wal:
@@ -388,6 +398,8 @@ def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=Non
         build = stage(root, worldd, bot, archive, etcd_native_kv=etcd_native_kv)
         write(root / "build.json", build)
         options = {} if worker_group is None else {"worker_group": worker_group}
+        if compaction_sleep_5ms:
+            options["compaction_sleep_5ms"] = True
         capacity.main(arm["argv"], prebuilt_binaries=binaries,
                       on_etcd_ready=observe, etcd_backend_root=backend_root, **options)
         status = 0
@@ -557,7 +569,7 @@ def check_native_kv_metrics(case, workers, report, result):
 
 
 def verify(mode, root, report_path, *, separate_backend=False, worker_group=False, persistent_samplers=False,
-           mac_bot=False, storage_on_i=False, wal_on_h=False, etcd_native_kv=False):
+           mac_bot=False, storage_on_i=False, wal_on_h=False, etcd_native_kv=False, compaction_sleep_5ms=False):
     fixture = SPLIT_FIXTURE if separate_backend else FIXTURE
     if worker_group:
         fixture = "windows-ntfs-segment-of-two-native-hosts"
@@ -568,6 +580,8 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
         trial["wal_on_h"] = True
     if etcd_native_kv:
         trial["etcd_native_kv"] = True
+    if compaction_sleep_5ms:
+        trial["compaction_sleep_5ms"] = True
     external_wal = storage_on_i or wal_on_h
     try:
         wal.require(not external_wal or (mac_bot and not separate_backend),
@@ -580,7 +594,8 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
         saved_root = PureWindowsPath(recorded[recorded.index("--output") + 1]).parent.parent
         wal.require(saved_root.is_absolute(), "recorded Windows launch root is not absolute")
         _, arm = plan(mode, saved_root, worker_group=worker_group, persistent_samplers=persistent_samplers,
-                      storage_on_i=storage_on_i, wal_on_h=wal_on_h, etcd_native_kv=etcd_native_kv)
+                      storage_on_i=storage_on_i, wal_on_h=wal_on_h, etcd_native_kv=etcd_native_kv,
+                      compaction_sleep_5ms=compaction_sleep_5ms)
         build = wal.read(root / "build.json")
         wal.require((build["commit"], build["fixture_goos"], build["fixture_goarch"]) == (COMMIT, "windows", "amd64"),
                     "wrong Windows build identity")

@@ -125,12 +125,17 @@ def is_standard_cross_10k(args):
             args.observers == args.movers == 1_000 and args.mmo_distribution == "cross-all")
 
 
-def is_fixed_walk_100k_batch_trial(args):
-    return (args.scenarios == ["mmo"] and args.workers == [8] and args.etcd_members == 3 and
-            args.entities == 100_000 and args.observers == args.movers and args.movers in (5_000, 10_000) and
-            args.mmo_distribution == "walk" and args.batch_aoi and
-            args.sticky_motion_page_wire_v2 and args.tick_hz == 20 and args.duration == "600s" and
-            args.round_interval == "5s" and args.etcd_retention_seconds == 30 and args.etcd_wal_root is not None and
+def is_fixed_walk_compaction_trial(args, *, compaction_sleep_5ms=False):
+    if not (args.scenarios == ["mmo"] and args.workers == [8] and args.etcd_members == 3 and
+            args.observers == args.movers and args.mmo_distribution == "walk" and args.batch_aoi and
+            args.sticky_motion_page_wire_v2 and args.tick_hz == 20 and args.round_interval == "5s" and
+            args.etcd_retention_seconds == 30 and args.etcd_wal_root is not None):
+        return False
+    if compaction_sleep_5ms:
+        return (args.mmo_t_edge_layout and args.etcd_compaction_sleep_ms == 5 and
+                (args.entities, args.movers, args.duration, args.etcd_compaction_batch_limit) in (
+                    (128, 16, "15s", None), (100_000, 10_000, "600s", 1500)))
+    return (args.entities == 100_000 and args.movers in (5_000, 10_000) and args.duration == "600s" and
             args.etcd_compaction_batch_limit is not None and args.etcd_compaction_sleep_ms is None)
 
 
@@ -689,7 +694,8 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
         print(f"{name}: {dest / 'report.json'}", flush=True)
 
 
-def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None, etcd_backend_root=None, worker_group=None):
+def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None, etcd_backend_root=None, worker_group=None,
+         compaction_sleep_5ms=False):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="new directory for reports and logs")
     parser.add_argument("--workers", type=int, choices=(1, 2, 4, 8), nargs="+", default=[1, 2, 4, 8])
@@ -865,7 +871,10 @@ def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None, etcd_backend_
                                        (args.world_size, args.chunk_size) != (4096, 16)):
             raise ValueError("--mmo-t-edge-layout requires the fixed eight-Worker 4096/16 MMO layout")
         compaction = etcd_compaction.tuning(args.etcd_compaction_batch_limit, args.etcd_compaction_sleep_ms)
-        if compaction and not (is_standard_cross_10k(args) or is_fixed_walk_100k_batch_trial(args)):
+        fixed_batch_trial = is_fixed_walk_compaction_trial(args, compaction_sleep_5ms=compaction_sleep_5ms)
+        if compaction_sleep_5ms and (not fixed_batch_trial or not getattr(worker_group, "runs_mac_bot", False)):
+            raise ValueError("5 ms compaction sleep requires the fixed T-edge Mac Bot offer")
+        if compaction and not (is_standard_cross_10k(args) or fixed_batch_trial):
             raise ValueError("etcd compaction tuning requires the 10k cross-all MMO or the fixed guarded 100k walk batch trial")
     except ValueError as err:
         parser.error(str(err))

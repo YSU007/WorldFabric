@@ -649,6 +649,45 @@ class SLGCapacityTest(unittest.TestCase):
             samples[3] = window(70, 'node-0')
             self.assertIn('no acknowledged target timer finalize writes during the workload', run()['issues'])
 
+    def test_timer_topology_hint_requires_its_own_flag_and_observed_route(self):
+        common = {'event_work_marker_delta': True, 'event_timer_work_cache': True,
+                  'event_settled_work_cache': True, 'event_deadline_work_index': True,
+                  'event_deadline_paged_projection': True, 'worker_tick_catchup': True,
+                  'durable_event_timer_transfer': True, 'durable_event_timer_target_finalize': True}
+        flag = '--durable-event-timer-topology-hint'
+        control = driver.slg_capacity_args('intermediate', **common)
+        hint = driver.slg_capacity_args('intermediate', **common, durable_event_timer_topology_hint=True)
+        self.assertEqual(hint, control + [flag])
+        with self.assertRaisesRegex(ValueError, f'{flag} requires'):
+            driver.slg_capacity_args('intermediate', durable_event_timer_topology_hint=True)
+        with tempfile.TemporaryDirectory() as temp:
+            capacity = Path(temp)
+            (capacity / 'etcd-layout.json').write_text('{}')
+            with (patch.object(verify.wal, 'check_cluster', return_value={}),
+                  patch.object(verify.wal, 'check_mounts', return_value=({}, hint)),
+                  patch.object(verify.wal, 'storage_samples', return_value={})):
+                verify.check_slg_storage(capacity, capacity, {}, 'intermediate', 10, 11,
+                                         **common, durable_event_timer_topology_hint=True)
+                with self.assertRaisesRegex(ValueError, 'recorded process arguments'):
+                    verify.check_slg_storage(capacity, capacity, {}, 'intermediate', 10, 11, **common)
+            base = dict.fromkeys(verify.TIMER_TOPOLOGY_HINT_KINDS, 0)
+            later = {'attempted': 3, 'avoided_reads': 2, 'fallbacks': 1, 'confirmed': 1}
+            samples = [{'worker': 'node-0', 'started_unix_ns': at, 'ended_unix_ns': at + 1,
+                        'timer_topology_hint': counters}
+                       for at, counters in ((1, {}), (20, base), (80, later), (120, {}))]
+            def publish():
+                (capacity / 'worker-ticks.jsonl').write_text(''.join(json.dumps(row) + '\n' for row in samples))
+            publish()
+            observed = verify.check_timer_topology_hint(capacity, 10, 110, ['node-0'], True)
+            self.assertEqual(observed['workers']['node-0'], later)
+            self.assertEqual(observed['issues'], [])
+            with self.assertRaisesRegex(ValueError, 'metrics present in the control arm'):
+                verify.check_timer_topology_hint(capacity, 10, 110, ['node-0'], False)
+            later['confirmed'] = 0
+            publish()
+            self.assertIn('no acknowledged hinted timer routes avoided a topology read during the workload',
+                          verify.check_timer_topology_hint(capacity, 10, 110, ['node-0'], True)['issues'])
+
     def test_catchup_records_each_worker_bound_and_exact_fixture(self):
         def sample(at, retained, skipped):
             return {'started_unix_ns': at, 'ended_unix_ns': at + 1, 'worker': 'node-0', 'attempts': 5,

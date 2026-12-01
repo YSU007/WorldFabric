@@ -11,7 +11,7 @@ import verify_wal_media as wal
 from wal_media_experiment import (MAX_SLG_WORK_CACHE_ROWS, SLG_CAMERAS, SLG_DURATION, SLG_ROUND_INTERVAL,
                                    SLG_SIZES, SLG_WORKERS, slg_capacity_args)
 from worker_cadence import (DEADLINE_INDEX_KINDS, EVENT_PROJECTION_PATCH_KINDS,
-                            TICK_CATCHUP_OUTCOMES, TIMER_TARGET_FINALIZE_KINDS)
+                            TICK_CATCHUP_OUTCOMES, TIMER_TARGET_FINALIZE_KINDS, TIMER_TOPOLOGY_HINT_KINDS)
 from workload_schedule import summarize_bot_schedule
 
 
@@ -267,6 +267,32 @@ def check_timer_target_finalize(capacity, start, end, workers, enabled):
     return {'enabled': enabled, 'workers': stats, 'issues': issues}
 
 
+def check_timer_topology_hint(capacity, start, end, workers, enabled):
+    by_worker = defaultdict(list)
+    for row in wal.rows(capacity / 'worker-ticks.jsonl'):
+        if wal.in_window(row, start, end):
+            by_worker[row['worker']].append(row.get('timer_topology_hint'))
+    wal.require(set(by_worker) == set(workers), 'timer topology hint evidence covers a different Worker set')
+
+    stats = {}
+    for worker, observations in by_worker.items():
+        if not enabled:
+            wal.require(all(row is None for row in observations),
+                        f'{worker}: timer topology hint metrics present in the control arm')
+            continue
+        wal.require(len(observations) >= 2 and all(isinstance(row, dict) and set(row) == set(TIMER_TOPOLOGY_HINT_KINDS)
+                                                  for row in observations),
+                    f'{worker}: absent or incomplete timer topology hint counters')
+        wal.require(all(type(n) is int and n >= 0 for row in observations for n in row.values()),
+                    f'{worker}: invalid timer topology hint counters')
+        stats[worker] = {kind: wal.delta([row[kind] for row in observations], f'{worker} timer topology hint {kind}')
+                         for kind in TIMER_TOPOLOGY_HINT_KINDS}
+    issues = []
+    if enabled and not any(v['confirmed'] and v['avoided_reads'] for v in stats.values()):
+        issues.append('no acknowledged hinted timer routes avoided a topology read during the workload')
+    return {'enabled': enabled, 'workers': stats, 'issues': issues}
+
+
 def check_worker_tick_catchup(capacity, start, end, workers, enabled):
     by_worker = defaultdict(list)
     for row in wal.rows(capacity / 'worker-ticks.jsonl'):
@@ -352,6 +378,7 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
                       event_deadline_work_index=False,
                       durable_event_timer_activation=False, durable_sticky_ownership=False,
                       durable_event_timer_target_finalize=False, worker_tick_catchup=False, event_deadline_paged_projection=False,
+                      durable_event_timer_topology_hint=False,
                       replica_spatial_index=False, slg_chunk_coverage=False, slg_focused_cameras=False):
     layout = wal.read(capacity / 'etcd-layout.json')
     membership = wal.check_cluster(capacity, layout, False)
@@ -371,6 +398,7 @@ def check_slg_storage(trial, capacity, build, size, start, end, work_cache_rows=
                                  worker_tick_catchup=worker_tick_catchup,
                                  durable_event_timer_activation=durable_event_timer_activation,
                                  durable_event_timer_target_finalize=durable_event_timer_target_finalize,
+                                 durable_event_timer_topology_hint=durable_event_timer_topology_hint,
                                  durable_sticky_ownership=durable_sticky_ownership,
                                  event_deadline_paged_projection=event_deadline_paged_projection,
                                  replica_spatial_index=replica_spatial_index, slg_chunk_coverage=slg_chunk_coverage,
@@ -390,6 +418,7 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                  event_deadline_work_index=False,
                  durable_event_timer_activation=False, durable_sticky_ownership=False,
                  durable_event_timer_target_finalize=False, worker_tick_catchup=False, event_deadline_paged_projection=False,
+                 durable_event_timer_topology_hint=False,
                  replica_spatial_index=False, slg_chunk_coverage=False, slg_focused_cameras=False):
     trial = root / 'A1'
     capacity = trial / 'capacity' / f'slg-{SLG_WORKERS}'
@@ -431,6 +460,8 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
             result['issues'].append('SLG event work Watch differs from the verified offer')
         if run.get('durable_event_timer_transfer', False) is not durable_event_timer_transfer:
             result['issues'].append('SLG durable due timer transfer differs from the verified offer')
+        if run.get('durable_event_timer_topology_hint', False) is not durable_event_timer_topology_hint:
+            result['issues'].append('SLG timer topology hint differs from the verified offer')
         if run.get('durable_event_timer_target_finalize', False) is not durable_event_timer_target_finalize:
             result['issues'].append('SLG timer target finalize differs from the verified offer')
         if run.get('durable_event_timer_activation', False) is not durable_event_timer_activation:
@@ -459,6 +490,10 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                     capacity, start, end, cadence['workers'], durable_event_timer_target_finalize))
                 if target_finalize is not None:
                     result['issues'].extend(target_finalize['issues'])
+                topology_hint = capture('timer_topology_hint', lambda: check_timer_topology_hint(
+                    capacity, start, end, cadence['workers'], durable_event_timer_topology_hint))
+                if topology_hint is not None:
+                    result['issues'].extend(topology_hint['issues'])
                 capture('worker_tick_catchup', lambda: check_worker_tick_catchup(
                     capacity, start, end, cadence['workers'], worker_tick_catchup))
                 paged_projection = capture('paged_projection', lambda: check_paged_projection(
@@ -483,6 +518,7 @@ def verify_trial(root, size, troop_parallelism=0, *, event_timer_work_cache=Fals
                                                             worker_tick_catchup=worker_tick_catchup,
                                                             durable_event_timer_activation=durable_event_timer_activation,
                                                             durable_event_timer_target_finalize=durable_event_timer_target_finalize,
+                                                            durable_event_timer_topology_hint=durable_event_timer_topology_hint,
                                                             durable_sticky_ownership=durable_sticky_ownership,
                                                             event_deadline_paged_projection=event_deadline_paged_projection,
                                                             replica_spatial_index=replica_spatial_index,
@@ -523,6 +559,8 @@ def main():
                         help='require direct due timer transfers in the experiment command and Worker settings')
     parser.add_argument("--durable-event-timer-target-finalize", action="store_true",
                         help="delegate newly prepared V5 due timer transfers to their target Worker")
+    parser.add_argument("--durable-event-timer-topology-hint", action="store_true",
+                        help="reuse the observed topology for cross-cell V5 timers")
     parser.add_argument('--durable-event-timer-activation', action='store_true',
                         help='require read-only activation in the offer and recorded report')
     parser.add_argument('--durable-sticky-ownership', action='store_true',
@@ -539,6 +577,8 @@ def main():
     if args.durable_event_timer_target_finalize and (not args.durable_event_timer_transfer or
                                                not args.event_deadline_work_index or args.durable_sticky_ownership):
         parser.error("--durable-event-timer-target-finalize requires --durable-event-timer-transfer and --event-deadline-work-index with spatially coupled ownership")
+    if args.durable_event_timer_topology_hint and not args.durable_event_timer_target_finalize:
+        parser.error("--durable-event-timer-topology-hint requires --durable-event-timer-target-finalize")
     if args.event_deadline_paged_projection and not args.event_deadline_work_index:
         parser.error("--event-deadline-paged-projection requires --event-deadline-work-index")
     if args.durable_event_timer_activation and not args.durable_event_timer_transfer:
@@ -555,6 +595,7 @@ def main():
                               worker_tick_catchup=args.worker_tick_catchup,
                               durable_event_timer_activation=args.durable_event_timer_activation,
                               durable_event_timer_target_finalize=args.durable_event_timer_target_finalize,
+                              durable_event_timer_topology_hint=args.durable_event_timer_topology_hint,
                               durable_sticky_ownership=args.durable_sticky_ownership,
                               event_deadline_paged_projection=args.event_deadline_paged_projection,
                               replica_spatial_index=args.replica_spatial_index,

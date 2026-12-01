@@ -65,6 +65,7 @@ class CapacitySLGPolicyTests(unittest.TestCase):
             (True, True, True, True, False, True, True, True),
         )
         for timer, settled, deadline, watch, sticky, finalize, catchup, pages in options:
+            topology_hint = finalize and catchup
             with (self.subTest(timer=timer, settled=settled, deadline=deadline, watch=watch, sticky=sticky,
                                finalize=finalize, catchup=catchup, pages=pages),
                   TemporaryDirectory() as tmp):
@@ -88,6 +89,8 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                     args.append("--worker-tick-catchup")
                 if pages:
                     args.append("--event-deadline-paged-projection")
+                if topology_hint:
+                    args.append("--durable-event-timer-topology-hint")
 
                 @contextmanager
                 def worker(command, _log):
@@ -116,7 +119,8 @@ class CapacitySLGPolicyTests(unittest.TestCase):
                                       ("worker_tick_catchup", catchup),
                                       ("durable_event_timer_target_finalize", finalize),
                                       ("durable_event_timer_transfer", finalize),
-                                      ("event_deadline_paged_projection", pages)):
+                                      ("event_deadline_paged_projection", pages),
+                                      ("durable_event_timer_topology_hint", topology_hint)):
                     if enabled:
                         self.assertIs(settings[0][flag], True)
                         expected[flag] = True

@@ -166,12 +166,15 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
                       event_deadline_work_index=False,
                       durable_event_timer_activation=False, durable_sticky_ownership=False,
                       durable_event_timer_target_finalize=False, worker_tick_catchup=False, event_deadline_paged_projection=False,
+                      durable_event_timer_topology_hint=False,
                       replica_spatial_index=False, slg_chunk_coverage=False, slg_focused_cameras=False):
     if worker_tick_catchup and not event_deadline_work_index:
         raise ValueError("--worker-tick-catchup requires --event-deadline-work-index")
     if durable_event_timer_target_finalize and (not durable_event_timer_transfer or
                                                not event_deadline_work_index or durable_sticky_ownership):
         raise ValueError("--durable-event-timer-target-finalize requires --durable-event-timer-transfer and --event-deadline-work-index with spatially coupled ownership")
+    if durable_event_timer_topology_hint and not durable_event_timer_target_finalize:
+        raise ValueError("--durable-event-timer-topology-hint requires --durable-event-timer-target-finalize")
     if durable_event_timer_activation and not durable_event_timer_transfer:
         raise ValueError("--durable-event-timer-activation requires --durable-event-timer-transfer")
     if event_work_marker_watch and not event_work_marker_delta:
@@ -231,6 +234,8 @@ def slg_capacity_args(size, work_cache_rows=0, event_work_marker_delta=False, tr
         args.append("--slg-chunk-coverage")
     if slg_focused_cameras:
         args.append("--slg-focused-cameras")
+    if durable_event_timer_topology_hint:
+        args.append("--durable-event-timer-topology-hint")
     return args
 
 
@@ -412,6 +417,7 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
              durable_event_timer_transfer=False, etcd_leader_read_preference=False, event_work_marker_watch=False,
              event_anchored_plans=False, durable_motion_ack_velocity=False, event_deadline_work_index=False,
              durable_event_timer_target_finalize=False, worker_tick_catchup=False, event_deadline_paged_projection=False,
+             durable_event_timer_topology_hint=False,
              durable_event_timer_activation=False, durable_sticky_ownership=False, sticky_motion_marker_delta=False,
              sticky_motion_marker_prefetch=False, sticky_motion_base_hints=False,
              sticky_motion_compact_read_fusion=False, sticky_motion_prelock_read=False, sticky_motion_page_guards=False,
@@ -461,6 +467,8 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
     if durable_event_timer_target_finalize and (not durable_event_timer_transfer or
                                                not event_deadline_work_index or durable_sticky_ownership):
         raise ValueError("--durable-event-timer-target-finalize requires --durable-event-timer-transfer and --event-deadline-work-index with spatially coupled ownership")
+    if durable_event_timer_topology_hint and not durable_event_timer_target_finalize:
+        raise ValueError("--durable-event-timer-topology-hint requires --durable-event-timer-target-finalize")
     if durable_event_timer_transfer and mode != "durable-slg":
         raise ValueError("--durable-event-timer-transfer requires durable-slg")
     if durable_event_timer_activation and not durable_event_timer_transfer:
@@ -499,6 +507,7 @@ def run_case(fixture, root, label, mode, *, retention_seconds=None, quota_backen
                                  worker_tick_catchup=worker_tick_catchup,
                                  durable_event_timer_activation=durable_event_timer_activation,
                                  durable_event_timer_target_finalize=durable_event_timer_target_finalize,
+                                 durable_event_timer_topology_hint=durable_event_timer_topology_hint,
                                  durable_sticky_ownership=durable_sticky_ownership,
                                  event_deadline_paged_projection=event_deadline_paged_projection,
                                  replica_spatial_index=replica_spatial_index, slg_chunk_coverage=slg_chunk_coverage,
@@ -602,6 +611,8 @@ def main():
                         help="enable direct due timer transfers for durable-slg")
     parser.add_argument("--durable-event-timer-target-finalize", action="store_true",
                         help="delegate newly prepared V5 due timer transfers to their target Worker")
+    parser.add_argument("--durable-event-timer-topology-hint", action="store_true",
+                        help="reuse the observed topology for cross-cell V5 timers")
     parser.add_argument("--durable-event-timer-activation", action="store_true",
                         help="enable read-only timer handoff notification for durable-slg")
     parser.add_argument("--durable-sticky-ownership", action="store_true",
@@ -696,6 +707,8 @@ def main():
     if args.durable_event_timer_target_finalize and (not args.durable_event_timer_transfer or
                                                not args.event_deadline_work_index or args.durable_sticky_ownership):
         parser.error("--durable-event-timer-target-finalize requires --durable-event-timer-transfer and --event-deadline-work-index with spatially coupled ownership")
+    if args.durable_event_timer_topology_hint and not args.durable_event_timer_target_finalize:
+        parser.error("--durable-event-timer-topology-hint requires --durable-event-timer-target-finalize")
     if args.durable_event_timer_activation and not args.durable_event_timer_transfer:
         parser.error("--durable-event-timer-activation requires --durable-event-timer-transfer")
     if args.durable_sticky_ownership and args.mode not in ("durable-slg", "durable-cross-10k"):
@@ -742,6 +755,7 @@ def main():
                  event_deadline_paged_projection=args.event_deadline_paged_projection,
                  durable_event_timer_activation=args.durable_event_timer_activation,
                  durable_event_timer_target_finalize=args.durable_event_timer_target_finalize,
+                 durable_event_timer_topology_hint=args.durable_event_timer_topology_hint,
                  durable_sticky_ownership=args.durable_sticky_ownership,
                  sticky_motion_marker_delta=args.sticky_motion_marker_delta,
                  sticky_motion_marker_prefetch=args.sticky_motion_marker_prefetch,

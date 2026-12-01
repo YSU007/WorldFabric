@@ -321,6 +321,8 @@ def mesh_config(count, scenario, args):
             config["durable_event_timer_activation"] = True
         if getattr(args, "durable_event_timer_target_finalize", False):
             config["durable_event_timer_target_finalize"] = True
+            if getattr(args, "durable_event_timer_topology_hint", False):
+                config["durable_event_timer_topology_hint"] = True
     if scenario == "slg" and getattr(args, "event_anchored_plans", False):
         config["event_anchored_plans"] = True
     return config
@@ -554,6 +556,8 @@ def run_case(args, scenario, workers, binaries):
                         report["durable_event_timer_activation"] = True
                     if settings.get("durable_event_timer_target_finalize"):
                         report["durable_event_timer_target_finalize"] = True
+                        if settings.get("durable_event_timer_topology_hint"):
+                            report["durable_event_timer_topology_hint"] = True
                 if settings.get("etcd_leader_read_preference"):
                     report["etcd_leader_read_preference"] = True
                 if settings.get("etcd_leader_write_preference"):
@@ -752,6 +756,8 @@ def main():
                         help="seal due timer handoffs directly in Transferring for durable SLG Workers")
     parser.add_argument("--durable-event-timer-target-finalize", action="store_true",
                         help="delegate newly prepared V5 due timer transfers to their target Worker")
+    parser.add_argument("--durable-event-timer-topology-hint", action="store_true",
+                        help="reuse the observed topology for cross-cell V5 timers")
     parser.add_argument("--durable-event-timer-activation", action="store_true",
                         help="publish due timer handoffs without the forwarding write")
     parser.add_argument("--event-anchored-plans", action="store_true",
@@ -832,6 +838,8 @@ def main():
     if args.durable_event_timer_target_finalize and (not args.durable_event_timer_transfer or
                                                not args.event_deadline_work_index or args.durable_sticky_ownership):
         parser.error("--durable-event-timer-target-finalize requires --durable-event-timer-transfer and --event-deadline-work-index with spatially coupled ownership")
+    if args.durable_event_timer_topology_hint and not args.durable_event_timer_target_finalize:
+        parser.error("--durable-event-timer-topology-hint requires --durable-event-timer-target-finalize")
     if args.durable_event_timer_activation and not args.durable_event_timer_transfer:
         parser.error("--durable-event-timer-activation requires --durable-event-timer-transfer")
     if args.event_anchored_plans and "slg" not in args.scenarios:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from http.client import HTTPException
@@ -17,6 +17,7 @@ import time
 from urllib.request import urlopen
 
 import linux_io
+from metrics_http import CONNECTION_FIELD, COUNTS_FIELD, LoopbackMetrics, connection_counts
 from worker_profile import wait_for_workload_start
 
 
@@ -121,6 +122,7 @@ class ResourceCapture:
     size: int = 0
     samples: list[str] = field(default_factory=list)
     linux_io_capture: ResourceCapture | None = None
+    persistent_sampler: bool = False
 
     def save(self, row):
         encoded = json.dumps(row, separators=(",", ":")) + "\n"
@@ -148,13 +150,17 @@ def selected_etcd_metrics(body):
     return selected
 
 
-def fetch_etcd_metrics(endpoint):
-    with urlopen(endpoint + "/metrics", timeout=_PROBE_TIMEOUT) as response:
-        if response.status != 200:
-            raise ValueError(f"etcd metrics returned HTTP {response.status}")
-        body = response.read(_METRICS_BYTES + 1)
-    if len(body) > _METRICS_BYTES:
-        raise ValueError("etcd metrics exceeded the response size limit")
+def fetch_etcd_metrics(endpoint, *, sampler=None):
+    size_error = "etcd metrics exceeded the response size limit"
+    if sampler is not None:
+        body = sampler.read(endpoint, _METRICS_BYTES, response_label="etcd metrics", size_error=size_error)
+    else:
+        with urlopen(endpoint + "/metrics", timeout=_PROBE_TIMEOUT) as response:
+            if response.status != 200:
+                raise ValueError(f"etcd metrics returned HTTP {response.status}")
+            body = response.read(_METRICS_BYTES + 1)
+        if len(body) > _METRICS_BYTES:
+            raise ValueError(size_error)
     return {"series": selected_etcd_metrics(body), "response_bytes": len(body)}
 
 
@@ -249,7 +255,7 @@ def process_metrics(targets):
     return {**result, "processes": records, "missing": [target.name for target in targets if target.process.pid not in seen]}
 
 
-def _sample(capture, kind, probe, name=None):
+def _sample(capture, kind, probe, name=None, *, sampler=None):
     row = {"kind": kind, "started_unix_ns": time.time_ns(), "started_monotonic_ns": time.monotonic_ns()}
     if name is not None:
         row["name"] = name
@@ -257,6 +263,8 @@ def _sample(capture, kind, probe, name=None):
         row.update(probe())
     except (OSError, ValueError, HTTPException, subprocess.SubprocessError) as err:
         row["error"] = str(err)[:256]
+    if sampler is not None:
+        row[CONNECTION_FIELD] = sampler.last_connection
     row["ended_monotonic_ns"] = time.monotonic_ns()
     row["ended_unix_ns"] = time.time_ns()
     capture.save(row)
@@ -268,7 +276,14 @@ def _collect(capture, marker, stop):
     except (OSError, ValueError) as err:
         capture.issue = str(err)
         return
+    context = LoopbackMetrics(_PROBE_TIMEOUT) if capture.persistent_sampler else nullcontext()
+    with context as sampler:
+        _collect_samples(capture, stop, sampler)
+
+
+def _collect_samples(capture, stop, sampler):
     due = {kind: time.monotonic() for kind in capture.periods_ms}
+    options = {} if sampler is None else {"sampler": sampler}
     while not stop.is_set() and not capture.exhausted:
         kind = min(due, key=due.__getitem__)
         if stop.wait(max(0, due[kind] - time.monotonic())):
@@ -282,15 +297,16 @@ def _collect(capture, marker, stop):
                 if stop.is_set() or capture.exhausted:
                     break
                 if target.role == "etcd":
-                    _sample(capture, kind, lambda: fetch_etcd_metrics(target.endpoint), target.name)
+                    _sample(capture, kind, lambda: fetch_etcd_metrics(target.endpoint, **options), target.name,
+                            **options)
         # After a slow probe, do not catch up with a burst of new requests.
         due[kind] = time.monotonic() + capture.periods_ms[kind] / 1000
 
 
 @contextmanager
-def collect_resources(marker, targets, etcd_ms, process_ms, *, linux_io_ms=0):
+def collect_resources(marker, targets, etcd_ms, process_ms, *, linux_io_ms=0, persistent_sampler=False):
     periods = {kind: value for kind, value in (("etcd", etcd_ms), ("process", process_ms)) if value}
-    capture = ResourceCapture(periods, tuple(targets))
+    capture = ResourceCapture(periods, tuple(targets), persistent_sampler=persistent_sampler and bool(etcd_ms))
     if linux_io_ms:
         linux_io.validate_interval(linux_io_ms)
         capture.linux_io_capture = ResourceCapture({"linux_io": linux_io_ms}, capture.targets)
@@ -406,6 +422,8 @@ def write_resource_observation(dest, capture, report, scenario, args):
     }
     if issue:
         evidence["issue"] = issue
+    if capture.persistent_sampler:
+        evidence[COUNTS_FIELD] = connection_counts(row for row, _ in accepted if row["kind"] == "etcd")
     if accepted:
         output = dest / "resource-samples.jsonl"
         with output.open("w") as stream:

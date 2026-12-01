@@ -21,6 +21,7 @@ from capacity_resources import (
     ResourceTarget, add_resource_arguments, collect_resources, role_env_options, role_limits,
     validate_resource_arguments, write_resource_observation,
 )
+from metrics_http import LoopbackMetrics
 from motion_policy import TICK_VELOCITY_WAIT_FIELD, add_tick_velocity_wait_argument, tick_velocity_max_wait_ns
 from workload_schedule import summarize_bot_schedule
 from worker_cadence import (
@@ -350,7 +351,10 @@ def sample_metrics(dest, node_addresses, label):
             (dest / f"worker-{i}-{label}.prom").write_bytes(response.read(2 << 20))
 
 
-def fetch_worker_metrics(address):
+def fetch_worker_metrics(address, *, sampler=None):
+    if sampler is not None:
+        return sampler.read("http://" + address, METRICS_RESPONSE_LIMIT, response_label="Worker diagnostics",
+                            size_error="Worker diagnostics exceeded the response limit")
     with urlopen("http://" + address + "/metrics", timeout=1) as response:
         raw = response.read(METRICS_RESPONSE_LIMIT + 1)
     if len(raw) > METRICS_RESPONSE_LIMIT:
@@ -514,6 +518,7 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
             if troop_parallelism := getattr(args, "slg_troop_parallelism", 0):
                 bot.extend(("-slg-troop-parallelism", str(troop_parallelism)))
         worker_diagnostics = {f"node-{i}": address for i, address in enumerate(diagnostics)}
+        persistent_samplers = getattr(args, "persistent_samplers", False)
         profile = None
         resource_capture = None
         timed_out = False
@@ -521,9 +526,12 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
         try:
             with ExitStack() as capture:
                 if args.tick_sample_ms:
+                    sampler = capture.enter_context(LoopbackMetrics(1)) if persistent_samplers else None
+                    options_for_worker = {} if sampler is None else {"sampler": sampler}
                     capture.enter_context(collect_worker_ticks(
                         dest / "worker-ticks.jsonl", worker_diagnostics, args.tick_sample_ms,
-                        lambda name: fetch_worker_metrics(worker_diagnostics[name]),
+                        lambda name: fetch_worker_metrics(worker_diagnostics[name], **options_for_worker),
+                        **options_for_worker,
                     ))
                 if args.profile_worker is not None or targets is not None:
                     marker = Path(data_dir) / "workload-start"
@@ -545,6 +553,8 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
                                 if targets is not None:
                                     targets.append(ResourceTarget("bot", "bot", child))
                                     options = {"linux_io_ms": linux_io_ms} if linux_io_ms else {}
+                                    if persistent_samplers:
+                                        options["persistent_sampler"] = True
                                     resource_capture = samples.enter_context(collect_resources(
                                         marker, targets, args.etcd_sample_ms, args.process_sample_ms, **options))
                                 options = {} if worker_group is None else {"check": worker_group.check}
@@ -638,7 +648,9 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
             bot_failures = bot_summary["failures"]
         gate_failures = []
         if args.tick_sample_ms:
-            summary = write_worker_cadence(dest, report, worker_diagnostics, args.tick_sample_ms, args.min_worker_tick_hz)
+            options = {"persistent_sampler": True} if persistent_samplers else {}
+            summary = write_worker_cadence(dest, report, worker_diagnostics, args.tick_sample_ms, args.min_worker_tick_hz,
+                                           **options)
             gate_failures = summary.get("gate", {}).get("failures", [])
         if timed_out:
             raise RuntimeError(f"bot exceeded its {args.timeout}s process budget, see {dest / 'report.json'}")
@@ -668,6 +680,8 @@ def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None, etcd_backend_
     parser.add_argument("--etcd-wal-root", type=Path,
                         help="existing directory for disposable per-member etcd WALs; backend data stays in its usual directory")
     add_resource_arguments(parser)
+    parser.add_argument("--persistent-samplers", action="store_true",
+                        help="reuse private loopback HTTP connections for periodic Worker and etcd metrics")
     parser.add_argument("--scenarios", choices=("mmo", "slg"), nargs="+", default=["mmo", "slg"])
     parser.add_argument("--entities", type=int, default=64)
     parser.add_argument("--observers", type=int, default=8)
@@ -894,6 +908,8 @@ def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None, etcd_backend_
     try:
         validate_tick_arguments(args)
         validate_resource_arguments(args)
+        if args.persistent_samplers and not (args.tick_sample_ms or args.etcd_sample_ms):
+            raise ValueError("persistent samplers require Worker or etcd sample collection")
         hybrid_event_interval_ns(args.hybrid_event_ms)
     except ValueError as err:
         parser.error(str(err))

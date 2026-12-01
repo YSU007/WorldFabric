@@ -169,6 +169,37 @@ class CapacityResourceTests(unittest.TestCase):
         self.assertTrue(capture.exhausted)
         self.assertEqual(len(capture.samples), 1)
 
+    def test_persistent_etcd_fetch_records_connection_failure_and_closes_the_session(self):
+        target = resources.ResourceTarget("capacity-0", "etcd", self.process(14), "http://127.0.0.1:1")
+        capture = resources.ResourceCapture({"etcd": 1000}, (target,), persistent_sampler=True)
+        stop = Event()
+        sampler = Mock(last_connection="reused")
+
+        def failed(*_args, **_kwargs):
+            stop.set()
+            raise OSError("test connection reset")
+
+        sampler.read.side_effect = failed
+
+        @contextmanager
+        def session(timeout):
+            self.assertEqual(timeout, 0.3)
+            try:
+                yield sampler
+            finally:
+                sampler.close()
+
+        with (patch.object(resources, "wait_for_workload_start", return_value=17),
+              patch.object(resources, "LoopbackMetrics", side_effect=session)):
+            resources._collect(capture, Path("marker"), stop)
+        self.assertEqual(len(capture.samples), 1)
+        row = json.loads(capture.samples[0])
+        self.assertEqual((row["http_connection"], row["error"]), ("reused", "test connection reset"))
+        sampler.close.assert_called_once()
+        sampler.read.assert_called_once_with(target.endpoint, resources._METRICS_BYTES,
+                                             response_label="etcd metrics",
+                                             size_error="etcd metrics exceeded the response size limit")
+
     def test_evidence_excludes_preparation_and_crossing_window_samples(self):
         with TemporaryDirectory() as tmp, patch.dict(os.environ, {"GOMAXPROCS": "4"}):
             root = Path(tmp)

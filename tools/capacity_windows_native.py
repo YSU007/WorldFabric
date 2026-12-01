@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import capacity
 import capacity_scaling as scaling
+from metrics_http import COUNTS_FIELD, connection_counts
 import verify_wal_media as wal
 import wal_media_experiment as offers
 import windows_storage_placement as placement
@@ -43,7 +44,7 @@ EVIDENCE_TOOLS = (
     "capacity_windows_native.py", "capacity.py", "capacity_resources.py", "capacity_scaling.py",
     "verify_wal_media.py", "windows_process_metrics.py", "wal_media_experiment.py",
     "workload_schedule.py", "worker_cadence.py", "worker_profile.py", "etcd_compaction.py",
-    "linux_io.py", "motion_policy.py", "windows_storage_placement.py",
+    "linux_io.py", "motion_policy.py", "windows_storage_placement.py", "metrics_http.py",
 )
 
 
@@ -58,7 +59,7 @@ def write(path, payload):
         stream.write("\n")
 
 
-def plan(mode, output, *, worker_group=False):
+def plan(mode, output, *, worker_group=False, persistent_samplers=False):
     wal.require(mode in MODES, "unknown Windows MMO capacity mode")
     parser = argparse.ArgumentParser()
     scaling.offer_arguments(parser)
@@ -89,6 +90,9 @@ def plan(mode, output, *, worker_group=False):
         settings.mmo_sampled_page_guard_budget = True
     name, arm = next(iter(scaling.make_plan(settings, offers)["arms"].items()))
     argv = arm["argv"]
+    if persistent_samplers:
+        wal.require(worker_group, "persistent native samplers require the explicit two-host fixture")
+        argv.append("--persistent-samplers")
     argv[argv.index("--output") + 1] = str(output / name / "capacity")
     argv[argv.index("--etcd-wal-root") + 1] = str(output / name / "wal-root")
     return name, arm
@@ -243,7 +247,7 @@ def observe_placement(disks, output, backend, sid):
     return {"disks": disks, "volumes": volumes, "acls": placement.directory_acls(output, backend, sid)}
 
 
-def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=None):
+def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=None, persistent_samplers=False):
     wal.require(platform.system() == "Windows" and platform.machine().lower() == "amd64",
                 "the capacity runner requires native Windows amd64")
     wal.require(platform.python_implementation() == "CPython" and sys.version_info >= (3, 12) and
@@ -261,7 +265,7 @@ def run(mode, root, worldd, bot, archive, backend_root=None, *, worker_group=Non
         disks = placement.disk_inventory()
         windows_volume(backend_root.parent)
     sid = private_output(root)
-    name, arm = plan(mode, root, worker_group=worker_group is not None)
+    name, arm = plan(mode, root, worker_group=worker_group is not None, persistent_samplers=persistent_samplers)
     output = root / name
     output.mkdir()
     data, journals = output / "backend-root", output / "wal-root"
@@ -402,7 +406,26 @@ def check_native_storage(output, launch, argv, layout, membership, build, *, sep
     return {**evidence, "after": snapshots[1]} if separate_backend else evidence
 
 
-def verify(mode, root, report_path, *, separate_backend=False, worker_group=False):
+def sampler_counts(case):
+    return {kind: wal.read(case / filename)[COUNTS_FIELD]
+            for kind, filename in (("worker", "worker-cadence.json"), ("etcd", "resource-observation.json"))}
+
+
+def check_sampler_counts(case, start, end):
+    captured = sampler_counts(case)
+    recomputed = {
+        "worker": connection_counts(row for row in wal.rows(case / "worker-ticks.jsonl")
+                                    if wal.in_window(row, start, end)),
+        "etcd": connection_counts(row for row in wal.rows(case / "resource-samples.jsonl")
+                                  if row["kind"] == "etcd" and wal.in_window(row, start, end)),
+    }
+    for kind, totals in recomputed.items():
+        wal.require(totals == captured[kind] and all(type(count) is int for count in captured[kind].values())
+                    and totals["reused"] > 0, f"{kind} sampler connection evidence differs or shows no reuse")
+    return recomputed
+
+
+def verify(mode, root, report_path, *, separate_backend=False, worker_group=False, persistent_samplers=False):
     fixture = SPLIT_FIXTURE if separate_backend else FIXTURE
     if worker_group:
         fixture = "windows-ntfs-segment-of-two-native-hosts"
@@ -412,7 +435,7 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
         recorded = wal.read(root / name / "command.json")
         saved_root = PureWindowsPath(recorded[recorded.index("--etcd-wal-root") + 1]).parent.parent
         wal.require(saved_root.is_absolute(), "recorded Windows launch root is not absolute")
-        _, arm = plan(mode, saved_root, worker_group=worker_group)
+        _, arm = plan(mode, saved_root, worker_group=worker_group, persistent_samplers=persistent_samplers)
         build = wal.read(root / "build.json")
         wal.require((build["commit"], build["fixture_goos"], build["fixture_goarch"]) == (COMMIT, "windows", "amd64"),
                     "wrong Windows build identity")
@@ -444,6 +467,8 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
                     "resource platform or process limits differ from the fixed offer")
         report = wal.read(case / "report.json")
         start, end = (report[f"workload_{part}_unix_ns"] for part in ("started", "ended"))
+        if persistent_samplers:
+            trial[COUNTS_FIELD] = check_sampler_counts(case, start, end)
         resources = wal.storage_samples(case, start, end, allow_partial_process=True)
         wal.require(all(hist["last_count"] > hist["first_count"] for voter in resources["voters"].values()
                         for hist in voter["histograms"].values()),
@@ -456,6 +481,9 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
                      root / name / "launch-environment.json", root / name / "cleaned-storage.json", resource_path,
                      *sorted(case.glob("etcd-capacity-*.log"))):
             result["sha256"][path.name] = sha(path)
+        if persistent_samplers:
+            artifact = case / "worker-cadence.json"
+            result["sha256"][artifact.name] = sha(artifact)
         if separate_backend:
             after = root / name / "storage-layout-after.json"
             result["sha256"][after.name] = sha(after)

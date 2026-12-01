@@ -1,6 +1,7 @@
 from io import StringIO
 import json
 from threading import Event
+from types import SimpleNamespace
 import unittest
 
 from worker_cadence import (
@@ -36,6 +37,27 @@ def waits(**paths):
 
 
 class WorkerTickEvidenceTests(unittest.TestCase):
+    def test_reused_connection_failure_is_one_sample_and_fails_the_tick_gate(self):
+        output, stop = StringIO(), Event()
+        attempts = []
+
+        def fetch(worker):
+            attempts.append(worker)
+            stop.set()
+            raise OSError("test connection reset")
+
+        _sample(output, ("node-0",), .25, stop, fetch, str, SimpleNamespace(last_connection="reused"))
+        self.assertEqual(attempts, ["node-0"])
+        row = json.loads(output.getvalue())
+        self.assertEqual((row["http_connection"], row["error"]), ("reused", "test connection reset"))
+        failure = {**sample(5 * SECOND, 100, 0), "error": row["error"], "http_connection": row["http_connection"]}
+        warmup = sample(-SECOND, 0, 0, http_connection="fresh")
+        measured = [sample(SECOND // 2, 10, 0, http_connection="reused"), failure,
+                    sample(19 * SECOND // 2, 190, 0, http_connection="reused")]
+        summary = summarize_worker_ticks([warmup, *measured], WINDOW, ["node-0"], persistent_sampler=True)
+        self.assertEqual(summary["sampler_connections"], {"fresh": 0, "reused": 3})
+        self.assertIn("1 scrape errors", check_worker_tick_gate(summary, 18)["failures"][0])
+
     def test_segmented_cadence_reveals_a_slow_workload_period(self):
         rows = [
             sample(SECOND // 4, 5, 0),

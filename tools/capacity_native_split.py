@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import capacity
 from capacity_resources import ResourceTarget, process_metrics
 import capacity_windows_native as windows
+from metrics_http import COUNTS_FIELD
 import verify_wal_media as wal
 
 MEMBERS = 3
@@ -55,6 +56,7 @@ MAC_KILL_SECONDS = 3
 class Ports:
     numbers: tuple[int, ...]
     worker_placement: str = DEFAULT_PLACEMENT
+    persistent_samplers: bool = False
 
     def __post_init__(self):
         if len(self.numbers) != PORT_COUNT or len(set(self.numbers)) != PORT_COUNT or any(
@@ -281,9 +283,11 @@ class WindowsWorkers:
         data = config.read_bytes()
         self.config_sha = file_digest(data)
         send(self.output, kind="launch", config=b64encode(data).decode(), sha256=self.config_sha,
-             gomaxprocs=int(effective_limit), worker_placement=self.ports.worker_placement)
+             gomaxprocs=int(effective_limit), worker_placement=self.ports.worker_placement,
+             persistent_samplers=self.ports.persistent_samplers)
         reply = self.mailbox.receive("launched", timeout=60)
-        if reply.get("sha256") != self.config_sha or reply.get("worker_placement") != self.ports.worker_placement:
+        if (reply.get("sha256") != self.config_sha or reply.get("worker_placement") != self.ports.worker_placement
+                or reply.get("persistent_samplers", False) is not self.ports.persistent_samplers):
             raise ValueError("remote Worker launch used different mesh configuration or Worker placement")
 
     def check(self):
@@ -314,11 +318,13 @@ class WindowsWorkers:
         send(self.output, kind=state)
         self.mailbox.receive(state + "-captured", timeout=60)
 
-    def finish(self, output, status):
+    def finish(self, output, status, sampler_counts):
         windows.write(output / WINDOWS_MANIFEST, {
             "host": host_identity(), "ports": self.ports.numbers, "shared_config_sha256": self.config_sha,
             "worker_placement": self.ports.worker_placement,
             "phases": self.phases, "capacity_exit": status,
+            "persistent_samplers": self.ports.persistent_samplers,
+            **({COUNTS_FIELD: sampler_counts} if self.ports.persistent_samplers else {}),
             "cleanup": {f"node-{i}": worker.poll() for i, worker in self.workers.items()},
             "tool_sha256": windows.sha(Path(__file__)),
         })
@@ -350,6 +356,8 @@ class MacWorkers:
     def launch(self, message):
         if message.get("worker_placement") != self.ports.worker_placement:
             raise ValueError("Windows launch does not match the selected Worker placement")
+        if message.get("persistent_samplers", False) is not self.ports.persistent_samplers:
+            raise ValueError("Windows launch does not match the selected sampler transport")
         data = b64decode(message["config"], validate=True)
         self.config_sha = file_digest(data)
         limit = message["gomaxprocs"]
@@ -453,6 +461,8 @@ def windows_invocation(args, ports):
                "--etcd-zip", args.windows_etcd_zip, "--ports", ",".join(map(str, ports.numbers))]
     if ports.worker_placement != DEFAULT_PLACEMENT:
         command.extend(("--worker-placement", ports.worker_placement))
+    if ports.persistent_samplers:
+        command.append("--persistent-samplers")
     if args.windows_backend_root:
         command.extend(("--backend-root", args.windows_backend_root))
     powershell = "& " + " ".join(literal(value) for value in command) + "; exit $LASTEXITCODE"
@@ -491,21 +501,29 @@ def close_control(process):
 
 
 def windows_run(args):
-    ports = Ports(tuple(int(port) for port in args.ports.split(",")), args.worker_placement)
+    ports = Ports(tuple(int(port) for port in args.ports.split(",")), args.worker_placement, args.persistent_samplers)
     root = args.output.resolve()
     if os.path.lexists(args.output):
         raise ValueError("use a fresh Windows evidence path")
     group = WindowsWorkers(ports, Mailbox(sys.stdin), sys.stdout)
     value = 1
     try:
-        value = windows.run(args.mode, root, args.worldd, args.bot, args.etcd_zip, args.backend_root, worker_group=group)
+        value = windows.run(args.mode, root, args.worldd, args.bot, args.etcd_zip, args.backend_root,
+                            worker_group=group, persistent_samplers=ports.persistent_samplers)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         print(error, file=sys.stderr)
     finally:
+        summary = {}
+        if ports.persistent_samplers:
+            case = root / f"mmo-20hz-{WORKERS}" / "capacity" / f"mmo-{WORKERS}"
+            try:
+                summary[COUNTS_FIELD] = windows.sampler_counts(case)
+            except (KeyError, OSError, TypeError, ValueError) as error:
+                print(f"sampler connection evidence unavailable: {error}", file=sys.stderr)
         if group.config_sha is not None:
-            group.finish(root, value)
+            group.finish(root, value, summary.get(COUNTS_FIELD))
         try:
-            send(sys.stdout, kind="done", exit_code=value)
+            send(sys.stdout, kind="done", exit_code=value, **summary)
         except BrokenPipeError:
             pass
         group.mailbox.reader.join(15)
@@ -525,10 +543,11 @@ def mac_run(args):
         if name.upper() in {"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "GODEBUG", "GOMEMLIMIT", "GOGC"}:
             del os.environ[name]
     os.environ["NO_PROXY"] = "127.0.0.1,localhost"
-    ports = Ports(tuple(int(address.rsplit(":", 1)[1]) for address in capacity.addresses(PORT_COUNT)), args.worker_placement)
+    ports = Ports(tuple(int(address.rsplit(":", 1)[1]) for address in capacity.addresses(PORT_COUNT)),
+                  args.worker_placement, args.persistent_samplers)
     forwards = ports.forwards()
     status = 1
-    group, tunnels = None, {}
+    group, tunnels, done = None, {}, {}
     try:
         with ExitStack() as services:
             private = Path(services.enter_context(tempfile.TemporaryDirectory(prefix="dwe-native-split-", dir=output)))
@@ -557,7 +576,8 @@ def mac_run(args):
                     raise RuntimeError("a pinned SSH forwarding transport exited")
 
             group.launch(mailbox.receive("launch", timeout=120, check=check))
-            send(control.stdin, kind="launched", sha256=group.config_sha, worker_placement=ports.worker_placement)
+            send(control.stdin, kind="launched", sha256=group.config_sha, worker_placement=ports.worker_placement,
+                 persistent_samplers=ports.persistent_samplers)
             for state in ("before", "after"):
                 mailbox.receive(state, timeout=3150 if state == "after" else 45, check=check)
                 group.acknowledge_capture(state, tunnels, control.stdin)
@@ -571,6 +591,8 @@ def mac_run(args):
             windows.write(output / MAC_MANIFEST, {
                 "host": host_identity(), "ports": ports.numbers, "shared_config_sha256": group.config_sha,
                 "worker_placement": ports.worker_placement,
+                "persistent_samplers": ports.persistent_samplers,
+                **({COUNTS_FIELD: done.get(COUNTS_FIELD)} if ports.persistent_samplers else {}),
                 "windows_output": args.windows_output, "mode": args.mode, "capacity_exit": status,
                 "windows_backend_split": args.windows_backend_root is not None,
                 "phases": group.phases, "worldd_sha256": windows.sha(binary), "commit": windows.COMMIT,
@@ -689,12 +711,24 @@ def verify(args):
         mode = mac["mode"]
         wal.require(mode in MODES and type(mac["windows_backend_split"]) is bool, "invalid split mode")
         result["mode"] = mode
+        persistent_samplers = args.persistent_samplers
+        wal.require(mac.get("persistent_samplers", False) is win.get("persistent_samplers", False) is persistent_samplers,
+                    "Mac and Windows sampler transport differs from the verifier selection")
+        result["persistent_samplers"] = persistent_samplers
         result["placement"] = verify_placement(mac_root, windows_root, mac, win, args.worker_placement)
         storage_result = args.output.with_name(args.output.stem + "-windows-gates.json")
         native_status = windows.verify(mode, windows_root, storage_result,
-                                       separate_backend=mac["windows_backend_split"], worker_group=True)
+                                       separate_backend=mac["windows_backend_split"], worker_group=True,
+                                       persistent_samplers=persistent_samplers)
+        windows_gates = wal.read(storage_result)
         if native_status:
-            result["issues"].extend(wal.read(storage_result)["issues"])
+            result["issues"].extend(windows_gates["issues"])
+        if persistent_samplers:
+            captured = windows_gates.get(COUNTS_FIELD)
+            wal.require(captured is not None and all(json.dumps(host.get(COUNTS_FIELD), sort_keys=True) ==
+                        json.dumps(captured, sort_keys=True) for host in (mac, win)),
+                        "sampler connection counts differ between the hosts and raw Windows samples")
+            result[COUNTS_FIELD] = captured
         result["windows_gates"] = storage_result.name
         result["evidence_sha256"] = {MAC_MANIFEST: windows.sha(mac_root / MAC_MANIFEST),
                                      WINDOWS_MANIFEST: windows.sha(windows_root / WINDOWS_MANIFEST),
@@ -733,6 +767,8 @@ def main(argv=None):
     for subcommand in (mac, native, both):
         subcommand.add_argument("--worker-placement", choices=WORKER_PLACEMENTS, default=DEFAULT_PLACEMENT,
                                 help="fixed assignment of the eight Workers to the two hosts")
+        subcommand.add_argument("--persistent-samplers", action="store_true",
+                                help="reuse HTTP connections in the two Windows workload metrics samplers")
     args = parser.parse_args(argv)
     return {"run": mac_run, "verify": verify, "windows": windows_run}[args.action](args)
 

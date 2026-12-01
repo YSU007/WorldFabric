@@ -17,8 +17,8 @@ import capacity_native_split as split
 import capacity_windows_native as windows
 
 
-def test_ports(placement=split.DEFAULT_PLACEMENT):
-    return split.Ports(tuple(range(32100, 32100 + split.PORT_COUNT)), placement)
+def test_ports(placement=split.DEFAULT_PLACEMENT, *, persistent_samplers=False):
+    return split.Ports(tuple(range(32100, 32100 + split.PORT_COUNT)), placement, persistent_samplers)
 
 
 def write_json(path, value):
@@ -74,6 +74,14 @@ class SplitLaunchTest(unittest.TestCase):
         self.assertEqual({key: argv[argv.index(key)+1] for key in expected}, expected)
         self.assertEqual(windows.plan("smoke", root)[0], "mmo-20hz-2")
         self.assertEqual(windows.plan("smoke", root, worker_group=True)[0], "mmo-20hz-8")
+
+    def test_persistent_sampler_offer_adds_exactly_one_flag(self):
+        root = PureWindowsPath(r"C:\Temp\dwe-fixture")
+        _, old = windows.plan("formal-10k", root, worker_group=True)
+        _, trial = windows.plan("formal-10k", root, worker_group=True, persistent_samplers=True)
+        self.assertEqual(trial, {**old, "argv": old["argv"] + ["--persistent-samplers"]})
+        with self.assertRaisesRegex(ValueError, "explicit two-host fixture"):
+            windows.plan("formal-10k", root, persistent_samplers=True)
 
     def test_worker_start_returns_process_only_when_owned_locally(self):
         class Local:
@@ -300,6 +308,9 @@ class SplitLaunchTest(unittest.TestCase):
         self.assertNotIn("--worker-placement", code)
         interior = split.windows_invocation(SimpleNamespace(**paths), test_ports("mac-interior"))
         self.assertIn("'--worker-placement' 'mac-interior'", split.b64decode(interior[-1]).decode("utf-16-le"))
+        self.assertNotIn("--persistent-samplers", code)
+        persistent = split.windows_invocation(SimpleNamespace(**paths), test_ports(persistent_samplers=True))
+        self.assertIn("'--persistent-samplers'", split.b64decode(persistent[-1]).decode("utf-16-le"))
         paths["windows_tool"] = "not-absolute.py"
         with self.assertRaises(ValueError):
             split.windows_invocation(SimpleNamespace(**paths), test_ports())
@@ -404,6 +415,66 @@ class OfflinePlacementTest(unittest.TestCase):
         self.mac["forwarding"] = test_ports("mac-interior").forwards()
         with self.assertRaisesRegex(ValueError, "fixed native Worker placement"):
             self.verify("mac-interior")
+
+    def test_verify_binds_requested_mode_to_both_hosts_and_windows_gates(self):
+        observed = {"worker": {"fresh": 0, "reused": 3}, "etcd": {"fresh": 3, "reused": 3}}
+        for evidence in (self.mac, self.win):
+            evidence.update(persistent_samplers=True, sampler_connections=observed)
+        args = SimpleNamespace(mac_evidence=self.mac_root, windows_evidence=self.win_root,
+                               output=self.mac_root.parent / "verified.json", worker_placement=self.ports.worker_placement,
+                               persistent_samplers=True)
+        for root, manifest, evidence in ((self.mac_root, split.MAC_MANIFEST, self.mac),
+                                         (self.win_root, split.WINDOWS_MANIFEST, self.win)):
+            write_json(root / manifest, evidence)
+
+        def windows_gates(_mode, _root, path, **options):
+            self.assertTrue(options["persistent_samplers"])
+            write_json(path, {"passed": True, "issues": [], "sampler_connections": observed})
+            return 0
+
+        with (patch.object(split.wal, "check_cluster", return_value=self.cluster),
+              patch.object(windows, "verify", side_effect=windows_gates)):
+            self.assertEqual(split.verify(args), 0)
+            self.assertEqual(split.wal.read(args.output)["sampler_connections"], observed)
+            args.output.unlink()
+            args.persistent_samplers = False
+            self.assertEqual(split.verify(args), 1)
+            self.assertIn("transport differs", split.wal.read(args.output)["issues"][0])
+            args.output.unlink()
+            args.persistent_samplers = True
+            self.mac["sampler_connections"] = {**observed, "worker": {"fresh": False, "reused": 3}}
+            write_json(self.mac_root / split.MAC_MANIFEST, self.mac)
+            self.assertEqual(split.verify(args), 1)
+            self.assertIn("connection counts differ", split.wal.read(args.output)["issues"][0])
+
+    def test_raw_sampler_tally_counts_errors_without_relaxing_etcd_gate(self):
+        worker = "worker-ticks.jsonl"
+        resource = "resource-samples.jsonl"
+        start, end = 100, 300
+        stamps = {"started_unix_ns": 123, "ended_unix_ns": 220}
+        with (self.case / worker).open("w") as stream:
+            for state, started in (("fresh", 12), ("reused", 123), ("reused", 124)):
+                row = {**stamps, "started_unix_ns": started, "http_connection": state}
+                stream.write(json.dumps(row) + "\n")
+        with (self.case / resource).open("w") as stream:
+            stream.write(json.dumps({**stamps, "kind": "process"}) + "\n")
+            for state, error in (("fresh", {}), ("reused", {"error": "WinError 10048"})):
+                row = {**stamps, **error, "kind": "etcd", "name": "capacity-0", "http_connection": state}
+                stream.write(json.dumps(row) + "\n")
+        window = {"workload_started_unix_ns": start, "workload_ended_unix_ns": end, "marker_unix_ns": start}
+        manifest = {**window, "status": "partial", "periods_ms": {"process": 2000}, "memory_budget_exhausted": False,
+                    "sampler_connections": {"fresh": 1, "reused": 1}}
+        write_json(self.case / "resource-observation.json", manifest)
+        write_json(self.case / "worker-cadence.json", {"sampler_connections": {"fresh": 0, "reused": 2}})
+        self.assertEqual(windows.check_sampler_counts(self.case, start, end), {
+            "worker": {"fresh": 0, "reused": 2}, "etcd": {"fresh": 1, "reused": 1},
+        })
+        with self.assertRaisesRegex(ValueError, "etcd scrape error"):
+            split.wal.storage_samples(self.case, start, end, allow_partial_process=True)
+        manifest["sampler_connections"]["reused"] = 2
+        write_json(self.case / "resource-observation.json", manifest)
+        with self.assertRaisesRegex(ValueError, "etcd sampler connection evidence differs"):
+            windows.check_sampler_counts(self.case, start, end)
 
     def test_rejects_reusing_worker_or_voter_in_another_place(self):
         self.mac["phases"]["after"]["workers"]["node-0"]["pid"] += 1

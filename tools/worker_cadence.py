@@ -12,6 +12,8 @@ from pathlib import Path
 from threading import Event, Thread
 import time
 
+from metrics_http import CONNECTION_FIELD, COUNTS_FIELD, connection_counts, count_connection
+
 
 METRICS_RESPONSE_LIMIT = 2 << 20
 
@@ -261,7 +263,7 @@ def _worker_metrics(body):
     return result
 
 
-def _sample(stream, workers, interval, stop, fetch_metrics, describe_error):
+def _sample(stream, workers, interval, stop, fetch_metrics, describe_error, sampler=None):
     while not stop.is_set():
         started = time.monotonic()
         for worker in workers:
@@ -276,6 +278,8 @@ def _sample(stream, workers, interval, stop, fetch_metrics, describe_error):
                 row.update(_worker_metrics(fetch_metrics(worker)))
             except (OSError, ValueError, HTTPException) as err:
                 row["error"] = describe_error(err)
+            if sampler is not None:
+                row[CONNECTION_FIELD] = sampler.last_connection
             row["ended_monotonic_ns"] = time.monotonic_ns()
             row["ended_unix_ns"] = time.time_ns()
             stream.write(json.dumps(row) + "\n")
@@ -284,11 +288,11 @@ def _sample(stream, workers, interval, stop, fetch_metrics, describe_error):
 
 
 @contextmanager
-def collect_worker_ticks(path, workers, interval_ms, fetch_metrics, describe_error=str):
+def collect_worker_ticks(path, workers, interval_ms, fetch_metrics, describe_error=str, *, sampler=None):
     stop = Event()
     with path.open("w") as stream:
         thread = Thread(target=_sample, args=(stream, tuple(workers), interval_ms / 1000, stop,
-                                              fetch_metrics, describe_error))
+                                              fetch_metrics, describe_error, sampler))
         thread.start()
         try:
             yield
@@ -490,23 +494,28 @@ class _WorkerWindow:
         return result
 
 
-def summarize_worker_ticks(rows, report, workers):
+def summarize_worker_ticks(rows, report, workers, *, persistent_sampler=False):
     start, end = (report.get(name, 0) for name in ("workload_started_unix_ns", "workload_ended_unix_ns"))
     duration = end - start if start > 0 else 0
     elapsed = report.get("workload", {}).get("elapsed_ns")
     if duration != elapsed:
         duration = 0
     windows = {worker: _WorkerWindow() for worker in workers}
+    connections = connection_counts() if persistent_sampler else None
     if duration > 0:
         for row in rows:
             if start <= row["started_unix_ns"] <= row["ended_unix_ns"] <= end:
                 windows[row["worker"]].add(row)
+                if connections is not None:
+                    count_connection(connections, row)
     summary = {
         "workload_started_unix_ns": start,
         "workload_ended_unix_ns": end,
         "workload_ns": duration,
         "workers": {worker: window.report(duration) for worker, window in windows.items()},
     }
+    if connections is not None:
+        summary[COUNTS_FIELD] = connections
     if report.get("hybrid_coalesce_due"):
         summary["hybrid_coalesce_due"] = True
     if "hybrid_event_interval_ns" in report:
@@ -558,9 +567,10 @@ def check_worker_tick_gate(summary, min_hz):
     return {"min_success_hz": min_hz, "min_coverage": _MIN_GATE_COVERAGE, "failures": failures}
 
 
-def write_worker_cadence(output, report, workers, interval_ms, min_hz):
+def write_worker_cadence(output, report, workers, interval_ms, min_hz, *, persistent_sampler=False):
     with (output / "worker-ticks.jsonl").open() as samples:
-        summary = summarize_worker_ticks((json.loads(line) for line in samples), report, workers)
+        summary = summarize_worker_ticks((json.loads(line) for line in samples), report, workers,
+                                        persistent_sampler=persistent_sampler)
     summary["sample_interval_ms"] = interval_ms
     if min_hz is not None:
         summary["gate"] = check_worker_tick_gate(summary, min_hz)

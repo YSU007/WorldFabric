@@ -1,0 +1,41 @@
+Source: 8c53f0a85b998880956a06a7d981e9a3ec15843a
+Command: env -u GOROOT GOTOOLCHAIN=go1.23.11 go test -p 1 -short ./...
+
+go version go1.23.11 darwin/arm64
+ok  	distributed_world_engine/cmd/bot	1.314s
+?   	distributed_world_engine/cmd/coordinatord	[no test files]
+ok  	distributed_world_engine/cmd/gatewayd	0.705s
+ok  	distributed_world_engine/cmd/worldctl	0.708s
+ok  	distributed_world_engine/cmd/worldd	0.703s
+ok  	distributed_world_engine/engine/balance	0.859s
+ok  	distributed_world_engine/engine/entity	0.619s
+ok  	distributed_world_engine/engine/foundation	0.641s
+ok  	distributed_world_engine/engine/ghost	0.824s
+ok  	distributed_world_engine/engine/interest	0.670s
+ok  	distributed_world_engine/engine/movement	0.662s
+ok  	distributed_world_engine/engine/partition	1.361s
+ok  	distributed_world_engine/engine/profile	0.644s
+ok  	distributed_world_engine/engine/simulation	0.611s
+ok  	distributed_world_engine/engine/spatial	0.693s
+ok  	distributed_world_engine/engine/world	0.774s
+?   	distributed_world_engine/examples/mmo_world	[no test files]
+?   	distributed_world_engine/examples/multi_cell	[no test files]
+ok  	distributed_world_engine/examples/slg_world	0.667s
+ok  	distributed_world_engine/internal/authority	1.207s
+ok  	distributed_world_engine/internal/authoritykv	4.109s
+ok  	distributed_world_engine/internal/gateway	0.820s
+ok  	distributed_world_engine/internal/meshdir	0.776s
+ok  	distributed_world_engine/internal/meshnode	4.862s
+ok  	distributed_world_engine/internal/meshreplica	0.673s
+ok  	distributed_world_engine/internal/ops	0.677s
+ok  	distributed_world_engine/internal/profilemesh	0.991s
+ok  	distributed_world_engine/internal/telemetry	1.132s
+ok  	distributed_world_engine/internal/transporttls	0.825s
+ok  	distributed_world_engine/internal/workload	0.808s
+ok  	distributed_world_engine/profiles/mmo	0.670s
+ok  	distributed_world_engine/profiles/slg	0.671s
+ok  	distributed_world_engine/protocol/mesh	0.827s
+ok  	distributed_world_engine/tests/chaos	1.218s
+ok  	distributed_world_engine/tests/distributed	0.707s
+ok  	distributed_world_engine/tests/integration	0.641s
+ok  	distributed_world_engine/tools/loadedrecovery	0.650s

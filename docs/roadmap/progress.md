@@ -2543,4 +2543,4 @@
 | Benchmark Results | 3/3 轮，最慢 Worker 19.542804 Hz，最大启动延迟 27.938110 ms。应用和 Tick 错误及超时隙均为零。已用两种方式验证。 [正式复测](../benchmark/phase-9-event-ready-batch.md#mac-空间跟随-slg-标准档通过) |
 | Known Limitations | 容量证据绑定研究构建和本机物理故障域。正式窗口没有触发重试。 |
 | Risks | 物理部署的存储尾部、LAN、法定人数和可用入口各需验证。 |
-| Next Phase | 以主线构建复跑容量，并继续实际部署验收。 |
+| Next Phase | 主线 `8c53f0a` 已在本机复跑通过。物理部署容量和整机失效继续验收。 [主线复测](../benchmark/phase-9-event-ready-batch.md#主线同供给复测) |

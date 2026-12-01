@@ -38,7 +38,7 @@ V1 紧凑模式的离线快照保留只存在于运动页的最新位置和版�
 
 固定独立权威的本机标准 SLG 建档 110,000 实体，完成计划轮次，最慢成功 Tick 为 19.847426 Hz，通过 18 Hz 门槛。较早的空间跟随权威 V5 标量实验完成三轮固定供给，最慢 Worker 为 10.025759 Hz，严格验收未通过。两组的构建及权威策略各有配置记录。另一次同构建的标准 MMO 对照完成各组固定供给，空间跟随和固定独立权威的最慢成功 Tick 分别为 13.020910 Hz 和 17.494647 Hz，均低于 18 Hz。计数及节拍已用两种方式验证。 [标准 SLG](../benchmark/phase-9-slg-standard-sticky.md) · [V5 标量实验](../benchmark/phase-9-linux-slg-standard-deadline.md) · [标准 MMO 对照](../benchmark/phase-9-mmo-sticky-pair.md)
 
-后续空间跟随权威候选 `c2629f1` 已在本机普通持久卷完成 110,000 实体标准档，三轮按时完成，最慢 Worker 19.542804 Hz，应用及 Tick 错误均为零。 [后续标准档](../benchmark/phase-9-event-ready-batch.md#mac-空间跟随-slg-标准档通过)
+后续空间跟随权威候选 `c2629f1` 及主线构建 `8c53f0a` 已在本机普通持久卷完成 110,000 实体标准档。两次各三轮按时完成，最慢 Worker 分别为 19.542804 Hz 与 19.669636 Hz，应用及 Tick 错误均为零。已用两种方式验证。 [标准档与主线复测](../benchmark/phase-9-event-ready-batch.md#mac-空间跟随-slg-标准档通过)
 
 显式启用标记增量和规范行预读后，10,000 实体 MMO 的两个本机窗口均按时完成固定供给，最慢成功 Tick 为 18.824383 Hz 和 18.161851 Hz，通过 18 Hz 门槛。第二个预读窗口的批量观察帧尾延迟较高。两次结果已用两种方式验证。 [预读对照](../benchmark/phase-9-mmo-sticky-marker-prefetch.md)
 

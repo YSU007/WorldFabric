@@ -140,3 +140,22 @@ Mac Linux arm64 容器中档完成 3/3 轮，八 Worker、三同步投票成员�
 源端没有重发委托，超时重试路径由原生故障注入单独核实。Leader 为 capacity-0，三个正式分钟的 WAL fsync P99 均在 4–8 ms 桶，后端提交 P99 分别在 64–128、16–32、16–32 ms 桶。完整报告、各 Worker 单调时钟样本和独立验证器一致。数据已用两种方式验证，两只隔离试验卷已清理。证据覆盖该构建和单物理宿主。 [正式供给、差分与原始证据哈希](phase-9-slg-target-finalize-paged-retry-standard.json) · [原生超时与围栏回归](phase-9-slg-target-finalize-retry-native.txt)
 
 从记录的提交构建。和[目标提交标准档](../protocols/authority-handoff.md#目标完成单实体到期移交)使用相同固定供给，把两条命令的规模改为 `standard`，同时附加 `--worker-tick-catchup --event-deadline-paged-projection`。三个配置项分别启用。分页只影响 V5 投影，完整库存和客户端观察仍使用原协议。
+
+### 主线同供给复测
+
+以主线 `8c53f0a` 的干净构建复测。负载命令与 `c2629f1` 相同。八个 Worker 与三个同步投票成员继续使用普通 Btrfs。
+
+| 指标 | 主线实测 |
+|---|---:|
+| 完成／计划轮次 | 3／3 |
+| 最大轮次启动延迟 | 25.497907 ms |
+| 最慢 Worker 全窗成功节拍 | 19.669636 Hz |
+| 各分钟最慢 Worker 成功节拍 | 19.204383／19.788394／19.995194 Hz |
+| 应用错误／Tick 失败／超时隙／中断 | 0／0／0／0 |
+| 行军请求／抵达查询／观察 | 13,614／30,000／15,000 |
+| 已核验的目标提交／源确认 | 10,100／10,100 |
+| 稀疏分页发布／实体变更 | 32,631／35,286 |
+
+正式窗通过原 18 Hz、固定轮次及零错误门槛。Leader 为 capacity-2。两次正式试验使用相同供给，Leader 和实际行军量有差异。逐 Worker 节拍及计数已用两种方式验证，两只隔离试验卷已清理。主线另用 Go 1.23.11 完成全库短测试。 [主线结果及原始证据哈希](phase-9-slg-main-8c53f0a-standard.json) · [最低 Go 系列复核](phase-9-slg-main-go123.txt)
+
+准备了同参数的 Windows ext4 复测。Windows 宿主的固定密钥 SSH 可用，专用 Hyper-V Ubuntu 虚机在原 Default Switch 未报告 IPv4。启动检查在资源切换前退出。只重启该测试虚机并重连原网卡后，IPv4 和虚机 SSH 仍未恢复。虚机保留原有运行状态及 CPU、内存配置，复测未进入正式窗口。此前同一虚机的单项目标提交结果仍可复核。 [较早的 Windows 正式窗口](phase-9-windows-slg-target-finalize-standard.json)

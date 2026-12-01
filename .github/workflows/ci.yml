@@ -82,11 +82,15 @@ jobs:
           python3 -B tools/multihost_tls_loaded.py --mode pilot
           --etcd-bin-dir "$RUNNER_TEMP/dwe-tls-tools"
           --output "$RUNNER_TEMP/dwe-tls-loaded"
-      - name: Verify loss of each logical host group
+      - name: Exercise each logical host loss with its client ingress
         run: >-
-          python3 -B tools/container_host_loss.py
+          python3 -B tools/container_host_loss.py --gateway-per-group
           --etcd-bin-dir "$RUNNER_TEMP/dwe-tls-tools"
           --output "$RUNNER_TEMP/dwe-host-loss"
+      - name: Verify the recorded quorum and Gateway receipts offline
+        run: >-
+          python3 -B tools/verify_container_host_loss.py "$RUNNER_TEMP/dwe-host-loss"
+          --require-receipt-member-id
       - name: Report local deployment evidence
         if: always()
         run: |
@@ -99,6 +103,10 @@ jobs:
           checkpoint="$RUNNER_TEMP/dwe-tls-checkpoint/multihost-tls-checkpoint.json"
           if [ -f "$checkpoint" ]; then
             cat "$checkpoint"
+          fi
+          host_loss="$RUNNER_TEMP/dwe-host-loss/container-host-loss.json"
+          if [ -f "$host_loss" ] && ! jq -e '.status == "passed"' "$host_loss" >/dev/null; then
+            jq '{status, error, cases: (.cases | map_values({status, cleaned, fault_group}))}' "$host_loss"
           fi
           for name in operator.json loaded-verification.json; do
             path="$RUNNER_TEMP/dwe-tls-loaded/$name"

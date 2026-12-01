@@ -158,10 +158,11 @@ def audit_gateway_receipts(bridge, mesh, quorum, session, owner, *, after_revisi
     require(len(quorum["member_ids"]) in (2, 3), "Gateway receipt verification requires the original voting majority")
     snapshots = {}
     matched = None
-    for endpoint in quorum["member_ids"]:
+    for endpoint, member in quorum["member_ids"].items():
         probe = json.loads(run(*bridge.audit_command(
             "/fixture/bin/worldctl", "inspect-receipts", "-world", world, "-space", space, "-store", endpoint,
             "-timeout", "5s", *WORLDCTL_TLS, *selections), timeout=7))
+        require(probe.get("member_id") == member, "Gateway receipt read used a different original voter")
         entries = validate_scope(probe, "Gateway receipt inspection", after_revision)
         require((probe["world"], probe["space"], probe["cluster_id"]) == (world, space, quorum["cluster_id"])
                 and tuple(entries) == keys, "Gateway receipt read came from a different scope, cluster or selection")

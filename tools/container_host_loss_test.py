@@ -132,20 +132,28 @@ class HostGroupTests(unittest.TestCase):
                      "owner": "spare-west", "epoch": 2, "version": i, "view_version": 1,
                      "outcome": "applied", "revision": 41 + i} for i, key in enumerate(session["input_ids"], start=1)]
         proof = {**scope, "cluster_id": "31", "snapshot_revision": 45, "receipts": receipts}
-        with patch.object(loss, "run", return_value=json.dumps(proof)) as run:
+        responses = {endpoint: {**proof, "member_id": member} for endpoint, member in quorum["member_ids"].items()}
+        first, second = responses.values()
+        with patch.object(loss, "run", side_effect=map(json.dumps, responses.values())) as run:
             capture = loss.audit_gateway_receipts(bridge, scope, quorum, session, "spare-west", after_revision=41)
-        self.assertEqual(capture, dict.fromkeys(quorum["member_ids"], proof))
+        self.assertEqual(capture, responses)
         commands = [call.args for call in run.call_args_list]
         self.assertEqual([cmd[cmd.index("-store") + 1] for cmd in commands], list(quorum["member_ids"]))
         expected = tuple(item for row in receipts for item in ("-receipt", f"4:{row['id']}"))
         self.assertTrue(all(cmd[-4:] == expected for cmd in commands))
-        with patch.object(loss, "run", return_value=json.dumps(proof)), self.assertRaisesRegex(ValueError, "ordered applied"):
+        with patch.object(loss, "run", return_value=json.dumps(proof)), \
+                self.assertRaisesRegex(ValueError, "different original voter"):
+            loss.audit_gateway_receipts(bridge, scope, quorum, session, "spare-west")
+        with patch.object(loss, "run", side_effect=map(json.dumps, (first, first))), \
+                self.assertRaisesRegex(ValueError, "different original voter"):
+            loss.audit_gateway_receipts(bridge, scope, quorum, session, "spare-west")
+        with patch.object(loss, "run", return_value=json.dumps(first)), self.assertRaisesRegex(ValueError, "ordered applied"):
             loss.audit_gateway_receipts(bridge, scope, quorum, session, "spare-west", after_revision=42)
-        with patch.object(loss, "run", return_value=json.dumps({**proof, "cluster_id": "32"})), \
+        with patch.object(loss, "run", return_value=json.dumps({**first, "cluster_id": "32"})), \
                 self.assertRaisesRegex(ValueError, "different scope, cluster or selection"):
             loss.audit_gateway_receipts(bridge, scope, quorum, session, "spare-west")
-        altered = {**proof, "receipts": [{**receipts[0], "digest": "2" * 64}, receipts[1]]}
-        with patch.object(loss, "run", side_effect=map(json.dumps, (proof, altered))), \
+        altered = {**second, "receipts": [{**receipts[0], "digest": "2" * 64}, receipts[1]]}
+        with patch.object(loss, "run", side_effect=map(json.dumps, (first, altered))), \
                 self.assertRaisesRegex(ValueError, "different Gateway receipts"):
             loss.audit_gateway_receipts(bridge, scope, quorum, session, "spare-west")
 

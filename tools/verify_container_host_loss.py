@@ -11,7 +11,7 @@ import re
 from container_host_loss import exact_receipt, roles_by_group, verify_majority
 from gateway_recovery_acceptance import operation_id
 from multihost_tls_fixture import HOST_GROUP_GATEWAYS
-from reconcile_checkpoint_receipts import CLUSTER_ID, DIGEST, MAX_UINT64, validate_scope
+from reconcile_checkpoint_receipts import DIGEST, valid_store_identity, validate_scope
 from verify_gateway_recovery import decode, positive, read_evidence, require, verify_run as verify_gateway
 
 
@@ -24,10 +24,6 @@ VOTER_ROLES = {members[0] for members in GROUPS.values()}
 
 def origin(role, port=8443):
     return f"https://{role}.dwe.example:{port}"
-
-
-def voter_id(value):
-    return isinstance(value, str) and CLUSTER_ID.fullmatch(value) and int(value) <= MAX_UINT64
 
 
 def fixture_directory(path):
@@ -65,7 +61,7 @@ def verify_voters(case, containers, failed_role):
         members = quorum["member_ids"]
         require(quorum["resolved"] == expected and set(members) == set(expected) and
                 sorted(quorum["endpoints"]) == sorted(quorum["linearizable_health"]) == sorted(expected) and
-                voter_id(quorum["cluster_id"]) and all(voter_id(member) for member in members.values()) and
+                valid_store_identity(quorum["cluster_id"]) and all(valid_store_identity(member) for member in members.values()) and
                 len(set(members.values())) == len(members) and members[quorum["leader_endpoint"]] == quorum["leader_id"],
                 "quorum endpoint resolution, member identity, or leader disagrees with the fixture")
     require(initial["cluster_id"] == before["cluster_id"] == armed["cluster_id"] and
@@ -117,10 +113,7 @@ def verify_receipts(rows, quorum, scope, session, owner, identities, *, cut=0):
         identities.append("member_id" in proof)
         if identities[-1]:
             require(proof["member_id"] == members[endpoint], "Gateway receipt read used a different original voter")
-        # Checkpoint inspection uses the same receipt schema. The member ID is
-        # checked independently against the recorded endpoint and quorum.
-        entries = validate_scope({key: value for key, value in proof.items() if key != "member_id"},
-                                 "Gateway receipt inspection", cut)
+        entries = validate_scope(proof, "Gateway receipt inspection", cut)
         require({key: proof[key] for key in scope} == scope and proof["cluster_id"] == quorum["cluster_id"] and
                 tuple(entries) == keys, "Gateway receipt scope, cluster or ordered selection disagrees with the session")
         walk, hold = entries.values()

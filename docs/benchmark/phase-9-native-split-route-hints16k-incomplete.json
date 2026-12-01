@@ -138,5 +138,12 @@
     ],
     "usable_for_retroactive_certification": false
   },
-  "clock_fixture_candidate": "1b68b1751d28fa144785ff9103bf7f49a216237a"
+  "clock_fixture_candidate": "1b68b1751d28fa144785ff9103bf7f49a216237a",
+  "compared_bot_http_requests": {
+    "8192_slot_baseline_http_requests": 1634280,
+    "16384_slot_candidate_http_requests": 1200360,
+    "difference": 433920,
+    "baseline_input_phase_p50_ns": 3031441541,
+    "candidate_input_phase_p50_ns": 2487836916
+  }
 }

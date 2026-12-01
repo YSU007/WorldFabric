@@ -75,3 +75,12 @@ EventDriven Worker 可为到期计时器移交显式启用 `durable_event_timer_
 `durable_event_timer_transfer` 只影响使用同一权威存储的 EventDriven Worker。源端以 Tick 截止时间重新查验最早到期项，复算命令结果并核对待保留的计时器。首次持久事务比较拓扑存储修订、源和目标成员、规范行、未使用的 MigrationID 与未结算业务回执，写入冻结后的 `Transferring` 与迁移屏障。
 
 目标仍持久化 Ready，提交继续在同一事务更新所有权、Epoch、新 Fence、状态、剩余计时器与业务回执。未知结果按原 MigrationID 查证，重复响应及恢复沿用原事务规则。该路径使用既有阶段编码。 [原生回归和容量对照](../benchmark/phase-9-direct-event-timer-transfer.md)
+
+
+### 目标完成单实体到期移交
+
+V5 EventDriven Worker 可同时启用 `durable_event_timer_target_finalize`、`durable_event_timer_transfer` 和 `event_deadline_work_index`。新开关默认关闭。源在确认新的到期移交准备后，把原 MigrationID、计时器键和 Prepare 修订发送至已记录的目标实例。已有移交继续按持久阶段推进。
+
+目标校验准备行及使用标记同为该修订，确认源和目标实例、Cell、Epoch、Fence、几何与拓扑状态，复算最早到期命令和保留计时器。源准备事务保存委托，普通准备的移交无权走此路径。目标在单实体事务中应用 Ready 和 Commit 的校验，提交目标权威、规范状态、回执、移交终态及 V5 工作索引差分。每个实体保有独立提交修订。V5 差分直接从实际的 Transferring 状态计算。
+
+目标确认当前权威和拓扑后在同一个请求内发布投影。源独立读取原移交终态和同修订的业务回执。遇到无法证明的结果时保留原移交，由后续 Tick 按持久记录恢复。明确缺少该端点的目标继续使用旧 Ready 路径。若提交成功但目标无法确认或发布，目标 V5 完整库存可重新发布。容量及客户端可见间隔需要独立测量。

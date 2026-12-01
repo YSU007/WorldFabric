@@ -49,6 +49,11 @@ func (n *Node) moveAuthority(ctx context.Context, top *meshTopology, current aut
 	var frozen authority.Record
 	if dueCutoff.IsZero() {
 		frozen, err = n.store.Begin(ctx, n.identity(), current, request)
+	} else if n.config.DurableEventTimerTargetFinalize {
+		frozen, err = n.store.BeginDueTimerTargetFinalize(ctx, n.identity(), current, request, dueCutoff, top.revision)
+		if err == nil && frozen.Migration != nil && frozen.Migration.Stage == authority.Transferring && frozen.Revision > 0 {
+			return n.finalizeDueTimerAtTarget(ctx, frozen, target)
+		}
 	} else {
 		frozen, err = n.store.BeginDueTimerTransfer(ctx, n.identity(), current, request, dueCutoff, top.revision)
 	}

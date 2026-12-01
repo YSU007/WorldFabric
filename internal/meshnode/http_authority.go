@@ -67,6 +67,16 @@ func (n *Node) authorityHandlers(mux *http.ServeMux) {
 			writeResult(w, mesh.Empty{}, n.acceptActivation(r.Context(), request))
 		}
 	})
+	mux.HandleFunc("POST "+finalizeTimerPath, func(w http.ResponseWriter, r *http.Request) {
+		if !n.config.DurableEventTimerTargetFinalize {
+			http.NotFound(w, r)
+			return
+		}
+		var request mesh.FinalizeTimerTransferNotice
+		if readRequest(w, r, n.config.Secret, &request) {
+			writeResult(w, mesh.Empty{}, n.acceptFinalizeTimerTransfer(r.Context(), request))
+		}
+	})
 	mux.HandleFunc("POST "+activateTimerPath, func(w http.ResponseWriter, r *http.Request) {
 		var request mesh.MigrationNotice
 		if readRequest(w, r, n.config.Secret, &request) {

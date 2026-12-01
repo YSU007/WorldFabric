@@ -73,6 +73,7 @@ type Migration struct {
 	TargetFencing       string            `json:"target_fencing,omitempty"`
 	GeometryVersion     uint64            `json:"geometry_version"`
 	TickFinalizeMembers int               `json:"tick_finalize_members,omitempty"`
+	TimerTargetFinalize bool              `json:"timer_target_finalize,omitempty"`
 	Destination         entity.Snapshot   `json:"destination"`
 	Timers              []Timer           `json:"timers"`
 	Key                 *CommandKey       `json:"key,omitempty"`
@@ -82,7 +83,7 @@ type Migration struct {
 // Begin freezes writes and durably stages the proposed destination state.
 // Nil Timers preserves the source timer list. An empty, non-nil list clears it.
 func (s *Store) Begin(ctx context.Context, actor mesh.Identity, expected Record, request Migration) (Record, error) {
-	return s.begin(ctx, actor, expected, request, time.Time{}, 0, 0)
+	return s.begin(ctx, actor, expected, request, time.Time{}, 0, 0, false)
 }
 
 // BeginStickyBalanceOffload freezes an eligible source under a pending job.
@@ -93,7 +94,7 @@ func (s *Store) BeginStickyBalanceOffload(ctx context.Context, actor mesh.Identi
 	if !s.stickyBalanceEnabled || balanceRevision <= 0 || !request.IsAuthorityOffload() {
 		return Record{}, ErrConflict
 	}
-	return s.begin(ctx, actor, expected, request, time.Time{}, 0, balanceRevision)
+	return s.begin(ctx, actor, expected, request, time.Time{}, 0, balanceRevision, false)
 }
 
 // BeginDueTimerTransfer freezes the source and seals an exact due timer in
@@ -102,14 +103,28 @@ func (s *Store) BeginStickyBalanceOffload(ctx context.Context, actor mesh.Identi
 func (s *Store) BeginDueTimerTransfer(ctx context.Context, actor mesh.Identity, expected Record, request Migration,
 	cutoff time.Time, topologyRevision int64,
 ) (Record, error) {
+	return s.beginDueTimerTransfer(ctx, actor, expected, request, cutoff, topologyRevision, false)
+}
+
+// BeginDueTimerTargetFinalize also delegates the freshly sealed timer to
+// the named target. Older workers can still drive its scalar state machine.
+func (s *Store) BeginDueTimerTargetFinalize(ctx context.Context, actor mesh.Identity, expected Record, request Migration,
+	cutoff time.Time, topologyRevision int64,
+) (Record, error) {
+	return s.beginDueTimerTransfer(ctx, actor, expected, request, cutoff, topologyRevision, true)
+}
+
+func (s *Store) beginDueTimerTransfer(ctx context.Context, actor mesh.Identity, expected Record, request Migration,
+	cutoff time.Time, topologyRevision int64, delegate bool,
+) (Record, error) {
 	if cutoff.IsZero() || topologyRevision <= 0 || request.Key == nil || request.Effect == nil || request.Timers == nil {
 		return Record{}, ErrConflict
 	}
-	return s.begin(ctx, actor, expected, request, cutoff, topologyRevision, 0)
+	return s.begin(ctx, actor, expected, request, cutoff, topologyRevision, 0, delegate)
 }
 
 func (s *Store) begin(ctx context.Context, actor mesh.Identity, expected Record, request Migration,
-	dueCutoff time.Time, topologyRevision, balanceRevision int64,
+	dueCutoff time.Time, topologyRevision, balanceRevision int64, delegateTimerFinalize bool,
 ) (Record, error) {
 	id := expected.Authority.Entity
 	request, err := normalizeBeginRequest(actor, id, request)
@@ -122,6 +137,7 @@ func (s *Store) begin(ctx context.Context, actor mesh.Identity, expected Record,
 		return Record{}, ErrConflict
 	}
 
+	request.TimerTargetFinalize = delegateTimerFinalize
 	migrationKey := s.migrationKey(id, request.ID)
 	keys := []string{s.recordKey(id), s.topologyKey(), s.memberKey(actor.Node), s.memberKey(request.Target.Node), migrationKey}
 	if s.stickyGeometry {
@@ -279,7 +295,7 @@ func (s *Store) checkStickyBalanceOffload(ctx context.Context, get readKey, curr
 }
 
 func normalizeBeginRequest(actor mesh.Identity, id foundation.EntityID, request Migration) (Migration, error) {
-	if request.TickFinalizeMembers != 0 || !validName(request.ID) || !validIdentity(request.Target) || request.Target.Node == actor.Node ||
+	if request.TickFinalizeMembers != 0 || request.TimerTargetFinalize || !validName(request.ID) || !validIdentity(request.Target) || request.Target.Node == actor.Node ||
 		request.TargetCell == "" || request.GeometryVersion == 0 || (request.Stage != "" && request.Stage != Preparing) {
 		return Migration{}, ErrConflict
 	}
@@ -593,6 +609,7 @@ func phase(stage Stage) int {
 
 func sameIntent(a, b Migration) bool {
 	if a.Target != b.Target || a.TargetCell != b.TargetCell || a.GeometryVersion != b.GeometryVersion ||
+		a.TimerTargetFinalize != b.TimerTargetFinalize ||
 		a.Destination.Version != b.Destination.Version || !stateAdvances(a.Destination, b.Destination) ||
 		(a.Key == nil) != (b.Key == nil) || (a.Key != nil && *a.Key != *b.Key) ||
 		(a.Effect == nil) != (b.Effect == nil) || (a.Effect != nil && !equalCommand(*a.Effect, *b.Effect)) {

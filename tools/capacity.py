@@ -552,7 +552,19 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
                 result = capture.enter_context((dest / "report.json").open("w"))
                 log = capture.enter_context((dest / "bot.log").open("w"))
                 bot_environment = role_env_options(args.bot_gomaxprocs)
-                if targets is None and worker_group is None:
+                sample_options = {"linux_io_ms": linux_io_ms} if linux_io_ms else {}
+                if persistent_samplers:
+                    sample_options["persistent_sampler"] = True
+                if worker_group is not None and getattr(worker_group, "runs_mac_bot", False):
+                    if targets is None:
+                        raise ValueError("Mac Bot requires Windows resource sampling")
+                    with collect_resources(
+                            marker, targets, args.etcd_sample_ms, args.process_sample_ms, **sample_options,
+                    ) as resource_capture:
+                        status, timed_out = worker_group.run_mac_bot(
+                            bot, marker, args.timeout, args.process_sample_ms, dest, result, log)
+                        completed = subprocess.CompletedProcess(bot, status)
+                elif targets is None and worker_group is None:
                     completed = subprocess.run(bot, cwd=ROOT, stdout=result, stderr=log, timeout=args.timeout,
                                                **bot_environment)
                 else:
@@ -561,11 +573,8 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_back
                             with ExitStack() as samples:
                                 if targets is not None:
                                     targets.append(ResourceTarget("bot", "bot", child))
-                                    options = {"linux_io_ms": linux_io_ms} if linux_io_ms else {}
-                                    if persistent_samplers:
-                                        options["persistent_sampler"] = True
                                     resource_capture = samples.enter_context(collect_resources(
-                                        marker, targets, args.etcd_sample_ms, args.process_sample_ms, **options))
+                                        marker, targets, args.etcd_sample_ms, args.process_sample_ms, **sample_options))
                                 options = {} if worker_group is None else {"check": worker_group.check}
                                 status, timed_out = wait_sampled_bot(child, args.timeout, **options)
                                 completed = subprocess.CompletedProcess(bot, status)

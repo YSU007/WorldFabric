@@ -46,7 +46,7 @@ EVIDENCE_TOOLS = (
     "capacity_windows_native.py", "capacity.py", "capacity_resources.py", "capacity_scaling.py",
     "verify_wal_media.py", "windows_process_metrics.py", "wal_media_experiment.py",
     "workload_schedule.py", "worker_cadence.py", "worker_profile.py", "etcd_compaction.py",
-    "linux_io.py", "motion_policy.py", "windows_storage_placement.py", "metrics_http.py",
+    "linux_io.py", "motion_policy.py", "windows_storage_placement.py", "metrics_http.py", "split_bot.py",
 )
 
 
@@ -463,7 +463,7 @@ def check_sampler_counts(case, start, end):
 
 
 def verify(mode, root, report_path, *, separate_backend=False, worker_group=False, persistent_samplers=False,
-           swap_storage_drives=False):
+           swap_storage_drives=False, mac_bot=False):
     fixture = SPLIT_FIXTURE if separate_backend else FIXTURE
     if worker_group:
         fixture = "windows-ntfs-segment-of-two-native-hosts"
@@ -471,6 +471,9 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
     if swap_storage_drives:
         trial["swap_storage_drives"] = True
     try:
+        if mac_bot:
+            wal.require(worker_group and persistent_samplers and mode in T_EDGE_MODES,
+                        "Mac Bot requires the fixed persistent native T-edge fixture")
         name = "mmo-20hz-2" if mode == "smoke" and not worker_group else "mmo-20hz-8"
         recorded = wal.read(root / name / "command.json")
         saved_root = PureWindowsPath(recorded[recorded.index("--output") + 1]).parent.parent
@@ -499,7 +502,7 @@ def verify(mode, root, report_path, *, separate_backend=False, worker_group=Fals
         result = scaling.verify_arm(root, name, arm, build, wal, schedules,
                                     native_storage=partial(check_native_storage, separate_backend=separate_backend,
                                                            swap_storage_drives=swap_storage_drives),
-                                    native_path=PureWindowsPath)
+                                    native_path=PureWindowsPath, bot_platform=("darwin", "arm64") if mac_bot else None)
         case = root / name / "capacity" / f"mmo-{arm['workers']}"
         resource_path = case / "resource-observation.json"
         resource = wal.read(resource_path)

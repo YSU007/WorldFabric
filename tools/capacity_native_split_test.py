@@ -17,8 +17,8 @@ import capacity_native_split as split
 import capacity_windows_native as windows
 
 
-def test_ports(placement=split.DEFAULT_PLACEMENT, *, persistent_samplers=False):
-    return split.Ports(tuple(range(32100, 32100 + split.PORT_COUNT)), placement, persistent_samplers)
+def test_ports(placement=split.DEFAULT_PLACEMENT, *, persistent_samplers=False, t_edges=False):
+    return split.Ports(tuple(range(32100, 32100 + split.PORT_COUNT)), placement, persistent_samplers, t_edges)
 
 
 def write_json(path, value):
@@ -62,6 +62,22 @@ class SplitLaunchTest(unittest.TestCase):
                           for endpoint in (ports.mesh(i), ports.ops(i))])
         with self.assertRaisesRegex(ValueError, "unknown native Worker placement"):
             test_ports("unrecognized")
+
+    def test_mac_six_is_a_t_edge_only_placement_with_exact_private_forwards(self):
+        baseline = test_ports("mac-interior", persistent_samplers=True, t_edges=True)
+        ports = test_ports("mac-six", persistent_samplers=True, t_edges=True)
+        self.assertEqual((ports.mac_workers, ports.windows_workers), ((0, 2, 3, 4, 5, 7), (1, 6)))
+        self.assertEqual(ports.views(), baseline.views())
+        self.assertEqual(ports.forwards()["storage"], baseline.forwards()["storage"])
+        mesh = ports.forwards()["mesh"]
+        self.assertEqual(list(zip(mesh[::2], mesh[1::2], strict=True)),
+                         [("-L", f"{ports.mesh(i)}:{ports.mesh(i)}") for i in (1, 6)] +
+                         [("-R", f"{endpoint}:{endpoint}") for i in (0, 2, 3, 4, 5, 7)
+                          for endpoint in (ports.mesh(i), ports.ops(i))])
+        self.assertEqual((mesh.count("-L"), mesh.count("-R")), (2, 12))
+        for persistent, t_edges in ((True, False), (False, True), (False, False)):
+            with self.assertRaisesRegex(ValueError, "mac-six is restricted"):
+                test_ports("mac-six", persistent_samplers=persistent, t_edges=t_edges)
 
     def test_native_formal_offer_and_default_smoke_stay_fixed(self):
         root = PureWindowsPath(r"C:\Temp\dwe-fixture")
@@ -131,7 +147,7 @@ class SplitLaunchTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "two-host persistent fixture"):
                 windows.plan("formal-10k-t-edges", root, worker_group=True)
             ports = test_ports()
-            with self.assertRaisesRegex(ValueError, "mac-interior Worker placement and persistent samplers"):
+            with self.assertRaisesRegex(ValueError, "T edges require.*persistent samplers"):
                 split.Ports(ports.numbers, split.DEFAULT_PLACEMENT, True, True)
 
     def test_t_edge_discovery_requires_each_local_incarnation_and_authoritative_bounds(self):
@@ -183,6 +199,15 @@ class SplitLaunchTest(unittest.TestCase):
             actual = [group.start(services, i, ["worldd"], Path("worker.log"), {})[1] for i in range(split.WORKERS)]
         self.assertEqual(actual, [True, True, False, False, False, False, True, True])
         self.assertEqual(set(group.workers), {0, 1, 6, 7})
+        ports = test_ports("mac-six", persistent_samplers=True, t_edges=True)
+        group = split.WindowsWorkers(ports, mailbox, StringIO())
+        with patch.object(capacity, "process", side_effect=lambda *_a, **_kw: Local()) as launch, ExitStack() as services:
+            for i in range(split.WORKERS):
+                worker, local = group.start(services, i, ["worldd"], Path("worker.log"), {})
+                self.assertEqual(hasattr(worker, "pid"), local)
+                self.assertEqual(local, i in (1, 6))
+        self.assertEqual(set(group.workers), {1, 6})
+        self.assertEqual(launch.call_count, 2)
 
     def test_fixed_capacity_entrypoint_selects_the_opt_in_worker_launcher(self):
         with TemporaryDirectory() as base:
@@ -381,6 +406,13 @@ class SplitLaunchTest(unittest.TestCase):
         self.assertNotIn("--persistent-samplers", code)
         persistent = split.windows_invocation(SimpleNamespace(**paths), test_ports(persistent_samplers=True))
         self.assertIn("'--persistent-samplers'", split.b64decode(persistent[-1]).decode("utf-16-le"))
+        for mode in windows.T_EDGE_MODES:
+            options = SimpleNamespace(**{**paths, "mode": mode})
+            mac_six = split.windows_invocation(options, test_ports("mac-six", persistent_samplers=True, t_edges=True))
+            command = split.b64decode(mac_six[-1]).decode("utf-16-le")
+            self.assertIn(f"'--mode' '{mode}'", command)
+            self.assertIn("'--worker-placement' 'mac-six'", command)
+            self.assertIn("'--persistent-samplers'", command)
         paths["windows_tool"] = "not-absolute.py"
         with self.assertRaises(ValueError):
             split.windows_invocation(SimpleNamespace(**paths), test_ports())
@@ -390,7 +422,7 @@ class OfflinePlacementTest(unittest.TestCase):
     def setUp(self):
         self.stage_evidence(split.DEFAULT_PLACEMENT)
 
-    def stage_evidence(self, placement):
+    def stage_evidence(self, placement, *, t_edges=False):
         self.base = TemporaryDirectory()
         self.addCleanup(self.base.cleanup)
         root = Path(self.base.name)
@@ -398,7 +430,7 @@ class OfflinePlacementTest(unittest.TestCase):
         self.case = self.win_root / "mmo-20hz-8" / "capacity" / "mmo-8"
         self.mac_root.mkdir()
         self.case.mkdir(parents=True)
-        self.ports = test_ports(placement)
+        self.ports = test_ports(placement, persistent_samplers=t_edges, t_edges=t_edges)
         self.cluster = {"cluster_id": "deed", "members": {}}
         voters, configured = {}, []
         for i, name in enumerate(split.VOTER_KEYS):
@@ -517,18 +549,22 @@ class OfflinePlacementTest(unittest.TestCase):
             self.assertEqual(split.verify(args), 1)
             self.assertIn("connection counts differ", split.wal.read(args.output)["issues"][0])
 
-    def test_t_edge_verifier_requires_every_host_phase_and_explicit_mode(self):
-        self.stage_evidence("mac-interior")
+    def stage_t_edges(self, placement, mode):
+        self.stage_evidence(placement, t_edges=True)
         bounds = split.t_edge_nodes()
         digest = self.mac["shared_config_sha256"]
         for manifest, indices in ((self.mac, self.ports.mac_workers), (self.win, self.ports.windows_workers)):
-            manifest.update(t_edges=True, persistent_samplers=True, mode="formal-10k-t-edges")
+            manifest.update(t_edges=True, persistent_samplers=True, mode=mode)
             for phase in manifest["phases"].values():
                 phase["t_edge_evidence"] = {
                     "config_sha256": digest,
                     "config": {"bounds": [0, 0, 4096, 4096], "chunk_size": 16, "assignments": bounds},
                     "active": {f"node-{i}": list(bounds[f"node-{i}"]) for i in indices},
                 }
+        return bounds
+
+    def test_t_edge_verifier_requires_every_host_phase_and_explicit_mode(self):
+        bounds = self.stage_t_edges("mac-interior", "formal-10k-t-edges")
 
         def audit():
             return split.verify_placement(self.mac_root, self.win_root, self.mac, self.win,
@@ -551,6 +587,60 @@ class OfflinePlacementTest(unittest.TestCase):
                                persistent_samplers=True)
         self.assertEqual(split.verify(args), 1)
         self.assertIn("explicitly selected", split.wal.read(args.output)["issues"][0])
+
+    def test_mac_six_offline_verifier_binds_all_workers_and_exact_windows_processes(self):
+        for mode in windows.T_EDGE_MODES:
+            with self.subTest(mode=mode):
+                bounds = self.stage_t_edges("mac-six", mode)
+                observed = {"worker": {"fresh": 0, "reused": 8}, "etcd": {"fresh": 3, "reused": 3}}
+                self.mac["sampler_connections"] = self.win["sampler_connections"] = observed
+                write_json(self.mac_root / split.MAC_MANIFEST, self.mac)
+                write_json(self.win_root / split.WINDOWS_MANIFEST, self.win)
+                manifest = split.wal.read(self.case / "resource-observation.json")
+                rows = self.case / "resource-samples.jsonl"
+
+                def write_process_sample(processes):
+                    rows.write_text(json.dumps({"kind": "process", "processes": processes, "missing": []}) + "\n")
+
+                write_process_sample(manifest["targets"])
+                output = self.mac_root.parent / "verified.json"
+                arguments = ["verify", "--mode", mode, "--worker-placement", "mac-six", "--persistent-samplers",
+                             "--mac-evidence", str(self.mac_root), "--windows-evidence", str(self.win_root),
+                             "--output", str(output)]
+
+                def capacity_gate(selected, path, report, *, separate_backend, worker_group, persistent_samplers):
+                    self.assertEqual((selected, path), (mode, self.win_root.resolve()))
+                    self.assertTrue(separate_backend and worker_group and persistent_samplers)
+                    write_json(report, {"passed": False, "issues": ["test capacity gate still failed"],
+                                        "sampler_connections": observed})
+                    return 1
+
+                with (patch.object(split.wal, "check_cluster", return_value=self.cluster),
+                      patch.object(windows, "verify", side_effect=capacity_gate)):
+                    self.assertEqual(split.main(arguments), 1)
+                    audit = split.wal.read(output)
+                    self.assertEqual(audit["fixture"], split.MAC_SIX_FIXTURE)
+                    self.assertEqual(audit["issues"], ["test capacity gate still failed"])
+                    placement = audit["placement"]
+                    self.assertEqual(placement["role_counts"],
+                                     {"mac_workers": 6, "windows_workers": 2, "windows_voters": 3, "windows_bots": 1})
+                    self.assertEqual(set(placement["workers"]["windows"]), {"node-1", "node-6"})
+                    self.assertEqual(placement["active_cell_bounds"], bounds)
+                    self.assertEqual(audit["sampler_connections"], observed)
+                    output.unlink()
+
+                    forged = deepcopy(manifest["targets"])
+                    forged[-1]["pid"] = self.mac["phases"]["before"]["workers"]["node-7"]["pid"]
+                    write_process_sample(forged)
+                    self.assertEqual(split.main(arguments), 1)
+                    self.assertIn("process sample does not match the two fixed local Workers",
+                                  split.wal.read(output)["issues"][0])
+                    output.unlink()
+                    write_process_sample(manifest["targets"])
+                    self.win["phases"]["after"]["forward_listeners"].pop()
+                    write_json(self.win_root / split.WINDOWS_MANIFEST, self.win)
+                    self.assertEqual(split.main(arguments), 1)
+                    self.assertIn("forwarding was incomplete", split.wal.read(output)["issues"][0])
 
     def test_raw_sampler_tally_counts_errors_without_relaxing_etcd_gate(self):
         worker = "worker-ticks.jsonl"

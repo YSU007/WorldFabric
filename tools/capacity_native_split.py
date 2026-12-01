@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a Windows NTFS capacity fixture with four native Workers on each host."""
+"""Run a Windows NTFS capacity fixture split across native Mac and Windows Workers."""
 
 from __future__ import annotations
 
@@ -36,13 +36,16 @@ import verify_wal_media as wal
 MEMBERS = 3
 WORKERS = 8
 DEFAULT_PLACEMENT = "contiguous"
+MAC_SIX = "mac-six"
 WORKER_PLACEMENTS = {
     DEFAULT_PLACEMENT: ((0, 1, 2, 3), (4, 5, 6, 7)),
     "mac-interior": ((2, 3, 4, 5), (0, 1, 6, 7)),
+    MAC_SIX: ((0, 2, 3, 4, 5, 7), (1, 6)),
 }
 PORT_COUNT = 2 * (MEMBERS + WORKERS)
 MODES = ("smoke", "formal-10k", *windows.T_EDGE_MODES)
 FIXTURE = "two-native-hosts-mac4-windows4-windows-ntfs-quorum"
+MAC_SIX_FIXTURE = "two-native-hosts-mac6-windows2-windows-ntfs-quorum"
 MAC_MANIFEST = "split-mac.json"
 WINDOWS_MANIFEST = "split-windows.json"
 FRAME = "DWE_NATIVE_SPLIT "
@@ -66,8 +69,10 @@ class Ports:
             raise ValueError("expected 22 distinct unprivileged loopback ports")
         if self.worker_placement not in WORKER_PLACEMENTS:
             raise ValueError("unknown native Worker placement")
-        if self.t_edges and (self.worker_placement != "mac-interior" or not self.persistent_samplers):
-            raise ValueError("T edges require mac-interior Worker placement and persistent samplers")
+        if self.worker_placement == MAC_SIX and not (self.t_edges and self.persistent_samplers):
+            raise ValueError("mac-six is restricted to T-edge modes with persistent samplers")
+        if self.t_edges and (self.worker_placement not in ("mac-interior", MAC_SIX) or not self.persistent_samplers):
+            raise ValueError("T edges require mac-interior Worker placement or mac-six, and persistent samplers")
 
     @property
     def mac_workers(self):
@@ -702,6 +707,20 @@ def check_worker_side(records, indices, ports, read_metrics):
         pids.add(pid)
 
 
+def verify_windows_process_identities(path, targets):
+    expected = {(row["name"], row["role"], row["pid"]) for row in targets}
+    found = False
+    for row in wal.rows(path):
+        if row["kind"] != "process":
+            continue
+        identities = [(item["name"], item["role"], item["pid"]) for item in row.get("processes", ())]
+        wal.require("error" not in row and not row.get("missing") and len(identities) == len(expected) and
+                    set(identities) == expected and all(type(item[2]) is int for item in identities),
+                    "Windows process sample does not match the two fixed local Workers, voters and Bot")
+        found = True
+    wal.require(found, "no native Windows process identity samples")
+
+
 def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_PLACEMENT, *, t_edges=False):
     wal.require(mac.get("t_edges", False) is win.get("t_edges", False) is t_edges,
                 "host evidence did not select the expected T-edge layout")
@@ -773,6 +792,8 @@ def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_
                 set(registered_etcd) == set(VOTER_KEYS) and all(type(row["pid"]) is int and row["pid"] > 0 for row in targets) and
                 [row["name"] for row in targets if row["role"] == "bot"] == ["bot"],
                 "Windows sampling used a forwarded Worker or missed an actual local process")
+    if worker_placement == MAC_SIX:
+        verify_windows_process_identities(case / "resource-samples.jsonl", targets)
     saved = wal.read(arm / "command.json")
     reported_root = PureWindowsPath(saved[saved.index("--etcd-wal-root") + 1]).parent.parent
     status = int((arm / "capacity.exit").read_text())
@@ -781,6 +802,10 @@ def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_
                 "Mac and Windows evidence belongs to a different fixture or exit status")
     result = {"cluster_id": membership["cluster_id"], "worker_placement": worker_placement,
               "workers": {"mac": mac["phases"]["before"]["workers"], "windows": win["phases"]["before"]["workers"]}}
+    if worker_placement == MAC_SIX:
+        result["role_counts"] = {"mac_workers": len(result["workers"]["mac"]),
+                                 "windows_workers": len(local_targets), "windows_voters": len(registered_etcd),
+                                 "windows_bots": sum(row["role"] == "bot" for row in targets)}
     if t_edges:
         full = t_edge_nodes()
         config = {"bounds": [0, 0, 4096, 4096], "chunk_size": 16, "assignments": full}
@@ -797,7 +822,8 @@ def verify_placement(mac_root, windows_root, mac, win, worker_placement=DEFAULT_
 
 def verify(args):
     mac_root, windows_root = args.mac_evidence.resolve(strict=True), args.windows_evidence.resolve(strict=True)
-    result = {"fixture": FIXTURE, "passed": False, "issues": []}
+    fixture = MAC_SIX_FIXTURE if args.worker_placement == MAC_SIX else FIXTURE
+    result = {"fixture": fixture, "passed": False, "issues": []}
     storage_result = None
     try:
         mac, win = wal.read(mac_root / MAC_MANIFEST), wal.read(windows_root / WINDOWS_MANIFEST)
@@ -838,7 +864,7 @@ def verify(args):
     except (ArithmeticError, IndexError, KeyError, OSError, StopIteration, TypeError, ValueError) as error:
         result["issues"].append(str(error))
     windows.write(args.output, result)
-    print(json.dumps({"fixture": FIXTURE, "passed": result["passed"], "issues": result["issues"]}))
+    print(json.dumps({"fixture": fixture, "passed": result["passed"], "issues": result["issues"]}))
     return int(not result["passed"])
 
 
@@ -866,7 +892,7 @@ def main(argv=None):
         both.add_argument(f"--{option}", type=Path, required=True)
     for subcommand in (mac, native, both):
         subcommand.add_argument("--worker-placement", choices=WORKER_PLACEMENTS, default=DEFAULT_PLACEMENT,
-                                help="fixed assignment of the eight Workers to the two hosts")
+                                help="fixed physical Worker assignment (mac-six requires a T-edge mode)")
         subcommand.add_argument("--persistent-samplers", action="store_true",
                                 help="reuse HTTP connections in the two Windows workload metrics samplers")
     args = parser.parse_args(argv)

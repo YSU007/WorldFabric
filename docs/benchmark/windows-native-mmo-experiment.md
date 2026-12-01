@@ -34,3 +34,11 @@ $bundle = (Resolve-Path .).Path
 ```
 
 验收器可使用同一分支的 Python 工具对复制出的完整证据目录离线执行。核对三组 WAL 和 backend 的文件身份、实际 etcd 参数、投票成员、Bot 原始轮次与操作、每 Worker 的原始 Tick 采样、进程 CPU 与工作集和同步写观测。首次运行与复核分别保留 `verified-*.json` 与 `verified-*-recomputed.json`。此实验归属单宿主范围，当前只完成本机 Python 定向回归和正式计划交叉核对，实际 Windows 冒烟与容量结果待实测。
+
+## 可选 backend 分盘对照
+
+在支持 `--backend-root` 的独立实验构建中，可以将三个投票成员的 etcd `--data-dir` 放到 I 盘。原生数据库、Raft backend 元数据和快照随该目录移动。C 盘承载 WAL、证据、Worker 配置与 Bot 窗口标记。运行时构建、正式参数和同步持久化门槛沿用上面的方案。
+
+对冒烟或正式运行增加 `--backend-root 'I:\dwe-native-mmo-backend-<token>'`。用本次独立标识替换 `<token>`。工具只创建 I 盘根上尚未存在的该命名目录，并限制读写 ACL。启动前确认 C 与 I 属于不同 Windows DiskNumber，均为本地可写 NVMe 上的 NTFS。两个测试根目录分别只授权当前账户，同时检查重解析点与实际文件归属。完成后工具核对原投票成员的数据库及 WAL，并在证据中记录清理的临时目录。
+
+离线 `verify` 增加 `--separate-backend`。结果标记为独立 I 盘 backend 实验，同时保留三投票的实际同步写和原验收检查。没有 `--backend-root` 时沿用原有单盘运行路径。分盘代码只完成本机工具回归，Windows 冒烟与正式数据待实测。

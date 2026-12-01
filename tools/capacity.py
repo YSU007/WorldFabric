@@ -383,7 +383,7 @@ def start_etcd(services, binary, data_dir, dest, clients, peers, *, retention_se
     return endpoints
 
 
-def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None):
+def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None, etcd_backend_root=None):
     name = f"{scenario}-{workers}"
     dest = args.output / name
     dest.mkdir(mode=0o700)
@@ -398,16 +398,22 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None):
         worker_ports = ports[2 * args.etcd_members:]
         clients, diagnostics = worker_ports[:workers], worker_ports[workers:]
         data = Path(data_dir)
+        backend = data
+        if etcd_backend_root is not None:
+            backend = Path(services.enter_context(tempfile.TemporaryDirectory(
+                prefix="dwe-capacity-", dir=etcd_backend_root)))
         linux_io_ms = getattr(args, "linux_io_sample_ms", 0)
         targets = [] if args.etcd_sample_ms or args.process_sample_ms or linux_io_ms else None
-        endpoints = start_etcd(services, binaries["etcd"], data, dest, store_clients, store_peers,
+        endpoints = start_etcd(services, binaries["etcd"], backend, dest, store_clients, store_peers,
                                retention_seconds=args.etcd_retention_seconds, gomaxprocs=args.etcd_gomaxprocs,
                                targets=targets, wal_dir=wal_dir,
                                quota_backend_bytes=getattr(args, "etcd_quota_backend_bytes", None),
                                compaction_batch_limit=getattr(args, "etcd_compaction_batch_limit", None),
                                compaction_sleep_ms=getattr(args, "etcd_compaction_sleep_ms", None))
         if on_etcd_ready is not None:
-            on_etcd_ready(data, wal_dir, dest)
+            observe_before_cleanup = on_etcd_ready(backend, wal_dir, dest)
+            if observe_before_cleanup is not None:
+                services.callback(observe_before_cleanup)
         if any(getattr(args, f"{role}_gomaxprocs") is not None for role in ("etcd", "worker", "bot")):
             (dest / "process-limits.json").write_text(json.dumps({"profile": scenario, "roles": role_limits(args)}, indent=2) + "\n")
         store_urls = ",".join(endpoints)
@@ -611,7 +617,7 @@ def run_case(args, scenario, workers, binaries, *, on_etcd_ready=None):
         print(f"{name}: {dest / 'report.json'}", flush=True)
 
 
-def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None):
+def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None, etcd_backend_root=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="new directory for reports and logs")
     parser.add_argument("--workers", type=int, choices=(1, 2, 4, 8), nargs="+", default=[1, 2, 4, 8])
@@ -910,6 +916,8 @@ def main(argv=None, *, prebuilt_binaries=None, on_etcd_ready=None):
             binaries = {name: str(Path(binary).resolve(strict=True)) for name, binary in prebuilt_binaries.items()}
             args.output.mkdir(mode=0o700)
         options = {} if on_etcd_ready is None else {"on_etcd_ready": on_etcd_ready}
+        if etcd_backend_root is not None:
+            options["etcd_backend_root"] = Path(etcd_backend_root).resolve(strict=True)
         for scenario in args.scenarios:
             for count in args.workers:
                 try:

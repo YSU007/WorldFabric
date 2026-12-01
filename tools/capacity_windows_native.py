@@ -4,6 +4,7 @@
 import argparse
 import csv
 import ctypes
+from functools import partial
 from hashlib import file_digest
 import json
 import os
@@ -26,11 +27,13 @@ import capacity
 import capacity_scaling as scaling
 import verify_wal_media as wal
 import wal_media_experiment as offers
+import windows_storage_placement as placement
 import workload_schedule as schedules
 
 
 COMMIT = "3075f41c2a55ff8ecba3bd097628f90b18744fa8"
 FIXTURE = "single-native-windows-amd64-ntfs"
+SPLIT_FIXTURE = "single-native-windows-amd64-ntfs-backend-i-wal-c"
 ETCD_ZIP = "etcd-v3.7.1-windows-amd64.zip"
 ETCD_SHA256 = "228d600d103e0f48715687c768de8dcaeacb19eef2006261160a9a677e36cc59"
 ETCD_VERSION = {"etcd Version": "3.7.1", "Git SHA": "5e7fd0d", "Go OS/Arch": "windows/amd64"}
@@ -39,7 +42,7 @@ EVIDENCE_TOOLS = (
     "capacity_windows_native.py", "capacity.py", "capacity_resources.py", "capacity_scaling.py",
     "verify_wal_media.py", "windows_process_metrics.py", "wal_media_experiment.py",
     "workload_schedule.py", "worker_cadence.py", "worker_profile.py", "etcd_compaction.py",
-    "linux_io.py", "motion_policy.py",
+    "linux_io.py", "motion_policy.py", "windows_storage_placement.py",
 )
 
 
@@ -126,26 +129,37 @@ def windows_volume(path):
     return {"drive": path.drive, "filesystem": filesystem.value, "serial": serial.value, "device": path.stat().st_dev}
 
 
-def image_file(path):
+def image_file(path, *, strict_placement=False):
     info = path.stat()
     wal.require(not path.is_symlink() and stat.S_ISREG(info.st_mode) and info.st_ino > 0 and info.st_size > 0,
                 f"expected nonempty physical file {path}")
+    if strict_placement:
+        wal.require(not path.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT and
+                    path.resolve(strict=True) == path, f"expected a physical non-reparse file at {path}")
     return {"path": str(path), "device": info.st_dev, "inode": info.st_ino, "size": info.st_size}
 
 
-def observe_storage(output, data, journals, dest):
+def observe_storage(output, data, journals, dest, *, filename="storage-layout.json", inventory=None):
+    strict_placement = inventory is not None
+    if strict_placement:
+        placement.require_real_directory(data)
+        placement.require_real_directory(journals)
     layout = wal.read(dest / "etcd-layout.json")
     members = {}
     for row in layout["configured_members"]:
         name = row["name"]
         members[name] = {
-            "db": image_file(data / name / "member" / "snap" / "db"),
-            "wal": [image_file(path) for path in sorted((journals / name).glob("*.wal"))],
+            "db": image_file(data / name / "member" / "snap" / "db", strict_placement=strict_placement),
+            "wal": [image_file(path, strict_placement=strict_placement)
+                    for path in sorted((journals / name).glob("*.wal"))],
         }
-    write(output / "storage-layout.json", {
+    evidence = {
         "system": platform.system(), "machine": platform.machine(), "release": platform.release(),
         "backend": windows_volume(data), "wal": windows_volume(journals), "members": members,
-    })
+    }
+    if strict_placement:
+        evidence["placement"] = inventory
+    write(output / filename, evidence)
 
 
 def etcd_archive_member(source):
@@ -205,11 +219,26 @@ def private_output(root):
     _, sid = next(csv.reader([whoami]))
     wal.require(bool(re.fullmatch(r"S-1-(?:\d+-)+\d+", sid)), "could not identify the current Windows account")
     root.mkdir()
-    subprocess.run([str(system32 / "icacls.exe"), str(root), "/inheritance:r", "/grant:r", f"*{sid}:(OI)(CI)F"],
-                   check=True, timeout=10)
+    try:
+        subprocess.run([str(system32 / "icacls.exe"), str(root), "/inheritance:r", "/grant:r", f"*{sid}:(OI)(CI)F"],
+                       check=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        root.rmdir()
+        raise
+    return sid
 
 
-def run(mode, root, worldd, bot, archive):
+def observe_placement(disks, output, backend, sid):
+    placement.require_real_directory(output)
+    placement.require_real_directory(backend)
+    volumes = {"C:": windows_volume(output), "I:": windows_volume(backend)}
+    for drive in volumes:
+        wal.require(volumes[drive] == windows_volume(Path(drive + "\\")),
+                    f"test directory did not resolve to the verified {drive} physical volume")
+    return {"disks": disks, "volumes": volumes, "acls": placement.directory_acls(output, backend, sid)}
+
+
+def run(mode, root, worldd, bot, archive, backend_root=None):
     wal.require(platform.system() == "Windows" and platform.machine().lower() == "amd64",
                 "the capacity runner requires native Windows amd64")
     wal.require(platform.python_implementation() == "CPython" and sys.version_info >= (3, 12) and
@@ -218,54 +247,106 @@ def run(mode, root, worldd, bot, archive):
     temp = Path(os.environ["TEMP"]).resolve(strict=True)
     wal.require(root.parent == temp, "output must be a new direct child of the current user's TEMP")
     windows_volume(temp)
-    private_output(root)
+    split = backend_root is not None
+    if split:
+        placement.require_backend_path(backend_root)
+        backend_root = Path("I:/") / backend_root.name
+        wal.require(temp.drive.upper() == "C:" and not os.path.lexists(backend_root),
+                    "split placement requires C:/TEMP output and a new I:/ backend directory")
+        disks = placement.disk_inventory()
+        windows_volume(backend_root.parent)
+    sid = private_output(root)
     name, arm = plan(mode, root)
     output = root / name
     output.mkdir()
     data, journals = output / "backend-root", output / "wal-root"
     data.mkdir()
     journals.mkdir()
-    write(output / "launch-environment.json", clean_environment(data))
     write(output / "command.json", arm["argv"])
     binaries = {role: root / "bin" / f"{role}.exe" for role in BINARIES}
+    initial_inventory = None
+
+    def observe(backend, wal_path, dest):
+        observe_storage(output, backend, wal_path, dest, inventory=initial_inventory)
+        if not split:
+            return None
+
+        def final():
+            final_inventory = observe_placement(placement.disk_inventory(), root, backend_root, sid)
+            observe_storage(output, backend, wal_path, dest, filename="storage-layout-after.json",
+                            inventory=final_inventory)
+
+        return final
+
     status = 1
+    owned_backend = None
     try:
+        environment = clean_environment(data)
+        if split:
+            backend_sid = private_output(backend_root)
+            owned_backend = backend_root
+            wal.require(backend_sid == sid, "test account changed between private C/I directory creation")
+            initial_inventory = observe_placement(disks, root, backend_root, sid)
+            environment.update(backend_root=str(backend_root), work_root=str(data))
+        write(output / "launch-environment.json", environment)
         build = stage(root, worldd, bot, archive)
         write(root / "build.json", build)
         capacity.main(arm["argv"], prebuilt_binaries=binaries,
-                      on_etcd_ready=lambda data, journals, dest: observe_storage(output, data, journals, dest))
+                      on_etcd_ready=observe, etcd_backend_root=owned_backend)
         status = 0
     except SystemExit as error:
         print(error, file=sys.stderr)
     finally:
         (output / "capacity.exit").write_text(f"{status}\n", encoding="ascii")
-        data.rmdir()
-        journals.rmdir()
-        write(output / "cleaned-storage.json", [str(data), str(journals)])
-    return verify(mode, root, root / f"verified-{mode}.json")
+        cleanup = (data, journals) if owned_backend is None else (data, journals, owned_backend)
+        for directory in cleanup:
+            directory.rmdir()
+        write(output / "cleaned-storage.json", [str(directory) for directory in cleanup])
+    return verify(mode, root, root / f"verified-{mode}.json", separate_backend=split)
 
 
-def check_native_storage(output, launch, argv, layout, membership, build):
-    data_root = PureWindowsPath(wal.read(output / "launch-environment.json")["backend_root"])
+def check_native_storage(output, launch, argv, layout, membership, build, *, separate_backend=False):
+    environment = wal.read(output / "launch-environment.json")
+    data_root = PureWindowsPath(environment["backend_root"])
     wal_root = PureWindowsPath(argv[argv.index("--etcd-wal-root") + 1])
     wal.require(launch == argv and wal_root == PureWindowsPath(layout["wal_root"]),
                 "native capacity command or WAL layout differs from the offer")
-    wal.require(wal.read(output / "launch-environment.json") ==
-                {"backend_root": str(wal_root.with_name("backend-root")), "gomaxprocs": "4", "etcd_overrides": []},
-                "native process environment differs")
-    wal.require(wal.read(output / "cleaned-storage.json") == [str(data_root), str(wal_root)],
-                "missing cleanup evidence for owned temporary storage")
+    work_root = wal_root.with_name("backend-root")
+    expected_environment = {"backend_root": str(work_root), "gomaxprocs": "4", "etcd_overrides": []}
+    cleanup = [str(work_root), str(wal_root)]
     evidence = wal.read(output / "storage-layout.json")
-    wal.require(evidence["system"] == "Windows" and evidence["machine"].lower() == "amd64",
-                "storage was not observed on native Windows amd64")
-    for part, root in (("backend", data_root), ("wal", wal_root)):
-        volume = evidence[part]
-        wal.require(volume["filesystem"] == "NTFS" and volume["drive"].lower() == root.drive.lower() and
-                    re.fullmatch(r"[a-z]:", root.drive.lower()) and type(volume["serial"]) is int,
-                    "missing local NTFS volume evidence")
-    wal.require(evidence["members"].keys() == membership["members"].keys(),
-                "storage evidence differs from the observed voters")
-    files = set()
+    snapshots = [evidence]
+    if separate_backend:
+        placement.require_backend_path(data_root)
+        wal.require(wal_root.drive.upper() == "C:" and wal_root.is_absolute() and ".." not in wal_root.parts,
+                    "separate backend must retain the C:/ WAL and work roots")
+        expected_environment.update(backend_root=str(data_root), work_root=str(work_root))
+        cleanup.append(str(data_root))
+        snapshots.append(wal.read(output / "storage-layout-after.json"))
+        trial_placement = evidence["placement"]
+        placement.validate_disks(trial_placement["disks"])
+        placement.validate_acls(trial_placement["acls"])
+        wal.require(snapshots[1]["placement"] == trial_placement, "physical disks or private ACL changed")
+        for sample in snapshots:
+            wal.require(sample["backend"] == trial_placement["volumes"]["I:"] and
+                        sample["wal"] == trial_placement["volumes"]["C:"],
+                        "observed backend and WAL do not match the verified I:/C:/ volumes")
+    else:
+        wal.require("placement" not in evidence, "run used a separate backend; use the explicit verifier option")
+    wal.require(environment == expected_environment, "native process environment differs")
+    wal.require(wal.read(output / "cleaned-storage.json") == cleanup,
+                "missing cleanup evidence for owned temporary storage")
+    for sample in snapshots:
+        wal.require(sample["system"] == "Windows" and sample["machine"].lower() == "amd64",
+                    "storage was not observed on native Windows amd64")
+        for part, root in (("backend", data_root), ("wal", wal_root)):
+            volume = sample[part]
+            wal.require(volume["filesystem"] == "NTFS" and volume["drive"].lower() == root.drive.lower() and
+                        re.fullmatch(r"[a-z]:", root.drive.lower()) and type(volume["serial"]) is int,
+                        "missing local NTFS volume evidence")
+        wal.require(sample["members"].keys() == membership["members"].keys(),
+                    "storage evidence differs from the observed voters")
+    files = [set() for _ in snapshots]
     case = output / "capacity" / f"mmo-{argv[argv.index('--workers') + 1]}"
     for member in layout["configured_members"]:
         name = member["name"]
@@ -290,27 +371,32 @@ def check_native_storage(output, launch, argv, layout, membership, build):
                                ("--quota-backend-bytes", "6442450944")):
             wal.require(command.count(flag) == 1 and command[command.index(flag) + 1] == expected,
                         f"{name} startup differs at {flag}")
-        db, journals = (evidence["members"][name][key] for key in ("db", "wal"))
-        wal.require(PureWindowsPath(db["path"]) == native_db / "member" / "snap" / "db" and journals and
-                    all(PureWindowsPath(item["path"]).parent == native_wal and
-                        PureWindowsPath(item["path"]).suffix == ".wal" for item in journals),
-                    f"{name} actual files differ from the backend and WAL paths")
-        for partition, rows in (("backend", [db]), ("wal", journals)):
-            for item in rows:
-                key = (item["device"], item["inode"])
-                wal.require(item["device"] == evidence[partition]["device"] and
-                            item["inode"] > 0 and item["size"] > 0 and key not in files,
-                            f"{name} has missing or shared NTFS storage")
-                files.add(key)
+        for sample, seen in zip(snapshots, files, strict=True):
+            db, journals = (sample["members"][name][key] for key in ("db", "wal"))
+            wal.require(PureWindowsPath(db["path"]) == native_db / "member" / "snap" / "db" and journals and
+                        all(PureWindowsPath(item["path"]).parent == native_wal and
+                            PureWindowsPath(item["path"]).suffix == ".wal" for item in journals),
+                        f"{name} actual files differ from the backend and WAL paths")
+            for partition, rows in (("backend", [db]), ("wal", journals)):
+                for item in rows:
+                    key = (item["device"], item["inode"])
+                    wal.require(item["device"] == sample[partition]["device"] and
+                                item["inode"] > 0 and item["size"] > 0 and key not in seen,
+                                f"{name} has missing or shared NTFS storage")
+                    seen.add(key)
+        if separate_backend:
+            wal.require(evidence["members"][name]["db"]["inode"] == snapshots[1]["members"][name]["db"]["inode"],
+                        f"{name} backend file was replaced during the run")
     report = wal.read(case / "report.json")
     wal.require(report["git_commit"] == build["commit"] == COMMIT and report["git_modified"] is False and
                 report["go_version"] == "go1.27.1" and report["gomaxprocs"] == 4,
                 "Bot build identity or process limits differ from the fixed offer")
-    return evidence
+    return {**evidence, "after": snapshots[1]} if separate_backend else evidence
 
 
-def verify(mode, root, report_path):
-    trial = {"fixture": FIXTURE, "mode": mode}
+def verify(mode, root, report_path, *, separate_backend=False):
+    fixture = SPLIT_FIXTURE if separate_backend else FIXTURE
+    trial = {"fixture": fixture, "mode": mode}
     try:
         name = "mmo-20hz-2" if mode == "smoke" else "mmo-20hz-8"
         recorded = wal.read(root / name / "command.json")
@@ -337,7 +423,8 @@ def verify(mode, root, report_path):
             wal.require(sha(Path(__file__).with_name(tool)) == expected,
                         f"offline verification tool differs from the captured run at {tool}")
         result = scaling.verify_arm(root, name, arm, build, wal, schedules,
-                                    native_storage=check_native_storage, native_path=PureWindowsPath)
+                                    native_storage=partial(check_native_storage, separate_backend=separate_backend),
+                                    native_path=PureWindowsPath)
         case = root / name / "capacity" / f"mmo-{arm['workers']}"
         resource_path = case / "resource-observation.json"
         resource = wal.read(resource_path)
@@ -359,11 +446,14 @@ def verify(mode, root, report_path):
                      root / name / "launch-environment.json", root / name / "cleaned-storage.json", resource_path,
                      *sorted(case.glob("etcd-capacity-*.log"))):
             result["sha256"][path.name] = sha(path)
+        if separate_backend:
+            after = root / name / "storage-layout-after.json"
+            result["sha256"][after.name] = sha(after)
         trial.update(result)
     except (ArithmeticError, IndexError, KeyError, OSError, TypeError, ValueError) as error:
         trial.update(passed=False, issues=[str(error)])
     write(report_path, trial)
-    print(json.dumps({"fixture": FIXTURE, "mode": mode, "passed": trial["passed"], "issues": trial["issues"]}))
+    print(json.dumps({"fixture": fixture, "mode": mode, "passed": trial["passed"], "issues": trial["issues"]}))
     return int(not trial["passed"])
 
 
@@ -377,15 +467,21 @@ def main():
         if action == "run":
             for executable in ("worldd", "bot", "etcd-zip"):
                 sub.add_argument(f"--{executable}", required=True, type=Path)
+            sub.add_argument("--backend-root", type=Path, help="optional fresh I:/dwe-native-mmo-backend-<token>")
+        elif action == "verify":
+            sub.add_argument("--separate-backend", action="store_true", help="verify an explicit I:/ backend trial")
     args = parser.parse_args()
     if args.action == "plan":
         name, arm = plan(args.mode, PureWindowsPath(args.output))
         print(json.dumps({"fixture": FIXTURE, "arms": {name: arm}}, indent=2))
         return 0
+    if args.action == "run" and args.backend_root is not None:
+        wal.require(not os.path.lexists(args.output), "split placement requires a fresh non-reparse output path")
     root = args.output.resolve(strict=args.action == "verify")
     if args.action == "run":
-        return run(args.mode, root, args.worldd, args.bot, args.etcd_zip)
-    return verify(args.mode, root, root / f"verified-{args.mode}-recomputed.json")
+        return run(args.mode, root, args.worldd, args.bot, args.etcd_zip, args.backend_root)
+    return verify(args.mode, root, root / f"verified-{args.mode}-recomputed.json",
+                  separate_backend=args.separate_backend)
 
 
 if __name__ == "__main__":

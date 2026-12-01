@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
 )
 
@@ -101,12 +102,21 @@ func TestWideGuardedTickFixture(t *testing.T) {
 	}
 	first, firstKV := newArm("wide-fixture-first")
 	second, _ := newArm("wide-fixture-second")
+	var receipts []authority.JournalEntry
 	for tick := 1; tick <= 3; tick++ {
 		attempts := firstKV.attempts
 		a, inputs := first.tick(t, ctx, tick, true, nil, nil)
 		b, _ := second.tick(t, ctx, tick, true, nil, nil)
 		checkWidePair(t, a, b)
-		first.checkDurable(t, ctx, a, inputs)
+		receipts = appendWideReceipts(receipts, a, inputs)
+		if tick == 2 {
+			old := receipts[0]
+			current, replayed, err := first.store.ResolveCommand(ctx, old.Entity, authority.CommandKey{ID: old.ID, Digest: old.Digest})
+			if !replayed || err != nil || current.State.Velocity == old.Effect.Vector {
+				t.Fatalf("historical replay did not return the newer live state: replayed=%t err=%v", replayed, err)
+			}
+		}
+		first.checkDurable(t, ctx, a, receipts)
 		if firstKV.attempts != attempts+1 {
 			t.Fatalf("more or fewer than one mutation per tick: %d", firstKV.attempts-attempts)
 		}

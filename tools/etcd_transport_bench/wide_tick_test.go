@@ -193,7 +193,25 @@ func (a *wideTickArm) tick(t testing.TB, ctx context.Context, tick int, warmed b
 	return updated, inputs
 }
 
-func (a *wideTickArm) checkDurable(t testing.TB, ctx context.Context, updates []authority.Record, inputs []authority.MotionVelocityInput) {
+// The receipt records the command effect just before the position step,
+// which increments both versions once. The receipt and the step share the
+// fenced transaction revision.
+func appendWideReceipts(receipts []authority.JournalEntry, rows []authority.Record,
+	inputs []authority.MotionVelocityInput,
+) []authority.JournalEntry {
+	for i, input := range inputs {
+		row := rows[wideInputRow(i)]
+		command := input.Command
+		receipts = append(receipts, authority.JournalEntry{
+			Entity: command.Target, ID: input.Key.ID, Digest: input.Key.Digest, Outcome: authority.Applied,
+			Owner: row.Authority.Node, Epoch: row.Authority.Epoch, Version: row.State.Version - 1,
+			ViewVersion: row.State.ViewVersion - 1, Effect: &command, Revision: row.Revision,
+		})
+	}
+	return receipts
+}
+
+func (a *wideTickArm) checkDurable(t testing.TB, ctx context.Context, updates []authority.Record, receipts []authority.JournalEntry) {
 	t.Helper()
 	for i, next := range updates {
 		original := a.baseline[i]
@@ -206,11 +224,26 @@ func (a *wideTickArm) checkDurable(t testing.TB, ctx context.Context, updates []
 	if err != nil || len(pages) != wideCohorts {
 		t.Fatalf("durable wide page count=%d err=%v", len(pages), err)
 	}
-	for _, input := range inputs {
-		receipt, found, err := a.store.ResolveCommand(ctx, input.Command.Target, input.Key)
-		if err != nil || !found || receipt.State.Velocity != input.Command.Vector {
-			t.Fatalf("durable receipt %s: found=%t err=%v", input.Key.ID, found, err)
+	// ResolveCommand returns the current entity. Use the immutable journal
+	// effect to check earlier velocities after later commands changed them.
+	remaining := make(map[string]authority.JournalEntry, len(receipts))
+	for _, receipt := range receipts {
+		remaining[receipt.ID] = receipt
+	}
+	if len(remaining) != len(receipts) {
+		t.Fatal("fixture expected a repeated command ID")
+	}
+	_, err = a.store.ReplayJournalFrom(ctx, authority.JournalCursor{}, func(entry authority.JournalEntry) error {
+		expected, found := remaining[entry.ID]
+		if !found || !reflect.DeepEqual(entry, expected) {
+			return fmt.Errorf("unexpected durable receipt %s: expected=%t revision=%d expected_revision=%d",
+				entry.ID, found, entry.Revision, expected.Revision)
 		}
+		delete(remaining, entry.ID)
+		return nil
+	})
+	if err != nil || len(remaining) != 0 {
+		t.Fatalf("durable receipt history: missing=%d err=%v", len(remaining), err)
 	}
 }
 
@@ -309,7 +342,7 @@ func BenchmarkWideGuardedTickTransport(b *testing.B) {
 		arm         *wideTickArm
 		read, cas   phaseMeter
 		result      []authority.Record
-		inputs      []authority.MotionVelocityInput
+		receipts    []authority.JournalEntry
 	}
 	trials := []trial{{name: "json", backend: gateway, wire: &jsonWire, other: &grpcWire},
 		{name: "grpc", backend: &nativeKV{gateway, client}, wire: &grpcWire, other: &jsonWire}}
@@ -355,10 +388,7 @@ func BenchmarkWideGuardedTickTransport(b *testing.B) {
 			result, inputs := q.arm.tick(b, ctx, i+1, true, read, cas)
 			b.StopTimer()
 			q.result = result
-			for _, input := range inputs {
-				input.Plan = nil // Durable receipt checks do not need the sampled writer.
-				q.inputs = append(q.inputs, input)
-			}
+			q.receipts = appendWideReceipts(q.receipts, result, inputs)
 			b.Logf("pair=%d transport=%s roster_ns=%d roster_request_B=%d roster_response_B=%d motion_ns=%d motion_request_B=%d motion_response_B=%d",
 				i+1, q.name, sampleNs, sampleCount.requestBytes, sampleCount.responseBytes, motionNs, motionCount.requestBytes, motionCount.responseBytes)
 		}
@@ -366,7 +396,7 @@ func BenchmarkWideGuardedTickTransport(b *testing.B) {
 	}
 	for i := range trials {
 		q := &trials[i]
-		q.arm.checkDurable(b, ctx, q.result, q.inputs)
+		q.arm.checkDurable(b, ctx, q.result, q.receipts)
 		owner := encodedPart(string(q.arm.member.Node))
 		q.arm.checkRejected(b, ctx, "motion-pages/v3-512/"+owner+"/0", b.N+1)
 		q.arm.checkRejected(b, ctx, "members/"+owner, b.N+2)

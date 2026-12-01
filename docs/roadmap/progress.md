@@ -2652,3 +2652,16 @@
 | Known Limitations | 两个正式窗口分别运行在单一物理宿主。Mac Btrfs 上同档 MMO 和 Windows 首轮亦保留未通过记录。 |
 | Risks | 部署环境需要持续容量和实际单域故障演练。 |
 | Next Phase | 在三个独立投票故障域验证任意物理宿主退出后继续写入。 |
+
+### Phase 9 · 故障后精确回执的投票成员身份
+
+| 项目 | 结果 |
+|---|---|
+| Completed | A、B、C 三组入口和 Worker 硬停后，各由两个原投票成员验证回执和新写入。 |
+| Code Changes | `worldctl` 输出同一次事务的成员身份。组级容器验收独立核验原始证据，CI 要求回执具有明确的成员身份。 |
+| Architecture Decisions | 回执成员只取自返回回执数据的外层事务。保留旧档案兼容。紧凑运动回执按其现有编码校验。 |
+| Test Results | 真实三投票进程及容器三组故障通过。全库短竞态、静态检查和 279 项 Python 测试通过。 |
+| Benchmark Results | 原会话恢复观测上界为 6.602287015、6.839962456、7.258604425 秒。已用两种方式验证。 |
+| Known Limitations | 容器运行在同一台物理宿主。 |
+| Risks | 现场公网或机间延迟、物理断电及客户端入口切换影响恢复时间。 |
+| Next Phase | 取得三个相互独立的投票故障域后，逐台复验。 [复测及证据](../benchmark/phase-9-container-host-loss.md#回执读取成员身份复测) |

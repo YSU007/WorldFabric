@@ -96,6 +96,8 @@ Mac 与 Windows 双物理主机通过 Linux 容器部署验证了同世界跨机
 
 合入观察分页与 Chunk 模拟所有权后的主线组合 `257595f` 通过 Go 1.23.11 全库短测和现行 Go 工具链的全库普通测试。本机提供原生 etcd 3.7.1。另行执行的定向竞态覆盖 Chunk 改派、快照切点与旧绑定，以及 MMO／SLG 的跨区观察。 [全库记录](../benchmark/phase-9-current-composed-go.txt) · [Chunk 原生竞态](../benchmark/phase-9-chunk-simulation-verification.txt)
 
+单宿主 Docker 在三个逻辑故障组轮流停掉入口、投票 Leader 和组内 Worker。两个存活入口均可新建会话和提交，原存活入口的会话继续服务。逐成员精确回执读取使用同一次事务返回的成员身份，在线及独立离线校验均通过。 [回执成员实测](../benchmark/phase-9-container-host-loss.md#回执读取成员身份复测)
+
 ## 发布边界
 
 - 任意一台物理主机退出后继续写入，要求剩余投票成员保有多数派，并有存活的 Gateway 与 Worker 入口。已验双机配置把两票放在 Mac，Windows 侧容器组退出后仍可提交。要覆盖任一物理宿主退出，需要第三个独立投票故障域及真实故障实测。 [双机部署与故障域](../../deployments/ha/two-host/README.md)

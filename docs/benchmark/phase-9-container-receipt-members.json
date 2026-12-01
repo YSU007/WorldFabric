@@ -1,0 +1,101 @@
+{
+  "commit": "a76e87fd8f5a3e823451461ed828fcbd983b1e23",
+  "tracked_dirty": false,
+  "platform": "linux/arm64",
+  "go_version": "go version go1.27.1 darwin/arm64",
+  "docker_version": "29.8.2",
+  "gateway_mode": "one_ingress_per_group",
+  "binary_sha256": {
+    "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+    "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c",
+    "gatewayd": "9ecbd46eb1545a62546ddcc20b2a97a4575d171604ebd6f1b05c734b85e26e73",
+    "worldctl": "be790cae5522402419fe9e799413165b9dece919b422ccf15d20fd57b1c7e2e5",
+    "worldd": "4308094bb7e99b3f4d4560b9c9c4dcfdc66ee15eaf6c1283d6318d9b368d318e"
+  },
+  "scope": "logical_host_groups_on_one_local_docker_bridge",
+  "raw_manifest_sha256": "63c200989474f08656401312dd39fd84dd09c932e02046bddd97e2c3a869ce90",
+  "physical_host_verification": "not_observed",
+  "cases": {
+    "a": {
+      "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64",
+      "cluster_id": "7705105282051160018",
+      "stopped_roles": [
+        "etcd-a",
+        "west",
+        "spare-east",
+        "gateway-a"
+      ],
+      "cleaned": true,
+      "continuing_session_recovery_upper_ns": 6602287015,
+      "failed_ingress_receipts_retained": 2,
+      "new_session_receipts_per_surviving_member": 4,
+      "surviving_member_ids": {
+        "https://etcd-b.dwe.example:2379": "8271061228000314515",
+        "https://etcd-c.dwe.example:2379": "11030771018226362625"
+      },
+      "direct_writes_accepted": 2,
+      "raw_sha256": {
+        "recovery.json": "0d2303690541cdd47e4d1af119ab91971165d7b108bee817b92eb0e1e4edecb6",
+        "armed.json": "bfc504f19907107c1516807f4b47a52848c6ced13b82ba78313c765bf0a0fae1",
+        "fault-permit.json": "eaf3285dcabae800a386c35feb79657658a51d353ff321e066d8fb89e4698dcb",
+        "fault-request": "9b3293dae37d5044ade293789c49df3a49074b243da5532d01a9ba33be5d02b1",
+        "fault-applied": "9b3293dae37d5044ade293789c49df3a49074b243da5532d01a9ba33be5d02b1",
+        "client-probes.jsonl": "325396fad612308ef7565a70f6add2c2616d4ca28d234383ac1c56da9524aa39"
+      }
+    },
+    "b": {
+      "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64",
+      "cluster_id": "4695027800143683956",
+      "stopped_roles": [
+        "etcd-b",
+        "middle",
+        "spare-west",
+        "gateway-b"
+      ],
+      "cleaned": true,
+      "continuing_session_recovery_upper_ns": 6839962456,
+      "failed_ingress_receipts_retained": 2,
+      "new_session_receipts_per_surviving_member": 4,
+      "surviving_member_ids": {
+        "https://etcd-a.dwe.example:2379": "9515207923396108737",
+        "https://etcd-c.dwe.example:2379": "9031362092518443694"
+      },
+      "direct_writes_accepted": 2,
+      "raw_sha256": {
+        "recovery.json": "e89d8ad3cba0f5dbc4bc396c9bb579437be42cf7422cb148607e70faa8f3d759",
+        "armed.json": "9e5bac6f2eff4f8fc272da1bd4d26b9abcddc378ce88d89e85853e3c16816a59",
+        "fault-permit.json": "5d5cb8d9fa9b6c2adc0b2d36695ff80280eebcbe7814994a2e9df5f8a6791d1d",
+        "fault-request": "d4e15f268ab63b8f73562616cb3647239988bdd64d585241515ff54854489363",
+        "fault-applied": "d4e15f268ab63b8f73562616cb3647239988bdd64d585241515ff54854489363",
+        "client-probes.jsonl": "781af26023e32ac8dcd27b8243ae0fe7f0b4032cf30ea68560b4ff787df0e9ab"
+      }
+    },
+    "c": {
+      "etcd_version": "etcd Version: 3.7.1\nGit SHA: 5e7fd0d\nGo Version: go1.26.5\nGo OS/Arch: linux/arm64",
+      "cluster_id": "8162084775082859323",
+      "stopped_roles": [
+        "etcd-c",
+        "east",
+        "spare-middle",
+        "gateway-c"
+      ],
+      "cleaned": true,
+      "continuing_session_recovery_upper_ns": 7258604425,
+      "failed_ingress_receipts_retained": 2,
+      "new_session_receipts_per_surviving_member": 4,
+      "surviving_member_ids": {
+        "https://etcd-a.dwe.example:2379": "1882334045296083011",
+        "https://etcd-b.dwe.example:2379": "15827791610512037507"
+      },
+      "direct_writes_accepted": 2,
+      "raw_sha256": {
+        "recovery.json": "02d1350b48d16f6dab592ae1c3c0f5f3aebdd5614272aba0de3a860d8e18682f",
+        "armed.json": "675c17af667fecba8bca3614c780636253e6394e9623f541778a7da2873c80b6",
+        "fault-permit.json": "2d7b7f9b9ce7cf7770274a482b32c2f5b4d6fa8de8452ae83cf2f0236da6c6ed",
+        "fault-request": "cfc2d044aecc64e21b5fc5416e1542238e77a33b0be3a7e30e769363f08e599f",
+        "fault-applied": "cfc2d044aecc64e21b5fc5416e1542238e77a33b0be3a7e30e769363f08e599f",
+        "client-probes.jsonl": "70a9f50f7f1e7babffbe4925d0206216ddce10bbb0e5afd0b5f48cdeac983c8a"
+      }
+    }
+  }
+}

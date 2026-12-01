@@ -75,3 +75,27 @@ done
 | C | 6.939312040 s | 2/2 | 4/4 |
 
 各轮经两个存活投票端独立提交了两笔新值。存活入口原会话的故障前回执均保留。恢复上界以故障许可为起点，取原存活会话的第一个成功新输入和可见帧中较晚的观测。回执、上下界时刻和停机容器通过在线及离线记录核对，数据已用两种方式验证。全部隔离容器和网桥已清理。 [原始结果摘要与独立核验](phase-9-container-ingress-loss.json)
+
+### 回执读取成员身份复测
+
+干净构建 `a76e87f` 在 Docker Linux arm64 复测三个入口故障组。
+`worldctl inspect-receipts` 从同一笔线性一致事务返回 `member_id` 和精确回执。
+执行时和离线校验分别将该身份与原集群的投票成员匹配。
+独立的原生 etcd 测试逐个指定 Leader 和两个 Follower，并读取真实写入的紧凑运动回执。
+
+| 组 | 存活入口原会话恢复上界 | 故障入口回执保留 | 每个存活成员查到的新会话回执 | 经两个存活成员提交的新值 |
+|---|---:|---:|---:|---:|
+| A | 6.602287015 s | 2/2 | 4/4 | 2/2 |
+| B | 6.839962456 s | 2/2 | 4/4 | 2/2 |
+| C | 7.258604425 s | 2/2 | 4/4 | 2/2 |
+
+三组均通过严格离线校验并清理隔离资源。恢复时间由探测记录单独复算，
+回执数由原始选择键去重后核对，已用两种方式验证。历史档案可继续使用默认校验。
+CI 容器入口将故障组内的 Gateway 与其余角色一并停止，并启用严格校验。
+实验使用同一物理宿主的私有网桥，整机停机指标待现场采集。 [复测结果及原始摘要](phase-9-container-receipt-members.json)
+
+```sh
+python3 -B tools/container_host_loss.py --gateway-per-group \
+  --etcd-bin-dir "$etcd_bin_dir" --output "$evidence"
+python3 -B tools/verify_container_host_loss.py "$evidence" --require-receipt-member-id
+```

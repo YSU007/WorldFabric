@@ -12,6 +12,7 @@ from unittest.mock import patch
 import capacity
 import capacity_scaling as scaling
 import wal_media_experiment as wal
+import verify_wal_media as verify
 
 
 class CapacityScalingTest(unittest.TestCase):
@@ -53,6 +54,45 @@ class CapacityScalingTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "differs from the declared"):
             scaling.check_compaction_offer(forged, layout)
 
+    def test_compaction_sleep_adds_only_one_parameter_to_same_build_control(self):
+        offer = ("--profiles", "mmo", "--workers", "8", "--mmo-entities", "100000", "--mmo-movers", "5000",
+                 "--mmo-observers", "5000", "--mmo-seconds", "600", "--etcd-compaction-batch-limit", "1500")
+        arm = "mmo-20hz-8"
+        control = {"arms": {arm: self.plan(*offer)[arm]}}
+        selected = {"arms": {arm: self.plan(*offer, "--etcd-compaction-sleep-ms", "15")[arm]}}
+        baseline, treatment = control["arms"][arm], selected["arms"][arm]
+        self.assertEqual(treatment["argv"], [*baseline["argv"], "--etcd-compaction-sleep-ms", "15"])
+        self.assertEqual(treatment["compaction_tuning"], {"batch_limit": 1500, "sleep_ms": 15})
+        layout = {"compaction_tuning": treatment["compaction_tuning"], "quota_backend_bytes": scaling.QUOTA_BYTES,
+                  "auto_compaction": {"mode": "periodic", "retention_seconds": 30}}
+        scaling.check_compaction_offer(treatment, layout)
+        with self.assertRaisesRegex(ValueError, "manifest differ"):
+            scaling.check_compaction_offer(treatment, {**layout, "compaction_tuning": {"batch_limit": 1500}})
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, fixture = root / "source", root / "fixture"
+            for tree in (source, fixture):
+                tool = tree / scaling.CAPACITY_TOOL
+                tool.parent.mkdir(parents=True)
+                tool.write_text("# Original staged capacity script\n")
+            build_path = root / "build.json"
+            scaling.write_json(build_path, {"commit": "d2bcfd8", "sha256": {"worldd": "same"}})
+            scaling.plan_capacity_overlay(control, source)
+            scaling.stage_capacity_overlay(root, fixture, control)
+            scaling.write_json(root / "matrix-plan.json", control)
+            scaling.plan_capacity_overlay(selected, source)
+            build = {**verify.read(build_path), "capacity_tool_overlay": selected["capacity_tool_overlay"]}
+            with patch.object(verify, "verify_build") as check_build:
+                result = scaling.check_compaction_sleep_control(selected, build, root, verify)
+                self.assertEqual(result["matrix_plan_sha256"], scaling.sha256(root / "matrix-plan.json"))
+                check_build.assert_called_once()
+                with self.assertRaisesRegex(ValueError, "same runtime build"):
+                    scaling.check_compaction_sleep_control(selected, {**build, "commit": "other"}, root, verify)
+                different = treatment["argv"].index("--parallelism") + 1
+                treatment["argv"][different] = "8"
+                with self.assertRaisesRegex(ValueError, "settings besides the sleep interval"):
+                    scaling.check_compaction_sleep_control(selected, build, root, verify)
+
     def test_mmo_worker_catchup_only_changes_the_single_lane_option(self):
         arm = ("--profiles", "mmo", "slg", "--workers", "8")
         control = self.plan(*arm)
@@ -86,11 +126,11 @@ class CapacityScalingTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "capacity-2 effective etcd retention"):
                 scaling.check_compaction_retention(root, members)
 
-    def test_compaction_batch_overlay_admits_the_staged_100k_capacity_cli(self):
+    def test_compaction_overlay_admits_the_staged_100k_capacity_cli(self):
         arms = self.plan("--profiles", "mmo", "--workers", "8", "--mmo-entities", "100000",
                          "--mmo-movers", "5000", "--mmo-observers", "5000", "--mmo-seconds", "600",
                          "--mmo-setup-budget-seconds", "2400", "--mmo-motion-storage", "guarded-v2",
-                         "--etcd-compaction-batch-limit", "1500")
+                         "--etcd-compaction-batch-limit", "1500", "--etcd-compaction-sleep-ms", "15")
         plan = {"arms": {"mmo-20hz-8": arms["mmo-20hz-8"]}}
         with TemporaryDirectory() as directory:
             root = Path(directory)
@@ -124,9 +164,10 @@ class CapacityScalingTest(unittest.TestCase):
             run.assert_called_once()
             accepted, profile, workers, _ = run.call_args.args
             self.assertEqual((accepted.entities, accepted.movers, accepted.observers, accepted.etcd_members,
-                              accepted.etcd_compaction_batch_limit, profile, workers),
-                             (100_000, 5_000, 5_000, 3, 1500, "mmo", 8))
-            with (patch("sys.argv", ["capacity.py", *argv, "--etcd-compaction-sleep-ms", "5"]),
+                              accepted.etcd_compaction_batch_limit, accepted.etcd_compaction_sleep_ms, profile, workers),
+                             (100_000, 5_000, 5_000, 3, 1500, 15, "mmo", 8))
+            argv[argv.index("--etcd-retention-seconds") + 1] = "15"
+            with (patch("sys.argv", ["capacity.py", *argv]),
                   redirect_stderr(StringIO()) as stderr, self.assertRaises(SystemExit) as rejected):
                 staged.main()
             self.assertEqual(rejected.exception.code, 2)

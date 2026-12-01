@@ -105,12 +105,11 @@ def is_standard_cross_10k(args):
             args.observers == args.movers == 1_000 and args.mmo_distribution == "cross-all")
 
 
-def is_fixed_walk_100k_batch_trial(args):
+def is_fixed_walk_100k_compaction_trial(args):
     return (args.scenarios == ["mmo"] and args.workers == [8] and args.etcd_members == 3 and
             args.entities == 100_000 and args.observers == args.movers == 5_000 and args.mmo_distribution == "walk" and
             args.batch_aoi and args.sticky_motion_page_wire_v2 and args.tick_hz == 20 and args.duration == "600s" and
-            args.round_interval == "5s" and args.etcd_retention_seconds == 30 and args.etcd_wal_root is not None and
-            args.etcd_compaction_batch_limit is not None and args.etcd_compaction_sleep_ms is None)
+            args.round_interval == "5s" and args.etcd_retention_seconds == 30 and args.etcd_wal_root is not None)
 
 
 def validate_motion_page_arguments(args):
@@ -756,8 +755,8 @@ def main():
     try:
         validate_motion_page_arguments(args)
         compaction = etcd_compaction.tuning(args.etcd_compaction_batch_limit, args.etcd_compaction_sleep_ms)
-        if compaction and not (is_standard_cross_10k(args) or is_fixed_walk_100k_batch_trial(args)):
-            raise ValueError("etcd compaction tuning requires the 10k cross-all MMO or the fixed guarded 100k walk batch trial")
+        if compaction and not (is_standard_cross_10k(args) or is_fixed_walk_100k_compaction_trial(args)):
+            raise ValueError("etcd compaction tuning requires the 10k cross-all MMO or the fixed guarded 100k walk trial")
     except ValueError as err:
         parser.error(str(err))
     if args.etcd_retention_seconds is not None and args.etcd_retention_seconds <= 0:

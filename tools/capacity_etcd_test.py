@@ -58,7 +58,7 @@ class CapacityEtcdTests(unittest.TestCase):
                 self.assertEqual((root / "etcd-layout.json").read_text(), json.dumps(expected, indent=2) + "\n")
 
     def test_compaction_tuning_is_recorded_and_applied_to_every_native_voter(self):
-        for batch, sleep in ((650, None), (None, 5), (650, 5)):
+        for batch, sleep in ((650, None), (None, 5), (650, 5), (1500, 15)):
             with self.subTest(batch=batch, sleep=sleep), TemporaryDirectory() as temp, ExitStack() as stack:
                 root = Path(temp)
                 clients = [f"127.0.0.1:{2400 + i}" for i in range(3)]
@@ -78,10 +78,10 @@ class CapacityEtcdTests(unittest.TestCase):
                 native = ["--auto-compaction-mode", "periodic", "--auto-compaction-retention", "60s"]
                 if batch is not None:
                     expected["batch_limit"] = batch
-                    native.extend(("--compaction-batch-limit", "650"))
+                    native.extend(("--compaction-batch-limit", str(batch)))
                 if sleep is not None:
                     expected["sleep_ms"] = sleep
-                    native.extend(("--compaction-sleep-interval", "5ms"))
+                    native.extend(("--compaction-sleep-interval", f"{sleep}ms"))
                 self.assertEqual(layout["auto_compaction"], {"mode": "periodic", "retention_seconds": 60})
                 self.assertEqual(layout["compaction_tuning"], expected)
                 self.assertEqual(len(commands), 3)

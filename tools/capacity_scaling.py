@@ -73,7 +73,7 @@ def check_capacity_overlay(root, plan, build):
 
 
 def make_plan(args, wal):
-    compaction = etcd_compaction.tuning(batch_limit=args.etcd_compaction_batch_limit)
+    compaction = etcd_compaction.tuning(args.etcd_compaction_batch_limit, args.etcd_compaction_sleep_ms)
     v2 = args.mmo_motion_storage == "guarded-v2"
     motion_layout = ({"compare_motion_pages": True, "sticky_motion_pages": True,
                       "sticky_motion_base_hints": True, "sticky_motion_page_guards": True,
@@ -220,21 +220,21 @@ def exact_gauge(path, metric):
 def check_compaction_offer(arm, layout):
     configured = arm.get("compaction_tuning", {})
     if not isinstance(configured, dict):
-        raise ValueError("invalid etcd compaction batch manifest")
-    expected = etcd_compaction.tuning(batch_limit=configured.get("batch_limit"))
+        raise ValueError("invalid etcd compaction manifest")
+    expected = etcd_compaction.tuning(configured.get("batch_limit"), configured.get("sleep_ms"))
     argv = arm["argv"]
     options = etcd_compaction.capacity_args(expected)
     base = argv[:-len(options)] if options else argv
     if configured != expected or (options and argv[-len(options):] != options) or etcd_compaction.has_capacity_args(base):
-        raise ValueError("etcd compaction batch differs from the declared fixed offer")
+        raise ValueError("etcd compaction configuration differs from the declared fixed offer")
     etcd_compaction.check_manifest(layout, expected)
     if expected:
         for key, value in (("--etcd-retention-seconds", RETENTION), ("--etcd-quota-backend-bytes", QUOTA_BYTES)):
             if argv.count(key) != 1 or argv[argv.index(key) + 1:argv.index(key) + 2] != [str(value)]:
-                raise ValueError(f"the etcd batch treatment changed {key}")
+                raise ValueError(f"the etcd compaction treatment changed {key}")
         if (layout.get("auto_compaction") != {"mode": "periodic", "retention_seconds": RETENTION} or
                 layout.get("quota_backend_bytes") != QUOTA_BYTES):
-            raise ValueError("the etcd batch treatment changed the retention or backend quota")
+            raise ValueError("the etcd compaction treatment changed the retention or backend quota")
 
 
 def check_compaction_retention(case, members):
@@ -412,7 +412,46 @@ def verify_arm(root, name, arm, build, verify, schedules):
             "voters": membership, "mounts": mounts, "sha256": hashes}
 
 
-def verify_matrix(root):
+def check_compaction_sleep_control(plan, build, control, verify):
+    plan_path, build_path = control / "matrix-plan.json", control / "build.json"
+    control_plan, control_build = verify.read(plan_path), verify.read(build_path)
+    verify.verify_build(control, control_build, False)
+    check_capacity_overlay(control, control_plan, control_build)
+    overlay_key = "capacity_tool_overlay"
+
+    def without_tool_overlay(value):
+        return {key: data for key, data in value.items() if key != overlay_key}
+
+    if without_tool_overlay(build) != without_tool_overlay(control_build):
+        raise ValueError("sleep treatment and control do not use the same runtime build")
+    control_overlay = control_plan.get(overlay_key)
+    if control_overlay is None:
+        control_source = sha256(control / "fixture" / CAPACITY_TOOL)
+    else:
+        control_source = control_overlay["source_sha256"]
+    if plan.get(overlay_key, {}).get("source_sha256") != control_source:
+        raise ValueError("sleep treatment and control do not use the same staged source")
+
+    control_arms = {}
+    for name, arm in plan["arms"].items():
+        tuning = arm.get("compaction_tuning", {}).copy()
+        sleep = tuning.pop("sleep_ms", None)
+        if sleep is None:
+            raise ValueError(f"{name}: sleep treatment must explicitly set the sleep interval")
+        options = etcd_compaction.capacity_args(etcd_compaction.tuning(sleep_ms=sleep))
+        if arm["argv"][-len(options):] != options:
+            raise ValueError(f"{name}: sleep treatment differs from the declared sleep interval")
+        unchanged = {key: data for key, data in arm.items() if key != "compaction_tuning"}
+        unchanged["argv"] = arm["argv"][:-len(options)]
+        if tuning:
+            unchanged["compaction_tuning"] = tuning
+        control_arms[name] = unchanged
+    if {**without_tool_overlay(plan), "arms": control_arms} != without_tool_overlay(control_plan):
+        raise ValueError("sleep treatment changes settings besides the sleep interval")
+    return {"matrix_plan_sha256": sha256(plan_path), "build_manifest_sha256": sha256(build_path)}
+
+
+def verify_matrix(root, sleep_control=None):
     import verify_wal_media as verify
     import workload_schedule as schedules
 
@@ -430,6 +469,8 @@ def verify_matrix(root):
         if comparable.setdefault(key, argv) != argv:
             raise ValueError(f"{name} differs from the other offers at this profile and Tick rate")
     result = {"build": build, "verified_binaries": binary_names, "plan": plan, "trials": {}}
+    if sleep_control is not None:
+        result["compaction_sleep_control"] = check_compaction_sleep_control(plan, build, sleep_control, verify)
     for name, arm in plan["arms"].items():
         try:
             result["trials"][name] = verify_arm(root, name, arm, build, verify, schedules)
@@ -447,8 +488,7 @@ def offer_arguments(parser):
     parser.add_argument("--workers", choices=WORKERS, nargs="+", type=int, default=list(WORKERS))
     parser.add_argument("--tick-hz", choices=TICK_RATES, nargs="+", type=int, default=[20])
     parser.add_argument("--profiles", choices=PROFILES, nargs="+", default=list(PROFILES))
-    parser.add_argument("--etcd-compaction-batch-limit", type=int,
-                        help="override only the MVCC delete batch limit on each voter")
+    etcd_compaction.add_arguments(parser)
     parser.add_argument("--mmo-worker-tick-catchup", action="store_true")
     parser.add_argument("--mmo-seconds", type=int, default=120, help="positive multiple of 5 (default 120)")
     parser.add_argument("--slg-seconds", type=int, default=180, help="positive multiple of 60 (default 180)")
@@ -493,11 +533,14 @@ def main():
     runner.add_argument("--output", type=Path, required=True, help="new matrix evidence directory")
     verifier = commands.add_parser("verify", help="recompute gates from preserved reports and raw counters")
     verifier.add_argument("root", type=Path)
+    verifier.add_argument("--compaction-sleep-control", type=Path,
+                          help="verify the same-build matrix plan without the sleep override")
     args = parser.parse_args()
     if args.action == "verify":
         root = args.root.resolve(strict=True)
         sys.path.insert(0, str(root / "fixture/tools"))
-        return verify_matrix(root)
+        control = args.compaction_sleep_control
+        return verify_matrix(root, control.resolve(strict=True) if control is not None else None)
 
     if any(len(values) != len(set(values)) for values in (args.workers, args.tick_hz, args.profiles)):
         parser.error("duplicate Worker counts, profiles or Tick targets")

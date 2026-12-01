@@ -427,3 +427,21 @@ python3 -B tools/capacity_scaling.py run --source . --etcd /path/to/linux-amd64/
   --etcd-compaction-batch-limit 1500
 python3 -B tools/capacity_scaling.py verify /tmp/dwe-mmo-100k-ext4
 ```
+
+## 主线观察分页回归
+
+将已通过容量候选的观察页预编码移入主线，源改动为 `056be05`，验证构建为 `d4177f0`。Worker 保留有界的不可变 JSON 响应，后续分页和相同游标重试可直接写出。测试按字节比较原响应，覆盖空页、多页、复制版本、边界大小、并发编码预算和过期游标。
+
+Apple M4 上使用 Go 1.27.1 对十万条公开实体视图比较相同响应的完整生成成本。每组五次，每次三轮。数据为各组样本的中位数。
+
+| 路径 | 耗时 | 每次分配字节 | 每次分配次数 |
+|---|---:|---:|---:|
+| 每页重新组装 JSON | 76.888056 ms | 107,554,026 B | 800,131 |
+| 预编码页面 | 54.896514 ms | 45,164,386 B | 700,039 |
+
+中位耗时下降 28.602026%，分配字节下降 58.007722%。已用两种方式验证。微基准覆盖编码路径。同步通过全库短竞态和 `go vet`，原生 etcd 与 Worker 进程的定向竞态覆盖边界 Ghost、跨区未确认帧重传、共享区域租约及 SLG 摄像机轨迹。独立的十万实体正式记录仍以 Windows 组对应的测试构建和环境为准。 [原始 Go 基准](phase-9-observation-page-encoding.txt)
+
+```sh
+GOMAXPROCS=3 go test -count 5 -run '^$' -bench '^BenchmarkObservationWire100k$' \
+    -benchmem -benchtime 3x ./internal/meshnode
+```

@@ -2505,3 +2505,16 @@
 | Known Limitations | 通过结果覆盖 Windows 单物理宿主及指定试验配置。末分钟的最慢节拍为 16.889298 Hz。 |
 | Risks | 不同宿主和故障域仍需独立取样。 |
 | Next Phase | 目标部署的长时容量、空间跟随 SLG 及整机离线写入验收沿各自场景继续。 |
+
+### Phase 9 · 主线观察分页编码
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 把已通过十万实体 Windows 场景的观察预编码路径纳入主线。 |
+| Code Changes | Worker 在游标发布前一次编码完整响应，重试复用相同字节。分别保留观察构建、分页及复制请求的边界检查。 |
+| Architecture Decisions | 保持原游标协议、拓扑修订校验、TTL 和页大小上限。 |
+| Test Results | 全库短竞态、Go 静态检查及原生 etcd/Worker 定向竞态通过。 |
+| Benchmark Results | 十万条合成视图的编码中位耗时由 76.888056 ms 降至 54.896514 ms，分配字节下降 58.007722%。已用两种方式验证。 [实测](../benchmark/phase-9-durable-mmo-100k.md#主线观察分页回归) |
+| Known Limitations | 合成基准测量编码成本。正式容量报告绑定对应的运行配置与完整构建。 |
+| Risks | 生产工作负载的实体分布、观察范围和订阅组合影响编码占比。 |
+| Next Phase | 继续验证空间跟随 SLG 的到期迁移及 Chunk 模拟所有权。 |

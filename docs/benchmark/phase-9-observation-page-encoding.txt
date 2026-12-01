@@ -1,0 +1,16 @@
+goos: darwin
+goarch: arm64
+pkg: distributed_world_engine/internal/meshnode
+cpu: Apple M4
+BenchmarkObservationWire100k/legacy-3         	       3	  76888139 ns/op	 191.98 MB/s	107554472 B/op	  800136 allocs/op
+BenchmarkObservationWire100k/legacy-3         	       3	  76888056 ns/op	 191.98 MB/s	107552490 B/op	  800120 allocs/op
+BenchmarkObservationWire100k/legacy-3         	       3	  76166597 ns/op	 193.80 MB/s	107553397 B/op	  800130 allocs/op
+BenchmarkObservationWire100k/legacy-3         	       3	  76414861 ns/op	 193.17 MB/s	107554365 B/op	  800137 allocs/op
+BenchmarkObservationWire100k/legacy-3         	       3	  77159347 ns/op	 191.31 MB/s	107554026 B/op	  800131 allocs/op
+BenchmarkObservationWire100k/prepared-3       	       3	  54777306 ns/op	 269.48 MB/s	45165168 B/op	  700047 allocs/op
+BenchmarkObservationWire100k/prepared-3       	       3	  55154167 ns/op	 267.64 MB/s	45164552 B/op	  700040 allocs/op
+BenchmarkObservationWire100k/prepared-3       	       3	  55309500 ns/op	 266.89 MB/s	45164018 B/op	  700034 allocs/op
+BenchmarkObservationWire100k/prepared-3       	       3	  54757347 ns/op	 269.58 MB/s	45163464 B/op	  700029 allocs/op
+BenchmarkObservationWire100k/prepared-3       	       3	  54896514 ns/op	 268.89 MB/s	45164386 B/op	  700039 allocs/op
+PASS
+ok  	distributed_world_engine/internal/meshnode	3.447s

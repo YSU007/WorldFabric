@@ -26,6 +26,7 @@ type compactMotionEntry struct {
 	fence                [16]byte
 	position             foundation.Vec2
 	version, viewVersion foundation.Version
+	steps                uint8 // V5 replay count. Zero denotes an absolute row.
 }
 
 type compactMotionPage struct {
@@ -33,7 +34,11 @@ type compactMotionPage struct {
 }
 
 func (entry compactMotionEntry) valid() bool {
-	return entry.id != 0 && entry.epoch != 0 && entry.baseRevision > 0 && entry.position.Valid() &&
+	return entry.steps == 0 && entry.validMotionFields() && entry.position.Valid()
+}
+
+func (entry compactMotionEntry) validMotionFields() bool {
+	return entry.id != 0 && entry.epoch != 0 && entry.baseRevision > 0 &&
 		entry.viewVersion != 0 && entry.version >= entry.viewVersion
 }
 

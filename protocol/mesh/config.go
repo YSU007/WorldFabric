@@ -143,6 +143,8 @@ type Config struct {
 	StickyMotionPageWireV2 bool `json:"sticky_motion_page_wire_v2,omitempty"`
 	// StickyMotionLargePageGuardBatch uses the V2 transaction budgets to batch more motion rows.
 	StickyMotionLargePageGuardBatch bool `json:"sticky_motion_large_page_guard_batch,omitempty"`
+	// StickyMotionSampledPageGuardBudget optionally sizes wide cohorts from complete sampled pages.
+	StickyMotionSampledPageGuardBudget bool `json:"sticky_motion_sampled_page_guard_budget,omitempty"`
 	// StickyMotionGuardedStopBatch applies kinematic stops in guarded V2 batches.
 	StickyMotionGuardedStopBatch bool `json:"sticky_motion_guarded_stop_batch,omitempty"`
 	// StickyMotionGuardedOverlayPrune discards superseded rows when rewriting a guarded V2 page.
@@ -391,6 +393,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionWidePages && !c.StickyMotionLargePageGuardBatch {
 		return nil, errors.New("sticky_motion_wide_pages requires sticky_motion_large_page_guard_batch")
+	}
+	if c.StickyMotionSampledPageGuardBudget && !c.StickyMotionWidePages {
+		return nil, errors.New("sticky_motion_sampled_page_guard_budget requires sticky_motion_wide_pages")
 	}
 	if c.StickyMotionRosterStamp && !c.StickyMotionWidePages {
 		return nil, errors.New("sticky_motion_roster_stamp requires sticky_motion_wide_pages")

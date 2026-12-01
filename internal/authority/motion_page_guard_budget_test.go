@@ -9,6 +9,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authoritykv"
+	"distributed_world_engine/protocol/mesh"
 )
 
 func TestV2PageGuardBudgetKeepsPageCohorts(t *testing.T) {
@@ -99,15 +100,31 @@ func TestWideMotionPageGuardBudgetUsesPhysicalWidth(t *testing.T) {
 }
 
 func TestV2PageGuardBudgetCountsCommandBytes(t *testing.T) {
+	t.Run("fixed", func(t *testing.T) { testV2PageGuardBudgetCountsCommandBytes(t, false) })
+	t.Run("sampled wide", func(t *testing.T) { testV2PageGuardBudgetCountsCommandBytes(t, true) })
+}
+
+func testV2PageGuardBudgetCountsCommandBytes(t *testing.T, sampled bool) {
+	t.Helper()
 	ctx := context.Background()
-	store, index, actor, backend := guardedMotionFixtureWithWire(t, true)
+	var store *Store
+	var index *WorkIndex
+	var actor mesh.Identity
+	var backend *compactVelocityWitness
+	width := motionPageWidth
+	if sampled {
+		store, index, actor, backend = openSampledWideBudgetFixture(t, authoritykv.NewMemory())
+		width = WideMotionPageWidth
+	} else {
+		store, index, actor, backend = guardedMotionFixtureWithWire(t, true)
+	}
 	components := map[string]entity.Component{"health": {Data: []byte("1"), Public: true}}
 	for i := range 5 {
 		components[strconv.Itoa(i)] = entity.Component{Data: make([]byte, entity.MaxComponentBytes)}
 	}
 	var inputs []MotionVelocityInput
 	for group := range 2 {
-		if _, err := store.RaiseEntityIDFloor(ctx, foundation.EntityID(group*motionPageWidth)); err != nil {
+		if _, err := store.RaiseEntityIDFloor(ctx, foundation.EntityID(group*width)); err != nil {
 			t.Fatal(err)
 		}
 		row, err := store.Create(ctx, actor, entity.Spec{Kind: "player",
@@ -123,6 +140,9 @@ func TestV2PageGuardBudgetCountsCommandBytes(t *testing.T) {
 		createMover(t, store, actor, 2)
 	}
 	writer, rows := guardedMotionSample(t, store, index, actor, 4)
+	if sampled {
+		writer.EnableSampledPageGuardBudget()
+	}
 	now := time.Now()
 	prefix := writer.FittingV2PageGuardedBatch(rows, inputs, now, time.Second)
 	if prefix != 2 {
@@ -139,6 +159,10 @@ func TestV2PageGuardBudgetCountsCommandBytes(t *testing.T) {
 		t.Fatalf("prepared budget split at %d rows, want %d", preparedPrefix, prefix)
 	}
 	attempts := backend.attempts
+	if updated, applied, err := writer.TryCommitPageGuardedInputs(ctx, rows, inputs, now, time.Second, nil); updated != nil ||
+		applied || err != nil || backend.attempts != attempts {
+		t.Fatalf("an over-budget batch reached the backend: applied=%t calls=%d err=%v", applied, backend.attempts-attempts, err)
+	}
 	for i, batch := range [][]Record{rows[:prefix], rows[prefix:]} {
 		updated, applied, err := writer.TryCommitPageGuardedInputs(ctx, batch, inputs[i:i+1], now, time.Second, nil)
 		if err != nil || !applied || len(updated) != len(batch) {

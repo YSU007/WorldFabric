@@ -14,6 +14,13 @@ type pageGuardBudget struct {
 	bytes  int
 }
 
+// EnableSampledPageGuardBudget opts a wide-page writer into a larger candidate
+// set and a tighter estimate for fully sampled motion pages. Call before use.
+func (w *MotionWriter) EnableSampledPageGuardBudget() {
+	backend := w.store.motionPages
+	w.sampledPageBudget = backend != nil && backend.wireV2 && backend.pageWidth == WideMotionPageWidth
+}
+
 // FittingV2PageGuardedBatch returns a page-aligned prefix of sorted candidates.
 // It includes a whole first page even if its inputs exceed the budget, so the
 // ordinary known-no-write fallback can release those inputs and move the page.
@@ -21,6 +28,10 @@ func (w *MotionWriter) FittingV2PageGuardedBatch(records []Record, inputs []Moti
 	backend := w.store.motionPages
 	if backend == nil || !backend.wireV2 || len(records) == 0 {
 		return len(records)
+	}
+	if w.sampledPageBudget {
+		w.compactMu.Lock()
+		defer w.compactMu.Unlock()
 	}
 	var byID map[foundation.EntityID]MotionVelocityInput
 	if len(inputs) != 0 {
@@ -45,7 +56,8 @@ func (w *MotionWriter) FittingV2PageGuardedBatch(records []Record, inputs []Moti
 		guardKey := backend.baseGuardKey(w.member.Node, id)
 		budget.checks += 2
 		budget.bytes += len(pageKey) + len(guardKey)
-		hasMove, changedBase := false, false
+		moving := 0
+		changedBase := false
 		for _, record := range records[start:end] {
 			if write, marker := w.estimateGuardedStop(record, now, step); write.Key != "" {
 				changedBase = true
@@ -64,7 +76,7 @@ func (w *MotionWriter) FittingV2PageGuardedBatch(records []Record, inputs []Moti
 			}
 			input, found := byID[record.Authority.Entity]
 			if !found {
-				hasMove = true
+				moving++
 				continue
 			}
 			changedBase = true
@@ -80,10 +92,13 @@ func (w *MotionWriter) FittingV2PageGuardedBatch(records []Record, inputs []Moti
 				budget.bytes += 2*len(receipt.Key) + len(receipt.Data) + len(base.physicalBase.Key) + len(body)
 			}
 		}
-		if hasMove {
+		if moving != 0 {
 			budget.writes++
-			// A page can contain older overlays outside the moving roster.
-			budget.bytes += len(pageKey) + motionPageHeaderBytes + backend.pageWidth*motionPageV2MaxEntryBytes
+			rows := backend.pageWidth
+			if w.sampledPageBudget {
+				rows = min(rows, w.sampledPageGuardRows(records[start:end], pageKey, guardKey)+moving)
+			}
+			budget.bytes += len(pageKey) + motionPageHeaderBytes + rows*motionPageV2MaxEntryBytes
 		}
 		if changedBase {
 			budget.writes++
@@ -98,6 +113,37 @@ func (w *MotionWriter) FittingV2PageGuardedBatch(records []Record, inputs []Moti
 		start = end
 	}
 	return len(records)
+}
+
+// sampledPageGuardRows returns a bound on the existing overlays. A planned
+// move adds at most one row, and the V3 codec only replaces V2 when smaller.
+// A known newer tail, a missing proof or a mixed cohort needs the full width.
+// The caller holds compactMu while reading the writer's acknowledged tail.
+func (w *MotionWriter) sampledPageGuardRows(records []Record, pageKey, guardKey string) int {
+	width := w.store.motionPages.pageWidth
+	first := records[0].tickBase
+	if first == nil {
+		return width
+	}
+	page := first.compactPage
+	count := len(page.page.rows)
+	if page.check.Key != pageKey || page.baseGuard.Key != guardKey ||
+		page.check.Revision < 0 || (page.check.Revision == 0) != (count == 0) || count > width {
+		return width
+	}
+	if tail := w.compactTail; tail.check.Key == pageKey &&
+		(tail.check.Revision > page.check.Revision || tail.baseGuard.Revision > page.baseGuard.Revision) {
+		return width
+	}
+	for _, record := range records {
+		sample := record.tickBase
+		if sample == nil || sample.store != w.store || sample.physicalBase.Revision <= 0 ||
+			sample.physicalBase.Revision > page.baseGuard.Revision || sample.compactPage.check != page.check ||
+			sample.compactPage.baseGuard != page.baseGuard || len(sample.compactPage.page.rows) != count {
+			return width
+		}
+	}
+	return count
 }
 
 func (w *MotionWriter) estimateGuardedStop(record Record, now time.Time, step time.Duration) (base, marker authoritykv.Write) {

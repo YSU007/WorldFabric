@@ -1,0 +1,233 @@
+{
+  "fixture_commit": "39319b280f427073500bef9c3c8c0799361f9f4a",
+  "worldd": {
+    "commit": "47f928e1e4845b405d415ee58e686bb082edf8bf",
+    "worldd_build_flags": [
+      "-mod=readonly",
+      "-modfile=etcdgrpc.mod",
+      "-tags=etcdgrpc"
+    ],
+    "worldd_sha256": {
+      "darwin/arm64": "95bd6ec0ac62fe145377a93b5a7e0c1769d9431d97a981dce1705102c0fa2561",
+      "windows/amd64": "1938acdd94ce6c9c3f7fefe218179ae192ce6f71845afdf42e25b0a51b8de5e8"
+    }
+  },
+  "bot_commit": "78b0793e40205ce2f96eb0ec6789c062f1a32f07",
+  "bot_clock_and_sampler_host": "windows",
+  "compaction_sleep_ms": 10,
+  "smoke": {
+    "passed": true,
+    "schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 15000000000,
+      "rounds_requested": 3,
+      "rounds_completed": 3,
+      "started": 3,
+      "missed": 0,
+      "interrupted": 0,
+      "overran_slot": 0,
+      "max_start_lag_ns": 2880800,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [],
+      "expected_input_attempts": 48,
+      "input_attempts": 48
+    },
+    "operations": {
+      "input": {
+        "attempts": 48,
+        "errors": 0
+      },
+      "observation_frame": {
+        "attempts": 3,
+        "errors": 0
+      },
+      "observe": {
+        "attempts": 48,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 3,
+        "errors": 0
+      }
+    },
+    "min_worker_hz": "19.98935197341317609909877322",
+    "worker_hz": {
+      "node-0": "20.02216898284210820947742604",
+      "node-1": "20.02204023455635631340336943",
+      "node-2": "20.02220968734707973287051187",
+      "node-3": "20.04001018812231263591619666",
+      "node-4": "19.98935197341317609909877322",
+      "node-5": "19.98962353702868108789076355",
+      "node-6": "19.99010626658340194092978366",
+      "node-7": "20.05929383487907478923886526"
+    },
+    "tick_failures": 0,
+    "worker_scrape_errors": 0,
+    "windows_process_samples": {
+      "capacity-0": 8,
+      "capacity-1": 8,
+      "capacity-2": 8,
+      "node-1": 8,
+      "node-6": 8,
+      "bot": 8
+    },
+    "setup_elapsed_ns": 1670285400,
+    "bot_sha256": "85badeccb7bad7acf65410153ff96519ceff521957ec0d6b96ce218463d0bd1b",
+    "raw_sha256": {
+      "bot-report.raw.json": {
+        "bytes": 4549,
+        "sha256": "794e10b5bf7c86596fd0cee90e6921ece7a03ec4accf253d7a91f72211df7df4"
+      },
+      "bot-stderr.raw.txt": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  },
+  "formal": {
+    "passed": false,
+    "schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 600000000000,
+      "rounds_requested": 120,
+      "rounds_completed": 82,
+      "started": 83,
+      "missed": 37,
+      "interrupted": 1,
+      "overran_slot": 83,
+      "max_start_lag_ns": 183592224800,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [
+        "37 unstarted and 1 interrupted of 120 rounds",
+        "83 of 83 rounds overran their assigned slots",
+        "maximum start lag 183592224800 ns exceeds 250 ms",
+        "recorded 830000 MMO inputs, expected 1200000"
+      ],
+      "expected_input_attempts": 1200000,
+      "input_attempts": 830000
+    },
+    "operations": {
+      "input": {
+        "attempts": 830000,
+        "errors": 8590
+      },
+      "observation_frame": {
+        "attempts": 83,
+        "errors": 1
+      },
+      "observe": {
+        "attempts": 820000,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 83,
+        "errors": 0
+      }
+    },
+    "min_worker_hz": "19.31651469267276298082606383",
+    "worker_hz": {
+      "node-0": "19.31651469267276298082606383",
+      "node-1": "19.45157866434042572172792926",
+      "node-2": "19.71337782009440217873719082",
+      "node-3": "19.69673030559194341338623444",
+      "node-4": "19.68010319261608791428396988",
+      "node-5": "19.71178099832649897488216743",
+      "node-6": "19.40160144747025804575653375",
+      "node-7": "19.49333401960318887856048917"
+    },
+    "tick_failures": 0,
+    "worker_scrape_errors": 0,
+    "windows_process_samples": {
+      "capacity-0": 296,
+      "capacity-1": 296,
+      "capacity-2": 296,
+      "node-1": 296,
+      "node-6": 296,
+      "bot": 296
+    },
+    "setup_elapsed_ns": 1501303668800,
+    "bot_sha256": "85badeccb7bad7acf65410153ff96519ceff521957ec0d6b96ce218463d0bd1b",
+    "raw_sha256": {
+      "bot-report.raw.json": {
+        "bytes": 17596,
+        "sha256": "82175e43adea3fb59405ddff60b11a1909abec1b9ba5ecf45e7423387c67998e"
+      },
+      "bot-stderr.raw.txt": {
+        "bytes": 176,
+        "sha256": "8475cd8a26bd5e2fcc1ef91ac487ee6fbec8c55fa8df62bf4d147ad0b7db73b4"
+      }
+    }
+  },
+  "strict_issues": [
+    "37 unstarted and 1 interrupted of 120 rounds",
+    "83 of 83 rounds overran their assigned slots",
+    "maximum start lag 183592224800 ns exceeds 250 ms",
+    "recorded 830000 MMO inputs, expected 1200000",
+    "rounds_completed differs from planned offer",
+    "operation counts differ from complete fixed-offer rounds",
+    "unexpected application or setup errors",
+    "capacity driver reported a failed gate or a nonzero exit"
+  ],
+  "phase_latency_ns": {
+    "input": {
+      "p50": 6216790300,
+      "p95": 7775674600,
+      "p99": 8069796800,
+      "p99_9": 8069796800,
+      "max": 8069796800
+    },
+    "observe": {
+      "p50": 903902200,
+      "p95": 1309902300,
+      "p99": 1523035700,
+      "p99_9": 1523035700,
+      "max": 1523035700
+    }
+  },
+  "first_error": "HTTP response header timeout on a forwarded guarded velocity request",
+  "guard_route_requests": {
+    "windows_controller_then_worker_scrape": {
+      "node-0": {
+        "2xx": 7912,
+        "5xx": 548
+      },
+      "node-1": {
+        "2xx": 548
+      },
+      "node-2": {},
+      "node-3": {},
+      "node-4": {},
+      "node-5": {},
+      "node-6": {},
+      "node-7": {}
+    },
+    "independent_local_mac_scrape": {
+      "node-0": {
+        "2xx": 7912,
+        "5xx": 548
+      },
+      "node-2": {},
+      "node-3": {},
+      "node-4": {},
+      "node-5": {},
+      "node-7": {}
+    }
+  },
+  "active_native_workers": 8,
+  "compaction_logged_overrun_scope": {
+    "scope_is_complete": false,
+    "listed_overrun_sequences": 1,
+    "head_start": {
+      "outside_logged_completions": 1
+    },
+    "head_input": {
+      "outside_logged_completions": 1
+    }
+  },
+  "raw_sha256": {
+    "bot-report.raw.json": "82175e43adea3fb59405ddff60b11a1909abec1b9ba5ecf45e7423387c67998e",
+    "report.json": "6c75f546d297910ac65fe44a9984dac70f5fdf48f17336d59c15bbd470c9457d",
+    "worker-ticks.jsonl": "904c4ea80958be207c714b1700d6255c01d14044d94053ccc9be1eaf245968b4",
+    "resource-samples.jsonl": "636ad2a238c728bf6c2a14cc9da385d584b58ad9b558b17f8dbf4b184fbeb5db"
+  }
+}

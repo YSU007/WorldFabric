@@ -2811,3 +2811,17 @@
 | Known Limitations | 原始 Tick 可复算，但缺少正式时差界定、收尾进程和资源完整证明。 |
 | Risks | 物理时钟漂移会阻止跨机证据封存。 |
 | Next Phase | 恢复两机正常时间同步，以修正后的夹具复跑同一负载。 |
+
+
+### Phase 9 · Windows 本地发压备选
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 同源 16K Bot 的 Windows 本地进程完成冒烟与 600 秒正式窗口。 |
+| Code Changes | 独立夹具固定 Windows Bot 和 Windows 本地 PID、开始标记及原始输出。 |
+| Architecture Decisions | 由 Windows 同一个运行时钟提供发压和采样，保留原业务负载、八 Worker 与三同步投票。 |
+| Test Results | 双机冒烟和正式 Tick 门槛通过。正式供给与时隙失败。 |
+| Benchmark Results | 82/120 轮，83 轮超时隙，8,590 次输入错误，最慢 19.316515 Hz。已用两种方式验证。 [正式结果](../benchmark/phase-9-native-split-windows-bot-hints16k.json) |
+| Known Limitations | 完整 Windows 本地 16K 窗口只有一轮。 |
+| Risks | Windows 发压到六个 Mac Worker 的转发请求尾延迟。 |
+| Next Phase | 对原性能达标的 Mac Bot 设计具有原始证据的跨机因果窗口。 |

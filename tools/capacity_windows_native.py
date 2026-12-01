@@ -32,7 +32,13 @@ import workload_schedule as schedules
 
 
 COMMIT = "bdd4b3bf372a90ae5637b3e575fbf9ffc9b64e15"
-MODES = ("smoke", "formal", "formal-10k")
+NO_MOTION_PROOF = "formal-10k-no-motion-proof"
+MODES = ("smoke", "formal", "formal-10k", NO_MOTION_PROOF)
+MOTION_PROOF_FLAG = "--durable-motion-ack-velocity"
+MOTION_PROOF_FAMILY = re.compile(
+    r"^[ \t]*(?:#[ \t]+(?:HELP|TYPE)[ \t]+)?dwe_world_motion_ack_velocity_total(?=[{ \t]|$)",
+    re.MULTILINE,
+)
 FIXTURE = "single-native-windows-amd64-ntfs"
 SPLIT_FIXTURE = "single-native-windows-amd64-ntfs-backend-i-wal-c"
 ETCD_ZIP = "etcd-v3.7.1-windows-amd64.zip"
@@ -84,11 +90,14 @@ def plan(mode, output):
         settings.mmo_movers = settings.mmo_observers = 16
         settings.mmo_parallelism = 4
         settings.etcd_compaction_batch_limit = None
-    elif mode == "formal-10k":
+    elif mode in ("formal-10k", NO_MOTION_PROOF):
         settings.mmo_movers = settings.mmo_observers = 10_000
         settings.mmo_sampled_page_guard_budget = True
     name, arm = next(iter(scaling.make_plan(settings, offers)["arms"].items()))
     argv = arm["argv"]
+    if mode == NO_MOTION_PROOF:
+        wal.require(argv.count(MOTION_PROOF_FLAG) == 1, "expected exactly one scalar motion proof option in the control plan")
+        argv.remove(MOTION_PROOF_FLAG)
     argv[argv.index("--output") + 1] = str(output / name / "capacity")
     argv[argv.index("--etcd-wal-root") + 1] = str(output / name / "wal-root")
     return name, arm
@@ -399,6 +408,21 @@ def check_native_storage(output, launch, argv, layout, membership, build, *, sep
     return {**evidence, "after": snapshots[1]} if separate_backend else evidence
 
 
+def check_motion_proof_disabled(case, report, workers):
+    wal.require(report.get("durable_motion_ack_velocity", False) is False,
+                "Bot report still declares the scalar motion proof enabled")
+    for worker in range(workers):
+        for phase in ("before", "after"):
+            path = case / f"worker-{worker}-{phase}.prom"
+            # These active settings bracket the optional proof family in the
+            # pinned exporter's response and distinguish a missing scrape.
+            wal.require(scaling.exact_gauge(path, "dwe_world_work_roster_ack_enabled") == 1 and
+                        scaling.exact_gauge(path, "dwe_world_motion_tick_velocity_limit") == 28,
+                        f"{path.name} did not retain the roster ACK and Tick velocity settings")
+            wal.require(MOTION_PROOF_FAMILY.search(path.read_text()) is None,
+                        f"{path.name} still exposes the scalar motion proof family")
+
+
 def verify(mode, root, report_path, *, separate_backend=False):
     fixture = SPLIT_FIXTURE if separate_backend else FIXTURE
     trial = {"fixture": fixture, "mode": mode}
@@ -438,6 +462,8 @@ def verify(mode, root, report_path, *, separate_backend=False):
                     resource["process_limits"] == process_limits,
                     "resource platform or process limits differ from the fixed offer")
         report = wal.read(case / "report.json")
+        if mode == NO_MOTION_PROOF:
+            check_motion_proof_disabled(case, report, arm["workers"])
         start, end = (report[f"workload_{part}_unix_ns"] for part in ("started", "ended"))
         resources = wal.storage_samples(case, start, end, allow_partial_process=True)
         wal.require(all(hist["last_count"] > hist["first_count"] for voter in resources["voters"].values()

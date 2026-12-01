@@ -53,11 +53,23 @@ class WindowsNativeCapacityTest(unittest.TestCase):
         self.assertEqual(rounds * int(counts["--movers"]), 1_200_000)
         self.assertEqual(rounds * int(counts["--observers"]), 1_200_000)
 
+    def test_no_motion_proof_removes_only_the_scalar_flag(self):
+        name, control = native.plan("formal-10k", ROOT)
+        treated_name, treated = native.plan("formal-10k-no-motion-proof", ROOT)
+        self.assertEqual(native.COMMIT, "bdd4b3bf372a90ae5637b3e575fbf9ffc9b64e15")
+        self.assertEqual(treated_name, name)
+        self.assertEqual(control["argv"].count("--durable-motion-ack-velocity"), 1)
+        control["argv"].remove("--durable-motion-ack-velocity")
+        self.assertEqual(treated, control)
+        self.assertIn("--sticky-motion-ack-roster-stamp", treated["argv"])
+
     def test_all_offers_reach_same_capacity_entry_with_prebuilt_exes(self):
         for mode, workers, entities, actors, duration, compaction, split in (
                 ("formal", 8, 100000, 5000, "600s", 1500, False),
                 ("formal-10k", 8, 100000, 10000, "600s", 1500, False),
                 ("formal-10k", 8, 100000, 10000, "600s", 1500, True),
+                ("formal-10k-no-motion-proof", 8, 100000, 10000, "600s", 1500, False),
+                ("formal-10k-no-motion-proof", 8, 100000, 10000, "600s", 1500, True),
                 ("smoke", 2, 128, 16, "15s", None, False)):
             with tempfile.TemporaryDirectory() as directory, patch.object(capacity, "run_case") as run_case:
                 root = Path(directory)
@@ -79,6 +91,9 @@ class WindowsNativeCapacityTest(unittest.TestCase):
                 self.assertEqual((scenario, count, args.entities, args.duration), ("mmo", workers, entities, duration))
                 self.assertEqual((args.movers, args.observers), (actors, actors))
                 self.assertEqual((args.etcd_members, args.etcd_compaction_batch_limit), (3, compaction))
+                self.assertEqual((args.tick_hz, args.min_worker_tick_hz, args.round_interval), (20, 18, "5s"))
+                self.assertEqual(args.durable_motion_ack_velocity, mode != "formal-10k-no-motion-proof")
+                self.assertTrue(args.sticky_motion_ack_roster_stamp)
                 self.assertEqual(used, {key: str(path.resolve()) for key, path in binaries.items()})
                 self.assertIs(run_case.call_args.kwargs["on_etcd_ready"], inspector)
                 self.assertEqual(run_case.call_args.kwargs.get("etcd_backend_root"), backend.resolve() if split else None)
@@ -94,6 +109,36 @@ class WindowsNativeCapacityTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "differs from the offer"):
                     native.check_native_storage(output, prior["argv"], expected["argv"], {"wal_root": wal_root},
                                                 {}, {}, separate_backend=split)
+
+    def test_no_motion_proof_requires_before_and_after_worker_evidence(self):
+        markers = ("dwe_world_work_roster_ack_enabled 1\n"
+                   "dwe_world_motion_tick_velocity_limit 28\n")
+        proof = 'dwe_world_motion_ack_velocity_total{outcome="hit"} 0\n'
+        with tempfile.TemporaryDirectory() as directory:
+            case = Path(directory)
+            for worker in range(8):
+                for phase in ("before", "after"):
+                    (case / f"worker-{worker}-{phase}.prom").write_text(markers)
+            native.check_motion_proof_disabled(case, {}, 8)
+            native.check_motion_proof_disabled(case, {"durable_motion_ack_velocity": False}, 8)
+            for invalid in (True, 0):
+                with self.assertRaisesRegex(ValueError, "still declares"):
+                    native.check_motion_proof_disabled(case, {"durable_motion_ack_velocity": invalid}, 8)
+            for phase in ("before", "after"):
+                target = case / f"worker-7-{phase}.prom"
+                target.write_text(markers + proof)
+                with self.assertRaisesRegex(ValueError, rf"worker-7-{phase}.*still exposes"):
+                    native.check_motion_proof_disabled(case, {}, 8)
+                target.write_text(markers + "# TYPE dwe_world_motion_ack_velocity_total counter\n")
+                with self.assertRaisesRegex(ValueError, "still exposes"):
+                    native.check_motion_proof_disabled(case, {}, 8)
+                target.write_text("")
+                with self.assertRaisesRegex(ValueError, "requires exactly one"):
+                    native.check_motion_proof_disabled(case, {}, 8)
+                target.write_text(markers)
+            (case / "worker-0-after.prom").unlink()
+            with self.assertRaises(FileNotFoundError):
+                native.check_motion_proof_disabled(case, {}, 8)
 
     def test_executable_pin_rejects_linux_or_stale_revision(self):
         with tempfile.TemporaryDirectory() as directory:

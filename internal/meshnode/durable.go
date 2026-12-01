@@ -253,11 +253,11 @@ type motionTick struct {
 	velocityCommits  []tickVelocityCommit
 }
 
-func (n *Node) durableTick(ctx context.Context, pass tickPass) error {
+func (n *Node) durableTick(ctx context.Context, pass tickPass, scratch *authority.WorkTickScratch) error {
 	if n.config.EventDeadlineWorkIndex {
 		return n.durableDeadlineTick(ctx, pass)
 	}
-	sample, failures := n.sampleAndMove(ctx, pass)
+	sample, failures := n.sampleAndMove(ctx, pass, scratch)
 	if sample == nil {
 		return failures
 	}
@@ -314,7 +314,7 @@ func (n *Node) checkTickProjectionTopology(ctx context.Context, sampled, witness
 
 // Keep writes that only mutate the current cell off the read-to-CAS window.
 // A slow job, including an oversized batch fallback, never executes here.
-func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, error) {
+func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *authority.WorkTickScratch) (*motionTick, error) {
 	sampleStart := time.Now()
 	sampleCtx, endSample := telemetry.StartWorkerSpan(ctx, "world.tick.sample")
 	integrate := pass&tickMotion != 0 && n.config.SimulationMode != simulation.EventDriven
@@ -342,7 +342,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 	if sampled {
 		generation = n.motionGeneration.Load()
 		started := time.Now()
-		inventory, err = n.readTickInventory(sampleCtx, pass, integrate)
+		inventory, err = n.readTickInventory(sampleCtx, pass, integrate, scratch)
 		readElapsed = time.Since(started)
 		n.load.motionPrelock[prelockRead].observe(readElapsed)
 		if err := sampleCtx.Err(); err != nil {
@@ -404,7 +404,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass) (*motionTick, e
 		if sampled {
 			fallbackStart = time.Now()
 		}
-		inventory, err = n.readTickInventory(sampleCtx, pass, integrate)
+		inventory, err = n.readTickInventory(sampleCtx, pass, integrate, scratch)
 		if sampled {
 			n.load.motionPrelock[prelockFallback].observe(time.Since(fallbackStart))
 		}
@@ -670,7 +670,7 @@ func (n *Node) cachedTickAdmission() bool {
 
 // readTickInventory only reads authority state. WorkIndex may retain its
 // revisioned proof caches, which a new inventory verifies at its own revision.
-func (n *Node) readTickInventory(ctx context.Context, pass tickPass, integrate bool) (tickInventory, error) {
+func (n *Node) readTickInventory(ctx context.Context, pass tickPass, integrate bool, scratch *authority.WorkTickScratch) (tickInventory, error) {
 	var sample tickInventory
 	var err error
 	if n.workIndex != nil {
@@ -680,7 +680,7 @@ func (n *Node) readTickInventory(ctx context.Context, pass tickPass, integrate b
 		case pass == tickEvents && n.config.FusedWorkTickRead:
 			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForFusedEventPoll(ctx, n.identity())
 		case n.config.StickyMotionScalarColdInventory && integrate:
-			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForCompactMotionWorkerTick(ctx, n.member, n.config.StickyMotionGuardReuseRebase)
+			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForCompactMotionWorkerTickInto(ctx, n.member, n.config.StickyMotionGuardReuseRebase, scratch)
 		case n.config.StickyMotionGuardReuseRebase && integrate:
 			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForCompactMotionGuardReuseWithRebase(ctx, n.identity())
 		case n.config.StickyMotionGuardReuse && integrate:

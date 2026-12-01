@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"distributed_world_engine/engine/entity"
+	"distributed_world_engine/engine/simulation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
 )
@@ -28,7 +29,7 @@ func TestWorkerScalarColdInventoryPreservesProjectionAndCosts(t *testing.T) {
 	}
 	sample := func() tickInventory {
 		t.Helper()
-		inventory, err := n.readTickInventory(ctx, tickCombined, true)
+		inventory, err := n.readTickInventory(ctx, tickCombined, true, nil)
 		if err != nil || inventory.topology == nil {
 			t.Fatalf("guarded inventory proof or sample missing: %v", err)
 		}
@@ -124,7 +125,7 @@ func TestWorkerScalarColdInventoryRetainsOldIncarnationForRecovery(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := n.readTickInventory(ctx, tickCombined, true); err != nil {
+	if _, err := n.readTickInventory(ctx, tickCombined, true, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := n.store.Detach(ctx, old); err != nil {
@@ -134,7 +135,7 @@ func TestWorkerScalarColdInventoryRetainsOldIncarnationForRecovery(t *testing.T)
 	if err := n.store.Attach(ctx, n.member); err != nil {
 		t.Fatal(err)
 	}
-	sampled, err := n.readTickInventory(ctx, tickCombined, true)
+	sampled, err := n.readTickInventory(ctx, tickCombined, true, nil)
 	if err != nil || len(sampled.records) != 1 || sampled.records[0].Authority != before.Authority ||
 		string(sampled.records[0].State.Components["public"].Data) != "survives" {
 		t.Fatalf("replacement received an incomplete recovery candidate: %+v %v", sampled.records, err)
@@ -152,6 +153,39 @@ func TestWorkerScalarColdInventoryRetainsOldIncarnationForRecovery(t *testing.T)
 	if got := n.localReplicas(n.config.Bounds); len(got) != 1 || string(got[0].View.Components["public"]) != "survives" {
 		t.Fatalf("recovered row was not projected from canonical components: %+v", got)
 	}
+}
+
+func TestWorkerTickScratchSurvivesHybridPassAndPrelockResample(t *testing.T) {
+	ctx := context.Background()
+	n := scalarColdFixture(t)
+	n.config.SimulationMode = simulation.Hybrid
+	n.config.StickyMotionPrelockRead = true
+	n.config.DurableSparseProjection = true
+	stationary, err := n.store.Create(ctx, n.identity(), entity.Spec{Kind: "city", Components: map[string]entity.Component{
+		"public": {Public: true, Data: []byte("projected")},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := make(chan error, 3)
+	for _, pass := range []tickPass{tickMotion, tickEvents, tickCombined} {
+		go func() { result <- n.runTick(ctx, pass) }()
+	}
+	for range 3 {
+		if err := <-result; err != nil {
+			t.Fatal(err)
+		}
+	}
+	projected := n.localReplicas(n.config.Bounds)
+	if len(projected) != 1 || projected[0].View.ID != stationary.Authority.Entity ||
+		string(projected[0].View.Components["public"]) != "projected" {
+		t.Fatalf("publication did not survive scratch reset: %+v", projected)
+	}
+	costs := n.load.entities.Load()
+	if costs == nil || costs.Real != 1 || costs.Active != 0 {
+		t.Fatalf("re-sampled inventory did not publish costs: %+v", costs)
+	}
+	requirePrelockCounts(t, n, 2, 0, 2, 2)
 }
 
 func scalarColdFixture(t *testing.T) *Node {

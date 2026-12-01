@@ -173,7 +173,7 @@ func rebalanceDomainFixture(t *testing.T, kv authoritykv.Store, zone string, att
 		cache: meshreplica.NewCache(16, time.Second), feed: meshreplica.NewFeed(member.Incarnation, 16),
 		known: make(map[foundation.EntityID]knownProjection),
 	}
-	if err := reporter.durableTick(ctx, tickCombined); err != nil {
+	if err := reporter.runTick(ctx, tickCombined); err != nil {
 		t.Fatal(err)
 	}
 	reporter.load.finishCadence(true, false, 20*time.Millisecond, nil)

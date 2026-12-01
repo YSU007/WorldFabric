@@ -25,6 +25,7 @@ type compactGuardBase struct {
 	guard   int64
 	size    int
 	rebased bool
+	stopped bool // One sample from a confirmed guarded Stop, never a generic stationary row.
 }
 
 func (c *compactGuardBases) remember(base Record, size int, guard int64) {
@@ -34,8 +35,15 @@ func (c *compactGuardBases) remember(base Record, size int, guard int64) {
 func (c *compactGuardBases) rememberEntry(entry compactGuardBase) {
 	base := entry.record
 	id := base.Authority.Entity
-	if identity(base.Authority) != c.actor || !supportsCompactMotion(base) || base.Migration != nil ||
+	if identity(base.Authority) != c.actor || base.State.ID != id || base.Deleted || base.Migration != nil ||
 		len(base.Timers) != 0 || entry.guard < base.Revision || base.Revision <= 0 {
+		return
+	}
+	if entry.stopped {
+		if !entry.rebased || !stableWorkRow(base, c.actor.Node) {
+			return
+		}
+	} else if !supportsCompactMotion(base) {
 		return
 	}
 	previous, exists := c.rows[id]
@@ -83,7 +91,7 @@ func (s *Store) compactGuardSampleKeys(base *eventWorkMarkers, prior *workCache,
 // retained base proved by the current guard. This keeps a page's write
 // witnesses from mixing the fused read and a later canonical read.
 func (s *Store) reuseCompactGuardBases(result *WorkSnapshot, exact []int, old, next *workCache,
-	values []authoritykv.Value, stats *WorkTickSampleStats,
+	values []authoritykv.Value, stopMarkers workMarkerRevisions, stats *WorkTickSampleStats,
 ) ([]int, error) {
 	if len(exact) == 0 || len(values) == 0 || old == nil || old.compactGuardBases == nil ||
 		old.compactGuardBases.actor != next.compactGuardBases.actor {
@@ -109,7 +117,11 @@ func (s *Store) reuseCompactGuardBases(result *WorkSnapshot, exact []int, old, n
 		guard := raw[guardKey]
 		proved := validWorkBaseGuard(guard)
 		for _, index := range cohort {
-			if entry, ok := cache.rows[result.Indexed[index]]; !ok || entry.guard != guard.Revision {
+			id := result.Indexed[index]
+			entry, ok := cache.rows[id]
+			if !ok || entry.guard != guard.Revision ||
+				(entry.stopped && (old.clusterID == 0 || old.clusterID != next.clusterID ||
+					stopMarkers.at(index, id) != entry.record.Revision)) {
 				proved = false
 				break
 			}
@@ -131,6 +143,17 @@ func (s *Store) reuseCompactGuardBases(result *WorkSnapshot, exact []int, old, n
 				return nil, err
 			}
 			key := s.recordKey(record.Authority.Entity)
+			if base.stopped {
+				// The record passed the stationary predicate at acknowledgement and
+				// still has its exact marker. Return a copy even if the cache is full.
+				entry := cachedWorkRow{
+					record: record, marker: record.Revision, size: base.size - len(pages.physicalRecordKey(key)),
+				}
+				next.remember(record.Authority.Entity, entry)
+				result.Records[index] = entry.clone()
+				stats.CompactGuardReuseStoppedRows++
+				continue
+			}
 			record = s.captureMotion(record, key)
 			record.tickBase.physicalBase = authoritykv.Check{Key: pages.physicalRecordKey(key), Revision: base.record.Revision}
 			record.tickBase.compactPage = page

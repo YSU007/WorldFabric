@@ -13,6 +13,22 @@ type compactGuardBaseWrite struct {
 	index      int
 	priorGuard int64
 	size       int
+	stopped    bool
+}
+
+// Only the identified roster transaction can prove that a Stop refreshed the
+// same entity's marker at this exact base revision.
+func (c *rosterWriteCursor) confirmGuardedStopBases(revision int64, results []Record, writes []compactGuardBaseWrite) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i := range writes {
+		write := &writes[i]
+		if !write.stopped {
+			continue
+		}
+		index, found := findEventMarker(c.base.rows, results[write.index].Authority.Entity)
+		write.stopped = !c.blocked && c.revision == revision && found && c.changes[index] == revision
+	}
 }
 
 // rebase uses the confirmed mixed transaction's old guard comparisons and
@@ -45,7 +61,9 @@ func (p *compactGuardSample) rebase(revision int64, results []Record, writes []c
 	for _, write := range writes {
 		base := results[write.index]
 		base.Revision = revision
-		cache.rememberEntry(compactGuardBase{record: base, guard: revision, size: write.size, rebased: true})
+		cache.rememberEntry(compactGuardBase{
+			record: base, guard: revision, size: write.size, rebased: true, stopped: write.stopped,
+		})
 	}
 	next := *old
 	next.compactGuardBases = &cache

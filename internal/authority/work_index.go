@@ -420,7 +420,11 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	if compactSticky && tickTopology.compactGuardReuse {
 		next.compactGuardBases = &compactGuardBases{actor: tickTopology.actor}
-		exact, err = s.reuseCompactGuardBases(&result, exact, old, next, markerDelta.guardValues, stats)
+		var stopMarkers workMarkerRevisions
+		if markerDelta.proved && clusterID != 0 && markerDelta.snapshot.ClusterID == clusterID {
+			stopMarkers = markers
+		}
+		exact, err = s.reuseCompactGuardBases(&result, exact, old, next, markerDelta.guardValues, stopMarkers, stats)
 		if err != nil {
 			return WorkSnapshot{}, err
 		}

@@ -90,6 +90,7 @@ type WorkTickSampleStats struct {
 	CompactGuardReuseAttempts    int
 	CompactGuardReuseRows        int
 	CompactGuardReuseRebasedRows int
+	CompactGuardReuseStoppedRows int
 	CompactGuardReuseMissRows    int
 	CompactGuardReuseFullSamples int
 

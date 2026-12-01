@@ -208,6 +208,7 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 	var writes []authoritykv.Write
 	var baseWrites []compactGuardBaseWrite
 	var baseReplacements []int
+	var keepStops bool
 	if w.compactGuardSample.cache != nil && len(inputs) != 0 {
 		baseWrites = make([]compactGuardBaseWrite, 0, len(inputs))
 	}
@@ -287,8 +288,11 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 				writes = append(writes, marker)
 			}
 			if w.compactGuardSample.cache != nil {
+				keepStop := w.rosterAck != nil && marker.Key != "" && stableWorkRow(result, w.member.Node)
+				keepStops = keepStops || keepStop
 				baseWrites = append(baseWrites, compactGuardBaseWrite{
 					index: i, priorGuard: page.baseGuard.Revision, size: len(base.Key) + len(base.Data),
+					stopped: keepStop,
 				})
 			}
 			current.baseChanged = true
@@ -363,6 +367,9 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 		w.overlayPrunes(prunedRows, prunedBytes)
 	}
 	if len(baseWrites) != 0 {
+		if keepStops {
+			w.rosterAck.confirmGuardedStopBases(revision, results, baseWrites)
+		}
 		w.compactGuardSample.rebase(revision, results, baseWrites)
 	}
 	for i, result := range results {

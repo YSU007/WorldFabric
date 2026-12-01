@@ -1,0 +1,368 @@
+{
+  "source": "c978ed6ff35479fb0cff7f2f248e9b0b9d7b8c22",
+  "baseline_source": "bdd4b3bf372a90ae5637b3e575fbf9ffc9b64e15",
+  "test": "alternating paired same-revision V3 page sample",
+  "disk_backed_voters": 3,
+  "moving_entities": 1200,
+  "wide_pages": 20,
+  "samples": [
+    {
+      "pair": 1,
+      "control_ns": 2769500,
+      "reuse_ns": 1815708,
+      "control_read_ns": 1887083,
+      "reuse_read_ns": 808958,
+      "control_decode_ns": 817000,
+      "reuse_decode_ns": 947750,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 2,
+      "control_ns": 1723917,
+      "reuse_ns": 1563334,
+      "control_read_ns": 885666,
+      "reuse_read_ns": 766875,
+      "control_decode_ns": 779125,
+      "reuse_decode_ns": 731792,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 3,
+      "control_ns": 1587708,
+      "reuse_ns": 9467417,
+      "control_read_ns": 751625,
+      "reuse_read_ns": 8639250,
+      "control_decode_ns": 772000,
+      "reuse_decode_ns": 769083,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 4,
+      "control_ns": 1848250,
+      "reuse_ns": 1765208,
+      "control_read_ns": 904542,
+      "reuse_read_ns": 849167,
+      "control_decode_ns": 874916,
+      "reuse_decode_ns": 847833,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 5,
+      "control_ns": 5087458,
+      "reuse_ns": 1761208,
+      "control_read_ns": 4128083,
+      "reuse_read_ns": 869958,
+      "control_decode_ns": 889250,
+      "reuse_decode_ns": 824209,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 30495
+    },
+    {
+      "pair": 6,
+      "control_ns": 1855000,
+      "reuse_ns": 5296916,
+      "control_read_ns": 917792,
+      "reuse_read_ns": 4378417,
+      "control_decode_ns": 869916,
+      "reuse_decode_ns": 850167,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 7,
+      "control_ns": 1765583,
+      "reuse_ns": 1754750,
+      "control_read_ns": 807417,
+      "reuse_read_ns": 861791,
+      "control_decode_ns": 888541,
+      "reuse_decode_ns": 826666,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 8,
+      "control_ns": 1835167,
+      "reuse_ns": 5261583,
+      "control_read_ns": 879667,
+      "reuse_read_ns": 4365209,
+      "control_decode_ns": 887375,
+      "reuse_decode_ns": 828375,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 9,
+      "control_ns": 1866625,
+      "reuse_ns": 7587458,
+      "control_read_ns": 869791,
+      "reuse_read_ns": 6675375,
+      "control_decode_ns": 926334,
+      "reuse_decode_ns": 845416,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 10,
+      "control_ns": 1984833,
+      "reuse_ns": 4863042,
+      "control_read_ns": 953541,
+      "reuse_read_ns": 3856667,
+      "control_decode_ns": 957667,
+      "reuse_decode_ns": 929667,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 30495
+    },
+    {
+      "pair": 11,
+      "control_ns": 1905083,
+      "reuse_ns": 10976250,
+      "control_read_ns": 862083,
+      "reuse_read_ns": 9991875,
+      "control_decode_ns": 974083,
+      "reuse_decode_ns": 910834,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 12,
+      "control_ns": 2173750,
+      "reuse_ns": 5707833,
+      "control_read_ns": 1010292,
+      "reuse_read_ns": 4599125,
+      "control_decode_ns": 1081000,
+      "reuse_decode_ns": 1032500,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 13,
+      "control_ns": 2162875,
+      "reuse_ns": 2150417,
+      "control_read_ns": 980500,
+      "reuse_read_ns": 1068667,
+      "control_decode_ns": 1106417,
+      "reuse_decode_ns": 1001291,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 14,
+      "control_ns": 1962666,
+      "reuse_ns": 1887375,
+      "control_read_ns": 941542,
+      "reuse_read_ns": 920042,
+      "control_decode_ns": 947916,
+      "reuse_decode_ns": 892083,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 15,
+      "control_ns": 2162250,
+      "reuse_ns": 7428833,
+      "control_read_ns": 986667,
+      "reuse_read_ns": 6328583,
+      "control_decode_ns": 1092125,
+      "reuse_decode_ns": 1018333,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 30495
+    },
+    {
+      "pair": 16,
+      "control_ns": 2156250,
+      "reuse_ns": 2110250,
+      "control_read_ns": 1015375,
+      "reuse_read_ns": 988250,
+      "control_decode_ns": 1058583,
+      "reuse_decode_ns": 1038791,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 17,
+      "control_ns": 20760833,
+      "reuse_ns": 2277625,
+      "control_read_ns": 19415750,
+      "reuse_read_ns": 1134250,
+      "control_decode_ns": 1163750,
+      "reuse_decode_ns": 1057666,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 18,
+      "control_ns": 4569917,
+      "reuse_ns": 2800416,
+      "control_read_ns": 3470000,
+      "reuse_read_ns": 1644958,
+      "control_decode_ns": 1018083,
+      "reuse_decode_ns": 1029500,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 19,
+      "control_ns": 4530750,
+      "reuse_ns": 2240125,
+      "control_read_ns": 3264292,
+      "reuse_read_ns": 1115042,
+      "control_decode_ns": 1133209,
+      "reuse_decode_ns": 1041333,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 20,
+      "control_ns": 9899500,
+      "reuse_ns": 2864166,
+      "control_read_ns": 8755458,
+      "reuse_read_ns": 1677166,
+      "control_decode_ns": 1061084,
+      "reuse_decode_ns": 1034417,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 30495
+    },
+    {
+      "pair": 21,
+      "control_ns": 3136916,
+      "reuse_ns": 2425917,
+      "control_read_ns": 1690417,
+      "reuse_read_ns": 1176583,
+      "control_decode_ns": 1302333,
+      "reuse_decode_ns": 1156042,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 22,
+      "control_ns": 2557208,
+      "reuse_ns": 4588875,
+      "control_read_ns": 1222375,
+      "reuse_read_ns": 3235500,
+      "control_decode_ns": 1234125,
+      "reuse_decode_ns": 1189833,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 23,
+      "control_ns": 8053334,
+      "reuse_ns": 2805625,
+      "control_read_ns": 4268125,
+      "reuse_read_ns": 1245209,
+      "control_decode_ns": 3686125,
+      "reuse_decode_ns": 1467917,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 24,
+      "control_ns": 3921958,
+      "reuse_ns": 2857916,
+      "control_read_ns": 1772291,
+      "reuse_read_ns": 1565334,
+      "control_decode_ns": 2001917,
+      "reuse_decode_ns": 1207375,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 25,
+      "control_ns": 2072958,
+      "reuse_ns": 7413042,
+      "control_read_ns": 997291,
+      "reuse_read_ns": 6262334,
+      "control_decode_ns": 996708,
+      "reuse_decode_ns": 1069792,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 30495
+    },
+    {
+      "pair": 26,
+      "control_ns": 2745875,
+      "reuse_ns": 3700417,
+      "control_read_ns": 1517500,
+      "reuse_read_ns": 1057542,
+      "control_decode_ns": 1088542,
+      "reuse_decode_ns": 2558542,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 27,
+      "control_ns": 3086458,
+      "reuse_ns": 12950500,
+      "control_read_ns": 1022917,
+      "reuse_read_ns": 11738625,
+      "control_decode_ns": 1982458,
+      "reuse_decode_ns": 1073833,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 28,
+      "control_ns": 2744667,
+      "reuse_ns": 5376958,
+      "control_read_ns": 1481250,
+      "reuse_read_ns": 3727750,
+      "control_decode_ns": 1118375,
+      "reuse_decode_ns": 1560125,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 29,
+      "control_ns": 3497083,
+      "reuse_ns": 2712042,
+      "control_read_ns": 1070708,
+      "reuse_read_ns": 1564166,
+      "control_decode_ns": 2340958,
+      "reuse_decode_ns": 1018583,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 29315
+    },
+    {
+      "pair": 30,
+      "control_ns": 3058958,
+      "reuse_ns": 2682500,
+      "control_read_ns": 1849709,
+      "reuse_read_ns": 1044000,
+      "control_decode_ns": 1073625,
+      "reuse_decode_ns": 1558000,
+      "confirmed_pages": 20,
+      "encoded_bytes_omitted": 30495
+    }
+  ],
+  "timing": {
+    "full": {
+      "control_median_ns": 2365479,
+      "reuse_median_ns": 2831770.5,
+      "paired_control_minus_reuse_ns": 29229,
+      "pairs_faster": 17
+    },
+    "read": {
+      "control_median_ns": 1019146,
+      "reuse_median_ns": 1564750,
+      "paired_control_minus_reuse_ns": -16437,
+      "pairs_faster": 15
+    },
+    "decode": {
+      "control_median_ns": 1059833.5,
+      "reuse_median_ns": 1024041.5,
+      "paired_control_minus_reuse_ns": 52166.5,
+      "pairs_faster": 24
+    }
+  },
+  "encoded_bytes_omitted_median": 29315,
+  "encoded_bytes_omitted_total": 886530,
+  "raw_sha256": {
+    "paired-read.log": "194b0d0a12f6da00e1e7c73fd910e4407904f026e7a907f902edf8433152e356",
+    "short-suite.log": "2a8de6e86b49692277f3c8aab1c217a4cd08b5ffadcc83a0db3f01d0dc8bf015",
+    "paired_confirmed_pages_test.go": "7490a98da0bcca4343d6c070aad69d2e443618c586a9e7b7847478d349952855"
+  },
+  "windows_formal_window": false
+}

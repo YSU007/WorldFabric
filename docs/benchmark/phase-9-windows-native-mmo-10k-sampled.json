@@ -1,0 +1,408 @@
+{
+  "fixture": "single-native-windows-amd64-ntfs-backend-i-wal-c",
+  "tool_commit": "9652bdb6fb96765b843daa2229cdf4365f84d6c0",
+  "build_comparison": {
+    "same_normalized_capacity_command_except_declared_feature": true,
+    "declared_feature": "--sticky-motion-sampled-page-guard-budget",
+    "normalized_argv_sha256": "8121a3144ed6bd9f4424646d692a9435a04dc23f141ea2ea43beb81660940767",
+    "old_build_commit": "4a2f39b59ad3bd59b761183db05788766beb4df7",
+    "new_build_commit": "e3c5410f950d7368ed40315d47c233295ecf22ee",
+    "old_binary_sha256": {
+      "worldd": "89437a29ca0615e20c21c2de1eaeb62dc535f78f32b255c9f6b336de91055762",
+      "bot": "01abe1d6aff0322612ffa79c7f537bc5276050e839a5f0b47eed8ecb4220dd57",
+      "etcd": "d930529bebc482e46c5f576afce143c729592b5e6cc7a35dc1699f3b8a2e7f51"
+    },
+    "new_binary_sha256": {
+      "worldd": "1bed02cfb216fdd20825713f06334b39b57330f7ba18e3dd074c7ee8f08a87c7",
+      "bot": "a12fe37c0145a92666e0b8f8578fa3171511505d009c82e786b36a6d0531a436",
+      "etcd": "d930529bebc482e46c5f576afce143c729592b5e6cc7a35dc1699f3b8a2e7f51"
+    },
+    "backend_volume": "I:",
+    "wal_volume": "C:",
+    "same_etcd_binary": true
+  },
+  "cleanup_sha256": "aa3650d2138cb1782c0cff0418a8ca33b5dfaf3b7dfa87a59fd3ef1be737db0e",
+  "independent_recomputation": {
+    "mode": "formal-10k",
+    "passed": false,
+    "issues": [
+      "25 unstarted and 1 interrupted of 120 rounds",
+      "95 of 95 rounds overran their assigned slots",
+      "maximum start lag 122747428200 ns exceeds 250 ms",
+      "recorded 950000 MMO inputs, expected 1200000",
+      "rounds_completed differs from planned offer",
+      "operation counts differ from complete fixed-offer rounds",
+      "unexpected application or setup errors",
+      "node-0 failed the local cadence gate",
+      "node-1 failed the local cadence gate",
+      "node-2 failed the local cadence gate",
+      "node-3 failed the local cadence gate",
+      "node-4 failed the local cadence gate",
+      "node-5 failed the local cadence gate",
+      "node-6 failed the local cadence gate",
+      "node-7 failed the local cadence gate",
+      "capacity driver reported a failed gate or a nonzero exit"
+    ],
+    "build_commit": "e3c5410f950d7368ed40315d47c233295ecf22ee",
+    "nodes": 8,
+    "voters": 3,
+    "schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 600000000000,
+      "rounds_requested": 120,
+      "rounds_completed": 94,
+      "started": 95,
+      "missed": 25,
+      "interrupted": 1,
+      "overran_slot": 95,
+      "max_start_lag_ns": 122747428200,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [
+        "25 unstarted and 1 interrupted of 120 rounds",
+        "95 of 95 rounds overran their assigned slots",
+        "maximum start lag 122747428200 ns exceeds 250 ms",
+        "recorded 950000 MMO inputs, expected 1200000"
+      ],
+      "expected_input_attempts": 1200000,
+      "input_attempts": 950000
+    },
+    "operations": {
+      "input": {
+        "attempts": 950000,
+        "errors": 0
+      },
+      "observation_frame": {
+        "attempts": 95,
+        "errors": 1
+      },
+      "observe": {
+        "attempts": 940000,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 95,
+        "errors": 0
+      }
+    },
+    "tick_failures": 0,
+    "workers": {
+      "node-0": {
+        "success_hz": "13.61088160001641280618404233",
+        "failures": 0,
+        "samples": 2295
+      },
+      "node-1": {
+        "success_hz": "16.18974519798358970653073089",
+        "failures": 0,
+        "samples": 2295
+      },
+      "node-2": {
+        "success_hz": "16.62638764923812902124574582",
+        "failures": 0,
+        "samples": 2295
+      },
+      "node-3": {
+        "success_hz": "16.73445984464464103182941112",
+        "failures": 0,
+        "samples": 2295
+      },
+      "node-4": {
+        "success_hz": "16.37759710339186577881966381",
+        "failures": 0,
+        "samples": 2295
+      },
+      "node-5": {
+        "success_hz": "16.77920752248605462035076266",
+        "failures": 0,
+        "samples": 2295
+      },
+      "node-6": {
+        "success_hz": "16.65269490006477918319362316",
+        "failures": 0,
+        "samples": 2295
+      },
+      "node-7": {
+        "success_hz": "13.70414652676769875856694577",
+        "failures": 0,
+        "samples": 2295
+      }
+    },
+    "min_worker_hz": "13.61088160001641280618404233",
+    "raw_sha256": {
+      "report.json": "f5f0ab2706869376ded5359da3e96837ed6f5586a085f5f3cffbbe175da507bc",
+      "worker-ticks.jsonl": "201daefd897c5f0199b5f38a7c41f66e375d09d9e537e75e522af49acb3ab8b2",
+      "etcd-layout.json": "f34691dd8beda2a088a9c0e8c3e104463b12e3a48369e23280632c6d997fe7cb",
+      "bot-schedule.json": "d5fd9426dbc318e5f1ebb9211afc21ac483a2d90a5ea953d06413d3a6b9f6414",
+      "resource-samples.jsonl": "bedb8d539b6be83318457811ffddf64052f3d72f2aaaafc10d0a4e539f484ef1",
+      "verified-formal-10k.json": "8c504b79ba1c0509ae7dacf0c0cedc35c3314a3657eefe47a29f663fc5f94ca4"
+    }
+  },
+  "workload": {
+    "entities": 100000,
+    "movers": 10000,
+    "observers": 10000,
+    "workers": 8,
+    "setup_ns": 954602185200
+  },
+  "mmo_phase_latency_ns": {
+    "input": {
+      "p50": 4966318900,
+      "p95": 6625886600,
+      "p99": 6973727800,
+      "p99_9": 6973727800,
+      "max": 6973727800
+    },
+    "observe": {
+      "p50": 1410435100,
+      "p95": 1597699400,
+      "p99": 2257878300,
+      "p99_9": 2257878300,
+      "max": 2257878300
+    }
+  },
+  "weighted_tick_phases": {
+    "bounded": {
+      "sample_seconds": "0.02538276556940956174114639837",
+      "motion_batch_seconds": "0.03795866183923078066251541857",
+      "entity_jobs_seconds": "0.000003887818216944820104326115710",
+      "publish_seconds": "0.007209564633149548960454160413",
+      "canonical_read_seconds": "0.003230045460625065018056443104",
+      "decode_merge_seconds": "0.007303956468367786711052326532",
+      "marker_range_seconds": "0.01459268738575398653568934001",
+      "motion_batches.acknowledged": "1.995972595818038609579574670",
+      "motion_batches.rows_acknowledged": "1230.605448141598180980546598",
+      "motion_batches.splits": "0.9667256163711750806223899894",
+      "motion_batches.unknown": "0",
+      "compact_guard_reuse.reused_rows": "1217.523948936676128341928101",
+      "compact_guard_reuse.miss_rows": "13.33344231598032367846156133",
+      "work_tick_items.canonical_requests": "0.2097668266730074752188322014",
+      "work_tick_items.canonical_values": "13.69705301015024744014623490",
+      "work_tick_roster_stamp.proof": "0.9985584568057186167129842916",
+      "motion_tick_velocity.queued": "13.38765622910133900043097683",
+      "motion_tick_velocity.committed": "13.38468397509251140602475888",
+      "motion_tick_velocity.fallback": "0.001902242565649660419979491447",
+      "motion_tick_velocity.unknown": "0",
+      "worker_tick_catchup.skipped": "0.4252998261231404835857272362"
+    },
+    "sampled": {
+      "sample_seconds": "0.02667966602800294767870302137",
+      "motion_batch_seconds": "0.02704516223418254553110853774",
+      "entity_jobs_seconds": "0.000003511677545004737340772712917",
+      "publish_seconds": "0.007337184733919359932624486788",
+      "canonical_read_seconds": "0.003215588700126329087272344457",
+      "decode_merge_seconds": "0.007315436389356774397304979472",
+      "marker_range_seconds": "0.01588407571718075586903884619",
+      "motion_batches.acknowledged": "0.9998947257606063796189072534",
+      "motion_batches.rows_acknowledged": "1229.765225286872302347615538",
+      "motion_batches.splits": "0",
+      "motion_batches.unknown": "0",
+      "compact_guard_reuse.reused_rows": "1216.862196020633750921149595",
+      "compact_guard_reuse.miss_rows": "13.14943678281924413096115381",
+      "work_tick_items.canonical_requests": "0.2069296768080850615854300453",
+      "work_tick_items.canonical_values": "13.51047478681966522791872829",
+      "work_tick_roster_stamp.proof": "0.9984472049689440993788819876",
+      "motion_tick_velocity.queued": "12.49971049584166754395199495",
+      "motion_tick_velocity.committed": "12.49922360248447204968944099",
+      "motion_tick_velocity.fallback": "0.001934414148857774502579218865",
+      "motion_tick_velocity.unknown": "0",
+      "motion_cold_velocity.attempts": "0.1698205074218338772502368670",
+      "motion_cold_velocity.inputs": "0.3459443099273607748184019370",
+      "motion_guard_batch_opt.stops_committed": "0.2175097378671439098852510791",
+      "worker_tick_catchup.skipped": "0.2627645015264764712074955258",
+      "compact_guard_reuse.stopped_rows": "0"
+    }
+  },
+  "edge_cold_attempts_per_tick": {
+    "node-0": "0.3823637477036129822412737293",
+    "node-1": "0.1401359143327841845140032949",
+    "node-2": "0.1007619811509925807098455986",
+    "node-3": "0.1022014144835142942524155792",
+    "node-4": "0.1258015267175572519083969466",
+    "node-5": "0.1040135108285316908404530101",
+    "node-6": "0.09759759759759759759759759760",
+    "node-7": "0.3810971901228561002311154361"
+  },
+  "min_worker_and_storage_by_minute": [
+    {
+      "minute": 1,
+      "leader": "capacity-2",
+      "min_worker_hz": "16.45678631092468988200142061",
+      "wal_p99_bucket_seconds": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_commit_p99_bucket_seconds": [
+        "0.016",
+        "0.032"
+      ],
+      "physical_write_mean_ms_by_disk": {
+        "0": "0.4719912185715345249573537047",
+        "3": "0.2079586536006755562538049135"
+      },
+      "host_counter_read_errors": 0
+    },
+    {
+      "minute": 2,
+      "leader": "capacity-2",
+      "min_worker_hz": "14.75727998128535415609686969",
+      "wal_p99_bucket_seconds": [
+        "0.004",
+        "0.008"
+      ],
+      "backend_commit_p99_bucket_seconds": [
+        "0.032",
+        "0.064"
+      ],
+      "physical_write_mean_ms_by_disk": {
+        "0": "0.09790725524736512107007434389",
+        "3": "0.2210144703805413887799136916"
+      },
+      "host_counter_read_errors": 0
+    },
+    {
+      "minute": 3,
+      "leader": "capacity-2",
+      "min_worker_hz": "14.14424080249542215110581367",
+      "wal_p99_bucket_seconds": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_commit_p99_bucket_seconds": [
+        "0.032",
+        "0.064"
+      ],
+      "physical_write_mean_ms_by_disk": {
+        "0": "0.09002011783984168629171628894",
+        "3": "0.2231745948184076659174257660"
+      },
+      "host_counter_read_errors": 0
+    },
+    {
+      "minute": 4,
+      "leader": "capacity-2",
+      "min_worker_hz": "13.54303278133825729846481762",
+      "wal_p99_bucket_seconds": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_commit_p99_bucket_seconds": [
+        "0.032",
+        "0.064"
+      ],
+      "physical_write_mean_ms_by_disk": {
+        "0": "0.09068899387268192170046632686",
+        "3": "0.2217077226632404900656174001"
+      },
+      "host_counter_read_errors": 0
+    },
+    {
+      "minute": 5,
+      "leader": "capacity-2",
+      "min_worker_hz": "13.35624039303435451296552883",
+      "wal_p99_bucket_seconds": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_commit_p99_bucket_seconds": [
+        "0.032",
+        "0.064"
+      ],
+      "physical_write_mean_ms_by_disk": {
+        "0": "0.09076934456861974982444864974",
+        "3": "0.2200750973756465104399463636"
+      },
+      "host_counter_read_errors": 0
+    },
+    {
+      "minute": 6,
+      "leader": "capacity-2",
+      "min_worker_hz": "13.24920602937924730185516582",
+      "wal_p99_bucket_seconds": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_commit_p99_bucket_seconds": [
+        "0.032",
+        "0.064"
+      ],
+      "physical_write_mean_ms_by_disk": {
+        "0": "0.09018316948688765778234265388",
+        "3": "0.2243604252088078967350037965"
+      },
+      "host_counter_read_errors": 0
+    },
+    {
+      "minute": 7,
+      "leader": "capacity-2",
+      "min_worker_hz": "12.82234121401306394120487460",
+      "wal_p99_bucket_seconds": [
+        "0.002",
+        "0.004"
+      ],
+      "backend_commit_p99_bucket_seconds": [
+        "0.032",
+        "0.064"
+      ],
+      "physical_write_mean_ms_by_disk": {
+        "0": "0.09367803911822636344415470728",
+        "3": "0.2186589668225339568024938766"
+      },
+      "host_counter_read_errors": 0
+    },
+    {
+      "minute": 8,
+      "leader": "capacity-2",
+      "min_worker_hz": "12.42690474585095715628163599",
+      "wal_p99_bucket_seconds": [
+        "0.004",
+        "0.008"
+      ],
+      "backend_commit_p99_bucket_seconds": [
+        "0.032",
+        "0.064"
+      ],
+      "physical_write_mean_ms_by_disk": {
+        "0": "0.09448930869308543629828350234",
+        "3": "0.2509572483607500287587714253"
+      },
+      "host_counter_read_errors": 0
+    },
+    {
+      "minute": 9,
+      "leader": "capacity-2",
+      "min_worker_hz": "12.67091228149586391417475583",
+      "wal_p99_bucket_seconds": [
+        "0.004",
+        "0.008"
+      ],
+      "backend_commit_p99_bucket_seconds": [
+        "0.032",
+        "0.064"
+      ],
+      "physical_write_mean_ms_by_disk": {
+        "0": "0.09724147240473871719325928574",
+        "3": "0.2621205241158361074262258153"
+      },
+      "host_counter_read_errors": 0
+    },
+    {
+      "minute": 10,
+      "leader": "capacity-2",
+      "min_worker_hz": "12.15847402813707546123252644",
+      "wal_p99_bucket_seconds": [
+        "0.004",
+        "0.008"
+      ],
+      "backend_commit_p99_bucket_seconds": [
+        "0.032",
+        "0.064"
+      ],
+      "physical_write_mean_ms_by_disk": {
+        "0": "0.09418227598123920019748210318",
+        "3": "0.2868461591220850480109739369"
+      },
+      "host_counter_read_errors": 0
+    }
+  ],
+  "host_storage_raw_sha256": "a808da632e4e427dbdb36cbf80cde7797ecd87483a1197b8c4e486c2d6615bb2"
+}

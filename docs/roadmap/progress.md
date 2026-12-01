@@ -2678,3 +2678,16 @@
 | Known Limitations | 两个扩容样本均低于 18 Hz 且有输入错误。 |
 | Risks | 每 Worker 每 Tick 的同步运动提交仍拆为两笔，边缘移动的缓存重验证成本较高。 |
 | Next Phase | 同档复验按已采样页计算事务预算的候选。 [扩容证据](../benchmark/phase-9-windows-native-mmo.md#提高有界缓存和稀疏发布容量) |
+
+### Phase 9 · 有围栏的宽页合批
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 在原生三投票及第三轮 Windows 正式供给验证采样预算。 |
+| Code Changes | 既有宽页策略可显式按已采样页计算候选预算。 |
+| Architecture Decisions | 预算不足或证明缺失时保留原拆批与围栏，实际提交仍核对事务限制。 |
+| Test Results | 原生 20 宽页、短竞态、工具核验和静态检查通过。 |
+| Benchmark Results | 94/120 轮，最慢成功 Tick 13.610882 Hz，热运动提交约一笔每 Tick。已用两种方式验证。 |
+| Known Limitations | 扩容未通过严格门槛，出现一帧观察错误。 |
+| Risks | 边缘冷速度提交、回读和后端处理尾部继续影响节拍。 |
+| Next Phase | 复验已确认的停止移动基行复用。 [正式证据](../benchmark/phase-9-windows-native-mmo.md#用已采样页控制运动事务预算) |

@@ -126,6 +126,8 @@ def make_plan(args, wal):
         first.append("--sticky-motion-compact-velocity-receipts")
     if args.mmo_lossless_motion_pages:
         first.append("--sticky-motion-lossless-pages")
+    if args.mmo_relative_motion_pages:
+        first.append("--sticky-motion-relative-pages")
     if args.mmo_scalar_cold_inventory:
         first.append("--sticky-motion-scalar-cold-inventory")
     second = wal.slg_capacity_args(
@@ -309,6 +311,7 @@ def verify_arm(root, name, arm, build, verify, schedules):
                "durable_sparse_projection", "sticky_motion_wide_pages", "sticky_motion_scalar_cold_inventory",
                "sticky_motion_roster_stamp", "sticky_motion_roster_watch_floor", "sticky_motion_sharded_cold_roster",
                "sticky_motion_compact_velocity_receipts", "sticky_motion_lossless_pages",
+               "sticky_motion_relative_pages",
                "sticky_motion_ack_roster_stamp", "sticky_motion_cold_velocity_batch", "sticky_motion_cold_guard_rebase",
                "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune",
                "sticky_motion_guarded_velocity_precheck", "sticky_motion_guarded_velocity_plan_reuse",
@@ -376,6 +379,7 @@ def verify_arm(root, name, arm, build, verify, schedules):
               "--sticky-motion-roster-stamp": ("dwe_world_work_roster_stamp_enabled", 1),
               "--sticky-motion-compact-velocity-receipts": ("dwe_world_motion_compact_velocity_receipts_enabled", 1),
               "--sticky-motion-lossless-pages": ("dwe_world_motion_lossless_pages_enabled", 1),
+              "--sticky-motion-relative-pages": ("dwe_world_motion_relative_pages_enabled", 1),
               "--sticky-motion-ack-roster-stamp": ("dwe_world_work_roster_ack_enabled", 1),
               "--sticky-motion-sharded-cold-roster": ("dwe_world_work_roster_cold_shards_enabled", 1),
               "--sticky-motion-cold-guard-rebase": ("dwe_world_motion_cold_guard_rebase_enabled", 1),
@@ -399,6 +403,15 @@ def verify_arm(root, name, arm, build, verify, schedules):
                     if exact_gauge(path, metric) != expected_value:
                         issues.append(f"Worker {worker} did not expose {metric}={expected_value} {phase} the run")
                 evidence.append(path)
+    if "--sticky-motion-relative-pages" in argv:
+        for metric in ("dwe_world_motion_relative_v5_pages_total", "dwe_world_motion_relative_rows_total"):
+            deltas = []
+            for worker in range(workers):
+                before = exact_gauge(case / f"worker-{worker}-before.prom", metric)
+                after = exact_gauge(case / f"worker-{worker}-after.prom", metric)
+                deltas.append(after - before)
+            if min(deltas) < 0 or not any(deltas):
+                issues.append(f"no verified progress for {metric}")
     for path in evidence:
         with path.open("rb") as source:
             hashes[path.name] = file_digest(source, "sha256").hexdigest()
@@ -465,6 +478,7 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-roster-stamp", action="store_true")
     parser.add_argument("--mmo-compact-velocity-receipts", action="store_true")
     parser.add_argument("--mmo-lossless-motion-pages", action="store_true")
+    parser.add_argument("--mmo-relative-motion-pages", action="store_true")
     parser.add_argument("--mmo-roster-watch-floor", action="store_true")
     parser.add_argument("--mmo-ack-roster-stamp", action="store_true")
     parser.add_argument("--mmo-sharded-cold-roster", action="store_true")
@@ -541,6 +555,8 @@ def main():
         parser.error("--mmo-compact-velocity-receipts requires --mmo-roster-stamp")
     if args.mmo_lossless_motion_pages and not args.mmo_compact_velocity_receipts:
         parser.error("--mmo-lossless-motion-pages requires --mmo-compact-velocity-receipts")
+    if args.mmo_relative_motion_pages and (not args.mmo_lossless_motion_pages or args.tick_hz != [20]):
+        parser.error("--mmo-relative-motion-pages requires lossless pages and a fixed 20 Hz target")
     if args.mmo_scalar_cold_inventory and (args.mmo_motion_storage != "guarded-v2" or "mmo" not in args.profiles):
         parser.error("--mmo-scalar-cold-inventory requires MMO with guarded-v2 motion storage")
     source = args.source.resolve(strict=True)

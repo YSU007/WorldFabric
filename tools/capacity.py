@@ -162,6 +162,8 @@ def validate_motion_page_arguments(args):
     if getattr(args, "sticky_motion_lossless_pages", False) and not getattr(
             args, "sticky_motion_compact_velocity_receipts", False):
         raise ValueError("--sticky-motion-lossless-pages requires --sticky-motion-compact-velocity-receipts")
+    if getattr(args, "sticky_motion_relative_pages", False) and not getattr(args, "sticky_motion_lossless_pages", False):
+        raise ValueError("--sticky-motion-relative-pages requires --sticky-motion-lossless-pages")
     if getattr(args, "sticky_motion_guarded_velocity_plan_reuse", False) and not getattr(
             args, "sticky_motion_guarded_velocity_precheck", False):
         raise ValueError("--sticky-motion-guarded-velocity-plan-reuse requires --sticky-motion-guarded-velocity-precheck")
@@ -222,6 +224,8 @@ def motion_page_report(args, settings):
                    "sticky_motion_sharded_cold_roster"):
         if settings.get(policy):
             report[policy] = True
+    if settings.get("sticky_motion_relative_pages"):
+        report["sticky_motion_relative_pages"] = True
     if TICK_VELOCITY_WAIT_FIELD in settings:
         report[TICK_VELOCITY_WAIT_FIELD] = settings[TICK_VELOCITY_WAIT_FIELD]
     if settings.get("sticky_motion_tick_velocity_limit"):
@@ -270,6 +274,8 @@ def mesh_config(count, scenario, args):
                        "sticky_motion_sharded_cold_roster"):
             if getattr(args, policy, False):
                 config[policy] = True
+        if getattr(args, "sticky_motion_relative_pages", False):
+            config["sticky_motion_relative_pages"] = True
         wait_ns = tick_velocity_max_wait_ns(getattr(args, "sticky_motion_tick_velocity", False),
                                             getattr(args, "sticky_motion_tick_velocity_max_wait_ms", 0))
         if wait_ns:
@@ -740,6 +746,8 @@ def main():
     parser.add_argument("--hybrid-coalesce-due", action="store_true",
                         help="share the authority sample for already due Hybrid deadlines (requires --hybrid-event-ms)")
     add_tick_arguments(parser)
+    parser.add_argument("--sticky-motion-relative-pages", action="store_true",
+                        help="encode proved fixed velocity steps on lossless sticky motion pages")
     parser.add_argument("--worker-tick-catchup", action="store_true",
                         help="preserve two older deadlines on the single durable MMO Worker Tick lane")
     parser.add_argument("--profile-worker", type=int, help="zero-based local Worker to profile during the workload")

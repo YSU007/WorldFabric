@@ -103,6 +103,8 @@ _OPTIONAL_COUNTS = {
         f'dwe_world_motion_lossless_encode_total{{format="{mode}"}}': ("motion_lossless", mode)
         for mode in ("v3", "v2_fallback")
     },
+    "dwe_world_motion_relative_v5_pages_total": ("motion_relative", "v5"),
+    "dwe_world_motion_relative_rows_total": ("motion_relative", "rows"),
     "dwe_world_motion_lossless_encoded_bytes_total": ("motion_lossless", "encoded_bytes"),
     "dwe_world_motion_lossless_saved_bytes_total": ("motion_lossless", "saved_bytes"),
     **{

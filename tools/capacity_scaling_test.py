@@ -71,6 +71,15 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertNotIn("hybrid_event_interval", mmo)
         self.assertNotIn("worker_tick_catchup", capacity.mesh_config(8, "slg", args))
 
+    def test_relative_pages_add_only_the_explicit_opt_in(self):
+        offer = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-large-page-guard-batch", "--mmo-wide-pages", "--mmo-roster-stamp",
+                 "--mmo-compact-velocity-receipts", "--mmo-lossless-motion-pages")
+        base = self.plan(*offer)["mmo-20hz-8"]["argv"]
+        selected = self.plan(*offer, "--mmo-relative-motion-pages")["mmo-20hz-8"]["argv"]
+        self.assertEqual([item for item in selected if item != "--sticky-motion-relative-pages"], base)
+        self.assertEqual(selected.count("--sticky-motion-relative-pages"), 1)
+
     def test_compaction_batch_verifies_effective_retention_on_each_voter(self):
         members = [{"name": f"capacity-{i}"} for i in range(3)]
         startup = {"msg": "starting an etcd server", "auto-compaction-mode": "periodic",

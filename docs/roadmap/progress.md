@@ -2717,3 +2717,16 @@
 | Known Limitations | 发压经 Windows 本地 SSH 转发访问六个 Mac Worker。全窗存在 WAL 同步及发压尾延迟。 |
 | Risks | 共享传输与存储盘延迟均可能影响固定发压以及多个 Worker 的节拍。 |
 | Next Phase | 复验发压端放置与同步 WAL 的物理盘。 |
+
+### Phase 9 · 双机同步 WAL 换盘
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 使用同一 6+2 布局验证两个 Windows NVMe 物理盘交换角色。 |
+| Code Changes | 实验夹具新增显式盘位选择，验证前后成员文件、物理卷、私有 ACL 和试验目录清理。 |
+| Architecture Decisions | 保留三票同步写入，以独立物理卷验证 I 盘 WAL、C 盘后端。 |
+| Test Results | 109 项工具测试及原生冒烟通过。正式严格核验与独立复算均未通过。 |
+| Benchmark Results | 完成 67/120 轮，最慢 16.501925 Hz，7,130 次输入错误，42 次 Tick 失败。计数与节拍已用两种方式验证。 [完整摘要](../benchmark/phase-9-native-split-mac-six-wal-swap-10k.json) |
+| Known Limitations | 第 9–10 分钟可用 etcd 直方图，独立物理盘采样缺失。 |
+| Risks | WAL 同步尾延迟下降的同时，后端提交尾部和发压时隙退化。 |
+| Next Phase | 将同源 Bot 移至 Mac，复验原盘位与 6+2 布局。 |

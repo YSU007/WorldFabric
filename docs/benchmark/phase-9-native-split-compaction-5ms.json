@@ -1,0 +1,357 @@
+{
+  "fixture_commit": "6807b84cd4e9692a6867818a6bbe89d7cec83e9c",
+  "control_result": "phase-9-native-split-mac-six-h-wal-native-kv-10k.json",
+  "comparison": {
+    "same_geometry_and_go_binaries": true,
+    "same_windows_command_except_private_paths_and_compaction_interval": true,
+    "same_synced_voter_count": 3,
+    "compaction_retention_seconds": 30,
+    "formal_compaction_batch_items": 1500,
+    "interval_ms": {
+      "control": 10,
+      "trial": 5
+    }
+  },
+  "smoke": {
+    "passed": true,
+    "schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 15000000000,
+      "rounds_requested": 3,
+      "rounds_completed": 3,
+      "started": 3,
+      "missed": 0,
+      "interrupted": 0,
+      "overran_slot": 0,
+      "max_start_lag_ns": 1554083,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [],
+      "expected_input_attempts": 48,
+      "input_attempts": 48
+    },
+    "operations": {
+      "input": {
+        "attempts": 48,
+        "errors": 0
+      },
+      "observation_frame": {
+        "attempts": 3,
+        "errors": 0
+      },
+      "observe": {
+        "attempts": 48,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 3,
+        "errors": 0
+      }
+    },
+    "minimum_worker_hz": "19.96023128986364085965981887",
+    "worker_hz": {
+      "node-0": "19.96075605984628413162822539",
+      "node-1": "19.96023128986364085965981887",
+      "node-2": "20.02834297626843349644937638",
+      "node-3": "20.02841492061953068761936901",
+      "node-4": "20.02890998843791865036044519",
+      "node-5": "20.02917806911367988623864354",
+      "node-6": "20.02899200009931098831994634",
+      "node-7": "19.96066463927380805198719559"
+    },
+    "tick_failures": 0,
+    "worker_scrape_errors": 0,
+    "darwin_bot_process_samples": 8,
+    "windows_process_samples": {
+      "node-1": 8,
+      "capacity-0": 8,
+      "capacity-1": 8,
+      "capacity-2": 8,
+      "node-6": 8
+    },
+    "maximum_clock_uncertainty_ns": 146851900,
+    "round_setup_elapsed_ns": 1610758917,
+    "bot_sha256": "be5c0c01a54de0b402d5db691084ab4e19fd6db6b648d06d49f77dce24ed8a1c",
+    "bot_raw_sha256": {
+      "bot-report.raw.json": {
+        "bytes": 4576,
+        "sha256": "3eb407d48900c330531e2cbdc374bc05279cad21cb67fbb97e996ac84cdfccb0"
+      },
+      "bot-stderr.raw.txt": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  },
+  "formal": {
+    "passed": false,
+    "schedule": {
+      "round_interval_ns": 5000000000,
+      "duration_requested_ns": 600000000000,
+      "rounds_requested": 120,
+      "rounds_completed": 119,
+      "started": 120,
+      "missed": 0,
+      "interrupted": 1,
+      "overran_slot": 27,
+      "max_start_lag_ns": 2044615000,
+      "max_allowed_start_lag_ms": 250,
+      "failures": [
+        "0 unstarted and 1 interrupted of 120 rounds",
+        "27 of 120 rounds overran their assigned slots",
+        "maximum start lag 2044615000 ns exceeds 250 ms"
+      ],
+      "expected_input_attempts": 1200000,
+      "input_attempts": 1200000
+    },
+    "operations": {
+      "input": {
+        "attempts": 1200000,
+        "errors": 0
+      },
+      "observation_frame": {
+        "attempts": 120,
+        "errors": 1
+      },
+      "observe": {
+        "attempts": 1190000,
+        "errors": 0
+      },
+      "profile_tick": {
+        "attempts": 120,
+        "errors": 0
+      }
+    },
+    "minimum_worker_hz": "18.53926995713380404780899469",
+    "worker_hz": {
+      "node-0": "18.53926995713380404780899469",
+      "node-1": "18.86929918234837683282180694",
+      "node-2": "18.87765187432921248858865843",
+      "node-3": "18.91599386944740393315048128",
+      "node-4": "18.91264944311545775954472650",
+      "node-5": "18.90431735127767385843812245",
+      "node-6": "18.81596303978379815710790530",
+      "node-7": "18.65593947324338644543254583"
+    },
+    "tick_failures": 0,
+    "worker_scrape_errors": 0,
+    "darwin_bot_process_samples": 299,
+    "windows_process_samples": {
+      "node-1": 296,
+      "node-6": 296,
+      "capacity-0": 296,
+      "capacity-1": 296,
+      "capacity-2": 296
+    },
+    "maximum_clock_uncertainty_ns": 206104900,
+    "round_setup_elapsed_ns": 1282809453334,
+    "bot_sha256": "be5c0c01a54de0b402d5db691084ab4e19fd6db6b648d06d49f77dce24ed8a1c",
+    "bot_raw_sha256": {
+      "bot-report.raw.json": {
+        "bytes": 10004,
+        "sha256": "d09265488304af7287b1a4911a6f2aa13f6e380efdee123d9eeb40a11738cbb6"
+      },
+      "bot-stderr.raw.txt": {
+        "bytes": 26,
+        "sha256": "ff0b142000f16b0b98c9ff243db59a282e37ede46cdc5cae77d4b896a7e10116"
+      }
+    }
+  },
+  "strict_issues": [
+    "0 unstarted and 1 interrupted of 120 rounds",
+    "27 of 120 rounds overran their assigned slots",
+    "maximum start lag 2044615000 ns exceeds 250 ms",
+    "rounds_completed differs from planned offer",
+    "operation counts differ from complete fixed-offer rounds",
+    "unexpected application or setup errors",
+    "capacity driver reported a failed gate or a nonzero exit"
+  ],
+  "phase_latency_ns": {
+    "input": {
+      "p50": 2707793958,
+      "p95": 5787211875,
+      "p99": 6261988083,
+      "p99_9": 6353855209,
+      "max": 6353855209
+    },
+    "observe": {
+      "p50": 482622375,
+      "p95": 955139125,
+      "p99": 1019664417,
+      "p99_9": 1113171250,
+      "max": 1113171250
+    }
+  },
+  "formal_native_requests": {
+    "node-0": {
+      "exact_read": 968410,
+      "write": 26858
+    },
+    "node-1": {
+      "exact_read": 100524,
+      "write": 26861
+    },
+    "node-2": {
+      "exact_read": 98469,
+      "write": 24959
+    },
+    "node-3": {
+      "exact_read": 98668,
+      "write": 25034
+    },
+    "node-4": {
+      "exact_read": 98174,
+      "write": 25095
+    },
+    "node-5": {
+      "exact_read": 98177,
+      "write": 24969
+    },
+    "node-6": {
+      "exact_read": 100137,
+      "write": 26798
+    },
+    "node-7": {
+      "exact_read": 100377,
+      "write": 26651
+    }
+  },
+  "guard_route_attempts": {
+    "node-0": {
+      "2xx": 433920
+    },
+    "node-1": {},
+    "node-2": {},
+    "node-3": {},
+    "node-4": {},
+    "node-5": {},
+    "node-6": {},
+    "node-7": {}
+  },
+  "compaction": {
+    "10ms": {
+      "leader": "capacity-2",
+      "last_completed": {
+        "duration_ns": 26773616500,
+        "keys_compacted": 163469,
+        "compact_revision": 198571,
+        "counts": {
+          "pause_histogram_count_bracket": [
+            861,
+            957
+          ],
+          "total_duration_counter_step_bracket": 1,
+          "total_duration_ms_observed_bracket": "26773"
+        }
+      },
+      "overrun_classification": {
+        "scope_is_complete": true,
+        "listed_overrun_sequences": 11,
+        "head_start": {
+          "inside": 11
+        },
+        "head_input": {
+          "uncertain_clock_overlap": 3,
+          "inside": 8
+        }
+      },
+      "classified_operation_latency": {
+        "active": {
+          "included_consecutive_samples": 135,
+          "apply_txn": {
+            "count": 48505,
+            "weighted_mean_ms": "3.210780249458942191526646737"
+          },
+          "wal_fsync": {
+            "count": 38438,
+            "weighted_mean_ms": "1.387991456371300015609553046"
+          },
+          "backend_commit": {
+            "count": 15476,
+            "weighted_mean_ms": "10.81493344533498966141121737"
+          }
+        },
+        "inactive": {
+          "included_consecutive_samples": 120,
+          "apply_txn": {
+            "count": 45605,
+            "weighted_mean_ms": "0.9235240214889938822497533165"
+          },
+          "wal_fsync": {
+            "count": 36160,
+            "weighted_mean_ms": "1.407596197455649889380530973"
+          },
+          "backend_commit": {
+            "count": 2069,
+            "weighted_mean_ms": "17.69209231512816819719671339"
+          }
+        }
+      }
+    },
+    "5ms": {
+      "leader": "capacity-0",
+      "last_completed": {
+        "duration_ns": 21796609100,
+        "keys_compacted": 158701,
+        "compact_revision": 196918,
+        "counts": {
+          "pause_histogram_count_bracket": [
+            910,
+            964
+          ],
+          "total_duration_counter_step_bracket": 1,
+          "total_duration_ms_observed_bracket": "21796"
+        }
+      },
+      "overrun_classification": {
+        "scope_is_complete": true,
+        "listed_overrun_sequences": 18,
+        "head_start": {
+          "inside": 18
+        },
+        "head_input": {
+          "inside": 10,
+          "uncertain_clock_overlap": 8
+        }
+      },
+      "classified_operation_latency": {
+        "active": {
+          "included_consecutive_samples": 109,
+          "apply_txn": {
+            "count": 36309,
+            "weighted_mean_ms": "4.069777603349133823569913795"
+          },
+          "wal_fsync": {
+            "count": 29856,
+            "weighted_mean_ms": "1.373849658360104501607717042"
+          },
+          "backend_commit": {
+            "count": 14733,
+            "weighted_mean_ms": "10.97325746283860856580465621"
+          }
+        },
+        "inactive": {
+          "included_consecutive_samples": 145,
+          "apply_txn": {
+            "count": 55825,
+            "weighted_mean_ms": "0.9748249350650416659202866099"
+          },
+          "wal_fsync": {
+            "count": 47370,
+            "weighted_mean_ms": "1.395007823516947435085497150"
+          },
+          "backend_commit": {
+            "count": 2476,
+            "weighted_mean_ms": "18.67930407916000"
+          }
+        }
+      }
+    }
+  },
+  "raw_sha256": {
+    "report.json": "978a693b758ca85f80227875ebb4bdfbd95619d7ab35d4f6cbb571801a041271",
+    "bot-schedule.json": "7786fa11819debf38aa65db7f53e9caec5e7d8fc59e2d79e235f6b361ff0f788",
+    "worker-ticks.jsonl": "f73c35995e9ca1a8adb43c9809204dd5fbb1a0e00f88da20e3a2700953d20522",
+    "resource-samples.jsonl": "dbc660efd4e64aa131c661287a331634fe46d8e39e72bcc88c32416ac70d9e3e",
+    "etcd-capacity-0.log": "0bb83ccbaf4747669eda9715ed0e98da347d8fa9c4ded3625cc0162d3a491220"
+  }
+}

@@ -2783,3 +2783,17 @@
 | Known Limitations | 完整窗口各组只有一轮，Leader 不同。gRPC Worker 与 Bot 为独立锁定产物。 |
 | Risks | 物理压缩与供给阶段尾延迟重叠。 |
 | Next Phase | 保留同一构建与供给，验证 5 ms 压缩批次间隔。 |
+
+
+### Phase 9 · 缩短物理压缩批次间隔
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 用相同 gRPC Worker、原 Mac Bot 和同步 H/I 布局对照 10 ms 与 5 ms。 |
+| Code Changes | 研究夹具显式向三个 etcd 成员传递 5 ms 并复核实际命令。 |
+| Architecture Decisions | 保留同步 WAL、30 秒历史及 1,500 项压缩批量。 |
+| Test Results | 330 项工具测试及实机冒烟通过。正式试验的节拍门槛通过，供给和时隙未通过。 |
+| Benchmark Results | 119/120 轮，27 轮超时隙，一次观察帧截止，最低 18.539270 Hz。数据已用两种方式验证。 [正式结果](../benchmark/phase-9-native-split-compaction-5ms.json) |
+| Known Limitations | 两组各一轮，Leader 不同。 |
+| Risks | 更短后台作业耗时与更高前台事务尾延迟同现。 |
+| Next Phase | 恢复 10 ms，仅验证守卫路由缓存变更。 |

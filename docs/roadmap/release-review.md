@@ -18,6 +18,8 @@ Windows 原生 NTFS 通过三投票硬重启恢复及 100,000 实体 MMO 十分�
 
 同一存储布局和发压构建改用 Worker 原生 gRPC KV 后，扩展档完成 120/120 轮，输入和观察各 1,200,000 次，应用、采样和 Tick 错误为零。最慢 Worker 为 19.042004 Hz。11 轮超时隙，最大启动延迟 822.817625 ms，严格验收仍未通过。所有超时段的首轮都始于后台压缩。数据已用两种方式验证。 [双机原生 gRPC](../benchmark/phase-9-native-split-mac-six-h-wal-native-kv-10k.json)
 
+gRPC 的 5 ms 压缩间隔组完成 119/120 轮，27 轮超时隙，最后一轮观察截止。最慢 Worker 为 18.539270 Hz。最后完整压缩缩短，窗口的供给和时隙门槛仍失败。数据已用两种方式验证。 [压缩间隔对照](../benchmark/phase-9-native-split-compaction-5ms.json)
+
 容器故障域的三组轮换严格通过。每次均从两个存活投票成员独立核对已确认回执和新写入。任意物理宿主退出后的持续写入验收需要第三个独立存储投票故障域。 [容器三组证据](../benchmark/phase-9-container-host-loss.md)
 
 同一 MMO 构建在普通卷的 150 ms 后端提交间隔组完成 74/120 轮，最慢 Worker 为 8.176813 Hz，记录 5 次 Tick 失败和 31 轮超时隙。第 8–10 分钟 Leader 后端提交 P99 落入 256–512 ms 桶。两组各运行一次，Leader 不同。发布保留默认间隔。 [提交间隔对照](../benchmark/phase-9-composed-mmo-slg.md#同一-mmo-构建的后端提交间隔对照)

@@ -3,6 +3,7 @@ from contextlib import ExitStack
 from copy import deepcopy
 from io import StringIO
 import json
+import os
 from pathlib import Path, PureWindowsPath
 import struct
 import subprocess
@@ -123,6 +124,29 @@ class SplitLaunchTest(unittest.TestCase):
         self.assertEqual(mailbox.receive("launched")["sha256"], "f" * 64)
         with self.assertRaises(RuntimeError):
             mailbox.receive("before", timeout=1)
+
+    def test_launch_carries_the_effective_windows_limit_without_relaxing_it(self):
+        data = b'{}'
+        digest = split.file_digest(data)
+        mailbox = SimpleNamespace(receive=lambda kind, **ignored: {"sha256": digest})
+        with TemporaryDirectory() as directory:
+            config = Path(directory) / "mesh.json"
+            config.write_bytes(data)
+            for override, environment in ((None, "4"), (4, "8")):
+                output = StringIO()
+                group = split.WindowsWorkers(test_ports(), mailbox, output)
+                with patch.dict(os.environ, {"GOMAXPROCS": environment}, clear=True):
+                    group.launch_external(config, override)
+                message = json.loads(output.getvalue().removeprefix(split.FRAME))
+                self.assertIs(type(message["gomaxprocs"]), int)
+                self.assertEqual(message["gomaxprocs"], 4)
+                self.assertEqual(message["sha256"], digest)
+            for override, environment in ((None, {}), (None, {"GOMAXPROCS": "8"}), (8, {"GOMAXPROCS": "4"})):
+                output = StringIO()
+                group = split.WindowsWorkers(test_ports(), mailbox, output)
+                with patch.dict(os.environ, environment, clear=True), self.assertRaisesRegex(ValueError, "GOMAXPROCS=4"):
+                    group.launch_external(config, override)
+                self.assertEqual(output.getvalue(), "")
 
     def test_worker_liveness_short_circuits_waiting_bot(self):
         class Child:

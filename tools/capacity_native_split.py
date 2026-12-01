@@ -258,9 +258,12 @@ class WindowsWorkers:
         return ForwardedWorker(self.mailbox), False
 
     def launch_external(self, config, gomaxprocs):
+        effective_limit = str(gomaxprocs) if gomaxprocs is not None else os.environ.get("GOMAXPROCS")
+        if effective_limit != "4":
+            raise ValueError("Windows Workers do not use the fixed GOMAXPROCS=4 limit")
         data = config.read_bytes()
         self.config_sha = file_digest(data)
-        send(self.output, kind="launch", config=b64encode(data).decode(), sha256=self.config_sha, gomaxprocs=gomaxprocs)
+        send(self.output, kind="launch", config=b64encode(data).decode(), sha256=self.config_sha, gomaxprocs=int(effective_limit))
         if self.mailbox.receive("launched", timeout=60).get("sha256") != self.config_sha:
             raise ValueError("remote Worker launch used different mesh configuration")
 
@@ -326,7 +329,8 @@ class MacWorkers:
     def launch(self, message):
         data = b64decode(message["config"], validate=True)
         self.config_sha = file_digest(data)
-        if self.config_sha != message["sha256"] or message["gomaxprocs"] != 4:
+        limit = message["gomaxprocs"]
+        if self.config_sha != message["sha256"] or type(limit) is not int or limit != 4:
             raise ValueError("Mac Worker launch does not match the fixed capacity configuration")
         settings = json.loads(data)
         if settings["store_endpoints"] != ["http://" + self.ports.store(i) for i in range(MEMBERS)] or [
@@ -340,7 +344,7 @@ class MacWorkers:
             command = capacity.worker_command(str(self.binary), self.config, i, address, ops,
                                               ",".join(settings["store_endpoints"]))
             worker = self.services.enter_context(capacity.process(command, self.output / f"mac-worker-{i}.log",
-                                                                 **capacity.role_env_options(message["gomaxprocs"])))
+                                                                 **capacity.role_env_options(limit)))
             self.workers[i] = worker
             checks.append((worker, "http://" + address + "/readyz"))
         capacity.wait_ready(checks)

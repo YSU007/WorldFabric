@@ -53,6 +53,10 @@ func (n *Node) WriteMetrics(out io.Writer) {
 			time.Duration(c.eventPoll.lag.Load()).Seconds())
 	}
 	if n.store != nil {
+		if n.config.StickyFullQueryPeerFanout {
+			fmt.Fprintf(out, "# HELP dwe_world_full_query_peer_fanout Maximum concurrent suppliers for a full-world durable sticky query page.\n# TYPE dwe_world_full_query_peer_fanout gauge\ndwe_world_full_query_peer_fanout %d\n", fullQueryPeerFanout)
+			fmt.Fprintf(out, "# HELP dwe_world_full_query_supplier_pairs_total Pairs of suppliers started by full-world durable sticky query pages.\n# TYPE dwe_world_full_query_supplier_pairs_total counter\ndwe_world_full_query_supplier_pairs_total %d\n", c.fullQuerySupplierPairs.Load())
+		}
 		fmt.Fprintf(out, "# HELP dwe_world_durable_tick_job_parallelism Maximum concurrent slow jobs in a durable tick.\n# TYPE dwe_world_durable_tick_job_parallelism gauge\ndwe_world_durable_tick_job_parallelism %d\n", n.durableTickParallelism())
 		fmt.Fprintf(out, "# HELP dwe_world_durable_motion_batch_size Maximum entities per durable same-cell motion batch.\n# TYPE dwe_world_durable_motion_batch_size gauge\ndwe_world_durable_motion_batch_size %d\n", n.config.MotionBatchSize())
 		c.writeMotionLockWaitMetrics(out)

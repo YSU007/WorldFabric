@@ -294,7 +294,7 @@ func (n *Node) observationHandlers(mux *http.ServeMux) {
 			return
 		}
 		n.serveObservation(w, r, queryObservation, req.PageCursor, func(ctx context.Context, version uint64) (observation, error) {
-			views, err := n.Query(ctx, req.Bounds)
+			views, err := n.queryRegionsWithFanout(ctx, mesh.ReplicaRequest{Bounds: req.Bounds}, nil, true)
 			if err != nil {
 				return observation{}, err
 			}

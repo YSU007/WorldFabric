@@ -28,6 +28,10 @@ func (n *Node) querySelected(ctx context.Context, selection mesh.ReplicaRequest)
 }
 
 func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, observed *meshreplica.Observation) ([]entity.View, error) {
+	return n.queryRegionsWithFanout(ctx, selection, observed, false)
+}
+
+func (n *Node) queryRegionsWithFanout(ctx context.Context, selection mesh.ReplicaRequest, observed *meshreplica.Observation, fullPage bool) ([]entity.View, error) {
 	n.load.inflight.Add(1)
 	defer n.load.inflight.Add(-1)
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -39,6 +43,9 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 	if err != nil {
 		return nil, err
 	}
+	fanout := fullPage && n.config.StickyFullQueryPeerFanout && n.store != nil &&
+		top.value.StickyOwnership && observed == nil && selection.Bounds == top.value.Bounds &&
+		selection.GlobalKind == "" && len(selection.Regions) == 0 && selection.ChunkCoverage == nil
 	bounds := selection.Bounds
 	if selection.GlobalKind != "" {
 		// A route may still be anchored at any authoritative Cell.
@@ -87,7 +94,8 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 			byID[replica.View.ID] = replica
 		}
 	}
-	for _, cell := range candidates {
+	for i := 0; i < len(candidates); i++ {
+		cell := candidates[i]
 		owner := top.byCell[cell].Node
 		if owner == n.member.Node {
 			if n.store != nil {
@@ -116,60 +124,26 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 				return nil, err
 			}
 		}
-		peer, ok := members[owner]
-		if !ok || peer.Cell != cell {
-			return nil, fmt.Errorf("%w: cell %s", ErrPeerUnavailable, cell)
-		}
-		regionSource := replicaRegionSource(top, peer, leaseSupplier)
-		if leaseSupplier && n.boundaryGhosts != nil {
-			if strip, ok := n.boundaryGhosts.read(peer, top.byCell[cell].Bounds, regionSource, selection); ok {
-				for _, replica := range strip {
-					merge(replica)
-				}
-				n.boundaryGhosts.hits.Add(1)
-				continue
+		var first, second []ghost.Replica
+		if fanout && i+1 < len(candidates) && top.byCell[candidates[i+1]].Node != n.member.Node {
+			// The pair shares an immutable directory and anonymous selection.
+			peers := members
+			pull := func(ctx context.Context, cell foundation.CellID) ([]ghost.Replica, error) {
+				return n.querySupplier(ctx, top, peers, cell, selection, false, nil)
 			}
-		}
-		fetch := func(ctx context.Context, leaseID string, validUntil int64, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
-			request.TopologyVersion = top.value.Version
-			var frame mesh.ReplicaFrame
-			var err error
-			if leaseID == "" {
-				frame, err = n.remoteReplicaFrame(ctx, peer, request)
-			} else {
-				frame, err = n.remoteLeasedReplicaFrame(ctx, peer, regionSource, leaseID, validUntil, request)
-			}
-			if err != nil {
-				return mesh.ReplicaFrame{}, err
-			}
-			return checkReplicaSource(peer, frame)
-		}
-		var replicas []ghost.Replica
-		if observed == nil {
-			replicas, err = n.cache.PullSelected(ctx, regionSource.Key, selection, func(ctx context.Context, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
-				return fetch(ctx, "", 0, request)
-			})
+			n.load.fullQuerySupplierPairs.Add(1)
+			first, second, err = querySupplierPair(ctx, cell, candidates[i+1], pull)
+			i++
 		} else {
-			replicas, err = observed.PullSelected(ctx, regionSource, selection, fetch)
+			first, err = n.querySupplier(ctx, top, members, cell, selection, leaseSupplier, observed)
 		}
 		if err != nil {
-			if errors.Is(err, meshreplica.ErrObservationLimit) || errors.Is(err, meshreplica.ErrObservationStale) {
-				return nil, err
-			}
-			var status *mesh.HTTPError
-			if (selection.GlobalKind != "" || len(selection.Regions) > 0 || selection.ChunkCoverage != nil) && errors.As(err, &status) &&
-				status.Status == http.StatusBadRequest && status.Code == "invalid_request" {
-				// A legacy peer rejects the optional selector. The profile
-				// can repeat the original full observation in legacy mode.
-				return nil, &mesh.HTTPError{
-					Status: http.StatusNotImplemented, Code: mesh.CandidateUnsupported,
-					Message: "an active cell uses the legacy replica protocol",
-				}
-			}
-			return nil, fmt.Errorf("%w: cell %s: %w", ErrPeerUnavailable, cell, err)
+			return nil, err
 		}
-		for _, replica := range replicas {
-			merge(replica)
+		for _, group := range [2][]ghost.Replica{first, second} {
+			for _, replica := range group {
+				merge(replica)
+			}
 		}
 	}
 	// A cached peer frame or local projection can outlive the routing
@@ -195,6 +169,90 @@ func (n *Node) queryRegions(ctx context.Context, selection mesh.ReplicaRequest, 
 	slices.SortFunc(results, func(a, b entity.View) int { return cmp.Compare(a.ID, b.ID) })
 	n.load.aoiPairs.Store(int64(len(results)))
 	return results, nil
+}
+
+const fullQueryPeerFanout = 2
+
+// The first candidate's error takes precedence even if the second supplier
+// finishes first. Cancellation drains the owned goroutine before returning.
+func querySupplierPair(ctx context.Context, first, second foundation.CellID,
+	pull func(context.Context, foundation.CellID) ([]ghost.Replica, error),
+) ([]ghost.Replica, []ghost.Replica, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	type result struct {
+		replicas []ghost.Replica
+		err      error
+	}
+	tail := make(chan result, 1)
+	go func() {
+		replicas, err := pull(ctx, second)
+		tail <- result{replicas, err}
+	}()
+	replicas, err := pull(ctx, first)
+	if err != nil {
+		cancel()
+		<-tail
+		return nil, nil, err
+	}
+	last := <-tail
+	return replicas, last.replicas, last.err
+}
+
+func (n *Node) querySupplier(ctx context.Context, top *meshTopology, members map[foundation.NodeID]mesh.Member,
+	cell foundation.CellID, selection mesh.ReplicaRequest, leaseSupplier bool, observed *meshreplica.Observation,
+) ([]ghost.Replica, error) {
+	peer, ok := members[top.byCell[cell].Node]
+	if !ok || peer.Cell != cell {
+		return nil, fmt.Errorf("%w: cell %s", ErrPeerUnavailable, cell)
+	}
+	regionSource := replicaRegionSource(top, peer, leaseSupplier)
+	if leaseSupplier && n.boundaryGhosts != nil {
+		if strip, ok := n.boundaryGhosts.read(peer, top.byCell[cell].Bounds, regionSource, selection); ok {
+			n.boundaryGhosts.hits.Add(1)
+			return strip, nil
+		}
+	}
+	fetch := func(ctx context.Context, leaseID string, validUntil int64, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
+		request.TopologyVersion = top.value.Version
+		var frame mesh.ReplicaFrame
+		var err error
+		if leaseID == "" {
+			frame, err = n.remoteReplicaFrame(ctx, peer, request)
+		} else {
+			frame, err = n.remoteLeasedReplicaFrame(ctx, peer, regionSource, leaseID, validUntil, request)
+		}
+		if err != nil {
+			return mesh.ReplicaFrame{}, err
+		}
+		return checkReplicaSource(peer, frame)
+	}
+	var replicas []ghost.Replica
+	var err error
+	if observed == nil {
+		replicas, err = n.cache.PullSelected(ctx, regionSource.Key, selection, func(ctx context.Context, request mesh.ReplicaRequest) (mesh.ReplicaFrame, error) {
+			return fetch(ctx, "", 0, request)
+		})
+	} else {
+		replicas, err = observed.PullSelected(ctx, regionSource, selection, fetch)
+	}
+	if err != nil {
+		if errors.Is(err, meshreplica.ErrObservationLimit) || errors.Is(err, meshreplica.ErrObservationStale) {
+			return nil, err
+		}
+		var status *mesh.HTTPError
+		if (selection.GlobalKind != "" || len(selection.Regions) > 0 || selection.ChunkCoverage != nil) && errors.As(err, &status) &&
+			status.Status == http.StatusBadRequest && status.Code == "invalid_request" {
+			// A legacy peer rejects the optional selector. The profile
+			// can repeat the original full observation in legacy mode.
+			return nil, &mesh.HTTPError{
+				Status: http.StatusNotImplemented, Code: mesh.CandidateUnsupported,
+				Message: "an active cell uses the legacy replica protocol",
+			}
+		}
+		return nil, fmt.Errorf("%w: cell %s: %w", ErrPeerUnavailable, cell, err)
+	}
+	return replicas, nil
 }
 
 func replicaRegionSource(top *meshTopology, peer mesh.Member, leased bool) meshreplica.RegionSource {

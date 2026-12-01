@@ -46,6 +46,8 @@ type loadCounters struct {
 	peerCalls  sync.Map // foundation.CellID to *atomic.Uint64
 	entities   atomic.Pointer[entityCosts]
 
+	fullQuerySupplierPairs atomic.Uint64
+
 	mu       sync.Mutex
 	previous loadSample
 }

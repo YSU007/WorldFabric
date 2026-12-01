@@ -100,6 +100,9 @@ type Config struct {
 	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
 
+	// StickyFullQueryPeerFanout reads full-world public query pages from two suppliers at once.
+	StickyFullQueryPeerFanout bool `json:"sticky_full_query_peer_fanout,omitempty"`
+
 	EventTimerWorkCache       bool `json:"event_timer_work_cache,omitempty"`
 	EventSettledWorkCache     bool `json:"event_settled_work_cache,omitempty"`
 	EventDeadlineWorkIndex    bool `json:"event_deadline_work_index,omitempty"`
@@ -255,6 +258,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	if c.WorkerTickCatchup && (len(c.StoreEndpoints) == 0 || c.SimulationMode == simulation.EventDriven ||
 		c.HybridEventInterval != 0 || c.HybridCoalesceDue || c.EventDeadlineWorkIndex) {
 		return nil, errors.New("worker_tick_catchup requires a single durable motion Tick cadence")
+	}
+	if c.StickyFullQueryPeerFanout && !c.DurableStickyOwnership {
+		return nil, errors.New("sticky_full_query_peer_fanout requires durable_sticky_ownership")
 	}
 	if c.StickyMotionPages {
 		switch {

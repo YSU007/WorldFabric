@@ -79,7 +79,7 @@ class SplitLaunchTest(unittest.TestCase):
         root = PureWindowsPath(r"C:\Temp\dwe-fixture")
         _, old = windows.plan("formal-10k", root, worker_group=True)
         _, trial = windows.plan("formal-10k", root, worker_group=True, persistent_samplers=True)
-        self.assertEqual(trial, {**old, "argv": old["argv"] + ["--persistent-samplers"]})
+        self.assertEqual(trial, {**old, "argv": old["argv"] + ["--persistent-samplers"], "persistent_samplers": True})
         with self.assertRaisesRegex(ValueError, "explicit two-host fixture"):
             windows.plan("formal-10k", root, persistent_samplers=True)
 

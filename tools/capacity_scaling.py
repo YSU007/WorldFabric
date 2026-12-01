@@ -227,6 +227,18 @@ def check_compaction_offer(arm, layout):
         raise ValueError("invalid etcd compaction batch manifest")
     expected = etcd_compaction.tuning(batch_limit=configured.get("batch_limit"))
     argv = arm["argv"]
+    sampler_flag = "--persistent-samplers"
+    samplers = arm.get("persistent_samplers", False)
+    if samplers is True:
+        if argv[-1:] != [sampler_flag]:
+            raise ValueError("persistent sampler flag differs from the declared fixed offer")
+        # Native capacity appends this declared flag after the compaction pair.
+        # The original argv is still compared verbatim against the saved command.
+        argv = argv[:-1]
+    elif samplers is not False:
+        raise ValueError("invalid persistent sampler declaration")
+    if any(arg.split("=", 1)[0] == sampler_flag for arg in argv):
+        raise ValueError("undeclared or duplicate persistent sampler flag")
     options = etcd_compaction.capacity_args(expected)
     base = argv[:-len(options)] if options else argv
     if configured != expected or (options and argv[-len(options):] != options) or etcd_compaction.has_capacity_args(base):

@@ -93,6 +93,7 @@ def plan(mode, output, *, worker_group=False, persistent_samplers=False):
     if persistent_samplers:
         wal.require(worker_group, "persistent native samplers require the explicit two-host fixture")
         argv.append("--persistent-samplers")
+        arm["persistent_samplers"] = True
     argv[argv.index("--output") + 1] = str(output / name / "capacity")
     argv[argv.index("--etcd-wal-root") + 1] = str(output / name / "wal-root")
     return name, arm

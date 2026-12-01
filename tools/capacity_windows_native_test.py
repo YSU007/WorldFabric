@@ -83,6 +83,51 @@ class WindowsNativeCapacityTest(unittest.TestCase):
                 self.assertIs(run_case.call_args.kwargs["on_etcd_ready"], inspector)
                 self.assertEqual(run_case.call_args.kwargs.get("etcd_backend_root"), backend.resolve() if split else None)
 
+    def test_formal_verify_arm_composes_sampler_selection_and_compaction(self):
+        name, arm = native.plan("formal-10k", ROOT, worker_group=True, persistent_samplers=True)
+        argv = arm["argv"]
+        flag = "--persistent-samplers"
+        self.assertEqual(argv[-3:], ["--etcd-compaction-batch-limit", "1500", flag])
+        retention, quota = native.scaling.RETENTION, native.scaling.QUOTA_BYTES
+        voters = [{"name": f"capacity-{i}"} for i in range(3)]
+        layout = {"configured_members": voters, "compaction_tuning": {"batch_limit": 1500},
+                  "auto_compaction": {"mode": "periodic", "retention_seconds": retention},
+                  "quota_backend_bytes": quota}
+        startup = {"msg": "starting an etcd server", "auto-compaction-mode": "periodic",
+                   "auto-compaction-retention": f"{retention}s", "auto-compaction-interval": f"{retention}s",
+                   "quota-backend-bytes": quota}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / name
+            case = output / "capacity" / "mmo-8"
+            case.mkdir(parents=True)
+            for path, value in ((output / "command.json", argv), (case / "report.json", {}),
+                                (case / "bot-schedule.json", {}), (case / "etcd-layout.json", layout)):
+                native.write(path, value)
+            for voter in voters:
+                path = case / f"etcd-{voter['name']}.log"
+                path.write_text(json.dumps(startup) + "\n")
+
+            def check_launch(_output, captured, expected, *_other):
+                self.assertEqual(captured, argv)
+                self.assertEqual(expected, argv)
+                raise ValueError("reached native storage")
+
+            def verify_arm(candidate):
+                return native.scaling.verify_arm(root, name, candidate, {}, wal, native.schedules,
+                                                 native_storage=check_launch, native_path=PureWindowsPath)
+
+            with patch.object(wal, "check_cluster", return_value={"members": voters}) as cluster:
+                with self.assertRaisesRegex(ValueError, "reached native storage"):
+                    verify_arm(arm)
+                for invalid in (argv[:-1], [flag, *argv[:-1]], [*argv[:-1], flag, flag],
+                                [*argv[:-1], f"{flag}=true", flag]):
+                    with self.assertRaisesRegex(ValueError, "persistent sampler flag"):
+                        verify_arm({**arm, "argv": invalid})
+                with self.assertRaisesRegex(ValueError, "undeclared or duplicate"):
+                    verify_arm({key: value for key, value in arm.items() if key != "persistent_samplers"})
+                cluster.assert_called_once()
+
     def test_formal_10k_evidence_cannot_use_the_original_offer(self):
         name, prior = native.plan("formal", ROOT)
         _, expected = native.plan("formal-10k", ROOT)

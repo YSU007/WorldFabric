@@ -2402,3 +2402,18 @@
 | Next Phase | 对照压缩批次间隔和运动页无损编码 |
 
 [容量实测](../benchmark/phase-9-durable-mmo-100k.md#同一构建的-2000-压缩批次对照)
+
+## Phase 9 十万实体 MMO 的压缩批间隔对照
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 同构建验证 1,500 批、15 ms 批间隔 |
+| Code Changes | 同构建参数及哈希检查工具，提交 `9b1e013` |
+| Architecture Decisions | 在投票成员保留同步写入和 30 秒 MVCC 历史 |
+| Test Results | 工具测试、三投票成员原始启动参数和控制组复核通过 |
+| Benchmark Results | 120/120，输入和观察各 600,000 次，应用和 Tick 零错误。两轮超时，最慢 16.902932 Hz。已用两种方式验证 |
+| Known Limitations | 三个 Worker 低于 18 Hz，启动延迟超过 250 ms |
+| Risks | 长窗口仍出现存储尾延迟 |
+| Next Phase | 回到 10 ms，复测有界观察供应者并行 |
+
+[容量实测](../benchmark/phase-9-durable-mmo-100k.md#同一构建的-15-ms-批间隔对照)

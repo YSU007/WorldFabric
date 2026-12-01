@@ -319,3 +319,13 @@ V3 研究构建 `3349c7d` 使用独立的固定、备用命名空间布局标记
 ## V4 窄列无损编码实验
 
 保留完整围栏和浮点数位模式。已有两组聚集页缩小 0.68%–0.79%，编码耗时升高 3.79%–4.67%。数据已用两种方式验证。V4 保留为编解码研究，持久运行路径仍使用 V3。 [微基准、原始记录和复现](phase-9-packed-motion-v4-research.md)
+
+## 同一构建的 15 ms 批间隔对照
+
+使用 `research/durable-mmo-compaction-sleep` 的驱动 `9b1e013`，`--source` 仍指向干净的 `d2bcfd8`。压缩批大小 1,500，批之间显式暂停 15 ms。etcd 3.7.1 默认暂停 10 ms，在每批释放事务锁并强制提交之后等待。验证器独立复核了运行时、负载驱动、etcd 二进制哈希、候选实际启动参数和控制组矩阵。三个投票成员、同步写入和 30 秒 MVCC 保留一致。 [etcd 默认值](https://github.com/etcd-io/etcd/blob/v3.7.1/server/storage/mvcc/kvstore.go#L39-L84) · [批压缩流程](https://github.com/etcd-io/etcd/blob/v3.7.1/server/storage/mvcc/kvstore_compaction.go#L38-L89)
+
+| 正式轮次 | 输入及错误 | 观察及错误 | 完整共享帧 | 最慢 Worker | 验收 |
+|---:|---:|---:|---:|---:|---|
+| 120/120 | 600,000 次，零错误 | 600,000 次，零错误 | 120 次，零错误 | 16.902932 Hz | 未通过 |
+
+建档和发现共耗时 589.522202187 秒，无错误。三个 Worker 低于 18 Hz，Tick 失败为零。第 114 和 116 轮超时隙，最大起始延迟 345.121544 ms。两组各运行一次。15 ms 组的 Leader 为 capacity-2，10 ms 组为 capacity-1。数据已用两种方式验证。后续回到默认 10 ms。 [正式窗口和独立参数核对](phase-9-durable-mmo-100k.json)

@@ -46158,5 +46158,3991 @@
         "observe_seconds": "1.514743954"
       }
     ]
+  },
+  "guarded_v3_round_tail_batch1500_sleep15_600s": {
+    "plan": {
+      "fixture": "single-linux-host-ordinary-volume",
+      "arms": {
+        "mmo-20hz-8": {
+          "profile": "mmo",
+          "tick_hz": 20,
+          "workers": 8,
+          "duration_seconds": 600,
+          "round_seconds": 5,
+          "argv": [
+            "--output",
+            "/evidence/capacity",
+            "--scenarios",
+            "mmo",
+            "--workers",
+            "8",
+            "--etcd-members",
+            "3",
+            "--etcd-wal-root",
+            "/bench-wal",
+            "--entities",
+            "100000",
+            "--observers",
+            "5000",
+            "--movers",
+            "5000",
+            "--duration",
+            "600s",
+            "--round-interval",
+            "5s",
+            "--max-bot-start-lag-ms",
+            "250",
+            "--batch-aoi",
+            "--revisioned-work-index",
+            "--durable-tick-parallelism",
+            "8",
+            "--world-size",
+            "4096",
+            "--chunk-size",
+            "16",
+            "--tick-hz",
+            "20",
+            "--tick-sample-ms",
+            "250",
+            "--min-worker-tick-hz",
+            "18",
+            "--seed",
+            "42",
+            "--timeout",
+            "3000",
+            "--mmo-distribution",
+            "walk",
+            "--parallelism",
+            "256",
+            "--aoi-limit",
+            "512",
+            "--durable-motion-batch-size",
+            "94",
+            "--etcd-sample-ms",
+            "2000",
+            "--etcd-retention-seconds",
+            "30",
+            "--etcd-quota-backend-bytes",
+            "6442450944",
+            "--etcd-leader-read-preference",
+            "--durable-motion-ack-velocity",
+            "--durable-sticky-ownership",
+            "--sticky-motion-marker-delta",
+            "--compare-motion-pages",
+            "--sticky-motion-pages",
+            "--sticky-motion-base-hints",
+            "--sticky-motion-page-guards",
+            "--sticky-motion-page-wire-v2",
+            "--sticky-motion-guard-reuse",
+            "--sticky-motion-guard-reuse-rebase",
+            "--sticky-motion-tick-velocity",
+            "--sticky-motion-guarded-route-hint",
+            "--process-sample-ms",
+            "2000",
+            "--worker-tick-catchup",
+            "--etcd-leader-write-preference",
+            "--sticky-motion-marker-watch",
+            "--sticky-motion-large-page-guard-batch",
+            "--durable-sparse-projection",
+            "--sticky-motion-wide-pages",
+            "--sticky-motion-tick-velocity-limit",
+            "28",
+            "--sticky-motion-guarded-stop-batch",
+            "--sticky-motion-guarded-overlay-prune",
+            "--sticky-motion-guarded-velocity-precheck",
+            "--sticky-motion-guarded-velocity-plan-reuse",
+            "--sticky-motion-cold-velocity-batch",
+            "--sticky-motion-ack-roster-stamp",
+            "--sticky-motion-sharded-cold-roster",
+            "--sticky-motion-cold-guard-rebase",
+            "--sticky-motion-roster-watch-floor",
+            "--sticky-motion-roster-stamp",
+            "--sticky-motion-compact-velocity-receipts",
+            "--sticky-motion-lossless-pages",
+            "--sticky-motion-scalar-cold-inventory",
+            "--work-cache-rows",
+            "16384",
+            "--etcd-compaction-batch-limit",
+            "1500",
+            "--etcd-compaction-sleep-ms",
+            "15"
+          ],
+          "compaction_tuning": {
+            "batch_limit": 1500,
+            "sleep_ms": 15
+          }
+        }
+      },
+      "capacity_tool_overlay": {
+        "path": "tools/capacity.py",
+        "source_sha256": "820fd851e3dd330b7c44e267c1858bc1fe31bee585f11e375639f0a4acc1e124",
+        "sha256": "00b731fba57537dffce3552709f592fd9b5aa3f36f25051d47ebfd4ced692f8b"
+      }
+    },
+    "formal": {
+      "build": {
+        "commit": "d2bcfd8da9af986260d56f5089d8311d05d150ba",
+        "sha256": {
+          "worldd": "ce90247e50406d8cec4cb115e255c69b9b6d0deb1ac499185d03c1e430091c79",
+          "bot": "3d5074e3dd1217e0fd951649defb827fe562b0de66e4a606251812b3a510f856",
+          "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d"
+        },
+        "gomaxprocs": 4,
+        "fixture_goarch": "arm64",
+        "versions": {
+          "go": "go version go1.27.1 darwin/arm64",
+          "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104"
+        },
+        "images": {
+          "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e",
+          "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+          "ids": {
+            "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700",
+            "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd"
+          }
+        },
+        "capacity_tool_overlay": {
+          "path": "tools/capacity.py",
+          "source_sha256": "820fd851e3dd330b7c44e267c1858bc1fe31bee585f11e375639f0a4acc1e124",
+          "sha256": "00b731fba57537dffce3552709f592fd9b5aa3f36f25051d47ebfd4ced692f8b"
+        }
+      },
+      "gate_passed": false,
+      "gate_issues": [
+        "2 of 120 rounds overran their assigned slots",
+        "maximum start lag 345121544 ns exceeds 250 ms",
+        "node-0 failed the local cadence gate",
+        "node-1 failed the local cadence gate",
+        "node-7 failed the local cadence gate",
+        "capacity driver reported a failed gate or a nonzero exit"
+      ],
+      "schedule": {
+        "round_interval_ns": 5000000000,
+        "duration_requested_ns": 600000000000,
+        "rounds_requested": 120,
+        "rounds_completed": 120,
+        "started": 120,
+        "missed": 0,
+        "interrupted": 0,
+        "overran_slot": 2,
+        "max_start_lag_ns": 345121544,
+        "max_allowed_start_lag_ms": 250,
+        "failures": [
+          "2 of 120 rounds overran their assigned slots",
+          "maximum start lag 345121544 ns exceeds 250 ms"
+        ],
+        "expected_input_attempts": 600000,
+        "input_attempts": 600000
+      },
+      "workers": {
+        "node-0": {
+          "attempts": 10235,
+          "failures": 0,
+          "covered_ns": 599774346964,
+          "success_hz": "17.06475118819033292661790349",
+          "measurements": {
+            "work_tick_marker_delta": {
+              "attempted_reads": 8,
+              "proved_reads": 8,
+              "fallback_reads": 0,
+              "changed_rows": 8,
+              "full_rows": 0,
+              "departure_checks": 0,
+              "departures_proved_absent": 0
+            },
+            "work_tick_marker_watch": {
+              "attempted_reads": 18,
+              "proved_reads": 10,
+              "fallback_reads": 8,
+              "events": 2409,
+              "deletes": 0
+            },
+            "work_tick_roster_watch_floor": {
+              "attempt": 18,
+              "proof": 10,
+              "retained_behind": 10,
+              "ahead": 0,
+              "fallback": 8
+            },
+            "work_tick_roster_ack": {
+              "cache_publish_miss": 0,
+              "cold_attempt": 1926,
+              "cold_budget_skip": 0,
+              "cold_compare_miss": 0,
+              "cold_confirmed": 1926,
+              "cold_unknown": 0,
+              "publish": 3500,
+              "publish_miss": 0,
+              "stop_attempt": 2471,
+              "stop_budget_skip": 0,
+              "stop_compare_miss": 0,
+              "stop_confirmed": 2470,
+              "stop_unknown": 0
+            },
+            "work_tick_roster_stamp": {
+              "attempt": 10236,
+              "proof": 10218,
+              "miss": 18
+            },
+            "work_tick_roster_cold_shards": {
+              "shards_shared": 1304350,
+              "rows_copied": 616106
+            },
+            "work_tick_items": {
+              "marker_rows": 128144484,
+              "canonical_requests": 2812,
+              "canonical_requested_keys": 181560,
+              "canonical_values": 181560,
+              "canonical_settled_stationary_rows": 0
+            },
+            "motion_page_guard_batches": {
+              "attempted": 10236,
+              "applied": 10235,
+              "fallback": 0
+            },
+            "motion_batches": {
+              "acknowledged": 10235,
+              "rows_acknowledged": 6363887,
+              "splits": 0,
+              "unknown": 0
+            },
+            "motion_tick_velocity": {
+              "queued": 76805,
+              "committed": 76806,
+              "fallback": 29,
+              "unknown": 0
+            },
+            "motion_cold_velocity": {
+              "attempts": 1926,
+              "inputs": 3581
+            },
+            "motion_guard_batch_opt": {
+              "stops_committed": 3059,
+              "inputs_released": 29,
+              "inputs_planned": 73225,
+              "overlays_pruned": 75044,
+              "overlay_saved_bytes": 3000667
+            },
+            "compact_guard_reuse": {
+              "attempted_reads": 10236,
+              "reused_rows": 6190968,
+              "miss_rows": 176588,
+              "full_samples": 7750
+            },
+            "compact_guard_rebase": {
+              "rebased_rows": 1732199
+            },
+            "motion_lossless": {
+              "v3": 102271,
+              "v2_fallback": 0,
+              "encoded_bytes": 223026064,
+              "saved_bytes": 29418652
+            },
+            "worker_tick_catchup": {
+              "retained": 3481,
+              "skipped": 1759
+            },
+            "durable_tick_stages": {
+              "motion_batch": {
+                "count": 10235,
+                "mean_seconds": "0.02452963407855398143624816805"
+              },
+              "publish": {
+                "count": 10235,
+                "mean_seconds": "0.003704125794626282364435759648"
+              },
+              "sample": {
+                "count": 10236,
+                "mean_seconds": "0.01893338944812426729191090270"
+              },
+              "entity_jobs": {
+                "count": 10235,
+                "mean_seconds": "0.000001433145188080117244748412311"
+              }
+            },
+            "work_tick_sample": {
+              "marker_range": {
+                "count": 10236,
+                "mean_seconds": "0.01029841085433763188745603751"
+              },
+              "decode_merge": {
+                "count": 10236,
+                "mean_seconds": "0.004766785190894880812817506839"
+              },
+              "canonical_read": {
+                "count": 10236,
+                "mean_seconds": "0.003640265571805392731535756155"
+              },
+              "fused_read": {
+                "count": 0,
+                "mean_seconds": null
+              }
+            }
+          }
+        },
+        "node-1": {
+          "attempts": 10784,
+          "failures": 0,
+          "covered_ns": 599774593463,
+          "success_hz": "17.98008804897012240284548587",
+          "measurements": {
+            "work_tick_marker_delta": {
+              "attempted_reads": 10,
+              "proved_reads": 10,
+              "fallback_reads": 0,
+              "changed_rows": 10,
+              "full_rows": 0,
+              "departure_checks": 0,
+              "departures_proved_absent": 0
+            },
+            "work_tick_marker_watch": {
+              "attempted_reads": 10,
+              "proved_reads": 0,
+              "fallback_reads": 10,
+              "events": 0,
+              "deletes": 0
+            },
+            "work_tick_roster_watch_floor": {
+              "attempt": 10,
+              "proof": 0,
+              "retained_behind": 1,
+              "ahead": 0,
+              "fallback": 10
+            },
+            "work_tick_roster_ack": {
+              "cache_publish_miss": 0,
+              "cold_attempt": 730,
+              "cold_budget_skip": 0,
+              "cold_compare_miss": 0,
+              "cold_confirmed": 730,
+              "cold_unknown": 0,
+              "publish": 1400,
+              "publish_miss": 0,
+              "stop_attempt": 785,
+              "stop_budget_skip": 0,
+              "stop_compare_miss": 0,
+              "stop_confirmed": 785,
+              "stop_unknown": 0
+            },
+            "work_tick_roster_stamp": {
+              "attempt": 10783,
+              "proof": 10773,
+              "miss": 10
+            },
+            "work_tick_roster_cold_shards": {
+              "shards_shared": 1377587,
+              "rows_copied": 208907
+            },
+            "work_tick_items": {
+              "marker_rows": 136038328,
+              "canonical_requests": 815,
+              "canonical_requested_keys": 55612,
+              "canonical_values": 55612,
+              "canonical_settled_stationary_rows": 0
+            },
+            "motion_page_guard_batches": {
+              "attempted": 10783,
+              "applied": 10784,
+              "fallback": 0
+            },
+            "motion_batches": {
+              "acknowledged": 10784,
+              "rows_acknowledged": 6938844,
+              "splits": 0,
+              "unknown": 0
+            },
+            "motion_tick_velocity": {
+              "queued": 77733,
+              "committed": 77783,
+              "fallback": 13,
+              "unknown": 0
+            },
+            "motion_cold_velocity": {
+              "attempts": 730,
+              "inputs": 1387
+            },
+            "motion_guard_batch_opt": {
+              "stops_committed": 835,
+              "inputs_released": 13,
+              "inputs_planned": 76396,
+              "overlays_pruned": 76894,
+              "overlay_saved_bytes": 3073609
+            },
+            "compact_guard_reuse": {
+              "attempted_reads": 10783,
+              "reused_rows": 6885564,
+              "miss_rows": 54022,
+              "full_samples": 9988
+            },
+            "compact_guard_rebase": {
+              "rebased_rows": 4885291
+            },
+            "motion_lossless": {
+              "v3": 107747,
+              "v2_fallback": 0,
+              "encoded_bytes": 241011269,
+              "saved_bytes": 34356805
+            },
+            "worker_tick_catchup": {
+              "retained": 2767,
+              "skipped": 1211
+            },
+            "durable_tick_stages": {
+              "motion_batch": {
+                "count": 10784,
+                "mean_seconds": "0.02295370421828635014836795252"
+              },
+              "publish": {
+                "count": 10784,
+                "mean_seconds": "0.003809883939076409495548961424"
+              },
+              "sample": {
+                "count": 10783,
+                "mean_seconds": "0.01503617373115088565334322545"
+              },
+              "entity_jobs": {
+                "count": 10784,
+                "mean_seconds": "0.000001547639094955489614243323442"
+              }
+            },
+            "work_tick_sample": {
+              "marker_range": {
+                "count": 10783,
+                "mean_seconds": "0.009920707818974311416117963461"
+              },
+              "decode_merge": {
+                "count": 10783,
+                "mean_seconds": "0.003817425108411388296392469628"
+              },
+              "canonical_read": {
+                "count": 10783,
+                "mean_seconds": "0.001118733634239080033385885190"
+              },
+              "fused_read": {
+                "count": 0,
+                "mean_seconds": null
+              }
+            }
+          }
+        },
+        "node-2": {
+          "attempts": 10831,
+          "failures": 0,
+          "covered_ns": 599774829440,
+          "success_hz": "18.05844371647394486565134640",
+          "measurements": {
+            "work_tick_marker_delta": {
+              "attempted_reads": 3,
+              "proved_reads": 3,
+              "fallback_reads": 0,
+              "changed_rows": 3,
+              "full_rows": 0,
+              "departure_checks": 0,
+              "departures_proved_absent": 0
+            },
+            "work_tick_marker_watch": {
+              "attempted_reads": 4,
+              "proved_reads": 1,
+              "fallback_reads": 3,
+              "events": 1,
+              "deletes": 0
+            },
+            "work_tick_roster_watch_floor": {
+              "attempt": 4,
+              "proof": 1,
+              "retained_behind": 1,
+              "ahead": 0,
+              "fallback": 3
+            },
+            "work_tick_roster_ack": {
+              "cache_publish_miss": 0,
+              "cold_attempt": 671,
+              "cold_budget_skip": 0,
+              "cold_compare_miss": 0,
+              "cold_confirmed": 671,
+              "cold_unknown": 0,
+              "publish": 1267,
+              "publish_miss": 0,
+              "stop_attempt": 693,
+              "stop_budget_skip": 0,
+              "stop_compare_miss": 0,
+              "stop_confirmed": 693,
+              "stop_unknown": 0
+            },
+            "work_tick_roster_stamp": {
+              "attempt": 10832,
+              "proof": 10828,
+              "miss": 4
+            },
+            "work_tick_roster_cold_shards": {
+              "shards_shared": 1384722,
+              "rows_copied": 188667
+            },
+            "work_tick_items": {
+              "marker_rows": 135215856,
+              "canonical_requests": 715,
+              "canonical_requested_keys": 47953,
+              "canonical_values": 47953,
+              "canonical_settled_stationary_rows": 0
+            },
+            "motion_page_guard_batches": {
+              "attempted": 10832,
+              "applied": 10831,
+              "fallback": 0
+            },
+            "motion_batches": {
+              "acknowledged": 10831,
+              "rows_acknowledged": 6856029,
+              "splits": 0,
+              "unknown": 0
+            },
+            "motion_tick_velocity": {
+              "queued": 76429,
+              "committed": 76444,
+              "fallback": 4,
+              "unknown": 0
+            },
+            "motion_cold_velocity": {
+              "attempts": 671,
+              "inputs": 1253
+            },
+            "motion_guard_batch_opt": {
+              "stops_committed": 734,
+              "inputs_released": 4,
+              "inputs_planned": 75191,
+              "overlays_pruned": 75626,
+              "overlay_saved_bytes": 3022898
+            },
+            "compact_guard_reuse": {
+              "attempted_reads": 10832,
+              "reused_rows": 6810843,
+              "miss_rows": 46551,
+              "full_samples": 10131
+            },
+            "compact_guard_rebase": {
+              "rebased_rows": 4954226
+            },
+            "motion_lossless": {
+              "v3": 108238,
+              "v2_fallback": 0,
+              "encoded_bytes": 238074707,
+              "saved_bytes": 34063890
+            },
+            "worker_tick_catchup": {
+              "retained": 2832,
+              "skipped": 1163
+            },
+            "durable_tick_stages": {
+              "motion_batch": {
+                "count": 10831,
+                "mean_seconds": "0.02176050461360908503369956606"
+              },
+              "publish": {
+                "count": 10831,
+                "mean_seconds": "0.003794816969901209491275043856"
+              },
+              "sample": {
+                "count": 10832,
+                "mean_seconds": "0.01429057865269571639586410635"
+              },
+              "entity_jobs": {
+                "count": 10831,
+                "mean_seconds": "0.000001591860585356846089927061213"
+              }
+            },
+            "work_tick_sample": {
+              "marker_range": {
+                "count": 10832,
+                "mean_seconds": "0.008737687035542836041358936484"
+              },
+              "decode_merge": {
+                "count": 10832,
+                "mean_seconds": "0.004484283256831610044313146233"
+              },
+              "canonical_read": {
+                "count": 10832,
+                "mean_seconds": "0.0009028873685376661742983751846"
+              },
+              "fused_read": {
+                "count": 0,
+                "mean_seconds": null
+              }
+            }
+          }
+        },
+        "node-3": {
+          "attempts": 10920,
+          "failures": 0,
+          "covered_ns": 599775645427,
+          "success_hz": "18.20680796771214842807915720",
+          "measurements": {
+            "work_tick_marker_delta": {
+              "attempted_reads": 5,
+              "proved_reads": 5,
+              "fallback_reads": 0,
+              "changed_rows": 5,
+              "full_rows": 0,
+              "departure_checks": 0,
+              "departures_proved_absent": 0
+            },
+            "work_tick_marker_watch": {
+              "attempted_reads": 7,
+              "proved_reads": 2,
+              "fallback_reads": 5,
+              "events": 180,
+              "deletes": 0
+            },
+            "work_tick_roster_watch_floor": {
+              "attempt": 7,
+              "proof": 2,
+              "retained_behind": 2,
+              "ahead": 0,
+              "fallback": 5
+            },
+            "work_tick_roster_ack": {
+              "cache_publish_miss": 0,
+              "cold_attempt": 614,
+              "cold_budget_skip": 0,
+              "cold_compare_miss": 0,
+              "cold_confirmed": 614,
+              "cold_unknown": 0,
+              "publish": 1189,
+              "publish_miss": 0,
+              "stop_attempt": 669,
+              "stop_budget_skip": 0,
+              "stop_compare_miss": 0,
+              "stop_confirmed": 669,
+              "stop_unknown": 0
+            },
+            "work_tick_roster_stamp": {
+              "attempt": 10920,
+              "proof": 10913,
+              "miss": 7
+            },
+            "work_tick_roster_cold_shards": {
+              "shards_shared": 1395642,
+              "rows_copied": 178575
+            },
+            "work_tick_items": {
+              "marker_rows": 136729320,
+              "canonical_requests": 703,
+              "canonical_requested_keys": 45487,
+              "canonical_values": 45487,
+              "canonical_settled_stationary_rows": 0
+            },
+            "motion_page_guard_batches": {
+              "attempted": 10920,
+              "applied": 10920,
+              "fallback": 0
+            },
+            "motion_batches": {
+              "acknowledged": 10920,
+              "rows_acknowledged": 6640994,
+              "splits": 0,
+              "unknown": 0
+            },
+            "motion_tick_velocity": {
+              "queued": 73454,
+              "committed": 73479,
+              "fallback": 9,
+              "unknown": 0
+            },
+            "motion_cold_velocity": {
+              "attempts": 614,
+              "inputs": 1244
+            },
+            "motion_guard_batch_opt": {
+              "stops_committed": 715,
+              "inputs_released": 9,
+              "inputs_planned": 72235,
+              "overlays_pruned": 72681,
+              "overlay_saved_bytes": 2905103
+            },
+            "compact_guard_reuse": {
+              "attempted_reads": 10920,
+              "reused_rows": 6598109,
+              "miss_rows": 44129,
+              "full_samples": 10241
+            },
+            "compact_guard_rebase": {
+              "rebased_rows": 4939951
+            },
+            "motion_lossless": {
+              "v3": 109120,
+              "v2_fallback": 0,
+              "encoded_bytes": 230824737,
+              "saved_bytes": 32840064
+            },
+            "worker_tick_catchup": {
+              "retained": 2682,
+              "skipped": 1075
+            },
+            "durable_tick_stages": {
+              "motion_batch": {
+                "count": 10920,
+                "mean_seconds": "0.02258365686794871794871794872"
+              },
+              "publish": {
+                "count": 10920,
+                "mean_seconds": "0.003730635692857142857142857143"
+              },
+              "sample": {
+                "count": 10920,
+                "mean_seconds": "0.01462466864157509157509157509"
+              },
+              "entity_jobs": {
+                "count": 10920,
+                "mean_seconds": "0.000001479887271062271062271062271"
+              }
+            },
+            "work_tick_sample": {
+              "marker_range": {
+                "count": 10920,
+                "mean_seconds": "0.009834025945787545787545787546"
+              },
+              "decode_merge": {
+                "count": 10920,
+                "mean_seconds": "0.003779375278388278388278388278"
+              },
+              "canonical_read": {
+                "count": 10920,
+                "mean_seconds": "0.0008465436015567765567765567766"
+              },
+              "fused_read": {
+                "count": 0,
+                "mean_seconds": null
+              }
+            }
+          }
+        },
+        "node-4": {
+          "attempts": 10956,
+          "failures": 0,
+          "covered_ns": 599776690117,
+          "success_hz": "18.26679859442817720117116133",
+          "measurements": {
+            "work_tick_marker_delta": {
+              "attempted_reads": 2,
+              "proved_reads": 2,
+              "fallback_reads": 0,
+              "changed_rows": 2,
+              "full_rows": 0,
+              "departure_checks": 0,
+              "departures_proved_absent": 0
+            },
+            "work_tick_marker_watch": {
+              "attempted_reads": 4,
+              "proved_reads": 2,
+              "fallback_reads": 2,
+              "events": 294,
+              "deletes": 0
+            },
+            "work_tick_roster_watch_floor": {
+              "attempt": 4,
+              "proof": 2,
+              "retained_behind": 2,
+              "ahead": 0,
+              "fallback": 2
+            },
+            "work_tick_roster_ack": {
+              "cache_publish_miss": 0,
+              "cold_attempt": 524,
+              "cold_budget_skip": 0,
+              "cold_compare_miss": 0,
+              "cold_confirmed": 524,
+              "cold_unknown": 0,
+              "publish": 1004,
+              "publish_miss": 0,
+              "stop_attempt": 524,
+              "stop_budget_skip": 0,
+              "stop_compare_miss": 0,
+              "stop_confirmed": 524,
+              "stop_unknown": 0
+            },
+            "work_tick_roster_stamp": {
+              "attempt": 10956,
+              "proof": 10952,
+              "miss": 4
+            },
+            "work_tick_roster_cold_shards": {
+              "shards_shared": 1400816,
+              "rows_copied": 145160
+            },
+            "work_tick_items": {
+              "marker_rows": 135492852,
+              "canonical_requests": 549,
+              "canonical_requested_keys": 34135,
+              "canonical_values": 34135,
+              "canonical_settled_stationary_rows": 0
+            },
+            "motion_page_guard_batches": {
+              "attempted": 10956,
+              "applied": 10956,
+              "fallback": 0
+            },
+            "motion_batches": {
+              "acknowledged": 10956,
+              "rows_acknowledged": 6401458,
+              "splits": 0,
+              "unknown": 0
+            },
+            "motion_tick_velocity": {
+              "queued": 70460,
+              "committed": 70491,
+              "fallback": 6,
+              "unknown": 0
+            },
+            "motion_cold_velocity": {
+              "attempts": 524,
+              "inputs": 1061
+            },
+            "motion_guard_batch_opt": {
+              "stops_committed": 546,
+              "inputs_released": 6,
+              "inputs_planned": 69430,
+              "overlays_pruned": 69775,
+              "overlay_saved_bytes": 2788660
+            },
+            "compact_guard_reuse": {
+              "attempted_reads": 10956,
+              "reused_rows": 6369452,
+              "miss_rows": 33067,
+              "full_samples": 10422
+            },
+            "compact_guard_rebase": {
+              "rebased_rows": 5078076
+            },
+            "motion_lossless": {
+              "v3": 109481,
+              "v2_fallback": 0,
+              "encoded_bytes": 222611268,
+              "saved_bytes": 31584528
+            },
+            "worker_tick_catchup": {
+              "retained": 2450,
+              "skipped": 1039
+            },
+            "durable_tick_stages": {
+              "motion_batch": {
+                "count": 10956,
+                "mean_seconds": "0.02151231060460021905805038335"
+              },
+              "publish": {
+                "count": 10956,
+                "mean_seconds": "0.003496342824023366192040890836"
+              },
+              "sample": {
+                "count": 10956,
+                "mean_seconds": "0.01632843325027382256297918949"
+              },
+              "entity_jobs": {
+                "count": 10956,
+                "mean_seconds": "0.000001338051296093464768163563344"
+              }
+            },
+            "work_tick_sample": {
+              "marker_range": {
+                "count": 10956,
+                "mean_seconds": "0.01163256021568090543994158452"
+              },
+              "decode_merge": {
+                "count": 10956,
+                "mean_seconds": "0.003865806875228185469149324571"
+              },
+              "canonical_read": {
+                "count": 10956,
+                "mean_seconds": "0.0006627723780576852866009492516"
+              },
+              "fused_read": {
+                "count": 0,
+                "mean_seconds": null
+              }
+            }
+          }
+        },
+        "node-5": {
+          "attempts": 10923,
+          "failures": 0,
+          "covered_ns": 599777287401,
+          "success_hz": "18.21175998066276265602273828",
+          "measurements": {
+            "work_tick_marker_delta": {
+              "attempted_reads": 3,
+              "proved_reads": 3,
+              "fallback_reads": 0,
+              "changed_rows": 3,
+              "full_rows": 0,
+              "departure_checks": 0,
+              "departures_proved_absent": 0
+            },
+            "work_tick_marker_watch": {
+              "attempted_reads": 4,
+              "proved_reads": 1,
+              "fallback_reads": 3,
+              "events": 1,
+              "deletes": 0
+            },
+            "work_tick_roster_watch_floor": {
+              "attempt": 4,
+              "proof": 1,
+              "retained_behind": 1,
+              "ahead": 0,
+              "fallback": 3
+            },
+            "work_tick_roster_ack": {
+              "cache_publish_miss": 0,
+              "cold_attempt": 540,
+              "cold_budget_skip": 0,
+              "cold_compare_miss": 0,
+              "cold_confirmed": 540,
+              "cold_unknown": 0,
+              "publish": 1034,
+              "publish_miss": 0,
+              "stop_attempt": 562,
+              "stop_budget_skip": 0,
+              "stop_compare_miss": 0,
+              "stop_confirmed": 562,
+              "stop_unknown": 0
+            },
+            "work_tick_roster_stamp": {
+              "attempt": 10922,
+              "proof": 10918,
+              "miss": 4
+            },
+            "work_tick_roster_cold_shards": {
+              "shards_shared": 1396421,
+              "rows_copied": 155534
+            },
+            "work_tick_items": {
+              "marker_rows": 135662162,
+              "canonical_requests": 583,
+              "canonical_requested_keys": 37308,
+              "canonical_values": 37308,
+              "canonical_settled_stationary_rows": 0
+            },
+            "motion_page_guard_batches": {
+              "attempted": 10922,
+              "applied": 10923,
+              "fallback": 0
+            },
+            "motion_batches": {
+              "acknowledged": 10923,
+              "rows_acknowledged": 6607319,
+              "splits": 0,
+              "unknown": 0
+            },
+            "motion_tick_velocity": {
+              "queued": 72958,
+              "committed": 72990,
+              "fallback": 5,
+              "unknown": 0
+            },
+            "motion_cold_velocity": {
+              "attempts": 540,
+              "inputs": 1100
+            },
+            "motion_guard_batch_opt": {
+              "stops_committed": 586,
+              "inputs_released": 5,
+              "inputs_planned": 71890,
+              "overlays_pruned": 72238,
+              "overlay_saved_bytes": 2887275
+            },
+            "compact_guard_reuse": {
+              "attempted_reads": 10922,
+              "reused_rows": 6571650,
+              "miss_rows": 36166,
+              "full_samples": 10351
+            },
+            "compact_guard_rebase": {
+              "rebased_rows": 5107569
+            },
+            "motion_lossless": {
+              "v3": 109138,
+              "v2_fallback": 0,
+              "encoded_bytes": 228528001,
+              "saved_bytes": 33774622
+            },
+            "worker_tick_catchup": {
+              "retained": 2601,
+              "skipped": 1073
+            },
+            "durable_tick_stages": {
+              "motion_batch": {
+                "count": 10923,
+                "mean_seconds": "0.02230508478302664103268332876"
+              },
+              "publish": {
+                "count": 10923,
+                "mean_seconds": "0.003684791489517531813604321157"
+              },
+              "sample": {
+                "count": 10922,
+                "mean_seconds": "0.01604422929838857352133308918"
+              },
+              "entity_jobs": {
+                "count": 10923,
+                "mean_seconds": "0.000001376576306875400530989654857"
+              }
+            },
+            "work_tick_sample": {
+              "marker_range": {
+                "count": 10922,
+                "mean_seconds": "0.01060170812598425196850393701"
+              },
+              "decode_merge": {
+                "count": 10922,
+                "mean_seconds": "0.004441917906793627540743453580"
+              },
+              "canonical_read": {
+                "count": 10922,
+                "mean_seconds": "0.0008334815296648965390954037722"
+              },
+              "fused_read": {
+                "count": 0,
+                "mean_seconds": null
+              }
+            }
+          }
+        },
+        "node-6": {
+          "attempts": 10963,
+          "failures": 0,
+          "covered_ns": 599777444812,
+          "success_hz": "18.27844660520094743105549445",
+          "measurements": {
+            "work_tick_marker_delta": {
+              "attempted_reads": 1,
+              "proved_reads": 1,
+              "fallback_reads": 0,
+              "changed_rows": 1,
+              "full_rows": 0,
+              "departure_checks": 0,
+              "departures_proved_absent": 0
+            },
+            "work_tick_marker_watch": {
+              "attempted_reads": 1,
+              "proved_reads": 0,
+              "fallback_reads": 1,
+              "events": 0,
+              "deletes": 0
+            },
+            "work_tick_roster_watch_floor": {
+              "attempt": 1,
+              "proof": 0,
+              "retained_behind": 1,
+              "ahead": 0,
+              "fallback": 1
+            },
+            "work_tick_roster_ack": {
+              "cache_publish_miss": 0,
+              "cold_attempt": 529,
+              "cold_budget_skip": 0,
+              "cold_compare_miss": 0,
+              "cold_confirmed": 529,
+              "cold_unknown": 0,
+              "publish": 1016,
+              "publish_miss": 0,
+              "stop_attempt": 526,
+              "stop_budget_skip": 0,
+              "stop_compare_miss": 0,
+              "stop_confirmed": 526,
+              "stop_unknown": 0
+            },
+            "work_tick_roster_stamp": {
+              "attempt": 10964,
+              "proof": 10963,
+              "miss": 1
+            },
+            "work_tick_roster_cold_shards": {
+              "shards_shared": 1402198,
+              "rows_copied": 148571
+            },
+            "work_tick_items": {
+              "marker_rows": 137598200,
+              "canonical_requests": 547,
+              "canonical_requested_keys": 33841,
+              "canonical_values": 33841,
+              "canonical_settled_stationary_rows": 0
+            },
+            "motion_page_guard_batches": {
+              "attempted": 10964,
+              "applied": 10963,
+              "fallback": 0
+            },
+            "motion_batches": {
+              "acknowledged": 10963,
+              "rows_acknowledged": 6483060,
+              "splits": 0,
+              "unknown": 0
+            },
+            "motion_tick_velocity": {
+              "queued": 71291,
+              "committed": 71322,
+              "fallback": 1,
+              "unknown": 0
+            },
+            "motion_cold_velocity": {
+              "attempts": 529,
+              "inputs": 1053
+            },
+            "motion_guard_batch_opt": {
+              "stops_committed": 541,
+              "inputs_released": 1,
+              "inputs_planned": 70269,
+              "overlays_pruned": 70614,
+              "overlay_saved_bytes": 2822232
+            },
+            "compact_guard_reuse": {
+              "attempted_reads": 10964,
+              "reused_rows": 6451419,
+              "miss_rows": 32771,
+              "full_samples": 10429
+            },
+            "compact_guard_rebase": {
+              "rebased_rows": 5173336
+            },
+            "motion_lossless": {
+              "v3": 109553,
+              "v2_fallback": 0,
+              "encoded_bytes": 224811961,
+              "saved_bytes": 32620441
+            },
+            "worker_tick_catchup": {
+              "retained": 2559,
+              "skipped": 1032
+            },
+            "durable_tick_stages": {
+              "motion_batch": {
+                "count": 10963,
+                "mean_seconds": "0.02138287816218188452066040317"
+              },
+              "publish": {
+                "count": 10963,
+                "mean_seconds": "0.003521666201587156800145945453"
+              },
+              "sample": {
+                "count": 10964,
+                "mean_seconds": "0.01655864738635534476468442174"
+              },
+              "entity_jobs": {
+                "count": 10963,
+                "mean_seconds": "0.000001214667426799233786372343337"
+              }
+            },
+            "work_tick_sample": {
+              "marker_range": {
+                "count": 10964,
+                "mean_seconds": "0.01147409462732579350601970084"
+              },
+              "decode_merge": {
+                "count": 10964,
+                "mean_seconds": "0.004251862868752280189711784020"
+              },
+              "canonical_read": {
+                "count": 10964,
+                "mean_seconds": "0.0006762065725100328347318496899"
+              },
+              "fused_read": {
+                "count": 0,
+                "mean_seconds": null
+              }
+            }
+          }
+        },
+        "node-7": {
+          "attempts": 10138,
+          "failures": 0,
+          "covered_ns": 599777608141,
+          "success_hz": "16.90293179070580877289183654",
+          "measurements": {
+            "work_tick_marker_delta": {
+              "attempted_reads": 18,
+              "proved_reads": 18,
+              "fallback_reads": 0,
+              "changed_rows": 18,
+              "full_rows": 0,
+              "departure_checks": 0,
+              "departures_proved_absent": 0
+            },
+            "work_tick_marker_watch": {
+              "attempted_reads": 20,
+              "proved_reads": 4,
+              "fallback_reads": 16,
+              "events": 405,
+              "deletes": 0
+            },
+            "work_tick_roster_watch_floor": {
+              "attempt": 20,
+              "proof": 4,
+              "retained_behind": 5,
+              "ahead": 0,
+              "fallback": 16
+            },
+            "work_tick_roster_ack": {
+              "cache_publish_miss": 0,
+              "cold_attempt": 2022,
+              "cold_budget_skip": 0,
+              "cold_compare_miss": 0,
+              "cold_confirmed": 2022,
+              "cold_unknown": 0,
+              "publish": 3641,
+              "publish_miss": 0,
+              "stop_attempt": 2610,
+              "stop_budget_skip": 0,
+              "stop_compare_miss": 0,
+              "stop_confirmed": 2610,
+              "stop_unknown": 0
+            },
+            "work_tick_roster_stamp": {
+              "attempt": 10139,
+              "proof": 10117,
+              "miss": 22
+            },
+            "work_tick_roster_cold_shards": {
+              "shards_shared": 1291167,
+              "rows_copied": 656138
+            },
+            "work_tick_items": {
+              "marker_rows": 126970697,
+              "canonical_requests": 3017,
+              "canonical_requested_keys": 205184,
+              "canonical_values": 205184,
+              "canonical_settled_stationary_rows": 0
+            },
+            "motion_page_guard_batches": {
+              "attempted": 10139,
+              "applied": 10138,
+              "fallback": 0
+            },
+            "motion_batches": {
+              "acknowledged": 10138,
+              "rows_acknowledged": 6553455,
+              "splits": 0,
+              "unknown": 0
+            },
+            "motion_tick_velocity": {
+              "queued": 79926,
+              "committed": 79903,
+              "fallback": 27,
+              "unknown": 0
+            },
+            "motion_cold_velocity": {
+              "attempts": 2022,
+              "inputs": 3840
+            },
+            "motion_guard_batch_opt": {
+              "stops_committed": 3326,
+              "inputs_released": 27,
+              "inputs_planned": 76063,
+              "overlays_pruned": 78038,
+              "overlay_saved_bytes": 3120508
+            },
+            "compact_guard_reuse": {
+              "attempted_reads": 10139,
+              "reused_rows": 6357468,
+              "miss_rows": 199940,
+              "full_samples": 7517
+            },
+            "compact_guard_rebase": {
+              "rebased_rows": 1623033
+            },
+            "motion_lossless": {
+              "v3": 101308,
+              "v2_fallback": 0,
+              "encoded_bytes": 228187960,
+              "saved_bytes": 31703918
+            },
+            "worker_tick_catchup": {
+              "retained": 3282,
+              "skipped": 1856
+            },
+            "durable_tick_stages": {
+              "motion_batch": {
+                "count": 10138,
+                "mean_seconds": "0.02375972396162951272440323535"
+              },
+              "publish": {
+                "count": 10138,
+                "mean_seconds": "0.003744600897317025054251331624"
+              },
+              "sample": {
+                "count": 10139,
+                "mean_seconds": "0.01599020316707762106716638722"
+              },
+              "entity_jobs": {
+                "count": 10138,
+                "mean_seconds": "0.000001327806963898204774117182876"
+              }
+            },
+            "work_tick_sample": {
+              "marker_range": {
+                "count": 10139,
+                "mean_seconds": "0.008016657710622349344116776802"
+              },
+              "decode_merge": {
+                "count": 10139,
+                "mean_seconds": "0.003886218513660124272610711115"
+              },
+              "canonical_read": {
+                "count": 10139,
+                "mean_seconds": "0.003865112480816648584673044679"
+              },
+              "fused_read": {
+                "count": 0,
+                "mean_seconds": null
+              }
+            }
+          }
+        }
+      },
+      "artifact_sha256": {
+        "report.json": "2c048f0d617ccd5a8ecf0fb30ffd1d52c2fd093e4698321cfc1c479f04a292cb",
+        "bot-schedule.json": "fe64385ce7106a1793f1eb15401361c8bcf1576a3593ac701657f9b37228a5f6",
+        "worker-ticks.jsonl": "3209280a4b1b5d11209ad15db07ce418da49400a86b388d78d803201ba5e2f7a",
+        "worker-cadence.json": "1d4d612ff4e611825a4c5dff7637b86e71dc82fe59077526730a93e4d3f756b9",
+        "capacity.log": "1de554c028d8c6cf8bada5b7bb833aa7bde2d12b0ff7b85e567882fe80f0c192"
+      },
+      "verified_fixture_sha256": {
+        "report.json": "2c048f0d617ccd5a8ecf0fb30ffd1d52c2fd093e4698321cfc1c479f04a292cb",
+        "bot-schedule.json": "fe64385ce7106a1793f1eb15401361c8bcf1576a3593ac701657f9b37228a5f6",
+        "worker-ticks.jsonl": "3209280a4b1b5d11209ad15db07ce418da49400a86b388d78d803201ba5e2f7a",
+        "command.json": "8805cd5f21724c0c3cb9e4335ae38eb47527d8e0cc0f68d5e330560a120e607c",
+        "storage-layout.json": "c5f8cfcca4b32cfa467e748fdf5835157769db7d03b2cd9a5d5a9106acace61c",
+        "etcd-layout.json": "1fbba0dc613ee2c639bd52cedbc647739f0de8503ebbc7c08d771dcd87c70b4e",
+        "etcd-capacity-0.log": "ae000fbee5e287ce12e0fdc05b9d0462943984fe9d7f60ca35e3dbdaaeafd6aa",
+        "etcd-capacity-1.log": "e54b5960b3201bf040efe376b815ca755dcc7894136c4b08e6be7e281fa4e301",
+        "etcd-capacity-2.log": "9758215ec1420cad2c2bee35230872c7e481f427f48ed647e3f3b558b388982d",
+        "resource-samples.jsonl": "974b4960925c9cbc4209257d4e512188b97321f4c6a19c5c02c6468f3e8b1526",
+        "worker-0-before.prom": "954ec232294aff64790dcf745cb6edc66c7f3eaeb5315b2dab4d6d48a7d6b9cf",
+        "worker-0-after.prom": "f2b108287c64bd37459ca8f4434410c4494daac0a3d86935640d7961d39cadc8",
+        "worker-1-before.prom": "b7f8ddcb44b066ff3c85e5ee0c56a215366ac09784511be2310eb8afdfe30fd7",
+        "worker-1-after.prom": "9e62a2d412825d7a160847b3e26d4283f07f12aee668fdb9c8460f26f1bc9fb2",
+        "worker-2-before.prom": "19de0ab025e60413e228342d0386fe729b899ad7fc24ee5388b9c2fdeb73a322",
+        "worker-2-after.prom": "c01b4d1fe8c89908cadc405538f1475190e735a26facd97d027e34f97a3914d6",
+        "worker-3-before.prom": "793d15387dd3be411dff26ae29248b08ba656d90b116b9f3fda07d773ceee70f",
+        "worker-3-after.prom": "efb8add57a7209b9282d3008b6f5cb30258a7751ffbfdb171758c96e1bef6d01",
+        "worker-4-before.prom": "763b802ac39a9ebf4eb714c931da90db5355219d8775fd9484955c10bf72dc1f",
+        "worker-4-after.prom": "489969148bd66afd337bb5a804146fc50ee6dace0217832df47d73915696a056",
+        "worker-5-before.prom": "66553ff74f1c43ce4fff7558aefea5aa8cf088fe8129b082fa1f4c57a3d3424e",
+        "worker-5-after.prom": "6ca5b92af4acecccfe3273ac343c6c8f551c1e325d03c1beeb0c531eeb76a5dd",
+        "worker-6-before.prom": "e93fcdb745eafecc9aed0f82edba24803fa07d815d3c8181ce7c45a82d432fda",
+        "worker-6-after.prom": "dbfb0de53e1807d69d3d6b997d4307df7641da3dc73722bd3cca49968a09a7dd",
+        "worker-7-before.prom": "477643926762e54bdb2d99661c8447637cabeda8ff20634956fcf485d4f664d7",
+        "worker-7-after.prom": "d5fb0a96c6e696af037d8972f3c3a6d6e39ba52e21fba624277be96cbc0bcaa1"
+      },
+      "bot": {
+        "architecture": "arm64",
+        "backend": "mesh",
+        "distribution": "walk",
+        "git_commit": "d2bcfd8da9af986260d56f5089d8311d05d150ba",
+        "git_modified": false,
+        "go_version": "go1.27.1",
+        "os": "linux",
+        "entities_requested": 100000,
+        "entities_spawned": 100000,
+        "movers": 5000,
+        "observers": 5000,
+        "parallelism": 256,
+        "seed": 42,
+        "world_nodes": 8,
+        "duration_requested_ns": 600000000000,
+        "round_interval_ns": 5000000000,
+        "rounds_requested": 120,
+        "rounds_completed": 120,
+        "workload_started_unix_ns": 1796084950094751525,
+        "workload_ended_unix_ns": 1796085550094751525,
+        "setup": {
+          "attempts": 100001,
+          "errors": 0,
+          "successful_per_second": 169.63059173856033,
+          "error_rate": 0,
+          "elapsed_ns": 589522202187,
+          "operations": {
+            "discover": {
+              "attempts": 1,
+              "errors": 0,
+              "successful_per_second": 0.0016962889544960582,
+              "error_rate": 0,
+              "latency_ns": {
+                "p50": 1559264,
+                "p95": 1559264,
+                "p99": 1559264,
+                "p99_9": 1559264,
+                "max": 1559264
+              }
+            },
+            "join_player": {
+              "attempts": 5000,
+              "errors": 0,
+              "successful_per_second": 8.481444772480291,
+              "error_rate": 0,
+              "latency_ns": {
+                "p50": 4992711,
+                "p95": 9200689,
+                "p99": 15422134,
+                "p99_9": 56553576,
+                "max": 103435734
+              }
+            },
+            "spawn_npc": {
+              "attempts": 95000,
+              "errors": 0,
+              "successful_per_second": 161.14745067712553,
+              "error_rate": 0,
+              "latency_ns": {
+                "p50": 5083743,
+                "p95": 10564953,
+                "p99": 16167983,
+                "p99_9": 36033251,
+                "max": 656761594
+              }
+            }
+          }
+        },
+        "workload": {
+          "attempts": 1200240,
+          "errors": 0,
+          "successful_per_second": 2000.4,
+          "error_rate": 0,
+          "elapsed_ns": 600000000000,
+          "operations": {
+            "input": {
+              "attempts": 600000,
+              "errors": 0,
+              "successful_per_second": 1000,
+              "error_rate": 0,
+              "latency_ns": {
+                "p50": 68444918,
+                "p95": 226606961,
+                "p99": 463516076,
+                "p99_9": 994362495,
+                "max": 1668254333
+              }
+            },
+            "observation_frame": {
+              "attempts": 120,
+              "errors": 0,
+              "successful_per_second": 0.2,
+              "error_rate": 0,
+              "latency_ns": {
+                "p50": 918529042,
+                "p95": 1391135584,
+                "p99": 1703642860,
+                "p99_9": 1704007280,
+                "max": 1704007280
+              }
+            },
+            "observe": {
+              "attempts": 600000,
+              "errors": 0,
+              "successful_per_second": 1000,
+              "error_rate": 0,
+              "latency_ns": {
+                "p50": 11126,
+                "p95": 34000,
+                "p99": 124251,
+                "p99_9": 22935805,
+                "max": 53861519
+              }
+            },
+            "profile_tick": {
+              "attempts": 120,
+              "errors": 0,
+              "successful_per_second": 0.2,
+              "error_rate": 0,
+              "latency_ns": {
+                "p50": 2333,
+                "p95": 13578,
+                "p99": 25667,
+                "p99_9": 41583,
+                "max": 41583
+              }
+            }
+          }
+        },
+        "mmo_phase_latency_ns": {
+          "input": {
+            "p50": 1692795174,
+            "p95": 3380903930,
+            "p99": 3730684513,
+            "p99_9": 3747380711,
+            "max": 3747380711
+          },
+          "observe": {
+            "p50": 936846005,
+            "p95": 1418040003,
+            "p99": 1747580795,
+            "p99_9": 1748462260,
+            "max": 1748462260
+          }
+        },
+        "sticky_motion_large_page_guard_batch": true,
+        "sticky_motion_wide_pages": true,
+        "sticky_motion_scalar_cold_inventory": true,
+        "durable_sparse_projection": true,
+        "sticky_motion_roster_stamp": true,
+        "sticky_motion_cold_velocity_batch": true,
+        "sticky_motion_guarded_stop_batch": true,
+        "sticky_motion_guarded_velocity_precheck": true,
+        "sticky_motion_tick_velocity_limit": 28,
+        "sticky_motion_roster_watch_floor": true,
+        "etcd_leader_write_preference": true,
+        "sticky_motion_ack_roster_stamp": true,
+        "sticky_motion_cold_guard_rebase": true,
+        "sticky_motion_sharded_cold_roster": true,
+        "sticky_motion_guarded_velocity_plan_reuse": true,
+        "sticky_motion_compact_velocity_receipts": true,
+        "sticky_motion_guarded_overlay_prune": true,
+        "sticky_motion_lossless_pages": true,
+        "worker_tick_catchup": true,
+        "mmo_first_round_latency_ns": {
+          "input": 1345376443,
+          "observe": 1399948003
+        },
+        "round_overruns": [
+          {
+            "round_index": 113,
+            "start_lag_ns": 160379,
+            "cost_ns": 5014281360,
+            "overrun_ns": 14441739,
+            "input_ns": 3344938241,
+            "observe_ns": 1669319369
+          },
+          {
+            "round_index": 115,
+            "start_lag_ns": 864945,
+            "cost_ns": 5344255307,
+            "overrun_ns": 345120252,
+            "input_ns": 3595771214,
+            "observe_ns": 1748462260
+          }
+        ]
+      }
+    },
+    "storage_diagnostics_by_minute": [
+      {
+        "minute": 1,
+        "min_hz": "19.76712032906115054325902820",
+        "success_hz": {
+          "node-0": "19.76713127505417315222645213",
+          "node-1": "19.80052443100935444589661742",
+          "node-2": "19.78374460376718046736703195",
+          "node-3": "19.80047534035060453200072676",
+          "node-4": "19.80048817556279890367338153",
+          "node-5": "19.78377513704994646645017755",
+          "node-6": "19.80057338371190329326635344",
+          "node-7": "19.76712032906115054325902820"
+        },
+        "leader": "capacity-2",
+        "leader_db_allocated_bytes": 497258496,
+        "leader_db_inuse_bytes": 497258496,
+        "storage": {
+          "wal": {
+            "count": 8141,
+            "sum_seconds": "22.26232509499917",
+            "mean_seconds": "0.002734593427711481390492568481",
+            "p99_bucket_seconds": [
+              "0.008",
+              "0.016"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                64
+              ],
+              [
+                "0.002",
+                3000
+              ],
+              [
+                "0.004",
+                7164
+              ],
+              [
+                "0.008",
+                8042
+              ],
+              [
+                "0.016",
+                8125
+              ],
+              [
+                "0.032",
+                8140
+              ],
+              [
+                "0.064",
+                8140
+              ],
+              [
+                "0.128",
+                8140
+              ],
+              [
+                "0.256",
+                8140
+              ],
+              [
+                "0.512",
+                8141
+              ],
+              [
+                "1.024",
+                8141
+              ],
+              [
+                "2.048",
+                8141
+              ],
+              [
+                "4.096",
+                8141
+              ],
+              [
+                "8.192",
+                8141
+              ],
+              [
+                "+Inf",
+                8141
+              ]
+            ],
+            "first_count": 100062,
+            "last_count": 108203,
+            "first_sum_seconds": "158.27060972500206",
+            "last_sum_seconds": "180.53293482000123"
+          },
+          "commit": {
+            "count": 877,
+            "sum_seconds": "6.343419944000061",
+            "mean_seconds": "0.007233090015963581527936145952",
+            "p99_bucket_seconds": [
+              "0.016",
+              "0.032"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                0
+              ],
+              [
+                "0.002",
+                2
+              ],
+              [
+                "0.004",
+                146
+              ],
+              [
+                "0.008",
+                659
+              ],
+              [
+                "0.016",
+                861
+              ],
+              [
+                "0.032",
+                875
+              ],
+              [
+                "0.064",
+                876
+              ],
+              [
+                "0.128",
+                876
+              ],
+              [
+                "0.256",
+                876
+              ],
+              [
+                "0.512",
+                876
+              ],
+              [
+                "1.024",
+                877
+              ],
+              [
+                "2.048",
+                877
+              ],
+              [
+                "4.096",
+                877
+              ],
+              [
+                "8.192",
+                877
+              ],
+              [
+                "+Inf",
+                877
+              ]
+            ],
+            "first_count": 7264,
+            "last_count": 8141,
+            "first_sum_seconds": "32.809985177999984",
+            "last_sum_seconds": "39.153405122000045"
+          },
+          "compaction": {
+            "count": 306,
+            "sum_milliseconds": "2751",
+            "mean_milliseconds": "8.990196078431372549019607843",
+            "p99_bucket_milliseconds": [
+              "16",
+              "32"
+            ],
+            "bucket_deltas": [
+              [
+                "1",
+                0
+              ],
+              [
+                "2",
+                2
+              ],
+              [
+                "4",
+                34
+              ],
+              [
+                "8",
+                175
+              ],
+              [
+                "16",
+                291
+              ],
+              [
+                "32",
+                304
+              ],
+              [
+                "64",
+                306
+              ],
+              [
+                "128",
+                306
+              ],
+              [
+                "256",
+                306
+              ],
+              [
+                "512",
+                306
+              ],
+              [
+                "1024",
+                306
+              ],
+              [
+                "2048",
+                306
+              ],
+              [
+                "4096",
+                306
+              ],
+              [
+                "+Inf",
+                306
+              ]
+            ],
+            "first_count": 1395,
+            "last_count": 1701,
+            "first_sum_milliseconds": "8565",
+            "last_sum_milliseconds": "11316"
+          }
+        }
+      },
+      {
+        "minute": 2,
+        "min_hz": "18.70675392929989769422108287",
+        "success_hz": {
+          "node-0": "18.70675392929989769422108287",
+          "node-1": "19.14278734578320710919692368",
+          "node-2": "19.26020655587098264219666116",
+          "node-3": "19.15922246883833326413864759",
+          "node-4": "19.29328828787631502379758444",
+          "node-5": "19.24299194756350938456345061",
+          "node-6": "19.34349117592648313105739261",
+          "node-7": "18.85736654953220781980697892"
+        },
+        "leader": "capacity-2",
+        "leader_db_allocated_bytes": 629882880,
+        "leader_db_inuse_bytes": 525983744,
+        "storage": {
+          "wal": {
+            "count": 7348,
+            "sum_seconds": "24.23274758999969",
+            "mean_seconds": "0.003297869840772957267283614589",
+            "p99_bucket_seconds": [
+              "0.008",
+              "0.016"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                18
+              ],
+              [
+                "0.002",
+                1756
+              ],
+              [
+                "0.004",
+                5774
+              ],
+              [
+                "0.008",
+                7174
+              ],
+              [
+                "0.016",
+                7320
+              ],
+              [
+                "0.032",
+                7341
+              ],
+              [
+                "0.064",
+                7344
+              ],
+              [
+                "0.128",
+                7347
+              ],
+              [
+                "0.256",
+                7347
+              ],
+              [
+                "0.512",
+                7347
+              ],
+              [
+                "1.024",
+                7348
+              ],
+              [
+                "2.048",
+                7348
+              ],
+              [
+                "4.096",
+                7348
+              ],
+              [
+                "8.192",
+                7348
+              ],
+              [
+                "+Inf",
+                7348
+              ]
+            ],
+            "first_count": 108475,
+            "last_count": 115823,
+            "first_sum_seconds": "181.27812543000132",
+            "last_sum_seconds": "205.51087302000101"
+          },
+          "commit": {
+            "count": 1128,
+            "sum_seconds": "9.96063134999992",
+            "mean_seconds": "0.008830346941489290780141843972",
+            "p99_bucket_seconds": [
+              "0.016",
+              "0.032"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                0
+              ],
+              [
+                "0.002",
+                16
+              ],
+              [
+                "0.004",
+                160
+              ],
+              [
+                "0.008",
+                667
+              ],
+              [
+                "0.016",
+                1062
+              ],
+              [
+                "0.032",
+                1121
+              ],
+              [
+                "0.064",
+                1124
+              ],
+              [
+                "0.128",
+                1126
+              ],
+              [
+                "0.256",
+                1127
+              ],
+              [
+                "0.512",
+                1128
+              ],
+              [
+                "1.024",
+                1128
+              ],
+              [
+                "2.048",
+                1128
+              ],
+              [
+                "4.096",
+                1128
+              ],
+              [
+                "8.192",
+                1128
+              ],
+              [
+                "+Inf",
+                1128
+              ]
+            ],
+            "first_count": 8159,
+            "last_count": 9287,
+            "first_sum_seconds": "39.27133702100005",
+            "last_sum_seconds": "49.23196837099997"
+          },
+          "compaction": {
+            "count": 453,
+            "sum_milliseconds": "8104",
+            "mean_milliseconds": "17.88962472406181015452538631",
+            "p99_bucket_milliseconds": [
+              "64",
+              "128"
+            ],
+            "bucket_deltas": [
+              [
+                "1",
+                0
+              ],
+              [
+                "2",
+                1
+              ],
+              [
+                "4",
+                16
+              ],
+              [
+                "8",
+                149
+              ],
+              [
+                "16",
+                304
+              ],
+              [
+                "32",
+                411
+              ],
+              [
+                "64",
+                440
+              ],
+              [
+                "128",
+                450
+              ],
+              [
+                "256",
+                452
+              ],
+              [
+                "512",
+                453
+              ],
+              [
+                "1024",
+                453
+              ],
+              [
+                "2048",
+                453
+              ],
+              [
+                "4096",
+                453
+              ],
+              [
+                "+Inf",
+                453
+              ]
+            ],
+            "first_count": 1701,
+            "last_count": 2154,
+            "first_sum_milliseconds": "11316",
+            "last_sum_milliseconds": "19420"
+          }
+        }
+      },
+      {
+        "minute": 3,
+        "min_hz": "18.72748014920985037909731654",
+        "success_hz": {
+          "node-0": "18.72748014920985037909731654",
+          "node-1": "19.32849477268291816000855691",
+          "node-2": "19.36114906054604650364063395",
+          "node-3": "19.37720502393598500297127730",
+          "node-4": "19.41086327489224386361935796",
+          "node-5": "19.32843697132768489475580763",
+          "node-6": "19.36289757936587927564274195",
+          "node-7": "18.74361622507270263578308962"
+        },
+        "leader": "capacity-2",
+        "leader_db_allocated_bytes": 678580224,
+        "leader_db_inuse_bytes": 564707328,
+        "storage": {
+          "wal": {
+            "count": 7443,
+            "sum_seconds": "24.89934060999962",
+            "mean_seconds": "0.003345336639795730216310627435",
+            "p99_bucket_seconds": [
+              "0.008",
+              "0.016"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                34
+              ],
+              [
+                "0.002",
+                1924
+              ],
+              [
+                "0.004",
+                5857
+              ],
+              [
+                "0.008",
+                7138
+              ],
+              [
+                "0.016",
+                7399
+              ],
+              [
+                "0.032",
+                7439
+              ],
+              [
+                "0.064",
+                7442
+              ],
+              [
+                "0.128",
+                7442
+              ],
+              [
+                "0.256",
+                7443
+              ],
+              [
+                "0.512",
+                7443
+              ],
+              [
+                "1.024",
+                7443
+              ],
+              [
+                "2.048",
+                7443
+              ],
+              [
+                "4.096",
+                7443
+              ],
+              [
+                "8.192",
+                7443
+              ],
+              [
+                "+Inf",
+                7443
+              ]
+            ],
+            "first_count": 116106,
+            "last_count": 123549,
+            "first_sum_seconds": "206.41322504700108",
+            "last_sum_seconds": "231.3125656570007"
+          },
+          "commit": {
+            "count": 1226,
+            "sum_seconds": "11.20549758099992",
+            "mean_seconds": "0.009139883834420815660685154976",
+            "p99_bucket_seconds": [
+              "0.016",
+              "0.032"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                0
+              ],
+              [
+                "0.002",
+                10
+              ],
+              [
+                "0.004",
+                222
+              ],
+              [
+                "0.008",
+                711
+              ],
+              [
+                "0.016",
+                1083
+              ],
+              [
+                "0.032",
+                1217
+              ],
+              [
+                "0.064",
+                1225
+              ],
+              [
+                "0.128",
+                1225
+              ],
+              [
+                "0.256",
+                1225
+              ],
+              [
+                "0.512",
+                1226
+              ],
+              [
+                "1.024",
+                1226
+              ],
+              [
+                "2.048",
+                1226
+              ],
+              [
+                "4.096",
+                1226
+              ],
+              [
+                "8.192",
+                1226
+              ],
+              [
+                "+Inf",
+                1226
+              ]
+            ],
+            "first_count": 9304,
+            "last_count": 10530,
+            "first_sum_seconds": "49.46761101399997",
+            "last_sum_seconds": "60.67310859499989"
+          },
+          "compaction": {
+            "count": 531,
+            "sum_milliseconds": "10484",
+            "mean_milliseconds": "19.74387947269303201506591337",
+            "p99_bucket_milliseconds": [
+              "64",
+              "128"
+            ],
+            "bucket_deltas": [
+              [
+                "1",
+                0
+              ],
+              [
+                "2",
+                0
+              ],
+              [
+                "4",
+                15
+              ],
+              [
+                "8",
+                131
+              ],
+              [
+                "16",
+                293
+              ],
+              [
+                "32",
+                477
+              ],
+              [
+                "64",
+                515
+              ],
+              [
+                "128",
+                528
+              ],
+              [
+                "256",
+                529
+              ],
+              [
+                "512",
+                531
+              ],
+              [
+                "1024",
+                531
+              ],
+              [
+                "2048",
+                531
+              ],
+              [
+                "4096",
+                531
+              ],
+              [
+                "+Inf",
+                531
+              ]
+            ],
+            "first_count": 2154,
+            "last_count": 2685,
+            "first_sum_milliseconds": "19420",
+            "last_sum_milliseconds": "29904"
+          }
+        }
+      },
+      {
+        "minute": 4,
+        "min_hz": "16.24853929990548399544925100",
+        "success_hz": {
+          "node-0": "16.24853929990548399544925100",
+          "node-1": "17.51923777578720624482527750",
+          "node-2": "17.48598333393011161154230283",
+          "node-3": "17.75361399450594802378866212",
+          "node-4": "17.72034016027093150453292310",
+          "node-5": "17.60564518827411683009250684",
+          "node-6": "17.74176352982067579365740436",
+          "node-7": "16.30394799030210077309464107"
+        },
+        "leader": "capacity-2",
+        "leader_db_allocated_bytes": 689623040,
+        "leader_db_inuse_bytes": 569507840,
+        "storage": {
+          "wal": {
+            "count": 6606,
+            "sum_seconds": "24.97712576999894",
+            "mean_seconds": "0.003780975744777314562518922192",
+            "p99_bucket_seconds": [
+              "0.008",
+              "0.016"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                41
+              ],
+              [
+                "0.002",
+                1746
+              ],
+              [
+                "0.004",
+                4839
+              ],
+              [
+                "0.008",
+                6212
+              ],
+              [
+                "0.016",
+                6544
+              ],
+              [
+                "0.032",
+                6591
+              ],
+              [
+                "0.064",
+                6604
+              ],
+              [
+                "0.128",
+                6605
+              ],
+              [
+                "0.256",
+                6605
+              ],
+              [
+                "0.512",
+                6605
+              ],
+              [
+                "1.024",
+                6605
+              ],
+              [
+                "2.048",
+                6606
+              ],
+              [
+                "4.096",
+                6606
+              ],
+              [
+                "8.192",
+                6606
+              ],
+              [
+                "+Inf",
+                6606
+              ]
+            ],
+            "first_count": 123789,
+            "last_count": 130395,
+            "first_sum_seconds": "232.42814770600066",
+            "last_sum_seconds": "257.4052734759996"
+          },
+          "commit": {
+            "count": 1308,
+            "sum_seconds": "15.67621761199982",
+            "mean_seconds": "0.01198487585015276758409785933",
+            "p99_bucket_seconds": [
+              "0.032",
+              "0.064"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                0
+              ],
+              [
+                "0.002",
+                33
+              ],
+              [
+                "0.004",
+                217
+              ],
+              [
+                "0.008",
+                682
+              ],
+              [
+                "0.016",
+                1133
+              ],
+              [
+                "0.032",
+                1289
+              ],
+              [
+                "0.064",
+                1304
+              ],
+              [
+                "0.128",
+                1305
+              ],
+              [
+                "0.256",
+                1306
+              ],
+              [
+                "0.512",
+                1306
+              ],
+              [
+                "1.024",
+                1307
+              ],
+              [
+                "2.048",
+                1307
+              ],
+              [
+                "4.096",
+                1308
+              ],
+              [
+                "8.192",
+                1308
+              ],
+              [
+                "+Inf",
+                1308
+              ]
+            ],
+            "first_count": 10548,
+            "last_count": 11856,
+            "first_sum_seconds": "60.92777850099989",
+            "last_sum_seconds": "76.60399611299971"
+          },
+          "compaction": {
+            "count": 612,
+            "sum_milliseconds": "14596",
+            "mean_milliseconds": "23.84967320261437908496732026",
+            "p99_bucket_milliseconds": [
+              "64",
+              "128"
+            ],
+            "bucket_deltas": [
+              [
+                "1",
+                0
+              ],
+              [
+                "2",
+                0
+              ],
+              [
+                "4",
+                21
+              ],
+              [
+                "8",
+                187
+              ],
+              [
+                "16",
+                374
+              ],
+              [
+                "32",
+                503
+              ],
+              [
+                "64",
+                584
+              ],
+              [
+                "128",
+                610
+              ],
+              [
+                "256",
+                610
+              ],
+              [
+                "512",
+                611
+              ],
+              [
+                "1024",
+                611
+              ],
+              [
+                "2048",
+                611
+              ],
+              [
+                "4096",
+                612
+              ],
+              [
+                "+Inf",
+                612
+              ]
+            ],
+            "first_count": 2685,
+            "last_count": 3297,
+            "first_sum_milliseconds": "29904",
+            "last_sum_milliseconds": "44500"
+          }
+        }
+      },
+      {
+        "minute": 5,
+        "min_hz": "16.15406469368260672414532448",
+        "success_hz": {
+          "node-0": "16.57362190289717430583322289",
+          "node-1": "17.17749755397316327309075099",
+          "node-2": "17.49621850677328479264958579",
+          "node-3": "17.66394494745129465656117751",
+          "node-4": "17.76458005117790754401877663",
+          "node-5": "17.69737618614945103394208979",
+          "node-6": "17.81469833457652559836424317",
+          "node-7": "16.15406469368260672414532448"
+        },
+        "leader": "capacity-2",
+        "leader_db_allocated_bytes": 729837568,
+        "leader_db_inuse_bytes": 592084992,
+        "storage": {
+          "wal": {
+            "count": 6275,
+            "sum_seconds": "25.9585574219999",
+            "mean_seconds": "0.004136821899920302788844621514",
+            "p99_bucket_seconds": [
+              "0.016",
+              "0.032"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                9
+              ],
+              [
+                "0.002",
+                1252
+              ],
+              [
+                "0.004",
+                4454
+              ],
+              [
+                "0.008",
+                5867
+              ],
+              [
+                "0.016",
+                6159
+              ],
+              [
+                "0.032",
+                6232
+              ],
+              [
+                "0.064",
+                6267
+              ],
+              [
+                "0.128",
+                6273
+              ],
+              [
+                "0.256",
+                6274
+              ],
+              [
+                "0.512",
+                6275
+              ],
+              [
+                "1.024",
+                6275
+              ],
+              [
+                "2.048",
+                6275
+              ],
+              [
+                "4.096",
+                6275
+              ],
+              [
+                "8.192",
+                6275
+              ],
+              [
+                "+Inf",
+                6275
+              ]
+            ],
+            "first_count": 130704,
+            "last_count": 136979,
+            "first_sum_seconds": "258.3510353789996",
+            "last_sum_seconds": "284.3095928009995"
+          },
+          "commit": {
+            "count": 1353,
+            "sum_seconds": "14.92577920600016",
+            "mean_seconds": "0.01103161803843322985957132299",
+            "p99_bucket_seconds": [
+              "0.032",
+              "0.064"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                0
+              ],
+              [
+                "0.002",
+                43
+              ],
+              [
+                "0.004",
+                253
+              ],
+              [
+                "0.008",
+                677
+              ],
+              [
+                "0.016",
+                1126
+              ],
+              [
+                "0.032",
+                1305
+              ],
+              [
+                "0.064",
+                1341
+              ],
+              [
+                "0.128",
+                1352
+              ],
+              [
+                "0.256",
+                1353
+              ],
+              [
+                "0.512",
+                1353
+              ],
+              [
+                "1.024",
+                1353
+              ],
+              [
+                "2.048",
+                1353
+              ],
+              [
+                "4.096",
+                1353
+              ],
+              [
+                "8.192",
+                1353
+              ],
+              [
+                "+Inf",
+                1353
+              ]
+            ],
+            "first_count": 11874,
+            "last_count": 13227,
+            "first_sum_seconds": "76.8074107849997",
+            "last_sum_seconds": "91.73318999099986"
+          },
+          "compaction": {
+            "count": 686,
+            "sum_milliseconds": "16518",
+            "mean_milliseconds": "24.07871720116618075801749271",
+            "p99_bucket_milliseconds": [
+              "64",
+              "128"
+            ],
+            "bucket_deltas": [
+              [
+                "1",
+                0
+              ],
+              [
+                "2",
+                0
+              ],
+              [
+                "4",
+                16
+              ],
+              [
+                "8",
+                177
+              ],
+              [
+                "16",
+                387
+              ],
+              [
+                "32",
+                519
+              ],
+              [
+                "64",
+                653
+              ],
+              [
+                "128",
+                680
+              ],
+              [
+                "256",
+                684
+              ],
+              [
+                "512",
+                686
+              ],
+              [
+                "1024",
+                686
+              ],
+              [
+                "2048",
+                686
+              ],
+              [
+                "4096",
+                686
+              ],
+              [
+                "+Inf",
+                686
+              ]
+            ],
+            "first_count": 3297,
+            "last_count": 3983,
+            "first_sum_milliseconds": "44500",
+            "last_sum_milliseconds": "61018"
+          }
+        }
+      },
+      {
+        "minute": 6,
+        "min_hz": "16.93578354404039186747268421",
+        "success_hz": {
+          "node-0": "17.06878632826071952995195903",
+          "node-1": "17.53736066688388427071910773",
+          "node-2": "17.87164234142766240118237323",
+          "node-3": "18.08957650521386966218076060",
+          "node-4": "17.97298900356313989413756480",
+          "node-5": "18.02386557927861263956205319",
+          "node-6": "18.12457841864170186806457443",
+          "node-7": "16.93578354404039186747268421"
+        },
+        "leader": "capacity-2",
+        "leader_db_allocated_bytes": 782905344,
+        "leader_db_inuse_bytes": 638877696,
+        "storage": {
+          "wal": {
+            "count": 6817,
+            "sum_seconds": "23.53099182799980",
+            "mean_seconds": "0.003451810448584391961273287370",
+            "p99_bucket_seconds": [
+              "0.008",
+              "0.016"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                23
+              ],
+              [
+                "0.002",
+                1727
+              ],
+              [
+                "0.004",
+                5213
+              ],
+              [
+                "0.008",
+                6537
+              ],
+              [
+                "0.016",
+                6769
+              ],
+              [
+                "0.032",
+                6813
+              ],
+              [
+                "0.064",
+                6815
+              ],
+              [
+                "0.128",
+                6816
+              ],
+              [
+                "0.256",
+                6816
+              ],
+              [
+                "0.512",
+                6817
+              ],
+              [
+                "1.024",
+                6817
+              ],
+              [
+                "2.048",
+                6817
+              ],
+              [
+                "4.096",
+                6817
+              ],
+              [
+                "8.192",
+                6817
+              ],
+              [
+                "+Inf",
+                6817
+              ]
+            ],
+            "first_count": 137251,
+            "last_count": 144068,
+            "first_sum_seconds": "285.05163841599904",
+            "last_sum_seconds": "308.58263024399884"
+          },
+          "commit": {
+            "count": 1482,
+            "sum_seconds": "14.11123642999983",
+            "mean_seconds": "0.009521751977057914979757085020",
+            "p99_bucket_seconds": [
+              "0.032",
+              "0.064"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                2
+              ],
+              [
+                "0.002",
+                20
+              ],
+              [
+                "0.004",
+                273
+              ],
+              [
+                "0.008",
+                902
+              ],
+              [
+                "0.016",
+                1343
+              ],
+              [
+                "0.032",
+                1461
+              ],
+              [
+                "0.064",
+                1477
+              ],
+              [
+                "0.128",
+                1478
+              ],
+              [
+                "0.256",
+                1480
+              ],
+              [
+                "0.512",
+                1481
+              ],
+              [
+                "1.024",
+                1482
+              ],
+              [
+                "2.048",
+                1482
+              ],
+              [
+                "4.096",
+                1482
+              ],
+              [
+                "8.192",
+                1482
+              ],
+              [
+                "+Inf",
+                1482
+              ]
+            ],
+            "first_count": 13245,
+            "last_count": 14727,
+            "first_sum_seconds": "91.96282722099987",
+            "last_sum_seconds": "106.0740636509997"
+          },
+          "compaction": {
+            "count": 765,
+            "sum_milliseconds": "16906",
+            "mean_milliseconds": "22.09934640522875816993464052",
+            "p99_bucket_milliseconds": [
+              "64",
+              "128"
+            ],
+            "bucket_deltas": [
+              [
+                "1",
+                0
+              ],
+              [
+                "2",
+                0
+              ],
+              [
+                "4",
+                8
+              ],
+              [
+                "8",
+                152
+              ],
+              [
+                "16",
+                471
+              ],
+              [
+                "32",
+                621
+              ],
+              [
+                "64",
+                729
+              ],
+              [
+                "128",
+                761
+              ],
+              [
+                "256",
+                763
+              ],
+              [
+                "512",
+                764
+              ],
+              [
+                "1024",
+                765
+              ],
+              [
+                "2048",
+                765
+              ],
+              [
+                "4096",
+                765
+              ],
+              [
+                "+Inf",
+                765
+              ]
+            ],
+            "first_count": 3983,
+            "last_count": 4748,
+            "first_sum_milliseconds": "61018",
+            "last_sum_milliseconds": "77924"
+          }
+        }
+      },
+      {
+        "minute": 7,
+        "min_hz": "16.69751593860162557831879079",
+        "success_hz": {
+          "node-0": "17.10558483912347797331532758",
+          "node-1": "18.27932098945692450062211109",
+          "node-2": "17.92995760699012136944806609",
+          "node-3": "18.23216744080602391395673589",
+          "node-4": "18.38305174073059921942178422",
+          "node-5": "18.24948608706995713518722342",
+          "node-6": "18.40159493085905895181636896",
+          "node-7": "16.69751593860162557831879079"
+        },
+        "leader": "capacity-2",
+        "leader_db_allocated_bytes": 834379776,
+        "leader_db_inuse_bytes": 681529344,
+        "storage": {
+          "wal": {
+            "count": 6776,
+            "sum_seconds": "25.31409109000270",
+            "mean_seconds": "0.003735845792503350059031877214",
+            "p99_bucket_seconds": [
+              "0.008",
+              "0.016"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                17
+              ],
+              [
+                "0.002",
+                1391
+              ],
+              [
+                "0.004",
+                5009
+              ],
+              [
+                "0.008",
+                6416
+              ],
+              [
+                "0.016",
+                6722
+              ],
+              [
+                "0.032",
+                6769
+              ],
+              [
+                "0.064",
+                6774
+              ],
+              [
+                "0.128",
+                6774
+              ],
+              [
+                "0.256",
+                6775
+              ],
+              [
+                "0.512",
+                6775
+              ],
+              [
+                "1.024",
+                6776
+              ],
+              [
+                "2.048",
+                6776
+              ],
+              [
+                "4.096",
+                6776
+              ],
+              [
+                "8.192",
+                6776
+              ],
+              [
+                "+Inf",
+                6776
+              ]
+            ],
+            "first_count": 144318,
+            "last_count": 151094,
+            "first_sum_seconds": "309.56653845699856",
+            "last_sum_seconds": "334.88062954700126"
+          },
+          "commit": {
+            "count": 1571,
+            "sum_seconds": "15.05334780899973",
+            "mean_seconds": "0.009582016428389388924252068746",
+            "p99_bucket_seconds": [
+              "0.016",
+              "0.032"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                0
+              ],
+              [
+                "0.002",
+                22
+              ],
+              [
+                "0.004",
+                250
+              ],
+              [
+                "0.008",
+                832
+              ],
+              [
+                "0.016",
+                1411
+              ],
+              [
+                "0.032",
+                1560
+              ],
+              [
+                "0.064",
+                1569
+              ],
+              [
+                "0.128",
+                1569
+              ],
+              [
+                "0.256",
+                1570
+              ],
+              [
+                "0.512",
+                1570
+              ],
+              [
+                "1.024",
+                1571
+              ],
+              [
+                "2.048",
+                1571
+              ],
+              [
+                "4.096",
+                1571
+              ],
+              [
+                "8.192",
+                1571
+              ],
+              [
+                "+Inf",
+                1571
+              ]
+            ],
+            "first_count": 14743,
+            "last_count": 16314,
+            "first_sum_seconds": "106.47675310999972",
+            "last_sum_seconds": "121.53010091899945"
+          },
+          "compaction": {
+            "count": 847,
+            "sum_milliseconds": "16770",
+            "mean_milliseconds": "19.79929161747343565525383707",
+            "p99_bucket_milliseconds": [
+              "64",
+              "128"
+            ],
+            "bucket_deltas": [
+              [
+                "1",
+                0
+              ],
+              [
+                "2",
+                0
+              ],
+              [
+                "4",
+                13
+              ],
+              [
+                "8",
+                169
+              ],
+              [
+                "16",
+                533
+              ],
+              [
+                "32",
+                713
+              ],
+              [
+                "64",
+                814
+              ],
+              [
+                "128",
+                844
+              ],
+              [
+                "256",
+                845
+              ],
+              [
+                "512",
+                847
+              ],
+              [
+                "1024",
+                847
+              ],
+              [
+                "2048",
+                847
+              ],
+              [
+                "4096",
+                847
+              ],
+              [
+                "+Inf",
+                847
+              ]
+            ],
+            "first_count": 4748,
+            "last_count": 5595,
+            "first_sum_milliseconds": "77924",
+            "last_sum_milliseconds": "94694"
+          }
+        }
+      },
+      {
+        "minute": 8,
+        "min_hz": "17.01406301147405518301658266",
+        "success_hz": {
+          "node-0": "17.26239675280734651241021825",
+          "node-1": "18.38427153629521447468344552",
+          "node-2": "18.28474729906876601222746009",
+          "node-3": "18.33474060051154916619080097",
+          "node-4": "18.50165896326196361056939295",
+          "node-5": "18.33436195508102890645937043",
+          "node-6": "18.36850353873262413624767010",
+          "node-7": "17.01406301147405518301658266"
+        },
+        "leader": "capacity-2",
+        "leader_db_allocated_bytes": 883302400,
+        "leader_db_inuse_bytes": 774819840,
+        "storage": {
+          "wal": {
+            "count": 6679,
+            "sum_seconds": "24.5194698809980",
+            "mean_seconds": "0.003671128893696361730798023656",
+            "p99_bucket_seconds": [
+              "0.008",
+              "0.016"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                12
+              ],
+              [
+                "0.002",
+                1442
+              ],
+              [
+                "0.004",
+                4924
+              ],
+              [
+                "0.008",
+                6389
+              ],
+              [
+                "0.016",
+                6627
+              ],
+              [
+                "0.032",
+                6676
+              ],
+              [
+                "0.064",
+                6677
+              ],
+              [
+                "0.128",
+                6677
+              ],
+              [
+                "0.256",
+                6678
+              ],
+              [
+                "0.512",
+                6678
+              ],
+              [
+                "1.024",
+                6679
+              ],
+              [
+                "2.048",
+                6679
+              ],
+              [
+                "4.096",
+                6679
+              ],
+              [
+                "8.192",
+                6679
+              ],
+              [
+                "+Inf",
+                6679
+              ]
+            ],
+            "first_count": 151373,
+            "last_count": 158052,
+            "first_sum_seconds": "335.8257471960011",
+            "last_sum_seconds": "360.3452170769991"
+          },
+          "commit": {
+            "count": 1585,
+            "sum_seconds": "15.55148546200040",
+            "mean_seconds": "0.009811662752050725552050473186",
+            "p99_bucket_seconds": [
+              "0.016",
+              "0.032"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                1
+              ],
+              [
+                "0.002",
+                10
+              ],
+              [
+                "0.004",
+                211
+              ],
+              [
+                "0.008",
+                878
+              ],
+              [
+                "0.016",
+                1406
+              ],
+              [
+                "0.032",
+                1570
+              ],
+              [
+                "0.064",
+                1579
+              ],
+              [
+                "0.128",
+                1582
+              ],
+              [
+                "0.256",
+                1584
+              ],
+              [
+                "0.512",
+                1584
+              ],
+              [
+                "1.024",
+                1585
+              ],
+              [
+                "2.048",
+                1585
+              ],
+              [
+                "4.096",
+                1585
+              ],
+              [
+                "8.192",
+                1585
+              ],
+              [
+                "+Inf",
+                1585
+              ]
+            ],
+            "first_count": 16330,
+            "last_count": 17915,
+            "first_sum_seconds": "121.93696227999946",
+            "last_sum_seconds": "137.48844774199986"
+          },
+          "compaction": {
+            "count": 902,
+            "sum_milliseconds": "16431",
+            "mean_milliseconds": "18.21618625277161862527716186",
+            "p99_bucket_milliseconds": [
+              "64",
+              "128"
+            ],
+            "bucket_deltas": [
+              [
+                "1",
+                0
+              ],
+              [
+                "2",
+                0
+              ],
+              [
+                "4",
+                13
+              ],
+              [
+                "8",
+                217
+              ],
+              [
+                "16",
+                631
+              ],
+              [
+                "32",
+                804
+              ],
+              [
+                "64",
+                877
+              ],
+              [
+                "128",
+                898
+              ],
+              [
+                "256",
+                899
+              ],
+              [
+                "512",
+                901
+              ],
+              [
+                "1024",
+                902
+              ],
+              [
+                "2048",
+                902
+              ],
+              [
+                "4096",
+                902
+              ],
+              [
+                "+Inf",
+                902
+              ]
+            ],
+            "first_count": 5595,
+            "last_count": 6497,
+            "first_sum_milliseconds": "94694",
+            "last_sum_milliseconds": "111125"
+          }
+        }
+      },
+      {
+        "minute": 9,
+        "min_hz": "14.95209150312118249422463277",
+        "success_hz": {
+          "node-0": "15.14854116830840711566133474",
+          "node-1": "16.63724830910205305211547039",
+          "node-2": "16.70485755447059477770834866",
+          "node-3": "17.10756222033711896317071859",
+          "node-4": "17.19216516464975753911627457",
+          "node-5": "17.22620789003401935309483100",
+          "node-6": "17.15961645628286687782595039",
+          "node-7": "14.95209150312118249422463277"
+        },
+        "leader": "capacity-2",
+        "leader_db_allocated_bytes": 919252992,
+        "leader_db_inuse_bytes": 902033408,
+        "storage": {
+          "wal": {
+            "count": 6125,
+            "sum_seconds": "27.50165025299786",
+            "mean_seconds": "0.004490065347428222040816326531",
+            "p99_bucket_seconds": [
+              "0.016",
+              "0.032"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                12
+              ],
+              [
+                "0.002",
+                1069
+              ],
+              [
+                "0.004",
+                4093
+              ],
+              [
+                "0.008",
+                5641
+              ],
+              [
+                "0.016",
+                6027
+              ],
+              [
+                "0.032",
+                6103
+              ],
+              [
+                "0.064",
+                6118
+              ],
+              [
+                "0.128",
+                6120
+              ],
+              [
+                "0.256",
+                6122
+              ],
+              [
+                "0.512",
+                6124
+              ],
+              [
+                "1.024",
+                6124
+              ],
+              [
+                "2.048",
+                6125
+              ],
+              [
+                "4.096",
+                6125
+              ],
+              [
+                "8.192",
+                6125
+              ],
+              [
+                "+Inf",
+                6125
+              ]
+            ],
+            "first_count": 158251,
+            "last_count": 164376,
+            "first_sum_seconds": "360.97732752199914",
+            "last_sum_seconds": "388.478977774997"
+          },
+          "commit": {
+            "count": 1554,
+            "sum_seconds": "16.68182470600012",
+            "mean_seconds": "0.01073476493307601029601029601",
+            "p99_bucket_seconds": [
+              "0.032",
+              "0.064"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                0
+              ],
+              [
+                "0.002",
+                16
+              ],
+              [
+                "0.004",
+                292
+              ],
+              [
+                "0.008",
+                900
+              ],
+              [
+                "0.016",
+                1367
+              ],
+              [
+                "0.032",
+                1523
+              ],
+              [
+                "0.064",
+                1544
+              ],
+              [
+                "0.128",
+                1548
+              ],
+              [
+                "0.256",
+                1550
+              ],
+              [
+                "0.512",
+                1552
+              ],
+              [
+                "1.024",
+                1553
+              ],
+              [
+                "2.048",
+                1554
+              ],
+              [
+                "4.096",
+                1554
+              ],
+              [
+                "8.192",
+                1554
+              ],
+              [
+                "+Inf",
+                1554
+              ]
+            ],
+            "first_count": 17979,
+            "last_count": 19533,
+            "first_sum_seconds": "137.8965950579999",
+            "last_sum_seconds": "154.57841976400002"
+          },
+          "compaction": {
+            "count": 922,
+            "sum_milliseconds": "23862",
+            "mean_milliseconds": "25.88069414316702819956616052",
+            "p99_bucket_milliseconds": [
+              "64",
+              "128"
+            ],
+            "bucket_deltas": [
+              [
+                "1",
+                0
+              ],
+              [
+                "2",
+                0
+              ],
+              [
+                "4",
+                1
+              ],
+              [
+                "8",
+                83
+              ],
+              [
+                "16",
+                426
+              ],
+              [
+                "32",
+                742
+              ],
+              [
+                "64",
+                881
+              ],
+              [
+                "128",
+                914
+              ],
+              [
+                "256",
+                918
+              ],
+              [
+                "512",
+                920
+              ],
+              [
+                "1024",
+                921
+              ],
+              [
+                "2048",
+                922
+              ],
+              [
+                "4096",
+                922
+              ],
+              [
+                "+Inf",
+                922
+              ]
+            ],
+            "first_count": 6522,
+            "last_count": 7444,
+            "first_sum_milliseconds": "112273",
+            "last_sum_milliseconds": "136135"
+          }
+        }
+      },
+      {
+        "minute": 10,
+        "min_hz": "13.65066016277550546187015059",
+        "success_hz": {
+          "node-0": "14.08647969583873311381425006",
+          "node-1": "15.97683284155225401820223468",
+          "node-2": "16.46188656696225641729700163",
+          "node-3": "16.61222970679499033919520408",
+          "node-4": "16.62869509995765666737677050",
+          "node-5": "16.64526968996130256077048386",
+          "node-6": "16.67862948057687414309364067",
+          "node-7": "13.65066016277550546187015059"
+        },
+        "leader": "capacity-2",
+        "leader_db_allocated_bytes": 932192256,
+        "leader_db_inuse_bytes": 932192256,
+        "storage": {
+          "wal": {
+            "count": 5977,
+            "sum_seconds": "28.56990007100164",
+            "mean_seconds": "0.004779973242596894763259160114",
+            "p99_bucket_seconds": [
+              "0.016",
+              "0.032"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                15
+              ],
+              [
+                "0.002",
+                974
+              ],
+              [
+                "0.004",
+                3734
+              ],
+              [
+                "0.008",
+                5454
+              ],
+              [
+                "0.016",
+                5867
+              ],
+              [
+                "0.032",
+                5958
+              ],
+              [
+                "0.064",
+                5971
+              ],
+              [
+                "0.128",
+                5972
+              ],
+              [
+                "0.256",
+                5973
+              ],
+              [
+                "0.512",
+                5974
+              ],
+              [
+                "1.024",
+                5977
+              ],
+              [
+                "2.048",
+                5977
+              ],
+              [
+                "4.096",
+                5977
+              ],
+              [
+                "8.192",
+                5977
+              ],
+              [
+                "+Inf",
+                5977
+              ]
+            ],
+            "first_count": 164584,
+            "last_count": 170561,
+            "first_sum_seconds": "389.0880987449968",
+            "last_sum_seconds": "417.65799881599844"
+          },
+          "commit": {
+            "count": 1551,
+            "sum_seconds": "19.62671209700046",
+            "mean_seconds": "0.01265423088136715667311411992",
+            "p99_bucket_seconds": [
+              "0.032",
+              "0.064"
+            ],
+            "bucket_deltas": [
+              [
+                "0.001",
+                0
+              ],
+              [
+                "0.002",
+                16
+              ],
+              [
+                "0.004",
+                170
+              ],
+              [
+                "0.008",
+                708
+              ],
+              [
+                "0.016",
+                1325
+              ],
+              [
+                "0.032",
+                1503
+              ],
+              [
+                "0.064",
+                1542
+              ],
+              [
+                "0.128",
+                1545
+              ],
+              [
+                "0.256",
+                1546
+              ],
+              [
+                "0.512",
+                1547
+              ],
+              [
+                "1.024",
+                1551
+              ],
+              [
+                "2.048",
+                1551
+              ],
+              [
+                "4.096",
+                1551
+              ],
+              [
+                "8.192",
+                1551
+              ],
+              [
+                "+Inf",
+                1551
+              ]
+            ],
+            "first_count": 19637,
+            "last_count": 21188,
+            "first_sum_seconds": "155.12379590200004",
+            "last_sum_seconds": "174.7505079990005"
+          },
+          "compaction": {
+            "count": 960,
+            "sum_milliseconds": "21557",
+            "mean_milliseconds": "22.45520833333333333333333333",
+            "p99_bucket_milliseconds": [
+              "64",
+              "128"
+            ],
+            "bucket_deltas": [
+              [
+                "1",
+                0
+              ],
+              [
+                "2",
+                0
+              ],
+              [
+                "4",
+                2
+              ],
+              [
+                "8",
+                100
+              ],
+              [
+                "16",
+                466
+              ],
+              [
+                "32",
+                814
+              ],
+              [
+                "64",
+                946
+              ],
+              [
+                "128",
+                956
+              ],
+              [
+                "256",
+                957
+              ],
+              [
+                "512",
+                958
+              ],
+              [
+                "1024",
+                960
+              ],
+              [
+                "2048",
+                960
+              ],
+              [
+                "4096",
+                960
+              ],
+              [
+                "+Inf",
+                960
+              ]
+            ],
+            "first_count": 7489,
+            "last_count": 8449,
+            "first_sum_milliseconds": "137407",
+            "last_sum_milliseconds": "158964"
+          }
+        }
+      }
+    ],
+    "verified_overrun_phases": [
+      {
+        "round_index": 113,
+        "start_lag_seconds": "0.000160379",
+        "cost_seconds": "5.01428136",
+        "overrun_seconds": "0.014441739",
+        "input_seconds": "3.344938241",
+        "observe_seconds": "1.669319369"
+      },
+      {
+        "round_index": 115,
+        "start_lag_seconds": "0.000864945",
+        "cost_seconds": "5.344255307",
+        "overrun_seconds": "0.345120252",
+        "input_seconds": "3.595771214",
+        "observe_seconds": "1.74846226"
+      }
+    ],
+    "compaction_sleep_control": {
+      "matrix_plan_sha256": "39c7c58bbf13bb9f203ffff06909c496f8a5b33d598928138c0f3e23a9c27439",
+      "build_manifest_sha256": "8eb95125ae314099fb605a7a9f6d8fb8b716964ee74132c570d7d9c3f2b2da3f"
+    }
   }
 }

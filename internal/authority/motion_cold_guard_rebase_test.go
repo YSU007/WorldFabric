@@ -60,7 +60,7 @@ func TestColdGuardRebaseKeepsConfirmedSiblings(t *testing.T) {
 			mover := createMover(t, s, actor, 2)
 			_, first := createColdVelocityUnit(t, s, actor)
 			_, second := createColdVelocityUnit(t, s, actor)
-			var stop Record
+			var stop, stopped Record
 			if afterStop {
 				stop = stoppingRosterRow(t, s, actor)
 			}
@@ -74,9 +74,11 @@ func TestColdGuardRebaseKeepsConfirmedSiblings(t *testing.T) {
 				writer = nil
 			} else {
 				index := slices.Index(work.Indexed, stop.Authority.Entity)
-				if row, applied, err := writer.TryCommitPageGuarded(ctx, work.Records[index:index+1], time.Now(), time.Second, nil); err != nil || !applied || row[0].State.Velocity != (foundation.Vec2{}) {
+				rows, applied, err := writer.TryCommitPageGuarded(ctx, work.Records[index:index+1], time.Now(), time.Second, nil)
+				if err != nil || !applied || len(rows) != 1 || rows[0].State.Velocity != (foundation.Vec2{}) {
 					t.Fatalf("guarded stop failed: applied=%t %v", applied, err)
 				}
+				stopped = rows[0]
 			}
 			prior := index.cached.Load()
 			moverID, otherID := mover.Authority.Entity, other.Authority.Entity
@@ -108,20 +110,43 @@ func TestColdGuardRebaseKeepsConfirmedSiblings(t *testing.T) {
 				prior.compactGuardBases.rows[moverID].guard != moverBase.guard {
 				t.Fatalf("cold rebase touched another cohort, changed the sibling base, or skipped a confirmed base")
 			}
+			if afterStop {
+				entry := entries[stop.Authority.Entity]
+				priorStop := prior.compactGuardBases.rows[stop.Authority.Entity]
+				if !entry.stopped || entry.guard != revision || entry.record.Revision != stopped.Revision ||
+					priorStop.guard != stopped.Revision {
+					t.Fatalf("cold rebase must advance the Stop guard without modifying its base revision: %+v", entry)
+				}
+			}
 			proof.PublishRosterAcknowledgements(writer)
 			if index.cached.Load().revision != revision || index.stickyMarkers.Load().revision != revision {
 				t.Fatal("rebase did not publish the matching acknowledged roster/cache")
 			}
 			checked, _, stats := readRosterCache(t, index, actor)
-			rebased, reads := 3, 0
+			var wantStops int
 			if afterStop {
-				// Existing cache policy fetches the whole cohort if any row
-				// lacks a proof, including a newly stationary sibling.
-				rebased, reads = 0, 1
+				wantStops = 1
+				index := slices.Index(checked.Indexed, stop.Authority.Entity)
+				if index < 0 {
+					t.Fatal("confirmed Stop disappeared from the same-page snapshot")
+				}
+				actual := checked.Records[index]
+				if actual.Authority != stopped.Authority || actual.Fencing != stopped.Fencing ||
+					actual.Revision != stopped.Revision || actual.State.Velocity != (foundation.Vec2{}) {
+					t.Fatalf("confirmed Stop was replaced by the later cold revision: %+v", actual)
+				}
 			}
-			if stats.CompactGuardReuseRebasedRows != rebased || stats.CanonicalRequests != reads ||
+			if stats.CompactGuardReuseRebasedRows != 3 || stats.CompactGuardReuseStoppedRows != wantStops ||
+				stats.CompactGuardReuseFullSamples != 1 || stats.CanonicalRequests != 0 ||
 				checked.Records[slices.Index(checked.Indexed, moverID)].State.Position != mover.State.Position {
 				t.Fatalf("fresh proof did not reuse only the confirmed same-page rows: %+v", stats)
+			}
+			for _, committed := range started {
+				index := slices.Index(checked.Indexed, committed.Authority.Entity)
+				if index < 0 || checked.Records[index].Revision != revision ||
+					checked.Records[index].State.Velocity != committed.State.Velocity {
+					t.Fatalf("fresh proof lost a confirmed cold input: %+v", committed.Authority)
+				}
 			}
 		})
 	}

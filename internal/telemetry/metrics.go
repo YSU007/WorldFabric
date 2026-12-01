@@ -153,6 +153,10 @@ func writeRuntime(w io.Writer) {
 		{Name: "/gc/cycles/total:gc-cycles"},
 		{Name: "/cpu/classes/user:cpu-seconds"},
 		{Name: "/gc/heap/allocs:bytes"},
+		{Name: "/cpu/classes/gc/total:cpu-seconds"},
+		{Name: "/cpu/classes/gc/pause:cpu-seconds"},
+		{Name: "/cpu/classes/gc/mark/idle:cpu-seconds"},
+		{Name: "/cpu/classes/total:cpu-seconds"},
 	}
 	metrics.Read(samples)
 	var gc debug.GCStats
@@ -164,4 +168,8 @@ func writeRuntime(w io.Writer) {
 	scalar(w, "dwe_go_cpu_user_seconds_total", "counter", "Estimated CPU seconds executing user Go code.", samples[3].Value.Float64())
 	scalar(w, "dwe_go_heap_allocated_bytes_total", "counter", "Cumulative bytes allocated on the Go heap.", samples[4].Value.Uint64())
 	scalar(w, "dwe_go_gc_pause_seconds_total", "counter", "Cumulative garbage collection pause seconds.", gc.PauseTotal.Seconds())
+	scalar(w, "dwe_go_cpu_gc_seconds_total", "counter", "Estimated Go CPU-class seconds attributed to GC, including pauses and idle marking.", samples[5].Value.Float64())
+	scalar(w, "dwe_go_cpu_gc_pause_seconds_total", "counter", "Estimated Go CPU-class seconds attributed to GC pauses, weighted by GOMAXPROCS.", samples[6].Value.Float64())
+	scalar(w, "dwe_go_cpu_gc_mark_idle_seconds_total", "counter", "Estimated Go CPU-class seconds spent marking on idle processors.", samples[7].Value.Float64())
+	scalar(w, "dwe_go_cpu_available_seconds_total", "counter", "Estimated available Go CPU-class seconds, including unused capacity.", samples[8].Value.Float64())
 }

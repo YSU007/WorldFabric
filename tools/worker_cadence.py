@@ -38,7 +38,20 @@ _HANDOFF_ELAPSED = "dwe_world_handoff_seconds_total"
 _MIN_GATE_COVERAGE = 0.8
 _MAX_UINT64 = (1 << 64) - 1
 _OLDEST_DUE = "dwe_world_work_tick_oldest_due_seconds"
-_FLOAT_OPTIONAL_COUNTS = frozenset((_HANDOFF_ELAPSED, _OLDEST_DUE))
+_GO_RUNTIME_METRICS = {
+    "dwe_go_gc_cycles_total": ("gc_cycles", int),
+    "dwe_go_heap_allocated_bytes_total": ("heap_allocated_bytes", int),
+    "dwe_go_gc_pause_seconds_total": ("gc_pause_wall_seconds", float),
+    "dwe_go_cpu_gc_seconds_total": ("gc_cpu_seconds", float),
+    "dwe_go_cpu_gc_pause_seconds_total": ("gc_pause_cpu_seconds", float),
+    "dwe_go_cpu_gc_mark_idle_seconds_total": ("gc_idle_mark_cpu_seconds", float),
+    "dwe_go_cpu_available_seconds_total": ("available_cpu_seconds", float),
+    "dwe_go_cpu_user_seconds_total": ("user_cpu_seconds", float),
+}
+_GO_RUNTIME_FIELDS = {field: kind for field, kind in _GO_RUNTIME_METRICS.values()}
+_FLOAT_OPTIONAL_COUNTS = frozenset((_HANDOFF_ELAPSED, _OLDEST_DUE)) | {
+    metric for metric, (_, kind) in _GO_RUNTIME_METRICS.items() if kind is float
+}
 DEADLINE_INDEX_KINDS = (
     "attempt", "success", "deadline_rows", "recovery_rows", "canonical_rows", "projection_attempt", "projection_success",
 )
@@ -73,6 +86,7 @@ _OPTIONAL_SERIES.update({
 })
 
 _OPTIONAL_COUNTS = {
+    **{metric: ("go_runtime", field) for metric, (field, _) in _GO_RUNTIME_METRICS.items()},
     "dwe_world_handoffs_total": ("scalar_handoffs", "attempts"),
     "dwe_world_handoff_failures_total": ("scalar_handoffs", "failures"),
     _HANDOFF_ELAPSED: ("scalar_handoffs", "sum_seconds"),
@@ -357,6 +371,35 @@ class _EventPollWindow:
 
 
 @dataclass
+class _RuntimeCounterWindow:
+    samples: int = 0
+    first: int | float | None = None
+    last: int | float | None = None
+    reset: bool = False
+
+    def add(self, value, kind):
+        if type(value) is int:
+            valid = 0 <= value <= _MAX_UINT64
+        else:
+            valid = kind is float and type(value) is float and 0 <= value < math.inf
+        if not valid:
+            return
+        self.samples += 1
+        if self.first is None:
+            self.first = value
+        elif value < self.last:
+            self.reset = True
+        self.last = value
+
+    def report(self, scrapes, scrape_errors):
+        if self.reset:
+            return {"status": "unavailable", "issue": "counter_reset"}
+        if self.samples != scrapes or scrape_errors:
+            return {"status": "unavailable", "issue": "missing_or_invalid_samples"}
+        return {"status": "measured", "delta": self.last - self.first}
+
+
+@dataclass
 class _WorkerWindow:
     samples: int = 0
     scrape_errors: int = 0
@@ -366,6 +409,7 @@ class _WorkerWindow:
     issue: str = ""
     histograms: dict[str, dict[str, _HistogramWindow]] = field(default_factory=dict)
     event_polls: _EventPollWindow | None = None
+    go_runtime: dict[str, _RuntimeCounterWindow] = field(default_factory=dict)
 
     def add(self, row):
         if "error" in row:
@@ -388,6 +432,14 @@ class _WorkerWindow:
             if self.event_polls is None:
                 self.event_polls = _EventPollWindow()
             self.event_polls.add(row["event_polls"])
+        runtime_values = row.get("go_runtime")
+        if isinstance(runtime_values, dict):
+            for name, value in runtime_values.items():
+                kind = _GO_RUNTIME_FIELDS.get(name)
+                if kind is not None:
+                    if name not in self.go_runtime:
+                        self.go_runtime[name] = _RuntimeCounterWindow()
+                    self.go_runtime[name].add(value, kind)
         for group in _OPTIONAL_HISTOGRAMS:
             if group in row:
                 windows = self.histograms.setdefault(group, {})
@@ -429,6 +481,11 @@ class _WorkerWindow:
             }
         if self.event_polls is not None:
             result["event_polls"] = self.event_polls.report(self.samples, self.scrape_errors, elapsed)
+        if self.go_runtime:
+            result["go_runtime"] = {
+                name: window.report(self.samples, self.scrape_errors)
+                for name, window in self.go_runtime.items()
+            }
         return result
 
 

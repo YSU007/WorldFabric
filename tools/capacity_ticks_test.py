@@ -106,6 +106,77 @@ class WorkerTickEvidenceTests(unittest.TestCase):
             "v3": 19, "v2_fallback": 7, "encoded_bytes": 45_312, "saved_bytes": 9_007_199_254_740_993,
         })
 
+    def test_go_runtime_parser_keeps_units_counts_and_optional_fields(self):
+        tick = b"dwe_world_ticks_total 20\ndwe_world_tick_failures_total 0\n"
+        self.assertNotIn("go_runtime", _worker_metrics(tick))
+        reduced = b"dwe_go_gc_cycles_total 5447\ndwe_go_heap_allocated_bytes_total 9007199254740993\n"
+        self.assertEqual(_worker_metrics(tick + reduced)["go_runtime"], {
+            "gc_cycles": 5_447, "heap_allocated_bytes": 9_007_199_254_740_993,
+        })
+        evidence = tick + reduced + (
+            b"dwe_go_gc_pause_seconds_total 0.0125\n"
+            b"dwe_go_cpu_gc_seconds_total 8.125\n"
+            b"dwe_go_cpu_gc_pause_seconds_total 0.05\n"
+            b"dwe_go_cpu_gc_mark_idle_seconds_total 3.125\n"
+            b"dwe_go_cpu_available_seconds_total 123.75\n"
+            b"dwe_go_cpu_user_seconds_total 45.5\n"
+        )
+        self.assertEqual(_worker_metrics(evidence)["go_runtime"], {
+            "gc_cycles": 5_447, "heap_allocated_bytes": 9_007_199_254_740_993,
+            "gc_pause_wall_seconds": .0125, "gc_cpu_seconds": 8.125, "gc_pause_cpu_seconds": .05,
+            "gc_idle_mark_cpu_seconds": 3.125, "available_cpu_seconds": 123.75, "user_cpu_seconds": 45.5,
+        })
+        for invalid in (b"NaN", b"+Inf", b"-1.25", b""):
+            with self.subTest(invalid=invalid):
+                value = _worker_metrics(tick + b"dwe_go_cpu_gc_seconds_total " + invalid + b"\n")
+                self.assertIsNone(value["go_runtime"]["gc_cpu_seconds"])
+        duplicate = evidence + b"dwe_go_cpu_gc_seconds_total 7\n"
+        self.assertIsNone(_worker_metrics(duplicate)["go_runtime"]["gc_cpu_seconds"])
+
+    def test_go_runtime_window_counts_only_full_workload_samples(self):
+        baseline = 9_007_199_254_740_993
+        rows = [
+            sample(0, 0, 0, go_runtime={"gc_cpu_seconds": .125}),
+            sample(SECOND, 100, 0, go_runtime={
+                "gc_cpu_seconds": 4.125, "gc_cycles": 9, "heap_allocated_bytes": baseline,
+            }),
+            sample(9 * SECOND, 260, 0, go_runtime={
+                "gc_cpu_seconds": 5.375, "gc_cycles": 12, "heap_allocated_bytes": baseline + 1,
+            }),
+            sample(10 * SECOND, 300, 0, go_runtime={"gc_cpu_seconds": 55.0}),
+            sample(SECOND, 100, 0, worker="old"),
+            sample(9 * SECOND, 260, 0, worker="old"),
+        ]
+        result = summarize_worker_ticks(rows, WINDOW, ("node-0", "old"))
+        self.assertEqual(result["workers"]["node-0"]["go_runtime"], {
+            "gc_cpu_seconds": {"status": "measured", "delta": 1.25},
+            "gc_cycles": {"status": "measured", "delta": 3},
+            "heap_allocated_bytes": {"status": "measured", "delta": 1},
+        })
+        self.assertNotIn("go_runtime", result["workers"]["old"])
+        self.assertEqual(check_worker_tick_gate(result, 18)["failures"], [])
+
+    def test_go_runtime_tracks_each_counter_independently_of_tick_gate(self):
+        for middle, expected in (
+            ({"go_runtime": {"gc_cpu_seconds": .5, "gc_cycles": 10}}, "counter_reset"),
+            ({"go_runtime": {"gc_cpu_seconds": True, "gc_cycles": 10}}, "missing_or_invalid_samples"),
+            ({"go_runtime": {"gc_cycles": 10}}, "missing_or_invalid_samples"),
+            ({"error": "scrape failed"}, "missing_or_invalid_samples"),
+        ):
+            with self.subTest(middle=middle):
+                rows = [
+                    sample(SECOND, 100, 0, go_runtime={"gc_cpu_seconds": 4.125, "gc_cycles": 9}),
+                    sample(5 * SECOND, 180, 0, **middle),
+                    sample(9 * SECOND, 260, 0, go_runtime={"gc_cpu_seconds": 5.375, "gc_cycles": 12}),
+                ]
+                result = summarize_worker_ticks(rows, WINDOW, ("node-0",))
+                worker = result["workers"]["node-0"]
+                self.assertEqual(worker["go_runtime"]["gc_cpu_seconds"], {"status": "unavailable", "issue": expected})
+                if "error" not in middle:
+                    self.assertEqual(worker["go_runtime"]["gc_cycles"], {"status": "measured", "delta": 3})
+                    self.assertEqual(check_worker_tick_gate(result, 18)["failures"], [])
+                self.assertEqual(worker["success_hz"], 20)
+
     def test_counter_parser_rejects_missing_repeated_and_invalid_values(self):
         valid = b"""# TYPE dwe_world_ticks_total counter
 dwe_world_ticks_total 9007199254740993

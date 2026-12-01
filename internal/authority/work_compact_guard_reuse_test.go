@@ -34,6 +34,125 @@ func TestCompactGuardCacheRetainsLargeMoverSetWithinByteBudget(t *testing.T) {
 	}
 }
 
+func TestCompactGuardCacheEnforcesExtendedRowBudget(t *testing.T) {
+	const movers = 2048
+	actor := mesh.Identity{Node: "worker", Incarnation: "current"}
+	cache := compactGuardBases{actor: actor}
+	row := Record{Authority: mesh.Authority{Node: actor.Node, Incarnation: actor.Incarnation},
+		Revision: 1, State: entity.Snapshot{Spec: entity.Spec{Velocity: foundation.Vec2{X: 1}}}}
+	for id := foundation.EntityID(1); id <= movers+1; id++ {
+		row.Authority.Entity, row.State.ID = id, id
+		cache.remember(row, 512, 1)
+	}
+	if len(cache.rows) != movers || cache.bytes != movers*512 {
+		t.Fatalf("retained %d rows and %d bytes, want %d rows below the byte limit", len(cache.rows), cache.bytes, movers)
+	}
+}
+
+func TestCompactGuardReuseRetainsWideCohortsPastOldLimit(t *testing.T) {
+	ctx := context.Background()
+	store, index, _, actor, _ := rosterStampFixture(t)
+	testCompactGuardReuseLargeCohort(t, ctx, store, index, actor)
+}
+
+func TestNativeCompactGuardReuseRetainsWideCohortsPastOldLimit(t *testing.T) {
+	endpoint := os.Getenv("DWE_TEST_ETCD")
+	if endpoint == "" {
+		t.Skip("requires native etcd")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	kv, err := authoritykv.NewEtcd([]string{endpoint}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := newFence()
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := OpenStickyMotionPageGuardTopologyV2WideWithRosterStamp(ctx, kv, "wide-guard-reuse-"+id,
+		stickyBoundaryShape(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	index, err := store.EnsureRevisionedWorkIndex(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	west := testMember("one", "west", "wide-guard-west")
+	if err := store.Attach(ctx, west); err != nil {
+		t.Fatal(err)
+	}
+	testCompactGuardReuseLargeCohort(t, ctx, store, index, memberIdentity(west))
+}
+
+func testCompactGuardReuseLargeCohort(t *testing.T, ctx context.Context, store *Store, index *WorkIndex, actor mesh.Identity) {
+	t.Helper()
+	const movers = 1280
+	var last Record
+	for range movers {
+		last = createMover(t, store, actor, 2)
+	}
+	read := func() (WorkSnapshot, *MotionWriter, WorkTickSampleStats) {
+		t.Helper()
+		snapshot, topology, stats, err := index.ListForCompactMotionGuardReuseWithRebase(ctx, actor)
+		if err != nil || topology == nil || len(snapshot.Records) != movers {
+			t.Fatalf("sample has %d records, topology=%t, error=%v", len(snapshot.Records), topology != nil, err)
+		}
+		_, writer, err := topology.Topology(ctx, true)
+		if err != nil || writer == nil {
+			t.Fatalf("motion controls: writer=%t, error=%v", writer != nil, err)
+		}
+		return snapshot, writer, stats
+	}
+	_, _, initial := read()
+	if initial.CanonicalRequests == 0 {
+		t.Fatalf("cold sample did not hydrate from canonical records: %+v", initial)
+	}
+	if cache := index.cached.Load().compactGuardBases; len(cache.rows) != movers || cache.bytes > maxCompactBaseBytes {
+		t.Fatalf("cold sample retained %d bases and %d bytes", len(cache.rows), cache.bytes)
+	}
+	snapshot, staleWriter, warm := read()
+	if warm.CompactGuardReuseFullSamples != 1 || warm.CompactGuardReuseRows != movers ||
+		warm.CompactGuardReuseMissRows != 0 || warm.CanonicalRequests != 0 {
+		t.Fatalf("warm read did not reuse all %d bases: %+v", movers, warm)
+	}
+	// Change a row in the final physical cohort, which the old limit did not retain.
+	state := last.State
+	change := entity.Command{Target: last.Authority.Entity, Kind: entity.SetVelocity, Vector: foundation.Vec2{X: 2}}
+	if err := state.ApplyKinematics(change); err != nil {
+		t.Fatal(err)
+	}
+	current, err := store.Commit(ctx, actor, last, Update{State: state})
+	if err != nil {
+		t.Fatal(err)
+	}
+	group := store.motionPages.pageGroup(last.Authority.Entity)
+	start := len(snapshot.Records) - 1
+	for start > 0 && store.motionPages.pageGroup(snapshot.Records[start-1].Authority.Entity) == group {
+		start--
+	}
+	if start < 1024 {
+		t.Fatalf("changed cohort starts at %d, expected it beyond the old row limit", start)
+	}
+	if rows, applied, err := staleWriter.TryCommitPageGuarded(ctx, snapshot.Records[start:], time.Now(), time.Second, nil); applied || err != nil || rows != nil {
+		t.Fatalf("changed guard did not fence the old snapshot: applied=%t, rows=%d, error=%v", applied, len(rows), err)
+	}
+	refreshed, _, partial := read()
+	if partial.CompactGuardReuseRows != start || partial.CompactGuardReuseMissRows != movers-start ||
+		partial.CanonicalRequests == 0 || refreshed.Records[movers-1].Revision != current.Revision ||
+		refreshed.Records[movers-1].State.Velocity != change.Vector {
+		t.Fatalf("changed cohort did not read its current base, preserving other proofs: %+v", partial)
+	}
+	_, _, rewarmed := read()
+	if rewarmed.CompactGuardReuseRows != movers || rewarmed.CanonicalRequests != 0 {
+		t.Fatalf("refreshed cohort did not return to full reuse: %+v", rewarmed)
+	}
+	t.Logf("canonical requests cold=%d warm=%d refresh=%d rewarmed=%d; retained rows warm=%d refresh=%d rewarmed=%d",
+		initial.CanonicalRequests, warm.CanonicalRequests, partial.CanonicalRequests, rewarmed.CanonicalRequests,
+		warm.CompactGuardReuseRows, partial.CompactGuardReuseRows, rewarmed.CompactGuardReuseRows)
+}
+
 func TestNativeCompactGuardReuseOfCurrentMotion(t *testing.T) {
 	endpoint := os.Getenv("DWE_TEST_ETCD")
 	if endpoint == "" {

@@ -114,7 +114,11 @@ func TestOwnerHintIgnoresUnconfiguredURLAndPreservesLegacyRead(t *testing.T) {
 				}
 			}))
 			defer primary.Close()
-			backup := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			backup := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == mesh.ProfileEntityPath {
+					http.NotFound(w, r)
+					return
+				}
 				backupCommands.Add(1)
 				mesh.WriteJSON(w, http.StatusOK, mesh.Empty{})
 			}))
@@ -148,6 +152,11 @@ func TestOwnerHintPreservesCommandIDDuringEndpointFallback(t *testing.T) {
 	}
 	var preferredCalls, primaryCalls atomic.Int32
 	preferred := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == mesh.ProfileEntityPath {
+			w.Header().Set(mesh.OwnerEndpointHintHeader, "http://"+r.Host)
+			mesh.WriteJSON(w, http.StatusOK, entity.View{ID: 1, Kind: "player", Version: 1})
+			return
+		}
 		preferredCalls.Add(1)
 		readCommand(w, r)
 		mesh.WriteError(w, http.StatusConflict, "stale_authority", "test route changed")

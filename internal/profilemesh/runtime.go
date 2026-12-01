@@ -219,13 +219,25 @@ func (r *Runtime) View(ctx context.Context, id foundation.EntityID) (entity.View
 		err := r.call(ctx, mesh.ProfileEntityPath, r.internal, mesh.EntityRequest{ID: id}, &view)
 		return view, err
 	}
-	err := r.eachEndpoint(ctx, 0, func(endpoint string) error {
+	first, hinted := r.cachedOwner(id)
+	if !hinted && len(r.endpoints) > 1 {
+		// All durable Workers read the same authority store. Spread cold
+		// views without requiring a lasting hint for every seeded entity.
+		first = int(id % foundation.EntityID(len(r.endpoints)))
+	}
+	err := r.eachEndpoint(ctx, first, func(endpoint string) error {
 		reply, owner, err := mesh.ReadEntityView(ctx, r.client, endpoint, r.internal, id)
 		if err == nil {
 			view = reply
 			if view.ID == id {
 				r.rememberOwner(id, owner)
 			}
+		}
+		var status *mesh.HTTPError
+		if errors.As(err, &status) && status.MissingRoute() {
+			// A legacy worker may lack this route. An application 404
+			// still returns immediately as the canonical result.
+			return ErrUnavailable
 		}
 		return err
 	})

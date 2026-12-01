@@ -48,6 +48,11 @@ func TestPlanUsesHintAndPreservesExactIntentDuringFallback(t *testing.T) {
 	}
 	var preferredCalls, primaryCalls atomic.Int32
 	preferred := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == mesh.ProfileEntityPath {
+			w.Header().Set(mesh.OwnerEndpointHintHeader, "http://"+r.Host)
+			mesh.WriteJSON(w, http.StatusOK, entity.View{ID: plan.Command.Target, Kind: "troop", Version: 1})
+			return
+		}
 		check(r)
 		switch preferredCalls.Add(1) {
 		case 1:

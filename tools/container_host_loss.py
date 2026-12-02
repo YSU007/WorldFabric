@@ -10,11 +10,10 @@ import subprocess
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from gateway_recovery_acceptance import operation_id
+from gateway_recovery_acceptance import audit_session_receipts
 from loaded_recovery_experiment import mount
 from multihost_tls_fixture import HOST_FAULT_GROUPS, HOST_GROUP_GATEWAYS, stage
 from multihost_tls_smoke import Bridge, PYTHON, ROOT, STORES, build_bins, digests, gateway_fault, platform, require, run
-from reconcile_checkpoint_receipts import validate_scope
 from remote_acceptance import save_json
 
 
@@ -149,32 +148,12 @@ def gateway_input(bridge, role, cell):
 
 
 def audit_gateway_receipts(bridge, mesh, quorum, session, owner, *, after_revision=0):
-    world, space = mesh["world"], mesh["space"]
-    require(session["scope"] == {"world": world, "space": space} and type(session["entity"]) is int
-            and session["entity"] > 0 and len(session["input_ids"]) == 2, "unexpected Gateway session scope")
-    player = session["entity"]
-    keys = tuple((player, operation_id(player, input_id)) for input_id in session["input_ids"])
-    selections = tuple(argument for entity, id_ in keys for argument in ("-receipt", f"{entity}:{id_}"))
-    require(len(quorum["member_ids"]) in (2, 3), "Gateway receipt verification requires the original voting majority")
-    snapshots = {}
-    matched = None
-    for endpoint, member in quorum["member_ids"].items():
-        probe = json.loads(run(*bridge.audit_command(
-            "/fixture/bin/worldctl", "inspect-receipts", "-world", world, "-space", space, "-store", endpoint,
-            "-timeout", "5s", *WORLDCTL_TLS, *selections), timeout=7))
-        require(probe.get("member_id") == member, "Gateway receipt read used a different original voter")
-        entries = validate_scope(probe, "Gateway receipt inspection", after_revision)
-        require((probe["world"], probe["space"], probe["cluster_id"]) == (world, space, quorum["cluster_id"])
-                and tuple(entries) == keys, "Gateway receipt read came from a different scope, cluster or selection")
-        walk, hold = entries.values()
-        require(all(row["found"] and row["outcome"] == "applied" and row["owner"] == owner
-                    for row in (walk, hold)) and walk["epoch"] == hold["epoch"] and
-                after_revision < walk["revision"] < hold["revision"],
-                "Gateway input acknowledgements lack ordered applied receipts at the expected authority")
-        require(matched is None or matched == entries, "independent voters returned different Gateway receipts")
-        matched = entries
-        snapshots[endpoint] = probe
-    return snapshots
+    def read(endpoint, selections):
+        return json.loads(run(*bridge.audit_command(
+            "/fixture/bin/worldctl", "inspect-receipts", "-world", mesh["world"], "-space", mesh["space"],
+            "-store", endpoint, "-timeout", "5s", *WORLDCTL_TLS, *selections), timeout=7))
+
+    return audit_session_receipts(mesh, quorum, session, owner, read, after_revision=after_revision)
 
 
 def exercise(bridge, scratch, output, group, result, *, gateway_per_group=False):

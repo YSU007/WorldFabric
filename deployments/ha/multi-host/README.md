@@ -223,6 +223,25 @@ systemctl enable --now dwe-gatewayd.service
 
 逐个故障域在独立运行中验收。故障前经计划下线入口保留已确认回执。故障后通过两个存活入口各建会话，经接管 Cell 提交写入，并通过两个原存活投票端读取新回执。对照失效前已确认的回执，另记存活入口原会话的观测恢复上界。生成配置已在同一宿主的三个 Docker 网络命名空间中通过逐组硬停。物理隔离和链路故障使用实际部署设施复验。 [生成配置演练](../../../docs/benchmark/phase-9-three-domain-deployment.md)
 
+### 执行端到端故障验收
+
+从三个被测故障域之外的验收机，对独立测试 World 执行 `host_loss_acceptance.py`。每轮从完整拓扑和全员就绪状态开始。将该组 etcd 成员设为本轮 Leader。工具在采集基线和发出故障许可时核对其身份。以下以 A 组为例。`http-ca.pem` 包含 Worker 与 Gateway 的信任根，单独的存储 CA 和客户端证书用于 etcd。导出的拓扑、Mesh 和 join token 由验收机保管，权限为 `0600`。准备和验收机操作系统及架构一致的 `worldctl`。
+
+~~~sh
+bundle=./dwe-three-domain
+audit=/secure/dwe-audit
+python3 -B tools/host_loss_acceptance.py \
+    --topology "$bundle/topology.json" --mesh "$bundle/a/etc/dwe/gateway/mesh.json" \
+    --test-world host-loss-acceptance --join-token-file "$bundle/a/etc/dwe/gateway/join-token" \
+    --http-ca-file "$audit/http-ca.pem" --store-ca-file "$audit/store-ca.crt" \
+    --store-cert-file "$audit/store-client.crt" --store-key-file "$audit/store-client.key" \
+    --worldctl ./worldctl --failed-domain a --output ./host-loss-a
+~~~
+
+操作者等待 `host-loss-a/gateway-fault/armed.json`。取其中的 `nonce` 单行写入临时文件，再原子重命名为同目录的 `fault-request`。工具复核原成员与 Leader、原权威和已建立的会话，写入同 nonce 的 `fault-permit.json`。收到许可后，操作者通过授权设施对目标组实施真正的整机隔离，并将同 nonce 单行写入 `fault-applied`，同时留存独立的设施事件记录。保持失效组离线直至工具成功或报错结束。工具只执行探测和隔离世界的测试写入，故障动作由操作者执行。
+
+成功结果写入 `host-loss.json`，同目录保留完整的投票基线、许可前和两次故障后观测，以及 `gateway-fault/` 下的客户端时间与回执。工具从每个存活投票成员读回失效入口的原确认回执和两个存活入口的新回执。可使用 `--max-recovery-ms` 检查项目指定的客户端恢复上界。`physical_host_verification` 记录为 `not_observed`。独立设施记录与应用结果一同归档。分别选择 `b`、`c` 并使用新目录复验。
+
 ### 记录故障前后的投票成员
 
 从目标故障域之外的验收机执行。将 `a`、`b`、`c` 设置为各投票成员实际公布的 HTTPS 客户端地址。下例选 A 即 `failed=$a`，B 和 C 的轮次使用各自的新证据目录并重新采集故障前基线。见证过程保留三成员配置，等待原存活成员完成选主。

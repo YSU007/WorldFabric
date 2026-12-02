@@ -2879,3 +2879,16 @@
 | Known Limitations | 生成器需要实际 DNS 与签发的证书。演练范围为单宿主 Docker。 |
 | Risks | 现场部署核对独立物理故障域、投票磁盘和存活的客户端入口。 |
 | Next Phase | 使用生成配置在三个获准物理域逐台执行端到端故障验收。 |
+
+### Phase 9 · 人工整域故障验收
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 对生成的拓扑启动单轮人工整域故障验收，复用已验证的会话序列、围栏与精确回执检查。 |
+| Code Changes | 增加 `tools/host_loss_acceptance.py`、拓扑回归以及运行命令。 |
+| Architecture Decisions | 先建立失效入口和存活入口的会话，由 nonce 绑定申请与许可。探测工具核对投票与入口，设施操作者执行故障。 |
+| Test Results | 本机 Docker 三组独立硬停通过，保持在线的故障标记对照被拒绝，Python 工具及部署配置测试通过。 |
+| Benchmark Results | 客户端原会话恢复上界、投票身份和业务回执均已归档和独立复算。 [演练数据](../benchmark/phase-9-operator-host-loss.md) |
+| Known Limitations | 恢复时间为本机演练观测，现场物理隔离由独立设施记录。 |
+| Risks | 现场恢复依赖原多数派，以及跨故障域可达的入口和备用 Worker。 |
+| Next Phase | 在三个获准独立物理域运行同一验收，归档设施记录和实际客户端恢复时间。 |

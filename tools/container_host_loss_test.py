@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 from urllib.error import URLError
 
 import container_host_loss as loss
+from gateway_recovery_acceptance import operation_id
 from multihost_tls_fixture import HOST_GROUP_GATEWAYS, stage
 import multihost_tls_probe as probe
 from multihost_tls_smoke import Bridge, gateway_fault
@@ -128,7 +129,7 @@ class HostGroupTests(unittest.TestCase):
         scope = {"world": "test", "space": "overworld"}
         quorum = {"cluster_id": "31", "member_ids": {"https://etcd-a:2379": "1", "https://etcd-b:2379": "2"}}
         session = {"scope": scope, "entity": 4, "input_ids": ["walk", "hold"]}
-        receipts = [{"entity": 4, "id": loss.operation_id(4, key), "found": True, "digest": "1" * 64,
+        receipts = [{"entity": 4, "id": operation_id(4, key), "found": True, "digest": "1" * 64,
                      "owner": "spare-west", "epoch": 2, "version": i, "view_version": 1,
                      "outcome": "applied", "revision": 41 + i} for i, key in enumerate(session["input_ids"], start=1)]
         proof = {**scope, "cluster_id": "31", "snapshot_revision": 45, "receipts": receipts}

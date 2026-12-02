@@ -18,6 +18,7 @@ import time
 from urllib.error import URLError
 from uuid import uuid4
 
+from reconcile_checkpoint_receipts import validate_scope
 from remote_acceptance import (
     AcceptanceHTTPStatus, add_store_tls_options, base_url, cell_center, endpoint_ips, request, save_json, scrub,
     store_tls_arguments, utcnow,
@@ -50,6 +51,36 @@ def operation_id(actor, input_id):
 
 def positive_int(value):
     return type(value) is int and value > 0
+
+
+def audit_session_receipts(mesh, quorum, session, owner, read, *, after_revision=0):
+    scope = {"world": mesh["world"], "space": mesh["space"]}
+    if session["scope"] != scope or not positive_int(session["entity"]) or len(session["input_ids"]) != 2:
+        raise ValueError("unexpected Gateway session scope")
+    player = session["entity"]
+    keys = tuple((player, operation_id(player, input_id)) for input_id in session["input_ids"])
+    selections = tuple(argument for entity, key in keys for argument in ("-receipt", f"{entity}:{key}"))
+    members = quorum["member_ids"]
+    if len(members) not in (2, 3) or len(set(members.values())) != len(members):
+        raise ValueError("Gateway receipt verification requires the original voting majority")
+    snapshots, matched = {}, None
+    for endpoint, member in members.items():
+        probe = read(endpoint, selections)
+        if probe.get("member_id") != member:
+            raise ValueError("Gateway receipt read used a different original voter")
+        entries = validate_scope(probe, "Gateway receipt inspection", after_revision)
+        if ({key: probe[key] for key in scope} != scope or probe["cluster_id"] != quorum["cluster_id"]
+                or tuple(entries) != keys):
+            raise ValueError("Gateway receipt read came from a different scope, cluster or selection")
+        walk, hold = entries.values()
+        if (not all(row["found"] and row["outcome"] == "applied" and row["owner"] == owner for row in (walk, hold))
+                or walk["epoch"] != hold["epoch"] or not after_revision < walk["revision"] < hold["revision"]):
+            raise ValueError("Gateway input acknowledgements lack ordered applied receipts at the expected authority")
+        if matched is not None and entries != matched:
+            raise ValueError("independent voters returned different Gateway receipts")
+        matched = entries
+        snapshots[endpoint] = probe
+    return snapshots
 
 
 def inspect(args, mesh, player, ids):
@@ -327,7 +358,7 @@ def fixture_held_actor(args, mesh, assignment, player, nonce):
             "timer_id": timer_id, "timer_at_unix_ns": args.fixture_timer_at_ns}
 
 
-def run(args, mesh, token, assignment):
+def run(args, mesh, token, assignment, *, before_fault=None):
     output = args.output.resolve()
     output.mkdir(mode=0o700)
     cell = assignment["cell"]
@@ -380,6 +411,8 @@ def run(args, mesh, token, assignment):
             if (direct_source != summary["source_before"] or direct_standby != summary["successor_before"]
                     or inspect(args, mesh, player, ids) != before):
                 raise ValueError("the armed source, standby, actor or receipts changed before the fault permit")
+            if before_fault is not None:
+                before_fault()
             summary["armed_source_rechecked"] = True
             summary["armed_standby_rechecked"] = True
             return direct_source, direct_standby

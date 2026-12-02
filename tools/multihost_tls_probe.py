@@ -283,33 +283,40 @@ def mesh_probe():
 
 
 def gateway_input(role, cell):
-    endpoint = origin(role)
     mesh = json.loads(read_private(AUDIT / "mesh.json", 1 << 20))
     join_token = read_private(AUDIT / "join-token", 4096).decode().strip()
-    assignments = {row["cell"]: row for row in mesh["assignments"]}
-    if (not join_token or any(char.isspace() for char in join_token)
-            or set(assignments) != {roles[1] for roles in HOST_FAULT_GROUPS.values()}):
+    if {row["cell"] for row in mesh["assignments"]} != {roles[1] for roles in HOST_FAULT_GROUPS.values()}:
         raise ProbeError("expected the isolated three-group Gateway fixture")
+    return gateway_input_at(origin(role), cell, mesh, join_token)
+
+
+def gateway_input_at(endpoint, cell, mesh, join_token, timeout=4):
+    assignments = {row["cell"]: row for row in mesh["assignments"]}
+    if not join_token or any(char.isspace() for char in join_token):
+        raise ProbeError("expected a single Gateway join credential")
     scope = wait_for("authenticated Gateway ingress", lambda deadline: verify_gateway_scope(
-        endpoint, join_token, mesh, min(2, remaining(deadline))), duration=8)
+        endpoint, join_token, mesh, min(2, timeout, remaining(deadline))), duration=8)
     nonce = uuid4().hex
     position = cell_center(assignments[cell]["bounds"])
     reply = json.loads(request(endpoint, "/v1/join", join_token,
-                               {"name": "host-loss-" + nonce[:12], "position": position}, limit=4096, timeout=4))
+                               {"name": "host-loss-" + nonce[:12], "position": position}, limit=4096, timeout=timeout))
     entity, session = reply["entity"], reply["token"]
     if not uint64(entity) or not isinstance(session, str) or len(session) != 43:
         raise ProbeError("Gateway did not issue an independent test session")
     joined = time.monotonic_ns()
     client = Client(endpoint, session, entity)
     inputs = [nonce + "-walk", nonce + "-hold"]
-    client.input(inputs[0], {"X": 1, "Y": 0}, 4)
-    client.input(inputs[1], ZERO, 4)
+    client.input(inputs[0], {"X": 1, "Y": 0}, timeout)
+    client.input(inputs[1], ZERO, timeout)
     return {"endpoint": endpoint, "scope": scope, "entity": entity, "cell": cell, "input_ids": inputs,
             "joined_monotonic_ns": joined, "input_ack_monotonic_ns": time.monotonic_ns()}
 
 
 def gateway_offline(role):
-    endpoint = origin(role)
+    return gateway_offline_at(origin(role))
+
+
+def gateway_offline_at(endpoint):
     with StringIO() as samples:
         status, _ = timed_probe(lambda: request(endpoint, "/healthz", limit=4096, timeout=2), "gateway_health", samples)
         if status != "transport_unavailable":

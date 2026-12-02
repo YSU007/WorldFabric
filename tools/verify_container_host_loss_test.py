@@ -7,6 +7,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
+from gateway_recovery_acceptance import operation_id
 import verify_container_host_loss as loss
 from verify_gateway_recovery_test import MODES, SECOND, artifacts, write
 
@@ -40,7 +41,7 @@ def session(scope, role, primary, entity, start):
 
 def receipt_rows(quorum, actor, owner, first, horizon, member_id):
     entity = actor["entity"]
-    entries = [{"entity": entity, "id": loss.operation_id(entity, key), "revision": first + i,
+    entries = [{"entity": entity, "id": operation_id(entity, key), "revision": first + i,
                 "owner": owner, "epoch": 1, "version": 2 + i, "view_version": 1,
                 "digest": sha256(key.encode()).hexdigest(), "outcome": "applied", "found": True}
                for i, key in enumerate(actor["input_ids"])]

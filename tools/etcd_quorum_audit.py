@@ -109,7 +109,7 @@ def observe_unreachable(origin, addresses):
             results[ip] = errno.errorcode[error.errno]
         else:
             conn.close()
-            raise ProbeError("the selected unavailable voter still accepts TCP connections")
+            raise ProbeError("the selected unavailable endpoint still accepts TCP connections")
     return {"observed_at": utcnow(), "addresses": results}
 
 

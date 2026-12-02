@@ -30,6 +30,8 @@ type Rate struct {
 type Operation struct {
 	Rate
 	LatencyNS Percentiles `json:"latency_ns"`
+	// ErrorClasses is present for failed MMO workload operations only.
+	ErrorClasses map[string]uint64 `json:"error_classes,omitempty"`
 }
 
 type Phase struct {
@@ -40,8 +42,9 @@ type Phase struct {
 }
 
 type series struct {
-	times  []int64
-	errors uint64
+	times   []int64
+	errors  uint64
+	classes [operationErrorClassCount]uint64
 }
 
 type measurements struct {
@@ -57,6 +60,14 @@ func measure[T any](m *measurements, name string, operation func() (T, error)) (
 }
 
 func (m *measurements) record(name string, elapsed time.Duration, err error) {
+	m.recordOutcome(name, elapsed, err, unclassifiedOperationError)
+}
+
+func (m *measurements) recordMMO(name string, outcome mmoOperation) {
+	m.recordOutcome(name, outcome.elapsed, outcome.err, outcome.errorClass)
+}
+
+func (m *measurements) recordOutcome(name string, elapsed time.Duration, err error, class operationErrorClass) {
 	if m.series == nil {
 		m.series = make(map[string]*series)
 	}
@@ -68,6 +79,9 @@ func (m *measurements) record(name string, elapsed time.Duration, err error) {
 	values.times = append(values.times, int64(elapsed))
 	if err != nil {
 		values.errors++
+		if class != unclassifiedOperationError {
+			values.classes[class]++
+		}
 		if m.first == nil {
 			m.first = err
 		}
@@ -82,6 +96,14 @@ func (m *measurements) finish(elapsed time.Duration) Phase {
 	for name, values := range m.series {
 		slices.Sort(values.times)
 		op := Operation{Rate: rate(uint64(len(values.times)), values.errors, elapsed), LatencyNS: percentiles(values.times)}
+		for class, count := range values.classes {
+			if count != 0 {
+				if op.ErrorClasses == nil {
+					op.ErrorClasses = make(map[string]uint64)
+				}
+				op.ErrorClasses[operationErrorNames[class]] = count
+			}
+		}
 		p.Operations[name] = op
 		p.Attempts += op.Attempts
 		p.Errors += op.Errors

@@ -273,7 +273,7 @@ func (s *mmoScenario) step(ctx context.Context, round int) {
 	}
 	start := time.Now()
 	err := s.game.Step(ctx)
-	s.work.record("profile_tick", time.Since(start), err)
+	s.work.recordMMO("profile_tick", completeMMOOperation(ctx, start, err))
 	if len(s.observers) == 0 || ctx.Err() != nil {
 		return
 	}
@@ -283,9 +283,9 @@ func (s *mmoScenario) step(ctx context.Context, round int) {
 	}()
 	observe := s.game.Observe
 	if s.config.BatchAOI {
-		frame, err := measure(&s.work, "observation_frame", func() (*mmo.ObservationFrame, error) {
-			return s.openMeasuredFrame(ctx, round)
-		})
+		start := time.Now()
+		frame, err := s.openMeasuredFrame(ctx, round)
+		s.work.recordMMO("observation_frame", completeMMOOperation(ctx, start, err))
 		if err != nil {
 			return
 		}
@@ -295,7 +295,7 @@ func (s *mmoScenario) step(ctx context.Context, round int) {
 		seen := s.observers[i]
 		start := time.Now()
 		views, err := observe(ctx, s.players[i], seen)
-		outcome := mmoOperation{elapsed: time.Since(start), err: err}
+		outcome := completeMMOOperation(ctx, start, err)
 		if err != nil {
 			return outcome
 		}
@@ -340,7 +340,7 @@ func (s *mmoScenario) submitInputs(ctx context.Context, round int) {
 		input := profile.InputRequest{ID: requestID, Velocity: velocity}
 		start := time.Now()
 		err := s.game.Input(attemptCtx, s.moverIDs[i], input)
-		return mmoOperation{elapsed: time.Since(start), err: err}
+		return completeMMOOperation(attemptCtx, start, err)
 	}
 	initial := func(i int) mmoOperation { return apply(ctx, i) }
 	var beforeRecord func([]mmoOperation)

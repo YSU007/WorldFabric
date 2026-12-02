@@ -85,7 +85,8 @@ func TestMMORoundReplayPreservesIntentAndInitialOffer(t *testing.T) {
 		t.Fatalf("offer or replay changed: %+v", rt.inputs)
 	}
 	logical := env.work.finish(time.Second).Operations["input"]
-	if logical.Attempts != 3 || logical.Errors != 1 || !errors.Is(env.work.first, profile.ErrConflict) {
+	if logical.Attempts != 3 || logical.Errors != 1 || logical.ErrorClasses["unknown"] != 1 ||
+		len(logical.ErrorClasses) != 1 || !errors.Is(env.work.first, profile.ErrConflict) {
 		t.Fatalf("logical inputs were miscounted: %+v (%v)", logical, env.work.first)
 	}
 	if _, err := scenario.openObservationFrame(ctx); err != nil {

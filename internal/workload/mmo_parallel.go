@@ -9,17 +9,18 @@ import (
 )
 
 type mmoOperation struct {
-	elapsed   time.Duration
-	err       error
-	visible   int
-	attempted bool
+	elapsed    time.Duration
+	err        error
+	visible    int
+	attempted  bool
+	errorClass operationErrorClass
 }
 
 func (s *mmoScenario) runOperations(ctx context.Context, path string, count int, operate func(int) mmoOperation,
 	beforeRecord func([]mmoOperation),
 ) {
 	record := func(outcome mmoOperation) {
-		s.work.record(path, outcome.elapsed, outcome.err)
+		s.work.recordMMO(path, outcome)
 		s.report.VisibleItems += uint64(outcome.visible)
 	}
 	workers := min(s.config.Parallelism, count)

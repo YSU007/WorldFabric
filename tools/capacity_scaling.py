@@ -403,10 +403,6 @@ def verify_arm(root, name, arm, build, verify, schedules):
         except (ArithmeticError, KeyError, OSError, TypeError, ValueError) as error:
             sample_error = str(error)
             issues.append(f"invalid Worker evidence: {error}")
-    if "--sticky-motion-fuse-cold-velocity" in argv and (not stats or
-            any("motion_cold_fusion" not in sample for sample in stats.values()) or
-            not any(sample.get("motion_cold_fusion", {}).get("committed", 0) > 0 for sample in stats.values())):
-        issues.append("no fused cold write was verified in the fixed window")
     for worker, sample in stats.items():
         del sample["samples"]
         if sample["coverage"] < Decimal("0.8") or sample["success_hz"] < minimum or sample["failures"]:

@@ -556,6 +556,8 @@ def run_case(args, scenario, workers, binaries):
                 bot.append("-mmo-setup-spawn-batch")
             if getattr(args, "mmo_established_aoi", False):
                 bot.append("-mmo-established-aoi")
+            if getattr(args, "guarded_input_http_trace", False):
+                bot.append("-guarded-input-http-trace")
         else:
             if args.slg_focused_cameras:
                 bot.append("-slg-focused-cameras")
@@ -740,6 +742,8 @@ def main():
                         help="retain bounded per-supplier baselines for full-world MMO observations")
     parser.add_argument("--mmo-established-aoi", action="store_true",
                         help="capture one full supplier frame after the MMO setup barrier, before the fixed workload")
+    parser.add_argument("--guarded-input-http-trace", action="store_true",
+                        help="report connection and first-byte timing for direct guarded MMO input requests")
     parser.add_argument("--replica-spatial-index", action="store_true",
                         help="index Mesh Worker replica candidates for selective reads and resets")
     parser.add_argument("--slg-focused-cameras", action="store_true",
@@ -918,6 +922,8 @@ def main():
                                      not args.replica_supplier_snapshot_delta or not args.batch_aoi or
                                      args.samples is not None or args.round_interval is None):
         parser.error("--mmo-established-aoi requires fixed-duration batched MMO, ordered durable setup and supplier delta")
+    if args.guarded_input_http_trace and "mmo" not in args.scenarios:
+        parser.error("--guarded-input-http-trace requires mesh MMO")
     if args.durable_motion_ack_velocity and "mmo" not in args.scenarios:
         parser.error("--durable-motion-ack-velocity requires MMO with a durable authority store")
     if args.sticky_motion_marker_delta:

@@ -66,3 +66,26 @@ Apple M4 上以同构建对照 125,000 条记录、1,250 条精确候选和 28 �
 GOMAXPROCS=1 go test ./internal/authority -run '^$' \
   -bench 'BenchmarkStampedColdLayout125k/(ack|ack_rebuild)$' -benchtime=200ms -count=5
 ```
+
+## 保留已发布缓冲与更新冷槽
+
+成功发布后，Worker 可以交回未变化的静止槽位并清除精确槽。下一 Tick 用新的集群、成员、拓扑和布局证明逐项核对。取消、发布失败、冷实体启动或采样重新读取时清除该缓冲。命中由 `dwe_world_work_tick_stamped_cold_scratch_rows_reused_total` 计量。
+
+已确认的本地变更刷新原冷槽时，新布局最多更新 8 个槽、复制 4 个分桶及其中 4,096 条缓存记录。变化槽从共享缓存移除，读取物理基记录和运动页，并按常规发布新布局。缺少配对凭证、读证明变化或超预算时重建布局。命中由 `dwe_world_work_tick_roster_ack_total{outcome="cold_layout_dirty_reuse"}` 计量。
+
+在 Apple M4 上用同一构建和 125,000 条记录、1,250 个精确候选进行配对。每条路径五次。前一组覆盖内存 WorkIndex 的采样和缓冲交回，后两组覆盖带有已确认变更的内存采样，含复制及布局处理。
+
+| 样本 | 原路径中位（ms） | 复用中位（ms） |
+| --- | ---: | ---: |
+| 已发布缓冲，在同一布局下再次采样 | 2.706077 | 0.837985 |
+| 确认变更只涉及 1 个原冷槽 | 7.134242 | 1.857295 |
+| 确认变更涉及 4 个原冷槽 | 7.244798 | 1.870826 |
+
+已用两种方式验证。定向竞态检查覆盖丢确认、单侧发布、换代、跨布局、原冷槽激活和发布失败。正式窗口需确认命中频率及全过程变化。
+
+```sh
+GOMAXPROCS=1 go test ./internal/authority -run '^$' \
+  -bench '^BenchmarkRetainedStampedWorkSample125k$' -benchtime=20x -count=5
+GOMAXPROCS=10 go test ./internal/authority -run '^$' \
+  -bench '^BenchmarkStampedColdDirtySample125k$' -benchtime=300ms -count=5
+```

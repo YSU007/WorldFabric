@@ -3356,3 +3356,16 @@
 同一 Windows 原生四 Worker 250,000 实体档完成 600 秒严格验收。120/120 轮，输入和观察各 300,000 次，全部成功，最慢 Worker 18.672057 Hz。数据已用两种方式验证。 [十分钟结果](../benchmark/phase-9-windows-native-250k.md#十分钟验收)
 
 同一双物理宿主的百万实体组合优化组完成 16/24 轮，最慢 9.691526 Hz，170,000 次输入全部成功，仍有时隙和 Tick 缺口。每 Tick 多批提交及冷布局复用均有正式计数。数据已用两种方式验证。 [组合复测](../benchmark/phase-9-native-split-million.md#八-worker-组合优化复测)
+
+### Phase 9 · 稳态采样缓冲及观察索引
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 实现可回退的静止缓冲保留、有界冷槽更新和已校验的观察索引。 |
+| Code Changes | 采样依赖新围栏和布局证明，冷槽更新读取真实物理页，MMO 整图帧查询复用不可变坐标索引。 |
+| Architecture Decisions | 权威事务、清单校验、权限及断代恢复沿用既有契约。增量缓存分别限制复制预算和空间覆盖大小。 |
+| Test Results | 全库短测试、静态检查及 388 项 Python 测试通过。三投票原生竞态测试核对初始 AOI、增量重置及精确命令回执。 |
+| Benchmark Results | 在百万单帧局部样本中，帧物化中位耗时从 712.630042 ms 降至 20.390042 ms。冷采样另有配对结果。 [AOI](../benchmark/phase-9-supplier-delta.md#复用观察空间索引) · [采样](../benchmark/phase-9-stamped-cold-reuse.md#保留已发布缓冲与更新冷槽) |
+| Known Limitations | 局部基准只覆盖内存路径，供应者清单和网络传输仍在正常流程。 |
+| Risks | 冷证明变化及覆盖索引超限会增加完整重建次数。 |
+| Next Phase | 保留相同容量门槛并对比实际运行中的轮次、Worker 节拍和冷路径计数。 |

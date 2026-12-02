@@ -74,14 +74,14 @@ func LocateGrid(p Vec2, size float64) (GridCoord, error) {
 
 func gridAxis(value, size float64) (int64, bool) {
 	index := math.Floor(value / size)
-	if index < -gridCoordLimit || index > gridCoordLimit {
+	if index < -gridCoordLimit || index > gridCoordLimit+1 {
 		return 0, false
 	}
 	// Division can round a coordinate immediately below a boundary up to it.
 	if math.FMA(-index, size, value) < 0 {
 		index--
 	}
-	return int64(index), index >= -gridCoordLimit
+	return int64(index), index >= -gridCoordLimit && index <= gridCoordLimit
 }
 
 func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }

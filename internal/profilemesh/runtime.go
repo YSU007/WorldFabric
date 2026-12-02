@@ -265,7 +265,7 @@ func (r *Runtime) Query(ctx context.Context, region interest.Region) ([]entity.V
 }
 
 // QuerySnapshot reads a complete shared frame. Ordinary regions try paged
-// queries first. A CellSet can use the candidate protocol and its paging.
+// queries first. A disjoint region can use the candidate protocol and its paging.
 func (r *Runtime) QuerySnapshot(ctx context.Context, region interest.Region) ([]entity.View, error) {
 	return r.query(ctx, region, true)
 }
@@ -274,8 +274,8 @@ func (r *Runtime) query(ctx context.Context, region interest.Region, pagedFirst 
 	if !region.Valid() {
 		return nil, interest.ErrRegion
 	}
-	if cells := region.CellBounds(); len(cells) > 0 && len(cells) <= profile.MaxCandidateRegions {
-		candidates, err := r.QueryCandidates(ctx, cells, "")
+	if bounds := region.CandidateBounds(profile.MaxCandidateRegions); len(bounds) != 0 {
+		candidates, err := r.QueryCandidates(ctx, bounds, "")
 		if !errors.Is(err, profile.ErrCandidateQueryUnsupported) {
 			return filterRegion(candidates, region), err
 		}

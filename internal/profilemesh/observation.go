@@ -26,8 +26,8 @@ func (r *Runtime) QueryObserved(ctx context.Context, observer *profile.Observer,
 	if !region.Valid() {
 		return nil, interest.ErrRegion
 	}
-	if cells := region.CellBounds(); len(cells) > 0 && len(cells) <= profile.MaxCandidateRegions {
-		candidates, err := r.QueryObservedCandidates(ctx, observer, cells, "")
+	if bounds := region.CandidateBounds(profile.MaxCandidateRegions); len(bounds) != 0 {
+		candidates, err := r.QueryObservedCandidates(ctx, observer, bounds, "")
 		if !errors.Is(err, profile.ErrCandidateQueryUnsupported) {
 			return filterRegion(candidates, region), err
 		}

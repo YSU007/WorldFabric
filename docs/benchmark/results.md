@@ -254,3 +254,19 @@ LC_ALL=C find engine cmd -type f -name '*.go' | LC_ALL=C sort | xargs shasum -a 
 [Phase 9 · Worker 租约失效后的自动重启](phase-9-worker-lease-restart.md)
 
 [Phase 9 · 25,000 实体十分钟双故障与严格供给通过](phase-9-recovery-25k-soak.md#合并源标记读取后通过十分钟严格验收)
+
+## 本地不连续 Chunk 查询
+
+Apple M4、macOS 26.5、darwin/arm64、Go 1.27.1、`GOMAXPROCS=2`。单 Space 布置 16,384 个整数坐标实体，查询两个对角 Chunk。两组必须返回同样的 128 个 ID 和位置。数据来自本地内存索引。
+
+```sh
+GOMAXPROCS=2 go test ./engine/world -run '^$' \
+  -bench '^BenchmarkDisconnectedChunkSet$' -benchtime=300ms -count=3
+```
+
+| 路径 | 三次 ns/op | 中位 ns/op | B/op | allocs/op |
+|---|---:|---:|---:|---:|
+| 子区域索引 | 9507、9522、9589 | 9,522 | 10,232 | 9 |
+| 外包络查询后精确过滤 | 1475229、1491918、1488445 | 1,488,445 | 1,406,200 | 21 |
+
+时间中位数与结果计数已用两种方式验证。该工作负载的外包络几乎覆盖整个 Space。网络、持久化和其他分布形态应分别测量。 [对照代码](../../engine/world/chunk_set_test.go)

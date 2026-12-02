@@ -20,8 +20,7 @@ func CellSet(layout *partition.Fixed, ids ...foundation.CellID) (Region, error) 
 	slices.Sort(selected)
 	selected = slices.Compact(selected)
 	cells := make([]foundation.Bounds, 0, len(selected))
-	var bounds foundation.Bounds
-	for i, id := range selected {
+	for _, id := range selected {
 		cell, ok := layout.BoundsOf(id)
 		if !ok {
 			return Region{}, fmt.Errorf("%w: unknown cell %q", ErrRegion, id)
@@ -31,16 +30,8 @@ func CellSet(layout *partition.Fixed, ids ...foundation.CellID) (Region, error) 
 		cell.Max.X = math.Nextafter(cell.Max.X, cell.Min.X)
 		cell.Max.Y = math.Nextafter(cell.Max.Y, cell.Min.Y)
 		cells = append(cells, cell)
-		if i == 0 {
-			bounds = cell
-			continue
-		}
-		bounds.Min.X = min(bounds.Min.X, cell.Min.X)
-		bounds.Min.Y = min(bounds.Min.Y, cell.Min.Y)
-		bounds.Max.X = max(bounds.Max.X, cell.Max.X)
-		bounds.Max.Y = max(bounds.Max.Y, cell.Max.Y)
 	}
-	return Region{shape: cellSet, bounds: bounds, detail: &regionDetail{cells: cells}}, nil
+	return Region{shape: cellSet, bounds: envelope(cells), detail: &regionDetail{boxes: cells}}, nil
 }
 
 // CellBounds returns a copy of the closed query boxes of a CellSet, in CellID
@@ -49,5 +40,5 @@ func (r Region) CellBounds() []foundation.Bounds {
 	if r.shape != cellSet {
 		return nil
 	}
-	return slices.Clone(r.detail.cells)
+	return r.CandidateBounds(len(r.detail.boxes))
 }

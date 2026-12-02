@@ -17,17 +17,9 @@ func (s *Space) Query(region interest.Region) ([]entity.View, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	var ids []foundation.EntityID
-	if cells := region.CellBounds(); len(cells) != 0 {
-		for _, bounds := range cells {
-			ids = s.queryRealIDs(ids, bounds)
-		}
-		slices.Sort(ids)
-		ids = slices.Compact(ids)
-	} else {
-		ids = s.queryRealIDs(ids, region.Bounds())
-		slices.Sort(ids)
-	}
+	ids := queryRegionIDs(nil, region, s.queryRealIDs)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
 	return s.appendReals(make([]entity.View, 0, len(ids)), ids, region), nil
 }
 
@@ -54,10 +46,10 @@ func (s *Space) QueryCell(cellID foundation.CellID, region interest.Region) ([]e
 	if worker == nil {
 		return nil, ErrCell
 	}
-	ids := worker.real.Query(nil, region.Bounds())
+	ids := queryRegionIDs(nil, region, worker.real.Query)
 	views := s.appendReals(make([]entity.View, 0, len(ids)), ids, region)
 	if worker.ghosts != nil {
-		for _, id := range worker.ghosts.Query(ids[:0], region.Bounds()) {
+		for _, id := range queryRegionIDs(ids[:0], region, worker.ghosts.Query) {
 			if s.config.OwnershipPolicy != nil {
 				if placement := s.entities[id]; placement != nil && placement.spatialCell == worker {
 					continue
@@ -70,6 +62,18 @@ func (s *Space) QueryCell(cellID foundation.CellID, region interest.Region) ([]e
 	}
 	slices.SortFunc(views, func(a, b entity.View) int { return cmp.Compare(a.ID, b.ID) })
 	return views, nil
+}
+
+// queryRegionIDs uses each disjoint candidate before exact view filtering.
+func queryRegionIDs(dst []foundation.EntityID, region interest.Region,
+	query func([]foundation.EntityID, foundation.Bounds) []foundation.EntityID,
+) []foundation.EntityID {
+	if !region.VisitCandidateBounds(func(bounds foundation.Bounds) {
+		dst = query(dst, bounds)
+	}) {
+		return query(dst, region.Bounds())
+	}
+	return dst
 }
 
 func (s *Space) appendReals(views []entity.View, ids []foundation.EntityID, region interest.Region) []entity.View {

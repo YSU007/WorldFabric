@@ -91,6 +91,27 @@ func (f *Fixed) Intersect(dst []foundation.CellID, query foundation.Bounds) []fo
 	return dst
 }
 
+// Neighbors appends the IDs of cells sharing a positive-length boundary
+// segment in ID order. A corner alone is excluded. The boolean reports
+// whether the requested Cell exists.
+func (f *Fixed) Neighbors(dst []foundation.CellID, id foundation.CellID) ([]foundation.CellID, bool) {
+	bounds, ok := f.BoundsOf(id)
+	if !ok {
+		return dst, false
+	}
+	for _, cell := range f.cells {
+		b := cell.Bounds
+		vertical := (bounds.Max.X == b.Min.X || b.Max.X == bounds.Min.X) &&
+			max(bounds.Min.Y, b.Min.Y) < min(bounds.Max.Y, b.Max.Y)
+		horizontal := (bounds.Max.Y == b.Min.Y || b.Max.Y == bounds.Min.Y) &&
+			max(bounds.Min.X, b.Min.X) < min(bounds.Max.X, b.Max.X)
+		if vertical || horizontal {
+			dst = append(dst, cell.ID)
+		}
+	}
+	return dst, true
+}
+
 func (f *Fixed) BoundsOf(id foundation.CellID) (foundation.Bounds, bool) {
 	bounds, ok := f.byID[id]
 	return bounds, ok

@@ -53,6 +53,25 @@ func (s *Space) Topology() Topology {
 	return s.topology.snapshot(s.config.Bounds)
 }
 
+// QueryIntersectingCells appends tiles with points inside the closed query,
+// using one committed layout. Returned IDs are ordered by CellID.
+func (s *Space) QueryIntersectingCells(dst []foundation.CellID, bounds foundation.Bounds) []foundation.CellID {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.topology.layout.Intersect(dst, bounds)
+}
+
+// QueryNeighbors appends edge-adjacent tiles from one committed layout.
+func (s *Space) QueryNeighbors(dst []foundation.CellID, cell foundation.CellID) ([]foundation.CellID, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	neighbors, found := s.topology.layout.Neighbors(dst, cell)
+	if !found {
+		return dst, ErrCell
+	}
+	return neighbors, nil
+}
+
 // ApplyTopology validates exact coverage and stages fresh Cell indexes. Readers
 // and writers observe the complete old layout or the complete new layout. Chunk
 // keys, entity state versions, and pending event IDs are unaffected. An entity

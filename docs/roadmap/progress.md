@@ -3074,3 +3074,16 @@
 | Known Limitations | 距离以采样模拟时刻为准。本原语结算单一目标。 |
 | Risks | 自定义 Runtime 接入战斗需提供权威条件结算。 |
 | Next Phase | 继续保留实际物理投票故障域的现场验收。 |
+
+### Phase 9 · Chunk 集合与拓扑空间查询
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 在本地 Real/Ghost 查询和 Mesh 中使用通用 Chunk 集合。提供已提交布局的相交 Cell 和边邻接查询。 |
+| Code Changes | 增加 `interest.ChunkSet`、二进制浮点网格边界转换及 Space 查询。Mesh 复用已有子区域及保留观察协议。 |
+| Architecture Decisions | Chunk 选择绑定稳定网格。边邻接要求公共边界有正长度、支持 T 型交会。浮点区间按可表示闭边界查询。 |
+| Test Results | 精确有理数分别核算区间端点和网格归属。全库短竞态、静态检查及真实 etcd 多 Worker 定向竞态通过。测试覆盖改界、Real/Ghost 查询、未选中 Worker 停机、远端更新和共享引用释放。 |
+| Benchmark Results | 稀疏本地对照的子区域查询中位数为 9,522 ns/op，外包络加过滤为 1,488,445 ns/op。结果已用两种方式验证。 [方法和样本](../benchmark/results.md#本地不连续-chunk-查询) |
+| Known Limitations | 早期协议或超过候选预算时使用外包络加精确过滤，该路径可能访问间隙 Worker。 |
+| Risks | 固定独立权威的候选必须覆盖可能持有被选实体的供应者。 |
+| Next Phase | 具备第三个独立物理投票故障域后，执行任意物理宿主下线后的写入验收。 |

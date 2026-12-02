@@ -1119,6 +1119,700 @@
         "etcd-capacity-1.log": "e8f9c6dadee58c52a24492674b5cd43db27e637569e5618f0a0353ec0c99287a",
         "etcd-capacity-2.log": "f8a2e0d08d6c9f5ba978d9cb96e70d4113aba437b87cd10495a67447cc4e05f5"
       }
+    },
+    "leader-first-lease-renewal": {
+      "source_commit": "5496b4df7fd64b1995cc933de00e6abefcb43d84",
+      "status": "failed_before_worker_fault",
+      "worker_sigkill_witnessed": false,
+      "leases_reported_expired": 9,
+      "two_live_voter_wal_stalls_ns": [
+        3164159251,
+        3140698435
+      ],
+      "fixture_exit": 1,
+      "window": {
+        "status": "failed",
+        "mode": "sticky-cross-25k-soak",
+        "build": "5496b4df7fd64b1995cc933de00e6abefcb43d84",
+        "workload_ns": 600000000000,
+        "expected_operations": {
+          "input": 120000,
+          "observe": 120000,
+          "observation_frame": 120,
+          "profile_tick": 120
+        },
+        "operations": {
+          "input": {
+            "attempts": 120000,
+            "errors": 54949
+          },
+          "observation_frame": {
+            "attempts": 119,
+            "errors": 56
+          },
+          "observe": {
+            "attempts": 63000,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 119,
+            "errors": 0
+          }
+        },
+        "logical_errors": 55005,
+        "round_schedule": {
+          "started": 120,
+          "missed": 0,
+          "interrupted": 57,
+          "overran_slot": 57
+        },
+        "rounds_completed": 63,
+        "start_lag_max_ns": 89917682,
+        "round_overruns": [
+          {
+            "round_index": 39,
+            "start_lag_ns": 857202,
+            "cost_ns": 5005145590,
+            "overrun_ns": 6002792,
+            "input_ns": 3752554379,
+            "observe_ns": 1252269720
+          },
+          {
+            "round_index": 48,
+            "start_lag_ns": 3034410,
+            "cost_ns": 4997718546,
+            "overrun_ns": 752956,
+            "input_ns": 4806815578,
+            "observe_ns": 190864342
+          },
+          {
+            "round_index": 65,
+            "start_lag_ns": 1627024,
+            "cost_ns": 5003695223,
+            "overrun_ns": 5322247,
+            "input_ns": 5003589182,
+            "observe_ns": 249698797
+          },
+          {
+            "round_index": 66,
+            "start_lag_ns": 5323247,
+            "cost_ns": 4995575092,
+            "overrun_ns": 898339,
+            "input_ns": 4745851337,
+            "observe_ns": 246058687
+          },
+          {
+            "round_index": 67,
+            "start_lag_ns": 900089,
+            "cost_ns": 4999160784,
+            "overrun_ns": 60873,
+            "input_ns": 4753075306,
+            "observe_ns": 254349652
+          },
+          {
+            "round_index": 68,
+            "start_lag_ns": 70832,
+            "cost_ns": 5004559636,
+            "overrun_ns": 4630468,
+            "input_ns": 4750197485,
+            "observe_ns": 250525001
+          },
+          {
+            "round_index": 69,
+            "start_lag_ns": 4631551,
+            "cost_ns": 4996701045,
+            "overrun_ns": 1332596,
+            "input_ns": 4746165336,
+            "observe_ns": 254074278
+          },
+          {
+            "round_index": 70,
+            "start_lag_ns": 1333846,
+            "cost_ns": 5003593682,
+            "overrun_ns": 4927528,
+            "input_ns": 4749502488,
+            "observe_ns": 253128366
+          },
+          {
+            "round_index": 71,
+            "start_lag_ns": 4928486,
+            "cost_ns": 4999076410,
+            "overrun_ns": 4004896,
+            "input_ns": 4745932004,
+            "observe_ns": 254843233
+          },
+          {
+            "round_index": 72,
+            "start_lag_ns": 4015146,
+            "cost_ns": 5001213275,
+            "overrun_ns": 5228421,
+            "input_ns": 4746354751,
+            "observe_ns": 255026316
+          },
+          {
+            "round_index": 73,
+            "start_lag_ns": 5229921,
+            "cost_ns": 4999909622,
+            "overrun_ns": 5139543,
+            "input_ns": 4744860764,
+            "observe_ns": 249843679
+          },
+          {
+            "round_index": 74,
+            "start_lag_ns": 5141168,
+            "cost_ns": 4997422218,
+            "overrun_ns": 2563386,
+            "input_ns": 4747561038,
+            "observe_ns": 250196011
+          },
+          {
+            "round_index": 75,
+            "start_lag_ns": 2565011,
+            "cost_ns": 5002302314,
+            "overrun_ns": 4867325,
+            "input_ns": 4752079803,
+            "observe_ns": 248126940
+          },
+          {
+            "round_index": 76,
+            "start_lag_ns": 4875491,
+            "cost_ns": 4995978392,
+            "overrun_ns": 853883,
+            "input_ns": 4747756161,
+            "observe_ns": 249185309
+          },
+          {
+            "round_index": 77,
+            "start_lag_ns": 855508,
+            "cost_ns": 5002932811,
+            "overrun_ns": 3788319,
+            "input_ns": 4753725127,
+            "observe_ns": 254567235
+          },
+          {
+            "round_index": 78,
+            "start_lag_ns": 3791027,
+            "cost_ns": 5001225612,
+            "overrun_ns": 5016639,
+            "input_ns": 4746638626,
+            "observe_ns": 253357909
+          },
+          {
+            "round_index": 79,
+            "start_lag_ns": 5018514,
+            "cost_ns": 4998648961,
+            "overrun_ns": 3667475,
+            "input_ns": 4745274968,
+            "observe_ns": 252097458
+          },
+          {
+            "round_index": 80,
+            "start_lag_ns": 3678599,
+            "cost_ns": 4999479456,
+            "overrun_ns": 3158055,
+            "input_ns": 4747365789,
+            "observe_ns": 249332891
+          },
+          {
+            "round_index": 81,
+            "start_lag_ns": 3160347,
+            "cost_ns": 4997465009,
+            "overrun_ns": 625356,
+            "input_ns": 4748098160,
+            "observe_ns": 252603331
+          },
+          {
+            "round_index": 82,
+            "start_lag_ns": 631106,
+            "cost_ns": 5002788978,
+            "overrun_ns": 3420084,
+            "input_ns": 4750144690,
+            "observe_ns": 249954179
+          },
+          {
+            "round_index": 83,
+            "start_lag_ns": 3421667,
+            "cost_ns": 4998663460,
+            "overrun_ns": 2085127,
+            "input_ns": 4748687281,
+            "observe_ns": 252479790
+          },
+          {
+            "round_index": 84,
+            "start_lag_ns": 2086669,
+            "cost_ns": 5001945858,
+            "overrun_ns": 4032527,
+            "input_ns": 4749445318,
+            "observe_ns": 253367076
+          },
+          {
+            "round_index": 85,
+            "start_lag_ns": 4034527,
+            "cost_ns": 5000270659,
+            "overrun_ns": 4305186,
+            "input_ns": 4746879750,
+            "observe_ns": 249851721
+          },
+          {
+            "round_index": 86,
+            "start_lag_ns": 4307270,
+            "cost_ns": 4999059499,
+            "overrun_ns": 3366769,
+            "input_ns": 4749145112,
+            "observe_ns": 249494723
+          },
+          {
+            "round_index": 87,
+            "start_lag_ns": 3368269,
+            "cost_ns": 4996805763,
+            "overrun_ns": 174032,
+            "input_ns": 4747286956,
+            "observe_ns": 250218969
+          },
+          {
+            "round_index": 88,
+            "start_lag_ns": 187324,
+            "cost_ns": 5001968357,
+            "overrun_ns": 2155681,
+            "input_ns": 4751722847,
+            "observe_ns": 249667348
+          },
+          {
+            "round_index": 89,
+            "start_lag_ns": 2157723,
+            "cost_ns": 5000019744,
+            "overrun_ns": 2177467,
+            "input_ns": 4750322688,
+            "observe_ns": 252184666
+          },
+          {
+            "round_index": 90,
+            "start_lag_ns": 2179009,
+            "cost_ns": 5000499616,
+            "overrun_ns": 2678625,
+            "input_ns": 4748296700,
+            "observe_ns": 252989703
+          },
+          {
+            "round_index": 91,
+            "start_lag_ns": 2680209,
+            "cost_ns": 5000463033,
+            "overrun_ns": 3143242,
+            "input_ns": 4747423663,
+            "observe_ns": 250641967
+          },
+          {
+            "round_index": 92,
+            "start_lag_ns": 3145117,
+            "cost_ns": 5000934322,
+            "overrun_ns": 4079439,
+            "input_ns": 4750259272,
+            "observe_ns": 251082923
+          },
+          {
+            "round_index": 93,
+            "start_lag_ns": 4081272,
+            "cost_ns": 4997270802,
+            "overrun_ns": 1352074,
+            "input_ns": 4746172921,
+            "observe_ns": 246922280
+          },
+          {
+            "round_index": 94,
+            "start_lag_ns": 1353782,
+            "cost_ns": 5000183535,
+            "overrun_ns": 1537317,
+            "input_ns": 4753238297,
+            "observe_ns": 252473997
+          },
+          {
+            "round_index": 95,
+            "start_lag_ns": 1538901,
+            "cost_ns": 5001209028,
+            "overrun_ns": 2747929,
+            "input_ns": 4748721281,
+            "observe_ns": 251225838
+          },
+          {
+            "round_index": 96,
+            "start_lag_ns": 2758513,
+            "cost_ns": 4999163040,
+            "overrun_ns": 1921553,
+            "input_ns": 4747921535,
+            "observe_ns": 254856526
+          },
+          {
+            "round_index": 97,
+            "start_lag_ns": 1923137,
+            "cost_ns": 5003087393,
+            "overrun_ns": 5010530,
+            "input_ns": 4748213534,
+            "observe_ns": 247384444
+          },
+          {
+            "round_index": 98,
+            "start_lag_ns": 5011863,
+            "cost_ns": 4996751638,
+            "overrun_ns": 1763501,
+            "input_ns": 4749355278,
+            "observe_ns": 246349156
+          },
+          {
+            "round_index": 99,
+            "start_lag_ns": 1765085,
+            "cost_ns": 4998537853,
+            "overrun_ns": 302938,
+            "input_ns": 4752174281,
+            "observe_ns": 250674950
+          },
+          {
+            "round_index": 100,
+            "start_lag_ns": 305063,
+            "cost_ns": 5001559836,
+            "overrun_ns": 1864899,
+            "input_ns": 4750832552,
+            "observe_ns": 254300536
+          },
+          {
+            "round_index": 101,
+            "start_lag_ns": 1866774,
+            "cost_ns": 5003325834,
+            "overrun_ns": 5192608,
+            "input_ns": 4748986297,
+            "observe_ns": 251089701
+          },
+          {
+            "round_index": 102,
+            "start_lag_ns": 5194691,
+            "cost_ns": 4997322997,
+            "overrun_ns": 2517688,
+            "input_ns": 4746205922,
+            "observe_ns": 252793993
+          },
+          {
+            "round_index": 103,
+            "start_lag_ns": 2519980,
+            "cost_ns": 5002635833,
+            "overrun_ns": 5155813,
+            "input_ns": 4749816924,
+            "observe_ns": 249230824
+          },
+          {
+            "round_index": 104,
+            "start_lag_ns": 5157522,
+            "cost_ns": 4999226039,
+            "overrun_ns": 4383561,
+            "input_ns": 4749965090,
+            "observe_ns": 252324618
+          },
+          {
+            "round_index": 105,
+            "start_lag_ns": 4385728,
+            "cost_ns": 4998252747,
+            "overrun_ns": 2638475,
+            "input_ns": 4745911879,
+            "observe_ns": 251596784
+          },
+          {
+            "round_index": 106,
+            "start_lag_ns": 2640225,
+            "cost_ns": 5000780791,
+            "overrun_ns": 3421016,
+            "input_ns": 4749163298,
+            "observe_ns": 254514536
+          },
+          {
+            "round_index": 107,
+            "start_lag_ns": 3422849,
+            "cost_ns": 5001274999,
+            "overrun_ns": 4697848,
+            "input_ns": 4746746879,
+            "observe_ns": 251742784
+          },
+          {
+            "round_index": 108,
+            "start_lag_ns": 4699307,
+            "cost_ns": 4998980956,
+            "overrun_ns": 3680263,
+            "input_ns": 4747169255,
+            "observe_ns": 253030410
+          },
+          {
+            "round_index": 109,
+            "start_lag_ns": 3682388,
+            "cost_ns": 4999600248,
+            "overrun_ns": 3282636,
+            "input_ns": 4746530088,
+            "observe_ns": 251013784
+          },
+          {
+            "round_index": 110,
+            "start_lag_ns": 3284594,
+            "cost_ns": 4999569915,
+            "overrun_ns": 2854509,
+            "input_ns": 4748486339,
+            "observe_ns": 249775908
+          },
+          {
+            "round_index": 111,
+            "start_lag_ns": 2856801,
+            "cost_ns": 4998339580,
+            "overrun_ns": 1196381,
+            "input_ns": 4748543798,
+            "observe_ns": 250957576
+          },
+          {
+            "round_index": 112,
+            "start_lag_ns": 1198006,
+            "cost_ns": 5000410874,
+            "overrun_ns": 1608880,
+            "input_ns": 4749433340,
+            "observe_ns": 254020994
+          },
+          {
+            "round_index": 113,
+            "start_lag_ns": 1611297,
+            "cost_ns": 5002575875,
+            "overrun_ns": 4187172,
+            "input_ns": 4748541631,
+            "observe_ns": 247790115
+          },
+          {
+            "round_index": 114,
+            "start_lag_ns": 4189380,
+            "cost_ns": 4997361497,
+            "overrun_ns": 1550877,
+            "input_ns": 4749554631,
+            "observe_ns": 249899158
+          },
+          {
+            "round_index": 115,
+            "start_lag_ns": 1552585,
+            "cost_ns": 5002409167,
+            "overrun_ns": 3961752,
+            "input_ns": 4752474342,
+            "observe_ns": 251049742
+          },
+          {
+            "round_index": 116,
+            "start_lag_ns": 3963918,
+            "cost_ns": 4997686456,
+            "overrun_ns": 1650374,
+            "input_ns": 4746614296,
+            "observe_ns": 246271990
+          },
+          {
+            "round_index": 117,
+            "start_lag_ns": 1651957,
+            "cost_ns": 4999740707,
+            "overrun_ns": 1392664,
+            "input_ns": 4753442259,
+            "observe_ns": 250759118
+          },
+          {
+            "round_index": 118,
+            "start_lag_ns": 1394664,
+            "cost_ns": 5002534833,
+            "overrun_ns": 3929497,
+            "input_ns": 4751756507,
+            "observe_ns": 252345785
+          },
+          {
+            "round_index": 119,
+            "start_lag_ns": 3930955,
+            "cost_ns": 4998616123,
+            "overrun_ns": 2547078,
+            "input_ns": 4746256796
+          }
+        ],
+        "schedule_failures": [
+          "0 unstarted and 57 interrupted of 120 rounds",
+          "57 of 120 rounds overran their assigned slots"
+        ],
+        "round_recovery": {
+          "input_replays": 770948,
+          "inputs_recovered": 0,
+          "frame_replays": 54,
+          "frames_recovered": 0
+        },
+        "unaffected_workers": {
+          "node-0": {
+            "samples": 1300,
+            "covered_ns": 327125084077,
+            "successful_ticks": 4772,
+            "tick_failures": 1,
+            "scrape_errors": 1080,
+            "rate_exact": "1193/150",
+            "rate_hz": 7.953333333333333
+          },
+          "node-1": {
+            "samples": 1311,
+            "covered_ns": 329896589749,
+            "successful_ticks": 4759,
+            "tick_failures": 1,
+            "scrape_errors": 1069,
+            "rate_exact": "4759/600",
+            "rate_hz": 7.931666666666667
+          },
+          "node-2": {
+            "samples": 1300,
+            "covered_ns": 327124611801,
+            "successful_ticks": 4794,
+            "tick_failures": 2,
+            "scrape_errors": 1080,
+            "rate_exact": "799/100",
+            "rate_hz": 7.99
+          },
+          "node-3": {
+            "samples": 1313,
+            "covered_ns": 330400107713,
+            "successful_ticks": 4762,
+            "tick_failures": 2,
+            "scrape_errors": 1067,
+            "rate_exact": "2381/300",
+            "rate_hz": 7.9366666666666665
+          },
+          "node-5": {
+            "samples": 1311,
+            "covered_ns": 329888534352,
+            "successful_ticks": 4835,
+            "tick_failures": 1,
+            "scrape_errors": 1069,
+            "rate_exact": "967/120",
+            "rate_hz": 8.058333333333334
+          },
+          "node-6": {
+            "samples": 1300,
+            "covered_ns": 327122496969,
+            "successful_ticks": 4796,
+            "tick_failures": 1,
+            "scrape_errors": 1080,
+            "rate_exact": "1199/150",
+            "rate_hz": 7.993333333333333
+          },
+          "node-7": {
+            "samples": 1300,
+            "covered_ns": 327122492574,
+            "successful_ticks": 5844,
+            "tick_failures": 0,
+            "scrape_errors": 1080,
+            "rate_exact": "487/50",
+            "rate_hz": 9.74
+          }
+        },
+        "slowest_survivor": {
+          "worker": "node-1",
+          "samples": 1311,
+          "covered_ns": 329896589749,
+          "successful_ticks": 4759,
+          "tick_failures": 1,
+          "scrape_errors": 1069,
+          "rate_exact": "4759/600",
+          "rate_hz": 7.931666666666667
+        },
+        "compaction_by_original_voter": {
+          "capacity-0": {
+            "native_batch_limit": 1500,
+            "retention_seconds": 30,
+            "periodic_interval_seconds": 30
+          },
+          "capacity-1": {
+            "native_batch_limit": 1500,
+            "retention_seconds": 30,
+            "periodic_interval_seconds": 30
+          },
+          "capacity-2": {
+            "native_batch_limit": 1500,
+            "retention_seconds": 30,
+            "periodic_interval_seconds": 30
+          }
+        },
+        "faults": {
+          "leader_fault_offset_ns": 240558813150,
+          "quorum_recovery_upper_bound_ns": 1344672129
+        },
+        "precise_worker_fault": {
+          "status": "not_witnessed",
+          "captured": null,
+          "permit_captured": false,
+          "standby_expiry_log": "2026/12/02 09:17:40 etcd membership lease expired"
+        },
+        "client_recovery": {
+          "status": "started",
+          "error": null
+        },
+        "original_majority": {
+          "cluster_id": "16589238176123077408",
+          "original_members": [
+            "17850535225023565300",
+            "1955875829089545702",
+            "6993556024649330141"
+          ],
+          "original_survivors": [
+            "17850535225023565300",
+            "1955875829089545702"
+          ],
+          "previous_write_revision": 50427,
+          "fresh_write_revision": 50449
+        },
+        "issues": [
+          "input: incomplete offer or errors",
+          "observe: incomplete offer or errors",
+          "observation_frame: incomplete offer or errors",
+          "profile_tick: incomplete offer or errors",
+          "55005 logical operation errors",
+          "rounds missed, interrupted or overran",
+          "fixture exit/status: 1/failed",
+          "Bot exited unsuccessfully",
+          "node-0: 1080 scrape errors",
+          "node-0: coverage below 80%",
+          "node-0: 7.953333333333333 Hz below 18 Hz",
+          "node-1: 1069 scrape errors",
+          "node-1: coverage below 80%",
+          "node-1: 7.931666666666667 Hz below 18 Hz",
+          "node-2: 1080 scrape errors",
+          "node-2: coverage below 80%",
+          "node-2: 7.99 Hz below 18 Hz",
+          "node-3: 1067 scrape errors",
+          "node-3: coverage below 80%",
+          "node-3: 7.9366666666666665 Hz below 18 Hz",
+          "node-5: 1069 scrape errors",
+          "node-5: coverage below 80%",
+          "node-5: 8.058333333333334 Hz below 18 Hz",
+          "node-6: 1080 scrape errors",
+          "node-6: coverage below 80%",
+          "node-6: 7.993333333333333 Hz below 18 Hz",
+          "node-7: 1080 scrape errors",
+          "node-7: coverage below 80%",
+          "node-7: 9.74 Hz below 18 Hz",
+          "no completed precise Worker preparation and signal evidence",
+          "standby logged etcd membership lease expiration"
+        ]
+      },
+      "raw_artifact_sha256": {
+        "bot-report.json": "af9019fcd101d5b5dd0c17e470219d48ac533973b386c41b4f68a471dd330da9",
+        "worker-ticks.jsonl": "da203a6a59a2c647b98c121f9eacfefba3ba74f67e63800bb5e25d6a384c4d4e",
+        "build.json": "65f8d616c4ef593883849bed9e63b41ffc1936d77d7234d793b12aa2e0f393a1",
+        "fixture.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+        "cleanup.json": "b000ba55fd7a3b224feac6d9e9c67bb69304486f6beadeaceb18446e51f32e23",
+        "operator.json": "2d889531083c94209f868324dbeb5ee29169fd064e89cf11beca1e0ee5104064",
+        "leader-fault.json": "0f59721b4ab5eb34fba47dfb809bb5c776cb47f7d4a00bdea2172f7042fa32bd",
+        "recovery/recovery.json": "488e0064556a3eda07333056c5866ec5b4aae356e143fa3b1f5e7f2964ad726b",
+        "fixture.log": "0750a156bb29ee03cfa6f7f97c8ebf237cb9898d878ce186a23d4007c541eb8a",
+        "standby.log": "6435ed7ed3c73f47db4aa47a2a0eeedfc283c6dd203ecfddf3e024ba4d4a48c9",
+        "command.json": "539069f32bfc70f11deb651e6cbe2a3e2c96ddea276b2ad3ea958f4af3325c72",
+        "node-0.log": "5453ab64e28864d8c781cdee0dbace47d6247f2eb5b3464f5fd4cb379961d6c1",
+        "node-1.log": "ac6744869f6e72528ba47b4d702e3ec0f33181cada6067cdadfed1188df3c280",
+        "node-2.log": "5e4797bf0c2e9a024769917769eeca8e9987203f0724fc3836ed7f7b2be24e2f",
+        "node-3.log": "7505686ea6082f77504b03a8f7d12b8b5c71f3e9ad7eb5016de5afe82b6713bd",
+        "node-4.log": "89462e14af4ba51657af5d889eca7e9404d9868d5e9c37251757facdf82b7e09",
+        "node-5.log": "507001652bffeb536ebb726673aa90ac0573b46213bfec8dc43ef909b3f70107",
+        "node-6.log": "7ce664f17387d5597dcc6127b43385a3d9aceabf25b6149697850612b08bbb9e",
+        "node-7.log": "31ce4863b2c7ddec8eadab4add7680ddc4022baf264a5aefacb7740514732132",
+        "etcd-capacity-0.log": "93087775db46baf4366eab124b885326650700fd440b5f62345d0d38ddf46be0",
+        "etcd-capacity-1.log": "f044a8bbccee3269fdd0b4babc464fe4e42660ed72b52e3b78b2d04e743354bf",
+        "etcd-capacity-2.log": "db56419e825e4eab19c4412efffc75a6774bd63a2f636ed98c1b6ef9630ab094"
+      }
     }
   }
 }

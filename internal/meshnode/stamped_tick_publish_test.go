@@ -125,6 +125,11 @@ func TestStampedDurableTickPublishesAcknowledgedColdStart(t *testing.T) {
 	if err := n.installWork(snapshot); err != nil {
 		t.Fatal(err)
 	}
+	// End a clean stationary Tick first so the next Tick can borrow its
+	// scalar rows. Any cold activation then changes the borrowed array.
+	if err := n.tick(ctx); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := n.store.RaiseEntityIDFloor(ctx, 10_000); err != nil {
 		t.Fatal(err)
 	}
@@ -140,6 +145,61 @@ func TestStampedDurableTickPublishesAcknowledgedColdStart(t *testing.T) {
 	}
 	if costs := n.load.entities.Load(); costs.Real != 1025 || costs.Active != 1 || costs.Pending != 0 {
 		t.Fatalf("the changed cold row did not contribute to load: %+v", costs)
+	}
+	if retained := n.load.workTickSample.stampedColdScratchRowsReused.Load(); retained != 1025 {
+		t.Fatalf("expected the activation Tick to begin with retained cold rows, got %d", retained)
+	}
+	if !reflect.DeepEqual(snapshot.Records[0], authority.Record{}) ||
+		!reflect.DeepEqual(snapshot.Records[len(snapshot.Records)-1], authority.Record{}) {
+		t.Fatal("the activation Tick did not release the entire borrowed array")
+	}
+	after, err := n.readTickInventory(ctx, tickCombined, true, &n.tickScratch)
+	if err != nil || after.stats.StampedColdScratchRowsReused != 0 ||
+		after.records[0].State.Velocity != input.Command.Vector {
+		t.Fatalf("the activation Tick retained its changed cold row: %+v %v", after.stats, err)
+	}
+}
+
+func TestStampedDurableTickReleasesScratchOnPrelockAndPublicationFailure(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		prelock bool
+		want    error
+	}{
+		{name: "locked resample", prelock: true},
+		{name: "invalid replica feed", want: meshreplica.ErrInvalidFeed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			n := stampedColdNode(t)
+			n.config.DurableStickyOwnership = true
+			n.config.SimulationMode = simulation.Hybrid
+			n.config.TickInterval = 50 * time.Millisecond
+			n.config.StickyMotionPrelockRead = tc.prelock
+			for range 1025 {
+				if _, err := n.store.Create(ctx, n.identity(), entity.Spec{Kind: "stationary"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := n.currentTopology(ctx); err != nil {
+				t.Fatal(err)
+			}
+			snapshot := readStampedPublishInventory(t, n)
+			if tc.want != nil {
+				n.feed = meshreplica.NewFeed("", 1)
+			}
+			if err := n.tick(ctx); !errors.Is(err, tc.want) {
+				t.Fatalf("tick returned %v, want %v", err, tc.want)
+			}
+			if tc.prelock && n.load.motionPrelock[prelockFallback].nanos.Load() == 0 {
+				t.Fatal("fixture did not exercise a discarded prelock sample")
+			}
+			if !reflect.DeepEqual(snapshot.Records[0], authority.Record{}) ||
+				!reflect.DeepEqual(snapshot.Records[len(snapshot.Records)-1], authority.Record{}) ||
+				n.load.workTickSample.stampedColdScratchRowsReused.Load() != 0 {
+				t.Fatal("a discarded read or rejected publication retained the borrow")
+			}
+		})
 	}
 }
 

@@ -49,7 +49,7 @@ func (s *WorkTickScratch) canPlanStampedCold(markers eventMarkerRead, old, next 
 }
 
 func (s *WorkTickScratch) reuseStampedCold(snapshot *WorkSnapshot, markers eventMarkerRead, old, next *workCache, cell foundation.CellID,
-	stats *WorkTickSampleStats,
+	rowLimit int, stats *WorkTickSampleStats,
 ) (*StampedColdLayout, []int) {
 	plan := s.stampedCold
 	if plan == nil || plan.cell != cell || old.shards != plan.shards ||
@@ -68,12 +68,18 @@ func (s *WorkTickScratch) reuseStampedCold(snapshot *WorkSnapshot, markers event
 	stats.MarkerRosterColdShardsShared = next.shards.share(old.shards)
 	next.bytes = old.bytes
 	snapshot.coldShards, snapshot.coldSlots = old.shards, layout.slots
-	for i, entry := range layout.entries {
-		if entry != nil {
-			snapshot.Records[i] = coldScalarRecord(entry.record)
+	var retained bool
+	snapshot.Records, retained = s.sampleStampedRecords(len(snapshot.Indexed), rowLimit, layout, markers.scratchFence)
+	stats.StampedColdRowsReused = len(layout.entries) - len(layout.misses)
+	if retained {
+		stats.StampedColdScratchRowsReused = stats.StampedColdRowsReused
+	} else {
+		for i, entry := range layout.entries {
+			if entry != nil {
+				snapshot.Records[i] = coldScalarRecord(entry.record)
+			}
 		}
 	}
-	stats.StampedColdRowsReused = len(layout.entries) - len(layout.misses)
 	return layout, slices.Clone(layout.misses)
 }
 

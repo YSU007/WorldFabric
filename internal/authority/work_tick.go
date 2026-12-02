@@ -76,6 +76,7 @@ type WorkTickSampleStats struct {
 	MarkerRosterColdCachedRows, MarkerRosterColdCachedBytes                     int
 	MarkerRosterColdSharded                                                     bool
 	StampedColdRowsReused                                                       int
+	StampedColdScratchRowsReused                                                int
 	stampedColdAckReused                                                        bool
 	MarkerWatchFloorAttempts, MarkerWatchFloorProofs, MarkerWatchFloorRetained  int
 	MarkerWatchFloorAhead, MarkerWatchFloorFallbacks                            int
@@ -228,10 +229,18 @@ func (w *WorkIndex) ListForCompactMotionWorkerTick(ctx context.Context, member m
 func (w *WorkIndex) ListForCompactMotionWorkerTickInto(ctx context.Context, member mesh.Member, rebase bool,
 	scratch *WorkTickScratch,
 ) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	hadRetained := scratch != nil && scratch.retainedCold != nil
 	if w.store.motionPages == nil || !w.store.motionPages.wireV2 || !validName(string(member.Cell)) || !validIdentity(memberIdentity(member)) {
+		if hadRetained {
+			scratch.Reset()
+		}
 		return WorkSnapshot{}, nil, WorkTickSampleStats{}, ErrWorkIndexBackend
 	}
-	return w.listForCompactMotionGuardReuse(ctx, memberIdentity(member), rebase, member.Cell, scratch, 0)
+	work, proof, stats, err := w.listForCompactMotionGuardReuse(ctx, memberIdentity(member), rebase, member.Cell, scratch, 0)
+	if hadRetained && err != nil {
+		scratch.Reset()
+	}
+	return work, proof, stats, err
 }
 
 func (w *WorkIndex) listForCompactMotionGuardReuse(ctx context.Context, actor mesh.Identity, rebase bool, scalarColdCell foundation.CellID,

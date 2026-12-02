@@ -30,6 +30,7 @@ type workTickSampleMetrics struct {
 	rosterColdShardsShared, rosterColdShardRowsCopied        atomic.Uint64
 	rosterColdCachedRows, rosterColdCachedBytes              atomic.Uint64
 	stampedColdRowsReused                                    atomic.Uint64
+	stampedColdScratchRowsReused                             atomic.Uint64
 	stampedScopeReconciliations, stampedScopeExceptionRows   atomic.Uint64
 
 	markerPrefetchAttempts, markerPrefetchRequested, markerPrefetchReused          atomic.Uint64
@@ -114,6 +115,9 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 	}
 	if stats.StampedColdRowsReused != 0 {
 		m.stampedColdRowsReused.Add(uint64(stats.StampedColdRowsReused))
+	}
+	if stats.StampedColdScratchRowsReused != 0 {
+		m.stampedColdScratchRowsReused.Add(uint64(stats.StampedColdScratchRowsReused))
 	}
 	if stats.MarkerWatchFloorAttempts != 0 {
 		m.watchFloorAttempts.Add(uint64(stats.MarkerWatchFloorAttempts))
@@ -209,6 +213,9 @@ func (m *workTickSampleMetrics) writeStampedColdReuse(out io.Writer) {
 	const name = "dwe_world_work_tick_stamped_cold_rows_reused_total"
 	fmt.Fprintf(out, "# HELP %s Stationary row slots reused by an identical freshly stamped Tick layout.\n# TYPE %s counter\n%s %d\n",
 		name, name, name, m.stampedColdRowsReused.Load())
+	const scratch = "dwe_world_work_tick_stamped_cold_scratch_rows_reused_total"
+	fmt.Fprintf(out, "# HELP %s Stationary records reused from the previously published Tick scratch array.\n# TYPE %s counter\n%s %d\n",
+		scratch, scratch, scratch, m.stampedColdScratchRowsReused.Load())
 }
 
 func (m *workTickSampleMetrics) writeStampedScopeReuse(out io.Writer) {

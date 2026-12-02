@@ -290,6 +290,14 @@ type motionTick struct {
 }
 
 func (n *Node) durableTick(ctx context.Context, pass tickPass, scratch *authority.WorkTickScratch) error {
+	var keepScratch bool
+	if scratch != nil {
+		defer func() {
+			if !keepScratch {
+				scratch.Reset()
+			}
+		}()
+	}
 	if n.config.EventDeadlineWorkIndex {
 		return n.durableDeadlineTick(ctx, pass)
 	}
@@ -331,7 +339,12 @@ func (n *Node) durableTick(ctx context.Context, pass tickPass, scratch *authorit
 	endPublish(publishErr)
 	n.observePassStage(pass, tickStagePublish, publishStart, publishErr)
 	n.completeTickVelocities(sample.velocityCommits, publishErr)
-	return errors.Join(failures, jobFailures, publishErr)
+	err := errors.Join(failures, jobFailures, publishErr)
+	if scratch != nil && err == nil && ctx.Err() == nil && !n.config.StickyMotionPrelockRead &&
+		sample.coldSlotsUnchanged && !sample.motionReadback && len(sample.jobs) == 0 {
+		keepScratch = scratch.RetainPublishedColdRows(sample.work)
+	}
+	return err
 }
 
 func (n *Node) checkTickProjectionTopology(ctx context.Context, sampled, witnessed int64) error {

@@ -133,6 +133,7 @@ func (w *WorkIndex) readWorkRosterStamp(ctx context.Context, read authoritykv.Id
 	stats.MarkerRosterStampProofs++
 	result.proved, result.rows = true, base.rows
 	result.rosterStamped = true
+	result.scratchFence = stampedColdScratchFence{cluster: exact.ClusterID, member: memberRevision, topology: topologyRevision}
 	if ack := base.coldAck; ack != nil && ack.stamp == stamp.Revision &&
 		ack.member == memberRevision && ack.topology == topologyRevision {
 		result.coldAck = ack

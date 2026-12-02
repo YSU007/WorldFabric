@@ -43,6 +43,7 @@ type eventMarkerRead struct {
 	rosterStamp   rosterStampRead
 	guardValues   []authoritykv.Value
 	coldAck       *stampedColdAck
+	scratchFence  stampedColdScratchFence
 }
 
 func (r *eventMarkerRead) requireMinimum(minimum int64) error {

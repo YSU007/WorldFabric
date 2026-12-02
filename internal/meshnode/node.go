@@ -630,7 +630,6 @@ func (n *Node) runTick(ctx context.Context, pass tickPass) error {
 			if n.config.StickyMotionStampedColdReuse {
 				scratch.EnableStampedColdReuse()
 			}
-			defer scratch.Reset()
 		}
 		return n.durableTick(ctx, pass, scratch)
 	}

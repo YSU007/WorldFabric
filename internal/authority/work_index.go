@@ -123,10 +123,12 @@ type WorkSnapshot struct {
 
 	// The dedicated V2 worker sample supplies scalar rows. Its slots are
 	// private, and the underlying cache remains immutable after publication.
-	coldRows    map[foundation.EntityID]cachedWorkRow
-	coldShards  *coldWorkShards
-	coldSlots   []uint64
-	stampedCold *StampedColdLayout
+	coldRows      map[foundation.EntityID]cachedWorkRow
+	coldShards    *coldWorkShards
+	coldSlots     []uint64
+	stampedCold   *StampedColdLayout
+	scratchBorrow uint64
+	scratchFence  stampedColdScratchFence
 }
 
 // PublicViewAt returns a detached public view of a sampled record even when
@@ -377,8 +379,6 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			}
 		}
 	}
-	result.Records = scratch.sampleRecords(len(result.Indexed), max(baseWorkTickScratchRows, w.cacheRows))
-
 	var old, next *workCache
 	changed, canFilter := backend.(authoritykv.ChangedStore)
 	if w.revisioned || canFilter {
@@ -404,11 +404,13 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	var layout *StampedColdLayout
 	var exact, retained []int
+	rowLimit := max(baseWorkTickScratchRows, w.cacheRows)
 	planCold := scratch.canPlanStampedCold(markerDelta, old, next, tickTopology)
 	if planCold {
-		layout, exact = scratch.reuseStampedCold(&result, markerDelta, old, next, tickTopology.scalarColdCell, stats)
+		layout, exact = scratch.reuseStampedCold(&result, markerDelta, old, next, tickTopology.scalarColdCell, rowLimit, stats)
 	}
 	if layout == nil {
+		result.Records = scratch.sampleRecords(len(result.Indexed), rowLimit)
 		exact, retained = w.reuseCachedWorkRows(&result, old, next, markers, markerDelta.rosterStamped, tickTopology, stats)
 		if planCold {
 			layout = buildStampedColdLayout(&result, old.shards, exact)
@@ -593,6 +595,7 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		}
 		if layout != nil && next.shards.admitted == 0 {
 			result.stampedCold = layout
+			result.scratchBorrow, result.scratchFence = scratch.borrow, markerDelta.scratchFence
 			scratch.stampedCold = &stampedColdPlan{
 				layout: layout, markers: markerDelta.rows, shards: next.shards, cell: tickTopology.scalarColdCell,
 			}

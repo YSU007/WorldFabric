@@ -333,8 +333,8 @@ def sample_metrics(dest, node_addresses, label):
             (dest / f"worker-{i}-{label}.prom").write_bytes(response.read(2 << 20))
 
 
-def fetch_worker_metrics(address):
-    with urlopen("http://" + address + "/metrics", timeout=1) as response:
+def fetch_worker_metrics(address, *, timeout=1):
+    with urlopen("http://" + address + "/metrics", timeout=timeout) as response:
         raw = response.read(METRICS_RESPONSE_LIMIT + 1)
     if len(raw) > METRICS_RESPONSE_LIMIT:
         raise ValueError("Worker diagnostics exceeded the response limit")

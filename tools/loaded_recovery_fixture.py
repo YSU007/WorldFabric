@@ -21,8 +21,9 @@ from gateway_recovery_acceptance import preflight
 from loaded_gateway_majority import GATEWAY_MAJORITY_FILE, collect_gateway_majority
 from loaded_quorum_fault import stop_leader
 from loaded_recovery_modes import (
-    LEASE_SECONDS, MODES, SEED, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_SOAK_MODE, STICKY_MODES, TICK_HZ,
-    soak_compaction_tuning,
+    LEASE_SECONDS, MODES, PRECISE_WORKER_FAULT_FLAG, SEED, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_SOAK_MODE,
+    STICKY_MODES, TICK_HZ, WORKER_FAULT_PREPARE_NS, soak_compaction_tuning, validate_precise_fault_mode,
+    validate_precise_fault_timing,
 )
 from remote_acceptance import save_json
 from worker_cadence import collect_worker_ticks
@@ -69,7 +70,7 @@ def bot_process(command, output):
                     bot.wait(timeout=3)
 
 
-def wait_file(path, child, decode, timeout):
+def wait_file(path, child, decode, timeout, *, poll_seconds=.025):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if child.poll() is not None:
@@ -77,12 +78,12 @@ def wait_file(path, child, decode, timeout):
         try:
             return decode(path.read_text())
         except (FileNotFoundError, ValueError):
-            time.sleep(.025)
+            time.sleep(poll_seconds)
     raise ValueError(f"timeout waiting for {path.name}")
 
 
-def read_nonce(path, probe, source):
-    row = wait_file(path, probe, json.loads, 35)
+def read_nonce(path, probe, source, *, timeout=35, poll_seconds=.025):
+    row = wait_file(path, probe, json.loads, timeout, poll_seconds=poll_seconds)
     nonce = row.get("nonce")
     if row.get("source") != source or not isinstance(nonce, str) or len(nonce) != 32:
         raise ValueError("fault nonce does not identify the fixture source")
@@ -168,11 +169,11 @@ def recovery_command(config, settings, output, stores, gateway, token, source, s
             "--arm-timeout", str(arm_timeout_seconds), "--recovery-timeout", "45", "--request-timeout", "2", "--probe-ms", "100"]
 
 
-def wait_for_load_time(at, *children):
-    while time.time_ns() < at:
+def wait_for_load_time(at, *children, precise=False):
+    while (remaining := at - time.time_ns()) > 0:
         if any(child.poll() is not None for child in children):
             raise ValueError("background load or the armed probe ended before the planned fault")
-        time.sleep(.025)
+        time.sleep(min(.025, remaining / 1_000_000_000) if precise else .025)
 
 
 def sample_guarded_successor(address, bot, *, wait_for_full_sample=False):
@@ -196,6 +197,65 @@ def capture_standby_writes(output, operator, address, phase):
     ended = time.monotonic_ns()
     (output / f"standby-writes-{phase}.prom").write_bytes(metrics)
     operator.setdefault("standby_preference_samples", {})[phase] = {"started_ns": started, "ended_ns": ended}
+
+
+def worker_fault_preparation_budget(fault_at):
+    remaining = fault_at - time.time_ns()
+    if remaining <= 0:
+        raise ValueError("precise Worker fault preparation did not finish before the scheduled boundary")
+    return remaining / 1_000_000_000
+
+
+def prepare_worker_fault(output, operator, workers, settings, bot, probe, armed, fault_at, minimum_reals):
+    source, successor = operator["source"], operator["successor"]
+    primary = workers[source].process
+    precise = operator.get("precise_worker_fault", False)
+    observation = None
+    if precise:
+        wait_for_load_time(fault_at - WORKER_FAULT_PREPARE_NS, bot, probe, primary, precise=True)
+        observation = {"scheduled_unix_ns": fault_at, "preparation_started": clock_pair()}
+        operator["worker_fault_timing"] = observation
+        # preflight uses two bounded HTTP requests sharing the remaining pre-fault interval.
+        timeout = worker_fault_preparation_budget(fault_at) / 2
+    else:
+        wait_for_load_time(fault_at, bot, probe)
+        timeout = 2
+    operator["standby_before"] = preflight(workers[successor].public, settings, successor, operator["cell"], source, timeout)
+    if precise:
+        observation["standby_checked_monotonic_ns"] = time.monotonic_ns()
+        source_metrics = capacity.fetch_worker_metrics(workers[source].metrics,
+                                                       timeout=worker_fault_preparation_budget(fault_at))
+        observation["source_metrics_read_monotonic_ns"] = time.monotonic_ns()
+    else:
+        source_metrics = capacity.fetch_worker_metrics(workers[source].metrics)
+    (output / "source-at-permit.prom").write_bytes(source_metrics)
+    values = [line.split()[1] for line in source_metrics.decode().splitlines() if line.startswith("dwe_world_real_entities ")]
+    if len(values) != 1 or int(values[0]) < minimum_reals:
+        raise ValueError(f"source Worker did not prove {minimum_reals} real entities at the fault")
+    operator["source_real_entities_at_fault"] = int(values[0])
+    rec_dir = output / "recovery"
+    if precise:
+        observation["requested_monotonic_ns"] = time.monotonic_ns()
+        worker_fault_preparation_budget(fault_at)
+    mark(rec_dir / "fault-request", armed["nonce"])
+    permit_path = rec_dir / "fault-permit.json"
+    if precise:
+        permit = read_nonce(permit_path, probe, source, timeout=worker_fault_preparation_budget(fault_at),
+                            poll_seconds=.005)
+        observation["permit_received"] = clock_pair()
+        worker_fault_preparation_budget(fault_at)
+        wait_for_load_time(fault_at, bot, probe, primary, precise=True)
+    else:
+        permit = read_nonce(permit_path, probe, source)
+    if permit["nonce"] != armed["nonce"] or bot.poll() is not None or primary.poll() is not None or (
+            precise and probe.poll() is not None):
+        raise ValueError("fault permit does not cover the live background load and source")
+    if precise:
+        prekill = clock_pair()
+        observation["prekill"] = prekill
+        validate_precise_fault_timing(observation, fault_at, permit["permit_monotonic_ns"])
+        return prekill["monotonic_ns"]
+    return time.monotonic_ns()
 
 
 def inject_fault(output, operator, workers, config, settings, recovery, bot, beginning, *, voters=()):
@@ -235,20 +295,12 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
             if operator.get("standby_leader_writes", False):
                 wait_for_load_time(fault_at - 1_000_000_000, bot, probe)
                 capture_standby_writes(output, operator, workers[successor].metrics, "before")
-            wait_for_load_time(fault_at, bot, probe)
-            operator["standby_before"] = preflight(workers[successor].public, settings, successor, operator["cell"], source, 2)
-            source_metrics = capacity.fetch_worker_metrics(workers[source].metrics)
-            (output / "source-at-permit.prom").write_bytes(source_metrics)
-            values = [line.split()[1] for line in source_metrics.decode().splitlines() if line.startswith("dwe_world_real_entities ")]
-            if len(values) != 1 or int(values[0]) < workload.minimum_source_reals:
-                raise ValueError(f"source Worker did not prove {workload.minimum_source_reals} real entities at the fault")
-            operator["source_real_entities_at_fault"] = int(values[0])
-            mark(rec_dir / "fault-request", armed["nonce"])
-            permit = read_nonce(rec_dir / "fault-permit.json", probe, source)
-            if permit["nonce"] != armed["nonce"] or bot.poll() is not None or primary.poll() is not None:
-                raise ValueError("fault permit does not cover the live background load and source")
-            operator.update(bot_alive_at_fault=True, fault_started_monotonic_ns=time.monotonic_ns())
+            kill_started = prepare_worker_fault(output, operator, workers, settings, bot, probe, armed, fault_at,
+                                                workload.minimum_source_reals)
+            operator.update(bot_alive_at_fault=True, fault_started_monotonic_ns=kill_started)
             primary.kill()
+            if operator.get("precise_worker_fault", False):
+                operator["worker_fault_timing"]["signal_returned"] = clock_pair()
             operator["source_exit_code"] = primary.wait(timeout=3)
             done = clock_pair()
             operator.update(fault_completed_monotonic_ns=done["monotonic_ns"], fault_wall_unix_ns=done["unix_ns"])
@@ -311,8 +363,10 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
 
 
 def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
-        mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False, compaction_batch_limit=None):
+        mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False, compaction_batch_limit=None,
+        precise_worker_fault=False):
     compaction = soak_compaction_tuning(mode, compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
+    validate_precise_fault_mode(mode, precise_worker_fault, mmo_round_recovery=mmo_round_recovery)
     if mode == STICKY_25K_SOAK_MODE and not mmo_round_recovery:
         raise ValueError("the soak mode requires --mmo-round-recovery")
     if sticky_motion_pages and mode not in STICKY_MODES:
@@ -329,6 +383,8 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
         raise ValueError("--standby-leader-writes requires --leader-first")
     if standby_leader_writes:
         operator["standby_leader_writes"] = True
+    if precise_worker_fault:
+        operator["precise_worker_fault"] = True
     workload = MODES[mode]
     active = [f"node-{i}" for i in range(workload.workers)]
     # These strips share edges of equal length. The hotspot workload chooses
@@ -427,9 +483,11 @@ def main():
     parser.add_argument("--etcd-native-kv", action="store_true")
     parser.add_argument("--standby-leader-writes", action="store_true")
     parser.add_argument(SOAK_COMPACTION_LIMIT_FLAG, type=int)
+    parser.add_argument(PRECISE_WORKER_FAULT_FLAG, action="store_true")
     args = parser.parse_args()
     try:
         soak_compaction_tuning(args.mode, args.etcd_compaction_batch_limit, guarded_motion_v2=args.guarded_motion_v2)
+        validate_precise_fault_mode(args.mode, args.precise_worker_fault, mmo_round_recovery=args.mmo_round_recovery)
     except ValueError as err:
         parser.error(str(err))
     if args.standby_leader_writes and not args.leader_first:
@@ -450,7 +508,8 @@ def main():
         run(args.mode, args.output, operator, sticky_motion_pages=args.sticky_motion_pages,
             guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
             mmo_round_recovery=args.mmo_round_recovery, etcd_native_kv=args.etcd_native_kv,
-            standby_leader_writes=args.standby_leader_writes, compaction_batch_limit=args.etcd_compaction_batch_limit)
+            standby_leader_writes=args.standby_leader_writes, compaction_batch_limit=args.etcd_compaction_batch_limit,
+            precise_worker_fault=args.precise_worker_fault)
         operator["status"] = "passed"
     finally:
         save_json(args.output / "operator.json", operator)

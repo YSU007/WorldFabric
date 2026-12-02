@@ -19,8 +19,9 @@ from loaded_gateway_majority import GATEWAY_MAJORITY_FILE, verify_gateway_majori
 from loaded_recovery_cadence import summarize_unaffected_worker_cadence
 from loaded_recovery_experiment import NATIVE_WORLD_BUILD, NOCOW_ENTRYPOINT, OWNER, mount
 from loaded_recovery_modes import (
-    LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, SEED, SOAK_COMPACTION_LIMIT_FLAG,
-    STICKY_25K_MODE, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ, soak_compaction_tuning,
+    LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, PRECISE_WORKER_FAULT_FLAG, SEED, SOAK_COMPACTION_LIMIT_FLAG,
+    STICKY_25K_MODE, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ, WORKER_FAULT_MAX_LAG_NS,
+    WORKER_FAULT_TIME_PAIRS, soak_compaction_tuning, validate_precise_fault_mode, validate_precise_fault_timing,
 )
 from multihost_tls_probe import quorum_result
 from reconcile_checkpoint_receipts import read_json
@@ -185,6 +186,30 @@ def verify_clock(operator, timeline, client, bot_window):
             'source_unavailable_ns': source_down, 'recovered_ns': recovered, 'bot_exited_ns': bot_exit,
             'recovery_process_exited_ns': recovery_exit,
             'bot_pid_alive_at_fault': operator['bot_pid'], 'source_pid': operator['source_pid']}
+
+
+def verify_precise_worker_fault(operator, permission, timing, bot_window, leader):
+    observation = operator['worker_fault_timing']
+    scheduled = bot_window[0] + MODES[operator['mode']].worker_fault_seconds * 1_000_000_000
+    permit = permission['permit_monotonic_ns']
+    validate_precise_fault_timing(observation, scheduled, permit)
+    returned = observation['signal_returned']
+    offsets = [*timing['offset_samples_ns'], *(clock_offset(observation[key]) for key in WORKER_FAULT_TIME_PAIRS),
+               clock_offset(returned)]
+    started = observation['preparation_started']['monotonic_ns']
+    prekill = observation['prekill']
+    require(max(offsets) - min(offsets) <= CLOCK_TOLERANCE_NS and
+            leader['recovered_monotonic_ns'] <= started and
+            prekill['monotonic_ns'] == timing['fault_started_ns'] and
+            prekill['monotonic_ns'] <= returned['monotonic_ns'] <= timing['fault_completed_ns'] and
+            prekill['unix_ns'] <= returned['unix_ns'] <= scheduled + WORKER_FAULT_MAX_LAG_NS,
+            'precise Worker fault does not match the loaded clocks or the confirmed prior Leader recovery')
+    if operator.get('standby_leader_writes', False):
+        require(operator['standby_preference_samples']['before']['ended_ns'] <= started,
+                'standby Leader evidence was not captured before precise Worker fault preparation')
+    return {**observation, 'permit_age_ns': prekill['monotonic_ns'] - permit,
+            'kill_lag_ns': prekill['unix_ns'] - scheduled,
+            'kill_lag_upper_bound_ns': returned['unix_ns'] - scheduled}
 
 
 def check_scrape_clock(row, timing):
@@ -578,8 +603,9 @@ def verify_placement(operator, recovery, armed, schedule, timing, bot_window):
 
 def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_motion_v2=False, leader_first=False,
                              mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False,
-                             compaction_batch_limit=None):
+                             compaction_batch_limit=None, precise_worker_fault=False):
     compaction = soak_compaction_tuning(mode, compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
+    validate_precise_fault_mode(mode, precise_worker_fault, mmo_round_recovery=mmo_round_recovery)
     require(not guarded_motion_v2 or sticky_motion_pages, '--guarded-motion-v2 requires --sticky-motion-pages')
     require(not leader_first or guarded_motion_v2, '--leader-first requires --guarded-motion-v2')
     require(not mmo_round_recovery or leader_first, '--mmo-round-recovery requires --leader-first')
@@ -600,6 +626,8 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
         require(leader_first, '--standby-leader-writes requires --leader-first')
         expected.append('--standby-leader-writes')
     expected.extend(etcd_compaction.capacity_args(compaction))
+    if precise_worker_fault:
+        expected.append(PRECISE_WORKER_FAULT_FLAG)
     require(command.count('--mode') == 1 and command.count('--output') == 1 and
             sum(arg.split('=', 1)[0] == '--sticky-motion-pages' for arg in command) == int(sticky_motion_pages) and
             sum(arg.split('=', 1)[0] == '--guarded-motion-v2' for arg in command) == int(guarded_motion_v2) and
@@ -608,6 +636,7 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
             sum(arg.split('=', 1)[0] == '--etcd-native-kv' for arg in command) == int(etcd_native_kv) and
             sum(arg.split('=', 1)[0] == '--standby-leader-writes' for arg in command) == int(standby_leader_writes) and
             sum(arg.split('=', 1)[0] == SOAK_COMPACTION_LIMIT_FLAG for arg in command) == int(bool(compaction)) and
+            sum(arg.split('=', 1)[0] == PRECISE_WORKER_FAULT_FLAG for arg in command) == int(precise_worker_fault) and
             command[-len(expected):] == expected, 'recorded command does not select the expected placement arm and storage policy')
 
 
@@ -818,10 +847,14 @@ def verify_nocow_command(command, build, storage):
 
 def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
                 mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False,
-                compaction_batch_limit=None):
+                compaction_batch_limit=None, precise_worker_fault=False):
     operator = read(directory / 'operator.json')
     require(operator['mode'] == directory.name, 'operator evidence belongs to a different mode')
     soak_compaction_tuning(operator['mode'], compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
+    validate_precise_fault_mode(operator['mode'], precise_worker_fault, mmo_round_recovery=mmo_round_recovery)
+    require(operator.get('precise_worker_fault', False) is precise_worker_fault and
+            ('worker_fault_timing' in operator) == precise_worker_fault,
+            'operator used a different Worker fault timing policy')
     require(operator['mode'] != STICKY_25K_SOAK_MODE or mmo_round_recovery,
             'the soak mode requires two-fault MMO round recovery evidence')
     require(not sticky_motion_pages or operator['mode'] in STICKY_MODES,
@@ -908,7 +941,7 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
                                  guarded_motion_v2=guarded_motion_v2, leader_first=leader_first,
                                  mmo_round_recovery=mmo_round_recovery, etcd_native_kv=etcd_native_kv,
                                  standby_leader_writes=standby_leader_writes,
-                                 compaction_batch_limit=compaction_batch_limit)
+                                 compaction_batch_limit=compaction_batch_limit, precise_worker_fault=precise_worker_fault)
         verify_placement_workload(operator['mode'], bot['config'], workers)
         placement['placement'] = verify_placement(operator, recovery, armed, operator['timer_evidence'],
                                                    timing, bot['window_unix_ns'])
@@ -924,6 +957,9 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
                                   compaction_batch_limit=compaction_batch_limit)
     if leader_first:
         placement['leader_fault'] = verify_leader_fault(directory, membership, operator, timing, bot['window_unix_ns'])
+        if precise_worker_fault:
+            placement['precise_worker_fault'] = verify_precise_worker_fault(
+                operator, permission, timing, bot['window_unix_ns'], placement['leader_fault'])
         if majority_receipts.is_file():
             window_end_ns = bot['window_unix_ns'][1] - max(timing['offset_samples_ns']) - CLOCK_TOLERANCE_NS
             gateway_proof['original_majority_receipts'] = verify_gateway_majority(
@@ -983,6 +1019,8 @@ def main():
                         help='verify an active Leader write preference and acknowledgements only on the standby Worker')
     parser.add_argument(SOAK_COMPACTION_LIMIT_FLAG, type=int,
                         help='require this native batch limit in every voter launch in a 600s soak')
+    parser.add_argument(PRECISE_WORKER_FAULT_FLAG, action='store_true',
+                        help='require recorded pre-fault preparation and SIGKILL at the original slot boundary')
     args = parser.parse_args()
     if args.sticky_motion_pages and set(args.modes) - STICKY_MODES:
         parser.error('--sticky-motion-pages requires a sticky recovery mode')
@@ -1000,6 +1038,7 @@ def main():
     try:
         for mode in modes:
             soak_compaction_tuning(mode, args.etcd_compaction_batch_limit, guarded_motion_v2=args.guarded_motion_v2)
+            validate_precise_fault_mode(mode, args.precise_worker_fault, mmo_round_recovery=args.mmo_round_recovery)
     except ValueError as err:
         parser.error(str(err))
     if args.require_complete_offer and (set(modes) - STRICT_OFFER_MODES or not args.mmo_round_recovery):
@@ -1017,7 +1056,8 @@ def main():
                                  guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
                                  mmo_round_recovery=args.mmo_round_recovery, btrfs_nocow=args.btrfs_nocow,
                                  etcd_native_kv=args.etcd_native_kv, standby_leader_writes=args.standby_leader_writes,
-                                 compaction_batch_limit=args.etcd_compaction_batch_limit)
+                                 compaction_batch_limit=args.etcd_compaction_batch_limit,
+                                 precise_worker_fault=args.precise_worker_fault)
         except (OSError, KeyError, TypeError, ValueError) as err:
             raise ValueError(f'{mode}: {err}') from err
         cases[mode] = result

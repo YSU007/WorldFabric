@@ -13,7 +13,10 @@ from uuid import UUID
 
 import loaded_recovery_experiment as driver
 import loaded_recovery_fixture as fixture
-from loaded_recovery_modes import MODES, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_MODE, STICKY_25K_SOAK_MODE
+from loaded_recovery_modes import (
+    MODES, PRECISE_WORKER_FAULT_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_MODE, STICKY_25K_SOAK_MODE,
+    WORKER_FAULT_MAX_LAG_NS, WORKER_FAULT_PREPARE_NS,
+)
 import verify_loaded_recovery as verify
 from wal_media_experiment import BACKEND, MOUNTS, PYTHON, WAL
 
@@ -73,7 +76,7 @@ class LoadedModeTests(unittest.TestCase):
 
     def test_soak_compaction_batch_limit_preserves_the_offered_workload(self):
         self.assert_driver_and_fixture_offer(STICKY_25K_SOAK_MODE, 25_000, 845, False,
-                                             600, 420, (240, 360, 480), True, batch_limit=1500)
+                                             600, 420, (240, 360, 480), True, batch_limit=1500, precise=True)
         for mode, limit, pattern in ((STICKY_25K_MODE, 1500, 'requires.*sticky-cross-25k-soak'),
                                      (STICKY_25K_SOAK_MODE, 0, 'must be a positive integer')):
             options = {**OPTIONS, "compaction_batch_limit": limit}
@@ -86,9 +89,10 @@ class LoadedModeTests(unittest.TestCase):
                 self.assertEqual(list(root.iterdir()), [])
 
     def assert_driver_and_fixture_offer(self, mode, entities, process_timeout, native, duration, arm_timeout, schedule, preferred,
-                                        batch_limit=None):
+                                        batch_limit=None, precise=False):
         token = "dwe-loaded-recovery-" + "1" * 32
-        options = dict(OPTIONS, etcd_native_kv=native, standby_leader_writes=preferred, compaction_batch_limit=batch_limit)
+        options = dict(OPTIONS, etcd_native_kv=native, standby_leader_writes=preferred, compaction_batch_limit=batch_limit,
+                       precise_worker_fault=precise)
         with TemporaryDirectory() as temp:
             directory = Path(temp)
             with (patch.object(driver.uuid, "uuid4", return_value=UUID("1" * 32)),
@@ -105,16 +109,25 @@ class LoadedModeTests(unittest.TestCase):
                 suffix.append("--standby-leader-writes")
             if batch_limit is not None:
                 suffix.extend((SOAK_COMPACTION_LIMIT_FLAG, str(batch_limit)))
+            if precise:
+                suffix.append(PRECISE_WORKER_FAULT_FLAG)
             self.assertEqual(command[-len(suffix):], suffix)
             verify.verify_placement_command(command, mode, True, guarded_motion_v2=True,
                                             leader_first=True, mmo_round_recovery=True, etcd_native_kv=native,
-                                            standby_leader_writes=preferred, compaction_batch_limit=batch_limit)
+                                            standby_leader_writes=preferred, compaction_batch_limit=batch_limit,
+                                            precise_worker_fault=precise)
+            choices = {key: value for key, value in options.items() if key != "sticky_motion_pages"}
             if batch_limit is not None:
-                choices = {key: value for key, value in options.items() if key != "sticky_motion_pages"}
-                for forged in (command[:-2], [*command[:-1], "1000"],
+                option = command.index(SOAK_COMPACTION_LIMIT_FLAG)
+                for forged in (command[:option] + command[option + 2:], [*command[:option + 1], "1000", *command[option + 2:]],
                                [f"{SOAK_COMPACTION_LIMIT_FLAG}=1500", *command]):
                     with self.assertRaisesRegex(ValueError, "recorded command"):
                         verify.verify_placement_command(forged, mode, True, **choices)
+            if precise:
+                with self.assertRaisesRegex(ValueError, "recorded command"):
+                    verify.verify_placement_command(command[:-1], mode, True, **choices)
+                with self.assertRaisesRegex(ValueError, "recorded command"):
+                    verify.verify_placement_command([PRECISE_WORKER_FAULT_FLAG, *command], mode, True, **choices)
 
             (directory / "storage-layout.json").write_text(json.dumps({
                 "backend_fs": "ext4", "wal_fs": "ext4", "backend_mount": temp, "wal_mount": temp,
@@ -162,6 +175,7 @@ class LoadedModeTests(unittest.TestCase):
                          if "-etcd-leader-write-preference" in command]
             self.assertEqual(overrides, ["standby"] if preferred else [])
             self.assertIs(operator.get("standby_leader_writes", False), preferred)
+            self.assertIs(operator.get("precise_worker_fault", False), precise)
             if preferred:
                 recorded = json.loads((directory / "worker-commands.json").read_text())
                 self.assertEqual(recorded, dict(zip(captured["worlds"], launched[:-1])))
@@ -283,6 +297,100 @@ class LoadedModeTests(unittest.TestCase):
             primary.kill.assert_called_once_with()
             self.assertEqual(operator["source_real_entities_at_fault"], 3104)
             self.assertTrue(operator["bot_alive_at_timer"])
+
+    def test_precise_worker_fault_prepares_early_and_validates_before_signal(self):
+        start = 1_700_000_000_000_000_000
+        boundary = start + MODES[STICKY_25K_SOAK_MODE].worker_fault_seconds * 1_000_000_000
+        begin = boundary - WORKER_FAULT_PREPARE_NS
+        offset = start - 10_000_000_000
+        nonce = 'f' * 32
+
+        for scenario in ('success', 'stale', 'late_permit', 'late_dispatch', 'dead_source'):
+            with self.subTest(scenario=scenario), TemporaryDirectory() as temp:
+                output = Path(temp)
+                (output / 'recovery').mkdir()
+                operator = {"mode": STICKY_25K_SOAK_MODE, "source": "node-4", "successor": "standby", "cell": "cell-4",
+                            "precise_worker_fault": True, "standby_leader_writes": True,
+                            "standby_preference_samples": {"before": {"ended_ns": begin - offset - 10}}}
+                primary, probe, bot = (Mock(poll=Mock(return_value=None)) for _ in range(3))
+                workers = {"node-4": fixture.Worker(primary, "source", "source-metrics"),
+                           "standby": fixture.Worker(Mock(), "target", "target-metrics")}
+                now = begin - 10
+                steps = []
+
+                def clock():
+                    return {"monotonic_ns": now - offset, "unix_ns": now}
+
+                def wait(at, *children, precise=False):
+                    nonlocal now
+                    self.assertTrue(precise)
+                    self.assertEqual(children, (bot, probe, primary))
+                    steps.append(at)
+                    now = at
+                    if at == boundary and scenario == 'late_dispatch':
+                        now += WORKER_FAULT_MAX_LAG_NS + 1
+                    if at == boundary and scenario == 'dead_source':
+                        primary.poll.return_value = 1
+
+                def member(*args):
+                    nonlocal now
+                    self.assertGreater(args[-1], 0)
+                    now += 30_000_000
+                    return {"incarnation": "standby"}
+
+                def metrics(*args, timeout):
+                    nonlocal now
+                    self.assertGreater(timeout, 0)
+                    now += 20_000_000
+                    return b'dwe_world_real_entities 3104\n'
+
+                def grant(path, _probe, _source, *, timeout, poll_seconds):
+                    nonlocal now
+                    self.assertEqual(path.name, 'fault-permit.json')
+                    self.assertEqual((path.parent / 'fault-request').read_text(), nonce + '\n')
+                    self.assertGreater(timeout, 0)
+                    self.assertLessEqual(poll_seconds, .025)
+                    issued = now - offset + 5
+                    if scenario == 'stale':
+                        issued = boundary - offset - WORKER_FAULT_PREPARE_NS - 1
+                    now = boundary if scenario == 'late_permit' else boundary - 110_000_000
+                    return {"nonce": nonce, "permit_monotonic_ns": issued}
+
+                timer = SimpleNamespace(time_ns=lambda: now, monotonic_ns=lambda: now - offset)
+                with (patch.object(fixture, 'time', timer), patch.object(fixture, 'clock_pair', side_effect=clock),
+                      patch.object(fixture, 'wait_for_load_time', side_effect=wait),
+                      patch.object(fixture, 'preflight', side_effect=member),
+                      patch.object(fixture.capacity, 'fetch_worker_metrics', side_effect=metrics),
+                      patch.object(fixture, 'read_nonce', side_effect=grant) as receive):
+                    arguments = (output, operator, workers, {}, bot, probe, {"nonce": nonce}, boundary, 2500)
+                    if scenario == 'success':
+                        actual = fixture.prepare_worker_fault(*arguments)
+                    else:
+                        with self.assertRaisesRegex(ValueError, "precise Worker fault|does not cover"):
+                            fixture.prepare_worker_fault(*arguments)
+                    primary.kill.assert_not_called()
+                    self.assertEqual(receive.call_count, 1)
+                self.assertEqual(steps[0], begin)
+                if scenario != 'success':
+                    continue
+                self.assertEqual(steps, [begin, boundary])
+                self.assertEqual(actual, boundary - offset)
+                observed = operator['worker_fault_timing']
+                permit = {'permit_monotonic_ns': observed['requested_monotonic_ns'] + 5}
+                observed['signal_returned'] = {'unix_ns': boundary + 10, 'monotonic_ns': actual + 10}
+                evidence = {'offset_samples_ns': [offset], 'fault_started_ns': actual, 'fault_completed_ns': actual + 15}
+                leader = {'recovered_monotonic_ns': begin - offset - 20}
+                verified = verify.verify_precise_worker_fault(operator, permit, evidence, [start, boundary], leader)
+                self.assertEqual(verified['kill_lag_ns'], 0)
+                self.assertEqual(verified['kill_lag_upper_bound_ns'], 10)
+                self.assertLessEqual(verified['permit_age_ns'], WORKER_FAULT_PREPARE_NS)
+                observed['signal_returned']['monotonic_ns'] = actual + 16
+                with self.assertRaisesRegex(ValueError, "does not match the loaded clocks"):
+                    verify.verify_precise_worker_fault(operator, permit, evidence, [start, boundary], leader)
+                observed['signal_returned']['monotonic_ns'] = actual + 10
+                observed['prekill']['unix_ns'] -= 1
+                with self.assertRaisesRegex(ValueError, "scheduled bounds"):
+                    verify.verify_precise_worker_fault(operator, permit, evidence, [start, boundary], leader)
 
     def test_soak_compaction_replays_every_embedded_etcd_launch_and_retention(self):
         with TemporaryDirectory() as temp, ExitStack() as services:

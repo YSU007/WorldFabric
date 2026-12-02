@@ -16,6 +16,10 @@ STICKY_10K_MODE = "sticky-cross-10k"
 STICKY_25K_MODE = "sticky-cross-25k"
 STICKY_25K_SOAK_MODE = "sticky-cross-25k-soak"
 SOAK_COMPACTION_LIMIT_FLAG = "--etcd-compaction-batch-limit"
+PRECISE_WORKER_FAULT_FLAG = "--precise-worker-fault"
+WORKER_FAULT_PREPARE_NS = 750_000_000
+WORKER_FAULT_MAX_LAG_NS = 50_000_000
+WORKER_FAULT_TIME_PAIRS = ("preparation_started", "permit_received", "prekill")
 STRICT_OFFER_MODES = frozenset((STICKY_10K_MODE, STICKY_25K_MODE, STICKY_25K_SOAK_MODE))
 
 
@@ -23,6 +27,24 @@ def soak_compaction_tuning(mode, batch_limit, *, guarded_motion_v2):
     if batch_limit is not None and (mode != STICKY_25K_SOAK_MODE or not guarded_motion_v2):
         raise ValueError(f"{SOAK_COMPACTION_LIMIT_FLAG} requires {STICKY_25K_SOAK_MODE} and --guarded-motion-v2")
     return etcd_compaction.tuning(batch_limit=batch_limit)
+
+
+def validate_precise_fault_mode(mode, enabled, *, mmo_round_recovery):
+    if enabled and (mode != STICKY_25K_SOAK_MODE or not mmo_round_recovery):
+        raise ValueError(f"{PRECISE_WORKER_FAULT_FLAG} requires {STICKY_25K_SOAK_MODE} and --mmo-round-recovery")
+
+
+def validate_precise_fault_timing(observation, scheduled, permit):
+    prepare, received, prekill = (observation[key] for key in WORKER_FAULT_TIME_PAIRS)
+    if (observation["scheduled_unix_ns"] != scheduled
+            or not scheduled - WORKER_FAULT_PREPARE_NS <= prepare["unix_ns"] <= received["unix_ns"] < scheduled
+            or not scheduled <= prekill["unix_ns"] <= scheduled + WORKER_FAULT_MAX_LAG_NS):
+        raise ValueError("precise Worker fault preparation or SIGKILL missed its scheduled bounds")
+    if (not prepare["monotonic_ns"] <= observation["standby_checked_monotonic_ns"]
+            <= observation["source_metrics_read_monotonic_ns"] <= observation["requested_monotonic_ns"]
+            <= permit <= received["monotonic_ns"] <= prekill["monotonic_ns"]
+            or prekill["monotonic_ns"] - permit > WORKER_FAULT_PREPARE_NS):
+        raise ValueError("precise Worker fault did not use a fresh permit following live preparation")
 
 
 @dataclass(frozen=True)

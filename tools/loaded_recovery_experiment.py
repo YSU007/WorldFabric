@@ -15,8 +15,8 @@ import uuid
 import etcd_compaction
 import wal_media_experiment
 from loaded_recovery_modes import (
-    MODES, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES,
-    soak_compaction_tuning,
+    MODES, PRECISE_WORKER_FAULT_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_SOAK_MODE, STICKY_MODES,
+    STRICT_OFFER_MODES, soak_compaction_tuning, validate_precise_fault_mode,
 )
 from wal_media_experiment import BACKEND, BTRFS_NOCOW_TREATMENT, PYTHON, WAL, check, stage_fixture
 
@@ -71,8 +71,9 @@ def cleanup(token, volumes, evidence):
 
 def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
              mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False,
-             compaction_batch_limit=None):
+             compaction_batch_limit=None, precise_worker_fault=False):
     compaction = soak_compaction_tuning(mode, compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
+    validate_precise_fault_mode(mode, precise_worker_fault, mmo_round_recovery=mmo_round_recovery)
     if mode == STICKY_25K_SOAK_MODE and not mmo_round_recovery:
         raise ValueError("the soak mode requires --mmo-round-recovery")
     if sticky_motion_pages and mode not in STICKY_MODES:
@@ -117,6 +118,8 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
     if standby_leader_writes:
         argv.append("--standby-leader-writes")
     argv.extend(etcd_compaction.capacity_args(compaction))
+    if precise_worker_fault:
+        argv.append(PRECISE_WORKER_FAULT_FLAG)
     (evidence / "command.json").write_text(json.dumps(argv, indent=2) + "\n")
     try:
         for name in volumes:
@@ -159,10 +162,13 @@ def main():
     parser.add_argument("--standby-leader-writes", action="store_true",
                         help="prefer the current etcd Leader for standby Worker write transactions")
     parser.add_argument(SOAK_COMPACTION_LIMIT_FLAG, type=int, help="bound native etcd compaction batches in the 600s soak")
+    parser.add_argument(PRECISE_WORKER_FAULT_FLAG, action="store_true",
+                        help="prepare the Worker fault before its original 600s soak slot boundary")
     args = parser.parse_args()
     try:
         compaction = soak_compaction_tuning(args.mode, args.etcd_compaction_batch_limit,
                                             guarded_motion_v2=args.guarded_motion_v2)
+        validate_precise_fault_mode(args.mode, args.precise_worker_fault, mmo_round_recovery=args.mmo_round_recovery)
     except ValueError as err:
         parser.error(str(err))
     if args.standby_leader_writes and not args.leader_first:
@@ -205,7 +211,7 @@ def main():
                             "remote_acceptance.py", "verify_loaded_recovery.py", "verify_gateway_recovery.py")
         if args.mode in STRICT_OFFER_MODES:
             measured_scripts += ("loaded_recovery_cadence.py",)
-        if compaction:
+        if compaction or args.precise_worker_fault:
             measured_scripts += ("capacity.py",)
         if etcdctl is not None:
             copied = fixture / "bin/etcdctl"
@@ -225,7 +231,7 @@ def main():
                         guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
                         mmo_round_recovery=args.mmo_round_recovery, btrfs_nocow=args.btrfs_nocow,
                         etcd_native_kv=args.etcd_native_kv, standby_leader_writes=args.standby_leader_writes,
-                        compaction_batch_limit=args.etcd_compaction_batch_limit)
+                        compaction_batch_limit=args.etcd_compaction_batch_limit, precise_worker_fault=args.precise_worker_fault)
 
 
 if __name__ == "__main__":

@@ -47,6 +47,8 @@ type Config struct {
 	BalancedCrossing bool
 	// MMORoundRecovery enables bounded replay in independently paced mesh MMO rounds.
 	MMORoundRecovery bool
+	// GuardedInputHTTPTrace captures transport timing for direct guarded input HTTP calls during mesh MMO rounds.
+	GuardedInputHTTPTrace bool
 	// MMOSetupSpawnBatch batches only stationary NPC creation after serial player joins.
 	MMOSetupSpawnBatch bool
 	// MMOEstablishedAOI primes the existing supplier cursor after the setup projection barrier.
@@ -86,6 +88,9 @@ func (c Config) prepare() (runConfig, error) {
 	}
 	if p.MMORoundRecovery && (p.Scenario != "mmo" || p.MeshPath == "" || p.Duration <= 0 || p.RoundInterval <= 0) {
 		return p, fmt.Errorf("mmo-round-recovery requires fixed-duration mesh MMO with an explicit round interval")
+	}
+	if p.GuardedInputHTTPTrace && (p.Scenario != "mmo" || p.MeshPath == "") {
+		return p, fmt.Errorf("guarded-input-http-trace requires mesh MMO")
 	}
 	if p.SLGChunkCoverage && p.Scenario != "slg" {
 		return p, fmt.Errorf("slg-chunk-coverage requires the slg scenario")

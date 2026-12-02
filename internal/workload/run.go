@@ -64,6 +64,7 @@ type Report struct {
 	Workload                  Phase             `json:"workload"`
 	Runtime                   RuntimeMetrics    `json:"runtime"`
 	HTTP                      *HTTPMetrics      `json:"http,omitempty"`
+	GuardedInputHTTP          *GuardedInputHTTP `json:"guarded_input_http,omitempty"`
 	CadenceLagNS              *Percentiles      `json:"cadence_lag_ns,omitempty"`
 	VisibleItems              uint64            `json:"visible_items"`
 	Arrivals                  int               `json:"arrivals"`
@@ -129,16 +130,17 @@ type RoundOverrun struct {
 const maxReportedRoundOverruns = 64
 
 type environment struct {
-	config   runConfig
-	runtime  profile.PlanRuntime
-	space    *world.Space
-	origin   time.Time
-	random   *rand.Rand
-	network  *countedHTTP
-	report   *Report
-	setup    measurements
-	work     measurements
-	moverIDs []foundation.EntityID
+	config    runConfig
+	runtime   profile.PlanRuntime
+	space     *world.Space
+	origin    time.Time
+	random    *rand.Rand
+	network   *countedHTTP
+	guardHTTP *guardedHTTPTransport
+	report    *Report
+	setup     measurements
+	work      measurements
+	moverIDs  []foundation.EntityID
 }
 
 type scenario interface {
@@ -224,7 +226,13 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 			return report, fmt.Errorf("signal workload start: %w", err)
 		}
 	}
+	if env.guardHTTP != nil {
+		env.guardHTTP.active.Store(true)
+	}
 	lag, elapsed := runRounds(ctx, config, start, target.step, &report)
+	if env.guardHTTP != nil {
+		report.GuardedInputHTTP = env.guardHTTP.finish()
+	}
 	report.WorkloadEndedUnixNS = start.Add(elapsed).UnixNano()
 	if meshRuntime != nil {
 		report.GuardedBackupAcks = meshRuntime.GuardedBackupAcknowledgements() - initialGuardedBackupAcks
@@ -375,6 +383,10 @@ func (e *environment) open(ctx context.Context) (scenario, error) {
 	} else {
 		client := mesh.NewHTTPClient()
 		e.network = &countedHTTP{transport: client.Transport}
+		if p.GuardedInputHTTPTrace {
+			e.guardHTTP = newGuardedHTTPTransport(client.Transport, p.Worlds, p.mesh.GuardedInputEndpoints)
+			e.network.transport = e.guardHTTP
+		}
 		client.Transport = e.network
 		discovery, err := measure(&e.setup, "discover", func() (mesh.Discovery, error) { return discover(ctx, p, client) })
 		if err != nil {

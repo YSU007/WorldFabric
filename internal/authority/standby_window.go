@@ -11,8 +11,10 @@ import (
 )
 
 const (
-	standbyWindowPages       = 4
-	standbyCheckpointWindows = 8
+	standbyWindowPages = 6
+	// Keep the number of source markers between durable checkpoints
+	// independent of the number of concurrent transactions.
+	standbyCheckpointMarkers = 1152
 	standbyWindowBatchSize   = 36
 	standbyWindowMarkerLimit = standbyWindowPages * standbyWindowBatchSize
 	standbyWindowOperations  = 120
@@ -32,7 +34,7 @@ func (s *Store) scanStandbyWindow(ctx context.Context, live topologySnapshot, me
 	// The fenced source scope can only shrink. Read one bounded marker set
 	// and refresh physical record proofs as each window is staged.
 	markers, more, err := authoritykv.ReadPage(ctx, s.kv, s.workPrefix(recovery.Failed),
-		recovery.After, standbyWindowMarkerLimit*standbyCheckpointWindows)
+		recovery.After, standbyCheckpointMarkers)
 	timing.markers += time.Since(start)
 	timing.markerReads++
 	if err != nil {

@@ -171,6 +171,12 @@ func (w *MotionWriter) guardedVelocityWrites(base *tickBase, input MotionVelocit
 func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records []Record, inputs []MotionVelocityInput, now time.Time, step time.Duration,
 	remember func(foundation.EntityID, MotionVelocityProof),
 ) (updated []Record, committed bool, err error) {
+	return w.tryCommitPageGuardedInputs(ctx, records, inputs, nil, now, step, remember)
+}
+
+func (w *MotionWriter) tryCommitPageGuardedInputs(ctx context.Context, records []Record, inputs []MotionVelocityInput,
+	joined *fusedColdMotion, now time.Time, step time.Duration, remember func(foundation.EntityID, MotionVelocityProof),
+) (updated []Record, committed bool, err error) {
 	backend := w.store.motionPages
 	if backend == nil || backend.baseGuardPrefix == "" || len(records) == 0 || len(inputs) > backend.guardedVelocityLimit() {
 		return nil, false, nil
@@ -334,6 +340,33 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 			pages[key] = page // Keep the acknowledged tail's exact slice length.
 		}
 	}
+	var coldPlan preparedColdVelocity
+	var coldProof *coldVelocityGuardRebase
+	if joined != nil {
+		coldPlan, coldProof, err = w.prepareFusedColdMotion(ctx, joined)
+		if err != nil {
+			if ctx.Err() != nil || errors.Is(err, authoritykv.ErrClusterChanged) {
+				return nil, false, err
+			}
+			// Cold preparation is read-only. Preserve the original path.
+			return nil, false, nil
+		}
+		if len(coldPlan.rows) == 0 {
+			return nil, false, nil
+		}
+		for _, row := range coldPlan.rows {
+			key := backend.pageKey(w.member.Node, row.Authority.Entity)
+			witness := joined.pages[key]
+			page, exists := pages[key]
+			if !exists {
+				page.motionPageValue = motionPageValue{check: witness.page, baseGuard: witness.guard}
+			} else if page.check != witness.page || page.baseGuard != witness.guard {
+				return nil, false, nil
+			}
+			page.baseChanged = true
+			pages[key] = page
+		}
+	}
 	for key, page := range pages {
 		if page.moved {
 			data, err := backend.encodePage(page.page)
@@ -346,7 +379,12 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 			writes = append(writes, authoritykv.Write{Key: page.baseGuard.Key, Data: []byte{1}})
 		}
 	}
-	revision, err := w.commitCompactTransactionForCluster(ctx, checks, writes, w.rosterAck, w.coldStops.clusterFor(pages))
+	var revision int64
+	if joined != nil {
+		revision, err = w.commitFusedColdMotion(ctx, checks, writes, coldPlan, coldProof)
+	} else {
+		revision, err = w.commitCompactTransactionForCluster(ctx, checks, writes, w.rosterAck, w.coldStops.clusterFor(pages))
+	}
 	if err != nil {
 		if !errors.Is(err, authoritykv.ErrResultUnknown) &&
 			(errors.Is(err, ErrConflict) || errors.Is(err, ErrMotionLimit)) {
@@ -367,10 +405,22 @@ func (w *MotionWriter) TryCommitPageGuardedInputs(ctx context.Context, records [
 	if prunedRows != 0 {
 		w.overlayPrunes(prunedRows, prunedBytes)
 	}
-	if len(baseWrites) != 0 {
-		if keepStops {
-			w.rosterAck.confirmGuardedStopBases(revision, results, baseWrites)
+	if keepStops {
+		w.rosterAck.confirmGuardedStopBases(revision, results, baseWrites)
+	}
+	if joined != nil {
+		all := append(slices.Clip(results), coldPlan.rows...)
+		for _, base := range coldProof.bases {
+			base.index += len(results)
+			baseWrites = append(baseWrites, base)
 		}
+		w.compactGuardSample.rebase(revision, all, baseWrites)
+		joined.rows = coldPlan.rows
+		for i, row := range joined.rows {
+			row.Revision = revision
+			joined.rows[i] = copyMotionRecord(row)
+		}
+	} else if len(baseWrites) != 0 {
 		w.compactGuardSample.rebase(revision, results, baseWrites)
 	}
 	for i, result := range results {

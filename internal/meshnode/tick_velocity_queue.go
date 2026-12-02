@@ -65,21 +65,25 @@ type tickVelocityCommit struct {
 // The Tick claims a bounded ordered slice of requests. An active request
 // retains its target until the Tick publishes or its scalar handler returns.
 type tickVelocityQueue struct {
-	limit        int
-	mu           sync.Mutex
-	pending      []*tickVelocityRequest
-	active       map[foundation.EntityID]*tickVelocityRequest
-	stopped      chan struct{}
-	closed       bool
-	queued       atomic.Uint64
-	applied      atomic.Uint64
-	fallback     atomic.Uint64
-	waitFallback atomic.Uint64
-	unknown      atomic.Uint64
-	coldAttempts atomic.Uint64
-	coldInputs   atomic.Uint64
-	cohortTicks  atomic.Uint64
-	age          tickVelocityAgeMetrics
+	limit          int
+	mu             sync.Mutex
+	pending        []*tickVelocityRequest
+	active         map[foundation.EntityID]*tickVelocityRequest
+	stopped        chan struct{}
+	closed         bool
+	queued         atomic.Uint64
+	applied        atomic.Uint64
+	fallback       atomic.Uint64
+	waitFallback   atomic.Uint64
+	unknown        atomic.Uint64
+	coldAttempts   atomic.Uint64
+	coldInputs     atomic.Uint64
+	cohortTicks    atomic.Uint64
+	fusedAttempted atomic.Uint64
+	fusedCommitted atomic.Uint64
+	fusedFallback  atomic.Uint64
+	fusedUnknown   atomic.Uint64
+	age            tickVelocityAgeMetrics
 }
 
 func newTickVelocityQueue(limit int) *tickVelocityQueue {

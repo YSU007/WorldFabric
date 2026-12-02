@@ -85,10 +85,12 @@ func TestVelocityCohortsFenceHotAndColdReceipts(t *testing.T) {
 		name            string
 		first, second   float64
 		loseAt, stamped int
+		fuse            bool
 	}{
 		{name: "hot", first: 1, second: 1},
 		{name: "cold", stamped: 2},
 		{name: "hot and cold", first: 1, stamped: 1},
+		{name: "fusion above single-transaction limit", first: 1, stamped: 1, fuse: true},
 		{name: "cold lost second ACK", stamped: 2, loseAt: 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -97,6 +99,7 @@ func TestVelocityCohortsFenceHotAndColdReceipts(t *testing.T) {
 			backend := &velocityCohortKV{prelockStore: prelockMemory{authoritykv.NewMemory()}}
 			n := newTickFixtureWithRoster(t, backend, true, true, true, true, true, true)
 			enableVelocityCohortFixture(t, n)
+			n.config.StickyMotionFuseColdVelocity = tc.fuse
 			type placement struct {
 				velocity float64
 				request  *tickVelocityRequest
@@ -133,6 +136,9 @@ func TestVelocityCohortsFenceHotAndColdReceipts(t *testing.T) {
 			if (err != nil) != (tc.loseAt != 0) || errors.Is(err, authoritykv.ErrResultUnknown) != (tc.loseAt != 0) ||
 				len(backend.batches) != 2 || len(n.tickVelocity.pending) != 3 {
 				t.Fatalf("cohorts did not partition a Tick: batches=%d pending=%d err=%v", len(backend.batches), len(n.tickVelocity.pending), err)
+			}
+			if tc.fuse && (n.tickVelocity.fusedAttempted.Load() != 1 || n.tickVelocity.fusedFallback.Load() != 1 || n.tickVelocity.fusedCommitted.Load() != 0) {
+				t.Fatal("single-transaction limit bypassed or rejected the original two cohorts")
 			}
 			committed, ticks := uint64(mesh.CohortTickVelocityLimit), uint64(1)
 			if tc.loseAt != 0 {

@@ -43,7 +43,7 @@ type coldVelocityGuardRebase struct {
 }
 
 func (s *motionPageStore) readColdVelocitySnapshot(ctx context.Context, actor mesh.Identity, addresses []string,
-	pages map[string]foundation.EntityID, roster *rosterWriteCursor, sample *compactGuardSample,
+	pages map[string]foundation.EntityID, roster *rosterWriteCursor, sample *compactGuardSample, allowUnidentified bool,
 ) ([]authoritykv.Value, *coldVelocityGuardRebase, error) {
 	identified, canIdentify := s.raw.(authoritykv.IdentifiedStore)
 	_, canConfirm := s.revisions.(authoritykv.ClusterRevisionStore)
@@ -66,6 +66,9 @@ func (s *motionPageStore) readColdVelocitySnapshot(ctx context.Context, actor me
 				return nil, nil, err
 			}
 		}
+	}
+	if !allowUnidentified {
+		return nil, nil, nil
 	}
 	values, err := s.readPagesAndKeys(ctx, addresses, pages, s.raw.GetMany)
 	return values, nil, err

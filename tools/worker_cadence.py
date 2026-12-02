@@ -59,6 +59,7 @@ TIMER_TARGET_FINALIZE_KINDS = ("requested", "confirmed", "unsupported", "unresol
 TICK_CATCHUP_OUTCOMES = ("retained", "skipped")
 COMPACT_GUARD_REUSE_KINDS = ("attempted_reads", "reused_rows", "miss_rows", "full_samples")
 MOTION_TICK_VELOCITY_OUTCOMES = ("queued", "committed", "fallback", "unknown")
+MOTION_COLD_FUSION_OUTCOMES = ("attempted", "committed", "fallback", "unknown")
 EVENT_PROJECTION_PATCH_KINDS = ("publications", "changes", "rebuilt_pages", "copied_rows")
 TIMER_TOPOLOGY_HINT_KINDS = ("attempted", "avoided_reads", "fallbacks", "confirmed")
 _OPTIONAL_HISTOGRAMS = {
@@ -121,6 +122,10 @@ _OPTIONAL_COUNTS = {
     "dwe_world_motion_tick_velocity_cohort_ticks_total": ("motion_tick_velocity_cohorts", "published_above_28"),
     "dwe_world_motion_cold_velocity_attempts_total": ("motion_cold_velocity", "attempts"),
     "dwe_world_motion_cold_velocity_inputs_total": ("motion_cold_velocity", "inputs"),
+    **{
+        f'dwe_world_motion_cold_fusion_total{{outcome="{outcome}"}}': ("motion_cold_fusion", outcome)
+        for outcome in MOTION_COLD_FUSION_OUTCOMES
+    },
     **{
         f'dwe_world_motion_page_guard_opt_total{{outcome="{outcome}"}}': ("motion_guard_batch_opt", outcome)
         for outcome in ("stops_committed", "inputs_released", "inputs_planned", "overlays_pruned")

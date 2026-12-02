@@ -521,7 +521,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 	}
 	var jobs []int
 	size := 0
-	var velocityCommits []tickVelocityCommit
+	var velocityCommits, coldCommits []tickVelocityCommit
 	if q != nil && integrate && (writer != nil || n.config.StickyMotionColdVelocityBatch) {
 		var acceptsCold func(authority.Record) bool
 		if n.config.StickyMotionColdVelocityBatch {
@@ -556,7 +556,8 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 		}
 		velocityQueueSampled = true
 	}
-	flush := func(count int) {
+	flushed := false
+	flush := func(count int, last bool) {
 		if count == 0 {
 			return
 		}
@@ -580,7 +581,23 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 		}
 		claimedVelocities = remaining
 		var handled bool
-		if len(selected) != 0 {
+		if n.config.StickyMotionFuseColdVelocity && !flushed && last && count == size && writer != nil {
+			result, consumed, err := n.tryFuseTickColdVelocity(motionCtx, writer, records, pending[:count], selected, coldVelocities, now)
+			if consumed {
+				handled = true
+				coldVelocities = nil
+				if err != nil {
+					failures = errors.Join(failures, err)
+				} else {
+					n.acknowledgeGuardedMotion(records, result.motion, indices[:count])
+					coldCommits = result.cold
+					velocityCommits = append(velocityCommits, result.warm...)
+					velocityCommits = append(velocityCommits, result.cold...)
+				}
+			}
+		}
+		flushed = true
+		if !handled && len(selected) != 0 {
 			updated, commits, err := n.commitTickVelocities(motionCtx, writer, pending[:count], selected, now)
 			switch {
 			case err != nil:
@@ -652,7 +669,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 							}
 						}
 					}
-					flush(count)
+					flush(count, false)
 				}
 				pending[size], indices[size] = record, i
 				size++
@@ -678,11 +695,10 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 		if err := ctx.Err(); err != nil {
 			return abortMotion(err)
 		}
-		flush(size)
+		flush(size, true)
 	}
 	// Motion batches and slow jobs touch only the classified complement.
 	// Carry exact cold-start replacements through publication and load sampling.
-	var coldCommits []tickVelocityCommit
 	if len(coldVelocities) != 0 {
 		if err := ctx.Err(); err != nil {
 			return abortMotion(err)

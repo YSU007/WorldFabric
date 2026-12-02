@@ -81,6 +81,22 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertEqual(config["sticky_motion_tick_velocity_limit"], 28)
         self.assertIs(capacity.motion_page_report(settings, config)["sticky_motion_tick_velocity_cohorts"], True)
 
+    def test_cold_velocity_fusion_leaves_the_formal_offer_unchanged(self):
+        offer = ("--profiles", "mmo", "--workers", "16", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-wide-pages", "--mmo-large-page-guard-batch", "--mmo-guarded-stop-batch",
+                 "--mmo-cold-velocity-batch", "--mmo-cold-guard-rebase", "--mmo-ack-roster-stamp",
+                 "--mmo-roster-stamp", "--mmo-tick-velocity-limit", "28", "--mmo-tick-velocity-cohorts")
+        control = self.plan(*offer)["mmo-20hz-16"]["argv"]
+        treatment = self.plan(*offer, "--mmo-fuse-cold-velocity")["mmo-20hz-16"]["argv"]
+        flag = "--sticky-motion-fuse-cold-velocity"
+        self.assertEqual(treatment.count(flag), 1)
+        self.assertEqual([item for item in treatment if item != flag], control)
+        settings = argparse.Namespace(world_size=4096, chunk_size=16, tick_hz=20, compare_motion_pages=True,
+                                      sticky_motion_fuse_cold_velocity=True)
+        config = capacity.mesh_config(16, "mmo", settings)
+        self.assertIs(config["sticky_motion_fuse_cold_velocity"], True)
+        self.assertIs(capacity.motion_page_report(settings, config)["sticky_motion_fuse_cold_velocity"], True)
+
     def test_million_mmo_supplier_snapshot_changes_only_the_transport_offer(self):
         offer = ("--profiles", "mmo", "slg", "--workers", "8", "--mmo-entities", "1000000",
                  "--mmo-movers", "10000", "--mmo-observers", "10000", "--mmo-work-cache-rows", "131072")

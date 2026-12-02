@@ -133,20 +133,23 @@ func TestNativeColdGuardRebaseThreeVoters(t *testing.T) {
 
 type nativeColdGuardTrace struct {
 	http.RoundTripper
-	needle       []byte
-	bases        [][]byte
-	lose         bool
-	attempts     int
-	baseReads    int
-	readRequests int
-	revision     int64
-	endpoint     string
+	needle        []byte
+	bases         [][]byte
+	lose          bool
+	attempts      int
+	baseReads     int
+	readRequests  int
+	writeRequests int
+	writeBytes    int
+	beforeWrite   func()
+	revision      int64
+	endpoint      string
 }
 
 func (t *nativeColdGuardTrace) monitor(key string, lose bool) {
 	t.needle = nativeColdGuardKey(key)
 	t.lose, t.attempts, t.revision, t.endpoint = lose, 0, 0, ""
-	t.readRequests = 0
+	t.readRequests, t.writeRequests, t.writeBytes = 0, 0, 0
 }
 
 func nativeColdGuardKey(key string) []byte {
@@ -168,7 +171,10 @@ func (t *nativeColdGuardTrace) RoundTrip(request *http.Request) (*http.Response,
 	request = request.Clone(request.Context())
 	request.Body = io.NopCloser(bytes.NewReader(data))
 	writing := bytes.Contains(data, []byte(`"request_put":`))
-	if !writing {
+	if writing {
+		t.writeRequests++
+		t.writeBytes += len(data)
+	} else {
 		t.readRequests++
 	}
 	if !writing && slices.ContainsFunc(t.bases, func(key []byte) bool { return bytes.Contains(data, key) }) {
@@ -177,6 +183,11 @@ func (t *nativeColdGuardTrace) RoundTrip(request *http.Request) (*http.Response,
 	watched := writing && bytes.Contains(data, t.needle)
 	if watched {
 		t.attempts++
+		if t.beforeWrite != nil {
+			beforeWrite := t.beforeWrite
+			t.beforeWrite = nil
+			beforeWrite()
+		}
 	}
 	response, err := t.RoundTripper.RoundTrip(request)
 	if err != nil || !watched || !t.lose || response.StatusCode != http.StatusOK {

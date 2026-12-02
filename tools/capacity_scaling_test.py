@@ -68,6 +68,19 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertTrue(capacity.mesh_config(8, "mmo", config)["replica_supplier_snapshot"])
         self.assertNotIn("replica_supplier_snapshot", capacity.mesh_config(8, "slg", config))
 
+    def test_retained_supplier_delta_offer_and_evidence(self):
+        offer = ("--profiles", "mmo", "slg", "--workers", "8", "--mmo-supplier-snapshot")
+        before = self.plan(*offer)
+        after = self.plan(*offer, "--mmo-supplier-snapshot-delta")
+        flag = "--replica-supplier-snapshot-delta"
+        self.assertEqual([arg for arg in after["mmo-20hz-8"]["argv"] if arg != flag], before["mmo-20hz-8"]["argv"])
+        self.assertEqual(after["slg-20hz-8"], before["slg-20hz-8"])
+        run = {"supplier_delta": {"frames": 16, "changes": 3, "resets": 8, "fallback_snapshots": 1}}
+        self.assertTrue(capacity.verified_supplier_delta(run, 8, 4))
+        for key, value in (("frames", 0), ("changes", 0), ("resets", 7), ("fallback_snapshots", 0)):
+            self.assertFalse(capacity.verified_supplier_delta(
+                {"supplier_delta": {**run["supplier_delta"], key: value}}, 8, 4))
+
     def test_compaction_batch_is_the_only_change_to_the_large_fixed_offer(self):
         offer = ("--profiles", "mmo", "--workers", "8", "--mmo-entities", "100000",
                  "--mmo-movers", "5000", "--mmo-observers", "5000", "--mmo-seconds", "600",

@@ -24,6 +24,7 @@ var ErrUnavailable = profile.ErrUnavailable
 type Runtime struct {
 	supplierReads        atomic.Uint64
 	supplierSnapshot     bool
+	supplierDelta        *supplierDeltaState
 	worldBounds          foundation.Bounds
 	world                foundation.WorldID
 	space                foundation.SpaceID
@@ -85,9 +86,13 @@ func New(config mesh.Config, endpoints []string, client *http.Client) (*Runtime,
 			setupSpawnCells[assignment.Node] = assignment.Cell
 		}
 	}
+	var supplierDelta *supplierDeltaState
+	if config.ReplicaSupplierSnapshot && config.DurableStickyOwnership && config.ReplicaSupplierSnapshotDelta {
+		supplierDelta = &supplierDeltaState{gate: make(chan struct{}, 1)}
+	}
 	return &Runtime{
 		world: config.World, space: config.Space,
-		supplierSnapshot: config.ReplicaSupplierSnapshot && config.DurableStickyOwnership, worldBounds: config.Bounds,
+		supplierSnapshot: config.ReplicaSupplierSnapshot && config.DurableStickyOwnership, supplierDelta: supplierDelta, worldBounds: config.Bounds,
 		endpoints: ingress, guardedEndpoints: guardedEndpoints,
 		internal: config.Secret, clientKey: config.ClientToken, client: client,
 		ownerHints: make(ownerHintCache, hints), guardClient: &guardClient,

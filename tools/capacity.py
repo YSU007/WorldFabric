@@ -107,6 +107,15 @@ def is_standard_cross_10k(args):
             args.observers == args.movers == 1_000 and args.mmo_distribution == "cross-all")
 
 
+def verified_supplier_delta(report, workers, snapshots):
+    delta = report.get("supplier_delta")
+    keys = ("frames", "changes", "resets", "fallback_snapshots")
+    return (isinstance(delta, dict) and delta.keys() == set(keys) and
+            all(type(delta[key]) is int and delta[key] >= 0 for key in keys) and
+            delta["frames"] > 0 and delta["changes"] > 0 and delta["resets"] >= workers and
+            delta["frames"] + delta["resets"] == workers * (snapshots - delta["fallback_snapshots"]))
+
+
 def is_fixed_walk_100k_batch_trial(args):
     return (args.scenarios == ["mmo"] and args.workers == [8] and args.etcd_members == 3 and
             args.entities == 100_000 and args.observers == args.movers == 5_000 and args.mmo_distribution == "walk" and
@@ -273,6 +282,8 @@ def mesh_config(count, scenario, args):
     if scenario == "mmo":
         if getattr(args, "replica_supplier_snapshot", False):
             config["replica_supplier_snapshot"] = True
+            if getattr(args, "replica_supplier_snapshot_delta", False):
+                config["replica_supplier_snapshot_delta"] = True
         if getattr(args, "worker_tick_catchup", False):
             config["worker_tick_catchup"] = True
         if getattr(args, "sticky_motion_pages", False):
@@ -593,6 +604,8 @@ def run_case(args, scenario, workers, binaries):
                     report["sticky_motion_marker_prefetch"] = True
                 if settings.get("replica_supplier_snapshot"):
                     report["replica_supplier_snapshot"] = True
+                if settings.get("replica_supplier_snapshot_delta"):
+                    report["replica_supplier_snapshot_delta"] = True
                 report["replica_spatial_index"] = settings.get("replica_spatial_index", False)
                 report.update(motion_page_report(args, settings))
                 (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n")
@@ -625,6 +638,8 @@ def run_case(args, scenario, workers, binaries):
             snapshots = report.get("supplier_snapshots")
             if type(snapshots) is not int or snapshots <= 0 or snapshots != report.get("rounds_completed"):
                 raise RuntimeError(f"supplier snapshots did not cover every completed round, see {dest / 'report.json'}")
+            if settings.get("replica_supplier_snapshot_delta") and not verified_supplier_delta(report, workers, snapshots):
+                raise RuntimeError(f"verified supplier deltas did not match the retained offer, see {dest / 'report.json'}")
         if gate_failures:
             raise RuntimeError(f"Worker Tick gate failed ({', '.join(gate_failures)}), see {dest / 'worker-cadence.json'}")
         if profile_issue:
@@ -659,6 +674,8 @@ def main():
     parser.add_argument("--batch-aoi", action="store_true", help="share one AOI snapshot per round")
     parser.add_argument("--replica-supplier-snapshot", action="store_true",
                         help="read MMO world snapshots from the explicitly configured authority suppliers")
+    parser.add_argument("--replica-supplier-snapshot-delta", action="store_true",
+                        help="retain bounded per-supplier baselines for full-world MMO observations")
     parser.add_argument("--replica-spatial-index", action="store_true",
                         help="index Mesh Worker replica candidates for selective reads and resets")
     parser.add_argument("--slg-focused-cameras", action="store_true",
@@ -825,6 +842,8 @@ def main():
     if args.replica_supplier_snapshot and ("mmo" not in args.scenarios or not args.batch_aoi or
                                            not args.durable_sticky_ownership or args.observers <= 0):
         parser.error("--replica-supplier-snapshot requires durable sticky MMO with batched observers")
+    if args.replica_supplier_snapshot_delta and not args.replica_supplier_snapshot:
+        parser.error("--replica-supplier-snapshot-delta requires --replica-supplier-snapshot")
     if args.durable_motion_ack_velocity and "mmo" not in args.scenarios:
         parser.error("--durable-motion-ack-velocity requires MMO with a durable authority store")
     if args.sticky_motion_marker_delta:

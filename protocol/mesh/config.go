@@ -141,6 +141,8 @@ type Config struct {
 	ReplicaQueryParallelism int `json:"replica_query_parallelism,omitempty"`
 	// ReplicaSupplierSnapshot enables full-world reads from explicitly configured sticky Workers.
 	ReplicaSupplierSnapshot bool `json:"replica_supplier_snapshot,omitempty"`
+	// ReplicaSupplierSnapshotDelta enables retained, fenced full-world supplier deltas.
+	ReplicaSupplierSnapshotDelta bool `json:"replica_supplier_snapshot_delta,omitempty"`
 
 	// BoundaryGhostMargin extends each durable Worker's replica interest outside its Cell.
 	BoundaryGhostMargin float64 `json:"boundary_ghost_margin,omitempty"`
@@ -607,6 +609,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.ReplicaSupplierSnapshot && (!c.DurableStickyOwnership || len(c.StoreEndpoints) == 0) {
 		return nil, errors.New("replica_supplier_snapshot requires durable sticky ownership")
+	}
+	if c.ReplicaSupplierSnapshotDelta && !c.ReplicaSupplierSnapshot {
+		return nil, errors.New("replica_supplier_snapshot_delta requires replica_supplier_snapshot")
 	}
 	if c.ReplicaQueryParallelism < 0 || c.ReplicaQueryParallelism > maxReplicaQueryParallelism {
 		return nil, fmt.Errorf("replica query parallelism must be between 1 and %d or zero", maxReplicaQueryParallelism)

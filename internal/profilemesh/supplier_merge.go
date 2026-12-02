@@ -31,6 +31,10 @@ func packSupplierRows(changes []mesh.ReplicaChange) []supplierRow {
 // winning input per subtree as a one-based supplier index. It retains no
 // per-row keys and bounds selection work by log2(MaxStickyAssignments).
 func mergeSupplierRows(ctx context.Context, runs [][]supplierRow) ([]entity.View, error) {
+	return mergeSupplierRuns(ctx, runs, true)
+}
+
+func mergeSupplierRuns(ctx context.Context, runs [][]supplierRow, consume bool) ([]entity.View, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -74,7 +78,9 @@ func mergeSupplierRows(ctx context.Context, runs [][]supplierRow) ([]entity.View
 		}
 		i := int(tree[1]) - 1
 		row := runs[i][0]
-		runs[i][0] = supplierRow{}
+		if consume {
+			runs[i][0] = supplierRow{}
+		}
 		runs[i] = runs[i][1:]
 		if row.view.ID != last {
 			views = append(views, row.view)

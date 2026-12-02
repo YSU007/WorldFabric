@@ -11,7 +11,7 @@ import subprocess
 import sys
 from uuid import uuid4
 
-from capacity import MAX_SETUP_SPAWN_ROWS, MAX_WORK_CACHE_ROWS
+from capacity import MAX_SETUP_SPAWN_ROWS, MAX_WORK_CACHE_ROWS, verified_supplier_delta
 import etcd_compaction
 
 
@@ -93,6 +93,8 @@ def make_plan(args, wal):
         first.append("--worker-tick-catchup")
     if args.mmo_supplier_snapshot:
         first.append("--replica-supplier-snapshot")
+    if args.mmo_supplier_snapshot_delta:
+        first.append("--replica-supplier-snapshot-delta")
     if args.mmo_leader_write:
         first.append("--etcd-leader-write-preference")
     if args.mmo_marker_watch:
@@ -306,7 +308,8 @@ def verify_arm(root, name, arm, build, verify, schedules):
             expected["work_cache_rows"] = chosen("--work-cache-rows")
         if "--sticky-motion-tick-velocity-limit" in argv:
             expected["sticky_motion_tick_velocity_limit"] = chosen("--sticky-motion-tick-velocity-limit")
-    options = ("replica_supplier_snapshot", "worker_tick_catchup", "durable_sticky_ownership", "etcd_leader_read_preference", "etcd_leader_write_preference",
+    options = ("replica_supplier_snapshot", "replica_supplier_snapshot_delta", "worker_tick_catchup",
+               "durable_sticky_ownership", "etcd_leader_read_preference", "etcd_leader_write_preference",
                "durable_motion_ack_velocity",
                "sticky_motion_marker_delta", "sticky_motion_marker_prefetch", "sticky_motion_marker_watch",
                "compare_motion_pages",
@@ -351,6 +354,9 @@ def verify_arm(root, name, arm, build, verify, schedules):
         snapshots = run.get("supplier_snapshots")
         if type(snapshots) is not int or snapshots != rounds:
             issues.append("complete supplier snapshot count differs from fixed-offer rounds")
+    if "--replica-supplier-snapshot-delta" in argv:
+        if not verified_supplier_delta(run, workers, rounds):
+            issues.append("verified supplier delta evidence differs from configured offer")
     if "--mmo-setup-spawn-batch" in argv:
         setup = run["setup"]
         revision = run.get("mmo_setup_projection_revision")
@@ -489,6 +495,7 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-large-page-guard-batch", action="store_true")
     parser.add_argument("--mmo-sparse-projection", action="store_true")
     parser.add_argument("--mmo-supplier-snapshot", action="store_true")
+    parser.add_argument("--mmo-supplier-snapshot-delta", action="store_true")
     parser.add_argument("--mmo-wide-pages", action="store_true")
     parser.add_argument("--mmo-sampled-page-guard-budget", action="store_true")
     parser.add_argument("--mmo-roster-stamp", action="store_true")
@@ -539,6 +546,8 @@ def main():
         parser.error("MMO requires valid entity, mover, observer, parallelism and setup counts")
     if args.mmo_setup_spawn_batch and ("mmo" not in args.profiles or args.mmo_entities <= max(args.mmo_movers, args.mmo_observers)):
         parser.error("--mmo-setup-spawn-batch requires an MMO arm with stationary NPCs")
+    if args.mmo_supplier_snapshot_delta and ("mmo" not in args.profiles or not args.mmo_supplier_snapshot):
+        parser.error("--mmo-supplier-snapshot-delta requires an MMO arm with --mmo-supplier-snapshot")
     if args.mmo_large_page_guard_batch and (args.mmo_motion_storage != "guarded-v2" or "mmo" not in args.profiles):
         parser.error("--mmo-large-page-guard-batch requires MMO with guarded-v2 motion storage")
     if args.mmo_worker_tick_catchup and "mmo" not in args.profiles:

@@ -20,6 +20,10 @@ Snapshot 携基线序列。可靠 Enter/Snapshot/Leave 与状态差量带单调�
 
 调用方以最多四路并行读取各供应者的 `/internal/v2/replica/page`。每个游标仍受 64 MiB、20 页及既有服务端预留限制。供应者在捕获前后校验 World、Space、启动时绑定的 ClusterID、拓扑和成员修订。读完后，调用方再经同一入口复核整个名册，未完成或证明变化则丢弃本轮结果。按 Epoch、公开版本及原 Cell 顺序消除重复，按 EntityID 返回。各 Worker 的公开投影仍独立采样，可见性授权仍由 Profile 执行。公开 `/v2/query/page` 的协议和聚合预算保持原样。
 
+Worker 和可信 Profile 可同时启用 `replica_supplier_snapshot_delta`。每次刷新继续读取名册并校验全部围栏。上一轮成功时保存每路完整基线及 Generation、Sequence。本轮精确名册相同时可提交同一 Generation 与 After。Worker 只为自身注册实例接受增量游标。复制历史缺页时返回完整重置。客户端验证 Base、Sequence、删除对象及 Epoch 和公开版本，确认最终名册后一次安装整组基线。某一路删除重复实体时，其他供应者的镜像仍参与原有去重规则。返回给调用者的公开组件使用独立复制。
+
+一个 Profile Runtime 最多保留一组基线，供所有供应者共享 1,048,576 行和 256 MiB 逻辑预算。预算计入行结构、组件元数据和数据长度。Go 进程内存另行测量。预算不足时重新获取整图并释放保留状态。间隔超过 15 秒后，请求完整重置。读取失败或名册变化会清除旧游标。使用 `tools/capacity.py --replica-supplier-snapshot --replica-supplier-snapshot-delta` 比较固定负载。报告分别记录经复核的增量帧、变更行、重置帧和整图回退次数。
+
 `tools/capacity_scaling.py --mmo-supplier-snapshot` 将该开关传给 MMO 工况。`supplier_snapshots` 来自 Bot 实际成功且完成名册复核的次数，严格验证要求每个计划时隙均使用此路径，原供给、时序和 Worker 门槛保持不变。
 
 ## SLG 候选采集

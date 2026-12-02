@@ -24,7 +24,7 @@ type SupplierSnapshotRequest struct {
 	Bounds foundation.Bounds  `json:"bounds"`
 }
 
-// SupplierSnapshotFence proves which authority may supply a complete reset.
+// SupplierSnapshotFence proves which authority may supply a full-world frame.
 type SupplierSnapshotFence struct {
 	World            foundation.WorldID `json:"world"`
 	Space            foundation.SpaceID `json:"space"`

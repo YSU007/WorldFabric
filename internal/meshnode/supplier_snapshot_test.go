@@ -19,6 +19,112 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
+func TestNativeSupplierDeltaReplaysAndFallsBackToGuardedReset(t *testing.T) {
+	endpoint := os.Getenv("DWE_TEST_ETCD")
+	if endpoint == "" {
+		t.Skip("set DWE_TEST_ETCD to isolated etcd voters")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	space, err := randomID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 16, Y: 16}}
+	config := mesh.Config{
+		World: "snapshot-delta-test", Space: foundation.SpaceID(space), Bounds: bounds,
+		Assignments:    []mesh.Assignment{{Cell: "a", Node: "a", Bounds: bounds}},
+		StoreEndpoints: strings.Split(endpoint, ","), DurableStickyOwnership: true,
+		ReplicaSupplierSnapshot: true, ReplicaSupplierSnapshotDelta: true,
+		Secret: "snapshot-internal", ClientToken: "snapshot-client", ChunkSize: 4, IndexSize: 2,
+		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 2, CacheLimit: 8, CacheMaxAge: time.Second,
+	}
+	server := httptest.NewUnstartedServer(http.NotFoundHandler())
+	defer server.Close()
+	node, err := New(ctx, config, "a", "http://"+server.Listener.Addr().String(), "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := node.Close(context.Background()); err != nil {
+			t.Error(err)
+		}
+	}()
+	top, err := node.currentTopology(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := node.hydrateTopology(ctx, top); err != nil {
+		t.Fatal(err)
+	}
+	server.Config.Handler = node.Handler()
+	server.Start()
+	var manifest mesh.SupplierSnapshot
+	request := mesh.SupplierSnapshotRequest{World: config.World, Space: config.Space, Bounds: bounds}
+	if err := mesh.Call(ctx, server.Client(), server.URL, mesh.SupplierSnapshotPath, config.Secret, request, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if len(manifest.Suppliers) != 1 {
+		t.Fatalf("expected one supplier: %+v", manifest)
+	}
+	supplier := manifest.Suppliers[0]
+	cursor := mesh.ReplicaPageRequest{
+		ReplicaRequest: mesh.ReplicaRequest{Bounds: bounds, TopologyVersion: manifest.TopologyVersion,
+			Generation: supplier.Incarnation, After: 1},
+		SupplierFence: &mesh.SupplierSnapshotFence{World: config.World, Space: config.Space, ClusterID: manifest.ClusterID,
+			TopologyRevision: manifest.TopologyRevision, MemberRevision: supplier.Revision},
+	}
+	assertRejected := func(token string, status int, code string) {
+		t.Helper()
+		if err := mesh.Call(ctx, server.Client(), server.URL, mesh.ReplicaPagePath, token, cursor, nil); !statusIs(err, status, code) {
+			t.Fatalf("invalid fenced delta request was not rejected: %v", err)
+		}
+	}
+	assertRejected(config.ClientToken, http.StatusUnauthorized, "unauthorized")
+	cursor.Generation = "wrong-incarnation"
+	assertRejected(config.Secret, http.StatusBadRequest, "invalid_page")
+	cursor.Generation = supplier.Incarnation
+	cursor.SupplierFence.MemberRevision++
+	assertRejected(config.Secret, http.StatusConflict, "page_stale")
+	runtime, err := profilemesh.New(config, []string{server.URL}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	region, err := interest.Rectangle(bounds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Publish only replica data to isolate the fenced transport and history.
+	publish := func(version foundation.Version) {
+		t.Helper()
+		replica := ghost.Replica{Owner: "a", Epoch: 1, View: entity.View{
+			ID: 1, Version: version, Kind: "npc", Position: foundation.Vec2{X: float64(version)},
+		}}
+		if err := node.feed.ApplyChanges([]mesh.ReplicaChange{{ID: 1, Replica: &replica}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(version foundation.Version) {
+		t.Helper()
+		views, err := runtime.QuerySnapshot(ctx, region)
+		if err != nil || len(views) != 1 || views[0].Version != version {
+			t.Fatalf("unexpected supplier version: %+v %v", views, err)
+		}
+	}
+	publish(1)
+	read(1)
+	publish(2)
+	read(2)
+	publish(3)
+	publish(4)
+	publish(5)
+	read(5)
+	if frames, changes, resets, fallbacks := runtime.SupplierDeltaStats(); frames != 1 || changes != 1 || resets != 2 || fallbacks != 0 {
+		t.Fatalf("expected one real delta and two fenced resets: %d/%d/%d/%d", frames, changes, resets, fallbacks)
+	}
+	t.Log("observed reset; replayed one public change; history gap returned a fenced reset")
+}
+
 func TestNativeSupplierSnapshotExceedsAggregateBudget(t *testing.T) {
 	endpoint := os.Getenv("DWE_TEST_ETCD")
 	if endpoint == "" {

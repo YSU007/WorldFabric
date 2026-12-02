@@ -17,6 +17,21 @@ const supplierSnapshotParallelism = 4
 var errSupplierSnapshotUnsupported = errors.New("supplier snapshot unavailable on the configured ingress")
 
 func (r *Runtime) querySupplierSnapshot(ctx context.Context, entry string, bounds foundation.Bounds) ([]entity.View, error) {
+	delta := r.supplierDelta
+	completed := false
+	if delta != nil {
+		select {
+		case delta.gate <- struct{}{}:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		defer func() {
+			if !completed {
+				delta.baseline = nil
+			}
+			<-delta.gate
+		}()
+	}
 	request := mesh.SupplierSnapshotRequest{World: r.world, Space: r.space, Bounds: bounds}
 	var manifest mesh.SupplierSnapshot
 	err := mesh.Call(ctx, r.guardClient, entry, mesh.SupplierSnapshotPath, r.internal, request, &manifest)
@@ -51,7 +66,17 @@ func (r *Runtime) querySupplierSnapshot(ctx context.Context, entry string, bound
 		cells[supplier.Cell] = struct{}{}
 	}
 
-	views, err := r.pullSupplierSnapshot(ctx, bounds, manifest)
+	var views []entity.View
+	var staged *supplierDeltaBaseline
+	if delta == nil {
+		views, err = r.pullSupplierSnapshot(ctx, bounds, manifest)
+	} else {
+		views, staged, err = r.pullSupplierDelta(ctx, bounds, manifest)
+		if errors.Is(err, errSupplierRetentionLimit) {
+			delta.baseline = nil
+			views, err = r.pullSupplierSnapshot(ctx, bounds, manifest)
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -59,17 +84,38 @@ func (r *Runtime) querySupplierSnapshot(ctx context.Context, entry string, bound
 	if err := mesh.Call(ctx, r.guardClient, entry, mesh.SupplierSnapshotPath, r.internal, request, &current); err != nil {
 		return nil, err
 	}
-	if current.ClusterID != manifest.ClusterID || current.TopologyVersion != manifest.TopologyVersion ||
-		current.TopologyRevision != manifest.TopologyRevision || !slices.Equal(current.Suppliers, manifest.Suppliers) {
+	if !sameSupplierManifest(current, manifest) {
 		return nil, &mesh.HTTPError{Status: http.StatusConflict, Code: "page_stale", Message: "observation suppliers changed"}
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	if delta != nil {
+		delta.publish(staged)
+	}
+	completed = true
 	return views, nil
 }
 
+func sameSupplierManifest(a, b mesh.SupplierSnapshot) bool {
+	return a.ClusterID == b.ClusterID && a.TopologyVersion == b.TopologyVersion &&
+		a.TopologyRevision == b.TopologyRevision && slices.Equal(a.Suppliers, b.Suppliers)
+}
+
 func (r *Runtime) pullSupplierSnapshot(ctx context.Context, bounds foundation.Bounds, manifest mesh.SupplierSnapshot) ([]entity.View, error) {
+	runs, err := pullSupplierRuns(ctx, len(manifest.Suppliers), func(ctx context.Context, i int) ([]supplierRow, error) {
+		frame, err := r.readSupplierFrame(ctx, bounds, manifest, manifest.Suppliers[i], nil)
+		return packSupplierRows(frame.Changes), err
+	}, nil)
+	if err != nil {
+		return nil, err
+	}
+	return mergeSupplierRows(ctx, runs)
+}
+
+func pullSupplierRuns[T any](ctx context.Context, count int, fetch func(context.Context, int) (T, error),
+	accept func(T) error,
+) ([]T, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	var workers sync.WaitGroup
 	defer func() {
@@ -77,10 +123,10 @@ func (r *Runtime) pullSupplierSnapshot(ctx context.Context, bounds foundation.Bo
 		workers.Wait()
 	}()
 	type supplierResult struct {
-		rows []supplierRow
-		err  error
+		run T
+		err error
 	}
-	results := make([]chan supplierResult, len(manifest.Suppliers))
+	results := make([]chan supplierResult, count)
 	parallel := min(supplierSnapshotParallelism, len(results))
 	launch := func(i int) {
 		result := make(chan supplierResult, 1)
@@ -88,14 +134,14 @@ func (r *Runtime) pullSupplierSnapshot(ctx context.Context, bounds foundation.Bo
 		workers.Add(1)
 		go func() {
 			defer workers.Done()
-			changes, err := r.readSupplier(ctx, bounds, manifest, manifest.Suppliers[i])
-			result <- supplierResult{packSupplierRows(changes), err}
+			run, err := fetch(ctx, i)
+			result <- supplierResult{run, err}
 		}()
 	}
 	for i := range parallel {
 		launch(i)
 	}
-	runs := make([][]supplierRow, len(results))
+	runs := make([]T, count)
 	for i := range results {
 		select {
 		case <-ctx.Done():
@@ -104,38 +150,48 @@ func (r *Runtime) pullSupplierSnapshot(ctx context.Context, bounds foundation.Bo
 			if result.err != nil {
 				return nil, result.err
 			}
+			if accept != nil {
+				if err := accept(result.run); err != nil {
+					return nil, err
+				}
+			}
 			if next := i + parallel; next < len(results) {
 				launch(next)
 			}
-			runs[i] = result.rows
+			runs[i] = result.run
 		}
 	}
-	return mergeSupplierRows(ctx, runs)
+	return runs, nil
 }
 
-func (r *Runtime) readSupplier(ctx context.Context, bounds foundation.Bounds, manifest mesh.SupplierSnapshot,
-	supplier mesh.SnapshotSupplier,
-) ([]mesh.ReplicaChange, error) {
+func (r *Runtime) readSupplierFrame(ctx context.Context, bounds foundation.Bounds, manifest mesh.SupplierSnapshot,
+	supplier mesh.SnapshotSupplier, prior *supplierCachedRun,
+) (mesh.ReplicaFrame, error) {
 	request := mesh.ReplicaPageRequest{
 		ReplicaRequest: mesh.ReplicaRequest{Bounds: bounds, TopologyVersion: manifest.TopologyVersion},
 		SupplierFence: &mesh.SupplierSnapshotFence{World: r.world, Space: r.space, ClusterID: manifest.ClusterID,
 			TopologyRevision: manifest.TopologyRevision, MemberRevision: supplier.Revision},
 	}
+	if prior != nil {
+		request.Generation, request.After = supplier.Incarnation, prior.sequence
+	}
 	page, err := mesh.ReadObservation[mesh.ReplicaChange](ctx, r.guardClient, supplier.Endpoint, mesh.ReplicaPagePath, r.internal, request)
 	if err != nil {
-		return nil, err
+		return mesh.ReplicaFrame{}, err
 	}
-	if page.TopologyVersion != manifest.TopologyVersion || page.Replica == nil || !page.Replica.Reset ||
-		page.Replica.Base != 0 || page.Replica.Generation != supplier.Incarnation {
-		return nil, mesh.ErrObservationLimits
+	version := page.Replica
+	if page.TopologyVersion != manifest.TopologyVersion || version == nil || version.Generation != supplier.Incarnation ||
+		(version.Reset && version.Base != 0) || (!version.Reset && prior == nil) {
+		return mesh.ReplicaFrame{}, mesh.ErrObservationLimits
 	}
 	var previous foundation.EntityID
 	for _, change := range page.Items {
-		if change.ID <= previous || change.Replica == nil || change.Replica.Owner != supplier.Cell ||
-			change.Replica.View.ID != change.ID || !change.Replica.Valid() || !bounds.Contains(change.Replica.View.Position) {
-			return nil, mesh.ErrObservationLimits
+		if change.ID <= previous || (change.Replica == nil && version.Reset) ||
+			(change.Replica != nil && (change.Replica.Owner != supplier.Cell || change.Replica.View.ID != change.ID ||
+				!change.Replica.Valid() || !bounds.Contains(change.Replica.View.Position))) {
+			return mesh.ReplicaFrame{}, mesh.ErrObservationLimits
 		}
 		previous = change.ID
 	}
-	return page.Items, nil
+	return mesh.ReplicaFrame{Generation: version.Generation, Base: version.Base, Sequence: version.Sequence, Reset: version.Reset, Changes: page.Items}, nil
 }

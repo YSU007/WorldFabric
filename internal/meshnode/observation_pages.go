@@ -325,9 +325,11 @@ func (n *Node) observationHandlers(mux *http.ServeMux) {
 		if !readRequest(w, r, n.config.Secret, &req) {
 			return
 		}
+		fencedCursor := req.Generation == "" && req.After == 0 ||
+			n.config.ReplicaSupplierSnapshotDelta && req.Generation == n.member.Incarnation
 		if (req.Cursor != "" && !req.ReplicaRequest.Empty()) || !req.ValidSelection() ||
 			(req.SupplierFence != nil && (req.PageCursor != (mesh.PageCursor{}) || !req.SupplierFence.Valid() ||
-				req.TopologyVersion == 0 || req.Generation != "" || req.After != 0 || req.GlobalKind != "" ||
+				req.TopologyVersion == 0 || !fencedCursor || req.GlobalKind != "" ||
 				len(req.Regions) != 0 || req.ChunkCoverage != nil)) {
 			writePageError(w, errBadPage)
 			return

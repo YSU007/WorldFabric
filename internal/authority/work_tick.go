@@ -3,6 +3,7 @@ package authority
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"distributed_world_engine/engine/foundation"
@@ -30,6 +31,7 @@ type WorkTickTopology struct {
 	compactReadFusion    bool
 	compactGuardReuse    bool
 	compactGuardRebase   bool
+	standbyColdReads     int
 	compactGuardSample   compactGuardSample
 	coldStops            *coldVelocityStopSample
 	rosterAck            *rosterWriteCursor
@@ -50,6 +52,7 @@ type WorkTickSampleStats struct {
 	CanonicalRequests                                                           int
 	CanonicalRequestedKeys                                                      int
 	CanonicalValues                                                             int
+	StandbyColdParallelBatches                                                  int
 	TimerRowsCached                                                             int
 	TimerRowsReused                                                             int
 	SettledRowsCached                                                           int
@@ -188,13 +191,25 @@ func (w *WorkIndex) ListForCompactMotionBaseHints(ctx context.Context, actor mes
 // ListForCompactMotionGuardReuse proves cached bases with current cohort
 // guards and obtains fresh pages, markers and controls in the same read.
 func (w *WorkIndex) ListForCompactMotionGuardReuse(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
-	return w.listForCompactMotionGuardReuse(ctx, actor, false, "", nil)
+	return w.listForCompactMotionGuardReuse(ctx, actor, false, "", nil, 0)
 }
 
 // ListForCompactMotionGuardReuseWithRebase also admits the resulting motion
 // writer to refresh its sampled base cache after a confirmed mixed commit.
 func (w *WorkIndex) ListForCompactMotionGuardReuseWithRebase(ctx context.Context, actor mesh.Identity) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
-	return w.listForCompactMotionGuardReuse(ctx, actor, true, "", nil)
+	return w.listForCompactMotionGuardReuse(ctx, actor, true, "", nil, 0)
+}
+
+// ListForStandbyColdMotionTick admits parallel exact reads only on a configured
+// successor's first cold guarded inventory. The final control read stays ordered.
+func (w *WorkIndex) ListForStandbyColdMotionTick(ctx context.Context, actor mesh.Identity, parallelism int) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
+	if parallelism < 2 || parallelism > 4 || w.store.motionPages == nil || !w.store.motionPages.wireV2 ||
+		w.store.stickyStandby == nil || !slices.ContainsFunc(w.store.stickyStandby.Standbys, func(standby mesh.Standby) bool {
+		return standby.Node == actor.Node
+	}) {
+		return WorkSnapshot{}, nil, WorkTickSampleStats{}, ErrWorkIndexBackend
+	}
+	return w.listForCompactMotionGuardReuse(ctx, actor, true, "", nil, parallelism)
 }
 
 // ListForCompactMotionWorkerTick can omit component bytes from stationary
@@ -214,18 +229,18 @@ func (w *WorkIndex) ListForCompactMotionWorkerTickInto(ctx context.Context, memb
 	if w.store.motionPages == nil || !w.store.motionPages.wireV2 || !validName(string(member.Cell)) || !validIdentity(memberIdentity(member)) {
 		return WorkSnapshot{}, nil, WorkTickSampleStats{}, ErrWorkIndexBackend
 	}
-	return w.listForCompactMotionGuardReuse(ctx, memberIdentity(member), rebase, member.Cell, scratch)
+	return w.listForCompactMotionGuardReuse(ctx, memberIdentity(member), rebase, member.Cell, scratch, 0)
 }
 
 func (w *WorkIndex) listForCompactMotionGuardReuse(ctx context.Context, actor mesh.Identity, rebase bool, scalarColdCell foundation.CellID,
-	scratch *WorkTickScratch,
+	scratch *WorkTickScratch, standbyColdReads int,
 ) (WorkSnapshot, *WorkTickTopology, WorkTickSampleStats, error) {
 	if w.store.motionPages == nil || w.store.motionPages.baseGuardPrefix == "" || !w.revisioned || w.timerRevisioned {
 		return WorkSnapshot{}, nil, WorkTickSampleStats{}, ErrWorkIndexBackend
 	}
 	return w.sampleWorkTickInto(ctx, &WorkTickTopology{store: w.store, actor: actor,
 		stickyMarkerDelta: true, compactBaseHints: true, compactGuardReuse: true, compactGuardRebase: rebase,
-		scalarColdCell: scalarColdCell}, true, scratch)
+		scalarColdCell: scalarColdCell, standbyColdReads: standbyColdReads}, true, scratch)
 }
 
 // ListForCompactMotionReadFusion combines the marker proof and the first

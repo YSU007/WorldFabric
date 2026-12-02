@@ -1097,3 +1097,45 @@ func TestStickyMotionPagesLeasedStandbyConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestStandbyColdReadParallelismConfig(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
+	c := Config{
+		World: "world", Space: "space", Bounds: bounds,
+		Assignments: []Assignment{{Cell: "cell", Node: "primary", Bounds: bounds}},
+		Standby:     []Standby{{Cell: "cell", Node: "spare", Zone: "zone-b"}},
+		Secret:      "peer", ClientToken: "client", ChunkSize: 16, IndexSize: 16,
+		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
+		MemberLeaseTTL: 3 * time.Second, DurableStickyOwnership: true,
+		ScopedWorkIndex: true, RevisionedWorkIndex: true, StickyMotionPages: true,
+		StickyMotionPageGuards: true, StickyMotionPageWireV2: true, StickyMotionMarkerDelta: true,
+		StickyMotionBaseHints: true, StickyMotionGuardReuse: true,
+		StickyMotionGuardReuseRebase: true, StickyMotionTickVelocity: true,
+	}
+	for _, parallelism := range []int{0, 2, 3, 4} {
+		c.StandbyColdReadParallelism = parallelism
+		if _, err := c.Layout(); err != nil {
+			t.Fatalf("valid parallelism %d: %v", parallelism, err)
+		}
+	}
+	for _, tc := range []struct {
+		name   string
+		change func(*Config)
+	}{
+		{"negative", func(c *Config) { c.StandbyColdReadParallelism = -1 }},
+		{"serial", func(c *Config) { c.StandbyColdReadParallelism = 1 }},
+		{"wide", func(c *Config) { c.StandbyColdReadParallelism = 5 }},
+		{"no standby", func(c *Config) { c.Standby = nil }},
+		{"legacy pages", func(c *Config) { c.StickyMotionPageWireV2 = false }},
+		{"no rebase", func(c *Config) { c.StickyMotionGuardReuseRebase = false }},
+		{"scalar cold", func(c *Config) { c.StickyMotionScalarColdInventory = true }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			config := c
+			tc.change(&config)
+			if _, err := config.Layout(); err == nil {
+				t.Fatal("accepted incompatible cold standby inventory")
+			}
+		})
+	}
+}

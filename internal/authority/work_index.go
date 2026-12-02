@@ -325,8 +325,8 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		stats.MarkerRows = markerCount
 		if err == nil {
 			defer func() {
-				// Canonical reads are serial, so their time can be
-				// subtracted without overlapping another store call.
+				// Canonical time measures consecutive read calls or
+				// entire parallel waves without counting overlaps twice.
 				stats.DecodeMerge += time.Since(markerDone) - stats.CanonicalRead
 			}()
 		}
@@ -454,6 +454,16 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 			return w.readStickyExact(ctx, identified, keys, revision)
 		}
 	}
+	var coldBatches int
+	if compactSticky && clusterID != 0 && old == nil && stickyBase == nil && tickTopology.standbyColdReads > 1 &&
+		len(exact) > 2*authoritykv.MaxReadBatch {
+		// No old base hints apply. Each earlier batch reads the full physical
+		// rows; the remaining final batch still captures member and topology.
+		exact, coldBatches, err = s.loadStandbyColdBatches(ctx, &result, exact, readExact, next, markers, node, tickTopology.standbyColdReads, stats)
+		if err != nil {
+			return WorkSnapshot{}, err
+		}
+	}
 	if s.motionPages != nil {
 		compact = make(map[string]motionRecordValue)
 		readPhysical := readExact
@@ -535,6 +545,19 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 	}
 	if clusterID != 0 {
 		tickTopology.stickyLineage = &w.stickyLineage
+	}
+	if coldBatches != 0 {
+		live, _, err := s.prepareMotionFromRead(ctx, tickTopology.actor, tickTopology.reads.get)
+		if err != nil {
+			return WorkSnapshot{}, err
+		}
+		if live.Revision > result.Revision {
+			return WorkSnapshot{}, ErrConflict
+		}
+		if err := ctx.Err(); err != nil {
+			return WorkSnapshot{}, err
+		}
+		stats.StandbyColdParallelBatches = coldBatches
 	}
 	if stats != nil && next != nil && next.timerProofs {
 		for _, i := range exact {
@@ -701,44 +724,54 @@ func (s *Store) loadWorkRows(ctx context.Context, result *WorkSnapshot, indices 
 		if err != nil {
 			return err
 		}
-		cursor := 0
-		for i, idx := range chunk {
-			id := result.Indexed[idx]
-			if cursor >= len(rows) || rows[cursor].Key != keys[i] {
-				// A changed read proves all keys exist, including those
-				// omitted because they still match a cached record.
-				if old == nil {
-					return ErrWorkIndexSchema
-				}
-				entry, _ := old.row(id)
-				result.Records[idx] = entry.clone()
-				next.remember(id, entry)
-				continue
-			}
-			value := rows[cursor]
-			cursor++
-			physical, compactRow := compact[value.Key]
-			record := physical.effective
-			if !compactRow {
-				record, err = decodeRecord(value)
-				if err != nil {
-					return err
-				}
-			}
-			if record.Authority.Entity != id || (old != nil && record.Revision <= old.revision) {
+		if err := s.admitWorkBatch(result, chunk, keys, rows, old, next, markers, node, forMotion, compact); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) admitWorkBatch(result *WorkSnapshot, chunk []int, keys []string, rows []authoritykv.Value, old, next *workCache,
+	markers workMarkerRevisions, node foundation.NodeID, forMotion bool, compact map[string]motionRecordValue,
+) error {
+	cursor := 0
+	for i, idx := range chunk {
+		id := result.Indexed[idx]
+		if cursor >= len(rows) || rows[cursor].Key != keys[i] {
+			// A changed read proves all keys exist, including those
+			// omitted because they still match a cached record.
+			if old == nil {
 				return ErrWorkIndexSchema
 			}
-			record = s.admitWorkRecord(record, value, next, markers, idx, node, forMotion)
-			if compactRow && record.tickBase != nil {
-				record.tickBase.physicalBase = physical.base
-				record.tickBase.compactPage = physical.page
-			}
-			delete(compact, value.Key)
-			result.Records[idx] = record
+			entry, _ := old.row(id)
+			result.Records[idx] = entry.clone()
+			next.remember(id, entry)
+			continue
 		}
-		if cursor != len(rows) {
+		value := rows[cursor]
+		cursor++
+		physical, compactRow := compact[value.Key]
+		record := physical.effective
+		if !compactRow {
+			var err error
+			record, err = decodeRecord(value)
+			if err != nil {
+				return err
+			}
+		}
+		if record.Authority.Entity != id || (old != nil && record.Revision <= old.revision) {
 			return ErrWorkIndexSchema
 		}
+		record = s.admitWorkRecord(record, value, next, markers, idx, node, forMotion)
+		if compactRow && record.tickBase != nil {
+			record.tickBase.physicalBase = physical.base
+			record.tickBase.compactPage = physical.page
+		}
+		delete(compact, value.Key)
+		result.Records[idx] = record
+	}
+	if cursor != len(rows) {
+		return ErrWorkIndexSchema
 	}
 	return nil
 }

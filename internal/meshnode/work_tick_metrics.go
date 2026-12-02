@@ -11,6 +11,7 @@ import (
 type workTickSampleMetrics struct {
 	marker, canonical, local, fused                          durationHistogram
 	markerRows, requests, requestedKeys, values              atomic.Uint64
+	standbyColdParallelBatches                               atomic.Uint64
 	timerRowsCached, timerRowsReused                         atomic.Uint64
 	settledRowsCached, settledRowsReused                     atomic.Uint64
 	canonicalSettledStationary                               atomic.Uint64
@@ -75,6 +76,9 @@ func (m *workTickSampleMetrics) observe(stats authority.WorkTickSampleStats, top
 	m.requests.Add(uint64(stats.CanonicalRequests))
 	m.requestedKeys.Add(uint64(stats.CanonicalRequestedKeys))
 	m.values.Add(uint64(stats.CanonicalValues))
+	if stats.StandbyColdParallelBatches != 0 {
+		m.standbyColdParallelBatches.Add(uint64(stats.StandbyColdParallelBatches))
+	}
 	if stats.CanonicalSettledStationaryRows != 0 {
 		m.canonicalSettledStationary.Add(uint64(stats.CanonicalSettledStationaryRows))
 	}

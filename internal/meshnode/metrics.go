@@ -156,6 +156,10 @@ func (n *Node) WriteMetrics(out io.Writer) {
 	if n.config.ReplicaQueryParallelism > 1 {
 		fmt.Fprintf(out, "# HELP dwe_world_replica_query_parallelism Maximum concurrent Cell pulls within a stateless replica query.\n# TYPE dwe_world_replica_query_parallelism gauge\ndwe_world_replica_query_parallelism %d\n", n.config.ReplicaQueryParallelism)
 	}
+	if n.config.StandbyColdReadParallelism > 1 && n.configuredStandby() {
+		fmt.Fprintf(out, "# HELP dwe_world_standby_cold_read_parallelism Maximum exact batch concurrency for a cold standby inventory.\n# TYPE dwe_world_standby_cold_read_parallelism gauge\ndwe_world_standby_cold_read_parallelism %d\n", n.config.StandbyColdReadParallelism)
+		fmt.Fprintf(out, "# HELP dwe_world_standby_cold_parallel_batches_total Exact prefix batches assembled in a proved cold standby inventory.\n# TYPE dwe_world_standby_cold_parallel_batches_total counter\ndwe_world_standby_cold_parallel_batches_total %d\n", c.workTickSample.standbyColdParallelBatches.Load())
+	}
 	c.writeTickStageMetrics(out)
 	if n.config.RevisionedWorkIndex {
 		c.workTickSample.writeMetrics(out)

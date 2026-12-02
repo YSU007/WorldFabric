@@ -721,6 +721,8 @@ func (n *Node) readTickInventory(ctx context.Context, pass tickPass, integrate b
 			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForFusedEventPoll(ctx, n.identity())
 		case n.config.StickyMotionScalarColdInventory && integrate:
 			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForCompactMotionWorkerTickInto(ctx, n.member, n.config.StickyMotionGuardReuseRebase, scratch)
+		case n.config.StandbyColdReadParallelism > 1 && integrate && n.configuredStandby():
+			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForStandbyColdMotionTick(ctx, n.identity(), n.config.StandbyColdReadParallelism)
 		case n.config.StickyMotionGuardReuseRebase && integrate:
 			sample.work, sample.topology, sample.stats, err = n.workIndex.ListForCompactMotionGuardReuseWithRebase(ctx, n.identity())
 		case n.config.StickyMotionGuardReuse && integrate:

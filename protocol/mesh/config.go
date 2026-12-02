@@ -191,6 +191,8 @@ type Config struct {
 	StickyMotionGuardReuse bool `json:"sticky_motion_guard_reuse,omitempty"`
 	// StickyMotionGuardReuseRebase carries confirmed local base writes into the cache.
 	StickyMotionGuardReuseRebase bool `json:"sticky_motion_guard_reuse_rebase,omitempty"`
+	// StandbyColdReadParallelism bounds exact reads in a successor's first cold motion inventory.
+	StandbyColdReadParallelism int `json:"standby_cold_read_parallelism,omitempty"`
 	// StickyMotionScalarColdInventory defers copying stationary fields until projection needs them.
 	StickyMotionScalarColdInventory bool `json:"sticky_motion_scalar_cold_inventory,omitempty"`
 	// StickyMotionTickVelocity admits guarded input into the durable motion commit.
@@ -398,6 +400,10 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionGuardReuseRebase && (!c.StickyMotionGuardReuse || !c.StickyMotionTickVelocity) {
 		return nil, errors.New("sticky_motion_guard_reuse_rebase requires sticky_motion_guard_reuse and sticky_motion_tick_velocity")
+	}
+	if c.StandbyColdReadParallelism != 0 && (c.StandbyColdReadParallelism < 2 || c.StandbyColdReadParallelism > 4 ||
+		len(c.Standby) == 0 || !c.StickyMotionPageWireV2 || !c.StickyMotionGuardReuseRebase || c.StickyMotionScalarColdInventory) {
+		return nil, errors.New("standby_cold_read_parallelism requires 2 to 4 parallel reads, a configured standby and guarded V2 rebase without scalar cold inventory")
 	}
 	if c.StickyMotionScalarColdInventory && (!c.StickyMotionPageWireV2 || !c.StickyMotionGuardReuse) {
 		return nil, errors.New("sticky_motion_scalar_cold_inventory requires sticky_motion_page_wire_v2 and sticky_motion_guard_reuse")

@@ -2178,6 +2178,335 @@
         "official-segmented-verification.json": "0ffa6d620ba49299ab98bc1ffa891ac28deb01ae4391dc4f20f14cd3e24284fc",
         "segmented-python-crosscheck.json": "a6e71af456ee4d1e70e044ef30c8040e4d22ee30a6a312c7fa165e32fc1de75a"
       }
+    },
+    "windows-ext4-replay100": {
+      "source_commit": "3d2eccaaf81d1bb8836f6afc42f18dcd23b01f2b",
+      "status": "failed_fixed_offer",
+      "replay_delay_ns": 100000000,
+      "fixture_exit": 0,
+      "setup_budget_seconds": 420,
+      "window": {
+        "status": "failed",
+        "mode": "sticky-cross-25k-soak",
+        "build": "3d2eccaaf81d1bb8836f6afc42f18dcd23b01f2b",
+        "workload_ns": 600000000000,
+        "storage_and_platform": {
+          "fixture_platform": "linux/amd64",
+          "daemon_cpu": "x86_64",
+          "kernel": "6.8.0-151-generic",
+          "wal_filesystem": "ext4",
+          "backend_filesystem": "ext4",
+          "bot_architecture": "amd64"
+        },
+        "setup_wait": {
+          "budget_seconds": 420,
+          "outer_process_timeout_seconds": 1065,
+          "observed_wait_ns": 354457656499,
+          "bot_workload_marker_unix_ns": 1796205988593206286,
+          "setup_wall_elapsed_ns": 355182255245,
+          "wall_offset_change_before_workload_ns": 724598746,
+          "calibrated_wall_mono_pair": {
+            "monotonic_ns": 368999026799,
+            "unix_ns": 1796205988595414745
+          },
+          "wait_started": {
+            "monotonic_ns": 14541370300,
+            "unix_ns": 1796205633413159500
+          },
+          "marker_observed": {
+            "monotonic_ns": 368999026799,
+            "unix_ns": 1796205988595414745
+          }
+        },
+        "expected_operations": {
+          "input": 120000,
+          "observe": 120000,
+          "observation_frame": 120,
+          "profile_tick": 120
+        },
+        "operations": {
+          "input": {
+            "attempts": 120000,
+            "errors": 0
+          },
+          "observation_frame": {
+            "attempts": 120,
+            "errors": 1
+          },
+          "observe": {
+            "attempts": 119000,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 120,
+            "errors": 0
+          }
+        },
+        "logical_errors": 1,
+        "round_schedule": {
+          "started": 120,
+          "missed": 0,
+          "interrupted": 1,
+          "overran_slot": 1
+        },
+        "rounds_completed": 119,
+        "start_lag_max_ns": 5423236,
+        "round_overruns": [
+          {
+            "round_index": 72,
+            "start_lag_ns": 244568,
+            "cost_ns": 5000518815,
+            "overrun_ns": 763383,
+            "input_ns": 4731038404,
+            "observe_ns": 269463211
+          }
+        ],
+        "schedule_failures": [
+          "0 unstarted and 1 interrupted of 120 rounds",
+          "1 of 120 rounds overran their assigned slots"
+        ],
+        "round_recovery": {
+          "input_replays": 2031,
+          "inputs_recovered": 172,
+          "frame_replays": 0,
+          "frames_recovered": 0
+        },
+        "unaffected_workers": {
+          "node-0": {
+            "samples": 2398,
+            "covered_ns": 599825667423,
+            "successful_ticks": 11933,
+            "tick_failures": 1,
+            "scrape_errors": 0,
+            "rate_exact": "11933/600",
+            "rate_hz": 19.888333333333332
+          },
+          "node-1": {
+            "samples": 2398,
+            "covered_ns": 599824796576,
+            "successful_ticks": 11934,
+            "tick_failures": 1,
+            "scrape_errors": 0,
+            "rate_exact": "1989/100",
+            "rate_hz": 19.89
+          },
+          "node-2": {
+            "samples": 2398,
+            "covered_ns": 599823520916,
+            "successful_ticks": 11901,
+            "tick_failures": 2,
+            "scrape_errors": 0,
+            "rate_exact": "3967/200",
+            "rate_hz": 19.835
+          },
+          "node-3": {
+            "samples": 2398,
+            "covered_ns": 599820992370,
+            "successful_ticks": 11936,
+            "tick_failures": 1,
+            "scrape_errors": 0,
+            "rate_exact": "1492/75",
+            "rate_hz": 19.893333333333334
+          },
+          "node-5": {
+            "samples": 2398,
+            "covered_ns": 599817216343,
+            "successful_ticks": 11940,
+            "tick_failures": 1,
+            "scrape_errors": 0,
+            "rate_exact": "199/10",
+            "rate_hz": 19.9
+          },
+          "node-6": {
+            "samples": 2398,
+            "covered_ns": 599817337566,
+            "successful_ticks": 11926,
+            "tick_failures": 2,
+            "scrape_errors": 0,
+            "rate_exact": "5963/300",
+            "rate_hz": 19.876666666666665
+          },
+          "node-7": {
+            "samples": 2398,
+            "covered_ns": 599817581493,
+            "successful_ticks": 11970,
+            "tick_failures": 0,
+            "scrape_errors": 0,
+            "rate_exact": "399/20",
+            "rate_hz": 19.95
+          }
+        },
+        "slowest_survivor": {
+          "worker": "node-2",
+          "samples": 2398,
+          "covered_ns": 599823520916,
+          "successful_ticks": 11901,
+          "tick_failures": 2,
+          "scrape_errors": 0,
+          "rate_exact": "3967/200",
+          "rate_hz": 19.835
+        },
+        "compaction_by_original_voter": {
+          "capacity-0": {
+            "native_batch_limit": 1500,
+            "retention_seconds": 30,
+            "periodic_interval_seconds": 30,
+            "wal_dir": "/bench-wal/dwe-recovery-wal-hvuhho9g/capacity-0",
+            "backend_path": "/bench-data/dwe-recovery-l_sshqv3/capacity-0/member/snap/db",
+            "sync_disabled_argv_absent": true
+          },
+          "capacity-1": {
+            "native_batch_limit": 1500,
+            "retention_seconds": 30,
+            "periodic_interval_seconds": 30,
+            "wal_dir": "/bench-wal/dwe-recovery-wal-hvuhho9g/capacity-1",
+            "backend_path": "/bench-data/dwe-recovery-l_sshqv3/capacity-1/member/snap/db",
+            "sync_disabled_argv_absent": true
+          },
+          "capacity-2": {
+            "native_batch_limit": 1500,
+            "retention_seconds": 30,
+            "periodic_interval_seconds": 30,
+            "wal_dir": "/bench-wal/dwe-recovery-wal-hvuhho9g/capacity-2",
+            "backend_path": "/bench-data/dwe-recovery-l_sshqv3/capacity-2/member/snap/db",
+            "sync_disabled_argv_absent": true
+          }
+        },
+        "ext4_retained_voter_sync": {
+          "capacity-1": {
+            "samples": 298,
+            "deltas": {
+              "wal_fsync": 75328,
+              "backend_commit": 8152
+            }
+          },
+          "capacity-2": {
+            "samples": 298,
+            "deltas": {
+              "wal_fsync": 76295,
+              "backend_commit": 8122
+            }
+          }
+        },
+        "precise_worker_fault": {
+          "scheduled_from_bot_start_ns": 360000000000,
+          "scheduled_unix_ns": 1796206348593206286,
+          "preparation_lead_ns": 749839074,
+          "permit_received_lead_ns": 539822088,
+          "permit_age_ns_at_prekill": 541149015,
+          "signal_unix_ns": [
+            1796206348593417254,
+            1796206348593605255
+          ],
+          "signal_lag_ns": [
+            210968,
+            398969
+          ],
+          "signal_monotonic_ns": [
+            728997029358,
+            728997217209
+          ]
+        },
+        "faults": {
+          "leader_fault_offset_ns": 240202545874,
+          "quorum_recovery_upper_bound_ns": 1354887263,
+          "worker_fault_offset_ns": 360007984632,
+          "client_recovery_upper_bound_ns": 5175100427,
+          "fresh_input_from_permit_ns": 5175100427,
+          "fresh_view_from_permit_ns": 5113372129,
+          "observed_view_gap_ns": 4713111527
+        },
+        "timer_lateness_ns": 127205447,
+        "client_recovery": {
+          "status": "passed",
+          "session_busy_probes": 0,
+          "probe_outcomes": {
+            "initial_view": {
+              "ok": 1
+            },
+            "view_before_permit": {
+              "ok": 1
+            },
+            "view": {
+              "ok": 4,
+              "http_503": 7
+            },
+            "source_health": {
+              "transport_unavailable": 1
+            },
+            "fresh_input": {
+              "http_503": 6,
+              "ok": 1
+            }
+          }
+        },
+        "original_majority": {
+          "cluster_id": "15076651412201641200",
+          "original_members": [
+            "12369145064290329180",
+            "3512206411422070775",
+            "4624206861389190004"
+          ],
+          "original_survivors": [
+            "12369145064290329180",
+            "3512206411422070775"
+          ],
+          "previous_write_revision": 59469,
+          "fresh_write_revision": 59495,
+          "gateway_snapshot_revisions": {
+            "3512206411422070775": 92881,
+            "12369145064290329180": 92879
+          },
+          "gateway_receipt_digests": {
+            "walk": "c1f9e5cd8c01fb3aaf498ebc85f947a2e60d4933097a93f36404e0cffd605188",
+            "hold": "8937990ab93d0592862d760328080a549ea8c08cda91f3da0b8fa921c950e0ee",
+            "resumed": "8937990ab93d0592862d760328080a549ea8c08cda91f3da0b8fa921c950e0ee"
+          },
+          "gateway_receipt_revisions": [
+            27191,
+            27193,
+            76735
+          ],
+          "raw_receipts_sha256": "6f7c97e8b08c821d7d88d2f77e05ca5ec36dba5d7d0b9da2985bc88f960a7a7f"
+        },
+        "issues": [
+          "observe: incomplete offer or errors",
+          "observation_frame: incomplete offer or errors",
+          "1 logical operation errors",
+          "rounds missed, interrupted or overran",
+          "Bot exited unsuccessfully"
+        ]
+      },
+      "hyperv_restored": true,
+      "raw_artifact_sha256": {
+        "build.json": "744848f6e64058e2bc618d6e6aeffa222e732fb98cc17ac3b495be966c2d8de6",
+        "command.json": "f17e63ac241919665d3d304d2442bbfd78a861a6aa9624dd473e188ad6cd21f4",
+        "cleanup.json": "3f9cc0bd1f6ecf8eaca20244491f390b990151077e83f3588541f97659c8e891",
+        "bot-report.json": "f707ccbcbc4bf40c07447cd235529a3df6c9d866dc10afc0645b6178c050c9ac",
+        "worker-ticks.jsonl": "49c4793830a745d03f0591b85e2996b2fd1d50665fe8398402535629d705b58a",
+        "storage-layout.json": "225aa614c15f7057d718d259336039d41df4947466a91a77f140620a7e21fd18",
+        "operator.json": "14c03a5f49a12c8ff556ba7b6146611a94ea900a5414f674d496eb1c3ee9d3cb",
+        "leader-fault.json": "09a525ebfbe7ec2eb63716a1c7058c1ec84ced7bfeee59643535d29dd777498b",
+        "recovery/recovery.json": "7d665398bd98c1c2b85bd06823a277b2f94abd9952286ce93d102bde01a59dd1",
+        "recovery/client-probes.jsonl": "be07073b3311893f332e8451f3819f659371c1c161e1870b1a9a129edfa0a36a",
+        "gateway-majority-receipts.json": "6f7c97e8b08c821d7d88d2f77e05ca5ec36dba5d7d0b9da2985bc88f960a7a7f",
+        "etcd-capacity-0.log": "4106b70218132bab2264d893e5af4d5e4184d66fd60ff6d280f64adbb5acf2c2",
+        "etcd-capacity-1.log": "fc95d96549092ba863871869be761895feae7141922b23bb6b4ad22c7e245083",
+        "etcd-capacity-2.log": "c7757f7f09beb1dc711d566dc72212db5e48cdaf4ccd2e9fc9cc7642960a9de8"
+      },
+      "host_artifact_sha256": {
+        "guest-evidence.tgz": "6193ccc9501f99b84196efb7dd9580956ae0ddc68f7591ccfb5be39e26e4873e",
+        "hyperv-before.json": "29827c03c6e59855739c8a987fd0bf45f63934ed8925d11d1b22e630a232504e",
+        "hyperv-trial.json": "ad90338a7ed907d9c06b546ee5890005771c85ba3e5c9abbb7bf036d30d460d4",
+        "hyperv-after.json": "8a9afb3d86d85d73de276b40d5cffca4b8720fce4848e34c5a15c0455b6c363b",
+        "guest-cleanup.json": "eadd1db1759cdcc859cce6f93a0849b958fabb8128e699f9d4ee4ee6234b9de4"
+      },
+      "independent_verifier_sha256": {
+        "replay.json": "6a4c2fa3ccfd871a3f5530116535f967706542ea066186cdf9afe8c73ce1959f",
+        "crosscheck.json": "77d33299bb91221dc83f399501a94dd3a021500183c813fd105a0a4ac352f671",
+        "official.json": "b215b97ec68bf81df8a85f7cde0079be8cd2543bdecef6731e050897ec04e4f1",
+        "official.log": "6969269cf318a0fa5a782529edd3720975b45fbe7ca1b69c7e39151ab7048ade"
+      }
     }
   }
 }

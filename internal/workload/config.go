@@ -45,6 +45,8 @@ type Config struct {
 
 	// BalancedCrossing alternates starting sides per shared edge for MMO cross-all.
 	BalancedCrossing bool
+	// MMORoundRecovery enables bounded replay in independently paced mesh MMO rounds.
+	MMORoundRecovery bool
 
 	// SLGChunkCoverage enables coarse candidates for large SLG camera batches.
 	SLGChunkCoverage bool
@@ -75,6 +77,9 @@ func (c Config) prepare() (runConfig, error) {
 	p := runConfig{Config: c}
 	if p.Scenario != "mmo" && p.Scenario != "slg" {
 		return p, fmt.Errorf("scenario must be mmo or slg")
+	}
+	if p.MMORoundRecovery && (p.Scenario != "mmo" || p.MeshPath == "" || p.Duration <= 0 || p.RoundInterval <= 0) {
+		return p, fmt.Errorf("mmo-round-recovery requires fixed-duration mesh MMO with an explicit round interval")
 	}
 	if p.SLGChunkCoverage && p.Scenario != "slg" {
 		return p, fmt.Errorf("slg-chunk-coverage requires the slg scenario")

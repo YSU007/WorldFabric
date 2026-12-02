@@ -293,13 +293,16 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
         raise failure
 
 
-def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False):
+def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
+        mmo_round_recovery=False):
     if sticky_motion_pages and mode != "sticky-cross-all":
         raise ValueError("--sticky-motion-pages requires --mode sticky-cross-all")
     if guarded_motion_v2 and not sticky_motion_pages:
         raise ValueError("--guarded-motion-v2 requires --sticky-motion-pages")
     if leader_first and not guarded_motion_v2:
         raise ValueError("--leader-first requires --guarded-motion-v2")
+    if mmo_round_recovery and not leader_first:
+        raise ValueError("--mmo-round-recovery requires --leader-first")
     active_count, entities, movers, duration, pace, _, distribution = MODES[mode]
     active = [f"node-{i}" for i in range(active_count)]
     # These strips share edges of equal length. The hotspot workload chooses
@@ -366,6 +369,9 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
                     "-observers", str(movers), "-movers", str(movers), "-duration", f"{duration}s",
                     "-round-interval", f"{pace}s", "-seed", "42", "-aoi-limit", "512",
                     "-parallelism", "8" if mode == "pilot" else "16", "-batch-aoi", "-workload-start-file", str(marker)]
+        if mmo_round_recovery:
+            bot_args.append("-mmo-round-recovery")
+            operator["mmo_round_recovery"] = True
         recovery = recovery_command(config, settings, output / "recovery", stores, gateway, token, source, successor, publics)
         measure(output, operator, workers, config, recovery, marker, targets, bot_args, leader_first=leader_first)
 
@@ -377,6 +383,7 @@ def main():
     parser.add_argument("--sticky-motion-pages", action="store_true")
     parser.add_argument("--guarded-motion-v2", action="store_true")
     parser.add_argument("--leader-first", action="store_true")
+    parser.add_argument("--mmo-round-recovery", action="store_true")
     args = parser.parse_args()
     if args.sticky_motion_pages and args.mode != "sticky-cross-all":
         parser.error("--sticky-motion-pages requires --mode sticky-cross-all")
@@ -384,11 +391,14 @@ def main():
         parser.error("--guarded-motion-v2 requires --sticky-motion-pages")
     if args.leader_first and not args.guarded_motion_v2:
         parser.error("--leader-first requires --guarded-motion-v2")
+    if args.mmo_round_recovery and not args.leader_first:
+        parser.error("--mmo-round-recovery requires --leader-first")
     os.umask(0o077)
     operator = {"status": "failed"}
     try:
         run(args.mode, args.output, operator, sticky_motion_pages=args.sticky_motion_pages,
-            guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first)
+            guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
+            mmo_round_recovery=args.mmo_round_recovery)
         operator["status"] = "passed"
     finally:
         save_json(args.output / "operator.json", operator)

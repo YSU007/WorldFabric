@@ -15,13 +15,15 @@ type mmoOperation struct {
 	attempted bool
 }
 
-func (s *mmoScenario) runOperations(ctx context.Context, path string, count int, operate func(int) mmoOperation) {
+func (s *mmoScenario) runOperations(ctx context.Context, path string, count int, operate func(int) mmoOperation,
+	beforeRecord func([]mmoOperation),
+) {
 	record := func(outcome mmoOperation) {
 		s.work.record(path, outcome.elapsed, outcome.err)
 		s.report.VisibleItems += uint64(outcome.visible)
 	}
 	workers := min(s.config.Parallelism, count)
-	if workers <= 1 {
+	if workers <= 1 && beforeRecord == nil {
 		for i := 0; i < count && ctx.Err() == nil; i++ {
 			record(operate(i))
 		}
@@ -37,6 +39,9 @@ func (s *mmoScenario) runOperations(ctx context.Context, path string, count int,
 		outcome.attempted = true
 		results[i] = outcome
 	})
+	if beforeRecord != nil {
+		beforeRecord(results)
+	}
 	// Preserve deterministic error and result aggregation order.
 	for _, outcome := range results {
 		if outcome.attempted {

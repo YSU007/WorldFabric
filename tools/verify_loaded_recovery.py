@@ -70,7 +70,29 @@ def verify_build(root, directory):
     return build
 
 
-def verify_bot(bot, build, operator, offered):
+def verify_mmo_round_recovery(bot, operator, counters, requested, *, enabled):
+    require(('mmo_round_recovery' in bot) == enabled and operator.get('mmo_round_recovery', False) is enabled,
+            'Bot report and operator must select the requested MMO round recovery mode')
+    if not enabled:
+        return None
+    report = bot['mmo_round_recovery']
+    fields = {'input_replays', 'inputs_recovered', 'frame_replays', 'frames_recovered'}
+    require(isinstance(report, dict) and report.keys() == fields and all(nonnegative(value) for value in report.values()),
+            'MMO round recovery requires four nonnegative replay and recovery counters')
+    no_operations = {'attempts': 0, 'errors': 0}
+    inputs = counters.get('input', no_operations)
+    frames = counters.get('observation_frame', no_operations)
+    observations = counters.get('observe', no_operations)
+    require(frames['attempts'] <= requested, 'MMO round recovery recorded more logical frames than originally offered')
+    require(positive(bot['observers']) and observations['attempts'] <= requested * bot['observers'],
+            'MMO round recovery recorded more logical observations than originally offered')
+    require(report['inputs_recovered'] <= min(report['input_replays'], inputs['attempts'] - inputs['errors']) and
+            report['frames_recovered'] <= min(report['frame_replays'], frames['attempts'] - frames['errors']),
+            'recovered requests exceed replay traffic or final logical successes')
+    return report
+
+
+def verify_bot(bot, build, operator, offered, *, mmo_round_recovery=False):
     require(bot['os'] == 'linux' and bot['scenario'] == 'mmo' and bot['backend'] == 'mesh' and bot['paced'] and
             bot['git_commit'] == build['commit'] and bot['git_modified'] is False, 'Bot did not use the expected Linux workload/build')
     start, end = (bot[f'workload_{side}_unix_ns'] for side in ('started', 'ended'))
@@ -110,12 +132,16 @@ def verify_bot(bot, build, operator, offered):
             issues.append(name)
     if end - start != duration:
         issues.append('observed_duration_differs')
-    return {'window_unix_ns': [start, end], 'config': {k: bot[k] for k in (
+    replay = verify_mmo_round_recovery(bot, operator, counters, requested, enabled=mmo_round_recovery)
+    result = {'window_unix_ns': [start, end], 'config': {k: bot[k] for k in (
         'entities_spawned', 'world_nodes', 'movers', 'observers', 'round_interval_ns', 'duration_requested_ns', 'seed',
         'tick_interval_ns', 'parallelism', 'distribution')}, 'requested_rounds': requested, 'completed_rounds': completed,
         'schedule': schedule, 'input_target': planned, 'operations': counters, 'errors': workload['errors'],
         'max_round_start_lag_ns': bot.get('cadence_lag_ns', {}).get('max'), 'issues': issues,
         'reported_schedule_failures': offered['failures'], 'aggregate_error_scope': 'entire workload window'}
+    if replay is not None:
+        result['mmo_round_recovery'] = replay
+    return result
 
 
 def clock_offset(pair):
@@ -524,9 +550,11 @@ def verify_placement(operator, recovery, armed, schedule, timing, bot_window):
             'timer_deadline_unix_ns': due, 'timer_observation_lateness_ns': observed - due}
 
 
-def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_motion_v2=False, leader_first=False):
+def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_motion_v2=False, leader_first=False,
+                             mmo_round_recovery=False):
     require(not guarded_motion_v2 or sticky_motion_pages, '--guarded-motion-v2 requires --sticky-motion-pages')
     require(not leader_first or guarded_motion_v2, '--leader-first requires --guarded-motion-v2')
+    require(not mmo_round_recovery or leader_first, '--mmo-round-recovery requires --leader-first')
     expected = ['--mode', mode, '--output', '/evidence']
     if sticky_motion_pages:
         require(mode == 'sticky-cross-all', '--sticky-motion-pages requires the sticky-cross-all fixture')
@@ -535,10 +563,13 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
         expected.append('--guarded-motion-v2')
     if leader_first:
         expected.append('--leader-first')
+    if mmo_round_recovery:
+        expected.append('--mmo-round-recovery')
     require(command.count('--mode') == 1 and command.count('--output') == 1 and
             sum(arg.split('=', 1)[0] == '--sticky-motion-pages' for arg in command) == int(sticky_motion_pages) and
             sum(arg.split('=', 1)[0] == '--guarded-motion-v2' for arg in command) == int(guarded_motion_v2) and
             sum(arg.split('=', 1)[0] == '--leader-first' for arg in command) == int(leader_first) and
+            sum(arg.split('=', 1)[0] == '--mmo-round-recovery' for arg in command) == int(mmo_round_recovery) and
             command[-len(expected):] == expected, 'recorded command does not select the expected placement arm and storage policy')
 
 
@@ -647,13 +678,15 @@ def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=F
     return {name: sha256(directory / name) for name in sorted(names)}
 
 
-def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False):
+def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
+                mmo_round_recovery=False):
     operator = read(directory / 'operator.json')
     require(operator['mode'] == directory.name, 'operator evidence belongs to a different mode')
     require(not sticky_motion_pages or operator['mode'] == 'sticky-cross-all',
             '--sticky-motion-pages requires the sticky-cross-all fixture')
     require(not guarded_motion_v2 or sticky_motion_pages, '--guarded-motion-v2 requires --sticky-motion-pages')
     require(not leader_first or guarded_motion_v2, '--leader-first requires --guarded-motion-v2')
+    require(not mmo_round_recovery or leader_first, '--mmo-round-recovery requires --leader-first')
     require(not leader_first or 'etcdctl' in build['sha256'], 'missing pinned etcdctl build identity for the Leader fault')
     require((directory / 'leader-fault.json').is_file() == leader_first,
             'Leader fault evidence must be present only with --leader-first')
@@ -667,7 +700,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
             'missing Linux kernel identity or ordinary storage mounts')
     if 'boot_id' in storage:
         require(storage['boot_id'] == operator['boot_id'], 'storage evidence was recorded in a different boot')
-    bot = verify_bot(read(directory / 'bot-report.json'), build, operator, read(directory / 'bot-schedule.json'))
+    bot = verify_bot(read(directory / 'bot-report.json'), build, operator, read(directory / 'bot-schedule.json'),
+                     mmo_round_recovery=mmo_round_recovery)
     evidence = directory / 'recovery'
     recovery = read(evidence / 'recovery.json')
     require(recovery['status'] == 'passed' and operator['recovery_exit_code'] == 0 and
@@ -708,7 +742,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
     if operator['mode'] in PLACEMENT_MODES:
         command = read(directory / 'command.json')
         verify_placement_command(command, operator['mode'], sticky_motion_pages,
-                                 guarded_motion_v2=guarded_motion_v2, leader_first=leader_first)
+                                 guarded_motion_v2=guarded_motion_v2, leader_first=leader_first,
+                                 mmo_round_recovery=mmo_round_recovery)
         require(bot['config'] == {
             'entities_spawned': 5000, 'world_nodes': 8, 'movers': 256, 'observers': 256,
             'round_interval_ns': 5_000_000_000, 'duration_requested_ns': 120_000_000_000, 'seed': 42,
@@ -744,6 +779,8 @@ def main():
                         help='verify guarded V2 activity on the source and the recovered Worker')
     parser.add_argument('--leader-first', action='store_true',
                         help='verify the Leader SIGKILL and durable majority recovery before the Worker fault')
+    parser.add_argument('--mmo-round-recovery', action='store_true',
+                        help='verify opt-in logical recovery and separate replay counters in the two-fault fixture')
     args = parser.parse_args()
     if args.sticky_motion_pages and args.modes and args.modes != ['sticky-cross-all']:
         parser.error('--sticky-motion-pages requires the sticky-cross-all fixture')
@@ -751,6 +788,8 @@ def main():
         parser.error('--guarded-motion-v2 requires --sticky-motion-pages')
     if args.leader_first and not args.guarded_motion_v2:
         parser.error('--leader-first requires --guarded-motion-v2')
+    if args.mmo_round_recovery and not args.leader_first:
+        parser.error('--mmo-round-recovery requires --leader-first')
     modes = args.modes or sorted(p.name for p in args.root.iterdir() if (p / 'operator.json').is_file())
     if args.sticky_motion_pages and modes != ['sticky-cross-all']:
         parser.error('--sticky-motion-pages requires the sticky-cross-all fixture')
@@ -762,7 +801,8 @@ def main():
             directory = args.root / mode
             builds[mode] = verify_build(args.root, directory)
             result = verify_case(directory, builds[mode], sticky_motion_pages=args.sticky_motion_pages,
-                                 guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first)
+                                 guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
+                                 mmo_round_recovery=args.mmo_round_recovery)
         except (OSError, KeyError, TypeError, ValueError) as err:
             raise ValueError(f'{mode}: {err}') from err
         cases[mode] = result

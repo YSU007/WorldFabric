@@ -25,6 +25,7 @@ type mmoScenario struct {
 	velocity     float64
 	velocities   []foundation.Vec2
 	results      []mmoOperation
+	inputStarted []time.Time
 	inputPhase   []int64
 	observePhase []int64
 }
@@ -208,7 +209,7 @@ func (s *mmoScenario) step(ctx context.Context, round int) {
 	observe := s.game.Observe
 	if s.config.BatchAOI {
 		frame, err := measure(&s.work, "observation_frame", func() (*mmo.ObservationFrame, error) {
-			return s.game.OpenObservationFrame(ctx)
+			return s.openObservationFrame(ctx)
 		})
 		if err != nil {
 			return
@@ -234,7 +235,7 @@ func (s *mmoScenario) step(ctx context.Context, round int) {
 		}
 		outcome.visible = len(views)
 		return outcome
-	})
+	}, nil)
 }
 
 func (s *mmoScenario) submitInputs(ctx context.Context, round int) {
@@ -242,7 +243,8 @@ func (s *mmoScenario) submitInputs(ctx context.Context, round int) {
 		return
 	}
 	start := time.Now()
-	preset := min(s.config.Parallelism, len(s.moverIDs)) > 1
+	recovery := s.report.MMORoundRecovery
+	preset := recovery != nil || min(s.config.Parallelism, len(s.moverIDs)) > 1
 	if preset {
 		if s.velocities == nil {
 			s.velocities = make([]foundation.Vec2, len(s.moverIDs))
@@ -253,7 +255,7 @@ func (s *mmoScenario) submitInputs(ctx context.Context, round int) {
 		}
 	}
 	requestID := intent("input", round)
-	s.runOperations(ctx, "input", len(s.moverIDs), func(i int) mmoOperation {
+	apply := func(attemptCtx context.Context, i int) mmoOperation {
 		var velocity foundation.Vec2
 		if preset {
 			velocity = s.velocities[i]
@@ -262,9 +264,34 @@ func (s *mmoScenario) submitInputs(ctx context.Context, round int) {
 		}
 		input := profile.InputRequest{ID: requestID, Velocity: velocity}
 		start := time.Now()
-		err := s.game.Input(ctx, s.moverIDs[i], input)
+		err := s.game.Input(attemptCtx, s.moverIDs[i], input)
 		return mmoOperation{elapsed: time.Since(start), err: err}
-	})
+	}
+	initial := func(i int) mmoOperation { return apply(ctx, i) }
+	var beforeRecord func([]mmoOperation)
+	if recovery != nil {
+		if len(s.inputStarted) != len(s.moverIDs) {
+			s.inputStarted = make([]time.Time, len(s.moverIDs))
+		}
+		initial = func(i int) mmoOperation {
+			s.inputStarted[i] = time.Now()
+			return apply(ctx, i)
+		}
+		beforeRecord = func(results []mmoOperation) {
+			retryCtx := ctx
+			if deadline, limited := ctx.Deadline(); limited && len(s.observers) > 0 {
+				// Leave time for the original observation phase in the slot.
+				reserve := min(250*time.Millisecond, s.config.roundInterval/10)
+				var cancel context.CancelFunc
+				retryCtx, cancel = context.WithDeadline(ctx, deadline.Add(-reserve))
+				defer cancel()
+			}
+			replayed, recovered := replayMMOInputs(retryCtx, results, s.config.Parallelism, s.inputStarted, apply)
+			recovery.InputReplays += replayed
+			recovery.InputsRecovered += recovered
+		}
+	}
+	s.runOperations(ctx, "input", len(s.moverIDs), initial, beforeRecord)
 	s.inputPhase = append(s.inputPhase, int64(time.Since(start)))
 }
 

@@ -36,6 +36,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 	flags.IntVar(&config.Observers, "observers", 100, "MMO player observers or SLG cameras")
 	flags.BoolVar(&config.NPCPatrol, "npc-patrol", false, "enable patrol for background MMO NPCs")
 	flags.BoolVar(&config.BatchAOI, "batch-aoi", false, "reuse one world observation snapshot per round")
+	flags.BoolVar(&config.MMORoundRecovery, "mmo-round-recovery", false, "replay unavailable MMO inputs and frames inside a fixed mesh round")
 	flags.BoolVar(&config.SLGChunkCoverage, "slg-chunk-coverage", false, "enable Chunk coverage for large SLG camera selections")
 	flags.BoolVar(&config.SLGRetainedObservation, "slg-retained-observation", false, "retain remote candidates across SLG mesh camera batches")
 	flags.IntVar(&config.SLGTroopParallelism, "slg-troop-parallelism", 0, "phased mesh SLG pan/zoom troop dispatch width (1–32, 0 preserves serial SLG)")

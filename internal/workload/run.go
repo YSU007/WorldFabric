@@ -74,10 +74,19 @@ type Report struct {
 	// phase also includes optional observation frame capture.
 	MMOPhaseLatencyNS      map[string]Percentiles `json:"mmo_phase_latency_ns,omitempty"`
 	MMOFirstRoundLatencyNS map[string]int64       `json:"mmo_first_round_latency_ns,omitempty"`
+	MMORoundRecovery       *MMORoundRecovery      `json:"mmo_round_recovery,omitempty"`
 
 	SLGTroopParallelism   int             `json:"slg_troop_parallelism,omitempty"`
 	SLGPhaseRounds        []SLGPhaseRound `json:"slg_phase_rounds,omitempty"`
 	SLGPhaseRoundsOmitted int             `json:"slg_phase_rounds_omitted,omitempty"`
+}
+
+// MMORoundRecovery separates wire replay attempts from the fixed logical offer.
+type MMORoundRecovery struct {
+	InputReplays    int `json:"input_replays"`
+	InputsRecovered int `json:"inputs_recovered"`
+	FrameReplays    int `json:"frame_replays"`
+	FramesRecovered int `json:"frames_recovered"`
 }
 
 // RoundSchedule accounts for each offered slot when independent pace is
@@ -146,6 +155,9 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 		report.Paced = true
 		report.RoundIntervalNS = int64(config.RoundInterval)
 		report.RoundSchedule = &RoundSchedule{Missed: config.rounds}
+	}
+	if config.MMORoundRecovery {
+		report.MMORoundRecovery = &MMORoundRecovery{}
 	}
 	if config.MeshPath != "" {
 		report.Backend = "mesh"
@@ -253,7 +265,15 @@ func runRounds(ctx context.Context, config runConfig, start time.Time, step func
 		if schedule != nil {
 			schedule.Started++
 		}
-		step(roundCtx, round)
+		var slotErr error
+		if config.MMORoundRecovery {
+			slot, cancel := context.WithDeadline(roundCtx, planned.Add(config.roundInterval))
+			step(slot, round)
+			slotErr = slot.Err()
+			cancel()
+		} else {
+			step(roundCtx, round)
+		}
 		if schedule != nil {
 			finished := time.Now()
 			if extra := finished.Sub(planned.Add(config.roundInterval)); extra > 0 {
@@ -271,6 +291,9 @@ func runRounds(ctx context.Context, config runConfig, start time.Time, step func
 		}
 		if roundCtx.Err() != nil {
 			break
+		}
+		if slotErr != nil {
+			continue
 		}
 		report.RoundsCompleted++
 	}

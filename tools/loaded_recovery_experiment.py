@@ -62,13 +62,16 @@ def cleanup(token, volumes, evidence):
         (evidence / "cleanup.json").write_text(json.dumps(steps, indent=2) + "\n")
 
 
-def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False):
+def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
+             mmo_round_recovery=False):
     if sticky_motion_pages and mode != "sticky-cross-all":
         raise ValueError("--sticky-motion-pages requires --mode sticky-cross-all")
     if guarded_motion_v2 and not sticky_motion_pages:
         raise ValueError("--guarded-motion-v2 requires --sticky-motion-pages")
     if leader_first and not guarded_motion_v2:
         raise ValueError("--leader-first requires --guarded-motion-v2")
+    if mmo_round_recovery and not leader_first:
+        raise ValueError("--mmo-round-recovery requires --leader-first")
     token = "dwe-loaded-recovery-" + uuid.uuid4().hex
     owner = f"{OWNER}={token}"
     data_volume, wal_volume = token + "-data", token + "-wal"
@@ -92,6 +95,8 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
         argv.append("--guarded-motion-v2")
     if leader_first:
         argv.append("--leader-first")
+    if mmo_round_recovery:
+        argv.append("--mmo-round-recovery")
     (evidence / "command.json").write_text(json.dumps(argv, indent=2) + "\n")
     try:
         for name in volumes:
@@ -125,6 +130,8 @@ def main():
     parser.add_argument("--guarded-motion-v2", action="store_true",
                         help="enable guarded V2 motion in the compact sticky standby fixture")
     parser.add_argument("--leader-first", action="store_true", help="stop the storage Leader before the Worker fault")
+    parser.add_argument("--mmo-round-recovery", action="store_true",
+                        help="replay round requests within their original slot during the two-fault fixture")
     parser.add_argument("--etcdctl", type=Path, help="Linux arm64 etcdctl from the same pinned release")
     args = parser.parse_args()
     if args.sticky_motion_pages and args.mode != "sticky-cross-all":
@@ -133,6 +140,8 @@ def main():
         parser.error("--guarded-motion-v2 requires --sticky-motion-pages")
     if args.leader_first and not args.guarded_motion_v2:
         parser.error("--leader-first requires --guarded-motion-v2")
+    if args.mmo_round_recovery and not args.leader_first:
+        parser.error("--mmo-round-recovery requires --leader-first")
     if args.leader_first != (args.etcdctl is not None):
         parser.error("--leader-first and --etcdctl must be used together")
     src = args.source.resolve(strict=True)
@@ -168,7 +177,8 @@ def main():
         }
         (evidence / "build.json").write_text(json.dumps(metadata, indent=2) + "\n")
         return run_case(fixture, evidence, args.mode, sticky_motion_pages=args.sticky_motion_pages,
-                        guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first)
+                        guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
+                        mmo_round_recovery=args.mmo_round_recovery)
 
 
 if __name__ == "__main__":

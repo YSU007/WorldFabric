@@ -3191,3 +3191,16 @@
 | Known Limitations | 同宿主三投票成员的结果对应已记录的硬件、存储介质及配置。 |
 | Risks | 本次正式通过组同时启用读写优先，单项收益与宿主 I/O 差异尚待独立对照。 |
 | Next Phase | 独立物理投票故障域上的持续写入验收。 |
+
+### Phase 9 · Windows H 盘备用并行冷读带载验收
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 完成 25,000 实体、600 秒、先硬停 Leader 再硬停源 Worker 的 H 盘固定 VHDX 复测。 |
+| Code Changes | 仅备用 Worker 可配置冷读并行度，夹具核对备用实际启动配置、前后计数与主 Worker 的隔离。 |
+| Architecture Decisions | 保留三同步投票、原故障时序、围栏事务及固定供给门槛，来宾 WAL 和数据库挂载使用独立 H 盘 ext4。 |
+| Test Results | Python 和 Ruby 独立核对原多数派回执、原 Gateway 会话、3,104 实体接管、旧 Fence 拒写、定时器单次结算和试验环境回滚。 |
+| Benchmark Results | 备用激活前零批、接管后确认 37 批。七个未停机 Worker 最低 19.478333 Hz，首笔新写入恢复上界 4.980979734 秒。完成 119/120 轮，109 次逻辑操作错误，严格容量未通过。 [实测及复现](../benchmark/phase-9-recovery-25k-soak.md#windows-h-盘备用并行冷读复测) |
+| Known Limitations | 同一构建也提高了检查点批次并发上限。三票共享一个物理宿主。 |
+| Risks | 源 Worker 故障轮仍可中断，现有两轮不足以确定各优化对尾延迟的影响。 |
+| Next Phase | 延续原负载及判定门槛复测恢复路径。待第三个独立投票故障域可用后，进行物理宿主轮换退出验收。 |

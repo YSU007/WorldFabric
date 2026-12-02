@@ -144,3 +144,27 @@ python3 -B tools/verify_loaded_recovery.py "$dwe_out" "$dwe_out/verified.json" s
   --standby-leader-writes --etcd-compaction-batch-limit 1500 --precise-worker-fault \
   --setup-budget-seconds 420 --replica-query-parallelism 4 --durable-volume-root "$dwe_ext4" --require-complete-offer
 ```
+
+## Windows H 盘备用并行冷读复测
+
+构建 `37ee88b` 沿用 H 盘 12 GiB 固定 VHDX、Linux amd64 普通 ext4、三个同步投票成员及上一轮 25,000 实体、600 秒、20 Hz 固定负载。启动命令和脱敏 Mesh 配置确认仅备用 Worker 启用并行冷读，配置并行度为 3。相同实例在硬停前计数为零，接管后累计确认 37 个并行冷读批次。八个活动 Worker 的正式窗采样均未出现备用冷读指标。两个容器挂载点均位于来宾设备 `8:16`，Docker 数据根仍在 `8:1`。 [核验摘要与原始证据哈希](phase-9-recovery-25k-soak.json)
+
+| 严格验收项目 | 实测 |
+|---|---:|
+| 建档等待 | 340.172787609 s，预算 420 s |
+| 完整轮次 | 119/120 |
+| 输入发出 | 120,000 次 |
+| 观察发出 | 119,000 次 |
+| 应用错误 | 108 次输入、1 次观察帧 |
+| 中断和超时隙 | 同一轮，超过 3.443235 ms |
+| 最大轮次启动延迟 | 3.944083 ms |
+| 七个未停机 Worker 最低全窗成功 Tick | 19.478333 Hz |
+| Leader 硬停至原多数派确认写入 | 1.315289821 s |
+| 许可至原 Gateway 会话首笔新写入 | 4.980979734 s |
+| 备用 Worker 接管调用 | 1.109614707 s |
+
+**严格容量未通过。** 第 73 个计划轮次同时出现中断和超时隙。源 Worker 的硬停信号在原第 360 秒边界后 0.329013 至 0.423912 毫秒发出。备用接管原 Cell 的 3,104 个权威实体，旧 Fence 拒写，定时器到期后单次结算。两名原存活投票成员线性读取的原 Gateway 会话两条旧回执和一条新回执一致。正式窗口时长、固定供给及判定门槛沿用原配置。
+
+备用接管调用较上一 H 盘样本缩短 68.757351 毫秒。该构建也把检查点批次并发上限从 4 调到 6，且两组各一次运行，现有数据无法单独归因给并行冷读。供给、节拍、故障时点、批数及实际挂载已用 Python 与 Ruby 两种方式验证。证据已归档，两只试验卷和固定 VHDX 已删除，来宾恢复原磁盘、2 vCPU、动态内存和运行状态。全部投票成员仍位于同一台 Windows 物理宿主，任意物理宿主退出后继续写入仍需第三个独立投票故障域。
+
+复现使用上节两条命令，将源码固定在 `37ee88b` 并均追加 `--standby-cold-read-parallelism 3`。

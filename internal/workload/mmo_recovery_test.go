@@ -109,3 +109,24 @@ func TestMMORoundReplayKeepsFailureWhenSlotIsCanceled(t *testing.T) {
 		t.Fatalf("original outcomes changed: %d %d %+v", replayed, recovered, results)
 	}
 }
+
+func TestMMORoundReplayUsesRemainingSlotAfterRepeatedUnavailability(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 350*time.Millisecond)
+	defer cancel()
+	results := []mmoOperation{{attempted: true, err: profile.ErrUnavailable}}
+	started := []time.Time{time.Now()}
+	attempts := 0
+	replayed, recovered := replayMMOInputs(ctx, results, 1, started, func(ctx context.Context, _ int) mmoOperation {
+		if err := ctx.Err(); err != nil {
+			return mmoOperation{err: err}
+		}
+		attempts++
+		if attempts == 1 {
+			return mmoOperation{err: profile.ErrUnavailable}
+		}
+		return mmoOperation{}
+	})
+	if replayed != 2 || recovered != 1 || results[0].err != nil {
+		t.Fatalf("second retry did not complete in the slot: %d %d %+v", replayed, recovered, results[0])
+	}
+}

@@ -10,7 +10,9 @@ import (
 	"distributed_world_engine/profiles/mmo"
 )
 
-const mmoReplayDelay = 125 * time.Millisecond
+// Keep each retry wave bounded without waiting an extra quarter second after a
+// newly promoted authority can accept the original input.
+const mmoReplayDelay = 100 * time.Millisecond
 
 // replayMMOInputs finishes the first offer before replaying its unavailable
 // inputs. Callers reuse the same operation ID and velocity so a lost reply can
@@ -26,7 +28,7 @@ func replayMMOInputs(ctx context.Context, results []mmoOperation, workers int, s
 	}
 	var replayed atomic.Int64
 	recovered := 0
-	for delay := mmoReplayDelay; len(pending) != 0 && waitUntil(ctx, time.Now().Add(delay)); delay = 2 * mmoReplayDelay {
+	for len(pending) != 0 && waitUntil(ctx, time.Now().Add(mmoReplayDelay)) {
 		runParallelOperations(ctx, len(pending), min(workers, len(pending)), func(i int) {
 			index := pending[i]
 			outcome := apply(ctx, index)
@@ -58,7 +60,7 @@ func (s *mmoScenario) openObservationFrame(ctx context.Context) (*mmo.Observatio
 	if recovery == nil {
 		return frame, err
 	}
-	for delay := mmoReplayDelay; errors.Is(err, profile.ErrUnavailable) && waitUntil(ctx, time.Now().Add(delay)); delay = 2 * mmoReplayDelay {
+	for errors.Is(err, profile.ErrUnavailable) && waitUntil(ctx, time.Now().Add(mmoReplayDelay)) {
 		recovery.FrameReplays++
 		frame, err = s.game.OpenObservationFrame(ctx)
 		if err == nil {

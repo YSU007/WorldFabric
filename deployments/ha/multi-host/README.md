@@ -254,6 +254,30 @@ python3 -B tools/verify_host_loss_acceptance.py ./host-loss-a \
 
 将 `host-loss-a-verified.json` 与原始目录、拓扑、Mesh 的最小副本及独立的设施时间记录一起保留。对 B、C 使用各自的采集目录。离线结果同样将 `physical_host_verification` 记录为 `not_observed`，实际整机隔离由设施记录证明。 [原始演练离线复核](../../../docs/benchmark/phase-9-operator-host-loss.md#现场产物离线复核)
 
+使用以下命令汇总三个回合。每轮传入采集当时的拓扑和 Mesh。汇总器重新读取原始证据，要求每域各有一次通过的故障、故障许可互异，并核对各轮的角色端点、IPv4 与 Cell 布局一致。
+
+~~~sh
+python3 -B tools/verify_host_loss_matrix.py \
+    --round ./host-loss-a ./run-a/topology.json ./run-a/mesh.json \
+    --round ./host-loss-b ./run-b/topology.json ./run-b/mesh.json \
+    --round ./host-loss-c ./run-c/topology.json ./run-c/mesh.json \
+    > ./host-loss-matrix.json
+~~~
+
+如需把独立设施证据与应用结果一并复核，可追加 `--facility ./facility ./allowed_signers facility-audit`。由设施方依据电源控制器、管理平面或物理链路隔离记录填写 `facility/facility.json`，用其审计密钥执行 `ssh-keygen -Y sign -f "$facility_key" -n dwe-host-loss-v1 ./facility/facility.json`。在验收机预先信任该设施方的公钥，把 `facility-audit 公钥` 写入 OpenSSH 的 `allowed_signers` 文件。
+
+设施 JSON 的 `version` 为 1。`hosts` 和 `rounds` 都以 `a`、`b`、`c` 为键。每个主机条目包含 `asset_id`、`failure_domain`、`ipv4`，资产和故障域须各自唯一。每轮包含以下字段。
+
+| 字段 | 设施记录 |
+|---|---|
+| `event_id`、`asset_id` | 原始设施事件标识与失效主机资产标识 |
+| `action` | `power_off` 或 `all_external_links_disconnected` |
+| `isolated_at`、`restored_at` | UTC ISO 8601 时间，故障持续到应用验收结束 |
+| `permit_sha256` | 本轮 `gateway-fault/fault-permit.json` 的 SHA-256 |
+| `record_sha256` | 同目录原始设施记录 `a.log`、`b.log` 或 `c.log` 的 SHA-256 |
+
+验收机和设施时间应使用同一 UTC 时间源。各轮隔离时段须互不重叠。签名通过且清单绑定三轮原始证据时，结果标为 `attested_by_configured_facility_signer`。该状态的物理证据来自受信设施方对资产独立性、动作及时间的核对。故障许可使用应用侧单调时钟。设施记录通过许可摘要绑定本轮，UTC 时间与许可前的投票观测及故障后的应用观测对照。
+
 ### 记录故障前后的投票成员
 
 从目标故障域之外的验收机执行。将 `a`、`b`、`c` 设置为各投票成员实际公布的 HTTPS 客户端地址。下例选 A 即 `failed=$a`，B 和 C 的轮次使用各自的新证据目录并重新采集故障前基线。见证过程保留三成员配置，等待原存活成员完成选主。

@@ -33,12 +33,13 @@ var (
 // Etcd uses the v3 JSON gateway by default. Its endpoints must belong to the
 // same etcd cluster. A supplied HTTP transport must not retry transmitted POSTs.
 type Etcd struct {
-	endpoints  []string
-	client     *http.Client
-	next       atomic.Uint64
-	readLeader atomic.Pointer[leaderReadPreference]
-	watchNext  atomic.Uint64
-	native     nativeKVTransport
+	endpoints                []string
+	client                   *http.Client
+	next                     atomic.Uint64
+	readLeader               atomic.Pointer[leaderReadPreference]
+	leaderPreferredWriteAcks atomic.Uint64
+	watchNext                atomic.Uint64
+	native                   nativeKVTransport
 }
 
 func NewEtcd(endpoints []string, client *http.Client) (*Etcd, error) {
@@ -410,6 +411,9 @@ func (e *Etcd) transactValueRevision(ctx context.Context, checks []Check, values
 		}
 		if !succeeded {
 			return false, 0, nil
+		}
+		if i == 0 && preferred >= 0 && len(writes) > 0 {
+			e.leaderPreferredWriteAcks.Add(1)
 		}
 		return true, header.Revision, nil
 	}

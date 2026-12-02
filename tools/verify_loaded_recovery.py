@@ -564,7 +564,7 @@ def verify_placement(operator, recovery, armed, schedule, timing, bot_window):
 
 
 def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_motion_v2=False, leader_first=False,
-                             mmo_round_recovery=False, etcd_native_kv=False):
+                             mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False):
     require(not guarded_motion_v2 or sticky_motion_pages, '--guarded-motion-v2 requires --sticky-motion-pages')
     require(not leader_first or guarded_motion_v2, '--leader-first requires --guarded-motion-v2')
     require(not mmo_round_recovery or leader_first, '--mmo-round-recovery requires --leader-first')
@@ -581,12 +581,16 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
     if etcd_native_kv:
         require(guarded_motion_v2, '--etcd-native-kv requires --guarded-motion-v2')
         expected.append('--etcd-native-kv')
+    if standby_leader_writes:
+        require(leader_first, '--standby-leader-writes requires --leader-first')
+        expected.append('--standby-leader-writes')
     require(command.count('--mode') == 1 and command.count('--output') == 1 and
             sum(arg.split('=', 1)[0] == '--sticky-motion-pages' for arg in command) == int(sticky_motion_pages) and
             sum(arg.split('=', 1)[0] == '--guarded-motion-v2' for arg in command) == int(guarded_motion_v2) and
             sum(arg.split('=', 1)[0] == '--leader-first' for arg in command) == int(leader_first) and
             sum(arg.split('=', 1)[0] == '--mmo-round-recovery' for arg in command) == int(mmo_round_recovery) and
             sum(arg.split('=', 1)[0] == '--etcd-native-kv' for arg in command) == int(etcd_native_kv) and
+            sum(arg.split('=', 1)[0] == '--standby-leader-writes' for arg in command) == int(standby_leader_writes) and
             command[-len(expected):] == expected, 'recorded command does not select the expected placement arm and storage policy')
 
 
@@ -694,8 +698,59 @@ def verify_guarded_successor(directory, operator, recovery, timing, *, expected_
     return proof
 
 
+def verify_standby_write_preference(directory, operator, recovery, timing, leader_fault, source_metrics):
+    worker_commands = read(directory / 'worker-commands.json')
+    source, successor = operator['source'], operator['successor']
+    nodes = {source, successor, *operator['unaffected_workers']}
+    require(set(worker_commands) == nodes, 'write preference commands do not cover the fixture Workers')
+    common_config = None
+    roles = ('-mesh', '-node', '-listen', '-advertise', '-ops-listen', '-store')
+    for node, args in worker_commands.items():
+        prefer = ['-etcd-leader-write-preference'] if node == successor else []
+        require(isinstance(args, list) and len(args) == 13 + len(prefer) and args[0] == '/fixture/bin/worldd' and
+                tuple(args[1:13:2]) == roles and args[13:] == prefer and
+                all(isinstance(arg, str) and arg and not arg.startswith('-') for arg in args[2:13:2]),
+                'only the standby Worker may request Leader write preference')
+        config, named, listen, advertise, _, stores = args[2:13:2]
+        endpoint = recovery['endpoints']['source'] if node == source else recovery['endpoints']['successor'] if node == successor else advertise
+        require(named == node and advertise == f'http://{listen}' and
+                advertise == endpoint and
+                len(stores.split(',')) == 3 and set(stores.split(',')) == set(leader_fault['original_voters']),
+                'write preference commands do not bind the original Workers and voting endpoints')
+        if common_config is None:
+            common_config = config, stores
+        require(common_config == (config, stores), 'standby write preference changed the shared Worker configuration')
+
+    enabled = 'dwe_world_etcd_leader_write_preference_enabled'
+    active = 'dwe_world_etcd_leader_write_hint_active'
+    acknowledgements = 'dwe_world_etcd_leader_preferred_write_acks_total'
+    require(not any(line.startswith((enabled + ' ', active + ' ', acknowledgements + ' ')) for line in source_metrics),
+            'the source Worker also used Leader write preference')
+    samples = operator['standby_preference_samples']
+    require(set(samples) == {'before', 'after'}, 'missing standby preference sample bounds')
+    evidence = {}
+    for phase in ('before', 'after'):
+        sample = samples[phase]
+        started, ended = sample['started_ns'], sample['ended_ns']
+        lower, upper = ((leader_fault['recovered_monotonic_ns'], timing['fault_started_ns']) if phase == 'before' else
+                        (timing['recovery_process_exited_ns'], operator['timer_observed_monotonic_ns']))
+        require(positive(started) and positive(ended) and lower <= started <= ended <= upper,
+                f'standby preference sample {phase} is outside its recovery phase')
+        metrics = (directory / f'standby-writes-{phase}.prom').read_text().splitlines()
+        verify_worker_identity(metrics, recovery, 'successor')
+        location = f'standby {phase}'
+        require(required_metric_count(metrics, enabled, location) == 1 and
+                required_metric_count(metrics, active, location) == 1,
+                f'{location} did not have an active Leader write hint')
+        evidence[phase] = {'sample_monotonic_ns': [started, ended],
+                           'preferred_write_acks': required_metric_count(metrics, acknowledgements, location)}
+    delta = evidence['after']['preferred_write_acks'] - evidence['before']['preferred_write_acks']
+    require(delta > 0, 'no Leader-preferred write acknowledgements were observed across recovery')
+    return {**evidence, 'preferred_write_ack_delta': delta}
+
+
 def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=False, leader_first=False,
-                     btrfs_nocow=False):
+                     btrfs_nocow=False, standby_leader_writes=False):
     required = ('storage-layout.json', 'operator.json', 'fixture.exit', 'bot-report.json', 'bot-schedule.json',
                 'source-at-permit.prom', 'worker-ticks.jsonl', 'etcd-layout.json', 'recovery/recovery.json',
                 'recovery/client-probes.jsonl', 'recovery/armed.json', 'recovery/fault-request',
@@ -706,6 +761,8 @@ def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=F
         required += ('successor-after-recovery.prom',)
     if leader_first:
         required += ('leader-fault.json', 'resource-observation.json')
+    if standby_leader_writes:
+        required += ('worker-commands.json', 'standby-writes-before.prom', 'standby-writes-after.prom')
     optional = ('build.json', 'binary-sha256.json', 'resource-observation.json', 'resource-samples.jsonl')
     names = (*required, *(f'etcd-{member}.log' for member in members),
              *(name for name in optional if name not in required and (directory / name).is_file()))
@@ -742,7 +799,7 @@ def verify_nocow_command(command, build, storage):
 
 
 def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
-                mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False):
+                mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False):
     operator = read(directory / 'operator.json')
     require(operator['mode'] == directory.name, 'operator evidence belongs to a different mode')
     require(operator['mode'] != STICKY_25K_SOAK_MODE or mmo_round_recovery,
@@ -753,6 +810,10 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
     require(not leader_first or guarded_motion_v2, '--leader-first requires --guarded-motion-v2')
     require(not mmo_round_recovery or leader_first, '--mmo-round-recovery requires --leader-first')
     require(not etcd_native_kv or guarded_motion_v2, '--etcd-native-kv requires --guarded-motion-v2')
+    require(not standby_leader_writes or leader_first, '--standby-leader-writes requires --leader-first')
+    require(operator.get('standby_leader_writes', False) is standby_leader_writes and
+            ('standby_preference_samples' in operator) == standby_leader_writes,
+            'operator used a different standby write preference')
     require(operator.get('etcd_native_kv', False) is etcd_native_kv, 'operator used a different etcd transport')
     if etcd_native_kv:
         worldd = [command for command in build['build']['commands'] if command[-1] == './cmd/worldd']
@@ -819,7 +880,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
         command = read(directory / 'command.json')
         verify_placement_command(command, operator['mode'], sticky_motion_pages,
                                  guarded_motion_v2=guarded_motion_v2, leader_first=leader_first,
-                                 mmo_round_recovery=mmo_round_recovery, etcd_native_kv=etcd_native_kv)
+                                 mmo_round_recovery=mmo_round_recovery, etcd_native_kv=etcd_native_kv,
+                                 standby_leader_writes=standby_leader_writes)
         verify_placement_workload(operator['mode'], bot['config'], workers)
         placement['placement'] = verify_placement(operator, recovery, armed, operator['timer_evidence'],
                                                    timing, bot['window_unix_ns'])
@@ -837,6 +899,9 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
         if operator['mode'] == STICKY_25K_SOAK_MODE:
             require(observation['raw_samples'][0]['end_ns'] < placement['leader_fault']['fault_monotonic_ns'][0],
                     'the original Gateway session was not observed before the Leader fault')
+        if standby_leader_writes:
+            placement['standby_write_preference'] = verify_standby_write_preference(
+                directory, operator, recovery, timing, placement['leader_fault'], metrics)
     if operator['mode'] in STRICT_OFFER_MODES:
         placement['unaffected_worker_cadence'] = summarize_unaffected_worker_cadence(
             rows(directory / 'worker-ticks.jsonl'), raw_bot, operator)
@@ -846,7 +911,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
             'source_real_entities_at_fault': source_real[0],
             'worker_progress': workers, 'membership': membership, 'resources': resources,
             'raw_sha256': evidence_digests(directory, membership['voters'], bool(placement),
-                                          guarded_motion_v2=guarded_motion_v2, leader_first=leader_first, btrfs_nocow=btrfs_nocow),
+                                          guarded_motion_v2=guarded_motion_v2, leader_first=leader_first, btrfs_nocow=btrfs_nocow,
+                                          standby_leader_writes=standby_leader_writes),
             **placement, **gateway_proof}
 
 
@@ -880,6 +946,8 @@ def main():
                         help='require the complete loaded MMO offer and unaffected Worker cadence to pass')
     parser.add_argument('--btrfs-nocow', action='store_true', help='require NOCOW inheritance on both fixture volumes')
     parser.add_argument('--etcd-native-kv', action='store_true', help='verify the native etcd Worker build and actual KV requests')
+    parser.add_argument('--standby-leader-writes', action='store_true',
+                        help='verify an active Leader write preference and acknowledgements only on the standby Worker')
     args = parser.parse_args()
     if args.sticky_motion_pages and set(args.modes) - STICKY_MODES:
         parser.error('--sticky-motion-pages requires a sticky recovery mode')
@@ -891,6 +959,8 @@ def main():
         parser.error('--mmo-round-recovery requires --leader-first')
     if args.etcd_native_kv and not args.guarded_motion_v2:
         parser.error('--etcd-native-kv requires --guarded-motion-v2')
+    if args.standby_leader_writes and not args.leader_first:
+        parser.error('--standby-leader-writes requires --leader-first')
     modes = args.modes or sorted(p.name for p in args.root.iterdir() if (p / 'operator.json').is_file())
     if args.require_complete_offer and (set(modes) - STRICT_OFFER_MODES or not args.mmo_round_recovery):
         parser.error('--require-complete-offer requires 10k or 25k two-fault MMO round recovery evidence')
@@ -906,7 +976,7 @@ def main():
             result = verify_case(directory, builds[mode], sticky_motion_pages=args.sticky_motion_pages,
                                  guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
                                  mmo_round_recovery=args.mmo_round_recovery, btrfs_nocow=args.btrfs_nocow,
-                                 etcd_native_kv=args.etcd_native_kv)
+                                 etcd_native_kv=args.etcd_native_kv, standby_leader_writes=args.standby_leader_writes)
         except (OSError, KeyError, TypeError, ValueError) as err:
             raise ValueError(f'{mode}: {err}') from err
         cases[mode] = result

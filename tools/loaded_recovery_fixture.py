@@ -186,6 +186,14 @@ def sample_guarded_successor(address, bot, *, wait_for_full_sample=False):
         time.sleep(.25)
 
 
+def capture_standby_writes(output, operator, address, phase):
+    started = time.monotonic_ns()
+    metrics = capacity.fetch_worker_metrics(address)
+    ended = time.monotonic_ns()
+    (output / f"standby-writes-{phase}.prom").write_bytes(metrics)
+    operator.setdefault("standby_preference_samples", {})[phase] = {"started_ns": started, "ended_ns": ended}
+
+
 def inject_fault(output, operator, workers, config, settings, recovery, bot, beginning, *, voters=()):
     source, successor = operator["source"], operator["successor"]
     primary = workers[source].process
@@ -220,6 +228,9 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
                 save_json(output / "leader-fault.json", result)
                 if time.time_ns() >= fault_at:
                     raise ValueError("leader recovery consumed the interval before the planned Worker fault")
+            if operator.get("standby_leader_writes", False):
+                wait_for_load_time(fault_at - 1_000_000_000, bot, probe)
+                capture_standby_writes(output, operator, workers[successor].metrics, "before")
             wait_for_load_time(fault_at, bot, probe)
             operator["standby_before"] = preflight(workers[successor].public, settings, successor, operator["cell"], source, 2)
             source_metrics = capacity.fetch_worker_metrics(workers[source].metrics)
@@ -248,6 +259,8 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
             fence.stdin.write(b"after\n")
             fence.stdin.flush()
             operator["fence_evidence"] = fence_line(fence, "passed")
+            if operator.get("standby_leader_writes", False):
+                capture_standby_writes(output, operator, workers[successor].metrics, "after")
             if fixture:
                 remaining = (timer_at - time.time_ns()) / 1_000_000_000
                 operator["timer_evidence"] = fence_line(fence, "settled", timeout=max(10, remaining + 15))
@@ -291,7 +304,7 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
 
 
 def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
-        mmo_round_recovery=False, etcd_native_kv=False):
+        mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False):
     if mode == STICKY_25K_SOAK_MODE and not mmo_round_recovery:
         raise ValueError("the soak mode requires --mmo-round-recovery")
     if sticky_motion_pages and mode not in STICKY_MODES:
@@ -304,6 +317,10 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
         raise ValueError("--mmo-round-recovery requires --leader-first")
     if etcd_native_kv and not guarded_motion_v2:
         raise ValueError("--etcd-native-kv requires --guarded-motion-v2")
+    if standby_leader_writes and not leader_first:
+        raise ValueError("--standby-leader-writes requires --leader-first")
+    if standby_leader_writes:
+        operator["standby_leader_writes"] = True
     workload = MODES[mode]
     active = [f"node-{i}" for i in range(workload.workers)]
     # These strips share edges of equal length. The hotspot workload chooses
@@ -351,12 +368,19 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
                                              "sticky_geometry": settings.get("durable_sticky_geometry", False)}
         config.write_text(json.dumps(settings))
         workers = {}
+        commands = {}
         ready = []
         for node in nodes:
             command = worker_command(config, node, publics[node], metrics[node], stores)
+            if standby_leader_writes:
+                if node == successor:
+                    command.append("-etcd-leader-write-preference")
+                commands[node] = command
             process = services.enter_context(capacity.process(command, output / f"{node}.log"))
             workers[node] = Worker(process, publics[node], metrics[node])
             ready.append((process, publics[node] + "/readyz"))
+        if standby_leader_writes:
+            save_json(output / "worker-commands.json", commands)
         join = secrets.token_urlsafe(32)
         token = data / "join-token"
         token.write_text(join)
@@ -391,7 +415,10 @@ def main():
     parser.add_argument("--leader-first", action="store_true")
     parser.add_argument("--mmo-round-recovery", action="store_true")
     parser.add_argument("--etcd-native-kv", action="store_true")
+    parser.add_argument("--standby-leader-writes", action="store_true")
     args = parser.parse_args()
+    if args.standby_leader_writes and not args.leader_first:
+        parser.error("--standby-leader-writes requires --leader-first")
     if args.sticky_motion_pages and args.mode not in STICKY_MODES:
         parser.error("--sticky-motion-pages requires a sticky recovery mode")
     if args.guarded_motion_v2 and not args.sticky_motion_pages:
@@ -407,7 +434,8 @@ def main():
     try:
         run(args.mode, args.output, operator, sticky_motion_pages=args.sticky_motion_pages,
             guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
-            mmo_round_recovery=args.mmo_round_recovery, etcd_native_kv=args.etcd_native_kv)
+            mmo_round_recovery=args.mmo_round_recovery, etcd_native_kv=args.etcd_native_kv,
+            standby_leader_writes=args.standby_leader_writes)
         operator["status"] = "passed"
     finally:
         save_json(args.output / "operator.json", operator)

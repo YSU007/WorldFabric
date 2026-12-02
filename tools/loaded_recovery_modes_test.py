@@ -61,18 +61,19 @@ class LoadedModeTests(unittest.TestCase):
                 self.assertEqual(bot["issues"], ["overran_slots"])
 
     def test_driver_and_fixture_enable_strict_offers(self):
-        for mode, entities, process_timeout, native, duration, arm_timeout, schedule in (
-            (MODE, 10_000, 330, False, 120, 90, (20, 40, 90)),
-            (STICKY_25K_MODE, 25_000, 365, False, 120, 90, (20, 40, 90)),
-            (STICKY_25K_MODE, 25_000, 365, True, 120, 90, (20, 40, 90)),
-            (STICKY_25K_SOAK_MODE, 25_000, 845, False, 600, 420, (240, 360, 480)),
+        for mode, entities, process_timeout, native, duration, arm_timeout, schedule, preferred in (
+            (MODE, 10_000, 330, False, 120, 90, (20, 40, 90), False),
+            (STICKY_25K_MODE, 25_000, 365, False, 120, 90, (20, 40, 90), False),
+            (STICKY_25K_MODE, 25_000, 365, True, 120, 90, (20, 40, 90), False),
+            (STICKY_25K_SOAK_MODE, 25_000, 845, False, 600, 420, (240, 360, 480), False),
+            (STICKY_25K_SOAK_MODE, 25_000, 845, False, 600, 420, (240, 360, 480), True),
         ):
-            with self.subTest(mode=mode, native=native):
-                self.assert_driver_and_fixture_offer(mode, entities, process_timeout, native, duration, arm_timeout, schedule)
+            with self.subTest(mode=mode, native=native, preferred=preferred):
+                self.assert_driver_and_fixture_offer(mode, entities, process_timeout, native, duration, arm_timeout, schedule, preferred)
 
-    def assert_driver_and_fixture_offer(self, mode, entities, process_timeout, native, duration, arm_timeout, schedule):
+    def assert_driver_and_fixture_offer(self, mode, entities, process_timeout, native, duration, arm_timeout, schedule, preferred):
         token = "dwe-loaded-recovery-" + "1" * 32
-        options = dict(OPTIONS, etcd_native_kv=native)
+        options = dict(OPTIONS, etcd_native_kv=native, standby_leader_writes=preferred)
         with TemporaryDirectory() as temp:
             directory = Path(temp)
             with (patch.object(driver.uuid, "uuid4", return_value=UUID("1" * 32)),
@@ -85,9 +86,12 @@ class LoadedModeTests(unittest.TestCase):
             suffix = ["--mode", mode, "--output", "/evidence", *FLAGS]
             if native:
                 suffix.append("--etcd-native-kv")
+            if preferred:
+                suffix.append("--standby-leader-writes")
             self.assertEqual(command[-len(suffix):], suffix)
             verify.verify_placement_command(command, mode, True, guarded_motion_v2=True,
-                                            leader_first=True, mmo_round_recovery=True, etcd_native_kv=native)
+                                            leader_first=True, mmo_round_recovery=True, etcd_native_kv=native,
+                                            standby_leader_writes=preferred)
 
             (directory / "storage-layout.json").write_text(json.dumps({
                 "backend_fs": "ext4", "wal_fs": "ext4", "backend_mount": temp, "wal_mount": temp,
@@ -97,12 +101,14 @@ class LoadedModeTests(unittest.TestCase):
             original_read = Path.read_text
             pids = count(100)
             captured = {}
+            launched = []
 
             def read(path, *args, **kwargs):
                 return "test-boot" if path == BOOT_PATH else original_read(path, *args, **kwargs)
 
             @contextmanager
-            def process(*_args):
+            def process(command, _log):
+                launched.append(command)
                 yield SimpleNamespace(pid=next(pids))
 
             def measure(_output, _operator, workers, config, recovery, _marker, _targets, command, *, leader_first):
@@ -124,6 +130,15 @@ class LoadedModeTests(unittest.TestCase):
             self.assertEqual(captured["settings"]["tick_interval"], 50_000_000)
             self.assertTrue(captured["settings"]["sticky_motion_page_wire_v2"])
             self.assertEqual(captured["settings"].get("etcd_native_kv", False), native)
+            self.assertFalse(captured["settings"].get("etcd_leader_write_preference", False))
+            overrides = [command[command.index("-node") + 1] for command in launched
+                         if "-etcd-leader-write-preference" in command]
+            self.assertEqual(overrides, ["standby"] if preferred else [])
+            self.assertIs(operator.get("standby_leader_writes", False), preferred)
+            if preferred:
+                recorded = json.loads((directory / "worker-commands.json").read_text())
+                self.assertEqual(recorded, dict(zip(captured["worlds"], launched[:-1])))
+
             self.assertEqual(operator.get("etcd_native_kv", False), native)
             args = captured["command"]
             expected = {"-entities": str(entities), "-movers": "1000", "-observers": "1000", "-duration": f"{duration}s",

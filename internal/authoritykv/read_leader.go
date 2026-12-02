@@ -88,6 +88,12 @@ func (e *Etcd) LeaderWriteHintActive() bool {
 	return e.preferredWriteIndex() >= 0
 }
 
+// LeaderPreferredWriteAcks counts successful write transactions acknowledged
+// by the endpoint selected on the first attempt using the leader hint.
+func (e *Etcd) LeaderPreferredWriteAcks() uint64 {
+	return e.leaderPreferredWriteAcks.Load()
+}
+
 func (p *leaderReadPreference) refresh(ctx context.Context, e *Etcd) {
 	started := p.now()
 	probe, cancel := context.WithTimeout(ctx, readLeaderTimeout)

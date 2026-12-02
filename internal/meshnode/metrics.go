@@ -140,6 +140,7 @@ func (n *Node) WriteMetrics(out io.Writer) {
 			active = 1
 		}
 		fmt.Fprintf(out, "# HELP dwe_world_etcd_leader_write_hint_active Whether an opted-in Worker has a current etcd leader write hint.\n# TYPE dwe_world_etcd_leader_write_hint_active gauge\ndwe_world_etcd_leader_write_hint_active %d\n", active)
+		fmt.Fprintf(out, "# HELP dwe_world_etcd_leader_preferred_write_acks_total Successful write transactions acknowledged on the first attempt using the etcd leader hint.\n# TYPE dwe_world_etcd_leader_preferred_write_acks_total counter\ndwe_world_etcd_leader_preferred_write_acks_total %d\n", n.leaderReadStore.LeaderPreferredWriteAcks())
 	}
 	if n.nativeKVStore != nil {
 		exactReads, writes := n.nativeKVStore.NativeKVRequests()

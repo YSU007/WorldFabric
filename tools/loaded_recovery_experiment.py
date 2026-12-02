@@ -66,7 +66,7 @@ def cleanup(token, volumes, evidence):
 
 
 def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
-             mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False):
+             mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False):
     if mode == STICKY_25K_SOAK_MODE and not mmo_round_recovery:
         raise ValueError("the soak mode requires --mmo-round-recovery")
     if sticky_motion_pages and mode not in STICKY_MODES:
@@ -79,6 +79,8 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
         raise ValueError("--mmo-round-recovery requires --leader-first")
     if etcd_native_kv and not guarded_motion_v2:
         raise ValueError("--etcd-native-kv requires --guarded-motion-v2")
+    if standby_leader_writes and not leader_first:
+        raise ValueError("--standby-leader-writes requires --leader-first")
     token = "dwe-loaded-recovery-" + uuid.uuid4().hex
     owner = f"{OWNER}={token}"
     data_volume, wal_volume = token + "-data", token + "-wal"
@@ -106,6 +108,8 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
         argv.append("--mmo-round-recovery")
     if etcd_native_kv:
         argv.append("--etcd-native-kv")
+    if standby_leader_writes:
+        argv.append("--standby-leader-writes")
     (evidence / "command.json").write_text(json.dumps(argv, indent=2) + "\n")
     try:
         for name in volumes:
@@ -145,7 +149,11 @@ def main():
     parser.add_argument("--etcdctl", type=Path, help="Linux arm64 etcdctl from the same pinned release")
     parser.add_argument("--btrfs-nocow", action="store_true", help="initialize new fixture WAL and data volumes with Btrfs NOCOW")
     parser.add_argument("--etcd-native-kv", action="store_true", help="build Workers with and enable the pinned etcd gRPC KV transport")
+    parser.add_argument("--standby-leader-writes", action="store_true",
+                        help="prefer the current etcd Leader for standby Worker write transactions")
     args = parser.parse_args()
+    if args.standby_leader_writes and not args.leader_first:
+        parser.error("--standby-leader-writes requires --leader-first")
     if args.sticky_motion_pages and args.mode not in STICKY_MODES:
         parser.error("--sticky-motion-pages requires a sticky recovery mode")
     if args.guarded_motion_v2 and not args.sticky_motion_pages:
@@ -198,7 +206,7 @@ def main():
         return run_case(fixture, evidence, args.mode, sticky_motion_pages=args.sticky_motion_pages,
                         guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
                         mmo_round_recovery=args.mmo_round_recovery, btrfs_nocow=args.btrfs_nocow,
-                        etcd_native_kv=args.etcd_native_kv)
+                        etcd_native_kv=args.etcd_native_kv, standby_leader_writes=args.standby_leader_writes)
 
 
 if __name__ == "__main__":

@@ -363,6 +363,18 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertIs(capacity.motion_page_report(args, settings)[key], True)
         self.assertNotIn(key, capacity.mesh_config(8, "slg", args))
 
+    def test_stamped_scope_reuse_is_independent_and_requires_cold_reuse(self):
+        key = "sticky_motion_stamped_scope_reuse"
+        args = argparse.Namespace(compare_motion_pages=True, world_size=4096, chunk_size=16, tick_hz=20)
+        self.assertNotIn(key, capacity.mesh_config(8, "mmo", args))
+        setattr(args, key, True)
+        with self.assertRaisesRegex(ValueError, "--sticky-motion-stamped-scope-reuse requires"):
+            capacity.validate_motion_page_arguments(args)
+        settings = capacity.mesh_config(8, "mmo", args)
+        self.assertIs(settings[key], True)
+        self.assertIs(capacity.motion_page_report(args, settings)[key], True)
+        self.assertNotIn(key, capacity.mesh_config(8, "slg", args))
+
     def test_compact_velocity_receipts_only_change_the_storage_offer(self):
         extra = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
                  "--mmo-large-page-guard-batch", "--mmo-wide-pages", "--mmo-roster-stamp")

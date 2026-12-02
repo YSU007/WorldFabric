@@ -92,7 +92,7 @@ func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot) (bool, e
 				prior.replica.View.Version == record.State.ViewVersion {
 				next.replica = prior.replica
 				if len(records) == 1 && horizon == 0 {
-					n.known[id] = next
+					n.setKnownProjection(id, next)
 					return true, nil
 				}
 			} else {
@@ -105,21 +105,17 @@ func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot) (bool, e
 		}
 		pending[id] = next
 	}
-	if horizon > n.scopeRevision {
-		inventory := n.projectionInventory(indexed)
-		for id, projection := range pending {
-			if retiredProjection(id, projection, inventory, horizon) {
-				pending[id] = knownProjection{}
-			}
+	advance := horizon > n.scopeRevision
+	var nextExceptions, candidates projectionScopeExceptions
+	if advance {
+		track := n.config.StickyMotionStampedScopeReuse && layout != nil
+		if track && knownCold {
+			candidates = n.projectionExceptions
 		}
-		for id, projection := range n.known {
-			if _, updated := pending[id]; updated || !retiredProjection(id, projection, inventory, horizon) {
-				continue
-			}
-			if len(pending) == maxSparseProjectionRows {
-				return false, nil
-			}
-			pending[id] = knownProjection{}
+		var staged bool
+		nextExceptions, staged = n.stageScopeRetirements(pending, indexed, horizon, candidates, track)
+		if !staged {
+			return false, nil
 		}
 	}
 
@@ -137,11 +133,24 @@ func (n *Node) installSparseProjection(snapshot authority.WorkSnapshot) (bool, e
 			return true, err
 		}
 	}
+	var priorExceptions projectionScopeExceptions
+	if advance {
+		priorExceptions = n.projectionExceptions
+		n.projectionExceptions = nil
+	}
 	for id, projection := range pending {
 		if projection.revision == 0 {
-			delete(n.known, id)
+			n.removeKnownProjection(id)
 		} else {
-			n.known[id] = projection
+			n.setKnownProjection(id, projection)
+		}
+	}
+	if advance {
+		n.projectionExceptions = nextExceptions
+		n.scopeExceptionScratch = priorExceptions
+		if candidates != nil {
+			n.load.workTickSample.stampedScopeReconciliations.Add(1)
+			n.load.workTickSample.stampedScopeExceptionRows.Add(uint64(len(candidates)))
 		}
 	}
 	n.scopeRevision = max(n.scopeRevision, horizon)

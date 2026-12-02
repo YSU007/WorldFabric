@@ -77,6 +77,9 @@ type Node struct {
 	projectedCold     *authority.StampedColdLayout // protected by projectionMu
 	projection        atomic.Pointer[publishedProjection]
 
+	projectionExceptions  projectionScopeExceptions // protected by projectionMu
+	scopeExceptionScratch projectionScopeExceptions // spare map for atomic staging
+
 	membersMu sync.Mutex
 	members   atomic.Pointer[peerSnapshot]
 	routesMu  sync.Mutex

@@ -211,6 +211,8 @@ type Config struct {
 	StickyMotionScalarColdInventory bool `json:"sticky_motion_scalar_cold_inventory,omitempty"`
 	// StickyMotionStampedColdReuse reuses bounded immutable cold Tick layouts after a fresh roster proof.
 	StickyMotionStampedColdReuse bool `json:"sticky_motion_stamped_cold_reuse,omitempty"`
+	// StickyMotionStampedScopeReuse rechecks only changed projection membership after the same stamped roster.
+	StickyMotionStampedScopeReuse bool `json:"sticky_motion_stamped_scope_reuse,omitempty"`
 	// StickyMotionTickVelocity admits guarded input into the durable motion commit.
 	StickyMotionTickVelocity bool `json:"sticky_motion_tick_velocity,omitempty"`
 	// StickyMotionTickVelocityLimit optionally raises shared Tick admission to 24 or 28 on wide V2 or V3 pages.
@@ -492,6 +494,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionStampedColdReuse && (!c.StickyMotionScalarColdInventory || !c.StickyMotionRosterStamp || !c.StickyMotionShardedColdRoster || !c.DurableSparseProjection) {
 		return nil, errors.New("sticky_motion_stamped_cold_reuse requires the scalar, stamped, sharded cold inventory and durable sparse projection")
+	}
+	if c.StickyMotionStampedScopeReuse && !c.StickyMotionStampedColdReuse {
+		return nil, errors.New("sticky_motion_stamped_scope_reuse requires sticky_motion_stamped_cold_reuse")
 	}
 	if c.StickyMotionGuardedRouteHint && !c.DurableStickyOwnership {
 		return nil, errors.New("sticky_motion_guarded_route_hint requires durable_sticky_ownership")

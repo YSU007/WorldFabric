@@ -95,6 +95,8 @@ func (n *Node) installAt(snapshot authority.WorkSnapshot) (err error) {
 			n.projectedCold = nil
 			if err == nil && horizon > previousHorizon && n.scopeRevision == horizon {
 				n.projectedCold = snapshot.StampedColdLayout()
+			} else {
+				n.projectionExceptions = nil
 			}
 		}()
 	}
@@ -111,6 +113,11 @@ func (n *Node) installAt(snapshot authority.WorkSnapshot) (err error) {
 			return err
 		}
 	}
+	if horizon > 0 {
+		// Full rebuilds still retire the entire inventory; a later sparse
+		// publication can establish its own exception certificate.
+		n.projectionExceptions = nil
+	}
 	changed := false
 	for i, record := range records {
 		id := record.Authority.Entity
@@ -120,7 +127,7 @@ func (n *Node) installAt(snapshot authority.WorkSnapshot) (err error) {
 			return err
 		}
 		if accepted {
-			n.known[id] = next
+			n.setKnownProjection(id, next)
 			changed = changed || next.replica != previous.replica
 		}
 	}
@@ -134,7 +141,7 @@ func (n *Node) installAt(snapshot authority.WorkSnapshot) (err error) {
 			}
 			_, present := slices.BinarySearch(indexed, id)
 			if !present || projection.replica == nil {
-				delete(n.known, id)
+				n.removeKnownProjection(id)
 				changed = changed || projection.replica != nil
 			}
 		}
@@ -232,7 +239,7 @@ func (n *Node) installProjectionPatch(records []authority.Record) error {
 		n.load.eventProjection.observe(len(patch), rebuiltPages, copiedRows)
 	}
 	for id, projection := range pending {
-		n.known[id] = projection
+		n.setKnownProjection(id, projection)
 	}
 	if next != nil {
 		n.projection.Store(next)
@@ -328,7 +335,7 @@ func (n *Node) appendFreshProjection(record authority.Record) (bool, error) {
 	if err := n.feed.Add(replica); err != nil {
 		return true, err
 	}
-	n.known[id] = knownProjection{revision: record.Revision, replica: &replica}
+	n.setKnownProjection(id, knownProjection{revision: record.Revision, replica: &replica})
 	if current == nil || current.pages == nil {
 		n.projection.Store(&publishedProjection{replicas: append(tail, replica)})
 		return true, nil

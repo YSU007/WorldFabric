@@ -843,6 +843,14 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 	if _, err := coldReuse.Layout(); err != nil {
 		t.Fatalf("stamped cold reuse rejected the scoped sparse projection: %v", err)
 	}
+	coldReuse.StickyMotionStampedScopeReuse = true
+	if _, err := coldReuse.Layout(); err != nil {
+		t.Fatalf("stamped scope reuse rejected the proved cold layout: %v", err)
+	}
+	coldReuse.StickyMotionStampedColdReuse = false
+	if _, err := coldReuse.Layout(); err == nil {
+		t.Fatal("stamped scope reuse accepted without stamped cold reuse")
+	}
 	wide.StickyMotionRosterStamp = true
 	if _, err := wide.Layout(); err != nil {
 		t.Fatalf("roster stamps rejected wide guarded motion: %v", err)

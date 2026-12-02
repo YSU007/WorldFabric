@@ -30,6 +30,7 @@ type workTickSampleMetrics struct {
 	rosterColdShardsShared, rosterColdShardRowsCopied        atomic.Uint64
 	rosterColdCachedRows, rosterColdCachedBytes              atomic.Uint64
 	stampedColdRowsReused                                    atomic.Uint64
+	stampedScopeReconciliations, stampedScopeExceptionRows   atomic.Uint64
 
 	markerPrefetchAttempts, markerPrefetchRequested, markerPrefetchReused          atomic.Uint64
 	compactBaseHintReads, compactBaseHintFallbacks, compactBaseHintReused          atomic.Uint64
@@ -208,6 +209,13 @@ func (m *workTickSampleMetrics) writeStampedColdReuse(out io.Writer) {
 	const name = "dwe_world_work_tick_stamped_cold_rows_reused_total"
 	fmt.Fprintf(out, "# HELP %s Stationary row slots reused by an identical freshly stamped Tick layout.\n# TYPE %s counter\n%s %d\n",
 		name, name, name, m.stampedColdRowsReused.Load())
+}
+
+func (m *workTickSampleMetrics) writeStampedScopeReuse(out io.Writer) {
+	const name = "dwe_world_work_tick_stamped_scope_total"
+	fmt.Fprintf(out, "# HELP %s Reused projection membership passes and checked exception rows.\n# TYPE %s counter\n", name, name)
+	fmt.Fprintf(out, "%s{kind=\"reconciled\"} %d\n", name, m.stampedScopeReconciliations.Load())
+	fmt.Fprintf(out, "%s{kind=\"exception_rows\"} %d\n", name, m.stampedScopeExceptionRows.Load())
 }
 
 func (m *workTickSampleMetrics) writeMetrics(out io.Writer) {

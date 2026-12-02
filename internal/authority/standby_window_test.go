@@ -15,8 +15,17 @@ import (
 
 type standbyWindowTestKV struct {
 	*authoritykv.Memory
-	leasedKey string
-	write     func(context.Context, []authoritykv.Check, []authoritykv.Write) (bool, int64, error)
+	leasedKey     string
+	limitedPrefix string
+	pageLimit     int
+	write         func(context.Context, []authoritykv.Check, []authoritykv.Write) (bool, int64, error)
+}
+
+func (k *standbyWindowTestKV) ReadPage(ctx context.Context, prefix, after string, limit int) ([]authoritykv.Value, bool, error) {
+	if prefix == k.limitedPrefix {
+		limit = min(limit, k.pageLimit)
+	}
+	return authoritykv.ReadPage(ctx, k.Memory, prefix, after, limit)
 }
 
 func (k *standbyWindowTestKV) Get(ctx context.Context, key string) (authoritykv.Value, bool, error) {
@@ -55,19 +64,22 @@ func TestStandbyWindowResumesAfterPartialCommit(t *testing.T) {
 		want       error
 		lost       bool
 		faultIndex int
+		pageLimit  int
 	}{
 		{name: "comparison rejected", want: ErrConflict, faultIndex: standbyWindowBatchSize},
 		{name: "commit acknowledgement lost", want: authoritykv.ErrResultUnknown, lost: true, faultIndex: standbyWindowBatchSize},
 		{name: "later window acknowledgement lost", want: authoritykv.ErrResultUnknown, lost: true,
 			faultIndex: standbyWindowPages * standbyWindowBatchSize},
+		{name: "short page retains source scope", want: ErrConflict, faultIndex: standbyWindowBatchSize,
+			pageLimit: 2 * standbyWindowBatchSize},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			testStandbyWindowResume(t, tc.want, tc.lost, tc.faultIndex)
+			testStandbyWindowResume(t, tc.want, tc.lost, tc.faultIndex, tc.pageLimit)
 		})
 	}
 }
 
-func testStandbyWindowResume(t *testing.T, want error, lost bool, faultIndex int) {
+func testStandbyWindowResume(t *testing.T, want error, lost bool, faultIndex, pageLimit int) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -89,6 +101,10 @@ func testStandbyWindowResume(t *testing.T, want error, lost bool, faultIndex int
 		}
 	}
 	raw.leasedKey = s.memberKey(spare.Node)
+	if pageLimit > 0 {
+		raw.limitedPrefix = s.workPrefix(source.Node)
+		raw.pageLimit = pageLimit
+	}
 	rows := make([]Record, standbyWindowPages*standbyWindowBatchSize+2)
 	for i := range rows {
 		rows[i] = createAt(t, s, actor, 8)
@@ -213,6 +229,7 @@ func testStandbyWindowResume(t *testing.T, want error, lost bool, faultIndex int
 		t.Fatalf("faulted batch committed=%t, want %t", ok, lost)
 	}
 
+	var continued bool
 	for !progress.Scanned {
 		live, member, checks, err = s.standbyStepState(ctx, s.kv.Get, progress, gotRevision, candidate)
 		if err != nil {
@@ -221,6 +238,16 @@ func testStandbyWindowResume(t *testing.T, want error, lost bool, faultIndex int
 		gotRevision, err = s.scanStandbyWindow(ctx, live, member, &progress, checks, &timing)
 		if err != nil || gotRevision <= revision {
 			t.Fatalf("resume failed window: revision=%d error=%v", gotRevision, err)
+		}
+		if pageLimit > 0 && !continued {
+			// Exactly the first batch committed before the injected conflict.
+			last := rows[standbyWindowBatchSize+pageLimit-1].Authority.Entity
+			expected := s.workKey(source.Node, last)
+			durable, durableRevision, err := s.readStandbyRecovery(ctx, s.kv.Get)
+			if err != nil || durableRevision != gotRevision || durable.Scan != standbyScanSource || durable.Scanned || durable.After != expected {
+				t.Fatalf("short page cursor: %+v revision=%d err=%v, want last marker %s", durable, durableRevision, err, expected)
+			}
+			continued = true
 		}
 	}
 	published, err := s.ApplyFailover(ctx, plan, source.Node, candidate)

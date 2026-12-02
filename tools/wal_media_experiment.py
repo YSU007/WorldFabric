@@ -115,7 +115,7 @@ def docker_build_target(info):
     return go_architectures[fields[2]]
 
 
-def stage_fixture(src, root, etcd, *, extra_commands=None):
+def stage_fixture(src, root, etcd, *, extra_commands=None, worldd_build_flags=()):
     if check(["git", "status", "--porcelain"], cwd=src):
         raise ValueError("a clean Git checkout is required")
     revision = check(["git", "rev-parse", "HEAD"], cwd=src)
@@ -138,7 +138,7 @@ def stage_fixture(src, root, etcd, *, extra_commands=None):
     commands = {"worldd": "./cmd/worldd", "bot": "./cmd/bot"}
     if extra_commands:
         commands.update(extra_commands)
-    builds = [["go", "build", "-trimpath", "-o", str(binary / name), package]
+    builds = [["go", "build", "-trimpath", *(worldd_build_flags if name == "worldd" else ()), "-o", str(binary / name), package]
               for name, package in commands.items()]
     for argv in builds:
         subprocess.run(argv, cwd=src, env=env, check=True, timeout=90)

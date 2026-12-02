@@ -24,6 +24,7 @@ ENTRYPOINT = """python3 -B /fixture/mounts.py disk
 exec python3 -B /fixture/tools/loaded_recovery_fixture.py "$@"
 """
 NOCOW_ENTRYPOINT = ENTRYPOINT.replace("mounts.py disk\n", f"mounts.py {BTRFS_NOCOW_TREATMENT}\n")
+NATIVE_WORLD_BUILD = ('-modfile=etcdgrpc.mod', '-tags=etcdgrpc')
 
 
 def mount(kind, source, target, *options):
@@ -65,7 +66,7 @@ def cleanup(token, volumes, evidence):
 
 
 def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
-             mmo_round_recovery=False, btrfs_nocow=False):
+             mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False):
     if sticky_motion_pages and mode not in STICKY_MODES:
         raise ValueError("--sticky-motion-pages requires a sticky recovery mode")
     if guarded_motion_v2 and not sticky_motion_pages:
@@ -74,6 +75,8 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
         raise ValueError("--leader-first requires --guarded-motion-v2")
     if mmo_round_recovery and not leader_first:
         raise ValueError("--mmo-round-recovery requires --leader-first")
+    if etcd_native_kv and not guarded_motion_v2:
+        raise ValueError("--etcd-native-kv requires --guarded-motion-v2")
     token = "dwe-loaded-recovery-" + uuid.uuid4().hex
     owner = f"{OWNER}={token}"
     data_volume, wal_volume = token + "-data", token + "-wal"
@@ -99,6 +102,8 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
         argv.append("--leader-first")
     if mmo_round_recovery:
         argv.append("--mmo-round-recovery")
+    if etcd_native_kv:
+        argv.append("--etcd-native-kv")
     (evidence / "command.json").write_text(json.dumps(argv, indent=2) + "\n")
     try:
         for name in volumes:
@@ -137,6 +142,7 @@ def main():
                         help="replay round requests within their original slot during the two-fault fixture")
     parser.add_argument("--etcdctl", type=Path, help="Linux arm64 etcdctl from the same pinned release")
     parser.add_argument("--btrfs-nocow", action="store_true", help="initialize new fixture WAL and data volumes with Btrfs NOCOW")
+    parser.add_argument("--etcd-native-kv", action="store_true", help="build Workers with and enable the pinned etcd gRPC KV transport")
     args = parser.parse_args()
     if args.sticky_motion_pages and args.mode not in STICKY_MODES:
         parser.error("--sticky-motion-pages requires a sticky recovery mode")
@@ -146,6 +152,8 @@ def main():
         parser.error("--leader-first requires --guarded-motion-v2")
     if args.mmo_round_recovery and not args.leader_first:
         parser.error("--mmo-round-recovery requires --leader-first")
+    if args.etcd_native_kv and not args.guarded_motion_v2:
+        parser.error("--etcd-native-kv requires --guarded-motion-v2")
     if args.leader_first != (args.etcdctl is not None):
         parser.error("--leader-first and --etcdctl must be used together")
     src = args.source.resolve(strict=True)
@@ -165,7 +173,8 @@ def main():
     evidence.mkdir(mode=0o700)
     with TemporaryDirectory(prefix=".fixture-", dir=root) as staging:
         stage_root = Path(staging)
-        fixture = stage_fixture(src, stage_root, etcd, extra_commands=TOOLS)
+        build_flags = NATIVE_WORLD_BUILD if args.etcd_native_kv else ()
+        fixture = stage_fixture(src, stage_root, etcd, extra_commands=TOOLS, worldd_build_flags=build_flags)
         metadata = json.loads((stage_root / "build.json").read_text())
         measured_scripts = (*(tool.name for tool in host_tools), INNER, "gateway_recovery_acceptance.py",
                             "remote_acceptance.py", "verify_loaded_recovery.py", "verify_gateway_recovery.py")
@@ -186,7 +195,8 @@ def main():
         (evidence / "build.json").write_text(json.dumps(metadata, indent=2) + "\n")
         return run_case(fixture, evidence, args.mode, sticky_motion_pages=args.sticky_motion_pages,
                         guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
-                        mmo_round_recovery=args.mmo_round_recovery, btrfs_nocow=args.btrfs_nocow)
+                        mmo_round_recovery=args.mmo_round_recovery, btrfs_nocow=args.btrfs_nocow,
+                        etcd_native_kv=args.etcd_native_kv)
 
 
 if __name__ == "__main__":

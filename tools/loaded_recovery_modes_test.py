@@ -1,4 +1,5 @@
 from contextlib import contextmanager, redirect_stdout
+from hashlib import sha256
 from io import StringIO
 from itertools import count
 import json
@@ -25,7 +26,7 @@ BOOT_PATH = Path("/proc/sys/kernel/random/boot_id")
 class LoadedModeTests(unittest.TestCase):
     def test_nocow_run_is_bound_to_its_private_volume_pair(self):
         token = "dwe-loaded-recovery-" + "1" * 32
-        build = {"images": {"python": PYTHON}, "mount_initializer_sha256": verify.hashlib.sha256(MOUNTS.encode()).hexdigest()}
+        build = {"images": {"python": PYTHON}, "mount_initializer_sha256": sha256(MOUNTS.encode()).hexdigest()}
         storage = {"wal_mount": WAL, "backend_mount": BACKEND}
         with TemporaryDirectory() as temporary:
             directory = Path(temporary)
@@ -57,24 +58,30 @@ class LoadedModeTests(unittest.TestCase):
         self.assertEqual(bot["issues"], ["overran_slots"])
 
     def test_driver_and_fixture_enable_both_strict_offers(self):
-        for mode, entities, process_timeout in ((MODE, 10_000, 330), (STICKY_25K_MODE, 25_000, 365)):
-            with self.subTest(mode=mode):
-                self.assert_driver_and_fixture_offer(mode, entities, process_timeout)
+        for mode, entities, process_timeout, native in ((MODE, 10_000, 330, False),
+                                                        (STICKY_25K_MODE, 25_000, 365, False),
+                                                        (STICKY_25K_MODE, 25_000, 365, True)):
+            with self.subTest(mode=mode, native=native):
+                self.assert_driver_and_fixture_offer(mode, entities, process_timeout, native)
 
-    def assert_driver_and_fixture_offer(self, mode, entities, process_timeout):
+    def assert_driver_and_fixture_offer(self, mode, entities, process_timeout, native):
         token = "dwe-loaded-recovery-" + "1" * 32
+        options = dict(OPTIONS, etcd_native_kv=native)
         with TemporaryDirectory() as temp:
             directory = Path(temp)
             with (patch.object(driver.uuid, "uuid4", return_value=UUID("1" * 32)),
                   patch.object(driver, "check", side_effect=lambda argv, **_: argv[-1] if argv[2] == "create" else token),
                   patch.object(driver, "cleanup"), patch.object(driver.subprocess, "run") as docker):
                 docker.return_value.returncode = 0
-                self.assertEqual(driver.run_case(directory / "fixture", directory, mode, **OPTIONS), 0)
+                self.assertEqual(driver.run_case(directory / "fixture", directory, mode, **options), 0)
                 self.assertEqual(docker.call_args.kwargs["timeout"], process_timeout)
             command = json.loads((directory / "command.json").read_text())
-            self.assertEqual(command[-8:], ["--mode", mode, "--output", "/evidence", *FLAGS])
+            suffix = ["--mode", mode, "--output", "/evidence", *FLAGS]
+            if native:
+                suffix.append("--etcd-native-kv")
+            self.assertEqual(command[-len(suffix):], suffix)
             verify.verify_placement_command(command, mode, True, guarded_motion_v2=True,
-                                            leader_first=True, mmo_round_recovery=True)
+                                            leader_first=True, mmo_round_recovery=True, etcd_native_kv=native)
 
             (directory / "storage-layout.json").write_text(json.dumps({
                 "backend_fs": "ext4", "wal_fs": "ext4", "backend_mount": temp, "wal_mount": temp,
@@ -102,7 +109,7 @@ class LoadedModeTests(unittest.TestCase):
                   patch.object(fixture.capacity, "start_etcd", return_value=["http://127.0.0.1:2379"]),
                   patch.object(fixture.capacity, "process", process), patch.object(fixture.capacity, "wait_ready"),
                   patch.object(fixture, "measure", measure)):
-                fixture.run(mode, directory, operator, **OPTIONS)
+                fixture.run(mode, directory, operator, **options)
             self.assertEqual(captured["worlds"], [*(f"node-{i}" for i in range(8)), "standby"])
             self.assertEqual((operator["source"], operator["cell"], operator["source_pid"]), ("node-4", "cell-4", 104))
             self.assertEqual(operator["placement_fixture"]["mode"], "sticky")
@@ -110,6 +117,8 @@ class LoadedModeTests(unittest.TestCase):
             self.assertIn("-mmo-round-recovery", captured["command"])
             self.assertEqual(captured["settings"]["tick_interval"], 50_000_000)
             self.assertTrue(captured["settings"]["sticky_motion_page_wire_v2"])
+            self.assertEqual(captured["settings"].get("etcd_native_kv", False), native)
+            self.assertEqual(operator.get("etcd_native_kv", False), native)
             args = captured["command"]
             expected = {"-entities": str(entities), "-movers": "1000", "-observers": "1000", "-duration": "120s",
                         "-round-interval": "5s", "-parallelism": "64", "-seed": "42", "-distribution": "cross-all"}

@@ -166,7 +166,14 @@ func (s *Store) runStandbyRecovery(ctx context.Context, plan mesh.TopologyPlan, 
 			return s.publishStandbyRecovery(ctx, live, recovery, checks, &timing)
 		default:
 			for {
-				committedRevision, err := s.scanStandbyPage(ctx, live, member, &recovery, checks, &timing)
+				scan := s.scanStandbyPage
+				// Require the compact etcd backend with durable write acknowledgements.
+				if recovery.Scan == standbyScanSource && s.motionPages != nil {
+					if _, ok := s.motionPages.raw.(*authoritykv.Etcd); ok {
+						scan = s.scanStandbyWindow
+					}
+				}
+				committedRevision, err := scan(ctx, live, member, &recovery, checks, &timing)
 				if err != nil {
 					return mesh.Topology{}, err
 				}
@@ -460,8 +467,8 @@ func (s *Store) readRecordPage(ctx context.Context, node foundation.NodeID, afte
 	if err != nil {
 		return nil, false, err
 	}
-	rows := make([]recordPageRow, 0, len(values))
 	if node == "" {
+		rows := make([]recordPageRow, 0, len(values))
 		for _, value := range values {
 			rows = append(rows, recordPageRow{cursor: value.Key, value: value})
 		}
@@ -472,12 +479,21 @@ func (s *Store) readRecordPage(ctx context.Context, node foundation.NodeID, afte
 		timing.recordReads++
 		defer func() { timing.records += time.Since(started) }()
 	}
+	rows, err := s.readStandbyMarkers(ctx, node, values, proofs)
+	return rows, more, err
+}
+
+func (s *Store) readStandbyMarkers(ctx context.Context, node foundation.NodeID, values []authoritykv.Value,
+	proofs map[string]motionRecordValue,
+) ([]recordPageRow, error) {
+	prefix := s.workPrefix(node)
+	rows := make([]recordPageRow, 0, len(values))
 	keys := make([]string, 0, len(values))
 	for _, value := range values {
 		raw, found := strings.CutPrefix(value.Key, prefix)
 		id, err := strconv.ParseUint(raw, 16, 64)
 		if !found || err != nil || id == 0 || raw != idPart(foundation.EntityID(id)) || !bytes.Equal(value.Data, workIndexV1) {
-			return nil, false, ErrWorkIndexSchema
+			return nil, ErrWorkIndexSchema
 		}
 		keys = append(keys, s.recordKey(foundation.EntityID(id)))
 	}
@@ -486,104 +502,44 @@ func (s *Store) readRecordPage(ctx context.Context, node foundation.NodeID, afte
 		canonical, err := pages.readWorkRows(ctx, node, keys, proofs, pages.raw.GetMany, nil)
 		if err == nil {
 			if len(canonical) != len(keys) || len(proofs) != len(keys) {
-				return nil, false, ErrWorkIndexSchema
+				return nil, ErrWorkIndexSchema
 			}
 			for i, value := range canonical {
 				if value.Key != keys[i] {
-					return nil, false, ErrWorkIndexSchema
+					return nil, ErrWorkIndexSchema
 				}
 				rows = append(rows, recordPageRow{cursor: values[i].Key, value: value})
 			}
-			return rows, more, nil
+			return rows, nil
 		}
 		if !errors.Is(err, authoritykv.ErrReadLimit) {
-			return nil, false, err
+			return nil, err
 		}
 	}
 	reads := exactRead{kv: s.kv}
 	if err := reads.load(ctx, keys...); err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	for i, key := range keys {
 		value, found, err := reads.get(ctx, key)
 		if err != nil {
-			return nil, false, err
+			return nil, err
 		}
 		if !found {
-			return nil, false, ErrWorkIndexSchema
+			return nil, ErrWorkIndexSchema
 		}
 		rows = append(rows, recordPageRow{cursor: values[i].Key, value: value})
 	}
-	return rows, more, nil
+	return rows, nil
 }
 
 func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, member mesh.Member, progress *standbyRecovery,
 	base []authoritykv.Check, rows []recordPageRow, more bool, proofs map[string]motionRecordValue, timing *standbyTiming,
 ) (int64, error) {
 	recovery := *progress
-	checks := append([]authoritykv.Check(nil), base...)
-	var writes []authoritykv.Write
-	members := make(map[foundation.NodeID]standbyPeer)
-	prepared := 0
-	for _, row := range rows {
-		value := row.value
-		proof, proved := proofs[value.Key]
-		r := proof.effective
-		if !proved {
-			var err error
-			r, err = decodeRecord(value)
-			if err != nil {
-				return 0, err
-			}
-		}
-		if value.Key != s.recordKey(r.Authority.Entity) {
-			return 0, ErrConflict
-		}
-		if r.Deleted || r.Authority.Cell != recovery.Cell {
-			continue
-		}
-		check, pending, err := s.stageStandbyRecord(ctx, live, member, recovery, &r, members)
-		if err != nil {
-			return 0, err
-		}
-		if !pending {
-			continue
-		}
-		checks = append(checks, s.recordCheck(r))
-		if check.Key != "" && !slices.Contains(checks, check) {
-			checks = append(checks, check)
-		}
-		before := workTargets(r)
-		r.Authority = assign(r.Authority.Entity, r.Authority.Epoch+1, member)
-		r.Fencing, err = newFence()
-		if err != nil {
-			return 0, err
-		}
-		if inProgress(r.Migration) {
-			if s.hasStickyGeometryStandby() {
-				if err := s.releaseStickyOffload(ctx, s.kv.Get, r.Authority.Entity, r.Migration.ID, &checks, &writes); err != nil {
-					return 0, err
-				}
-			}
-			// A smaller retry can reuse the original physical sample.
-			aborted := *r.Migration
-			aborted.Stage = Aborted
-			r.Migration = &aborted
-			writes, err = s.addMigrationOutcome(writes, r)
-			if err != nil {
-				return 0, err
-			}
-		}
-		raw, err := json.Marshal(r)
-		if err != nil {
-			return 0, err
-		}
-		writes, err = s.appendCanonicalWork(ctx, &checks, writes, before, r)
-		if err != nil {
-			return 0, err
-		}
-		writes = append(writes, authoritykv.Write{Key: value.Key, Data: raw})
-		prepared++
+	checks, writes, prepared, err := s.stageStandbyRecords(ctx, live, member, recovery, base, rows, proofs)
+	if err != nil {
+		return 0, err
 	}
 	if len(rows) != 0 {
 		recovery.After = rows[len(rows)-1].cursor
@@ -610,6 +566,76 @@ func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, mem
 	}
 	*progress = recovery
 	return revision, nil
+}
+
+func (s *Store) stageStandbyRecords(ctx context.Context, live topologySnapshot, member mesh.Member,
+	recovery standbyRecovery, base []authoritykv.Check, rows []recordPageRow, proofs map[string]motionRecordValue,
+) ([]authoritykv.Check, []authoritykv.Write, int, error) {
+	checks := append([]authoritykv.Check(nil), base...)
+	var writes []authoritykv.Write
+	members := make(map[foundation.NodeID]standbyPeer)
+	prepared := 0
+	for _, row := range rows {
+		value := row.value
+		proof, proved := proofs[value.Key]
+		r := proof.effective
+		if !proved {
+			var err error
+			r, err = decodeRecord(value)
+			if err != nil {
+				return nil, nil, 0, err
+			}
+		}
+		if value.Key != s.recordKey(r.Authority.Entity) {
+			return nil, nil, 0, ErrConflict
+		}
+		if r.Deleted || r.Authority.Cell != recovery.Cell {
+			continue
+		}
+		check, pending, err := s.stageStandbyRecord(ctx, live, member, recovery, &r, members)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		if !pending {
+			continue
+		}
+		checks = append(checks, s.recordCheck(r))
+		if check.Key != "" && !slices.Contains(checks, check) {
+			checks = append(checks, check)
+		}
+		before := workTargets(r)
+		r.Authority = assign(r.Authority.Entity, r.Authority.Epoch+1, member)
+		r.Fencing, err = newFence()
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		if inProgress(r.Migration) {
+			if s.hasStickyGeometryStandby() {
+				if err := s.releaseStickyOffload(ctx, s.kv.Get, r.Authority.Entity, r.Migration.ID, &checks, &writes); err != nil {
+					return nil, nil, 0, err
+				}
+			}
+			// A smaller retry can reuse the original physical sample.
+			aborted := *r.Migration
+			aborted.Stage = Aborted
+			r.Migration = &aborted
+			writes, err = s.addMigrationOutcome(writes, r)
+			if err != nil {
+				return nil, nil, 0, err
+			}
+		}
+		raw, err := json.Marshal(r)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		writes, err = s.appendCanonicalWork(ctx, &checks, writes, before, r)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		writes = append(writes, authoritykv.Write{Key: value.Key, Data: raw})
+		prepared++
+	}
+	return checks, writes, prepared, nil
 }
 
 func (s *Store) commitStandbyPage(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write,

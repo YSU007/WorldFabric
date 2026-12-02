@@ -74,14 +74,14 @@ func testNativeStickyMotionPageStandby(t *testing.T, wireVersion uint32) {
 	probe.store = ha.members[0].clientURL
 	upstream := probe.store
 	var lostPageACK *etcdPutGate
+	var faultEntity atomic.Uint64
 	if guarded {
-		// Pass reservation, the empty target scan and the first source page.
-		// Lose the next acknowledgement, then allow recovery of the last page.
-		var progressAttempts atomic.Uint64
-		matchSecondPage := func(key string) bool {
-			return key == prefix+"standby-recovery" && progressAttempts.Add(1) == 4
+		// Drop the response for one confirmed authority batch inside a
+		// window. Its source rows must not be transferred again on retry.
+		matchBatch := func(key string) bool {
+			return key == fmt.Sprintf("%smotion-records/v1/%x", prefix, faultEntity.Load())
 		}
-		lostPageACK = startMatchingEtcdPutGate(t, upstream, matchSecondPage, 0, true)
+		lostPageACK = startMatchingEtcdPutGate(t, upstream, matchBatch, 0, true)
 		upstream = lostPageACK.endpoint
 	}
 	matchReceipt := func(key string) bool { return strings.HasPrefix(key, prefix+"topology-changes/") }
@@ -123,6 +123,7 @@ func testNativeStickyMotionPageStandby(t *testing.T, wireVersion uint32) {
 			}
 			cohort = append(cohort, actor)
 		}
+		faultEntity.Store(uint64(cohort[32].Entity))
 	}
 	baseKey := prefix + fmt.Sprintf("motion-records/v1/%x", uint64(id))
 	cohortKey := func(node foundation.NodeID) string {
@@ -386,8 +387,13 @@ func testNativeStickyMotionPageStandby(t *testing.T, wireVersion uint32) {
 			}
 			pageRevisions[current.Revision] = true
 		}
-		if len(pageRevisions) != 3 || !pageRevisions[pending.Revision] || staged.Revision >= pending.Revision {
-			t.Fatalf("expected three atomic pages before publishing, got revisions %v, cursor %d", pageRevisions, pending.Revision)
+		if len(pageRevisions) < 3 {
+			t.Fatalf("expected multiple authority batches, got revisions %v", pageRevisions)
+		}
+		for revision := range pageRevisions {
+			if revision >= pending.Revision {
+				t.Fatalf("progress advanced before batch %d: cursor revision %d", revision, pending.Revision)
+			}
 		}
 	}
 	if _, present := historicalMotionPageKey(t, &probe, ctx, pageKey(spare.Node), staged.Revision); present {

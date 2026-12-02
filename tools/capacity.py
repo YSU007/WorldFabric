@@ -107,13 +107,59 @@ def is_standard_cross_10k(args):
             args.observers == args.movers == 1_000 and args.mmo_distribution == "cross-all")
 
 
-def verified_supplier_delta(report, workers, snapshots):
+def verified_supplier_delta(report, workers, snapshots, *, established=False):
     delta = report.get("supplier_delta")
     keys = ("frames", "changes", "resets", "fallback_snapshots")
     return (isinstance(delta, dict) and delta.keys() == set(keys) and
             all(type(delta[key]) is int and delta[key] >= 0 for key in keys) and
-            delta["frames"] > 0 and delta["changes"] > 0 and delta["resets"] >= workers and
+            delta["frames"] > 0 and delta["changes"] > 0 and (established or delta["resets"] >= workers) and
             delta["frames"] + delta["resets"] == workers * (snapshots - delta["fallback_snapshots"]))
+
+
+def verified_established_aoi(report, workers, entities):
+    evidence = report.get("mmo_established_aoi")
+    first = report.get("mmo_first_frame_supplier")
+    setup = report.get("setup", {})
+    work = report.get("workload", {})
+    if not all(isinstance(value, dict) for value in (evidence, first, setup, work)) or "error" in evidence:
+        return False
+    operations, formal = (phase.get("operations") for phase in (setup, work))
+    if not isinstance(operations, dict) or not isinstance(formal, dict):
+        return False
+    op = operations.get("establish_aoi_frame")
+    if not isinstance(op, dict) or not isinstance(op.get("latency_ns"), dict):
+        return False
+    start, end, elapsed, revision, rows = (evidence.get(key) for key in
+                                          ("started_unix_ns", "finished_unix_ns", "elapsed_ns",
+                                           "projection_revision", "rows"))
+    formal_start = report.get("workload_started_unix_ns")
+    transport = evidence.get("http", {})
+    expected_warm = {"frames": 0, "changes": 0, "resets": workers, "fallback_snapshots": 0}
+    warm = evidence.get("supplier")
+    if not (isinstance(warm, dict) and isinstance(warm.get("delta"), dict) and
+            type(warm.get("snapshots")) is int and warm["snapshots"] == 1 and warm["delta"] == expected_warm and
+            all(type(count) is int for count in warm["delta"].values())):
+        return False
+    if not (isinstance(transport, dict) and all(
+            type(transport.get(key)) is int and transport[key] >= minimum
+            for key, minimum in (("requests", workers + 2), ("request_payload_bytes", 1), ("response_payload_bytes", 1)))):
+        return False
+    delta = first.get("delta")
+    formal_delta = report.get("supplier_delta")
+    if not (isinstance(delta, dict) and delta.keys() == expected_warm.keys() and
+            all(type(count) is int and count >= 0 for count in delta.values()) and
+            type(first.get("snapshots")) is int and first["snapshots"] == 1 and
+            delta["frames"] == workers and delta["resets"] == delta["fallback_snapshots"] == 0 and
+            isinstance(formal_delta, dict) and
+            all(type(formal_delta.get(key)) is int and formal_delta[key] >= count for key, count in delta.items())):
+        return False
+    return (all(type(value) is int for value in (start, end, elapsed, revision, rows, formal_start, setup.get("elapsed_ns"),
+                                                report.get("mmo_setup_projection_revision"), op.get("attempts"), op.get("errors"))) and
+            0 < start <= end <= formal_start and 0 < elapsed <= setup["elapsed_ns"] and
+            revision > 0 and revision == report["mmo_setup_projection_revision"] and rows == entities and
+            op["attempts"] == 1 and op["errors"] == 0 and
+            op["latency_ns"] == {key: elapsed for key in ("p50", "p95", "p99", "p99_9", "max")} and
+            "establish_aoi_frame" not in formal)
 
 
 def is_fixed_walk_100k_batch_trial(args):
@@ -498,6 +544,8 @@ def run_case(args, scenario, workers, binaries):
                 bot.append("-npc-patrol")
             if getattr(args, "mmo_setup_spawn_batch", False):
                 bot.append("-mmo-setup-spawn-batch")
+            if getattr(args, "mmo_established_aoi", False):
+                bot.append("-mmo-established-aoi")
         else:
             if args.slg_focused_cameras:
                 bot.append("-slg-focused-cameras")
@@ -638,8 +686,12 @@ def run_case(args, scenario, workers, binaries):
             snapshots = report.get("supplier_snapshots")
             if type(snapshots) is not int or snapshots <= 0 or snapshots != report.get("rounds_completed"):
                 raise RuntimeError(f"supplier snapshots did not cover every completed round, see {dest / 'report.json'}")
-            if settings.get("replica_supplier_snapshot_delta") and not verified_supplier_delta(report, workers, snapshots):
+            established = getattr(args, "mmo_established_aoi", False)
+            if settings.get("replica_supplier_snapshot_delta") and not verified_supplier_delta(report, workers, snapshots,
+                                                                                                established=established):
                 raise RuntimeError(f"verified supplier deltas did not match the retained offer, see {dest / 'report.json'}")
+            if established and not verified_established_aoi(report, workers, args.entities):
+                raise RuntimeError(f"established AOI evidence did not prove a setup reset and warm first round, see {dest / 'report.json'}")
         if gate_failures:
             raise RuntimeError(f"Worker Tick gate failed ({', '.join(gate_failures)}), see {dest / 'worker-cadence.json'}")
         if profile_issue:
@@ -676,6 +728,8 @@ def main():
                         help="read MMO world snapshots from the explicitly configured authority suppliers")
     parser.add_argument("--replica-supplier-snapshot-delta", action="store_true",
                         help="retain bounded per-supplier baselines for full-world MMO observations")
+    parser.add_argument("--mmo-established-aoi", action="store_true",
+                        help="capture one full supplier frame after the MMO setup barrier, before the fixed workload")
     parser.add_argument("--replica-spatial-index", action="store_true",
                         help="index Mesh Worker replica candidates for selective reads and resets")
     parser.add_argument("--slg-focused-cameras", action="store_true",
@@ -844,6 +898,10 @@ def main():
         parser.error("--replica-supplier-snapshot requires durable sticky MMO with batched observers")
     if args.replica_supplier_snapshot_delta and not args.replica_supplier_snapshot:
         parser.error("--replica-supplier-snapshot-delta requires --replica-supplier-snapshot")
+    if args.mmo_established_aoi and ("mmo" not in args.scenarios or not args.mmo_setup_spawn_batch or
+                                     not args.replica_supplier_snapshot_delta or not args.batch_aoi or
+                                     args.samples is not None or args.round_interval is None):
+        parser.error("--mmo-established-aoi requires fixed-duration batched MMO, ordered durable setup and supplier delta")
     if args.durable_motion_ack_velocity and "mmo" not in args.scenarios:
         parser.error("--durable-motion-ack-velocity requires MMO with a durable authority store")
     if args.sticky_motion_marker_delta:

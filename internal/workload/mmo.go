@@ -202,7 +202,12 @@ func (s *mmoScenario) seed(ctx context.Context) error {
 		s.report.Spawned++
 	}
 	if s.config.MMOSetupSpawnBatch {
-		return s.seedStaticNPCBatches(ctx, setupRuntime, setupRun, setupCluster)
+		if err := s.seedStaticNPCBatches(ctx, setupRuntime, setupRun, setupCluster); err != nil {
+			return err
+		}
+		if s.config.MMOEstablishedAOI {
+			return s.establishAOI(ctx)
+		}
 	}
 	return nil
 }
@@ -278,7 +283,7 @@ func (s *mmoScenario) step(ctx context.Context, round int) {
 	observe := s.game.Observe
 	if s.config.BatchAOI {
 		frame, err := measure(&s.work, "observation_frame", func() (*mmo.ObservationFrame, error) {
-			return s.openObservationFrame(ctx)
+			return s.openMeasuredFrame(ctx, round)
 		})
 		if err != nil {
 			return

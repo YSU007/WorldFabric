@@ -23,6 +23,9 @@ type ObservationFrame struct {
 	tree  *spatial.PointTree
 }
 
+// Len returns the number of public entity views sampled for this frame.
+func (f *ObservationFrame) Len() int { return len(f.views) }
+
 // OpenObservationFrame captures the bounded world specified in the profile.
 // Runtimes with transport limits can continue using the single-observer path.
 func (g *Game) OpenObservationFrame(ctx context.Context) (*ObservationFrame, error) {

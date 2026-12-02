@@ -11,7 +11,7 @@ import subprocess
 import sys
 from uuid import uuid4
 
-from capacity import MAX_SETUP_SPAWN_ROWS, MAX_WORK_CACHE_ROWS, verified_supplier_delta
+from capacity import MAX_SETUP_SPAWN_ROWS, MAX_WORK_CACHE_ROWS, verified_established_aoi, verified_supplier_delta
 import etcd_compaction
 
 
@@ -137,6 +137,8 @@ def make_plan(args, wal):
         first.append("--sticky-motion-scalar-cold-inventory")
     if args.mmo_setup_spawn_batch:
         first.append("--mmo-setup-spawn-batch")
+    if args.mmo_established_aoi:
+        first.append("--mmo-established-aoi")
     second = wal.slg_capacity_args(
         "intermediate", event_work_marker_delta=True, event_timer_work_cache=True,
         event_settled_work_cache=True, event_work_marker_watch=True, event_anchored_plans=True,
@@ -354,9 +356,17 @@ def verify_arm(root, name, arm, build, verify, schedules):
         snapshots = run.get("supplier_snapshots")
         if type(snapshots) is not int or snapshots != rounds:
             issues.append("complete supplier snapshot count differs from fixed-offer rounds")
+    established = "--mmo-established-aoi" in argv
     if "--replica-supplier-snapshot-delta" in argv:
-        if not verified_supplier_delta(run, workers, rounds):
+        if not verified_supplier_delta(run, workers, rounds, established=established):
             issues.append("verified supplier delta evidence differs from configured offer")
+    if established:
+        prerequisites = {"--batch-aoi", "--mmo-setup-spawn-batch", "--replica-supplier-snapshot",
+                         "--replica-supplier-snapshot-delta"}
+        if not prerequisites.issubset(argv) or not verified_established_aoi(run, workers, entities):
+            issues.append("established AOI evidence differs from the separate setup and first formal capture")
+    elif "mmo_established_aoi" in run or "mmo_first_frame_supplier" in run:
+        issues.append("unplanned established AOI capture")
     if "--mmo-setup-spawn-batch" in argv:
         setup = run["setup"]
         revision = run.get("mmo_setup_projection_revision")
@@ -364,6 +374,8 @@ def verify_arm(root, name, arm, build, verify, schedules):
         batches = (entities - players + MAX_SETUP_SPAWN_ROWS - 1) // MAX_SETUP_SPAWN_ROWS
         expected_setup = {"discover": 1, "setup_reservation": 1, "join_player": players,
                           "spawn_npc_batch": batches, "setup_projection_barrier": 1}
+        if established:
+            expected_setup["establish_aoi_frame"] = 1
         if (run.get("mmo_setup_spawn_batch") is not True or type(revision) is not int or revision <= 0 or
                 {key: row["attempts"] for key, row in setup["operations"].items()} != expected_setup or
                 setup["attempts"] != sum(expected_setup.values()) or
@@ -513,6 +525,7 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-cold-guard-rebase", action="store_true")
     parser.add_argument("--mmo-scalar-cold-inventory", action="store_true")
     parser.add_argument("--mmo-setup-spawn-batch", action="store_true")
+    parser.add_argument("--mmo-established-aoi", action="store_true")
     parser.add_argument("--mmo-work-cache-rows", type=int, default=0,
                         help="runtime work cache row bound, 0 uses the existing default")
     parser.add_argument("--mmo-setup-budget-seconds", type=int, default=180,
@@ -548,6 +561,9 @@ def main():
         parser.error("--mmo-setup-spawn-batch requires an MMO arm with stationary NPCs")
     if args.mmo_supplier_snapshot_delta and ("mmo" not in args.profiles or not args.mmo_supplier_snapshot):
         parser.error("--mmo-supplier-snapshot-delta requires an MMO arm with --mmo-supplier-snapshot")
+    if args.mmo_established_aoi and ("mmo" not in args.profiles or not args.mmo_setup_spawn_batch or
+                                     not args.mmo_supplier_snapshot_delta):
+        parser.error("--mmo-established-aoi requires an MMO arm with ordered durable setup and supplier delta")
     if args.mmo_large_page_guard_batch and (args.mmo_motion_storage != "guarded-v2" or "mmo" not in args.profiles):
         parser.error("--mmo-large-page-guard-batch requires MMO with guarded-v2 motion storage")
     if args.mmo_worker_tick_catchup and "mmo" not in args.profiles:

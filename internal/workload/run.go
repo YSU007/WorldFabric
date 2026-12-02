@@ -80,8 +80,10 @@ type Report struct {
 	GuardedBackupAcks      uint64                 `json:"guarded_backup_acknowledgements,omitempty"`
 	SupplierDelta          *SupplierDeltaEvidence `json:"supplier_delta,omitempty"`
 
-	MMOSetupSpawnBatch         bool  `json:"mmo_setup_spawn_batch,omitempty"`
-	MMOSetupProjectionRevision int64 `json:"mmo_setup_projection_revision,omitempty"`
+	MMOSetupSpawnBatch         bool                `json:"mmo_setup_spawn_batch,omitempty"`
+	MMOSetupProjectionRevision int64               `json:"mmo_setup_projection_revision,omitempty"`
+	MMOEstablishedAOI          *MMOEstablishedAOI  `json:"mmo_established_aoi,omitempty"`
+	MMOFirstFrameSupplier      *MMOSupplierCapture `json:"mmo_first_frame_supplier,omitempty"`
 
 	SLGTroopParallelism   int             `json:"slg_troop_parallelism,omitempty"`
 	SLGPhaseRounds        []SLGPhaseRound `json:"slg_phase_rounds,omitempty"`
@@ -202,12 +204,11 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 
 	before := snapshotRuntime()
 	meshRuntime, _ := env.runtime.(*profilemesh.Runtime)
-	var initialGuardedBackupAcks, initialSupplierSnapshots uint64
-	var initialSupplierDelta SupplierDeltaEvidence
+	var initialGuardedBackupAcks uint64
+	var initialSupplierCapture MMOSupplierCapture
 	if meshRuntime != nil {
 		initialGuardedBackupAcks = meshRuntime.GuardedBackupAcknowledgements()
-		initialSupplierSnapshots = meshRuntime.SupplierSnapshots()
-		initialSupplierDelta.Frames, initialSupplierDelta.Changes, initialSupplierDelta.Resets, initialSupplierDelta.FallbackSnapshots = meshRuntime.SupplierDeltaStats()
+		initialSupplierCapture = readSupplierCapture(meshRuntime)
 	}
 	var initialHTTP HTTPMetrics
 	if env.network != nil {
@@ -227,13 +228,10 @@ func Run(ctx context.Context, requested Config) (Report, error) {
 	report.WorkloadEndedUnixNS = start.Add(elapsed).UnixNano()
 	if meshRuntime != nil {
 		report.GuardedBackupAcks = meshRuntime.GuardedBackupAcknowledgements() - initialGuardedBackupAcks
-		report.SupplierSnapshots = meshRuntime.SupplierSnapshots() - initialSupplierSnapshots
+		report.SupplierSnapshots = meshRuntime.SupplierSnapshots() - initialSupplierCapture.Snapshots
 		if config.mesh.ReplicaSupplierSnapshotDelta {
-			frames, changes, resets, fallbacks := meshRuntime.SupplierDeltaStats()
-			report.SupplierDelta = &SupplierDeltaEvidence{
-				Frames: frames - initialSupplierDelta.Frames, Changes: changes - initialSupplierDelta.Changes,
-				Resets: resets - initialSupplierDelta.Resets, FallbackSnapshots: fallbacks - initialSupplierDelta.FallbackSnapshots,
-			}
+			diff := readSupplierCapture(meshRuntime).subtract(initialSupplierCapture)
+			report.SupplierDelta = &diff.Delta
 		}
 	}
 	after := snapshotRuntime()

@@ -1,4 +1,5 @@
 import argparse
+from copy import deepcopy
 from contextlib import redirect_stderr
 from importlib.util import module_from_spec, spec_from_file_location
 from io import StringIO
@@ -80,6 +81,62 @@ class CapacityScalingTest(unittest.TestCase):
         for key, value in (("frames", 0), ("changes", 0), ("resets", 7), ("fallback_snapshots", 0)):
             self.assertFalse(capacity.verified_supplier_delta(
                 {"supplier_delta": {**run["supplier_delta"], key: value}}, 8, 4))
+
+    def test_established_aoi_is_only_a_separate_setup_capture(self):
+        offer = ("--profiles", "mmo", "slg", "--workers", "8", "--mmo-supplier-snapshot",
+                 "--mmo-supplier-snapshot-delta", "--mmo-setup-spawn-batch")
+        control = self.plan(*offer)
+        flag = "--mmo-established-aoi"
+        warm = self.plan(*offer, flag)
+        argv = warm["mmo-20hz-8"]["argv"]
+        self.assertEqual(argv.count(flag), 1)
+        self.assertEqual([arg for arg in argv if arg != flag], control["mmo-20hz-8"]["argv"])
+        self.assertEqual(warm["slg-20hz-8"], control["slg-20hz-8"])
+        self.assertEqual((warm["mmo-20hz-8"]["duration_seconds"], warm["mmo-20hz-8"]["round_seconds"]), (120, 5))
+
+        delta = {"frames": 8, "changes": 120, "resets": 0, "fallback_snapshots": 0}
+        warm_report = {
+            "mmo_setup_projection_revision": 201, "workload_started_unix_ns": 350,
+            "mmo_established_aoi": {"started_unix_ns": 200, "finished_unix_ns": 300, "elapsed_ns": 100,
+                                    "projection_revision": 201, "rows": 1000,
+                                    "http": {"requests": 10, "request_payload_bytes": 1800, "response_payload_bytes": 20000},
+                                    "supplier": {"snapshots": 1, "delta": {**delta, "frames": 0, "changes": 0, "resets": 8}}},
+            "mmo_first_frame_supplier": {"snapshots": 1, "delta": delta},
+            "setup": {"elapsed_ns": 150, "operations": {"establish_aoi_frame": {"attempts": 1, "errors": 0,
+                      "latency_ns": {key: 100 for key in ("p50", "p95", "p99", "p99_9", "max")}}}},
+            "workload": {"operations": {"observation_frame": {"attempts": 24}}},
+            "supplier_delta": {**delta, "frames": 192},
+        }
+        self.assertTrue(capacity.verified_established_aoi(warm_report, 8, 1000))
+        self.assertTrue(capacity.verified_supplier_delta(warm_report, 8, 24, established=True))
+        self.assertFalse(capacity.verified_supplier_delta(warm_report, 8, 24))
+        self.assertFalse(capacity.verified_supplier_delta(warm_report, 8, 23, established=True))
+        mutations = (
+            ("mmo_established_aoi", "finished_unix_ns", 351),
+            ("mmo_established_aoi", "rows", 999),
+            ("mmo_established_aoi", "projection_revision", 202),
+            ("mmo_established_aoi", "error", "upstream timeout"),
+            ("mmo_established_aoi", "http", {"requests": 9}),
+            ("mmo_first_frame_supplier", "delta", {**delta, "resets": 1, "frames": 7}),
+            ("workload", "operations", {"establish_aoi_frame": {"attempts": 1}}),
+        )
+        for parent, key, value in mutations:
+            with self.subTest(parent=parent, key=key):
+                altered = deepcopy(warm_report)
+                altered[parent][key] = value
+                self.assertFalse(capacity.verified_established_aoi(altered, 8, 1000))
+
+    def test_established_aoi_rejects_unpaced_or_unseeded_offers(self):
+        base = ["capacity", "--output", "/never-created", "--scenarios", "mmo", "--batch-aoi",
+                "--revisioned-work-index", "--durable-sticky-ownership", "--replica-supplier-snapshot",
+                "--replica-supplier-snapshot-delta", "--mmo-established-aoi"]
+        for extra in (["--round-interval", "5s"], ["--mmo-setup-spawn-batch"],
+                      ["--mmo-setup-spawn-batch", "--round-interval", "5s", "--samples", "24"]):
+            with self.subTest(extra=extra), patch("sys.argv", base + extra), redirect_stderr(StringIO()) as error:
+                with self.assertRaises(SystemExit) as stopped:
+                    capacity.main()
+                self.assertEqual(stopped.exception.code, 2)
+                self.assertIn("--mmo-established-aoi requires", error.getvalue())
 
     def test_compaction_batch_is_the_only_change_to_the_large_fixed_offer(self):
         offer = ("--profiles", "mmo", "--workers", "8", "--mmo-entities", "100000",

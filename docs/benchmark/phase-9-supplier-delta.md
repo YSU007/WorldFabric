@@ -22,3 +22,9 @@ GOMAXPROCS=2 go test -p 1 -run '^$' -bench '^BenchmarkSupplierDeltaJSON250k$' -b
 使用 `tools/capacity_scaling.py` 保持同一构建、Worker 数、种子、实体和正式窗口。在现有 `--mmo-supplier-snapshot` 上启用 `--mmo-supplier-snapshot-delta`。优先复验 250,000 实体和 2 个 Worker。比较 Bot 的观察操作分布、逐轮完成数、传输字节、Go 堆与进程 RSS，以及与 Worker Tick 的相互影响。报告记录经过名册终检的增量帧、变更行、重置帧和预算回退。正式统计与阈值沿用原规则。
 
 用三个本机 etcd 投票者运行目标集成测试，验证可信供应者发送增量、历史缺口返回完整重置，以及普通客户端、错误实例和过期成员修订被拒绝。两个供应者的故障测试验证任一成员在终检前替换时整轮丢弃。百万实体和跨物理机负载仍待采样。
+
+## 已建立视野的独立负载
+
+`--mmo-established-aoi` 适用于提供批量 AOI、固定时长和固定轮距的持久 MMO 夹具。启用有序建档和供应者增量后，Bot 等待所有 Worker 确认建档封存修订，再调用同一个 `OpenObservationFrame` 取得所有实体。报告在 `setup.operations.establish_aoi_frame` 和 `mmo_established_aoi` 记录一次构帧的耗时、错误、行数、HTTP 负载字节和每路重置。构建的视野帧随即释放，下次操作沿用供应者增量基线。预热失败时 Bot 在正式起点前退出。
+
+正式窗口仍提供全部输入、Tick 和观察轮次。原工作负载统计从预热完成后开始。首个正式帧另记录 `mmo_first_frame_supplier`，验收要求所有供应者沿用增量基线。默认运行方式仍从冷启动开始。已建立视野的结果用于持续运行容量，冷启动容量沿用其独立记录。

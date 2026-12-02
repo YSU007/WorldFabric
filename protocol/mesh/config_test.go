@@ -1176,3 +1176,55 @@ func TestStandbyColdReadParallelismConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestStandbyFailureProbeGraceConfig(t *testing.T) {
+	bounds := foundation.Bounds{Max: foundation.Vec2{X: 32, Y: 32}}
+	base := Config{
+		World: "world", Space: "space", Bounds: bounds,
+		Assignments: []Assignment{{Cell: "cell", Node: "primary", Bounds: bounds}},
+		Standby:     []Standby{{Cell: "cell", Node: "spare"}}, StoreEndpoints: []string{"http://127.0.0.1:2379"},
+		Secret: "peer", ClientToken: "client", ChunkSize: 16, IndexSize: 16,
+		TickInterval: time.Second, EventLimit: 8, HistoryLimit: 8, CacheLimit: 8, CacheMaxAge: time.Second,
+		MemberLeaseTTL: 3 * time.Second, DurableStickyOwnership: true,
+		ScopedWorkIndex: true, RevisionedWorkIndex: true, StickyMotionPages: true,
+		StickyMotionPageGuards: true, StickyMotionPageWireV2: true, StickyMotionMarkerDelta: true,
+	}
+	for _, grant := range []time.Duration{0, 750 * time.Millisecond, time.Second, 3*time.Second - time.Nanosecond} {
+		config := base
+		config.StandbyFailureProbeGrace = grant
+		if _, err := config.Layout(); err != nil {
+			t.Fatalf("valid grace %s: %v", grant, err)
+		}
+	}
+	for _, tc := range []struct {
+		name   string
+		change func(*Config)
+	}{
+		{"negative", func(c *Config) { c.StandbyFailureProbeGrace = -time.Nanosecond }},
+		{"too short", func(c *Config) { c.StandbyFailureProbeGrace = 750*time.Millisecond - time.Nanosecond }},
+		{"equal to lease", func(c *Config) { c.StandbyFailureProbeGrace = c.MemberLeaseTTL }},
+		{"no lease", func(c *Config) { c.MemberLeaseTTL = 0 }},
+		{"no store", func(c *Config) { c.StoreEndpoints = nil }},
+		{"no standby", func(c *Config) { c.Standby = nil }},
+		{"no guarded pages", func(c *Config) { c.StickyMotionPageWireV2 = false }},
+		{"standby in other Cell", func(c *Config) { c.Standby = []Standby{{Cell: "elsewhere", Node: "spare"}} }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			config := base
+			config.StandbyFailureProbeGrace = time.Second
+			tc.change(&config)
+			if _, err := config.Layout(); err == nil {
+				t.Fatal("accepted incompatible standby failure probing")
+			}
+		})
+	}
+	encoded, err := json.Marshal(base)
+	if err != nil || strings.Contains(string(encoded), "standby_failure_probe_grace") {
+		t.Fatalf("zero grace must preserve the original schema: %v", err)
+	}
+	base.StandbyFailureProbeGrace = time.Second
+	encoded, err = json.Marshal(base)
+	if err != nil || !strings.Contains(string(encoded), `"standby_failure_probe_grace":1000000000`) {
+		t.Fatalf("grace must be encoded in nanoseconds: %v", err)
+	}
+}

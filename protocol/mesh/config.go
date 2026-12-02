@@ -114,6 +114,9 @@ type Config struct {
 	DurableTargetCommit    bool               `json:"durable_target_commit,omitempty"`
 	CacheMaxAge            time.Duration      `json:"cache_max_age"` // nanoseconds
 
+	// StandbyFailureProbeGrace is the minimum elapsed time between failed source probes.
+	StandbyFailureProbeGrace time.Duration `json:"standby_failure_probe_grace,omitempty"`
+
 	// CellCadences can override both periods for active, standby or future Cells.
 	CellCadences map[foundation.CellID]CellCadence `json:"cell_cadences,omitempty"`
 
@@ -576,6 +579,14 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.MemberLeaseTTL < 0 || c.MemberLeaseTTL%time.Second != 0 {
 		return nil, errors.New("membership lease TTL must be a positive whole number of seconds or zero")
+	}
+	if c.StandbyFailureProbeGrace != 0 {
+		if c.StandbyFailureProbeGrace < 750*time.Millisecond || c.StandbyFailureProbeGrace >= c.MemberLeaseTTL {
+			return nil, errors.New("standby_failure_probe_grace must be at least 750ms and less than the membership lease TTL")
+		}
+		if len(c.StoreEndpoints) == 0 || len(c.Standby) == 0 || !c.DurableStickyOwnership || !c.StickyMotionPageWireV2 {
+			return nil, errors.New("standby_failure_probe_grace requires an authority store, guarded compact sticky motion and a configured standby")
+		}
 	}
 	if c.DurableTickParallelism < 0 || c.DurableTickParallelism > maxDurableTickParallelism {
 		return nil, fmt.Errorf("durable tick parallelism must be between 1 and %d or zero", maxDurableTickParallelism)

@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -223,6 +224,10 @@ func NewWithAuthorityClientTLS(ctx context.Context, config mesh.Config, id found
 		constraint, config.MotionBarriers = barriers, barriers.Bounds()
 	}
 	config.CellCadences = maps.Clone(config.CellCadences)
+	if config.StandbyFailureProbeGrace != 0 {
+		config.Assignments = slices.Clone(config.Assignments)
+		config.Standby = slices.Clone(config.Standby)
+	}
 	w, err := world.New(world.Config{ID: config.World, Spaces: []world.SpaceConfig{{
 		ID: config.Space, Cell: local.Cell, Bounds: local.Bounds, ChunkSize: config.ChunkSize, IndexSize: config.IndexSize,
 		Mode: config.SimulationMode, TickInterval: config.CadenceFor(local.Cell).TickInterval, EventLimit: config.EventLimit,

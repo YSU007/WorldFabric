@@ -56,6 +56,7 @@ func (n *Node) runMembership(ctx context.Context) error {
 	membership := n.membership
 	ticker := time.NewTicker(membership.interval)
 	defer ticker.Stop()
+	confirmEnrollment := n.confirmsEarlyMembership()
 	for {
 		select {
 		case <-ctx.Done():
@@ -64,9 +65,10 @@ func (n *Node) runMembership(ctx context.Context) error {
 			renew, cancel := context.WithTimeout(ctx, membership.interval)
 			err := membership.kv.KeepAlive(renew, membership.lease.ID)
 			cancel()
-			if errors.Is(err, authoritykv.ErrLeaseExpired) {
+			if errors.Is(err, authoritykv.ErrLeaseExpired) || (err == nil && confirmEnrollment) {
 				// Wait for the linearizable membership read to confirm that
-				// this incarnation is gone before asking the supervisor to restart it.
+				// this incarnation is gone. An early fence can remove its key
+				// while the lease itself is still renewable.
 				check, cancel := context.WithTimeout(ctx, membership.interval)
 				err = n.store.CheckMember(check, n.identity())
 				cancel()
@@ -91,9 +93,12 @@ func (n *Node) configuredStandby() bool {
 }
 
 func (n *Node) runStandby(ctx context.Context) {
-	// Lease renewal and the standby's observation of a revoked lease have
-	// independent schedules. Only the store may establish lease absence.
-	ticker := time.NewTicker(min(n.membership.interval, 200*time.Millisecond))
+	// The detector can propose a takeover; only durable membership decides it.
+	var probe *standbyProbe
+	if n.config.StandbyFailureProbeGrace != 0 {
+		probe = newStandbyProbe(n.http)
+	}
+	ticker := time.NewTicker(min(n.membership.interval, standbyProbeInterval))
 	defer ticker.Stop()
 	for {
 		select {
@@ -101,7 +106,7 @@ func (n *Node) runStandby(ctx context.Context) {
 			return
 		case <-ticker.C:
 			attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
-			err := n.promoteStandby(attempt)
+			err := n.promoteStandby(attempt, probe)
 			cancel()
 			if err != nil && ctx.Err() == nil {
 				slog.Debug("standby promotion deferred", "node", n.member.Node, "error", err)
@@ -110,19 +115,65 @@ func (n *Node) runStandby(ctx context.Context) {
 	}
 }
 
-func (n *Node) promoteStandby(ctx context.Context) error {
+func (n *Node) promoteStandby(ctx context.Context, probe *standbyProbe) error {
 	top, err := n.currentTopology(ctx)
 	if err != nil {
+		if probe != nil {
+			probe.resetFailures()
+		}
 		return err
 	}
 	current, found := top.byCell[n.member.Cell]
+	if probe != nil && probe.reservation != nil {
+		pending := probe.reservation
+		switch {
+		case found && current.Node == n.member.Node && top.value.ChangeID == pending.plan.ID:
+			// Publication may have succeeded even if the acknowledgement was lost.
+			return n.applyProbedFailover(ctx, probe)
+		case top.revision != pending.revision || current.Node != pending.source.Member.Node:
+			probe.reservation = nil
+		}
+	}
 	if !found || current.Node == n.member.Node {
+		if probe != nil {
+			probe.resetFailures()
+		}
 		return nil
 	}
-	if _, err := n.store.Member(ctx, current.Node); err == nil {
-		return nil
-	} else if !errors.Is(err, authority.ErrNoMember) {
-		return err
+	var source authority.LeasedMemberObservation
+	if probe != nil && n.isProbePrimary(current.Node, current.Cell) {
+		observed, err := n.store.ObserveLeasedMember(ctx, current.Node)
+		if err == nil {
+			if probe.reservation != nil && probe.reservation.source != observed {
+				probe.reservation = nil
+			}
+			if observed.Member.Cell != current.Cell ||
+				!probe.sourceUnreachable(ctx, observed.Member.Endpoint) {
+				probe.resetFailures()
+				return ctx.Err()
+			}
+			if !probe.recordFailure(top.revision, observed, time.Now(), n.config.StandbyFailureProbeGrace) {
+				return nil
+			}
+			source = observed
+		} else {
+			probe.resetFailures()
+			if !errors.Is(err, authority.ErrNoMember) {
+				return err
+			}
+			if probe.reservation != nil {
+				return n.applyProbedFailover(ctx, probe)
+			}
+		}
+	} else {
+		if probe != nil {
+			probe.resetFailures()
+		}
+		if _, err := n.store.Member(ctx, current.Node); err == nil {
+			return nil
+		} else if !errors.Is(err, authority.ErrNoMember) {
+			return err
+		}
 	}
 	member, err := n.store.Member(ctx, n.member.Node)
 	if errors.Is(err, authority.ErrNoMember) {
@@ -151,11 +202,38 @@ func (n *Node) promoteStandby(ctx context.Context) error {
 		}
 	}
 	started := time.Now()
+	if source != (authority.LeasedMemberObservation{}) {
+		if probe.reservation == nil {
+			probe.reservation = &standbyProbeReservation{plan: plan, source: source, revision: top.revision}
+		}
+		return n.applyProbedFailover(ctx, probe)
+	}
 	committed, err := n.store.ApplyFailover(ctx, plan, current.Node, n.identity())
 	if err == nil {
 		slog.Info("standby took ownership of missing member cell", "old_node", current.Node,
 			"node", n.member.Node, "cell", current.Cell, "topology_version", committed.Version,
 			"promotion_duration", time.Since(started))
 	}
+	return err
+}
+
+func (n *Node) applyProbedFailover(ctx context.Context, probe *standbyProbe) error {
+	reservation := probe.reservation
+	committed, fenced, err := n.store.ApplyFailoverAfterProbe(ctx, reservation.plan, reservation.source, n.identity())
+	if fenced && !reservation.reported {
+		reservation.reported = true
+		n.load.standbyEarlyFences.Add(1)
+		slog.Info("standby confirmed early member fence", "old_node", reservation.source.Member.Node,
+			"old_incarnation", reservation.source.Member.Incarnation, "node", n.member.Node, "cell", n.member.Cell,
+			"change_id", reservation.plan.ID, "expected_topology_version", reservation.plan.ExpectedVersion)
+	}
+	if err == nil {
+		slog.Info("standby took ownership after source probe", "old_node", reservation.source.Member.Node,
+			"node", n.member.Node, "cell", n.member.Cell, "topology_version", committed.Version, "early_fence", fenced)
+	} else if !errors.Is(err, authority.ErrConflict) && !errors.Is(err, authority.ErrFenced) {
+		return err // Resolve the same plan and fence after an ambiguous result.
+	}
+	probe.reservation = nil
+	probe.resetFailures()
 	return err
 }

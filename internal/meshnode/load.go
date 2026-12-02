@@ -18,6 +18,7 @@ type loadCounters struct {
 	cadenceMu              sync.Mutex // logical lane counters and shared pass count are sampled together
 	tickCatchupRetained    atomic.Uint64
 	tickCatchupSkipped     atomic.Uint64
+	standbyEarlyFences     atomic.Uint64
 	tickStages             [tickStageCount]tickStageMetrics
 	motionLockWait         [motionLockPathCount]durationHistogram
 	motionPrelock          [prelockPhaseCount]durationHistogram

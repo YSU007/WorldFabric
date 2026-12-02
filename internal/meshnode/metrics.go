@@ -160,6 +160,10 @@ func (n *Node) WriteMetrics(out io.Writer) {
 		fmt.Fprintf(out, "# HELP dwe_world_standby_cold_read_parallelism Maximum exact batch concurrency for a cold standby inventory.\n# TYPE dwe_world_standby_cold_read_parallelism gauge\ndwe_world_standby_cold_read_parallelism %d\n", n.config.StandbyColdReadParallelism)
 		fmt.Fprintf(out, "# HELP dwe_world_standby_cold_parallel_batches_total Exact prefix batches assembled in a proved cold standby inventory.\n# TYPE dwe_world_standby_cold_parallel_batches_total counter\ndwe_world_standby_cold_parallel_batches_total %d\n", c.workTickSample.standbyColdParallelBatches.Load())
 	}
+	if n.config.StandbyFailureProbeGrace != 0 {
+		fmt.Fprintf(out, "# HELP dwe_world_standby_failure_probe_grace_seconds Minimum continuous transport failure interval before proposing early standby activation.\n# TYPE dwe_world_standby_failure_probe_grace_seconds gauge\ndwe_world_standby_failure_probe_grace_seconds %g\n", n.config.StandbyFailureProbeGrace.Seconds())
+		fmt.Fprintf(out, "# HELP dwe_world_standby_early_fence_total Confirmed early fences by this standby Worker.\n# TYPE dwe_world_standby_early_fence_total counter\ndwe_world_standby_early_fence_total %d\n", c.standbyEarlyFences.Load())
+	}
 	c.writeTickStageMetrics(out)
 	if n.config.RevisionedWorkIndex {
 		c.workTickSample.writeMetrics(out)

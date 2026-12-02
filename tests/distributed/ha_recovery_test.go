@@ -419,9 +419,10 @@ type haMember struct {
 
 type haCluster struct {
 	*authorityCluster
-	etcdctl string
-	eastOps string
-	members []haMember
+	etcdctl       string
+	eastOps       string
+	westAdvertise string
+	members       []haMember
 }
 
 func (ha *haCluster) authorityStore() *authority.Store {
@@ -442,6 +443,11 @@ func (ha *haCluster) authorityStore() *authority.Store {
 }
 
 func startHACluster(t *testing.T, configure ...func(*mesh.Config)) *haCluster {
+	t.Helper()
+	return startHAClusterWithWestAdvertiser(t, nil, configure...)
+}
+
+func startHAClusterWithWestAdvertiser(t *testing.T, advertiseWest func(string) string, configure ...func(*mesh.Config)) *haCluster {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("requires three local etcd members and external cluster tools")
@@ -471,13 +477,6 @@ func startHACluster(t *testing.T, configure ...func(*mesh.Config)) *haCluster {
 		change(&config)
 	}
 	configPath := filepath.Join(work, "mesh.json")
-	configData, err := json.Marshal(config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(configPath, configData, 0o600); err != nil {
-		t.Fatal(err)
-	}
 	coordinator, world := buildServices(t, ctx, root, work)
 	portCount := 9
 	if config.RevisionHintedWorkRead || config.EventWorkMarkerWatch {
@@ -499,6 +498,20 @@ func startHACluster(t *testing.T, configure ...func(*mesh.Config)) *haCluster {
 		ha.eastOps = "http://" + addresses[9]
 	}
 	ha.members = ha.makeMembers("original", addresses[3:9])
+	if config.StandbyFailureProbeGrace != 0 && len(config.StoreEndpoints) == 0 {
+		config.StoreEndpoints = strings.Split(ha.endpoints(), ",")
+		ha.config = config
+	}
+	configData, err := json.Marshal(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(configPath, configData, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if advertiseWest != nil {
+		ha.westAdvertise = advertiseWest(ha.west)
+	}
 	for i := range ha.members {
 		ha.startMember(i, "original")
 	}
@@ -560,12 +573,14 @@ func (h *haCluster) startMember(index int, operation string) {
 
 func (h *haCluster) startWorld(name string, node foundation.NodeID) *serviceProcess {
 	h.t.Helper()
-	endpoint := h.west
+	endpoint, advertised := h.west, h.west
 	if node == "east" {
-		endpoint = h.east
+		endpoint, advertised = h.east, h.east
+	} else if h.westAdvertise != "" {
+		advertised = h.westAdvertise
 	}
 	flags := []string{"-mesh", h.configPath, "-node", string(node),
-		"-listen", strings.TrimPrefix(endpoint, "http://"), "-advertise", endpoint, "-directory", h.directory,
+		"-listen", strings.TrimPrefix(endpoint, "http://"), "-advertise", advertised, "-directory", h.directory,
 		"-store", h.endpoints()}
 	if node == "east" && h.eastOps != "" {
 		flags = append(flags, "-ops-listen", strings.TrimPrefix(h.eastOps, "http://"))

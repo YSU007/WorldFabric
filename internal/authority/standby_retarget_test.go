@@ -98,7 +98,7 @@ func TestStandbyReplacementRetainsChangeAndFindsPreparedRows(t *testing.T) {
 			ordered := mesh.Topology{Assignments: plan.Assignments}
 			canonicalTopology(&ordered)
 			plan.Assignments = ordered.Assignments
-			if err := s.prepareStandbyRecovery(ctx, plan, source.Node, memberIdentity(first)); err != nil {
+			if err := s.prepareStandbyRecovery(ctx, plan, source.Node, memberIdentity(first), nil); err != nil {
 				t.Fatal(err)
 			}
 			// Stop after one source page has moved, before either the

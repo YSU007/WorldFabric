@@ -125,7 +125,7 @@ func testStandbyWindowResume(t *testing.T, want error, lost bool, faultIndex, pa
 	canonical := mesh.Topology{Assignments: plan.Assignments}
 	canonicalTopology(&canonical)
 	plan.Assignments = canonical.Assignments
-	if err := s.prepareStandbyRecovery(ctx, plan, source.Node, candidate); err != nil {
+	if err := s.prepareStandbyRecovery(ctx, plan, source.Node, candidate, nil); err != nil {
 		t.Fatal(err)
 	}
 	progress, revision, err := s.readStandbyRecovery(ctx, s.kv.Get)

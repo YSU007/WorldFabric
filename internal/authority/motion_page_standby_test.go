@@ -104,7 +104,7 @@ func testCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T,
 		}
 	}
 	plan := mesh.TopologyPlan{ID: "activate-compact-spare", ExpectedVersion: before.Version, Assignments: before.Assignments}
-	if err := store.prepareStandbyRecovery(ctx, plan, west.Node, memberIdentity(spare)); err != nil {
+	if err := store.prepareStandbyRecovery(ctx, plan, west.Node, memberIdentity(spare), nil); err != nil {
 		t.Fatal(err)
 	}
 	progress, revision, err := store.readStandbyRecovery(ctx, store.kv.Get)

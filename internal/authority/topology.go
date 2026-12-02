@@ -446,6 +446,7 @@ type topologyReceipt struct {
 	Canceled        bool               `json:"canceled,omitempty"`
 	RequestDigest   string             `json:"request_digest,omitempty"`
 	Retargets       []geometryRetarget `json:"retargets,omitempty"`
+	EarlyFence      *standbyProbeFence `json:"early_fence,omitempty"`
 }
 
 // ApplyFailover stages and publishes a same-cell replacement. An interrupted
@@ -453,7 +454,7 @@ type topologyReceipt struct {
 func (s *Store) ApplyFailover(ctx context.Context, plan mesh.TopologyPlan,
 	failed foundation.NodeID, replacement mesh.Identity,
 ) (mesh.Topology, error) {
-	return s.runStandbyRecovery(ctx, plan, failed, replacement)
+	return s.runStandbyRecovery(ctx, plan, failed, replacement, nil)
 }
 
 func (s *Store) applyTopology(ctx context.Context, plan mesh.TopologyPlan, balanceAdmission ...authoritykv.Check) (mesh.Topology, error) {

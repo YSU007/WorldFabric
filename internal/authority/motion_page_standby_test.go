@@ -104,6 +104,47 @@ func testCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T,
 		}
 	}
 	plan := mesh.TopologyPlan{ID: "activate-compact-spare", ExpectedVersion: before.Version, Assignments: before.Assignments}
+	if err := store.prepareStandbyRecovery(ctx, plan, west.Node, memberIdentity(spare)); err != nil {
+		t.Fatal(err)
+	}
+	progress, revision, err := store.readStandbyRecovery(ctx, store.kv.Get)
+	if err != nil || progress.Scan != standbyScanTarget {
+		t.Fatalf("initial standby scope: %+v %v", progress, err)
+	}
+	live, target, checks, err := store.standbyStepState(ctx, store.kv.Get, progress, revision, memberIdentity(spare))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.scanStandbyPage(ctx, live, target, progress, checks); err != nil {
+		t.Fatal(err)
+	}
+	progress, revision, err = store.readStandbyRecovery(ctx, store.kv.Get)
+	if err != nil || progress.Scan != standbyScanSource {
+		t.Fatalf("source standby scope: %+v %v", progress, err)
+	}
+	live, target, checks, err = store.standbyStepState(ctx, store.kv.Get, progress, revision, memberIdentity(spare))
+	if err != nil {
+		t.Fatal(err)
+	}
+	proofs := make(map[string]motionRecordValue)
+	sampled, more, err := store.standbyPage(ctx, progress, proofs)
+	if err != nil || more || len(proofs) != expectedRows || len(sampled) != expectedRows {
+		t.Fatalf("sample standby source: %d proofs, %d rows, more=%t: %v", len(proofs), len(sampled), more, err)
+	}
+	motionKey := store.motionPages.pageKey(actor.Node, last.Authority.Entity)
+	motion, found, err := raw.Get(ctx, motionKey)
+	if err != nil || !found {
+		t.Fatalf("find original motion page: %v %v", found, err)
+	}
+	if ok, err := raw.Memory.Transact(ctx, nil, []authoritykv.Write{{Key: motionKey, Data: motion.Data}}); !ok || err != nil {
+		t.Fatalf("advance page revision after the sample: %v %v", ok, err)
+	}
+	if err := store.stageStandbyPage(ctx, live, target, progress, checks, sampled, more, proofs); !errors.Is(err, ErrConflict) {
+		t.Fatalf("a stale physical sample must reject the whole page: %v", err)
+	}
+	if _, currentRevision, err := store.readStandbyRecovery(ctx, store.kv.Get); err != nil || currentRevision != revision {
+		t.Fatalf("a stale physical sample advanced standby progress: %d %v", currentRevision, err)
+	}
 	published, err := store.ApplyFailover(ctx, plan, west.Node, memberIdentity(spare))
 	if err != nil || published.Version != 2 || published.EffectiveGeometryVersion() != 1 || published.ChangeID != plan.ID {
 		t.Fatalf("publish compact standby: %+v %v", published, err)

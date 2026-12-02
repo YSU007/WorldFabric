@@ -22,6 +22,20 @@ BOOT_PATH = Path("/proc/sys/kernel/random/boot_id")
 
 
 class LoadedModeTests(unittest.TestCase):
+    def test_complete_offer_requires_observation_counts_and_worker_cadence(self):
+        bot = {"requested_rounds": 24, "issues": [], "config": {"observers": 1000},
+               "operations": {"observation_frame": {"attempts": 24}, "observe": {"attempts": 24000}}}
+        cadence = {"gate": {"failures": []}}
+        result = {"bot": bot, "unaffected_worker_cadence": cadence}
+        self.assertEqual(verify.verify_complete_offer(result), [])
+        bot["operations"]["observe"]["attempts"] = 23000
+        bot["operations"]["observation_frame"]["attempts"] = 23
+        bot["issues"].append("overran_slots")
+        cadence["gate"]["failures"].append("node-3: 17.5 successful Tick Hz below 18")
+        self.assertEqual(verify.verify_complete_offer(result), ["overran_slots", "incomplete_frame_offer",
+                         "incomplete_observation_offer", "node-3: 17.5 successful Tick Hz below 18"])
+        self.assertEqual(bot["issues"], ["overran_slots"])
+
     def test_driver_and_fixture_enable_the_exact_10k_offer(self):
         token = "dwe-loaded-recovery-" + "1" * 32
         with TemporaryDirectory() as temp:

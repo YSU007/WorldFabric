@@ -345,12 +345,16 @@ func (s *Store) standbyStepState(ctx context.Context, get readKey, recovery stan
 }
 
 func (s *Store) scanStandbyPage(ctx context.Context, live topologySnapshot, member mesh.Member, recovery standbyRecovery, base []authoritykv.Check) error {
-	rows, more, err := s.standbyPage(ctx, recovery)
+	var proofs map[string]motionRecordValue
+	if s.motionPages != nil && recovery.Scan != standbyScanLegacy {
+		proofs = make(map[string]motionRecordValue, standbyScopedPageSize)
+	}
+	rows, more, err := s.standbyPage(ctx, recovery, proofs)
 	if err != nil {
 		return err
 	}
 	for {
-		err = s.stageStandbyPage(ctx, live, member, recovery, base, rows, more)
+		err = s.stageStandbyPage(ctx, live, member, recovery, base, rows, more, proofs)
 		// Storage can reject a compact page after translating logical
 		// writes into physical base, work and cohort guard mutations.
 		if len(rows) < 2 || (!errors.Is(err, ErrTopologyLimit) && !errors.Is(err, authoritykv.ErrTransactionLimit)) {
@@ -378,7 +382,7 @@ type recordPageRow struct {
 	value  authoritykv.Value
 }
 
-func (s *Store) standbyPage(ctx context.Context, recovery standbyRecovery) ([]recordPageRow, bool, error) {
+func (s *Store) standbyPage(ctx context.Context, recovery standbyRecovery, proofs map[string]motionRecordValue) ([]recordPageRow, bool, error) {
 	var node foundation.NodeID
 	switch recovery.Scan {
 	case standbyScanTarget:
@@ -392,10 +396,12 @@ func (s *Store) standbyPage(ctx context.Context, recovery standbyRecovery) ([]re
 	if node != "" {
 		pageSize = standbyScopedPageSize
 	}
-	return s.readRecordPage(ctx, node, recovery.After, pageSize)
+	return s.readRecordPage(ctx, node, recovery.After, pageSize, proofs)
 }
 
-func (s *Store) readRecordPage(ctx context.Context, node foundation.NodeID, after string, pageSize int) ([]recordPageRow, bool, error) {
+func (s *Store) readRecordPage(ctx context.Context, node foundation.NodeID, after string, pageSize int,
+	proofs map[string]motionRecordValue,
+) ([]recordPageRow, bool, error) {
 	prefix := s.prefix + "records/"
 	if node != "" {
 		prefix = s.workPrefix(node)
@@ -420,6 +426,25 @@ func (s *Store) readRecordPage(ctx context.Context, node foundation.NodeID, afte
 		}
 		keys = append(keys, s.recordKey(foundation.EntityID(id)))
 	}
+	if proofs != nil && len(keys) != 0 {
+		pages := s.motionPages
+		canonical, err := pages.readWorkRows(ctx, node, keys, proofs, pages.raw.GetMany, nil)
+		if err == nil {
+			if len(canonical) != len(keys) || len(proofs) != len(keys) {
+				return nil, false, ErrWorkIndexSchema
+			}
+			for i, value := range canonical {
+				if value.Key != keys[i] {
+					return nil, false, ErrWorkIndexSchema
+				}
+				rows = append(rows, recordPageRow{cursor: values[i].Key, value: value})
+			}
+			return rows, more, nil
+		}
+		if !errors.Is(err, authoritykv.ErrReadLimit) {
+			return nil, false, err
+		}
+	}
 	reads := exactRead{kv: s.kv}
 	if err := reads.load(ctx, keys...); err != nil {
 		return nil, false, err
@@ -438,16 +463,21 @@ func (s *Store) readRecordPage(ctx context.Context, node foundation.NodeID, afte
 }
 
 func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, member mesh.Member, recovery standbyRecovery,
-	base []authoritykv.Check, rows []recordPageRow, more bool,
+	base []authoritykv.Check, rows []recordPageRow, more bool, proofs map[string]motionRecordValue,
 ) error {
 	checks := append([]authoritykv.Check(nil), base...)
 	var writes []authoritykv.Write
 	members := make(map[foundation.NodeID]standbyPeer)
 	for _, row := range rows {
 		value := row.value
-		r, err := decodeRecord(value)
-		if err != nil {
-			return err
+		proof, proved := proofs[value.Key]
+		r := proof.effective
+		if !proved {
+			var err error
+			r, err = decodeRecord(value)
+			if err != nil {
+				return err
+			}
 		}
 		if value.Key != s.recordKey(r.Authority.Entity) {
 			return ErrConflict
@@ -506,11 +536,30 @@ func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, mem
 	}
 	singleRecord := len(rows) == 1 && len(writes) != 0
 	writes = append(writes, progress)
-	ok, err := s.commitTopologyPage(ctx, checks, writes, singleRecord)
+	ok, err := s.commitStandbyPage(ctx, checks, writes, singleRecord, proofs)
 	if err == nil && !ok {
 		return ErrConflict
 	}
 	return err
+}
+
+func (s *Store) commitStandbyPage(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write,
+	singleRecord bool, proofs map[string]motionRecordValue,
+) (bool, error) {
+	if len(proofs) == 0 {
+		return s.commitTopologyPage(ctx, checks, writes, singleRecord)
+	}
+	if err := s.checkTopologyPageBudget(checks, writes, singleRecord); err != nil {
+		return false, err
+	}
+	// A page sample only plans the write. The translated CAS still requires
+	// the exact physical base and motion-page revisions that produced it.
+	checks, writes, valid, err := s.motionPages.translatePhysicalTransaction(checks, writes, proofs)
+	if !valid || err != nil {
+		return false, err
+	}
+	ok, _, err := s.transactAuthorityUsing(ctx, s.motionPages.raw, checks, nil, writes, false)
+	return ok, err
 }
 
 func (r *standbyRecovery) finishScanScope() {

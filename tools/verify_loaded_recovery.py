@@ -10,6 +10,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import sys
 import time
 
 from container_host_loss import exact_receipt, verify_majority
@@ -783,6 +784,19 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
             **placement, **gateway_proof}
 
 
+def verify_complete_offer(result):
+    bot = result['bot']
+    rounds = bot['requested_rounds']
+    operations = bot['operations']
+    issues = list(bot['issues'])
+    if operations.get('observation_frame', {}).get('attempts') != rounds:
+        issues.append('incomplete_frame_offer')
+    if operations.get('observe', {}).get('attempts') != rounds * bot['config']['observers']:
+        issues.append('incomplete_observation_offer')
+    issues.extend(result['unaffected_worker_cadence']['gate']['failures'])
+    return issues
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('root', type=Path)
@@ -796,6 +810,8 @@ def main():
                         help='verify the Leader SIGKILL and durable majority recovery before the Worker fault')
     parser.add_argument('--mmo-round-recovery', action='store_true',
                         help='verify opt-in logical recovery and separate replay counters in the two-fault fixture')
+    parser.add_argument('--require-complete-offer', action='store_true',
+                        help='require all 10k MMO operations, slots and unaffected Worker cadence to pass')
     args = parser.parse_args()
     if args.sticky_motion_pages and set(args.modes) - STICKY_MODES:
         parser.error('--sticky-motion-pages requires a sticky recovery mode')
@@ -806,6 +822,8 @@ def main():
     if args.mmo_round_recovery and not args.leader_first:
         parser.error('--mmo-round-recovery requires --leader-first')
     modes = args.modes or sorted(p.name for p in args.root.iterdir() if (p / 'operator.json').is_file())
+    if args.require_complete_offer and (modes != [STICKY_10K_MODE] or not args.mmo_round_recovery):
+        parser.error('--require-complete-offer requires the 10k two-fault MMO round recovery mode')
     if args.sticky_motion_pages and set(modes) - STICKY_MODES:
         parser.error('--sticky-motion-pages requires a sticky recovery mode')
     require(modes and len(set(modes)) == len(modes) and all(re.fullmatch('[a-z0-9_-]+', mode) for mode in modes),
@@ -835,7 +853,14 @@ def main():
                         for key in ('kernel', 'machine', 'wal_fs', 'backend_fs', 'etcd_version'))
                 and layouts[0] == layouts[1], 'placement comparison arms do not share one build, host, layout and live offer')
     args.output.write_text(json.dumps({'builds': builds, 'cases': cases}, separators=(',', ':')) + '\n')
+    if args.require_complete_offer:
+        issues = verify_complete_offer(cases[STICKY_10K_MODE])
+        if issues:
+            for issue in issues:
+                print(f'{STICKY_10K_MODE}: {issue}', file=sys.stderr)
+            return 1
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

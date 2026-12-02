@@ -777,13 +777,20 @@ func topologyBudget(checks []authoritykv.Check, writes []authoritykv.Write, stam
 func (s *Store) commitTopologyPage(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write,
 	singleRecord bool,
 ) (bool, error) {
-	stamps, err := s.workRosterStampWrites(writes)
-	if err != nil {
-		return false, err
-	}
-	err = topologyBudget(checks, writes, stamps...)
-	if err != nil && (!singleRecord || len(checks)+len(writes)+len(stamps) > maxTopologyOperations) {
+	if err := s.checkTopologyPageBudget(checks, writes, singleRecord); err != nil {
 		return false, err
 	}
 	return s.transact(ctx, checks, writes)
+}
+
+func (s *Store) checkTopologyPageBudget(checks []authoritykv.Check, writes []authoritykv.Write, singleRecord bool) error {
+	stamps, err := s.workRosterStampWrites(writes)
+	if err != nil {
+		return err
+	}
+	err = topologyBudget(checks, writes, stamps...)
+	if err != nil && (!singleRecord || len(checks)+len(writes)+len(stamps) > maxTopologyOperations) {
+		return err
+	}
+	return nil
 }

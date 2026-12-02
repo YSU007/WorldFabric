@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
@@ -84,7 +85,9 @@ func (n *Node) configuredStandby() bool {
 }
 
 func (n *Node) runStandby(ctx context.Context) {
-	ticker := time.NewTicker(n.membership.interval)
+	// Lease renewal and the standby's observation of a revoked lease have
+	// independent schedules. Only the store may establish lease absence.
+	ticker := time.NewTicker(min(n.membership.interval, 200*time.Millisecond))
 	defer ticker.Stop()
 	for {
 		select {
@@ -110,18 +113,19 @@ func (n *Node) promoteStandby(ctx context.Context) error {
 	if !found || current.Node == n.member.Node {
 		return nil
 	}
-	members, err := n.store.Members(ctx)
+	if _, err := n.store.Member(ctx, current.Node); err == nil {
+		return nil
+	} else if !errors.Is(err, authority.ErrNoMember) {
+		return err
+	}
+	member, err := n.store.Member(ctx, n.member.Node)
+	if errors.Is(err, authority.ErrNoMember) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	currentMember := false
-	for _, member := range members {
-		if member.Node == current.Node {
-			return nil
-		}
-		currentMember = currentMember || member == n.member
-	}
-	if !currentMember {
+	if member != n.member {
 		return nil
 	}
 

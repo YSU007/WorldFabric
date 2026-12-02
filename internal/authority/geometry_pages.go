@@ -69,7 +69,7 @@ func (s *Store) geometryStep(ctx context.Context, change geometryTransition, rev
 }
 
 func (s *Store) drainGeometryPage(ctx context.Context, live topologySnapshot, layout geometryLayout, checks []authoritykv.Check, change geometryTransition) error {
-	rows, more, err := s.readRecordPage(ctx, "", change.Cursor, standbyPageSize)
+	rows, more, err := s.readRecordPage(ctx, "", change.Cursor, standbyPageSize, nil)
 	if err != nil {
 		return err
 	}
@@ -156,7 +156,7 @@ func (s *Store) scanGeometryPage(ctx context.Context, live topologySnapshot, lay
 	var more bool
 	var err error
 	if !change.Scoped || node != "" {
-		rows, more, err = s.readRecordPage(ctx, node, change.Cursor, standbyPageSize)
+		rows, more, err = s.readRecordPage(ctx, node, change.Cursor, standbyPageSize, nil)
 		if err != nil {
 			return err
 		}

@@ -232,3 +232,40 @@ func TestCameraBatchInvalidAndCanceledDoNotPublishScenes(t *testing.T) {
 		t.Fatalf("canceled empty batch returned %+v, %v", batch, err)
 	}
 }
+
+type pagedCameraRuntime struct {
+	cameraRuntime
+	snapshots int
+}
+
+func (r *pagedCameraRuntime) QuerySnapshot(ctx context.Context, region interest.Region) ([]entity.View, error) {
+	r.snapshots++
+	return r.PlanRuntime.Query(ctx, region)
+}
+
+func TestFullCameraCapturesPreferSnapshotRuntime(t *testing.T) {
+	ctx := context.Background()
+	f := fixture(t)
+	runtime := &pagedCameraRuntime{cameraRuntime: cameraRuntime{PlanRuntime: f.local}}
+	g := game(t, runtime, f.config)
+	resource, err := g.AddResource(ctx, "ore", foundation.Vec2{X: 6}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := g.CameraSnapshot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference := slg.CameraRequest{Actor: "blue", Camera: slg.Camera{Bounds: field}}
+	expected, err := p.Camera(ctx, reference.Actor, reference.Camera)
+	if err != nil || len(expected.Entities) != 1 || expected.Entities[0].ID != resource {
+		t.Fatalf("full snapshot lost the resource: %+v, %v", expected, err)
+	}
+	scenes, err := g.CameraBatch(ctx, []slg.CameraRequest{reference, reference})
+	if err != nil || len(scenes) != 2 || !reflect.DeepEqual(scenes[0], expected) || !reflect.DeepEqual(scenes[1], expected) {
+		t.Fatalf("batch differed from the shared snapshot: %+v, %v", scenes, err)
+	}
+	if runtime.snapshots != 2 || runtime.calls != 0 {
+		t.Fatalf("full captures used %d snapshots and %d ordinary queries", runtime.snapshots, runtime.calls)
+	}
+}

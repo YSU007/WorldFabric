@@ -164,7 +164,11 @@ func (g *Game) cameraViews(ctx context.Context, selections []cameraSelection, ob
 	if err != nil {
 		return nil, time.Time{}, err
 	}
-	views, err := g.runtime.Query(ctx, world)
+	query := g.runtime.Query
+	if snapshot, ok := g.runtime.(profile.SnapshotRuntime); ok && bounds == g.config.Bounds {
+		query = snapshot.QuerySnapshot
+	}
+	views, err := query(ctx, world)
 	if err != nil {
 		return nil, time.Time{}, err
 	}

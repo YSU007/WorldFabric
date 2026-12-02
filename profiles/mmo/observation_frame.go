@@ -8,6 +8,7 @@ import (
 	"distributed_world_engine/engine/entity"
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/engine/interest"
+	"distributed_world_engine/engine/profile"
 	"distributed_world_engine/engine/spatial"
 )
 
@@ -22,10 +23,6 @@ type ObservationFrame struct {
 	tree  *spatial.PointTree
 }
 
-type snapshotRuntime interface {
-	QuerySnapshot(context.Context, interest.Region) ([]entity.View, error)
-}
-
 // OpenObservationFrame captures the bounded world specified in the profile.
 // Runtimes with transport limits can continue using the single-observer path.
 func (g *Game) OpenObservationFrame(ctx context.Context) (*ObservationFrame, error) {
@@ -37,7 +34,7 @@ func (g *Game) OpenObservationFrame(ctx context.Context) (*ObservationFrame, err
 		return nil, err
 	}
 	query := g.runtime.Query
-	if runtime, ok := g.runtime.(snapshotRuntime); ok {
+	if runtime, ok := g.runtime.(profile.SnapshotRuntime); ok {
 		query = runtime.QuerySnapshot
 	}
 	views, err := query(ctx, region)

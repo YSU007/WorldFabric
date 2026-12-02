@@ -24,6 +24,12 @@ type Runtime interface {
 	Advance(context.Context) error
 }
 
+// SnapshotRuntime optionally reads a complete, detached shared view. Remote
+// implementations can use a bounded paged response for large regions.
+type SnapshotRuntime interface {
+	QuerySnapshot(context.Context, interest.Region) ([]entity.View, error)
+}
+
 // Observer belongs to one trusted session. The runtime may keep an opaque
 // routing hint here. The session serializes updates and release.
 type Observer struct {

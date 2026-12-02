@@ -24,10 +24,11 @@ from loaded_recovery_modes import (
     GUARDED_BACKUP_ROUTE_EVIDENCE, GUARDED_BACKUP_ROUTE_FIELD, GUARDED_BACKUP_ROUTE_FLAG, GUARDED_INPUT_ENDPOINTS,
     LEASE_SECONDS, MODES, PRECISE_WORKER_FAULT_FLAG, REPLICA_QUERY_PARALLELISM_FIELD, REPLICA_QUERY_PARALLELISM_FLAG,
     SEED, SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STANDBY_COLD_READ_BEFORE, STANDBY_COLD_READ_CONFIGS,
-    STANDBY_COLD_READ_FIELD, STANDBY_COLD_READ_FLAG,
+    STANDBY_COLD_READ_FIELD, STANDBY_COLD_READ_FLAG, STANDBY_FAILURE_PROBE_BEFORE, STANDBY_FAILURE_PROBE_CONFIG,
+    STANDBY_FAILURE_PROBE_FIELD, STANDBY_FAILURE_PROBE_FLAG,
     STICKY_25K_SOAK_MODE, STICKY_MODES, TICK_HZ, WORKER_FAULT_PREPARE_NS, setup_budget, setup_wait_elapsed,
     soak_compaction_tuning, validate_precise_fault_mode, validate_precise_fault_timing, validate_replica_query_parallelism,
-    validate_guarded_backup_route, validate_standby_cold_read,
+    validate_guarded_backup_route, validate_standby_cold_read, validate_standby_failure_probe,
 )
 from remote_acceptance import save_json, scrub
 from worker_cadence import collect_worker_ticks
@@ -205,6 +206,9 @@ def capture_standby_metrics(output, operator, address, phase):
     if phase == "before" and STANDBY_COLD_READ_FIELD in operator:
         (output / STANDBY_COLD_READ_BEFORE).write_bytes(metrics)
         operator["standby_cold_before_sample"] = span
+    if phase == "before" and STANDBY_FAILURE_PROBE_FIELD in operator:
+        (output / STANDBY_FAILURE_PROBE_BEFORE).write_bytes(metrics)
+        operator["standby_failure_probe_before_sample"] = span
 
 
 def worker_fault_preparation_budget(fault_at):
@@ -300,7 +304,8 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
                 save_json(output / "leader-fault.json", result)
                 if time.time_ns() >= fault_at:
                     raise ValueError("leader recovery consumed the interval before the planned Worker fault")
-            if operator.get("standby_leader_writes", False) or STANDBY_COLD_READ_FIELD in operator:
+            if (operator.get("standby_leader_writes", False) or STANDBY_COLD_READ_FIELD in operator or
+                    STANDBY_FAILURE_PROBE_FIELD in operator):
                 wait_for_load_time(fault_at - 1_000_000_000, bot, probe)
                 capture_standby_metrics(output, operator, workers[successor].metrics, "before")
             kill_started = prepare_worker_fault(output, operator, workers, settings, bot, probe, armed, fault_at,
@@ -386,7 +391,8 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
 def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
         mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False, compaction_batch_limit=None,
         precise_worker_fault=False, setup_budget_seconds=None, replica_query_parallelism=None,
-        standby_cold_read_parallelism=None, guarded_backup_route=False):
+        standby_cold_read_parallelism=None, guarded_backup_route=False, standby_failure_probe_ms=None):
+    validate_standby_failure_probe(mode, standby_failure_probe_ms, guarded_motion_v2=guarded_motion_v2)
     validate_guarded_backup_route(mode, guarded_backup_route, guarded_motion_v2=guarded_motion_v2)
     validate_replica_query_parallelism(mode, replica_query_parallelism)
     validate_standby_cold_read(mode, standby_cold_read_parallelism, guarded_motion_v2=guarded_motion_v2)
@@ -463,6 +469,9 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
             operator["placement_fixture"] = {"mode": workload.placement, "lease_seconds": LEASE_SECONDS,
                                              "assignments": settings["assignments"], "bounds": settings["bounds"],
                                              "sticky_geometry": settings.get("durable_sticky_geometry", False)}
+        if standby_failure_probe_ms is not None:
+            settings[STANDBY_FAILURE_PROBE_CONFIG] = standby_failure_probe_ms * 1_000_000
+            operator[STANDBY_FAILURE_PROBE_FIELD] = standby_failure_probe_ms
         config.write_text(json.dumps(settings))
         standby_config = config
         if standby_cold_read_parallelism is not None:
@@ -473,6 +482,11 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
                 "shared": {"path": str(config), "settings": json.loads(scrub(config.read_bytes(), settings))},
                 "standby": {"path": str(standby_config), "settings": json.loads(scrub(standby_config.read_bytes(), settings))},
             })
+        if standby_failure_probe_ms is not None:
+            operator["standby_failure_probe_config"] = {
+                role: {"path": str(path), "grace_ns": json.loads(path.read_text())[STANDBY_FAILURE_PROBE_CONFIG]}
+                for role, path in (("shared", config), ("standby", standby_config))
+            }
         workers = {}
         commands = {}
         ready = []
@@ -485,7 +499,8 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
             process = services.enter_context(capacity.process(command, output / f"{node}.log"))
             workers[node] = Worker(process, publics[node], metrics[node])
             ready.append((process, publics[node] + "/readyz"))
-        if standby_leader_writes or standby_cold_read_parallelism is not None or guarded_backup_route:
+        if (standby_leader_writes or standby_cold_read_parallelism is not None or guarded_backup_route or
+                standby_failure_probe_ms is not None):
             save_json(output / "worker-commands.json", commands)
         join = secrets.token_urlsafe(32)
         token = data / "join-token"
@@ -547,6 +562,7 @@ def main():
     parser.add_argument(STANDBY_COLD_READ_FLAG, type=int,
                         help="use guarded cold-read parallelism on the configured standby Worker")
     parser.add_argument(GUARDED_BACKUP_ROUTE_FLAG, action="store_true")
+    parser.add_argument(STANDBY_FAILURE_PROBE_FLAG, type=int)
     args = parser.parse_args()
     try:
         soak_compaction_tuning(args.mode, args.etcd_compaction_batch_limit, guarded_motion_v2=args.guarded_motion_v2)
@@ -554,6 +570,7 @@ def main():
         setup_budget(args.mode, args.setup_budget_seconds)
         validate_replica_query_parallelism(args.mode, args.replica_query_parallelism)
         validate_guarded_backup_route(args.mode, args.guarded_backup_route, guarded_motion_v2=args.guarded_motion_v2)
+        validate_standby_failure_probe(args.mode, args.standby_failure_probe_ms, guarded_motion_v2=args.guarded_motion_v2)
         validate_standby_cold_read(args.mode, args.standby_cold_read_parallelism,
                                    guarded_motion_v2=args.guarded_motion_v2)
     except ValueError as err:
@@ -580,7 +597,7 @@ def main():
             precise_worker_fault=args.precise_worker_fault, setup_budget_seconds=args.setup_budget_seconds,
             replica_query_parallelism=args.replica_query_parallelism,
             standby_cold_read_parallelism=args.standby_cold_read_parallelism,
-            guarded_backup_route=args.guarded_backup_route)
+            guarded_backup_route=args.guarded_backup_route, standby_failure_probe_ms=args.standby_failure_probe_ms)
         operator["status"] = "passed"
     finally:
         save_json(args.output / "operator.json", operator)

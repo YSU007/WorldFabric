@@ -25,10 +25,11 @@ from loaded_recovery_modes import (
     REPLICA_QUERY_PARALLELISM_FLAG, SEED, SETUP_BUDGET_FLAG,
     SOAK_COMPACTION_LIMIT_FLAG,
     STANDBY_COLD_READ_BATCHES, STANDBY_COLD_READ_BEFORE, STANDBY_COLD_READ_CONFIGS, STANDBY_COLD_READ_FIELD,
-    STANDBY_COLD_READ_FLAG, STANDBY_COLD_READ_GAUGE, STICKY_25K_MODE, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ, WORKER_FAULT_MAX_LAG_NS,
+    STANDBY_COLD_READ_FLAG, STANDBY_COLD_READ_GAUGE, STANDBY_EARLY_FENCE_COUNTER, STANDBY_FAILURE_PROBE_BEFORE,
+    STANDBY_FAILURE_PROBE_FIELD, STANDBY_FAILURE_PROBE_FLAG, STANDBY_FAILURE_PROBE_GAUGE, STICKY_25K_MODE, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ, WORKER_FAULT_MAX_LAG_NS,
     WORKER_FAULT_TIME_PAIRS, recovery_process_timeout, setup_budget, setup_wait_elapsed, soak_compaction_tuning,
     validate_guarded_backup_route, validate_precise_fault_mode, validate_precise_fault_timing,
-    validate_replica_query_parallelism, validate_standby_cold_read,
+    validate_replica_query_parallelism, validate_standby_cold_read, validate_standby_failure_probe,
 )
 from multihost_tls_probe import quorum_result
 from reconcile_checkpoint_receipts import read_json
@@ -725,7 +726,9 @@ def verify_placement(operator, recovery, armed, schedule, timing, bot_window):
 def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_motion_v2=False, leader_first=False,
                              mmo_round_recovery=False, etcd_native_kv=False, standby_leader_writes=False,
                              compaction_batch_limit=None, precise_worker_fault=False, setup_budget_seconds=None,
-                             replica_query_parallelism=None, standby_cold_read_parallelism=None, guarded_backup_route=False):
+                             replica_query_parallelism=None, standby_cold_read_parallelism=None, guarded_backup_route=False,
+                             standby_failure_probe_ms=None):
+    validate_standby_failure_probe(mode, standby_failure_probe_ms, guarded_motion_v2=guarded_motion_v2)
     validate_guarded_backup_route(mode, guarded_backup_route, guarded_motion_v2=guarded_motion_v2)
     validate_replica_query_parallelism(mode, replica_query_parallelism)
     validate_standby_cold_read(mode, standby_cold_read_parallelism, guarded_motion_v2=guarded_motion_v2)
@@ -762,6 +765,8 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
         expected.extend((STANDBY_COLD_READ_FLAG, str(standby_cold_read_parallelism)))
     if guarded_backup_route:
         expected.append(GUARDED_BACKUP_ROUTE_FLAG)
+    if standby_failure_probe_ms is not None:
+        expected.extend((STANDBY_FAILURE_PROBE_FLAG, str(standby_failure_probe_ms)))
     require(command.count('--mode') == 1 and command.count('--output') == 1 and
             sum(arg.split('=', 1)[0] == '--sticky-motion-pages' for arg in command) == int(sticky_motion_pages) and
             sum(arg.split('=', 1)[0] == '--guarded-motion-v2' for arg in command) == int(guarded_motion_v2) and
@@ -777,6 +782,8 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
             sum(arg.split('=', 1)[0] == STANDBY_COLD_READ_FLAG for arg in command) ==
             int(standby_cold_read_parallelism is not None) and
             sum(arg.split('=', 1)[0] == GUARDED_BACKUP_ROUTE_FLAG for arg in command) == int(guarded_backup_route) and
+            sum(arg.split('=', 1)[0] == STANDBY_FAILURE_PROBE_FLAG for arg in command) ==
+            int(standby_failure_probe_ms is not None) and
             command[-len(expected):] == expected, 'recorded command does not select the expected placement arm and storage policy')
 
 
@@ -1073,9 +1080,56 @@ def verify_guarded_backup_bindings(directory, operator, recovery, bot, acknowled
     return {'endpoint': successor_url, 'normal_ingress_endpoints': len(regular), 'acknowledged': acknowledgements}
 
 
+def verify_standby_failure_probe_offer(directory, build, operator, milliseconds, *, guarded_motion_v2):
+    validate_standby_failure_probe(operator['mode'], milliseconds, guarded_motion_v2=guarded_motion_v2)
+    baseline = (directory / STANDBY_FAILURE_PROBE_BEFORE).is_file()
+    if milliseconds is None:
+        require(not baseline and STANDBY_FAILURE_PROBE_FIELD not in build and
+                not {STANDBY_FAILURE_PROBE_FIELD, 'standby_failure_probe_config', 'standby_failure_probe_before_sample'} &
+                operator.keys(), 'standby failure-probe evidence requires the explicit fixture option')
+        return
+    require(baseline and all(type(record.get(STANDBY_FAILURE_PROBE_FIELD)) is int and
+                             record[STANDBY_FAILURE_PROBE_FIELD] == milliseconds for record in (build, operator)),
+            'standby failure-probe grace differs between build, fixture and verifier')
+
+
+def verify_standby_failure_probe_samples(directory, operator, recovery, timing, leader_fault, milliseconds):
+    commands = read(directory / 'worker-commands.json')
+    grace_ns = milliseconds * NS_PER_MS
+    source, standby = operator['source'], operator['successor']
+    configured = operator['standby_failure_probe_config']
+    require(configured == {'shared': {'path': commands[source][2], 'grace_ns': grace_ns},
+                           'standby': {'path': commands[standby][2], 'grace_ns': grace_ns}} and
+            all(type(record['grace_ns']) is int for record in configured.values()),
+            'standby failure-probe grace does not match the launched shared and standby mesh')
+    expected_grace = Decimal(milliseconds) / 1000
+    proof = {}
+    intervals = (
+        ('before', STANDBY_FAILURE_PROBE_BEFORE, operator['standby_failure_probe_before_sample'],
+         leader_fault['recovered_monotonic_ns'], timing['fault_started_ns']),
+        ('after', 'successor-after-recovery.prom', operator['successor_guarded_sample'],
+         timing['recovery_process_exited_ns'], timing['bot_exited_ns']),
+    )
+    for phase, file, sample, lower, upper in intervals:
+        started, ended = sample['started_ns'], sample['ended_ns']
+        require(positive(started) and positive(ended) and lower <= started <= ended <= upper,
+                f'standby failure-probe sample {phase} is outside its recovery phase')
+        metrics = (directory / file).read_text().splitlines()
+        verify_worker_identity(metrics, recovery, 'successor')
+        prefix = STANDBY_FAILURE_PROBE_GAUGE + ' '
+        values = [line.removeprefix(prefix) for line in metrics if line.startswith(prefix)]
+        require(len(values) == 1 and re.fullmatch(r'[0-9]+(?:\.[0-9]+)?', values[0]) and
+                Decimal(values[0]) == expected_grace, f'standby {phase} has a different failure-probe grace')
+        proof[phase] = {'sample_monotonic_ns': [started, ended],
+                        'early_fences': required_metric_count(metrics, STANDBY_EARLY_FENCE_COUNTER, phase)}
+    require(proof['before']['early_fences'] == 0 and proof['after']['early_fences'] == 1,
+            'standby did not record exactly one early fence after the source fault')
+    return {'configured_ms': milliseconds, **proof, 'early_fence_delta': 1}
+
+
 def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=False, leader_first=False,
                      btrfs_nocow=False, standby_leader_writes=False, durable_backing=False, standby_cold_read=False,
-                     guarded_backup_route=False):
+                     guarded_backup_route=False, standby_failure_probe=False):
     required = ('storage-layout.json', 'operator.json', 'fixture.exit', 'bot-report.json', 'bot-schedule.json',
                 'source-at-permit.prom', 'worker-ticks.jsonl', 'etcd-layout.json', 'recovery/recovery.json',
                 'recovery/client-probes.jsonl', 'recovery/armed.json', 'recovery/fault-request',
@@ -1086,7 +1140,7 @@ def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=F
         required += ('successor-after-recovery.prom',)
     if leader_first:
         required += ('leader-fault.json', 'resource-observation.json')
-    if standby_leader_writes or standby_cold_read or guarded_backup_route:
+    if standby_leader_writes or standby_cold_read or guarded_backup_route or standby_failure_probe:
         required += ('worker-commands.json',)
     if standby_leader_writes:
         required += ('standby-writes-before.prom', 'standby-writes-after.prom')
@@ -1094,6 +1148,8 @@ def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=F
         required += (STANDBY_COLD_READ_BEFORE, STANDBY_COLD_READ_CONFIGS)
     if guarded_backup_route:
         required += (GUARDED_BACKUP_ROUTE_EVIDENCE,)
+    if standby_failure_probe:
+        required += (STANDBY_FAILURE_PROBE_BEFORE,)
     if durable_backing:
         required += (durable_volumes.JOURNAL, durable_volumes.CLEANUP, 'resource-samples.jsonl')
     optional = ('build.json', 'binary-sha256.json', 'resource-observation.json', 'resource-samples.jsonl',
@@ -1203,10 +1259,11 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
                 mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False,
                 compaction_batch_limit=None, precise_worker_fault=False, setup_budget_seconds=None,
                 replica_query_parallelism=None, durable_volume_root=None, standby_cold_read_parallelism=None,
-                guarded_backup_route=False):
+                guarded_backup_route=False, standby_failure_probe_ms=None):
     operator = read(directory / 'operator.json')
     require(operator['mode'] == directory.name, 'operator evidence belongs to a different mode')
     verify_setup_offer(build, operator, setup_budget_seconds)
+    verify_standby_failure_probe_offer(directory, build, operator, standby_failure_probe_ms, guarded_motion_v2=guarded_motion_v2)
     verify_replica_query_offer(build, operator, replica_query_parallelism)
     verify_cold_read_offer(directory, build, operator, standby_cold_read_parallelism, guarded_motion_v2=guarded_motion_v2)
     volume_root = durable_volumes.volume_root(operator['mode'], durable_volume_root, btrfs_nocow=btrfs_nocow)
@@ -1312,7 +1369,7 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
                                  setup_budget_seconds=setup_budget_seconds,
                                  replica_query_parallelism=replica_query_parallelism,
                                  standby_cold_read_parallelism=standby_cold_read_parallelism,
-                                 guarded_backup_route=guarded_backup_route)
+                                 guarded_backup_route=guarded_backup_route, standby_failure_probe_ms=standby_failure_probe_ms)
         verify_placement_workload(operator['mode'], bot['config'], workers)
         placement['placement'] = verify_placement(operator, recovery, armed, operator['timer_evidence'],
                                                    timing, bot['window_unix_ns'])
@@ -1352,6 +1409,11 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
                 verify_worker_commands(directory, operator, recovery, placement['leader_fault'], standby_writes=False)
             placement[GUARDED_BACKUP_ROUTE_FIELD] = verify_guarded_backup_bindings(
                 directory, operator, recovery, raw_bot, backup_acknowledgements)
+        if standby_failure_probe_ms is not None:
+            verify_worker_commands(directory, operator, recovery, placement['leader_fault'],
+                                   standby_writes=standby_leader_writes, cold_read=standby_cold_read_parallelism)
+            placement[STANDBY_FAILURE_PROBE_FIELD] = verify_standby_failure_probe_samples(
+                directory, operator, recovery, timing, placement['leader_fault'], standby_failure_probe_ms)
     if replica_query_parallelism is not None:
         metric = 'dwe_world_replica_query_parallelism'
         successor_metrics = (directory / 'successor-after-recovery.prom').read_text().splitlines()
@@ -1376,7 +1438,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
                                           guarded_motion_v2=guarded_motion_v2, leader_first=leader_first, btrfs_nocow=btrfs_nocow,
                                           standby_leader_writes=standby_leader_writes, durable_backing=external_storage is not None,
                                           standby_cold_read=standby_cold_read_parallelism is not None,
-                                          guarded_backup_route=guarded_backup_route),
+                                          guarded_backup_route=guarded_backup_route,
+                                          standby_failure_probe=standby_failure_probe_ms is not None),
             **placement, **gateway_proof, **setup}
 
 
@@ -1424,6 +1487,8 @@ def main():
                         help="verify guarded cold-read parallelism on the activated standby Worker")
     parser.add_argument(GUARDED_BACKUP_ROUTE_FLAG, action='store_true',
                         help="verify the Bot-only standby route and successful guarded input acknowledgements")
+    parser.add_argument(STANDBY_FAILURE_PROBE_FLAG, type=int,
+                        help='require this standby failure-probe grace and a single early fence')
     args = parser.parse_args()
     if args.sticky_motion_pages and set(args.modes) - STICKY_MODES:
         parser.error('--sticky-motion-pages requires a sticky recovery mode')
@@ -1446,6 +1511,7 @@ def main():
             validate_replica_query_parallelism(mode, args.replica_query_parallelism)
             validate_standby_cold_read(mode, args.standby_cold_read_parallelism, guarded_motion_v2=args.guarded_motion_v2)
             validate_guarded_backup_route(mode, args.guarded_backup_route, guarded_motion_v2=args.guarded_motion_v2)
+            validate_standby_failure_probe(mode, args.standby_failure_probe_ms, guarded_motion_v2=args.guarded_motion_v2)
             durable_volumes.volume_root(mode, args.durable_volume_root, btrfs_nocow=args.btrfs_nocow)
     except ValueError as err:
         parser.error(str(err))
@@ -1469,7 +1535,7 @@ def main():
                                  replica_query_parallelism=args.replica_query_parallelism,
                                  durable_volume_root=args.durable_volume_root,
                                  standby_cold_read_parallelism=args.standby_cold_read_parallelism,
-                                 guarded_backup_route=args.guarded_backup_route)
+                                 guarded_backup_route=args.guarded_backup_route, standby_failure_probe_ms=args.standby_failure_probe_ms)
         except (OSError, KeyError, TypeError, ValueError) as err:
             raise ValueError(f'{mode}: {err}') from err
         cases[mode] = result

@@ -31,6 +31,12 @@ GUARDED_BACKUP_ROUTE_FIELD = "guarded_backup_route"
 GUARDED_BACKUP_ROUTE_EVIDENCE = "guarded-backup-route.json"
 GUARDED_INPUT_ENDPOINTS = "guarded_input_endpoints"
 GUARDED_BACKUP_ACKS = "guarded_backup_acknowledgements"
+STANDBY_FAILURE_PROBE_FLAG = "--standby-failure-probe-ms"
+STANDBY_FAILURE_PROBE_FIELD = "standby_failure_probe_ms"
+STANDBY_FAILURE_PROBE_CONFIG = "standby_failure_probe_grace"
+STANDBY_FAILURE_PROBE_BEFORE = "standby-failure-probe-before.prom"
+STANDBY_FAILURE_PROBE_GAUGE = "dwe_world_standby_failure_probe_grace_seconds"
+STANDBY_EARLY_FENCE_COUNTER = "dwe_world_standby_early_fence_total"
 WORKER_FAULT_PREPARE_NS = 750_000_000
 WORKER_FAULT_MAX_LAG_NS = 50_000_000
 WORKER_FAULT_TIME_PAIRS = ("preparation_started", "permit_received", "prekill")
@@ -62,6 +68,12 @@ def validate_standby_cold_read(mode, parallelism, *, guarded_motion_v2):
 def validate_guarded_backup_route(mode, enabled, *, guarded_motion_v2):
     if type(enabled) is not bool or enabled and (mode != STICKY_25K_SOAK_MODE or not guarded_motion_v2):
         raise ValueError(f"{GUARDED_BACKUP_ROUTE_FLAG} requires guarded V2 in the 25k soak")
+
+
+def validate_standby_failure_probe(mode, milliseconds, *, guarded_motion_v2):
+    if milliseconds is not None and (mode != STICKY_25K_SOAK_MODE or not guarded_motion_v2 or
+                                     type(milliseconds) is not int or not 750 <= milliseconds < LEASE_SECONDS * 1000):
+        raise ValueError(f"{STANDBY_FAILURE_PROBE_FLAG} requires guarded V2 in the 25k soak and 750–2999 ms")
 
 
 def setup_budget(mode, override):

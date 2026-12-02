@@ -17,7 +17,9 @@ import loaded_recovery_fixture as fixture
 from loaded_recovery_modes import (
     GUARDED_BACKUP_ACKS, GUARDED_BACKUP_ROUTE_EVIDENCE, GUARDED_BACKUP_ROUTE_FIELD, GUARDED_BACKUP_ROUTE_FLAG,
     GUARDED_INPUT_ENDPOINTS, MODES, PRECISE_WORKER_FAULT_FLAG, REPLICA_QUERY_PARALLELISM_FIELD, REPLICA_QUERY_PARALLELISM_FLAG,
-    SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STICKY_25K_MODE, STICKY_25K_SOAK_MODE,
+    SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STANDBY_EARLY_FENCE_COUNTER, STANDBY_FAILURE_PROBE_BEFORE,
+    STANDBY_FAILURE_PROBE_CONFIG, STANDBY_FAILURE_PROBE_FIELD, STANDBY_FAILURE_PROBE_FLAG,
+    STANDBY_FAILURE_PROBE_GAUGE, STICKY_25K_MODE, STICKY_25K_SOAK_MODE,
     WORKER_FAULT_MAX_LAG_NS, WORKER_FAULT_PREPARE_NS,
 )
 import verify_loaded_recovery as verify
@@ -261,12 +263,62 @@ class LoadedModeTests(unittest.TestCase):
             with self.subTest(mode=rejected_mode, flags=flags), self.assertRaisesRegex(ValueError, GUARDED_BACKUP_ROUTE_FLAG):
                 driver.run_case(Path(), Path(), rejected_mode, guarded_backup_route=True, **flags)
 
+    def test_25k_soak_attests_one_early_standby_fence(self):
+        mode = STICKY_25K_SOAK_MODE
+        self.assert_driver_and_fixture_offer(mode, 25_000, 1065, False, 600, 420, (240, 360, 480), False,
+                                             batch_limit=1500, precise=True, setup_seconds=420, probe_ms=1000)
+        for invalid_mode, number, flags in ((MODE, 1000, OPTIONS), (mode, 1000, {}),
+                                            (mode, 749, OPTIONS), (mode, 3000, OPTIONS), (mode, True, OPTIONS)):
+            with self.subTest(mode=invalid_mode, number=number), self.assertRaisesRegex(ValueError, STANDBY_FAILURE_PROBE_FLAG):
+                driver.run_case(Path(), Path(), invalid_mode, standby_failure_probe_ms=number, **flags)
+        with TemporaryDirectory() as temp:
+            folder = Path(temp)
+            operator = {"mode": mode, "source": "node-4", "successor": "standby",
+                        STANDBY_FAILURE_PROBE_FIELD: 750, "successor_guarded_sample": {"started_ns": 80, "ended_ns": 90},
+                        "standby_failure_probe_config": {role: {"path": "/fixture/mesh.json", "grace_ns": 750_000_000}
+                                                         for role in ("shared", "standby")}}
+            identity = 'dwe_world_worker_info{world="lab",space="game",node="standby",cell="cell-4",incarnation="run-1"} 1\n'
+            def metrics(count, grace="0.750000"):
+                return f"{identity}{STANDBY_FAILURE_PROBE_GAUGE} {grace}\n{STANDBY_EARLY_FENCE_COUNTER} {count}\n"
+
+            with (patch.object(fixture.capacity, "fetch_worker_metrics", return_value=metrics(0).encode()),
+                  patch.object(fixture.time, "monotonic_ns", side_effect=(20, 25))):
+                fixture.capture_standby_metrics(folder, operator, "standby-ops", "before")
+            self.assertFalse((folder / "standby-writes-before.prom").exists())
+            self.assertEqual((folder / STANDBY_FAILURE_PROBE_BEFORE).read_text(), metrics(0))
+            verify.verify_standby_failure_probe_offer(folder, {STANDBY_FAILURE_PROBE_FIELD: 750}, operator, 750,
+                                                     guarded_motion_v2=True)
+            with self.assertRaisesRegex(ValueError, "explicit fixture option"):
+                verify.verify_standby_failure_probe_offer(folder, {}, operator, None, guarded_motion_v2=True)
+            (folder / 'worker-commands.json').write_text(json.dumps({node: ["/fixture/bin/worldd", "-mesh", "/fixture/mesh.json"]
+                                                                   for node in ("node-4", "standby")}))
+            recovery = {"world": "lab", "space": "game", "cell": "cell-4", "successor": "standby",
+                        "successor_after": {"incarnation": "run-1"}}
+            clock = {"fault_started_ns": 30, "recovery_process_exited_ns": 60, "bot_exited_ns": 100}
+            successor = folder / "successor-after-recovery.prom"
+            successor.write_text(metrics(1))
+            def prove():
+                return verify.verify_standby_failure_probe_samples(folder, operator, recovery, clock,
+                                                                  {"recovered_monotonic_ns": 15}, 750)
+
+            self.assertEqual(prove()["early_fence_delta"], 1)
+            for wrong, message in ((metrics(0), "exactly one early fence"), (metrics(2), "exactly one early fence"),
+                                   (metrics(1, "0.751"), "different failure-probe grace"),
+                                   (metrics(1).replace("run-1", "run-2"), "armed Worker incarnation")):
+                successor.write_text(wrong)
+                with self.assertRaisesRegex(ValueError, message):
+                    prove()
+            successor.write_text(metrics(1))
+            operator["standby_failure_probe_before_sample"]["ended_ns"] = 31
+            with self.assertRaisesRegex(ValueError, "outside its recovery phase"):
+                prove()
+
     def assert_driver_and_fixture_offer(self, mode, entities, process_timeout, native, duration, arm_timeout, schedule, preferred,
-                                        batch_limit=None, precise=False, setup_seconds=None, query_parallelism=None, backup_route=False):
+                                        batch_limit=None, precise=False, setup_seconds=None, query_parallelism=None, backup_route=False, probe_ms=None):
         token = "dwe-loaded-recovery-" + "1" * 32
         options = dict(OPTIONS, etcd_native_kv=native, standby_leader_writes=preferred, compaction_batch_limit=batch_limit,
                        precise_worker_fault=precise, setup_budget_seconds=setup_seconds,
-                       replica_query_parallelism=query_parallelism, guarded_backup_route=backup_route)
+                       replica_query_parallelism=query_parallelism, guarded_backup_route=backup_route, standby_failure_probe_ms=probe_ms)
         with TemporaryDirectory() as temp:
             directory = Path(temp)
             with (patch.object(driver.uuid, "uuid4", return_value=UUID("1" * 32)),
@@ -291,12 +343,14 @@ class LoadedModeTests(unittest.TestCase):
                 suffix.extend((REPLICA_QUERY_PARALLELISM_FLAG, str(query_parallelism)))
             if backup_route:
                 suffix.append(GUARDED_BACKUP_ROUTE_FLAG)
+            if probe_ms is not None:
+                suffix.extend((STANDBY_FAILURE_PROBE_FLAG, str(probe_ms)))
             self.assertEqual(command[-len(suffix):], suffix)
             verify.verify_placement_command(command, mode, True, guarded_motion_v2=True,
                                             leader_first=True, mmo_round_recovery=True, etcd_native_kv=native,
                                             standby_leader_writes=preferred, compaction_batch_limit=batch_limit,
                                             precise_worker_fault=precise, setup_budget_seconds=setup_seconds,
-                                            replica_query_parallelism=query_parallelism, guarded_backup_route=backup_route)
+                                            replica_query_parallelism=query_parallelism, guarded_backup_route=backup_route, standby_failure_probe_ms=probe_ms)
             choices = {key: value for key, value in options.items() if key != "sticky_motion_pages"}
             if batch_limit is not None:
                 option = command.index(SOAK_COMPACTION_LIMIT_FLAG)
@@ -329,6 +383,10 @@ class LoadedModeTests(unittest.TestCase):
                                [*command[:-1], GUARDED_BACKUP_ROUTE_FLAG + "=true"]):
                     with self.assertRaisesRegex(ValueError, "recorded command"):
                         verify.verify_placement_command(forged, mode, True, **choices)
+
+            if probe_ms is not None:
+                with self.assertRaisesRegex(ValueError, "recorded command"):
+                    verify.verify_placement_command([*command[:-1], "1001"], mode, True, **choices)
 
             (directory / "storage-layout.json").write_text(json.dumps({
                 "backend_fs": "ext4", "wal_fs": "ext4", "backend_mount": temp, "wal_mount": temp,
@@ -379,6 +437,13 @@ class LoadedModeTests(unittest.TestCase):
             self.assertIs(operator.get("standby_leader_writes", False), preferred)
             self.assertIs(operator.get("precise_worker_fault", False), precise)
             self.assertEqual(operator.get("setup_budget_seconds"), setup_seconds)
+            self.assertEqual(operator.get(STANDBY_FAILURE_PROBE_FIELD), probe_ms)
+            self.assertEqual(captured["settings"].get(STANDBY_FAILURE_PROBE_CONFIG),
+                             probe_ms * 1_000_000 if probe_ms is not None else None)
+            if probe_ms is not None:
+                self.assertTrue((directory / "worker-commands.json").is_file())
+                self.assertEqual({role: entry["grace_ns"] for role, entry in operator["standby_failure_probe_config"].items()},
+                                 dict.fromkeys(("shared", "standby"), probe_ms * 1_000_000))
             self.assertEqual(captured["settings"].get(REPLICA_QUERY_PARALLELISM_FIELD), query_parallelism)
             self.assertEqual(operator.get(REPLICA_QUERY_PARALLELISM_FIELD), query_parallelism)
             if preferred:

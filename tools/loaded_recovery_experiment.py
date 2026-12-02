@@ -17,9 +17,11 @@ import loaded_durable_volumes as durable_volumes
 import wal_media_experiment
 from loaded_recovery_modes import (
     GUARDED_BACKUP_ROUTE_FIELD, GUARDED_BACKUP_ROUTE_FLAG, MODES, PRECISE_WORKER_FAULT_FLAG, REPLICA_QUERY_PARALLELISM_FIELD, REPLICA_QUERY_PARALLELISM_FLAG,
-    SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STANDBY_COLD_READ_FIELD, STANDBY_COLD_READ_FLAG, STICKY_25K_SOAK_MODE,
+    SETUP_BUDGET_FLAG, SOAK_COMPACTION_LIMIT_FLAG, STANDBY_COLD_READ_FIELD, STANDBY_COLD_READ_FLAG,
+    STANDBY_FAILURE_PROBE_FIELD, STANDBY_FAILURE_PROBE_FLAG, STICKY_25K_SOAK_MODE,
     STICKY_MODES, STRICT_OFFER_MODES, recovery_process_timeout, setup_budget, soak_compaction_tuning,
     validate_guarded_backup_route, validate_precise_fault_mode, validate_replica_query_parallelism, validate_standby_cold_read,
+    validate_standby_failure_probe,
 )
 from wal_media_experiment import BACKEND, BTRFS_NOCOW_TREATMENT, PYTHON, WAL, check, stage_fixture
 
@@ -84,7 +86,8 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
              mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False,
              compaction_batch_limit=None, precise_worker_fault=False, fixture_goarch="arm64",
              setup_budget_seconds=None, replica_query_parallelism=None, durable_volume_root=None,
-             standby_cold_read_parallelism=None, guarded_backup_route=False):
+             standby_cold_read_parallelism=None, guarded_backup_route=False, standby_failure_probe_ms=None):
+    validate_standby_failure_probe(mode, standby_failure_probe_ms, guarded_motion_v2=guarded_motion_v2)
     validate_guarded_backup_route(mode, guarded_backup_route, guarded_motion_v2=guarded_motion_v2)
     root = durable_volumes.volume_root(mode, durable_volume_root, btrfs_nocow=btrfs_nocow)
     validate_replica_query_parallelism(mode, replica_query_parallelism)
@@ -148,6 +151,8 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
         argv.extend((STANDBY_COLD_READ_FLAG, str(standby_cold_read_parallelism)))
     if guarded_backup_route:
         argv.append(GUARDED_BACKUP_ROUTE_FLAG)
+    if standby_failure_probe_ms is not None:
+        argv.extend((STANDBY_FAILURE_PROBE_FLAG, str(standby_failure_probe_ms)))
     (evidence / "command.json").write_text(json.dumps(argv, indent=2) + "\n")
     backing = None
     if root:
@@ -219,6 +224,8 @@ def main():
                         help="use a mounted ext4 device separate from the Docker data root for the 25k soak")
     parser.add_argument(GUARDED_BACKUP_ROUTE_FLAG, action="store_true",
                         help="allow only the Bot's guarded inputs to try the held standby route in the 25k soak")
+    parser.add_argument(STANDBY_FAILURE_PROBE_FLAG, type=int,
+                        help="enable corroborated early fencing after this grace in the guarded 25k soak (750–2999 ms)")
     args = parser.parse_args()
     try:
         compaction = soak_compaction_tuning(args.mode, args.etcd_compaction_batch_limit,
@@ -227,6 +234,7 @@ def main():
         setup_budget(args.mode, args.setup_budget_seconds)
         validate_replica_query_parallelism(args.mode, args.replica_query_parallelism)
         validate_guarded_backup_route(args.mode, args.guarded_backup_route, guarded_motion_v2=args.guarded_motion_v2)
+        validate_standby_failure_probe(args.mode, args.standby_failure_probe_ms, guarded_motion_v2=args.guarded_motion_v2)
         validate_standby_cold_read(args.mode, args.standby_cold_read_parallelism,
                                    guarded_motion_v2=args.guarded_motion_v2)
         durable_root = durable_volumes.volume_root(args.mode, args.durable_volume_root, btrfs_nocow=args.btrfs_nocow)
@@ -302,6 +310,8 @@ def main():
             metadata[durable_volumes.FIELD] = durable_root
         if args.guarded_backup_route:
             metadata[GUARDED_BACKUP_ROUTE_FIELD] = True
+        if args.standby_failure_probe_ms is not None:
+            metadata[STANDBY_FAILURE_PROBE_FIELD] = args.standby_failure_probe_ms
         (evidence / "build.json").write_text(json.dumps(metadata, indent=2) + "\n")
         return run_case(fixture, evidence, args.mode, sticky_motion_pages=args.sticky_motion_pages,
                         guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
@@ -311,7 +321,8 @@ def main():
                         fixture_goarch=metadata["fixture_goarch"], setup_budget_seconds=args.setup_budget_seconds,
                         replica_query_parallelism=args.replica_query_parallelism, durable_volume_root=durable_root,
                         standby_cold_read_parallelism=args.standby_cold_read_parallelism,
-                        guarded_backup_route=args.guarded_backup_route)
+                        guarded_backup_route=args.guarded_backup_route,
+                        standby_failure_probe_ms=args.standby_failure_probe_ms)
 
 
 if __name__ == "__main__":

@@ -31,6 +31,12 @@ NOCOW_ENTRYPOINT = ENTRYPOINT.replace("mounts.py disk\n", f"mounts.py {BTRFS_NOC
 NATIVE_WORLD_BUILD = ('-modfile=etcdgrpc.mod', '-tags=etcdgrpc')
 
 
+def fixture_platform(goarch):
+    if goarch not in ("arm64", "amd64"):
+        raise ValueError("loaded recovery requires a Linux arm64 or amd64 fixture")
+    return f"linux/{goarch}"
+
+
 def mount(kind, source, target, *options):
     out = StringIO()
     csv.writer(out, lineterminator="\n").writerow((f"type={kind}", f"src={source}", f"dst={target}", *options))
@@ -71,7 +77,8 @@ def cleanup(token, volumes, evidence):
 
 def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
              mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False,
-             compaction_batch_limit=None, precise_worker_fault=False):
+             compaction_batch_limit=None, precise_worker_fault=False, fixture_goarch="arm64"):
+    platform = fixture_platform(fixture_goarch)
     compaction = soak_compaction_tuning(mode, compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
     validate_precise_fault_mode(mode, precise_worker_fault, mmo_round_recovery=mmo_round_recovery)
     if mode == STICKY_25K_SOAK_MODE and not mmo_round_recovery:
@@ -93,7 +100,7 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
     data_volume, wal_volume = token + "-data", token + "-wal"
     volumes = (data_volume, wal_volume)
     argv = [
-        "docker", "run", "--rm", "--pull", "never", "--platform", "linux/arm64",
+        "docker", "run", "--rm", "--pull", "never", "--platform", platform,
         "--name", token, "--label", owner,
         "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--init",
         "--mount", mount("bind", fixture, "/fixture", "readonly"),
@@ -145,9 +152,9 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, required=True, help="clean Git checkout for the Linux arm64 build")
+    parser.add_argument("--source", type=Path, required=True, help="clean Git checkout for the native Linux build")
     parser.add_argument("--output", type=Path, required=True, help="parent directory for a new mode evidence directory")
-    parser.add_argument("--etcd", type=Path, required=True, help="Linux arm64 etcd extracted from the pinned image")
+    parser.add_argument("--etcd", type=Path, required=True, help="native Linux etcd extracted from the pinned image")
     parser.add_argument("--mode", choices=tuple(MODES), required=True)
     parser.add_argument("--sticky-motion-pages", action="store_true",
                         help="use compact motion storage and marker delta in the sticky standby fixture")
@@ -156,7 +163,7 @@ def main():
     parser.add_argument("--leader-first", action="store_true", help="stop the storage Leader before the Worker fault")
     parser.add_argument("--mmo-round-recovery", action="store_true",
                         help="replay round requests within their original slot during the two-fault fixture")
-    parser.add_argument("--etcdctl", type=Path, help="Linux arm64 etcdctl from the same pinned release")
+    parser.add_argument("--etcdctl", type=Path, help="native Linux etcdctl from the same pinned release")
     parser.add_argument("--btrfs-nocow", action="store_true", help="initialize new fixture WAL and data volumes with Btrfs NOCOW")
     parser.add_argument("--etcd-native-kv", action="store_true", help="build Workers with and enable the pinned etcd gRPC KV transport")
     parser.add_argument("--standby-leader-writes", action="store_true",
@@ -231,7 +238,8 @@ def main():
                         guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
                         mmo_round_recovery=args.mmo_round_recovery, btrfs_nocow=args.btrfs_nocow,
                         etcd_native_kv=args.etcd_native_kv, standby_leader_writes=args.standby_leader_writes,
-                        compaction_batch_limit=args.etcd_compaction_batch_limit, precise_worker_fault=args.precise_worker_fault)
+                        compaction_batch_limit=args.etcd_compaction_batch_limit, precise_worker_fault=args.precise_worker_fault,
+                        fixture_goarch=metadata["fixture_goarch"])
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ from io import StringIO
 from itertools import count
 import json
 from pathlib import Path
+import shutil
 import signal
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -28,6 +29,72 @@ BOOT_PATH = Path("/proc/sys/kernel/random/boot_id")
 
 
 class LoadedModeTests(unittest.TestCase):
+    def test_fixture_platform_binds_staged_architecture_command_and_bot(self):
+        token = "dwe-loaded-recovery-" + "1" * 32
+        for selected, docker_arch in ((None, "aarch64"), ("arm64", "aarch64"), ("amd64", "x86_64")):
+            with self.subTest(selected=selected), TemporaryDirectory() as temp:
+                directory = Path(temp)
+                options = {"fixture_goarch": selected} if selected else {}
+                with (patch.object(driver.uuid, "uuid4", return_value=UUID("1" * 32)),
+                      patch.object(driver, "check", side_effect=lambda argv, **_: argv[-1] if argv[2] == "create" else token),
+                      patch.object(driver, "cleanup"), patch.object(driver.subprocess, "run") as docker):
+                    docker.return_value.returncode = 0
+                    self.assertEqual(driver.run_case(directory / "fixture", directory, 'pilot', **options), 0)
+                command_path = directory / "command.json"
+                command = json.loads(command_path.read_text())
+                goarch = selected or "arm64"
+                platform = f"linux/{goarch}"
+                index = command.index('--platform')
+                self.assertEqual(command[index:index + 2], ['--platform', platform])
+                self.assertEqual(docker.call_args.args[0], command)
+                build = {} if selected is None else {
+                    "fixture_goarch": selected, "versions": {"docker": f"29.1 linux {docker_arch} Debian"},
+                    "build": {"env_overrides": {"GOOS": "linux", "GOARCH": selected}},
+                }
+                bot = {"architecture": goarch}
+                verify.verify_fixture_platform(directory, build, bot)
+                wrong = 'amd64' if goarch == 'arm64' else 'arm64'
+                with self.assertRaisesRegex(ValueError, "Bot architecture"):
+                    verify.verify_fixture_platform(directory, build, {"architecture": wrong})
+                for forged in (command[:index] + command[index + 2:], [*command, f"--platform={platform}"],
+                               [*command[:index+1], f"linux/{wrong}", *command[index+2:]]):
+                    command_path.write_text(json.dumps(forged))
+                    with self.assertRaisesRegex(ValueError, "Docker platform"):
+                        verify.verify_fixture_platform(directory, build, bot)
+                command_path.write_text(json.dumps(command))
+                with self.assertRaisesRegex(ValueError, "Docker architecture"):
+                    verify.verify_fixture_platform(directory, {**build, "versions": {"docker": f"29.1 linux {wrong}"}}, bot)
+                with self.assertRaisesRegex(ValueError, "binary build target"):
+                    verify.verify_fixture_platform(directory, {**build, "build": {"env_overrides": {
+                        "GOOS": "linux", "GOARCH": wrong,
+                    }}}, bot)
+                command_path.unlink()
+                if selected is None:
+                    verify.verify_fixture_platform(directory, {}, {})
+
+    def test_runner_uses_architecture_returned_by_staging(self):
+        source = Path(driver.__file__).resolve().parents[1]
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            etcd = root / "etcd"
+            etcd.touch()
+            output = root / "result"
+
+            def stage(src, stage_root, binary, **_):
+                self.assertEqual((src, binary), (source, etcd.resolve()))
+                staged = stage_root / "fixture"
+                shutil.copytree(source / "tools", staged / "tools", ignore=shutil.ignore_patterns("__pycache__"))
+                (stage_root / "build.json").write_text('{"fixture_goarch":"amd64"}\n')
+                return staged
+
+            args = ["loaded-recovery", "--source", str(source), "--output", str(output),
+                    "--etcd", str(etcd), "--mode", "pilot"]
+            with (patch("sys.argv", args), patch.object(driver, "stage_fixture", side_effect=stage),
+                  patch.object(driver, "run_case", return_value=0) as launch):
+                self.assertEqual(driver.main(), 0)
+            self.assertEqual(launch.call_args.kwargs["fixture_goarch"], "amd64")
+            self.assertEqual(json.loads((output / "pilot" / "build.json").read_text())["fixture_goarch"], "amd64")
+
     def test_nocow_run_is_bound_to_its_private_volume_pair(self):
         token = "dwe-loaded-recovery-" + "1" * 32
         build = {"images": {"python": PYTHON}, "mount_initializer_sha256": sha256(MOUNTS.encode()).hexdigest()}

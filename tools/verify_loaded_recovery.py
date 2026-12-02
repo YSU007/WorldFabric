@@ -17,7 +17,7 @@ import etcd_compaction
 from container_host_loss import exact_receipt, verify_majority
 from loaded_gateway_majority import GATEWAY_MAJORITY_FILE, verify_gateway_majority
 from loaded_recovery_cadence import summarize_unaffected_worker_cadence
-from loaded_recovery_experiment import NATIVE_WORLD_BUILD, NOCOW_ENTRYPOINT, OWNER, mount
+from loaded_recovery_experiment import NATIVE_WORLD_BUILD, NOCOW_ENTRYPOINT, OWNER, fixture_platform, mount
 from loaded_recovery_modes import (
     LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, PRECISE_WORKER_FAULT_FLAG, SEED, SOAK_COMPACTION_LIMIT_FLAG,
     STICKY_25K_MODE, STICKY_25K_SOAK_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ, WORKER_FAULT_MAX_LAG_NS,
@@ -27,7 +27,7 @@ from multihost_tls_probe import quorum_result
 from reconcile_checkpoint_receipts import read_json
 from verify_gateway_recovery import ZERO, verify_probes, verify_run as verify_gateway_run, verify_snapshots
 from verify_wal_media import check_nocow_mounts
-from wal_media_experiment import BACKEND, MOUNTS, WAL
+from wal_media_experiment import BACKEND, MOUNTS, WAL, docker_build_target
 
 
 NS_PER_MS = 1_000_000
@@ -77,6 +77,29 @@ def verify_build(root, directory):
     for program, digest in build['sha256'].items():
         require(sha256(root / 'fixture' / 'bin' / program) == digest, f'{program} binary digest differs')
     return build
+
+
+def verify_fixture_platform(directory, build, bot):
+    # Old fixtures ran arm64 unconditionally and may predate architecture metadata.
+    staged = 'fixture_goarch' in build
+    goarch = build.get('fixture_goarch', 'arm64')
+    platform = fixture_platform(goarch)
+    daemon = build.get('versions', {}).get('docker')
+    if daemon is not None:
+        require(docker_build_target(daemon) == goarch, 'recorded Docker architecture differs from staged fixture')
+    env = build.get('build', {}).get('env_overrides')
+    if env is not None:
+        require((env.get('GOOS'), env.get('GOARCH')) == ('linux', goarch),
+                'recorded binary build target differs from staged fixture')
+    command_path = directory / 'command.json'
+    if staged or command_path.is_file():
+        command = read(command_path)
+        flags = [i for i, arg in enumerate(command) if arg.split('=', 1)[0] == '--platform']
+        require(command[:2] == ['docker', 'run'] and len(flags) == 1 and
+                command[flags[0]:flags[0] + 2] == ['--platform', platform],
+                'recorded Docker platform differs from staged fixture')
+    if staged or 'architecture' in bot:
+        require(bot.get('architecture') == goarch, 'Bot architecture differs from staged fixture')
 
 
 def verify_mmo_round_recovery(bot, operator, counters, requested, *, enabled):
@@ -893,6 +916,7 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
     if 'boot_id' in storage:
         require(storage['boot_id'] == operator['boot_id'], 'storage evidence was recorded in a different boot')
     raw_bot = read(directory / 'bot-report.json')
+    verify_fixture_platform(directory, build, raw_bot)
     bot = verify_bot(raw_bot, build, operator, read(directory / 'bot-schedule.json'),
                      mmo_round_recovery=mmo_round_recovery)
     evidence = directory / 'recovery'

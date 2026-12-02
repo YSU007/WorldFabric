@@ -190,6 +190,71 @@ func testCompactStandbyMaterializesScopedMotionDuringTakeover(t *testing.T,
 	}
 }
 
+func TestCompactStandbySplitRetainsMigrationEvidence(t *testing.T) {
+	ctx := context.Background()
+	raw := &leasedStandbyTestKV{handoffKV: &handoffKV{Memory: authoritykv.NewMemory()}, keys: make(map[string]bool)}
+	spare := testMember("spare", "west", "replacement")
+	store, err := OpenStickyMotionPageGuardTopologyV2Wide(ctx, raw, "compact-standby-split", stickyBoundaryShape(),
+		[]mesh.Standby{{Node: spare.Node, Cell: spare.Cell}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.EnsureRevisionedWorkIndex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	west, east := testMember("one", "west", "primary"), testMember("two", "east", "neighbor")
+	for _, member := range []mesh.Member{west, east, spare} {
+		if err := store.Attach(ctx, member); err != nil {
+			t.Fatal(err)
+		}
+	}
+	raw.keys[store.memberKey(spare.Node)] = true
+	source, target := memberIdentity(west), memberIdentity(east)
+	row := createAt(t, store, source, 8)
+	move := Migration{ID: OffloadMigrationID("ready-target-lost"), Target: target,
+		TargetCell: east.Cell, GeometryVersion: 1, Destination: row.State}
+	if _, err := store.Begin(ctx, source, row, move); err != nil {
+		t.Fatal(err)
+	}
+	advance(t, store, source, row.Authority.Entity, move.ID, Frozen)
+	advance(t, store, source, row.Authority.Entity, move.ID, Transferring)
+	advance(t, store, target, row.Authority.Entity, move.ID, TargetReady)
+	large, err := store.Create(ctx, source, largeStandbySpec())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, actor := range []mesh.Identity{source, target} {
+		if err := store.Detach(ctx, actor); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if ok, err := raw.Memory.Transact(ctx, nil, []authoritykv.Write{{
+		Key: store.leasedMemberKey(source.Node), Data: []byte(source.Incarnation),
+	}}); !ok || err != nil {
+		t.Fatalf("source lease evidence: %t %v", ok, err)
+	}
+	plan := mesh.TopologyPlan{ID: "split-takeover", ExpectedVersion: 1, Assignments: topologyAssignments(10, spare.Node)}
+	if _, err := store.ApplyFailover(ctx, plan, west.Node, memberIdentity(spare)); err != nil {
+		t.Fatal(err)
+	}
+	id := row.Authority.Entity
+	saved := storedRecord(t, store, id)
+	if saved.Authority.Node != spare.Node || saved.Authority.Epoch != row.Authority.Epoch+1 ||
+		saved.Revision >= storedRecord(t, store, large.Authority.Entity).Revision {
+		t.Fatalf("two source records should commit in separate pages: %+v", saved.Authority)
+	}
+	outcome := wantMigrationEvidence(t, store, HandoffRef{Entity: id, ID: move.ID}, Aborted, MigrationEvidenceTerminal)
+	if outcome.Revision != saved.Revision {
+		t.Fatalf("abort evidence and recovered record are not atomic: %d vs %d", outcome.Revision, saved.Revision)
+	}
+	if _, live, err := raw.Get(ctx, store.workKey(east.Node, id)); live || err != nil {
+		t.Fatalf("abort retained the migration target marker: %t %v", live, err)
+	}
+	if marker, found, err := raw.Get(ctx, store.workKey(spare.Node, id)); !found || err != nil || marker.Revision != saved.Revision {
+		t.Fatalf("standby work marker and recovered record are not atomic: %+v %t %v", marker, found, err)
+	}
+}
+
 func TestCompactStandbyDescriptorRejectsFormatAndRosterChanges(t *testing.T) {
 	ctx := context.Background()
 	backend := authoritykv.NewMemory()

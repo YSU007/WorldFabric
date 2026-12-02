@@ -508,7 +508,10 @@ func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, mem
 					return err
 				}
 			}
-			r.Migration.Stage = Aborted
+			// A smaller retry can reuse the original physical sample.
+			aborted := *r.Migration
+			aborted.Stage = Aborted
+			r.Migration = &aborted
 			writes, err = s.addMigrationOutcome(writes, r)
 			if err != nil {
 				return err

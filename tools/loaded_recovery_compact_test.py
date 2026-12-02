@@ -199,3 +199,13 @@ class CompactLoadedFixtureTests(unittest.TestCase):
                      [*launch, "--auto-compaction-retention=31s"]):
             with self.subTest(args=args), self.assertRaisesRegex(ValueError, "guarded V2 (durable )?storage policy"):
                 verify.verify_guarded_voter_launch([{"msg": "Running: ", "args": args}], start, "voter")
+
+    def test_native_kv_requires_actual_exact_and_write_traffic(self):
+        metrics = ['dwe_world_etcd_native_kv_enabled 1',
+                   'dwe_world_etcd_native_kv_requests_total{operation="exact_read"} 140',
+                   'dwe_world_etcd_native_kv_requests_total{operation="write"} 90']
+        self.assertEqual(verify.verify_native_kv_metrics(metrics, "source"), {"exact_read": 140, "write": 90})
+        with self.assertRaisesRegex(ValueError, "execute native"):
+            verify.verify_native_kv_metrics([*metrics[:-1], metrics[-1].replace("90", "0")], "successor")
+        with self.assertRaisesRegex(ValueError, "unique dwe_world_etcd_native_kv_enabled"):
+            verify.verify_native_kv_metrics(metrics[1:], "source")

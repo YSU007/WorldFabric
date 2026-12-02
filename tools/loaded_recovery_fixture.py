@@ -288,7 +288,7 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
 
 
 def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
-        mmo_round_recovery=False):
+        mmo_round_recovery=False, etcd_native_kv=False):
     if sticky_motion_pages and mode not in STICKY_MODES:
         raise ValueError("--sticky-motion-pages requires a sticky recovery mode")
     if guarded_motion_v2 and not sticky_motion_pages:
@@ -297,6 +297,8 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
         raise ValueError("--leader-first requires --guarded-motion-v2")
     if mmo_round_recovery and not leader_first:
         raise ValueError("--mmo-round-recovery requires --leader-first")
+    if etcd_native_kv and not guarded_motion_v2:
+        raise ValueError("--etcd-native-kv requires --guarded-motion-v2")
     workload = MODES[mode]
     active = [f"node-{i}" for i in range(workload.workers)]
     # These strips share edges of equal length. The hotspot workload chooses
@@ -331,6 +333,9 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
         config = data / "mesh.json"
         settings = fixture_config(workload.workers, source, successor, cell, stores, workload.placement == "sticky",
                                   sticky_motion_pages=sticky_motion_pages, guarded_motion_v2=guarded_motion_v2)
+        if etcd_native_kv:
+            settings["etcd_native_kv"] = True
+            operator["etcd_native_kv"] = True
         if sticky_motion_pages:
             operator["compact_motion_policy"] = {key: settings.get(key, False) for key in COMPACT_MOTION_POLICY_KEYS}
         if guarded_motion_v2:
@@ -379,6 +384,7 @@ def main():
     parser.add_argument("--guarded-motion-v2", action="store_true")
     parser.add_argument("--leader-first", action="store_true")
     parser.add_argument("--mmo-round-recovery", action="store_true")
+    parser.add_argument("--etcd-native-kv", action="store_true")
     args = parser.parse_args()
     if args.sticky_motion_pages and args.mode not in STICKY_MODES:
         parser.error("--sticky-motion-pages requires a sticky recovery mode")
@@ -388,12 +394,14 @@ def main():
         parser.error("--leader-first requires --guarded-motion-v2")
     if args.mmo_round_recovery and not args.leader_first:
         parser.error("--mmo-round-recovery requires --leader-first")
+    if args.etcd_native_kv and not args.guarded_motion_v2:
+        parser.error("--etcd-native-kv requires --guarded-motion-v2")
     os.umask(0o077)
     operator = {"status": "failed"}
     try:
         run(args.mode, args.output, operator, sticky_motion_pages=args.sticky_motion_pages,
             guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
-            mmo_round_recovery=args.mmo_round_recovery)
+            mmo_round_recovery=args.mmo_round_recovery, etcd_native_kv=args.etcd_native_kv)
         operator["status"] = "passed"
     finally:
         save_json(args.output / "operator.json", operator)

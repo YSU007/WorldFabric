@@ -15,7 +15,7 @@ import time
 
 from container_host_loss import exact_receipt, verify_majority
 from loaded_recovery_cadence import summarize_unaffected_worker_cadence
-from loaded_recovery_experiment import NOCOW_ENTRYPOINT, OWNER, mount
+from loaded_recovery_experiment import NATIVE_WORLD_BUILD, NOCOW_ENTRYPOINT, OWNER, mount
 from loaded_recovery_modes import (
     LEADER_FAULT_SECONDS, LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, PLACEMENT_TIMER_SECONDS,
     SEED, STICKY_25K_MODE, STICKY_MODES, STRICT_OFFER_MODES, TICK_HZ, WORKER_FAULT_SECONDS,
@@ -556,7 +556,7 @@ def verify_placement(operator, recovery, armed, schedule, timing, bot_window):
 
 
 def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_motion_v2=False, leader_first=False,
-                             mmo_round_recovery=False):
+                             mmo_round_recovery=False, etcd_native_kv=False):
     require(not guarded_motion_v2 or sticky_motion_pages, '--guarded-motion-v2 requires --sticky-motion-pages')
     require(not leader_first or guarded_motion_v2, '--leader-first requires --guarded-motion-v2')
     require(not mmo_round_recovery or leader_first, '--mmo-round-recovery requires --leader-first')
@@ -570,11 +570,15 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
         expected.append('--leader-first')
     if mmo_round_recovery:
         expected.append('--mmo-round-recovery')
+    if etcd_native_kv:
+        require(guarded_motion_v2, '--etcd-native-kv requires --guarded-motion-v2')
+        expected.append('--etcd-native-kv')
     require(command.count('--mode') == 1 and command.count('--output') == 1 and
             sum(arg.split('=', 1)[0] == '--sticky-motion-pages' for arg in command) == int(sticky_motion_pages) and
             sum(arg.split('=', 1)[0] == '--guarded-motion-v2' for arg in command) == int(guarded_motion_v2) and
             sum(arg.split('=', 1)[0] == '--leader-first' for arg in command) == int(leader_first) and
             sum(arg.split('=', 1)[0] == '--mmo-round-recovery' for arg in command) == int(mmo_round_recovery) and
+            sum(arg.split('=', 1)[0] == '--etcd-native-kv' for arg in command) == int(etcd_native_kv) and
             command[-len(expected):] == expected, 'recorded command does not select the expected placement arm and storage policy')
 
 
@@ -584,6 +588,15 @@ def required_metric_count(metrics, series, location):
     require(len(values) == 1 and re.fullmatch('[0-9]{1,20}', values[0]) is not None and int(values[0]) < 1 << 64,
             f'{location} does not expose a unique {series} counter')
     return int(values[0])
+
+
+def verify_native_kv_metrics(metrics, location):
+    require(required_metric_count(metrics, 'dwe_world_etcd_native_kv_enabled', location) == 1,
+            f'{location} does not have native etcd KV enabled')
+    observed = {operation: required_metric_count(metrics, f'dwe_world_etcd_native_kv_requests_total{{operation="{operation}"}}', location)
+                for operation in ('exact_read', 'write')}
+    require(all(observed.values()), f'{location} did not execute native etcd KV reads and writes')
+    return observed
 
 
 def verify_guarded_motion_metrics(metrics, location):
@@ -655,7 +668,7 @@ def verify_worker_identity(metrics, recovery, role):
             f'{role} metrics did not belong to the armed Worker incarnation')
 
 
-def verify_guarded_successor(directory, operator, recovery, timing, *, expected_real_entities=None):
+def verify_guarded_successor(directory, operator, recovery, timing, *, expected_real_entities=None, etcd_native_kv=False):
     sample = operator['successor_guarded_sample']
     started, ended = sample['started_ns'], sample['ended_ns']
     require(positive(started) and positive(ended) and
@@ -668,15 +681,18 @@ def verify_guarded_successor(directory, operator, recovery, timing, *, expected_
         recovered = required_metric_count(metrics, 'dwe_world_real_entities', 'successor')
         require(recovered == expected_real_entities, 'successor real-entity count differs from the source at the fault')
         proof['real_entities'] = recovered
+    if etcd_native_kv:
+        proof['native_kv_requests'] = verify_native_kv_metrics(metrics, 'successor')
     return proof
 
 
-def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=False, leader_first=False):
+def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=False, leader_first=False,
+                     btrfs_nocow=False):
     required = ('storage-layout.json', 'operator.json', 'fixture.exit', 'bot-report.json', 'bot-schedule.json',
                 'source-at-permit.prom', 'worker-ticks.jsonl', 'etcd-layout.json', 'recovery/recovery.json',
                 'recovery/client-probes.jsonl', 'recovery/armed.json', 'recovery/fault-request',
                 'recovery/fault-permit.json', 'recovery/fault-applied')
-    if placement:
+    if placement or btrfs_nocow:
         required += ('command.json',)
     if guarded_motion_v2:
         required += ('successor-after-recovery.prom',)
@@ -703,14 +719,14 @@ def verify_placement_workload(mode, config, workers):
 
 
 def verify_nocow_command(command, build, storage):
-    require(command[:2] == ['docker', 'run'] and command.count('--network') == 1 and
+    require(command[:2] == ['docker', 'run'] and all(command.count(flag) == 1 for flag in ('--network', '--name', '--label')) and
             command[command.index('--network') + 1] == 'none' and command.count(NOCOW_ENTRYPOINT) == 1 and
             build['images']['python'] in command, 'NOCOW recovery must use the isolated fixture and initializer')
     require(build.get('mount_initializer_sha256') == hashlib.sha256(MOUNTS.encode()).hexdigest(),
             'NOCOW recovery has a different mount initializer')
     token = command[command.index('--name') + 1]
     mounts = [command[i + 1] for i, item in enumerate(command[:-1]) if item == '--mount']
-    require(re.fullmatch('dwe-loaded-recovery-[0-9a-f]{32}', token) and f'{OWNER}={token}' in command and
+    require(re.fullmatch('dwe-loaded-recovery-[0-9a-f]{32}', token) and command[command.index('--label') + 1] == f'{OWNER}={token}' and
             storage['wal_mount'] == WAL and storage['backend_mount'] == BACKEND and
             mounts.count(mount('volume', token + '-wal', WAL, 'volume-nocopy')) == 1 and
             mounts.count(mount('volume', token + '-data', BACKEND, 'volume-nocopy')) == 1,
@@ -718,7 +734,7 @@ def verify_nocow_command(command, build, storage):
 
 
 def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
-                mmo_round_recovery=False, btrfs_nocow=False):
+                mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False):
     operator = read(directory / 'operator.json')
     require(operator['mode'] == directory.name, 'operator evidence belongs to a different mode')
     require(not sticky_motion_pages or operator['mode'] in STICKY_MODES,
@@ -726,6 +742,12 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
     require(not guarded_motion_v2 or sticky_motion_pages, '--guarded-motion-v2 requires --sticky-motion-pages')
     require(not leader_first or guarded_motion_v2, '--leader-first requires --guarded-motion-v2')
     require(not mmo_round_recovery or leader_first, '--mmo-round-recovery requires --leader-first')
+    require(not etcd_native_kv or guarded_motion_v2, '--etcd-native-kv requires --guarded-motion-v2')
+    require(operator.get('etcd_native_kv', False) is etcd_native_kv, 'operator used a different etcd transport')
+    if etcd_native_kv:
+        worldd = [command for command in build['build']['commands'] if command[-1] == './cmd/worldd']
+        require(len(worldd) == 1 and all(worldd[0].count(flag) == 1 for flag in NATIVE_WORLD_BUILD),
+                'World Worker does not identify the pinned native etcd build')
     require(not leader_first or 'etcdctl' in build['sha256'], 'missing pinned etcdctl build identity for the Leader fault')
     require((directory / 'leader-fault.json').is_file() == leader_first,
             'Leader fault evidence must be present only with --leader-first')
@@ -787,7 +809,7 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
         command = read(directory / 'command.json')
         verify_placement_command(command, operator['mode'], sticky_motion_pages,
                                  guarded_motion_v2=guarded_motion_v2, leader_first=leader_first,
-                                 mmo_round_recovery=mmo_round_recovery)
+                                 mmo_round_recovery=mmo_round_recovery, etcd_native_kv=etcd_native_kv)
         verify_placement_workload(operator['mode'], bot['config'], workers)
         placement['placement'] = verify_placement(operator, recovery, armed, operator['timer_evidence'],
                                                    timing, bot['window_unix_ns'])
@@ -796,7 +818,9 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
         if guarded_motion_v2:
             expected_reals = source_real[0] if operator['mode'] == STICKY_25K_MODE else None
             compact['successor_guarded_motion_after_recovery'] = verify_guarded_successor(
-                directory, operator, recovery, timing, expected_real_entities=expected_reals)
+                directory, operator, recovery, timing, expected_real_entities=expected_reals, etcd_native_kv=etcd_native_kv)
+            if etcd_native_kv:
+                compact['source_native_kv_at_permit'] = verify_native_kv_metrics(metrics, 'source')
     membership = verify_membership(directory, storage, guarded_motion_v2=guarded_motion_v2)
     if leader_first:
         placement['leader_fault'] = verify_leader_fault(directory, membership, operator, timing, bot['window_unix_ns'])
@@ -809,7 +833,7 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
             'source_real_entities_at_fault': source_real[0],
             'worker_progress': workers, 'membership': membership, 'resources': resources,
             'raw_sha256': evidence_digests(directory, membership['voters'], bool(placement),
-                                          guarded_motion_v2=guarded_motion_v2, leader_first=leader_first),
+                                          guarded_motion_v2=guarded_motion_v2, leader_first=leader_first, btrfs_nocow=btrfs_nocow),
             **placement, **gateway_proof}
 
 
@@ -842,6 +866,7 @@ def main():
     parser.add_argument('--require-complete-offer', action='store_true',
                         help='require the complete loaded MMO offer and unaffected Worker cadence to pass')
     parser.add_argument('--btrfs-nocow', action='store_true', help='require NOCOW inheritance on both fixture volumes')
+    parser.add_argument('--etcd-native-kv', action='store_true', help='verify the native etcd Worker build and actual KV requests')
     args = parser.parse_args()
     if args.sticky_motion_pages and set(args.modes) - STICKY_MODES:
         parser.error('--sticky-motion-pages requires a sticky recovery mode')
@@ -851,6 +876,8 @@ def main():
         parser.error('--leader-first requires --guarded-motion-v2')
     if args.mmo_round_recovery and not args.leader_first:
         parser.error('--mmo-round-recovery requires --leader-first')
+    if args.etcd_native_kv and not args.guarded_motion_v2:
+        parser.error('--etcd-native-kv requires --guarded-motion-v2')
     modes = args.modes or sorted(p.name for p in args.root.iterdir() if (p / 'operator.json').is_file())
     if args.require_complete_offer and (set(modes) - STRICT_OFFER_MODES or not args.mmo_round_recovery):
         parser.error('--require-complete-offer requires 10k or 25k two-fault MMO round recovery evidence')
@@ -865,7 +892,8 @@ def main():
             builds[mode] = verify_build(args.root, directory)
             result = verify_case(directory, builds[mode], sticky_motion_pages=args.sticky_motion_pages,
                                  guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
-                                 mmo_round_recovery=args.mmo_round_recovery, btrfs_nocow=args.btrfs_nocow)
+                                 mmo_round_recovery=args.mmo_round_recovery, btrfs_nocow=args.btrfs_nocow,
+                                 etcd_native_kv=args.etcd_native_kv)
         except (OSError, KeyError, TypeError, ValueError) as err:
             raise ValueError(f'{mode}: {err}') from err
         cases[mode] = result

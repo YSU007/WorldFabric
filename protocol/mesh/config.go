@@ -225,6 +225,8 @@ type Config struct {
 	StickyMotionColdVelocityBatch bool `json:"sticky_motion_cold_velocity_batch,omitempty"`
 	// StickyMotionColdGuardRebase preserves proved bases of siblings after a confirmed cold start.
 	StickyMotionColdGuardRebase bool `json:"sticky_motion_cold_guard_rebase,omitempty"`
+	// StickyMotionFuseColdVelocity lets a single guarded motion batch share its write with a proved cold cohort.
+	StickyMotionFuseColdVelocity bool `json:"sticky_motion_fuse_cold_velocity,omitempty"`
 	// StickyMotionColdStopProof reuses exact confirmed-Stop witnesses for cold velocity CAS.
 	StickyMotionColdStopProof bool `json:"sticky_motion_cold_stop_proof,omitempty"`
 	// StickyMotionTickVelocityMaxWait permits a still-unclaimed input at the front
@@ -538,6 +540,9 @@ func (c Config) Layout() (*partition.Fixed, error) {
 	}
 	if c.StickyMotionColdGuardRebase && (!c.StickyMotionColdVelocityBatch || !c.StickyMotionGuardReuseRebase || !c.StickyMotionAckRosterStamp) {
 		return nil, errors.New("sticky_motion_cold_guard_rebase requires sticky_motion_cold_velocity_batch, sticky_motion_guard_reuse_rebase and sticky_motion_ack_roster_stamp")
+	}
+	if c.StickyMotionFuseColdVelocity && (!c.StickyMotionColdGuardRebase || !c.StickyMotionGuardedStopBatch) {
+		return nil, errors.New("sticky_motion_fuse_cold_velocity requires sticky_motion_cold_guard_rebase and sticky_motion_guarded_stop_batch")
 	}
 	if c.StickyMotionColdStopProof && (!c.StickyMotionColdGuardRebase || !c.StickyMotionGuardedStopBatch) {
 		return nil, errors.New("sticky_motion_cold_stop_proof requires sticky_motion_cold_guard_rebase and sticky_motion_guarded_stop_batch")

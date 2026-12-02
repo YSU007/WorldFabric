@@ -132,6 +132,17 @@ func (n *Node) WriteMetrics(out io.Writer) {
 			if n.config.StickyMotionColdVelocityBatch {
 				n.tickVelocity.writeColdMetrics(out)
 			}
+			if n.config.StickyMotionFuseColdVelocity {
+				q := n.tickVelocity
+				const mode = "dwe_world_motion_cold_fusion_enabled"
+				io.WriteString(out, "# HELP "+mode+" Whether this Worker can fuse a single guarded movement and cold cohort.\n# TYPE "+mode+" gauge\n"+mode+" 1\n")
+				const name = "dwe_world_motion_cold_fusion_total"
+				fmt.Fprintf(out, "# HELP %s Guarded combined motion and cold input results.\n# TYPE %s counter\n", name, name)
+				fmt.Fprintf(out, "%s{outcome=\"attempted\"} %d\n", name, q.fusedAttempted.Load())
+				fmt.Fprintf(out, "%s{outcome=\"committed\"} %d\n", name, q.fusedCommitted.Load())
+				fmt.Fprintf(out, "%s{outcome=\"fallback\"} %d\n", name, q.fusedFallback.Load())
+				fmt.Fprintf(out, "%s{outcome=\"unknown\"} %d\n", name, q.fusedUnknown.Load())
+			}
 		}
 	}
 	if n.boundaryGhosts != nil {

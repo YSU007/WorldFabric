@@ -49,26 +49,9 @@ func (s *Store) tryCommitColdVelocities(ctx context.Context, actor mesh.Identity
 		topologyRevision <= 0 || len(inputs) == 0 || len(inputs) > backend.guardedVelocityLimit() {
 		return nil, false, nil
 	}
-	memberKey, topologyKey := s.memberKey(actor.Node), s.topologyKey()
-	keys := make([]string, 0, 2+2*len(inputs))
-	keys = append(keys, memberKey, topologyKey)
-	pages := make(map[string]foundation.EntityID, len(inputs))
-	seen := make(map[foundation.EntityID]struct{}, len(inputs))
-	canonical := make([]CommandKey, len(inputs))
-	for i, input := range inputs {
-		command := input.Command
-		key, valid := canonicalKey(input.Key)
-		if !valid || command.Kind != entity.SetVelocity || command.Validate() != nil || input.Condition.Validate() != nil ||
-			command.Vector == (foundation.Vec2{}) {
-			return nil, false, nil
-		}
-		id := command.Target
-		if _, duplicate := seen[id]; duplicate {
-			return nil, false, nil
-		}
-		seen[id], canonical[i] = struct{}{}, key
-		keys = append(keys, s.recordKey(id), s.receiptKey(id, key.ID))
-		pages[backend.pageKey(actor.Node, id)] = id
+	keys, pages, canonical, valid := s.coldVelocityInputs(actor, inputs)
+	if !valid {
+		return nil, false, nil
 	}
 	if writer != nil && writer.coldStops != nil {
 		if err := ctx.Err(); err != nil {
@@ -93,7 +76,7 @@ func (s *Store) tryCommitColdVelocities(ctx context.Context, actor mesh.Identity
 	if err != nil {
 		return nil, false, err
 	}
-	values, rebase, err := backend.readColdVelocitySnapshot(ctx, actor, addresses, pages, roster, sample)
+	values, rebase, err := backend.readColdVelocitySnapshot(ctx, actor, addresses, pages, roster, sample, true)
 	if errors.Is(err, authoritykv.ErrReadLimit) || errors.Is(err, authoritykv.ErrTransactionLimit) {
 		return nil, false, nil
 	}
@@ -114,10 +97,54 @@ func (s *Store) tryCommitColdVelocities(ctx context.Context, actor mesh.Identity
 	return s.planColdVelocityTransaction(ctx, actor, cell, topologyRevision, inputs, canonical, snapshot, roster, rebase, nil)
 }
 
+func (s *Store) coldVelocityInputs(actor mesh.Identity, inputs []MotionVelocityInput,
+) ([]string, map[string]foundation.EntityID, []CommandKey, bool) {
+	backend := s.motionPages
+	memberKey, topologyKey := s.memberKey(actor.Node), s.topologyKey()
+	keys := make([]string, 0, 2+2*len(inputs))
+	keys = append(keys, memberKey, topologyKey)
+	pages := make(map[string]foundation.EntityID, len(inputs))
+	seen := make(map[foundation.EntityID]struct{}, len(inputs))
+	canonical := make([]CommandKey, len(inputs))
+	for i, input := range inputs {
+		command := input.Command
+		key, valid := canonicalKey(input.Key)
+		if !valid || command.Kind != entity.SetVelocity || command.Validate() != nil || input.Condition.Validate() != nil ||
+			command.Vector == (foundation.Vec2{}) {
+			return nil, nil, nil, false
+		}
+		id := command.Target
+		if _, duplicate := seen[id]; duplicate {
+			return nil, nil, nil, false
+		}
+		seen[id], canonical[i] = struct{}{}, key
+		keys = append(keys, s.recordKey(id), s.receiptKey(id, key.ID))
+		pages[backend.pageKey(actor.Node, id)] = id
+	}
+	return keys, pages, canonical, true
+}
+
+type preparedColdVelocity struct {
+	checks []authoritykv.Check
+	writes []authoritykv.Write
+	rows   []Record
+}
+
 func (s *Store) planColdVelocityTransaction(ctx context.Context, actor mesh.Identity, cell foundation.CellID,
 	topologyRevision int64, inputs []MotionVelocityInput, canonical []CommandKey, snapshot motionPageSnapshot,
 	roster *rosterWriteCursor, rebase *coldVelocityGuardRebase, stopProof *MotionWriter,
 ) ([]Record, bool, error) {
+	plan, err := s.prepareColdVelocity(ctx, actor, cell, topologyRevision, inputs, canonical, snapshot, rebase, stopProof)
+	if err != nil || len(plan.rows) == 0 {
+		return nil, false, err
+	}
+	return s.commitColdVelocityTransaction(ctx, plan.checks, plan.writes, plan.rows, roster, rebase, stopProof != nil)
+}
+
+func (s *Store) prepareColdVelocity(ctx context.Context, actor mesh.Identity, cell foundation.CellID,
+	topologyRevision int64, inputs []MotionVelocityInput, canonical []CommandKey, snapshot motionPageSnapshot,
+	rebase *coldVelocityGuardRebase, stopProof *MotionWriter,
+) (preparedColdVelocity, error) {
 	backend := s.motionPages
 	exact := make(map[string]authoritykv.Value, len(snapshot.values))
 	for _, value := range snapshot.values {
@@ -134,16 +161,16 @@ func (s *Store) planColdVelocityTransaction(ctx context.Context, actor mesh.Iden
 	} else {
 		member, check, err := s.readCurrentMember(ctx, get, actor)
 		if err != nil || member.Cell != cell {
-			return nil, false, nil
+			return preparedColdVelocity{}, nil
 		}
 		memberCheck = check
 		topology, err = s.readTopology(ctx, get)
 		if err != nil {
-			return nil, false, err
+			return preparedColdVelocity{}, err
 		}
 	}
 	if topology.revision != topologyRevision {
-		return nil, false, nil
+		return preparedColdVelocity{}, nil
 	}
 	checks := []authoritykv.Check{memberCheck, s.topologyCheck(topology)}
 	writes := make([]authoritykv.Write, 0, 3*len(inputs))
@@ -156,32 +183,32 @@ func (s *Store) planColdVelocityTransaction(ctx context.Context, actor mesh.Iden
 		if !found || current.Deleted || current.Authority.Entity != id || identity(current.Authority) != actor ||
 			current.Authority.Cell != cell || len(current.Timers) != 0 || current.Migration != nil ||
 			current.State.Velocity != (foundation.Vec2{}) || input.Condition.Check(current.State) != nil {
-			return nil, false, nil
+			return preparedColdVelocity{}, nil
 		}
 		if _, err := topology.checkActivePlacement(actor.Node, cell, current.State.Position); err != nil {
-			return nil, false, nil
+			return preparedColdVelocity{}, nil
 		}
 		// With a Stop proof there are no receipt reads in get. In both
 		// cases absence must still be proved by the receipt compare in CAS.
 		receipt, replayed, err := s.readOperationReceipt(ctx, get, id, canonical[i])
 		if err != nil || replayed {
-			return nil, false, nil
+			return preparedColdVelocity{}, nil
 		}
 		next := current
 		if err := next.State.ApplyKinematics(input.Command); err != nil ||
 			validateResolvedUpdate(current, Update{State: next.State}) != nil {
-			return nil, false, nil
+			return preparedColdVelocity{}, nil
 		}
 		receipt, err = s.completeVelocityReceipt(receipt, canonical[i], next, &input.Command)
 		if err != nil {
-			return nil, false, err
+			return preparedColdVelocity{}, err
 		}
 		if len(next.State.Components) == 0 {
 			next.State.Components = nil
 		}
 		body, err := json.Marshal(next)
 		if err != nil {
-			return nil, false, err
+			return preparedColdVelocity{}, err
 		}
 		checks = append(checks, s.recordCheck(current), authoritykv.Check{Key: receipt.Key})
 		if stopProof != nil {
@@ -190,7 +217,7 @@ func (s *Store) planColdVelocityTransaction(ctx context.Context, actor mesh.Iden
 		}
 		writes, err = s.appendCanonicalWork(ctx, &checks, writes, workTargets(current), next)
 		if err != nil {
-			return nil, false, err
+			return preparedColdVelocity{}, err
 		}
 		writes = append(writes, receipt, authoritykv.Write{Key: key, Data: body})
 		if rebase != nil {
@@ -200,9 +227,9 @@ func (s *Store) planColdVelocityTransaction(ctx context.Context, actor mesh.Iden
 	}
 	checks, writes, valid, err := backend.translatePhysicalTransaction(checks, writes, snapshot.records)
 	if err != nil || !valid {
-		return nil, false, err
+		return preparedColdVelocity{}, err
 	}
-	return s.commitColdVelocityTransaction(ctx, checks, writes, results, roster, rebase, stopProof != nil)
+	return preparedColdVelocity{checks: checks, writes: writes, rows: results}, nil
 }
 
 func (s *Store) commitColdVelocityTransaction(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write,

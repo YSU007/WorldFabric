@@ -20,7 +20,7 @@ from wal_media_experiment import (
     BTRFS_NOCOW_TREATMENT, ENTRYPOINT, MOUNTS, mmo_capacity_args, mmo_compaction_tuning,
     mmo_duration_seconds, mmo_setup_budget_seconds, validate_btrfs_nocow, validate_linux_io_mode, validate_mmo_motion_pages,
 )
-from worker_cadence import COMPACT_GUARD_REUSE_KINDS, MOTION_TICK_VELOCITY_OUTCOMES
+from worker_cadence import COMPACT_GUARD_REUSE_KINDS, MOTION_COLD_FUSION_OUTCOMES, MOTION_TICK_VELOCITY_OUTCOMES
 
 
 ARMS = ('A1', 'B1', 'B2', 'A2')
@@ -215,6 +215,7 @@ def worker_samples(capacity, start, end, cadence, worker_count, *, verify_handof
             for metric, fields in (('compact_guard_reuse', COMPACT_GUARD_REUSE_KINDS),
                                    ('motion_tick_velocity', MOTION_TICK_VELOCITY_OUTCOMES),
                                    ('motion_tick_velocity_cohorts', ('published_above_28',)),
+                                   ('motion_cold_fusion', MOTION_COLD_FUSION_OUTCOMES),
                                    ('compact_guard_rebase', ('rebased_rows',)),
                                    ('worker_tick_catchup', ('retained', 'skipped'))):
                 if any(metric in row for row in selected):

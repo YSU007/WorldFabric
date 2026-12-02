@@ -14,10 +14,11 @@ import sys
 import time
 
 import etcd_compaction
+import loaded_durable_volumes as durable_volumes
 from container_host_loss import exact_receipt, verify_majority
 from loaded_gateway_majority import GATEWAY_MAJORITY_FILE, verify_gateway_majority
 from loaded_recovery_cadence import summarize_unaffected_worker_cadence
-from loaded_recovery_experiment import NATIVE_WORLD_BUILD, NOCOW_ENTRYPOINT, OWNER, fixture_platform, mount
+from loaded_recovery_experiment import DURABLE_ENTRYPOINT, NATIVE_WORLD_BUILD, NOCOW_ENTRYPOINT, OWNER, fixture_platform, mount
 from loaded_recovery_modes import (
     LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, PRECISE_WORKER_FAULT_FLAG, REPLICA_QUERY_PARALLELISM_FIELD,
     REPLICA_QUERY_PARALLELISM_FLAG, SEED, SETUP_BUDGET_FLAG,
@@ -361,7 +362,7 @@ def worker_progress(directory, operator, timing):
             'workers_with_samples_on_both_sides': overlap, 'scrape_errors_during_outage': {k: dict(v) for k, v in errors.items()}}
 
 
-def verify_membership(directory, storage, *, guarded_motion_v2=False, compaction_batch_limit=None):
+def verify_membership(directory, storage, *, guarded_motion_v2=False, compaction_batch_limit=None, durable_backing=False):
     layout = read(directory / 'etcd-layout.json')
     compaction = etcd_compaction.tuning(batch_limit=compaction_batch_limit)
     require(not compaction or guarded_motion_v2, 'compaction tuning requires guarded V2 storage')
@@ -396,8 +397,20 @@ def verify_membership(directory, storage, *, guarded_motion_v2=False, compaction
             require(Path(storage['backend_mount']) in backend.parents, f'{name} backend outside recorded mount')
         if 'wal_root' in layout:
             require(wal == m['wal_dir'] and Path(wal).parent.parent == Path(layout['wal_root']), f'{name} WAL outside recorded mount')
+        if durable_backing:
+            require(Path(WAL) in Path(wal).parents and Path(BACKEND) in backend.parents and
+                    [row['path'] for row in log if row['msg'] == 'opened backend db'] == [str(backend / 'member/snap/db')],
+                    f'{name} did not open its own verified external WAL and backend paths')
+            launch = next(row['args'] for row in log if row['msg'] == 'Running: ')
+            for flag, path in (('--data-dir', str(backend)), ('--wal-dir', wal)):
+                options = [index for index, value in enumerate(launch) if value.split('=', 1)[0] == flag]
+                require(len(options) == 1 and launch[options[0]:options[0] + 2] == [flag, path],
+                        f'{name} deployed with unexpected {flag} storage settings')
         members[name] = {'id': local, 'voters': mapping, 'wal_dir': wal, 'data_dir': str(backend)}
         clusters.add(cluster)
+    if durable_backing:
+        require(all(len({member[key] for member in members.values()}) == len(members) for key in ('wal_dir', 'data_dir')),
+                'original voters must have distinct WAL and backend paths')
     ids = {m['id'] for m in members.values()}
     require(len(clusters) == 1 and len(ids) == 3 and all(set(m['voters']) == ids for m in members.values()), 'voters did not agree on membership')
     result = {'cluster_id': next(iter(clusters)), 'voters': members}
@@ -522,9 +535,10 @@ def verify_leader_fault(directory, membership, operator, timing, bot_window):
                 'workers': {name: between['progress_by_worker'][name] for name in progressing}}}
 
 
-def optional_resources(directory, membership, timing, window):
+def optional_resources(directory, membership, timing, window, *, require_sync_voters=()):
     manifest_path = directory / 'resource-observation.json'
     if not manifest_path.exists():
+        require(not require_sync_voters, 'missing external volume sync observations')
         return None
     manifest = read(manifest_path)
     require([manifest['workload_started_unix_ns'], manifest['workload_ended_unix_ns']] == window and
@@ -532,9 +546,11 @@ def optional_resources(directory, membership, timing, window):
     result = {'status': manifest['status'], 'errors': 0, 'voters': {}}
     sample_path = directory / 'resource-samples.jsonl'
     if not sample_path.exists():
+        require(not require_sync_voters, 'missing external volume sync samples')
         require(manifest['status'] == 'unavailable' and not manifest['in_window'], 'resource sample file missing')
         return result
     series = defaultdict(list)
+    disk_sync = defaultdict(list)
     total = 0
     for row in rows(sample_path):
         total += 1
@@ -547,6 +563,12 @@ def optional_resources(directory, membership, timing, window):
             continue
         require(row['name'] in membership['voters'], 'resource scrape belongs to an unexpected etcd voter')
         samples = row['series']
+        if row['name'] in require_sync_voters:
+            counts = [Decimal(samples[key]) for key in ('etcd_disk_wal_fsync_duration_seconds_count',
+                                                        'etcd_disk_backend_commit_duration_seconds_count')]
+            require(all(number.is_finite() and 0 <= number == number.to_integral_value() for number in counts),
+                    f"{row['name']} invalid external volume sync counters")
+            disk_sync[row['name']].append(tuple(int(number) for number in counts))
         observation = [row['started_monotonic_ns'], row['ended_monotonic_ns']] + [
             str(Decimal(samples[key])) for key in ('etcd_server_has_leader', 'etcd_server_is_leader',
                                                   'etcd_server_leader_changes_seen_total', 'process_start_time_seconds')]
@@ -557,6 +579,16 @@ def optional_resources(directory, membership, timing, window):
         require(len(samples) == manifest['coverage']['etcd'][member] and
                 all(a[1] <= b[0] for a, b in zip(samples, samples[1:])), f'{member} resource sample counts/order disagree')
         result['voters'][member] = {'samples': samples, 'stable_role': all(s[2:] == samples[0][2:] for s in samples)}
+    if require_sync_voters:
+        sync_results = {}
+        for name in sorted(require_sync_voters):
+            history = disk_sync[name]
+            require(len(history) >= 2 and all(all(a <= b for a, b in zip(previous, current))
+                    for previous, current in zip(history, history[1:])), f'{name} missing stable in-window sync counters')
+            wal, backend = (end - start for start, end in zip(history[0], history[-1]))
+            require(wal > 0 and backend > 0, f'{name} did not confirm in-window WAL sync and backend commits')
+            sync_results[name] = {'samples': len(history), 'wal_fsync': wal, 'backend_commit': backend}
+        result['external_volume_sync'] = sync_results
     leaders = [name for name, voter in result['voters'].items() if voter['samples'][0][3] == '1']
     if (set(result['voters']) == set(membership['voters']) and len(leaders) == 1 and
             all(voter['stable_role'] and voter['samples'][0][2] == '1' for voter in result['voters'].values())):
@@ -892,7 +924,7 @@ def verify_standby_write_preference(directory, operator, recovery, timing, leade
 
 
 def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=False, leader_first=False,
-                     btrfs_nocow=False, standby_leader_writes=False):
+                     btrfs_nocow=False, standby_leader_writes=False, durable_backing=False):
     required = ('storage-layout.json', 'operator.json', 'fixture.exit', 'bot-report.json', 'bot-schedule.json',
                 'source-at-permit.prom', 'worker-ticks.jsonl', 'etcd-layout.json', 'recovery/recovery.json',
                 'recovery/client-probes.jsonl', 'recovery/armed.json', 'recovery/fault-request',
@@ -905,6 +937,8 @@ def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=F
         required += ('leader-fault.json', 'resource-observation.json')
     if standby_leader_writes:
         required += ('worker-commands.json', 'standby-writes-before.prom', 'standby-writes-after.prom')
+    if durable_backing:
+        required += (durable_volumes.JOURNAL, durable_volumes.CLEANUP, 'resource-samples.jsonl')
     optional = ('build.json', 'binary-sha256.json', 'resource-observation.json', 'resource-samples.jsonl',
                 GATEWAY_MAJORITY_FILE)
     names = (*required, *(f'etcd-{member}.log' for member in members),
@@ -977,14 +1011,46 @@ def verify_replica_query_samples(captures, operator, timing, window, parallelism
             'standby_samples_after_recovery': standby_samples}
 
 
+def verify_durable_volumes(directory, build, operator, storage, root):
+    field = durable_volumes.FIELD
+    if root is None:
+        require(field not in build and durable_volumes.RUNTIME not in storage and
+                not any((directory / name).exists() for name in (durable_volumes.JOURNAL, durable_volumes.CLEANUP)),
+                'external mount evidence requires the explicit durable volume root')
+        return None
+    parser_digest = build.get('fixture_sha256', {}).get('loaded_durable_volumes.py', '')
+    require(build.get(field) == root and isinstance(parser_digest, str) and re.fullmatch('[0-9a-f]{64}', parser_digest),
+            'durable volume root or mount capture script does not match the archived build')
+    command = read(directory / 'command.json')
+    require(command[:2] == ['docker', 'run'] and
+            all(command.count(flag) == 1 for flag in ('--name', '--label', '--network', '--entrypoint')) and
+            command[command.index('--network') + 1] == 'none' and
+            command[command.index('--entrypoint'):command.index('--entrypoint') + 6] ==
+            ['--entrypoint', '/bin/sh', build['images']['python'], '-ec', DURABLE_ENTRYPOINT, 'loaded-recovery'],
+            'durable volume recovery did not use the isolated Linux mount capture entrypoint')
+    token = command[command.index('--name') + 1]
+    owner = f'{OWNER}={token}'
+    require(re.fullmatch('dwe-loaded-recovery-[0-9a-f]{32}', token) and command[command.index('--label') + 1] == owner,
+            'unexpected durable volume owner')
+    mounts = [command[index + 1] for index, argument in enumerate(command[:-1]) if argument == '--mount']
+    require(storage['wal_mount'] == WAL and storage['backend_mount'] == BACKEND and
+            storage['wal_fs'] == storage['backend_fs'] == 'ext4' and all(
+                mounts.count(mount('volume', token + '-' + kind, target, 'volume-nocopy')) == 1
+                for target, kind in durable_volumes.TARGETS), 'durable volume fixture did not use both owned ext4 volumes')
+    return durable_volumes.verify_backing(read(directory / durable_volumes.JOURNAL),
+                                         read(directory / durable_volumes.CLEANUP),
+                                         storage[durable_volumes.RUNTIME], root, token, owner, operator['boot_id'])
+
+
 def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
                 mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False,
                 compaction_batch_limit=None, precise_worker_fault=False, setup_budget_seconds=None,
-                replica_query_parallelism=None):
+                replica_query_parallelism=None, durable_volume_root=None):
     operator = read(directory / 'operator.json')
     require(operator['mode'] == directory.name, 'operator evidence belongs to a different mode')
     verify_setup_offer(build, operator, setup_budget_seconds)
     verify_replica_query_offer(build, operator, replica_query_parallelism)
+    volume_root = durable_volumes.volume_root(operator['mode'], durable_volume_root, btrfs_nocow=btrfs_nocow)
     soak_compaction_tuning(operator['mode'], compaction_batch_limit, guarded_motion_v2=guarded_motion_v2)
     validate_precise_fault_mode(operator['mode'], precise_worker_fault, mmo_round_recovery=mmo_round_recovery)
     require(operator.get('precise_worker_fault', False) is precise_worker_fault and
@@ -1023,6 +1089,7 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
             storage['backend_fs'] not in ('', 'tmpfs') and storage['wal_fs'] not in ('', 'tmpfs'),
             'missing Linux kernel identity or ordinary storage mounts')
     check_nocow_mounts(storage, btrfs_nocow)
+    external_storage = verify_durable_volumes(directory, build, operator, storage, volume_root)
     if btrfs_nocow:
         verify_nocow_command(read(directory / 'command.json'), build, storage)
     if 'boot_id' in storage:
@@ -1095,7 +1162,7 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
             if etcd_native_kv:
                 compact['source_native_kv_at_permit'] = verify_native_kv_metrics(metrics, 'source')
     membership = verify_membership(directory, storage, guarded_motion_v2=guarded_motion_v2,
-                                  compaction_batch_limit=compaction_batch_limit)
+                                  compaction_batch_limit=compaction_batch_limit, durable_backing=external_storage is not None)
     if leader_first:
         placement['leader_fault'] = verify_leader_fault(directory, membership, operator, timing, bot['window_unix_ns'])
         if precise_worker_fault:
@@ -1123,14 +1190,18 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
     if operator['mode'] in STRICT_OFFER_MODES:
         placement['unaffected_worker_cadence'] = summarize_unaffected_worker_cadence(
             rows(directory / 'worker-ticks.jsonl'), raw_bot, operator)
-    resources = optional_resources(directory, membership, timing, bot['window_unix_ns'])
+    sync_voters = ()
+    if external_storage is not None:
+        sync_voters = set(membership['voters']) - {placement['leader_fault']['failed_member']}
+        placement[durable_volumes.FIELD] = external_storage
+    resources = optional_resources(directory, membership, timing, bot['window_unix_ns'], require_sync_voters=sync_voters)
     return {'mode': operator['mode'], 'storage': storage, 'bot': bot, 'clock': timing, 'client': client,
             'recovery_durations_ns': durations, 'client_probe_evidence': observation, 'authority': snapshots, 'fence': fence,
             'source_real_entities_at_fault': source_real[0],
             'worker_progress': workers, 'membership': membership, 'resources': resources,
             'raw_sha256': evidence_digests(directory, membership['voters'], bool(placement),
                                           guarded_motion_v2=guarded_motion_v2, leader_first=leader_first, btrfs_nocow=btrfs_nocow,
-                                          standby_leader_writes=standby_leader_writes),
+                                          standby_leader_writes=standby_leader_writes, durable_backing=external_storage is not None),
             **placement, **gateway_proof, **setup}
 
 
@@ -1173,6 +1244,7 @@ def main():
     parser.add_argument(SETUP_BUDGET_FLAG, type=int, help='require this separate setup budget for the 600s soak')
     parser.add_argument(REPLICA_QUERY_PARALLELISM_FLAG, type=int,
                         help='require this replica query parallelism on every 25k soak Worker (2–16)')
+    parser.add_argument(durable_volumes.FLAG, type=Path, help='require this exact external ext4 mount root')
     args = parser.parse_args()
     if args.sticky_motion_pages and set(args.modes) - STICKY_MODES:
         parser.error('--sticky-motion-pages requires a sticky recovery mode')
@@ -1193,6 +1265,7 @@ def main():
             validate_precise_fault_mode(mode, args.precise_worker_fault, mmo_round_recovery=args.mmo_round_recovery)
             setup_budget(mode, args.setup_budget_seconds)
             validate_replica_query_parallelism(mode, args.replica_query_parallelism)
+            durable_volumes.volume_root(mode, args.durable_volume_root, btrfs_nocow=args.btrfs_nocow)
     except ValueError as err:
         parser.error(str(err))
     if args.require_complete_offer and (set(modes) - STRICT_OFFER_MODES or not args.mmo_round_recovery):
@@ -1212,7 +1285,8 @@ def main():
                                  etcd_native_kv=args.etcd_native_kv, standby_leader_writes=args.standby_leader_writes,
                                  compaction_batch_limit=args.etcd_compaction_batch_limit,
                                  precise_worker_fault=args.precise_worker_fault, setup_budget_seconds=args.setup_budget_seconds,
-                                 replica_query_parallelism=args.replica_query_parallelism)
+                                 replica_query_parallelism=args.replica_query_parallelism,
+                                 durable_volume_root=args.durable_volume_root)
         except (OSError, KeyError, TypeError, ValueError) as err:
             raise ValueError(f'{mode}: {err}') from err
         cases[mode] = result

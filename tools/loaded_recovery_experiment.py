@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 import uuid
 
 import etcd_compaction
+import loaded_durable_volumes as durable_volumes
 import wal_media_experiment
 from loaded_recovery_modes import (
     MODES, PRECISE_WORKER_FAULT_FLAG, REPLICA_QUERY_PARALLELISM_FIELD, REPLICA_QUERY_PARALLELISM_FLAG,
@@ -30,6 +31,8 @@ ENTRYPOINT = """python3 -B /fixture/mounts.py disk
 exec python3 -B /fixture/tools/loaded_recovery_fixture.py "$@"
 """
 NOCOW_ENTRYPOINT = ENTRYPOINT.replace("mounts.py disk\n", f"mounts.py {BTRFS_NOCOW_TREATMENT}\n")
+DURABLE_ENTRYPOINT = ENTRYPOINT.replace(
+    "mounts.py disk\n", "mounts.py disk\npython3 -B /fixture/tools/loaded_durable_volumes.py /evidence\n")
 NATIVE_WORLD_BUILD = ('-modfile=etcdgrpc.mod', '-tags=etcdgrpc')
 
 
@@ -80,7 +83,8 @@ def cleanup(token, volumes, evidence):
 def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
              mmo_round_recovery=False, btrfs_nocow=False, etcd_native_kv=False, standby_leader_writes=False,
              compaction_batch_limit=None, precise_worker_fault=False, fixture_goarch="arm64",
-             setup_budget_seconds=None, replica_query_parallelism=None):
+             setup_budget_seconds=None, replica_query_parallelism=None, durable_volume_root=None):
+    root = durable_volumes.volume_root(mode, durable_volume_root, btrfs_nocow=btrfs_nocow)
     validate_replica_query_parallelism(mode, replica_query_parallelism)
     platform = fixture_platform(fixture_goarch)
     process_timeout = recovery_process_timeout(mode, setup_budget_seconds)
@@ -104,6 +108,7 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
     owner = f"{OWNER}={token}"
     data_volume, wal_volume = token + "-data", token + "-wal"
     volumes = (data_volume, wal_volume)
+    entrypoint = NOCOW_ENTRYPOINT if btrfs_nocow else DURABLE_ENTRYPOINT if root else ENTRYPOINT
     argv = [
         "docker", "run", "--rm", "--pull", "never", "--platform", platform,
         "--name", token, "--label", owner,
@@ -114,7 +119,7 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
         "--mount", mount("volume", wal_volume, WAL, "volume-nocopy"),
         "-e", f"TMPDIR={BACKEND}", "-e", "GOMAXPROCS=4",
         "-e", "PATH=/fixture/bin:/usr/local/bin:/usr/bin:/bin", "-e", "PYTHONDONTWRITEBYTECODE=1",
-        "--entrypoint", "/bin/sh", PYTHON, "-ec", NOCOW_ENTRYPOINT if btrfs_nocow else ENTRYPOINT, "loaded-recovery",
+        "--entrypoint", "/bin/sh", PYTHON, "-ec", entrypoint, "loaded-recovery",
         "--mode", mode, "--output", "/evidence",
     ]
     if sticky_motion_pages:
@@ -137,14 +142,31 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
     if replica_query_parallelism is not None:
         argv.extend((REPLICA_QUERY_PARALLELISM_FLAG, str(replica_query_parallelism)))
     (evidence / "command.json").write_text(json.dumps(argv, indent=2) + "\n")
+    backing = None
+    if root:
+        docker_root = check(["docker", "info", "--format", "{{.DockerRootDir}}"], timeout=20)
+        backing = durable_volumes.prepare(root, docker_root, token)
     try:
-        for name in volumes:
-            created = check(["docker", "volume", "create", "--driver", "local", "--label", owner, name],
-                            timeout=20)
-            actual_owner = check(["docker", "volume", "inspect", "--format",
-                                  '{{index .Labels "' + OWNER + '"}}', name], timeout=20)
-            if created != name or actual_owner != token:
-                raise RuntimeError("unexpected recovery volume identity")
+        if backing is not None:
+            for record in backing["volumes"]:
+                name = record["name"]
+                options = durable_volumes.volume_options(record["backing"]["path"])
+                create = durable_volumes.create_command(owner, name, options)
+                inspect = ["docker", "volume", "inspect", name]
+                if check(create, timeout=20) != name:
+                    raise RuntimeError("unexpected durable recovery volume name")
+                observation = json.loads(check(inspect, timeout=20))
+                durable_volumes.verify_inspection(observation, docker_root, owner, name, options)
+                record.update(create_argv=create, inspect_argv=inspect, inspection=observation)
+            durable_volumes.write(evidence / durable_volumes.JOURNAL, backing)
+        else:
+            for name in volumes:
+                created = check(["docker", "volume", "create", "--driver", "local", "--label", owner, name],
+                                timeout=20)
+                actual_owner = check(["docker", "volume", "inspect", "--format",
+                                      '{{index .Labels "' + OWNER + '"}}', name], timeout=20)
+                if created != name or actual_owner != token:
+                    raise RuntimeError("unexpected recovery volume identity")
         with (evidence / "fixture.log").open("w") as log:
             try:
                 done = subprocess.run(argv, stdout=log, stderr=subprocess.STDOUT,
@@ -156,6 +178,8 @@ def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_moti
         return done.returncode
     finally:
         cleanup(token, volumes, evidence)
+        if backing is not None:
+            durable_volumes.remove_backing(backing, evidence)
 
 
 def main():
@@ -182,6 +206,8 @@ def main():
     parser.add_argument(SETUP_BUDGET_FLAG, type=int, help="allow this many seconds for the 25k soak Bot start marker")
     parser.add_argument(REPLICA_QUERY_PARALLELISM_FLAG, type=int,
                         help="bound concurrent replica queries in the 25k soak (2–16)")
+    parser.add_argument(durable_volumes.FLAG, type=Path,
+                        help="use a mounted ext4 device separate from the Docker data root for the 25k soak")
     args = parser.parse_args()
     try:
         compaction = soak_compaction_tuning(args.mode, args.etcd_compaction_batch_limit,
@@ -189,6 +215,7 @@ def main():
         validate_precise_fault_mode(args.mode, args.precise_worker_fault, mmo_round_recovery=args.mmo_round_recovery)
         setup_budget(args.mode, args.setup_budget_seconds)
         validate_replica_query_parallelism(args.mode, args.replica_query_parallelism)
+        durable_root = durable_volumes.volume_root(args.mode, args.durable_volume_root, btrfs_nocow=args.btrfs_nocow)
     except ValueError as err:
         parser.error(str(err))
     if args.standby_leader_writes and not args.leader_first:
@@ -231,6 +258,8 @@ def main():
                             "remote_acceptance.py", "verify_loaded_recovery.py", "verify_gateway_recovery.py")
         if args.mode in STRICT_OFFER_MODES:
             measured_scripts += ("loaded_recovery_cadence.py",)
+        if durable_root is not None:
+            measured_scripts += ("loaded_durable_volumes.py",)
         if args.replica_query_parallelism is not None:
             measured_scripts += ("worker_cadence.py",)
         if compaction or args.precise_worker_fault:
@@ -253,6 +282,8 @@ def main():
             metadata["process_timeout_seconds"] = recovery_process_timeout(args.mode, args.setup_budget_seconds)
         if args.replica_query_parallelism is not None:
             metadata[REPLICA_QUERY_PARALLELISM_FIELD] = args.replica_query_parallelism
+        if durable_root is not None:
+            metadata[durable_volumes.FIELD] = durable_root
         (evidence / "build.json").write_text(json.dumps(metadata, indent=2) + "\n")
         return run_case(fixture, evidence, args.mode, sticky_motion_pages=args.sticky_motion_pages,
                         guarded_motion_v2=args.guarded_motion_v2, leader_first=args.leader_first,
@@ -260,7 +291,7 @@ def main():
                         etcd_native_kv=args.etcd_native_kv, standby_leader_writes=args.standby_leader_writes,
                         compaction_batch_limit=args.etcd_compaction_batch_limit, precise_worker_fault=args.precise_worker_fault,
                         fixture_goarch=metadata["fixture_goarch"], setup_budget_seconds=args.setup_budget_seconds,
-                        replica_query_parallelism=args.replica_query_parallelism)
+                        replica_query_parallelism=args.replica_query_parallelism, durable_volume_root=durable_root)
 
 
 if __name__ == "__main__":

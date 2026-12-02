@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
@@ -161,15 +162,20 @@ func TestAutomaticStandbyFencesTheOriginalPausedProcess(t *testing.T) {
 		}
 		return nil
 	})
+	priorActor := mesh.Identity{Node: original.Node, Incarnation: original.Incarnation}
+	if _, err := store.Commit(cluster.ctx, priorActor, prior, authority.Update{State: prior.State}); !errors.Is(err, authority.ErrFenced) {
+		t.Fatalf("paused original retained its obsolete epoch and fence: %v", err)
+	}
 	signal("CONT")
-	waitHealthy(t, cluster.ctx, "resumed former primary", cluster.client, cluster.west, cluster.westProcess)
+	awaitWorkerLeaseExit(t, cluster.ctx, cluster.westProcess, filepath.Join(cluster.work, "west.log"))
+	cluster.westProcess = cluster.startWorker("paused-former-primary-restarted", "west")
 	fenced := mesh.RoutedCommandV2{
 		Authority: original, Fencing: prior.Fencing,
 		Request: haCommand(original.Entity, "paused-old-writer", "paused", "forbidden"),
 	}
 	err := mesh.Call(cluster.ctx, cluster.client, cluster.west, "/internal/v2/command", cluster.config.Secret, fenced, nil)
 	if !httpStatus(err, http.StatusConflict) {
-		t.Fatalf("resumed original worker accepted its obsolete epoch and fence: %v", err)
+		t.Fatalf("restarted former primary accepted its obsolete routed command: %v", err)
 	}
 	view := cluster.awaitView(cluster.east, authorityRegion(-8), original.Entity, -8, "", "")
 	if view.Version != prior.State.ViewVersion || view.Components["paused"] != nil {

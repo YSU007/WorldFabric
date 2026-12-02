@@ -52,21 +52,27 @@ func (n *Node) attach(ctx context.Context, kv *authoritykv.Etcd) error {
 	return nil
 }
 
-func (n *Node) runMembership(ctx context.Context) {
+func (n *Node) runMembership(ctx context.Context) error {
 	membership := n.membership
 	ticker := time.NewTicker(membership.interval)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
-			return
+			return nil
 		case <-ticker.C:
 			renew, cancel := context.WithTimeout(ctx, membership.interval)
 			err := membership.kv.KeepAlive(renew, membership.lease.ID)
 			cancel()
 			if errors.Is(err, authoritykv.ErrLeaseExpired) {
-				slog.Warn("membership lease expired", "node", n.member.Node)
-				return
+				// Wait for the linearizable membership read to confirm that
+				// this incarnation is gone before asking the supervisor to restart it.
+				check, cancel := context.WithTimeout(ctx, membership.interval)
+				err = n.store.CheckMember(check, n.identity())
+				cancel()
+				if errors.Is(err, authority.ErrNoMember) {
+					return authoritykv.ErrLeaseExpired
+				}
 			}
 			if err != nil && ctx.Err() == nil {
 				slog.Debug("membership renewal deferred", "node", n.member.Node, "error", err)

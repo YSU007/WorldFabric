@@ -390,10 +390,10 @@ func (n *Node) Close(ctx context.Context) error {
 }
 
 func (n *Node) Run(ctx context.Context) error {
-	background, cancel := context.WithCancel(ctx)
+	ctx, cancel := context.WithCancelCause(ctx)
 	var workers sync.WaitGroup
 	defer func() {
-		cancel()
+		cancel(nil)
 		workers.Wait()
 		// Close flushes these releases with its shutdown context, after
 		// the canceled release consumer can no longer drain the queue.
@@ -405,7 +405,7 @@ func (n *Node) Run(ctx context.Context) error {
 		workers.Add(1)
 		go func() {
 			defer workers.Done()
-			run(background)
+			run(ctx)
 		}()
 	}
 	if n.store != nil {
@@ -431,7 +431,7 @@ func (n *Node) Run(ctx context.Context) error {
 		if n.config.StickyMotionRosterWatchFloor {
 			startWatch = n.workIndex.StartStickyMarkerWatchWithRosterFloor
 		}
-		stop := startWatch(background, n.member.Node, budget)
+		stop := startWatch(ctx, n.member.Node, budget)
 		defer stop()
 	}
 	if n.config.EventDeadlineWorkIndex {
@@ -448,7 +448,11 @@ func (n *Node) Run(ctx context.Context) error {
 		start(n.runBalance)
 	}
 	if n.membership != nil {
-		start(n.runMembership)
+		start(func(ctx context.Context) {
+			if err := n.runMembership(ctx); err != nil {
+				cancel(err)
+			}
+		})
 		if n.configuredStandby() {
 			start(n.runStandby)
 		}
@@ -483,17 +487,17 @@ func (n *Node) Run(ctx context.Context) error {
 		var due tickDeadlines
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return context.Cause(ctx)
 		case due.motion = <-pulse:
 		case due.events = <-eventPulse:
+		}
+		if ctx.Err() != nil {
+			return context.Cause(ctx)
 		}
 		started := time.Now()
 		var retained bool
 		var skipped uint64
 		if fixedTimer != nil {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
 			// The pulse only wakes the Worker. The absolute phase provides
 			// deadlines for dispatch and lag. The Tick samples real time.
 			due.motion, retained, skipped = fixedSchedule.take(started)
@@ -536,9 +540,6 @@ func (n *Node) Run(ctx context.Context) error {
 			n.load.eventPoll.lag.Store(int64(started.Sub(due.events)))
 		}
 		if fixedTimer != nil {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
 			if retained {
 				n.load.tickCatchupRetained.Add(1)
 			}
@@ -549,6 +550,9 @@ func (n *Node) Run(ctx context.Context) error {
 		tickCtx, endTick := telemetry.StartWorkerSpan(ctx, span)
 		err := n.runTick(tickCtx, pass)
 		endTick(err)
+		if ctx.Err() != nil {
+			return context.Cause(ctx)
+		}
 		if errors.Is(err, ErrInactiveCell) || errors.Is(err, errFrozenCell) {
 			n.loaded.Store(false)
 			continue
@@ -560,7 +564,7 @@ func (n *Node) Run(ctx context.Context) error {
 			}
 			continue
 		}
-		if n.store == nil || ctx.Err() != nil {
+		if n.store == nil {
 			return err
 		}
 		if time.Since(warned) >= time.Second {

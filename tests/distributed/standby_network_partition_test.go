@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/http/httputil"
 	"net/url"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 
@@ -87,6 +88,9 @@ func TestAutomaticStandbyFencesLiveWorkerAfterStoreLinkPartition(t *testing.T) {
 	if err := store.CheckMember(c.ctx, actor); !errors.Is(err, authority.ErrNoMember) {
 		t.Fatalf("partitioned incarnation kept its original membership: %v", err)
 	}
+	if _, err := store.Commit(c.ctx, actor, before, authority.Update{State: before.State}); !errors.Is(err, authority.ErrFenced) {
+		t.Fatalf("partitioned incarnation retained its old fence: %v", err)
+	}
 	topology, err := store.Topology(c.ctx)
 	if err != nil || topology.Version != initialTopology.Version+1 || topology.EffectiveGeometryVersion() != initialTopology.EffectiveGeometryVersion() {
 		t.Fatalf("standby publication changed the wrong generation: %+v, %v", topology, err)
@@ -94,16 +98,22 @@ func TestAutomaticStandbyFencesLiveWorkerAfterStoreLinkPartition(t *testing.T) {
 
 	forwarded := link.forwarded.Load()
 	link.reconnect()
+	awaitWorkerLeaseExit(t, c.ctx, c.westProcess, filepath.Join(c.work, "west.log"))
+	if link.forwarded.Load() <= forwarded {
+		t.Fatal("the original worker did not reach the restored store link before exiting")
+	}
+	c.westProcess = c.startWorkerAtStore("west-after-restored-store-link", "west", link.server.URL)
+	member, err := store.Member(c.ctx, actor.Node)
+	if err != nil || member.Incarnation == actor.Incarnation {
+		t.Fatalf("restarted worker did not establish a new incarnation: %+v %v", member, err)
+	}
 	stale := mesh.RoutedCommandV2{
 		Authority: original, Fencing: before.Fencing,
 		Request: moveRequest("west-cut-link-stale", original.Entity, -5),
 	}
 	err = mesh.Call(c.ctx, c.client, c.west, "/internal/v2/command", c.config.Secret, stale, nil)
-	if !httpStatus(err, http.StatusConflict) || link.forwarded.Load() <= forwarded {
-		t.Fatalf("old epoch and fence were not rejected after actual reconnection: %v", err)
-	}
-	if c.westProcess.command.Process.Pid != pid {
-		t.Fatal("link restoration changed the original worker process")
+	if !httpStatus(err, http.StatusConflict) {
+		t.Fatalf("restarted worker accepted the expired epoch and fence: %v", err)
 	}
 	unchanged := failoverRecord(t, c.ctx, store, original.Entity)
 	if unchanged.Revision != promoted.Revision || unchanged.Fencing != promoted.Fencing {
@@ -144,7 +154,7 @@ func TestAutomaticStandbyFencesLiveWorkerAfterStoreLinkPartition(t *testing.T) {
 	if err != nil || retryReceipts != 1 || staleReceipts != 0 {
 		t.Fatalf("durable receipts after the partition: retry=%d, stale=%d, error=%v", retryReceipts, staleReceipts, err)
 	}
-	t.Logf("worker PID %d stayed healthy through store link partition; dropped requests=%d, transactions=%d, lease renewals=%d",
+	t.Logf("worker PID %d stayed healthy during the store link partition and exited after reconnection; dropped requests=%d, transactions=%d, lease renewals=%d",
 		pid, link.dropped.Load(), link.droppedTxns.Load(), link.droppedRenewals.Load())
 }
 

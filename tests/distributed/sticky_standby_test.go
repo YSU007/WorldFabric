@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"testing"
@@ -125,14 +126,11 @@ func TestNativeStickyStandbyTakesOverRemotePositionAndSLGTimer(t *testing.T) {
 		t.Fatalf("spatially west entity owned by survivor was reassigned: %+v", row)
 	}
 
-	signal("CONT")
-	waitHealthy(t, c.ctx, "resumed original sticky Worker", c.client, c.west, c.westProcess)
-	fenced := mesh.RoutedCommandV2{Authority: original, Fencing: before.Fencing,
-		Request: haCommand(original.Entity, "stale-sticky-standby-owner", "stale", "forbidden")}
-	err = mesh.Call(c.ctx, c.client, c.west, "/internal/v2/command", c.config.Secret, fenced, nil)
-	if !httpStatus(err, http.StatusConflict) {
-		t.Fatalf("resumed original wrote with expired epoch or fence: %v", err)
+	if _, err := store.Commit(c.ctx, old, before, authority.Update{State: before.State}); !errors.Is(err, authority.ErrFenced) {
+		t.Fatalf("original sticky Worker retained its expired fence: %v", err)
 	}
+	signal("CONT")
+	awaitWorkerLeaseExit(t, c.ctx, c.westProcess, filepath.Join(c.work, "west.log"))
 	arrival := c.awaitView(c.east, authorityRegion(12), original.Entity, 12, "arrival", "reached")
 	if arrival.Version != visible.Version+1 || arrival.Components["stale"] != nil {
 		t.Fatalf("AOI did not observe one timer application: %+v", arrival)
@@ -142,8 +140,17 @@ func TestNativeStickyStandbyTakesOverRemotePositionAndSLGTimer(t *testing.T) {
 		t.Fatalf("timer did not settle on new sticky owner: %+v %+v %v", after, placement, err)
 	}
 	requireAuthority(t, c.awaitCommand(c.east, move), original.Entity, promoted.Authority.Node, promoted.Authority.Epoch)
-	c.westProcess.stop()
+	replayed := failoverRecord(t, c.ctx, store, original.Entity)
+	if replayed.Revision != after.Revision || replayed.State.Position != after.State.Position {
+		t.Fatalf("replaying the pre-fault command changed the settled row: %+v", replayed)
+	}
 	c.westProcess = c.startWorker("sticky-former-primary-restart", "west")
+	fenced := mesh.RoutedCommandV2{Authority: original, Fencing: before.Fencing,
+		Request: haCommand(original.Entity, "stale-sticky-standby-owner", "stale", "forbidden")}
+	err = mesh.Call(c.ctx, c.client, c.west, "/internal/v2/command", c.config.Secret, fenced, nil)
+	if !httpStatus(err, http.StatusConflict) {
+		t.Fatalf("restarted original Worker accepted the prior route: %v", err)
+	}
 	if err := c.call(c.ctx, c.west, "/v1/spawn", entity.Spec{Kind: "stale-primary", Position: foundation.Vec2{X: -8}}, nil); !httpStatus(err, http.StatusConflict) {
 		t.Fatalf("restarted initial primary became active under published standby route: %v", err)
 	}

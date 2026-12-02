@@ -125,6 +125,7 @@ services:
     build:
       context: ../..
       dockerfile: deployments/mesh/Dockerfile
+    restart: on-failure
     healthcheck:
       <<: *worker-health
     depends_on: !override
@@ -135,6 +136,7 @@ services:
     command: ["/usr/local/bin/worldd", "-mesh", "/etc/dwe/mesh.json", "-node", "west", "-listen", "0.0.0.0:8080", "-advertise", "http://west:8080", "-store", *authority-endpoints]
 
   east:
+    restart: on-failure
     healthcheck:
       <<: *worker-health
     depends_on: !override

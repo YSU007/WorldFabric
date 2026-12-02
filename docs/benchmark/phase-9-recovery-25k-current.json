@@ -1813,6 +1813,37 @@
         "etcd-capacity-1.log": "f044a8bbccee3269fdd0b4babc464fe4e42660ed72b52e3b78b2d04e743354bf",
         "etcd-capacity-2.log": "db56419e825e4eab19c4412efffc75a6774bd63a2f636ed98c1b6ef9630ab094"
       }
+    },
+    "windows-ext4-initial": {
+      "source_commit": "afd96bd2ad30fd6684181d5f4f5017ad93ad71f0",
+      "status": "setup-timeout",
+      "formal_window_started": false,
+      "setup_budget_seconds": 200,
+      "architecture": "x86_64",
+      "wal_filesystem": "ext4",
+      "backend_filesystem": "ext4",
+      "storage_replication": "three synchronous voters",
+      "fixture_exit": 1,
+      "hyperv_restored": true,
+      "guest_temporary_files_removed": true,
+      "raw_artifact_sha256": {
+        "build.json": "7b7ee819d856ee0263c2d61bc53f9655d1c1bc14f5a9ad7b9e7d3f8338461a74",
+        "command.json": "8828d77b85e340e4fc6afe8a9d5f7709cf3ad69e6475a3ffd60ad4996278de05",
+        "cleanup.json": "b7c00ea702ba5d650c9abc99cf2982183cec22468545e3b0c6e37e18098e826c",
+        "fixture.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+        "fixture.log": "1fcefacaa69441bd61a7c1107d5f060b2a71dbf0439719987d534d1fe38c2630",
+        "bot-report.json": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "operator.json": "c9a154df735072a27388b493dd35c5b2768bde3519319c4e572d10c83ce07af5",
+        "worker-ticks.jsonl": "08a03197152095e18898c124ea639dd2a7ae7b7f3e0456208bc48a9cee1ab825",
+        "storage-layout.json": "225aa614c15f7057d718d259336039d41df4947466a91a77f140620a7e21fd18"
+      },
+      "operator_artifact_sha256": {
+        "guest-evidence.tgz": "791b536f384cce88cc0d03f1a3539aea9d4f9672e0278b21a44d835dc01b8934",
+        "hyperv-before.json": "fbcc39155e48e65162c5a3cfc8ed43cb7f46b5e46b7b2a0a3d5a9986ade709ec",
+        "hyperv-trial.json": "174fba736c05d828ba02596c41c2dedfe448555565dc637a9b34b4f9bbf7b69c",
+        "hyperv-after.json": "d492c440dc3ab494bea9e2319b900acd77d4c988a747ef02b486eb01288f6923",
+        "guest-cleanup.json": "8e130250d84011b5baaee18e07ac277a56ddc89b27b627d933afd7cf41f0a554"
+      }
     }
   }
 }

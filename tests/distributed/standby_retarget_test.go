@@ -39,14 +39,22 @@ func TestAutomaticStandbyRetargetsLargeCellAfterCandidateKill(t *testing.T) {
 	f.westProcess.stop()
 	waitForStandbyGate(t, f.ctx, firstGate)
 	staged := f.requireLargeCellStage(prefix, firstMember, true)
-	prepared := 0
+	var pageRevision int64
 	for _, row := range staged {
-		if row.Authority.Node == firstNode {
-			prepared++
+		if row.Authority.Node != firstNode {
+			continue
+		}
+		if pageRevision == 0 {
+			pageRevision = row.Revision
+		}
+		if row.Revision != pageRevision {
+			t.Fatalf("candidate prepared rows in more than one transaction: %d and %d", pageRevision, row.Revision)
 		}
 	}
-	if prepared != 16 {
-		t.Fatalf("expected exactly one prepared page, got %d/%d", prepared, len(staged))
+	progress, found, err := f.kv.Get(f.ctx, prefix+"standby-recovery")
+	if err != nil || !found || pageRevision == 0 || progress.Revision != pageRevision {
+		t.Fatalf("candidate must stage one atomic page with its cursor: records=%d progress=%d found=%t err=%v",
+			pageRevision, progress.Revision, found, err)
 	}
 	original := requireStandbyReservation(t, f, prefix, firstNode)
 

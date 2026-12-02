@@ -11,6 +11,15 @@ import (
 	"distributed_world_engine/protocol/mesh"
 )
 
+// FitsWideColdVelocityCohort bounds the ordinary read and write operation
+// counts for same-owner starts. The resulting physical transaction still
+// validates fences, encoded bytes, and any additional optional comparisons.
+func FitsWideColdVelocityCohort(inputs, pages int) bool {
+	return inputs > 0 && inputs <= mesh.ExtendedWideTickVelocityLimit && pages > 0 && pages <= inputs &&
+		2+2*inputs+2*pages <= authoritykv.MaxReadBatch &&
+		3*inputs+pages+1 <= maxMotionOperationsPerList
+}
+
 // TryCommitColdVelocities starts distinct stationary entities without taking
 // a motion step. Only a confirmed non-commit permits scalar fallback.
 func (s *Store) TryCommitColdVelocities(ctx context.Context, actor mesh.Identity, cell foundation.CellID,

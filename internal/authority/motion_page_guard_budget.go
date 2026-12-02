@@ -9,6 +9,7 @@ import (
 )
 
 type pageGuardBudget struct {
+	inputs int
 	checks int
 	writes int
 	bytes  int
@@ -80,6 +81,7 @@ func (w *MotionWriter) FittingV2PageGuardedBatch(records []Record, inputs []Moti
 				continue
 			}
 			changedBase = true
+			budget.inputs++
 			budget.checks++
 			budget.writes += 2
 			base := record.tickBase
@@ -104,7 +106,8 @@ func (w *MotionWriter) FittingV2PageGuardedBatch(records []Record, inputs []Moti
 			budget.writes++
 			budget.bytes += len(guardKey) + 1
 		}
-		if budget.checks > maxMotionOperationsPerList || budget.writes > maxMotionOperationsPerList || budget.bytes > maxMotionBytes {
+		if budget.inputs > backend.guardedVelocityLimit() || budget.checks > maxMotionOperationsPerList ||
+			budget.writes > maxMotionOperationsPerList || budget.bytes > maxMotionBytes {
 			if start == 0 {
 				return end
 			}

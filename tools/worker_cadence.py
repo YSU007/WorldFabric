@@ -110,6 +110,7 @@ _OPTIONAL_COUNTS = {
     },
     "dwe_world_work_tick_compact_guard_rebased_rows_total": ("compact_guard_rebase", "rebased_rows"),
     "dwe_world_motion_tick_velocity_wait_fallback_total": ("motion_tick_velocity_wait", "fallback"),
+    "dwe_world_motion_tick_velocity_cohort_ticks_total": ("motion_tick_velocity_cohorts", "published_above_28"),
     "dwe_world_motion_cold_velocity_attempts_total": ("motion_cold_velocity", "attempts"),
     "dwe_world_motion_cold_velocity_inputs_total": ("motion_cold_velocity", "inputs"),
     **{

@@ -37,6 +37,8 @@ const (
 	WideTickVelocityLimit = 24
 	// ExtendedWideTickVelocityLimit raises queue admission without raising any transaction budget.
 	ExtendedWideTickVelocityLimit = 28
+	// CohortTickVelocityLimit shares admission across independently bounded physical cohorts.
+	CohortTickVelocityLimit = 48
 	// MaxWorkCacheRows bounds the revisioned work index's optional cache limit.
 	MaxWorkCacheRows = 131_072
 )
@@ -217,6 +219,8 @@ type Config struct {
 	StickyMotionTickVelocity bool `json:"sticky_motion_tick_velocity,omitempty"`
 	// StickyMotionTickVelocityLimit optionally raises shared Tick admission to 24 or 28 on wide V2 or V3 pages.
 	StickyMotionTickVelocityLimit int `json:"sticky_motion_tick_velocity_limit,omitempty"`
+	// StickyMotionTickVelocityCohorts admits up to 48 requests across disjoint pages.
+	StickyMotionTickVelocityCohorts bool `json:"sticky_motion_tick_velocity_cohorts,omitempty"`
 	// StickyMotionColdVelocityBatch batches guarded starts from stationary V2 records.
 	StickyMotionColdVelocityBatch bool `json:"sticky_motion_cold_velocity_batch,omitempty"`
 	// StickyMotionColdGuardRebase preserves proved bases of siblings after a confirmed cold start.
@@ -284,12 +288,20 @@ func (c Config) MotionBatchSize() int {
 	return c.DurableMotionBatchSize
 }
 
-// TickVelocityLimit returns the effective per-Tick admission limit in a valid configuration.
+// TickVelocityLimit returns the original admission and storage-cohort limit.
 func (c Config) TickVelocityLimit() int {
 	if c.StickyMotionTickVelocityLimit == 0 {
 		return DefaultTickVelocityLimit
 	}
 	return c.StickyMotionTickVelocityLimit
+}
+
+// TickVelocityAdmissionLimit returns the total requests a Tick can claim.
+func (c Config) TickVelocityAdmissionLimit() int {
+	if c.StickyMotionTickVelocityCohorts {
+		return CohortTickVelocityLimit
+	}
+	return c.TickVelocityLimit()
 }
 
 // ValidateGuardedInputEndpoints checks the explicit guard-only extension to a
@@ -515,6 +527,11 @@ func (c Config) Layout() (*partition.Fixed, error) {
 		}
 	default:
 		return nil, fmt.Errorf("sticky_motion_tick_velocity_limit must be %d or %d when set", WideTickVelocityLimit, ExtendedWideTickVelocityLimit)
+	}
+	if c.StickyMotionTickVelocityCohorts &&
+		(c.StickyMotionTickVelocityLimit != ExtendedWideTickVelocityLimit || !c.StickyMotionLargePageGuardBatch ||
+			!c.StickyMotionGuardedStopBatch || !c.StickyMotionColdVelocityBatch) {
+		return nil, errors.New("sticky_motion_tick_velocity_cohorts requires wide 28-input guarded motion with batching, stops and cold starts")
 	}
 	if c.StickyMotionColdVelocityBatch && (!c.StickyMotionTickVelocity || !c.StickyMotionPageWireV2) {
 		return nil, errors.New("sticky_motion_cold_velocity_batch requires sticky_motion_tick_velocity and sticky_motion_page_wire_v2")

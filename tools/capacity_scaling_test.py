@@ -49,6 +49,22 @@ class CapacityScalingTest(unittest.TestCase):
         self.assertNotIn(mmo["admin_token"], (mmo["secret"], mmo["client_token"], ""))
         self.assertNotIn("durable_setup_spawn_batch", capacity.mesh_config(2, "slg", settings))
 
+    def test_tick_velocity_cohorts_only_change_the_worker_admission_policy(self):
+        offer = ("--profiles", "mmo", "--workers", "8", "--mmo-motion-storage", "guarded-v2",
+                 "--mmo-wide-pages", "--mmo-large-page-guard-batch", "--mmo-guarded-stop-batch",
+                 "--mmo-cold-velocity-batch", "--mmo-tick-velocity-limit", "28")
+        control = self.plan(*offer)["mmo-20hz-8"]["argv"]
+        treatment = self.plan(*offer, "--mmo-tick-velocity-cohorts")["mmo-20hz-8"]["argv"]
+        flag = "--sticky-motion-tick-velocity-cohorts"
+        self.assertEqual(treatment.count(flag), 1)
+        self.assertEqual([item for item in treatment if item != flag], control)
+        settings = argparse.Namespace(world_size=4096, chunk_size=16, tick_hz=20, compare_motion_pages=True,
+                                      sticky_motion_tick_velocity_limit=28, sticky_motion_tick_velocity_cohorts=True)
+        config = capacity.mesh_config(8, "mmo", settings)
+        self.assertIs(config["sticky_motion_tick_velocity_cohorts"], True)
+        self.assertEqual(config["sticky_motion_tick_velocity_limit"], 28)
+        self.assertIs(capacity.motion_page_report(settings, config)["sticky_motion_tick_velocity_cohorts"], True)
+
     def test_million_mmo_supplier_snapshot_changes_only_the_transport_offer(self):
         offer = ("--profiles", "mmo", "slg", "--workers", "8", "--mmo-entities", "1000000",
                  "--mmo-movers", "10000", "--mmo-observers", "10000", "--mmo-work-cache-rows", "131072")

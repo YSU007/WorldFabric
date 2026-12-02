@@ -1,14 +1,60 @@
 package meshnode
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 
 	"distributed_world_engine/engine/foundation"
 	"distributed_world_engine/internal/authority"
 	"distributed_world_engine/internal/authoritykv"
 	"distributed_world_engine/protocol/mesh"
 )
+
+// Each cohort starts from a fresh read or the existing exact Stop witness.
+// Run them in sequence because disjoint pages still share this owner's roster stamp.
+func (n *Node) commitColdTickVelocityCohorts(ctx context.Context, records []authority.Record,
+	topologyRevision int64, claimed []*tickVelocityRequest, proof *authority.WorkTickTopology, writer *authority.MotionWriter,
+) ([]tickVelocityCommit, []*tickVelocityRequest, error) {
+	if !n.config.StickyMotionTickVelocityCohorts {
+		return n.commitColdTickVelocities(ctx, records, topologyRevision, claimed, proof, writer)
+	}
+	page := func(request *tickVelocityRequest) uint64 {
+		return authority.WideMotionPageGroup(request.input.Command.Target)
+	}
+	slices.SortStableFunc(claimed, func(a, b *tickVelocityRequest) int { return cmp.Compare(page(a), page(b)) })
+	var commits []tickVelocityCommit
+	var fallback []*tickVelocityRequest
+	for len(claimed) != 0 {
+		end := 0
+		for groups := 1; end < len(claimed); groups++ {
+			next := end + 1
+			for next < len(claimed) && page(claimed[next]) == page(claimed[end]) {
+				next++
+			}
+			if !authority.FitsWideColdVelocityCohort(next, groups) {
+				break
+			}
+			end = next
+		}
+		// Admission bounds each physical page before reserving its requests.
+		// An unexpected oversize must take the existing no-write path.
+		if end == 0 {
+			return commits, append(fallback, claimed...), nil
+		}
+		applied, released, err := n.commitColdTickVelocities(ctx, records, topologyRevision, claimed[:end], proof, writer)
+		commits = append(commits, applied...)
+		fallback = append(fallback, released...)
+		claimed = claimed[end:]
+		if err != nil {
+			// The failed cohort is already replied to by the attempt; only
+			// unattempted cohorts may use the scalar route.
+			return commits, append(fallback, claimed...), err
+		}
+	}
+	return commits, fallback, nil
+}
 
 func (n *Node) canStartColdVelocity(record authority.Record) bool {
 	return n.owns(record) && !record.Deleted && record.State.Velocity == (foundation.Vec2{}) &&

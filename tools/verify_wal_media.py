@@ -214,6 +214,7 @@ def worker_samples(capacity, start, end, cadence, worker_count, *, verify_handof
                     stats[worker][guard_metric] = guards
             for metric, fields in (('compact_guard_reuse', COMPACT_GUARD_REUSE_KINDS),
                                    ('motion_tick_velocity', MOTION_TICK_VELOCITY_OUTCOMES),
+                                   ('motion_tick_velocity_cohorts', ('published_above_28',)),
                                    ('compact_guard_rebase', ('rebased_rows',)),
                                    ('worker_tick_catchup', ('retained', 'skipped'))):
                 if any(metric in row for row in selected):

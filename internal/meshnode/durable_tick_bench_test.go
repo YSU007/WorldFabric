@@ -83,6 +83,11 @@ func newTickFixtureWithPageWire(tb testing.TB, kv authoritykv.Store, scoped, com
 
 func newTickFixtureWithPageWidth(tb testing.TB, kv authoritykv.Store, scoped, compact, pageGuards, pageV2, wide bool) *Node {
 	tb.Helper()
+	return newTickFixtureWithRoster(tb, kv, scoped, compact, pageGuards, pageV2, wide, false)
+}
+
+func newTickFixtureWithRoster(tb testing.TB, kv authoritykv.Store, scoped, compact, pageGuards, pageV2, wide, roster bool) *Node {
+	tb.Helper()
 	ctx := context.Background()
 	bounds := foundation.Bounds{
 		Min: foundation.Vec2{X: -1e6, Y: -1e6}, Max: foundation.Vec2{X: 1e6, Y: 1e6},
@@ -97,6 +102,8 @@ func newTickFixtureWithPageWidth(tb testing.TB, kv authoritykv.Store, scoped, co
 	world := "tick-fixture-" + namespace
 	layout := mesh.Topology{Bounds: bounds, Assignments: owner}
 	switch {
+	case roster:
+		store, err = authority.OpenStickyMotionPageGuardTopologyWideWithLosslessPages(ctx, kv, world, layout, nil)
 	case wide:
 		store, err = authority.OpenStickyMotionPageGuardTopologyV2Wide(ctx, kv, world, layout, nil)
 	case pageV2:

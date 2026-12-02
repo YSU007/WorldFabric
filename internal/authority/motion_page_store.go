@@ -74,7 +74,16 @@ func (s *motionPageStore) physicalRecordKey(key string) string {
 
 // pageGroup returns the immutable physical cohort for a nonzero entity ID.
 func (s *motionPageStore) pageGroup(id foundation.EntityID) uint64 {
-	return (uint64(id) - 1) / uint64(s.pageWidth)
+	return motionPageGroup(id, s.pageWidth)
+}
+
+// WideMotionPageGroup returns the physical cohort for a nonzero ID in wide mode.
+func WideMotionPageGroup(id foundation.EntityID) uint64 {
+	return motionPageGroup(id, WideMotionPageWidth)
+}
+
+func motionPageGroup(id foundation.EntityID, width int) uint64 {
+	return (uint64(id) - 1) / uint64(width)
 }
 
 func (s *motionPageStore) pageKey(node foundation.NodeID, id foundation.EntityID) string {

@@ -23,6 +23,7 @@ const (
 	tickVelocityBacklog  = 64
 	tickVelocityLimit    = mesh.DefaultTickVelocityLimit
 	maxTickVelocityLimit = mesh.ExtendedWideTickVelocityLimit
+	maxTickVelocityClaim = mesh.CohortTickVelocityLimit
 )
 
 type tickVelocityPhase uint8
@@ -75,6 +76,7 @@ type tickVelocityQueue struct {
 	unknown      atomic.Uint64
 	coldAttempts atomic.Uint64
 	coldInputs   atomic.Uint64
+	cohortTicks  atomic.Uint64
 }
 
 func newTickVelocityQueue(limit int) *tickVelocityQueue {
@@ -229,6 +231,10 @@ func (q *tickVelocityQueue) claimForTick(candidates []authority.Record, accepts,
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	remaining := q.pending[:0]
+	var pageClaims map[uint64]int
+	if q.limit > maxTickVelocityLimit {
+		pageClaims = make(map[uint64]int)
+	}
 	for _, request := range q.pending {
 		if err := request.ctx.Err(); err != nil {
 			request.phase = tickVelocityFinished
@@ -239,6 +245,14 @@ func (q *tickVelocityQueue) claimForTick(candidates []authority.Record, accepts,
 		if q.active[id] != nil || len(moving)+len(cold)+len(fallback) >= q.limit {
 			remaining = append(remaining, request)
 			continue
+		}
+		if pageClaims != nil {
+			page := authority.WideMotionPageGroup(id)
+			if pageClaims[page] == maxTickVelocityLimit {
+				remaining = append(remaining, request)
+				continue
+			}
+			pageClaims[page]++
 		}
 		q.active[id] = request
 		if index, found := findTickVelocityCandidate(candidates, id); found && request.input.Command.Vector != (foundation.Vec2{}) {
@@ -333,6 +347,9 @@ func (q *tickVelocityQueue) close() {
 
 func (q *tickVelocityQueue) writeMetrics(out io.Writer) {
 	fmt.Fprintf(out, "# HELP dwe_world_motion_tick_velocity_limit Maximum guarded requests admitted from the shared queue per Tick.\n# TYPE dwe_world_motion_tick_velocity_limit gauge\ndwe_world_motion_tick_velocity_limit %d\n", q.limit)
+	if q.limit > maxTickVelocityLimit {
+		fmt.Fprintf(out, "# HELP dwe_world_motion_tick_velocity_cohort_ticks_total Published Ticks acknowledging more than the original 28 inputs.\n# TYPE dwe_world_motion_tick_velocity_cohort_ticks_total counter\ndwe_world_motion_tick_velocity_cohort_ticks_total %d\n", q.cohortTicks.Load())
+	}
 	fmt.Fprintf(out, "# HELP dwe_world_motion_tick_velocity_wait_fallback_total Guarded velocity requests that took the scalar path at their queue deadline.\n# TYPE dwe_world_motion_tick_velocity_wait_fallback_total counter\ndwe_world_motion_tick_velocity_wait_fallback_total %d\n",
 		q.waitFallback.Load())
 	const name = "dwe_world_motion_tick_velocity_total"
@@ -359,6 +376,9 @@ func (n *Node) completeTickVelocities(commits []tickVelocityCommit, err error) {
 	}
 	for _, commit := range commits {
 		n.tickVelocity.complete(commit.request, commit.owner, err)
+	}
+	if err == nil && len(commits) > maxTickVelocityLimit {
+		n.tickVelocity.cohortTicks.Add(1)
 	}
 }
 

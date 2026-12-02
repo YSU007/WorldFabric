@@ -818,6 +818,19 @@ func TestStickyMotionPagesConfigModes(t *testing.T) {
 			t.Fatalf("unsupported explicit admission limit %d was accepted", limit)
 		}
 	}
+	cohorts := wide
+	cohorts.StickyMotionTickVelocity = true
+	cohorts.StickyMotionTickVelocityLimit = ExtendedWideTickVelocityLimit
+	cohorts.StickyMotionTickVelocityCohorts = true
+	if _, err := cohorts.Layout(); err == nil {
+		t.Fatal("cohort admission accepted without guarded stops and cold starts")
+	}
+	cohorts.StickyMotionGuardedStopBatch = true
+	cohorts.StickyMotionColdVelocityBatch = true
+	if _, err := cohorts.Layout(); err != nil || cohorts.TickVelocityLimit() != ExtendedWideTickVelocityLimit ||
+		cohorts.TickVelocityAdmissionLimit() != CohortTickVelocityLimit {
+		t.Fatalf("cohort admission did not retain the original guard limit: %v", err)
+	}
 	stamped := large
 	stamped.StickyMotionRosterStamp = true
 	if _, err := stamped.Layout(); err == nil {

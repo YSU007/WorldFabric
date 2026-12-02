@@ -109,6 +109,8 @@ def make_plan(args, wal):
         first.append("--sticky-motion-sampled-page-guard-budget")
     if args.mmo_tick_velocity_limit:
         first.extend(("--sticky-motion-tick-velocity-limit", str(args.mmo_tick_velocity_limit)))
+    if args.mmo_tick_velocity_cohorts:
+        first.append("--sticky-motion-tick-velocity-cohorts")
     if args.mmo_guarded_stop_batch:
         first.append("--sticky-motion-guarded-stop-batch")
     if args.mmo_guarded_overlay_prune:
@@ -318,6 +320,7 @@ def verify_arm(root, name, arm, build, verify, schedules):
                "sticky_motion_pages", "sticky_motion_base_hints", "sticky_motion_page_guards",
                "sticky_motion_page_wire_v2", "sticky_motion_guard_reuse", "sticky_motion_guarded_route_hint",
                "sticky_motion_tick_velocity", "sticky_motion_guard_reuse_rebase", "sticky_motion_large_page_guard_batch",
+               "sticky_motion_tick_velocity_cohorts",
                "durable_sparse_projection", "sticky_motion_wide_pages", "sticky_motion_sampled_page_guard_budget",
                "sticky_motion_scalar_cold_inventory",
                "sticky_motion_roster_stamp", "sticky_motion_roster_watch_floor", "sticky_motion_sharded_cold_roster",
@@ -434,7 +437,9 @@ def verify_arm(root, name, arm, build, verify, schedules):
               "--sticky-motion-guarded-velocity-plan-reuse":
                   ('dwe_world_motion_page_guard_opt_enabled{optimization="velocity_plan_reuse"}', 1)}
     runtime_checks = [gauge for flag, gauge in gauges.items() if flag in argv]
-    if "--sticky-motion-tick-velocity-limit" in argv:
+    if "--sticky-motion-tick-velocity-cohorts" in argv:
+        runtime_checks.append(("dwe_world_motion_tick_velocity_limit", 48))
+    elif "--sticky-motion-tick-velocity-limit" in argv:
         runtime_checks.append(("dwe_world_motion_tick_velocity_limit", chosen("--sticky-motion-tick-velocity-limit")))
     if runtime_checks:
         for worker in range(workers):
@@ -519,6 +524,7 @@ def offer_arguments(parser):
     parser.add_argument("--mmo-guarded-stop-batch", action="store_true")
     parser.add_argument("--mmo-guarded-overlay-prune", action="store_true")
     parser.add_argument("--mmo-tick-velocity-limit", type=int, choices=(0, 24, 28), default=0)
+    parser.add_argument("--mmo-tick-velocity-cohorts", action="store_true")
     parser.add_argument("--mmo-guarded-velocity-precheck", action="store_true")
     parser.add_argument("--mmo-guarded-velocity-plan-reuse", action="store_true")
     parser.add_argument("--mmo-cold-velocity-batch", action="store_true")
@@ -578,6 +584,10 @@ def main():
         parser.error("--mmo-leader-write requires an MMO arm")
     if args.mmo_tick_velocity_limit and not args.mmo_wide_pages:
         parser.error("--mmo-tick-velocity-limit requires --mmo-wide-pages")
+    if args.mmo_tick_velocity_cohorts and ("mmo" not in args.profiles or args.mmo_tick_velocity_limit != 28 or
+                                            not args.mmo_guarded_stop_batch or
+                                            not args.mmo_cold_velocity_batch or args.mmo_motion_storage != "guarded-v2"):
+        parser.error("--mmo-tick-velocity-cohorts requires wide guarded-v2 with 28-input, stop and cold velocity batches")
     if (args.mmo_guarded_stop_batch or args.mmo_guarded_velocity_precheck) and not args.mmo_large_page_guard_batch:
         parser.error("guarded stops and velocity precheck require --mmo-large-page-guard-batch")
     if args.mmo_guarded_overlay_prune and (args.mmo_motion_storage != "guarded-v2" or "mmo" not in args.profiles):

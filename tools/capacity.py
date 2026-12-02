@@ -220,6 +220,10 @@ def validate_motion_page_arguments(args):
     if velocity_limit and (velocity_limit not in (24, 28) or not tick_velocity
                            or not getattr(args, "sticky_motion_wide_pages", False)):
         raise ValueError("--sticky-motion-tick-velocity-limit 24 or 28 requires wide guarded V2 and --sticky-motion-tick-velocity")
+    if getattr(args, "sticky_motion_tick_velocity_cohorts", False) and (
+            velocity_limit != 28 or not all(getattr(args, key, False) for key in (
+                "sticky_motion_large_page_guard_batch", "sticky_motion_guarded_stop_batch", "sticky_motion_cold_velocity_batch"))):
+        raise ValueError("--sticky-motion-tick-velocity-cohorts requires the wide 28-input guarded stop and cold batches")
     if getattr(args, "sticky_motion_guarded_velocity_precheck", False) and not tick_velocity:
         raise ValueError("--sticky-motion-guarded-velocity-precheck requires --sticky-motion-tick-velocity")
     if getattr(args, "sticky_motion_compact_velocity_receipts", False) and not (
@@ -286,7 +290,7 @@ def motion_page_report(args, settings):
                    "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune", "sticky_motion_guarded_velocity_precheck",
                    "sticky_motion_guarded_velocity_plan_reuse",
                    "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp", "sticky_motion_cold_guard_rebase",
-                   "sticky_motion_sharded_cold_roster"):
+                   "sticky_motion_sharded_cold_roster", "sticky_motion_tick_velocity_cohorts"):
         if settings.get(policy):
             report[policy] = True
     if TICK_VELOCITY_WAIT_FIELD in settings:
@@ -346,7 +350,7 @@ def mesh_config(count, scenario, args):
                        "sticky_motion_guarded_stop_batch", "sticky_motion_guarded_overlay_prune", "sticky_motion_guarded_velocity_precheck",
                        "sticky_motion_guarded_velocity_plan_reuse",
                        "sticky_motion_roster_watch_floor", "sticky_motion_ack_roster_stamp", "sticky_motion_cold_guard_rebase",
-                       "sticky_motion_sharded_cold_roster"):
+                       "sticky_motion_sharded_cold_roster", "sticky_motion_tick_velocity_cohorts"):
             if getattr(args, policy, False):
                 config[policy] = True
         wait_ns = tick_velocity_max_wait_ns(getattr(args, "sticky_motion_tick_velocity", False),
@@ -834,6 +838,8 @@ def main():
     add_tick_velocity_wait_argument(parser)
     parser.add_argument("--sticky-motion-tick-velocity-limit", type=int, choices=(0, 24, 28), default=0,
                         help="admit 24 or 28 queued inputs per Worker Tick in the wide guarded treatment")
+    parser.add_argument("--sticky-motion-tick-velocity-cohorts", action="store_true",
+                        help="admit up to 48 inputs across distinct physical cohorts with the same transaction budgets")
     parser.add_argument("--sticky-motion-guarded-route-hint", action="store_true",
                         help="refresh trusted guarded velocity routes from acknowledged replies")
     parser.add_argument("--sticky-motion-base-hints", action="store_true",

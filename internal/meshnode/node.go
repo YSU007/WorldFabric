@@ -272,7 +272,7 @@ func NewWithAuthorityClientTLS(ctx context.Context, config mesh.Config, id found
 		cache:            meshreplica.NewCache(config.CacheLimit, config.CacheMaxAge),
 	}
 	if config.StickyMotionTickVelocity {
-		node.tickVelocity = newTickVelocityQueue(config.TickVelocityLimit())
+		node.tickVelocity = newTickVelocityQueue(config.TickVelocityAdmissionLimit())
 	}
 	if config.BoundaryGhostMargin != 0 {
 		node.boundaryGhosts = newBoundaryGhosts(config.CacheMaxAge, node.enqueueSupplierRelease)

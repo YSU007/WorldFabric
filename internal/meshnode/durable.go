@@ -542,14 +542,14 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 			return
 		}
 		if n.config.StickyMotionLargePageGuardBatch {
-			var inputBuffer [maxTickVelocityLimit]authority.MotionVelocityInput
+			var inputBuffer [maxTickVelocityClaim]authority.MotionVelocityInput
 			inputs := inputBuffer[:len(claimedVelocities)]
 			for i, request := range claimedVelocities {
 				inputs[i] = request.motionInput()
 			}
 			count = writer.FittingV2PageGuardedBatch(pending[:count], inputs, now, step)
 		}
-		var batchInputs [maxTickVelocityLimit]*tickVelocityRequest
+		var batchInputs [maxTickVelocityClaim]*tickVelocityRequest
 		selected := batchInputs[:0]
 		remaining := claimedVelocities[:0]
 		for _, request := range claimedVelocities {
@@ -672,7 +672,7 @@ func (n *Node) sampleAndMove(ctx context.Context, pass tickPass, scratch *author
 		if failures != nil && n.config.StickyMotionColdStopProof {
 			coldWriter = nil
 		}
-		commits, fallback, err := n.commitColdTickVelocities(motionCtx, records, top.revision, coldVelocities, inventory.topology, coldWriter)
+		commits, fallback, err := n.commitColdTickVelocityCohorts(motionCtx, records, top.revision, coldVelocities, inventory.topology, coldWriter)
 		coldSlotsUnchanged = coldSlotsUnchanged && len(commits) == 0 && err == nil
 		velocityCommits = append(velocityCommits, commits...)
 		fallbackVelocities = append(fallbackVelocities, fallback...)

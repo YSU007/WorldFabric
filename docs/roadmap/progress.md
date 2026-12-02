@@ -3313,3 +3313,16 @@
 | Known Limitations | 百万实体冷启动暂缺严格通过样本。 |
 | Risks | 多宿主路径的事务延迟及稳态节拍仍需实际测量。 |
 | Next Phase | 验证同一百万供给在原生双宿主及已建立 AOI 下的节拍。 |
+
+### Phase 9 · 运动分类和双机取证
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 运动分类跳过已有静止证明的槽位，macOS 压测工具增加原生子进程采样。 |
+| Code Changes | 工作样本提供按序的候选区间。资源采样在 `ps` 缺失或无法执行时读取已启动子进程的累计 CPU 与 RSS。 |
+| Architecture Decisions | 冷实体起步仍查完整样本，权威写入及恢复走原围栏。原生采样按来源标记。 |
+| Test Results | 全库短测试、静态检查、定向竞态及 387 项 Python 测试通过。 |
+| Benchmark Results | 125,000 条记录的候选遍历中位数为 103.922 µs 与 8.417 µs。已用两种方式验证。 [局部微基准](../benchmark/phase-9-stamped-cold-reuse.md#运动候选遍历) |
+| Known Limitations | 双机百万组有一次在正式启动信号后因沙箱采样失败而中断。没有正式评分。 [取证](../benchmark/phase-9-native-split-million.md#取证中断) |
+| Risks | 整 Tick 的影响取决于冷库存可复用比例及权威存储耗时。 |
+| Next Phase | 用采样预检和原容量门槛完成双宿主复测。 |

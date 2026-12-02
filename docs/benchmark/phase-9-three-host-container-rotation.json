@@ -1,0 +1,267 @@
+{
+  "schema": 1,
+  "scope": "application_container_group_outage_on_three_hosts",
+  "declared_physical_hosts": 3,
+  "physical_power_or_link_isolation_verified": false,
+  "verified_scope": "original_application_endpoint_outage",
+  "rounds": {
+    "a": {
+      "observer_host": "c",
+      "original_voters_before": 3,
+      "original_voters_during": 2,
+      "observer_a_to_b_route": null,
+      "original_voter_set_preserved": true,
+      "verified_cell_count": 3,
+      "unreachable_gateway_count": 1,
+      "unreachable_voter_count": 1,
+      "unreachable_worker_count": 2,
+      "timings": {
+        "fresh_view_from_permit_ns": 8479799125,
+        "fresh_input_from_permit_ns": 8790608678,
+        "client_recovery_upper_bound_ns": 8790608678,
+        "observed_view_gap_ns": 8135734609
+      },
+      "recovery_timeout_ns": 30000000000,
+      "allowed_client_recovery_ms": null,
+      "receipt_counts": {
+        "old_inputs_original_session_retained": 2,
+        "new_input_original_session_committed": 1,
+        "original_session_replay_unchanged": true,
+        "lost_gateway_inputs_retained": 2,
+        "lost_gateway_reads_before": 6,
+        "lost_gateway_reads_after": 4,
+        "pre_outage_paths": 4,
+        "pre_outage_receipt_reads": 24,
+        "post_outage_sessions": 4,
+        "post_outage_receipt_reads": 16
+      },
+      "action": {
+        "supplemental_closed_ports": 8,
+        "publication_stopped": false
+      },
+      "raw_artifact_sha256": {
+        "host-loss.json": "3d3f9a15c2eb2478fef9f25d8f01bb37a2f008df4fd06ecaa15a7065bf5e8626",
+        "quorum-before.json": "1b9adbdca8f2ecefa8963431c1d2b4fccba3b4d0734894d798b7a7ed55cd028e",
+        "quorum-armed.json": "81155bbb7d3ad534e7ef7dc97e9fac95ba75ee358b197e4226b3ddb9ea347259",
+        "quorum-after.json": "09c1e8ccd282970a093b26a23b72e1e20c2b9809ddcfbf452842f7504b9b036f",
+        "quorum-final.json": "d394f4b0e7a8d69214c0669e63c668c782ebd20235a2e93b10efab63bffd70ba",
+        "gateway-fault/recovery.json": "de93c2a661e5c2c06f2ef3c27d07114f1a139af64c2e70dddc10634009b82f9a",
+        "gateway-fault/armed.json": "929fe5d4766c3ee5b88e1b5767c9cdf0f23e58bf1c4e488d84b5bc0e74e3269b",
+        "gateway-fault/fault-permit.json": "703f9c079f617ab38eee71dcfdb1cf5e77efc4789139129b6bc7483a8132088a",
+        "gateway-fault/fault-request": "52eab9d2547f8f2a458aedf703edc144acf18c13557958d7fde210f30c8fa162",
+        "gateway-fault/fault-applied": "52eab9d2547f8f2a458aedf703edc144acf18c13557958d7fde210f30c8fa162",
+        "gateway-fault/client-probes.jsonl": "a9b12248e4041ef1c104b3f64608dd609251e6d215fde29db605fa3a1aeb68b8"
+      },
+      "fixture_artifact_sha256": {
+        "topology.json": "2d1943d21959d76a0a38ff4f2435b25e34a7764a5fc45a9bae6e9098ebd11890",
+        "plan.json": "87d087bf92faff3f532d27cc477b0ace4493f727465842b0baa3aab7f8a50bd1",
+        "compose-manifest.json": "d8dc0a8a79ac6e82d4d5d61d8adcd450fcdaa9cbb911c485e0aaa8a5d7871fa9",
+        "local-fault-actions.json": "9807323a6f29c4497118f42a8b5bc1be9ed2e4302200fc317ebffbe86149c0c6",
+        "local-observer-terminal.json": "592393d100a0fe4d053bab38ad888ffb24196f64eefa69aa83d78f9352e4ea37",
+        "audit/mesh.json": "6905212b16f76efacede7826f8378d1abb275e144ec72fe304828ff185ef3ac0"
+      }
+    },
+    "b": {
+      "observer_host": "c",
+      "original_voters_before": 3,
+      "original_voters_during": 2,
+      "observer_a_to_b_route": null,
+      "original_voter_set_preserved": true,
+      "verified_cell_count": 3,
+      "unreachable_gateway_count": 1,
+      "unreachable_voter_count": 1,
+      "unreachable_worker_count": 2,
+      "timings": {
+        "fresh_view_from_permit_ns": 17842549537,
+        "fresh_input_from_permit_ns": 18000315461,
+        "client_recovery_upper_bound_ns": 18000315461,
+        "observed_view_gap_ns": 13771219529
+      },
+      "recovery_timeout_ns": 30000000000,
+      "allowed_client_recovery_ms": null,
+      "receipt_counts": {
+        "old_inputs_original_session_retained": 2,
+        "new_input_original_session_committed": 1,
+        "original_session_replay_unchanged": true,
+        "lost_gateway_inputs_retained": 2,
+        "lost_gateway_reads_before": 6,
+        "lost_gateway_reads_after": 4,
+        "pre_outage_paths": 4,
+        "pre_outage_receipt_reads": 24,
+        "post_outage_sessions": 4,
+        "post_outage_receipt_reads": 16
+      },
+      "action": {
+        "supplemental_closed_ports": 8,
+        "publication_stopped": true
+      },
+      "raw_artifact_sha256": {
+        "host-loss.json": "27ed472bf15a8c16ceaef7c6e2e958374e6690ca16e22644b884c3e89d0a35a9",
+        "quorum-before.json": "1566d9ae609acd4d65fa22e984da0eefe2118dae3de0d65b83fae2104b2b9daa",
+        "quorum-armed.json": "759d4f2573669f4c23417e72e17b7663dd0667471dd2125220d5f4e458a62342",
+        "quorum-after.json": "637f1149c86ea82ec399913c8a583ed96516f5fb7cbbf80f21298d946481b6fd",
+        "quorum-final.json": "ed6935d6e90a3c7beb772cc28d0ddb1f16519953e0dc27b4f8a038fb4b215bbe",
+        "gateway-fault/recovery.json": "848776c87dc98a146b0d2409b3c5a32e0a4dbfa5bdf08d3bae810377e5cd0914",
+        "gateway-fault/armed.json": "d24e5ee2922c88fb279af84977d66cc0c56b32d6685fb7e107b67214892dbfa1",
+        "gateway-fault/fault-permit.json": "283893ae0f3e0b07f7b97b4c27f86ef83157a26125c939c1dfe633f98eeedbf1",
+        "gateway-fault/fault-request": "12d398c773604af473036faae9fe00674806f99616359dae45182324131b369f",
+        "gateway-fault/fault-applied": "12d398c773604af473036faae9fe00674806f99616359dae45182324131b369f",
+        "gateway-fault/client-probes.jsonl": "ab8eb1a138be74e6eba0de36ca112e71efdc45e269b92b6f902faf1cdca410cc"
+      },
+      "fixture_artifact_sha256": {
+        "topology.json": "877b54e8e18daf665b992831907aec7c124ecc5c8ace891c8708bce886138529",
+        "plan.json": "5260f06c5e4d5b622eb26c3e2aa2ba91ce9aaa994895a45943a3f1dbc9fe29a4",
+        "compose-manifest.json": "f8c7e1a0a04693d26297931d5ddf5db938cdbc604eecddbb39f169729d65c6e1",
+        "local-fault-actions.json": "6c35c1fc891ff6eaa0726aabda7b28fd9e4a6dc54774ba78c6da48242b73bd39",
+        "local-observer-terminal.json": "2ec1585b73ff0c91197db4150e7e80cd412bfefc84dcd0d969890c5f3c369918",
+        "audit/mesh.json": "3845d1f733173a0f287ac7538ce47c77292e57170d45c1b4cbc09ce4fa4bf619"
+      }
+    },
+    "c": {
+      "observer_host": "a",
+      "original_voters_before": 3,
+      "original_voters_during": 2,
+      "observer_a_to_b_route": "mac_local_tls_adapter",
+      "original_voter_set_preserved": true,
+      "verified_cell_count": 3,
+      "unreachable_gateway_count": 1,
+      "unreachable_voter_count": 1,
+      "unreachable_worker_count": 2,
+      "timings": {
+        "fresh_view_from_permit_ns": 11054711452,
+        "fresh_input_from_permit_ns": 11080147496,
+        "client_recovery_upper_bound_ns": 11080147496,
+        "observed_view_gap_ns": 9294042384
+      },
+      "recovery_timeout_ns": 30000000000,
+      "allowed_client_recovery_ms": null,
+      "receipt_counts": {
+        "old_inputs_original_session_retained": 2,
+        "new_input_original_session_committed": 1,
+        "original_session_replay_unchanged": true,
+        "lost_gateway_inputs_retained": 2,
+        "lost_gateway_reads_before": 6,
+        "lost_gateway_reads_after": 4,
+        "pre_outage_paths": 4,
+        "pre_outage_receipt_reads": 24,
+        "post_outage_sessions": 4,
+        "post_outage_receipt_reads": 16
+      },
+      "action": {
+        "supplemental_closed_ports": 8,
+        "test_port_inbound_block_removed": true,
+        "management_ssh_remained_reachable": true
+      },
+      "raw_artifact_sha256": {
+        "host-loss.json": "36b186ee18bd4294b9037824fb2bfcedb0adaf3c64c36397963f26d42418c25c",
+        "quorum-before.json": "d72e89d3b0fdc80c790d23161811836d76cce7958482cb9125f17975f4c95b56",
+        "quorum-armed.json": "65d0d2bb649d3595ffeb235a293bed61d65c560bbf1d6fc08f28b29d3caca3bd",
+        "quorum-after.json": "bfc903533192fb7f65332dbaf4daa1331001c455b075b388b8c6aa695a58c6c7",
+        "quorum-final.json": "b53c2c16ab6dec7053e1bcf41b0292c64bdd8a4df90b60c99f9f81ec680563b0",
+        "gateway-fault/recovery.json": "d2c23c08b72f6e1c4f90682a5216da09782f0bde8e8ddb22b359672ea8a83daf",
+        "gateway-fault/armed.json": "cf3c9a8a1b1f46d25570381204585748a9193e93c69a4b5c80fb74026472462c",
+        "gateway-fault/fault-permit.json": "da7352b98b6789e91f0a220c68c88157ce96bb5ea4ba501d8b11f9f67d379635",
+        "gateway-fault/fault-request": "18ad5d6357e6e344d2db0de8d3a2ea14a83420fa5f5f9e31290b7f877704f784",
+        "gateway-fault/fault-applied": "18ad5d6357e6e344d2db0de8d3a2ea14a83420fa5f5f9e31290b7f877704f784",
+        "gateway-fault/client-probes.jsonl": "61948eaf6bd8e10affb53ddb973c5e5804a70e42039ef23b0da6d4fd0bc428ae"
+      },
+      "fixture_artifact_sha256": {
+        "topology.json": "d4566295a70056530723a579d9d82d0437074c897bcf94f3ba17007d37476821",
+        "plan.json": "b600ec67245c566004650c07c00e8a2817fee45f7d3fe1d7462725f20fde7edd",
+        "compose-manifest.json": "9daf49a051e39bb45762c2d709e86d5199a50fa9a9219941c74105ae27fda772",
+        "fault-action.json": "db95ac56e611c5c7f070639ea28dd4398ce6141759d80d72c535b1d227234f0d",
+        "fault-publication.log": "959f30ad5ea5dee49482b89d83ebc0fabef6f1e9def18947341fa6501c041b65",
+        "recovery-publication.log": "4cea5d8330372835d4d6b35eed51f6ae99e5aef9f1ba6f1c0a4f287f56af2289",
+        "fault-docker.log": "fc1514677c1c07261de513cdab748cb10e35d86a2dc6c80f581d879b6e9dce0e",
+        "audit/mesh.json": "d72b1ddc6721cd767c6f21040d3ba53a0741bb35ed54d5dd6e1278bbb64ff3cb"
+      }
+    }
+  },
+  "failed_prior_c_attempts": [
+    {
+      "status": "failed",
+      "target_host": "c",
+      "reason": "original_session_recovery_timeout",
+      "source_transport_loss_observed": false,
+      "raw_artifact_sha256": {
+        "host-loss.json": "f9ca2a2206f52c65618c292686279f7116bde1d6a9e12b4b8eebc4dad8c74629",
+        "gateway-fault/recovery.json": "db7b7e973b0a0e344344985b073b72365129eacebf014be52900782105d263e3",
+        "gateway-fault/client-probes.jsonl": "c036e33eede62ae645bf3c1dec4631f16ad7c7f5c8f94fd4dc988e87f1a165c9",
+        "gateway-fault/fault-permit.json": "31290a8dcbba4d3ccf3b4c4e99f0ffce16a322fdb87d3ad5d2ad491de0865cd1"
+      }
+    },
+    {
+      "status": "failed",
+      "target_host": "c",
+      "reason": "original_session_recovery_timeout",
+      "source_transport_loss_observed": true,
+      "raw_artifact_sha256": {
+        "host-loss.json": "0d4e0c4a5d763b805ce8c0ab6c96c553b471f30d942a05d17476552efc086466",
+        "gateway-fault/recovery.json": "e3117925cf3c63431e99af1f8ea840f20c5db34daab3829c8f76efb8fe55f1be",
+        "gateway-fault/client-probes.jsonl": "454affecd8d992100d39d20c373a1ee473ec82bcee377adc5e3babd607963cf5",
+        "gateway-fault/fault-permit.json": "b430ea08cc39c14346162f9a65c815aef161e86b3b7bc2e6d9896c028ab1f95d"
+      }
+    }
+  ],
+  "setup_rejections": [
+    {
+      "status": "rejected_before_permit",
+      "target_host": "c",
+      "reason": "fixture_private_file_permissions",
+      "sha256": {
+        "preflight-mode-rejected/collect.log": "47ce1dce2ce4e22c626ac23a99f90f6861f286efb08926acf1ab1d6ed2c09e02"
+      }
+    }
+  ],
+  "staged_go_binaries": {
+    "source_revision_from_build_stamps": "5d44bda434ef08167e7bdedc3bec232d1b8ca182",
+    "platforms": {
+      "linux_amd64": {
+        "gatewayd": {
+          "sha256": "8107ccc109de88e699a912f7b5a26e762e966f9732ab00b4ab26514a8a32dc87",
+          "go_version": "go1.27.1",
+          "vcs_modified": true
+        },
+        "worldctl": {
+          "sha256": "08646ec875cf61040a57bde4e0b06994131a7d3437e0a9714240aa09b77f362c",
+          "go_version": "go1.27.1",
+          "vcs_modified": true
+        },
+        "worldd": {
+          "sha256": "dd7955a563cac57788de86133add3e3f18509a5e393501a96924a237e7ff4c98",
+          "go_version": "go1.27.1",
+          "vcs_modified": true
+        }
+      },
+      "linux_arm64": {
+        "gatewayd": {
+          "sha256": "224e7d3d3ffdf0bfd56638044cf1e49ec3cb8d646d1496031c2fcd3fe876c95a",
+          "go_version": "go1.27.1",
+          "vcs_modified": false
+        },
+        "worldctl": {
+          "sha256": "7b8a8e2c55e6094e85a64bc94c6b7228b1bacb2297043c6d86d7b3175bf4af52",
+          "go_version": "go1.27.1",
+          "vcs_modified": false
+        },
+        "worldd": {
+          "sha256": "a9d44168295748f45ad186c1d407ee4ad0df1af562c04f0a330ab8c09cc4cf64",
+          "go_version": "go1.27.1",
+          "vcs_modified": false
+        }
+      },
+      "darwin_arm64": {
+        "bot": {
+          "sha256": "b573a20341bef2a62ff142f2599930aac6fd12cf09abdbf0f835e1e2202d2d3d",
+          "go_version": "go1.27.1",
+          "vcs_modified": true
+        },
+        "worldctl": {
+          "sha256": "8a37eca510eb163756be32e9437761da52271b422b0175204a8759e41affb34c",
+          "go_version": "go1.27.1",
+          "vcs_modified": true
+        }
+      }
+    }
+  }
+}

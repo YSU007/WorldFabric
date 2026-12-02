@@ -3256,3 +3256,17 @@
 | Known Limitations | 两台物理宿主在试验中持续运行，采用单会话故障工况。 |
 | Risks | Mac 失联会同时失去两票。 |
 | Next Phase | 在第三个独立物理投票故障域可用后做逐台整机退出验收。 |
+
+
+### Phase 9 · 三台物理主机上的应用容器组轮换停机
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 验证三台物理宿主部署下的应用容器组停机和原多数派持续写入。 |
+| Code Changes | 增加离线复核和脱敏归档工具，保留失败轮次和原始文件摘要。 |
+| Architecture Decisions | 原三票同步持久化，故障时由同一集群的两个存活成员读回原回执。每个 Cell 的备用 Worker 部署在不同于主 Worker 的宿主。 |
+| Test Results | A、B、C 三轮均验证目标应用端口关闭、同一 Gateway 会话恢复、旧回执不变和两份幸存入口的全 Cell 新写入。 |
+| Benchmark Results | 记录原会话恢复上界和各轮证据。 [实测与复现](../benchmark/phase-9-three-host-container-rotation.md) |
+| Known Limitations | 试验故障范围是应用容器及其测试发布端口。 |
+| Risks | 物理宿主和全部外部网络链路的真实退出仍须独立取证。 |
+| Next Phase | 在已授权的隔离环境按设施签名要求完成逐宿主物理故障验收。 |

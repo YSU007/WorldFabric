@@ -3204,3 +3204,16 @@
 | Known Limitations | 同一构建也提高了检查点批次并发上限。三票共享一个物理宿主。 |
 | Risks | 源 Worker 故障轮仍可中断，现有两轮不足以确定各优化对尾延迟的影响。 |
 | Next Phase | 延续原负载及判定门槛复测恢复路径。待第三个独立投票故障域可用后，进行物理宿主轮换退出验收。 |
+
+### Phase 9 · Windows H 盘守卫输入直连备援验收
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 完成 25,000 实体、600 秒、先硬停 Leader 再硬停源 Worker 的 H 盘固定 VHDX 对照。 |
+| Code Changes | 固定供给 Bot 可使用独立备援地址，报告符合目标实体、地址、节点、Epoch 和实例校验的直连权威响应。 |
+| Architecture Decisions | Gateway 保留原普通入口，备援列表限于守卫输入。三名原投票成员继续同步持久化，固定供给采用原门槛。 |
+| Test Results | Python 与 Ruby 两种方式核对直连权威响应、原会话回执、3,104 实体接管、旧 Fence、定时器单次结算及环境回滚。 |
+| Benchmark Results | 直连备援确认 6,747 次。七个未停机 Worker 最低 19.366667 Hz。完成 119/120 轮，118 次逻辑错误，严格容量未通过。 [实测与复现](../benchmark/phase-9-recovery-25k-soak.md#windows-h-盘守卫输入直连备援复测) |
+| Known Limitations | 当前对照各一轮，原投票成员共享物理宿主。 |
+| Risks | 源 Worker 故障轮仍有输入及观察缺口。 |
+| Next Phase | 独立验证存储可达的旧权威在提前接管期间会被围栏拒写。第三个独立投票故障域可用后再验收真实物理宿主退出。 |

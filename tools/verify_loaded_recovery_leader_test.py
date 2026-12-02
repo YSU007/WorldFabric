@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
+from loaded_recovery_modes import STICKY_10K_MODE, STICKY_25K_SOAK_MODE
 from verify_loaded_recovery import verify_leader_fault, verify_placement_command
 
 
@@ -57,7 +58,7 @@ class LeaderFirstRecoveryEvidenceTests(unittest.TestCase):
         (self.directory / 'etcd-layout.json').write_text(json.dumps(layout))
         self.membership = {'cluster_id': format(CLUSTER, 'x'),
                            'voters': {name: {'id': format(member, 'x')} for name, member in zip(NAMES, VOTERS)}}
-        self.operator = {'source': 'source', 'successor': 'standby', 'unaffected_workers': ['other'],
+        self.operator = {'mode': STICKY_10K_MODE, 'source': 'source', 'successor': 'standby', 'unaffected_workers': ['other'],
                          'bot_pid': 123, 'source_pid': 456, 'clock_before': {'monotonic_ns': SECOND}}
         self.timing = {'fault_started_ns': 50 * SECOND, 'offset_samples_ns': [OFFSET, OFFSET + 25_000]}
         self.bot = [OFFSET + 10 * SECOND, OFFSET + 130 * SECOND]
@@ -135,6 +136,31 @@ class LeaderFirstRecoveryEvidenceTests(unittest.TestCase):
         self.scrapes.extend([tick('second', 33 * SECOND, 34 * SECOND, 100, 5, 130),
                              tick('second', 47 * SECOND, 48 * SECOND, 101, 6, 160)])
         with self.assertRaisesRegex(ValueError, 'no unaffected Worker acknowledges motion and successful ticks'):
+            self.verify()
+
+    def test_soak_requires_each_fault_inside_its_scheduled_slot(self):
+        self.operator['mode'] = STICKY_25K_SOAK_MODE
+        self.bot[1] = OFFSET + 610 * SECOND
+        with self.assertRaisesRegex(ValueError, 'loaded schedule'):
+            self.verify()
+
+        self.fault.update(fault_started_monotonic_ns=250 * SECOND, fault_completed_monotonic_ns=251 * SECOND,
+                          recovered_monotonic_ns=252 * SECOND, fault_wall_unix_ns=OFFSET + 251 * SECOND)
+        self.timing['fault_started_ns'] = 370 * SECOND
+        self.scrapes = [tick('other', 253 * SECOND, 254 * SECOND, 100, 1, 130),
+                        tick('other', 367 * SECOND, 368 * SECOND, 120, 4, 160)]
+        proof = self.verify()
+        self.assertEqual(proof['progress_before_worker_fault']['sample_window_monotonic_ns'],
+                         [252 * SECOND, 370 * SECOND])
+
+        self.timing['fault_started_ns'] = 376 * SECOND
+        with self.assertRaisesRegex(ValueError, 'missed its assigned load slot'):
+            self.verify()
+        self.timing['fault_started_ns'] = 370 * SECOND
+        self.fault.update(fault_started_monotonic_ns=256 * SECOND, fault_completed_monotonic_ns=257 * SECOND,
+                          recovered_monotonic_ns=258 * SECOND, fault_wall_unix_ns=OFFSET + 257 * SECOND)
+        self.scrapes[0] = tick('other', 259 * SECOND, 260 * SECOND, 100, 1, 130)
+        with self.assertRaisesRegex(ValueError, 'missed its assigned load slot'):
             self.verify()
 
     def test_invocation_pins_leader_first_and_v2_flags(self):

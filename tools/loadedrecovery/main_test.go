@@ -58,3 +58,13 @@ func TestAfterHandshake(t *testing.T) {
 		t.Fatal("blocked fixture handshake ignored cancellation")
 	}
 }
+
+func TestFaultConfirmationTimeoutIsBounded(t *testing.T) {
+	for _, timeout := range []string{"0s", "-1s", "10m1ns"} {
+		args := []string{"-mesh", "unused", "-entity", "1", "-source", "west", "-successor", "standby", "-handshake-timeout", timeout}
+		err := run(context.Background(), args, strings.NewReader(""), io.Discard)
+		if err == nil || err.Error() != "invalid fault confirmation timeout" {
+			t.Errorf("handshake timeout %s returned %v", timeout, err)
+		}
+	}
+}

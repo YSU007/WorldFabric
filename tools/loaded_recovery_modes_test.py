@@ -4,15 +4,16 @@ from io import StringIO
 from itertools import count
 import json
 from pathlib import Path
+import signal
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import UUID
 
 import loaded_recovery_experiment as driver
 import loaded_recovery_fixture as fixture
-from loaded_recovery_modes import LEADER_FAULT_SECONDS, MODES, PLACEMENT_TIMER_SECONDS, STICKY_25K_MODE
+from loaded_recovery_modes import MODES, STICKY_25K_MODE, STICKY_25K_SOAK_MODE
 import verify_loaded_recovery as verify
 from wal_media_experiment import BACKEND, MOUNTS, PYTHON, WAL
 
@@ -44,27 +45,32 @@ class LoadedModeTests(unittest.TestCase):
             verify.verify_nocow_command(command, build | {"mount_initializer_sha256": "missing"}, storage)
 
     def test_complete_offer_requires_observation_counts_and_worker_cadence(self):
-        bot = {"requested_rounds": 24, "issues": [], "config": {"observers": 1000},
-               "operations": {"observation_frame": {"attempts": 24}, "observe": {"attempts": 24000}}}
-        cadence = {"gate": {"failures": []}}
-        result = {"bot": bot, "unaffected_worker_cadence": cadence}
-        self.assertEqual(verify.verify_complete_offer(result), [])
-        bot["operations"]["observe"]["attempts"] = 23000
-        bot["operations"]["observation_frame"]["attempts"] = 23
-        bot["issues"].append("overran_slots")
-        cadence["gate"]["failures"].append("node-3: 17.5 successful Tick Hz below 18")
-        self.assertEqual(verify.verify_complete_offer(result), ["overran_slots", "incomplete_frame_offer",
-                         "incomplete_observation_offer", "node-3: 17.5 successful Tick Hz below 18"])
-        self.assertEqual(bot["issues"], ["overran_slots"])
+        for rounds, observations in ((24, 24_000), (120, 120_000)):
+            with self.subTest(rounds=rounds):
+                bot = {"requested_rounds": rounds, "issues": [], "config": {"observers": 1000},
+                       "operations": {"observation_frame": {"attempts": rounds}, "observe": {"attempts": observations}}}
+                cadence = {"gate": {"failures": []}}
+                result = {"bot": bot, "unaffected_worker_cadence": cadence}
+                self.assertEqual(verify.verify_complete_offer(result), [])
+                bot["operations"]["observe"]["attempts"] = observations - 1000
+                bot["operations"]["observation_frame"]["attempts"] = rounds - 1
+                bot["issues"].append("overran_slots")
+                cadence["gate"]["failures"].append("node-3: 17.5 successful Tick Hz below 18")
+                self.assertEqual(verify.verify_complete_offer(result), ["overran_slots", "incomplete_frame_offer",
+                                 "incomplete_observation_offer", "node-3: 17.5 successful Tick Hz below 18"])
+                self.assertEqual(bot["issues"], ["overran_slots"])
 
-    def test_driver_and_fixture_enable_both_strict_offers(self):
-        for mode, entities, process_timeout, native in ((MODE, 10_000, 330, False),
-                                                        (STICKY_25K_MODE, 25_000, 365, False),
-                                                        (STICKY_25K_MODE, 25_000, 365, True)):
+    def test_driver_and_fixture_enable_strict_offers(self):
+        for mode, entities, process_timeout, native, duration, arm_timeout, schedule in (
+            (MODE, 10_000, 330, False, 120, 90, (20, 40, 90)),
+            (STICKY_25K_MODE, 25_000, 365, False, 120, 90, (20, 40, 90)),
+            (STICKY_25K_MODE, 25_000, 365, True, 120, 90, (20, 40, 90)),
+            (STICKY_25K_SOAK_MODE, 25_000, 845, False, 600, 420, (240, 360, 480)),
+        ):
             with self.subTest(mode=mode, native=native):
-                self.assert_driver_and_fixture_offer(mode, entities, process_timeout, native)
+                self.assert_driver_and_fixture_offer(mode, entities, process_timeout, native, duration, arm_timeout, schedule)
 
-    def assert_driver_and_fixture_offer(self, mode, entities, process_timeout, native):
+    def assert_driver_and_fixture_offer(self, mode, entities, process_timeout, native, duration, arm_timeout, schedule):
         token = "dwe-loaded-recovery-" + "1" * 32
         options = dict(OPTIONS, etcd_native_kv=native)
         with TemporaryDirectory() as temp:
@@ -99,9 +105,9 @@ class LoadedModeTests(unittest.TestCase):
             def process(*_args):
                 yield SimpleNamespace(pid=next(pids))
 
-            def measure(_output, _operator, workers, config, _recovery, _marker, _targets, command, *, leader_first):
+            def measure(_output, _operator, workers, config, recovery, _marker, _targets, command, *, leader_first):
                 captured.update(worlds=list(workers), settings=json.loads(config.read_text()),
-                                command=command, leader_first=leader_first)
+                                command=command, recovery=recovery, leader_first=leader_first)
 
             operator = {}
             with (patch.object(Path, "read_text", read), patch.object(fixture, "BIN", directory),
@@ -120,11 +126,15 @@ class LoadedModeTests(unittest.TestCase):
             self.assertEqual(captured["settings"].get("etcd_native_kv", False), native)
             self.assertEqual(operator.get("etcd_native_kv", False), native)
             args = captured["command"]
-            expected = {"-entities": str(entities), "-movers": "1000", "-observers": "1000", "-duration": "120s",
+            expected = {"-entities": str(entities), "-movers": "1000", "-observers": "1000", "-duration": f"{duration}s",
                         "-round-interval": "5s", "-parallelism": "64", "-seed": "42", "-distribution": "cross-all"}
             self.assertEqual({key: args[args.index(key) + 1] for key in expected}, expected)
-            self.assertEqual((LEADER_FAULT_SECONDS, MODES[mode].worker_fault_seconds, PLACEMENT_TIMER_SECONDS),
-                             (20, 40, 90))
+            args = captured["recovery"]
+            self.assertEqual(args[args.index("--arm-timeout") + 1], str(arm_timeout))
+            self.assertEqual(args[args.index("--recovery-timeout") + 1], "45")
+            workload = MODES[mode]
+            self.assertEqual((workload.leader_fault_seconds, workload.worker_fault_seconds, workload.placement_timer_seconds),
+                             schedule)
 
     def test_verifier_rejects_mismatched_10k_workload_counts_and_clock(self):
         config = {
@@ -148,6 +158,113 @@ class LoadedModeTests(unittest.TestCase):
             verify.verify_placement_workload(mode, legacy, progress)
         with self.assertRaisesRegex(ValueError, "fixed live MMO offer"):
             verify.verify_placement_workload(MODE, legacy, progress)
+
+    def test_verifier_requires_full_soak_offer(self):
+        config = {
+            "entities_spawned": 25_000, "world_nodes": 8, "movers": 1000, "observers": 1000,
+            "round_interval_ns": 5_000_000_000, "duration_requested_ns": 600_000_000_000, "seed": 42,
+            "tick_interval_ns": 50_000_000, "parallelism": 64, "distribution": "cross-all",
+        }
+        progress = {"proof": "ticks_and_motion_during_outage"}
+        verify.verify_placement_workload(STICKY_25K_SOAK_MODE, config, progress)
+        for key, value in (
+            ("duration_requested_ns", 120_000_000_000),
+            ("round_interval_ns", 10_000_000_000),
+            ("tick_interval_ns", 100_000_000),
+            ("entities_spawned", 24_999),
+            ("movers", 256),
+            ("observers", 256),
+        ):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "fixed live MMO offer"):
+                verify.verify_placement_workload(STICKY_25K_SOAK_MODE, {**config, key: value}, progress)
+
+    def test_soak_fault_injection_keeps_the_armed_gateway_and_fence(self):
+        second = 1_000_000_000
+        start = 1_700_000_000 * second
+        nonce = "f" * 32
+        schedule = {"mode": "sticky", "timer_id": "held-timer", "timer_at_unix_ns": start + 480 * second}
+        primary = Mock()
+        primary.poll.return_value = None
+        primary.wait.return_value = -signal.SIGKILL
+        bot = Mock()
+        bot.poll.return_value = None
+        probe = Mock()
+        probe.wait.return_value = 0
+        fence = Mock()
+        fence.wait.return_value = 0
+        fence.poll.return_value = 0
+        workers = {"node-4": fixture.Worker(primary, "source", "source-metrics"),
+                   "standby": fixture.Worker(Mock(), "target", "target-metrics")}
+        operator = {"mode": STICKY_25K_SOAK_MODE, "source": "node-4", "successor": "standby", "cell": "cell-4"}
+        steps = []
+
+        @contextmanager
+        def start_gateway(command, _log):
+            steps.append("arm_gateway")
+            self.assertEqual(command[command.index("--fixture-timer-at-ns") + 1], str(start + 480 * second))
+            yield probe
+
+        def wait(at, *_children):
+            steps.append((at - start) // second)
+
+        with TemporaryDirectory() as temp:
+            directory = Path(temp)
+            (directory / "recovery").mkdir()
+            with (patch.object(fixture, "wait_for_load_time", side_effect=wait),
+                  patch.object(fixture, "time", SimpleNamespace(time_ns=Mock(side_effect=[
+                      start + 242 * second, start + 366 * second]), monotonic_ns=Mock(return_value=1))),
+                  patch.object(fixture, "clock_pair", return_value={"monotonic_ns": 2, "unix_ns": start + 360 * second}),
+                  patch.object(fixture.capacity, "fetch_worker_metrics", return_value=b"dwe_world_real_entities 3104\n"),
+                  patch.object(fixture.capacity, "process", start_gateway),
+                  patch.object(fixture.subprocess, "Popen") as popen,
+                  patch.object(fixture, "read_nonce", side_effect=[{"nonce": nonce, "player": 42,
+                                                                      "fixture_placement": schedule}, {"nonce": nonce}]),
+                  patch.object(fixture, "stop_leader", return_value={}),
+                  patch.object(fixture, "preflight", return_value={}),
+                  patch.object(fixture, "fence_line", side_effect=lambda _fence, phase, **_: steps.append(phase))):
+                popen.return_value.__enter__.return_value = fence
+                fixture.inject_fault(directory, operator, workers, directory / "mesh.json", {},
+                                     ["gateway-acceptance"], bot, start, voters=("leader",))
+            command = popen.call_args.args[0]
+            self.assertEqual(command[command.index("-handshake-timeout") + 1], "420s")
+            self.assertEqual(steps, [8, "arm_gateway", "armed", 240, 360, "passed", "settled"])
+            primary.kill.assert_called_once_with()
+            self.assertEqual(operator["source_real_entities_at_fault"], 3104)
+            self.assertTrue(operator["bot_alive_at_timer"])
+
+    def test_soak_requires_the_two_fault_round_recovery(self):
+        with TemporaryDirectory() as temp:
+            directory = Path(temp) / STICKY_25K_SOAK_MODE
+            directory.mkdir()
+            (directory / "operator.json").write_text(json.dumps({"mode": STICKY_25K_SOAK_MODE}))
+            with self.assertRaisesRegex(ValueError, "requires.*--mmo-round-recovery"):
+                driver.run_case(directory / "fixture", directory, STICKY_25K_SOAK_MODE)
+            with self.assertRaisesRegex(ValueError, "requires.*--mmo-round-recovery"):
+                fixture.run(STICKY_25K_SOAK_MODE, directory, {})
+            with self.assertRaisesRegex(ValueError, "requires.*MMO round recovery"):
+                verify.verify_case(directory, {})
+
+    def test_soak_cli_enforces_a_complete_offer_by_default(self):
+        result = {
+            "bot": {
+                "requested_rounds": 120, "completed_rounds": 119, "errors": 0, "issues": [],
+                "config": {"observers": 1_000},
+                "operations": {"observation_frame": {"attempts": 119}, "observe": {"attempts": 119_000}},
+            },
+            "unaffected_worker_cadence": {"gate": {"failures": []}},
+            "worker_progress": {"proof": "ticks_and_motion_during_outage"},
+            "recovery_durations_ns": {"client_recovery_upper_bound_ns": 1_000_000},
+        }
+        with TemporaryDirectory() as temp:
+            output = Path(temp) / "verified.json"
+            with (patch("sys.argv", ["verify", temp, str(output), STICKY_25K_SOAK_MODE, *FLAGS]),
+                  patch.object(verify, "verify_build", return_value={}),
+                  patch.object(verify, "verify_case", return_value=result),
+                  patch("sys.stderr", new=StringIO()) as errors, redirect_stdout(StringIO())):
+                self.assertEqual(verify.main(), 1)
+            self.assertIn("incomplete_frame_offer", errors.getvalue())
+            self.assertIn("incomplete_observation_offer", errors.getvalue())
+            self.assertIn(STICKY_25K_SOAK_MODE, json.loads(output.read_text())["cases"])
 
     def test_legacy_pair_is_checked_with_or_without_the_separate_10k_case(self):
         pair = ["coupled-cross-all", "sticky-cross-all"]

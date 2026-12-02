@@ -3,8 +3,10 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import tempfile
+import time
 import unittest
 
+from loaded_recovery_modes import STICKY_25K_SOAK_MODE
 from verify_loaded_recovery import timer_unix_ns, verify_bot, verify_clock, verify_fence, verify_placement, worker_progress
 
 
@@ -125,11 +127,14 @@ if __name__ == '__main__':
 
 
 class PlacementRecoveryEvidenceTests(unittest.TestCase):
-    def placement(self, mode):
+    def placement(self, mode, *, workload_mode=None, timer_seconds=90):
         sticky = mode == 'sticky'
+        soak = workload_mode == STICKY_25K_SOAK_MODE
+        duration, recovered = (600, 365) if soak else (120, 45)
         nonce = 'a' * 32
         timer_id = nonce + '-placement-timer'
-        due = OFFSET + 90 * SECOND + 123
+        due = OFFSET + timer_seconds * SECOND + 123
+        timer_timestamp = time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(due // SECOND)) + '.000000123Z'
         layout = [{'cell': str(i), 'node': f'node-{i}',
                    'bounds': {'Min': {'X': 10 * i, 'Y': 0}, 'Max': {'X': 10 * (i + 1), 'Y': 10}}} for i in range(8)]
         bounds = {'Min': {'X': 0, 'Y': 0}, 'Max': {'X': 80, 'Y': 10}}
@@ -139,7 +144,7 @@ class PlacementRecoveryEvidenceTests(unittest.TestCase):
         request = {'mode': mode, 'timer_id': timer_id, 'timer_at_unix_ns': due,
                    'spatial_cell': spatial, 'position': position}
         component = {'Public': True, 'Data': base64.b64encode(timer_id.encode()).decode()}
-        timer = {'id': timer_id, 'at': '2023-11-14T22:14:50.000000123Z',
+        timer = {'id': timer_id, 'at': timer_timestamp,
                  'command': {'Target': 42, 'Kind': 3, 'Vector': zero,
                              'Key': 'fixture-recovered-timer', 'Component': component}}
         schedule = {'id': 'schedule:' + timer_id, 'found': True, 'owner': 'node-4',
@@ -161,21 +166,22 @@ class PlacementRecoveryEvidenceTests(unittest.TestCase):
         before = snapshot('node-4', 1, 5, layout, 2, 1, False)
         after = snapshot('standby', 2, 12, updated, 10, 2, False)
         settled = snapshot('standby', 2, 13, updated, 10, 2, True)
-        operator = {'mode': mode + '-cross-all', 'source': 'node-4', 'successor': 'standby', 'cell': '4',
+        operator = {'mode': workload_mode or mode + '-cross-all', 'source': 'node-4', 'successor': 'standby', 'cell': '4',
                     'placement_fixture': {'mode': mode, 'lease_seconds': 3, 'bounds': bounds, 'assignments': layout,
                                           'sticky_geometry': False},
                     'fence_before': {'placement': before}, 'fence_evidence': {'placement': after,
                                                                               'source_member_expired': True},
-                    'bot_alive_at_timer': True, 'timer_observed_monotonic_ns': 92 * SECOND}
+                    'bot_alive_at_timer': True, 'timer_observed_monotonic_ns': (timer_seconds + 2) * SECOND}
         recovery = {'fixture_placement': request, 'player': 42, 'before': before['operations'],
                     'after': after['operations'], 'source_before': {'topology_version': 1},
                     'successor_after': {'topology_version': 2}}
         armed = {'fixture_placement': request, 'nonce': nonce}
         evidence = {'status': 'settled', 'settled': settled, 'observed_unix_ns': due + SECOND,
                     'component': component, 'schedule_replay': settled['operations'], 'replay_unchanged': True}
-        timing = {'offset_samples_ns': [OFFSET], 'recovery_wall_bounds_unix_ns': [OFFSET + 40 * SECOND, OFFSET + 45 * SECOND],
-                  'recovery_process_exited_ns': 45 * SECOND, 'bot_exited_ns': 121 * SECOND}
-        return deepcopy((operator, recovery, armed, evidence, timing, [OFFSET + 123, OFFSET + 120 * SECOND + 123]))
+        timing = {'offset_samples_ns': [OFFSET],
+                  'recovery_wall_bounds_unix_ns': [OFFSET + (recovered - 5) * SECOND, OFFSET + recovered * SECOND],
+                  'recovery_process_exited_ns': recovered * SECOND, 'bot_exited_ns': (duration + 1) * SECOND}
+        return deepcopy((operator, recovery, armed, evidence, timing, [OFFSET + 123, OFFSET + duration * SECOND + 123]))
 
     def test_both_modes_bind_placement_timing_and_durable_timer_receipts(self):
         for mode in ('coupled', 'sticky'):
@@ -185,6 +191,13 @@ class PlacementRecoveryEvidenceTests(unittest.TestCase):
                 self.assertEqual(result['timer_observation_lateness_ns'], SECOND)
         self.assertEqual(timer_unix_ns('2023-11-14T22:14:50.000000123Z'), OFFSET + 90 * SECOND + 123)
         self.assertEqual(timer_unix_ns('2023-11-14T22:14:50Z'), OFFSET + 90 * SECOND)
+
+    def test_soak_timer_deadline_cannot_use_the_short_window_offset(self):
+        result = verify_placement(*self.placement('sticky', workload_mode=STICKY_25K_SOAK_MODE, timer_seconds=480))
+        self.assertEqual(result['timer_deadline_unix_ns'], OFFSET + 480 * SECOND + 123)
+        self.assertEqual(result['timer_observation_lateness_ns'], SECOND)
+        with self.assertRaisesRegex(ValueError, 'armed account'):
+            verify_placement(*self.placement('sticky', workload_mode=STICKY_25K_SOAK_MODE))
 
     def test_rejects_wrong_spatial_cell_geometry_owner_or_timer_epoch(self):
         operator, recovery, armed, settled, timing, window = self.placement('sticky')

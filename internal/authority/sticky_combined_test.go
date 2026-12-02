@@ -135,7 +135,7 @@ func TestStickyCombinedReadyTargetCanFinishWhileStandbyIsReserved(t *testing.T) 
 	if _, err := store.ApplyFailover(ctx, plan, source.Node, memberIdentity(spare)); !errors.Is(err, ErrFrozen) {
 		t.Fatalf("standby superseded a live Ready target: %v", err)
 	}
-	if _, rev, err := store.readStandbyRecovery(ctx); err != nil || rev == 0 {
+	if _, rev, err := store.readStandbyRecovery(ctx, store.kv.Get); err != nil || rev == 0 {
 		t.Fatalf("standby did not reserve control while waiting for Ready: %d %v", rev, err)
 	}
 	advance(t, store, target, row.Authority.Entity, move.ID, Recovering)

@@ -19,6 +19,11 @@ import (
 
 const standbyPageSize = 16
 
+// A simple owner change requires four logical operations per record. Leave
+// room for the control checks, scope stamps and durable progress under the
+// topology budget. Pages with migrations or timers can still split.
+const standbyScopedPageSize = 20
+
 type standbyScan uint8
 
 const (
@@ -52,9 +57,9 @@ func (s *Store) standbyFenceKey(node foundation.NodeID) string {
 	return s.prefix + "standby-fences/" + part(string(node))
 }
 
-func (s *Store) readStandbyRecovery(ctx context.Context) (standbyRecovery, int64, error) {
+func (s *Store) readStandbyRecovery(ctx context.Context, get readKey) (standbyRecovery, int64, error) {
 	var recovery standbyRecovery
-	row, found, err := s.kv.Get(ctx, s.standbyRecoveryKey())
+	row, found, err := get(ctx, s.standbyRecoveryKey())
 	if err != nil || !found {
 		return recovery, 0, err
 	}
@@ -92,7 +97,12 @@ func (s *Store) runStandbyRecovery(ctx context.Context, plan mesh.TopologyPlan, 
 		if err := ctx.Err(); err != nil {
 			return mesh.Topology{}, err
 		}
-		recovery, revision, err := s.readStandbyRecovery(ctx)
+		reads := exactRead{kv: s.kv}
+		if err := reads.load(ctx, s.standbyRecoveryKey(), s.standbyFenceKey(failed),
+			s.memberKey(target.Node), s.topologyKey(), s.workSchemaKey()); err != nil {
+			return mesh.Topology{}, err
+		}
+		recovery, revision, err := s.readStandbyRecovery(ctx, reads.get)
 		if err != nil {
 			return mesh.Topology{}, err
 		}
@@ -111,7 +121,7 @@ func (s *Store) runStandbyRecovery(ctx context.Context, plan mesh.TopologyPlan, 
 			(recovery.Target.Node == target.Node && !slices.Equal(recovery.Plan.Assignments, plan.Assignments)) {
 			return mesh.Topology{}, ErrFrozen
 		}
-		live, member, checks, err := s.standbyStepState(ctx, recovery, revision, target)
+		live, member, checks, err := s.standbyStepState(ctx, reads.get, recovery, revision, target)
 		if err != nil {
 			return mesh.Topology{}, err
 		}
@@ -282,15 +292,11 @@ func (s *Store) standbyMember(ctx context.Context, get readKey, actor mesh.Ident
 	return member, value, err
 }
 
-func (s *Store) standbyStepState(ctx context.Context, recovery standbyRecovery, revision int64, target mesh.Identity) (
+func (s *Store) standbyStepState(ctx context.Context, get readKey, recovery standbyRecovery, revision int64, target mesh.Identity) (
 	topologySnapshot, mesh.Member, []authoritykv.Check, error,
 ) {
 	fenceKey, targetKey := s.standbyFenceKey(recovery.Failed), s.memberKey(target.Node)
-	reads := exactRead{kv: s.kv}
-	if err := reads.load(ctx, fenceKey, targetKey, s.topologyKey()); err != nil {
-		return topologySnapshot{}, mesh.Member{}, nil, err
-	}
-	live, err := s.readTopology(ctx, reads.get)
+	live, err := s.readTopology(ctx, get)
 	if err != nil {
 		return topologySnapshot{}, mesh.Member{}, nil, err
 	}
@@ -300,14 +306,14 @@ func (s *Store) standbyStepState(ctx context.Context, recovery standbyRecovery, 
 	if err := s.checkStandbyPolicy(live.Topology, standbyLayout(live, recovery.Plan)); err != nil {
 		return topologySnapshot{}, mesh.Member{}, nil, err
 	}
-	member, value, err := s.standbyMember(ctx, reads.get, target)
+	member, value, err := s.standbyMember(ctx, get, target)
 	if err != nil {
 		return topologySnapshot{}, mesh.Member{}, nil, err
 	}
 	if member.Cell != recovery.Cell {
 		return topologySnapshot{}, mesh.Member{}, nil, ErrFenced
 	}
-	fence, found, err := reads.get(ctx, fenceKey)
+	fence, found, err := get(ctx, fenceKey)
 	if err != nil {
 		return topologySnapshot{}, mesh.Member{}, nil, err
 	}
@@ -326,7 +332,7 @@ func (s *Store) standbyStepState(ctx context.Context, recovery standbyRecovery, 
 		checks = append(checks, authoritykv.Check{Key: s.geometryKey()})
 	}
 	if recovery.Scan != standbyScanLegacy {
-		schema, phase, err := s.workSchema(ctx)
+		schema, phase, err := s.readWorkSchema(ctx, get)
 		if err != nil {
 			return topologySnapshot{}, mesh.Member{}, nil, err
 		}
@@ -382,15 +388,19 @@ func (s *Store) standbyPage(ctx context.Context, recovery standbyRecovery) ([]re
 	case standbyScanSource:
 		node = recovery.Failed
 	}
-	return s.readRecordPage(ctx, node, recovery.After)
+	pageSize := standbyPageSize
+	if node != "" {
+		pageSize = standbyScopedPageSize
+	}
+	return s.readRecordPage(ctx, node, recovery.After, pageSize)
 }
 
-func (s *Store) readRecordPage(ctx context.Context, node foundation.NodeID, after string) ([]recordPageRow, bool, error) {
+func (s *Store) readRecordPage(ctx context.Context, node foundation.NodeID, after string, pageSize int) ([]recordPageRow, bool, error) {
 	prefix := s.prefix + "records/"
 	if node != "" {
 		prefix = s.workPrefix(node)
 	}
-	values, more, err := authoritykv.ReadPage(ctx, s.kv, prefix, after, standbyPageSize)
+	values, more, err := authoritykv.ReadPage(ctx, s.kv, prefix, after, pageSize)
 	if err != nil {
 		return nil, false, err
 	}

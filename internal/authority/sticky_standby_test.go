@@ -165,7 +165,7 @@ func TestNativeStickyStandbyRecoversAnchoredRecordsAfterInterruptedPublication(t
 	if _, err := store.ApplyFailover(ctx, plan, source.Node, memberIdentity(first)); !errors.Is(err, authoritykv.ErrUnavailable) {
 		t.Fatalf("invalid error for pre-CAS interruption: %v", err)
 	}
-	progressBefore, revisionBefore, err := store.readStandbyRecovery(ctx)
+	progressBefore, revisionBefore, err := store.readStandbyRecovery(ctx, store.kv.Get)
 	if err != nil || revisionBefore <= 0 || progressBefore.Scan != standbyScanSource || progressBefore.After != "" {
 		t.Fatalf("interruption advanced durable page: %+v %d %v", progressBefore, revisionBefore, err)
 	}

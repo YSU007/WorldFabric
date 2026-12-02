@@ -72,7 +72,7 @@ func TestStandbyReplacementRetainsChangeAndFindsPreparedRows(t *testing.T) {
 			}
 			plan := mesh.TopologyPlan{ID: "initial-change", ExpectedVersion: 1, Assignments: topologyAssignments(10, first.Node)}
 			next := mesh.TopologyPlan{ID: "other-candidate-request", ExpectedVersion: 1, Assignments: topologyAssignments(10, second.Node)}
-			records := make([]Record, standbyPageSize+3)
+			records := make([]Record, standbyScopedPageSize+3)
 			for i := range records {
 				records[i] = addTimer(t, s, source, createAt(t, s, source, 8))
 			}
@@ -104,11 +104,11 @@ func TestStandbyReplacementRetainsChangeAndFindsPreparedRows(t *testing.T) {
 			// Stop after one source page has moved, before either the
 			// remaining rows or the topology have moved.
 			for page := 0; page < 2; page++ {
-				progress, revision, err := s.readStandbyRecovery(ctx)
+				progress, revision, err := s.readStandbyRecovery(ctx, s.kv.Get)
 				if err != nil || revision == 0 {
 					t.Fatalf("get plan: %v %d", err, revision)
 				}
-				live, member, checks, err := s.standbyStepState(ctx, progress, revision, memberIdentity(first))
+				live, member, checks, err := s.standbyStepState(ctx, s.kv.Get, progress, revision, memberIdentity(first))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -137,8 +137,12 @@ func TestStandbyReplacementRetainsChangeAndFindsPreparedRows(t *testing.T) {
 					}
 				}
 			}
-			if len(prepared) != standbyPageSize {
-				t.Fatalf("initial page prepared %d rows", len(prepared))
+			pageSize := standbyScopedPageSize
+			if mode == "legacy" {
+				pageSize = standbyPageSize
+			}
+			if len(prepared) != pageSize {
+				t.Fatalf("initial page prepared %d rows, want %d", len(prepared), pageSize)
 			}
 			if _, err := s.ApplyFailover(ctx, next, source.Node, memberIdentity(second)); !errors.Is(err, ErrFrozen) {
 				t.Fatalf("second candidate replaced a leased candidate: %v", err)
@@ -158,7 +162,7 @@ func TestStandbyReplacementRetainsChangeAndFindsPreparedRows(t *testing.T) {
 			if _, err := s.ApplyFailover(ctx, next, source.Node, memberIdentity(second)); !errors.Is(err, ErrConflict) {
 				t.Fatalf("candidate rejoin did not invalidate the retarget CAS: %v", err)
 			}
-			current, _, err := s.readStandbyRecovery(ctx)
+			current, _, err := s.readStandbyRecovery(ctx, s.kv.Get)
 			if err != nil || current.Target != memberIdentity(first) {
 				t.Fatalf("rejected retarget changed the plan: %+v %v", current, err)
 			}

@@ -190,8 +190,12 @@ func (s *Store) checkIndexOffline(ctx context.Context, expected authoritykv.Chec
 }
 
 func (s *Store) workSchema(ctx context.Context) (authoritykv.Check, byte, error) {
+	return s.readWorkSchema(ctx, s.kv.Get)
+}
+
+func (s *Store) readWorkSchema(ctx context.Context, get readKey) (authoritykv.Check, byte, error) {
 	key := s.workSchemaKey()
-	value, found, err := s.kv.Get(ctx, key)
+	value, found, err := get(ctx, key)
 	check := authoritykv.Check{Key: key, Revision: value.Revision}
 	if err != nil || !found {
 		return check, 0, err

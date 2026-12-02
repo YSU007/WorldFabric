@@ -91,7 +91,7 @@ func TestStandbyLargeRecordKeepsProgressAtomic(t *testing.T) {
 	if current := storedRecord(t, s, original.Authority.Entity); current.Revision != original.Revision {
 		t.Fatalf("the rejected CAS wrote the large record: before=%d after=%d", original.Revision, current.Revision)
 	}
-	recovery, _, err := s.readStandbyRecovery(ctx)
+	recovery, _, err := s.readStandbyRecovery(ctx, s.kv.Get)
 	if err != nil || recovery.Scan != standbyScanSource || recovery.After != "" || recovery.Scanned {
 		t.Fatalf("the rejected CAS changed progress: %+v %v", recovery, err)
 	}
@@ -100,7 +100,7 @@ func TestStandbyLargeRecordKeepsProgressAtomic(t *testing.T) {
 		t.Fatalf("an applied but unacknowledged CAS was not reported: %v", err)
 	}
 	after := storedRecord(t, s, original.Authority.Entity)
-	recovery, progressRev, err := s.readStandbyRecovery(ctx)
+	recovery, progressRev, err := s.readStandbyRecovery(ctx, s.kv.Get)
 	if err != nil || progressRev != after.Revision || recovery.After != s.workKey(source.Node, original.Authority.Entity) {
 		t.Fatalf("record and cursor did not advance atomically: record rev=%d progress rev=%d cursor=%q err=%v",
 			after.Revision, progressRev, recovery.After, err)

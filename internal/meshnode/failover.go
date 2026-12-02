@@ -140,10 +140,12 @@ func (n *Node) promoteStandby(ctx context.Context) error {
 			break
 		}
 	}
+	started := time.Now()
 	committed, err := n.store.ApplyFailover(ctx, plan, current.Node, n.identity())
 	if err == nil {
 		slog.Info("standby took ownership of missing member cell", "old_node", current.Node,
-			"node", n.member.Node, "cell", current.Cell, "topology_version", committed.Version)
+			"node", n.member.Node, "cell", current.Cell, "topology_version", committed.Version,
+			"promotion_duration", time.Since(started))
 	}
 	return err
 }

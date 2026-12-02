@@ -86,7 +86,7 @@ func (s *Store) standbyRecoveryWrite(recovery standbyRecovery) (authoritykv.Writ
 	return authoritykv.Write{Key: s.standbyRecoveryKey(), Data: raw}, err
 }
 
-func (s *Store) runStandbyRecovery(ctx context.Context, plan mesh.TopologyPlan, failed foundation.NodeID, target mesh.Identity) (mesh.Topology, error) {
+func (s *Store) runStandbyRecovery(ctx context.Context, plan mesh.TopologyPlan, failed foundation.NodeID, target mesh.Identity) (_ mesh.Topology, resultErr error) {
 	if !validName(plan.ID) || plan.ExpectedVersion == 0 || plan.ExpectedVersion == math.MaxUint64 ||
 		!topologyNamesValid(plan.Assignments) || !validName(string(failed)) || !validIdentity(target) || failed == target.Node {
 		return mesh.Topology{}, ErrConflict
@@ -94,10 +94,15 @@ func (s *Store) runStandbyRecovery(ctx context.Context, plan mesh.TopologyPlan, 
 	ordered := mesh.Topology{Assignments: plan.Assignments}
 	canonicalTopology(&ordered)
 	plan.Assignments = ordered.Assignments
-	if prior, found, err := s.replayTopology(ctx, plan, failed); err != nil || found {
+	timing := standbyTiming{started: time.Now()}
+	defer func() { timing.log(failed, target.Node, resultErr) }()
+	prior, found, err := s.replayTopology(ctx, plan, failed)
+	timing.control += time.Since(timing.started)
+	if err != nil || found {
 		return prior, err
 	}
 	for {
+		controlStart := time.Now()
 		if err := ctx.Err(); err != nil {
 			return mesh.Topology{}, err
 		}
@@ -111,7 +116,11 @@ func (s *Store) runStandbyRecovery(ctx context.Context, plan mesh.TopologyPlan, 
 			return mesh.Topology{}, err
 		}
 		if revision == 0 {
-			if err := s.prepareStandbyRecovery(ctx, plan, failed, target); err != nil {
+			timing.control += time.Since(controlStart)
+			started := time.Now()
+			err := s.prepareStandbyRecovery(ctx, plan, failed, target)
+			timing.reserve += time.Since(started)
+			if err != nil {
 				if errors.Is(err, ErrConflict) || errors.Is(err, authoritykv.ErrResultUnknown) {
 					if prior, found, readErr := s.replayTopology(ctx, plan, failed); found {
 						return prior, readErr
@@ -126,11 +135,13 @@ func (s *Store) runStandbyRecovery(ctx context.Context, plan mesh.TopologyPlan, 
 			return mesh.Topology{}, ErrFrozen
 		}
 		live, member, checks, err := s.standbyStepState(ctx, reads.get, recovery, revision, target)
+		timing.control += time.Since(controlStart)
 		if err != nil {
 			return mesh.Topology{}, err
 		}
 		switch {
 		case recovery.Target != target:
+			started := time.Now()
 			if recovery.Target.Node != target.Node {
 				absent, err := s.standbyRetarget(ctx, live, &recovery, plan, target.Node)
 				if err != nil {
@@ -146,14 +157,16 @@ func (s *Store) runStandbyRecovery(ctx context.Context, plan mesh.TopologyPlan, 
 			if recovery.Scan != standbyScanLegacy {
 				recovery.Scan = standbyScanTarget
 			}
-			if err := s.writeStandbyProgress(ctx, checks, nil, recovery); err != nil {
+			err := s.writeStandbyProgress(ctx, checks, nil, recovery)
+			timing.retarget += time.Since(started)
+			if err != nil {
 				return mesh.Topology{}, err
 			}
 		case recovery.Scanned:
-			return s.publishStandbyRecovery(ctx, live, recovery, checks)
+			return s.publishStandbyRecovery(ctx, live, recovery, checks, &timing)
 		default:
 			for {
-				committedRevision, err := s.scanStandbyPage(ctx, live, member, &recovery, checks)
+				committedRevision, err := s.scanStandbyPage(ctx, live, member, &recovery, checks, &timing)
 				if err != nil {
 					return mesh.Topology{}, err
 				}
@@ -167,7 +180,7 @@ func (s *Store) runStandbyRecovery(ctx context.Context, plan mesh.TopologyPlan, 
 				}
 				checks[0].Revision = committedRevision
 				if recovery.Scanned {
-					return s.publishStandbyRecovery(ctx, live, recovery, checks)
+					return s.publishStandbyRecovery(ctx, live, recovery, checks, &timing)
 				}
 			}
 		}
@@ -364,22 +377,30 @@ func (s *Store) standbyStepState(ctx context.Context, get readKey, recovery stan
 }
 
 func (s *Store) scanStandbyPage(ctx context.Context, live topologySnapshot, member mesh.Member,
-	recovery *standbyRecovery, base []authoritykv.Check,
+	recovery *standbyRecovery, base []authoritykv.Check, timing *standbyTiming,
 ) (int64, error) {
 	var proofs map[string]motionRecordValue
 	if s.motionPages != nil && recovery.Scan != standbyScanLegacy {
 		proofs = make(map[string]motionRecordValue, standbyCompactPageSize)
 	}
-	rows, more, err := s.standbyPage(ctx, *recovery, proofs)
+	rows, more, err := s.standbyPage(ctx, *recovery, proofs, timing)
 	if err != nil {
 		return 0, err
 	}
 	for {
-		revision, err := s.stageStandbyPage(ctx, live, member, recovery, base, rows, more, proofs)
+		started := time.Now()
+		revision, err := s.stageStandbyPage(ctx, live, member, recovery, base, rows, more, proofs, timing)
+		if timing != nil {
+			timing.stage += time.Since(started)
+			timing.stageAttempts++
+		}
 		// Storage can reject a compact page after translating logical
 		// writes into physical base, work and cohort guard mutations.
 		if len(rows) < 2 || (!errors.Is(err, ErrTopologyLimit) && !errors.Is(err, authoritykv.ErrTransactionLimit)) {
 			return revision, err
+		}
+		if timing != nil {
+			timing.budgetSplits++
 		}
 		rows, more = rows[:len(rows)/2], true
 	}
@@ -403,7 +424,7 @@ type recordPageRow struct {
 	value  authoritykv.Value
 }
 
-func (s *Store) standbyPage(ctx context.Context, recovery standbyRecovery, proofs map[string]motionRecordValue) ([]recordPageRow, bool, error) {
+func (s *Store) standbyPage(ctx context.Context, recovery standbyRecovery, proofs map[string]motionRecordValue, timing *standbyTiming) ([]recordPageRow, bool, error) {
 	var node foundation.NodeID
 	switch recovery.Scan {
 	case standbyScanTarget:
@@ -420,17 +441,22 @@ func (s *Store) standbyPage(ctx context.Context, recovery standbyRecovery, proof
 			pageSize = standbyCompactPageSize
 		}
 	}
-	return s.readRecordPage(ctx, node, recovery.After, pageSize, proofs)
+	return s.readRecordPage(ctx, node, recovery.After, pageSize, proofs, timing)
 }
 
 func (s *Store) readRecordPage(ctx context.Context, node foundation.NodeID, after string, pageSize int,
-	proofs map[string]motionRecordValue,
+	proofs map[string]motionRecordValue, timing *standbyTiming,
 ) ([]recordPageRow, bool, error) {
 	prefix := s.prefix + "records/"
 	if node != "" {
 		prefix = s.workPrefix(node)
 	}
+	markerStart := time.Now()
 	values, more, err := authoritykv.ReadPage(ctx, s.kv, prefix, after, pageSize)
+	if timing != nil {
+		timing.markers += time.Since(markerStart)
+		timing.markerReads++
+	}
 	if err != nil {
 		return nil, false, err
 	}
@@ -440,6 +466,11 @@ func (s *Store) readRecordPage(ctx context.Context, node foundation.NodeID, afte
 			rows = append(rows, recordPageRow{cursor: value.Key, value: value})
 		}
 		return rows, more, nil
+	}
+	if timing != nil && len(values) != 0 {
+		started := time.Now()
+		timing.recordReads++
+		defer func() { timing.records += time.Since(started) }()
 	}
 	keys := make([]string, 0, len(values))
 	for _, value := range values {
@@ -487,12 +518,13 @@ func (s *Store) readRecordPage(ctx context.Context, node foundation.NodeID, afte
 }
 
 func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, member mesh.Member, progress *standbyRecovery,
-	base []authoritykv.Check, rows []recordPageRow, more bool, proofs map[string]motionRecordValue,
+	base []authoritykv.Check, rows []recordPageRow, more bool, proofs map[string]motionRecordValue, timing *standbyTiming,
 ) (int64, error) {
 	recovery := *progress
 	checks := append([]authoritykv.Check(nil), base...)
 	var writes []authoritykv.Write
 	members := make(map[foundation.NodeID]standbyPeer)
+	prepared := 0
 	for _, row := range rows {
 		value := row.value
 		proof, proved := proofs[value.Key]
@@ -551,6 +583,7 @@ func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, mem
 			return 0, err
 		}
 		writes = append(writes, authoritykv.Write{Key: value.Key, Data: raw})
+		prepared++
 	}
 	if len(rows) != 0 {
 		recovery.After = rows[len(rows)-1].cursor
@@ -564,21 +597,30 @@ func (s *Store) stageStandbyPage(ctx context.Context, live topologySnapshot, mem
 	}
 	singleRecord := len(rows) == 1 && len(writes) != 0
 	writes = append(writes, write)
-	applied, revision, err := s.commitStandbyPage(ctx, checks, writes, singleRecord, proofs)
+	applied, revision, err := s.commitStandbyPage(ctx, checks, writes, singleRecord, proofs, timing)
 	if err != nil {
 		return 0, err
 	}
 	if !applied {
 		return 0, ErrConflict
 	}
+	if timing != nil {
+		timing.acknowledgedPages++
+		timing.preparedRows += prepared
+	}
 	*progress = recovery
 	return revision, nil
 }
 
 func (s *Store) commitStandbyPage(ctx context.Context, checks []authoritykv.Check, writes []authoritykv.Write,
-	singleRecord bool, proofs map[string]motionRecordValue,
+	singleRecord bool, proofs map[string]motionRecordValue, timing *standbyTiming,
 ) (bool, int64, error) {
 	if len(proofs) == 0 {
+		if timing != nil {
+			started := time.Now()
+			timing.commitAttempts++
+			defer func() { timing.commit += time.Since(started) }()
+		}
 		applied, err := s.commitTopologyPage(ctx, checks, writes, singleRecord)
 		return applied, 0, err
 	}
@@ -606,6 +648,11 @@ func (s *Store) commitStandbyPage(ctx context.Context, checks []authoritykv.Chec
 	// Use native acknowledgements on the compact etcd path. A custom storage
 	// adapter keeps its existing Transact and durable re-read contract.
 	_, wantRevision := s.motionPages.raw.(*authoritykv.Etcd)
+	if timing != nil {
+		started := time.Now()
+		timing.commitAttempts++
+		defer func() { timing.commit += time.Since(started) }()
+	}
 	return s.transactAuthorityUsing(ctx, s.motionPages.raw, checks, nil, writes, wantRevision)
 }
 
@@ -679,7 +726,9 @@ func (s *Store) writeStandbyProgress(ctx context.Context, checks []authoritykv.C
 	return s.commitStandby(ctx, checks, append(writes, progress))
 }
 
-func (s *Store) publishStandbyRecovery(ctx context.Context, live topologySnapshot, recovery standbyRecovery, checks []authoritykv.Check) (mesh.Topology, error) {
+func (s *Store) publishStandbyRecovery(ctx context.Context, live topologySnapshot, recovery standbyRecovery, checks []authoritykv.Check, timing *standbyTiming) (mesh.Topology, error) {
+	started := time.Now()
+	defer func() { timing.publish += time.Since(started) }()
 	proposed := standbyLayout(live, recovery.Plan)
 	proposed.ChangedAt = time.Now().UTC()
 	topology, err := s.topologyWrite(proposed)

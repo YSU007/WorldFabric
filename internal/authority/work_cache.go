@@ -36,6 +36,7 @@ type workCache struct {
 	hot               []foundation.EntityID
 	compactBases      *compactBaseHints
 	compactGuardBases *compactGuardBases
+	coldAck           *stampedColdAck
 }
 
 type cachedWorkRow struct {

@@ -89,9 +89,14 @@ func (w *WorkIndex) readWorkRosterStamp(ctx context.Context, read authoritykv.Id
 	result.minimum = exact.Revision
 	var marker, stamp authoritykv.Value
 	var controls, guardValues []authoritykv.Value
+	var memberRevision, topologyRevision int64
 	for _, value := range exact.Values {
 		switch value.Key {
-		case keys[0], keys[1]:
+		case keys[0]:
+			memberRevision = value.Revision
+			controls = append(controls, value)
+		case keys[1]:
+			topologyRevision = value.Revision
 			controls = append(controls, value)
 		case keys[2]:
 			marker = value
@@ -128,5 +133,9 @@ func (w *WorkIndex) readWorkRosterStamp(ctx context.Context, read authoritykv.Id
 	stats.MarkerRosterStampProofs++
 	result.proved, result.rows = true, base.rows
 	result.rosterStamped = true
+	if ack := base.coldAck; ack != nil && ack.stamp == stamp.Revision &&
+		ack.member == memberRevision && ack.topology == topologyRevision {
+		result.coldAck = ack
+	}
 	return result, nil
 }

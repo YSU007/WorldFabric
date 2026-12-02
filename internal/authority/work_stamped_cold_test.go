@@ -179,9 +179,10 @@ func BenchmarkStampedColdLayout125k(b *testing.B) {
 		}
 	}
 	makeCache := func() *workCache {
-		return &workCache{node: owner.Node, rowLimit: old.rowLimit, clusterID: old.clusterID, incarnation: old.incarnation, shards: &coldWorkShards{}}
+		return &workCache{node: owner.Node, revision: 3, rowLimit: old.rowLimit, clusterID: old.clusterID,
+			incarnation: old.incarnation, shards: &coldWorkShards{}}
 	}
-	for _, name := range []string{"baseline", "stamped", "rebuild"} {
+	for _, name := range []string{"baseline", "stamped", "rebuild", "ack", "ack_rebuild"} {
 		b.Run(name, func(b *testing.B) {
 			var scratch WorkTickScratch
 			var stats WorkTickSampleStats
@@ -189,26 +190,35 @@ func BenchmarkStampedColdLayout125k(b *testing.B) {
 			misses, _ := index.reuseCachedWorkRows(&sample, old, makeCache(), workMarkerRevisions{roster: sealed.rows}, true, top, &stats)
 			layout := buildStampedColdLayout(&sample, old.shards, misses)
 			scratch.stampedCold = &stampedColdPlan{layout: layout, markers: sealed.rows, shards: old.shards, cell: owner.Cell}
+			ack, advanced := sealed, *old
+			if name == "ack" || name == "ack_rebuild" {
+				ack.rows = slices.Clone(sealed.rows)
+				for i := range 28 {
+					ack.rows[i].revision = 2
+				}
+				ack.coldAck = &stampedColdAck{previous: &sealed.rows[0], layout: layout, stamp: 2}
+				advanced.revision, advanced.coldAck = 2, ack.coldAck
+			}
 			b.ReportAllocs()
 			b.ResetTimer()
 			for range b.N {
 				sample := WorkSnapshot{Indexed: ids, Records: scratch.sampleRecords(count, count)}
 				next := makeCache()
-				if name == "stamped" {
-					found, missed := scratch.reuseStampedCold(&sample, sealed, old, next, owner.Cell, &stats)
+				if name == "stamped" || name == "ack" {
+					found, missed := scratch.reuseStampedCold(&sample, ack, &advanced, next, owner.Cell, &stats)
 					if found != layout || len(missed) != active {
 						b.Fatal("stamped sample lost a cold row or an exact candidate")
 					}
 				} else {
-					missed, _ := index.reuseCachedWorkRows(&sample, old, next, workMarkerRevisions{roster: sealed.rows}, true, top, &stats)
+					missed, _ := index.reuseCachedWorkRows(&sample, &advanced, next, workMarkerRevisions{roster: ack.rows}, true, top, &stats)
 					if len(missed) != active {
 						b.Fatal("baseline sample lost an exact candidate")
 					}
-					if name == "rebuild" && buildStampedColdLayout(&sample, old.shards, missed) == nil {
+					if (name == "rebuild" || name == "ack_rebuild") && buildStampedColdLayout(&sample, advanced.shards, missed) == nil {
 						b.Fatal("a matching replacement stamp could not establish a new layout")
 					}
 				}
-				if next.shards.count != count-active || sample.Records[count-1].Revision != 1 {
+				if next.shards.count != count-active || next.shards.admitted != 0 || sample.Records[count-1].Revision != 1 {
 					b.Fatal("stationary coverage changed")
 				}
 				scratch.Reset()

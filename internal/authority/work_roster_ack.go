@@ -23,6 +23,7 @@ type rosterAckTransactionMetrics struct {
 type rosterAckMetrics struct {
 	stop, cold                                            rosterAckTransactionMetrics
 	publish, publishMiss, cachePublishMiss                atomic.Uint64
+	coldLayoutReuse                                       atomic.Uint64
 	coldStopEligible, coldStopConfirmed, coldStopFallback atomic.Uint64
 }
 
@@ -35,6 +36,7 @@ func (w *WorkIndex) RosterAckMetrics() map[string]uint64 {
 		"cold_attempt": m.cold.attempt.Load(), "cold_confirmed": m.cold.confirmed.Load(),
 		"cold_compare_miss": m.cold.compareMiss.Load(), "cold_budget_skip": m.cold.budgetSkip.Load(), "cold_unknown": m.cold.unknown.Load(),
 		"publish": m.publish.Load(), "publish_miss": m.publishMiss.Load(), "cache_publish_miss": m.cachePublishMiss.Load(),
+		"cold_layout_reuse": m.coldLayoutReuse.Load(),
 	}
 	if w.coldStopProof {
 		counts["cold_stop_eligible"] = m.coldStopEligible.Load()
@@ -59,15 +61,21 @@ type rosterWriteCursor struct {
 	stamp, revision int64
 	changes         map[int]int64
 	blocked         bool
+	coldLayout      *StampedColdLayout
 }
 
-func (w *WorkIndex) rosterWriteCursor(sample *eventWorkMarkers, cache *workCache, read rosterStampRead) *rosterWriteCursor {
+func (w *WorkIndex) rosterWriteCursor(sample *eventWorkMarkers, cache *workCache, read rosterStampRead, layout *StampedColdLayout) *rosterWriteCursor {
 	base := w.stickyMarkers.Load()
 	if read.stamp <= 0 || base == nil || base.rows == nil || base.node != sample.node ||
 		base.clusterID != read.cluster || base.revision != sample.revision || base.revision < read.observed {
 		return nil
 	}
-	return &rosterWriteCursor{index: w, base: base, cache: cache, stamp: read.stamp, revision: base.revision}
+	cursor := &rosterWriteCursor{index: w, base: base, cache: cache, stamp: read.stamp, revision: base.revision}
+	if layout != nil && len(base.rows) == len(layout.entries) && len(base.rows) == len(sample.rows) &&
+		&base.rows[0] == &sample.rows[0] {
+		cursor.coldLayout = layout
+	}
+	return cursor
 }
 
 // tryRosterWrite returns handled=false only if it did not send a transaction
@@ -185,16 +193,41 @@ func (p *WorkTickTopology) PublishRosterAcknowledgements(writer *MotionWriter) {
 	for index, revision := range cursor.changes {
 		next.rows[index].revision = revision
 	}
+	next.coldAck = p.stampedColdAcknowledgement(cursor)
 	if cursor.index.stickyMarkers.CompareAndSwap(cursor.base, &next) {
 		m.publish.Add(1)
 		// Preserve the marker/guard revision match when this is still the
 		// cache used by the Tick. Readers in the gap fall back to exact reads.
 		advanced := *cache
 		advanced.revision = cursor.revision
+		advanced.coldAck = next.coldAck
 		if !cursor.index.cached.CompareAndSwap(cache, &advanced) {
 			m.cachePublishMiss.Add(1)
 		}
 	} else {
 		m.publishMiss.Add(1)
+	}
+}
+
+// At this point the receipt path has checked existence of every changed work
+// marker and rejected inserts and deletes. The layout is eligible only when
+// all of those refreshes are already on its exact read path.
+func (p *WorkTickTopology) stampedColdAcknowledgement(cursor *rosterWriteCursor) *stampedColdAck {
+	layout := cursor.coldLayout
+	if layout == nil || len(cursor.changes) > maxEventMarkerChanges {
+		return nil
+	}
+	for index := range cursor.changes {
+		if layout.entries[index] != nil {
+			return nil
+		}
+	}
+	member := p.reads.values[p.store.memberKey(p.actor.Node)].Revision
+	topology := p.reads.values[p.store.topologyKey()].Revision
+	if member <= 0 || topology <= 0 {
+		return nil
+	}
+	return &stampedColdAck{
+		previous: &cursor.base.rows[0], layout: layout, stamp: cursor.stamp, member: member, topology: topology,
 	}
 }

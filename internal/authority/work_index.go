@@ -614,11 +614,14 @@ func (w *WorkIndex) list(ctx context.Context, node foundation.NodeID, forMotion 
 		if clusterID != 0 {
 			publishWorkMarkers(&w.stickyMarkers, markerBaseline)
 			if w.ackRosterStamp && next != nil {
-				tickTopology.rosterAck = w.rosterWriteCursor(markerBaseline, next, rosterStamp)
+				tickTopology.rosterAck = w.rosterWriteCursor(markerBaseline, next, rosterStamp, result.stampedCold)
 			}
 		} else {
 			publishWorkMarkers(&w.eventMarkers, markerBaseline)
 		}
+	}
+	if stats != nil && stats.stampedColdAckReused {
+		w.rosterAckMetrics.coldLayoutReuse.Add(1)
 	}
 	if usedFusion {
 		stats.FusionUsed = true

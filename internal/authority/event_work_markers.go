@@ -31,6 +31,7 @@ type eventWorkMarkers struct {
 	revision  int64
 	clusterID uint64            // Only an identified sticky baseline carries a cluster identity.
 	rows      []eventWorkMarker // nil means the complete set exceeded the retention budget
+	coldAck   *stampedColdAck
 }
 
 type eventMarkerRead struct {
@@ -41,6 +42,7 @@ type eventMarkerRead struct {
 	rosterStamped bool
 	rosterStamp   rosterStampRead
 	guardValues   []authoritykv.Value
+	coldAck       *stampedColdAck
 }
 
 func (r *eventMarkerRead) requireMinimum(minimum int64) error {

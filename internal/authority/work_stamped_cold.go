@@ -21,6 +21,16 @@ type stampedColdPlan struct {
 	cell    foundation.CellID
 }
 
+// A single acknowledged successor changed only slots already requiring
+// exact reads. The shared pointer must be present in both publications.
+type stampedColdAck struct {
+	previous *eventWorkMarker
+	layout   *StampedColdLayout
+	stamp    int64
+	member   int64
+	topology int64
+}
+
 func (s *WorkTickScratch) canPlanStampedCold(markers eventMarkerRead, old, next *workCache, topology *WorkTickTopology) bool {
 	if s == nil || !s.stampedColdEnabled || !markers.rosterStamped ||
 		len(markers.rows) < 1024 || topology == nil || topology.scalarColdCell == "" ||
@@ -43,8 +53,16 @@ func (s *WorkTickScratch) reuseStampedCold(snapshot *WorkSnapshot, markers event
 ) (*StampedColdLayout, []int) {
 	plan := s.stampedCold
 	if plan == nil || plan.cell != cell || old.shards != plan.shards ||
-		len(markers.rows) != len(plan.markers) || &markers.rows[0] != &plan.markers[0] {
+		len(markers.rows) != len(plan.markers) {
 		return nil, nil
+	}
+	if &markers.rows[0] != &plan.markers[0] {
+		ack := markers.coldAck
+		if ack == nil || ack != old.coldAck || ack.layout != plan.layout || ack.previous != &plan.markers[0] ||
+			ack.stamp != old.revision {
+			return nil, nil
+		}
+		stats.stampedColdAckReused = true
 	}
 	layout := plan.layout
 	stats.MarkerRosterColdShardsShared = next.shards.share(old.shards)

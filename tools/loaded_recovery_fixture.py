@@ -19,21 +19,13 @@ import capacity
 from capacity_resources import ResourceTarget, collect_resources, write_resource_observation
 from gateway_recovery_acceptance import preflight
 from loaded_quorum_fault import stop_leader
+from loaded_recovery_modes import LEADER_FAULT_SECONDS, LEASE_SECONDS, MODES, PLACEMENT_TIMER_SECONDS, SEED, STICKY_MODES, TICK_HZ
 from remote_acceptance import save_json
 from worker_cadence import collect_worker_ticks
 from workload_schedule import summarize_bot_schedule
 
 
 BIN = Path("/fixture/bin")
-MODES = {
-    "pilot": (4, 512, 32, 36, 2, 10, "cross-all"),
-    "cross-all": (8, 5000, 256, 120, 5, 40, "cross-all"),
-    "hotspot": (8, 5000, 256, 120, 5, 40, "hotspot"),
-}
-PLACEMENT_MODES = {"coupled-cross-all": "coupled", "sticky-cross-all": "sticky"}
-MODES.update(dict.fromkeys(PLACEMENT_MODES, MODES["cross-all"]))
-LEASE_SECONDS = 3
-PLACEMENT_TIMER_SECONDS = 90
 COMPACT_MOTION_POLICY_KEYS = (
     "durable_sticky_ownership", "sticky_motion_pages", "sticky_motion_marker_delta",
     "scoped_work_index", "revisioned_work_index", "fused_work_tick_read", "revision_hinted_work_tick_read",
@@ -139,7 +131,7 @@ def fixture_config(active_count, source, successor, cell, endpoints, sticky=Fals
         raise ValueError("compact motion pages require the sticky standby configuration")
     if guarded_motion_v2 and not sticky_motion_pages:
         raise ValueError("--guarded-motion-v2 requires --sticky-motion-pages")
-    config = capacity.mesh_config(active_count, "mmo", argparse.Namespace(world_size=4096, chunk_size=16, tick_hz=20))
+    config = capacity.mesh_config(active_count, "mmo", argparse.Namespace(world_size=4096, chunk_size=16, tick_hz=TICK_HZ))
     config.update({
         "world": "dwe-linux-recovery-" + secrets.token_hex(8),
         "store_endpoints": endpoints, "member_lease_ttl": LEASE_SECONDS * 1_000_000_000,
@@ -196,7 +188,8 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
     source, successor = operator["source"], operator["successor"]
     primary = workers[source].process
     rec_dir = output / "recovery"
-    placement_mode = PLACEMENT_MODES.get(operator["mode"])
+    workload = MODES[operator["mode"]]
+    placement_mode = workload.placement
     if placement_mode:
         timer_at = beginning + PLACEMENT_TIMER_SECONDS * 1_000_000_000
         recovery = [*recovery, "--fixture-placement", placement_mode, "--fixture-timer-at-ns", str(timer_at)]
@@ -216,9 +209,9 @@ def inject_fault(output, operator, workers, config, settings, recovery, bot, beg
             raise ValueError("armed placement does not match the fixture timer or policy")
         with fence_process(config, actor, source, successor, output, fixture) as fence:
             operator["fence_before"] = fence_line(fence, "armed")
-            fault_at = beginning + MODES[operator["mode"]][5] * 1_000_000_000
+            fault_at = beginning + workload.worker_fault_seconds * 1_000_000_000
             if voters:
-                leader_at = beginning + (fault_at - beginning) // 2
+                leader_at = beginning + LEADER_FAULT_SECONDS * 1_000_000_000
                 wait_for_load_time(leader_at, bot, probe)
                 result = stop_leader(BIN / "etcdctl", voters, bot, clock_pair)
                 save_json(output / "leader-fault.json", result)
@@ -282,7 +275,7 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
                          voters=targets if leader_first else ())
         except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as err:
             failure = err
-        operator["bot_exit_code"] = bot.wait(timeout=MODES[operator["mode"]][3] + 15)
+        operator["bot_exit_code"] = bot.wait(timeout=MODES[operator["mode"]].duration_seconds + 15)
         operator["bot_exited_monotonic_ns"] = time.monotonic_ns()
     operator["clock_after"] = clock_pair()
     report = json.loads((output / "bot-report.json").read_text())
@@ -295,19 +288,19 @@ def measure(output, operator, workers, config, recovery, marker, targets, bot_ar
 
 def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
         mmo_round_recovery=False):
-    if sticky_motion_pages and mode != "sticky-cross-all":
-        raise ValueError("--sticky-motion-pages requires --mode sticky-cross-all")
+    if sticky_motion_pages and mode not in STICKY_MODES:
+        raise ValueError("--sticky-motion-pages requires a sticky recovery mode")
     if guarded_motion_v2 and not sticky_motion_pages:
         raise ValueError("--guarded-motion-v2 requires --sticky-motion-pages")
     if leader_first and not guarded_motion_v2:
         raise ValueError("--leader-first requires --guarded-motion-v2")
     if mmo_round_recovery and not leader_first:
         raise ValueError("--mmo-round-recovery requires --leader-first")
-    active_count, entities, movers, duration, pace, _, distribution = MODES[mode]
-    active = [f"node-{i}" for i in range(active_count)]
+    workload = MODES[mode]
+    active = [f"node-{i}" for i in range(workload.workers)]
     # These strips share edges of equal length. The hotspot workload chooses
     # the first shared edge, between node-0 and node-1.
-    source_index = 1 if distribution == "hotspot" else active_count // 2
+    source_index = 1 if workload.distribution == "hotspot" else workload.workers // 2
     source, successor = active[source_index], "standby"
     cell = f"cell-{source_index}"
     operator.update(mode=mode, fault_kind="SIGKILL", source=source, successor=successor, cell=cell,
@@ -335,14 +328,14 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
         stores = capacity.start_etcd(services, str(BIN / "etcd"), data, output, ports[:3], ports[3:6],
                                      targets=targets, wal_dir=wal, **storage_policy)
         config = data / "mesh.json"
-        settings = fixture_config(active_count, source, successor, cell, stores, PLACEMENT_MODES.get(mode) == "sticky",
+        settings = fixture_config(workload.workers, source, successor, cell, stores, workload.placement == "sticky",
                                   sticky_motion_pages=sticky_motion_pages, guarded_motion_v2=guarded_motion_v2)
         if sticky_motion_pages:
             operator["compact_motion_policy"] = {key: settings.get(key, False) for key in COMPACT_MOTION_POLICY_KEYS}
         if guarded_motion_v2:
             operator["compact_motion_policy"].update({key: settings[key] for key in GUARDED_MOTION_V2_KEYS})
-        if mode in PLACEMENT_MODES:
-            operator["placement_fixture"] = {"mode": PLACEMENT_MODES[mode], "lease_seconds": LEASE_SECONDS,
+        if workload.placement is not None:
+            operator["placement_fixture"] = {"mode": workload.placement, "lease_seconds": LEASE_SECONDS,
                                              "assignments": settings["assignments"], "bounds": settings["bounds"],
                                              "sticky_geometry": settings.get("durable_sticky_geometry", False)}
         config.write_text(json.dumps(settings))
@@ -365,10 +358,11 @@ def run(mode, output, operator, *, sticky_motion_pages=False, guarded_motion_v2=
         operator["source_pid"] = workers[source].process.pid
         marker = data / "load-start"
         bot_args = [str(BIN / "bot"), "-mesh", str(config), "-worlds", ingress,
-                    "-scenario", "mmo", "-distribution", distribution, "-entities", str(entities),
-                    "-observers", str(movers), "-movers", str(movers), "-duration", f"{duration}s",
-                    "-round-interval", f"{pace}s", "-seed", "42", "-aoi-limit", "512",
-                    "-parallelism", "8" if mode == "pilot" else "16", "-batch-aoi", "-workload-start-file", str(marker)]
+                    "-scenario", "mmo", "-distribution", workload.distribution, "-entities", str(workload.entities),
+                    "-observers", str(workload.observers), "-movers", str(workload.movers),
+                    "-duration", f"{workload.duration_seconds}s", "-round-interval", f"{workload.slot_seconds}s",
+                    "-seed", str(SEED), "-aoi-limit", "512", "-parallelism", str(workload.parallelism),
+                    "-batch-aoi", "-workload-start-file", str(marker)]
         if mmo_round_recovery:
             bot_args.append("-mmo-round-recovery")
             operator["mmo_round_recovery"] = True
@@ -385,8 +379,8 @@ def main():
     parser.add_argument("--leader-first", action="store_true")
     parser.add_argument("--mmo-round-recovery", action="store_true")
     args = parser.parse_args()
-    if args.sticky_motion_pages and args.mode != "sticky-cross-all":
-        parser.error("--sticky-motion-pages requires --mode sticky-cross-all")
+    if args.sticky_motion_pages and args.mode not in STICKY_MODES:
+        parser.error("--sticky-motion-pages requires a sticky recovery mode")
     if args.guarded_motion_v2 and not args.sticky_motion_pages:
         parser.error("--guarded-motion-v2 requires --sticky-motion-pages")
     if args.leader_first and not args.guarded_motion_v2:

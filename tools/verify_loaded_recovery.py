@@ -13,16 +13,17 @@ import re
 import time
 
 from container_host_loss import exact_receipt, verify_majority
+from loaded_recovery_cadence import summarize_unaffected_worker_cadence
+from loaded_recovery_modes import (
+    LEADER_FAULT_SECONDS, LEASE_SECONDS, MODES, PLACEMENT_MODES, PLACEMENT_PAIR, PLACEMENT_TIMER_SECONDS,
+    SEED, STICKY_10K_MODE, STICKY_MODES, TICK_HZ, WORKER_FAULT_SECONDS,
+)
 from multihost_tls_probe import quorum_result
 from verify_gateway_recovery import ZERO, verify_probes, verify_run as verify_gateway_run, verify_snapshots
 
 
 NS_PER_MS = 1_000_000
 CLOCK_TOLERANCE_NS = 25 * NS_PER_MS
-PLACEMENT_MODES = {'coupled-cross-all': 'coupled', 'sticky-cross-all': 'sticky'}
-PLACEMENT_TIMER_SECONDS = 90
-LEADER_FAULT_SECONDS = 20
-WORKER_FAULT_SECONDS = 40
 
 
 def require(condition, message):
@@ -476,7 +477,7 @@ def placement_snapshot(row, actor, mode, expected_spatial_cell):
 def verify_placement(operator, recovery, armed, schedule, timing, bot_window):
     mode = PLACEMENT_MODES[operator['mode']]
     spec = operator['placement_fixture']
-    require(spec['mode'] == mode and spec['lease_seconds'] == 3 and spec['sticky_geometry'] is False,
+    require(spec['mode'] == mode and spec['lease_seconds'] == LEASE_SECONDS and spec['sticky_geometry'] is False,
             'fixture layout or membership lease does not match the selected placement arm')
     request = recovery['fixture_placement']
     timer_id = armed['nonce'] + '-placement-timer'
@@ -486,7 +487,7 @@ def verify_placement(operator, recovery, armed, schedule, timing, bot_window):
             'armed account is not bound to the original placement, timer and load window')
     source, successor, cell = (operator[key] for key in ('source', 'successor', 'cell'))
     initial_layout = {assignment['cell']: assignment for assignment in spec['assignments']}
-    require(len(initial_layout) == len(spec['assignments']) and len(initial_layout) == 8 and
+    require(len(initial_layout) == len(spec['assignments']) == MODES[operator['mode']].workers and
             initial_layout[cell]['node'] == source, 'invalid initial fixture layout')
     spatial = request['spatial_cell']
     held, home = initial_layout[spatial]['bounds'], initial_layout[cell]['bounds']
@@ -557,7 +558,7 @@ def verify_placement_command(command, mode, sticky_motion_pages, *, guarded_moti
     require(not mmo_round_recovery or leader_first, '--mmo-round-recovery requires --leader-first')
     expected = ['--mode', mode, '--output', '/evidence']
     if sticky_motion_pages:
-        require(mode == 'sticky-cross-all', '--sticky-motion-pages requires the sticky-cross-all fixture')
+        require(mode in STICKY_MODES, '--sticky-motion-pages requires a sticky recovery mode')
         expected.append('--sticky-motion-pages')
     if guarded_motion_v2:
         expected.append('--guarded-motion-v2')
@@ -678,12 +679,26 @@ def evidence_digests(directory, members, placement=False, *, guarded_motion_v2=F
     return {name: sha256(directory / name) for name in sorted(names)}
 
 
+def verify_placement_workload(mode, config, workers):
+    workload = MODES[mode]
+    expected = {
+        'entities_spawned': workload.entities, 'world_nodes': workload.workers,
+        'movers': workload.movers, 'observers': workload.observers,
+        'round_interval_ns': workload.slot_seconds * 1_000_000_000,
+        'duration_requested_ns': workload.duration_seconds * 1_000_000_000,
+        'seed': SEED, 'tick_interval_ns': 1_000_000_000 // TICK_HZ,
+        'parallelism': workload.parallelism, 'distribution': workload.distribution,
+    }
+    require(config == expected and workers['proof'] != 'bot_overlap_only',
+            'placement arm did not use the fixed live MMO offer')
+
+
 def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
                 mmo_round_recovery=False):
     operator = read(directory / 'operator.json')
     require(operator['mode'] == directory.name, 'operator evidence belongs to a different mode')
-    require(not sticky_motion_pages or operator['mode'] == 'sticky-cross-all',
-            '--sticky-motion-pages requires the sticky-cross-all fixture')
+    require(not sticky_motion_pages or operator['mode'] in STICKY_MODES,
+            '--sticky-motion-pages requires a sticky recovery mode')
     require(not guarded_motion_v2 or sticky_motion_pages, '--guarded-motion-v2 requires --sticky-motion-pages')
     require(not leader_first or guarded_motion_v2, '--leader-first requires --guarded-motion-v2')
     require(not mmo_round_recovery or leader_first, '--mmo-round-recovery requires --leader-first')
@@ -700,7 +715,8 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
             'missing Linux kernel identity or ordinary storage mounts')
     if 'boot_id' in storage:
         require(storage['boot_id'] == operator['boot_id'], 'storage evidence was recorded in a different boot')
-    bot = verify_bot(read(directory / 'bot-report.json'), build, operator, read(directory / 'bot-schedule.json'),
+    raw_bot = read(directory / 'bot-report.json')
+    bot = verify_bot(raw_bot, build, operator, read(directory / 'bot-schedule.json'),
                      mmo_round_recovery=mmo_round_recovery)
     evidence = directory / 'recovery'
     recovery = read(evidence / 'recovery.json')
@@ -744,11 +760,7 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
         verify_placement_command(command, operator['mode'], sticky_motion_pages,
                                  guarded_motion_v2=guarded_motion_v2, leader_first=leader_first,
                                  mmo_round_recovery=mmo_round_recovery)
-        require(bot['config'] == {
-            'entities_spawned': 5000, 'world_nodes': 8, 'movers': 256, 'observers': 256,
-            'round_interval_ns': 5_000_000_000, 'duration_requested_ns': 120_000_000_000, 'seed': 42,
-            'tick_interval_ns': 50_000_000, 'parallelism': 16, 'distribution': 'cross-all',
-        } and workers['proof'] != 'bot_overlap_only', 'placement arm did not use the fixed live MMO offer')
+        verify_placement_workload(operator['mode'], bot['config'], workers)
         placement['placement'] = verify_placement(operator, recovery, armed, operator['timer_evidence'],
                                                    timing, bot['window_unix_ns'])
         if compact:
@@ -758,6 +770,9 @@ def verify_case(directory, build, *, sticky_motion_pages=False, guarded_motion_v
     membership = verify_membership(directory, storage, guarded_motion_v2=guarded_motion_v2)
     if leader_first:
         placement['leader_fault'] = verify_leader_fault(directory, membership, operator, timing, bot['window_unix_ns'])
+    if operator['mode'] == STICKY_10K_MODE:
+        placement['unaffected_worker_cadence'] = summarize_unaffected_worker_cadence(
+            rows(directory / 'worker-ticks.jsonl'), raw_bot, operator)
     resources = optional_resources(directory, membership, timing, bot['window_unix_ns'])
     return {'mode': operator['mode'], 'storage': storage, 'bot': bot, 'clock': timing, 'client': client,
             'recovery_durations_ns': durations, 'client_probe_evidence': observation, 'authority': snapshots, 'fence': fence,
@@ -774,7 +789,7 @@ def main():
     parser.add_argument('output', type=Path)
     parser.add_argument('modes', nargs='*')
     parser.add_argument('--sticky-motion-pages', action='store_true',
-                        help='verify explicit compact motion storage and marker delta in the sticky-cross-all fixture')
+                        help='verify explicit compact motion storage and marker delta in a sticky recovery mode')
     parser.add_argument('--guarded-motion-v2', action='store_true',
                         help='verify guarded V2 activity on the source and the recovered Worker')
     parser.add_argument('--leader-first', action='store_true',
@@ -782,8 +797,8 @@ def main():
     parser.add_argument('--mmo-round-recovery', action='store_true',
                         help='verify opt-in logical recovery and separate replay counters in the two-fault fixture')
     args = parser.parse_args()
-    if args.sticky_motion_pages and args.modes and args.modes != ['sticky-cross-all']:
-        parser.error('--sticky-motion-pages requires the sticky-cross-all fixture')
+    if args.sticky_motion_pages and set(args.modes) - STICKY_MODES:
+        parser.error('--sticky-motion-pages requires a sticky recovery mode')
     if args.guarded_motion_v2 and not args.sticky_motion_pages:
         parser.error('--guarded-motion-v2 requires --sticky-motion-pages')
     if args.leader_first and not args.guarded_motion_v2:
@@ -791,8 +806,8 @@ def main():
     if args.mmo_round_recovery and not args.leader_first:
         parser.error('--mmo-round-recovery requires --leader-first')
     modes = args.modes or sorted(p.name for p in args.root.iterdir() if (p / 'operator.json').is_file())
-    if args.sticky_motion_pages and modes != ['sticky-cross-all']:
-        parser.error('--sticky-motion-pages requires the sticky-cross-all fixture')
+    if args.sticky_motion_pages and set(modes) - STICKY_MODES:
+        parser.error('--sticky-motion-pages requires a sticky recovery mode')
     require(modes and len(set(modes)) == len(modes) and all(re.fullmatch('[a-z0-9_-]+', mode) for mode in modes),
             'no unique loaded recovery cases selected')
     cases, builds = {}, {}
@@ -809,8 +824,8 @@ def main():
         duration = Decimal(result['recovery_durations_ns']['client_recovery_upper_bound_ns']) / NS_PER_MS
         print(f"{mode}: {duration:.3f} ms, {result['worker_progress']['proof']}, "
               f"{result['bot']['errors']} workload errors, {result['bot']['completed_rounds']}/{result['bot']['requested_rounds']} rounds")
-    if PLACEMENT_MODES.keys() <= cases.keys():
-        coupled, sticky = ('coupled-cross-all', 'sticky-cross-all')
+    if all(mode in cases for mode in PLACEMENT_PAIR):
+        coupled, sticky = PLACEMENT_PAIR
         layouts = [{key: value for key, value in cases[arm]['placement']['fixture'].items() if key != 'mode'}
                    for arm in (coupled, sticky)]
         require(all(builds[coupled][key] == builds[sticky][key] for key in ('commit', 'sha256', 'fixture_sha256'))

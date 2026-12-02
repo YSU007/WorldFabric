@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 import uuid
 
 import wal_media_experiment
+from loaded_recovery_modes import MODES, STICKY_10K_MODE, STICKY_MODES
 from wal_media_experiment import BACKEND, PYTHON, WAL, check, stage_fixture
 
 
@@ -64,8 +65,8 @@ def cleanup(token, volumes, evidence):
 
 def run_case(fixture, evidence, mode, *, sticky_motion_pages=False, guarded_motion_v2=False, leader_first=False,
              mmo_round_recovery=False):
-    if sticky_motion_pages and mode != "sticky-cross-all":
-        raise ValueError("--sticky-motion-pages requires --mode sticky-cross-all")
+    if sticky_motion_pages and mode not in STICKY_MODES:
+        raise ValueError("--sticky-motion-pages requires a sticky recovery mode")
     if guarded_motion_v2 and not sticky_motion_pages:
         raise ValueError("--guarded-motion-v2 requires --sticky-motion-pages")
     if leader_first and not guarded_motion_v2:
@@ -123,8 +124,7 @@ def main():
     parser.add_argument("--source", type=Path, required=True, help="clean Git checkout for the Linux arm64 build")
     parser.add_argument("--output", type=Path, required=True, help="parent directory for a new mode evidence directory")
     parser.add_argument("--etcd", type=Path, required=True, help="Linux arm64 etcd extracted from the pinned image")
-    parser.add_argument("--mode", choices=("pilot", "cross-all", "hotspot", "coupled-cross-all", "sticky-cross-all"),
-                        required=True)
+    parser.add_argument("--mode", choices=tuple(MODES), required=True)
     parser.add_argument("--sticky-motion-pages", action="store_true",
                         help="use compact motion storage and marker delta in the sticky standby fixture")
     parser.add_argument("--guarded-motion-v2", action="store_true",
@@ -134,8 +134,8 @@ def main():
                         help="replay round requests within their original slot during the two-fault fixture")
     parser.add_argument("--etcdctl", type=Path, help="Linux arm64 etcdctl from the same pinned release")
     args = parser.parse_args()
-    if args.sticky_motion_pages and args.mode != "sticky-cross-all":
-        parser.error("--sticky-motion-pages requires --mode sticky-cross-all")
+    if args.sticky_motion_pages and args.mode not in STICKY_MODES:
+        parser.error("--sticky-motion-pages requires a sticky recovery mode")
     if args.guarded_motion_v2 and not args.sticky_motion_pages:
         parser.error("--guarded-motion-v2 requires --sticky-motion-pages")
     if args.leader_first and not args.guarded_motion_v2:
@@ -148,7 +148,7 @@ def main():
     etcd = args.etcd.resolve(strict=True)
     etcdctl = args.etcdctl.resolve(strict=True) if args.leader_first else None
     driver = Path(__file__).resolve()
-    host_tools = (driver, Path(wal_media_experiment.__file__).resolve())
+    host_tools = (driver, Path(wal_media_experiment.__file__).resolve(), driver.with_name("loaded_recovery_modes.py"))
     if not (src / "tools" / INNER).is_file():
         parser.error(f"--source checkout must contain tools/{INNER}")
     for tool in host_tools:
@@ -163,8 +163,10 @@ def main():
         stage_root = Path(staging)
         fixture = stage_fixture(src, stage_root, etcd, extra_commands=TOOLS)
         metadata = json.loads((stage_root / "build.json").read_text())
-        measured_scripts = (driver.name, host_tools[1].name, INNER, "gateway_recovery_acceptance.py", "remote_acceptance.py",
-                            "verify_loaded_recovery.py", "verify_gateway_recovery.py")
+        measured_scripts = (*(tool.name for tool in host_tools), INNER, "gateway_recovery_acceptance.py",
+                            "remote_acceptance.py", "verify_loaded_recovery.py", "verify_gateway_recovery.py")
+        if args.mode == STICKY_10K_MODE:
+            measured_scripts += ("loaded_recovery_cadence.py",)
         if etcdctl is not None:
             copied = fixture / "bin/etcdctl"
             shutil.copy2(etcdctl, copied)

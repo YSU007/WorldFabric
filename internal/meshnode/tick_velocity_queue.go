@@ -41,6 +41,7 @@ type tickVelocityRequest struct {
 	done  chan tickVelocityReply
 	phase tickVelocityPhase              // protected by the queue mutex
 	plan  *authority.GuardedVelocityPlan // accessed only by the claiming Tick
+	ageAt time.Time                      // enqueue or claim time, protected by the queue mutex
 }
 
 func (r *tickVelocityRequest) motionInput() authority.MotionVelocityInput {
@@ -78,6 +79,7 @@ type tickVelocityQueue struct {
 	coldAttempts atomic.Uint64
 	coldInputs   atomic.Uint64
 	cohortTicks  atomic.Uint64
+	age          tickVelocityAgeMetrics
 }
 
 func newTickVelocityQueue(limit int) *tickVelocityQueue {
@@ -132,13 +134,19 @@ func (q *tickVelocityQueue) enqueue(ctx context.Context, input authority.MotionV
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if err := ctx.Err(); err != nil {
+		q.age.rejectedCanceled.Add(1)
 		return nil, err
 	}
-	if q.closed || len(q.pending)+len(q.active) >= tickVelocityBacklog {
+	if q.closed {
+		q.age.rejectedClosed.Add(1)
+		return nil, authoritykv.ErrUnavailable
+	}
+	if len(q.pending)+len(q.active) >= tickVelocityBacklog {
+		q.age.rejectedFull.Add(1)
 		return nil, authoritykv.ErrUnavailable
 	}
 	input.Command.Component.Data = bytes.Clone(input.Command.Component.Data)
-	request := &tickVelocityRequest{ctx: ctx, input: input, done: make(chan tickVelocityReply, 1)}
+	request := &tickVelocityRequest{ctx: ctx, input: input, done: make(chan tickVelocityReply, 1), ageAt: time.Now()}
 	q.pending = append(q.pending, request)
 	q.queued.Add(1)
 	return request, nil
@@ -183,10 +191,13 @@ func (q *tickVelocityQueue) cancelWait(request *tickVelocityRequest, err error) 
 		if i >= 0 {
 			q.pending = slices.Delete(q.pending, i, i+1)
 		}
+		request.observeResultAge(&q.age.enqueueToAbandon)
 		request.phase = tickVelocityFinished
 	case tickVelocityDispatched:
+		request.observeResultAge(&q.age.claimToError)
 		err = errors.Join(authoritykv.ErrResultUnknown, err)
 	case tickVelocityReleased:
+		request.observeResultAge(&q.age.claimToError)
 		q.release(request)
 	}
 	return tickVelocityReply{err: err}
@@ -213,6 +224,7 @@ func (q *tickVelocityQueue) claimExpired(request *tickVelocityRequest) bool {
 		}
 		q.pending = slices.Delete(q.pending, index, index+1)
 		q.active[id] = request
+		request.observeClaimAge(&q.age.enqueueToClaim, time.Now())
 		request.phase = tickVelocityReleased
 		q.fallback.Add(1)
 		q.waitFallback.Add(1)
@@ -236,8 +248,13 @@ func (q *tickVelocityQueue) claimForTick(candidates []authority.Record, accepts,
 	if q.limit > maxTickVelocityLimit {
 		pageClaims = make(map[uint64]int)
 	}
+	var claimAt time.Time
+	if len(q.pending) != 0 {
+		claimAt = time.Now()
+	}
 	for _, request := range q.pending {
 		if err := request.ctx.Err(); err != nil {
+			request.observeResultAge(&q.age.enqueueToAbandon)
 			request.phase = tickVelocityFinished
 			request.done <- tickVelocityReply{err: err}
 			continue
@@ -256,6 +273,7 @@ func (q *tickVelocityQueue) claimForTick(candidates []authority.Record, accepts,
 			pageClaims[page]++
 		}
 		q.active[id] = request
+		request.observeClaimAge(&q.age.enqueueToClaim, claimAt)
 		if index, found := findTickVelocityCandidate(candidates, id); found && request.input.Command.Vector != (foundation.Vec2{}) {
 			candidate := candidates[index]
 			if accepts == nil || accepts(candidate) {
@@ -293,9 +311,11 @@ func (q *tickVelocityQueue) resumeFallback(requests []*tickVelocityRequest) {
 			continue
 		}
 		if err := request.ctx.Err(); err != nil {
+			request.observeResultAge(&q.age.claimToError)
 			q.release(request)
 			request.done <- tickVelocityReply{err: err}
 		} else if q.closed {
+			request.observeResultAge(&q.age.claimToError)
 			q.release(request)
 			request.done <- tickVelocityReply{err: authoritykv.ErrUnavailable}
 		} else {
@@ -314,12 +334,18 @@ func (q *tickVelocityQueue) release(request *tickVelocityRequest) {
 func (q *tickVelocityQueue) finishFallback(request *tickVelocityRequest) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	request.observeResultAge(&q.age.claimToScalarExit)
 	q.release(request)
 }
 
 func (q *tickVelocityQueue) complete(request *tickVelocityRequest, owner mesh.Authority, err error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	if err == nil {
+		request.observeResultAge(&q.age.claimToPublished)
+	} else {
+		request.observeResultAge(&q.age.claimToError)
+	}
 	switch {
 	case err == nil:
 		q.applied.Add(1)
@@ -338,6 +364,7 @@ func (q *tickVelocityQueue) close() {
 	}
 	q.closed = true
 	for _, request := range q.pending {
+		request.observeResultAge(&q.age.enqueueToAbandon)
 		request.phase = tickVelocityFinished
 		request.done <- tickVelocityReply{err: authoritykv.ErrUnavailable}
 	}
@@ -364,6 +391,7 @@ func (q *tickVelocityQueue) writeMetrics(out io.Writer) {
 	} {
 		fmt.Fprintf(out, "%s{outcome=%q} %d\n", name, series.name, series.value)
 	}
+	q.age.writeMetrics(out)
 }
 
 func (q *tickVelocityQueue) writeColdMetrics(out io.Writer) {

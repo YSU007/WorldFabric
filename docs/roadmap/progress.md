@@ -2905,3 +2905,16 @@
 | Known Limitations | 本机两次进程故障。满负载整机退出仍待现场测量。 |
 | Risks | 全发压窗口记录了输入和观察失败。 |
 | Next Phase | 使用目标负载与真实物理故障域完成逐台故障验收。 |
+
+### Phase 9 · MMO 固定时隙恢复
+
+| 项目 | 结果 |
+|---|---|
+| Completed | 在实际连续进程故障中完成绝对时隙内的 MMO 输入与整帧恢复验收。 |
+| Code Changes | Bot 增加 `-mmo-round-recovery`，独立记录应用层重放计数。带载夹具和复核脚本支持同规格对照。 |
+| Architecture Decisions | 首次供给完整派发后只重放暂时不可用的输入，保留原操作 ID、速度和目标；整帧按原权限重新获取。 |
+| Test Results | 全库短测、定向 Go 竞态与 Python 工具测试通过。 |
+| Benchmark Results | 同构建关闭组 40 次应用错误，启用组零应用错误及零轮次超时，24/24 轮。计数已用两种方式验证。 [实测](../benchmark/phase-9-mmo-slot-recovery.md) |
+| Known Limitations | 复跑覆盖本机 5,000 实体的进程故障。 |
+| Risks | 对照中启用组的输入阶段最大耗时与 HTTP 请求数增加，均按原时隙计入。 |
+| Next Phase | 在目标容量和物理故障域中复验客户端恢复及供给。 |

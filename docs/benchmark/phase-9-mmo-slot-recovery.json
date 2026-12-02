@@ -1,0 +1,643 @@
+{
+  "build": {
+    "build": {
+      "commands": [
+        [
+          "go",
+          "build",
+          "-trimpath",
+          "-o",
+          "/private/tmp/dwe-round-recovery.aHlsnJ/candidate-run/.fixture-irwirxml/fixture/bin/worldd",
+          "./cmd/worldd"
+        ],
+        [
+          "go",
+          "build",
+          "-trimpath",
+          "-o",
+          "/private/tmp/dwe-round-recovery.aHlsnJ/candidate-run/.fixture-irwirxml/fixture/bin/bot",
+          "./cmd/bot"
+        ],
+        [
+          "go",
+          "build",
+          "-trimpath",
+          "-o",
+          "/private/tmp/dwe-round-recovery.aHlsnJ/candidate-run/.fixture-irwirxml/fixture/bin/gatewayd",
+          "./cmd/gatewayd"
+        ],
+        [
+          "go",
+          "build",
+          "-trimpath",
+          "-o",
+          "/private/tmp/dwe-round-recovery.aHlsnJ/candidate-run/.fixture-irwirxml/fixture/bin/worldctl",
+          "./cmd/worldctl"
+        ],
+        [
+          "go",
+          "build",
+          "-trimpath",
+          "-o",
+          "/private/tmp/dwe-round-recovery.aHlsnJ/candidate-run/.fixture-irwirxml/fixture/bin/loadedrecovery",
+          "./tools/loadedrecovery"
+        ]
+      ],
+      "cwd": "/private/tmp/dwe-round-recovery.aHlsnJ/source",
+      "env_overrides": {
+        "CGO_ENABLED": "0",
+        "GOARCH": "arm64",
+        "GOMAXPROCS": "4",
+        "GOOS": "linux",
+        "GOTOOLCHAIN": "local"
+      }
+    },
+    "commit": "15abba7beb6291e24fbe1572424b11fa01d9f35d",
+    "fixture_goarch": "arm64",
+    "fixture_sha256": {
+      "container_host_loss.py": "0d50d3a5f6303e274b304a175979cfab59500c1f8e60e6b1a483fbc9d474c4ff",
+      "gateway_recovery_acceptance.py": "0f04b2b3bca16f8823a621f1349dba67fd47c45ff09012df44015ba8749067ac",
+      "loaded_quorum_fault.py": "7f0266d73f3a9d911b840720b71a3c03acc1660d820e330485e46a5a5762e6d5",
+      "loaded_recovery_experiment.py": "78a0a707ddf638dc47efbbd7de44cfa312b2b0b2bc90100ed7e0a21de9155b10",
+      "loaded_recovery_fixture.py": "2741349a52f1854ec99634288c5dd42fbc2ccd42f839ceb361be9c052d04d04e",
+      "multihost_tls_probe.py": "f15dbd6b010b74a68cd050cc0e62c2ccf2d604b18899fb4550875f6187e3b8c6",
+      "remote_acceptance.py": "1455ecfd2d941abb02cb30db880c8f83cfcd6328fddceca2d66d861d9acf2f18",
+      "verify_gateway_recovery.py": "42b3c7d759ea3d35372344891f58e18a55442dfeb324bb29bc83da696a17c95c",
+      "verify_loaded_recovery.py": "4bb24eb479b1fc47225d7b80b17b7f77a3e215e3b09c5ca6c5ae3e6bb9500ffa",
+      "wal_media_experiment.py": "71d4c32904ed2efe487f860541268933948e0c122d40ae07352dab85574dbd05"
+    },
+    "gomaxprocs": 4,
+    "images": {
+      "etcd": "quay.io/coreos/etcd:v3.7.1@sha256:3c66a5191d37a11af19f50ad49beed162a988bd1752eabc9fe6b164f7ee443e5",
+      "ids": {
+        "etcd": "sha256:9ff3c85f7268593c7630b5a7ed6497efa4f657f603aeb415dcf1c41f33e092fd",
+        "python": "sha256:e75e9b18dfb7545737705492a76e260e4e23082807bc910c3f85f490c6122700"
+      },
+      "python": "python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e"
+    },
+    "sha256": {
+      "bot": "88a9bcd56e347fa404bad8f552177cc91747a5cb3dea6c0ff43bef8deaadc53c",
+      "etcd": "831718a9a3f6278a3aca2aba370ebf8d5cc23fd34a2ddd296bfc640a0f114b3d",
+      "etcdctl": "a1fe34bce459d21caf7f291084c159a70b11b9570f9b00e4bd1cc0ee4ae9c47c",
+      "gatewayd": "c450837890683b1e4019b28d085b4bf789104779f3b308ef5b93634aa6527433",
+      "loadedrecovery": "2eab4cdce93631d1eb8afbbb3455d7d4806b0ead2ede54a9a74172343e290d25",
+      "worldctl": "9b5703d4f91d47e269f76f8c8b0b7a015210bbb78649fe45fa31a1129658e817",
+      "worldd": "c593a7d8b905cfbcbec1fb29d2c648bffa53aa207631acef9ba603a0f6a04cfb"
+    },
+    "versions": {
+      "docker": "29.8.2 linux aarch64 OrbStack 7.2.12-orbstack-00394-gbecdd6130068 10 16818991104",
+      "go": "go version go1.27.1 darwin/arm64"
+    }
+  },
+  "cases": {
+    "candidate": {
+      "bot_phase_latency_ns": {
+        "input": {
+          "max": 4320898617,
+          "p50": 551414681,
+          "p95": 3556070090,
+          "p99": 4320898617,
+          "p99_9": 4320898617
+        },
+        "observe": {
+          "max": 79213030,
+          "p50": 39441326,
+          "p95": 59753387,
+          "p99": 79213030,
+          "p99_9": 79213030
+        }
+      },
+      "client_recovery_durations_ns": {
+        "client_recovery_upper_bound_ns": 3896583403,
+        "fresh_input_from_permit_ns": 3896583403,
+        "fresh_view_from_permit_ns": 109136151,
+        "observed_view_gap_ns": 104469321
+      },
+      "gateway_receipts": {
+        "after": [
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:8beb2ce6b025b6516f61e6de3df667d69951512c08319dc80fe209bd1c259fac",
+            "outcome": "applied",
+            "owner": "node-4",
+            "revision": 6432,
+            "version": 2,
+            "view_version": 1
+          },
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:e662c18f9fbd553f1fb06833b9d3a20b16543130058b20c0137d6c0455dcd981",
+            "outcome": "applied",
+            "owner": "node-4",
+            "revision": 6434,
+            "version": 3,
+            "view_version": 1
+          },
+          {
+            "epoch": 2,
+            "found": true,
+            "id": "command:mmo:de04fe25129fd1d10192d39937cec3da81fdc935f3347d73f1e13a9e7e616fac",
+            "outcome": "applied",
+            "owner": "standby",
+            "revision": 11227,
+            "version": 4,
+            "view_version": 2
+          }
+        ],
+        "before": [
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:8beb2ce6b025b6516f61e6de3df667d69951512c08319dc80fe209bd1c259fac",
+            "outcome": "applied",
+            "owner": "node-4",
+            "revision": 6432,
+            "version": 2,
+            "view_version": 1
+          },
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:e662c18f9fbd553f1fb06833b9d3a20b16543130058b20c0137d6c0455dcd981",
+            "outcome": "applied",
+            "owner": "node-4",
+            "revision": 6434,
+            "version": 3,
+            "view_version": 1
+          },
+          {
+            "found": false,
+            "id": "command:mmo:de04fe25129fd1d10192d39937cec3da81fdc935f3347d73f1e13a9e7e616fac"
+          }
+        ]
+      },
+      "http": {
+        "payload_bytes_per_second": 177392.34166666667,
+        "request_payload_bytes": 1545617,
+        "requests": 7787,
+        "response_payload_bytes": 19741464
+      },
+      "leader_recovery_upper_bound_ns": 1103787412,
+      "mmo_round_recovery_enabled": true,
+      "raw_sha256": {
+        "binary-sha256.json": "89513eaf1339c82eb04a84ef22b295c474f3ec42cf615cf65769128d574cd39b",
+        "bot-report.json": "33ca39c835eb51658103794cf6a940d50cb5bce3e7edff85857a8ceb0e0b9b2c",
+        "bot-schedule.json": "4c1c8eed36d207739a3a031f9ef412265728f6929458850b119aed4c105160df",
+        "build.json": "f47fdef304c4f6fb2718239d28e509774c5ea39701c60b25014f9eafd579d63d",
+        "command.json": "b158b21f7b5cecd7846e5bfee7f38253efe00cb9493c673f531df4b843d8d11f",
+        "etcd-capacity-0.log": "e54aa918d2f85d0145b7846649e7a9fe1a0f6dde42290ce9e2dad7dd372b887b",
+        "etcd-capacity-1.log": "dd8974c9c92bca536052a9685b44eb6483ec582da6ff2888cf589d8ab804c413",
+        "etcd-capacity-2.log": "c6e6cd7b581c3956d9b7546c4e15eb8bc269b3aab9bb5138080f26e08bbdbbc7",
+        "etcd-layout.json": "1cf7685df66ebbcb69461df9463f22b05abbd34ccc964d658140ab8d0c08c82e",
+        "fixture.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "leader-fault.json": "fd81fe073b060c38e121a5a88315bbbca81435ca4eb420b7a15e5e2f45659753",
+        "operator.json": "f78497455ae13e2d38bd5c63065890c6c21846864a60a376db0a012a2b886f2b",
+        "recovery/armed.json": "4e8db91e82dabb015c543306c3cc2d6250a34427e4a739617160eb1d9c9aeba3",
+        "recovery/client-probes.jsonl": "432b876706e6ddf9a30aa07d4bb1c3a113bf9ab764d93dbc07231e1014d561dd",
+        "recovery/fault-applied": "d29d100ebef516ae5ffa079c8d158ef5f2c283ac32e893bb91e24220e1bfc1f5",
+        "recovery/fault-permit.json": "bc877b8e4764d6a5d1d5c78f2548cea95abfdc78288cbcf2c115e07558ed5a0d",
+        "recovery/fault-request": "d29d100ebef516ae5ffa079c8d158ef5f2c283ac32e893bb91e24220e1bfc1f5",
+        "recovery/recovery.json": "1d804f8d20927b6605487c46bafb8bf5bd6367b2ba47fe41b3b6a39b13767d58",
+        "resource-observation.json": "ece92e15b7ddec766825675b37ea6eb4a6211b0103976cad51ad463337aeb0cc",
+        "resource-samples.jsonl": "4fd704a7eae81270750088bfea49d595a5d7b0afa6feb3607b3025d034b0d1ea",
+        "source-at-permit.prom": "7cfd557a506b544df5846239aecadff94bea275207eb5db95e460e4c4981dba0",
+        "storage-layout.json": "ab23004345e01ba532a4e73b6039012ec95512c0c4e53e48c7a8ca7698e24375",
+        "successor-after-recovery.prom": "dc8bc02903da5ab725a663a7208f58b392768d6227c0ab506c9748b54913f5b9",
+        "worker-ticks.jsonl": "b5ed3f34be041dc3d37425378a173fa7516e5d12315ff0284f97043a96f009d2"
+      },
+      "source_and_successor": {
+        "configuration": {
+          "durable_handoff_batch": false,
+          "durable_motion_ack_velocity": true,
+          "durable_sticky_ownership": true,
+          "durable_target_commit": false,
+          "etcd_leader_read_preference": true,
+          "fused_work_tick_read": false,
+          "revision_hinted_work_tick_read": false,
+          "revisioned_work_index": true,
+          "scoped_work_index": true,
+          "sticky_motion_base_hints": true,
+          "sticky_motion_guard_reuse": true,
+          "sticky_motion_guard_reuse_rebase": true,
+          "sticky_motion_guarded_route_hint": true,
+          "sticky_motion_marker_delta": true,
+          "sticky_motion_marker_prefetch": false,
+          "sticky_motion_page_guards": true,
+          "sticky_motion_page_wire_v2": true,
+          "sticky_motion_pages": true,
+          "sticky_motion_tick_velocity": true
+        },
+        "source_guarded_motion_at_permit": {
+          "guard_reuse_full_samples": 153,
+          "guarded_batches_applied": 779,
+          "rebased_rows": 24354,
+          "tick_velocity_committed": 252,
+          "wire_version": 2
+        },
+        "source_marker_delta_at_permit": {
+          "attempted_reads": 1330,
+          "fallback_reads": 0,
+          "proved_reads": 1330
+        },
+        "successor_guarded_motion_after_recovery": {
+          "guard_reuse_full_samples": 5,
+          "guarded_batches_applied": 926,
+          "rebased_rows": 33120,
+          "sample_monotonic_ns": [
+            2387932032299065,
+            2387932032678193
+          ],
+          "tick_velocity_committed": 373,
+          "wire_version": 2
+        }
+      },
+      "storage_receipts": {
+        "after_write": {
+          "acknowledging_voter_id": "15386752891930805052",
+          "key": "/dwe-loaded-quorum/c13627167392b8333ac4a8aad25f661e/after",
+          "reads": {
+            "http://127.0.0.1:47791": {
+              "revision": 8101,
+              "serving_member_id": "2810895907852482718"
+            },
+            "http://127.0.0.1:49183": {
+              "revision": 8101,
+              "serving_member_id": "15386752891930805052"
+            }
+          },
+          "revision": 8101
+        },
+        "before_write": {
+          "acknowledging_voter_id": "13154794299775211476",
+          "key": "/dwe-loaded-quorum/c13627167392b8333ac4a8aad25f661e/before",
+          "reads": {
+            "http://127.0.0.1:36539": {
+              "revision": 8081,
+              "serving_member_id": "13154794299775211476"
+            },
+            "http://127.0.0.1:47791": {
+              "revision": 8081,
+              "serving_member_id": "2810895907852482718"
+            },
+            "http://127.0.0.1:49183": {
+              "revision": 8081,
+              "serving_member_id": "15386752891930805052"
+            }
+          },
+          "revision": 8081
+        },
+        "retained_reads": {
+          "http://127.0.0.1:47791": {
+            "revision": 8081,
+            "serving_member_id": "2810895907852482718"
+          },
+          "http://127.0.0.1:49183": {
+            "revision": 8081,
+            "serving_member_id": "15386752891930805052"
+          }
+        }
+      },
+      "window": {
+        "aggregate_error_scope": "entire workload window",
+        "completed_rounds": 24,
+        "config": {
+          "distribution": "cross-all",
+          "duration_requested_ns": 120000000000,
+          "entities_spawned": 5000,
+          "movers": 256,
+          "observers": 256,
+          "parallelism": 16,
+          "round_interval_ns": 5000000000,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "world_nodes": 8
+        },
+        "errors": 0,
+        "input_target": 6144,
+        "issues": [],
+        "max_round_start_lag_ns": 5481959,
+        "mmo_round_recovery": {
+          "frame_replays": 0,
+          "frames_recovered": 0,
+          "input_replays": 381,
+          "inputs_recovered": 43
+        },
+        "operations": {
+          "input": {
+            "attempts": 6144,
+            "errors": 0
+          },
+          "observation_frame": {
+            "attempts": 24,
+            "errors": 0
+          },
+          "observe": {
+            "attempts": 6144,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 24,
+            "errors": 0
+          }
+        },
+        "reported_schedule_failures": [],
+        "requested_rounds": 24,
+        "schedule": {
+          "interrupted": 0,
+          "missed": 0,
+          "overran_slot": 0,
+          "started": 24
+        },
+        "window_unix_ns": [
+          1796176923588865146,
+          1796177043588865146
+        ]
+      },
+      "worker_motion_progress": [
+        "node-0",
+        "node-1",
+        "node-2",
+        "node-3",
+        "node-5",
+        "node-6"
+      ]
+    },
+    "control": {
+      "bot_phase_latency_ns": {
+        "input": {
+          "max": 2280115750,
+          "p50": 593632834,
+          "p95": 736184327,
+          "p99": 2280115750,
+          "p99_9": 2280115750
+        },
+        "observe": {
+          "max": 127624908,
+          "p50": 34552333,
+          "p95": 73480286,
+          "p99": 127624908,
+          "p99_9": 127624908
+        }
+      },
+      "client_recovery_durations_ns": {
+        "client_recovery_upper_bound_ns": 3587469888,
+        "fresh_input_from_permit_ns": 3587469888,
+        "fresh_view_from_permit_ns": 108199120,
+        "observed_view_gap_ns": 102847033
+      },
+      "gateway_receipts": {
+        "after": [
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:2f1ebca19fa37523f9224bab5a0e056bc98170d2977567c510f4cb6105d09ea5",
+            "outcome": "applied",
+            "owner": "node-4",
+            "revision": 6433,
+            "version": 2,
+            "view_version": 1
+          },
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:1ce04c92f0ffe52c9d38e020c4fca7b3988e8d915a10261f796c9807427ac984",
+            "outcome": "applied",
+            "owner": "node-4",
+            "revision": 6434,
+            "version": 3,
+            "view_version": 1
+          },
+          {
+            "epoch": 2,
+            "found": true,
+            "id": "command:mmo:00de1b74279f97d1baae8d7d844ce3b111cd9271ebcaaf23288e435714290607",
+            "outcome": "applied",
+            "owner": "standby",
+            "revision": 11134,
+            "version": 4,
+            "view_version": 2
+          }
+        ],
+        "before": [
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:2f1ebca19fa37523f9224bab5a0e056bc98170d2977567c510f4cb6105d09ea5",
+            "outcome": "applied",
+            "owner": "node-4",
+            "revision": 6433,
+            "version": 2,
+            "view_version": 1
+          },
+          {
+            "epoch": 1,
+            "found": true,
+            "id": "command:mmo:1ce04c92f0ffe52c9d38e020c4fca7b3988e8d915a10261f796c9807427ac984",
+            "outcome": "applied",
+            "owner": "node-4",
+            "revision": 6434,
+            "version": 3,
+            "view_version": 1
+          },
+          {
+            "found": false,
+            "id": "command:mmo:00de1b74279f97d1baae8d7d844ce3b111cd9271ebcaaf23288e435714290607"
+          }
+        ]
+      },
+      "http": {
+        "payload_bytes_per_second": 170079.525,
+        "request_payload_bytes": 1528699,
+        "requests": 6705,
+        "response_payload_bytes": 18880844
+      },
+      "leader_recovery_upper_bound_ns": 1861936102,
+      "mmo_round_recovery_enabled": false,
+      "raw_sha256": {
+        "binary-sha256.json": "89513eaf1339c82eb04a84ef22b295c474f3ec42cf615cf65769128d574cd39b",
+        "bot-report.json": "ec1190113866c825b2af1e012f7b00fbe683d853ebfcdf8eb82c47ec7667d977",
+        "bot-schedule.json": "57dd5e8bf803d96b4de826ae522678e31f3a9832f8757bb96416e4a8d353efc7",
+        "build.json": "8d43444f1dde06b1f9b771b13a1d0030fbfa42cbe016be4cac4494d26b3cecb8",
+        "command.json": "42314927e4dae60fa74879199957b861641f6ffad0db1e190f8d78b0f445252c",
+        "etcd-capacity-0.log": "64aadaf149e3f39ab8fab60b0bd2097b51e1798af91a27db3521b230b637d4ab",
+        "etcd-capacity-1.log": "40f0d471b059dcfaa74221dc2615a31cf25d1cfe8025d34672ca4b40c8bc0d5b",
+        "etcd-capacity-2.log": "e0adb3518ff21e795bb47040e8f9896ef412729ced9f8151531a2b7fcdb9c1f5",
+        "etcd-layout.json": "15cf7c8300df03de1b7afae0193d05b5ed91d9ab20fd01f52a18e851276e88fd",
+        "fixture.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "leader-fault.json": "ce08b4fd0040d15ea3e3ff599654f37f5285814e1bfdf1072145a2a27ab9240a",
+        "operator.json": "de21afe2e0026dfb5ff2dc4af4e80eb4dd2144652be3955b03f303f9cbe572bf",
+        "recovery/armed.json": "8d9dfb4ee85f559140bd9bed7acc159b18cee2d407f3f986b148ed5efb7a2409",
+        "recovery/client-probes.jsonl": "b4137d6489bbcaa32a3dc0cd13f06487541523c5ee65043d4da4d3b92f8f5967",
+        "recovery/fault-applied": "44b7620d33acfce95073dd3903007bb9f3677375ebfe4b7e20213478f4f01c7c",
+        "recovery/fault-permit.json": "36fb6cb74ecac13b86102af6bc61a8d23d798b21f87b9fa6dea3927dace199af",
+        "recovery/fault-request": "44b7620d33acfce95073dd3903007bb9f3677375ebfe4b7e20213478f4f01c7c",
+        "recovery/recovery.json": "b9076178012edcb4317ed3933895d6fad4b8c676b886a81d8d467cf76cdaf1c9",
+        "resource-observation.json": "e7ec62a7f7baea1c7dd0767d2abb98e48e17acd26110975d1231337885695022",
+        "resource-samples.jsonl": "0085ae9daa48d6b254ef749023821abea423af14d91c336f5fa78e71676243bd",
+        "source-at-permit.prom": "c2718513b14392cc6bcb8317c0c8143b593f84d0cd1900df26f5528201a1e123",
+        "storage-layout.json": "9d24b409e3b2fe0026a87f8433795a7ab84fb6bf0f4e705ee8f984115cd5aa5b",
+        "successor-after-recovery.prom": "2620c38a8a56069bbbbc7128b9db35726371e59794c85d0fe660b48ae7ca0a68",
+        "worker-ticks.jsonl": "e2b8837dd0a53364390029bce1c91d64cb515b046d53eee89a40fb5331a736de"
+      },
+      "source_and_successor": {
+        "configuration": {
+          "durable_handoff_batch": false,
+          "durable_motion_ack_velocity": true,
+          "durable_sticky_ownership": true,
+          "durable_target_commit": false,
+          "etcd_leader_read_preference": true,
+          "fused_work_tick_read": false,
+          "revision_hinted_work_tick_read": false,
+          "revisioned_work_index": true,
+          "scoped_work_index": true,
+          "sticky_motion_base_hints": true,
+          "sticky_motion_guard_reuse": true,
+          "sticky_motion_guard_reuse_rebase": true,
+          "sticky_motion_guarded_route_hint": true,
+          "sticky_motion_marker_delta": true,
+          "sticky_motion_marker_prefetch": false,
+          "sticky_motion_page_guards": true,
+          "sticky_motion_page_wire_v2": true,
+          "sticky_motion_pages": true,
+          "sticky_motion_tick_velocity": true
+        },
+        "source_guarded_motion_at_permit": {
+          "guard_reuse_full_samples": 151,
+          "guarded_batches_applied": 775,
+          "rebased_rows": 24192,
+          "tick_velocity_committed": 255,
+          "wire_version": 2
+        },
+        "source_marker_delta_at_permit": {
+          "attempted_reads": 1308,
+          "fallback_reads": 0,
+          "proved_reads": 1308
+        },
+        "successor_guarded_motion_after_recovery": {
+          "guard_reuse_full_samples": 1,
+          "guarded_batches_applied": 927,
+          "rebased_rows": 32256,
+          "sample_monotonic_ns": [
+            2388144877663566,
+            2388144878804076
+          ],
+          "tick_velocity_committed": 322,
+          "wire_version": 2
+        }
+      },
+      "storage_receipts": {
+        "after_write": {
+          "acknowledging_voter_id": "5117522971293434693",
+          "key": "/dwe-loaded-quorum/f7f18e136f6a2d9a975b4fc53b3593e5/after",
+          "reads": {
+            "http://127.0.0.1:35841": {
+              "revision": 8134,
+              "serving_member_id": "1125680480211458116"
+            },
+            "http://127.0.0.1:42567": {
+              "revision": 8134,
+              "serving_member_id": "5117522971293434693"
+            }
+          },
+          "revision": 8134
+        },
+        "before_write": {
+          "acknowledging_voter_id": "1119283453353224549",
+          "key": "/dwe-loaded-quorum/f7f18e136f6a2d9a975b4fc53b3593e5/before",
+          "reads": {
+            "http://127.0.0.1:35841": {
+              "revision": 8085,
+              "serving_member_id": "1125680480211458116"
+            },
+            "http://127.0.0.1:42567": {
+              "revision": 8085,
+              "serving_member_id": "5117522971293434693"
+            },
+            "http://127.0.0.1:49787": {
+              "revision": 8085,
+              "serving_member_id": "1119283453353224549"
+            }
+          },
+          "revision": 8085
+        },
+        "retained_reads": {
+          "http://127.0.0.1:35841": {
+            "revision": 8085,
+            "serving_member_id": "1125680480211458116"
+          },
+          "http://127.0.0.1:42567": {
+            "revision": 8085,
+            "serving_member_id": "5117522971293434693"
+          }
+        }
+      },
+      "window": {
+        "aggregate_error_scope": "entire workload window",
+        "completed_rounds": 24,
+        "config": {
+          "distribution": "cross-all",
+          "duration_requested_ns": 120000000000,
+          "entities_spawned": 5000,
+          "movers": 256,
+          "observers": 256,
+          "parallelism": 16,
+          "round_interval_ns": 5000000000,
+          "seed": 42,
+          "tick_interval_ns": 50000000,
+          "world_nodes": 8
+        },
+        "errors": 40,
+        "input_target": 6144,
+        "issues": [
+          "workload_errors",
+          "bot_exit_code"
+        ],
+        "max_round_start_lag_ns": 6136245,
+        "operations": {
+          "input": {
+            "attempts": 6144,
+            "errors": 39
+          },
+          "observation_frame": {
+            "attempts": 24,
+            "errors": 1
+          },
+          "observe": {
+            "attempts": 5888,
+            "errors": 0
+          },
+          "profile_tick": {
+            "attempts": 24,
+            "errors": 0
+          }
+        },
+        "reported_schedule_failures": [],
+        "requested_rounds": 24,
+        "schedule": {
+          "interrupted": 0,
+          "missed": 0,
+          "overran_slot": 0,
+          "started": 24
+        },
+        "window_unix_ns": [
+          1796177136666295085,
+          1796177256666295085
+        ]
+      },
+      "worker_motion_progress": [
+        "node-0",
+        "node-1",
+        "node-2",
+        "node-3",
+        "node-5",
+        "node-6"
+      ]
+    }
+  },
+  "physical_host_verification": "not_observed",
+  "same_binary_digests": true,
+  "scope": "one_mac_linux_arm64_loopback_processes",
+  "source_commit": "15abba7beb6291e24fbe1572424b11fa01d9f35d"
+}

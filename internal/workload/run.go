@@ -81,7 +81,7 @@ type Report struct {
 	SLGPhaseRoundsOmitted int             `json:"slg_phase_rounds_omitted,omitempty"`
 }
 
-// MMORoundRecovery separates wire replay attempts from the fixed logical offer.
+// MMORoundRecovery separates application replay attempts from the fixed logical offer.
 type MMORoundRecovery struct {
 	InputReplays    int `json:"input_replays"`
 	InputsRecovered int `json:"inputs_recovered"`
